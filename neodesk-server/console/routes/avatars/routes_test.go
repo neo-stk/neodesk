@@ -1,6 +1,7 @@
 package avatars_test
 
 import (
+	"cmp"
 	"compress/gzip"
 	"context"
 	"encoding/base64"
@@ -67,7 +68,7 @@ func newWorld(t *testing.T, db *store.DB, env map[string]string) *world {
 		}
 		var id int64
 		_, _ = fmt.Sscan(r.PathValue("id"), &id)
-		if _, err := s.Establish(session.User{ID: id, Username: "bob", Role: "viewer"}, session.Meta{}); err != nil {
+		if _, err := s.Establish(session.User{ID: id, Username: "bob", Role: cmp.Or(r.URL.Query().Get("role"), "viewer")}, session.Meta{}); err != nil {
 			t.Error(err)
 		}
 	})
@@ -79,9 +80,11 @@ func newWorld(t *testing.T, db *store.DB, env map[string]string) *world {
 	return w
 }
 
-func (w *world) signIn(id int64) {
+func (w *world) signIn(id int64) { w.signInAs(id, "viewer") }
+
+func (w *world) signInAs(id int64, role string) {
 	w.t.Helper()
-	pair, _, _ := strings.Cut(w.send("", http.MethodGet, fmt.Sprintf("/signin/%d", id), nil).Header().Get("Set-Cookie"), ";")
+	pair, _, _ := strings.Cut(w.send("", http.MethodGet, fmt.Sprintf("/signin/%d?role=%s", id, role), nil).Header().Get("Set-Cookie"), ";")
 	if !strings.HasPrefix(pair, "nd.sid=") {
 		w.t.Fatalf("sign in set the cookie %q", pair)
 	}

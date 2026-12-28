@@ -31,7 +31,7 @@ func mayIsolate(srv *Server) {
 
 func fenceOn(srv *Server, perHour, perSource int) {
 	srv.SetResponseFence(func() ResponseFence {
-		return ResponseFence{AutoIsolate: true, PerHour: perHour, PerSourceHour: perSource}
+		return ResponseFence{AutoIsolate: true, PerHour: perHour, PerOrgHour: perHour, PerSourceHour: perSource}
 	})
 }
 
@@ -352,7 +352,7 @@ func TestAutomaticActionsAreCapped(t *testing.T) {
 	d := newResponseDevice(t, CapResponseLockScreen)
 	mayIsolate(d.srv)
 	d.srv.SetResponseFence(func() ResponseFence {
-		return ResponseFence{ActionsPerHour: 3, ActionsPerSourceHour: 2}
+		return ResponseFence{ActionsPerHour: 3, ActionsPerOrgHour: 3, ActionsPerSourceHour: 2}
 	})
 	var alerts []ResponseCapAlert
 	d.srv.SetResponseCapAlert(func(a ResponseCapAlert) { alerts = append(alerts, a) })
@@ -384,6 +384,101 @@ func TestAutomaticActionsAreCapped(t *testing.T) {
 	}
 	if len(alerts) != 2 || alerts[0].Group != "actions" || alerts[0].Scope != "source" || alerts[1].Scope != "installation" {
 		t.Fatalf("cap alerts %+v", alerts)
+	}
+}
+
+// The caps count per organization, devices in none together, below the one
+// of the installation: one organization at its cap leaves the others theirs.
+func TestAutomaticCapsCountPerOrganization(t *testing.T) {
+	d := newResponseDevice(t, CapResponseIsolate)
+	mayIsolate(d.srv)
+	d.srv.SetResponseFence(func() ResponseFence {
+		return ResponseFence{AutoIsolate: true, PerHour: 6, PerOrgHour: 2, PerSourceHour: 2}
+	})
+	for _, id := range []string{"acme", "globex"} {
+		if err := d.srv.db.CreateOrganization(&db.Organization{ID: id, Name: id, Slug: id, Settings: "{}", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.srv.db.AssignDeviceToOrg(&db.OrgDevice{OrgID: "globex", DeviceID: d.id}); err != nil {
+		t.Fatal(err)
+	}
+	var alerts []ResponseCapAlert
+	d.srv.SetResponseCapAlert(func(a ResponseCapAlert) { alerts = append(alerts, a) })
+	isolated := func(org, source string) {
+		t.Helper()
+		if err := d.srv.db.Response().AddResponseAuto(&db.ResponseAutoEntry{DeviceID: "OTHER", OrgID: org, Kind: db.ResponseIsolate,
+			Source: source, Outcome: db.ResponseAutoIssued}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	isolated("acme", "rule:1")
+	isolated("acme", "rule:2")
+	isolated("", "rule:3")
+	if res := autoIsolate(d, "rule:7", false); res.Outcome != db.ResponseAutoIssued {
+		t.Fatalf("the first of globex: %+v", res)
+	}
+	isolated("globex", "rule:8")
+	if res := autoIsolate(d, "rule:7", false); res.Outcome != db.ResponseAutoCapped || !strings.Contains(res.Reason, "isolated 2 devices of the organization") {
+		t.Fatalf("over globex's cap: %+v", res)
+	}
+	isolated("", "rule:4")
+	if res := autoIsolate(d, "rule:9", false); res.Outcome != db.ResponseAutoCapped || !strings.Contains(res.Reason, "the installation's cap") {
+		t.Fatalf("over the installation's cap: %+v", res)
+	}
+	if len(alerts) != 2 || alerts[0].Scope != "organization" || alerts[0].Limit != 2 || alerts[1].Scope != "installation" || alerts[1].Limit != 6 {
+		t.Fatalf("cap alerts %+v", alerts)
+	}
+}
+
+// A rule's cap counts per organization too: a rule for the whole server at
+// its cap for one organization goes on for the others. An action counts for
+// the organization of the rule's connection, else for the device's.
+func TestARulesCapCountsPerOrganization(t *testing.T) {
+	d := newResponseDevice(t, CapResponseIsolate)
+	mayIsolate(d.srv)
+	d.srv.SetResponseFence(func() ResponseFence {
+		return ResponseFence{AutoIsolate: true, PerHour: 50, PerOrgHour: 10, PerSourceHour: 2}
+	})
+	for _, id := range []string{"acme", "globex"} {
+		if err := d.srv.db.CreateOrganization(&db.Organization{ID: id, Name: id, Slug: id, Settings: "{}", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.srv.db.AssignDeviceToOrg(&db.OrgDevice{OrgID: id, DeviceID: d.id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := d.srv.db.Response().AddResponseAuto(&db.ResponseAutoEntry{DeviceID: "OTHER", OrgID: "acme", Kind: db.ResponseIsolate,
+			Source: "rule:7", Outcome: db.ResponseAutoIssued}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(org string) AutoResult {
+		return d.srv.RunAutoResponse(AutoResponse{DeviceID: d.id, Kind: db.ResponseIsolate, Account: "alice", Source: "rule:7", OrgID: org})
+	}
+	if res := run("globex"); res.Outcome != db.ResponseAutoIssued {
+		t.Errorf("for globex: %+v, want it issued", res)
+	}
+	for _, org := range []string{"acme", ""} {
+		if res := run(org); res.Outcome != db.ResponseAutoCapped {
+			t.Errorf("for %q: %+v, want acme's cap of the rule", org, res)
+		}
+	}
+}
+
+// The caps' defaults: 10 isolations an hour per organization and 50 for the
+// installation. A cap that was saved for the installation alone holds per
+// organization, and none is above the one over it.
+func TestFenceCaps(t *testing.T) {
+	for in, want := range map[[3]int][3]int{
+		{0, 0, 0}: {50, 10, 5}, {10, 0, 5}: {50, 10, 5}, {3, 0, 5}: {15, 3, 3}, {400, 0, 5}: {1000, 400, 5},
+		{20, 30, 40}: {20, 20, 20}, {0, 7, 2}: {35, 7, 2}, {5000, 5000, 5000}: {1000, 1000, 1000},
+	} {
+		all, org, own := FenceCaps(in[0], in[1], in[2], FencePerOrgHourDefault, FencePerSourceHourDefault)
+		if got := [3]int{all, org, own}; got != want {
+			t.Errorf("%v: %v, want %v", in, got, want)
+		}
 	}
 }
 

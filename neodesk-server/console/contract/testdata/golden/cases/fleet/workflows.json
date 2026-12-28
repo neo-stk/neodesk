@@ -162,7 +162,8 @@
        "id": 1,
        "name": "contract",
        "steps": 0,
-       "updated_at": "<volatile>"
+       "updated_at": "<volatile>",
+       "updated_by": ""
       }
      ]
     }
@@ -217,7 +218,8 @@
        "id": 1,
        "name": "contract",
        "steps": 0,
-       "updated_at": "<volatile>"
+       "updated_at": "<volatile>",
+       "updated_by": ""
       },
       {
        "created_at": "<volatile>",
@@ -225,7 +227,8 @@
        "id": 2,
        "name": "contract",
        "steps": 0,
-       "updated_at": "<volatile>"
+       "updated_at": "<volatile>",
+       "updated_by": ""
       }
      ]
     }

@@ -18,7 +18,7 @@ import (
 // answers one (package mailintake). Its route (ndapi notifications)
 // takes them from here, for an account that may read the ticket: with
 // device.view, a viewer only the tickets assigned to it, a limited account
-// only those of its devices.
+// only those of its devices and, as the setting says, of no device.
 
 // Notice kinds and the prefixes of their ids.
 const (
@@ -60,15 +60,19 @@ func Notices(r *http.Request, d *kit.Deps) ([]Notice, error) {
 	if err != nil {
 		return nil, err
 	}
+	reach, err := d.Access.TicketReach(ctx, scope, kit.User(r).Username)
+	if err != nil {
+		return nil, err
+	}
 	db := d.Store
 	created, err := notices(ctx, db, NoticeTicket,
-		`SELECT t.id, t.id, t.title, t.device_id, t.reporter, t.description, t.created_at, t.assigned_to, t.source FROM tickets t
+		`SELECT t.id, t.id, t.title, t.device_id, t.reporter, t.description, t.created_at, t.assigned_to, t.source, t.source, COALESCE(t.created_by, '') FROM tickets t
 		WHERE t.source IN ('device', 'mail') ORDER BY t.created_at DESC, t.id DESC LIMIT `+strconv.Itoa(maxNotices))
 	if err != nil {
 		return nil, err
 	}
 	replies, err := notices(ctx, db, NoticeTicketReply,
-		`SELECT c.id, t.id, t.title, t.device_id, CASE WHEN c.from_kind = 'mail' THEN c.author ELSE t.reporter END, c.body, c.created_at, t.assigned_to, c.from_kind FROM ticket_comments c
+		`SELECT c.id, t.id, t.title, t.device_id, CASE WHEN c.from_kind = 'mail' THEN c.author ELSE t.reporter END, c.body, c.created_at, t.assigned_to, c.from_kind, t.source, COALESCE(t.created_by, '') FROM ticket_comments c
 		JOIN tickets t ON t.id = c.ticket_id
 		WHERE (c.from_kind = 'device' AND t.source = 'device') OR c.from_kind = 'mail' ORDER BY c.created_at DESC, c.id DESC LIMIT `+strconv.Itoa(maxNotices))
 	if err != nil {
@@ -76,25 +80,27 @@ func Notices(r *http.Request, d *kit.Deps) ([]Notice, error) {
 	}
 	var out []Notice
 	for _, n := range append(created, replies...) {
-		if mayReadNotice(r, scope, n) {
+		if mayReadNotice(r, reach, n) {
 			out = append(out, n.Notice)
 		}
 	}
 	return out, nil
 }
 
-// notice is a Notice with the ticket's assignee, for the check.
+// notice is a Notice with the ticket's assignee, source and maker, for the
+// check.
 type notice struct {
 	Notice
-	assignee store.NullString
+	assignee                store.NullString
+	ticketSource, createdBy string
 }
 
-func mayReadNotice(r *http.Request, scope *access.DeviceScope, n notice) bool {
+func mayReadNotice(r *http.Request, reach access.TicketReach, n notice) bool {
 	user := kit.User(r)
 	if user.Role == "viewer" && (!n.assignee.Valid || n.assignee.String != user.Username) {
 		return false
 	}
-	return deviceInScope(scope, n.DeviceID)
+	return reach.Reads(n.DeviceID, n.assignee.String, n.ticketSource, n.createdBy)
 }
 
 func notices(ctx context.Context, db *store.DB, kind, query string) ([]notice, error) {
@@ -108,7 +114,7 @@ func notices(ctx context.Context, db *store.DB, kind, query string) ([]notice, e
 		var n notice
 		var id int64
 		var device, reporter, message store.NullString
-		if err := rows.Scan(&id, &n.TicketID, &n.Title, &device, &reporter, &message, &n.CreatedAt, &n.assignee, &n.Source); err != nil {
+		if err := rows.Scan(&id, &n.TicketID, &n.Title, &device, &reporter, &message, &n.CreatedAt, &n.assignee, &n.Source, &n.ticketSource, &n.createdBy); err != nil {
 			return nil, fmt.Errorf("ticket notices: %w", err)
 		}
 		n.ID, n.Kind = kind+":"+strconv.FormatInt(id, 10), kind

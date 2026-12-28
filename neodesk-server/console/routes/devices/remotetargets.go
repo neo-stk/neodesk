@@ -57,7 +57,8 @@ func (h *handlers) createRemoteTarget(w http.ResponseWriter, r *http.Request) {
 
 // testRemoteTarget answers POST /api/remote-targets/test: the server
 // tries to reach the endpoint of the body (its guard refuses loopback,
-// link-local and metadata addresses).
+// link-local and metadata addresses). It is part of adding and changing a
+// target, so it asks remote_target.edit too.
 func (h *handlers) testRemoteTarget(w http.ResponseWriter, r *http.Request) {
 	byResult(w, r, h.api.TestRemoteTarget(r.Context(), plainBody(r)), http.StatusOK, http.StatusBadRequest)
 }

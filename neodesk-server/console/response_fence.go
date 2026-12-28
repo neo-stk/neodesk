@@ -66,14 +66,20 @@ func (s *Server) ResponseCapHit(sourceName, source, deviceID, scope, group strin
 	n := strconv.Itoa(limit)
 	subject := "Automatic isolation stopped"
 	message := sourceName + " reached its cap of " + n + " automatic isolations an hour; NeoDesk isolates no more devices for it within the hour."
-	if scope == "installation" {
+	switch scope {
+	case "installation":
 		message = "The installation reached its cap of " + n + " automatic isolations an hour; NeoDesk isolates no more devices by rule or workflow within the hour."
+	case "organization":
+		message = "The device's organization reached its cap of " + n + " automatic isolations an hour; NeoDesk isolates no more of its devices by rule or workflow within the hour."
 	}
 	if group == "actions" {
 		subject = "Automatic actions stopped"
 		message = sourceName + " reached its cap of " + n + " automatic actions an hour (end sessions, block, lock, message); NeoDesk takes no more of them for it within the hour."
-		if scope == "installation" {
+		switch scope {
+		case "installation":
 			message = "The installation reached its cap of " + n + " automatic actions an hour (end sessions, block, lock, message); NeoDesk takes no more of them by rule or workflow within the hour."
+		case "organization":
+			message = "The device's organization reached its cap of " + n + " automatic actions an hour (end sessions, block, lock, message); NeoDesk takes no more of them on its devices by rule or workflow within the hour."
 		}
 	}
 	ev := integrations.Event{Type: integrations.AlertRaised, Subject: subject, Link: integrations.AlertsLink(),
@@ -142,6 +148,8 @@ func (s *Server) ServerAlert(ctx context.Context, a wazuh.ServerAlert) {
 		if !trusted {
 			reason := "the alert didn't come through this installation's own transport (agent " + a.AgentID + ", " + a.Location + ")"
 			switch why {
+			case "organization":
+				reason = "the ban acts only on alerts of a connection of the server: an organization's connection doesn't get the sign-ins"
 			case "unknown":
 				reason = "the connection can't tell how this installation's events reach its manager: run its delivery check"
 			case "mode":

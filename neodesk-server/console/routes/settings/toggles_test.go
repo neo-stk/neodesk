@@ -30,7 +30,7 @@ func TestDeviceScope(t *testing.T) {
 		s := newSite(t, db, nil, nil)
 		admin := s.As("admin")
 		ctx := context.Background()
-		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"open"}}` {
+		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"open","tickets_without_device":"all"}}` {
 			t.Errorf("default: %s", res.Body)
 		}
 		// The default is read once and kept: a save must drop it
@@ -39,7 +39,7 @@ func TestDeviceScope(t *testing.T) {
 			t.Fatal("restricted before the save", err)
 		}
 		for _, c := range []struct{ body, want, stored string }{
-			{`{"mode":"RESTRICTED"}`, `200 {"success":true,"data":{"mode":"restricted"}}`, "restricted"},
+			{`{"mode":"RESTRICTED"}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}`, "restricted"},
 			{`{"mode":"closed"}`, `400 {"success":false,"error":"settings.device_scope_invalid"}`, "restricted"},
 			// JavaScript lowers a dotted capital I to an i and a dot
 			{`{"mode":"RESTRİCTED"}`, `400 {"success":false,"error":"settings.device_scope_invalid"}`, "restricted"},
@@ -47,9 +47,9 @@ func TestDeviceScope(t *testing.T) {
 			// a body without the mode is refused, not read as open (BUGS C6)
 			{`{}`, `400 {"success":false,"error":"No settings to save"}`, "restricted"},
 			{`["open"]`, `400 {"success":false,"error":"No settings to save"}`, "restricted"},
-			{`{"mode":["open"]}`, `200 {"success":true,"data":{"mode":"open"}}`, "open"},
-			{`{"mode":["restricted"]}`, `200 {"success":true,"data":{"mode":"restricted"}}`, "restricted"},
-			{`{"mode":""}`, `200 {"success":true,"data":{"mode":"open"}}`, "open"},
+			{`{"mode":["open"]}`, `200 {"success":true,"data":{"mode":"open","tickets_without_device":"all"}}`, "open"},
+			{`{"mode":["restricted"]}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}`, "restricted"},
+			{`{"mode":""}`, `200 {"success":true,"data":{"mode":"open","tickets_without_device":"all"}}`, "open"},
 		} {
 			res := admin.Do("POST", "/api/settings/device-scope", c.body)
 			if got := strconv.Itoa(res.Status) + " " + res.Body; got != c.want {
@@ -65,8 +65,25 @@ func TestDeviceScope(t *testing.T) {
 		if row := lastAudit(t, s.World); row != "device_scope_default_updated|Device scope default: open|127.0.0.1|1" {
 			t.Errorf("audit %s", row)
 		}
+		// Who reads the tickets that name no device: alone or with the mode,
+		// and neither is saved when one of them is wrong
+		for _, c := range []struct{ body, want string }{
+			{`{"tickets_without_device":"own"}`, `200 {"success":true,"data":{"mode":"open","tickets_without_device":"own"}}`},
+			{`{"mode":"restricted","tickets_without_device":"some"}`, `400 {"success":false,"error":"settings.device_scope_invalid"}`},
+			{`{"mode":"restricted","tickets_without_device":"all"}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}`},
+			{`{"tickets_without_device":"own"}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"own"}}`},
+		} {
+			res := admin.Do("POST", "/api/settings/device-scope", c.body)
+			if got := strconv.Itoa(res.Status) + " " + res.Body; got != c.want {
+				t.Errorf("%s: %s, want %s", c.body, got, c.want)
+			}
+		}
+		if row := lastAudit(t, s.World); row != "device_scope_default_updated|Tickets without a device: own|127.0.0.1|1" {
+			t.Errorf("audit %s", row)
+		}
 		exec(t, db, "UPDATE settings SET value = 'Restricted' WHERE key = 'device_scope_default'")
-		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"restricted"}}` {
+		exec(t, db, "UPDATE settings SET value = 'all' WHERE key = 'tickets_without_device'")
+		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}` {
 			t.Errorf("stored in capitals: %s", res.Body)
 		}
 	})

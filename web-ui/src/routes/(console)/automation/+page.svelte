@@ -743,7 +743,7 @@
 					onselect={() => (snoozeAsk = { question: snoozeQuestion('pause', t, { rule: r.name }), rule: r })}
 					>{t('maintenance.rule_pause_menu')}…</MenuItem
 				>
-				{#if r.pause_ends_at}
+				{#if r.pause_ends_at || r.paused_by}
 					<MenuItem icon={ICONS.run} onselect={() => void resume(r)}
 						>{t('maintenance.rule_resume_menu')}</MenuItem
 					>

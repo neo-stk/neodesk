@@ -125,7 +125,6 @@ func eachWazuhWorld(t *testing.T, fn func(t *testing.T, w *wazuhWorld)) {
 				w.mu.Lock()
 				defer w.mu.Unlock()
 				w.paused = append(w.paused, id)
-				w.gate.set(Decision{Drop: true})
 			},
 			Audit: func(ctx context.Context, action, details string) error {
 				w.mu.Lock()
@@ -723,9 +722,62 @@ func TestWazuhRuleBrakes(t *testing.T) {
 		}
 		var until int64
 		var by string
-		if err := w.db.QueryRow(context.Background(), `SELECT until_ms, created_by FROM maintenance_snoozes WHERE rule_id = ? AND device_id = ''`, id).
+		if err := w.db.QueryRow(context.Background(), `SELECT until_ms, created_by FROM maintenance_snoozes WHERE rule_id = ? AND device_id = 'wazuh|wzc_1|devices|acme'`, id).
 			Scan(&until, &by); err != nil || until != 0 || by != "brake" {
 			t.Fatalf("pause: until %d by %q, %v", until, by, err)
+		}
+	})
+}
+
+// The brake pauses a rule for one connection, and with a connection of the
+// server for one organization. The rule goes on for the others and for the
+// agents linked to no device, and after a resume the brake counts from
+// then on.
+func TestWazuhBrakePausesPerOrganization(t *testing.T) {
+	eachWazuhWorld(t, func(t *testing.T, w *wazuhWorld) {
+		ctx := context.Background()
+		w.connOrgs["wzc_2"] = ""
+		id := w.rule(WazuhRule{MinLevel: 7, BrakePerHour: 3, Unlinked: true}, nil)
+		n := 0
+		from := func(connection, org string, linked bool) int {
+			n++
+			a := wazuhAlert("10."+strconv.Itoa(n), "D"+strconv.Itoa(n), 15)
+			a.ConnectionID, a.OrgID = connection, org
+			if !linked {
+				a.DeviceID, a.AgentID = "", strconv.Itoa(100+n)
+			}
+			return w.raise(a)
+		}
+		many := func(times int) (raised int) {
+			for range times {
+				raised += from("wzc_1", "acme", true)
+			}
+			return raised
+		}
+		if got := many(6); got != 4 {
+			t.Fatalf("six alerts raised %d, want 4", got)
+		}
+		for name, raised := range map[string]int{"another connection": from("wzc_2", "acme", true), "another organization": from("wzc_1", "globex", true),
+			"no organization": from("wzc_1", "", true), "an agent without a device": from("wzc_1", "acme", false)} {
+			if raised != 1 {
+				t.Errorf("%s raised %d, want 1", name, raised)
+			}
+		}
+		if len(w.paused) != 1 || len(w.audits) != 1 || !strings.Contains(w.audits[0], "paused by the brake for Wazuh") {
+			t.Errorf("paused %v, audits %q", w.paused, w.audits)
+		}
+		if was, err := ResumeWazuhRule(ctx, w.db, id); err != nil || !was {
+			t.Fatalf("resume: %v %v", was, err)
+		}
+		time.Sleep(5 * time.Millisecond)
+		if got := many(6); got != 4 {
+			t.Errorf("after the resume six alerts raised %d, want 4", got)
+		}
+		if was, err := ResumeWazuhRule(ctx, w.db, id); err != nil || !was {
+			t.Errorf("second resume: %v %v", was, err)
+		}
+		if was, err := ResumeWazuhRule(ctx, w.db, id); err != nil || was {
+			t.Errorf("a rule that is not paused: %v %v", was, err)
 		}
 	})
 }
@@ -738,8 +790,8 @@ func TestWazuhBrakeAnnouncesOnce(t *testing.T) {
 		ctx := context.Background()
 		id := w.rule(WazuhRule{MinLevel: 7, BrakePerHour: 2}, nil)
 		for i := range 3 {
-			w.exec(`INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at, source, external_id)
-				VALUES (?, ?, 'critical', 'm', ?, 'wazuh', ?)`, id, "P"+strconv.Itoa(i), time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), "x"+strconv.Itoa(i))
+			w.exec(`INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at, source, external_id, org_id)
+				VALUES (?, ?, 'critical', 'm', ?, 'wazuh', ?, 'acme')`, id, "P"+strconv.Itoa(i), time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), "wazuh|wzc_1|x"+strconv.Itoa(i))
 		}
 		rules, err := w.engine.store.enabledRules(ctx, RuleTypeWazuh)
 		if err != nil || len(rules) != 1 {
@@ -752,7 +804,7 @@ func TestWazuhBrakeAnnouncesOnce(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				stop, err := w.engine.brake(ctx, rules[0], wr)
+				stop, err := w.engine.brake(ctx, rules[0], wr, wazuhAlert("9.1", "P1", 10))
 				if err != nil {
 					t.Error(err)
 				}
@@ -791,10 +843,10 @@ func TestWazuhBrakeAuditsEveryPause(t *testing.T) {
 		}
 		for pause := 1; pause <= 2; pause++ {
 			for i := range 3 {
-				w.exec(`INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at, source, external_id)
-					VALUES (?, 'P', 'critical', 'm', ?, 'wazuh', ?)`, id, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), strconv.Itoa(pause)+"x"+strconv.Itoa(i))
+				w.exec(`INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at, source, external_id, org_id)
+					VALUES (?, 'P', 'critical', 'm', ?, 'wazuh', ?, 'acme')`, id, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), "wazuh|wzc_1|"+strconv.Itoa(pause)+"x"+strconv.Itoa(i))
 			}
-			if stop, err := w.engine.brake(ctx, rules[0], &WazuhRule{MinLevel: 7, BrakePerHour: 2}); err != nil || !stop {
+			if stop, err := w.engine.brake(ctx, rules[0], &WazuhRule{MinLevel: 7, BrakePerHour: 2}, wazuhAlert("9.1", "P", 10)); err != nil || !stop {
 				t.Fatalf("pause %d: %v %v", pause, stop, err)
 			}
 			w.work()

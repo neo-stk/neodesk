@@ -5051,7 +5051,8 @@
    "name": "generator install",
    "summary": "Install the generator module.",
    "route": "POST /api/generator/module/install",
-   "description": "In embedded mode it syncs the client source (repo, ref or tag); without embedded mode it answers 409 embedded_builds_required. Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "In embedded mode it syncs the client source, whose repository and ref are set on the server's host. Then rebuild the bundles that were prepared for another commit (generator rebuild). Without embedded mode it answers 409 embedded_builds_required.",
+   "permission": "server.config"
   },
   {
    "name": "generator install-local",
@@ -7543,7 +7544,7 @@
    "name": "remote-targets test",
    "summary": "Check that an address answers, before adding it as a target.",
    "route": "POST /api/remote-targets/test",
-   "permission": "remote_target.test",
+   "permission": "remote_target.test and remote_target.edit",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
   },
   {
@@ -8861,10 +8862,20 @@
      "in": "body",
      "type": "string",
      "help": "open (every device) or restricted (only given ones)",
-     "required": true,
      "enum": [
       "open",
       "restricted"
+     ]
+    },
+    {
+     "name": "tickets-without-device",
+     "field": "tickets_without_device",
+     "in": "body",
+     "type": "string",
+     "help": "who reads tickets that name no device: all, or of the accounts limited to some devices only the assignee and who opened it (own)",
+     "enum": [
+      "all",
+      "own"
      ]
     }
    ],

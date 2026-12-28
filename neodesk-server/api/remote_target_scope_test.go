@@ -171,3 +171,21 @@ func TestRemoteTargetSessionsFollowTheAccountsFeatures(t *testing.T) {
 		t.Errorf("a failed lookup: %+v", got)
 	}
 }
+
+// TestTestingATargetIsPartOfEditing: the test of an address asks
+// remote_target.edit beside remote_target.test, and makes no connection
+// without it.
+func TestTestingATargetIsPartOfEditing(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	key := map[string]string{"X-API-Key": testOperatorKey}
+	const body = `{"name":"x","protocol":"rdp","host":"localhost","port":5432}`
+	if status, answer := listenerCall(t, srv, http.MethodPost, "/api/remote-targets/test", body, key); status != http.StatusForbidden {
+		t.Errorf("without remote_target.edit: %d %s, want 403", status, answer)
+	}
+	if err := database.SetRolePermission(auth.RoleOperator, auth.PermRemoteTargetEdit, true); err != nil {
+		t.Fatal(err)
+	}
+	if status, answer := listenerCall(t, srv, http.MethodPost, "/api/remote-targets/test", body, key); status != http.StatusBadGateway || !strings.Contains(answer, "not allowed") {
+		t.Errorf("with it: %d %s, want the answer about the address", status, answer)
+	}
+}

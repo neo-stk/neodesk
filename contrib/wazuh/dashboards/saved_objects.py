@@ -59,7 +59,7 @@ def link_format(pattern):
     field = "data.neodesk.link"
     formatter = {
         "id": "url",
-        "params": {"type": "link", "urlTemplate": "{{rawValue}}", "labelTemplate": "Open in NeoDesk"},
+        "params": {"type": "link", "urlTemplate": "{{rawValue}}", "labelTemplate": "{{rawValue}}"},
     }
     if formats.get(field) == formatter:
         return None

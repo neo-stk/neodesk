@@ -4,7 +4,8 @@
   rollout or waits for its job, the last upgrade, and the actions that
   apply. Install, upgrade, remove and manage need org.manage_devices
   besides the Security tab's device.security_view; each asks first and
-  says what happens on the device.
+  says what happens on the device. An agent of a connection the account
+  isn't told the name and id of has neither, and no actions.
 -->
 <script lang="ts">
 	import { agentAction, type AgentAction, type AgentJobState } from '#lib/api/wazuh.ts';
@@ -23,6 +24,11 @@
 	let busy = $state('');
 	let error = $state('');
 	const allowed = $derived(can('org.manage_devices'));
+	const offered = (s: AgentJobState) => (allowed && s.connection_id ? actions(s) : []);
+	const heading = (s: AgentJobState) =>
+		s.connection_name
+			? t('wazuh_rollout.agent_on', { connection: s.connection_name })
+			: t('wazuh_agents.agent');
 	// The connection's page, at its agents sync switch
 	const syncHref = (s: AgentJobState) =>
 		link(`/settings?tab=integrations&wazuhConnection=${encodeURIComponent(s.connection_id)}#wazuh-agents`);
@@ -75,11 +81,11 @@
 	}
 </script>
 
-{#each states as s (s.connection_id)}
+{#each states as s, i (s.connection_id || i)}
 	{@const why = reason(s)}
 	{@const wait = waiting(s)}
-	<section class="agent-job" aria-label={t('wazuh_rollout.agent_on', { connection: s.connection_name })}>
-		<h3>{t('wazuh_rollout.agent_on', { connection: s.connection_name })}</h3>
+	<section class="agent-job" aria-label={heading(s)}>
+		<h3>{heading(s)}</h3>
 		<p class="state">
 			{t(
 				`wazuh_rollout.state_${s.former_server && s.state === 'missing' ? 'former' : s.state}`
@@ -96,15 +102,15 @@
 		{:else if s.rollout?.next_try_at}
 			<p class="note">{t('wazuh_rollout.next_try', { time: formatDateTime(s.rollout.next_try_at) })}</p>
 		{/if}
-		{#if allowed && actions(s).some((action) => needsAgentsSync(s, action))}
+		{#if offered(s).some((action) => needsAgentsSync(s, action))}
 			<p class="note">
 				{t('wazuh_rollout.needs_agents_sync')}
 				{#if can('server.config')}<a href={syncHref(s)}>{t('wazuh_rollout.agents_sync_link')}</a>{/if}
 			</p>
 		{/if}
-		{#if allowed && actions(s).length}
+		{#if offered(s).length}
 			<div class="buttons">
-				{#each actions(s) as action (action)}
+				{#each offered(s) as action (action)}
 					<Button
 						size="sm"
 						variant={action === 'remove' ? 'danger' : undefined}

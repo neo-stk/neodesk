@@ -72,7 +72,20 @@ func (a *scopeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(path, "/fleet/tasks/2"):
 		write(200, `{"success":true,"task":{"id":2,"targets":"tag:lab"},"runs":[],"output":"[D2] secret output"}`)
 	case path == "/fleet/workflows" && r.Method == http.MethodGet:
-		write(200, `{"success":true,"workflows":[{"id":7,"name":"Other"}]}`)
+		write(200, `{"success":true,"workflows":[{"id":7,"name":"Other"},{"id":80,"name":"Foreign alert"},{"id":81,"name":"Own alert"},{"id":82,"name":"Changed alert"},{"id":83,"name":"Own on D2"},{"id":84,"name":"Foreign on D1"},{"id":85,"name":"Foreign manual"}]}`)
+	case strings.HasPrefix(path, "/fleet/workflows/8"):
+		// Workflows by who made them, who changed them last and their steps
+		const alert = `{"id":"n1","type":"trigger_event","config":{"event":"alert.raised"}}`
+		id := strings.Split(path, "/")[3]
+		by := map[string][3]string{
+			"80": {"e2e_admin", "", alert},
+			"81": {"e2e_operator", "", alert},
+			"82": {"e2e_admin", "e2e_operator", alert},
+			"83": {"e2e_operator", "", alert + `,{"id":"n2","type":"trigger_manual","config":{"targets":"D2"}}`},
+			"84": {"e2e_admin", "", `{"id":"n1","type":"trigger_manual","config":{"targets":"D1"}}`},
+			"85": {"e2e_admin", "", `{"id":"n1","type":"action_script","config":{"script":"id"}}`},
+		}[id]
+		write(200, `{"success":true,"data":{"id":`+id+`,"created_by":"`+by[0]+`","updated_by":"`+by[1]+`","nodes":[`+by[2]+`],"connections":[]}}`)
 	case strings.HasPrefix(path, "/fleet/workflows/7"):
 		write(200, `{"success":true,"data":{"id":7,"nodes":[{"id":"n1","type":"trigger_manual","config":{"targets":"D2"}}],"connections":[]}}`)
 	case strings.HasPrefix(path, "/fleet/workflows"):
@@ -86,6 +99,58 @@ func (a *scopeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		write(404, `{"error":"not found"}`)
 	}
+}
+
+// TestAWorkflowWithoutDevicesIsItsAuthors: a workflow whose trigger names no
+// devices, as one that starts on an alert, is in a limited account's list
+// and open to it only when the account made it or changed it last. One that
+// names devices is its account's by them, whoever made it.
+func TestAWorkflowWithoutDevicesIsItsAuthors(t *testing.T) {
+	rolegrant.Grant(t, "operator", "org.manage_devices")
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		api := &scopeAPI{}
+		w := replay.NewWorldWithAPI(t, db, func(cfg *config.Config) { cfg.DeviceScopeDefault = "restricted" }, nil, api)
+		if _, err := db.Exec(context.Background(), "INSERT INTO user_peer_grants (user_id, peer_id) VALUES (?, 'D1')", replay.Users["operator"].ID); err != nil {
+			t.Fatal(err)
+		}
+		do := func(role, method, path, body string) replay.Answer {
+			req := replay.Request{Role: role, Method: method, Path: path}
+			if body != "" {
+				req.Body = replay.Text(body)
+			}
+			return w.Do(req)
+		}
+		open := map[string]bool{"Foreign alert": false, "Own alert": true, "Changed alert": true, "Own on D2": false, "Foreign on D1": true, "Foreign manual": false}
+		list, all := do("operator", "GET", "/api/panel/fleet/workflows", ""), do("admin", "GET", "/api/panel/fleet/workflows", "")
+		for name, want := range open {
+			if got := strings.Contains(list.Body, `"`+name+`"`); got != want {
+				t.Errorf("the operator's list holds %s: %v, want %v", name, got, want)
+			}
+			if !strings.Contains(all.Body, `"`+name+`"`) {
+				t.Errorf("the admin's list lacks %s", name)
+			}
+		}
+		const alert = `{"name":"x","nodes":[{"id":"n1","type":"trigger_event","config":{"event":"alert.raised"}}]}`
+		for id, want := range map[string]int{"80": 404, "81": 200, "82": 200, "83": 404, "84": 200, "85": 404} {
+			at := "/api/panel/fleet/workflows/" + id
+			for _, c := range []struct{ method, path, body string }{{"GET", at, ""}, {"GET", at + "/history", ""}, {"PUT", at, alert}, {"POST", at + "/execute", "{}"}, {"DELETE", at, ""}} {
+				if got := do("operator", c.method, c.path, c.body); got.Status != want {
+					t.Errorf("%s %s as the operator: %d %s, want %d", c.method, c.path, got.Status, got.Body, want)
+				}
+			}
+		}
+		// A new one that starts on an alert is the account's to make, one
+		// that goes on with somebody else's isn't
+		if got := do("operator", "POST", "/api/panel/fleet/workflows", alert); got.Status != 200 {
+			t.Errorf("a workflow of the operator's own: %d %s", got.Status, got.Body)
+		}
+		for id, want := range map[string]int{"80": 403, "81": 200} {
+			chain := `{"name":"x","nodes":[{"id":"n1","type":"trigger_manual","config":{"targets":"D1"}},{"id":"n2","type":"result_chain","config":{"workflow_id":"` + id + `"}}]}`
+			if got := do("operator", "POST", "/api/panel/fleet/workflows", chain); got.Status != want {
+				t.Errorf("a workflow that starts workflow %s: %d %s, want %d", id, got.Status, got.Body, want)
+			}
+		}
+	})
 }
 
 // TestFleetKeepsToTheDeviceScope: the console calls the API server as

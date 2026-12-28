@@ -115,9 +115,8 @@ const maxListed = 500
 // listTickets returns the tickets that pass every filter and whose title
 // or description holds the search text, newest first and maxListed at
 // most; tickets of the same second by their id. search is undefined for a
-// list without a search. A limited scope keeps the tickets of its devices
-// and those of no device.
-func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsbind.Value, scope *access.DeviceScope) ([]ticket, error) {
+// list without a search. reach keeps the tickets the account reads.
+func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsbind.Value, reach access.TicketReach) ([]ticket, error) {
 	where := "WHERE 1=1"
 	var values []jsbind.Value
 	placeholders := 0
@@ -126,10 +125,10 @@ func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsb
 		values = append(values, f.value)
 		placeholders++
 	}
-	scoped, ids := inScope(scope)
+	scoped, scopeValues := inReach(reach)
 	where += scoped
-	values = append(values, ids...)
-	placeholders += len(ids)
+	values = append(values, scopeValues...)
+	placeholders += len(scopeValues)
 	if !search.IsUndefined() {
 		// Only a text is searched for; any other value matches everything
 		pattern := jsbind.String("%" + store.EscapeLike(search.Str()) + "%")
@@ -173,7 +172,7 @@ type ticketStats struct {
 
 // countTickets counts every ticket, or with assignee set the tickets
 // assigned to it.
-func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, scope *access.DeviceScope) (ticketStats, error) {
+func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, reach access.TicketReach) (ticketStats, error) {
 	var s ticketStats
 	query := `SELECT COUNT(*),
 		COUNT(CASE WHEN status = 'open' THEN 1 END),
@@ -186,9 +185,9 @@ func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, scop
 		query += " AND assigned_to = ?"
 		values = append(values, assignee)
 	}
-	scoped, ids := inScope(scope)
+	scoped, scopeValues := inReach(reach)
 	query += scoped
-	values = append(values, ids...)
+	values = append(values, scopeValues...)
 	args, err := jsbind.Args(db.Dialect(), len(values), values...)
 	if err != nil {
 		return s, fmt.Errorf("count tickets: %w", err)
@@ -200,23 +199,25 @@ func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, scop
 	return s, nil
 }
 
-// inScope is the condition that keeps the tickets of a limited scope's
-// devices and those of no device, with its values; "" for no limit.
-func inScope(scope *access.DeviceScope) (string, []jsbind.Value) {
-	if scope.Unlimited() {
+// inReach is the condition that keeps the tickets an account reads, with
+// its values; "" for an account that reads all.
+func inReach(reach access.TicketReach) (string, []jsbind.Value) {
+	devices, args := "", []any{}
+	if ids := reach.Scope.IDs(); len(ids) > 0 {
+		devices = "device_id IN (?" + strings.Repeat(", ?", len(ids)-1) + ")"
+		for _, id := range ids {
+			args = append(args, id)
+		}
+	}
+	condition, args := reach.Where(devices, args)
+	if condition == "" {
 		return "", nil
 	}
-	ids := scope.IDs()
-	values := make([]jsbind.Value, len(ids))
-	marks := make([]string, len(ids))
-	for i, id := range ids {
-		values[i], marks[i] = jsbind.String(id), "?"
+	values := make([]jsbind.Value, len(args))
+	for i, arg := range args {
+		values[i] = jsbind.String(arg.(string))
 	}
-	condition := " AND (device_id IS NULL OR device_id = ''"
-	if len(ids) > 0 {
-		condition += " OR device_id IN (" + strings.Join(marks, ", ") + ")"
-	}
-	return condition + ")", values
+	return " AND " + condition, values
 }
 
 // newTicket is what a ticket is made from. Empty values have been

@@ -1488,6 +1488,17 @@ func TestServerAlertTrustsOnlyItsOwnTransport(t *testing.T) {
 				t.Errorf("alert %d: %v %q, want %q", i, ok, why, want)
 			}
 		}
+		// The same connection as one of an organization, which doesn't get the
+		// events of the whole installation
+		if _, err := db.Exec(t.Context(), `UPDATE wazuh_connections SET scope = 'organization', org_id = 'acme' WHERE id = ?`, af.c.ID); err != nil {
+			t.Fatal(err)
+		}
+		if ok, why := af.s.OwnTransport(t.Context(), got[0]); ok || why != "organization" {
+			t.Errorf("an alert of an organization's connection: %v %q", ok, why)
+		}
+		if af.s.BanTransport(t.Context()) {
+			t.Error("the ban's transport is there through an organization's connection")
+		}
 	})
 }
 

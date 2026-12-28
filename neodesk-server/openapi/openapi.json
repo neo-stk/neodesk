@@ -2145,19 +2145,27 @@
            },
            "per_hour_count": {
             "type": "integer",
-            "description": "Automatic isolations of the whole installation within an hour, 1 to 1000, 10 by default"
+            "description": "Automatic isolations of the whole installation within an hour, 1 to 1000, 50 by default"
+           },
+           "per_org_hour_count": {
+            "type": "integer",
+            "description": "Automatic isolations of one organization's devices within an hour, at most per_hour_count, 10 by default; devices in no organization count together"
            },
            "per_source_hour_count": {
             "type": "integer",
-            "description": "Automatic isolations of one rule or workflow within an hour, at most per_hour_count, 5 by default"
+            "description": "Automatic isolations of one rule or workflow on one organization's devices within an hour, at most per_org_hour_count, 5 by default"
            },
            "actions_per_hour_count": {
             "type": "integer",
-            "description": "Other automatic actions (end sessions, block, lock, message) of the whole installation within an hour, 1 to 1000, 60 by default"
+            "description": "Other automatic actions (end sessions, block, lock, message) of the whole installation within an hour, 1 to 1000, 300 by default"
+           },
+           "actions_per_org_hour_count": {
+            "type": "integer",
+            "description": "Other automatic actions on one organization's devices within an hour, at most actions_per_hour_count, 60 by default; devices in no organization count together"
            },
            "actions_per_source_hour_count": {
             "type": "integer",
-            "description": "Other automatic actions of one rule or workflow within an hour, at most actions_per_hour_count, 20 by default"
+            "description": "Other automatic actions of one rule or workflow on one organization's devices within an hour, at most actions_per_org_hour_count, 20 by default"
            },
            "ban_failed_signins": {
             "type": "boolean",
@@ -2175,8 +2183,10 @@
           "required": [
            "auto_isolate",
            "per_hour_count",
+           "per_org_hour_count",
            "per_source_hour_count",
            "actions_per_hour_count",
+           "actions_per_org_hour_count",
            "actions_per_source_hour_count",
            "ban_failed_signins",
            "ban_minutes",
@@ -2301,7 +2311,7 @@
    "put": {
     "operationId": "automationResponseFence",
     "summary": "Switch automatic isolation on or off and set the caps of automatic actions",
-    "description": "Switching it on needs confirm: true and device.isolate as well: rules and workflows may then cut devices off the network by themselves, within the caps, never a protected host, for at most 24 hours each. Changing any cap needs device.isolate too, whether automatic isolation is on or off; switching it off needs only server.config. Switching the ban after many failed sign-ins on, or changing its length, needs device.isolate and switching it on needs confirm too. Isolations count under per_hour_count and per_source_hour_count; ending sessions, blocking, locking and messages under actions_per_hour_count and actions_per_source_hour_count. When a cap is hit NeoDesk takes no more of those actions for the hour, raises an alert and writes device_response_capped. Writes response_fence_changed.",
+    "description": "Switching it on needs confirm: true and device.isolate as well: rules and workflows may then cut devices off the network by themselves, within the caps, never a protected host, for at most 24 hours each. Changing any cap needs device.isolate too, whether automatic isolation is on or off; switching it off needs only server.config. Switching the ban after many failed sign-ins on, or changing its length, needs device.isolate and switching it on needs confirm too. Isolations count under per_hour_count, per_org_hour_count and per_source_hour_count; ending sessions, blocking, locking and messages under actions_per_hour_count, actions_per_org_hour_count and actions_per_source_hour_count. A change of the installation's cap alone also lowers an organization's that is above it. When a cap is hit NeoDesk takes no more of those actions for the hour, raises an alert and writes device_response_capped. Writes response_fence_changed.",
     "tags": [
      "automation"
     ],
@@ -2320,12 +2330,22 @@
           "minimum": 1,
           "maximum": 1000
          },
+         "per_org_hour_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+         },
          "per_source_hour_count": {
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
          },
          "actions_per_hour_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+         },
+         "actions_per_org_hour_count": {
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
@@ -2374,19 +2394,27 @@
            },
            "per_hour_count": {
             "type": "integer",
-            "description": "Automatic isolations of the whole installation within an hour, 1 to 1000, 10 by default"
+            "description": "Automatic isolations of the whole installation within an hour, 1 to 1000, 50 by default"
+           },
+           "per_org_hour_count": {
+            "type": "integer",
+            "description": "Automatic isolations of one organization's devices within an hour, at most per_hour_count, 10 by default; devices in no organization count together"
            },
            "per_source_hour_count": {
             "type": "integer",
-            "description": "Automatic isolations of one rule or workflow within an hour, at most per_hour_count, 5 by default"
+            "description": "Automatic isolations of one rule or workflow on one organization's devices within an hour, at most per_org_hour_count, 5 by default"
            },
            "actions_per_hour_count": {
             "type": "integer",
-            "description": "Other automatic actions (end sessions, block, lock, message) of the whole installation within an hour, 1 to 1000, 60 by default"
+            "description": "Other automatic actions (end sessions, block, lock, message) of the whole installation within an hour, 1 to 1000, 300 by default"
+           },
+           "actions_per_org_hour_count": {
+            "type": "integer",
+            "description": "Other automatic actions on one organization's devices within an hour, at most actions_per_hour_count, 60 by default; devices in no organization count together"
            },
            "actions_per_source_hour_count": {
             "type": "integer",
-            "description": "Other automatic actions of one rule or workflow within an hour, at most actions_per_hour_count, 20 by default"
+            "description": "Other automatic actions of one rule or workflow on one organization's devices within an hour, at most actions_per_org_hour_count, 20 by default"
            },
            "ban_failed_signins": {
             "type": "boolean",
@@ -2404,8 +2432,10 @@
           "required": [
            "auto_isolate",
            "per_hour_count",
+           "per_org_hour_count",
            "per_source_hour_count",
            "actions_per_hour_count",
+           "actions_per_org_hour_count",
            "actions_per_source_hour_count",
            "ban_failed_signins",
            "ban_minutes",
@@ -2606,7 +2636,7 @@
            },
            "brake_per_hour_count": {
             "type": "integer",
-            "description": "How many alerts the rule may raise within an hour, 1 to 10000, 60 by default. Above it the rule pauses itself with no end (paused_by brake), writes alert_rule_paused to the audit log and raises one alert about that; a person resumes it"
+            "description": "How many alerts the rule may raise within an hour, 1 to 10000, 60 by default. Above it the rule pauses itself with no end (paused_by brake) for the Wazuh connection, and with a connection of the server the organization, the alerts came from, writes alert_rule_paused to the audit log and raises one alert about that; a person resumes it"
            },
            "actions": {
             "type": "array",
@@ -2971,7 +3001,7 @@
            },
            "brake_per_hour_count": {
             "type": "integer",
-            "description": "How many alerts the rule may raise within an hour, 1 to 10000, 60 by default. Above it the rule pauses itself with no end (paused_by brake), writes alert_rule_paused to the audit log and raises one alert about that; a person resumes it"
+            "description": "How many alerts the rule may raise within an hour, 1 to 10000, 60 by default. Above it the rule pauses itself with no end (paused_by brake) for the Wazuh connection, and with a connection of the server the organization, the alerts came from, writes alert_rule_paused to the audit log and raises one alert about that; a person resumes it"
            },
            "actions": {
             "type": "array",
@@ -14027,6 +14057,16 @@
      },
      "404": {
       "$ref": "#/components/responses/ConsoleNotFound"
+     },
+     "502": {
+      "description": "The server refused the change",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "security": [
@@ -19252,33 +19292,10 @@
    "post": {
     "operationId": "generatorInstall",
     "summary": "Install the generator module",
-    "description": "Syncs the client source of embedded mode from repo and ref or tag, after making sure a signing key exists. It can take minutes and runs on when the caller stops waiting; module status shows the result. Without embedded mode it answers 409. Admins only: super_admin, admin, global_admin or server_admin.",
+    "description": "Syncs the client source of embedded mode after making sure a signing key exists. The repository and the ref are set on the server's host (NEODESK_CLIENT_REPO, NEODESK_CLIENT_REF); without a ref it is the newest imported Companion release. A bundle that was prepared for another commit is built from the synced one after POST /api/generator/bundles/{bundle_id}/rebuild. It can take minutes and runs on when the caller stops waiting; module status shows the result. Without embedded mode it answers 409. Admins only: super_admin, admin or server_admin.",
     "tags": [
      "generator"
     ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "repo": {
-          "type": "string",
-          "description": "The GitHub repository, owner/name"
-         },
-         "tag": {
-          "type": "string",
-          "description": "The tag to sync, when ref is not given"
-         },
-         "ref": {
-          "type": "string",
-          "description": "The branch, tag or commit to sync"
-         }
-        }
-       }
-      }
-     }
-    },
     "responses": {
      "200": {
       "description": "Done",
@@ -19303,7 +19320,7 @@
       }
      },
      "400": {
-      "description": "custom_client_signing_seed_required",
+      "description": "custom_client_signing_seed_required, or host_only_key: the body names a repo, ref or tag",
       "content": {
        "application/json": {
         "schema": {
@@ -19328,7 +19345,7 @@
       "$ref": "#/components/responses/ConsoleUnauthorized"
      },
      "403": {
-      "description": "Admin access required: the route needs the super_admin, admin, global_admin or server_admin role",
+      "description": "Admin access required, or the account lacks server.config",
       "content": {
        "application/json": {
         "schema": {
@@ -19414,6 +19431,7 @@
       "csrfToken": []
      }
     ],
+    "x-permission": "server.config",
     "x-command": "neodesk generator install"
    }
   },
@@ -24473,7 +24491,7 @@
    "patch": {
     "operationId": "wazuhUpdate",
     "summary": "Change a connection",
-    "description": "Give the fields to change; scope and organization are fixed. Refused while a setup works on the connection. Writes wazuh_connection_changed to the audit log with the names of the changed fields.",
+    "description": "Give the fields to change; scope and organization are fixed. Refused while a setup works on the connection. Writes wazuh_connection_changed to the audit log with the names of the changed fields. On an organization's connection that reads one agent group, only a server-wide account changes the indexer's address and login, and with an indexer the api_url too; it names the api_url in the change that gives such a connection an indexer.",
     "tags": [
      "wazuh"
     ],
@@ -25715,7 +25733,7 @@
    "post": {
     "operationId": "wazuhRolloutDryRun",
     "summary": "Show what the rollout's next run would do",
-    "description": "Judges every device the rollout selects as a run would, now, and answers the jobs it would queue and the devices that wait, with exact counts, without queueing, registering or writing anything. Asks Wazuh for the manager's version and the fleet for the device scope of the account the rollout runs as. With fields of the rollout's PATCH in the body, it judges the rollout as changed and as run by the caller, who becomes the account it runs as with the change: the numbers a person confirms before switching a rollout on or widening it. An empty body judges it as it is.",
+    "description": "Judges every device the rollout selects as a run would, now, and answers the jobs it would queue and the devices that wait, with exact counts, without queueing, registering or writing anything. Asks Wazuh for the manager's version and the fleet for the device scope of the account the rollout runs as. With fields of the rollout's PATCH in the body, it judges the rollout as changed and as run by the caller, who becomes the account it runs as with the change: the numbers a person confirms before switching a rollout on or widening it. An empty body judges it as it is. The numbers are those of the whole run; an account limited to some devices gets the names of those.",
     "tags": [
      "wazuh"
     ],
@@ -25827,7 +25845,7 @@
    "get": {
     "operationId": "wazuhRolloutDevices",
     "summary": "List the devices of an agent rollout",
-    "description": "The devices the rollout selects, with their state as its last run saw them, by device ID.",
+    "description": "The devices the rollout selects, with their state as its last run saw them, by device ID. An account limited to some devices gets those, in the counts too.",
     "tags": [
      "wazuh"
     ],
@@ -36319,7 +36337,7 @@
    "get": {
     "operationId": "billingReportsExport",
     "summary": "Export billing work reports as CSV or PDF (use --output)",
-    "description": "With format=csv the console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. With format=pdf the console makes the PDF from the server API's CSV: labels in the request's language, dates, durations and amounts in the formats of the account (its time zone, the browser's region), A4, or US Letter for a reader in the US or Canada. Holds up to 5000 reports, each with its session. The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column.",
+    "description": "With format=csv the console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. With format=pdf the console makes the PDF from the server API's CSV: labels in the request's language, dates, durations and amounts in the formats of the account (its time zone, the browser's region), A4, or US Letter for a reader in the US or Canada. Holds up to 5000 reports, each with its session; when there are older ones, a last line says so. The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column.",
     "tags": [
      "billing"
     ],
@@ -36637,7 +36655,7 @@
    "get": {
     "operationId": "billingSessionsExport",
     "summary": "Export billed sessions as CSV (use --output)",
-    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Holds up to 5000 sessions, newest first. The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column.",
+    "description": "The console passes the call on to the server API and answers with what it said, errors as {\"error\": \"...\"}. Holds up to 5000 sessions, newest first; when there are older ones, a last line says so. The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column.",
     "tags": [
      "billing"
     ],
@@ -39847,6 +39865,10 @@
              },
              "created_by": {
               "type": "string"
+             },
+             "updated_by": {
+              "type": "string",
+              "description": "Who changed the workflow last, empty when nobody has"
              },
              "created_at": {
               "type": "string",
@@ -52632,7 +52654,7 @@
       "csrfToken": []
      }
     ],
-    "x-permission": "remote_target.test",
+    "x-permission": "remote_target.test and remote_target.edit",
     "x-command": "neodesk remote-targets test"
    }
   },
@@ -60665,10 +60687,19 @@
               "open",
               "restricted"
              ]
+            },
+            "tickets_without_device": {
+             "type": "string",
+             "enum": [
+              "all",
+              "own"
+             ],
+             "description": "Who reads a ticket that names no device: all is every account that reads tickets; with own an account limited to some devices reads only those assigned to it or opened by it"
             }
            },
            "required": [
-            "mode"
+            "mode",
+            "tickets_without_device"
            ]
           }
          },
@@ -60693,7 +60724,7 @@
    "post": {
     "operationId": "settingsDeviceScopeSet",
     "summary": "Set whether new accounts see every device",
-    "description": "Logs the change in the audit log.",
+    "description": "Give mode, tickets_without_device or both. Logs each change in the audit log.",
     "tags": [
      "settings"
     ],
@@ -60711,11 +60742,16 @@
            "restricted"
           ],
           "description": "In any letter case; empty means open"
+         },
+         "tickets_without_device": {
+          "type": "string",
+          "enum": [
+           "all",
+           "own"
+          ],
+          "description": "Who reads a ticket that names no device: all is every account that reads tickets; with own an account limited to some devices reads only those assigned to it or opened by it. A new install starts with own"
          }
-        },
-        "required": [
-         "mode"
-        ]
+        }
        }
       }
      }
@@ -60740,10 +60776,19 @@
               "open",
               "restricted"
              ]
+            },
+            "tickets_without_device": {
+             "type": "string",
+             "enum": [
+              "all",
+              "own"
+             ],
+             "description": "Who reads a ticket that names no device: all is every account that reads tickets; with own an account limited to some devices reads only those assigned to it or opened by it"
             }
            },
            "required": [
-            "mode"
+            "mode",
+            "tickets_without_device"
            ]
           }
          },
@@ -60756,7 +60801,7 @@
       }
      },
      "400": {
-      "description": "No mode, or one that is not open or restricted",
+      "description": "Neither member, or a value that is not one of its own",
       "content": {
        "application/json": {
         "schema": {
@@ -74884,7 +74929,7 @@
    "get": {
     "operationId": "usersAvatars",
     "summary": "List which accounts have a profile picture",
-    "description": "Every signed-in account may read it.",
+    "description": "An account with a role for the whole server sees everybody's, any other its own, those of the members of its organizations and those of the server's own staff (accounts with a role for the whole server or in no organization).",
     "tags": [
      "users"
     ],
@@ -77309,7 +77354,7 @@
    "get": {
     "operationId": "usersAvatar",
     "summary": "Download an account's profile picture (use --output)",
-    "description": "Every signed-in account may read any picture. The ETag is the picture's version: with ?v= set to the current version the answer may be kept for a day, and If-None-Match with the ETag answers 304.",
+    "description": "An account with a role for the whole server sees everybody's, any other its own, those of the members of its organizations and those of the server's own staff (accounts with a role for the whole server or in no organization); any other picture answers 404. The ETag is the picture's version: with ?v= set to the current version the answer may be kept for a day, and If-None-Match with the ETag answers 304.",
     "tags": [
      "users"
     ],
@@ -83191,7 +83236,7 @@
    "get": {
     "operationId": "serverGetBillingCheck",
     "summary": "Check whether a device may start a billed session",
-    "description": "Answers allowed: true without a contract, and when billing is not set up on the server.",
+    "description": "Answers allowed: true without a contract, and when billing is not set up on the server. A caller limited to some devices gets 403 for any other device.",
     "tags": [
      "server billing"
     ],
@@ -83268,6 +83313,7 @@
    "get": {
     "operationId": "serverGetBillingContracts",
     "summary": "List billing contracts",
+    "description": "A caller limited to some devices gets the contracts of those devices, of the device groups open to it and of the organizations that hold one of its devices.",
     "tags": [
      "server billing"
     ],
@@ -84018,6 +84064,7 @@
    "get": {
     "operationId": "serverGetBillingPackagesIdPreview",
     "summary": "Show what a package billed in one month",
+    "description": "Worked out over the contracts the caller sees.",
     "tags": [
      "server billing"
     ],
@@ -84038,6 +84085,14 @@
       "schema": {
        "type": "string",
        "pattern": "^[0-9]{4}-[0-9]{2}$"
+      }
+     },
+     {
+      "name": "contract_ids",
+      "in": "query",
+      "description": "Only these contracts, separated by commas; an empty value keeps none",
+      "schema": {
+       "type": "string"
       }
      }
     ],
@@ -84103,6 +84158,7 @@
    "get": {
     "operationId": "serverGetBillingReports",
     "summary": "List work reports",
+    "description": "A caller limited to some devices gets the rows of those devices alone.",
     "tags": [
      "server billing"
     ],
@@ -84187,7 +84243,7 @@
    "get": {
     "operationId": "serverGetBillingReportsExport",
     "summary": "Export work reports as CSV",
-    "description": "Holds up to 5000 reports, each with its session. The PDF is the console's (GET /api/panel/billing/reports/export?format=pdf). The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column.",
+    "description": "Holds up to 5000 reports, each with its session; when there are older ones, a last line says so. The PDF is the console's (GET /api/panel/billing/reports/export?format=pdf). The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column. A caller limited to some devices gets the rows of those devices alone. device_ids only narrows them.",
     "tags": [
      "server billing"
     ],
@@ -84475,6 +84531,7 @@
    "get": {
     "operationId": "serverGetBillingSessions",
     "summary": "List billed sessions",
+    "description": "A caller limited to some devices gets the rows of those devices alone.",
     "tags": [
      "server billing"
     ],
@@ -84573,7 +84630,7 @@
    "get": {
     "operationId": "serverGetBillingSessionsExport",
     "summary": "Export billed sessions as CSV",
-    "description": "Holds up to 5000 sessions, newest first. The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column.",
+    "description": "Holds up to 5000 sessions, newest first; when there are older ones, a last line says so. The CSV is UTF-8 with a byte order mark, comma separated with CRLF line ends; times are RFC 3339 UTC with milliseconds, amounts decimal strings in the currency's major unit with the currency in the next column. A caller limited to some devices gets the rows of those devices alone. device_ids only narrows them.",
     "tags": [
      "server billing"
     ],
@@ -84670,6 +84727,7 @@
    "get": {
     "operationId": "serverGetBillingSessionsPending",
     "summary": "Show the billed session of a device that waits for its report",
+    "description": "A caller limited to some devices gets 403 for any other device.",
     "tags": [
      "server billing"
     ],
@@ -84759,6 +84817,7 @@
    "get": {
     "operationId": "serverGetBillingSessionsId",
     "summary": "Show a billed session with its device",
+    "description": "A caller limited to some devices gets 403 for a session of any other device.",
     "tags": [
      "server billing"
     ],
@@ -84899,7 +84958,7 @@
    "post": {
     "operationId": "serverPostBillingSessionsIdReport",
     "summary": "Write the work report of a billed session",
-    "description": "Saves the report and closes the session. The report names the caller; when the server cannot tell who called, the X-Operator-Id header, else \"operator\".",
+    "description": "Saves the report and closes the session. The report names the caller; when the server cannot tell who called, the X-Operator-Id header, else \"operator\". Without user.edit a caller files the report of its own sessions only: the ones that name it as the operator. A caller limited to some devices gets 403 for a session of any other device.",
     "tags": [
      "server billing"
     ],
@@ -92583,6 +92642,10 @@
              },
              "created_by": {
               "type": "string"
+             },
+             "updated_by": {
+              "type": "string",
+              "description": "Who changed the workflow last, empty when nobody has"
              },
              "created_at": {
               "type": "string",
@@ -107377,7 +107440,7 @@
       }
      }
     },
-    "x-permission": "remote_target.test",
+    "x-permission": "remote_target.test and remote_target.edit",
     "security": [
      {
       "serverApiKey": []
@@ -121563,7 +121626,7 @@
        },
        "brake_per_hour_count": {
         "type": "integer",
-        "description": "How many alerts the rule may raise within an hour, 1 to 10000, 60 by default. Above it the rule pauses itself with no end (paused_by brake), writes alert_rule_paused to the audit log and raises one alert about that; a person resumes it"
+        "description": "How many alerts the rule may raise within an hour, 1 to 10000, 60 by default. Above it the rule pauses itself with no end (paused_by brake) for the Wazuh connection, and with a connection of the server the organization, the alerts came from, writes alert_rule_paused to the audit log and raises one alert about that; a person resumes it"
        },
        "actions": {
         "type": "array",
@@ -126455,6 +126518,10 @@
      },
      "created_by": {
       "type": "string"
+     },
+     "updated_by": {
+      "type": "string",
+      "description": "Who changed the workflow last, empty when nobody has"
      },
      "created_at": {
       "type": "string",
@@ -134199,6 +134266,10 @@
      "created_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "paused_for": {
+      "type": "string",
+      "description": "Only on a pause of the brake: the Wazuh connection, and with a connection of the server the organization, the rule is paused for. Without it the whole rule is paused"
      },
      "rule_name": {
       "type": "string"

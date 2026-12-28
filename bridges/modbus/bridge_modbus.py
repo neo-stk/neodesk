@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import json
 import logging
+import math
 import struct
 import sys
 from pathlib import Path
@@ -45,6 +46,28 @@ def decode_registers(regs: list[int], data_type: str, scale: float, offset: floa
         raw_bytes += struct.pack(">H", r)
     value = struct.unpack(fmt, raw_bytes)[0]
     return round(value * scale + offset, 4)
+
+
+def bound(reg: dict, key: str, default: Any) -> Any:
+    """A register's min or max, default where the map has none or null."""
+    return default if reg.get(key) is None else reg[key]
+
+
+def command_value(reg: dict, value: Any) -> float:
+    """The number a command writes to a register: finite, and within the
+    register's min and max. A slider without them goes from 0 to 100, as it
+    is shown. Raises ValueError for any other value."""
+    try:
+        number = float(value)
+    except TypeError:
+        number = math.nan
+    if not math.isfinite(number):
+        raise ValueError(f"{reg['widget_id']}: {value} is no number")
+    default = (0, 100) if reg.get("widget") == "slider" else (None, None)
+    low, high = bound(reg, "min", default[0]), bound(reg, "max", default[1])
+    if (low is not None and number < low) or (high is not None and number > high):
+        raise ValueError(f"{reg['widget_id']}: {number:g} is outside {low} to {high}")
+    return number
 
 
 def encode_value(value: float, data_type: str, scale: float, offset: float) -> list[int]:
@@ -100,11 +123,11 @@ class ModbusBridge:
             ro = reg.get("readonly", True)
 
             if wtype == "gauge":
-                self.bridge.add_widget(gauge(wid, label, unit=reg.get("unit", ""), min_val=reg.get("min", 0), max_val=reg.get("max", 100)))
+                self.bridge.add_widget(gauge(wid, label, unit=reg.get("unit", ""), min_val=bound(reg, "min", 0), max_val=bound(reg, "max", 100)))
             elif wtype == "toggle":
                 self.bridge.add_widget(toggle(wid, label))
             elif wtype == "slider":
-                self.bridge.add_widget(slider(wid, label, min_val=reg.get("min", 0), max_val=reg.get("max", 100), step=reg.get("step", 1), unit=reg.get("unit", "")))
+                self.bridge.add_widget(slider(wid, label, min_val=bound(reg, "min", 0), max_val=bound(reg, "max", 100), step=reg.get("step", 1), unit=reg.get("unit", "")))
             else:
                 self.bridge.add_widget(text_widget(wid, label, readonly=ro))
 
@@ -180,14 +203,15 @@ class ModbusBridge:
             result = await self.client.write_coil(addr, bool(value), device_id=unit)
             written: Any = bool(value)
         else:
+            number = command_value(reg, value)
             regs = encode_value(
-                float(value),
+                number,
                 reg.get("data_type", "uint16"),
                 reg.get("scale", 1.0),
                 reg.get("offset", 0.0),
             )
             result = await self.client.write_registers(addr, regs, device_id=unit)
-            written = float(value)
+            written = number
         if result.isError():
             raise RuntimeError(f"the device refused the write to {rtype} {addr}: {result}")
         return written

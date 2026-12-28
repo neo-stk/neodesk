@@ -204,6 +204,20 @@ func indexerChange(in core.Input, c *core.Connection) bool {
 		(in.IndexerPassword != nil && *in.IndexerPassword != integrations.Mask && *in.IndexerPassword != "")
 }
 
+// readsSharedIndexer reports whether an input makes c a one-group
+// connection with an indexer: it gives one an indexer, or turns one with an
+// indexer from the whole manager to one group.
+func readsSharedIndexer(in core.Input, c *core.Connection) bool {
+	after := *c
+	if in.WholeManager != nil {
+		after.WholeManager = *in.WholeManager
+	}
+	if in.IndexerURL != nil {
+		after.IndexerURL = strings.TrimSpace(*in.IndexerURL)
+	}
+	return core.OneGroup(&after) && after.IndexerURL != "" && (!core.OneGroup(c) || c.IndexerURL == "")
+}
+
 // mayCreate holds a new connection to the account's reach: one of the
 // server only for a server-wide account, one of an organization for an
 // account that reaches it. An organization the account doesn't reach is
@@ -327,6 +341,18 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if !x.ServerWide() && core.OneGroup(c) && indexerChange(in, c) {
 		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.wazuh_indexer_server_only", nil), "indexer_server_only")
+		return
+	}
+	// On a one-group connection with an indexer login the API's address is
+	// a server-wide account's, as the login is, and that account names both
+	// in one change.
+	if core.OneGroup(c) && c.IndexerURL != "" && in.APIURL != nil && strings.TrimSpace(*in.APIURL) != c.APIURL && !x.ServerWide() {
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.wazuh_indexer_server_only", nil), "indexer_server_only")
+		return
+	}
+	if in.APIURL == nil && readsSharedIndexer(in, c) {
+		h.refused(w, r, &core.InvalidError{Field: "api_url",
+			Message: "Name the API's address (api_url) in the change that gives a connection with one agent group an indexer."})
 		return
 	}
 	// The group too: another group could be another organization's

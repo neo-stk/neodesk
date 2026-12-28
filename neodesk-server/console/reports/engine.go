@@ -90,10 +90,12 @@ type Filters struct {
 	From, To jsbind.Value
 	// Scope holds the devices the account may see; nil sees every device.
 	// The devices outside it, and their activity, data guard events,
-	// inventories, alerts and tickets, are left out of the reports; the
-	// tickets of no device stay. The alert rules and the network targets
-	// are read whole.
+	// inventories, alerts and tickets, are left out of the reports. The
+	// alert rules and the network targets are read whole.
 	Scope *access.DeviceScope
+	// Tickets is which tickets the account reads, for the tickets report;
+	// its scope is Scope.
+	Tickets access.TicketReach
 	// Audit is what the account may read of the audit log, for the
 	// security report; nil keeps every entry.
 	Audit *auditlog.View

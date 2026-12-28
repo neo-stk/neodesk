@@ -55,8 +55,22 @@ type SessionExportRow struct {
 // ReportsCSVHeader are the columns of the work reports CSV.
 var ReportsCSVHeader = []string{"session_id", "device_id", "org_id", "operator_id", "summary", "category", "ticket_ref", "billed_minutes", "amount", "currency", "created_at"}
 
+// cutLine starts the last line of an export that leaves out older rows.
+const cutLine = "Only the newest rows are in this file: "
+
+// cut adds the last line of an export that leaves out older rows.
+func cut(lines [][]string, columns int, more bool) [][]string {
+	if !more {
+		return lines
+	}
+	last := make([]string, columns)
+	last[0] = exportfile.Text(cutLine + exportfile.Int(int64(len(lines))))
+	return append(lines, last)
+}
+
 // WriteReportsCSV writes work reports as a CSV file (package exportfile).
-func WriteReportsCSV(rows []ReportExportRow) ([]byte, error) {
+// more says that there are older ones, which the last line says then.
+func WriteReportsCSV(rows []ReportExportRow, more bool) ([]byte, error) {
 	lines := make([][]string, 0, len(rows))
 	for _, r := range rows {
 		lines = append(lines, []string{
@@ -65,12 +79,13 @@ func WriteReportsCSV(rows []ReportExportRow) ([]byte, error) {
 			exportfile.Int(int64(r.BilledMin)), exportfile.Amount(r.AmountMinor, r.Currency), exportfile.Text(r.Currency), exportfile.Time(r.CreatedAt),
 		})
 	}
-	return exportfile.CSV(ReportsCSVHeader, lines)
+	return exportfile.CSV(ReportsCSVHeader, cut(lines, len(ReportsCSVHeader), more))
 }
 
 // WriteSessionsCSV writes billing sessions as a CSV file (package
-// exportfile).
-func WriteSessionsCSV(rows []SessionExportRow) ([]byte, error) {
+// exportfile). more says that there are older ones, which the last line
+// says then.
+func WriteSessionsCSV(rows []SessionExportRow, more bool) ([]byte, error) {
 	lines := make([][]string, 0, len(rows))
 	for _, r := range rows {
 		lines = append(lines, []string{
@@ -79,17 +94,22 @@ func WriteSessionsCSV(rows []SessionExportRow) ([]byte, error) {
 			exportfile.Time(r.StartedAt), exportfile.TimeOf(r.EndedAt),
 		})
 	}
-	return exportfile.CSV([]string{"id", "org_id", "device_id", "operator_id", "status", "billing_phase", "billed_minutes", "amount_overage", "currency", "started_at", "ended_at"}, lines)
+	header := []string{"id", "org_id", "device_id", "operator_id", "status", "billing_phase", "billed_minutes", "amount_overage", "currency", "started_at", "ended_at"}
+	return exportfile.CSV(header, cut(lines, len(header), more))
 }
 
 // ReadReportsCSV reads a work reports CSV as WriteReportsCSV writes it.
-func ReadReportsCSV(data []byte) ([]ReportExportRow, error) {
+// more says that the file leaves out older ones.
+func ReadReportsCSV(data []byte) (rows []ReportExportRow, more bool, err error) {
 	records, err := exportfile.Read(data, ',')
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if len(records) == 0 {
-		return nil, errors.New("work reports CSV without a header")
+		return nil, false, errors.New("work reports CSV without a header")
+	}
+	if last := len(records) - 1; last > 0 && strings.HasPrefix(exportfile.UnText(records[last][0]), cutLine) {
+		records, more = records[:last], true
 	}
 	col := map[string]int{}
 	for i, name := range records[0] {
@@ -97,10 +117,10 @@ func ReadReportsCSV(data []byte) ([]ReportExportRow, error) {
 	}
 	for _, name := range ReportsCSVHeader {
 		if _, ok := col[name]; !ok {
-			return nil, fmt.Errorf("work reports CSV without the column %s", name)
+			return nil, false, fmt.Errorf("work reports CSV without the column %s", name)
 		}
 	}
-	rows := make([]ReportExportRow, 0, len(records)-1)
+	rows = make([]ReportExportRow, 0, len(records)-1)
 	for n, rec := range records[1:] {
 		cell := func(name string) string {
 			if i := col[name]; i < len(rec) {
@@ -115,19 +135,19 @@ func ReadReportsCSV(data []byte) ([]ReportExportRow, error) {
 			TicketRef: exportfile.UnText(cell("ticket_ref")), Currency: exportfile.UnText(cell("currency")),
 		}
 		if row.BilledMin, err = strconv.Atoi(cell("billed_minutes")); err != nil {
-			return nil, fmt.Errorf("line %d: billed_minutes: %w", n+2, err)
+			return nil, false, fmt.Errorf("line %d: billed_minutes: %w", n+2, err)
 		}
 		if row.Currency != "" {
 			if row.AmountMinor, err = money.Parse(cell("amount"), row.Currency); err != nil {
-				return nil, fmt.Errorf("line %d: amount: %w", n+2, err)
+				return nil, false, fmt.Errorf("line %d: amount: %w", n+2, err)
 			}
 		}
 		if row.CreatedAt, err = exportfile.ParseTime(cell("created_at")); err != nil {
-			return nil, fmt.Errorf("line %d: created_at: %w", n+2, err)
+			return nil, false, fmt.Errorf("line %d: created_at: %w", n+2, err)
 		}
 		rows = append(rows, row)
 	}
-	return rows, nil
+	return rows, more, nil
 }
 
 // PDFLabels are the texts of the work reports PDF in the reader's
@@ -139,6 +159,8 @@ type PDFLabels struct {
 	RTL bool
 	Title, Created, TimeZone, Session, Device, Organization, Operator, Time,
 	Billed, Amount, Category, Ticket, Summary, None string
+	// Cut is the last line of a document that leaves out older reports.
+	Cut string
 	// CategoryName is the name of a report category ("software"); nil or
 	// "" keeps the category as it is.
 	CategoryName func(category string) string
@@ -150,8 +172,8 @@ const pdfLabelWidth = 130
 // WriteReportsPDF writes work reports as a PDF for reader: labels from
 // labels, dates, durations and amounts in the reader's formats, on the
 // reader's paper (A4, or US Letter in the US and Canada). now is when it
-// is made.
-func WriteReportsPDF(rows []ReportExportRow, labels PDFLabels, reader humanize.Reader, now time.Time) ([]byte, error) {
+// is made; more says that there are older reports than these.
+func WriteReportsPDF(rows []ReportExportRow, more bool, labels PDFLabels, reader humanize.Reader, now time.Time) ([]byte, error) {
 	doc, err := pdfdoc.New(pdfdoc.Options{Paper: reader.PaperSize(), Language: labels.Language, RTL: labels.RTL, Title: labels.Title})
 	if err != nil {
 		return nil, err
@@ -196,6 +218,10 @@ func WriteReportsPDF(rows []ReportExportRow, labels PDFLabels, reader humanize.R
 		row(labels.Category, category)
 		row(labels.Ticket, r.TicketRef)
 		row(labels.Summary, r.Summary)
+	}
+	if more {
+		doc.Rule(8)
+		doc.Paragraph(labels.Cut, 10, pdfdoc.Black, 0)
 	}
 	return doc.Bytes()
 }

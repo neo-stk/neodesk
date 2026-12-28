@@ -349,7 +349,10 @@ type AlertFilter struct {
 	Linked string
 	// Connections, when not nil, are the only connections whose rows are
 	// listed: the ones the account may see. Empty lists nothing.
-	Connections   []string
+	Connections []string
+	// Devices, when not nil, keeps the alerts of these devices and those of
+	// agents linked to none.
+	Devices       []string
 	Offset, Limit int
 }
 
@@ -452,6 +455,9 @@ func (s *Service) Alerts(ctx context.Context, f AlertFilter) (*AlertList, error)
 	}
 	if f.DeviceID != "" {
 		add(`a.device_id = ? AND a.device_id <> ''`, f.DeviceID)
+	}
+	if f.Devices != nil {
+		add(ofDevices(s.o.DB, "a.device_id", f.Devices))
 	}
 	if f.MinLevel > 0 {
 		add(`a.level >= ?`, f.MinLevel)

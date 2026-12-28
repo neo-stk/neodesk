@@ -199,13 +199,26 @@ export async function saveConnectionMode(body: ConnectionModeSettings): Promise<
 	return out.restart_required ?? null;
 }
 
-export async function getDeviceScope(signal?: AbortSignal): Promise<'open' | 'restricted'> {
-	const out = await api(wrapped(v.looseObject({ mode: Text })), '/api/settings/device-scope', { signal });
-	return out.mode === 'restricted' ? 'restricted' : 'open';
+export interface DeviceScope {
+	mode: 'open' | 'restricted';
+	/** Who reads a ticket that names no device: everybody, or of limited accounts only whose it is */
+	tickets_without_device: 'all' | 'own';
 }
 
-export function saveDeviceScope(mode: 'open' | 'restricted') {
-	return api(Ok, '/api/settings/device-scope', { method: 'POST', body: { mode } });
+export async function getDeviceScope(signal?: AbortSignal): Promise<DeviceScope> {
+	const out = await api(
+		wrapped(v.looseObject({ mode: Text, tickets_without_device: v.optional(Text) })),
+		'/api/settings/device-scope',
+		{ signal }
+	);
+	return {
+		mode: out.mode === 'restricted' ? 'restricted' : 'open',
+		tickets_without_device: out.tickets_without_device === 'own' ? 'own' : 'all'
+	};
+}
+
+export function saveDeviceScope(scope: DeviceScope) {
+	return api(Ok, '/api/settings/device-scope', { method: 'POST', body: scope });
 }
 
 export const AvailabilityHistory = v.looseObject({ enabled: BoolLike, retention_days: OptNum });

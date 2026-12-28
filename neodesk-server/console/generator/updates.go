@@ -189,6 +189,13 @@ func (s *Service) syncRelease(ctx context.Context, ref any, force bool) (SyncRes
 	return result, nil
 }
 
+// InstallSource syncs the source to what the host set: the repository of
+// NEODESK_CLIENT_REPO at NEODESK_CLIENT_REF, else at the newest imported
+// Companion release, else its main branch.
+func (s *Service) InstallSource(ctx context.Context) (SyncResult, error) {
+	return s.syncRelease(ctx, s.defaultSyncRef(), true)
+}
+
 // RebuildForRelease is what an imported Companion release starts in
 // embedded mode: the source synced to the release's tag and a new
 // generation queued for every live bundle that recent says installed

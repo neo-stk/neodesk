@@ -3,6 +3,7 @@ package tickets
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -51,6 +52,62 @@ func TestAViewerReadsOnlyItsOwnTickets(t *testing.T) {
 			g.want(g.do(role, "GET", "/api/tickets/attachments/1", ""), 200, "hello")
 			g.want(g.do(role, "GET", "/api/tickets/stats", ""), 200, `{"total":3,"open":3,"in_progress":0,"resolved":0,"closed":0}`)
 		}
+	})
+}
+
+// TestTicketsWithoutADevice: with the setting on "own" an account limited
+// to some devices reads, lists and counts a ticket that names no device
+// only when it is assigned to it or it opened it, also in the bell; an
+// account without a limit reads them all.
+func TestTicketsWithoutADevice(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		g := newGroup(t, db)
+		ctx := context.Background()
+		for _, q := range []string{
+			`INSERT INTO settings (key, value) VALUES ('device_scope_default', 'restricted'), ('tickets_without_device', 'own')`,
+			`INSERT INTO users (id, username, password_hash, role) VALUES (5, 'e2e_operator', 'x', 'operator')`,
+			`INSERT INTO user_peer_grants (user_id, peer_id) VALUES (5, 'A')`,
+			`INSERT INTO tickets (id, title, device_id, created_by, assigned_to, source, status, priority) VALUES
+				(1, 'On A', 'A', 'e2e_admin', NULL, 'staff', 'open', 'medium'), (2, 'On C', 'C', 'e2e_admin', 'e2e_operator', 'staff', 'open', 'medium'),
+				(3, 'Of an admin', NULL, 'e2e_admin', NULL, 'staff', 'open', 'medium'), (4, 'By mail', '', 'mail:a@example.org', NULL, 'mail', 'open', 'medium'),
+				(5, 'Mail for the operator', NULL, 'mail:b@example.org', 'e2e_operator', 'mail', 'open', 'medium'),
+				(6, 'Of the operator', '', 'e2e_operator', NULL, 'staff', 'open', 'medium'),
+				(7, 'Of a sender by that name', NULL, 'e2e_operator', NULL, 'mail', 'open', 'medium')`,
+		} {
+			if _, err := db.Exec(ctx, q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		reads := map[string]bool{"1": true, "2": false, "3": false, "4": false, "5": true, "6": true, "7": false}
+		check := func(role string, all bool) {
+			t.Helper()
+			list, n := g.do(role, "GET", "/api/tickets", "").Body.String(), 0
+			for id, own := range reads {
+				want := own || all
+				if want {
+					n++
+				}
+				if got := strings.Contains(list, `"id":`+id+`,`) || strings.Contains(list, `"id":"`+id+`"`); got != want {
+					t.Errorf("the list of %s holds ticket %s: %v, want %v", role, id, got, want)
+				}
+				status := map[bool]int{true: 200, false: 404}[want]
+				if rec := g.do(role, "GET", "/api/tickets/"+id, ""); rec.Code != status {
+					t.Errorf("ticket %s as %s: %d, want %d", id, role, rec.Code, status)
+				}
+			}
+			if rec := g.do(role, "GET", "/api/tickets/stats", ""); !strings.Contains(rec.Body.String(), `{"total":`+strconv.Itoa(n)+`,`) {
+				t.Errorf("the counts of %s: %s, want %d", role, rec.Body, n)
+			}
+		}
+		check("operator", false)
+		check("admin", true)
+		if _, err := db.Exec(ctx, `UPDATE settings SET value = 'all' WHERE key = 'tickets_without_device'`); err != nil {
+			t.Fatal(err)
+		}
+		for id := range reads {
+			reads[id] = id != "2"
+		}
+		check("operator", false)
 	})
 }
 

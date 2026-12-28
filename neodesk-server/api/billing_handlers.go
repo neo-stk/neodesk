@@ -161,6 +161,10 @@ func (s *Server) handleListBillingContracts(w http.ResponseWriter, r *http.Reque
 		writeInternalError(w, err, "ListBillingContracts")
 		return
 	}
+	if contracts, err = s.visibleContracts(r, contracts); err != nil {
+		writeInternalError(w, err, "contract scope")
+		return
+	}
 	if contracts == nil {
 		contracts = []*db.BillingContract{}
 	}
@@ -345,6 +349,12 @@ func (s *Server) handleListBillingSessions(w http.ResponseWriter, r *http.Reques
 			filter.Limit = n
 		}
 	}
+	devices, err := s.billingDevices(r, nil)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	filter.DeviceIDs = devices
 	sessions, err := s.db.ListBillingSessions(filter)
 	if err != nil {
 		writeInternalError(w, err, "ListBillingSessions")
@@ -358,7 +368,8 @@ func (s *Server) handleListBillingSessions(w http.ResponseWriter, r *http.Reques
 
 // handleGetBillingSession answers one billing session with the device it
 // belongs to: {"session": ..., "device": ...}. device is null when the
-// device has no row or lies outside the caller's device scope.
+// device has no row. A session of a device outside the caller's device
+// scope answers 403.
 // GET /api/billing/sessions/{id}
 func (s *Server) handleGetBillingSession(w http.ResponseWriter, r *http.Request) {
 	sess, err := s.db.GetBillingSession(strings.TrimSpace(r.PathValue("id")))
@@ -370,22 +381,14 @@ func (s *Server) handleGetBillingSession(w http.ResponseWriter, r *http.Request)
 		writeInternalError(w, err, "GetBillingSession")
 		return
 	}
+	if !s.billingDeviceOpen(w, r, sess.DeviceID) {
+		return
+	}
 	var device *db.Peer
 	if sess.DeviceID != "" {
-		p, err := s.db.GetPeer(sess.DeviceID)
-		if err != nil {
+		if device, err = s.db.GetPeer(sess.DeviceID); err != nil {
 			writeInternalError(w, err, "GetPeer")
 			return
-		}
-		if p != nil {
-			visible, err := s.visiblePeerSet(r, []*db.Peer{p})
-			if err != nil {
-				writeInternalError(w, err, "device scope")
-				return
-			}
-			if visible == nil || visible[p.ID] {
-				device = p
-			}
 		}
 	}
 	out := map[string]any{"session": sess, "device": device}
@@ -403,7 +406,12 @@ func (s *Server) handleListBillingReports(w http.ResponseWriter, r *http.Request
 			limit = n
 		}
 	}
-	reports, err := s.db.ListBillingWorkReports(r.URL.Query().Get("org_id"), limit)
+	devices, err := s.billingDevices(r, nil)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	reports, err := s.db.ListBillingWorkReports(db.BillingReportFilter{OrgID: r.URL.Query().Get("org_id"), DeviceIDs: devices, Limit: limit})
 	if err != nil {
 		writeInternalError(w, err, "ListBillingWorkReports")
 		return
@@ -414,6 +422,8 @@ func (s *Server) handleListBillingReports(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"reports": reports})
 }
 
+// handleSubmitBillingReport files the work report of a session of a device
+// the caller sees. Without user.edit it is a session of the caller's own.
 // POST /api/billing/sessions/{id}/report
 func (s *Server) handleSubmitBillingReport(w http.ResponseWriter, r *http.Request) {
 	if s.billing == nil {
@@ -428,6 +438,15 @@ func (s *Server) handleSubmitBillingReport(w http.ResponseWriter, r *http.Reques
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		return
+	}
+	// An unknown session is SubmitWorkReport's to refuse
+	sess, err := s.db.GetBillingSession(sessionID)
+	if err != nil && !strings.Contains(err.Error(), "no rows in result set") {
+		writeInternalError(w, err, "GetBillingSession")
+		return
+	}
+	if err == nil && !s.mayReportSession(w, r, sess) {
 		return
 	}
 	operatorID := actorFromCtx(r)
@@ -451,6 +470,9 @@ func (s *Server) handleBillingConnectionCheck(w http.ResponseWriter, r *http.Req
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device_id required"})
 		return
 	}
+	if !s.billingDeviceOpen(w, r, deviceID) {
+		return
+	}
 	if s.billing == nil {
 		writeJSON(w, http.StatusOK, billing.ConnectionCheckResult{Allowed: true})
 		return
@@ -463,6 +485,9 @@ func (s *Server) handleGetPendingBillingSession(w http.ResponseWriter, r *http.R
 	deviceID := strings.TrimSpace(r.URL.Query().Get("device_id"))
 	if deviceID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device_id required"})
+		return
+	}
+	if !s.billingDeviceOpen(w, r, deviceID) {
 		return
 	}
 	sessions, err := s.db.ListBillingSessions(db.BillingSessionFilter{
@@ -481,24 +506,35 @@ func (s *Server) handleGetPendingBillingSession(w http.ResponseWriter, r *http.R
 	writeJSON(w, http.StatusOK, map[string]any{"session": sessions[0]})
 }
 
-// exportDevices reads device_ids of an export's query: the devices,
-// separated by commas, whose rows the export holds. It is nil without the
-// parameter, which keeps every row; an empty list keeps none. The console
-// names the devices of a limited account's scope with it.
-func exportDevices(r *http.Request) map[string]bool {
-	values, named := r.URL.Query()["device_ids"]
-	if !named {
-		return nil
-	}
-	keep := map[string]bool{}
-	for _, value := range values {
-		for _, id := range strings.Split(value, ",") {
-			if id = strings.TrimSpace(id); id != "" {
-				keep[id] = true
+// An export holds up to exportRows rows, read exportPage at a time, the
+// most a billing list returns at once.
+const (
+	exportRows = 5000
+	exportPage = 500
+)
+
+// exportPages reads the rows of an export page by page; more says that
+// there are older ones. A row that a new one moved onto the next page while
+// it read is taken once, by its id.
+func exportPages[T any](read func(limit, offset int) ([]T, error), id func(T) string) (out []T, more bool, err error) {
+	seen := map[string]bool{}
+	for offset := 0; offset < exportRows; offset += exportPage {
+		page, err := read(exportPage, offset)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, row := range page {
+			if key := id(row); !seen[key] {
+				seen[key] = true
+				out = append(out, row)
 			}
 		}
+		if len(page) < exportPage {
+			return out, false, nil
+		}
 	}
-	return keep
+	older, err := read(1, exportRows)
+	return out, len(older) > 0, err
 }
 
 // GET /api/billing/reports/export?format=csv&org_id=&device_ids=
@@ -516,31 +552,33 @@ func (s *Server) handleExportBillingReports(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	orgID := r.URL.Query().Get("org_id")
-	reports, err := s.db.ListBillingWorkReports(orgID, 5000)
+	// device_ids cuts the export to the devices it names
+	devices, err := s.billingDevices(r, idsInQuery(r, "device_ids"))
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	reports, more, err := exportPages(func(limit, offset int) ([]*db.BillingWorkReport, error) {
+		return s.db.ListBillingWorkReports(db.BillingReportFilter{OrgID: orgID, DeviceIDs: devices, Limit: limit, Offset: offset})
+	}, func(report *db.BillingWorkReport) string { return strconv.FormatInt(report.ID, 10) })
 	if err != nil {
 		writeInternalError(w, err, "ListBillingWorkReports")
 		return
 	}
-	sessions, err := s.db.ListBillingSessions(db.BillingSessionFilter{OrgID: orgID, Limit: 5000})
-	if err != nil {
-		writeInternalError(w, err, "ListBillingSessions")
-		return
-	}
-	sessMap := make(map[string]*db.BillingSession, len(sessions))
-	for _, sess := range sessions {
-		sessMap[sess.ID] = sess
+	// Each report's own session: it can be older than the newest ones
+	sessMap := make(map[string]*db.BillingSession, len(reports))
+	for _, report := range reports {
+		sess, err := s.db.GetBillingSession(report.SessionID)
+		if err != nil && !strings.Contains(err.Error(), "no rows in result set") {
+			writeInternalError(w, err, "GetBillingSession")
+			return
+		}
+		if err == nil {
+			sessMap[sess.ID] = sess
+		}
 	}
 	rows := billing.BuildReportExportRows(reports, sessMap)
-	if keep := exportDevices(r); keep != nil {
-		kept := rows[:0]
-		for _, row := range rows {
-			if keep[row.DeviceID] {
-				kept = append(kept, row)
-			}
-		}
-		rows = kept
-	}
-	data, err := billing.WriteReportsCSV(rows)
+	data, err := billing.WriteReportsCSV(rows, more)
 	if err != nil {
 		writeInternalError(w, err, "WriteReportsCSV")
 		return
@@ -558,18 +596,21 @@ func (s *Server) handleExportBillingSessions(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	orgID := r.URL.Query().Get("org_id")
-	sessions, err := s.db.ListBillingSessions(db.BillingSessionFilter{OrgID: orgID, Limit: 5000})
+	devices, err := s.billingDevices(r, idsInQuery(r, "device_ids"))
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	sessions, more, err := exportPages(func(limit, offset int) ([]*db.BillingSession, error) {
+		return s.db.ListBillingSessions(db.BillingSessionFilter{OrgID: orgID, DeviceIDs: devices, Limit: limit, Offset: offset})
+	}, func(sess *db.BillingSession) string { return sess.ID })
 	if err != nil {
 		writeInternalError(w, err, "ListBillingSessions")
 		return
 	}
-	keep := exportDevices(r)
-	exportRows := make([]billing.SessionExportRow, 0, len(sessions))
+	rows := make([]billing.SessionExportRow, 0, len(sessions))
 	for _, sess := range sessions {
-		if keep != nil && !keep[sess.DeviceID] {
-			continue
-		}
-		exportRows = append(exportRows, billing.SessionExportRow{
+		rows = append(rows, billing.SessionExportRow{
 			ID:                 sess.ID,
 			OrgID:              sess.OrgID,
 			DeviceID:           sess.DeviceID,
@@ -583,7 +624,7 @@ func (s *Server) handleExportBillingSessions(w http.ResponseWriter, r *http.Requ
 			EndedAt:            sess.EndedAt.Std(),
 		})
 	}
-	data, err := billing.WriteSessionsCSV(exportRows)
+	data, err := billing.WriteSessionsCSV(rows, more)
 	if err != nil {
 		writeInternalError(w, err, "WriteSessionsCSV")
 		return
@@ -593,8 +634,9 @@ func (s *Server) handleExportBillingSessions(w http.ResponseWriter, r *http.Requ
 	w.Write(data)
 }
 
-// GET /api/billing/packages/{id}/preview?period=YYYY-MM
-// Package month preview for commercialization PPM (company, devices, used/remaining/overage).
+// GET /api/billing/packages/{id}/preview?period=YYYY-MM&contract_ids=
+// Package month preview for commercialization PPM (company, devices, used/remaining/overage),
+// over the contracts the caller sees and, with contract_ids, only the ones it names.
 func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	pkg, err := s.db.GetBillingPackage(id)
@@ -618,6 +660,11 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 		writeInternalError(w, err, "ListBillingContracts")
 		return
 	}
+	if contracts, err = s.visibleContracts(r, contracts); err != nil {
+		writeInternalError(w, err, "contract scope")
+		return
+	}
+	named := idsInQuery(r, "contract_ids")
 
 	type groupInfo struct {
 		GUID        string `json:"guid"`
@@ -640,7 +687,7 @@ func (s *Server) handleBillingPackagePreview(w http.ResponseWriter, r *http.Requ
 	isCurrent := period == current
 
 	for _, c := range contracts {
-		if c.PackageID != id {
+		if c.PackageID != id || named != nil && !named[c.ID] {
 			continue
 		}
 		pt, _ := s.db.GetBillingPeriodTotal(c.ID, period)

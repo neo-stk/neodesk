@@ -497,8 +497,7 @@ type notFoundDevice struct {
 }
 
 // rename answers POST /api/devices/{id}/rename with {display_name}: the
-// display name, trimmed and cut to 200 characters. A refusal of the
-// server is not checked: the answer counts its changes.
+// display name, trimmed and cut to 200 characters.
 func (h *handlers) rename(w http.ResponseWriter, r *http.Request) {
 	raw, err := textOr(value(r, "display_name"), "")
 	if err != nil {
@@ -515,6 +514,10 @@ func (h *handlers) rename(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	result := h.backend.UpdateDevice(r.Context(), id, goapi.NewObject("display_name", name))
+	if goapi.Truthy(result.Get("error")) {
+		answer(w, r, http.StatusBadGateway, failure{Error: result.Get("error")})
+		return
+	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device.rename", "Device "+id+" renamed to \""+name+"\""); err != nil {
 		h.serverError(w, r, "Rename device error:", err)
 		return

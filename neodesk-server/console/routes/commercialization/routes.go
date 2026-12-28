@@ -49,7 +49,7 @@ func Register(d *kit.Deps) {
 	r.Get("/api/panel/billing/clock/detect-timezone", h.detectTimezone, auth, h.requireClockRead)
 
 	r.Get("/api/panel/billing/packages", h.pass("GET", "/billing/packages"), auth, view)
-	r.Get("/api/panel/billing/packages/{packageId}/preview", h.withQuery("/billing/packages/{packageId}/preview"), auth, view)
+	r.Get("/api/panel/billing/packages/{packageId}/preview", h.previewInScope("/billing/packages/{packageId}/preview"), auth, view)
 	r.Post("/api/panel/billing/packages", h.passBody("POST", "/billing/packages"), auth, manage)
 	r.Put("/api/panel/billing/packages/{packageId}", h.passBody("PUT", "/billing/packages/{packageId}"), auth, manage)
 	r.Delete("/api/panel/billing/packages/{packageId}", h.pass("DELETE", "/billing/packages/{packageId}"), auth, manage)

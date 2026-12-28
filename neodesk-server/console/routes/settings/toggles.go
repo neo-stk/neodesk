@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -20,20 +21,28 @@ import (
 
 type scopeData struct {
 	Mode string `json:"mode"`
+	// TicketsWithoutDevice is access.TicketsAll or access.TicketsOwn
+	TicketsWithoutDevice string `json:"tickets_without_device"`
 }
 
 // getDeviceScope answers GET /api/settings/device-scope: whether devices
 // nobody was given are hidden from accounts that are not administrators
 // ("restricted") or not ("open"), as the access rules apply it: the saved
 // setting, else DEVICE_SCOPE_DEFAULT. Without a saved setting the page
-// said "open" while DEVICE_SCOPE_DEFAULT=restricted hid the devices.
+// said "open" while DEVICE_SCOPE_DEFAULT=restricted hid the devices. With
+// it goes who reads the tickets that name no device.
 func (g *general) getDeviceScope(w http.ResponseWriter, r *http.Request) {
 	restricted, _, err := g.d.Access.DeviceScopeDefault(r.Context())
 	if err != nil {
 		g.serverError(w, r, "Get device scope setting error", err)
 		return
 	}
-	kit.OK(w, r, scopeData{Mode: scopeMode(restricted)})
+	tickets, err := g.d.Access.TicketsWithoutDevice(r.Context())
+	if err != nil {
+		g.serverError(w, r, "Get device scope setting error", err)
+		return
+	}
+	kit.OK(w, r, scopeData{Mode: scopeMode(restricted), TicketsWithoutDevice: tickets})
 }
 
 // scopeMode is the device scope as the routes name it.
@@ -44,28 +53,46 @@ func scopeMode(restricted bool) string {
 	return "open"
 }
 
-// setDeviceScope answers POST /api/settings/device-scope with {mode}: the
-// mode in any letter case, "open" when it is empty. A body without mode
-// is refused.
+// setDeviceScope answers POST /api/settings/device-scope with {mode,
+// tickets_without_device}, one of them or both: the mode in any letter case,
+// "open" when it is empty; "all" or "own" for the tickets. A body without
+// either is refused.
 func (g *general) setDeviceScope(w http.ResponseWriter, r *http.Request) {
-	if refuseNothingToSave(w, r, jsreq.Body(r), "mode") {
+	body := jsreq.Body(r)
+	if refuseNothingToSave(w, r, body, "mode", "tickets_without_device") {
 		return
 	}
-	mode := jsbind.ToLower(jsreq.StringOr(jsreq.Prop(jsreq.Body(r), "mode"), "open"))
-	if mode != "open" && mode != "restricted" {
-		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.device_scope_invalid", nil))
-		return
+	obj, _ := body.(*goapi.Object)
+	type change struct{ key, value, details string }
+	var changes []change
+	if obj.Has("mode") {
+		mode := jsbind.ToLower(jsreq.StringOr(jsreq.Prop(body, "mode"), "open"))
+		if mode != "open" && mode != "restricted" {
+			kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.device_scope_invalid", nil))
+			return
+		}
+		changes = append(changes, change{"device_scope_default", mode, "Device scope default: " + mode})
 	}
-	if err := setSetting(r.Context(), g.d.Store, "device_scope_default", mode); err != nil {
-		g.serverError(w, r, "Set device scope setting error", err)
-		return
+	if obj.Has("tickets_without_device") {
+		rule := jsreq.StringOr(jsreq.Prop(body, "tickets_without_device"), "")
+		if rule != access.TicketsAll && rule != access.TicketsOwn {
+			kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.device_scope_invalid", nil))
+			return
+		}
+		changes = append(changes, change{access.TicketsWithoutDeviceSetting, rule, "Tickets without a device: " + rule})
 	}
-	g.d.Access.InvalidateDeviceScopeDefault()
-	if err := g.d.LogAction(r, "device_scope_default_updated", "Device scope default: "+mode); err != nil {
-		g.serverError(w, r, "Set device scope setting error", err)
-		return
+	for _, c := range changes {
+		if err := setSetting(r.Context(), g.d.Store, c.key, c.value); err != nil {
+			g.serverError(w, r, "Set device scope setting error", err)
+			return
+		}
+		g.d.Access.InvalidateDeviceScopeDefault()
+		if err := g.d.LogAction(r, "device_scope_default_updated", c.details); err != nil {
+			g.serverError(w, r, "Set device scope setting error", err)
+			return
+		}
 	}
-	kit.OK(w, r, scopeData{Mode: mode})
+	g.getDeviceScope(w, r)
 }
 
 const (

@@ -87,14 +87,22 @@ func installContext(r *http.Request) (context.Context, context.CancelFunc) {
 }
 
 // install answers POST /api/generator/module/install: in embedded mode it
-// syncs the client source (body.repo, body.ref or body.tag) after making
-// sure a signing key exists.
+// syncs the client source after making sure a signing key exists. Which
+// repository and ref that is, is set on the server's host, so a body that
+// names one is refused.
 func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	if !h.gen.Embedded() {
 		h.embeddedRequired(w, r)
 		return
 	}
 	body := requestBody(r)
+	for _, named := range [][2]string{{"repo", "NEODESK_CLIENT_REPO"}, {"ref", "NEODESK_CLIENT_REF"}, {"tag", "NEODESK_CLIENT_REF"}} {
+		if or(prop(body, named[0]), nil) != nil {
+			kit.JSON(w, r, http.StatusBadRequest, codedFailure{
+				Error: named[1] + " is set on the server's host only, not in the console", Code: "host_only_key"})
+			return
+		}
+	}
 	ctx, cancel := installContext(r)
 	defer cancel()
 	var data any
@@ -105,7 +113,7 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var result gen.SyncResult
-		if result, err = h.gen.SyncSource(ctx, prop(body, "repo"), or(prop(body, "ref"), prop(body, "tag")), true); err == nil {
+		if result, err = h.gen.InstallSource(ctx); err == nil {
 			data = result.Object()
 		}
 	}

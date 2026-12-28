@@ -19,6 +19,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -442,6 +443,14 @@ func (s *Service) checkReleaseTag(tag string, requireNewer bool) (string, error)
 		}
 	}
 	return tag, nil
+}
+
+// OlderThanCached reports whether tag names a release older than one the
+// cache holds.
+func (s *Service) OlderThanCached(tag string) bool {
+	return isReleaseTag(tag) && slices.ContainsFunc(s.ListCached(), func(c Release) bool {
+		return isReleaseTag(c.Tag) && compareTags(tag, c.Tag) < 0
+	})
 }
 
 // The tag prefixes of the Companion's releases: companion-v since the

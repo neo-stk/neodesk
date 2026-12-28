@@ -44,22 +44,29 @@ type ResponseFence struct {
 	// AutoIsolate lets rules and workflows isolate devices at all
 	AutoIsolate bool
 	// PerHour caps the automatic isolations of the installation in an
-	// hour, PerSourceHour those of one rule or workflow
+	// hour, PerOrgHour those of one organization's devices (devices in no
+	// organization count together), PerSourceHour those of one rule or
+	// workflow on them
 	PerHour       int
+	PerOrgHour    int
 	PerSourceHour int
-	// ActionsPerHour and ActionsPerSourceHour cap the other automatic
-	// actions the same way
+	// ActionsPerHour, ActionsPerOrgHour and ActionsPerSourceHour cap the
+	// other automatic actions the same way
 	ActionsPerHour       int
+	ActionsPerOrgHour    int
 	ActionsPerSourceHour int
 }
 
 // The fence's defaults and bounds.
 const (
-	FencePerHourDefault              = 10
+	FencePerOrgHourDefault           = 10
 	FencePerSourceHourDefault        = 5
-	FenceActionsPerHourDefault       = 60
+	FenceActionsPerOrgHourDefault    = 60
 	FenceActionsPerSourceHourDefault = 20
-	FencePerHourMax                  = 1000
+	// The installation's cap is this many times an organization's unless it
+	// is set
+	FenceOrgsPerInstallation = 5
+	FencePerHourMax          = 1000
 	// An automatic isolation or block ends after AutoIsolateHoursDefault
 	// unless the rule or step says otherwise, after AutoIsolateHoursMax at
 	// the most
@@ -69,22 +76,33 @@ const (
 
 // Normalized gives a fence its defaults and bounds.
 func (f ResponseFence) Normalized() ResponseFence {
-	f.PerHour, f.PerSourceHour = capPair(f.PerHour, f.PerSourceHour, FencePerHourDefault, FencePerSourceHourDefault)
-	f.ActionsPerHour, f.ActionsPerSourceHour = capPair(f.ActionsPerHour, f.ActionsPerSourceHour,
-		FenceActionsPerHourDefault, FenceActionsPerSourceHourDefault)
+	f.PerHour, f.PerOrgHour, f.PerSourceHour = FenceCaps(f.PerHour, f.PerOrgHour, f.PerSourceHour,
+		FencePerOrgHourDefault, FencePerSourceHourDefault)
+	f.ActionsPerHour, f.ActionsPerOrgHour, f.ActionsPerSourceHour = FenceCaps(f.ActionsPerHour, f.ActionsPerOrgHour, f.ActionsPerSourceHour,
+		FenceActionsPerOrgHourDefault, FenceActionsPerSourceHourDefault)
 	return f
 }
 
-// capPair bounds an installation cap and its per-source cap.
-func capPair(all, own, allDefault, ownDefault int) (int, int) {
+// FenceCaps gives the caps of the installation, an organization and a rule
+// or workflow their defaults and bounds; 0 is one that is not set. A cap of
+// the installation that was saved without one per organization is the one
+// per organization.
+func FenceCaps(all, org, own, orgDefault, ownDefault int) (int, int, int) {
+	if org < 1 {
+		org, all = max(all, 0), 0
+	}
+	if org < 1 {
+		org = orgDefault
+	}
 	if all < 1 {
-		all = allDefault
+		all = min(org, FencePerHourMax) * FenceOrgsPerInstallation
 	}
 	all = min(all, FencePerHourMax)
+	org = min(org, all)
 	if own < 1 {
 		own = ownDefault
 	}
-	return all, min(own, all)
+	return all, org, min(own, org)
 }
 
 // AutoResponse is an action a rule or a workflow takes by itself.
@@ -152,7 +170,7 @@ type ResponseCapAlert struct {
 	Source     string
 	SourceName string
 	DeviceID   string
-	// Scope is "installation" or "source"
+	// Scope is "installation", "organization" or "source"
 	Scope string
 	Limit int
 	Alert string
@@ -223,11 +241,20 @@ func (s *Server) autoAccountProblem(r *http.Request, account, perm, device strin
 	return ""
 }
 
+// autoOrg is the organization an automatic action counts for: the one of
+// the rule's connection, else the device's, "" for none.
+func (s *Server) autoOrg(a AutoResponse) string {
+	if a.OrgID != "" {
+		return a.OrgID
+	}
+	return s.deviceLabelOrg(a.DeviceID)
+}
+
 // RunAutoResponse takes an automatic action on a device, or says why not.
 func (s *Server) RunAutoResponse(a AutoResponse) AutoResult {
 	entry := &db.ResponseAutoEntry{DeviceID: a.DeviceID, Kind: a.Kind, Source: a.Source, SourceName: a.SourceName,
 		Account: a.Account, Alert: a.Alert}
-	entry.OrgID = s.deviceLabelOrg(a.DeviceID)
+	entry.OrgID = s.autoOrg(a)
 	finish := func(outcome, reason string) AutoResult {
 		entry.Outcome, entry.Reason = outcome, reason
 		s.logAutoResponse(entry)
@@ -335,24 +362,24 @@ func (s *Server) notOwnIsolation(a AutoResponse) string {
 }
 
 // capGroup is the group an action is capped in, with the caps in force.
-func (s *Server) capGroup(kind string) (kinds []string, all, own int, group string) {
+func (s *Server) capGroup(kind string) (kinds []string, all, org, own int, group string) {
 	f := s.ResponseFenceNow()
 	if slices.Contains(isolatingKinds, kind) {
-		return isolatingKinds, f.PerHour, f.PerSourceHour, "isolation"
+		return isolatingKinds, f.PerHour, f.PerOrgHour, f.PerSourceHour, "isolation"
 	}
 	if slices.Contains(actionKinds, kind) {
-		return actionKinds, f.ActionsPerHour, f.ActionsPerSourceHour, "actions"
+		return actionKinds, f.ActionsPerHour, f.ActionsPerOrgHour, f.ActionsPerSourceHour, "actions"
 	}
-	return nil, 0, 0, ""
+	return nil, 0, 0, 0, ""
 }
 
 // claimUnderCap writes the entry as claimed and counts it with those
 // claimed or issued before it, in the database: the caps hold across
 // deliveries at once and across server processes. Over a cap the entry
-// becomes capped (and the first cap hit of the hour per source raises an
-// alert); nil when the action may go ahead.
+// becomes capped (and the first cap hit of the hour per source and
+// organization raises an alert); nil when the action may go ahead.
 func (s *Server) claimUnderCap(a AutoResponse, entry *db.ResponseAutoEntry) *AutoResult {
-	kinds, all, own, group := s.capGroup(a.Kind)
+	kinds, all, org, own, group := s.capGroup(a.Kind)
 	if kinds == nil {
 		return nil
 	}
@@ -368,10 +395,11 @@ func (s *Server) claimUnderCap(a AutoResponse, entry *db.ResponseAutoEntry) *Aut
 	since := time.Now().Add(-time.Hour)
 	counted := []string{db.ResponseAutoIssued, db.ResponseAutoClaimed}
 	installation, err1 := store.CountResponseAutoGroup(kinds, counted, "", since, entry.ID)
-	source, err2 := store.CountResponseAutoGroup(kinds, counted, a.Source, since, entry.ID)
+	source, err2 := store.CountResponseAutoOrg(kinds, counted, a.Source, entry.OrgID, since, entry.ID)
+	organization, err3 := store.CountResponseAutoOrg(kinds, counted, "", entry.OrgID, since, entry.ID)
 	scope, limit := "", 0
 	switch {
-	case err1 != nil || err2 != nil:
+	case err1 != nil || err2 != nil || err3 != nil:
 		entry.Outcome, entry.Reason = db.ResponseAutoRefused, "the cap can't be counted"
 		s.logAutoResponse(entry)
 		return &AutoResult{Outcome: entry.Outcome, Reason: entry.Reason}
@@ -379,16 +407,21 @@ func (s *Server) claimUnderCap(a AutoResponse, entry *db.ResponseAutoEntry) *Aut
 		scope, limit = "installation", all
 	case source > own:
 		scope, limit = "source", own
+	case organization > org:
+		scope, limit = "organization", org
 	default:
 		return nil
 	}
-	before, _ := store.CountResponseAutoGroup(kinds, []string{db.ResponseAutoCapped}, a.Source, since, 0)
+	before, _ := store.CountResponseAutoOrg(kinds, []string{db.ResponseAutoCapped}, a.Source, entry.OrgID, since, 0)
 	what := map[string]string{"isolation": "isolated", "actions": "took"}[group]
 	unit := map[string]string{"isolation": "devices", "actions": "actions"}[group]
 	entry.Outcome = db.ResponseAutoCapped
-	if scope == "installation" {
+	switch scope {
+	case "installation":
 		entry.Reason = fmt.Sprintf("rules and workflows %s %d %s within the hour, the installation's cap", what, limit, unit)
-	} else {
+	case "organization":
+		entry.Reason = fmt.Sprintf("rules and workflows %s %d %s of the organization within the hour, its cap", what, limit, unit)
+	default:
 		entry.Reason = fmt.Sprintf("%s %s %d %s within the hour, its cap", a.SourceName, what, limit, unit)
 	}
 	s.logAutoResponse(entry)
@@ -522,7 +555,7 @@ func (s *Server) RunAutoWazuhAR(a AutoResponse, command string, fields map[strin
 	a.Kind = wazuhARKind + ":" + command
 	entry := &db.ResponseAutoEntry{DeviceID: a.DeviceID, Kind: a.Kind, Source: a.Source, SourceName: a.SourceName,
 		Account: a.Account, Alert: a.Alert}
-	entry.OrgID = s.deviceLabelOrg(a.DeviceID)
+	entry.OrgID = s.autoOrg(a)
 	finish := func(outcome, reason string) AutoResult {
 		entry.Outcome, entry.Reason = outcome, reason
 		var err error

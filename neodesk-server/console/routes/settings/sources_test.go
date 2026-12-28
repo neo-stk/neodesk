@@ -130,7 +130,7 @@ func TestSourcesFromTheEnvironment(t *testing.T) {
 		check(t, got, "client_sessions.max_days", source{ValueSource: "stored", Default: float64(30)})
 		check(t, got, "clock.ntp_servers", source{ValueSource: "environment", EnvVar: "NTP_SERVERS", Default: "pool.ntp.org,time.google.com,time.cloudflare.com"})
 
-		if res := s.As("admin").Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"restricted"}}` {
+		if res := s.As("admin").Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}` {
 			t.Errorf("device scope in force: %s", res.Body)
 		}
 	})

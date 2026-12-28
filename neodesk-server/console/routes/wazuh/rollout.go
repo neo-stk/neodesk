@@ -151,10 +151,15 @@ func (h *handlers) rolloutDryRun(w http.ResponseWriter, r *http.Request) {
 	if !h.body(w, r, &in) {
 		return
 	}
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return
+	}
 	plan, err := s.RolloutDryRun(r.Context(), c.ID, in, by(r))
 	if h.rolloutRefused(w, r, err) {
 		return
 	}
+	plan.NameOnly(scope.Has)
 	kit.OK(w, r, plan)
 }
 
@@ -174,7 +179,11 @@ func (h *handlers) rolloutDevices(w http.ResponseWriter, r *http.Request) {
 		h.badQuery(w, r, "limit")
 		return
 	}
-	list, err := s.RolloutDevices(r.Context(), c.ID, state, offset, limit)
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return
+	}
+	list, err := s.RolloutDevices(r.Context(), c.ID, state, offset, limit, devicesOf(scope))
 	if h.rolloutRefused(w, r, err) {
 		return
 	}

@@ -12,10 +12,12 @@ import (
 const (
 	FenceAutoIsolateKey   = "response_auto_isolate"
 	FencePerHourKey       = "response_auto_isolate_per_hour"
+	FencePerOrgHourKey    = "response_auto_isolate_per_org_hour"
 	FencePerSourceHourKey = "response_auto_isolate_per_source_hour"
 	// The caps of the other automatic actions (end sessions, block, lock,
 	// message)
 	FenceActionsPerHourKey       = "response_auto_actions_per_hour"
+	FenceActionsPerOrgHourKey    = "response_auto_actions_per_org_hour"
 	FenceActionsPerSourceHourKey = "response_auto_actions_per_source_hour"
 	// The rule on the server itself: ban an address after many failed
 	// sign-ins (Wazuh correlation rule 117900), off until switched on
@@ -28,8 +30,10 @@ const (
 type ResponseFence struct {
 	AutoIsolate          bool
 	PerHour              int
+	PerOrgHour           int
 	PerSourceHour        int
 	ActionsPerHour       int
+	ActionsPerOrgHour    int
 	ActionsPerSourceHour int
 	// BanFailedSignins bans the address of many failed sign-ins for
 	// BanMinutes (0 for 60)
@@ -42,8 +46,8 @@ type ResponseFence struct {
 // it reports the error.
 func ReadResponseFence(ctx context.Context, db *store.DB) (ResponseFence, error) {
 	var f ResponseFence
-	rows, err := db.Query(ctx, `SELECT key, value FROM settings WHERE key IN (?, ?, ?, ?, ?, ?, ?)`, FenceAutoIsolateKey, FencePerHourKey,
-		FencePerSourceHourKey, FenceActionsPerHourKey, FenceActionsPerSourceHourKey, BanFailedSigninsKey, BanMinutesKey)
+	rows, err := db.Query(ctx, `SELECT key, value FROM settings WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?)`, FenceAutoIsolateKey, FencePerHourKey,
+		FencePerOrgHourKey, FencePerSourceHourKey, FenceActionsPerHourKey, FenceActionsPerOrgHourKey, FenceActionsPerSourceHourKey, BanFailedSigninsKey, BanMinutesKey)
 	if err != nil {
 		return ResponseFence{}, err
 	}
@@ -58,10 +62,14 @@ func ReadResponseFence(ctx context.Context, db *store.DB) (ResponseFence, error)
 			f.AutoIsolate = value == "true"
 		case FencePerHourKey:
 			f.PerHour, _ = strconv.Atoi(value)
+		case FencePerOrgHourKey:
+			f.PerOrgHour, _ = strconv.Atoi(value)
 		case FencePerSourceHourKey:
 			f.PerSourceHour, _ = strconv.Atoi(value)
 		case FenceActionsPerHourKey:
 			f.ActionsPerHour, _ = strconv.Atoi(value)
+		case FenceActionsPerOrgHourKey:
+			f.ActionsPerOrgHour, _ = strconv.Atoi(value)
 		case FenceActionsPerSourceHourKey:
 			f.ActionsPerSourceHour, _ = strconv.Atoi(value)
 		case BanFailedSigninsKey:
@@ -81,8 +89,10 @@ func (f ResponseFence) values() map[string]string {
 	return map[string]string{
 		FenceAutoIsolateKey:          strconv.FormatBool(f.AutoIsolate),
 		FencePerHourKey:              strconv.Itoa(f.PerHour),
+		FencePerOrgHourKey:           strconv.Itoa(f.PerOrgHour),
 		FencePerSourceHourKey:        strconv.Itoa(f.PerSourceHour),
 		FenceActionsPerHourKey:       strconv.Itoa(f.ActionsPerHour),
+		FenceActionsPerOrgHourKey:    strconv.Itoa(f.ActionsPerOrgHour),
 		FenceActionsPerSourceHourKey: strconv.Itoa(f.ActionsPerSourceHour),
 		BanFailedSigninsKey:          strconv.FormatBool(f.BanFailedSignins),
 		BanMinutesKey:                strconv.Itoa(f.BanMinutes),

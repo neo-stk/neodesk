@@ -92,8 +92,22 @@ func TestResponseFenceRoute(t *testing.T) {
 			return w.Do(req)
 		}
 		if got := do("admin", "GET", "/api/automation/response", ""); got.Status != 200 ||
-			!strings.Contains(got.Body, `"fence":{"auto_isolate":false,"per_hour_count":10,"per_source_hour_count":5,"actions_per_hour_count":60,"actions_per_source_hour_count":20,"ban_failed_signins":false,"ban_minutes":60,"ban_file_mode":false},"entries":[]`) {
+			!strings.Contains(got.Body, `"fence":{"auto_isolate":false,"per_hour_count":50,"per_org_hour_count":10,"per_source_hour_count":5,"actions_per_hour_count":300,"actions_per_org_hour_count":60,"actions_per_source_hour_count":20,"ban_failed_signins":false,"ban_minutes":60,"ban_file_mode":false},"entries":[]`) {
 			t.Fatalf("default: %d %s", got.Status, got.Body)
+		}
+		// A cap saved for the installation alone holds per organization, also
+		// after a change of something else
+		if _, err := db.Exec(t.Context(), `INSERT INTO settings (key, value) VALUES ('response_auto_isolate_per_hour', '4'), ('response_auto_isolate_per_source_hour', '3')`); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range [][2]string{{"GET", "/api/automation/response"}, {"PUT", "/api/automation/response/fence"}} {
+			body := map[string]string{"PUT": `{"auto_isolate":false}`}[c[0]]
+			if got := do("admin", c[0], c[1], body); got.Status != 200 || !strings.Contains(got.Body, `"per_hour_count":20,"per_org_hour_count":4,"per_source_hour_count":3,`) {
+				t.Fatalf("%s %s: %d %s", c[0], c[1], got.Status, got.Body)
+			}
+		}
+		if _, err := db.Exec(t.Context(), `DELETE FROM settings WHERE key LIKE 'response_auto_isolate%'`); err != nil {
+			t.Fatal(err)
 		}
 		if got := do("admin", "PUT", "/api/automation/response/fence", `{"auto_isolate":true}`); got.Status != 400 || !strings.Contains(got.Body, "confirm") {
 			t.Fatalf("on without confirm: %d %s", got.Status, got.Body)
@@ -105,7 +119,7 @@ func TestResponseFenceRoute(t *testing.T) {
 			t.Fatalf("a cap of 0: %d %s", got.Status, got.Body)
 		}
 		got := do("admin", "PUT", "/api/automation/response/fence", `{"auto_isolate":true,"confirm":true,"per_hour_count":4,"per_source_hour_count":2}`)
-		if got.Status != 200 || !strings.Contains(got.Body, `"fence":{"auto_isolate":true,"per_hour_count":4,"per_source_hour_count":2,"actions_per_hour_count":60`) {
+		if got.Status != 200 || !strings.Contains(got.Body, `"fence":{"auto_isolate":true,"per_hour_count":4,"per_org_hour_count":4,"per_source_hour_count":2,"actions_per_hour_count":300`) {
 			t.Fatalf("on: %d %s", got.Status, got.Body)
 		}
 		if got := do("server_admin", "PUT", "/api/automation/response/fence", `{"per_hour_count":8}`); got.Status != 403 {
@@ -156,8 +170,17 @@ func TestResponseFenceRoute(t *testing.T) {
 			t.Fatalf("a source cap over the installation's: %d %s", got.Status, got.Body)
 		}
 		got = do("admin", "PUT", "/api/automation/response/fence", `{"actions_per_hour_count":30,"actions_per_source_hour_count":3}`)
-		if got.Status != 200 || !strings.Contains(got.Body, `"actions_per_hour_count":30,"actions_per_source_hour_count":3,`) {
+		if got.Status != 200 || !strings.Contains(got.Body, `"actions_per_hour_count":30,"actions_per_org_hour_count":30,"actions_per_source_hour_count":3,`) {
 			t.Fatalf("the actions' caps: %d %s", got.Status, got.Body)
+		}
+		// The cap per organization: at most the installation's
+		if got := do("admin", "PUT", "/api/automation/response/fence", `{"actions_per_org_hour_count":31}`); got.Status != 400 ||
+			!strings.Contains(got.Body, "actions_per_org_hour_count") {
+			t.Fatalf("an organization's cap over the installation's: %d %s", got.Status, got.Body)
+		}
+		got = do("admin", "PUT", "/api/automation/response/fence", `{"actions_per_org_hour_count":12}`)
+		if got.Status != 200 || !strings.Contains(got.Body, `"actions_per_hour_count":30,"actions_per_org_hour_count":12,"actions_per_source_hour_count":3,`) {
+			t.Fatalf("an organization's cap: %d %s", got.Status, got.Body)
 		}
 		// Switching on needs confirm, and holds the stored caps
 		if got := do("admin", "PUT", "/api/automation/response/fence", `{"auto_isolate":true}`); got.Status != 400 || !strings.Contains(got.Body, "4") {

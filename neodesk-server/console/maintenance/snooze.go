@@ -13,7 +13,9 @@ import (
 // Snooze is a row of maintenance_snoozes: an alert rule paused until a
 // time (DeviceID "") or muted for one device. UntilMS 0 is a pause with
 // no end, which lasts until a person resumes the rule (the brake of a
-// Wazuh alert rule, created by "brake"); ends_at is null then.
+// Wazuh alert rule, created by "brake"); ends_at is null then. The brake
+// pauses a rule for one Wazuh connection and organization, which DeviceID
+// names in the table (alerts.BrakedPart) and PausedFor in an answer.
 type Snooze struct {
 	ID          string          `json:"id"`
 	RuleID      int64           `json:"rule_id"`
@@ -24,6 +26,8 @@ type Snooze struct {
 	CreatedMS   httpx.MilliTime `json:"created_at"`
 	// RuleName is the rule's name, when it was read with it.
 	RuleName string `json:"rule_name,omitempty"`
+	// PausedFor names what of the rule is paused, "" for the whole rule.
+	PausedFor string `json:"paused_for,omitempty"`
 }
 
 // MaxSnooze is the longest a rule can be paused or muted.

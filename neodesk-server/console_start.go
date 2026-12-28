@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
@@ -83,6 +84,10 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	if err := sdb.Migrate(ctx); err != nil {
 		_ = sdb.Close()
 		return nil, fmt.Errorf("console schema: %w", err)
+	}
+	if err := takeTicketRule(ctx, database, sdb); err != nil {
+		_ = sdb.Close()
+		return nil, err
 	}
 	var sharedKV cluster.KV
 	if rt != nil && rt.kv != nil {
@@ -207,8 +212,8 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	// actions through the API server like workflows do
 	apiSrv.SetResponseFence(func() api.ResponseFence {
 		f := srv.ResponseFence()
-		return api.ResponseFence{AutoIsolate: f.AutoIsolate, PerHour: f.PerHour, PerSourceHour: f.PerSourceHour,
-			ActionsPerHour: f.ActionsPerHour, ActionsPerSourceHour: f.ActionsPerSourceHour}
+		return api.ResponseFence{AutoIsolate: f.AutoIsolate, PerHour: f.PerHour, PerOrgHour: f.PerOrgHour, PerSourceHour: f.PerSourceHour,
+			ActionsPerHour: f.ActionsPerHour, ActionsPerOrgHour: f.ActionsPerOrgHour, ActionsPerSourceHour: f.ActionsPerSourceHour}
 	})
 	apiSrv.SetResponseCapAlert(func(a api.ResponseCapAlert) {
 		srv.ResponseCapHit(a.SourceName, a.Source, a.DeviceID, a.Scope, a.Group, a.Limit)
@@ -324,6 +329,20 @@ func linkConsoleToServer(ccfg *consoleconfig.Config, cfg *config.Config, getenv 
 	if strings.TrimSpace(getenv("WS_HBBR_PORT")) == "" && cfg.RelayPort > 0 {
 		ccfg.RelayPort = cfg.RelayPort
 	}
+}
+
+// takeTicketRule puts what the first start of a new install decided
+// (startTicketRule) into the console's settings, unless somebody set it
+// there already.
+func takeTicketRule(ctx context.Context, database db.Database, sdb *store.DB) error {
+	rule, err := database.GetConfig(config.TicketsWithoutDeviceKey)
+	if err == nil && rule != "" {
+		_, err = sdb.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`, access.TicketsWithoutDeviceSetting, rule)
+	}
+	if err != nil {
+		return fmt.Errorf("rule for tickets without a device: %w", err)
+	}
+	return nil
 }
 
 // openConsoleStore opens the console's access to the server's database.

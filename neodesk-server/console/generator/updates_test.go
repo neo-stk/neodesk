@@ -244,6 +244,47 @@ func TestRebuildForRelease(t *testing.T) {
 	})
 }
 
+// A build on this host labels its files with the profile's commit, so it
+// starts only while the source on disk is that commit. A rebuild prepares
+// the profile for the source on disk first.
+func TestBuildsTheCommitOfTheProfile(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		old, installed := strings.Repeat("1", 40), strings.Repeat("2", 40)
+		runner := &fakeRunner{}
+		started := 0
+		runner.handle = func(c Command) (Result, error) {
+			started++
+			return Result{Code: 1, Stderr: "stopped here"}, nil
+		}
+		env := []string{"NEODESK_CLIENT_BUILD_COMMAND=/opt/provider", "NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + testSeed,
+			`NEODESK_CLIENT_PROVIDER_TARGETS_JSON=[{"platform":"windows","arch":"x64"}]`}
+		s := New(Options{DB: db, ServerInfo: fakeServerInfo{}, DataDir: t.TempDir(), Embedded: true, Run: runner,
+			Env: func() []string { return env }, GOOS: "linux", GOARCH: "amd64"})
+		readyBuilder(t, s, installed)
+		request := func(commit string) error {
+			_, err := s.RunBuild(ctx, goapi.NewObject("generationId", strings.Repeat("a", 48), "clientCommit", commit), nil)
+			return err
+		}
+		if err := request(old); err == nil || err.Error() != "neodesk_client_source_commit_mismatch" || started != 0 {
+			t.Errorf("another commit: %v after %d starts", err, started)
+		}
+		if err := request(strings.ToUpper(installed)); err == nil || !strings.HasPrefix(err.Error(), "neodesk_client_build_failed:1") || started != 1 {
+			t.Errorf("the commit on disk: %v after %d starts", err, started)
+		}
+
+		b := newBundle(t, s, goapi.NewObject("company_name", "Acme", "server_host", "desk.example.com"), old)
+		result, err := s.RebuildBundleByID(ctx, b.BundleID, nil, false)
+		if err != nil || !result.Success || result.BrandingHash != GenerationKey(b.ConfigFingerprint, installed) {
+			t.Fatalf("rebuild: %+v %v", result, err)
+		}
+		row, err := s.GetBundle(ctx, b.BundleID)
+		if err != nil || row.ClientCommit.String != installed || len(buildsByKey(t, s, row.BrandingHash)) == 0 {
+			t.Errorf("after the rebuild: commit %q, %v", row.ClientCommit.String, err)
+		}
+	})
+}
+
 // Outside embedded mode a release rebuilds nothing and asks nobody.
 func TestRebuildForReleaseInDownloadMode(t *testing.T) {
 	gh, runner := releaseSync(t, map[string]string{"companion-v0.0.15": strings.Repeat("2", 40)})

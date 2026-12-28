@@ -373,12 +373,17 @@ func (s *Service) Rollout(ctx context.Context, connID string) (*Rollout, error) 
 	if err != nil {
 		return nil, err
 	}
-	r.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID)
+	r.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID, nil)
 	return r, err
 }
 
-func rolloutCounts(ctx context.Context, q store.Querier, connID string) (map[string]int, error) {
-	rows, err := q.Query(ctx, `SELECT state, COUNT(*) FROM wazuh_rollout_devices WHERE connection_id = ? GROUP BY state`, connID)
+func rolloutCounts(ctx context.Context, db *store.DB, connID string, devices []string) (map[string]int, error) {
+	where, args := `connection_id = ?`, []any{connID}
+	if devices != nil {
+		keep, arg := ofDevices(db, "device_id", devices)
+		where, args = where+` AND `+keep, append(args, arg)
+	}
+	rows, err := db.Query(ctx, `SELECT state, COUNT(*) FROM wazuh_rollout_devices WHERE `+where+` GROUP BY state`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -457,7 +462,7 @@ func (s *Service) UpdateRollout(ctx context.Context, connID string, in RolloutIn
 	if err != nil {
 		return nil, err
 	}
-	out.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID)
+	out.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID, nil)
 	return out, err
 }
 
@@ -668,7 +673,7 @@ func (s *Service) ResumeRollout(ctx context.Context, connID, by string) (*Rollou
 	if err != nil {
 		return nil, err
 	}
-	out.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID)
+	out.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID, nil)
 	return out, err
 }
 
@@ -704,8 +709,8 @@ var RolloutStates = []string{AgentMissing, AgentInstalling, AgentInstalled, Agen
 	AgentUnmanaged, AgentNotInScope, AgentRemoving}
 
 // RolloutDevices lists a rollout's devices, of one state ("" all), by
-// device id.
-func (s *Service) RolloutDevices(ctx context.Context, connID, state string, offset, limit int) (*RolloutDeviceList, error) {
+// device id. devices, when not nil, are the only ones it lists and counts.
+func (s *Service) RolloutDevices(ctx context.Context, connID, state string, offset, limit int, devices []string) (*RolloutDeviceList, error) {
 	c, err := s.usableConnection(ctx, connID)
 	if err != nil {
 		return nil, err
@@ -714,6 +719,10 @@ func (s *Service) RolloutDevices(ctx context.Context, connID, state string, offs
 	if state != "" {
 		where += ` AND state = ?`
 		args = append(args, state)
+	}
+	if devices != nil {
+		keep, arg := ofDevices(s.o.DB, "device_id", devices)
+		where, args = where+` AND `+keep, append(args, arg)
 	}
 	out := &RolloutDeviceList{Devices: []RolloutDevice{}}
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM wazuh_rollout_devices WHERE `+where, args...).Scan(&out.Total); err != nil {
@@ -744,7 +753,7 @@ func (s *Service) RolloutDevices(ctx context.Context, connID, state string, offs
 	for i := range out.Devices {
 		out.Devices[i].DeviceName = names[out.Devices[i].DeviceID]
 	}
-	out.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID)
+	out.Counts, err = rolloutCounts(ctx, s.o.DB, c.ID, devices)
 	return out, err
 }
 

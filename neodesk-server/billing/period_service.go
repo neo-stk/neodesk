@@ -29,7 +29,8 @@ func (s *Service) billingTimezoneName() string {
 }
 
 // EnsureContractPeriod resets remaining_minutes at month start while keeping history
-// in billing_period_totals. Limit edits only affect the current period pool.
+// in billing_period_totals. Limit edits only affect the current period pool,
+// and a pool changed by hand counts in the month it was changed in.
 func (s *Service) EnsureContractPeriod(contract *db.BillingContract) error {
 	if contract == nil {
 		return nil
@@ -42,42 +43,24 @@ func (s *Service) EnsureContractPeriod(contract *db.BillingContract) error {
 	}
 
 	pkg, _ := s.db.GetBillingPackage(contract.PackageID)
-	limit := contract.RemainingMinutes
+	included := contract.RemainingMinutes
 	if pkg != nil {
-		limit = pkg.IncludedMinutes
+		included = pkg.IncludedMinutes
 	}
-
-	// Snapshot prior month usage into history if we are rolling forward.
-	if contract.CurrentPeriodYM != "" && contract.CurrentPeriodYM != period {
-		includedUsed := 0
-		if pkg != nil {
-			includedUsed = pkg.IncludedMinutes - contract.RemainingMinutes
-			if includedUsed < 0 {
-				includedUsed = 0
-			}
+	rolled, err := s.db.RollBillingPeriod(contract.ID, contract.CurrentPeriodYM, period, s.billingTimezoneName(), included)
+	if err != nil {
+		return err
+	}
+	if !rolled {
+		// Another session's end or connection started the month meanwhile
+		now, err := s.db.GetBillingContract(contract.ID)
+		if err != nil || now == nil {
+			return err
 		}
-		// Do not overwrite session-driven totals — only seed limit snapshot / fill gap.
-		existing, _ := s.db.GetBillingPeriodTotal(contract.ID, contract.CurrentPeriodYM)
-		if existing == nil {
-			_ = s.db.UpsertBillingPeriodTotal(&db.BillingPeriodTotal{
-				ContractID:            contract.ID,
-				PackageID:             contract.PackageID,
-				PeriodYM:              contract.CurrentPeriodYM,
-				Timezone:              s.billingTimezoneName(),
-				IncludedMinutesUsed:   includedUsed,
-				IncludedLimitSnapshot: limit,
-			})
-		} else if existing.IncludedLimitSnapshot == 0 && limit > 0 {
-			existing.IncludedLimitSnapshot = limit
-			_ = s.db.UpsertBillingPeriodTotal(existing)
-		}
+		period, included = now.CurrentPeriodYM, now.RemainingMinutes
 	}
-
-	contract.CurrentPeriodYM = period
-	if pkg != nil {
-		contract.RemainingMinutes = pkg.IncludedMinutes
-	}
-	return s.db.UpdateBillingContract(contract)
+	contract.CurrentPeriodYM, contract.RemainingMinutes = period, included
+	return nil
 }
 
 // applyUsageToPeriod adds a stretch of a session that began at from to the
@@ -88,87 +71,29 @@ func (s *Service) applyUsageToPeriod(contractID, packageID, currency string, fro
 	_ = s.db.AddBillingPeriodUsage(contractID, packageID, period, s.billingTimezoneName(), currency, includedUsed, overageMin, amountOverageMinor, limitSnapshot)
 }
 
-// settleCrossingMonth splits active session usage at the billing-month boundary
-// without interrupting the remote connection. Mutates a in place; syncs to the
-// live map when the relay is still registered.
-func (s *Service) settleCrossingMonth(a *activeSession) {
-	if a == nil {
-		return
-	}
+// enterMonth starts a running session's part in a new billing month, for
+// the phase it is shown in, and notes the boundary in its ledger. It rolls
+// the contract into the month; the minutes are billed at the session's end.
+func (s *Service) enterMonth(a *activeSession) {
 	loc := s.billingLocation()
-	now := s.nowUTC()
-	// Loop in case a session spans multiple month boundaries (rare / clock skew tests).
 	for {
-		boundary, ok := SplitAtMonthBoundary(a.StartedAt, now, loc)
+		boundary, ok := SplitAtMonthBoundary(a.MonthStartedAt, s.nowUTC(), loc)
 		if !ok {
-			break
+			return
 		}
-
-		rawSecs := int(boundary.Sub(a.StartedAt).Seconds())
-		if rawSecs < 0 {
-			rawSecs = 0
-		}
-		rules := s.rulesForContract(a.ContractID)
-		unbilled := unbilledSeconds(s.sessionPauses(a.ID), a.StartedAt, boundary, now, rules)
-		prior := 0
-		if sess, err := s.db.GetBillingSession(a.ID); err == nil && sess != nil {
-			prior = sess.BilledMinutes
-		}
-		roundMin := s.roundMinForContract(a.ContractID)
-		billedMin, rule := billedMinutes(rawSecs-unbilled, roundMin, prior, 0, false, rules)
-		s.recordRules(a.ID, unbilled, rule)
-		includedUsed := min(billedMin, a.RemainingAtStart)
-		overageMin := 0
-		if billedMin > a.RemainingAtStart {
-			overageMin = billedMin - a.RemainingAtStart
-		}
-
-		contract, err := s.db.GetBillingContract(a.ContractID)
-		packageID := ""
-		limitSnap := a.RemainingAtStart + includedUsed
-		if err == nil && contract != nil {
-			packageID = contract.PackageID
-			if pkg, _ := s.db.GetBillingPackage(packageID); pkg != nil {
-				limitSnap = pkg.IncludedMinutes
-			}
-			newRemaining := contract.RemainingMinutes - includedUsed
-			if newRemaining < 0 {
-				newRemaining = 0
-			}
-			contract.RemainingMinutes = newRemaining
-			_ = s.db.UpdateBillingContract(contract)
-			_ = s.EnsureContractPeriod(contract)
-			contract, _ = s.db.GetBillingContract(a.ContractID)
-		}
-
-		var periodOverage int64
-		if sess, err := s.db.GetBillingSession(a.ID); err == nil && sess != nil {
-			periodOverage = addSessionUsage(sess, a, billedMin, includedUsed, overageMin)
-			_ = s.db.UpdateBillingSession(sess)
-		}
-		s.applyUsageToPeriod(a.ContractID, packageID, a.Currency, a.StartedAt, includedUsed, overageMin, periodOverage, limitSnap)
-
 		_ = s.db.InsertBillingLedgerEntry(&db.BillingSessionLedger{
 			SessionID: a.ID,
 			EventType: "month_boundary",
-			Details:   string(PeriodYMAt(a.StartedAt, loc)) + "->" + string(PeriodYMAt(boundary, loc)),
+			Details:   string(PeriodYMAt(a.MonthStartedAt, loc)) + "->" + string(PeriodYMAt(boundary, loc)),
 		})
-
-		a.StartedAt = boundary
-		a.LastBilledMin = 0
-		a.Phase = PhaseIncluded
-		if contract != nil {
+		a.MonthStartedAt, a.RemainingAtStart, a.LastBilledMin, a.Phase = boundary, 0, 0, PhaseIncluded
+		if contract, err := s.db.GetBillingContract(a.ContractID); err == nil && contract != nil {
+			_ = s.EnsureContractPeriod(contract)
 			a.RemainingAtStart = contract.RemainingMinutes
-		} else {
-			a.RemainingAtStart = 0
 		}
-
 		s.mu.Lock()
 		if cur, ok := s.active[a.RelayUUID]; ok {
-			cur.StartedAt = a.StartedAt
-			cur.LastBilledMin = 0
-			cur.RemainingAtStart = a.RemainingAtStart
-			cur.Phase = PhaseIncluded
+			cur.MonthStartedAt, cur.RemainingAtStart, cur.LastBilledMin, cur.Phase = a.MonthStartedAt, a.RemainingAtStart, 0, PhaseIncluded
 		}
 		s.mu.Unlock()
 	}

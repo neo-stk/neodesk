@@ -1,8 +1,10 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -77,6 +79,47 @@ func TestBillingExportsKeepToTheNamedDevices(t *testing.T) {
 		none := get(path + "&device_ids=")
 		if strings.Contains(none, "sess-one") || strings.Contains(none, "sess-two") {
 			t.Errorf("%s for no device: %q, want no session", path, none)
+		}
+	}
+}
+
+// TestBillingExportsHoldEverySession: an export holds the sessions and
+// reports of every page, and a report names its session's device however old
+// the session is.
+func TestBillingExportsHoldEverySession(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	const sessions = 620
+	for i := range sessions {
+		id := fmt.Sprintf("sess-%04d", i)
+		if err := database.CreateBillingSession(&db.BillingSession{ID: id, DeviceID: "DEVONE01", OperatorID: "op", Transport: "rustdesk", Status: "closed",
+			BillingPhase: "included", StartedAt: httpx.TimeOf(time.Date(2026, 3, 14, 10, 0, i, 0, time.UTC)), Currency: "EUR"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.CreateBillingWorkReport(&db.BillingWorkReport{SessionID: id, OperatorID: "op", Summary: "work"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{"/api/billing/sessions/export?format=csv", "/api/billing/reports/export?format=csv"} {
+		status, body := asConsole(t, srv, http.MethodGet, path, "")
+		if got := strings.Count(body, "DEVONE01"); status != http.StatusOK || got != sessions || !strings.Contains(body, "sess-0000") {
+			t.Errorf("%s: %d with %d rows, want %d", path, status, got, sessions)
+		}
+	}
+}
+
+// TestAnExportKnowsOfOlderRows: an export stops at its limit and knows
+// whether there are older rows.
+func TestAnExportKnowsOfOlderRows(t *testing.T) {
+	for total, want := range map[int]bool{0: false, exportPage: false, exportRows: false, exportRows + 1: true} {
+		rows, more, err := exportPages(func(limit, offset int) ([]int, error) {
+			var page []int
+			for i := offset; i < min(offset+limit, total); i++ {
+				page = append(page, i)
+			}
+			return page, nil
+		}, strconv.Itoa)
+		if err != nil || more != want || len(rows) != min(total, exportRows) {
+			t.Errorf("%d rows: %d in the export, more %v (%v)", total, len(rows), more, err)
 		}
 	}
 }

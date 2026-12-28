@@ -53,16 +53,20 @@
 	let isolateOn = $state(false);
 	let banOn = $state(false);
 	let perHour = $state<number | null>(null);
+	let perOrg = $state<number | null>(null);
 	let perSource = $state<number | null>(null);
 	let actionsPerHour = $state<number | null>(null);
+	let actionsPerOrg = $state<number | null>(null);
 	let actionsPerSource = $state<number | null>(null);
 	let banMinutes = $state<number | null>(null);
 
 	function takeFence(f: ResponseFence) {
 		fence = f;
 		perHour = f.per_hour_count;
+		perOrg = f.per_org_hour_count;
 		perSource = f.per_source_hour_count;
 		actionsPerHour = f.actions_per_hour_count;
+		actionsPerOrg = f.actions_per_org_hour_count;
 		actionsPerSource = f.actions_per_source_hour_count;
 		banMinutes = f.ban_minutes;
 		showStored();
@@ -132,16 +136,17 @@
 		else showStored();
 	}
 
-	const capPairInvalid = (all: number | null, own: number | null) =>
-		!Number.isInteger(all) ||
-		!Number.isInteger(own) ||
-		(all ?? 0) < 1 ||
-		(all ?? 0) > FENCE_LIMITS.max ||
-		(own ?? 0) < 1 ||
-		(own ?? 0) > (all ?? 0);
+	/** The caps from the installation's down: whole numbers, none above the one before it */
+	const capsWrong = (...caps: (number | null)[]) =>
+		caps.some(
+			(cap, i) =>
+				!Number.isInteger(cap) ||
+				(cap ?? 0) < 1 ||
+				(cap ?? 0) > (i === 0 ? FENCE_LIMITS.max : (caps[i - 1] ?? 0))
+		);
 
-	const capsInvalid = $derived(capPairInvalid(perHour, perSource));
-	const actionsInvalid = $derived(capPairInvalid(actionsPerHour, actionsPerSource));
+	const capsInvalid = $derived(capsWrong(perHour, perOrg, perSource));
+	const actionsInvalid = $derived(capsWrong(actionsPerHour, actionsPerOrg, actionsPerSource));
 	const banInvalid = $derived(
 		!Number.isInteger(banMinutes) || (banMinutes ?? 0) < 5 || (banMinutes ?? 0) > FENCE_LIMITS.banMax
 	);
@@ -203,6 +208,17 @@
 							bind:value={perHour}
 						/>{/snippet}
 				</Field>
+				<Field label={t('auto_response.per_org')} width="short">
+					{#snippet children(f)}<Input
+							{...f}
+							type="number"
+							min={1}
+							max={FENCE_LIMITS.max}
+							step={1}
+							disabled={!canEdit || !canIsolate}
+							bind:value={perOrg}
+						/>{/snippet}
+				</Field>
 				<Field label={t('auto_response.per_source')} width="short">
 					{#snippet children(f)}<Input
 							{...f}
@@ -220,8 +236,12 @@
 					<Button
 						flush
 						disabled={saving || capsInvalid}
-						onclick={() => void save({ per_hour_count: perHour ?? 0, per_source_hour_count: perSource ?? 0 })}
-						>{t('auto_response.save_caps')}</Button
+						onclick={() =>
+							void save({
+								per_hour_count: perHour ?? 0,
+								per_org_hour_count: perOrg ?? 0,
+								per_source_hour_count: perSource ?? 0
+							})}>{t('auto_response.save_caps')}</Button
 					>
 				</div>
 				{#if capsInvalid}<p class="error">
@@ -242,6 +262,17 @@
 							step={1}
 							disabled={!canEdit || !canIsolate}
 							bind:value={actionsPerHour}
+						/>{/snippet}
+				</Field>
+				<Field label={t('auto_response.actions_per_org')} width="short">
+					{#snippet children(f)}<Input
+							{...f}
+							type="number"
+							min={1}
+							max={FENCE_LIMITS.max}
+							step={1}
+							disabled={!canEdit || !canIsolate}
+							bind:value={actionsPerOrg}
 						/>{/snippet}
 				</Field>
 				<Field label={t('auto_response.actions_per_source')} width="short">
@@ -265,6 +296,7 @@
 						onclick={() =>
 							void save({
 								actions_per_hour_count: actionsPerHour ?? 0,
+								actions_per_org_hour_count: actionsPerOrg ?? 0,
 								actions_per_source_hour_count: actionsPerSource ?? 0
 							})}>{t('auto_response.save_caps')}</Button
 					>

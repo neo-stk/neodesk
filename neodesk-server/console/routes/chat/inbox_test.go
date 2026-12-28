@@ -63,7 +63,7 @@ func newInboxWorldWith(t *testing.T, db *store.DB, api http.Handler) *inboxWorld
 			w.audits = append(w.audits, action+" "+string(b))
 			w.auditLog = append(w.auditLog, auditEntry{by: by, action: action, details: details})
 		}})
-	d := &kit.Deps{Router: kit.NewRouter(), Store: db, Chat: st}
+	d := &kit.Deps{Router: kit.NewRouter(), Store: db, Chat: st, Access: access.New(db, access.NewDBRoleSource(nil), access.Options{DeviceScopeDefault: "restricted"})}
 	if api != nil {
 		d.GoAPI, d.Audit = goapi.New(api), auditlog.New(db)
 	}
@@ -238,9 +238,12 @@ func TestLinkTakesOnlyATicketTheAccountReads(t *testing.T) {
 		w := newInboxWorld(t, db)
 		ctx := context.Background()
 		for _, q := range []string{
+			// as tickets.Ensure adds it at every start
+			`ALTER TABLE tickets ADD COLUMN source TEXT NOT NULL DEFAULT 'staff'`,
 			`INSERT INTO tickets (id, title, device_id, created_by) VALUES (1, 'Printer', 'dev1', 'admin')`,
 			`INSERT INTO tickets (id, title, device_id, created_by) VALUES (2, 'Other device', 'dev2', 'admin')`,
 			`INSERT INTO tickets (id, title, created_by, assigned_to) VALUES (3, 'No device', 'admin', 'cleo')`,
+			`INSERT INTO tickets (id, title, created_by) VALUES (4, 'No device, opened by anna', 'anna')`,
 		} {
 			if _, err := db.Exec(ctx, q); err != nil {
 				t.Fatalf("%s: %v", q, err)
@@ -262,11 +265,25 @@ func TestLinkTakesOnlyATicketTheAccountReads(t *testing.T) {
 			{"anna", 99, 404}, // no such ticket
 			{"anna", 2, 404},  // a device outside anna's scope
 			{"anna", 1, 200},
+			{"anna", 3, 200}, // tickets without a device are for everyone
 			{"cleo", 1, 404}, // a viewer reads only the tickets assigned to it
 			{"cleo", 3, 200},
 		} {
 			if status, _ := link(c.who, c.ticket); status != c.status {
 				t.Errorf("%s links ticket %d: %d, want %d", c.who, c.ticket, status, c.status)
+			}
+		}
+		// With the setting on "own" they are the assignee's and the opener's
+		if _, err := db.Exec(ctx, `INSERT INTO settings (key, value) VALUES ('tickets_without_device', 'own')`); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			who    string
+			ticket int
+			status int
+		}{{"anna", 3, 404}, {"anna", 4, 200}, {"cleo", 3, 200}} {
+			if status, _ := link(c.who, c.ticket); status != c.status {
+				t.Errorf("own: %s links ticket %d: %d, want %d", c.who, c.ticket, status, c.status)
 			}
 		}
 		if c, err := w.st.Conversation(ctx, "dev1"); err != nil || c.TicketID != 3 {

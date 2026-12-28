@@ -172,12 +172,19 @@ const importTimeout = 30 * time.Minute
 // release's files, which takes minutes on a slow line, goes on after it:
 // a request held open that long is cut off by the server's write deadline
 // or a proxy. GET auto-import says importing while it runs and its result
-// after (last_result, last_import, last_error).
+// after (last_result, last_import, last_error). A tag in the body names the
+// release to import; one older than a release of the cache, which the
+// embedded profiles then go back to, asks for an admin role, as the rollout
+// does.
 func (h *handlers) syncRelease(w http.ResponseWriter, r *http.Request) {
+	tag, _ := field(r, "tag").(string)
+	if user := kit.User(r); h.releases.OlderThanCached(tag) && (user == nil || !access.IsAdminRole(user.Role) || !kit.RoleTrusted(r)) {
+		fail(w, r, http.StatusForbidden, access.MsgAdminRequired)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), importTimeout)
 	// The audit entries and the rebuild come after the answer
 	logged := r.WithContext(context.WithoutCancel(r.Context()))
-	tag, _ := field(r, "tag").(string)
 	pending, err := h.releases.Begin(ctx, tag)
 	if err != nil {
 		go func() {

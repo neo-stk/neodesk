@@ -124,7 +124,8 @@
       "name": "contract",
       "nodes": [],
       "org_id": "",
-      "updated_at": "<volatile>"
+      "updated_at": "<volatile>",
+      "updated_by": ""
      },
      "id": 1,
      "success": true
@@ -177,7 +178,8 @@
       "name": "contract",
       "nodes": [],
       "org_id": "",
-      "updated_at": "<volatile>"
+      "updated_at": "<volatile>",
+      "updated_by": ""
      },
      "id": 2,
      "success": true
@@ -230,7 +232,8 @@
       "name": "contract",
       "nodes": [],
       "org_id": "",
-      "updated_at": "<volatile>"
+      "updated_at": "<volatile>",
+      "updated_by": ""
      },
      "id": 3,
      "success": true

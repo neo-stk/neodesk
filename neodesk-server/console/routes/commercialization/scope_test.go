@@ -46,6 +46,7 @@ func TestBillingKeepsToTheDeviceScope(t *testing.T) {
 	api.On("GET /api/org/o1/devices", 200, `{"devices":[{"org_id":"o1","device_id":"a"},{"org_id":"o1","device_id":"b"}]}`)
 	api.On("GET /api/org/o2/devices", 200, `{"devices":[{"org_id":"o2","device_id":"c"}]}`)
 	api.On("GET /api/org/o3/devices", 404, `{"error":"organization not found"}`)
+	api.On("GET /api/billing/packages/p1/preview?period=2026-12&contract_ids=k2%2Ck3%2Ck7%2Ck9", 200, `{"groups":[]}`)
 	for _, id := range []string{"a", "b"} {
 		api.On("GET /api/billing/check?device_id="+id, 200, `{"allowed":true,"device":"`+id+`"}`)
 		api.On("GET /api/billing/sessions/pending?device_id="+id, 200, `{"session":{"device":"`+id+`"}}`)
@@ -85,6 +86,8 @@ func TestBillingKeepsToTheDeviceScope(t *testing.T) {
 		{"GET", "/api/panel/billing/contracts", 200,
 			`{"contracts":[{"id":"k2","target_type":"device","target_key":"b"},{"id":"k3","target_type":"org","target_key":"o1"},` +
 				`{"id":"k7","target_type":"device_group","target_key":"open"},{"id":"k9","target_type":"folder","target_key":"7"}]}`, "GET /api/billing/contracts"},
+		{"GET", "/api/panel/billing/packages/p1/preview?period=2026-12&contract_ids=k1", 200, `{"groups":[]}`,
+			"GET /api/billing/packages/p1/preview?period=2026-12&contract_ids=k2%2Ck3%2Ck7%2Ck9"},
 		{"GET", "/api/panel/billing/check?device_id=b", 200, `{"allowed":true,"device":"b"}`, "GET /api/billing/check?device_id=b"},
 		{"GET", "/api/panel/billing/check?device_id=a", 403, `{"success":false,"error":"errors.forbidden"}`, ""},
 		{"GET", "/api/panel/billing/check?device_id=b&device_id=a", 403, `{"success":false,"error":"errors.forbidden"}`, ""},

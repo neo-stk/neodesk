@@ -118,5 +118,24 @@ func TestBrakePauseShowsWithoutAnEnd(t *testing.T) {
 		if got := do("GET", "/api/automation/rules"); strings.Contains(got.Body, `"paused_by"`) {
 			t.Fatalf("after the resume: %s", got.Body)
 		}
+		// Paused for one connection: the lists name it, the rule stays on for
+		// the others, and the same resume ends it
+		if _, err := db.Exec(t.Context(), `INSERT INTO maintenance_snoozes (id, rule_id, device_id, until_ms, created_by, created_by_id, created_ms)
+			VALUES ('sz_brake_2', 1, 'wazuh|wzc_gone|devices|acme', 0, 'brake', 0, 1)`); err != nil {
+			t.Fatal(err)
+		}
+		if got := do("GET", "/api/automation/rules"); !strings.Contains(got.Body, `"pause_ends_at":null,"paused_by":"brake","paused_for":["wzc_gone (acme)"]`) ||
+			strings.Contains(got.Body, "muted_devices") {
+			t.Fatalf("rules with a part paused: %s", got.Body)
+		}
+		if got := do("GET", "/api/automation/snoozes"); !strings.Contains(got.Body, `"device_id":""`) || !strings.Contains(got.Body, `"paused_for":"wzc_gone (acme)"`) {
+			t.Fatalf("snoozes with a part paused: %s", got.Body)
+		}
+		if got := do("DELETE", "/api/automation/rules/1/pause"); got.Status != 200 {
+			t.Fatalf("resume of a part: %d %s", got.Status, got.Body)
+		}
+		if got := do("GET", "/api/automation/rules"); strings.Contains(got.Body, `"paused_by"`) {
+			t.Fatalf("after the resume of a part: %s", got.Body)
+		}
 	})
 }

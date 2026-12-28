@@ -621,6 +621,14 @@ func (s *Server) fleetTaskFrom(w http.ResponseWriter, r *http.Request, body flee
 		terr.write(w)
 		return nil
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if ok && !reach.covers(task.Targets) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Device is outside your device scope"})
+		return nil
+	}
+	if !ok {
+		return nil
+	}
 	return targets
 }
 
@@ -688,8 +696,16 @@ func (s *Server) fleetTaskFor(w http.ResponseWriter, r *http.Request) *db.FleetT
 	if !ok {
 		return nil
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return nil
+	}
 	task, err := s.db.Fleet().GetFleetTask(id)
-	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !s.fleetTaskVisible(r, task)) {
+	open := err == nil && reach.task(task)
+	if open {
+		open, err = reach.lastRun(task)
+	}
+	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !open) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Task not found"})
 		return nil
 	}
@@ -698,14 +714,6 @@ func (s *Server) fleetTaskFor(w http.ResponseWriter, r *http.Request) *db.FleetT
 		return nil
 	}
 	return task
-}
-
-func (s *Server) fleetTaskVisible(r *http.Request, task *db.FleetTask) bool {
-	own := fleetOrgOf(r)
-	if own != "" {
-		return task.OrgID == own
-	}
-	return task.OrgID == "" || s.fleetOrgAllowed(r, task.OrgID)
 }
 
 func (s *Server) handleListFleetTasks(w http.ResponseWriter, r *http.Request) {
@@ -726,9 +734,13 @@ func (s *Server) handleListFleetTasks(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "list fleet tasks")
 		return
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return
+	}
 	out := make([]fleetTaskJSON, 0, len(tasks))
 	for _, t := range tasks {
-		if s.fleetTaskVisible(r, t) {
+		if reach.task(t) {
 			out = append(out, fleetTaskOut(s.fleetTaskMasked(r, t)))
 		}
 	}

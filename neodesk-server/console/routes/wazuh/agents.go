@@ -151,6 +151,11 @@ func (h *handlers) agents(w http.ResponseWriter, r *http.Request) {
 		h.badQuery(w, r, "limit")
 		return
 	}
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return
+	}
+	f.Devices = devicesOf(scope)
 	list, err := s.Agents(r.Context(), c.ID, f)
 	if h.refused(w, r, err) {
 		return
@@ -172,11 +177,37 @@ func (h *handlers) agent(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a, err := s.Agent(r.Context(), c.ID, r.PathValue("agent"))
-	if h.refused(w, r, err) {
+	a, _, ok := h.seenAgent(w, r, s, c)
+	if !ok {
 		return
 	}
 	kit.OK(w, r, a)
+}
+
+// seenAgent is the agent of the path and the account's devices. An agent
+// linked to a device outside them answers as one that isn't there.
+func (h *handlers) seenAgent(w http.ResponseWriter, r *http.Request, s *core.Service, c *core.Connection) (*core.AgentView, *access.DeviceScope, bool) {
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return nil, nil, false
+	}
+	a, err := s.Agent(r.Context(), c.ID, r.PathValue("agent"))
+	if err == nil && a.DeviceID != "" && !scope.Has(a.DeviceID) {
+		err = core.ErrAgentNotFound
+	}
+	if h.refused(w, r, err) {
+		return nil, nil, false
+	}
+	return a, scope, true
+}
+
+// devicesOf lists the devices of a scope for a list's filter, nil for a
+// scope without a limit.
+func devicesOf(scope *access.DeviceScope) []string {
+	if scope.Unlimited() {
+		return nil
+	}
+	return scope.IDs()
 }
 
 func by(r *http.Request) string {
@@ -198,7 +229,16 @@ func (h *handlers) link(w http.ResponseWriter, r *http.Request) {
 	if !h.body(w, r, &in) {
 		return
 	}
-	a, err := s.Link(r.Context(), c.ID, r.PathValue("agent"), strings.TrimSpace(in.DeviceID), by(r), in.AgentVersion)
+	in.DeviceID = strings.TrimSpace(in.DeviceID)
+	_, scope, ok := h.seenAgent(w, r, s, c)
+	if !ok {
+		return
+	}
+	if !scope.Has(in.DeviceID) {
+		h.refused(w, r, core.ErrDeviceNotVisible)
+		return
+	}
+	a, err := s.Link(r.Context(), c.ID, r.PathValue("agent"), in.DeviceID, by(r), in.AgentVersion)
 	if h.refused(w, r, err) {
 		return
 	}
@@ -213,6 +253,9 @@ func (h *handlers) link(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) unlink(w http.ResponseWriter, r *http.Request) {
 	s, c, ok := h.connection(w, r)
 	if !ok {
+		return
+	}
+	if _, _, ok := h.seenAgent(w, r, s, c); !ok {
 		return
 	}
 	a, was, err := s.Unlink(r.Context(), c.ID, r.PathValue("agent"), by(r), r.URL.Query().Get("agent_version"))
@@ -250,7 +293,11 @@ func (h *handlers) suggestions(w http.ResponseWriter, r *http.Request) {
 		h.badQuery(w, r, "device_id")
 		return
 	}
-	list, err := s.Suggestions(r.Context(), c.ID, state, offset, limit, deviceID)
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return
+	}
+	list, err := s.SuggestionsOf(r.Context(), c.ID, state, offset, limit, devicesOf(scope), deviceID)
 	if h.refused(w, r, err) {
 		return
 	}
@@ -276,6 +323,23 @@ func (h *handlers) pairs(w http.ResponseWriter, r *http.Request) ([]core.Pair, b
 		}
 	}
 	return in.Pairs, true
+}
+
+// seenPairs splits the pairs into those of the account's devices and the
+// outcomes of the others.
+func (h *handlers) seenPairs(w http.ResponseWriter, r *http.Request, pairs []core.Pair) (mine []core.Pair, others []core.Outcome, ok bool) {
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return nil, nil, false
+	}
+	for _, p := range pairs {
+		if scope.Has(p.DeviceID) {
+			mine = append(mine, p)
+		} else {
+			others = append(others, core.Outcome{AgentID: p.AgentID, DeviceID: p.DeviceID, Outcome: "not_visible"})
+		}
+	}
+	return mine, others, true
 }
 
 // withConnRefs is the request with the references of an entry about a
@@ -331,12 +395,16 @@ func (h *handlers) confirm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	pairs, others, ok := h.seenPairs(w, r, pairs)
+	if !ok {
+		return
+	}
 	out, err := s.Confirm(r.Context(), c.ID, pairs, by(r))
 	h.logPairs(r, c, out, "confirmed", "wazuh_suggestion_confirmed", "linked")
 	if h.refused(w, r, err) {
 		return
 	}
-	replyOutcomes(w, r, out)
+	replyOutcomes(w, r, append(out, others...))
 }
 
 func (h *handlers) reject(w http.ResponseWriter, r *http.Request) {
@@ -348,12 +416,16 @@ func (h *handlers) reject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	pairs, others, ok := h.seenPairs(w, r, pairs)
+	if !ok {
+		return
+	}
 	out, err := s.Reject(r.Context(), c.ID, pairs, by(r))
 	h.logPairs(r, c, out, "rejected", "wazuh_suggestion_rejected", "rejected")
 	if h.refused(w, r, err) {
 		return
 	}
-	replyOutcomes(w, r, out)
+	replyOutcomes(w, r, append(out, others...))
 }
 
 // A stale review is a conflict even when other pairs in the same submission succeeded.

@@ -122,6 +122,9 @@ export function connectionBody(
 	}
 	if (form.scope === 'organization' && form.whole_manager !== (connection?.whole_manager ?? false))
 		body.whole_manager = form.whole_manager;
+	// The server asks for the API's address beside an indexer that a
+	// one-group connection starts to read
+	if (connection && (body.indexer_url || body.whole_manager === false)) body.api_url = form.api_url.trim();
 	if (method === 'manual') {
 		for (const side of sides) {
 			if (!form[`${side}_url`].trim()) continue;

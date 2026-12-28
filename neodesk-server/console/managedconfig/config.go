@@ -142,12 +142,22 @@ func resolve(p string) string {
 // and the secrets that sign sessions or unlock what the server keeps. They
 // are set on the server's host. Through the console a hijacked admin
 // session could add its own release key and have the updater trust a
-// binary it signed (L410).
+// binary it signed (L410). The keys from NEODESK_CLIENT_REPO on set the
+// client builder's source and tools, the last two the folders of the web
+// console and of the agent's files.
 var HostOnlyKeys = setOf(
 	"UPDATE_MANIFEST_PUBLIC_KEY", "UPDATE_REQUIRE_SIGNED_MANIFEST", "NEODESK_SUPPORT_RELEASE_PUBLIC_KEY",
 	"NEODESK_CUSTOM_CLIENT_SIGNING_SEED", "NEODESK_CLIENT_BUILD_COMMAND",
 	"SESSION_SECRET", "PANEL_TRUST_SECRET", "ORG_PEER_VAULT_KEY", "REMOTE_TARGET_VAULT_KEY",
 	"UPDATE_GITHUB_TOKEN", "NEODESK_GITHUB_TOKEN",
+	"NEODESK_COMPANION_RELEASE_PUBLIC_KEY", "NEODESK_CLIENT_RELEASE_PUBLIC_KEY",
+	"NEODESK_CLIENT_REPO", "NEODESK_CLIENT_ALLOWED_REPOS", "NEODESK_CLIENT_REF", "NEODESK_CLIENT_GENERATOR_MODE",
+	"NEODESK_CLIENT_BUILD_WORKFLOW", "NEODESK_CLIENT_GITHUB_ACTIONS",
+	"NEODESK_CLIENT_PROVIDER_TARGETS_FILE", "NEODESK_CLIENT_PROVIDER_TARGETS_JSON",
+	"NEODESK_BUILD_ENV_FILE", "NEODESK_CLIENT_CARGO", "NEODESK_CLIENT_FLUTTER", "NEODESK_CLIENT_PYTHON",
+	"NEODESK_CLIENT_TOOLCHAIN_BIN", "NEODESK_CLIENT_TOOLCHAIN_ROOT", "NEODESK_CLIENT_BRIDGE_CODEGEN_ROOT",
+	"NEODESK_CLIENT_LLVM_ROOT", "NEODESK_CLIENT_VSDEVCMD", "NEODESK_CLIENT_CL", "VCPKG_ROOT",
+	"AGENT_ARTIFACT_DIR", "WEB_UI_DIR",
 )
 
 // HostOnlyValues are the values an env file's text gives the host-only

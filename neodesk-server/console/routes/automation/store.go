@@ -312,7 +312,7 @@ func deleteRule(ctx context.Context, db *store.DB, id jsbind.Value) error {
 			return err
 		}
 	}
-	return nil
+	return alerts.ForgetWazuhRule(ctx, db, int64(id.ToNumber()))
 }
 
 // alertFilter narrows the alert history. A text that is

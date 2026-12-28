@@ -10,8 +10,8 @@ key snapshot is available. The restore command uses that exact key snapshot.
 ## Set up the daily backup
 
 1. Install restic 0.18 or newer on the backup host and the recovery host.
-   For PostgreSQL, install `pg_dump` and `psql` from the source server's major
-   version or newer. Use a destination PostgreSQL version that can load a
+   For PostgreSQL, install `pg_dump` from the source server's major version
+   or newer on the backup host. Use a destination PostgreSQL version that can load a
    dump from the source.
 2. Initialize two restic repositories in separate storage accounts or on
    separate storage services away from the NeoDesk host. Give each a distinct

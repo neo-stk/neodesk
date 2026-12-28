@@ -523,7 +523,13 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 			return nil, delay, true
 		}
 		other, err := p.s.db.Fleet().GetFleetWorkflow(id)
-		if err != nil || (p.r != nil && !p.s.fleetWorkflowVisible(p.r, other)) {
+		if err == nil && p.r != nil {
+			var reach *fleetReach
+			if reach, err = p.s.fleetReachOf(p.r); err == nil && !reach.workflow(other) {
+				err = db.ErrFleetNotFound
+			}
+		}
+		if err != nil {
 			p.problem(depth, "%s: there is no workflow %d", label, id)
 			return nil, delay, true
 		}
@@ -818,23 +824,17 @@ func (s *Server) showWorkflowMessages(actor string, wf *db.FleetWorkflow, name s
 
 // ── Routes ─────────────────────────────────────────────────────────────
 
-func (s *Server) fleetWorkflowVisible(r *http.Request, wf *db.FleetWorkflow) bool {
-	if wf == nil {
-		return false
-	}
-	if own := fleetOrgOf(r); own != "" {
-		return wf.OrgID == own
-	}
-	return wf.OrgID == "" || s.fleetOrgAllowed(r, wf.OrgID)
-}
-
 func (s *Server) fleetWorkflowFor(w http.ResponseWriter, r *http.Request) *db.FleetWorkflow {
 	id, ok := fleetPathID(w, r, "workflowId", "Workflow")
 	if !ok {
 		return nil
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return nil
+	}
 	wf, err := s.db.Fleet().GetFleetWorkflow(id)
-	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !s.fleetWorkflowVisible(r, wf)) {
+	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !reach.workflow(wf)) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Workflow not found"})
 		return nil
 	}
@@ -848,7 +848,7 @@ func (s *Server) fleetWorkflowFor(w http.ResponseWriter, r *http.Request) *db.Fl
 // fleetWorkflowJSON is a saved workflow with its steps as JSON.
 func fleetWorkflowJSON(wf *db.FleetWorkflow) map[string]any {
 	return map[string]any{
-		"id": wf.ID, "org_id": wf.OrgID, "name": wf.Name, "created_by": wf.CreatedBy,
+		"id": wf.ID, "org_id": wf.OrgID, "name": wf.Name, "created_by": wf.CreatedBy, "updated_by": wf.UpdatedBy,
 		"created_at": wf.CreatedAt, "updated_at": wf.UpdatedAt,
 		"nodes": json.RawMessage(wf.Nodes), "connections": json.RawMessage(wf.Connections),
 	}
@@ -860,14 +860,18 @@ func (s *Server) handleListFleetWorkflows(w http.ResponseWriter, r *http.Request
 		writeInternalError(w, err, "list fleet workflows")
 		return
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return
+	}
 	out := make([]map[string]any, 0, len(list))
 	for _, wf := range list {
-		if !s.fleetWorkflowVisible(r, wf) {
+		if !reach.workflow(wf) {
 			continue
 		}
 		var nodes []json.RawMessage
 		_ = json.Unmarshal([]byte(wf.Nodes), &nodes)
-		out = append(out, map[string]any{"id": wf.ID, "name": wf.Name, "created_by": wf.CreatedBy,
+		out = append(out, map[string]any{"id": wf.ID, "name": wf.Name, "created_by": wf.CreatedBy, "updated_by": wf.UpdatedBy,
 			"created_at": wf.CreatedAt, "updated_at": wf.UpdatedAt, "steps": len(nodes)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "workflows": out})
@@ -926,6 +930,17 @@ func (s *Server) refuseResponseSteps(w http.ResponseWriter, r *http.Request, g *
 	return false
 }
 
+// refuseOutsideSteps refuses steps the caller sends when their triggers name
+// devices outside its device scope, and reports whether it did.
+func (s *Server) refuseOutsideSteps(w http.ResponseWriter, r *http.Request, g *wfGraph) bool {
+	reach, ok := s.fleetReachFor(w, r)
+	if ok && !reach.steps(g, true, map[int64]bool{}, fleetMaxChain) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Device is outside your device scope"})
+		return true
+	}
+	return !ok
+}
+
 func (s *Server) saveWorkflowFrom(w http.ResponseWriter, r *http.Request, body *workflowBody, wf *db.FleetWorkflow) bool {
 	if body.Name != nil || wf.ID == 0 {
 		name := ""
@@ -978,7 +993,7 @@ func (s *Server) saveWorkflowFrom(w http.ResponseWriter, r *http.Request, body *
 		}
 		// The account that saves is the session's or the token's, never
 		// one the body names
-		if s.refuseResponseSteps(w, r, g, actorFromCtx(r), "save") {
+		if s.refuseResponseSteps(w, r, g, actorFromCtx(r), "save") || s.refuseOutsideSteps(w, r, g) {
 			return false
 		}
 		wf.Nodes, wf.Connections = string(g.rawNodes), string(g.rawConns)
@@ -1075,7 +1090,7 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 	// (W78, W95). Each step checks them again as it runs, chained
 	// workflows' steps included
 	actor := actorFromCtx(r)
-	if !body.DryRun && s.refuseResponseSteps(w, r, g, actor, "run") {
+	if !body.DryRun && s.refuseResponseSteps(w, r, g, actor, "run") || body.Nodes != nil && s.refuseOutsideSteps(w, r, g) {
 		return
 	}
 	output, ids, problems := s.runWorkflow(r, actor, wf, g, "", body.DryRun)

@@ -2,6 +2,8 @@ package db
 
 import (
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -330,6 +332,73 @@ func (s *SQLiteDB) UpdateBillingContract(c *BillingContract) error {
 	return err
 }
 
+func (s *SQLiteDB) RollBillingPeriod(contractID, from, to, timezone string, included int) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	var left int
+	var packageID string
+	if err := tx.QueryRow(`SELECT remaining_minutes, package_id FROM billing_contracts WHERE id = ? AND COALESCE(current_period_ym, '') = ?`,
+		contractID, from).Scan(&left, &packageID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	if from != "" {
+		used, limit := monthWithoutTotal(left, included)
+		if _, err := tx.Exec(`INSERT INTO billing_period_totals (contract_id, package_id, period_ym, timezone, currency, included_minutes_used, included_limit_snapshot, updated_at)
+			VALUES (?, ?, ?, ?, COALESCE((SELECT currency FROM billing_packages WHERE id = ?), 'EUR'), ?, ?, datetime('now'))
+			ON CONFLICT(contract_id, period_ym) DO UPDATE SET
+			  included_limit_snapshot = billing_period_totals.included_minutes_used + ?, updated_at = datetime('now')`,
+			contractID, packageID, from, timezone, packageID, used, limit, max(left, 0)); err != nil {
+			return false, err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE billing_contracts SET current_period_ym = ?, remaining_minutes = ?, updated_at = datetime('now') WHERE id = ?`,
+		to, included, contractID); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
+func (s *SQLiteDB) TakeBillingIncluded(use BillingIncludedUse) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	var period string
+	var left int
+	if err := tx.QueryRow(`SELECT COALESCE(current_period_ym, ''), remaining_minutes FROM billing_contracts WHERE id = ?`, use.ContractID).Scan(&period, &left); err != nil {
+		return 0, err
+	}
+	if period == use.PeriodYM {
+		if _, err := tx.Exec(`UPDATE billing_contracts SET remaining_minutes = remaining_minutes - ?, updated_at = datetime('now') WHERE id = ?`,
+			use.got(left), use.ContractID); err != nil {
+			return 0, err
+		}
+	} else {
+		left = use.Limit
+		err := tx.QueryRow(`SELECT included_limit_snapshot - included_minutes_used
+			FROM billing_period_totals WHERE contract_id = ? AND period_ym = ?`, use.ContractID, use.PeriodYM).Scan(&left)
+		if err != nil && err != sql.ErrNoRows {
+			return 0, err
+		}
+	}
+	got := use.got(left)
+	if _, err := tx.Exec(sqliteAddBillingPeriodUsage, use.ContractID, use.PackageID, use.PeriodYM, use.Timezone, got, 0, 0, use.Currency, use.Limit); err != nil {
+		return 0, err
+	}
+	return got, tx.Commit()
+}
+
 func (s *SQLiteDB) UpdateBillingOrgContract(c *BillingOrgContract) error {
 	return s.UpdateBillingContract(c)
 }
@@ -420,6 +489,32 @@ func (s *SQLiteDB) UpdateBillingSession(sess *BillingSession) error {
 	return err
 }
 
+func (s *SQLiteDB) KeepBillingSessions(ids []string, at time.Time) error {
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err = s.db.Exec(`UPDATE billing_sessions SET updated_at = ? WHERE COALESCE(ended_at, '') = '' AND id IN (SELECT value FROM json_each(?))`,
+		at.UTC().Format("2006-01-02 15:04:05"), string(list))
+	return err
+}
+
+func (s *SQLiteDB) TakeLostBillingSession(before, now time.Time) (*BillingSession, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sess, err := scanBillingSession(s.db.QueryRow(
+		`UPDATE billing_sessions SET ended_at = COALESCE(NULLIF(ended_at, ''), updated_at), updated_at = ?
+		 WHERE id = (SELECT id FROM billing_sessions WHERE status = 'active' AND datetime(updated_at) < ? ORDER BY updated_at LIMIT 1)
+		 RETURNING `+billingSessionCols,
+		now.UTC().Format("2006-01-02 15:04:05"), before.UTC().Format("2006-01-02 15:04:05")))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return sess, err
+}
+
 func (s *SQLiteDB) ListBillingSessions(filter BillingSessionFilter) ([]*BillingSession, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -444,6 +539,14 @@ func (s *SQLiteDB) ListBillingSessions(filter BillingSessionFilter) ([]*BillingS
 	if filter.DeviceID != "" {
 		conds = append(conds, "device_id = ?")
 		args = append(args, filter.DeviceID)
+	}
+	if filter.DeviceIDs != nil {
+		list, err := json.Marshal(filter.DeviceIDs)
+		if err != nil {
+			return nil, err
+		}
+		conds = append(conds, "device_id IN (SELECT value FROM json_each(?))")
+		args = append(args, string(list))
 	}
 	query := `SELECT ` + billingSessionCols + ` FROM billing_sessions`
 	if len(conds) > 0 {
@@ -532,21 +635,34 @@ func (s *SQLiteDB) GetBillingWorkReportBySession(sessionID string) (*BillingWork
 	return &r, nil
 }
 
-func (s *SQLiteDB) ListBillingWorkReports(orgID string, limit int) ([]*BillingWorkReport, error) {
+func (s *SQLiteDB) ListBillingWorkReports(filter BillingReportFilter) ([]*BillingWorkReport, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	limit := filter.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
 	query := `SELECT w.id, w.session_id, w.operator_id, w.summary, COALESCE(w.category, ''), COALESCE(w.ticket_ref, ''), w.created_at
 		FROM billing_work_reports w`
+	var conds []string
 	var args []any
-	if orgID != "" {
-		query += ` INNER JOIN billing_sessions s ON s.id = w.session_id WHERE s.org_id = ?`
-		args = append(args, orgID)
+	if filter.OrgID != "" {
+		conds = append(conds, "s.org_id = ?")
+		args = append(args, filter.OrgID)
 	}
-	query += ` ORDER BY w.id DESC LIMIT ?`
-	args = append(args, limit)
+	if filter.DeviceIDs != nil {
+		list, err := json.Marshal(filter.DeviceIDs)
+		if err != nil {
+			return nil, err
+		}
+		conds = append(conds, "s.device_id IN (SELECT value FROM json_each(?))")
+		args = append(args, string(list))
+	}
+	if len(conds) > 0 {
+		query += ` INNER JOIN billing_sessions s ON s.id = w.session_id WHERE ` + strings.Join(conds, " AND ")
+	}
+	query += ` ORDER BY w.id DESC LIMIT ? OFFSET ?`
+	args = append(args, limit, max(filter.Offset, 0))
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, err
@@ -585,11 +701,7 @@ func (s *SQLiteDB) UpsertBillingPeriodTotal(t *BillingPeriodTotal) error {
 	return err
 }
 
-func (s *SQLiteDB) AddBillingPeriodUsage(contractID, packageID, periodYM, timezone, currency string, includedUsed, overageMin int, amountOverageMinor int64, limitSnapshot int) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, err := s.db.Exec(
-		`INSERT INTO billing_period_totals (contract_id, package_id, period_ym, timezone, included_minutes_used, overage_minutes, amount_overage_minor, currency, included_limit_snapshot, updated_at)
+const sqliteAddBillingPeriodUsage = `INSERT INTO billing_period_totals (contract_id, package_id, period_ym, timezone, included_minutes_used, overage_minutes, amount_overage_minor, currency, included_limit_snapshot, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
 		 ON CONFLICT(contract_id, period_ym) DO UPDATE SET
 		   package_id=excluded.package_id,
@@ -597,8 +709,12 @@ func (s *SQLiteDB) AddBillingPeriodUsage(contractID, packageID, periodYM, timezo
 		   included_minutes_used=billing_period_totals.included_minutes_used + excluded.included_minutes_used,
 		   overage_minutes=billing_period_totals.overage_minutes + excluded.overage_minutes,
 		   amount_overage_minor=billing_period_totals.amount_overage_minor + excluded.amount_overage_minor,
-		   included_limit_snapshot=CASE WHEN billing_period_totals.included_limit_snapshot > 0 THEN billing_period_totals.included_limit_snapshot ELSE excluded.included_limit_snapshot END,
-		   updated_at=datetime('now')`,
+		   updated_at=datetime('now')`
+
+func (s *SQLiteDB) AddBillingPeriodUsage(contractID, packageID, periodYM, timezone, currency string, includedUsed, overageMin int, amountOverageMinor int64, limitSnapshot int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.db.Exec(sqliteAddBillingPeriodUsage,
 		contractID, packageID, periodYM, timezone, includedUsed, overageMin, amountOverageMinor, currency, limitSnapshot,
 	)
 	return err

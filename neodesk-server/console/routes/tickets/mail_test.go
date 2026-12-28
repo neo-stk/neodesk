@@ -117,7 +117,7 @@ type desk struct {
 
 const supportAddress = "support@fernhill-it.example"
 
-func newDesk(t *testing.T, db *store.DB) *desk {
+func newDesk(t *testing.T, db *store.DB, change ...func(*mailintake.Options)) *desk {
 	t.Helper()
 	ctx := context.Background()
 	g := newGroup(t, db)
@@ -135,10 +135,14 @@ func newDesk(t *testing.T, db *store.DB) *desk {
 	d.queue = integrations.New(integrations.Options{DB: db, Box: box})
 	g.h.d.Integrations = d.queue
 	d.serve = func(tickets mailintake.Tickets) {
-		d.intake = mailintake.New(mailintake.Options{
+		options := mailintake.Options{
 			DB: db, Box: box, Tickets: tickets, Mail: d.out,
 			Dial: func(context.Context, *mailintake.Mailbox, string) (mailintake.Session, error) { return d.in, nil },
-		})
+		}
+		for _, f := range change {
+			f(&options)
+		}
+		d.intake = mailintake.New(options)
 	}
 	d.serve(&Mail{h: g.h})
 	d.queue.AddSink(d.intake.Sink())
@@ -322,13 +326,17 @@ func TestMailOpensATicket(t *testing.T) {
 			t.Fatalf("%d mails sent", len(sent))
 		}
 		m := sent[0]
-		if m.To != "anna.weber@example.org" || m.Mail.Subject != fmt.Sprintf("[#%d] Printer broken", got.ID) ||
+		if m.To != "anna.weber@example.org" || m.Mail.Subject != fmt.Sprintf("[#%d] We got your message", got.ID) ||
 			m.InReplyTo != "<anna-1@example.org>" || strings.Join(m.References, " ") != "<anna-1@example.org>" ||
 			m.AutoSubmitted != "auto-replied" || m.Mail.ReplyTo != supportAddress || !strings.HasSuffix(m.MessageID, "@fernhill-it.example>") {
 			t.Errorf("confirmation %+v", m)
 		}
 		if !strings.Contains(m.Mail.Lead, fmt.Sprintf("ticket #%d", got.ID)) {
 			t.Errorf("lead %q", m.Mail.Lead)
+		}
+		// it names the ticket's number and nothing from the mail
+		if shown := fmt.Sprintf("%+v", m.Mail); strings.Contains(shown, "Printer") || strings.Contains(shown, "room 2") {
+			t.Errorf("the confirmation, want the ticket's number alone: %s", shown)
 		}
 		// nothing new: nothing happens, and the queue sends nothing twice
 		if res := d.poll(); res != (mailintake.Result{}) || len(d.tickets()) != 1 || len(d.out.take()) != 0 {
@@ -367,7 +375,7 @@ func TestMailRepliesFindTheirTicket(t *testing.T) {
 		}
 		comments := all[0].Comments
 		if len(comments) != 2 || comments[0].Author != "Ben Okafor" || comments[0].From != "mail" ||
-			comments[0].Body != "It is the tray, not the toner." || comments[1].Author != "anna.weber@example.org" || comments[1].Body != "Any news?" {
+			comments[0].Body != "It is the tray, not the toner." || comments[1].Author != "anna.weber@example.org" || comments[1].Body != "Added by the ticket number in the subject. The sender's address was not checked.\n\nAny news?" {
 			t.Errorf("comments of the first ticket: %+v", comments)
 		}
 		if all[1].RequesterEmail != "mallory@example.net" || all[1].Title != "Printer broken" || len(all[1].Comments) != 0 {
@@ -380,6 +388,77 @@ func TestMailRepliesFindTheirTicket(t *testing.T) {
 		if sent := d.out.take(); len(sent) != 2 {
 			t.Errorf("%d mails, want the two confirmations", len(sent))
 		}
+	})
+}
+
+// A mail tied to a ticket by the number in its subject alone becomes a
+// comment while the ticket is open. After the ticket is closed, and with
+// the verdict dmarc=fail, it opens a ticket of its own.
+func TestTheSubjectAloneReachesOnlyOpenTickets(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		d, _ := opened(t, db)
+		id := d.tickets()[0].ID
+		subject := fmt.Sprintf("Re: [#%d] Printer broken", id)
+		d.in.add(mailFrom("anna.weber@example.org", subject, "anna-f@example.org", "Authentication-Results: mx.fernhill-it.example;\n spf=pass smtp.mailfrom=example.net;\n dmarc=fail header.from=example.org\n", "Close it."))
+		if res := d.poll(); res.Tickets != 1 || res.Comments != 0 {
+			t.Errorf("with dmarc=fail: %+v", res)
+		}
+		d.in.add(mailFrom("anna.weber@example.org", subject, "anna-p@example.org", "Authentication-Results: mx.fernhill-it.example; dmarc=pass header.from=example.org\n", "Any news?"))
+		if res := d.poll(); res.Tickets != 0 || res.Comments != 1 {
+			t.Errorf("with dmarc=pass: %+v", res)
+		}
+		d.want(d.do("operator", "PATCH", fmt.Sprintf("/api/tickets/%d", id), `{"status":"closed"}`), 200, "")
+		d.in.add(mailFrom("anna.weber@example.org", subject, "anna-c@example.org", "", "Another thing."))
+		if res := d.poll(); res.Tickets != 1 || res.Comments != 0 {
+			t.Errorf("about a closed ticket: %+v", res)
+		}
+		if first := d.tickets()[0]; first.Status != "closed" || len(first.Comments) != 1 {
+			t.Errorf("the ticket it names: %+v", first)
+		}
+	})
+}
+
+// A mailbox takes in so much within an hour: after so many new tickets
+// they are no longer confirmed, then the mails wait unread, the mailbox
+// says so, and a later poll takes them.
+func TestAMailboxTakesInSoMuchAnHour(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		now := time.Now()
+		var limits mailintake.PerHour
+		run := func(name string, perHour mailintake.PerHour, body string, tickets, confirmed int) {
+			limits = perHour
+			d := newDesk(t, db, func(o *mailintake.Options) { o.PerHour, o.Now = limits, func() time.Time { return now } })
+			d.poll()
+			before := len(d.tickets())
+			const mails = 9
+			for i := range mails {
+				d.in.add(mailFrom(fmt.Sprintf("%s%d@example.org", name, i), "Hello", fmt.Sprintf("%s-%d@example.org", name, i), "", body))
+			}
+			res, err := d.intake.Poll(context.Background(), d.mailbox.ID)
+			d.deliver()
+			if err == nil || res.Tickets != tickets || len(d.in.seen) != tickets {
+				t.Errorf("%s: %+v, %d marked read, %v; want %d tickets and the rest waiting", name, res, len(d.in.seen), err, tickets)
+			}
+			if sent := len(d.out.take()); sent != confirmed {
+				t.Errorf("%s: %d confirmations, want %d", name, sent, confirmed)
+			}
+			boxes, err := d.intake.Mailboxes(context.Background())
+			if err != nil || len(boxes) != 1 || !strings.Contains(boxes[0].LastError, "read later") {
+				t.Errorf("%s: the mailbox shows %+v, %v", name, boxes, err)
+			}
+			for range mails {
+				now = now.Add(61 * time.Minute)
+				_, _ = d.intake.Poll(context.Background(), d.mailbox.ID)
+			}
+			if got := len(d.tickets()) - before; got != mails {
+				t.Errorf("%s: %d tickets in the end, want %d", name, got, mails)
+			}
+			if _, err := d.intake.Delete(context.Background(), d.mailbox.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run("many", mailintake.PerHour{Confirmations: 2, Tickets: 4}, "Short.", 4, 2)
+		run("large", mailintake.PerHour{Bytes: 5000}, strings.Repeat("x", 2000), 3, 3)
 	})
 }
 

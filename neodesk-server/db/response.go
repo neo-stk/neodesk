@@ -195,6 +195,9 @@ type ResponseStore interface {
 	// claimed first and counted after counts every one claimed before it,
 	// in every process: a cap holds across server processes.
 	CountResponseAutoGroup(kinds, outcomes []string, source string, since time.Time, upTo int64) (int, error)
+	// CountResponseAutoOrg is CountResponseAutoGroup for the entries of one
+	// organization, "" for those of none.
+	CountResponseAutoOrg(kinds, outcomes []string, source, orgID string, since time.Time, upTo int64) (int, error)
 	// GetResponseAutoByAction is the issued entry that made a response
 	// action; nil when no rule or workflow made it.
 	GetResponseAutoByAction(actionID string) (*ResponseAutoEntry, error)

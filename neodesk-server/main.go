@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster/peerdir"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authimport"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
@@ -562,6 +563,9 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		log.Printf("WARN: Failed to read the server key check: %v (devices without the server's key are accepted)", err)
 	case source == "new install":
 		log.Printf("Server key check: on (new install). Devices need the server's key to connect")
+		if err := startTicketRule(database); err != nil {
+			log.Printf("WARN: Failed to save the rule for tickets without a device: %v (every account that reads tickets sees them)", err)
+		}
 	case source == "existing install":
 		log.Printf("Server key check: off (existing install). Devices without the server's key keep connecting; Manage > Install > Joining rules turns the check on")
 	case cfg.ServerKeyCheck():
@@ -1212,6 +1216,14 @@ func applyServerKeyCheck(cfg *config.Config, database db.Database, keyExisted bo
 		return source, err
 	}
 	return source, nil
+}
+
+// startTicketRule notes for the console how a new install starts: a ticket
+// without a device is open to accounts limited to some devices only as
+// their own (access.TicketReach). The console takes it over at its start
+// (takeTicketRule).
+func startTicketRule(database db.Database) error {
+	return database.SetConfig(config.TicketsWithoutDeviceKey, access.TicketsOwn)
 }
 
 // openAuditLog is the server's event log: it keeps the events in the

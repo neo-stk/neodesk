@@ -494,6 +494,12 @@ func TestTheEnvEditorKeepsHostOnlyKeys(t *testing.T) {
 		"PORT=5000\nUPDATE_MANIFEST_PUBLIC_KEY=trusted,attackers-key\n",
 		"PORT=5000\n",
 		"PORT=5000\nUPDATE_MANIFEST_PUBLIC_KEY=trusted\nexport UPDATE_REQUIRE_SIGNED_MANIFEST=false\n",
+		before + "NEODESK_CLIENT_REPO=other/repo\n",
+		before + "NEODESK_CLIENT_ALLOWED_REPOS=other/repo\n",
+		before + "NEODESK_CLIENT_REF=other\n",
+		before + "NEODESK_BUILD_ENV_FILE=/srv/build.env\n",
+		before + "NEODESK_CLIENT_PYTHON=/srv/python3\n",
+		before + "NEODESK_COMPANION_RELEASE_PUBLIC_KEY=other-key\n",
 	} {
 		if _, err := s.WriteFile("console-env", content); !errors.Is(err, ErrHostOnlyKey) {
 			t.Errorf("%q: %v, want ErrHostOnlyKey", content, err)
@@ -526,6 +532,7 @@ func TestTheBuildSettingsKeepHostOnlyKeys(t *testing.T) {
 		"NEODESK_GITHUB_TOKEN = other-token\n" + before,
 		"NEODESK_CLIENT_REPO=neo-stk/neodesk-client\n",
 		before + "NEODESK_CUSTOM_CLIENT_SIGNING_SEED=chosen\n",
+		"NEODESK_CLIENT_REPO=other/repo\nNEODESK_GITHUB_TOKEN=host-token\n",
 	} {
 		if _, err := s.WriteFile("build-env", content); !errors.Is(err, ErrHostOnlyKey) {
 			t.Errorf("%q: %v, want ErrHostOnlyKey", content, err)
@@ -536,7 +543,7 @@ func TestTheBuildSettingsKeepHostOnlyKeys(t *testing.T) {
 	}
 	// A later line of a key the generator already took changes nothing it reads
 	for _, content := range []string{
-		"NEODESK_CLIENT_REPO=other/repo\nNEODESK_GITHUB_TOKEN=host-token\n",
+		before + "NEODESK_CLIENT_BUILD_TIMEOUT_MS=60000\n",
 		before + "NEODESK_GITHUB_TOKEN=ignored-second-line\n",
 	} {
 		if _, err := s.WriteFile("build-env", content); err != nil {

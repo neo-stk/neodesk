@@ -3,6 +3,7 @@ package wazuh
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,8 +137,25 @@ type AgentFilter struct {
 	Gone string
 	// Search matches the agent's id, name or address, or the linked
 	// device's id.
-	Search        string
+	Search string
+	// Devices, when not nil, keeps the agents linked to these devices and
+	// those linked to none.
+	Devices       []string
 	Offset, Limit int
+}
+
+// ofDevices is the condition that keeps the rows whose column names one of
+// the devices or none, with its argument.
+func ofDevices(db *store.DB, column string, devices []string) (string, any) {
+	if devices == nil {
+		devices = []string{}
+	}
+	list, err := json.Marshal(devices)
+	if err != nil {
+		panic(err)
+	}
+	return "(" + column + " = '' OR " + column + db.Pick(" IN (SELECT value FROM json_each(?))",
+		" IN (SELECT jsonb_array_elements_text(CAST(CAST(? AS TEXT) AS JSONB)))") + ")", string(list)
 }
 
 // AgentList is a page of agents and how many match.
@@ -201,6 +219,10 @@ func (s *Service) Agents(ctx context.Context, connID string, f AgentFilter) (*Ag
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
 		where = append(where, `(LOWER(agent_id) LIKE ? ESCAPE '\' OR LOWER(name) LIKE ? ESCAPE '\' OR LOWER(ip) LIKE ? ESCAPE '\' OR LOWER(device_id) LIKE ? ESCAPE '\')`)
 		args = append(args, like, like, like, like)
+	}
+	if f.Devices != nil {
+		keep, arg := ofDevices(s.o.DB, "device_id", f.Devices)
+		where, args = append(where, keep), append(args, arg)
 	}
 	cond := strings.Join(where, " AND ")
 	out := &AgentList{Agents: []AgentView{}, Offset: max(f.Offset, 0), Limit: f.Limit}
@@ -297,6 +319,12 @@ func scopeSuggestions(db *store.DB, c *Connection, alias string) (string, []any)
 // Suggestions lists a connection's suggestions in a state (open by
 // default, rejected, or all), best first.
 func (s *Service) Suggestions(ctx context.Context, connID, state string, offset, limit int, forDevice ...string) (*SuggestionList, error) {
+	return s.SuggestionsOf(ctx, connID, state, offset, limit, nil, forDevice...)
+}
+
+// SuggestionsOf is Suggestions for the devices of a list, every device when
+// it is nil.
+func (s *Service) SuggestionsOf(ctx context.Context, connID, state string, offset, limit int, devices []string, forDevice ...string) (*SuggestionList, error) {
 	c, err := loadConnection(ctx, s.o.DB, connID)
 	if err != nil {
 		return nil, err
@@ -306,6 +334,10 @@ func (s *Service) Suggestions(ctx context.Context, connID, state string, offset,
 	cond, args = cond+scope, append(args, scopeArgs...)
 	if len(forDevice) > 0 && forDevice[0] != "" {
 		cond, args = cond+" AND s.device_id = ?", append(args, forDevice[0])
+	}
+	if devices != nil {
+		keep, arg := ofDevices(s.o.DB, "s.device_id", devices)
+		cond, args = cond+" AND "+keep, append(args, arg)
 	}
 	otherScope, otherArgs := scopeSuggestions(s.o.DB, c, "o")
 	switch state {

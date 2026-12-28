@@ -231,6 +231,11 @@ func (h *handlers) reportFor(ctx context.Context, user *session.User, typ jsbind
 		return nil, err
 	}
 	filters.Scope = scope
+	if !scope.Unlimited() {
+		if filters.Tickets, err = h.d.Access.TicketReach(ctx, scope, user.Username); err != nil {
+			return nil, err
+		}
+	}
 	if typ.IsString() && typ.Str() == "security" {
 		// only the security report reads the audit log
 		view, err := h.d.AuditViewOf(ctx, user)

@@ -1207,6 +1207,43 @@ func TestAnAgentThatLeftTheGroupIsNotUsed(t *testing.T) {
 	}
 }
 
+// On a one-group connection with an indexer login the API's address is a
+// server-wide account's, like the login itself. The organization's admin
+// changes the API's user and password there, and the address while no
+// indexer is read or the Wazuh is the organization's alone.
+func TestTheAPIAddressBesideAnIndexerLogin(t *testing.T) {
+	o := newOrgWorld(t, false)
+	conn := base + "/" + o.a
+	const other = `{"api_url":"https://wazuh-2.example.org:55000","api_user":"u","api_password":"Made-up-1!"}`
+	const login = `"indexer_url":"https://idx.example.org:9200","indexer_user":"x","indexer_password":"Made-up-1!"`
+	var v struct {
+		APIURL string `json:"api_url"`
+	}
+	data(t, o.adminA.Do("GET", conn, ""), &v)
+	mine := v.APIURL
+
+	if res := o.superAdmin.Do("PATCH", conn, `{`+login+`}`); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, "api_url") {
+		t.Errorf("an indexer login without the API's address: %d %s", res.Status, res.Body)
+	}
+	data(t, o.superAdmin.Do("PATCH", conn, `{"api_url":"`+mine+`",`+login+`}`), nil)
+	if res := o.adminA.Do("PATCH", conn, other); res.Status != http.StatusForbidden || !strings.Contains(res.Body, "indexer_server_only") {
+		t.Errorf("the API's address as Acme's admin: %d %s", res.Status, res.Body)
+	}
+	data(t, o.adminA.Do("PATCH", conn, `{"api_url":"`+mine+`","api_user":"u2","api_password":"Made-up-2!"}`), nil)
+
+	// A Wazuh of its own is the organization's to move
+	data(t, o.superAdmin.Do("PATCH", conn, `{"whole_manager":true}`), nil)
+	data(t, o.adminA.Do("PATCH", conn, other), nil)
+	if res := o.superAdmin.Do("PATCH", conn, `{"whole_manager":false}`); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, "api_url") {
+		t.Errorf("back to one group without the API's address: %d %s", res.Status, res.Body)
+	}
+	data(t, o.superAdmin.Do("PATCH", conn, `{"whole_manager":false,"api_url":"https://wazuh-2.example.org:55000"}`), nil)
+
+	// Without an indexer the address is the organization's too
+	data(t, o.superAdmin.Do("PATCH", conn, `{"indexer_url":""}`), nil)
+	data(t, o.adminA.Do("PATCH", conn, `{"api_url":"https://wazuh-3.example.org:55000","api_user":"u","api_password":"Made-up-1!"}`), nil)
+}
+
 // Each address proves itself (W98): Acme's older connection, a whole
 // manager, names the server connection's (and then Globex's) indexer with
 // a made-up login and proves itself again through its own API. The

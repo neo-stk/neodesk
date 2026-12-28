@@ -360,36 +360,27 @@ func (e *Engine) auditLogs(ctx context.Context, limit, offset int, f Filters) ([
 	return rows, nil
 }
 
-// ticketsInScope is the WHERE clause that keeps the tickets of the
-// scope's devices and those of no device, with its parameter; "" for a
-// scope without a limit, which keeps every ticket.
-func (e *Engine) ticketsInScope(scope *access.DeviceScope) (string, []any) {
-	condition, arg, ok := e.inScope(scope, "device_id")
+// andTicketsInReach is the condition that keeps the tickets the account
+// reads, for a statement that has a WHERE clause, with its parameters; ""
+// for an account that reads all.
+func (e *Engine) andTicketsInReach(f Filters) (string, []any) {
+	condition, arg, ok := e.inScope(f.Tickets.Scope, "device_id")
 	if !ok {
 		return "", nil
 	}
-	return " WHERE (device_id IS NULL OR device_id = '' OR " + condition + ")", []any{arg}
-}
-
-// andTicketsInScope is ticketsInScope for a statement that has a WHERE
-// clause already.
-func (e *Engine) andTicketsInScope(scope *access.DeviceScope) (string, []any) {
-	where, args := e.ticketsInScope(scope)
-	if where == "" {
-		return "", nil
-	}
-	return " AND" + where[len(" WHERE"):], args
+	where, args := f.Tickets.Where(condition, []any{arg})
+	return " AND " + where, args
 }
 
 // ticketStats is getTicketStats() over the tickets of the scope
-// (ticketsInScope) made in the report's period: {total, open,
+// (andTicketsInReach) made in the report's period: {total, open,
 // in_progress, resolved, closed}.
 func (e *Engine) ticketStats(ctx context.Context, f Filters) (*goapi.Object, error) {
 	period, periodArgs, err := e.inPeriod("created_at", f.from, f.to)
 	if err != nil {
 		return nil, err
 	}
-	scope, args := e.andTicketsInScope(f.Scope)
+	scope, args := e.andTicketsInReach(f)
 	args = append(args, periodArgs...)
 	if e.db.IsPostgres() {
 		rows, err := e.rows(ctx, `
@@ -426,7 +417,7 @@ func (e *Engine) ticketStats(ctx context.Context, f Filters) (*goapi.Object, err
 	return stats, nil
 }
 
-// ticketsBy counts the tickets of the scope (ticketsInScope) made in the
+// ticketsBy counts the tickets of the scope (andTicketsInReach) made in the
 // report's period by the values of a column: {name, n}, the value of the
 // newest ticket first, as the old console met them in getAllTickets().
 func (e *Engine) ticketsBy(ctx context.Context, column string, f Filters) ([]*goapi.Object, error) {
@@ -434,7 +425,7 @@ func (e *Engine) ticketsBy(ctx context.Context, column string, f Filters) ([]*go
 	if err != nil {
 		return nil, err
 	}
-	scope, args := e.andTicketsInScope(f.Scope)
+	scope, args := e.andTicketsInReach(f)
 	args = append(args, periodArgs...)
 	rows, err := e.rows(ctx, "SELECT "+column+" AS name, COUNT(*) AS n FROM tickets WHERE 1=1"+scope+period+" GROUP BY "+column+
 		" ORDER BY MAX(created_at) DESC, MIN(id)", args...)

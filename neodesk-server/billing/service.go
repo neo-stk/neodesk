@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,8 +35,15 @@ const (
 	LedgerSessionStart = "session_start"
 	LedgerPhaseChange  = "phase_change"
 	LedgerSessionEnd   = "session_end"
+	// LedgerCharge comes before the first minute a session takes from its
+	// contract
+	LedgerCharge = "charge"
 
 	pendingRelayTTL = 10 * time.Minute
+
+	// lostAfter is how long after the last tick that kept a running session
+	// it counts as ended
+	lostAfter = 5 * time.Minute
 )
 
 // ConnectionCheckResult is returned before allowing a remote session.
@@ -81,11 +90,16 @@ type pendingRelay struct {
 }
 
 type activeSession struct {
-	ID               string
-	OrgID            string
-	ContractID       string
-	RelayUUID        string
-	StartedAt        time.Time
+	ID         string
+	OrgID      string
+	ContractID string
+	RelayUUID  string
+	StartedAt  time.Time
+	// MonthStartedAt is when the session's part in the current billing month
+	// began, RemainingAtStart the contract's included minutes then. They are
+	// for the phase shown while it runs: what a session uses is worked out
+	// at its end (billSession).
+	MonthStartedAt   time.Time
 	RemainingAtStart int
 	// OverageRate and HourlyRate are per hour in minor units of Currency
 	OverageRate   int64
@@ -141,13 +155,16 @@ func (s *Service) Start(ctx context.Context) {
 func (s *Service) ticker(ctx context.Context) {
 	tick := time.NewTicker(10 * time.Second)
 	defer tick.Stop()
-	for {
+	for n := 1; ; n++ {
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
 			s.tickActive()
 			s.sweepStalePending()
+			if n%6 == 0 {
+				s.closeLostSessions()
+			}
 		}
 	}
 }
@@ -322,12 +339,6 @@ func (s *Service) ActivateRelay(relayUUID string) {
 	if err != nil || contract == nil {
 		return
 	}
-	overageRate := contract.HourlyRateMinor
-	if contract.OverageRateMinor != nil {
-		overageRate = *contract.OverageRateMinor
-	} else if pkg, err := s.db.GetBillingPackage(contract.PackageID); err == nil && pkg != nil {
-		overageRate = pkg.OverageRateMinor
-	}
 
 	now := s.nowUTC()
 	sessionID := uuid.New().String()
@@ -373,13 +384,27 @@ func (s *Service) ActivateRelay(relayUUID string) {
 		ContractID:       meta.ContractID,
 		RelayUUID:        relayUUID,
 		StartedAt:        now,
+		MonthStartedAt:   now,
 		RemainingAtStart: contract.RemainingMinutes,
-		OverageRate:      overageRate,
+		OverageRate:      s.overageRate(contract),
 		HourlyRate:       contract.HourlyRateMinor,
 		Currency:         meta.Currency,
 		Phase:            PhaseIncluded,
 	}
 	s.mu.Unlock()
+}
+
+// overageRate is what an hour over a contract's included minutes costs, in
+// minor units: the contract's own rate, else its package's, else the
+// contract's hourly rate.
+func (s *Service) overageRate(contract *db.BillingContract) int64 {
+	if contract.OverageRateMinor != nil {
+		return *contract.OverageRateMinor
+	}
+	if pkg, err := s.db.GetBillingPackage(contract.PackageID); err == nil && pkg != nil {
+		return pkg.OverageRateMinor
+	}
+	return contract.HourlyRateMinor
 }
 
 // EndRelay finalizes a billing session when relay ends.
@@ -395,37 +420,75 @@ func (s *Service) EndRelay(relayUUID string) {
 	}
 	delete(s.active, relayUUID)
 	s.mu.Unlock()
+	// Another server closed it while this one couldn't reach the database
+	if sess, err := s.db.GetBillingSession(active.ID); err == nil && sess != nil && sess.EndedAt != nil {
+		return
+	}
 	s.finalizeSession(active)
+}
+
+// closeLostSessions ends the sessions no server keeps any more, because
+// theirs stopped while they ran. A session is billed up to its last tick.
+// One without a tick, or with minutes from its earlier months already, is
+// closed as it is.
+func (s *Service) closeLostSessions() {
+	now := s.nowUTC()
+	for range 100 {
+		sess, err := s.db.TakeLostBillingSession(now.Add(-lostAfter), now)
+		if err != nil {
+			log.Printf("[billing] Sessions without a server: %v", err)
+			return
+		}
+		if sess == nil {
+			return
+		}
+		end := sess.CreatedAt.Time
+		if sess.EndedAt != nil {
+			end = sess.EndedAt.Time
+		}
+		log.Printf("[billing] Session %s ended with its server at %s", sess.ID, end.Format(time.RFC3339))
+		if sess.BilledMinutes > 0 || end.Equal(sess.CreatedAt.Time) {
+			sess.RawSeconds = max(int(end.Sub(sess.StartedAt.Time).Seconds()), 0)
+			sess.Status = StatusClosed
+			_ = s.db.UpdateBillingSession(sess)
+			_ = s.db.InsertBillingLedgerEntry(&db.BillingSessionLedger{SessionID: sess.ID, EventType: LedgerSessionEnd})
+			continue
+		}
+		a := &activeSession{ID: sess.ID, OrgID: sess.OrgID, ContractID: sess.ContractID, RelayUUID: sess.RelayUUID,
+			StartedAt: sess.StartedAt.Time, Currency: sess.Currency}
+		if contract, err := s.db.GetBillingContract(sess.ContractID); err == nil && contract != nil {
+			a.HourlyRate, a.OverageRate = contract.HourlyRateMinor, s.overageRate(contract)
+		}
+		s.billSession(a, end)
+	}
 }
 
 func (s *Service) tickActive() {
 	s.mu.Lock()
 	snap := make([]*activeSession, 0, len(s.active))
+	ids := make([]string, 0, len(s.active))
 	for _, a := range s.active {
 		cp := *a
 		snap = append(snap, &cp)
+		ids = append(ids, a.ID)
 	}
 	s.mu.Unlock()
 
+	if len(ids) > 0 {
+		if err := s.db.KeepBillingSessions(ids, s.nowUTC()); err != nil {
+			log.Printf("[billing] KeepBillingSessions: %v", err)
+		}
+	}
 	for _, a := range snap {
-		s.settleCrossingMonth(a)
+		s.enterMonth(a)
 		s.updateActiveProgress(a)
 	}
 }
 
 func (s *Service) updateActiveProgress(a *activeSession) {
 	now := s.nowUTC()
-	rawSecs := int(now.Sub(a.StartedAt).Seconds())
-	if rawSecs < 0 {
-		rawSecs = 0
-	}
 	rules := s.rulesForContract(a.ContractID)
-	unbilled := unbilledSeconds(s.sessionPauses(a.ID), a.StartedAt, now, now, rules)
-	prior := 0
-	if sess, err := s.db.GetBillingSession(a.ID); err == nil && sess != nil {
-		prior = sess.BilledMinutes
-	}
-	billedMin, _ := billedMinutes(rawSecs-unbilled, s.roundMinForContract(a.ContractID), prior, 0, false, rules)
+	billedMin, _ := billedMinutes(billableSeconds(s.sessionPauses(a.ID), a.MonthStartedAt, now, now, rules), s.roundMinForContract(a.ContractID), 0, 0, false, rules)
 
 	s.mu.Lock()
 	cur, ok := s.active[a.RelayUUID]
@@ -456,74 +519,99 @@ func (s *Service) updateActiveProgress(a *activeSession) {
 	s.mu.Unlock()
 }
 
+// finalizeSession bills a session that ends now.
 func (s *Service) finalizeSession(a *activeSession) {
-	// Settle month-boundary segments first (mutates a.StartedAt / RemainingAtStart).
-	s.settleCrossingMonth(a)
+	s.billSession(a, s.nowUTC())
+}
 
+// billSession bills a session that ended at now. Its minutes are worked out
+// once, on the whole of it, and then given to the billing months it ran in:
+// to each month but the last the whole minutes of its part, to the last one
+// the rest. The included minutes of a month come from that month. A session
+// charges its contract once: one whose server stopped while it did is
+// closed with its minutes as included ones.
+func (s *Service) billSession(a *activeSession, now time.Time) {
 	sess, err := s.db.GetBillingSession(a.ID)
 	if err != nil || sess == nil {
 		return
 	}
-	now := s.nowUTC()
 	rules := s.rulesForContract(a.ContractID)
 	pauses := s.closeOpenPause(a.ID, s.sessionPauses(a.ID), now)
-	rawSecs := int(now.Sub(a.StartedAt).Seconds())
-	if rawSecs < 0 {
-		rawSecs = 0
-	}
-	unbilled := unbilledSeconds(pauses, a.StartedAt, now, now, rules)
-	sessionBillable := int(now.Sub(sess.StartedAt.Time).Seconds()) - unbilledSeconds(pauses, sess.StartedAt.Time, now, now, rules)
-	roundMin := s.roundMinForContract(a.ContractID)
-	billedMin, rule := billedMinutes(rawSecs-unbilled, roundMin, sess.BilledMinutes, sessionBillable, true, rules)
-	includedUsed := min(billedMin, a.RemainingAtStart)
-	overageMin := 0
-	if billedMin > a.RemainingAtStart {
-		overageMin = billedMin - a.RemainingAtStart
-	}
-	phase := PhaseIncluded
-	if overageMin > 0 {
-		phase = PhaseOverage
-	}
+	billable := billableSeconds(pauses, a.StartedAt, now, now, rules)
+	total, rule := billedMinutes(billable, s.roundMinForContract(a.ContractID), 0, billable, true, rules)
 
 	status := StatusPendingReport
 	if !rules.RequireWorkReport || rule == RuleFree {
 		status = StatusClosed
 	}
-	s.recordRules(a.ID, unbilled, rule)
+	charged := s.hasCharged(a.ID)
+	if !charged {
+		s.recordRules(a.ID, unbilledSeconds(pauses, a.StartedAt, now, now, rules), rule)
+		_ = s.db.InsertBillingLedgerEntry(&db.BillingSessionLedger{SessionID: a.ID, EventType: LedgerCharge, Details: strconv.Itoa(total)})
+	} else {
+		addSessionUsage(sess, a, total, total, 0)
+	}
+
+	contract, _ := s.db.GetBillingContract(a.ContractID)
+	packageID, limit := "", 0
+	if contract != nil {
+		packageID, limit = contract.PackageID, contract.RemainingMinutes
+		if pkg, _ := s.db.GetBillingPackage(packageID); pkg != nil {
+			limit = pkg.IncludedMinutes
+		}
+	}
+	loc, left := s.billingLocation(), total
+	for from := a.StartedAt; !charged; {
+		boundary, crosses := SplitAtMonthBoundary(from, now, loc)
+		minutes := left
+		if crosses {
+			whole := billableSeconds(pauses, a.StartedAt, boundary, now, rules) / 60
+			minutes = max(min(whole-(total-left), left), 0)
+		} else if contract != nil {
+			_ = s.EnsureContractPeriod(contract)
+		}
+		s.billStretch(sess, a, packageID, limit, from, minutes)
+		left -= minutes
+		if !crosses {
+			break
+		}
+		from = boundary
+	}
 
 	sess.EndedAt = httpx.TimePtr(&now)
-	sess.RawSeconds = int(now.Sub(sess.StartedAt.Time).Seconds())
-	if sess.RawSeconds < 0 {
-		sess.RawSeconds = 0
+	sess.RawSeconds = max(int(now.Sub(sess.StartedAt.Time).Seconds()), 0)
+	sess.BillingPhase = PhaseIncluded
+	if sess.OverageMinutes > 0 {
+		sess.BillingPhase = PhaseOverage
 	}
-	sess.BillingPhase = phase
-	periodOverage := addSessionUsage(sess, a, billedMin, includedUsed, overageMin)
 	sess.Status = status
 	_ = s.db.UpdateBillingSession(sess)
 	_ = s.db.InsertBillingLedgerEntry(&db.BillingSessionLedger{
 		SessionID: a.ID,
 		EventType: LedgerSessionEnd,
 	})
+}
 
-	if contract, err := s.db.GetBillingContract(a.ContractID); err == nil && contract != nil {
-		_ = s.EnsureContractPeriod(contract)
-		contract, _ = s.db.GetBillingContract(a.ContractID)
-		if contract == nil {
-			return
-		}
-		newRemaining := contract.RemainingMinutes - includedUsed
-		if newRemaining < 0 {
-			newRemaining = 0
-		}
-		contract.RemainingMinutes = newRemaining
-		_ = s.db.UpdateBillingContract(contract)
+// hasCharged reports whether a session began to take minutes from its
+// contract.
+func (s *Service) hasCharged(sessionID string) bool {
+	entries, err := s.db.ListBillingLedger(sessionID)
+	return err == nil && slices.ContainsFunc(entries, func(e *db.BillingSessionLedger) bool { return e.EventType == LedgerCharge })
+}
 
-		limitSnap := contract.RemainingMinutes + includedUsed
-		if pkg, _ := s.db.GetBillingPackage(contract.PackageID); pkg != nil {
-			limitSnap = pkg.IncludedMinutes
-		}
-		s.applyUsageToPeriod(contract.ID, contract.PackageID, a.Currency, a.StartedAt, includedUsed, overageMin, periodOverage, limitSnap)
+// billStretch adds the minutes of the part of a session that began at from
+// to the session and to the total of its billing month.
+func (s *Service) billStretch(sess *db.BillingSession, a *activeSession, packageID string, limit int, from time.Time, minutes int) {
+	use := db.BillingIncludedUse{ContractID: a.ContractID, PackageID: packageID, PeriodYM: string(PeriodYMAt(from, s.billingLocation())),
+		Timezone: s.billingTimezoneName(), Currency: a.Currency, Minutes: minutes, Limit: limit}
+	included, err := s.db.TakeBillingIncluded(use)
+	if err != nil {
+		// The customer isn't charged for what the contract couldn't be asked
+		log.Printf("[billing] Included minutes of session %s for %s: %v", a.ID, use.PeriodYM, err)
+		included = minutes
 	}
+	overage := addSessionUsage(sess, a, minutes, included, minutes-included)
+	s.applyUsageToPeriod(a.ContractID, packageID, a.Currency, from, 0, minutes-included, overage, limit)
 }
 
 // SubmitWorkReport attaches a technician report and closes the session.

@@ -307,11 +307,38 @@ func (s *Service) RebuildBundleByID(ctx context.Context, bundleID string, platfo
 	if row.BrandingHash == "" {
 		return RebuildResult{Error: "missing_hash"}, nil
 	}
-	selected := s.filterPlatforms(platforms, !given)
+	before := row.BrandingHash
+	if row, err = s.atInstalledSource(ctx, row); err != nil {
+		return RebuildResult{}, err
+	}
+	// A new generation is handed out once all of its builds are ready
+	selected := s.filterPlatforms(platforms, !given || row.BrandingHash != before)
 	if err := s.EnqueueBuildsForHash(ctx, row.BrandingHash, true, platformList(selected), true); err != nil {
 		return RebuildResult{}, err
 	}
 	return RebuildResult{Success: true, Platforms: len(selected), BrandingHash: row.BrandingHash}, nil
+}
+
+// atInstalledSource moves a bundle that was prepared for another commit
+// than the source on disk to a generation of that source, as a new release
+// does for the bundles in use. A bundle without a commit stays as it is.
+func (s *Service) atInstalledSource(ctx context.Context, row *Bundle) (*Bundle, error) {
+	if !s.opts.Embedded || row.ClientCommit.String == "" {
+		return row, nil
+	}
+	state, err := s.BuilderState()
+	if err != nil {
+		return nil, err
+	}
+	installed := jsString(or(prop(state, "installed_commit"), ""))
+	if !commitPattern.MatchString(installed) || strings.EqualFold(installed, row.ClientCommit.String) {
+		return row, nil
+	}
+	fingerprint := row.ConfigFingerprint
+	if fingerprint == "" {
+		fingerprint = row.BrandingHash
+	}
+	return s.PrepareGeneration(ctx, row.BundleID, GenerationKey(fingerprint, installed), fingerprint, installed)
 }
 
 // RebuildAllForClientRevision prepares a new generation of every live
