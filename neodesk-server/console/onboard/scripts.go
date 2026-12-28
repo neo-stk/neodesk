@@ -16,7 +16,7 @@ func InstallScript(base, code string) string {
 }
 
 // InstallScriptForApp is InstallScript for an app: "desktop" installs NeoDesk
-// Desktop on macOS too.
+// Desktop on macOS too. server is what the join names beside the link.
 func InstallScriptForApp(base, code, app string, server JoinServer) string {
 	scriptApp := "companion"
 	appQuery := ""
@@ -144,7 +144,7 @@ case "$os_name" in
 			exit 1
 		fi
 		echo "Joining $BASE..."
-		"$bin" --join "$BASE/join/$CODE"
+		"$bin" --join "$BASE/join/$CODE" ${KEY:+--key "$KEY"} ${API:+--api "$API"}
 		exit 0
 		;;
 	Linux)

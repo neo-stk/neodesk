@@ -254,6 +254,17 @@ chmod 755 "$app/` + name + `"`,
 	}
 }
 
+// TestInstallScriptMacOSNamesTheServer: the join on a Mac names the key and the
+// API address it is given.
+func TestInstallScriptMacOSNamesTheServer(t *testing.T) {
+	const join = `"$bin" --join "$BASE/join/$CODE" ${KEY:+--key "$KEY"} ${API:+--api "$API"}` + "\n"
+	for _, app := range []string{"", "desktop"} {
+		if script := InstallScriptForApp("http://desk.lan:5000", "ABCD2345", app, JoinServer{Key: "k", API: "a"}); !strings.Contains(script, join) {
+			t.Errorf("app %q: the Mac's join lacks the server:\n%s", app, script)
+		}
+	}
+}
+
 func TestWindowsInstallScript(t *testing.T) {
 	ps := WindowsInstallScript("https://desk.example.com", "abcd-2345", "desk.example.com", "")
 	for _, want := range []string{
