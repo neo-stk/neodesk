@@ -112,6 +112,8 @@ case "$os_name" in
 		mounted=1
 		if [ -d "$mnt/NeoDesk Companion.app" ]; then
 			bundle="NeoDesk Companion.app"
+		elif [ -d "$mnt/NeoDesk Desktop.app" ]; then
+			bundle="NeoDesk Desktop.app"
 		elif [ -d "$mnt/NeoDesk.app" ]; then
 			bundle="NeoDesk.app"
 		else
@@ -179,29 +181,37 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 chmod 755 "$dir"
 
+# apt_lists fetches the package lists: a new computer has none. It may also
+# still be busy with its first updates, so this waits up to five minutes for
+# the lists, and apt_wait makes apt-get wait as long for the packages.
+apt_wait="-o DPkg::Lock::Timeout=300"
+apt_lists() {
+	tries=0
+	while [ "$tries" -lt 60 ]; do
+		LC_ALL=C apt-get update >"$dir/update" 2>&1 || true
+		grep -q "Could not get lock" "$dir/update" || break
+		tries=$((tries + 1))
+		sleep 5
+	done
+}
+# Sources that don't answer are the likely reason when an install fails, and
+# only the update names them
+apt_problems() { grep "^[EW]:" "$dir/update" | tail -n 3; }
+
 # The Companion is an archive with the files of its Debian package, so the
 # script does what the package does beside them. First the libraries: only
 # those the system lacks, by its package manager.
 companion_libraries() {
 	if command -v apt-get >/dev/null 2>&1; then
 		manager=apt-get
-		# A new computer may still be busy with its first updates: up to
-		# five minutes for the lists here, and for the packages below
-		tries=0
-		while [ "$tries" -lt 60 ]; do
-			LC_ALL=C apt-get update >"$dir/update" 2>&1 || true
-			grep -q "Could not get lock" "$dir/update" || break
-			tries=$((tries + 1))
-			sleep 5
-		done
+		apt_lists
 		cat "$dir/update"
 		# The Depends and Recommends of the package
 		satisfy() {
-			DEBIAN_FRONTEND=noninteractive apt-get satisfy -y --no-install-recommends -o DPkg::Lock::Timeout=300 "$1"
+			DEBIAN_FRONTEND=noninteractive apt-get satisfy -y --no-install-recommends $apt_wait "$1"
 		}
 		satisfy "libgtk-3-0t64 | libgtk-3-0, libxcb-randr0, libxcb-shape0, libxcb-shm0, libxcb-xfixes0, libxdo3 | libxdo4, libxfixes3, libxtst6, libasound2t64 | libasound2, libpulse0, libsystemd0, libva2, libva-drm2, libva-x11-2, libgstreamer-plugins-base1.0-0, gstreamer1.0-pipewire, libxkbcommon-x11-0" || {
-			# Sources that don't answer are the likely reason, and only the update names them
-			grep "^[EW]:" "$dir/update" | tail -n 3
+			apt_problems
 			return 1
 		}
 		satisfy "libayatana-appindicator3-1, libdrm2, libegl1, libgles2" || true
@@ -344,7 +354,14 @@ echo "Installing NeoDesk..."
 # after a release candidate count as older than it (1.5.0~rc.6 comes
 # before 1.5.0), and the same version is installed again.
 case "$format" in
-	deb) DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --allow-downgrades "$package" ;;
+	deb)
+		apt_lists </dev/null
+		DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --allow-downgrades $apt_wait "$package" </dev/null || {
+			code=$?
+			apt_problems >&2
+			exit "$code"
+		}
+		;;
 	rpm)
 		want=$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}' "$package")
 		name=$(rpm -qp --qf '%{NAME}' "$package")

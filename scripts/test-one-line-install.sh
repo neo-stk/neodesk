@@ -4,7 +4,9 @@
 # the line on clean systems with systemd, in containers side by side. Every
 # one has to join and show up online in the console, and the system's folders
 # stay as they were. The line runs once more over folders of another owner,
-# for the Companion and for NeoDesk Desktop. The server fetches the newest
+# for the Companion and for NeoDesk Desktop. Debian and Ubuntu have no package
+# lists yet, as a new computer, and get NeoDesk Desktop on a clean system of
+# its own too. The server fetches the newest
 # releases itself, so an archive the script can't install fails here too.
 #
 #   NEODESK_IMAGE_TAG=local bash scripts/test-one-line-install.sh [image ...]
@@ -51,11 +53,11 @@ api() {
 }
 
 # system IMAGE NAME: a clean system with systemd, and what every installed
-# one has and its container image lacks
+# one has and its container image lacks, but without apt's package lists
 system() {
     local setup
     case "$1" in
-        *debian*|*ubuntu*) setup='apt-get update && apt-get install -y systemd systemd-sysv sudo curl ca-certificates procps' ;;
+        *debian*|*ubuntu*) setup='apt-get update && apt-get install -y systemd systemd-sysv sudo curl ca-certificates procps && rm -rf /var/lib/apt/lists/*' ;;
         *suse*) setup='zypper --non-interactive install --no-recommends systemd sudo curl tar gzip findutils procps' ;;
         *) setup='dnf install -y systemd sudo curl tar gzip findutils procps-ng util-linux' ;;
     esac
@@ -104,6 +106,23 @@ run() {
     tail -n 6 "$WORK/$1.out"
 }
 
+# seen NAME: a person signs in, and the computer comes online in the console
+seen() {
+    sign_in "$1" || { echo "nobody could sign in to the clean system"; return 1; }
+    for _ in $(seq 1 30); do
+        if online "$1"; then break; fi
+        sleep 2
+    done
+    online "$1" || { echo "joined, but not online in the console after a minute"; docker exec "$1" journalctl -u neodesk --no-pager -n 30; return 1; }
+    echo "online in the console"
+}
+
+# try_desktop IMAGE NAME: the line of NeoDesk Desktop on a clean system
+try_desktop() {
+    system "$1" "$2" || { echo "the clean system did not start"; return 1; }
+    run "$2" "$DESKTOP_LINE" && seen "$2"
+}
+
 # try IMAGE NAME: the line on a clean system, then once more over folders of
 # another owner, then the same for NeoDesk Desktop. The server's Desktop rpm
 # is Fedora's, which openSUSE can't install.
@@ -113,13 +132,7 @@ try() {
     system "$1" "$2" || { echo "the clean system did not start"; return 1; }
     folders "$2" > "$WORK/$2.folders"
     run "$2" "$LINE" && kept "$2" "$WORK/$2.folders" || return 1
-    sign_in "$2" || { echo "nobody could sign in to the clean system"; return 1; }
-    for _ in $(seq 1 30); do
-        if online "$2"; then break; fi
-        sleep 2
-    done
-    online "$2" || { echo "joined, but not online in the console after a minute"; docker exec "$2" journalctl -u neodesk --no-pager -n 30; return 1; }
-    echo "online in the console"
+    seen "$2" || return 1
     for app in "${lines[@]}"; do
         folders "$2" | cut -d' ' -f1 | docker exec -i "$2" xargs chown nobody
         docker exec "$2" chown -R nobody /usr/share/neodesk
@@ -155,17 +168,24 @@ grep -qx /usr/bin "$WORK/folders" || { cat "$WORK/folders" >&2; fail "the archiv
 echo "== the line on ${systems[*]}"
 pids=()
 names=()
+titles=()
+# start TRY IMAGE NAME TITLE
+start() {
+    names+=("$3")
+    titles+=("$4")
+    "$1" "$2" "$3" > "$WORK/$3.log" 2>&1 &
+    pids+=($!)
+}
 for image in "${systems[@]}"; do
     name="line-$(tr -c 'a-z0-9\n' - <<< "$image")"
-    names+=("$name")
-    try "$image" "$name" > "$WORK/$name.log" 2>&1 &
-    pids+=($!)
+    start try "$image" "$name" "$image"
+    case "$image" in *debian*|*ubuntu*) start try_desktop "$image" "$name-desktop" "$image, NeoDesk Desktop" ;; esac
 done
 failed=()
 for i in "${!pids[@]}"; do
-    wait "${pids[$i]}" || failed+=("${systems[$i]}")
-    printf '\n-- %s\n' "${systems[$i]}"
+    wait "${pids[$i]}" || failed+=("${titles[$i]}")
+    printf '\n-- %s\n' "${titles[$i]}"
     cat "$WORK/${names[$i]}.log"
 done
-[ ${#failed[@]} -eq 0 ] || fail "the one-line install does not work on ${failed[*]}"
+[ ${#failed[@]} -eq 0 ] || fail "the one-line install does not work on $(printf '%s; ' "${failed[@]}")"
 printf '\nthe one-line install works on %s\n' "${systems[*]}"
