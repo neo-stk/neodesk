@@ -2,6 +2,7 @@ package recordings
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -33,7 +34,7 @@ func (h *handlers) deviceRule(w http.ResponseWriter, r *http.Request) {
 	}
 	answer := deviceAnswer{ruleAnswer: answerOf(t.id, res, forbids), CanRecord: true}
 	if answer.MayRecord {
-		if err := h.rec.Ready(ctx); err != nil {
+		if err := h.rec.Ready(ctx, t.id); err != nil {
 			answer.CanRecord = false
 			if ref := recordings.IsRefusal(err); ref != nil {
 				answer.Reason, answer.ReasonText = ref.Code, ref.English
@@ -98,7 +99,7 @@ func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err erro
 //	type=new&file=<name>                        a new recording
 //	type=part&file=&offset=&length= <bytes>     the next bytes of the file
 //	type=tail&file=&offset=0&length= <bytes>    the file's rewritten header; the recording ends
-//	type=remove&file=                           the app dropped the file (too short) of a recording that still runs
+//	type=remove&file=                           the app dropped the file (too short); a recording with something in it stays
 //	type=unrecorded                             a session ran unrecorded: the computer doesn't allow recording
 //
 // Every answer is JSON; a refusal has "error", which stops the app's
@@ -237,18 +238,23 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 	case "remove":
+		// The app drops the file of a session that was too short, and has
+		// sent nothing of it then. A recording with something in it and one
+		// under a legal hold stay, with the same answer
 		rec, err := h.rec.ByClientFile(ctx, device.DeviceID, file)
 		if err == nil {
-			// The app drops the file of a recording that still runs. One
-			// that has ended with something in it is the server's to keep
-			if rec.State != recordings.StateRecording && rec.Size > 0 {
-				h.clientRefuse(w, r, recordings.ErrEnded)
-				return
+			var gone bool
+			if gone, err = h.rec.DeleteEmpty(ctx, rec); err == nil && gone {
+				_ = h.d.Audit.ForDevice(rec.DeviceID).Write(ctx, 0, "recording_deleted", fmt.Sprintf("Recording %s of device %s deleted: the computer sent nothing", rec.ID, rec.DeviceID), kit.ClientIP(r))
 			}
-			if err := h.rec.Delete(ctx, rec); err != nil {
-				h.clientRefuse(w, r, err)
-				return
+			if err == nil && !gone || errors.Is(err, recordings.ErrHeld) {
+				h.log.Warn("Recording", rec.ID, "of device", rec.DeviceID, "stays: the computer asked to remove it")
+				err = nil
 			}
+		}
+		if err != nil && !errors.Is(err, recordings.ErrNotFound) {
+			h.clientRefuse(w, r, err)
+			return
 		}
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 	default:
@@ -276,7 +282,7 @@ func (h *handlers) clientRefused(w http.ResponseWriter, r *http.Request, deviceI
 		return
 	}
 	code := "recording_failed"
-	if ref := recordings.IsRefusal(h.rec.Ready(ctx)); ref != nil {
+	if ref := recordings.IsRefusal(h.rec.Ready(ctx, t.id)); ref != nil {
 		code = ref.Code
 	} else if given := r.URL.Query().Get("reason"); refusalCode(given) {
 		code = given

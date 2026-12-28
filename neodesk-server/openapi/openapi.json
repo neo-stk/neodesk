@@ -30780,7 +30780,7 @@
    "post": {
     "operationId": "meshShare",
     "summary": "Make a share link for a MeshCentral device",
-    "description": "Makes a link to the device's desktop over MeshCentral. The link of an account without remote control is view only, whatever view_only says. A link made with an API token ends with the token. The answer is the API server's, as it is.",
+    "description": "Makes a guest link to the device's desktop over MeshCentral, listed and taken back with the other guest links. The link of an account without remote control is view only, whatever view_only says. A link made with an API token ends with the token. The answer is the API server's, as it is.",
     "tags": [
      "mesh"
     ],
@@ -30828,7 +30828,7 @@
           },
           "path": {
            "type": "string",
-           "description": "The console page for the link: /remote/<id>?transport=mesh&mesh_share=<token>"
+           "description": "The console page for the link: /remote/<id>?transport=mesh&guest=<token>"
           },
           "view_only": {
            "type": "boolean"
@@ -30878,7 +30878,7 @@
       "csrfToken": []
      }
     ],
-    "x-permission": "device.connect",
+    "x-permission": "device.connect and guest.create",
     "x-command": "neodesk mesh share",
     "x-secrets": true
    }
@@ -50375,7 +50375,7 @@
    "get": {
     "operationId": "recordingsRules",
     "summary": "List the recording rules of the server, organizations, device groups and devices",
-    "description": "The widest scope first, then by scope_id.",
+    "description": "The widest scope first, then by scope_id. An account that doesn't see every device gets the server's rule and those it may change: of its organizations, of the device groups it may change and of the devices it sees.",
     "tags": [
      "recordings"
     ],
@@ -50425,7 +50425,7 @@
    "put": {
     "operationId": "recordingsRuleSet",
     "summary": "Set a recording rule: off, on request or always, the watermark, and for the server or an organization the retention in days",
-    "description": "Saving a rule replaces it: a value left out is taken from the wider rule. A rule without mode, watermark and retention_days is removed. A device's rule wins over its groups' (the strictest group wins), then its organization's, then the server's; the watermark is resolved the same way, and among groups on wins over off. Answers every rule, as GET does. Writes recording_rule_saved to the audit log.",
+    "description": "Saving a rule replaces it: a value left out is taken from the wider rule. A rule without mode, watermark and retention_days is removed. A device's rule wins over its groups' (the strictest group wins), then its organization's, then the server's; the watermark is resolved the same way, and among groups on wins over off. An account that doesn't see every device changes the rules of its organizations, of the device groups it may change and of the devices it sees, and gets 403 for any other and for the server's. Answers the rules as GET does. Writes recording_rule_saved to the audit log.",
     "tags": [
      "recordings"
     ],
@@ -50547,7 +50547,7 @@
    "delete": {
     "operationId": "recordingsRuleDelete",
     "summary": "Remove a recording rule: the wider rule applies again",
-    "description": "Removing a rule that doesn't exist is no error. Answers every rule, as GET /api/recordings/rules does. Writes recording_rule_deleted to the audit log.",
+    "description": "Removing a rule that doesn't exist is no error. The same rules as with PUT are the account's to remove. Answers the rules as GET /api/recordings/rules does. Writes recording_rule_deleted to the audit log.",
     "tags": [
      "recordings"
     ],
@@ -52776,7 +52776,7 @@
    "patch": {
     "operationId": "remoteTargetsUpdate",
     "summary": "Change a remote target",
-    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears.",
+    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears. A new host, port or protocol deletes the saved password: credential_mode becomes prompt until a password is saved again.",
     "tags": [
      "remote-targets"
     ],
@@ -52924,7 +52924,7 @@
    "post": {
     "operationId": "remoteTargetsCertificateAccept",
     "summary": "Trust a remote target's certificate",
-    "description": "Saves the fingerprint as the target's trusted certificate; sessions then check it.",
+    "description": "Saves the fingerprint as the target's trusted certificate; sessions then check it. Another fingerprint in place of a trusted one needs remote_target.edit.",
     "tags": [
      "remote-targets"
     ],
@@ -95926,7 +95926,7 @@
    "post": {
     "operationId": "serverPostMeshDevicesIdShare",
     "summary": "Make a share link to a MeshCentral device's desktop",
-    "description": "The mesh agent must be connected. A link made with an API key or sign-in token ends with that token.",
+    "description": "The mesh agent must be connected. The link is a guest link, listed and taken back with the others. A link made with an API key or sign-in token ends with that token.",
     "tags": [
      "server meshcentral"
     ],
@@ -95974,7 +95974,7 @@
           },
           "path": {
            "type": "string",
-           "description": "The console page for the link: /remote/<id>?transport=mesh&mesh_share=<token>"
+           "description": "The console page for the link: /remote/<id>?transport=mesh&guest=<token>"
           },
           "view_only": {
            "type": "boolean"
@@ -96015,7 +96015,7 @@
       }
      }
     },
-    "x-permission": "device.connect",
+    "x-permission": "device.connect and guest.create",
     "security": [
      {
       "serverApiKey": []
@@ -107544,7 +107544,7 @@
    "patch": {
     "operationId": "serverPatchRemoteTargetsId",
     "summary": "Change a remote target",
-    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears.",
+    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears. A new host, port or protocol deletes the saved password: credential_mode becomes prompt until a password is saved again.",
     "tags": [
      "server remote targets"
     ],
@@ -107704,7 +107704,7 @@
    "post": {
     "operationId": "serverPostRemoteTargetsIdCertificateAccept",
     "summary": "Trust a remote target's certificate",
-    "description": "Saves the fingerprint; sessions then check the certificate against it.",
+    "description": "Saves the fingerprint; sessions then check the certificate against it. Another fingerprint in place of a trusted one needs remote_target.edit.",
     "tags": [
      "server remote targets"
     ],
@@ -132485,6 +132485,35 @@
      "storage_error": {
       "type": "string",
       "description": "Only when the try failed: why"
+     },
+     "full_for": {
+      "type": "array",
+      "description": "The computers that can't begin another upload: the storage is at least 80 % full and the uploads of each take more than its share. A share is the storage divided by the number of computers with uploads, times one and a half, and at least a quarter. One computer alone has no limit. Left out when there is none. An account that sees only some devices gets only those.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "device_id": {
+         "type": "string"
+        },
+        "device_name": {
+         "type": "string"
+        },
+        "count": {
+         "type": "integer",
+         "description": "How many recordings the computer uploaded"
+        },
+        "bytes": {
+         "type": "integer",
+         "description": "What they take on the storage"
+        }
+       },
+       "required": [
+        "device_id",
+        "device_name",
+        "count",
+        "bytes"
+       ]
+      }
      }
     },
     "required": [

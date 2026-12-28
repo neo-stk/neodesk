@@ -577,13 +577,14 @@ func hostFromAddrString(addrStr string) string {
 	return addrStr
 }
 
-// keyedPeerMoves reports whether a heartbeat from ip over transport would move
-// a live peer whose key is stored to another IP, or between WebSocket and the
-// native transports. Such a peer moves only after a RegisterPk whose uuid and
+// keyedPeerMoves reports whether a heartbeat from remote (ip:port) over
+// transport would move a live peer whose key is stored to another IP, to or
+// from a relay node, or between WebSocket and the native transports. Such a
+// peer moves only after a RegisterPk whose uuid and
 // pk match: hbbs asks for the key again when the address changes. A new port
 // on the same IP (NAT rebinding) is not a move. While the stored key can't be
 // read, the peer counts as one that has a key.
-func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, ip net.IP, transport peer.ConnType) bool {
+func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, remote string, transport peer.ConnType) bool {
 	if pk, err := s.readPeerPublicKey(id, existing); err != nil {
 		log.Printf("[signal] Failed to load PK for %s from database: %v", id, err)
 	} else if len(pk) == 0 {
@@ -596,17 +597,20 @@ func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, ip net.IP, tran
 	if (knownType == peer.ConnWS) != (transport == peer.ConnWS) {
 		return true
 	}
-	return !knownIP.Equal(ip)
+	return !knownIP.Equal(net.ParseIP(hostFromAddrString(remote))) ||
+		s.forwardNodeKey(normalizeAddrKey(existing.IP)) != s.forwardNodeKey(normalizeAddrKey(remote))
 }
 
 // storedPeerMoves is keyedPeerMoves for a peer that is not live: its stored
-// key and the last address the database holds for it.
-func storedPeerMoves(stored *db.Peer, ip net.IP) bool {
+// key and the last address the database holds for it, which doesn't say
+// whether it came through a relay node. Through one it always shows its key.
+func (s *Server) storedPeerMoves(stored *db.Peer, remote string) bool {
 	if stored == nil || len(stored.PK) == 0 {
 		return false
 	}
 	knownIP := net.ParseIP(hostFromAddrString(strings.TrimSpace(stored.IP)))
-	return knownIP != nil && !knownIP.Equal(ip)
+	return knownIP != nil && !knownIP.Equal(net.ParseIP(hostFromAddrString(remote))) ||
+		s.forwardNodeKey(normalizeAddrKey(remote)) != ""
 }
 
 func registerPeerResponse(requestPk bool) *pb.RendezvousMessage {
@@ -694,7 +698,7 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 			return
 		}
 
-		if s.keyedPeerMoves(id, existing, raddr.IP, peer.ConnUDP) {
+		if s.keyedPeerMoves(id, existing, raddr.String(), peer.ConnUDP) {
 			log.Printf("[signal] Heartbeat for %s from new address %s: asking for its key before moving it", id, raddr)
 			s.sendUDP(registerPeerResponse(true), raddr)
 			return
@@ -778,7 +782,7 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 			return
 		}
 	}
-	if storedPeerMoves(dbPeer, raddr.IP) {
+	if s.storedPeerMoves(dbPeer, raddr.String()) {
 		log.Printf("[signal] Heartbeat for stored peer %s from new address %s: asking for its key before registering it", id, raddr)
 		s.sendUDP(registerPeerResponse(true), raddr)
 		return
@@ -2298,7 +2302,6 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 // 5. Adjust relay_server if needed
 // 6. Forward to initiator via their stored TCP connection (tcpPunchConns)
 func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAddr *net.UDPAddr) {
-	connection := s.cfg.ConnectionSettings()
 	rr := msg.GetRelayResponse()
 	if rr == nil || len(rr.SocketAddr) == 0 {
 		return
@@ -2374,13 +2377,6 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 		}
 	}
 
-	forwardAddr := initiatorAddr
-	if pending != nil && pending.correlationAddr != "" {
-		if addr, resolveErr := net.ResolveUDPAddr("udp", pending.correlationAddr); resolveErr == nil {
-			forwardAddr = addr
-		}
-	}
-
 	// Fallback: if id field is empty (common with some RustDesk client versions),
 	// identify the sender by exact address / TCP session, then safe single-IP only.
 	if targetID == "" && senderAddr != nil {
@@ -2395,15 +2391,32 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 		}
 	}
 
+	// The request may be at another pod, which finds it by the target only
+	if pending == nil && targetID != "" {
+		if pending = s.getPendingRelay(targetID, initiatorAddr); pending == nil {
+			pending = s.getPendingRelayByAdvertised(targetID, initiatorAddr)
+		}
+	}
+	// Every way to ask a device notes the request first, and the apps send back
+	// the address they were asked with: an answer belongs to its request.
+	if pending == nil {
+		log.Printf("[signal] RelayResponse from %s for %q dropped: no request of initiator %s pending", senderAddr, targetID, initiatorAddr)
+		return
+	}
+
+	forwardAddr := initiatorAddr
+	if pending.correlationAddr != "" {
+		if addr, resolveErr := net.ResolveUDPAddr("udp", pending.correlationAddr); resolveErr == nil {
+			forwardAddr = addr
+		}
+	}
+
 	// If the target sent a RelayResponse with an empty UUID, try to recover the
 	// original UUID that we sent to the target in RequestRelay/PunchHole. This
 	// is critical for relay pairing — the target may have connected to relay with
 	// that UUID, but the old RustDesk client doesn't echo it back.
 	if rr.Uuid == "" {
-		storedUUID := ""
-		if pending != nil {
-			storedUUID = pending.uuid
-		}
+		storedUUID := pending.uuid
 		if storedUUID == "" {
 			storedUUID = s.getPendingUUID(targetID, initiatorAddr)
 		}
@@ -2418,43 +2431,13 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 		}
 	}
 
-	// Resolve the initiator so we can mint a relay ticket before advertising the
-	// UUID. Without this, P2P→relay fallback forwards a RelayResponse that the
-	// hardened relay rejects as "Unauthorized relay UUID". Prefer pending
-	// / exact addr / panel proxy / shared-NAT flag — never multi-peer FindByIP.
-	initiatorID := ""
+	// The request names the initiator, for the relay ticket the relay asks for.
 	// The account behind the punch request goes on the ticket, as at
 	// RequestRelay: NeoDesk Desktop's client token, or the web client's
-	// proof, as the pending entry of the punch recorded them
-	var account int64
-	consoleSession := ""
-	if pending != nil {
-		initiatorID = pending.initiatorID
-		account, consoleSession = pending.account, pending.consoleSession
-	}
-	if initiatorID == "" {
-		initiatorID = s.peerIDForAddr(initiatorAddr)
-	}
-	if initiatorID == "" && s.isPanelConnAddr(initiatorAddr) {
-		initiatorID = panelWebRemoteInitiatorID
-		log.Printf("[signal] RelayResponse forward: initiator %s is the console's web client", initiatorAddr)
-	}
-	if initiatorID == "" && initiatorAddr != nil && connection.AllowSharedNATInitiator &&
-		s.peers != nil && s.peers.CountByIP(initiatorAddr.IP) > 1 {
-		initiatorID = sharedNATInitiatorID
-		log.Printf("[signal] RelayResponse forward: shared-NAT initiator %s authorized as %s", initiatorAddr, sharedNATInitiatorID)
-	}
-	if initiatorID == "" && initiatorAddr != nil {
-		if n := s.peers.CountByIP(initiatorAddr.IP); n > 1 {
-			log.Printf("[signal] RelayResponse forward: ambiguous initiator IP lookup for %s (%d peers)", initiatorAddr.IP, n)
-		} else if entry := s.peers.FindByIP(initiatorAddr.IP); entry != nil {
-			initiatorID = entry.ID
-			log.Printf("[signal] RelayResponse forward: resolved initiator %s to peer %s via IP lookup", initiatorAddr, initiatorID)
-		}
-	}
-	// Only the pending entry of this session names an account: never the
-	// address the device's answer names, which could be anyone's
-	if pending == nil || initiatorID != pending.initiatorID || targetID != pending.targetID {
+	// proof, as the pending entry of the punch recorded them.
+	initiatorID := pending.initiatorID
+	account, consoleSession := pending.account, pending.consoleSession
+	if targetID != pending.targetID {
 		account, consoleSession = 0, ""
 	}
 	if targetID == "" || initiatorID == "" {
@@ -2491,10 +2474,8 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 	} else {
 		callerSecret = secret
 	}
-	if pending != nil {
-		s.attachRelay(pending.attempt.Load(), rr.Uuid)
-		s.noteDeviceAddress(targetID, senderAddr)
-	}
+	s.attachRelay(pending.attempt.Load(), rr.Uuid)
+	s.noteDeviceAddress(targetID, senderAddr)
 
 	var signedPk []byte
 	target := s.peers.Get(targetID)
@@ -2544,7 +2525,7 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 	// never to whatever connection holds the address now. Without that
 	// connection the answer goes on without the secret.
 	forwardAddrStr := normalizeAddrKey(forwardAddr.String())
-	if callerSecret != "" && pending != nil && pending.secretConn != nil {
+	if callerSecret != "" && pending.secretConn != nil {
 		setCallerSecret(rr, callerSecret)
 		if err := pending.secretConn.writeProto(initiatorResp); err == nil {
 			log.Printf("[signal] RelayResponse forwarded to %s on the request's own connection (uuid=%q, relay=%s, signedPk=%d bytes)",
@@ -2608,7 +2589,7 @@ func (s *Server) relayResponseSourceMatchesTarget(targetID string, senderAddr *n
 		return false
 	}
 	target := s.peers.Get(targetID)
-	if target == nil {
+	if target == nil || !s.sameWay(target, senderAddr) {
 		return false
 	}
 	if target.UDPAddr != nil && target.UDPAddr.IP != nil {
@@ -3197,6 +3178,8 @@ func (s *Server) requireAuthorizedInitiator(raddr *net.UDPAddr, targetID, token 
 //  5. PunchHoleRequest.udp_port hint: stock clients advertise their NAT-mapped
 //     UDP port; when it uniquely matches a live peer at this public IP, authorize
 //     that peer (CGNAT / multi-device same public IP)
+//     A request through a relay node finds the peers that came the same way
+//     (sameWay), here and in 6
 //  6. Exactly one live peer at the same public IP (safe FindByIP fallback for
 //     stock clients that PunchHole on a new TCP port). Multiple live peers at
 //     that IP → initiator_ambiguous_same_nat (no identity inheritance),
@@ -3291,7 +3274,7 @@ func (s *Server) authorizeInitiator(raddr *net.UDPAddr, targetID, token string, 
 	// when exactly one live peer shares this public IP.
 	var live []*peer.Entry
 	for _, e := range s.peers.FindAllByIP(raddr.IP) {
-		if e != nil && !e.IsExpired(config.RegTimeout) {
+		if e != nil && !e.IsExpired(config.RegTimeout) && s.sameWay(e, raddr) {
 			live = append(live, e)
 		}
 	}
@@ -3335,7 +3318,7 @@ func (s *Server) authorizeViaUdpPortHint(raddr *net.UDPAddr, udpPort int32) *pee
 		return nil
 	}
 	hintAddr := &net.UDPAddr{IP: raddr.IP, Port: int(udpPort)}
-	if match := s.peers.FindByAddr(hintAddr); match != nil && !match.IsExpired(config.RegTimeout) {
+	if match := s.peers.FindByAddr(hintAddr); match != nil && !match.IsExpired(config.RegTimeout) && s.sameWay(match, raddr) {
 		return match
 	}
 	// Some clients report the mapped port while the peer map still holds an
@@ -3343,7 +3326,7 @@ func (s *Server) authorizeViaUdpPortHint(raddr *net.UDPAddr, udpPort int32) *pee
 	// live peer at this IP has UDPAddr.Port == udpPort.
 	var matches []*peer.Entry
 	for _, e := range s.peers.FindAllByIP(raddr.IP) {
-		if e == nil || e.IsExpired(config.RegTimeout) || e.UDPAddr == nil {
+		if e == nil || e.IsExpired(config.RegTimeout) || e.UDPAddr == nil || !s.sameWay(e, raddr) {
 			continue
 		}
 		if e.UDPAddr.Port == int(udpPort) {

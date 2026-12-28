@@ -330,6 +330,21 @@
 							>
 						{/if}
 					</dd>
+					{#each recUsage.full_for as computer (computer.device_id)}
+						<dt>{computer.device_name || computer.device_id}</dt>
+						<dd>
+							{tf('recordings.usage_line', '{count} recordings, {size}', {
+								count: formatNumber(computer.count),
+								size: formatBytes(computer.bytes)
+							})}
+							<span class="sub"
+								><Status
+									tone="danger"
+									label={tf('recordings.full_short', 'Full: new recordings are refused')}
+								/></span
+							>
+						</dd>
+					{/each}
 					<dt>{tf('recordings.storage', 'Where recordings are kept')}</dt>
 					<dd>
 						{recUsage.storage === 's3'

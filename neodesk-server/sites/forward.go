@@ -3,6 +3,7 @@ package sites
 import (
 	"log"
 	"net"
+	"slices"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -144,6 +145,26 @@ func (s *Service) forwardedSite(snap *snapshot, node *db.RelayNode, deviceID, or
 		inside = insideSite(snap, site.ID, addr)
 	}
 	return site, inside, IsPrivate(addr)
+}
+
+// NodeServes reports whether the relay node is at a site of an organization
+// the device is in, of none for a device in none. A device whose
+// organizations can't be read is served by no node.
+func (s *Service) NodeServes(nodeID, deviceID string) bool {
+	snap := s.snapshot()
+	orgs, ok := s.orgsOf(deviceID)
+	if snap == nil || !ok {
+		return false
+	}
+	for siteID, nodes := range snap.nodes {
+		for _, n := range nodes {
+			if n.ID == nodeID {
+				site := snap.sites[siteID]
+				return site != nil && slices.Contains(orgs, site.OrgID)
+			}
+		}
+	}
+	return false
 }
 
 // ForwardClientAllowed reports whether a relay node may speak for a

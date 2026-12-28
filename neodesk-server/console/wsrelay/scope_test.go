@@ -42,7 +42,7 @@ func scopedHeader() http.Header {
 // device scope are read, and a punch or relay request for a device outside
 // the scope, or one the console does not know, ends the bridge before the
 // server gets it; a request for a device in the scope goes through, and an
-// account without a limit is not read (RM23).
+// account without a limit reaches every device (RM23).
 func TestScopedAccountReachesOnlyItsDevices(t *testing.T) {
 	for _, c := range []struct {
 		name    string

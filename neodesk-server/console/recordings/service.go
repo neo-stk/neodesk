@@ -37,6 +37,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
 )
 
 // MaxPiece is the largest piece an upload sends at once.
@@ -218,9 +219,13 @@ type Service struct {
 	httpClient    *http.Client
 	s3Factory     func(S3Config) Storage
 	warn          func(args ...any)
+	// disk is the room left on a folder's disk and its size (diskfree.Bytes)
+	disk func(dir string) (free, size int64, err error)
 
 	mu      sync.Mutex
-	probeOK time.Time // when the storage last took a probe
+	rooms   map[string]diskRoom // by folder (room)
+	over    overList            // the last answer of overShare
+	probeOK time.Time           // when the storage last took a probe
 	locks   map[string]*sync.Mutex
 
 	// afterHoldCheck, when a test sets it, runs in Delete and EraseAccount
@@ -240,6 +245,8 @@ func New(db *store.DB, o Options) *Service {
 		httpClient:    o.HTTPClient,
 		s3Factory:     o.S3,
 		warn:          o.Warn,
+		disk:          diskfree.Bytes,
+		rooms:         map[string]diskRoom{},
 		locks:         map[string]*sync.Mutex{},
 	}
 	if s.now == nil {
@@ -339,22 +346,81 @@ func (s *Service) ready(ctx context.Context) (Storage, string, Settings, error) 
 		s.warn("Recording storage check failed:", err.Error())
 		return nil, "", set, ErrStorageUnreachable
 	}
+	if s.diskFull(st) {
+		return nil, "", set, ErrStorageFull
+	}
 	return st, location, set, nil
 }
 
-// Ready says whether a recording could start now; the refusal when not.
-// The NeoDesk app asks it before a session that must be recorded.
-func (s *Service) Ready(ctx context.Context) error {
-	_, _, _, err := s.ready(ctx)
-	return err
+// Recordings leave room on the disk of their folder, which often holds the
+// server's database too: MinFree, or a twentieth of a smaller disk.
+const MinFree = 500 << 20
+
+// diskRoom is the room a disk has for recordings, below 0 when it is full.
+// known is false for a disk that doesn't say. It is asked again after
+// diskRoomFor, not for every piece: a network folder answers slowly.
+type diskRoom struct {
+	at    time.Time
+	bytes int64
+	known bool
+}
+
+const diskRoomFor = 5 * time.Second
+
+// room is the room for recordings on the disk of a folder. A bucket has none
+// that is known, nor a disk of size 0: some mounts answer that.
+func (s *Service) room(st Storage) (int64, bool) {
+	folder, ok := st.(*Folder)
+	if !ok {
+		return 0, false
+	}
+	now := s.now()
+	s.mu.Lock()
+	r, asked := s.rooms[folder.Root]
+	s.mu.Unlock()
+	if !asked || now.Sub(r.at) >= diskRoomFor {
+		free, size, err := s.disk(folder.Root)
+		r = diskRoom{now, free - min(MinFree, size/20), err == nil && size > 0}
+		s.mu.Lock()
+		s.rooms[folder.Root] = r
+		s.mu.Unlock()
+	}
+	return r.bytes, r.known
+}
+
+// diskFull reports whether the disk of a folder has no room for recordings.
+func (s *Service) diskFull(st Storage) bool {
+	left, known := s.room(st)
+	return known && left < 0
+}
+
+// Ready says whether the computer could upload a recording now; the refusal
+// when not. The NeoDesk app asks it before a session that must be recorded.
+func (s *Service) Ready(ctx context.Context, deviceID string) error {
+	st, location, set, err := s.ready(ctx)
+	if err != nil {
+		return err
+	}
+	return s.checkShare(ctx, st, location, set, deviceID)
 }
 
 // Begin makes a recording: it checks the size cap and that the storage
-// takes a write, and answers the new recording.
+// takes a write, and answers the new recording. A computer's upload also
+// needs room in its share of the storage (checkShare), unless it goes on with
+// one that runs (uploading).
 func (s *Service) Begin(ctx context.Context, in Start) (*Recording, error) {
 	st, location, set, err := s.ready(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if in.Source == "client" {
+		goesOn, err := s.uploading(ctx, in.DeviceID)
+		if err == nil && !goesOn {
+			err = s.checkShare(ctx, st, location, set, in.DeviceID)
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	now := s.now().UnixMilli()
 	r := &Recording{
@@ -474,6 +540,9 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 	st, err := s.storageOf(ctx, cur)
 	if err != nil {
 		return nil, ErrStorageUnreachable
+	}
+	if s.diskFull(st) {
+		return nil, ErrStorageFull
 	}
 	name := pieceName(r.ID, pos)
 	sealed, err := s.seal(cur, name, data)
@@ -946,6 +1015,21 @@ func (s *Service) Delete(ctx context.Context, r *Recording) error {
 	return s.deleteLocked(ctx, r)
 }
 
+// DeleteEmpty is Delete for a recording that holds nothing. It answers false
+// for one with something in it, which stays.
+func (s *Service) DeleteEmpty(ctx context.Context, r *Recording) (bool, error) {
+	unlock := s.lock(r.ID)
+	defer unlock()
+	cur, err := s.Get(ctx, r.ID)
+	if err != nil {
+		return false, err
+	}
+	if cur.Size > 0 {
+		return false, nil
+	}
+	return true, s.deleteLocked(ctx, cur)
+}
+
 // deleteLocked is Delete for a caller that holds the recording's lock.
 func (s *Service) deleteLocked(ctx context.Context, r *Recording) error {
 	cur, err := s.Get(ctx, r.ID)
@@ -1040,6 +1124,9 @@ type Usage struct {
 	// reason when it didn't. Only Usage with probe set fills them.
 	StorageOK    *bool  `json:"storage_ok,omitempty"`
 	StorageError string `json:"storage_error,omitempty"`
+	// FullFor are the computers that can't begin another upload while others
+	// still can (checkShare)
+	FullFor []Computer `json:"full_for,omitempty"`
 }
 
 // Usage answers the usage; with probe it also tries the storage.
@@ -1060,15 +1147,18 @@ func (s *Service) Usage(ctx context.Context, probe bool) (Usage, error) {
 		u.Full = u.Bytes >= u.CapBytes
 		u.Warning = !u.Full && u.Percent >= u.WarnPercent
 	}
+	st, location, _, stErr := s.current(ctx)
+	if u.FullFor, err = s.overShare(ctx, st, location, set); err != nil {
+		return u, err
+	}
 	if probe {
 		ok := true
-		st, _, _, err := s.current(ctx)
-		if err == nil {
-			err = st.Check(ctx)
+		if stErr == nil {
+			stErr = st.Check(ctx)
 		}
-		if err != nil {
+		if stErr != nil {
 			ok = false
-			u.StorageError = err.Error()
+			u.StorageError = stErr.Error()
 		}
 		u.StorageOK = &ok
 	}

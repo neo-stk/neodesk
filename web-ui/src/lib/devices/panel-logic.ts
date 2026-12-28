@@ -272,7 +272,8 @@ export function panelActions(d: PanelDevice, can: Can): PanelActions {
 		if (can('mesh.files') && connect) out.mesh.push('mesh-files');
 		if (can('mesh.terminal')) out.mesh.push('mesh-run-command');
 		if (can('cdap.command')) out.mesh.push('mesh-link-peer');
-		if (connect) out.mesh.push('mesh-share', 'mesh-port-tcp', 'mesh-port-udp');
+		if (connect && can('guest.create')) out.mesh.push('mesh-share');
+		if (connect) out.mesh.push('mesh-port-tcp', 'mesh-port-udp');
 		if (can('mesh.power'))
 			out.mesh.push('mesh-power-wake', 'mesh-power-sleep', 'mesh-power-reset', 'mesh-power-off');
 	} else if (isMesh(d) && can('mesh.power')) {

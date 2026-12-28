@@ -264,9 +264,11 @@ var quickSupportRefused = map[pb.ConnType]bool{
 // not allow in quick support.
 const quickSupportRefusal = "The person did not allow this in their quick support session"
 
-// quickSupportGrants reports whether target is a quick support device and
-// what the person allowed besides the screen, the mouse and the keyboard.
-func (s *Server) quickSupportGrants(target string) (bool, []string, error) {
+// quickSupportGrants reports whether target is a quick support device for the
+// account and what the person allowed besides the screen, the mouse and the
+// keyboard. On a computer that is enrolled a quick support session is one for
+// the account of its supporter (api noteQuickSupportDevice).
+func (s *Server) quickSupportGrants(target string, account int64) (bool, []string, error) {
 	if s.db == nil || target == "" {
 		return false, nil, nil
 	}
@@ -276,10 +278,13 @@ func (s *Server) quickSupportGrants(target string) (bool, []string, error) {
 	}
 	if raw != "" {
 		var open struct {
-			Grants []string `json:"grants"`
+			Grants  []string `json:"grants"`
+			Account *int64   `json:"account"`
 		}
 		_ = json.Unmarshal([]byte(raw), &open)
-		return true, open.Grants, nil
+		if open.Account == nil || *open.Account == account || account == accountUnknown {
+			return true, open.Grants, nil
+		}
 	}
 	p, err := s.db.GetPeer(target)
 	if err != nil {
@@ -293,7 +298,7 @@ func (s *Server) quickSupportGrants(target string) (bool, []string, error) {
 // off, and a kind of session they did not allow is refused. When the server
 // can't read whether it is one, nothing counts as allowed.
 func (s *Server) limitToQuickSupport(policy *sessionPolicy, target string, connType pb.ConnType) {
-	quick, grants, err := s.quickSupportGrants(target)
+	quick, grants, err := s.quickSupportGrants(target, policy.account)
 	refusal := quickSupportRefusal
 	if err != nil {
 		log.Printf("[signal] what quick support allows on %s can't be read: %v; only the screen, mouse and keyboard are on for this session", target, err)

@@ -34,8 +34,7 @@ type bridge struct {
 	// (user) could not use when it opened.
 	featuresOff []string
 
-	// Used by the socket's reader only. frames reads the rendezvous frames
-	// of a guest or of an account with a device scope.
+	// Used by the socket's reader only. frames reads the rendezvous frames.
 	frames         *frameDecoder
 	relayBuffer    []byte
 	relayValidated bool
@@ -92,7 +91,7 @@ func (s *Service) bridge(conn *ws.Conn, ip, label, target string, messageTranspo
 	// A failed lookup leaves none noted: the next check then ends the
 	// bridge unless the account has every feature
 	b.featuresOff, _ = s.featuresOffOf(ctx, b.user())
-	if (guest != nil || signedIn.reads()) && label == "rendezvous" {
+	if label == "rendezvous" {
 		b.frames = &frameDecoder{}
 	}
 	if guest != nil && guest.token != "" && guest.peerID != "" {

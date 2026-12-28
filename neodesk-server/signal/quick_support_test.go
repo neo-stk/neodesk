@@ -2,6 +2,7 @@ package signal
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
@@ -90,6 +91,29 @@ func TestQuickSupportLeavesOnWhatThePersonAllowed(t *testing.T) {
 	srv.limitToQuickSupport(&other, "OTHERDEV1", pb.ConnType_DEFAULT_CONN)
 	if other.permissions != nil {
 		t.Errorf("a device without quick support got %#x", other.permissions.GetPermissions())
+	}
+}
+
+// TestQuickSupportOnAnEnrolledComputerLimitsItsSupporter: the note of a
+// session on an enrolled computer names the supporter. The limits are
+// those of their sessions.
+func TestQuickSupportOnAnEnrolledComputerLimitsItsSupporter(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	addr := udpAddr("203.0.113.73", 51000)
+	supporter, token := signedInController(t, database, "supporter3")
+	_, otherToken := signedInController(t, database, "colleague")
+	if err := database.SetConfig("quick_support_device_ENROLLED1", fmt.Sprintf(`{"session":"0123456789abcdef","grants":[],"account":%d}`, supporter)); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		token   string
+		limited bool
+	}{"supporter": {token, true}, "colleague": {otherToken, false}} {
+		policy := srv.sessionPolicy(c.token, addr, false, pb.ConnType_TERMINAL)
+		srv.limitToQuickSupport(&policy, "ENROLLED1", pb.ConnType_TERMINAL)
+		if (policy.refusal != "") != c.limited {
+			t.Errorf("%s opens a terminal: refusal %q, want one: %v", name, policy.refusal, c.limited)
+		}
 	}
 }
 

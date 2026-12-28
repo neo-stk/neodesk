@@ -2,6 +2,7 @@ package devices
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -137,9 +138,12 @@ func (h *handlers) clearRemoteTargetCredentials(w http.ResponseWriter, r *http.R
 }
 
 // acceptRemoteTargetCertificate answers POST
-// /api/remote-targets/{id}/certificate/accept with {fingerprint}.
+// /api/remote-targets/{id}/certificate/accept with {fingerprint}: the first
+// certificate of a target is trusted with remote_target.connect, another one
+// in its place with remote_target.edit.
 func (h *handlers) acceptRemoteTargetCertificate(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.target(w, r, "Accept remote target certificate error:"); !ok {
+	target, ok := h.target(w, r, "Accept remote target certificate error:")
+	if !ok {
 		return
 	}
 	fingerprint, err := textOr(value(r, "fingerprint"), "")
@@ -147,7 +151,15 @@ func (h *handlers) acceptRemoteTargetCertificate(w http.ResponseWriter, r *http.
 		h.serverError(w, r, "Accept remote target certificate error:", err)
 		return
 	}
-	byResult(w, r, h.api.AcceptRemoteTargetCertificate(r.Context(), r.PathValue("id"), fingerprint), http.StatusOK, http.StatusBadRequest)
+	accept := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		byResult(w, r, h.api.AcceptRemoteTargetCertificate(r.Context(), r.PathValue("id"), fingerprint), http.StatusOK, http.StatusBadRequest)
+	})
+	trusted, _ := target.Get("cert_fingerprint").(string)
+	if trusted != "" && !strings.EqualFold(trusted, strings.Join(strings.Fields(fingerprint), "")) {
+		h.d.RequirePermission("remote_target.edit")(accept).ServeHTTP(w, r)
+		return
+	}
+	accept(w, r)
 }
 
 // deleteRemoteTarget answers DELETE /api/remote-targets/{id}.

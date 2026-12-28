@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -228,12 +229,18 @@ func (s *Server) handleUpdateRemoteTarget(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+	// A saved password belongs to the address it was saved for
+	forgotten := target.CredentialCiphertext != "" &&
+		(body.Protocol != target.Protocol || body.Port != target.Port || !strings.EqualFold(body.Host, target.Host))
 	target.OrgID, target.Name, target.Protocol = body.OrgID, body.Name, body.Protocol
 	target.Platform, target.Host, target.Port = body.Platform, body.Host, body.Port
 	target.Username, target.CredentialMode = body.Username, body.CredentialMode
 	target.TLSMode, target.CertFingerprint = body.TLSMode, body.CertFingerprint
 	if body.Enabled != nil {
 		target.Enabled = *body.Enabled
+	}
+	if forgotten {
+		target.CredentialMode, target.CredentialCiphertext, target.CredentialNonce, target.CredentialKeyID = "prompt", "", "", ""
 	}
 	if err := s.db.UpdateRemoteTarget(target); err != nil {
 		writeInternalError(w, err, "UpdateRemoteTarget")
@@ -242,6 +249,10 @@ func (s *Server) handleUpdateRemoteTarget(w http.ResponseWriter, r *http.Request
 	if s.auditLog != nil {
 		s.auditLog.Log(audit.Action("remote_target_updated"), s.eventActor(r), target.ID,
 			map[string]string{"protocol": target.Protocol, "host": target.Host})
+		if forgotten {
+			s.auditLog.Log(audit.Action("remote_target_credential_cleared"), s.eventActor(r), target.ID,
+				map[string]string{"actor": actorFromCtx(r), "reason": "address_changed"})
+		}
 	}
 	writeJSON(w, http.StatusOK, target)
 }
@@ -373,6 +384,12 @@ func (s *Server) handleAcceptRemoteTargetCertificate(w http.ResponseWriter, r *h
 	body.Fingerprint = strings.ToLower(strings.Join(strings.Fields(body.Fingerprint), ""))
 	if !remoteTargetFingerprintPattern.MatchString(body.Fingerprint) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid certificate fingerprint"})
+		return
+	}
+	// Trusting a first certificate is part of connecting, trusting another one
+	// in its place is an edit of the target
+	if target.CertFingerprint != "" && !strings.EqualFold(target.CertFingerprint, body.Fingerprint) &&
+		!s.permitted(w, r, auth.PermRemoteTargetEdit) {
 		return
 	}
 	target.CertFingerprint = body.Fingerprint

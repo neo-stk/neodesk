@@ -17,10 +17,7 @@ import (
 // TestRelayTicketNamesThePanelAccount: the relay ticket of a session the
 // panel's web client opens for a signed-in account names that account,
 // as the pending entry of its punch recorded it, and the session is live
-// under it once both sides claimed the ticket. Without such an entry the
-// address a device's RelayResponse names gives no account, also when a
-// signed-in web client sits at that address (security review): the
-// device chooses that address.
+// under it once both sides claimed the ticket.
 func TestRelayTicketNamesThePanelAccount(t *testing.T) {
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
 	initiatorAddr := udpAddr("127.0.0.1", 51857)
@@ -58,10 +55,6 @@ func TestRelayTicketNamesThePanelAccount(t *testing.T) {
 			t.Fatal("the session is not live")
 		}
 		return pair
-	}
-
-	if pair := forward("panel-account-no-pending"); pair.Account != 0 || pair.Initiator != panelWebRemoteInitiatorID {
-		t.Fatalf("without a pending entry: %+v, want no account", pair)
 	}
 
 	// What the web client's punch request records

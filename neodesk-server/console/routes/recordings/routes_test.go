@@ -461,7 +461,7 @@ func TestClientUploadIsTheRustDeskRecordUpload(t *testing.T) {
 	if status, body := clientPost(t, w, "tok-pc1", "type=tail&file="+file+"&offset=0&length=10", []byte("ANOTHERONE")); status != 409 || !strings.Contains(body, `"recording_ended"`) {
 		t.Fatalf("another tail: %d %s", status, body)
 	}
-	if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+file, nil); status != 409 || !strings.Contains(body, `"recording_ended"`) {
+	if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+file, nil); status != 200 || strings.Contains(body, `"error"`) {
 		t.Fatalf("remove after the end: %d %s", status, body)
 	}
 	list := w.As("super_admin").Do("GET", "/api/recordings?device_id=PC1", "")

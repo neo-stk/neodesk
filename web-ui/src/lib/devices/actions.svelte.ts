@@ -65,7 +65,7 @@
  *   openMeshTerminal(d)          wide sheet with a shell (mesh.terminal)
  *   openMeshFiles(d)             file browser in the viewer (mesh.files and device.connect)
  *   runMeshCommand(d)            (mesh.terminal)     linkMeshPeer(d) (cdap.command)
- *   meshShareLink(d)             view-only desktop link (device.connect)
+ *   meshShareLink(d)             view-only desktop link (device.connect and guest.create)
  *   openPortRelay(d, udp)        TCP or UDP relay sheet (device.connect)
  *   meshPower(d, action)         wake, sleep, reset, off (mesh.power)
  *
@@ -1106,7 +1106,7 @@ export async function linkMeshPeer(d: DeviceLike): Promise<boolean> {
 }
 
 export async function meshShareLink(d: DeviceLike): Promise<boolean> {
-	if (!meshOnline(d) || !can('device.connect')) return false;
+	if (!meshOnline(d) || !can('device.connect') || !can('guest.create')) return false;
 	const done = await ask('mesh-share', {
 		device: d,
 		create: async (ttl) => {
@@ -1252,12 +1252,13 @@ export function deviceMenu(
 			);
 		if (can('cdap.command'))
 			mesh.push(item('mesh-link-peer', tf('mesh.link_peer', 'Link peer'), ICONS.link, () => linkMeshPeer(d)));
-		if (canConnect) {
+		if (canConnect && can('guest.create'))
 			mesh.push(
 				item('mesh-share', tf('mesh.share_link', 'Guest desktop link'), ICONS.guest_link, () =>
 					meshShareLink(d)
 				)
 			);
+		if (canConnect) {
 			mesh.push(
 				item('mesh-port-tcp', tf('mesh.port_tcp', 'TCP port relay'), ICONS.network_port, () =>
 					openPortRelay(d, false)

@@ -13,7 +13,7 @@ import (
 )
 
 // TestOnlyTheWebClientsMessagesPass: on /ws/rendezvous a guest and an
-// account with a device scope may send only what the web client sends
+// account, with a device scope or without, may send only what the web client sends
 // (punch_hole_request, request_relay, a health check). A key_exchange,
 // which would turn the rest of the connection into ciphertext the bridge
 // cannot read, another kind of message, and a frame with fields the
@@ -28,6 +28,12 @@ func TestOnlyTheWebClientsMessagesPass(t *testing.T) {
 	}
 	online, err := proto.Marshal(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_OnlineRequest{
 		OnlineRequest: &pb.OnlineRequest{Id: "TARGET01", Peers: []string{"OTHER01"}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiRequest, err := proto.Marshal(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_HttpProxyRequest{
+		HttpProxyRequest: &pb.HttpProxyRequest{Method: "POST", Path: "/api/login"},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +53,7 @@ func TestOnlyTheWebClientsMessagesPass(t *testing.T) {
 	}{
 		{"guest", guest, nil},
 		{"scoped account", "/ws/rendezvous", scopedHeader()},
+		{"account without a limit", "/ws/rendezvous", adminHeader()},
 	} {
 		for _, c := range []struct {
 			name    string
@@ -58,6 +65,7 @@ func TestOnlyTheWebClientsMessagesPass(t *testing.T) {
 			{"health check", []byte{0xd2, 0x01, 0x00}, true},
 			{"key exchange", keyExchange, false},
 			{"online request", online, false},
+			{"API request", apiRequest, false},
 			{"empty message", []byte{}, false},
 			{"unknown fields only", unknownOnly, false},
 			{"punch with an unknown field", punchWithUnknown, false},

@@ -111,9 +111,8 @@ type invitesAnswer struct {
 	Invites []invite `json:"invites"`
 }
 
-// listInvites answers GET /api/onboard/invites: the open invites of every
-// account, newest first, without those into a folder closed to the
-// account (inviteFolderOpen).
+// listInvites answers GET /api/onboard/invites: the invites that are open to
+// the account (inviteOpen), newest first.
 func (h *handlers) listInvites(w http.ResponseWriter, r *http.Request) {
 	codes, err := h.codes.List(r.Context(), onboard.KindJoin)
 	if err != nil {
@@ -121,18 +120,19 @@ func (h *handlers) listInvites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := invitesAnswer{Success: true, Invites: []invite{}}
-	open := map[int64]bool{}
+	// Which folders and makers' invites are open, each asked once
+	type kind struct{ folder, maker int64 }
+	open := map[kind]bool{}
 	for _, c := range codes {
-		if c.FolderID > 0 {
-			if _, seen := open[c.FolderID]; !seen {
-				if open[c.FolderID], err = h.inviteFolderOpen(r, c.FolderID); err != nil {
-					h.serverError(w, r, "List invites:", err)
-					return
-				}
+		k := kind{c.FolderID, c.CreatedByID}
+		if _, seen := open[k]; !seen {
+			if open[k], err = h.inviteOpen(r, c); err != nil {
+				h.serverError(w, r, "List invites:", err)
+				return
 			}
-			if !open[c.FolderID] {
-				continue
-			}
+		}
+		if !open[k] {
+			continue
 		}
 		out.Invites = append(out.Invites, h.inviteOf(r.Context(), c))
 	}
@@ -212,15 +212,25 @@ func (h *handlers) mayUseFolder(w http.ResponseWriter, r *http.Request, folderID
 	return true
 }
 
-// inviteFolderOpen reports whether the account may see and revoke an
-// invite into the folder: one it could make itself (mayUseFolder). An
-// invite into a folder deleted since joins into none, so it is open.
-func (h *handlers) inviteFolderOpen(r *http.Request, folderID int64) (bool, error) {
-	if folderID <= 0 || h.d.DeviceGroups == nil || h.d.Access == nil {
+// inviteOpen reports whether the account may see and revoke an invite: one
+// into a folder it could make an invite for itself (mayUseFolder). An invite
+// into no folder, or into one deleted since, which joins into none, is its
+// maker's and open to the accounts that see every device.
+func (h *handlers) inviteOpen(r *http.Request, c onboard.Code) (bool, error) {
+	if h.d.DeviceGroups == nil || h.d.Access == nil {
 		return true, nil
 	}
-	exists, open, err := h.folderRights(r, folderID)
-	return !exists || open, err
+	if c.FolderID > 0 {
+		if exists, open, err := h.folderRights(r, c.FolderID); err != nil || exists {
+			return open, err
+		}
+	}
+	user := kit.User(r)
+	if user != nil && c.CreatedByID == user.ID {
+		return true, nil
+	}
+	scope, err := h.d.DeviceGroups.DeviceScopeForUser(r.Context(), user, nil)
+	return err == nil && scope == nil, err
 }
 
 // createdAnswer is the answer to a new invite or session. The code is in
@@ -323,8 +333,8 @@ func (h *handlers) audit(r *http.Request, action, details string) {
 	}
 }
 
-// revokeInvite answers DELETE /api/onboard/invites/{id}. An invite into a
-// folder closed to the account is not found (inviteFolderOpen).
+// revokeInvite answers DELETE /api/onboard/invites/{id}. An invite that is
+// not open to the account is not found (inviteOpen).
 func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	if !codeID(id) {
@@ -341,7 +351,7 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	found := false
 	for _, c := range codes {
 		if c.ID == id {
-			if found, err = h.inviteFolderOpen(r, c.FolderID); err != nil {
+			if found, err = h.inviteOpen(r, c); err != nil {
 				h.serverError(w, r, "Revoke invite:", err)
 				return
 			}

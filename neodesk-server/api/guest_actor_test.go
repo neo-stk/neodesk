@@ -2,12 +2,15 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/guestaccess"
 )
 
 // TestGuestLinksBelongToTheActingAccount: a guest link records the account
@@ -105,5 +108,119 @@ func TestGuestLinksCanAskForRecording(t *testing.T) {
 		if err := json.Unmarshal([]byte(body), &grant); err != nil || !grant.Valid || grant.Record != c.want {
 			t.Errorf("validation of %s: %s, want record %v", c.body, body, c.want)
 		}
+	}
+}
+
+// TestGuestLinksEndWithWhatTheirMakerMayDo: a link is good as long as its
+// maker's account exists, isn't disabled, may make links and sees the device.
+// The API server answers valid false, also for a link whose uses are counted,
+// so the console ends the sessions on it; a check that fails is no such answer.
+func TestGuestLinksEndWithWhatTheirMakerMayDo(t *testing.T) {
+	type world struct {
+		srv      *Server
+		database db.Database
+		maker    *db.User
+	}
+	for name, c := range map[string]struct {
+		change func(t *testing.T, w world)
+		good   bool
+		status int
+	}{
+		"nothing changed": {func(*testing.T, world) {}, true, http.StatusOK},
+		"disabled": {func(t *testing.T, w world) {
+			if err := w.database.SetUserDisabled(w.maker.ID, true); err != nil {
+				t.Fatal(err)
+			}
+		}, false, http.StatusOK},
+		"deleted": {func(t *testing.T, w world) {
+			if err := w.database.DeleteUser(w.maker.ID); err != nil {
+				t.Fatal(err)
+			}
+		}, false, http.StatusOK},
+		"without guest.create": {func(t *testing.T, w world) {
+			w.maker.Role = auth.RoleViewer
+			if err := w.database.UpdateUser(w.maker); err != nil {
+				t.Fatal(err)
+			}
+		}, false, http.StatusOK},
+		"without the device":     {func(t *testing.T, w world) { w.srv.SetPanelStore(devicesOfBoss("PEERAAA1")) }, false, http.StatusOK},
+		"without another device": {func(t *testing.T, w world) { w.srv.SetPanelStore(devicesOfBoss("PEERBBB2")) }, true, http.StatusOK},
+		"unread":                 {func(t *testing.T, w world) { w.srv.db = noAccounts{w.database} }, false, http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, database := newInternalServer(t, nil)
+			maker := &db.User{Username: "anna", PasswordHash: "x", Role: auth.RoleOperator}
+			if err := database.CreateUser(maker); err != nil {
+				t.Fatal(err)
+			}
+			as := consoleBridge
+			as.Actor = "anna"
+			token, _, err := srv.guestAccessStore().Create([]string{"PEERAAA1", "PEERBBB2"}, "anna", maker.ID, 30, false, "", 1, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if status, body := callAs(t, srv, as, http.MethodPost, "/api/guest/access-links/consume", `{"token":"`+token+`","peer_id":"PEERAAA1"}`); status != http.StatusOK {
+				t.Fatalf("first use: %d %s", status, body)
+			}
+			c.change(t, world{srv, database, maker})
+			status, body := callAs(t, srv, as, http.MethodGet, "/api/guest/access-links/validate?token="+token+"&peer_id=PEERAAA1", "")
+			if status != c.status {
+				t.Fatalf("validation: %d %s, want %d", status, body, c.status)
+			}
+			if used := strings.Contains(body, guestaccess.UseLimitReached); used != c.good {
+				t.Errorf("validation: %s, want the use limit as its reason: %v", body, c.good)
+			}
+			if holds := srv.guestAccessStore().StillHolds(token, "PEERAAA1"); holds != (c.good || c.status != http.StatusOK) {
+				t.Errorf("a session on the link goes on: %v", holds)
+			}
+		})
+	}
+}
+
+// devicesOfBoss is a console whose only device group keeps the devices for the
+// account rv_boss.
+func devicesOfBoss(ids ...string) *mockPanelACLStore {
+	return &mockPanelACLStore{
+		userIDs: map[string]int64{"rv_boss": 7},
+		groups:  []db.PanelDeviceGroup{{ID: 1, GUID: "dg-boss", Name: "Boss", AllowedUsers: []string{"rv_boss"}}},
+		members: map[int64][]string{1: ids},
+	}
+}
+
+// TestGuestPageShowsWhatTheMakerStillSees: the page of a link lists the
+// devices its maker may still give a guest.
+func TestGuestPageShowsWhatTheMakerStillSees(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	maker := &db.User{Username: "anna", PasswordHash: "x", Role: auth.RoleOperator}
+	if err := database.CreateUser(maker); err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := srv.guestAccessStore().Create([]string{"PEERAAA1", "PEERBBB2"}, "anna", maker.ID, 30, false, "", 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.SetPanelStore(devicesOfBoss("PEERAAA1"))
+	status, body := callAs(t, srv, consoleBridge, http.MethodGet, "/api/guest/access-links/peers?token="+token, "")
+	if status != http.StatusOK || strings.Contains(body, "PEERAAA1") || !strings.Contains(body, "PEERBBB2") {
+		t.Errorf("devices of the link: %d %s, want PEERBBB2 only", status, body)
+	}
+}
+
+// noAccounts is a database whose accounts can't be read.
+type noAccounts struct{ db.Database }
+
+func (noAccounts) GetUserByID(int64) (*db.User, error) { return nil, errors.New("read failed") }
+
+// TestGuestSessionEntriesComeFromTheConsole: only the console in this process
+// writes that a guest's session opened or closed.
+func TestGuestSessionEntriesComeFromTheConsole(t *testing.T) {
+	srv, _ := newInternalServer(t, nil)
+	const path, event = "/api/guest/access-links/events", `{"event":"opened","grant_id":"g1","peer_id":"PEERAAA1","source_ip":"203.0.113.5"}`
+	entries := func() int { return len(srv.auditLog.RecentByAction(audit.ActionGuestSessionOpened, 10)) }
+	if status, body := listenerCall(t, srv, http.MethodPost, path, event, map[string]string{"X-API-Key": testOperatorKey}); status != http.StatusNotFound || entries() != 0 {
+		t.Errorf("with an API key: %d %s, %d entries; want 404 and none", status, body, entries())
+	}
+	if status, body := callAs(t, srv, consoleBridge, http.MethodPost, path, event); status != http.StatusAccepted || entries() != 1 {
+		t.Errorf("from the console: %d %s, %d entries; want 202 and one", status, body, entries())
 	}
 }

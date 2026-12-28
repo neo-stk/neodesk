@@ -2545,6 +2545,7 @@ func TestHandleRelayResponseForwardAuthorizesRelayTicket(t *testing.T) {
 		peerID:    "INIT356",
 	})
 
+	srv.storePendingUUID("TGT356", initiatorAddr, "", "INIT356")
 	const relayUUID = "356-p2p-relay-fallback-uuid"
 	msg := &pb.RendezvousMessage{
 		Union: &pb.RendezvousMessage_RelayResponse{

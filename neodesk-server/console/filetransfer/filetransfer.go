@@ -62,6 +62,10 @@ const (
 	// MaxOpenTransfersPerDevice is how many transfers of one device may be
 	// pending or active at once.
 	MaxOpenTransfersPerDevice = 10
+	// MaxKeptPerDevice is how many bytes the transfers of one device may
+	// take on the server: those that are open with the size they announced,
+	// and the completed ones until they are swept.
+	MaxKeptPerDevice = 2 * MaxFileSize
 	// MaxOpenTransfers is how many transfers may be pending or active at
 	// once in all.
 	MaxOpenTransfers = 200
@@ -276,12 +280,13 @@ type Params struct {
 var ErrNotText = errors.New("Cannot convert object to primitive value")
 
 // ErrTooManyTransfers is the failure of a start beyond
-// MaxOpenTransfersPerDevice or MaxOpenTransfers: errors.Is finds it in
-// both refusals.
+// MaxOpenTransfersPerDevice, MaxKeptPerDevice or MaxOpenTransfers:
+// errors.Is finds it in every one of these refusals.
 var ErrTooManyTransfers = errors.New("Too many open file transfers")
 
 var (
 	errDeviceTransfers = fmt.Errorf("%w for this device (at most %d pending or active)", ErrTooManyTransfers, MaxOpenTransfersPerDevice)
+	errDeviceBytes     = fmt.Errorf("%w for this device (at most %d bytes at once, completed files count for an hour)", ErrTooManyTransfers, int64(MaxKeptPerDevice))
 	errAllTransfers    = fmt.Errorf("%w (at most %d pending or active)", ErrTooManyTransfers, MaxOpenTransfers)
 )
 
@@ -296,9 +301,10 @@ var errMimeType = fmt.Errorf("mime_type must be text of at most %d characters", 
 // maxMimeType characters, ErrNotText for a size, a file name, a direction
 // or a device that has no text, the errors of package safepath, and
 // ErrTooManyTransfers when the device already has
-// MaxOpenTransfersPerDevice pending or active transfers or the console
-// MaxOpenTransfers. A refused transfer is not stored. The safe file name
-// is cut to maxFileName bytes, so the transfer's file can be written.
+// MaxOpenTransfersPerDevice pending or active transfers or
+// MaxKeptPerDevice bytes on the server, or the console MaxOpenTransfers. A
+// refused transfer is not stored. The safe file name is cut to maxFileName
+// bytes, so the transfer's file can be written.
 func (s *Service) CreateTransfer(p Params) (*Transfer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -351,7 +357,7 @@ func (s *Service) create(p Params) (*Transfer, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.roomFor(parts[2]); err != nil {
+	if err := s.roomFor(parts[2], number(storedSize)); err != nil {
 		return nil, err
 	}
 	chunks := math.Ceil(size / MaxChunkSize)
@@ -382,23 +388,33 @@ func (s *Service) create(p Params) (*Transfer, error) {
 	return record, nil
 }
 
-// roomFor refuses a new transfer of the device (its id as text) when the
-// device has MaxOpenTransfersPerDevice pending or active transfers or the
-// console MaxOpenTransfers; s.mu is held.
-func (s *Service) roomFor(device string) error {
-	open, ofDevice := 0, 0
+// roomFor refuses a new transfer of size bytes of the device (its id as
+// text) when the device has MaxOpenTransfersPerDevice pending or active
+// transfers, when its transfers would take more than MaxKeptPerDevice, or
+// when the console has MaxOpenTransfers; s.mu is held.
+func (s *Service) roomFor(device string, size float64) error {
+	open, ofDevice, kept := 0, 0, size
 	for _, t := range s.transfers {
-		if t.Status != StatusPending && t.Status != StatusActive {
+		isOpen := t.Status == StatusPending || t.Status == StatusActive
+		if isOpen {
+			open++
+		}
+		if text, _ := jsText(t.DeviceID); text != device {
 			continue
 		}
-		open++
-		if text, _ := jsText(t.DeviceID); text == device {
+		switch {
+		case isOpen:
 			ofDevice++
+			kept += number(t.Size)
+		case t.Status == StatusCompleted:
+			kept += float64(t.BytesTransferred)
 		}
 	}
 	switch {
 	case ofDevice >= MaxOpenTransfersPerDevice:
 		return errDeviceTransfers
+	case kept > MaxKeptPerDevice:
+		return errDeviceBytes
 	case open >= MaxOpenTransfers:
 		return errAllTransfers
 	}
@@ -717,8 +733,8 @@ func (s *Service) HandleMessage(deviceID string, message any) *goapi.Object {
 
 // HandleMessageStatus is HandleMessage with the HTTP status of the
 // answer: 429 (Too Many Requests) for an init refused because of
-// MaxOpenTransfersPerDevice or MaxOpenTransfers, 200 for every other
-// answer.
+// MaxOpenTransfersPerDevice, MaxKeptPerDevice or MaxOpenTransfers, 200 for
+// every other answer.
 func (s *Service) HandleMessageStatus(deviceID string, message any) (*goapi.Object, int) {
 	answer, err := s.handleMessage(deviceID, message)
 	if errors.Is(err, ErrTooManyTransfers) {

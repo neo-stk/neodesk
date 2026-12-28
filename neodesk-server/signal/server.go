@@ -658,6 +658,7 @@ func (s *Server) serveUDP() {
 			continue
 		}
 
+		s.heardDirectly(raddr)
 		s.noteUDPSource(raddr)
 		s.recoverMessagePanic("UDP", raddr.String(), func() { s.handleUDPMessage(msg, raddr) })
 	}

@@ -56,6 +56,10 @@ func TestRoleLevelRoutesAskAPermission(t *testing.T) {
 			if err := database.SetRolePermission(auth.RoleViewer, g.perm, true); err != nil {
 				t.Fatal(err)
 			}
+			// The share link of a mesh device is a guest link as well
+			if err := database.SetRolePermission(auth.RoleViewer, auth.PermGuestCreate, true); err != nil {
+				t.Fatal(err)
+			}
 			for _, rt := range g.routes {
 				if status, body := call(testViewerKey, rt); status == http.StatusForbidden && body == refusal {
 					t.Errorf("%s %s as a viewer granted %s: refused, want past the guard", rt.method, rt.path, g.perm)

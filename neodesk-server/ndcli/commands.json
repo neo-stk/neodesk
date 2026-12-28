@@ -5941,7 +5941,7 @@
      "help": "The ID"
     }
    ],
-   "permission": "device.connect",
+   "permission": "device.connect and guest.create",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
    "secrets": true
   },

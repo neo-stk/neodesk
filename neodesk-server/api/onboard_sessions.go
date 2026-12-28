@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 const (
@@ -64,6 +65,8 @@ type supportSessionFields struct {
 	Status   string   `json:"status"`
 	DeviceID string   `json:"device_id"`
 	Grants   []string `json:"grants"`
+	// CreatedByID is the account of the supporter
+	CreatedByID int64 `json:"created_by_id"`
 }
 
 // ended reports whether the session is over, however it came to that.
@@ -78,8 +81,10 @@ func (f supportSessionFields) open() bool {
 
 // noteQuickSupportDevice keeps the device's note of its open session in
 // step with the record: written while the session is open, removed once
-// it ended. A note of another session of the device stays. The record keeps
-// the ID the device had when the session began, and the note moves along when
+// it ended. A note of another session of the device stays, and one that still
+// runs when this one ends gets its note back. On a computer that is enrolled
+// the note names the supporter (account) and holds for their sessions, on a
+// temporary device for every session. The record keeps the ID the device had when the session began, and the note moves along when
 // that ID changes. The error is that of a note that couldn't be written: the
 // device then has no limits.
 func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) error {
@@ -98,9 +103,19 @@ func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) err
 		} else if renamed {
 			deviceID = ids[len(ids)-1]
 		}
-		data, _ := json.Marshal(map[string]any{"session": id, "grants": grants})
+		note := map[string]any{"session": id, "grants": grants}
+		if device, err := s.db.GetPeer(deviceID); err != nil {
+			return err
+		} else if device != nil && device.DeviceType != onboardDeviceType {
+			if rec.CreatedByID <= 0 {
+				return nil
+			}
+			note["account"] = rec.CreatedByID
+		}
+		data, _ := json.Marshal(note)
 		return s.db.SetConfig(quickSupportDevicePrefix+deviceID, string(data))
 	}
+	removed := false
 	for _, deviceID := range ids {
 		var note struct {
 			Session string `json:"session"`
@@ -111,6 +126,21 @@ func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) err
 			continue
 		}
 		_ = s.db.DeleteConfig(key)
+		removed = true
+	}
+	if !removed {
+		return nil
+	}
+	rows, err := s.db.ListConfigByPrefix(supportSessionPrefix)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		other := strings.TrimPrefix(row.Key, supportSessionPrefix)
+		var running supportSessionFields
+		if other != id && json.Unmarshal([]byte(row.Value), &running) == nil && running.open() && slices.Contains(ids, running.DeviceID) {
+			return s.noteQuickSupportDevice(other, running)
+		}
 	}
 	return nil
 }

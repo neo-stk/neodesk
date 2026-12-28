@@ -64,8 +64,8 @@ type inviteDetail struct {
 // getInvite answers GET /api/onboard/invites/{id}: the invite and the
 // computers that joined with it, also once the joins used it up, until it
 // would have expired. The invite sheet polls it to follow the join (there
-// is no push of a join to the console). An invite into a folder closed to
-// the account is not found (inviteFolderOpen).
+// is no push of a join to the console). An invite that is not open to the
+// account is not found (inviteOpen).
 func (h *handlers) getInvite(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	if !codeID(id) {
@@ -82,7 +82,7 @@ func (h *handlers) getInvite(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Read invite:", err)
 		return
 	}
-	if open, err := h.inviteFolderOpen(r, state.Code.FolderID); err != nil {
+	if open, err := h.inviteOpen(r, state.Code); err != nil {
 		h.serverError(w, r, "Read invite:", err)
 		return
 	} else if !open {

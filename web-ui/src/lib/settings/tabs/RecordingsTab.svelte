@@ -43,6 +43,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
+	import Status from '#lib/ui/Status.svelte';
 	import ChangesBar from '#lib/ui/settings/ChangesBar.svelte';
 	import SettingRow from '#lib/ui/settings/SettingRow.svelte';
 	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
@@ -528,6 +529,23 @@
 							{/if}
 						{/snippet}
 					</SettingRow>
+					{#each usage?.full_for ?? [] as computer (computer.device_id)}
+						<SettingRow
+							id="rec-usage-{computer.device_id}"
+							label={computer.device_name || computer.device_id}
+							help={tf('recordings.usage_line', '{count} recordings, {size}', {
+								count: computer.count,
+								size: formatBytes(computer.bytes)
+							})}
+						>
+							{#snippet control()}
+								<Status
+									tone="danger"
+									label={tf('recordings.full_short', 'Full: new recordings are refused')}
+								/>
+							{/snippet}
+						</SettingRow>
+					{/each}
 					<SettingRow
 						id="rec-storage-kind"
 						label={tf('recordings.storage', 'Where recordings are kept')}

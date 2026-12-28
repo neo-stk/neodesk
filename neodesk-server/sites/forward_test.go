@@ -157,3 +157,19 @@ func TestANodeSpeaksOnlyForComputersAtItsSite(t *testing.T) {
 		}
 	}
 }
+
+// TestANodeServesTheComputersOfItsOrganization: a node belongs to a computer
+// that is in the organization of the node's site; one in another organization,
+// in none, and a node nobody knows don't fit.
+func TestANodeServesTheComputersOfItsOrganization(t *testing.T) {
+	f := newForwardFixture(t)
+	f.device("OTHERPC", "other-org")
+	for _, c := range []struct {
+		node, device string
+		want         bool
+	}{{f.nodeA, "PA", true}, {f.nodeC, "PA", true}, {f.nodeA, "OTHERPC", false}, {f.nodeA, "NOBODY", false}, {"no-such-node", "PA", false}} {
+		if got := f.svc.NodeServes(c.node, c.device); got != c.want {
+			t.Errorf("node %s serves %s: %v, want %v", c.node, c.device, got, c.want)
+		}
+	}
+}

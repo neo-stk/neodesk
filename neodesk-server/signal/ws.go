@@ -559,7 +559,7 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 			return nil, false
 		}
 
-		if s.keyedPeerMoves(id, existing, net.ParseIP(clientHost), peer.ConnWS) {
+		if s.keyedPeerMoves(id, existing, remoteAddr, peer.ConnWS) {
 			log.Printf("[signal] WS heartbeat for %s from new address %s: asking for its key before moving it", id, remoteAddr)
 			return registerPeerResponse(true), false
 		}
@@ -613,7 +613,7 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 		return nil, false
 	}
 
-	if storedPeerMoves(dbPeer, net.ParseIP(clientHost)) {
+	if s.storedPeerMoves(dbPeer, remoteAddr) {
 		log.Printf("[signal] WS heartbeat for stored peer %s from new address %s: asking for its key before registering it", id, remoteAddr)
 		return registerPeerResponse(true), false
 	}

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"errors"
+	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -535,4 +536,50 @@ func TestRefusalReportsAreBoundedPerNode(t *testing.T) {
 	other, _ := enrolled(t, h, st, pin, "tok-b")
 	send(other, 10)
 	waitFor(t, func() bool { return rec.n.Load() == 70 })
+}
+
+// TestRefusalsOfOneAddressAreWrittenAFewTimes: the first few refused
+// connections of an address in a minute are written down, the last saying that
+// more are left out. Another address has its own.
+func TestRefusalsOfOneAddressAreWrittenAFewTimes(t *testing.T) {
+	rec := fakestore.NewRecorder()
+	h, pin := startHub(t, fakestore.New(), func(c *hub.Config) { c.Audit = rec })
+	refused := func(from string) {
+		t.Helper()
+		d := &net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(from)}}
+		c, err := tls.DialWithDialer(d, "tcp", h.Addr().String(), wire.ClientTLS(nodeCert(t), pin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		wc := wire.NewConn(c)
+		defer wc.Close()
+		if code := errCode(t, hello(t, wc, wire.Hello{})); code != wire.CodeUnknownNode {
+			t.Fatalf("an unknown node from %s: %q", from, code)
+		}
+	}
+	entries := func() (out []fakestore.Event) {
+		for {
+			e, err := rec.Wait("relay_node.auth_failed", 100*time.Millisecond)
+			if err != nil {
+				return out
+			}
+			out = append(out, e)
+		}
+	}
+	for i := 0; i < 20; i++ {
+		refused("127.0.0.1")
+	}
+	got := entries()
+	if len(got) != 5 {
+		t.Fatalf("%d entries for 20 refusals of one address, want 5", len(got))
+	}
+	for i, e := range got {
+		if (e.Fields["more"] != "") != (i == 4) {
+			t.Errorf("entry %d: %v", i+1, e.Fields)
+		}
+	}
+	refused("127.0.0.2")
+	if got := entries(); len(got) != 1 || got[0].Fields["remote"] != "127.0.0.2" {
+		t.Errorf("another address: %v, want an entry of its own", got)
+	}
 }
