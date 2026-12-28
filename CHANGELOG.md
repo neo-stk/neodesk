@@ -5,6 +5,75 @@
 
 ---
 
+## [4.3.5] — 2026-12-28
+
+### Changed
+- A full backup that can't read the whole database fails and says why, instead of leaving tables out. That goes for **Back up now**, the scheduled backup, the download and `neodesk-server backup`. Updates, uninstalls and moves to another database stop there, also in the installers (#1449).
+- Uploads of recordings have a limit of their own: 240 a minute for each computer and 6000 for each address (#1454, #1455).
+- On the VM's own screen, setting a new password for a name that doesn't exist asks before it makes a new administrator (#1435).
+
+For scripts that use the API:
+
+- `PUT /api/strategies/{guid}/status` takes `true`, `false` or `{"enabled": …}` and refuses anything else. `{"enabled": true}` used to switch the rule off (#1436).
+- `PUT /api/chat/groups/{id}` leaves a field as it is when the call doesn't name it. A call with only a name used to remove all members. An empty name or list is refused (#1452).
+- `GET /api/devices` leaves no devices out with a page size over 1000 (#1436).
+- A bulk change of a device field without a value is refused. It used to clear the field on every device (#1436).
+
+### Fixed
+**Backups and restore**
+
+- A scheduled backup without a time of day (**No set time**, the default) runs by itself. Until now it never did before somebody had clicked **Back up now** once (#1461).
+- A table that belongs to another program in the same PostgreSQL database doesn't get in the way of a backup (#1457).
+- A time limit for statements on the PostgreSQL role no longer cuts tables out of the backup (#1459).
+- **Windows:** the installer's own backup works with a database over 2 GB. Before, it failed there, removed the copy and still said "Backup saved" (#1449).
+- **Docker:** a restore checks the backup before it empties anything, and NeoDesk starts again when a command ends early (#1449).
+- **VM image:** **Go back** restores a complete copy of the database (#1449).
+- A settings restore names the groups and rules it couldn't bring back (#1449).
+
+**Lost data**
+
+- A name, tags and device groups given while approving a computer are kept until it connects (#1451).
+- Recordings no longer break off when several computers or supporters behind one address record at once (#1454, #1455).
+- A mail to the ticket mailbox is no longer lost when the server restarts while it handles it. A ticket keeps its comments and files when deleting it fails, and one from a computer is stored with all its files or not at all (#1448, #1451).
+- An address book the server can't store is an error for the app instead of a success. Two apps that change the same personal address book at once both keep their changes (#1436, #1447).
+- A full disk no longer empties the settings file `.env` and the keys in it (#1451).
+- Own dashboards, badge texts and device access policies are no longer overwritten after they couldn't be loaded. New recovery codes stay on the page, and chat drafts, files and replies stay when a message has to be sent again (#1447, #1452).
+- A new logo no longer deletes one that a saved branding profile still uses, and the list of who turned notification mails off is never lost (#1451).
+- A short database failure no longer replaces the MeshCentral groups. A damaged MeshAgent key file is left alone, and the log says what to do (#1425).
+
+**Done twice or not at all**
+
+- A double click on **Run now** starts a fleet task once. A command that the console answered with an error is no longer run on the device (#1446).
+- **Windows:** one key in the installer's menu could start its entry twice, the database migration among them (#1448).
+- An alert starts its workflow also when the database failed for a moment, and acknowledging it sends its event once (#1442).
+
+**Devices and people**
+
+- Numbers in fields follow your number format, and a limit under 1 Mbit or 1 GB is kept. A list that can't be loaded says so instead of looking empty (#1437).
+- Assigning devices to an organization works for all of them or for none (#1436).
+- MeshCentral agents: several commands run side by side, a device can be woken by the addresses its agent reports, and a key or mouse button is let go when the viewer loses the focus (#1441).
+- Sending a command says that the server can't be reached when that is the reason, instead of "Unknown device" (#1442).
+
+**Audit log**
+
+- The check no longer reports a change when the database fails or old entries are being deleted. An export that breaks off fails instead of looking complete. The search finds names with capital umlauts on SQLite (#1442).
+
+**Server, relay and clusters**
+
+- Importing a new Companion release needs little memory. Before, it took over 1 GB, and a small server could restart every one to two minutes after each new release (#1463).
+- **VM image:** the menu on the VM's own screen (network, time zone, new password) opens (#1435).
+- `neodesk` commands with two or more arguments work again, `neodesk-server check` passes with HTTPS on your own domain, and commands on the server say which database they use when `DB_TYPE` and `DATABASE_URL` disagree (#1439).
+- The connection mode saved with a hand-written systemd unit takes effect at the next restart, or the page says what is missing. IPv6 addresses are shown and announced correctly (#1445).
+- One unblock is enough for a network that was blocked twice, and an entry taken out of the blocklist file is gone after a reload (#1444).
+- Clusters: a device that reconnected to another server stays online, and two servers that add a relay or a rule at once both keep theirs. Tested with Redis and PostgreSQL, not with a session over two servers (#1444).
+- `neodesk-server migrate` works with a `#`, `?` or `%` in the path (#1451).
+
+**Adding computers**
+
+- The one-line install for Linux installs NeoDesk Companion with its libraries and its service, and the computer joins. Before, it stopped with "neodesk: not found" on a computer that never had NeoDesk (#1477). It also changed the owner of system folders; now it leaves them as they are and puts right what it changed before.
+
+---
+
 ## [4.3.4] — 2026-12-26
 
 ### Added
@@ -34,7 +103,6 @@
 - Tags from an address book follow the rights of the account, and a removed device comes back with the tags it had.
 - Updates from the console finish on servers where the first start of the new version is slow, and go on when the browser is closed (#1415).
 - **Docker with PostgreSQL:** `neodesk-docker.sh reset-password` sets the password in the database the server uses. Before, it could put it into an unused SQLite file, and signing in with it failed (#1430).
-- **VM image:** the menu on the VM's own screen (network, time zone, new password) shows again. Before, Enter opened it without anything to see (#1427).
 - Off-site backups work with `pool_max_conns` in the database address (#1422).
 - Compliance: a device that only reported its software no longer shows a perfect score. The page says that there was no scan yet. Devices that have such a score already get the right one with the next daily scan (#1418).
 - When a session with a MeshCentral agent can't be recorded, the viewer, the log and the audit entry say so. The session goes on (#1418).
