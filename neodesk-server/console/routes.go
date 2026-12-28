@@ -39,6 +39,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/languages"
 	mailintakeroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/mailintake"
 	maintenanceroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/maintenance"
+	ticketsyncroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/ticketsync"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/meshcentral"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/ndapi"
 	neopbxroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/neopbx"
@@ -195,6 +196,7 @@ func registerRoutes(d *kit.Deps, backups *backup.Service) {
 	dashboardroutes.Register(d)               // the overview's boards: each account's own and the shared ones
 	integrationroutes.Register(d)             // webhooks, notification channels and their delivery log
 	mailintakeroutes.Register(d)              // the mailboxes that open tickets from mails
+	ticketsyncroutes.Register(d)              // two-way ticket sync with external ticket systems (e.g. Zammad)
 	wazuhroutes.Register(d)                   // the connections to Wazuh servers, their test and setup
 	neopbxroutes.Register(d)                  // the link to a NeoPBX phone system: lookup, click to call, incoming calls
 	devicelogin.Register(d)                   // NeoDesk Desktop's sign-in through the console (Allow page)

@@ -78,6 +78,8 @@ const (
 	sourceDevice = "device"
 	// sourceMail: a mail to a mailbox of the mail intake
 	sourceMail = "mail"
+	// sourceSync: an external ticket system synced via console/ticketsync
+	sourceSync = "sync"
 )
 
 // id is the ticket's id as a statement parameter.
@@ -267,6 +269,12 @@ func createTicket(ctx context.Context, db *store.DB, data newTicket) (jsbind.Cel
 			data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
 			jsbind.String(sourceMail), data.Reporter.Or(jsbind.Null), data.RequesterEmail.Or(jsbind.Null))
 	}
+	if data.Source == sourceSync {
+		return insertRow(ctx, db, "create ticket",
+			"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at, source, reporter, requester_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
+			jsbind.String(sourceSync), data.Reporter.Or(jsbind.Null), data.RequesterEmail.Or(jsbind.Null))
+	}
 	return insertRow(ctx, db, "create ticket",
 		"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 		data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt)
@@ -420,7 +428,7 @@ func addComment(ctx context.Context, db *store.DB, ticketID jsbind.Value, author
 	}
 	insert := "INSERT INTO ticket_comments (ticket_id, author, body, is_internal) VALUES (?, ?, ?, ?)"
 	values := []jsbind.Value{ticketID, jsbind.String(author), jsbind.String(body), flag}
-	if from == sourceDevice || from == sourceMail {
+	if from == sourceDevice || from == sourceMail || from == sourceSync {
 		insert = "INSERT INTO ticket_comments (ticket_id, author, body, is_internal, from_kind) VALUES (?, ?, ?, ?, ?)"
 		values = append(values, jsbind.String(from))
 	}

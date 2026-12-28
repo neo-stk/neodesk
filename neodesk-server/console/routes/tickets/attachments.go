@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
@@ -168,6 +169,12 @@ func (h *handlers) attach(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.log.Info("Attachment " + name + " uploaded to ticket #" + number(t.ID))
+	h.emit(r, integrations.TicketChanged, t.id(), originConsole, map[string]any{
+		"changed": []string{"attachments"},
+		"attachment": map[string]any{
+			"id": number(id), "filename": name, "mimetype": mimetype.Str(), "size_bytes": len(file), "uploaded_by": kit.User(r).Username,
+		},
+	})
 	kit.JSON(w, r, http.StatusCreated, attached{Success: true, Attachment: attachedDetail{ID: id, Filename: name, SizeBytes: len(file)}})
 }
 

@@ -568,4 +568,12 @@ var auditRows = []def{
 	row(757, "device_service_key_withdrawn", Device, 5, tDeviceChange, "Approval of a Mac's background service taken back").bothFeeds(),
 	row(758, "audit_records_missing", Device, 7, tAuditCheck, "Audit records of a device refused for their size and lost").serverEvents(),
 	row(759, "strategy_unassigned", Device, 3, tNone, "Strategy removed from a device, account or device group"),
+	row(760, "ticket_sync_changed", Admin, 5, tConfig, "Ticket sync connection changed"),
+	row(761, "ticket_sync_created", Admin, 5, tConfig, "Ticket sync connection created"),
+	row(762, "ticket_sync_deleted", Admin, 3, tNone, "Ticket sync connection deleted"),
+	row(763, "ticket_sync_disabled", Admin, 3, tNone, "Ticket sync connection switched off"),
+	row(764, "ticket_sync_enabled", Admin, 3, tNone, "Ticket sync connection switched on"),
+	row(765, "ticket_sync_run", Admin, 3, tNone, "Ticket sync run requested"),
+	row(766, "ticket_sync_secret_rotated", Admin, 7, tConfig, "Ticket sync webhook secret rotated"),
+	row(767, "ticket_sync_tested", Admin, 3, tNone, "Ticket sync connection tested"),
 }

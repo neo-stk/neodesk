@@ -5,6 +5,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mailintake"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
 	"net/http"
 
@@ -264,6 +265,9 @@ type Deps struct {
 	// MailIntake reads mailboxes into tickets and mails the people who
 	// wrote in (package mailintake); nil for a console without it.
 	MailIntake *mailintake.Service
+	// TicketSync synchronizes NeoDesk tickets with external ticket systems
+	// (package ticketsync); nil for a console without it.
+	TicketSync *ticketsync.Service
 	// Wazuh keeps the connections to Wazuh servers and makes their
 	// clients (package wazuh); nil for a console without it.
 	Wazuh *wazuh.Service

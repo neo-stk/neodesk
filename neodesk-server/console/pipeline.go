@@ -224,6 +224,12 @@ func (s *Server) csrfGate(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// Incoming ticket sync webhooks are authenticated by HMAC signature
+		// over the raw body, not by a browser session cookie.
+		if r.Method == http.MethodPost && strings.HasPrefix(httpx.LowerASCII(r.URL.Path), "/api/integrations/ticket-sync/webhook/") && !s.cookieAuth(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if admintoken.FromRequest(r) != nil {
 			next.ServeHTTP(w, r)
 			return

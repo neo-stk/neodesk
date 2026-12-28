@@ -656,3 +656,11 @@
 757	audit_action	device_service_key_withdrawn
 758	audit_action	audit_records_missing
 759	audit_action	strategy_unassigned
+760	audit_action	ticket_sync_changed
+761	audit_action	ticket_sync_created
+762	audit_action	ticket_sync_deleted
+763	audit_action	ticket_sync_disabled
+764	audit_action	ticket_sync_enabled
+765	audit_action	ticket_sync_run
+766	audit_action	ticket_sync_secret_rotated
+767	audit_action	ticket_sync_tested

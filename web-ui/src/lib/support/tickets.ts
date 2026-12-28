@@ -89,7 +89,7 @@ export function byComputer(author: string): boolean {
  * computer wrote.
  */
 export function ownComment(c: Pick<TicketComment, 'from' | 'author'>, me: string): boolean {
-	return !!me && c.from !== 'device' && !byComputer(c.author) && c.author === me;
+	return !!me && c.from !== 'device' && c.from !== 'sync' && !byComputer(c.author) && c.author === me;
 }
 
 /**
