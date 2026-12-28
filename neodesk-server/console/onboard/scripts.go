@@ -7,15 +7,15 @@ import "strings"
 // shell reads as code) and code a normalized code, so both go into single
 // quotes as they are. app is normalized to "desktop" or "companion".
 
-// InstallScript installs NeoDesk Companion (falling back to Desktop) for an
-// invite on Linux or macOS and joins the server with --join <link>.
+// InstallScript installs NeoDesk for an invite and joins the server with
+// --join <link>: on Linux NeoDesk Desktop from its package, on macOS NeoDesk
+// Companion (falling back to Desktop).
 func InstallScript(base, code string) string {
 	return InstallScriptForApp(base, code, "")
 }
 
-// InstallScriptForApp installs the client package for an invite on Linux or
-// macOS. When app is "desktop", it requests NeoDesk Desktop directly;
-// otherwise it prefers NeoDesk Companion and falls back to Desktop.
+// InstallScriptForApp is InstallScript for an app: "desktop" installs NeoDesk
+// Desktop on macOS too.
 func InstallScriptForApp(base, code, app string) string {
 	scriptApp := "companion"
 	appQuery := ""
@@ -198,156 +198,43 @@ apt_lists() {
 # only the update names them
 apt_problems() { grep "^[EW]:" "$dir/update" | tail -n 3; }
 
-# The Companion is an archive with the files of its Debian package, so the
-# script does what the package does beside them. First the libraries: only
-# those the system lacks, by its package manager.
-companion_libraries() {
-	if command -v apt-get >/dev/null 2>&1; then
-		manager=apt-get
-		apt_lists
-		cat "$dir/update"
-		# The Depends and Recommends of the package
-		satisfy() {
-			DEBIAN_FRONTEND=noninteractive apt-get satisfy -y --no-install-recommends $apt_wait "$1"
-		}
-		satisfy "libgtk-3-0t64 | libgtk-3-0, libxcb-randr0, libxcb-shape0, libxcb-shm0, libxcb-xfixes0, libxdo3 | libxdo4, libxfixes3, libxtst6, libasound2t64 | libasound2, libpulse0, libsystemd0, libva2, libva-drm2, libva-x11-2, libgstreamer-plugins-base1.0-0, gstreamer1.0-pipewire, libxkbcommon-x11-0" || {
-			apt_problems
-			return 1
-		}
-		satisfy "libayatana-appindicator3-1, libdrm2, libegl1, libgles2" || true
-		return 0
-	fi
-	if command -v dnf >/dev/null 2>&1; then
-		manager=dnf
-	elif command -v yum >/dev/null 2>&1; then
-		manager=yum
-	elif command -v zypper >/dev/null 2>&1; then
-		manager=zypper
-	else
-		return 0
-	fi
-	# An rpm package provides its libraries by their file names, which are
-	# the same on every system; the packages' names are not.
-	lacks() { ! rpm -q --whatprovides "$1" >/dev/null 2>&1; }
-	rpm_install() {
-		if [ "$manager" = "zypper" ]; then
-			ZYPP_LOCK_TIMEOUT=300 zypper --non-interactive install --no-recommends "$@"
-		else
-			"$manager" install -y --setopt=install_weak_deps=False "$@"
-		fi
-	}
-	set --
-	for lib in libgtk-3.so.0 libxcb-randr.so.0 libxcb-shm.so.0 libXfixes.so.3 libXtst.so.6 libasound.so.2 libpulse-simple.so.0 \
-		libva.so.2 libva-drm.so.2 libva-x11.so.2 libgstapp-1.0.so.0 libgstvideo-1.0.so.0 libgstallocators-1.0.so.0 libxkbcommon-x11.so.0; do
-		if lacks "$lib()(64bit)"; then set -- "$@" "$lib()(64bit)"; fi
-	done
-	if [ $# -gt 0 ]; then
-		# zypper also ends with a code when it only recommends a restart
-		rpm_install "$@" || true
-		for lib in "$@"; do
-			if lacks "$lib"; then return 1; fi
-		done
-	fi
-	# Not every system has these: input on X11, the tray icon, the picture on Wayland
-	for lib in "libxdo.so.3()(64bit)" "libxdo.so.4()(64bit)" "libayatana-appindicator3.so.1()(64bit)" "libdrm.so.2()(64bit)" \
-		"libEGL.so.1()(64bit)" "libGLESv2.so.2()(64bit)" "gstreamer1(element-pipewiresrc)()(64bit)"; do
-		if lacks "$lib"; then rpm_install "$lib" || true; fi
-	done
-}
-
-if [ "$APP" != "desktop" ] && curl -fsSL -o "$dir/package.tar.gz" "$BASE/api/onboard/public/$CODE/download?os=linux&arch=$arch&format=tar.gz"; then
-	root="$dir/extract/root"
-	if mkdir -p "$dir/extract" >/dev/null 2>&1 && tar --no-same-owner -xzf "$dir/package.tar.gz" -C "$dir/extract" >/dev/null 2>&1 && [ -d "$root/usr" ]; then
-		# NeoDesk that came another way stays as it is and joins: its package
-		# manager goes on updating it. Headless is a program in /usr/bin.
-		# Desktop's packages own the program the link there points to.
-		here=""
-		if [ -f /usr/bin/neodesk ] && [ ! -L /usr/bin/neodesk ]; then
-			here="NeoDesk Headless"
-			program=/usr/bin/neodesk
-		elif dpkg-query -S /usr/share/neodesk/neodesk >/dev/null 2>&1 || rpm -qf /usr/share/neodesk/neodesk >/dev/null 2>&1 ||
-			pacman -Qo /usr/share/neodesk/neodesk >/dev/null 2>&1; then
-			here="NeoDesk Desktop"
-			program=/usr/share/neodesk/neodesk
-		fi
-		if [ -n "$here" ]; then
-			echo "$here is already installed on this computer. It stays, and NeoDesk Companion is not installed."
-			echo "Joining $BASE..."
-			"$program" --join "$BASE/join/$CODE" </dev/null
-			exit 0
-		fi
-
-		# The archive's folders have to be folders here too
-		other=$(find $folders -maxdepth 0 ! -type d 2>/dev/null | tr '\n' ' ')
-		if [ -n "$other" ]; then
-			echo "NeoDesk Companion was not installed: on this computer this is not a folder: ${other% }" >&2
-			exit 1
-		fi
-
-		echo "Installing the libraries NeoDesk Companion needs..."
-		manager=""
-		problem=""
-		if companion_libraries >"$dir/log" 2>&1 </dev/null; then
-			lacking=$(ldd "$root/usr/share/neodesk/neodesk" "$root"/usr/share/neodesk/lib/*.so 2>/dev/null | sed -n 's/^[[:space:]]*\([^ ]*\) => not found.*/\1/p' | sort -u | tr '\n' ' ')
-			if [ -n "$lacking" ] && [ -n "$manager" ]; then
-				problem="$manager has no package for ${lacking% }"
-			elif [ -n "$lacking" ]; then
-				problem="there is no apt-get, dnf, yum or zypper to install the libraries it needs: ${lacking% }"
-			fi
-		else
-			tail -n 5 "$dir/log" >&2
-			problem="$manager could not install the libraries it needs"
-		fi
-		if [ -n "$problem" ]; then
-			echo "NeoDesk Companion was not installed: $problem." >&2
-			exit 1
-		fi
-
-		echo "Installing NeoDesk Companion..."
-		umask 022
-		systemd=""
-		if [ -d /run/systemd/system ]; then
-			systemd=1
-			systemctl stop neodesk.service >/dev/null 2>&1 || true
-		fi
-		# The program may run: new files instead of writing into the old ones
-		rm -rf $own $files
-		cp -RP "$root/usr/." /usr/
-		ln -sf /usr/share/neodesk/neodesk /usr/bin/neodesk
-		if [ -n "$systemd" ]; then
-			rm -f /etc/systemd/system/neodesk.service
-			mkdir -p /usr/lib/systemd/system
-			cp /usr/share/neodesk/files/systemd/neodesk.service /usr/lib/systemd/system/neodesk.service
-			systemctl daemon-reload || true
-			systemctl enable --quiet --now neodesk.service </dev/null || true
-		else
-			echo "This system does not run systemd, so nothing starts NeoDesk Companion's service here (neodesk --service, as root). Until something does, this computer is not online." >&2
-		fi
-		for refresh in update-desktop-database fc-cache "gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor"; do
-			$refresh >/dev/null 2>&1 || true
-		done
-		echo "Joining $BASE..."
-		joined=0
-		/usr/bin/neodesk --join "$BASE/join/$CODE" </dev/null || joined=$?
-		if [ -n "$systemd" ] && ! systemctl is-active --quiet neodesk.service; then
-			echo "NeoDesk Companion's service does not run, so this computer is not online. The reason is in: journalctl -u neodesk" >&2
-		fi
-		exit "$joined"
-	fi
+# NeoDesk Headless is a program in /usr/bin. It stays as it is and joins: its
+# package manager goes on updating it.
+if [ -f /usr/bin/neodesk ] && [ ! -L /usr/bin/neodesk ]; then
+	echo "NeoDesk Headless is already installed on this computer. It stays, and NeoDesk Desktop is not installed."
+	echo "Joining $BASE..."
+	/usr/bin/neodesk --join "$BASE/join/$CODE" </dev/null
+	exit 0
 fi
 
 if command -v apt-get >/dev/null 2>&1; then
 	format=deb
-elif command -v dnf >/dev/null 2>&1 || command -v zypper >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then
+elif command -v zypper >/dev/null 2>&1 && { grep -qi "^ID.*suse" /etc/os-release 2>/dev/null || ! command -v dnf >/dev/null 2>&1; }; then
+	# openSUSE has a package of its own: its libraries have other names
+	format=suse.rpm
+elif command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then
 	format=rpm
+elif [ -x /usr/share/neodesk/neodesk ]; then
+	echo "NeoDesk is already installed on this computer. It stays as it is: there is no NeoDesk package for this system to update it with."
+	echo "Joining $BASE..."
+	/usr/share/neodesk/neodesk --join "$BASE/join/$CODE" </dev/null
+	exit 0
 else
-	echo "This system has no apt-get, dnf, zypper or yum to install NeoDesk with." >&2
+	echo "NeoDesk was not installed: this needs apt-get, dnf, yum or zypper, and this system has none of them." >&2
 	exit 1
 fi
 
 package="$dir/neodesk.$format"
 echo "Downloading NeoDesk..."
 curl -fsSL -o "$package" "$BASE/api/onboard/public/$CODE/download?os=linux&arch=$arch&format=$format$APP_QUERY"
+
+# owned: the package manager has NeoDesk's files, by name. The line used to
+# unpack an archive here, whose files no package owns.
+owned() { dpkg-query -L neodesk 2>/dev/null || rpm -ql neodesk 2>/dev/null; }
+unpacked=""
+if [ -e /usr/share/neodesk/neodesk ] && ! owned | grep -qx /usr/share/neodesk/neodesk; then
+	unpacked=1
+fi
 
 echo "Installing NeoDesk..."
 # The offered package is installed whatever version is there: the builds
@@ -362,31 +249,37 @@ case "$format" in
 			exit "$code"
 		}
 		;;
+	suse.rpm) zypper --non-interactive install --allow-unsigned-rpm --oldpackage --force "$package" </dev/null ;;
 	rpm)
 		want=$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}' "$package")
 		name=$(rpm -qp --qf '%{NAME}' "$package")
 		installed() { rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' "$name" 2>/dev/null || true; }
-		if command -v zypper >/dev/null 2>&1 && ! command -v dnf >/dev/null 2>&1; then
-			zypper --non-interactive install --allow-unsigned-rpm --oldpackage --force "$package"
+		tool=yum
+		if command -v dnf >/dev/null 2>&1; then
+			tool=dnf
+		fi
+		if [ "$(installed)" = "$want" ]; then
+			"$tool" reinstall -y "$package" </dev/null
 		else
-			tool=yum
-			if command -v dnf >/dev/null 2>&1; then
-				tool=dnf
-			fi
-			if [ "$(installed)" = "$want" ]; then
-				"$tool" reinstall -y "$package"
-			else
-				"$tool" install -y "$package"
-				if [ "$(installed)" != "$want" ]; then
-					"$tool" downgrade -y "$package"
-				fi
+			"$tool" install -y "$package" </dev/null
+			if [ "$(installed)" != "$want" ]; then
+				"$tool" downgrade -y "$package" </dev/null
 			fi
 		fi
 		;;
 esac
 
+if [ -n "$unpacked" ]; then
+	# What the package doesn't have goes, and the service starts anew: the
+	# old program may still run
+	if owned >"$dir/owned" && [ -s "$dir/owned" ]; then
+		find /usr/share/neodesk /usr/lib/neodesk ! -type d 2>/dev/null | grep -vxFf "$dir/owned" | while read -r old; do rm -f "$old"; done
+	fi
+	systemctl restart neodesk.service >/dev/null 2>&1 || true
+fi
+
 echo "Joining $BASE..."
-neodesk --join "$BASE/join/$CODE"
+neodesk --join "$BASE/join/$CODE" </dev/null
 `
 
 const windowsInstallScript = `$ErrorActionPreference = 'Stop'

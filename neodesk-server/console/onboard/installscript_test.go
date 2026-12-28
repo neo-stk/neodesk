@@ -352,58 +352,44 @@ func TestTheRunScriptStartsEitherPackage(t *testing.T) {
 	}
 }
 
-// companionSystem is a Linux computer in a folder for the Companion part of
-// the script: /usr, /etc and /run lie below root, the package manager and
-// the system's other commands are stand-ins that write their calls to log.
-type companionSystem struct {
+// linuxSystem is a Linux computer in a folder: /usr, /etc and /run lie below
+// root, the package manager and the system's other commands are stand-ins
+// that write their calls to log.
+type linuxSystem struct {
 	t    *testing.T
 	root string
 	bin  string
 	log  string
 	// env goes to the stand-ins: JOIN is the exit code of the join, REFUSE
-	// makes the package manager fail, DEAD the service
+	// makes the package manager fail
 	env []string
-	// app is the app the script is asked for, "" for the Companion
+	// app is the app the script is asked for
 	app string
 }
 
-// newCompanionSystem is a new computer with systemd and the package manager
-// manager ("" for one the script doesn't know), and a server that offers
-// the Companion's archive as it is released: the program without a link in
-// /usr/bin, and the service file beside the program.
-func newCompanionSystem(t *testing.T, manager string) *companionSystem {
+// The file of a package, beside the program: package managers list both.
+const packageFile = "usr/share/neodesk/lib/libapp.so"
+
+// newLinuxSystem is a computer with systemd and the package manager manager
+// ("" for one the script doesn't know), which installs the program.
+func newLinuxSystem(t *testing.T, manager string) *linuxSystem {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("needs a POSIX shell")
 	}
 	dir := t.TempDir()
-	c := &companionSystem{t: t, root: filepath.Join(dir, "system"), bin: filepath.Join(dir, "bin"), log: filepath.Join(dir, "log")}
-	for _, tool := range []string{"mktemp", "chmod", "rm", "mkdir", "tar", "gzip", "cp", "ln", "find", "sed", "sort", "tr", "tail", "xargs", "cat", "grep"} {
+	c := &linuxSystem{t: t, root: filepath.Join(dir, "system"), bin: filepath.Join(dir, "bin"), log: filepath.Join(dir, "log")}
+	for _, d := range []string{c.bin, filepath.Join(c.root, "usr/bin"), filepath.Join(c.root, "usr/lib")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tool := range []string{"mktemp", "chmod", "rm", "mkdir", "find", "tail", "cat", "grep", "ln"} {
 		path, err := exec.LookPath(tool)
 		if err != nil {
 			t.Skip("no " + tool)
 		}
-		if err := os.MkdirAll(c.bin, 0o755); err != nil {
-			t.Fatal(err)
-		}
 		if err := os.Symlink(path, filepath.Join(c.bin, tool)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	pkg := filepath.Join(dir, "pkg")
-	c.write(filepath.Join(pkg, "root/usr/share/neodesk/neodesk"), companionProgram, 0o755)
-	c.write(filepath.Join(pkg, "root/usr/share/neodesk/lib/libapp.so"), "library", 0o644)
-	c.write(filepath.Join(pkg, "root/usr/share/neodesk/files/systemd/neodesk.service"), "[Service]\n", 0o644)
-	c.write(filepath.Join(pkg, "root/usr/share/applications/neodesk.desktop"), "[Desktop Entry]\n", 0o644)
-	if err := os.MkdirAll(filepath.Join(pkg, "root/usr/bin"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	archive := filepath.Join(dir, "companion.tar.gz")
-	if out, err := exec.Command("tar", "-czf", archive, "-C", pkg, "root").CombinedOutput(); err != nil {
-		t.Fatalf("tar: %v %s", err, out)
-	}
-	for _, d := range []string{"usr/bin", "usr/share", "usr/lib/systemd/system", "etc/systemd/system", "run/systemd/system"} {
-		if err := os.MkdirAll(filepath.Join(c.root, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -411,32 +397,46 @@ func newCompanionSystem(t *testing.T, manager string) *companionSystem {
 	c.stub("uname", `if [ "${1:-}" = -s ]; then echo Linux; else echo aarch64; fi`)
 	c.stub("curl", `for url in "$@"; do :; done
 echo "curl $url" >> "$LOG"
-while [ $# -gt 1 ]; do [ "$1" = -o ] && cp '`+archive+`' "$2"; shift; done`)
-	c.stub("systemctl", `echo "systemctl $*" >> "$LOG"
-[ "$1" != is-active ] || [ -z "${DEAD:-}" ]`)
+while [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done`)
+	c.stub("systemctl", `echo "systemctl $*" >> "$LOG"`)
 	c.stub("chown", `echo "chown $*" >> "$LOG"`)
-	// Until the package manager ran, the program lacks GTK
-	c.stub("ldd", `[ -e "$ROOT/libraries" ] || printf '\tlibgtk-3.so.0 => not found\n\tlibc.so.6 => /lib/libc.so.6 (0x0)\n'`)
-	// The package managers read stdin, where the rest of the script waits
-	install := `echo "$(basename "$0") $*" >> "$LOG"
-cat > /dev/null
-if [ -n "${REFUSE:-}" ]; then echo "the mirror does not answer" >&2; exit 100; fi
-: > "$ROOT/libraries"`
-	if path, err := exec.LookPath("basename"); err == nil {
-		_ = os.Symlink(path, filepath.Join(c.bin, "basename"))
-	}
+	c.stub("neodesk", `echo "neodesk $*" >> "$LOG"`)
 	if manager != "" {
-		c.stub(manager, install)
-	}
-	if manager != "" && manager != "apt-get" {
-		c.stub("rpm", `[ "$1" = -q ] && [ -e "$ROOT/libraries" ]`)
+		c.manager(manager)
 	}
 	return c
 }
 
-const companionProgram = "#!/bin/sh\necho \"neodesk $*\" >> \"$LOG\"\nexit \"${JOIN:-0}\"\n"
+// manager adds a package manager. It reads stdin, where the rest of the
+// script waits, and lists the package's files once it is installed.
+func (c *linuxSystem) manager(name string) {
+	c.stub(name, `echo "`+name+` $1 $2" >> "$LOG"
+cat > /dev/null
+[ "$1" != update ] || exit 0
+if [ -n "${REFUSE:-}" ]; then echo "the mirror does not answer" >&2; exit 100; fi
+mkdir -p "$ROOT/usr/share/neodesk/lib"
+echo new > "$ROOT/`+packageFile+`"
+echo new > "$ROOT/usr/share/neodesk/neodesk"
+: > "$ROOT/package"`)
+	files := `[ -e "$ROOT/package" ] || exit 1
+echo "$ROOT/usr/share/neodesk"
+echo "$ROOT/usr/share/neodesk/neodesk"
+echo "$ROOT/` + packageFile + `"`
+	if name == "apt-get" {
+		c.stub("dpkg-query", files)
+		return
+	}
+	c.stub("rpm", `case "$1" in
+-ql) ;;
+-qp) printf 'neodesk'; exit 0 ;;
+*) [ -e "$ROOT/package" ] && printf 'neodesk'; exit 0 ;;
+esac
+`+files)
+}
 
-func (c *companionSystem) write(path, text string, mode os.FileMode) {
+const neodeskProgram = "#!/bin/sh\necho \"neodesk $*\" >> \"$LOG\"\nexit \"${JOIN:-0}\"\n"
+
+func (c *linuxSystem) write(path, text string, mode os.FileMode) {
 	c.t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		c.t.Fatal(err)
@@ -446,24 +446,23 @@ func (c *companionSystem) write(path, text string, mode os.FileMode) {
 	}
 }
 
-func (c *companionSystem) stub(name, body string) {
+func (c *linuxSystem) stub(name, body string) {
 	c.write(filepath.Join(c.bin, name), "#!/bin/sh\n"+body+"\n", 0o755)
 }
 
-func (c *companionSystem) path(name string) string { return filepath.Join(c.root, name) }
+func (c *linuxSystem) path(name string) string { return filepath.Join(c.root, name) }
 
-func (c *companionSystem) has(name string) bool {
+func (c *linuxSystem) has(name string) bool {
 	_, err := os.Lstat(c.path(name))
 	return err == nil
 }
 
-// systemPath finds the system's folders in the script, not those of the
-// unpacked archive ("$root/usr").
+// systemPath finds the system's folders in the script.
 var systemPath = regexp.MustCompile(`(^|[^\w/])(/(?:usr|etc|run)\b)`)
 
 // run runs the script the way the line in the console does, from stdin, and
 // returns its output, the calls of this run and its exit code.
-func (c *companionSystem) run() (out, log string, code int) {
+func (c *linuxSystem) run() (out, log string, code int) {
 	c.t.Helper()
 	sh, err := exec.LookPath("sh")
 	if err != nil {
@@ -483,49 +482,57 @@ func (c *companionSystem) run() (out, log string, code int) {
 	return string(b), string(calls), cmd.ProcessState.ExitCode()
 }
 
-const companionJoin = "neodesk --join https://desk.example.com/join/ABCD2345"
+const lineJoin = "neodesk --join https://desk.example.com/join/ABCD2345"
 
-// TestTheInviteInstallsTheCompanionOnANewComputer: the archive has neither
-// the command nor the service in place and names no libraries, so the
-// script sees to all three before the computer joins (#1477).
-func TestTheInviteInstallsTheCompanionOnANewComputer(t *testing.T) {
-	for _, manager := range []string{"apt-get", "dnf", "yum", "zypper"} {
-		t.Run(manager, func(t *testing.T) {
-			c := newCompanionSystem(t, manager)
-			out, log, code := c.run()
-			if code != 0 {
-				t.Fatalf("exit code %d\n%s", code, out)
-			}
-			if to, _ := os.Readlink(c.path("usr/bin/neodesk")); to != c.path("usr/share/neodesk/neodesk") {
-				t.Errorf("/usr/bin/neodesk points to %q", to)
-			}
-			if !c.has("usr/lib/systemd/system/neodesk.service") || !c.has("usr/share/applications/neodesk.desktop") {
-				t.Error("the service file or the menu entry is missing")
-			}
-			for _, want := range []string{
-				"/api/onboard/public/ABCD2345/download?os=linux&arch=arm64&format=tar.gz",
-				"libgtk-3",
-				"systemctl enable --quiet --now neodesk.service",
-				companionJoin,
-			} {
-				if !strings.Contains(log, want) {
-					t.Errorf("missing %q in:\n%s", want, log)
+// TestTheInviteInstallsDesktopFromItsPackage: with and without ?app=desktop
+// the line takes the system's package of NeoDesk Desktop. openSUSE has its
+// own, also where dnf is there beside zypper.
+func TestTheInviteInstallsDesktopFromItsPackage(t *testing.T) {
+	for _, app := range []string{"", "desktop"} {
+		for name, c := range map[string]struct {
+			managers []string
+			release  string
+			format   string
+			then     string
+		}{
+			"Debian":            {[]string{"apt-get"}, "ID=debian\n", "deb", "apt-get install"},
+			"Fedora":            {[]string{"dnf"}, "ID=fedora\n", "rpm", "dnf install"},
+			"an old RHEL":       {[]string{"yum"}, "ID=\"rhel\"\nID_LIKE=\"fedora\"\n", "rpm", "yum install"},
+			"Fedora and zypper": {[]string{"dnf", "zypper"}, "ID=fedora\n", "rpm", "dnf install"},
+			"openSUSE":          {[]string{"zypper"}, "ID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\n", "suse.rpm", "zypper --non-interactive install"},
+			"openSUSE and dnf":  {[]string{"dnf", "zypper"}, "ID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\n", "suse.rpm", "zypper --non-interactive install"},
+		} {
+			t.Run(name+" "+app, func(t *testing.T) {
+				s := newLinuxSystem(t, "")
+				s.app = app
+				for _, m := range c.managers {
+					s.manager(m)
 				}
-			}
-			if strings.Contains(log, "format=deb") || strings.Contains(log, "format=rpm") {
-				t.Errorf("Desktop's package was fetched too:\n%s", log)
-			}
-		})
+				s.write(s.path("etc/os-release"), "NAME=x\n"+c.release, 0o644)
+				out, log, code := s.run()
+				if code != 0 || !strings.HasSuffix(log, lineJoin+"\n") {
+					t.Fatalf("exit code %d\n%s%s", code, out, log)
+				}
+				query := "download?os=linux&arch=arm64&format=" + c.format
+				if app != "" {
+					query += "&app=" + app
+				}
+				if !strings.Contains(log, query+"\n") || strings.Count(log, "curl ") != 1 || !strings.Contains(log, c.then) {
+					t.Errorf("want %q and %q in:\n%s", query, c.then, log)
+				}
+				if strings.Contains(log, "systemctl") {
+					t.Errorf("the service is the package's matter:\n%s", log)
+				}
+			})
+		}
 	}
 }
 
 // A new Debian or Ubuntu has no package lists and may be fetching them
-// itself: Desktop's line waits for that, fetches them and then installs
+// itself: the line waits for that, fetches them and then installs
 // (#1480). When the install fails, it says which source did not answer.
-func TestTheInviteInstallsDesktopWithoutPackageLists(t *testing.T) {
-	s := newCompanionSystem(t, "")
-	s.app = "desktop"
-	s.stub("neodesk", `echo "neodesk $*" >> "$LOG"`)
+func TestTheInviteInstallsWithoutPackageLists(t *testing.T) {
+	s := newLinuxSystem(t, "")
 	s.stub("sleep", `echo "sleep $*" >> "$LOG"`)
 	s.stub("apt-get", `echo "apt-get $1" >> "$LOG"
 cat > /dev/null
@@ -549,71 +556,84 @@ fi
 	}
 	s.env = nil
 	out, log, code := s.run()
-	if code != 0 || !strings.HasSuffix(log, "apt-get update\nsleep 5\napt-get update\napt-get install\n"+companionJoin+"\n") {
+	if code != 0 || !strings.HasSuffix(log, "apt-get update\nsleep 5\napt-get update\napt-get install\n"+lineJoin+"\n") {
 		t.Errorf("exit code %d\n%s%s", code, out, log)
 	}
 }
 
-// Without its libraries the Companion cannot start: the script says so and
-// leaves the system as it is.
-func TestTheInviteStopsWithoutTheCompanionsLibraries(t *testing.T) {
-	for name, c := range map[string]struct{ manager, says string }{
-		"the package manager fails":  {"apt-get", "NeoDesk Companion was not installed: apt-get could not install the libraries it needs."},
-		"rpm packages do not come":   {"dnf", "NeoDesk Companion was not installed: dnf could not install the libraries it needs."},
-		"no package manager it uses": {"", "NeoDesk Companion was not installed: there is no apt-get, dnf, yum or zypper to install the libraries it needs: libgtk-3.so.0."},
-	} {
-		t.Run(name, func(t *testing.T) {
-			s := newCompanionSystem(t, c.manager)
+// The line used to unpack an archive, whose files no package owns. The package
+// comes over them, what it doesn't have goes, and the service starts with
+// the new program. When the install fails, the old files stay.
+func TestTheInviteInstallsOverTheUnpackedFiles(t *testing.T) {
+	for _, manager := range []string{"apt-get", "dnf", "zypper"} {
+		t.Run(manager, func(t *testing.T) {
+			s := newLinuxSystem(t, manager)
+			old := []string{"usr/share/neodesk/neodesk", packageFile, "usr/share/neodesk/lib/libold.so", "usr/share/neodesk/an old file", "usr/lib/neodesk/libold.so.0"}
+			for _, name := range old {
+				s.write(s.path(name), "old", 0o755)
+			}
+			if err := os.Symlink(s.path("usr/share/neodesk/neodesk"), s.path("usr/bin/neodesk")); err != nil {
+				t.Fatal(err)
+			}
 			s.env = []string{"REFUSE=1"}
+			if out, log, code := s.run(); code == 0 || strings.Contains(log, "--join") {
+				t.Errorf("a failed install: exit code %d\n%s%s", code, out, log)
+			}
+			for _, name := range old {
+				if !s.has(name) {
+					t.Errorf("a failed install took %s", name)
+				}
+			}
+			s.env = nil
 			out, log, code := s.run()
-			if code != 1 || !strings.Contains(out, c.says) {
-				t.Errorf("exit code %d\n%s", code, out)
+			if code != 0 || !strings.HasSuffix(log, "systemctl restart neodesk.service\n"+lineJoin+"\n") {
+				t.Errorf("exit code %d\n%s%s", code, out, log)
 			}
-			if c.manager != "" && !strings.Contains(out, "the mirror does not answer") {
-				t.Errorf("the package manager's own words are missing:\n%s", out)
+			for i, name := range old {
+				if s.has(name) != (i < 2) {
+					t.Errorf("%s is there: %v", name, s.has(name))
+				}
 			}
-			if s.has("usr/share/neodesk") || s.has("usr/bin/neodesk") || strings.Contains(log, "--join") {
-				t.Errorf("something was installed or joined:\n%s", log)
+			// The package's own files are left alone from now on
+			if out, log, code := s.run(); code != 0 || strings.Contains(log, "systemctl") {
+				t.Errorf("the next run: exit code %d\n%s%s", code, out, log)
 			}
 		})
 	}
-	t.Run("a system that has them needs no package manager", func(t *testing.T) {
-		s := newCompanionSystem(t, "")
-		s.write(s.path("libraries"), "", 0o644)
-		if out, log, code := s.run(); code != 0 || !strings.Contains(log, companionJoin) {
-			t.Errorf("exit code %d\n%s%s", code, out, log)
-		}
-	})
 }
 
-// NeoDesk Desktop from its package and NeoDesk Headless are not
-// overwritten: the computer joins with the app it has. Desktop's packages
-// do not own /usr/bin/neodesk, their install scripts make that link.
+// NeoDesk Headless is not overwritten, whichever app the line asks for: the
+// computer joins with the app it has. So does one whose package manager the
+// line doesn't know.
 func TestTheInviteJoinsWithTheAppThatIsThere(t *testing.T) {
-	for name, c := range map[string]struct{ manager, asks, program, says string }{
-		"Desktop deb": {"apt-get", "dpkg-query", "usr/share/neodesk/neodesk", "NeoDesk Desktop is already installed"},
-		"Desktop rpm": {"dnf", "rpm", "usr/share/neodesk/neodesk", "NeoDesk Desktop is already installed"},
-		"Headless":    {"apt-get", "", "usr/bin/neodesk", "NeoDesk Headless is already installed"},
+	for name, c := range map[string]struct{ app, manager, program, says string }{
+		"Headless":                      {"", "apt-get", "usr/bin/neodesk", "NeoDesk Headless is already installed"},
+		"Headless, asked for Desktop":   {"desktop", "dnf", "usr/bin/neodesk", "NeoDesk Headless is already installed"},
+		"another system's own packages": {"", "", "usr/share/neodesk/neodesk", "NeoDesk is already installed"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := newCompanionSystem(t, c.manager)
-			program := companionProgram + "# the installed one\n"
-			s.write(s.path(c.program), program, 0o755)
-			if c.asks != "" {
-				if err := os.Symlink(s.path(c.program), s.path("usr/bin/neodesk")); err != nil {
-					t.Fatal(err)
-				}
-				s.stub(c.asks, `[ "$2" = "$ROOT/usr/share/neodesk/neodesk" ]`)
-			}
+			s := newLinuxSystem(t, c.manager)
+			s.app = c.app
+			s.write(s.path(c.program), neodeskProgram, 0o755)
 			s.env = []string{"JOIN=3"}
 			out, log, code := s.run()
-			if code != 3 || !strings.Contains(out, c.says) || !strings.HasSuffix(log, "format=tar.gz\n"+companionJoin+"\n") {
+			if code != 3 || !strings.Contains(out, c.says) || !strings.HasSuffix(log, lineJoin+"\n") || strings.Contains(log, "curl") {
 				t.Errorf("exit code %d\n%s%s", code, out, log)
 			}
-			if got, _ := os.ReadFile(s.path(c.program)); string(got) != program {
+			if got, _ := os.ReadFile(s.path(c.program)); string(got) != neodeskProgram {
 				t.Error("the installed program was overwritten")
 			}
 		})
+	}
+}
+
+// A system with none of the package managers gets nothing, and the line says
+// which ones it needs.
+func TestTheInviteStopsWithoutAPackageManager(t *testing.T) {
+	s := newLinuxSystem(t, "")
+	out, log, code := s.run()
+	if code != 1 || !strings.Contains(out, "NeoDesk was not installed: this needs apt-get, dnf, yum or zypper") || strings.Contains(log, "curl") || strings.Contains(log, "--join") {
+		t.Errorf("exit code %d\n%s%s", code, out, log)
 	}
 }
 
@@ -621,17 +641,15 @@ func TestTheInviteJoinsWithTheAppThatIsThere(t *testing.T) {
 // installed or joined, whichever app the script installs or finds.
 func TestTheInviteKeepsTheSystemsFoldersRoots(t *testing.T) {
 	for name, c := range map[string]struct{ app, program, then string }{
-		"Companion":     {"", "", "apt-get satisfy"},
-		"Desktop there": {"", "usr/share/neodesk/neodesk", companionJoin},
-		"Desktop":       {"desktop", "", "apt-get install"},
+		"no app":   {"", "", "apt-get install"},
+		"Desktop":  {"desktop", "", "apt-get install"},
+		"Headless": {"", "usr/bin/neodesk", lineJoin},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := newCompanionSystem(t, "apt-get")
+			s := newLinuxSystem(t, "apt-get")
 			s.app = c.app
-			s.stub("neodesk", `echo "neodesk $*" >> "$LOG"`)
 			if c.program != "" {
-				s.write(s.path(c.program), companionProgram, 0o755)
-				s.stub("dpkg-query", "")
+				s.write(s.path(c.program), neodeskProgram, 0o755)
 			}
 			s.write(s.path("usr/share/neodesk/a file"), "", 0o644)
 			if os.Getuid() == 0 {
@@ -655,113 +673,5 @@ func TestTheInviteKeepsTheSystemsFoldersRoots(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// The second run over the first updates the program and joins again. A
-// running program keeps its file; nothing of the old version stays.
-func TestTheInviteUpdatesTheCompanion(t *testing.T) {
-	s := newCompanionSystem(t, "apt-get")
-	if out, _, code := s.run(); code != 0 {
-		t.Fatalf("first run: exit code %d\n%s", code, out)
-	}
-	s.write(s.path("usr/share/neodesk/neodesk"), "old", 0o755)
-	s.write(s.path("usr/share/neodesk/lib/libold.so"), "old", 0o644)
-	if err := os.Link(s.path("usr/share/neodesk/neodesk"), s.path("running")); err != nil {
-		t.Fatal(err)
-	}
-	out, log, code := s.run()
-	if code != 0 || !strings.Contains(log, companionJoin) {
-		t.Fatalf("second run: exit code %d\n%s%s", code, out, log)
-	}
-	if got, _ := os.ReadFile(s.path("usr/share/neodesk/neodesk")); string(got) != companionProgram {
-		t.Errorf("the program is still %q", got)
-	}
-	if got, _ := os.ReadFile(s.path("running")); string(got) != "old" {
-		t.Error("the script wrote into the running program")
-	}
-	if s.has("usr/share/neodesk/lib/libold.so") {
-		t.Error("a file of the old version stayed")
-	}
-	if stop, start := strings.Index(log, "systemctl stop neodesk.service"), strings.Index(log, "--now neodesk.service"); stop < 0 || start < stop {
-		t.Errorf("the service was not stopped and started again:\n%s", log)
-	}
-}
-
-// The Companion's files are new ones: a link in the place of one goes, and the
-// file it points to stays as it is.
-func TestTheInvitePutsNewFilesInPlace(t *testing.T) {
-	s := newCompanionSystem(t, "apt-get")
-	s.write(s.path("other/file"), "other", 0o644)
-	entry := s.path("usr/share/applications/neodesk.desktop")
-	if err := os.MkdirAll(filepath.Dir(entry), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(s.path("other/file"), entry); err != nil {
-		t.Fatal(err)
-	}
-	// A link to a folder, where ln would put the command into the folder
-	if err := os.Symlink(s.path("other"), s.path("usr/bin/neodesk")); err != nil {
-		t.Fatal(err)
-	}
-	if out, _, code := s.run(); code != 0 {
-		t.Fatalf("exit code %d\n%s", code, out)
-	}
-	if got, _ := os.ReadFile(s.path("other/file")); string(got) != "other" {
-		t.Errorf("the file behind the link is now %q", got)
-	}
-	if info, err := os.Lstat(entry); err != nil || !info.Mode().IsRegular() {
-		t.Errorf("the menu entry is no file of its own: %v %v", info, err)
-	}
-	if to, _ := os.Readlink(s.path("usr/bin/neodesk")); to != s.path("usr/share/neodesk/neodesk") {
-		t.Errorf("/usr/bin/neodesk points to %q", to)
-	}
-}
-
-// Where one of the archive's folders is no folder, the script says so and
-// leaves the system as it is.
-func TestTheInviteStopsWhereAFolderIsNone(t *testing.T) {
-	s := newCompanionSystem(t, "apt-get")
-	s.write(s.path("usr/share/neodesk/neodesk"), "old", 0o755)
-	if err := os.MkdirAll(s.path("other"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(s.path("other"), s.path("usr/share/applications")); err != nil {
-		t.Fatal(err)
-	}
-	out, log, code := s.run()
-	if code != 1 || !strings.Contains(out, "not a folder: "+s.path("usr/share/applications")+"\n") {
-		t.Errorf("exit code %d\n%s", code, out)
-	}
-	if got, _ := os.ReadFile(s.path("usr/share/neodesk/neodesk")); string(got) != "old" || strings.Contains(log, "apt-get") {
-		t.Errorf("the system changed, the program is %q:\n%s", got, log)
-	}
-}
-
-// systemd calls a service started before its program runs, so the script
-// looks again after the join.
-func TestTheInviteSaysThatTheServiceDoesNotRun(t *testing.T) {
-	const says = "NeoDesk Companion's service does not run"
-	s := newCompanionSystem(t, "apt-get")
-	if out, _, code := s.run(); code != 0 || strings.Contains(out, says) {
-		t.Errorf("with a service that runs: exit code %d\n%s", code, out)
-	}
-	s.env = []string{"DEAD=1"}
-	if out, log, code := s.run(); code != 0 || !strings.Contains(out, says) || !strings.Contains(log, companionJoin) {
-		t.Errorf("with one that does not: exit code %d\n%s%s", code, out, log)
-	}
-}
-
-// Without systemd the computer still joins, and the script says that
-// nothing starts the Companion there.
-func TestTheInviteSaysThatThereIsNoSystemd(t *testing.T) {
-	s := newCompanionSystem(t, "apt-get")
-	if err := os.RemoveAll(s.path("run/systemd")); err != nil {
-		t.Fatal(err)
-	}
-	s.env = []string{"JOIN=3"}
-	out, log, code := s.run()
-	if code != 3 || !strings.Contains(out, "This system does not run systemd") || !strings.Contains(log, companionJoin) || strings.Contains(log, "systemctl") {
-		t.Errorf("exit code %d\n%s%s", code, out, log)
 	}
 }

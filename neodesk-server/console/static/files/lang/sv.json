@@ -6811,7 +6811,7 @@
       "open_app": "Öppna NeoDesk Companion",
       "open_in_companion": "Öppna i NeoDesk Companion",
       "other_systems": "Andra system",
-      "phone_lead_join": "{server} har bjudit in dig att lägga till en dator. NeoDesk Companion körs på Windows, Mac och Linux, inte på telefoner.",
+      "phone_lead_join": "{server} har bjudit in dig att lägga till en dator. NeoDesk körs på Windows, Mac och Linux, inte på telefoner.",
       "phone_lead_support": "NeoDesk Companion körs på Windows, Mac och Linux, inte på telefoner.",
       "phone_title_join": "Öppna den här länken på datorn du vill konfigurera",
       "phone_title_support": "Öppna den här länken på datorn du behöver hjälp med",

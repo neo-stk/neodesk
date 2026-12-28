@@ -37,8 +37,8 @@
    "body": {
     "kind": "bytes",
     "type": "text/x-shellscript",
-    "length": 11711,
-    "sha256": "d1c67662cc584126f7fd1043a0880c9c1c5f25ce9f76945485147a340be29365",
+    "length": 7323,
+    "sha256": "155b61de7879caf48655b07bb68b1e509bd67e8a0c4b8fb8d3e90c91fa1bee48",
     "head": "#!/bin/sh\n# Installs NeoDesk and joins it to <base> with an invite.\n# The script works as long as the invite does.\nset -eu\n\nBASE='<base>'\nCODE='{secret:invite_code}'\nAPP='companion'\nAPP_QUERY=''\n\nos_name=$(uname -s)\ncase \"$os_name\" in\n\tDarwin)\n\t\tcase \"$(uname -m)\" in\n\tx86_64 | amd64) arch=x64 ;;\n\taa"
    }
   }

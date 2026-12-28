@@ -6,7 +6,7 @@
  * - Windows: the exe for the processor (x64 when it can't tell).
  * - macOS: the disk image for Apple chips first; browsers on a Mac do not
  *   tell the processor, so the Intel one is in the other downloads.
- * - Linux, invite: the install command (it picks deb or rpm itself).
+ * - Linux, invite: the install command (it picks the system's package itself).
  * - Linux, quick support: the run command (portable package, no root).
  * - A phone, a tablet or an unknown system: no main action, every
  *   download listed.
@@ -91,8 +91,8 @@ export const APP_NAMES: Record<App, string> = {
 
 /**
  * The app the page's texts name: the one the main download installs. The
- * Linux command of an invite takes the Companion's tar.gz where there is
- * one, else Desktop's deb or rpm. Without a main action it is the app the
+ * Linux command of an invite installs NeoDesk Desktop, the one of quick support
+ * starts the Companion's tar.gz where there is one. Without a main action it is the app the
  * page was asked for.
  */
 export function pageApp(code: PublicCode, main: MainAction, mine: ThisComputer | null): App {

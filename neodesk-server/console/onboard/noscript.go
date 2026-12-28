@@ -81,23 +81,14 @@ func mainDownload(f NoScriptFacts, system, arch string) *NoScriptDownload {
 }
 
 // pageApp is the app the page's texts name: the one its main download
-// installs, on Linux the one the install command does (it takes the
-// Companion's tar.gz where there is one, else Desktop's deb or rpm), and
+// installs, on Linux the one the install command does (NeoDesk Desktop), and
 // without either the one the page was asked for.
 func pageApp(f NoScriptFacts, main *NoScriptDownload, system, arch string) string {
 	if system == "linux" {
-		app := ""
 		for _, d := range f.Downloads {
-			if d.OS != "linux" || d.Arch != arch {
-				continue
+			if d.OS == "linux" && d.Arch == arch {
+				return "desktop"
 			}
-			if d.App == "companion" {
-				return d.App
-			}
-			app = d.App
-		}
-		if app != "" {
-			return app
 		}
 	} else if main != nil && main.App != "" {
 		return main.App

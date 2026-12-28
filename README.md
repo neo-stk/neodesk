@@ -48,8 +48,9 @@ console. It stores its data in SQLite, or in PostgreSQL if you prefer.
 [NeoDesk Companion](https://github.com/neo-stk/neodesk-client/releases) is the
 default app for computers you support: send an invite link for one-click setup on
 Windows, macOS or Linux, start a Quick support session with no install, or deploy
-silently across Windows with a single PowerShell command or MSI zip. A
-self-service download page is also available at `/portal`.
+silently across Windows with a single PowerShell command or MSI zip. On Linux the
+install link sets up NeoDesk Desktop from its package. A self-service download
+page is also available at `/portal`.
 
 [NeoDesk Desktop](https://github.com/neo-stk/neodesk-client/releases) is the
 optional app for technicians (choose **Need the technician app? Download NeoDesk
@@ -169,7 +170,7 @@ first; that lasts until you close the window. See
    computer** on **Home**).
 2. Create an install link and share it with the person, or copy the one-line
    command shown for **Windows (PowerShell)** or **macOS & Linux**. Invite pages
-   install **NeoDesk Companion** by default.
+   install **NeoDesk Companion** by default, on Linux **NeoDesk Desktop**.
 3. For unattended Windows fleets, use **Silent Windows rollout** on the same tab
    to generate a rollout token, copy the one-line PowerShell MSI command, or
    download the MSI zip installer.

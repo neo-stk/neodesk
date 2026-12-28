@@ -1,6 +1,6 @@
 # The line for Linux under Add a computer, on clean systems with the
-# released NeoDesk Companion: scripts/test-one-line-install.sh. Pull requests
-# run it when the script or what the server offers changes. The archive comes
+# released NeoDesk Desktop: scripts/test-one-line-install.sh. Pull requests
+# run it when the script or what the server offers changes. The packages come
 # from another repository, so it also runs every night.
 name: One-line install
 
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   linux:
-    name: Companion on clean Linux systems
+    name: NeoDesk on clean Linux systems
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
