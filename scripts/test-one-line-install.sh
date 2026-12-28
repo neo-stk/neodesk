@@ -9,7 +9,7 @@
 #
 # A second system of each kind has the files the line unpacked until server
 # 4.3.5, with that NeoDesk running: the package has to come over them, and the
-# computer keeps its ID and is online, also after a restart. The server fetches
+# computer keeps its ID and settings and is online, also after a restart. The server fetches
 # the newest release itself, so a package the line can't install fails here too.
 #
 #   NEODESK_IMAGE_TAG=local bash scripts/test-one-line-install.sh [image ...]
@@ -82,13 +82,20 @@ OLD_SHA256=41be1506a5153a18074d6a7d5602f8fadf4b44995c14871feb615b0230a2b890
 # sign_in NAME: a person signs in to the computer. NeoDesk is online while
 # someone is, or a login screen is up; a container has neither.
 sign_in() {
-    { docker exec "$1" id person >/dev/null 2>&1 || docker exec "$1" useradd -m person; } &&
-        docker exec "$1" systemd-run --quiet --unit=person -p PAMName=login -p User=person sleep infinity
+    docker exec "$1" sh -c 'id person >/dev/null 2>&1 || useradd -m person
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            systemctl is-active --quiet person.service || { systemctl reset-failed person.service; systemd-run --quiet --unit=person -p PAMName=login -p User=person sleep infinity; } 2>/dev/null
+            # A new account can still be unknown for a moment
+            sleep 2
+            systemctl is-active --quiet person.service && exit 0
+        done
+        exit 1'
 }
 
 # online NAME: the computer is in the console, and online
 online() {
-    api GET /api/devices | jq -e --arg name "$1" '[.data.devices[] | select(.hostname == $name)] | length == 1 and .[0].online' >/dev/null
+    # Side by side: this only reads the cookies
+    curl -sSf --connect-to neodesk:3375:127.0.0.1:3375 -b "$WORK/cookies" "$CONSOLE/api/devices" | jq -e --arg name "$1" '[.data.devices[] | select(.hostname == $name)] | length == 1 and .[0].online' >/dev/null
 }
 
 # folders NAME: the system's folders that the archive has files in, with
@@ -161,7 +168,11 @@ unpacked() {
         elif command -v zypper; then
             zypper --non-interactive install --no-recommends libgtk-3-0 libxcb-randr0 libxcb-shm0 libXfixes3 libXtst6 libasound2 libpulse0 libva2 libva-drm2 libva-x11-2 gstreamer-plugins-base libxkbcommon-x11-0
         else
-            dnf install -y --setopt=install_weak_deps=False "libgtk-3.so.0()(64bit)" "libxcb-randr.so.0()(64bit)" "libxcb-shm.so.0()(64bit)" "libXfixes.so.3()(64bit)" "libXtst.so.6()(64bit)" "libasound.so.2()(64bit)" "libpulse-simple.so.0()(64bit)" "libva.so.2()(64bit)" "libva-drm.so.2()(64bit)" "libva-x11.so.2()(64bit)" "libgstapp-1.0.so.0()(64bit)" "libgstvideo-1.0.so.0()(64bit)" "libgstallocators-1.0.so.0()(64bit)" "libxkbcommon-x11.so.0()(64bit)" "libxdo.so.3()(64bit)" "gstreamer1(element-pipewiresrc)()(64bit)"
+            dnf install -y --setopt=install_weak_deps=False "libgtk-3.so.0()(64bit)" "libxcb-randr.so.0()(64bit)" "libxcb-shm.so.0()(64bit)" "libXfixes.so.3()(64bit)" "libXtst.so.6()(64bit)" "libasound.so.2()(64bit)" "libpulse-simple.so.0()(64bit)" "libva.so.2()(64bit)" "libva-drm.so.2()(64bit)" "libva-x11.so.2()(64bit)" "libgstapp-1.0.so.0()(64bit)" "libgstvideo-1.0.so.0()(64bit)" "libgstallocators-1.0.so.0()(64bit)" "libxkbcommon-x11.so.0()(64bit)"
+            # Not every system has these under the same name
+            for lib in "libxdo.so.3()(64bit)" "libxdo.so.4()(64bit)" "libEGL.so.1()(64bit)" "libGLESv2.so.2()(64bit)" "gstreamer1(element-pipewiresrc)()(64bit)"; do
+                dnf install -y --setopt=install_weak_deps=False "$lib" || true
+            done
         fi
         mkdir /root/old
         tar --no-same-owner -xzf /root/old.tar.gz -C /root/old
@@ -174,7 +185,8 @@ unpacked() {
         neodesk --join "$1" </dev/null' sh "$CONSOLE/join/$code" > "$WORK/$1.out" 2>&1 || { echo "the old files could not be put there:"; tail -n 20 "$WORK/$1.out"; return 1; }
 }
 
-id_of() { docker exec "$1" neodesk --get-id | tail -n 1; }
+# kept_of NAME: what the computer has to keep, its ID and a setting
+kept_of() { docker exec "$1" sh -c 'neodesk --get-id | tail -n 1; neodesk --option allow-remote-config-modification | tail -n 1' | tr '\n' ' '; }
 
 # try_over IMAGE NAME: the line over the old line's files, while that NeoDesk
 # runs
@@ -182,15 +194,17 @@ try_over() {
     local before
     system "$1" "$2" || { echo "the clean system did not start"; return 1; }
     unpacked "$2" && seen "$2" || return 1
-    before=$(id_of "$2")
+    docker exec "$2" neodesk --option allow-remote-config-modification Y >/dev/null
+    before=$(kept_of "$2")
+    grep -qE '^[0-9]+ Y $' <<< "$before" || { echo "the old NeoDesk took no setting: $before"; return 1; }
     folders "$2" > "$WORK/$2.folders"
     run "$2" "$LINE" && kept "$2" "$WORK/$2.folders" && whole "$2" || return 1
-    if [ -z "$before" ] || [ "$(id_of "$2")" != "$before" ]; then echo "the ID was $before and is $(id_of "$2")"; return 1; fi
+    if [ "$(kept_of "$2")" != "$before" ]; then echo "ID and setting were $before and are $(kept_of "$2")"; return 1; fi
     docker restart "$2" >/dev/null
     # Until the console has forgotten what it heard before the restart
     sleep 75
     seen "$2" && whole "$2" || return 1
-    if [ "$(id_of "$2")" != "$before" ]; then echo "the ID was $before and is $(id_of "$2") after the restart"; return 1; fi
+    if [ "$(kept_of "$2")" != "$before" ]; then echo "ID and setting were $before and are $(kept_of "$2") after the restart"; return 1; fi
     echo "still $before after a restart"
 }
 
