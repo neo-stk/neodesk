@@ -71,6 +71,7 @@ func newSealedWorld(t *testing.T, sdb *store.DB) *sealedWorld {
 		configure: func(c *consoleconfig.Config) { c.APIEnabled, c.ClientAPIProxy = true, true },
 		options: func(o *Options) {
 			o.Sealed, o.SealsRuleReads = apiSrv.SealedRequests, apiSrv.SealsRuleReads
+			o.TakesRecordingUpload = apiSrv.TakesRecordingUpload
 			w.opts = *o
 		}})
 	w.serve(made.s, apiSrv)
@@ -118,6 +119,7 @@ func (w *sealedWorld) restart() {
 	apiSrv, opts := w.api(), w.opts
 	opts.API, opts.APIListener = apiSrv.InternalHandler(), apiSrv.ListenerHandler()
 	opts.Sealed, opts.SealsRuleReads = apiSrv.SealedRequests, apiSrv.SealsRuleReads
+	opts.TakesRecordingUpload = apiSrv.TakesRecordingUpload
 	s, err := New(context.Background(), opts)
 	if err != nil {
 		w.t.Fatal(err)
@@ -261,6 +263,43 @@ func TestSealedRecordingArrivesWhole(t *testing.T) {
 			if err := sdb.QueryRow(context.Background(), `SELECT COUNT(*) FROM recording_recordings WHERE client_file = ?`, file).Scan(&rows); err != nil || rows != 1 {
 				t.Errorf("%s: %d recordings of one file, %v", name, rows, err)
 			}
+		}
+	})
+}
+
+// TestAComputerThatSealsIsAskedForIt: after its first sealed upload a computer's
+// token alone adds nothing to its recordings, on any port, and the activity log
+// says so once.
+func TestAComputerThatSealsIsAskedForIt(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w := newSealedWorld(t, sdb)
+		plain := func(port http.Handler, target string, piece []byte) *httptest.ResponseRecorder {
+			return w.send(port, httptest.NewRequest("POST", target, bytes.NewReader(piece)))
+		}
+		if rec := plain(w.listen, "/api/record?type=new&file=before.webm", nil); rec.Code != http.StatusOK {
+			t.Fatalf("a computer that hasn't sealed yet: %d %s", rec.Code, rec.Body)
+		}
+		const file = "/api/record?file=a.webm&type="
+		first := []byte("webmfirst")
+		w.upload(w.s, file+"new", nil, http.StatusOK)
+		w.upload(w.s, file+"part&offset=0&length=9", first, http.StatusOK)
+		for name, port := range w.ports() {
+			for target, piece := range map[string]string{
+				file + "part&offset=9&length=4": "more", file + "tail&offset=0&length=4": "WEBM", file + "remove": "",
+				"/api/record?type=new&file=b.webm": "", "/api/record?type=unrecorded": "", "/api/record?type=refused": "",
+			} {
+				if rec := plain(port, target, []byte(piece)); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"recording_not_sealed"`) {
+					t.Errorf("%s, %s: %d %s", name, target, rec.Code, rec.Body)
+				}
+			}
+		}
+		w.upload(w.s, file+"part&offset=9&length=4", []byte("next"), http.StatusOK)
+		var rows, entries int
+		if err := sdb.QueryRow(context.Background(), `SELECT COUNT(*) FROM recording_recordings WHERE device_id = ?`, w.id).Scan(&rows); err != nil || rows != 2 {
+			t.Errorf("%d recordings, want 2, %v", rows, err)
+		}
+		if err := sdb.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = 'recording_unavailable' AND details LIKE '%recording_not_sealed%'`).Scan(&entries); err != nil || entries != 1 {
+			t.Errorf("%d entries in the activity log, want 1, %v", entries, err)
 		}
 	})
 }

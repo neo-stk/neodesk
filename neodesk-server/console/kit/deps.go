@@ -262,6 +262,10 @@ type Deps struct {
 	// a signed rule answer may carry the "seals_rule_reads" word (telemetry2
 	// service channel, api.Server.SealsRuleReads). nil or false adds nothing.
 	SealsRuleReads func() bool
+	// TakesRecordingUpload reports whether an upload of a recording with the
+	// token of a device may count as the device's
+	// (api.Server.TakesRecordingUpload). nil takes every one.
+	TakesRecordingUpload func(r *http.Request, deviceID string) (bool, error)
 	// MailIntake reads mailboxes into tickets and mails the people who
 	// wrote in (package mailintake); nil for a console without it.
 	MailIntake *mailintake.Service

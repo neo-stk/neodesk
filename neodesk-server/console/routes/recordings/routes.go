@@ -54,6 +54,9 @@ type handlers struct {
 	// (many range requests) writes one audit entry, not one per request
 	mu      sync.Mutex
 	watched map[string]time.Time
+	// unsealed is when an upload of a computer was refused for not being
+	// sealed: one audit entry an hour
+	unsealed map[string]time.Time
 }
 
 // Register adds the group's routes. Without a recordings service (a
@@ -62,7 +65,7 @@ func Register(d *kit.Deps) {
 	if d.Recordings == nil {
 		return
 	}
-	h := &handlers{d: d, rec: d.Recordings, log: d.Log.Child("RECORDINGS"), now: time.Now, watched: map[string]time.Time{}}
+	h := &handlers{d: d, rec: d.Recordings, log: d.Log.Child("RECORDINGS"), now: time.Now, watched: map[string]time.Time{}, unsealed: map[string]time.Time{}}
 	r := d.Router
 	connect := d.RequireAnyPermission(connectPermissions...)
 

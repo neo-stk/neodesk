@@ -169,6 +169,8 @@ var (
 		"This recording has ended and takes no more pieces."}
 	ErrPieceOrder = &Refusal{"recording_piece_order", http.StatusConflict,
 		"This piece doesn't follow the last piece the server has. Send the pieces from the size the server answers."}
+	ErrNotSealed = &Refusal{"recording_not_sealed", http.StatusConflict,
+		"This computer seals its recordings, so the server takes none of it that isn't sealed."}
 	ErrPieceSize = &Refusal{"recording_piece_too_large", http.StatusRequestEntityTooLarge,
 		"A piece can have at most " + humanize.System(time.UTC).Bytes(MaxPiece) + "."}
 	ErrNotYours = &Refusal{"recording_not_yours", http.StatusForbidden,

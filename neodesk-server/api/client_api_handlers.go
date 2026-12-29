@@ -1302,6 +1302,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		s.rememberVerifiedIdentity(peer, body)
 		s.unsealed.sealed(deviceID)
+		s.noteSealedRecordings(deviceID, body.Capabilities)
 		if body.UptimeSeconds != nil {
 			s.noteDeviceStarted(deviceID, *body.UptimeSeconds, time.Now())
 		}

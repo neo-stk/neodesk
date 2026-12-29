@@ -120,6 +120,10 @@ type Options struct {
 	// SealsRuleReads reports whether the server takes the service channel
 	// (api.Server.SealsRuleReads). nil or false announces nothing.
 	SealsRuleReads func() bool
+	// TakesRecordingUpload reports whether an upload of a recording with the
+	// token of a device may count as the device's
+	// (api.Server.TakesRecordingUpload). nil takes every one.
+	TakesRecordingUpload func(r *http.Request, deviceID string) (bool, error)
 	// Events is the server's event bus. nil turns the event stream of
 	// GoAPI off.
 	Events *events.Bus
@@ -454,8 +458,11 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		ClientSession:  opts.ClientSession,
 		SignAnswer:     opts.SignAnswer,
 		SealsRuleReads: opts.SealsRuleReads,
-		Sites:          sitedata.New(opts.Data),
-		AddressBooks:   addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
+
+		TakesRecordingUpload: opts.TakesRecordingUpload,
+
+		Sites:        sitedata.New(opts.Data),
+		AddressBooks: addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
 	}
 	if opts.Data != nil {
 		s.deps.SignOnWaiting = func() ([]*db.User, error) { return db.SignOnWaiting(opts.Data) }

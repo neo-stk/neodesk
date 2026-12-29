@@ -8,6 +8,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -149,6 +150,17 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 	if device == nil {
 		httpx.WriteJSON(w, r, http.StatusUnauthorized, clientError{Error: "Bearer access token required"})
 		return
+	}
+	if h.d.TakesRecordingUpload != nil {
+		takes, err := h.d.TakesRecordingUpload(r, device.DeviceID)
+		if err == nil && !takes {
+			h.noteNotSealed(r, device.DeviceID)
+			err = recordings.ErrNotSealed
+		}
+		if err != nil {
+			h.clientRefuse(w, r, err)
+			return
+		}
 	}
 	q := r.URL.Query()
 	if q.Get("type") == "unrecorded" {
@@ -316,6 +328,23 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 	default:
 		httpx.WriteJSON(w, r, http.StatusBadRequest, clientError{Error: "type must be new, part, tail, remove, unrecorded or refused", Code: "recording_bad_type"})
+	}
+}
+
+// noteNotSealed writes to the audit log that an upload of the computer was
+// refused because it wasn't sealed, and what ends that, once an hour.
+func (h *handlers) noteNotSealed(r *http.Request, deviceID string) {
+	now := h.now()
+	h.mu.Lock()
+	last, noted := h.unsealed[deviceID]
+	fresh := !noted || now.Sub(last) >= time.Hour
+	if fresh {
+		h.unsealed[deviceID] = now
+	}
+	h.mu.Unlock()
+	if fresh {
+		_ = h.d.Audit.ForDevice(deviceID).Write(r.Context(), 0, "recording_unavailable",
+			fmt.Sprintf("Recording upload of device %s refused: the computer seals its recordings and this upload isn't sealed (%s). If an older app was installed there and this stays, delete the device for good and approve it anew", deviceID, recordings.ErrNotSealed.Code), kit.ClientIP(r))
 	}
 }
 

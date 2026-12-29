@@ -9,7 +9,7 @@ import "encoding/json"
 // help requests, billing) stays.
 
 // deviceConfigPrefixes are the server_config keys kept per device: its
-// telemetry sequences, public key, key request and refusal, its background
+// telemetry sequences, whether its app seals recordings, public key, key request and refusal, its background
 // service's key, second factor, name, sync mode, bundle, CDAP manifest, mesh
 // node and group with what its MeshAgent last said, quick support mark, the
 // strategy options a RustDesk client got, the hybrid key its packets are
@@ -17,7 +17,7 @@ import "encoding/json"
 // deleted while its service runs. They go with the device, and move with it
 // when its ID changes.
 var deviceConfigPrefixes = []string{
-	"telemetry_seq_", "telemetry_service_seq_", "telemetry_root_seq_", "telemetry_recording_seq_", "device_public_key_", "device_key_request_", "device_key_refused_", "device_service_key_",
+	"telemetry_seq_", "telemetry_service_seq_", "telemetry_root_seq_", "telemetry_recording_seq_", "recording_seal_", "device_public_key_", "device_key_request_", "device_key_refused_", "device_service_key_",
 	"device_totp_secret_", "device_totp_enabled_", "device_display_name_", "device_sync_mode_", "device_bundle_id_",
 	"cdap_manifest_", "mesh_node_id_", "mesh_group_id_", "mesh_last_msg_", "mesh_coreinfo_", "mesh_netinfo_",
 	"quick_support_device_", "strategy_sent_", "device_packet_key_", "kx_seen_", "app_missing_",

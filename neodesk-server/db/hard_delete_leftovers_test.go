@@ -11,7 +11,7 @@ var deviceKeys = []string{
 	"device_public_key_", "device_key_request_", "device_key_refused_", "device_totp_secret_", "device_totp_enabled_",
 	"device_display_name_", "device_sync_mode_", "device_bundle_id_", "cdap_manifest_",
 	"mesh_node_id_", "mesh_group_id_", "mesh_last_msg_", "mesh_coreinfo_", "mesh_netinfo_", "quick_support_device_",
-	"telemetry_seq_", "telemetry_service_seq_", "telemetry_root_seq_", "telemetry_recording_seq_", "device_packet_key_", "device_service_key_",
+	"telemetry_seq_", "telemetry_service_seq_", "telemetry_root_seq_", "telemetry_recording_seq_", "recording_seal_", "device_packet_key_", "device_service_key_",
 	"strategy_sent_", "kx_seen_", "app_missing_",
 }
 
