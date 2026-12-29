@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/fleet"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -188,7 +189,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	// for it: the releases it imported and the embedded builds it made
 	if updates := srv.Deps().CompanionUpdates; updates != nil {
 		apiSrv.SetCompanionUpdates(companionUpdateAnswer(updates))
-		apiSrv.SetCompanionUpdateFiles(updates.Handler())
+		apiSrv.SetCompanionUpdateFiles(listen.UpdateFiles(updates.Handler(), cfg.ClientIP))
 	}
 	// The desktop sign-in through the console sends the app to the
 	// console's page (DECISIONS A276)

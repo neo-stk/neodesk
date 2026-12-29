@@ -589,6 +589,33 @@ type wanMessage struct {
 	Error string `json:"error"`
 }
 
+// minute is the window of the client API port's limiters.
+const minute = 60 * 1000
+
+// wanAddressKey counts requests per client address.
+func wanAddressKey(clientIP func(*http.Request) string) func(*http.Request) string {
+	return func(r *http.Request) string {
+		if ip := clientIP(r); ip != "" {
+			return bucketKey(ip)
+		}
+		return "unknown"
+	}
+}
+
+// newCompanionUpdates is the limiter of the update files,
+// wanCompanionUpdates a minute per address.
+func newCompanionUpdates(clientIP func(*http.Request) string, now func() time.Time, skip func(*http.Request, string) bool) *Limiter {
+	return New(Config{Name: "wanCompanionUpdateLimiter", WindowMs: minute, Max: wanCompanionUpdates, Message: wanMessage{"Too many requests"},
+		Key: wanAddressKey(clientIP), Now: now, Skip: skip})
+}
+
+// CompanionUpdates is the limiter of the update files for a port that
+// serves them outside WANStack. It counts every request it sees, so it
+// goes in front of the files' handler only.
+func CompanionUpdates(clientIP func(*http.Request) string) *Limiter {
+	return newCompanionUpdates(clientIP, nil, nil)
+}
+
 // WANStack is what every request on the client API port passes, in this
 // order:
 //
@@ -645,13 +672,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			logging.Logf("client-api", "%s", line)
 		}
 	}
-	key := func(r *http.Request) string {
-		if ip := opts.ClientIP(r); ip != "" {
-			return bucketKey(ip)
-		}
-		return "unknown"
-	}
-	const minute = 60 * 1000
+	key := wanAddressKey(opts.ClientIP)
 	// The desktop app asks for the result of a browser sign-in every
 	// second until the person allowed it, next to its own calls; within
 	// the 60 of everything else it got 429 after about a minute.
@@ -674,8 +695,8 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 		}})
 	keyFetches := New(Config{Name: "wanTelemetryKeyLimiter", WindowMs: minute, Max: TelemetryKeysPerAddress, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
 		Skip: func(r *http.Request, _ string) bool { return !isKeyFetch(r) || device(r) != "" }})
-	companionUpdates := New(Config{Name: "wanCompanionUpdateLimiter", WindowMs: minute, Max: wanCompanionUpdates, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
-		Skip: func(r *http.Request, _ string) bool { return !isCompanionUpdate(r) || device(r) != "" }})
+	companionUpdates := newCompanionUpdates(opts.ClientIP, opts.Now,
+		func(r *http.Request, _ string) bool { return !isCompanionUpdate(r) || device(r) != "" })
 	ceiling := New(Config{Name: "wanAddressCeiling", WindowMs: minute, Max: wanAddressCeiling, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
 		Skip: func(r *http.Request, _ string) bool { return device(r) == "" }})
 	isAddressBook := func(r *http.Request) bool { return wanAddressBookEntryAPI(httpx.RawPath(r)) }

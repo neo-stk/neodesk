@@ -171,6 +171,10 @@ and before the JSON rule and the body limit. The body of a heartbeat,
 sysinfo call or audit post is read before them, to find the device; a body that is too
 large or broken names no device and is answered after them as before.
 
+The server's API port serves the update files itself, outside `WANStack`
+(`listen.UpdateFiles`). There every request for them counts against a
+`wanCompanionUpdateLimiter` of that port, also one with a bearer token.
+
 A request with `X-NeoDesk-Envelope: 1` may have its path's limit times 4/3 plus
 4096 bytes, so its content still has the path's own limit.
 
