@@ -144,9 +144,16 @@ func parseWorkflow(nodesRaw, connsRaw json.RawMessage) (*wfGraph, error) {
 
 // ── Planning ───────────────────────────────────────────────────────────
 
+// wfActionKey is what makes one task of a run: the step itself, not its ID,
+// which another workflow of the chain may use too.
+type wfActionKey struct {
+	step    *wfNode
+	variant string
+	delay   int
+}
+
 // wfAction is a task a workflow run makes.
 type wfAction struct {
-	key      string
 	name     string
 	taskType string
 	script   string
@@ -178,7 +185,7 @@ type wfPlan struct {
 	notices  []wfNotice
 	// responses are the response steps the run reached
 	responses []wfResponse
-	byKey     map[string]*wfAction
+	byKey     map[wfActionKey]*wfAction
 	seen      map[int64]bool
 	orgID     string
 	// hold is the organization a run without a request is held to: the
@@ -618,7 +625,7 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 // addAction notes a task for the step, or adds devices to the one a
 // second path to the same step made.
 func (p *wfPlan) addAction(name string, n *wfNode, variant, taskType, script string, devices []string, delay, depth int) {
-	key := n.ID + "/" + variant + "/" + strconv.Itoa(delay)
+	key := wfActionKey{step: n, variant: variant, delay: delay}
 	a := p.byKey[key]
 	if a == nil {
 		if len(p.actions) >= fleetMaxActions {
@@ -629,7 +636,7 @@ func (p *wfPlan) addAction(name string, n *wfNode, variant, taskType, script str
 		if variant != "" {
 			taskName += " (" + variant + ")"
 		}
-		a = &wfAction{key: key, name: taskName, taskType: taskType, script: script, delay: delay, have: map[string]bool{}}
+		a = &wfAction{name: taskName, taskType: taskType, script: script, delay: delay, have: map[string]bool{}}
 		p.byKey[key] = a
 		p.actions = append(p.actions, a)
 	}
@@ -658,7 +665,7 @@ func (s *Server) runWorkflow(r *http.Request, actor string, wf *db.FleetWorkflow
 // onlyTrigger runs on the event's device.
 func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool, event *WorkflowEvent) (string, []int64, []string) {
 	now := s.now()
-	p := &wfPlan{s: s, r: r, now: now, byKey: map[string]*wfAction{}, seen: map[int64]bool{}, event: event}
+	p := &wfPlan{s: s, r: r, now: now, byKey: map[wfActionKey]*wfAction{}, seen: map[int64]bool{}, event: event}
 	allowed, outside, err := s.fleetOutsideScope(fleetAccount(actor, ""))
 	if err != nil {
 		p.problem(0, "%v", err)
