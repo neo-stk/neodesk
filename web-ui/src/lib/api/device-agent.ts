@@ -186,7 +186,8 @@ export function refreshTelemetry(id: string) {
 
 export type AgentCommand =
 	| { command: 'service.control'; args: { name: string; action: 'start' | 'stop' } }
-	| { command: 'process.terminate'; args: { pid: number } };
+	| { command: 'process.terminate'; args: { pid: number } }
+	| { command: 'update_now' };
 
 /** A command for the agent; true when it waits for the next check-in */
 export async function sendAgentCommand(id: string, cmd: AgentCommand): Promise<boolean> {

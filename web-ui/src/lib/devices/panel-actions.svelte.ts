@@ -6,6 +6,7 @@
  *   saveEdit(d, before, after)   the edit form in one save, sending only what changed
  *                                (device.edit; also the user field, which saveDetails lacks)
  *   refreshHardware(d)           ask the device to send its hardware details again (device.edit)
+ *   updateNow(d)                 asks NeoDesk Headless to update itself, after a confirm (device.edit)
  *   controlService(d, name, action)   start or stop a service through the agent (device.connect)
  *   endProcess(d, process)       ends a process after a confirm (device.connect)
  *   downloadFile(d, path)        up to 1 MiB of a file from the agent (agent.files)
@@ -26,8 +27,10 @@ import { toast } from '#lib/ui/toasts.svelte.ts';
 import { ICONS } from '#lib/util/icons.ts';
 import { devicesChanged } from './actions.svelte.ts';
 import { say } from './panel.svelte.ts';
+import { deviceName } from './model.ts';
 import {
 	baseName,
+	canUpdateNow,
 	editChanges,
 	hasChanges,
 	type EditValues,
@@ -72,6 +75,26 @@ export async function refreshHardware(d: PanelDevice): Promise<boolean> {
 	try {
 		await agentApi.refreshTelemetry(d.id);
 		say(t('device_detail.hardware_refresh_requested'));
+		return true;
+	} catch (err) {
+		return failed(err);
+	}
+}
+
+/** The device updates once nothing is open on it; nothing here ends a session */
+export async function updateNow(d: PanelDevice): Promise<boolean> {
+	if (!canUpdateNow(d, can)) return false;
+	const ok = await confirm({
+		title: t('device_detail.update_now_title', { device: deviceName(d) || d.id }),
+		message: t('device_detail.update_now_confirm'),
+		confirmLabel: t('device_detail.update_now'),
+		confirmIcon: ICONS.update
+	});
+	if (!ok) return false;
+	try {
+		await agentApi.sendAgentCommand(d.id, { command: 'update_now' });
+		say(t('device_detail.update_now_sent'));
+		devicesChanged(d.id);
 		return true;
 	} catch (err) {
 		return failed(err);

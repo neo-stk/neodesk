@@ -97,6 +97,72 @@ export function headlessUpdate(d: PanelDevice): { key: string; version: string; 
 	return { key: `device_detail.headless_state_${word}`, version, reason };
 }
 
+const REQUEST_STATES = [
+	'queued',
+	'no_answer',
+	'refused',
+	'started',
+	'waiting',
+	'updating',
+	'done',
+	'unchanged'
+] as const;
+const WAITS_FOR = ['session', 'terminal', 'task', 'audit_record'];
+const REFUSALS = ['not_elevated', 'no_self_update', 'command_not_supported'];
+
+/** The last "Update now" of a device; null when it was never asked or there is nothing more to say */
+function updateRequest(d: PanelDevice): { state: (typeof REQUEST_STATES)[number]; request: Obj } | null {
+	const request = obj(obj(obj(d.telemetry).headless_update_now).request);
+	const state = REQUEST_STATES.find((s) => s === request.state);
+	return state ? { state, request } : null;
+}
+
+/** NeoDesk Headless that updates itself when asked, and isn't at it already */
+export function canUpdateNow(d: PanelDevice, can: Can): boolean {
+	const state = updateRequest(d)?.state ?? '';
+	return (
+		obj(obj(d.telemetry).headless_update_now).available === true &&
+		!d.soft_deleted &&
+		!d.banned &&
+		!d.remote_target &&
+		can('device.edit') &&
+		!['queued', 'started', 'updating'].includes(state)
+	);
+}
+
+/** One line on the update of NeoDesk Headless: its string key, and what fills it */
+export interface UpdateLine {
+	key: string;
+	version?: string;
+	/** The device's own words, in English */
+	reason?: string;
+	/** String keys of what was open when the device answered */
+	open?: string[];
+}
+
+/** What the Hardware tab says of the update: how "Update now" stands, and what the device reports itself */
+export function updateLines(d: PanelDevice): UpdateLine[] {
+	const report = headlessUpdate(d);
+	const asked = updateRequest(d);
+	if (!asked) return report ? [report] : [];
+	const { state, request } = asked;
+	const live = obj(obj(d.telemetry).headless_update).state;
+	const code = REFUSALS.find((c) => c === request.code);
+	const line: UpdateLine = {
+		key: `device_detail.update_now_${state}${state === 'refused' && code ? `_${code}` : ''}`
+	};
+	const open =
+		state === 'waiting'
+			? WAITS_FOR.filter((w) => arr(request.waits_for).includes(w)).map(
+					(w) => `device_detail.update_now_wait_${w}`
+				)
+			: [];
+	// The report names the version, so it stands for the same word of the request
+	if (report && (state === live || state === 'unchanged')) return [{ ...report, open }];
+	const running = report && (live === 'waiting' || live === 'updating');
+	return running ? [{ ...line, open }, report] : [{ ...line, open }];
+}
+
 export function canRunManagedFleetTask(d: PanelDevice, can: Can): boolean {
 	const identity = identityOf(d);
 	return (
@@ -225,7 +291,8 @@ export type ActionId =
 	| 'permanent-delete'
 	| 'shell-terminal'
 	| 'shell-files'
-	| 'shell-user';
+	| 'shell-user'
+	| 'update-now';
 
 export interface PanelActions {
 	connect: ActionId[];
@@ -296,6 +363,7 @@ export function panelActions(d: PanelDevice, can: Can): PanelActions {
 
 	if (can('device.edit')) out.manage.push('edit', 'groups');
 	if (isHeadless(d) && can('device.edit') && can('device.shell')) out.manage.push('shell-user');
+	if (canUpdateNow(d, can)) out.manage.push('update-now');
 	// The organization policy's kind of right: admins with org.edit (A279)
 	if (can('org.edit') && OFFER_ACCESS_POLICY && !d.remote_target) out.manage.push('access-policy');
 	if (can('device.signin_manage') && !d.remote_target) out.manage.push('signin');
