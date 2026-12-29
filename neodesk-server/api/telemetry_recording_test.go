@@ -89,6 +89,19 @@ func TestSealedRecordingUploadCarriesAnyContent(t *testing.T) {
 	}
 }
 
+// An upload in format 1 is refused for its format, before its signature, which
+// says nothing about the file and the offset, is looked at.
+func TestSealedRecordingUploadHasFormatTwo(t *testing.T) {
+	a := newRecordingApp(t)
+	body, err := json.Marshal(map[string]any{"neodesk_envelope": a.firstFormat(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.srv.openUpload(a.id, body, sealedCall{method: "POST", path: recordingPart, authorization: recordingToken}); err == nil || !strings.Contains(err.Error(), "a recording upload has format 2") {
+		t.Errorf("format 1: %v", err)
+	}
+}
+
 // firstFormat is a whole envelope of format 1 on the recording channel.
 func (a *recordingApp) firstFormat(sequence uint64) json.RawMessage {
 	a.t.Helper()
