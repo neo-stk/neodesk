@@ -505,7 +505,7 @@ func usageToAlerts(engine *alerts.Engine) func(api.UsageReport) {
 	return func(u api.UsageReport) {
 		engine.EvaluateInBackground(func(ctx context.Context) error {
 			return engine.EvaluateUsage(ctx, u.DeviceID, alerts.Usage{CPU: u.CPU, Memory: u.Memory,
-				FullestDisk: u.FullestDisk, IdleSeconds: u.IdleSeconds})
+				FullestDisk: u.FullestDisk, AllDisks: u.AllDisks, IdleSeconds: u.IdleSeconds})
 		})
 	}
 }

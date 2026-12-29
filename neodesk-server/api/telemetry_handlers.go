@@ -190,9 +190,10 @@ type telemetryMetrics struct {
 	Memory    *float64 `json:"memory_percent"`
 	// Disk is the used part of all disks together
 	Disk *float64 `json:"disk_percent"`
-	// FullestDisk is the used part of the fullest disk that isn't
-	// removable, which the alert rules on disk use watch
-	FullestDisk *float64 `json:"fullest_disk_percent"`
+	// FullestDisk is the used part of the fullest disk, without removable
+	// disks and network mounts, which the alert rules on disk use watch.
+	// An app that knows the member sends it always, null when it can't tell
+	FullestDisk json.RawMessage `json:"fullest_disk_percent"`
 	// Idle is the time without input, from an app that may tell it
 	Idle    *float64 `json:"idle_seconds"`
 	Network *struct {
@@ -243,8 +244,16 @@ func (s *Server) savePeerUsage(deviceID, status, collectedAt string, raw json.Ra
 		usage.NetRx, usage.NetTx = rate(m.Network.Received), rate(m.Network.Transmitted)
 	}
 	if current(collectedAt, time.Now()) {
-		s.reportUsage(UsageReport{DeviceID: deviceID, CPU: usage.CPU, Memory: usage.Memory,
-			FullestDisk: percent(m.FullestDisk), IdleSeconds: rate(m.Idle)})
+		report := UsageReport{DeviceID: deviceID, CPU: usage.CPU, Memory: usage.Memory, IdleSeconds: rate(m.Idle)}
+		if len(m.FullestDisk) == 0 {
+			report.AllDisks = usage.Disk
+		} else {
+			var fullest *float64
+			if json.Unmarshal(m.FullestDisk, &fullest) == nil {
+				report.FullestDisk = percent(fullest)
+			}
+		}
+		s.reportUsage(report)
 	}
 	if usage.Empty() {
 		return
@@ -272,7 +281,10 @@ type UsageReport struct {
 	DeviceID string
 	// CPU, Memory and FullestDisk are in percent
 	CPU, Memory, FullestDisk *float64
-	IdleSeconds              *float64
+	// AllDisks is the used part of all disks together, only from an app
+	// that doesn't know FullestDisk
+	AllDisks    *float64
+	IdleSeconds *float64
 }
 
 // SetUsageReports names who gets the usage of each verified heartbeat (the

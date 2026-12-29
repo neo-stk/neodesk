@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -17,6 +18,12 @@ type Usage struct {
 	// FullestDisk is the used part of the device's fullest disk in
 	// percent, not of all its disks together.
 	FullestDisk *float64
+	// AllDisks is the used part of all disks together, from an app that
+	// doesn't tell its fullest one. The fullest disk is at least as full,
+	// so rules for "greater than" and "greater or equal" take it instead;
+	// the other comparisons wait for the exact value. It is not used
+	// beside FullestDisk.
+	AllDisks *float64
 	// IdleSeconds is the time without input.
 	IdleSeconds *float64
 }
@@ -33,8 +40,24 @@ func (u Usage) readings() map[string]float64 {
 	add("cpu_usage", u.CPU, 10)
 	add("memory_usage", u.Memory, 1)
 	add("disk_usage", u.FullestDisk, 10)
+	if u.FullestDisk == nil {
+		add(alertreading.AllDisks, u.AllDisks, 10)
+	}
 	add("idle_duration", u.IdleSeconds, 1)
 	return out
+}
+
+// measureFor is the reading a rule is checked with, "" for none.
+func measureFor(rule Rule, readings map[string]float64) string {
+	metricType := rule.ConditionType.ToString()
+	if _, ok := readings[metricType]; ok && metricType != alertreading.AllDisks {
+		return metricType
+	}
+	op := rule.ConditionOp.ToString()
+	if _, ok := readings[alertreading.AllDisks]; ok && metricType == "disk_usage" && (op == "gt" || op == "gte") {
+		return alertreading.AllDisks
+	}
+	return ""
 }
 
 // EvaluateUsage checks the usage of a device's heartbeat against the
@@ -56,7 +79,7 @@ func (e *Engine) EvaluateUsage(ctx context.Context, deviceID string, usage Usage
 	var rules []Rule
 	device := jsbind.String(deviceID)
 	for _, rule := range e.loadRules(ctx, "") {
-		if _, ok := readings[rule.ConditionType.ToString()]; !ok {
+		if measureFor(rule, readings) == "" {
 			continue
 		}
 		if rule.ScopeDeviceID.Truthy() && !strictEqual(rule.ScopeDeviceID, device) {
@@ -73,7 +96,8 @@ func (e *Engine) EvaluateUsage(ctx context.Context, deviceID string, usage Usage
 	}
 	for _, rule := range rules {
 		metricType := rule.ConditionType.ToString()
-		value := readings[metricType]
+		measure := measureFor(rule, readings)
+		value := readings[measure]
 		op, err := jsString(rule.ConditionOp)
 		if err != nil {
 			return err
@@ -101,7 +125,7 @@ func (e *Engine) EvaluateUsage(ctx context.Context, deviceID string, usage Usage
 		} else if err := beginStretch(ctx, e.opts.DB, id, deviceID, condition); err != nil {
 			return err
 		}
-		if err := e.evaluateAgainst(ctx, []Rule{rule}, device, metricType, value, held, true); err != nil {
+		if err := e.evaluateAgainst(ctx, []Rule{rule}, device, measure, value, held, true); err != nil {
 			return err
 		}
 	}

@@ -1908,7 +1908,8 @@
     "unit_percent": "%",
     "unit_seconds": "秒",
     "view_result": "查看结果",
-    "waiting_count": "{count} 条等待设备"
+    "waiting_count": "{count} 条等待设备",
+    "type_disk_usage_all": "磁盘使用率，所有磁盘合计 (%)"
   },
   "backup": {
     "backup_date": "备份日期",

@@ -463,10 +463,14 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 }
 
 // readingOf is what the rule of an alert.raised event saw, from the
-// event's metric, value, op and threshold; ok is false for an event
+// event's metric (measure, when that says more precisely what was
+// measured), value, op and threshold; ok is false for an event
 // without them (one queued before they were sent, a date field alert).
 func readingOf(data map[string]any) (alertreading.Reading, bool) {
 	metric, _ := data["metric"].(string)
+	if measure, _ := data["measure"].(string); measure != "" {
+		metric = measure
+	}
 	op, _ := data["op"].(string)
 	value, isNumber := data["value"].(float64)
 	threshold, isLimit := data["threshold"].(float64)

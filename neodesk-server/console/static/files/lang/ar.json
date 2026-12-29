@@ -1948,7 +1948,8 @@
     "unit_percent": "%",
     "unit_seconds": "ثوانٍ",
     "view_result": "عرض النتيجة",
-    "waiting_count": "بانتظار الجهاز: {count}"
+    "waiting_count": "بانتظار الجهاز: {count}",
+    "type_disk_usage_all": "استخدام القرص، جميع الأقراص معًا (%)"
   },
   "backup": {
     "backup_date": "تاريخ النسخة الاحتياطية",

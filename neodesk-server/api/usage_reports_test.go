@@ -9,8 +9,8 @@ import (
 
 // The usage of a verified heartbeat goes to the alert rules when the
 // reading was taken just now: a CPU value only with the time it covers,
-// the disk value only from an app that names its fullest disk (the
-// combined one means something else), and nothing from a device whose
+// the combined disk value only from an app that doesn't know the one of its
+// fullest disk, also when that one is null, and nothing from a device whose
 // reading is old or whose clock is wrong.
 func TestHeartbeatUsageGoesToTheAlertRules(t *testing.T) {
 	srv, deviceID, deviceUUID, devicePriv, responsePub, _ := newConnectionModeFixture(t)
@@ -22,7 +22,7 @@ func TestHeartbeatUsageGoesToTheAlertRules(t *testing.T) {
 		return fmt.Sprint(*v)
 	}
 	srv.SetUsageReports(func(u UsageReport) {
-		got = append(got, strings.Join([]string{u.DeviceID, show(u.CPU), show(u.Memory), show(u.FullestDisk), show(u.IdleSeconds)}, " "))
+		got = append(got, strings.Join([]string{u.DeviceID, show(u.CPU), show(u.Memory), show(u.FullestDisk), show(u.AllDisks), show(u.IdleSeconds)}, " "))
 	})
 	full := map[string]any{"cpu_percent": 84.5, "cpu_window_seconds": 60, "memory_percent": 41, "disk_percent": 22,
 		"fullest_disk_percent": 93, "idle_seconds": 700}
@@ -34,8 +34,10 @@ func TestHeartbeatUsageGoesToTheAlertRules(t *testing.T) {
 		status  string
 		want    string
 	}{
-		{"all values", time.Now().UTC().Format(time.RFC3339Nano), full, "ok", deviceID + " 84.5 41 93 700"},
-		{"no window, no fullest disk, no idle time", time.Now().Format(time.RFC3339), today, "ok", deviceID + " - 30 - -"},
+		{"all values", time.Now().UTC().Format(time.RFC3339Nano), full, "ok", deviceID + " 84.5 41 93 - 700"},
+		{"no window, no fullest disk, no idle time", time.Now().Format(time.RFC3339), today, "ok", deviceID + " - 30 - 87 -"},
+		{"a fullest disk the app can't tell", time.Now().Format(time.RFC3339),
+			map[string]any{"memory_percent": 30, "disk_percent": 87, "fullest_disk_percent": nil}, "ok", deviceID + " - 30 - - -"},
 		{"an old reading", time.Now().Add(-11 * time.Minute).Format(time.RFC3339), full, "ok", ""},
 		{"a clock ahead", time.Now().Add(11 * time.Minute).Format(time.RFC3339), full, "ok", ""},
 		{"no time", "", full, "ok", ""},

@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "วินาที",
     "view_result": "ดูผลลัพธ์",
-    "waiting_count": "รออุปกรณ์ {count}"
+    "waiting_count": "รออุปกรณ์ {count}",
+    "type_disk_usage_all": "การใช้ดิสก์ ทุกดิสก์รวมกัน (%)"
   },
   "backup": {
     "backup_date": "วันที่สำรองข้อมูล",

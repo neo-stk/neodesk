@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "सेकंड",
     "view_result": "नतीजा देखें",
-    "waiting_count": "{count} डिवाइस की प्रतीक्षा में"
+    "waiting_count": "{count} डिवाइस की प्रतीक्षा में",
+    "type_disk_usage_all": "डिस्क उपयोग, सभी डिस्क मिलाकर (%)"
   },
   "backup": {
     "backup_date": "बैकअप तिथि",

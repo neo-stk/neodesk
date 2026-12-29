@@ -1908,7 +1908,8 @@
     "unit_percent": "%",
     "unit_seconds": "秒",
     "view_result": "檢視結果",
-    "waiting_count": "{count} 個等待裝置"
+    "waiting_count": "{count} 個等待裝置",
+    "type_disk_usage_all": "磁盤使用率，所有磁盤合計 (%)"
   },
   "backup": {
     "backup_date": "備份日期",

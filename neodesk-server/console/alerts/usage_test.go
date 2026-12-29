@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 
@@ -152,6 +153,46 @@ func TestUsageOnSeveralServersRaisesOneAlert(t *testing.T) {
 		wg.Wait()
 		if got := alertsIn(t, db); len(got) != 1 {
 			t.Fatalf("alerts %+v, want one", got)
+		}
+	})
+}
+
+// The value of all disks together stands in for the fullest disk only
+// where it can't be wrong, "greater than" and "greater or equal", and the
+// alert says what was measured. Beside the exact value it doesn't count.
+func TestAllDisksStandInForTheFullestOne(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		gt := addRule(t, db, "disk_usage", "gt", 80, nil)
+		gte := addRule(t, db, "disk_usage", "gte", 87, nil)
+		for _, op := range []string{"lt", "lte", "neq"} {
+			addRule(t, db, "disk_usage", op, 88, nil)
+		}
+		addRule(t, db, "disk_usage", "eq", 87, nil)
+		engine := New(Options{DB: db, Logger: &logLines{}})
+		send := func(device string, u Usage) {
+			t.Helper()
+			if err := engine.EvaluateUsage(context.Background(), device, u); err != nil {
+				t.Fatal(err)
+			}
+		}
+		send("exact", Usage{FullestDisk: of(88), AllDisks: of(99)})
+		exact := alertsIn(t, db)
+		send("dev-1", Usage{AllDisks: of(87)})
+		got := alertsIn(t, db)[len(exact):]
+		if len(got) != 2 || got[0].ruleID+got[1].ruleID != gt+gte {
+			t.Fatalf("alerts %+v, want one of rule %d and one of rule %d", got, gt, gte)
+		}
+		if want := "Rule: disk_usage = 87 (gt 80), all disks together"; got[0].message != want && got[1].message != want {
+			t.Errorf("alerts %+v, want one with %q", got, want)
+		}
+		for _, a := range exact {
+			if !strings.Contains(a.message, "disk_usage = 88 ") || strings.Contains(a.message, "together") {
+				t.Errorf("alert %q, want the exact value", a.message)
+			}
+		}
+		var readings int
+		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM alert_history WHERE device_id = 'dev-1' AND reading LIKE '%disk_usage_all%'`).Scan(&readings); err != nil || readings != 2 {
+			t.Errorf("%d readings name all disks (%v), want 2", readings, err)
 		}
 	})
 }

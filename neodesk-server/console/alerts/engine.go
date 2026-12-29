@@ -328,7 +328,14 @@ func (e *Engine) loadRules(ctx context.Context, metricType string) []Rule {
 // whether an alert is in its cooldown and then leaves it. A report is
 // evaluated as before, in the cooldown step alone, so a reading just
 // before the cooldown ends waits for the writer and counts after it.
+//
+// metricType can be alertreading.AllDisks: the value goes to the rules on
+// disk use, and the alert says that it is all disks together.
 func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsbind.Value, metricType string, metric, minCooldownSecs float64, peek bool) error {
+	measure, note := metricType, ""
+	if measure == alertreading.AllDisks {
+		metricType, note = "disk_usage", ", all disks together"
+	}
 	for _, rule := range rules {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -357,7 +364,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		// The mails, channel messages, summary mails and the Alerts tab
 		// write what the rule saw in their reader's language; the stored
 		// message stays English (#583)
-		reading := &alertreading.Reading{Metric: metricType, Op: op, Value: metric, Threshold: limit}
+		reading := &alertreading.Reading{Metric: measure, Op: op, Value: metric, Threshold: limit}
 
 		cooldown, err := ruleCooldown(rule.CooldownSecs)
 		if err != nil {
@@ -408,7 +415,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			}
 			var t texts
 			message = t.of(rule.Name) + ": " + metricType + " = " + jsbind.NumberString(metric) +
-				" (" + op + " " + t.of(rule.ConditionValue) + ")"
+				" (" + op + " " + t.of(rule.ConditionValue) + ")" + note
 			if textErr = t.err; textErr != nil {
 				return textErr
 			}
@@ -451,13 +458,16 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			ruleID, _ := jsString(rule.ID)
 			ruleName, _ := jsString(rule.Name)
 			sev, _ := jsString(severity)
+			data := map[string]any{
+				"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
+				"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,
+			}
+			if measure != metricType {
+				data["measure"] = measure
+			}
 			e.opts.Integrations.Emit(ctx, integrations.Event{
 				Type: integrations.AlertRaised, Device: &integrations.Device{ID: device}, Subject: ruleName,
-				Link: integrations.DeviceLink(device),
-				Data: map[string]any{
-					"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
-					"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,
-				},
+				Link: integrations.DeviceLink(device), Data: data,
 			})
 		}
 

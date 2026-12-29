@@ -1908,7 +1908,8 @@
     "unit_percent": "%",
     "unit_seconds": "seconden",
     "view_result": "Resultaat bekijken",
-    "waiting_count": "{count} wachten op het apparaat"
+    "waiting_count": "{count} wachten op het apparaat",
+    "type_disk_usage_all": "Schijfgebruik, alle schijven samen (%)"
   },
   "backup": {
     "backup_date": "Back-updatum",

@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "sekunder",
     "view_result": "Vis resultat",
-    "waiting_count": "{count} venter på enheten"
+    "waiting_count": "{count} venter på enheten",
+    "type_disk_usage_all": "Diskbruk, alle disker samlet (%)"
   },
   "backup": {
     "backup_date": "Sikkerhetskopidato",
