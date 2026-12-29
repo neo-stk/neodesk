@@ -55,8 +55,10 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 	saveBackupSchedule: vi.fn(async () => ({})),
 	getBackupRetention: vi.fn(async () => ({ count: 0, source: 'unset' })),
 	setBackupRetention: vi.fn(async () => ({})),
-	checkBackup: vi.fn(async () => ({ missing: ['users'], incomplete: true })),
-	restoreBackup: vi.fn(),
+	checkBackup: vi.fn(async (): Promise<{ missing: string[]; incomplete: boolean }> => ({
+		missing: [],
+		incomplete: false
+	})),
 	listUpdateBackups: vi.fn(async () => [])
 }));
 
@@ -287,7 +289,9 @@ describe('Backups page', () => {
 				compared: true,
 				accounts_back: ['leaver'],
 				accounts_back_enabled: [],
-				org_accounts_back: ['guest (Acme)']
+				org_accounts_back: ['guest (Acme)'],
+				missing: [],
+				incomplete: false
 			};
 		});
 		render(BackupTab);
@@ -318,6 +322,7 @@ describe('Backups page', () => {
 	});
 
 	test('restore: a backup without the accounts says so and needs a yes of its own', async () => {
+		vi.mocked(api.checkBackup).mockResolvedValueOnce({ missing: ['users'], incomplete: true });
 		vi.mocked(api.restoreBackup).mockResolvedValue({
 			type: 'full',
 			restored: [],
@@ -326,7 +331,12 @@ describe('Backups page', () => {
 			requires_restart: false,
 			backed_up_at: null,
 			missing: ['users'],
-			incomplete: true
+			incomplete: true,
+			signed_out: false,
+			compared: true,
+			accounts_back: [],
+			accounts_back_enabled: [],
+			org_accounts_back: []
 		});
 		const user = userEvent.setup();
 		render(BackupTab);
@@ -345,6 +355,7 @@ describe('Backups page', () => {
 		expect(api.checkBackup).toHaveBeenCalledWith(archive);
 		expect(api.restoreBackup).not.toHaveBeenCalled();
 		expect(dialog).toHaveTextContent('backups_page.restore_incomplete');
+		expect(dialog).not.toHaveTextContent('Sign in afterwards with an account');
 		const go = within(dialog).getByRole('button', { name: 'settings.backup_tab.confirm_button' });
 		expect(go).toBeDisabled();
 		await user.click(within(dialog).getByRole('checkbox', { name: 'backups_page.restore_without_accounts' }));
