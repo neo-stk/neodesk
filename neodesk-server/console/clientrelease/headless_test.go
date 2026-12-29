@@ -162,6 +162,23 @@ func TestHeadlessPackageIsTheCheckedFile(t *testing.T) {
 	}
 }
 
+// tooManyPackages are the files of a release that lists one package more than
+// headlessMaxPackages. There are only that many names, so one comes twice.
+func tooManyPackages() map[string][]byte {
+	files, assets := map[string][]byte{}, []map[string]any{}
+	for _, system := range []string{"linux-x86_64", "linux-aarch64", "windows-x86_64", "windows-aarch64"} {
+		for _, ext := range []string{".tar.gz", ".zip"} {
+			name, data := "neodesk-headless-1.7.3-"+system+ext, []byte(system+ext)
+			files[name] = data
+			assets = append(assets, map[string]any{"name": name, "sha256": sha256Hex(data), "size": len(data)})
+		}
+	}
+	assets = append(assets, assets[0])
+	files[HeadlessManifestFile], _ = json.Marshal(map[string]any{
+		"schema_version": 1, "sku": headlessSKU, "version": "1.7.3", "assets": assets})
+	return files
+}
+
 func TestHeadlessReleaseIsRefused(t *testing.T) {
 	asset := func(m map[string]any, key string, value any) {
 		for _, a := range m["assets"].([]map[string]any) {
@@ -171,12 +188,13 @@ func TestHeadlessReleaseIsRefused(t *testing.T) {
 		}
 	}
 	for name, change := range map[string]func(map[string]any){
-		"another product":           func(m map[string]any) { m["sku"] = "neodesk-desktop" },
-		"no version":                func(m map[string]any) { m["version"] = "" },
-		"a version that is a path":  func(m map[string]any) { m["version"] = "../1.7.3" },
-		"a hash the list hasn't":    func(m map[string]any) { asset(m, "sha256", strings.Repeat("0", 64)) },
-		"a package without a size":  func(m map[string]any) { asset(m, "size", 0) },
-		"a package that is too big": func(m map[string]any) { asset(m, "size", int64(maxPackage)+1) },
+		"another product":             func(m map[string]any) { m["sku"] = "neodesk-desktop" },
+		"no version":                  func(m map[string]any) { m["version"] = "" },
+		"packages of another version": func(m map[string]any) { m["version"] = "1.7.4" },
+		"a version that is a path":    func(m map[string]any) { m["version"] = "../1.7.3" },
+		"a hash the list hasn't":      func(m map[string]any) { asset(m, "sha256", strings.Repeat("0", 64)) },
+		"a package without a size":    func(m map[string]any) { asset(m, "size", 0) },
+		"a package that is too big":   func(m map[string]any) { asset(m, "size", int64(maxPackage)+1) },
 		"a package not in the list": func(m map[string]any) {
 			asset(m, "name", "neodesk-headless-1.7.3-linux-aarch64.tar.gz")
 		},
@@ -206,6 +224,26 @@ func TestHeadlessReleaseIsRefused(t *testing.T) {
 			if err := spoil(dir); err != nil {
 				t.Fatal(err)
 			}
+			if err := s.PrepareHeadless(context.Background()); err == nil || s.Headless() != nil {
+				t.Errorf("taken: %v", err)
+			}
+		})
+	}
+	// Everything else about these releases is right
+	pub, priv := newKey(t)
+	_, otherKey := newKey(t)
+	manifestPlus := signedRelease(priv, headlessFilesOf(nil))
+	manifestPlus[HeadlessManifestFile] = append(manifestPlus[HeadlessManifestFile], ' ')
+	otherList := signedRelease(priv, headlessFilesOf(nil))
+	otherList[SignatureFile] = sign(priv, sumsOf(packages()))
+	for name, files := range map[string]map[string][]byte{
+		"another key's signature":       signedRelease(otherKey, headlessFilesOf(nil)),
+		"another list's signature":      otherList,
+		"a manifest with one byte more": manifestPlus,
+		"too many packages":             signedRelease(priv, tooManyPackages()),
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := folderOf(t, pub, files)
 			if err := s.PrepareHeadless(context.Background()); err == nil || s.Headless() != nil {
 				t.Errorf("taken: %v", err)
 			}
