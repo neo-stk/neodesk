@@ -179,9 +179,9 @@ func TestAgainstAPIServer(t *testing.T) {
 		wantJSON(t, "GetBlocklist", c.GetBlocklist(ctx), `{"success":true,"data":{"count":0,"enabled":true,"entries":null}}`)
 		wantJSON(t, "RemoveBlocklistEntry", c.RemoveBlocklistEntry(ctx, "10.9.8.7"), `{"success":false,"error":"Entry not found"}`)
 
-		wantJSON(t, "GetConfig of an unset key", c.GetConfig(ctx, "k1"), `{"success":true,"data":{"key":"k1","value":""}}`)
-		wantJSON(t, "SetConfig", c.SetConfig(ctx, "k1", "v"), `{"success":true,"data":{"key":"k1","status":"ok"}}`)
-		wantJSON(t, "GetConfig", c.GetConfig(ctx, "k1"), `{"success":true,"data":{"key":"k1","value":"v"}}`)
+		wantJSON(t, "GetConfig of an unset key", c.GetConfig(ctx, "cdap_enabled"), `{"success":true,"data":{"key":"cdap_enabled","value":""}}`)
+		wantJSON(t, "SetConfig", c.SetConfig(ctx, "cdap_enabled", "Y"), `{"success":true,"data":{"key":"cdap_enabled","status":"ok"}}`)
+		wantJSON(t, "GetConfig", c.GetConfig(ctx, "cdap_enabled"), `{"success":true,"data":{"key":"cdap_enabled","value":"Y"}}`)
 		wantJSON(t, "GetConfig with a bad key", c.GetConfig(ctx, "bad key"), badRequest400)
 		wantJSON(t, "SetConfig with a bad key", c.SetConfig(ctx, "bad key", "v"),
 			`{"success":false,"error":"Invalid config key. Must be 1-64 alphanumeric characters, underscores, hyphens, or dots."}`)

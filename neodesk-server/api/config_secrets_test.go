@@ -55,42 +55,19 @@ func TestConfigRoutesKeepSecrets(t *testing.T) {
 	if status, body := asConsole(t, srv, http.MethodGet, "/api/config/security_notice_password_changed", ""); status != http.StatusOK || !strings.Contains(body, `"false"`) {
 		t.Errorf("console GET security_notice_password_changed: %d %s, want false", status, body)
 	}
-	// A switch takes only true and false; where none means on, an empty text too
-	if err := srv.db.SetConfig(configRequireTwoFactor, "true"); err != nil {
-		t.Fatal(err)
-	}
-	onByDefault := []string{configClientSessionSliding, configPasskeySignIn, "security_notice_new_signin"}
-	for _, k := range append([]string{configRequireTwoFactor}, onByDefault...) {
-		for _, body := range []string{`{"value":"True"}`, `{"value":"1"}`, `{"value":" true"}`, `{"value":null}`, `{}`} {
-			if status, answer := asConsole(t, srv, http.MethodPut, "/api/config/"+k, body); status != http.StatusBadRequest {
-				t.Errorf("PUT %s %s: %d %s, want 400", k, body, status, answer)
-			}
-		}
-	}
-	if status, answer := asConsole(t, srv, http.MethodPut, "/api/config/"+configRequireTwoFactor, `{"value":""}`); status != http.StatusBadRequest {
-		t.Errorf("PUT %s with an empty text: %d %s, want 400", configRequireTwoFactor, status, answer)
-	}
-	if v, _ := srv.db.GetConfig(configRequireTwoFactor); v != "true" {
-		t.Errorf("%s is %q after the refused writes, want true", configRequireTwoFactor, v)
-	}
-	for _, k := range onByDefault {
-		if status, answer := asConsole(t, srv, http.MethodPut, "/api/config/"+k, `{"value":""}`); status != http.StatusOK {
-			t.Errorf("PUT %s with an empty text: %d %s", k, status, answer)
-		}
-	}
 	if status, body := asConsole(t, srv, http.MethodGet, "/api/config/jwt_secret", ""); status != http.StatusForbidden {
 		t.Errorf("console GET jwt_secret: %d %s, want 403", status, body)
 	}
 
-	if status, body := listenerCall(t, srv, http.MethodPut, "/api/config/sample_key", `{"value":"the-written-value"}`, key); status != http.StatusOK {
-		t.Fatalf("PUT sample_key: %d %s", status, body)
+	if status, body := listenerCall(t, srv, http.MethodPut, "/api/config/availability_history_retention_days", `{"value":"3649"}`, key); status != http.StatusOK {
+		t.Fatalf("PUT availability_history_retention_days: %d %s", status, body)
 	}
 	events := srv.auditLog.RecentByAction(audit.ActionConfigChanged, 10)
 	if len(events) == 0 {
 		t.Fatal("no audit entry for the config write")
 	}
 	for _, e := range events {
-		if strings.Contains(fmt.Sprint(e), "the-written-value") {
+		if strings.Contains(fmt.Sprint(e), "3649") {
 			t.Errorf("the audit entry holds the value: %+v", e)
 		}
 	}

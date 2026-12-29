@@ -89,24 +89,6 @@ func configKeyIsSecret(key string) bool {
 	return false
 }
 
-// configPasskeySignIn is the server_config key of the switch that lets a
-// passkey sign in without a password (console/authn PasskeySignInKey).
-const configPasskeySignIn = "passkey_signin"
-
-// configTakes reports whether a server_config key takes value, nil for a
-// request without one. A switch takes "true" or "false": any other text
-// would count as off or as nothing. Where an empty one means that the
-// default applies, which is on, it is taken too: the console puts it back
-// when a save fails half way.
-func configTakes(key string, value *string) bool {
-	k := strings.ToLower(key)
-	onByDefault := k == configClientSessionSliding || k == configPasskeySignIn || strings.HasPrefix(k, "security_notice_")
-	if !onByDefault && k != configRequireTwoFactor {
-		return true
-	}
-	return value != nil && (*value == "true" || *value == "false" || *value == "" && onByDefault)
-}
-
 // ldapAuthProvider is implemented by *auth.LDAPProvider and test mocks.
 type ldapAuthProvider interface {
 	IsEnabled() bool
@@ -2320,15 +2302,16 @@ func (s *Server) handleSetConfig(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		return
 	}
-	if !configTakes(key, body.Value) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": key + " takes only the value true or false"})
+	values, written := configValuesOf(key)
+	if !written {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": key + " can't be set with this route"})
 		return
 	}
-	value := ""
-	if body.Value != nil {
-		value = *body.Value
+	if body.Value == nil || !values.ok(*body.Value) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": key + " takes only " + values.takes})
+		return
 	}
-	if err := s.db.SetConfig(key, value); err != nil {
+	if err := s.db.SetConfig(key, *body.Value); err != nil {
 		writeInternalError(w, err, "SetConfig")
 		return
 	}
