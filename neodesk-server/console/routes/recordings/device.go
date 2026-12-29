@@ -339,7 +339,7 @@ func (h *handlers) noteNotSealed(r *http.Request, deviceID string) {
 	h.mu.Unlock()
 	if fresh {
 		_ = h.d.Audit.ForDevice(deviceID).Write(r.Context(), 0, "recording_unavailable",
-			fmt.Sprintf("Recording upload of device %s refused: the computer seals its recordings and this upload isn't sealed (%s). If an older app was installed there and this stays, delete the device for good and approve it anew", deviceID, recordings.ErrNotSealed.Code), kit.ClientIP(r))
+			fmt.Sprintf("Recording upload of device %s refused: the computer seals its recordings and this upload isn't sealed (%s). If an older app was installed there and this stays, install the current one again; to keep the older one, leave the current one online for two minutes before going back", deviceID, recordings.ErrNotSealed.Code), kit.ClientIP(r))
 	}
 }
 

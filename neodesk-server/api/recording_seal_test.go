@@ -56,6 +56,10 @@ func TestUploadsStaySealedAsLongAsTheAppSealsThem(t *testing.T) {
 	postHeartbeat(t, srv, id, uuid, seal(CapSealedRecordings))
 	want("the new app's heartbeat", false)
 
+	postHeartbeat(t, srv, id, uuid, seal())
+	want("an older app after the new one was online", true)
+	upload()
+
 	if err := srv.resetSecureDeviceState(id); err != nil {
 		t.Fatal(err)
 	}
