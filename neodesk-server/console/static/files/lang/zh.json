@@ -2385,8 +2385,8 @@
       "set_up_admin": "可以更改服务器设置的人可在“设置”、“集成与邮件”、“通知渠道”中设置一个。",
       "switched_off": "{service}，已关闭",
       "limited": "{service}，仅限 {scope} 的设备",
-      "outside": "其他组织的渠道",
-      "outside_hint": "你无法选择此渠道。在你取消勾选之前，它会与其他渠道一起保留。"
+      "outside": "你无法选择的渠道",
+      "outside_hint": "在你取消勾选之前，它会与其他渠道一起保留。"
     },
     "rules": {
       "addresses_many": "{count} 个地址",

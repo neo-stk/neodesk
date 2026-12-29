@@ -168,6 +168,11 @@ func TestAnUnreadableLimitHoldsBackItsOwnChannelOnly(t *testing.T) {
 		if n, m := len(open.all()), len(group.all()); n != 1 || m != 0 {
 			t.Errorf("while the group can't be read: %d without a limit and %d for the group, want 1 and 0", n, m)
 		}
+		var attempts, failures int
+		if err := db.QueryRow(ctx, `SELECT SUM(d.attempts), SUM(t.failures) FROM integration_deliveries d JOIN integration_targets t ON t.id = d.target_id
+			WHERE t.name = 'Till'`).Scan(&attempts, &failures); err != nil || attempts != 1 || failures != 0 {
+			t.Errorf("the group's channel: %d attempts and %d failures (%v), want one attempt that doesn't count against it", attempts, failures, err)
+		}
 		rename("away", "device_group_members")
 		r.pass(time.Hour)
 		r.settle()

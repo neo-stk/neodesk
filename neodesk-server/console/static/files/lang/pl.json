@@ -2407,8 +2407,8 @@
       "set_up_admin": "Osoba, która może zmieniać ustawienia serwera, może go skonfigurować w Ustawienia, Integracje i poczta, Kanały powiadomień.",
       "switched_off": "{service}, wyłączony",
       "limited": "{service}, tylko urządzenia z {scope}",
-      "outside": "Kanał innej organizacji",
-      "outside_hint": "Nie możesz wybrać tego kanału. Pozostanie z innymi, dopóki go nie odznaczysz."
+      "outside": "Kanał, którego nie możesz wybrać",
+      "outside_hint": "Pozostanie z innymi, dopóki go nie odznaczysz."
     },
     "rules": {
       "addresses_many": "{count} adresy",

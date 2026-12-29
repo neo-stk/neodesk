@@ -2391,8 +2391,8 @@
       "set_up_admin": "En, der må ændre serverindstillingerne, kan oprette en under Indstillinger, Integrationer og mail, Notifikationskanaler.",
       "switched_off": "{service}, slået fra",
       "limited": "{service}, kun enheder i {scope}",
-      "outside": "En anden organisations kanal",
-      "outside_hint": "Du kan ikke vælge denne kanal. Den bliver sammen med de andre, indtil du fjerner fluebenet."
+      "outside": "En kanal, du ikke kan vælge",
+      "outside_hint": "Den bliver sammen med de andre, indtil du fjerner fluebenet."
     },
     "rules": {
       "addresses_many": "{count} adresser",

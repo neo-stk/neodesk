@@ -44,13 +44,20 @@ export async function listChannels(signal?: AbortSignal): Promise<ChannelName[]>
 
 const Outside = v.looseObject({ outside: Ids });
 
+/** How many ids go into one request: the server takes 200, an address at most about 8,000 characters */
+const ASK_AT_ONCE = 100;
+
 /** Which of these ids name a channel the account can't pick; the others name none any more */
 export async function channelsOutside(ids: readonly string[], signal?: AbortSignal): Promise<string[]> {
-	const out = await api(Data(Outside), '/api/integrations/channels', {
-		query: { picked: ids.join(',') },
-		signal
-	});
-	return out.outside;
+	const outside: string[] = [];
+	for (let i = 0; i < ids.length; i += ASK_AT_ONCE) {
+		const out = await api(Data(Outside), '/api/integrations/channels', {
+			query: { picked: ids.slice(i, i + ASK_AT_ONCE).join(',') },
+			signal
+		});
+		outside.push(...out.outside);
+	}
+	return outside;
 }
 
 const RuleMap = v.pipe(

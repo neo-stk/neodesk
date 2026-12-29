@@ -2391,8 +2391,8 @@
       "set_up_admin": "Sunucu ayarlarını değiştirebilen biri Ayarlar, Entegrasyonlar ve e-posta, Bildirim kanalları bölümünden bir tane kurabilir.",
       "switched_off": "{service}, kapalı",
       "limited": "{service}, yalnızca {scope} cihazları",
-      "outside": "Başka bir kuruluşun kanalı",
-      "outside_hint": "Bu kanalı seçemezsiniz. İşaretini kaldırana kadar diğerleriyle birlikte kalır."
+      "outside": "Seçemeyeceğiniz bir kanal",
+      "outside_hint": "İşaretini kaldırana kadar diğerleriyle birlikte kalır."
     },
     "rules": {
       "addresses_many": "{count} adres",

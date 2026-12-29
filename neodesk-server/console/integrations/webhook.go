@@ -250,7 +250,7 @@ func (e *endpoints) Deliver(ctx context.Context, d *Delivery, ev Event) Attempt 
 		return Attempt{Err: "the integration was deleted", Final: true}
 	}
 	if err != nil {
-		return Attempt{Err: "the integration can't be read"}
+		return Attempt{Err: "the integration can't be read", NotAsked: true}
 	}
 	if !t.Enabled && ev.Type != WebhookTest {
 		return Attempt{Err: "the integration is switched off", Final: true}
@@ -263,7 +263,7 @@ func (e *endpoints) Deliver(ctx context.Context, d *Delivery, ev Event) Attempt 
 	}
 	ev, fits, err := e.s.part(ctx, t, ev)
 	if err != nil {
-		return Attempt{Err: err.Error()}
+		return Attempt{Err: err.Error(), NotAsked: true}
 	}
 	if !fits {
 		return Attempt{Err: errSourcedOutOfScope, Final: true}

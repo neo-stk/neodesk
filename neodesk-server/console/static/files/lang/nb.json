@@ -2391,8 +2391,8 @@
       "set_up_admin": "Den som kan endre serverinnstillingene, kan sette opp en under Innstillinger, Integrasjoner og e-post, Varslingskanaler.",
       "switched_off": "{service}, slått av",
       "limited": "{service}, bare enheter i {scope}",
-      "outside": "En annen organisasjons kanal",
-      "outside_hint": "Du kan ikke velge denne kanalen. Den blir sammen med de andre til du fjerner haken."
+      "outside": "En kanal du ikke kan velge",
+      "outside_hint": "Den blir sammen med de andre til du fjerner haken."
     },
     "rules": {
       "addresses_many": "{count} adresser",

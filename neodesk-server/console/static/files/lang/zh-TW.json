@@ -2385,8 +2385,8 @@
       "set_up_admin": "可變更伺服器設定的人可在「設置」、「整合與郵件」、「通知管道」中設定一個。",
       "switched_off": "{service}，已關閉",
       "limited": "{service}，僅限 {scope} 的裝置",
-      "outside": "其他組織的頻道",
-      "outside_hint": "您無法選擇此頻道。在您取消勾選之前，它會與其他頻道一起保留。"
+      "outside": "您無法選擇的頻道",
+      "outside_hint": "在您取消勾選之前，它會與其他頻道一起保留。"
     },
     "rules": {
       "addresses_many": "{count} 個地址",

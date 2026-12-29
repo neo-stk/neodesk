@@ -52,6 +52,10 @@ type Attempt struct {
 	Err string
 	// Final says not to try again (a refusal that will not change).
 	Final bool
+	// NotAsked says that the server couldn't read what it needs to know
+	// before it sends. The delivery is tried again, and the target's run of
+	// failures doesn't grow: its receiver did nothing wrong.
+	NotAsked bool
 	// Disable says the target is gone (410): switch it off.
 	Disable bool
 	// RetryAfter is the wait the answer asked for, 0 for none.
@@ -675,7 +679,7 @@ func (s *Service) attempt(ctx context.Context, d *Delivery) {
 			ev = list
 		}
 		if err != nil {
-			a = Attempt{Err: "the collected alerts can't be read"}
+			a = Attempt{Err: "the collected alerts can't be read", NotAsked: true}
 			break
 		}
 		a = k.Deliver(ctx, d, ev)
@@ -718,6 +722,9 @@ func (s *Service) record(ctx context.Context, d *Delivery, a Attempt, k Sink) {
 		if !a.OK && a.Disable && k != nil {
 			k.Gone(ctx, d.TargetID, "gone")
 		}
+		return
+	}
+	if a.NotAsked {
 		return
 	}
 	s.countOutcome(ctx, d.TargetID, a, now)

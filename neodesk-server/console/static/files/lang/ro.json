@@ -2402,8 +2402,8 @@
       "set_up_admin": "Cine poate modifica setările serverului poate configura unul în Setări, Integrări și e-mail, Canale de notificare.",
       "switched_off": "{service}, dezactivat",
       "limited": "{service}, doar dispozitivele din {scope}",
-      "outside": "Canalul altei organizații",
-      "outside_hint": "Nu puteți alege acest canal. Rămâne alături de celelalte până îl debifați."
+      "outside": "Un canal pe care nu îl puteți alege",
+      "outside_hint": "Rămâne alături de celelalte până îl debifați."
     },
     "rules": {
       "addresses_many": "{count} adrese",

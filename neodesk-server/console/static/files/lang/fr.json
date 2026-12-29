@@ -2385,8 +2385,8 @@
       "set_up_admin": "Une personne autorisée à modifier les paramètres du serveur peut en créer un dans Paramètres, Intégrations et e-mail, Canaux de notification.",
       "switched_off": "{service}, désactivé",
       "limited": "{service}, seulement les appareils de {scope}",
-      "outside": "Canal d'une autre organisation",
-      "outside_hint": "Vous ne pouvez pas choisir ce canal. Il reste avec les autres jusqu'à ce que vous le décochiez."
+      "outside": "Un canal que vous ne pouvez pas choisir",
+      "outside_hint": "Il reste avec les autres jusqu'à ce que vous le décochiez."
     },
     "rules": {
       "addresses_many": "{count} adresses",

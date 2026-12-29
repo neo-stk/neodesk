@@ -2,8 +2,8 @@
   Pick notification channels (Settings > Integrations): a checkbox for
   each channel by name, its service under it, a switched-off channel
   marked as such, a limited one with the devices it is limited to. A picked
-  id the list has no channel for shows as "Another organization's channel"
-  when the account just can't pick it, else as "Deleted channel"; both can
+  id the list has no channel for shows as "A channel you can't pick" when
+  it exists, else as "Deleted channel"; both can
   be unticked. Without any channel: one
   sentence, with the link to Settings > Integrations for accounts that
   may follow it (server.config), else who can set one up.

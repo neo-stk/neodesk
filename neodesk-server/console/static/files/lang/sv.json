@@ -2391,8 +2391,8 @@
       "set_up_admin": "Den som får ändra serverinställningarna kan skapa en under Inställningar, Integrationer och e-post, Aviseringskanaler.",
       "switched_off": "{service}, avstängd",
       "limited": "{service}, bara enheter i {scope}",
-      "outside": "En annan organisations kanal",
-      "outside_hint": "Du kan inte välja den här kanalen. Den är kvar bland de andra tills du avmarkerar den."
+      "outside": "En kanal du inte kan välja",
+      "outside_hint": "Den är kvar bland de andra tills du avmarkerar den."
     },
     "rules": {
       "addresses_many": "{count} adresser",

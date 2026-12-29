@@ -2385,8 +2385,8 @@
       "set_up_admin": "サーバー設定を変更できる人が「設定」、「連携とメール」、「通知先」で作成できます。",
       "switched_off": "{service}、オフ",
       "limited": "{service}、{scope} のデバイスのみ",
-      "outside": "別の組織のチャンネル",
-      "outside_hint": "このチャンネルは選べません。チェックを外すまでほかのチャンネルと一緒に残ります。"
+      "outside": "選べないチャンネル",
+      "outside_hint": "チェックを外すまでほかのチャンネルと一緒に残ります。"
     },
     "rules": {
       "addresses_many": "{count} 件のアドレス",

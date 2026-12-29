@@ -2385,8 +2385,8 @@
       "set_up_admin": "Wie de serverinstellingen mag wijzigen, kan er een instellen via Instellingen, Integraties en e-mail, Meldingskanalen.",
       "switched_off": "{service}, uitgeschakeld",
       "limited": "{service}, alleen apparaten van {scope}",
-      "outside": "Kanaal van een andere organisatie",
-      "outside_hint": "U kunt dit kanaal niet kiezen. Het blijft bij de andere staan tot u het uitvinkt."
+      "outside": "Een kanaal dat u niet kunt kiezen",
+      "outside_hint": "Het blijft bij de andere staan tot u het uitvinkt."
     },
     "rules": {
       "addresses_many": "{count} adressen",

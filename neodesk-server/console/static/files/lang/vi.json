@@ -2391,8 +2391,8 @@
       "set_up_admin": "Người được phép thay đổi cài đặt máy chủ có thể thiết lập trong Cài đặt, Tích hợp và email, Kênh thông báo.",
       "switched_off": "{service}, đã tắt",
       "limited": "{service}, chỉ thiết bị của {scope}",
-      "outside": "Kênh của tổ chức khác",
-      "outside_hint": "Bạn không thể chọn kênh này. Nó vẫn ở cùng các kênh khác cho đến khi bạn bỏ chọn."
+      "outside": "Kênh bạn không thể chọn",
+      "outside_hint": "Nó vẫn ở cùng các kênh khác cho đến khi bạn bỏ chọn."
     },
     "rules": {
       "addresses_many": "{count} địa chỉ",

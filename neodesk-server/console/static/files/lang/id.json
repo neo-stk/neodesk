@@ -2391,8 +2391,8 @@
       "set_up_admin": "Orang yang boleh mengubah pengaturan server dapat menyiapkannya di Pengaturan, Integrasi & email, Saluran notifikasi.",
       "switched_off": "{service}, dimatikan",
       "limited": "{service}, hanya perangkat {scope}",
-      "outside": "Saluran organisasi lain",
-      "outside_hint": "Anda tidak dapat memilih saluran ini. Saluran ini tetap ada sampai Anda menghapus centangnya."
+      "outside": "Saluran yang tidak dapat Anda pilih",
+      "outside_hint": "Saluran ini tetap ada sampai Anda menghapus centangnya."
     },
     "rules": {
       "addresses_many": "{count} alamat",

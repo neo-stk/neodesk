@@ -2396,8 +2396,8 @@
       "set_up_admin": "Nastavit ho v Nastavení, Integrace a pošta, Kanály oznámení může ten, kdo smí měnit nastavení serveru.",
       "switched_off": "{service}, vypnutý",
       "limited": "{service}, jen zařízení z {scope}",
-      "outside": "Kanál jiné organizace",
-      "outside_hint": "Tento kanál nemůžete vybrat. Zůstane u ostatních, dokud nezrušíte zaškrtnutí."
+      "outside": "Kanál, který nemůžete vybrat",
+      "outside_hint": "Zůstane u ostatních, dokud nezrušíte zaškrtnutí."
     },
     "rules": {
       "addresses_many": "{count} adres",

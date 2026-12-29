@@ -2385,8 +2385,8 @@
             "set_up_admin": "Someone who may change the server settings can set one up in Settings, Integrations & mail, Notification channels.",
             "switched_off": "{service}, switched off",
             "limited": "{service}, only devices of {scope}",
-            "outside": "Another organization's channel",
-            "outside_hint": "You can't pick this channel. It stays with the others until you untick it."
+            "outside": "A channel you can't pick",
+            "outside_hint": "It stays with the others until you untick it."
         },
         "rules": {
             "addresses_many": "{count} addresses",

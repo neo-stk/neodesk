@@ -2391,8 +2391,8 @@
       "set_up_admin": "Palvelimen asetuksia muokkaava henkilö voi luoda kanavan kohdassa Asetukset, Integraatiot ja sähköposti, Ilmoituskanavat.",
       "switched_off": "{service}, pois päältä",
       "limited": "{service}, vain kohteen {scope} laitteet",
-      "outside": "Toisen organisaation kanava",
-      "outside_hint": "Et voi valita tätä kanavaa. Se pysyy muiden mukana, kunnes poistat valinnan."
+      "outside": "Kanava, jota et voi valita",
+      "outside_hint": "Se pysyy muiden mukana, kunnes poistat valinnan."
     },
     "rules": {
       "addresses_many": "{count} osoitetta",

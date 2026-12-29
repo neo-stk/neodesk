@@ -2385,8 +2385,8 @@
       "set_up_admin": "Chi può modificare le impostazioni del server può configurarne uno in Impostazioni, Integrazioni ed e-mail, Canali di notifica.",
       "switched_off": "{service}, disattivato",
       "limited": "{service}, solo dispositivi di {scope}",
-      "outside": "Canale di un'altra organizzazione",
-      "outside_hint": "Non puoi scegliere questo canale. Resta con gli altri finché non togli la spunta."
+      "outside": "Un canale che non puoi scegliere",
+      "outside_hint": "Resta con gli altri finché non togli la spunta."
     },
     "rules": {
       "addresses_many": "{count} indirizzi",

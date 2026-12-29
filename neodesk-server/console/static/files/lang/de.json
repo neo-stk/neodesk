@@ -2385,8 +2385,8 @@
       "set_up_admin": "Wer die Servereinstellungen ändern darf, kann unter Einstellungen, Integrationen und E-Mail, Benachrichtigungskanäle einen einrichten.",
       "switched_off": "{service}, ausgeschaltet",
       "limited": "{service}, nur Geräte von {scope}",
-      "outside": "Kanal einer anderen Organisation",
-      "outside_hint": "Diesen Kanal kannst du nicht auswählen. Er bleibt dabei, bis du den Haken herausnimmst."
+      "outside": "Ein Kanal, den du nicht auswählen kannst",
+      "outside_hint": "Er bleibt dabei, bis du den Haken herausnimmst."
     },
     "rules": {
       "addresses_many": "{count} Adressen",

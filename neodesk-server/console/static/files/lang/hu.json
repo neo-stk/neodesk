@@ -2391,8 +2391,8 @@
       "set_up_admin": "Aki módosíthatja a szerver beállításait, létrehozhat egyet a Beállítások, Integrációk és e-mail, Értesítési csatornák alatt.",
       "switched_off": "{service}, kikapcsolva",
       "limited": "{service}, csak {scope} eszközei",
-      "outside": "Egy másik szervezet csatornája",
-      "outside_hint": "Ezt a csatornát nem választhatja ki. A többivel együtt marad, amíg ki nem veszi a pipát."
+      "outside": "Egy csatorna, amelyet nem választhat ki",
+      "outside_hint": "A többivel együtt marad, amíg ki nem veszi a pipát."
     },
     "rules": {
       "addresses_many": "{count} cím",
