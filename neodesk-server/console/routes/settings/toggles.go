@@ -371,9 +371,15 @@ func orAny(value, fallback any) any {
 // require_approval, rich_approve, tag_picker}, each optional:
 // require_approval true means "managed", false means "open" unless another
 // mode than "managed" is given. A save without a mode reads the mode first,
-// for its answer: when it can't be read, nothing is saved.
+// for its answer: when it can't be read, nothing is saved. A switch that is
+// no boolean is refused.
 func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 	body, _ := jsreq.Body(r).(*goapi.Object)
+	for _, field := range []string{"require_approval", "rich_approve", "tag_picker"} {
+		if _, ok := switchOr(w, r, body, field, false); !ok {
+			return
+		}
+	}
 	mode, hasMode := body.Get("mode"), body.Has("mode")
 	switch approval := body.Get("require_approval"); {
 	case approval == true:
@@ -402,7 +408,7 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 		if !body.Has(toggle.field) {
 			continue
 		}
-		if err := setSetting(r.Context(), g.d.Store, toggle.key, strconv.FormatBool(goapi.Truthy(body.Get(toggle.field)))); err != nil {
+		if err := setSetting(r.Context(), g.d.Store, toggle.key, strconv.FormatBool(body.Get(toggle.field) == true)); err != nil {
 			g.serverError(w, r, "Set enrollment settings error", err)
 			return
 		}
@@ -454,10 +460,8 @@ const (
 )
 
 // checkSessionDays refuses client session days a save would otherwise
-// replace: each given one must be a whole number from 1 to 365, and with
-// renewal on the maximum can't be shorter than the duration.
+// replace: each given one must be a whole number from 1 to 365.
 func checkSessionDays(body any) (field, code string) {
-	days := map[string]float64{}
 	for _, name := range []string{"expiry_days", "max_days"} {
 		if !hasField(body, name) {
 			continue
@@ -466,12 +470,6 @@ func checkSessionDays(body any) (field, code string) {
 		if !ok || n != math.Trunc(n) || n < 1 || n > 365 {
 			return name, "days_range"
 		}
-		days[name] = n
-	}
-	expiry, hasExpiry := days["expiry_days"]
-	max, hasMax := days["max_days"]
-	if hasExpiry && hasMax && max < expiry && parseSessionBool(jsreq.Prop(body, "sliding"), true) {
-		return "max_days", "max_below_duration"
 	}
 	return "", ""
 }
@@ -525,24 +523,51 @@ func (g *general) getClientSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 // setClientSessions answers PUT /api/settings/client-sessions with
-// {expiry_days, sliding, max_days}. The server keeps the values; the
-// expiry is also written into the console's .env when that file exists
+// {expiry_days, sliding, max_days}. One the body leaves out stays as it is;
+// with renewal on, the maximum can't be shorter than the duration. The
+// server keeps the values; the expiry is also written into the console's .env when that file exists
 // (a .env that cannot be written is only logged), and the next client
 // token lasts that long. When the server refuses a value, those it took
 // are put back as they were, so a failed save changes nothing. A body with
-// none of the values is refused.
+// none of the values, or with a sliding that is no boolean, is refused.
 func (g *general) setClientSessions(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if refuseNothingToSave(w, r, body, "expiry_days", "sliding", "max_days") {
 		return
 	}
-	if field, code := checkSessionDays(body); field != "" {
+	refuse := func(field, code string) {
 		kit.JSON(w, r, http.StatusBadRequest, fieldFailure{Error: kit.T(r, "settings.signin.check_"+code, nil), Field: field})
+	}
+	if field, code := checkSessionDays(body); field != "" {
+		refuse(field, code)
 		return
 	}
-	expiryDays := clampSessionDays(jsreq.Prop(body, "expiry_days"), 7)
-	maxDays := clampSessionDays(jsreq.Prop(body, "max_days"), 30)
-	sliding := jsreq.Prop(body, "sliding") != false
+	sliding, ok := switchOr(w, r, body, "sliding", defaultSessionSliding)
+	if !ok {
+		return
+	}
+	expiry, longest := jsreq.Prop(body, "expiry_days"), jsreq.Prop(body, "max_days")
+	if !hasField(body, "expiry_days") || !hasField(body, "sliding") || !hasField(body, "max_days") {
+		saved, ok := g.savedConfig(w, r, "client_session_expiry_days", "client_session_sliding", "client_session_max_days")
+		if !ok {
+			return
+		}
+		if !hasField(body, "expiry_days") {
+			expiry = saved[0]
+		}
+		if !hasField(body, "sliding") {
+			sliding = parseSessionBool(saved[1], defaultSessionSliding)
+		}
+		if !hasField(body, "max_days") {
+			longest = saved[2]
+		}
+	}
+	expiryDays := clampSessionDays(expiry, defaultSessionExpiryDays)
+	maxDays := clampSessionDays(longest, defaultSessionMaxDays)
+	if sliding && maxDays < expiryDays {
+		refuse("max_days", "max_below_duration")
+		return
+	}
 	if result, ok := g.setConfigs(r, []configPair{
 		{"client_session_expiry_days", jsreq.String(expiryDays)},
 		{"client_session_sliding", strconv.FormatBool(sliding)},

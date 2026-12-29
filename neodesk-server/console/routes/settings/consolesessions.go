@@ -21,12 +21,25 @@ type consoleSessionsData struct {
 }
 
 // switchOf is the on or off a body gives field. Anything else is answered
-// with 400: it must not count as off.
+// with 400 and the field's name: it must not count as off.
 func switchOf(w http.ResponseWriter, r *http.Request, body any, field string) (on, ok bool) {
 	if on, ok = jsreq.Prop(body, field).(bool); !ok {
-		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_body", nil), "invalid_value")
+		refuseValue(w, r, field)
 	}
 	return on, ok
+}
+
+// refuseValue answers 400 for a field whose value no save takes.
+func refuseValue(w http.ResponseWriter, r *http.Request, field string) {
+	kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_value_for", kit.Vars("field", field)), "invalid_value")
+}
+
+// switchOr is switchOf for a switch a body may leave out: it stays as saved.
+func switchOr(w http.ResponseWriter, r *http.Request, body any, field string, saved bool) (on, ok bool) {
+	if !hasField(body, field) {
+		return saved, true
+	}
+	return switchOf(w, r, body, field)
 }
 
 // getConsoleSessions answers GET /api/settings/console-sessions.
@@ -46,8 +59,8 @@ func (g *general) getConsoleSessions(w http.ResponseWriter, r *http.Request) {
 // setConsoleSessions answers PUT /api/settings/console-sessions with
 // {single_session}: true gives every account one session again, so a new
 // sign-in ends the account's other one. It applies from the next sign-in;
-// sessions open now stay. A body without the value, or with one that is no boolean, is
-// refused.
+// sessions open now stay. A body without the value, or with one that is no
+// boolean, is refused.
 func (g *general) setConsoleSessions(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if refuseNothingToSave(w, r, body, "single_session") {

@@ -97,3 +97,76 @@ func TestSwitchesTakeOnlyBooleans(t *testing.T) {
 		t.Errorf("two-factor sign-in was saved: %q", calls)
 	}
 }
+
+// The other switches: a value that is no boolean is refused with its name, and one the
+// request leaves out stays as it is.
+func TestSwitchesOfTheClientsTakeOnlyBooleans(t *testing.T) {
+	s := newSite(t, nil, nil, nil)
+	admin := s.As("admin")
+	s.API.On("GET /api/connection/config", http.StatusOK, `{"mode":"relay_only","p2p_fallback_ms":5000,"same_nat_relay":false,`+
+		`"allow_shared_nat_initiator":true,"logged_in_only_initiator":true,"operator_only_outbound":true}`)
+	s.API.On("PUT /api/connection/config", http.StatusOK, `{"config":{}}`)
+	for key, value := range map[string]string{"expiry_days": "20", "sliding": "false", "max_days": "90"} {
+		s.API.On("GET /api/config/client_session_"+key, http.StatusOK, `{"value":"`+value+`"}`)
+		s.API.On("PUT /api/config/client_session_"+key, http.StatusOK, `{"status":"ok"}`)
+	}
+	s.API.Calls()
+	const connection, sessions, enrollment = "/api/settings/connection-mode", "/api/settings/client-sessions", "/api/settings/enrollment"
+	for _, c := range []struct{ path, field, values string }{
+		{connection, "mode", `"relay-only" null 1`},
+		{connection, "same_nat_relay", `"false" null 0`},
+		{connection, "allow_shared_nat_initiator", `"false" null 1`},
+		{connection, "logged_in_only_initiator", `"true" null 1`},
+		{connection, "operator_only_outbound", `"true" null 1`},
+		{sessions, "sliding", `"false" null 0`},
+		{enrollment, "require_approval", `"true" null 1`},
+		{enrollment, "rich_approve", `"false" null 0`},
+		{enrollment, "tag_picker", `"false" null 0`},
+	} {
+		for _, value := range strings.Fields(c.values) {
+			res := admin.Do("PUT", c.path, `{"`+c.field+`":`+value+`}`)
+			if res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"code":"invalid_value"`) {
+				t.Errorf("%s with %s %s: %d %s, want 400", c.path, c.field, value, res.Status, res.Body)
+			}
+		}
+	}
+	if calls := s.API.Calls(); len(calls) != 0 {
+		t.Errorf("refused values reached the server: %q", calls)
+	}
+
+	last := func(path, body string) string {
+		t.Helper()
+		if res := admin.Do("PUT", path, body); res.Status != http.StatusOK {
+			t.Fatalf("%s %s: %d %s", path, body, res.Status, res.Body)
+		}
+		var puts []string
+		for _, call := range s.API.Calls() {
+			if strings.HasPrefix(call, "PUT ") {
+				puts = append(puts, call[strings.Index(call, "{"):])
+			}
+		}
+		return strings.Join(puts, "")
+	}
+	for body, want := range map[string]string{
+		`{"p2p_fallback_ms":3000}`: `{"mode":"relay_only","p2p_fallback_ms":3000,"same_nat_relay":false,` +
+			`"allow_shared_nat_initiator":true,"logged_in_only_initiator":true,"operator_only_outbound":true}`,
+		`{"mode":"p2p_first","operator_only_outbound":false}`: `{"mode":"p2p_first","p2p_fallback_ms":5000,"same_nat_relay":false,` +
+			`"allow_shared_nat_initiator":true,"logged_in_only_initiator":true,"operator_only_outbound":false}`,
+	} {
+		if got := last(connection, body); got != want {
+			t.Errorf("connection mode %s saved %s, want %s", body, got, want)
+		}
+	}
+	for body, want := range map[string]string{
+		`{"expiry_days":30}`: `{"value":"30"}{"value":"false"}{"value":"90"}`,
+		`{"sliding":true}`:   `{"value":"20"}{"value":"true"}{"value":"90"}`,
+	} {
+		if got := last(sessions, body); got != want {
+			t.Errorf("client sessions %s saved %s, want %s", body, got, want)
+		}
+	}
+	// With renewal on, the saved maximum counts too
+	if res := admin.Do("PUT", sessions, `{"expiry_days":100,"sliding":true}`); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"field":"max_days"`) {
+		t.Errorf("longer than the saved maximum: %d %s", res.Status, res.Body)
+	}
+}

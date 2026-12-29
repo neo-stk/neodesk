@@ -59884,7 +59884,7 @@
    "put": {
     "operationId": "settingsClientSessionsSet",
     "summary": "Set how long desktop client sign-ins last",
-    "description": "Needs at least one of the fields, and sets all three: a field left out takes its default (7 days, renewed, 30 days at most). With renewal on, max_days can't be below expiry_days. The expiry also goes into the console's .env when it exists and applies to the next client sign-in. When the server API refuses a value, the ones it took are put back. Logs the change in the audit log.",
+    "description": "Needs at least one of the fields; one left out stays as it is. With renewal on, max_days can't be below expiry_days. The expiry also goes into the console's .env when it exists and applies to the next client sign-in. When the server API refuses a value, the ones it took are put back. Logs the change in the audit log.",
     "tags": [
      "settings"
     ],
@@ -59928,7 +59928,7 @@
       }
      },
      "400": {
-      "description": "No field, days out of range, or max_days below expiry_days",
+      "description": "No field, days out of range, max_days below expiry_days, or sliding is not true or false (invalid_value)",
       "content": {
        "application/json": {
         "schema": {
@@ -59977,6 +59977,16 @@
           "success",
           "error"
          ]
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "A field was left out and its saved value could not be read; nothing was saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
         }
        }
       }
@@ -60098,7 +60108,7 @@
    "put": {
     "operationId": "settingsConnectionModeSet",
     "summary": "Set how clients connect (may need a restart)",
-    "description": "In a container, or without a systemd unit or compose file, the server API takes the settings at once. Otherwise the change goes into your restart transaction (restartRequired in the answer) and the unit or compose file is written; POST /api/settings/connection-mode/restart applies it. Logs the change in the audit log.",
+    "description": "In a container, or without a systemd unit or compose file, the server API takes the settings at once. Otherwise the change goes into your restart transaction (restartRequired in the answer) and the unit or compose file is written; POST /api/settings/connection-mode/restart applies it. A field left out stays as it is. Logs the change in the audit log.",
     "tags": [
      "settings"
     ],
@@ -60119,7 +60129,7 @@
          },
          "p2p_fallback_ms": {
           "type": "integer",
-          "description": "Default 2000",
+          "description": "Milliseconds until a client takes the relay, 2000 unless set",
           "minimum": 0,
           "maximum": 30000
          },
@@ -60239,7 +60249,7 @@
       }
      },
      "400": {
-      "description": "p2p_fallback_ms is not a whole number from 0 to 30000, the settings can't be changed here, or the compose file has no server service",
+      "description": "p2p_fallback_ms is not a whole number from 0 to 30000, mode is none of the two, a switch is not true or false (invalid_value), the settings can't be changed here, or the compose file has no server service",
       "content": {
        "application/json": {
         "schema": {
@@ -60634,7 +60644,7 @@
         "properties": {
          "single_session": {
           "type": "boolean",
-          "description": "Anything but true turns it off"
+          "description": "true for one session per account, false for several"
          }
         },
         "required": [
@@ -61898,7 +61908,7 @@
       }
      },
      "400": {
-      "description": "The mode is not open, managed or locked",
+      "description": "The mode is not open, managed or locked, or a switch is not true or false (invalid_value)",
       "content": {
        "application/json": {
         "schema": {

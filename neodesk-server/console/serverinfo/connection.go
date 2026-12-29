@@ -109,6 +109,50 @@ func (m ConnectionMode) Input() ConnectionInput {
 	}
 }
 
+// WrongField names the first field a request gave that no save takes: a mode
+// there is none of, or a switch that is neither true nor false. It is "" when
+// there is none.
+func (in ConnectionInput) WrongField() string {
+	if in.Mode != Undefined && in.Mode != ModeP2PFirst && in.Mode != ModeRelayOnly {
+		return "mode"
+	}
+	for _, s := range []struct {
+		field string
+		value any
+	}{
+		{"same_nat_relay", in.SameNATRelay},
+		{"allow_shared_nat_initiator", in.AllowSharedNATInitiator},
+		{"logged_in_only_initiator", in.LoggedInOnlyInitiator},
+		{"operator_only_outbound", in.OperatorOnlyOutbound},
+	} {
+		if _, isSwitch := s.value.(bool); !isSwitch && s.value != Undefined {
+			return s.field
+		}
+	}
+	return ""
+}
+
+// Over returns the input with the fields it doesn't have as saved.
+func (in ConnectionInput) Over(saved ConnectionMode) ConnectionInput {
+	was := saved.Input()
+	for _, f := range []struct {
+		given *any
+		kept  any
+	}{
+		{&in.Mode, was.Mode},
+		{&in.P2PFallbackMs, was.P2PFallbackMs},
+		{&in.SameNATRelay, was.SameNATRelay},
+		{&in.AllowSharedNATInitiator, was.AllowSharedNATInitiator},
+		{&in.LoggedInOnlyInitiator, was.LoggedInOnlyInitiator},
+		{&in.OperatorOnlyOutbound, was.OperatorOnlyOutbound},
+	} {
+		if *f.given == Undefined {
+			*f.given = f.kept
+		}
+	}
+	return in
+}
+
 // NormalizeConnectionMode reads the settings out of a request body the way
 // JavaScript reads them: the mode is relay_only only for exactly that text,
 // the fallback time is the value as a number (NaN when it is none), the
@@ -132,7 +176,7 @@ func NormalizeConnectionMode(in ConnectionInput) ConnectionMode {
 
 // FallbackGiven reports whether a request gave a fallback time that a save
 // takes as it is: a whole number of milliseconds from 0 to 30000, as a
-// number or as text. A request without one keeps the default. Anything
+// number or as text. A request without one keeps the saved time. Anything
 // else is refused, where the settings used to turn it into 2000 without
 // a word (L418).
 func FallbackGiven(v any) bool {

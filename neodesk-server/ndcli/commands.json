@@ -8792,8 +8792,55 @@
    "name": "settings connection-mode-set",
    "summary": "Set how clients connect (may need a restart).",
    "route": "PUT /api/settings/connection-mode",
+   "flags": [
+    {
+     "name": "mode",
+     "in": "body",
+     "type": "string",
+     "help": "p2p_first tries a direct connection first, relay_only always uses the relay",
+     "enum": [
+      "p2p_first",
+      "relay_only"
+     ]
+    },
+    {
+     "name": "p2p-fallback-ms",
+     "in": "body",
+     "type": "int",
+     "help": "milliseconds until a client takes the relay, 0 to 30000",
+     "field": "p2p_fallback_ms"
+    },
+    {
+     "name": "same-nat-relay",
+     "in": "body",
+     "type": "bool",
+     "help": "use the relay when both computers have the same public address",
+     "field": "same_nat_relay"
+    },
+    {
+     "name": "allow-shared-nat-initiator",
+     "in": "body",
+     "type": "bool",
+     "help": "let devices that share a public address start sessions without signing in",
+     "field": "allow_shared_nat_initiator"
+    },
+    {
+     "name": "logged-in-only-initiator",
+     "in": "body",
+     "type": "bool",
+     "help": "only apps signed in to an account can start sessions",
+     "field": "logged_in_only_initiator"
+    },
+    {
+     "name": "operator-only-outbound",
+     "in": "body",
+     "type": "bool",
+     "help": "only accounts that may connect to devices can start sessions",
+     "field": "operator_only_outbound"
+    }
+   ],
    "permission": "server.config",
-   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "A setting you leave out stays as it is."
   },
   {
    "name": "settings console-sessions",
@@ -8902,6 +8949,27 @@
       "managed",
       "locked"
      ]
+    },
+    {
+     "name": "require-approval",
+     "in": "body",
+     "type": "bool",
+     "help": "true sets managed, false open",
+     "field": "require_approval"
+    },
+    {
+     "name": "rich-approve",
+     "in": "body",
+     "type": "bool",
+     "help": "full approval form with name, folder, groups and tags",
+     "field": "rich_approve"
+    },
+    {
+     "name": "tag-picker",
+     "in": "body",
+     "type": "bool",
+     "help": "pick tags from the list when a device is approved",
+     "field": "tag_picker"
     }
    ],
    "permission": "server.config and enrollment.manage"

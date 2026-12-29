@@ -5,7 +5,7 @@
   "path": "/api/settings/enrollment",
   "body": {
    "rich_approve": false,
-   "tag_picker": 0
+   "tag_picker": false
   }
  },
  "recordings": 2,
