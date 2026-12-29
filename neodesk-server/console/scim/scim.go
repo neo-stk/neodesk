@@ -455,6 +455,12 @@ func otherEmails(v any) bool {
 	return len(list) > 0
 }
 
+// addsOtherEmail reports whether an operation adds only other addresses to an
+// account's (otherEmails): the account keeps its own one.
+func addsOtherEmail(op, key, filter string, v any) bool {
+	return op == "add" && filter == "" && strings.EqualFold(key, "emails") && otherEmails(v)
+}
+
 // UserPatch turns a PATCH into a user change.
 func UserPatch(p *Patch) (UserChange, error) {
 	var c UserChange
@@ -473,7 +479,7 @@ func UserPatch(p *Patch) (UserChange, error) {
 				sub := ""
 				if parts := attrPath.FindStringSubmatch(key); parts != nil {
 					key, sub = parts[2], parts[4]
-					if otherEmail(key, parts[3], sub) {
+					if otherEmail(key, parts[3], sub) || addsOtherEmail(op.Op, key, parts[3], v) {
 						continue
 					}
 				}
@@ -492,7 +498,7 @@ func UserPatch(p *Patch) (UserChange, error) {
 			return c, bad("invalidPath", "The path %q is not understood", op.Path)
 		}
 		key, sub := parts[2], parts[4]
-		if otherEmail(key, parts[3], sub) {
+		if otherEmail(key, parts[3], sub) || addsOtherEmail(op.Op, key, parts[3], op.Value) {
 			continue
 		}
 		if op.Op == "remove" {

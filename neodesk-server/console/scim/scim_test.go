@@ -177,6 +177,13 @@ func TestPatchedOtherAddress(t *testing.T) {
 		`{"op":"remove","path":"emails","value":[{"type":"home","value":"h@example.test"}]}`:  "<nil>",
 		`{"op":"remove","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`:  "",
 		`{"op":"replace","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`: "w@example.test",
+		`{"op":"add","path":"emails","value":[{"type":"home","value":"h@example.test"}]}`:     "<nil>",
+		`{"op":"add","value":{"emails":[{"type":"home","value":"h@example.test"}]}}`:          "<nil>",
+		`{"op":"add","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`:     "w@example.test",
+		`{"op":"add","value":{"emails":[{"value":"w@example.test"}]}}`:                        "w@example.test",
+		`{"op":"add","path":"emails","value":[{"type":"home","value":"h@example.test"},` +
+			`{"type":"home","primary":true,"value":"p@example.test"}]}`: "p@example.test",
+		`{"op":"replace","path":"emails","value":[{"type":"home","value":"h@example.test"}]}`: "h@example.test",
 	} {
 		if c := userPatch(t, ops); str(c.Email) != want {
 			t.Errorf("%s: %q, want %q", ops, str(c.Email), want)
