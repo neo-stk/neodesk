@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
 )
 
 // ClientAPIPath is where the console's own port answers the client API
@@ -65,6 +66,15 @@ func (s *Server) serveClientAPIPath(w http.ResponseWriter, r *http.Request) bool
 	}
 	s.net.pathAPI.Handler().ServeHTTP(w, inner)
 	return true
+}
+
+// DeviceChatHandler is the console for what the server's API port hands to it
+// of a computer (api.Server.SetDeviceChat). That port is open to everybody,
+// so the client's address and scheme are those clientAPITrust gives.
+func (s *Server) DeviceChatHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.ServeHTTP(w, listen.FromClient(r, s.clientAPITrust(r)))
+	})
 }
 
 // serveDeviceChat answers what the client API's path list doesn't have but

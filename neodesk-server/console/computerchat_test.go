@@ -3,8 +3,11 @@ package console
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
@@ -60,7 +64,7 @@ func computerChatWorld(t *testing.T, configure ...func(*consoleconfig.Config)) (
 		store.StoredAccessToken(authn.HashAccessToken(chatDeviceToken)), authn.HashAccessToken(chatDeviceToken), chatDevice); err != nil {
 		t.Fatal(err)
 	}
-	apiSrv.SetDeviceChat(w.s)
+	apiSrv.SetDeviceChat(w.s.DeviceChatHandler())
 	front := httptest.NewServer(apiSrv.ListenerHandler())
 	t.Cleanup(front.Close)
 	return w, front, apiSrv
@@ -96,6 +100,83 @@ func waitText(c *wstest.Client, parts ...string) bool {
 		}
 		return false
 	})
+}
+
+// TestComputersAddressOnTheAPIPort: with a hop count in TRUST_PROXY and no
+// TRUSTED_PROXIES, a computer's calls at the server's API port count by the
+// address of their connection.
+func TestComputersAddressOnTheAPIPort(t *testing.T) {
+	trust, err := httpx.ParseTrustProxy("1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, front, _ := computerChatWorld(t, func(c *consoleconfig.Config) { c.TrustProxy = trust })
+	status := 0
+	for i := range w.s.Deps().Limits.Upload.Max() + 1 {
+		req, _ := http.NewRequest(http.MethodPost, front.URL+"/api/chat/device/files", nil)
+		req.Header.Set("X-Forwarded-For", fmt.Sprintf("192.0.2.%d", i+1))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if status = res.StatusCode; status == http.StatusTooManyRequests {
+			break
+		}
+	}
+	if status != http.StatusTooManyRequests {
+		t.Errorf("one connection's address past the limit of uploads: %d, want 429", status)
+	}
+}
+
+// TestCallerQuestionsBehindAProxy: at the server's API port and the client API
+// port, the https of a proxy in TRUSTED_PROXIES counts for the questions about
+// a caller, a header of the computer's own doesn't, and the log names no
+// client's address as one to trust.
+func TestCallerQuestionsBehindAProxy(t *testing.T) {
+	var logged bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logged)
+	defer log.SetOutput(previous)
+	_, loopback, _ := net.ParseCIDR("127.0.0.0/8")
+	https := http.Header{"X-Forwarded-For": {"203.0.113.9"}, "X-Forwarded-Proto": {"https"}}
+	for _, c := range []struct {
+		name    string
+		proxies []*net.IPNet
+		header  http.Header
+		want    string
+	}{
+		{"through the proxy", []*net.IPNet{loopback}, https, "session_not_open"},
+		{"through the proxy over http", []*net.IPNet{loopback}, http.Header{"X-Forwarded-For": {"203.0.113.9"}}, "not_https"},
+		{"no TRUSTED_PROXIES", nil, https, "not_https"},
+		{"no TRUSTED_PROXIES, the scheme alone", nil, http.Header{"X-Forwarded-Proto": {"https"}}, "not_https"},
+	} {
+		trust, err := httpx.ParseTrustProxy("1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, front, _ := computerChatWorld(t, func(cfg *consoleconfig.Config) { cfg.TrustProxy = trust.From(c.proxies) })
+		clientAPI := httptest.NewServer(w.s.ClientAPIHandler())
+		defer clientAPI.Close()
+		for port, addr := range map[string]string{"the API port": front.URL, "the client API port": clientAPI.URL} {
+			req, _ := http.NewRequest(http.MethodPost, addr+"/api/nd/unattended/caller", strings.NewReader(`{"session":"no-session","secret":"x"}`))
+			req.Header = c.header.Clone()
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+chatDeviceToken)
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			if !strings.Contains(string(body), c.want) {
+				t.Errorf("%s, %s: %d %s, want %s", port, c.name, res.StatusCode, body, c.want)
+			}
+		}
+	}
+	if strings.Contains(logged.String(), "requests from 203.0.113.9") {
+		t.Errorf("the log names the client as a proxy:\n%s", logged.String())
+	}
 }
 
 // TestComputersChatOnTheAPIPort: a computer reaches the support chat at

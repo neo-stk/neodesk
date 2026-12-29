@@ -69,7 +69,7 @@ type ClientAPIOptions struct {
 	ClientIP func(r *http.Request) string
 	// Console, when set, answers what the console itself has for the apps
 	// (a computer's chat and tickets) and returns true, before the path
-	// list. The client's address is the request's RemoteAddr then.
+	// list. It gets the request as FromClient settles it.
 	Console func(w http.ResponseWriter, r *http.Request) bool
 	// Now is the clock of the rate limiters. nil means time.Now.
 	Now func() time.Time
@@ -185,7 +185,7 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 			return
 		}
 		r = withoutFragment(r)
-		if opts.Console != nil && opts.Console(w, fromClient(r, clientIP)) {
+		if opts.Console != nil && opts.Console(w, FromClient(r, trustFor(r))) {
 			return
 		}
 		stack.ServeHTTP(w, r)
@@ -193,19 +193,23 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 	return c
 }
 
-// fromClient is the request with the client's address as RemoteAddr and no
-// forwarded one, so that whoever answers it needs no rule of its own for the
-// proxies in front of this port.
-func fromClient(r *http.Request, clientIP func(*http.Request) string) *http.Request {
-	ip := clientIP(r)
-	if ip == "" || ip == httpx.SocketIP(r) && r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("X-Real-IP") == "" {
-		return r
-	}
+// FromClient is the request as trust, the port's rule, settles it: RemoteAddr
+// is the client's address, TLS says whether the client came over https, Host is
+// the host it asked for, and no forwarded header is left. So whoever answers it
+// needs no rule of its own for the proxies in front of this port.
+func FromClient(r *http.Request, trust httpx.TrustProxy) *http.Request {
 	out := r.WithContext(r.Context())
+	if ip := trust.ClientIP(r); ip != "" && ip != httpx.SocketIP(r) {
+		out.RemoteAddr = net.JoinHostPort(ip, "0")
+	}
+	if r.TLS == nil && trust.Scheme(r) == "https" {
+		out.TLS = &tls.ConnectionState{}
+	}
+	out.Host = trust.Host(r)
 	out.Header = r.Header.Clone()
-	out.Header.Del("X-Forwarded-For")
-	out.Header.Del("X-Real-IP")
-	out.RemoteAddr = net.JoinHostPort(ip, "0")
+	for _, name := range []string{"X-Forwarded-For", "X-Real-IP", "X-Forwarded-Proto", "X-Forwarded-Host"} {
+		out.Header.Del(name)
+	}
 	return out
 }
 
