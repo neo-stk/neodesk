@@ -6406,7 +6406,11 @@
     "window_actions": "Acțiuni pentru {name}",
     "windows_count_many": "{count} ferestre",
     "windows_count_many#few": "{count} ferestre",
-    "windows_count_one": "{count} fereastră"
+    "windows_count_one": "{count} fereastră",
+    "collected": {
+      "title": "Alte alerte de la {rule}: {count}",
+      "lead": "Regula de alertă {rule} declanșează multe alerte în acest moment, așa că ele vin într-un singur e-mail în loc de câte unul pentru fiecare."
+    }
   },
   "mesh": {
     "agents_online": "Agenți Mesh online",

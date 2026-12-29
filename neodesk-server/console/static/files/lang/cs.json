@@ -6400,7 +6400,11 @@
     "window_actions": "Akce pro {name}",
     "windows_count_many": "Oken: {count}",
     "windows_count_many#few": "{count} okna",
-    "windows_count_one": "{count} okno"
+    "windows_count_one": "{count} okno",
+    "collected": {
+      "title": "Další upozornění pravidla {rule}: {count}",
+      "lead": "Pravidlo upozornění {rule} teď vyvolává mnoho upozornění, proto přicházejí v jednom e-mailu místo jednotlivě."
+    }
   },
   "mesh": {
     "agents_online": "Agenti Mesh online",

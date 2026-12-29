@@ -6467,7 +6467,11 @@
     "windows_count_many#few": "{count} نوافذ",
     "windows_count_many#many": "{count} نافذةً",
     "windows_count_many#two": "نافذتان",
-    "windows_count_one": "{count} نافذة"
+    "windows_count_one": "{count} نافذة",
+    "collected": {
+      "title": "تنبيهات أخرى من {rule}: {count}",
+      "lead": "تُطلق قاعدة التنبيه {rule} تنبيهات كثيرة حاليًا، لذلك تصل في رسالة واحدة بدلًا من رسالة لكل تنبيه."
+    }
   },
   "mesh": {
     "agents_online": "وكلاء Mesh المتصلون",

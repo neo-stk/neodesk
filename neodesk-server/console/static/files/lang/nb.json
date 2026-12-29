@@ -6376,7 +6376,11 @@
     "whole_server": "Hele serveren",
     "window_actions": "Handlinger for {name}",
     "windows_count_many": "{count} vinduer",
-    "windows_count_one": "{count} vindu"
+    "windows_count_one": "{count} vindu",
+    "collected": {
+      "title": "Flere varsler fra {rule}: {count}",
+      "lead": "Varslingsregelen {rule} utløser mange varsler akkurat nå, så de kommer i én e-post i stedet for hver for seg."
+    }
   },
   "mesh": {
     "agents_online": "Mesh-agenter online",

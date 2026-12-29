@@ -6442,7 +6442,11 @@
     "windows_count_many": "Вікон: {count}",
     "windows_count_many#few": "{count} вікна",
     "windows_count_many#many": "{count} вікон",
-    "windows_count_one": "{count} вікно"
+    "windows_count_one": "{count} вікно",
+    "collected": {
+      "title": "Інші сповіщення правила {rule}: {count}",
+      "lead": "Правило сповіщень {rule} зараз створює багато сповіщень, тому вони надходять одним листом, а не окремо."
+    }
   },
   "mesh": {
     "agents_online": "Агенти Mesh в мережі",

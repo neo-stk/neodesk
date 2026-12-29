@@ -6370,7 +6370,11 @@
     "whole_server": "Ganzer Server",
     "window_actions": "Aktionen für {name}",
     "windows_count_many": "{count} Fenster",
-    "windows_count_one": "{count} Fenster"
+    "windows_count_one": "{count} Fenster",
+    "collected": {
+      "title": "Weitere Warnungen von {rule}: {count}",
+      "lead": "Die Warnregel {rule} löst gerade viele Warnungen aus. Darum kommen die Warnungen in einer Mail statt einzeln."
+    }
   },
   "mesh": {
     "agents_online": "Mesh-Agents online",

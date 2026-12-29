@@ -6370,7 +6370,11 @@
     "whole_server": "整部伺服器",
     "window_actions": "{name} 的動作",
     "windows_count_many": "{count} 個視窗",
-    "windows_count_one": "{count} 個視窗"
+    "windows_count_one": "{count} 個視窗",
+    "collected": {
+      "title": "{rule} 的更多警示：{count}",
+      "lead": "警示規則 {rule} 目前觸發了大量警示，因此合併在一封郵件中傳送，而不是逐則傳送。"
+    }
   },
   "mesh": {
     "agents_online": "上線的 Mesh 代理程式",

@@ -700,7 +700,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 		if a.DeviceID != "" {
 			device = jsbind.String(a.DeviceID)
 		}
-		e.mailAlert(
+		e.mailOrDrop(
 			mail.Alert{Severity: severity, DeviceID: device, Message: jsbind.String(message), TriggeredAt: jsbind.String(triggeredAt), WazuhReading: a.Reading()},
 			mail.AlertRule{
 				Name: rule.Name, Description: rule.Description, ConditionType: rule.ConditionType,
@@ -983,7 +983,7 @@ func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule, a WazuhAle
 		e.opts.Paused(ctx, ruleID)
 	}
 	if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
-		e.mailAlert(mail.Alert{Severity: jsbind.String("critical"), DeviceID: jsbind.Null, Message: jsbind.String(message), TriggeredAt: jsbind.Null},
+		e.mailOrDrop(mail.Alert{Severity: jsbind.String("critical"), DeviceID: jsbind.Null, Message: jsbind.String(message), TriggeredAt: jsbind.Null},
 			mail.AlertRule{Name: rule.Name, Description: rule.Description, ConditionType: rule.ConditionType,
 				ConditionOp: rule.ConditionOp, ConditionValue: rule.ConditionValue, NotifyEmails: rule.NotifyEmails})
 	}

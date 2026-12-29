@@ -575,10 +575,19 @@ func (s *Service) FanOut(ctx context.Context) (int, error) {
 			}
 			targets += len(ids)
 			for _, t := range ids {
+				delivery, due := "dlv_"+orderedID(), now
+				if rule := collectRule(ev); rule != "" && k.Name() == endpointsSink {
+					// An alert that can't be counted goes out by itself
+					if at, err := s.collect(ctx, s.o.DB, delivery, t, rule, now); err != nil {
+						s.logError("Counting the alerts of a channel:", err)
+					} else {
+						due = at
+					}
+				}
 				if _, err := s.o.DB.Exec(ctx, `INSERT INTO integration_deliveries
 					(id, sink, target_id, event_id, event_type, status, attempts, next_ms, created_ms, updated_ms)
 					VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?) ON CONFLICT DO NOTHING`,
-					"dlv_"+orderedID(), k.Name(), t, ev.ID, string(ev.Type), now, now, now); err != nil {
+					delivery, k.Name(), t, ev.ID, string(ev.Type), due, now, now); err != nil {
 					return handled, err
 				}
 			}
@@ -658,6 +667,17 @@ func (s *Service) attempt(ctx context.Context, d *Delivery) {
 	case err != nil:
 		a = Attempt{Err: "the event is gone", Final: true}
 	default:
+		list, ok, taken, err := s.collected(ctx, d, ev)
+		if taken {
+			return // its alert is in another delivery's list
+		}
+		if ok {
+			ev = list
+		}
+		if err != nil {
+			a = Attempt{Err: "the collected alerts can't be read"}
+			break
+		}
 		a = k.Deliver(ctx, d, ev)
 	}
 	if ctx.Err() != nil && !a.OK {
@@ -783,6 +803,9 @@ func (s *Service) Redeliver(ctx context.Context, id string) (*Delivery, error) {
 		d.Next = httpx.MilliTime(now)
 		return d, err
 	}
+	if err := s.uncollect(ctx, id); err != nil {
+		return nil, err
+	}
 	now := ms(s.o.Now())
 	_, err = s.o.DB.Exec(ctx, `UPDATE integration_deliveries SET status = 'pending', attempts = 0, next_ms = ?, locked_until_ms = 0,
 		locked_by = '', updated_ms = ? WHERE id = ?`, now, now, id)
@@ -849,6 +872,10 @@ func (s *Service) Prune(ctx context.Context) {
 	if err := s.deleteSome(ctx, `integration_deliveries WHERE status <> 'pending' AND updated_ms < ?`, cut); err != nil {
 		s.logError("Pruning deliveries:", err)
 		return
+	}
+	if err := s.deleteSome(ctx, `integration_collected WHERE created_ms < ?
+		AND NOT EXISTS (SELECT 1 FROM integration_deliveries d WHERE d.id = integration_collected.delivery_id)`, cut); err != nil {
+		s.logError("Pruning collected alerts:", err)
 	}
 	if err := s.deleteSome(ctx, `integration_events WHERE state = 2 AND created_ms < ?
 		AND NOT EXISTS (SELECT 1 FROM integration_deliveries d WHERE d.event_id = integration_events.id)`, cut); err != nil {

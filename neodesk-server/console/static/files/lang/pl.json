@@ -6430,7 +6430,11 @@
     "windows_count_many": "Okna: {count}",
     "windows_count_many#few": "{count} okna",
     "windows_count_many#many": "{count} okien",
-    "windows_count_one": "{count} okno"
+    "windows_count_one": "{count} okno",
+    "collected": {
+      "title": "Kolejne alerty reguły {rule}: {count}",
+      "lead": "Reguła alertu {rule} wywołuje teraz wiele alertów, dlatego przychodzą w jednej wiadomości zamiast osobno."
+    }
   },
   "mesh": {
     "agents_online": "Agenty Mesh online",

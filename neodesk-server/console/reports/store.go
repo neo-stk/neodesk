@@ -525,7 +525,7 @@ func (e *Engine) alertMarks(ctx context.Context, history []*goapi.Object) (map[s
 	if len(ids) == 0 {
 		return marks, nil
 	}
-	rows, err := e.rows(ctx, "SELECT alert_id, kind, window_id, window_name FROM maintenance_alert_marks WHERE alert_id IN (?"+
+	rows, err := e.rows(ctx, "SELECT alert_id, kind, window_id, window_name FROM maintenance_alert_marks WHERE kind <> 'mail' AND alert_id IN (?"+
 		strings.Repeat(", ?", len(ids)-1)+")", ids...)
 	if err != nil {
 		return nil, fmt.Errorf("read the marks of the alerts: %w", err)

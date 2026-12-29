@@ -449,7 +449,7 @@ func listAlertRows(ctx context.Context, db *store.DB, filter alertFilter) ([]rec
 // withMarks adds what maintenance_alert_marks says about the alerts.
 func withMarks(ctx context.Context, db *store.DB, alerts []record) ([]record, error) {
 	var q query
-	q.add("SELECT alert_id, kind, window_id, window_name FROM maintenance_alert_marks WHERE alert_id IN (0")
+	q.add("SELECT alert_id, kind, window_id, window_name FROM maintenance_alert_marks WHERE kind <> 'mail' AND alert_id IN (0")
 	for _, a := range alerts {
 		q.add(", ?", a.number("id"))
 	}

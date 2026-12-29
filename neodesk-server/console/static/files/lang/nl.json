@@ -6370,7 +6370,11 @@
     "whole_server": "Hele server",
     "window_actions": "Acties voor {name}",
     "windows_count_many": "{count} vensters",
-    "windows_count_one": "{count} venster"
+    "windows_count_one": "{count} venster",
+    "collected": {
+      "title": "Meer waarschuwingen van {rule}: {count}",
+      "lead": "De waarschuwingsregel {rule} geeft nu veel waarschuwingen, dus ze komen in één e-mail in plaats van elk apart."
+    }
   },
   "mesh": {
     "agents_online": "Mesh-agents online",

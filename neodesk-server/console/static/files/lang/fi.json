@@ -6376,7 +6376,11 @@
     "whole_server": "Koko palvelin",
     "window_actions": "Toiminnot: {name}",
     "windows_count_many": "{count} ikkunaa",
-    "windows_count_one": "{count} ikkuna"
+    "windows_count_one": "{count} ikkuna",
+    "collected": {
+      "title": "Lisää hälytyksiä säännöstä {rule}: {count}",
+      "lead": "Hälytyssääntö {rule} aiheuttaa juuri nyt paljon hälytyksiä, joten ne tulevat yhdessä viestissä eikä yksitellen."
+    }
   },
   "mesh": {
     "agents_online": "Mesh-agentteja online-tilassa",

@@ -19,6 +19,9 @@ type AlertSummary struct {
 	NotifyEmails string
 	// Items are the alerts, the first first.
 	Items []AlertSummaryItem
+	// Collected says that the alerts didn't come in quiet hours but as
+	// many at once, after the ones mailed one by one.
+	Collected bool
 }
 
 // AlertSummaryItem is one alert of a summary.
@@ -75,6 +78,10 @@ func alertSummaryMail(sum AlertSummary, w mailWords, f AlertFacts) brandmail.Mai
 		Details:   lines,
 		Why:       w.say("mail.alert.why", vars...),
 		TurnOff:   w.say("mail.alert.turn_off", vars...), TurnOffNoLink: w.say("mail.alert.turn_off_nolink", vars...),
+	}
+	if sum.Collected {
+		m.Heading, m.Lead = w.say("maintenance.collected.title", vars...), w.say("maintenance.collected.lead", vars...)
+		m.Subject, m.Preheader = f.Server+": "+m.Heading, m.Lead
 	}
 	if f.Base != "" {
 		m.Button, m.Link = w.say("mail.alert.button_alerts", vars...), f.Base+"/automation?tab=alerts"

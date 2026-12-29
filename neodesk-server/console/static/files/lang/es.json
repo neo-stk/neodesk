@@ -6370,7 +6370,11 @@
     "whole_server": "Todo el servidor",
     "window_actions": "Acciones para {name}",
     "windows_count_many": "{count} ventanas",
-    "windows_count_one": "{count} ventana"
+    "windows_count_one": "{count} ventana",
+    "collected": {
+      "title": "Más alertas de {rule}: {count}",
+      "lead": "La regla de alerta {rule} genera muchas alertas en este momento, así que llegan en un solo correo en lugar de uno por alerta."
+    }
   },
   "mesh": {
     "agents_online": "Agentes Mesh conectados",

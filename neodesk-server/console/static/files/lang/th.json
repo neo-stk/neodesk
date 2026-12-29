@@ -6376,7 +6376,11 @@
     "whole_server": "ทั้งเซิร์ฟเวอร์",
     "window_actions": "การดำเนินการสำหรับ {name}",
     "windows_count_many": "{count} ช่วงเวลา",
-    "windows_count_one": "{count} ช่วงเวลา"
+    "windows_count_one": "{count} ช่วงเวลา",
+    "collected": {
+      "title": "การแจ้งเตือนเพิ่มเติมของ {rule}: {count}",
+      "lead": "กฎการแจ้งเตือน {rule} กำลังส่งการแจ้งเตือนจำนวนมาก จึงรวมไว้ในอีเมลฉบับเดียวแทนการส่งทีละรายการ"
+    }
   },
   "mesh": {
     "agents_online": "เอเจนต์ Mesh ที่ออนไลน์",

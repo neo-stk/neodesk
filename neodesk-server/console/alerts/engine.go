@@ -43,10 +43,10 @@ package alerts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"math"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -68,8 +68,9 @@ const DefaultCooldownSecs = 300
 const SweepInterval = time.Minute
 
 // The alert mails: how many are sent at a time, and how many may wait. A
-// sweep that finds many devices offline at once fills the queue, and the
-// mails beyond it are dropped instead of opening a connection each.
+// rule mails its first alerts one by one and lists the rest (collectMail),
+// so the queue fills only when many rules go off at once; what doesn't fit
+// goes into the lists too.
 const (
 	DefaultMailWorkers = 4
 	DefaultMailQueue   = 500
@@ -197,6 +198,9 @@ type Decision struct {
 	// Quiet writes the alert marked as recorded in the rule's quiet hours;
 	// it is sent later in one summary.
 	Quiet bool
+	// Collect is the engine's own: the alert's mail waits for a list of
+	// its rule's alerts (collectMail).
+	Collect bool
 }
 
 // Hold names the maintenance window that holds an alert.
@@ -395,6 +399,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		var (
 			message, triggeredAt string
 			inCooldown           bool
+			mailWaits            bool
 			textErr              error
 		)
 		err = e.store.cooldownStep(ctx, rule.ID, deviceID, func(s alertStore) error {
@@ -423,13 +428,20 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			// cooldown is checked against
 			var err error
 			triggeredAt, err = s.createAlert(ctx, NewAlert{RuleID: rule.ID, DeviceID: deviceID, Severity: severity, Message: jsbind.String(message), Reading: reading.Store()})
-			if err != nil || (decision.Hold == nil && !decision.Quiet) {
+			if err != nil {
 				return err
 			}
-			if marks, ok := s.(markStore); ok {
+			marks, ok := s.(markStore)
+			if !ok {
+				return nil
+			}
+			if decision.Hold != nil || decision.Quiet {
 				return marks.markAlert(ctx, rule.ID, deviceID, decision)
 			}
-			return nil
+			if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
+				mailWaits, err = marks.collectMail(ctx, rule.ID, deviceID)
+			}
+			return err
 		})
 		if textErr != nil {
 			return textErr
@@ -471,8 +483,8 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			})
 		}
 
-		if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
-			e.mailAlert(
+		if rule.NotifyEmails.Truthy() && e.opts.Mail != nil && !mailWaits {
+			e.mailAlert(ctx, rule.ID,
 				mail.Alert{Severity: severity, DeviceID: deviceID, Message: jsbind.String(message), TriggeredAt: jsbind.String(triggeredAt), Reading: reading},
 				mail.AlertRule{
 					Name: rule.Name, Description: rule.Description, ConditionType: rule.ConditionType,
@@ -507,14 +519,37 @@ type alertMail struct {
 
 // mailAlert queues the alert mail; the evaluation does not wait for it.
 // At most MailWorkers mails are sent at a time, each over a connection of
-// its own, and at most MailQueue wait: a mail that finds the queue full
-// is dropped and logged. A failure is logged.
-func (e *Engine) mailAlert(alert mail.Alert, rule mail.AlertRule) {
+// its own, and at most MailQueue wait: an alert that finds the queue full
+// goes into its rule's next list. A failure is logged.
+func (e *Engine) mailAlert(ctx context.Context, ruleID jsbind.Value, alert mail.Alert, rule mail.AlertRule) {
+	if e.queueMail(alert, rule) {
+		return
+	}
+	err := errors.New("no database")
+	if e.opts.DB != nil {
+		err = e.opts.DB.InTx(ctx, func(tx *store.Tx) error {
+			return txStore{tx: tx}.markAlert(ctx, ruleID, alert.DeviceID, Decision{Collect: true})
+		})
+	}
+	if err != nil {
+		e.log.Error("Email dropped: too many alert mails are waiting already, and this one can't be collected: " + err.Error())
+	}
+}
+
+// mailOrDrop queues the mail of an alert from Wazuh, whose rules have a
+// brake of their own: one that finds the queue full is dropped and logged.
+func (e *Engine) mailOrDrop(alert mail.Alert, rule mail.AlertRule) {
+	if !e.queueMail(alert, rule) {
+		e.log.Error("Email dropped: too many alert mails are waiting already")
+	}
+}
+
+// queueMail reports false when the queue is full.
+func (e *Engine) queueMail(alert mail.Alert, rule mail.AlertRule) bool {
 	e.mailMu.Lock()
 	defer e.mailMu.Unlock()
 	if len(e.mailQueue) >= e.opts.MailQueue {
-		e.log.Error("Email dropped: " + strconv.Itoa(len(e.mailQueue)) + " alert mails are waiting already")
-		return
+		return false
 	}
 	e.background.Add(1)
 	e.mailQueue = append(e.mailQueue, alertMail{alert, rule})
@@ -522,6 +557,7 @@ func (e *Engine) mailAlert(alert mail.Alert, rule mail.AlertRule) {
 		e.mailWorkers++
 		go e.sendMails()
 	}
+	return true
 }
 
 // sendMails sends queued alert mails until the queue is empty.

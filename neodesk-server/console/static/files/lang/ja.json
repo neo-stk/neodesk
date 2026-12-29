@@ -6370,7 +6370,11 @@
     "whole_server": "サーバー全体",
     "window_actions": "{name} の操作",
     "windows_count_many": "{count} 件のウィンドウ",
-    "windows_count_one": "{count} 件のウィンドウ"
+    "windows_count_one": "{count} 件のウィンドウ",
+    "collected": {
+      "title": "{rule} のその他のアラート: {count}",
+      "lead": "アラートルール {rule} が現在多数のアラートを発生させているため、1 件ずつではなく 1 通のメールにまとめて届きます。"
+    }
   },
   "mesh": {
     "agents_online": "オンラインの Mesh エージェント",

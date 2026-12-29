@@ -76,6 +76,8 @@ var englishMailWords = map[string]string{
 	"maintenance.summary_mail.preheader":       "The alert rule {rule} recorded {count} alerts while its quiet hours lasted.",
 	"maintenance.summary_mail.heading":         "Quiet hours of {rule} are over",
 	"maintenance.summary_mail.lead":            "While its quiet hours lasted, the alert rule {rule} recorded these alerts without sending them.",
+	"maintenance.collected.title":              "More alerts of {rule}: {count}",
+	"maintenance.collected.lead":               "The alert rule {rule} raises many alerts at the moment, so they come in one mail instead of one each.",
 	"maintenance.summary_mail.more":            "And {count} more. The console lists them all.",
 	"mail.alert.why":                           "You get this mail because your address is on the alert rule {rule}.",
 	"mail.alert.turn_off":                      "The link below turns off every alert mail to this address. An admin can also take your address off the rule.",
