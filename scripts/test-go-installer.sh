@@ -1058,13 +1058,14 @@ test_backup_uses_the_servers_backup() (
 # Stands in for the binary: upgrade-env --from FILE, backup [--out DIR],
 # verify-release --manifest FILE (its commands)
 printf '%s|%s\n' "\$*" "\$NEODESK_ENV_FILE" > "$TEST_DIR/args"
-[ -f "$TEST_DIR/backup-fails" ] && { echo "open PostgreSQL: refused" >&2; exit 1; }
+[ -f "$TEST_DIR/backup-fails" ] && { cat "$TEST_DIR/backup-fails" >&2; exit 1; }
 printf 'archive\n' > "\$3/neodesk-full-backup.zip"
 echo "\$3/neodesk-full-backup.zip"
 FAKE
     chmod +x "$RUSTDESK_PATH/neodesk-server"
     local out list
     out=$(do_backup_silent 2>&1) || fail "the backup failed: $out"
+    case "$out" in *"Backup saved: $BACKUP_DIR/neodesk_backup_"*) ;; *) fail "the backup does not say where it is: $out" ;; esac
     [ "$(cut -d'|' -f2 "$TEST_DIR/args")" = "$CONSOLE_PATH/.env" ] || fail "the server's backup did not get the env file: $(cat "$TEST_DIR/args")"
     case "$(cut -d'|' -f1 "$TEST_DIR/args")" in "backup --out $RUSTDESK_PATH/.backup."*) ;; *) fail "the server's backup ran as: $(cat "$TEST_DIR/args")" ;; esac
     [ -z "$(find "$RUSTDESK_PATH" -name '.backup.*')" ] || fail "the backup left its folder: $(ls -A "$RUSTDESK_PATH")"
@@ -1081,10 +1082,15 @@ FAKE
     [ ! -e "$TEST_DIR/args" ] || fail "the server's backup ran without room for it"
 
     rm -f "$BACKUP_DIR"/*.tar.gz
-    touch "$TEST_DIR/backup-fails"
+    echo "neodesk-server backup: the backup is incomplete, it lacks users (read table users: ERROR: permission denied (SQLSTATE 42501)), audit_log (damaged). It is kept as /tmp/x-incomplete.tar.gz" > "$TEST_DIR/backup-fails"
     LOG_FILE="$TEST_DIR/log"
+    out=$(do_backup_silent 2>&1) && fail "a backup without two tables counts as complete: $out"
+    case "$out" in *"The backup is incomplete, it lacks: users, audit_log. Saved as $BACKUP_DIR/neodesk_backup_"*-incomplete.tar.gz*) ;; *) fail "the backup does not say what it lacks: $out" ;; esac
+    case "$out" in *"Backup saved"*) fail "an incomplete backup is reported as saved: $out" ;; esac
+    rm -f "$BACKUP_DIR"/*.tar.gz
+    echo "open PostgreSQL: refused" > "$TEST_DIR/backup-fails"
     out=$(do_backup_silent 2>&1) && fail "a backup without the server's backup counts as complete: $out"
-    case "$out" in *"neodesk-server backup failed: open PostgreSQL: refused"*) ;; *) fail "the failed server backup is not said: $out" ;; esac
+    case "$out" in *"neodesk-server backup failed: open PostgreSQL: refused"*"it lacks: a complete copy of the database. Saved as "*) ;; *) fail "the failed server backup is not said: $out" ;; esac
     # Listed to a file first: grep -q stops at its first match, and with
     # pipefail tar's broken pipe would fail the check
     tar -tzf "$BACKUP_DIR"/neodesk_backup_*-incomplete.tar.gz > "$TEST_DIR/backup.list" || fail "the backup isn't there as an incomplete one: $(ls "$BACKUP_DIR")"

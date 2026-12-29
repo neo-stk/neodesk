@@ -7669,6 +7669,18 @@ backup_with_staged_binary() {
     return "$rc"
 }
 
+# backup_lacks LINE: what a backup lacks, by the last line of a
+# neodesk-server backup that failed ("... it lacks users (why), peers (why)"),
+# without the reasons.
+backup_lacks() {
+    local list="${1#*it lacks }"
+    if [ "$list" = "$1" ]; then
+        printf 'a complete copy of the database\n'
+        return
+    fi
+    printf '%s\n' "${list%. It is kept as *}" | sed -e ':a' -e 's/ *([^()]*)//g' -e 'ta'
+}
+
 # do_backup_silent: a backup of the install in BACKUP_DIR; not 0 when it
 # has no complete database, which its name says too (-incomplete), or could
 # not be written. Without room for the server's own backup it keeps a copy
@@ -7690,7 +7702,7 @@ do_backup_silent() {
     # PostgreSQL), the env file, the console's data and its certificates,
     # also while the server runs. An older binary has none: the SQLite file
     # is copied as it is
-    local archive="" complete=true room=true
+    local archive="" complete=true room=true lacks="a complete copy of the database" said
     ! binary_backs_up || room_for_server_backup || room=false
     if [ "$room" = false ] && [ "${BACKUP_NEEDS_ROOM:-}" = true ]; then
         rm -rf "$backup_path"
@@ -7704,8 +7716,11 @@ do_backup_silent() {
             print_warning "This backup has no complete copy of the database"
             complete=false
         elif binary_backs_up; then
+            said=$(tail -n 1 "$LOG_FILE" 2>/dev/null | plain_text) || true
+            lacks=$(backup_lacks "$said")
             # Where the archive was: it goes into this backup
-            print_warning "neodesk-server backup failed: $(tail -n 1 "$LOG_FILE" 2>/dev/null | sed 's/\. It is kept as .*//' | plain_text). This backup has no complete copy of the database"
+            said="${said#neodesk-server backup: }"
+            print_warning "neodesk-server backup failed: ${said%. It is kept as *}"
             complete=false
         fi
         if [ -f "$DB_PATH" ]; then
@@ -7748,7 +7763,11 @@ do_backup_silent() {
     rm -rf "$backup_path"
     umask "$old_umask"
 
-    print_success "Backup saved: $archive_path (readable by root only)"
+    if [ "$complete" = true ]; then
+        print_success "Backup saved: $archive_path (readable by root only)"
+    else
+        print_warning "The backup is incomplete, it lacks: $lacks. Saved as $archive_path (readable by root only)"
+    fi
     prune_backups
     [ "$complete" = true ]
 }

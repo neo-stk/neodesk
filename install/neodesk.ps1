@@ -2278,13 +2278,16 @@ function Test-NodeEraInstall {
 }
 
 # Runs a command of the installed binary with the console's env file; the
-# text of -InputText goes to its standard input. Returns the exit code.
+# text of -InputText goes to its standard input. Returns the exit code. With
+# -KeepOutput all it writes is also in $script:SERVER_OUTPUT, as lines.
 function Invoke-ServerCommand {
     param(
         [string[]]$Arguments,
         [string]$InputText = $null,
-        [string]$Binary = (Get-ServerBinaryPath)
+        [string]$Binary = (Get-ServerBinaryPath),
+        [switch]$KeepOutput
     )
+    if ($KeepOutput) { $script:SERVER_OUTPUT = @() }
     if ((Test-Path $Binary) -and -not (Test-ProgramFile $Binary)) {
         Print-Error "Other accounts could change $Binary, so it is not run. Put a new one in its place with: $(Get-AgainCommand '-Update')"
         return 1
@@ -2304,7 +2307,9 @@ function Invoke-ServerCommand {
         [Environment]::SetEnvironmentVariable($k, $vars[$k], "Process")
     }
     try {
-        if ($null -ne $InputText) {
+        if ($KeepOutput) {
+            & $Binary @Arguments 2>&1 | ForEach-Object { $script:SERVER_OUTPUT += "$_"; Write-Host "$_" }
+        } elseif ($null -ne $InputText) {
             $InputText | & $Binary @Arguments | ForEach-Object { Write-Host $_ }
         } else {
             & $Binary @Arguments | ForEach-Object { Write-Host $_ }
@@ -5541,6 +5546,16 @@ function Remove-OldIncompleteBackups {
         }
 }
 
+# What a backup lacks, by the output of a neodesk-server backup that failed
+# ("... it lacks users (why), peers (why)"), without the reasons.
+function Get-BackupLacks([string[]]$Output) {
+    $line = @($Output | Where-Object { $_ -like '*it lacks *' }) | Select-Object -Last 1
+    if (-not $line) { return 'a complete copy of the database' }
+    $list = $line.Substring($line.IndexOf('it lacks ') + 9) -replace '\. It is kept as .*$', ''
+    while ($list -match '\([^()]*\)') { $list = $list -replace ' *\([^()]*\)', '' }
+    return $list
+}
+
 # Do-BackupSilent's work: copies into $backupPath, then the zip. Returns
 # $false when the server's own backup failed; the zip then has the bare file
 # and what the server could read.
@@ -5561,7 +5576,7 @@ function New-Backup {
     if ($script:STAGED_SERVER_BINARY -and (Test-Path $script:STAGED_SERVER_BINARY) -and -not (Test-ProgramChecked)) { $binary = $script:STAGED_SERVER_BINARY }
     $backsUp = Test-BinaryBacksUp -Path $binary
     if ($backsUp) {
-        $serverBackup = ((Invoke-ServerCommand -Arguments @("backup", "--out", $backupPath) -Binary $binary) -eq 0)
+        $serverBackup = ((Invoke-ServerCommand -Arguments @("backup", "--out", $backupPath) -Binary $binary -KeepOutput) -eq 0)
         if ($serverBackup) { Print-Info "  - Database, settings and the console's data" }
         elseif (Test-PostgresUrl (Get-InstallDatabase)) {
             if (-not (Get-ChildItem -Path $backupPath)) { throw "neodesk-server backup failed (output above)" }
@@ -5608,7 +5623,8 @@ function New-Backup {
     [System.IO.Compression.ZipFile]::CreateFromDirectory((Get-Item $backupPath).FullName, $zipPath, 'Optimal', $true)
     Remove-Item -Path $backupPath -Recurse -Force
     
-    Print-Success "Backup saved: $zipPath"
+    if ($whole) { Print-Success "Backup saved: $zipPath" }
+    else { Print-Warning "The backup is incomplete, it lacks: $(Get-BackupLacks $script:SERVER_OUTPUT). Saved as $zipPath" }
     return $whole
 }
 
