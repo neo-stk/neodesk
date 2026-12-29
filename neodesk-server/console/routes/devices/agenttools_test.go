@@ -59,6 +59,7 @@ var wantTelemetryCommands = map[string]agentTool{
 	"files.read":        {"agent.files", "file_transfer"},
 	"service.control":   {"device.connect", "remote_control"},
 	"process.terminate": {"device.connect", "remote_control"},
+	"update_now":        {"device.edit", ""},
 }
 
 // agentBody fills every field an agent route reads, so each gets as far

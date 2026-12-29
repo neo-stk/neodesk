@@ -31,6 +31,7 @@ var allowedTelemetryCommands = map[string]bool{
 	"files.read":        true,
 	"service.control":   true,
 	"process.terminate": true,
+	updateNowCommand:    true,
 }
 
 type clientTelemetryEnvelope struct {
@@ -179,6 +180,9 @@ func (s *Server) saveCommandResults(deviceID string, results []clientTelemetryCo
 				map[string]string{"error": err.Error()})
 			continue
 		}
+		if command == updateNowCommand {
+			s.noteUpdateNowAnswer(deviceID, result.ID, status, result.Result)
+		}
 		s.fleetAnswer(deviceID, command, result.ID, status, result.Result)
 	}
 }
@@ -304,10 +308,11 @@ func (s *Server) reportUsage(u UsageReport) {
 }
 
 // saveDeviceSnapshot stores a snapshot a device sent about itself. The
-// verified identity and the update of NeoDesk Headless are the server's
-// record of a verified heartbeat, so a device never writes them.
+// verified identity, the update of NeoDesk Headless and the request for one
+// are the server's own record, so a device never writes them.
 func (s *Server) saveDeviceSnapshot(deviceID string, snapshot clientTelemetrySnapshot) {
-	if snapshot.Kind == "identity" || snapshot.Kind == db.VerifiedIdentityKind || snapshot.Kind == headlessUpdateKind {
+	switch snapshot.Kind {
+	case "identity", db.VerifiedIdentityKind, headlessUpdateKind, headlessUpdateNowKind:
 		return
 	}
 	s.saveTelemetrySnapshot(deviceID, snapshot.Kind, snapshot.SampleID,
@@ -417,6 +422,14 @@ func (s *Server) handleGetPeerTelemetry(w http.ResponseWriter, r *http.Request) 
 	if update != nil {
 		out["headless_update"] = update
 	}
+	updateNow, err := s.updateNowViewOf(peer, update, time.Now())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "telemetry_read_failed"})
+		return
+	}
+	if updateNow != nil {
+		out["headless_update_now"] = updateNow
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -439,10 +452,12 @@ func (s *Server) handleQueuePeerTelemetryCommand(w http.ResponseWriter, r *http.
 }
 
 // telemetryCommandNeeds is the permission a queued command needs on top
-// of the route's: the files are the agent's file tool (L388).
+// of the route's: the files are the agent's file tool (L388), and an update
+// changes the device.
 var telemetryCommandNeeds = map[string]string{
-	"files.browse": auth.PermAgentFiles,
-	"files.read":   auth.PermAgentFiles,
+	"files.browse":   auth.PermAgentFiles,
+	"files.read":     auth.PermAgentFiles,
+	updateNowCommand: auth.PermDeviceEdit,
 }
 
 func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, command string, args json.RawMessage) {
@@ -471,7 +486,11 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 	if telemetryCommandNeeds[command] == auth.PermAgentFiles && s.refuseBlocked(w, deviceID) {
 		return
 	}
-	if len(args) == 0 {
+	if command == updateNowCommand && !s.DeviceCapable(deviceID, CapHeadlessUpdateNow) {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "capability_missing", "capability": CapHeadlessUpdateNow})
+		return
+	}
+	if len(args) == 0 || command == updateNowCommand {
 		args = json.RawMessage(`{}`)
 	}
 	argsJSON, err := telemetryJSON(args, 32_000)
@@ -492,6 +511,10 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 	if s.auditLog != nil {
 		s.auditLog.Log(audit.ActionTelemetryCommandQueued, s.eventActor(r), deviceID,
 			map[string]string{"command": command, "command_id": fmt.Sprint(commandID)})
+	}
+	if command == updateNowCommand {
+		s.saveUpdateNow(deviceID, updateNowRequest{CommandID: commandID, Version: peer.Version, RequestedAt: httpx.TimeOf(time.Now())})
+		s.nudgeForResponse(deviceID)
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{
 		"accepted":   true,

@@ -10761,6 +10761,72 @@
                     "since"
                    ]
                   },
+                  "headless_update_now": {
+                   "type": "object",
+                   "description": "Only for NeoDesk Headless that takes \"Update now\", or was asked in the last day: whether it can be asked, and how the last request stands.",
+                   "properties": {
+                    "available": {
+                     "type": "boolean",
+                     "description": "The device takes update_now (POST telemetry/command)"
+                    },
+                    "request": {
+                     "type": "object",
+                     "description": "The last request, left out once headless_update says how it ended or a day after it ended",
+                     "properties": {
+                      "state": {
+                       "type": "string",
+                       "enum": [
+                        "queued",
+                        "no_answer",
+                        "refused",
+                        "started",
+                        "waiting",
+                        "updating",
+                        "done",
+                        "unchanged"
+                       ],
+                       "description": "queued: on its way to the device; no_answer: the device didn't fetch it in time; refused: see code; started: looking for a newer version; waiting: for what is open to be closed; updating: being put in place; done: the device runs another version than when it was asked; unchanged: it took the request and still runs the same version"
+                      },
+                      "waits_for": {
+                       "type": "array",
+                       "items": {
+                        "type": "string",
+                        "enum": [
+                         "session",
+                         "terminal",
+                         "task",
+                         "audit_record"
+                        ]
+                       },
+                       "description": "What was open when the device answered, with waiting only"
+                      },
+                      "code": {
+                       "type": "string",
+                       "enum": [
+                        "",
+                        "not_elevated",
+                        "no_self_update",
+                        "command_not_supported"
+                       ],
+                       "description": "With refused, why: the device doesn't let this server manage it, the install doesn't update itself, or its version doesn't know the request. Empty for any other reason"
+                      },
+                      "requested_at": {
+                       "type": "string",
+                       "format": "date-time"
+                      }
+                     },
+                     "required": [
+                      "state",
+                      "waits_for",
+                      "code",
+                      "requested_at"
+                     ]
+                    }
+                   },
+                   "required": [
+                    "available"
+                   ]
+                  },
                   "reports_stalled": {
                    "type": "object",
                    "description": "Only there while the computer is online and has sent no report the server could open for 15 minutes.",
@@ -15643,7 +15709,7 @@
    "post": {
     "operationId": "devicesTelemetryCommand",
     "summary": "Queue an allowed command for a device's next heartbeat",
-    "description": "Each command needs its own permission too: the collections device.edit, files.browse and files.read agent.files, service.control and process.terminate device.connect with the remote control client feature.",
+    "description": "Each command needs its own permission too: the collections device.edit, files.browse and files.read agent.files, service.control and process.terminate device.connect with the remote control client feature. update_now needs device.edit: it asks NeoDesk Headless to update itself, takes no arguments and is refused with capability_missing for a device without headless_update_now_v1. The device updates once no session or task is open; telemetry.headless_update_now in GET /api/devices/{id} says how the request stands.",
     "tags": [
      "devices"
     ],
@@ -15677,7 +15743,8 @@
            "files.browse",
            "files.read",
            "service.control",
-           "process.terminate"
+           "process.terminate",
+           "update_now"
           ]
          },
          "args": {
@@ -106820,6 +106887,72 @@
             "since"
            ]
           },
+          "headless_update_now": {
+           "type": "object",
+           "description": "Only for NeoDesk Headless that takes \"Update now\", or was asked in the last day: whether it can be asked, and how the last request stands.",
+           "properties": {
+            "available": {
+             "type": "boolean",
+             "description": "The device takes update_now (POST telemetry/command)"
+            },
+            "request": {
+             "type": "object",
+             "description": "The last request, left out once headless_update says how it ended or a day after it ended",
+             "properties": {
+              "state": {
+               "type": "string",
+               "enum": [
+                "queued",
+                "no_answer",
+                "refused",
+                "started",
+                "waiting",
+                "updating",
+                "done",
+                "unchanged"
+               ],
+               "description": "queued: on its way to the device; no_answer: the device didn't fetch it in time; refused: see code; started: looking for a newer version; waiting: for what is open to be closed; updating: being put in place; done: the device runs another version than when it was asked; unchanged: it took the request and still runs the same version"
+              },
+              "waits_for": {
+               "type": "array",
+               "items": {
+                "type": "string",
+                "enum": [
+                 "session",
+                 "terminal",
+                 "task",
+                 "audit_record"
+                ]
+               },
+               "description": "What was open when the device answered, with waiting only"
+              },
+              "code": {
+               "type": "string",
+               "enum": [
+                "",
+                "not_elevated",
+                "no_self_update",
+                "command_not_supported"
+               ],
+               "description": "With refused, why: the device doesn't let this server manage it, the install doesn't update itself, or its version doesn't know the request. Empty for any other reason"
+              },
+              "requested_at": {
+               "type": "string",
+               "format": "date-time"
+              }
+             },
+             "required": [
+              "state",
+              "waits_for",
+              "code",
+              "requested_at"
+             ]
+            }
+           },
+           "required": [
+            "available"
+           ]
+          },
           "reports_stalled": {
            "type": "object",
            "description": "Only there while the computer is online and has sent no report the server could open for 15 minutes.",
@@ -106929,7 +107062,7 @@
    "post": {
     "operationId": "serverPostPeersIdTelemetryCommand",
     "summary": "Queue an allowed command for a device's next heartbeat",
-    "description": "The device picks the command up with its next heartbeat; it expires after 10 minutes. A support agent takes only collect.metrics. files.browse and files.read need agent.files too. An account limited to an organization or to device groups gets 403 for a device outside them.",
+    "description": "The device picks the command up with its next heartbeat; it expires after 10 minutes. A support agent takes only collect.metrics. files.browse and files.read need agent.files too, update_now device.edit; update_now also wakes the device so it checks in at once. An account limited to an organization or to device groups gets 403 for a device outside them.",
     "tags": [
      "server devices"
     ],
@@ -106982,6 +107115,28 @@
      },
      "404": {
       "$ref": "#/components/responses/ServerNotFound"
+     },
+     "409": {
+      "description": "capability_missing: the device doesn't take update_now. sessions_blocked: new sessions to the device are blocked, and so are its files",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "error": {
+           "type": "string"
+          },
+          "capability": {
+           "type": "string",
+           "description": "The ability the device lacks, with capability_missing"
+          }
+         },
+         "required": [
+          "error"
+         ]
+        }
+       }
+      }
      }
     },
     "x-permission": "device.connect",
@@ -107004,7 +107159,8 @@
            "files.browse",
            "files.read",
            "service.control",
-           "process.terminate"
+           "process.terminate",
+           "update_now"
           ]
          },
          "args": {

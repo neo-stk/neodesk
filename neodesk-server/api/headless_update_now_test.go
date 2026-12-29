@@ -1,0 +1,148 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+)
+
+// headlessDevice is a device whose heartbeats come from NeoDesk Headless.
+type headlessDevice struct{ *responseDevice }
+
+func (d headlessDevice) beat(t *testing.T, extra map[string]any) map[string]any {
+	t.Helper()
+	body := map[string]any{"product_sku": headlessSKU}
+	for key, value := range extra {
+		body[key] = value
+	}
+	return d.responseDevice.beat(t, body)
+}
+
+func (d headlessDevice) answer(t *testing.T, id any, status string, result map[string]any) {
+	t.Helper()
+	d.beat(t, map[string]any{"telemetry": map[string]any{"results": []map[string]any{{"id": id, "status": status, "result": result}}}})
+}
+
+// ask is "Update now" as a role: the status and the answer.
+func (d headlessDevice) ask(t *testing.T, role string) (int, string) {
+	t.Helper()
+	return callAs(t, d.srv, Identity{Username: "anna", Role: role}, http.MethodPost, "/api/peers/"+d.id+"/telemetry/command", `{"command":"update_now","args":{"force":true}}`)
+}
+
+// shown is headless_update_now of the device's telemetry answer.
+func (d headlessDevice) shown(t *testing.T) (available bool, request map[string]any) {
+	t.Helper()
+	code, body := asConsole(t, d.srv, http.MethodGet, "/api/peers/"+d.id+"/telemetry", "")
+	var out struct {
+		Now struct {
+			Available bool           `json:"available"`
+			Request   map[string]any `json:"request"`
+		} `json:"headless_update_now"`
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil || code != http.StatusOK {
+		t.Fatalf("telemetry: %d %s", code, body)
+	}
+	return out.Now.Available, out.Now.Request
+}
+
+// TestUpdateNow (#1340): the request goes to a device that takes it, at once
+// and without arguments, and the console hears the device's answer.
+func TestUpdateNow(t *testing.T) {
+	d := headlessDevice{newResponseDevice(t)}
+	n := &fakeNudger{}
+	d.srv.SetNudger(n)
+	d.capabilities = []string{CapHeartbeatNudge}
+	d.beat(t, nil)
+	if code, body := d.ask(t, auth.RoleAdmin); code != http.StatusConflict {
+		t.Fatalf("a device that doesn't take it: %d %s", code, body)
+	}
+
+	d.capabilities = append(d.capabilities, CapHeadlessUpdateNow)
+	d.beat(t, nil)
+	if available, request := d.shown(t); !available || request != nil {
+		t.Fatalf("before the first request: %v %v", available, request)
+	}
+	if err := d.srv.db.SetRolePermission(auth.RoleOperator, auth.PermDeviceEdit, false); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := d.ask(t, auth.RoleOperator); code != http.StatusForbidden {
+		t.Fatalf("without Edit devices: %d %s", code, body)
+	}
+	if len(n.ids) != 0 {
+		t.Fatalf("a refused request nudged %v", n.ids)
+	}
+
+	if code, body := d.ask(t, auth.RoleAdmin); code != http.StatusAccepted {
+		t.Fatalf("asked: %d %s", code, body)
+	}
+	if len(n.ids) != 1 || n.ids[0] != d.id {
+		t.Fatalf("nudged %v, want the device once", n.ids)
+	}
+	if _, request := d.shown(t); request["state"] != "queued" {
+		t.Fatalf("before the answer: %v", request)
+	}
+	commands := commandsOf(d.beat(t, nil), "update_now")
+	if len(commands) != 1 || len(commands[0]["args"].(map[string]any)) != 0 {
+		t.Fatalf("the device got %v", commands)
+	}
+	d.answer(t, commands[0]["id"], "queued", map[string]any{"status": "queued", "state": "waiting",
+		"reason": "a session or a task is open", "waits_for": []string{"task", "session", "surprise"}})
+	_, request := d.shown(t)
+	if waits, _ := json.Marshal(request["waits_for"]); request["state"] != "waiting" || string(waits) != `["session","task"]` {
+		t.Fatalf("a waiting update: %v", request)
+	}
+
+	// Asked again, and the server isn't allowed any more
+	d.ask(t, auth.RoleAdmin)
+	commands = commandsOf(d.beat(t, nil), "update_now")
+	d.capabilities = nil
+	d.answer(t, commands[0]["id"], "permission_denied", map[string]any{"code": "not_elevated"})
+	if available, request := d.shown(t); available || request["state"] != "refused" || request["code"] != "not_elevated" {
+		t.Fatalf("a refused request: %v %v", available, request)
+	}
+	// A device never writes the server's record of the request
+	d.beat(t, map[string]any{"telemetry": map[string]any{"snapshots": []map[string]any{
+		{"kind": headlessUpdateNowKind, "status": "ok", "data": map[string]any{"state": "started"}}}}})
+	if _, request := d.shown(t); request["state"] != "refused" {
+		t.Fatalf("the device changed the record: %v", request)
+	}
+}
+
+// TestUpdateNowStandsAt: the device's later reports take over from its answer,
+// and a request ends in words.
+func TestUpdateNowStandsAt(t *testing.T) {
+	asked := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	report := func(state string, after time.Duration) *headlessUpdateView {
+		return &headlessUpdateView{headlessUpdateReport{State: state}, httpx.TimeOf(asked.Add(after))}
+	}
+	const soon, later, nextDay = time.Minute, time.Hour, 25 * time.Hour
+	for name, tc := range map[string]struct {
+		answer, version string
+		update          *headlessUpdateView
+		now             time.Duration
+		want            string
+	}{
+		"on its way":                          {"", "1.7.2", nil, soon, "queued"},
+		"never fetched":                       {"", "1.7.2", nil, later, "no_answer"},
+		"never fetched, long ago":             {"", "1.7.2", nil, nextDay, ""},
+		"refused long ago":                    {"refused", "1.7.2", nil, nextDay, ""},
+		"looks for a version":                 {"started", "1.7.2", report("idle", -later), soon, "started"},
+		"an older failure doesn't end it":     {"started", "1.7.2", report("failed", -later), soon, "started"},
+		"waits after all":                     {"started", "1.7.2", report("waiting", soon), later, "waiting"},
+		"updates after waiting":               {"waiting", "1.7.2", report("updating", soon), later, "updating"},
+		"on trial with the new version":       {"started", "1.7.3", report("updating", soon), later, "updating"},
+		"failed since":                        {"started", "1.7.2", report("failed", soon), later, ""},
+		"runs the new version":                {"waiting", "1.7.3", report("idle", soon), later, "done"},
+		"runs the new version since long ago": {"waiting", "1.7.3", report("idle", soon), nextDay, ""},
+		"nothing newer":                       {"started", "1.7.2", report("idle", -later), later, "unchanged"},
+	} {
+		request := updateNowRequest{State: tc.answer, Version: "1.7.2", RequestedAt: httpx.TimeOf(asked), AnsweredAt: httpx.TimeOf(asked)}
+		if got := request.standsAt(tc.version, tc.update, asked.Add(tc.now)); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+}
