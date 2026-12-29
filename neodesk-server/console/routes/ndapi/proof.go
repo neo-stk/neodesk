@@ -150,8 +150,14 @@ func (h *handlers) verifyProof(r *http.Request, deviceID string, publicKey any) 
 	}
 	raw, _ := base64.StdEncoding.DecodeString(key)
 	// The path the device sent: the mount as spelled and the path below it
-	payload := proofPayload(r.Method, httpx.RawPath(r), deviceID, key, timestamp, nonce)
-	if !ed25519.Verify(ed25519.PublicKey(raw), payload, sig) {
+	signed := false
+	for _, path := range httpx.SignedPaths(r, httpx.RawPath(r)) {
+		if ed25519.Verify(ed25519.PublicKey(raw), proofPayload(r.Method, path, deviceID, key, timestamp, nonce), sig) {
+			signed = true
+			break
+		}
+	}
+	if !signed {
 		return "invalid_signature"
 	}
 	if h.nonces.markUsed("enrollment:"+deviceID+":"+nonce, now) {
