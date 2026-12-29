@@ -243,6 +243,54 @@ func TestHeadlessReleaseFromGitHub(t *testing.T) {
 	}
 }
 
+// A package that is gone from the cache is fetched again, and a release whose
+// signed files are gone isn't served any more.
+func TestHeadlessReleaseLosesFiles(t *testing.T) {
+	ctx := context.Background()
+	pub, priv := newKey(t)
+	const tag = "desktop-v1.7.3"
+	gh := newFakeGitHub(t, signedRelease(priv, headlessFilesOf(nil)))
+	gh.prereleases, gh.filesTag = []map[string]any{{"tag_name": tag}}, tag
+	s := newService(t, gh, pub, nil)
+	s.Prime(ctx)
+	if err := s.PrepareHeadless(ctx); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(s.cacheDir(), tag)
+	if err := os.Remove(filepath.Join(dir, headlessTar)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PrepareHeadless(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := packageText(t, s.Headless(), headlessTar); got != "linux" || gh.hitsOf("/download/"+headlessTar) != 2 {
+		t.Errorf("after the package was gone: %q, downloads %v", got, gh.hits)
+	}
+	if err := os.Remove(filepath.Join(dir, SignatureFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PrepareHeadless(ctx); err == nil || s.Headless() != nil {
+		t.Errorf("without its signature the release is still served: %v", err)
+	}
+}
+
+// A server that doesn't answer can't hold up the background job.
+func TestHeadlessManifestHasATimeLimit(t *testing.T) {
+	s, _ := headlessFolder(t, nil)
+	src, err := s.headlessFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, limited := src.read, false
+	src.read = func(ctx context.Context, name string) ([]byte, error) {
+		_, limited = ctx.Deadline()
+		return read(ctx, name)
+	}
+	if _, err := s.readHeadless(context.Background(), src); err != nil || !limited {
+		t.Errorf("time limit %v, error %v", limited, err)
+	}
+}
+
 func TestReleaseWithoutHeadless(t *testing.T) {
 	pub, priv := newKey(t)
 	dir := t.TempDir()

@@ -37,6 +37,9 @@ const (
 	headlessFirst = time.Minute
 	headlessEvery = 10 * time.Minute
 	headlessRetry = time.Hour
+
+	// headlessManifestTimeout bounds the download of the manifest.
+	headlessManifestTimeout = 30 * time.Second
 )
 
 // ErrNoHeadless means the release has no NeoDesk Headless that updates itself.
@@ -67,6 +70,16 @@ func (h *HeadlessRelease) Package(name string) (*os.File, bool) {
 	}
 	f, err := h.service.openChecked(path, h.sums[name])
 	return f, err == nil
+}
+
+// complete reports whether every package is still the signed one.
+func (h *HeadlessRelease) complete() bool {
+	for name, path := range h.packages {
+		if h.service.checkHash(path, h.sums[name]) != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // Headless is the release PrepareHeadless made ready last, nil for none. It
@@ -152,13 +165,16 @@ func readSmall(path string) ([]byte, error) {
 // be served. After an error nothing of that release is.
 func (s *Service) PrepareHeadless(ctx context.Context) error {
 	src, err := s.headlessFiles()
-	if err != nil {
-		return err
+	if errors.Is(err, ErrUnavailable) {
+		return err // no release is known yet, so none was made ready
 	}
-	if ready := s.Headless(); ready != nil && bytes.Equal(ready.Sums, src.sums) && bytes.Equal(ready.Signature, src.sig) {
-		return nil
+	var next *HeadlessRelease
+	if err == nil {
+		if ready := s.Headless(); ready != nil && bytes.Equal(ready.Sums, src.sums) && bytes.Equal(ready.Signature, src.sig) && ready.complete() {
+			return nil
+		}
+		next, err = s.readHeadless(ctx, src)
 	}
-	next, err := s.readHeadless(ctx, src)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.headless = next
@@ -176,7 +192,9 @@ func (s *Service) readHeadless(ctx context.Context, src *headlessSource) (*Headl
 	if want == "" {
 		return nil, ErrNoHeadless
 	}
-	raw, err := src.read(ctx, HeadlessManifestFile)
+	readCtx, cancel := context.WithTimeout(ctx, headlessManifestTimeout)
+	defer cancel()
+	raw, err := src.read(readCtx, HeadlessManifestFile)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", HeadlessManifestFile, err)
 	}
