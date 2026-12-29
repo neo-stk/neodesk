@@ -35,6 +35,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -279,7 +280,7 @@ func (h *handlers) installer(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusConflict, "no_release")
 		return
 	}
-	msi, err := os.Open(h.releases.ResolveAsset(rel.Tag, pkg.Name))
+	msi, err := safepath.OpenRegular(h.releases.ResolveAsset(rel.Tag, pkg.Name))
 	if err != nil {
 		h.log.Error("Open the Companion MSI:", err)
 		fail(w, r, http.StatusInternalServerError, "server_error")

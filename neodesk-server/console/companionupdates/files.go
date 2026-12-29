@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/clientrelease"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 )
 
 // LatestAlias is the tag of the newest generic release in the address of
@@ -52,12 +53,11 @@ func (s *Service) ServeGeneric(w http.ResponseWriter, r *http.Request, tag, name
 	}
 	updateFiles{
 		texts: signedManifest(signed.Manifest, signed.Signature),
-		pkg: func(name string) (string, bool) {
+		pkg: func(name string) (*os.File, bool) {
 			if !listed(signed.Manifest, name) {
-				return "", false
+				return nil, false
 			}
-			path := releases.ResolveAsset(signed.Tag, name)
-			return path, path != ""
+			return openFile(releases.ResolveAsset(signed.Tag, name))
 		},
 	}.serve(w, r, name)
 }
@@ -86,7 +86,7 @@ func (s *Service) ServeEmbedded(w http.ResponseWriter, r *http.Request, bundle, 
 	}
 	updateFiles{
 		texts: signedManifest(release.Manifest, release.Signature),
-		pkg:   func(name string) (string, bool) { path, ok := release.Files[name]; return path, ok },
+		pkg:   func(name string) (*os.File, bool) { return openFile(release.Files[name]) },
 	}.serve(w, r, name)
 }
 
@@ -133,11 +133,11 @@ func headlessList(release *clientrelease.HeadlessRelease) []byte {
 }
 
 // updateFiles are the files of one update: the texts by name, held in
-// memory, and the packages, by the path of the one a name stands for. Every
-// kind of update is served from here, and a name that is neither is 404.
+// memory, and the packages, opened by name. Every kind of update is served
+// from here, and a name that is neither is 404.
 type updateFiles struct {
 	texts map[string]updateText
-	pkg   func(name string) (path string, ok bool)
+	pkg   func(name string) (f *os.File, ok bool)
 }
 
 type updateText struct {
@@ -161,8 +161,9 @@ func (f updateFiles) serve(w http.ResponseWriter, r *http.Request, name string) 
 		return
 	}
 	if f.pkg != nil {
-		if path, ok := f.pkg(name); ok {
-			serveFile(w, r, name, path)
+		if file, ok := f.pkg(name); ok {
+			defer file.Close()
+			serveFile(w, r, name, file)
 			return
 		}
 	}
@@ -193,15 +194,21 @@ func serveBytes(w http.ResponseWriter, r *http.Request, name, contentType string
 	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
 }
 
-func serveFile(w http.ResponseWriter, r *http.Request, name, path string) {
-	f, err := os.Open(path)
-	if err != nil {
-		http.NotFound(w, r)
-		return
+// openFile opens a package at its path, false for none ("") and for anything
+// that is no regular file, a link too.
+func openFile(path string) (*os.File, bool) {
+	if path == "" {
+		return nil, false
 	}
-	defer f.Close()
+	f, err := safepath.OpenRegular(path)
+	return f, err == nil
+}
+
+// serveFile sends the open file: its size, its time and its bytes are all
+// taken from there.
+func serveFile(w http.ResponseWriter, r *http.Request, name string, f *os.File) {
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() {
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}

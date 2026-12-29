@@ -373,7 +373,7 @@ func (s *Service) CacheExists() bool {
 
 // ResolveAsset returns the path of a file of a cached release, or "" when
 // the tag or the name is no plain file name, the tag names a staging
-// folder, or there is no such file.
+// folder, or there is no such file. A link is none.
 func (s *Service) ResolveAsset(tag, name string) string {
 	safeTag, safeAsset := safeName(tag), safeName(name)
 	if safeTag == "" || safeAsset == "" || reStagingName.MatchString(safeTag) {
@@ -384,7 +384,7 @@ func (s *Service) ResolveAsset(tag, name string) string {
 	if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
 		return ""
 	}
-	info, err := os.Stat(candidate)
+	info, err := os.Lstat(candidate)
 	if err != nil || !info.Mode().IsRegular() {
 		return ""
 	}

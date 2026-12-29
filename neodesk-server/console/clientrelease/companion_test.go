@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -415,6 +416,60 @@ func TestJoinFallsBackToDesktopInLocalFolder(t *testing.T) {
 	}
 	if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "desktop exe" {
 		t.Errorf("local join exe: %q, want desktop exe", got)
+	}
+}
+
+// A link where a package of Desktop or the Companion should be is not
+// followed: the cache fetches its own copy again and leaves the link's target
+// alone, and a folder doesn't offer it.
+func TestPackagesAreNotReadThroughLinks(t *testing.T) {
+	ctx := context.Background()
+	desktopPub, desktopKey := newKey(t)
+	companionPub, companionKey := newKey(t)
+	g := newCompanionGitHub(t, desktopFiles(desktopKey), "companion-v0.0.15", companionRelease(companionKey, "neodesk-companion", map[string][]byte{
+		"neodesk-companion-generic-windows-x86_64.exe": []byte("companion exe"),
+	}))
+	s := companionService(t, g, desktopPub, companionPub, nil)
+	for app, want := range map[string]string{AppDesktop: "desktop exe", AppCompanion: "companion exe"} {
+		open := func() (string, string) {
+			f, offer, err := s.OpenForApp(ctx, KindJoin, app, "windows", "x64", "exe")
+			if err != nil || offer.App != app {
+				t.Fatalf("%s: %+v %v", app, offer, err)
+			}
+			return readAll(t, f), f.Name()
+		}
+		_, path := open()
+		target := filepath.Join(t.TempDir(), "target")
+		if err := os.Rename(path, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+		if got, _ := open(); got != want {
+			t.Errorf("%s: %q", app, got)
+		}
+		if at, err := os.Lstat(path); err != nil || !at.Mode().IsRegular() {
+			t.Errorf("%s: the link was followed: %v", app, err)
+		}
+		if _, err := os.Stat(target); err != nil {
+			t.Errorf("%s: the link's target: %v", app, err)
+		}
+	}
+
+	dir, name := t.TempDir(), "neodesk-1.5.0-linux-x86_64.deb"
+	target := filepath.Join(t.TempDir(), name)
+	for path, text := range map[string]string{target: "elsewhere", filepath.Join(dir, "neodesk-1.5.0-windows-x86_64.exe"): "desktop exe"} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+		t.Fatal(err)
+	}
+	folder := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return map[string]string{EnvLocalDir: dir}[k] }})
+	if f, _, err := folder.OpenForApp(ctx, KindJoin, AppDesktop, "linux", "x64", "deb"); err == nil {
+		t.Errorf("the folder's link was followed: %q", readAll(t, f))
 	}
 }
 

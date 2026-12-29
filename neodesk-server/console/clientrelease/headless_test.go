@@ -2,6 +2,7 @@ package clientrelease
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const headlessTar = "neodesk-headless-1.7.3-linux-x86_64.tar.gz"
@@ -41,14 +43,30 @@ func headlessFilesOf(change func(manifest map[string]any)) map[string][]byte {
 func headlessFolder(t *testing.T, change func(manifest map[string]any)) (*Service, string) {
 	t.Helper()
 	pub, priv := newKey(t)
+	return folderOf(t, pub, signedRelease(priv, headlessFilesOf(change)))
+}
+
+// folderOf is a service whose releases lie in a folder with exactly files.
+func folderOf(t *testing.T, pub ed25519.PublicKey, files map[string][]byte) (*Service, string) {
+	t.Helper()
 	dir := t.TempDir()
-	for name, data := range signedRelease(priv, headlessFilesOf(change)) {
+	for name, data := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	env := map[string]string{EnvLocalDir: dir, EnvPublicKey: base64.StdEncoding.EncodeToString(pub)}
 	return New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return env[k] }}), dir
+}
+
+// packageText is what the release hands out under name, "" for nothing.
+func packageText(t *testing.T, release *HeadlessRelease, name string) string {
+	t.Helper()
+	f, ok := release.Package(name)
+	if !ok {
+		return ""
+	}
+	return readAll(t, f)
 }
 
 // Only what the signed list and the manifest both name is a package, and
@@ -65,19 +83,82 @@ func TestHeadlessReleaseHoldsCheckedPackagesOnly(t *testing.T) {
 	if release.Tag != "desktop-v1.7.3" || len(release.packages) != 2 {
 		t.Fatalf("release %s with %v", release.Tag, release.packages)
 	}
-	if path, ok := release.Package(headlessTar); !ok || path != filepath.Join(dir, headlessTar) {
-		t.Errorf("the package: %q %v", path, ok)
+	if got := packageText(t, release, headlessTar); got != "linux" {
+		t.Errorf("the package: %q", got)
 	}
 	for _, name := range []string{"neodesk-headless_1.7.3_amd64.deb", "neodesk-1.7.3-linux-x86_64.deb", SumsFile, "../" + headlessTar, ""} {
-		if path, ok := release.Package(name); ok {
-			t.Errorf("%q is a package: %s", name, path)
+		if got := packageText(t, release, name); got != "" {
+			t.Errorf("%q is a package: %q", name, got)
 		}
 	}
 	if err := os.WriteFile(filepath.Join(dir, headlessTar), []byte("another program"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if path, ok := release.Package(headlessTar); ok {
-		t.Errorf("a file that was exchanged is still handed out: %s", path)
+	if got := packageText(t, release, headlessTar); got != "" {
+		t.Errorf("a file that was exchanged is still handed out: %q", got)
+	}
+}
+
+// A package is sent from the file that was checked: what takes its place
+// later doesn't change what an open one reads, and is not handed out itself,
+// neither a link nor other bytes with the size and time of the first.
+func TestHeadlessPackageIsTheCheckedFile(t *testing.T) {
+	defer func(d time.Duration) { stampSettles = d }(stampSettles)
+	stampSettles = 0
+	s, dir := headlessFolder(t, nil)
+	if err := s.PrepareHeadless(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	release, path := s.Headless(), filepath.Join(dir, headlessTar)
+	open, ok := release.Package(headlessTar)
+	if !ok {
+		t.Fatal("no package")
+	}
+	if _, known := s.hashed[path]; !known {
+		t.Fatal("the hash is not remembered, so the rest shows nothing")
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aside := filepath.Join(t.TempDir(), "aside")
+	if err := os.Rename(path, aside); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("LINUX"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := readAll(t, open); got != "linux" {
+		t.Errorf("the open package reads %q", got)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(aside, path); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	if got := packageText(t, release, headlessTar); got != "" {
+		t.Errorf("a link was followed: %q", got)
+	}
+	// The same file again, then written over in place
+	if err := os.Rename(aside, path); err != nil {
+		t.Fatal(err)
+	}
+	if got := packageText(t, release, headlessTar); got != "linux" {
+		t.Fatalf("the signed file is back: %q", got)
+	}
+	time.Sleep(20 * time.Millisecond) // more than the clock of a file system's step
+	if err := os.WriteFile(path, []byte("LINUX"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, before.ModTime(), before.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := os.Stat(path); err != nil || after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+		t.Fatalf("the size or the time differs: %v", err)
+	}
+	if got := packageText(t, release, headlessTar); got != "" {
+		t.Errorf("other bytes with the same size and time: %q", got)
 	}
 }
 

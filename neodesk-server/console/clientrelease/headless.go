@@ -58,14 +58,15 @@ type HeadlessRelease struct {
 	sums     map[string]string
 }
 
-// Package is the path of a package, false for a name that isn't one of the
-// release's or a file that isn't the signed one any more.
-func (h *HeadlessRelease) Package(name string) (string, bool) {
+// Package opens a package, false for a name that isn't one of the release's
+// or a file that isn't the signed one any more. The caller closes it.
+func (h *HeadlessRelease) Package(name string) (*os.File, bool) {
 	path, ok := h.packages[name]
-	if !ok || h.service.checkHash(path, h.sums[name]) != nil {
-		return "", false
+	if !ok {
+		return nil, false
 	}
-	return path, true
+	f, err := h.service.openChecked(path, h.sums[name])
+	return f, err == nil
 }
 
 // Headless is the release PrepareHeadless made ready last, nil for none. It
@@ -222,11 +223,14 @@ func (s *Service) readHeadless(ctx context.Context, src *headlessSource) (*Headl
 		if err != nil {
 			return nil, err
 		}
-		path, err := s.ensureFile(ctx, rel, file)
+		f, err := s.ensureFile(ctx, rel, file)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", a.Name, err)
 		}
-		out.packages[a.Name] = path
+		f.Close()
+		if out.packages[a.Name] = file.path; file.path == "" {
+			out.packages[a.Name] = s.cachedFile(rel, a.Name)
+		}
 	}
 	if len(out.packages) == 0 {
 		return nil, ErrNoHeadless
