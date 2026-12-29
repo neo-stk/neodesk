@@ -98,12 +98,21 @@ describe('channel ids', () => {
 	test('a picked id no channel has any more is listed after the channels as deleted', () => {
 		const channels: ChannelName[] = [
 			{ id: 'a', name: 'Ops', kind: 'slack', enabled: true },
-			{ id: 'b', name: 'Pager', kind: 'ntfy', enabled: false }
+			{ id: 'b', name: 'Pager', kind: 'ntfy', enabled: false, scope_name: 'Acme' }
 		];
-		expect(pickerEntries(channels, ['b', 'gone'])).toEqual([
-			{ id: 'a', name: 'Ops', kind: 'slack', enabled: true, deleted: false },
-			{ id: 'b', name: 'Pager', kind: 'ntfy', enabled: false, deleted: false },
-			{ id: 'gone', name: '', kind: '', enabled: false, deleted: true }
+		expect(pickerEntries(channels, ['b', 'gone', 'theirs'], ['theirs'])).toEqual([
+			{ id: 'a', name: 'Ops', kind: 'slack', enabled: true, limitedTo: '', deleted: false, outside: false },
+			{
+				id: 'b',
+				name: 'Pager',
+				kind: 'ntfy',
+				enabled: false,
+				limitedTo: 'Acme',
+				deleted: false,
+				outside: false
+			},
+			{ id: 'gone', name: '', kind: '', enabled: false, limitedTo: '', deleted: true, outside: false },
+			{ id: 'theirs', name: '', kind: '', enabled: false, limitedTo: '', deleted: false, outside: true }
 		]);
 	});
 });
@@ -131,7 +140,7 @@ describe('subscriptions', () => {
 });
 
 describe('rules list', () => {
-	const words = { addresses: (n: number) => `${n} addr`, deleted: 'Deleted channel' };
+	const words = { addresses: (n: number) => `${n} addr`, deleted: 'Deleted channel', outside: 'Theirs' };
 	const channels: ChannelName[] = [{ id: 'a', name: 'Ops', kind: 'slack', enabled: true }];
 
 	test('addresses counted, channels by name and service, gone ones as deleted', () => {

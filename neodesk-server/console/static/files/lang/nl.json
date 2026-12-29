@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "Ticketsynchronisatie is niet beschikbaar op deze server.",
     "ticket_sync_invalid_body": "De aanvraagtekst is geen geldige ticketsynchronisatieverbinding.",
     "ticket_sync_busy": "Deze verbinding is al aan het synchroniseren.",
-    "ticket_sync_not_found": "Ticketsynchronisatieverbinding niet gevonden."
+    "ticket_sync_not_found": "Ticketsynchronisatieverbinding niet gevonden.",
+    "channel_out_of_reach": "Je kunt dit kanaal niet kiezen: het is beperkt tot apparaten waar je geen toegang toe hebt."
   },
   "api_tokens": {
     "access": "Toegang",
@@ -2382,7 +2383,10 @@
       "none": "Nog geen meldingskanalen.",
       "set_up": "Stel er een in onder Instellingen, Integraties en e-mail, Meldingskanalen",
       "set_up_admin": "Wie de serverinstellingen mag wijzigen, kan er een instellen via Instellingen, Integraties en e-mail, Meldingskanalen.",
-      "switched_off": "{service}, uitgeschakeld"
+      "switched_off": "{service}, uitgeschakeld",
+      "limited": "{service}, alleen apparaten van {scope}",
+      "outside": "Kanaal van een andere organisatie",
+      "outside_hint": "U kunt dit kanaal niet kiezen. Het blijft bij de andere staan tot u het uitvinkt."
     },
     "rules": {
       "addresses_many": "{count} adressen",

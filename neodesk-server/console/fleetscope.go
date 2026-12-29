@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/channelreach"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 )
 
@@ -97,6 +99,47 @@ func (s *Server) FleetPermission(ctx context.Context, account, token, perm strin
 		return false, nil
 	}
 	return s.deps.Access.RoleHasEffectivePermission(ctx, a.Role.String, perm)
+}
+
+// FleetChannelsUnfit answers which of the notification channels take nothing
+// from a workflow step of the organization about the devices.
+func (s *Server) FleetChannelsUnfit(ctx context.Context, org string, devices, ids []string) ([]string, error) {
+	if s.deps.Integrations == nil {
+		return nil, nil
+	}
+	return channels.Unfit(ctx, s.deps.Integrations, ids, org, devices)
+}
+
+// FleetChannels answers which of the notification channels account may not
+// send to: a workflow's steps send under the account that saved it.
+func (s *Server) FleetChannels(ctx context.Context, account, token string, ids []string) ([]string, error) {
+	if s.deps.Integrations == nil {
+		return nil, nil
+	}
+	if s.deps.Authn == nil {
+		return nil, fmt.Errorf("the console has no accounts")
+	}
+	name := strings.TrimSpace(account)
+	a, err := s.deps.Authn.UserByUsername(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	var user *session.User
+	if a != nil && a.ID.V != 0 && !a.Disabled.True() {
+		user = &session.User{ID: a.ID.V, Username: a.Username, Role: a.Role.String}
+	}
+	trusted := true
+	if token != "" {
+		if s.tokens == nil {
+			return nil, fmt.Errorf("the API token can't be read")
+		}
+		tok, err := s.tokens.Get(ctx, token)
+		if err != nil {
+			return nil, err
+		}
+		trusted = tok != nil && tok.Full && tok.Username == name && tok.State(time.Now()) == "active"
+	}
+	return channels.Outside(ctx, s.deps.Integrations, ids, channelreach.Of(ctx, s.deps.Store, s.deps.Access, user, trusted))
 }
 
 // sessionsBlockedBy reports through the API server whether an

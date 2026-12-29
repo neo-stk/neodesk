@@ -1,8 +1,10 @@
 <!--
   Pick notification channels (Settings > Integrations): a checkbox for
   each channel by name, its service under it, a switched-off channel
-  marked as such. A picked id that no channel has any more shows as
-  "Deleted channel" and can be unticked. Without any channel: one
+  marked as such, a limited one with the devices it is limited to. A picked
+  id the list has no channel for shows as "Another organization's channel"
+  when the account just can't pick it, else as "Deleted channel"; both can
+  be unticked. Without any channel: one
   sentence, with the link to Settings > Integrations for accounts that
   may follow it (server.config), else who can set one up.
 
@@ -12,12 +14,12 @@
   <ChannelPicker channels={list} bind:value={ids} label="Channels" testid="rule-channels" />
 -->
 <script lang="ts">
-	import type { ChannelName } from '#lib/api/channels.ts';
+	import { channelsOutside, type ChannelName } from '#lib/api/channels.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import ChoiceList, { type Choice } from '#lib/ui/ChoiceList.svelte';
-	import { pickerEntries, serviceName } from './model.ts';
+	import { pickerEntries, serviceName, unnamed, type PickerEntry } from './model.ts';
 
 	interface Props {
 		/** The channels; null while they load */
@@ -52,18 +54,38 @@
 	const hintId = `${uid}-hint`;
 	const describedBy = $derived([describedby, hint && hintId].filter(Boolean).join(' ') || undefined);
 
-	const entries = $derived(channels ? pickerEntries(channels, value) : []);
+	/** The picked ids the list has no channel for */
+	const missing = $derived(channels ? unnamed(channels, value).sort().join(',') : '');
+	/** The ones of them that exist */
+	let outside = $state.raw<string[]>([]);
+	$effect(() => {
+		const of = missing;
+		if (!of) return;
+		const ctrl = new AbortController();
+		channelsOutside(of.split(','), ctrl.signal).then(
+			(ids) => (outside = ids),
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
+
+	const entries = $derived(channels ? pickerEntries(channels, value, outside) : []);
 	const choices = $derived<Choice<string>[]>(
 		entries.map((e) => ({
 			value: e.id,
-			title: e.deleted ? t('channels.pick.deleted') : e.name,
-			description: e.deleted
-				? t('channels.pick.deleted_hint')
-				: e.enabled
-					? serviceName(e.kind)
-					: t('channels.pick.switched_off', { service: serviceName(e.kind) })
+			title: e.outside ? t('channels.pick.outside') : e.deleted ? t('channels.pick.deleted') : e.name,
+			description: describe(e)
 		}))
 	);
+	/** The service, whether it is switched off and which devices it is limited to */
+	function describe(e: PickerEntry): string {
+		if (e.outside) return t('channels.pick.outside_hint');
+		if (e.deleted) return t('channels.pick.deleted_hint');
+		const service = e.enabled
+			? serviceName(e.kind)
+			: t('channels.pick.switched_off', { service: serviceName(e.kind) });
+		return e.limitedTo ? t('channels.pick.limited', { service, scope: e.limitedTo }) : service;
+	}
 	const canSetUp = $derived(can('server.config'));
 
 	/** A tick adds the channel at the end, an untick takes it out */

@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Sincronizarea tichetelor nu este disponibilă pe acest server.",
     "ticket_sync_invalid_body": "Corpul cererii nu este o conexiune validă de sincronizare.",
     "ticket_sync_busy": "Această conexiune se sincronizează deja.",
-    "ticket_sync_not_found": "Conexiunea de sincronizare tichete nu a fost găsită."
+    "ticket_sync_not_found": "Conexiunea de sincronizare tichete nu a fost găsită.",
+    "channel_out_of_reach": "Nu poți alege acest canal: este limitat la dispozitive la care nu ai acces."
   },
   "api_tokens": {
     "access": "Acces",
@@ -2399,7 +2400,10 @@
       "none": "Nu există încă niciun canal de notificare.",
       "set_up": "Configurați unul în Setări, Integrări și e-mail, Canale de notificare",
       "set_up_admin": "Cine poate modifica setările serverului poate configura unul în Setări, Integrări și e-mail, Canale de notificare.",
-      "switched_off": "{service}, dezactivat"
+      "switched_off": "{service}, dezactivat",
+      "limited": "{service}, doar dispozitivele din {scope}",
+      "outside": "Canalul altei organizații",
+      "outside_hint": "Nu puteți alege acest canal. Rămâne alături de celelalte până îl debifați."
     },
     "rules": {
       "addresses_many": "{count} adrese",

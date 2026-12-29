@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Sagssynkronisering er ikke tilgængelig på denne server.",
     "ticket_sync_invalid_body": "Anmodningen er ikke en gyldig forbindelse til sagssynkronisering.",
     "ticket_sync_busy": "Denne forbindelse synkroniseres allerede.",
-    "ticket_sync_not_found": "Forbindelse til sagssynkronisering ikke fundet."
+    "ticket_sync_not_found": "Forbindelse til sagssynkronisering ikke fundet.",
+    "channel_out_of_reach": "Du kan ikke vælge denne kanal: den er begrænset til enheder, du ikke har adgang til."
   },
   "api_tokens": {
     "access": "Adgang",
@@ -2388,7 +2389,10 @@
       "none": "Der er ingen notifikationskanaler endnu.",
       "set_up": "Opret en under Indstillinger, Integrationer og mail, Notifikationskanaler",
       "set_up_admin": "En, der må ændre serverindstillingerne, kan oprette en under Indstillinger, Integrationer og mail, Notifikationskanaler.",
-      "switched_off": "{service}, slået fra"
+      "switched_off": "{service}, slået fra",
+      "limited": "{service}, kun enheder i {scope}",
+      "outside": "En anden organisations kanal",
+      "outside_hint": "Du kan ikke vælge denne kanal. Den bliver sammen med de andre, indtil du fjerner fluebenet."
     },
     "rules": {
       "addresses_many": "{count} adresser",

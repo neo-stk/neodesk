@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Sinkronisasi tiket tidak tersedia di server ini.",
     "ticket_sync_invalid_body": "Isi permintaan bukan koneksi sinkronisasi tiket yang valid.",
     "ticket_sync_busy": "Koneksi ini sedang disinkronkan.",
-    "ticket_sync_not_found": "Koneksi sinkronisasi tiket tidak ditemukan."
+    "ticket_sync_not_found": "Koneksi sinkronisasi tiket tidak ditemukan.",
+    "channel_out_of_reach": "Anda tidak dapat memilih kanal ini: kanal ini terbatas pada perangkat yang tidak dapat Anda akses."
   },
   "api_tokens": {
     "access": "Akses",
@@ -2388,7 +2389,10 @@
       "none": "Belum ada saluran notifikasi.",
       "set_up": "Siapkan di Pengaturan, Integrasi & email, Saluran notifikasi",
       "set_up_admin": "Orang yang boleh mengubah pengaturan server dapat menyiapkannya di Pengaturan, Integrasi & email, Saluran notifikasi.",
-      "switched_off": "{service}, dimatikan"
+      "switched_off": "{service}, dimatikan",
+      "limited": "{service}, hanya perangkat {scope}",
+      "outside": "Saluran organisasi lain",
+      "outside_hint": "Anda tidak dapat memilih saluran ini. Saluran ini tetap ada sampai Anda menghapus centangnya."
     },
     "rules": {
       "addresses_many": "{count} alamat",

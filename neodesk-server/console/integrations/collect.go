@@ -3,7 +3,6 @@ package integrations
 import (
 	"context"
 	"errors"
-	"strconv"
 	"strings"
 	"time"
 
@@ -115,23 +114,36 @@ func (s *Service) collected(ctx context.Context, d *Delivery, ev Event) (list Ev
 }
 
 func (s *Service) collectedList(ctx context.Context, d *Delivery, first Event) (Event, error) {
-	var count int
-	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM integration_collected WHERE leader = ?`, d.ID).Scan(&count); err != nil {
+	t, err := loadTarget(ctx, s.o.DB, d.TargetID)
+	if err != nil {
 		return first, err
 	}
-	rows, err := s.o.DB.Query(ctx, `SELECT d.event_id FROM integration_collected c JOIN integration_deliveries d ON d.id = c.delivery_id
-		WHERE c.leader = ? ORDER BY c.created_ms, c.delivery_id LIMIT `+strconv.Itoa(CollectListed), d.ID)
+	// only the devices the channel is limited to now
+	var devices map[string]bool
+	if t.ScopeType != ScopeAll {
+		if devices, err = s.scopeDevices(ctx, t); err != nil {
+			return first, err
+		}
+	}
+	rows, err := s.o.DB.Query(ctx, `SELECT e.id, e.device_id FROM integration_collected c JOIN integration_deliveries d ON d.id = c.delivery_id
+		JOIN integration_events e ON e.id = d.event_id WHERE c.leader = ? ORDER BY c.created_ms, c.delivery_id`, d.ID)
 	if err != nil {
 		return first, err
 	}
 	var ids []string
+	count := 0
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var id, device string
+		if err := rows.Scan(&id, &device); err != nil {
 			rows.Close()
 			return first, err
 		}
-		ids = append(ids, id)
+		if devices != nil && !devices[device] {
+			continue
+		}
+		if count++; count <= CollectListed {
+			ids = append(ids, id)
+		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {

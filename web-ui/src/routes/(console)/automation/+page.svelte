@@ -36,7 +36,7 @@
 		type Command,
 		type Snooze
 	} from '#lib/api/automation.ts';
-	import { allRuleChannels, listChannels, type ChannelName } from '#lib/api/channels.ts';
+	import { allRuleChannels, channelsOutside, listChannels, type ChannelName } from '#lib/api/channels.ts';
 	import { getServerStatus } from '#lib/api/dashboard.ts';
 	import {
 		deleteWindow,
@@ -59,7 +59,7 @@
 		stateKey,
 		stateTone
 	} from '#lib/maintenance/model.ts';
-	import { recipientSummary } from '#lib/channels/model.ts';
+	import { recipientSummary, unnamed } from '#lib/channels/model.ts';
 	import { builtInRuleName, readingText } from '#lib/automation/reading.ts';
 	import { ruleDescriptionText, ruleNameText } from '#lib/integrations/wazuh/alerts.ts';
 	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
@@ -183,6 +183,8 @@
 	/** The channels by name and each rule's channels, for the recipients column; empty when they fail */
 	let channelNames = $state.raw<ChannelName[]>([]);
 	let ruleChannels = $state.raw<Record<string, string[]>>({});
+	/** The rules' channels the account can't pick */
+	let outsideIds = $state.raw<string[]>([]);
 	let namesLoaded = false;
 
 	async function loadRecipients() {
@@ -194,16 +196,25 @@
 			channelNames = names;
 			ruleChannels = map;
 			namesLoaded = true;
+			const missing = unnamed(names, [...new Set(Object.values(map).flat())]);
+			outsideIds = missing.length ? await channelsOutside(missing) : [];
 		} catch {
 			// The column then shows the mail addresses only
 		}
 	}
 
 	const recipientsOf = (r: AlertRule) =>
-		recipientSummary(r.notify_emails, ruleChannels[r.id] ?? [], channelNames, {
-			addresses: (count) => tn('channels.rules.addresses_one', 'channels.rules.addresses_many', count),
-			deleted: t('channels.pick.deleted')
-		});
+		recipientSummary(
+			r.notify_emails,
+			ruleChannels[r.id] ?? [],
+			channelNames,
+			{
+				addresses: (count) => tn('channels.rules.addresses_one', 'channels.rules.addresses_many', count),
+				deleted: t('channels.pick.deleted'),
+				outside: t('channels.pick.outside')
+			},
+			outsideIds
+		);
 
 	async function loadRules() {
 		void loadRecipients();

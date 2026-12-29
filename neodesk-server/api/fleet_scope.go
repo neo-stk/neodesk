@@ -118,6 +118,55 @@ func (s *Server) fleetAccountHolds(r *http.Request, account, perm string) (bool,
 	return (*fn)(ctx, account, token, perm)
 }
 
+// FleetChannels answers which of the notification channels ids the account,
+// by its name, may not send to. token is as in FleetPermission.
+type FleetChannels func(ctx context.Context, account, token string, ids []string) (outside []string, err error)
+
+// FleetChannelsUnfit answers which of the notification channels ids get
+// nothing from a workflow step of the organization (empty for none) about
+// the devices, because of what they are limited to.
+type FleetChannelsUnfit func(ctx context.Context, org string, devices, ids []string) (unfit []string, err error)
+
+// SetFleetChannels names who knows the accounts' notification channels and
+// what they are limited to; nil for nobody, a server without channels.
+func (s *Server) SetFleetChannels(outside FleetChannels, unfit FleetChannelsUnfit) {
+	s.fleet.channels.Store(nil)
+	s.fleet.unfit.Store(nil)
+	if unfit != nil {
+		s.fleet.unfit.Store(&unfit)
+	}
+	if outside != nil {
+		s.fleet.channels.Store(&outside)
+	}
+}
+
+// fleetChannelsUnfit are the channels of ids that take nothing from a step.
+func (s *Server) fleetChannelsUnfit(org string, devices, ids []string) ([]string, error) {
+	fn := s.fleet.unfit.Load()
+	if fn == nil || len(ids) == 0 {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), fleetScopeWait)
+	defer cancel()
+	return (*fn)(ctx, org, devices, ids)
+}
+
+// fleetChannelsOutside are the channels of ids the account may not send
+// to. An API key of this server reaches them all.
+func (s *Server) fleetChannelsOutside(r *http.Request, account string, ids []string) ([]string, error) {
+	fn := s.fleet.channels.Load()
+	if fn == nil || len(ids) == 0 || strings.HasPrefix(account, "apikey:") {
+		return nil, nil
+	}
+	token := ""
+	if r != nil && actorFromCtx(r) == account {
+		token = tokenOf(r)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), fleetScopeWait)
+	defer cancel()
+	return (*fn)(ctx, account, token, ids)
+}
+
 // NoFleetScope says the server runs without a console: there are no
 // device scopes, and runs reach every device their targets name.
 func (s *Server) NoFleetScope() {

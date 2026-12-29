@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Tikettisynkronointi ei ole käytettävissä tällä palvelimella.",
     "ticket_sync_invalid_body": "Pyynnön runko ei ole kelvollinen tikettisynkronointiyhteys.",
     "ticket_sync_busy": "Tämä yhteys synkronoi jo.",
-    "ticket_sync_not_found": "Tikettisynkronointiyhteyttä ei löytynyt."
+    "ticket_sync_not_found": "Tikettisynkronointiyhteyttä ei löytynyt.",
+    "channel_out_of_reach": "Et voi valita tätä kanavaa: se on rajattu laitteisiin, joihin sinulla ei ole pääsyä."
   },
   "api_tokens": {
     "access": "Käyttö",
@@ -2388,7 +2389,10 @@
       "none": "Ilmoituskanavia ei ole vielä.",
       "set_up": "Luo kanava kohdassa Asetukset, Integraatiot ja sähköposti, Ilmoituskanavat",
       "set_up_admin": "Palvelimen asetuksia muokkaava henkilö voi luoda kanavan kohdassa Asetukset, Integraatiot ja sähköposti, Ilmoituskanavat.",
-      "switched_off": "{service}, pois päältä"
+      "switched_off": "{service}, pois päältä",
+      "limited": "{service}, vain kohteen {scope} laitteet",
+      "outside": "Toisen organisaation kanava",
+      "outside_hint": "Et voi valita tätä kanavaa. Se pysyy muiden mukana, kunnes poistat valinnan."
     },
     "rules": {
       "addresses_many": "{count} osoitetta",

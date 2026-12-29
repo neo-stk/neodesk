@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "このサーバーではチケット同期を利用できません。",
     "ticket_sync_invalid_body": "リクエストの内容がチケット同期接続として無効です。",
     "ticket_sync_busy": "この接続はすでに同期中です。",
-    "ticket_sync_not_found": "チケット同期接続が見つかりません。"
+    "ticket_sync_not_found": "チケット同期接続が見つかりません。",
+    "channel_out_of_reach": "このチャンネルは選択できません。アクセス権のないデバイスに限定されています。"
   },
   "api_tokens": {
     "access": "アクセス",
@@ -2382,7 +2383,10 @@
       "none": "通知チャンネルはまだありません。",
       "set_up": "「設定」、「連携とメール」、「通知先」で作成します",
       "set_up_admin": "サーバー設定を変更できる人が「設定」、「連携とメール」、「通知先」で作成できます。",
-      "switched_off": "{service}、オフ"
+      "switched_off": "{service}、オフ",
+      "limited": "{service}、{scope} のデバイスのみ",
+      "outside": "別の組織のチャンネル",
+      "outside_hint": "このチャンネルは選べません。チェックを外すまでほかのチャンネルと一緒に残ります。"
     },
     "rules": {
       "addresses_many": "{count} 件のアドレス",

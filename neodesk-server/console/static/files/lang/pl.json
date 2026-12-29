@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "Synchronizacja zgłoszeń nie jest dostępna na tym serwerze.",
     "ticket_sync_invalid_body": "Treść żądania nie jest prawidłowym połączeniem synchronizacji.",
     "ticket_sync_busy": "To połączenie jest już synchronizowane.",
-    "ticket_sync_not_found": "Nie znaleziono połączenia synchronizacji zgłoszeń."
+    "ticket_sync_not_found": "Nie znaleziono połączenia synchronizacji zgłoszeń.",
+    "channel_out_of_reach": "Nie możesz wybrać tego kanału: jest ograniczony do urządzeń, do których nie masz dostępu."
   },
   "api_tokens": {
     "access": "Dostęp",
@@ -2404,7 +2405,10 @@
       "none": "Nie ma jeszcze kanałów powiadomień.",
       "set_up": "Skonfiguruj go w sekcji Ustawienia, Integracje i poczta, Kanały powiadomień",
       "set_up_admin": "Osoba, która może zmieniać ustawienia serwera, może go skonfigurować w Ustawienia, Integracje i poczta, Kanały powiadomień.",
-      "switched_off": "{service}, wyłączony"
+      "switched_off": "{service}, wyłączony",
+      "limited": "{service}, tylko urządzenia z {scope}",
+      "outside": "Kanał innej organizacji",
+      "outside_hint": "Nie możesz wybrać tego kanału. Pozostanie z innymi, dopóki go nie odznaczysz."
     },
     "rules": {
       "addresses_many": "{count} adresy",

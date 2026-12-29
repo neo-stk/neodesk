@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "Ticket-Sync ist auf diesem Server nicht verfügbar.",
     "ticket_sync_invalid_body": "Der Anfrageinhalt ist keine gültige Ticket-Sync-Verbindung.",
     "ticket_sync_busy": "Diese Verbindung synchronisiert gerade.",
-    "ticket_sync_not_found": "Ticket-Sync-Verbindung nicht gefunden."
+    "ticket_sync_not_found": "Ticket-Sync-Verbindung nicht gefunden.",
+    "channel_out_of_reach": "Diesen Kanal kannst du nicht auswählen: Er ist auf Geräte begrenzt, auf die du keinen Zugriff hast."
   },
   "api_tokens": {
     "access": "Zugriff",
@@ -2382,7 +2383,10 @@
       "none": "Noch keine Benachrichtigungskanäle.",
       "set_up": "Richte einen unter Einstellungen, Integrationen und E-Mail, Benachrichtigungskanäle ein",
       "set_up_admin": "Wer die Servereinstellungen ändern darf, kann unter Einstellungen, Integrationen und E-Mail, Benachrichtigungskanäle einen einrichten.",
-      "switched_off": "{service}, ausgeschaltet"
+      "switched_off": "{service}, ausgeschaltet",
+      "limited": "{service}, nur Geräte von {scope}",
+      "outside": "Kanal einer anderen Organisation",
+      "outside_hint": "Diesen Kanal kannst du nicht auswählen. Er bleibt dabei, bis du den Haken herausnimmst."
     },
     "rules": {
       "addresses_many": "{count} Adressen",

@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Đồng bộ phiếu không khả dụng trên máy chủ này.",
     "ticket_sync_invalid_body": "Nội dung yêu cầu không phải kết nối đồng bộ phiếu hợp lệ.",
     "ticket_sync_busy": "Kết nối này đang đồng bộ.",
-    "ticket_sync_not_found": "Không tìm thấy kết nối đồng bộ phiếu."
+    "ticket_sync_not_found": "Không tìm thấy kết nối đồng bộ phiếu.",
+    "channel_out_of_reach": "Bạn không thể chọn kênh này: kênh chỉ dành cho các thiết bị bạn không có quyền truy cập."
   },
   "api_tokens": {
     "access": "Quyền truy cập",
@@ -2388,7 +2389,10 @@
       "none": "Chưa có kênh thông báo nào.",
       "set_up": "Thiết lập trong Cài đặt, Tích hợp và email, Kênh thông báo",
       "set_up_admin": "Người được phép thay đổi cài đặt máy chủ có thể thiết lập trong Cài đặt, Tích hợp và email, Kênh thông báo.",
-      "switched_off": "{service}, đã tắt"
+      "switched_off": "{service}, đã tắt",
+      "limited": "{service}, chỉ thiết bị của {scope}",
+      "outside": "Kênh của tổ chức khác",
+      "outside_hint": "Bạn không thể chọn kênh này. Nó vẫn ở cùng các kênh khác cho đến khi bạn bỏ chọn."
     },
     "rules": {
       "addresses_many": "{count} địa chỉ",

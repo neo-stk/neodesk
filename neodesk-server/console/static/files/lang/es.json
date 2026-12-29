@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "La sincronización de tickets no está disponible en este servidor.",
     "ticket_sync_invalid_body": "El cuerpo de la solicitud no es una conexión de sincronización válida.",
     "ticket_sync_busy": "Esta conexión ya se está sincronizando.",
-    "ticket_sync_not_found": "Conexión de sincronización de tickets no encontrada."
+    "ticket_sync_not_found": "Conexión de sincronización de tickets no encontrada.",
+    "channel_out_of_reach": "No puedes elegir este canal: está limitado a dispositivos a los que no tienes acceso."
   },
   "api_tokens": {
     "access": "Acceso",
@@ -2382,7 +2383,10 @@
       "none": "Aún no hay canales de notificación.",
       "set_up": "Configura uno en Configuración, Integraciones y correo, Canales de notificaciones",
       "set_up_admin": "Quien pueda cambiar los ajustes del servidor puede configurar uno en Configuración, Integraciones y correo, Canales de notificaciones.",
-      "switched_off": "{service}, desactivado"
+      "switched_off": "{service}, desactivado",
+      "limited": "{service}, solo dispositivos de {scope}",
+      "outside": "Canal de otra organización",
+      "outside_hint": "No puedes elegir este canal. Se queda con los demás hasta que lo desmarques."
     },
     "rules": {
       "addresses_many": "{count} direcciones",

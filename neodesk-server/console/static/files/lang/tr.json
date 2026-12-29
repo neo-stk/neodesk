@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Talep eşitleme bu sunucuda kullanılamıyor.",
     "ticket_sync_invalid_body": "İstek gövdesi geçerli bir talep eşitleme bağlantısı değil.",
     "ticket_sync_busy": "Bu bağlantı zaten eşitleniyor.",
-    "ticket_sync_not_found": "Talep eşitleme bağlantısı bulunamadı."
+    "ticket_sync_not_found": "Talep eşitleme bağlantısı bulunamadı.",
+    "channel_out_of_reach": "Bu kanalı seçemezsiniz: erişiminizin olmadığı cihazlarla sınırlı."
   },
   "api_tokens": {
     "access": "Erişim",
@@ -2388,7 +2389,10 @@
       "none": "Henüz bildirim kanalı yok.",
       "set_up": "Ayarlar, Entegrasyonlar ve e-posta, Bildirim kanalları bölümünden bir tane kurun",
       "set_up_admin": "Sunucu ayarlarını değiştirebilen biri Ayarlar, Entegrasyonlar ve e-posta, Bildirim kanalları bölümünden bir tane kurabilir.",
-      "switched_off": "{service}, kapalı"
+      "switched_off": "{service}, kapalı",
+      "limited": "{service}, yalnızca {scope} cihazları",
+      "outside": "Başka bir kuruluşun kanalı",
+      "outside_hint": "Bu kanalı seçemezsiniz. İşaretini kaldırana kadar diğerleriyle birlikte kalır."
     },
     "rules": {
       "addresses_many": "{count} adres",

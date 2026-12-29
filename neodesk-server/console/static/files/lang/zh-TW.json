@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "此伺服器不支援工單同步。",
     "ticket_sync_invalid_body": "請求內容不是有效的工單同步連線。",
     "ticket_sync_busy": "此連線正在同步中。",
-    "ticket_sync_not_found": "找不到工單同步連線。"
+    "ticket_sync_not_found": "找不到工單同步連線。",
+    "channel_out_of_reach": "你無法選擇此管道：它僅限於你無權存取的裝置。"
   },
   "api_tokens": {
     "access": "存取",
@@ -2382,7 +2383,10 @@
       "none": "尚無通知頻道。",
       "set_up": "在「設置」、「整合與郵件」、「通知管道」中設定一個",
       "set_up_admin": "可變更伺服器設定的人可在「設置」、「整合與郵件」、「通知管道」中設定一個。",
-      "switched_off": "{service}，已關閉"
+      "switched_off": "{service}，已關閉",
+      "limited": "{service}，僅限 {scope} 的裝置",
+      "outside": "其他組織的頻道",
+      "outside_hint": "您無法選擇此頻道。在您取消勾選之前，它會與其他頻道一起保留。"
     },
     "rules": {
       "addresses_many": "{count} 個地址",

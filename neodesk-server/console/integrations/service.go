@@ -862,6 +862,13 @@ func (s *Service) Delivery(ctx context.Context, id string) (*Delivery, Event, er
 	if err != nil {
 		return d, Event{}, err
 	}
+	ev, fits, err := s.part(ctx, t, ev)
+	if err != nil {
+		return d, Event{}, err
+	}
+	if !fits {
+		return d, Event{ID: ev.ID, Type: ev.Type, OccurredAt: ev.OccurredAt}, nil
+	}
 	return d, fileNamesFor(t, t.copyOf(ev)), nil
 }
 

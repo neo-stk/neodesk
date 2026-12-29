@@ -523,7 +523,8 @@
         "ticket_sync_not_available_server": "Ticket sync is not available on this server.",
         "ticket_sync_invalid_body": "The request body is not a valid ticket sync connection.",
         "ticket_sync_busy": "This connection is already syncing.",
-        "ticket_sync_not_found": "Ticket sync connection not found."
+        "ticket_sync_not_found": "Ticket sync connection not found.",
+        "channel_out_of_reach": "You can't pick this channel: it is limited to devices you have no access to."
     },
     "api_tokens": {
         "access": "Access",
@@ -2382,7 +2383,10 @@
             "none": "No notification channels yet.",
             "set_up": "Set one up in Settings, Integrations & mail, Notification channels",
             "set_up_admin": "Someone who may change the server settings can set one up in Settings, Integrations & mail, Notification channels.",
-            "switched_off": "{service}, switched off"
+            "switched_off": "{service}, switched off",
+            "limited": "{service}, only devices of {scope}",
+            "outside": "Another organization's channel",
+            "outside_hint": "You can't pick this channel. It stays with the others until you untick it."
         },
         "rules": {
             "addresses_many": "{count} addresses",

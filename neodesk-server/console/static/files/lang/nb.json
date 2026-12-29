@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Sakssynkronisering er ikke tilgjengelig på denne serveren.",
     "ticket_sync_invalid_body": "Forespørselen er ikke en gyldig tilkobling for sakssynkronisering.",
     "ticket_sync_busy": "Denne tilkoblingen synkroniseres allerede.",
-    "ticket_sync_not_found": "Tilkobling for sakssynkronisering ble ikke funnet."
+    "ticket_sync_not_found": "Tilkobling for sakssynkronisering ble ikke funnet.",
+    "channel_out_of_reach": "Du kan ikke velge denne kanalen: den er begrenset til enheter du ikke har tilgang til."
   },
   "api_tokens": {
     "access": "Tilgang",
@@ -2388,7 +2389,10 @@
       "none": "Ingen varslingskanaler ennå.",
       "set_up": "Sett opp en under Innstillinger, Integrasjoner og e-post, Varslingskanaler",
       "set_up_admin": "Den som kan endre serverinnstillingene, kan sette opp en under Innstillinger, Integrasjoner og e-post, Varslingskanaler.",
-      "switched_off": "{service}, slått av"
+      "switched_off": "{service}, slått av",
+      "limited": "{service}, bare enheter i {scope}",
+      "outside": "En annen organisasjons kanal",
+      "outside_hint": "Du kan ikke velge denne kanalen. Den blir sammen med de andre til du fjerner haken."
     },
     "rules": {
       "addresses_many": "{count} adresser",

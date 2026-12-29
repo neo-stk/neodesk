@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -692,6 +693,7 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 	if len(p.actions) == 0 && len(p.problems) == 0 && len(p.responses) == 0 {
 		p.say(0, "Nothing to run: no step after the trigger makes a task.")
 	}
+	s.keepReachedChannels(actor, p)
 	var ids []int64
 	if dry || len(p.problems) > 0 {
 		if dry {
@@ -745,6 +747,87 @@ func wfChannelIDs(raw string) []string {
 		}
 	}
 	return out
+}
+
+// keepReachedChannels leaves out the picked channels the run's account may
+// not send to, such as another organization's, and says so in the run's
+// lines. When that can't be read, no picked channel gets anything. It names
+// the channels whose limit doesn't take in the step as well: they would get
+// nothing.
+func (s *Server) keepReachedChannels(actor string, p *wfPlan) {
+	account := fleetAccount(actor, "")
+	for i := range p.notices {
+		n := &p.notices[i]
+		outside, err := s.fleetChannelsOutside(p.r, account, n.channels)
+		if err != nil {
+			log.Printf("[fleet] channels of the workflow step %q: %v", n.step, err)
+			p.say(0, "%s: not sent to the picked channels: the server can't tell which ones %s reaches", n.step, account)
+			n.channels = nil
+			continue
+		}
+		if len(outside) > 0 {
+			n.channels = without(n.channels, outside)
+			p.say(0, "%s: not sent to %d of the picked channels: they are limited to devices %s has no access to", n.step, len(outside), account)
+		}
+		unfit, err := s.fleetChannelsUnfit(p.orgID, n.devices, n.channels)
+		if err != nil {
+			// The delivery reads the limits again
+			log.Printf("[fleet] channels of the workflow step %q: %v", n.step, err)
+			continue
+		}
+		if len(unfit) > 0 {
+			n.channels = without(n.channels, unfit)
+			p.say(0, "%s: not sent to %d of the picked channels: they are limited to an organization or devices this step isn't about", n.step, len(unfit))
+		}
+	}
+}
+
+// without is ids without the ones in out.
+func without(ids, out []string) []string {
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(out, id) })
+}
+
+// refuseOutsideChannels refuses steps that name a channel the caller may
+// not send to, and reports whether it did. A channel the workflow had
+// already stays; a run leaves it out (keepReachedChannels).
+func (s *Server) refuseOutsideChannels(w http.ResponseWriter, r *http.Request, g *wfGraph, wf *db.FleetWorkflow) bool {
+	had := map[string]bool{}
+	if old, err := parseWorkflow(json.RawMessage(wf.Nodes), json.RawMessage(wf.Connections)); err == nil && wf.ID != 0 {
+		for _, n := range old.nodes {
+			for _, id := range stepChannels(n.Type, n.Config) {
+				had[id] = true
+			}
+		}
+	}
+	for i := range g.nodes {
+		n := &g.nodes[i]
+		var picked []string
+		for _, id := range stepChannels(n.Type, n.Config) {
+			if !had[id] {
+				picked = append(picked, id)
+			}
+		}
+		outside, err := s.fleetChannelsOutside(r, actorFromCtx(r), picked)
+		if err != nil {
+			writeInternalError(w, err, "workflow step channels")
+			return true
+		}
+		if len(outside) > 0 {
+			writeJSON(w, http.StatusForbidden, map[string]any{"success": false, "code": "step_channel",
+				"error": "The workflow cannot be saved: " + stepName(n) + ": a picked channel is limited to devices you have no access to"})
+			return true
+		}
+	}
+	return false
+}
+
+// stepChannels are the channels a step picks, none for a step that sends
+// nothing to channels.
+func stepChannels(kind string, config map[string]string) []string {
+	if kind != "result_alert" && kind != "action_message" {
+		return nil
+	}
+	return wfChannelIDs(config["channels"])
 }
 
 // sendWorkflowNotices publishes the "Send alert" and "Send message" steps
@@ -1000,7 +1083,7 @@ func (s *Server) saveWorkflowFrom(w http.ResponseWriter, r *http.Request, body *
 		}
 		// The account that saves is the session's or the token's, never
 		// one the body names
-		if s.refuseResponseSteps(w, r, g, actorFromCtx(r), "save") || s.refuseOutsideSteps(w, r, g) {
+		if s.refuseResponseSteps(w, r, g, actorFromCtx(r), "save") || s.refuseOutsideSteps(w, r, g) || s.refuseOutsideChannels(w, r, g, wf) {
 			return false
 		}
 		wf.Nodes, wf.Connections = string(g.rawNodes), string(g.rawConns)

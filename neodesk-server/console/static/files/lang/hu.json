@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "A jegy-szinkronizáció nem érhető el ezen a szerveren.",
     "ticket_sync_invalid_body": "A kérés törzse nem érvényes jegy-szinkronizációs kapcsolat.",
     "ticket_sync_busy": "Ez a kapcsolat már szinkronizál.",
-    "ticket_sync_not_found": "A jegy-szinkronizációs kapcsolat nem található."
+    "ticket_sync_not_found": "A jegy-szinkronizációs kapcsolat nem található.",
+    "channel_out_of_reach": "Ez a csatorna nem választható: olyan eszközökre korlátozódik, amelyekhez nincs hozzáférésed."
   },
   "api_tokens": {
     "access": "Hozzáférés",
@@ -2388,7 +2389,10 @@
       "none": "Még nincs értesítési csatorna.",
       "set_up": "Hozzon létre egyet itt: Beállítások, Integrációk és e-mail, Értesítési csatornák",
       "set_up_admin": "Aki módosíthatja a szerver beállításait, létrehozhat egyet a Beállítások, Integrációk és e-mail, Értesítési csatornák alatt.",
-      "switched_off": "{service}, kikapcsolva"
+      "switched_off": "{service}, kikapcsolva",
+      "limited": "{service}, csak {scope} eszközei",
+      "outside": "Egy másik szervezet csatornája",
+      "outside_hint": "Ezt a csatornát nem választhatja ki. A többivel együtt marad, amíg ki nem veszi a pipát."
     },
     "rules": {
       "addresses_many": "{count} cím",

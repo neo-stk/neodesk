@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "此服务器不可用工单同步。",
     "ticket_sync_invalid_body": "请求体不是有效的工单同步连接。",
     "ticket_sync_busy": "此连接正在同步中。",
-    "ticket_sync_not_found": "未找到工单同步连接。"
+    "ticket_sync_not_found": "未找到工单同步连接。",
+    "channel_out_of_reach": "你无法选择此渠道：它仅限于你无权访问的设备。"
   },
   "api_tokens": {
     "access": "访问",
@@ -2382,7 +2383,10 @@
       "none": "还没有通知渠道。",
       "set_up": "在“设置”、“集成与邮件”、“通知渠道”中设置一个",
       "set_up_admin": "可以更改服务器设置的人可在“设置”、“集成与邮件”、“通知渠道”中设置一个。",
-      "switched_off": "{service}，已关闭"
+      "switched_off": "{service}，已关闭",
+      "limited": "{service}，仅限 {scope} 的设备",
+      "outside": "其他组织的渠道",
+      "outside_hint": "你无法选择此渠道。在你取消勾选之前，它会与其他渠道一起保留。"
     },
     "rules": {
       "addresses_many": "{count} 个地址",

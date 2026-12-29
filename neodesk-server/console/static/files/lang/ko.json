@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "이 서버에서는 티켓 동기화를 사용할 수 없습니다.",
     "ticket_sync_invalid_body": "요청 본문이 올바른 티켓 동기화 연결이 아닙니다.",
     "ticket_sync_busy": "이 연결은 이미 동기화 중입니다.",
-    "ticket_sync_not_found": "티켓 동기화 연결을 찾을 수 없습니다."
+    "ticket_sync_not_found": "티켓 동기화 연결을 찾을 수 없습니다.",
+    "channel_out_of_reach": "이 채널은 선택할 수 없습니다. 액세스 권한이 없는 장치로 제한되어 있습니다."
   },
   "api_tokens": {
     "access": "접근",
@@ -2382,7 +2383,10 @@
       "none": "아직 알림 채널이 없습니다.",
       "set_up": "설정, 연동 및 메일, 알림 채널에서 만드세요",
       "set_up_admin": "서버 설정을 변경할 수 있는 사람이 설정, 연동 및 메일, 알림 채널에서 만들 수 있습니다.",
-      "switched_off": "{service}, 꺼짐"
+      "switched_off": "{service}, 꺼짐",
+      "limited": "{service}, {scope}의 장치만",
+      "outside": "다른 조직의 채널",
+      "outside_hint": "이 채널은 선택할 수 없습니다. 선택을 해제할 때까지 다른 채널과 함께 유지됩니다."
     },
     "rules": {
       "addresses_many": "주소 {count}개",

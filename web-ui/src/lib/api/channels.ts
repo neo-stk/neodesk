@@ -32,12 +32,25 @@ export const ChannelName = v.looseObject({
 	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),
 	name: Str,
 	kind: Str,
-	enabled: Bool
+	enabled: Bool,
+	/** The organization or device group the channel is limited to, '' for no limit */
+	scope_name: v.optional(Str)
 });
 export type ChannelName = v.InferOutput<typeof ChannelName>;
 
 export async function listChannels(signal?: AbortSignal): Promise<ChannelName[]> {
 	return api(Data(listIn(ChannelName, 'channels')), '/api/integrations/channels', { signal });
+}
+
+const Outside = v.looseObject({ outside: Ids });
+
+/** Which of these ids name a channel the account can't pick; the others name none any more */
+export async function channelsOutside(ids: readonly string[], signal?: AbortSignal): Promise<string[]> {
+	const out = await api(Data(Outside), '/api/integrations/channels', {
+		query: { picked: ids.join(',') },
+		signal
+	});
+	return out.outside;
 }
 
 const RuleMap = v.pipe(

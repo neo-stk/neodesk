@@ -54,6 +54,9 @@ const (
 type fleetState struct {
 	// permission answers an account's permissions (SetFleetPermission)
 	permission atomic.Pointer[FleetPermission]
+	// channels knows which channels an account may send to (SetFleetChannels)
+	channels atomic.Pointer[FleetChannels]
+	unfit    atomic.Pointer[FleetChannelsUnfit]
 	// limitedPruned is when the rows of limited event runs were last pruned
 	limitedPruned atomic.Int64
 	// eventsPruned is the same for the stored events nobody took

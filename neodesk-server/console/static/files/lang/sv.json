@@ -529,7 +529,8 @@
     "ticket_sync_not_available_server": "Ärendesynk är inte tillgängligt på den här servern.",
     "ticket_sync_invalid_body": "Förfrågan innehåller inte en giltig anslutning för ärendesynk.",
     "ticket_sync_busy": "Den här anslutningen synkroniseras redan.",
-    "ticket_sync_not_found": "Anslutning för ärendesynk hittades inte."
+    "ticket_sync_not_found": "Anslutning för ärendesynk hittades inte.",
+    "channel_out_of_reach": "Du kan inte välja den här kanalen: den är begränsad till enheter du inte har åtkomst till."
   },
   "api_tokens": {
     "access": "Åtkomst",
@@ -2388,7 +2389,10 @@
       "none": "Inga aviseringskanaler än.",
       "set_up": "Skapa en under Inställningar, Integrationer och e-post, Aviseringskanaler",
       "set_up_admin": "Den som får ändra serverinställningarna kan skapa en under Inställningar, Integrationer och e-post, Aviseringskanaler.",
-      "switched_off": "{service}, avstängd"
+      "switched_off": "{service}, avstängd",
+      "limited": "{service}, bara enheter i {scope}",
+      "outside": "En annan organisations kanal",
+      "outside_hint": "Du kan inte välja den här kanalen. Den är kvar bland de andra tills du avmarkerar den."
     },
     "rules": {
       "addresses_many": "{count} adresser",

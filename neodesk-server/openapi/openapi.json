@@ -20983,9 +20983,19 @@
    "get": {
     "operationId": "integrationsChannels",
     "summary": "List the notification channels by name",
-    "description": "For picking channels in an alert rule or a workflow step: no settings, no secrets. Sorted by name. Needs server.config or org.manage_devices.",
+    "description": "For picking channels in an alert rule or a workflow step: no settings, no secrets. Sorted by name. An account that isn't server-wide gets the channels without a limit and those of its organizations and device groups. Needs server.config or org.manage_devices.",
     "tags": [
      "integrations"
+    ],
+    "parameters": [
+     {
+      "name": "picked",
+      "in": "query",
+      "description": "Channel ids separated by commas, up to 200. The answer then has outside: which of them exist and can't be picked by the account.",
+      "schema": {
+       "type": "string"
+      }
+     }
     ],
     "responses": {
      "200": {
@@ -21001,6 +21011,13 @@
           "data": {
            "type": "object",
            "properties": {
+            "outside": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Only with picked"
+            },
             "channels": {
              "type": "array",
              "items": {
@@ -21025,13 +21042,32 @@
                },
                "enabled": {
                 "type": "boolean"
+               },
+               "scope_type": {
+                "type": "string",
+                "enum": [
+                 "",
+                 "organization",
+                 "device_group"
+                ],
+                "description": "What the channel is limited to, empty for no limit"
+               },
+               "scope_id": {
+                "type": "string"
+               },
+               "scope_name": {
+                "type": "string",
+                "description": "The name of the organization or device group"
                }
               },
               "required": [
                "id",
                "name",
                "kind",
-               "enabled"
+               "enabled",
+               "scope_type",
+               "scope_id",
+               "scope_name"
               ]
              }
             }

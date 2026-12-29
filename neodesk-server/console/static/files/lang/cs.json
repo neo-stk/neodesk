@@ -523,7 +523,8 @@
     "ticket_sync_not_available_server": "Synchronizace tiketů není na tomto serveru dostupná.",
     "ticket_sync_invalid_body": "Tělo požadavku není platné připojení synchronizace tiketů.",
     "ticket_sync_busy": "Toto připojení se právě synchronizuje.",
-    "ticket_sync_not_found": "Připojení synchronizace tiketů nebylo nalezeno."
+    "ticket_sync_not_found": "Připojení synchronizace tiketů nebylo nalezeno.",
+    "channel_out_of_reach": "Tento kanál nelze vybrat: je omezený na zařízení, ke kterým nemáš přístup."
   },
   "api_tokens": {
     "access": "Přístup",
@@ -2393,7 +2394,10 @@
       "none": "Zatím nejsou žádné kanály oznámení.",
       "set_up": "Nastavte ho v části Nastavení, Integrace a pošta, Kanály oznámení",
       "set_up_admin": "Nastavit ho v Nastavení, Integrace a pošta, Kanály oznámení může ten, kdo smí měnit nastavení serveru.",
-      "switched_off": "{service}, vypnutý"
+      "switched_off": "{service}, vypnutý",
+      "limited": "{service}, jen zařízení z {scope}",
+      "outside": "Kanál jiné organizace",
+      "outside_hint": "Tento kanál nemůžete vybrat. Zůstane u ostatních, dokud nezrušíte zaškrtnutí."
     },
     "rules": {
       "addresses_many": "{count} adres",

@@ -204,6 +204,9 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetConsoleAddress(mail.PanelBaseURLFor)
 	}
 	apiSrv.SetConsoleSignIn(srv.SignInWithoutPassword)
+	// A workflow's steps send only to channels its account reaches; before
+	// the scheduler starts
+	apiSrv.SetFleetChannels(srv.FleetChannels, srv.FleetChannelsUnfit)
 	// Fleet tasks and workflows run within the device scope of their
 	// account (#382); the scheduler waited for this
 	apiSrv.SetFleetScope(srv.FleetScope)
@@ -281,6 +284,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetResponseEndAudit(nil)
 		apiSrv.SetResponseEndpoints(nil)
 		apiSrv.SetFleetPermission(nil)
+		apiSrv.SetFleetChannels(nil, nil)
 		apiSrv.SetResponseFence(nil)
 		apiSrv.SetResponseCapAlert(nil)
 		srv.SetRuleResponder(nil)
