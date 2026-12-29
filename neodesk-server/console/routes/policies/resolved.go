@@ -60,11 +60,12 @@ var companionApplies = map[string][]string{
 // headlessApplies are the settings, per group, that NeoDesk on a server
 // without a desktop applies together with the server's shell check
 // (A281): whether its shell opens, how a caller gets in, and whether file
-// sessions are allowed; and, as NeoDesk Desktop does, the allowed and the
-// blocked IP ranges.
+// sessions are allowed; as NeoDesk Desktop does, the allowed and the
+// blocked IP ranges; and whether it updates itself, which it gets with its
+// heartbeat as allow-headless-auto-update (api.updatePolicyOptions).
 var headlessApplies = map[string][]string{
 	"features": {"allow_file_transfer"},
-	"security": {"allow_shell", "shell_login"},
+	"security": {"allow_shell", "auto_update_headless", "shell_login"},
 	"network":  {"ip_allowlist", "ip_blocklist"},
 }
 

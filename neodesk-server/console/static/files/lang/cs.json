@@ -7779,7 +7779,9 @@
     "add_blocked_range": "Zablokovat rozsah IP",
     "blocked_range_n": "Blokovaný rozsah IP {n}",
     "allow_shell_signed_out": "Terminál a soubory, když na Macu není nikdo přihlášen",
-    "help_allow_shell_signed_out": "Zapnuto: účty, které smějí otevřít shell, otevírají terminál a posílají soubory na spravovaných Macích, kde není nikdo přihlášen, s právy uživatele shellu daného Macu. Relace skončí, když se někdo přihlásí; co bylo spuštěno přes sudo, může běžet dál. Relace na pozadí po přepnutí uživatele se počítá jako přihlášení. Nenastaveno to nechává vypnuté."
+    "help_allow_shell_signed_out": "Zapnuto: účty, které smějí otevřít shell, otevírají terminál a posílají soubory na spravovaných Macích, kde není nikdo přihlášen, s právy uživatele shellu daného Macu. Relace skončí, když se někdo přihlásí; co bylo spuštěno přes sudo, může běžet dál. Relace na pozadí po přepnutí uživatele se počítá jako přihlášení. Nenastaveno to nechává vypnuté.",
+    "auto_update_headless": "Automaticky aktualizovat NeoDesk Headless",
+    "help_auto_update_headless": "Zapnuto: servery s NeoDesk Headless si samy nainstalují nové verze, jakmile není otevřená žádná relace ani úloha, ve Windows a u přenosného balíčku v Linuxu. apt a dnf aktualizují své balíčky samy. Nenastaveno to nechává na serveru, kde je to vypnuté."
   },
   "portal": {
     "description": "Nainstalujte si do počítače tuto malou aplikaci, aby vám váš tým podpory mohl pomoci na dálku.",

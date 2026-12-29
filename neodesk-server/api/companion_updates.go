@@ -100,6 +100,9 @@ func (s *Server) answerCompanionUpdateCheck(w http.ResponseWriter, r *http.Reque
 const (
 	optionAllowAutoUpdate = "allow-auto-update"
 	optionUpdateChannel   = "update-channel"
+	// optionAllowHeadlessAutoUpdate is NeoDesk Headless's own switch
+	// (#1340). allow-auto-update means nothing to it.
+	optionAllowHeadlessAutoUpdate = "allow-headless-auto-update"
 )
 
 // updatePolicyOptions turns the update policy of the device's organizations
@@ -107,7 +110,9 @@ const (
 // allow-auto-update, Update channel Stable or Beta into update-channel.
 // The channel Development builds has no counterpart in the apps and is left
 // out, as is a setting the policy doesn't set; the app keeps its own value
-// then. The error is a policy that can't be read.
+// then. Update NeoDesk Headless automatically, a setting of its own that is
+// off unless every organization of the device switched it on, goes to NeoDesk
+// Headless only. The error is a policy that can't be read.
 func (s *Server) updatePolicyOptions(deviceID string) (map[string]string, error) {
 	out := map[string]string{}
 	if s == nil || s.db == nil {
@@ -131,6 +136,14 @@ func (s *Server) updatePolicyOptions(deviceID string) (map[string]string, error)
 	}
 	if channel, ok := update["channel"].(string); ok && (channel == "stable" || channel == "beta") {
 		out[optionUpdateChannel] = channel
+	}
+	security, _ := policies["security"].(map[string]interface{})
+	if auto, ok := security["auto_update_headless"].(bool); ok && s.verifiedIdentity(deviceID).ProductSKU == headlessSKU {
+		if auto {
+			out[optionAllowHeadlessAutoUpdate] = "Y"
+		} else {
+			out[optionAllowHeadlessAutoUpdate] = "N"
+		}
 	}
 	return out, nil
 }

@@ -7785,7 +7785,9 @@
     "add_blocked_range": "Blochează un interval IP",
     "blocked_range_n": "Interval IP blocat {n}",
     "allow_shell_signed_out": "Terminal și fișiere cât timp nimeni nu este autentificat pe un Mac",
-    "help_allow_shell_signed_out": "Activat: conturile care pot deschide un shell deschid un terminal și trimit fișiere pe Mac-urile administrate unde nu este nimeni autentificat, cu drepturile utilizatorului de shell al Mac-ului. Sesiunea se încheie când se autentifică cineva; ce a fost pornit cu sudo poate continua. O sesiune în fundal după schimbarea utilizatorului contează ca autentificată. Nesetat îl lasă dezactivat."
+    "help_allow_shell_signed_out": "Activat: conturile care pot deschide un shell deschid un terminal și trimit fișiere pe Mac-urile administrate unde nu este nimeni autentificat, cu drepturile utilizatorului de shell al Mac-ului. Sesiunea se încheie când se autentifică cineva; ce a fost pornit cu sudo poate continua. O sesiune în fundal după schimbarea utilizatorului contează ca autentificată. Nesetat îl lasă dezactivat.",
+    "auto_update_headless": "Actualizează automat NeoDesk Headless",
+    "help_auto_update_headless": "Activat: serverele cu NeoDesk Headless instalează singure versiunile noi când nu mai este deschisă nicio sesiune sau sarcină, pe Windows și din pachetul portabil pe Linux. apt și dnf își actualizează propriile pachete. Nesetat lasă decizia serverului, unde este dezactivat."
   },
   "portal": {
     "description": "Instalați această aplicație mică pe computerul dvs., ca echipa de asistență să vă poată ajuta de la distanță.",

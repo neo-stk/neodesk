@@ -7741,7 +7741,9 @@
     "add_blocked_range": "IP 범위 차단",
     "blocked_range_n": "차단된 IP 범위 {n}",
     "allow_shell_signed_out": "Mac에 아무도 로그인하지 않은 동안의 터미널과 파일",
-    "help_allow_shell_signed_out": "켬: 셸을 열 수 있는 계정은 아무도 로그인하지 않은 관리되는 Mac에서 해당 Mac의 셸 사용자 권한으로 터미널을 열고 파일을 보냅니다. 누군가 로그인하면 세션이 끝나며, sudo로 시작한 것은 계속될 수 있습니다. 사용자 전환 후 백그라운드에 남은 세션은 로그인한 것으로 간주됩니다. 설정하지 않으면 꺼져 있습니다."
+    "help_allow_shell_signed_out": "켬: 셸을 열 수 있는 계정은 아무도 로그인하지 않은 관리되는 Mac에서 해당 Mac의 셸 사용자 권한으로 터미널을 열고 파일을 보냅니다. 누군가 로그인하면 세션이 끝나며, sudo로 시작한 것은 계속될 수 있습니다. 사용자 전환 후 백그라운드에 남은 세션은 로그인한 것으로 간주됩니다. 설정하지 않으면 꺼져 있습니다.",
+    "auto_update_headless": "NeoDesk Headless 자동 업데이트",
+    "help_auto_update_headless": "켬: NeoDesk Headless가 설치된 서버는 열려 있는 세션이나 작업이 없으면 새 버전을 직접 설치합니다. Windows와 Linux의 포터블 패키지에 해당합니다. apt와 dnf는 자체 패키지를 업데이트합니다. 설정하지 않으면 서버의 설정을 따르며 기본값은 꺼짐입니다."
   },
   "portal": {
     "description": "이 작은 앱을 컴퓨터에 설치하면 지원팀이 원격으로 도와드릴 수 있습니다.",

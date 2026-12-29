@@ -7747,7 +7747,9 @@
     "add_blocked_range": "Blockera ett IP-intervall",
     "blocked_range_n": "Blockerat IP-intervall {n}",
     "allow_shell_signed_out": "Terminal och filer medan ingen är inloggad på en Mac",
-    "help_allow_shell_signed_out": "På: konton som får öppna ett skal öppnar en terminal och skickar filer på hanterade Macar där ingen är inloggad, med rättigheterna för Macens skalanvändare. Sessionen avslutas när någon loggar in; det som startades med sudo kan fortsätta. En session i bakgrunden efter användarbyte räknas som inloggad. Inte angivet håller det av."
+    "help_allow_shell_signed_out": "På: konton som får öppna ett skal öppnar en terminal och skickar filer på hanterade Macar där ingen är inloggad, med rättigheterna för Macens skalanvändare. Sessionen avslutas när någon loggar in; det som startades med sudo kan fortsätta. En session i bakgrunden efter användarbyte räknas som inloggad. Inte angivet håller det av.",
+    "auto_update_headless": "Uppdatera NeoDesk Headless automatiskt",
+    "help_auto_update_headless": "På: servrar med NeoDesk Headless installerar nya versioner själva när ingen session eller uppgift är öppen, på Windows och från det portabla paketet på Linux. apt och dnf uppdaterar sina egna paket. Inte angivet överlåter det till servern, där det är av."
   },
   "portal": {
     "description": "Installera den här lilla appen på din dator så att ditt supportteam kan hjälpa dig på distans.",

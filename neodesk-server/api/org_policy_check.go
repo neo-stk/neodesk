@@ -143,6 +143,9 @@ var policySettings = map[string]map[string]policyRule{
 		// Unset: off
 		"allow_shell_signed_out": policySwitch,
 		"shell_login":            policyChoice("account", "device_password"),
+		// auto_update_headless true: NeoDesk Headless updates itself
+		// (#1340). Unset: off. update.auto_update never counts for it
+		"auto_update_headless": policySwitch,
 	},
 	"network": {
 		"block_direct_p2p":      policySwitch,
