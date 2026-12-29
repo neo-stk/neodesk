@@ -1,7 +1,6 @@
 package console
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,10 +17,7 @@ import (
 // themselves, so a reverse proxy cannot tell the two apart by path; with
 // this, one host name in front of the console carries both, and clients
 // get "https://<host>/client-api" as their API address.
-const ClientAPIPath = "/client-api"
-
-// viaClientAPIPath marks a request that came to ClientAPIPath.
-type viaClientAPIPath struct{}
+const ClientAPIPath = httpx.ClientAPIPath
 
 // clientAPITrust says whose word counts for a client's address at the
 // client API. Under ClientAPIPath that is the console's rule, whose port
@@ -29,7 +25,7 @@ type viaClientAPIPath struct{}
 // API port for outside callers, are open to everybody: there a forwarded
 // address counts only from a proxy in TRUSTED_PROXIES, as in deviceapi.go.
 func (s *Server) clientAPITrust(r *http.Request) httpx.TrustProxy {
-	if via, _ := r.Context().Value(viaClientAPIPath{}).(bool); via {
+	if httpx.UnderClientAPIPath(r) {
 		return s.cfg.TrustProxy
 	}
 	port := s.cfg.TrustProxy.OnlyFrom()
@@ -60,7 +56,7 @@ func (s *Server) serveClientAPIPath(w http.ResponseWriter, r *http.Request) bool
 	if err != nil {
 		return false
 	}
-	inner := r.WithContext(context.WithValue(r.Context(), viaClientAPIPath{}, true))
+	inner := r.WithContext(httpx.WithClientAPIPath(r.Context()))
 	clean := *r.URL
 	clean.Path, clean.RawPath, clean.RawQuery, clean.ForceQuery = u.Path, u.RawPath, u.RawQuery, u.ForceQuery
 	inner.URL, inner.RequestURI = &clean, rest
