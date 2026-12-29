@@ -211,7 +211,7 @@ A server that takes the channel says so two ways. The signed rule answers carry 
 
 ### Recordings
 
-The calls that upload a session's recording, `POST /api/record?type=...`, can go in an envelope. The answer to `GET /api/nd/recording-rule` says so with `"takes_sealed_recordings": true` and `"sealed_piece_max_bytes": 4000000`. The app counts the two only from a signed or sealed answer.
+The calls that upload a session's recording, `POST /api/record?type=...`, can go in an envelope. The answer to `GET /api/nd/recording-rule` says so with `"takes_sealed_recordings": true` and `"sealed_piece_max_bytes": 4000000`. The app counts the two only from a signed or sealed answer. When the server can't read the computer, its organizations, its groups or its policy, the answer is 503 with `Retry-After`, and the app keeps the rule it has.
 
 - **Envelope:** format 2 only, with `"channel": "recording"`. The label is `neodesk telemetry2 recording request`, and `neodesk telemetry2 recording request signed` for the signature. The path in both has the whole query, so a piece opens only as the file, offset and length it was sealed for. The request keeps its device token, and its media type doesn't matter.
 - **Content:** the bytes of the piece as they are, no JSON, at most 4,000,000. Nothing for `new`, `remove`, `refused` and `unrecorded`. No other call may carry anything but JSON.

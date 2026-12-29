@@ -68,6 +68,11 @@ func newWorld(t *testing.T, roles routetest.Overrides) *routetest.World {
 		}
 		return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
 	}
+	return worldOf(t, api, roles)
+}
+
+func worldOf(t *testing.T, api *routetest.API, roles routetest.Overrides) *routetest.World {
+	t.Helper()
 	return routetest.New(t, routetest.Options{
 		API:    api,
 		Roles:  roles,
@@ -636,6 +641,76 @@ func TestDeviceRule(t *testing.T) {
 	}
 	if got := w.SignedOut().Do("GET", "/api/nd/recording-rule", ""); got.Status != 401 {
 		t.Fatalf("no token: %d", got.Status)
+	}
+}
+
+// TestTheRuleReadComesAgainWhenTheServerCantTell: while the server can't read
+// the computer, its policy, its organizations or its groups, the app gets no
+// rule but 503, and a new recording waits as well. After that the rule is the
+// one of before.
+func TestTheRuleReadComesAgainWhenTheServerCantTell(t *testing.T) {
+	api := routetest.NewAPI()
+	broken := ""
+	api.Fallback = func(c routetest.Call) routetest.Reply {
+		switch {
+		case broken != "" && c.Target == broken:
+			return routetest.Reply{Status: 500, Body: `{"error":"internal"}`}
+		case c.Target == "/api/peers/PC1/policy":
+			return routetest.Reply{Status: 200, Body: `{}`}
+		case strings.HasPrefix(c.Target, "/api/peers/PC1"):
+			return routetest.Reply{Status: 200, Body: `{"id":"PC1","hostname":"pc-one"}`}
+		}
+		return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
+	}
+	w := worldOf(t, api, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	if got := w.As("super_admin").Do("PUT", "/api/recordings/rules", `{"scope":"server","mode":"always"}`); got.Status != 200 {
+		t.Fatalf("rule: %d %s", got.Status, got.Body)
+	}
+	exec := func(query string) {
+		t.Helper()
+		if _, err := w.DB.Exec(context.Background(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TABLE IF NOT EXISTS org_devices (org_id TEXT NOT NULL, device_id TEXT NOT NULL)`)
+	read := func() (int, string, string) {
+		req, _ := http.NewRequest("GET", "http://"+w.Addr()+"/api/nd/recording-rule", nil)
+		req.Header.Set("Authorization", "Bearer tok-pc1")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		return res.StatusCode, res.Header.Get("Retry-After"), string(raw)
+	}
+	for _, c := range []struct{ name, api, stop, restart string }{
+		{"the computer", "/api/peers/PC1", "", ""},
+		{"its policy", "/api/peers/PC1/policy", "", ""},
+		{"its organizations", "", `ALTER TABLE org_devices RENAME COLUMN org_id TO away`, `ALTER TABLE org_devices RENAME COLUMN away TO org_id`},
+		{"its groups", "", `ALTER TABLE device_group_members RENAME COLUMN peer_id TO away`, `ALTER TABLE device_group_members RENAME COLUMN away TO peer_id`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			broken = c.api
+			if c.stop != "" {
+				exec(c.stop)
+			}
+			status, wait, body := read()
+			if status != 503 || wait == "" || strings.Contains(body, `"mode"`) {
+				t.Errorf("the rule: %d %s, Retry-After %q", status, body, wait)
+			}
+			if status, body := clientPost(t, w, "tok-pc1", "type=new&file=a.webm", nil); status != 503 {
+				t.Errorf("a new recording: %d %s", status, body)
+			}
+			broken = ""
+			if c.restart != "" {
+				exec(c.restart)
+			}
+			if status, _, body := read(); status != 200 || !strings.Contains(body, `"must_record":true`) {
+				t.Errorf("the rule after that: %d %s", status, body)
+			}
+		})
 	}
 }
 

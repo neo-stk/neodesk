@@ -14,6 +14,7 @@ package recordings
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -213,15 +214,25 @@ func (h *handlers) reach(w http.ResponseWriter, r *http.Request, id string) (*ta
 }
 
 func (h *handlers) targetOf(ctx context.Context, id string, device *goapi.Object) *target {
+	t, _ := h.readTarget(ctx, id, device)
+	return t
+}
+
+// readTarget is targetOf that says when the organizations or the groups of the
+// device couldn't be read; the target lacks those.
+func (h *handlers) readTarget(ctx context.Context, id string, device *goapi.Object) (*target, error) {
 	t := &target{id: id, object: device}
+	var unread error
 	if device != nil {
 		t.org = device.Str("org_id")
 		if t.org == "" && !strings.HasPrefix(id, "rt_") {
-			t.org = h.orgOf(ctx, id)
+			t.org, unread = h.orgOf(ctx, id)
 		}
 		// Its recordings are filed under the first; the rules of the
 		// others count too
-		for org := range devicefields.DeviceOrgs(ctx, h.d.Store, []string{id})[id] {
+		orgs, err := devicefields.ReadDeviceOrgs(ctx, h.d.Store, []string{id})
+		unread = errors.Join(unread, err)
+		for org := range orgs[id] {
 			t.orgs = append(t.orgs, org)
 		}
 		slices.Sort(t.orgs)
@@ -236,31 +247,51 @@ func (h *handlers) targetOf(ctx context.Context, id string, device *goapi.Object
 		}
 	}
 	if !strings.HasPrefix(id, "rt_") && h.d.DeviceGroups != nil {
-		if groups, err := h.d.DeviceGroups.DeviceGroupsForPeer(ctx, id); err == nil {
-			for _, g := range groups {
-				if guid := g.Str("guid"); guid != "" {
-					t.groups = append(t.groups, guid)
-				}
+		groups, err := h.d.DeviceGroups.DeviceGroupsForPeer(ctx, id)
+		unread = errors.Join(unread, err)
+		for _, g := range groups {
+			if guid := g.Str("guid"); guid != "" {
+				t.groups = append(t.groups, guid)
 			}
 		}
 	}
-	return t
+	return t, unread
+}
+
+// computerRule is the target and the rule of the computer whose token a request
+// brings. When the server can't read the computer, its organizations, its
+// groups or its policy, that is an error and no rule: the app would take a
+// weaker one for the computer's own.
+func (h *handlers) computerRule(ctx context.Context, id string) (*target, recordings.Resolved, bool, error) {
+	device, err := h.d.Backend.FindDevice(ctx, id)
+	if err != nil {
+		return nil, recordings.Resolved{}, false, err
+	}
+	t, err := h.readTarget(ctx, id, device)
+	if err != nil {
+		return nil, recordings.Resolved{}, false, err
+	}
+	res, forbids, err := h.readRule(ctx, t)
+	return t, res, forbids, err
 }
 
 // orgOf is the organization of a device as the API server has it (the
 // console's device object leaves it out), "" for none.
-func (h *handlers) orgOf(ctx context.Context, id string) string {
+func (h *handlers) orgOf(ctx context.Context, id string) (string, error) {
 	if h.d.GoAPI == nil {
-		return ""
+		return "", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	resp, err := h.d.GoAPI.Get(ctx, "/peers/"+goapi.EncodeURIComponent(id))
+	if goapi.AsError(err).Status() == http.StatusNotFound {
+		return "", nil
+	}
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("read the organization of device %s: %w", id, err)
 	}
 	org, _ := goapi.Dig(resp.Data(), "org_id").(string)
-	return org
+	return org, nil
 }
 
 // ruleFor is the rule in force for a device. The organization's policy

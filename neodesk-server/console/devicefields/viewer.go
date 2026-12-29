@@ -2,6 +2,8 @@ package devicefields
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -119,12 +121,18 @@ func hasColumn(ctx context.Context, db *store.DB, table, name string) (bool, err
 // DeviceOrgs reads the organizations of devices from org_devices: every
 // device when ids is nil. A database without org_devices gives none.
 func DeviceOrgs(ctx context.Context, db *store.DB, ids []string) map[string]map[string]bool {
+	out, _ := ReadDeviceOrgs(ctx, db, ids)
+	return out
+}
+
+// ReadDeviceOrgs is DeviceOrgs that says when they couldn't all be read.
+func ReadDeviceOrgs(ctx context.Context, db *store.DB, ids []string) (map[string]map[string]bool, error) {
 	out := map[string]map[string]bool{}
 	query := `SELECT device_id, org_id FROM org_devices`
 	var args []any
 	if ids != nil {
 		if len(ids) == 0 {
-			return out
+			return out, nil
 		}
 		if len(ids) <= 500 {
 			query += ` WHERE device_id IN (` + placeholders(len(ids)) + `)`
@@ -135,12 +143,16 @@ func DeviceOrgs(ctx context.Context, db *store.DB, ids []string) map[string]map[
 	}
 	rows, err := db.Query(ctx, query, args...)
 	if err != nil {
-		return out
+		if there, look := hasColumn(ctx, db, "org_devices", "device_id"); look == nil && !there {
+			return out, nil
+		}
+		return out, fmt.Errorf("read the organizations of devices: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var device, org string
-		if rows.Scan(&device, &org) != nil {
+		if scan := rows.Scan(&device, &org); scan != nil {
+			err = scan
 			continue
 		}
 		if out[device] == nil {
@@ -148,7 +160,7 @@ func DeviceOrgs(ctx context.Context, db *store.DB, ids []string) map[string]map[
 		}
 		out[device][org] = true
 	}
-	return out
+	return out, errors.Join(err, rows.Err())
 }
 
 // applies reports whether the field applies to a device in the

@@ -19,7 +19,8 @@ import (
 // deviceRule answers GET /api/nd/recording-rule for the device of the
 // token: whether its sessions are recorded. The NeoDesk app records the
 // sessions of a computer whose rule is "always" itself, uploads them with
-// POST /api/record, and refuses a session it can't record.
+// POST /api/record, and refuses a session it can't record. 503 means that the
+// server can't tell now: every app keeps the rule it has then.
 func (h *handlers) deviceRule(w http.ResponseWriter, r *http.Request) {
 	device := kit.Device(r)
 	if device == nil {
@@ -27,10 +28,11 @@ func (h *handlers) deviceRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	t := h.targetOf(ctx, device.DeviceID, h.d.Backend.GetDeviceByID(ctx, device.DeviceID, false))
-	res, forbids, err := h.ruleFor(ctx, t)
+	t, res, forbids, err := h.computerRule(ctx, device.DeviceID)
 	if err != nil {
-		h.refuse(w, r, err)
+		h.log.Error("Recording rule of", device.DeviceID, "not read:", err.Error())
+		w.Header().Set("Retry-After", "30")
+		httpx.WriteJSON(w, r, http.StatusServiceUnavailable, clientError{Error: "The server could not read the recording rule.", Code: "recording_failed"})
 		return
 	}
 	answer := deviceAnswer{ruleAnswer: answerOf(t.id, res, forbids), CanRecord: true}
@@ -180,14 +182,7 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	switch q.Get("type") {
 	case "new":
-		found, err := h.d.Backend.FindDevice(ctx, device.DeviceID)
-		if err != nil {
-			h.clientRefuse(w, r, err)
-			return
-		}
-		t := h.targetOf(ctx, device.DeviceID, found)
-		// A policy that can't be read is no rule yet
-		res, _, err := h.readRule(ctx, t)
+		t, res, _, err := h.computerRule(ctx, device.DeviceID)
 		if err != nil {
 			h.clientRefuse(w, r, err)
 			return
