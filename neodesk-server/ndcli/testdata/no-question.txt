@@ -14,6 +14,7 @@ automation rule-quiet-hours-set
 automation rule-resume
 automation rule-unmute
 automation smtp-test
+backups check
 backups destination-test
 backups run
 billing clock-set
