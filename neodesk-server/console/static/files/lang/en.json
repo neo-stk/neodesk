@@ -5323,7 +5323,8 @@
         "zoom_in": "Zoom in",
         "zoom_label": "Zoom",
         "zoom_out": "Zoom out",
-        "zoom_reset": "Reset view"
+        "zoom_reset": "Reset view",
+        "waits_for_administrator": "No tasks yet: an administrator has to allow this server on the computer first. Open NeoDesk Companion there and choose Allow. Waiting: {names}"
     },
     "folders": {
         "all_devices": "All devices",

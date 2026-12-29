@@ -88,6 +88,9 @@ func (c *Client) telemetryCommand(ctx context.Context, path string, opts ...Call
 	if out.Str("error") == "support_agent_restricted" && err.Response != nil {
 		if body, ok := err.Response.Data().(*Object); ok && body.Str("message") != "" {
 			out.Set("message", body.Str("message"))
+			if body.Get("waits_for_administrator") == true {
+				out.Set("waits_for_administrator", true)
+			}
 		}
 	}
 	return out

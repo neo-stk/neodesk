@@ -5323,7 +5323,8 @@
     "zoom_in": "拡大",
     "zoom_label": "ズーム",
     "zoom_out": "縮小",
-    "zoom_reset": "表示をリセット"
+    "zoom_reset": "表示をリセット",
+    "waits_for_administrator": "まだタスクを受け付けません。先に管理者がコンピューターでこのサーバーを許可する必要があります。そこで NeoDesk Companion を開き、「許可」を選んでください。待機中: {names}"
   },
   "folders": {
     "all_devices": "すべてのデバイス",

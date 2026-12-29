@@ -5329,7 +5329,8 @@
     "zoom_in": "Lähennä",
     "zoom_label": "Zoomaus",
     "zoom_out": "Loitonna",
-    "zoom_reset": "Palauta näkymä"
+    "zoom_reset": "Palauta näkymä",
+    "waits_for_administrator": "Ei vielä tehtäviä: järjestelmänvalvojan on ensin sallittava tämä palvelin tietokoneella. Avaa siellä NeoDesk Companion ja valitse Salli. Odottaa: {names}"
   },
   "folders": {
     "all_devices": "Kaikki laitteet",

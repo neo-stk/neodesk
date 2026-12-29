@@ -125411,6 +125411,10 @@
       "type": "string",
       "description": "Why a device's incoming-only client refused a fleet or telemetry command, when the error is support_agent_restricted."
      },
+     "waits_for_administrator": {
+      "type": "boolean",
+      "description": "Every device named waits until an administrator there allows this server; left out otherwise"
+     },
      "error": {
       "type": "string",
       "description": "What went wrong, in English"
@@ -126423,6 +126427,10 @@
      "message": {
       "type": "string",
       "description": "Why a device's incoming-only client refused a fleet or telemetry command, when the error is support_agent_restricted."
+     },
+     "waits_for_administrator": {
+      "type": "boolean",
+      "description": "Every device named waits until an administrator there allows this server; left out otherwise"
      },
      "error": {
       "type": "string",
@@ -129955,6 +129963,10 @@
      "message": {
       "type": "string",
       "description": "Why a device's incoming-only client refused a fleet or telemetry command, when the error is support_agent_restricted."
+     },
+     "waits_for_administrator": {
+      "type": "boolean",
+      "description": "Every device named waits until an administrator there allows this server; left out otherwise"
      },
      "error": {
       "type": "string",

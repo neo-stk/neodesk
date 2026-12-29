@@ -5347,7 +5347,8 @@
     "zoom_in": "Přiblížit",
     "zoom_label": "Lupa",
     "zoom_out": "Oddálit",
-    "zoom_reset": "Obnovit zobrazení"
+    "zoom_reset": "Obnovit zobrazení",
+    "waits_for_administrator": "Zatím žádné úlohy: nejdřív musí správce tento server na počítači povolit. Otevřete tam NeoDesk Companion a zvolte Povolit. Čekají: {names}"
   },
   "folders": {
     "all_devices": "Všechna zařízení",

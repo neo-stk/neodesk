@@ -5323,7 +5323,8 @@
     "zoom_in": "Inzoomen",
     "zoom_label": "Zoom",
     "zoom_out": "Uitzoomen",
-    "zoom_reset": "Weergave herstellen"
+    "zoom_reset": "Weergave herstellen",
+    "waits_for_administrator": "Nog geen taken: eerst moet een beheerder deze server op de computer toestaan. Open daar NeoDesk Companion en kies Toestaan. Wachtend: {names}"
   },
   "folders": {
     "all_devices": "Alle apparaten",

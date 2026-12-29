@@ -5323,7 +5323,8 @@
     "zoom_in": "Aumentar zoom",
     "zoom_label": "Zoom",
     "zoom_out": "Diminuir zoom",
-    "zoom_reset": "Redefinir visualização"
+    "zoom_reset": "Redefinir visualização",
+    "waits_for_administrator": "Ainda sem tarefas: primeiro, um administrador tem de permitir este servidor no computador. Abra lá o NeoDesk Companion e escolha Permitir. A aguardar: {names}"
   },
   "folders": {
     "all_devices": "Todos os dispositivos",

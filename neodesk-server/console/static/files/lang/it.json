@@ -5323,7 +5323,8 @@
     "zoom_in": "Ingrandisci",
     "zoom_label": "Zoom",
     "zoom_out": "Riduci",
-    "zoom_reset": "Ripristina vista"
+    "zoom_reset": "Ripristina vista",
+    "waits_for_administrator": "Ancora nessuna attività: prima un amministratore deve consentire questo server sul computer. Apri lì NeoDesk Companion e scegli Consenti. In attesa: {names}"
   },
   "folders": {
     "all_devices": "Tutti i dispositivi",

@@ -152,6 +152,13 @@ function errorMessage(
 	if (message === 'support_agent_restricted' && typeof obj?.message === 'string') {
 		message = obj.message;
 	}
+	// A computer that waits for an administrator there, in the console's language
+	if (obj?.waits_for_administrator === true && message) {
+		const names = Array.isArray(obj.names) ? obj.names.join(', ') : '';
+		message = names
+			? tf('fleet.waits_for_administrator', message, { names })
+			: tf('devices.waits_for_administrator', message);
+	}
 	let permission: string | null = null;
 	if (status === 403 && (!message || /^Permission denied\b/i.test(message))) {
 		const m = message.match(/^Permission denied:\s*(.+)$/i);

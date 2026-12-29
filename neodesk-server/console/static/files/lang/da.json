@@ -5329,7 +5329,8 @@
     "zoom_in": "Zoom ind",
     "zoom_label": "Zoom",
     "zoom_out": "Zoom ud",
-    "zoom_reset": "Nulstil visning"
+    "zoom_reset": "Nulstil visning",
+    "waits_for_administrator": "Ingen opgaver endnu: En administrator skal først tillade denne server på computeren. Åbn NeoDesk Companion der, og vælg Tillad. Venter: {names}"
   },
   "folders": {
     "all_devices": "Alle enheder",

@@ -5323,7 +5323,8 @@
     "zoom_in": "Acercar",
     "zoom_label": "Zoom",
     "zoom_out": "Alejar",
-    "zoom_reset": "Restablecer vista"
+    "zoom_reset": "Restablecer vista",
+    "waits_for_administrator": "Aún no hay tareas: antes, un administrador tiene que permitir este servidor en el ordenador. Abre allí NeoDesk Companion y elige Permitir. En espera: {names}"
   },
   "folders": {
     "all_devices": "Todos los dispositivos",

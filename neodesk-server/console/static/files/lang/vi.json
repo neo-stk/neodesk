@@ -5329,7 +5329,8 @@
     "zoom_in": "Phóng to",
     "zoom_label": "Thu phóng",
     "zoom_out": "Thu nhỏ",
-    "zoom_reset": "Đặt lại chế độ xem"
+    "zoom_reset": "Đặt lại chế độ xem",
+    "waits_for_administrator": "Chưa nhận tác vụ: trước hết quản trị viên phải cho phép máy chủ này trên máy tính. Mở NeoDesk Companion ở đó và chọn Cho phép. Đang chờ: {names}"
   },
   "folders": {
     "all_devices": "Tất cả thiết bị",

@@ -5323,7 +5323,8 @@
     "zoom_in": "放大",
     "zoom_label": "縮放",
     "zoom_out": "縮小",
-    "zoom_reset": "重設檢視"
+    "zoom_reset": "重設檢視",
+    "waits_for_administrator": "尚不接受工作：需要先由管理員在電腦上允許此伺服器。請在那裡開啟 NeoDesk Companion 並選擇「允許」。等待中：{names}"
   },
   "folders": {
     "all_devices": "所有設備",

@@ -5329,7 +5329,8 @@
     "zoom_in": "Nagyítás",
     "zoom_label": "Nagyítás mértéke",
     "zoom_out": "Kicsinyítés",
-    "zoom_reset": "Nézet visszaállítása"
+    "zoom_reset": "Nézet visszaállítása",
+    "waits_for_administrator": "Még nincsenek feladatok: előbb egy rendszergazdának engedélyeznie kell ezt a kiszolgálót a számítógépen. Nyissa meg ott a NeoDesk Companion alkalmazást, és válassza az Engedélyezés lehetőséget. Várakozik: {names}"
   },
   "folders": {
     "all_devices": "Minden eszköz",
