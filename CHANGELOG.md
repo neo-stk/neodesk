@@ -5,6 +5,74 @@
 
 ---
 
+## [4.3.6] — 2026-12-30
+
+### Security
+- This release closes holes in the Windows installer, in restoring a backup, in guest links, in the CDAP port's sign-in, in what server admins may change and in the limits of accounts that see only some devices. Most of them need an account, a joined computer or an account on the server's own machine.
+
+Advisories with the details follow, so that you have time to update first.
+
+### Added
+- **Zammad ticket sync**, under **Settings**, **Integrations**, **Ticket sync**: tickets, public replies, internal notes and files go both ways between NeoDesk and Zammad. A public reply an agent writes in Zammad reaches the requester by mail or on the computer. Importing new tickets from Zammad is off until you switch it on. Imported tickets have no device, so on a server that keeps **Tickets without a device are for everyone** on, every account sees them.
+- **Tickets without a device are for everyone**, under **Settings**, **Device defaults**. Existing servers keep it on. New installs start with it off, and then an account limited to some devices sees only its own ones of these.
+- Automatic isolations have a cap for each organization (10 an hour), besides those for a rule (5) and the whole server (50). All are on the **Responses** tab.
+- **Clear single sign-on link…** on an account's page, for a person the provider made anew. On the server: `neodesk-server signon-address --clear-link ACCOUNT`, or `--all`.
+- The installer for Linux asks for the address of a reverse proxy on another machine.
+
+### Changed
+**Sign-in**
+
+- Single sign-on finds an account also after the person's name or address changed at the provider.
+- After 10 wrong two-factor codes in an hour, or 60 in seven days, an account's codes are refused for a while, from every address. The sign-in page says when they work again. Passkeys and recovery codes still work.
+- SAML asks for the console's address before you turn it on.
+
+**Backups**
+
+- Restoring a backup signs everyone out. On the same server, what you revoked, disabled, removed or used up since the backup stays that way. Accounts deleted since come back disabled.
+- An off-site PostgreSQL backup is restored without `psql`.
+
+**Sessions and recordings**
+
+- A guest link ends when the account that made it is disabled, may make no links any more or no longer sees the device. Each time the viewer connects is a use, a reload too.
+- The guest link of a MeshCentral device is in the list of guest links and can be taken back.
+- An RDP or VNC target asks for its password again after a new host, port or protocol. Trusting another certificate in place of the first needs the right to edit the target, and so does testing one.
+- Once the recording storage is 80 % full, a computer whose recordings take more than its share can't start another one. The recording settings show which one it is. With the rule "always", its new sessions are refused.
+- One computer can move about 8 GB of files an hour through the console.
+
+**Devices**
+
+- When a computer brings a new key, the console shows its fingerprint, the address it came from and whether another key waited before it. Approving it deletes the sign-in saved for that device.
+- Enrollment tokens, installers, invites and site pins keep to the folders and organizations open to an account.
+- Fleet tasks, workflows, billing, reports, Data Guard and the Wazuh lists show an account the devices it may see, on the API's port too.
+- A computer can send 5 help requests a minute.
+
+**Tickets and Wazuh**
+
+- A mailbox takes 200 new tickets and 1 GB an hour. More mails wait there and are read later, replies too.
+- A reply that is tied to a ticket only by the number in its subject begins with a note that the sender wasn't checked.
+- A rule with too many Wazuh alerts pauses only for the connection and organization they come from.
+
+**Add a computer**
+
+- On Linux the one-line install installs NeoDesk Desktop from its package. A computer that joined with an earlier line keeps its ID and settings. openSUSE gets its own package. NeoDesk Headless stays where it is installed.
+- Systems without apt, dnf, yum or zypper, Arch for example, can't install with the line any more. It says what it needs and changes nothing. NeoDesk that is there already stays and joins.
+- When the console's address is http, the join commands for Linux, Windows servers and Macs name the server's key.
+
+**Installers**
+
+- `neodesk-docker.sh` takes a release's image by its signed digest.
+
+### Fixed
+- The one-line install of NeoDesk Desktop works on a Mac (#1480), and on a new Debian or Ubuntu that has no package lists yet (#1482).
+- A session that runs when the server stops is billed up to that moment.
+- Exports of billing sessions and work reports hold up to 5000 rows and say when there are older ones.
+- Updates from the browser work on Docker hosts without Python.
+- **NeoDesk Companion:** tickets and messages work when the app's API address is `https://<host>/client-api`, and on port 21121 of servers without Docker. If your reverse proxy has a rule of its own for that, it can stay. Computers you approved by hand at such an address were online without tickets, messages and policies; they get them by themselves after the update. The question before a session names the caller on these addresses too, except on port 21121 behind an HTTPS proxy (#1493, #1503).
+- **Fleet:** a workflow that starts another one runs each script on its own devices. Before, the second workflow's devices could get the first one's script. If you chain workflows, look at their last runs.
+- The Modbus bridge refuses a value outside the slider's range.
+
+---
+
 ## [4.3.5] — 2026-12-28
 
 ### Changed
