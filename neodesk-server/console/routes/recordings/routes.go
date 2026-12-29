@@ -97,7 +97,7 @@ func Register(d *kit.Deps) {
 	// The NeoDesk app on a computer, with its device token
 	device := []kit.Middleware{d.RequireDeviceToken, d.RequireTokenDeviceMatch}
 	r.Get("/api/nd/recording-rule", h.deviceRule, append(device, d.SignedAnswer("recording-rule"))...)
-	d.Early.Post("/api/record", h.clientUpload, d.RequireDeviceToken)
+	d.Early.Post("/api/record", h.clientUpload, h.uploadDevice)
 
 	if d.Jobs != nil {
 		d.Jobs.Add("recordings sweep", func(ctx context.Context) {
@@ -264,13 +264,28 @@ func (h *handlers) orgOf(ctx context.Context, id string) string {
 // switch "Allow session recording" (features.allow_recording) off wins:
 // the device's sessions are not recorded, whatever the rules say.
 func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved, bool, error) {
+	res, forbids, err := h.readRule(ctx, t)
+	var unread *policyUnread
+	if errors.As(err, &unread) {
+		err = nil
+	}
+	return res, forbids, err
+}
+
+// policyUnread is an organization policy that couldn't be read.
+type policyUnread struct{ error }
+
+// readRule is ruleFor that says as an error when the policy couldn't be read,
+// a *policyUnread beside the rule that counts then.
+func (h *handlers) readRule(ctx context.Context, t *target) (recordings.Resolved, bool, error) {
 	res, err := h.rec.Resolve(ctx, recordings.Target{DeviceID: t.id, OrgIDs: t.orgs, Groups: t.groups})
 	if err != nil {
 		return res, false, err
 	}
-	if h.policyForbids(ctx, t.id) {
+	forbids, err := h.policyForbids(ctx, t.id)
+	if forbids {
 		// The watermark stays: it is about the picture, not the recording
-		return recordings.Resolved{Mode: recordings.ModeOff, Source: "policy", RetentionDays: res.RetentionDays, Watermark: res.Watermark}, true, nil
+		return recordings.Resolved{Mode: recordings.ModeOff, Source: "policy", RetentionDays: res.RetentionDays, Watermark: res.Watermark}, true, err
 	}
 	return res, false, nil
 }
@@ -279,26 +294,27 @@ func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved,
 // recording" off. GET /api/peers/{id}/policy has the groups under
 // "policies" ({device_id, org_id, policies: {features: {...}}, shell}). A
 // device the API server doesn't know has no policy. When the policy can't be
-// read, or only in part (policies_incomplete), it counts as forbidding.
-func (h *handlers) policyForbids(ctx context.Context, deviceID string) bool {
+// read, or only in part (policies_incomplete), it counts as forbidding, and
+// the error is a *policyUnread.
+func (h *handlers) policyForbids(ctx context.Context, deviceID string) (bool, error) {
 	if h.d.GoAPI == nil || strings.HasPrefix(deviceID, "rt_") {
-		return false
+		return false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	resp, err := h.d.GoAPI.Get(ctx, "/peers/"+goapi.EncodeURIComponent(deviceID)+"/policy")
 	if goapi.AsError(err).Status() == http.StatusNotFound {
-		return false
+		return false, nil
 	}
 	if err == nil && goapi.Truthy(goapi.Dig(resp.Data(), "policies_incomplete")) {
 		err = errors.New("the API server could not read all of it")
 	}
 	if err != nil {
 		h.log.Warn("The session of device "+deviceID+" is not recorded, its organization's policy could not be read:", err.Error())
-		return true
+		return true, &policyUnread{err}
 	}
 	allowed, isBool := goapi.Dig(resp.Data(), "policies", "features", "allow_recording").(bool)
-	return isBool && !allowed
+	return isBool && !allowed, nil
 }
 
 // sessionOf is the open connection session of a device, the newest; nil

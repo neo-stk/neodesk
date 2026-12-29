@@ -565,6 +565,46 @@ func TestOnlyItsComputerGoesOnWithARecording(t *testing.T) {
 	}
 }
 
+// TestAnUploadComesAgainWhenTheServerCantTell: a database that fails for a
+// moment and a policy that can't be read are no refusal: the computer is told to
+// come again, and the same call goes through then.
+func TestAnUploadComesAgainWhenTheServerCantTell(t *testing.T) {
+	w := newWorld(t, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	addDeviceToken(t, w, "tok-pc5", "PC5")
+	again := func(tok, query string, body []byte) {
+		t.Helper()
+		req, _ := http.NewRequest("POST", "http://"+w.Addr()+"/api/record?"+query, bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if raw, _ := io.ReadAll(res.Body); res.StatusCode != 503 || res.Header.Get("Retry-After") == "" || !strings.Contains(string(raw), `"error"`) {
+			t.Errorf("%s: %d %s, Retry-After %q", query, res.StatusCode, raw, res.Header.Get("Retry-After"))
+		}
+	}
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := w.DB.Exec(context.Background(), `ALTER TABLE `+from+` RENAME TO `+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const file = "incoming_PC1_1_display0_vp9.webm"
+	const piece = "type=part&file=" + file + "&offset=0&length=4"
+	if status, body := clientPost(t, w, "tok-pc1", "type=new&file="+file, nil); status != 200 {
+		t.Fatalf("new: %d %s", status, body)
+	}
+	rename("recording_pieces", "away")
+	again("tok-pc1", piece, []byte("webm"))
+	rename("away", "recording_pieces")
+	if status, body := clientPost(t, w, "tok-pc1", piece, []byte("webm")); status != 200 {
+		t.Errorf("the same piece: %d %s", status, body)
+	}
+	again("tok-pc5", "type=new&file="+file, nil)
+}
+
 // TestDeviceRule: the app reads its own rule with its token.
 func TestDeviceRule(t *testing.T) {
 	w := newWorld(t, nil)

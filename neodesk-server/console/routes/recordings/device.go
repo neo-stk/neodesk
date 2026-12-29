@@ -74,6 +74,21 @@ type clientError struct {
 	Size *int64 `json:"size_bytes,omitempty"`
 }
 
+// uploadDevice is RequireDeviceToken for an upload. One that came sealed has
+// shown its token already (sealedUpload in package console) and is not looked
+// up again: a lookup that fails now would be a sealed refusal, which ends the
+// upload.
+func (h *handlers) uploadDevice(next http.Handler) http.Handler {
+	guarded := h.d.RequireDeviceToken(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if kit.Device(r) != nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		guarded.ServeHTTP(w, r)
+	})
+}
+
 // clientFile is a file name the app may upload under: a base name of
 // letters, digits, "_", "-" and ".", ending in .webm or .mp4.
 func clientFile(name string) (string, bool) {
@@ -103,7 +118,13 @@ func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err erro
 		return
 	}
 	h.log.Error("Recording upload error:", err.Error())
-	httpx.WriteJSON(w, r, http.StatusInternalServerError, clientError{Error: "The server could not store the recording."})
+	status := http.StatusServiceUnavailable
+	if errors.Is(err, recordings.ErrWrongKey) {
+		status = http.StatusInternalServerError // no later try finds another key
+	} else {
+		w.Header().Set("Retry-After", "30")
+	}
+	httpx.WriteJSON(w, r, status, clientError{Error: "The server could not store the recording.", Code: "recording_failed"})
 }
 
 // clientUpload answers POST /api/record?type=&file=, the record upload
@@ -147,8 +168,14 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	switch q.Get("type") {
 	case "new":
-		t := h.targetOf(ctx, device.DeviceID, h.d.Backend.GetDeviceByID(ctx, device.DeviceID, false))
-		res, _, err := h.ruleFor(ctx, t)
+		found, err := h.d.Backend.FindDevice(ctx, device.DeviceID)
+		if err != nil {
+			h.clientRefuse(w, r, err)
+			return
+		}
+		t := h.targetOf(ctx, device.DeviceID, found)
+		// A policy that can't be read is no rule yet
+		res, _, err := h.readRule(ctx, t)
 		if err != nil {
 			h.clientRefuse(w, r, err)
 			return
