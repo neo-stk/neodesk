@@ -4110,7 +4110,14 @@
     "app_missing_since": "{date}에 감지됨.",
     "app_missing_install": "다시 설치하는 방법",
     "key_request_earlier": "이 키 전에 {date}에 {ip}에서 다른 키가 왔습니다. 어느 것이 컴퓨터의 키인지 아는 경우에만 승인하세요.",
-    "approve_key_signin": "이 장치에 저장된 로그인 정보는 삭제되며 다시 입력해야 합니다."
+    "approve_key_signin": "이 장치에 저장된 로그인 정보는 삭제되며 다시 입력해야 합니다.",
+    "headless_state_waiting": "열려 있는 세션이나 작업이 없으면 버전 {version}이(가) 설치됩니다.",
+    "headless_state_updating": "버전 {version}(으)로 업데이트하는 중입니다.",
+    "headless_state_rolled_back": "{version} 업데이트가 취소되었습니다. 이전 버전이 다시 실행됩니다.",
+    "headless_state_failed": "{version} 업데이트에 실패했습니다. 이전 버전이 다시 실행됩니다.",
+    "headless_state_failed_plain": "업데이트에 실패했습니다.",
+    "headless_state_cannot_update": "이 장치는 스스로 업데이트할 수 없습니다.",
+    "headless_state_reason": "장치의 보고: {reason}"
   },
   "device_response": {
     "allow": "새 세션 허용",

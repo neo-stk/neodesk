@@ -4110,7 +4110,14 @@
     "app_missing_since": "Rilevato il {date}.",
     "app_missing_install": "Come reinstallarla",
     "key_request_earlier": "Prima di questa è arrivata un'altra chiave da {ip} il {date}. Approva solo se sai qual è quella del computer.",
-    "approve_key_signin": "I dati di accesso salvati per il dispositivo vengono eliminati e vanno inseriti di nuovo."
+    "approve_key_signin": "I dati di accesso salvati per il dispositivo vengono eliminati e vanno inseriti di nuovo.",
+    "headless_state_waiting": "La versione {version} viene installata quando non ci sono più sessioni o attività aperte.",
+    "headless_state_updating": "Aggiornamento alla versione {version} in corso.",
+    "headless_state_rolled_back": "L'aggiornamento a {version} è stato annullato. È di nuovo in uso la versione precedente.",
+    "headless_state_failed": "L'aggiornamento a {version} non è riuscito. È di nuovo in uso la versione precedente.",
+    "headless_state_failed_plain": "L'aggiornamento non è riuscito.",
+    "headless_state_cannot_update": "Questo dispositivo non può aggiornarsi da solo.",
+    "headless_state_reason": "Messaggio del dispositivo: {reason}"
   },
   "device_response": {
     "allow": "Consenti nuove sessioni",

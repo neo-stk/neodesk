@@ -4110,7 +4110,14 @@
     "app_missing_since": "Opgemerkt op {date}.",
     "app_missing_install": "Zo installeer je de app opnieuw",
     "key_request_earlier": "Hiervoor kwam een andere sleutel van {ip} op {date}. Keur alleen goed als je weet welke van de computer is.",
-    "approve_key_signin": "Opgeslagen aanmeldgegevens van het apparaat worden verwijderd en moeten opnieuw worden ingevoerd."
+    "approve_key_signin": "Opgeslagen aanmeldgegevens van het apparaat worden verwijderd en moeten opnieuw worden ingevoerd.",
+    "headless_state_waiting": "Versie {version} wordt geïnstalleerd zodra er geen sessie of taak meer openstaat.",
+    "headless_state_updating": "Wordt bijgewerkt naar versie {version}.",
+    "headless_state_rolled_back": "De update naar {version} is teruggedraaid. De vorige versie draait weer.",
+    "headless_state_failed": "De update naar {version} is mislukt. De vorige versie draait weer.",
+    "headless_state_failed_plain": "De update is mislukt.",
+    "headless_state_cannot_update": "Dit apparaat kan zichzelf niet bijwerken.",
+    "headless_state_reason": "Melding van het apparaat: {reason}"
   },
   "device_response": {
     "allow": "Nieuwe sessies toestaan",

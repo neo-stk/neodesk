@@ -91,6 +91,9 @@ type clientHeartbeatRequest struct {
 	// only inside the signed envelope.
 	ShellUser string `json:"shell_user"`
 	ShellRoot bool   `json:"shell_root"`
+	// HeadlessUpdate is how the update of NeoDesk Headless stands; it
+	// counts only inside the signed envelope (headless_update.go).
+	HeadlessUpdate json.RawMessage `json:"headless_update"`
 	// CompanionKind, CompanionVersion and CompanionBundle: an installed
 	// Companion that updates itself names its kind (generic or
 	// embedded), the Companion version it runs and, embedded, its
@@ -1307,6 +1310,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		s.processConnectionModeAck(deviceID, body)
 		s.processDevicePasswordReport(deviceID, body.DevicePassword)
+		s.noteHeadlessUpdate(deviceID, body.ProductSKU, body.HeadlessUpdate)
 		if body.KxVersion != nil {
 			s.kxBook.Note(deviceID, *body.KxVersion, kxseen.SourceApp)
 		}

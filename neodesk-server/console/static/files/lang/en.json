@@ -4110,7 +4110,14 @@
         "app_missing_since": "Noticed {date}.",
         "app_missing_install": "How to install it again",
         "key_request_earlier": "Another key came before this one, from {ip} on {date}. Approve only if you know which one is the computer's.",
-        "approve_key_signin": "Sign-in details saved for the device are deleted and have to be entered again."
+        "approve_key_signin": "Sign-in details saved for the device are deleted and have to be entered again.",
+        "headless_state_waiting": "Version {version} is installed once no session or task is open.",
+        "headless_state_updating": "Updating to version {version}.",
+        "headless_state_rolled_back": "The update to {version} was undone. The version before runs again.",
+        "headless_state_failed": "The update to {version} failed. The version before runs again.",
+        "headless_state_failed_plain": "The update failed.",
+        "headless_state_cannot_update": "This device can't update itself.",
+        "headless_state_reason": "Reported by the device: {reason}"
     },
     "device_response": {
         "allow": "Allow new sessions",

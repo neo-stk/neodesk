@@ -15,7 +15,7 @@
 	import States from '#lib/ui/States.svelte';
 	import { refreshHardware } from '../panel-actions.svelte.ts';
 	import type { PanelData } from '../panel-data.svelte.ts';
-	import { sysinfoOf, type PanelDevice } from '../panel-logic.ts';
+	import { headlessUpdate, sysinfoOf, type PanelDevice } from '../panel-logic.ts';
 	import InventoryReport from './InventoryReport.svelte';
 	import PanelSection from './PanelSection.svelte';
 
@@ -26,6 +26,7 @@
 		items.filter((f): f is Fact => !!f);
 
 	const sys = $derived(sysinfoOf(device));
+	const update = $derived(headlessUpdate(device));
 	const canRefresh = $derived(!device.soft_deleted && can('device.edit'));
 	const inv = $derived(data.inventory);
 	let refreshing = $state(false);
@@ -98,6 +99,12 @@
 					target="_blank"
 					rel="noopener noreferrer">{t('device_detail.headless_update')}</a
 				>
+			</p>
+		{/if}
+		{#if update}
+			<p class="headless-note">
+				{t(update.key, { version: update.version })}
+				{#if update.reason}{t('device_detail.headless_state_reason', { reason: update.reason })}{/if}
 			</p>
 		{/if}
 	</PanelSection>

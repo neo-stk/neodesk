@@ -4160,7 +4160,14 @@
     "app_missing_since": "Помічено {date}.",
     "app_missing_install": "Як встановити його знову",
     "key_request_earlier": "Перед цим надійшов інший ключ з {ip} {date}. Схвалюйте, лише якщо знаєте, який із них належить комп'ютеру.",
-    "approve_key_signin": "Збережені дані для входу на цей пристрій буде видалено, їх треба ввести знову."
+    "approve_key_signin": "Збережені дані для входу на цей пристрій буде видалено, їх треба ввести знову.",
+    "headless_state_waiting": "Версія {version} встановиться, коли не буде відкритих сеансів і завдань.",
+    "headless_state_updating": "Оновлення до версії {version}.",
+    "headless_state_rolled_back": "Оновлення до {version} скасовано. Знову працює попередня версія.",
+    "headless_state_failed": "Не вдалося оновити до {version}. Знову працює попередня версія.",
+    "headless_state_failed_plain": "Не вдалося оновити.",
+    "headless_state_cannot_update": "Цей пристрій не може оновити себе сам.",
+    "headless_state_reason": "Повідомлення пристрою: {reason}"
   },
   "device_response": {
     "allow": "Дозволити нові сеанси",

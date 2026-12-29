@@ -4116,7 +4116,14 @@
     "app_missing_since": "Oppdaget {date}.",
     "app_missing_install": "Slik installerer du den på nytt",
     "key_request_earlier": "Før denne kom en annen nøkkel fra {ip} den {date}. Godkjenn bare hvis du vet hvilken som er datamaskinens.",
-    "approve_key_signin": "Lagrede påloggingsopplysninger for enheten slettes og må skrives inn på nytt."
+    "approve_key_signin": "Lagrede påloggingsopplysninger for enheten slettes og må skrives inn på nytt.",
+    "headless_state_waiting": "Versjon {version} installeres når ingen økt eller oppgave er åpen.",
+    "headless_state_updating": "Oppdaterer til versjon {version}.",
+    "headless_state_rolled_back": "Oppdateringen til {version} ble angret. Den forrige versjonen kjører igjen.",
+    "headless_state_failed": "Oppdateringen til {version} mislyktes. Den forrige versjonen kjører igjen.",
+    "headless_state_failed_plain": "Oppdateringen mislyktes.",
+    "headless_state_cannot_update": "Denne enheten kan ikke oppdatere seg selv.",
+    "headless_state_reason": "Meldt av enheten: {reason}"
   },
   "device_response": {
     "allow": "Tillat nye økter",

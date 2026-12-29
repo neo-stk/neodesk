@@ -4138,7 +4138,14 @@
     "app_missing_since": "Observat la {date}.",
     "app_missing_install": "Cum să o reinstalezi",
     "key_request_earlier": "Înaintea ei a venit o altă cheie de la {ip} pe {date}. Aprobă doar dacă știi care este a computerului.",
-    "approve_key_signin": "Datele de conectare salvate pentru dispozitiv se șterg și trebuie introduse din nou."
+    "approve_key_signin": "Datele de conectare salvate pentru dispozitiv se șterg și trebuie introduse din nou.",
+    "headless_state_waiting": "Versiunea {version} se instalează când nu mai este deschisă nicio sesiune sau sarcină.",
+    "headless_state_updating": "Se actualizează la versiunea {version}.",
+    "headless_state_rolled_back": "Actualizarea la {version} a fost anulată. Versiunea anterioară rulează din nou.",
+    "headless_state_failed": "Actualizarea la {version} a eșuat. Versiunea anterioară rulează din nou.",
+    "headless_state_failed_plain": "Actualizarea a eșuat.",
+    "headless_state_cannot_update": "Acest dispozitiv nu se poate actualiza singur.",
+    "headless_state_reason": "Mesajul dispozitivului: {reason}"
   },
   "device_response": {
     "allow": "Permite sesiunile noi",

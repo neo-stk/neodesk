@@ -4110,7 +4110,14 @@
     "app_missing_since": "Detectado em {date}.",
     "app_missing_install": "Como instalá-lo novamente",
     "key_request_earlier": "Antes desta chegou outra chave de {ip} em {date}. Aprove só se souber qual é a do computador.",
-    "approve_key_signin": "Os dados de início de sessão guardados para o dispositivo são excluídos e têm de ser introduzidos de novo."
+    "approve_key_signin": "Os dados de início de sessão guardados para o dispositivo são excluídos e têm de ser introduzidos de novo.",
+    "headless_state_waiting": "A versão {version} é instalada quando não houver nenhuma sessão ou tarefa aberta.",
+    "headless_state_updating": "Atualizando para a versão {version}.",
+    "headless_state_rolled_back": "A atualização para {version} foi desfeita. A versão anterior está em uso novamente.",
+    "headless_state_failed": "A atualização para {version} falhou. A versão anterior está em uso novamente.",
+    "headless_state_failed_plain": "A atualização falhou.",
+    "headless_state_cannot_update": "Este dispositivo não consegue se atualizar sozinho.",
+    "headless_state_reason": "Mensagem do dispositivo: {reason}"
   },
   "device_response": {
     "allow": "Permitir novas sessões",

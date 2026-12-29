@@ -4110,7 +4110,14 @@
     "app_missing_since": "于 {date} 发现。",
     "app_missing_install": "如何重新安装",
     "key_request_earlier": "在此之前，{date} 有另一个密钥来自 {ip}。只有在您知道哪一个属于该电脑时才批准。",
-    "approve_key_signin": "为此设备保存的登录信息会被删除，需要重新输入。"
+    "approve_key_signin": "为此设备保存的登录信息会被删除，需要重新输入。",
+    "headless_state_waiting": "没有打开的会话或任务时，就会安装版本 {version}。",
+    "headless_state_updating": "正在更新到版本 {version}。",
+    "headless_state_rolled_back": "到 {version} 的更新已撤销。之前的版本已重新运行。",
+    "headless_state_failed": "更新到 {version} 失败。之前的版本已重新运行。",
+    "headless_state_failed_plain": "更新失败。",
+    "headless_state_cannot_update": "此设备无法自行更新。",
+    "headless_state_reason": "设备报告：{reason}"
   },
   "device_response": {
     "allow": "允许新会话",

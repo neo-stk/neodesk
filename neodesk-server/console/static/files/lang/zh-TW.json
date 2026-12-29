@@ -4110,7 +4110,14 @@
     "app_missing_since": "於 {date} 發現。",
     "app_missing_install": "如何重新安裝",
     "key_request_earlier": "在此之前，{date} 有另一把金鑰來自 {ip}。只有在您知道哪一把屬於該電腦時才核准。",
-    "approve_key_signin": "為此裝置儲存的登入資料會被刪除，必須重新輸入。"
+    "approve_key_signin": "為此裝置儲存的登入資料會被刪除，必須重新輸入。",
+    "headless_state_waiting": "沒有開啟的工作階段或任務時，就會安裝版本 {version}。",
+    "headless_state_updating": "正在更新到版本 {version}。",
+    "headless_state_rolled_back": "到 {version} 的更新已復原。先前的版本已重新執行。",
+    "headless_state_failed": "更新到 {version} 失敗。先前的版本已重新執行。",
+    "headless_state_failed_plain": "更新失敗。",
+    "headless_state_cannot_update": "此裝置無法自行更新。",
+    "headless_state_reason": "裝置回報：{reason}"
   },
   "device_response": {
     "allow": "允許新的工作階段",

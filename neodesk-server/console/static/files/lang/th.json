@@ -4116,7 +4116,14 @@
     "app_missing_since": "พบเมื่อ {date}",
     "app_missing_install": "วิธีติดตั้งอีกครั้ง",
     "key_request_earlier": "ก่อนหน้านี้มีคีย์อื่นมาจาก {ip} เมื่อ {date} อนุมัติเฉพาะเมื่อคุณรู้ว่าคีย์ใดเป็นของคอมพิวเตอร์",
-    "approve_key_signin": "รายละเอียดการลงชื่อเข้าใช้ที่บันทึกไว้สำหรับอุปกรณ์นี้จะถูกลบและต้องป้อนใหม่"
+    "approve_key_signin": "รายละเอียดการลงชื่อเข้าใช้ที่บันทึกไว้สำหรับอุปกรณ์นี้จะถูกลบและต้องป้อนใหม่",
+    "headless_state_waiting": "เวอร์ชัน {version} จะติดตั้งเมื่อไม่มีเซสชันหรืองานเปิดอยู่",
+    "headless_state_updating": "กำลังอัปเดตเป็นเวอร์ชัน {version}",
+    "headless_state_rolled_back": "การอัปเดตเป็น {version} ถูกย้อนกลับ เวอร์ชันก่อนหน้าทำงานอีกครั้ง",
+    "headless_state_failed": "การอัปเดตเป็น {version} ล้มเหลว เวอร์ชันก่อนหน้าทำงานอีกครั้ง",
+    "headless_state_failed_plain": "การอัปเดตล้มเหลว",
+    "headless_state_cannot_update": "อุปกรณ์นี้อัปเดตตัวเองไม่ได้",
+    "headless_state_reason": "อุปกรณ์รายงานว่า: {reason}"
   },
   "device_response": {
     "allow": "อนุญาตเซสชันใหม่",
