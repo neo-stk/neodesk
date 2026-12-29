@@ -318,6 +318,27 @@ func TestSealedUploadWaitsOrComesAgain(t *testing.T) {
 	w.token = token
 }
 
+// TestAnOpenedUploadHoldsNoTurn: the turn to open an upload is free again while
+// the piece is stored.
+func TestAnOpenedUploadHoldsNoTurn(t *testing.T) {
+	w := newSealedWorld(t, storetest.Migrated(t))
+	limited := w.s.deps.Limits
+	limited.Openings.Wait = 20 * time.Millisecond
+	stored := false
+	port := w.s.begin(w.s.sealedUpload(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		stored = true
+		if turn, ok := limited.Openings.Turn(r.Context(), "203.0.113.9", w.id); !ok {
+			t.Error("the next piece of the computer gets no turn")
+		} else {
+			turn()
+		}
+	})))
+	const target = "/api/record?type=part&file=a.webm&offset=0&length=5"
+	if rec := w.send(port, w.request(target, w.seal(target, []byte("piece")))); !stored {
+		t.Errorf("the piece didn't arrive: %d %s", rec.Code, rec.Body)
+	}
+}
+
 // TestSealedUploadsHaveTheRecordingsLimit: sealed uploads count against the
 // computer's limit for recordings, and not against the one of its address.
 func TestSealedUploadsHaveTheRecordingsLimit(t *testing.T) {

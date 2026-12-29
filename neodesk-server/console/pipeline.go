@@ -1,9 +1,11 @@
 package console
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
@@ -86,7 +88,7 @@ func (s *Server) sealedRequests(next http.Handler) http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, limits.SealedBody(httpx.RawPath(r)))
 		opened.ServeHTTP(w, r)
 	}))
-	upload := s.sealedUpload(opened)
+	upload := s.sealedUpload(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("X-NeoDesk-Envelope") == "1" {
 			if limits.IsRecordUpload(r) {
@@ -102,9 +104,18 @@ func (s *Server) sealedRequests(next http.Handler) http.Handler {
 
 // sealedUpload is sealedRequests for a recording upload: it has a budget of its
 // own, shows its token before its body is read, and waits for its turn to be
-// opened. What is refused here isn't sealed, and means "later" to the app.
-func (s *Server) sealedUpload(opened http.Handler) http.Handler {
+// opened. The turn is over when next runs: the storage may be slow, and the
+// others needn't wait for it. What is refused here isn't sealed, and means
+// "later" to the app.
+func (s *Server) sealedUpload(next http.Handler) http.Handler {
 	d := s.deps
+	type turnKey struct{}
+	opened := s.sealed(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if end, ok := r.Context().Value(turnKey{}).(func()); ok {
+			end()
+		}
+		next.ServeHTTP(w, r)
+	}))
 	upload := d.RequireDeviceToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		address, device, limit := kit.ClientIP(r), kit.Device(r).DeviceID, limits.SealedBody(httpx.RawPath(r))
 		w.Header().Set("Connection", "close") // while the body is not read
@@ -126,8 +137,9 @@ func (s *Server) sealedUpload(opened http.Handler) http.Handler {
 			limits.RefuseBusy(w, r)
 			return
 		}
+		turn = sync.OnceFunc(turn)
 		defer turn()
-		opened.ServeHTTP(w, r)
+		opened.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), turnKey{}, turn)))
 	}))
 	// Without a live token it is refused, and counts as any sealed request
 	refused := d.Limits.Sealed.Middleware(upload)

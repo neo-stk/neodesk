@@ -196,4 +196,5 @@ with `Retry-After`, a piece of the viewer's 503
 An upload in an envelope has 5,337,430 bytes at most, which carry 4,000,000 of
 the recording: opening one takes several times that in memory. Once it has
 arrived it waits up to 10 seconds for a turn (`Openings`), and then gets the
-same 503. Four are opened at once, three of one address and one of one device.
+same 503. Four are opened at once, three of one address and one of one device. The turn
+ends when the piece is open, before it is stored.
