@@ -905,6 +905,10 @@ func isJSON(contentType string) bool {
 	return (err == nil || errors.Is(err, mime.ErrInvalidMediaParameter)) && mediaType == "application/json"
 }
 
+// WANListed reports whether the client API port's path list has path, with
+// whatever methods.
+func WANListed(path string) bool { return wanPathStatus(path, http.MethodOptions) == 0 }
+
 // wanPathStatus is 0 for a path and method the client API port takes,
 // else 404 or 405.
 func wanPathStatus(p, method string) int {

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/discovery"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
@@ -150,6 +151,9 @@ func (s *Server) newClientAPI() {
 		API:         s.apiListener,
 		InsecureAPI: cfg.AllowSelfSignedCerts,
 		TrustFor:    s.clientAPITrust,
+		Console: func(w http.ResponseWriter, r *http.Request) bool {
+			return s.serveDeviceChat(w, r, func() { api.DeviceChatDeadline(w, r) })
+		},
 	})
 	if cfg.APIEnabled {
 		s.net.clientAPI = s.net.pathAPI

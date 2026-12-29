@@ -67,6 +67,10 @@ type ClientAPIOptions struct {
 	// ClientIP, when set, is the client's address for the rate limits and
 	// the address the API gets, in place of TrustProxy's rule.
 	ClientIP func(r *http.Request) string
+	// Console, when set, answers what the console itself has for the apps
+	// (a computer's chat and tickets) and returns true, before the path
+	// list. The client's address is the request's RemoteAddr then.
+	Console func(w http.ResponseWriter, r *http.Request) bool
 	// Now is the clock of the rate limiters. nil means time.Now.
 	Now func() time.Time
 	// WriteStall is how long every 64 KB of an answer may take to reach
@@ -180,9 +184,29 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 			badRequest(w)
 			return
 		}
-		stack.ServeHTTP(w, withoutFragment(r))
+		r = withoutFragment(r)
+		if opts.Console != nil && opts.Console(w, fromClient(r, clientIP)) {
+			return
+		}
+		stack.ServeHTTP(w, r)
 	})
 	return c
+}
+
+// fromClient is the request with the client's address as RemoteAddr and no
+// forwarded one, so that whoever answers it needs no rule of its own for the
+// proxies in front of this port.
+func fromClient(r *http.Request, clientIP func(*http.Request) string) *http.Request {
+	ip := clientIP(r)
+	if ip == "" || ip == httpx.SocketIP(r) && r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("X-Real-IP") == "" {
+		return r
+	}
+	out := r.WithContext(r.Context())
+	out.Header = r.Header.Clone()
+	out.Header.Del("X-Forwarded-For")
+	out.Header.Del("X-Real-IP")
+	out.RemoteAddr = net.JoinHostPort(ip, "0")
+	return out
 }
 
 // withoutFragment is the request with the path and query that come before

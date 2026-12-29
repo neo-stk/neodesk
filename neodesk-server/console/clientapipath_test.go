@@ -1,7 +1,10 @@
 package console
 
 import (
+	"context"
+	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -155,4 +158,115 @@ func TestClientAPIPathWithoutThePort(t *testing.T) {
 	if rec.Code != http.StatusNotFound || len(seen) != 0 {
 		t.Errorf("GET /api/keys answered %d, want 404 without reaching the API", rec.Code)
 	}
+}
+
+// clientAPIAddresses are the API addresses of the console besides the
+// server's API port: /client-api on its own port, as in Docker without a
+// port for it, and the client API port.
+func clientAPIAddresses(t *testing.T, check func(t *testing.T, w *world, addr, prefix string)) {
+	t.Run("client-api", func(t *testing.T) {
+		w, _, _ := computerChatWorld(t, func(c *config.Config) { c.ClientAPIProxy = true })
+		check(t, w, strings.TrimPrefix(w.front.URL, "http://"), ClientAPIPath)
+	})
+	t.Run("port", func(t *testing.T) {
+		w, _, _ := computerChatWorld(t, func(c *config.Config) {
+			c.APIEnabled, c.ClientAPIProxy, c.ClientAPIHost, c.ClientAPITLS = true, true, "127.0.0.1", "false"
+		})
+		if err := w.s.startClientAPI(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		check(t, w, w.s.ClientAPI().Addr(), "")
+	})
+}
+
+// TestComputersCallsOnTheClientAPI: an app whose API address is
+// https://<host>/client-api, or the client API port, gets there what the
+// console answers at its root for a computer: chat, tickets and the
+// questions about a caller. Nothing else of the console is there.
+func TestComputersCallsOnTheClientAPI(t *testing.T) {
+	clientAPIAddresses(t, func(t *testing.T, w *world, addr, prefix string) {
+		status := func(method, url string) int {
+			req, _ := http.NewRequest(method, url, nil)
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res.Body.Close()
+			return res.StatusCode
+		}
+		for _, c := range []struct {
+			method, path string
+			want         int
+		}{
+			{"GET", "/api/tickets/nd", 401},
+			{"GET", "/api/tickets/nd/12", 401},
+			{"GET", "/api/chat/device/files/0123456789abcdef0123456789abcdef", 401},
+			{"GET", "/api/chat/device/helper/picture", 401},
+			{"GET", "/api/nd/device-policy", 401},
+			{"POST", "/api/nd/unattended/caller", 415},
+			{"POST", "/api/nd/shell/caller", 415},
+			{"POST", "/api/nd/session/caller", 415},
+		} {
+			if got := status(c.method, "http://"+addr+prefix+c.path); got != c.want {
+				t.Errorf("%s %s: %d, want %d", c.method, c.path, got, c.want)
+			}
+			if got := status(c.method, w.front.URL+c.path); got != c.want {
+				t.Errorf("%s %s at the console's root: %d, want %d", c.method, c.path, got, c.want)
+			}
+		}
+		for _, path := range []string{"/api/tickets", "/api/tickets/12", "/api/tickets/attachments/7", "/api/tickets/nd/12/delete",
+			"/api/chat/inbox", "/api/chat/files/0123456789abcdef0123456789abcdef", "/api/settings", ClientAPIPath + "/api/tickets/nd"} {
+			if got := status("GET", "http://"+addr+prefix+path); got != http.StatusNotFound {
+				t.Errorf("%s: %d, want 404", path, got)
+			}
+		}
+		admin := w.agent().signIn("admin")
+		for _, path := range []string{"/ws/chat-operator/panel?v=3", "/ws/chat/" + chatDevice + "?token=" + chatDeviceToken} {
+			if _, got := dialChat(t, addr, prefix+path, http.Header{"Cookie": {admin.cookieHeader()}, "Origin": {"http://" + addr}}); got != http.StatusNotFound {
+				t.Errorf("the socket %s: %d, want 404", path, got)
+			}
+		}
+		if _, got := dialChat(t, addr, prefix+"/ws/chat/"+chatDevice+"?v=3", nil); got != http.StatusForbidden {
+			t.Errorf("the chat without a token: %d, want 403", got)
+		}
+	})
+}
+
+// TestTicketsAndChatOnTheClientAPI: a computer opens a ticket with a file
+// there and its chat socket works both ways.
+func TestTicketsAndChatOnTheClientAPI(t *testing.T) {
+	clientAPIAddresses(t, func(t *testing.T, w *world, addr, prefix string) {
+		file := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("log line\n", 200_000)))
+		req, _ := http.NewRequest("POST", "http://"+addr+prefix+"/api/tickets/nd",
+			strings.NewReader(`{"title":"Printer","body":"It stopped","files":[{"name":"log.txt","data_b64":"`+file+`"}]}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+chatDeviceToken)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		var files int
+		if err := w.db.QueryRow(context.Background(), `SELECT COUNT(*) FROM ticket_attachments WHERE filename = 'log.txt' AND size_bytes = 1800000`).Scan(&files); err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode/100 != 2 || files != 1 {
+			t.Errorf("a ticket of %d bytes: %d %s, %d files", len(file), res.StatusCode, body, files)
+		}
+
+		computer, status := dialChat(t, addr, prefix+"/ws/chat/"+chatDevice+"?v=3&token="+chatDeviceToken, nil)
+		if computer == nil {
+			t.Fatalf("the chat socket: %d, want 101", status)
+		}
+		if !waitText(computer, `"type":"welcome"`, `"v":3`) {
+			t.Fatalf("no welcome: %v", computer.Frames())
+		}
+		if err := computer.Text(`{"type":"send","text":"my printer stopped","client_id":"c1"}`); err != nil {
+			t.Fatal(err)
+		}
+		if !waitText(computer, `"client_id":"c1"`) {
+			t.Errorf("the console did not take the message: %v", computer.Frames())
+		}
+	})
 }

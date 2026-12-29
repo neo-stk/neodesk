@@ -6,7 +6,9 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 )
 
 // ClientAPIPath is where the console's own port answers the client API
@@ -36,7 +38,9 @@ func (s *Server) clientAPITrust(r *http.Request) httpx.TrustProxy {
 }
 
 // serveClientAPIPath answers a request under ClientAPIPath as the client
-// API port does, the prefix cut from its path. It also does so when the
+// API port does, the prefix cut from its path. A computer's chat and tickets
+// it answers as the console's own port does without the prefix, with the
+// same address of the client. It also does so when the
 // console doesn't listen on that port (API_ENABLED off, as in Docker). It
 // does nothing and returns false for any other request, and when there is
 // neither that port nor the server's API in this process.
@@ -60,6 +64,32 @@ func (s *Server) serveClientAPIPath(w http.ResponseWriter, r *http.Request) bool
 	clean := *r.URL
 	clean.Path, clean.RawPath, clean.RawQuery, clean.ForceQuery = u.Path, u.RawPath, u.RawQuery, u.ForceQuery
 	inner.URL, inner.RequestURI = &clean, rest
+	if s.serveDeviceChat(w, inner, nil) {
+		return true
+	}
 	s.net.pathAPI.Handler().ServeHTTP(w, inner)
+	return true
+}
+
+// serveDeviceChat answers what the client API's path list doesn't have but
+// the server's API port hands to the console: a computer's chat with its
+// socket, its tickets and its questions about a caller (api.DeviceChatCall,
+// the one list of them). The console's own routes answer, with the device
+// token, body limits, rate limits and origin rule they have on the
+// console's port. before, when set, runs before they do. It returns false
+// for any other request.
+func (s *Server) serveDeviceChat(w http.ResponseWriter, r *http.Request, before func()) bool {
+	chat, taken := api.DeviceChatCall(r)
+	if !chat || limits.WANListed(httpx.RawPath(r)) {
+		return false
+	}
+	if !taken {
+		w.WriteHeader(http.StatusNotFound)
+		return true
+	}
+	if before != nil {
+		before()
+	}
+	s.ServeHTTP(w, r)
 	return true
 }
