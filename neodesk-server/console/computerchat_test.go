@@ -31,7 +31,7 @@ const (
 // database, the API's listener served on a port of its own as computers
 // reach it, and the computer's chat handed from there to the console
 // (api.Server.SetDeviceChat, L526).
-func computerChatWorld(t *testing.T) (*world, *httptest.Server, *api.Server) {
+func computerChatWorld(t *testing.T, configure ...func(*consoleconfig.Config)) (*world, *httptest.Server, *api.Server) {
 	t.Helper()
 	db := storetest.Migrated(t)
 	gdb := storetest.GoServer(t, db)
@@ -39,7 +39,12 @@ func computerChatWorld(t *testing.T) (*world, *httptest.Server, *api.Server) {
 	// The chat files go to a folder of the test, not the source tree
 	files := t.TempDir()
 	w := newWorld(t, setup{db: db, api: apiSrv.InternalHandler(), listener: apiSrv.ListenerHandler(),
-		configure: func(c *consoleconfig.Config) { c.ConsoleDir = files }})
+		configure: func(c *consoleconfig.Config) {
+			c.ConsoleDir = files
+			for _, change := range configure {
+				change(c)
+			}
+		}})
 	ctx := context.Background()
 	for _, q := range []string{
 		`INSERT INTO peers (id) VALUES ('` + chatDevice + `')`,
