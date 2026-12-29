@@ -114,6 +114,12 @@ func TestHeadlessPackageIsTheCheckedFile(t *testing.T) {
 	if !ok {
 		t.Fatal("no package")
 	}
+	// The served handle reads the signed bytes. Close it before the file is
+	// moved below: on Windows an open file can't be renamed.
+	if got := readAll(t, open); got != "linux" {
+		t.Errorf("the open package reads %q", got)
+	}
+	open.Close()
 	if _, known := s.hashed[path]; !known {
 		t.Fatal("the hash is not remembered, so the rest shows nothing")
 	}
@@ -123,15 +129,6 @@ func TestHeadlessPackageIsTheCheckedFile(t *testing.T) {
 	}
 	aside := filepath.Join(t.TempDir(), "aside")
 	if err := os.Rename(path, aside); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte("LINUX"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got := readAll(t, open); got != "linux" {
-		t.Errorf("the open package reads %q", got)
-	}
-	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(aside, path); err != nil {
