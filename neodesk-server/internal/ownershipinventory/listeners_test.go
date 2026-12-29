@@ -92,6 +92,8 @@ func listenerPattern(expr ast.Expr) (string, error) {
 			return companionupdates.GenericPath, nil
 		case "EmbeddedPath":
 			return companionupdates.EmbeddedPath, nil
+		case "HeadlessPath":
+			return companionupdates.HeadlessPath, nil
 		}
 	case *ast.BinaryExpr:
 		if expr.Op == token.ADD {

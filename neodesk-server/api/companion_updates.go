@@ -148,8 +148,16 @@ func (s *Server) updatePolicyOptions(deviceID string) (map[string]string, error)
 	return out, nil
 }
 
-// companionUpdatePrefix is where the update files are, below the API.
-const companionUpdatePrefix = "/api/companion-update/"
+// Where the update files are, below the API: those of the installed
+// Companions and those of NeoDesk Headless.
+const (
+	companionUpdatePrefix = "/api/companion-update/"
+	headlessUpdatePrefix  = "/api/headless-update/"
+)
+
+func isUpdateFile(path string) bool {
+	return strings.HasPrefix(path, companionUpdatePrefix) || strings.HasPrefix(path, headlessUpdatePrefix)
+}
 
 // SetCompanionUpdateFiles names the handler of the update files (the
 // console's), which the API port serves to every caller: a Companion

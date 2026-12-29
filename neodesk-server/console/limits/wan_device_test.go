@@ -179,6 +179,12 @@ func TestClientAPICompanionUpdatesHaveTheirOwnBudget(t *testing.T) {
 	if s := statuses(h, wanCompanionUpdates-150+1, download); indexOf(s, 429) != wanCompanionUpdates-150 {
 		t.Errorf("first 429 of the downloads at %d, want %d", indexOf(s, 429), wanCompanionUpdates-150)
 	}
+	// NeoDesk Headless takes its update from the same budget
+	if s := statuses(h, 1, func() *http.Request {
+		return deviceRequest("GET", "/api/headless-update/desktop-v1.7.3/SHA256SUMS", office, "", "")
+	}); count(s, 429) != 1 {
+		t.Errorf("an update of Headless beside the used-up budget: %v", s)
+	}
 }
 
 // The apps read their device policy, recording rule and resource rules

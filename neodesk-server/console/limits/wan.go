@@ -96,15 +96,19 @@ var wanMethods = map[string][]string{
 	"/api/record": {"POST"},
 }
 
-// companionUpdatePrefix is where the files installed Companions update
-// from are (companionupdates).
-const companionUpdatePrefix = "/api/companion-update/"
+// Where the files installed Companions and NeoDesk Headless update from are
+// (companionupdates).
+const (
+	companionUpdatePrefix = "/api/companion-update/"
+	headlessUpdatePrefix  = "/api/headless-update/"
+)
 
 // wanPatterns are the paths with a parameter that take GET only.
 var wanPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^/api/peer-key/[a-zA-Z0-9_-]{1,32}$`),
-	// the files installed Companions update from (companionupdates)
-	regexp.MustCompile(`^/api/companion-update/(generic|embedded)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$`),
+	// the files installed Companions and NeoDesk Headless update from
+	// (companionupdates)
+	regexp.MustCompile(`^/api/(companion-update/(generic|embedded)|headless-update)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$`),
 }
 
 // wanAssignPath is the app's --assign, with up to a dozen names and a note
@@ -604,7 +608,8 @@ type wanMessage struct {
 //  5. Limiters per minute: 60 per device for a request that names one
 //     (wanDeviceKey) with a ceiling of 6000 per address over all devices,
 //     else 60 per address; per address 180 for the sign-in poll (GET
-//     /api/oidc/auth-query), 3000 for GET of Companion update files
+//     /api/oidc/auth-query), 3000 for GET of update files, the
+//     Companions' and NeoDesk Headless's together
 //     (wanCompanionUpdates, outside the 60), 600 for GET
 //     /api/telemetry/key (also outside the 60), 5 for /api/login and
 //     /api/logout; 20 for POST under /api/audit/, per device where the
@@ -657,7 +662,8 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 	// the 60 of everything else it got 429 after about a minute.
 	isSignInPoll := func(r *http.Request) bool { return httpx.RawPath(r) == wanSignInPollPath }
 	isCompanionUpdate := func(r *http.Request) bool {
-		return r.Method == http.MethodGet && strings.HasPrefix(httpx.RawPath(r), companionUpdatePrefix)
+		p := httpx.RawPath(r)
+		return r.Method == http.MethodGet && (strings.HasPrefix(p, companionUpdatePrefix) || strings.HasPrefix(p, headlessUpdatePrefix))
 	}
 	// Without the server's key an app seals nothing, so its fetch doesn't
 	// compete with what else goes on behind the address

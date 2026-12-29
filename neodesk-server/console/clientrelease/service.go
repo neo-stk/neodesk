@@ -160,6 +160,8 @@ type Service struct {
 	// size and time they had then.
 	hashed   map[string]fileStamp
 	inFlight map[string]*sync.Mutex
+	// headless is what PrepareHeadless made ready.
+	headless *HeadlessRelease
 }
 
 type fileStamp struct {
@@ -894,6 +896,11 @@ func (s *Service) fileLock(path string) *sync.Mutex {
 		s.inFlight[path] = lock
 	}
 	return lock
+}
+
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // checkHash compares a file's SHA-256 with want, once per size and time

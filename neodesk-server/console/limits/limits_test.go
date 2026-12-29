@@ -850,6 +850,13 @@ func TestClientAPIPathList(t *testing.T) {
 		{"GET", "/api/companion-update/generic/../manifest.json", 404},
 		{"GET", "/api/companion-update/generic/.hidden/manifest.json", 404},
 		{"GET", "/api/companion-update/generic/companion-v0.0.15/a/manifest.json", 404},
+		{"GET", "/api/headless-update/latest/neodesk-desktop-releases.json", 200},
+		{"GET", "/api/headless-update/desktop-v1.7.3/neodesk-headless-1.7.3-linux-x86_64.tar.gz", 200},
+		{"POST", "/api/headless-update/latest/neodesk-desktop-releases.json", 405},
+		{"GET", "/api/headless-update/../peers", 404},
+		{"GET", "/api/headless-update/desktop-v1.7.3/..%2f..%2fetc", 404},
+		{"GET", "/api/headless-update/desktop-v1.7.3/.download-1", 404},
+		{"GET", "/api/headless-update/desktop-v1.7.3/a/SHA256SUMS", 404},
 		{"HEAD", "/api/peers", 405},
 		{"DELETE", "/api/ab", 200},
 	}

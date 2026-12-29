@@ -8,12 +8,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/clientrelease"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 )
 
 // LatestAlias is the tag of the newest generic release in the address of
-// its files (/api/companion-update/generic/latest/manifest.json).
+// its files (/api/companion-update/generic/latest/manifest.json), and of the
+// list of releases for NeoDesk Headless.
 const LatestAlias = "latest"
+
+// HeadlessListFile is the list of releases NeoDesk Headless looks at first.
+const HeadlessListFile = "neodesk-desktop-releases.json"
 
 // The files of an update every kind has besides its packages.
 const (
@@ -45,25 +50,16 @@ func (s *Service) ServeGeneric(w http.ResponseWriter, r *http.Request, tag, name
 		http.NotFound(w, r)
 		return
 	}
-	tag = signed.Tag
-	switch name {
-	case manifestName:
-		serveBytes(w, r, name, "application/json", signed.Manifest)
-		return
-	case signatureName:
-		serveBytes(w, r, name, "text/plain; charset=utf-8", signed.Signature)
-		return
-	}
-	if !listed(signed.Manifest, name) {
-		http.NotFound(w, r)
-		return
-	}
-	path := releases.ResolveAsset(tag, name)
-	if path == "" {
-		http.NotFound(w, r)
-		return
-	}
-	serveFile(w, r, name, path)
+	updateFiles{
+		texts: signedManifest(signed.Manifest, signed.Signature),
+		pkg: func(name string) (string, bool) {
+			if !listed(signed.Manifest, name) {
+				return "", false
+			}
+			path := releases.ResolveAsset(signed.Tag, name)
+			return path, path != ""
+		},
+	}.serve(w, r, name)
 }
 
 // ServeEmbedded answers GET /api/companion-update/embedded/{bundle}/{name}
@@ -88,20 +84,89 @@ func (s *Service) ServeEmbedded(w http.ResponseWriter, r *http.Request, bundle, 
 		http.NotFound(w, r)
 		return
 	}
-	switch name {
-	case manifestName:
-		serveBytes(w, r, name, "application/json", release.Manifest)
-		return
-	case signatureName:
-		serveBytes(w, r, name, "text/plain; charset=utf-8", release.Signature)
-		return
+	updateFiles{
+		texts: signedManifest(release.Manifest, release.Signature),
+		pkg:   func(name string) (string, bool) { path, ok := release.Files[name]; return path, ok },
+	}.serve(w, r, name)
+}
+
+// ServeHeadless answers GET /api/headless-update/{tag}/{name} for NeoDesk
+// Headless on a computer that can't reach GitHub, from the release the
+// server made ready (clientrelease.PrepareHeadless): under its tag the
+// signed list of the release's files, its signature, the manifest of NeoDesk
+// Headless and the packages that one lists, and under LatestAlias only the
+// list of releases, which names this one. Everything else is 404. No request
+// makes the server fetch or read anything else. The device checks what it
+// gets against the release key compiled into it.
+func (s *Service) ServeHeadless(w http.ResponseWriter, r *http.Request, tag, name string) {
+	var release *clientrelease.HeadlessRelease
+	if s.opts.Headless != nil {
+		release = s.opts.Headless()
 	}
-	path, ok := release.Files[name]
-	if !ok {
+	switch {
+	case release == nil:
 		http.NotFound(w, r)
+	case tag == LatestAlias:
+		updateFiles{texts: map[string]updateText{HeadlessListFile: {jsonType, headlessList(release)}}}.serve(w, r, name)
+	case tag == release.Tag:
+		updateFiles{
+			texts: map[string]updateText{
+				clientrelease.SumsFile:             {plainType, release.Sums},
+				clientrelease.SignatureFile:        {plainType, release.Signature},
+				clientrelease.HeadlessManifestFile: {jsonType, release.Manifest},
+			},
+			pkg: release.Package,
+		}.serve(w, r, name)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// headlessList is the list of releases as the updater reads GitHub's. The
+// file GitHub has isn't signed, so this one is made from the release that was
+// checked and names no other.
+func headlessList(release *clientrelease.HeadlessRelease) []byte {
+	list, _ := json.Marshal([]map[string]any{{
+		"tag_name": release.Tag, "draft": false, "prerelease": strings.Contains(release.Version, "-"),
+	}})
+	return list
+}
+
+// updateFiles are the files of one update: the texts by name, held in
+// memory, and the packages, by the path of the one a name stands for. Every
+// kind of update is served from here, and a name that is neither is 404.
+type updateFiles struct {
+	texts map[string]updateText
+	pkg   func(name string) (path string, ok bool)
+}
+
+type updateText struct {
+	contentType string
+	body        []byte
+}
+
+const (
+	jsonType  = "application/json"
+	plainType = "text/plain; charset=utf-8"
+)
+
+// signedManifest are the texts of a Companion's update.
+func signedManifest(manifest, signature []byte) map[string]updateText {
+	return map[string]updateText{manifestName: {jsonType, manifest}, signatureName: {plainType, signature}}
+}
+
+func (f updateFiles) serve(w http.ResponseWriter, r *http.Request, name string) {
+	if text, ok := f.texts[name]; ok {
+		serveBytes(w, r, name, text.contentType, text.body)
 		return
 	}
-	serveFile(w, r, name, path)
+	if f.pkg != nil {
+		if path, ok := f.pkg(name); ok {
+			serveFile(w, r, name, path)
+			return
+		}
+	}
+	http.NotFound(w, r)
 }
 
 // listed reports whether a signed Companion manifest lists a package of
@@ -145,9 +210,9 @@ func serveFile(w http.ResponseWriter, r *http.Request, name, path string) {
 	http.ServeContent(w, r, name, info.ModTime(), f)
 }
 
-// Handler serves the update files at their addresses below PathPrefix,
-// for a listener that has no route table of its own for them (the
-// server's API port, api.Server.SetCompanionUpdateFiles).
+// Handler serves the update files at their addresses below PathPrefix and
+// HeadlessPath, for a listener that has no route table of its own for them
+// (the server's API port, api.Server.SetCompanionUpdateFiles).
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+GenericPath+"{tag}/{name}", func(w http.ResponseWriter, r *http.Request) {
@@ -155,6 +220,9 @@ func (s *Service) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET "+EmbeddedPath+"{bundle}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		s.ServeEmbedded(w, r, r.PathValue("bundle"), r.PathValue("name"))
+	})
+	mux.HandleFunc("GET "+HeadlessPath+"{tag}/{name}", func(w http.ResponseWriter, r *http.Request) {
+		s.ServeHeadless(w, r, r.PathValue("tag"), r.PathValue("name"))
 	})
 	return mux
 }
