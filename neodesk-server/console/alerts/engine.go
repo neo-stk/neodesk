@@ -5,10 +5,12 @@
 // A rule (a row of alert_rules) has a condition type, an operator and a
 // value:
 //
-//	cpu_usage         the CPU load a device reports with its telemetry
-//	memory_usage      used memory in percent, from the same report
-//	disk_usage        the fullest disk in percent, from an inventory
-//	idle_duration     seconds without input, from an activity report
+//	cpu_usage         the CPU load of a device, from its heartbeats
+//	memory_usage      used memory in percent, from the same reading
+//	disk_usage        the fullest disk in percent, from a heartbeat that
+//	                  has it or an inventory
+//	idle_duration     seconds without input, from a heartbeat that has
+//	                  them or an activity report
 //	offline_duration  seconds since a device was last seen, from the sweep
 //	date_field_within a date field of the device, once a day (datefield.go)
 //	custom            never checked: it has nothing to compare
@@ -32,7 +34,8 @@
 // still offline when the window and its grace time are over raises its
 // alert with the next sweep, once.
 //
-// Nothing in the package runs on its own. The routes call EvaluateRules
+// Nothing in the package runs on its own. The API server's heartbeats come
+// in through EvaluateUsage (usage.go), the routes call EvaluateRules
 // and EvaluateTelemetry (usually through EvaluateInBackground), and the
 // console's job registry calls Sweep once a minute when it is told to, and
 // RunDateFields checks the date field rules once a day.

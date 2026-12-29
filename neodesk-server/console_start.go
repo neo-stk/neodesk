@@ -164,6 +164,11 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	apiSrv.SetDevicePasswordEvents(func(e api.DevicePasswordEvent) {
 		srv.DevicePasswordEvent(e.Actor, e.DeviceID, e.Action, e.Details, e.IP)
 	})
+	// The alert rules on CPU, memory, disk and idle time watch what the
+	// heartbeats report (#1491)
+	if engine := srv.Deps().Alerts; engine != nil {
+		apiSrv.SetUsageReports(usageToAlerts(engine))
+	}
 	// An isolated device keeps reaching the server at the endpoints
 	// devices are configured with
 	if info := srv.Deps().ServerInfo; info != nil {
@@ -268,6 +273,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetConsoleSignIn(nil)
 		apiSrv.SetRelayEnded(nil)
 		apiSrv.SetDevicePasswordEvents(nil)
+		apiSrv.SetUsageReports(nil)
 		apiSrv.SetResponseAudit(nil)
 		apiSrv.SetResponseEndAudit(nil)
 		apiSrv.SetResponseEndpoints(nil)
@@ -491,4 +497,15 @@ func responseEndpointsOf(ep serverinfo.ResolvedEndpoints) (api.ResponseEndpoints
 	hostByAdmin := byAdmin(ep.Sources.Host)
 	apiByAdmin := byAdmin(ep.Sources.API) || (ep.Sources.API == serverinfo.SourceDerived && hostByAdmin)
 	return api.ResponseEndpoints{API: ep.API, IDServer: ep.Host, Relay: ep.Relay, SetByAdmin: hostByAdmin, APISetByAdmin: apiByAdmin}, true
+}
+
+// usageToAlerts hands the usage of a heartbeat to the alert rules, beside
+// the device's request.
+func usageToAlerts(engine *alerts.Engine) func(api.UsageReport) {
+	return func(u api.UsageReport) {
+		engine.EvaluateInBackground(func(ctx context.Context) error {
+			return engine.EvaluateUsage(ctx, u.DeviceID, alerts.Usage{CPU: u.CPU, Memory: u.Memory,
+				FullestDisk: u.FullestDisk, IdleSeconds: u.IdleSeconds})
+		})
+	}
 }

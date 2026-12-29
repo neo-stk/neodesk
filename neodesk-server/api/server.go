@@ -243,6 +243,8 @@ type Server struct {
 	// devicePasswords are the hook and scheduler of device passwords set
 	// from the console (device_passwords.go)
 	devicePasswords devicePasswordState
+	// usageReports gets the usage of heartbeats (telemetry_handlers.go)
+	usageReports atomic.Pointer[func(UsageReport)]
 	// callerUses are the relay sessions whose quick support or unattended
 	// caller the server vouched for (support_caller.go,
 	// unattended_caller.go), once each, whichever route asks

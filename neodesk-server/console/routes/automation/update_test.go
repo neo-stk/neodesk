@@ -103,3 +103,34 @@ func TestCooldownZeroIsTheDefault(t *testing.T) {
 		}
 	})
 }
+
+// Turning a rule off, and deleting it, forgets for which devices its
+// condition held, so it checks each device anew when it is on again. A
+// change that keeps it on, as the rule sheet sends for a new name, doesn't.
+func TestTurningARuleOffForgetsWhereItHeld(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		seedOne(t, db)
+		w := replay.NewWorld(t, db, nil)
+		w.Exec("INSERT INTO alert_over (rule_id, device_id, condition, since_ms) VALUES (1, 'D1', 'c', 1), (2, 'D1', 'c', 1)", nil)
+		left := func(want string) {
+			t.Helper()
+			if got := w.Rows("SELECT rule_id FROM alert_over ORDER BY rule_id", nil); got != want {
+				t.Errorf("left %s, want %s", got, want)
+			}
+		}
+		for _, step := range []struct{ method, path, body, want string }{
+			{"PATCH", "/api/automation/rules/1", `{"name":"Other","enabled":true}`, `[{"rule_id":1},{"rule_id":2}]`},
+			{"PATCH", "/api/automation/rules/1", `{"enabled":false}`, `[{"rule_id":2}]`},
+			{"DELETE", "/api/automation/rules/2", ``, `[]`},
+		} {
+			req := replay.Request{Role: "admin", Method: step.method, Path: step.path}
+			if step.body != "" {
+				req.Body = replay.Text(step.body)
+			}
+			if got := w.Do(req); got.Status != 200 {
+				t.Fatalf("%s %s: %d %s", step.method, step.path, got.Status, got.Body)
+			}
+			left(step.want)
+		}
+	})
+}

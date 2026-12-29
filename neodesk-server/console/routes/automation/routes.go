@@ -435,6 +435,9 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 		changes = append(changes, change{"enabled", flag(h.db, !turnedOff(jsbind.Of(body.Get("enabled"))))})
 	}
 	err = updateRule(r.Context(), h.db, rule.number("id"), changes)
+	if err == nil && body.Has("enabled") && turnedOff(jsbind.Of(body.Get("enabled"))) {
+		err = alerts.ForgetStretches(r.Context(), h.db, int64(rule.number("id").ToNumber()))
+	}
 	if err == nil {
 		err = date.store(r.Context(), h)
 	}
