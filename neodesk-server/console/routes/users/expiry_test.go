@@ -295,6 +295,43 @@ func TestSessionEndsOnTheEndDateWhileTheMailServerHangs(t *testing.T) {
 	}
 }
 
+// An open console session is over when the account's end date passes, before
+// the job disables the account. Other sessions go on, and a request whose
+// account can't be read ends nothing.
+func TestOpenSessionEndsWithTheEndDate(t *testing.T) {
+	w := routetest.New(t, routetest.Options{})
+	viewer, operator := w.As("viewer"), w.As("operator")
+	const open = "/api/auth/totp/status"
+	life := lifecycle.New(w.DB, nil)
+	end := func(at time.Time) {
+		t.Helper()
+		if err := life.SetExpiry(context.Background(), routetest.RoleIDs["viewer"], at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	end(time.Now().Add(time.Hour))
+	expect(t, "before the end date", viewer.Do("GET", open, ""), 200, "")
+
+	end(time.Now().Add(-time.Second))
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := w.DB.Exec(context.Background(), `ALTER TABLE account_lifecycle RENAME COLUMN `+from+` TO `+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("expires_ms", "away")
+	expect(t, "while the end date can't be read", viewer.Do("GET", open, ""), 500, "")
+	rename("away", "expires_ms")
+
+	expect(t, "after the end date", viewer.Do("GET", open, ""), 401, "")
+	expect(t, "another account", operator.Do("GET", open, ""), 200, "")
+	if disabled(t, w, routetest.RoleIDs["viewer"]) {
+		t.Error("the job ran, so this shows nothing")
+	}
+	end(time.Now().Add(time.Hour))
+	expect(t, "with a new end date", viewer.Do("GET", open, ""), 401, "")
+}
+
 // The last Super admin that can sign in is never deleted, disabled,
 // demoted or given an end date, and the job never disables it: a disabled
 // Super admin does not count.
@@ -325,8 +362,12 @@ func lastSuperAdmin(t *testing.T, w *routetest.World) {
 	if disabled(t, w, 2) {
 		t.Error("the job disabled the last Super admin")
 	}
+	// So does its open session, until another can sign in again
+	super := w.As("super_admin")
+	expect(t, "the last Super admin's session", super.Do("GET", "/api/auth/totp/status", ""), 200, "")
 	// With the other enabled again, both can be changed
 	setColumn(t, w, routetest.RoleIDs["admin"], "disabled", w.DB.Pick("0", "false"))
+	expect(t, "its session beside another Super admin", super.Do("GET", "/api/auth/totp/status", ""), 401, "")
 	if err := users.Sweep(context.Background(), w.Server.Deps(), time.Now()); err != nil {
 		t.Fatal(err)
 	}

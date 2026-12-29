@@ -45,6 +45,7 @@ func (h *handlers) now() time.Time { return h.life.Now() }
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
 	h := newHandlers(d)
+	d.Sessions.EndAccountsWhen(h.accountOver)
 	r := d.Router
 	r.Get("/api/users", h.list, d.RequireAuth, d.RequirePermission("user.view"))
 	// Several accounts at once (bulk.go), and the import from a CSV file

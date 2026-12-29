@@ -2,10 +2,12 @@ package users
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -50,6 +52,22 @@ func activeSuperAdminIDs(ctx context.Context, db *store.DB, now time.Time) (map[
 		out[id] = true
 	}
 	return out, rows.Err()
+}
+
+// accountOver reports whether an account's open sessions end: its end date
+// has passed, also before the job disables it (Sweep). The last Super admin
+// that can sign in keeps them, as the job leaves that account enabled.
+func (h *handlers) accountOver(ctx context.Context, id int64) (bool, error) {
+	now := h.now()
+	if expired, err := lifecycle.Expired(ctx, h.d.Store, id, now); err != nil || !expired {
+		return false, err
+	}
+	var role sql.NullString
+	if err := h.d.Store.QueryRow(ctx, `SELECT role FROM users WHERE id = ?`, id).Scan(&role); err != nil {
+		return false, fmt.Errorf("role of the account %d: %w", id, err)
+	}
+	last, err := isLastSuperAdmin(ctx, h.d.Store, id, role.String, now)
+	return !last, err
 }
 
 // isLastSuperAdmin reports whether the account has a super admin role and
