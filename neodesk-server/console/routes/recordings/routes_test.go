@@ -556,6 +556,10 @@ func TestOnlyItsComputerGoesOnWithARecording(t *testing.T) {
 	if now := list(); !strings.Contains(now, `"state":"recording"`) || !strings.Contains(now, `"ended_at":null`) || !strings.Contains(now, `"size_bytes":8`) || !strings.Contains(now, started) {
 		t.Errorf("the list: %s, want it as before the end, %s", now, started)
 	}
+	// Cut differently, it hears where to go on
+	if status, body := clientPost(t, w, "tok-pc1", "type=part&file="+file+"&offset=4&length=2", []byte("mo")); status != 409 || !strings.Contains(body, `"code":"recording_piece_order","size_bytes":8`) {
+		t.Errorf("a piece cut differently: %d %s", status, body)
+	}
 	if rows := audit(w, "recording_started"); len(rows) != 2 || !strings.Contains(rows[0]+rows[1], "goes on") {
 		t.Errorf("audit entries: %v", rows)
 	}

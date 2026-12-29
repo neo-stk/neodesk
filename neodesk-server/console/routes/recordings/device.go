@@ -69,6 +69,9 @@ type deviceAnswer struct {
 type clientError struct {
 	Error string `json:"error"`
 	Code  string `json:"code,omitempty"`
+	// Size is how much of the file the server has, with
+	// recording_piece_order: the app goes on from there.
+	Size *int64 `json:"size_bytes,omitempty"`
 }
 
 // clientFile is a file name the app may upload under: a base name of
@@ -234,6 +237,13 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		if q.Get("type") == "part" {
 			now, err := h.rec.AddPiece(ctx, rec, offset, data, 0)
+			if errors.Is(err, recordings.ErrPieceOrder) {
+				if now, err = h.rec.Get(ctx, rec.ID); err == nil {
+					ref := recordings.ErrPieceOrder
+					httpx.WriteJSON(w, r, ref.Status, clientError{Error: ref.English, Code: ref.Code, Size: &now.Size})
+					return
+				}
+			}
 			if err != nil {
 				h.clientRefuse(w, r, err)
 				return

@@ -556,12 +556,12 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 	if err != nil {
 		return nil, err
 	}
-	var have int64
-	err = s.db.QueryRow(ctx, `SELECT length FROM recording_pieces WHERE recording_id = ? AND pos = ?`, r.ID, pos).Scan(&have)
-	if err == nil && have == int64(len(data)) {
+	if stored, err := s.hasPiece(ctx, r.ID, pos, len(data)); err != nil {
+		return nil, err
+	} else if stored {
 		return cur, nil
 	}
-	if cur.State != StateRecording && !(s.takesMore(cur) && pos == cur.plain) {
+	if cur.State != StateRecording && !s.takesMore(cur) {
 		return nil, ErrEnded
 	}
 	if pos != cur.plain {
@@ -615,13 +615,32 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 			r.ID, pos, len(data), len(sealed), mediaMS)
 		return err
 	})
-	if err != nil {
-		if IsRefusal(err) != nil {
+	if errors.Is(err, ErrPieceOrder) {
+		// Another server on this database may have stored the same piece since
+		if stored, err := s.hasPiece(ctx, r.ID, pos, len(data)); err != nil {
 			return nil, err
+		} else if stored {
+			return s.Get(ctx, r.ID)
 		}
+		return nil, ErrPieceOrder
+	}
+	if err != nil {
 		return nil, fmt.Errorf("recordings: add piece: %w", err)
 	}
 	return s.Get(ctx, r.ID)
+}
+
+// hasPiece reports whether the recording has a piece of this length at pos.
+func (s *Service) hasPiece(ctx context.Context, id string, pos int64, length int) (bool, error) {
+	var have int64
+	err := s.db.QueryRow(ctx, `SELECT length FROM recording_pieces WHERE recording_id = ? AND pos = ?`, id, pos).Scan(&have)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("recordings: read a piece: %w", err)
+	}
+	return have == int64(length), nil
 }
 
 // SetHead replaces the first `replaces` bytes of the recording with

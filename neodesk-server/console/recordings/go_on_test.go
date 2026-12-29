@@ -108,7 +108,6 @@ func TestOtherEndsOfARecordingStay(t *testing.T) {
 		closed := broken("client", "900100003")
 		ok(s.SetHead(ctx, closed, []byte("WEBM"), 4))
 		tries["closed with its head"] = try{closed, 4, "more"}
-		tries["from another place"] = try{broken("client", "900100004"), 2, "more"}
 		tries["a sign of life without a session"] = try{broken("client", "900100005"), 4, ""}
 		tries["of the browser viewer"] = try{broken("browser", "900100006"), 4, "more"}
 		app := start("client", "900100007")
@@ -128,11 +127,44 @@ func TestOtherEndsOfARecordingStay(t *testing.T) {
 				t.Errorf("%s: %+v, was %+v, %v", name, now, before, err)
 			}
 		}
+		// From another place it only hears where to go on
+		if _, err := s.AddPiece(ctx, broken("client", "900100004"), 2, []byte("more"), 0); !errors.Is(err, ErrPieceOrder) {
+			t.Errorf("from another place: %v", err)
+		}
 		if _, err := s.AddPiece(ctx, gone, 4, []byte("more"), 0); !errors.Is(err, ErrNotFound) {
 			t.Errorf("deleted by an administrator: %v", err)
 		}
 		if got, err := s.AddPiece(ctx, broken("client", "in-session"), 4, nil, 0); err != nil || got.State != StateRecording || got.EndedMS != nil {
 			t.Errorf("a sign of life in a session: %+v %v", got, err)
+		}
+	})
+}
+
+// TestAPieceTwoServersGetAtOnceIsStoredOnce: a piece sent again reaches another
+// server on the same database while the first still stores it. Both say done.
+func TestAPieceTwoServersGetAtOnceIsStoredOnce(t *testing.T) {
+	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+		ctx := context.Background()
+		other := New(s.db, Options{KeyPath: s.keyPath, DefaultFolder: s.defaultFolder, Now: c.now})
+		r := begin(t, s, Start{DeviceID: "900100001", Kind: KindClient, Source: "client", Format: "webm"})
+		// The disk is asked between the look at the size and the entry
+		c.add(diskRoomFor)
+		between, disk := "same", s.disk
+		s.disk = func(dir string) (int64, int64, error) {
+			if between != "" {
+				piece := between
+				between = ""
+				if _, err := other.AddPiece(ctx, r, 0, []byte(piece), 0); err != nil {
+					t.Errorf("the other server: %v", err)
+				}
+			}
+			return disk(dir)
+		}
+		if got, err := s.AddPiece(ctx, r, 0, []byte("same"), 0); err != nil || got.Size != 4 {
+			t.Errorf("the same piece: %+v %v", got, err)
+		}
+		if got := string(readAll(t, s, r.ID)); got != "same" {
+			t.Errorf("the file: %q", got)
 		}
 	})
 }
