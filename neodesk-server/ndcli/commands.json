@@ -8739,6 +8739,7 @@
    "name": "settings client-sessions-set",
    "summary": "Set how long client sign-ins last.",
    "route": "PUT /api/settings/client-sessions",
+   "merge": "data",
    "flags": [
     {
      "name": "expiry-days",
@@ -8792,6 +8793,7 @@
    "name": "settings connection-mode-set",
    "summary": "Set how clients connect (may need a restart).",
    "route": "PUT /api/settings/connection-mode",
+   "merge": "data",
    "flags": [
     {
      "name": "mode",
