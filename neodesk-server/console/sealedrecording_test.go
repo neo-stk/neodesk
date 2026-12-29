@@ -267,9 +267,9 @@ func TestSealedRecordingArrivesWhole(t *testing.T) {
 	})
 }
 
-// TestAComputerThatSealsIsAskedForIt: after its first sealed upload a computer's
-// token alone adds nothing to its recordings, on any port, and the activity log
-// says so once.
+// TestAComputerThatSealsIsAskedForIt: after its first sealed upload only
+// sealed ones add to a computer's recordings, on every port, and the activity log
+// says once that others were refused.
 func TestAComputerThatSealsIsAskedForIt(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
 		w := newSealedWorld(t, sdb)

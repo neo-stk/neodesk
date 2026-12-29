@@ -21,9 +21,8 @@ const (
 
 // noteSealedRecordings notes from a sealed heartbeat whether the device's app
 // seals its recordings. An app that no longer does, because an older one was
-// installed, ends what TakesRecordingUpload asks of the device. The heartbeats
-// count upwards, so one from before the app sealed comes too late for that: it
-// has to follow one with the capability.
+// installed, ends what TakesRecordingUpload asks of the device. That takes a
+// heartbeat without the capability after one that had it.
 func (s *Server) noteSealedRecordings(deviceID string, capabilities []string) {
 	key := recordingSealConfigPrefix + deviceID
 	noted, err := s.db.GetConfig(key)
@@ -46,9 +45,8 @@ func (s *Server) noteSealedRecordings(deviceID string, capabilities []string) {
 }
 
 // TakesRecordingUpload reports whether r, an upload with the token of the
-// device, may add to its recordings. The token is readable on the way, so once
-// the device has sealed an upload with its key, one that it didn't seal is
-// refused. That ends with its app (noteSealedRecordings), with a new key
+// device, may add to its recordings. Once the device has sealed an upload, only
+// sealed ones count as its own. That ends with its app (noteSealedRecordings), with a new key
 // (resetSecureDeviceState) and while this server can't open anything sealed.
 func (s *Server) TakesRecordingUpload(r *http.Request, deviceID string) (bool, error) {
 	if sealedBy(r, deviceID) || !s.SealsRuleReads() {
