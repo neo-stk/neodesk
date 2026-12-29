@@ -121362,6 +121362,10 @@
       ],
       "description": "Whether anyone gets in without someone at the device, as its sealed heartbeat answer tells NeoDesk Desktop: off closes Desktop's permanent password, none leaves the device's own settings (NeoDesk Headless is always none), empty when it can't be read now"
      },
+     "waits_for_administrator": {
+      "type": "boolean",
+      "description": "NeoDesk Companion was installed by an invite, and no administrator of the computer has allowed this server there yet: until then the computer applies none of this policy and asks someone at it. Left out when it does not wait"
+     },
      "unattended_enabled": {
       "type": "boolean",
       "description": "Connections without someone at the device accepting them are allowed"
@@ -132880,6 +132884,10 @@
       "type": "string",
       "format": "date-time",
       "description": "When the server last handed the device the password with its heartbeat"
+     },
+     "waits_for_administrator": {
+      "type": "boolean",
+      "description": "NeoDesk Companion was installed by an invite, and no administrator of the computer has allowed this server there yet: until then the computer gets no password. Left out when it does not wait"
      },
      "client": {
       "type": "string",

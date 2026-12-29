@@ -73,6 +73,8 @@
 		Array.isArray(identity.capabilities) ? identity.capabilities.map(text).filter(Boolean).join(', ') : ''
 	);
 	const fleetTasks = $derived.by(() => {
+		// Unattended access below says it, with what helps
+		if (identity.waits_for_administrator === true) return '';
 		const restriction = fleetRestrictionOf(device);
 		if (restriction) return restriction;
 		if (identity.fleet_admin === false) return t('fleet.task_type_script');

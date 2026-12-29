@@ -3146,6 +3146,9 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		access = ""
 	}
+	// The computer applies none of this until an administrator there allowed
+	// this server
+	waits := s.verifiedIdentity(id).WaitsForAdministrator
 	policy, err := s.db.GetAccessPolicy(id)
 	if err != nil && !db.IsNoRows(err) {
 		log.Printf("[API] access policy of %s: %v", id, err)
@@ -3154,7 +3157,7 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		// No policy = defaults (all disabled)
-		writeJSON(w, http.StatusOK, map[string]any{
+		out := map[string]any{
 			"peer_id":             id,
 			"org_id":              orgID,
 			"org_mode":            orgMode,
@@ -3170,7 +3173,11 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 			"allowed_operators":   "",
 			"updated_at":          nil,
 			"updated_by":          "",
-		})
+		}
+		if waits {
+			out["waits_for_administrator"] = true
+		}
+		writeJSON(w, http.StatusOK, out)
 		return
 	}
 
@@ -3180,7 +3187,8 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 		OrgMode          *string  `json:"org_mode"`
 		OrgOperators     []string `json:"org_operators"`
 		UnattendedAccess string   `json:"unattended_access"`
-	}{policy, orgID, orgMode, orgOperators, access})
+		Waits            bool     `json:"waits_for_administrator,omitempty"`
+	}{policy, orgID, orgMode, orgOperators, access, waits})
 }
 
 func (s *Server) handleSaveAccessPolicy(w http.ResponseWriter, r *http.Request) {

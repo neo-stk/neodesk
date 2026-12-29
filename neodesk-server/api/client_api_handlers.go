@@ -74,6 +74,8 @@ type clientHeartbeatRequest struct {
 	Telemetry         json.RawMessage `json:"telemetry"`
 	TelemetryEnvelope json.RawMessage `json:"telemetry_envelope"`
 	NeoDeskEnvelope   json.RawMessage `json:"neodesk_envelope"`
+	// WaitsForAdministrator: see verifiedDeviceIdentity
+	WaitsForAdministrator bool `json:"waits_for_administrator"`
 	// Ver is the app's version number. Every stock RustDesk heartbeat
 	// carries it; a NeoDesk app on a plain-http API address leaves it out
 	// of the heartbeats it sends without an envelope (noteStockClient).

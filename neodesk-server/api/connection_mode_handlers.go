@@ -32,6 +32,10 @@ type verifiedDeviceIdentity struct {
 	Schema       int      `json:"schema"`
 	Companion    *bool    `json:"companion,omitempty"`
 	FleetAdmin   *bool    `json:"fleet_admin,omitempty"`
+	// WaitsForAdministrator: a managed Companion that takes no unattended
+	// access, password or task until an administrator of the computer allows
+	// this server there. It reports companion false as long
+	WaitsForAdministrator bool `json:"waits_for_administrator,omitempty"`
 	// ShellUser and ShellRoot of a device without a desktop (A283)
 	ShellUser string `json:"shell_user,omitempty"`
 	ShellRoot bool   `json:"shell_root,omitempty"`
@@ -198,6 +202,8 @@ func (s *Server) rememberVerifiedIdentity(device *db.Peer, body clientHeartbeatR
 		Schema:       body.TelemetrySchema,
 		Companion:    body.Companion,
 		FleetAdmin:   body.FleetAdmin,
+
+		WaitsForAdministrator: body.WaitsForAdministrator,
 	}
 	if body.ProductSKU == headlessSKU {
 		identity.ShellUser, identity.ShellRoot = shellUserOf(body.ShellUser), body.ShellRoot

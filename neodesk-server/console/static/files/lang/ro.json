@@ -4688,7 +4688,8 @@
     "unban_title": "Deblocarea dispozitivului",
     "unblock_not_blocked": "Acest computer nu este blocat pe acest server.",
     "username": "Nume de utilizator",
-    "filter_outdated": "Headless învechit"
+    "filter_outdated": "Headless învechit",
+    "waits_for_administrator": "Acest calculator așteaptă acordul unui administrator. Până atunci nu acceptă de aici acces nesupravegheat, parolă sau sarcini. Pentru a-l da, deschide NeoDesk Companion pe acel calculator și alege Permite."
   },
   "devices_add": {
     "invite_note": "Adăugați un computer creează un link de invitație și listează invitațiile încă deschise.",

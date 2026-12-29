@@ -4664,7 +4664,8 @@
     "unban_title": "Bỏ cấm thiết bị",
     "unblock_not_blocked": "Máy tính này không bị chặn trên máy chủ này.",
     "username": "Tên người dùng",
-    "filter_outdated": "Headless lỗi thời"
+    "filter_outdated": "Headless lỗi thời",
+    "waits_for_administrator": "Máy tính này đang chờ quản trị viên đồng ý. Cho đến lúc đó, máy không nhận truy cập không giám sát, mật khẩu hay tác vụ từ đây. Để đồng ý, hãy mở NeoDesk Companion trên máy tính đó và chọn Cho phép."
   },
   "devices_add": {
     "invite_note": "Thêm máy tính tạo liên kết mời và liệt kê các lời mời còn mở.",

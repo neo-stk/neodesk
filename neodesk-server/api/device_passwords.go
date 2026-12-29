@@ -164,6 +164,9 @@ type devicePasswordStatus struct {
 	// Client is capable, needs_update (a NeoDesk too old to take it) or
 	// stock (a RustDesk client, which can't)
 	Client string `json:"client"`
+	// WaitsForAdministrator: the computer gets the password once an
+	// administrator there allowed this server
+	WaitsForAdministrator bool `json:"waits_for_administrator,omitempty"`
 	// Policy is the device's effective policy, nil for none
 	Policy *devicePasswordPolicyWire `json:"policy"`
 }
@@ -233,7 +236,8 @@ func (s *Server) noteStockClient(p *db.Peer, body clientHeartbeatRequest) {
 }
 
 func (s *Server) devicePasswordStatusOf(deviceID string, row *db.DevicePassword) devicePasswordStatus {
-	st := devicePasswordStatus{Available: s.deviceVault != nil, Client: s.devicePasswordClient(deviceID)}
+	st := devicePasswordStatus{Available: s.deviceVault != nil, Client: s.devicePasswordClient(deviceID),
+		WaitsForAdministrator: s.verifiedIdentity(deviceID).WaitsForAdministrator}
 	if policy, err := s.effectiveDevicePasswordPolicy(deviceID); err == nil {
 		st.Policy = policyWire(policy)
 	}
@@ -867,6 +871,11 @@ func (s *Server) devicePasswordPush(deviceID string) map[string]any {
 		return nil
 	}
 	if row == nil || row.State != db.DevicePasswordPending {
+		return nil
+	}
+	// The computer would refuse it for good, so it stays here until an
+	// administrator there allowed this server
+	if row.Op == db.DevicePasswordOpSet && s.verifiedIdentity(deviceID).WaitsForAdministrator {
 		return nil
 	}
 	peer, err := s.db.GetPeer(deviceID)

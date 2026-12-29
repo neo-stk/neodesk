@@ -4658,7 +4658,8 @@
     "unban_title": "デバイスの禁止を解除する",
     "unblock_not_blocked": "このコンピューターはこのサーバーでブロックされていません。",
     "username": "ユーザー名",
-    "filter_outdated": "Headless が古い"
+    "filter_outdated": "Headless が古い",
+    "waits_for_administrator": "このコンピューターは管理者の許可を待っています。それまでは、ここからの無人アクセス、パスワード、タスクを受け付けません。許可するには、そのコンピューターで NeoDesk Companion を開き、「許可」を選びます。"
   },
   "devices_add": {
     "invite_note": "「コンピューターを追加」で招待リンクを作成し、未使用の招待を一覧表示します。",

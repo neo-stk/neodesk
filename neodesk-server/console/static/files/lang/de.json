@@ -4658,7 +4658,8 @@
     "unban_title": "Gerät entsperren",
     "unblock_not_blocked": "Dieser Computer ist auf diesem Server nicht gesperrt.",
     "username": "Benutzername",
-    "filter_outdated": "Headless veraltet"
+    "filter_outdated": "Headless veraltet",
+    "waits_for_administrator": "Dieser Computer wartet auf das Ja eines Administrators. Bis dahin nimmt er von hier keinen unbeaufsichtigten Zugriff, kein Passwort und keine Aufgaben an. Öffne dazu NeoDesk Companion auf dem Computer und wähle Erlauben."
   },
   "devices_add": {
     "invite_note": "„Computer hinzufügen“ erstellt einen Einladungslink und zeigt die Einladungen, die noch offen sind.",

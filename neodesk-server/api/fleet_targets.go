@@ -23,6 +23,7 @@ const (
 	fleetRestrictedCode = "support_agent_restricted"
 	fleetIncomingOnly   = "Incoming-only builds cannot run fleet tasks or telemetry commands"
 	fleetUpdateNeeded   = "Update NeoDesk Companion to run fleet tasks or telemetry commands"
+	fleetWaits          = "An administrator has to allow this server on the computer first: open NeoDesk Companion there and choose Allow"
 )
 
 func isCompanionSKU(sku string) bool { return sku == companionSKU || sku == oldCompanionSKU }
@@ -52,10 +53,13 @@ func restrictionOf(identity verifiedDeviceIdentity, reported func() *db.Telemetr
 		if err := json.Unmarshal([]byte(snapshot.Payload), &identity); err != nil {
 			return ""
 		}
-		identity.Companion = nil
+		identity.Companion, identity.WaitsForAdministrator = nil, false
 	}
 	if !isCompanionSKU(identity.ProductSKU) {
 		return ""
+	}
+	if identity.WaitsForAdministrator {
+		return fleetWaits
 	}
 	if identity.Companion == nil {
 		return fleetUpdateNeeded

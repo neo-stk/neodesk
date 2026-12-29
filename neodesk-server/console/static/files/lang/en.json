@@ -4658,7 +4658,8 @@
         "unban_success": "Device unbanned successfully",
         "unban_title": "Unban device",
         "unblock_not_blocked": "This computer is not blocked on this server.",
-        "username": "Username"
+        "username": "Username",
+        "waits_for_administrator": "This computer waits for an administrator's yes. Until then it takes no unattended access, password or tasks from here. To give it, open NeoDesk Companion on that computer and choose Allow."
     },
     "devices_add": {
         "invite_note": "Add a computer makes an invite link and lists the invites that are still open.",

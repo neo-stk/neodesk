@@ -4664,7 +4664,8 @@
     "unban_title": "Opphev utestengelsen av enheten",
     "unblock_not_blocked": "Denne datamaskinen er ikke blokkert på denne serveren.",
     "username": "Brukernavn",
-    "filter_outdated": "Headless utdatert"
+    "filter_outdated": "Headless utdatert",
+    "waits_for_administrator": "Denne datamaskinen venter på et ja fra en administrator. Til da tar den ikke imot uovervåket tilgang, passord eller oppgaver herfra. Åpne NeoDesk Companion på datamaskinen og velg Tillat."
   },
   "devices_add": {
     "invite_note": "Legg til en datamaskin lager en invitasjonslenke og viser invitasjonene som fortsatt er åpne.",

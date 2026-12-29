@@ -4658,7 +4658,8 @@
     "unban_title": "解除封禁",
     "unblock_not_blocked": "這台電腦未在此伺服器上遭封鎖。",
     "username": "用戶名",
-    "filter_outdated": "Headless 已過時"
+    "filter_outdated": "Headless 已過時",
+    "waits_for_administrator": "這台電腦正在等待管理員同意。在此之前，它不接受來自這裡的無人值守存取、密碼或工作。若要同意，請在那台電腦上開啟 NeoDesk Companion 並選擇「允許」。"
   },
   "devices_add": {
     "invite_note": "「新增電腦」會建立邀請連結，並列出仍未使用的邀請。",

@@ -4664,7 +4664,8 @@
     "unban_title": "Batalkan larangan Perangkat",
     "unblock_not_blocked": "Komputer ini tidak diblokir di server ini.",
     "username": "Nama pengguna",
-    "filter_outdated": "Headless usang"
+    "filter_outdated": "Headless usang",
+    "waits_for_administrator": "Komputer ini menunggu persetujuan administrator. Sampai saat itu, komputer tidak menerima akses tanpa pengawasan, kata sandi, atau tugas dari sini. Untuk menyetujui, buka NeoDesk Companion di komputer itu lalu pilih Izinkan."
   },
   "devices_add": {
     "invite_note": "Tambah komputer membuat tautan undangan dan menampilkan undangan yang masih terbuka.",

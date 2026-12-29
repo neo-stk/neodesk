@@ -4658,7 +4658,8 @@
     "unban_title": "Desbanir dispositivo",
     "unblock_not_blocked": "Este computador não está bloqueado neste servidor.",
     "username": "Nome de utilizador",
-    "filter_outdated": "Headless desatualizado"
+    "filter_outdated": "Headless desatualizado",
+    "waits_for_administrator": "Este computador aguarda o sim de um administrador. Até lá, não aceita daqui acesso não assistido, palavra-passe nem tarefas. Para o dar, abra o NeoDesk Companion nesse computador e escolha Permitir."
   },
   "devices_add": {
     "invite_note": "Adicionar um computador cria uma ligação de convite e lista os convites ainda em aberto.",

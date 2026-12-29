@@ -4706,7 +4706,8 @@
     "unban_title": "Odblokuj urządzenie",
     "unblock_not_blocked": "Ten komputer nie jest zablokowany na tym serwerze.",
     "username": "Użytkownik",
-    "filter_outdated": "Headless nieaktualny"
+    "filter_outdated": "Headless nieaktualny",
+    "waits_for_administrator": "Ten komputer czeka na zgodę administratora. Do tego czasu nie przyjmuje stąd dostępu nienadzorowanego, hasła ani zadań. Aby jej udzielić, otwórz NeoDesk Companion na tym komputerze i wybierz Zezwól."
   },
   "devices_add": {
     "invite_note": "Dodaj komputer tworzy link z zaproszeniem i wyświetla zaproszenia, które są nadal otwarte.",

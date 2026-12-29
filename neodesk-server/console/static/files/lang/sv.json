@@ -4664,7 +4664,8 @@
     "unban_title": "Avaktivera enhet",
     "unblock_not_blocked": "Den här datorn är inte blockerad på den här servern.",
     "username": "Användarnamn",
-    "filter_outdated": "Headless föråldrad"
+    "filter_outdated": "Headless föråldrad",
+    "waits_for_administrator": "Den här datorn väntar på ett ja från en administratör. Till dess tar den inte emot obevakad åtkomst, lösenord eller uppgifter härifrån. Öppna NeoDesk Companion på datorn och välj Tillåt."
   },
   "devices_add": {
     "invite_note": "Lägg till en dator skapar en inbjudningslänk och listar inbjudningarna som fortfarande är öppna.",

@@ -4664,7 +4664,8 @@
     "unban_title": "Fjern udelukkelse af enhed",
     "unblock_not_blocked": "Denne computer er ikke blokeret på denne server.",
     "username": "Brugernavn",
-    "filter_outdated": "Headless forældet"
+    "filter_outdated": "Headless forældet",
+    "waits_for_administrator": "Denne computer venter på et ja fra en administrator. Indtil da tager den ikke imod uovervåget adgang, adgangskode eller opgaver herfra. Åbn NeoDesk Companion på computeren, og vælg Tillad."
   },
   "devices_add": {
     "invite_note": "Tilføj en computer laver et invitationslink og viser de invitationer, der stadig er åbne.",

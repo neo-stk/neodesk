@@ -432,6 +432,8 @@ export const AccessPolicy = v.looseObject({
 	org_operators: v.optional(v.array(v.string())),
 	/** The server's decision for NeoDesk Desktop: "on", "off", "none", "" when it can't be read */
 	unattended_access: Str,
+	/** The computer applies no unattended access, password or task until an administrator there allows this server */
+	waits_for_administrator: BoolLike,
 	unattended_enabled: BoolLike,
 	password_set: BoolLike,
 	schedule_enabled: BoolLike,

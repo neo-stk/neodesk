@@ -4664,7 +4664,8 @@
     "unban_title": "Cihazın Yasağını Kaldır",
     "unblock_not_blocked": "Bu bilgisayar bu sunucuda engelli değil.",
     "username": "Kullanıcı adı",
-    "filter_outdated": "Headless eski"
+    "filter_outdated": "Headless eski",
+    "waits_for_administrator": "Bu bilgisayar bir yöneticinin onayını bekliyor. O zamana kadar buradan gözetimsiz erişim, parola veya görev kabul etmez. Onay vermek için o bilgisayarda NeoDesk Companion'ı açıp İzin ver'i seçin."
   },
   "devices_add": {
     "invite_note": "Bilgisayar ekle bir davet bağlantısı oluşturur ve hâlâ açık olan davetleri listeler.",

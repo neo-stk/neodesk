@@ -4682,7 +4682,8 @@
     "unban_title": "Odblokovat zařízení",
     "unblock_not_blocked": "Tento počítač není na tomto serveru zablokovaný.",
     "username": "Uživatelské jméno",
-    "filter_outdated": "Headless zastaralý"
+    "filter_outdated": "Headless zastaralý",
+    "waits_for_administrator": "Tento počítač čeká na souhlas správce. Do té doby odsud nepřijímá bezobslužný přístup, heslo ani úlohy. Souhlas udělíte tak, že na tom počítači otevřete NeoDesk Companion a zvolíte Povolit."
   },
   "devices_add": {
     "invite_note": "Přidat počítač vytvoří odkaz s pozvánkou a vypíše pozvánky, které jsou ještě otevřené.",

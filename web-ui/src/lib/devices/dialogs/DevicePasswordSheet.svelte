@@ -215,6 +215,8 @@
 				<p class="note" role="alert">{t('devices.device_password_client_stock')}</p>
 			{:else if status.client === 'needs_update'}
 				<p class="note" role="alert">{t('devices.device_password_client_update')}</p>
+			{:else if status.waits_for_administrator}
+				<p class="note" role="alert">{t('devices.waits_for_administrator')}</p>
 			{/if}
 			<p class="state-line"><Status tone={stateLine.tone} label={stateLine.label} /></p>
 			{#if status.set && status.set_at}

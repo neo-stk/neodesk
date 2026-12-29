@@ -4664,7 +4664,8 @@
     "unban_title": "Eszköz kitiltásának feloldása",
     "unblock_not_blocked": "Ez a számítógép nincs letiltva ezen a szerveren.",
     "username": "Felhasználónév",
-    "filter_outdated": "Headless elavult"
+    "filter_outdated": "Headless elavult",
+    "waits_for_administrator": "Ez a számítógép egy rendszergazda jóváhagyására vár. Addig nem fogad innen felügyelet nélküli hozzáférést, jelszót vagy feladatot. A jóváhagyáshoz nyissa meg azon a számítógépen a NeoDesk Companion alkalmazást, és válassza az Engedélyezés lehetőséget."
   },
   "devices_add": {
     "invite_note": "A Számítógép hozzáadása meghívó linket hoz létre, és felsorolja a még nyitott meghívókat.",

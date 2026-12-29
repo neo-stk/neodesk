@@ -4658,7 +4658,8 @@
     "unban_title": "Verbanning opheffen",
     "unblock_not_blocked": "Deze computer is op deze server niet geblokkeerd.",
     "username": "Gebruikersnaam",
-    "filter_outdated": "Headless verouderd"
+    "filter_outdated": "Headless verouderd",
+    "waits_for_administrator": "Deze computer wacht op het ja van een beheerder. Tot die tijd accepteert hij van hier geen onbeheerde toegang, wachtwoord of taken. Open daarvoor NeoDesk Companion op die computer en kies Toestaan."
   },
   "devices_add": {
     "invite_note": "Computer toevoegen maakt een uitnodigingslink en toont de uitnodigingen die nog openstaan.",

@@ -4658,7 +4658,8 @@
     "unban_title": "Débannir l'appareil",
     "unblock_not_blocked": "Cet ordinateur n'est pas bloqué sur ce serveur.",
     "username": "Nom d'utilisateur",
-    "filter_outdated": "Headless obsolète"
+    "filter_outdated": "Headless obsolète",
+    "waits_for_administrator": "Cet ordinateur attend l'accord d'un administrateur. D'ici là, il n'accepte ni accès sans surveillance, ni mot de passe, ni tâches depuis cette console. Pour le donner, ouvrez NeoDesk Companion sur cet ordinateur et choisissez Autoriser."
   },
   "devices_add": {
     "invite_note": "Le bouton ci-dessous crée un lien d'invitation et liste les invitations encore ouvertes.",

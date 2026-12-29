@@ -4664,7 +4664,8 @@
     "unban_title": "Poista laitteen esto",
     "unblock_not_blocked": "Tätä tietokonetta ei ole estetty tällä palvelimella.",
     "username": "Käyttäjätunnus",
-    "filter_outdated": "Headless vanhentunut"
+    "filter_outdated": "Headless vanhentunut",
+    "waits_for_administrator": "Tämä tietokone odottaa järjestelmänvalvojan hyväksyntää. Siihen asti se ei ota täältä vastaan valvomatonta käyttöä, salasanaa eikä tehtäviä. Hyväksy avaamalla NeoDesk Companion kyseisellä tietokoneella ja valitsemalla Salli."
   },
   "devices_add": {
     "invite_note": "Lisää tietokone luo kutsulinkin ja näyttää vielä avoinna olevat kutsut.",
