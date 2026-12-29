@@ -490,6 +490,18 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 		writeJSON(w, http.StatusConflict, map[string]any{"error": "capability_missing", "capability": CapHeadlessUpdateNow})
 		return
 	}
+	// One "Update now" at a time: while the last one still stands, the device
+	// is already looking or updating, so a second would make it look again.
+	if command == updateNowCommand {
+		if prior, _ := s.updateNowOf(deviceID); prior != nil {
+			update, _ := s.headlessUpdateStateOf(deviceID)
+			switch prior.standsAt(peer.Version, update, time.Now()) {
+			case updateNowQueued, updateNowStarted, updateNowWaiting, updateNowUpdating:
+				writeJSON(w, http.StatusConflict, map[string]any{"error": "update_in_progress"})
+				return
+			}
+		}
+	}
 	if len(args) == 0 || command == updateNowCommand {
 		args = json.RawMessage(`{}`)
 	}

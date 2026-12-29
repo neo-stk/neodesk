@@ -96,19 +96,43 @@ func TestUpdateNow(t *testing.T) {
 		t.Fatalf("a waiting update: %v", request)
 	}
 
-	// Asked again, and the server isn't allowed any more
-	d.ask(t, auth.RoleAdmin)
-	commands = commandsOf(d.beat(t, nil), "update_now")
-	d.capabilities = nil
+	// A second request while the first still stands is refused with 409, so
+	// the device isn't told to look for a version again.
+	if code, body := d.ask(t, auth.RoleAdmin); code != http.StatusConflict {
+		t.Fatalf("asked again while waiting: %d %s", code, body)
+	}
+	if got := commandsOf(d.beat(t, nil), "update_now"); len(got) != 0 {
+		t.Fatalf("a standing request let another command through: %v", got)
+	}
+	if len(n.ids) != 1 {
+		t.Fatalf("a refused second request nudged again: %v", n.ids)
+	}
+}
+
+// TestUpdateNowRefused: the device refuses the request, the console shows why,
+// and a later heartbeat can't overwrite the server's record. A refused request
+// doesn't stand, so a new one is accepted.
+func TestUpdateNowRefused(t *testing.T) {
+	d := headlessDevice{newResponseDevice(t)}
+	d.capabilities = []string{CapHeadlessUpdateNow}
+	d.beat(t, nil)
+	if code, body := d.ask(t, auth.RoleAdmin); code != http.StatusAccepted {
+		t.Fatalf("asked: %d %s", code, body)
+	}
+	commands := commandsOf(d.beat(t, nil), "update_now")
 	d.answer(t, commands[0]["id"], "permission_denied", map[string]any{"code": "not_elevated"})
-	if available, request := d.shown(t); available || request["state"] != "refused" || request["code"] != "not_elevated" {
-		t.Fatalf("a refused request: %v %v", available, request)
+	if _, request := d.shown(t); request["state"] != "refused" || request["code"] != "not_elevated" {
+		t.Fatalf("a refused request: %v", request)
 	}
 	// A device never writes the server's record of the request
 	d.beat(t, map[string]any{"telemetry": map[string]any{"snapshots": []map[string]any{
 		{"kind": headlessUpdateNowKind, "status": "ok", "data": map[string]any{"state": "started"}}}}})
 	if _, request := d.shown(t); request["state"] != "refused" {
 		t.Fatalf("the device changed the record: %v", request)
+	}
+	// Refused doesn't stand, so a new request goes through
+	if code, body := d.ask(t, auth.RoleAdmin); code != http.StatusAccepted {
+		t.Fatalf("asked after a refusal: %d %s", code, body)
 	}
 }
 
