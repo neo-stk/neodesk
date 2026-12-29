@@ -196,6 +196,8 @@ after `create user_dashboards` in both orders (package
 - `maintenance_snoozes`: a rule paused until `until_ms` (`device_id`
   empty) or muted for one device.
 - `maintenance_quiet_hours`: a rule's quiet hours, one row per rule.
+- `maintenance_summary_queue`: the destinations a summary of alerts still has to
+  go to, each with the time of its next try.
 
 None of them has a foreign key, so a restore can fill them in any order;
 the alert rules' routes delete a rule's snoozes and quiet hours with it.

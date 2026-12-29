@@ -305,7 +305,7 @@ func deleteRule(ctx context.Context, db *store.DB, id jsbind.Value) error {
 	if err := q.exec(ctx, db, "delete alert rule "+id.ToString()); err != nil {
 		return err
 	}
-	for _, table := range []string{"maintenance_snoozes", "maintenance_quiet_hours", "maintenance_alert_marks"} {
+	for _, table := range []string{"maintenance_snoozes", "maintenance_quiet_hours", "maintenance_alert_marks", "maintenance_summary_queue"} {
 		var del query
 		del.add("DELETE FROM "+table+" WHERE rule_id = ?", jsbind.Number(id.ToNumber()))
 		if err := del.exec(ctx, db, "delete the maintenance rows of alert rule "+id.ToString()); err != nil {

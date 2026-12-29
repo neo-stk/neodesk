@@ -84,53 +84,38 @@ func (s *Server) newMaintenance(api *goapi.Client, lease func() bool) *maintenan
 				_ = d.Audit.Write(ctx, 0, action, details, "")
 			}
 		},
-		Logger: d.Log.Child("Maintenance"),
-		Lease:  lease,
-		Summary: func(ctx context.Context, sum *maintenance.Summary) {
-			s.sendQuietSummary(ctx, sum)
-		},
-		Collected: func(ctx context.Context, sum *maintenance.Summary) {
-			s.mailCollected(ctx, sum)
-		},
-		Emit: func(ctx context.Context, ev integrations.Event) { d.Integrations.Emit(ctx, ev) },
+		Logger:      d.Log.Child("Maintenance"),
+		Lease:       lease,
+		Summary:     s.sendQuietSummary,
+		SummaryMail: s.mailAlertSummary,
+		Emit:        func(ctx context.Context, ev integrations.Event) { d.Integrations.Emit(ctx, ev) },
 		FleetDone: func(ctx context.Context, taskID string) (time.Time, bool) {
 			return fleetTaskDone(ctx, api, taskID)
 		},
 	})
 }
 
-// mailCollected mails the alerts of a rule that came after the ones mailed
-// one by one. Its channels collect by themselves (integrations/collect.go).
-func (s *Server) mailCollected(ctx context.Context, sum *maintenance.Summary) {
+// mailAlertSummary mails the summary of a rule's quiet hours, or the alerts
+// of a rule that came after the ones mailed one by one, to one recipient. A
+// rule's channels collect by themselves (integrations/collect.go).
+func (s *Server) mailAlertSummary(ctx context.Context, sum *maintenance.Summary, addr string) error {
 	if s.deps.Mail == nil {
-		return
+		return nil
 	}
-	if _, err := s.deps.Mail.SendAlertSummary(ctx, mail.AlertSummary{RuleName: sum.RuleName, NotifyEmails: sum.NotifyEmails, Items: summaryItems(sum), Collected: true}); err != nil {
-		s.deps.Log.Child("Maintenance").Error("Mail with the collected alerts failed:", err)
-	}
-}
-
-func summaryItems(sum *maintenance.Summary) []mail.AlertSummaryItem {
 	items := make([]mail.AlertSummaryItem, 0, len(sum.Items))
 	for _, it := range sum.Items {
 		items = append(items, mail.AlertSummaryItem{DeviceID: it.DeviceID, Severity: it.Severity, Message: it.Message, TriggeredAt: it.TriggeredAt, Reading: it.Reading})
 	}
-	return items
+	_, err := s.deps.Mail.SendAlertSummary(ctx, mail.AlertSummary{RuleName: sum.RuleName, NotifyEmails: addr, Items: items, Collected: sum.Collected})
+	return err
 }
 
-// sendQuietSummary mails the summary of a rule's quiet hours to its
-// recipients and hands it to its channels as alert.summary.
-func (s *Server) sendQuietSummary(ctx context.Context, sum *maintenance.Summary) {
-	d := s.deps
-	items := summaryItems(sum)
+// sendQuietSummary hands the summary of a rule's quiet hours to its channels
+// as alert.summary.
+func (s *Server) sendQuietSummary(ctx context.Context, sum *maintenance.Summary) error {
 	var lines []string
 	for _, it := range sum.Items {
 		lines = append(lines, it.Message)
-	}
-	if d.Mail != nil {
-		if _, err := d.Mail.SendAlertSummary(ctx, mail.AlertSummary{RuleName: sum.RuleName, NotifyEmails: sum.NotifyEmails, Items: items}); err != nil {
-			d.Log.Child("Maintenance").Error("Quiet hours summary mail failed:", err)
-		}
 	}
 	if len(lines) > 20 {
 		lines = append(lines[:20], "…")
@@ -140,7 +125,8 @@ func (s *Server) sendQuietSummary(ctx context.Context, sum *maintenance.Summary)
 	if source := s.summarySource(ctx, sum.Items); source != "" {
 		ctx = auditlog.WithSource(ctx, source)
 	}
-	d.Integrations.Emit(ctx, integrations.Event{
+	return s.deps.Integrations.EmitChecked(ctx, integrations.Event{
+		Key:  sum.Claim,
 		Type: integrations.AlertSummary, Subject: sum.RuleName, Link: integrations.AlertsLink(),
 		Data: map[string]any{"rule_id": strconv.FormatInt(sum.RuleID, 10), "rule_name": sum.RuleName,
 			"count": len(sum.Items), "alerts": sum.Items, "text": strings.Join(lines, "\n")},

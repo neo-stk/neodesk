@@ -30,10 +30,18 @@ func TestManyAlertsOfARuleComeInOneMail(t *testing.T) {
 		r := newRig(t, db, c, f)
 		var mu sync.Mutex
 		var lists []*Summary
-		r.svc.o.Collected = func(_ context.Context, s *Summary) {
+		r.svc.o.Summary = func(context.Context, *Summary) error {
+			t.Error("the channels collect by themselves")
+			return nil
+		}
+		r.svc.o.SummaryMail = func(_ context.Context, s *Summary, addr string) error {
 			mu.Lock()
+			defer mu.Unlock()
+			if addr != "ops@example.com" || !s.Collected {
+				t.Errorf("a list for %q, collected %v", addr, s.Collected)
+			}
 			lists = append(lists, s)
-			mu.Unlock()
+			return nil
 		}
 		r.sweep(t)
 		if n := r.mail.n.Load(); n != integrations.CollectAfter {
@@ -48,7 +56,7 @@ func TestManyAlertsOfARuleComeInOneMail(t *testing.T) {
 		}
 		c.set(now.Add(integrations.CollectWindow + time.Minute))
 		other := newRig(t, db, c, f)
-		other.svc.o.Collected = r.svc.o.Collected
+		other.svc.o.Summary, other.svc.o.SummaryMail = r.svc.o.Summary, r.svc.o.SummaryMail
 		var wg sync.WaitGroup
 		for _, s := range []*Service{r.svc, other.svc} {
 			wg.Add(1)
@@ -56,7 +64,7 @@ func TestManyAlertsOfARuleComeInOneMail(t *testing.T) {
 		}
 		wg.Wait()
 		r.svc.Sweep(context.Background())
-		if len(lists) != 1 || len(lists[0].Items) != 20 || lists[0].NotifyEmails != "ops@example.com" {
+		if len(lists) != 1 || len(lists[0].Items) != 20 {
 			t.Fatalf("lists %+v, want one with the other 20", lists)
 		}
 	})
