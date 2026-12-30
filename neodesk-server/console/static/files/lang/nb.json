@@ -4752,7 +4752,8 @@
     "try_again": "Prøv igjen",
     "unban_failed": "Kunne ikke oppheve utestengelsen av enheten",
     "audit_devices_unknown": "Enhetene dine kunne ikke leses, så ingen oppføringer vises. Prøv igjen.",
-    "audit_verify_limited": "Bare en konto som ser alle enheter, kan kontrollere hele loggen."
+    "audit_verify_limited": "Bare en konto som ser alle enheter, kan kontrollere hele loggen.",
+    "unreached_title": "Siden ble ikke lastet inn"
   },
   "failure": {
     "billing_blocked": {

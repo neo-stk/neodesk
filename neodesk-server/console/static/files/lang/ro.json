@@ -4776,7 +4776,8 @@
     "try_again": "Încercați din nou",
     "unban_failed": "Dispozitivul nu a putut fi anulat",
     "audit_devices_unknown": "Dispozitivele tale nu au putut fi citite, așa că nu este afișată nicio intrare. Încearcă din nou.",
-    "audit_verify_limited": "Doar un cont care vede toate dispozitivele poate verifica întregul jurnal."
+    "audit_verify_limited": "Doar un cont care vede toate dispozitivele poate verifica întregul jurnal.",
+    "unreached_title": "Pagina nu s-a încărcat"
   },
   "failure": {
     "billing_blocked": {

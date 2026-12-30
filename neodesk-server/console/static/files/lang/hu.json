@@ -4752,7 +4752,8 @@
     "try_again": "Újrapróbálás",
     "unban_failed": "Az eszköz kitiltásának feloldása nem sikerült",
     "audit_devices_unknown": "Az eszközeidet nem sikerült beolvasni, ezért nem láthatók bejegyzések. Próbáld újra.",
-    "audit_verify_limited": "Csak olyan fiók ellenőrizheti a teljes naplót, amely minden eszközt lát."
+    "audit_verify_limited": "Csak olyan fiók ellenőrizheti a teljes naplót, amely minden eszközt lát.",
+    "unreached_title": "Az oldal nem töltődött be"
   },
   "failure": {
     "billing_blocked": {

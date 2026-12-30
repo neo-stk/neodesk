@@ -4752,7 +4752,8 @@
     "try_again": "Försök igen",
     "unban_failed": "Det gick inte att avblockera enheten",
     "audit_devices_unknown": "Dina enheter kunde inte läsas, så inga poster visas. Försök igen.",
-    "audit_verify_limited": "Bara ett konto som ser alla enheter kan kontrollera hela loggen."
+    "audit_verify_limited": "Bara ett konto som ser alla enheter kan kontrollera hela loggen.",
+    "unreached_title": "Sidan lästes inte in"
   },
   "failure": {
     "billing_blocked": {

@@ -4746,7 +4746,8 @@
     "try_again": "Tentar novamente",
     "unban_failed": "Falha ao desbanir dispositivo",
     "audit_devices_unknown": "Não foi possível ler os seus dispositivos, por isso não são apresentadas entradas. Tente novamente.",
-    "audit_verify_limited": "Só uma conta que vê todos os dispositivos pode verificar o registo completo."
+    "audit_verify_limited": "Só uma conta que vê todos os dispositivos pode verificar o registo completo.",
+    "unreached_title": "A página não foi carregada"
   },
   "failure": {
     "billing_blocked": {

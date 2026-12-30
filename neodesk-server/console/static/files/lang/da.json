@@ -4752,7 +4752,8 @@
     "try_again": "Prøv igen",
     "unban_failed": "Enheden kunne ikke fjernes",
     "audit_devices_unknown": "Dine enheder kunne ikke læses, så der vises ingen poster. Prøv igen.",
-    "audit_verify_limited": "Kun en konto, der ser alle enheder, kan kontrollere hele loggen."
+    "audit_verify_limited": "Kun en konto, der ser alle enheder, kan kontrollere hele loggen.",
+    "unreached_title": "Siden blev ikke indlæst"
   },
   "failure": {
     "billing_blocked": {

@@ -4746,7 +4746,8 @@
     "try_again": "Reintentar",
     "unban_failed": "Error al desbloquear el dispositivo",
     "audit_devices_unknown": "No se pudieron leer tus dispositivos, por lo que no se muestra ninguna entrada. Inténtalo de nuevo.",
-    "audit_verify_limited": "Solo una cuenta que ve todos los dispositivos puede comprobar el registro completo."
+    "audit_verify_limited": "Solo una cuenta que ve todos los dispositivos puede comprobar el registro completo.",
+    "unreached_title": "La página no se ha cargado"
   },
   "failure": {
     "billing_blocked": {

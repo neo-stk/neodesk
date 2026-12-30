@@ -4752,7 +4752,8 @@
     "try_again": "Thử lại",
     "unban_failed": "Không thể bỏ cấm thiết bị",
     "audit_devices_unknown": "Không đọc được các thiết bị của bạn nên không hiển thị mục nào. Hãy thử lại.",
-    "audit_verify_limited": "Chỉ tài khoản xem được mọi thiết bị mới có thể kiểm tra toàn bộ nhật ký."
+    "audit_verify_limited": "Chỉ tài khoản xem được mọi thiết bị mới có thể kiểm tra toàn bộ nhật ký.",
+    "unreached_title": "Trang chưa được tải"
   },
   "failure": {
     "billing_blocked": {

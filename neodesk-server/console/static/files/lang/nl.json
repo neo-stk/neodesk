@@ -4746,7 +4746,8 @@
     "try_again": "Opnieuw proberen",
     "unban_failed": "Opheffen van verbanning mislukt",
     "audit_devices_unknown": "Je apparaten konden niet worden gelezen, dus er worden geen vermeldingen getoond. Probeer het opnieuw.",
-    "audit_verify_limited": "Alleen een account dat alle apparaten ziet, kan het hele logboek controleren."
+    "audit_verify_limited": "Alleen een account dat alle apparaten ziet, kan het hele logboek controleren.",
+    "unreached_title": "De pagina is niet geladen"
   },
   "failure": {
     "billing_blocked": {

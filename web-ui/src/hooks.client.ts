@@ -1,4 +1,5 @@
 import type { HandleClientError } from '@sveltejs/kit/hooks';
+import { LEAVING, NOT_FETCHED, notFetched } from '#lib/public/page-retry.ts';
 
 /**
  * The demo build (ND_DEMO=1) answers the server's requests in the browser:
@@ -26,17 +27,18 @@ addEventListener('pageshow', () => {
 	leaving = false;
 });
 
-/** The messages of a page's code that did not arrive, in Firefox, Chromium, Safari and Vite's CSS preload */
-const codeDidNotLoad = /dynamically imported module|Importing a module script failed|Unable to preload CSS/;
-
 /**
- * Logs what went wrong, as SvelteKit does without this hook, except the
+ * Logs what went wrong with the page's address, except the
  * code that did not arrive because the browser is leaving the page:
  * Firefox cancels the downloads of a page it leaves, and the page still
  * hears of the failed imports before it goes. Nothing is wrong then.
+ * The server never hears of any of this. The message tells the error page
+ * (routes/+error.svelte) which of the two it is.
  */
-export const handleError: HandleClientError = ({ kind, error }) => {
+export const handleError: HandleClientError = ({ kind, error, event }) => {
 	if (kind !== 'unknown') return;
-	if (leaving && error instanceof Error && codeDidNotLoad.test(error.message)) return;
-	console.error(error);
+	const fetched = !notFetched(error);
+	if (leaving && !fetched) return { message: LEAVING };
+	console.error(`${event.url.pathname}:`, error);
+	if (!fetched) return { message: NOT_FETCHED };
 };
