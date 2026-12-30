@@ -50575,7 +50575,7 @@
       }
      }
     },
-    "x-permission": "device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal",
+    "x-permission": "device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell",
     "x-command": "neodesk recordings rule"
    }
   },

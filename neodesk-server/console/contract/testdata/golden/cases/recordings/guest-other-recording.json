@@ -5,7 +5,7 @@
   "path": "/api/recordings",
   "body": {
    "device_id": "900100001",
-   "kind": "terminal"
+   "kind": "screen"
   },
   "notes": [
    "sent as admin in every role's turn"
@@ -75,7 +75,7 @@
        "encrypted": true,
        "end_reason": "",
        "ended_at": null,
-       "format": "cast",
+       "format": "webm",
        "guest_link": "",
        "held": false,
        "held_at": null,
@@ -83,7 +83,7 @@
        "hold_by_id": null,
        "hold_reason": "",
        "id": "<volatile>",
-       "kind": "terminal",
+       "kind": "screen",
        "last_data_at": "<volatile>",
        "mime": "",
        "mode": "on_request",
