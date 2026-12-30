@@ -188,8 +188,13 @@ type SummaryItem struct {
 	Reading string `json:"reading,omitempty"`
 }
 
-// Summary is what a rule recorded in its quiet hours.
+// Summary is what a rule recorded in its quiet hours, or its alerts that
+// came after the ones mailed one by one (Collected).
 type Summary struct {
+	// Claim names the summary: the channels' event of a second try is the
+	// same one.
+	Claim       string
+	Collected   bool
 	RuleID      int64
 	RuleName    string
 	Description string
@@ -202,7 +207,7 @@ type Summary struct {
 // holds the marks it claimed.
 const claimStale = 15 * time.Minute
 
-// sendSummaries sends one summary per rule for the alerts its quiet hours
+// sendSummaries queues one summary per rule for the alerts its quiet hours
 // recorded, once the quiet hours are over (or gone), and drops them for a
 // rule that says so. Each rule's marks are claimed first, so two
 // instances that sweep at once send each summary once.
@@ -235,8 +240,11 @@ func (s *Service) sendSummaries(ctx context.Context, now time.Time) {
 			continue
 		}
 		drop := qh != nil && qh.Summary == SummaryDrop
-		if !drop && len(sum.Items) > 0 && s.o.Summary != nil {
-			s.o.Summary(ctx, sum)
+		if !drop && len(sum.Items) > 0 && (s.o.Summary != nil || s.o.SummaryMail != nil) {
+			if err := s.queueSummary(ctx, claim, sum); err != nil {
+				s.logError("Summary of quiet hours not queued:", err)
+			}
+			continue
 		}
 		_, _ = db.Exec(ctx, `UPDATE maintenance_alert_marks SET summarized_ms = ? WHERE summary_claim = ?`, now.UnixMilli(), claim)
 	}
@@ -275,7 +283,7 @@ func (s *Service) claimMarks(ctx context.Context, kind string, ruleID int64, now
 	return sum, claim, true
 }
 
-// sendCollected mails each rule's collected alerts (MarkMail) in one list,
+// sendCollected queues each rule's collected alerts (MarkMail) as one list,
 // once the first of them has waited integrations.CollectWindow.
 func (s *Service) sendCollected(ctx context.Context, now time.Time) {
 	db := s.o.DB
@@ -299,19 +307,20 @@ func (s *Service) sendCollected(ctx context.Context, now time.Time) {
 		if !ok {
 			continue
 		}
-		if len(sum.Items) > 0 && s.o.Collected != nil {
-			s.o.Collected(ctx, sum)
+		if err := s.queueSummary(ctx, claim, sum); err != nil {
+			s.logError("Collected alerts not queued:", err)
 		}
-		_, _ = db.Exec(ctx, `UPDATE maintenance_alert_marks SET summarized_ms = ? WHERE summary_claim = ?`, now.UnixMilli(), claim)
 	}
 }
 
 func (s *Service) summaryOf(ctx context.Context, ruleID int64, claim string) (*Summary, error) {
-	sum := &Summary{RuleID: ruleID}
-	_ = s.o.DB.QueryRow(ctx, `SELECT COALESCE(name, ''), COALESCE(description, ''), COALESCE(notify_emails, '') FROM alert_rules WHERE id = ?`, ruleID).
-		Scan(&sum.RuleName, &sum.Description, &sum.NotifyEmails)
+	sum := &Summary{RuleID: ruleID, Claim: claim}
+	if err := s.o.DB.QueryRow(ctx, `SELECT COALESCE(name, ''), COALESCE(description, ''), COALESCE(notify_emails, '') FROM alert_rules WHERE id = ?`, ruleID).
+		Scan(&sum.RuleName, &sum.Description, &sum.NotifyEmails); err != nil {
+		return nil, err
+	}
 	rows, err := s.o.DB.Query(ctx, `SELECT h.id, COALESCE(h.device_id, ''), COALESCE(h.severity, ''), COALESCE(h.message, ''), CAST(h.triggered_at AS TEXT),
-		COALESCE(h.reading, '')
+		COALESCE(h.reading, ''), m.kind
 		FROM maintenance_alert_marks m JOIN alert_history h ON h.id = m.alert_id WHERE m.summary_claim = ? ORDER BY h.id`, claim)
 	if err != nil {
 		return nil, err
@@ -319,9 +328,11 @@ func (s *Service) summaryOf(ctx context.Context, ruleID int64, claim string) (*S
 	defer rows.Close()
 	for rows.Next() {
 		var it SummaryItem
-		if err := rows.Scan(&it.AlertID, &it.DeviceID, &it.Severity, &it.Message, &it.TriggeredAt, &it.Reading); err != nil {
+		var kind string
+		if err := rows.Scan(&it.AlertID, &it.DeviceID, &it.Severity, &it.Message, &it.TriggeredAt, &it.Reading, &kind); err != nil {
 			return nil, err
 		}
+		sum.Collected = kind == MarkMail
 		sum.Items = append(sum.Items, it)
 	}
 	return sum, rows.Err()

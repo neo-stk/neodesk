@@ -704,7 +704,7 @@ func createTable(table string) step {
 // console/maintenance). Node had none of them.
 var maintenanceTables = []string{
 	"maintenance_windows", "maintenance_occurrences", "maintenance_alert_marks",
-	"maintenance_snoozes", "maintenance_quiet_hours",
+	"maintenance_snoozes", "maintenance_quiet_hours", "maintenance_summary_queue",
 }
 
 func createTables(tables ...string) []step {
