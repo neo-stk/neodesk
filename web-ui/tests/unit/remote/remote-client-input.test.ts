@@ -172,6 +172,25 @@ describe('touch drag', () => {
 		changedTouches: changed
 	});
 
+	test('two fingers and cancelled touches do not click, the next tap still does', () => {
+		const sent: Sent[] = [];
+		const t = new g.RDTouch(document.createElement('canvas'), renderer, (m: Sent) => sent.push(m));
+		t.start();
+		const a = touch(10, 10);
+		const b = { ...touch(20, 20), identifier: 2 };
+		t._handleTouchStart(ev([a], [a]));
+		t._handleTouchStart(ev([a, b], [b]));
+		t._handleTouchEnd(ev([a], [b]));
+		t._handleTouchEnd(ev([], [a]));
+		t._handleTouchStart(ev([a], [a]));
+		t._onTouchCancel(ev([], [a]));
+		expect(masks(sent)).toEqual([]);
+		t._handleTouchStart(ev([a], [a]));
+		t._handleTouchEnd(ev([], [a]));
+		expect(masks(sent)).toEqual([DOWN_LEFT, UP_LEFT]);
+		t.stop();
+	});
+
 	function dragging(sent: Sent[]) {
 		vi.spyOn(performance, 'now').mockReturnValue(1e6);
 		const t = new g.RDTouch(document.createElement('canvas'), renderer, (m: Sent) => sent.push(m));
