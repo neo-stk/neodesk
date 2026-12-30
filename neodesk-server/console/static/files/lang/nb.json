@@ -5750,7 +5750,9 @@
     "uptime": "Oppetid",
     "used": "Brukt",
     "used_of": "{used} av {total}",
-    "version": "Versjon"
+    "version": "Versjon",
+    "count_partial": "Viser {loaded} av {total} enheter.",
+    "load_more": "Last inn flere"
   },
   "keys": {
     "api_not_found": "API nøkkel ikke funnet",

@@ -5744,7 +5744,9 @@
     "uptime": "Acceso da",
     "used": "Utilizzato",
     "used_of": "{used} di {total}",
-    "version": "Versione"
+    "version": "Versione",
+    "count_partial": "{loaded} dispositivi mostrati su {total}.",
+    "load_more": "Carica altri"
   },
   "keys": {
     "api_not_found": "Chiave API non trovata",

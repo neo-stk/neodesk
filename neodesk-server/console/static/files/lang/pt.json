@@ -5744,7 +5744,9 @@
     "uptime": "Ligado há",
     "used": "Usado",
     "used_of": "{used} de {total}",
-    "version": "Versão"
+    "version": "Versão",
+    "count_partial": "Mostrando {loaded} de {total} dispositivos.",
+    "load_more": "Carregar mais"
   },
   "keys": {
     "api_not_found": "Chave de API não encontrada",

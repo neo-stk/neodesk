@@ -5750,7 +5750,9 @@
     "uptime": "Drifttid",
     "used": "Använt",
     "used_of": "{used} av {total}",
-    "version": "Version"
+    "version": "Version",
+    "count_partial": "Visar {loaded} av {total} enheter.",
+    "load_more": "Läs in fler"
   },
   "keys": {
     "api_not_found": "API-nyckeln hittades inte",

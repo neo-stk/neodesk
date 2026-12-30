@@ -5744,7 +5744,9 @@
     "uptime": "가동 시간",
     "used": "사용됨",
     "used_of": "{used} / {total}",
-    "version": "버전"
+    "version": "버전",
+    "count_partial": "전체 {total}대 중 {loaded}대 표시 중.",
+    "load_more": "더 불러오기"
   },
   "keys": {
     "api_not_found": "API 키를 찾을 수 없습니다.",

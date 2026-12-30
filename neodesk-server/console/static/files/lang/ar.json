@@ -5829,7 +5829,9 @@
     "uptime": "يعمل منذ",
     "used": "المستخدم",
     "used_of": "{used} من {total}",
-    "version": "الإصدار"
+    "version": "الإصدار",
+    "count_partial": "عرض {loaded} من أصل {total} جهازًا.",
+    "load_more": "تحميل المزيد"
   },
   "keys": {
     "api_not_found": "لم يتم العثور على مفتاح API",

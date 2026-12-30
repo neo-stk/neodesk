@@ -5750,7 +5750,9 @@
     "uptime": "चालू रहने का समय",
     "used": "उपयोग किया गया",
     "used_of": "{total} में से {used}",
-    "version": "संस्करण"
+    "version": "संस्करण",
+    "count_partial": "{total} में से {loaded} डिवाइस दिखाए जा रहे हैं।",
+    "load_more": "और लोड करें"
   },
   "keys": {
     "api_not_found": "API कुंजी नहीं मिली",

@@ -5750,7 +5750,9 @@
     "uptime": "Üzemidő",
     "used": "Foglalt",
     "used_of": "{used} / {total}",
-    "version": "Verzió"
+    "version": "Verzió",
+    "count_partial": "{loaded} / {total} eszköz betöltve.",
+    "load_more": "Továbbiak betöltése"
   },
   "keys": {
     "api_not_found": "A API kulcs nem található",

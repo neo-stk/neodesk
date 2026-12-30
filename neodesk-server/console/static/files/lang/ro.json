@@ -5776,7 +5776,9 @@
     "uptime": "Pornit de",
     "used": "Utilizat",
     "used_of": "{used} din {total}",
-    "version": "Versiune"
+    "version": "Versiune",
+    "count_partial": "Se afișează {loaded} din {total} dispozitive.",
+    "load_more": "Încarcă mai multe"
   },
   "keys": {
     "api_not_found": "Cheia API nu a fost găsită",

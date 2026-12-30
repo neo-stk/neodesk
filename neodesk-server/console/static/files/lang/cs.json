@@ -5770,7 +5770,9 @@
     "uptime": "Doba běhu",
     "used": "Využito",
     "used_of": "{used} z {total}",
-    "version": "Verze"
+    "version": "Verze",
+    "count_partial": "Zobrazeno {loaded} z {total} zařízení.",
+    "load_more": "Načíst další"
   },
   "keys": {
     "api_not_found": "Klíč API nebyl nalezen",

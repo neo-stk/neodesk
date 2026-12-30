@@ -5750,7 +5750,9 @@
     "uptime": "Thời gian hoạt động",
     "used": "Đã dùng",
     "used_of": "{used} / {total}",
-    "version": "Phiên bản"
+    "version": "Phiên bản",
+    "count_partial": "Hiển thị {loaded} trên {total} thiết bị.",
+    "load_more": "Tải thêm"
   },
   "keys": {
     "api_not_found": "Không tìm thấy khóa API",

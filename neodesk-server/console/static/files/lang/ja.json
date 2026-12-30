@@ -5744,7 +5744,9 @@
     "uptime": "稼働時間",
     "used": "使用済み",
     "used_of": "{used} / {total}",
-    "version": "バージョン"
+    "version": "バージョン",
+    "count_partial": "{total} 台のうち {loaded} 台を表示しています。",
+    "load_more": "さらに読み込む"
   },
   "keys": {
     "api_not_found": "API キーが見つかりません",

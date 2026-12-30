@@ -96,6 +96,10 @@ describe('count line', () => {
 		expect(countLine(rows, true, false, 3)).toEqual([
 			{ key: 'inventory.count_no_reports', params: { count: 3 } }
 		]);
+		expect(countLine(rows, false, false, 3, 6200)).toEqual([
+			{ key: 'inventory.count_partial', params: { loaded: 3, total: 6200 } },
+			{ key: 'inventory.count_cpu', params: { cpu: '21%' } }
+		]);
 	});
 
 	test('sentences with the same placeholder keep their own numbers', () => {
@@ -211,5 +215,11 @@ describe('GET /api/inventory', () => {
 		const out = await listInventory();
 		expect(seen).toHaveLength(MAX_PAGES);
 		expect(out.rows).toHaveLength(MAX_PAGES);
+		expect(out.totalPages).toBe(400);
+		expect(out.loadedPages).toBe(MAX_PAGES);
+
+		const next = await listInventory(undefined, out.loadedPages + 1);
+		expect(next.rows[0]?.device_id).toBe(`d${MAX_PAGES + 1}`);
+		expect(next.loadedPages).toBe(MAX_PAGES * 2);
 	});
 });

@@ -5750,7 +5750,9 @@
     "uptime": "Çalışma süresi",
     "used": "Kullanılan",
     "used_of": "{used} / {total}",
-    "version": "Sürüm"
+    "version": "Sürüm",
+    "count_partial": "{total} cihazdan {loaded} tanesi gösteriliyor.",
+    "load_more": "Daha fazla yükle"
   },
   "keys": {
     "api_not_found": "API anahtarı bulunamadı",

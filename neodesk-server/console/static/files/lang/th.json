@@ -5750,7 +5750,9 @@
     "uptime": "เปิดเครื่องมาแล้ว",
     "used": "ใช้แล้ว",
     "used_of": "{used} จาก {total}",
-    "version": "เวอร์ชัน"
+    "version": "เวอร์ชัน",
+    "count_partial": "แสดง {loaded} จาก {total} อุปกรณ์",
+    "load_more": "โหลดเพิ่มเติม"
   },
   "keys": {
     "api_not_found": "ไม่พบคีย์ API",

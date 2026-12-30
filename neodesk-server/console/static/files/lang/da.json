@@ -5750,7 +5750,9 @@
     "uptime": "Oppetid",
     "used": "Brugt",
     "used_of": "{used} af {total}",
-    "version": "Version"
+    "version": "Version",
+    "count_partial": "Viser {loaded} af {total} enheder.",
+    "load_more": "Indlæs flere"
   },
   "keys": {
     "api_not_found": "API nøgle ikke fundet",

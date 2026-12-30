@@ -5744,7 +5744,9 @@
     "uptime": "Tiempo encendido",
     "used": "Usado",
     "used_of": "{used} de {total}",
-    "version": "Versión"
+    "version": "Versión",
+    "count_partial": "Mostrando {loaded} de {total} dispositivos.",
+    "load_more": "Cargar más"
   },
   "keys": {
     "api_not_found": "Clave API no encontrada",

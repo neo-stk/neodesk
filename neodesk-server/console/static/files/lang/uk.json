@@ -5806,7 +5806,9 @@
     "uptime": "Час роботи",
     "used": "Використано",
     "used_of": "{used} з {total}",
-    "version": "Версія"
+    "version": "Версія",
+    "count_partial": "Показано {loaded} із {total} пристроїв.",
+    "load_more": "Завантажити ще"
   },
   "keys": {
     "api_not_found": "Ключ API не знайдено",

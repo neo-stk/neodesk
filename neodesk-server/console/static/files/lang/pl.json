@@ -5796,7 +5796,9 @@
     "uptime": "Czas pracy",
     "used": "Zajęte",
     "used_of": "{used} z {total}",
-    "version": "Wersja"
+    "version": "Wersja",
+    "count_partial": "Wyświetlono {loaded} z {total} urządzeń.",
+    "load_more": "Wczytaj więcej"
   },
   "keys": {
     "api_not_found": "Nie znaleziono klucza API",
