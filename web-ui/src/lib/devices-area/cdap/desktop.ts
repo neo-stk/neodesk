@@ -24,6 +24,7 @@
  */
 
 import type { RDVideo } from '#lib/remote/client/video.ts';
+import { WheelAccumulator } from '#lib/remote/client/wheel.ts';
 
 export type StreamState = 'idle' | 'connecting' | 'open' | 'closed' | 'error';
 
@@ -107,19 +108,6 @@ export function canvasPoint(
 	const x = Math.round((clientX - rect.left - offX) / scale);
 	const y = Math.round((clientY - rect.top - offY) / scale);
 	return { x: Math.min(width - 1, Math.max(0, x)), y: Math.min(height - 1, Math.max(0, y)) };
-}
-
-/** One wheel step: -1, 0 or 1 per axis; Shift turns a vertical wheel sideways */
-export function wheelStep(dx: number, dy: number, shift: boolean): { deltaX: number; deltaY: number } {
-	let x = dx;
-	let y = dy;
-	if (shift && y !== 0 && x === 0) {
-		x = y;
-		y = 0;
-	}
-	if (Math.abs(x) > Math.abs(y)) return { deltaX: x > 0 ? -1 : 1, deltaY: 0 };
-	if (y !== 0) return { deltaX: 0, deltaY: y > 0 ? -1 : 1 };
-	return { deltaX: 0, deltaY: 0 };
 }
 
 export interface KeyLike {
@@ -286,6 +274,7 @@ export class DesktopSession {
 	#quality: ReturnType<typeof setInterval> | null = null;
 	#presence: ReturnType<typeof setInterval> | null = null;
 	#cursors = new Map<string, string>();
+	#wheel = new WheelAccumulator();
 	#img: HTMLImageElement | null = null;
 
 	constructor(o: DesktopOptions) {
@@ -366,13 +355,33 @@ export class DesktopSession {
 		this.#send({ type: 'input', input_type: 'mouse', x: p.x, y: p.y, button: mouseMask(type, e.button) });
 	}
 
-	wheel(e: { clientX: number; clientY: number; deltaX: number; deltaY: number; shiftKey: boolean }): boolean {
-		if (!this.#connected) return false;
-		const step = wheelStep(e.deltaX, e.deltaY, e.shiftKey);
-		if (!step.deltaX && !step.deltaY) return false;
+	/** False when the wheel is the page's; a touchpad's small deltas add up to a step */
+	wheel(e: {
+		clientX: number;
+		clientY: number;
+		deltaX: number;
+		deltaY: number;
+		deltaMode: number;
+		shiftKey: boolean;
+		timeStamp: number;
+	}): boolean {
+		// Shift turns a vertical wheel sideways
+		const sideways = e.shiftKey && e.deltaX === 0;
+		const [dx, dy] = sideways ? [e.deltaY, 0] : [e.deltaX, e.deltaY];
+		if (!this.#connected || (!dx && !dy)) return false;
+		const step = this.#wheel.push(dx, dy, e.deltaMode, e.timeStamp);
+		if (!step) return true;
 		const c = this.#o.canvas;
 		const p = canvasPoint(e.clientX, e.clientY, c.getBoundingClientRect(), c.width, c.height);
-		this.#send({ type: 'input', input_type: 'mouse', x: p.x, y: p.y, ...step, button: MOUSE.wheel });
+		this.#send({
+			type: 'input',
+			input_type: 'mouse',
+			x: p.x,
+			y: p.y,
+			deltaX: step.dx,
+			deltaY: step.dy,
+			button: MOUSE.wheel
+		});
 		return true;
 	}
 
@@ -465,12 +474,12 @@ export class DesktopSession {
 				this.#o.events.onmonitors?.(monitors, typeof msg.active === 'number' ? msg.active : 0);
 				break;
 			}
-			case 'error':
-				this.#o.events.onstate(
-					this.#connected ? 'open' : 'error',
-					typeof msg.error === 'string' ? msg.error : undefined
-				);
+			case 'error': {
+				const error = typeof msg.error === 'string' ? msg.error : undefined;
+				if (this.#connected) this.#o.events.onstate('open', error);
+				else this.#ended('error', error);
 				break;
+			}
 			case 'end':
 				this.close();
 				break;
@@ -676,7 +685,7 @@ export class DesktopSession {
 		this.#prev = now;
 	}
 
-	#ended(state: 'closed' | 'error'): void {
+	#ended(state: 'closed' | 'error', message?: string): void {
 		if (this.#closed) return;
 		this.#closed = true;
 		this.#connected = false;
@@ -697,6 +706,6 @@ export class DesktopSession {
 			}
 		}
 		this.#o.events.oncursor?.('default');
-		this.#o.events.onstate(state);
+		this.#o.events.onstate(state, message);
 	}
 }

@@ -2671,6 +2671,8 @@ export class Viewer {
 		if (!input?._handleKeyDown || !input._handleKeyUp) return;
 		const code = { Meta: 'MetaLeft', 'Alt+Tab': 'Tab', PrintScreen: 'PrintScreen', Escape: 'Escape' }[key];
 		const alt = key === 'Alt+Tab';
+		// The menu left the focus on its button, which would keep the key for the page
+		this.focusScreen();
 		input._handleKeyDown(
 			new KeyboardEvent('keydown', { code, altKey: alt, bubbles: true, cancelable: true })
 		);

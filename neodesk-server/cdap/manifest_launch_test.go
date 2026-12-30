@@ -8,7 +8,7 @@ import (
 // TestManifestTakesTheAudioWidgetAndTheTerminalCapability: a device
 // registers with an audio widget, which the IoT device page renders, and
 // with the capability terminal, which opens its terminal as the
-// capability commands does. A device with neither has no terminal (BUGS
+// capability commands does, also written with capitals. A device with neither has no terminal (BUGS
 // L219).
 func TestManifestTakesTheAudioWidgetAndTheTerminalCapability(t *testing.T) {
 	w := newCDAPWorld(t)
@@ -20,6 +20,7 @@ func TestManifestTakesTheAudioWidgetAndTheTerminalCapability(t *testing.T) {
 	}{
 		{"dev-terminal", []string{"telemetry", "terminal"}, true},
 		{"dev-commands", []string{"commands"}, true},
+		{"dev-capitals", []string{"Terminal"}, true},
 		{"dev-telemetry", []string{"telemetry"}, false},
 	} {
 		c := w.dial(t)

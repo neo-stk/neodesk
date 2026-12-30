@@ -8,7 +8,6 @@ import {
 	keyMessage,
 	mouseMask,
 	qualityReport,
-	wheelStep,
 	type StreamState
 } from '../../../src/lib/devices-area/cdap/desktop.ts';
 import {
@@ -99,13 +98,6 @@ describe('desktop protocol', () => {
 		expect(canvasPoint(100 + 10, 20 + 10, rect, 1000, 1000)).toEqual({ x: 0, y: 11 });
 		expect(canvasPoint(5000, 5000, rect, 1000, 1000)).toEqual({ x: 999, y: 999 });
 		expect(canvasPoint(0, 0, { left: 0, top: 0, width: 0, height: 0 }, 10, 10)).toEqual({ x: 0, y: 0 });
-	});
-
-	test('wheel: one step per event, Shift scrolls sideways', () => {
-		expect(wheelStep(0, 120, false)).toEqual({ deltaX: 0, deltaY: -1 });
-		expect(wheelStep(0, -3, false)).toEqual({ deltaX: 0, deltaY: 1 });
-		expect(wheelStep(0, 120, true)).toEqual({ deltaX: -1, deltaY: 0 });
-		expect(wheelStep(0, 0, false)).toEqual({ deltaX: 0, deltaY: 0 });
 	});
 
 	test('keys: letters and digits as keys, other characters as text, shortcuts as keys', () => {
@@ -240,6 +232,28 @@ describe('desktop session', () => {
 		expect(states.at(-1)![0]).toBe('error');
 	});
 
+	test('the wheel: a touchpad gives a step per 50 pixels, Shift scrolls sideways', () => {
+		const { ws, s } = start();
+		ws.serverOpen();
+		ws.serverSend({ type: 'ready', session_id: 's1' });
+		const at = { clientX: 0, clientY: 0, deltaX: 0, deltaMode: 0 };
+		const before = ws.sent.length;
+		for (let i = 0; i <= 10; i++)
+			expect(s.wheel({ ...at, deltaY: 10, shiftKey: false, timeStamp: 1000 + i * 10 })).toBe(true);
+		expect(ws.sent.slice(before)).toHaveLength(3);
+		expect(ws.sent.at(-1)).toMatchObject({ deltaX: 0, deltaY: -1 });
+		s.wheel({ ...at, deltaY: 120, shiftKey: true, timeStamp: 5000 });
+		expect(ws.sent.at(-1)).toMatchObject({ deltaX: -1, deltaY: 0 });
+	});
+
+	test('a refusal keeps its reason when the socket closes after it', () => {
+		const { ws, states } = start();
+		ws.serverOpen();
+		ws.serverSend({ type: 'error', error: 'Failed to start desktop: no screen' });
+		ws.serverClose();
+		expect(states.at(-1)).toEqual(['error', 'Failed to start desktop: no screen']);
+	});
+
 	test('monitor list and selection', () => {
 		const mons: unknown[] = [];
 		const canvas = document.createElement('canvas');
@@ -307,18 +321,18 @@ describe('video, files and audio sessions', () => {
 		const ws = sockets[0]!;
 		expect(ws.protocols).toEqual(['cdap-filebrowser']);
 		ws.serverOpen();
-		expect(ws.sent[0]).toEqual({ type: 'file_list', path: '/' });
+		expect(ws.sent[0]).toEqual({ type: 'file_list', data: { path: '/' } });
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'var', is_dir: true }] });
 		expect(lists[0]).toEqual(['/', [{ name: 'var', dir: true, size: null, modified: '' }]]);
 		f.enter('var');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/var' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/var' } });
 		ws.serverSend({ type: 'file_list_response', entries: [] });
 		expect(lists.at(-1)).toEqual(['/var', []]);
 		f.up();
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/' } });
 		ws.serverSend({ type: 'file_list_response', entries: [] });
 		f.download('a.txt');
-		const req = ws.sent.at(-1) as { request_id: string; path: string };
+		const { data: req } = ws.sent.at(-1) as { data: { request_id: string; path: string } };
 		expect(req.path).toBe('/a.txt');
 		// An answer to a request the page never made is ignored
 		ws.serverSend({ type: 'file_read_response', request_id: 'dl_forged', data: 'aGk=' });
@@ -326,10 +340,10 @@ describe('video, files and audio sessions', () => {
 		ws.serverSend({ type: 'file_read_response', request_id: req.request_id, data: 'aGk=' });
 		expect(downloads).toEqual([['a.txt', [104, 105]]]);
 		f.remove('a.txt');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', path: '/a.txt' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', data: { path: '/a.txt' } });
 		ws.serverSend({ type: 'file_delete_response', error: 'read-only' });
 		expect(errors).toEqual(['read-only']);
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/' } });
 	});
 
 	test('files: while a listing loads, actions stay in the folder shown and only the last listing asked for is shown', () => {
@@ -351,21 +365,21 @@ describe('video, files and audio sessions', () => {
 		ws.serverOpen();
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'a', is_dir: true }, { name: 'x' }] });
 		f.enter('a');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/a' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/a' } });
 		// The device has not answered: the page still shows / and x is in /
 		f.remove('x');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', path: '/x' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', data: { path: '/x' } });
 		// A second folder asked for before the first answer: it goes out after that answer, which is dropped
 		f.enter('b');
 		expect(ws.sent.filter((m) => (m as { type: string }).type === 'file_list')).toHaveLength(2);
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'in-a' }] });
 		expect(lists.at(-1)).toEqual(['/', ['a', 'x']]);
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/b' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/b' } });
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'in-b' }] });
 		expect(lists.at(-1)).toEqual(['/b', ['in-b']]);
 		expect(f.path).toBe('/b');
 		f.download('in-b');
-		expect((ws.sent.at(-1) as { path: string }).path).toBe('/b/in-b');
+		expect(ws.sent.at(-1)).toMatchObject({ type: 'file_read', data: { path: '/b/in-b' } });
 	});
 
 	test('audio data: base64 checked, 16-bit PCM to floats, loudness', () => {

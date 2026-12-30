@@ -21,14 +21,16 @@
 	let session: AudioSession | null = null;
 	let connectBtn = $state<HTMLElement | null>(null);
 	let phase = $state<StreamState>('idle');
+	let message = $state('');
 	let muted = $state(false);
 	let level = $state(0);
 	let meter: ReturnType<typeof setInterval> | undefined;
 
 	function connect() {
 		if (session) return;
-		const s = new AudioSession(cdapSocketUrl(deviceId, 'audio'), (state) => {
+		const s = new AudioSession(cdapSocketUrl(deviceId, 'audio'), (state, msg) => {
 			phase = state;
+			message = msg ?? '';
 			if (state === 'open') {
 				clearInterval(meter);
 				meter = setInterval(() => (level = s.level), 100);
@@ -69,7 +71,7 @@
 			: phase === 'connecting'
 				? { tone: 'waiting', label: tf('cdap.connecting', 'Connecting…') }
 				: phase === 'error'
-					? { tone: 'danger', label: tf('cdap.stream_failed', 'Could not connect.') }
+					? { tone: 'danger', label: message || tf('cdap.stream_failed', 'Could not connect.') }
 					: { tone: 'neutral', label: t('cdap.disconnected') }
 	);
 </script>

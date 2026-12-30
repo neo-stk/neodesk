@@ -48,6 +48,12 @@ class FakeSocket {
 		this.onmessage?.({ data });
 		for (const fn of this.listeners.get('message') ?? []) fn({ data });
 	}
+	/** The close event, which comes later than close() */
+	ended(reason = '') {
+		this.readyState = 3;
+		this.onclose?.({ reason });
+		for (const fn of this.listeners.get('close') ?? []) fn({ reason });
+	}
 }
 
 beforeEach(() => {
@@ -113,6 +119,87 @@ describe('CDAP file transfer socket', () => {
 		refuse = false;
 		t.ft.downloadFile('/docs', { name: 'b.txt', size: 1 });
 		await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+	});
+});
+
+describe('CDAP transfers that wait for the device', () => {
+	/** An upload that was sent; `answers` are the transfer events the sheet gets for it */
+	async function upload() {
+		const events: [string, Record<string, unknown>][] = [];
+		const ft = new g.CDAPFileTransfer({
+			deviceId: 'cdap-1',
+			emit: (ev: string, data?: unknown) => events.push([ev, (data ?? {}) as Record<string, unknown>])
+		});
+		const id = ft.uploadFile(new File(['abc'], 'a.txt'), '/etc');
+		const ws = FakeSocket.made[0]!;
+		ws.open();
+		await vi.waitFor(() => expect(ws.sent).toHaveLength(1));
+		const sent = JSON.parse(String(ws.sent[0])) as { type: string; data: Record<string, unknown> };
+		const answers = () =>
+			events.filter(([ev]) => /_(complete|error)$/.test(ev)).map(([ev, d]) => [ev, d.id, d.error]);
+		expect(answers()).toEqual([]);
+		return { ft, ws, id, sent, answers };
+	}
+
+	test('an upload is done when the device wrote the file', async () => {
+		const { ws, id, sent, answers } = await upload();
+		expect(sent).toMatchObject({ type: 'file_write', data: { path: '/etc/a.txt', data: btoa('abc') } });
+		ws.message(JSON.stringify({ type: 'file_write_response', request_id: sent.data.request_id }));
+		expect(answers()).toEqual([['file_transfer_complete', id, undefined]]);
+	});
+
+	test('an upload the device refuses fails with its reason, also without the request id', async () => {
+		const { ws, id, answers } = await upload();
+		ws.message(JSON.stringify({ type: 'file_write_response', error: 'read-only' }));
+		expect(answers()).toEqual([['file_transfer_error', id, 'read-only']]);
+	});
+
+	test('an upload and a download fail when the connection drops', async () => {
+		const { ft, ws, id, answers } = await upload();
+		const download = ft.downloadFile('/etc', { name: 'b.txt' });
+		await vi.waitFor(() => expect(ws.sent).toHaveLength(2));
+		ws.ended();
+		const closed = 'File transfer connection closed';
+		expect(answers()).toEqual([
+			['file_transfer_error', id, closed],
+			['file_transfer_error', download, closed]
+		]);
+	});
+});
+
+describe('the end of a CDAP session', () => {
+	function streaming() {
+		const s = new g.CDAPSession(document.createElement('canvas'), { deviceId: 'cdap-1' });
+		const ends: unknown[] = [];
+		s.on('disconnected', (reason: unknown) => ends.push(reason));
+		void s.connect();
+		const desktops = () => FakeSocket.made.filter((w) => w.url.endsWith('/desktop'));
+		const ws = desktops()[0]!;
+		ws.open();
+		ws.message(JSON.stringify({ type: 'ready', session_id: 's1' }));
+		return { s, ends, desktops, ws };
+	}
+
+	test('is said once, by the end message, the close or Disconnect', () => {
+		const { s, ends, ws } = streaming();
+		ws.message(JSON.stringify({ type: 'end', reason: 'agent_shutdown' }));
+		ws.ended('agent_shutdown');
+		s.disconnect();
+		expect(ends).toEqual(['agent_shutdown']);
+	});
+
+	test('does not come when the session changes the video format: it connects again once the socket closed', () => {
+		const { s, ends, desktops, ws } = streaming();
+		s._handleCodecFailed('av1');
+		expect(desktops()).toHaveLength(1);
+		ws.ended('codec_fallback');
+		expect(desktops()).toHaveLength(2);
+		expect(s.state).toBe('connecting');
+		expect(ends).toEqual([]);
+		s.disconnect();
+		desktops()[1]!.ended();
+		expect(desktops()).toHaveLength(2);
+		expect(ends).toEqual(['user']);
 	});
 });
 
