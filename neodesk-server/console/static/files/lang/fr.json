@@ -4161,7 +4161,8 @@
     "update_now_refused": "L'appareil n'a pas accepté la demande de mise à jour.",
     "update_now_refused_not_elevated": "L'appareil n'autorise pas ce serveur à le gérer, la mise à jour ne peut donc pas lui être demandée.",
     "update_now_refused_no_self_update": "Cette installation ne se met pas à jour elle-même. Mettez-la à jour de la même façon qu'elle a été installée.",
-    "update_now_refused_command_not_supported": "La mise à jour ne peut pas être demandée à cette version de NeoDesk. Mettez-la à jour une fois à la main."
+    "update_now_refused_command_not_supported": "La mise à jour ne peut pas être demandée à cette version de NeoDesk. Mettez-la à jour une fois à la main.",
+    "update_now_newest": "L'appareil utilise déjà la version la plus récente."
   },
   "device_response": {
     "allow": "Autoriser les nouvelles sessions",

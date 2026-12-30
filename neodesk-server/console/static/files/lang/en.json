@@ -4161,7 +4161,8 @@
         "update_now_refused": "The device didn't take the request to update.",
         "update_now_refused_not_elevated": "The device doesn't let this server manage it, so it can't be asked to update.",
         "update_now_refused_no_self_update": "This installation doesn't update itself. Update it the way it was installed.",
-        "update_now_refused_command_not_supported": "This version of NeoDesk can't be asked to update. Update it by hand once."
+        "update_now_refused_command_not_supported": "This version of NeoDesk can't be asked to update. Update it by hand once.",
+        "update_now_newest": "The device already runs the newest version."
     },
     "device_response": {
         "allow": "Allow new sessions",

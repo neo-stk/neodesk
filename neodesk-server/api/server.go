@@ -257,6 +257,8 @@ type Server struct {
 	// companionUpdates answers an installed Companion's heartbeat with its
 	// update (SetCompanionUpdates)
 	companionUpdates atomic.Pointer[func(context.Context, CompanionUpdateQuery) *CompanionUpdate]
+	// headlessNewest knows the newest NeoDesk Headless (SetHeadlessNewest)
+	headlessNewest atomic.Pointer[func(version string) bool]
 	// companionFiles serves the update files on the API port
 	// (SetCompanionUpdateFiles)
 	companionFiles atomic.Pointer[http.Handler]

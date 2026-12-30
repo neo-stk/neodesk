@@ -28,6 +28,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/fleet"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
@@ -199,6 +200,14 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetCompanionUpdates(companionUpdateAnswer(updates))
 		apiSrv.SetCompanionUpdateFiles(listen.UpdateFiles(updates.Handler(), cfg.ClientIP))
 	}
+	// "Update now" of a device without a desktop ends at once when it runs
+	// the newest version already
+	if releases := srv.Deps().Releases; releases != nil {
+		apiSrv.SetHeadlessNewest(func(version string) bool {
+			newest := releases.NewestVersion()
+			return newest != "" && updater.CompareVersions(version, newest) >= 0
+		})
+	}
 	// The desktop sign-in through the console sends the app to the
 	// console's page (DECISIONS A276)
 	if mail := srv.Deps().Mail; mail != nil {
@@ -293,6 +302,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetEnrollmentPresets(nil)
 		apiSrv.SetCompanionUpdates(nil)
 		apiSrv.SetCompanionUpdateFiles(nil)
+		apiSrv.SetHeadlessNewest(nil)
 		apiSrv.SetDeviceChat(nil)
 		apiSrv.SetOutsideHandler(nil)
 		setAPIProxy(apiSrv.PortHandler())

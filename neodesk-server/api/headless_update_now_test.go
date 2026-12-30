@@ -57,6 +57,9 @@ func TestUpdateNow(t *testing.T) {
 	d.srv.SetNudger(n)
 	d.capabilities = []string{CapHeartbeatNudge}
 	d.beat(t, nil)
+	if err := d.srv.db.UpdatePeerSysinfo(d.id, "server-1", "Linux", "1.8.0"); err != nil {
+		t.Fatal(err)
+	}
 	if code, body := d.ask(t, auth.RoleAdmin); code != http.StatusConflict {
 		t.Fatalf("a device that doesn't take it: %d %s", code, body)
 	}
@@ -90,9 +93,9 @@ func TestUpdateNow(t *testing.T) {
 		t.Fatalf("the device got %v", commands)
 	}
 	d.answer(t, commands[0]["id"], "queued", map[string]any{"status": "queued", "state": "waiting",
-		"reason": "a session or a task is open", "waits_for": []string{"task", "session", "surprise"}})
+		"reason": "a session or a task is open", "waits_for": []string{"task", "terminal", "session", "surprise"}})
 	_, request := d.shown(t)
-	if waits, _ := json.Marshal(request["waits_for"]); request["state"] != "waiting" || string(waits) != `["session","task"]` {
+	if waits, _ := json.Marshal(request["waits_for"]); request["state"] != "waiting" || string(waits) != `["terminal","task"]` {
 		t.Fatalf("a waiting update: %v", request)
 	}
 
@@ -106,6 +109,16 @@ func TestUpdateNow(t *testing.T) {
 	}
 	if len(n.ids) != 1 {
 		t.Fatalf("a refused second request nudged again: %v", n.ids)
+	}
+
+	// Nothing is waited for once the device has the newest version, and it can
+	// be asked again
+	d.srv.SetHeadlessNewest(func(string) bool { return true })
+	if _, request := d.shown(t); request["state"] != "newest" {
+		t.Fatalf("with the newest version: %v", request)
+	}
+	if code, body := d.ask(t, auth.RoleAdmin); code != http.StatusAccepted {
+		t.Fatalf("asked again with the newest version: %d %s", code, body)
 	}
 }
 
@@ -146,26 +159,31 @@ func TestUpdateNowStandsAt(t *testing.T) {
 	const soon, later, nextDay = time.Minute, time.Hour, 25 * time.Hour
 	for name, tc := range map[string]struct {
 		answer, version string
+		newest          bool
 		update          *headlessUpdateView
 		now             time.Duration
 		want            string
 	}{
-		"on its way":                          {"", "1.7.2", nil, soon, "queued"},
-		"never fetched":                       {"", "1.7.2", nil, later, "no_answer"},
-		"never fetched, long ago":             {"", "1.7.2", nil, nextDay, ""},
-		"refused long ago":                    {"refused", "1.7.2", nil, nextDay, ""},
-		"looks for a version":                 {"started", "1.7.2", report("idle", -later), soon, "started"},
-		"an older failure doesn't end it":     {"started", "1.7.2", report("failed", -later), soon, "started"},
-		"waits after all":                     {"started", "1.7.2", report("waiting", soon), later, "waiting"},
-		"updates after waiting":               {"waiting", "1.7.2", report("updating", soon), later, "updating"},
-		"on trial with the new version":       {"started", "1.7.3", report("updating", soon), later, "updating"},
-		"failed since":                        {"started", "1.7.2", report("failed", soon), later, ""},
-		"runs the new version":                {"waiting", "1.7.3", report("idle", soon), later, "done"},
-		"runs the new version since long ago": {"waiting", "1.7.3", report("idle", soon), nextDay, ""},
-		"nothing newer":                       {"started", "1.7.2", report("idle", -later), later, "unchanged"},
+		"on its way":                          {"", "1.7.2", false, nil, soon, "queued"},
+		"never fetched":                       {"", "1.7.2", false, nil, later, "no_answer"},
+		"never fetched, long ago":             {"", "1.7.2", false, nil, nextDay, ""},
+		"refused long ago":                    {"refused", "1.7.2", false, nil, nextDay, ""},
+		"looks for a version":                 {"started", "1.7.2", false, report("idle", -later), soon, "started"},
+		"an older failure doesn't end it":     {"started", "1.7.2", false, report("failed", -later), soon, "started"},
+		"waits after all":                     {"started", "1.7.2", false, report("waiting", soon), later, "waiting"},
+		"updates after waiting":               {"waiting", "1.7.2", false, report("updating", soon), later, "updating"},
+		"on trial with the new version":       {"started", "1.7.3", false, report("updating", soon), later, "updating"},
+		"failed since":                        {"started", "1.7.2", false, report("failed", soon), later, ""},
+		"runs the new version":                {"waiting", "1.7.3", false, report("idle", soon), later, "done"},
+		"runs the new version since long ago": {"waiting", "1.7.3", false, report("idle", soon), nextDay, ""},
+		"has the newest version":              {"started", "1.7.2", true, report("idle", -later), soon, "newest"},
+		"has it, and a session was open":      {"waiting", "1.7.2", true, report("idle", -later), soon, "newest"},
+		"finds one the server doesn't know":   {"started", "1.7.2", true, report("waiting", soon), later, "waiting"},
+		"has the newest since long ago":       {"started", "1.7.2", true, nil, nextDay, ""},
+		"nothing newer":                       {"started", "1.7.2", false, report("idle", -later), later, "unchanged"},
 	} {
 		request := updateNowRequest{State: tc.answer, Version: "1.7.2", RequestedAt: httpx.TimeOf(asked), AnsweredAt: httpx.TimeOf(asked)}
-		if got := request.standsAt(tc.version, tc.update, asked.Add(tc.now)); got != tc.want {
+		if got := request.standsAt(tc.version, tc.newest, tc.update, asked.Add(tc.now)); got != tc.want {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)
 		}
 	}

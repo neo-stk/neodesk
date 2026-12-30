@@ -43,6 +43,7 @@ const (
 	updateNowUpdating  = "updating"
 	updateNowDone      = "done"
 	updateNowUnchanged = "unchanged"
+	updateNowNewest    = "newest"
 )
 
 var (
@@ -123,6 +124,10 @@ func (s *Server) noteUpdateNowAnswer(deviceID string, commandID int64, status st
 		request.State = answer.State
 		if answer.State == updateNowWaiting {
 			for _, what := range updateNowWaitsFor {
+				// The device counts a terminal as a session too
+				if what == "session" && slices.Contains(answer.WaitsFor, "terminal") {
+					continue
+				}
 				if slices.Contains(answer.WaitsFor, what) {
 					request.WaitsFor = append(request.WaitsFor, what)
 				}
@@ -147,7 +152,7 @@ func (s *Server) updateNowViewOf(peer *db.Peer, update *headlessUpdateView, now 
 	}
 	view := updateNowView{Available: s.DeviceCapable(peer.ID, CapHeadlessUpdateNow)}
 	if request != nil {
-		if state := request.standsAt(peer.Version, update, now); state != "" {
+		if state := request.standsAt(peer.Version, s.headlessIsNewest(peer.Version), update, now); state != "" {
 			view.Request = &updateNowRequestView{State: state, WaitsFor: []string{}, Code: request.Code, RequestedAt: request.RequestedAt}
 			if state == updateNowWaiting && len(request.WaitsFor) > 0 {
 				view.Request.WaitsFor = request.WaitsFor
@@ -160,10 +165,29 @@ func (s *Server) updateNowViewOf(peer *db.Peer, update *headlessUpdateView, now 
 	return &view, nil
 }
 
+// SetHeadlessNewest names who knows whether a version of NeoDesk Headless is
+// the newest one (the console, which looks for the client's releases); nil
+// for nobody.
+func (s *Server) SetHeadlessNewest(fn func(version string) bool) {
+	if fn == nil {
+		s.headlessNewest.Store(nil)
+		return
+	}
+	s.headlessNewest.Store(&fn)
+}
+
+// headlessIsNewest reports that no newer version is known, false when nobody
+// knows.
+func (s *Server) headlessIsNewest(version string) bool {
+	fn := s.headlessNewest.Load()
+	return fn != nil && version != "" && (*fn)(version)
+}
+
 // standsAt is the state of the request now, "" once there is nothing more to
 // say about it: the report of the device's own update says how it ended, or
-// it ended long ago.
-func (q updateNowRequest) standsAt(version string, update *headlessUpdateView, now time.Time) string {
+// it ended long ago. newest says that version is the newest one known: the
+// device finds nothing to install and doesn't report that.
+func (q updateNowRequest) standsAt(version string, newest bool, update *headlessUpdateView, now time.Time) string {
 	shown := now.Sub(q.RequestedAt.Time) < updateNowShown
 	ended := func(state string) string {
 		if shown {
@@ -193,6 +217,9 @@ func (q updateNowRequest) standsAt(version string, update *headlessUpdateView, n
 	}
 	if version != q.Version {
 		return ended(updateNowDone)
+	}
+	if newest {
+		return ended(updateNowNewest)
 	}
 	if now.Sub(q.AnsweredAt.Time) < updateNowLooks {
 		return q.State

@@ -59,6 +59,8 @@ type HeadlessRelease struct {
 	service  *Service
 	packages map[string]string // name to path
 	sums     map[string]string
+	// absent are the paths of packages a folder doesn't have
+	absent []string
 }
 
 // Package opens a package, false for a name that isn't one of the release's
@@ -72,8 +74,14 @@ func (h *HeadlessRelease) Package(name string) (*os.File, bool) {
 	return f, err == nil
 }
 
-// complete reports whether every package is still the signed one.
+// complete reports whether every package is still the signed one, and the
+// folder has got none that it didn't have.
 func (h *HeadlessRelease) complete() bool {
+	for _, path := range h.absent {
+		if _, err := os.Lstat(path); err == nil {
+			return false
+		}
+	}
 	for name, path := range h.packages {
 		if h.service.checkHash(path, h.sums[name]) != nil {
 			return false
@@ -242,6 +250,11 @@ func (s *Service) readHeadless(ctx context.Context, src *headlessSource) (*Headl
 			return nil, err
 		}
 		f, err := s.ensureFile(ctx, rel, file)
+		if file.path != "" && errors.Is(err, os.ErrNotExist) {
+			// A folder needs only the packages of the devices it is for
+			out.absent = append(out.absent, file.path)
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", a.Name, err)
 		}
@@ -251,6 +264,9 @@ func (s *Service) readHeadless(ctx context.Context, src *headlessSource) (*Headl
 		}
 	}
 	if len(out.packages) == 0 {
+		if len(out.absent) > 0 {
+			return nil, fmt.Errorf("the folder has none of the packages %s lists", HeadlessManifestFile)
+		}
 		return nil, ErrNoHeadless
 	}
 	return out, nil

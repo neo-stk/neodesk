@@ -4211,7 +4211,8 @@
     "update_now_refused": "Пристрій не прийняв запит на оновлення.",
     "update_now_refused_not_elevated": "Пристрій не дозволяє цьому серверу керувати ним, тому запит на оновлення неможливий.",
     "update_now_refused_no_self_update": "Ця інсталяція не оновлюється сама. Онови її так само, як її було встановлено.",
-    "update_now_refused_command_not_supported": "Ця версія NeoDesk не приймає запит на оновлення. Онови її один раз вручну."
+    "update_now_refused_command_not_supported": "Ця версія NeoDesk не приймає запит на оновлення. Онови її один раз вручну.",
+    "update_now_newest": "На пристрої вже працює найновіша версія."
   },
   "device_response": {
     "allow": "Дозволити нові сеанси",

@@ -4167,7 +4167,8 @@
     "update_now_refused": "Enheten tog inte emot begäran om att uppdatera.",
     "update_now_refused_not_elevated": "Enheten låter inte den här servern hantera den, så den kan inte ombes att uppdatera.",
     "update_now_refused_no_self_update": "Den här installationen uppdaterar inte sig själv. Uppdatera den på samma sätt som den installerades.",
-    "update_now_refused_command_not_supported": "Den här versionen av NeoDesk kan inte ombes att uppdatera. Uppdatera den en gång för hand."
+    "update_now_refused_command_not_supported": "Den här versionen av NeoDesk kan inte ombes att uppdatera. Uppdatera den en gång för hand.",
+    "update_now_newest": "Enheten kör redan den senaste versionen."
   },
   "device_response": {
     "allow": "Tillåt nya sessioner",
