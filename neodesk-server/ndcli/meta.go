@@ -1,7 +1,6 @@
 package ndcli
 
 import (
-	"bufio"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -68,7 +67,7 @@ func runLogin(_ *Table, args []string, env *Env) int {
 			fmt.Fprintln(env.Stderr, "neodesk:", err)
 			return ExitConfig
 		}
-		token = string(data)
+		token = strings.TrimPrefix(string(data), byteOrderMark)
 	}
 	if token == "" {
 		if env.Terminal != nil && env.Terminal(env.Stdin) && env.ReadSecret != nil {
@@ -81,7 +80,7 @@ func runLogin(_ *Table, args []string, env *Env) int {
 			}
 			token = t
 		} else {
-			line, _ := bufio.NewReader(env.Stdin).ReadString('\n')
+			line, _ := pipedText(env.Stdin).ReadString('\n')
 			token = line
 		}
 	}
