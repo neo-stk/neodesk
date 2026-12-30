@@ -279,6 +279,21 @@ func TestAFailedSignInOfTheServerEventsReachesItsTypesRule(t *testing.T) {
 	}
 }
 
+// A response action's end says how it went: a lock the device can't
+// confirm is unknown, neither a failure nor a success.
+func TestResponseActionsEndHasItsOutcome(t *testing.T) {
+	for status, want := range map[string]string{"done": "success", "not_known": "unknown", "failed": "failure",
+		"refused": "failure", "expired": "failure", "withdrawn": "success"} {
+		ev := producerEvents()[integrations.AuditEntry]
+		details := "Response action lock_screen on 900100001 ended; action=lock_screen; status=" + status + "; code=x"
+		ev.Data["audit"] = integrations.AuditData{ID: 3, Seq: 3, Action: "device_response_finished", Details: &details,
+			CreatedAt: "2026-12-05T10:15:00.123456Z"}
+		if got := leaves(t, mustEncode(t, ev, input()))["neodesk.event.outcome"]; got != want {
+			t.Errorf("status %s: outcome %v, want %s", status, got, want)
+		}
+	}
+}
+
 // Severity: the alert's own where the event has one, the rule's level
 // otherwise; an acknowledgement stays at its level.
 func TestSeverity(t *testing.T) {

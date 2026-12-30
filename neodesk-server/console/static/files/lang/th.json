@@ -4270,7 +4270,9 @@
     "status_refused": "อุปกรณ์ปฏิเสธ",
     "title": "การตอบสนอง",
     "withdraw": "ถอน",
-    "withdraw_action": "ถอน{action}"
+    "withdraw_action": "ถอน{action}",
+    "status_not_known": "ไม่ทราบ",
+    "code_lock_unconfirmed": "ไม่ทราบว่าหน้าจอถูกล็อกอยู่หรือไม่"
   },
   "devices": {
     "access_policy": "นโยบายการเข้าถึง",

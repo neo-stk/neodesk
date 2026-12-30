@@ -4270,7 +4270,9 @@
     "status_refused": "nekad av enheten",
     "title": "Åtgärder",
     "withdraw": "Dra tillbaka",
-    "withdraw_action": "Dra tillbaka {action}"
+    "withdraw_action": "Dra tillbaka {action}",
+    "status_not_known": "okänt",
+    "code_lock_unconfirmed": "Det är inte känt om skärmen är låst."
   },
   "devices": {
     "access_policy": "Åtkomstpolicy",

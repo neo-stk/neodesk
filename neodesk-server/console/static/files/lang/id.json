@@ -4270,7 +4270,9 @@
     "status_refused": "ditolak perangkat",
     "title": "Respons",
     "withdraw": "Tarik",
-    "withdraw_action": "Tarik {action}"
+    "withdraw_action": "Tarik {action}",
+    "status_not_known": "tidak diketahui",
+    "code_lock_unconfirmed": "Tidak diketahui apakah layar terkunci."
   },
   "devices": {
     "access_policy": "Kebijakan Akses",

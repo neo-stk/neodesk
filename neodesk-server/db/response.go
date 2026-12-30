@@ -52,6 +52,10 @@ func ResponseOpen(status string) bool {
 	return status == ResponsePending || status == ResponseRunning
 }
 
+// ResponseLockUnconfirmed is the code of a failed lock whose device can't
+// tell whether the screen is locked (docs/device-response.md 4.3).
+const ResponseLockUnconfirmed = "lock_unconfirmed"
+
 // ErrResponseStateChanged is a state change that lost against another
 // one: the caller reads the state again.
 var ErrResponseStateChanged = errors.New("response: the device's state changed meanwhile")
@@ -91,6 +95,14 @@ type ResponseAction struct {
 	// ShownAt is when a message window was shown (status running)
 	ShownAt    string
 	FinishedAt string
+}
+
+// ResultNotKnown reports whether a's result is not known: the device was
+// told to lock and can't say whether it did. Whoever puts the status into
+// words says "not known" then, never "failed", and nothing locks again
+// because of it.
+func (a *ResponseAction) ResultNotKnown() bool {
+	return a.Kind == ResponseLockScreen && a.Status == ResponseFailed && a.Code == ResponseLockUnconfirmed
 }
 
 // ResponseState is a device's lasting response state as the server keeps

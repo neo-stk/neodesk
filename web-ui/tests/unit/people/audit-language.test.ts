@@ -74,6 +74,13 @@ describe('in German', () => {
 		).toBe(
 			'Sitzung ohne Nachfrage zu Gerät 900100018 abgelehnt; Mitarbeiter: olga; Grund: außerhalb der erlaubten Zeiten; Relay-Sitzung: ab12'
 		);
+		// A lock the device can't confirm says so, as the device panel does
+		expect(
+			detailsText(
+				'Response action lock_screen on 900100018 ended, result not known; action=lock_screen; status=not_known',
+				t
+			)
+		).toContain('Status: nicht bekannt');
 		// Anything else stays as the server wrote it
 		expect(detailsText('Language xx deleted', t)).toBe('Language xx deleted');
 		expect(detailsText('Moved a; b; c=1', t)).toBe('Moved a; b; c=1');

@@ -4337,7 +4337,9 @@
     "status_refused": "رفضه الجهاز",
     "title": "الاستجابة",
     "withdraw": "سحب",
-    "withdraw_action": "سحب {action}"
+    "withdraw_action": "سحب {action}",
+    "status_not_known": "غير معروف",
+    "code_lock_unconfirmed": "ليس معروفًا ما إذا كانت الشاشة مقفلة."
   },
   "devices": {
     "access_policy": "سياسة الوصول",

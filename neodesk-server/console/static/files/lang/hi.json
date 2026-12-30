@@ -4270,7 +4270,9 @@
     "status_refused": "डिवाइस ने अस्वीकार किया",
     "title": "प्रतिक्रिया",
     "withdraw": "वापस लें",
-    "withdraw_action": "{action} वापस लें"
+    "withdraw_action": "{action} वापस लें",
+    "status_not_known": "ज्ञात नहीं",
+    "code_lock_unconfirmed": "यह ज्ञात नहीं है कि स्क्रीन लॉक है या नहीं।"
   },
   "devices": {
     "access_policy": "एक्सेस नीति",

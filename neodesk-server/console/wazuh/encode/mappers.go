@@ -530,6 +530,9 @@ func audit(e *event) error {
 		// fixed text; the row's description says it in words
 		e.category, e.level, e.subject = string(row.Category), row.Level, row.Description
 	}
+	if action == "device_response_finished" {
+		e.outcome = responseOutcome(e.text("audit", "details"))
+	}
 	l := e.l
 	if v := e.get("audit", "seq"); v != nil {
 		n, ok, err := number(v)
@@ -561,6 +564,26 @@ func audit(e *event) error {
 		l.str("neodesk.signin.channel", e.text("signin", "channel"))
 	}
 	return nil
+}
+
+// responseOutcome is the outcome of a response action that ended, by the
+// status in its entry's details (api auditResponseEnded): "" where the
+// status says nothing against the action's own outcome.
+func responseOutcome(details string) string {
+	for _, part := range strings.Split(details, "; ") {
+		status, ok := strings.CutPrefix(part, "status=")
+		if !ok {
+			continue
+		}
+		switch status {
+		case "not_known":
+			return "unknown"
+		case "failed", "refused", "expired":
+			return "failure"
+		}
+		return ""
+	}
+	return ""
 }
 
 // wholeDigits reports a whole number written with digits only, of any

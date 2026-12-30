@@ -4264,7 +4264,9 @@
         "status_refused": "refused by the device",
         "title": "Response",
         "withdraw": "Withdraw",
-        "withdraw_action": "Withdraw {action}"
+        "withdraw_action": "Withdraw {action}",
+        "status_not_known": "not known",
+        "code_lock_unconfirmed": "It isn't known whether the screen is locked."
     },
     "devices": {
         "access_policy": "Access policy",
