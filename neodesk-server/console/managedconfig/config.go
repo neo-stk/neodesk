@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -462,7 +463,7 @@ func (c *Config) Apply(settings []Setting) (Applied, error) {
 		}
 	}
 
-	if err := os.MkdirAll(filepath.Dir(p.EnvPath), 0o755); err != nil {
+	if err := fixedpath.MkdirAll(filepath.Dir(p.EnvPath), 0o755); err != nil {
 		return Applied{}, fmt.Errorf("create the folder of %s: %w", p.EnvPath, err)
 	}
 	stamp := strings.NewReplacer(":", "-", ".", "-").Replace(c.opts.Now().UTC().Format("2006-01-02T15:04:05.000Z"))

@@ -92,6 +92,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 )
@@ -273,6 +274,9 @@ func clientAPIPort(cfg *config.Config) int {
 	return cfg.APIPort
 }
 
+// makeDefault is fixedpath.MakeDefault. Tests replace it.
+var makeDefault = fixedpath.MakeDefault
+
 // New builds the console server: its services, the pipeline and the
 // routes of every group. Nothing runs before Start.
 func New(ctx context.Context, opts Options) (*Server, error) {
@@ -295,6 +299,14 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	}
 	defer unlock()
 
+	// Before anything is made in it, also when DATA_DIR names another folder.
+	// An account that may not make it runs without: what needs the folder
+	// fails on its own, and the session secret stays in memory
+	if err := makeDefault(cfg.ConsoleDir); errors.Is(err, fs.ErrPermission) {
+		logging.Logf("console", "WARN: this account may not make the console's folder, name one it may change in CONSOLE_DIR: %v", err)
+	} else if err != nil {
+		return nil, fmt.Errorf("the console's folder: %w", err)
+	}
 	if err := os.MkdirAll(cfg.UploadsDir, 0o755); err != nil {
 		logging.Logf("console", "WARN: cannot create the uploads folder %s: %v", cfg.UploadsDir, err)
 	}

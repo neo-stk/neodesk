@@ -923,6 +923,10 @@ func (f rootedFiles) WriteFile(name string, data []byte, perm fs.FileMode) error
 	return os.WriteFile(name, data, perm)
 }
 
+func (f rootedFiles) WritePrivate(name string, data []byte) error {
+	return f.WriteFile(name, data, 0o600)
+}
+
 func (f rootedFiles) Chmod(name string, mode fs.FileMode) error {
 	if !f.inside(name) {
 		return &fs.PathError{Op: "chmod", Path: name, Err: fs.ErrPermission}

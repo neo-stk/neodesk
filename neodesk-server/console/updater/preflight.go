@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // Check is one capability check (getCapabilityReport).
@@ -290,7 +291,7 @@ func (s *Service) Preflight(ctx context.Context, remoteSHA string) Preflight {
 		return out
 	}
 	out.CanBuildServer = true
-	if err := os.MkdirAll(s.opts.DataDir, 0o755); err != nil || writable(s.opts.DataDir) != nil {
+	if err := fixedpath.MkdirAll(s.opts.DataDir, 0o755); err != nil || writable(s.opts.DataDir) != nil {
 		out.Issues = append(out.Issues, "Console data directory is not writable: "+s.opts.DataDir)
 	}
 	disk := s.disk(s.opts.DataDir)

@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -29,7 +31,7 @@ const lastGoodFile = ".session_secret.last-good"
 //  1. SESSION_SECRET from the environment, when it is not empty.
 //  2. The file .session_secret in dataDir, without white space around it.
 //  3. A new secret of 32 random bytes written as 64 hex characters. It is
-//     saved to that file (mode 0600, no line break at the end) so the next
+//     saved to that file (private, no line break at the end) so the next
 //     start finds it. When saving fails the secret is still returned, and
 //     it lasts until the process ends.
 //
@@ -59,6 +61,7 @@ func LoadSecretNotice(getenv func(string) string, dataDir string) (secret, notic
 		}
 		secret := strings.Trim(string(content), jsWhitespace)
 		if usableSecret(secret) {
+			fixedpath.WarnSecret(path)
 			rememberGood(dataDir, secret)
 			return secret, "", nil
 		}
@@ -120,16 +123,16 @@ func rememberGood(dataDir, secret string) {
 	if lastGood(dataDir) == secret {
 		return
 	}
-	if err := os.WriteFile(filepath.Join(dataDir, lastGoodFile), []byte(secret), 0o600); err != nil {
+	if err := private.Replace(filepath.Join(dataDir, lastGoodFile), []byte(secret)); err != nil {
 		logging.Logf("session", "WARN: could not keep a copy of the session secret: %v", err)
 	}
 }
 
 func saveSecret(dataDir, path, secret string) error {
-	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+	if err := fixedpath.MkdirAll(dataDir, 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(secret), 0o600)
+	return private.Replace(path, []byte(secret))
 }
 
 // sign returns the signed form of a session id: the id, a dot, and the

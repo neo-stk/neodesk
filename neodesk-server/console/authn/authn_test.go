@@ -392,10 +392,25 @@ func TestCredentialDirsOnWindows(t *testing.T) {
 	}
 	defer func(f func(string, string) bool) { usable = f }(usable)
 	usable = func(path, setting string) bool {
-		return setting == "KEYS_PATH" && path != filepath.Join(`C:\RustDesk`, ".admin_credentials")
+		return setting == "" && path != filepath.Join(`C:\RustDesk`, ".admin_credentials")
 	}
 	want := []string{"/keys", filepath.Join("/keys", "data"), "/data", `C:\NeoDesk\data`}
 	if got := credentialDirsFor(files, Settings{KeysPath: "/keys", DataDir: "/data"}, true); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("folders %v, want %v", got, want)
+	}
+}
+
+// A folder the settings name is not asked about once more by its fixed name.
+func TestCredentialDirsNamedBySettings(t *testing.T) {
+	files := newMemFS()
+	files.place(fileVector{Path: filepath.Join(`C:\RustDesk`, ".admin_credentials"), Content: "Admin Password: x\n"})
+	defer func(f func(string, string) bool) { usable = f }(usable)
+	usable = func(path, _ string) bool {
+		t.Errorf("asked about %s", path)
+		return false
+	}
+	want := []string{`c:\rustdesk`, filepath.Join(`c:\rustdesk`, "data")}
+	if got := credentialDirsFor(files, Settings{KeysPath: `c:\rustdesk`}, true); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("folders %v, want %v", got, want)
 	}
 }

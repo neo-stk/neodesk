@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // A backup before an install is a folder DATA_DIR/backups/pre-update-<time>
@@ -237,7 +238,7 @@ func parseLeadingInt(text string) (int, bool) {
 // half way is removed.
 func (s *Service) createBackup(ctx context.Context, paths BinaryPaths, minRollback string) (_ string, _ int, err error) {
 	root := s.backupRoot()
-	if err := os.MkdirAll(root, 0o750); err != nil {
+	if err := fixedpath.MkdirAll(root, 0o750); err != nil {
 		return "", 0, fmt.Errorf("create backup folder: %w", err)
 	}
 	// A new folder, never one that exists: a failed backup removes it.

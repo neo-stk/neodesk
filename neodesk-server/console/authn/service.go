@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 )
 
@@ -47,6 +48,9 @@ type FS interface {
 	// WriteFile replaces the file's content. A file it creates gets perm
 	// (less the process's umask); an existing file keeps its mode.
 	WriteFile(name string, data []byte, perm fs.FileMode) error
+	// WritePrivate is WriteFile with the mode 0600, and on Windows with an
+	// access list of its own for a file it creates (package private).
+	WritePrivate(name string, data []byte) error
 	// Chmod sets the file's mode, whatever the umask.
 	Chmod(name string, mode fs.FileMode) error
 	Remove(name string) error
@@ -64,6 +68,9 @@ func (osFS) Exists(name string) bool {
 func (osFS) ReadFile(name string) ([]byte, error) { return os.ReadFile(name) }
 func (osFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	return os.WriteFile(name, data, perm)
+}
+func (osFS) WritePrivate(name string, data []byte) error {
+	return private.Write(name, data)
 }
 func (osFS) Chmod(name string, mode fs.FileMode) error { return os.Chmod(name, mode) }
 func (osFS) Remove(name string) error                  { return os.Remove(name) }

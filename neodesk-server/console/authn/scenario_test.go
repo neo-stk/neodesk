@@ -209,6 +209,8 @@ func (m *memFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	return nil
 }
 
+func (m *memFS) WritePrivate(name string, data []byte) error { return m.WriteFile(name, data, 0o600) }
+
 func (m *memFS) Chmod(name string, mode fs.FileMode) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
