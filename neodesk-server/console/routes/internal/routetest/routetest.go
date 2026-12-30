@@ -180,7 +180,13 @@ func New(t *testing.T, o Options) *World {
 	if err != nil {
 		t.Fatalf("console.New: %v", err)
 	}
-	t.Cleanup(s.Stop)
+	t.Cleanup(func() {
+		s.Stop()
+		// What a request started in the background still reads the database.
+		// Stop waits for it only when the console's jobs run, as they do
+		// on a server
+		s.Deps().Alerts.Wait()
+	})
 
 	d := s.Deps()
 	s.Router().Get("/__test/signin/{role}", func(rw http.ResponseWriter, r *http.Request) {
