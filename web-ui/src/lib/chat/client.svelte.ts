@@ -19,6 +19,7 @@ import {
 	emptyThread,
 	isMine,
 	pendingMessage,
+	staleThread,
 	withHistory,
 	withMessage,
 	withRead,
@@ -121,12 +122,8 @@ class ChatClient {
 				if (s === 'open') {
 					// Pages asked for on the old socket won't come
 					this.historyAsked.clear();
-					// Missed messages can span several pages. Start a contiguous history again.
 					this.threads = Object.fromEntries(
-						Object.entries(this.threads).map(([conv, thread]) => [
-							conv,
-							{ ...emptyThread(), messages: thread.messages.filter((m) => m.pending) }
-						])
+						Object.entries(this.threads).map(([conv, thread]) => [conv, staleThread(thread)])
 					);
 					this.refreshSummary();
 					// Back after a break: the conversations in view again
