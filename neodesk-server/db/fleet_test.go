@@ -438,3 +438,38 @@ func TestAFailedClaimOfAnEventRunCanBeTriedAgain(t *testing.T) {
 		}
 	})
 }
+
+func TestFleetStaleSkipsFreshUnlinkedRunsAndFinishChecksCommandID(t *testing.T) {
+	freshStores(t, func(t *testing.T, store Database) {
+		now := time.Now().UTC().Truncate(time.Second)
+		fleet := *store.Fleet().(*fleetStore)
+		fleet.now = func() time.Time { return now }
+		task := &FleetTask{Name: "T", Type: "script", Targets: "d1", ScheduleType: "immediate", Timeout: 60}
+		if err := fleet.CreateFleetTask(task); err != nil {
+			t.Fatal(err)
+		}
+		run := &FleetRun{TaskID: task.ID, Batch: 1, DeviceID: "d1", CommandID: 0, Attempt: 1}
+		if err := fleet.StartFleetRuns(task.ID, 1, "", []*FleetRun{run}, nil); err != nil {
+			t.Fatal(err)
+		}
+		// Freshly created unlinked run must not be swept immediately.
+		if stale, err := fleet.ListStaleFleetRuns(); err != nil || len(stale) != 0 {
+			t.Fatalf("fresh unlinked run was marked stale: %+v %v", stale, err)
+		}
+		// Once past the recovery window, an abandoned unlinked run becomes stale.
+		now = now.Add(11 * time.Minute)
+		if stale, err := fleet.ListStaleFleetRuns(); err != nil || len(stale) != 1 {
+			t.Fatalf("abandoned unlinked run after 11m: %+v %v", stale, err)
+		}
+		// Linking a command prevents a stale finish for command_id=0 from closing it.
+		staleCopy := *run
+		run.CommandID = queueTestCommand(t, store, "d1", "fleet.run", now.Add(time.Hour))
+		if err := fleet.UpdateFleetRun(run); err != nil {
+			t.Fatal(err)
+		}
+		staleCopy.Status = FleetRunTimeout
+		if done, err := fleet.FinishFleetRun(&staleCopy, nil); err != nil || done {
+			t.Fatalf("FinishFleetRun closed run with wrong command_id: done=%v err=%v", done, err)
+		}
+	})
+}

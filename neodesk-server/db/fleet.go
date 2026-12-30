@@ -1167,9 +1167,9 @@ func (f *fleetStore) FinishFleetRun(r *FleetRun, ended *FleetEvent) (done bool, 
 
 func (f *fleetStore) finishRun(b fleetBackend, r *FleetRun) (bool, error) {
 	n, err := b.exec(`UPDATE fleet_task_runs SET status = ?, exit_code = ?, output = ?, started_at = ?, finished_at = ?, updated_at = ?
-		WHERE id = ? AND attempt = ? AND status IN (?, ?)`,
+		WHERE id = ? AND command_id = ? AND attempt = ? AND status IN (?, ?)`,
 		r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
-		r.ID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
+		r.ID, r.CommandID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
 	return n > 0, err
 }
 
@@ -1251,10 +1251,11 @@ func (f *fleetStore) ListOpenFleetRuns(taskID int64) ([]*FleetRun, error) {
 
 func (f *fleetStore) ListStaleFleetRuns() ([]*FleetRun, error) {
 	out := []*FleetRun{}
+	cutoff := f.now().UTC().Add(-10 * time.Minute).Format(time.RFC3339)
 	err := f.b.each(`SELECT `+prefixed("r.", fleetRunColumns)+` FROM fleet_task_runs r
-		WHERE r.status IN ('pending', 'running') AND NOT EXISTS (
+		WHERE r.status IN ('pending', 'running') AND (r.command_id <> 0 OR r.created_at < ?) AND NOT EXISTS (
 			SELECT 1 FROM device_telemetry_commands c WHERE c.id = r.command_id AND c.device_id = r.device_id AND `+f.b.openCommand()+`)
-		ORDER BY r.id`, nil, func(scan func(dest ...any) error) error {
+		ORDER BY r.id`, []any{cutoff}, func(scan func(dest ...any) error) error {
 		r, err := scanFleetRun(scan)
 		if err == nil {
 			out = append(out, r)
