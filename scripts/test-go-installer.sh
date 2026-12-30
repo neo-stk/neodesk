@@ -276,6 +276,120 @@ test_failed_update_puts_the_previous_binary_back() (
     rm -rf "$TEST_DIR"
 )
 
+# On a disk of its own that is too small, an update stops before it writes or
+# stops anything, whether the binaries or the backup don't fit. When the disk
+# fills up all the same, the installed binary and the earlier copy stay, no
+# part of a file does, and the server starts again.
+test_update_on_a_small_disk() (
+    load
+    local disk="$TEST_DIR/disk" out before as_root=()
+    [ "$(id -u)" = 0 ] || as_root=(sudo -n)
+    mkdir "$disk"
+    if ! "${as_root[@]}" mount -t tmpfs -o "size=100m,uid=$(id -u),mode=755" tmpfs "$disk" 2>/dev/null; then
+        [ -z "${CI:-}" ] || fail "no small disk could be made"
+        echo "test_update_on_a_small_disk skipped: it needs root for a small disk"
+        exit 0
+    fi
+    # shellcheck disable=SC2064
+    trap "${as_root[*]} umount '$disk'; rm -rf '$TEST_DIR'" EXIT
+    RUSTDESK_PATH="$disk/neodesk"
+    BACKUP_DIR="$disk/backups"
+    DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3"
+    UPDATE_RESERVE_MB=5
+    mkdir "$RUSTDESK_PATH"
+    printf 'DB_TYPE=sqlite\n' > "$CONSOLE_PATH/.env"
+    # A binary of 20 MB. Its backup has a copy of the database and the
+    # archive in the folder at the same time, as the server's
+    server() {
+        printf '#!/bin/sh\n# upgrade-env --from FILE; verify-release --manifest FILE; backup [--out DIR]\n'
+        printf 'case "$1" in backup) cp "%s" "$3/copy" && cat "$3/copy" > "$3/archive.tar.gz" && rm "$3/copy" || { rm -f "$3"/*; echo "neodesk-server backup: no space left on device" >&2; exit 1; } ;; *) echo %s ;; esac\nexit\n' "$DB_PATH" "$1"
+        head -c 20971520 /dev/urandom
+    }
+    server before > "$RUSTDESK_PATH/neodesk-server"
+    server new > "$TEST_DIR/new"
+    chmod +x "$RUSTDESK_PATH/neodesk-server" "$TEST_DIR/new"
+    printf 'earlier\n' > "$RUSTDESK_PATH/neodesk-server.prev"
+    obtain_server_binary() {
+        STAGED_SERVER_DIR=$(mktemp -d "$TEST_DIR/staged.XXXXXX")
+        STAGED_SERVER_BINARY="$STAGED_SERVER_DIR/neodesk-server"
+        cp "$TEST_DIR/new" "$STAGED_SERVER_BINARY"
+    }
+    SERVER_BINARY_FILE="$TEST_DIR/new"
+    LOG_FILE="$TEST_DIR/log"
+    print_info() { echo "$1"; }
+    merge_console_env() { :; }
+    maybe_update_services() { :; }
+    set_server_folder_permissions() { :; }
+    wait_for_service_stop() { :; }
+    install_manager_command() { :; }
+    # The server answers when it could write to its folder at the start
+    systemctl() {
+        echo "$1" >> "$TEST_DIR/calls"
+        rm -f "$TEST_DIR/answers"
+        case "$1" in
+            start|restart) head -c 1048576 /dev/zero > "$RUSTDESK_PATH/started" && "$RUSTDESK_PATH/neodesk-server" > "$TEST_DIR/answers"
+                rm -f "$RUSTDESK_PATH/started" ;;
+        esac
+    }
+    verify_go_install() { [ "$(cat "$TEST_DIR/answers" 2>/dev/null)" = new ]; }
+    # leave MB: a file takes all but that much of the disk
+    leave() {
+        rm -f "$disk/fill"
+        head -c "$((($(df -Pm "$disk" | awk 'NR == 2 { print $4 }') - $1) * 1048576))" /dev/zero > "$disk/fill"
+    }
+    state() { (cd "$disk" && find . -type f -printf '%p %s\n' | sort && sha256sum neodesk/*); }
+    systemctl start neodesk-server
+
+    # small MB_OF_THE_DATABASE FREE WHAT
+    small() {
+        rm -f "$disk/fill"
+        head -c "$(($1 * 1048576))" /dev/urandom > "$DB_PATH"
+        leave "$2"
+        rm -f "$TEST_DIR/calls"
+        before=$(state)
+        out=$(update_go_install 2>&1) && fail "$3: an update without room reported success: $out"
+        case "$out" in *"Not enough room in $RUSTDESK_PATH, $BACKUP_DIR: up to "*" MB are needed there and $2 MB are free, so "*" MB are missing"*"Nothing was changed"*) ;; *) fail "$3: the update doesn't say what is missing: $out" ;; esac
+        [ "$(state)" = "$before" ] || fail "$3: the disk isn't as before: $(diff <(echo "$before") <(state))"
+        [ ! -e "$TEST_DIR/calls" ] || fail "$3: the server was touched: $(cat "$TEST_DIR/calls")"
+        [ "$(cat "$TEST_DIR/answers")" = before ] || fail "$3: the server doesn't answer"
+    }
+    small 1 30 "a small database and no room for the binaries"
+    small 25 40 "room for one copy of the database"
+    # The server's own updater wants its 512 MB before the backup too
+    (
+        SERVER_BINARY_FILE=""
+        server_cmd() { [ "$*" = "update --check" ] || fail "the server's updater ran: $*"; echo "A new release"; }
+        small 1 60 "no room for the server's own updater"
+    )
+
+    # The disk fills up after the check, at the copy of the installed binary
+    # (15 MB) and at the new one (30 MB)
+    local free
+    for free in 15 30; do
+        rm -f "$disk/fill"
+        head -c 1048576 /dev/urandom > "$DB_PATH"
+        leave "$free"
+        before=$(state)
+        out=$(room_for_update() { :; }; do_backup_silent() { :; }; update_go_install 2>&1) && fail "$free MB: an update that didn't fit reported success: $out"
+        case "$out" in *"Could not install $RUSTDESK_PATH/neodesk-server"*) ;; *) fail "$free MB: the update doesn't say that it failed: $out" ;; esac
+        [ "$(state)" = "$before" ] || fail "$free MB: the disk isn't as before: $(diff <(echo "$before") <(state))"
+        [ "$(tail -n 1 "$TEST_DIR/calls")" = start ] && [ "$(cat "$TEST_DIR/answers")" = before ] || fail "$free MB: the server from before doesn't answer: $(cat "$TEST_DIR/calls")"
+    done
+
+    # With room it goes through and keeps the installed binary
+    leave 60
+    out=$(update_go_install 2>&1) || fail "an update with room failed: $out"
+    [ "$(cat "$TEST_DIR/answers")" = new ] && [ "$("$RUSTDESK_PATH/neodesk-server.prev")" = before ] || fail "the update isn't in: $out"
+    [ "$(cd "$RUSTDESK_PATH" && echo *)" = "db_v2.sqlite3 neodesk-server neodesk-server.prev" ] || fail "the update left files: $(ls -A "$RUSTDESK_PATH")"
+
+    # A binary that doesn't come up goes back on a full disk too
+    server broken > "$TEST_DIR/new"
+    leave 45
+    out=$(verify_go_install() { rm -f "$disk/more"; [ "$(cat "$TEST_DIR/answers")" = new ] || { cat /dev/zero > "$disk/more" 2>/dev/null; return 1; }; }; update_go_install 2>&1) && fail "a broken binary counts as updated: $out"
+    rm -f "$disk/more"
+    [ "$("$RUSTDESK_PATH/neodesk-server")" = new ] || fail "the binary from before isn't back: $out"
+)
+
 # Stopping stale servers ends a running neodesk-server, never a process
 # that only names the binary in its arguments (the installer run with
 # --binary /dist/neodesk-server-linux-amd64).
@@ -1076,9 +1190,9 @@ FAKE
 
     # Without room for it in the server's folder, what is missing is said
     rm -f "$BACKUP_DIR"/*.tar.gz "$TEST_DIR/args"
-    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { [ "$1" = -Lc ] && echo 314572800; }; do_backup_silent 2>&1) \
+    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { case "$*" in *.sqlite3) echo 314572800 ;; *) return 1 ;; esac; }; do_backup_silent 2>&1) \
         && fail "a backup without room for the server's own counts as complete: $out"
-    case "$out" in *"up to 300 MB in $RUSTDESK_PATH and 100 MB are free: 200 MB are missing"*"no complete copy of the database"*) ;; *) fail "the missing room is not said: $out" ;; esac
+    case "$out" in *"up to 600 MB in $RUSTDESK_PATH and 100 MB are free: 500 MB are missing"*"no complete copy of the database"*) ;; *) fail "the missing room is not said: $out" ;; esac
     [ ! -e "$TEST_DIR/args" ] || fail "the server's backup ran without room for it"
 
     rm -f "$BACKUP_DIR"/*.tar.gz
@@ -1107,9 +1221,9 @@ FAKE
 
     # An update that stops for lack of room leaves no copy of the database
     rm -f "$BACKUP_DIR"/*.tar.gz
-    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { [ "$1" = -Lc ] && echo 314572800; }; update_go_install 2>&1) \
+    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { case "$*" in *.sqlite3) echo 314572800 ;; *) return 1 ;; esac; }; update_go_install 2>&1) \
         && fail "an update without room for its backup reported success: $out"
-    case "$out" in *"200 MB are missing"*"Nothing was updated: the backup before the update failed"*) ;; *) fail "the update without room does not say why it stopped: $out" ;; esac
+    case "$out" in *"600 MB are missing"*) ;; *) fail "the update without room does not say why it stopped: $out" ;; esac
     [ -z "$(ls -A "$BACKUP_DIR")" ] || fail "an update without room left something in the backup folder: $(ls -A "$BACKUP_DIR")"
     rm -rf "$TEST_DIR"
 )
@@ -3393,6 +3507,7 @@ test_offsite_backup_units
 test_node_era_detection
 test_no_upgrade_from_the_node_console
 test_failed_update_puts_the_previous_binary_back
+test_update_on_a_small_disk
 test_kill_stale_processes
 test_fresh_env_admin_password
 test_database_url_only
