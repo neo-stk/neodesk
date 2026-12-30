@@ -3,9 +3,13 @@ package inventory
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
@@ -106,7 +110,9 @@ func emptyObject() jsjson.Value {
 const inventoryColumns = "device_id, hardware, software, collected_at, received_at"
 
 // allInventories returns the last report of every device, the one
-// received last first.
+// received last first. Devices that only sent a desktop hardware snapshot
+// in device_telemetry_snapshots are included alongside device_inventory
+// rows without overriding richer agent reports.
 func allInventories(ctx context.Context, db *store.DB) ([]inventory, error) {
 	rows, err := store.Select(ctx, db, "SELECT "+inventoryColumns+" FROM device_inventory ORDER BY received_at DESC")
 	if err != nil {
@@ -116,6 +122,35 @@ func allInventories(ctx context.Context, db *store.DB) ([]inventory, error) {
 	inventories, err := scanInventories(db, rows)
 	if err != nil {
 		return nil, fmt.Errorf("list inventories: %w", err)
+	}
+	snaps, err := allSnapshotInventories(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("list inventories: %w", err)
+	}
+	if len(snaps) == 0 {
+		return inventories, nil
+	}
+	have := make(map[string]bool, len(inventories))
+	for _, inv := range inventories {
+		have[inv.deviceID.Value().ToString()] = true
+	}
+	added := false
+	for _, snap := range snaps {
+		if have[snap.deviceID.Value().ToString()] {
+			continue
+		}
+		inventories = append(inventories, snap)
+		added = true
+	}
+	if added && len(inventories) > 1 {
+		sort.SliceStable(inventories, func(i, j int) bool {
+			ti, oki := receivedInstant(inventories[i].receivedAt)
+			tj, okj := receivedInstant(inventories[j].receivedAt)
+			if oki != okj {
+				return oki
+			}
+			return ti.After(tj)
+		})
 	}
 	return inventories, nil
 }
@@ -135,10 +170,189 @@ func inventoryOf(ctx context.Context, db *store.DB, id string) (*inventory, erro
 	if err != nil {
 		return nil, fmt.Errorf("load the inventory of device %s: %w", id, err)
 	}
-	if len(inventories) == 0 {
-		return nil, nil
+	if len(inventories) > 0 {
+		return &inventories[0], nil
 	}
-	return &inventories[0], nil
+	snap, err := snapshotInventoryOf(ctx, db, id)
+	if err != nil {
+		return nil, fmt.Errorf("load the inventory of device %s: %w", id, err)
+	}
+	return snap, nil
+}
+
+func receivedInstant(v any) (time.Time, bool) {
+	t, ok := v.(*store.Time)
+	if !ok || t == nil {
+		return time.Time{}, false
+	}
+	return t.Instant()
+}
+
+func hasTelemetrySnapshots(ctx context.Context, db *store.DB) (bool, error) {
+	query := db.Pick(
+		`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'device_telemetry_snapshots' LIMIT 1`,
+		`SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'device_telemetry_snapshots' LIMIT 1`,
+	)
+	return db.Exists(ctx, query)
+}
+
+const snapshotSelect = `SELECT h.device_id, CAST(h.payload AS TEXT), CAST(m.payload AS TEXT), h.collected_at, h.received_at
+	FROM device_telemetry_snapshots h
+	LEFT JOIN device_telemetry_snapshots m
+		ON m.device_id = h.device_id AND m.kind = 'metrics' AND (m.status = '' OR m.status = 'ok')
+	WHERE h.kind = 'hardware' AND (h.status = '' OR h.status = 'ok')`
+
+func allSnapshotInventories(ctx context.Context, db *store.DB) ([]inventory, error) {
+	exists, err := hasTelemetrySnapshots(ctx, db)
+	if err != nil || !exists {
+		return nil, err
+	}
+	rows, err := store.Select(ctx, db, snapshotSelect+` ORDER BY h.received_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanSnapshotInventories(db, rows)
+}
+
+func snapshotInventoryOf(ctx context.Context, db *store.DB, id string) (*inventory, error) {
+	exists, err := hasTelemetrySnapshots(ctx, db)
+	if err != nil || !exists {
+		return nil, err
+	}
+	rows, err := store.Select(ctx, db, snapshotSelect+` AND h.device_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items, err := scanSnapshotInventories(db, rows)
+	if err != nil || len(items) == 0 {
+		return nil, err
+	}
+	return &items[0], nil
+}
+
+func scanSnapshotInventories(db *store.DB, rows *store.Rows) ([]inventory, error) {
+	var out []inventory
+	for rows.Next() {
+		var deviceID jsbind.Cell
+		var hwPayload, metricsPayload sql.NullString
+		collectedAt, receivedAt := timeDest(db), timeDest(db)
+		if err := rows.Scan(&deviceID, &hwPayload, &metricsPayload, collectedAt, receivedAt); err != nil {
+			return nil, err
+		}
+		if inv, ok := snapshotToInventory(deviceID, hwPayload.String, metricsPayload.String, collectedAt, receivedAt); ok {
+			out = append(out, inv)
+		}
+	}
+	return out, rows.Err()
+}
+
+func snapshotToInventory(deviceID jsbind.Cell, hwRaw, metricsRaw string, collectedAt, receivedAt any) (inventory, bool) {
+	if strings.TrimSpace(hwRaw) == "" {
+		return inventory{}, false
+	}
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(hwRaw), &raw); err != nil || len(raw) == 0 {
+		return inventory{}, false
+	}
+	strField := func(keys ...string) string {
+		for _, k := range keys {
+			if s, ok := raw[k].(string); ok {
+				if trimmed := strings.TrimSpace(s); trimmed != "" {
+					return trimmed
+				}
+			}
+		}
+		return ""
+	}
+	numField := func(m map[string]any, key string) (float64, bool) {
+		v, ok := m[key].(float64)
+		return v, ok && !math.IsNaN(v) && !math.IsInf(v, 0)
+	}
+
+	hostname := strField("hostname")
+	osName := strField("os_full", "os", "platform")
+	arch := strField("architecture")
+	cpuBrand := strField("cpu_name", "cpu")
+	cpuCores, hasCores := numField(raw, "cpu_cores")
+	cpuPhysical, hasPhysical := numField(raw, "cpu_physical_cores")
+	memBytes, hasMemBytes := numField(raw, "memory_bytes")
+	if !hasMemBytes || memBytes <= 0 {
+		if memGB, ok := numField(raw, "memory_gb"); ok && memGB > 0 {
+			memBytes = math.Round(memGB * gigabyte)
+			hasMemBytes = true
+		} else {
+			hasMemBytes = false
+		}
+	}
+	if hostname == "" && osName == "" && cpuBrand == "" && (!hasCores || cpuCores <= 0) && !hasMemBytes {
+		return inventory{}, false
+	}
+
+	cpuObj := map[string]any{}
+	if cpuBrand != "" {
+		cpuObj["brand"] = cpuBrand
+	}
+	if hasCores && cpuCores > 0 {
+		cpuObj["logical_cores"] = cpuCores
+	}
+	if hasPhysical && cpuPhysical > 0 {
+		cpuObj["physical_cores"] = cpuPhysical
+	}
+	memObj := map[string]any{}
+	if hasMemBytes {
+		memObj["total_bytes"] = memBytes
+	}
+	if strings.TrimSpace(metricsRaw) != "" {
+		var metrics map[string]any
+		if json.Unmarshal([]byte(metricsRaw), &metrics) == nil {
+			if window, ok := numField(metrics, "cpu_window_seconds"); ok && window > 0 {
+				if cpuPct, ok := numField(metrics, "cpu_percent"); ok && cpuPct >= 0 {
+					cpuObj["usage_percent"] = cpuPct
+				}
+			}
+			if hasMemBytes {
+				if memPct, ok := numField(metrics, "memory_percent"); ok && memPct >= 0 && memPct <= 100 {
+					memObj["used_bytes"] = math.Round(memBytes * memPct / 100)
+				}
+			}
+		}
+	}
+
+	hwObj := map[string]any{
+		"disks": []any{},
+	}
+	if hostname != "" {
+		hwObj["hostname"] = hostname
+	}
+	if osName != "" {
+		hwObj["os_name"] = osName
+	}
+	if arch != "" {
+		hwObj["architecture"] = arch
+	}
+	if len(cpuObj) > 0 {
+		hwObj["cpu"] = cpuObj
+	}
+	if len(memObj) > 0 {
+		hwObj["memory"] = memObj
+	}
+	hwJSON, err := json.Marshal(hwObj)
+	if err != nil {
+		return inventory{}, false
+	}
+	hwVal, err := jsjson.Parse(string(hwJSON))
+	if err != nil {
+		return inventory{}, false
+	}
+	return inventory{
+		deviceID:    deviceID,
+		hardware:    hwVal,
+		software:    emptyObject(),
+		collectedAt: collectedAt,
+		receivedAt:  receivedAt,
+	}, true
 }
 
 // telemetry is a device's last telemetry.
