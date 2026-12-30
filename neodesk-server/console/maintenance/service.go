@@ -42,6 +42,9 @@ type Options struct {
 	// Summary sends the summary of a rule's quiet hours (mail and
 	// channels); nil sends none.
 	Summary func(ctx context.Context, s *Summary)
+	// Collected mails the alerts of a rule that came after the ones mailed
+	// one by one; nil mails none.
+	Collected func(ctx context.Context, s *Summary)
 	// FleetDone reports whether the fleet task of a window is done (its
 	// last device reported, or the task is gone) and when; nil never.
 	FleetDone func(ctx context.Context, taskID string) (at time.Time, done bool)
@@ -288,6 +291,7 @@ func (s *Service) Sweep(ctx context.Context) {
 	now := s.o.Now()
 	s.resumeSnoozes(ctx, now)
 	s.sendSummaries(ctx, now)
+	s.sendCollected(ctx, now)
 	s.closeFleetWindows(ctx, now)
 	windows, err := ListWindows(ctx, s.o.DB)
 	if err != nil {

@@ -6376,7 +6376,11 @@
     "whole_server": "Seluruh server",
     "window_actions": "Tindakan untuk {name}",
     "windows_count_many": "{count} jendela",
-    "windows_count_one": "{count} jendela"
+    "windows_count_one": "{count} jendela",
+    "collected": {
+      "title": "Peringatan lain dari {rule}: {count}",
+      "lead": "Aturan peringatan {rule} sedang memicu banyak peringatan, jadi semuanya datang dalam satu email, bukan satu per satu."
+    }
   },
   "mesh": {
     "agents_online": "Agen Mesh yang online",

@@ -6376,7 +6376,11 @@
     "whole_server": "Toàn bộ máy chủ",
     "window_actions": "Thao tác cho {name}",
     "windows_count_many": "{count} khung",
-    "windows_count_one": "{count} khung"
+    "windows_count_one": "{count} khung",
+    "collected": {
+      "title": "Cảnh báo khác của {rule}: {count}",
+      "lead": "Quy tắc cảnh báo {rule} đang tạo ra nhiều cảnh báo, nên chúng được gửi trong một email thay vì từng email riêng."
+    }
   },
   "mesh": {
     "agents_online": "Tác tử Mesh trực tuyến",

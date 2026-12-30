@@ -224,4 +224,7 @@ func HeldCounts(ctx context.Context, q store.Querier) (map[string]int, error) {
 const (
 	MarkWindow = "window"
 	MarkQuiet  = "quiet"
+	// MarkMail is an alert whose mail waits for a list of its rule's
+	// alerts; its channels and workflows got it.
+	MarkMail = "mail"
 )

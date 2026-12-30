@@ -89,6 +89,9 @@ func (s *Server) newMaintenance(api *goapi.Client, lease func() bool) *maintenan
 		Summary: func(ctx context.Context, sum *maintenance.Summary) {
 			s.sendQuietSummary(ctx, sum)
 		},
+		Collected: func(ctx context.Context, sum *maintenance.Summary) {
+			s.mailCollected(ctx, sum)
+		},
 		Emit: func(ctx context.Context, ev integrations.Event) { d.Integrations.Emit(ctx, ev) },
 		FleetDone: func(ctx context.Context, taskID string) (time.Time, bool) {
 			return fleetTaskDone(ctx, api, taskID)
@@ -96,14 +99,32 @@ func (s *Server) newMaintenance(api *goapi.Client, lease func() bool) *maintenan
 	})
 }
 
+// mailCollected mails the alerts of a rule that came after the ones mailed
+// one by one. Its channels collect by themselves (integrations/collect.go).
+func (s *Server) mailCollected(ctx context.Context, sum *maintenance.Summary) {
+	if s.deps.Mail == nil {
+		return
+	}
+	if _, err := s.deps.Mail.SendAlertSummary(ctx, mail.AlertSummary{RuleName: sum.RuleName, NotifyEmails: sum.NotifyEmails, Items: summaryItems(sum), Collected: true}); err != nil {
+		s.deps.Log.Child("Maintenance").Error("Mail with the collected alerts failed:", err)
+	}
+}
+
+func summaryItems(sum *maintenance.Summary) []mail.AlertSummaryItem {
+	items := make([]mail.AlertSummaryItem, 0, len(sum.Items))
+	for _, it := range sum.Items {
+		items = append(items, mail.AlertSummaryItem{DeviceID: it.DeviceID, Severity: it.Severity, Message: it.Message, TriggeredAt: it.TriggeredAt, Reading: it.Reading})
+	}
+	return items
+}
+
 // sendQuietSummary mails the summary of a rule's quiet hours to its
 // recipients and hands it to its channels as alert.summary.
 func (s *Server) sendQuietSummary(ctx context.Context, sum *maintenance.Summary) {
 	d := s.deps
-	items := make([]mail.AlertSummaryItem, 0, len(sum.Items))
+	items := summaryItems(sum)
 	var lines []string
 	for _, it := range sum.Items {
-		items = append(items, mail.AlertSummaryItem{DeviceID: it.DeviceID, Severity: it.Severity, Message: it.Message, TriggeredAt: it.TriggeredAt, Reading: it.Reading})
 		lines = append(lines, it.Message)
 	}
 	if d.Mail != nil {

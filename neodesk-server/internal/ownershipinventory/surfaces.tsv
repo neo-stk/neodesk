@@ -1983,6 +1983,7 @@ table	folders	console/store	tenant-resource
 table	headless_devices	db/sqlite	device
 table	help_requests	db/sqlite	tenant-resource
 table	id_change_history	db/sqlite	history
+table	integration_collected	console/integrations/store	tenant-job
 table	integration_cursors	console/integrations/store	tenant-job
 table	integration_deliveries	console/integrations/store	tenant-job
 table	integration_events	console/integrations/store	tenant-resource

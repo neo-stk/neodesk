@@ -6376,7 +6376,11 @@
     "whole_server": "Tüm sunucu",
     "window_actions": "{name} için işlemler",
     "windows_count_many": "{count} pencere",
-    "windows_count_one": "{count} pencere"
+    "windows_count_one": "{count} pencere",
+    "collected": {
+      "title": "{rule} kuralının diğer uyarıları: {count}",
+      "lead": "{rule} uyarı kuralı şu anda çok sayıda uyarı oluşturuyor; bu yüzden tek tek değil, tek bir e-postada geliyorlar."
+    }
   },
   "mesh": {
     "agents_online": "Çevrimiçi Mesh ajanları",

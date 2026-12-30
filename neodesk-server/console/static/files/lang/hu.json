@@ -6376,7 +6376,11 @@
     "whole_server": "Teljes szerver",
     "window_actions": "Műveletek: {name}",
     "windows_count_many": "{count} ablak",
-    "windows_count_one": "{count} ablak"
+    "windows_count_one": "{count} ablak",
+    "collected": {
+      "title": "A(z) {rule} további riasztásai: {count}",
+      "lead": "A(z) {rule} riasztási szabály most sok riasztást küld, ezért egyetlen e-mailben érkeznek, nem külön-külön."
+    }
   },
   "mesh": {
     "agents_online": "Online Mesh ügynökök",

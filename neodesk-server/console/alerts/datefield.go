@@ -352,6 +352,7 @@ func (e *Engine) raiseDateAlert(ctx context.Context, rule Rule, f *devicefields.
 	}
 
 	var triggeredAt string
+	mailWaits := false
 	err = e.opts.DB.InTx(ctx, func(tx *store.Tx) error {
 		// The row and the alert are one step: of two instances that check
 		// at once, one writes the row and the other finds it
@@ -368,7 +369,13 @@ func (e *Engine) raiseDateAlert(ctx context.Context, rule Rule, f *devicefields.
 		}
 		ok = true
 		triggeredAt, err = CreateAlert(ctx, tx, NewAlert{RuleID: rule.ID, DeviceID: jsbind.String(device), Severity: severity, Message: jsbind.String(message), Reading: reading.Store()})
-		if err != nil || (decision.Hold == nil && !decision.Quiet) {
+		if err != nil {
+			return err
+		}
+		if decision.Hold == nil && !decision.Quiet {
+			if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
+				mailWaits, err = txStore{tx: tx}.collectMail(ctx, rule.ID, jsbind.String(device))
+			}
 			return err
 		}
 		return txStore{tx: tx}.markAlert(ctx, rule.ID, jsbind.String(device), decision)
@@ -399,8 +406,8 @@ func (e *Engine) raiseDateAlert(ctx context.Context, rule Rule, f *devicefields.
 			Link: integrations.DeviceLink(device), Data: data,
 		})
 	}
-	if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
-		e.mailAlert(
+	if rule.NotifyEmails.Truthy() && e.opts.Mail != nil && !mailWaits {
+		e.mailAlert(ctx, rule.ID,
 			mail.Alert{Severity: severity, DeviceID: jsbind.String(device), Message: jsbind.String(message), TriggeredAt: jsbind.String(triggeredAt), DateReading: reading},
 			mail.AlertRule{
 				Name: rule.Name, Description: rule.Description, ConditionType: rule.ConditionType,

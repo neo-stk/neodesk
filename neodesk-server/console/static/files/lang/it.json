@@ -6370,7 +6370,11 @@
     "whole_server": "Tutto il server",
     "window_actions": "Azioni per {name}",
     "windows_count_many": "{count} finestre",
-    "windows_count_one": "{count} finestra"
+    "windows_count_one": "{count} finestra",
+    "collected": {
+      "title": "Altri avvisi di {rule}: {count}",
+      "lead": "La regola di avviso {rule} genera molti avvisi in questo momento, quindi arrivano in un'unica e-mail invece che una per avviso."
+    }
   },
   "mesh": {
     "agents_online": "Agenti Mesh online",

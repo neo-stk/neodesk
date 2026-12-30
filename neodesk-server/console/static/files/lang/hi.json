@@ -6376,7 +6376,11 @@
     "whole_server": "पूरा सर्वर",
     "window_actions": "{name} के लिए कार्रवाइयाँ",
     "windows_count_many": "{count} विंडो",
-    "windows_count_one": "{count} विंडो"
+    "windows_count_one": "{count} विंडो",
+    "collected": {
+      "title": "{rule} के और अलर्ट: {count}",
+      "lead": "अलर्ट नियम {rule} अभी बहुत सारे अलर्ट भेज रहा है, इसलिए वे अलग-अलग के बजाय एक ही मेल में आते हैं।"
+    }
   },
   "mesh": {
     "agents_online": "ऑनलाइन Mesh एजेंट",

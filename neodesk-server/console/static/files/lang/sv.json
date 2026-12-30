@@ -6376,7 +6376,11 @@
     "whole_server": "Hela servern",
     "window_actions": "Åtgärder för {name}",
     "windows_count_many": "{count} fönster",
-    "windows_count_one": "{count} fönster"
+    "windows_count_one": "{count} fönster",
+    "collected": {
+      "title": "Fler larm från {rule}: {count}",
+      "lead": "Larmregeln {rule} utlöser många larm just nu, så de kommer i ett mejl i stället för ett var."
+    }
   },
   "mesh": {
     "agents_online": "Mesh-agenter online",

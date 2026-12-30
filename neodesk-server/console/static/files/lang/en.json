@@ -6370,7 +6370,11 @@
         "whole_server": "Whole server",
         "window_actions": "Actions for {name}",
         "windows_count_many": "{count} windows",
-        "windows_count_one": "{count} window"
+        "windows_count_one": "{count} window",
+        "collected": {
+            "title": "More alerts of {rule}: {count}",
+            "lead": "The alert rule {rule} raises many alerts at the moment, so they come in one mail instead of one each."
+        }
     },
     "mesh": {
         "agents_online": "Mesh agents online",
