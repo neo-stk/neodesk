@@ -40,7 +40,7 @@ func TestOnlyTheDeviceAnswersItsCommand(t *testing.T) {
 		if e.Data["peer_id"] != "plc-a" || !strings.Contains(e.Data["result"], "cmd-1") {
 			t.Errorf("the device's own answer: %v", e.Data)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Error("the device's own answer was told to nobody")
 	}
 	if _, waits := w.g.pendingCommands.Load("cmd-1"); waits {

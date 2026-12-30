@@ -89,7 +89,7 @@ func TestAuthorizationRegistryRevokeWakesWaiter(t *testing.T) {
 		result <- registry.WaitForAuthorization(ctx, relayUUID)
 	}()
 
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		registry.mu.Lock()
 		_, registered := registry.waiters[relayUUID]

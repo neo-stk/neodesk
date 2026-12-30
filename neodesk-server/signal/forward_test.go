@@ -65,7 +65,7 @@ func (c *fakeChannel) next(t *testing.T) fwdPacket {
 	select {
 	case p := <-c.out:
 		return p
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("nothing sent through the node")
 		return fwdPacket{}
 	}

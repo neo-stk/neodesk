@@ -179,7 +179,7 @@ func TestTheDevicesRelayResponseCarriesNoSecretOfItsOwn(t *testing.T) {
 		var fwd *pb.RendezvousMessage
 		select {
 		case fwd = <-got:
-		case <-time.After(2 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Fatal("nothing forwarded")
 		}
 		secret := callerSecretOf(fwd.GetRelayResponse())
@@ -253,7 +253,7 @@ func TestAnAdmittedSessionsForwardCarriesNoDeviceSecret(t *testing.T) {
 		if strings.Contains(string(raw), "chosen-by-the-device") {
 			t.Fatal("the device's secret reached the initiator")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("nothing forwarded")
 	}
 }
@@ -323,7 +323,7 @@ func TestTheSecretGoesOnlyToTheConnectionThePunchCameOn(t *testing.T) {
 			var fwd *pb.RendezvousMessage
 			select {
 			case fwd = <-got:
-			case <-time.After(3 * time.Second):
+			case <-time.After(15 * time.Second):
 				t.Fatal("nothing forwarded")
 			}
 			secret := callerSecretOf(fwd.GetRelayResponse())

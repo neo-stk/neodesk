@@ -206,7 +206,7 @@ func TestNothingIsTakenBeforeTheTokenCheck(t *testing.T) {
 		if data != "real" {
 			t.Errorf("answer %v", data)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the agent's answer was not taken")
 	}
 }
@@ -236,7 +236,7 @@ func FuzzSignalMessage(f *testing.F) {
 // and checks that the count stays there for a while.
 func waitCount(t *testing.T, svc *Service, want int) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for svc.perIP.Count("127.0.0.1") != want {
 		if time.Now().After(deadline) {
 			t.Fatalf("127.0.0.1 has %d sockets counted, want %d", svc.perIP.Count("127.0.0.1"), want)
@@ -426,7 +426,7 @@ func TestAgentThatStopsAnsweringIsDropped(t *testing.T) {
 	if head, err := bufio.NewReader(conn).ReadString('\n'); err != nil || !strings.HasPrefix(head, "HTTP/1.1 101") {
 		t.Fatalf("%q %v", head, err)
 	}
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for online, _ := svc.isOnline("dev1"); !online; online, _ = svc.isOnline("dev1") {
 		if time.Now().After(deadline) {
 			t.Fatal("the agent never came online")

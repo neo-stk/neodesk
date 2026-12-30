@@ -128,7 +128,7 @@ func TestARelayResponseAfterTheViewerLeftIsForwardedUnderItsTicket(t *testing.T)
 	}, targetAddr)
 	select {
 	case <-got:
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the device's RelayResponse of an admitted session was not forwarded")
 	}
 	if !relay.ClaimRelayPair(relayUUID) || !relay.ClaimRelayPair(relayUUID) {

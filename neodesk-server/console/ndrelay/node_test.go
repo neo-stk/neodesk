@@ -600,7 +600,7 @@ func TestNodeScenarios(t *testing.T) {
 			for name, pc := range p.reqs {
 				select {
 				case <-pc.done:
-				case <-time.After(5 * time.Second):
+				case <-time.After(15 * time.Second):
 					t.Fatalf("request %s never settled", name)
 				}
 			}

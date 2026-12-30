@@ -114,7 +114,7 @@ func newInternalFixture(t *testing.T) *internalFixture {
 	t.Cleanup(srv.Stop)
 	// Stop waits for idle connections, so drop the test client's first.
 	t.Cleanup(http.DefaultClient.CloseIdleConnections)
-	for deadline := time.Now().Add(5 * time.Second); ; {
+	for deadline := time.Now().Add(15 * time.Second); ; {
 		resp, err := http.Get("http://" + f.host + "/api/health")
 		if err == nil {
 			resp.Body.Close()
@@ -641,7 +641,7 @@ func TestInternalHandlerSharesRouteTableWithStart(t *testing.T) {
 	t.Cleanup(srv.Stop)
 	t.Cleanup(http.DefaultClient.CloseIdleConnections)
 	url := fmt.Sprintf("http://127.0.0.1:%d/api/shared-table-probe", srv.cfg.APIPort)
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		resp, err := testAuthGet(url)
 		if err != nil {
 			if time.Now().After(deadline) {

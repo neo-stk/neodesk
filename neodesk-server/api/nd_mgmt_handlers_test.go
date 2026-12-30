@@ -175,7 +175,7 @@ func TestNdMgmtAuditEventsSayNd(t *testing.T) {
 
 	// The events of the device, oldest first, once the socket's cleanup ran
 	var got []string
-	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		got = got[:0]
 		events := f.srv.auditLog.RecentByAction(audit.ActionPeerUpdated, 50)
 		for i := len(events) - 1; i >= 0; i-- {

@@ -184,6 +184,20 @@ func (z *standIn) count(prefix string) int {
 	return n
 }
 
+// setFault and setAfter change the hooks: a request may still be running,
+// also one whose caller gave up on it.
+func (z *standIn) setFault(f func(w http.ResponseWriter, r *http.Request) bool) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	z.fault = f
+}
+
+func (z *standIn) setAfter(f func(r *http.Request) bool) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	z.after = f
+}
+
 func (z *standIn) serve(w http.ResponseWriter, r *http.Request) {
 	z.mu.Lock()
 	z.calls = append(z.calls, r.Method+" "+r.URL.Path)

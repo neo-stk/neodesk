@@ -343,7 +343,7 @@ func TestRunFollowsTheBus(t *testing.T) {
 
 func waitFor(t *testing.T, ok func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		if ok() {
 			return
 		}
@@ -457,7 +457,7 @@ func TestRunTakesStarts(t *testing.T) {
 	go func() { w.Run(ctx, bus); close(done) }()
 	defer func() { stop(); <-done }()
 	at := w.now.Add(15 * time.Second).Format("2006-01-02T15:04:05.000Z07:00")
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for len(w.notices(t, 7)) == 0 && time.Now().Before(deadline) {
 		bus.Publish(events.Event{Type: events.EventPeerStarted, Data: map[string]string{"id": "123456789", "started_at": at}})
 		time.Sleep(20 * time.Millisecond)

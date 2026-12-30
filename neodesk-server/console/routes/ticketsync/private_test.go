@@ -58,15 +58,15 @@ func TestATicketGetsTheRestOfItsFiles(t *testing.T) {
 		s.file(id, "a.txt")
 		s.file(id, "b.txt")
 		s.exec(`DELETE FROM integration_events WHERE type = 'ticket.changed'`)
-		s.z.fault = func(w http.ResponseWriter, r *http.Request) bool {
+		s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool {
 			if r.URL.Path == "/api/v1/ticket_articles" {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return true
 			}
 			return false
-		}
+		})
 		s.deliver()
-		s.z.fault = nil
+		s.z.setFault(nil)
 		s.deliver()
 		if n := s.z.count("POST /api/v1/tickets") - s.z.count("POST /api/v1/tickets/"); n != 1 {
 			t.Errorf("%d tickets", n)

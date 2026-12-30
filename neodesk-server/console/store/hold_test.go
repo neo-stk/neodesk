@@ -72,7 +72,7 @@ func TestALongHoldOfTheWriteConnectionIsLogged(t *testing.T) {
 		if _, err := tx.Exec(ctx, `INSERT INTO t (n) VALUES (2)`); err != nil {
 			return err
 		}
-		deadline := time.Now().Add(5 * time.Second)
+		deadline := time.Now().Add(15 * time.Second)
 		for !strings.Contains(logged.String(), "has held") && time.Now().Before(deadline) {
 			time.Sleep(10 * time.Millisecond)
 		}

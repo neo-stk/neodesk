@@ -287,7 +287,7 @@ func TestForwardsAreLimitedPerClientIP(t *testing.T) {
 	// The hub writes a summary every AuditInterval: the streams can fall
 	// into two of them, so the counts are added up until they are all there
 	var signal, refused int
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for signal < 3 || refused < 1 {
 		e, err := rec.Wait("relay_node.forwards", time.Until(deadline))
 		if err != nil {

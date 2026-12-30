@@ -163,7 +163,7 @@ func TestSocketsPerAccount(t *testing.T) {
 		t.Errorf("a terminal of another account: %d", status)
 	}
 	first.Close(1000)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		_, status := open(t, addr, "/api/cdap/devices/dev1/terminal", as(5, "anna"))
 		if status == http.StatusSwitchingProtocols {

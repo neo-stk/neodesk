@@ -26,7 +26,7 @@ func TestAnotherInstanceKnowsOurOwnArticles(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		s := newSyncWorld(t, db, `,"settings":{"import_new":true}`)
 		other := s.second()
-		s.z.after = func(r *http.Request) bool {
+		s.z.setAfter(func(r *http.Request) bool {
 			if isPost(r, "tickets") || isPost(r, "ticket_articles") {
 				s.z.mu.Lock()
 				last := s.z.articles[len(s.z.articles)-1]
@@ -34,14 +34,14 @@ func TestAnotherInstanceKnowsOurOwnArticles(t *testing.T) {
 				s.webhookTo(other, last.ticket, last)
 			}
 			return false
-		}
+		})
 		id := s.newTicket("Printer")
 		s.deliver()
 		s.comment(id, "On my way", false)
 		s.deliver()
 		s.file(id, "a.txt")
 		s.deliver()
-		s.z.after = nil
+		s.z.setAfter(nil)
 		s.poll()
 		got := s.ticket(id)
 		if bodies(got) != "On my way|" || len(got.Attachments) != 1 {
@@ -62,14 +62,8 @@ func TestALostAnswerMakesNothingTwice(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		s := newSyncWorld(t, db, "")
 		lose := func(path string) {
-			lost := false
-			s.z.after = func(r *http.Request) bool {
-				if !lost && isPost(r, path) {
-					lost = true
-					return true
-				}
-				return false
-			}
+			var lost atomic.Bool
+			s.z.setAfter(func(r *http.Request) bool { return isPost(r, path) && lost.CompareAndSwap(false, true) })
 		}
 		lose("tickets")
 		id := s.newTicket("Printer")
@@ -80,7 +74,7 @@ func TestALostAnswerMakesNothingTwice(t *testing.T) {
 		lose("ticket_articles")
 		s.file(id, "a.txt")
 		s.deliver()
-		s.z.after = nil
+		s.z.setAfter(nil)
 		s.poll()
 		if n := s.z.count("POST /api/v1/tickets") - s.z.count("POST /api/v1/tickets/"); n != 1 {
 			t.Errorf("%d tickets made", n)
@@ -165,12 +159,12 @@ func TestTwoInstancesTakeAFileOnce(t *testing.T) {
 		remote := s.remote(id)
 		art := s.z.reply(remote, "See the picture", false, zFile{name: "a.txt", data: []byte("abc")})
 		var met atomic.Bool
-		s.z.fault = func(_ http.ResponseWriter, r *http.Request) bool {
+		s.z.setFault(func(_ http.ResponseWriter, r *http.Request) bool {
 			if strings.Contains(r.URL.Path, "ticket_attachment") && met.CompareAndSwap(false, true) {
 				s.webhookTo(other, remote, art)
 			}
 			return false
-		}
+		})
 		s.webhook(remote, art)
 		if n := s.z.count("GET /api/v1/ticket_attachment/"); n != 2 {
 			t.Fatalf("%d downloads, the two didn't meet", n)
@@ -201,14 +195,14 @@ func TestAWebhookCutOffComesInOnce(t *testing.T) {
 				Headers: http.Header{"X-Hub-Signature-256": {sign256(s.secret, []byte(body))}}})
 		}
 		ctx, hangUp := context.WithCancel(t.Context())
-		s.z.after = func(r *http.Request) bool {
+		s.z.setAfter(func(r *http.Request) bool {
 			if strings.Contains(r.URL.Path, "ticket_attachment") {
 				hangUp()
 			}
 			return false
-		}
+		})
 		call(ctx)
-		s.z.after = nil
+		s.z.setAfter(nil)
 		call(t.Context())
 		if got := s.ticket(id); bodies(got) != "See the picture|" || len(got.Attachments) != 1 {
 			t.Errorf("comments %q, files %+v", bodies(got), got.Attachments)

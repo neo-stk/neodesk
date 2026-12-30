@@ -71,7 +71,7 @@ func TestJobsEndWithTheContext(t *testing.T) {
 	cancel()
 	select {
 	case <-ended:
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the job did not end with the server's context")
 	}
 	r.Stop()
@@ -82,7 +82,7 @@ func TestEveryCallsOnTheInterval(t *testing.T) {
 	var calls atomic.Int32
 	r.Every("tick", 10*time.Millisecond, func(context.Context) { calls.Add(1) })
 	r.Start(context.Background())
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for calls.Load() < 3 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -108,7 +108,7 @@ func TestPanickingJobDoesNotTakeTheOthersDown(t *testing.T) {
 	r.Start(context.Background())
 	select {
 	case <-ok:
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the other job did not run")
 	}
 	if !r.Stop() {

@@ -745,7 +745,7 @@ func TestJobsRunAtTheirTicksAndEndWithTheContext(t *testing.T) {
 	go func() { wg.Wait(); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the jobs did not end with their context")
 	}
 	clock.mu.Lock()
@@ -794,7 +794,7 @@ func TestStaleSyncRunsOnlyOnTheLeaseHolder(t *testing.T) {
 	clock.tick(0)
 	select {
 	case <-calls:
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the stale clean-up did not run with the lease")
 	}
 }

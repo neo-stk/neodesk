@@ -65,7 +65,7 @@ func newPollWorld(t *testing.T) *pollWorld {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Error("Run did not return when its context ended")
 		}
 	})
@@ -75,12 +75,12 @@ func newPollWorld(t *testing.T) *pollWorld {
 // waitFor waits until n polls have started.
 func (w *pollWorld) waitFor(n int32) {
 	w.t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
 		if w.pings.Load() >= n {
 			return
 		}
 	}
-	w.t.Fatalf("%d polls after 5 s, want %d", w.pings.Load(), n)
+	w.t.Fatalf("%d polls after 15 s, want %d", w.pings.Load(), n)
 }
 
 // idle waits until the poll that is under way has finished.

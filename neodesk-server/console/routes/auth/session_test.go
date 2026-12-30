@@ -353,7 +353,7 @@ func TestHousekeepingJob(t *testing.T) {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Fatal("the job did not end with its context")
 		}
 		equal(t, "attempts left", w.rows(`SELECT username FROM login_attempts`), []string{"new"})

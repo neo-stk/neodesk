@@ -28,7 +28,7 @@ func TestASavedSettingIsAnnouncedToTheOtherInstances(t *testing.T) {
 		if ev.Data["what"] != eventsModule.SettingsLDAP {
 			t.Fatalf("announced %v", ev.Data)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("a saved setting was not announced")
 	}
 

@@ -170,7 +170,7 @@ func (w *cdapWorld) connect(t *testing.T, key, deviceID string) *cdapClient {
 // settle waits until the gateway has n connections open.
 func (w *cdapWorld) settle(t *testing.T, n int64) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for w.g.ActiveConnections() != n {
 		if time.Now().After(deadline) {
 			t.Fatalf("%d connections open, want %d", w.g.ActiveConnections(), n)

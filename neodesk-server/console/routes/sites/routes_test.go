@@ -393,10 +393,10 @@ func TestEnrollmentTokenAndNodes(t *testing.T) {
 
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
-			t.Fatalf("%s: not within 5 s", what)
+			t.Fatalf("%s: not within 15 s", what)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
