@@ -1102,14 +1102,36 @@ verify_release_list() {
     return "$rc"
 }
 
+# stable_release_beside FILE INSTALLED: the full release FILE says it is, when
+# this installer is a pre-release's and newer. FILE has to be what root's side
+# knows: the binary this run put in, or the same as the command line that is
+# there. The service account can write the installed binary, so what that one
+# says of itself (INSTALLED) must not bring an older command line.
+stable_release_beside() {
+    local sum version=""
+    [[ "$VERSION" == *-* ]] || return 0
+    sum=$(file_sum "$1")
+    [ -n "$sum" ] || return 0
+    if [ "$sum" = "${CHECKED_SERVER_SUM:-none}" ]; then
+        version=$(printf '%s\n' "${STAGED_SERVER_VERSION:-}" | awk '{ print $2 }')
+    elif [ ! -L "$CLI_COMMAND" ] && [ "$sum" = "$(file_sum "$CLI_COMMAND")" ]; then
+        version="$2"
+    fi
+    if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && version_newer "$VERSION" "$version"; then
+        printf '%s\n' "$version"
+    fi
+}
+
 # checked_server_binary DEST: the server binary for the command line neodesk
 # into DEST, a file of root's own, open to others once it is checked: the
 # installed one when this run put it in or the signed SHA256SUMS of its
 # release lists it, else that release's own. The release is one of the
 # project's: the installed one's when that is newer than this installer,
-# else this installer's.
+# else this installer's. The installer of a pre-release takes an older full
+# release's (stable_release_beside): it installs the newest full one, unless
+# asked for more.
 checked_server_binary() {
-    local dest="$1" version tag base asset work code rc
+    local dest="$1" version tag base asset work code rc stable
     local -a tags=("v$VERSION")
     # As the service account, no more than a server binary has, and not for ever
     run_as_service_user timeout 60 head -c 400M "$(server_binary_path)" > "$dest" 2>/dev/null || true
@@ -1124,6 +1146,8 @@ checked_server_binary() {
     if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && version_newer "$version" "$VERSION"; then
         if [[ "$version" == *-dev* ]]; then tags=(dev "${tags[@]}"); else tags=("v$version" "${tags[@]}"); fi
     fi
+    stable=$(stable_release_beside "$dest" "$version")
+    [ -z "$stable" ] || tags=("v$stable" "${tags[@]}")
     for tag in "${tags[@]}"; do
         base="$OWN_RELEASES/$tag"
         work=$(mktemp -d) || return 1
@@ -1133,6 +1157,10 @@ checked_server_binary() {
             && [ "$(fetch_release_file "$base" SHA256SUMS.sig "$work/SHA256SUMS.sig")" = 200 ]; then
             if [ "$(listed_sum "$work/SHA256SUMS" "$asset")" = "$(file_sum "$dest")" ]; then
                 cp "$dest" "$work/$asset"
+            elif [ "$tag" = "v$stable" ]; then
+                # Only the very file this run or an earlier one put in
+                rm -rf -- "${work:?}"
+                continue
             else
                 fetch_release_file "$base" "$asset" "$work/$asset" >/dev/null
             fi
