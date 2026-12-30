@@ -4,7 +4,8 @@
 // /api/dataguard and at /api/nd, and every route answers at both.
 //
 // The two routes for devices, GET dlp-policies and POST dlp-events, take
-// a device token instead of a session (device.go).
+// a device token instead of a session (device.go). The apps call them at
+// the server's API port, which hands them here (api/device_chat.go).
 package dataguard
 
 import (
@@ -46,8 +47,8 @@ func Register(d *kit.Deps) {
 	r.Delete("/policies/{id}", h.remove, d.RequireAuth, d.RequirePermission("server.config"))
 	r.Get("/events", h.events, d.RequireAuth, d.RequirePermission("audit.view"))
 	r.Get("/stats", h.stats, d.RequireAuth, d.RequirePermission("audit.view"))
-	r.Get("/dlp-policies", h.activePolicies, d.RequireDeviceToken)
-	r.Post("/dlp-events", h.report, d.RequireDeviceToken)
+	r.Get("/dlp-policies", h.activePolicies, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
+	r.Post("/dlp-events", h.report, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 }
 
 // failure is the group's error answer: {"error":"..."}.

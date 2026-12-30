@@ -188,14 +188,15 @@ func TestClientAPICompanionUpdatesHaveTheirOwnBudget(t *testing.T) {
 	}
 }
 
-// The apps read their device policy, recording rule and resource rules
-// at the client API port, report on the resource rules there and prove
-// their security chip, with their device token (#481, #1465). Before, the path list answered 404, so a
-// Companion on that port never got any of them.
+// The apps read their device policy, recording rule and resource rules at
+// the client API port, report on the resource rules there, prove their
+// security chip and read their Data protection rules and report the events,
+// with their device token (#481, #1465, #1464). Before, the path list
+// answered 404, so a Companion on that port never got any of them.
 func TestClientAPITakesTheAppsDeviceRoutes(t *testing.T) {
 	h := wanHandler(WANOptions{Now: (&clock{}).now}, nil)
 	const ip, token = "203.0.113.10", "tok-device"
-	for _, path := range []string{"/api/nd/device-policy", "/api/nd/recording-rule", "/api/nd/resource-policy"} {
+	for _, path := range []string{"/api/nd/device-policy", "/api/nd/recording-rule", "/api/nd/resource-policy", "/api/nd/dlp-policies"} {
 		if rec := hit(h, deviceRequest("GET", path, ip, "", token)); rec.Code != 200 || rec.Body.String() != "reached 0" {
 			t.Errorf("GET %s: %d %s", path, rec.Code, rec.Body.String())
 		}
@@ -247,6 +248,17 @@ func TestClientAPITakesTheAppsDeviceRoutes(t *testing.T) {
 		if rec := hit(h, deviceRequest(c.method, c.path, ip, c.body, token)); rec.Code != c.status {
 			t.Errorf("%s %s (%d bytes): %d %s, want %d", c.method, c.path, len(c.body), rec.Code, rec.Body.String(), c.status)
 		}
+	}
+	// A Data protection event with its details (#1464)
+	event = `{"event_source":"file","details":{"x":"` + strings.Repeat("x", 15000) + `"}}`
+	if rec := hit(h, deviceRequest("POST", "/api/nd/dlp-events", ip, event, token)); rec.Code != 200 || rec.Body.String() != fmt.Sprintf("reached %d", len(event)) {
+		t.Errorf("POST a Data protection event (%d bytes): %d %s", len(event), rec.Code, rec.Body.String())
+	}
+	if rec := hit(h, deviceRequest("POST", "/api/nd/dlp-events", ip, `{"x":"`+strings.Repeat("x", 17000)+`"}`, token)); rec.Code != 413 {
+		t.Errorf("a Data protection event of 17 KB: %d, want 413", rec.Code)
+	}
+	if rec := hit(h, deviceRequest("GET", "/api/nd/dlp-events", ip, "", token)); rec.Code != 405 {
+		t.Errorf("GET the Data protection events: %d, want 405", rec.Code)
 	}
 }
 
