@@ -5307,7 +5307,7 @@
     "scope_label": "इसे पाने वाले डिवाइस",
     "scope_org": "संगठन",
     "scope_value": "नाम या ID",
-    "scope_value_hint": "संगठन या समूह का नाम, या डिवाइस ID।",
+    "scope_value_hint": "समूह का नाम, या कॉमा से अलग किए गए डिवाइस ID।",
     "script_content": "स्क्रिप्ट या कमांड",
     "script_hint": "Linux और macOS पर शेल स्क्रिप्ट, Windows पर PowerShell।",
     "search_tasks": "कार्य खोजें",

@@ -5357,7 +5357,7 @@
     "scope_label": "Пристрої, які його отримують",
     "scope_org": "організація",
     "scope_value": "Назва або ID",
-    "scope_value_hint": "Назва організації чи групи або ID пристрою.",
+    "scope_value_hint": "Назва групи або ідентифікатори пристроїв через кому.",
     "script_content": "Скрипт або команда",
     "script_hint": "Shell-скрипт у Linux і macOS, PowerShell у Windows.",
     "search_tasks": "Пошук завдань",

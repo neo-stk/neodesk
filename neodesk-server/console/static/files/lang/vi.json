@@ -5307,7 +5307,7 @@
     "scope_label": "Thiết bị nhận tài nguyên",
     "scope_org": "Tổ chức",
     "scope_value": "Tên hoặc ID",
-    "scope_value_hint": "Tên tổ chức hoặc nhóm, hoặc ID thiết bị.",
+    "scope_value_hint": "Tên nhóm hoặc các ID thiết bị cách nhau bằng dấu phẩy.",
     "script_content": "Tập lệnh hoặc lệnh",
     "script_hint": "Tập lệnh shell trên Linux và macOS, PowerShell trên Windows.",
     "search_tasks": "Tìm tác vụ",

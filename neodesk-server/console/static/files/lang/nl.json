@@ -5301,7 +5301,7 @@
     "scope_label": "Apparaten die het krijgen",
     "scope_org": "Organisatie",
     "scope_value": "Naam of ID",
-    "scope_value_hint": "De naam van de organisatie of groep, of de apparaat-ID.",
+    "scope_value_hint": "De groepsnaam of apparaat-ID's gescheiden door komma's.",
     "script_content": "Script of opdracht",
     "script_hint": "Een shellscript op Linux en macOS, PowerShell op Windows.",
     "search_tasks": "Taken zoeken",

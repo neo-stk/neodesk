@@ -5301,7 +5301,7 @@
     "scope_label": "受け取るデバイス",
     "scope_org": "組織",
     "scope_value": "名前または ID",
-    "scope_value_hint": "組織名またはグループ名、あるいはデバイス ID です。",
+    "scope_value_hint": "グループ名、またはカンマ区切りのデバイス ID。",
     "script_content": "スクリプトまたはコマンド",
     "script_hint": "Linux と macOS ではシェルスクリプト、Windows では PowerShell です。",
     "search_tasks": "タスクを検索",

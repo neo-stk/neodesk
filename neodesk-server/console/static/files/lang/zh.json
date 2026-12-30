@@ -5301,7 +5301,7 @@
     "scope_label": "接收的设备",
     "scope_org": "组织",
     "scope_value": "名称或 ID",
-    "scope_value_hint": "组织或组的名称，或设备 ID。",
+    "scope_value_hint": "组名称，或以逗号分隔的设备 ID。",
     "script_content": "脚本或命令",
     "script_hint": "Linux 和 macOS 上为 Shell 脚本，Windows 上为 PowerShell。",
     "search_tasks": "搜索任务",

@@ -5331,7 +5331,7 @@
     "scope_label": "Dispozitive care o primesc",
     "scope_org": "Organizare",
     "scope_value": "Nume sau ID",
-    "scope_value_hint": "Numele organizației sau al grupului ori ID-ul dispozitivului.",
+    "scope_value_hint": "Numele grupului sau ID-urile dispozitivelor separate prin virgulă.",
     "script_content": "Script sau comandă",
     "script_hint": "Un script shell pe Linux și macOS, PowerShell pe Windows.",
     "search_tasks": "Căutați sarcini",

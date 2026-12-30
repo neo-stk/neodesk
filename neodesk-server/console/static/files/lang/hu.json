@@ -5307,7 +5307,7 @@
     "scope_label": "Eszközök, amelyek megkapják",
     "scope_org": "Szervezet",
     "scope_value": "Név vagy azonosító",
-    "scope_value_hint": "A szervezet vagy csoport neve, vagy az eszközazonosító.",
+    "scope_value_hint": "A csoport neve vagy vesszővel elválasztott eszközazonosítók.",
     "script_content": "Szkript vagy parancs",
     "script_hint": "Shell-szkript Linuxon és macOS-en, PowerShell Windowson.",
     "search_tasks": "Feladatok keresése",

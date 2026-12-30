@@ -5307,7 +5307,7 @@
     "scope_label": "Perangkat yang menerimanya",
     "scope_org": "Organisasi",
     "scope_value": "Nama atau ID",
-    "scope_value_hint": "Nama organisasi atau grup, atau ID perangkat.",
+    "scope_value_hint": "Nama grup, atau ID perangkat yang dipisahkan koma.",
     "script_content": "Skrip atau perintah",
     "script_hint": "Skrip shell di Linux dan macOS, PowerShell di Windows.",
     "search_tasks": "Cari tugas",

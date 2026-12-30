@@ -5380,7 +5380,7 @@
     "scope_label": "الأجهزة التي تستلمه",
     "scope_org": "منظمة",
     "scope_value": "الاسم أو المعرّف",
-    "scope_value_hint": "اسم المؤسسة أو المجموعة، أو معرّف الجهاز.",
+    "scope_value_hint": "اسم المجموعة أو معرّفات الأجهزة مفصولة بفواصل.",
     "script_content": "برنامج نصي أو أمر",
     "script_hint": "برنامج shell نصي على Linux وmacOS، وPowerShell على Windows.",
     "search_tasks": "البحث في المهام",

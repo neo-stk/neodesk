@@ -5325,7 +5325,7 @@
     "scope_label": "Zařízení, která ho dostanou",
     "scope_org": "Organizace",
     "scope_value": "Název nebo ID",
-    "scope_value_hint": "Název organizace nebo skupiny, nebo ID zařízení.",
+    "scope_value_hint": "Název skupiny nebo ID zařízení oddělená čárkou.",
     "script_content": "Skript nebo příkaz",
     "script_hint": "Skript shellu v systémech Linux a macOS, PowerShell ve Windows.",
     "search_tasks": "Hledat úlohy",

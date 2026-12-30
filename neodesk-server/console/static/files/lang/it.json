@@ -5301,7 +5301,7 @@
     "scope_label": "Dispositivi che la ricevono",
     "scope_org": "Organizzazione",
     "scope_value": "Nome o ID",
-    "scope_value_hint": "Il nome dell'organizzazione o del gruppo, oppure l'ID del dispositivo.",
+    "scope_value_hint": "Il nome del gruppo oppure gli ID dei dispositivi separati da virgole.",
     "script_content": "Script o comando",
     "script_hint": "Uno script shell su Linux e macOS, PowerShell su Windows.",
     "search_tasks": "Cerca attività",

@@ -5301,7 +5301,7 @@
     "scope_label": "받는 장치",
     "scope_org": "조직",
     "scope_value": "이름 또는 ID",
-    "scope_value_hint": "조직 또는 그룹 이름, 또는 기기 ID입니다.",
+    "scope_value_hint": "그룹 이름 또는 쉼표로 구분된 장치 ID.",
     "script_content": "스크립트 또는 명령",
     "script_hint": "Linux 및 macOS에서는 셸 스크립트, Windows에서는 PowerShell입니다.",
     "search_tasks": "작업 검색",

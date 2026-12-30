@@ -5301,7 +5301,7 @@
         "scope_label": "Devices that receive it",
         "scope_org": "Organization",
         "scope_value": "Name or ID",
-        "scope_value_hint": "The organization or group name, or the device ID.",
+        "scope_value_hint": "The group name, or comma-separated device IDs.",
         "script_content": "Script or command",
         "script_hint": "A shell script on Linux and macOS, PowerShell on Windows.",
         "search_tasks": "Search tasks",

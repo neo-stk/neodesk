@@ -5307,7 +5307,7 @@
     "scope_label": "อุปกรณ์ที่ได้รับ",
     "scope_org": "องค์กร",
     "scope_value": "ชื่อหรือ ID",
-    "scope_value_hint": "ชื่อองค์กรหรือกลุ่ม หรือ ID ของอุปกรณ์",
+    "scope_value_hint": "ชื่อกลุ่ม หรือรหัสอุปกรณ์ที่คั่นด้วยเครื่องหมายจุลภาค",
     "script_content": "สคริปต์หรือคำสั่ง",
     "script_hint": "สคริปต์เชลล์บน Linux และ macOS, PowerShell บน Windows",
     "search_tasks": "ค้นหางาน",

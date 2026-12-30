@@ -5301,7 +5301,7 @@
     "scope_label": "Geräte, die sie erhalten",
     "scope_org": "Organisation",
     "scope_value": "Name oder ID",
-    "scope_value_hint": "Der Name der Organisation oder Gruppe oder die Geräte-ID.",
+    "scope_value_hint": "Der Name der Gruppe oder die Geräte-IDs, durch Kommas getrennt.",
     "script_content": "Skript oder Befehl",
     "script_hint": "Ein Shell-Skript unter Linux und macOS, PowerShell unter Windows.",
     "search_tasks": "Aufgaben suchen",

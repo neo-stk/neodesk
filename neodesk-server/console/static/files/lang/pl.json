@@ -5349,7 +5349,7 @@
     "scope_label": "Urządzenia, które go otrzymują",
     "scope_org": "Organizacja",
     "scope_value": "Nazwa lub ID",
-    "scope_value_hint": "Nazwa organizacji lub grupy albo ID urządzenia.",
+    "scope_value_hint": "Nazwa grupy lub identyfikatory urządzeń rozdzielone przecinkami.",
     "script_content": "Skrypt lub polecenie",
     "script_hint": "Skrypt powłoki w systemach Linux i macOS, PowerShell w systemie Windows.",
     "search_tasks": "Szukaj zadań",

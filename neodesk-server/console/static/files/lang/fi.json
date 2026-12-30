@@ -5307,7 +5307,7 @@
     "scope_label": "Laitteet, jotka saavat sen",
     "scope_org": "Organisaatio",
     "scope_value": "Nimi tai tunnus",
-    "scope_value_hint": "Organisaation tai ryhmän nimi tai laitteen tunnus.",
+    "scope_value_hint": "Ryhmän nimi tai pilkulla erotetut laitetunnukset.",
     "script_content": "Skripti tai komento",
     "script_hint": "Shell-skripti Linuxissa ja macOS:ssä, PowerShell Windowsissa.",
     "search_tasks": "Hae tehtäviä",

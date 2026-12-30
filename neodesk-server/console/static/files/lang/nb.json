@@ -5307,7 +5307,7 @@
     "scope_label": "Enheter som får den",
     "scope_org": "Organisasjon",
     "scope_value": "Navn eller ID",
-    "scope_value_hint": "Navnet på organisasjonen eller gruppen, eller enhets-ID-en.",
+    "scope_value_hint": "Gruppenavnet eller kommadelte enhets-ID-er.",
     "script_content": "Skript eller kommando",
     "script_hint": "Et shell-skript på Linux og macOS, PowerShell på Windows.",
     "search_tasks": "Søk i oppgaver",
