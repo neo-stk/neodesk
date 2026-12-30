@@ -139,8 +139,8 @@ describe('read marks', () => {
 		expect(seen(th, m)).toBe(true);
 	});
 
-	test('between colleagues another person\'s read is "Seen"', () => {
-		let th = withMessage(emptyThread(), { ...msg('7', anna), conversation_id: 'dm:5:6' });
+	test.each(['dm:5:6', 'team:1'])('between colleagues another person\'s read is "Seen" (%s)', (conv) => {
+		let th = withMessage(emptyThread(), { ...msg('7', anna), conversation_id: conv });
 		const m = th.messages[0] as Message;
 		th = withRead(th, { kind: 'user', id: '6' }, '7');
 		expect(seen(th, m)).toBe(true);

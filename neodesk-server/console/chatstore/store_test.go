@@ -452,3 +452,35 @@ func TestCanned(t *testing.T) {
 		}
 	})
 }
+
+// TestAMessageCommittedLateIsApplied: PostgreSQL can show a message after
+// one with a higher id. Its conversation still waits for an answer, and it
+// is applied once: a conversation closed after that stays closed.
+func TestAMessageCommittedLateIsApplied(t *testing.T) {
+	each(t, func(t *testing.T, s *Store, _ *clock) {
+		ctx := context.Background()
+		arrive := func(id int64, device string) {
+			t.Helper()
+			if _, err := s.db.Exec(ctx, `INSERT INTO chat_messages (id, conversation_id, from_id, from_name, to_id, text) VALUES (?, ?, ?, '', '', 'help')`, id, device, device); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.CatchUp(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		arrive(1002, "dev2")
+		arrive(1001, "dev1")
+		for _, id := range []string{"dev1", "dev2"} {
+			if c := must(s.Conversation(ctx, id)); c.WaitingSinceMs == 0 {
+				t.Errorf("%s is not waiting: %+v", id, c)
+			}
+		}
+		arrive(1004, "dev2")
+		if _, err := s.Close(ctx, "dev1", "anna", ""); err != nil {
+			t.Fatal(err)
+		}
+		if c := must(s.Conversation(ctx, "dev1")); c.State != StateClosed || c.WaitingSinceMs != 0 {
+			t.Errorf("a message applied before was applied again: %+v", c)
+		}
+	})
+}

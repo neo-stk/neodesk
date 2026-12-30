@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
 // closeSocket closes a test socket from the client's side.
@@ -115,10 +117,15 @@ func TestOperatorSocketsPerAccount(t *testing.T) {
 // although it sends nothing.
 func TestSilentChatSocketIsClosed(t *testing.T) {
 	const interval = 30 * time.Millisecond
-	relay := startRelay(t, RelayOptions{PingInterval: interval})
+	db := storetest.Migrated(t)
+	hub, _ := scopedHub(t, db, nil)
+	relay := startRelay(t, RelayOptions{PingInterval: interval, Scope: hub.opts.Scope, Hub: hub})
 	quiet := relay.open(t, "anna", "panel")
 
-	for _, path := range []string{"/ws/chat-operator/panel", "/ws/chat/dev1?token=tok-dev1"} {
+	for _, path := range []string{
+		"/ws/chat-operator/panel", "/ws/chat/dev1?token=tok-dev1",
+		"/ws/chat-operator/panel?v=3", "/ws/chat/dev1?token=tok-dev1&v=3",
+	} {
 		conn, err := net.Dial("tcp", relay.addr)
 		if err != nil {
 			t.Fatal(err)

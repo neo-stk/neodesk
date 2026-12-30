@@ -4,7 +4,7 @@
  * search lists the computers without a conversation ("Write to a
  * computer") and, when Open has nothing, the closed conversations.
  */
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import type { Device, InboxFilter, InboxItem } from '../../../src/lib/chat/types.ts';
@@ -67,6 +67,7 @@ vi.mock('../../../src/lib/chat/client.svelte.ts', () => ({
 	}
 }));
 
+const { loadInbox } = await import('../../../src/lib/chat/api.ts');
 const { default: ConversationList } = await import('../../../src/lib/chat/ConversationList.svelte');
 
 beforeAll(() => {
@@ -91,7 +92,7 @@ beforeEach(() => {
 });
 
 function show(onopen: (conv: string) => void = () => {}) {
-	render(ConversationList, {
+	return render(ConversationList, {
 		section: 'support',
 		filter: 'open',
 		active: null,
@@ -144,5 +145,19 @@ describe('the Support list', () => {
 		expect(within(old).getByText('reception-03')).toBeTruthy();
 		const fresh = screen.getByRole('list', { name: 'Write to a computer' });
 		expect(within(fresh).queryByText('reception-03')).toBeNull();
+	});
+
+	test('an answer that comes late for an earlier filter is dropped', async () => {
+		closed = [conv(archive, { state: 'closed' })];
+		let answerOpen = (_: Awaited<ReturnType<typeof loadInbox>>) => {};
+		vi.mocked(loadInbox).mockImplementationOnce(() => new Promise((resolve) => (answerOpen = resolve)));
+		const { rerender } = show();
+		await waitFor(() => expect(loadInbox).toHaveBeenLastCalledWith('open', ''));
+		await rerender({ filter: 'closed' });
+		await screen.findByText('reception-03');
+		answerOpen({ conversations: [conv(reception)], counts: { open: 1, mine: 0, closed: 1, unassigned: 0 } });
+		await new Promise((r) => setTimeout(r));
+		expect(screen.queryByText('reception-01')).toBeNull();
+		expect(screen.getByText('reception-03')).toBeTruthy();
 	});
 });
