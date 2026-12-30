@@ -243,10 +243,13 @@ in both orders, `create alert_rule_fields` and then
   sent yet. The rows go with their rule and their field, and with the
   device when it is deleted.
 
-`create companion_update_devices` follows in both orders. It holds each
-installed Companion's last authenticated update check-in and its optional
-Pilot or Production assignment, bound to the enrolled device's signing
-key. The groups' release pins are stored in `settings`.
+`create companion_update_devices` and `create companion_seen` follow in both
+orders. `companion_update_devices` holds each installed Companion's last
+authenticated update check-in and its optional Pilot or Production assignment,
+bound to the enrolled device's signing key. `companion_seen` holds each
+Companion's last reported kind, version, embedded bundle and check-in time for
+shared version counts and embedded bundle rebuilds across replicas. The groups'
+release pins are stored in `settings`.
 
 Last in both orders come the alerts from Wazuh (package `console/alerts`):
 the columns `source`, `external_id`, `org_id` and `ticket_id` of

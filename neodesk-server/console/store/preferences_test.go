@@ -13,7 +13,7 @@ import (
 var goTables = []string{"user_preferences", "user_dashboards",
 	"maintenance_windows", "maintenance_occurrences", "maintenance_alert_marks", "maintenance_snoozes", "maintenance_quiet_hours", "maintenance_summary_queue",
 	"device_field_defs", "device_field_values", "device_field_presets", "alert_rule_fields", "device_field_alerts",
-	"companion_update_devices", "alert_rule_wazuh", "alert_work", "alert_over"}
+	"companion_update_devices", "companion_seen", "alert_rule_wazuh", "alert_work", "alert_over"}
 
 // createGoTables creates the tables the Go console adds on a reference
 // database, from the same schema files Migrate runs, so that its catalog

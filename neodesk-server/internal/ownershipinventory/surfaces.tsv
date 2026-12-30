@@ -1947,6 +1947,7 @@ table	chat_settings	console/chatstore/schema	tenant-resource
 table	chat_team_groups	console/chatstore/schema	tenant-resource
 table	client_feature_policies	console/store	tenant-resource
 table	client_sessions	db/client_sessions_postgres	identity
+table	companion_seen	console/store	device
 table	companion_update_devices	console/store	device
 table	custom_roles	db/sqlite	identity
 table	device_connection_mode_commands	db/sqlite	device
