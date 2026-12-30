@@ -9,21 +9,11 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // nodeCommands is testdata/node_commands.json, recorded from the old
 // serverManagement.js with child_process replaced (testdata/README.md).
 type nodeCommands struct {
-	Disks []struct {
-		Platform string `json:"platform"`
-		Stdout   string `json:"stdout"`
-		Status   int    `json:"status"`
-		Failed   bool   `json:"failed"`
-		Disks    any    `json:"disks"`
-		Calls    []call `json:"calls"`
-	} `json:"disks"`
 	Swap []struct {
 		Meminfo *string `json:"meminfo"`
 		Swap    any     `json:"swap"`
@@ -89,32 +79,9 @@ func asJSON(t *testing.T, v any) any {
 	return out
 }
 
-// TestNodeDisksAndSwap replays the disks the old service read from df and
-// wmic, and the swap from /proc/meminfo.
-func TestNodeDisksAndSwap(t *testing.T) {
+// TestNodeSwap replays the swap the old service read from /proc/meminfo.
+func TestNodeSwap(t *testing.T) {
 	rec := loadNodeCommands(t)
-	for i, v := range rec.Disks {
-		var got []Disk
-		if !v.Failed && v.Status == 0 {
-			text := jsbind.Trim(v.Stdout)
-			if v.Platform == "linux" {
-				got = parseDF(text)
-			} else {
-				got = parseWMIC(text)
-			}
-		}
-		if want := withUnitNames(v.Disks); !reflect.DeepEqual(asJSON(t, nonNil(got)), want) {
-			t.Errorf("disks %d (%s %q): got %v, want %v", i, v.Platform, v.Stdout, asJSON(t, got), want)
-		}
-		wantCmd := "df"
-		wantTimeout := 4000.0
-		if v.Platform == "win32" {
-			wantCmd, wantTimeout = "wmic", 8000
-		}
-		if len(v.Calls) != 1 || v.Calls[0].Cmd != wantCmd || v.Calls[0].Timeout != wantTimeout {
-			t.Errorf("disks %d: the recording ran %+v", i, v.Calls)
-		}
-	}
 	for i, v := range rec.Swap {
 		var swap Swap
 		if v.Meminfo != nil {

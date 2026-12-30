@@ -48,7 +48,7 @@ type Options struct {
 	GOOS string
 	// Run runs a command without a shell and returns what it printed and
 	// its exit code: -1 when a signal ended it. err is a command that
-	// could not start. The commands are systemctl, df, wmic and
+	// could not start. The commands are systemctl and
 	// powershell. Default: os/exec with ctx's deadline, the process killed
 	// when it passes.
 	Run func(ctx context.Context, name string, args ...string) (stdout, stderr []byte, exitCode int, err error)

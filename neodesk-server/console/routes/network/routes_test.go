@@ -494,6 +494,7 @@ var refusedTargets = map[string]string{
 	"create odd: port with a fraction":                portNotInRange,
 	"create odd: port with letters":                   portNotInRange,
 	"create odd: port with spaces":                    portNotInRange,
+	"create odd: text that needs escapes":             "host or url is required",
 	"create odd: timeouts as text":                    timeoutNotRange,
 	"create odd: timeouts below zero":                 timeoutNotRange,
 	"create odd: timeouts large":                      timeoutNotRange,

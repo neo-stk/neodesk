@@ -100,9 +100,10 @@ type Handlers struct {
 }
 
 // Reload reads the language files again and drops the strings of code:
-// another instance changed them.
+// another instance changed or deleted them.
 func (h *Handlers) Reload(code string) {
 	h.Bundle.Load()
+	h.Bundle.ForgetDeleted(code)
 	h.forgetStrings(code)
 }
 

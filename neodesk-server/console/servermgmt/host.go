@@ -1,12 +1,10 @@
 package servermgmt
 
 import (
-	"context"
 	"encoding/json"
 	"math"
 	"net"
 	"os"
-	"os/exec"
 	"regexp"
 	"runtime"
 	"sort"
@@ -213,77 +211,6 @@ func cpuPercent(prev, cur []cpuTimes) float64 {
 		return 0
 	}
 	return max(0, min(100, ((totalDiff-idleDiff)/totalDiff)*100))
-}
-
-// commandOutput is safeExecSync: what the command printed, trimmed, or ""
-// when it fails or runs longer than timeout.
-func commandOutput(timeout time.Duration, name string, args ...string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, name, args...).Output()
-	if err != nil {
-		return ""
-	}
-	return jsbind.Trim(string(out))
-}
-
-// pseudoFileSystems are left out of the disks.
-var pseudoFileSystems = map[string]bool{
-	"tmpfs": true, "devtmpfs": true, "squashfs": true, "overlay": true, "proc": true, "sysfs": true,
-	"cgroup": true, "cgroup2": true, "devpts": true, "debugfs": true, "tracefs": true, "pstore": true,
-	"autofs": true, "fusectl": true,
-}
-
-// parseDF reads the output of df -B1 --output=target,fstype,size,used,avail
-// (the header line first): the file systems of at least 1 MiB that are
-// not pseudo file systems.
-func parseDF(raw string) []Disk {
-	var disks []Disk
-	lines := strings.Split(raw, "\n")
-	for _, line := range lines[1:] {
-		parts := splitSpace(jsbind.Trim(line))
-		if len(parts) < 5 {
-			continue
-		}
-		size := parseIntJS(parts[2])
-		if pseudoFileSystems[parts[1]] || size == 0 || math.IsNaN(size) || size < 1024*1024 {
-			continue
-		}
-		disks = append(disks, Disk{
-			Mount: parts[0], FSType: parts[1], Size: Num(size), Used: Num(parseIntJS(parts[3])), Avail: Num(parseIntJS(parts[4])),
-		})
-	}
-	return disks
-}
-
-// parseWMIC reads the output of wmic logicaldisk ... /format:csv: lines
-// of Node,DeviceID,FileSystem,FreeSpace,Size with a drive and a size.
-func parseWMIC(raw string) []Disk {
-	var disks []Disk
-	for _, line := range strings.Split(raw, "\n") {
-		parts := strings.Split(jsbind.Trim(line), ",")
-		if len(parts) < 5 || parts[1] == "" {
-			continue
-		}
-		fstype := parts[2]
-		if fstype == "" {
-			fstype = "NTFS"
-		}
-		free, size := orZero(parseIntJS(parts[3])), orZero(parseIntJS(parts[4]))
-		if size == 0 {
-			continue
-		}
-		disks = append(disks, Disk{Mount: parts[1], FSType: fstype, Size: Num(size), Used: Num(size - free), Avail: Num(free)})
-	}
-	return disks
-}
-
-// orZero is x || 0 for a number: NaN and -0 are 0.
-func orZero(x float64) float64 {
-	if math.IsNaN(x) || x == 0 {
-		return 0
-	}
-	return x
 }
 
 // splitSpace is text.split(/\s+/) of a text without white space at its

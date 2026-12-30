@@ -83,34 +83,40 @@ export const notificationFeed: NotificationFeed = {
 /* ── Search ── */
 
 const CACHE_MS = 60_000;
-interface Lists {
-	at: number;
-	devices: Awaited<ReturnType<typeof listDevices>>;
-	users: Awaited<ReturnType<typeof listUsersForSearch>>;
-}
-let lists: Lists | null = null;
-let loading: Promise<Lists> | null = null;
 
-/** Devices and people this person may list, for a minute */
-async function loadLists(): Promise<Lists> {
-	if (lists && Date.now() - lists.at < CACHE_MS) return lists;
-	loading ??= (async () => {
-		const [devices, users] = await Promise.all([
-			can('device.view') ? listDevices().catch(() => []) : Promise.resolve([]),
-			can('user.view') ? listUsersForSearch().catch(() => []) : Promise.resolve([])
-		]);
-		lists = { at: Date.now(), devices, users };
-		return lists;
-	})().finally(() => {
-		loading = null;
-	});
-	return loading;
+/** A list kept for a minute. One that could not be loaded is asked for again at the next search. */
+function keptList<T>(load: () => Promise<T[]>) {
+	let kept: { at: number; items: T[] } | null = null;
+	let loading: Promise<T[]> | null = null;
+	return {
+		async get(): Promise<T[]> {
+			if (kept && Date.now() - kept.at < CACHE_MS) return kept.items;
+			loading ??= load()
+				.then(
+					(items) => {
+						kept = { at: Date.now(), items };
+						return items;
+					},
+					() => []
+				)
+				.finally(() => {
+					loading = null;
+				});
+			return loading;
+		},
+		forget() {
+			kept = null;
+			loading = null;
+		}
+	};
 }
+const deviceList = keptList(() => listDevices());
+const userList = keptList(() => listUsersForSearch());
 
 /** Forget the lists (a test, signing out) */
 export function resetSearchLists(): void {
-	lists = null;
-	loading = null;
+	deviceList.forget();
+	userList.forget();
 }
 
 function matches(hay: unknown[], ws: string[]): boolean {
@@ -126,7 +132,10 @@ export async function findRecords(
 	limit: number
 ): Promise<{ items: SearchRecord[]; total: number }> {
 	const ws = words(q);
-	const { devices, users } = await loadLists();
+	const [devices, users] = await Promise.all([
+		can('device.view') ? deviceList.get() : [],
+		can('user.view') ? userList.get() : []
+	]);
 	const deviceHits: SearchRecord[] = [];
 	for (const d of devices) {
 		const tags = Array.isArray(d.tags) ? d.tags.join(' ') : (d.tags ?? '');

@@ -2,9 +2,8 @@
 // and disks, recent log lines, database statistics, containers, a runner
 // for a fixed list of commands, and the payload of the speed test.
 //
-// The routes get their numbers from commands of the operating system (ps,
-// df, journalctl, docker). A command that is missing or fails counts as
-// one that printed nothing.
+// The log lines and the containers come from journalctl and docker; one
+// that is missing or fails counts as one that printed nothing.
 package system
 
 import (
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -29,8 +29,11 @@ type Options struct {
 	// Platform is "linux", "win32" or another name of the system as Node
 	// called it (process.platform).
 	Platform string
-	// TotalMemory is the machine's memory in bytes (os.totalmem()).
-	TotalMemory func() uint64
+	// Processes are the processes of a Linux machine that use the most
+	// CPU.
+	Processes func() ([]process, error)
+	// Disks are the mounted file systems.
+	Disks func(ctx context.Context) ([]servermgmt.Disk, error)
 	// OpenFile opens a log file for reading. An error that is
 	// fs.ErrNotExist means the file is not there; any other error fails
 	// the request.
@@ -109,8 +112,11 @@ func newHandlers(log *kit.Logger, db *store.DB, o Options) *handlers {
 			o.Platform = "win32"
 		}
 	}
-	if o.TotalMemory == nil {
-		o.TotalMemory = totalMemory
+	if o.Processes == nil {
+		o.Processes = topProcesses
+	}
+	if o.Disks == nil {
+		o.Disks = servermgmt.Disks
 	}
 	if o.OpenFile == nil {
 		o.OpenFile = func(path string) (io.ReadSeekCloser, error) { return os.Open(path) }

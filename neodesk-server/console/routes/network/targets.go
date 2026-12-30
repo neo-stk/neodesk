@@ -212,6 +212,9 @@ func newTarget(body middleware.JSONObject) (netmonitor.NewTarget, string) {
 	if !isString {
 		return data, nameNotText
 	}
+	if strings.TrimSpace(name) == "" {
+		return data, nameEmpty
+	}
 	data.Name = netmonitor.Text(name)
 	if host := body.Get("host"); host.Truthy() {
 		text, isString := host.Str()
@@ -226,6 +229,9 @@ func newTarget(body middleware.JSONObject) (netmonitor.NewTarget, string) {
 			return data, urlNotText
 		}
 		data.URL = netmonitor.Text(text)
+	}
+	if strings.TrimSpace(data.Host.TextOrEmpty()) == "" && strings.TrimSpace(data.URL.TextOrEmpty()) == "" {
+		return data, "host or url is required"
 	}
 	port, ok := wholeNumber(body.Get("port"), maxPort)
 	if !ok {

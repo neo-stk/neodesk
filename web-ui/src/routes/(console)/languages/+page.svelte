@@ -11,7 +11,7 @@
   and 10).
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { getMissing, getTexts, listLanguages, type LanguageRow, type Missing } from '#lib/api/languages.ts';
 	import { formatList, formatNumber, formatPercent, languageName } from '#lib/i18n/format.ts';
@@ -190,7 +190,8 @@
 
 	$effect(() => {
 		if (!allowed) return;
-		void loadLanguages();
+		// It reads the list's state, which it changes itself
+		untrack(() => void loadLanguages());
 		return onRefresh(() => {
 			void loadLanguages();
 			if (code) void openDetail(code);

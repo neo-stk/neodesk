@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -306,6 +307,26 @@ func TestCheckAll(t *testing.T) {
 			t.Errorf("%d targets checked in the next call, want the 5 that were left", len(results))
 		}
 	})
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCheckTargetBracketsIPv6(t *testing.T) {
+	var asked string
+	m := New(Options{Store: storetest.Migrated(t), Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		asked = r.URL.Host
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: r}, nil
+	})})
+	text := func(s string) store.NullString { return store.NullString{String: s, Valid: true} }
+	for _, host := range []string{"fd00::5", "[fd00::5]"} {
+		asked = ""
+		result := m.CheckTarget(context.Background(), &Target{Host: text(host), CheckType: text("http"), Port: store.Float{V: 8080, Valid: true}})
+		if result.Status != "up" || asked != "[fd00::5]:8080" {
+			t.Errorf("%s: %s, asked %q", host, result.Status, asked)
+		}
+	}
 }
 
 func enabledColumn(db *store.DB) store.ColumnType {

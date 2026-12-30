@@ -8,8 +8,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
-// An edit can't leave a target without a name, or without both a host and
-// a URL, which a new target needs too; the stored target stays as it was
+// A new target needs a name, and a host or a URL. An edit can't leave a
+// target without them; the stored target stays as it was
 // (BUGS L418).
 func TestUpdateKeepsNameAndAddress(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
@@ -18,6 +18,16 @@ func TestUpdateKeepsNameAndAddress(t *testing.T) {
 		rec := w.do("adm", "POST", "/api/network/targets", &body, "")
 		if rec.Code != 201 {
 			t.Fatalf("create: %d %s", rec.Code, rec.Body)
+		}
+		for b, want := range map[string]string{
+			`{"name":"  ","host":"10.1.2.3","check_type":"ping"}`:     `{"error":"name must not be empty"}`,
+			`{"name":"x","host":"  ","check_type":"ping"}`:            `{"error":"host or url is required"}`,
+			`{"name":"x","host":" ","url":"  ","check_type":"https"}`: `{"error":"host or url is required"}`,
+		} {
+			b := b
+			if rec := w.do("adm", "POST", "/api/network/targets", &b, ""); rec.Code != 400 || rec.Body.String() != want {
+				t.Errorf("POST %s: %d %s, want 400 %s", b, rec.Code, rec.Body, want)
+			}
 		}
 		var id int64
 		if err := db.QueryRow(context.Background(), "SELECT id FROM network_targets").Scan(&id); err != nil {

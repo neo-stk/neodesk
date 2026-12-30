@@ -265,6 +265,21 @@ func TestValidCode(t *testing.T) {
 	}
 }
 
+// Two consoles share the folder: a language one of them deleted goes from
+// the other when it hears of it.
+func TestReloadForgetsADeletedLanguage(t *testing.T) {
+	dir := copyDir(t, "testdata/lang-upload")
+	h, _, _ := handlersFor(t, dir, time.Now())
+	other, _, _ := handlersFor(t, dir, time.Now())
+	if r := h.Bundle.Delete("de"); !r.Success {
+		t.Fatalf("Delete = %+v", r)
+	}
+	other.Reload("de")
+	if other.Bundle.Has("de") || other.Bundle.Meta("de") != nil || !other.Bundle.Has("en") {
+		t.Errorf("after the reload: %v", other.Bundle.Available().Keys())
+	}
+}
+
 func TestSaveWritesIndentedJSONAndReloads(t *testing.T) {
 	dir := copyDir(t, "testdata/lang-upload")
 	b, l := loaded(t, dir, "en")
