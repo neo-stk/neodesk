@@ -244,12 +244,13 @@ var opens = map[string][]string{
 	"remote_target.connect": {"rdp", "vnc"},
 	"device.shell":          {"terminal"},
 	"agent.terminal":        {"terminal"},
-	"cdap.terminal":         {"terminal"},
+	"cdap.terminal":         {"terminal", "screen"},
+	"cdap.command":          {"screen"},
 	"mesh.terminal":         {"terminal"},
 }
 
 // opensNothing are the permissions that open no session the browser records.
-// cdap.command, cdap.files, mesh.files and agent.files send commands and files.
+// cdap.files, mesh.files and agent.files send files.
 const opensNothing = `
 	device.view guest.create device.edit device.delete device.ban device.change_id device.connection_mode
 	device.signin_use device.signin_manage device.password_set device.password_use device.password_view
@@ -259,7 +260,7 @@ const opensNothing = `
 	server.config server.keys server.attestation
 	org.create org.edit org.delete org.manage_users org.manage_devices
 	audit.view audit.verify metrics.view blocklist.edit
-	cdap.view cdap.command cdap.files mesh.files mesh.power agent.files
+	cdap.view cdap.files mesh.files mesh.power agent.files
 	enrollment.manage enrollment.approve
 	chat.support chat.team chat.assign chat.canned_manage chat.teams_manage
 	branding.edit billing.view billing.manage billing.reports billing.export

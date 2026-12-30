@@ -7,6 +7,9 @@
 	import { tf, t } from '#lib/i18n/i18n.svelte.ts';
 	import type { Widget } from '#lib/devices-area/cdap/model.ts';
 	import { VideoSession, cdapSocketUrl, type StreamState } from '#lib/devices-area/cdap/streams.ts';
+	import { prepareCanvas, type CanvasRecording } from '#lib/remote/recording/canvas.ts';
+	import Watermark from '#lib/remote/viewer/Watermark.svelte';
+	import { session as account } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
 
@@ -22,31 +25,77 @@
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let connectBtn = $state<HTMLElement | null>(null);
 	let session: VideoSession | null = null;
+	/** Counts the presses of Connect and Disconnect, so a cancelled connect stops */
+	let attempt = 0;
+	/** By the device's rule (recording/canvas.ts) */
+	let recording = $state.raw<CanvasRecording | null>(null);
 	let phase = $state<StreamState>('idle');
 	let message = $state('');
 
 	const open = $derived(phase === 'open');
 
-	function connect() {
-		if (!canvas || session) return;
+	async function connect() {
+		if (!canvas || session || phase === 'connecting') return;
+		const mine = ++attempt;
+		phase = 'connecting';
+		message = '';
+		let rec: CanvasRecording;
+		try {
+			rec = await prepareCanvas({
+				deviceId,
+				part: `video:${widget.id}`,
+				canvas,
+				person: account.user?.display_name || account.user?.username || '',
+				onfail(why) {
+					if (recording !== rec) return;
+					disconnect();
+					phase = 'error';
+					message = why;
+				}
+			});
+		} catch (err) {
+			if (mine !== attempt) return;
+			phase = 'error';
+			message = err instanceof Error ? err.message : String(err);
+			return;
+		}
+		if (mine !== attempt || !canvas) {
+			rec.end();
+			return;
+		}
+		recording = rec;
 		const s = new VideoSession(cdapSocketUrl(deviceId, 'video'), widget.id, canvas, (state, msg) => {
 			phase = state;
 			message = msg ?? '';
-			if ((state === 'closed' || state === 'error') && session === s) session = null;
+			if (state === 'open') void rec.begin();
+			if (state === 'closed' || state === 'error') {
+				if (session === s) session = null;
+				stopRecording(rec);
+			}
 		});
 		session = s;
 		s.open();
 	}
 
+	function stopRecording(rec = recording) {
+		rec?.end();
+		if (recording === rec) recording = null;
+	}
+
 	function disconnect() {
+		attempt++;
 		session?.close();
 		session = null;
+		stopRecording();
+		phase = 'closed';
 		void tick().then(() => connectBtn?.focus());
 	}
 
 	$effect(() => () => {
+		attempt++;
 		session?.close();
 		session = null;
+		stopRecording();
 	});
 
 	const overlay = $derived(
@@ -65,6 +114,7 @@
 		aria-label={open ? tf('cdap.video_label', 'Video from {name}', { name: deviceName }) : undefined}
 	>
 		<canvas bind:this={canvas} class="vd-canvas" width="640" height="480" aria-hidden="true"></canvas>
+		{#if open && recording?.watermark}<Watermark info={recording.watermark} />{/if}
 		{#if !open}<div class="vd-overlay" aria-live="polite">{overlay}</div>{/if}
 	</div>
 	{#if canConnect}
@@ -72,7 +122,7 @@
 			{#if phase === 'open' || phase === 'connecting'}
 				<Button size="sm" onclick={disconnect}>{t('remote.disconnect')}</Button>
 			{:else}
-				<Button bind:element={connectBtn} icon={ICONS.view} onclick={connect}
+				<Button bind:element={connectBtn} icon={ICONS.view} onclick={() => void connect()}
 					>{t('cdap.connect_video')}</Button
 				>
 			{/if}
