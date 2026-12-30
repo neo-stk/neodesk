@@ -144,7 +144,7 @@
 
 	// New messages: stay at the bottom when there, and mark them read
 	$effect(() => {
-		void messages.length;
+		void [conv, thread.loaded, messages.length];
 		untrack(() => {
 			if (atBottom) void scrollToEnd();
 			markIfRead();

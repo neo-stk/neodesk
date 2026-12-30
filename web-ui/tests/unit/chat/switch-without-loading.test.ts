@@ -181,6 +181,23 @@ describe('switching conversations', () => {
 		expect(histories('500')).toBe(2);
 	});
 
+	test('reopening a cached thread after reconnect acknowledges only the fresh page', () => {
+		const history = (id: string) =>
+			onmessage?.({ type: 'history', conversation_id: '500', more: true, messages: [{ id }] });
+		history('1');
+		chat.sendMessage('500', 'pending');
+		onstatus?.('closed');
+		onstatus?.('open');
+		chat.ensureHistory('500');
+		expect(histories('500')).toBe(1);
+		chat.markRead('500');
+		expect(sent.some((f) => f.type === 'read')).toBe(false);
+		history('99');
+		expect(chat.thread('500').messages.map((m) => m.text ?? m.id)).toEqual(['99', 'pending']);
+		chat.markRead('500');
+		expect(sent.at(-1)).toEqual({ type: 'read', conversation_id: '500', up_to: '99' });
+	});
+
 	test('the facts loaded after a change win over an older answer still on its way', async () => {
 		const pending: ((d: unknown) => void)[] = [];
 		answer = () => new Promise((ok) => pending.push(ok));

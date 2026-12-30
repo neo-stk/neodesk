@@ -114,9 +114,16 @@ class ChatClient {
 				if (s === 'open') {
 					// Pages asked for on the old socket won't come
 					this.historyAsked.clear();
+					// Missed messages can span several pages. Start a contiguous history again.
+					this.threads = Object.fromEntries(
+						Object.entries(this.threads).map(([conv, thread]) => [
+							conv,
+							{ ...emptyThread(), messages: thread.messages.filter((m) => m.pending) }
+						])
+					);
 					this.refreshSummary();
 					// Back after a break: the conversations in view again
-					for (const c of this.visible) this.history(c);
+					for (const c of this.visible) this.ensureHistory(c);
 				}
 			},
 			// Notifications need the socket while the tab is in the background
@@ -235,7 +242,9 @@ class ChatClient {
 
 	/** Marks a conversation read up to its newest message */
 	markRead(conv: string): void {
-		this.send({ type: 'read', conversation_id: conv });
+		const thread = this.thread(conv);
+		const last = thread.messages.findLast((m) => !m.pending);
+		if (thread.loaded && last) this.send({ type: 'read', conversation_id: conv, up_to: last.id });
 	}
 
 	/** A conversation came into view (true) or left it */
