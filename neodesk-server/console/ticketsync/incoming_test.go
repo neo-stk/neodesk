@@ -126,6 +126,8 @@ type synced struct {
 	conn   *ticketsync.Connection
 	secret string
 	now    time.Time
+	// lease is what the service's timer asks before each round
+	lease func() bool
 }
 
 func newSynced(t *testing.T, db *store.DB, settings map[string]any, change ...func(*ticketsync.Options)) *synced {
@@ -136,6 +138,7 @@ func newSynced(t *testing.T, db *store.DB, settings map[string]any, change ...fu
 	t.Cleanup(srv.Close)
 	s.ft.tickets[1] = &ticketsync.LocalTicket{ID: 1, Title: "Router down", Description: "No ping", Status: "open", Priority: "medium"}
 	s.ft.nextID = 2
+	change = append([]func(*ticketsync.Options){func(o *ticketsync.Options) { o.Lease = func() bool { return s.lease() } }}, change...)
 	s.svc = newTestService(t, db, s.ft, func() time.Time { return s.now }, change...)
 	all := map[string]any{"group": "Support"}
 	for k, v := range settings {
@@ -152,6 +155,27 @@ func newSynced(t *testing.T, db *store.DB, settings map[string]any, change ...fu
 		t.Fatal(err)
 	}
 	return s
+}
+
+// rounds lets the service's timer look n times whether a poll is due, each
+// time to the end, however long a poll takes on a slow machine.
+func (s *synced) rounds(n int) {
+	s.t.Helper()
+	ctx, stop := context.WithTimeout(s.t.Context(), time.Minute)
+	defer stop()
+	begun := 0
+	s.lease = func() bool {
+		if begun == n {
+			stop()
+			return false
+		}
+		begun++
+		return true
+	}
+	s.svc.Run(ctx)
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		s.t.Fatalf("%d of %d rounds in a minute", begun, n)
+	}
 }
 
 // hook sends a signed delivery.
@@ -593,10 +617,8 @@ func TestAConnectionImportsSoManyTicketsAnHour(t *testing.T) {
 
 		// Meanwhile the connection is polled at its interval, no oftener
 		polls := func() (n int) {
-			ctx, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
-			defer stop()
 			s.z.paths = nil
-			s.svc.Run(ctx)
+			s.rounds(3)
 			for _, p := range s.z.paths {
 				if p == "POST /api/v1/tickets/search" {
 					n++
@@ -640,9 +662,7 @@ func TestAPollAfterAFailedOneTakesWhatIsNewSinceTheLast(t *testing.T) {
 			t.Fatal("the poll of a Zammad that is down succeeded")
 		}
 		s.z.paths = nil
-		ctx, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
-		defer stop()
-		s.svc.Run(ctx)
+		s.rounds(3)
 		if len(s.z.paths) != 0 {
 			t.Errorf("polled again before the interval was over: %q", s.z.paths)
 		}
@@ -661,9 +681,7 @@ func TestATickAMomentEarlyPolls(t *testing.T) {
 		s.poll()
 		s.now = s.now.Add(time.Minute - 20*time.Millisecond)
 		s.z.paths = nil
-		ctx, stop := context.WithTimeout(t.Context(), 250*time.Millisecond)
-		defer stop()
-		s.svc.Run(ctx)
+		s.rounds(1)
 		if len(s.z.paths) == 0 {
 			t.Error("not polled")
 		}
@@ -680,9 +698,7 @@ func TestFailedPollsPauseLonger(t *testing.T) {
 		var at []int
 		tick := func() {
 			before := len(s.z.paths)
-			ctx, stop := context.WithTimeout(t.Context(), 250*time.Millisecond)
-			defer stop()
-			if s.svc.Run(ctx); len(s.z.paths) > before {
+			if s.rounds(3); len(s.z.paths) > before {
 				at = append(at, int(s.now.Sub(start).Minutes()))
 			}
 		}
@@ -735,9 +751,7 @@ func TestAPauseEndsWhenTheSystemIsBack(t *testing.T) {
 			}
 			s.now = s.now.Add(6 * time.Minute)
 			before := len(s.z.paths)
-			ctx, stop := context.WithTimeout(t.Context(), 250*time.Millisecond)
-			s.svc.Run(ctx)
-			stop()
+			s.rounds(3)
 			if polled := len(s.z.paths) > before; polled != (by != "nothing" && !s.z.refused) {
 				t.Errorf("after %s: polled %v", by, polled)
 			}
