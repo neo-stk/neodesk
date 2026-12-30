@@ -574,6 +574,31 @@ func TestProofsLinkAndSayWhichLinkTheyReplaced(t *testing.T) {
 	})
 }
 
+// A run with very many notes keeps the first of them and says how many
+// more there were.
+func TestASyncWithVeryManyNotesKeepsTheFirst(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl := newFleet(t, db)
+		c, _ := fl.connection(ScopeServer, "")
+		c, err := loadConnection(t.Context(), db, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := fl.s.claimSyncFor(t.Context(), c.ID, SyncAgents, "t", time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		notes := make([]string, maxStoredNotes+10)
+		for i := range notes {
+			notes[i] = fmt.Sprintf("%d: %s", i, strings.Repeat("n", 200))
+		}
+		fl.s.storeSync(t.Context(), c, &syncRun{connID: c.ID, gen: c.InventoryGen, token: "t", kind: SyncAgents, db: db}, SyncAgents, fl.now, &SyncResult{Notes: notes})
+		st, err := fl.s.SyncStateOf(t.Context(), c.ID, SyncAgents)
+		if err != nil || len(st.Notes) != maxStoredNotes+1 || st.Notes[0] != notes[0] || st.Notes[maxStoredNotes] != "and 10 more" {
+			t.Errorf("%d stored notes: %q %v", len(st.Notes), st.Notes, err)
+		}
+	})
+}
+
 // An agent is its id together with its registration: a new registration
 // under the same id starts afresh, without the old link, proofs,
 // refusals, label or suggestions. Pointing the connection at another

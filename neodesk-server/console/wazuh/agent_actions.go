@@ -523,7 +523,11 @@ func (s *Service) confirmAdoptions(ctx context.Context) map[string]bool {
 			_, _ = s.o.DB.Exec(ctx, `DELETE FROM wazuh_adoptions WHERE connection_id = ? AND agent_id = ? AND pending = 1`, p.conn, p.agent)
 		}
 		j, err := loadJob(ctx, s.o.DB, p.conn, p.device)
-		if err != nil || j == nil || j.Action != ActionManage || j.State != AgentInstalling || j.AgentID != p.agent {
+		if err != nil {
+			waiting[p.conn+"/"+p.device] = true
+			continue
+		}
+		if j == nil || j.Action != ActionManage || j.State != AgentInstalling || j.AgentID != p.agent {
 			drop()
 			continue
 		}

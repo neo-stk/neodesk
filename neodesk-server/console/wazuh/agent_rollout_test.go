@@ -564,6 +564,38 @@ func TestEnrolmentEndsWithWhatItIsBoundTo(t *testing.T) {
 	}
 }
 
+// While the organization or the device can't be read, an install stays
+// open and its key is not handed out; it goes on once they can.
+func TestAnInstallStaysOpenWhileTheDatabaseCantBeRead(t *testing.T) {
+	for _, table := range []string{"organizations", "peers"} {
+		t.Run(table, func(t *testing.T) {
+			eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+				fl, c, f, ro := rolloutFleet(t, db)
+				ctx := t.Context()
+				if _, err := fl.s.InstallAgent(ctx, InstallRequest{ConnectionID: c.ID, DeviceID: "100000001"}); err != nil {
+					t.Fatal(err)
+				}
+				fl.exec(`UPDATE wazuh_connections SET scope = ?, org_id = 'acme', whole_manager = 1 WHERE id = ?`, ScopeOrganization, c.ID)
+				enrol := func() EnrolmentDecision {
+					_, d := fl.s.Enrolment(ctx, "100000001", 101, ro.jobs[0], ro.DeviceKey("100000001"))
+					return d
+				}
+				fl.exec(`ALTER TABLE ` + table + ` RENAME TO away`)
+				held := enrol()
+				fl.s.sweepJobs(ctx)
+				fl.s.RunAnswered(ctx, "100000001", 101, "success", success("101", f.reg.keys["101"]))
+				fl.exec(`ALTER TABLE away RENAME TO ` + table)
+				if held != EnrolmentHold || fl.enrolmentCount(t) != 1 || len(f.removed()) != 0 {
+					t.Fatalf("decision %v, %d keys, removed %q", held, fl.enrolmentCount(t), f.removed())
+				}
+				if d := enrol(); d != EnrolmentSend {
+					t.Errorf("once it can be read: %v", d)
+				}
+			})
+		})
+	}
+}
+
 // The sweep ends what nothing else ended: a job stuck while it was being
 // queued, a key nobody took, a binding that changed while the device was
 // away; and removes what Wazuh couldn't take before.

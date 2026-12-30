@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // testHash is a stand-in SHA-512 per file name.
@@ -123,6 +124,36 @@ func TestAgentPackagesCarryTheHashTheServerRead(t *testing.T) {
 	}
 	if _, err := s.AgentPackages(ctx, Version{4, 10, 5}, "freebsd"); !errors.Is(err, ErrNoAgentPackage) {
 		t.Errorf("freebsd: %v", err)
+	}
+}
+
+// A package whose checksum couldn't be read once is there a few minutes
+// later; a complete list is kept for the day.
+func TestAMissingAgentPackageIsReadAgain(t *testing.T) {
+	s := testService(t, nil)
+	clk := &clock{t: time.Unix(1_800_000_000, 0)}
+	s.o.Now = clk.now
+	whole, fetches, down := fakePackageFiles(nil), 0, true
+	s.fetchPackageFile = func(ctx context.Context, url string, max int64) ([]byte, error) {
+		fetches++
+		if down && strings.HasSuffix(url, ".msi.sha512") {
+			return nil, errors.New("timeout")
+		}
+		return whole(ctx, url, max)
+	}
+	v := Version{4, 14, 11}
+	if _, err := s.AgentPackages(t.Context(), v, "windows"); !errors.Is(err, ErrNoAgentPackage) {
+		t.Fatalf("without the checksum: %v", err)
+	}
+	down = false
+	clk.add(shortPackagesTTL)
+	if win, err := s.AgentPackages(t.Context(), v, "windows"); err != nil || len(win) != 1 {
+		t.Fatalf("the next read: %+v %v", win, err)
+	}
+	before := fetches
+	clk.add(packagesTTL - time.Minute)
+	if _, err := s.AgentPackages(t.Context(), v, "windows"); err != nil || fetches != before {
+		t.Errorf("a complete list was read again: %d fetches, %v", fetches-before, err)
 	}
 }
 

@@ -338,7 +338,8 @@ func smallerStatePage(size int, err error) int {
 
 // claimStateSync reserves this feature's request allowance for its time
 // slot even when the previous worker stopped or changed mid-slot.
-func (s *Service) claimStateSync(ctx context.Context, c *Connection, kind, token string, slot time.Time) bool {
+// ErrSyncRunning when the slot is taken or the connection changed.
+func (s *Service) claimStateSync(ctx context.Context, c *Connection, kind, token string, slot time.Time) error {
 	db := s.o.DB
 	err := db.InTx(ctx, func(tx *store.Tx) error {
 		r, err := tx.Exec(ctx, `UPDATE wazuh_connections SET inventory_gen = inventory_gen
@@ -356,7 +357,10 @@ func (s *Service) claimStateSync(ctx context.Context, c *Connection, kind, token
 			WHERE connection_id = ? AND kind = ? AND last_slot_ms < ? AND (claim_token = '' OR claim_until_ms < `+dbNow(db)+`)`,
 			token, agentSyncClaim.Milliseconds(), slot.UnixMilli(), c.ID, kind, slot.UnixMilli()))
 	})
-	return err == nil
+	if errors.Is(err, ErrChanged) || errors.Is(err, errSuperseded) {
+		return ErrSyncRunning
+	}
+	return err
 }
 
 func (s *Service) syncVulnerabilityState(ctx context.Context, c *Connection, limit int) (*SyncResult, error) {
@@ -426,8 +430,8 @@ func (s *Service) runDeviceState(ctx context.Context, c *Connection, kind string
 	if kind == SyncSCA {
 		interval = 10 * time.Second
 	}
-	if !s.claimStateSync(ctx, c, kind, token, started.Truncate(interval)) {
-		return nil, ErrSyncRunning
+	if err := s.claimStateSync(ctx, c, kind, token, started.Truncate(interval)); err != nil {
+		return nil, err
 	}
 	run := &syncRun{connID: c.ID, gen: c.InventoryGen, token: token, kind: kind, db: s.o.DB}
 	work, cancel := context.WithTimeout(ctx, agentSyncDeadline-syncReserve)

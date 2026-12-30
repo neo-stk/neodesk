@@ -3,6 +3,7 @@ package wazuh
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -336,8 +337,8 @@ func (s *Service) storedClient(c *Connection) (*v4, error) {
 }
 
 func (s *Service) client(c *Connection, tokens *tokenCache) (*v4, error) {
-	if s.orgMissing(context.Background(), c) {
-		return nil, errOrgGone
+	if err := orgGone(context.Background(), s.o.DB, c); err != nil {
+		return nil, err
 	}
 	return s.clientOf(c, tokens)
 }
@@ -1116,19 +1117,25 @@ var errOrgGone = &InvalidError{Field: "org_id", Message: "The organization of th
 
 // orgMissing reports whether a connection belongs to an organization that
 // is not there. An organizations table that can't be read counts as
-// missing for its connections: the connection then stops working, which
-// can't lose anything; deleting waits for a day of it.
+// missing: the connection then isn't used for the moment. What changes or
+// drops something asks orgGone, which tells the two apart.
 func (s *Service) orgMissing(ctx context.Context, c *Connection) bool {
-	return orgMissing(ctx, s.o.DB, c)
+	return orgGone(ctx, s.o.DB, c) != nil
 }
 
-// orgMissing is Service.orgMissing with q, the database or a transaction.
-func orgMissing(ctx context.Context, q store.Querier, c *Connection) bool {
+// orgGone is errOrgGone for a connection whose organization is not there,
+// nil for one whose organization is, and the database's error when the
+// organization can't be read. q is the database or a transaction.
+func orgGone(ctx context.Context, q store.Querier, c *Connection) error {
 	if c.Scope != ScopeOrganization {
-		return false
+		return nil
 	}
 	var one int
-	return q.QueryRow(ctx, `SELECT 1 FROM organizations WHERE id = ?`, c.OrgID).Scan(&one) != nil
+	err := q.QueryRow(ctx, `SELECT 1 FROM organizations WHERE id = ?`, c.OrgID).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errOrgGone
+	}
+	return err
 }
 
 // PruneOrganizations looks at the connections of organizations: one whose
@@ -1152,8 +1159,11 @@ func (s *Service) PruneOrganizations(ctx context.Context) {
 	rows.Close()
 	now := s.o.Now().UnixMilli()
 	for _, c := range conns {
-		missing := s.orgMissing(ctx, c)
+		err := orgGone(ctx, s.o.DB, c)
+		missing := errors.Is(err, errOrgGone)
 		switch {
+		case err != nil && !missing:
+			// Unknown for now: the next minute looks again
 		case !missing && c.OrgMissingSinceMS != 0:
 			_, _ = s.o.DB.Exec(ctx, `UPDATE wazuh_connections SET org_missing_since_ms = 0 WHERE id = ?`, c.ID)
 		case missing && c.OrgMissingSinceMS == 0:

@@ -9,6 +9,7 @@ import {
 	type AlertImport,
 	type AlertPollResult
 } from '#lib/api/wazuh-alerts.ts';
+import { formatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import { addable, defaultBoard, visibleTo } from '#lib/dashboard/model.ts';
 import {
 	alertFilters,
@@ -19,11 +20,13 @@ import {
 	importValues,
 	invalidSettings,
 	levelBand,
+	localInput,
 	offerWazuhType,
 	pageOffset,
 	pollCounts,
 	pollOutcome,
 	raiseText,
+	rfc3339,
 	stateView,
 	stateViews,
 	switchesOn,
@@ -312,6 +315,23 @@ describe('Imported Wazuh alerts', () => {
 		);
 		expect(Object.values(bad).every((v) => v === undefined)).toBe(true);
 		expect(alertsHref()).toBe('/settings/wazuh/alerts');
+	});
+
+	it("takes and shows the filter's times on the account's clock, as the rows show theirs", () => {
+		const before = formatPrefs.timeZone;
+		try {
+			for (const [zone, text] of [
+				['Asia/Tokyo', '2026-12-07T17:00'],
+				['America/New_York', '2026-12-07T03:00']
+			] as const) {
+				formatPrefs.timeZone = zone;
+				expect(rfc3339(text)).toBe('2026-12-07T08:00:00Z');
+				expect(localInput('2026-12-07T08:00:00Z')).toBe(text);
+				expect(rfc3339('2026-12-07T08:00:00Z')).toBe('2026-12-07T08:00:00Z');
+			}
+		} finally {
+			formatPrefs.timeZone = before;
+		}
 	});
 
 	it('shows the data as indented text, and nothing for an empty object', () => {
