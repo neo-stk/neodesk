@@ -8388,6 +8388,7 @@
     "virtual_displays": "Virtuaalinäytöt",
     "windows_sessions": "Windows-istunnot",
     "zip_too_large": "Kansio on liian suuri yhteen ZIP-arkistoon (enintään {size}).",
+    "file_status_skipped": "Ohitettu",
     "zip_too_many": "Kansiossa on liian monta tiedostoa yhteen ZIP-arkistoon (enintään {count})."
   },
   "remote_dashboard": {

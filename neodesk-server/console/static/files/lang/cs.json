@@ -8422,6 +8422,7 @@
     "virtual_displays": "Virtuální displeje",
     "windows_sessions": "Relace Windows",
     "zip_too_large": "Složka je pro jeden archiv ZIP příliš velká (nejvýše {size}).",
+    "file_status_skipped": "Přeskočeno",
     "zip_too_many": "Složka má pro jeden archiv ZIP příliš mnoho souborů (nejvýše {count})."
   },
   "remote_dashboard": {

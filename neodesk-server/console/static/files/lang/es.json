@@ -8382,6 +8382,7 @@
     "virtual_displays": "Pantallas virtuales",
     "windows_sessions": "Sesiones de Windows",
     "zip_too_large": "La carpeta es demasiado grande para un archivo ZIP (como máximo {size}).",
+    "file_status_skipped": "Omitido",
     "zip_too_many": "La carpeta tiene demasiados archivos para un archivo ZIP (como máximo {count})."
   },
   "remote_dashboard": {

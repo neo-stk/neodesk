@@ -253,6 +253,28 @@ describe('overwrite prompts', () => {
 		expect(dlg.hidden).toBe(true);
 		sheet.close();
 	});
+
+	test('a skipped upload shows Skipped instead of Uploaded at 100%', () => {
+		const s = session('900100001');
+		const sheet = new FileTransferModal();
+		sheet.open(s);
+
+		s.emit('file_transfer_start', { id: 10, type: 'upload', fileName: 'dup.txt', fileSize: 1024 });
+		s.emit('file_transfer_complete', {
+			id: 10,
+			type: 'upload',
+			fileName: 'dup.txt',
+			fileSize: 1024,
+			skipped: true
+		});
+
+		const row = sheet._el!.querySelector<HTMLElement>('.ft-transfer-row[data-id="10"]')!;
+		expect(row.classList.contains('done')).toBe(false);
+		expect(row.classList.contains('skipped')).toBe(true);
+		expect(row.querySelector('.ft-transfer-status')!.textContent).toBe('Skipped');
+		expect(row.querySelector<HTMLElement>('.ft-transfer-fill')!.style.width).toBe('0%');
+		sheet.close();
+	});
 });
 
 describe('sizes in the file list', () => {

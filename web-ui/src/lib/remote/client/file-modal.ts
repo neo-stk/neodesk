@@ -88,6 +88,7 @@ export interface FileSheetTransferEvent {
 	phase?: string;
 	percent?: number;
 	transferred?: number;
+	skipped?: boolean;
 	error?: string;
 	resumable?: boolean;
 }
@@ -97,7 +98,7 @@ export interface FileSheetTransferMeta {
 	id: number;
 	fileName: string;
 	type: string;
-	/** pending, transferring, saving, done or error */
+	/** pending, transferring, saving, done, skipped or error */
 	phase: string;
 	percent: number;
 	transferred: number;
@@ -1321,6 +1322,7 @@ export class FileTransferModal {
 		if (meta.error) return meta.error;
 		if (meta.phase === 'pending') return t('remote.file_status_waiting', 'Waiting…');
 		if (meta.phase === 'saving') return t('remote.file_status_saving', 'Saving…');
+		if (meta.phase === 'skipped') return t('remote.file_status_skipped', 'Skipped');
 		if (meta.phase === 'done') {
 			if (meta.isFolder) {
 				return meta.type === 'upload'
@@ -1347,6 +1349,7 @@ export class FileTransferModal {
 	_renderTransferRowHtml(meta: FileSheetTransferMeta): string {
 		const rowClass = ['ft-transfer-row'];
 		if (meta.phase === 'done') rowClass.push('done');
+		if (meta.phase === 'skipped') rowClass.push('skipped');
 		if (meta.error) rowClass.push('error');
 		if (meta.phase === 'pending') rowClass.push('pending');
 		if (meta.isFolder) rowClass.push('folder');
@@ -1357,11 +1360,13 @@ export class FileTransferModal {
 		if (meta.error && meta.resumable) icon = 'replay';
 
 		const indeterminate =
-			meta.phase === 'pending' || (meta.isFolder && !meta.total && meta.phase !== 'done' && !meta.error);
-		const fillWidth = meta.error ? 0 : Math.min(100, meta.percent || 0);
+			meta.phase === 'pending' ||
+			(meta.isFolder && !meta.total && meta.phase !== 'done' && meta.phase !== 'skipped' && !meta.error);
+		const fillWidth = meta.error || meta.phase === 'skipped' ? 0 : Math.min(100, meta.percent || 0);
 		const fillClass = 'ft-transfer-fill' + (indeterminate ? ' indeterminate' : '');
 		const fillStyle = indeterminate ? '' : ' style="width:' + fillWidth + '%"';
-		const canCancel = !meta.error && meta.phase !== 'done' && meta.phase !== 'saving';
+		const canCancel =
+			!meta.error && meta.phase !== 'done' && meta.phase !== 'skipped' && meta.phase !== 'saving';
 		const canResume = meta.error && meta.resumable && !meta.isFolder;
 		const titleName =
 			meta.isFolder && meta.currentFile ? meta.fileName + ' / ' + meta.currentFile : meta.fileName;
@@ -1509,9 +1514,15 @@ export class FileTransferModal {
 		this._dropOverwritePrompt(data.id);
 		if (data.folderJobId && !data.isFolder) return;
 		const meta = this._ensureTransferMeta(data);
-		meta.phase = 'done';
-		meta.percent = 100;
-		meta.transferred = meta.total || meta.transferred;
+		if (data.skipped) {
+			meta.phase = 'skipped';
+			meta.percent = 0;
+			meta.transferred = 0;
+		} else {
+			meta.phase = 'done';
+			meta.percent = 100;
+			meta.transferred = meta.total || meta.transferred;
+		}
 		meta.error = null;
 		meta.resumable = false;
 		meta.currentFile = null;

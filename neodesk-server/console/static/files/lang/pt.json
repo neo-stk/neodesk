@@ -8382,6 +8382,7 @@
     "virtual_displays": "Telas virtuais",
     "windows_sessions": "Sessoes Windows",
     "zip_too_large": "A pasta é demasiado grande para um arquivo ZIP (no máximo {size}).",
+    "file_status_skipped": "Ignorado",
     "zip_too_many": "A pasta tem arquivos demais para um arquivo ZIP (no máximo {count})."
   },
   "remote_dashboard": {
