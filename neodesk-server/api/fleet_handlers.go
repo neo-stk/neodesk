@@ -222,8 +222,27 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 		out[i] = fleetResourceJSON{FleetResource: res, CanEdit: canEdit}
 		index[res.ID] = i
 	}
+	byOrg := map[string][]*db.FleetResource{orgID: resources}
 	for _, id := range ids {
-		items, err := fleetResourcesFor(id, resources, groups)
+		orgIDs, err := s.db.DeviceOrgIDs(id)
+		if err != nil {
+			writeInternalError(w, err, "list fleet resources")
+			return
+		}
+		var allResources []*db.FleetResource
+		for _, oid := range orgIDs {
+			list, cached := byOrg[oid]
+			if !cached {
+				list, err = fleet.ListFleetResources(oid)
+				if err != nil {
+					writeInternalError(w, err, "list fleet resources")
+					return
+				}
+				byOrg[oid] = list
+			}
+			allResources = append(allResources, list...)
+		}
+		items, err := fleetResourcesFor(id, allResources, groups)
 		if err != nil {
 			writeInternalError(w, err, "list fleet resources")
 			return
@@ -233,7 +252,10 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 			applied = state.Applied == db.FleetResourceRevision(items)
 		}
 		for _, item := range items {
-			i := index[item.ID]
+			i, inOrg := index[item.ID]
+			if !inOrg {
+				continue
+			}
 			out[i].Devices++
 			if applied {
 				out[i].Applied++

@@ -1909,3 +1909,47 @@ func TestFleetReconcilesResourcesAfterImageRestoreOrReinstall(t *testing.T) {
 		t.Fatalf("applied revision after failed update + image restore = %+v (%v), want empty", afterFail, err)
 	}
 }
+
+func TestFleetResourcesCountAcrossMultipleOrgs(t *testing.T) {
+	srv, database := fleetServer(t)
+	if err := database.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-b", DeviceID: "PEERAAA1"}); err != nil {
+		t.Fatal(err)
+	}
+	status, bodyA := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a",
+		`{"name":"DNS A","type":"dns","address":"192.0.2.53","scope":"device","scope_value":"PEERAAA1"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create org-a: %d %s", status, bodyA)
+	}
+	idA := int64(decode(t, bodyA)["id"].(float64))
+	status, bodyB := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-b",
+		`{"name":"Proxy B","type":"proxy","address":"http://proxy.example.org:8080","scope":"device","scope_value":"PEERAAA1"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create org-b: %d %s", status, bodyB)
+	}
+	idB := int64(decode(t, bodyB)["id"].(float64))
+
+	cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	latest := cmds[len(cmds)-1]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     latest.ID,
+		"status": "ok",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": idA, "status": "ok"},
+				{"id": idB, "status": "ok"},
+			},
+		},
+	})
+
+	for _, org := range []string{"org-a", "org-b"} {
+		status, body := asConsole(t, srv, http.MethodGet, "/api/fleet/resources/"+org, "")
+		if status != http.StatusOK {
+			t.Fatalf("list %s: %d %s", org, status, body)
+		}
+		list := decode(t, body)["resources"].([]any)
+		row := list[0].(map[string]any)
+		if row["devices"] != float64(1) || row["applied"] != float64(1) {
+			t.Fatalf("%s resource count = devices:%v applied:%v, want 1/1 (%s)", org, row["devices"], row["applied"], body)
+		}
+	}
+}
