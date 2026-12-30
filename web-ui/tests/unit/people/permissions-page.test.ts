@@ -282,4 +282,39 @@ describe('views', () => {
 			.map((li) => li.textContent);
 		expect(names).toEqual(['Super admin (always)', 'Server admin']);
 	});
+
+	test('a role whose effective permissions fail to load shows retry, blocks editing and is excluded from compare', async () => {
+		let failOperator = true;
+		const origFetch = globalThis.fetch;
+		vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+			const url = new URL(input, location.origin);
+			if (failOperator && url.pathname === '/api/panel/roles/operator/permissions') {
+				return {
+					ok: false,
+					status: 500,
+					redirected: false,
+					url: url.href,
+					headers: new Headers({ 'content-type': 'application/json' }),
+					json: async () => ({ success: false, error: 'temporary failure' }),
+					text: async () => JSON.stringify({ success: false, error: 'temporary failure' })
+				} as unknown as Response;
+			}
+			return origFetch(input, init);
+		});
+
+		render(Page);
+		const retry = await screen.findByRole('button', { name: /Try again|Retry/i });
+		expect(retry).toBeTruthy();
+		expect(document.querySelectorAll('[id^="perm-device"]')).toHaveLength(0);
+
+		await fireEvent.click(screen.getByRole('radio', { name: 'Server admin' }));
+		await waitFor(() => expect(box('server.keys')).toBeChecked());
+		const compare = screen.getByRole('combobox', { name: 'Compare with' }) as HTMLSelectElement;
+		expect([...compare.options].map((o) => o.value)).not.toContain('operator');
+
+		failOperator = false;
+		await fireEvent.click(screen.getByRole('radio', { name: 'Remote operator' }));
+		await fireEvent.click(await screen.findByRole('button', { name: /Try again|Retry/i }));
+		await waitFor(() => expect(box('device.delete')).toBeChecked());
+	});
 });
