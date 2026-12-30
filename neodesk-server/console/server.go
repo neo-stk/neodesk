@@ -26,6 +26,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -533,6 +534,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// (test instances and offline installs set NEODESK_COMPANION_AUTO_IMPORT=off).
 	if s.deps.Releases.UsesLocalDir() || envvar.SwitchOr(getenv("NEODESK_COMPANION_AUTO_IMPORT"), true) {
 		s.jobs.Add("client release refresh", s.deps.Releases.Run)
+		s.jobs.Add("headless release files", func(ctx context.Context) {
+			s.deps.Releases.RunHeadless(ctx, func(ctx context.Context) bool { return hasHeadless(api.GetAllPeers(ctx, false)) })
+		})
 	}
 	s.deps.FileTransfer = filetransfer.New(filetransfer.Options{Dir: cfg.TransfersDir, Logger: s.deps.Log})
 	s.jobs.Add("file transfer cleanup", s.deps.FileTransfer.Run)
@@ -571,6 +575,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	s.deps.CompanionUpdates = companionupdates.New(companionupdates.Options{
 		Releases:  companionreleases.New(companionReleaseOpts),
 		Generator: s.deps.Generator,
+		Headless:  s.deps.Releases.Headless,
 		Store:     opts.Store,
 		DataDir:   cfg.DataDir,
 		Lease:     lease(kit.LeaseCompanionImport),
@@ -1380,4 +1385,9 @@ func customRoleStore(roles access.OverrideStore) db.CustomRoleStore {
 		return store
 	}
 	return nil
+}
+
+// hasHeadless reports whether one of the devices runs NeoDesk Headless.
+func hasHeadless(devices []*goapi.Object) bool {
+	return slices.ContainsFunc(devices, func(device *goapi.Object) bool { return device.Str("device_type") == "neodesk-headless" })
 }

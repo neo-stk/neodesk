@@ -46,6 +46,7 @@ client-http	GET /api/device-group/accessible	console/routes/rustdeskapi/routes.g
 client-http	GET /api/devices	console/routes/rustdeskapi/routes.go	device
 client-http	GET /api/group	console/routes/rustdeskapi/routes.go	device
 client-http	GET /api/group/get	console/routes/rustdeskapi/routes.go	device
+client-http	GET /api/headless-update/{tag}/{name}	console/routes/companionupdate/routes.go	public
 client-http	GET /api/login-options	console/routes/rustdeskapi/routes.go	identity
 client-http	GET /api/nd/register-status	console/routes/registration/routes.go	credential
 client-http	GET /api/peer-key/{id}	console/routes/rustdeskapi/routes.go	tenant-resource
@@ -1806,6 +1807,7 @@ job	companion versions	console/server	tenant-job
 job	date field alerts	console/server	tenant-job
 job	device status push	console/server	tenant-job
 job	file transfer cleanup	console/server	tenant-job
+job	headless release files	console/server	platform-job
 job	help request mail	console/server	tenant-job
 job	integration housekeeping	console/server	tenant-job
 job	integrations	console/server	tenant-job
@@ -1851,6 +1853,7 @@ listener-http	cluster/mesh.go: GET /v1/stream/{name}	cluster/mesh	cluster
 listener-http	cluster/mesh.go: POST /v1/call/{name}	cluster/mesh	cluster
 listener-http	console/companionupdates/files.go: GET /api/companion-update/embedded/{bundle}/{name}	console/companionupdates/files	credential
 listener-http	console/companionupdates/files.go: GET /api/companion-update/generic/{tag}/{name}	console/companionupdates/files	public
+listener-http	console/companionupdates/files.go: GET /api/headless-update/{tag}/{name}	console/companionupdates/files	public
 listener-http	meshcentral/gateway.go: /agent.ashx	meshcentral/gateway	transport
 listener-http	meshcentral/gateway.go: /control.ashx	meshcentral/gateway	transport
 listener-http	meshcentral/gateway.go: /meshcore.js	meshcentral/gateway	credential

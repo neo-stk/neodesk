@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 
@@ -281,20 +282,20 @@ func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, er
 	return out, nil
 }
 
-// companionPackage is the Companion's copy of a package, "" when its
-// release has none for that system or can't be used.
-func (s *Service) companionPackage(ctx context.Context, pkg Package) (string, Offer, bool) {
+// companionPackage opens the Companion's copy of a package, false when its
+// release has none for that system or can't be used. The caller closes it.
+func (s *Service) companionPackage(ctx context.Context, pkg Package) (*os.File, Offer, bool) {
 	rel, err := s.companion.release(ctx)
 	if err != nil {
-		return "", Offer{}, false
+		return nil, Offer{}, false
 	}
 	a, ok := rel.assets[pkg.key()]
 	if !ok {
-		return "", Offer{}, false
+		return nil, Offer{}, false
 	}
-	path, err := s.companion.ensureFile(ctx, rel, a)
+	f, err := s.companion.ensureFile(ctx, rel, a)
 	if err != nil {
-		return "", Offer{}, false
+		return nil, Offer{}, false
 	}
-	return path, Offer{Package: pkg, App: AppCompanion, Version: a.version, Size: a.size}, true
+	return f, Offer{Package: pkg, App: AppCompanion, Version: a.version, Size: a.size}, true
 }

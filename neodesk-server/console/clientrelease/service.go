@@ -15,7 +15,9 @@
 // instead, for tests and for servers without access to GitHub: its files
 // are used under their release names, checked against a SHA256SUMS in
 // the folder when there is one and against its signature when there is a
-// SHA256SUMS.sig.
+// SHA256SUMS.sig. The files have to lie in it themselves, links are not
+// followed. Only the server's own account or an administrator should be able
+// to write to the folder.
 package clientrelease
 
 import (
@@ -37,6 +39,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 )
 
@@ -156,15 +159,37 @@ type Service struct {
 	nextLook time.Time
 	looking  bool
 	lastErr  string
-	// hashed remembers files whose hash was checked, by path, with the
-	// size and time they had then.
+	// hashed remembers the hash of files that were read, by path, with
+	// what tells whether they are still the same.
 	hashed   map[string]fileStamp
 	inFlight map[string]*sync.Mutex
+	// headless is what PrepareHeadless made ready.
+	headless *HeadlessRelease
 }
 
+// fileStamp is a file as it was when its hash was taken.
 type fileStamp struct {
-	size int64
-	mod  time.Time
+	info   os.FileInfo
+	change time.Time
+	sum    string
+}
+
+func (a fileStamp) same(b fileStamp) bool {
+	return a.info != nil && b.info != nil && os.SameFile(a.info, b.info) && a.info.Size() == b.info.Size() &&
+		a.info.ModTime().Equal(b.info.ModTime()) && a.change.Equal(b.change)
+}
+
+// stampSettles is how long after its last change a file's hash is not
+// remembered: another change right after it may carry the same time.
+var stampSettles = 2 * time.Second
+
+func stampOf(f *os.File) (fileStamp, error) {
+	info, err := f.Stat()
+	if err != nil {
+		return fileStamp{}, err
+	}
+	change, err := changeTime(f)
+	return fileStamp{info: info, change: change}, err
 }
 
 // New returns the cache of Desktop's releases with the one of the
@@ -389,11 +414,7 @@ func (s *Service) OpenForApp(ctx context.Context, kind, app, osName, arch, forma
 		return nil, Offer{}, ErrNoPackage
 	}
 	if app != AppDesktop && companionFor(kind, osName) && s.companion != nil {
-		if path, offer, ok := s.companionPackage(ctx, pkg); ok {
-			f, err := os.Open(path)
-			if err != nil {
-				return nil, Offer{}, fmt.Errorf("open package: %w", err)
-			}
+		if f, offer, ok := s.companionPackage(ctx, pkg); ok {
 			return f, offer, nil
 		}
 	}
@@ -405,13 +426,9 @@ func (s *Service) OpenForApp(ctx context.Context, kind, app, osName, arch, forma
 	if !ok {
 		return nil, Offer{}, ErrNoPackage
 	}
-	path, err := s.ensureFile(ctx, rel, a)
+	f, err := s.ensureFile(ctx, rel, a)
 	if err != nil {
 		return nil, Offer{}, err
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, Offer{}, fmt.Errorf("open package: %w", err)
 	}
 	return f, Offer{Package: pkg, App: AppDesktop, Version: a.version, Size: a.size}, nil
 }
@@ -840,7 +857,7 @@ func (s *Service) readFolder(dir string) (*release, error) {
 			continue
 		}
 		info, err := e.Info()
-		if err != nil {
+		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		if have, ok := rel.assets[pkg.key()]; ok && updater.CompareVersions(version, have.version) < 0 {
@@ -856,25 +873,23 @@ func (s *Service) readFolder(dir string) (*release, error) {
 	return rel, nil
 }
 
-// ensureFile returns the path of a checked copy of the asset: the
-// folder's file once its hash matched, or the cache's copy, downloaded
-// the first time.
-func (s *Service) ensureFile(ctx context.Context, rel *release, a asset) (string, error) {
+// ensureFile opens a checked copy of the asset: the folder's file once its
+// hash matched, or the cache's copy, downloaded the first time. The caller
+// closes it.
+func (s *Service) ensureFile(ctx context.Context, rel *release, a asset) (*os.File, error) {
 	if a.path != "" {
-		if rel.sums != nil {
-			if err := s.checkHash(a.path, rel.sums[a.name]); err != nil {
-				return "", err
-			}
+		if rel.sums == nil {
+			return safepath.OpenRegular(a.path)
 		}
-		return a.path, nil
+		return s.openChecked(a.path, rel.sums[a.name])
 	}
-	path := filepath.Join(s.cacheDir(), rel.tag, a.name)
+	path := s.cachedFile(rel, a.name)
 	lock := s.fileLock(path)
 	lock.Lock()
 	defer lock.Unlock()
-	if _, err := os.Stat(path); err == nil {
-		if err := s.checkHash(path, rel.sums[a.name]); err == nil {
-			return path, nil
+	if _, err := os.Lstat(path); err == nil {
+		if f, err := s.openChecked(path, rel.sums[a.name]); err == nil {
+			return f, nil
 		}
 		_ = os.Remove(path)
 	}
@@ -882,9 +897,14 @@ func (s *Service) ensureFile(ctx context.Context, rel *release, a asset) (string
 	defer cancel()
 	if err := s.download(ctx, a, path, rel.sums[a.name]); err != nil {
 		s.opts.Logf("WARN: %s package %s not downloaded: %v", s.track.name, a.name, err)
-		return "", ErrUnavailable
+		return nil, ErrUnavailable
 	}
-	return path, nil
+	return s.openChecked(path, rel.sums[a.name])
+}
+
+// cachedFile is where the cache keeps a release's file.
+func (s *Service) cachedFile(rel *release, name string) string {
+	return filepath.Join(s.cacheDir(), rel.tag, name)
 }
 
 func (s *Service) fileLock(path string) *sync.Mutex {
@@ -898,36 +918,71 @@ func (s *Service) fileLock(path string) *sync.Mutex {
 	return lock
 }
 
-// checkHash compares a file's SHA-256 with want, once per size and time
-// of the file.
-func (s *Service) checkHash(path, want string) error {
-	info, err := os.Stat(path)
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// openChecked opens the file whose SHA-256 is want. The hash is taken from
+// the open file, once for as long as the file stays the same. The caller
+// closes it.
+func (s *Service) openChecked(path, want string) (*os.File, error) {
+	f, err := safepath.OpenRegular(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkOpen(f, path, want); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+func (s *Service) checkOpen(f *os.File, path, want string) error {
+	stamp, err := stampOf(f)
 	if err != nil {
 		return err
 	}
-	stamp := fileStamp{size: info.Size(), mod: info.ModTime()}
 	s.mu.Lock()
-	known, ok := s.hashed[path]
+	known := s.hashed[path]
 	s.mu.Unlock()
-	if ok && known == stamp {
-		return nil
+	if known.same(stamp) {
+		stamp.sum = known.sum
+	} else {
+		h := sha256.New()
+		if _, err := io.Copy(h, f); err != nil {
+			return err
+		}
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		after, err := stampOf(f)
+		if err != nil {
+			return err
+		}
+		if !after.same(stamp) {
+			return fmt.Errorf("%s changed while it was read", filepath.Base(path))
+		}
+		stamp.sum = hex.EncodeToString(h.Sum(nil))
+		if time.Since(stamp.change).Abs() >= stampSettles {
+			s.mu.Lock()
+			s.hashed[path] = stamp
+			s.mu.Unlock()
+		}
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return err
+	if stamp.sum != want {
+		return fmt.Errorf("%s: SHA-256 %s does not match %s", filepath.Base(path), stamp.sum, want)
 	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return err
-	}
-	if got := hex.EncodeToString(h.Sum(nil)); got != want {
-		return fmt.Errorf("%s: SHA-256 %s does not match %s", filepath.Base(path), got, want)
-	}
-	s.mu.Lock()
-	s.hashed[path] = stamp
-	s.mu.Unlock()
 	return nil
+}
+
+// checkHash reports whether path is still the file whose SHA-256 is want.
+func (s *Service) checkHash(path, want string) error {
+	f, err := s.openChecked(path, want)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // download fetches the asset into path through a temporary file and keeps
@@ -960,15 +1015,7 @@ func (s *Service) download(ctx context.Context, a asset, path, want string) erro
 	if got := hex.EncodeToString(h.Sum(nil)); got != want {
 		return fmt.Errorf("SHA-256 %s does not match %s", got, want)
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return err
-	}
-	if info, err := os.Stat(path); err == nil {
-		s.mu.Lock()
-		s.hashed[path] = fileStamp{size: info.Size(), mod: info.ModTime()}
-		s.mu.Unlock()
-	}
-	return nil
+	return os.Rename(tmp.Name(), path)
 }
 
 func writeAtomic(path string, data []byte) error {

@@ -157,11 +157,11 @@ Sign-in and enrollment paths (`/api/login`, `/api/logout`,
 
 | Name | Maximum | Applies to | 429 body |
 |---|---|---|---|
-| `wanGlobalLimiter` | 60 | every request to a listed path that names no device, but `GET /api/oidc/auth-query`, `GET /api/telemetry/key` and the Companion update files | `{"error":"Too many requests"}` |
+| `wanGlobalLimiter` | 60 | every request to a listed path that names no device, but `GET /api/oidc/auth-query`, `GET /api/telemetry/key` and the update files of Companions and NeoDesk Headless | `{"error":"Too many requests"}` |
 | `wanAddressCeiling` | 6000 | every request that names a device, all devices of the address together | `{"error":"Too many requests"}` |
 | `wanDeviceLimiter` | 60 | every request that names a device, per device and address, but the address book entry API | `{"error":"Too many requests"}` |
 | `wanAddressBookLimiter` | 600 | the address book entry API (`/api/ab/settings`, `/api/ab/shared/profiles`, `/api/ab/peers` and the paths with a book's GUID) with a bearer token, per device and address: the apps send one request per entry or tag they change | `{"error":"Too many requests"}` |
-| `wanCompanionUpdateLimiter` | 3000 | `GET /api/companion-update/...` (an update's manifest, signature and package) that names no device, per address and outside the 60: installed Companions name no device there, and those behind one office address check at about the same time after start-up | `{"error":"Too many requests"}` |
+| `wanCompanionUpdateLimiter` | 3000 | `GET /api/companion-update/...` (an update's manifest, signature and package) or `GET /api/headless-update/...`, that names no device, both together per address and outside the 60: installed Companions name no device there, and those behind one office address check at about the same time after start-up | `{"error":"Too many requests"}` |
 | `wanTelemetryKeyLimiter` | 600 | `GET /api/telemetry/key` that names no device, per address and outside the 60: without the server's key an app seals nothing | `{"error":"Too many requests"}` |
 | `wanRecordingLimiter` | 240 | `POST /api/record` with a bearer token, per token and address. With a live device token the upload counts against this and the next limiter only | `{"success":false,"error":"Too many requests","code":"recording_busy"}` |
 | `wanRecordingAddressLimiter` | 6000 | the same uploads, all computers of the address together | `{"success":false,"error":"Too many requests","code":"recording_busy"}` |
