@@ -10,6 +10,15 @@ Software Development Kits and reference bridge implementations for the
 | **Python** | [`python/`](python/) | Python 3.9+ |
 | **Node.js** | [`nodejs/`](nodejs/) | Node.js 22+, written in TypeScript |
 
+Both are published as `neodesk-cdap`:
+
+```bash
+pip install neodesk-cdap
+npm install neodesk-cdap
+```
+
+They have version numbers of their own, apart from the server's.
+
 Each SDK has a runnable example, a simulated greenhouse:
 `python/examples/greenhouse.py` and `nodejs/examples/greenhouse.mts`. The
 Go tests in `neodesk-server/cdap/sdk_examples_test.go` run both, and the
@@ -28,7 +37,7 @@ three bridges, against a gateway.
 ### Python Bridge
 
 ```bash
-pip install ./sdks/python
+pip install neodesk-cdap
 pip install pymodbus  # for Modbus bridge
 cd bridges/modbus
 cp config.example.json config.json
@@ -39,8 +48,7 @@ python bridge_modbus.py -c config.json
 ### Node.js Bridge
 
 ```bash
-(cd sdks/nodejs && npm ci && npm run build)
-npm install ./sdks/nodejs
+npm install neodesk-cdap
 ```
 
 ```js
@@ -81,6 +89,17 @@ Alerts are part of the manifest: the server raises them while their
 condition on a widget's value holds.
 
 Authentication methods: `api_key`, `device_token`, `user_password`.
+
+## Publishing a new version
+
+Raise the version of the SDK and merge it to `main`:
+
+- Python: `python/pyproject.toml` and `python/neodesk_cdap/__init__.py`
+- Node.js: `npm version <version> --no-git-tag-version` in `nodejs/`
+
+Then run the workflow **SDK packages** for that SDK. It publishes only a
+version that isn't on the registry yet, and only while the repository
+variable `SDK_PUBLISHING` is `on`.
 
 ## License
 
