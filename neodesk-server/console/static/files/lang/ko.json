@@ -4472,7 +4472,7 @@
     "manage_tags": "태그 관리",
     "manage_user_groups": "사용자 그룹 관리",
     "manual_groups": "수동 그룹",
-    "manual_groups_hint": "이 장치가 속할 그룹을 선택하세요.",
+    "manual_groups_hint": "이 장치의 수동 그룹을 하나 선택하거나 모두 선택 해제 상태로 두세요.",
     "mark_blocked": "새 세션 차단됨",
     "mark_isolated": "격리됨",
     "mark_isolation_pending": "격리 대기 중",

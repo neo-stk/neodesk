@@ -4478,7 +4478,7 @@
     "manage_tags": "टैग प्रबंधित करें",
     "manage_user_groups": "उपयोगकर्ता समूह प्रबंधित करें",
     "manual_groups": "मैनुअल समूह",
-    "manual_groups_hint": "वे समूह चुनें जिनमें यह डिवाइस शामिल है।",
+    "manual_groups_hint": "इस डिवाइस के लिए एक मैनुअल समूह चुनें, या सभी को अनचेक छोड़ दें।",
     "mark_blocked": "नए सत्र रोके गए",
     "mark_isolated": "अलग किया गया",
     "mark_isolation_pending": "अलगाव लंबित",

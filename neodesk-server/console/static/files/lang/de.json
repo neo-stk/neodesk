@@ -4472,7 +4472,7 @@
     "manage_tags": "Tags verwalten",
     "manage_user_groups": "Benutzergruppen verwalten",
     "manual_groups": "Manuelle Gruppen",
-    "manual_groups_hint": "Hake die Gruppen an, zu denen dieses Gerät gehört.",
+    "manual_groups_hint": "Wähle eine manuelle Gruppe für dieses Gerät oder lass alle abgewählt.",
     "mark_blocked": "Neue Sitzungen gesperrt",
     "mark_isolated": "Isoliert",
     "mark_isolation_pending": "Isolierung ausstehend",

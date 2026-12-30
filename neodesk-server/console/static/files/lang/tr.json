@@ -4478,7 +4478,7 @@
     "manage_tags": "Etiketleri yönet",
     "manage_user_groups": "Kullanıcı gruplarını yönet",
     "manual_groups": "Manuel gruplar",
-    "manual_groups_hint": "Bu cihazın ait olduğu grupları işaretleyin.",
+    "manual_groups_hint": "Bu cihaz için bir manuel grup seçin veya tümünü işaretsiz bırakın.",
     "mark_blocked": "Yeni oturumlar engellendi",
     "mark_isolated": "Yalıtıldı",
     "mark_isolation_pending": "Yalıtım bekliyor",

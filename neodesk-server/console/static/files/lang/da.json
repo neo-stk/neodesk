@@ -4478,7 +4478,7 @@
     "manage_tags": "Administrer tags",
     "manage_user_groups": "Administrer brugergrupper",
     "manual_groups": "Manuelle grupper",
-    "manual_groups_hint": "Sæt flueben ved de grupper, enheden hører til.",
+    "manual_groups_hint": "Vælg én manuel gruppe til denne enhed, eller lad alle stå umarkerede.",
     "mark_blocked": "Nye sessioner blokeret",
     "mark_isolated": "Isoleret",
     "mark_isolation_pending": "Isolering afventer",

@@ -4478,7 +4478,7 @@
     "manage_tags": "Hallitse tageja",
     "manage_user_groups": "Hallinnoi käyttäjäryhmiä",
     "manual_groups": "Manuaaliset ryhmät",
-    "manual_groups_hint": "Valitse ryhmät, joihin tämä laite kuuluu.",
+    "manual_groups_hint": "Valitse tälle laitteelle yksi manuaalinen ryhmä tai jätä kaikki valitsematta.",
     "mark_blocked": "Uudet istunnot estetty",
     "mark_isolated": "Eristetty",
     "mark_isolation_pending": "Eristys odottaa",

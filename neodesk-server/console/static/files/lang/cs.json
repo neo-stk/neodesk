@@ -4494,7 +4494,7 @@
     "manage_tags": "Spravovat štítky",
     "manage_user_groups": "Spravovat skupiny uživatelů",
     "manual_groups": "Ruční skupiny",
-    "manual_groups_hint": "Zaškrtněte skupiny, do kterých toto zařízení patří.",
+    "manual_groups_hint": "Vyberte jednu ruční skupinu pro toto zařízení, nebo nechte všechny nezaškrtnuté.",
     "mark_blocked": "Nové relace zablokovány",
     "mark_isolated": "Izolováno",
     "mark_isolation_pending": "Izolace čeká",

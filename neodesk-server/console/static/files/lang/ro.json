@@ -4500,7 +4500,7 @@
     "manage_tags": "Gestionează etichetele",
     "manage_user_groups": "Gestionați grupurile de utilizatori",
     "manual_groups": "Grupuri manuale",
-    "manual_groups_hint": "Bifați grupurile din care face parte acest dispozitiv.",
+    "manual_groups_hint": "Alege un grup manual pentru acest dispozitiv sau lasă toate debifate.",
     "mark_blocked": "Sesiuni noi blocate",
     "mark_isolated": "Izolat",
     "mark_isolation_pending": "Izolare în așteptare",

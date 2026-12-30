@@ -4472,7 +4472,7 @@
     "manage_tags": "Tags beheren",
     "manage_user_groups": "Gebruikersgroepen beheren",
     "manual_groups": "Handmatige groepen",
-    "manual_groups_hint": "Vink de groepen aan waartoe dit apparaat behoort.",
+    "manual_groups_hint": "Kies één handmatige groep voor dit apparaat of laat alles uitgevinkt.",
     "mark_blocked": "Nieuwe sessies geblokkeerd",
     "mark_isolated": "Geïsoleerd",
     "mark_isolation_pending": "Isolatie in afwachting",

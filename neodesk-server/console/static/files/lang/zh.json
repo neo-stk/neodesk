@@ -4472,7 +4472,7 @@
     "manage_tags": "管理标签",
     "manage_user_groups": "管理用户组",
     "manual_groups": "手动分组",
-    "manual_groups_hint": "勾选此设备所属的组。",
+    "manual_groups_hint": "为此设备选择一个手动组，或全部不勾选。",
     "mark_blocked": "已阻止新会话",
     "mark_isolated": "已隔离",
     "mark_isolation_pending": "隔离待确认",

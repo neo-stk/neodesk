@@ -4516,7 +4516,7 @@
     "manage_tags": "Zarządzaj tagami",
     "manage_user_groups": "Zarządzaj grupami użytkowników",
     "manual_groups": "Grupy ręczne",
-    "manual_groups_hint": "Zaznacz grupy, do których należy to urządzenie.",
+    "manual_groups_hint": "Wybierz jedną grupę ręczną dla tego urządzenia lub pozostaw wszystkie niezaznaczone.",
     "mark_blocked": "Nowe sesje zablokowane",
     "mark_isolated": "Odizolowane",
     "mark_isolation_pending": "Izolacja oczekuje",

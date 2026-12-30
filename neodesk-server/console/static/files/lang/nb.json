@@ -4478,7 +4478,7 @@
     "manage_tags": "Administrer tagger",
     "manage_user_groups": "Administrer brukergrupper",
     "manual_groups": "Manuelle grupper",
-    "manual_groups_hint": "Kryss av for gruppene denne enheten hører til.",
+    "manual_groups_hint": "Velg én manuell gruppe for denne enheten, eller la alle stå umerket.",
     "mark_blocked": "Nye økter blokkert",
     "mark_isolated": "Isolert",
     "mark_isolation_pending": "Isolering venter",

@@ -4545,7 +4545,7 @@
     "manage_tags": "إدارة الوسوم",
     "manage_user_groups": "إدارة مجموعات المستخدمين",
     "manual_groups": "المجموعات اليدوية",
-    "manual_groups_hint": "حدّد المجموعات التي ينتمي إليها هذا الجهاز.",
+    "manual_groups_hint": "اختر مجموعة يدوية واحدة لهذا الجهاز، أو اتركها جميعًا غير محددة.",
     "mark_blocked": "الجلسات الجديدة محظورة",
     "mark_isolated": "معزول",
     "mark_isolation_pending": "العزل قيد الانتظار",

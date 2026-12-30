@@ -4478,7 +4478,7 @@
     "manage_tags": "Quản lý thẻ",
     "manage_user_groups": "Quản lý nhóm người dùng",
     "manual_groups": "Nhóm thủ công",
-    "manual_groups_hint": "Đánh dấu các nhóm mà thiết bị này thuộc về.",
+    "manual_groups_hint": "Chọn một nhóm thủ công cho thiết bị này hoặc để trống tất cả.",
     "mark_blocked": "Phiên mới bị chặn",
     "mark_isolated": "Đã cô lập",
     "mark_isolation_pending": "Đang chờ cô lập",

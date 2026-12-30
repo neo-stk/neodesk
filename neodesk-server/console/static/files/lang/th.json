@@ -4478,7 +4478,7 @@
     "manage_tags": "จัดการแท็ก",
     "manage_user_groups": "จัดการกลุ่มผู้ใช้",
     "manual_groups": "กลุ่มแบบแมนนวล",
-    "manual_groups_hint": "เลือกกลุ่มที่อุปกรณ์นี้อยู่",
+    "manual_groups_hint": "เลือกกลุ่มแบบกำหนดเองหนึ่งกลุ่มสำหรับอุปกรณ์นี้ หรือเว้นว่างไว้ทั้งหมด",
     "mark_blocked": "บล็อกเซสชันใหม่แล้ว",
     "mark_isolated": "แยกไว้แล้ว",
     "mark_isolation_pending": "รอการแยก",

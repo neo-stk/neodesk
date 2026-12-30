@@ -4473,7 +4473,7 @@
         "manage_tags": "Manage tags",
         "manage_user_groups": "Manage user groups",
         "manual_groups": "Manual groups",
-        "manual_groups_hint": "Tick the groups this device belongs to.",
+        "manual_groups_hint": "Choose one manual group for this device, or leave all unticked.",
         "mark_blocked": "New sessions blocked",
         "mark_isolated": "Isolated",
         "mark_isolation_pending": "Isolation pending",

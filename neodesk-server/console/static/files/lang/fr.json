@@ -4472,7 +4472,7 @@
     "manage_tags": "Gérer les balises",
     "manage_user_groups": "Gérer les groupes d'utilisateurs",
     "manual_groups": "Groupes manuels",
-    "manual_groups_hint": "Cochez les groupes auxquels cet appareil appartient.",
+    "manual_groups_hint": "Choisissez un groupe manuel pour cet appareil ou laissez tout décoché.",
     "mark_blocked": "Nouvelles sessions bloquées",
     "mark_isolated": "Isolé",
     "mark_isolation_pending": "Isolement en attente",
