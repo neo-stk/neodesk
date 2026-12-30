@@ -710,6 +710,10 @@ func fleetScopeTakes(r *db.FleetResource, deviceID string, groups *fleetGroups) 
 	return false, nil
 }
 
+// fleetDeferredEvery is how often a device gets a list again that waits
+// for someone to sign in on it. A variable for the tests.
+var fleetDeferredEvery = 15 * time.Minute
+
 // fleetResourcesArgs are the arguments of fleet.resources.
 type fleetResourcesArgs struct {
 	Revision  string                 `json:"revision"`
@@ -721,10 +725,6 @@ type fleetResourcesArgs struct {
 // sent it. A list the device failed to apply goes again only once it
 // changes. It reports whether it queued one.
 func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.FleetResource, groups *fleetGroups) bool {
-	return s.syncFleetResourcesWithRevision(actor, deviceID, resources, groups, nil)
-}
-
-func (s *Server) syncFleetResourcesWithRevision(actor, deviceID string, resources []*db.FleetResource, groups *fleetGroups, reported *string) bool {
 	fleet := s.db.Fleet()
 	items, err := fleetResourcesFor(deviceID, resources, groups)
 	if err != nil {
@@ -741,28 +741,12 @@ func (s *Server) syncFleetResourcesWithRevision(actor, deviceID string, resource
 	if state != nil && state.Applied != "" {
 		applied = state.Applied
 	}
-	clientRev := ""
-	if reported != nil {
-		rawRev := strings.TrimSpace(*reported)
-		if len(rawRev) > 128 {
-			rawRev = rawRev[:128]
-		}
-		clientRev = rawRev
-		if clientRev == "" {
-			clientRev = db.FleetEmptyRevision
-		}
-		if state != nil && state.Status != "pending" && clientRev != applied {
-			_ = fleet.ResetFleetResourcesApplied(deviceID, rawRev)
-			state.Applied = rawRev
-			state.Items = "[]"
-			applied = clientRev
-		}
-	}
-	if want == applied && (state == nil || state.Status == "applied") && (reported == nil || clientRev == want) {
+	if want == applied && (state == nil || state.Status == "applied") {
 		return false
 	}
 	if state != nil && state.Sent == want {
-		if state.Status == "failed" {
+		if state.Status == "failed" ||
+			state.Status == "deferred" && time.Since(state.UpdatedAt.Time) < fleetDeferredEvery {
 			return false
 		}
 		if state.Status == "pending" {
@@ -827,10 +811,6 @@ func (s *Server) syncFleetOrg(actor, orgID string) int {
 // device that sent a verified heartbeat has its current resources, and
 // queues them if not, so they go out in the answer to this heartbeat.
 func (s *Server) fleetHeartbeat(deviceID string) {
-	s.fleetHeartbeatWithRevision(deviceID, nil)
-}
-
-func (s *Server) fleetHeartbeatWithRevision(deviceID string, reported *string) {
 	s.fleet.syncMu.Lock()
 	last, seen := s.fleet.synced[deviceID]
 	if seen && time.Since(last) < fleetSyncEvery {
@@ -845,7 +825,7 @@ func (s *Server) fleetHeartbeatWithRevision(deviceID string, reported *string) {
 		// Not known is not none: the device keeps what it has
 		return
 	}
-	if len(resources) == 0 && (reported == nil || *reported == "" || *reported == db.FleetEmptyRevision) {
+	if len(resources) == 0 {
 		// Nothing to get unless this device had resources sent to it before
 		// that are not yet confirmed cleared
 		state, err := s.db.Fleet().GetFleetDeviceResources(deviceID)
@@ -853,7 +833,7 @@ func (s *Server) fleetHeartbeatWithRevision(deviceID string, reported *string) {
 			return
 		}
 	}
-	s.syncFleetResourcesWithRevision("fleet-sync", deviceID, resources, &fleetGroups{s: s}, reported)
+	s.syncFleetResources("fleet-sync", deviceID, resources, &fleetGroups{s: s})
 }
 
 type fleetResourceOutcome struct {

@@ -163,7 +163,10 @@
 		if (failed.length < cats.length) {
 			try {
 				const read = await getDeviceRules(targetId);
-				if (device?.id !== targetId) return;
+				if (device?.id !== targetId) {
+					saving = false;
+					return;
+				}
 				const fresh = rcValuesFrom(read.rules);
 				const failedCats = new Set(failed.map((f) => f.cat));
 				for (const c of RC_CATEGORIES) {

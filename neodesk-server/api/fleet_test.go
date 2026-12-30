@@ -1753,6 +1753,17 @@ func TestFleetDeferredResourcesRetryOnNextHeartbeat(t *testing.T) {
 			},
 		},
 	})
+	// Not at the next look, but after a while
+	srv.fleetHeartbeat("PEERAAA1")
+	if cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand); len(cmds) != 0 {
+		t.Fatalf("sent again at once: %+v", cmds)
+	}
+	every := fleetDeferredEvery
+	fleetDeferredEvery = 0
+	t.Cleanup(func() { fleetDeferredEvery = every })
+	srv.fleet.syncMu.Lock()
+	delete(srv.fleet.synced, "PEERAAA1")
+	srv.fleet.syncMu.Unlock()
 	srv.fleetHeartbeat("PEERAAA1")
 	cmds = commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
 	if len(cmds) != 1 || cmds[0].ID == cmd1.ID {
@@ -1796,117 +1807,6 @@ func TestFleetDeferredResourcesRetryOnNextHeartbeat(t *testing.T) {
 	srv.fleetHeartbeat("PEERAAA1")
 	if cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand); len(cmds) != 0 {
 		t.Fatalf("permanent failure should stay suppressed, got %+v", cmds)
-	}
-}
-
-func TestFleetReconcilesResourcesAfterImageRestoreOrReinstall(t *testing.T) {
-	srv, deviceID, deviceUUID, devicePriv, responsePub, _ := newConnectionModeFixture(t)
-	database := srv.db
-	if err := database.CreateOrganization(&db.Organization{ID: "org-img", Name: "Img", Slug: "org-img", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-img", DeviceID: deviceID}); err != nil {
-		t.Fatal(err)
-	}
-	res := &db.FleetResource{OrgID: "org-img", Name: "Proxy", Type: "proxy", Address: "http://proxy.example.org:8080", Scope: "org", Active: true}
-	if err := database.Fleet().CreateFleetResource(res); err != nil {
-		t.Fatal(err)
-	}
-	items := []db.FleetResourceItem{{ID: res.ID, Type: res.Type, Name: res.Name, Address: res.Address}}
-	wantRev := db.FleetResourceRevision(items)
-	if err := database.Fleet().SaveFleetResourcesSent(deviceID, wantRev, 91); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Fleet().SaveFleetResourcesResult(deviceID, 91, true, wantRev, fmt.Sprintf(`[{"id":%d,"status":"ok"}]`, res.ID)); err != nil {
-		t.Fatal(err)
-	}
-
-	var seq uint64
-	sendHeartbeat := func(extra map[string]any) {
-		t.Helper()
-		seq++
-		payload := map[string]any{"id": deviceID, "uuid": deviceUUID}
-		for k, v := range extra {
-			payload[k] = v
-		}
-		envelope := sealClientHeartbeat(t, srv, deviceID, devicePriv, seq, payload, responsePub)
-		body, _ := json.Marshal(map[string]any{"id": deviceID, "uuid": deviceUUID, "neodesk_envelope": envelope})
-		req := httptest.NewRequest(http.MethodPost, "/api/heartbeat", strings.NewReader(string(body)))
-		req.RemoteAddr = "198.51.100.22:4321"
-		rec := httptest.NewRecorder()
-		srv.handleClientHeartbeat(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("heartbeat status %d: %s", rec.Code, rec.Body.String())
-		}
-	}
-
-	// Matching revision or older client omitting resources_revision queues nothing.
-	sendHeartbeat(map[string]any{"resources_revision": wantRev})
-	if cmds := commandsNamed(t, database, deviceID, fleetResourcesCommand); len(cmds) != 0 {
-		t.Fatalf("matching revision queued %+v", cmds)
-	}
-
-	// Restored image reports empty local revision: applied state resets and resources re-queue.
-	srv.fleet.syncMu.Lock()
-	delete(srv.fleet.synced, deviceID)
-	srv.fleet.syncMu.Unlock()
-	sendHeartbeat(map[string]any{"resources_revision": ""})
-	state, err := database.Fleet().GetFleetDeviceResources(deviceID)
-	if err != nil || state == nil || state.Applied == wantRev {
-		t.Fatalf("applied revision was not cleared after image restore: %+v (%v)", state, err)
-	}
-	if cmds := commandsNamed(t, database, deviceID, fleetResourcesCommand); len(cmds) != 1 {
-		t.Fatalf("expected re-sync command after image restore, got %+v", cmds)
-	}
-
-	// Clean device with no assigned resources reporting "" does not get an empty list.
-	if err := database.Fleet().DeleteFleetResource("org-img", res.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.SetPeerKey(deviceID, []byte("reinstalled-key")); err != nil {
-		t.Fatal(err)
-	}
-	if cleared, err := database.Fleet().GetFleetDeviceResources(deviceID); err != nil || cleared != nil {
-		t.Fatalf("SetPeerKey did not clear applied resources: %+v (%v)", cleared, err)
-	}
-	srv.fleet.syncMu.Lock()
-	delete(srv.fleet.synced, deviceID)
-	srv.fleet.syncMu.Unlock()
-	empty := ""
-	srv.fleetHeartbeatWithRevision(deviceID, &empty)
-	if cmds := commandsNamed(t, database, deviceID, fleetResourcesCommand); len(cmds) != 1 {
-		t.Fatalf("empty revision with no resources should not queue another command, got %+v", cmds)
-	}
-
-	// Restored image that still carries a removed revision gets an empty list to clear it.
-	srv.fleet.syncMu.Lock()
-	delete(srv.fleet.synced, deviceID)
-	srv.fleet.syncMu.Unlock()
-	stale := "stale-image-rev"
-	srv.fleetHeartbeatWithRevision(deviceID, &stale)
-	if cmds := commandsNamed(t, database, deviceID, fleetResourcesCommand); len(cmds) != 2 || !strings.Contains(cmds[1].Args, `"resources":[]`) {
-		t.Fatalf("stale revision on device with no resources should queue empty list, got %+v", cmds)
-	}
-
-	// Restored image after a failed update still resets stale applied revision.
-	if err := database.Fleet().SaveFleetResourcesSent(deviceID, "rev-prev", 92); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Fleet().SaveFleetResourcesResult(deviceID, 92, true, "rev-prev", `[{"id":1,"status":"ok"}]`); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Fleet().SaveFleetResourcesSent(deviceID, "rev-bad", 93); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Fleet().SaveFleetResourcesResult(deviceID, 93, false, "rev-bad", `[{"id":2,"status":"error"}]`); err != nil {
-		t.Fatal(err)
-	}
-	srv.fleet.syncMu.Lock()
-	delete(srv.fleet.synced, deviceID)
-	srv.fleet.syncMu.Unlock()
-	srv.fleetHeartbeatWithRevision(deviceID, &empty)
-	if afterFail, err := database.Fleet().GetFleetDeviceResources(deviceID); err != nil || afterFail == nil || afterFail.Applied != "" {
-		t.Fatalf("applied revision after failed update + image restore = %+v (%v), want empty", afterFail, err)
 	}
 }
 
