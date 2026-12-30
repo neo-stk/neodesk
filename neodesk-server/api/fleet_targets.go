@@ -123,22 +123,7 @@ type fleetTargets struct {
 	Orgs map[string]bool
 }
 
-// splitTargets splits a target text: at commas, semicolons and line
-// breaks when it has any (so a group name may have spaces), else at
-// spaces.
-func splitTargets(text string) []string {
-	sep := func(r rune) bool { return r == ',' || r == ';' || r == '\n' || r == '\r' }
-	if !strings.ContainsAny(text, ",;\n\r") {
-		sep = func(r rune) bool { return r == ' ' || r == '\t' }
-	}
-	var out []string
-	for _, part := range strings.FieldsFunc(text, sep) {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
+func splitTargets(text string) []string { return db.SplitFleetTargets(text) }
 
 // fleetGroups finds device groups by name or guid and their members.
 type fleetGroups struct {

@@ -1944,7 +1944,8 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 			(SELECT 1 FROM device_response_state WHERE device_id = $2)`, []any{newID, oldID}},
 		{`UPDATE device_response_state SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`UPDATE fleet_task_runs SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM fleet_device_resources WHERE device_id = $1 OR device_id = $2`, []any{oldID, newID}},
+		{`DELETE FROM fleet_device_resources WHERE device_id = $1`, []any{newID}},
+		{`UPDATE fleet_device_resources SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`DELETE FROM fleet_compliance WHERE device_id = $1 AND EXISTS
 			(SELECT 1 FROM fleet_compliance WHERE device_id = $2)`, []any{newID, oldID}},
 		{`UPDATE fleet_compliance SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
@@ -1971,6 +1972,19 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 			peerIDStatement{`DELETE FROM server_config WHERE key = $1`, []any{enrollmentDecisionPrefix + newID}},
 			peerIDStatement{`UPDATE server_config SET key = $1, value = $2 WHERE key = $3`, []any{enrollmentDecisionPrefix + newID, moved, enrollmentDecisionPrefix + oldID}})
 	}
+	rows, err := tx.Query(ctx, rebind(fleetRenameQuery), "%"+oldID+"%", "%"+oldID+"%")
+	if err != nil {
+		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
+	}
+	edits, err := fleetRenameTargets(rows, oldID, newID)
+	rows.Close()
+	if err != nil {
+		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
+	}
+	for i := range edits {
+		edits[i].query = rebind(edits[i].query)
+	}
+	stmts = append(stmts, edits...)
 	for _, st := range stmts {
 		if _, err := tx.Exec(ctx, st.query, st.args...); err != nil {
 			return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)

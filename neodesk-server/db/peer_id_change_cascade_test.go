@@ -174,3 +174,38 @@ func TestChangePeerIDBackDropsStalePending(t *testing.T) {
 		}
 	})
 }
+
+func TestChangePeerIDMovesFleetTargets(t *testing.T) {
+	freshStores(t, func(t *testing.T, database Database) {
+		const oldID, newID = "FLEETOLD", "FLEETNEW"
+		if err := database.UpsertPeer(&Peer{ID: oldID, Status: "ONLINE"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.CreateDeviceGroup(&DeviceGroup{Name: "Lab FLEETOLD", SourceType: "manual"}); err != nil {
+			t.Fatal(err)
+		}
+		fleet := database.Fleet()
+		task := &FleetTask{Targets: "FLEETOLD; FLEETOLD2; group:FLEETOLD; tag:FLEETOLD"}
+		group := &FleetTask{Targets: "Lab FLEETOLD"}
+		resource := &FleetResource{OrgID: "org", Scope: "device", ScopeValue: "FLEETOLD OTHER"}
+		for _, err := range []error{fleet.CreateFleetTask(task), fleet.CreateFleetTask(group), fleet.CreateFleetResource(resource),
+			fleet.SaveFleetResourcesSent(oldID, "revision", 12), fleet.SaveFleetResourcesResult(oldID, 12, true, "revision", "[]"),
+			database.ChangePeerID(oldID, newID, "panel")} {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := fleet.GetFleetTask(task.ID); err != nil || got.Targets != "FLEETNEW, FLEETOLD2, group:FLEETOLD, tag:FLEETOLD" {
+			t.Errorf("task: %+v %v", got, err)
+		}
+		if got, err := fleet.GetFleetTask(group.ID); err != nil || got.Targets != group.Targets {
+			t.Errorf("group: %+v %v", got, err)
+		}
+		if got, err := fleet.GetFleetResource(resource.OrgID, resource.ID); err != nil || got.ScopeValue != "FLEETNEW, OTHER" {
+			t.Errorf("resource: %+v %v", got, err)
+		}
+		if got, err := fleet.GetFleetDeviceResources(newID); err != nil || got == nil || got.Applied != "revision" {
+			t.Errorf("delivery: %+v %v", got, err)
+		}
+	})
+}

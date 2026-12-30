@@ -2196,7 +2196,8 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 			(SELECT 1 FROM device_response_state WHERE device_id = ?)`, []any{newID, oldID}},
 		{`UPDATE device_response_state SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
 		{`UPDATE fleet_task_runs SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM fleet_device_resources WHERE device_id = ? OR device_id = ?`, []any{oldID, newID}},
+		{`DELETE FROM fleet_device_resources WHERE device_id = ?`, []any{newID}},
+		{`UPDATE fleet_device_resources SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
 		{`DELETE FROM fleet_compliance WHERE device_id = ? AND EXISTS
 			(SELECT 1 FROM fleet_compliance WHERE device_id = ?)`, []any{newID, oldID}},
 		{`UPDATE fleet_compliance SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
@@ -2223,6 +2224,16 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 			peerIDStatement{`DELETE FROM server_config WHERE key = ?`, []any{enrollmentDecisionPrefix + newID}},
 			peerIDStatement{`UPDATE server_config SET key = ?, value = ? WHERE key = ?`, []any{enrollmentDecisionPrefix + newID, moved, enrollmentDecisionPrefix + oldID}})
 	}
+	rows, err := tx.Query(fleetRenameQuery, "%"+oldID+"%", "%"+oldID+"%")
+	if err != nil {
+		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
+	}
+	edits, err := fleetRenameTargets(rows, oldID, newID)
+	rows.Close()
+	if err != nil {
+		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
+	}
+	stmts = append(stmts, edits...)
 	for _, st := range stmts {
 		if _, err := tx.Exec(st.query, st.args...); err != nil {
 			return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)

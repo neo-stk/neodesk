@@ -1564,3 +1564,21 @@ func TestScheduledWorkflowRunsOnceAcrossServersAndRepeatedHour(t *testing.T) {
 		t.Fatalf("scheduled run history leaked device_id: %s", histBody)
 	}
 }
+
+func TestFleetScheduleShowsUnresolvedTargets(t *testing.T) {
+	srv, database := fleetServer(t)
+	task := &db.FleetTask{Name: "Once", Type: "update", Targets: "GONE1, PEERAAA1",
+		ScheduleType: "once", NextRun: time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)}
+	if err := database.Fleet().CreateFleetTask(task); err != nil {
+		t.Fatal(err)
+	}
+	srv.runDueFleetTasks(time.Now())
+	runs, err := database.Fleet().ListFleetRuns(task.ID, 0)
+	if err != nil || len(runs) != 1 || runs[0].Status != db.FleetRunSkipped || !strings.Contains(runs[0].Output, "GONE1") {
+		t.Fatalf("missing reason in task output: %+v, %v", runs, err)
+	}
+	saved, err := database.Fleet().GetFleetTask(task.ID)
+	if err != nil || saved.Status != db.FleetRunFailed || saved.NextRun != "" {
+		t.Fatalf("task after permanent target failure: %+v, %v", saved, err)
+	}
+}

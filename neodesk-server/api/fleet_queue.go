@@ -278,11 +278,23 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 	if targets == nil {
 		var terr *fleetTargetError
 		if targets, terr = s.resolveFleetTargets(nil, task.Targets, fleetTargetOptions{org: task.OrgID}); terr != nil {
-			// Nothing runs; a schedule still moves on to its next time, unless
-			// the devices can't be read now: then the task stays due
+			// Keep transient read failures due. Record a permanent failure
+			// in Output before advancing a schedule, including one-time jobs.
 			if terr.status != http.StatusInternalServerError {
-				task.NextRun = nextRun
-				_ = fleet.UpdateFleetTask(task)
+				s.fleet.mu.Lock()
+				task.Batch++
+				run := &db.FleetRun{TaskID: task.ID, Batch: task.Batch, Status: db.FleetRunSkipped,
+					Output: terr.message, FinishedAt: httpx.TimeOf(time.Now())}
+				started := fleetStartedEvent(actor, task, 0, 1)
+				err := fleet.StartFleetRuns(task.ID, task.Batch, nextRun, []*db.FleetRun{run}, started)
+				if err != nil {
+					task.Batch--
+					s.fleet.mu.Unlock()
+					return 0, nil, err
+				}
+				s.publishFleet(started)
+				_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+				s.fleet.mu.Unlock()
 			}
 			return 0, nil, fmt.Errorf("%s", terr.message)
 		}
