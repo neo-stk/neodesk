@@ -231,8 +231,8 @@ export function scanned(row: Pick<ComplianceRow, 'score'>): boolean {
 	return row.score !== null && row.score !== undefined && row.score !== '';
 }
 
-/** The summary of the scanned devices; unscanned counts the others */
-export function complianceSummary(list: readonly Pick<ComplianceRow, 'score'>[]): {
+/** The summary of the scanned devices; unscanned counts devices never scanned (failed scans are excluded from both) */
+export function complianceSummary(list: readonly (Pick<ComplianceRow, 'score'> & { status?: string })[]): {
 	count: number;
 	compliant: number;
 	warning: number;
@@ -244,7 +244,7 @@ export function complianceSummary(list: readonly Pick<ComplianceRow, 'score'>[])
 	let warning = 0;
 	let critical = 0;
 	let total = 0;
-	const done = list.filter(scanned);
+	const done = list.filter((d) => d.status !== 'error' && scanned(d));
 	for (const d of done) {
 		const s = Number(d.score ?? 0) || 0;
 		total += s;
@@ -258,6 +258,6 @@ export function complianceSummary(list: readonly Pick<ComplianceRow, 'score'>[])
 		warning,
 		critical,
 		score: done.length ? Math.round(total / done.length) : 0,
-		unscanned: list.length - done.length
+		unscanned: list.filter((d) => d.status !== 'error' && !scanned(d)).length
 	};
 }

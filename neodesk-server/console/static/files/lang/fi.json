@@ -5376,6 +5376,7 @@
     "zoom_reset": "Palauta näkymä",
     "waits_for_administrator": "Ei vielä tehtäviä: järjestelmänvalvojan on ensin sallittava tämä palvelin tietokoneella. Avaa siellä NeoDesk Companion ja valitse Salli. Sen jälkeen kestää muutama sekunti. Odottaa: {names}",
     "unsupported_count": "Ei tuettu: {count}",
+    "scan_error": "Viimeisin tarkistus tai korjaus epäonnistui",
     "copy_sha256": "SHA-256 (valinnainen)",
     "copy_url_required": "Syötä tiedoston HTTPS-osoite.",
     "copy_path_required": "Syötä absoluuttinen kohdepolku.",

@@ -101,6 +101,15 @@
 	$effect(() => () => untrack(() => inflight?.abort()));
 
 	const summary = $derived(complianceSummary(list));
+	const hasPending = $derived(list.some((d) => d.status === 'pending'));
+	$effect(() => {
+		if (!ready || unavailable || scanning || !hasPending) return;
+		const id = setInterval(() => {
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			void load();
+		}, 5000);
+		return () => clearInterval(id);
+	});
 	const orgOptions = $derived([
 		{ value: '', label: t('fleet.all_organizations') },
 		...orgs.map((o) => ({ value: o.id, label: o.name || o.id }))
@@ -210,12 +219,17 @@
 				tone={level}
 				label={t(LEVEL_LABEL[level])}
 			/></span
-		>{:else}<Status tone="neutral" label={t('fleet.not_scanned')} />{/if}{/snippet}
+		>{:else if d.status === 'error'}<Status tone="danger" label={t('fleet.scan_error')} />{:else}<Status
+			tone="neutral"
+			label={t('fleet.not_scanned')}
+		/>{/if}{/snippet}
 
 {#snippet issuesCell(d: ComplianceRow)}{scanned(d) ? formatNumber(d.issues ?? 0) : '–'}{/snippet}
 
 {#snippet lastScanCell(d: ComplianceRow)}<Time value={d.last_scan} />{#if d.status === 'pending'}<span
 			class="cell-sub">{t('fleet.scan_waiting')}</span
+		>{:else if d.status === 'error' && scanned(d)}<span class="cell-sub"
+			><Status tone="danger" label={t('fleet.scan_error')} /></span
 		>{/if}{/snippet}
 
 {#snippet actionsCell(d: ComplianceRow)}{#if canEdit}<Button

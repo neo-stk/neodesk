@@ -5449,6 +5449,7 @@
     "zoom_reset": "إعادة تعيين العرض",
     "waits_for_administrator": "لا مهام بعد: يجب أولاً أن يسمح مسؤول بهذا الخادم على الكمبيوتر. افتح NeoDesk Companion هناك واختر «سماح». يستغرق الأمر بضع ثوانٍ بعد ذلك. في الانتظار: {names}",
     "unsupported_count": "غير مدعوم: {count}",
+    "scan_error": "فشل آخر فحص أو إصلاح",
     "copy_sha256": "SHA-256 (اختياري)",
     "copy_url_required": "أدخل عنوان HTTPS للملف.",
     "copy_path_required": "أدخل مسار وجهة مطلقًا.",

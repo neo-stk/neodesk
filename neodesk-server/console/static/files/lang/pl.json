@@ -5418,6 +5418,7 @@
     "zoom_reset": "Resetuj widok",
     "waits_for_administrator": "Jeszcze bez zadań: najpierw administrator musi zezwolić na ten serwer na komputerze. Otwórz tam NeoDesk Companion i wybierz Zezwól. Potem trwa to jeszcze kilka sekund. Oczekują: {names}",
     "unsupported_count": "Nieobsługiwane: {count}",
+    "scan_error": "Ostatnie skanowanie lub naprawa nie powiodły się",
     "copy_sha256": "SHA-256 (opcjonalnie)",
     "copy_url_required": "Wpisz adres HTTPS pliku.",
     "copy_path_required": "Wpisz bezwzględną ścieżkę docelową.",

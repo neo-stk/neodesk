@@ -5370,6 +5370,7 @@
     "zoom_reset": "重設檢視",
     "waits_for_administrator": "尚不接受工作：需要先由管理員在電腦上允許此伺服器。請在那裡開啟 NeoDesk Companion 並選擇「允許」。之後還需要幾秒鐘。等待中：{names}",
     "unsupported_count": "不支援：{count}",
+    "scan_error": "上次掃描或修復失敗",
     "copy_sha256": "SHA-256（選填）",
     "copy_url_required": "輸入檔案的 HTTPS 網址。",
     "copy_path_required": "輸入絕對目標路徑。",

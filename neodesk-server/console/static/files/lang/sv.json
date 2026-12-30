@@ -5376,6 +5376,7 @@
     "zoom_reset": "Återställ vyn",
     "waits_for_administrator": "Inga uppgifter ännu: en administratör måste först tillåta servern på datorn. Öppna NeoDesk Companion där och välj Tillåt. Därefter tar det några sekunder. Väntar: {names}",
     "unsupported_count": "Stöds inte: {count}",
+    "scan_error": "Senaste genomsökningen eller åtgärden misslyckades",
     "copy_sha256": "SHA-256 (valfritt)",
     "copy_url_required": "Ange en HTTPS-adress för filen.",
     "copy_path_required": "Ange en absolut målsökväg.",

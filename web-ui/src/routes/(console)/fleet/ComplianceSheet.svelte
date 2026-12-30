@@ -11,6 +11,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
@@ -26,9 +27,12 @@
 
 	let { deviceId, title, onclose }: Props = $props();
 
-	let details = $state.raw<{ checks: ComplianceCheck[]; software: Software[]; last_scan: string } | null>(
-		null
-	);
+	let details = $state.raw<{
+		checks: ComplianceCheck[];
+		software: Software[];
+		last_scan: string;
+		status?: string;
+	} | null>(null);
 	let failed = $state<string | null>(null);
 
 	$effect(() => {
@@ -100,11 +104,18 @@
 		<States kind="loading" message={t('fleet.loading_details')} />
 	{:else if !details.last_scan}
 		<div class="details">
-			<p class="muted">{t('fleet.no_scan_yet')}</p>
+			{#if details.status === 'error'}
+				<Notice tone="danger" message={t('fleet.scan_error')} />
+			{:else}
+				<p class="muted">{t('fleet.no_scan_yet')}</p>
+			{/if}
 			{#if software.length}{@render softwareList()}{/if}
 		</div>
 	{:else}
 		<div class="details">
+			{#if details.status === 'error'}
+				<Notice tone="danger" message={t('fleet.scan_error')} />
+			{/if}
 			<p class="muted">{t('fleet.col_last_scan')}: <Time value={details.last_scan} /></p>
 			<Table
 				rows={details.checks}

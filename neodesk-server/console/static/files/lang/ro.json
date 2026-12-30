@@ -5400,6 +5400,7 @@
     "zoom_reset": "Resetați vizualizarea",
     "waits_for_administrator": "Încă nicio sarcină: mai întâi, un administrator trebuie să permită acest server pe calculator. Deschide acolo NeoDesk Companion și alege Permite. După aceea durează câteva secunde. În așteptare: {names}",
     "unsupported_count": "Neacceptat: {count}",
+    "scan_error": "Ultima scanare sau remediere a eșuat",
     "copy_sha256": "SHA-256 (opțional)",
     "copy_url_required": "Introdu o adresă HTTPS pentru fișier.",
     "copy_path_required": "Introdu o cale de destinație absolută.",

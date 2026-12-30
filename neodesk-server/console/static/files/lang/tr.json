@@ -5376,6 +5376,7 @@
     "zoom_reset": "Görünümü sıfırla",
     "waits_for_administrator": "Henüz görev yok: Önce bir yöneticinin bilgisayarda bu sunucuya izin vermesi gerekir. Orada NeoDesk Companion'ı açıp İzin ver'i seçin. Ardından birkaç saniye sürer. Bekleyenler: {names}",
     "unsupported_count": "Desteklenmiyor: {count}",
+    "scan_error": "Son tarama veya düzeltme başarısız oldu",
     "copy_sha256": "SHA-256 (isteğe bağlı)",
     "copy_url_required": "Dosya için bir HTTPS adresi girin.",
     "copy_path_required": "Mutlak bir hedef yol girin.",

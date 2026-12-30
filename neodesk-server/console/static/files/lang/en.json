@@ -5370,6 +5370,7 @@
         "zoom_reset": "Reset view",
         "waits_for_administrator": "No tasks yet: an administrator has to allow this server on the computer first. Open NeoDesk Companion there and choose Allow. After that it takes a few seconds. Waiting: {names}",
         "unsupported_count": "Not supported: {count}",
+        "scan_error": "Last scan or fix failed",
         "copy_sha256": "SHA-256 (optional)",
         "copy_url_required": "Enter an HTTPS URL for the file.",
         "copy_path_required": "Enter an absolute destination path.",

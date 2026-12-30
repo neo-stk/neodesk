@@ -110,3 +110,53 @@ test('organization filter is disabled while Scan all is running', async () => {
 	resolveScan();
 	await waitFor(() => expect(select).not.toBeDisabled());
 });
+
+test('failed compliance scans show an error both with and without a previous score', async () => {
+	listCompliance.mockResolvedValue([
+		row('D-FAIL-NEW', { score: null, last_scan: '', status: 'error' }),
+		row('D-FAIL-OLD', { score: 85, last_scan: '2026-12-30T08:00:00Z', status: 'error' })
+	]);
+
+	const ComplianceTab = (await import('../../../src/routes/(console)/fleet/ComplianceTab.svelte')).default;
+	render(ComplianceTab, {
+		ready: true,
+		unavailable: false,
+		noticeId: 'n1',
+		orgs: [{ id: 'org-a', name: 'Org A' }],
+		org: 'org-a'
+	} as never);
+
+	expect(await screen.findByText('D-FAIL-NEW')).toBeTruthy();
+	const newRow = screen.getByText('D-FAIL-NEW').closest('tr')!;
+	const oldRow = screen.getByText('D-FAIL-OLD').closest('tr')!;
+	expect(newRow.textContent).toContain('fleet.scan_error');
+	expect(newRow.textContent).not.toContain('fleet.not_scanned');
+	expect(oldRow.textContent).toContain('fleet.scan_error');
+	expect(oldRow.textContent).toContain('fleet.compliant');
+});
+
+test('pending compliance scans refresh automatically until none are pending', async () => {
+	vi.useFakeTimers();
+	try {
+		listCompliance
+			.mockResolvedValueOnce([row('D-WAIT', { score: null, last_scan: '', status: 'pending' })])
+			.mockResolvedValueOnce([row('D-WAIT', { score: 95, last_scan: '2026-12-30T08:05:00Z', status: 'ok' })]);
+
+		const ComplianceTab = (await import('../../../src/routes/(console)/fleet/ComplianceTab.svelte')).default;
+		render(ComplianceTab, {
+			ready: true,
+			unavailable: false,
+			noticeId: 'n1',
+			orgs: [{ id: 'org-a', name: 'Org A' }],
+			org: 'org-a'
+		} as never);
+
+		await vi.waitFor(() => expect(listCompliance).toHaveBeenCalledTimes(1));
+		await vi.advanceTimersByTimeAsync(5000);
+		await vi.waitFor(() => expect(listCompliance).toHaveBeenCalledTimes(2));
+		await vi.advanceTimersByTimeAsync(15000);
+		expect(listCompliance).toHaveBeenCalledTimes(2);
+	} finally {
+		vi.useRealTimers();
+	}
+});

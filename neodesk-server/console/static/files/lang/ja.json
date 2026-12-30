@@ -5370,6 +5370,7 @@
     "zoom_reset": "表示をリセット",
     "waits_for_administrator": "まだタスクを受け付けません。先に管理者がコンピューターでこのサーバーを許可する必要があります。そこで NeoDesk Companion を開き、「許可」を選んでください。その後、数秒かかります。待機中: {names}",
     "unsupported_count": "非対応: {count}",
+    "scan_error": "前回のスキャンまたは修復に失敗しました",
     "copy_sha256": "SHA-256（任意）",
     "copy_url_required": "ファイルの HTTPS URL を入力してください。",
     "copy_path_required": "絶対パスの保存先を入力してください。",

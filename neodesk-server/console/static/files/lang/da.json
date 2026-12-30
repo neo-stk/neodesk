@@ -5376,6 +5376,7 @@
     "zoom_reset": "Nulstil visning",
     "waits_for_administrator": "Ingen opgaver endnu: En administrator skal først tillade denne server på computeren. Åbn NeoDesk Companion der, og vælg Tillad. Derefter tager det et par sekunder. Venter: {names}",
     "unsupported_count": "Ikke understøttet: {count}",
+    "scan_error": "Seneste scanning eller rettelse mislykkedes",
     "copy_sha256": "SHA-256 (valgfrit)",
     "copy_url_required": "Indtast en HTTPS-adresse til filen.",
     "copy_path_required": "Indtast en absolut destinationssti.",

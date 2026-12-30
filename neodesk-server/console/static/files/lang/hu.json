@@ -5376,6 +5376,7 @@
     "zoom_reset": "Nézet visszaállítása",
     "waits_for_administrator": "Még nincsenek feladatok: előbb egy rendszergazdának engedélyeznie kell ezt a kiszolgálót a számítógépen. Nyissa meg ott a NeoDesk Companion alkalmazást, és válassza az Engedélyezés lehetőséget. Ezután még néhány másodpercig tart. Várakozik: {names}",
     "unsupported_count": "Nem támogatott: {count}",
+    "scan_error": "Az utolsó ellenőrzés vagy javítás sikertelen volt",
     "copy_sha256": "SHA-256 (opcionális)",
     "copy_url_required": "Adjon meg egy HTTPS-címet a fájlhoz.",
     "copy_path_required": "Adjon meg egy abszolút célútvonalat.",
