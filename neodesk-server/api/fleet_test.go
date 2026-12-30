@@ -1405,3 +1405,21 @@ func TestFleetNetworkThresholdStopsWorkflowBeforeDispatch(t *testing.T) {
 		})
 	}
 }
+
+func TestFleetHeartbeatCompletesMoreThan64Commands(t *testing.T) {
+	srv, database := fleetServer(t)
+	var answers []map[string]any
+	var ids []int64
+	for range 65 {
+		id, err := srv.queueFleetCommand("PEERAAA1", fleetRunCommand, fleetRunArgs{}, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+		answers = append(answers, map[string]any{"id": id, "status": "ok"})
+	}
+	deviceAnswers(t, srv, "PEERAAA1", answers...)
+	if open, err := database.OpenTelemetryCommands("PEERAAA1", ids); err != nil || len(open) != 0 {
+		t.Fatalf("unfinished commands: %v, %v", open, err)
+	}
+}
