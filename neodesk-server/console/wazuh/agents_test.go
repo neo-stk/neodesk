@@ -1026,9 +1026,10 @@ func TestLabelReadsStayWithinTheBudget(t *testing.T) {
 }
 
 // An agent that doesn't answer for its labels holds Wazuh's API up for a
-// minute. The sync names it and is complete, the next one goes on with the
-// agents behind it, and that agent is asked again last, after growing
-// pauses, or at once when it was disconnected in between.
+// minute. The sync names it and is complete, and the next one goes on with
+// the agents behind it and asks that agent last. From its second miss in a
+// row on it is asked after growing pauses, or at once when a person starts
+// the sync or when it was disconnected in between.
 func TestAnAgentThatHangsDoesNotStopTheOthers(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
 		fl := newFleet(t, db)
@@ -1053,17 +1054,27 @@ func TestAnAgentThatHangsDoesNotStopTheOthers(t *testing.T) {
 		if !named(res) || res.LabelsLeft != 3 {
 			t.Errorf("the agent isn't named: %+v", res)
 		}
-		if res := step("the next one", AgentSyncEvery, "002 003", 2); !named(res) || res.LabelsLeft != 1 {
-			t.Errorf("the agent that waits isn't named: %+v", res)
+		if res := step("the next one", AgentSyncEvery, "002 003 001", 2); !named(res) || res.LabelsLeft != 1 {
+			t.Errorf("the agent that missed it twice isn't named: %+v", res)
 		}
 		if a := fl.agent(c, "003"); a.LabelDeviceID != "three" {
 			t.Errorf("agent 003 has the label %q", a.LabelDeviceID)
 		}
-		step("while it waits", 30*time.Minute, "", 0)
+		if res := step("while it waits", 30*time.Minute, "", 0); !named(res) || res.LabelsLeft != 1 {
+			t.Errorf("the agent that waits isn't named: %+v", res)
+		}
 		fl.exec(`UPDATE wazuh_agents SET label_read_ms = 0 WHERE agent_id = '002'`)
 		step("after an hour", time.Hour, "002 001", 1)
 		step("an hour later", time.Hour, "", 0)
 		step("after two hours", 2*time.Hour, "001", 0)
+		// Sync now asks it although it waits, and the next wait is an hour
+		fl.now = fl.now.Add(AgentSyncEvery)
+		f.reset()
+		if res, err := fl.s.SyncAgentsByHand(t.Context(), c.ID); err != nil || strings.Join(f.labelReads, " ") != "001" || !named(res) {
+			t.Errorf("started by a person: %v, asked %q, %+v", err, f.labelReads, res)
+		}
+		step("half an hour after it", 30*time.Minute, "", 0)
+		step("an hour after it", 30*time.Minute, "001", 0)
 		// Wazuh marks it disconnected, then it is back
 		gone := active("001", "pc-01", "")
 		gone.Status = "disconnected"

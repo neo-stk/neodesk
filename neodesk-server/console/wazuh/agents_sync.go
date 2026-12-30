@@ -27,8 +27,8 @@ const (
 	// LabelRecheck is how often the labels of a connected agent are read
 	// again when nothing about it changed.
 	LabelRecheck = 24 * time.Hour
-	// labelRetry is how long an agent that didn't answer for its labels
-	// waits before it is asked again the first time.
+	// labelRetry is how long an agent waits that didn't answer for its
+	// labels twice in a row. After the first time the next sync asks it.
 	labelRetry = time.Hour
 	// agentSyncDeadline bounds one sync; agentSyncClaim is how long its
 	// claim lasts.
@@ -223,6 +223,21 @@ const MaxAgentsPerConnection = 50_000
 
 // maxAgentsPerConnection is MaxAgentsPerConnection; tests lower it.
 var maxAgentsPerConnection = MaxAgentsPerConnection
+
+// SyncAgentsByHand is the sync a person starts (Sync now). It asks the
+// agents that didn't answer for their labels too, however long they still
+// wait, after the others.
+func (s *Service) SyncAgentsByHand(ctx context.Context, connID string) (*SyncResult, error) {
+	s.mu.Lock()
+	for key, w := range s.labelWaits {
+		if strings.HasPrefix(key, connID+"/") {
+			w.until, w.pause = 0, 0
+			s.labelWaits[key] = w
+		}
+	}
+	s.mu.Unlock()
+	return s.SyncAgentsNow(ctx, connID)
+}
 
 // SyncAgentsNow runs the agent sync of one connection unless one is
 // running already (ErrSyncRunning), and stores its outcome.
@@ -630,9 +645,10 @@ func labelCap(c *Connection) int {
 //
 // An agent that hangs keeps Wazuh's API busy for a minute, and nobody else
 // gets an answer meanwhile (timedOut). So the reading ends there for this
-// sync, which is no error. That agent then waits (labelWait) and comes after
-// all others, so the next sync goes on with them. The notes name it until it
-// answers or loses its connection.
+// sync, which is no error. That agent then comes after all others, so the
+// next sync goes on with them, and waits when it doesn't answer that one
+// either (labelWait). The notes name it until it answers or loses its
+// connection.
 func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run *syncRun, cl Client, limit int, now int64, res *SyncResult) error {
 	due, err := loadAgents(dbCtx, s.o.DB, `connection_id = ? AND gone_ms = 0 AND status = 'active' AND agent_id <> ?
 		AND (label_read_ms = 0 OR label_read_ms < ?) ORDER BY label_read_ms, agent_id`,
@@ -735,8 +751,10 @@ func (s *Service) labelsDue(due []*AgentRow, now int64) (ask, silent []*AgentRow
 	return append(ask, last...), silent
 }
 
-// labelsWait notes that an agent didn't answer: it waits labelRetry,
-// doubled each time up to LabelRecheck.
+// labelsWait notes that an agent didn't answer. The next sync asks it
+// again: Wazuh is slow with the first requests after a start. From the
+// second time in a row on it waits labelRetry, doubled each time up to
+// LabelRecheck.
 func (s *Service) labelsWait(a *AgentRow, now int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -744,9 +762,9 @@ func (s *Service) labelsWait(a *AgentRow, now int64) {
 		s.labelWaits = map[string]labelWait{}
 	}
 	key := labelWaitKey(a.ConnectionID, a.AgentID)
-	pause := labelRetry
+	var pause time.Duration
 	if w, ok := s.labelWaits[key]; ok && w.rowKey == a.RowKey {
-		pause = min(2*w.pause, LabelRecheck)
+		pause = min(max(2*w.pause, labelRetry), LabelRecheck)
 	}
 	s.labelWaits[key] = labelWait{rowKey: a.RowKey, until: now + pause.Milliseconds(), pause: pause}
 }

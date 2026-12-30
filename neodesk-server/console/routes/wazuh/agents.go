@@ -448,7 +448,7 @@ func (h *handlers) sync(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res, err := s.SyncAgentsNow(r.Context(), c.ID)
+	res, err := s.SyncAgentsByHand(r.Context(), c.ID)
 	if h.refused(w, r, err) {
 		return
 	}
