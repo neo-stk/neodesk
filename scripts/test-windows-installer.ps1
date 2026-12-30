@@ -1550,6 +1550,72 @@ function Test-MigrateCommand {
     Remove-Item -Recurse -Force $dir
 }
 
+# On a disk that is too small, an update stops before the backup and before
+# the server stops. When the disk fills up all the same, the installed binary
+# and the earlier copy stay and no part of a file does.
+function Test-UpdateOnASmallDisk {
+    $dir = New-TestInstall
+    # Install-StagedBinary is the installer's own (an earlier check may stand one in)
+    foreach ($fn in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -in 'Install-StagedBinary', 'Update-GoInstall' }, $false)) { . ([scriptblock]::Create($fn.Extent.Text)) }
+    function Get-ServerBinaryPath { Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe' }
+    function Test-ProgramChecked { $true }
+    $script:did = @()
+    function Do-BackupSilent { $script:did += 'backup'; $true }
+    function Stop-ServerService { $script:did += 'stop' }
+    function Start-ServerService { $script:did += 'start' }
+    function Test-BinaryVerifiesReleases { param($Path) $false }
+    $target = Get-ServerBinaryPath
+    New-Item -ItemType Directory -Path $script:RUSTDESK_PATH -Force | Out-Null
+    Set-Content -Path $target -Value 'before'
+    Set-Content -Path "$target.prev" -Value 'earlier'
+    $script:STAGED_SERVER_DIR = Join-Path $dir 'staged'
+    New-Item -ItemType Directory -Path $script:STAGED_SERVER_DIR -Force | Out-Null
+    $staged = Join-Path $script:STAGED_SERVER_DIR 'neodesk-server.exe'
+    Set-Content -Path $staged -Value 'new'
+    function Get-StagedServerBinary { $script:STAGED_SERVER_BINARY = $staged; $true }
+
+    $script:UPDATE_RESERVE_MB = 100
+    function Get-DriveRoom { param($Path) @{ Name = 'C:\'; Free = 50 } }
+    $out = (Update-GoInstall 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Not enough room on C:\\ .*up to \d+ MB are needed there and 50 MB are free, so \d+ MB are missing' -or $out -notmatch 'Nothing was changed') { Fail "an update without room does not say what is missing: $out" }
+    if ($script:did) { Fail "an update without room went on: $($script:did -join ', ')" }
+    if ($out -match 'SKIP_ROOM_CHECK') { Fail "the way around the check is named where the binaries don't fit: $out" }
+
+    # SKIP_ROOM_CHECK=1 leaves the backup out, the binaries still count
+    $script:DB_PATH = Join-Path $script:RUSTDESK_PATH 'db_v2.sqlite3'
+    Set-Content -Path $script:DB_PATH -Value ('x' * 3MB) -NoNewline
+    function Get-DriveRoom { param($Path) @{ Name = 'C:\'; Free = 105 } }
+    if ((Test-UpdateRoom -Backup 6> $null)) { Fail 'a backup of twice 4 MB fits into 3 MB' }
+    $out = (Test-UpdateRoom -Backup 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Most databases need much less.*SKIP_ROOM_CHECK=1' -or $out -notmatch "env:SKIP_ROOM_CHECK = '1'; .* -Update") { Fail "the way around the check is not named: $out" }
+    $env:SKIP_ROOM_CHECK = '1'
+    if (-not (Test-UpdateRoom -Backup 6> $null)) { Fail 'SKIP_ROOM_CHECK=1 does not let the update try' }
+    function Get-DriveRoom { param($Path) @{ Name = 'C:\'; Free = 50 } }
+    if ((Test-UpdateRoom -Backup 6> $null)) { Fail 'SKIP_ROOM_CHECK=1 leaves the binaries out too' }
+    $env:SKIP_ROOM_CHECK = $null
+    Remove-Item $script:DB_PATH
+
+    New-Item -ItemType Directory -Path $script:STAGED_SERVER_DIR -Force | Out-Null
+    Set-Content -Path $staged -Value 'new'
+    $script:STAGED_SERVER_BINARY = $staged
+    $before = @(Get-ChildItem $script:RUSTDESK_PATH | ForEach-Object { $_.Name }) -join ' '
+    foreach ($full in "$target.new", "$target.prev.new") {
+        # The disk is full at this file: half of it is there
+        function Copy-Item { param($Path, $Destination, [switch]$Force, $ErrorAction) if ($Destination -eq $full) { Set-Content -Path $Destination -Value 'ha'; throw 'There is not enough space on the disk.' }; Microsoft.PowerShell.Management\Copy-Item -Path $Path -Destination $Destination -Force }
+        $out = (Install-StagedBinary 6>&1 | Out-String -Width 4096)
+        if ($out -notmatch 'Could not install') { Fail "a full disk at $full counts as installed: $out" }
+        $after = @(Get-ChildItem $script:RUSTDESK_PATH | ForEach-Object { $_.Name }) -join ' '
+        if ($after -ne $before -or (Get-Content $target) -ne 'before' -or (Get-Content "$target.prev") -ne 'earlier') { Fail "a full disk at $full changed the server's folder: $after" }
+    }
+    Remove-Item function:Copy-Item
+    if (-not (Install-StagedBinary 6> $null) -or (Get-Content $target) -ne 'new' -or (Get-Content "$target.prev") -ne 'before') { Fail 'the binary did not go in with the old one kept' }
+    $after = @(Get-ChildItem $script:RUSTDESK_PATH | ForEach-Object { $_.Name }) -join ' '
+    if ($after -ne $before) { Fail "the installed binary came with other files: $after" }
+    $script:STAGED_SERVER_BINARY = ''
+    $script:STAGED_SERVER_DIR = ''
+    Remove-Item -Recurse -Force $dir
+}
+
 # L73: the installer's backup is the server's own (database, PostgreSQL
 # too, settings, the console's data) plus the keys; without the backup
 # command, or when it fails, the SQLite file is copied as before.
@@ -2583,7 +2649,7 @@ function Test-UpdateHandsOverToTheReleasesInstaller {
 param([switch]$Update, [switch]$Auto, [string]$Binary)
 $script:VERSION = "4.1.0"
 function Install-ManagerScript { }
-Add-Content -Path $env:ND_TEST_EVENTS -Value "RELEASE INSTALLER Update=$Update Binary=$Binary HANDED=$env:NEODESK_HANDED_OVER HINT=$env:NEODESK_BINARY_RELEASE_HINT"
+Add-Content -Path $env:ND_TEST_EVENTS -Value "RELEASE INSTALLER Update=$Update Binary=$Binary HANDED=$env:NEODESK_HANDED_OVER HINT=$env:NEODESK_BINARY_RELEASE_HINT SKIP=$env:SKIP_ROOM_CHECK"
 exit 7
 '@
     Set-Content -Path (Join-Path $rel 'v4.1.0/neodesk.ps1') -Value $stub
@@ -2643,6 +2709,10 @@ exit 7
 
     $r = & $run @{ Update = [switch]$true }
     if ($r.Code -ne 7 -or (& $handed $r) -notmatch '^RELEASE INSTALLER Update=True Binary= HANDED=1') { Fail "the update was not handed to the newest release's installer: $($r.Code) $($r.Lines -join ' | ')" }
+    $env:SKIP_ROOM_CHECK = '1'
+    $r = & $run @{ Update = [switch]$true }
+    $env:SKIP_ROOM_CHECK = $null
+    if ((& $handed $r) -notmatch ' SKIP=1$') { Fail "SKIP_ROOM_CHECK=1 did not reach the release's installer: $($r.Lines -join ' | ')" }
     if (@($r.Lines | Where-Object { $_ -like 'SIGNATURE verify-release --sums*--name neodesk.ps1*' }).Count -ne 1) { Fail "the signature of the release's list was not checked: $($r.Lines -join ' | ')" }
     if ($env:NEODESK_HANDED_OVER) { Fail 'NEODESK_HANDED_OVER stayed set after the hand-over' }
     # From the menu: -Update
@@ -2653,7 +2723,7 @@ exit 7
     # goes only to an installer that takes it
     $script:BINARY_FILE = $given
     $r = & $run @{ Update = [switch]$true; Binary = $given; Release = '4.0.0-rc.2' }
-    if ($r.Code -ne 7 -or (& $handed $r) -notmatch "Binary=$([regex]::Escape($given)) HANDED=1 HINT=v4\.0\.0-rc\.2$") { Fail "the update of a release's file was not handed to its release's installer: $($r.Lines -join ' | ')" }
+    if ($r.Code -ne 7 -or (& $handed $r) -notmatch "Binary=$([regex]::Escape($given)) HANDED=1 HINT=v4\.0\.0-rc\.2 SKIP=$") { Fail "the update of a release's file was not handed to its release's installer: $($r.Lines -join ' | ')" }
     if ($r.Lines -contains 'RUN') { Fail 'the file ran before the hand-over' }
     # A release older than this installer: it goes on itself
     $script:VERSION = '4.0.0'
@@ -2828,6 +2898,7 @@ Test-FreshInstallStartsManaged
 Test-FoldersAreLocked
 Test-FoldersOfAnotherAccountStopTheRun
 Test-ExtraRightsGoAndDataStays
+Test-UpdateOnASmallDisk
 Test-UnreliableBinaryIsReplacedNotRun
 Test-LinksAndFoldersAroundAreLookedAt
 Test-RefusedRightsEndTheWalk

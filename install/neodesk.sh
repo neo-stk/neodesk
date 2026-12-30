@@ -446,6 +446,9 @@ while [[ $# -gt 0 ]]; do
             echo "  SSL_DOMAIN=...          Host name for the self-signed certificate and the console's address"
             echo "  RUSTDESK_PATH=... / CONSOLE_PATH=... / BACKUP_DIR=...  Install folders"
             echo "                          (default /opt/neodesk, /opt/NeoDeskConsole, /opt/neodesk-backups)"
+            echo "  SKIP_ROOM_CHECK=1       Update also when the backup may not fit on the disk (sudo"
+            echo "                          SKIP_ROOM_CHECK=1 neodesk-setup --update); a backup that doesn't"
+            echo "                          fit stops the update"
             echo "  BACKUP_KEEP=5           How many of the installer's backups stay (0: all of them)"
             echo "  GO_API_PORT=21114 / CLIENT_API_PORT=21121  The server's own API port and the client API port"
             echo "  SIGNAL_RATE_LIMIT_PER_IP=20  Signal registrations per address and minute (0: no limit)"
@@ -5189,7 +5192,9 @@ note_server_version() {
 
 # install_staged_binary [SUFFIX]: puts STAGED_SERVER_BINARY in place of the
 # installed binary and keeps the old one as neodesk-server<SUFFIX>
-# (.prev unless given). The service must be stopped.
+# (.prev unless given). The service must be stopped. Both files are written
+# under other names first and take theirs once they are whole, so a full
+# disk leaves the installed binary, an earlier copy and nothing else.
 install_staged_binary() {
     local suffix="${1:-.prev}" bin
     bin=$(server_binary_path)
@@ -5198,15 +5203,156 @@ install_staged_binary() {
         ensure_service_user || return 1
         set_server_folder_permissions
     fi
-    if [ -f "$bin" ]; then
-        as_binary_owner cp -pT --remove-destination "$bin" "$bin$suffix"
-    fi
-    if ! put_service_file "$bin" 755 as_binary_owner < "$STAGED_SERVER_BINARY"; then
+    # shellcheck disable=SC2016
+    if ! as_binary_owner sh -c 'umask 077
+        whole() { chmod 755 "$1" && sync "$1" && [ "$(sha256sum < "$1")" = "$2  -" ]; }
+        old=""
+        new=$(mktemp "$1.XXXXXX") || exit 1
+        if cat > "$new" && whole "$new" "$3" && { [ ! -f "$1" ] || {
+                old=$(mktemp "$1.XXXXXX") && cat "$1" > "$old" && whole "$old" "$4" && mv -fT "$old" "$1$2"
+            }; } && mv -fT "$new" "$1"; then exit 0; fi
+        rm -f "$new" ${old:+"$old"}
+        exit 1' sh "$bin" "$suffix" "$(file_sum "$STAGED_SERVER_BINARY")" "$(file_sum "$bin")" < "$STAGED_SERVER_BINARY"; then
         print_error "Could not install $bin"
         return 1
     fi
     remember_binary "$(file_sum "$STAGED_SERVER_BINARY")"
     print_success "Installed $bin"
+}
+
+# put_binary_back FILE: FILE, a copy install_staged_binary kept, is the
+# installed binary again. It is renamed, which a full disk doesn't stop.
+put_binary_back() {
+    as_binary_owner mv -fT "$1" "$(server_binary_path)"
+}
+
+#===============================================================================
+# Room for an update
+#===============================================================================
+
+# What stays free beside the files an update writes: the first start with a
+# new binary changes the database, and the logs go on.
+UPDATE_RESERVE_MB=100
+
+# files_mb FILE...: what the files that are there take together, in MB.
+files_mb() {
+    local f size total=0
+    for f in "$@"; do
+        size=$(stat -Lc %s "$f" 2>/dev/null) || size=0
+        total=$((total + ${size:-0}))
+    done
+    echo $(((total + 1048575) / 1048576))
+}
+
+# disk_of FOLDER: the free MB of the disk FOLDER is or will be on, and the
+# disk's name. Nothing when df doesn't say.
+disk_of() {
+    local dir="$1"
+    while [ ! -d "$dir" ] && [ "$dir" != / ] && [ "$dir" != . ]; do dir=$(dirname "$dir"); done
+    df -Pm "$dir" 2>/dev/null | awk 'NR == 2 { print $4, $1 ":" $6 }'
+}
+
+# backup_mb: what a backup holds before it is packed, in MB: the database
+# and the console's uploads, chat files and attachments. A PostgreSQL
+# database whose size psql doesn't tell counts as 0.
+backup_mb() {
+    local url db="" dir folders=0 size
+    if [ "$(env_database_type "$CONSOLE_PATH/.env")" = sqlite ]; then
+        db=$(files_mb "$DB_PATH" "$DB_PATH-wal")
+    elif command -v psql &>/dev/null; then
+        url=$(env_database_url "$CONSOLE_PATH/.env")
+        db=$(PGCONNECT_TIMEOUT=3 with_postgres "$url" psql {} -tAc \
+            "SELECT (pg_database_size(current_database()) + 1048575) / 1048576" 2>/dev/null) || db=""
+    fi
+    [[ "$db" =~ ^[0-9]+$ ]] || db=0
+    for dir in uploads chat-files attachments; do
+        [ -d "$CONSOLE_PATH/data/$dir" ] || continue
+        size=$(du -sm "$CONSOLE_PATH/data/$dir" 2>/dev/null | awk '{ print $1 }')
+        folders=$((folders + ${size:-0}))
+    done
+    echo $((db + folders))
+}
+
+# enough_room FOLDER NEED FREE: says what is missing when the FREE MB in
+# FOLDER are less than the NEED and the reserve. Without FREE nobody knows.
+enough_room() {
+    local need=$(($2 + UPDATE_RESERVE_MB))
+    [ -n "$3" ] && [ "$need" -gt "$3" ] || return 0
+    print_error "Not enough room in $1: up to $need MB are needed there and $3 MB are free, so $((need - $3)) MB are missing"
+    return 1
+}
+
+# room_for_binary FILE: the server's folder has room for the binary FILE and
+# the copy of the installed one.
+room_for_binary() {
+    local free _
+    read -r free _ < <(disk_of "$RUSTDESK_PATH") || true
+    enough_room "$RUSTDESK_PATH" "$(files_mb "$1" "$(server_binary_path)")" "${free:-}"
+}
+
+# room_for_update FILE [MIN]: there is room for an update to the binary FILE
+# with the backup before it, by the full size of what the backup holds: it
+# may not pack well. With MIN the server's own updater puts the binary in,
+# which wants that much free. Asked before anything is written or stopped.
+#
+# The backup takes its size twice in the server's folder (a copy of the
+# database and the archive), and when these are gone twice in the backup
+# folder (that archive and the one around it). On one disk these two follow
+# each other, so they count once; the binaries come on top. The server's
+# updater downloads into the console's folder and makes a backup there too,
+# with the running binary, while the first one is already packed.
+#
+# Most databases pack to a fraction, and a backup that doesn't fit stops the
+# update too: SKIP_ROOM_CHECK=1 leaves the backup out of the count. The
+# binaries and the reserve always count.
+room_for_update() {
+    local backup=0
+    skips_room_check || backup=$(backup_mb)
+    update_fits "$1" "${2:-}" "$backup" && return 0
+    print_info "Nothing was changed. Free some space there and start the update again."
+    if [ "$backup" != 0 ] && update_fits "$1" "${2:-}" 0 >/dev/null 2>&1; then
+        print_info "Most databases need much less. To try it anyway, start the update again with SKIP_ROOM_CHECK=1:"
+        print_info "  sudo SKIP_ROOM_CHECK=1 $(basename "$MANAGER_COMMAND") --update"
+    fi
+    return 1
+}
+
+# skips_room_check: SKIP_ROOM_CHECK=1 is in the environment.
+skips_room_check() {
+    [ "${SKIP_ROOM_CHECK:-}" = 1 ]
+}
+
+# update_fits FILE MIN BACKUP: room_for_update with BACKUP MB in the backup.
+update_fits() {
+    local binaries backup="$3" need disk free other other_free name ok=true min="$2"
+    local -a shared=("$RUSTDESK_PATH")
+    binaries=$(files_mb "$1" "$(server_binary_path)")
+    need=$((binaries + 2 * backup))
+    read -r free disk < <(disk_of "$RUSTDESK_PATH") || true
+    for name in "$BACKUP_DIR" ${min:+"$CONSOLE_PATH"}; do
+        read -r other_free other < <(disk_of "$name") || true
+        if [ "${other:-}" = "${disk:-}" ]; then
+            shared+=("$name")
+            [ "$name" = "$BACKUP_DIR" ] || need=$((need + binaries + backup))
+        elif [ "$name" = "$BACKUP_DIR" ]; then
+            [ "$backup" = 0 ] || enough_room "$name" $((2 * backup)) "${other_free:-}" || ok=false
+        else
+            enough_room "$name" $((binaries + 2 * backup > min ? binaries + 2 * backup : min)) "${other_free:-}" || ok=false
+        fi
+    done
+    [ "$need" -ge $((${min:-0} + backup)) ] || need=$((min + backup))
+    name=$(printf '%s, ' "${shared[@]}")
+    enough_room "${name%, }" "$need" "${free:-}" || ok=false
+    [ "$ok" = true ]
+}
+
+# updater_min_mb: the free space neodesk-server update asks for, in MB of
+# 1048576 bytes (UPDATE_MIN_FREE_MB counts in 1000000).
+updater_min_mb() {
+    local min
+    min="${UPDATE_MIN_FREE_MB:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_MIN_FREE_MB)}"
+    [[ "$min" =~ ^[0-9]{1,9}$ ]] && [ "$min" != 0 ] || min=512
+    echo $((min * 1000000 / 1048576 + 1))
 }
 
 # remember_binary SUM: SUM is a line of KNOWN_BINARIES from now on. The VM
@@ -5288,12 +5434,18 @@ compare_installed_binary() {
 }
 
 install_binaries() {
+    local ran=false
     print_step "Installing neodesk-server..."
-    obtain_server_binary || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
+    { obtain_server_binary && room_for_binary "$STAGED_SERVER_BINARY"; } || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
     if systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
+        ran=true
         graceful_stop_services
     fi
-    install_staged_binary || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    if ! install_staged_binary; then
+        rm -rf "$STAGED_SERVER_DIR"
+        [ "$ran" = false ] || systemctl start "$SERVER_SERVICE" || true
+        return 1
+    fi
     rm -rf "$STAGED_SERVER_DIR"
 }
 
@@ -6410,6 +6562,7 @@ update_go_install() {
         fi
         obtain_server_binary || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
         if [ "$(file_sum "$STAGED_SERVER_BINARY")" != "$before" ]; then
+            room_for_update "$STAGED_SERVER_BINARY" || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
             print_info "Creating backup before update..."
             # Another file than the release's isn't run: the release makes the backup
             if [ "$compared" = 1 ]; then backup_with_staged_binary; else do_backup_silent; fi || {
@@ -6444,6 +6597,8 @@ update_go_install() {
         case "$check_out" in
             *"Already up to date"*) ;;
             *)
+                # How large the new binary is shows with its download
+                room_for_update "$bin" "$(updater_min_mb)" || return 1
                 print_info "Creating backup before update..."
                 do_backup_silent || { say_not_updated 0; return 1; }
                 local -a update_args
@@ -6480,7 +6635,7 @@ update_go_install() {
         if [ "$before" != "$after" ] && [ "$compared" != 1 ] && [ -f "$bin.prev" ]; then
             print_error "The new binary did not come up; putting the previous one back"
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
-            as_binary_owner cp -aT --remove-destination "$bin.prev" "$bin"
+            put_binary_back "$bin.prev"
             # systemd stops restarting a unit that failed too often in a
             # row (StartLimitBurst), as the new binary may have
             systemctl reset-failed "$SERVER_SERVICE" 2>/dev/null || true
@@ -7183,13 +7338,17 @@ repair_binaries() {
         print_error "Could not get a server binary"
         return 1
     fi
+    if ! room_for_binary "$STAGED_SERVER_BINARY"; then
+        rm -rf "$STAGED_SERVER_DIR"
+        return 1
+    fi
     if ! backup_with_staged_binary && ! confirm "The backup failed. Go on without one?"; then
         rm -rf "$STAGED_SERVER_DIR"
         print_error "No backup, so the server binary stays as it was"
         return 1
     fi
     graceful_stop_services
-    install_staged_binary "${1:-.prev}" || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    install_staged_binary "${1:-.prev}" || { rm -rf "$STAGED_SERVER_DIR"; systemctl start "$SERVER_SERVICE" || true; return 1; }
     rm -rf "$STAGED_SERVER_DIR"
     if ! start_services_with_verification; then
         print_error "neodesk-server failed to start after the binary repair"
@@ -7644,14 +7803,14 @@ server_backup() {
     return "$rc"
 }
 
-# room_for_server_backup: the server's folder has room for the copy of the
-# database the server's backup writes there first; says what is missing
-# when it has not. The size of a PostgreSQL database isn't known here.
+# room_for_server_backup: the server's folder has room for what the server's
+# backup writes there, a copy of the database and the archive at the same
+# time; says what is missing when it has not. SKIP_ROOM_CHECK=1 lets it try.
 room_for_server_backup() {
-    local need free
-    [ "$(env_database_type "$CONSOLE_PATH/.env")" = sqlite ] || return 0
-    need=$(($(stat -Lc %s "$DB_PATH" 2>/dev/null || echo 0) / 1048576))
-    free=$(df -Pm "$RUSTDESK_PATH" 2>/dev/null | awk 'NR == 2 { print $4 }')
+    local need free _
+    ! skips_room_check || return 0
+    need=$((2 * $(backup_mb)))
+    read -r free _ < <(disk_of "$RUSTDESK_PATH") || true
     [ "$need" -gt "${free:-$need}" ] || return 0
     print_warning "The server's own backup needs up to $need MB in $RUSTDESK_PATH and $free MB are free: $((need - free)) MB are missing"
     return 1
@@ -8015,9 +8174,12 @@ do_rebuild_go_server() {
     local installed_binary="$RUSTDESK_PATH/neodesk-server"
     local ts
     ts=$(date +%Y%m%d_%H%M%S)
+    if ! room_for_binary "$new_binary"; then
+        press_enter
+        return
+    fi
     if [ -f "$installed_binary" ]; then
-        as_binary_owner cp -T --remove-destination "$installed_binary" "${installed_binary}.backup.${ts}"
-        print_info "Backup: ${installed_binary}.backup.${ts}"
+        print_info "It stays as ${installed_binary}.backup.${ts}"
     else
         print_info "No existing binary to backup"
     fi
@@ -8028,8 +8190,12 @@ do_rebuild_go_server() {
 
     # Step 4: Replace binary
     print_step "[4/5] Deploying new binary..."
-    put_service_file "$installed_binary" 755 as_binary_owner < "$new_binary"
-    remember_binary "$(file_sum "$new_binary")"
+    local STAGED_SERVER_BINARY="$new_binary"
+    if ! install_staged_binary ".backup.${ts}"; then
+        systemctl start "$SERVER_SERVICE" || true
+        press_enter
+        return
+    fi
     local size
     size=$(du -h "$installed_binary" | cut -f1)
     print_success "Deployed: $installed_binary ($size)"
@@ -8049,7 +8215,7 @@ do_rebuild_go_server() {
         echo ""
         echo -e "${YELLOW}Rolling back to previous binary...${NC}"
         if [ -f "${installed_binary}.backup.${ts}" ]; then
-            as_binary_owner cp -pT --remove-destination "${installed_binary}.backup.${ts}" "$installed_binary"
+            put_binary_back "${installed_binary}.backup.${ts}"
             systemctl start neodesk-server 2>/dev/null || true
             sleep 2
             if systemctl is-active --quiet neodesk-server 2>/dev/null; then
@@ -9983,9 +10149,16 @@ do_node_install() {
         rm -rf "$STAGED_SERVER_DIR"
         return 1
     fi
+    local ran=false
+    room_for_binary "$STAGED_SERVER_BINARY" || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    ! systemctl is-active --quiet "$NODE_SERVICE" 2>/dev/null || ran=true
     systemctl stop "$NODE_SERVICE" 2>/dev/null || true
     install -d -m 0755 -o root -g root "$NODE_INSTALL_DIR"
-    install_staged_binary || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    if ! install_staged_binary; then
+        rm -rf "$STAGED_SERVER_DIR"
+        [ "$ran" = false ] || systemctl start "$NODE_SERVICE" || true
+        return 1
+    fi
     rm -rf "$STAGED_SERVER_DIR"
 
     install -d -m 0700 -o root -g root "$NODE_ENV_DIR"

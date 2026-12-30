@@ -333,23 +333,30 @@ func TestInstallSwapFailures(t *testing.T) {
 		mutate func(o *fileOps)
 		backup error
 		want   string
+		// earlier: there is a .prev already, and it stays
+		earlier bool
 	}{
 		{name: "data backup fails", backup: boom, want: "back up the data: boom"},
 		{name: "copy into the folder fails", mutate: func(o *fileOps) {
 			o.copy = func(string, string, string) error { return boom }
 		}, want: "copy the new binary"},
-		{name: "keeping .prev fails", mutate: func(o *fileOps) {
+		{name: "keeping .prev fails", earlier: true, mutate: func(o *fileOps) {
 			o.link = func(string, string) error { return boom }
 			real := o.copy
 			o.copy = func(src, dst, s string) error {
-				if strings.HasSuffix(dst, ".prev") {
+				if strings.Contains(dst, ".old.") {
 					return boom
 				}
 				return real(src, dst, s)
 			}
 		}, want: "keep the running binary"},
 		{name: "final rename fails", mutate: func(o *fileOps) {
-			o.rename = func(old, new string) error { return boom }
+			o.rename = func(old, new string) error {
+				if strings.Contains(old, ".new.") {
+					return boom
+				}
+				return os.Rename(old, new)
+			}
 		}, want: "put the new binary in place"},
 		{name: "windows: moving the binary aside fails", aside: true, mutate: func(o *fileOps) {
 			o.rename = func(old, new string) error { return boom }
@@ -377,9 +384,20 @@ func TestInstallSwapFailures(t *testing.T) {
 				tc.mutate(&ops)
 			}
 			in.svc.ops = ops
+			if tc.earlier {
+				if err := os.WriteFile(in.binary+".prev", []byte("earlier"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
 			_, err := in.svc.Install(context.Background(), InstallOptions{SHA: newCommit, Backup: true})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error %v, want %q", err, tc.want)
+			}
+			if tc.earlier {
+				if prev, err := os.ReadFile(in.binary + ".prev"); err != nil || string(prev) != "earlier" {
+					t.Errorf("the earlier .prev is gone: %q (%v)", prev, err)
+				}
+				_ = os.Remove(in.binary + ".prev")
 			}
 			in.assertUntouched()
 			if tc.backup != nil {

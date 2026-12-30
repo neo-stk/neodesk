@@ -148,7 +148,8 @@
     CONSOLE_PATH, BACKUP_DIR, GO_API_PORT, CLIENT_API_PORT,
     STORE_ADMIN_CREDENTIALS and NEODESK_RUN_AS_ROOT. RUSTDESK_PATH and
     CONSOLE_PATH are the folders of a first install; an install that is
-    there keeps its own.
+    there keeps its own. SKIP_ROOM_CHECK=1 updates also when the backup
+    may not fit on the disk; one that doesn't fit stops the update.
 
 .EXAMPLE
     .\neodesk.ps1
@@ -2938,8 +2939,102 @@ function Write-ServerVersionNote {
     Print-Info "Installing NeoDesk $version (this installer is the one of $($script:VERSION))"
 }
 
+# What stays free beside the files an update writes: the first start with a
+# new binary changes the database, and the logs go on.
+$script:UPDATE_RESERVE_MB = 100
+
+# The size of the files and folders that are there, together, in MB.
+function Get-SizeMB([string[]]$Path) {
+    $total = 0
+    foreach ($item in $Path) {
+        if (Test-Path -LiteralPath $item) { $total += (Get-ChildItem -LiteralPath $item -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum }
+    }
+    return [long][math]::Ceiling($total / 1MB)
+}
+
+# The drive a folder is on and its free MB; $null when it doesn't say.
+function Get-DriveRoom([string]$Path) {
+    try {
+        $drive = New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($Path)))
+        return @{ Name = $drive.Name; Free = [long][math]::Floor($drive.AvailableFreeSpace / 1MB) }
+    } catch { return $null }
+}
+
+# True when the update to the staged binary (or one as large as the
+# installed one) fits, and with -Backup the backup before it: by the full
+# size of what the backup holds, as it may not pack well. Says what is
+# missing. Asked before anything is written or stopped.
+#
+# The backup takes its size twice in the backup folder: a copy of the
+# database and the archive, then that archive and the zip around it. The
+# server's own updater (-Updater) keeps a backup in the console's folder too.
+# The size of a PostgreSQL database isn't known here.
+#
+# Most databases pack to a fraction, and a backup that doesn't fit stops the
+# update too: SKIP_ROOM_CHECK=1 in the environment leaves the backup out of
+# the count. The binaries and the reserve always count.
+function Test-UpdateRoom([switch]$Backup, [switch]$Updater) {
+    $content = 0
+    if ($Backup -and $env:SKIP_ROOM_CHECK -ne '1') {
+        $data = Join-Path $script:CONSOLE_PATH "data"
+        $content = Get-SizeMB @("$($script:DB_PATH)", "$($script:DB_PATH)-wal", (Join-Path $data "uploads"), (Join-Path $data "chat-files"), (Join-Path $data "attachments"))
+    }
+    $missing = @(Get-MissingRoom -Content $content -Updater:$Updater)
+    if (-not $missing) { return $true }
+    foreach ($line in $missing) { Print-Error $line }
+    Print-Info "Nothing was changed. Free some space there and start again."
+    if ($content -gt 0 -and -not (Get-MissingRoom -Content 0 -Updater:$Updater)) {
+        Print-Info "Most databases need much less. To try it anyway, start the update again with SKIP_ROOM_CHECK=1:"
+        Print-Info "  `$env:SKIP_ROOM_CHECK = '1'; $(Get-ManagerCommand '-Update')"
+    }
+    return $false
+}
+
+# A line for each drive without room for the binaries and a backup of
+# Content MB.
+function Get-MissingRoom([long]$Content, [switch]$Updater) {
+    $target = Get-ServerBinaryPath
+    $new = if ($script:STAGED_SERVER_BINARY -and (Test-Path $script:STAGED_SERVER_BINARY)) { $script:STAGED_SERVER_BINARY } else { $target }
+    $program = Get-SizeMB $new
+    $needs = @(@($script:RUSTDESK_PATH, ($program + (Get-SizeMB $target))), @($script:BACKUP_DIR, (2 * $Content)))
+    if ($Updater) { $needs += , @($script:CONSOLE_PATH, ([math]::Max(2 * $program + 2 * $Content, 489))) }
+    $drives = @{}
+    foreach ($need in $needs) {
+        $room = Get-DriveRoom $need[0]
+        if (-not $room -or $need[1] -eq 0) { continue }
+        if (-not $drives[$room.Name]) { $drives[$room.Name] = @{ Free = $room.Free; Need = $script:UPDATE_RESERVE_MB; Folders = @() } }
+        $drives[$room.Name].Need += $need[1]
+        $drives[$room.Name].Folders += $need[0]
+    }
+    foreach ($name in $drives.Keys) {
+        $drive = $drives[$name]
+        if ($drive.Need -le $drive.Free) { continue }
+        "Not enough room on $name ($($drive.Folders -join ', ')): up to $($drive.Need) MB are needed there and $($drive.Free) MB are free, so $($drive.Need - $drive.Free) MB are missing"
+    }
+}
+
+# A whole copy of a file, or none: what a full disk cut off is removed.
+function Copy-WholeFile([string]$Path, [string]$Destination) {
+    try {
+        Copy-Item -Path $Path -Destination $Destination -Force -ErrorAction Stop
+        if ((Get-FileHash $Path -Algorithm SHA256).Hash -ne (Get-FileHash $Destination -Algorithm SHA256).Hash) { throw "the copy of $Path is not whole" }
+    } catch {
+        Remove-Item -Path $Destination -Force -ErrorAction SilentlyContinue
+        throw
+    }
+}
+
+# Renames a file to a name that may be taken.
+function Move-OverFile([string]$Path, [string]$Destination) {
+    if (Test-Path $Destination) { [System.IO.File]::Replace($Path, $Destination, [NullString]::Value) }
+    else { [System.IO.File]::Move($Path, $Destination) }
+}
+
 # Puts the staged binary in place of the installed one and keeps the old
-# one as neodesk-server.exe<Suffix>. The service must be stopped. A binary
+# one as neodesk-server.exe<Suffix>. Both files are written under other
+# names first and take theirs once they are whole, so a full disk leaves the
+# installed binary, an earlier copy and nothing else. The service must be
+# stopped. A binary
 # that others could change is not kept as one to go back to: it and the
 # other programs in the folder are renamed (Set-ProgramsAside), and the new
 # one is a new file.
@@ -2955,18 +3050,21 @@ function Install-StagedBinary {
                 if (-not (Protect-Folder -Path $path -ServiceAccount)) { return $false }
             }
             Set-ProgramsAside
-            Copy-Item -Path $script:STAGED_SERVER_BINARY -Destination "$target.new" -Force -ErrorAction Stop
+            Copy-WholeFile -Path $script:STAGED_SERVER_BINARY -Destination "$target.new"
             Set-ProgramsAside -Installed
             Rename-FolderEntry -Path "$target.new" -To $target
             $folder = (Resolve-InstallFolder $script:RUSTDESK_PATH).Path
             Set-UncheckedFolders @(Get-UncheckedFolders | Where-Object { $_ -ne $folder })
         } else {
+            Copy-WholeFile -Path $script:STAGED_SERVER_BINARY -Destination "$target.new"
             if (Test-Path $target) {
-                Copy-Item -Path $target -Destination "$target$Suffix" -Force -ErrorAction Stop
+                Copy-WholeFile -Path $target -Destination "$target$Suffix.new"
+                Move-OverFile -Path "$target$Suffix.new" -Destination "$target$Suffix"
             }
-            Copy-Item -Path $script:STAGED_SERVER_BINARY -Destination $target -Force -ErrorAction Stop
+            Move-OverFile -Path "$target.new" -Destination $target
         }
     } catch {
+        Remove-Item -Path "$target.new", "$target$Suffix.new" -Force -ErrorAction SilentlyContinue
         Print-Error "Could not install ${target}: $_"
         return $false
     }
@@ -2976,10 +3074,11 @@ function Install-StagedBinary {
 
 function Install-Binaries {
     Print-Step "Installing neodesk-server..."
-    $ok = Get-StagedServerBinary
+    $ok = (Get-StagedServerBinary) -and (Test-UpdateRoom)
     if ($ok) {
         Stop-AllServices
         $ok = Install-StagedBinary
+        if (-not $ok -and (Get-ServerSupervisor) -and (Test-Path (Get-ServerBinaryPath))) { Start-ServerService }
     }
     Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
     return $ok
@@ -3295,6 +3394,11 @@ function Update-GoInstall {
         Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
         return $false
     }
+    $byInstaller = $script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe) -or (Test-BinaryHurriesNewProgram -Path $serverExe)
+    if (-not (Test-UpdateRoom -Backup -Updater:(-not $byInstaller))) {
+        if ($script:STAGED_SERVER_DIR) { Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue }
+        return $false
+    }
     Print-Info "Creating backup before update..."
     if ((Do-BackupSilent) -eq $false) {
         if ($script:STAGED_SERVER_DIR) { Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue }
@@ -3310,7 +3414,7 @@ function Update-GoInstall {
     # signature: this installer downloads the release itself and says what
     # it checked. It does so too, with the signature checked by the installed
     # binary, for one whose updater stops a slow first start
-    if ($script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe) -or (Test-BinaryHurriesNewProgram -Path $serverExe)) {
+    if ($byInstaller) {
         if (-not (Get-StagedServerBinary)) {
             Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
             return $false
@@ -3354,7 +3458,7 @@ function Update-GoInstall {
         if ($before -ne $after -and (Test-Path "$serverExe.prev")) {
             Print-Error "The new binary did not come up; putting the previous one back"
             Stop-ServerService
-            Copy-Item -Path "$serverExe.prev" -Destination $serverExe -Force
+            Move-OverFile -Path "$serverExe.prev" -Destination $serverExe
             if ((Get-ServerSupervisor) -eq "service" -and -not (Test-BinaryRunsAsService)) {
                 # A release from before the service cannot answer the
                 # service manager, which ends it after 30 seconds
@@ -3749,6 +3853,10 @@ function Repair-Binaries {
     if (-not (Get-StagedServerBinary)) {
         Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
         Print-Error "Could not get a server binary"
+        return
+    }
+    if (-not (Test-UpdateRoom)) {
+        Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
         return
     }
     Stop-ServerService
@@ -6358,7 +6466,7 @@ function Do-RebuildGoServer {
             # Stop again
             Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
-            Copy-Item -Path $backupPath -Destination $installedBinary -Force
+            Move-OverFile -Path $backupPath -Destination $installedBinary
             Start-Services
             Start-Sleep -Seconds 3
             $rollbackProcess = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
@@ -7547,7 +7655,12 @@ function Do-RelayNode {
     if (-not (Get-StagedServerBinary)) { return $false }
     $ok = [bool](Select-String -Path $script:STAGED_SERVER_BINARY -Pattern 'NODE_JOIN' -SimpleMatch -Quiet)
     if (-not $ok) { Print-Error "This neodesk-server has no relay node mode yet ($($script:STAGED_SERVER_VERSION))" }
-    if ($ok) { Stop-Service -Name $script:SERVER_SERVICE -Force -ErrorAction SilentlyContinue; $ok = Install-StagedBinary }
+    if ($ok) { $ok = Test-UpdateRoom }
+    if ($ok) {
+        Stop-Service -Name $script:SERVER_SERVICE -Force -ErrorAction SilentlyContinue
+        $ok = Install-StagedBinary
+        if (-not $ok -and $enrolled) { Start-Service -Name $script:SERVER_SERVICE -ErrorAction SilentlyContinue }
+    }
     Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
     if (-not $ok) { return $false }
     New-Item -ItemType Directory -Path $data -Force | Out-Null
