@@ -298,6 +298,7 @@ export class ViewerSession {
 	endInfo = $state.raw<EndInfo | null>(null);
 	endedBy = $state<'' | 'user' | 'cancel'>('');
 	everStreamed = $state(false);
+	openFilesOnConnect = false;
 	connectedAt = $state<number | null>(null);
 	lastError = $state('');
 	/** The client confirmed end-to-end encryption with the device (RustDesk only) */
@@ -483,7 +484,6 @@ export class Viewer {
 	readonly remoteTarget: boolean;
 	readonly userId: string | number | null;
 	private onleave: () => void;
-	private openFilesOnConnect = false;
 	/** Devices the viewer signed in by itself since the page opened: a reconnect does not again */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing renders from it
 	private autoSignedIn = new Set<string>();
@@ -576,11 +576,12 @@ export class Viewer {
 			s.view = 'streaming';
 			s.everStreamed = true;
 			s.connectedAt ??= Date.now();
-			if (this.openFilesOnConnect && this.isActive(s)) {
-				this.openFilesOnConnect = false;
-				this.openSheet('files');
+			if (s.openFilesOnConnect) {
+				s.openFilesOnConnect = false;
+				if (this.isActive(s)) this.openSheet('files');
 			}
 		} else if (state === 'closed' || state === 'error') {
+			s.openFilesOnConnect = false;
 			s.view = 'ended';
 		} else {
 			s.view = 'connecting';
@@ -604,13 +605,13 @@ export class Viewer {
 		if (existing) {
 			this.switchTo(deviceId);
 			if (opts.filesOnConnect) {
-				if (existing.view !== 'streaming') this.openFilesOnConnect = true;
+				if (existing.view !== 'streaming') existing.openFilesOnConnect = true;
 				else if (this.sheet !== 'files') void tick().then(() => this.openSheet('files'));
 			}
 			return;
 		}
-		if (opts.filesOnConnect) this.openFilesOnConnect = true;
 		const s = new ViewerSession(deviceId, name, platform, loadPrefs(this.userId));
+		s.openFilesOnConnect = !!opts.filesOnConnect;
 		s.display = loadDisplayPrefs(this.userId, deviceId);
 		if (opts.kind === 'terminal' && this.transport === 'rd') {
 			s.kind = 'terminal';
@@ -896,6 +897,7 @@ export class Viewer {
 		s.touch = null;
 		this.closeDisplayWindows(s);
 		const index = this.sessions.indexOf(s);
+		s.openFilesOnConnect = false;
 		this.sessions = this.sessions.filter((x) => x !== s);
 		if (this.activeId === deviceId) {
 			this.activeId = null;
@@ -1223,9 +1225,9 @@ export class Viewer {
 				c.video.onAutoplayBlocked = () => {
 					if (this.isActive(s)) s.autoplayBlocked = true;
 				};
-			if (this.openFilesOnConnect && this.isActive(s)) {
-				this.openFilesOnConnect = false;
-				void tick().then(() => this.openSheet('files'));
+			if (s.openFilesOnConnect) {
+				s.openFilesOnConnect = false;
+				if (this.isActive(s)) void tick().then(() => this.openSheet('files'));
 			}
 			void this.refreshSignin(s);
 		});
@@ -1623,6 +1625,7 @@ export class Viewer {
 	private finishEnd(s: ViewerSession): void {
 		if (s.closed) return;
 		this.endUnusedRecording(s);
+		s.openFilesOnConnect = false;
 		if (s.endTimer) {
 			clearTimeout(s.endTimer);
 			s.endTimer = null;

@@ -63,9 +63,10 @@ vi.mock('../../../src/lib/remote/recording/provider.ts', () => ({
 }));
 
 const touchHook = vi.hoisted(() => ({ ctor: null as (new (...args: unknown[]) => unknown) | null }));
+const fileSheetHook = vi.hoisted(() => ({ sheet: null as Record<string, unknown> | null }));
 vi.mock('../../../src/lib/remote/viewer-client.ts', () => ({
 	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => new FakeClient(canvas, opts),
-	fileSheet: () => null,
+	fileSheet: () => fileSheetHook.sheet,
 	touchInput: () => touchHook.ctor,
 	videoDecodingSupported: () => true
 }));
@@ -707,6 +708,65 @@ describe('touch input across reconnects', () => {
 			if (prevMaxTouch) Object.defineProperty(navigator, 'maxTouchPoints', prevMaxTouch);
 			else Reflect.deleteProperty(navigator, 'maxTouchPoints');
 			Object.defineProperty(window, 'innerWidth', { value: prevWidth, configurable: true });
+		}
+	});
+});
+
+describe('opening files on connect', () => {
+	test('closing a connecting session opened with filesOnConnect does not open files on the next session', async () => {
+		const sheet = { open: vi.fn(), close: vi.fn(), isOpen: () => false, _session: null };
+		fileSheetHook.sheet = sheet;
+		try {
+			const v = new Viewer({ data: data(), onleave: vi.fn() });
+			v.open('900100012', 'first', 'Ubuntu 24.04', { filesOnConnect: true });
+			const first = v.sessions[0]!;
+			v.attach(first, document.createElement('canvas'));
+			v.close('900100012', { suppressLeave: true });
+
+			v.open('900100099', 'second', 'Ubuntu 24.04');
+			const second = v.sessions[0]!;
+			v.attach(second, document.createElement('canvas'));
+			const secondClient = FakeClient.made.at(-1)!;
+			(secondClient as unknown as { fileTransfer: object }).fileTransfer = {};
+			secondClient.emit('session_start');
+			await vi.runAllTimersAsync();
+
+			expect(sheet.open).not.toHaveBeenCalled();
+			expect(v.sheet).toBeNull();
+		} finally {
+			fileSheetHook.sheet = null;
+		}
+	});
+
+	test('filesOnConnect stays bound to its own session across concurrent opens and failures', async () => {
+		const sheet = { open: vi.fn(), close: vi.fn(), isOpen: () => false, _session: null };
+		fileSheetHook.sheet = sheet;
+		try {
+			const v = new Viewer({ data: data(), onleave: vi.fn() });
+			v.open('900100012', 'first', 'Ubuntu 24.04', { filesOnConnect: true });
+			const first = v.sessions[0]!;
+			v.attach(first, document.createElement('canvas'));
+			const firstClient = FakeClient.made.at(-1)!;
+			(firstClient as unknown as { fileTransfer: object }).fileTransfer = {};
+
+			// Opening another session without filesOnConnect neither opens files for it nor clears first's flag
+			v.open('900100099', 'second', 'Ubuntu 24.04');
+			const second = v.sessions[1]!;
+			v.attach(second, document.createElement('canvas'));
+			const secondClient = FakeClient.made.at(-1)!;
+			(secondClient as unknown as { fileTransfer: object }).fileTransfer = {};
+
+			secondClient.emit('session_start');
+			await vi.runAllTimersAsync();
+			expect(sheet.open).not.toHaveBeenCalled();
+
+			// Switching back to first while it connects still opens its file sheet on connect
+			v.switchTo('900100012');
+			firstClient.emit('session_start');
+			await vi.runAllTimersAsync();
+			expect(sheet.open).toHaveBeenCalledOnce();
+		} finally {
+			fileSheetHook.sheet = null;
 		}
 	});
 });
