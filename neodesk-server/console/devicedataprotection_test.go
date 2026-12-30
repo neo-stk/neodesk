@@ -98,6 +98,31 @@ func TestDataProtectionOnTheComputersPorts(t *testing.T) {
 		})
 	}
 
+	// Which types of rule the computer applies, and the page's read of it
+	const report = policies + "/report"
+	for name, base := range map[string]string{"the API port": front.URL, "the client API port": clientAPI.URL} {
+		for _, c := range []struct {
+			token, body string
+			status      int
+		}{
+			{chatDeviceToken, `{"types":[{"policy_type":"file","supported":true,"reason":""},{"policy_type":"usb","supported":false,"reason":"not yet"}]}`, 200},
+			{chatDeviceToken, `{"types":[],"device_id":"` + otherDevice + `"}`, 403},
+			{chatDeviceToken, `{"types":[{"policy_type":"usb"}]}`, 400},
+			{"no-such-token-0000000001", `{"types":[]}`, 401},
+		} {
+			if status, answer := asComputer(t, base, c.token, "POST", report, c.body); status != c.status {
+				t.Errorf("%s, a report %s: %d %s, want %d", name, c.body, status, answer, c.status)
+			}
+		}
+	}
+	read := w.agent().signIn("admin").do(http.MethodGet, "/api/dataguard/reports", "")
+	for _, part := range []string{`{"devices":[{"device_id":"` + chatDevice + `",`, `{"policy_type":"file","supported":true,"reason":"","since":"2`,
+		`{"policy_type":"usb","supported":false,"reason":"not yet","since":"2`, `],"updated_at":"2`} {
+		if read.status != http.StatusOK || !strings.Contains(read.body, part) {
+			t.Errorf("the reports: %d %s, want %s", read.status, read.body, part)
+		}
+	}
+
 	// While the console is away, the API port says to ask again
 	apiSrv.SetDeviceChat(nil)
 	if status, answer := asComputer(t, front.URL, chatDeviceToken, "GET", policies, ""); status != http.StatusServiceUnavailable {

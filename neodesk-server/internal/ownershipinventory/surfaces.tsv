@@ -360,6 +360,7 @@ console-http	GET /api/dataguard/dlp-policies	console/routes/dataguard/routes.go	
 console-http	GET /api/dataguard/events	console/routes/dataguard/routes.go	tenant-resource
 console-http	GET /api/dataguard/policies	console/routes/dataguard/routes.go	tenant-resource
 console-http	GET /api/dataguard/policies/{id}	console/routes/dataguard/routes.go	tenant-resource
+console-http	GET /api/dataguard/reports	console/routes/dataguard/reports.go	tenant-resource
 console-http	GET /api/dataguard/stats	console/routes/dataguard/routes.go	tenant-resource
 console-http	GET /api/desktop/layout	console/routes/desktop/routes.go	tenant-resource
 console-http	GET /api/desktop/wallpapers	console/routes/desktop/routes.go	tenant-resource
@@ -1047,6 +1048,7 @@ console-http	POST /api/nd/api/panel/scaling/rules	console/routes/scaling/routes.
 console-http	POST /api/nd/attestation	console/routes/policies/routes.go	tenant-resource
 console-http	POST /api/nd/attestation-challenge	console/routes/policies/routes.go	tenant-resource
 console-http	POST /api/nd/dlp-events	console/routes/dataguard/routes.go	history
+console-http	POST /api/nd/dlp-policies/report	console/routes/dataguard/reports.go	tenant-resource
 console-http	POST /api/nd/enroll	console/routes/phase45/routes.go	tenant-resource
 console-http	POST /api/nd/file-transfer	console/routes/filetransfer/routes.go	tenant-file
 console-http	POST /api/nd/fleet/software	console/routes/fleet/routes.go	tenant-resource
@@ -1461,6 +1463,7 @@ direct-http	GET /api/device-password-policies	api/device_passwords	device
 direct-http	GET /api/devices	api/strategy_assign_handlers	device
 direct-http	GET /api/devices/register/status	api/branding_handlers	device
 direct-http	GET /api/devices/{id}/resources	api/resource_control	device
+direct-http	GET /api/dlp-reports	api/dlp_report	device
 direct-http	GET /api/enrollment/history	api/branding_handlers	history
 direct-http	GET /api/enrollment/mode	api/token_handlers	credential
 direct-http	GET /api/enrollment/pending	api/branding_handlers	credential
@@ -1621,6 +1624,7 @@ direct-http	POST /api/devices/self/access-policy	api/branding_handlers	device
 direct-http	POST /api/devices/self/help-request	api/help_handlers	device
 direct-http	POST /api/devices/self/totp	api/device_totp_handlers	device
 direct-http	POST /api/devices/{guid}/assign	api/strategy_assign_handlers	device
+direct-http	POST /api/devices/{id}/dlp-report	api/dlp_report	device
 direct-http	POST /api/devices/{id}/resources/events	api/resource_control	device
 direct-http	POST /api/devices/{id}/resources/report	api/resource_control	device
 direct-http	POST /api/devices/{id}/resources/{kind}	api/resource_control	device

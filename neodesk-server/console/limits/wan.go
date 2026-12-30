@@ -95,6 +95,7 @@ var wanMethods = map[string][]string{
 	"/api/nd/attestation":            {"POST"},
 	"/api/nd/attestation-challenge":  {"GET", "POST"},
 	"/api/nd/dlp-policies":           {"GET"},
+	"/api/nd/dlp-policies/report":    {"POST"},
 	"/api/nd/dlp-events":             {"POST"},
 	// The recordings the apps make, in parts (wanRecordUpload)
 	"/api/record": {"POST"},
@@ -224,6 +225,8 @@ var wanBodyLimits = map[string]int64{
 	// the chip's key, the device's key, a nonce and a signature
 	"/api/nd/attestation":           4096,
 	"/api/nd/attestation-challenge": 4096,
+	// an entry with a reason of up to 200 characters per Data protection rule
+	"/api/nd/dlp-policies/report": 16384,
 	// one event with its details, an object
 	"/api/nd/dlp-events": 16384,
 	wanRecordUpload:      wanRecordUploadLimit,

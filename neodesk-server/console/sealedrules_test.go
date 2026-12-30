@@ -60,8 +60,8 @@ func (w *sealedWorld) openAnswer(rec *httptest.ResponseRecorder) (int, string) {
 // TestDataProtectionRulesAreSignedAndSealed: the Data protection rules go to a
 // computer as its resource rules do (#1464), on every port the apps use:
 // signed with the server's key when the read has a nonce, and sealed on the
-// app's channel and on the background service's. The events go sealed on both,
-// like the resource rules' report.
+// app's channel and on the background service's. The report on them and the
+// events go sealed on both, like the resource rules' report.
 func TestDataProtectionRulesAreSignedAndSealed(t *testing.T) {
 	w := newSealedWorld(t, storetest.Migrated(t))
 	if _, err := w.db.Exec(context.Background(), `INSERT INTO dlp_policies (id, name, policy_type, action, scope, rules) VALUES (1, 'Büro', 'file', 'block', ?, '[{"type":"exe"}]')`, w.id); err != nil {
@@ -93,10 +93,19 @@ func TestDataProtectionRulesAreSignedAndSealed(t *testing.T) {
 			}
 		}
 		for _, channel := range []string{"", "service"} {
-			r := w.request("/api/nd/dlp-events", w.sealAs(channel, "POST", "/api/nd/dlp-events", []byte(`{"event_source":"file","policy_id":1}`)))
-			r.Header.Set("Content-Type", "application/json")
-			if status, body := w.openAnswer(w.send(port, r)); status != 201 || !strings.HasPrefix(body, `{"ok":true,"id":`) {
-				t.Errorf("%s, an event on channel %q: %d %s", name, channel, status, body)
+			for _, c := range []struct {
+				target, body string
+				status       int
+				answer       string
+			}{
+				{"/api/nd/dlp-events", `{"event_source":"file","policy_id":1}`, 201, `{"ok":true,"id":`},
+				{"/api/nd/dlp-policies/report", `{"types":[{"policy_type":"file","supported":true,"reason":""}]}`, 200, `{"device_id":"` + w.id + `","success":true}`},
+			} {
+				r := w.request(c.target, w.sealAs(channel, "POST", c.target, []byte(c.body)))
+				r.Header.Set("Content-Type", "application/json")
+				if status, body := w.openAnswer(w.send(port, r)); status != c.status || !strings.HasPrefix(body, c.answer) {
+					t.Errorf("%s, %s on channel %q: %d %s", name, c.target, channel, status, body)
+				}
 			}
 		}
 	}

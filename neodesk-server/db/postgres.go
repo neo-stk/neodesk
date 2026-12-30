@@ -1314,7 +1314,7 @@ func (pg *PostgresDB) HardDeletePeer(id string) error {
 	if _, err := tx.Exec(pg.ctx, `DELETE FROM headless_devices WHERE device_id = $1`, id); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(pg.ctx, `DELETE FROM resource_policies WHERE scope IN ('device', 'report') AND scope_id = $1`, id); err != nil {
+	if _, err := tx.Exec(pg.ctx, `DELETE FROM resource_policies WHERE scope IN ('device', 'report', 'dlp_report') AND scope_id = $1`, id); err != nil {
 		return err
 	}
 	return tx.Commit(pg.ctx)
@@ -1938,10 +1938,13 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		{`DELETE FROM resource_policies WHERE scope = 'device' AND scope_id = $1 AND EXISTS
 			(SELECT 1 FROM resource_policies WHERE scope = 'device' AND scope_id = $2)`, []any{newID, oldID}},
 		{`UPDATE resource_policies SET scope_id = $1 WHERE scope = 'device' AND scope_id = $2`, []any{newID, oldID}},
-		// and what it last reported about them
+		// and what it last reported about them and the Data protection rules
 		{`DELETE FROM resource_policies WHERE scope = 'report' AND scope_id = $1 AND EXISTS
 			(SELECT 1 FROM resource_policies WHERE scope = 'report' AND scope_id = $2)`, []any{newID, oldID}},
 		{`UPDATE resource_policies SET scope_id = $1 WHERE scope = 'report' AND scope_id = $2`, []any{newID, oldID}},
+		{`DELETE FROM resource_policies WHERE scope = 'dlp_report' AND scope_id = $1 AND EXISTS
+			(SELECT 1 FROM resource_policies WHERE scope = 'dlp_report' AND scope_id = $2)`, []any{newID, oldID}},
+		{`UPDATE resource_policies SET scope_id = $1 WHERE scope = 'dlp_report' AND scope_id = $2`, []any{newID, oldID}},
 		{`UPDATE device_telemetry_snapshots SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`UPDATE device_telemetry_commands SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		// Response actions and the block or isolation stay with the device

@@ -25,11 +25,12 @@ import (
 // the report on them and the drives it logs (/api/nd/resource-policy,
 // /api/nd/resource-policy/report, /api/nd/resource-policy/events), the
 // proof of its security chip (/api/nd/attestation,
-// /api/nd/attestation-challenge) and its Data protection rules and the
-// events they cause (/api/nd/dlp-policies, /api/nd/dlp-events). The API's
-// listener hands exactly these requests to the console in this process,
-// before its own credential check, which knows no device tokens and
-// refused them with 401. The console checks them as on its own port: the
+// /api/nd/attestation-challenge) and its Data protection rules, the report
+// on them and the events they cause (/api/nd/dlp-policies,
+// /api/nd/dlp-policies/report, /api/nd/dlp-events). The API's listener
+// hands exactly these requests to the console in this process, before its
+// own credential check, which knows no device tokens and refused them with
+// 401. The console checks them as on its own port: the
 // device token, "Chat with computers", the socket and frame limits, the
 // rate limits and the origin rule. Nothing else of the console answers
 // here. The console's client API, on its own port and under /client-api,
@@ -100,8 +101,10 @@ const (
 	deviceAttestation     = "/api/nd/attestation"
 	deviceAttestChallenge = "/api/nd/attestation-challenge"
 	// deviceDLPPolicies is where the apps read their Data protection rules,
+	// deviceDLPReport where they say which of them they apply, and
 	// deviceDLPEvents where they report what the rules blocked or logged
 	deviceDLPPolicies = "/api/nd/dlp-policies"
+	deviceDLPReport   = "/api/nd/dlp-policies/report"
 	deviceDLPEvents   = "/api/nd/dlp-events"
 )
 
@@ -162,7 +165,7 @@ func deviceChatRequest(r *http.Request) (chat, socket bool) {
 	}
 	switch path {
 	case deviceChatFiles, deviceChatHelper, devicePolicy, deviceUnattended, deviceShellCaller, deviceSessionCaller, deviceRecordingRule, deviceRecordUpload,
-		deviceResourcePolicy, deviceResourceReport, deviceResourceEvents, deviceAttestation, deviceAttestChallenge, deviceDLPPolicies, deviceDLPEvents:
+		deviceResourcePolicy, deviceResourceReport, deviceResourceEvents, deviceAttestation, deviceAttestChallenge, deviceDLPPolicies, deviceDLPReport, deviceDLPEvents:
 		return true, false
 	}
 	if deviceTicketPath(path) {

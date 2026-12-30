@@ -249,16 +249,19 @@ func TestClientAPITakesTheAppsDeviceRoutes(t *testing.T) {
 			t.Errorf("%s %s (%d bytes): %d %s, want %d", c.method, c.path, len(c.body), rec.Code, rec.Body.String(), c.status)
 		}
 	}
-	// A Data protection event with its details (#1464)
-	event = `{"event_source":"file","details":{"x":"` + strings.Repeat("x", 15000) + `"}}`
-	if rec := hit(h, deviceRequest("POST", "/api/nd/dlp-events", ip, event, token)); rec.Code != 200 || rec.Body.String() != fmt.Sprintf("reached %d", len(event)) {
-		t.Errorf("POST a Data protection event (%d bytes): %d %s", len(event), rec.Code, rec.Body.String())
-	}
-	if rec := hit(h, deviceRequest("POST", "/api/nd/dlp-events", ip, `{"x":"`+strings.Repeat("x", 17000)+`"}`, token)); rec.Code != 413 {
-		t.Errorf("a Data protection event of 17 KB: %d, want 413", rec.Code)
-	}
-	if rec := hit(h, deviceRequest("GET", "/api/nd/dlp-events", ip, "", token)); rec.Code != 405 {
-		t.Errorf("GET the Data protection events: %d, want 405", rec.Code)
+	// The report on the Data protection rules, and an event with its details
+	// (#1464)
+	for _, path := range []string{"/api/nd/dlp-policies/report", "/api/nd/dlp-events"} {
+		body := `{"x":"` + strings.Repeat("x", 15000) + `"}`
+		if rec := hit(h, deviceRequest("POST", path, ip, body, token)); rec.Code != 200 || rec.Body.String() != fmt.Sprintf("reached %d", len(body)) {
+			t.Errorf("POST %s (%d bytes): %d %s", path, len(body), rec.Code, rec.Body.String())
+		}
+		if rec := hit(h, deviceRequest("POST", path, ip, `{"x":"`+strings.Repeat("x", 17000)+`"}`, token)); rec.Code != 413 {
+			t.Errorf("POST %s of 17 KB: %d, want 413", path, rec.Code)
+		}
+		if rec := hit(h, deviceRequest("GET", path, ip, "", token)); rec.Code != 405 {
+			t.Errorf("GET %s: %d, want 405", path, rec.Code)
+		}
 	}
 }
 

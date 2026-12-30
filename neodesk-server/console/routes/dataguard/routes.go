@@ -1,7 +1,8 @@
 // Package dataguard holds the data loss prevention routes: the policies
 // that say what devices watch (USB sticks, file operations) and the
 // events devices reported. The group is mounted twice, at
-// /api/dataguard and at /api/nd, and every route answers at both.
+// /api/dataguard and at /api/nd, and every route of Register answers at
+// both. What the devices say about the rules is in reports.go.
 //
 // The two routes for devices, GET dlp-policies and POST dlp-events, take
 // a device token instead of a session (device.go). The apps call them at
@@ -24,21 +25,27 @@ import (
 
 type handlers struct {
 	db  *store.DB
+	api *goapi.Client
 	log *kit.Logger
 	// scope is the device scope of the account of a request, nil when it
 	// sees every device
 	scope func(r *http.Request) (*access.DeviceScope, error)
 }
 
-// Register adds the group's routes below the mount.
-func Register(d *kit.Deps) {
-	h := &handlers{db: d.Store, log: d.Log.Child("DataGuard")}
+func newHandlers(d *kit.Deps) *handlers {
+	h := &handlers{db: d.Store, api: d.GoAPI, log: d.Log.Child("DataGuard")}
 	h.scope = func(r *http.Request) (*access.DeviceScope, error) {
 		ctx := r.Context()
 		return d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {
 			return d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
 		})
 	}
+	return h
+}
+
+// Register adds the group's routes below the mount.
+func Register(d *kit.Deps) {
+	h := newHandlers(d)
 	r := d.Router
 	r.Get("/policies", h.policies, d.RequireAuth, d.RequirePermission("device.view"))
 	r.Get("/policies/{id}", h.policy, d.RequireAuth, d.RequirePermission("device.view"))

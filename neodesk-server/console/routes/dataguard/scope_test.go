@@ -20,6 +20,7 @@ func TestDataGuardKeepsToTheDeviceScope(t *testing.T) {
 		api := routetest.NewAPI()
 		api.On("GET /api/peers?include_deleted=true", 200, `[{"id":"D1"},{"id":"D2"}]`)
 		api.On("GET /api/peers", 200, `[{"id":"D1"},{"id":"D2"}]`)
+		api.On("GET /api/dlp-reports", 200, `{"devices":[{"device_id":"D1","types":[]},{"device_id":"D2","types":[]}]}`)
 		w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = "restricted" }})
 		for _, q := range []string{
 			`INSERT INTO dlp_policies (id, name, scope) VALUES (3, 'both', 'D1, D2'), (4, 'theirs', 'D2'), (5, 'all', '')`,
@@ -28,6 +29,12 @@ func TestDataGuardKeepsToTheDeviceScope(t *testing.T) {
 		} {
 			if _, err := db.Exec(context.Background(), q); err != nil {
 				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		for role, theirs := range map[string]bool{"viewer": false, "admin": true} {
+			got := w.As(role).Do(http.MethodGet, "/api/dataguard/reports", "")
+			if got.Status != 200 || !strings.Contains(got.Body, `"D1"`) || strings.Contains(got.Body, `"D2"`) != theirs {
+				t.Errorf("the reports as %s: %d %s", role, got.Status, got.Body)
 			}
 		}
 		for _, mount := range []string{"/api/dataguard", "/api/nd"} {

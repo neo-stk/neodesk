@@ -150,6 +150,7 @@ func registerRoutes(d *kit.Deps, backups *backup.Service) {
 	// routes/dataguard.routes.js at /api/dataguard and at /api/nd, both with the device routes dlp-policies and dlp-events
 	dataguard.Register(d.At("/api/dataguard"))
 	dataguard.Register(d.At("/api/nd"))
+	dataguard.RegisterReports(d)
 	trends.Register(d) // routes/trends.routes.js, in front of the reports group
 	// routes/reports.routes.js at /api/reports
 	reports.Register(d.At("/api/reports"))
