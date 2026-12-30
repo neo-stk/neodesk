@@ -146,6 +146,9 @@ func (s *Schedule) dayMatches(t time.Time) bool {
 	}
 }
 
+// EveryHour reports whether s may run in every hour of a day.
+func (s *Schedule) EveryHour() bool { return s.hour == 1<<24-1 }
+
 // Matches reports whether the minute of t matches.
 func (s *Schedule) Matches(t time.Time) bool {
 	return has(s.month, int(t.Month())) && s.dayMatches(t) && has(s.hour, t.Hour()) && has(s.minute, t.Minute())

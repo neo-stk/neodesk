@@ -203,12 +203,14 @@
 		editor.say(dryRun ? t('fleet.dry_running') : t('fleet.running'));
 		try {
 			const doc = $state.snapshot(editor.doc);
-			const output = await executeWorkflow(editor.id || 'draft', {
+			const { output, problems } = await executeWorkflow(editor.id || 'draft', {
 				dry_run: dryRun,
 				nodes: doc.nodes,
 				connections: doc.connections
 			});
-			editor.say(dryRun ? t('fleet.dry_run_done') : t('fleet.run_started'), 'ok');
+			if (!dryRun && problems.length)
+				editor.say(t('fleet.run_failed', { error: problems.join('; ') }), 'error');
+			else editor.say(dryRun ? t('fleet.dry_run_done') : t('fleet.run_started'), 'ok');
 			if (output) result = { dryRun, text: output };
 		} catch (err) {
 			editor.say(t('fleet.run_failed', { error: message(err) }), 'error');

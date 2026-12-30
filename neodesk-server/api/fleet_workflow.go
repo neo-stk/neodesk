@@ -1225,8 +1225,10 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 		s.auditFleet(r, audit.ActionFleetWorkflowRun, strconv.FormatInt(wf.ID, 10), map[string]string{
 			"name": wf.Name, "tasks": string(taskIDs)})
 	}
-	if len(problems) > 0 && !body.DryRun {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": strings.Join(problems, "; "), "output": output, "tasks": ids, "problems": problems})
+	// Once a task was made the answer is no refusal, even with problems:
+	// running the workflow again would send the started tasks twice
+	if len(problems) > 0 && !body.DryRun && len(ids) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": strings.Join(problems, "; "), "output": output, "problems": problems})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "dry_run": body.DryRun, "output": output,
@@ -1282,8 +1284,14 @@ func (s *Server) runScheduledWorkflows(now time.Time) {
 				continue
 			}
 			actor := fleetSchedulePrefix + fleetAccount(wf.CreatedBy, wf.UpdatedBy)
+			// The hour the clocks repeat in autumn starts a daily workflow
+			// once, and one that runs in every hour again
+			at := minute
+			if sched.EveryHour() {
+				at = local.Format("2006-01-02T15:04Z07:00")
+			}
 			run := &db.FleetWorkflowRun{WorkflowID: wf.ID, StartedBy: actor,
-				TriggerID: n.ID, EventID: "schedule:" + minute}
+				TriggerID: n.ID, EventID: "schedule:" + at}
 			if err := s.db.Fleet().ClaimFleetEventRun(run, now, func(int, int) string { return "" }); err != nil {
 				if !errors.Is(err, db.ErrFleetRunExists) {
 					log.Printf("[fleet] claim schedule %d: %v", wf.ID, err)

@@ -1138,7 +1138,11 @@ func (f *fleetStore) createRun(b fleetBackend, r *FleetRun) error {
 
 func (f *fleetStore) QueueFleetAttempt(r *FleetRun, command, args string, expires time.Time) error {
 	return f.b.tx(func(b fleetBackend) error {
-		want, condition := r.Attempt-1, "status IN ('failed', 'timeout')"
+		// A retry gives way to a later run of the task on the device: a
+		// start between the failure and its retry has sent it already
+		want, condition := r.Attempt-1, `status IN ('failed', 'timeout') AND NOT EXISTS (
+			SELECT 1 FROM fleet_task_runs later WHERE later.task_id = fleet_task_runs.task_id
+			AND later.device_id = fleet_task_runs.device_id AND later.batch > fleet_task_runs.batch AND later.status <> 'skipped')`
 		if r.Attempt == 1 {
 			want, condition = 1, "status = 'pending' AND command_id = 0"
 		}

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -414,17 +415,24 @@ func fleetFinishedEvent(task *db.FleetTask, run *db.FleetRun) *db.FleetEvent {
 // fleetRetryTargets resolves the task's current targets for retries,
 // including dynamic group membership, without letting an unrelated
 // deleted or restricted sibling target block retries on valid devices.
-func (s *Server) fleetRetryTargets(task *db.FleetTask) *fleetTargets {
-	targets, err := s.resolveFleetTargets(nil, task.Targets, fleetTargetOptions{org: task.OrgID, ignoreUnavailable: true})
-	if err != nil {
-		return nil
-	}
-	return targets
+func (s *Server) fleetRetryTargets(task *db.FleetTask) (*fleetTargets, *fleetTargetError) {
+	return s.resolveFleetTargets(nil, task.Targets, fleetTargetOptions{org: task.OrgID, ignoreUnavailable: true})
+}
+
+// errFleetTargetGone says that a task no longer names the device of a run.
+var errFleetTargetGone = errors.New("the task no longer names the device")
+
+// fleetActionChanged reports whether the task does something else now than
+// what the run sent.
+func fleetActionChanged(task *db.FleetTask, run *db.FleetRun) bool {
+	return run.TaskType != "" && (run.TaskType != task.Type || run.ScriptSHA256 != scriptSHA256(task.Script))
 }
 
 // autoRetryFleetRun queues a failed run again when its task has retries
 // left. It keeps to the device scope of the task's account, as a run does:
-// a device that left the scope meanwhile keeps its failed run.
+// a device that left the scope meanwhile keeps its failed run. So does one
+// whose task was given another action: a retry repeats what failed, and
+// nobody asked for the new action on this device yet.
 func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) {
 	allowed, reason, err := s.fleetOutsideScope(fleetAccount(task.CreatedBy, task.UpdatedBy))
 	switch {
@@ -432,17 +440,20 @@ func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun, targets
 		log.Printf("[fleet] run %d of %s is not tried again: %v", run.ID, run.DeviceID, err)
 	case allowed != nil && !allowed(run.DeviceID):
 		log.Printf("[fleet] run %d of %s is not tried again: %s", run.ID, run.DeviceID, reason)
+	case fleetActionChanged(task, run):
+		log.Printf("[fleet] run %d of %s is not tried again: the task was changed", run.ID, run.DeviceID)
 	default:
-		_ = s.retryFleetRun("fleet-retry", task, run, targets)
+		if err := s.retryFleetRun("fleet-retry", task, run, targets); err != nil && !errors.Is(err, db.ErrFleetRunExists) {
+			log.Printf("[fleet] run %d of %s is not tried again: %v", run.ID, run.DeviceID, err)
+		}
 	}
 }
 
 // retryFleetRun queues a failed run again as its next attempt. The caller
 // checks the device scope and passes the task's current targets.
 func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) error {
-	if (run.TaskType != "" && (run.TaskType != task.Type || run.ScriptSHA256 != scriptSHA256(task.Script))) ||
-		targets == nil || !slices.Contains(targets.Devices, run.DeviceID) {
-		return fmt.Errorf("the task action or targets changed")
+	if !slices.Contains(targets.Devices, run.DeviceID) {
+		return errFleetTargetGone
 	}
 	next := *run
 	next.Attempt++
@@ -553,7 +564,11 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 	_, _ = fleet.RefreshFleetTaskStatus(task.ID)
 	s.fleet.mu.Unlock()
 	if shouldRetry {
-		targets := s.fleetRetryTargets(task)
+		targets, terr := s.fleetRetryTargets(task)
+		if terr != nil {
+			log.Printf("[fleet] run %d of %s is not tried again: %s", run.ID, run.DeviceID, terr.message)
+			return 0
+		}
 		s.fleet.mu.Lock()
 		s.autoRetryFleetRun(task, run, targets)
 		_, _ = fleet.RefreshFleetTaskStatus(task.ID)
@@ -626,8 +641,14 @@ func (s *Server) sweepStaleFleetRuns() {
 	for _, item := range retries {
 		targets, ok := targetCache[item.task.ID]
 		if !ok {
-			targets = s.fleetRetryTargets(item.task)
+			var terr *fleetTargetError
+			if targets, terr = s.fleetRetryTargets(item.task); terr != nil {
+				log.Printf("[fleet] the runs of task %d are not tried again: %s", item.task.ID, terr.message)
+			}
 			targetCache[item.task.ID] = targets
+		}
+		if targets == nil {
+			continue
 		}
 		s.fleet.mu.Lock()
 		s.autoRetryFleetRun(item.task, item.run, targets)

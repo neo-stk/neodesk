@@ -969,10 +969,14 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fleet := s.db.Fleet()
-	targets := s.fleetRetryTargets(task)
+	targets, terr := s.fleetRetryTargets(task)
+	if terr != nil {
+		terr.write(w)
+		return
+	}
 	s.fleet.mu.Lock()
 	runs, err := fleet.ListFleetRuns(task.ID, 0)
-	queued, outside := 0, 0
+	queued, outside, gone := 0, 0, 0
 	if err == nil {
 		for _, run := range runs {
 			if run.Status != db.FleetRunFailed && run.Status != db.FleetRunTimeout {
@@ -985,8 +989,11 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 				outside++
 				continue
 			}
-			if s.retryFleetRun(s.eventActor(r), task, run, targets) == nil {
+			switch rerr := s.retryFleetRun(s.eventActor(r), task, run, targets); {
+			case rerr == nil:
 				queued++
+			case errors.Is(rerr, errFleetTargetGone):
+				gone++
 			}
 		}
 	}
@@ -997,6 +1004,10 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if queued == 0 && outside > 0 {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "The devices to try again are outside the device scope of the task's account or of yours"})
+		return
+	}
+	if queued == 0 && gone > 0 {
+		badFleetRequest(w, "The task no longer names the devices that failed. Run the task again instead")
 		return
 	}
 	if queued == 0 {

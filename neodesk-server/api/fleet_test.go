@@ -1303,7 +1303,7 @@ func TestWorkflowSplitsLargeTargetsAndReportsDispatchErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("partial dispatch error returns 400 with started tasks and records problems", func(t *testing.T) {
+	t.Run("a partly started workflow is no refusal and says its problems", func(t *testing.T) {
 		srv, database := fleetServer(t)
 		wfBody := `{"name":"TwoSteps","nodes":[` +
 			`{"id":"t1","type":"trigger_manual","config":{"targets":"PEERAAA1"}},` +
@@ -1317,10 +1317,13 @@ func TestWorkflowSplitsLargeTargetsAndReportsDispatchErrors(t *testing.T) {
 		wfID := int64(decode(t, body)["id"].(float64))
 		srv.db = failNthTaskDB{SQLiteDB: database.(*db.SQLiteDB), fleet: &failNthTaskFleet{FleetStore: database.Fleet(), failOn: 2}}
 		status, body = asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/"+strconv.FormatInt(wfID, 10)+"/execute", `{}`)
-		if status != http.StatusBadRequest {
-			t.Fatalf("execute on partial failure: got %d %s, want 400", status, body)
+		if status != http.StatusOK {
+			t.Fatalf("execute on partial failure: got %d %s, want 200", status, body)
 		}
 		out := decode(t, body)
+		if problems, _ := out["problems"].([]any); len(problems) != 1 {
+			t.Fatalf("problems = %v, want 1", out["problems"])
+		}
 		tasks, _ := out["tasks"].([]any)
 		if len(tasks) != 1 {
 			t.Fatalf("started tasks = %v, want 1", tasks)
@@ -1332,11 +1335,13 @@ func TestWorkflowSplitsLargeTargetsAndReportsDispatchErrors(t *testing.T) {
 	})
 }
 
-func TestFleetRetryKeepsOriginalActionAndChecksCurrentTargets(t *testing.T) {
-	for _, edit := range []string{
-		`{"targets":"PEERBBB2","type":"restart","script":""}`,
-		`{"targets":"PEERBBB2"}`,
-		`{"script":"whoami"}`,
+func TestFleetRetryAfterAnEdit(t *testing.T) {
+	// A retry by itself repeats only what failed; the button sends the task
+	// as it is now, but only to a device it still names
+	for edit, byHand := range map[string]int{
+		`{"targets":"PEERBBB2","type":"restart","script":""}`: 0,
+		`{"targets":"PEERBBB2"}`:                              0,
+		`{"script":"whoami"}`:                                 1,
 	} {
 		t.Run(edit, func(t *testing.T) {
 			srv, database := fleetServer(t)
@@ -1352,11 +1357,16 @@ func TestFleetRetryKeepsOriginalActionAndChecksCurrentTargets(t *testing.T) {
 				t.Fatalf("edit: %d %s", status, text)
 			}
 			deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": command.ID, "status": "error"})
-			if status, text := asConsole(t, srv, http.MethodPost, path+"/retry", ""); status == http.StatusOK {
-				t.Errorf("retry accepted: %s", text)
-			}
 			if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 0 {
-				t.Errorf("sent a retry after edit: %+v", got)
+				t.Errorf("tried again by itself after the edit: %+v", got)
+			}
+			status, text := asConsole(t, srv, http.MethodPost, path+"/retry", "")
+			if (status == http.StatusOK) != (byHand == 1) {
+				t.Errorf("retry by hand: %d %s", status, text)
+			}
+			got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)
+			if len(got) != byHand || byHand == 1 && !strings.Contains(got[0].Args, "whoami") {
+				t.Errorf("sent after the retry by hand: %+v", got)
 			}
 		})
 	}
@@ -1495,7 +1505,7 @@ func TestFleetRetryIsAtomicAcrossServers(t *testing.T) {
 	}
 	// Second server read the same failed run before the first retried it.
 	runB := *runsA[0]
-	targets := srv.fleetRetryTargets(task)
+	targets, _ := srv.fleetRetryTargets(task)
 
 	if err := srv.retryFleetRun("server-a", task, runsA[0], targets); err != nil {
 		t.Fatalf("first retry failed: %v", err)
@@ -1510,6 +1520,25 @@ func TestFleetRetryIsAtomicAcrossServers(t *testing.T) {
 	after, err := database.Fleet().ListFleetRuns(taskID, 0)
 	if err != nil || len(after) != 1 || after[0].Status != db.FleetRunPending || after[0].CommandID != runsA[0].CommandID {
 		t.Fatalf("run after losing retry = %+v %v, want server-a's pending run", after, err)
+	}
+
+	// A start between the failure and its retry sent the task already
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": got[0].ID, "status": "error"})
+	failed, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(failed) != 1 || failed[0].Status != db.FleetRunFailed {
+		t.Fatalf("failed run: %+v %v", failed, err)
+	}
+	if task, err = database.Fleet().GetFleetTask(taskID); err != nil {
+		t.Fatal(err)
+	}
+	if queued, _, err := srv.runFleetTask("test", task, "", targets); err != nil || queued != 1 {
+		t.Fatalf("second start: %d %v", queued, err)
+	}
+	if err := srv.retryFleetRun("server-a", task, failed[0], targets); err == nil {
+		t.Error("the retry was sent beside the later run")
+	}
+	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 1 {
+		t.Fatalf("the device has %d commands, want the later run's", len(got))
 	}
 }
 
@@ -1557,6 +1586,18 @@ func TestScheduledWorkflowRunsOnceAcrossServersAndRepeatedHour(t *testing.T) {
 	srv1.runScheduledWorkflows(t0245CET)
 	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 2 {
 		t.Fatalf("repeated DST hour queued %d commands total, want 2", got)
+	}
+
+	// One that runs in every hour runs in the repeated hour too.
+	status, text = asConsole(t, srv1, http.MethodPost, "/api/fleet/workflows", strings.Replace(wf, "15,45 2 * * *", "20 * * * *", 1))
+	if status != http.StatusCreated {
+		t.Fatalf("save workflow: %d %s", status, text)
+	}
+	srv1.runScheduledWorkflows(time.Date(2026, 10, 25, 0, 20, 0, 0, time.UTC))
+	srv2.runScheduledWorkflows(time.Date(2026, 10, 25, 1, 20, 0, 0, time.UTC))
+	srv1.runScheduledWorkflows(time.Date(2026, 10, 25, 1, 20, 0, 0, time.UTC))
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 4 {
+		t.Fatalf("the hourly workflow queued %d commands with the others, want 4", got)
 	}
 
 	_, histBody := asConsole(t, srv1, http.MethodGet, "/api/fleet/workflows/"+id+"/history", "")
