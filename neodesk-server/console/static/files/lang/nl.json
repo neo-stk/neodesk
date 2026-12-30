@@ -8006,7 +8006,7 @@
     "rule_saved": "De regel is opgeslagen. Hij geldt voor sessies die vanaf nu starten.",
     "rule_scope": "Voor",
     "rules_default": "Zonder regel: {mode}, {days} dagen bewaard.",
-    "rules_desc": "Op verzoek: wie verbinding maakt, mag opnemen. Altijd: elke sessie wordt opgenomen, en een sessie start niet als de opname niet kan starten.",
+    "rules_desc": "Op verzoek: wie verbinding maakt, mag opnemen. Altijd: sessies in de browser en schermsessies vanuit de app worden opgenomen, en een sessie start niet als de opname niet kan starten.",
     "rules_effect": "Geldt voor sessies die vanaf nu starten.",
     "rules_list": "Regels",
     "rules_title": "Wie wordt opgenomen",

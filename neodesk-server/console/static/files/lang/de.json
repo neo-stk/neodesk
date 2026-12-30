@@ -8006,7 +8006,7 @@
     "rule_saved": "Die Regel ist gespeichert und gilt für Sitzungen, die ab jetzt starten.",
     "rule_scope": "Für",
     "rules_default": "Ohne Regel: {mode}, {days} Tage aufbewahrt.",
-    "rules_desc": "Auf Wunsch: wer sich verbindet, darf aufzeichnen. Immer: jede Sitzung wird aufgezeichnet, und eine Sitzung startet nicht, wenn ihre Aufzeichnung nicht starten kann.",
+    "rules_desc": "Auf Wunsch: wer sich verbindet, darf aufzeichnen. Immer: Sitzungen im Browser und Bildschirmsitzungen aus der App werden aufgezeichnet, und eine Sitzung startet nicht, wenn ihre Aufzeichnung nicht starten kann.",
     "rules_effect": "Gilt für Sitzungen, die ab jetzt starten.",
     "rules_list": "Regeln",
     "rules_title": "Wer aufgezeichnet wird",

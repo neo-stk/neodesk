@@ -8006,7 +8006,7 @@
     "rule_saved": "La regola è salvata. Vale per le sessioni che partono da ora.",
     "rule_scope": "Per",
     "rules_default": "Senza regola: {mode}, conservata {days} giorni.",
-    "rules_desc": "Su richiesta: chi si connette può registrare. Sempre: ogni sessione viene registrata e una sessione non parte se la sua registrazione non può partire.",
+    "rules_desc": "Su richiesta: chi si connette può registrare. Sempre: le sessioni nel browser e le sessioni dello schermo dall'app vengono registrate e una sessione non parte se la sua registrazione non può partire.",
     "rules_effect": "Vale per le sessioni che partono da ora.",
     "rules_list": "Regole",
     "rules_title": "Chi viene registrato",

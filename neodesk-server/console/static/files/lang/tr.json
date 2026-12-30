@@ -8012,7 +8012,7 @@
     "rule_saved": "Kural kaydedildi. Şu andan itibaren başlayan oturumlara uygulanır.",
     "rule_scope": "Kime",
     "rules_default": "Kural yoksa: {mode}, {days} gün saklanır.",
-    "rules_desc": "İsteğe bağlı: bağlanan kişi kayıt yapabilir. Her zaman: her oturum kaydedilir ve kaydı başlayamayan oturum başlamaz.",
+    "rules_desc": "İsteğe bağlı: bağlanan kişi kayıt yapabilir. Her zaman: tarayıcıdaki oturumlar ve uygulamadan açılan ekran oturumları kaydedilir ve kaydı başlayamayan oturum başlamaz.",
     "rules_effect": "Şu andan itibaren başlayan oturumlara uygulanır.",
     "rules_list": "Kurallar",
     "rules_title": "Kim kaydedilir",

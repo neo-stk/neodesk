@@ -8051,7 +8051,7 @@
     "rule_saved": "Regula este salvată. Se aplică sesiunilor care pornesc de acum.",
     "rule_scope": "Pentru",
     "rules_default": "Fără regulă: {mode}, păstrată {days} zile.",
-    "rules_desc": "La cerere: cine se conectează poate înregistra. Mereu: fiecare sesiune este înregistrată, iar o sesiune nu pornește dacă înregistrarea ei nu poate porni.",
+    "rules_desc": "La cerere: cine se conectează poate înregistra. Mereu: sesiunile din browser și sesiunile de ecran din aplicație sunt înregistrate, iar o sesiune nu pornește dacă înregistrarea ei nu poate porni.",
     "rules_effect": "Se aplică sesiunilor care pornesc de acum.",
     "rules_list": "Reguli",
     "rules_title": "Cine este înregistrat",

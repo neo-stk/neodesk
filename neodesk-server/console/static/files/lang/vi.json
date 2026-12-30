@@ -8012,7 +8012,7 @@
     "rule_saved": "Đã lưu quy tắc. Quy tắc áp dụng cho các phiên bắt đầu từ bây giờ.",
     "rule_scope": "Cho",
     "rules_default": "Không có quy tắc: {mode}, lưu {days} ngày.",
-    "rules_desc": "Khi yêu cầu: người kết nối có thể ghi. Luôn luôn: mọi phiên đều được ghi, và phiên không bắt đầu nếu việc ghi không thể bắt đầu.",
+    "rules_desc": "Khi yêu cầu: người kết nối có thể ghi. Luôn luôn: các phiên trong trình duyệt và phiên màn hình từ ứng dụng đều được ghi, và phiên không bắt đầu nếu việc ghi không thể bắt đầu.",
     "rules_effect": "Áp dụng cho các phiên bắt đầu từ bây giờ.",
     "rules_list": "Quy tắc",
     "rules_title": "Ai được ghi lại",

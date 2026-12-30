@@ -8010,7 +8010,7 @@
     "rule_saved": "La règle est enregistrée. Elle s'applique aux sessions qui démarrent désormais.",
     "rule_scope": "Pour",
     "rules_default": "Sans règle : {mode}, conservé {days} jours.",
-    "rules_desc": "Sur demande : la personne qui se connecte peut enregistrer. Toujours : chaque session est enregistrée, et une session ne démarre pas si son enregistrement ne peut pas démarrer.",
+    "rules_desc": "Sur demande : la personne qui se connecte peut enregistrer. Toujours : les sessions dans le navigateur et les sessions d'écran depuis l'application sont enregistrées, et une session ne démarre pas si son enregistrement ne peut pas démarrer.",
     "rules_effect": "S'applique aux sessions qui démarrent désormais.",
     "rules_list": "Règles",
     "rules_title": "Qui est enregistré",

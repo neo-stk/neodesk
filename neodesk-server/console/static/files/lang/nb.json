@@ -8012,7 +8012,7 @@
     "rule_saved": "Regelen er lagret. Den gjelder for økter som starter fra nå.",
     "rule_scope": "For",
     "rules_default": "Uten regel: {mode}, oppbevares i {days} dager.",
-    "rules_desc": "På forespørsel: den som kobler til, kan ta opp. Alltid: hver økt tas opp, og en økt starter ikke hvis opptaket ikke kan starte.",
+    "rules_desc": "På forespørsel: den som kobler til, kan ta opp. Alltid: økter i nettleseren og skjermøkter fra appen tas opp, og en økt starter ikke hvis opptaket ikke kan starte.",
     "rules_effect": "Gjelder for økter som starter fra nå.",
     "rules_list": "Regler",
     "rules_title": "Hvem som tas opp",

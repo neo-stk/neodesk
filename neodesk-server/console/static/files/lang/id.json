@@ -8012,7 +8012,7 @@
     "rule_saved": "Aturan disimpan. Berlaku untuk sesi yang dimulai mulai sekarang.",
     "rule_scope": "Untuk",
     "rules_default": "Tanpa aturan: {mode}, disimpan {days} hari.",
-    "rules_desc": "Atas permintaan: orang yang terhubung boleh merekam. Selalu: setiap sesi direkam, dan sesi tidak dimulai jika perekamannya tidak dapat dimulai.",
+    "rules_desc": "Atas permintaan: orang yang terhubung boleh merekam. Selalu: sesi di browser dan sesi layar dari aplikasi direkam, dan sesi tidak dimulai jika perekamannya tidak dapat dimulai.",
     "rules_effect": "Berlaku untuk sesi yang dimulai mulai sekarang.",
     "rules_list": "Aturan",
     "rules_title": "Siapa yang direkam",

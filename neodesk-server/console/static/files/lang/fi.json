@@ -8012,7 +8012,7 @@
     "rule_saved": "Sääntö on tallennettu. Se koskee tästä lähtien alkavia istuntoja.",
     "rule_scope": "Kohde",
     "rules_default": "Ilman sääntöä: {mode}, säilytetään {days} päivää.",
-    "rules_desc": "Pyynnöstä: yhdistävä henkilö saa tallentaa. Aina: jokainen istunto tallennetaan, eikä istunto ala, jos tallennus ei voi alkaa.",
+    "rules_desc": "Pyynnöstä: yhdistävä henkilö saa tallentaa. Aina: istunnot selaimessa ja näyttöistunnot sovelluksesta tallennetaan, eikä istunto ala, jos tallennus ei voi alkaa.",
     "rules_effect": "Koskee tästä lähtien alkavia istuntoja.",
     "rules_list": "Säännöt",
     "rules_title": "Kuka tallennetaan",
