@@ -271,6 +271,10 @@ type FleetStore interface {
 	// all or none. ErrFleetTaskStarted when another start came first, in
 	// any process.
 	StartFleetRuns(taskID int64, batch int, nextRun string, runs []*FleetRun, started *FleetEvent) error
+	// QueueFleetAttempt atomically claims the run's next attempt, inserts
+	// its telemetry command and links the command ID on the run. Returns
+	// ErrFleetRunExists when another server already claimed it.
+	QueueFleetAttempt(r *FleetRun, command, args string, expires time.Time) error
 	UpdateFleetRun(r *FleetRun) error
 	// FailFleetRun is UpdateFleetRun for an attempt that ends before its
 	// device hears of it, with the event of its end.
@@ -1110,6 +1114,37 @@ func (f *fleetStore) createRun(b fleetBackend, r *FleetRun) error {
 		rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), now, now, r.TaskType, r.ScriptSHA256)
 	r.ID = id
 	return err
+}
+
+func (f *fleetStore) QueueFleetAttempt(r *FleetRun, command, args string, expires time.Time) error {
+	return f.b.tx(func(b fleetBackend) error {
+		want, condition := r.Attempt-1, "status IN ('failed', 'timeout')"
+		if r.Attempt == 1 {
+			want, condition = 1, "status = 'pending' AND command_id = 0"
+		}
+		n, err := b.exec(`UPDATE fleet_task_runs SET status = 'pending', attempt = ?
+			WHERE id = ? AND attempt = ? AND `+condition, int64(r.Attempt), r.ID, int64(want))
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrFleetRunExists
+		}
+		query := `INSERT INTO device_telemetry_commands (device_id, command, args, status, expires_at)
+			VALUES (?, ?, ?::jsonb, 'pending', ?) RETURNING id`
+		var until any = expires.UTC()
+		if _, ok := b.(sqliteFleetTx); ok {
+			query = `INSERT INTO device_telemetry_commands (device_id, command, args, status, expires_at)
+				VALUES (?, ?, ?, 'pending', ?) RETURNING id`
+			until = expires.UTC().Format("2006-01-02 15:04:05")
+		}
+		id, err := b.insert(query, r.DeviceID, command, args, until)
+		if err != nil {
+			return err
+		}
+		r.CommandID = id
+		return f.updateRun(b, r)
+	})
 }
 
 func (f *fleetStore) UpdateFleetRun(r *FleetRun) error { return f.updateRun(f.b, r) }

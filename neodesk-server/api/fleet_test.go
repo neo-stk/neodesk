@@ -1470,3 +1470,43 @@ func TestFleetSweepReconcilesCompletedCommand(t *testing.T) {
 		t.Fatalf("ExpireFleetRun expired a completed command: expired=%v err=%v", expired, err)
 	}
 }
+
+func TestFleetRetryIsAtomicAcrossServers(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, out := createTask(t, srv, map[string]any{
+		"name": "Once", "type": "script", "targets": "PEERAAA1", "script": "hostname", "retries": 0,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create: %d %v", status, out)
+	}
+	taskID := int64(out["id"].(float64))
+	cmd := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmd.ID, "status": "error"})
+
+	task, err := database.Fleet().GetFleetTask(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runsA, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(runsA) != 1 {
+		t.Fatalf("runsA: %+v %v", runsA, err)
+	}
+	// Second server read the same failed run before the first retried it.
+	runB := *runsA[0]
+	targets := srv.fleetRetryTargets(task)
+
+	if err := srv.retryFleetRun("server-a", task, runsA[0], targets); err != nil {
+		t.Fatalf("first retry failed: %v", err)
+	}
+	if err := srv.retryFleetRun("server-b", task, &runB, targets); err == nil {
+		t.Fatalf("second concurrent retry succeeded")
+	}
+	got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)
+	if len(got) != 1 || got[0].ID != runsA[0].CommandID {
+		t.Fatalf("queued commands = %+v, want only server-a's command %d", got, runsA[0].CommandID)
+	}
+	after, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(after) != 1 || after[0].Status != db.FleetRunPending || after[0].CommandID != runsA[0].CommandID {
+		t.Fatalf("run after losing retry = %+v %v, want server-a's pending run", after, err)
+	}
+}

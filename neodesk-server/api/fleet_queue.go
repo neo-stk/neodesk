@@ -156,23 +156,28 @@ func fleetTimeout(seconds int) int {
 func (s *Server) queueFleetRun(actor string, task *db.FleetTask, run *db.FleetRun) error {
 	timeout := fleetTimeout(task.Timeout)
 	args, wait := fleetCommandArgs(task, run, timeout)
-	id, err := s.queueFleetCommand(run.DeviceID, fleetRunCommand, args, wait)
+	raw, err := json.Marshal(args)
+	var body string
+	if err == nil {
+		body, err = telemetryJSON(raw, 48*1024)
+		if err != nil {
+			err = fmt.Errorf("fleet: the command is too large")
+		}
+	}
 	run.ExitCode, run.StartedAt, run.FinishedAt = nil, httpx.Time{}, httpx.Time{}
 	run.TaskType, run.ScriptSHA256 = task.Type, scriptSHA256(task.Script)
 	if err != nil {
-		run.Status, run.Output = db.FleetRunFailed, "The server could not queue the task: "+err.Error()
-		run.FinishedAt = httpx.TimeOf(time.Now())
-	} else {
-		run.Status, run.CommandID, run.Output = db.FleetRunPending, id, ""
-	}
-	if err != nil {
-		if uerr := s.db.Fleet().FailFleetRun(run, fleetFinishedEvent(task, run)); uerr != nil {
-			log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, uerr)
+		if run.Attempt == 1 {
+			run.Status, run.Output = db.FleetRunFailed, "The server could not queue the task: "+err.Error()
+			run.FinishedAt = httpx.TimeOf(time.Now())
+			if uerr := s.db.Fleet().FailFleetRun(run, fleetFinishedEvent(task, run)); uerr != nil {
+				log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, uerr)
+			}
 		}
 		return err
 	}
-	err = s.db.Fleet().UpdateFleetRun(run)
-	return err
+	run.Status, run.Output = db.FleetRunPending, ""
+	return s.db.Fleet().QueueFleetAttempt(run, fleetRunCommand, body, time.Now().Add(wait))
 }
 
 // fleetQueueFailed says on the bus that a run whose command could not be
@@ -422,12 +427,14 @@ func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRu
 		targets == nil || !slices.Contains(targets.Devices, run.DeviceID) {
 		return fmt.Errorf("the task action or targets changed")
 	}
-	run.Attempt++
-	err := s.queueFleetRun(actor, task, run)
+	next := *run
+	next.Attempt++
+	err := s.queueFleetRun(actor, task, &next)
 	if err != nil {
-		s.fleetQueueFailed(task, run)
+		return err
 	}
-	return err
+	*run = next
+	return nil
 }
 
 // fleetRunStatus is a run's state from the device's final answer.
