@@ -893,6 +893,7 @@ export class Viewer {
 		s.recorder = null;
 		this.endUnusedRecording(s);
 		s.touch?.stop();
+		s.touch = null;
 		this.closeDisplayWindows(s);
 		const index = this.sessions.indexOf(s);
 		this.sessions = this.sessions.filter((x) => x !== s);
@@ -996,6 +997,8 @@ export class Viewer {
 
 	/** A fresh client and the connecting screen at step one */
 	private startConnecting(s: ViewerSession): void {
+		s.touch?.stop();
+		s.touch = null;
 		s.state = 'connecting';
 		s.everStreamed = false;
 		s.connectedAt = null;

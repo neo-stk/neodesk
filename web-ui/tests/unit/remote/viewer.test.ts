@@ -14,7 +14,8 @@ class FakeClient {
 	listeners = new Map<string, Listener[]>();
 	disconnected = false;
 	viewOnly = false;
-	renderer = { resize: vi.fn() };
+	renderer = { resize: vi.fn(), canvasToRemote: vi.fn(() => ({ x: 0, y: 0 })) };
+	input = { sendMessage: vi.fn() };
 	sent: string[] = [];
 	_state = 'idle';
 	constructor(
@@ -61,10 +62,11 @@ vi.mock('../../../src/lib/remote/recording/provider.ts', () => ({
 	unavailable: (err: unknown) => err
 }));
 
+const touchHook = vi.hoisted(() => ({ ctor: null as (new (...args: unknown[]) => unknown) | null }));
 vi.mock('../../../src/lib/remote/viewer-client.ts', () => ({
 	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => new FakeClient(canvas, opts),
 	fileSheet: () => null,
-	touchInput: () => null,
+	touchInput: () => touchHook.ctor,
 	videoDecodingSupported: () => true
 }));
 vi.mock('../../../src/lib/api/devices.ts', () => ({ getDevice: vi.fn(async () => ({})) }));
@@ -660,5 +662,51 @@ describe('a device that is accepted by click', () => {
 		expect(s.loginError).toBe('');
 		expect(remembered.get('900100012')).toBe('kept');
 		remembered.clear();
+	});
+});
+
+describe('touch input across reconnects', () => {
+	test('reconnecting stops the old touch handler and binds a new one to the new renderer', () => {
+		const instances: Array<{
+			renderer: unknown;
+			stop: ReturnType<typeof vi.fn>;
+			start: ReturnType<typeof vi.fn>;
+		}> = [];
+		class FakeTouch {
+			start = vi.fn();
+			stop = vi.fn();
+			setMode = vi.fn();
+			constructor(
+				public canvas: HTMLCanvasElement,
+				public renderer: unknown
+			) {
+				instances.push(this);
+			}
+		}
+		const prevMaxTouch = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints');
+		const prevWidth = window.innerWidth;
+		Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+		Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });
+		touchHook.ctor = FakeTouch as unknown as new (...args: unknown[]) => unknown;
+		try {
+			const { v, s, c } = setup();
+			c.emit('state', 'streaming');
+			expect(instances).toHaveLength(1);
+			expect(instances[0]!.renderer).toBe(c.renderer);
+
+			v.reconnect(s);
+			const nextClient = FakeClient.made.at(-1)!;
+			nextClient.emit('state', 'streaming');
+
+			expect(instances[0]!.stop).toHaveBeenCalled();
+			expect(instances).toHaveLength(2);
+			expect(instances[1]!.renderer).toBe(nextClient.renderer);
+			expect(instances[1]!.start).toHaveBeenCalled();
+		} finally {
+			touchHook.ctor = null;
+			if (prevMaxTouch) Object.defineProperty(navigator, 'maxTouchPoints', prevMaxTouch);
+			else Reflect.deleteProperty(navigator, 'maxTouchPoints');
+			Object.defineProperty(window, 'innerWidth', { value: prevWidth, configurable: true });
+		}
 	});
 });
