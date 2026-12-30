@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"net/url"
 	"regexp"
@@ -103,6 +104,9 @@ type Service struct {
 	beforeMutation     func()
 	renewFails         func() bool
 	pausedFor          func() time.Duration
+	// labelWaits are the agents that didn't answer for their labels, by
+	// connection and agent
+	labelWaits map[string]labelWait
 	// beforeSettingsWrite runs in Update between reading the row and
 	// writing it (tests)
 	beforeSettingsWrite func()
@@ -226,6 +230,7 @@ func (s *Service) forget(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.buckets, id)
+	maps.DeleteFunc(s.labelWaits, func(key string, _ labelWait) bool { return strings.HasPrefix(key, id+"/") })
 }
 
 const sealKind = "wazuh"

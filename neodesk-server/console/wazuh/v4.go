@@ -507,6 +507,7 @@ var v4Codes = map[int]string{
 	1740: "The agent is not connected.",
 	1710: "The group does not exist.",
 	3013: "Wazuh runs no cluster.",
+	3021: "Wazuh didn't finish the request within its own time limit. It is busy, has just started, or waits for an agent that doesn't answer.",
 	4000: "Permission denied.",
 	4002: "The role does not exist.",
 	4005: "The name exists already.",
@@ -603,6 +604,18 @@ func apiError(status int, body []byte) *RequestError {
 		kind = KindDenied
 	}
 	return &RequestError{Target: TargetAPI, Kind: kind, Status: status, Code: code, Message: codeText(TargetAPI, code, status)}
+}
+
+// timedOut reports whether Wazuh gave a request up (3021): it wasn't done
+// within Wazuh's own 10 seconds.
+//
+// Wazuh's API runs ordinary requests in one worker process, one at a time.
+// The request goes on there after the answer, and until it is done every
+// other one ends with 3021 too: when it waits for an agent that doesn't
+// answer, for a minute.
+func timedOut(err error) bool {
+	var re *RequestError
+	return errors.As(err, &re) && re.Target == TargetAPI && re.Code == 3021
 }
 
 func basic(user, password string) func(*http.Request) {
@@ -1084,6 +1097,8 @@ func (c *v4) ManagerAgent() string { return v4ManagerAgent }
 // answers 1740 for an agent that is not active, 1117 for one it still
 // calls active but can't reach (a computer switched off a moment ago) and
 // 1703 for the manager.
+// Nothing else in the API names an agent's labels, and an agent that hangs
+// keeps Wazuh's whole API waiting for a minute (timedOut).
 // Labels in the alerts index lag one keepalive behind a change, and
 // GET /agents doesn't carry them (checked on 4.14.11).
 func (c *v4) AgentLabels(ctx context.Context, id string) (map[string]string, error) {

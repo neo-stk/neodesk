@@ -27,6 +27,9 @@ const (
 	// LabelRecheck is how often the labels of a connected agent are read
 	// again when nothing about it changed.
 	LabelRecheck = 24 * time.Hour
+	// labelRetry is how long an agent that didn't answer for its labels
+	// waits before it is asked again the first time.
+	labelRetry = time.Hour
 	// agentSyncDeadline bounds one sync; agentSyncClaim is how long its
 	// claim lasts.
 	agentSyncDeadline = 4 * time.Minute
@@ -357,6 +360,11 @@ func (s *Service) syncAgents(wazuhCtx, dbCtx context.Context, c *Connection, run
 		}
 		return res
 	}
+	for id, a := range seen {
+		if a.Status != "active" {
+			s.labelsAnswered(c.ID, id)
+		}
+	}
 	left := labelCap(c) - int(atomic.LoadInt64(requests))
 	if stop(s.readLabels(wazuhCtx, dbCtx, c, run, cl, left, now, res)) {
 		return res
@@ -619,6 +627,12 @@ func labelCap(c *Connection) int {
 // read, read before their name changed, or read longer ago than
 // LabelRecheck. Wazuh answers only for connected agents, so an agent that
 // is not keeps the label last read. At most limit reads, oldest first.
+//
+// An agent that hangs keeps Wazuh's API busy for a minute, and nobody else
+// gets an answer meanwhile (timedOut). So the reading ends there for this
+// sync, which is no error. That agent then waits (labelWait) and comes after
+// all others, so the next sync goes on with them. The notes name it until it
+// answers or loses its connection.
 func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run *syncRun, cl Client, limit int, now int64, res *SyncResult) error {
 	due, err := loadAgents(dbCtx, s.o.DB, `connection_id = ? AND gone_ms = 0 AND status = 'active' AND agent_id <> ?
 		AND (label_read_ms = 0 OR label_read_ms < ?) ORDER BY label_read_ms, agent_id`,
@@ -626,6 +640,9 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 	if err != nil {
 		return err
 	}
+	due, silent := s.labelsDue(due, now)
+	waiting := len(silent)
+	res.LabelsLeft = waiting
 	type read struct {
 		a  *AgentRow
 		id string
@@ -634,7 +651,7 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 	var readErr error
 	for i, a := range due {
 		if i >= limit {
-			res.LabelsLeft = len(due) - i
+			res.LabelsLeft = waiting + len(due) - i
 			break
 		}
 		labels, err := cl.AgentLabels(wazuhCtx, a.AgentID)
@@ -642,16 +659,25 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 			continue
 		}
 		if err != nil {
-			res.LabelsLeft = len(due) - i
-			readErr = err
+			res.LabelsLeft = waiting + len(due) - i
+			if timedOut(err) {
+				s.labelsWait(a, now)
+				silent = append(silent, a)
+			} else {
+				readErr = err
+			}
 			break
 		}
+		s.labelsAnswered(c.ID, a.AgentID)
 		id := strings.TrimSpace(labels[LabelDeviceID])
 		if id != "" && !DeviceIDPattern.MatchString(id) {
 			id = ""
 			res.Hidden++
 		}
 		reads = append(reads, read{a, id})
+	}
+	if len(silent) > 0 {
+		res.Notes = append(res.Notes, silentAgentsNote(silent))
 	}
 	if len(reads) > 0 {
 		// The labels read go in together, each onto the row it was read
@@ -677,6 +703,82 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 		}
 	}
 	return readErr
+}
+
+// labelWait is an agent that didn't answer for its labels: its
+// registration, when it is asked again, and the pause that led there. It is
+// kept in memory only: after a restart each such agent is asked once more.
+type labelWait struct {
+	rowKey string
+	until  int64
+	pause  time.Duration
+}
+
+func labelWaitKey(connID, agentID string) string { return connID + "/" + agentID }
+
+// labelsDue are the agents of due that can be asked now, the ones that
+// didn't answer the last time at the end, and those that still wait.
+func (s *Service) labelsDue(due []*AgentRow, now int64) (ask, silent []*AgentRow) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var last []*AgentRow
+	for _, a := range due {
+		switch w, ok := s.labelWaits[labelWaitKey(a.ConnectionID, a.AgentID)]; {
+		case !ok || w.rowKey != a.RowKey:
+			ask = append(ask, a)
+		case w.until <= now:
+			last = append(last, a)
+		default:
+			silent = append(silent, a)
+		}
+	}
+	return append(ask, last...), silent
+}
+
+// labelsWait notes that an agent didn't answer: it waits labelRetry,
+// doubled each time up to LabelRecheck.
+func (s *Service) labelsWait(a *AgentRow, now int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.labelWaits == nil {
+		s.labelWaits = map[string]labelWait{}
+	}
+	key := labelWaitKey(a.ConnectionID, a.AgentID)
+	pause := labelRetry
+	if w, ok := s.labelWaits[key]; ok && w.rowKey == a.RowKey {
+		pause = min(2*w.pause, LabelRecheck)
+	}
+	s.labelWaits[key] = labelWait{rowKey: a.RowKey, until: now + pause.Milliseconds(), pause: pause}
+}
+
+// labelsAnswered ends an agent's wait: it answered, or it lost its
+// connection, so it is asked as soon as it is back.
+func (s *Service) labelsAnswered(connID, agentID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.labelWaits, labelWaitKey(connID, agentID))
+}
+
+// silentAgentsNote names the agents that didn't answer for their labels,
+// the first few of many.
+func silentAgentsNote(silent []*AgentRow) string {
+	const most = 5
+	names := make([]string, 0, most)
+	for _, a := range silent[:min(len(silent), most)] {
+		name := a.AgentID
+		if a.Name != "" {
+			name += " (" + a.Name + ")"
+		}
+		names = append(names, name)
+	}
+	if len(silent) == 1 {
+		return "Agent " + names[0] + " is connected but didn't answer when Wazuh asked it for its labels. The other agents were synced. NeoDesk asks it again by itself, after a while and when it reconnects."
+	}
+	list := strings.Join(names, ", ")
+	if n := len(silent) - most; n > 0 {
+		list += fmt.Sprintf(" and %d more", n)
+	}
+	return fmt.Sprintf("%d agents are connected but didn't answer when Wazuh asked them for their labels: %s. The other agents were synced. NeoDesk asks them again by itself, after a while and when they reconnect.", len(silent), list)
 }
 
 // ---- the record of each sync
