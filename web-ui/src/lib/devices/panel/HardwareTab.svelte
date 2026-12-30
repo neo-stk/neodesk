@@ -1,11 +1,13 @@
 <!--
   Hardware: what the client reported (system, processor, memory, displays,
   encoders) and the agent's inventory report below it. "Read again" asks
-  the device to send its hardware details again (device.edit).
+  the device to send its hardware details again (device.edit). On NeoDesk
+  Headless it also says how its update stands, with "Update now" where the
+  device takes it.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { formatBytes, formatNumber } from '#lib/i18n/format.ts';
+	import { formatBytes, formatList, formatNumber } from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { docsHref } from '#lib/docs.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -13,9 +15,9 @@
 	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import States from '#lib/ui/States.svelte';
-	import { refreshHardware } from '../panel-actions.svelte.ts';
+	import { refreshHardware, updateNow } from '../panel-actions.svelte.ts';
 	import type { PanelData } from '../panel-data.svelte.ts';
-	import { headlessUpdate, sysinfoOf, type PanelDevice } from '../panel-logic.ts';
+	import { canUpdateNow, sysinfoOf, updateLines, type PanelDevice } from '../panel-logic.ts';
 	import InventoryReport from './InventoryReport.svelte';
 	import PanelSection from './PanelSection.svelte';
 
@@ -26,10 +28,12 @@
 		items.filter((f): f is Fact => !!f);
 
 	const sys = $derived(sysinfoOf(device));
-	const update = $derived(headlessUpdate(device));
+	const updates = $derived(updateLines(device));
+	const offerUpdate = $derived(canUpdateNow(device, can));
 	const canRefresh = $derived(!device.soft_deleted && can('device.edit'));
 	const inv = $derived(data.inventory);
 	let refreshing = $state(false);
+	let asking = $state(false);
 
 	$effect(() => {
 		if (untrack(() => data.inventory.state) === 'idle') void data.loadInventory();
@@ -41,6 +45,15 @@
 			await refreshHardware(device);
 		} finally {
 			refreshing = false;
+		}
+	}
+
+	async function askForUpdate() {
+		asking = true;
+		try {
+			await updateNow(device);
+		} finally {
+			asking = false;
 		}
 	}
 
@@ -80,6 +93,11 @@
 </script>
 
 {#snippet readAgain()}
+	{#if offerUpdate || asking}
+		<Button size="sm" icon="update" busy={asking} onclick={askForUpdate}
+			>{t('device_detail.update_now')}</Button
+		>
+	{/if}
 	{#if canRefresh}
 		<Button size="sm" icon="refresh" busy={refreshing} onclick={refresh}
 			>{t('device_detail.read_again')}</Button
@@ -101,12 +119,15 @@
 				>
 			</p>
 		{/if}
-		{#if update}
+		{#each updates as line (line.key)}
 			<p class="headless-note">
-				{t(update.key, { version: update.version })}
-				{#if update.reason}{t('device_detail.headless_state_reason', { reason: update.reason })}{/if}
+				{t(line.key, { version: line.version ?? '' })}
+				{#if line.reason}{t('device_detail.headless_state_reason', { reason: line.reason })}{/if}
+				{#if line.open?.length}{t('device_detail.update_now_open', {
+						list: formatList(line.open.map((key) => t(key)))
+					})}{/if}
 			</p>
-		{/if}
+		{/each}
 	</PanelSection>
 
 	{#if cpuFacts.length}

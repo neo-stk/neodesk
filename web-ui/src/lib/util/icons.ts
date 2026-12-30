@@ -31,6 +31,7 @@ export const OWN_ICONS = {
 	connect_terminal: 'terminal',
 	compliance_scan: 'fact_check',
 	remediate: 'build',
+	update: 'system_update',
 	encode: 'code',
 	decode: 'text_fields',
 	generate: 'summarize',

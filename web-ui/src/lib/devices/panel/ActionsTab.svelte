@@ -14,6 +14,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import * as actions from '../actions.svelte.ts';
 	import { opensSignedOutShell } from '../model.ts';
+	import { updateNow } from '../panel-actions.svelte.ts';
 	import { identityOf, panelActions, type ActionId, type PanelDevice } from '../panel-logic.ts';
 	import PanelSection from './PanelSection.svelte';
 	import ResponseSection from './ResponseSection.svelte';
@@ -178,6 +179,12 @@
 			desc: tf('headless.shell_user_desc', 'The account terminal and file sessions run as'),
 			icon: ICONS.terminal,
 			go: () => actions.changeShellUser(d)
+		},
+		'update-now': {
+			label: t('device_detail.update_now'),
+			desc: t('device_detail.update_now_desc'),
+			icon: ICONS.update,
+			go: () => updateNow(d)
 		},
 		'access-policy': {
 			label: t('devices.access_policy'),
