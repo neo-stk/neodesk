@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
 )
 
@@ -32,20 +31,19 @@ func (s *Server) QueueMeshAgent(req meshcentral.MeshEnrollment) error {
 			return errors.New("too many pending enrollment requests")
 		}
 	}
-	if err := s.storePendingDevice(&EnrollmentRequest{
+	waiting := &EnrollmentRequest{
 		DeviceID:   req.DeviceID,
 		UUID:       req.NodeID,
 		Hostname:   req.Hostname,
 		Platform:   "mesh",
 		DeviceType: "mesh_agent",
-	}, req.IP); err != nil {
+	}
+	news, err := s.storePendingDevice(waiting, req.IP)
+	if err != nil {
 		return fmt.Errorf("store pending request: %w", err)
 	}
-	if existing == "" && s.eventBus != nil {
-		s.eventBus.Publish(events.Event{
-			Type: events.EventEnrollmentPending,
-			Data: map[string]string{"device_id": req.DeviceID, "ip": req.IP},
-		})
+	if news {
+		s.publishWaiting(waiting, req.IP) // the gateway writes the entry
 	}
 	return nil
 }

@@ -61,13 +61,23 @@ func changePendingDevice(raw string, req *EnrollmentRequest, clientIP string) (s
 			changed = true
 		}
 	}
-	fill("hostname", entry.Hostname, req.Hostname)
-	fill("platform", entry.Platform, req.Platform)
+	// The name, the platform and the address follow the computer while it
+	// waits, for one that names the uuid of the request, and its key when the
+	// request has one. Anyone else only fills what is empty.
+	same := entry.UUID != "" && entry.UUID == req.UUID && (entry.PublicKey == "" || req.PublicKey != "")
+	follow := func(name, current, value string) {
+		if same && value != "" && value != current {
+			current = ""
+		}
+		fill(name, current, value)
+	}
+	follow("hostname", entry.Hostname, req.Hostname)
+	follow("platform", entry.Platform, req.Platform)
 	fill("version", entry.Version, req.Version)
 	fill("device_type", entry.DeviceType, strings.TrimSpace(req.DeviceType))
 	fill("bundle_id", entry.BundleID, normalizeEnrollmentBundleID(req.BundleID))
 	fill("tags", entry.Tags, normalizeEnrollmentTags(req.Tags))
-	fill("ip", entry.IP, clientIP)
+	follow("ip", entry.IP, clientIP)
 	if registered != "" && incoming == registered {
 		fill("public_key", entry.PublicKey, req.PublicKey)
 	}

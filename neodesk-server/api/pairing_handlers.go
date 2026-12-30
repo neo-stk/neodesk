@@ -694,7 +694,8 @@ func (s *Server) enrollPairedDevice(r *http.Request, req *EnrollmentRequest) Enr
 				Message: "Enrollment is locked - a valid enrollment token is required",
 			}
 		}
-		if err := s.storePendingDevice(req, s.remoteIP(r)); errors.Is(err, errWaitingFull) {
+		news, err := s.storePendingDevice(req, s.remoteIP(r))
+		if errors.Is(err, errWaitingFull) {
 			return EnrollmentResponse{
 				Status: "rejected", DeviceID: req.DeviceID, Error: errWaitingFull.Error(),
 				Message: "Too many computers wait for approval on this server",
@@ -706,6 +707,9 @@ func (s *Server) enrollPairedDevice(r *http.Request, req *EnrollmentRequest) Enr
 				Status: "rejected", DeviceID: req.DeviceID, Error: "identity_conflict",
 				Message: "Device ID is already pending for a different machine",
 			}
+		}
+		if news {
+			s.announceWaiting(req, s.remoteIP(r))
 		}
 		return EnrollmentResponse{
 			Status: "pending", DeviceID: req.DeviceID, HeartbeatSec: 5,

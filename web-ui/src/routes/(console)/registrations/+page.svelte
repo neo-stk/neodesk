@@ -55,7 +55,7 @@
 	import { formatNumber, formatRelative } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
-	import { loadRegistrationCount, onPanelEvents } from '#lib/shell/live-events.svelte.ts';
+	import { live, loadRegistrationCount, onPanelEvents } from '#lib/shell/live-events.svelte.ts';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { openDevice } from '#lib/state/devicePanel.svelte.ts';
@@ -208,6 +208,14 @@
 			if (p.type === 'registration_pending' || p.type === 'registration_changed') held.push();
 		})
 	);
+	// The server tells of a waiting computer once. One whose message was missed,
+	// while the connection was gone, shows in the count, which comes by itself
+	let counted = untrack(() => live.registrations);
+	$effect(() => {
+		const n = live.registrations;
+		if (n !== null && counted !== null && n > counted) untrack(() => held.push());
+		counted = n;
+	});
 
 	/* ── What the approve form needs, once per visit ── */
 
