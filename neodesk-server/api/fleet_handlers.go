@@ -800,7 +800,13 @@ func (s *Server) handleGetFleetTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fleet := s.db.Fleet()
-	runs, err := fleet.ListFleetRuns(task.ID, 0)
+	batch := 0
+	if raw := r.URL.Query().Get("batch"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			batch = n
+		}
+	}
+	runs, err := fleet.ListFleetRuns(task.ID, batch)
 	var lastFinished string
 	if err == nil && r.URL.Query().Get("include_open") == "1" {
 		var open []*db.FleetRun

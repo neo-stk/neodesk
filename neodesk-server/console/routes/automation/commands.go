@@ -292,6 +292,7 @@ type fleetTaskRuns struct {
 type fleetRun struct {
 	ID         int64  `json:"id"`
 	Batch      int    `json:"batch"`
+	DeviceID   string `json:"device_id"`
 	Status     string `json:"status"`
 	Output     string `json:"output"`
 	StartedAt  string `json:"started_at"`
@@ -351,7 +352,7 @@ func (h *handlers) fleetRunOf(ctx context.Context, device, task string, tooOld b
 	if tooOld {
 		return notDelivered, true
 	}
-	resp, err := h.d.GoAPI.Get(ctx, "/fleet/tasks/"+goapi.EncodeURIComponent(task))
+	resp, err := h.d.GoAPI.Get(ctx, "/fleet/tasks/"+goapi.EncodeURIComponent(task)+"?batch=1")
 	if err != nil {
 		if goapi.AsError(err).Status() == http.StatusNotFound {
 			return notDelivered, true
@@ -365,6 +366,9 @@ func (h *handlers) fleetRunOf(ctx context.Context, device, task string, tooOld b
 	var latest *fleetRun
 	for i := range answer.Runs {
 		r := &answer.Runs[i]
+		if r.DeviceID != "" && r.DeviceID != device {
+			continue
+		}
 		if latest == nil || r.Batch > latest.Batch || r.Batch == latest.Batch && r.ID > latest.ID {
 			latest = r
 		}
