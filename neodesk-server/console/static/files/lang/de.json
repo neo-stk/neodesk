@@ -1908,7 +1908,8 @@
     "unit_percent": "%",
     "unit_seconds": "Sekunden",
     "view_result": "Ergebnis anzeigen",
-    "waiting_count": "{count} warten auf das Gerät"
+    "waiting_count": "{count} warten auf das Gerät",
+    "type_disk_usage_all": "Festplattenauslastung, alle Laufwerke zusammen (%)"
   },
   "backup": {
     "backup_date": "Sicherungsdatum",

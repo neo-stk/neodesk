@@ -259,6 +259,12 @@ what an alert raised from Wazuh still has to send, one row per step (its
 event, its ticket, the ticket's event, an audit entry), with its tries and
 whether it gave up.
 
+`create alert_over` is the last step in both orders. It holds since when an
+alert rule's condition holds for a device without a break, by the readings
+of its heartbeats, so that one stretch over a limit raises one alert. The
+rows go with their rule, when the rule is turned off, and with the device
+when it is deleted.
+
 On PostgreSQL five groups of indexes are created apart from their tables, at
 the place Node created them, and on both databases the indexes of the
 alerts from other systems and of the devices' reports:

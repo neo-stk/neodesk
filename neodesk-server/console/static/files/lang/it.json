@@ -1908,7 +1908,8 @@
     "unit_percent": "%",
     "unit_seconds": "secondi",
     "view_result": "Vedi risultato",
-    "waiting_count": "{count} in attesa del dispositivo"
+    "waiting_count": "{count} in attesa del dispositivo",
+    "type_disk_usage_all": "Utilizzo disco, tutti i dischi insieme (%)"
   },
   "backup": {
     "backup_date": "Data backup",

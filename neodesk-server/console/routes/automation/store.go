@@ -312,6 +312,9 @@ func deleteRule(ctx context.Context, db *store.DB, id jsbind.Value) error {
 			return err
 		}
 	}
+	if err := alerts.ForgetStretches(ctx, db, int64(id.ToNumber())); err != nil {
+		return err
+	}
 	return alerts.ForgetWazuhRule(ctx, db, int64(id.ToNumber()))
 }
 

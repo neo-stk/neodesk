@@ -22,6 +22,10 @@ type Reading struct {
 	Value, Threshold float64
 }
 
+// AllDisks is the measure of a rule on disk use that saw the used part of
+// all disks together, from an app that doesn't tell its fullest disk.
+const AllDisks = "disk_usage_all"
+
 // ops are the comparisons by the names rules store them.
 var ops = map[string]string{"gt": "gt", "gte": "gte", "lt": "lt", "lte": "lte", "eq": "eq", "neq": "neq",
 	">": "gt", ">=": "gte", "<": "lt", "<=": "lte", "==": "eq", "=": "eq", "!=": "neq"}

@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "detik",
     "view_result": "Lihat hasil",
-    "waiting_count": "{count} menunggu perangkat"
+    "waiting_count": "{count} menunggu perangkat",
+    "type_disk_usage_all": "Penggunaan Disk, semua disk digabung (%)"
   },
   "backup": {
     "backup_date": "Tanggal cadangan",

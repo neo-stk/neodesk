@@ -1919,7 +1919,8 @@
     "unit_percent": "%",
     "unit_seconds": "sekund",
     "view_result": "Zobrazit výsledek",
-    "waiting_count": "čeká na zařízení: {count}"
+    "waiting_count": "čeká na zařízení: {count}",
+    "type_disk_usage_all": "Využití disku, všechny disky dohromady (%)"
   },
   "backup": {
     "backup_date": "Datum zálohy",

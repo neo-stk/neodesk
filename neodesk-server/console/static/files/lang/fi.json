@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "sekuntia",
     "view_result": "Näytä tulos",
-    "waiting_count": "odottaa laitetta {count}"
+    "waiting_count": "odottaa laitetta {count}",
+    "type_disk_usage_all": "Levyn käyttö, kaikki levyt yhteensä (%)"
   },
   "backup": {
     "backup_date": "Varmuuskopiopäivä",

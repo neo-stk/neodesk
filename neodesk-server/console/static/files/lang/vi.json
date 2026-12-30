@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "giây",
     "view_result": "Xem kết quả",
-    "waiting_count": "{count} đang chờ thiết bị"
+    "waiting_count": "{count} đang chờ thiết bị",
+    "type_disk_usage_all": "Sử dụng đĩa, tất cả các đĩa cộng lại (%)"
   },
   "backup": {
     "backup_date": "Ngày sao lưu",

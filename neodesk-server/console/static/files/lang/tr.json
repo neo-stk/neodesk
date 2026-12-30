@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "saniye",
     "view_result": "Sonucu görüntüle",
-    "waiting_count": "{count} cihazı bekliyor"
+    "waiting_count": "{count} cihazı bekliyor",
+    "type_disk_usage_all": "Disk Kullanımı, tüm diskler birlikte (%)"
   },
   "backup": {
     "backup_date": "Yedek tarihi",

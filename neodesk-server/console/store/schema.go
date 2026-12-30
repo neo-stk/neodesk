@@ -325,6 +325,8 @@ func sqliteSteps() []step {
 	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TEXT DEFAULT NULL")...)
 	s = append(s, auditRecordColumns("TEXT DEFAULT NULL")...)
 	s = append(s, signOnLink()...)
+	// Since when an alert rule's condition holds for a device
+	s = append(s, createTable("alert_over"))
 	return s
 }
 
@@ -451,6 +453,8 @@ func postgresSteps() []step {
 	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TIMESTAMPTZ DEFAULT NULL")...)
 	s = append(s, auditRecordColumns("TIMESTAMPTZ DEFAULT NULL")...)
 	s = append(s, signOnLink()...)
+	// Since when an alert rule's condition holds for a device
+	s = append(s, createTable("alert_over"))
 	return s
 }
 

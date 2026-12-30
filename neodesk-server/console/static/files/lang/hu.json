@@ -1914,7 +1914,8 @@
     "unit_percent": "%",
     "unit_seconds": "másodperc",
     "view_result": "Eredmény megtekintése",
-    "waiting_count": "{count} az eszközre vár"
+    "waiting_count": "{count} az eszközre vár",
+    "type_disk_usage_all": "Lemezhasználat, az összes lemez együtt (%)"
   },
   "backup": {
     "backup_date": "Biztonsági mentés dátuma",

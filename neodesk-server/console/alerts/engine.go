@@ -5,10 +5,12 @@
 // A rule (a row of alert_rules) has a condition type, an operator and a
 // value:
 //
-//	cpu_usage         the CPU load a device reports with its telemetry
-//	memory_usage      used memory in percent, from the same report
-//	disk_usage        the fullest disk in percent, from an inventory
-//	idle_duration     seconds without input, from an activity report
+//	cpu_usage         the CPU load of a device, from its heartbeats
+//	memory_usage      used memory in percent, from the same reading
+//	disk_usage        the fullest disk in percent, from a heartbeat that
+//	                  has it or an inventory
+//	idle_duration     seconds without input, from a heartbeat that has
+//	                  them or an activity report
 //	offline_duration  seconds since a device was last seen, from the sweep
 //	date_field_within a date field of the device, once a day (datefield.go)
 //	custom            never checked: it has nothing to compare
@@ -32,7 +34,8 @@
 // still offline when the window and its grace time are over raises its
 // alert with the next sweep, once.
 //
-// Nothing in the package runs on its own. The routes call EvaluateRules
+// Nothing in the package runs on its own. The API server's heartbeats come
+// in through EvaluateUsage (usage.go), the routes call EvaluateRules
 // and EvaluateTelemetry (usually through EvaluateInBackground), and the
 // console's job registry calls Sweep once a minute when it is told to, and
 // RunDateFields checks the date field rules once a day.
@@ -325,7 +328,14 @@ func (e *Engine) loadRules(ctx context.Context, metricType string) []Rule {
 // whether an alert is in its cooldown and then leaves it. A report is
 // evaluated as before, in the cooldown step alone, so a reading just
 // before the cooldown ends waits for the writer and counts after it.
+//
+// metricType can be alertreading.AllDisks: the value goes to the rules on
+// disk use, and the alert says that it is all disks together.
 func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsbind.Value, metricType string, metric, minCooldownSecs float64, peek bool) error {
+	measure, note := metricType, ""
+	if measure == alertreading.AllDisks {
+		metricType, note = "disk_usage", ", all disks together"
+	}
 	for _, rule := range rules {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -354,7 +364,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		// The mails, channel messages, summary mails and the Alerts tab
 		// write what the rule saw in their reader's language; the stored
 		// message stays English (#583)
-		reading := &alertreading.Reading{Metric: metricType, Op: op, Value: metric, Threshold: limit}
+		reading := &alertreading.Reading{Metric: measure, Op: op, Value: metric, Threshold: limit}
 
 		cooldown, err := ruleCooldown(rule.CooldownSecs)
 		if err != nil {
@@ -405,7 +415,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			}
 			var t texts
 			message = t.of(rule.Name) + ": " + metricType + " = " + jsbind.NumberString(metric) +
-				" (" + op + " " + t.of(rule.ConditionValue) + ")"
+				" (" + op + " " + t.of(rule.ConditionValue) + ")" + note
 			if textErr = t.err; textErr != nil {
 				return textErr
 			}
@@ -448,13 +458,16 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			ruleID, _ := jsString(rule.ID)
 			ruleName, _ := jsString(rule.Name)
 			sev, _ := jsString(severity)
+			data := map[string]any{
+				"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
+				"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,
+			}
+			if measure != metricType {
+				data["measure"] = measure
+			}
 			e.opts.Integrations.Emit(ctx, integrations.Event{
 				Type: integrations.AlertRaised, Device: &integrations.Device{ID: device}, Subject: ruleName,
-				Link: integrations.DeviceLink(device),
-				Data: map[string]any{
-					"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
-					"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,
-				},
+				Link: integrations.DeviceLink(device), Data: data,
 			})
 		}
 

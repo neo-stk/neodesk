@@ -1910,6 +1910,7 @@ table	alert_history	console/store	tenant-resource
 table	alert_rule_fields	console/store	tenant-resource
 table	alert_rule_wazuh	console/store	tenant-resource
 table	alert_rules	console/store	tenant-resource
+table	alert_over	console/store	tenant-resource
 table	alert_work	console/store	tenant-job
 table	api_keys	db/sqlite	credential
 table	audit_alarms	console/store	history

@@ -1936,7 +1936,8 @@
     "unit_percent": "%",
     "unit_seconds": "секунд",
     "view_result": "Переглянути результат",
-    "waiting_count": "очікують пристрій: {count}"
+    "waiting_count": "очікують пристрій: {count}",
+    "type_disk_usage_all": "Використання диска, усі диски разом (%)"
   },
   "backup": {
     "backup_date": "Дата резервної копії",

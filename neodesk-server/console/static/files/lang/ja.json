@@ -1908,7 +1908,8 @@
     "unit_percent": "%",
     "unit_seconds": "秒",
     "view_result": "結果を表示",
-    "waiting_count": "デバイス待ち {count} 件"
+    "waiting_count": "デバイス待ち {count} 件",
+    "type_disk_usage_all": "ディスク使用量、全ディスク合計 (%)"
   },
   "backup": {
     "backup_date": "バックアップ日",

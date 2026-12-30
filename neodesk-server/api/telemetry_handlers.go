@@ -121,7 +121,7 @@ func (s *Server) saveClientTelemetry(deviceID string, raw json.RawMessage) {
 	if len(envelope.Metrics) > 0 {
 		s.saveTelemetrySnapshot(deviceID, "metrics", envelope.SampleID, envelope.Status["metrics"],
 			envelope.CollectedAt, envelope.Metrics)
-		s.savePeerUsage(deviceID, envelope.Status["metrics"], envelope.Metrics)
+		s.savePeerUsage(deviceID, envelope.Status["metrics"], envelope.CollectedAt, envelope.Metrics)
 	}
 	for _, snapshot := range envelope.Snapshots {
 		s.saveDeviceSnapshot(deviceID, snapshot)
@@ -188,8 +188,15 @@ type telemetryMetrics struct {
 	CPU       *float64 `json:"cpu_percent"`
 	CPUWindow *float64 `json:"cpu_window_seconds"`
 	Memory    *float64 `json:"memory_percent"`
-	Disk      *float64 `json:"disk_percent"`
-	Network   *struct {
+	// Disk is the used part of all disks together
+	Disk *float64 `json:"disk_percent"`
+	// FullestDisk is the used part of the fullest disk, without removable
+	// disks and network mounts, which the alert rules on disk use watch.
+	// An app that knows the member sends it always, null when it can't tell
+	FullestDisk json.RawMessage `json:"fullest_disk_percent"`
+	// Idle is the time without input, from an app that may tell it
+	Idle    *float64 `json:"idle_seconds"`
+	Network *struct {
 		// Bits per second
 		Received    *float64 `json:"received_bps"`
 		Transmitted *float64 `json:"transmitted_bps"`
@@ -205,8 +212,8 @@ func percent(v *float64) *float64 {
 	return &p
 }
 
-// rate is a non-negative rate in bits per second, as peer_metrics holds
-// it, or nil.
+// rate is a value from 0 up (a rate in bits per second, as peer_metrics
+// holds it, or a time), or nil.
 func rate(bitsPerSecond *float64) *float64 {
 	v := bitsPerSecond
 	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) || *v < 0 {
@@ -220,8 +227,8 @@ func rate(bitsPerSecond *float64) *float64 {
 // usage history (peer_metrics), which the device page draws. The CPU value
 // counts only with the time it covers: clients up to 1.5.0-rc.7 sent the
 // reading of a single refresh, 100 on Windows and 0 on Linux whatever the
-// load (L480).
-func (s *Server) savePeerUsage(deviceID, status string, raw json.RawMessage) {
+// load (L480). A reading that is current goes to the alert rules too.
+func (s *Server) savePeerUsage(deviceID, status, collectedAt string, raw json.RawMessage) {
 	if status != "" && status != "ok" {
 		return
 	}
@@ -236,11 +243,63 @@ func (s *Server) savePeerUsage(deviceID, status string, raw json.RawMessage) {
 	if m.Network != nil {
 		usage.NetRx, usage.NetTx = rate(m.Network.Received), rate(m.Network.Transmitted)
 	}
+	if current(collectedAt, time.Now()) {
+		report := UsageReport{DeviceID: deviceID, CPU: usage.CPU, Memory: usage.Memory, IdleSeconds: rate(m.Idle)}
+		if len(m.FullestDisk) == 0 {
+			report.AllDisks = usage.Disk
+		} else {
+			var fullest *float64
+			if json.Unmarshal(m.FullestDisk, &fullest) == nil {
+				report.FullestDisk = percent(fullest)
+			}
+		}
+		s.reportUsage(report)
+	}
 	if usage.Empty() {
 		return
 	}
 	if err := s.db.SavePeerUsage(deviceID, usage); err != nil {
 		log.Printf("[api] Failed to save the usage sample of %s: %v", deviceID, err)
+	}
+}
+
+// usageMaxAge is how far the time of a reading may be from the server's
+// clock for the alert rules to look at it.
+const usageMaxAge = 10 * time.Minute
+
+// current reports whether a reading was taken just now. One that waited on
+// the device, and one of a device whose clock is wrong, says nothing about
+// the device's load at this moment.
+func current(collectedAt string, now time.Time) bool {
+	at, err := time.Parse(time.RFC3339, collectedAt)
+	return err == nil && now.Sub(at).Abs() <= usageMaxAge
+}
+
+// UsageReport is the usage a device's verified heartbeat reports, for the
+// console's alert rules. A value the device didn't send is nil.
+type UsageReport struct {
+	DeviceID string
+	// CPU, Memory and FullestDisk are in percent
+	CPU, Memory, FullestDisk *float64
+	// AllDisks is the used part of all disks together, only from an app
+	// that doesn't know FullestDisk
+	AllDisks    *float64
+	IdleSeconds *float64
+}
+
+// SetUsageReports names who gets the usage of each verified heartbeat (the
+// console's alert rules); nil for nobody. fn must not block.
+func (s *Server) SetUsageReports(fn func(UsageReport)) {
+	if fn == nil {
+		s.usageReports.Store(nil)
+		return
+	}
+	s.usageReports.Store(&fn)
+}
+
+func (s *Server) reportUsage(u UsageReport) {
+	if fn := s.usageReports.Load(); fn != nil {
+		(*fn)(u)
 	}
 }
 

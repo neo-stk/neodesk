@@ -38,6 +38,7 @@ var englishMailWords = map[string]string{
 	"automation.type_cpu_usage":                "CPU use (%)",
 	"automation.type_memory_usage":             "Memory use (%)",
 	"automation.type_disk_usage":               "Disk use (%)",
+	"automation.type_disk_usage_all":           "Disk use, all disks together (%)",
 	"automation.type_offline_duration":         "Time offline (seconds)",
 	"automation.type_idle_duration":            "Time idle (seconds)",
 	"automation.type_custom":                   "Custom",

@@ -1908,7 +1908,8 @@
     "unit_percent": "%",
     "unit_seconds": "초",
     "view_result": "결과 보기",
-    "waiting_count": "장치 대기 중 {count}개"
+    "waiting_count": "장치 대기 중 {count}개",
+    "type_disk_usage_all": "디스크 사용량, 모든 디스크 합계(%)"
   },
   "backup": {
     "backup_date": "백업 날짜",
