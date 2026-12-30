@@ -1534,9 +1534,22 @@ is_local_postgresql_host() {
     esac
 }
 
+# as_postgres CMD...: runs a command as the system account postgres. It
+# doesn't need sudo, which a small system may not have, and starts in a
+# folder that account may read.
+as_postgres() {
+    (
+        cd /
+        if command -v runuser &>/dev/null; then
+            exec runuser -u postgres -- "$@"
+        fi
+        exec setpriv --reuid=postgres --regid=postgres --init-groups -- "$@"
+    )
+}
+
 postgresql_hba_file_path() {
     local hba_file
-    hba_file=$(sudo -u postgres psql -v ON_ERROR_STOP=1 -Atqc "SHOW hba_file;" 2>/dev/null) || return 1
+    hba_file=$(as_postgres psql -v ON_ERROR_STOP=1 -Atqc "SHOW hba_file;" 2>/dev/null) || return 1
     hba_file="${hba_file//$'\r'/}"
     [ -n "$hba_file" ] || return 1
     printf '%s\n' "$hba_file"
@@ -1584,7 +1597,7 @@ ensure_postgresql_local_hba_rules() {
     fi
 
     local backup_file="${hba_file}.neodesk-backup-$(date +%Y%m%d%H%M%S)"
-    if ! sudo cp -p "$hba_file" "$backup_file" || ! sudo chmod 600 "$backup_file"; then
+    if ! cp -p "$hba_file" "$backup_file" || ! chmod 600 "$backup_file"; then
         print_error "Could not back up PostgreSQL pg_hba.conf before editing"
         return 1
     fi
@@ -1634,7 +1647,7 @@ ensure_postgresql_local_hba_rules() {
         return 1
     fi
 
-    if ! sudo cp "$temp_file" "$hba_file"; then
+    if ! cp "$temp_file" "$hba_file"; then
         rm -f "$temp_file"
         print_error "Could not update PostgreSQL pg_hba.conf"
         print_info "The original file remains available at: $backup_file"
@@ -4311,14 +4324,14 @@ setup_postgresql_database() {
 
     # The statements with the password go in on standard input
     print_step "Creating PostgreSQL user '$POSTGRESQL_USER'..."
-    printf '%s\n' "CREATE USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql' CREATEDB;" | sudo -u postgres psql -v ON_ERROR_STOP=1 2>/dev/null || {
+    printf '%s\n' "CREATE USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql' CREATEDB;" | as_postgres psql -v ON_ERROR_STOP=1 2>/dev/null || {
         print_warning "User might already exist, trying to update password..."
-        printf '%s\n' "ALTER USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql';" | sudo -u postgres psql -v ON_ERROR_STOP=1 2>/dev/null || true
+        printf '%s\n' "ALTER USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql';" | as_postgres psql -v ON_ERROR_STOP=1 2>/dev/null || true
     }
     
     print_step "Creating PostgreSQL database '$POSTGRESQL_DB'..."
     POSTGRESQL_DB_CREATED=false
-    if sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$POSTGRESQL_DB\" OWNER \"$POSTGRESQL_USER\";" 2>/dev/null; then
+    if as_postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$POSTGRESQL_DB\" OWNER \"$POSTGRESQL_USER\";" 2>/dev/null; then
         POSTGRESQL_DB_CREATED=true
     else
         print_warning "Database might already exist"

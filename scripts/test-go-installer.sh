@@ -2236,6 +2236,30 @@ test_postgresql_question() (
     rm -rf "$TEST_DIR"
 )
 
+# test_postgresql_without_sudo: the database, its user and its rules are
+# made on a system that has no sudo.
+test_postgresql_without_sudo() (
+    load
+    local bin="$TEST_DIR/bin" hba="$TEST_DIR/pg_hba.conf"
+    mkdir -p "$bin"
+    printf '# rules\nlocal all all peer\n' > "$hba"
+    printf '#!/bin/sh\necho "sudo: command not found" >&2; exit 127\n' > "$bin/sudo"
+    printf '#!/bin/sh\n[ "$1 $2 $3" = "-u postgres --" ] || exit 1\nshift 3; exec "$@"\n' > "$bin/runuser"
+    printf '#!/bin/sh\ncase "$*" in *"SHOW hba_file"*) echo "%s" ;; *" -c "*) echo "$*" >> "%s/sql" ;; *) cat >> "%s/sql" ;; esac\n' \
+        "$hba" "$TEST_DIR" "$TEST_DIR" > "$bin/psql"
+    chmod +x "$bin"/*
+    PATH="$bin:$PATH"
+    systemctl() { :; }
+    print_step() { :; }
+    print_success() { :; }
+    POSTGRESQL_HOST=localhost POSTGRESQL_PORT=5432 POSTGRESQL_DB=neodesk POSTGRESQL_USER=neodesk POSTGRESQL_PASS=example
+    setup_postgresql_database || fail "the database is not set up without sudo"
+    grep -q 'CREATE USER "neodesk"' "$TEST_DIR/sql" || fail "the database user was not made"
+    grep -q 'CREATE DATABASE "neodesk"' "$TEST_DIR/sql" || fail "the database was not made"
+    grep -Eq '^host +neodesk +neodesk +127.0.0.1/32' "$hba" || fail "the rule for this machine is missing: $(cat "$hba")"
+    rm -rf "$TEST_DIR"
+)
+
 # L149: the uninstall says what it leaves on the machine, and --purge
 # removes the data and the commands too: neodesk-setup, and neodesk when
 # it is the copy of the server binary or an earlier build's link to it
@@ -3583,6 +3607,7 @@ test_update_hands_over_to_the_releases_installer
 test_installer_names_the_version_it_installs
 test_postgresql_question
 test_postgres_password_is_not_shown
+test_postgresql_without_sudo
 test_uninstall_says_what_stays
 test_purge_handles_backups_and_the_database
 test_update_without_a_new_release_changes_nothing
