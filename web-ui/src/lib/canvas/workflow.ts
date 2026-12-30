@@ -254,14 +254,8 @@ export const STEP_FIELDS: Readonly<Record<string, readonly StepField[]>> = {
 		F('end_time', 'Until', '18:00'),
 		F('days', 'Days (0 is Sunday, 6 is Saturday)', '1,2,3,4,5')
 	],
-	action_script: [
-		{ key: 'script', label: 'Script', kind: 'script', mono: true },
-		S('shell', 'Shell', ['bash', 'powershell', 'cmd', 'python'])
-	],
-	action_install: [
-		F('package', 'Package or download address', '', true),
-		S('method', 'Installer', ['msi', 'deb', 'rpm', 'apt', 'chocolatey', 'winget'])
-	],
+	action_script: [{ key: 'script', label: 'Script', kind: 'script', mono: true }],
+	action_install: [F('package', 'Package or download address', '', true)],
 	action_restart: [F('service', 'Service name', '', true)],
 	action_file_deploy: [
 		F('source', 'Source path or address', '', true),
