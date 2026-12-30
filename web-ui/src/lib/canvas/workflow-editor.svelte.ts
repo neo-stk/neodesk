@@ -14,6 +14,10 @@ export class WorkflowEditor {
 	/** The saved workflow's id; null for one never saved */
 	id = $state<string | null>(null);
 	name = $state('');
+	/** A load or save still owns this canvas, even across Fleet tab changes. */
+	working = $state(false);
+	/** Bumped when a save finishes so whichever tab instance is mounted refreshes the list. */
+	savedListVersion = $state(0);
 	view = $state<View>({ x: 0, y: 0, zoom: 1 });
 	selectedNode = $state<string | null>(null);
 	selectedWire = $state<string | null>(null);
