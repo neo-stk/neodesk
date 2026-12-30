@@ -4795,6 +4795,7 @@
         "unban_failed": "Failed to unban device",
         "audit_devices_unknown": "Your devices could not be read, so no entries are shown. Try again.",
         "audit_verify_limited": "Only an account that sees all devices can check the whole log.",
+        "unauthorized": "Sign in to continue.",
         "unreached_title": "The page didn't load"
     },
     "failure": {

@@ -4795,6 +4795,7 @@
     "unban_failed": "解除封禁失敗",
     "audit_devices_unknown": "無法讀取你的裝置，因此未顯示任何項目。請再試一次。",
     "audit_verify_limited": "只有可以看到所有裝置的帳戶才能檢查整個記錄。",
+    "unauthorized": "請登入以繼續。",
     "unreached_title": "頁面未能載入"
   },
   "failure": {

@@ -4795,6 +4795,7 @@
     "unban_failed": "デバイスの禁止を解除できませんでした",
     "audit_devices_unknown": "デバイスを読み込めなかったため、記録は表示されません。もう一度お試しください。",
     "audit_verify_limited": "ログ全体を確認できるのは、すべてのデバイスを表示できるアカウントだけです。",
+    "unauthorized": "続行するにはログインしてください。",
     "unreached_title": "ページを読み込めませんでした"
   },
   "failure": {

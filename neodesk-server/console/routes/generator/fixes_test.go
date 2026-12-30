@@ -12,6 +12,10 @@ type fix struct {
 // fixes are the steps of the recordings (testdata/node_*.json) that the
 // Go console answers otherwise, by the step's name.
 var fixes = map[string]fix{
+	// Missing translation key errors.bad_request now resolves to the
+	// translated api_errors.invalid_request message.
+	"7 POST /api/generator/bundles": {bug: "T3", status: 400,
+		answer: `{"success":false,"error":"Invalid request","code":"module_not_ready","details":[]}`},
 	// A colour given as a list is an invalid colour, not a TypeError.
 	"104 POST /api/generator/preview": {bug: "GN2", status: 200,
 		answer: `{"success":true,"data":{"valid":false,"errors":["accent_color_invalid"],"branding":{"app_name":"NeoDesk Support Agent",` +

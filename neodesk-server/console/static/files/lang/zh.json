@@ -4795,6 +4795,7 @@
     "unban_failed": "解除封禁失败",
     "audit_devices_unknown": "无法读取你的设备，因此未显示任何条目。请重试。",
     "audit_verify_limited": "只有可以看到所有设备的帐户才能检查整个日志。",
+    "unauthorized": "请登录以继续。",
     "unreached_title": "页面未能加载"
   },
   "failure": {

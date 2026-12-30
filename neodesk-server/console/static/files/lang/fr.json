@@ -4795,6 +4795,7 @@
     "unban_failed": "Échec du débannissement de l'appareil",
     "audit_devices_unknown": "Vos appareils n'ont pas pu être lus, aucune entrée n'est donc affichée. Réessayez.",
     "audit_verify_limited": "Seul un compte qui voit tous les appareils peut vérifier l'ensemble du journal.",
+    "unauthorized": "Connectez-vous pour continuer.",
     "unreached_title": "La page ne s'est pas chargée"
   },
   "failure": {
