@@ -201,7 +201,9 @@
 	async function sendComment(e?: SubmitEvent) {
 		e?.preventDefault();
 		if (busy || !ticket) return;
-		const text = comment.trim();
+		const draft = comment;
+		const note = internal;
+		const text = draft.trim();
 		if (!text) {
 			commentError = t('tickets.comment_required');
 			say(t('tickets.comment_required'), 'error');
@@ -210,9 +212,11 @@
 		}
 		busy = true;
 		try {
-			await addComment(ticket.id, text, canInternal && internal);
-			comment = '';
-			internal = false;
+			await addComment(ticket.id, text, canInternal && note);
+			if (comment === draft && internal === note) {
+				comment = '';
+				internal = false;
+			}
 			commentError = undefined;
 			await load();
 			say(t('tickets.comment_added'));
@@ -277,7 +281,8 @@
 	async function saveEdit(e?: SubmitEvent) {
 		e?.preventDefault();
 		if (busy || !ticket || !editing) return;
-		const text = editing.text.trim();
+		const draft = editing.text;
+		const text = draft.trim();
 		if (!text) {
 			editError = t('tickets.comment_required');
 			say(t('tickets.comment_required'), 'error');
@@ -288,11 +293,11 @@
 		const id = editing.id;
 		try {
 			await editComment(ticket.id, id, text);
-			editing = null;
+			if (editing?.id === id && editing.text === draft) editing = null;
 			editError = undefined;
 			await load();
 			say(t('tickets.comment_saved'));
-			void focusComment(id);
+			if (!editing) void focusComment(id);
 		} catch (err) {
 			say(message(err), 'error');
 		} finally {

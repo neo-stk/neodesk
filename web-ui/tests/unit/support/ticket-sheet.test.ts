@@ -215,7 +215,7 @@ describe('reopening', () => {
 
 describe('your own comments', () => {
 	/** A ticket with a comment by demo (edited once), one by admin and one from the computer */
-	function serve() {
+	function serve(pending?: Promise<void>) {
 		const calls: string[] = [];
 		const comments = [
 			{
@@ -239,6 +239,7 @@ describe('your own comments', () => {
 			const url = String(input);
 			const method = init?.method ?? 'GET';
 			calls.push(`${method} ${url}${init?.body ? ' ' + String(init.body) : ''}`);
+			if (method !== 'GET' && pending) await pending;
 			if (method === 'PATCH') {
 				const mine: Record<string, unknown> = comments[0]!;
 				mine.body = JSON.parse(String(init!.body)).body;
@@ -258,6 +259,28 @@ describe('your own comments', () => {
 		render(TicketSheet, props);
 		return calls;
 	}
+
+	test.each(['add', 'edit'])('keeps new typing while saving a comment (%s)', async (mode) => {
+		let release!: () => void;
+		const wait = new Promise<void>((r) => {
+			release = r;
+		});
+		HTMLElement.prototype.scrollIntoView = vi.fn();
+		serve(wait);
+		await screen.findByText('Mine');
+		if (mode === 'edit') {
+			await fireEvent.click(screen.getByRole('button', { name: 'tickets.comment_actions' }));
+			await fireEvent.click(await screen.findByRole('menuitem', { name: 'actions.edit' }));
+		}
+		const label = mode === 'edit' ? 'tickets.comment_edit_label' : 'tickets.comment_label';
+		const field = await screen.findByLabelText(label);
+		await fireEvent.input(field, { target: { value: 'First' } });
+		await fireEvent.submit(field.closest('form')!);
+		await fireEvent.input(field, { target: { value: 'Next' } });
+		release();
+		await screen.findByText(mode === 'edit' ? 'tickets.comment_saved' : 'tickets.comment_added');
+		expect(screen.getByLabelText(label)).toHaveValue('Next');
+	});
 
 	test('only your own comment has the menu', async () => {
 		serve();
