@@ -55,6 +55,10 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 	saveBackupSchedule: vi.fn(async () => ({})),
 	getBackupRetention: vi.fn(async () => ({ count: 0, source: 'unset' })),
 	setBackupRetention: vi.fn(async () => ({})),
+	checkBackup: vi.fn(async (): Promise<{ missing: string[]; incomplete: boolean }> => ({
+		missing: [],
+		incomplete: false
+	})),
 	listUpdateBackups: vi.fn(async () => [])
 }));
 
@@ -285,7 +289,9 @@ describe('Backups page', () => {
 				compared: true,
 				accounts_back: ['leaver'],
 				accounts_back_enabled: [],
-				org_accounts_back: ['guest (Acme)']
+				org_accounts_back: ['guest (Acme)'],
+				missing: [],
+				incomplete: false
 			};
 		});
 		render(BackupTab);
@@ -313,6 +319,52 @@ describe('Backups page', () => {
 		await user.click(within(result).getByRole('button', { name: 'auth.login' }));
 		expect(assign).toHaveBeenCalledTimes(1);
 		expect(assign.mock.calls[0]?.[0]).toMatch(/^\/login\?/);
+	});
+
+	test('restore: a backup without the accounts says so and needs a yes of its own', async () => {
+		vi.mocked(api.checkBackup).mockResolvedValueOnce({ missing: ['users'], incomplete: true });
+		vi.mocked(api.restoreBackup).mockResolvedValue({
+			type: 'full',
+			restored: [],
+			skipped: [],
+			warnings: [],
+			requires_restart: false,
+			backed_up_at: null,
+			missing: ['users'],
+			incomplete: true,
+			signed_out: false,
+			compared: true,
+			accounts_back: [],
+			accounts_back_enabled: [],
+			org_accounts_back: []
+		});
+		const user = userEvent.setup();
+		render(BackupTab);
+		await ready();
+		const input = screen.getByLabelText('settings.backup_tab.restore_file') as HTMLInputElement;
+		const archive = new File([new Uint8Array([0x1f, 0x8b])], 'neodesk-backup.tar.gz');
+		Object.defineProperty(input, 'files', {
+			value: { 0: archive, length: 1, item: () => archive },
+			writable: true,
+			configurable: true
+		});
+		await fireEvent.change(input);
+		await user.click(screen.getByRole('checkbox', { name: /settings.backup_tab.opt_database/ }));
+		await user.click(screen.getByRole('button', { name: 'Review and restore…' }));
+		const dialog = await screen.findByRole('dialog');
+		expect(api.checkBackup).toHaveBeenCalledWith(archive);
+		expect(api.restoreBackup).not.toHaveBeenCalled();
+		expect(dialog).toHaveTextContent('backups_page.restore_incomplete');
+		expect(dialog).not.toHaveTextContent('Sign in afterwards with an account');
+		const go = within(dialog).getByRole('button', { name: 'settings.backup_tab.confirm_button' });
+		expect(go).toBeDisabled();
+		await user.click(within(dialog).getByRole('checkbox', { name: 'backups_page.restore_without_accounts' }));
+		await user.click(go);
+		await vi.waitFor(() => expect(api.restoreBackup).toHaveBeenCalledTimes(1));
+		expect(vi.mocked(api.restoreBackup).mock.calls[0]?.[1]).toMatchObject({
+			restore_database: true,
+			allow_missing_accounts: true
+		});
 	});
 
 	test("says when the next backup runs in the server's time zone, with its name", async () => {

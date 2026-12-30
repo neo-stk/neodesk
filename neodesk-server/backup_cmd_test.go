@@ -6,8 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
@@ -96,6 +98,54 @@ func TestBackupCommand(t *testing.T) {
 			t.Errorf("backup with an extra argument: %d, want 2", code)
 		}
 	})
+}
+
+// A table that can't be read: the command keeps the archive, prints its path
+// and ends with 1, and the last line on standard error names the table. Of
+// such archives only the newest stays.
+func TestBackupCommandNamesWhatItCouldNotRead(t *testing.T) {
+	sdb := storetest.Prepare(t, storetest.SQLite(t), storetest.GoServerFirst)
+	for _, q := range []string{`CREATE TABLE unreadable (a TEXT)`, `INSERT INTO unreadable VALUES ('not json')`, `ALTER TABLE unreadable ADD COLUMN b TEXT AS (json(a))`} {
+		if _, err := sdb.Exec(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	for key, value := range map[string]string{
+		"KEYS_PATH": dir, "DATA_DIR": dir, "CONSOLE_DIR": dir,
+		"DATABASE_URL": "", "DB_URL": "", "DB_TYPE": "", "DB_PATH": storetest.DSN(t, sdb), "DOCKER": "false",
+	} {
+		t.Setenv(key, value)
+	}
+	// a folder that is named may be shared with other servers: nothing goes
+	for _, c := range []struct {
+		folder string
+		args   []string
+		files  int
+	}{{"scheduled-backups", nil, 1}, {"out", []string{"--out", filepath.Join(dir, "out")}, 3}} {
+		out := filepath.Join(dir, c.folder)
+		older := filepath.Join(out, "neodesk-backup-2020-01-01-00-00-00-incomplete.tar.gz")
+		if err := os.MkdirAll(backup.RecordingsBeside(older), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(older, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(older, time.Unix(1, 0), time.Unix(1, 0)); err != nil {
+			t.Fatal(err)
+		}
+		var stdout, stderr strings.Builder
+		code := subcommands["backup"].run(c.args, strings.NewReader(""), &stdout, &stderr)
+		path := strings.TrimSpace(stdout.String())
+		lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+		if last := lines[len(lines)-1]; code != 1 || !strings.HasPrefix(last, "neodesk-server backup: the backup is incomplete, it lacks unreadable (") {
+			t.Errorf("exit %d, %q", code, stderr.String())
+		}
+		files, _ := filepath.Glob(filepath.Join(out, "*"))
+		if len(files) != c.files || !slices.Contains(files, path) || !strings.HasSuffix(path, "-incomplete.tar.gz") {
+			t.Errorf("%s: printed %q, in the folder %q", c.folder, path, files)
+		}
+	}
 }
 
 // TestBackupLeavesRecordingsOutUnlessAsked: the full backup holds neither

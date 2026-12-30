@@ -5,10 +5,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +34,7 @@ type fakeBackups struct {
 	corrupt bool
 	parts   string // the manifest's components, "" for the dump
 	dump    string // the dump, "" for one with a table
+	missing []backup.Missing
 	hold    chan struct{}
 	started chan struct{}
 }
@@ -49,7 +52,11 @@ func (f *fakeBackups) CreateFullBackup(context.Context) ([]byte, string, error) 
 		return nil, "", f.fail
 	}
 	f.made++
-	manifest := `{"_format":"neodesk-full-backup","_version":1,"components":[` + cmp.Or(f.parts, `"console/data.json"`) + `]}`
+	missing, err := json.Marshal(f.missing)
+	if err != nil {
+		return nil, "", err
+	}
+	manifest := `{"_format":"neodesk-full-backup","_version":1,"tables":["users"],"missing":` + string(missing) + `,"components":[` + cmp.Or(f.parts, `"console/data.json"`) + `]}`
 	if f.corrupt {
 		manifest = `{"_format":"other","_version":1}`
 	}
@@ -60,8 +67,11 @@ func (f *fakeBackups) CreateFullBackup(context.Context) ([]byte, string, error) 
 	if err != nil {
 		return nil, "", err
 	}
-	name := "neodesk-backup-" + f.now().UTC().Format("2006-01-02-15-04-05") + ".tar.gz"
-	return archive, name, nil
+	name := "neodesk-backup-" + f.now().UTC().Format("2006-01-02-15-04-05")
+	if f.missing != nil {
+		return archive, name + "-incomplete.tar.gz", &backup.IncompleteError{Missing: f.missing}
+	}
+	return archive, name + ".tar.gz", nil
 }
 
 func (f *fakeBackups) ValidateFullBackup(buf []byte) backup.Validation {
@@ -187,6 +197,105 @@ func TestRetentionKeepsTheNewest(t *testing.T) {
 	}
 	if _, err := os.Stat(other); err != nil {
 		t.Error("prune removed a file that is no archive")
+	}
+}
+
+// An incomplete backup is kept and is an error that names what it lacks. It
+// is no success, and the complete ones stay whatever comes after them.
+func TestAnIncompleteRunIsAnErrorAndKeepsTheCompleteOnes(t *testing.T) {
+	s, fb, clk, data := newTestService(t)
+	ctx := t.Context()
+	if _, err := s.SaveConfig(ctx, mustParse(t, `{"retention_count":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	whole, err := s.CreateScheduledBackup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fb.missing = []backup.Missing{{Table: "audit_log", Reason: "malformed"}}
+	var last string
+	for range 2 {
+		clk.add(time.Hour)
+		_, err := s.CreateScheduledBackup(ctx)
+		var incomplete *backup.IncompleteError
+		if !errors.As(err, &incomplete) || !strings.Contains(err.Error(), "audit_log (malformed)") {
+			t.Fatalf("incomplete: %v", err)
+		}
+		last = incomplete.File
+		if err := os.Chtimes(last, clk.now(), clk.now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var left []string
+	entries, _ := os.ReadDir(filepath.Join(data, "scheduled-backups"))
+	for _, e := range entries {
+		left = append(left, e.Name())
+	}
+	want := []string{filepath.Base(whole.Filename), filepath.Base(whole.Filename) + ".sha256", filepath.Base(last), filepath.Base(last) + ".sha256"}
+	if !slices.Equal(left, want) {
+		t.Errorf("left %q, want %q", left, want)
+	}
+	st := branding.Stringify(status(t, s))
+	for _, part := range []string{`"last_success_at":"2026-11-10T10:00:00.000Z"`, `"last_file":"` + whole.Filename + `"`,
+		`"last_validation":{"valid":false,"missing":[{"name":"audit_log","reason":"malformed"}]}`, `"last_error":"the backup is incomplete, it lacks audit_log (malformed)`} {
+		if !strings.Contains(st, part) {
+			t.Errorf("status %s lacks %s", st, part)
+		}
+	}
+}
+
+// A run that fails after the archive is in place leaves no file.
+func TestAFailedRunLeavesNoFile(t *testing.T) {
+	s, _, _, data := newTestService(t)
+	dir := filepath.Join(data, "scheduled-backups")
+	blocker := filepath.Join(dir, "neodesk-backup-2026-11-10-10-00-00.tar.gz.sha256")
+	if err := os.MkdirAll(filepath.Join(blocker, "inside"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateScheduledBackup(t.Context()); err == nil {
+		t.Fatal("the checksum went over a folder")
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("left in the folder: %v", entries)
+	}
+}
+
+// Why a run failed is noted also when its caller went away, or when the
+// database was away with it and comes back later.
+func TestTheEndOfARunIsNotedLater(t *testing.T) {
+	s, fb, _, _ := newTestService(t)
+	fb.fail = errors.New("connection lost")
+	fb.started = make(chan struct{})
+	fb.hold = make(chan struct{})
+	run := func(ctx context.Context, meanwhile func()) {
+		done := make(chan struct{})
+		go func() {
+			_, _ = s.CreateScheduledBackup(ctx)
+			close(done)
+		}()
+		<-fb.started
+		if prop(status(t, s), "last_error") != nil {
+			t.Error("a run that goes on counts as failed")
+		}
+		meanwhile()
+		fb.hold <- struct{}{}
+		<-done
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	run(ctx, cancel)
+	if got := prop(status(t, s), "last_error"); got != "connection lost" {
+		t.Errorf("after the caller went away: %v", got)
+	}
+	run(t.Context(), func() {
+		if _, err := s.o.Store.Exec(t.Context(), `ALTER TABLE settings RENAME TO gone`); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if _, err := s.o.Store.Exec(t.Context(), `ALTER TABLE gone RENAME TO settings`); err != nil {
+		t.Fatal(err)
+	}
+	if got := prop(status(t, s), "last_error"); got != "connection lost" {
+		t.Errorf("after the database came back: %v", got)
 	}
 }
 

@@ -2278,13 +2278,16 @@ function Test-NodeEraInstall {
 }
 
 # Runs a command of the installed binary with the console's env file; the
-# text of -InputText goes to its standard input. Returns the exit code.
+# text of -InputText goes to its standard input. Returns the exit code. With
+# -KeepOutput all it writes is also in $script:SERVER_OUTPUT, as lines.
 function Invoke-ServerCommand {
     param(
         [string[]]$Arguments,
         [string]$InputText = $null,
-        [string]$Binary = (Get-ServerBinaryPath)
+        [string]$Binary = (Get-ServerBinaryPath),
+        [switch]$KeepOutput
     )
+    if ($KeepOutput) { $script:SERVER_OUTPUT = @() }
     if ((Test-Path $Binary) -and -not (Test-ProgramFile $Binary)) {
         Print-Error "Other accounts could change $Binary, so it is not run. Put a new one in its place with: $(Get-AgainCommand '-Update')"
         return 1
@@ -2304,7 +2307,9 @@ function Invoke-ServerCommand {
         [Environment]::SetEnvironmentVariable($k, $vars[$k], "Process")
     }
     try {
-        if ($null -ne $InputText) {
+        if ($KeepOutput) {
+            & $Binary @Arguments 2>&1 | ForEach-Object { $script:SERVER_OUTPUT += "$_"; Write-Host "$_" }
+        } elseif ($null -ne $InputText) {
             $InputText | & $Binary @Arguments | ForEach-Object { Write-Host $_ }
         } else {
             & $Binary @Arguments | ForEach-Object { Write-Host $_ }
@@ -3293,6 +3298,10 @@ function Update-GoInstall {
     Print-Info "Creating backup before update..."
     if ((Do-BackupSilent) -eq $false) {
         if ($script:STAGED_SERVER_DIR) { Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue }
+        # A binary that doesn't check the release signature has no way around
+        if (Test-BinaryVerifiesReleases -Path $serverExe) {
+            Print-Info "To update without a backup: `$env:NEODESK_ENV_FILE = '$(Join-Path $script:CONSOLE_PATH '.env')'; & '$serverExe' update --no-backup"
+        }
         return $false
     }
 
@@ -5501,24 +5510,55 @@ function Do-Backup {
 }
 
 # Makes a backup and returns $false when it is not whole, and then the caller
-# must not go on. What was copied stays, as the zip or as its folder.
+# must not go on. What was copied stays, as the zip or as its folder, with
+# -incomplete in the name; only the newest of these stays.
 function Do-BackupSilent {
     $backupName = "neodesk_backup_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
     $backupPath = Join-Path $script:BACKUP_DIR $backupName
     try {
         $whole = [bool](New-Backup | Select-Object -Last 1)
         if (-not $whole) { Print-Error "The backup is not complete, so nothing else was done" }
+        Remove-OldIncompleteBackups
         return $whole
     } catch {
         Print-Error "The backup failed, so nothing else was done: $($_.Exception.Message)"
-        Remove-Item -Path "$backupPath.zip" -Force -ErrorAction SilentlyContinue
-        if (Test-Path $backupPath) { Print-Info "What was copied is in $backupPath" }
+        Remove-Item -Path "$backupPath.zip", "$backupPath-incomplete.zip" -Force -ErrorAction SilentlyContinue
+        if (Get-ChildItem -Path $backupPath -Force -ErrorAction SilentlyContinue) {
+            Rename-Item -Path $backupPath -NewName "$backupName-incomplete" -ErrorAction SilentlyContinue
+            if (-not (Test-Path $backupPath)) { $backupPath = "$backupPath-incomplete" }
+            Print-Info "What was copied is in $backupPath"
+        } else {
+            Remove-Item -Path $backupPath -Force -ErrorAction SilentlyContinue
+        }
+        Remove-OldIncompleteBackups
         return $false
     }
 }
 
+# The names carry the time, so they sort by age.
+function Remove-OldIncompleteBackups {
+    Get-ChildItem -Path $script:BACKUP_DIR -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^neodesk_backup_.*-incomplete(\.zip)?$' } |
+        Sort-Object Name -Descending | Select-Object -Skip 1 |
+        ForEach-Object {
+            Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            if (-not (Test-Path $_.FullName)) { Print-Info "Removed the old backup $($_.Name)" }
+        }
+}
+
+# What a backup lacks, by the output of a neodesk-server backup that failed
+# ("... it lacks users (why), peers (why)"), without the reasons.
+function Get-BackupLacks([string[]]$Output) {
+    $line = @($Output | Where-Object { $_ -like '*it lacks *' }) | Select-Object -Last 1
+    if (-not $line) { return 'a complete copy of the database' }
+    $list = $line.Substring($line.IndexOf('it lacks ') + 9) -replace '\. It is kept as .*$', ''
+    while ($list -match '\([^()]*\)') { $list = $list -replace ' *\([^()]*\)', '' }
+    return $list
+}
+
 # Do-BackupSilent's work: copies into $backupPath, then the zip. Returns
-# $false when the server's own backup failed and the zip has the bare file.
+# $false when the server's own backup failed; the zip then has the bare file
+# and what the server could read.
 function New-Backup {
     # The backups hold the database, the keys and .env
     if (-not (Confirm-InstallFolders $script:BACKUP_DIR)) { Print-Error "No backup was made"; return $false }
@@ -5536,9 +5576,12 @@ function New-Backup {
     if ($script:STAGED_SERVER_BINARY -and (Test-Path $script:STAGED_SERVER_BINARY) -and -not (Test-ProgramChecked)) { $binary = $script:STAGED_SERVER_BINARY }
     $backsUp = Test-BinaryBacksUp -Path $binary
     if ($backsUp) {
-        $serverBackup = ((Invoke-ServerCommand -Arguments @("backup", "--out", $backupPath) -Binary $binary) -eq 0)
+        $serverBackup = ((Invoke-ServerCommand -Arguments @("backup", "--out", $backupPath) -Binary $binary -KeepOutput) -eq 0)
         if ($serverBackup) { Print-Info "  - Database, settings and the console's data" }
-        elseif (Test-PostgresUrl (Get-InstallDatabase)) { throw "neodesk-server backup failed (output above)" }
+        elseif (Test-PostgresUrl (Get-InstallDatabase)) {
+            if (-not (Get-ChildItem -Path $backupPath)) { throw "neodesk-server backup failed (output above)" }
+            Print-Warning "neodesk-server backup failed (output above); the backup holds what it could read"
+        }
         else { Print-Warning "neodesk-server backup failed (output above); the backup holds a copy of the database file instead, which can miss the last changes" }
     }
     if (-not $serverBackup -and (Test-Path $script:DB_PATH)) {
@@ -5573,14 +5616,16 @@ function New-Backup {
     }
     
     # Create zip archive
-    $zipPath = "$backupPath.zip"
+    $whole = $serverBackup -or -not $backsUp
+    $zipPath = if ($whole) { "$backupPath.zip" } else { "$backupPath-incomplete.zip" }
     # Compress-Archive takes no file over 2 GB
     Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
     [System.IO.Compression.ZipFile]::CreateFromDirectory((Get-Item $backupPath).FullName, $zipPath, 'Optimal', $true)
     Remove-Item -Path $backupPath -Recurse -Force
     
-    Print-Success "Backup saved: $zipPath"
-    return ($serverBackup -or -not $backsUp)
+    if ($whole) { Print-Success "Backup saved: $zipPath" }
+    else { Print-Warning "The backup is incomplete, it lacks: $(Get-BackupLacks $script:SERVER_OUTPUT). Saved as $zipPath" }
+    return $whole
 }
 
 #===============================================================================

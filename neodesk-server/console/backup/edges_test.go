@@ -193,8 +193,8 @@ func TestTablesWithOddNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(dump), "odd-name") || !strings.Contains(string(dump), `"folders":[`) {
-		t.Errorf("dump %.200s", dump)
+	if strings.Contains(string(dump.JSON), "odd-name") || !strings.Contains(string(dump.JSON), `"folders":[`) {
+		t.Errorf("dump %.200s", dump.JSON)
 	}
 	parsed, err := branding.ParseJSON([]byte(`{"tables":{"odd-name":[{"a":"from the dump"}]}}`))
 	if err != nil {
@@ -206,18 +206,6 @@ func TestTablesWithOddNames(t *testing.T) {
 	}
 	if rows := snapshot(t, in.db)["odd-name"]; strings.Join(rows, ",") != "'in the table'" {
 		t.Errorf("odd-name %q", rows)
-	}
-}
-
-// A table that cannot be read fails the backup, which names the table.
-func TestFullBackupFailsOnAnUnreadableTable(t *testing.T) {
-	in := newInstall(t, "sqlite")
-	mustExec(t, in.db, `CREATE TABLE unreadable (a TEXT)`)
-	mustExec(t, in.db, `INSERT INTO unreadable VALUES ('not json')`)
-	mustExec(t, in.db, `ALTER TABLE unreadable ADD COLUMN b TEXT AS (json(a))`)
-	archive, _, err := in.service(t, "x").CreateFullBackup(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "read table unreadable: ") || archive != nil {
-		t.Errorf("%d bytes, error %v", len(archive), err)
 	}
 }
 
@@ -261,15 +249,15 @@ func TestTheSQLiteCopyGoesBesideTheDatabase(t *testing.T) {
 
 func TestDumpTables(t *testing.T) {
 	const dump = `{"_engine":"sqlite","tables":{"a":[{"tables":"x\"}]:{","n":[1,{"b":2}]},{}],"users":[]}}`
-	if names, err := DumpTables([]byte(dump)); err != nil || strings.Join(names, " ") != "a users" {
+	if names, err := DumpTables(strings.NewReader(dump)); err != nil || strings.Join(names, " ") != "a users" {
 		t.Errorf("tables %v, %v", names, err)
 	}
 	for _, text := range []string{"", dump[:40], dump[:len(dump)-1]} {
-		if _, err := DumpTables([]byte(text)); err == nil {
+		if _, err := DumpTables(strings.NewReader(text)); err == nil {
 			t.Errorf("%q does not count as broken off", text)
 		}
 	}
-	if names, err := DumpTables([]byte(`{"_engine":"sqlite","tables":{}}`)); err != nil || len(names) != 0 {
+	if names, err := DumpTables(strings.NewReader(`{"_engine":"sqlite","tables":{}}`)); err != nil || len(names) != 0 {
 		t.Errorf("no tables: %v, %v", names, err)
 	}
 }
