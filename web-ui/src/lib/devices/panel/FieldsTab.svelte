@@ -33,6 +33,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import States from '#lib/ui/States.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { devicesChanged } from '../actions.svelte.ts';
 	import type { PanelData } from '../panel-data.svelte.ts';
 	import type { PanelDevice } from '../panel-logic.ts';
 	import PanelSection from './PanelSection.svelte';
@@ -97,6 +98,7 @@
 		busy = true;
 		try {
 			data.setFields(await setDeviceFields(String(device.id), changed));
+			devicesChanged(String(device.id));
 			inputs = null;
 			toast.success(tf('customfields.values_saved', 'Field values saved.'));
 		} catch (err) {
