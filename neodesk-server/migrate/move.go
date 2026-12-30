@@ -581,6 +581,18 @@ func (m *mover) run(ctx context.Context) error {
 		m.total += have
 		m.tablesCopied++
 	}
+	if _, hasMarks := m.dstCat.tables["maintenance_alert_marks"]; hasMarks {
+		if _, hasHistory := m.dstCat.tables["alert_history"]; hasHistory {
+			r, err := m.dst.ExecContext(ctx, `DELETE FROM maintenance_alert_marks WHERE NOT EXISTS (SELECT 1 FROM alert_history h WHERE h.id = maintenance_alert_marks.alert_id)`)
+			if err != nil {
+				return fmt.Errorf("prune orphaned maintenance_alert_marks: %w", err)
+			}
+			if dropped, err := r.RowsAffected(); err == nil && dropped > 0 {
+				log.Printf("  maintenance_alert_marks: %d rows pointed at rows of alert_history that are gone, left out", dropped)
+				m.total -= int(dropped)
+			}
+		}
+	}
 	var empty []string
 	for _, name := range m.dstCat.names() {
 		if !planned[name] {

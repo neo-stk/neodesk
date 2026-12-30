@@ -429,6 +429,40 @@ func TestIntegrationPrunesAlertHistory(t *testing.T) {
 		"rule_id, message, triggered_at", func(i int) []any { return []any{7, fmt.Sprint("alert ", i), "2026-01-01 00:00:00"} })
 }
 
+// TestIntegrationPrunesOrphanedMaintenanceAlertMarks: marks whose
+// alert_history row expired or is already gone are removed during hourly
+// housekeeping, while marks for surviving alerts stay.
+func TestIntegrationPrunesOrphanedMaintenanceAlertMarks(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		ago := func(hours int) string {
+			if db.Dialect() == store.SQLite {
+				return fmt.Sprintf("datetime('now', '-%d hours')", hours)
+			}
+			return fmt.Sprintf("NOW() - INTERVAL '%d hours'", hours)
+		}
+		day := housekeeping.RetentionDays * 24
+		if _, err := db.Exec(ctx, `INSERT INTO alert_rules (id, name, condition_type) VALUES (7, 'offline', 'offline')`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, fmt.Sprintf(`INSERT INTO alert_history (id, rule_id, message, triggered_at, created_at) VALUES (10, 7, 'old', '2026-01-01 00:00:00', %s), (11, 7, 'young', '2026-01-01 00:00:00', %s)`, ago(day+1), ago(day-1))); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO maintenance_alert_marks (alert_id, kind, rule_id, device_id, window_id, window_name) VALUES
+			(1, 'window', 7, 'D1', 'mw_old', 'Old window'),
+			(10, 'window', 7, 'D1', 'mw_exp', 'Expired alert window'),
+			(11, 'window', 7, 'D1', 'mw_keep', 'Surviving alert window')`); err != nil {
+			t.Fatal(err)
+		}
+		if err := housekeeping.Integration(ctx, db); err != nil {
+			t.Fatalf("Integration: %v", err)
+		}
+		if got := strings.Join(rows(t, db, "SELECT alert_id FROM maintenance_alert_marks ORDER BY alert_id"), ", "); got != "11" {
+			t.Errorf("maintenance_alert_marks left after clean-up: %q, want \"11\"", got)
+		}
+	})
+}
+
 // TestIntegrationPrunesRemoteCommands: commands older than RetentionDays
 // by the time they were created go, with their results (DECISIONS A93).
 func TestIntegrationPrunesRemoteCommands(t *testing.T) {

@@ -91,6 +91,11 @@ var integrationStatements = func() map[store.Dialect][]string {
 	for _, e := range expiring {
 		out[store.SQLite] = append(out[store.SQLite], `DELETE FROM `+e.table+` WHERE `+e.column+` < `+sqliteCutoff)
 		out[store.Postgres] = append(out[store.Postgres], `DELETE FROM `+e.table+` WHERE `+e.column+` < `+postgresCutoff)
+		if e.table == "alert_history" {
+			const orphanMarks = `DELETE FROM maintenance_alert_marks WHERE NOT EXISTS (SELECT 1 FROM alert_history h WHERE h.id = maintenance_alert_marks.alert_id)`
+			out[store.SQLite] = append(out[store.SQLite], orphanMarks)
+			out[store.Postgres] = append(out[store.Postgres], orphanMarks)
+		}
 	}
 	return out
 }()
