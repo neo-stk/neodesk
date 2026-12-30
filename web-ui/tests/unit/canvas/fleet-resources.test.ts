@@ -91,3 +91,51 @@ test('any other account starts with the organization and changes every resource'
 	await screen.findByRole('dialog');
 	expect(scopeSelect()).toHaveValue('org');
 });
+
+test('unsupported resource counts appear separately from applied counts', async () => {
+	const resources = [
+		{
+			id: 1,
+			name: 'Office Share',
+			type: 'network_drive',
+			address: '\\\\srv\\share',
+			scope: 'org',
+			devices: 2,
+			applied: 1,
+			unsupported: 1,
+			can_edit: true
+		},
+		{
+			id: 2,
+			name: 'Office DNS',
+			type: 'dns',
+			address: '192.0.2.1',
+			scope: 'org',
+			devices: 2,
+			applied: 2,
+			can_edit: true
+		}
+	];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(
+			async () =>
+				new Response(JSON.stringify({ success: true, resources, limited: false }), {
+					headers: { 'content-type': 'application/json' }
+				})
+		)
+	);
+	const Tab = (await import('../../../src/routes/(console)/fleet/ResourcesTab.svelte')).default;
+	render(Tab, {
+		ready: true,
+		unavailable: false,
+		orgs: [{ id: 'acme', name: 'Acme' }],
+		orgsState: 'ok',
+		onreloadorgs: () => {},
+		org: 'acme',
+		type: ''
+	} as never);
+	await screen.findByText('Office Share');
+	expect(row('Office Share').getByText('fleet.unsupported_count')).toBeTruthy();
+	expect(row('Office DNS').queryByText('fleet.unsupported_count')).toBeNull();
+});

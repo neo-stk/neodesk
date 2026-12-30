@@ -1953,3 +1953,35 @@ func TestFleetResourcesCountAcrossMultipleOrgs(t *testing.T) {
 		}
 	}
 }
+
+func TestFleetResourcesCountUnsupportedSeparately(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a",
+		`{"name":"Office Share","type":"network_drive","address":"\\\\files.example.org\\share","scope":"org"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create drive: %d %s", status, body)
+	}
+	resID := int64(decode(t, body)["id"].(float64))
+
+	// PEERAAA1 (Windows) applies it; PEERBBB2 (Linux) reports it unsupported in an ok list.
+	cmdWin := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)[0]
+	cmdLin := commandsNamed(t, database, "PEERBBB2", fleetResourcesCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id": cmdWin.ID, "status": "ok",
+		"result": map[string]any{"items": []map[string]any{{"id": resID, "status": "ok"}}},
+	})
+	deviceAnswers(t, srv, "PEERBBB2", map[string]any{
+		"id": cmdLin.ID, "status": "ok",
+		"result": map[string]any{"items": []map[string]any{{"id": resID, "status": "unsupported", "message": "Network drives apply on Windows only."}}},
+	})
+
+	status, body = asConsole(t, srv, http.MethodGet, "/api/fleet/resources/org-a", "")
+	if status != http.StatusOK {
+		t.Fatalf("list: %d %s", status, body)
+	}
+	row := decode(t, body)["resources"].([]any)[0].(map[string]any)
+	if row["devices"] != float64(2) || row["applied"] != float64(1) || row["unsupported"] != float64(1) {
+		t.Fatalf("counts = devices:%v applied:%v unsupported:%v, want 2/1/1 (%s)",
+			row["devices"], row["applied"], row["unsupported"], body)
+	}
+}

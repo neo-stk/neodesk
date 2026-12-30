@@ -5369,6 +5369,7 @@
     "zoom_out": "Verkleinern",
     "zoom_reset": "Ansicht zurücksetzen",
     "waits_for_administrator": "Noch keine Aufgaben: Zuerst muss ein Administrator diesen Server auf dem Computer erlauben. Öffne dort NeoDesk Companion und wähle Erlauben. Danach dauert es noch ein paar Sekunden. Es warten: {names}",
+    "unsupported_count": "Nicht unterstützt: {count}",
     "copy_sha256": "SHA-256 (optional)",
     "copy_url_required": "Gib eine HTTPS-Adresse für die Datei ein.",
     "copy_path_required": "Gib einen absoluten Zielpfad ein.",

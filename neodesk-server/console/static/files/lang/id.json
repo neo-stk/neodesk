@@ -5375,6 +5375,7 @@
     "zoom_out": "Perkecil",
     "zoom_reset": "Atur ulang tampilan",
     "waits_for_administrator": "Belum bisa menerima tugas: administrator harus mengizinkan server ini di komputer lebih dulu. Buka NeoDesk Companion di sana lalu pilih Izinkan. Setelah itu perlu beberapa detik. Menunggu: {names}",
+    "unsupported_count": "Tidak didukung: {count}",
     "copy_sha256": "SHA-256 (opsional)",
     "copy_url_required": "Masukkan URL HTTPS untuk berkas tersebut.",
     "copy_path_required": "Masukkan jalur tujuan absolut.",

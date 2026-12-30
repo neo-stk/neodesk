@@ -5369,6 +5369,7 @@
     "zoom_out": "Uitzoomen",
     "zoom_reset": "Weergave herstellen",
     "waits_for_administrator": "Nog geen taken: eerst moet een beheerder deze server op de computer toestaan. Open daar NeoDesk Companion en kies Toestaan. Daarna duurt het nog een paar seconden. Wachtend: {names}",
+    "unsupported_count": "Niet ondersteund: {count}",
     "copy_sha256": "SHA-256 (optioneel)",
     "copy_url_required": "Voer een HTTPS-URL voor het bestand in.",
     "copy_path_required": "Voer een absoluut doelpad in.",

@@ -172,9 +172,27 @@ var fleetResourceTypes = map[string]bool{"printer": true, "network_drive": true,
 // delete it (mayChangeFleetResource).
 type fleetResourceJSON struct {
 	*db.FleetResource
-	Devices int  `json:"devices"`
-	Applied int  `json:"applied"`
-	CanEdit bool `json:"can_edit"`
+	Devices     int  `json:"devices"`
+	Applied     int  `json:"applied"`
+	Unsupported int  `json:"unsupported,omitempty"`
+	CanEdit     bool `json:"can_edit"`
+}
+
+func fleetResourceItemStatuses(raw string) map[int64]string {
+	var outcomes []fleetResourceOutcome
+	if json.Unmarshal([]byte(raw), &outcomes) != nil || len(outcomes) == 0 {
+		return nil
+	}
+	out := make(map[int64]string, len(outcomes))
+	for _, item := range outcomes {
+		if item.ID > 0 && item.Status != "" {
+			out[item.ID] = item.Status
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request) {
@@ -247,9 +265,11 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 			writeInternalError(w, err, "list fleet resources")
 			return
 		}
+		var itemStatus map[int64]string
 		applied := false
-		if state := states[id]; state != nil {
-			applied = state.Applied == db.FleetResourceRevision(items)
+		if state := states[id]; state != nil && state.Applied == db.FleetResourceRevision(items) {
+			applied = true
+			itemStatus = fleetResourceItemStatuses(state.Items)
 		}
 		for _, item := range items {
 			i, inOrg := index[item.ID]
@@ -257,8 +277,18 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 				continue
 			}
 			out[i].Devices++
-			if applied {
+			if !applied {
+				continue
+			}
+			if itemStatus == nil {
 				out[i].Applied++
+				continue
+			}
+			switch itemStatus[item.ID] {
+			case "ok":
+				out[i].Applied++
+			case "unsupported":
+				out[i].Unsupported++
 			}
 		}
 	}
