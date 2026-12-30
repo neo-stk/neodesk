@@ -203,3 +203,44 @@ func TestStaleSweepReadsTimesOfEveryForm(t *testing.T) {
 		t.Errorf("offline after the sweep: %s", got)
 	}
 }
+
+func TestCleanupStaleOnlinePeersExpiresSharedPeersTable(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		storetest.GoServerMigrate(t, db)
+		ctx := context.Background()
+		oldTime := db.Pick(`datetime('now', '-600 seconds')`, `NOW() - INTERVAL '600 seconds'`)
+		freshTime := db.Pick(`datetime('now', '-10 seconds')`, `NOW() - INTERVAL '10 seconds'`)
+		exec(t, db, `INSERT INTO peers (id, uuid, status, last_online) VALUES ('STALE1', 'u1', 'ONLINE', `+oldTime+`), ('LIVE1', 'u2', 'ONLINE', `+freshTime+`)`)
+
+		now := time.Now()
+		s := devicegroups.New(devicegroups.Options{DB: db, Now: func() time.Time { return now }})
+		s.SyncServerPeers(ctx)
+		if _, err := s.CleanupStaleOnlinePeers(ctx, 90); err != nil {
+			t.Fatal(err)
+		}
+		// Advance past serverPeerSyncInterval so SyncServerPeers runs again.
+		now = now.Add(time.Minute)
+		s.SyncServerPeers(ctx)
+
+		var staleOnline, liveOnline bool
+		var staleStatus, liveStatus string
+		if err := db.QueryRow(ctx, `SELECT status_online FROM peer WHERE id = 'STALE1'`).Scan(&staleOnline); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow(ctx, `SELECT status_online FROM peer WHERE id = 'LIVE1'`).Scan(&liveOnline); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow(ctx, `SELECT status FROM peers WHERE id = 'STALE1'`).Scan(&staleStatus); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow(ctx, `SELECT status FROM peers WHERE id = 'LIVE1'`).Scan(&liveStatus); err != nil {
+			t.Fatal(err)
+		}
+		if staleOnline || staleStatus != "OFFLINE" {
+			t.Fatalf("STALE1 bounced back online: peer.status_online=%v peers.status=%q", staleOnline, staleStatus)
+		}
+		if !liveOnline || liveStatus != "ONLINE" {
+			t.Fatalf("LIVE1 should stay online: peer.status_online=%v peers.status=%q", liveOnline, liveStatus)
+		}
+	})
+}

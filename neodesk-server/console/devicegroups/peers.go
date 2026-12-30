@@ -311,18 +311,63 @@ func (s *Service) CleanupStaleOnlinePeers(ctx context.Context, thresholdSeconds 
 	// It runs every 15 seconds and rarely finds a device: it asks a read
 	// connection first, so the console's one write connection isn't parked
 	// on a file another connection holds (store.DB.Exists).
+	var changed int64
 	stale, err := s.db.Exists(ctx, `SELECT 1 FROM peer `+where+` LIMIT 1`, thresholdSeconds)
 	if err != nil {
 		return 0, fmt.Errorf("look for stale devices: %w", err)
 	}
-	if !stale {
-		return 0, nil
+	if stale {
+		res, err := s.db.Exec(ctx, `UPDATE peer SET status_online = `+s.db.Pick("0", "FALSE")+where, thresholdSeconds)
+		if err != nil {
+			return 0, fmt.Errorf("set stale devices offline: %w", err)
+		}
+		changed, _ = res.RowsAffected()
 	}
-	res, err := s.db.Exec(ctx, `UPDATE peer SET status_online = `+s.db.Pick("0", "FALSE")+where, thresholdSeconds)
+	if err := s.cleanupStaleServerPeers(ctx, thresholdSeconds); err != nil {
+		return changed, err
+	}
+	return changed, nil
+}
+
+// cleanupStaleServerPeers marks stale rows offline in the signal server's
+// shared peers table too, so SyncServerPeers does not copy them back as online.
+func (s *Service) cleanupStaleServerPeers(ctx context.Context, thresholdSeconds float64) error {
+	var hasPeers bool
+	if s.db.IsPostgres() {
+		var reg sql.NullString
+		if err := s.db.QueryRow(ctx, `SELECT to_regclass('peers')`).Scan(&reg); err != nil {
+			return fmt.Errorf("check server peers table: %w", err)
+		}
+		hasPeers = reg.Valid
+	} else {
+		var err error
+		hasPeers, err = s.sqliteTableExists(ctx, "peers")
+		if err != nil {
+			return fmt.Errorf("check server peers table: %w", err)
+		}
+	}
+	if !hasPeers {
+		return nil
+	}
+	where := s.db.Pick(`
+                WHERE status IN ('ONLINE', 'DEGRADED', 'CRITICAL')
+                  AND last_online IS NOT NULL
+                  AND COALESCE(CASE WHEN last_online NOT GLOB '*[^0-9]*' THEN datetime(last_online, 'unixepoch') ELSE datetime(last_online) END, last_online)
+                      < datetime('now', '-' || ? || ' seconds')`, `
+                WHERE status IN ('ONLINE', 'DEGRADED', 'CRITICAL')
+                  AND last_online IS NOT NULL
+                  AND last_online < NOW() - INTERVAL '1 second' * ?`)
+	stale, err := s.db.Exists(ctx, `SELECT 1 FROM peers `+where+` LIMIT 1`, thresholdSeconds)
 	if err != nil {
-		return 0, fmt.Errorf("set stale devices offline: %w", err)
+		return fmt.Errorf("look for stale server devices: %w", err)
 	}
-	return res.RowsAffected()
+	if !stale {
+		return nil
+	}
+	if _, err := s.db.Exec(ctx, `UPDATE peers SET status = 'OFFLINE'`+where, thresholdSeconds); err != nil {
+		return fmt.Errorf("set stale server devices offline: %w", err)
+	}
+	return nil
 }
 
 // PeerStats counts the devices of the console's table that are not
