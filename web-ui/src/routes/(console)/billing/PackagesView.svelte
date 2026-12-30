@@ -53,6 +53,7 @@
 	let packages = $state.raw<BillingPackage[] | null>(null);
 	let packagesError = $state<string | null>(null);
 	let previews = $state.raw<Record<string, Preview>>({});
+	/** All assignments: whether a package is assigned must not depend on the filter */
 	let contracts = $state.raw<Contract[] | null>(null);
 	let contractsError = $state<string | null>(null);
 
@@ -87,7 +88,7 @@
 
 	async function loadContracts() {
 		try {
-			contracts = await listContracts(statusFilter ? { status: statusFilter } : {});
+			contracts = await listContracts();
 			contractsError = null;
 		} catch {
 			contractsError = t('commercialization.ui.error_assignments');
@@ -106,7 +107,9 @@
 	let packageQuery = $state('');
 	let contractQuery = $state('');
 	const shownPackages = $derived(filterPackages(packages ?? [], packageQuery));
-	const shownContracts = $derived(filterContracts(contracts ?? [], contractQuery));
+	const shownContracts = $derived(
+		filterContracts(contracts ?? [], contractQuery).filter((c) => !statusFilter || c.status === statusFilter)
+	);
 
 	/* ── Sheets ── */
 
@@ -432,7 +435,6 @@
 						aria-label={t('commercialization.contracts.status')}
 						options={statusOptions}
 						bind:value={statusFilter}
-						onchange={() => void loadContracts()}
 					/>
 				</div>
 				<div class="contracts-table">

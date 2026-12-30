@@ -272,6 +272,14 @@ func TestSMTPStatus(t *testing.T) {
 	if rec.Code != 403 {
 		t.Errorf("viewer: %d", rec.Code)
 	}
+	// Settings that can't be read are a failure, not "not set up"
+	if _, err := w.Deps.Store.Exec(context.Background(), "ALTER TABLE settings RENAME COLUMN value TO hidden"); err != nil {
+		t.Fatal(err)
+	}
+	rec, _ = w.Do(proxytest.Request{Path: "/api/panel/commercialization/smtp-status", Session: operator}, nil)
+	if rec.Code != 500 {
+		t.Errorf("unreadable settings: %d %s", rec.Code, rec.Body)
+	}
 }
 
 // TestClockReadsWithEitherPermission pins the guard of the three clock

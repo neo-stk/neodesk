@@ -14,6 +14,7 @@ spec:
     matchLabels:
       {{- include "neodesk.selector" . | nindent 6 }}
   strategy:
+    {{- if include "neodesk.rolling" . }}
     # One new pod at a time, and never fewer ready pods than wanted: the new
     # pod migrates the database under the installation lock while the old
     # ones keep serving
@@ -21,6 +22,11 @@ spec:
     rollingUpdate:
       maxUnavailable: 0
       maxSurge: 1
+    {{- else }}
+    # The old pod stops before the new one starts: only one of them can have
+    # the volume and the SQLite file
+    type: Recreate
+    {{- end }}
   template:
     metadata:
       labels:

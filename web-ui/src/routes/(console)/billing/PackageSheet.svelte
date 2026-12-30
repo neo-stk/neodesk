@@ -123,6 +123,8 @@
 		const out: Partial<Record<keyof RuleFields, string>> = {};
 		for (const [k, message] of Object.entries(errors) as [PackageRule, string][]) {
 			if (k in own) out[ruleField(k)] = message;
+			// The package's own minimum is above the server's cap
+			else if (k === 'cap_minutes' && 'minimum_minutes' in own) out.rule_minimum_minutes = message;
 		}
 		return out;
 	}

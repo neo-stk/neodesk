@@ -70,8 +70,14 @@ type smtpConfigured struct {
 // request mails can go out. The settings themselves are the settings
 // page's, behind server.config.
 func (h *handlers) smtpStatus(w http.ResponseWriter, r *http.Request) {
+	answer := h.d.Mail.GetSMTPSettings(r.Context())
+	if answer.Status != http.StatusOK {
+		h.log.Child("Settings").Error(answer.LogError)
+		kit.JSON(w, r, answer.Status, answer.Body)
+		return
+	}
 	var status smtpConfigured
-	settings, err := json.Marshal(h.d.Mail.GetSMTPSettings(r.Context()).Body)
+	settings, err := json.Marshal(answer.Body)
 	if err == nil {
 		err = json.Unmarshal(settings, &status)
 	}

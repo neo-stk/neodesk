@@ -80,9 +80,12 @@ func serverError(what string, err error) Answer {
 // GetSMTPSettings answers the configuration in use for the settings page:
 // {"configured":false}, or the configuration with "********" in place of a
 // password (see Config.MarshalJSON). The password itself is never in the
-// answer.
+// answer. Settings that could not be read are a 500, not "not configured".
 func (s *Service) GetSMTPSettings(ctx context.Context) Answer {
-	cfg := s.LoadSMTPConfig(ctx)
+	cfg, _, err := s.loadSMTP(ctx)
+	if err != nil {
+		return serverError("Get SMTP settings error:", err)
+	}
 	if cfg == nil {
 		return Answer{Status: http.StatusOK, Body: rawJSON(`{"configured":false}`)}
 	}
