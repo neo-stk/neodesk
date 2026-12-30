@@ -350,12 +350,12 @@ func (incompleteBackup) CreateFullBackup(context.Context) ([]byte, string, error
 }
 
 // An update stops when the backup before it lacks a table. The answer names
-// it and the command that updates without a backup.
+// it and the option that makes a backup.
 func TestInstallStopsForAnIncompleteBackup(t *testing.T) {
 	w := newWorld(t, false, func(o *updater.Options) { o.DataBackup = incompleteBackup{} })
 	w.gh.release = true
 	res := w.As("admin").Do("POST", "/api/settings/updates/install", `{"remote_sha":"`+newCommit+`"}`)
-	if res.Status != 500 || !strings.Contains(res.Body, "Devices (peers): malformed") || !strings.Contains(res.Body, "neodesk-server update --no-backup") {
+	if res.Status != 500 || !strings.Contains(res.Body, "Devices (peers): malformed") || !strings.Contains(res.Body, `turn off \"Create backup before updating\"`) {
 		t.Errorf("%d %s", res.Status, res.Body)
 	}
 	if text, _ := os.ReadFile(w.binary); string(text) != string(binaryFor("3.5.0", oldCommit)) {

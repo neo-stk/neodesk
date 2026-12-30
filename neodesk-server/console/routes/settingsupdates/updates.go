@@ -213,7 +213,7 @@ func installError(r *http.Request, err error) string {
 		return "Update failed: " + err.Error()
 	}
 	return kit.T(r, "backups_page.incomplete_update", kit.Vars("missing", settingsbackup.MissingText(r, incomplete.Missing),
-		"option", kit.T(r, "updates.create_backup", nil), "command", "neodesk-server update --no-backup"))
+		"option", kit.T(r, "updates.create_backup", nil)))
 }
 
 func first7(s string) string {
