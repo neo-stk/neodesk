@@ -122,6 +122,10 @@ type clientHeartbeatRequest struct {
 	// every NeoDesk and RustDesk client while it has some; an old
 	// client's end-sessions action names them in disconnect (response.go)
 	Conns []int32 `json:"conns"`
+	// ResourcesRevision is the fleet.resources revision the device last
+	// applied locally ("" when none; nil for older clients that omit it).
+	// Counts only inside the signed envelope.
+	ResourcesRevision *string `json:"resources_revision"`
 	// ResponseReport is the device's lasting response state; it counts
 	// only inside the signed envelope (docs/device-response.md 6)
 	ResponseReport json.RawMessage `json:"response_report"`
@@ -1380,7 +1384,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// A verified device gets the resources it has not applied with this
 	// answer (fleet.resources)
 	if envelopeVerified {
-		s.fleetHeartbeat(deviceID)
+		s.fleetHeartbeatWithRevision(deviceID, body.ResourcesRevision)
 	}
 
 	serverModifiedAt := s.clientBrandingModifiedAt()

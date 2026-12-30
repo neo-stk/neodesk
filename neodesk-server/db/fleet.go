@@ -258,6 +258,9 @@ type FleetStore interface {
 	// (such as a user-scoped drive while nobody is signed in) so the next
 	// heartbeat sync tries the same revision again.
 	SaveFleetResourcesDeferred(deviceID string, commandID int64, items string) error
+	// ResetFleetResourcesApplied replaces the stored applied revision with
+	// what the device actually reported (e.g. after restoring an image).
+	ResetFleetResourcesApplied(deviceID, applied string) error
 
 	CreateFleetTask(t *FleetTask) error
 	UpdateFleetTask(t *FleetTask) error
@@ -827,6 +830,12 @@ func (f *fleetStore) SaveFleetResourcesDeferred(deviceID string, commandID int64
 	}
 	_, err := f.b.exec(`UPDATE fleet_device_resources SET status = 'deferred', items = ?, updated_at = ?
 		WHERE device_id = ? AND command_id = ?`, items, f.stamp(), deviceID, commandID)
+	return err
+}
+
+func (f *fleetStore) ResetFleetResourcesApplied(deviceID, applied string) error {
+	_, err := f.b.exec(`UPDATE fleet_device_resources SET revision_applied = ?, items = '[]', updated_at = ?
+		WHERE device_id = ?`, applied, f.stamp(), deviceID)
 	return err
 }
 
