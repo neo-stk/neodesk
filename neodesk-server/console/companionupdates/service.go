@@ -503,6 +503,7 @@ func (s *Service) firstLook() time.Duration {
 // server with a release key of its own also imports the official release
 // generic Companions update to (companionreleases.ImportOfficial).
 func (s *Service) Look(ctx context.Context) string {
+	defer s.prune(ctx)
 	s.lookOfficial(ctx)
 	imported, _, err := s.opts.Releases.ImportIfDue(ctx)
 	if err != nil {
@@ -522,6 +523,41 @@ func (s *Service) Look(ctx context.Context) string {
 	}
 	s.Rebuild(ctx, imported.Tag)
 	return imported.Tag
+}
+
+// prune removes the releases no group is pinned to and that are neither among
+// the newest nor just imported (companionreleases.Prune), from both caches.
+// While the automatic import is paused everything stays.
+func (s *Service) prune(ctx context.Context) {
+	releases := s.opts.Releases
+	if s.opts.Store == nil || releases.AutoImport().Paused {
+		return
+	}
+	pinned := func(tag string) (bool, error) {
+		doc, err := readDoc(ctx, s.opts.Store)
+		if err != nil {
+			return true, err
+		}
+		for _, pin := range doc.Groups {
+			if pin.Tag == tag {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+	caches := []*companionreleases.Service{releases}
+	if official := releases.Updates(); official != releases {
+		caches = append(caches, official)
+	}
+	for _, cache := range caches {
+		removed, err := cache.Prune(pinned)
+		if len(removed) > 0 && s.opts.Log != nil {
+			s.opts.Log.Info("Removed old NeoDesk Companion releases: " + strings.Join(removed, ", "))
+		}
+		if err != nil && s.opts.Log != nil {
+			s.opts.Log.Warn("Old Companion releases not removed:", err.Error())
+		}
+	}
 }
 
 // lookOfficial imports the newest official release on a server with a
