@@ -113,13 +113,34 @@ export function sectionWritable(): boolean {
 	return !here || here.level === 'write';
 }
 
-/** The server's panel access guard refuses this page (its section is not readable) */
+/**
+ * The server's panel access guard refuses this page (its section is not
+ * readable). A device's session page stays open to a role with Open a shell
+ * on devices that has nothing of remote access: its terminals are shown
+ * there. An account whose role reads remote access and whose policy closes
+ * the section stays out.
+ */
 export function sectionDenied(path: string): boolean {
 	const access = session.access;
 	const section = access ? sectionAt(path) : null;
 	if (!access || !section) return false;
 	const level = access.sections[section];
-	return !level || level === 'none';
+	if (level && level !== 'none') return false;
+	const read = access.catalog.find((e) => e.key === section)?.read;
+	return !(
+		/^\/remote\/session\/[^/]+$/.test(path) &&
+		session.permissions.includes('device.shell') &&
+		!(read && session.permissions.includes(read))
+	);
+}
+
+/** The account opens terminals on devices and no screens (device.shell without device.connect) */
+export function onlyTerminals(): boolean {
+	return (
+		!session.isSuperAdmin &&
+		session.permissions.includes('device.shell') &&
+		!session.permissions.includes('device.connect')
+	);
 }
 
 export function canAny(...permissions: string[]): boolean {

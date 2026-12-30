@@ -15,6 +15,7 @@ import { ApiError } from '#lib/api/client.ts';
 import { getViewerData, type ViewerData } from '#lib/api/remote.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { link } from '#lib/nav.ts';
+import { onlyTerminals } from '#lib/state/session.svelte.ts';
 import { isGuestMode, isRemoteTarget, transportOf } from './access.ts';
 import { loadViewerClient } from './viewer-client.ts';
 import { Viewer } from './viewer.svelte.ts';
@@ -91,7 +92,8 @@ export class ConsoleSessions {
 			}
 			this.viewer.open(data.device_id, data.device.name, data.device.platform, {
 				filesOnConnect,
-				kind: q.get('session') === 'terminal' ? 'terminal' : 'screen'
+				// The strip and the list of open sessions lead here without the kind
+				kind: q.get('session') === 'terminal' || onlyTerminals() ? 'terminal' : 'screen'
 			});
 			return 'opened';
 		} catch (err) {

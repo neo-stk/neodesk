@@ -65,6 +65,7 @@ vi.mock('../../../src/lib/remote/secure-store.ts', () => ({
 const { ConsoleSessions, sessionPath, standalonePath } =
 	await import('../../../src/lib/remote/console-sessions.svelte.ts');
 const { ApiError } = await import('../../../src/lib/api/client.ts');
+const { session } = await import('../../../src/lib/state/session.svelte.ts');
 
 function data(id: string, caps: Record<string, unknown> = { transport: 'rd' }, user = true) {
 	return {
@@ -95,6 +96,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 });
 afterEach(() => {
+	session.permissions = [];
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -184,6 +186,20 @@ describe('remote sessions in the console', () => {
 		api.viewerData.mockRejectedValueOnce(new ApiError('no', 401));
 		expect(await cs.open('111111111')).toBe('signin');
 		expect(cs.viewer).toBeNull();
+	});
+
+	test('an account that only opens shells gets a terminal, also from a link that names no kind', async () => {
+		session.permissions = ['device.view', 'device.shell'];
+		const cs = new ConsoleSessions();
+		await cs.open('111111111');
+		expect(cs.viewer?.sessions[0]?.kind).toBe('terminal');
+		const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+		cs.openInNewTab('111111111');
+		expect(open).toHaveBeenCalledWith('/remote/111111111?session=terminal&standalone=1', '_blank');
+		// With remote control it is the screen
+		session.permissions = ['device.view', 'device.shell', 'device.connect'];
+		await cs.open('222222222');
+		expect(cs.viewer?.sessions.find((s) => s.deviceId === '222222222')?.kind).toBe('screen');
 	});
 
 	test('Open in new tab moves the session to the standalone viewer and ends it here', async () => {

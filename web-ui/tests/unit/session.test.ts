@@ -2,6 +2,7 @@ import {
 	can,
 	canWrite,
 	clearSession,
+	onlyTerminals,
 	sectionDenied,
 	session,
 	startSession
@@ -247,6 +248,40 @@ describe('panel access policies (as the server applies them)', () => {
 		expect(sectionDenied('/pairing')).toBe(false);
 		session.access = null;
 		expect(sectionDenied('/users')).toBe(false);
+	});
+
+	test('a role with only Open a shell on devices opens the page of a session, and nothing else of remote access', () => {
+		session.access = {
+			...access,
+			sections: { ...access.sections, remote: 'none' },
+			pages: [...access.pages, { prefix: '/remote', section: 'remote' }],
+			catalog: [
+				...access.catalog,
+				{ key: 'remote', read: 'remote_target.view', write: 'remote_target.connect' }
+			]
+		};
+		session.permissions = ['device.view', 'device.shell'];
+		expect(sectionDenied('/remote/session/900100001')).toBe(false);
+		expect(onlyTerminals()).toBe(true);
+		for (const path of [
+			'/remote',
+			'/remote/sessions',
+			'/remote/session',
+			'/remote/session/',
+			'/remote/session/900100001/files',
+			'/remote/900100001'
+		])
+			expect(sectionDenied(path), path).toBe(true);
+		// Without the permission the page stays closed
+		session.permissions = ['device.view'];
+		expect(sectionDenied('/remote/session/900100001')).toBe(true);
+		expect(onlyTerminals()).toBe(false);
+		// The role reads remote access and the account's policy closes it: closed
+		session.permissions = ['device.view', 'device.shell', 'remote_target.view'];
+		expect(sectionDenied('/remote/session/900100001')).toBe(true);
+		// With remote control a session is a screen unless a terminal is asked for
+		session.permissions = ['device.view', 'device.shell', 'device.connect'];
+		expect(onlyTerminals()).toBe(false);
 	});
 
 	test('the bootstrap brings the access block, and signing out forgets it', async () => {
