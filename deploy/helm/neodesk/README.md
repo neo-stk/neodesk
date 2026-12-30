@@ -12,6 +12,12 @@ One replica runs as the Docker image does, with SQLite on the volume. On
 `helm upgrade` the old pod stops before the new one starts, so the server is
 away for that time.
 
+To go back to an older version, run `helm upgrade` with its `image.tag`.
+`helm rollback` to a release made with the chart of 4.3.6 or older doesn't
+work with one replica: that chart starts the old version beside the running
+one, and the server refuses a second instance on SQLite. The running version
+stays up meanwhile.
+
 ## Several replicas
 
 ```sh
