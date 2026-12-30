@@ -23,7 +23,7 @@ const (
 	fleetRestrictedCode = "support_agent_restricted"
 	fleetIncomingOnly   = "Incoming-only builds cannot run fleet tasks or telemetry commands"
 	fleetUpdateNeeded   = "Update NeoDesk Companion to run fleet tasks or telemetry commands"
-	fleetWaits          = "An administrator has to allow this server on the computer first: open NeoDesk Companion there and choose Allow"
+	fleetWaits          = "An administrator has to allow this server on the computer first: open NeoDesk Companion there and choose Allow. After that it takes a few seconds"
 )
 
 func isCompanionSKU(sku string) bool { return sku == companionSKU || sku == oldCompanionSKU }

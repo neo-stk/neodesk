@@ -5324,7 +5324,7 @@
     "zoom_label": "Zoom",
     "zoom_out": "Zoom arrière",
     "zoom_reset": "Réinitialiser la vue",
-    "waits_for_administrator": "Pas encore de tâches : un administrateur doit d'abord autoriser ce serveur sur l'ordinateur. Ouvrez-y NeoDesk Companion et choisissez Autoriser. En attente : {names}"
+    "waits_for_administrator": "Pas encore de tâches : un administrateur doit d'abord autoriser ce serveur sur l'ordinateur. Ouvrez-y NeoDesk Companion et choisissez Autoriser. Il faut ensuite quelques secondes. En attente : {names}"
   },
   "folders": {
     "all_devices": "Tous les appareils",

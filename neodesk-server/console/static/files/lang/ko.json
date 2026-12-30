@@ -5324,7 +5324,7 @@
     "zoom_label": "확대/축소",
     "zoom_out": "축소",
     "zoom_reset": "보기 초기화",
-    "waits_for_administrator": "아직 작업을 받지 않습니다. 먼저 관리자가 컴퓨터에서 이 서버를 허용해야 합니다. 해당 컴퓨터에서 NeoDesk Companion을 열고 허용을 선택하세요. 대기 중: {names}"
+    "waits_for_administrator": "아직 작업을 받지 않습니다. 먼저 관리자가 컴퓨터에서 이 서버를 허용해야 합니다. 해당 컴퓨터에서 NeoDesk Companion을 열고 허용을 선택하세요. 그 후 몇 초 걸립니다. 대기 중: {names}"
   },
   "folders": {
     "all_devices": "모든 장치",

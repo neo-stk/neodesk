@@ -5330,7 +5330,7 @@
     "zoom_label": "Zoom",
     "zoom_out": "Perkecil",
     "zoom_reset": "Atur ulang tampilan",
-    "waits_for_administrator": "Belum bisa menerima tugas: administrator harus mengizinkan server ini di komputer lebih dulu. Buka NeoDesk Companion di sana lalu pilih Izinkan. Menunggu: {names}"
+    "waits_for_administrator": "Belum bisa menerima tugas: administrator harus mengizinkan server ini di komputer lebih dulu. Buka NeoDesk Companion di sana lalu pilih Izinkan. Setelah itu perlu beberapa detik. Menunggu: {names}"
   },
   "folders": {
     "all_devices": "Semua Perangkat",

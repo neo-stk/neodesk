@@ -5330,7 +5330,7 @@
     "zoom_label": "Yakınlaştırma",
     "zoom_out": "Uzaklaştır",
     "zoom_reset": "Görünümü sıfırla",
-    "waits_for_administrator": "Henüz görev yok: Önce bir yöneticinin bilgisayarda bu sunucuya izin vermesi gerekir. Orada NeoDesk Companion'ı açıp İzin ver'i seçin. Bekleyenler: {names}"
+    "waits_for_administrator": "Henüz görev yok: Önce bir yöneticinin bilgisayarda bu sunucuya izin vermesi gerekir. Orada NeoDesk Companion'ı açıp İzin ver'i seçin. Ardından birkaç saniye sürer. Bekleyenler: {names}"
   },
   "folders": {
     "all_devices": "Tüm Cihazlar",
