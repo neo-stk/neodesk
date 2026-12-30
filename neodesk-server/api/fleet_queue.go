@@ -183,6 +183,20 @@ func (s *Server) fleetQueueFailed(task *db.FleetTask, run *db.FleetRun) {
 	}
 }
 
+// expireFleetRun ends a stale run as timed out only while its command still
+// has no open lease or stored final answer.
+func (s *Server) expireFleetRun(task *db.FleetTask, run *db.FleetRun) bool {
+	ended, err := s.db.Fleet().ExpireFleetRun(run, fleetFinishedEvent(task, run))
+	if err != nil {
+		log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, err)
+		return false
+	}
+	if ended {
+		s.publishFleetFinished(task, run)
+	}
+	return ended
+}
+
 // finishFleetRun ends an open run with what run holds now (status, exit
 // code, output, times) and says so on the bus, once: an answer, a timeout
 // and a cancel that race end it once, and the others report false.
@@ -533,6 +547,23 @@ func (s *Server) sweepStaleFleetRuns() {
 	if err != nil || len(stale) == 0 {
 		return
 	}
+	expired := stale[:0]
+	for _, run := range stale {
+		status, result, err := fleet.FleetResult(run.DeviceID, run.CommandID)
+		if err != nil {
+			log.Printf("[fleet] read result %d: %v", run.CommandID, err)
+			continue
+		}
+		if status != "" {
+			s.fleetRunAnswer(run.DeviceID, run.CommandID, status, json.RawMessage(result))
+			continue
+		}
+		expired = append(expired, run)
+	}
+	stale = expired
+	if len(stale) == 0 {
+		return
+	}
 	type pendingRetry struct {
 		task *db.FleetTask
 		run  *db.FleetRun
@@ -552,8 +583,8 @@ func (s *Server) sweepStaleFleetRuns() {
 		if wasPending && run.Output == "" {
 			run.Output = "The device did not pick the task up in time."
 		}
-		if !s.finishFleetRun(task, run) {
-			continue // an answer came first
+		if !s.expireFleetRun(task, run) {
+			continue // an answer came first or the lease was renewed
 		}
 		s.wazuhRunAnswered(run.DeviceID, run, "", nil)
 		if task != nil && run.Attempt <= task.Retries && run.Batch == task.Batch && !wasPending {

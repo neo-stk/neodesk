@@ -1423,3 +1423,50 @@ func TestFleetHeartbeatCompletesMoreThan64Commands(t *testing.T) {
 		t.Fatalf("unfinished commands: %v, %v", open, err)
 	}
 }
+
+func TestFleetSweepReconcilesCompletedCommand(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, out := createTask(t, srv, map[string]any{
+		"name": "Once", "type": "script", "targets": "PEERAAA1", "script": "hostname", "retries": 1,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create: %d %v", status, out)
+	}
+	taskID := int64(out["id"].(float64))
+	cmd := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmd.ID, "status": "running", "result": map[string]any{}})
+	// Command completed in the database before fleetRunAnswer ran.
+	if err := database.CompleteTelemetryCommand("PEERAAA1", cmd.ID, "ok", `{"exit_code":0,"output":"done"}`); err != nil {
+		t.Fatal(err)
+	}
+	srv.sweepStaleFleetRuns()
+	runs, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs: %+v %v", runs, err)
+	}
+	if runs[0].Status != db.FleetRunSuccess || runs[0].Output != "done" {
+		t.Fatalf("run = %+v, want success with output done", runs[0])
+	}
+	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 0 {
+		t.Fatalf("completed command was retried: %+v", got)
+	}
+
+	// ExpireFleetRun must also refuse to expire a run whose command already
+	// completed concurrently after the read.
+	status2, out2 := createTask(t, srv, map[string]any{
+		"name": "Race", "type": "script", "targets": "PEERBBB2", "script": "hostname",
+	})
+	if status2 != http.StatusCreated {
+		t.Fatalf("create2: %d %v", status2, out2)
+	}
+	task2ID := int64(out2["id"].(float64))
+	cmd2 := commandsNamed(t, database, "PEERBBB2", fleetRunCommand)[0]
+	runs2, _ := database.Fleet().ListFleetRuns(task2ID, 0)
+	if err := database.CompleteTelemetryCommand("PEERBBB2", cmd2.ID, "ok", `{"exit_code":0}`); err != nil {
+		t.Fatal(err)
+	}
+	runs2[0].Status = db.FleetRunTimeout
+	if expired, err := database.Fleet().ExpireFleetRun(runs2[0], nil); err != nil || expired {
+		t.Fatalf("ExpireFleetRun expired a completed command: expired=%v err=%v", expired, err)
+	}
+}

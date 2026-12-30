@@ -282,10 +282,16 @@ type FleetStore interface {
 	// FinishFleetRun ends an open run (FinishFleetRun of fleetStore) and
 	// stores the event of its end with it.
 	FinishFleetRun(r *FleetRun, ended *FleetEvent) (bool, error)
+	// ExpireFleetRun ends an open run as timed out only while its command
+	// has neither an open lease nor a stored final answer.
+	ExpireFleetRun(r *FleetRun, ended *FleetEvent) (bool, error)
 	// DeleteFleetEvents deletes the events stored before a time that
 	// nobody took (a server without a console), and answers how many.
 	DeleteFleetEvents(before time.Time) (int64, error)
 	GetFleetRunByCommand(deviceID string, commandID int64) (*FleetRun, error)
+	// FleetResult returns the stored final status and JSON result of a
+	// completed telemetry command, or empty strings when it has none yet.
+	FleetResult(device string, id int64) (status, result string, err error)
 	// ListFleetRuns are the device runs of one run of the task (batch 0:
 	// the last one), in device order.
 	ListFleetRuns(taskID int64, batch int) ([]*FleetRun, error)
@@ -1165,6 +1171,39 @@ func (f *fleetStore) finishRun(b fleetBackend, r *FleetRun) (bool, error) {
 		r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
 		r.ID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
 	return n > 0, err
+}
+
+func (f *fleetStore) ExpireFleetRun(r *FleetRun, ended *FleetEvent) (done bool, err error) {
+	r.UpdatedAt = httpx.StoredTime(f.stamp())
+	r.Output = cutOutput(r.Output)
+	err = f.b.tx(func(b fleetBackend) error {
+		n, err := b.exec(`UPDATE fleet_task_runs SET status = ?, exit_code = ?, output = ?, started_at = ?, finished_at = ?, updated_at = ?
+			WHERE id = ? AND command_id = ? AND attempt = ? AND status IN (?, ?)
+			AND NOT EXISTS (
+				SELECT 1 FROM device_telemetry_commands c
+				WHERE c.id = fleet_task_runs.command_id AND c.device_id = fleet_task_runs.device_id
+				AND (`+f.b.openCommand()+` OR c.status NOT IN ('pending', 'running', 'cancelled'))
+			)`,
+			r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
+			r.ID, r.CommandID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
+		if err != nil || n == 0 {
+			return err
+		}
+		done = true
+		return f.addEvent(b, ended)
+	})
+	return done && err == nil, err
+}
+
+func (f *fleetStore) FleetResult(device string, id int64) (status, result string, err error) {
+	if id <= 0 {
+		return "", "", nil
+	}
+	err = f.b.each(`SELECT status, COALESCE(CAST(result AS TEXT), '{}')
+		FROM device_telemetry_commands WHERE device_id = ? AND id = ?
+		AND status NOT IN ('pending', 'running', 'cancelled')`, []any{device, id},
+		func(scan func(dest ...any) error) error { return scan(&status, &result) })
+	return status, result, err
 }
 
 func (f *fleetStore) GetFleetRunByCommand(deviceID string, commandID int64) (*FleetRun, error) {
