@@ -432,6 +432,7 @@ func fleetSchema(serial, bigint string) []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_task_runs_task ON fleet_task_runs(task_id, batch)`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_task_runs_command ON fleet_task_runs(device_id, command_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_fleet_open_runs ON fleet_task_runs(id) WHERE status IN ('pending', 'running')`,
 		`CREATE TABLE IF NOT EXISTS fleet_workflows (
 			id ` + serial + `,
 			org_id TEXT NOT NULL DEFAULT '',

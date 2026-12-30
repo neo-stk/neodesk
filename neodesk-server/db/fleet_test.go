@@ -473,3 +473,32 @@ func TestFleetStaleSkipsFreshUnlinkedRunsAndFinishChecksCommandID(t *testing.T) 
 		}
 	})
 }
+
+func TestFleetOpenRunsIndex(t *testing.T) {
+	freshStores(t, func(t *testing.T, store Database) {
+		sq, ok := store.(*SQLiteDB)
+		if !ok {
+			return
+		}
+		rows, err := sq.db.Query(`EXPLAIN QUERY PLAN SELECT r.id FROM fleet_task_runs r
+			WHERE r.status IN ('pending', 'running') AND (r.command_id <> 0 OR r.created_at < ?)
+			ORDER BY r.id`, "2026-12-30T00:00:00Z")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var plan []string
+		for rows.Next() {
+			var id, parent, notused int
+			var detail string
+			if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
+				t.Fatal(err)
+			}
+			plan = append(plan, detail)
+		}
+		joined := strings.Join(plan, "\n")
+		if !strings.Contains(joined, "idx_fleet_open_runs") {
+			t.Fatalf("stale-run query plan does not use idx_fleet_open_runs:\n%s", joined)
+		}
+	})
+}
