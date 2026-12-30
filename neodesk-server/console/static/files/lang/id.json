@@ -11577,7 +11577,7 @@
       "os_restart_since": "Perlu mulai ulang sejak",
       "os_restart_switch": "Mulai ulang VM di jendela saat pembaruan memerlukannya",
       "os_restart_switch_hint": "Hanya berlaku selama jendela yang diatur saat pembaruan keamanan OS memerlukan mulai ulang.",
-      "os_restart_waiting": "VM sedang dimulai ulang sekarang.",
+      "os_restart_waiting": "VM dimulai ulang sekarang, atau segera setelah pembaruan yang sedang berjalan selesai.",
       "os_save": "Simpan",
       "os_save_failed": "Jendela pembaruan tidak berubah.",
       "os_since": "Pembaruan keamanan tertua menunggu sejak",

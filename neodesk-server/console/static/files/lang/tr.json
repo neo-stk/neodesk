@@ -11577,7 +11577,7 @@
       "os_restart_since": "Yeniden başlatma şu zamandan beri gerekli",
       "os_restart_switch": "Bir güncelleme gerektirdiğinde VM'yi pencerede yeniden başlat",
       "os_restart_switch_hint": "Yalnızca bir güvenlik güncellemesi yeniden başlatma gerektirdiğinde ayarlanan pencerede uygulanır.",
-      "os_restart_waiting": "VM şimdi yeniden başlatılıyor.",
+      "os_restart_waiting": "VM şimdi veya devam eden bir güncelleme biter bitmez yeniden başlatılır.",
       "os_save": "Kaydet",
       "os_save_failed": "Güncelleme penceresi değişmedi.",
       "os_since": "En eski güvenlik güncellemesi şu zamandan beri bekliyor",

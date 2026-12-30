@@ -11571,7 +11571,7 @@
             "os_restart_since": "Restart needed since",
             "os_restart_switch": "Restart the VM in the window when an update needs it",
             "os_restart_switch_hint": "Applies only during the configured window when an OS security update requires a reboot.",
-            "os_restart_waiting": "The VM is restarting now.",
+            "os_restart_waiting": "The VM restarts now, or as soon as a running update has finished.",
             "os_save": "Save",
             "os_save_failed": "The update window did not change.",
             "os_since": "Oldest security update waiting since",

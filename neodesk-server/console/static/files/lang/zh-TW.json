@@ -11575,7 +11575,7 @@
       "os_restart_since": "需要重新啟動的時間",
       "os_restart_switch": "更新需要時在時段內重新啟動虛擬機器",
       "os_restart_switch_hint": "僅在系統安全性更新需要重新啟動時，於設定的時段內生效。",
-      "os_restart_waiting": "虛擬機器正在重新啟動。",
+      "os_restart_waiting": "虛擬機器會立即重新啟動，或在進行中的更新完成後重新啟動。",
       "os_save": "儲存",
       "os_save_failed": "更新時段沒有變更。",
       "os_since": "最早的安全性更新自此等待",

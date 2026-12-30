@@ -210,16 +210,10 @@ func TestUploadNamesFromTheArchive(t *testing.T) {
 		"console/uploads/nul\x00name\n.png"} {
 		entries = append(entries, Entry{Name: name, Data: []byte("data of " + name)})
 	}
-	tar, err := buildTar(entries, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tar := buildTar(entries, 1)
 	// A name that starts with a slash after the prefix, as no archive the
 	// console made has, written by hand into the tar.
-	abs, err := buildTar([]Entry{{Name: "console/uploads/x", Data: []byte("abs")}}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	abs := buildTar([]Entry{{Name: "console/uploads/x", Data: []byte("abs")}}, 1)
 	copy(abs[0:100], append([]byte("console/uploads//abs.png"), make([]byte, 76)...))
 	archive := gzipBytes(t, append(tar[:len(tar)-1024], abs...))
 
@@ -686,10 +680,7 @@ func TestGunzipLimit(t *testing.T) {
 // A size field that leads back to the same header made the old console
 // loop for ever; here it ends the read.
 func TestExtractStopsOnALoop(t *testing.T) {
-	tar, err := buildTar([]Entry{{Name: "a", Data: []byte("x")}}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tar := buildTar([]Entry{{Name: "a", Data: []byte("x")}}, 1)
 	copy(tar[124:136], "-1000\x00\x00\x00\x00\x00\x00\x00")
 	sum := 0
 	copy(tar[148:156], "        ")

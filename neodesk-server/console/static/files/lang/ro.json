@@ -11621,7 +11621,7 @@
       "os_restart_since": "Repornire necesară din",
       "os_restart_switch": "Repornește VM-ul în fereastră când o actualizare o cere",
       "os_restart_switch_hint": "Se aplică doar în fereastra configurată când o actualizare de securitate necesită repornire.",
-      "os_restart_waiting": "VM-ul repornește acum.",
+      "os_restart_waiting": "VM-ul repornește acum sau imediat ce se termină o actualizare în curs.",
       "os_save": "Salvează",
       "os_save_failed": "Fereastra de actualizare nu s-a schimbat.",
       "os_since": "Cea mai veche actualizare de securitate așteaptă din",

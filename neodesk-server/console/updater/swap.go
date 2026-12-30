@@ -255,7 +255,9 @@ func (s *swapper) restorePrev(keep bool) error {
 	if !s.renameAside {
 		if keep {
 			if err := s.ops.link(s.paths.Binary, hold); err != nil {
-				return fmt.Errorf("keep the current binary: %w", err)
+				if err := s.ops.copy(s.paths.Binary, hold, ""); err != nil {
+					return fmt.Errorf("keep the current binary: %w", err)
+				}
 			}
 		}
 		if err := s.ops.rename(s.paths.Prev, s.paths.Binary); err != nil {

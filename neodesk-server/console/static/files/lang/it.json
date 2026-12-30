@@ -11571,7 +11571,7 @@
       "os_restart_since": "Riavvio necessario dal",
       "os_restart_switch": "Riavvia la VM nella finestra quando un aggiornamento lo richiede",
       "os_restart_switch_hint": "Si applica solo nella finestra configurata quando un aggiornamento di sicurezza richiede il riavvio.",
-      "os_restart_waiting": "La VM si sta riavviando ora.",
+      "os_restart_waiting": "La VM si riavvia ora o appena termina un aggiornamento in corso.",
       "os_save": "Salva",
       "os_save_failed": "La finestra di aggiornamento non è cambiata.",
       "os_since": "L'aggiornamento di sicurezza più vecchio attende da",

@@ -1,8 +1,11 @@
 package updater
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -115,6 +118,32 @@ func TestBinaryStatus(t *testing.T) {
 		if s := mustJSON(t, d.binaryStatus()); s != want {
 			t.Errorf("%s: %s", text, s)
 		}
+	}
+}
+
+// The reason of a failed install is there for a page whose request a proxy
+// cut off, until the next install, also when the disk takes no file.
+func TestInstallStatusKeepsAFailure(t *testing.T) {
+	in := newInstall(t)
+	rel := newTestRelease("3.6.0", newCommit, BranchStable)
+	in.gh.serve(rel)
+	in.svc.opts.RunVersion = func(context.Context, string) (string, error) { return "", errors.New("no space left on device") }
+	if _, err := in.svc.Install(context.Background(), InstallOptions{SHA: newCommit}); err == nil {
+		t.Fatal("the install worked")
+	}
+	got := in.svc.InstallStatus()
+	failed, _ := got.LastResult.(*LastResult)
+	if got.InProgress || got.Pending != nil || failed == nil || failed.SHA != newCommit || !strings.Contains(failed.Failed[0].Error, "no space left on device") {
+		t.Fatalf("status %+v, result %+v", got, failed)
+	}
+	in.svc.opts.RunVersion = runVersion
+	// An earlier rollback of the same release is not this install's result
+	if err := in.svc.files.persistResult(LastResult{SHA: newCommit, Failed: []Failure{{File: "neodesk-server-update", Error: "not ready"}}}); err != nil {
+		t.Fatal(err)
+	}
+	installed(t, in, newCommit)
+	if got := in.svc.InstallStatus(); got.LastResult != nil || got.Pending == nil {
+		t.Errorf("after the next install: %+v", got)
 	}
 }
 

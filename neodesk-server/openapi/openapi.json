@@ -68211,7 +68211,7 @@
               "object",
               "null"
              ],
-             "description": "The stored result of the last install"
+             "description": "The stored result of the last install, or why the last one failed"
             },
             "pending": {
              "type": "object",
