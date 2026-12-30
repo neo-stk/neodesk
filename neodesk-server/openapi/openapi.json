@@ -20360,7 +20360,7 @@
    "get": {
     "operationId": "helpRequestsList",
     "summary": "List help requests",
-    "description": "Gives the 200 newest requests of the server API, newest first. An account whose device scope is limited gets only the requests of its devices. When the server API refuses the list, the answer is an empty list.",
+    "description": "Gives the 200 newest requests of the server API, newest first. An account whose device scope is limited gets only the requests of its devices among the 500 newest. When the server API refuses the list, the answer is an empty list.",
     "tags": [
      "help-requests"
     ],
@@ -73518,7 +73518,7 @@
       }
      },
      "400": {
-      "description": "No filename or data, data that is no base64, or a mimetype that is not text",
+      "description": "No filename or data, a filename or mimetype that is not text, or data that is no base64",
       "content": {
        "application/json": {
         "schema": {

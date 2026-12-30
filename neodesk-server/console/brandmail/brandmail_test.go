@@ -268,6 +268,14 @@ func TestFooter(t *testing.T) {
 	if strings.Contains(Render(sample(), b, "https://x/unsub").HTML, "x/unsub") {
 		t.Error("a mail that is no notification links to an unsubscribe page")
 	}
+	// A support page whose address holds the mail address
+	b.Contact.URL = "https://acme.example/?to=it@acme.example"
+	html = Render(sample(), b, "").HTML
+	for _, want := range []string{`email=<a class="nd-link" href="mailto:it@acme.example"`, `url=<a class="nd-link" href="https://acme.example/?to=it@acme.example"`, `>https://acme.example/?to=it@acme.example</a>`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("footer lacks %s:\n%s", want, html)
+		}
+	}
 	b.Contact = Contact{URL: "javascript:alert(1)"}
 	if strings.Contains(Render(sample(), b, "").HTML, "javascript:") {
 		t.Error("a support link that is no web address is written")

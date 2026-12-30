@@ -360,6 +360,14 @@ var (
 	octet       = map[string]string{"Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="mime.bin"`}
 )
 
+// TK11: a file name is text.
+var _ = ticketFixes.Add("TK11", map[string]replay.Fix{
+	`admin POST /api/tickets/5/attachments {"filename":5,"data":"bmFtZWQgNQ=="}`:         {Status: 400, Answer: `{"error":"Invalid filename"}`},
+	`admin POST /api/tickets/5/attachments {"filename":true,"data":"bmFtZWQgdHJ1ZQ=="}`:  {Status: 400, Answer: `{"error":"Invalid filename"}`},
+	`admin POST /api/tickets/5/attachments {"filename":["x"],"data":"bmFtZWQgWyJ4Il0="}`: {Status: 400, Answer: `{"error":"Invalid filename"}`},
+	`admin POST /api/tickets/5/attachments {"filename":{},"data":"bmFtZWQge30="}`:        {Status: 400, Answer: `{"error":"Invalid filename"}`},
+})
+
 // TK8: an upload's type is text, stored only when it is a media type, and
 // a download sends a stored type that is none as application/octet-stream.
 var _ = ticketFixes.Add("TK8", map[string]replay.Fix{

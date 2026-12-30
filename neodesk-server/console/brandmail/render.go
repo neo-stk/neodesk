@@ -128,7 +128,7 @@ type renderer struct {
 // A footer line with its links: each {email} or {url} in it is a link.
 type footerLine struct {
 	text  string
-	links map[string]string // placeholder text -> address
+	links []string // each link's text, then its address
 }
 
 // footer is what the footer says: which server sent the mail, who runs
@@ -152,12 +152,13 @@ func (r renderer) footer() []footerLine {
 		lines = append(lines, footerLine{text: t("mail.footer_run_by", map[string]any{"organisation": org})})
 	}
 	email, link := strings.TrimSpace(c.Email), safeURL(c.URL)
-	links := map[string]string{}
-	if email != "" {
-		links[email] = "mailto:" + email
-	}
+	// The page first: its address can hold the mail address
+	var links []string
 	if link != "" {
-		links[link] = link
+		links = append(links, link, link)
+	}
+	if email != "" {
+		links = append(links, email, "mailto:"+email)
 	}
 	switch {
 	case email != "" && link != "":
@@ -273,11 +274,12 @@ var esc = html.EscapeString
 
 // withLinks is a footer line as HTML, each of its addresses a link.
 func withLinks(l footerLine, style string) string {
-	out := esc(l.text)
-	for shown, href := range l.links {
-		out = strings.ReplaceAll(out, esc(shown), `<a class="nd-link" href="`+esc(href)+`" style="`+style+`">`+esc(shown)+`</a>`)
+	var pairs []string
+	for i := 0; i < len(l.links); i += 2 {
+		shown, href := esc(l.links[i]), esc(l.links[i+1])
+		pairs = append(pairs, shown, `<a class="nd-link" href="`+href+`" style="`+style+`">`+shown+`</a>`)
 	}
-	return out
+	return strings.NewReplacer(pairs...).Replace(esc(l.text))
 }
 
 // darkStyle is the head's style sheet: the dark palette for clients that
