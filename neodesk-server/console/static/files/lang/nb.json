@@ -5330,7 +5330,7 @@
     "zoom_label": "Zoom",
     "zoom_out": "Zoom ut",
     "zoom_reset": "Tilbakestill visning",
-    "waits_for_administrator": "Ingen oppgaver ennå: En administrator må først tillate denne serveren på datamaskinen. Åpne NeoDesk Companion der og velg Tillat. Venter: {names}"
+    "waits_for_administrator": "Ingen oppgaver ennå: En administrator må først tillate denne serveren på datamaskinen. Åpne NeoDesk Companion der og velg Tillat. Deretter tar det noen sekunder. Venter: {names}"
   },
   "folders": {
     "all_devices": "Alle enheter",

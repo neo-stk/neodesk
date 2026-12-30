@@ -5324,7 +5324,7 @@
     "zoom_label": "Zoom",
     "zoom_out": "Uitzoomen",
     "zoom_reset": "Weergave herstellen",
-    "waits_for_administrator": "Nog geen taken: eerst moet een beheerder deze server op de computer toestaan. Open daar NeoDesk Companion en kies Toestaan. Wachtend: {names}"
+    "waits_for_administrator": "Nog geen taken: eerst moet een beheerder deze server op de computer toestaan. Open daar NeoDesk Companion en kies Toestaan. Daarna duurt het nog een paar seconden. Wachtend: {names}"
   },
   "folders": {
     "all_devices": "Alle apparaten",

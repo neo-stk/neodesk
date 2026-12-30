@@ -5324,7 +5324,7 @@
     "zoom_label": "缩放",
     "zoom_out": "缩小",
     "zoom_reset": "重置视图",
-    "waits_for_administrator": "尚不接受任务：需要先由管理员在电脑上允许此服务器。请在那里打开 NeoDesk Companion 并选择“允许”。等待中：{names}"
+    "waits_for_administrator": "尚不接受任务：需要先由管理员在电脑上允许此服务器。请在那里打开 NeoDesk Companion 并选择“允许”。之后还需要几秒钟。等待中：{names}"
   },
   "folders": {
     "all_devices": "所有设备",

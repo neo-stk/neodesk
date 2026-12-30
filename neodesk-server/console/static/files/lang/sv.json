@@ -5330,7 +5330,7 @@
     "zoom_label": "Zoom",
     "zoom_out": "Zooma ut",
     "zoom_reset": "Återställ vyn",
-    "waits_for_administrator": "Inga uppgifter ännu: en administratör måste först tillåta servern på datorn. Öppna NeoDesk Companion där och välj Tillåt. Väntar: {names}"
+    "waits_for_administrator": "Inga uppgifter ännu: en administratör måste först tillåta servern på datorn. Öppna NeoDesk Companion där och välj Tillåt. Därefter tar det några sekunder. Väntar: {names}"
   },
   "folders": {
     "all_devices": "Alla enheter",

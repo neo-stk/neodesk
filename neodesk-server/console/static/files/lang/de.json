@@ -5324,7 +5324,7 @@
     "zoom_label": "Zoom",
     "zoom_out": "Verkleinern",
     "zoom_reset": "Ansicht zurücksetzen",
-    "waits_for_administrator": "Noch keine Aufgaben: Zuerst muss ein Administrator diesen Server auf dem Computer erlauben. Öffne dort NeoDesk Companion und wähle Erlauben. Es warten: {names}"
+    "waits_for_administrator": "Noch keine Aufgaben: Zuerst muss ein Administrator diesen Server auf dem Computer erlauben. Öffne dort NeoDesk Companion und wähle Erlauben. Danach dauert es noch ein paar Sekunden. Es warten: {names}"
   },
   "folders": {
     "all_devices": "Alle Geräte",
