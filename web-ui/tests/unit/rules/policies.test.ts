@@ -247,7 +247,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 			...r.security!,
 			desktop_app_applies: ['allowed_operators'],
 			receiver_applies: ['allow_shell_signed_out', 'allow_uninstall', 'allowed_operators'],
-			headless_applies: ['allow_shell', 'shell_login']
+			headless_applies: ['allow_shell', 'auto_update_headless', 'shell_login']
 		};
 		return r;
 	}
@@ -270,7 +270,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 			both: ['security.allowed_operators'],
 			desktop: [],
 			companion: ['security.allow_uninstall', 'security.allow_shell_signed_out'],
-			headless: ['security.allow_shell', 'security.shell_login'],
+			headless: ['security.allow_shell', 'security.shell_login', 'security.auto_update_headless'],
 			none: [
 				'security.require_2fa',
 				'security.password_min_length',
@@ -321,7 +321,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 		expect(appliesWords(whoApplies('security', r)!)).toBe(
 			"NeoDesk Desktop and NeoDesk Companion apply policies.allowed_operators, NeoDesk Desktop only when it's enrolled and the console is on HTTPS. " +
 				'Only NeoDesk Companion applies policies.allow_uninstall and policies.allow_shell_signed_out. ' +
-				'NeoDesk on servers without a desktop applies policies.allow_shell and policies.shell_login. ' +
+				'NeoDesk on servers without a desktop applies policies.allow_shell, policies.shell_login, and policies.auto_update_headless. ' +
 				"The other settings here aren't applied by any app yet."
 		);
 		expect(appliesWords(whoApplies('features', resolved())!)).toBe(

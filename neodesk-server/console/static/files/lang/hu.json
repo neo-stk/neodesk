@@ -7768,7 +7768,9 @@
     "add_blocked_range": "IP-tartomány letiltása",
     "blocked_range_n": "Letiltott IP-tartomány {n}",
     "allow_shell_signed_out": "Terminál és fájlok, amikor senki sincs bejelentkezve egy Macen",
-    "help_allow_shell_signed_out": "Be: a parancssort megnyitni jogosult fiókok terminált nyitnak és fájlokat küldenek azokon a kezelt Maceken, ahol senki sincs bejelentkezve, a Mac parancssori felhasználójának jogaival. A munkamenet véget ér, amikor valaki bejelentkezik; amit sudóval indítottak, tovább futhat. A felhasználóváltás után a háttérben maradt munkamenet bejelentkezettnek számít. Ha nincs beállítva, kikapcsolva marad."
+    "help_allow_shell_signed_out": "Be: a parancssort megnyitni jogosult fiókok terminált nyitnak és fájlokat küldenek azokon a kezelt Maceken, ahol senki sincs bejelentkezve, a Mac parancssori felhasználójának jogaival. A munkamenet véget ér, amikor valaki bejelentkezik; amit sudóval indítottak, tovább futhat. A felhasználóváltás után a háttérben maradt munkamenet bejelentkezettnek számít. Ha nincs beállítva, kikapcsolva marad.",
+    "auto_update_headless": "A NeoDesk Headless automatikus frissítése",
+    "help_auto_update_headless": "Be: a NeoDesk Headlesst futtató szerverek maguktól telepítik az új verziókat, amint nincs nyitott munkamenet vagy feladat, Windowson és Linuxon a hordozható csomagnál. Az apt és a dnf a saját csomagjait frissíti. Ha nincs beállítva, a szerver dönt, ahol ki van kapcsolva."
   },
   "portal": {
     "description": "Telepítse ezt a kis alkalmazást a számítógépére, hogy a támogatási csapat távolról segíteni tudjon Önnek.",

@@ -47,6 +47,7 @@ var strictest = map[string]map[string]pick{
 		"allow_shell":              prefer(false),
 		"allow_shell_signed_out":   prefer(false),
 		"shell_login":              firstOf("device_password", "account"),
+		"auto_update_headless":     prefer(false),
 	},
 	"network": {
 		"block_direct_p2p":      prefer(true),
@@ -61,10 +62,11 @@ var strictest = map[string]map[string]pick{
 }
 
 // needsAll are the switches that are off until somebody switches them on,
-// and that open something: on a device of several organizations every one of
-// them has to, so none opens it for another. Everywhere else a setting an
-// organization left out asks for nothing.
-var needsAll = map[string][]string{"security": {"allow_shell_signed_out"}}
+// and that open something or replace a server's program: on a device of
+// several organizations every one of them has to, so none does it for
+// another. Everywhere else a setting an organization left out asks for
+// nothing.
+var needsAll = map[string][]string{"security": {"allow_shell_signed_out", "auto_update_headless"}}
 
 // SwitchedOn reports whether a policy switches such a setting on.
 func SwitchedOn(policy map[string]any, group, setting string) bool {

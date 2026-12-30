@@ -7762,7 +7762,9 @@
     "add_blocked_range": "Bloquear um intervalo de IP",
     "blocked_range_n": "Intervalo de IP bloqueado {n}",
     "allow_shell_signed_out": "Terminal e arquivos enquanto ninguém está conectado a um Mac",
-    "help_allow_shell_signed_out": "Ligado: contas que podem abrir um shell abrem um terminal e enviam arquivos em Macs gerenciados onde ninguém está conectado, com os direitos do usuário do shell do Mac. A sessão termina quando alguém entra; o que foi iniciado com sudo pode continuar. Uma sessão em segundo plano após a troca de usuário conta como conectada. Não definido mantém desligado."
+    "help_allow_shell_signed_out": "Ligado: contas que podem abrir um shell abrem um terminal e enviam arquivos em Macs gerenciados onde ninguém está conectado, com os direitos do usuário do shell do Mac. A sessão termina quando alguém entra; o que foi iniciado com sudo pode continuar. Uma sessão em segundo plano após a troca de usuário conta como conectada. Não definido mantém desligado.",
+    "auto_update_headless": "Atualizar o NeoDesk Headless automaticamente",
+    "help_auto_update_headless": "Ligado: os servidores com NeoDesk Headless instalam as novas versões sozinhos quando não houver nenhuma sessão ou tarefa aberta, no Windows e com o pacote portátil no Linux. O apt e o dnf atualizam os próprios pacotes. Não definido deixa a decisão para o servidor, onde está desligado."
   },
   "portal": {
     "description": "Instale esta pequena aplicação no seu computador para que a sua equipa de suporte o possa ajudar à distância.",

@@ -229,6 +229,11 @@
 					'policies.help_shell_login',
 					'How a terminal or file session on a device without a desktop gets in: with the permission of the console account, or with the device password. Not set uses the console account.'
 				);
+			case 'security.auto_update_headless':
+				return tf(
+					'policies.help_auto_update_headless',
+					'On: servers with NeoDesk Headless install new versions by themselves once no session or task is open, on Windows and from the portable package on Linux. apt and dnf update their own packages. Not set leaves it to the server, where it is off.'
+				);
 			case 'network.block_direct_p2p':
 				return tf(
 					'policies.help_block_p2p',

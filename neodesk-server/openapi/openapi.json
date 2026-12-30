@@ -128595,6 +128595,10 @@
       "type": "boolean",
       "description": "false: devices without a desktop turn their shell off. Left out allows it"
      },
+     "auto_update_headless": {
+      "type": "boolean",
+      "description": "true: NeoDesk Headless installs new versions by itself, on Windows and from the portable package on Linux. Left out leaves it to the device, where it is off. The update group's auto_update never counts for it. On a device of several organizations every one of them has to switch it on"
+     },
      "allow_shell_signed_out": {
       "type": "boolean",
       "description": "true: accounts with device.shell open a terminal and send files on managed Macs where nobody is signed in. Left out keeps it off. On a Mac of several organizations every one of them has to switch it on"

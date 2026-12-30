@@ -7768,7 +7768,9 @@
     "add_blocked_range": "Blokir rentang IP",
     "blocked_range_n": "Rentang IP yang diblokir {n}",
     "allow_shell_signed_out": "Terminal dan file saat tidak ada yang masuk ke Mac",
-    "help_allow_shell_signed_out": "Nyala: akun yang boleh membuka shell membuka terminal dan mengirim file di Mac terkelola yang tidak dimasuki siapa pun, dengan hak pengguna shell Mac itu. Sesi berakhir saat seseorang masuk; yang dimulai dengan sudo dapat terus berjalan. Sesi di latar belakang setelah berganti pengguna dihitung sebagai masuk. Tidak diatur berarti tetap mati."
+    "help_allow_shell_signed_out": "Nyala: akun yang boleh membuka shell membuka terminal dan mengirim file di Mac terkelola yang tidak dimasuki siapa pun, dengan hak pengguna shell Mac itu. Sesi berakhir saat seseorang masuk; yang dimulai dengan sudo dapat terus berjalan. Sesi di latar belakang setelah berganti pengguna dihitung sebagai masuk. Tidak diatur berarti tetap mati.",
+    "auto_update_headless": "Perbarui NeoDesk Headless secara otomatis",
+    "help_auto_update_headless": "Aktif: server dengan NeoDesk Headless memasang versi baru sendiri setelah tidak ada sesi atau tugas yang terbuka, di Windows dan dari paket portabel di Linux. apt dan dnf memperbarui paketnya sendiri. Tidak diatur menyerahkannya ke server, yang menonaktifkannya."
   },
   "portal": {
     "description": "Instal aplikasi kecil ini di komputer Anda agar tim dukungan Anda bisa membantu dari jarak jauh.",
