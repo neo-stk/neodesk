@@ -2,7 +2,6 @@ package generator
 
 import (
 	"archive/zip"
-	"bytes"
 	"compress/flate"
 	"hash/crc32"
 	"io"
@@ -100,7 +99,11 @@ func copyTree(src, dst string) error {
 // The compressed bytes are Go's deflate, not zlib's, so the archive's
 // bytes and checksum differ from the old one's for the same files; what a
 // program that unpacks it sees is the same.
-func writeFolderZip(dir, root, outPath string) error {
+//
+// Nothing is held in memory whole: an entry's header names its size and
+// checksum, so each file is deflated into a temporary file first and copied
+// into the archive from there. A failure leaves no archive.
+func writeFolderZip(dir, root, outPath string) (err error) {
 	type item struct {
 		name string
 		path string
@@ -140,18 +143,33 @@ func writeFolderZip(dir, root, outPath string) error {
 		return col.CompareString(strings.ToLower(items[i].name), strings.ToLower(items[j].name)) < 0
 	})
 
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o777); err != nil {
+		return err
+	}
+	out, err := os.OpenFile(outPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := out.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			_ = os.Remove(outPath)
+		}
+	}()
+	deflated, err := os.CreateTemp(filepath.Dir(outPath), ".deflated-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = deflated.Close()
+		_ = os.Remove(deflated.Name())
+	}()
+
+	zw := zip.NewWriter(out)
 	for _, it := range items {
 		isDir := it.info.IsDir()
-		var data []byte
-		if !isDir {
-			content, err := os.ReadFile(it.path)
-			if err != nil {
-				return nodeFSError(err, "open", it.path)
-			}
-			data = content
-		}
 		unix := uint32(0x8000)
 		dos := uint32(0)
 		if isDir {
@@ -160,43 +178,71 @@ func writeFolderZip(dir, root, outPath string) error {
 		unix |= uint32(it.info.Mode().Perm()) | modeBits(it.info.Mode())
 		dosDate, dosTime := dosDateTime(it.info.ModTime())
 		fh := &zip.FileHeader{
-			Name:               it.name,
-			Flags:              0x800,
-			CreatorVersion:     0x0314,
-			ReaderVersion:      10,
-			Method:             zip.Store,
-			ModifiedDate:       dosDate,
-			ModifiedTime:       dosTime,
-			ExternalAttrs:      dos | unix<<16,
-			CRC32:              crc32.ChecksumIEEE(data),
-			UncompressedSize64: uint64(len(data)),
+			Name:           it.name,
+			Flags:          0x800,
+			CreatorVersion: 0x0314,
+			ReaderVersion:  10,
+			Method:         zip.Store,
+			ModifiedDate:   dosDate,
+			ModifiedTime:   dosTime,
+			ExternalAttrs:  dos | unix<<16,
 		}
-		payload := data
-		if !isDir && len(data) > 0 {
-			var deflated bytes.Buffer
-			fw, _ := flate.NewWriter(&deflated, 6)
-			_, _ = fw.Write(data)
-			_ = fw.Close()
-			payload = deflated.Bytes()
-			fh.Method = zip.Deflate
-			fh.ReaderVersion = 20
+		if !isDir {
+			if err := deflateFile(it.path, deflated, fh); err != nil {
+				return err
+			}
 		}
-		fh.CompressedSize64 = uint64(len(payload))
 		w, err := zw.CreateRaw(fh)
 		if err != nil {
 			return err
 		}
-		if _, err := w.Write(payload); err != nil {
-			return err
+		if fh.Method == zip.Deflate {
+			if _, err := io.Copy(w, deflated); err != nil {
+				return err
+			}
 		}
 	}
-	if err := zw.Close(); err != nil {
+	return zw.Close()
+}
+
+// deflateFile writes the deflated content of the file at path into tmp, in
+// place of what tmp held, leaves tmp at its start and sets the sizes and
+// the checksum of fh. An empty file stays stored.
+func deflateFile(path string, tmp *os.File, fh *zip.FileHeader) error {
+	in, err := os.Open(path)
+	if err != nil {
+		return nodeFSError(err, "open", path)
+	}
+	defer in.Close()
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o777); err != nil {
+	if err := tmp.Truncate(0); err != nil {
 		return err
 	}
-	return os.WriteFile(outPath, buf.Bytes(), 0o666)
+	fw, err := flate.NewWriter(tmp, 6)
+	if err != nil {
+		return err
+	}
+	sum := crc32.NewIEEE()
+	size, err := io.Copy(io.MultiWriter(sum, fw), in)
+	if err != nil {
+		return err
+	}
+	if size == 0 {
+		return nil
+	}
+	if err := fw.Close(); err != nil {
+		return err
+	}
+	packed, err := tmp.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return err
+	}
+	fh.Method, fh.ReaderVersion = zip.Deflate, 20
+	fh.CRC32, fh.UncompressedSize64, fh.CompressedSize64 = sum.Sum32(), uint64(size), uint64(packed)
+	_, err = tmp.Seek(0, io.SeekStart)
+	return err
 }
 
 // zipEntryNames lists the names in a zip.
