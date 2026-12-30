@@ -304,8 +304,14 @@ func staticStatusText(status int) string {
 	return http.StatusText(status)
 }
 
+// NoSuchFile reports whether a file system error means that there is no
+// file of that name, also because the system can't have such a name.
+func NoSuchFile(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ENAMETOOLONG) || impossibleName(err)
+}
+
 func (q *staticRequest) failStat(err error) {
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ENAMETOOLONG) {
+	if NoSuchFile(err) {
 		q.fail(http.StatusNotFound, err)
 		return
 	}

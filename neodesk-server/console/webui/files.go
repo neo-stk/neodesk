@@ -1,7 +1,6 @@
 package webui
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -14,7 +13,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -184,11 +182,6 @@ func (h *Host) inBuild(rel string) (string, bool) {
 	return filepath.Join(h.dir, filepath.FromSlash(rel)), true
 }
 
-// isMissing reports whether a file system error means "no such file".
-func isMissing(err error) bool {
-	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, syscall.ENAMETOOLONG)
-}
-
 // serveImmutable answers a GET for hashed build output. rel is the request
 // path without the base, not decoded: these files have plain names. The
 // precompressed copy of the file (.br, then .gz) is sent when the browser
@@ -277,7 +270,7 @@ func (h *Host) serveStatic(w http.ResponseWriter, r *http.Request, decoded strin
 	}
 	info, err := h.files.Stat(name)
 	if err != nil {
-		if isMissing(err) {
+		if httpx.NoSuchFile(err) {
 			return false, nil
 		}
 		return true, &httpError{status: http.StatusInternalServerError, message: err.Error(), cause: err}
@@ -375,7 +368,7 @@ func (h *Host) sendFile(w http.ResponseWriter, r *http.Request, name string, inf
 
 	file, err := h.files.Open(name)
 	if err != nil {
-		if isMissing(err) {
+		if httpx.NoSuchFile(err) {
 			return &httpError{status: http.StatusNotFound, message: err.Error(), cause: err}
 		}
 		return &httpError{status: http.StatusInternalServerError, message: err.Error(), cause: err}

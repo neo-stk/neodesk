@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -410,6 +411,9 @@ func TestDotFilesDirectoriesAndOddNames(t *testing.T) {
 	bases(t, func(t *testing.T, h *Host, base, _ string) {
 		for _, p := range []string{"/.hidden.txt", "/fonts", "/fonts/", "/.well-known", "/_ui", "/licenses.txt/", "/licenses.txt%00", "/LICENSES.TXT",
 			"/img/a+b.txt", `/img\logo.svg`, "/licenses.txt%2F", "/_ui/version.json/", "/licenses.txt;x"} {
+			if runtime.GOOS == "windows" && linuxName(p) {
+				continue
+			}
 			a := serve(h, "GET", base+p, map[string]string{"Accept": "application/json"})
 			if a.status == 200 || strings.Contains(a.body, "licenses file") || strings.Contains(a.body, "dotfile") {
 				t.Errorf("%s: %d %q", p, a.status, clip(a.body))

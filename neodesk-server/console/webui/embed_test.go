@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -134,7 +135,9 @@ func TestEmbeddedAnswersMatchTheBuildOnDisk(t *testing.T) {
 			add("GET", target, "Range", "bytes=0-9")
 			add("GET", target, "Range", "bytes=-3", "If-Range", first.get("ETag"))
 			add("GET", target+"/", "Accept", browser)
-			add("GET", strings.ToUpper(target))
+			if runtime.GOOS != "windows" { // its disk finds a file whatever the case
+				add("GET", strings.ToUpper(target))
+			}
 		}
 		for _, target := range []string{"/", "/login", "/devices", "/devices?open=1", "/no-such-page", "/remote/900100001",
 			"/app/devices", "/index.html", "/_ui/immutable/", "/_ui/immutable", "/_ui/immutable/chunks/", "/_ui/immutable/nope.js",
