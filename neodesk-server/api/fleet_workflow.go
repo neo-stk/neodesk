@@ -654,6 +654,23 @@ func (p *wfPlan) addAction(name string, n *wfNode, variant, taskType, script str
 	p.say(depth, "%s: a %s task on %s, %s", stepName(n), taskType, countDevices(devices), when)
 }
 
+// A group or organization may resolve to more IDs than a stored task accepts.
+// Split before counting the dry run or performing any actions, including delayed tasks.
+func (p *wfPlan) splitTargets() {
+	var batches []*wfAction
+	for _, a := range p.actions {
+		for ids := range slices.Chunk(a.devices, fleetMaxTargets) {
+			part := *a
+			part.devices = ids
+			batches = append(batches, &part)
+		}
+	}
+	if len(batches) > fleetMaxActions {
+		p.problem(0, "a run makes at most %d tasks", fleetMaxActions)
+	}
+	p.actions = batches
+}
+
 // runWorkflow plans the workflow and, unless dry, makes and starts its
 // tasks. It returns the output text, the task ids and the problems. The
 // run keeps to the device scope of actor ("schedule:<account>" for a
@@ -690,6 +707,7 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 		name = "Workflow"
 	}
 	p.planGraph(name, g, onlyTrigger, 0)
+	p.splitTargets()
 	if len(p.actions) == 0 && len(p.problems) == 0 && len(p.responses) == 0 {
 		p.say(0, "Nothing to run: no step after the trigger makes a task.")
 	}
@@ -717,7 +735,7 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 			task.ScheduleType, task.ScheduleValue, task.NextRun = "once", at, at
 		}
 		if err := fleet.CreateFleetTask(task); err != nil {
-			p.say(0, "Could not make the task %q: %v", a.name, err)
+			p.problem(0, "Could not make the task %q: %v", a.name, err)
 			continue
 		}
 		ids = append(ids, task.ID)
@@ -730,12 +748,12 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 		}
 		queued, _, err := s.runFleetTask(actor, task, "", nil)
 		if err != nil {
-			p.say(0, "Task #%d %q could not start: %v", task.ID, a.name, err)
+			p.problem(0, "Task #%d %q could not start: %v", task.ID, a.name, err)
 			continue
 		}
 		p.say(0, "Task #%d %q queued on %d devices; each runs it with its next check-in.", task.ID, a.name, queued)
 	}
-	return strings.Join(p.lines, "\n"), ids, nil
+	return strings.Join(p.lines, "\n"), ids, p.problems
 }
 
 // wfChannelIDs reads the channels a step names: IDs separated by commas.
@@ -1196,13 +1214,13 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 		_ = s.db.Fleet().AddFleetWorkflowRun(&db.FleetWorkflowRun{WorkflowID: wf.ID, DryRun: body.DryRun, Status: status,
 			Output: output, TaskIDs: string(taskIDs), StartedBy: actor})
 	}
-	if !body.DryRun && len(problems) == 0 {
+	if !body.DryRun && (len(problems) == 0 || len(ids) > 0) {
 		taskIDs, _ := json.Marshal(ids)
 		s.auditFleet(r, audit.ActionFleetWorkflowRun, strconv.FormatInt(wf.ID, 10), map[string]string{
 			"name": wf.Name, "tasks": string(taskIDs)})
 	}
 	if len(problems) > 0 && !body.DryRun {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": strings.Join(problems, "; "), "output": output, "problems": problems})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": strings.Join(problems, "; "), "output": output, "tasks": ids, "problems": problems})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "dry_run": body.DryRun, "output": output,

@@ -1238,3 +1238,94 @@ func TestFleetSoftwareReportIsNoScan(t *testing.T) {
 		t.Errorf("after a later report: %v", one)
 	}
 }
+
+type failNthTaskFleet struct {
+	db.FleetStore
+	failOn int
+	calls  int
+}
+
+func (f *failNthTaskFleet) CreateFleetTask(t *db.FleetTask) error {
+	f.calls++
+	if f.calls == f.failOn {
+		return fmt.Errorf("disk full")
+	}
+	return f.FleetStore.CreateFleetTask(t)
+}
+
+type failNthTaskDB struct {
+	*db.SQLiteDB
+	fleet *failNthTaskFleet
+}
+
+func (d failNthTaskDB) Fleet() db.FleetStore { return d.fleet }
+
+func TestWorkflowSplitsLargeTargetsAndReportsDispatchErrors(t *testing.T) {
+	t.Run("splits 501 devices into two tasks", func(t *testing.T) {
+		srv, database := fleetServer(t)
+		for i := 0; i < 500; i++ {
+			id := fmt.Sprintf("LARGE%04d", i)
+			if err := database.UpsertPeer(&db.Peer{ID: id, Hostname: id, OS: "Linux", Status: "OFFLINE"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := database.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-b", DeviceID: id}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		wfBody := `{"name":"Big","nodes":[` +
+			`{"id":"t1","type":"trigger_manual","config":{"targets":"org:org-b"}},` +
+			`{"id":"a1","type":"action_script","config":{"script":"hostname"}}` +
+			`],"connections":[{"from":"t1","to":"a1"}]}`
+		status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/workflows", wfBody)
+		if status != http.StatusCreated {
+			t.Fatalf("create workflow: %d %s", status, body)
+		}
+		id := strconv.FormatInt(int64(decode(t, body)["id"].(float64)), 10)
+		// Dry run counts both chunks.
+		status, body = asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/"+id+"/execute", `{"dry_run":true}`)
+		if status != http.StatusOK || !strings.Contains(decode(t, body)["output"].(string), "2 tasks would start") {
+			t.Fatalf("dry run: %d %s", status, body)
+		}
+		// Real run creates two tasks and queues all 501 devices without error.
+		status, body = asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/"+id+"/execute", `{}`)
+		if status != http.StatusOK {
+			t.Fatalf("execute: %d %s", status, body)
+		}
+		out := decode(t, body)
+		tasks, _ := out["tasks"].([]any)
+		if len(tasks) != 2 {
+			t.Fatalf("tasks = %v, want 2", tasks)
+		}
+		if got := commandsNamed(t, database, "LARGE0499", fleetRunCommand); len(got) != 1 {
+			t.Fatalf("501st device commands = %d, want 1", len(got))
+		}
+	})
+
+	t.Run("partial dispatch error returns 400 with started tasks and records problems", func(t *testing.T) {
+		srv, database := fleetServer(t)
+		wfBody := `{"name":"TwoSteps","nodes":[` +
+			`{"id":"t1","type":"trigger_manual","config":{"targets":"PEERAAA1"}},` +
+			`{"id":"a1","type":"action_script","config":{"script":"echo one"}},` +
+			`{"id":"a2","type":"action_script","config":{"script":"echo two"}}` +
+			`],"connections":[{"from":"t1","to":"a1"},{"from":"t1","to":"a2"}]}`
+		status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/workflows", wfBody)
+		if status != http.StatusCreated {
+			t.Fatalf("create workflow: %d %s", status, body)
+		}
+		wfID := int64(decode(t, body)["id"].(float64))
+		srv.db = failNthTaskDB{SQLiteDB: database.(*db.SQLiteDB), fleet: &failNthTaskFleet{FleetStore: database.Fleet(), failOn: 2}}
+		status, body = asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/"+strconv.FormatInt(wfID, 10)+"/execute", `{}`)
+		if status != http.StatusBadRequest {
+			t.Fatalf("execute on partial failure: got %d %s, want 400", status, body)
+		}
+		out := decode(t, body)
+		tasks, _ := out["tasks"].([]any)
+		if len(tasks) != 1 {
+			t.Fatalf("started tasks = %v, want 1", tasks)
+		}
+		runs, err := database.Fleet().ListFleetWorkflowRuns(wfID, 10)
+		if err != nil || len(runs) != 1 || runs[0].Status != "problems" {
+			t.Fatalf("workflow history = %+v %v, want problems", runs, err)
+		}
+	})
+}
