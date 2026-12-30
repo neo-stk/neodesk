@@ -1750,8 +1750,8 @@
     "alerts_count_one": "{count} alerte",
     "alerts_note": "Alertes déclenchées par vos règles et alertes de sécurité sur les nouveaux appareils, les demandes d'adhésion et les connexions échouées à répétition, les plus récentes en premier. Acquittez une alerte une fois que quelqu'un l'a examinée.",
     "alerts_subtitle": "Voir et acquitter les alertes déclenchées",
-    "checked_disk": "Vérifié quand un appareil envoie son inventaire.",
-    "checked_idle": "Vérifié à chaque rapport d'activité d'un appareil.",
+    "checked_disk": "Vérifié à chaque rapport d'utilisation d'un appareil.",
+    "checked_idle": "Vérifié à chaque rapport d'utilisation d'un appareil qui partage son temps d'inactivité. Une stratégie ou les paramètres de l'application l'activent.",
     "checked_offline": "Vérifié une fois par minute. Un ordinateur en pause ne compte pas comme hors ligne : il est allumé et n'accepte simplement pas de connexions.",
     "checked_usage": "Vérifié à chaque rapport d'utilisation d'un appareil.",
     "cmd_type_reboot": "Redémarrer l'appareil",
@@ -1910,7 +1910,10 @@
     "unit_seconds": "secondes",
     "view_result": "Voir le résultat",
     "waiting_count": "{count} en attente de l'appareil",
-    "type_disk_usage_all": "Utilisation disque, tous les disques ensemble (%)"
+    "type_disk_usage_all": "Utilisation disque, tous les disques ensemble (%)",
+    "idle_limits": "Supérieur à, et au moins {seconds} secondes (10 minutes).",
+    "idle_not_run": "Ne fonctionne pas pour les applications NeoDesk. Les règles d'inactivité n'acceptent que « Supérieur à » et au moins 10 minutes, pour que personne ne puisse voir d'après les alertes quand quelqu'un commence et finit son travail.",
+    "idle_not_run_short": "Ne fonctionne pas pour les applications NeoDesk"
   },
   "backup": {
     "backup_date": "Date de sauvegarde",
@@ -7767,6 +7770,8 @@
     "blocked_range_n": "Plage d'adresses IP bloquée {n}",
     "allow_shell_signed_out": "Terminal et fichiers quand personne n'est connecté à un Mac",
     "help_allow_shell_signed_out": "Activé : les comptes autorisés à ouvrir un shell ouvrent un terminal et envoient des fichiers sur les Mac gérés où personne n'est connecté, avec les droits de l'utilisateur du shell du Mac. La session se termine quand quelqu'un se connecte ; ce qui a été lancé avec sudo peut continuer. Une session en arrière-plan après un changement d'utilisateur compte comme connectée. Non défini le laisse désactivé.",
+    "share_idle_time": "Partager le temps d'inactivité avec le serveur",
+    "help_share_idle_time": "Activé : les applications indiquent au serveur depuis combien de temps le clavier ou la souris n'ont pas été utilisés, pour les règles d'alerte sur l'inactivité. Le serveur ne conserve cette durée que dans une alerte qu'il déclenche. Désactivé : les personnes ne peuvent pas l'activer. Non défini laisse le choix à chaque appareil, où c'est désactivé au départ.",
     "auto_update_headless": "Mettre à jour NeoDesk Headless automatiquement",
     "help_auto_update_headless": "Activé : les serveurs avec NeoDesk Headless installent eux-mêmes les nouvelles versions dès qu'aucune session ni tâche n'est ouverte, sous Windows et avec le paquet portable sous Linux. apt et dnf mettent à jour leurs propres paquets. Non défini laisse le choix au serveur, où c'est désactivé."
   },

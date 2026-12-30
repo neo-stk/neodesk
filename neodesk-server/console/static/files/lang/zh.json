@@ -1750,8 +1750,8 @@
     "alerts_count_one": "{count} 条告警",
     "alerts_note": "由您的规则产生的告警，以及关于新设备、加入请求和多次登录失败的安全警报，最新的在前。有人查看后请确认告警。",
     "alerts_subtitle": "查看和确认已触发的告警",
-    "checked_disk": "设备发送其资产清单时检查。",
-    "checked_idle": "每次收到设备的活动报告时检查。",
+    "checked_disk": "每次收到设备的使用情况报告时检查。",
+    "checked_idle": "每次收到共享空闲时间的设备的使用情况报告时检查。可通过策略或应用的设置开启。",
     "checked_offline": "每分钟检查一次。已暂停的电脑不算离线：它处于开机状态，只是不接受连接。",
     "checked_usage": "每次收到设备的使用情况报告时检查。",
     "cmd_type_reboot": "重启设备",
@@ -1910,7 +1910,10 @@
     "unit_seconds": "秒",
     "view_result": "查看结果",
     "waiting_count": "{count} 条等待设备",
-    "type_disk_usage_all": "磁盘使用率，所有磁盘合计 (%)"
+    "type_disk_usage_all": "磁盘使用率，所有磁盘合计 (%)",
+    "idle_limits": "大于，且至少 {seconds} 秒（10 分钟）。",
+    "idle_not_run": "不适用于 NeoDesk 的应用。空闲时间规则只接受“大于”且至少 10 分钟，这样任何人都无法从警报中看出某人何时开始和结束工作。",
+    "idle_not_run_short": "不适用于 NeoDesk 的应用"
   },
   "backup": {
     "backup_date": "备份日期",
@@ -7763,6 +7766,8 @@
     "blocked_range_n": "已阻止的 IP 范围 {n}",
     "allow_shell_signed_out": "无人登录 Mac 时的终端和文件",
     "help_allow_shell_signed_out": "开启：可以打开 Shell 的账户能在无人登录的受管理 Mac 上，以该 Mac 的 Shell 用户的权限打开终端并发送文件。有人登录时会话结束；用 sudo 启动的内容可能继续运行。切换用户后留在后台的会话视为已登录。未设置则保持关闭。",
+    "share_idle_time": "与服务器共享空闲时间",
+    "help_share_idle_time": "开启：应用会告诉服务器距离上次使用键盘或鼠标已过去多久，用于空闲时间的警报规则。服务器仅在其发出的警报中保留该时间。关闭：用户无法开启。未设置则由各设备决定，最初为关闭。",
     "auto_update_headless": "自动更新 NeoDesk Headless",
     "help_auto_update_headless": "开启：安装了 NeoDesk Headless 的服务器会在没有打开的会话或任务时自行安装新版本，适用于 Windows 和 Linux 上的便携包。apt 和 dnf 会更新自己的软件包。未设置则由服务器决定，默认关闭。"
   },

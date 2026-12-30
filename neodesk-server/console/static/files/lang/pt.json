@@ -1750,8 +1750,8 @@
     "alerts_count_one": "{count} alerta",
     "alerts_note": "Alertas gerados pelas suas regras e alertas de segurança sobre dispositivos novos, pedidos de adesão e inícios de sessão falhados repetidos, os mais recentes primeiro. Confirme um alerta depois que alguém o analisar.",
     "alerts_subtitle": "Visualize e confirme os alertas acionados",
-    "checked_disk": "Verificado quando um dispositivo envia o seu inventário.",
-    "checked_idle": "Verificado em cada relatório de atividade de um dispositivo.",
+    "checked_disk": "Verificado em cada relatório de utilização de um dispositivo.",
+    "checked_idle": "Verificado em cada relatório de utilização de um dispositivo que partilha o tempo de inatividade. Uma política ou as definições da app ligam isso.",
     "checked_offline": "Verificado uma vez por minuto. Um computador em pausa não conta como offline: está ligado e apenas não aceita ligações.",
     "checked_usage": "Verificado em cada relatório de utilização de um dispositivo.",
     "cmd_type_reboot": "Reiniciar o dispositivo",
@@ -1910,7 +1910,10 @@
     "unit_seconds": "segundos",
     "view_result": "Ver resultado",
     "waiting_count": "{count} aguardando o dispositivo",
-    "type_disk_usage_all": "Utilização de disco, todos os discos em conjunto (%)"
+    "type_disk_usage_all": "Utilização de disco, todos os discos em conjunto (%)",
+    "idle_limits": "Maior que, e pelo menos {seconds} segundos (10 minutos).",
+    "idle_not_run": "Não funciona para as apps do NeoDesk. As regras de inatividade só aceitam \"Maior que\" e pelo menos 10 minutos, para que ninguém perceba pelos alertas quando alguém começa e termina de trabalhar.",
+    "idle_not_run_short": "Não funciona para as apps do NeoDesk"
   },
   "backup": {
     "backup_date": "Data do backup",
@@ -7763,6 +7766,8 @@
     "blocked_range_n": "Intervalo de IP bloqueado {n}",
     "allow_shell_signed_out": "Terminal e arquivos enquanto ninguém está conectado a um Mac",
     "help_allow_shell_signed_out": "Ligado: contas que podem abrir um shell abrem um terminal e enviam arquivos em Macs gerenciados onde ninguém está conectado, com os direitos do usuário do shell do Mac. A sessão termina quando alguém entra; o que foi iniciado com sudo pode continuar. Uma sessão em segundo plano após a troca de usuário conta como conectada. Não definido mantém desligado.",
+    "share_idle_time": "Partilhar o tempo de inatividade com o servidor",
+    "help_share_idle_time": "Ligado: as apps informam o servidor há quanto tempo o teclado ou o rato foi usado pela última vez, para as regras de alerta sobre inatividade. O servidor só guarda esse tempo num alerta que gere. Desligado: as pessoas não podem ligá-lo. Não definido deixa a escolha a cada dispositivo, onde começa desligado.",
     "auto_update_headless": "Atualizar o NeoDesk Headless automaticamente",
     "help_auto_update_headless": "Ligado: os servidores com NeoDesk Headless instalam as novas versões sozinhos quando não houver nenhuma sessão ou tarefa aberta, no Windows e com o pacote portátil no Linux. O apt e o dnf atualizam os próprios pacotes. Não definido deixa a decisão para o servidor, onde está desligado."
   },

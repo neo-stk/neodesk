@@ -1750,8 +1750,8 @@
     "alerts_count_one": "{count} waarschuwing",
     "alerts_note": "Waarschuwingen van uw regels en de beveiligingswaarschuwingen over nieuwe apparaten, deelnameverzoeken en herhaalde mislukte aanmeldingen, nieuwste eerst. Bevestig een waarschuwing zodra iemand ernaar heeft gekeken.",
     "alerts_subtitle": "Bekijk en bevestig geactiveerde waarschuwingen",
-    "checked_disk": "Gecontroleerd als een apparaat zijn inventaris stuurt.",
-    "checked_idle": "Gecontroleerd bij elk activiteitsrapport van een apparaat.",
+    "checked_disk": "Gecontroleerd bij elk gebruiksrapport van een apparaat.",
+    "checked_idle": "Gecontroleerd bij elk gebruiksrapport van een apparaat dat zijn inactieve tijd deelt. Een beleid of de instellingen van de app zetten dat aan.",
     "checked_offline": "Eén keer per minuut gecontroleerd. Een gepauzeerde computer telt niet als offline: hij staat aan en neemt alleen geen verbindingen aan.",
     "checked_usage": "Gecontroleerd bij elk gebruiksrapport van een apparaat.",
     "cmd_type_reboot": "Apparaat opnieuw opstarten",
@@ -1910,7 +1910,10 @@
     "unit_seconds": "seconden",
     "view_result": "Resultaat bekijken",
     "waiting_count": "{count} wachten op het apparaat",
-    "type_disk_usage_all": "Schijfgebruik, alle schijven samen (%)"
+    "type_disk_usage_all": "Schijfgebruik, alle schijven samen (%)",
+    "idle_limits": "Groter dan, en minstens {seconds} seconden (10 minuten).",
+    "idle_not_run": "Werkt niet voor de apps van NeoDesk. Regels voor inactieve tijd nemen alleen \"Groter dan\" en minstens 10 minuten, zodat niemand aan de waarschuwingen ziet wanneer iemand begint en stopt met werken.",
+    "idle_not_run_short": "Werkt niet voor de apps van NeoDesk"
   },
   "backup": {
     "backup_date": "Back-updatum",
@@ -7763,6 +7766,8 @@
     "blocked_range_n": "Geblokkeerd IP-bereik {n}",
     "allow_shell_signed_out": "Terminal en bestanden terwijl niemand op een Mac is aangemeld",
     "help_allow_shell_signed_out": "Aan: accounts die een shell mogen openen, openen een terminal en versturen bestanden op beheerde Macs waar niemand is aangemeld, met de rechten van de shellgebruiker van de Mac. De sessie eindigt wanneer iemand zich aanmeldt; wat met sudo is gestart, kan doorgaan. Een sessie op de achtergrond na het wisselen van gebruiker telt als aangemeld. Niet ingesteld laat het uit.",
+    "share_idle_time": "Inactieve tijd delen met de server",
+    "help_share_idle_time": "Aan: de apps melden aan de server hoe lang geleden het toetsenbord of de muis voor het laatst is gebruikt, voor waarschuwingsregels over inactieve tijd. De server bewaart de tijd alleen in een waarschuwing die hij geeft. Uit: mensen kunnen het niet inschakelen. Niet ingesteld laat het aan elk apparaat over, waar het eerst uit staat.",
     "auto_update_headless": "NeoDesk Headless automatisch bijwerken",
     "help_auto_update_headless": "Aan: servers met NeoDesk Headless installeren nieuwe versies zelf zodra er geen sessie of taak meer openstaat, op Windows en met het draagbare pakket op Linux. apt en dnf werken hun eigen pakketten bij. Niet ingesteld laat het aan de server over, waar het uit staat."
   },

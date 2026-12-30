@@ -1750,8 +1750,8 @@
     "alerts_count_one": "{count} avviso",
     "alerts_note": "Avvisi generati dalle tue regole e avvisi di sicurezza su nuovi dispositivi, richieste di adesione e accessi non riusciti ripetuti, dal più recente. Conferma un avviso quando qualcuno l'ha esaminato.",
     "alerts_subtitle": "Visualizza e conferma gli avvisi attivati",
-    "checked_disk": "Verificato quando un dispositivo invia il suo inventario.",
-    "checked_idle": "Verificato a ogni report di attività di un dispositivo.",
+    "checked_disk": "Verificato a ogni report di utilizzo di un dispositivo.",
+    "checked_idle": "Verificato a ogni report di utilizzo di un dispositivo che condivide il tempo di inattività. Lo attiva un criterio o le impostazioni dell'app.",
     "checked_offline": "Verificato una volta al minuto. Un computer in pausa non conta come offline: è acceso e semplicemente non accetta connessioni.",
     "checked_usage": "Verificato a ogni report di utilizzo di un dispositivo.",
     "cmd_type_reboot": "Riavvia il dispositivo",
@@ -1910,7 +1910,10 @@
     "unit_seconds": "secondi",
     "view_result": "Vedi risultato",
     "waiting_count": "{count} in attesa del dispositivo",
-    "type_disk_usage_all": "Utilizzo disco, tutti i dischi insieme (%)"
+    "type_disk_usage_all": "Utilizzo disco, tutti i dischi insieme (%)",
+    "idle_limits": "Maggiore di, e almeno {seconds} secondi (10 minuti).",
+    "idle_not_run": "Non funziona per le app di NeoDesk. Le regole sull'inattività accettano solo \"Maggiore di\" e almeno 10 minuti, così nessuno può capire dagli avvisi quando qualcuno inizia e finisce di lavorare.",
+    "idle_not_run_short": "Non funziona per le app di NeoDesk"
   },
   "backup": {
     "backup_date": "Data backup",
@@ -7763,6 +7766,8 @@
     "blocked_range_n": "Intervallo IP bloccato {n}",
     "allow_shell_signed_out": "Terminale e file quando nessuno ha effettuato l'accesso a un Mac",
     "help_allow_shell_signed_out": "Attivato: gli account che possono aprire una shell aprono un terminale e inviano file sui Mac gestiti dove nessuno ha effettuato l'accesso, con i diritti dell'utente della shell del Mac. La sessione termina quando qualcuno accede; ciò che è stato avviato con sudo può continuare. Una sessione in background dopo un cambio utente conta come accesso effettuato. Non impostato lo lascia disattivato.",
+    "share_idle_time": "Condividi il tempo di inattività con il server",
+    "help_share_idle_time": "Attivo: le app comunicano al server da quanto tempo tastiera e mouse non vengono usati, per le regole di avviso sull'inattività. Il server conserva il tempo solo in un avviso che genera. Disattivo: le persone non possono attivarlo. Non impostato lascia la scelta a ogni dispositivo, dove all'inizio è disattivato.",
     "auto_update_headless": "Aggiorna NeoDesk Headless automaticamente",
     "help_auto_update_headless": "Attivato: i server con NeoDesk Headless installano da soli le nuove versioni quando non ci sono più sessioni o attività aperte, su Windows e con il pacchetto portatile su Linux. apt e dnf aggiornano i propri pacchetti. Non impostato lascia la scelta al server, dove è disattivato."
   },

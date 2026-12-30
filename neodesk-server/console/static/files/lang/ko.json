@@ -1750,8 +1750,8 @@
     "alerts_count_one": "경고 {count}개",
     "alerts_note": "규칙이 만든 경고와 새 장치, 참가 요청, 반복된 로그인 실패에 대한 보안 알림입니다(최신순). 누군가 확인했으면 경고를 확인 처리하세요.",
     "alerts_subtitle": "트리거된 경고 보기 및 확인",
-    "checked_disk": "장치가 인벤토리를 보낼 때 확인합니다.",
-    "checked_idle": "장치에서 활동 보고서가 올 때마다 확인합니다.",
+    "checked_disk": "장치에서 사용량 보고서가 올 때마다 확인합니다.",
+    "checked_idle": "유휴 시간을 공유하는 장치에서 사용량 보고서가 올 때마다 확인합니다. 정책이나 앱 설정에서 켭니다.",
     "checked_offline": "1분에 한 번 확인합니다. 일시 중지된 컴퓨터는 오프라인으로 보지 않습니다. 켜져 있으며 연결만 받지 않는 상태입니다.",
     "checked_usage": "장치에서 사용량 보고서가 올 때마다 확인합니다.",
     "cmd_type_reboot": "장치 다시 시작",
@@ -1910,7 +1910,10 @@
     "unit_seconds": "초",
     "view_result": "결과 보기",
     "waiting_count": "장치 대기 중 {count}개",
-    "type_disk_usage_all": "디스크 사용량, 모든 디스크 합계(%)"
+    "type_disk_usage_all": "디스크 사용량, 모든 디스크 합계(%)",
+    "idle_limits": "보다 큼, 그리고 {seconds}초(10분) 이상.",
+    "idle_not_run": "NeoDesk 앱에서는 실행되지 않습니다. 유휴 시간 규칙은 \"보다 큼\"과 10분 이상만 받습니다. 누가 언제 일을 시작하고 끝내는지 알림으로 알 수 없게 하기 위해서입니다.",
+    "idle_not_run_short": "NeoDesk 앱에서는 실행되지 않습니다"
   },
   "backup": {
     "backup_date": "백업 날짜",
@@ -7763,6 +7766,8 @@
     "blocked_range_n": "차단된 IP 범위 {n}",
     "allow_shell_signed_out": "Mac에 아무도 로그인하지 않은 동안의 터미널과 파일",
     "help_allow_shell_signed_out": "켬: 셸을 열 수 있는 계정은 아무도 로그인하지 않은 관리되는 Mac에서 해당 Mac의 셸 사용자 권한으로 터미널을 열고 파일을 보냅니다. 누군가 로그인하면 세션이 끝나며, sudo로 시작한 것은 계속될 수 있습니다. 사용자 전환 후 백그라운드에 남은 세션은 로그인한 것으로 간주됩니다. 설정하지 않으면 꺼져 있습니다.",
+    "share_idle_time": "서버와 유휴 시간 공유",
+    "help_share_idle_time": "켜짐: 유휴 시간 알림 규칙을 위해 앱이 키보드나 마우스를 마지막으로 사용한 지 얼마나 지났는지 서버에 알립니다. 서버는 발생한 알림에만 이 시간을 보관합니다. 꺼짐: 사용자가 켤 수 없습니다. 설정 안 함: 각 장치에 맡기며 처음에는 꺼져 있습니다.",
     "auto_update_headless": "NeoDesk Headless 자동 업데이트",
     "help_auto_update_headless": "켬: NeoDesk Headless가 설치된 서버는 열려 있는 세션이나 작업이 없으면 새 버전을 직접 설치합니다. Windows와 Linux의 포터블 패키지에 해당합니다. apt와 dnf는 자체 패키지를 업데이트합니다. 설정하지 않으면 서버의 설정을 따르며 기본값은 꺼짐입니다."
   },

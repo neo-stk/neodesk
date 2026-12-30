@@ -133,6 +133,9 @@ var policySettings = map[string]map[string]policyRule{
 		// allow_uninstall false: people on the device can't remove the
 		// NeoDesk app (the Companion blocks its uninstall); unset allows it
 		"allow_uninstall": policySwitch,
+		// share_idle_time: whether the apps report how long nobody used
+		// the device (policyOptions). Unset: the device's own switch
+		"share_idle_time": policySwitch,
 		// Devices without a desktop (A281): allow_shell false turns
 		// their shell off; shell_login device_password makes them ask
 		// the device password instead of the server's vouch. Unset:

@@ -44,6 +44,7 @@ var strictest = map[string]map[string]pick{
 		"password_max_age_days":    shorter,
 		"allowed_operators":        inBoth(sameText),
 		"allow_uninstall":          prefer(false),
+		"share_idle_time":          prefer(false),
 		"allow_shell":              prefer(false),
 		"allow_shell_signed_out":   prefer(false),
 		"shell_login":              firstOf("device_password", "account"),

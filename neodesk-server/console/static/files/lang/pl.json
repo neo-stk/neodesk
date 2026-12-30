@@ -1768,8 +1768,8 @@
     "alerts_count_one": "{count} alert",
     "alerts_note": "Alerty utworzone przez reguły oraz alerty bezpieczeństwa o nowych urządzeniach, prośbach o dołączenie i powtarzających się nieudanych logowaniach, od najnowszych. Potwierdź alert, gdy ktoś się nim zajmie.",
     "alerts_subtitle": "Przeglądaj i potwierdzaj wyzwolone alerty",
-    "checked_disk": "Sprawdzane, gdy urządzenie wysyła swój spis.",
-    "checked_idle": "Sprawdzane przy każdym raporcie aktywności z urządzenia.",
+    "checked_disk": "Sprawdzane przy każdym raporcie użycia z urządzenia.",
+    "checked_idle": "Sprawdzane przy każdym raporcie użycia z urządzenia, które udostępnia czas bezczynności. Włącza to zasada lub ustawienia aplikacji.",
     "checked_offline": "Sprawdzane raz na minutę. Wstrzymany komputer nie liczy się jako offline: jest włączony, tylko nie przyjmuje połączeń.",
     "checked_usage": "Sprawdzane przy każdym raporcie użycia z urządzenia.",
     "cmd_type_reboot": "Uruchom ponownie urządzenie",
@@ -1932,7 +1932,10 @@
     "unit_seconds": "sekund",
     "view_result": "Pokaż wynik",
     "waiting_count": "czeka na urządzenie: {count}",
-    "type_disk_usage_all": "Użycie dysku, wszystkie dyski razem (%)"
+    "type_disk_usage_all": "Użycie dysku, wszystkie dyski razem (%)",
+    "idle_limits": "Większy niż i co najmniej {seconds} sekund (10 minut).",
+    "idle_not_run": "Nie działa dla aplikacji NeoDesk. Reguły bezczynności przyjmują tylko „Większy niż” i co najmniej 10 minut, aby nikt nie mógł odczytać z alertów, kiedy ktoś zaczyna i kończy pracę.",
+    "idle_not_run_short": "Nie działa dla aplikacji NeoDesk"
   },
   "backup": {
     "backup_date": "Data kopii",
@@ -7839,6 +7842,8 @@
     "blocked_range_n": "Zablokowany zakres IP {n}",
     "allow_shell_signed_out": "Terminal i pliki, gdy nikt nie jest zalogowany na Macu",
     "help_allow_shell_signed_out": "Włączone: konta, które mogą otworzyć powłokę, otwierają terminal i wysyłają pliki na zarządzanych Macach, na których nikt nie jest zalogowany, z uprawnieniami użytkownika powłoki tego Maca. Sesja kończy się, gdy ktoś się zaloguje; to, co uruchomiono przez sudo, może działać dalej. Sesja w tle po przełączeniu użytkownika liczy się jako zalogowana. Brak ustawienia pozostawia to wyłączone.",
+    "share_idle_time": "Udostępniaj serwerowi czas bezczynności",
+    "help_share_idle_time": "Włączone: aplikacje informują serwer, jak dawno ostatnio użyto klawiatury lub myszy, na potrzeby reguł alertów o bezczynności. Serwer przechowuje ten czas tylko w alercie, który wywoła. Wyłączone: użytkownicy nie mogą tego włączyć. Nie ustawiono: decyzja należy do każdego urządzenia, gdzie początkowo jest wyłączone.",
     "auto_update_headless": "Aktualizuj NeoDesk Headless automatycznie",
     "help_auto_update_headless": "Włączone: serwery z NeoDesk Headless same instalują nowe wersje, gdy żadna sesja ani zadanie nie jest otwarte, w systemie Windows i z pakietu przenośnego w systemie Linux. apt i dnf same aktualizują swoje pakiety. Brak ustawienia pozostawia to serwerowi, gdzie jest wyłączone."
   },

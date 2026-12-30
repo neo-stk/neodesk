@@ -1759,8 +1759,8 @@
     "alerts_count_one": "{count} upozornění",
     "alerts_note": "Upozornění vytvořená vašimi pravidly a bezpečnostní upozornění na nová zařízení, žádosti o připojení a opakovaná neúspěšná přihlášení, nejnovější nahoře. Potvrďte upozornění, jakmile se na něj někdo podívá.",
     "alerts_subtitle": "Zobrazit a potvrdit spuštěná upozornění",
-    "checked_disk": "Kontroluje se, když zařízení pošle svůj inventář.",
-    "checked_idle": "Kontroluje se s každým hlášením o aktivitě ze zařízení.",
+    "checked_disk": "Kontroluje se s každým hlášením o využití ze zařízení.",
+    "checked_idle": "Kontroluje se s každým hlášením o využití ze zařízení, které sdílí dobu nečinnosti. Zapíná to zásada nebo nastavení aplikace.",
     "checked_offline": "Kontroluje se jednou za minutu. Pozastavený počítač se nepočítá jako offline: je zapnutý a jen nepřijímá připojení.",
     "checked_usage": "Kontroluje se s každým hlášením o využití ze zařízení.",
     "cmd_type_reboot": "Restartovat zařízení",
@@ -1921,7 +1921,10 @@
     "unit_seconds": "sekund",
     "view_result": "Zobrazit výsledek",
     "waiting_count": "čeká na zařízení: {count}",
-    "type_disk_usage_all": "Využití disku, všechny disky dohromady (%)"
+    "type_disk_usage_all": "Využití disku, všechny disky dohromady (%)",
+    "idle_limits": "Větší než a nejméně {seconds} sekund (10 minut).",
+    "idle_not_run": "Pro aplikace NeoDesk neběží. Pravidla nečinnosti berou jen „Větší než“ a nejméně 10 minut, aby nikdo z upozornění nepoznal, kdy někdo začíná a končí práci.",
+    "idle_not_run_short": "Pro aplikace NeoDesk neběží"
   },
   "backup": {
     "backup_date": "Datum zálohy",
@@ -7801,6 +7804,8 @@
     "blocked_range_n": "Blokovaný rozsah IP {n}",
     "allow_shell_signed_out": "Terminál a soubory, když na Macu není nikdo přihlášen",
     "help_allow_shell_signed_out": "Zapnuto: účty, které smějí otevřít shell, otevírají terminál a posílají soubory na spravovaných Macích, kde není nikdo přihlášen, s právy uživatele shellu daného Macu. Relace skončí, když se někdo přihlásí; co bylo spuštěno přes sudo, může běžet dál. Relace na pozadí po přepnutí uživatele se počítá jako přihlášení. Nenastaveno to nechává vypnuté.",
+    "share_idle_time": "Sdílet se serverem dobu nečinnosti",
+    "help_share_idle_time": "Zapnuto: aplikace sdělují serveru, jak dlouho nikdo nepoužil klávesnici ani myš, pro pravidla upozornění na nečinnost. Server tuto dobu uchovává jen v upozornění, které vyvolá. Vypnuto: lidé to nemohou zapnout. Nenastaveno to nechává na každém zařízení, kde je to zpočátku vypnuté.",
     "auto_update_headless": "Automaticky aktualizovat NeoDesk Headless",
     "help_auto_update_headless": "Zapnuto: servery s NeoDesk Headless si samy nainstalují nové verze, jakmile není otevřená žádná relace ani úloha, ve Windows a u přenosného balíčku v Linuxu. apt a dnf aktualizují své balíčky samy. Nenastaveno to nechává na serveru, kde je to vypnuté."
   },

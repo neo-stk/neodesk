@@ -28,6 +28,7 @@ export const FIELD_LABEL: Readonly<Record<string, string>> = {
 	'security.password_max_age_days': 'policies.password_max_age',
 	'security.allowed_operators': 'policies.allowed_operators',
 	'security.allow_uninstall': 'policies.allow_uninstall',
+	'security.share_idle_time': 'policies.share_idle_time',
 	'security.allow_shell': 'policies.allow_shell',
 	'security.allow_shell_signed_out': 'policies.allow_shell_signed_out',
 	'security.shell_login': 'policies.shell_login',
@@ -66,10 +67,14 @@ export function fieldList(fields: readonly string[]): string {
 
 /**
  * The settings the apps take from their heartbeat's answer (the server's
- * update options, api.updatePolicyOptions), not from the device policy:
+ * api.policyOptions), not from the device policy:
  * they need no enrollment and no HTTPS.
  */
-export const HEARTBEAT_FIELDS: ReadonlySet<string> = new Set(['update.auto_update', 'update.channel']);
+export const HEARTBEAT_FIELDS: ReadonlySet<string> = new Set([
+	'update.auto_update',
+	'update.channel',
+	'security.share_idle_time'
+]);
 
 /**
  * Which app applies which of a device group's settings, in words: the

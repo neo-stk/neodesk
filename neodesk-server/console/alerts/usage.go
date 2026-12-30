@@ -26,6 +26,9 @@ type Usage struct {
 	AllDisks *float64
 	// IdleSeconds is the time without input.
 	IdleSeconds *float64
+	// IdleEnded says that the device doesn't share its idle time any more,
+	// which ends the stretches of the rules on it.
+	IdleEnded bool
 }
 
 // readings are the values by the condition type that watches them, rounded
@@ -60,6 +63,20 @@ func measureFor(rule Rule, readings map[string]float64) string {
 	return ""
 }
 
+// RuleTypeIdle is the condition type of the rules on idle time.
+const RuleTypeIdle = "idle_duration"
+
+// MinIdleSeconds is the shortest idle time a rule can ask for.
+const MinIdleSeconds = 600
+
+// IdleRuleRuns reports whether a rule on idle time with this comparison and
+// threshold is checked with what the apps report: only "greater than", and
+// ten minutes or more. Any other one would show when somebody comes and
+// goes, and nobody shall build a time clock from it.
+func IdleRuleRuns(op, value jsbind.Value) bool {
+	return op.ToString() == "gt" && value.ToNumber() >= MinIdleSeconds
+}
+
 // EvaluateUsage checks the usage of a device's heartbeat against the
 // enabled rules.
 //
@@ -73,6 +90,11 @@ func measureFor(rule Rule, readings map[string]float64) string {
 // over, if the condition still holds.
 func (e *Engine) EvaluateUsage(ctx context.Context, deviceID string, usage Usage) error {
 	readings := usage.readings()
+	if deviceID != "" && usage.IdleEnded {
+		if err := endIdleStretches(ctx, e.opts.DB, deviceID); err != nil {
+			return err
+		}
+	}
 	if deviceID == "" || len(readings) == 0 {
 		return nil
 	}
@@ -184,6 +206,21 @@ func beginStretch(ctx context.Context, db *store.DB, ruleID int64, deviceID, con
 func endStretch(ctx context.Context, db *store.DB, ruleID int64, deviceID string) error {
 	if _, err := db.Exec(ctx, `DELETE FROM alert_over WHERE rule_id = ? AND device_id = ?`, ruleID, deviceID); err != nil {
 		return fmt.Errorf("note that an alert condition no longer holds: %w", err)
+	}
+	return nil
+}
+
+// endIdleStretches drops since when rules on idle time hold for a device.
+// Every report of a device that doesn't share comes here, so it writes only
+// when there is something to drop.
+func endIdleStretches(ctx context.Context, db *store.DB, deviceID string) error {
+	const stretches = ` FROM alert_over WHERE device_id = ? AND rule_id IN (SELECT id FROM alert_rules WHERE condition_type = ?)`
+	found, err := db.Exists(ctx, `SELECT 1`+stretches+` LIMIT 1`, deviceID, RuleTypeIdle)
+	if err == nil && found {
+		_, err = db.Exec(ctx, `DELETE`+stretches, deviceID, RuleTypeIdle)
+	}
+	if err != nil {
+		return fmt.Errorf("forget since when a device is idle: %w", err)
 	}
 	return nil
 }

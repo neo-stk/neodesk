@@ -1439,10 +1439,11 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// push generic RustDesk config_options to an incoming-only client: those
 	// options can contain connection or lockdown settings that conflict with
 	// its signed profile. Connection mode itself is never placed here.
-	// The organization's update policy goes to every NeoDesk app: Desktop
+	// What of the organization's policy is an option of the apps (updates,
+	// idle time) goes to every NeoDesk app: Desktop
 	// with its strategy, the Companion as a strategy of only these
-	// options (updatePolicyOptions)
-	updateOptions, strategyOptions, err := s.heartbeatOptions(deviceID, peer)
+	// options (policyOptions)
+	updateOptions, strategyOptions, err := s.heartbeatOptions(deviceID, peer, body.Capabilities)
 	withheld := s.withholdClientStrategy(deviceID, body, peer.DeviceType, envelopeVerified)
 	branding := s.loadBrandingConfig()
 	var dropped []string
@@ -1486,6 +1487,12 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// This server compares the idle time with the alert rules and doesn't
+	// store it; an app tells it to no other
+	if reply != nil && slices.Contains(body.Capabilities, CapIdleTime) {
+		resp["idle_time_taken"] = true
+	}
+
 	if packetKeyWanted && reply != nil {
 		resp["packet_key_wanted"] = true
 	}
@@ -1524,11 +1531,11 @@ const (
 )
 
 // heartbeatOptions are the options a heartbeat's answer gives a device: those
-// of the update policy and the device audit file, which every NeoDesk app
+// of the policy and the device audit file, which every NeoDesk app
 // gets, and all of them with the device's access rules. The error is a read
 // that failed: then nothing is known of what applies to the device.
-func (s *Server) heartbeatOptions(deviceID string, peer *db.Peer) (update, all map[string]string, err error) {
-	if update, err = s.updatePolicyOptions(deviceID); err != nil {
+func (s *Server) heartbeatOptions(deviceID string, peer *db.Peer, capabilities []string) (update, all map[string]string, err error) {
+	if update, err = s.policyOptions(deviceID, capabilities); err != nil {
 		return nil, nil, err
 	}
 	if all, err = s.clientStrategyConfigOptions(deviceID); err != nil {

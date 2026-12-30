@@ -1756,8 +1756,8 @@
     "alerts_count_one": "{count} uyarı",
     "alerts_note": "Kurallarınızın oluşturduğu uyarılar ile yeni cihazlar, katılma istekleri ve tekrarlanan başarısız oturum açmalar için güvenlik uyarıları, en yenisi önce. Biri baktıktan sonra uyarıyı onaylayın.",
     "alerts_subtitle": "Tetiklenen uyarıları görüntüleyin ve onaylayın",
-    "checked_disk": "Bir cihaz envanterini gönderdiğinde denetlenir.",
-    "checked_idle": "Bir cihazdan gelen her etkinlik raporunda denetlenir.",
+    "checked_disk": "Bir cihazdan gelen her kullanım raporunda denetlenir.",
+    "checked_idle": "Boşta kalma süresini paylaşan bir cihazdan gelen her kullanım raporunda denetlenir. Bunu bir ilke veya uygulamanın ayarları açar.",
     "checked_offline": "Dakikada bir denetlenir. Duraklatılmış bir bilgisayar çevrimdışı sayılmaz: açıktır, yalnızca bağlantı kabul etmez.",
     "checked_usage": "Bir cihazdan gelen her kullanım raporunda denetlenir.",
     "cmd_type_reboot": "Cihazı yeniden başlat",
@@ -1916,7 +1916,10 @@
     "unit_seconds": "saniye",
     "view_result": "Sonucu görüntüle",
     "waiting_count": "{count} cihazı bekliyor",
-    "type_disk_usage_all": "Disk Kullanımı, tüm diskler birlikte (%)"
+    "type_disk_usage_all": "Disk Kullanımı, tüm diskler birlikte (%)",
+    "idle_limits": "Yalnızca \"büyük\" karşılaştırması ve en az {seconds} saniye (10 dakika).",
+    "idle_not_run": "NeoDesk uygulamaları için çalışmaz. Boşta kalma kuralları yalnızca \"büyük\" karşılaştırmasını ve en az 10 dakikayı kabul eder; böylece kimse uyarılardan birinin işe ne zaman başlayıp bitirdiğini anlayamaz.",
+    "idle_not_run_short": "NeoDesk uygulamaları için çalışmaz"
   },
   "backup": {
     "backup_date": "Yedek tarihi",
@@ -7769,6 +7772,8 @@
     "blocked_range_n": "Engellenen IP aralığı {n}",
     "allow_shell_signed_out": "Mac'te kimse oturum açmamışken terminal ve dosyalar",
     "help_allow_shell_signed_out": "Açık: kabuk açabilen hesaplar, kimsenin oturum açmadığı yönetilen Mac'lerde Mac'in kabuk kullanıcısının haklarıyla terminal açar ve dosya gönderir. Biri oturum açtığında oturum sona erer; sudo ile başlatılanlar sürebilir. Kullanıcı değiştirildikten sonra arka planda kalan oturum, oturum açılmış sayılır. Ayarlanmamışsa kapalı kalır.",
+    "share_idle_time": "Boşta kalma süresini sunucuyla paylaş",
+    "help_share_idle_time": "Açık: uygulamalar, boşta kalma uyarı kuralları için sunucuya klavye veya farenin en son ne kadar önce kullanıldığını bildirir. Sunucu bu süreyi yalnızca oluşturduğu uyarıda saklar. Kapalı: kişiler bunu açamaz. Ayarlanmadı: her cihaza bırakılır ve başlangıçta kapalıdır.",
     "auto_update_headless": "NeoDesk Headless'ı otomatik güncelle",
     "help_auto_update_headless": "Açık: NeoDesk Headless kurulu sunucular, açık oturum veya görev kalmadığında yeni sürümleri kendileri yükler; Windows'ta ve Linux'ta taşınabilir paketle. apt ve dnf kendi paketlerini günceller. Ayarlanmamışsa karar sunucuya kalır, orada kapalıdır."
   },

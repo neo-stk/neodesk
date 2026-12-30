@@ -34,10 +34,14 @@ var allowedTelemetryCommands = map[string]bool{
 }
 
 type clientTelemetryEnvelope struct {
-	Schema      int                            `json:"telemetry_schema"`
-	SampleID    string                         `json:"sample_id"`
-	CollectedAt string                         `json:"collected_at"`
-	Metrics     json.RawMessage                `json:"metrics"`
+	Schema      int             `json:"telemetry_schema"`
+	SampleID    string          `json:"sample_id"`
+	CollectedAt string          `json:"collected_at"`
+	Metrics     json.RawMessage `json:"metrics"`
+	// IdleSeconds is the time without input, from an app that may tell it.
+	// It is beside the metrics because those are stored; Status says in
+	// idle whether the app shares it.
+	IdleSeconds *float64                       `json:"idle_seconds"`
 	Status      map[string]string              `json:"status"`
 	Snapshots   []clientTelemetrySnapshot      `json:"snapshots"`
 	Results     []clientTelemetryCommandResult `json:"results"`
@@ -121,7 +125,7 @@ func (s *Server) saveClientTelemetry(deviceID string, raw json.RawMessage) {
 	if len(envelope.Metrics) > 0 {
 		s.saveTelemetrySnapshot(deviceID, "metrics", envelope.SampleID, envelope.Status["metrics"],
 			envelope.CollectedAt, envelope.Metrics)
-		s.savePeerUsage(deviceID, envelope.Status["metrics"], envelope.CollectedAt, envelope.Metrics)
+		s.savePeerUsage(deviceID, envelope)
 	}
 	for _, snapshot := range envelope.Snapshots {
 		s.saveDeviceSnapshot(deviceID, snapshot)
@@ -194,9 +198,7 @@ type telemetryMetrics struct {
 	// disks and network mounts, which the alert rules on disk use watch.
 	// An app that knows the member sends it always, null when it can't tell
 	FullestDisk json.RawMessage `json:"fullest_disk_percent"`
-	// Idle is the time without input, from an app that may tell it
-	Idle    *float64 `json:"idle_seconds"`
-	Network *struct {
+	Network     *struct {
 		// Bits per second
 		Received    *float64 `json:"received_bps"`
 		Transmitted *float64 `json:"transmitted_bps"`
@@ -228,12 +230,12 @@ func rate(bitsPerSecond *float64) *float64 {
 // counts only with the time it covers: clients up to 1.5.0-rc.7 sent the
 // reading of a single refresh, 100 on Windows and 0 on Linux whatever the
 // load (L480). A reading that is current goes to the alert rules too.
-func (s *Server) savePeerUsage(deviceID, status, collectedAt string, raw json.RawMessage) {
-	if status != "" && status != "ok" {
+func (s *Server) savePeerUsage(deviceID string, envelope clientTelemetryEnvelope) {
+	if status := envelope.Status["metrics"]; status != "" && status != "ok" {
 		return
 	}
 	var m telemetryMetrics
-	if json.Unmarshal(raw, &m) != nil {
+	if json.Unmarshal(envelope.Metrics, &m) != nil {
 		return
 	}
 	usage := db.PeerUsage{Memory: percent(m.Memory), Disk: percent(m.Disk)}
@@ -243,8 +245,10 @@ func (s *Server) savePeerUsage(deviceID, status, collectedAt string, raw json.Ra
 	if m.Network != nil {
 		usage.NetRx, usage.NetTx = rate(m.Network.Received), rate(m.Network.Transmitted)
 	}
-	if current(collectedAt, time.Now()) {
-		report := UsageReport{DeviceID: deviceID, CPU: usage.CPU, Memory: usage.Memory, IdleSeconds: rate(m.Idle)}
+	if current(envelope.CollectedAt, time.Now()) {
+		report := UsageReport{DeviceID: deviceID, CPU: usage.CPU, Memory: usage.Memory, IdleSeconds: rate(envelope.IdleSeconds)}
+		idle, told := envelope.Status["idle"]
+		report.IdleEnded = told && idle != "ok"
 		if len(m.FullestDisk) == 0 {
 			report.AllDisks = usage.Disk
 		} else {
@@ -285,6 +289,9 @@ type UsageReport struct {
 	// that doesn't know FullestDisk
 	AllDisks    *float64
 	IdleSeconds *float64
+	// IdleEnded says that the app has the switch for the idle time and
+	// tells none now
+	IdleEnded bool
 }
 
 // SetUsageReports names who gets the usage of each verified heartbeat (the

@@ -1,6 +1,7 @@
 package automation_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
@@ -131,6 +132,49 @@ func TestTurningARuleOffForgetsWhereItHeld(t *testing.T) {
 				t.Fatalf("%s %s: %d %s", step.method, step.path, got.Status, got.Body)
 			}
 			left(step.want)
+		}
+	})
+}
+
+// A rule on idle time takes "greater than" and ten minutes or more. One
+// stored with another condition keeps it while the rest of it is changed.
+func TestIdleRulesTakeTenMinutesOrMore(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := replay.NewWorld(t, db, nil)
+		do := func(method, path, body string) (int, string) {
+			got := w.Do(replay.Request{Role: "admin", Method: method, Path: "/api/automation/rules" + path, Body: replay.Text(body)})
+			return got.Status, got.Body
+		}
+		for condition, want := range map[string]int{
+			`,"condition_value":600`:                      201,
+			`,"condition_op":"gt","condition_value":7200`: 201,
+			`,"condition_op":"gt","condition_value":599`:  400,
+			`,"condition_op":"gte","condition_value":600`: 400,
+			`,"condition_op":"lt","condition_value":7200`: 400,
+			``: 400,
+		} {
+			if got, body := do("POST", "", `{"name":"Idle","condition_type":"idle_duration"`+condition+`}`); got != want {
+				t.Errorf("a new rule with %q: %d %s, want %d", condition, got, body, want)
+			}
+		}
+		if _, err := db.Exec(context.Background(), `INSERT INTO alert_rules (id, name, condition_type, condition_op, condition_value) VALUES (71, 'Back', 'idle_duration', 'lt', 120), (72, 'CPU', 'cpu_usage', 'lt', 120)`); err != nil {
+			t.Fatal(err)
+		}
+		for _, tt := range []struct {
+			id, body string
+			want     int
+		}{
+			{"71", `{"name":"Back again"}`, 200},
+			{"71", `{"name":"Back","condition_type":"idle_duration","condition_op":"lt","condition_value":120}`, 200},
+			{"71", `{"condition_value":60}`, 400},
+			{"71", `{"condition_op":"gt"}`, 400},
+			{"72", `{"condition_type":"idle_duration"}`, 400},
+			{"71", `{"condition_op":"gt","condition_value":900}`, 200},
+			{"71", `{"condition_op":"lt"}`, 400},
+		} {
+			if got, body := do("PATCH", "/"+tt.id, tt.body); got != tt.want {
+				t.Errorf("rule %s with %s: %d %s, want %d", tt.id, tt.body, got, body, tt.want)
+			}
 		}
 	})
 }
