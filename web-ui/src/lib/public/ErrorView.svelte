@@ -1,6 +1,6 @@
 <!--
   The error page's content (views/errors/_page.ejs): heading and sentence
-  for 403, 404 or 500, what to do next, and the way on: the overview when
+  for 403, 404, 500 or a server out of reach (0), what to do next, and the way on: the overview when
   signed in, the sign-in page otherwise; Try again (reload) after a server
   error. A 403 may carry the route's own title and message (guest links
   pass the server's reason); the generic English permission message is
@@ -8,7 +8,8 @@
   `standalone`: outside the console shell, with the console's name above.
 -->
 <script lang="ts">
-	import { has, t } from '#lib/i18n/i18n.svelte.ts';
+	import { clientMessages } from '#lib/api/client.ts';
+	import { has, t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { customRole, customRoleFallback } from '#lib/state/custom-roles.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
@@ -38,11 +39,20 @@
 	}: Props = $props();
 
 	const GENERIC = new Set(['You do not have permission to access this resource']);
-	const kind = $derived(status === 403 ? 'forbidden' : status === 404 ? 'not_found' : 'server_error');
+	const kind = $derived(
+		status === 0 ? 'unreached' : status === 403 ? 'forbidden' : status === 404 ? 'not_found' : 'server_error'
+	);
+	const canRetry = $derived(kind === 'server_error' || kind === 'unreached');
 	const routeMessage = $derived(kind === 'forbidden' && message && !GENERIC.has(message) ? message : '');
 	const routeTitle = $derived(routeMessage && title && title !== 'Forbidden' ? title : '');
-	const heading = $derived(routeTitle || t(`errors.${kind}_title`));
-	const text = $derived(routeMessage || t(`errors.${kind}_message`));
+	const heading = $derived(
+		kind === 'unreached'
+			? tf('errors.unreached_title', "The page didn't load")
+			: routeTitle || t(`errors.${kind}_title`)
+	);
+	const text = $derived(
+		kind === 'unreached' ? clientMessages.network : routeMessage || t(`errors.${kind}_message`)
+	);
 	const roleLabel = $derived.by(() => {
 		if (!user) return '';
 		const custom = customRole(user.role);
@@ -74,17 +84,13 @@
 				<CodeBlock title={t('errors.error_details')} code={details} />
 			{/if}
 			<div class="page-actions">
-				{#if kind === 'server_error'}
+				{#if canRetry}
 					<Button variant="primary" onclick={() => location.reload()}>{t('errors.try_again')}</Button>
 				{/if}
 				{#if user}
-					<Button href={home} variant={kind === 'server_error' ? 'secondary' : 'primary'}
-						>{t('errors.go_home')}</Button
-					>
+					<Button href={home} variant={canRetry ? 'secondary' : 'primary'}>{t('errors.go_home')}</Button>
 				{:else}
-					<Button href="/login" variant={kind === 'server_error' ? 'secondary' : 'primary'}
-						>{t('errors.go_sign_in')}</Button
-					>
+					<Button href="/login" variant={canRetry ? 'secondary' : 'primary'}>{t('errors.go_sign_in')}</Button>
 				{/if}
 			</div>
 		</div>

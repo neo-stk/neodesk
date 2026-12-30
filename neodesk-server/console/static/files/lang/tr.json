@@ -4757,7 +4757,8 @@
     "try_again": "Tekrar dene",
     "unban_failed": "Cihazın yasağı kaldırılamadı",
     "audit_devices_unknown": "Cihazlarınız okunamadı, bu nedenle kayıt gösterilmiyor. Yeniden deneyin.",
-    "audit_verify_limited": "Günlüğün tamamını yalnızca tüm cihazları gören bir hesap denetleyebilir."
+    "audit_verify_limited": "Günlüğün tamamını yalnızca tüm cihazları gören bir hesap denetleyebilir.",
+    "unreached_title": "Sayfa yüklenmedi"
   },
   "failure": {
     "billing_blocked": {

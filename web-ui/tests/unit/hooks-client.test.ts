@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { HandleClientError } from '@sveltejs/kit/hooks';
+import { LEAVING, NOT_FETCHED } from '#lib/public/page-retry.ts';
 
 let handleError: HandleClientError;
 let logged: unknown[][];
@@ -37,9 +38,16 @@ function leave(keep = false) {
 }
 
 describe('the client error hook', () => {
-	test('logs what goes wrong on a page that stays', async () => {
+	test("logs what goes wrong on a page that stays, with the page's address", async () => {
 		for (const error of [...notLoaded, new Error('boom')]) await unknown(error);
-		expect(logged).toEqual([...notLoaded, new Error('boom')].map((e) => [e]));
+		expect(logged).toEqual([...notLoaded, new Error('boom')].map((e) => ['/users:', e]));
+	});
+
+	test('tells the error page of code that did not arrive, and of nothing else', async () => {
+		for (const error of notLoaded) expect(await unknown(error)).toEqual({ message: NOT_FETCHED });
+		expect(await unknown(new Error('boom'))).toBeUndefined();
+		leave();
+		for (const error of notLoaded) expect(await unknown(error)).toEqual({ message: LEAVING });
 	});
 
 	test('says nothing of code that did not arrive because the browser leaves the page', async () => {
@@ -52,7 +60,7 @@ describe('the client error hook', () => {
 		leave();
 		const boom = new Error('boom');
 		await unknown(boom);
-		expect(logged).toEqual([[boom]]);
+		expect(logged).toEqual([['/users:', boom]]);
 	});
 
 	test('logs again once the page stays after all', async () => {
@@ -62,7 +70,10 @@ describe('the client error hook', () => {
 		leave();
 		dispatchEvent(new Event('pageshow'));
 		await unknown(notLoaded[1]);
-		expect(logged).toEqual([[notLoaded[0]], [notLoaded[1]]]);
+		expect(logged).toEqual([
+			['/users:', notLoaded[0]],
+			['/users:', notLoaded[1]]
+		]);
 	});
 
 	test('leaves app and framework errors to SvelteKit, as before', async () => {

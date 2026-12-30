@@ -4799,7 +4799,8 @@
     "try_again": "Spróbuj ponownie",
     "unban_failed": "Nie udało się odblokować urządzenia",
     "audit_devices_unknown": "Nie udało się odczytać Twoich urządzeń, dlatego nie są wyświetlane żadne wpisy. Spróbuj ponownie.",
-    "audit_verify_limited": "Tylko konto, które widzi wszystkie urządzenia, może sprawdzić cały dziennik."
+    "audit_verify_limited": "Tylko konto, które widzi wszystkie urządzenia, może sprawdzić cały dziennik.",
+    "unreached_title": "Strona się nie załadowała"
   },
   "failure": {
     "billing_blocked": {

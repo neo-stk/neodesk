@@ -4757,7 +4757,8 @@
     "try_again": "Coba lagi",
     "unban_failed": "Gagal membatalkan pemblokiran perangkat",
     "audit_devices_unknown": "Perangkat Anda tidak dapat dibaca, jadi tidak ada entri yang ditampilkan. Coba lagi.",
-    "audit_verify_limited": "Hanya akun yang melihat semua perangkat yang dapat memeriksa seluruh log."
+    "audit_verify_limited": "Hanya akun yang melihat semua perangkat yang dapat memeriksa seluruh log.",
+    "unreached_title": "Halaman tidak dimuat"
   },
   "failure": {
     "billing_blocked": {
