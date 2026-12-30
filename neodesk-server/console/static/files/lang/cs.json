@@ -4184,7 +4184,9 @@
     "update_now_refused_not_elevated": "Zařízení nedovoluje tomuto serveru, aby ho spravoval, takže ho nelze požádat o aktualizaci.",
     "update_now_refused_no_self_update": "Tato instalace se sama neaktualizuje. Aktualizuj ji stejným způsobem, jakým byla nainstalována.",
     "update_now_refused_command_not_supported": "Tuto verzi NeoDesk nelze požádat o aktualizaci. Aktualizuj ji jednou ručně.",
-    "update_now_newest": "Na zařízení už běží nejnovější verze."
+    "update_now_newest": "Na zařízení už běží nejnovější verze.",
+    "resources_left_title": "Stále v počítači",
+    "resources_left_line": "Počítač nemohl tyto prostředky odebrat. Server ho o to každou hodinu znovu požádá."
   },
   "device_response": {
     "allow": "Povolit nové relace",

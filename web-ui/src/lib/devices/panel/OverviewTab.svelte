@@ -10,6 +10,7 @@
 	import { TASK_TYPES } from '#lib/api/fleet.ts';
 	import { formatBitRate, formatDateTime } from '#lib/i18n/format.ts';
 	import { i18n, t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { resourceTypeKey } from '#lib/canvas/fleet.ts';
 	import { docsHref } from '#lib/docs.ts';
 	import { placementKey, viaNodeLabel } from '#lib/serverarea/sites.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
@@ -83,6 +84,10 @@
 			.map((type) => t(`fleet.task_type_${type}`))
 			.join(', ');
 	});
+	const resourceType = (type: string) => {
+		const key = resourceTypeKey(type);
+		return key ? t(key) : type;
+	};
 	const tier = $derived(String(device.status_tier ?? '').toLowerCase());
 	const folderName = $derived.by(() => {
 		if (!device.folder_id) return t('folders.unassigned');
@@ -317,6 +322,22 @@
 	</Notice>
 {/if}
 
+{#if device.resources_left?.length && !device.soft_deleted}
+	<Notice tone="warning" title={t('device_detail.resources_left_title')} role="note">
+		<p>{t('device_detail.resources_left_line')}</p>
+		<ul class="dp-left">
+			{#each device.resources_left as r, i (i)}
+				<li>
+					<strong
+						>{[resourceType(r.type), r.name || (r.type ? '' : `#${r.id}`)].filter(Boolean).join(' ')}</strong
+					>
+					{#if r.message}<span class="dp-muted">{r.message}</span>{/if}
+				</li>
+			{/each}
+		</ul>
+	</Notice>
+{/if}
+
 {#if device.service_key && !device.soft_deleted}
 	<ServiceKey {device} serviceKey={device.service_key} />
 {/if}
@@ -368,6 +389,17 @@
 		margin: 0;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.dp-left {
+		margin: var(--space-2) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.dp-left > li + li {
+		margin-top: var(--space-1);
+	}
+	.dp-left span {
+		display: block;
 	}
 	/* Meters fill the value column up to a readable length */
 	.dp-meter {

@@ -4235,7 +4235,9 @@
     "update_now_refused_not_elevated": "لا يسمح الجهاز لهذا الخادم بإدارته، لذلك لا يمكن أن يُطلب منه التحديث.",
     "update_now_refused_no_self_update": "هذا التثبيت لا يحدّث نفسه. حدّثه بالطريقة التي ثُبّت بها.",
     "update_now_refused_command_not_supported": "لا يمكن طلب التحديث من هذا الإصدار من NeoDesk. حدّثه يدويًا مرة واحدة.",
-    "update_now_newest": "يعمل الجهاز بالفعل بأحدث إصدار."
+    "update_now_newest": "يعمل الجهاز بالفعل بأحدث إصدار.",
+    "resources_left_title": "ما زالت على الكمبيوتر",
+    "resources_left_line": "لم يتمكن الكمبيوتر من إزالة هذه الموارد. يطلب منه الخادم ذلك مرة أخرى كل ساعة."
   },
   "device_response": {
     "allow": "السماح بالجلسات الجديدة",

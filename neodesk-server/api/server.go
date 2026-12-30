@@ -1740,6 +1740,9 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		// when that was first seen (#1285)
 		AppMissing      bool   `json:"app_missing,omitempty"`
 		AppMissingSince string `json:"app_missing_since,omitempty"`
+		// ResourcesLeft are the printers, drives and other resources the
+		// computer couldn't remove (#1453)
+		ResourcesLeft []db.FleetResourceLeft `json:"resources_left,omitempty"`
 	}
 
 	orgID, _ := s.db.GetDeviceOrgID(p.ID)
@@ -1758,6 +1761,12 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 	}
 	signalReady := s.peers.IsOnline(p.ID, config.RegTimeout) && blocked == ""
 	appMissing, appMissingSince := s.appMissing(p.ID)
+	var resourcesLeft []db.FleetResourceLeft
+	if state, err := s.db.Fleet().GetFleetDeviceResources(p.ID); err != nil {
+		log.Printf("[fleet] resources of %s: %v", p.ID, err)
+	} else if state != nil {
+		resourcesLeft = fleetLeft(state)
+	}
 
 	writeJSON(w, http.StatusOK, singlePeerResponse{
 		Peer:          p,
@@ -1782,6 +1791,7 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		ResponseUnreadable: respUnreadable,
 		AppMissing:         appMissing,
 		AppMissingSince:    appMissingSince,
+		ResourcesLeft:      resourcesLeft,
 	})
 }
 

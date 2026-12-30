@@ -4168,7 +4168,9 @@
     "update_now_refused_not_elevated": "Laite ei salli tämän palvelimen hallita sitä, joten sitä ei voi pyytää päivittymään.",
     "update_now_refused_no_self_update": "Tämä asennus ei päivitä itseään. Päivitä se samalla tavalla kuin se asennettiin.",
     "update_now_refused_command_not_supported": "Tätä NeoDeskin versiota ei voi pyytää päivittymään. Päivitä se kerran käsin.",
-    "update_now_newest": "Laitteessa on jo uusin versio."
+    "update_now_newest": "Laitteessa on jo uusin versio.",
+    "resources_left_title": "Yhä tietokoneella",
+    "resources_left_line": "Tietokone ei voinut poistaa näitä resursseja. Palvelin pyytää sitä uudelleen tunnin välein."
   },
   "device_response": {
     "allow": "Salli uudet istunnot",

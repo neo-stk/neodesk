@@ -4168,7 +4168,9 @@
     "update_now_refused_not_elevated": "Thiết bị không cho phép máy chủ này quản lý, nên không thể yêu cầu cập nhật.",
     "update_now_refused_no_self_update": "Bản cài đặt này không tự cập nhật. Hãy cập nhật theo cách đã cài đặt.",
     "update_now_refused_command_not_supported": "Không thể yêu cầu phiên bản NeoDesk này cập nhật. Hãy cập nhật thủ công một lần.",
-    "update_now_newest": "Thiết bị đã chạy phiên bản mới nhất."
+    "update_now_newest": "Thiết bị đã chạy phiên bản mới nhất.",
+    "resources_left_title": "Vẫn còn trên máy tính",
+    "resources_left_line": "Máy tính không thể gỡ các tài nguyên này. Máy chủ yêu cầu lại mỗi giờ."
   },
   "device_response": {
     "allow": "Cho phép phiên mới",

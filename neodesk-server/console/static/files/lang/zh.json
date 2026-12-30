@@ -4162,7 +4162,9 @@
     "update_now_refused_not_elevated": "设备不允许此服务器管理它，因此无法请求更新。",
     "update_now_refused_no_self_update": "此安装不会自行更新。请按安装时的方式更新。",
     "update_now_refused_command_not_supported": "无法请求此版本的 NeoDesk 更新。请手动更新一次。",
-    "update_now_newest": "设备已在运行最新版本。"
+    "update_now_newest": "设备已在运行最新版本。",
+    "resources_left_title": "仍在计算机上",
+    "resources_left_line": "计算机无法移除这些资源。服务器每小时会再次要求它移除。"
   },
   "device_response": {
     "allow": "允许新会话",

@@ -4168,7 +4168,9 @@
     "update_now_refused_not_elevated": "Cihaz bu sunucunun kendisini yönetmesine izin vermiyor, bu yüzden güncellenmesi istenemez.",
     "update_now_refused_no_self_update": "Bu kurulum kendini güncellemez. Nasıl kurulduysa o şekilde güncelle.",
     "update_now_refused_command_not_supported": "NeoDesk'in bu sürümünden güncellenmesi istenemez. Bir kez elle güncelle.",
-    "update_now_newest": "Cihazda zaten en yeni sürüm çalışıyor."
+    "update_now_newest": "Cihazda zaten en yeni sürüm çalışıyor.",
+    "resources_left_title": "Hâlâ bilgisayarda",
+    "resources_left_line": "Bilgisayar bu kaynakları kaldıramadı. Sunucu bunu her saat yeniden ister."
   },
   "device_response": {
     "allow": "Yeni oturumlara izin ver",
