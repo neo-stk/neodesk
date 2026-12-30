@@ -663,12 +663,35 @@ func (s *Service) IsDockerSplitDeployment() bool {
 // That is so wherever the console runs in a container, whose compose
 // file on the host and env file in the image are not the console's to
 // write, and wherever there is neither a systemd unit nor a compose file
-// to keep them in (a Windows service, a bare binary).
+// to keep them in (a Windows service, a bare binary). It is so too for a
+// systemd unit this process may not write: the Linux installer runs the
+// server as a user of its own.
 func (s *Service) SavesThroughServer() bool {
 	if s.opts.IsDocker {
 		return true
 	}
-	return s.opts.GoAPI != nil && s.DetectDeploymentSource() == ConnectionSourceDefaults
+	if s.opts.GoAPI == nil {
+		return false
+	}
+	switch s.DetectDeploymentSource() {
+	case ConnectionSourceDefaults:
+		return true
+	case ConnectionSourceSystemd:
+		return !s.writesUnit()
+	}
+	return false
+}
+
+// writesUnit reports whether writeSystemdSettings can write the file it
+// would change: the drop-in when it sets something, else the unit.
+func (s *Service) writesUnit() bool {
+	if s.opts.CanUsePrivileged != nil && s.opts.WritePrivilegedEnv != nil && s.opts.CanUsePrivileged() {
+		return true
+	}
+	if dropIn, err := readText(s.fs, s.opts.SystemdDropIn); err == nil && len(ParseSystemdEnvironment(dropIn)) > 0 {
+		return s.fs.Writable(s.opts.SystemdDropIn)
+	}
+	return s.fs.Writable(s.opts.SystemdUnit)
 }
 
 // DetectDeploymentSource says where the connection mode is stored:
@@ -973,8 +996,8 @@ func systemdWriteError(path string, err error) error {
 	return &FileError{
 		Code: "EACCES",
 		msg: "Cannot write systemd connection settings (permission denied on " + path + "). " +
-			"Run once as root: sudo neodesk-setup --update " +
-			"then retry \u2014 or set ALLOW_SHARED_NAT_INITIATOR via a systemd drop-in.",
+			"Set them as root in a drop-in: sudo systemctl edit neodesk-server, " +
+			"then sudo systemctl restart neodesk-server.",
 		err: err,
 	}
 }

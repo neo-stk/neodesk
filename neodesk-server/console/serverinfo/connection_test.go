@@ -498,8 +498,8 @@ func TestConnectionServiceAgainstNode(t *testing.T) {
 	if inDropIn != 21 {
 		t.Errorf("%d cases whose drop-in sets the mode, want 21", inDropIn)
 	}
-	if throughServer != 52 {
-		t.Errorf("%d cases now saved through the server, want the 50 without a unit or compose file and 2 in a container", throughServer)
+	if throughServer != 53 {
+		t.Errorf("%d cases now saved through the server, want the 50 without a unit or compose file, 2 in a container and 1 whose unit is a folder", throughServer)
 	}
 	for _, source := range []string{ConnectionSourceSystemd, ConnectionSourceDocker} {
 		if sources[source] < 20 {
@@ -851,8 +851,8 @@ func TestConnectionModeSavedThroughServer(t *testing.T) {
 	}
 }
 
-// A unit the console may not write names the installer's update, which
-// writes it (BUGS NL4: the hint named a script of the Node console).
+// Without the server's API a unit the console may not write names what root
+// can do.
 func TestSetConnectionModePermissionDenied(t *testing.T) {
 	dir := t.TempDir()
 	unit := filepath.Join(dir, "unit")
@@ -866,8 +866,8 @@ func TestSetConnectionModePermissionDenied(t *testing.T) {
 		s := New(Options{SystemdUnit: unit, DockerEnvFile: filepath.Join(dir, "none"), FS: fsys, Getenv: envMap(nil)})
 		_, err := s.SetConnectionMode(context.Background(), ConnectionInput{Mode: "relay_only"})
 		want := "Cannot write systemd connection settings (permission denied on " + unit + "). " +
-			"Run once as root: sudo neodesk-setup --update " +
-			"then retry \u2014 or set ALLOW_SHARED_NAT_INITIATOR via a systemd drop-in."
+			"Set them as root in a drop-in: sudo systemctl edit neodesk-server, " +
+			"then sudo systemctl restart neodesk-server."
 		if err == nil || err.Error() != want || !errors.Is(err, fs.ErrPermission) {
 			t.Errorf("%s: error %v", name, err)
 		}
@@ -1014,6 +1014,45 @@ func TestPatchDockerComposeKeepsIndentMappingAndComments(t *testing.T) {
 		}
 		if read := ParseDockerComposeEnvironment(got); read["P2P_FIRST"] != "N" || read["ALWAYS_USE_RELAY"] != "Y" || len(read) != 7 {
 			t.Errorf("%s: the patched file reads %q", c.name, read)
+		}
+	}
+}
+
+// The Linux installer runs the server as a user that may not write its
+// systemd unit: the mode is then saved through the server, which keeps it
+// over a restart (#1462). A unit or drop-in the console can write still
+// holds it.
+func TestAUnitThatCannotBeWrittenSavesThroughTheServer(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes every file")
+	}
+	dropIn := "[Service]\nEnvironment=P2P_FIRST=N\n"
+	for _, tt := range []struct {
+		name            string
+		unit, drop      os.FileMode
+		withDrop, wants bool
+	}{
+		{"the installer's unit", 0o444, 0, false, true},
+		{"a unit of the console's own", 0o644, 0, false, false},
+		{"a drop-in it can't write", 0o644, 0o444, true, true},
+		{"a drop-in it can write", 0o444, 0o644, true, false},
+	} {
+		dir := t.TempDir()
+		opts := Options{SystemdUnit: filepath.Join(dir, "unit"), SystemdDropIn: filepath.Join(dir, "drop"), DockerEnvFile: filepath.Join(dir, "none"), Getenv: envMap(nil)}
+		if err := os.WriteFile(opts.SystemdUnit, []byte(sampleSystemd), tt.unit); err != nil {
+			t.Fatal(err)
+		}
+		if tt.withDrop {
+			if err := os.WriteFile(opts.SystemdDropIn, []byte(dropIn), tt.drop); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if New(opts).SavesThroughServer() {
+			t.Errorf("%s: saved through a server that isn't there", tt.name)
+		}
+		opts.GoAPI = (&stubAPI{}).client()
+		if got := New(opts).SavesThroughServer(); got != tt.wants {
+			t.Errorf("%s: saved through the server is %v, want %v", tt.name, got, tt.wants)
 		}
 	}
 }
