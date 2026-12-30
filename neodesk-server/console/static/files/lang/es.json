@@ -4124,7 +4124,14 @@
     "app_missing_since": "Detectado el {date}.",
     "app_missing_install": "Cómo volver a instalarla",
     "key_request_earlier": "Antes llegó otra clave desde {ip} el {date}. Apruébala solo si sabes cuál es la del equipo.",
-    "approve_key_signin": "Los datos de inicio de sesión guardados del dispositivo se eliminan y hay que introducirlos de nuevo."
+    "approve_key_signin": "Los datos de inicio de sesión guardados del dispositivo se eliminan y hay que introducirlos de nuevo.",
+    "headless_state_waiting": "La versión {version} se instala cuando no quede ninguna sesión ni tarea abierta.",
+    "headless_state_updating": "Actualizando a la versión {version}.",
+    "headless_state_rolled_back": "La actualización a {version} se deshizo. Vuelve a funcionar la versión anterior.",
+    "headless_state_failed": "La actualización a {version} falló. Vuelve a funcionar la versión anterior.",
+    "headless_state_failed_plain": "La actualización falló.",
+    "headless_state_cannot_update": "Este dispositivo no puede actualizarse solo.",
+    "headless_state_reason": "Mensaje del dispositivo: {reason}"
   },
   "device_response": {
     "allow": "Permitir sesiones nuevas",

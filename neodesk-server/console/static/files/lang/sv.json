@@ -4130,7 +4130,14 @@
     "app_missing_since": "Upptäckt {date}.",
     "app_missing_install": "Så installerar du den igen",
     "key_request_earlier": "Före den här kom en annan nyckel från {ip} den {date}. Godkänn bara om du vet vilken som är datorns.",
-    "approve_key_signin": "Sparade inloggningsuppgifter för enheten tas bort och måste anges igen."
+    "approve_key_signin": "Sparade inloggningsuppgifter för enheten tas bort och måste anges igen.",
+    "headless_state_waiting": "Version {version} installeras när ingen session eller uppgift är öppen.",
+    "headless_state_updating": "Uppdaterar till version {version}.",
+    "headless_state_rolled_back": "Uppdateringen till {version} ångrades. Den tidigare versionen körs igen.",
+    "headless_state_failed": "Uppdateringen till {version} misslyckades. Den tidigare versionen körs igen.",
+    "headless_state_failed_plain": "Uppdateringen misslyckades.",
+    "headless_state_cannot_update": "Den här enheten kan inte uppdatera sig själv.",
+    "headless_state_reason": "Rapporterat av enheten: {reason}"
   },
   "device_response": {
     "allow": "Tillåt nya sessioner",

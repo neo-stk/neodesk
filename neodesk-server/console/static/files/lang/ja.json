@@ -4124,7 +4124,14 @@
     "app_missing_since": "{date} に検出されました。",
     "app_missing_install": "再インストールの方法",
     "key_request_earlier": "この前に {ip} から {date} に別のキーが届いています。どちらがこのコンピューターのものか分かる場合だけ承認してください。",
-    "approve_key_signin": "このデバイスに保存されたサインイン情報は削除されるため、入力し直す必要があります。"
+    "approve_key_signin": "このデバイスに保存されたサインイン情報は削除されるため、入力し直す必要があります。",
+    "headless_state_waiting": "開いているセッションやタスクがなくなると、バージョン {version} がインストールされます。",
+    "headless_state_updating": "バージョン {version} に更新しています。",
+    "headless_state_rolled_back": "{version} への更新は取り消されました。以前のバージョンが再び動作しています。",
+    "headless_state_failed": "{version} への更新に失敗しました。以前のバージョンが再び動作しています。",
+    "headless_state_failed_plain": "更新に失敗しました。",
+    "headless_state_cannot_update": "このデバイスは自動で更新できません。",
+    "headless_state_reason": "デバイスからの報告: {reason}"
   },
   "device_response": {
     "allow": "新しいセッションを許可",

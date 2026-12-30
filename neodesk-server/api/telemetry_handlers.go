@@ -304,10 +304,10 @@ func (s *Server) reportUsage(u UsageReport) {
 }
 
 // saveDeviceSnapshot stores a snapshot a device sent about itself. The
-// verified identity is the server's record of a verified heartbeat, so a
-// device never writes it.
+// verified identity and the update of NeoDesk Headless are the server's
+// record of a verified heartbeat, so a device never writes them.
 func (s *Server) saveDeviceSnapshot(deviceID string, snapshot clientTelemetrySnapshot) {
-	if snapshot.Kind == "identity" || snapshot.Kind == db.VerifiedIdentityKind {
+	if snapshot.Kind == "identity" || snapshot.Kind == db.VerifiedIdentityKind || snapshot.Kind == headlessUpdateKind {
 		return
 	}
 	s.saveTelemetrySnapshot(deviceID, snapshot.Kind, snapshot.SampleID,
@@ -408,6 +408,14 @@ func (s *Server) handleGetPeerTelemetry(w http.ResponseWriter, r *http.Request) 
 		if stalled := s.reportsStalledOf(deviceID, time.Now()); stalled != nil {
 			out["reports_stalled"] = stalled
 		}
+	}
+	update, err := s.headlessUpdateStateOf(deviceID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "telemetry_read_failed"})
+		return
+	}
+	if update != nil {
+		out["headless_update"] = update
 	}
 	writeJSON(w, http.StatusOK, out)
 }

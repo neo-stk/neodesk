@@ -4130,7 +4130,14 @@
     "app_missing_since": "{date} को देखा गया।",
     "app_missing_install": "इसे फिर से कैसे इंस्टॉल करें",
     "key_request_earlier": "इससे पहले {ip} से {date} को दूसरी कुंजी आई थी। तभी स्वीकृत करें जब आपको पता हो कि कंप्यूटर की कुंजी कौन-सी है।",
-    "approve_key_signin": "इस डिवाइस के लिए सहेजे गए साइन-इन विवरण हटा दिए जाते हैं और फिर से दर्ज करने होंगे।"
+    "approve_key_signin": "इस डिवाइस के लिए सहेजे गए साइन-इन विवरण हटा दिए जाते हैं और फिर से दर्ज करने होंगे।",
+    "headless_state_waiting": "कोई सत्र या कार्य खुला न रहने पर संस्करण {version} इंस्टॉल होगा।",
+    "headless_state_updating": "संस्करण {version} पर अपडेट हो रहा है।",
+    "headless_state_rolled_back": "{version} का अपडेट वापस लिया गया। पिछला संस्करण फिर से चल रहा है।",
+    "headless_state_failed": "{version} का अपडेट विफल रहा। पिछला संस्करण फिर से चल रहा है।",
+    "headless_state_failed_plain": "अपडेट विफल रहा।",
+    "headless_state_cannot_update": "यह डिवाइस खुद को अपडेट नहीं कर सकता।",
+    "headless_state_reason": "डिवाइस का संदेश: {reason}"
   },
   "device_response": {
     "allow": "नए सत्रों की अनुमति दें",

@@ -4130,7 +4130,14 @@
     "app_missing_since": "{date} tarihinde fark edildi.",
     "app_missing_install": "Nasıl yeniden yüklenir",
     "key_request_earlier": "Bundan önce {date} tarihinde {ip} adresinden başka bir anahtar geldi. Yalnızca hangisinin bilgisayara ait olduğunu biliyorsanız onaylayın.",
-    "approve_key_signin": "Cihaz için kaydedilen oturum açma bilgileri silinir ve yeniden girilmelidir."
+    "approve_key_signin": "Cihaz için kaydedilen oturum açma bilgileri silinir ve yeniden girilmelidir.",
+    "headless_state_waiting": "Açık oturum veya görev kalmadığında {version} sürümü yüklenir.",
+    "headless_state_updating": "{version} sürümüne güncelleniyor.",
+    "headless_state_rolled_back": "{version} güncellemesi geri alındı. Önceki sürüm yeniden çalışıyor.",
+    "headless_state_failed": "{version} güncellemesi başarısız oldu. Önceki sürüm yeniden çalışıyor.",
+    "headless_state_failed_plain": "Güncelleme başarısız oldu.",
+    "headless_state_cannot_update": "Bu cihaz kendini güncelleyemiyor.",
+    "headless_state_reason": "Cihazın bildirimi: {reason}"
   },
   "device_response": {
     "allow": "Yeni oturumlara izin ver",

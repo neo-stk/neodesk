@@ -4146,7 +4146,14 @@
     "app_missing_since": "Zjištěno {date}.",
     "app_missing_install": "Jak ji nainstalovat znovu",
     "key_request_earlier": "Předtím přišel jiný klíč z {ip} dne {date}. Schvalte ho, jen když víte, který patří počítači.",
-    "approve_key_signin": "Uložené přihlašovací údaje tohoto zařízení se smažou a je třeba je zadat znovu."
+    "approve_key_signin": "Uložené přihlašovací údaje tohoto zařízení se smažou a je třeba je zadat znovu.",
+    "headless_state_waiting": "Verze {version} se nainstaluje, jakmile nebude otevřená žádná relace ani úloha.",
+    "headless_state_updating": "Aktualizuje se na verzi {version}.",
+    "headless_state_rolled_back": "Aktualizace na {version} byla vrácena zpět. Znovu běží předchozí verze.",
+    "headless_state_failed": "Aktualizace na {version} se nezdařila. Znovu běží předchozí verze.",
+    "headless_state_failed_plain": "Aktualizace se nezdařila.",
+    "headless_state_cannot_update": "Toto zařízení se nemůže samo aktualizovat.",
+    "headless_state_reason": "Hlášení zařízení: {reason}"
   },
   "device_response": {
     "allow": "Povolit nové relace",

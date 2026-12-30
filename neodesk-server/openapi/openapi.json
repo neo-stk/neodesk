@@ -10724,6 +10724,43 @@
                    "type": "string",
                    "description": "Why this incoming-only client cannot take fleet tasks, when restricted."
                   },
+                  "headless_update": {
+                   "type": "object",
+                   "description": "Only from NeoDesk Headless that reports it: how its own update stands, as the device said in its last signed report.",
+                   "properties": {
+                    "state": {
+                     "type": "string",
+                     "enum": [
+                      "idle",
+                      "waiting",
+                      "updating",
+                      "rolled_back",
+                      "failed",
+                      "cannot_update"
+                     ],
+                     "description": "idle: nothing to do; waiting: a session or a task is open; updating: being put in place; rolled_back: the version before is back and the update is tried again; failed: the version before is back and this version is skipped; cannot_update: the device can't install it"
+                    },
+                    "version": {
+                     "type": "string",
+                     "description": "The version it is about, empty when the device names none"
+                    },
+                    "reason": {
+                     "type": "string",
+                     "description": "The device's own explanation in English, empty when it gives none"
+                    },
+                    "since": {
+                     "type": "string",
+                     "format": "date-time",
+                     "description": "When the device first reported this"
+                    }
+                   },
+                   "required": [
+                    "state",
+                    "version",
+                    "reason",
+                    "since"
+                   ]
+                  },
                   "reports_stalled": {
                    "type": "object",
                    "description": "Only there while the computer is online and has sent no report the server could open for 15 minutes.",
@@ -106745,6 +106782,43 @@
           "fleet_restriction": {
            "type": "string",
            "description": "Why this incoming-only client cannot take fleet tasks, when restricted."
+          },
+          "headless_update": {
+           "type": "object",
+           "description": "Only from NeoDesk Headless that reports it: how its own update stands, as the device said in its last signed report.",
+           "properties": {
+            "state": {
+             "type": "string",
+             "enum": [
+              "idle",
+              "waiting",
+              "updating",
+              "rolled_back",
+              "failed",
+              "cannot_update"
+             ],
+             "description": "idle: nothing to do; waiting: a session or a task is open; updating: being put in place; rolled_back: the version before is back and the update is tried again; failed: the version before is back and this version is skipped; cannot_update: the device can't install it"
+            },
+            "version": {
+             "type": "string",
+             "description": "The version it is about, empty when the device names none"
+            },
+            "reason": {
+             "type": "string",
+             "description": "The device's own explanation in English, empty when it gives none"
+            },
+            "since": {
+             "type": "string",
+             "format": "date-time",
+             "description": "When the device first reported this"
+            }
+           },
+           "required": [
+            "state",
+            "version",
+            "reason",
+            "since"
+           ]
           },
           "reports_stalled": {
            "type": "object",

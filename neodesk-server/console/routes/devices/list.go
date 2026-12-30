@@ -184,6 +184,23 @@ func markHeadlessOutdated(device *goapi.Object, newest string) {
 	}
 }
 
+// dropDoneUpdate takes out of a NeoDesk Headless device's telemetry the word
+// of an update that did not go through, once the device runs that version or a
+// newer one: somebody installed it by hand, and the device keeps its last word.
+func dropDoneUpdate(device *goapi.Object) {
+	telemetry, _ := device.Get("telemetry").(*goapi.Object)
+	update, _ := telemetry.Get("headless_update").(*goapi.Object)
+	switch update.Str("state") {
+	case "failed", "rolled_back", "cannot_update":
+	default:
+		return
+	}
+	about, runs := update.Str("version"), strings.TrimSpace(device.Str("version"))
+	if about != "" && runs != "" && updater.CompareVersions(runs, about) >= 0 {
+		telemetry.Delete("headless_update")
+	}
+}
+
 // withFields keeps the devices whose field values meet conds, gives each
 // its values ("fields", when the viewer sees any field) and orders them by
 // the field sortKey when it names one the viewer sees.
@@ -489,6 +506,7 @@ func (h *handlers) device(w http.ResponseWriter, r *http.Request) {
 
 	if telemetry := h.api.GetPeerTelemetry(ctx, id); telemetry.Bool("success") && telemetry.Bool("data") {
 		device.Set("telemetry", telemetry.Get("data"))
+		dropDoneUpdate(device)
 	}
 	if mode := h.api.GetConnectionMode(ctx, id); mode.Bool("success") && mode.Bool("data") {
 		device.Set("connection_mode", spread(mode.Get("data")).Set("can_change", kit.HasPermission(r, "device.connection_mode")))

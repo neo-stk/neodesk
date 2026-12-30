@@ -4168,7 +4168,14 @@
     "app_missing_since": "Zauważono {date}.",
     "app_missing_install": "Jak zainstalować ją ponownie",
     "key_request_earlier": "Wcześniej przyszedł inny klucz z {ip} dnia {date}. Zatwierdź tylko, jeśli wiesz, który należy do komputera.",
-    "approve_key_signin": "Zapisane dane logowania tego urządzenia zostaną usunięte i trzeba je wpisać ponownie."
+    "approve_key_signin": "Zapisane dane logowania tego urządzenia zostaną usunięte i trzeba je wpisać ponownie.",
+    "headless_state_waiting": "Wersja {version} zostanie zainstalowana, gdy żadna sesja ani zadanie nie będzie otwarte.",
+    "headless_state_updating": "Aktualizowanie do wersji {version}.",
+    "headless_state_rolled_back": "Aktualizacja do {version} została cofnięta. Znów działa poprzednia wersja.",
+    "headless_state_failed": "Aktualizacja do {version} nie powiodła się. Znów działa poprzednia wersja.",
+    "headless_state_failed_plain": "Aktualizacja nie powiodła się.",
+    "headless_state_cannot_update": "To urządzenie nie może samo się zaktualizować.",
+    "headless_state_reason": "Komunikat urządzenia: {reason}"
   },
   "device_response": {
     "allow": "Zezwól na nowe sesje",

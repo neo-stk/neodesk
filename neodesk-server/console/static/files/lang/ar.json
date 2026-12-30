@@ -4197,7 +4197,14 @@
     "app_missing_since": "لوحظ في {date}.",
     "app_missing_install": "كيفية إعادة تثبيته",
     "key_request_earlier": "وصل قبله مفتاح آخر من {ip} في {date}. وافق فقط إذا كنت تعرف أيهما يخص الجهاز.",
-    "approve_key_signin": "تُحذف بيانات تسجيل الدخول المحفوظة لهذا الجهاز ويجب إدخالها من جديد."
+    "approve_key_signin": "تُحذف بيانات تسجيل الدخول المحفوظة لهذا الجهاز ويجب إدخالها من جديد.",
+    "headless_state_waiting": "يُثبَّت الإصدار {version} عندما لا تبقى أي جلسة أو مهمة مفتوحة.",
+    "headless_state_updating": "جارٍ التحديث إلى الإصدار {version}.",
+    "headless_state_rolled_back": "تم التراجع عن التحديث إلى {version}. الإصدار السابق يعمل مجددًا.",
+    "headless_state_failed": "فشل التحديث إلى {version}. الإصدار السابق يعمل مجددًا.",
+    "headless_state_failed_plain": "فشل التحديث.",
+    "headless_state_cannot_update": "لا يستطيع هذا الجهاز تحديث نفسه.",
+    "headless_state_reason": "أبلغ الجهاز: {reason}"
   },
   "device_response": {
     "allow": "السماح بالجلسات الجديدة",

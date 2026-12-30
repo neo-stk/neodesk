@@ -4130,7 +4130,14 @@
     "app_missing_since": "Bemærket {date}.",
     "app_missing_install": "Sådan installerer du den igen",
     "key_request_earlier": "Før den kom en anden nøgle fra {ip} den {date}. Godkend kun, hvis du ved, hvilken der hører til computeren.",
-    "approve_key_signin": "Gemte loginoplysninger til enheden slettes og skal indtastes igen."
+    "approve_key_signin": "Gemte loginoplysninger til enheden slettes og skal indtastes igen.",
+    "headless_state_waiting": "Version {version} installeres, når ingen session eller opgave er åben.",
+    "headless_state_updating": "Opdaterer til version {version}.",
+    "headless_state_rolled_back": "Opdateringen til {version} blev fortrudt. Den forrige version kører igen.",
+    "headless_state_failed": "Opdateringen til {version} mislykkedes. Den forrige version kører igen.",
+    "headless_state_failed_plain": "Opdateringen mislykkedes.",
+    "headless_state_cannot_update": "Denne enhed kan ikke opdatere sig selv.",
+    "headless_state_reason": "Meldt af enheden: {reason}"
   },
   "device_response": {
     "allow": "Tillad nye sessioner",

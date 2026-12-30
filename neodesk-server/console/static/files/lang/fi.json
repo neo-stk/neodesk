@@ -4130,7 +4130,14 @@
     "app_missing_since": "Havaittu {date}.",
     "app_missing_install": "Näin asennat sen uudelleen",
     "key_request_earlier": "Ennen tätä tuli toinen avain osoitteesta {ip} {date}. Hyväksy vain, jos tiedät, kumpi on tietokoneen.",
-    "approve_key_signin": "Laitteen tallennetut kirjautumistiedot poistetaan, ja ne on annettava uudelleen."
+    "approve_key_signin": "Laitteen tallennetut kirjautumistiedot poistetaan, ja ne on annettava uudelleen.",
+    "headless_state_waiting": "Versio {version} asennetaan, kun yhtään istuntoa tai tehtävää ei ole auki.",
+    "headless_state_updating": "Päivitetään versioon {version}.",
+    "headless_state_rolled_back": "Päivitys versioon {version} peruttiin. Edellinen versio on taas käytössä.",
+    "headless_state_failed": "Päivitys versioon {version} epäonnistui. Edellinen versio on taas käytössä.",
+    "headless_state_failed_plain": "Päivitys epäonnistui.",
+    "headless_state_cannot_update": "Tämä laite ei voi päivittää itseään.",
+    "headless_state_reason": "Laitteen ilmoitus: {reason}"
   },
   "device_response": {
     "allow": "Salli uudet istunnot",

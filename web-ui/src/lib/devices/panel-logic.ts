@@ -83,6 +83,20 @@ export function reportsStalled(d: PanelDevice): { reason: (typeof STALLED)[numbe
 	return reason && deviceState(d) === 'online' ? { reason, since: str(o.since) } : null;
 }
 
+const UPDATE_STATES = ['waiting', 'updating', 'rolled_back', 'failed', 'cannot_update'] as const;
+
+/** How the update of NeoDesk Headless stands, in the string key of its line; null while there is nothing to say */
+export function headlessUpdate(d: PanelDevice): { key: string; version: string; reason: string } | null {
+	const o = obj(obj(d.telemetry).headless_update);
+	const state = UPDATE_STATES.find((s) => s === o.state);
+	if (!state) return null;
+	const version = str(o.version);
+	// The sentence says itself what a waiting update waits for
+	const reason = state === 'waiting' ? '' : str(o.reason);
+	const word = state === 'failed' && !version ? 'failed_plain' : state;
+	return { key: `device_detail.headless_state_${word}`, version, reason };
+}
+
 export function canRunManagedFleetTask(d: PanelDevice, can: Can): boolean {
 	const identity = identityOf(d);
 	return (

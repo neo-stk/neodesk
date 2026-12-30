@@ -4124,7 +4124,14 @@
     "app_missing_since": "Détecté le {date}.",
     "app_missing_install": "Comment la réinstaller",
     "key_request_earlier": "Une autre clé est arrivée avant celle-ci, depuis {ip} le {date}. N'approuvez que si vous savez laquelle est celle de l'ordinateur.",
-    "approve_key_signin": "Les identifiants enregistrés pour l'appareil sont supprimés et doivent être saisis à nouveau."
+    "approve_key_signin": "Les identifiants enregistrés pour l'appareil sont supprimés et doivent être saisis à nouveau.",
+    "headless_state_waiting": "La version {version} s'installe dès qu'aucune session ni tâche n'est ouverte.",
+    "headless_state_updating": "Mise à jour vers la version {version} en cours.",
+    "headless_state_rolled_back": "La mise à jour vers {version} a été annulée. La version précédente fonctionne à nouveau.",
+    "headless_state_failed": "La mise à jour vers {version} a échoué. La version précédente fonctionne à nouveau.",
+    "headless_state_failed_plain": "La mise à jour a échoué.",
+    "headless_state_cannot_update": "Cet appareil ne peut pas se mettre à jour lui-même.",
+    "headless_state_reason": "Message de l'appareil : {reason}"
   },
   "device_response": {
     "allow": "Autoriser les nouvelles sessions",

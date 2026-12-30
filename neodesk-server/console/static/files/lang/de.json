@@ -4124,7 +4124,14 @@
     "app_missing_since": "Bemerkt am {date}.",
     "app_missing_install": "So installierst du sie wieder",
     "key_request_earlier": "Davor kam ein anderer Schlüssel von {ip} am {date}. Genehmige nur, wenn du weißt, welcher zum Computer gehört.",
-    "approve_key_signin": "Gespeicherte Anmeldedaten des Geräts werden gelöscht und müssen neu eingegeben werden."
+    "approve_key_signin": "Gespeicherte Anmeldedaten des Geräts werden gelöscht und müssen neu eingegeben werden.",
+    "headless_state_waiting": "Version {version} wird installiert, sobald keine Sitzung oder Aufgabe mehr offen ist.",
+    "headless_state_updating": "Aktualisiert auf Version {version}.",
+    "headless_state_rolled_back": "Das Update auf {version} wurde rückgängig gemacht. Die vorherige Version läuft wieder.",
+    "headless_state_failed": "Das Update auf {version} ist fehlgeschlagen. Die vorherige Version läuft wieder.",
+    "headless_state_failed_plain": "Das Update ist fehlgeschlagen.",
+    "headless_state_cannot_update": "Dieses Gerät kann sich nicht selbst aktualisieren.",
+    "headless_state_reason": "Meldung des Geräts: {reason}"
   },
   "device_response": {
     "allow": "Neue Sitzungen zulassen",

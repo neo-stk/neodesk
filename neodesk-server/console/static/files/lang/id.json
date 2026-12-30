@@ -4130,7 +4130,14 @@
     "app_missing_since": "Terdeteksi {date}.",
     "app_missing_install": "Cara memasangnya lagi",
     "key_request_earlier": "Sebelum ini ada kunci lain dari {ip} pada {date}. Setujui hanya jika Anda tahu mana milik komputer itu.",
-    "approve_key_signin": "Detail masuk yang disimpan untuk perangkat ini dihapus dan harus dimasukkan lagi."
+    "approve_key_signin": "Detail masuk yang disimpan untuk perangkat ini dihapus dan harus dimasukkan lagi.",
+    "headless_state_waiting": "Versi {version} dipasang setelah tidak ada sesi atau tugas yang terbuka.",
+    "headless_state_updating": "Memperbarui ke versi {version}.",
+    "headless_state_rolled_back": "Pembaruan ke {version} dibatalkan. Versi sebelumnya berjalan lagi.",
+    "headless_state_failed": "Pembaruan ke {version} gagal. Versi sebelumnya berjalan lagi.",
+    "headless_state_failed_plain": "Pembaruan gagal.",
+    "headless_state_cannot_update": "Perangkat ini tidak dapat memperbarui dirinya sendiri.",
+    "headless_state_reason": "Laporan perangkat: {reason}"
   },
   "device_response": {
     "allow": "Izinkan sesi baru",

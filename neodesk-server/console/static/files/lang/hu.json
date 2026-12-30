@@ -4130,7 +4130,14 @@
     "app_missing_since": "Észlelve: {date}.",
     "app_missing_install": "Hogyan telepítsd újra",
     "key_request_earlier": "Ez előtt egy másik kulcs érkezett innen: {ip}, ekkor: {date}. Csak akkor hagyd jóvá, ha tudod, melyik a számítógépé.",
-    "approve_key_signin": "Az eszközhöz mentett bejelentkezési adatok törlődnek, és újra meg kell adni őket."
+    "approve_key_signin": "Az eszközhöz mentett bejelentkezési adatok törlődnek, és újra meg kell adni őket.",
+    "headless_state_waiting": "A(z) {version} verzió települ, amint nincs nyitott munkamenet vagy feladat.",
+    "headless_state_updating": "Frissítés a(z) {version} verzióra.",
+    "headless_state_rolled_back": "A(z) {version} verzióra frissítés visszavonva. Újra az előző verzió fut.",
+    "headless_state_failed": "A(z) {version} verzióra frissítés sikertelen. Újra az előző verzió fut.",
+    "headless_state_failed_plain": "A frissítés sikertelen.",
+    "headless_state_cannot_update": "Ez az eszköz nem tudja magát frissíteni.",
+    "headless_state_reason": "Az eszköz jelentése: {reason}"
   },
   "device_response": {
     "allow": "Új munkamenetek engedélyezése",
