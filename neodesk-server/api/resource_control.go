@@ -384,8 +384,10 @@ type deviceReport struct {
 }
 
 // currentReports gives the device's reports on the kinds of rules it
-// follows now, those it sent for the rules of updated; a report on older
-// rules says nothing about these, as in the compliance summary.
+// follows now, those it sent for the rules of updated, plus any current
+// non-compliant report for an absent kind (e.g. a failed rule removal);
+// a report on older rules says nothing about these, as in the compliance
+// summary.
 func (s *Server) currentReports(deviceID string, rules map[string]json.RawMessage, updated string) (map[string]deviceReport, error) {
 	list, err := s.db.ResourcePolicies(db.ResourceScopeReport, deviceID)
 	if err != nil {
@@ -394,7 +396,10 @@ func (s *Server) currentReports(deviceID string, rules map[string]json.RawMessag
 	out := map[string]deviceReport{}
 	for _, row := range list {
 		var rep resourceReport
-		if _, ok := rules[row.Kind]; !ok || json.Unmarshal([]byte(row.Settings), &rep) != nil {
+		if json.Unmarshal([]byte(row.Settings), &rep) != nil {
+			continue
+		}
+		if _, ok := rules[row.Kind]; !ok && rep.State == "compliant" {
 			continue
 		}
 		if samePolicyVersion(rep.PolicyUpdatedAt, updated) {
@@ -819,10 +824,17 @@ func (s *Server) handleResourceCompliance(w http.ResponseWriter, r *http.Request
 		states := map[string]string{}
 		for _, kind := range resourceKinds {
 			on, ok := own[p.ID][kind]
+			hasRule := ok
 			if !ok {
-				on = defaults[kind]
+				on, hasRule = defaults[kind]
 			}
 			if !on {
+				if !hasRule {
+					if rep, hasRep := reports[p.ID][kind]; hasRep && rep.State != "compliant" && samePolicyVersion(rep.PolicyUpdatedAt, updated) {
+						states[kind] = rep.State
+						broken = true
+					}
+				}
 				continue
 			}
 			categories[kind].Enforced++
@@ -837,7 +849,7 @@ func (s *Server) handleResourceCompliance(w http.ResponseWriter, r *http.Request
 				broken = true
 			}
 		}
-		if !limited {
+		if !limited && !broken {
 			continue
 		}
 		withPolicy++
