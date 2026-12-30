@@ -112,7 +112,7 @@ func (m *memTickets) AddComment(ctx context.Context, req ticketsync.NewLocalComm
 	return id, nil
 }
 
-func (m *memTickets) Attach(_ context.Context, ticketID, commentID int64, by string, d ticketsync.AttachmentData, _ string) (int64, error) {
+func (m *memTickets) Attach(ctx context.Context, ticketID, commentID int64, by string, d ticketsync.AttachmentData, _ string, linked func(ctx context.Context, id int64) error) (int64, error) {
 	m.mu.Lock()
 	id := m.nextAtt
 	m.nextAtt++
@@ -123,7 +123,7 @@ func (m *memTickets) Attach(_ context.Context, ticketID, commentID int64, by str
 		Data: append([]byte(nil), d.Data...),
 	}
 	m.mu.Unlock()
-	return id, nil
+	return id, linked(ctx, id)
 }
 
 func (m *memTickets) ReadAttachment(_ context.Context, id int64) (*ticketsync.LocalAttachment, error) {
