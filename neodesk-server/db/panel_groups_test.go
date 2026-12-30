@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -102,6 +103,72 @@ func TestSetDeviceManualGroup(t *testing.T) {
 		}
 		if got, want := members(), "OTHER |  | OTHER | DEV"; got != want {
 			t.Errorf("members after taking the device out: %q, want %q", got, want)
+		}
+	})
+}
+
+// TestSetDeviceManualGroupConcurrentKeepsOneGroup: two callers moving the
+// same device to different manual groups at once must leave it in only one
+// of them. Without a per-device lock on PostgreSQL, READ COMMITTED lets
+// both deletes miss the other transaction's insert and leaves the device in
+// both groups.
+func TestSetDeviceManualGroupConcurrentKeepsOneGroup(t *testing.T) {
+	panelGroupStores(t, func(t *testing.T, database Database) {
+		store := database.(PanelGroupStore)
+		suffix := strings.ReplaceAll(t.Name(), "/", "-")
+		device := "CONC-DEV-" + suffix
+		var guids []string
+		for i := 0; i < 20; i++ {
+			g := &DeviceGroup{Name: "CONC " + suffix + " " + string(rune('A'+i)), SourceType: "manual"}
+			if err := database.CreateDeviceGroup(g); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				_ = store.SetDeviceGroupPeers(g.GUID, nil)
+				_ = database.DeleteDeviceGroup(g.GUID)
+			})
+			guids = append(guids, g.GUID)
+		}
+		g1, g2 := guids[0], guids[1]
+
+		for round := 0; round < 20; round++ {
+			if err := store.SetDeviceManualGroup(device, guids, ""); err != nil {
+				t.Fatal(err)
+			}
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			errs := make([]error, 2)
+			for i, chosen := range []string{g1, g2} {
+				wg.Add(1)
+				go func(idx int, target string) {
+					defer wg.Done()
+					<-start
+					errs[idx] = store.SetDeviceManualGroup(device, guids, target)
+				}(i, chosen)
+			}
+			close(start)
+			wg.Wait()
+			for i, err := range errs {
+				if err != nil {
+					t.Fatalf("round %d caller %d: %v", round, i, err)
+				}
+			}
+			var memberOf []string
+			for _, guid := range []string{g1, g2} {
+				peers, err := store.ListDeviceGroupPeerIDs(guid)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, p := range peers {
+					if p == device {
+						memberOf = append(memberOf, guid)
+						break
+					}
+				}
+			}
+			if len(memberOf) != 1 {
+				t.Fatalf("round %d: device belongs to %d manual groups (%v), want 1", round, len(memberOf), memberOf)
+			}
 		}
 	})
 }
