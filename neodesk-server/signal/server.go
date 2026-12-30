@@ -1260,7 +1260,7 @@ func (s *Server) heartbeatCleaner() {
 // markOffline records peers whose registration expired as offline, ends
 // their connection sessions and announces it.
 func (s *Server) markOffline(expired []string) {
-	if len(expired) == 0 {
+	if len(expired) == 0 || s.db == nil {
 		return
 	}
 	if err := s.db.BatchUpdatePeerStatus(expired, "OFFLINE", "signal"); err != nil {
@@ -1271,11 +1271,13 @@ func (s *Server) markOffline(expired []string) {
 	if _, err := s.db.EndPeerConnectionSessionsOfHosts(expired); err != nil {
 		log.Printf("[signal] Failed to end the connection sessions of %d offline peers: %v", len(expired), err)
 	}
-	for _, id := range expired {
-		s.eventBus.Publish(events.Event{
-			Type: events.EventPeerOffline,
-			Data: map[string]string{"id": id},
-		})
+	if s.eventBus != nil {
+		for _, id := range expired {
+			s.eventBus.Publish(events.Event{
+				Type: events.EventPeerOffline,
+				Data: map[string]string{"id": id},
+			})
+		}
 	}
 	log.Printf("[signal] Cleaned %d expired peers (→ OFFLINE)", len(expired))
 }

@@ -4507,6 +4507,11 @@ func (s *Server) refuseKey(id, addr string) {
 	if err := s.db.SetConfig(keyRefusedConfigPrefix+id, ip.String()); err != nil {
 		log.Printf("[signal] Failed to note the refused key of %s: %v", id, err)
 	}
+	// Show it offline at once. Later heartbeats no longer refresh its online
+	// state (handleRegisterPeer stops at KeyRefused), but the row still reads
+	// online from before the refusal, so an administrator would see a
+	// reinstalled computer as reachable while every session fails (#1420).
+	s.markOffline([]string{id})
 }
 
 // acceptKey forgets a refused key of id once a RegisterPk with the stored
