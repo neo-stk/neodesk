@@ -46,6 +46,7 @@ vi.mock('../../../src/lib/api/recordings.ts', async (orig) => ({
 const words = await import('../../../src/lib/recordings/words.ts');
 const provider = await import('../../../src/lib/remote/recording/provider.ts');
 const tap = await import('../../../src/lib/remote/recording/tap.ts');
+const { recordedConnect } = await import('../../../src/lib/remote/recording/connect.ts');
 
 afterEach(() => {
 	rule = { must_record: false, may_record: true, mode: 'on_request' };
@@ -152,6 +153,16 @@ describe('the rule before a session opens', () => {
 		provider.forgetRules();
 		ruleError = new ApiError('not found', 404);
 		await expect(tap.requireRecording(session)).resolves.toBeUndefined();
+	});
+
+	test('a terminal whose rule the account may not read never connects', async () => {
+		ruleError = new ApiError('You are not allowed to do this.', 403);
+		const inner = vi.fn();
+		const status = vi.fn();
+		const connect = recordedConnect(inner, () => session);
+		await connect({ status } as unknown as Parameters<typeof connect>[0]);
+		expect(inner).not.toHaveBeenCalled();
+		expect(status).toHaveBeenCalledExactlyOnceWith('error', 'You are not allowed to do this.');
 	});
 
 	test('a rule the account may not read refuses the session and says why', async () => {

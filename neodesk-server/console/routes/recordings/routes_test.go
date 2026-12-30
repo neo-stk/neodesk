@@ -303,10 +303,17 @@ func TestEveryPermissionThatOpensASessionReadsTheRule(t *testing.T) {
 // TestShellAccountRecordsItsTerminals: an account with only Open a shell on
 // devices gets the rule, starts the recording of a terminal, uploads it and
 // ends it. It reads no recording, and without the permission there is no rule.
+// A role without See devices opens a terminal by its address, so the same goes
+// for it.
 func TestShellAccountRecordsItsTerminals(t *testing.T) {
+	t.Run("with See devices", func(t *testing.T) { shellAccountRecords(t, true) })
+	t.Run("without See devices", func(t *testing.T) { shellAccountRecords(t, false) })
+}
+
+func shellAccountRecords(t *testing.T, view bool) {
 	only := map[string]bool{}
 	for _, p := range auth.AllPermissions {
-		only[p] = p == "device.view" || p == "device.shell"
+		only[p] = p == "device.shell" || view && p == "device.view"
 	}
 	w := newWorld(t, routetest.Overrides{"operator": only})
 	if got := w.As("super_admin").Do("PUT", "/api/recordings/rules", `{"scope":"org","scope_id":"acme","mode":"always","retention_days":30}`); got.Status != 200 {
