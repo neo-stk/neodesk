@@ -9,11 +9,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
@@ -142,7 +144,7 @@ func audit(w *routetest.World, action string) []string {
 // pieces arrive in order, a piece out of order gets the size to go on
 // from, the end finishes it, and the console plays it back with ranges.
 func TestBrowserRecordingUploadsInPieces(t *testing.T) {
-	w := newWorld(t, nil)
+	w := newWorld(t, routetest.Overrides{"operator": {"device.shell": true}})
 	op := w.As("operator")
 	rec := startRecording(t, op, "PC1", "terminal")
 	if rec.State != "recording" || rec.Username != "e2e_operator" || !rec.Encrypted || rec.Kind != "terminal" {
@@ -230,6 +232,109 @@ func TestPermissionsOfTheConsole(t *testing.T) {
 	}
 	if len(audit(w, "recording_downloaded")) != 1 || len(audit(w, "recording_deleted")) != 1 {
 		t.Fatalf("audit: %v", w.AuditRows())
+	}
+}
+
+// opens is what each permission opens in the browser, as the kinds of its
+// recordings. The gates are requireRemoteAccess (routes/remote), the browser
+// bridge (wsrelay), the sockets of remoterelay, cdapproxy and meshcentral, and
+// the shell of Headless (routes/onboard).
+var opens = map[string][]string{
+	"device.connect":        {"screen", "mesh"},
+	"remote_target.connect": {"rdp", "vnc"},
+	"device.shell":          {"terminal"},
+	"agent.terminal":        {"terminal"},
+	"cdap.terminal":         {"terminal"},
+	"mesh.terminal":         {"terminal"},
+}
+
+// opensNothing are the permissions that open no session the browser records.
+// cdap.command, cdap.files, mesh.files and agent.files send commands and files.
+const opensNothing = `
+	device.view guest.create device.edit device.delete device.ban device.change_id device.connection_mode
+	device.signin_use device.signin_manage device.password_set device.password_use device.password_view
+	device.fields_edit device.fields_restricted device.security_view device.respond device.isolate
+	remote_target.view remote_target.edit remote_target.delete remote_target.test
+	user.view user.create user.edit user.delete user.security user.impersonate user.personal_data
+	server.config server.keys server.attestation
+	org.create org.edit org.delete org.manage_users org.manage_devices
+	audit.view audit.verify metrics.view blocklist.edit
+	cdap.view cdap.command cdap.files mesh.files mesh.power agent.files
+	enrollment.manage enrollment.approve
+	chat.support chat.team chat.assign chat.canned_manage chat.teams_manage
+	branding.edit billing.view billing.manage billing.reports billing.export
+	recording.view recording.download recording.delete recording.manage recording.hold
+	wazuh.manage`
+
+// TestEveryPermissionThatOpensASessionReadsTheRule: an account with only one
+// permission reads the rule of a device when that permission opens a session,
+// and records the kinds it opens and no other. A new permission has to be
+// named above.
+func TestEveryPermissionThatOpensASessionReadsTheRule(t *testing.T) {
+	nothing := strings.Fields(opensNothing)
+	for _, p := range auth.AllPermissions {
+		if _, ok := opens[p]; ok == slices.Contains(nothing, p) {
+			t.Errorf("%s: name it either in opens, with the kinds of its sessions, or in opensNothing", p)
+		}
+	}
+	for p, kinds := range opens {
+		t.Run(p, func(t *testing.T) {
+			only := map[string]bool{}
+			for _, other := range auth.AllPermissions {
+				only[other] = other == p
+			}
+			account := newWorld(t, routetest.Overrides{"operator": only}).As("operator")
+			if got := account.Do("GET", "/api/recordings/rule?device_id=PC1", ""); got.Status != 200 {
+				t.Errorf("the rule: %d %s", got.Status, got.Body)
+			}
+			for _, kind := range []string{"screen", "rdp", "vnc", "mesh", "terminal"} {
+				want := 403
+				if slices.Contains(kinds, kind) {
+					want = 200
+				}
+				if got := account.Do("POST", "/api/recordings", `{"device_id":"PC1","kind":"`+kind+`"}`); got.Status != want {
+					t.Errorf("a recording of kind %s: %d, want %d: %s", kind, got.Status, want, got.Body)
+				}
+			}
+		})
+	}
+}
+
+// TestShellAccountRecordsItsTerminals: an account with only Open a shell on
+// devices gets the rule, starts the recording of a terminal, uploads it and
+// ends it. It reads no recording, and without the permission there is no rule.
+func TestShellAccountRecordsItsTerminals(t *testing.T) {
+	only := map[string]bool{}
+	for _, p := range auth.AllPermissions {
+		only[p] = p == "device.view" || p == "device.shell"
+	}
+	w := newWorld(t, routetest.Overrides{"operator": only})
+	if got := w.As("super_admin").Do("PUT", "/api/recordings/rules", `{"scope":"org","scope_id":"acme","mode":"always","retention_days":30}`); got.Status != 200 {
+		t.Fatalf("rule: %d %s", got.Status, got.Body)
+	}
+	shell := w.As("operator")
+	if got := shell.Do("GET", "/api/recordings/rule?device_id=PC1", ""); got.Status != 200 || !strings.Contains(got.Body, `"must_record":true`) {
+		t.Fatalf("the rule of a device: %d %s", got.Status, got.Body)
+	}
+	rec := startRecording(t, shell, "PC1", "terminal")
+	const cast = `{"version":2,"width":80,"height":24}` + "\n"
+	if got := upload(shell, rec.ID, 0, cast, 10); got.Status != 200 {
+		t.Errorf("a piece of its recording: %d %s", got.Status, got.Body)
+	}
+	if got := shell.Do("POST", "/api/recordings/"+rec.ID+"/end", `{"duration_ms":10}`); got.Status != 200 {
+		t.Errorf("the end of its recording: %d %s", got.Status, got.Body)
+	}
+	if got := w.As("super_admin").Do("GET", "/api/recordings/"+rec.ID+"/media", ""); got.Status != 200 || got.Body != cast {
+		t.Errorf("the recording: %d %q", got.Status, got.Body)
+	}
+	for _, path := range []string{"/api/recordings", "/api/recordings/rules", "/api/recordings/" + rec.ID, "/api/recordings/" + rec.ID + "/media"} {
+		if got := shell.Do("GET", path, ""); got.Status != 403 {
+			t.Errorf("GET %s: %d", path, got.Status)
+		}
+	}
+	only["device.shell"] = false
+	if got := newWorld(t, routetest.Overrides{"operator": only}).As("operator").Do("GET", "/api/recordings/rule?device_id=PC1", ""); got.Status != 403 {
+		t.Errorf("without Open a shell on devices: %d", got.Status)
 	}
 }
 

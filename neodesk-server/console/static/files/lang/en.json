@@ -8006,7 +8006,7 @@
         "rule_saved": "The rule is saved. It applies to sessions that start from now on.",
         "rule_scope": "For",
         "rules_default": "Without a rule: {mode}, kept {days} days.",
-        "rules_desc": "On request: the person who connects may record. Always: every session is recorded, and a session does not start when its recording cannot.",
+        "rules_desc": "On request: the person who connects may record. Always: sessions in the browser and screen sessions from the app are recorded, and a session does not start when its recording cannot.",
         "rules_effect": "Applies to sessions that start from now on.",
         "rules_list": "Rules",
         "rules_title": "Who is recorded",

@@ -8012,7 +8012,7 @@
     "rule_saved": "A szabály mentve. A mostantól induló munkamenetekre vonatkozik.",
     "rule_scope": "Kire",
     "rules_default": "Szabály nélkül: {mode}, {days} napig megőrizve.",
-    "rules_desc": "Kérésre: aki csatlakozik, rögzíthet. Mindig: minden munkamenet rögzítésre kerül, és egy munkamenet nem indul el, ha a rögzítése nem tud elindulni.",
+    "rules_desc": "Kérésre: aki csatlakozik, rögzíthet. Mindig: a böngészőben futó munkamenetek és az alkalmazásból indított képernyő-munkamenetek rögzítésre kerülnek, és egy munkamenet nem indul el, ha a rögzítése nem tud elindulni.",
     "rules_effect": "A mostantól induló munkamenetekre vonatkozik.",
     "rules_list": "Szabályok",
     "rules_title": "Kit rögzítünk",

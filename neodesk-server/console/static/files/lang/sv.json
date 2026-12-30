@@ -8012,7 +8012,7 @@
     "rule_saved": "Regeln är sparad. Den gäller sessioner som startar från och med nu.",
     "rule_scope": "För",
     "rules_default": "Utan regel: {mode}, sparas i {days} dagar.",
-    "rules_desc": "På begäran: den som ansluter får spela in. Alltid: varje session spelas in, och en session startar inte om inspelningen inte kan starta.",
+    "rules_desc": "På begäran: den som ansluter får spela in. Alltid: sessioner i webbläsaren och skärmsessioner från appen spelas in, och en session startar inte om inspelningen inte kan starta.",
     "rules_effect": "Gäller sessioner som startar från och med nu.",
     "rules_list": "Regler",
     "rules_title": "Vem som spelas in",

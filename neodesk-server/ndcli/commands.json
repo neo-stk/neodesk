@@ -7168,7 +7168,7 @@
      "required": true
     }
    ],
-   "permission": "device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal"
+   "permission": "device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell"
   },
   {
    "name": "recordings rules",

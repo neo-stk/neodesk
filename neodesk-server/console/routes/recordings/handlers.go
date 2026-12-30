@@ -97,6 +97,7 @@ type startBody struct {
 //
 //	no device_id                      400 recording_device_missing
 //	a kind or format it doesn't know  400 recording_bad_kind
+//	a kind the account can't open     403
 //	recording off for the device      409 recording_off
 //	storage full                      507 recording_storage_full
 //	storage can't be written          503 recording_storage_unreachable
@@ -111,6 +112,13 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "recordings.err_bad_kind", nil), "recording_bad_kind")
 		return
 	}
+	h.d.RequireAnyPermission(permissionsOf(body.Kind)...)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.begin(w, r, body, format)
+	})).ServeHTTP(w, r)
+}
+
+// begin is start for an account that may open sessions of the kind.
+func (h *handlers) begin(w http.ResponseWriter, r *http.Request, body startBody, format string) {
 	t, ok := h.reach(w, r, body.DeviceID)
 	if !ok {
 		return

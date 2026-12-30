@@ -8012,7 +8012,7 @@
     "rule_saved": "Reglen er gemt. Den gælder for sessioner, der starter fra nu.",
     "rule_scope": "For",
     "rules_default": "Uden regel: {mode}, gemmes {days} dage.",
-    "rules_desc": "Efter ønske: den, der forbinder, må optage. Altid: hver session optages, og en session starter ikke, hvis optagelsen ikke kan starte.",
+    "rules_desc": "Efter ønske: den, der forbinder, må optage. Altid: sessioner i browseren og skærmsessioner fra appen optages, og en session starter ikke, hvis optagelsen ikke kan starte.",
     "rules_effect": "Gælder for sessioner, der starter fra nu.",
     "rules_list": "Regler",
     "rules_title": "Hvem der optages",

@@ -41,9 +41,37 @@ const (
 	PermManage = auth.PermRecordingManage
 )
 
-// connectPermissions are the permissions of the sessions the browser
-// records: remote control, remote targets, and the terminals.
-var connectPermissions = []string{"device.connect", "remote_target.connect", "agent.terminal", "cdap.terminal", "mesh.terminal"}
+// sessionPermission is a permission that opens sessions the browser records,
+// with the kinds of recordings those sessions make.
+type sessionPermission struct {
+	name  string
+	kinds []string
+}
+
+// sessionPermissions are all of them. An account needs one of them to read the
+// rule of a device, and the one of its session's kind to start a recording. A
+// permission that opens a session and is missing here leaves its sessions
+// without a rule, and the viewer doesn't start them.
+var sessionPermissions = []sessionPermission{
+	{auth.PermDeviceConnect, []string{recordings.KindScreen, recordings.KindMesh}},
+	{auth.PermRemoteTargetConnect, []string{recordings.KindRDP, recordings.KindVNC}},
+	{auth.PermAgentTerminal, []string{recordings.KindTerminal}},
+	{auth.PermCDAPTerminal, []string{recordings.KindTerminal}},
+	{auth.PermMeshTerminal, []string{recordings.KindTerminal}},
+	{auth.PermDeviceShell, []string{recordings.KindTerminal}},
+}
+
+// permissionsOf are the permissions that open sessions of a kind, of every
+// kind for "".
+func permissionsOf(kind string) []string {
+	var out []string
+	for _, p := range sessionPermissions {
+		if kind == "" || slices.Contains(p.kinds, kind) {
+			out = append(out, p.name)
+		}
+	}
+	return out
+}
 
 type handlers struct {
 	d   *kit.Deps
@@ -68,7 +96,7 @@ func Register(d *kit.Deps) {
 	}
 	h := &handlers{d: d, rec: d.Recordings, log: d.Log.Child("RECORDINGS"), now: time.Now, watched: map[string]time.Time{}, unsealed: map[string]time.Time{}}
 	r := d.Router
-	connect := d.RequireAnyPermission(connectPermissions...)
+	connect := d.RequireAnyPermission(permissionsOf("")...)
 
 	// The browser viewer
 	r.Get("/api/recordings/rule", h.rule, d.RequireAuth, connect)

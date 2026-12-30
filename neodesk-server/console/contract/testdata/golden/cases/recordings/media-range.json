@@ -99,9 +99,9 @@
    "headers": {
     "accept-ranges": "bytes",
     "cache-control": "private, no-store",
-    "content-range": "bytes 0-9/37",
+    "content-range": "bytes 0-9/34",
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
-    "content-type": "application/x-asciicast",
+    "content-type": "video/webm",
     "cross-origin-resource-policy": "same-origin",
     "last-modified": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
@@ -126,9 +126,9 @@
    ],
    "body": {
     "kind": "bytes",
-    "type": "application/x-asciicast",
+    "type": "video/webm",
     "length": 10,
-    "sha256": "e086ec3d32fa3916d92566d6d12a6e31097cad0075c0fd42df486dbb7e35488e"
+    "sha256": "a34ccb3233513189f8ee0abf05a3032982138c2de40e80102b13c5229303b828"
    }
   }
  ]

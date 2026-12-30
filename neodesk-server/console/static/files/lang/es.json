@@ -8006,7 +8006,7 @@
     "rule_saved": "La regla se guardó. Se aplica a las sesiones que empiecen a partir de ahora.",
     "rule_scope": "Para",
     "rules_default": "Sin regla: {mode}, se conserva {days} días.",
-    "rules_desc": "A petición: quien se conecta puede grabar. Siempre: se graban todas las sesiones, y una sesión no empieza si su grabación no puede empezar.",
+    "rules_desc": "A petición: quien se conecta puede grabar. Siempre: se graban las sesiones en el navegador y las sesiones de pantalla desde la aplicación, y una sesión no empieza si su grabación no puede empezar.",
     "rules_effect": "Se aplica a las sesiones que empiecen a partir de ahora.",
     "rules_list": "Reglas",
     "rules_title": "Quién se graba",

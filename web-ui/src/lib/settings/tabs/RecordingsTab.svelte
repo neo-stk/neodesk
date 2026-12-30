@@ -334,7 +334,7 @@
 				title={tf('recordings.rules_title', 'Who is recorded')}
 				description={tf(
 					'recordings.rules_desc',
-					'On request: the person who connects may record. Always: every session is recorded, and a session does not start when its recording cannot.'
+					'On request: the person who connects may record. Always: sessions in the browser and screen sessions from the app are recorded, and a session does not start when its recording cannot.'
 				)}
 				consequence={tf('recordings.rules_effect', 'Applies to sessions that start from now on.')}
 			>

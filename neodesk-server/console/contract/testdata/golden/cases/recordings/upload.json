@@ -3,7 +3,7 @@
  "request": {
   "method": "PUT",
   "path": "/api/recordings/{rec}/upload/0",
-  "body": "{\"version\":2,\"width\":80,\"height\":24}\n",
+  "body": "a piece of a recording, 34 bytes\r\n",
   "notes": [
    "raw body, content type \"application/octet-stream\"",
    "header X-Recording-Ms: 0"
@@ -75,7 +75,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal",
+     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell",
      "success": false
     }
    }
@@ -113,7 +113,7 @@
     "json": {
      "data": {
       "duration_ms": 0,
-      "size_bytes": 37
+      "size_bytes": 34
      },
      "success": true
     }

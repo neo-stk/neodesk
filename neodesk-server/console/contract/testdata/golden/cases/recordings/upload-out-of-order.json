@@ -74,7 +74,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal",
+     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell",
      "success": false
     }
    }
@@ -112,7 +112,7 @@
     "json": {
      "code": "recording_piece_order",
      "error": "A part of the recording got lost on the way. The viewer sends it again.",
-     "size_bytes": 37,
+     "size_bytes": 34,
      "success": false
     }
    }

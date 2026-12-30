@@ -8045,7 +8045,7 @@
     "rule_saved": "Pravidlo je uloženo. Platí pro relace, které začnou od teď.",
     "rule_scope": "Pro",
     "rules_default": "Bez pravidla: {mode}, uchováno {days} dní.",
-    "rules_desc": "Na vyžádání: kdo se připojí, smí nahrávat. Vždy: každá relace se nahrává a relace nezačne, pokud její nahrávání nemůže začít.",
+    "rules_desc": "Na vyžádání: kdo se připojí, smí nahrávat. Vždy: relace v prohlížeči a relace obrazovky z aplikace se nahrávají a relace nezačne, pokud její nahrávání nemůže začít.",
     "rules_effect": "Platí pro relace, které začnou od teď.",
     "rules_list": "Pravidla",
     "rules_title": "Kdo se nahrává",

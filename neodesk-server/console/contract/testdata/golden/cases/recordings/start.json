@@ -5,7 +5,7 @@
   "path": "/api/recordings",
   "body": {
    "device_id": "900100001",
-   "kind": "terminal"
+   "kind": "screen"
   }
  },
  "recordings": 2,
@@ -114,7 +114,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal",
+     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell",
      "success": false
     }
    }
@@ -181,7 +181,7 @@
        "encrypted": true,
        "end_reason": "",
        "ended_at": null,
-       "format": "cast",
+       "format": "webm",
        "guest_link": "",
        "held": false,
        "held_at": null,
@@ -189,7 +189,7 @@
        "hold_by_id": null,
        "hold_reason": "",
        "id": "<volatile>",
-       "kind": "terminal",
+       "kind": "screen",
        "last_data_at": "<volatile>",
        "mime": "",
        "mode": "on_request",
@@ -271,7 +271,7 @@
        "encrypted": true,
        "end_reason": "",
        "ended_at": null,
-       "format": "cast",
+       "format": "webm",
        "guest_link": "",
        "held": false,
        "held_at": null,
@@ -279,7 +279,7 @@
        "hold_by_id": null,
        "hold_reason": "",
        "id": "<volatile>",
-       "kind": "terminal",
+       "kind": "screen",
        "last_data_at": "<volatile>",
        "mime": "",
        "mode": "on_request",
@@ -361,7 +361,7 @@
        "encrypted": true,
        "end_reason": "",
        "ended_at": null,
-       "format": "cast",
+       "format": "webm",
        "guest_link": "",
        "held": false,
        "held_at": null,
@@ -369,7 +369,7 @@
        "hold_by_id": null,
        "hold_reason": "",
        "id": "<volatile>",
-       "kind": "terminal",
+       "kind": "screen",
        "last_data_at": "<volatile>",
        "mime": "",
        "mode": "on_request",
@@ -451,7 +451,7 @@
        "encrypted": true,
        "end_reason": "",
        "ended_at": null,
-       "format": "cast",
+       "format": "webm",
        "guest_link": "",
        "held": false,
        "held_at": null,
@@ -459,7 +459,7 @@
        "hold_by_id": null,
        "hold_reason": "",
        "id": "<volatile>",
-       "kind": "terminal",
+       "kind": "screen",
        "last_data_at": "<volatile>",
        "mime": "",
        "mode": "on_request",

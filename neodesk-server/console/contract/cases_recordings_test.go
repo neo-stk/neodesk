@@ -9,7 +9,7 @@ import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
 // (CONTRACT_RECORD_NEW).
 //
 // In each role's turn the role asks the rule of 900100001, starts a
-// terminal recording of it, uploads one piece, ends it, and reads,
+// screen recording of it, uploads one piece, ends it, and reads,
 // plays, downloads and deletes it as far as its permissions go; admin
 // deletes what is left. The rules and the storage are read and set back
 // to what they were. The NeoDesk app's side runs signed out with the
@@ -31,14 +31,14 @@ func init() {
 		contract.Case{Name: "rule-unknown-device", Path: "/api/recordings/rule", Query: map[string][]string{"device_id": {"contract-no-such-device"}}},
 		contract.Case{
 			Name: "start", Method: "POST", Path: "/api/recordings",
-			Body:     map[string]any{"device_id": "900100001", "kind": "terminal"},
+			Body:     map[string]any{"device_id": "900100001", "kind": "screen"},
 			Capture:  map[string]string{"rec": "data.recording.id"},
 			Volatile: recording,
 		},
 		contract.Case{Name: "start-bad-kind", Method: "POST", Path: "/api/recordings", Body: map[string]any{"device_id": "900100001", "kind": "film"}},
 		contract.Case{
 			Name: "upload", Method: "PUT", Path: "/api/recordings/{rec}/upload/0",
-			RawBody: "{\"version\":2,\"width\":80,\"height\":24}\n", ContentType: "application/octet-stream",
+			RawBody: "a piece of a recording, 34 bytes\r\n", ContentType: "application/octet-stream",
 			Headers: map[string]string{"X-Recording-Ms": "0"},
 		},
 		contract.Case{
@@ -145,7 +145,7 @@ func init() {
 		},
 		contract.Case{
 			Name: "guest-other-recording", Method: "POST", Path: "/api/recordings", As: "admin", Roles: signedOut,
-			Body: map[string]any{"device_id": "900100001", "kind": "terminal"}, Capture: map[string]string{"arec": "data.recording.id"}, Volatile: recording,
+			Body: map[string]any{"device_id": "900100001", "kind": "screen"}, Capture: map[string]string{"arec": "data.recording.id"}, Volatile: recording,
 		},
 		contract.Case{
 			Name: "guest-upload-to-another-recording", Method: "PUT", Path: "/api/recordings/{arec}/upload/0", Roles: signedOut,

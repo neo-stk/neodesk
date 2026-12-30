@@ -8084,7 +8084,7 @@
     "rule_saved": "Reguła zapisana. Dotyczy sesji rozpoczynanych od teraz.",
     "rule_scope": "Dla",
     "rules_default": "Bez reguły: {mode}, przechowywane {days} dni.",
-    "rules_desc": "Na żądanie: osoba, która się łączy, może nagrywać. Zawsze: każda sesja jest nagrywana, a sesja się nie rozpoczyna, jeśli nagrywanie nie może się rozpocząć.",
+    "rules_desc": "Na żądanie: osoba, która się łączy, może nagrywać. Zawsze: sesje w przeglądarce i sesje ekranu z aplikacji są nagrywane, a sesja się nie rozpoczyna, jeśli nagrywanie nie może się rozpocząć.",
     "rules_effect": "Dotyczy sesji rozpoczynanych od teraz.",
     "rules_list": "Reguły",
     "rules_title": "Kto jest nagrywany",
