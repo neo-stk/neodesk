@@ -8,6 +8,7 @@ The server signs these answers to a computer with its server key (Ed25519), so w
 | `GET /api/nd/device-policy` | `device-policy` |
 | `GET /api/nd/recording-rule` | `recording-rule` |
 | `GET /api/nd/attestation-challenge` | `attestation-challenge` |
+| `GET /api/nd/dlp-policies` | `dlp-policies` |
 | `POST /api/nd/unattended/caller` | `unattended-caller` |
 | `POST /api/nd/session/caller` | `session-caller` |
 | `POST /api/nd/shell/caller` | `shell-caller` |

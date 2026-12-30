@@ -70,7 +70,7 @@ func newSealedWorld(t *testing.T, sdb *store.DB) *sealedWorld {
 	made := newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler(), listener: apiSrv.ListenerHandler(),
 		configure: func(c *consoleconfig.Config) { c.APIEnabled, c.ClientAPIProxy = true, true },
 		options: func(o *Options) {
-			o.Sealed, o.SealsRuleReads = apiSrv.SealedRequests, apiSrv.SealsRuleReads
+			o.Sealed, o.SealsRuleReads, o.SignAnswer = apiSrv.SealedRequests, apiSrv.SealsRuleReads, apiSrv.SignAnswer
 			o.TakesRecordingUpload = apiSrv.TakesRecordingUpload
 			w.opts = *o
 		}})
@@ -118,7 +118,7 @@ func (w *sealedWorld) restart() {
 	w.s.Stop()
 	apiSrv, opts := w.api(), w.opts
 	opts.API, opts.APIListener = apiSrv.InternalHandler(), apiSrv.ListenerHandler()
-	opts.Sealed, opts.SealsRuleReads = apiSrv.SealedRequests, apiSrv.SealsRuleReads
+	opts.Sealed, opts.SealsRuleReads, opts.SignAnswer = apiSrv.SealedRequests, apiSrv.SealsRuleReads, apiSrv.SignAnswer
 	opts.TakesRecordingUpload = apiSrv.TakesRecordingUpload
 	s, err := New(context.Background(), opts)
 	if err != nil {
@@ -148,22 +148,30 @@ func (w *sealedWorld) get(port http.Handler, target string) *httptest.ResponseRe
 // seal is an upload in an envelope under the next number.
 func (w *sealedWorld) seal(target string, piece []byte) []byte {
 	w.t.Helper()
+	return w.sealAs("recording", "POST", target, piece)
+}
+
+// sealAs is a call in an envelope of a channel ("" is the app's) under the
+// next number.
+func (w *sealedWorld) sealAs(channel, method, target string, content []byte) []byte {
+	w.t.Helper()
+	label := strings.ReplaceAll("neodesk telemetry2 "+channel+" request", "  ", " ")
 	w.number++
 	kem, secret, err := hybrid.Encapsulate(w.server)
 	if err != nil {
 		w.t.Fatal(err)
 	}
 	server, account := sha256.Sum256(w.server), sha256.Sum256([]byte("Bearer "+w.token))
-	parts := [][]byte{[]byte(w.id), binary.LittleEndian.AppendUint64(nil, w.number), server[:], []byte("POST"), []byte(target), account[:], kem, w.response.PublicKey()}
-	key, err := secret.Key("neodesk telemetry2 recording request", parts...)
+	parts := [][]byte{[]byte(w.id), binary.LittleEndian.AppendUint64(nil, w.number), server[:], []byte(method), []byte(target), account[:], kem, w.response.PublicKey()}
+	key, err := secret.Key(label, parts...)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	box := secretbox.Seal(nil, piece, new([24]byte), &key)
+	box := secretbox.Seal(nil, content, new([24]byte), &key)
 	body, err := json.Marshal(map[string]any{"neodesk_envelope": map[string]any{
-		"version": 2, "device_id": w.id, "sequence": w.number, "channel": "recording", "server_key_id": hex.EncodeToString(server[:]),
+		"version": 2, "device_id": w.id, "sequence": w.number, "channel": channel, "server_key_id": hex.EncodeToString(server[:]),
 		"kem_ciphertext": kem, "response_key": w.response.PublicKey(), "ciphertext": box,
-		"signature": ed25519.Sign(w.key, hybrid.Frame("neodesk telemetry2 recording request signed", append(parts, box)...)),
+		"signature": ed25519.Sign(w.key, hybrid.Frame(label+" signed", append(parts, box)...)),
 	}})
 	if err != nil {
 		w.t.Fatal(err)

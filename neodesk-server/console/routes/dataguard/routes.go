@@ -47,7 +47,7 @@ func Register(d *kit.Deps) {
 	r.Delete("/policies/{id}", h.remove, d.RequireAuth, d.RequirePermission("server.config"))
 	r.Get("/events", h.events, d.RequireAuth, d.RequirePermission("audit.view"))
 	r.Get("/stats", h.stats, d.RequireAuth, d.RequirePermission("audit.view"))
-	r.Get("/dlp-policies", h.activePolicies, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
+	r.Get("/dlp-policies", h.activePolicies, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("dlp-policies"))
 	r.Post("/dlp-events", h.report, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 }
 

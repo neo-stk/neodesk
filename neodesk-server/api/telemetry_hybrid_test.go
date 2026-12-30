@@ -444,4 +444,7 @@ func TestServiceChannelOnlyRuleReads(t *testing.T) {
 	if code := send(2, "GET", "/api/peers"); ran || code != http.StatusUnauthorized {
 		t.Errorf("a service-channel call to another path ran: ran=%v code=%d", ran, code)
 	}
+	if code := send(3, "GET", "/api/nd/dlp-events"); ran || code != http.StatusUnauthorized {
+		t.Errorf("a service-channel read of the events ran: ran=%v code=%d", ran, code)
+	}
 }
