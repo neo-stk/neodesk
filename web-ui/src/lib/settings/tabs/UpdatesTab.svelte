@@ -35,7 +35,7 @@
 		type ServerInfo,
 		type UpdateCheck
 	} from '#lib/api/settings-system.ts';
-	import { formatNumber, formatTime } from '#lib/i18n/format.ts';
+	import { formatBytes, formatNumber, formatTime } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import ApplianceOs from '#lib/settings-b/ApplianceOs.svelte';
 	import ApplianceSsh from '#lib/settings-b/ApplianceSsh.svelte';
@@ -46,6 +46,7 @@
 	import {
 		GO_SOURCES,
 		awaitRestart,
+		backupShort,
 		buildTools,
 		channelRepo,
 		channelSourceKey,
@@ -98,6 +99,8 @@
 	let changes = $state.raw<Changes | null>(null);
 	let changesFailed = $state(false);
 	let preflight = $state.raw<Preflight | null>(null);
+	let create_backup = $state(true);
+	let tryAnyway = $state(false);
 	let serverInfo = $state.raw<ServerInfo | null>(null);
 	let serverInfoFailed = $state(false);
 	let appliance = $state.raw<ApplianceView | null>(null);
@@ -109,6 +112,8 @@
 	const availableVersion = $derived(phase === 'available' ? check?.latest_version || null : null);
 	const notice = $derived(preflightNotice(preflight));
 	const blocked = $derived(installBlocked(preflight));
+	/** Only the backup may not fit: the person can leave it out or try it anyway */
+	const short = $derived(create_backup ? backupShort(preflight) : null);
 
 	const headline = $derived(
 		{
@@ -133,6 +138,7 @@
 		changes = null;
 		changesFailed = false;
 		preflight = null;
+		tryAnyway = false;
 		serverInfo = null;
 		serverInfoFailed = false;
 		try {
@@ -307,7 +313,6 @@
 	}
 
 	// ── Install ──
-	let create_backup = $state(true);
 	let confirmInstall = $state<{ warnings: string[] } | null>(null);
 	let run = $state.raw<InstallRun | null>(null);
 
@@ -325,10 +330,13 @@
 		let warnings: string[] = [];
 		try {
 			const pf = await getUpdatePreflight({ sha: remoteSha });
+			preflight = pf;
 			if (pf.ready === false && pf.issues.length) {
 				toast.error(pf.issues.join('; '));
 				return;
 			}
+			// The space went away since the check: the note under the backup says so
+			if (short && !tryAnyway) return;
 			warnings = pf.warnings;
 		} catch {
 			/* the install itself checks again */
@@ -340,13 +348,13 @@
 		confirmInstall = null;
 		if (!remoteSha) return;
 		if (dockerHelper) {
-			void installUpdate(remoteSha, create_backup)
+			void installUpdate(remoteSha, create_backup, tryAnyway)
 				.then(() => loadAppliance())
 				.catch((err) => toast.error(errorText(err, t('updates.install_failed'))));
 			return;
 		}
 		const r = new InstallRun({
-			install: installUpdate,
+			install: (sha, backup) => installUpdate(sha, backup, tryAnyway),
 			status: getInstallStatus,
 			consoleVersion: async () => (await getConsoleStatus()).cache_version ?? '',
 			sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
@@ -663,13 +671,30 @@
 										label={t('updates.create_backup')}
 										bind:checked={create_backup}
 									/>
+									{#if short}
+										<Notice
+											tone="warning"
+											message={t('updates.backup_may_not_fit', {
+												need: formatBytes(short.need),
+												free: formatBytes(short.free)
+											})}
+										/>
+										<Checkbox
+											id="update-try-anyway"
+											label={t('updates.try_anyway')}
+											bind:checked={tryAnyway}
+										/>
+									{/if}
 									<p class="field-effect is-restart">{t('settings.updates_tab.install_effect')}</p>
 									<div class="settings-inline-controls">
 										<Button
 											id="update-install-btn"
 											variant="primary"
 											icon="system_update"
-											disabled={blocked || !remoteSha || (!!run && run.state === 'running')}
+											disabled={blocked ||
+												(!!short && !tryAnyway) ||
+												!remoteSha ||
+												(!!run && run.state === 'running')}
 											onclick={() => void askInstall()}>{t('updates.install')}</Button
 										>
 									</div>

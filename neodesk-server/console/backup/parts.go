@@ -1,6 +1,9 @@
 package backup
 
-import "os"
+import (
+	"context"
+	"os"
+)
 
 // The parts of a full backup, in the order the contents panel lists them.
 const (
@@ -195,4 +198,38 @@ func (s *Service) whyLeftOut(id string, p paths) string {
 		return ReasonEmpty
 	}
 	return ReasonMissing
+}
+
+// FullBackupSize is how many bytes a full backup made now holds before it
+// is packed: the database, and the files it takes from disk (plan). A size
+// that can't be read counts as 0.
+func (s *Service) FullBackupSize(ctx context.Context) int64 {
+	var total int64
+	add := func(path string) {
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			total += info.Size()
+		}
+	}
+	p := s.paths()
+	for _, e := range s.plan(p) {
+		switch {
+		case e.path == "":
+		case e.folder:
+			if info, err := os.Stat(e.path); err == nil && info.IsDir() {
+				walkFiles(e.path, "", func(_, abs string) { add(abs) }, func(string, error) {})
+			}
+		default:
+			add(e.path)
+		}
+	}
+	if p.goDB != "" {
+		// what the last writes left beside the file belongs to the copy
+		add(p.goDB + "-wal")
+	} else {
+		var size int64
+		if err := s.o.Store.QueryRow(ctx, "SELECT pg_database_size(current_database())").Scan(&size); err == nil {
+			total += size
+		}
+	}
+	return total
 }

@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Toplam dosyalar",
     "up_to_date": "güncel",
-    "update_available": "Güncelleme mevcut"
+    "update_available": "Güncelleme mevcut",
+    "backup_may_not_fit": "Yedek sığmayabilir: en fazla {need} gerekiyor ve {free} boş. Çoğu veritabanı çok daha azına ihtiyaç duyar. Yedek sığmazsa güncelleme durur.",
+    "try_anyway": "Yine de dene"
   },
   "user_menu": {
     "label": "Hesap",

@@ -20,6 +20,7 @@ var apiNames = func() map[string]storedjson.Change {
 		"autoUpdate":            "auto_update",
 		"availableBytes":        "available_bytes",
 		"backedUp":              "backed_up",
+		"backupDisk":            "backup_disk",
 		"backupName":            "backup_name",
 		"backupPath":            "backup_path",
 		"baselineEstablished":   "baseline_established",

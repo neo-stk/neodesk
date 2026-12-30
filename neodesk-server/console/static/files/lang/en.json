@@ -11757,7 +11757,9 @@
         "toolchain_will_install": "Go toolchain will be installed or updated automatically",
         "total_files": "Total files",
         "up_to_date": "Up to date",
-        "update_available": "Update available"
+        "update_available": "Update available",
+        "backup_may_not_fit": "The backup may not fit: it needs up to {need}, and {free} are free. Most databases need much less. A backup that doesn't fit stops the update.",
+        "try_anyway": "Try it anyway"
     },
     "user_menu": {
         "label": "Account",

@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Samlede filer",
     "up_to_date": "Op til dato",
-    "update_available": "Opdatering tilgængelig"
+    "update_available": "Opdatering tilgængelig",
+    "backup_may_not_fit": "Sikkerhedskopien kan måske ikke være der: Den kræver op til {need}, og {free} er ledige. De fleste databaser kræver meget mindre. Hvis kopien ikke kan være der, stopper opdateringen.",
+    "try_anyway": "Prøv alligevel"
   },
   "user_menu": {
     "label": "Konto",

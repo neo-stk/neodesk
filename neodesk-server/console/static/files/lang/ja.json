@@ -11757,7 +11757,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "総ファイル数",
     "up_to_date": "最新の状態",
-    "update_available": "利用可能なアップデート"
+    "update_available": "利用可能なアップデート",
+    "backup_may_not_fit": "バックアップが収まらない可能性があります。最大 {need} が必要で、空きは {free} です。ほとんどのデータベースではずっと少なくて済みます。バックアップが収まらない場合、更新は中止されます。",
+    "try_anyway": "それでも試す"
   },
   "user_menu": {
     "label": "アカウント",

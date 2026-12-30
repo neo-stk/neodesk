@@ -11807,7 +11807,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Numărul total de fișiere",
     "up_to_date": "La zi",
-    "update_available": "Actualizare disponibilă"
+    "update_available": "Actualizare disponibilă",
+    "backup_may_not_fit": "Este posibil ca backupul să nu încapă: are nevoie de până la {need}, iar {free} sunt liberi. Majoritatea bazelor de date au nevoie de mult mai puțin. Dacă backupul nu încape, actualizarea se oprește.",
+    "try_anyway": "Încercați oricum"
   },
   "user_menu": {
     "label": "Cont",

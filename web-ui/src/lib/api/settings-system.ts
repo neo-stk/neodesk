@@ -316,6 +316,16 @@ export const Preflight = v.looseObject({
 	docker_helper: BoolLike,
 	issues: v.optional(v.array(v.string()), []),
 	warnings: v.optional(v.array(v.string()), []),
+	/** The free space with the backup counted too: too little is no issue */
+	backup_disk: v.optional(
+		v.nullable(
+			v.looseObject({
+				available_bytes: v.optional(v.nullable(v.number()), null),
+				minimum_free_bytes: v.optional(v.number(), 0),
+				sufficient: v.optional(v.nullable(v.boolean()), null)
+			})
+		)
+	),
 	capabilities: v.optional(
 		v.nullable(
 			v.looseObject({
@@ -384,10 +394,11 @@ export const InstallResult = v.looseObject({
 });
 export type InstallResult = v.InferOutput<typeof InstallResult>;
 
-export function installUpdate(sha: string, backup: boolean) {
+/** skipRoomCheck tries the backup also when it may not fit */
+export function installUpdate(sha: string, backup: boolean, skipRoomCheck = false) {
 	return api(wrapped(InstallResult), '/api/settings/updates/install', {
 		method: 'POST',
-		body: { remote_sha: sha, create_backup: backup }
+		body: { remote_sha: sha, create_backup: backup, ...(skipRoomCheck ? { skip_room_check: true } : {}) }
 	});
 }
 

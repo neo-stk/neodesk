@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Tổng số tập tin",
     "up_to_date": "Cập nhật",
-    "update_available": "Đã có bản cập nhật"
+    "update_available": "Đã có bản cập nhật",
+    "backup_may_not_fit": "Bản sao lưu có thể không đủ chỗ: cần tối đa {need} và còn trống {free}. Hầu hết cơ sở dữ liệu cần ít hơn nhiều. Nếu không đủ chỗ cho bản sao lưu, quá trình cập nhật sẽ dừng.",
+    "try_anyway": "Vẫn thử"
   },
   "user_menu": {
     "label": "Tài khoản",

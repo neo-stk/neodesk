@@ -11761,7 +11761,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Total des fichiers",
     "up_to_date": "À jour",
-    "update_available": "Mise à jour disponible"
+    "update_available": "Mise à jour disponible",
+    "backup_may_not_fit": "La sauvegarde risque de ne pas tenir : elle demande jusqu'à {need} et {free} sont libres. La plupart des bases de données demandent bien moins. Une sauvegarde qui ne tient pas arrête la mise à jour.",
+    "try_anyway": "Essayer quand même"
   },
   "user_menu": {
     "label": "Compte",
