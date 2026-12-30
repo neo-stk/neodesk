@@ -165,10 +165,14 @@ describe('the server key', () => {
 		});
 		expect(hint).toHaveTextContent(/Devices that connected without it since .*: 4\./);
 		expect(screen.getByRole('checkbox', { name: /Require the server key/ })).not.toBeChecked();
+		const history = screen.getByRole('checkbox', { name: /settings\.availability_history_enable/ });
+		await user.click(history);
 		await user.click(screen.getByRole('button', { name: 'Require the key' }));
 		await vi.waitFor(() => expect(server.sent('PUT', KEY)).toEqual([{ enforced: true }]));
 		await vi.waitFor(() => expect(document.getElementById('server-key-check-hint')).toBeNull());
 		expect(screen.getByRole('checkbox', { name: /Require the server key/ })).toBeChecked();
+		expect(history).toBeChecked();
+		expect(screen.getByRole('region', { name: 'Unsaved changes' })).toHaveTextContent('1 unsaved change');
 	});
 
 	test('on: no line; turning it off goes through the save bar', async () => {
