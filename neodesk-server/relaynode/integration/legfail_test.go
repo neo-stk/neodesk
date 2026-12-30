@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neodeskapp/neodesk/neodesk-server/sites"
 )
 
 // legGate stands in for the path to a node's leg listener: it forwards
@@ -95,12 +96,17 @@ func TestALegThatFailsMovesTheNextSessionToTheOtherDirection(t *testing.T) {
 	waitFor(t, "first probe round", 5*time.Second, func() bool { return s.reachOK(a.id, b.id) != "" })
 	gate.setTarget(b.legAddr)
 	s.glue.ProbeRound()
-	waitFor(t, "probe A -> B reachable through the gate", 5*time.Second, func() bool {
-		return s.reachOK(a.id, b.id) == "ok"
+	// Each direction is probed, and its result comes, at its own time
+	waitFor(t, "probes reachable in both directions", 15*time.Second, func() bool {
+		return s.reachOK(a.id, b.id) == "ok" && s.reachOK(b.id, a.id) == "ok"
 	})
-	if s.reachOK(b.id, a.id) != "ok" {
-		t.Fatalf("probe B -> A: %s, want reachable", s.reachOK(b.id, a.id))
-	}
+	ini, tgt := newDevice("INI"), newDevice("TGT")
+	s.pin(siteA, ini)
+	s.pin(siteB, tgt)
+	waitFor(t, "sessions go from node A to node B", 15*time.Second, func() bool {
+		r := s.route(ini, tgt)
+		return r.Kind == sites.Pair && !r.Reverse
+	})
 	gate.close()
 	if ln, err := net.Listen("tcp", gate.addr()); err == nil {
 		ln.Close()
@@ -109,9 +115,6 @@ func TestALegThatFailsMovesTheNextSessionToTheOtherDirection(t *testing.T) {
 
 	// The first session: node A dials node B through the closed gate and
 	// drops the initiator
-	ini, tgt := newDevice("INI"), newDevice("TGT")
-	s.pin(siteA, ini)
-	s.pin(siteB, tgt)
 	tgtUDP := s.registerTargetAt(tgt, s.signalAddr)
 	sig := s.dialInitiatorAt(ini, s.signalAddr)
 	id := uuid.NewString()
@@ -142,6 +145,10 @@ func TestALegThatFailsMovesTheNextSessionToTheOtherDirection(t *testing.T) {
 	ini2, tgt2 := newDevice("INI"), newDevice("TGT")
 	s.pin(siteA, ini2)
 	s.pin(siteB, tgt2)
+	waitFor(t, "sessions go from node B to node A", 15*time.Second, func() bool {
+		r := s.route(ini2, tgt2)
+		return r.Kind == sites.Pair && r.Reverse
+	})
 	ses := s.connect(ini2, tgt2)
 	defer ses.close()
 	if ses.initiatorRelay != a.relayAddr || ses.targetRelay != b.relayAddr {
