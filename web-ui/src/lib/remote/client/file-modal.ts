@@ -37,6 +37,7 @@ export interface FileSheetTransfer {
 	removeDir?(path: string, recursive: boolean): void;
 	removeFile?(path: string): void;
 	confirmOverwrite?(id: number, skip: boolean, applyToAll: boolean): void;
+	pendingOverwrites?(): FileSheetTransferEvent[];
 	uploadFile(file: FileSheetUpload, remotePath: string): unknown;
 	uploadFolder?(walk: LocalWalk, remoteDest: string): unknown;
 	downloadFile(remotePath: string, entry: FileSheetEntry): unknown;
@@ -173,6 +174,8 @@ export class FileTransferModal {
 	_contextMenu: HTMLDivElement | null;
 	_queuePaintTimer: ReturnType<typeof setTimeout> | null;
 	_queuePaintPending: boolean;
+	_activeOverwrite: FileSheetTransferEvent | null;
+	_overwriteQueue: FileSheetTransferEvent[];
 
 	constructor() {
 		this._el = null;
@@ -190,6 +193,8 @@ export class FileTransferModal {
 		this._contextMenu = null;
 		this._queuePaintTimer = null;
 		this._queuePaintPending = false;
+		this._activeOverwrite = null;
+		this._overwriteQueue = [];
 	}
 
 	_ensureDom(): void {
@@ -563,6 +568,7 @@ export class FileTransferModal {
 		}
 		this._ensureDom();
 		this._ensureMountedInHost();
+		const sameClient = !!session?.client && this._session?.client === session.client;
 		this._session = session || null;
 
 		// Always show the overlay first — never fail closed with a silent return.
@@ -572,6 +578,12 @@ export class FileTransferModal {
 
 		// The sheet sits beside the device's own screen, so the title needs no name
 		part(this._el, '.ft-modal-title').textContent = t('remote.file_transfer', 'File transfer');
+
+		if (!sameClient) {
+			this._activeOverwrite = null;
+			this._overwriteQueue = [];
+			this._hideOverwriteDialog();
+		}
 
 		if (!session || !session.client || !session.client.fileTransfer) {
 			this._remoteReady = false;
@@ -583,7 +595,7 @@ export class FileTransferModal {
 			return;
 		}
 
-		this._transferMeta.clear();
+		if (!sameClient) this._transferMeta.clear();
 		this._remoteReady = false;
 		this._initDropzoneLabels();
 		this._setDropzoneEnabled(false);
@@ -609,6 +621,14 @@ export class FileTransferModal {
 			ft.browseDir('');
 		}
 		this._paintTransferQueue();
+		if (typeof ft.pendingOverwrites === 'function') {
+			for (const prompt of ft.pendingOverwrites()) {
+				this._showOverwriteDialog(prompt);
+			}
+		}
+		if (this._activeOverwrite) {
+			this._renderOverwriteDialog(this._activeOverwrite);
+		}
 	}
 
 	close(): void {
@@ -1036,6 +1056,20 @@ export class FileTransferModal {
 	}
 
 	_showOverwriteDialog(data: FileSheetTransferEvent): void {
+		if (this._activeOverwrite?.id === data.id) {
+			if (this._open) this._renderOverwriteDialog(data);
+			return;
+		}
+		if (this._overwriteQueue.some((q) => q.id === data.id)) return;
+		if (this._activeOverwrite) {
+			this._overwriteQueue.push(data);
+			return;
+		}
+		this._activeOverwrite = data;
+		if (this._open) this._renderOverwriteDialog(data);
+	}
+
+	_renderOverwriteDialog(data: FileSheetTransferEvent): void {
 		const dlg = this._el?.querySelector<HTMLElement>('.ft-overwrite-dialog');
 		if (!dlg) return;
 		const msg = t(
@@ -1051,7 +1085,13 @@ export class FileTransferModal {
 			const clone = btn.cloneNode(true);
 			btn.parentNode?.replaceChild(clone, btn);
 			clone.addEventListener('click', () => {
-				this._hideOverwriteDialog();
+				this._activeOverwrite = null;
+				if (all) {
+					this._overwriteQueue = [];
+					this._hideOverwriteDialog();
+				} else {
+					this._advanceOverwriteDialog();
+				}
 				if (ft) ft.confirmOverwrite?.(id, skip, all);
 			});
 		};
@@ -1059,6 +1099,18 @@ export class FileTransferModal {
 		bind('.ft-overwrite-skip-all', true, true);
 		bind('.ft-overwrite-confirm', false, false);
 		bind('.ft-overwrite-all', false, true);
+	}
+
+	_advanceOverwriteDialog(): void {
+		const next = this._overwriteQueue.shift() ?? null;
+		this._activeOverwrite = next;
+		if (next && this._open) this._renderOverwriteDialog(next);
+		else this._hideOverwriteDialog();
+	}
+
+	_dropOverwritePrompt(id: number): void {
+		this._overwriteQueue = this._overwriteQueue.filter((q) => q.id !== id);
+		if (this._activeOverwrite?.id === id) this._advanceOverwriteDialog();
 	}
 
 	_hideOverwriteDialog(): void {
@@ -1454,6 +1506,7 @@ export class FileTransferModal {
 	}
 
 	_completeTransfer(data: FileSheetTransferEvent): void {
+		this._dropOverwritePrompt(data.id);
 		if (data.folderJobId && !data.isFolder) return;
 		const meta = this._ensureTransferMeta(data);
 		meta.phase = 'done';
@@ -1467,6 +1520,7 @@ export class FileTransferModal {
 	}
 
 	_errorTransfer(data: FileSheetTransferEvent): void {
+		this._dropOverwritePrompt(data.id);
 		if (data.folderJobId && !data.isFolder) return;
 		const meta = this._ensureTransferMeta(data);
 		let errMsg = data.error || t('remote.file_error', 'Failed');
@@ -1482,6 +1536,7 @@ export class FileTransferModal {
 	}
 
 	_removeTransfer(id: number): void {
+		this._dropOverwritePrompt(id);
 		this._transferMeta.delete(id);
 		this._scheduleTransferQueuePaint(true);
 	}
