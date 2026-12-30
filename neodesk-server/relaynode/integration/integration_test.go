@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
+	"github.com/neodeskapp/neodesk/neodesk-server/sites"
 )
 
 // TestPeersAtOneSiteRelayThroughTheSiteNode: two peers at site A are both
@@ -232,6 +233,7 @@ func TestSitesWhoseNodesCantReachEachOtherUseOneNode(t *testing.T) {
 	if r := s.reach(b.id, a.id); r.OK {
 		t.Fatalf("probe B -> A: %+v, want unreachable", r)
 	}
+	waitFor(t, "no route over both nodes", 15*time.Second, func() bool { return s.route(ini, tgt).Kind != sites.Pair })
 
 	ses := s.connect(ini, tgt)
 	if ses.initiatorRelay != ses.targetRelay || (ses.initiatorRelay != a.relayAddr && ses.initiatorRelay != b.relayAddr) {
