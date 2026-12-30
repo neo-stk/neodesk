@@ -5368,7 +5368,12 @@
     "zoom_label": "ズーム",
     "zoom_out": "縮小",
     "zoom_reset": "表示をリセット",
-    "waits_for_administrator": "まだタスクを受け付けません。先に管理者がコンピューターでこのサーバーを許可する必要があります。そこで NeoDesk Companion を開き、「許可」を選んでください。その後、数秒かかります。待機中: {names}"
+    "waits_for_administrator": "まだタスクを受け付けません。先に管理者がコンピューターでこのサーバーを許可する必要があります。そこで NeoDesk Companion を開き、「許可」を選んでください。その後、数秒かかります。待機中: {names}",
+    "copy_sha256": "SHA-256（任意）",
+    "copy_url_required": "ファイルの HTTPS URL を入力してください。",
+    "copy_path_required": "絶対パスの保存先を入力してください。",
+    "copy_sha256_invalid": "SHA-256 は 64 文字の 16 進数で入力してください。",
+    "install_hint": "パッケージ名またはインストーラーの HTTPS URL を入力してください。"
   },
   "folders": {
     "all_devices": "すべてのデバイス",

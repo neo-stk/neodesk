@@ -5392,7 +5392,12 @@
     "zoom_label": "Lupa",
     "zoom_out": "Oddálit",
     "zoom_reset": "Obnovit zobrazení",
-    "waits_for_administrator": "Zatím žádné úlohy: nejdřív musí správce tento server na počítači povolit. Otevřete tam NeoDesk Companion a zvolte Povolit. Pak to ještě několik sekund trvá. Čekají: {names}"
+    "waits_for_administrator": "Zatím žádné úlohy: nejdřív musí správce tento server na počítači povolit. Otevřete tam NeoDesk Companion a zvolte Povolit. Pak to ještě několik sekund trvá. Čekají: {names}",
+    "copy_sha256": "SHA-256 (volitelné)",
+    "copy_url_required": "Zadejte HTTPS adresu souboru.",
+    "copy_path_required": "Zadejte absolutní cílovou cestu.",
+    "copy_sha256_invalid": "SHA-256 musí mít 64 šestnáctkových znaků.",
+    "install_hint": "Zadejte název balíčku nebo adresu HTTPS instalačního souboru."
   },
   "folders": {
     "all_devices": "Všechna zařízení",

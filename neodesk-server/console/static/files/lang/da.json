@@ -5374,7 +5374,12 @@
     "zoom_label": "Zoom",
     "zoom_out": "Zoom ud",
     "zoom_reset": "Nulstil visning",
-    "waits_for_administrator": "Ingen opgaver endnu: En administrator skal først tillade denne server på computeren. Åbn NeoDesk Companion der, og vælg Tillad. Derefter tager det et par sekunder. Venter: {names}"
+    "waits_for_administrator": "Ingen opgaver endnu: En administrator skal først tillade denne server på computeren. Åbn NeoDesk Companion der, og vælg Tillad. Derefter tager det et par sekunder. Venter: {names}",
+    "copy_sha256": "SHA-256 (valgfrit)",
+    "copy_url_required": "Indtast en HTTPS-adresse til filen.",
+    "copy_path_required": "Indtast en absolut destinationssti.",
+    "copy_sha256_invalid": "SHA-256 skal være 64 hexadecimale tegn.",
+    "install_hint": "Indtast et pakkenavn eller en HTTPS-adresse til et installationsprogram."
   },
   "folders": {
     "all_devices": "Alle enheder",

@@ -50,17 +50,43 @@
 	const editing = untrack(() => task);
 	const startTargets = untrack(() => targets);
 
+	function parseCopySpec(raw: string): { url: string; path: string; sha256: string } {
+		try {
+			const parsed = JSON.parse(raw) as Record<string, unknown>;
+			if (parsed && typeof parsed === 'object') {
+				return {
+					url: typeof parsed.url === 'string' ? parsed.url : '',
+					path: typeof parsed.path === 'string' ? parsed.path : '',
+					sha256: typeof parsed.sha256 === 'string' ? parsed.sha256 : ''
+				};
+			}
+		} catch {
+			/* legacy or non-JSON draft */
+		}
+		return { url: '', path: '', sha256: '' };
+	}
+
+	const initialType = (editing && taskType(editing)) || 'script';
+	const initialScript = editing?.script || editing?.payload || '';
+	const initialCopy =
+		initialType === 'file_deploy' ? parseCopySpec(initialScript) : { url: '', path: '', sha256: '' };
+	const NO_PAYLOAD_TYPES = new Set(['restart', 'update', 'scan']);
+	const isAbsolutePath = (p: string) => /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(p);
+
 	const form = createForm({
 		initial: {
 			name: editing?.name ?? '',
-			type: (editing && taskType(editing)) || 'script',
+			type: initialType,
 			targets: editing ? taskTargets(editing) : startTargets,
 			schedule_type: editing?.schedule_type || 'immediate',
 			schedule_value:
 				editing?.schedule_type === 'once'
 					? onceToInput(editing.schedule_value) || editing.schedule_value
 					: editing?.schedule_value || editing?.cron || '',
-			script: editing?.script || editing?.payload || '',
+			script: initialType === 'file_deploy' ? '' : initialScript,
+			copy_url: initialCopy.url,
+			copy_path: initialCopy.path,
+			copy_sha256: initialCopy.sha256,
 			retries: String(editing?.retries ?? 0),
 			timeout: String(editing?.timeout_seconds ?? 300)
 		},
@@ -71,11 +97,37 @@
 				schedule_type: v.schedule_type,
 				schedule_value: v.schedule_value.trim()
 			});
-			if (!problem) return null;
-			const field = problem.field === 'schedule' ? 'schedule_value' : problem.field;
-			return { [field]: t(problem.key) };
+			if (problem) {
+				const field = problem.field === 'schedule' ? 'schedule_value' : problem.field;
+				return { [field]: t(problem.key) };
+			}
+			if (v.type === 'file_deploy') {
+				const errs: Record<string, string> = {};
+				const url = v.copy_url.trim();
+				const path = v.copy_path.trim();
+				const sha = v.copy_sha256.trim();
+				if (!/^https:\/\//i.test(url)) errs.copy_url = t('fleet.copy_url_required');
+				if (!isAbsolutePath(path)) errs.copy_path = t('fleet.copy_path_required');
+				if (sha && !/^[0-9a-fA-F]{64}$/.test(sha)) errs.copy_sha256 = t('fleet.copy_sha256_invalid');
+				if (Object.keys(errs).length) return errs;
+			}
+			return null;
 		},
 		submit: async (v) => {
+			let script = v.script;
+			if (v.type === 'file_deploy') {
+				const spec: Record<string, string> = {
+					url: v.copy_url.trim(),
+					path: v.copy_path.trim()
+				};
+				const sha = v.copy_sha256.trim();
+				if (sha) spec.sha256 = sha;
+				script = JSON.stringify(spec);
+			} else if (NO_PAYLOAD_TYPES.has(v.type)) {
+				script = '';
+			} else if (v.type === 'install') {
+				script = v.script.trim();
+			}
 			const body = {
 				name: v.name.trim(),
 				type: v.type,
@@ -87,7 +139,7 @@
 						: v.schedule_type === 'once'
 							? onceToServer(v.schedule_value.trim())
 							: v.schedule_value.trim(),
-				script: v.script,
+				script,
 				...taskNumbers(v.retries, v.timeout),
 				hold_alerts: holdChosen(v.type, holdPick)
 			};
@@ -194,17 +246,67 @@
 				/>
 			{/if}
 		</FormSection>
-		<FormSection title={t('fleet.section_script')}>
-			<Field label={t('fleet.script_content')} hint={t('fleet.script_hint')}>
-				{#snippet children(f)}<Textarea
-						{...f}
-						class="mono"
-						rows={8}
-						spellcheck="false"
-						bind:value={form.values.script}
-					/>{/snippet}
-			</Field>
-		</FormSection>
+		{#if !NO_PAYLOAD_TYPES.has(form.values.type)}
+			<FormSection
+				title={form.values.type === 'file_deploy'
+					? t('fleet.task_type_file_deploy')
+					: form.values.type === 'install'
+						? t('fleet.task_type_install')
+						: t('fleet.section_script')}
+			>
+				{#if form.values.type === 'file_deploy'}
+					<Field label={t('fleet.prop_source')} error={form.errors.copy_url}>
+						{#snippet children(f)}<Input
+								{...f}
+								class="mono"
+								required
+								autocomplete="off"
+								spellcheck="false"
+								bind:value={form.values.copy_url}
+							/>{/snippet}
+					</Field>
+					<Field label={t('fleet.prop_destination')} error={form.errors.copy_path}>
+						{#snippet children(f)}<Input
+								{...f}
+								class="mono"
+								required
+								autocomplete="off"
+								spellcheck="false"
+								bind:value={form.values.copy_path}
+							/>{/snippet}
+					</Field>
+					<Field label={t('fleet.copy_sha256')} error={form.errors.copy_sha256}>
+						{#snippet children(f)}<Input
+								{...f}
+								class="mono"
+								autocomplete="off"
+								spellcheck="false"
+								bind:value={form.values.copy_sha256}
+							/>{/snippet}
+					</Field>
+				{:else if form.values.type === 'install'}
+					<Field label={t('fleet.prop_package')} hint={t('fleet.install_hint')}>
+						{#snippet children(f)}<Input
+								{...f}
+								class="mono"
+								autocomplete="off"
+								spellcheck="false"
+								bind:value={form.values.script}
+							/>{/snippet}
+					</Field>
+				{:else}
+					<Field label={t('fleet.script_content')} hint={t('fleet.script_hint')}>
+						{#snippet children(f)}<Textarea
+								{...f}
+								class="mono"
+								rows={8}
+								spellcheck="false"
+								bind:value={form.values.script}
+							/>{/snippet}
+					</Field>
+				{/if}
+			</FormSection>
+		{/if}
 		<FormSection title={t('fleet.section_failures')}>
 			<Field label={t('fleet.retry_count')} hint={t('fleet.retry_hint')}>
 				{#snippet children(f)}<Input
