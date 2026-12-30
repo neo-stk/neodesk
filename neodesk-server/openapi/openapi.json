@@ -14794,7 +14794,7 @@
           },
           "may_shell": {
            "type": "boolean",
-           "description": "The account may open a shell: it has device.shell and agent.terminal, and the terminal client feature is not turned off for it"
+           "description": "The account may open a shell: it has device.shell, and the terminal client feature is not turned off for it"
           }
          },
          "required": [
