@@ -13,6 +13,10 @@ dependencies = [
     "websockets>=12.0",
 ]
 
+[project.urls]
+Documentation = "https://docs.neode.sk/development/cdap-sdks/"
+Source = "https://github.com/neo-stk/neodesk/tree/main/sdks/python"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",
@@ -21,3 +25,6 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["neodesk_cdap*"]
+
+[tool.setuptools]
+license-files = ["LICENSE", "NOTICE.md"]

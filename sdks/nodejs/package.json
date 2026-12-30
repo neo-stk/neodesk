@@ -18,7 +18,7 @@
       "default": "./dist/protocol.js"
     }
   },
-  "files": ["dist"],
+  "files": ["dist", "NOTICE.md"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepack": "npm run build",
@@ -26,6 +26,12 @@
   },
   "keywords": ["neodesk", "cdap", "iot", "scada", "bridge", "remote-management"],
   "license": "AGPL-3.0",
+  "homepage": "https://docs.neode.sk/development/cdap-sdks/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neo-stk/neodesk.git",
+    "directory": "sdks/nodejs"
+  },
   "dependencies": {
     "ws": "^8.18.0"
   },
