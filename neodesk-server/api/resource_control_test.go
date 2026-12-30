@@ -553,3 +553,36 @@ func TestResourceRemovalFailureStaysVisible(t *testing.T) {
 		t.Fatalf("compliance after cleanup = %s", compBody)
 	}
 }
+
+func TestDeletingDeviceOverrideClearsOldComplianceReport(t *testing.T) {
+	srv, database := fleetServer(t)
+	if err := database.SaveResourcePolicy(&db.ResourcePolicy{
+		Scope: db.ResourceScopeDevice, ScopeID: "PEERAAA1", Kind: "monitors",
+		Settings: `{"max_count":0,"resolution":"any","brightness_percent":70,"power_schedule":""}`, UpdatedAt: "2026-12-01T10:00:00Z",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.SaveResourcePolicy(&db.ResourcePolicy{
+		Scope: db.ResourceScopeDefault, ScopeID: "", Kind: "monitors",
+		Settings: `{"max_count":0,"resolution":"any","brightness_percent":35,"power_schedule":""}`, UpdatedAt: "2026-12-01T12:00:00Z",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/devices/PEERAAA1/resources/report",
+		`{"updated_at":"2026-12-01T12:00:00Z","kinds":{"monitors":{"state":"compliant"}}}`); status != http.StatusOK {
+		t.Fatalf("report: %d %s", status, body)
+	}
+
+	status, body := asConsole(t, srv, http.MethodDelete, "/api/devices/PEERAAA1/resources/monitors", "")
+	if status != http.StatusOK {
+		t.Fatalf("delete override: %d %s", status, body)
+	}
+	if _, hasReports := decode(t, body)["reports"]; hasReports {
+		t.Fatalf("old override report survived Use default: %s", body)
+	}
+	_, compBody := asConsole(t, srv, http.MethodGet, "/api/org/default/resource-policy/compliance", "")
+	comp := decode(t, compBody)
+	if comp["compliant"] != float64(0) {
+		t.Fatalf("compliance still counted old override as compliant: %s", compBody)
+	}
+}

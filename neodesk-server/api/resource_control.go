@@ -450,6 +450,10 @@ func (s *Server) handleSetDeviceResource(w http.ResponseWriter, r *http.Request)
 		writeInternalError(w, err, "save resource rule")
 		return
 	}
+	if _, err := s.db.DeleteResourcePolicy(db.ResourceScopeReport, p.ID, kind); err != nil {
+		writeInternalError(w, err, "clear resource report")
+		return
+	}
 	if s.auditLog != nil {
 		s.auditLog.Log(audit.ActionPeerUpdated, s.eventActor(r), p.ID, map[string]string{
 			"action": "resource_policy_updated",
@@ -480,11 +484,17 @@ func (s *Server) handleDeleteDeviceResource(w http.ResponseWriter, r *http.Reque
 		writeInternalError(w, err, "remove resource rule")
 		return
 	}
-	if removed && s.auditLog != nil {
-		s.auditLog.Log(audit.ActionPeerUpdated, s.eventActor(r), p.ID, map[string]string{
-			"action": "resource_policy_removed",
-			"kind":   kind,
-		})
+	if removed {
+		if _, err := s.db.DeleteResourcePolicy(db.ResourceScopeReport, p.ID, kind); err != nil {
+			writeInternalError(w, err, "clear resource report")
+			return
+		}
+		if s.auditLog != nil {
+			s.auditLog.Log(audit.ActionPeerUpdated, s.eventActor(r), p.ID, map[string]string{
+				"action": "resource_policy_removed",
+				"kind":   kind,
+			})
+		}
 	}
 	s.handleGetDeviceResources(w, r)
 }
