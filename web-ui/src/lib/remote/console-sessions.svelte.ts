@@ -113,7 +113,9 @@ export class ConsoleSessions {
 
 	/** Moves a session out to the standalone viewer in a new tab: this one ends here */
 	openInNewTab(deviceId: string): void {
-		const opened = window.open(link(standalonePath(deviceId)), '_blank');
+		const session = this.viewer?.sessions.find((s) => s.deviceId === deviceId);
+		const query = session?.kind === 'terminal' ? '?session=terminal' : '';
+		const opened = window.open(link(standalonePath(deviceId, query)), '_blank');
 		if (!opened) return;
 		this.viewer?.close(deviceId);
 	}

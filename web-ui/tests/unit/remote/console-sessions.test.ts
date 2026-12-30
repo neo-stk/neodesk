@@ -203,6 +203,15 @@ describe('remote sessions in the console', () => {
 		expect(cs.count).toBe(1);
 	});
 
+	test('moving a terminal to a new tab keeps it a terminal', async () => {
+		const cs = new ConsoleSessions();
+		await cs.open('111111111', '?session=terminal');
+		const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+		cs.openInNewTab('111111111');
+		expect(open).toHaveBeenCalledWith('/remote/111111111?session=terminal&standalone=1', '_blank');
+		expect(cs.count).toBe(0);
+	});
+
 	test('closing the last session goes back to the page the person came from', async () => {
 		const cs = new ConsoleSessions();
 		const went: string[] = [];
