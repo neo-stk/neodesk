@@ -448,7 +448,7 @@
         "wazuh_agent_group_server_only": "An organization's connection reads its organization's own agent group. Only an administrator of the whole server names another one.",
         "wazuh_agent_install_busy": "An install of the Wazuh agent on this device is still waiting or running. Try again when it has ended.",
         "wazuh_agent_managed_already": "NeoDesk manages this Wazuh agent already.",
-        "wazuh_agent_name_taken": "Wazuh already has an agent with the name NeoDesk gives this device, and NeoDesk didn't register it. Remove or rename that agent in Wazuh first.",
+        "wazuh_agent_name_taken": "Wazuh already has an agent named {name}, the name NeoDesk gives this device, and NeoDesk can't tell that it registered it. Remove or rename that agent in Wazuh first.",
         "wazuh_agent_no_package": "NeoDesk can't name a Wazuh agent package for this device and the manager's version whose SHA-512 it could check.",
         "wazuh_agent_none_linked": "No Wazuh agent of this connection is linked to the device. Link the agent first.",
         "wazuh_agent_not_connected": "The Wazuh agent is not connected. Wazuh upgrades only connected agents.",
@@ -524,6 +524,7 @@
         "ticket_sync_invalid_body": "The request body is not a valid ticket sync connection.",
         "ticket_sync_busy": "This connection is already syncing.",
         "ticket_sync_not_found": "Ticket sync connection not found.",
+        "wazuh_agent_registration_unfinished": "Wazuh didn't finish registering the agent {name} in time and may still do it. Try again in a minute.",
         "channel_out_of_reach": "You can't pick this channel: it is limited to devices you have no access to."
     },
     "api_tokens": {
@@ -13125,7 +13126,7 @@
         "code_package_newer_than_manager": "The agent package is newer than the Wazuh manager.",
         "code_policy": "The device has another NeoDesk client policy than it should.",
         "code_queue_failed": "NeoDesk couldn't hand the job to the device.",
-        "code_registration_pending": "NeoDesk was still removing its earlier registration of the device in Wazuh; the next run tries again.",
+        "code_registration_pending": "NeoDesk's earlier registration of the device in Wazuh wasn't finished or removed yet; the next run tries again.",
         "code_result_lost": "The device lost the job's result.",
         "code_rollback_failed": "Undoing a failed install didn't work on the device.",
         "code_service_failed": "The agent's service didn't start.",

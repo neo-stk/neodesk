@@ -454,7 +454,7 @@
     "wazuh_agent_group_server_only": "Egy szervezet kapcsolata a saját szervezete ügynökcsoportját olvassa. Másik csoportot csak a teljes szerver rendszergazdája adhat meg.",
     "wazuh_agent_install_busy": "A Wazuh-ügynök egyik telepítése ezen az eszközön még vár vagy fut. Próbáld újra, ha véget ért.",
     "wazuh_agent_managed_already": "A NeoDesk már kezeli ezt a Wazuh-ügynököt.",
-    "wazuh_agent_name_taken": "A Wazuhban már van egy ügynök azzal a névvel, amelyet a NeoDesk ennek az eszköznek ad, és azt nem a NeoDesk regisztrálta. Előbb töröld vagy nevezd át azt az ügynököt a Wazuhban.",
+    "wazuh_agent_name_taken": "A Wazuhban már van egy {name} nevű ügynök. A NeoDesk ezt a nevet adja ennek az eszköznek, de nem tudja megállapítani, hogy ő regisztrálta. Előbb töröld vagy nevezd át azt az ügynököt a Wazuhban.",
     "wazuh_agent_no_package": "A NeoDesk nem talál ehhez az eszközhöz és a manager verziójához olyan Wazuh-ügynökcsomagot, amelynek SHA-512 értékét ellenőrizni tudta.",
     "wazuh_agent_none_linked": "Ehhez az eszközhöz nincs ennek a kapcsolatnak Wazuh-ügynöke társítva. Előbb társítsd az ügynököt.",
     "wazuh_agent_not_connected": "A Wazuh-ügynök nincs csatlakozva. A Wazuh csak csatlakozott ügynököket frissít.",
@@ -530,6 +530,7 @@
     "ticket_sync_invalid_body": "A kérés törzse nem érvényes jegy-szinkronizációs kapcsolat.",
     "ticket_sync_busy": "Ez a kapcsolat már szinkronizál.",
     "ticket_sync_not_found": "A jegy-szinkronizációs kapcsolat nem található.",
+    "wazuh_agent_registration_unfinished": "A Wazuh nem végzett időben a(z) {name} ügynök regisztrálásával, de lehet, hogy még megteszi. Próbáld újra egy perc múlva.",
     "channel_out_of_reach": "Ez a csatorna nem választható: olyan eszközökre korlátozódik, amelyekhez nincs hozzáférésed."
   },
   "api_tokens": {
@@ -13131,7 +13132,7 @@
     "code_package_newer_than_manager": "Az ügynökcsomag újabb, mint a Wazuh-kezelő.",
     "code_policy": "Az eszközön más NeoDesk kliens-szabályzat van, mint aminek lennie kellene.",
     "code_queue_failed": "A NeoDesk nem tudta átadni a feladatot az eszköznek.",
-    "code_registration_pending": "A NeoDesk még törölte az eszköz korábbi regisztrációját a Wazuhban; a következő futás újra próbálja.",
+    "code_registration_pending": "Az eszköz korábbi regisztrációja a Wazuhban még nem fejeződött be vagy nem lett törölve; a következő futás újra próbálja.",
     "code_result_lost": "Az eszköz elvesztette a feladat eredményét.",
     "code_rollback_failed": "Egy sikertelen telepítés visszavonása nem sikerült az eszközön.",
     "code_service_failed": "Az ügynök szolgáltatása nem indult el.",

@@ -454,7 +454,7 @@
     "wazuh_agent_group_server_only": "Bir kuruluşun bağlantısı kendi kuruluşunun ajan grubunu okur. Başka bir grubu yalnızca tüm sunucunun yöneticisi belirler.",
     "wazuh_agent_install_busy": "Bu cihazdaki bir Wazuh ajanı kurulumu hâlâ bekliyor veya çalışıyor. Bittiğinde yeniden deneyin.",
     "wazuh_agent_managed_already": "NeoDesk bu Wazuh ajanını zaten yönetiyor.",
-    "wazuh_agent_name_taken": "Wazuh'da NeoDesk'in bu cihaza verdiği adla bir ajan zaten var ve onu NeoDesk kaydetmedi. Önce o ajanı Wazuh'da kaldırın veya yeniden adlandırın.",
+    "wazuh_agent_name_taken": "Wazuh'ta {name} adlı bir ajan zaten var. NeoDesk bu cihaza bu adı verir, ancak ajanı kendisinin kaydettiğini doğrulayamıyor. Önce o ajanı Wazuh'ta kaldırın veya yeniden adlandırın.",
     "wazuh_agent_no_package": "NeoDesk, bu cihaz ve manager sürümü için SHA-512 değerini denetleyebildiği bir Wazuh ajan paketi bulamıyor.",
     "wazuh_agent_none_linked": "Bu bağlantının hiçbir Wazuh ajanı cihaza bağlı değil. Önce ajanı bağlayın.",
     "wazuh_agent_not_connected": "Wazuh ajanı bağlı değil. Wazuh yalnızca bağlı ajanları yükseltir.",
@@ -530,6 +530,7 @@
     "ticket_sync_invalid_body": "İstek gövdesi geçerli bir talep eşitleme bağlantısı değil.",
     "ticket_sync_busy": "Bu bağlantı zaten eşitleniyor.",
     "ticket_sync_not_found": "Talep eşitleme bağlantısı bulunamadı.",
+    "wazuh_agent_registration_unfinished": "Wazuh {name} ajanının kaydını zamanında bitiremedi, ama yine de tamamlayabilir. Bir dakika sonra yeniden deneyin.",
     "channel_out_of_reach": "Bu kanalı seçemezsiniz: erişiminizin olmadığı cihazlarla sınırlı."
   },
   "api_tokens": {
@@ -13131,7 +13132,7 @@
     "code_package_newer_than_manager": "Ajan paketi Wazuh yöneticisinden daha yeni.",
     "code_policy": "Cihazda olması gerekenden farklı bir NeoDesk istemci ilkesi var.",
     "code_queue_failed": "NeoDesk işi cihaza iletemedi.",
-    "code_registration_pending": "NeoDesk cihazın Wazuh'taki önceki kaydını hâlâ kaldırıyordu; sonraki çalışma yeniden dener.",
+    "code_registration_pending": "Cihazın Wazuh'taki önceki kaydı henüz tamamlanmamış veya kaldırılmamıştı; sonraki çalışma yeniden dener.",
     "code_result_lost": "Cihaz işin sonucunu kaybetti.",
     "code_rollback_failed": "Başarısız bir kurulumu geri almak cihazda işe yaramadı.",
     "code_service_failed": "Ajanın hizmeti başlamadı.",

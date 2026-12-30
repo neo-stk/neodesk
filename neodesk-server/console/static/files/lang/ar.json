@@ -455,7 +455,7 @@
     "wazuh_agent_group_server_only": "يقرأ اتصال المؤسسة مجموعة الوكلاء الخاصة بمؤسسته. مسؤول الخادم بأكمله فقط يحدد مجموعة أخرى.",
     "wazuh_agent_install_busy": "لا يزال تثبيت وكيل Wazuh على هذا الجهاز قيد الانتظار أو قيد التشغيل. حاول مرة أخرى بعد انتهائه.",
     "wazuh_agent_managed_already": "تدير NeoDesk وكيل Wazuh هذا بالفعل.",
-    "wazuh_agent_name_taken": "لدى Wazuh بالفعل وكيل بالاسم الذي يعطيه NeoDesk لهذا الجهاز، ولم يسجّله NeoDesk. احذف ذلك الوكيل أو غيّر اسمه في Wazuh أولًا.",
+    "wazuh_agent_name_taken": "لدى Wazuh بالفعل وكيل باسم {name}، وهو الاسم الذي يعطيه NeoDesk لهذا الجهاز، ولا يستطيع NeoDesk التأكد من أنه هو من سجّله. احذف ذلك الوكيل أو غيّر اسمه في Wazuh أولًا.",
     "wazuh_agent_no_package": "لا يستطيع NeoDesk تحديد حزمة لوكيل Wazuh لهذا الجهاز ولإصدار المدير يمكنه التحقق من SHA-512 الخاصة بها.",
     "wazuh_agent_none_linked": "لا يوجد وكيل Wazuh من هذا الاتصال مرتبط بالجهاز. اربط الوكيل أولًا.",
     "wazuh_agent_not_connected": "وكيل Wazuh غير متصل. لا يرقّي Wazuh إلا الوكلاء المتصلين.",
@@ -531,6 +531,7 @@
     "ticket_sync_invalid_body": "محتوى الطلب ليس اتصال مزامنة تذاكر صالحًا.",
     "ticket_sync_busy": "هذا الاتصال قيد المزامنة بالفعل.",
     "ticket_sync_not_found": "لم يتم العثور على اتصال مزامنة التذاكر.",
+    "wazuh_agent_registration_unfinished": "لم يُكمل Wazuh تسجيل الوكيل {name} في الوقت المحدد وقد يكمله لاحقًا. حاول مرة أخرى بعد دقيقة.",
     "channel_out_of_reach": "لا يمكنك اختيار هذه القناة: فهي مقصورة على أجهزة لا يمكنك الوصول إليها."
   },
   "api_tokens": {
@@ -13375,7 +13376,7 @@
     "code_package_newer_than_manager": "حزمة الوكيل أحدث من مدير Wazuh.",
     "code_policy": "لدى الجهاز سياسة لتطبيق NeoDesk غير التي ينبغي أن تكون لديه.",
     "code_queue_failed": "تعذر على NeoDesk تسليم المهمة إلى الجهاز.",
-    "code_registration_pending": "كانت NeoDesk لا تزال تزيل تسجيلها السابق للجهاز في Wazuh؛ يحاول التشغيل التالي مرة أخرى.",
+    "code_registration_pending": "لم يكن تسجيل الجهاز السابق في Wazuh قد اكتمل أو أزيل بعد؛ يحاول التشغيل التالي مرة أخرى.",
     "code_result_lost": "فقد الجهاز نتيجة المهمة.",
     "code_rollback_failed": "لم ينجح التراجع عن تثبيت فاشل على الجهاز.",
     "code_service_failed": "لم تبدأ خدمة الوكيل.",

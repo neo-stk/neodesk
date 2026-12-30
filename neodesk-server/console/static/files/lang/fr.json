@@ -448,7 +448,7 @@
     "wazuh_agent_group_server_only": "La connexion d'une organisation lit le groupe d'agents de sa propre organisation. Seul un administrateur de tout le serveur en désigne un autre.",
     "wazuh_agent_install_busy": "Une installation de l'agent Wazuh sur cet appareil est encore en attente ou en cours. Réessayez quand elle sera terminée.",
     "wazuh_agent_managed_already": "NeoDesk gère déjà cet agent Wazuh.",
-    "wazuh_agent_name_taken": "Wazuh a déjà un agent portant le nom que NeoDesk donne à cet appareil, et NeoDesk ne l'a pas enregistré. Supprimez ou renommez d'abord cet agent dans Wazuh.",
+    "wazuh_agent_name_taken": "Wazuh a déjà un agent nommé {name}, le nom que NeoDesk donne à cet appareil, et NeoDesk ne peut pas établir qu'il l'a enregistré. Supprimez ou renommez d'abord cet agent dans Wazuh.",
     "wazuh_agent_no_package": "NeoDesk ne trouve pas, pour cet appareil et la version du manager, de paquet de l'agent Wazuh dont il a pu vérifier le SHA-512.",
     "wazuh_agent_none_linked": "Aucun agent Wazuh de cette connexion n'est lié à l'appareil. Liez d'abord l'agent.",
     "wazuh_agent_not_connected": "L'agent Wazuh n'est pas connecté. Wazuh ne met à niveau que les agents connectés.",
@@ -524,6 +524,7 @@
     "ticket_sync_invalid_body": "Le corps de la requête n'est pas une connexion de synchronisation valide.",
     "ticket_sync_busy": "Cette connexion est déjà en cours de synchronisation.",
     "ticket_sync_not_found": "Connexion de synchronisation des tickets introuvable.",
+    "wazuh_agent_registration_unfinished": "Wazuh n'a pas fini d'enregistrer l'agent {name} à temps et le fera peut-être encore. Réessayez dans une minute.",
     "channel_out_of_reach": "Impossible de choisir ce canal : il est limité à des appareils auxquels vous n’avez pas accès."
   },
   "api_tokens": {
@@ -13129,7 +13130,7 @@
     "code_package_newer_than_manager": "Le paquet de l'agent est plus récent que le manager Wazuh.",
     "code_policy": "L'appareil a une autre politique du client NeoDesk que celle qu'il devrait avoir.",
     "code_queue_failed": "NeoDesk n'a pas pu transmettre la tâche à l'appareil.",
-    "code_registration_pending": "NeoDesk retirait encore son enregistrement précédent de l'appareil dans Wazuh ; la prochaine exécution réessaie.",
+    "code_registration_pending": "L'enregistrement précédent de l'appareil dans Wazuh n'était pas encore terminé ou retiré ; la prochaine exécution réessaie.",
     "code_result_lost": "L'appareil a perdu le résultat de la tâche.",
     "code_rollback_failed": "L'annulation d'une installation échouée n'a pas fonctionné sur l'appareil.",
     "code_service_failed": "Le service de l'agent n'a pas démarré.",

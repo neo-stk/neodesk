@@ -81,8 +81,12 @@ func TestV4ReadsAgainWhenWazuhGaveUp(t *testing.T) {
 	s := testService(t, nil)
 	c := clientOf(t, s, connect(t, s, f))
 	giveUp := map[string]int{}
-	f.handle = func(w http.ResponseWriter, r *http.Request, _ []byte) bool {
+	f.handle = func(w http.ResponseWriter, r *http.Request, body []byte) bool {
 		key := r.Method + " " + r.URL.Path
+		// Without it Wazuh replaces an agent of the name
+		if key == "POST /agents/insert" && !strings.Contains(string(body), `"force":{"enabled":false}`) {
+			t.Error("a registration without force off")
+		}
 		if giveUp[key] == 0 {
 			return false
 		}
@@ -92,7 +96,7 @@ func TestV4ReadsAgainWhenWazuhGaveUp(t *testing.T) {
 		return true
 	}
 	ctx := t.Context()
-	const agents, register, labels = "GET /agents", "POST /agents", "GET /agents/002/config/agent/labels"
+	const agents, register, labels = "GET /agents", "POST /agents/insert", "GET /agents/002/config/agent/labels"
 	giveUp[agents] = 1
 	if page, err := c.Agents(ctx, AgentQuery{}); err != nil || len(page.Agents) != 1 || f.count(agents) != 2 {
 		t.Errorf("a read given up once: %+v %v, asked %d times", page, err, f.count(agents))
@@ -103,7 +107,7 @@ func TestV4ReadsAgainWhenWazuhGaveUp(t *testing.T) {
 		t.Errorf("a read given up twice: %v, asked %d times", err, f.count(agents)-2)
 	}
 	giveUp[register], giveUp[labels] = 5, 5
-	if _, err := c.RegisterAgent(ctx, "pc-01"); !timedOut(err) || f.count(register) != 1 {
+	if _, err := c.RegisterAgent(ctx, "pc-01", testKeyOf("001")); !timedOut(err) || f.count(register) != 1 {
 		t.Errorf("a write: %v, sent %d times", err, f.count(register))
 	}
 	if _, err := c.AgentLabels(ctx, "002"); !timedOut(err) || f.count(labels) != 1 {

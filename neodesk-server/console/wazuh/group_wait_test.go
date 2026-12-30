@@ -63,7 +63,7 @@ func TestAnOrganizationsAgentJoinsItsGroupAfterItsFirstConnection(t *testing.T) 
 		if w, _ := fl.waiting(c, agent); !w {
 			t.Fatal("the registration isn't noted as waiting for its group")
 		}
-		fl.s.RunAnswered(ctx, "100000001", view.RunID, "success", success(agent, testKeys[1]))
+		fl.s.RunAnswered(ctx, "100000001", view.RunID, "success", success(agent, f.reg.keys[agent]))
 		states, _ := fl.s.DeviceAgentStates(ctx, "100000001")
 		var st AgentJobView
 		for _, s := range states {
@@ -216,7 +216,7 @@ func TestAnAgentWaitsUntilItLeavesTheDefaultGroup(t *testing.T) {
 			t.Fatal(err)
 		}
 		agent := view.AgentID
-		fl.s.RunAnswered(ctx, "100000001", view.RunID, "success", success(agent, testKeys[1]))
+		fl.s.RunAnswered(ctx, "100000001", view.RunID, "success", success(agent, f.reg.keys[agent]))
 		f.set(Agent{ID: agent, Name: "PC-01-100000001", Status: "active", Version: "Wazuh v4.14.11", Groups: []string{"default"},
 			DateAdd: fl.now.UTC().Format(time.RFC3339)})
 		stored := func() int {

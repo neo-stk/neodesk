@@ -976,7 +976,7 @@ func (s *Service) registerFor(ctx context.Context, c *Connection, cl Client, d d
 	}
 	name := AgentNameFor(d.Host, d.ID)
 	asked := s.o.Now().UnixMilli()
-	reg, err := cl.RegisterAgent(ctx, name)
+	reg, err := s.registerNamed(ctx, c, cl, name)
 	if errors.Is(err, ErrAgentNameTaken) {
 		// The name may be NeoDesk's own earlier registration for this
 		// device that waits for its removal (a registration whose group
@@ -988,9 +988,9 @@ func (s *Service) registerFor(ctx context.Context, c *Connection, cl Client, d d
 			return nil, err
 		}
 		if !own {
-			return nil, ErrAgentNameTaken
+			return nil, &NameTakenError{Name: name}
 		}
-		reg, err = cl.RegisterAgent(ctx, name)
+		reg, err = s.registerNamed(ctx, c, cl, name)
 		if errors.Is(err, ErrAgentNameTaken) {
 			return nil, ErrRegistrationPending
 		}

@@ -454,7 +454,7 @@
     "wazuh_agent_group_server_only": "En organisations anslutning läser organisationens egen agentgrupp. Bara en administratör för hela servern anger en annan.",
     "wazuh_agent_install_busy": "En installation av Wazuh-agenten på den här enheten väntar eller pågår fortfarande. Försök igen när den är klar.",
     "wazuh_agent_managed_already": "NeoDesk hanterar redan den här Wazuh-agenten.",
-    "wazuh_agent_name_taken": "Wazuh har redan en agent med det namn NeoDesk ger den här enheten, och NeoDesk har inte registrerat den. Ta bort eller byt namn på agenten i Wazuh först.",
+    "wazuh_agent_name_taken": "Wazuh har redan en agent med namnet {name}, som NeoDesk ger den här enheten, och NeoDesk kan inte avgöra att det har registrerat den. Ta bort eller byt namn på agenten i Wazuh först.",
     "wazuh_agent_no_package": "NeoDesk hittar inget Wazuh-agentpaket för den här enheten och managerns version vars SHA-512 det kunde kontrollera.",
     "wazuh_agent_none_linked": "Ingen Wazuh-agent från den här anslutningen är kopplad till enheten. Koppla agenten först.",
     "wazuh_agent_not_connected": "Wazuh-agenten är inte ansluten. Wazuh uppgraderar bara anslutna agenter.",
@@ -530,6 +530,7 @@
     "ticket_sync_invalid_body": "Förfrågan innehåller inte en giltig anslutning för ärendesynk.",
     "ticket_sync_busy": "Den här anslutningen synkroniseras redan.",
     "ticket_sync_not_found": "Anslutning för ärendesynk hittades inte.",
+    "wazuh_agent_registration_unfinished": "Wazuh hann inte registrera agenten {name} i tid och gör det kanske fortfarande. Försök igen om en minut.",
     "channel_out_of_reach": "Du kan inte välja den här kanalen: den är begränsad till enheter du inte har åtkomst till."
   },
   "api_tokens": {
@@ -13131,7 +13132,7 @@
     "code_package_newer_than_manager": "Agentpaketet är nyare än Wazuh-managern.",
     "code_policy": "Enheten har en annan policy för NeoDesk-klienten än den ska ha.",
     "code_queue_failed": "NeoDesk kunde inte lämna över jobbet till enheten.",
-    "code_registration_pending": "NeoDesk höll fortfarande på att ta bort sin tidigare registrering av enheten i Wazuh; nästa körning försöker igen.",
+    "code_registration_pending": "Den tidigare registreringen av enheten i Wazuh var ännu inte klar eller borttagen; nästa körning försöker igen.",
     "code_result_lost": "Enheten tappade jobbets resultat.",
     "code_rollback_failed": "Det gick inte att ångra en misslyckad installation på enheten.",
     "code_service_failed": "Agentens tjänst startade inte.",

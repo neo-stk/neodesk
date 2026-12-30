@@ -454,7 +454,7 @@
     "wazuh_agent_group_server_only": "Koneksi organisasi membaca grup agen milik organisasinya sendiri. Hanya administrator seluruh server yang menentukan grup lain.",
     "wazuh_agent_install_busy": "Pemasangan agen Wazuh di perangkat ini masih menunggu atau berjalan. Coba lagi setelah selesai.",
     "wazuh_agent_managed_already": "NeoDesk sudah mengelola agen Wazuh ini.",
-    "wazuh_agent_name_taken": "Wazuh sudah punya agen dengan nama yang diberikan NeoDesk untuk perangkat ini, dan agen itu tidak didaftarkan oleh NeoDesk. Hapus atau ganti nama agen itu di Wazuh terlebih dahulu.",
+    "wazuh_agent_name_taken": "Wazuh sudah punya agen bernama {name}, nama yang diberikan NeoDesk untuk perangkat ini, dan NeoDesk tidak dapat memastikan bahwa agen itu didaftarkan olehnya. Hapus atau ganti nama agen itu di Wazuh terlebih dahulu.",
     "wazuh_agent_no_package": "NeoDesk tidak bisa menentukan paket agen Wazuh untuk perangkat ini dan versi manager yang SHA-512-nya bisa diperiksa.",
     "wazuh_agent_none_linked": "Tidak ada agen Wazuh dari koneksi ini yang ditautkan ke perangkat. Tautkan agen terlebih dahulu.",
     "wazuh_agent_not_connected": "Agen Wazuh tidak terhubung. Wazuh hanya meningkatkan versi agen yang terhubung.",
@@ -530,6 +530,7 @@
     "ticket_sync_invalid_body": "Isi permintaan bukan koneksi sinkronisasi tiket yang valid.",
     "ticket_sync_busy": "Koneksi ini sedang disinkronkan.",
     "ticket_sync_not_found": "Koneksi sinkronisasi tiket tidak ditemukan.",
+    "wazuh_agent_registration_unfinished": "Wazuh tidak selesai mendaftarkan agen {name} tepat waktu dan mungkin masih akan melakukannya. Coba lagi dalam satu menit.",
     "channel_out_of_reach": "Anda tidak dapat memilih kanal ini: kanal ini terbatas pada perangkat yang tidak dapat Anda akses."
   },
   "api_tokens": {
@@ -13131,7 +13132,7 @@
     "code_package_newer_than_manager": "Paket agen lebih baru daripada manajer Wazuh.",
     "code_policy": "Perangkat punya kebijakan klien NeoDesk yang berbeda dari yang seharusnya.",
     "code_queue_failed": "NeoDesk tidak dapat menyerahkan tugas ke perangkat.",
-    "code_registration_pending": "NeoDesk masih menghapus pendaftaran sebelumnya untuk perangkat ini di Wazuh; jalan berikutnya mencoba lagi.",
+    "code_registration_pending": "Pendaftaran perangkat sebelumnya di Wazuh belum selesai atau belum dihapus; jalan berikutnya mencoba lagi.",
     "code_result_lost": "Perangkat kehilangan hasil tugas.",
     "code_rollback_failed": "Membatalkan pemasangan yang gagal tidak berhasil di perangkat.",
     "code_service_failed": "Layanan agen tidak berjalan.",

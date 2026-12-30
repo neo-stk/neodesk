@@ -454,7 +454,7 @@
     "wazuh_agent_group_server_only": "Conexiunea unei organizații citește grupul de agenți al propriei organizații. Doar un administrator al întregului server indică altul.",
     "wazuh_agent_install_busy": "O instalare a agentului Wazuh pe acest dispozitiv încă așteaptă sau rulează. Încearcă din nou după ce se termină.",
     "wazuh_agent_managed_already": "NeoDesk gestionează deja acest agent Wazuh.",
-    "wazuh_agent_name_taken": "Wazuh are deja un agent cu numele pe care NeoDesk îl dă acestui dispozitiv, iar NeoDesk nu l-a înregistrat. Elimină sau redenumește mai întâi acel agent în Wazuh.",
+    "wazuh_agent_name_taken": "Wazuh are deja un agent cu numele {name}, pe care NeoDesk îl dă acestui dispozitiv, iar NeoDesk nu poate stabili că l-a înregistrat. Elimină sau redenumește mai întâi acel agent în Wazuh.",
     "wazuh_agent_no_package": "NeoDesk nu găsește pentru acest dispozitiv și versiunea managerului un pachet al agentului Wazuh al cărui SHA-512 să-l fi putut verifica.",
     "wazuh_agent_none_linked": "Niciun agent Wazuh al acestei conexiuni nu este legat de dispozitiv. Leagă mai întâi agentul.",
     "wazuh_agent_not_connected": "Agentul Wazuh nu este conectat. Wazuh actualizează doar agenții conectați.",
@@ -530,6 +530,7 @@
     "ticket_sync_invalid_body": "Corpul cererii nu este o conexiune validă de sincronizare.",
     "ticket_sync_busy": "Această conexiune se sincronizează deja.",
     "ticket_sync_not_found": "Conexiunea de sincronizare tichete nu a fost găsită.",
+    "wazuh_agent_registration_unfinished": "Wazuh nu a terminat la timp înregistrarea agentului {name} și poate o va face încă. Încearcă din nou peste un minut.",
     "channel_out_of_reach": "Nu poți alege acest canal: este limitat la dispozitive la care nu ai acces."
   },
   "api_tokens": {
@@ -13206,7 +13207,7 @@
     "code_package_newer_than_manager": "Pachetul agentului este mai nou decât managerul Wazuh.",
     "code_policy": "Dispozitivul are o altă politică a clientului NeoDesk decât ar trebui să aibă.",
     "code_queue_failed": "NeoDesk nu a putut transmite sarcina dispozitivului.",
-    "code_registration_pending": "NeoDesk încă elimina înregistrarea sa anterioară a dispozitivului în Wazuh; următoarea rulare încearcă din nou.",
+    "code_registration_pending": "Înregistrarea anterioară a dispozitivului în Wazuh nu era încă finalizată sau eliminată; următoarea rulare încearcă din nou.",
     "code_result_lost": "Dispozitivul a pierdut rezultatul sarcinii.",
     "code_rollback_failed": "Anularea unei instalări eșuate nu a reușit pe dispozitiv.",
     "code_service_failed": "Serviciul agentului nu a pornit.",

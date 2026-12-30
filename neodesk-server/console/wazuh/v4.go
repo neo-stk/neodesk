@@ -1164,14 +1164,22 @@ func (c *v4) AgentLabels(ctx context.Context, id string) (map[string]string, err
 	return out, nil
 }
 
-// RegisterAgent is POST /agents {name}: Wazuh answers the new agent's id
-// and its key, the base64 of the client.keys line "<id> <name> any <key>".
-// Checked on 4.14.11: a name in use answers 400 with error 1705.
-func (c *v4) RegisterAgent(ctx context.Context, name string) (*Registration, error) {
+// RegisterAgent is POST /agents/insert {name, ip, key}: Wazuh picks the id
+// and answers it with the base64 of the client.keys line "<id> <name> any
+// <key>". It needs the same agent:create as POST /agents, and Wazuh's log
+// shows the key as ****. A name in use answers 400 with error 1705, but only
+// with force off: without it Wazuh replaces an agent of the name that has
+// been disconnected for an hour. Checked on 4.10.5 and 4.14.11.
+func (c *v4) RegisterAgent(ctx context.Context, name, key string) (*Registration, error) {
 	if !agentNamePattern.MatchString(name) {
 		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Message: "the agent name is not one Wazuh allows"}
 	}
-	env, err := c.call(ctx, http.MethodPost, "/agents", nil, map[string]string{"name": name}, false)
+	if !agentKeyPattern.MatchString(key) {
+		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Message: "the agent's key is not one Wazuh allows"}
+	}
+	path := "/agents/insert"
+	env, err := c.call(ctx, http.MethodPost, path, nil, map[string]any{"name": name, "ip": "any", "key": key,
+		"force": map[string]bool{"enabled": false}}, false)
 	if err != nil {
 		var re *RequestError
 		if errors.As(err, &re) && re.Code == 1705 {
@@ -1186,7 +1194,14 @@ func (c *v4) RegisterAgent(ctx context.Context, name string) (*Registration, err
 	if err := json.Unmarshal(env.Data, &d); err != nil {
 		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Status: http.StatusOK, Message: "the registration can't be read"}
 	}
-	return registrationOf(d.ID, name, d.Key)
+	reg, err := registrationOf(d.ID, name, d.Key)
+	if err != nil {
+		return nil, err
+	}
+	if reg.Key != key {
+		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Status: http.StatusOK, Message: "Wazuh registered the agent with another key"}
+	}
+	return reg, nil
 }
 
 // AgentKey is GET /agents/{id}/key.

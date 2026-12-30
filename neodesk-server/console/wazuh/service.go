@@ -107,6 +107,10 @@ type Service struct {
 	// labelWaits are the agents that didn't answer for their labels, by
 	// connection and agent
 	labelWaits map[string]labelWait
+	// unanswered are the fingerprints of the keys NeoDesk asked Wazuh to
+	// register an agent with, without an answer that it did or didn't, by
+	// connection and agent name (late_registration.go)
+	unanswered map[string][]string
 	// setupPause is how long a setup waits before it starts over; tests
 	// shorten it
 	setupPause time.Duration
@@ -234,6 +238,7 @@ func (s *Service) forget(id string) {
 	defer s.mu.Unlock()
 	delete(s.buckets, id)
 	maps.DeleteFunc(s.labelWaits, func(key string, _ labelWait) bool { return strings.HasPrefix(key, id+"/") })
+	maps.DeleteFunc(s.unanswered, func(key string, _ []string) bool { return strings.HasPrefix(key, id+"/") })
 }
 
 const sealKind = "wazuh"
