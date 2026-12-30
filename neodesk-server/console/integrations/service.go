@@ -562,6 +562,9 @@ func (s *Service) FanOut(ctx context.Context) (int, error) {
 		ev, err := loadEvent(ctx, s.o.DB, id)
 		if err != nil {
 			s.logError("Event "+id+" can't be read:", err)
+			if !errors.Is(err, ErrNotFound) && !errors.Is(err, errEventInvalid) {
+				continue
+			}
 			_, _ = s.o.DB.Exec(ctx, `UPDATE integration_events SET state = 2 WHERE id = ?`, id)
 			continue
 		}
@@ -668,6 +671,9 @@ func (s *Service) attempt(ctx context.Context, d *Delivery) {
 	switch {
 	case k == nil:
 		a = Attempt{Err: "no receiver for " + d.Sink + " on this server", Final: true}
+	case err != nil && !errors.Is(err, ErrNotFound) && !errors.Is(err, errEventInvalid):
+		s.logError("Event "+d.EventID+" can't be read:", err)
+		a = Attempt{Err: "temporary event read failure", NotAsked: true}
 	case err != nil:
 		a = Attempt{Err: "the event is gone", Final: true}
 	default:
