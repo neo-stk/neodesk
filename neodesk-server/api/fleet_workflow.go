@@ -315,6 +315,8 @@ func (p *wfPlan) walk(name string, g *wfGraph, from *wfNode, devices []string, d
 	}
 }
 
+const networkThresholdProblem = "network thresholds are unavailable. Choose CPU, RAM or disk."
+
 var fleetServiceName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,128}$`)
 
 // osFamily is windows, linux or macos from what the device said it runs.
@@ -397,9 +399,9 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 			p.problem(depth, "%s: the value %q is no number", label, n.Config["value"])
 			return nil, delay, true
 		}
-		if metric == "network" {
-			p.say(depth, "%s: network use is not checked; all devices pass", label)
-			return devices, delay, false
+		if strings.EqualFold(strings.TrimSpace(metric), "network") {
+			p.problem(depth, "%s: %s", label, networkThresholdProblem)
+			return nil, delay, true
 		}
 		var kept []string
 		for _, id := range devices {
@@ -1088,6 +1090,10 @@ func (s *Server) saveWorkflowFrom(w http.ResponseWriter, r *http.Request, body *
 		}
 		for i := range g.nodes {
 			n := &g.nodes[i]
+			if n.Type == "cond_threshold" && strings.EqualFold(strings.TrimSpace(n.Config["metric"]), "network") {
+				badFleetRequest(w, "The workflow cannot be saved: "+stepName(n)+": "+networkThresholdProblem)
+				return false
+			}
 			if problem := responseStepProblem(n); problem != "" {
 				badFleetRequest(w, "The workflow cannot be saved: "+stepName(n)+": "+problem)
 				return false

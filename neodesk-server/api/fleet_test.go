@@ -1380,3 +1380,28 @@ func TestFleetRetryKeepsOriginalActionAndChecksCurrentTargets(t *testing.T) {
 		}
 	})
 }
+
+func TestFleetNetworkThresholdStopsWorkflowBeforeDispatch(t *testing.T) {
+	for _, metric := range []string{"network", "Network"} {
+		t.Run(metric, func(t *testing.T) {
+			srv, database := fleetServer(t)
+			body := `{"name":"Network limit","nodes":[` +
+				`{"id":"start","type":"trigger_manual","config":{"targets":"PEERAAA1, PEERBBB2"}},` +
+				`{"id":"limit","type":"cond_threshold","config":{"metric":"` + metric + `","operator":">","value":"999999"}},` +
+				`{"id":"install","type":"action_install","config":{"package":"vim"}},` +
+				`{"id":"other","type":"action_script","config":{"script":"hostname"}}` +
+				`],"connections":[{"from":"start","to":"other"},{"from":"start","to":"limit"},{"from":"limit","to":"install"}]}`
+			for _, path := range []string{"/api/fleet/workflows", "/api/fleet/workflows/draft/execute"} {
+				status, text := asConsole(t, srv, http.MethodPost, path, body)
+				if status != http.StatusBadRequest || !strings.Contains(strings.ToLower(text), "network") {
+					t.Errorf("%s: %d %s", path, status, text)
+				}
+			}
+			for _, device := range []string{"PEERAAA1", "PEERBBB2"} {
+				if got := commandsNamed(t, database, device, fleetRunCommand); len(got) != 0 {
+					t.Errorf("%s received %d commands", device, len(got))
+				}
+			}
+		})
+	}
+}

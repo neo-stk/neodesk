@@ -245,7 +245,7 @@ export const STEP_FIELDS: Readonly<Record<string, readonly StepField[]>> = {
 	],
 	cond_os: [S('os', 'Operating system', ['windows', 'linux', 'macos', 'any'])],
 	cond_threshold: [
-		S('metric', 'Measure', ['cpu', 'ram', 'disk', 'network']),
+		S('metric', 'Measure', ['cpu', 'ram', 'disk']),
 		S('operator', 'Comparison', ['>', '<', '>=', '<=', '==']),
 		F('value', 'Value', '80')
 	],
