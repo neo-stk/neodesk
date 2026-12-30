@@ -110,8 +110,6 @@ func stageRecoveryFiles(ctx context.Context, data, keys string, options offsiteC
 	for _, dir := range []struct{ name, source string }{
 		{"data/uploads", filepath.Join(panel.DataDir, "uploads")},
 		{"data/fonts", panel.FontsDir},
-		{"console/data/chat-files", paths.ChatFilesDir},
-		{"console/data/attachments", paths.AttachmentsDir},
 		{meshDestination, filepath.Join(cfg.ServerDataDir(), "mesh-recordings")},
 	} {
 		err := copyRecoveryTree(ctx, dir.source, filepath.Join(data, dir.name))
@@ -270,7 +268,11 @@ func copyRecoveryTree(ctx context.Context, source, dest string) error {
 		if !entry.Type().IsRegular() {
 			return fmt.Errorf("cannot back up non-regular file %s", filepath.Join(source, name))
 		}
-		return copyRecoveryFile(filepath.Join(source, name), path)
+		err = copyRecoveryFile(filepath.Join(source, name), path)
+		if _, gone := os.Stat(filepath.Join(source, name)); errors.Is(err, os.ErrNotExist) && errors.Is(gone, os.ErrNotExist) {
+			return nil // deleted since the folder was read
+		}
+		return err
 	})
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
 	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 func snapshotRecoverySQLite(ctx context.Context, source, dest string) error {
@@ -41,13 +42,30 @@ func snapshotRecoverySQLite(ctx context.Context, source, dest string) error {
 	return os.Chmod(dest, 0o600)
 }
 
-func copyRecoveryDatabase(ctx context.Context, dsn, data, keys string, postgres bool) (bool, error) {
+func copyRecoveryDatabase(ctx context.Context, dsn, data, keys string, postgres bool, chatDir, attachmentDir string) (bool, error) {
 	var hasRecordings bool
 	copyReferencedFiles := func(db store.Querier) error {
 		if err := checkRecoveryDeviceKey(ctx, db, filepath.Join(keys, "server", devicevault.KeyFileName)); err != nil {
 			return err
 		}
-		var err error
+		// An upload writes its file before the database names it, so these
+		// come after the snapshot.
+		for _, dir := range []struct{ name, source string }{
+			{"chat-files", chatDir},
+			{"attachments", attachmentDir},
+		} {
+			err := copyRecoveryTree(ctx, dir.source, filepath.Join(data, "console/data", dir.name))
+			if err != nil && !errors.Is(err, errRecoveryTreeAbsent) {
+				return err
+			}
+		}
+		gone, err := missingRecoveryAttachments(ctx, db, filepath.Join(data, "console/data/attachments"))
+		if err != nil {
+			return err
+		}
+		if len(gone) > 0 {
+			logging.Logf("backup", "WARN: %d files of ticket attachments are missing in %s, the backup has everything else: %s", len(gone), attachmentDir, strings.Join(gone[:min(len(gone), 20)], ", "))
+		}
 		hasRecordings, err = recordings.CopyForRecovery(ctx, db, filepath.Join(keys, recoveryRecordingKey(postgres)),
 			&recordings.Folder{Root: filepath.Join(data, recoveryRecordingsFolder(postgres))})
 		return err
@@ -88,6 +106,34 @@ func copyRecoveryDatabase(ctx context.Context, dsn, data, keys string, postgres 
 		return copyReferencedFiles(tx)
 	})
 	return hasRecordings, err
+}
+
+// missingRecoveryAttachments are the attachments the database names whose
+// file isn't in dir.
+func missingRecoveryAttachments(ctx context.Context, db store.Querier, dir string) ([]string, error) {
+	var exists bool
+	query := db.Pick(`SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'ticket_attachments')`, `SELECT to_regclass('ticket_attachments') IS NOT NULL`)
+	if err := db.QueryRow(ctx, query).Scan(&exists); err != nil || !exists {
+		return nil, err
+	}
+	rows, err := db.Query(ctx, `SELECT DISTINCT storage_path FROM ticket_attachments WHERE storage_path <> ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var gone []string
+	for rows.Next() {
+		var stored string
+		if err := rows.Scan(&stored); err != nil {
+			return nil, err
+		}
+		// Older rows hold an absolute path; downloads take its last part
+		name := stored[strings.LastIndexAny(stored, `/\`)+1:]
+		if info, err := os.Stat(filepath.Join(dir, name)); err != nil || !info.Mode().IsRegular() {
+			gone = append(gone, name)
+		}
+	}
+	return gone, rows.Err()
 }
 
 func checkRecoveryDeviceKey(ctx context.Context, db store.Querier, path string) error {
