@@ -358,13 +358,15 @@
 						</Disclosure>
 					</section>
 					{#if canManage && current.savedId}
-						<ReportSchedule
-							reportId={current.savedId}
-							name={current.title}
-							type={current.type}
-							fieldDefaults={savedFieldChoice(current.filters)}
-							onchange={() => void loadScheduled()}
-						/>
+						{#key current.savedId}
+							<ReportSchedule
+								reportId={current.savedId}
+								name={current.title}
+								type={current.type}
+								fieldDefaults={savedFieldChoice(current.filters)}
+								onchange={() => void loadScheduled()}
+							/>
+						{/key}
 					{/if}
 				{/if}
 

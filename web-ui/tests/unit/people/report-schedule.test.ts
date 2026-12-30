@@ -18,6 +18,13 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn(), beforeNavigate: vi.fn(), repl
 
 vi.mock('#lib/api/reports.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/reports.ts')>()),
+	getTrends: async () => null,
+	listReportSchedules: vi.fn(async () => []),
+	listSavedReports: async () => [
+		{ id: '1', title: 'Alpha' },
+		{ id: '2', title: 'Beta' }
+	],
+	getSavedReport: async (id: string) => ({ id, type: 'tickets', title: id, payload: {}, filters: {} }),
 	getReportSchedule: vi.fn(),
 	saveReportSchedule: vi.fn(),
 	deleteReportSchedule: vi.fn(async () => ({})),
@@ -349,4 +356,27 @@ describe('Schedule section', () => {
 		await user.click(send);
 		expect(await screen.findByText('Could not send the report: email is not set up')).toBeTruthy();
 	});
+});
+
+test('a late save cannot change the recipients of the next report', async () => {
+	HTMLElement.prototype.scrollIntoView = vi.fn();
+	const Reports = (await import('../../../src/routes/(console)/reports/+page.svelte')).default;
+	let resolveSave!: (value: api.ScheduleInfo) => void;
+	const saving = new Promise<api.ScheduleInfo>((r) => {
+		resolveSave = r;
+	});
+	vi.mocked(api.getReportSchedule)
+		.mockResolvedValueOnce(info({ schedule: weekly }))
+		.mockResolvedValueOnce(info({ schedule: { ...weekly, recipients: [{ email: 'beta@example.org' }] } }));
+	vi.mocked(api.saveReportSchedule).mockReturnValue(saving);
+	const user = userEvent.setup();
+	render(Reports);
+	await user.click(await screen.findByRole('button', { name: 'Open Alpha' }));
+	await user.click(await screen.findByRole('button', { name: 'Save schedule' }));
+	expect(api.saveReportSchedule).toHaveBeenCalledOnce();
+	await user.click(screen.getByRole('button', { name: 'Open Beta' }));
+	await waitFor(() => expect(screen.getByRole('checkbox', { name: 'anna' })).not.toBeChecked());
+	resolveSave(info({ schedule: weekly }));
+	await waitFor(() => expect(api.listReportSchedules).toHaveBeenCalledTimes(2));
+	expect(screen.getByRole('checkbox', { name: 'anna' })).not.toBeChecked();
 });

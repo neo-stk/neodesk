@@ -166,16 +166,20 @@
 	async function save() {
 		tried = true;
 		if (Object.keys(scheduleErrors(v, t)).length || busy) return;
+		const id = reportId;
 		busy = 'save';
 		status = { message: '', tone: 'neutral' };
 		try {
-			apply(await saveReportSchedule(reportId, scheduleBody(v)));
-			status = { message: t('reports.schedule_saved'), tone: 'ok' };
+			const next = await saveReportSchedule(id, scheduleBody(v));
 			onchange?.();
+			if (id !== reportId) return;
+			apply(next);
+			status = { message: t('reports.schedule_saved'), tone: 'ok' };
 		} catch (err) {
+			if (id !== reportId) return;
 			status = { message: t('reports.schedule_save_failed', { error: words(err) }), tone: 'error' };
 		} finally {
-			busy = null;
+			if (id === reportId) busy = null;
 		}
 	}
 
@@ -186,11 +190,13 @@
 		const id = reportId;
 		try {
 			const out = await sendReportNow(id);
+			if (id !== reportId) return;
 			status = { message: t('reports.schedule_sent_now', { count: formatNumber(out.sent) }), tone: 'ok' };
 		} catch (err) {
+			if (id !== reportId) return;
 			status = { message: t('reports.schedule_send_failed', { error: words(err) }), tone: 'error' };
 		} finally {
-			busy = null;
+			if (id === reportId) busy = null;
 		}
 		// the last run and its reason, as the server keeps them
 		try {
@@ -203,6 +209,7 @@
 
 	async function remove() {
 		if (busy) return;
+		const id = reportId;
 		const ok = await confirm({
 			title: t('reports.schedule_remove_title'),
 			message: t('reports.schedule_remove_confirm', { name }),
@@ -210,17 +217,21 @@
 			confirmIcon: ICONS.delete,
 			danger: true
 		});
-		if (!ok) return;
+		if (!ok || id !== reportId) return;
 		busy = 'remove';
 		try {
-			await deleteReportSchedule(reportId);
-			apply(await getReportSchedule(reportId));
-			status = { message: t('reports.schedule_removed'), tone: 'ok' };
+			await deleteReportSchedule(id);
 			onchange?.();
+			if (id !== reportId) return;
+			const next = await getReportSchedule(id);
+			if (id !== reportId) return;
+			apply(next);
+			status = { message: t('reports.schedule_removed'), tone: 'ok' };
 		} catch (err) {
+			if (id !== reportId) return;
 			status = { message: t('reports.schedule_remove_failed', { error: words(err) }), tone: 'error' };
 		} finally {
-			busy = null;
+			if (id === reportId) busy = null;
 		}
 	}
 </script>
