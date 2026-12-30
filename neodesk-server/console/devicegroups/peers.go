@@ -349,6 +349,9 @@ func (s *Service) cleanupStaleServerPeers(ctx context.Context, thresholdSeconds 
 	if !hasPeers {
 		return nil
 	}
+	// A device that is there writes its row about once a minute, whatever
+	// the console's own threshold is
+	thresholdSeconds = max(thresholdSeconds, 180)
 	where := s.db.Pick(`
                 WHERE status IN ('ONLINE', 'DEGRADED', 'CRITICAL')
                   AND last_online IS NOT NULL

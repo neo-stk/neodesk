@@ -449,6 +449,26 @@ func TestSeenSharedAcrossReplicasAndBackfilledFromFile(t *testing.T) {
 			t.Errorf("replica A versions = %q, want %q", got, want)
 		}
 
+		// An unchanged check-in isn't written again within the hour.
+		storedAt := func() (at int64) {
+			if err := db.QueryRow(ctx, `SELECT seen_at FROM companion_seen WHERE device_id = 'dev-a'`).Scan(&at); err != nil {
+				t.Fatal(err)
+			}
+			return at
+		}
+		for _, step := range []struct {
+			after   time.Duration
+			written bool
+		}{{time.Minute, false}, {storeEvery, true}} {
+			before := storedAt()
+			clkA.now = now.Add(step.after)
+			replicaA.Answer(ctx, Query{DeviceID: "dev-a", Kind: KindEmbedded, Version: "0.0.14", Bundle: "prof-a"})
+			if written := storedAt() != before; written != step.written {
+				t.Errorf("after %s: written %v, want %v", step.after, written, step.written)
+			}
+		}
+		clkA.now = now
+
 		// Older heartbeat arriving on replica B must not overwrite newer version.
 		clkB.now = now.Add(-time.Hour)
 		replicaB.Answer(ctx, Query{DeviceID: "dev-a", Kind: KindEmbedded, Version: "0.0.13", Bundle: "prof-a"})

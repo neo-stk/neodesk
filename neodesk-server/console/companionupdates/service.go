@@ -60,6 +60,9 @@ const (
 	seenFile = "companion-updates-seen.json"
 	// flushEvery is how often the versions are written to seenFile.
 	flushEvery = 5 * time.Minute
+	// storeEvery is how often an unchanged check-in is written to the
+	// database.
+	storeEvery = time.Hour
 	// rebuildTimeout bounds the source sync and the queueing of a rebuild.
 	rebuildTimeout = 30 * time.Minute
 )
@@ -101,7 +104,9 @@ type Service struct {
 	mu      sync.Mutex
 	seen    map[string]Seen
 	pending map[string]Seen
-	dirty   bool
+	// stored is what this server last wrote to companion_seen
+	stored map[string]Seen
+	dirty  bool
 }
 
 // Seen is what a Companion said in its last heartbeat.
@@ -119,7 +124,7 @@ func New(opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	s := &Service{opts: opts, seen: map[string]Seen{}, pending: map[string]Seen{}}
+	s := &Service{opts: opts, seen: map[string]Seen{}, pending: map[string]Seen{}, stored: map[string]Seen{}}
 	if raw, err := os.ReadFile(s.seenPath()); err == nil {
 		_ = json.Unmarshal(raw, &s.seen)
 	}
@@ -224,8 +229,12 @@ func (s *Service) note(ctx context.Context, q Query) {
 		s.seen[q.DeviceID] = seen
 		s.dirty = true
 	}
+	last, known := s.stored[q.DeviceID]
 	s.mu.Unlock()
-	if s.opts.Store != nil {
+	// A Companion checks in with every heartbeat; its row only needs to be
+	// about right as long as it says the same
+	same := known && last.Kind == seen.Kind && last.Version == seen.Version && last.Bundle == seen.Bundle
+	if s.opts.Store != nil && !(same && seen.At.Sub(last.At.Time).Abs() < storeEvery) {
 		if err := s.upsertSeen(ctx, q.DeviceID, seen); err != nil {
 			s.mu.Lock()
 			if prev, ok := s.pending[q.DeviceID]; !ok || !prev.At.After(seen.At.Time) {
@@ -237,6 +246,7 @@ func (s *Service) note(ctx context.Context, q Query) {
 			}
 		} else {
 			s.mu.Lock()
+			s.stored[q.DeviceID] = seen
 			if prev, ok := s.pending[q.DeviceID]; ok && !prev.At.After(seen.At.Time) {
 				delete(s.pending, q.DeviceID)
 			}
@@ -365,6 +375,11 @@ func (s *Service) Flush() error {
 		for id, seen := range s.seen {
 			if seen.At.Before(cutoff) {
 				delete(s.seen, id)
+			}
+		}
+		for id, seen := range s.stored {
+			if seen.At.Before(cutoff) {
+				delete(s.stored, id)
 			}
 		}
 		retry := make(map[string]Seen, len(s.pending))
