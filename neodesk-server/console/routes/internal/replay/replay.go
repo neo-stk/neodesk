@@ -156,7 +156,13 @@ func NewWorldWithAPI(t *testing.T, db *store.DB, configure func(cfg *config.Conf
 	if err != nil {
 		t.Fatalf("build the console: %v", err)
 	}
-	t.Cleanup(s.Stop)
+	t.Cleanup(func() {
+		s.Stop()
+		// What a request started in the background still reads the database.
+		// Stop waits for it only when the console's jobs run, as they do
+		// on a server
+		s.Deps().Alerts.Wait()
+	})
 	d := s.Deps()
 	s.Router().Get("/__test/signin/{role}", func(w http.ResponseWriter, r *http.Request) {
 		sess := kit.Session(r)
