@@ -134,6 +134,24 @@ func (c *clientSignIn) poll(code string) string {
 	return out.User.Name
 }
 
+// pollError is the app's poll, returning the error the server answered. It
+// asserts no token came alongside an error.
+func (c *clientSignIn) pollError(code string) string {
+	c.t.Helper()
+	var out struct {
+		Error string `json:"error"`
+		Token string `json:"access_token"`
+	}
+	raw := c.call(http.MethodGet, "/api/oidc/auth-query?code="+code+"&id=123456789&uuid=uuid-1", "", "198.51.100.9", "").Body.Bytes()
+	if err := json.Unmarshal(raw, &out); err != nil {
+		c.t.Fatal(err)
+	}
+	if out.Token != "" {
+		c.t.Fatalf("poll returned a token with error %q: %s", out.Error, raw)
+	}
+	return out.Error
+}
+
 var confirmField = regexp.MustCompile(`name="confirm" value="([^"]+)"`)
 
 func confirmOf(t *testing.T, page string) string {
@@ -178,7 +196,9 @@ func TestClientSignInWaitsForAllow(t *testing.T) {
 	}
 }
 
-// After Deny, or an answer that is neither, the sign-in is over.
+// After Deny, or an answer that is neither Allow, the app's next poll is
+// told the sign-in was declined, once, and the code cannot be allowed
+// afterwards.
 func TestClientSignInEndsWithDeny(t *testing.T) {
 	c := newClientSignIn(t)
 	for _, answer := range []string{"deny", ""} {
@@ -187,9 +207,13 @@ func TestClientSignInEndsWithDeny(t *testing.T) {
 		if done := c.browser(url.Values{"confirm": {secret}, "answer": {answer}}, "").Body.String(); !strings.Contains(done, "Sign-in denied") {
 			t.Errorf("answer %q: %s", answer, done)
 		}
-		c.browser(url.Values{"confirm": {secret}, "answer": {"allow"}}, "")
-		if name := c.poll(code); name != "" {
-			t.Errorf("answer %q signed in %q", answer, name)
+		// The app learns it was declined instead of waiting out its timeout.
+		if got := c.pollError(code); got != consoleLoginDeclinedMsg {
+			t.Errorf("answer %q: poll after deny = %q, want the declined text", answer, got)
+		}
+		// Told once: the code is ended and a later poll keeps polling.
+		if got := c.pollError(code); got != "No authed oidc is found" {
+			t.Errorf("answer %q: second poll = %q, want the keep-polling phrase", answer, got)
 		}
 	}
 }

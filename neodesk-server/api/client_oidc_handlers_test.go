@@ -341,6 +341,51 @@ func TestHandleClientOIDCAuthQueryOmittingDeviceRejected(t *testing.T) {
 	}
 }
 
+func TestHandleClientOIDCAuthQueryDeclined(t *testing.T) {
+	p := auth.NewOIDCProvider(&auth.OIDCConfig{
+		Enabled: true, ClientID: "c",
+		AuthorizationURL: "https://idp.example.com/a",
+		RedirectURL:      "http://localhost/cb",
+	})
+	_, code, err := p.BuildClientAuthURL("dev", "uuid", auth.ClientDeviceInfo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.DenyClientPending(code) {
+		t.Fatal("deny failed")
+	}
+	s := &Server{oidcProvider: p}
+
+	poll := func(id, uuid string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/oidc/auth-query?code="+code+"&id="+id+"&uuid="+uuid, nil)
+		rec := httptest.NewRecorder()
+		s.handleClientOIDCAuthQuery(rec, req)
+		return rec
+	}
+	errorOf := func(rec *httptest.ResponseRecorder) string {
+		var body map[string]string
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		return body["error"]
+	}
+
+	// A different device must not learn the result, and must not end the code.
+	if rec := poll("other", "uuid"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("mismatched device: status %d body %s", rec.Code, rec.Body.String())
+	}
+
+	// The matching device is told it was declined, with the same text as the
+	// console sign-in's decline.
+	rec := poll("dev", "uuid")
+	if rec.Code != http.StatusOK || errorOf(rec) != consoleLoginDeclinedMsg {
+		t.Fatalf("declined poll: status %d body %s", rec.Code, rec.Body.String())
+	}
+
+	// The code is ended once: a further poll gets the keep-polling phrase.
+	if rec := poll("dev", "uuid"); errorOf(rec) != "No authed oidc is found" {
+		t.Fatalf("second poll: body %s", rec.Body.String())
+	}
+}
+
 func TestHandleClientOIDCAuthQuerySuccessIncludesUserInfo(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()

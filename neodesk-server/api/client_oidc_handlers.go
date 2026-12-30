@@ -111,6 +111,23 @@ func (s *Server) handleClientOIDCAuthQuery(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// Declined in the browser: tell the matching device once, then end the
+	// code. Require the same non-empty id/uuid as the authed path so only
+	// the device that started the sign-in learns it was declined.
+	if pending.Denied {
+		if pending.ClientID != "" && (clientID == "" || pending.ClientID != clientID) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "device id mismatch"})
+			return
+		}
+		if pending.ClientUUID != "" && (clientUUID == "" || pending.ClientUUID != clientUUID) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "device uuid mismatch"})
+			return
+		}
+		s.oidcProvider.FailClientPending(code)
+		writeJSON(w, http.StatusOK, map[string]string{"error": consoleLoginDeclinedMsg})
+		return
+	}
+
 	if !pending.Authed {
 		writeJSON(w, http.StatusOK, map[string]string{
 			"error":   "No authed oidc is found",
