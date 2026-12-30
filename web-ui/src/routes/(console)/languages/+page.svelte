@@ -14,7 +14,7 @@
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { getMissing, getTexts, listLanguages, type LanguageRow, type Missing } from '#lib/api/languages.ts';
-	import { formatList, formatNumber, formatPercent, languageName } from '#lib/i18n/format.ts';
+	import { formatWords, formatNumber, formatPercent, languageName } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import {
@@ -87,7 +87,7 @@
 				'languages.status_legend',
 				'Reference language: the files the others are compared with. Needs review: the file is marked as not yet checked by a person.'
 			);
-		const names = formatList(refs);
+		const names = formatWords(refs);
 		return `${tf(
 			'languages.reference_legend',
 			"Reference language: {names}. Every other file is checked against their texts, and they can't be deleted.",

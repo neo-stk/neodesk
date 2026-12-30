@@ -31,7 +31,7 @@
 				>
 					<BrandLogo />
 				</a>
-				{#if session.appVersion}<span class="powered-version">{session.appVersion}</span>{/if}
+				{#if session.appVersion}<span class="powered-version" dir="ltr">{session.appVersion}</span>{/if}
 			</div>
 		{/if}
 	</div>

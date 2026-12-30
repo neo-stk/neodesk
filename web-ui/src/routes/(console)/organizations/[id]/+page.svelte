@@ -17,7 +17,7 @@
   #invitations and #device-groups open the tab they are on.
 -->
 <script lang="ts">
-	import { formatList } from '#lib/i18n/format.ts';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
@@ -275,7 +275,7 @@
 			parts.push(tn('organizations.open_invitations_one', 'organizations.open_invitations_other', n));
 		}
 		if (!parts.length) return '';
-		return t('organizations.side_counts', { list: formatList(parts) });
+		return t('organizations.side_counts', { list: formatWords(parts) });
 	});
 
 	let editing = $state(false);

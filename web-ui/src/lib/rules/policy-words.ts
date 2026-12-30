@@ -7,7 +7,7 @@
  *   valueWords('connection.mode', 'attended') // "Attended: ..."
  */
 
-import { formatList } from '#lib/i18n/format.ts';
+import { formatWords } from '#lib/i18n/format.ts';
 import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 import { kindOf, type WhoApplies } from './policies.ts';
 
@@ -62,7 +62,7 @@ export function fieldLabel(field: string): string {
 
 /** Settings' names as a list in the console's language: "A, B, and C" */
 export function fieldList(fields: readonly string[]): string {
-	return formatList(fields.map(fieldLabel));
+	return formatWords(fields.map(fieldLabel));
 }
 
 /**

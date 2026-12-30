@@ -15,7 +15,7 @@
 	import States from '#lib/ui/States.svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import { getShell, setShellUser, type ShellState } from '#lib/api/shell.ts';
-	import { formatList } from '#lib/i18n/format.ts';
+	import { formatWords } from '#lib/i18n/format.ts';
 	import { deviceLabel, opensSignedOutShell, type DeviceLike } from '../model.ts';
 
 	let { device, settle }: { device: DeviceLike; settle: (done: true | null) => void } = $props();
@@ -128,7 +128,7 @@
 					? tf(
 							'headless.mac_blocked',
 							"Off, because these organizations of this Mac haven't switched it on: {orgs}",
-							{ orgs: formatList(shell.signed_out.blocked_by.map((org) => org.name ?? '')) }
+							{ orgs: formatWords(shell.signed_out.blocked_by.map((org) => org.name ?? '')) }
 						)
 					: tf(
 							'headless.mac_off',
