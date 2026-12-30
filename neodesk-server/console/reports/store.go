@@ -594,24 +594,48 @@ func (e *Engine) networkTargets(ctx context.Context) ([]*goapi.Object, error) {
 	return out, nil
 }
 
+// lastChecksQuery returns the SQL and args that pick at most one row per
+// network target: its newest check in the report's period. On SQLite
+// network_checks.checked_at uses SQLite's native datetime('now') format, so
+// comparing nc.checked_at directly against datetime(?) lets the database
+// seek idx_network_checks_latest without sorting full history.
+func (e *Engine) lastChecksQuery(f Filters) (string, []any, error) {
+	compare := func(op string) string {
+		if e.db.IsPostgres() {
+			return " AND nc.checked_at " + op + " CAST(? AS TIMESTAMPTZ)"
+		}
+		return " AND nc.checked_at " + op + " datetime(?)"
+	}
+	period, args, err := e.rangeArgs(f.from, f.to, compare(">="), compare("<="))
+	if err != nil {
+		return "", nil, err
+	}
+	query := `SELECT c.target_id, c.status, c.rtt_ms, c.checked_at
+		FROM network_targets t
+		JOIN network_checks c ON c.id = (
+			SELECT nc.id FROM network_checks nc
+			WHERE nc.target_id = t.id` + period + `
+			ORDER BY nc.checked_at DESC, nc.id DESC
+			LIMIT 1
+		)`
+	return query, args, nil
+}
+
 // lastChecks is, for each network target, its newest check in the
 // report's period: status, rtt_ms and checked_at as the old drivers gave
 // them.
 func (e *Engine) lastChecks(ctx context.Context, f Filters) (map[string]*goapi.Object, error) {
-	period, args, err := e.inPeriod("checked_at", f.from, f.to)
+	query, args, err := e.lastChecksQuery(f)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := e.rows(ctx, "SELECT target_id, status, rtt_ms, checked_at FROM network_checks WHERE 1=1"+period+" ORDER BY checked_at DESC, id DESC", args...)
+	rows, err := e.rows(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read the network checks: %w", err)
 	}
 	out := map[string]*goapi.Object{}
 	for _, row := range rows {
-		key := e.clock.String(row.Get("target_id"))
-		if _, seen := out[key]; !seen {
-			out[key] = row
-		}
+		out[e.clock.String(row.Get("target_id"))] = row
 	}
 	return out, nil
 }

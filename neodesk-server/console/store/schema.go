@@ -327,6 +327,7 @@ func sqliteSteps() []step {
 	s = append(s, signOnLink()...)
 	// Since when an alert rule's condition holds for a device
 	s = append(s, createTable("alert_over"))
+	s = append(s, runScript("indexes_network_checks"))
 	return s
 }
 
@@ -455,6 +456,7 @@ func postgresSteps() []step {
 	s = append(s, signOnLink()...)
 	// Since when an alert rule's condition holds for a device
 	s = append(s, createTable("alert_over"))
+	s = append(s, runScript("indexes_network_checks"))
 	return s
 }
 
