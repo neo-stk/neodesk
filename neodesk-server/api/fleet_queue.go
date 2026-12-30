@@ -737,7 +737,7 @@ func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.Flee
 	if state != nil && state.Applied != "" {
 		applied = state.Applied
 	}
-	if want == applied {
+	if want == applied && (state == nil || state.Status == "applied") {
 		return false
 	}
 	if state != nil && state.Sent == want {
@@ -821,10 +821,10 @@ func (s *Server) fleetHeartbeat(deviceID string) {
 		return
 	}
 	if len(resources) == 0 {
-		// Nothing to get: only a device that applied a list before needs
-		// to hear that it is empty now
+		// Nothing to get unless this device had resources sent to it before
+		// that are not yet confirmed cleared
 		state, err := s.db.Fleet().GetFleetDeviceResources(deviceID)
-		if err != nil || state == nil || state.Applied == "" || state.Applied == db.FleetEmptyRevision {
+		if err != nil || state == nil || ((state.Applied == "" || state.Applied == db.FleetEmptyRevision) && state.Status == "applied") {
 			return
 		}
 	}

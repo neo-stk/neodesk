@@ -1713,3 +1713,17 @@ func TestFleetBusyAndOverlappingBatchesKeepOpenRunsVisible(t *testing.T) {
 		t.Fatalf("include_open=1 did not report later batch-1 finish: %s", doneBody)
 	}
 }
+
+func TestFleetClearsPartiallyAppliedResources(t *testing.T) {
+	srv, database := fleetServer(t)
+	fleet := database.Fleet()
+	if err := fleet.SaveFleetResourcesSent("PEERAAA1", "partial", 42); err != nil {
+		t.Fatal(err)
+	}
+	srv.fleetResourcesAnswer("PEERAAA1", 42, "error", json.RawMessage(`{"items":[{"id":1,"status":"ok"},{"id":2,"status":"error"}]}`))
+	srv.fleetHeartbeat("PEERAAA1")
+	got := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(got) != 1 || !strings.Contains(got[0].Args, `"resources":[]`) {
+		t.Fatalf("expected removal of the first resource, got %+v", got)
+	}
+}
