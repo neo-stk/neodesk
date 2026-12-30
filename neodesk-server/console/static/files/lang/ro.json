@@ -8418,7 +8418,8 @@
     "virtual_display": "Ecran virtual",
     "virtual_displays": "Ecrane virtuale",
     "windows_sessions": "Sesiuni Windows",
-    "zip_too_large": "Folderul este prea mare pentru o singură arhivă ZIP (cel mult {size})."
+    "zip_too_large": "Folderul este prea mare pentru o singură arhivă ZIP (cel mult {size}).",
+    "zip_too_many": "Folderul are prea multe fișiere pentru o singură arhivă ZIP (cel mult {count})."
   },
   "remote_dashboard": {
     "all_devices": "Toate dispozitivele",

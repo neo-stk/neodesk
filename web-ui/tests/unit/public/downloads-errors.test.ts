@@ -109,7 +109,7 @@ describe('the error page', () => {
 		render(ErrorView, { status: 404, standalone: true, appName: 'Acme' });
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Page not found');
 		expect(screen.getByText('Acme')).toBeInTheDocument();
-		expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+		expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/app/login');
 	});
 
 	test('403 signed in says who you are; a route message replaces the general one, the English default does not', () => {

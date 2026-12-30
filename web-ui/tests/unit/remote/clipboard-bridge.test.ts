@@ -281,6 +281,18 @@ describe('the remote computer to this one', () => {
 		vi.advanceTimersByTime(6000);
 		expect(b.copyArmed()).toBe(false);
 	});
+
+	test('Safari: a second copy key keeps its wait when the time of the first runs out', async () => {
+		const fake = fakeEnv({ webkit: true });
+		const { b } = bridge(fake);
+		b.copyKey();
+		await vi.advanceTimersByTimeAsync(4000);
+		b.copyKey();
+		await vi.advanceTimersByTimeAsync(2000);
+		b.fromRemote({ text: 'the second' });
+		await vi.runAllTimersAsync();
+		expect(await (fake.written[0] as Record<string, Blob>)['text/plain']!.text()).toBe('the second');
+	});
 });
 
 describe('keys', () => {

@@ -214,6 +214,17 @@ describe('Map keyboard mode on Linux peers', () => {
 	});
 });
 
+describe('Map keyboard mode on a Mac', () => {
+	test('keys send the Mac key codes, also the A key with its code 0', () => {
+		const code = (c: string) => g.RDKeyboardScancode.codeToScancode(c, 'Mac OS');
+		expect(['KeyA', 'KeyS', 'Enter', 'ShiftLeft', 'MetaLeft', 'ArrowUp', 'Delete'].map(code)).toEqual([
+			0, 1, 36, 56, 55, 126, 117
+		]);
+		const values = Object.values(g.RDKeyboardScancode.CODE_TO_MAC_KEYCODE);
+		expect(new Set(values).size).toBe(values.length);
+	});
+});
+
 describe('cancelling a RustDesk connect', () => {
 	test('Cancel while the rendezvous socket opens closes it, and nothing goes to the device afterwards', async () => {
 		const c = new g.RDSession(document.createElement('canvas'), { deviceId: '900100012', serverPubKey: '' });

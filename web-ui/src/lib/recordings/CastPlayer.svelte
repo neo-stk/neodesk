@@ -14,7 +14,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { refusalText } from '#lib/api/recordings.ts';
-	import { parseCast, type Cast } from '#lib/remote/recording/terminal.ts';
+	import { parseCast, type Cast, type CastEvent } from '#lib/remote/recording/terminal.ts';
 
 	let { src, label }: { src: string; label: string } = $props();
 
@@ -43,16 +43,8 @@
 	/** Draws everything up to time t from the start */
 	function seek(t: number) {
 		if (!cast || !term) return;
-		term.reset();
-		let out = '';
 		next = 0;
-		for (const e of cast.events) {
-			if (e.t > t) break;
-			if (e.code === 'o') out += e.data;
-			else if (e.code === 'r') resize(e.data);
-			next++;
-		}
-		if (out) term.write(out);
+		draw(due(t), true);
 		at = t;
 		if (playing) {
 			startedAt = performance.now();
@@ -61,9 +53,44 @@
 		}
 	}
 
-	function resize(size: string) {
-		const m = /^(\d+)x(\d+)$/.exec(size);
-		if (m && term) term.resize(Number(m[1]), Number(m[2]));
+	/** The events up to time t that are not drawn yet */
+	function due(t: number): CastEvent[] {
+		const from = next;
+		const events = cast?.events ?? [];
+		for (let e = events[next]; e && e.t <= t; e = events[next]) next++;
+		return events.slice(from, next);
+	}
+
+	/** What is drawn now; the next events wait for it */
+	let drawing = Promise.resolve();
+	/** Counts the redraws from the start: one that a newer one replaced stops */
+	let redraws = 0;
+
+	/**
+	 * Draws events after the ones before them. xterm takes output in later
+	 * but a size at once, so each size waits for the output before it.
+	 */
+	function draw(events: CastEvent[], fromStart = false) {
+		const mine = fromStart ? ++redraws : redraws;
+		const write = (out: string) => new Promise<void>((done) => (term ? term.write(out, done) : done()));
+		drawing = drawing.then(async () => {
+			if (mine !== redraws || !term || !cast) return;
+			if (fromStart) {
+				term.reset();
+				term.resize(cast.width, cast.height);
+			}
+			let out = '';
+			for (const e of events) {
+				if (e.code === 'o') out += e.data;
+				const size = e.code === 'r' && /^(\d+)x(\d+)$/.exec(e.data);
+				if (!size) continue;
+				await write(out);
+				out = '';
+				if (mine !== redraws) return;
+				term?.resize(Number(size[1]), Number(size[2]));
+			}
+			if (out) await write(out);
+		});
 	}
 
 	function schedule() {
@@ -83,15 +110,7 @@
 	function step() {
 		if (!cast || !term) return;
 		const now = startedFrom + ((performance.now() - startedAt) / 1000) * speed;
-		let out = '';
-		for (;;) {
-			const e = cast.events[next];
-			if (!e || e.t > now) break;
-			if (e.code === 'o') out += e.data;
-			else if (e.code === 'r') resize(e.data);
-			next++;
-		}
-		if (out) term.write(out);
+		draw(due(now));
 		at = Math.min(now, cast.duration);
 		schedule();
 	}

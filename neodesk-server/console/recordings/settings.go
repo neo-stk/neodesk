@@ -97,10 +97,12 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if s.key != nil {
 		out.KeyID = s.key.ID
 	}
+	// A setting that can't be read is not the default: the first error stands
+	var failed error
 	read := func(key string) string {
 		v, _, err := s.setting(ctx, key)
-		if err != nil {
-			return ""
+		if err != nil && failed == nil {
+			failed = fmt.Errorf("recordings: read %s: %w", key, err)
 		}
 		return v
 	}
@@ -121,7 +123,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if n, err := strconv.Atoi(read(keyWarnPercent)); err == nil && n >= 1 && n <= 99 {
 		out.WarnPercent = n
 	}
-	return out, nil
+	return out, failed
 }
 
 // SettingsProblem is a change that can't be saved: the setting and why.

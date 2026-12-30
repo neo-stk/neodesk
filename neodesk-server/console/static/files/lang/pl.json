@@ -8452,7 +8452,8 @@
     "virtual_display": "Wirtualny ekran",
     "virtual_displays": "Wirtualne ekrany",
     "windows_sessions": "Sesje Windows",
-    "zip_too_large": "Folder jest za duży na jedno archiwum ZIP (najwyżej {size})."
+    "zip_too_large": "Folder jest za duży na jedno archiwum ZIP (najwyżej {size}).",
+    "zip_too_many": "Folder zawiera za dużo plików na jedno archiwum ZIP (najwyżej {count})."
   },
   "remote_dashboard": {
     "all_devices": "Wszystkie urządzenia",

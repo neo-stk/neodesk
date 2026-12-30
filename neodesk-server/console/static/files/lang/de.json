@@ -8372,7 +8372,8 @@
     "virtual_display": "Virtueller Bildschirm",
     "virtual_displays": "Virtuelle Bildschirme",
     "windows_sessions": "Windows-Sitzungen",
-    "zip_too_large": "Der Ordner ist zu groß für ein ZIP-Archiv (höchstens {size})."
+    "zip_too_large": "Der Ordner ist zu groß für ein ZIP-Archiv (höchstens {size}).",
+    "zip_too_many": "Der Ordner hat zu viele Dateien für ein ZIP-Archiv (höchstens {count})."
   },
   "remote_dashboard": {
     "all_devices": "Alle Geräte",

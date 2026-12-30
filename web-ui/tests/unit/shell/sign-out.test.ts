@@ -18,6 +18,8 @@ vi.mock('../../../src/lib/shell/session-guard.svelte.ts', () => ({
 	broadcastExpired: vi.fn(),
 	stopGuard: vi.fn()
 }));
+// The console built for a subfolder
+vi.mock('$app/paths', () => ({ resolve: (p: string) => '/sub' + p }));
 const sessions = { count: 0, teardown: vi.fn() };
 vi.mock('#lib/remote/console-sessions.svelte.ts', () => ({ consoleSessions: sessions }));
 
@@ -35,7 +37,7 @@ describe('sign-out', () => {
 		await signOut();
 		expect(confirmed[0]!.message).toMatch(/Your open remote sessions end too \(2\)/);
 		expect(sessions.teardown).toHaveBeenCalledOnce();
-		expect(location.assign).toHaveBeenCalledWith('/login');
+		expect(location.assign).toHaveBeenCalledWith('/sub/login');
 	});
 
 	test('without sessions the question stays as it was', async () => {

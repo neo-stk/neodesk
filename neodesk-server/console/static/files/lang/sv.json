@@ -8378,7 +8378,8 @@
     "virtual_display": "Virtuell skärm",
     "virtual_displays": "Virtuella skärmar",
     "windows_sessions": "Windows-sessioner",
-    "zip_too_large": "Mappen är för stor för ett ZIP-arkiv (högst {size})."
+    "zip_too_large": "Mappen är för stor för ett ZIP-arkiv (högst {size}).",
+    "zip_too_many": "Mappen har för många filer för ett ZIP-arkiv (högst {count})."
   },
   "remote_dashboard": {
     "all_devices": "Alla enheter",

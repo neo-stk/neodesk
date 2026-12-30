@@ -63,9 +63,12 @@ export class ConsoleSessions {
 	/** Opens a device's session in the console or picks it; says where it went instead */
 	async open(deviceId: string, search = ''): Promise<OpenResult> {
 		this.problem = null;
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once here
+		const q = new URLSearchParams(search);
+		const filesOnConnect = q.get('panel') === 'files';
 		const v = this.viewer;
 		if (v?.sessions.some((s) => s.deviceId === deviceId)) {
-			v.switchTo(deviceId);
+			v.open(deviceId, '', '', { filesOnConnect });
 			return 'opened';
 		}
 		this.opening = deviceId;
@@ -86,10 +89,8 @@ export class ConsoleSessions {
 				this.viewer = new Viewer({ data, onleave: () => this.leave() });
 				this.viewer.setParked(!this.shown);
 			}
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once here
-			const q = new URLSearchParams(search);
 			this.viewer.open(data.device_id, data.device.name, data.device.platform, {
-				filesOnConnect: q.get('panel') === 'files',
+				filesOnConnect,
 				kind: q.get('session') === 'terminal' ? 'terminal' : 'screen'
 			});
 			return 'opened';

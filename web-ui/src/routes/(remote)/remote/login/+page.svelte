@@ -266,7 +266,7 @@
 		{/if}
 
 		<div class="login-footer">
-			<a href="/login" class="console-link"
+			<a href={link('/login')} class="console-link"
 				>{tf('viewer_login.open_console_login', 'Sign in to the console instead')}</a
 			>
 			{#if i18n.available.length > 1}

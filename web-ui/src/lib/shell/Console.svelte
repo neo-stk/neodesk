@@ -167,7 +167,7 @@
 
 	function backAsAdmin() {
 		announceImpersonationChange();
-		location.assign('/users');
+		location.assign(link('/users'));
 	}
 </script>
 

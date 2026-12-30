@@ -245,6 +245,15 @@ export class RDFileConnection {
 				if (data instanceof ArrayBuffer) this._handleRelayData(data);
 			});
 			this.conn.on('relay:close', () => {
+				// Also while the operator types the second factor, when no timer runs
+				if (this._loginReject) {
+					this._loginReject(
+						new Error(
+							tf('remote_viewer.fail_dropped', 'The connection to {name} dropped.', { name: this.deviceId })
+						)
+					);
+					return;
+				}
 				if (this._state !== 'disconnected' && this._state !== 'error') {
 					this._setState('disconnected');
 					this._emit('disconnected', 'File transfer relay closed');
@@ -658,6 +667,11 @@ export class RDFileConnection {
 				errLower.includes('totp') ||
 				errLower.includes('verification code')
 			) {
+				// A terminal and its files have no form for the code: the sign-in ends instead of waiting
+				if (!this._listeners['2fa_required']?.length) {
+					this._loginReject?.(new Error(tf('remote.2fa_required', 'Two-factor code required')));
+					return;
+				}
 				this._stopLoginTimeout();
 				this._emit('2fa_required');
 				return;

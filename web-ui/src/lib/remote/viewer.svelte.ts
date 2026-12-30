@@ -341,6 +341,8 @@ export class ViewerSession {
 	recording = $state(false);
 	/** The rule says always: the session is recorded from start to end and the recording can't be stopped */
 	mustRecord = $state(false);
+	/** The recording this connection had to have was ended before its picture: no picture may follow */
+	recordingEnded = false;
 	meshServerRecord = $state(false);
 	viewOnly = $state(false);
 	/** What the device lets this session use (PermissionInfo messages) */
@@ -601,6 +603,10 @@ export class Viewer {
 		const existing = this.sessions.find((s) => s.deviceId === deviceId);
 		if (existing) {
 			this.switchTo(deviceId);
+			if (opts.filesOnConnect) {
+				if (existing.view !== 'streaming') this.openFilesOnConnect = true;
+				else if (this.sheet !== 'files') void tick().then(() => this.openSheet('files'));
+			}
 			return;
 		}
 		if (opts.filesOnConnect) this.openFilesOnConnect = true;
@@ -666,6 +672,7 @@ export class Viewer {
 			return true;
 		}
 		const client = s.client;
+		s.recordingEnded = false;
 		try {
 			// A guest is told before the session starts that it is recorded (A297)
 			const rule = await prepare(
@@ -689,19 +696,29 @@ export class Viewer {
 			s.watermark = rule?.watermark
 				? { name: this.watermarkName(rule.guest_name), deviceId: s.deviceId }
 				: null;
-			return s.client === client && !s.closed;
+			// Cancelled or closed while the server answered: nothing connects, nothing stays recording
+			if (s.closed || s.view === 'ended') {
+				this.endUnusedRecording(s);
+				return false;
+			}
+			return s.client === client;
 		} catch (err) {
 			if (s.client !== client || s.closed) return false;
 			if (err instanceof RecordingUnavailable && err.reason === 'recording_declined') {
 				this.cancel(s);
 				return false;
 			}
-			const why = unavailable(err);
-			s.lastError = why.message;
-			s.endInfo = { reason: why.message, meta: null, at: Date.now(), step: s.stepId };
-			this.showFailure(s, 'recording_required');
+			this.refuseUnrecorded(s, err);
 			return false;
 		}
+	}
+
+	/** The session must be recorded and can't be */
+	private refuseUnrecorded(s: ViewerSession, err: unknown): void {
+		const why = unavailable(err);
+		s.lastError = why.message;
+		s.endInfo = { reason: why.message, meta: null, at: Date.now(), step: s.stepId };
+		this.showFailure(s, 'recording_required');
 	}
 
 	/** The name the watermark shows: the signed-in operator, or a guest link's guest */
@@ -727,6 +744,14 @@ export class Viewer {
 		}
 		s.mustRecord = true;
 		void this.beginRecording(s, upload);
+	}
+
+	/** The session ends without a picture: the recording the server started for it ends too */
+	private endUnusedRecording(s: ViewerSession): void {
+		const upload = takePrepared({ kind: this.recordingKind(), deviceId: s.deviceId, sessionId: '' });
+		if (!upload) return;
+		s.recordingEnded = true;
+		void upload.finish('closed', 0);
 	}
 
 	/** Starts the recorder of the canvas; with upload the server started the recording already */
@@ -799,7 +824,10 @@ export class Viewer {
 			/* not ready */
 		}
 		c.connect().catch((err: unknown) => {
-			if (s.client === c) this.fail(s, err instanceof Error ? err.message : '');
+			if (s.client !== c) return;
+			// Not every client reports a state when it can't connect
+			this.endUnusedRecording(s);
+			this.fail(s, err instanceof Error ? err.message : '');
 		});
 	}
 
@@ -862,6 +890,7 @@ export class Viewer {
 			files.close();
 		void s.recorder?.stop('closed');
 		s.recorder = null;
+		this.endUnusedRecording(s);
 		s.touch?.stop();
 		this.closeDisplayWindows(s);
 		const index = this.sessions.indexOf(s);
@@ -1177,6 +1206,7 @@ export class Viewer {
 					.catch(() => {});
 		});
 		on('session_start', () => {
+			if (s.recordingEnded) return;
 			this.showView(s, 'streaming');
 			this.resize();
 			if (this.isActive(s)) this.applyPrefs(s);
@@ -1324,7 +1354,8 @@ export class Viewer {
 		try {
 			await acceptCertificate(s.deviceId, fingerprint);
 			c.disconnect();
-			void c.connect();
+			// The recording of the refused try has ended: this one asks the rule again
+			if (await this.whenRecordable(s)) this.connectClient(s);
 		} catch (err) {
 			this.fail(s, err instanceof Error ? err.message : 'Certificate was not trusted');
 		}
@@ -1344,6 +1375,12 @@ export class Viewer {
 				if (s.view === 'connecting') this.setStep(s, 'signin');
 				break;
 			case 'streaming':
+				if (s.recordingEnded) {
+					// The failure shows first: the client's own end then keeps it
+					this.refuseUnrecorded(s, new Error('the recording ended before the picture'));
+					s.client?.disconnect();
+					break;
+				}
 				s.everStreamed = true;
 				if (!s.connectedAt) s.connectedAt = Date.now();
 				this.showView(s, 'streaming');
@@ -1354,6 +1391,7 @@ export class Viewer {
 				break;
 			case 'disconnected':
 			case 'error':
+				this.endUnusedRecording(s);
 				if (state === 'error') {
 					// The error event came first and already said what happened
 					if (s.view !== 'failed') this.fail(s, s.lastError || '');
@@ -1578,6 +1616,7 @@ export class Viewer {
 	/** The connection closed: ended by you, by the device, or failed on the way */
 	private finishEnd(s: ViewerSession): void {
 		if (s.closed) return;
+		this.endUnusedRecording(s);
 		if (s.endTimer) {
 			clearTimeout(s.endTimer);
 			s.endTimer = null;

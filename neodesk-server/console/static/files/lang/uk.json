@@ -8467,7 +8467,8 @@
     "virtual_display": "Віртуальний дисплей",
     "virtual_displays": "Віртуальні дисплеї",
     "windows_sessions": "Сеанси Windows",
-    "zip_too_large": "Папка завелика для одного ZIP-архіву (щонайбільше {size})."
+    "zip_too_large": "Папка завелика для одного ZIP-архіву (щонайбільше {size}).",
+    "zip_too_many": "У папці забагато файлів для одного ZIP-архіву (щонайбільше {count})."
   },
   "remote_dashboard": {
     "all_devices": "Усі пристрої",
