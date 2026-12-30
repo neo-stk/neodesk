@@ -3,9 +3,11 @@ package phase45
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -231,6 +233,8 @@ func (h *handlers) importOfficial(ctx context.Context, r *http.Request) {
 type autoImportAnswer struct {
 	Success bool `json:"success"`
 	companionreleases.AutoImportState
+	// KeepReleases is how many of the newest releases stay, 0 for all.
+	KeepReleases int `json:"keep_releases"`
 	// IntervalHours is how often the automatic import looks.
 	IntervalHours int `json:"interval_hours"`
 	// Off is true when NEODESK_COMPANION_AUTO_IMPORT=off keeps the
@@ -249,7 +253,7 @@ type autoImportAnswer struct {
 }
 
 func (h *handlers) autoImportAnswer(state companionreleases.AutoImportState) autoImportAnswer {
-	answer := autoImportAnswer{Success: true, AutoImportState: state,
+	answer := autoImportAnswer{Success: true, AutoImportState: state, KeepReleases: state.KeepReleases(),
 		IntervalHours: int(companionreleases.AutoImportInterval.Hours()), Versions: []companionupdates.VersionCount{},
 		Off: h.autoImportOff(), Importing: h.releases.Importing()}
 	if signed, ok := h.releases.Updates().LatestSigned(); ok {
@@ -277,14 +281,37 @@ func (h *handlers) autoImport(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, h.autoImportAnswer(h.releases.AutoImport()))
 }
 
-// setAutoImport answers PUT /api/companion-releases/auto-import {paused}:
-// it pauses or resumes the automatic import. Importing by hand works
-// either way.
+// setAutoImport answers PUT /api/companion-releases/auto-import {paused?,
+// keep_releases?}: it pauses or resumes the automatic import, and says how
+// many of the newest releases stay (0: all), at least one of the two.
+// Importing by hand works either way.
 func (h *handlers) setAutoImport(w http.ResponseWriter, r *http.Request) {
 	paused, ok := field(r, "paused").(bool)
-	if !ok {
+	number, chosen := field(r, "keep_releases").(float64)
+	if !ok && !chosen || !ok && field(r, "paused") != branding.Undefined {
 		fail(w, r, http.StatusBadRequest, "paused must be true or false")
 		return
+	}
+	keep := int(number)
+	if !chosen && field(r, "keep_releases") != branding.Undefined || float64(keep) != number || keep < 0 || keep > companionreleases.MaxKeepReleases {
+		fail(w, r, http.StatusBadRequest, fmt.Sprintf("keep_releases must be a whole number from 1 to %d, or 0 for all", companionreleases.MaxKeepReleases))
+		return
+	}
+	if chosen {
+		state, err := h.releases.SetKeepReleases(keep)
+		if err != nil {
+			h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
+			return
+		}
+		what := "the newest " + strconv.Itoa(keep)
+		if keep == companionreleases.KeepAll {
+			what = "all"
+		}
+		_ = h.d.LogAction(r, "settings_update", "Set how many imported NeoDesk Companion releases stay: "+what)
+		if !ok {
+			kit.JSON(w, r, http.StatusOK, h.autoImportAnswer(state))
+			return
+		}
 	}
 	user := ""
 	if u := kit.User(r); u != nil {

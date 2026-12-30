@@ -1376,7 +1376,8 @@
     "action_ticket_sync_enabled": "Ticketsynchronisatieverbinding ingeschakeld",
     "action_ticket_sync_run": "Ticketsynchronisatie handmatig gestart",
     "action_ticket_sync_secret_rotated": "Webhook-geheim van ticketsynchronisatie vernieuwd",
-    "action_ticket_sync_tested": "Ticketsynchronisatieverbinding getest"
+    "action_ticket_sync_tested": "Ticketsynchronisatieverbinding getest",
+    "action_generic_agent_release_removed": "Oude NeoDesk Companion-releases verwijderd"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",
@@ -3181,7 +3182,11 @@
     "approved_is": "Goedgekeurd: {version}",
     "approved_none": "Goedgekeurd: nog geen",
     "approval_waiting": "{version} wacht op goedkeuring.",
-    "approval_where": "Keur deze goed in de updategroepen hieronder."
+    "approval_where": "Keur deze goed in de updategroepen hieronder.",
+    "keep_label": "De nieuwste releases bewaren",
+    "keep_all": "Alle",
+    "keep_saved": "Opgeslagen.",
+    "keep_hint": "Oudere geïmporteerde releases worden verwijderd, behalve een release waarop een groep is ingesteld en releases van de laatste 7 dagen. Zolang het importeren is gepauzeerd, wordt niets verwijderd."
   },
   "cross_platform": {
     "arch_breakdown": "Processorarchitecturen",

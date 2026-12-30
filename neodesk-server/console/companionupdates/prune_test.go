@@ -2,8 +2,10 @@ package companionupdates
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -22,8 +24,10 @@ func TestOldReleasesGo(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		data := t.TempDir()
 		now := time.Now()
+		var logged []string
 		releases := companionreleases.New(companionreleases.Options{DataDir: data})
-		s := New(Options{Store: db, Releases: releases, DataDir: data, Now: func() time.Time { return now }})
+		s := New(Options{Store: db, Releases: releases, DataDir: data, Now: func() time.Time { return now },
+			Audit: func(_ context.Context, action, details string) { logged = append(logged, action+": "+details) }})
 		put := func(tag string, signed bool, age time.Duration) {
 			release(t, releases, tag, signed)
 			dir := filepath.Join(releases.Root(), tag)
@@ -77,7 +81,38 @@ func TestOldReleasesGo(t *testing.T) {
 		if _, err := releases.SetPaused(false, "admin"); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := releases.SetKeepReleases(companionreleases.KeepAll); err != nil {
+			t.Fatal(err)
+		}
 		s.prune(ctx)
+		if got := tags(); !slices.Equal(got, all) || len(logged) != 0 {
+			t.Fatalf("with every release to stay: %v, logged %v", got, logged)
+		}
+		if _, err := releases.SetKeepReleases(companionreleases.DefaultKeepReleases); err != nil {
+			t.Fatal(err)
+		}
+		// Somebody downloads a file of a release that goes: where the folder
+		// can move he gets it to its end, on Windows the release stays
+		download, err := os.Open(releases.ResolveAsset("companion-v1.0.0", "NeoDesk-Companion-x64.msi"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.prune(ctx)
+		if body, err := io.ReadAll(download); err != nil || string(body) != "msi of companion-v1.0.0" {
+			t.Errorf("the download that ran: %q %v", body, err)
+		}
+		_ = download.Close()
+		gone := "companion-v1.3.0, companion-v1.0.0"
+		if runtime.GOOS == "windows" {
+			gone = "companion-v1.3.0"
+		}
+		if len(logged) != 1 || logged[0] != "generic_agent_release_removed: Removed old NeoDesk Companion releases, the newest 3 stay: "+gone {
+			t.Errorf("the audit log: %q", logged)
+		}
+		s.prune(ctx)
+		if runtime.GOOS != "windows" && len(logged) != 1 {
+			t.Errorf("an entry of a run that removed nothing: %q", logged)
+		}
 		want := []string{"companion-v1.1.0", "companion-v1.10.0", "companion-v1.11.0", "companion-v1.12.0", "companion-v1.2.0", "companion-v1.9.0", "my-notes"}
 		if got := tags(); !slices.Equal(got, want) {
 			t.Fatalf("what stays:\n got %v\nwant %v", got, want)

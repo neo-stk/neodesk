@@ -1376,7 +1376,8 @@
     "action_ticket_sync_enabled": "티켓 동기화 연결 켜짐",
     "action_ticket_sync_run": "티켓 동기화 실행됨",
     "action_ticket_sync_secret_rotated": "티켓 동기화 웹훅 시크릿 교체됨",
-    "action_ticket_sync_tested": "티켓 동기화 연결 테스트됨"
+    "action_ticket_sync_tested": "티켓 동기화 연결 테스트됨",
+    "action_generic_agent_release_removed": "오래된 NeoDesk Companion 릴리스 제거됨"
   },
   "auditforward": {
     "action_failed": "작업을 완료하지 못했습니다: {reason}",
@@ -3181,7 +3182,11 @@
     "approved_is": "승인됨: {version}",
     "approved_none": "승인됨: 아직 없음",
     "approval_waiting": "{version}이(가) 승인을 기다리고 있습니다.",
-    "approval_where": "아래 업데이트 그룹에서 승인하세요."
+    "approval_where": "아래 업데이트 그룹에서 승인하세요.",
+    "keep_label": "유지할 최신 릴리스",
+    "keep_all": "모두",
+    "keep_saved": "저장했습니다.",
+    "keep_hint": "가져온 이전 릴리스는 제거됩니다. 그룹에 지정된 릴리스와 최근 7일 이내에 가져온 릴리스는 남습니다. 가져오기가 일시 중지된 동안에는 아무것도 제거되지 않습니다."
   },
   "cross_platform": {
     "arch_breakdown": "프로세서 아키텍처",

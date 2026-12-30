@@ -78,6 +78,25 @@ func TestAutoImportPauseAndResume(t *testing.T) {
 			t.Errorf("audit: %v", actions)
 		}
 
+		// How many releases stay is chosen on its own or with the pause
+		if first["keep_releases"] != float64(3) {
+			t.Errorf("releases that stay by default: %v", first["keep_releases"])
+		}
+		for _, body := range []string{`{}`, `{"keep_releases":-1}`, `{"keep_releases":1.5}`, `{"keep_releases":"3"}`, `{"keep_releases":1001}`, `{"paused":"no","keep_releases":2}`} {
+			if rec := put(body); rec.Code != http.StatusBadRequest {
+				t.Errorf("%s: %d %s", body, rec.Code, rec.Body.String())
+			}
+		}
+		if got := read(); got["keep_releases"] != float64(3) || got["paused"] != false {
+			t.Errorf("after the refused ones: %v", got)
+		}
+		if rec := put(`{"keep_releases":0}`); rec.Code != 200 || read()["keep_releases"] != float64(0) {
+			t.Errorf("all: %d %s", rec.Code, rec.Body.String())
+		}
+		if rec := put(`{"paused":true,"keep_releases":5}`); rec.Code != 200 || read()["keep_releases"] != float64(5) || read()["paused"] != true {
+			t.Errorf("both: %d %s", rec.Code, rec.Body.String())
+		}
+
 		// The release Companions get is the newest one with its signed manifest
 		dir := filepath.Join(h.releases.Root(), "companion-v0.0.15")
 		for name, body := range map[string]string{"manifest.json": "{}", "signed-manifest.json": "{}", "manifest.sig": "s"} {

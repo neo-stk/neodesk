@@ -7822,6 +7822,10 @@
           "last_error": {
            "type": "string"
           },
+          "keep_releases": {
+           "type": "integer",
+           "description": "How many of the newest imported releases stay, 0 for all. Older ones are removed after a look of the automatic import, except those a group is set to, the newest one Companions can update to, and those imported in the last 7 days"
+          },
           "interval_hours": {
            "type": "integer",
            "description": "How often the automatic import looks for a new release"
@@ -7872,6 +7876,7 @@
          "required": [
           "success",
           "paused",
+          "keep_releases",
           "interval_hours",
           "offered",
           "versions"
@@ -7892,7 +7897,8 @@
    },
    "put": {
     "operationId": "companionAutoImportSet",
-    "summary": "Pause or resume the automatic import of NeoDesk Companion releases",
+    "summary": "Pause or resume the automatic import of NeoDesk Companion releases, and choose how many stay",
+    "description": "At least one of the two. Nothing is removed while the automatic import is paused.",
     "tags": [
      "companion"
     ],
@@ -7905,11 +7911,14 @@
         "properties": {
          "paused": {
           "type": "boolean"
+         },
+         "keep_releases": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "How many of the newest imported releases stay; 0 keeps all"
          }
-        },
-        "required": [
-         "paused"
-        ]
+        }
        }
       }
      }
@@ -7960,6 +7969,10 @@
           "last_error": {
            "type": "string"
           },
+          "keep_releases": {
+           "type": "integer",
+           "description": "How many of the newest imported releases stay, 0 for all. Older ones are removed after a look of the automatic import, except those a group is set to, the newest one Companions can update to, and those imported in the last 7 days"
+          },
           "interval_hours": {
            "type": "integer",
            "description": "How often the automatic import looks for a new release"
@@ -8010,6 +8023,7 @@
          "required": [
           "success",
           "paused",
+          "keep_releases",
           "interval_hours",
           "offered",
           "versions"

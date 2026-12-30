@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "Koneksi sinkronisasi tiket diaktifkan",
     "action_ticket_sync_run": "Sinkronisasi tiket dijalankan",
     "action_ticket_sync_secret_rotated": "Rahasia webhook sinkronisasi tiket diganti",
-    "action_ticket_sync_tested": "Koneksi sinkronisasi tiket diuji"
+    "action_ticket_sync_tested": "Koneksi sinkronisasi tiket diuji",
+    "action_generic_agent_release_removed": "Rilis lama NeoDesk Companion dihapus"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "Disetujui: {version}",
     "approved_none": "Disetujui: belum ada",
     "approval_waiting": "{version} menunggu persetujuan.",
-    "approval_where": "Setujui di grup pembaruan di bawah."
+    "approval_where": "Setujui di grup pembaruan di bawah.",
+    "keep_label": "Simpan rilis terbaru",
+    "keep_all": "Semua",
+    "keep_saved": "Tersimpan.",
+    "keep_hint": "Rilis lama yang diimpor dihapus, kecuali rilis yang ditetapkan untuk sebuah grup dan yang diimpor dalam 7 hari terakhir. Tidak ada yang dihapus selama impor dijeda."
   },
   "cross_platform": {
     "arch_breakdown": "Arsitektur prosesor",

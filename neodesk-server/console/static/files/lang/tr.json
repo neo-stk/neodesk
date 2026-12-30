@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "Talep eşitleme bağlantısı açıldı",
     "action_ticket_sync_run": "Talep eşitleme çalıştırıldı",
     "action_ticket_sync_secret_rotated": "Talep eşitleme webhook gizli anahtarı yenilendi",
-    "action_ticket_sync_tested": "Talep eşitleme bağlantısı test edildi"
+    "action_ticket_sync_tested": "Talep eşitleme bağlantısı test edildi",
+    "action_generic_agent_release_removed": "Eski NeoDesk Companion sürümleri kaldırıldı"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "Onaylandı: {version}",
     "approved_none": "Onaylandı: henüz yok",
     "approval_waiting": "{version} onay bekliyor.",
-    "approval_where": "Aşağıdaki güncelleme gruplarında onaylayın."
+    "approval_where": "Aşağıdaki güncelleme gruplarında onaylayın.",
+    "keep_label": "En yeni sürümleri sakla",
+    "keep_all": "Tümü",
+    "keep_saved": "Kaydedildi.",
+    "keep_hint": "İçe aktarılmış daha eski sürümler kaldırılır; bir grubun ayarlı olduğu sürüm ve son 7 günde içe aktarılanlar kalır. İçe aktarma duraklatılmışken hiçbir şey kaldırılmaz."
   },
   "cross_platform": {
     "arch_breakdown": "İşlemci mimarileri",

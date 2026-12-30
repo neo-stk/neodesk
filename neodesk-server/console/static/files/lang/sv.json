@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "Anslutning för ärendesynk påslagen",
     "action_ticket_sync_run": "Ärendesynk körd manuellt",
     "action_ticket_sync_secret_rotated": "Webhook-hemlighet för ärendesynk förnyad",
-    "action_ticket_sync_tested": "Anslutning för ärendesynk testad"
+    "action_ticket_sync_tested": "Anslutning för ärendesynk testad",
+    "action_generic_agent_release_removed": "Gamla NeoDesk Companion-releaser borttagna"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "Godkänd: {version}",
     "approved_none": "Godkänd: ingen ännu",
     "approval_waiting": "{version} väntar på godkännande.",
-    "approval_where": "Godkänn den i uppdateringsgrupperna nedan."
+    "approval_where": "Godkänn den i uppdateringsgrupperna nedan.",
+    "keep_label": "Behåll de senaste releaserna",
+    "keep_all": "Alla",
+    "keep_saved": "Sparat.",
+    "keep_hint": "Äldre importerade releaser tas bort, utom en som en grupp är inställd på och de som importerats de senaste 7 dagarna. Inget tas bort medan importen är pausad."
   },
   "cross_platform": {
     "arch_breakdown": "Processorarkitekturer",

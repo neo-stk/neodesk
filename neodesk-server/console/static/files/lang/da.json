@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "Forbindelse til sagssynkronisering slået til",
     "action_ticket_sync_run": "Sagssynkronisering kørt manuelt",
     "action_ticket_sync_secret_rotated": "Webhook-hemmelighed for sagssynkronisering fornyet",
-    "action_ticket_sync_tested": "Forbindelse til sagssynkronisering testet"
+    "action_ticket_sync_tested": "Forbindelse til sagssynkronisering testet",
+    "action_generic_agent_release_removed": "Gamle NeoDesk Companion-releases fjernet"
   },
   "auditforward": {
     "action_failed": "Det lykkedes ikke: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "Godkendt: {version}",
     "approved_none": "Godkendt: ingen endnu",
     "approval_waiting": "{version} venter på godkendelse.",
-    "approval_where": "Godkend den i opdateringsgrupperne nedenfor."
+    "approval_where": "Godkend den i opdateringsgrupperne nedenfor.",
+    "keep_label": "Behold de nyeste releases",
+    "keep_all": "Alle",
+    "keep_saved": "Gemt.",
+    "keep_hint": "Ældre importerede releases fjernes, undtagen en som en gruppe er sat til, og dem der er importeret inden for de sidste 7 dage. Intet fjernes, mens importen er sat på pause."
   },
   "cross_platform": {
     "arch_breakdown": "Processorarkitekturer",

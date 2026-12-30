@@ -37,6 +37,10 @@ const STRINGS = {
 		auto_last_import: 'Last import',
 		auto_offered: 'Update for installed Companions',
 		auto_offered_none: 'None yet.',
+		keep_label: 'Keep the newest releases',
+		keep_all: 'All',
+		keep_hint: 'Older ones are removed.',
+		keep_saved: 'Saved.',
 		auto_check_line: '{date}, {result}',
 		auto_import_line: '{version}, {date}',
 		release_label: 'Imported release',
@@ -128,6 +132,8 @@ beforeEach(() => {
 		if (url.pathname === '/api/companion-releases/auto-import') {
 			if (method === 'PUT') {
 				if (putFails) return json(500, { success: false, error: 'disk full' });
+				const keep = (body as { keep_releases?: number }).keep_releases;
+				if (keep !== undefined) return json(200, (state = { ...state, keep_releases: keep }));
 				const paused = (body as { paused: boolean }).paused;
 				state = paused
 					? { ...state, paused, paused_by: 'demo', paused_at: '2026-12-01T09:00:00.000Z' }
@@ -186,6 +192,21 @@ test('opening Companion update groups fetches the group results on the first tog
 	details.dispatchEvent(new Event('toggle'));
 	expect(requested()).toBe(true);
 	expect(await screen.findByRole('rowheader', { name: 'Pilot' })).toBeVisible();
+});
+
+test('how many releases stay is chosen beside the import; a choice that fails goes back', async () => {
+	state = { ...state, keep_releases: 7 };
+	render(Page);
+	const select = await screen.findByRole('combobox', { name: 'Keep the newest releases' });
+	// A number set over the API is a choice too
+	expect(select).toHaveValue('7');
+	await userEvent.selectOptions(select, 'All');
+	expect(await screen.findByText('Saved.')).toBeVisible();
+	expect(puts()).toEqual([{ keep_releases: 0 }]);
+	expect(select).toHaveValue('0');
+	putFails = true;
+	await userEvent.selectOptions(select, '3');
+	await waitFor(() => expect(select).toHaveValue('0'));
 });
 
 test('the waiting-for-approval line shows without fetching the rollout', async () => {

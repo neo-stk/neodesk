@@ -45,6 +45,7 @@
     "json": {
      "importing": false,
      "interval_hours": 6,
+     "keep_releases": 3,
      "off": true,
      "offered": null,
      "paused": true,
@@ -94,6 +95,7 @@
     "json": {
      "importing": false,
      "interval_hours": 6,
+     "keep_releases": 3,
      "off": true,
      "offered": null,
      "paused": true,

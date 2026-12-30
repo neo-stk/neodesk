@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "Đã bật kết nối đồng bộ phiếu",
     "action_ticket_sync_run": "Đã chạy đồng bộ phiếu",
     "action_ticket_sync_secret_rotated": "Đã tạo lại bí mật webhook đồng bộ phiếu",
-    "action_ticket_sync_tested": "Đã kiểm tra kết nối đồng bộ phiếu"
+    "action_ticket_sync_tested": "Đã kiểm tra kết nối đồng bộ phiếu",
+    "action_generic_agent_release_removed": "Đã gỡ các bản phát hành NeoDesk Companion cũ"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "Đã phê duyệt: {version}",
     "approved_none": "Đã phê duyệt: chưa có",
     "approval_waiting": "{version} đang chờ phê duyệt.",
-    "approval_where": "Phê duyệt trong các nhóm cập nhật bên dưới."
+    "approval_where": "Phê duyệt trong các nhóm cập nhật bên dưới.",
+    "keep_label": "Giữ các bản phát hành mới nhất",
+    "keep_all": "Tất cả",
+    "keep_saved": "Đã lưu.",
+    "keep_hint": "Các bản phát hành cũ đã nhập sẽ bị gỡ, trừ bản được đặt cho một nhóm và các bản nhập trong 7 ngày qua. Không gỡ gì khi việc nhập đang tạm dừng."
   },
   "cross_platform": {
     "arch_breakdown": "Kiến trúc bộ xử lý",

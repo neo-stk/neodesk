@@ -1390,7 +1390,8 @@
     "action_ticket_sync_enabled": "Conexiune de sincronizare tichete pornită",
     "action_ticket_sync_run": "Sincronizare tichete pornită manual",
     "action_ticket_sync_secret_rotated": "Secretul webhook de sincronizare tichete a fost reînnoit",
-    "action_ticket_sync_tested": "Conexiune de sincronizare tichete testată"
+    "action_ticket_sync_tested": "Conexiune de sincronizare tichete testată",
+    "action_generic_agent_release_removed": "Versiuni vechi NeoDesk Companion eliminate"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -3200,7 +3201,11 @@
     "approved_is": "Aprobată: {version}",
     "approved_none": "Aprobată: încă niciuna",
     "approval_waiting": "{version} așteaptă aprobarea.",
-    "approval_where": "Aprob-o în grupurile de actualizare de mai jos."
+    "approval_where": "Aprob-o în grupurile de actualizare de mai jos.",
+    "keep_label": "Păstrează cele mai noi versiuni",
+    "keep_all": "Toate",
+    "keep_saved": "Salvat.",
+    "keep_hint": "Versiunile importate mai vechi sunt eliminate, în afară de cea setată pentru un grup și de cele importate în ultimele 7 zile. Nimic nu este eliminat cât timp importul este în pauză."
   },
   "cross_platform": {
     "arch_breakdown": "Arhitecturi de procesor",

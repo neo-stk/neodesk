@@ -22,8 +22,10 @@ package companionupdates
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -530,7 +532,8 @@ func (s *Service) Look(ctx context.Context) string {
 // While the automatic import is paused everything stays.
 func (s *Service) prune(ctx context.Context) {
 	releases := s.opts.Releases
-	if s.opts.Store == nil || releases.AutoImport().Paused {
+	state := releases.AutoImport()
+	if s.opts.Store == nil || state.Paused {
 		return
 	}
 	pinned := func(tag string) (bool, error) {
@@ -549,14 +552,27 @@ func (s *Service) prune(ctx context.Context) {
 	if official := releases.Updates(); official != releases {
 		caches = append(caches, official)
 	}
+	var gone []string
 	for _, cache := range caches {
-		removed, err := cache.Prune(pinned)
-		if len(removed) > 0 && s.opts.Log != nil {
-			s.opts.Log.Info("Removed old NeoDesk Companion releases: " + strings.Join(removed, ", "))
+		removed, err := cache.Prune(state.KeepReleases(), pinned)
+		for _, tag := range removed {
+			if !slices.Contains(gone, tag) {
+				gone = append(gone, tag)
+			}
 		}
 		if err != nil && s.opts.Log != nil {
 			s.opts.Log.Warn("Old Companion releases not removed:", err.Error())
 		}
+	}
+	if len(gone) == 0 {
+		return
+	}
+	line := fmt.Sprintf("Removed old NeoDesk Companion releases, the newest %d stay: %s", state.KeepReleases(), strings.Join(gone, ", "))
+	if s.opts.Log != nil {
+		s.opts.Log.Info(line)
+	}
+	if s.opts.Audit != nil {
+		s.opts.Audit(ctx, "generic_agent_release_removed", line)
 	}
 }
 

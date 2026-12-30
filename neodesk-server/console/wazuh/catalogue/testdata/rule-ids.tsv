@@ -665,3 +665,4 @@
 766	audit_action	ticket_sync_secret_rotated
 767	audit_action	ticket_sync_tested
 768	audit_action	signon_link_cleared
+769	audit_action	generic_agent_release_removed

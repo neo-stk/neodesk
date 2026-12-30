@@ -1376,7 +1376,8 @@
     "action_ticket_sync_enabled": "Conexión de sincronización de tickets activada",
     "action_ticket_sync_run": "Sincronización de tickets ejecutada manualmente",
     "action_ticket_sync_secret_rotated": "Secreto del webhook de sincronización de tickets renovado",
-    "action_ticket_sync_tested": "Conexión de sincronización de tickets probada"
+    "action_ticket_sync_tested": "Conexión de sincronización de tickets probada",
+    "action_generic_agent_release_removed": "Versiones antiguas de NeoDesk Companion eliminadas"
   },
   "auditforward": {
     "action_failed": "No funcionó: {reason}",
@@ -3181,7 +3182,11 @@
     "approved_is": "Aprobada: {version}",
     "approved_none": "Aprobada: ninguna aún",
     "approval_waiting": "{version} espera aprobación.",
-    "approval_where": "Apruébela en los grupos de actualización de abajo."
+    "approval_where": "Apruébela en los grupos de actualización de abajo.",
+    "keep_label": "Conservar las versiones más recientes",
+    "keep_all": "Todas",
+    "keep_saved": "Guardado.",
+    "keep_hint": "Las versiones importadas más antiguas se eliminan, salvo la que tenga fijada un grupo y las importadas en los últimos 7 días. No se elimina nada mientras la importación está en pausa."
   },
   "cross_platform": {
     "arch_breakdown": "Arquitecturas de procesador",
