@@ -1756,8 +1756,8 @@
     "alerts_count_one": "{count} riasztás",
     "alerts_note": "A szabályai által létrehozott riasztások és az új eszközökről, csatlakozási kérelmekről és ismételt sikertelen bejelentkezésekről szóló biztonsági riasztások, a legújabb elöl. Nyugtázza a riasztást, ha valaki már megnézte.",
     "alerts_subtitle": "A kiváltott riasztások megtekintése és nyugtázása",
-    "checked_disk": "Akkor ellenőrizve, amikor egy eszköz elküldi a leltárát.",
-    "checked_idle": "Az eszköz minden tevékenységi jelentésénél ellenőrizve.",
+    "checked_disk": "Az eszköz minden használati jelentésénél ellenőrizve.",
+    "checked_idle": "A tétlenségi idejét megosztó eszköz minden használati jelentésénél ellenőrizve. Ezt egy házirend vagy az alkalmazás beállítása kapcsolja be.",
     "checked_offline": "Percenként egyszer ellenőrizve. A szüneteltetett számítógép nem számít offline-nak: be van kapcsolva, csak nem fogad kapcsolatokat.",
     "checked_usage": "Az eszköz minden használati jelentésénél ellenőrizve.",
     "cmd_type_reboot": "Eszköz újraindítása",
@@ -1916,7 +1916,10 @@
     "unit_seconds": "másodperc",
     "view_result": "Eredmény megtekintése",
     "waiting_count": "{count} az eszközre vár",
-    "type_disk_usage_all": "Lemezhasználat, az összes lemez együtt (%)"
+    "type_disk_usage_all": "Lemezhasználat, az összes lemez együtt (%)",
+    "idle_limits": "Nagyobb mint, és legalább {seconds} másodperc (10 perc).",
+    "idle_not_run": "A NeoDesk alkalmazásainál nem fut. A tétlenségi szabályok csak a „Nagyobb mint” összehasonlítást és legalább 10 percet fogadnak el, hogy a riasztásokból senki ne lássa, mikor kezdi és fejezi be valaki a munkát.",
+    "idle_not_run_short": "A NeoDesk alkalmazásainál nem fut"
   },
   "backup": {
     "backup_date": "Biztonsági mentés dátuma",
@@ -7790,6 +7793,8 @@
     "blocked_range_n": "Letiltott IP-tartomány {n}",
     "allow_shell_signed_out": "Terminál és fájlok, amikor senki sincs bejelentkezve egy Macen",
     "help_allow_shell_signed_out": "Be: a parancssort megnyitni jogosult fiókok terminált nyitnak és fájlokat küldenek azokon a kezelt Maceken, ahol senki sincs bejelentkezve, a Mac parancssori felhasználójának jogaival. A munkamenet véget ér, amikor valaki bejelentkezik; amit sudóval indítottak, tovább futhat. A felhasználóváltás után a háttérben maradt munkamenet bejelentkezettnek számít. Ha nincs beállítva, kikapcsolva marad.",
+    "share_idle_time": "Tétlenségi idő megosztása a kiszolgálóval",
+    "help_share_idle_time": "Be: az alkalmazások közlik a kiszolgálóval, mennyi ideje használták utoljára a billentyűzetet vagy az egeret, a tétlenségi idő riasztási szabályaihoz. A kiszolgáló az időt csak az általa kiadott riasztásban őrzi meg. Ki: a felhasználók nem kapcsolhatják be. Ha nincs beállítva, minden eszköz maga dönt, és kezdetben ki van kapcsolva.",
     "auto_update_headless": "A NeoDesk Headless automatikus frissítése",
     "help_auto_update_headless": "Be: a NeoDesk Headlesst futtató szerverek maguktól telepítik az új verziókat, amint nincs nyitott munkamenet vagy feladat, Windowson és Linuxon a hordozható csomagnál. Az apt és a dnf a saját csomagjait frissíti. Ha nincs beállítva, a szerver dönt, ahol ki van kapcsolva."
   },

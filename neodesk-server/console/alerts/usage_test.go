@@ -2,10 +2,12 @@ package alerts
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -67,6 +69,56 @@ func TestUsageIsCheckedAgainstItsRules(t *testing.T) {
 			if !found {
 				t.Errorf("no alert %+v in %+v", w, got)
 			}
+		}
+	})
+}
+
+// A rule on idle time runs with "greater than" and ten minutes or more only:
+// nobody can tell from the alerts when somebody comes and goes. When a
+// device stops sharing, its stretch ends, and idle again after that raises
+// the next alert. The stretches of other rules stay.
+func TestIdleRulesTellNoWorkingHours(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		rule := addRule(t, db, "idle_duration", "gt", 600, nil)
+		cpu := addRule(t, db, "cpu_usage", "gt", 80, nil)
+		for op, value := range map[string]float64{"lt": 1200, "lte": 1200, "gte": 600, "eq": 1200, "neq": 0, "gt": 599} {
+			addRule(t, db, "idle_duration", op, value, nil)
+		}
+		engine := New(Options{DB: db, Logger: &logLines{}})
+		send := func(u Usage) (rules []int64) {
+			t.Helper()
+			if err := engine.EvaluateUsage(context.Background(), "dev-1", u); err != nil {
+				t.Fatal(err)
+			}
+			rows, err := db.Query(context.Background(), `SELECT rule_id FROM alert_over ORDER BY rule_id`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var id int64
+				if err := rows.Scan(&id); err != nil {
+					t.Fatal(err)
+				}
+				rules = append(rules, id)
+			}
+			return rules
+		}
+		if held := send(Usage{CPU: of(90), IdleSeconds: of(1200)}); !slices.Equal(held, []int64{rule, cpu}) {
+			t.Errorf("idle for 20 minutes holds for the rules %v, want %d and %d", held, rule, cpu)
+		}
+		if held := send(Usage{IdleEnded: true}); !slices.Equal(held, []int64{cpu}) {
+			t.Errorf("after the device stopped sharing rules %v hold, want %d", held, cpu)
+		}
+		if got := alertsIn(t, db); len(got) != 2 {
+			t.Errorf("alerts %+v, want one for idle time and one for the CPU", got)
+		}
+		// The other way to the rules, which a route can take, has the limit too
+		if err := engine.EvaluateRules(context.Background(), jsbind.String("dev-2"), RuleTypeIdle, jsbind.Number(599.5), EvalOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := alertsIn(t, db); len(got) != 2 {
+			t.Errorf("alerts %+v, a rule that is refused ran", got)
 		}
 	})
 }

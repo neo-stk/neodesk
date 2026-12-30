@@ -1756,8 +1756,8 @@
     "alerts_count_one": "{count} varsel",
     "alerts_note": "Varsler fra reglene dine og sikkerhetsvarslene om nye enheter, forespørsler om å bli med og gjentatte mislykkede pålogginger, nyeste først. Bekreft et varsel når noen har sett på det.",
     "alerts_subtitle": "Se og bekreft utløste varsler",
-    "checked_disk": "Sjekkes når en enhet sender inventaret sitt.",
-    "checked_idle": "Sjekkes med hver aktivitetsrapport fra en enhet.",
+    "checked_disk": "Sjekkes med hver bruksrapport fra en enhet.",
+    "checked_idle": "Sjekkes med hver bruksrapport fra en enhet som deler sin inaktive tid. En policy eller appens innstillinger slår det på.",
     "checked_offline": "Sjekkes én gang i minuttet. En datamaskin på pause teller ikke som frakoblet: den er på og tar bare ikke imot tilkoblinger.",
     "checked_usage": "Sjekkes med hver bruksrapport fra en enhet.",
     "cmd_type_reboot": "Start enheten på nytt",
@@ -1916,7 +1916,10 @@
     "unit_seconds": "sekunder",
     "view_result": "Vis resultat",
     "waiting_count": "{count} venter på enheten",
-    "type_disk_usage_all": "Diskbruk, alle disker samlet (%)"
+    "type_disk_usage_all": "Diskbruk, alle disker samlet (%)",
+    "idle_limits": "Større enn, og minst {seconds} sekunder (10 minutter).",
+    "idle_not_run": "Kjører ikke for NeoDesks apper. Regler om inaktiv tid tar bare «Større enn» og minst 10 minutter, slik at ingen kan se av varslene når noen begynner og slutter å jobbe.",
+    "idle_not_run_short": "Kjører ikke for NeoDesks apper"
   },
   "backup": {
     "backup_date": "Sikkerhetskopidato",
@@ -7790,6 +7793,8 @@
     "blocked_range_n": "Blokkert IP-område {n}",
     "allow_shell_signed_out": "Terminal og filer mens ingen er logget på en Mac",
     "help_allow_shell_signed_out": "På: kontoer som kan åpne et skall, åpner en terminal og sender filer på administrerte Mac-er der ingen er logget på, med rettighetene til Mac-ens skallbruker. Økten avsluttes når noen logger på; det som ble startet med sudo, kan fortsette. En økt i bakgrunnen etter brukerbytte regnes som pålogget. Ikke angitt holder det av.",
+    "share_idle_time": "Del inaktiv tid med serveren",
+    "help_share_idle_time": "På: appene forteller serveren hvor lenge siden tastaturet eller musen sist ble brukt, for varselregler om inaktiv tid. Serveren lagrer tiden bare i et varsel den utløser. Av: folk kan ikke slå det på. Ikke angitt overlater det til hver enhet, der det er av fra starten.",
     "auto_update_headless": "Oppdater NeoDesk Headless automatisk",
     "help_auto_update_headless": "På: servere med NeoDesk Headless installerer nye versjoner selv når ingen økt eller oppgave er åpen, på Windows og fra den portable pakken på Linux. apt og dnf oppdaterer sine egne pakker. Ikke angitt overlater det til serveren, der det er av."
   },

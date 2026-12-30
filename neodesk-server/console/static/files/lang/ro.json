@@ -1765,8 +1765,8 @@
     "alerts_count_one": "{count} alertă",
     "alerts_note": "Alertele create de regulile dumneavoastră și alertele de securitate despre dispozitive noi, cereri de alăturare și autentificări eșuate repetate, cele mai noi primele. Confirmați o alertă după ce cineva a verificat-o.",
     "alerts_subtitle": "Vizualizați și confirmați alertele declanșate",
-    "checked_disk": "Verificat când un dispozitiv își trimite inventarul.",
-    "checked_idle": "Verificat la fiecare raport de activitate de la un dispozitiv.",
+    "checked_disk": "Verificat la fiecare raport de utilizare de la un dispozitiv.",
+    "checked_idle": "Verificat la fiecare raport de utilizare de la un dispozitiv care își trimite timpul de inactivitate. O politică sau setările aplicației activează acest lucru.",
     "checked_offline": "Verificat o dată pe minut. Un computer pus pe pauză nu contează ca offline: este pornit și doar nu acceptă conexiuni.",
     "checked_usage": "Verificat la fiecare raport de utilizare de la un dispozitiv.",
     "cmd_type_reboot": "Repornește dispozitivul",
@@ -1927,7 +1927,10 @@
     "unit_seconds": "secunde",
     "view_result": "Vezi rezultatul",
     "waiting_count": "{count} așteaptă dispozitivul",
-    "type_disk_usage_all": "Utilizare disc, toate discurile împreună (%)"
+    "type_disk_usage_all": "Utilizare disc, toate discurile împreună (%)",
+    "idle_limits": "Mai mare decât, și cel puțin {seconds} de secunde (10 minute).",
+    "idle_not_run": "Nu rulează pentru aplicațiile NeoDesk. Regulile de inactivitate acceptă doar „Mai mare decât” și cel puțin 10 minute, ca nimeni să nu poată vedea din alerte când cineva începe și termină lucrul.",
+    "idle_not_run_short": "Nu rulează pentru aplicațiile NeoDesk"
   },
   "backup": {
     "backup_date": "Data copiei de rezervă",
@@ -7828,6 +7831,8 @@
     "blocked_range_n": "Interval IP blocat {n}",
     "allow_shell_signed_out": "Terminal și fișiere cât timp nimeni nu este autentificat pe un Mac",
     "help_allow_shell_signed_out": "Activat: conturile care pot deschide un shell deschid un terminal și trimit fișiere pe Mac-urile administrate unde nu este nimeni autentificat, cu drepturile utilizatorului de shell al Mac-ului. Sesiunea se încheie când se autentifică cineva; ce a fost pornit cu sudo poate continua. O sesiune în fundal după schimbarea utilizatorului contează ca autentificată. Nesetat îl lasă dezactivat.",
+    "share_idle_time": "Trimite serverului timpul de inactivitate",
+    "help_share_idle_time": "Activat: aplicațiile îi spun serverului cu cât timp în urmă au fost folosite ultima dată tastatura sau mouse-ul, pentru regulile de alertă privind inactivitatea. Serverul păstrează acest timp doar într-o alertă pe care o declanșează. Dezactivat: oamenii nu îl pot activa. Nesetat lasă alegerea fiecărui dispozitiv, unde la început este dezactivat.",
     "auto_update_headless": "Actualizează automat NeoDesk Headless",
     "help_auto_update_headless": "Activat: serverele cu NeoDesk Headless instalează singure versiunile noi când nu mai este deschisă nicio sesiune sau sarcină, pe Windows și din pachetul portabil pe Linux. apt și dnf își actualizează propriile pachete. Nesetat lasă decizia serverului, unde este dezactivat."
   },

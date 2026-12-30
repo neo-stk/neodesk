@@ -1756,8 +1756,8 @@
     "alerts_count_one": "{count} advarsel",
     "alerts_note": "Advarsler fra dine regler og sikkerhedsadvarslerne om nye enheder, anmodninger om tilslutning og gentagne mislykkede logins, nyeste først. Bekræft en advarsel, når nogen har set på den.",
     "alerts_subtitle": "Se og anerkend udløste advarsler",
-    "checked_disk": "Kontrolleres, når en enhed sender sit inventar.",
-    "checked_idle": "Kontrolleres ved hver aktivitetsrapport fra en enhed.",
+    "checked_disk": "Kontrolleres ved hver forbrugsrapport fra en enhed.",
+    "checked_idle": "Kontrolleres ved hver forbrugsrapport fra en enhed, der deler sin inaktive tid. En politik eller appens indstillinger slår det til.",
     "checked_offline": "Kontrolleres én gang i minuttet. En sat på pause computer tæller ikke som offline: den er tændt og tager bare ikke imod forbindelser.",
     "checked_usage": "Kontrolleres ved hver forbrugsrapport fra en enhed.",
     "cmd_type_reboot": "Genstart enheden",
@@ -1916,7 +1916,10 @@
     "unit_seconds": "sekunder",
     "view_result": "Vis resultat",
     "waiting_count": "{count} venter på enheden",
-    "type_disk_usage_all": "Diskbrug, alle diske tilsammen (%)"
+    "type_disk_usage_all": "Diskbrug, alle diske tilsammen (%)",
+    "idle_limits": "Større end og mindst {seconds} sekunder (10 minutter).",
+    "idle_not_run": "Kører ikke for NeoDesks apps. Regler om inaktiv tid tager kun \"Større end\" og mindst 10 minutter, så ingen kan se af advarslerne, hvornår nogen begynder og slutter arbejdet.",
+    "idle_not_run_short": "Kører ikke for NeoDesks apps"
   },
   "backup": {
     "backup_date": "Sikkerhedskopidato",
@@ -7790,6 +7793,8 @@
     "blocked_range_n": "Blokeret IP-område {n}",
     "allow_shell_signed_out": "Terminal og filer, mens ingen er logget ind på en Mac",
     "help_allow_shell_signed_out": "Til: konti, der må åbne en shell, åbner en terminal og sender filer på administrerede Macs, hvor ingen er logget ind, med rettighederne for Mac'ens shellbruger. Sessionen slutter, når nogen logger ind; det, der blev startet med sudo, kan køre videre. En session i baggrunden efter et brugerskift tæller som logget ind. Ikke angivet holder det slået fra.",
+    "share_idle_time": "Del inaktiv tid med serveren",
+    "help_share_idle_time": "Til: appene fortæller serveren, hvor længe siden tastaturet eller musen sidst blev brugt, til advarselsregler om inaktiv tid. Serveren gemmer kun tiden i en advarsel, den udløser. Fra: folk kan ikke slå det til. Ikke angivet overlader det til hver enhed, hvor det er slået fra til at begynde med.",
     "auto_update_headless": "Opdater NeoDesk Headless automatisk",
     "help_auto_update_headless": "Til: servere med NeoDesk Headless installerer selv nye versioner, når ingen session eller opgave er åben, på Windows og fra den portable pakke på Linux. apt og dnf opdaterer deres egne pakker. Ikke angivet overlader det til serveren, hvor det er slået fra."
   },

@@ -214,6 +214,11 @@
 					'policies.help_allow_uninstall',
 					'Off: people at these computers cannot remove NeoDesk. Not set allows it.'
 				);
+			case 'security.share_idle_time':
+				return tf(
+					'policies.help_share_idle_time',
+					"On: the apps tell the server how long ago the keyboard or mouse was last used, for alert rules on idle time. The server keeps the time only in an alert it raises. Off: people can't turn it on. Not set leaves it to each device, where it starts off."
+				);
 			case 'security.allow_shell':
 				return tf(
 					'policies.help_allow_shell',

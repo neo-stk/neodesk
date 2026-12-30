@@ -56,6 +56,7 @@ export const FIELDS: Readonly<Record<Section, Readonly<Record<string, FieldKind>
 		password_max_age_days: { kind: 'whole', min: 0, max: 365 },
 		allowed_operators: { kind: 'list', entry: 'name' },
 		allow_uninstall: { kind: 'switch' },
+		share_idle_time: { kind: 'switch' },
 		allow_shell: { kind: 'switch' },
 		allow_shell_signed_out: { kind: 'switch' },
 		shell_login: { kind: 'choice', options: ['account', 'device_password'] },

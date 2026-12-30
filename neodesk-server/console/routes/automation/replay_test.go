@@ -188,7 +188,7 @@ func withoutCommandEntries(t *testing.T, rows string) string {
 }
 
 // createdOnSQLite is the number of rules the recording on SQLite creates.
-const createdOnSQLite = 275
+const createdOnSQLite = 274
 
 // answersTheRow checks the answer to a new rule or command on SQLite: it
 // has Node's id and is the row as a read of it gives it.

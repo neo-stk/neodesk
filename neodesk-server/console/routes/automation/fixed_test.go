@@ -1,6 +1,8 @@
 package automation_test
 
 import (
+	"testing"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
 )
 
@@ -943,4 +945,20 @@ var _ = panelFixes.Add("DF1", map[string]replay.Fix{
 	`admin POST /api/automation/rules {"name":"Type","condition_type":{"custom":1}}`:                      {Status: 400, Answer: `{"error":"Invalid condition_type. Valid: cpu_usage, memory_usage, disk_usage, offline_duration, idle_duration, date_field_within, wazuh_alert, custom"}`},
 	`admin POST /api/automation/rules {"name":"No type"}`:                                                 {Status: 400, Answer: `{"error":"Invalid condition_type. Valid: cpu_usage, memory_usage, disk_usage, offline_duration, idle_duration, date_field_within, wazuh_alert, custom"}`},
 	`admin POST /api/automation/rules {"name":"x","condition_type":"nonsense","condition_op":"nonsense"}`: {Status: 400, Answer: `{"error":"Invalid condition_type. Valid: cpu_usage, memory_usage, disk_usage, offline_duration, idle_duration, date_field_within, wazuh_alert, custom"}`},
+})
+
+// A rule on idle time takes "greater than" and ten minutes or more. The rule
+// Node made without a threshold is put there, for the steps after it.
+var _ = panelFixes.Add("idle rules", map[string]replay.Fix{
+	`admin POST /api/automation/rules {"name":"Type","condition_type":"idle_duration"}`: {Status: 400,
+		Answer: `{"error":"A rule on idle time (idle_duration) takes condition_op gt and a condition_value of 600 seconds or more"}`,
+		After: func(t *testing.T, w *replay.World, step replay.Step) {
+			body := `{"name":"Type","condition_type":"idle_duration","condition_value":600}`
+			if got := w.Do(replay.Request{Role: "admin", Method: step.Method, Path: step.Path, Body: &body}); got.Status != 201 {
+				t.Fatalf("a rule on idle time: %d %s", got.Status, got.Body)
+			}
+			w.Exec(`UPDATE alert_rules SET condition_value = 0 WHERE name = 'Type' AND condition_type = 'idle_duration'`, nil)
+		}},
+	`admin PATCH /api/automation/rules/2 {"condition_type":"idle_duration"}`: {Status: 400,
+		Answer: `{"error":"A rule on idle time (idle_duration) takes condition_op gt and a condition_value of 600 seconds or more"}`},
 })

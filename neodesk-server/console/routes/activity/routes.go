@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -28,9 +27,8 @@ import (
 )
 
 type handlers struct {
-	db     *store.DB
-	alerts *alerts.Engine
-	log    *kit.Logger
+	db  *store.DB
+	log *kit.Logger
 	// scope is the device scope of the account of a request, nil when it
 	// sees every device
 	scope func(r *http.Request) (*access.DeviceScope, error)
@@ -38,7 +36,7 @@ type handlers struct {
 
 // Register adds the group's routes below the mount.
 func Register(d *kit.Deps) {
-	h := &handlers{db: d.Store, alerts: d.Alerts, log: d.Log.Child("Activity")}
+	h := &handlers{db: d.Store, log: d.Log.Child("Activity")}
 	h.scope = func(r *http.Request) (*access.DeviceScope, error) {
 		ctx := r.Context()
 		return d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {

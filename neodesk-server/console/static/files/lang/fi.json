@@ -1756,8 +1756,8 @@
     "alerts_count_one": "{count} hälytys",
     "alerts_note": "Sääntöjesi luomat hälytykset sekä turvallisuushälytykset uusista laitteista, liittymispyynnöistä ja toistuvista epäonnistuneista kirjautumisista, uusimmat ensin. Kuittaa hälytys, kun joku on katsonut sen.",
     "alerts_subtitle": "Tarkastele ja kuitata käynnistettyjä hälytyksiä",
-    "checked_disk": "Tarkistetaan, kun laite lähettää inventaarionsa.",
-    "checked_idle": "Tarkistetaan jokaisen laitteen toimintaraportin yhteydessä.",
+    "checked_disk": "Tarkistetaan jokaisen laitteen käyttöraportin yhteydessä.",
+    "checked_idle": "Tarkistetaan jokaisen sellaisen laitteen käyttöraportin yhteydessä, joka jakaa joutoaikansa. Sen ottaa käyttöön käytäntö tai sovelluksen asetukset.",
     "checked_offline": "Tarkistetaan kerran minuutissa. Keskeytetty tietokone ei ole offline-tilassa: se on päällä, se ei vain ota vastaan yhteyksiä.",
     "checked_usage": "Tarkistetaan jokaisen laitteen käyttöraportin yhteydessä.",
     "cmd_type_reboot": "Käynnistä laite uudelleen",
@@ -1916,7 +1916,10 @@
     "unit_seconds": "sekuntia",
     "view_result": "Näytä tulos",
     "waiting_count": "odottaa laitetta {count}",
-    "type_disk_usage_all": "Levyn käyttö, kaikki levyt yhteensä (%)"
+    "type_disk_usage_all": "Levyn käyttö, kaikki levyt yhteensä (%)",
+    "idle_limits": "Suurempi kuin ja vähintään {seconds} sekuntia (10 minuuttia).",
+    "idle_not_run": "Ei toimi NeoDeskin sovelluksille. Joutoajan säännöt hyväksyvät vain ”Suurempi kuin” ja vähintään 10 minuuttia, jotta kukaan ei näe hälytyksistä, milloin joku aloittaa ja lopettaa työnsä.",
+    "idle_not_run_short": "Ei toimi NeoDeskin sovelluksille"
   },
   "backup": {
     "backup_date": "Varmuuskopiopäivä",
@@ -7790,6 +7793,8 @@
     "blocked_range_n": "Estetty IP-alue {n}",
     "allow_shell_signed_out": "Pääte ja tiedostot, kun kukaan ei ole kirjautunut Maciin",
     "help_allow_shell_signed_out": "Päällä: tilit, jotka saavat avata komentotulkin, avaavat päätteen ja lähettävät tiedostoja hallituissa Maceissa, joihin kukaan ei ole kirjautunut, Macin komentotulkin käyttäjän oikeuksin. Istunto päättyy, kun joku kirjautuu; sudolla käynnistetty voi jatkua. Taustalla oleva istunto käyttäjän vaihdon jälkeen lasketaan kirjautuneeksi. Asettamaton pitää sen pois päältä.",
+    "share_idle_time": "Jaa joutoaika palvelimelle",
+    "help_share_idle_time": "Päällä: sovellukset kertovat palvelimelle, kuinka kauan sitten näppäimistöä tai hiirtä viimeksi käytettiin, joutoajan hälytyssääntöjä varten. Palvelin säilyttää ajan vain antamassaan hälytyksessä. Pois: käyttäjät eivät voi ottaa sitä käyttöön. Ei asetettu: asia jää kunkin laitteen päätettäväksi, ja aluksi se on pois päältä.",
     "auto_update_headless": "Päivitä NeoDesk Headless automaattisesti",
     "help_auto_update_headless": "Päällä: palvelimet, joissa on NeoDesk Headless, asentavat uudet versiot itse, kun yhtään istuntoa tai tehtävää ei ole auki, Windowsissa ja Linuxin siirrettävästä paketista. apt ja dnf päivittävät omat pakettinsa. Asettamaton jättää sen palvelimelle, jossa se on pois päältä."
   },

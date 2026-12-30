@@ -95,6 +95,21 @@ func (r record) number(column string) jsbind.Value {
 	return jsbind.Undefined
 }
 
+// limit returns the threshold of a rule, which PostgreSQL has as a decimal
+// number (row reads that one in its own type).
+func (r record) limit() jsbind.Value {
+	for i, name := range r.columns {
+		if name != "condition_value" {
+			continue
+		}
+		var n float64
+		if text, err := r.values[i].(json.Marshaler).MarshalJSON(); err == nil && json.Unmarshal(text, &n) == nil {
+			return jsbind.Number(n)
+		}
+	}
+	return jsbind.Undefined
+}
+
 // text returns a column as JavaScript prints it inside a text.
 func (r record) text(column string) string { return r.number(column).ToString() }
 

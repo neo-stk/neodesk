@@ -26,12 +26,13 @@ var sessionFeatures = []string{"allow_audio", "allow_clipboard", "allow_file_tra
 // reads the policy only when it's enrolled with a device token and talks
 // to the API over HTTPS. The update settings reach it with its heartbeat
 // as the options allow-auto-update and update-channel
-// (api.updatePolicyOptions, neodesk-client#147). It applies no other
+// (api.policyOptions, neodesk-client#147), Share idle time with the server
+// as telemetry-idle-enabled when the app knows it (neodesk-client#567). It applies no other
 // setting.
 var desktopAppApplies = map[string][]string{
 	"connection": {"mode"},
 	"features":   sessionFeatures,
-	"security":   {"allowed_operators"},
+	"security":   {"allowed_operators", "share_idle_time"},
 	"network":    {"ip_allowlist", "ip_blocklist"},
 	"update":     {"auto_update", "channel"},
 }
@@ -48,11 +49,12 @@ var desktopAppApplies = map[string][]string{
 // every five minutes. An installed Companion also takes Install updates
 // automatically as allow-auto-update with its heartbeat; it updates to
 // the version its server offers, so the update channel means nothing to
-// it. It applies no other setting.
+// it, and Share idle time with the server the same way as Desktop. It
+// applies no other setting.
 var companionApplies = map[string][]string{
 	"connection": {"mode"},
 	"features":   sessionFeatures,
-	"security":   {"allow_shell_signed_out", "allow_uninstall", "allowed_operators"},
+	"security":   {"allow_shell_signed_out", "allow_uninstall", "allowed_operators", "share_idle_time"},
 	"network":    {"ip_allowlist", "ip_blocklist"},
 	"update":     {"auto_update"},
 }
@@ -62,7 +64,7 @@ var companionApplies = map[string][]string{
 // (A281): whether its shell opens, how a caller gets in, and whether file
 // sessions are allowed; as NeoDesk Desktop does, the allowed and the
 // blocked IP ranges; and whether it updates itself, which it gets with its
-// heartbeat as allow-headless-auto-update (api.updatePolicyOptions).
+// heartbeat as allow-headless-auto-update (api.policyOptions).
 var headlessApplies = map[string][]string{
 	"features": {"allow_file_transfer"},
 	"security": {"allow_shell", "auto_update_headless", "shell_login"},

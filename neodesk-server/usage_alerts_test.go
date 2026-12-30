@@ -14,15 +14,18 @@ import (
 func TestHeartbeatUsageRaisesAlerts(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		for i, kind := range []string{"cpu_usage", "memory_usage", "disk_usage", "idle_duration"} {
+		for _, rule := range []struct {
+			kind, op string
+			value    int
+		}{{"cpu_usage", "eq", 10}, {"memory_usage", "eq", 20}, {"disk_usage", "eq", 30}, {"idle_duration", "gt", 600}} {
 			if _, err := db.Exec(ctx, `INSERT INTO alert_rules (name, enabled, condition_type, condition_op, condition_value, cooldown_secs)
-				VALUES (?, `+db.Pick("1", "TRUE")+`, ?, 'eq', ?, 300)`, kind, kind, 10*(i+1)); err != nil {
+				VALUES (?, `+db.Pick("1", "TRUE")+`, ?, ?, ?, 300)`, rule.kind, rule.kind, rule.op, rule.value); err != nil {
 				t.Fatal(err)
 			}
 		}
 		engine := alerts.New(alerts.Options{DB: db})
 		v := func(f float64) *float64 { return &f }
-		usageToAlerts(engine)(api.UsageReport{DeviceID: "dev-1", CPU: v(10), Memory: v(20), FullestDisk: v(30), IdleSeconds: v(40)})
+		usageToAlerts(engine)(api.UsageReport{DeviceID: "dev-1", CPU: v(10), Memory: v(20), FullestDisk: v(30), IdleSeconds: v(660)})
 		engine.Wait()
 		var n int
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM alert_history WHERE device_id = 'dev-1'`).Scan(&n); err != nil || n != 4 {

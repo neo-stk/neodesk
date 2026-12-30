@@ -1756,8 +1756,8 @@
     "alerts_count_one": "{count} cảnh báo",
     "alerts_note": "Cảnh báo do quy tắc của bạn tạo và cảnh báo bảo mật về thiết bị mới, yêu cầu tham gia và đăng nhập thất bại lặp lại, mới nhất ở trên. Xác nhận cảnh báo khi đã có người xem.",
     "alerts_subtitle": "Xem và xác nhận cảnh báo được kích hoạt",
-    "checked_disk": "Kiểm tra khi thiết bị gửi dữ liệu kiểm kê.",
-    "checked_idle": "Kiểm tra mỗi khi thiết bị gửi báo cáo hoạt động.",
+    "checked_disk": "Kiểm tra mỗi khi thiết bị gửi báo cáo sử dụng.",
+    "checked_idle": "Kiểm tra mỗi khi thiết bị có chia sẻ thời gian không hoạt động gửi báo cáo sử dụng. Chính sách hoặc cài đặt của ứng dụng bật tính năng này.",
     "checked_offline": "Kiểm tra mỗi phút một lần. Máy tính đang tạm dừng không tính là ngoại tuyến: nó vẫn bật, chỉ không nhận kết nối.",
     "checked_usage": "Kiểm tra mỗi khi thiết bị gửi báo cáo sử dụng.",
     "cmd_type_reboot": "Khởi động lại thiết bị",
@@ -1916,7 +1916,10 @@
     "unit_seconds": "giây",
     "view_result": "Xem kết quả",
     "waiting_count": "{count} đang chờ thiết bị",
-    "type_disk_usage_all": "Sử dụng đĩa, tất cả các đĩa cộng lại (%)"
+    "type_disk_usage_all": "Sử dụng đĩa, tất cả các đĩa cộng lại (%)",
+    "idle_limits": "Lớn hơn, và ít nhất {seconds} giây (10 phút).",
+    "idle_not_run": "Không chạy với ứng dụng của NeoDesk. Quy tắc về thời gian không hoạt động chỉ nhận \"Lớn hơn\" và ít nhất 10 phút, để không ai biết được từ cảnh báo khi nào một người bắt đầu và kết thúc công việc.",
+    "idle_not_run_short": "Không chạy với ứng dụng của NeoDesk"
   },
   "backup": {
     "backup_date": "Ngày sao lưu",
@@ -7790,6 +7793,8 @@
     "blocked_range_n": "Dải IP bị chặn {n}",
     "allow_shell_signed_out": "Terminal và tệp khi không có ai đăng nhập vào máy Mac",
     "help_allow_shell_signed_out": "Bật: các tài khoản được mở shell mở terminal và gửi tệp trên các máy Mac được quản lý mà không có ai đăng nhập, với quyền của người dùng shell của máy Mac. Phiên kết thúc khi có người đăng nhập; những gì khởi chạy bằng sudo có thể tiếp tục. Phiên chạy nền sau khi chuyển người dùng được tính là đã đăng nhập. Không đặt thì vẫn tắt.",
+    "share_idle_time": "Chia sẻ thời gian không hoạt động với máy chủ",
+    "help_share_idle_time": "Bật: ứng dụng cho máy chủ biết bàn phím hoặc chuột được dùng lần cuối cách đây bao lâu, để dùng cho quy tắc cảnh báo về thời gian không hoạt động. Máy chủ chỉ lưu thời gian này trong cảnh báo mà nó tạo ra. Tắt: mọi người không thể bật. Chưa đặt: để từng thiết bị quyết định, ban đầu là tắt.",
     "auto_update_headless": "Tự động cập nhật NeoDesk Headless",
     "help_auto_update_headless": "Bật: máy chủ có NeoDesk Headless tự cài phiên bản mới khi không còn phiên hoặc tác vụ nào đang mở, trên Windows và từ gói di động trên Linux. apt và dnf tự cập nhật các gói của chúng. Không đặt thì để máy chủ quyết định, ở đó đang tắt."
   },

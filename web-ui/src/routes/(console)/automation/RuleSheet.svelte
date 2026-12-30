@@ -71,11 +71,14 @@
 		CONDITION_TYPES,
 		checkedWhenKey,
 		DATE_FIELD_TYPE,
+		IDLE_TYPE,
 		MAX_DATE_FIELD_DAYS,
+		MIN_IDLE_SECONDS,
 		labelFor,
 		OPERATORS,
 		ruleBody,
 		ruleValues,
+		runsForApps,
 		SEVERITIES,
 		unitKey
 	} from '#lib/rules/automation.ts';
@@ -252,6 +255,9 @@
 			});
 	});
 
+	/** What a rule on idle time takes, in words */
+	const idleLimits = () => t('automation.idle_limits', { seconds: formatNumber(MIN_IDLE_SECONDS) });
+
 	const form = createForm({
 		initial: untrack(() => ruleValues(rule)),
 		validate: (v) => {
@@ -279,6 +285,7 @@
 						'Enter a whole number of days from 0 to {max}.',
 						{ max: MAX_DATE_FIELD_DAYS }
 					);
+				else if (v.condition_type === IDLE_TYPE) errors.condition_value = idleLimits();
 				else errors.condition_value = t('automation.threshold_required');
 			}
 			if (!check.ok && check.field === 'wazuh') return { wazuh: t('wazuh_alerts.rule_fix') };
@@ -373,7 +380,14 @@
 			? [{ value: WAZUH_RULE_TYPE, label: labelFor(t, 'type', WAZUH_RULE_TYPE) }]
 			: [])
 	]);
-	const opOptions = $derived(OPERATORS.map((o) => ({ value: o, label: labelFor(t, 'op', o) })));
+	const idleRule = $derived(form.values.condition_type === IDLE_TYPE);
+	/** A rule on idle time takes "greater than" only; one stored with another comparison shows it until it is changed */
+	const opOptions = $derived(
+		OPERATORS.filter((o) => !idleRule || o === 'gt' || o === form.values.condition_op).map((o) => ({
+			value: o,
+			label: labelFor(t, 'op', o)
+		}))
+	);
 	const severityOptions = $derived(SEVERITIES.map((s) => ({ value: s, label: labelFor(t, 'severity', s) })));
 	const scopeOptions = $derived([
 		{ value: 'all', label: t('automation.scope_all') },
@@ -472,6 +486,10 @@
 					/>{/if}
 			{/if}
 			<ShowWhen id={limitId} when={!custom && !wazuhRule}>
+				{#if rule && !runsForApps(form.values)}<Notice
+						tone="warning"
+						message={t('automation.idle_not_run')}
+					/>{/if}
 				{#if !dateRule}
 					<Field label={t('automation.condition_op')} width="medium">
 						{#snippet children(f)}<Select
@@ -487,7 +505,9 @@
 						? tf('customfields.alert_days_hint', '0 alerts on the day itself, at most {max}.', {
 								max: MAX_DATE_FIELD_DAYS
 							})
-						: t('automation.threshold_hint', { value: formatNumber(90), percent: formatPercent(90) })}
+						: idleRule
+							? idleLimits()
+							: t('automation.threshold_hint', { value: formatNumber(90), percent: formatPercent(90) })}
 					error={form.errors.condition_value}
 				>
 					{#snippet children(f)}

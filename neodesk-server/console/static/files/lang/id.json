@@ -1756,8 +1756,8 @@
     "alerts_count_one": "{count} peringatan",
     "alerts_note": "Peringatan dari aturan Anda dan peringatan keamanan untuk perangkat baru, permintaan bergabung, dan gagal masuk berulang, terbaru di atas. Konfirmasi peringatan setelah seseorang memeriksanya.",
     "alerts_subtitle": "Lihat dan akui peringatan yang dipicu",
-    "checked_disk": "Diperiksa saat perangkat mengirim inventarisnya.",
-    "checked_idle": "Diperiksa setiap kali perangkat mengirim laporan aktivitas.",
+    "checked_disk": "Diperiksa setiap kali perangkat mengirim laporan penggunaan.",
+    "checked_idle": "Diperiksa setiap kali perangkat yang membagikan waktu diamnya mengirim laporan penggunaan. Kebijakan atau pengaturan aplikasi menyalakannya.",
     "checked_offline": "Diperiksa sekali per menit. Komputer yang dijeda tidak dihitung offline: komputer menyala dan hanya tidak menerima koneksi.",
     "checked_usage": "Diperiksa setiap kali perangkat mengirim laporan penggunaan.",
     "cmd_type_reboot": "Mulai ulang perangkat",
@@ -1916,7 +1916,10 @@
     "unit_seconds": "detik",
     "view_result": "Lihat hasil",
     "waiting_count": "{count} menunggu perangkat",
-    "type_disk_usage_all": "Penggunaan Disk, semua disk digabung (%)"
+    "type_disk_usage_all": "Penggunaan Disk, semua disk digabung (%)",
+    "idle_limits": "Lebih besar dari, dan paling sedikit {seconds} detik (10 menit).",
+    "idle_not_run": "Tidak berjalan untuk aplikasi NeoDesk. Aturan waktu diam hanya menerima \"Lebih besar dari\" dan paling sedikit 10 menit, agar tidak ada yang tahu dari peringatan kapan seseorang mulai dan selesai bekerja.",
+    "idle_not_run_short": "Tidak berjalan untuk aplikasi NeoDesk"
   },
   "backup": {
     "backup_date": "Tanggal cadangan",
@@ -7790,6 +7793,8 @@
     "blocked_range_n": "Rentang IP yang diblokir {n}",
     "allow_shell_signed_out": "Terminal dan file saat tidak ada yang masuk ke Mac",
     "help_allow_shell_signed_out": "Nyala: akun yang boleh membuka shell membuka terminal dan mengirim file di Mac terkelola yang tidak dimasuki siapa pun, dengan hak pengguna shell Mac itu. Sesi berakhir saat seseorang masuk; yang dimulai dengan sudo dapat terus berjalan. Sesi di latar belakang setelah berganti pengguna dihitung sebagai masuk. Tidak diatur berarti tetap mati.",
+    "share_idle_time": "Bagikan waktu diam dengan server",
+    "help_share_idle_time": "Aktif: aplikasi memberi tahu server berapa lama sejak keyboard atau mouse terakhir dipakai, untuk aturan peringatan waktu diam. Server hanya menyimpan waktu itu dalam peringatan yang dibuatnya. Nonaktif: orang tidak dapat menyalakannya. Tidak diatur berarti terserah tiap perangkat, yang awalnya mati.",
     "auto_update_headless": "Perbarui NeoDesk Headless secara otomatis",
     "help_auto_update_headless": "Aktif: server dengan NeoDesk Headless memasang versi baru sendiri setelah tidak ada sesi atau tugas yang terbuka, di Windows dan dari paket portabel di Linux. apt dan dnf memperbarui paketnya sendiri. Tidak diatur menyerahkannya ke server, yang menonaktifkannya."
   },

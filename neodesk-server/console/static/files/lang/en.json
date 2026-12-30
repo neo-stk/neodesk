@@ -1750,8 +1750,8 @@
         "alerts_count_one": "{count} alert",
         "alerts_note": "Alerts raised by your rules and by the security alerts for new devices, join requests and repeated failed sign-ins, newest first. Acknowledge an alert once someone has looked at it.",
         "alerts_subtitle": "View and acknowledge triggered alerts",
-        "checked_disk": "Checked when a device sends its inventory.",
-        "checked_idle": "Checked with each activity report from a device.",
+        "checked_disk": "Checked with each usage report from a device.",
+        "checked_idle": "Checked with each usage report from a device that shares its idle time. A policy or the app's settings turn that on.",
         "checked_offline": "Checked once a minute. A paused computer doesn't count as offline: it is on and only takes no connections.",
         "checked_usage": "Checked with each usage report from a device.",
         "cmd_type_reboot": "Restart the device",
@@ -1910,7 +1910,10 @@
         "unit_seconds": "seconds",
         "view_result": "View result",
         "waiting_count": "{count} waiting for the device",
-        "type_disk_usage_all": "Disk use, all disks together (%)"
+        "type_disk_usage_all": "Disk use, all disks together (%)",
+        "idle_limits": "Greater than, and at least {seconds} seconds (10 minutes).",
+        "idle_not_run": "Doesn't run for NeoDesk's apps. Rules on idle time only take \"Greater than\" and at least 10 minutes, so that nobody can tell from the alerts when someone starts and stops work.",
+        "idle_not_run_short": "Doesn't run for NeoDesk's apps"
     },
     "backup": {
         "backup_date": "Backup date",
@@ -7784,6 +7787,8 @@
         "blocked_range_n": "Blocked IP range {n}",
         "allow_shell_signed_out": "Terminal and files while nobody is signed in to a Mac",
         "help_allow_shell_signed_out": "On: accounts that may open a shell open a terminal and send files on managed Macs where nobody is signed in, with the rights of the Mac's shell user. The session ends when somebody signs in; what was started with sudo can go on. A session in the background after switching users counts as signed in. Not set keeps it off.",
+        "share_idle_time": "Share idle time with the server",
+        "help_share_idle_time": "On: the apps tell the server how long ago the keyboard or mouse was last used, for alert rules on idle time. The server keeps the time only in an alert it raises. Off: people can't turn it on. Not set leaves it to each device, where it starts off.",
         "auto_update_headless": "Update NeoDesk Headless automatically",
         "help_auto_update_headless": "On: servers with NeoDesk Headless install new versions by themselves once no session or task is open, on Windows and from the portable package on Linux. apt and dnf update their own packages. Not set leaves it to the server, where it is off."
     },

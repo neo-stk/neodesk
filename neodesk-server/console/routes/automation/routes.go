@@ -245,6 +245,10 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 	if wazuhRule {
 		value = jsbind.Number(float64(wazuhPart.MinLevel))
 	}
+	if conditionType.Str() == alerts.RuleTypeIdle && !alerts.IdleRuleRuns(op.Or(jsbind.String("gt")), value) {
+		fail(w, r, http.StatusBadRequest, idleLimits)
+		return
+	}
 	rule, err := createRule(r.Context(), h.db, newRule{
 		Name:           jsbind.String(jsbind.Trim(name.Str())),
 		Description:    get("description").Or(jsbind.String("")),
@@ -431,6 +435,10 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			changes = append(changes, change{column, value})
 		}
 	}
+	if refusesIdle(rule, changes) {
+		fail(w, r, http.StatusBadRequest, idleLimits)
+		return
+	}
 	if body.Has("enabled") {
 		changes = append(changes, change{"enabled", flag(h.db, !turnedOff(jsbind.Of(body.Get("enabled"))))})
 	}
@@ -454,6 +462,33 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	h.auditChange(r, rule, changes, date.key != date.storedKey, wz.changed && wz.wasWazuh)
 	h.log.Info("Rule #" + rule.text("id") + " updated")
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
+}
+
+// idleLimits is the answer to a rule on idle time that would not run.
+const idleLimits = "A rule on idle time (idle_duration) takes condition_op gt and a condition_value of 600 seconds or more"
+
+// refusesIdle reports whether changes make the condition of a rule on idle
+// time one that doesn't run. A rule that has such a condition already keeps
+// it while something else is changed.
+func refusesIdle(rule *record, changes []change) bool {
+	condition := map[string]jsbind.Value{"condition_type": rule.number("condition_type"),
+		"condition_op": rule.number("condition_op"), "condition_value": rule.limit()}
+	changed := false
+	for _, c := range changes {
+		was, part := condition[c.column]
+		if !part {
+			continue
+		}
+		same := was.ToString() == c.value.ToString()
+		if c.column == "condition_value" {
+			same = was.ToNumber() == c.value.ToNumber()
+		}
+		if !same {
+			condition[c.column], changed = c.value, true
+		}
+	}
+	return changed && condition["condition_type"].ToString() == alerts.RuleTypeIdle &&
+		!alerts.IdleRuleRuns(condition["condition_op"], condition["condition_value"])
 }
 
 // auditChange writes the audit entry of a rule's change: its id, its name

@@ -47,6 +47,7 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"math"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -320,7 +321,11 @@ func (e *Engine) loadRules(ctx context.Context, metricType string) []Rule {
 		e.log.Error("Failed to load rules: " + jsbind.Message(err))
 		return nil
 	}
-	return rules
+	// A rule on idle time that is refused today can come from before, also
+	// with a backup
+	return slices.DeleteFunc(rules, func(r Rule) bool {
+		return r.ConditionType.ToString() == RuleTypeIdle && !IdleRuleRuns(r.ConditionOp, r.ConditionValue)
+	})
 }
 
 // evaluateAgainst checks one value against rules already loaded (all of

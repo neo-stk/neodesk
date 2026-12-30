@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -100,20 +101,29 @@ func (s *Server) answerCompanionUpdateCheck(w http.ResponseWriter, r *http.Reque
 const (
 	optionAllowAutoUpdate = "allow-auto-update"
 	optionUpdateChannel   = "update-channel"
+	// optionShareIdleTime is whether the usage report says how long nobody
+	// used the device (Y or N); only for an app that lists CapIdleTime
+	optionShareIdleTime = "telemetry-idle-enabled"
 	// optionAllowHeadlessAutoUpdate is NeoDesk Headless's own switch
 	// (#1340). allow-auto-update means nothing to it.
 	optionAllowHeadlessAutoUpdate = "allow-headless-auto-update"
 )
 
-// updatePolicyOptions turns the update policy of the device's organizations
-// into those options: Install updates automatically into
+// CapIdleTime is listed by an app that has the switch of
+// optionShareIdleTime. An older app would store the option as the person's
+// own choice, which stays when the policy goes.
+const CapIdleTime = "telemetry.idle_v1"
+
+// policyOptions turns the policies of the device's organizations into those
+// options: Install updates automatically into
 // allow-auto-update, Update channel Stable or Beta into update-channel.
 // The channel Development builds has no counterpart in the apps and is left
 // out, as is a setting the policy doesn't set; the app keeps its own value
 // then. Update NeoDesk Headless automatically, a setting of its own that is
 // off unless every organization of the device switched it on, goes to NeoDesk
-// Headless only. The error is a policy that can't be read.
-func (s *Server) updatePolicyOptions(deviceID string) (map[string]string, error) {
+// Headless only, and Share idle time with the server to an app that knows
+// it. The error is a policy that can't be read.
+func (s *Server) policyOptions(deviceID string, capabilities []string) (map[string]string, error) {
 	out := map[string]string{}
 	if s == nil || s.db == nil {
 		return out, nil
@@ -138,6 +148,13 @@ func (s *Server) updatePolicyOptions(deviceID string) (map[string]string, error)
 		out[optionUpdateChannel] = channel
 	}
 	security, _ := policies["security"].(map[string]interface{})
+	if share, ok := security["share_idle_time"].(bool); ok && slices.Contains(capabilities, CapIdleTime) {
+		if share {
+			out[optionShareIdleTime] = "Y"
+		} else {
+			out[optionShareIdleTime] = "N"
+		}
+	}
 	if auto, ok := security["auto_update_headless"].(bool); ok && s.verifiedIdentity(deviceID).ProductSKU == headlessSKU {
 		if auto {
 			out[optionAllowHeadlessAutoUpdate] = "Y"

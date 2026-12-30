@@ -2565,7 +2565,7 @@
          },
          "condition_op": {
           "type": "string",
-          "description": "gt when not given",
+          "description": "gt when not given. idle_duration takes gt only, with a condition_value of 600 or more",
           "enum": [
            "gt",
            "gte",
@@ -128754,6 +128754,10 @@
      "allow_uninstall": {
       "type": "boolean",
       "description": "false: people on the device can't remove the NeoDesk app. Left out allows it"
+     },
+     "share_idle_time": {
+      "type": "boolean",
+      "description": "Whether the apps report how long ago the keyboard or mouse was last used, for alert rules on idle time. While it is set, people can't change it on the device. Left out leaves it to the device, where it starts off"
      },
      "allow_shell": {
       "type": "boolean",
