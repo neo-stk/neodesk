@@ -77,7 +77,7 @@ describe('chat composer', () => {
 
 	test('saving an edit does not call onsend', async () => {
 		const sendMessage = vi.spyOn(chat, 'sendMessage').mockReturnValue(true);
-		const edit = vi.spyOn(chat, 'edit').mockReturnValue(true);
+		const edit = vi.spyOn(chat, 'edit').mockResolvedValue('saved');
 		const onsend = show(mine);
 		const user = userEvent.setup();
 		await user.clear(field());
@@ -89,7 +89,7 @@ describe('chat composer', () => {
 	});
 
 	test('an edit that could not be sent stays open with its text', async () => {
-		vi.spyOn(chat, 'edit').mockReturnValue(false);
+		vi.spyOn(chat, 'edit').mockResolvedValue('offline');
 		const oncancel = vi.fn();
 		show(mine, oncancel);
 		const user = userEvent.setup();
@@ -101,7 +101,7 @@ describe('chat composer', () => {
 
 	test('a draft is back when its conversation opens again, also after an edit', async () => {
 		vi.spyOn(chat, 'sendMessage').mockReturnValue(true);
-		vi.spyOn(chat, 'edit').mockReturnValue(true);
+		vi.spyOn(chat, 'edit').mockResolvedValue('saved');
 		const user = userEvent.setup();
 		show();
 		await user.clear(field());

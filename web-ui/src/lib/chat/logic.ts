@@ -14,6 +14,7 @@ export interface Thread {
 	messages: Message[];
 	/** The newest page arrived */
 	loaded: boolean;
+	historyFailed?: boolean;
 	/** Older messages are on the server */
 	more: boolean;
 	/** How far each reader read: "u:7" or "d:<id>" to a message id */
