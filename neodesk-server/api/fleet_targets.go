@@ -210,6 +210,10 @@ type fleetTargetOptions struct {
 	// to it would see them: a run of an organization's task without a
 	// request (its schedule) reaches no device of another one.
 	org string
+	// ignoreUnavailable keeps the eligible devices even when another
+	// explicit device or group in the text disappeared or became restricted:
+	// a retry still checks the remaining current targets.
+	ignoreUnavailable bool
 }
 
 // handleResolveFleetTargets answers POST /api/fleet/targets/resolve with
@@ -426,6 +430,9 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 		}
 		out.Devices = append(out.Devices, p.id)
 		out.keepOrgs(orgs)
+	}
+	if opt.ignoreUnavailable {
+		return out, nil
 	}
 	if len(unknown) > 0 {
 		return nil, &fleetTargetError{status: http.StatusBadRequest,

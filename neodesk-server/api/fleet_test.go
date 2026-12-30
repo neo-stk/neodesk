@@ -1329,3 +1329,54 @@ func TestWorkflowSplitsLargeTargetsAndReportsDispatchErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestFleetRetryKeepsOriginalActionAndChecksCurrentTargets(t *testing.T) {
+	for _, edit := range []string{
+		`{"targets":"PEERBBB2","type":"restart","script":""}`,
+		`{"targets":"PEERBBB2"}`,
+		`{"script":"whoami"}`,
+	} {
+		t.Run(edit, func(t *testing.T) {
+			srv, database := fleetServer(t)
+			status, out := createTask(t, srv, map[string]any{
+				"name": "Daily", "type": "script", "targets": "PEERAAA1", "script": "hostname", "retries": 1,
+			})
+			if status != http.StatusCreated {
+				t.Fatalf("create: %d %v", status, out)
+			}
+			path := "/api/fleet/tasks/" + strconv.FormatInt(int64(out["id"].(float64)), 10)
+			command := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+			if status, text := asConsole(t, srv, http.MethodPut, path, edit); status != http.StatusOK {
+				t.Fatalf("edit: %d %s", status, text)
+			}
+			deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": command.ID, "status": "error"})
+			if status, text := asConsole(t, srv, http.MethodPost, path+"/retry", ""); status == http.StatusOK {
+				t.Errorf("retry accepted: %s", text)
+			}
+			if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 0 {
+				t.Errorf("sent a retry after edit: %+v", got)
+			}
+		})
+	}
+	t.Run("unchanged task still retries even when another sibling target disappeared", func(t *testing.T) {
+		srv, database := fleetServer(t)
+		status, out := createTask(t, srv, map[string]any{
+			"name": "Daily", "type": "script", "targets": "PEERAAA1, PEERBBB2", "script": "hostname", "retries": 0,
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("create: %d %v", status, out)
+		}
+		path := "/api/fleet/tasks/" + strconv.FormatInt(int64(out["id"].(float64)), 10)
+		command := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+		if err := database.DeletePeer("PEERBBB2"); err != nil {
+			t.Fatal(err)
+		}
+		deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": command.ID, "status": "error"})
+		if status, text := asConsole(t, srv, http.MethodPost, path+"/retry", ""); status != http.StatusOK {
+			t.Fatalf("unchanged retry refused after sibling delete: %d %s", status, text)
+		}
+		if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 1 {
+			t.Fatalf("retry commands = %d, want 1", len(got))
+		}
+	})
+}

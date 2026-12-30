@@ -375,10 +375,21 @@ func fleetFinishedEvent(task *db.FleetTask, run *db.FleetRun) *db.FleetEvent {
 	return &db.FleetEvent{Type: string(eventsModule.EventFleetRunFinished), Data: data}
 }
 
+// fleetRetryTargets resolves the task's current targets for retries,
+// including dynamic group membership, without letting an unrelated
+// deleted or restricted sibling target block retries on valid devices.
+func (s *Server) fleetRetryTargets(task *db.FleetTask) *fleetTargets {
+	targets, err := s.resolveFleetTargets(nil, task.Targets, fleetTargetOptions{org: task.OrgID, ignoreUnavailable: true})
+	if err != nil {
+		return nil
+	}
+	return targets
+}
+
 // autoRetryFleetRun queues a failed run again when its task has retries
 // left. It keeps to the device scope of the task's account, as a run does:
 // a device that left the scope meanwhile keeps its failed run.
-func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun) {
+func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) {
 	allowed, reason, err := s.fleetOutsideScope(fleetAccount(task.CreatedBy, task.UpdatedBy))
 	switch {
 	case err != nil:
@@ -386,13 +397,17 @@ func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun) {
 	case allowed != nil && !allowed(run.DeviceID):
 		log.Printf("[fleet] run %d of %s is not tried again: %s", run.ID, run.DeviceID, reason)
 	default:
-		_ = s.retryFleetRun("fleet-retry", task, run)
+		_ = s.retryFleetRun("fleet-retry", task, run, targets)
 	}
 }
 
 // retryFleetRun queues a failed run again as its next attempt. The caller
-// checks the device scope.
-func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRun) error {
+// checks the device scope and passes the task's current targets.
+func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) error {
+	if (run.TaskType != "" && (run.TaskType != task.Type || run.ScriptSHA256 != scriptSHA256(task.Script))) ||
+		targets == nil || !slices.Contains(targets.Devices, run.DeviceID) {
+		return fmt.Errorf("the task action or targets changed")
+	}
 	run.Attempt++
 	err := s.queueFleetRun(actor, task, run)
 	if err != nil {
@@ -451,13 +466,14 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 		}
 	}()
 	s.fleet.mu.Lock()
-	defer s.fleet.mu.Unlock()
 	run, err := fleet.GetFleetRunByCommand(deviceID, commandID)
 	if err != nil || run == nil || !run.Open() {
+		s.fleet.mu.Unlock()
 		return telemetryCommandTTL
 	}
 	task, err := fleet.GetFleetTask(run.TaskID)
 	if err != nil {
+		s.fleet.mu.Unlock()
 		return telemetryCommandTTL
 	}
 	var result fleetRunResult
@@ -469,10 +485,12 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 			run.Output = result.Output
 		}
 		if ok, err := fleet.ProgressFleetRun(run); err != nil || !ok {
+			s.fleet.mu.Unlock()
 			return telemetryCommandTTL // the run ended meanwhile
 		}
 		answered = run
 		_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+		s.fleet.mu.Unlock()
 		return time.Duration(fleetTimeout(task.Timeout))*time.Second + fleetRunSlack
 	}
 	run.Status = fleetRunStatus(status, result.ExitCode)
@@ -489,13 +507,20 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 	}
 	run.FinishedAt = httpx.StoredTime(rfc3339OrNow(result.FinishedAt))
 	if !s.finishFleetRun(task, run) {
+		s.fleet.mu.Unlock()
 		return 0
 	}
 	answered = run
-	if (run.Status == db.FleetRunFailed || run.Status == db.FleetRunTimeout) && run.Attempt <= task.Retries && run.Batch == task.Batch {
-		s.autoRetryFleetRun(task, run)
-	}
+	shouldRetry := (run.Status == db.FleetRunFailed || run.Status == db.FleetRunTimeout) && run.Attempt <= task.Retries && run.Batch == task.Batch
 	_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+	s.fleet.mu.Unlock()
+	if shouldRetry {
+		targets := s.fleetRetryTargets(task)
+		s.fleet.mu.Lock()
+		s.autoRetryFleetRun(task, run, targets)
+		_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+		s.fleet.mu.Unlock()
+	}
 	return 0
 }
 
@@ -508,8 +533,12 @@ func (s *Server) sweepStaleFleetRuns() {
 	if err != nil || len(stale) == 0 {
 		return
 	}
+	type pendingRetry struct {
+		task *db.FleetTask
+		run  *db.FleetRun
+	}
+	var retries []pendingRetry
 	s.fleet.mu.Lock()
-	defer s.fleet.mu.Unlock()
 	tasks := map[int64]*db.FleetTask{}
 	for _, run := range stale {
 		task, ok := tasks[run.TaskID]
@@ -528,11 +557,27 @@ func (s *Server) sweepStaleFleetRuns() {
 		}
 		s.wazuhRunAnswered(run.DeviceID, run, "", nil)
 		if task != nil && run.Attempt <= task.Retries && run.Batch == task.Batch && !wasPending {
-			s.autoRetryFleetRun(task, run)
+			retries = append(retries, pendingRetry{task: task, run: run})
 		}
 	}
 	for id := range tasks {
 		_, _ = fleet.RefreshFleetTaskStatus(id)
+	}
+	s.fleet.mu.Unlock()
+	if len(retries) == 0 {
+		return
+	}
+	targetCache := map[int64]*fleetTargets{}
+	for _, item := range retries {
+		targets, ok := targetCache[item.task.ID]
+		if !ok {
+			targets = s.fleetRetryTargets(item.task)
+			targetCache[item.task.ID] = targets
+		}
+		s.fleet.mu.Lock()
+		s.autoRetryFleetRun(item.task, item.run, targets)
+		_, _ = fleet.RefreshFleetTaskStatus(item.task.ID)
+		s.fleet.mu.Unlock()
 	}
 }
 

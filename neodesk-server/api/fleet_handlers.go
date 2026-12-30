@@ -935,6 +935,7 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fleet := s.db.Fleet()
+	targets := s.fleetRetryTargets(task)
 	s.fleet.mu.Lock()
 	runs, err := fleet.ListFleetRuns(task.ID, 0)
 	queued, outside := 0, 0
@@ -950,7 +951,7 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 				outside++
 				continue
 			}
-			if s.retryFleetRun(s.eventActor(r), task, run) == nil {
+			if s.retryFleetRun(s.eventActor(r), task, run, targets) == nil {
 				queued++
 			}
 		}
