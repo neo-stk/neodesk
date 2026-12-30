@@ -4271,7 +4271,9 @@
     "status_refused": "thiết bị từ chối",
     "title": "Phản ứng",
     "withdraw": "Rút lại",
-    "withdraw_action": "Rút lại {action}"
+    "withdraw_action": "Rút lại {action}",
+    "status_not_known": "không rõ",
+    "code_lock_unconfirmed": "Không rõ màn hình đã khóa hay chưa."
   },
   "devices": {
     "access_policy": "Chính sách truy cập",

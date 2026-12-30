@@ -4271,7 +4271,9 @@
     "status_refused": "az eszköz elutasította",
     "title": "Reagálás",
     "withdraw": "Visszavonás",
-    "withdraw_action": "Visszavonás: {action}"
+    "withdraw_action": "Visszavonás: {action}",
+    "status_not_known": "nem ismert",
+    "code_lock_unconfirmed": "Nem ismert, hogy a képernyő zárolva van-e."
   },
   "devices": {
     "access_policy": "Hozzáférési szabályzat",

@@ -4271,7 +4271,9 @@
     "status_refused": "afvist af enheden",
     "title": "Reaktion",
     "withdraw": "Træk tilbage",
-    "withdraw_action": "Træk {action} tilbage"
+    "withdraw_action": "Træk {action} tilbage",
+    "status_not_known": "ukendt",
+    "code_lock_unconfirmed": "Det vides ikke, om skærmen er låst."
   },
   "devices": {
     "access_policy": "Adgangspolitik",

@@ -4265,7 +4265,9 @@
     "status_refused": "デバイスが拒否",
     "title": "対応",
     "withdraw": "取り下げ",
-    "withdraw_action": "{action}を取り下げる"
+    "withdraw_action": "{action}を取り下げる",
+    "status_not_known": "不明",
+    "code_lock_unconfirmed": "画面がロックされているかどうかは不明です。"
   },
   "devices": {
     "access_policy": "アクセスポリシー",

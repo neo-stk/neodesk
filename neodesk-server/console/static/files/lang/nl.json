@@ -4265,7 +4265,9 @@
     "status_refused": "geweigerd door het apparaat",
     "title": "Reactie",
     "withdraw": "Intrekken",
-    "withdraw_action": "{action} intrekken"
+    "withdraw_action": "{action} intrekken",
+    "status_not_known": "niet bekend",
+    "code_lock_unconfirmed": "Het is niet bekend of het scherm is vergrendeld."
   },
   "devices": {
     "access_policy": "Toegangsbeleid",

@@ -4265,7 +4265,9 @@
     "status_refused": "被设备拒绝",
     "title": "响应",
     "withdraw": "撤回",
-    "withdraw_action": "撤回{action}"
+    "withdraw_action": "撤回{action}",
+    "status_not_known": "未知",
+    "code_lock_unconfirmed": "无法得知屏幕是否已锁定。"
   },
   "devices": {
     "access_policy": "访问策略",

@@ -4271,7 +4271,9 @@
     "status_refused": "laite hylkäsi",
     "title": "Reagointi",
     "withdraw": "Peru",
-    "withdraw_action": "Peru {action}"
+    "withdraw_action": "Peru {action}",
+    "status_not_known": "ei tiedossa",
+    "code_lock_unconfirmed": "Ei ole tiedossa, onko näyttö lukittu."
   },
   "devices": {
     "access_policy": "Käyttöoikeuskäytäntö",

@@ -567,9 +567,15 @@ func (s *Server) handleCancelPeerResponse(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"action": responseActionView(a, orgs)})
 }
 
-// auditResponseEnded writes the audit entry of an action that ended.
+// auditResponseEnded writes the audit entry of an action that ended. A
+// result that isn't known has the status not_known there, as the console
+// says it.
 func (s *Server) auditResponseEnded(action *db.ResponseAction) {
-	fields := []string{"action=" + action.Kind, "action_id=" + action.ActionID, "status=" + action.Status}
+	status, ended := action.Status, "ended "+action.Status
+	if action.ResultNotKnown() {
+		status, ended = "not_known", "ended, result not known"
+	}
+	fields := []string{"action=" + action.Kind, "action_id=" + action.ActionID, "status=" + status}
 	if action.Code != "" {
 		fields = append(fields, "code="+action.Code)
 	}
@@ -577,7 +583,7 @@ func (s *Server) auditResponseEnded(action *db.ResponseAction) {
 		fields = append(fields, "revision="+strconv.FormatInt(action.Revision, 10))
 	}
 	s.responseEndAudit(ResponseEndEvent{DeviceID: action.DeviceID, Action: "device_response_finished",
-		Details: auditLine("Response action "+action.Kind+" on "+action.DeviceID+" ended "+action.Status, fields...)})
+		Details: auditLine("Response action "+action.Kind+" on "+action.DeviceID+" "+ended, fields...)})
 	s.publishResponse("finished", action.DeviceID, action.Kind, action.ActionID, action.Status, action.Code)
 }
 

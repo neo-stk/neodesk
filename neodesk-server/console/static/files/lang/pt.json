@@ -4265,7 +4265,9 @@
     "status_refused": "recusado pelo dispositivo",
     "title": "Resposta",
     "withdraw": "Retirar",
-    "withdraw_action": "Retirar {action}"
+    "withdraw_action": "Retirar {action}",
+    "status_not_known": "desconhecido",
+    "code_lock_unconfirmed": "Não se sabe se o ecrã está bloqueado."
   },
   "devices": {
     "access_policy": "Política de acesso",

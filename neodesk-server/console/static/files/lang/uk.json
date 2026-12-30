@@ -4315,7 +4315,9 @@
     "status_refused": "пристрій відхилив",
     "title": "Реагування",
     "withdraw": "Відкликати",
-    "withdraw_action": "Відкликати: {action}"
+    "withdraw_action": "Відкликати: {action}",
+    "status_not_known": "невідомо",
+    "code_lock_unconfirmed": "Невідомо, чи заблоковано екран."
   },
   "devices": {
     "access_policy": "Політика доступу",

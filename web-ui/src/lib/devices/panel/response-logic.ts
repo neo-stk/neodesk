@@ -1,9 +1,9 @@
 /**
  * What the Response section reads from a device's response view
  * (docs/device-response.md): when to read it again, which release the
- * device made by itself, and the string of a code.
+ * device made by itself, and the strings of an action's status and code.
  */
-import type { ResponseView } from '#lib/api/response.ts';
+import type { ResponseAction, ResponseView } from '#lib/api/response.ts';
 
 /** The releases a device reports as released_by (doc 6) */
 export const RELEASED_BY = ['until', 'local_admin', 'server_unreachable', 'server_silent'] as const;
@@ -25,6 +25,29 @@ export function byKey(by: string): string | null {
 /** The string key of a code the server answers (an action's or a refusal's) */
 export function codeKey(code: string): string {
 	return 'device_response.code_' + code;
+}
+
+/**
+ * The string key of an action's status. A lock the device was told to do
+ * and can't confirm comes as failed with lock_unconfirmed: its result is
+ * not known.
+ */
+export function statusKey(a: Pick<ResponseAction, 'action' | 'status' | 'code'>): string {
+	switch (a.status) {
+		case 'pending':
+		case 'running':
+			return 'device_response.status_open';
+		case 'done':
+			return 'device_response.status_done';
+		case 'refused':
+			return 'device_response.status_refused';
+		case 'failed':
+			return a.action === 'lock_screen' && a.code === 'lock_unconfirmed'
+				? 'device_response.status_not_known'
+				: 'device_response.status_failed';
+		default:
+			return 'device_response.status_not_carried';
+	}
 }
 
 /** Whether the device still has to answer: an action is open or the isolation unconfirmed */

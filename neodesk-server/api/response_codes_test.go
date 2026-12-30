@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // responseCodesInSource are the codes the response routes and actions can
@@ -45,6 +47,8 @@ func responseCodesInSource(t *testing.T) []string {
 	collect(actions, `\bcode = "([a-z_]+)"`, "")
 	collect(actions, `outcome, code = db\.\w+, "([a-z_]+)"`, "")
 	collect(block(actions, "func (s *Server) responseStale"), `return "([a-z_]+)"`, "")
+	// A failure only the device reports
+	found[db.ResponseLockUnconfirmed] = true
 	// What a request is refused with
 	collect(routes, `"error": "([a-z_]+)"`, "")
 	collect(routes, `reason = "([a-z_]+)"`, "")

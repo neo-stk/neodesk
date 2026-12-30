@@ -4271,7 +4271,9 @@
     "status_refused": "cihaz reddetti",
     "title": "Müdahale",
     "withdraw": "Geri çek",
-    "withdraw_action": "Geri çek: {action}"
+    "withdraw_action": "Geri çek: {action}",
+    "status_not_known": "bilinmiyor",
+    "code_lock_unconfirmed": "Ekranın kilitli olup olmadığı bilinmiyor."
   },
   "devices": {
     "access_policy": "Erişim Politikası",

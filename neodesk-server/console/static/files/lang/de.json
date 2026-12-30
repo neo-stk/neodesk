@@ -4265,7 +4265,9 @@
     "status_refused": "vom Gerät abgelehnt",
     "title": "Reaktion",
     "withdraw": "Zurückziehen",
-    "withdraw_action": "{action} zurückziehen"
+    "withdraw_action": "{action} zurückziehen",
+    "status_not_known": "nicht bekannt",
+    "code_lock_unconfirmed": "Es ist nicht bekannt, ob der Bildschirm gesperrt ist."
   },
   "devices": {
     "access_policy": "Zugriffsrichtlinie",

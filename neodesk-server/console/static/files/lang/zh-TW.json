@@ -4265,7 +4265,9 @@
     "status_refused": "被裝置拒絕",
     "title": "回應",
     "withdraw": "撤回",
-    "withdraw_action": "撤回{action}"
+    "withdraw_action": "撤回{action}",
+    "status_not_known": "不明",
+    "code_lock_unconfirmed": "無法得知螢幕是否已鎖定。"
   },
   "devices": {
     "access_policy": "訪問策略",

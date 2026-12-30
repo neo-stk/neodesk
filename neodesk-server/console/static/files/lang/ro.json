@@ -4293,7 +4293,9 @@
     "status_refused": "refuzat de dispozitiv",
     "title": "Răspuns",
     "withdraw": "Retrage",
-    "withdraw_action": "Retrage: {action}"
+    "withdraw_action": "Retrage: {action}",
+    "status_not_known": "necunoscut",
+    "code_lock_unconfirmed": "Nu se știe dacă ecranul este blocat."
   },
   "devices": {
     "access_policy": "Politica de acces",

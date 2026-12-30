@@ -4265,7 +4265,9 @@
     "status_refused": "refusé par l'appareil",
     "title": "Réponse",
     "withdraw": "Retirer",
-    "withdraw_action": "Retirer {action}"
+    "withdraw_action": "Retirer {action}",
+    "status_not_known": "inconnu",
+    "code_lock_unconfirmed": "On ne sait pas si l'écran est verrouillé."
   },
   "devices": {
     "access_policy": "Politique d'accès",

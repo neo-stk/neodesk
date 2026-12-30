@@ -4265,7 +4265,9 @@
     "status_refused": "rifiutato dal dispositivo",
     "title": "Risposta",
     "withdraw": "Ritira",
-    "withdraw_action": "Ritira {action}"
+    "withdraw_action": "Ritira {action}",
+    "status_not_known": "non noto",
+    "code_lock_unconfirmed": "Non è noto se lo schermo è bloccato."
   },
   "devices": {
     "access_policy": "Criterio di accesso",

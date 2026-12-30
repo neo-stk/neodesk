@@ -4287,7 +4287,9 @@
     "status_refused": "zařízení odmítlo",
     "title": "Reakce",
     "withdraw": "Stáhnout",
-    "withdraw_action": "Odvolat: {action}"
+    "withdraw_action": "Odvolat: {action}",
+    "status_not_known": "není známo",
+    "code_lock_unconfirmed": "Není známo, zda je obrazovka zamčená."
   },
   "devices": {
     "access_policy": "Pravidlo přístupu",

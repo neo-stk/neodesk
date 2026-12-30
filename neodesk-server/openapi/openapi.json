@@ -104970,7 +104970,7 @@
              },
              "code": {
               "type": "string",
-              "description": "Why it was refused, failed or withdrawn; empty otherwise"
+              "description": "Why it was refused, failed or withdrawn; empty otherwise. failed with lock_unconfirmed means the result is not known: the device was told to lock its screen and can't say whether it did"
              },
              "message": {
               "type": "string",
@@ -105159,7 +105159,7 @@
             },
             "code": {
              "type": "string",
-             "description": "Why it was refused, failed or withdrawn; empty otherwise"
+             "description": "Why it was refused, failed or withdrawn; empty otherwise. failed with lock_unconfirmed means the result is not known: the device was told to lock its screen and can't say whether it did"
             },
             "message": {
              "type": "string",

@@ -4271,7 +4271,9 @@
     "status_refused": "avvist av enheten",
     "title": "Reaksjon",
     "withdraw": "Trekk tilbake",
-    "withdraw_action": "Trekk tilbake {action}"
+    "withdraw_action": "Trekk tilbake {action}",
+    "status_not_known": "ukjent",
+    "code_lock_unconfirmed": "Det er ikke kjent om skjermen er låst."
   },
   "devices": {
     "access_policy": "Tilgangspolicy",

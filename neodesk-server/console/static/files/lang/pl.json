@@ -4309,7 +4309,9 @@
     "status_refused": "odrzucone przez urządzenie",
     "title": "Reakcja",
     "withdraw": "Wycofaj",
-    "withdraw_action": "Wycofaj: {action}"
+    "withdraw_action": "Wycofaj: {action}",
+    "status_not_known": "nie wiadomo",
+    "code_lock_unconfirmed": "Nie wiadomo, czy ekran jest zablokowany."
   },
   "devices": {
     "access_policy": "Polityka dostępu",

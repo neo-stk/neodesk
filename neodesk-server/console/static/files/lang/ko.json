@@ -4265,7 +4265,9 @@
     "status_refused": "장치가 거부함",
     "title": "대응",
     "withdraw": "철회",
-    "withdraw_action": "{action} 철회"
+    "withdraw_action": "{action} 철회",
+    "status_not_known": "알 수 없음",
+    "code_lock_unconfirmed": "화면이 잠겼는지 알 수 없습니다."
   },
   "devices": {
     "access_policy": "접근 정책",

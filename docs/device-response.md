@@ -11,7 +11,7 @@ neo-stk/neodesk; the client side in neo-stk/hbb_common (the nudge
 message) and neo-stk/neodesk-client. This file is the whole contract: a
 client built from it alone must work with the server.
 
-Version 7, 2026-12-07.
+Version 8, 2026-12-30.
 
 Words: "device" is the NeoDesk client on one
 computer (Desktop, Companion with `companion=Y`, Headless). "Sealed answer"
@@ -154,7 +154,8 @@ screen saver interface). Running sessions of NeoDesk are not ended by it.
 Own `args`: none. Expiry: 5 minutes after `issued_at`.
 
 Result data: `locked` (integer, sessions locked). Refused `no_user_session`
-when nobody is signed in.
+when nobody is signed in. Failed `lock_unconfirmed` when the device was told
+to lock but no session reported whether it did (4.3).
 
 ### 3.3 `response.message`
 
@@ -265,7 +266,16 @@ Refusal codes (fixed list; anything else is read as `failed`):
 
 Failure codes: `failed` (anything else, with `message`), `still_connected`
 (end sessions; server-made for old clients), `not_confirmed` (message
-timeout). A device that gets a second `response.message` while one window
+timeout), `lock_unconfirmed` (lock the screen, with `message`: the device
+was told to lock, but no session reported its lock state).
+
+`lock_unconfirmed` means the result is not known. The stored status and the
+API keep `failed` with the code; the console shows "not known" with the
+device's `message`, and the audit log has `status=not_known`. It is final
+like every other result: nothing locks again because of it. A client that
+doesn't send the code reports `failed`, which stays a failure.
+
+A device that gets a second `response.message` while one window
 is open queues it and shows it after the first is pressed; `busy` is only
 for a queue of more than 5.
 
