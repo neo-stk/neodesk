@@ -272,6 +272,9 @@ type FleetStore interface {
 	// all or none. ErrFleetTaskStarted when another start came first, in
 	// any process.
 	StartFleetRuns(taskID int64, batch int, nextRun string, runs []*FleetRun, started *FleetEvent) error
+	// AdvanceFleetTaskNextRun updates next_run without advancing batch when
+	// every target still has an open run from an earlier batch.
+	AdvanceFleetTaskNextRun(taskID int64, batch int, nextRun string) error
 	// QueueFleetAttempt atomically claims the run's next attempt, inserts
 	// its telemetry command and links the command ID on the run. Returns
 	// ErrFleetRunExists when another server already claimed it.
@@ -303,6 +306,9 @@ type FleetStore interface {
 	// ListOpenFleetRuns are the task's device runs that wait for their
 	// device, of any of its runs.
 	ListOpenFleetRuns(taskID int64) ([]*FleetRun, error)
+	// LatestFleetRunFinished is the newest completion timestamp of any
+	// closed run of the task across batches, or "" when none finished.
+	LatestFleetRunFinished(taskID int64) (string, error)
 	// ListStaleFleetRuns are the open runs whose command the device can no
 	// longer answer: expired, closed without a result, or gone.
 	ListStaleFleetRuns() ([]*FleetRun, error)
@@ -915,7 +921,8 @@ func (f *fleetStore) ListFleetTasks(filter FleetTaskFilter) ([]*FleetTask, error
 		return out, err
 	}
 	err = f.b.each(`SELECT r.task_id, r.status, COUNT(*) FROM fleet_task_runs r
-		JOIN fleet_tasks t ON t.id = r.task_id AND r.batch = t.batch
+		JOIN fleet_tasks t ON t.id = r.task_id
+		WHERE r.batch = t.batch OR r.status IN ('pending', 'running')
 		GROUP BY r.task_id, r.status`, nil, func(scan func(dest ...any) error) error {
 		var id, n int64
 		var status string
@@ -990,8 +997,8 @@ func FleetTaskStatus(counts map[string]int) string {
 
 func (f *fleetStore) RefreshFleetTaskStatus(id int64) (string, error) {
 	counts := map[string]int{}
-	err := f.b.each(`SELECT r.status, COUNT(*) FROM fleet_task_runs r JOIN fleet_tasks t ON t.id = r.task_id AND r.batch = t.batch
-		WHERE r.task_id = ? GROUP BY r.status`, []any{id}, func(scan func(dest ...any) error) error {
+	err := f.b.each(`SELECT r.status, COUNT(*) FROM fleet_task_runs r JOIN fleet_tasks t ON t.id = r.task_id
+		WHERE r.task_id = ? AND (r.batch = t.batch OR r.status IN ('pending', 'running')) GROUP BY r.status`, []any{id}, func(scan func(dest ...any) error) error {
 		var status string
 		var n int64
 		if err := scan(&status, &n); err != nil {
@@ -1073,6 +1080,17 @@ func (f *fleetStore) addEvent(b fleetBackend, e *FleetEvent) error {
 
 func (f *fleetStore) DeleteFleetEvents(before time.Time) (int64, error) {
 	return f.b.exec(`DELETE FROM fleet_run_events WHERE created_at < ?`, before.UTC().Format(time.RFC3339Nano))
+}
+
+func (f *fleetStore) AdvanceFleetTaskNextRun(taskID int64, batch int, nextRun string) error {
+	n, err := f.b.exec(`UPDATE fleet_tasks SET next_run = ? WHERE id = ? AND batch = ?`, nextRun, taskID, int64(batch))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrFleetTaskStarted
+	}
+	return nil
 }
 
 func (f *fleetStore) StartFleetRuns(taskID int64, batch int, nextRun string, runs []*FleetRun, started *FleetEvent) error {
@@ -1283,6 +1301,14 @@ func (f *fleetStore) ListOpenFleetRuns(taskID int64) ([]*FleetRun, error) {
 			return err
 		})
 	return out, err
+}
+
+func (f *fleetStore) LatestFleetRunFinished(taskID int64) (string, error) {
+	var last string
+	err := f.b.each(`SELECT COALESCE(MAX(CASE WHEN finished_at <> '' THEN finished_at ELSE updated_at END), '')
+		FROM fleet_task_runs WHERE task_id = ? AND status NOT IN ('pending', 'running')`,
+		[]any{taskID}, func(scan func(dest ...any) error) error { return scan(&last) })
+	return last, err
 }
 
 func (f *fleetStore) ListStaleFleetRuns() ([]*FleetRun, error) {

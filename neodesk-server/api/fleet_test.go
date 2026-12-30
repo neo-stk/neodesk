@@ -1582,3 +1582,93 @@ func TestFleetScheduleShowsUnresolvedTargets(t *testing.T) {
 		t.Fatalf("task after permanent target failure: %+v, %v", saved, err)
 	}
 }
+
+func TestFleetBusyAndOverlappingBatchesKeepOpenRunsVisible(t *testing.T) {
+	srv, database := fleetServer(t)
+
+	// Case A: single offline device across two scheduled ticks.
+	status, out := createTask(t, srv, map[string]any{
+		"name": "Daily single", "type": "script", "script": "hostname", "targets": "PEERAAA1",
+		"schedule_type": "cron", "schedule_value": "* * * * *", "retries": 1,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create single: %d %v", status, out)
+	}
+	singleID := int64(out["id"].(float64))
+	single, _ := database.Fleet().GetFleetTask(singleID)
+	t1, _ := time.Parse(time.RFC3339, single.NextRun)
+	srv.fleetTick(t1)
+	single, _ = database.Fleet().GetFleetTask(singleID)
+	t2, _ := time.Parse(time.RFC3339, single.NextRun)
+	srv.fleetTick(t2)
+	single, _ = database.Fleet().GetFleetTask(singleID)
+	if single.Batch != 1 || single.NextRun <= t2.UTC().Format(time.RFC3339) {
+		t.Fatalf("all-busy tick replaced batch or stalled schedule: %+v", single)
+	}
+	_, outBody := asConsole(t, srv, http.MethodGet, "/api/fleet/tasks/"+strconv.FormatInt(singleID, 10)+"/output", "")
+	if !strings.Contains(outBody, `"PEERAAA1"`) {
+		t.Fatalf("output after all-busy tick lost PEERAAA1: %s", outBody)
+	}
+	cmd1 := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmd1.ID, "status": "error"})
+	retryCmds := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)
+	if len(retryCmds) != 1 || retryCmds[0].ID == cmd1.ID {
+		t.Fatalf("expected retry after all-busy tick, got %+v", retryCmds)
+	}
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": retryCmds[0].ID, "status": "ok", "result": map[string]any{"exit_code": 0}})
+	single, _ = database.Fleet().GetFleetTask(singleID)
+	if single.Status != db.FleetRunSuccess {
+		t.Fatalf("single task status = %q, want success", single.Status)
+	}
+
+	// Case B: mixed batch where PEERAAA1 stays open from batch 1 while PEERBBB2 finishes batch 2.
+	status, out = createTask(t, srv, map[string]any{
+		"name": "Daily pair", "type": "script", "script": "hostname", "targets": "PEERAAA1, PEERBBB2",
+		"schedule_type": "cron", "schedule_value": "* * * * *",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create pair: %d %v", status, out)
+	}
+	pairID := int64(out["id"].(float64))
+	pairPath := "/api/fleet/tasks/" + strconv.FormatInt(pairID, 10)
+	pair, _ := database.Fleet().GetFleetTask(pairID)
+	p1, _ := time.Parse(time.RFC3339, pair.NextRun)
+	srv.fleetTick(p1)
+	cmdB1 := commandsNamed(t, database, "PEERBBB2", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERBBB2", map[string]any{"id": cmdB1.ID, "status": "ok",
+		"result": map[string]any{"exit_code": 0, "finished_at": "2026-12-30T10:01:00Z"}})
+
+	pair, _ = database.Fleet().GetFleetTask(pairID)
+	p2, _ := time.Parse(time.RFC3339, pair.NextRun)
+	srv.fleetTick(p2)
+	cmdB2 := commandsNamed(t, database, "PEERBBB2", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERBBB2", map[string]any{"id": cmdB2.ID, "status": "ok",
+		"result": map[string]any{"exit_code": 0, "finished_at": "2026-12-30T11:01:00Z"}})
+
+	pair, _ = database.Fleet().GetFleetTask(pairID)
+	if pair.Status != db.FleetRunRunning {
+		t.Fatalf("pair status with open batch-1 run = %q, want running", pair.Status)
+	}
+	_, outPair := asConsole(t, srv, http.MethodGet, pairPath+"/output", "")
+	if !strings.Contains(outPair, `"PEERAAA1"`) {
+		t.Fatalf("pair output dropped open batch-1 run: %s", outPair)
+	}
+	_, openBody := asConsole(t, srv, http.MethodGet, pairPath+"?include_open=1", "")
+	if !strings.Contains(openBody, `"PEERAAA1"`) {
+		t.Fatalf("include_open=1 dropped open batch-1 run: %s", openBody)
+	}
+
+	// PEERAAA1 finishes batch 1 later than batch 2: status becomes success and
+	// last_finished_at carries the later completion time for hold grace timing.
+	cmdA1 := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmdA1.ID, "status": "ok",
+		"result": map[string]any{"exit_code": 0, "finished_at": "2026-12-30T11:30:00Z"}})
+	pair, _ = database.Fleet().GetFleetTask(pairID)
+	if pair.Status != db.FleetRunSuccess {
+		t.Fatalf("pair status after batch-1 run finished = %q, want success", pair.Status)
+	}
+	_, doneBody := asConsole(t, srv, http.MethodGet, pairPath+"?include_open=1", "")
+	if !strings.Contains(doneBody, `"last_finished_at":"2026-12-30T11:30:00Z"`) {
+		t.Fatalf("include_open=1 did not report later batch-1 finish: %s", doneBody)
+	}
+}

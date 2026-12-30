@@ -158,7 +158,7 @@ func (s *Server) summarySource(ctx context.Context, items []maintenance.SummaryI
 // (none of its runs waits for its device) and when the last one did. A
 // task that is gone is done now; one whose runs are not queued yet is not.
 func fleetTaskDone(ctx context.Context, api *goapi.Client, taskID string) (time.Time, bool) {
-	resp, err := api.Get(ctx, "/fleet/tasks/"+url.PathEscape(taskID))
+	resp, err := api.Get(ctx, "/fleet/tasks/"+url.PathEscape(taskID)+"?include_open=1")
 	if err != nil {
 		if goapi.AsError(err).Status() == http.StatusNotFound {
 			return time.Now(), true
@@ -192,6 +192,11 @@ func fleetTaskDone(ctx context.Context, api *goapi.Client, taskID string) (time.
 					break
 				}
 			}
+		}
+	}
+	if text, _ := body.Get("last_finished_at").(string); text != "" {
+		if at, err := time.Parse(time.RFC3339Nano, text); err == nil && at.After(last) {
+			last = at
 		}
 	}
 	if last.IsZero() {

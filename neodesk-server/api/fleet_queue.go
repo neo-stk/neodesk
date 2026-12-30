@@ -329,10 +329,19 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 		run := &db.FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, Attempt: 1}
 		planned, rows = append(planned, run), append(rows, run)
 	}
+	if len(rows) == 0 && len(open) > 0 {
+		task.Batch--
+		if err := fleet.AdvanceFleetTaskNextRun(task.ID, task.Batch, nextRun); err != nil {
+			return 0, skipped, err
+		}
+		task.NextRun = nextRun
+		return 0, skipped, nil
+	}
 	// the start is stored with the runs, before any device can see a
 	// command of them, so no end comes before it
 	started := fleetStartedEvent(actor, task, len(planned), len(skipped))
 	if err := fleet.StartFleetRuns(task.ID, batch, nextRun, rows, started); err != nil {
+		task.Batch--
 		return queued, skipped, err
 	}
 	s.publishFleet(started)
@@ -540,7 +549,7 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 		return 0
 	}
 	answered = run
-	shouldRetry := (run.Status == db.FleetRunFailed || run.Status == db.FleetRunTimeout) && run.Attempt <= task.Retries && run.Batch == task.Batch
+	shouldRetry := (run.Status == db.FleetRunFailed || run.Status == db.FleetRunTimeout) && run.Attempt <= task.Retries
 	_, _ = fleet.RefreshFleetTaskStatus(task.ID)
 	s.fleet.mu.Unlock()
 	if shouldRetry {
@@ -602,7 +611,7 @@ func (s *Server) sweepStaleFleetRuns() {
 			continue // an answer came first or the lease was renewed
 		}
 		s.wazuhRunAnswered(run.DeviceID, run, "", nil)
-		if task != nil && run.Attempt <= task.Retries && run.Batch == task.Batch && !wasPending {
+		if task != nil && run.Attempt <= task.Retries && !wasPending {
 			retries = append(retries, pendingRetry{task: task, run: run})
 		}
 	}
