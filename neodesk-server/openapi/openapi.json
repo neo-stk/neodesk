@@ -20885,7 +20885,7 @@
       }
      },
      "400": {
-      "description": "No file, a file that is not JSON, an unknown language code, or languages that ship with the server",
+      "description": "No file, a file that is not a JSON object, an unknown language code, or languages that ship with the server",
       "content": {
        "application/json": {
         "schema": {
@@ -30435,7 +30435,7 @@
    "get": {
     "operationId": "serverLogs",
     "summary": "Show the console's or the server's recent log lines",
-    "description": "Reads the systemd journal on Linux, else the first log file that exists. Not wrapped in success and data.",
+    "description": "Reads the systemd journal on Linux and the service's log file on Windows, else what the process logged since its start, as in a container. Not wrapped in success and data.",
     "tags": [
      "server"
     ],
@@ -59761,7 +59761,7 @@
       }
      },
      "400": {
-      "description": "The id is no whole number",
+      "description": "The id is no whole number, or the name is blank",
       "content": {
        "application/json": {
         "schema": {
@@ -62309,7 +62309,7 @@
       }
      },
      "400": {
-      "description": "No family (\"Font family is required\")",
+      "description": "No family (\"Font family is required\"), a family without a letter or digit, or weights that are no list",
       "content": {
        "application/json": {
         "schema": {

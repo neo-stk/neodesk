@@ -141,13 +141,14 @@
 
 	let sslHost = $state('');
 	let sslPort = $state<string | number>(443);
-	const sslRun = $state(idle<tk.SslInfo>());
+	const sslRun = $state(idle<tk.SslInfo & { address: string }>());
 	function doSsl() {
-		clear('ssl-host');
+		clear('ssl-host', 'ssl-port');
 		const host = sslHost.trim();
 		if (!host) return need('ssl-host', 'toolkit.need_host');
-		const port = validPort(sslPort) ? Number(sslPort) : 443;
-		void run(sslRun, () => tk.ssl(host, port));
+		if (!validPort(sslPort)) return need('ssl-port', 'toolkit.need_port');
+		const port = Number(sslPort);
+		void run(sslRun, async () => ({ ...(await tk.ssl(host, port)), address: `${host}:${port}` }));
 	}
 
 	let httpUrl = $state('');
@@ -526,7 +527,7 @@
 										{ get: () => sslHost, set: (v) => (sslHost = v) },
 										{ placeholder: 'example.com' }
 									)}
-									<Field id="tk-ssl-port" label={t('toolkit.port')}>
+									<Field id="tk-ssl-port" label={t('toolkit.port')} error={errors['ssl-port']}>
 										{#snippet children(f)}
 											<Input
 												{...f}
@@ -547,6 +548,8 @@
 										{@const d = sslRun.data}
 										{@const days = Number(d.remaining_days)}
 										<dl class="facts tool-facts">
+											<dt>{t('toolkit.address')}</dt>
+											<dd><ValueCopy value={d.address} copy={false} /></dd>
 											<dt>{t('toolkit.subject')}</dt>
 											<dd>{d.subject ?? ''}</dd>
 											<dt>{t('toolkit.issuer')}</dt>

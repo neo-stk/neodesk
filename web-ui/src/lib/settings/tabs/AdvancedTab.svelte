@@ -101,8 +101,12 @@
 		});
 	}
 
+	/** Counts what was opened: the answer of an older click is dropped */
+	let openRequest = 0;
+
 	async function openFile(id: string, force = false) {
 		if (!force && !(await discardOk())) return;
+		const request = ++openRequest;
 		const f = files.find((x) => x.id === id);
 		if (f && !f.exists && f.can_create) {
 			open = {
@@ -117,11 +121,13 @@
 			text = newFileText(t('settings.advanced_new_file_hint'));
 			// The hint line is a start, not a change
 			original = text;
+			loadingFile = false;
 			return;
 		}
 		loadingFile = true;
 		try {
 			const data = await readConfigFile(id);
+			if (request !== openRequest) return;
 			open = {
 				id,
 				path: data.path ?? f?.path ?? '',
@@ -133,9 +139,9 @@
 			original = data.content ?? '';
 			text = original;
 		} catch (err) {
-			toast.error(errorText(err, t('errors.server_error')));
+			if (request === openRequest) toast.error(errorText(err, t('errors.server_error')));
 		} finally {
-			loadingFile = false;
+			if (request === openRequest) loadingFile = false;
 		}
 	}
 
@@ -152,17 +158,20 @@
 		});
 		if (!yes) return;
 		const id = open.id;
+		const content = text;
+		const request = openRequest;
 		saving = true;
 		try {
-			const resp = await saveConfigFile(id, text);
-			original = text;
+			const resp = await saveConfigFile(id, content);
+			if (open.id === id) original = content;
 			toast.success(
 				resp.data?.backup_path
 					? `${t('settings.advanced_saved')} (${t('settings.advanced_backup_created')})`
 					: t('settings.advanced_saved')
 			);
 			await loadList();
-			await openFile(id, true);
+			// Not when another file was opened meanwhile
+			if (request === openRequest) await openFile(id, true);
 			if (resp.restart_required) showRestartPrompt(resp.restart_required);
 		} catch (err) {
 			toast.error(errorText(err, t('errors.server_error')));

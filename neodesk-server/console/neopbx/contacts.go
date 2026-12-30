@@ -36,8 +36,26 @@ func digits(s string) string {
 	return b.String()
 }
 
+// WithoutTrunkZero leaves out the "(0)" of a number written with its
+// country, "+49 (0) 30 23125700": that 0 is dialed only inside the
+// country. Italy's numbers keep their 0.
+func WithoutTrunkZero(number string) string {
+	number = strings.TrimSpace(number)
+	country, plus := strings.CutPrefix(number, "+")
+	if !plus {
+		var zeros bool
+		if country, zeros = strings.CutPrefix(number, "00"); !zeros {
+			return number
+		}
+	}
+	if strings.HasPrefix(strings.TrimSpace(country), "39") {
+		return number
+	}
+	return strings.Replace(number, "(0)", "", 1)
+}
+
 // SamePhone reports whether a phone number as an account holds it (any
-// spelling: "+49 30 23125700", "0049 30 23125700", "030 23125700")
+// spelling: "+49 30 23125700", "+49 (0) 30 23125700", "0049 30 23125700", "030 23125700")
 // belongs to a number in E.164. A number written without its country
 // ("030 ...") matches on the digits after its leading 0, at least six of
 // them.
@@ -46,7 +64,7 @@ func SamePhone(stored, e164 string) bool {
 	if want == "" || !strings.HasPrefix(strings.TrimSpace(e164), "+") {
 		return false
 	}
-	trimmed := strings.TrimSpace(stored)
+	trimmed := WithoutTrunkZero(stored)
 	have := digits(trimmed)
 	switch {
 	case have == "":

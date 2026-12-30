@@ -19,6 +19,7 @@ import {
 import {
 	copyBoard,
 	defaultBoard,
+	makeHome,
 	newId,
 	openTab,
 	ownKey,
@@ -134,9 +135,11 @@ export class Dashboards {
 	async rename(tab: Tab, name: string, sharing: Sharing | null = null): Promise<void> {
 		const sharedId = tab.shared?.id;
 		if (sharedId) {
-			await this.#publish(
-				this.shared.map((s) => (s.id === sharedId ? { ...s, name, ...(sharing ?? {}) } : s))
-			);
+			const boards = this.shared.map((s) => (s.id === sharedId ? { ...s, name, ...(sharing ?? {}) } : s));
+			const was = tab.shared;
+			const newHome =
+				sharing?.home && !(was?.home && [...was.roles].sort().join() === [...sharing.roles].sort().join());
+			await this.#publish(newHome ? makeHome(boards, sharedId) : boards);
 			return;
 		}
 		const own = this.#ownNow();
@@ -206,9 +209,8 @@ export class Dashboards {
 			name,
 			this.shared.map((s) => s.id)
 		);
-		// One home per audience is enough: a new home takes over from the others
-		const others = sharing.home ? this.shared.map((s) => ({ ...s, home: false })) : this.shared;
-		await this.#publish([...others, { ...board, ...sharing }]);
+		const boards = [...this.shared, { ...board, ...sharing }];
+		await this.#publish(sharing.home ? makeHome(boards, board.id) : boards);
 		return (this.asked = sharedKey(board.id));
 	}
 

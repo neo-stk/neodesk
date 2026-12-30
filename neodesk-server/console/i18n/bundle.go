@@ -739,6 +739,8 @@ func (b *Bundle) Delete(code string) Result {
 		if _, loaded := b.translations[code]; !loaded {
 			return Result{Error: "Language not found", NotFound: true}
 		}
+	default:
+		return Result{Error: nodeFSMessage(err, "stat", path)}
 	}
 	b.forgetLocked(code)
 	return Result{Success: true}

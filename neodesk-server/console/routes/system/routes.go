@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // Options are what the group takes besides the console's services. A zero
@@ -34,6 +35,11 @@ type Options struct {
 	Processes func() ([]process, error)
 	// Disks are the mounted file systems.
 	Disks func(ctx context.Context) ([]servermgmt.Disk, error)
+	// LogFile is the log of the Windows service, logs\server.log next to
+	// the program. It is read when it is there.
+	LogFile string
+	// RecentLog is the last lines this process logged (logging.Recent).
+	RecentLog func(n int) []string
 	// OpenFile opens a log file for reading. An error that is
 	// fs.ErrNotExist means the file is not there; any other error fails
 	// the request.
@@ -117,6 +123,14 @@ func newHandlers(log *kit.Logger, db *store.DB, o Options) *handlers {
 	}
 	if o.Disks == nil {
 		o.Disks = servermgmt.Disks
+	}
+	if o.LogFile == "" && o.Platform == "win32" {
+		if exe, err := os.Executable(); err == nil {
+			o.LogFile = filepath.Join(filepath.Dir(exe), "logs", "server.log")
+		}
+	}
+	if o.RecentLog == nil {
+		o.RecentLog = logging.Recent
 	}
 	if o.OpenFile == nil {
 		o.OpenFile = func(path string) (io.ReadSeekCloser, error) { return os.Open(path) }

@@ -32,6 +32,13 @@ func (h *handlers) downloadFont(w http.ResponseWriter, r *http.Request) {
 	weights := branding.Field(body, "weights")
 	if !branding.Truthy(weights) {
 		weights = branding.Undefined
+	} else if _, isList := weights.([]any); !isList {
+		kit.Fail(w, r, http.StatusBadRequest, `weights must be a list such as ["400","700"]`)
+		return
+	}
+	if _, err := branding.SanitizeFontName(family); err != nil {
+		kit.Fail(w, r, http.StatusBadRequest, err.Error())
+		return
 	}
 	result, err := h.d.Branding.DownloadFont(r.Context(), family, weights)
 	if err != nil {
