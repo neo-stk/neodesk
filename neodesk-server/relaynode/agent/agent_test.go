@@ -110,10 +110,11 @@ func (e *env) run(a *Agent) {
 
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	// It only ends a test that has failed, so a busy machine gets its time
+	deadline := time.Now().Add(15 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
-			t.Fatalf("%s: not within 3 s", what)
+			t.Fatalf("%s: not within 15 s", what)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
