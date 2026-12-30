@@ -187,6 +187,15 @@ export class ClipboardBridge {
 	private hooks: ClipboardHooks;
 	/** What was last sent, or last written here from the remote: both are on the remote already */
 	private lastKey = '';
+	private generation = 0;
+	changeTarget(): void {
+		this.generation++;
+		this.copyArmedAt = -Infinity;
+		this.lastKey = '';
+		this.pending = null;
+		this.copyWaiter?.(null);
+		this.copyWaiter = null;
+	}
 	private copyArmedAt = -Infinity;
 	/** Safari's copy key: the item's text waits for the remote */
 	private copyWaiter: ((entry: ClipEntry | null) => void) | null = null;
@@ -239,7 +248,9 @@ export class ClipboardBridge {
 	async readSilently(): Promise<SendResult> {
 		if (this.readPermission !== 'granted' || !this.env.clipboard) return 'off';
 		if (this.hooks.allowed()) return 'off';
+		const generation = this.generation;
 		const read = await this.readClipboard();
+		if (generation !== this.generation) return 'off';
 		if (!read) return 'failed';
 		return this.sendLocal(read.text, read.image);
 	}
@@ -250,13 +261,14 @@ export class ClipboardBridge {
 	 */
 	async requestPermission(): Promise<boolean> {
 		if (!this.env.clipboard?.readText) return false;
+		const generation = this.generation;
 		const read = await this.readClipboard();
 		if (!read) {
 			if (this.readPermission === 'prompt') this.readPermission = 'denied';
 			return false;
 		}
 		this.readPermission = 'granted';
-		if (!this.hooks.allowed()) await this.sendLocal(read.text, read.image);
+		if (generation === this.generation && !this.hooks.allowed()) await this.sendLocal(read.text, read.image);
 		return true;
 	}
 
@@ -283,6 +295,7 @@ export class ClipboardBridge {
 
 	private async sendLocal(text: string, image: Blob | null): Promise<SendResult> {
 		if (this.hooks.allowed()) return 'off';
+		const generation = this.generation;
 		const entry: ClipEntry = {};
 		if (text) {
 			const bytes = utf8Length(text);
@@ -303,6 +316,7 @@ export class ClipboardBridge {
 			else entry.pngBlob = png;
 		}
 		if (!entry.text && !entry.pngBlob) return 'empty';
+		if (generation !== this.generation) return 'off';
 		const key = entryKey(entry);
 		if (key === this.lastKey) return 'same';
 		try {
@@ -311,7 +325,7 @@ export class ClipboardBridge {
 			this.hooks.notify({ kind: 'send_failed' });
 			return 'failed';
 		}
-		this.lastKey = key;
+		if (generation === this.generation) this.lastKey = key;
 		return 'sent';
 	}
 

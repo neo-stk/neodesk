@@ -852,6 +852,7 @@ export class Viewer {
 		const s = this.sessions.find((x) => x.deviceId === deviceId);
 		if (!s) return;
 		const previous = this.activeId;
+		if (previous !== deviceId) this.clipboard.changeTarget();
 		this.activeId = deviceId;
 		// Files belong to one session; chat and info follow the tab
 		if (previous !== deviceId && this.sheet === 'files') this.closeSheet();
@@ -900,6 +901,7 @@ export class Viewer {
 			const next = this.sessions[index] ?? this.sessions[index - 1] ?? this.sessions[0];
 			if (next) this.switchTo(next.deviceId);
 			else {
+				this.clipboard.changeTarget();
 				this.closeSheet();
 				if (!opts.suppressLeave) this.onleave();
 			}
@@ -1023,6 +1025,7 @@ export class Viewer {
 		s.consentPerson = '';
 		s.canUnblock = false;
 		if (!s.canvas) return;
+		if (this.isActive(s)) this.clipboard.changeTarget();
 		s.client = createClient(s.canvas, this.clientOptions(s), this.transport);
 		s.client.setBackgroundFps?.(s.prefs.backgroundFps || 1);
 		// A watch-only guest link: no keyboard or mouse input, also not after a reconnect

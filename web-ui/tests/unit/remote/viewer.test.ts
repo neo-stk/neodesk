@@ -586,6 +586,29 @@ describe('the clipboard of the active session', () => {
 		return t;
 	}
 
+	test('the same paste reaches a second tab, a reconnected client and a new tab after closing the last', async () => {
+		const { v } = live();
+		await v.clipboard.fromPaste(paste('hello'));
+		v.open('900100099');
+		const other = v.active!;
+		v.attach(other, document.createElement('canvas'));
+		for (const reconnect of [false, true]) {
+			if (reconnect) v.reconnect(other);
+			const client = FakeClient.made.at(-1)!;
+			client.emit('state', 'streaming');
+			await v.clipboard.fromPaste(paste('hello'));
+			expect(client.sendClipboard).toHaveBeenCalledWith({ text: 'hello' });
+		}
+		v.closeAll();
+		v.open('900100088');
+		const reopened = v.active!;
+		v.attach(reopened, document.createElement('canvas'));
+		const freshClient = FakeClient.made.at(-1)!;
+		freshClient.emit('state', 'streaming');
+		await v.clipboard.fromPaste(paste('hello'));
+		expect(freshClient.sendClipboard).toHaveBeenCalledWith({ text: 'hello' });
+	});
+
 	test('a paste goes to the active session only while it streams with the clipboard on', async () => {
 		const { v, s, c } = setup();
 		expect(v.clipboardOff()).toBe('not_streaming');
