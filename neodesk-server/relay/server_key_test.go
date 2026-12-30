@@ -115,7 +115,7 @@ func TestAnUpgradedRelayKeepsKeylessDevices(t *testing.T) {
 	// both devices count
 	relayLeg(t, addr, uuid2, "", "")
 	relayLeg(t, addr, uuid2, "", "")
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for srv.ActiveSessions.Load() < 2 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}

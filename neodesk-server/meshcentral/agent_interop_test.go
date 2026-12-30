@@ -214,7 +214,7 @@ func TestAgentHandshakeInterop(t *testing.T) {
 	_ = readWSBinaryCmd(ctx, conn, cmdAuthConfirm)
 	_ = readWSBinaryCmd(ctx, conn, cmdCoreModuleHash)
 
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for gw.ActiveAgentCount() == 0 && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
 	}

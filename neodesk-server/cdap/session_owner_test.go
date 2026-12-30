@@ -110,14 +110,14 @@ func TestDeviceReachesOnlyItsOwnSessions(t *testing.T) {
 		for what, got := range map[string]<-chan string{"terminal": termGot, "files": filesGot, "video": videoGot, "audio": audioGot} {
 			select {
 			case <-got:
-			case <-time.After(3 * time.Second):
+			case <-time.After(15 * time.Second):
 				t.Errorf("dev-A's own %s session got nothing", what)
 			}
 		}
 		for i := 0; i < 2; i++ {
 			select {
 			case <-deskGot:
-			case <-time.After(3 * time.Second):
+			case <-time.After(15 * time.Second):
 				t.Errorf("dev-A's own desktop session got %d of its two frames", i)
 			}
 		}

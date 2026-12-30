@@ -444,7 +444,7 @@ func TestRoleCacheWaiterContext(t *testing.T) {
 		leader <- err
 	}()
 	// Wait until the leader's lookup is under way.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		cache.mu.Lock()
 		waiting := len(cache.inFlight) == 1

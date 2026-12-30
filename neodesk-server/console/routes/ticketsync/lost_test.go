@@ -80,19 +80,19 @@ func TestWhatFailedIsTriedAgain(t *testing.T) {
 			s.deliver()
 			s.poll()
 			art := s.z.reply(s.remote(id), "See the picture", false, zFile{name: "a.txt", data: []byte("abc")})
-			s.z.fault = func(w http.ResponseWriter, r *http.Request) bool {
+			s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool {
 				if strings.Contains(r.URL.Path, "ticket_attachment") {
 					w.WriteHeader(http.StatusBadGateway)
 					return true
 				}
 				return false
-			}
+			})
 			if by == "poll" {
 				s.poll()
 			} else {
 				s.webhook(s.remote(id), art)
 			}
-			s.z.fault = nil
+			s.z.setFault(nil)
 			s.poll()
 			s.poll()
 			got := s.ticket(id)
@@ -113,7 +113,7 @@ func TestADownZammadLosesNoTickets(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		s := newSyncWorld(t, db, `,"settings":{"import_new":true}`)
 		s.poll()
-		s.z.fault = func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(http.StatusBadGateway); return true }
+		s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(http.StatusBadGateway); return true })
 		s.z.open("While down", "Text", false)
 		s.exec(`UPDATE ticketsync_connections SET failures = 19, failing_since_ms = 1`)
 		cursor := func() (at string) {
@@ -136,7 +136,7 @@ func TestADownZammadLosesNoTickets(t *testing.T) {
 		}
 		// An hour later
 		s.exec(`UPDATE ticketsync_connections SET last_poll_ms = last_poll_ms + 3600000`)
-		s.z.fault = nil
+		s.z.setFault(nil)
 		if res := s.poll(); res.Imported != 1 {
 			t.Errorf("%+v", res)
 		}
@@ -167,18 +167,18 @@ func TestAnOutageCostsNoTicketItsTries(t *testing.T) {
 					return false
 				}
 			}
-			s.z.fault = files(status)
+			s.z.setFault(files(status))
 			s.webhook(remote, art)
 			// Failing for days, and long behind what a poll searches
 			s.exec(`UPDATE ticketsync_pending SET created_ms = created_ms - 864000000`)
 			s.exec(`UPDATE ticketsync_connections SET poll_cursor = ?`, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
-			s.z.fault = func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(status); return true }
+			s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(status); return true })
 			for range 25 {
 				if _, err := s.w.Server.Deps().TicketSync.PollNow(t.Context(), s.conn.ID); err == nil {
 					t.Fatalf("%d: the poll worked", status)
 				}
 			}
-			s.z.fault = nil
+			s.z.setFault(nil)
 			s.poll()
 			if got := s.ticket(id); len(got.Attachments) != 1 {
 				t.Errorf("%d: files %+v", status, got.Attachments)
@@ -187,13 +187,13 @@ func TestAnOutageCostsNoTicketItsTries(t *testing.T) {
 			// Only this ticket is refused
 			s.webhook(remote, s.z.reply(remote, "Another", false, zFile{name: "b.txt", data: []byte("abc")}))
 			s.exec(`INSERT INTO ticketsync_pending (connection_id, kind, ref, created_ms) VALUES (?, 'fetch', '99', ?)`, s.conn.ID, 1)
-			s.z.fault = func(w http.ResponseWriter, r *http.Request) bool {
+			s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool {
 				if strings.HasSuffix(r.URL.Path, "/tickets/99") {
 					w.WriteHeader(status)
 					return true
 				}
 				return false
-			}
+			})
 			for range 21 {
 				s.poll()
 			}
@@ -213,13 +213,13 @@ func TestAFailingTicketIsTriedLessOften(t *testing.T) {
 		s.deliver()
 		s.poll()
 		remote := s.remote(id)
-		s.z.fault = func(w http.ResponseWriter, r *http.Request) bool {
+		s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool {
 			if strings.HasSuffix(r.URL.Path, "/by_ticket/"+strconv.Itoa(remote)) {
 				w.WriteHeader(http.StatusForbidden)
 				return true
 			}
 			return false
-		}
+		})
 		s.z.reply(remote, "Not for the token", false)
 		before := s.z.count("GET /api/v1/ticket_articles/by_ticket/")
 		for range 30 {
@@ -233,7 +233,7 @@ func TestAFailingTicketIsTriedLessOften(t *testing.T) {
 		}
 		// Hours later the next try is due, and it works
 		s.exec(`UPDATE ticketsync_pending SET created_ms = created_ms - 86400000`)
-		s.z.fault = nil
+		s.z.setFault(nil)
 		s.poll()
 		if got := bodies(s.ticket(id)); got != "Not for the token|" {
 			t.Errorf("comments %q", got)
@@ -251,17 +251,17 @@ func TestAWaitingTicketIsReadWhenAskedFor(t *testing.T) {
 			s.deliver()
 			s.poll()
 			remote := s.remote(id)
-			s.z.fault = func(w http.ResponseWriter, r *http.Request) bool {
+			s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool {
 				if strings.HasSuffix(r.URL.Path, "/by_ticket/"+strconv.Itoa(remote)) {
 					w.WriteHeader(http.StatusForbidden)
 					return true
 				}
 				return false
-			}
+			})
 			s.z.reply(remote, "Waiting", false)
 			s.poll()
 			s.exec(`UPDATE ticketsync_pending SET tries = 12`)
-			s.z.fault = nil
+			s.z.setFault(nil)
 			sync, path := s.w.Server.Deps().TicketSync, "/api/integrations/ticket-sync/connections/"+s.conn.ID
 			switch by {
 			case "sync now":
@@ -310,13 +310,13 @@ func TestNobodyIsUnassignedByMistake(t *testing.T) {
 		s.z.users[4] = "anna"
 		s.z.mu.Unlock()
 		s.z.change(s.remote(id), func(tk *zTicket) { tk.owner = 4 })
-		s.z.fault = func(w http.ResponseWriter, r *http.Request) bool {
+		s.z.setFault(func(w http.ResponseWriter, r *http.Request) bool {
 			if strings.HasPrefix(r.URL.Path, "/api/v1/users/") {
 				w.WriteHeader(http.StatusForbidden)
 				return true
 			}
 			return false
-		}
+		})
 		s.poll()
 		if got := s.ticket(id).AssignedTo; got != "e2e_admin" {
 			t.Errorf("an owner nobody can read: assigned to %q", got)

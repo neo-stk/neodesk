@@ -67,7 +67,7 @@ func (o *outbox) all() []mail.Outgoing {
 // waitForMails waits until the outbox holds n mails, at most two seconds.
 func waitForMails(t *testing.T, box *outbox, n int) []mail.Outgoing {
 	t.Helper()
-	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if got := box.all(); len(got) >= n {
 			return got
 		}

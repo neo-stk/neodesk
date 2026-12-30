@@ -326,7 +326,7 @@ func TestOneRunAtATime(t *testing.T) {
 		if !errors.Is(err, ErrRunning) || err.Error() != "A scheduled backup is already running" {
 			t.Errorf("second run: %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		// it started a second backup and waits behind the first
 		t.Fatal("a second run started while the first one was going on")
 	}

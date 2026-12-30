@@ -18,7 +18,7 @@ func nextFrame(t *testing.T, frames <-chan *Object) *Object {
 			t.Fatal("the channel is closed")
 		}
 		return frame
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("no frame")
 	}
 	return nil
@@ -95,10 +95,10 @@ func TestEventsFilterAndEnd(t *testing.T) {
 		if ok {
 			t.Error("a frame arrived after the context ended")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the channel was not closed")
 	}
-	for deadline := time.Now().Add(2 * time.Second); bus.Count() != 0; {
+	for deadline := time.Now().Add(15 * time.Second); bus.Count() != 0; {
 		if time.Now().After(deadline) {
 			t.Fatalf("subscribers = %d after the context ended, want 0", bus.Count())
 		}

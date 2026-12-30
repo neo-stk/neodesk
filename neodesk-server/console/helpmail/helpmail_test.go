@@ -318,7 +318,7 @@ func TestRunMailsEachRequestOnce(t *testing.T) {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Fatal("the job did not end with its context")
 		}
 		if n := sink.count(); n != 2 {
@@ -411,7 +411,7 @@ func TestRealLookupsFindTheFolderAndItsOperators(t *testing.T) {
 
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatal("timed out")

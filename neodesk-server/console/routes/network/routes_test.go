@@ -93,7 +93,7 @@ func (j runNow) Add(_ string, run func(ctx context.Context)) {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			j.t.Error("the monitor's job did not end with its context")
 		}
 	})

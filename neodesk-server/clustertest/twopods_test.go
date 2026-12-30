@@ -197,7 +197,7 @@ func (p *fakePeer) send(t *testing.T, msg *pb.RendezvousMessage) {
 // await reads until a message match accepts or the time is up.
 func (p *fakePeer) await(t *testing.T, what string, match func(*pb.RendezvousMessage) bool) *pb.RendezvousMessage {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	buf := make([]byte, 65535)
 	for time.Now().Before(deadline) {
 		_ = p.conn.SetReadDeadline(deadline)

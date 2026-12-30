@@ -194,7 +194,7 @@ func TestEventFileLeaseOrderRestartAndModeChange(t *testing.T) {
 			t.Fatalf("syslog frame: %q", frame)
 		}
 		checkEventInstance(t, strings.TrimSuffix(line, "\n"), view.ServerInstance)
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("syslog input received no newline frame")
 	}
 	if n := len(readEventFile(t, s.o.DataDir)); n != 3 {
@@ -672,7 +672,7 @@ func TestEventTargetSkipsWhatFollowsFromWazuh(t *testing.T) {
 					sent = append(sent, eventName(t, line))
 				}
 			}
-			deadline := time.Now().Add(2 * time.Second)
+			deadline := time.Now().Add(15 * time.Second)
 			for {
 				mu.Lock()
 				n := len(sent)

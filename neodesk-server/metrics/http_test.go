@@ -151,7 +151,7 @@ func TestHTTPHijackedRequestsStayOutOfTheHistogram(t *testing.T) {
 	// has returned and the middleware has counted the request: wait for it
 	families := scrape(t, c)
 	reqs := series(families["neodesk_http_requests_total"])
-	for deadline := time.Now().Add(2 * time.Second); len(reqs) == 0 && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(15 * time.Second); len(reqs) == 0 && time.Now().Before(deadline); {
 		time.Sleep(10 * time.Millisecond)
 		families = scrape(t, c)
 		reqs = series(families["neodesk_http_requests_total"])

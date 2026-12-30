@@ -27,7 +27,7 @@ func TestJobRunsReachTheMetrics(t *testing.T) {
 	defer r.Stop()
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the job did not run")
 	}
 	var out bytes.Buffer

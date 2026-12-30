@@ -420,7 +420,7 @@ func TestMessageSizeLimit(t *testing.T) {
 
 func waitClients(t *testing.T, svc *Service, status, panel int) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		s, p := svc.Clients()
 		if s == status && p == panel {

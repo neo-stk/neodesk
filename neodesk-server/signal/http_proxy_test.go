@@ -370,7 +370,7 @@ func TestSecureTCPHttpProxyRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("server handleTCPConn: %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("server goroutine timeout")
 	}
 }

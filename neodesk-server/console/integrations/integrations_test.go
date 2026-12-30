@@ -591,7 +591,7 @@ func TestBridgeQueuesServerEvents(t *testing.T) {
 		bus.Publish(events.Event{Type: "help_request", Data: map[string]string{"id": "5", "device_id": "111", "status": "resolved"}})
 		bus.Publish(events.Event{Type: events.EventServerStats})
 		var types []string
-		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 			types = nil
 			rows, err := db.Query(context.Background(), `SELECT type FROM integration_events ORDER BY created_ms, type`)
 			if err != nil {

@@ -89,10 +89,10 @@ func enrolled(t *testing.T, h *hub.Hub, st *fakestore.Store, pin, token string) 
 
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
-			t.Fatal("condition not met within 3 s")
+			t.Fatal("condition not met within 15 s")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

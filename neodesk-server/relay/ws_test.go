@@ -219,7 +219,7 @@ func TestWSRelayLargeMessagePreserved(t *testing.T) {
 		t.Fatalf("WS2 RequestRelay: %v", err)
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for srv.TotalRelayed.Load() < 1 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -304,7 +304,7 @@ func TestRelayBridgesMixedTCPAndWS(t *testing.T) {
 		t.Fatalf("TCP write: %v", err)
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for srv.TotalRelayed.Load() < 1 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}

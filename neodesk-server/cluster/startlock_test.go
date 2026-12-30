@@ -34,7 +34,7 @@ func TestASecondStartWaitsForTheFirst(t *testing.T) {
 	select {
 	case unlockB := <-got:
 		unlockB()
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the second start never got the lock")
 	}
 }

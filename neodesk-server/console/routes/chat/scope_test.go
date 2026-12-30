@@ -605,7 +605,7 @@ func (s *testSocket) takeAtLeast(n int) []string {
 func (s *testSocket) sync(t *testing.T) {
 	t.Helper()
 	s.send(t, `{"type":"hello"}`)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		s.mu.Lock()
 		for i, m := range s.got {

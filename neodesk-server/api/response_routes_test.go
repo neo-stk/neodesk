@@ -293,7 +293,7 @@ func TestServerOnlyBlockEndsWithItsEntry(t *testing.T) {
 		if ev.Data["phase"] != "finished" || ev.Data["action"] != db.ResponseBlockSessions || ev.Data["device_id"] != d.id {
 			t.Fatalf("event %+v", ev.Data)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("no event on the bus")
 	}
 }

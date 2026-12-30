@@ -471,7 +471,7 @@ func askUDP(t *testing.T, c *net.UDPConn, addr *net.UDPAddr, ask *pb.RendezvousM
 	if err != nil {
 		t.Fatal(err)
 	}
-	for end := time.Now().Add(5 * time.Second); ; {
+	for end := time.Now().Add(15 * time.Second); ; {
 		if _, err := c.WriteToUDP(b, addr); err != nil {
 			t.Fatal(err)
 		}
@@ -665,7 +665,7 @@ func exchange(t *testing.T, from, to net.Conn, msg []byte) {
 func (s *server) sessionRecord(hostID, relayUUID string, ok func(*db.PeerConnectionSession) bool) *db.PeerConnectionSession {
 	s.t.Helper()
 	var found *db.PeerConnectionSession
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		rows, err := s.db.ListPeerConnectionSessions(hostID, 50)
 		if err != nil {

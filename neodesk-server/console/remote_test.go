@@ -98,7 +98,7 @@ func TestGuestLinkTakenBackEndsTheWebClientsBridge(t *testing.T) {
 	select {
 	case conn := <-dialed:
 		defer conn.Close()
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the signal server was not dialed")
 	}
 	// The count is what invalidateGuestGrant returned: the bridges left

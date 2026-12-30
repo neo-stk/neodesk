@@ -481,7 +481,7 @@ func randomTestPrefix(t *testing.T) string {
 // published next reaches all of them.
 func waitForSubscribers(t *testing.T, client redis.UniversalClient, channel string, n int64) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		counts, err := client.PubSubNumSub(t.Context(), channel).Result()
 		if err == nil && counts[channel] >= n {

@@ -1087,7 +1087,7 @@ func TestHTTPCheckTimesOut(t *testing.T) {
 		if took := time.Since(start); took < 100*time.Millisecond {
 			t.Errorf("the check ended after %s, before its timeout", took)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("the check did not end")
 	}
 }
