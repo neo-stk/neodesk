@@ -448,7 +448,7 @@
     "wazuh_agent_group_server_only": "La conexión de una organización lee el grupo de agentes de su propia organización. Solo un administrador de todo el servidor indica otro.",
     "wazuh_agent_install_busy": "Una instalación del agente de Wazuh en este dispositivo sigue en espera o en curso. Inténtalo de nuevo cuando termine.",
     "wazuh_agent_managed_already": "NeoDesk ya administra este agente de Wazuh.",
-    "wazuh_agent_name_taken": "Wazuh ya tiene un agente con el nombre que NeoDesk da a este dispositivo, y NeoDesk no lo registró. Elimina o cambia el nombre de ese agente en Wazuh primero.",
+    "wazuh_agent_name_taken": "Wazuh ya tiene un agente llamado {name}, el nombre que NeoDesk da a este dispositivo, y NeoDesk no puede comprobar que lo haya registrado. Elimina o cambia el nombre de ese agente en Wazuh primero.",
     "wazuh_agent_no_package": "NeoDesk no encuentra un paquete del agente de Wazuh para este dispositivo y la versión del manager cuyo SHA-512 haya podido comprobar.",
     "wazuh_agent_none_linked": "Ningún agente de Wazuh de esta conexión está vinculado al dispositivo. Vincula primero el agente.",
     "wazuh_agent_not_connected": "El agente de Wazuh no está conectado. Wazuh solo actualiza agentes conectados.",
@@ -524,6 +524,7 @@
     "ticket_sync_invalid_body": "El cuerpo de la solicitud no es una conexión de sincronización válida.",
     "ticket_sync_busy": "Esta conexión ya se está sincronizando.",
     "ticket_sync_not_found": "Conexión de sincronización de tickets no encontrada.",
+    "wazuh_agent_registration_unfinished": "Wazuh no terminó a tiempo de registrar el agente {name} y puede que aún lo haga. Inténtalo de nuevo en un minuto.",
     "channel_out_of_reach": "No puedes elegir este canal: está limitado a dispositivos a los que no tienes acceso."
   },
   "api_tokens": {
@@ -13151,7 +13152,7 @@
     "code_package_newer_than_manager": "El paquete del agente es más reciente que el manager de Wazuh.",
     "code_policy": "El dispositivo tiene una política del cliente NeoDesk distinta de la que debería tener.",
     "code_queue_failed": "NeoDesk no pudo entregar la tarea al dispositivo.",
-    "code_registration_pending": "NeoDesk todavía estaba quitando su registro anterior del dispositivo en Wazuh; la próxima ejecución lo vuelve a intentar.",
+    "code_registration_pending": "El registro anterior del dispositivo en Wazuh aún no se había completado ni quitado; la próxima ejecución lo vuelve a intentar.",
     "code_result_lost": "El dispositivo perdió el resultado de la tarea.",
     "code_rollback_failed": "No se pudo deshacer una instalación fallida en el dispositivo.",
     "code_service_failed": "El servicio del agente no se inició.",

@@ -454,7 +454,7 @@
     "wazuh_agent_group_server_only": "Organisaation yhteys lukee oman organisaationsa agenttiryhmää. Vain koko palvelimen ylläpitäjä nimeää toisen.",
     "wazuh_agent_install_busy": "Wazuh-agentin asennus tähän laitteeseen odottaa tai on käynnissä. Yritä uudelleen, kun se on päättynyt.",
     "wazuh_agent_managed_already": "NeoDesk hallinnoi jo tätä Wazuh-agenttia.",
-    "wazuh_agent_name_taken": "Wazuhissa on jo agentti sillä nimellä, jonka NeoDesk antaa tälle laitteelle, eikä NeoDesk rekisteröinyt sitä. Poista tai nimeä agentti uudelleen Wazuhissa ensin.",
+    "wazuh_agent_name_taken": "Wazuhissa on jo agentti nimeltä {name}. NeoDesk antaa tämän nimen tälle laitteelle, mutta ei voi todeta rekisteröineensä agenttia itse. Poista tai nimeä agentti uudelleen Wazuhissa ensin.",
     "wazuh_agent_no_package": "NeoDesk ei löydä tälle laitteelle ja managerin versiolle Wazuh-agentin pakettia, jonka SHA-512:n se olisi voinut tarkistaa.",
     "wazuh_agent_none_linked": "Laitteeseen ei ole liitetty tämän yhteyden Wazuh-agenttia. Liitä agentti ensin.",
     "wazuh_agent_not_connected": "Wazuh-agentti ei ole yhteydessä. Wazuh päivittää vain yhteydessä olevia agentteja.",
@@ -530,6 +530,7 @@
     "ticket_sync_invalid_body": "Pyynnön runko ei ole kelvollinen tikettisynkronointiyhteys.",
     "ticket_sync_busy": "Tämä yhteys synkronoi jo.",
     "ticket_sync_not_found": "Tikettisynkronointiyhteyttä ei löytynyt.",
+    "wazuh_agent_registration_unfinished": "Wazuh ei ehtinyt rekisteröidä agenttia {name} ajoissa ja saattaa vielä tehdä sen. Yritä uudelleen minuutin kuluttua.",
     "channel_out_of_reach": "Et voi valita tätä kanavaa: se on rajattu laitteisiin, joihin sinulla ei ole pääsyä."
   },
   "api_tokens": {
@@ -13157,7 +13158,7 @@
     "code_package_newer_than_manager": "Agenttipaketti on uudempi kuin Wazuh-manageri.",
     "code_policy": "Laitteella on eri NeoDesk-asiakasohjelman käytäntö kuin sillä pitäisi olla.",
     "code_queue_failed": "NeoDesk ei voinut antaa tehtävää laitteelle.",
-    "code_registration_pending": "NeoDesk poisti vielä laitteen aiempaa rekisteröintiään Wazuhista; seuraava ajo yrittää uudelleen.",
+    "code_registration_pending": "Laitteen aiempi rekisteröinti Wazuhissa ei ollut vielä valmis tai poistettu; seuraava ajo yrittää uudelleen.",
     "code_result_lost": "Laite kadotti tehtävän tuloksen.",
     "code_rollback_failed": "Epäonnistuneen asennuksen peruminen ei onnistunut laitteessa.",
     "code_service_failed": "Agentin palvelu ei käynnistynyt.",

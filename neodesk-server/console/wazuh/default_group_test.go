@@ -43,10 +43,11 @@ func TestOnlyTheWaitingRegistrationsLeaveTheDefaultGroup(t *testing.T) {
 			}
 			registered := map[string]bool{}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				// reg, err := cl.RegisterAgent(...) names the agent just made
+				// reg, err := s.registerNamed(...) names the agent just made, or
+				// one whose key proves an earlier request made it
 				if as, ok := n.(*ast.AssignStmt); ok && len(as.Rhs) == 1 {
 					if call, ok := as.Rhs[0].(*ast.CallExpr); ok {
-						if sel, ok := call.Fun.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "RegisterAgent") {
+						if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "registerNamed" {
 							if id, ok := as.Lhs[0].(*ast.Ident); ok {
 								registered[id.Name] = true
 							}

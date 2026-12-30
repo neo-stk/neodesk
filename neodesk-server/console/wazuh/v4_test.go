@@ -73,6 +73,48 @@ func TestV4ReadsTheRecordedAnswers(t *testing.T) {
 	}
 }
 
+// A read Wazuh gave up is sent once more: its worker process may only have
+// started with it. A write is not, since it may have been done, and neither
+// is the question for an agent's labels, which holds Wazuh up.
+func TestV4ReadsAgainWhenWazuhGaveUp(t *testing.T) {
+	f := newFake(t)
+	s := testService(t, nil)
+	c := clientOf(t, s, connect(t, s, f))
+	giveUp := map[string]int{}
+	f.handle = func(w http.ResponseWriter, r *http.Request, body []byte) bool {
+		key := r.Method + " " + r.URL.Path
+		// Without it Wazuh replaces an agent of the name
+		if key == "POST /agents/insert" && !strings.Contains(string(body), `"force":{"enabled":false}`) {
+			t.Error("a registration without force off")
+		}
+		if giveUp[key] == 0 {
+			return false
+		}
+		giveUp[key]--
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(slowAnswer))
+		return true
+	}
+	ctx := t.Context()
+	const agents, register, labels = "GET /agents", "POST /agents/insert", "GET /agents/002/config/agent/labels"
+	giveUp[agents] = 1
+	if page, err := c.Agents(ctx, AgentQuery{}); err != nil || len(page.Agents) != 1 || f.count(agents) != 2 {
+		t.Errorf("a read given up once: %+v %v, asked %d times", page, err, f.count(agents))
+	}
+	giveUp[agents] = 5
+	_, err := c.Agents(ctx, AgentQuery{})
+	if !timedOut(err) || f.count(agents) != 4 || strings.Contains(err.Error(), "internal error") {
+		t.Errorf("a read given up twice: %v, asked %d times", err, f.count(agents)-2)
+	}
+	giveUp[register], giveUp[labels] = 5, 5
+	if _, err := c.RegisterAgent(ctx, "pc-01", testKeyOf("001")); !timedOut(err) || f.count(register) != 1 {
+		t.Errorf("a write: %v, sent %d times", err, f.count(register))
+	}
+	if _, err := c.AgentLabels(ctx, "002"); !timedOut(err) || f.count(labels) != 1 {
+		t.Errorf("an agent's labels: %v, asked %d times", err, f.count(labels))
+	}
+}
+
 // Wazuh answers 200 with "error": 2 when it did part of a request and
 // "error": 1 when it did none; a 403 is a denial.
 func TestV4PartialAndFailedAnswers(t *testing.T) {

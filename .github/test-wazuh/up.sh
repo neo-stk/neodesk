@@ -90,6 +90,14 @@ logs() {
             docker logs --tail 200 "$c" 2>&1 || true
         fi
     done
+    # The API's own log: each request with the time it took, and the ones
+    # Wazuh gave up. Wazuh writes no passwords into it.
+    for c in "$manager" "$worker"; do
+        if docker inspect "$c" >/dev/null 2>&1; then
+            echo "=== $c, api.log"
+            docker exec "$c" tail -n 80 /var/ossec/logs/api.log 2>&1 || true
+        fi
+    done
     if docker inspect "$agent" >/dev/null 2>&1; then
         echo "=== $agent"
         docker logs --tail 100 "$agent" 2>&1 || true
@@ -216,6 +224,22 @@ cluster_ready() {
     curl -sf --max-time 10 --cacert "$certs/root-ca.pem" -H "Authorization: Bearer $token" "$url/cluster/nodes" |
         jq -e '[.data.affected_items[] | {name, type}] | sort_by(.name) ==
             [{"name":"master","type":"master"},{"name":"worker","type":"worker"}]'
+}
+
+# answers_requests is true once the API at the address answers ordinary
+# requests: its version and the security settings, which a worker node
+# leaves to the master. Wazuh runs those in a worker process that starts
+# with the first of them, on each node, and gives a request up after 10
+# seconds (error 3021). On a busy machine the first ones run into that. A
+# sign-in and the list of nodes don't use that process, so they say nothing
+# about it.
+answers_requests() {
+    local token url="$1" path
+    token="$(curl -sf --max-time 15 --cacert "$certs/root-ca.pem" -u "wazuh-wui:$api_password" \
+        -X POST "$url/security/user/authenticate?raw=true")" || return 1
+    for path in / "/security/policies?limit=1"; do
+        curl -sf --max-time 15 -o /dev/null --cacert "$certs/root-ca.pem" -H "Authorization: Bearer $token" "$url$path" || return 1
+    done
 }
 
 # agent_connected, add_label and start_agent run a Wazuh agent of the
@@ -526,7 +550,9 @@ EOF
         wait_for "worker API" 420 curl -sf --cacert "$certs/root-ca.pem" -u "wazuh-wui:$api_password" -X POST \
             "https://$worker_ip:55000/security/user/authenticate"
         wait_for "two manager nodes" 120 cluster_ready
+        wait_for "first answers of the worker" 180 answers_requests "https://$worker_ip:55000"
     fi
+    wait_for "first answers of the manager" 180 answers_requests "https://$manager_ip:55000"
     # The manager's own alerts reach the indexer through Filebeat: the
     # alerts index exists from then on
     wait_for "alerts index" 420 sh -c "curl -sf --cacert '$certs/root-ca.pem' -u 'admin:$indexer_password' \

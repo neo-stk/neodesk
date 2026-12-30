@@ -448,7 +448,7 @@
     "wazuh_agent_group_server_only": "Připojení organizace čte vlastní skupinu agentů své organizace. Jinou skupinu určuje jen správce celého serveru.",
     "wazuh_agent_install_busy": "Instalace agenta Wazuh na tomto zařízení stále čeká nebo běží. Zkuste to znovu, až skončí.",
     "wazuh_agent_managed_already": "NeoDesk už tohoto agenta Wazuh spravuje.",
-    "wazuh_agent_name_taken": "Wazuh už má agenta se jménem, které NeoDesk tomuto zařízení dává, a NeoDesk ho nezaregistroval. Nejprve tohoto agenta ve Wazuh odeberte nebo přejmenujte.",
+    "wazuh_agent_name_taken": "Wazuh už má agenta {name}. Toto jméno dává NeoDesk tomuto zařízení, ale nedokáže ověřit, že ho sám zaregistroval. Nejprve tohoto agenta ve Wazuhu odeberte nebo přejmenujte.",
     "wazuh_agent_no_package": "NeoDesk pro toto zařízení a verzi správce nenajde balíček agenta Wazuh, jehož SHA-512 by mohl ověřit.",
     "wazuh_agent_none_linked": "K zařízení není propojený žádný agent Wazuh z tohoto připojení. Nejprve agenta propojte.",
     "wazuh_agent_not_connected": "Agent Wazuh není připojený. Wazuh aktualizuje jen připojené agenty.",
@@ -524,6 +524,7 @@
     "ticket_sync_invalid_body": "Tělo požadavku není platné připojení synchronizace tiketů.",
     "ticket_sync_busy": "Toto připojení se právě synchronizuje.",
     "ticket_sync_not_found": "Připojení synchronizace tiketů nebylo nalezeno.",
+    "wazuh_agent_registration_unfinished": "Wazuh nestihl agenta {name} zaregistrovat včas a možná to ještě udělá. Zkuste to znovu za minutu.",
     "channel_out_of_reach": "Tento kanál nelze vybrat: je omezený na zařízení, ke kterým nemáš přístup."
   },
   "api_tokens": {
@@ -13225,7 +13226,7 @@
     "code_package_newer_than_manager": "Balíček agenta je novější než manažer Wazuh.",
     "code_policy": "Zařízení má jinou zásadu klienta NeoDesk, než by mělo mít.",
     "code_queue_failed": "NeoDesk nedokázal předat úlohu zařízení.",
-    "code_registration_pending": "NeoDesk ještě odebíral svou dřívější registraci zařízení ve Wazuhu; příští běh to zkusí znovu.",
+    "code_registration_pending": "Dřívější registrace zařízení ve Wazuhu ještě nebyla dokončena ani odebrána; příští běh to zkusí znovu.",
     "code_result_lost": "Zařízení ztratilo výsledek úlohy.",
     "code_rollback_failed": "Vrácení neúspěšné instalace se v zařízení nepovedlo.",
     "code_service_failed": "Služba agenta se nespustila.",

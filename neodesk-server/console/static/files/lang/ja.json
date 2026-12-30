@@ -448,7 +448,7 @@
     "wazuh_agent_group_server_only": "組織の接続は、その組織自身のエージェントグループを読み取ります。別のグループを指定できるのはサーバー全体の管理者だけです。",
     "wazuh_agent_install_busy": "このデバイスへの Wazuh エージェントのインストールがまだ待機中か実行中です。終了してからもう一度お試しください。",
     "wazuh_agent_managed_already": "NeoDesk はこの Wazuh エージェントをすでに管理しています。",
-    "wazuh_agent_name_taken": "NeoDesk がこのデバイスに付ける名前のエージェントが Wazuh にすでにあり、それは NeoDesk が登録したものではありません。先に Wazuh でそのエージェントを削除するか名前を変更してください。",
+    "wazuh_agent_name_taken": "Wazuh にはすでに {name} という名前のエージェントがあります。NeoDesk がこのデバイスに付ける名前ですが、NeoDesk が登録したものだと確認できません。先に Wazuh でそのエージェントを削除するか名前を変更してください。",
     "wazuh_agent_no_package": "このデバイスとマネージャーのバージョンに合う Wazuh エージェントのパッケージで、NeoDesk が SHA-512 を確認できたものがありません。",
     "wazuh_agent_none_linked": "この接続の Wazuh エージェントはデバイスにリンクされていません。先にエージェントをリンクしてください。",
     "wazuh_agent_not_connected": "Wazuh エージェントが接続されていません。Wazuh がアップグレードするのは接続中のエージェントだけです。",
@@ -524,6 +524,7 @@
     "ticket_sync_invalid_body": "リクエストの内容がチケット同期接続として無効です。",
     "ticket_sync_busy": "この接続はすでに同期中です。",
     "ticket_sync_not_found": "チケット同期接続が見つかりません。",
+    "wazuh_agent_registration_unfinished": "Wazuh はエージェント {name} の登録を時間内に終えられませんでしたが、これから完了する可能性があります。1 分後にもう一度試してください。",
     "channel_out_of_reach": "このチャンネルは選択できません。アクセス権のないデバイスに限定されています。"
   },
   "api_tokens": {
@@ -13151,7 +13152,7 @@
     "code_package_newer_than_manager": "エージェントパッケージが Wazuh マネージャーより新しいです。",
     "code_policy": "デバイスの NeoDesk クライアントポリシーが、あるべきものと異なります。",
     "code_queue_failed": "NeoDesk がジョブをデバイスに渡せませんでした。",
-    "code_registration_pending": "NeoDesk は Wazuh にあるデバイスの以前の登録をまだ削除していました。次の実行でもう一度試します。",
+    "code_registration_pending": "Wazuh にあるデバイスの以前の登録がまだ完了または削除されていませんでした。次の実行でもう一度試します。",
     "code_result_lost": "デバイスがジョブの結果を失いました。",
     "code_rollback_failed": "デバイスで失敗したインストールを元に戻せませんでした。",
     "code_service_failed": "エージェントのサービスが起動しませんでした。",

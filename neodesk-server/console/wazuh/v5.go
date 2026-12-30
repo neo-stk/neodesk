@@ -89,7 +89,7 @@ func (c *v5) AgentLabels(context.Context, string) (map[string]string, error) {
 // from being suggested or linked to a device.
 func (c *v5) ManagerAgent() string { return v4ManagerAgent }
 
-func (c *v5) RegisterAgent(context.Context, string) (*Registration, error) {
+func (c *v5) RegisterAgent(context.Context, string, string) (*Registration, error) {
 	return nil, notInWazuh5(TargetAPI)
 }
 

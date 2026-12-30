@@ -306,9 +306,58 @@ func TestLiveAgentInstall(t *testing.T) {
 	agentID = ""
 
 	lv := &liveRollout{t: t, root: t, env: env, w: w, a: a, db: db, svc: svc, fleet: fleet, wz: wz, conn: made.ID, version: version}
+	t.Run("name taken", lv.nameTaken)
 	t.Run("upgrade", lv.upgrade)
 	t.Run("remove", lv.remove)
 	t.Run("adopt", lv.adopt)
 	t.Run("policy", lv.policy)
 	t.Run("organization", lv.organization)
+}
+
+// longDisconnected makes an agent one that connected last three hours ago
+// and was registered five hours ago, in Wazuh's own database.
+const longDisconnected = `
+import socket, struct, sys, time
+now = int(time.time())
+s = socket.socket(socket.AF_UNIX)
+s.connect('/var/ossec/queue/db/wdb')
+q = ("global sql UPDATE agent SET connection_status='disconnected', disconnection_time=%d, last_keepalive=%d, date_add=%d WHERE id=%d"
+     % (now - 10800, now - 10900, now - 18000, int(sys.argv[1]))).encode()
+s.sendall(struct.pack('<I', len(q)) + q)
+n = struct.unpack('<I', s.recv(4, socket.MSG_WAITALL))[0]
+sys.exit(not s.recv(n, socket.MSG_WAITALL).startswith(b'ok'))
+`
+
+// An agent somebody else registered under the device's name stays in Wazuh
+// with its key, also when it has been disconnected for hours: Wazuh would
+// replace it by default. The install is refused and names it.
+func (lv *liveRollout) nameTaken(t *testing.T) {
+	const device = "990000017"
+	name := liveDevices[device] + "-" + device
+	if _, err := lv.db.Exec(t.Context(), `INSERT INTO peers (id, hostname, ip, os) VALUES (?, ?, '', 'Linux')`, device, liveDevices[device]); err != nil {
+		t.Fatal(err)
+	}
+	var made struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(lv.wz.api("POST", "/agents", map[string]string{"name": name}), &made); err != nil || made.Data.ID == "" {
+		t.Fatalf("no agent %s: %v", name, err)
+	}
+	t.Cleanup(func() {
+		lv.wz.api("DELETE", "/agents?agents_list="+made.Data.ID+"&status=all&older_than=0s", nil)
+	})
+	key := string(lv.wz.api("GET", "/agents/"+made.Data.ID+"/key", nil))
+	if out, err := liveDocker(t.Context(), []byte(longDisconnected), "exec", "-i", lv.env["WAZUH_MANAGER_CONTAINER"],
+		"/var/ossec/framework/python/bin/python3", "-", made.Data.ID); err != nil {
+		t.Fatalf("the agent's times: %v %s", err, out)
+	}
+	res := lv.a.Do("POST", "/api/devices/"+device+"/wazuh/agent", `{"connection_id":"`+lv.conn+`","manager_address":"wazuh.example.lan"}`)
+	if res.Status != http.StatusConflict || !strings.Contains(res.Body, `"code":"agent_name_taken"`) || !strings.Contains(res.Body, name) {
+		t.Errorf("the install: %d %s", res.Status, res.Body)
+	}
+	if status, after := lv.wz.tryAPI("GET", "/agents/"+made.Data.ID+"/key"); status != http.StatusOK || string(after) != key {
+		t.Errorf("the agent of that name is gone or has another key (answer %d)", status)
+	}
 }

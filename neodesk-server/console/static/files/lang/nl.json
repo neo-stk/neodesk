@@ -448,7 +448,7 @@
     "wazuh_agent_group_server_only": "De verbinding van een organisatie leest de eigen agentgroep van die organisatie. Alleen een beheerder van de hele server geeft een andere op.",
     "wazuh_agent_install_busy": "Een installatie van de Wazuh-agent op dit apparaat wacht nog of loopt nog. Probeer het opnieuw als die klaar is.",
     "wazuh_agent_managed_already": "NeoDesk beheert deze Wazuh-agent al.",
-    "wazuh_agent_name_taken": "Wazuh heeft al een agent met de naam die NeoDesk dit apparaat geeft, en NeoDesk heeft die niet geregistreerd. Verwijder of hernoem die agent eerst in Wazuh.",
+    "wazuh_agent_name_taken": "Wazuh heeft al een agent met de naam {name}, de naam die NeoDesk dit apparaat geeft, en NeoDesk kan niet vaststellen dat het die zelf heeft geregistreerd. Verwijder of hernoem die agent eerst in Wazuh.",
     "wazuh_agent_no_package": "NeoDesk vindt voor dit apparaat en de versie van de manager geen pakket van de Wazuh-agent waarvan het de SHA-512 kon controleren.",
     "wazuh_agent_none_linked": "Er is geen Wazuh-agent van deze verbinding aan het apparaat gekoppeld. Koppel eerst de agent.",
     "wazuh_agent_not_connected": "De Wazuh-agent is niet verbonden. Wazuh upgradet alleen verbonden agents.",
@@ -524,6 +524,7 @@
     "ticket_sync_invalid_body": "De aanvraagtekst is geen geldige ticketsynchronisatieverbinding.",
     "ticket_sync_busy": "Deze verbinding is al aan het synchroniseren.",
     "ticket_sync_not_found": "Ticketsynchronisatieverbinding niet gevonden.",
+    "wazuh_agent_registration_unfinished": "Wazuh was niet op tijd klaar met het registreren van de agent {name} en doet het misschien nog. Probeer het over een minuut opnieuw.",
     "channel_out_of_reach": "Je kunt dit kanaal niet kiezen: het is beperkt tot apparaten waar je geen toegang toe hebt."
   },
   "api_tokens": {
@@ -13151,7 +13152,7 @@
     "code_package_newer_than_manager": "Het agentpakket is nieuwer dan de Wazuh-manager.",
     "code_policy": "Het apparaat heeft een ander beleid voor de NeoDesk-client dan het zou moeten hebben.",
     "code_queue_failed": "NeoDesk kon de taak niet aan het apparaat doorgeven.",
-    "code_registration_pending": "NeoDesk was zijn eerdere registratie van het apparaat in Wazuh nog aan het verwijderen; de volgende ronde probeert het opnieuw.",
+    "code_registration_pending": "De eerdere registratie van het apparaat in Wazuh was nog niet voltooid of verwijderd; de volgende ronde probeert het opnieuw.",
     "code_result_lost": "Het apparaat is het resultaat van de taak kwijtgeraakt.",
     "code_rollback_failed": "Het terugdraaien van een mislukte installatie lukte niet op het apparaat.",
     "code_service_failed": "De dienst van de agent is niet gestart.",

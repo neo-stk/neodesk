@@ -1,8 +1,11 @@
 package wazuh
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -14,6 +17,15 @@ import (
 const (
 	setupDeadline = 2 * time.Minute
 	setupClaim    = setupDeadline + 3*time.Minute
+)
+
+// setupTries is how often a setup is tried when Wazuh doesn't get to its
+// requests (v4PassingCodes), setupPause the wait between two tries and
+// setupReserve what must be left of setupDeadline for another one.
+const (
+	setupTries   = 6
+	setupPause   = 5 * time.Second
+	setupReserve = 30 * time.Second
 )
 
 // suffixTries is how often a first setup picks a new suffix when objects
@@ -141,6 +153,7 @@ func (s *Service) SetUp(ctx context.Context, id string, admin AdminLogin) (*Setu
 		return save()
 	}
 	var res *SetupResult
+	busy := 0
 	for try := 0; try < suffixTries; try++ {
 		fresh := c.Owned.IsEmpty()
 		if c.SetupSuffix == "" || (try > 0 && fresh) {
@@ -165,6 +178,18 @@ func (s *Service) SetUp(ctx context.Context, id string, admin AdminLogin) (*Setu
 			res.Error = serr.Error()
 			res.Collision = errors.Is(serr, ErrCollision)
 		}
+		// Wazuh was busy or had just started. The setup starts over: it
+		// adopts what the stopped try made. What that try left running in
+		// Wazuh is done by then, because the new one's first list waits
+		// behind it in the same worker
+		if wazuhBusy(serr, res.Steps) {
+			if busy++; busy < setupTries && s.setupMayWait(work) {
+				try--
+				continue
+			}
+			res.Error += fmt.Sprintf(" NeoDesk tried %s. Run the setup again in a few minutes: it goes on with what it has made.", times(busy))
+			break
+		}
 		// Someone else's objects carry the names of a connection that
 		// owns nothing yet: another suffix
 		if !res.Collision || !fresh {
@@ -172,6 +197,30 @@ func (s *Service) SetUp(ctx context.Context, id string, admin AdminLogin) (*Setu
 		}
 	}
 	return res, nil
+}
+
+// wazuhBusy reports whether a setup stopped because Wazuh didn't get to its
+// request. An address that gives no answer to the admin's sign-in may just
+// be wrong, and nobody should wait for that several times.
+func wazuhBusy(err error, steps []SetupStep) bool {
+	return passing(err) || timedOut(err) && len(steps) > 0 && steps[len(steps)-1].What != adminSignIn
+}
+
+// setupMayWait waits before a setup's next try, and reports whether there
+// is time for one.
+func (s *Service) setupMayWait(ctx context.Context) bool {
+	pause := cmp.Or(s.setupPause, setupPause)
+	if end, ok := ctx.Deadline(); ok && time.Until(end) < pause+setupReserve {
+		return false
+	}
+	return sleepCtx(ctx, pause) == nil
+}
+
+func times(n int) string {
+	if n == 1 {
+		return "once"
+	}
+	return strconv.Itoa(n) + " times"
 }
 
 // setupRefusal says why a setup that leaves the API alone can't run: it

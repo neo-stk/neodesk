@@ -448,7 +448,7 @@
     "wazuh_agent_group_server_only": "Die Verbindung einer Organisation liest die eigene Agentengruppe der Organisation. Eine andere Gruppe legt nur eine Administratorin oder ein Administrator des ganzen Servers fest.",
     "wazuh_agent_install_busy": "Eine Installation des Wazuh-Agenten auf diesem Gerät wartet oder läuft noch. Versuche es wieder, wenn sie beendet ist.",
     "wazuh_agent_managed_already": "NeoDesk verwaltet diesen Wazuh-Agenten schon.",
-    "wazuh_agent_name_taken": "Wazuh hat schon einen Agenten mit dem Namen, den NeoDesk diesem Gerät gibt, und NeoDesk hat ihn nicht registriert. Entferne oder benenne diesen Agenten zuerst in Wazuh um.",
+    "wazuh_agent_name_taken": "Wazuh hat schon einen Agenten namens {name}. So nennt NeoDesk dieses Gerät, kann aber nicht erkennen, dass es ihn registriert hat. Entferne oder benenne diesen Agenten zuerst in Wazuh um.",
     "wazuh_agent_no_package": "NeoDesk findet für dieses Gerät und die Version des Managers kein Paket des Wazuh-Agenten, dessen SHA-512 es prüfen konnte.",
     "wazuh_agent_none_linked": "Mit dem Gerät ist kein Wazuh-Agent dieser Verbindung verknüpft. Verknüpfe zuerst den Agenten.",
     "wazuh_agent_not_connected": "Der Wazuh-Agent ist nicht verbunden. Wazuh aktualisiert nur verbundene Agenten.",
@@ -524,6 +524,7 @@
     "ticket_sync_invalid_body": "Der Anfrageinhalt ist keine gültige Ticket-Sync-Verbindung.",
     "ticket_sync_busy": "Diese Verbindung synchronisiert gerade.",
     "ticket_sync_not_found": "Ticket-Sync-Verbindung nicht gefunden.",
+    "wazuh_agent_registration_unfinished": "Wazuh hat den Agenten {name} nicht rechtzeitig registriert und tut es vielleicht noch. Versuche es in einer Minute noch einmal.",
     "channel_out_of_reach": "Diesen Kanal kannst du nicht auswählen: Er ist auf Geräte begrenzt, auf die du keinen Zugriff hast."
   },
   "api_tokens": {
@@ -13151,7 +13152,7 @@
     "code_package_newer_than_manager": "Das Agentenpaket ist neuer als der Wazuh-Manager.",
     "code_policy": "Das Gerät hat eine andere Richtlinie für den NeoDesk-Client, als es haben sollte.",
     "code_queue_failed": "NeoDesk konnte den Auftrag nicht an das Gerät übergeben.",
-    "code_registration_pending": "NeoDesk hat seine frühere Registrierung des Geräts in Wazuh noch entfernt; der nächste Lauf versucht es erneut.",
+    "code_registration_pending": "Die frühere Registrierung des Geräts in Wazuh war noch nicht abgeschlossen oder entfernt; der nächste Lauf versucht es erneut.",
     "code_result_lost": "Das Gerät hat das Ergebnis des Auftrags verloren.",
     "code_rollback_failed": "Das Rückgängigmachen einer fehlgeschlagenen Installation hat auf dem Gerät nicht geklappt.",
     "code_service_failed": "Der Dienst des Agenten ist nicht gestartet.",

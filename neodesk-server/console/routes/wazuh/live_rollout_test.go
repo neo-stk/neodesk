@@ -19,7 +19,7 @@ import (
 
 // liveDevices are the devices of the rollout's live steps, by id, with
 // their host names (the console's device lookup answers them).
-var liveDevices = map[string]string{"990000013": "nd-upgrade-01", "990000014": "nd-adopt-01", "990000015": "nd-policy-01", groupDevice: "nd-group-01"}
+var liveDevices = map[string]string{"990000013": "nd-upgrade-01", "990000014": "nd-adopt-01", "990000015": "nd-policy-01", "990000017": "nd-taken-01", groupDevice: "nd-group-01"}
 
 // liveRollout runs the steps of plan part C4 against the manager of
 // TestLiveAgentInstall, with agents in containers of their own on its

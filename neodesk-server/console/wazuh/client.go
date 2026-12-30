@@ -45,9 +45,9 @@ type Client interface {
 	// ManagerAgent is the id of the manager's own agent, which every
 	// complete list of the agents holds; "" for a version without one.
 	ManagerAgent() string
-	// RegisterAgent registers an agent of this name and gives its id and
-	// key (ErrAgentNameTaken when the name is in use).
-	RegisterAgent(ctx context.Context, name string) (*Registration, error)
+	// RegisterAgent registers an agent of this name with this key (64 hex
+	// digits) and gives its id (ErrAgentNameTaken when the name is in use).
+	RegisterAgent(ctx context.Context, name, key string) (*Registration, error)
 	// AgentKey reads the key of a registered agent, whose name must be
 	// name.
 	AgentKey(ctx context.Context, id, name string) (*Registration, error)
@@ -670,6 +670,13 @@ type Registration struct {
 
 // ErrAgentNameTaken is a registration under a name Wazuh has already.
 var ErrAgentNameTaken = errors.New("wazuh: an agent of that name exists")
+
+// NameTakenError is ErrAgentNameTaken with the name.
+type NameTakenError struct{ Name string }
+
+func (e *NameTakenError) Error() string { return "wazuh: an agent named " + e.Name + " exists" }
+
+func (e *NameTakenError) Is(target error) bool { return target == ErrAgentNameTaken }
 
 // MaxUpgradeBatch is how many agents one upgrade request names.
 const MaxUpgradeBatch = 100

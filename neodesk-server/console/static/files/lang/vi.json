@@ -454,7 +454,7 @@
     "wazuh_agent_group_server_only": "Kết nối của một tổ chức đọc nhóm tác tử của chính tổ chức đó. Chỉ quản trị viên của toàn bộ máy chủ mới chỉ định nhóm khác.",
     "wazuh_agent_install_busy": "Một lần cài agent Wazuh trên thiết bị này vẫn đang chờ hoặc đang chạy. Hãy thử lại khi nó kết thúc.",
     "wazuh_agent_managed_already": "NeoDesk đã quản lý agent Wazuh này.",
-    "wazuh_agent_name_taken": "Wazuh đã có một agent mang tên mà NeoDesk đặt cho thiết bị này, và agent đó không do NeoDesk đăng ký. Hãy xóa hoặc đổi tên agent đó trong Wazuh trước.",
+    "wazuh_agent_name_taken": "Wazuh đã có một agent tên {name}, tên mà NeoDesk đặt cho thiết bị này, và NeoDesk không xác định được agent đó có phải do mình đăng ký hay không. Hãy xóa hoặc đổi tên agent đó trong Wazuh trước.",
     "wazuh_agent_no_package": "NeoDesk không tìm được gói agent Wazuh cho thiết bị này và phiên bản của manager mà nó kiểm tra được SHA-512.",
     "wazuh_agent_none_linked": "Không có agent Wazuh nào của kết nối này được liên kết với thiết bị. Hãy liên kết agent trước.",
     "wazuh_agent_not_connected": "Agent Wazuh chưa kết nối. Wazuh chỉ nâng cấp các agent đang kết nối.",
@@ -530,6 +530,7 @@
     "ticket_sync_invalid_body": "Nội dung yêu cầu không phải kết nối đồng bộ phiếu hợp lệ.",
     "ticket_sync_busy": "Kết nối này đang đồng bộ.",
     "ticket_sync_not_found": "Không tìm thấy kết nối đồng bộ phiếu.",
+    "wazuh_agent_registration_unfinished": "Wazuh chưa đăng ký xong agent {name} kịp thời và có thể vẫn sẽ hoàn tất. Hãy thử lại sau một phút.",
     "channel_out_of_reach": "Bạn không thể chọn kênh này: kênh chỉ dành cho các thiết bị bạn không có quyền truy cập."
   },
   "api_tokens": {
@@ -13157,7 +13158,7 @@
     "code_package_newer_than_manager": "Gói agent mới hơn trình quản lý Wazuh.",
     "code_policy": "Thiết bị có chính sách máy khách NeoDesk khác với chính sách nó nên có.",
     "code_queue_failed": "NeoDesk không chuyển được công việc tới thiết bị.",
-    "code_registration_pending": "NeoDesk vẫn đang xóa bản đăng ký trước đó của thiết bị trong Wazuh; lần chạy sau sẽ thử lại.",
+    "code_registration_pending": "Bản đăng ký trước đó của thiết bị trong Wazuh chưa hoàn tất hoặc chưa được xóa; lần chạy sau sẽ thử lại.",
     "code_result_lost": "Thiết bị đã mất kết quả của công việc.",
     "code_rollback_failed": "Không hoàn tác được lần cài đặt thất bại trên thiết bị.",
     "code_service_failed": "Dịch vụ của agent không khởi động.",

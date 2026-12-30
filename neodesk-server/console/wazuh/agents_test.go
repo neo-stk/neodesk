@@ -1023,7 +1023,7 @@ func TestAnAgentThatHangsDoesNotStopTheOthers(t *testing.T) {
 		}
 		res := step("the first sync", 0, "001", 0)
 		named := func(res *SyncResult) bool {
-			return len(res.Notes) == 1 && strings.HasPrefix(res.Notes[0], "Agent 001 (pc-01) is connected but didn't answer")
+			return len(res.Notes) == 1 && strings.Contains(res.Notes[0], "no answer in time when it asked agent 001 (pc-01) for its labels")
 		}
 		if !named(res) || res.LabelsLeft != 3 {
 			t.Errorf("the agent isn't named: %+v", res)

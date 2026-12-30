@@ -16,12 +16,45 @@ import (
 	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
 )
 
+// waitForAgentAnswer waits until the fixture's agent answers a question
+// Wazuh hands on to it. The tests before remove agents, and a manager that
+// reads its keys again can cut the connection of the others: Wazuh still
+// lists such an agent as active, but each question to it holds the whole
+// API up for a minute (error 3021).
+func waitForAgentAnswer(t *testing.T, env map[string]string) {
+	t.Helper()
+	wz := newAdmin(t, env)
+	began := time.Now()
+	for {
+		var list struct {
+			Data struct {
+				Items []struct {
+					ID string `json:"id"`
+				} `json:"affected_items"`
+			} `json:"data"`
+		}
+		status, body := wz.tryAPI("GET", "/agents?name="+env["WAZUH_AGENT_NAME"]+"&select=id")
+		_ = json.Unmarshal(body, &list)
+		if len(list.Data.Items) == 1 {
+			if status, body = wz.tryAPI("GET", "/agents/"+list.Data.Items[0].ID+"/config/agent/labels"); status == http.StatusOK {
+				t.Logf("the agent answers after %.0f s", time.Since(began).Seconds())
+				return
+			}
+		}
+		if time.Since(began) > 3*time.Minute {
+			t.Fatalf("agent %s doesn't answer: %d %s", env["WAZUH_AGENT_NAME"], status, body)
+		}
+		time.Sleep(2 * time.Second)
+	}
+}
+
 func TestLiveDeviceState(t *testing.T) {
 	env := liveWazuh(t)
 	version, ok := core.ParseVersion(env["WAZUH_VERSION"])
 	if !ok || env["WAZUH_STATE_FIXTURE"] != "1" {
 		t.Fatal("start the fixture with --agent --state")
 	}
+	waitForAgentAnswer(t, env)
 	checkLiveStateMappings(t, env, version)
 	db := storetest.Prepare(t, storetest.SQLite(t), storetest.GoServerFirst)
 	id := env["WAZUH_AGENT_DEVICE_ID"]

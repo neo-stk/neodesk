@@ -506,7 +506,9 @@ var v4Codes = map[int]string{
 	1707: "The agent is not connected.",
 	1740: "The agent is not connected.",
 	1710: "The group does not exist.",
+	1017: "Wazuh is still starting: some of its services are not ready yet.",
 	3013: "Wazuh runs no cluster.",
+	3020: "The nodes of the Wazuh cluster didn't answer each other in time.",
 	3021: "Wazuh didn't finish the request within its own time limit. It is busy, has just started, or waits for an agent that doesn't answer.",
 	4000: "Permission denied.",
 	4002: "The role does not exist.",
@@ -600,22 +602,43 @@ func (d *itemsData) failures() []Failure {
 func apiError(status int, body []byte) *RequestError {
 	code := codeOf(body)
 	kind := KindFailed
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+	switch {
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		kind = KindDenied
+	case v4PassingCodes[code]:
+		kind = KindUnreachable
 	}
 	return &RequestError{Target: TargetAPI, Kind: kind, Status: status, Code: code, Message: codeText(TargetAPI, code, status)}
 }
 
-// timedOut reports whether Wazuh gave a request up (3021): it wasn't done
-// within Wazuh's own 10 seconds.
+// v4PassingCodes are the errors of a Wazuh that didn't get to a request or
+// to its end, so the same one can work a moment later: 1017 is a manager
+// that still starts, 3020 a cluster whose nodes didn't answer each other,
+// and 3021 a request Wazuh gave up (timedOut). They don't say whether a
+// write was done.
+var v4PassingCodes = map[int]bool{1017: true, 3020: true, 3021: true}
+
+// passing reports whether err is one of v4PassingCodes.
+func passing(err error) bool {
+	var re *RequestError
+	return errors.As(err, &re) && re.Target == TargetAPI && v4PassingCodes[re.Code]
+}
+
+// onceKey marks a read that is not sent again after a passing error.
+type onceKey struct{}
+
+// timedOut reports whether a request to Wazuh's API wasn't done in time:
+// Wazuh gave it up after its own 10 seconds (3021), or gave no answer at all
+// within NeoDesk's.
 //
 // Wazuh's API runs ordinary requests in one worker process, one at a time.
 // The request goes on there after the answer, and until it is done every
-// other one ends with 3021 too: when it waits for an agent that doesn't
-// answer, for a minute.
+// other one ends in the same way: when it waits for an agent that doesn't
+// answer, for a minute. The first request after a start is slow as well,
+// because the worker process starts with it, on each node of a cluster.
 func timedOut(err error) bool {
 	var re *RequestError
-	return errors.As(err, &re) && re.Target == TargetAPI && re.Code == 3021
+	return errors.As(err, &re) && re.Target == TargetAPI && (re.Code == 3021 || re.Status == 0 && re.Message == noAnswer)
 }
 
 func basic(user, password string) func(*http.Request) {
@@ -758,9 +781,13 @@ func (c *v4) call(ctx context.Context, method, path string, q url.Values, body a
 		Message: codeText(TargetAPI, code, res.Status)}
 }
 
-// sendAPI renews a stale token once. It charges the event budget at
-// each actual attempt when the caller provides a reservation function.
+// sendAPI renews a stale token once, and sends a read once more after a
+// passing error (v4PassingCodes). A write is never repeated here, and an
+// admin's reads aren't either: the setup starts over as a whole
+// (Service.SetUp). It charges the event budget at each actual attempt when
+// the caller provides a reservation function.
 func (c *v4) sendAPI(ctx context.Context, method, path string, q url.Values, body any, reserve func(context.Context) error) (*answer, error) {
+	again := method == http.MethodGet && !c.admin && ctx.Value(onceKey{}) == nil
 	for attempt := 0; ; attempt++ {
 		token, err := c.token(ctx)
 		if err != nil {
@@ -769,6 +796,12 @@ func (c *v4) sendAPI(ctx context.Context, method, path string, q url.Values, bod
 		res, err := c.api.sendBefore(ctx, method, path, q, body, bearer(token), reserve)
 		if err != nil {
 			return nil, err
+		}
+		if again && res.Status >= http.StatusInternalServerError && v4PassingCodes[codeOf(res.Body)] {
+			again = false
+			attempt--
+			c.api.count(ResultFailed)
+			continue
 		}
 		if res.Status != http.StatusUnauthorized || attempt > 0 || c.admin {
 			return res, nil
@@ -1098,7 +1131,8 @@ func (c *v4) ManagerAgent() string { return v4ManagerAgent }
 // calls active but can't reach (a computer switched off a moment ago) and
 // 1703 for the manager.
 // Nothing else in the API names an agent's labels, and an agent that hangs
-// keeps Wazuh's whole API waiting for a minute (timedOut).
+// keeps Wazuh's whole API waiting for a minute (timedOut), so this is asked
+// once only.
 // Labels in the alerts index lag one keepalive behind a change, and
 // GET /agents doesn't carry them (checked on 4.14.11).
 func (c *v4) AgentLabels(ctx context.Context, id string) (map[string]string, error) {
@@ -1106,7 +1140,7 @@ func (c *v4) AgentLabels(ctx context.Context, id string) (map[string]string, err
 		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Message: "the agent id is not one Wazuh gives"}
 	}
 	path := "/agents/" + id + "/config/agent/labels"
-	env, err := c.call(ctx, http.MethodGet, path, nil, nil, false)
+	env, err := c.call(context.WithValue(ctx, onceKey{}, true), http.MethodGet, path, nil, nil, false)
 	if err != nil {
 		var re *RequestError
 		if errors.As(err, &re) && (re.Code == 1740 || re.Code == 1707 || re.Code == 1117 || re.Code == 1703) {
@@ -1130,14 +1164,22 @@ func (c *v4) AgentLabels(ctx context.Context, id string) (map[string]string, err
 	return out, nil
 }
 
-// RegisterAgent is POST /agents {name}: Wazuh answers the new agent's id
-// and its key, the base64 of the client.keys line "<id> <name> any <key>".
-// Checked on 4.14.11: a name in use answers 400 with error 1705.
-func (c *v4) RegisterAgent(ctx context.Context, name string) (*Registration, error) {
+// RegisterAgent is POST /agents/insert {name, ip, key}: Wazuh picks the id
+// and answers it with the base64 of the client.keys line "<id> <name> any
+// <key>". It needs the same agent:create as POST /agents, and Wazuh's log
+// shows the key as ****. A name in use answers 400 with error 1705, but only
+// with force off: without it Wazuh replaces an agent of the name that has
+// been disconnected for an hour. Checked on 4.10.5 and 4.14.11.
+func (c *v4) RegisterAgent(ctx context.Context, name, key string) (*Registration, error) {
 	if !agentNamePattern.MatchString(name) {
 		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Message: "the agent name is not one Wazuh allows"}
 	}
-	env, err := c.call(ctx, http.MethodPost, "/agents", nil, map[string]string{"name": name}, false)
+	if !agentKeyPattern.MatchString(key) {
+		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Message: "the agent's key is not one Wazuh allows"}
+	}
+	path := "/agents/insert"
+	env, err := c.call(ctx, http.MethodPost, path, nil, map[string]any{"name": name, "ip": "any", "key": key,
+		"force": map[string]bool{"enabled": false}}, false)
 	if err != nil {
 		var re *RequestError
 		if errors.As(err, &re) && re.Code == 1705 {
@@ -1152,7 +1194,14 @@ func (c *v4) RegisterAgent(ctx context.Context, name string) (*Registration, err
 	if err := json.Unmarshal(env.Data, &d); err != nil {
 		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Status: http.StatusOK, Message: "the registration can't be read"}
 	}
-	return registrationOf(d.ID, name, d.Key)
+	reg, err := registrationOf(d.ID, name, d.Key)
+	if err != nil {
+		return nil, err
+	}
+	if reg.Key != key {
+		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Status: http.StatusOK, Message: "Wazuh registered the agent with another key"}
+	}
+	return reg, nil
 }
 
 // AgentKey is GET /agents/{id}/key.
@@ -1585,6 +1634,9 @@ func (c *v4) ReadIndex(ctx context.Context, p IndexPattern) (IndexAccess, error)
 
 // ---- the setup
 
+// adminSignIn is the step in which the setup signs in with the admin login.
+const adminSignIn = "admin sign-in"
+
 // ErrCollision is a setup that found an object of one of the
 // connection's names that the connection did not make.
 var ErrCollision = errors.New("an object of the connection's names exists in Wazuh and was not made by this connection")
@@ -1699,7 +1751,7 @@ func (c *v4) SetUp(ctx context.Context, admin AdminLogin, plan SetupPlan, record
 	if admin.APIUser != "" {
 		api = c.adminAPI(admin)
 		if err := api.Login(ctx); err != nil {
-			return fail(TargetAPI, "admin sign-in", err)
+			return fail(TargetAPI, adminSignIn, err)
 		}
 		// The role depends on the version (manager:restart only from
 		// 4.13): a setup before any test takes the one it reads. Nothing
@@ -1736,7 +1788,7 @@ func (c *v4) SetUp(ctx context.Context, admin AdminLogin, plan SetupPlan, record
 		for _, kind := range []string{"roles", "internalusers", "rolesmapping"} {
 			ok, err := idx.indexerExists(ctx, kind, roles.Indexer.Name)
 			if err != nil {
-				return fail(TargetIndexer, "admin sign-in", err)
+				return fail(TargetIndexer, adminSignIn, err)
 			}
 			idxExists[kind] = ok
 		}
@@ -2083,7 +2135,7 @@ func (c *v4) Teardown(ctx context.Context, admin AdminLogin, owned Owned, record
 	if !owned.APIEmpty() && admin.APIUser != "" {
 		api := c.adminAPI(admin)
 		if err := api.Login(ctx); err != nil {
-			add(TargetAPI, "admin sign-in", "", err)
+			add(TargetAPI, adminSignIn, "", err)
 			return steps, err
 		}
 		type item struct {

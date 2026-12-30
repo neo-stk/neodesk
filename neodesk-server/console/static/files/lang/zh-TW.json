@@ -448,7 +448,7 @@
     "wazuh_agent_group_server_only": "組織的連線讀取該組織自己的代理程式群組。只有整個伺服器的管理員才能指定其他群組。",
     "wazuh_agent_install_busy": "此裝置上的 Wazuh 代理程式安裝仍在等待或執行中。請在結束後再試一次。",
     "wazuh_agent_managed_already": "NeoDesk 已在管理此 Wazuh 代理程式。",
-    "wazuh_agent_name_taken": "Wazuh 中已有一個代理程式使用 NeoDesk 為此裝置取的名稱，而且它不是 NeoDesk 註冊的。請先在 Wazuh 中移除該代理程式或為它改名。",
+    "wazuh_agent_name_taken": "Wazuh 中已有名為 {name} 的代理程式。這是 NeoDesk 為此裝置取的名稱，但 NeoDesk 無法確認它是自己註冊的。請先在 Wazuh 中移除該代理程式或為它改名。",
     "wazuh_agent_no_package": "NeoDesk 找不到適用於此裝置與管理端版本、且能核對 SHA-512 的 Wazuh 代理程式套件。",
     "wazuh_agent_none_linked": "此連線沒有任何 Wazuh 代理程式連結到該裝置。請先連結代理程式。",
     "wazuh_agent_not_connected": "Wazuh 代理程式未連線。Wazuh 只會升級已連線的代理程式。",
@@ -524,6 +524,7 @@
     "ticket_sync_invalid_body": "請求內容不是有效的工單同步連線。",
     "ticket_sync_busy": "此連線正在同步中。",
     "ticket_sync_not_found": "找不到工單同步連線。",
+    "wazuh_agent_registration_unfinished": "Wazuh 未能及時完成代理程式 {name} 的註冊，之後仍可能完成。請一分鐘後再試。",
     "channel_out_of_reach": "你無法選擇此管道：它僅限於你無權存取的裝置。"
   },
   "api_tokens": {
@@ -13155,7 +13156,7 @@
     "code_package_newer_than_manager": "代理程式套件比 Wazuh 管理器更新。",
     "code_policy": "裝置上的 NeoDesk 用戶端原則與應有的不同。",
     "code_queue_failed": "NeoDesk 無法將工作交給裝置。",
-    "code_registration_pending": "NeoDesk 仍在移除此裝置先前在 Wazuh 中的註冊；下一次執行會再試。",
+    "code_registration_pending": "此裝置先前在 Wazuh 中的註冊尚未完成或移除；下一次執行會再試。",
     "code_result_lost": "裝置遺失了工作結果。",
     "code_rollback_failed": "在裝置上復原失敗的安裝未成功。",
     "code_service_failed": "代理程式服務未啟動。",

@@ -848,6 +848,8 @@ func (h *handlers) installRefused(w http.ResponseWriter, r *http.Request, err er
 	var restricted *core.DeviceRestrictedError
 	var re *core.RequestError
 	var version *core.UnsupportedVersionError
+	var unfinished *core.RegistrationUnfinishedError
+	var taken *core.NameTakenError
 	switch {
 	case err == nil:
 		return false
@@ -876,10 +878,12 @@ func (h *handlers) installRefused(w http.ResponseWriter, r *http.Request, err er
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.wazuh_manager_address_invalid", nil), "invalid_manager_address")
 	case errors.Is(err, core.ErrManagerVersionUnset):
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_manager_version_unknown", nil), "manager_version_unknown")
+	case errors.As(err, &unfinished):
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_agent_registration_unfinished", kit.Vars("name", unfinished.Name)), core.CodeRegistrationPending)
 	case errors.Is(err, core.ErrRegistrationPending):
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_agent_registration_pending", nil), core.CodeRegistrationPending)
-	case errors.Is(err, core.ErrAgentNameTaken):
-		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_agent_name_taken", nil), "agent_name_taken")
+	case errors.As(err, &taken):
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_agent_name_taken", kit.Vars("name", taken.Name)), "agent_name_taken")
 	case errors.Is(err, core.ErrNoAgentPackage):
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_agent_no_package", nil), "no_package")
 	case errors.As(err, &restricted):
