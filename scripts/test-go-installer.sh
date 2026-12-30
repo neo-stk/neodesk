@@ -285,7 +285,7 @@ test_update_on_a_small_disk() (
     local disk="$TEST_DIR/disk" out before as_root=()
     [ "$(id -u)" = 0 ] || as_root=(sudo -n)
     mkdir "$disk"
-    if ! "${as_root[@]}" mount -t tmpfs -o "size=100m,uid=$(id -u),mode=755" tmpfs "$disk" 2>/dev/null; then
+    if ! "${as_root[@]}" mount -t tmpfs -o "size=160m,uid=$(id -u),mode=755" tmpfs "$disk" 2>/dev/null; then
         [ -z "${CI:-}" ] || fail "no small disk could be made"
         echo "test_update_on_a_small_disk skipped: it needs root for a small disk"
         exit 0
@@ -353,8 +353,34 @@ test_update_on_a_small_disk() (
         [ ! -e "$TEST_DIR/calls" ] || fail "$3: the server was touched: $(cat "$TEST_DIR/calls")"
         [ "$(cat "$TEST_DIR/answers")" = before ] || fail "$3: the server doesn't answer"
     }
+    local hint="start the update again with SKIP_ROOM_CHECK=1"
     small 1 30 "a small database and no room for the binaries"
-    small 25 40 "room for one copy of the database"
+    case "$out" in *"$hint"*) fail "the way around the check is named where the binaries don't fit: $out" ;; esac
+    small 25 60 "room for one copy of the database"
+    case "$out" in *"Most databases need much less"*"$hint"*"sudo SKIP_ROOM_CHECK=1 "*" --update"*) ;; *) fail "the way around the check is not named: $out" ;; esac
+    # With it the backup may try, the binaries still have to fit
+    export SKIP_ROOM_CHECK=1
+    small 25 30 "the way around the check and no room for the binaries"
+    case "$out" in *"up to 46 MB"*) ;; *) fail "the backup counts with SKIP_ROOM_CHECK=1: $out" ;; esac
+    rm -f "$disk/fill" "$TEST_DIR/calls"
+    head -c 36700160 /dev/urandom > "$DB_PATH"
+    leave 60
+    before=$(cd "$RUSTDESK_PATH" && sha256sum -- *)
+    out=$(update_go_install 2>&1) && fail "an update whose backup didn't fit reported success: $out"
+    case "$out" in *"Nothing was updated: the backup before the update failed"*) ;; *) fail "the backup that didn't fit is not said: $out" ;; esac
+    [ "$(cd "$RUSTDESK_PATH" && sha256sum -- * && ls -A | grep -c '^\.')" = "$before
+0" ] || fail "a backup that didn't fit changed the server's folder: $(ls -A "$RUSTDESK_PATH")"
+    [ ! -e "$TEST_DIR/calls" ] || fail "a backup that didn't fit stopped the server: $(cat "$TEST_DIR/calls")"
+    unset SKIP_ROOM_CHECK
+    rm -rf "$BACKUP_DIR"
+    # This much is refused without it, and goes in with it
+    small 10 55 "a database that may not fit"
+    rm -rf "$TEST_DIR/tried" && cp -a "$disk" "$TEST_DIR/tried"
+    out=$(SKIP_ROOM_CHECK=1 update_go_install 2>&1) || fail "SKIP_ROOM_CHECK=1 didn't let the update try: $out"
+    [ "$(cat "$TEST_DIR/answers")" = new ] || fail "the update with SKIP_ROOM_CHECK=1 isn't in: $out"
+    rm -rf "$disk/fill" "$BACKUP_DIR" "$RUSTDESK_PATH" && cp -a "$TEST_DIR/tried/neodesk" "$RUSTDESK_PATH"
+    rm -rf "$TEST_DIR/tried"
+    systemctl start neodesk-server
     # The server's own updater wants its 512 MB before the backup too
     (
         SERVER_BINARY_FILE=""
@@ -1998,7 +2024,7 @@ test_update_hands_over_to_the_releases_installer() (
     stub='#!/bin/bash
 VERSION="4.1.0"
 NEODESK_SH_REVISION=stub
-echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELEASE_HINT"'
+echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELEASE_HINT SKIP=${SKIP_ROOM_CHECK:-}"'
     printf '%s\n' "$stub" > "$rel/v4.1.0/neodesk.sh"
     printf '%s\n' "$stub" | sed 's/^VERSION=.*/VERSION="4.0.0-rc.2"/' > "$rel/v4.0.0-rc.2/neodesk.sh"
     printf '#!/bin/sh\necho RUN >> "%s/ran"\n' "$TEST_DIR" > "$bin"
@@ -2052,6 +2078,8 @@ echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELE
 
     out=$(update --update) && rc=0 || rc=$?
     case "$out" in *"Handing the update over to neodesk.sh of the release v4.1.0"*"RELEASE INSTALLER --update HANDED=1 HINT="*) ;; *) fail "the update was not handed to the newest release's installer: $out" ;; esac
+    out=$(SKIP_ROOM_CHECK=1 update --update) && rc=0 || rc=$?
+    case "$out" in *"RELEASE INSTALLER --update HANDED=1"*"SKIP=1"*) ;; *) fail "SKIP_ROOM_CHECK=1 did not reach the release's installer: $out" ;; esac
     case "$out" in *UPDATED*) fail "the installed script updated after the hand-over: $out" ;; esac
     # From the menu: the release's installer gets --update
     out=$(update)

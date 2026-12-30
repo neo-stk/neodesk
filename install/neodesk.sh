@@ -446,6 +446,9 @@ while [[ $# -gt 0 ]]; do
             echo "  SSL_DOMAIN=...          Host name for the self-signed certificate and the console's address"
             echo "  RUSTDESK_PATH=... / CONSOLE_PATH=... / BACKUP_DIR=...  Install folders"
             echo "                          (default /opt/neodesk, /opt/NeoDeskConsole, /opt/neodesk-backups)"
+            echo "  SKIP_ROOM_CHECK=1       Update also when the backup may not fit on the disk (sudo"
+            echo "                          SKIP_ROOM_CHECK=1 neodesk-setup --update); a backup that doesn't"
+            echo "                          fit stops the update"
             echo "  BACKUP_KEEP=5           How many of the installer's backups stay (0: all of them)"
             echo "  GO_API_PORT=21114 / CLIENT_API_PORT=21121  The server's own API port and the client API port"
             echo "  SIGNAL_RATE_LIMIT_PER_IP=20  Signal registrations per address and minute (0: no limit)"
@@ -5298,11 +5301,32 @@ room_for_binary() {
 # each other, so they count once; the binaries come on top. The server's
 # updater downloads into the console's folder and makes a backup there too,
 # with the running binary, while the first one is already packed.
+#
+# Most databases pack to a fraction, and a backup that doesn't fit stops the
+# update too: SKIP_ROOM_CHECK=1 leaves the backup out of the count. The
+# binaries and the reserve always count.
 room_for_update() {
-    local binaries backup need disk free other other_free name ok=true min="${2:-}"
+    local backup=0
+    skips_room_check || backup=$(backup_mb)
+    update_fits "$1" "${2:-}" "$backup" && return 0
+    print_info "Nothing was changed. Free some space there and start the update again."
+    if [ "$backup" != 0 ] && update_fits "$1" "${2:-}" 0 >/dev/null 2>&1; then
+        print_info "Most databases need much less. To try it anyway, start the update again with SKIP_ROOM_CHECK=1:"
+        print_info "  sudo SKIP_ROOM_CHECK=1 $(basename "$MANAGER_COMMAND") --update"
+    fi
+    return 1
+}
+
+# skips_room_check: SKIP_ROOM_CHECK=1 is in the environment.
+skips_room_check() {
+    [ "${SKIP_ROOM_CHECK:-}" = 1 ]
+}
+
+# update_fits FILE MIN BACKUP: room_for_update with BACKUP MB in the backup.
+update_fits() {
+    local binaries backup="$3" need disk free other other_free name ok=true min="$2"
     local -a shared=("$RUSTDESK_PATH")
     binaries=$(files_mb "$1" "$(server_binary_path)")
-    backup=$(backup_mb)
     need=$((binaries + 2 * backup))
     read -r free disk < <(disk_of "$RUSTDESK_PATH") || true
     for name in "$BACKUP_DIR" ${min:+"$CONSOLE_PATH"}; do
@@ -5311,7 +5335,7 @@ room_for_update() {
             shared+=("$name")
             [ "$name" = "$BACKUP_DIR" ] || need=$((need + binaries + backup))
         elif [ "$name" = "$BACKUP_DIR" ]; then
-            enough_room "$name" $((2 * backup)) "${other_free:-}" || ok=false
+            [ "$backup" = 0 ] || enough_room "$name" $((2 * backup)) "${other_free:-}" || ok=false
         else
             enough_room "$name" $((binaries + 2 * backup > min ? binaries + 2 * backup : min)) "${other_free:-}" || ok=false
         fi
@@ -5319,9 +5343,7 @@ room_for_update() {
     [ "$need" -ge $((${min:-0} + backup)) ] || need=$((min + backup))
     name=$(printf '%s, ' "${shared[@]}")
     enough_room "${name%, }" "$need" "${free:-}" || ok=false
-    [ "$ok" = true ] && return 0
-    print_info "Nothing was changed. Free some space there and start the update again."
-    return 1
+    [ "$ok" = true ]
 }
 
 # updater_min_mb: the free space neodesk-server update asks for, in MB of
@@ -7783,9 +7805,10 @@ server_backup() {
 
 # room_for_server_backup: the server's folder has room for what the server's
 # backup writes there, a copy of the database and the archive at the same
-# time; says what is missing when it has not.
+# time; says what is missing when it has not. SKIP_ROOM_CHECK=1 lets it try.
 room_for_server_backup() {
     local need free _
+    ! skips_room_check || return 0
     need=$((2 * $(backup_mb)))
     read -r free _ < <(disk_of "$RUSTDESK_PATH") || true
     [ "$need" -gt "${free:-$need}" ] || return 0

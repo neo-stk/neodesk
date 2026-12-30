@@ -148,7 +148,8 @@
     CONSOLE_PATH, BACKUP_DIR, GO_API_PORT, CLIENT_API_PORT,
     STORE_ADMIN_CREDENTIALS and NEODESK_RUN_AS_ROOT. RUSTDESK_PATH and
     CONSOLE_PATH are the folders of a first install; an install that is
-    there keeps its own.
+    there keeps its own. SKIP_ROOM_CHECK=1 updates also when the backup
+    may not fit on the disk; one that doesn't fit stops the update.
 
 .EXAMPLE
     .\neodesk.ps1
@@ -2968,17 +2969,35 @@ function Get-DriveRoom([string]$Path) {
 # database and the archive, then that archive and the zip around it. The
 # server's own updater (-Updater) keeps a backup in the console's folder too.
 # The size of a PostgreSQL database isn't known here.
+#
+# Most databases pack to a fraction, and a backup that doesn't fit stops the
+# update too: SKIP_ROOM_CHECK=1 in the environment leaves the backup out of
+# the count. The binaries and the reserve always count.
 function Test-UpdateRoom([switch]$Backup, [switch]$Updater) {
+    $content = 0
+    if ($Backup -and $env:SKIP_ROOM_CHECK -ne '1') {
+        $data = Join-Path $script:CONSOLE_PATH "data"
+        $content = Get-SizeMB @("$($script:DB_PATH)", "$($script:DB_PATH)-wal", (Join-Path $data "uploads"), (Join-Path $data "chat-files"), (Join-Path $data "attachments"))
+    }
+    $missing = @(Get-MissingRoom -Content $content -Updater:$Updater)
+    if (-not $missing) { return $true }
+    foreach ($line in $missing) { Print-Error $line }
+    Print-Info "Nothing was changed. Free some space there and start again."
+    if ($content -gt 0 -and -not (Get-MissingRoom -Content 0 -Updater:$Updater)) {
+        Print-Info "Most databases need much less. To try it anyway, start the update again with SKIP_ROOM_CHECK=1:"
+        Print-Info "  `$env:SKIP_ROOM_CHECK = '1'; $(Get-ManagerCommand '-Update')"
+    }
+    return $false
+}
+
+# A line for each drive without room for the binaries and a backup of
+# Content MB.
+function Get-MissingRoom([long]$Content, [switch]$Updater) {
     $target = Get-ServerBinaryPath
     $new = if ($script:STAGED_SERVER_BINARY -and (Test-Path $script:STAGED_SERVER_BINARY)) { $script:STAGED_SERVER_BINARY } else { $target }
     $program = Get-SizeMB $new
-    $data = Join-Path $script:CONSOLE_PATH "data"
-    $content = 0
-    if ($Backup) {
-        $content = Get-SizeMB @("$($script:DB_PATH)", "$($script:DB_PATH)-wal", (Join-Path $data "uploads"), (Join-Path $data "chat-files"), (Join-Path $data "attachments"))
-    }
-    $needs = @(@($script:RUSTDESK_PATH, ($program + (Get-SizeMB $target))), @($script:BACKUP_DIR, (2 * $content)))
-    if ($Updater) { $needs += , @($script:CONSOLE_PATH, ([math]::Max(2 * $program + 2 * $content, 489))) }
+    $needs = @(@($script:RUSTDESK_PATH, ($program + (Get-SizeMB $target))), @($script:BACKUP_DIR, (2 * $Content)))
+    if ($Updater) { $needs += , @($script:CONSOLE_PATH, ([math]::Max(2 * $program + 2 * $Content, 489))) }
     $drives = @{}
     foreach ($need in $needs) {
         $room = Get-DriveRoom $need[0]
@@ -2987,15 +3006,11 @@ function Test-UpdateRoom([switch]$Backup, [switch]$Updater) {
         $drives[$room.Name].Need += $need[1]
         $drives[$room.Name].Folders += $need[0]
     }
-    $fits = $true
     foreach ($name in $drives.Keys) {
         $drive = $drives[$name]
         if ($drive.Need -le $drive.Free) { continue }
-        $fits = $false
-        Print-Error "Not enough room on $name ($($drive.Folders -join ', ')): up to $($drive.Need) MB are needed there and $($drive.Free) MB are free, so $($drive.Need - $drive.Free) MB are missing"
+        "Not enough room on $name ($($drive.Folders -join ', ')): up to $($drive.Need) MB are needed there and $($drive.Free) MB are free, so $($drive.Need - $drive.Free) MB are missing"
     }
-    if (-not $fits) { Print-Info "Nothing was changed. Free some space there and start again." }
-    return $fits
 }
 
 # A whole copy of a file, or none: what a full disk cut off is removed.
