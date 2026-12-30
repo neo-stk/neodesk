@@ -1994,6 +1994,7 @@ table	mailintake_mailboxes	console/mailintake/store	tenant-resource
 table	mailintake_messages	console/mailintake/store	tenant-resource
 table	mailintake_tickets	console/mailintake/store	tenant-resource
 table	maintenance_alert_marks	console/store	tenant-resource
+table	maintenance_summary_queue	console/store	tenant-resource
 table	maintenance_occurrences	console/store	tenant-resource
 table	maintenance_quiet_hours	console/store	tenant-resource
 table	maintenance_snoozes	console/store	tenant-resource
