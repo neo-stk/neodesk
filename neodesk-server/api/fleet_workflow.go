@@ -1248,7 +1248,7 @@ func (s *Server) handleFleetWorkflowHistory(w http.ResponseWriter, r *http.Reque
 		out[i] = map[string]any{"id": run.ID, "workflow_id": run.WorkflowID, "dry_run": run.DryRun, "status": run.Status,
 			"output": run.Output, "tasks": json.RawMessage(run.TaskIDs), "started_by": run.StartedBy, "created_at": run.CreatedAt}
 		// A run an alert started names its trigger and the alert's device
-		if run.TriggerID != "" {
+		if run.TriggerID != "" && !strings.HasPrefix(run.EventID, "schedule:") {
 			out[i]["trigger_id"], out[i]["device_id"] = run.TriggerID, run.DeviceID
 		}
 	}
@@ -1281,24 +1281,29 @@ func (s *Server) runScheduledWorkflows(now time.Time) {
 			if err != nil || !sched.Due(local) {
 				continue
 			}
-			key := strconv.FormatInt(wf.ID, 10) + "/" + n.ID
-			s.fleet.syncMu.Lock()
-			done := s.fleet.fired[key] == minute
-			s.fleet.fired[key] = minute
-			s.fleet.syncMu.Unlock()
-			if done {
+			actor := fleetSchedulePrefix + fleetAccount(wf.CreatedBy, wf.UpdatedBy)
+			run := &db.FleetWorkflowRun{WorkflowID: wf.ID, StartedBy: actor,
+				TriggerID: n.ID, EventID: "schedule:" + minute}
+			if err := s.db.Fleet().ClaimFleetEventRun(run, now, func(int, int) string { return "" }); err != nil {
+				if !errors.Is(err, db.ErrFleetRunExists) {
+					log.Printf("[fleet] claim schedule %d: %v", wf.ID, err)
+				}
 				continue
 			}
-			actor := fleetSchedulePrefix + fleetAccount(wf.CreatedBy, wf.UpdatedBy)
 			output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false)
 			status := "ok"
 			if len(problems) > 0 {
 				status = "problems"
 				log.Printf("[fleet] scheduled workflow %d: %s", wf.ID, strings.Join(problems, "; "))
 			}
+			if ids == nil {
+				ids = []int64{}
+			}
 			taskIDs, _ := json.Marshal(ids)
-			_ = s.db.Fleet().AddFleetWorkflowRun(&db.FleetWorkflowRun{WorkflowID: wf.ID, Status: status, Output: output,
-				TaskIDs: string(taskIDs), StartedBy: actor})
+			run.Status, run.Output, run.TaskIDs = status, output, string(taskIDs)
+			if err := s.db.Fleet().FinishFleetEventRun(run); err != nil {
+				log.Printf("[fleet] finish schedule %d: %v", wf.ID, err)
+			}
 		}
 	}
 }

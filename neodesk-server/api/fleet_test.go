@@ -16,6 +16,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
 // fleetServer is newInternalServer with organization org-a holding both
@@ -1508,5 +1510,57 @@ func TestFleetRetryIsAtomicAcrossServers(t *testing.T) {
 	after, err := database.Fleet().ListFleetRuns(taskID, 0)
 	if err != nil || len(after) != 1 || after[0].Status != db.FleetRunPending || after[0].CommandID != runsA[0].CommandID {
 		t.Fatalf("run after losing retry = %+v %v, want server-a's pending run", after, err)
+	}
+}
+
+func TestScheduledWorkflowRunsOnceAcrossServersAndRepeatedHour(t *testing.T) {
+	srv1, database := fleetServer(t)
+	srv2 := New(srv1.cfg, database, peer.NewMap(), nil, "1.0.0-test")
+
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(serverzone.Swap(berlin))
+
+	wf := `{"name":"Autumn check","nodes":[
+		{"id":"n1","type":"trigger_schedule","config":{"targets":"PEERAAA1","cron":"15,45 2 * * *"}},
+		{"id":"n2","type":"action_script","config":{"script":"hostname","shell":"bash"}}
+	],"connections":[{"id":"c1","from":"n1","to":"n2"}]}`
+	status, text := asConsole(t, srv1, http.MethodPost, "/api/fleet/workflows", wf)
+	if status != http.StatusCreated {
+		t.Fatalf("save workflow: %d %s", status, text)
+	}
+	id := strconv.FormatInt(int64(decode(t, text)["id"].(float64)), 10)
+
+	// Two server instances sharing one database tick in the same minute (02:15 CEST):
+	// only the first must start the workflow.
+	t0215CEST := time.Date(2026, 10, 25, 0, 15, 0, 0, time.UTC)
+	srv1.runScheduledWorkflows(t0215CEST)
+	srv2.runScheduledWorkflows(t0215CEST)
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 1 {
+		t.Fatalf("two servers in the same minute queued %d commands, want 1", got)
+	}
+
+	// 02:45 CEST runs once.
+	t0245CEST := time.Date(2026, 10, 25, 0, 45, 0, 0, time.UTC)
+	srv1.runScheduledWorkflows(t0245CEST)
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 2 {
+		t.Fatalf("after 02:45 CEST queued %d commands, want 2", got)
+	}
+
+	// Clocks fall back: 02:15 CET and 02:45 CET repeat the same local minutes
+	// and must not run a second time.
+	t0215CET := time.Date(2026, 10, 25, 1, 15, 0, 0, time.UTC)
+	t0245CET := time.Date(2026, 10, 25, 1, 45, 0, 0, time.UTC)
+	srv1.runScheduledWorkflows(t0215CET)
+	srv1.runScheduledWorkflows(t0245CET)
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 2 {
+		t.Fatalf("repeated DST hour queued %d commands total, want 2", got)
+	}
+
+	_, histBody := asConsole(t, srv1, http.MethodGet, "/api/fleet/workflows/"+id+"/history", "")
+	if strings.Contains(histBody, `"device_id"`) {
+		t.Fatalf("scheduled run history leaked device_id: %s", histBody)
 	}
 }

@@ -65,9 +65,6 @@ type fleetState struct {
 	// synced is when a heartbeat last checked a device's resources
 	syncMu sync.Mutex
 	synced map[string]time.Time
-	// fired are the workflow schedule triggers already started, by
-	// workflow and step, with the minute they started in
-	fired map[string]string
 	// complianceAt is when the scheduler last looked for devices to scan
 	complianceAt time.Time
 	// lease reports whether this instance runs the scheduler for the
@@ -90,7 +87,6 @@ type fleetState struct {
 
 func (f *fleetState) init() {
 	f.synced = map[string]time.Time{}
-	f.fired = map[string]string{}
 	f.stop = make(chan struct{})
 }
 
