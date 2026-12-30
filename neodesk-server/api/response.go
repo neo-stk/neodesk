@@ -427,12 +427,39 @@ func (s *Server) responseStateTaker(deviceID string) bool {
 // own word counts (noteServiceState), so an action nobody carries out is
 // refused with capability_missing instead of accepted and silently dropped.
 func (s *Server) responseCapable(deviceID, capability string) bool {
-	if capability == CapResponseIsolate || capability == CapResponseLockScreen {
-		if s.hasRootService(deviceID) {
+	if s.hasRootService(deviceID) {
+		switch capability {
+		case CapResponseIsolate:
+			// Only the service isolates a computer; the app cannot, so the
+			// action is offered only where the service reports it carries state.
 			return s.serviceTakesState(deviceID)
+		case CapResponseLockScreen:
+			if s.serviceTakesState(deviceID) {
+				return true
+			}
+			// A managed Linux desktop whose service can't isolate (no working
+			// nftables, so it never reports state) still locks its own signed-in
+			// session without root, as it did before the service, so fall back to
+			// its own reported capability instead of losing the lock. A Mac's app
+			// never locks on its own: it reports its service's lock (see the
+			// client's capabilities_of). So this fallback is Linux only, and an
+			// unknown platform counts as not Linux.
+			if !s.deviceIsLinux(deviceID) {
+				return false
+			}
 		}
 	}
 	return s.DeviceCapable(deviceID, capability)
+}
+
+// deviceIsLinux reports whether the server knows the device as a Linux desktop
+// from the platform it stored for it. An unknown platform counts as not Linux.
+func (s *Server) deviceIsLinux(deviceID string) bool {
+	peer, err := s.db.GetPeer(deviceID)
+	if err != nil || peer == nil {
+		return false
+	}
+	return clientPlatform(peer.OS) == "Linux"
 }
 
 // nudgeForResponse asks the device for a heartbeat now when it takes the
