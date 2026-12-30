@@ -1727,3 +1727,74 @@ func TestFleetClearsPartiallyAppliedResources(t *testing.T) {
 		t.Fatalf("expected removal of the first resource, got %+v", got)
 	}
 }
+
+func TestFleetDeferredResourcesRetryOnNextHeartbeat(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a",
+		`{"name":"Shared","type":"network_drive","address":"\\\\files.example.org\\share","scope":"device","scope_value":"PEERAAA1"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create resource: %d %s", status, body)
+	}
+	resID := int64(decode(t, body)["id"].(float64))
+
+	cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(cmds) != 1 {
+		t.Fatalf("initial commands = %+v", cmds)
+	}
+	cmd1 := cmds[0]
+
+	// Older client at Windows login screen reports error with "Nobody is signed in".
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     cmd1.ID,
+		"status": "error",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": resID, "status": "error", "message": "Nobody is signed in to this computer."},
+			},
+		},
+	})
+	srv.fleetHeartbeat("PEERAAA1")
+	cmds = commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(cmds) != 1 || cmds[0].ID == cmd1.ID {
+		t.Fatalf("expected retry after login-screen deferral, got %+v", cmds)
+	}
+	cmd2 := cmds[0]
+
+	// Explicit deferred status from newer clients also retries after the sync interval.
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     cmd2.ID,
+		"status": "deferred",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": resID, "status": "deferred", "message": "Waiting for user sign-in."},
+			},
+		},
+	})
+	srv.fleet.syncMu.Lock()
+	delete(srv.fleet.synced, "PEERAAA1")
+	srv.fleet.syncMu.Unlock()
+	srv.fleetHeartbeat("PEERAAA1")
+	cmds = commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(cmds) != 1 || cmds[0].ID == cmd2.ID {
+		t.Fatalf("expected retry after explicit deferred status, got %+v", cmds)
+	}
+	cmd3 := cmds[0]
+
+	// Permanent failure stays suppressed for the same revision.
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     cmd3.ID,
+		"status": "error",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": resID, "status": "error", "message": "Access is denied."},
+			},
+		},
+	})
+	srv.fleet.syncMu.Lock()
+	delete(srv.fleet.synced, "PEERAAA1")
+	srv.fleet.syncMu.Unlock()
+	srv.fleetHeartbeat("PEERAAA1")
+	if cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand); len(cmds) != 0 {
+		t.Fatalf("permanent failure should stay suppressed, got %+v", cmds)
+	}
+}

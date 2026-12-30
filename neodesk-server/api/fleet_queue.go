@@ -831,11 +831,61 @@ func (s *Server) fleetHeartbeat(deviceID string) {
 	s.syncFleetResources("fleet-sync", deviceID, resources, &fleetGroups{s: s})
 }
 
+type fleetResourceOutcome struct {
+	ID      int64  `json:"id"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
+}
+
+// fleetResourcesDeferred reports whether a fleet.resources answer failed
+// only because applying or removing a user-scoped resource could not run
+// in the current session yet (for example while nobody is signed in).
+func fleetResourcesDeferred(status string, itemsRaw, removedRaw json.RawMessage) bool {
+	if status == "ok" {
+		return false
+	}
+	if status == "deferred" {
+		return true
+	}
+	if status != "error" {
+		return false
+	}
+	var all []fleetResourceOutcome
+	for _, raw := range []json.RawMessage{itemsRaw, removedRaw} {
+		if len(raw) == 0 {
+			continue
+		}
+		var list []fleetResourceOutcome
+		if json.Unmarshal(raw, &list) != nil {
+			return false
+		}
+		all = append(all, list...)
+	}
+	deferred := false
+	for _, entry := range all {
+		switch entry.Status {
+		case "ok", "unsupported":
+			continue
+		case "deferred":
+			deferred = true
+		case "error":
+			if !strings.Contains(strings.ToLower(entry.Message), "nobody is signed in") {
+				return false
+			}
+			deferred = true
+		default:
+			return false
+		}
+	}
+	return deferred
+}
+
 // fleetResourcesAnswer stores a device's answer to fleet.resources.
 func (s *Server) fleetResourcesAnswer(deviceID string, commandID int64, status string, raw json.RawMessage) {
 	var result struct {
 		Revision string          `json:"revision"`
 		Items    json.RawMessage `json:"items"`
+		Removed  json.RawMessage `json:"removed"`
 	}
 	_ = json.Unmarshal(raw, &result)
 	fleet := s.db.Fleet()
@@ -846,6 +896,12 @@ func (s *Server) fleetResourcesAnswer(deviceID string, commandID int64, status s
 	items := "[]"
 	if len(result.Items) > 0 && json.Valid(result.Items) && strings.HasPrefix(strings.TrimSpace(string(result.Items)), "[") {
 		items = string(result.Items)
+	}
+	if fleetResourcesDeferred(status, result.Items, result.Removed) {
+		if err := fleet.SaveFleetResourcesDeferred(deviceID, commandID, items); err != nil {
+			log.Printf("[fleet] resources answer of %s: %v", deviceID, err)
+		}
+		return
 	}
 	if err := fleet.SaveFleetResourcesResult(deviceID, commandID, status == "ok", state.Sent, items); err != nil {
 		log.Printf("[fleet] resources answer of %s: %v", deviceID, err)
