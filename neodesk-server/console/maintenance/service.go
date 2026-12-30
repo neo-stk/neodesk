@@ -123,10 +123,14 @@ func (s *Service) ZoneOf(ctx context.Context, w *Window) *time.Location {
 }
 
 // Devices are the devices of a window's scope now; all is true for a
-// window of the whole server.
+// window of the whole server. Fleet-task windows already store resolved
+// device IDs in Scope, so they do not re-resolve through the 500-token API.
 func (s *Service) Devices(ctx context.Context, w *Window) (all bool, devices []string, err error) {
 	if w.WholeServer() {
 		return true, nil, nil
+	}
+	if w.Source == SourceFleetTask {
+		return false, SplitScope(w.Scope), nil
 	}
 	if s.o.Resolve == nil {
 		return false, nil, fmt.Errorf("no device resolver")
