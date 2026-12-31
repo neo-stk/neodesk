@@ -92,7 +92,7 @@ func (d *Deps) SignedAnswerTo(kind string, deviceOf func(r *http.Request) string
 // it from the other reads.
 func sealsRuleReadsKind(kind string) bool {
 	switch kind {
-	case "resource-policy", "device-policy", "recording-rule", "dlp-policies":
+	case "resource-policy", "device-policy", "recording-rule":
 		return true
 	}
 	return false
