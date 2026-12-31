@@ -226,6 +226,7 @@
 		<div class="page-head">
 			<h1>{t('nav.attestation')}</h1>
 			<p class="page-description">{t('attestation.page_description')}</p>
+			<p class="page-description">{t('attestation.proof_limits')}</p>
 		</div>
 
 		<section class="section" aria-labelledby="att-list-title">

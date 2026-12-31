@@ -721,6 +721,7 @@
         "mark_verified": "Mark as verified",
         "page_description": "Shows whether each device proved its identity with a security chip (TPM or Secure Enclave), so you can spot a device ID that turns up on different hardware.",
         "pending": "Pending",
+        "proof_limits": "This proves a device's key still lives in a security chip on the same computer. It does not prove the computer is otherwise untampered, or that the chip was there when the device was first seen. A virtual machine that is copied together with its virtual chip looks the same.",
         "recheck_failed": "Could not ask the device.",
         "recheck_success": "Asked the device to prove its chip again",
         "revoke": "Revoke…",
