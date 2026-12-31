@@ -21,6 +21,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // testTimesFile is where the measured test times live, from the root.
@@ -372,10 +374,7 @@ func joinParts(parts []shardPart) []shardPart {
 		if !q.rest {
 			q.others = p.others
 		}
-		mine := map[string]bool{}
-		for _, n := range append(append([]string{}, q.names...), p.names...) {
-			mine[n] = true
-		}
+		mine := sets.Of(append(append([]string{}, q.names...), p.names...)...)
 		var others []string
 		for _, n := range q.others {
 			if !mine[n] {

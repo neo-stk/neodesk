@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // v4Min is the oldest Wazuh NeoDesk supports: from 4.8 on the
@@ -1351,10 +1352,7 @@ func (c *v4) UpgradeAgents(ctx context.Context, ids []string, version Version) (
 	if len(d.Affected) > 0 && json.Unmarshal(d.Affected, &items) != nil {
 		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Status: http.StatusOK, Message: "the upgrade tasks can't be read"}
 	}
-	asked := map[string]bool{}
-	for _, id := range ids {
-		asked[id] = true
-	}
+	asked := sets.Of(ids...)
 	out := []UpgradeTask{}
 	for _, it := range items {
 		if asked[it.Agent] {
@@ -2054,10 +2052,7 @@ func dropObject(list []OwnedObject, name string) []OwnedObject {
 
 // diffIDs is what to link and what to unlink so have becomes want.
 func diffIDs(have, want []int) (link, unlink []int) {
-	h := map[int]bool{}
-	for _, v := range have {
-		h[v] = true
-	}
+	h := sets.Of(have...)
 	w := map[int]bool{}
 	for _, v := range want {
 		w[v] = true

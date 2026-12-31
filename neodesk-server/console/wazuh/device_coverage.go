@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // DeviceCoverage counts devices by their Wazuh agent, over the
@@ -65,8 +66,8 @@ func (s *Service) DeviceCoverageOf(ctx context.Context, devices []string, limite
 }
 
 func (s *Service) countDeviceCoverage(ctx context.Context, devices []string, limited bool, connections []string) (*DeviceCoverage, error) {
-	counts := set(devices)
-	reads := set(connections)
+	counts := sets.Of(devices...)
+	reads := sets.Of(connections...)
 	conns, err := listConnections(ctx, s.o.DB)
 	if err != nil {
 		return nil, err
@@ -120,14 +121,6 @@ func (s *Service) countDeviceCoverage(ctx context.Context, devices []string, lim
 	return out, nil
 }
 
-func set(ids []string) map[string]bool {
-	out := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
-	}
-	return out
-}
-
 // DeviceWithoutAgent is a device a connection sees and no agent of it is
 // linked to.
 type DeviceWithoutAgent struct {
@@ -169,7 +162,7 @@ func (s *Service) DevicesWithoutAgent(ctx context.Context, connID, search string
 	}
 	out.Limit = min(out.Limit, MaxAgentList)
 	query := `SELECT p.id, ` + name + ` AS name FROM peers p WHERE ` + where + ` ORDER BY LOWER(` + name + `), p.id`
-	allowed := set(devices)
+	allowed := sets.Of(devices...)
 	if !limited {
 		if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM peers p WHERE `+where, args...).Scan(&out.Total); err != nil {
 			return nil, err

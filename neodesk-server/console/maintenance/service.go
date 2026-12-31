@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -217,10 +218,7 @@ func (s *Service) refresh(ctx context.Context, now time.Time) []*activeWindow {
 			s.logError("Devices of maintenance window "+w.Name+" not read:", err)
 			continue
 		}
-		set := make(map[string]bool, len(devices))
-		for _, d := range devices {
-			set[d] = true
-		}
+		set := sets.Of(devices...)
 		active = append(active, &activeWindow{w: w, zone: zone, all: all, devices: set})
 	}
 	s.active, s.loadedAt = active, now

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
@@ -327,7 +328,7 @@ func (s *Service) createBackup(ctx context.Context, paths BinaryPaths, minRollba
 	if err := copyVerified(paths.Binary, target, ""); err != nil {
 		return "", 0, fmt.Errorf("back up the running binary: %w", err)
 	}
-	sum, err := fileSHA256(target)
+	sum, _, err := files.SHA256(target)
 	if err != nil {
 		return "", 0, fmt.Errorf("back up the running binary: %w", err)
 	}

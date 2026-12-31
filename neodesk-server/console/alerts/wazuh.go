@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
@@ -539,10 +540,7 @@ func (e *Engine) resolveScope(ctx context.Context, scope string) (map[string]boo
 		e.log.Error("Devices of a Wazuh alert rule not resolved: " + err.Error())
 		return map[string]bool{}, nil
 	}
-	out := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
-	}
+	out := sets.Of(ids...)
 	return out, nil
 }
 

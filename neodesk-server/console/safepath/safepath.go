@@ -24,6 +24,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The errors of this package. Their texts are the messages the old
@@ -40,8 +42,8 @@ var (
 	ErrInvalidRelative      = errors.New("Invalid relative path")
 )
 
-// resolve is path.resolve(p): the absolute, cleaned path.
-func resolve(p string) string {
+// Absolute is path.resolve(p): the absolute, cleaned path.
+func Absolute(p string) string {
 	abs, err := filepath.Abs(p)
 	if err != nil {
 		return filepath.Clean(p)
@@ -49,22 +51,15 @@ func resolve(p string) string {
 	return abs
 }
 
-// exists is fs.existsSync(p): false for a missing path, for a link that
-// points nowhere and for a path that cannot be looked at.
-func exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
-}
-
 // comparable returns the path with every symbolic link resolved, as far
 // as the path exists: the real path of its longest existing part with the
 // rest appended. Where the links cannot be resolved the path stays as
 // written.
 func comparable(value string) string {
-	normalized := resolve(value)
+	normalized := Absolute(value)
 	var missing []string
 	existing := normalized
-	for !exists(existing) {
+	for !files.Exists(existing) {
 		if isLink(existing) {
 			// A link whose target is missing: the path is where a file
 			// written through it would end up
@@ -81,7 +76,7 @@ func comparable(value string) string {
 		missing = append([]string{filepath.Base(existing)}, missing...)
 		existing = parent
 	}
-	if existing != "" && exists(existing) {
+	if existing != "" && files.Exists(existing) {
 		if real, err := filepath.EvalSymlinks(existing); err == nil {
 			normalized = filepath.Join(append([]string{real}, missing...)...)
 		}
@@ -162,7 +157,7 @@ func ResolveChild(root, name string) (string, error) {
 	if name == "" || strings.ContainsAny(name, "\x00/\\") || name == "." || name == ".." {
 		return "", ErrInvalidSegment
 	}
-	root = resolve(root)
+	root = Absolute(root)
 	target := filepath.Join(root, name)
 	if !IsInsideRoot(target, root) {
 		return "", ErrOutside
@@ -181,12 +176,12 @@ func ResolveWithinRoot(path, root string) (string, error) {
 	if strings.ContainsRune(path, 0) {
 		return "", ErrInvalidPath
 	}
-	root = resolve(root)
-	abs := resolve(path)
+	root = Absolute(root)
+	abs := Absolute(path)
 	if !IsInsideRoot(abs, root) {
 		return "", ErrOutside
 	}
-	if !exists(abs) {
+	if !files.Exists(abs) {
 		return abs, nil
 	}
 	real, err := filepath.EvalSymlinks(abs)
@@ -208,10 +203,10 @@ func ResolveWithinAnyRoot(path string, roots []string) (string, error) {
 	if strings.ContainsRune(path, 0) {
 		return "", ErrInvalidPath
 	}
-	abs := resolve(path)
+	abs := Absolute(path)
 	inside := func(p string) bool {
 		for _, root := range roots {
-			if IsInsideRoot(p, resolve(root)) {
+			if IsInsideRoot(p, Absolute(root)) {
 				return true
 			}
 		}
@@ -220,7 +215,7 @@ func ResolveWithinAnyRoot(path string, roots []string) (string, error) {
 	if !inside(abs) {
 		return "", ErrOutsideRoots
 	}
-	if !exists(abs) {
+	if !files.Exists(abs) {
 		return abs, nil
 	}
 	real, err := filepath.EvalSymlinks(abs)
@@ -248,7 +243,7 @@ func ResolveUnderRoot(root, relative string) (string, error) {
 	if strings.HasPrefix(normalized, "/") || filepath.IsAbs(normalized) {
 		return "", ErrInvalidRelative
 	}
-	current := resolve(root)
+	current := Absolute(root)
 	for _, segment := range strings.Split(normalized, "/") {
 		if segment == "" {
 			continue

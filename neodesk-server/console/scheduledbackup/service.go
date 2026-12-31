@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -598,18 +599,18 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	// the temporary file holds what the archive holds: it goes on every
 	// failure
 	if err := os.WriteFile(tempPath, archive, 0o600); err != nil {
-		removeFile(tempPath)
+		files.Remove(tempPath)
 		return nil, backup.NodeFSError(err, "open", tempPath)
 	}
 	if err := os.Rename(tempPath, finalPath); err != nil {
-		removeFile(tempPath)
+		files.Remove(tempPath)
 		return nil, backup.NodeFSError(err, "rename", tempPath)
 	}
 	kept := false
 	defer func() {
 		if !kept {
-			removeFile(finalPath)
-			removeFile(finalPath + ".sha256")
+			files.Remove(finalPath)
+			files.Remove(finalPath + ".sha256")
 		}
 	}()
 	persisted, err := os.ReadFile(finalPath)
@@ -722,21 +723,8 @@ func removeStaleTemporaryFiles(dir string, before time.Time) {
 		if err != nil || !info.Mode().IsRegular() || !info.ModTime().Before(before) {
 			continue
 		}
-		removeFile(filepath.Join(dir, e.Name()))
+		files.Remove(filepath.Join(dir, e.Name()))
 	}
-}
-
-// removeFile is fs.rmSync(path, {force: true}): a missing file is fine, a
-// folder is an error.
-func removeFile(path string) bool {
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return true
-	}
-	if err != nil || info.IsDir() {
-		return false
-	}
-	return os.Remove(path) == nil
 }
 
 // Skip says why RunIfDue did not run.

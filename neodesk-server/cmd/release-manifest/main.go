@@ -33,10 +33,8 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -51,6 +49,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 var reBinary = regexp.MustCompile(`^neodesk-server-([a-z0-9]+)-([a-z0-9]+)(\.exe)?$`)
@@ -118,7 +117,7 @@ func run(args []string, getenv func(string) string, out io.Writer) error {
 		if m == nil || !e.Type().IsRegular() {
 			continue
 		}
-		sum, size, err := hashFile(filepath.Join(*dir, e.Name()))
+		sum, size, err := files.SHA256(filepath.Join(*dir, e.Name()))
 		if err != nil {
 			return err
 		}
@@ -213,15 +212,15 @@ func releaseFiles(dir string) ([]string, error) {
 // (releaseFiles), and SHA256SUMS.sig, the signature of the list with key,
 // unless key is nil.
 func writeFileList(dir string, names []string, key ed25519.PrivateKey) error {
-	files, err := releaseFiles(dir)
+	released, err := releaseFiles(dir)
 	if err != nil {
 		return err
 	}
-	names = append(append([]string{}, names...), files...)
+	names = append(append([]string{}, names...), released...)
 	sort.Strings(names)
 	var sums strings.Builder
 	for _, name := range names {
-		sum, _, err := hashFile(filepath.Join(dir, name))
+		sum, _, err := files.SHA256(filepath.Join(dir, name))
 		if err != nil {
 			return err
 		}
@@ -250,16 +249,16 @@ func checkFileList(dir string, keys updater.Keys) error {
 	if err != nil {
 		return err
 	}
-	files, err := releaseFiles(dir)
+	released, err := releaseFiles(dir)
 	if err != nil {
 		return err
 	}
-	for _, name := range files {
+	for _, name := range released {
 		want := updater.SumOf(sums, name)
 		if want == "" {
 			return fmt.Errorf("SHA256SUMS does not list %s", name)
 		}
-		if got, _, err := hashFile(filepath.Join(dir, name)); err != nil || got != want {
+		if got, _, err := files.SHA256(filepath.Join(dir, name)); err != nil || got != want {
 			return fmt.Errorf("%s does not match SHA256SUMS", name)
 		}
 	}
@@ -303,20 +302,6 @@ func privateKey(text string) (ed25519.PrivateKey, error) {
 	return nil, fmt.Errorf("NEODESK_RELEASE_SIGNING_KEY has %d bytes, expected 32 or 64", len(raw))
 }
 
-func hashFile(path string) (string, int64, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", 0, err
-	}
-	defer f.Close()
-	h := sha256.New()
-	n, err := io.Copy(h, f)
-	if err != nil {
-		return "", 0, err
-	}
-	return hex.EncodeToString(h.Sum(nil)), n, nil
-}
-
 // checkRelease checks a release folder as the updater would.
 func checkRelease(dir, owner, repo, branch, keys string, out io.Writer) error {
 	text, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
@@ -328,7 +313,7 @@ func checkRelease(dir, owner, repo, branch, keys string, out io.Writer) error {
 		return err
 	}
 	for _, f := range m.Files {
-		sum, size, err := hashFile(filepath.Join(dir, f.Path))
+		sum, size, err := files.SHA256(filepath.Join(dir, f.Path))
 		if err != nil {
 			return err
 		}

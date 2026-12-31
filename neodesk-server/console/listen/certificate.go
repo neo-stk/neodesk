@@ -7,6 +7,8 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // Files are the certificate files as read from disk, not yet parsed.
@@ -32,11 +34,11 @@ func ReadFiles(certPath, keyPath, caPath string, logf func(format string, args .
 	if certPath == "" || keyPath == "" {
 		return nil, false
 	}
-	if !exists(certPath) {
+	if !files.Exists(certPath) {
 		logf("SSL certificate not found: %s", certPath)
 		return nil, false
 	}
-	if !exists(keyPath) {
+	if !files.Exists(keyPath) {
 		logf("SSL private key not found: %s", keyPath)
 		return nil, false
 	}
@@ -50,18 +52,13 @@ func ReadFiles(certPath, keyPath, caPath string, logf func(format string, args .
 		logf("Failed to load SSL certificates: %v", err)
 		return nil, false
 	}
-	if caPath != "" && exists(caPath) {
+	if caPath != "" && files.Exists(caPath) {
 		if f.CA, err = os.ReadFile(caPath); err != nil {
 			logf("Failed to load SSL certificates: %v", err)
 			return nil, false
 		}
 	}
 	return f, true
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }
 
 // Certificate parses the files into the certificate the TLS listeners

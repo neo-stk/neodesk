@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // A save of the appearance cleans what it stores (SaveBranding): colours
@@ -318,7 +320,7 @@ func checkSlides(value any, refuse func(field, reason string, params ...string),
 }
 
 // cssColorNames are the colour keywords of CSS.
-var cssColorNames = setOf(
+var cssColorNames = sets.Of(
 	"transparent", "currentcolor",
 	"aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond",
 	"blue", "blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue",

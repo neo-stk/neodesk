@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The client builder: a pinned snapshot of the neodesk-client source
@@ -203,7 +204,7 @@ func (s *Service) prepareClientSigningPublicKey() (SigningKey, error) {
 		return key, err
 	}
 	target := filepath.Join(s.SourceDir(), "res", "neodesk", "custom-client-signing.pub")
-	if !exists(s.SourceDir()) || !exists(filepath.Dir(target)) {
+	if !files.Exists(s.SourceDir()) || !files.Exists(filepath.Dir(target)) {
 		return key, codeError("neodesk_client_source_missing_for_signing_key")
 	}
 	info, err := os.Lstat(target)
@@ -405,7 +406,7 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		return SyncResult{}, err
 	}
 	installed := prop(state, "installed_commit")
-	if !force && installed == remote.SHA && exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
+	if !force && installed == remote.SHA && files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
 		if prop(state, "status") != "ready" || prop(state, "phase") != "ready" {
 			if _, err := s.writeBuilderState(goapi.NewObject("status", "ready", "phase", "ready", "error", nil)); err != nil {
 				return SyncResult{}, err
@@ -459,18 +460,18 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		if submodules.Code != 0 {
 			return SyncResult{}, codeError("neodesk_client_submodule_failed:" + submodules.Stderr)
 		}
-		if !exists(filepath.Join(staged, "Cargo.toml")) || !exists(filepath.Join(staged, "libs", "hbb_common", "Cargo.toml")) {
+		if !files.Exists(filepath.Join(staged, "Cargo.toml")) || !files.Exists(filepath.Join(staged, "libs", "hbb_common", "Cargo.toml")) {
 			return SyncResult{}, codeError("neodesk_client_source_invalid")
 		}
 		previous := filepath.Join(s.builderRoot(), ".source.previous")
 		_ = os.RemoveAll(previous)
-		if exists(s.SourceDir()) {
+		if files.Exists(s.SourceDir()) {
 			if err := os.Rename(s.SourceDir(), previous); err != nil {
 				return SyncResult{}, nodeFSError(err, "rename", s.SourceDir())
 			}
 		}
 		if err := os.Rename(staged, s.SourceDir()); err != nil {
-			if exists(previous) && !exists(s.SourceDir()) {
+			if files.Exists(previous) && !files.Exists(s.SourceDir()) {
 				_ = os.Rename(previous, s.SourceDir())
 			}
 			return SyncResult{}, nodeFSError(err, "rename", staged)
@@ -692,7 +693,7 @@ func (s *Service) BuilderReadyErr() (bool, error) {
 		return false, err
 	}
 	return truthy(prop(state, "terms_accepted")) && truthy(prop(state, "installed_commit")) && prop(state, "status") == "ready" &&
-		exists(filepath.Join(s.SourceDir(), "Cargo.toml")) && s.signingSeedPresent(), nil
+		files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) && s.signingSeedPresent(), nil
 }
 
 // AcceptBuilderTerms records that the operator accepted the client's
@@ -1192,7 +1193,7 @@ func (s *Service) BuilderStatus(ctx context.Context) (*goapi.Object, error) {
 	} else {
 		remoteSHA = remote.SHA
 	}
-	cargo := exists(filepath.Join(s.SourceDir(), "Cargo.toml"))
+	cargo := files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml"))
 	out := spread(goapi.NewObject(), state)
 	out.Set("mode", "embedded")
 	out.Set("source_dir", s.SourceDir())

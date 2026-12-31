@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // The queries of the backup helpers of the old adapter (dbAdapter.js,
@@ -216,10 +217,7 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 		if err != nil {
 			return err
 		}
-		cols := map[string]bool{}
-		for _, n := range names {
-			cols[n] = true
-		}
+		cols := sets.Of(names...)
 		if err := job.noteAccess(ctx, tx); err != nil {
 			return err
 		}

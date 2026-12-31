@@ -14,6 +14,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // Service keeps the definitions and the values.
@@ -722,10 +723,7 @@ func (s *Service) readValues(ctx context.Context, columns string, fields []*Fiel
 		return run(base, fieldIDs, nil)
 	}
 	if len(deviceIDs) > readAll {
-		want := make(map[string]bool, len(deviceIDs))
-		for _, d := range deviceIDs {
-			want[d] = true
-		}
+		want := sets.Of(deviceIDs...)
 		return run(base, fieldIDs, want)
 	}
 	for start := 0; start < len(deviceIDs); start += inBatch {

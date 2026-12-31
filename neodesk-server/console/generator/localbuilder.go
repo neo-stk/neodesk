@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
@@ -92,7 +93,7 @@ func (b *localBuilder) toolPath(name, configured string) string {
 	}
 	add := func(root string, fixed bool) {
 		for _, exe := range b.executableNames(name) {
-			if tool := filepath.Join(root, exe); root != "" && (!fixed || exists(tool) && usable(tool, "NEODESK_CLIENT_TOOLCHAIN_ROOT")) {
+			if tool := filepath.Join(root, exe); root != "" && (!fixed || files.Exists(tool) && usable(tool, "NEODESK_CLIENT_TOOLCHAIN_ROOT")) {
 				candidates = append(candidates, tool)
 			}
 		}
@@ -114,7 +115,7 @@ func (b *localBuilder) toolPath(name, configured string) string {
 		add(p, false)
 	}
 	for i, c := range candidates {
-		if exists(c) {
+		if files.Exists(c) {
 			if i >= named && b.windows {
 				warn(c, "PATH")
 			}
@@ -144,7 +145,7 @@ func (b *localBuilder) resolveVcpkgRoot() string {
 	if b.windows {
 		conventional = `C:\vcpkg`
 	}
-	if tool := filepath.Join(conventional, b.vcpkgName()); exists(tool) && usable(tool, "VCPKG_ROOT") {
+	if tool := filepath.Join(conventional, b.vcpkgName()); files.Exists(tool) && usable(tool, "VCPKG_ROOT") {
 		return conventional
 	}
 	return ""
@@ -157,7 +158,7 @@ func (b *localBuilder) llvmBin() string {
 		return filepath.Join(root, "bin")
 	}
 	bin := filepath.Join(llvmFolder, "bin")
-	if library := filepath.Join(bin, "libclang.dll"); !exists(library) || !usable(library, "NEODESK_CLIENT_LLVM_ROOT") {
+	if library := filepath.Join(bin, "libclang.dll"); !files.Exists(library) || !usable(library, "NEODESK_CLIENT_LLVM_ROOT") {
 		return ""
 	}
 	return bin
@@ -198,7 +199,7 @@ func (b *localBuilder) buildEnvironment() (map[string]string, error) {
 	if vcpkgRoot == "" {
 		return nil, codeError("local_builder_toolchain_missing:VCPKG_ROOT")
 	}
-	if !exists(filepath.Join(vcpkgRoot, b.vcpkgName())) {
+	if !files.Exists(filepath.Join(vcpkgRoot, b.vcpkgName())) {
 		return nil, codeError("local_builder_toolchain_invalid:VCPKG_ROOT")
 	}
 	binDir, flutterDir := filepath.Dir(cargo), filepath.Dir(flutter)
@@ -212,14 +213,14 @@ func (b *localBuilder) buildEnvironment() (map[string]string, error) {
 	defaultLibclang := ""
 	if b.windows {
 		defaultLibclang = b.llvmBin()
-	} else if exists("/usr/lib/llvm-18/lib") {
+	} else if files.Exists("/usr/lib/llvm-18/lib") {
 		defaultLibclang = "/usr/lib/llvm-18/lib"
 	}
 	ready := func(p string) bool {
 		if b.windows && p != "" {
-			return exists(filepath.Join(p, "libclang.dll"))
+			return files.Exists(filepath.Join(p, "libclang.dll"))
 		}
-		return p != "" && exists(p)
+		return p != "" && files.Exists(p)
 	}
 	libclang := ""
 	if b.windows {
@@ -261,7 +262,7 @@ func (b *localBuilder) buildEnvironment() (map[string]string, error) {
 			add(filepath.Dir(libclang))
 		}
 	}
-	if exists(dartDir) {
+	if files.Exists(dartDir) {
 		add(dartDir)
 	}
 	add(pubBin)
@@ -330,13 +331,13 @@ func (b *localBuilder) toolchainStatus() *goapi.Object {
 	if b.toolPath(b.pythonName(), b.get("NEODESK_CLIENT_PYTHON")) == "" {
 		missing = append(missing, "python")
 	}
-	if root := b.resolveVcpkgRoot(); root == "" || !exists(filepath.Join(root, b.vcpkgName())) {
+	if root := b.resolveVcpkgRoot(); root == "" || !files.Exists(filepath.Join(root, b.vcpkgName())) {
 		missing = append(missing, "VCPKG_ROOT")
 	}
 	if b.windows {
 		vsDevCmd := b.get("NEODESK_CLIENT_VSDEVCMD")
 		msvc := b.toolPath("cl", b.get("NEODESK_CLIENT_CL")) != "" || b.get("VCINSTALLDIR") != "" || b.get("VSINSTALLDIR") != "" ||
-			(vsDevCmd != "" && exists(vsDevCmd))
+			(vsDevCmd != "" && files.Exists(vsDevCmd))
 		if !msvc {
 			missing = append(missing, "msvc")
 		}
@@ -354,7 +355,7 @@ func (b *localBuilder) toolchainStatus() *goapi.Object {
 		}
 		sdk := false
 		for _, r := range sdkRoots {
-			if exists(filepath.Join(r, "Include")) {
+			if files.Exists(filepath.Join(r, "Include")) {
 				sdk = true
 				break
 			}
@@ -378,7 +379,7 @@ func (b *localBuilder) toolchainStatus() *goapi.Object {
 		}
 		llvm := false
 		for _, bin := range bins {
-			if exists(filepath.Join(bin, "clang.exe")) && exists(filepath.Join(bin, "libclang.dll")) {
+			if files.Exists(filepath.Join(bin, "clang.exe")) && files.Exists(filepath.Join(bin, "libclang.dll")) {
 				llvm = true
 				break
 			}

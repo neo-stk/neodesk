@@ -152,11 +152,6 @@ func failureNonCritical(entry any) bool {
 	return nonCriticalFailures[file]
 }
 
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
-}
-
 // resultForDisplay is resolveLastUpdateResultForDisplay: the stored
 // result when it still has something to show, else nil (and a result
 // that has nothing to show any more is removed).

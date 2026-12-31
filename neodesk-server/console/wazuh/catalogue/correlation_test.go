@@ -65,7 +65,7 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 		}
 		// Every counting rule is scoped to one NeoDesk server; an endpoint
 		// rule to one Wazuh agent, which Wazuh does by itself
-		if (c.Frequency > 0 || c.After != NoParent) && !c.Endpoint && !contains(c.Same, instance) {
+		if (c.Frequency > 0 || c.After != NoParent) && !c.Endpoint && !slices.Contains(c.Same, instance) {
 			t.Errorf("%s: counts without same_field %s", what, instance)
 		}
 		for _, m := range c.MITRE {
@@ -79,13 +79,13 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 		for name, tags := range map[string][]string{"pci_dss": c.Compliance.PCIDSS, "gdpr": c.Compliance.GDPR,
 			"hipaa": c.Compliance.HIPAA, "nist_800_53": c.Compliance.NIST80053, "tsc": c.Compliance.TSC} {
 			for _, tag := range tags {
-				if !contains(knownTags[name], tag) {
+				if !slices.Contains(knownTags[name], tag) {
 					t.Errorf("%s: %s tag %q is not known", what, name, tag)
 				}
 			}
 		}
 		if len(c.Groups) < 3 || c.Groups[0] != "neodesk" || c.Groups[1] != "neodesk_"+string(c.Category) ||
-			!contains(c.Groups, "neodesk_correlation") {
+			!slices.Contains(c.Groups, "neodesk_correlation") {
 			t.Errorf("%s: groups %v", what, c.Groups)
 		}
 		if len(c.On) == 0 && len(c.Stock) == 0 || len(c.On) > 0 && len(c.Stock) > 0 {
@@ -125,7 +125,7 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 			// the group is on rows with a rule and on no rule that counts
 			carried := 0
 			for _, r := range Rows() {
-				if contains(r.Groups, c.FollowsGroup) && r.Parent != NoParent {
+				if slices.Contains(r.Groups, c.FollowsGroup) && r.Parent != NoParent {
 					carried++
 				}
 			}
@@ -154,7 +154,7 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 			}
 		}
 		for _, l := range c.Lists {
-			decoded := c.Endpoint && contains(DecodedFields, l.Field)
+			decoded := c.Endpoint && slices.Contains(DecodedFields, l.Field)
 			if !listed[l.List] || (l.Lookup != MatchKey && l.Lookup != NotMatchKey) || (!fields[l.Field] && l.Field != "integration" && !decoded) {
 				t.Errorf("%s: list check %+v", what, l)
 			}
@@ -233,7 +233,7 @@ func TestCountGroupsAreOnTheCountedRows(t *testing.T) {
 			if r.Parent == NoParent {
 				continue // no rule yet; the group is ready for it
 			}
-			has := contains(r.Groups, c.CountGroup)
+			has := slices.Contains(r.Groups, c.CountGroup)
 			switch {
 			case has && !want[r.Offset]:
 				extra = append(extra, r.Key)
@@ -332,7 +332,7 @@ func TestSequences(t *testing.T) {
 			}
 			raises := false
 			for _, st := range s.Steps {
-				raises = raises || st.Offset == c.Offset || contains(clockStrings(st, c.Offset), "x")
+				raises = raises || st.Offset == c.Offset || slices.Contains(clockStrings(st, c.Offset), "x")
 			}
 			if raises != s.Fires {
 				t.Errorf("%s: fires %v, but a step raising the rule: %v", what, s.Fires, raises)

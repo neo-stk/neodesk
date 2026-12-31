@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 )
 
 func testService(t *testing.T, env map[string]string) (*Service, string) {
@@ -612,7 +613,7 @@ func TestTheHostsProgramFilesAreNotWritten(t *testing.T) {
 	if content, err := s.ReadFile("docker-compose"); err != nil || string(content.Content) != text {
 		t.Errorf("read: %+v %v", content, err)
 	}
-	backup := resolve(path) + ".bak.2026-12-01T00-00-00-000Z"
+	backup := safepath.Absolute(path) + ".bak.2026-12-01T00-00-00-000Z"
 	if err := os.WriteFile(backup, []byte("services: {old: {}}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

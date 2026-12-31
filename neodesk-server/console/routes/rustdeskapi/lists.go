@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // ---- Users ----
@@ -469,10 +470,7 @@ func (h *handlers) peerRows(ctx context.Context, user *tokenUser, p filterParams
 		}
 		switch {
 		case group != nil && devicegroups.GroupAllowedForUser(group, accessUser):
-			members := map[string]bool{}
-			for _, id := range h.d.DeviceGroups.GroupPeerIDList(ctx, group, devices) {
-				members[id] = true
-			}
+			members := sets.Of(h.d.DeviceGroups.GroupPeerIDList(ctx, group, devices)...)
 			keep(func(d *goapi.Object) bool { return members[deviceID(d)] })
 		case group == nil && normalized != "":
 			keep(func(d *goapi.Object) bool { return deviceHasAllTags(d, []string{normalized}) })

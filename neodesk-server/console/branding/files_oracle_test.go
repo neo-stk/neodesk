@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // testdata/files.json.gz recorded everything that touches files. The tests
@@ -331,7 +332,7 @@ func (r *filesReplay) fontSteps() {
 			if err == nil {
 				value = font
 			}
-			extra = " tmpLeft=" + strconv.FormatBool(exists(tmp))
+			extra = " tmpLeft=" + strconv.FormatBool(files.Exists(tmp))
 		case "write":
 			r.write(filepath.Join(r.fontsDir(), filepath.FromSlash(toString(property(step, "file")))), []byte(toString(property(step, "text"))))
 		case "link":

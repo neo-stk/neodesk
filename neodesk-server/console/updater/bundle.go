@@ -20,6 +20,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // An appliance bundle packs everything one version of the NeoDesk VM appliance
@@ -327,7 +329,7 @@ func WriteBundle(out io.Writer, dir string, m BundleManifestData, key ed25519.Pr
 	}
 	for _, n := range names {
 		full := filepath.Join(dir, filepath.FromSlash(n))
-		sum, size, err := bundleFileSum(full)
+		sum, size, err := files.SHA256(full)
 		if err != nil {
 			return err
 		}
@@ -376,18 +378,4 @@ func WriteBundle(out io.Writer, dir string, m BundleManifestData, key ed25519.Pr
 		}
 	}
 	return tw.Close()
-}
-
-func bundleFileSum(path string) (string, int64, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", 0, err
-	}
-	defer f.Close()
-	h := sha256.New()
-	n, err := io.Copy(h, f)
-	if err != nil {
-		return "", 0, err
-	}
-	return hex.EncodeToString(h.Sum(nil)), n, nil
 }

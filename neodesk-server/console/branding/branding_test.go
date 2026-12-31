@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1221,7 +1222,7 @@ func TestRemovePreviousLogo(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.RemovePreviousPicture(ctx, "logo_url", tc.newName)
-		if removed := !exists(path); removed != tc.removed {
+		if removed := !files.Exists(path); removed != tc.removed {
 			t.Errorf("logo_url %q, new logo %q: removed = %v, want %v", tc.logoURL, tc.newName, removed, tc.removed)
 		}
 	}
@@ -1253,7 +1254,7 @@ func TestRemovePreviousPictureKeepsWhatIsInUse(t *testing.T) {
 	}
 	s.RemovePreviousPicture(ctx, "icon_url", "logo-new.png")
 	for _, name := range []string{logo, inCSS, icon} {
-		if !exists(filepath.Join(s.opts.UploadsDir, name)) {
+		if !files.Exists(filepath.Join(s.opts.UploadsDir, name)) {
 			t.Errorf("%s is gone", name)
 		}
 	}

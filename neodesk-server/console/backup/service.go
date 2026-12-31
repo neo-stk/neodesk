@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The format names and versions an archive and a settings snapshot carry.
@@ -262,7 +263,7 @@ type Components struct {
 func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 	p := s.paths()
 	uploads := 0
-	if exists(p.uploadsDir) {
+	if files.Exists(p.uploadsDir) {
 		walkFiles(p.uploadsDir, "", func(string, string) { uploads++ }, func(string, error) {})
 	}
 	return FullStats{
@@ -270,15 +271,15 @@ func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 		Backend: "neodesk",
 		DBType:  s.dbType(),
 		Components: Components{
-			Env:           !s.o.Docker && exists(p.env),
-			SessionSecret: exists(p.sessionSecret),
-			ConsoleDB:     exists(p.consoleDB),
+			Env:           !s.o.Docker && files.Exists(p.env),
+			SessionSecret: files.Exists(p.sessionSecret),
+			ConsoleDB:     files.Exists(p.consoleDB),
 			Uploads:       uploads,
-			GoPrivKey:     exists(p.goPrivKey),
-			GoPubKey:      exists(p.goPubKey),
-			GoAPIKey:      exists(p.goAPIKey),
-			GoDB:          exists(p.goDB),
-			MeshAgentCert: exists(p.meshAgentCert),
+			GoPrivKey:     files.Exists(p.goPrivKey),
+			GoPubKey:      files.Exists(p.goPubKey),
+			GoAPIKey:      files.Exists(p.goAPIKey),
+			GoDB:          files.Exists(p.goDB),
+			MeshAgentCert: files.Exists(p.meshAgentCert),
 		},
 		Parts: s.parts(p),
 	}
@@ -324,15 +325,6 @@ func walkFiles(dir, rel string, visit func(rel, abs string), unread func(rel str
 // diskFolders are the folders the system itself keeps at the top of a disk,
 // closed to everyone else: a folder of the backup can be a disk of its own.
 var diskFolders = map[string]bool{"lost+found": true, "System Volume Information": true, "$RECYCLE.BIN": true}
-
-// exists says that there is something at path, as far as this server can see.
-func exists(path string) bool {
-	if path == "" {
-		return false
-	}
-	_, err := os.Stat(path)
-	return err == nil
-}
 
 // ---- Full backup ----
 
@@ -460,7 +452,7 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 		switch {
 		case e.folder:
 			addFolder(e.name, e.path)
-		case e.part != PartTLS || s.o.HTTPS && exists(e.path) || readableFile(e.path):
+		case e.part != PartTLS || s.o.HTTPS && files.Exists(e.path) || readableFile(e.path):
 			addFile(e.name, e.path)
 		}
 	}

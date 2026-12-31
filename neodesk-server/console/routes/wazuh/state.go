@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 func registerState(d *kit.Deps, h *handlers) {
@@ -148,10 +149,7 @@ func (h *handlers) mostVulnerable(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed := scope.Has
 	if limited {
-		set := make(map[string]bool, len(ids))
-		for _, id := range ids {
-			set[id] = true
-		}
+		set := sets.Of(ids...)
 		allowed = func(id string) bool { return set[id] }
 	}
 	devices, err := s.MostVulnerable(ctx, limit, allowed)
@@ -164,10 +162,7 @@ func (h *handlers) mostVulnerable(w http.ResponseWriter, r *http.Request) {
 	}
 	// A device's row through a connection the account doesn't read is
 	// left out; one of the server's isn't named
-	read := map[string]bool{}
-	for _, id := range connections {
-		read[id] = true
-	}
+	read := sets.Of(connections...)
 	kept := devices[:0]
 	for _, d := range devices {
 		if connections != nil && !read[d.ConnectionID] {

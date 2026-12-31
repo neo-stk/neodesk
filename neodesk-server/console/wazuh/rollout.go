@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // The rollout of a connection (plan part C2): which devices NeoDesk keeps
@@ -772,10 +773,7 @@ type DeviceRollouts struct {
 // count: the ones whose rows the account reads.
 func (s *Service) DeviceRolloutStates(ctx context.Context, ids []string, connections []string) (map[string]DeviceRollouts, error) {
 	out := map[string]DeviceRollouts{}
-	read := map[string]bool{}
-	for _, id := range connections {
-		read[id] = true
-	}
+	read := sets.Of(connections...)
 	err := inSets(ids, func(marks string, args []any) error {
 		rows, err := s.o.DB.Query(ctx, `SELECT d.device_id, d.state, d.connection_id FROM wazuh_rollout_devices d
 			JOIN wazuh_rollouts r ON r.connection_id = d.connection_id WHERE r.state <> ? AND d.device_id IN (`+marks+`)`,

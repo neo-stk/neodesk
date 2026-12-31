@@ -14,6 +14,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // ImportResult is what importAllTables did: the tables it replaced, the
@@ -223,10 +224,7 @@ func liveTables(ctx context.Context, db *store.DB) (map[string]bool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list tables: %w", err)
 	}
-	live := map[string]bool{}
-	for _, n := range names {
-		live[n] = true
-	}
+	live := sets.Of(names...)
 	return live, nil
 }
 
@@ -354,10 +352,7 @@ func keepHeldRecordings(ctx context.Context, db *store.DB, live map[string]bool,
 	if len(ids) == 0 {
 		return nil
 	}
-	held := map[string]bool{}
-	for _, id := range ids {
-		held[id] = true
-	}
+	held := sets.Of(ids...)
 	dumped := func(key string) func(row any) bool {
 		return func(row any) bool {
 			v, ok := prop(row, key).(string)

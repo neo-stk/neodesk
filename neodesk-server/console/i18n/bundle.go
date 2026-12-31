@@ -24,6 +24,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // RTL reports whether a language of the table is written right to left.
@@ -601,14 +603,8 @@ func (b *Bundle) Validate(code string) Report {
 	}
 	defaultKeys := allKeys(b.translations[b.DefaultLang], "")
 	langKeys := allKeys(texts, "")
-	inLang := make(map[string]bool, len(langKeys))
-	for _, k := range langKeys {
-		inLang[k] = true
-	}
-	inDefault := make(map[string]bool, len(defaultKeys))
-	for _, k := range defaultKeys {
-		inDefault[k] = true
-	}
+	inLang := sets.Of(langKeys...)
+	inDefault := sets.Of(defaultKeys...)
 	r := Report{Found: true, Missing: []string{}, Extra: []string{}}
 	for _, k := range defaultKeys {
 		if !inLang[k] {

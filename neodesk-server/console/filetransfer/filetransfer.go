@@ -42,6 +42,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
@@ -655,7 +656,7 @@ func (s *Service) cancelFrom(deviceID string, id any) bool {
 func (s *Service) cancel(id string, t *Transfer) {
 	t.Status = StatusCancelled
 	t.UpdatedAt = s.opts.Now().UnixMilli()
-	removeFile(t.TempPath)
+	files.Remove(t.TempPath)
 	s.opts.Logger.Info(fmt.Sprintf("[FileTransfer] Transfer %s cancelled", id))
 }
 
@@ -795,11 +796,11 @@ func (s *Service) Sweep() {
 		if (t.Status == StatusActive || t.Status == StatusPending) && now-t.UpdatedAt > TransferTimeout.Milliseconds() {
 			t.Status = StatusFailed
 			s.opts.Logger.Warn(fmt.Sprintf("[FileTransfer] Transfer %s timed out", id))
-			removeFile(t.TempPath)
+			files.Remove(t.TempPath)
 		}
 		finished := t.Status == StatusCompleted || t.Status == StatusFailed || t.Status == StatusCancelled
 		if finished && now-t.UpdatedAt > Retention.Milliseconds() {
-			removeFile(t.TempPath)
+			files.Remove(t.TempPath)
 			delete(s.transfers, id)
 			continue
 		}
@@ -837,15 +838,6 @@ func (s *Service) randomBytes(n int) []byte {
 		panic(fmt.Errorf("filetransfer: random source: %w", err))
 	}
 	return buf
-}
-
-// removeFile deletes a transfer's file when it is there. A file that
-// cannot be deleted stays, and so does a folder in its place.
-func removeFile(path string) {
-	if info, err := os.Lstat(path); err != nil || info.IsDir() {
-		return
-	}
-	_ = os.Remove(path)
 }
 
 // safeFileName is the last part of a path with every character outside

@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // A seed made up for these tests.
@@ -311,7 +312,7 @@ func TestSyncSource(t *testing.T) {
 	}}
 	s := New(Options{DataDir: t.TempDir(), HTTP: gh, Run: runner, Env: func() []string { return nil }})
 	result, err := s.SyncSource(context.Background(), nil, nil, false)
-	if err != nil || !result.Changed || result.Remote.SHA != commit || !exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
+	if err != nil || !result.Changed || result.Remote.SHA != commit || !files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
 		t.Fatalf("sync: %+v %v", result, err)
 	}
 	want := [][]string{
@@ -342,7 +343,7 @@ func TestSyncSource(t *testing.T) {
 		t.Fatalf("failed sync: %v", err)
 	}
 	state, _ = s.BuilderState()
-	if prop(state, "status") != "error" || !exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
+	if prop(state, "status") != "error" || !files.Exists(filepath.Join(s.SourceDir(), "Cargo.toml")) {
 		t.Fatalf("after a failed sync: %s", stringify(state))
 	}
 }

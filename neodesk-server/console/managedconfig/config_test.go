@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 type fixture struct {
@@ -171,10 +173,10 @@ func TestReadAndMask(t *testing.T) {
 // one comes out of Mask as "********" (RV15). A key added to the template
 // fails here until someone decides which list it belongs in.
 func TestEverySecretKeyOfTheAllowlistIsMasked(t *testing.T) {
-	secret := setOf("NEODESK_CUSTOM_CLIENT_SIGNING_SEED", "NEODESK_GITHUB_TOKEN", "DATABASE_URL",
+	secret := sets.Of("NEODESK_CUSTOM_CLIENT_SIGNING_SEED", "NEODESK_GITHUB_TOKEN", "DATABASE_URL",
 		"DEFAULT_ADMIN_PASSWORD", "ORG_PEER_VAULT_KEY", "PANEL_TRUST_SECRET", "REMOTE_TARGET_VAULT_KEY",
 		"SESSION_SECRET", "SMTP_PASS", "UPDATE_GITHUB_TOKEN", "METRICS_TOKEN")
-	shown := setOf("AGENT_ARTIFACT_DIR", "AGENT_BUILD_COOLDOWN_MS", "AGENT_BUILD_POLL_MS", "AGENT_BUILD_WORKER",
+	shown := sets.Of("AGENT_ARTIFACT_DIR", "AGENT_BUILD_COOLDOWN_MS", "AGENT_BUILD_POLL_MS", "AGENT_BUILD_WORKER",
 		"ALLOW_SHARED_NAT_INITIATOR", "API_ALLOW_FROM", "API_ENABLED", "API_HOST", "API_KEY_PATH", "API_PORT", "API_TOKEN_EXPIRY_DAYS",
 		"BACKEND_PANEL_GROUPING", "ND_REGISTER_ALLOW_OPEN", "ND_REGISTER_RATE_LIMIT_MAX", "NEODESK_API_URL",
 		"NEODESK_CLIENT_ALLOWED_REPOS", "NEODESK_CLIENT_BUILD_COMMAND", "NEODESK_CLIENT_BUILD_MIN_FREE_MB",

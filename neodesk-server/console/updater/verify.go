@@ -1,13 +1,11 @@
 package updater
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // VerifyFile checks a downloaded binary the way the updater checks the one
@@ -44,17 +42,11 @@ func VerifyFile(manifest, signature []byte, file, name string, keys Keys) (*Mani
 	if entry == nil {
 		return nil, fmt.Errorf("the manifest names no file %s", name)
 	}
-	f, err := os.Open(file)
+	sum, size, err := files.SHA256(file)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	h := sha256.New()
-	size, err := io.Copy(h, f)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", file, err)
-	}
-	if hex.EncodeToString(h.Sum(nil)) != entry.SHA256 || (entry.Size != 0 && size != entry.Size) {
+	if sum != entry.SHA256 || (entry.Size != 0 && size != entry.Size) {
 		return nil, fmt.Errorf("%s is not the %s the manifest names", file, name)
 	}
 	return m, nil

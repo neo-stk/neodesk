@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // The bug fixes of BUGS.md that change what this package answers where
@@ -915,8 +916,8 @@ func TestFontsAreStoredByTheirBytes(t *testing.T) {
 		if _, err := s.RegisterUploadedFont("Face", file, "in.ttf"); Message(err) != NotAFont {
 			t.Errorf("register %q: %v", content, err)
 		}
-		if left := tree(t, s.opts.FontsDir); len(left) != 0 || !exists(file) {
-			t.Errorf("register %q left %s in the fonts folder, its file is there: %v", content, Stringify(left), exists(file))
+		if left := tree(t, s.opts.FontsDir); len(left) != 0 || !files.Exists(file) {
+			t.Errorf("register %q left %s in the fonts folder, its file is there: %v", content, Stringify(left), files.Exists(file))
 		}
 	}
 }

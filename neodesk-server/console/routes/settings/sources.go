@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // GET /api/panel/settings/sources says, for each server setting the
@@ -251,10 +252,7 @@ func (g *general) consoleAllowFromSources(ctx context.Context, out map[string]se
 // publicEndpointSources: serverinfo's lookup, locked where
 // PUBLIC_ENDPOINTS_ENV_OVERRIDE makes the environment win.
 func (g *general) publicEndpointSources(out map[string]settingSource) {
-	locked := map[string]bool{}
-	for _, field := range g.d.ServerInfo.EnvLockedEndpoints() {
-		locked[field] = true
-	}
+	locked := sets.Of(g.d.ServerInfo.EnvLockedEndpoints()...)
 	for field, source := range g.d.ServerInfo.PublicEndpointSources() {
 		src := settingSource{ValueSource: sourceDefault, EnvVar: serverinfo.PublicEndpointEnvVars[field], Locked: locked[field]}
 		switch source {

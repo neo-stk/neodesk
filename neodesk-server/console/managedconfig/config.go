@@ -23,7 +23,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -83,10 +85,7 @@ func New(opts Options) *Config {
 	if list == nil {
 		list = allowlist
 	}
-	allowed := make(map[string]bool, len(list))
-	for _, key := range list {
-		allowed[key] = true
-	}
+	allowed := sets.Of(list...)
 	return &Config{opts: opts, allowed: allowed}
 }
 
@@ -111,12 +110,12 @@ func (c *Config) Paths() Paths {
 		envPath = filepath.Join(consolePath, ".env")
 	}
 	return Paths{
-		ConsolePath: resolve(consolePath),
-		ServerPath:  resolve(serverPath),
-		DataPath:    resolve(dataPath),
-		BackupPath:  resolve(filepath.Join(dataPath, "backups")),
-		EnvPath:     resolve(envPath),
-		ExamplePath: resolve(filepath.Join(consolePath, ".env.example")),
+		ConsolePath: safepath.Absolute(consolePath),
+		ServerPath:  safepath.Absolute(serverPath),
+		DataPath:    safepath.Absolute(dataPath),
+		BackupPath:  safepath.Absolute(filepath.Join(dataPath, "backups")),
+		EnvPath:     safepath.Absolute(envPath),
+		ExamplePath: safepath.Absolute(filepath.Join(consolePath, ".env.example")),
 	}
 }
 
@@ -129,15 +128,6 @@ func firstSet(values ...string) string {
 	return ""
 }
 
-// resolve is path.resolve: an absolute, clean path.
-func resolve(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	return abs
-}
-
 // HostOnlyKeys are the keys of the template the console never writes:
 // the ones that decide which releases and code the server trusts or runs,
 // and the secrets that sign sessions or unlock what the server keeps. They
@@ -146,7 +136,7 @@ func resolve(p string) string {
 // binary it signed (L410). The keys from NEODESK_CLIENT_REPO on set the
 // client builder's source and tools, the last two the folders of the web
 // console and of the agent's files.
-var HostOnlyKeys = setOf(
+var HostOnlyKeys = sets.Of(
 	"UPDATE_MANIFEST_PUBLIC_KEY", "UPDATE_REQUIRE_SIGNED_MANIFEST", "NEODESK_SUPPORT_RELEASE_PUBLIC_KEY",
 	"NEODESK_CUSTOM_CLIENT_SIGNING_SEED", "NEODESK_CLIENT_BUILD_COMMAND",
 	"SESSION_SECRET", "PANEL_TRUST_SECRET", "ORG_PEER_VAULT_KEY", "REMOTE_TARGET_VAULT_KEY",
@@ -189,36 +179,28 @@ func (c *Config) AllowedKeys() []string {
 
 // The keys whose values get more than the general checks.
 var (
-	booleanKeys = setOf("API_ENABLED", "RUSTDESK_API_PROXY", "RUSTDESK_API_DISABLE_TOTP",
+	booleanKeys = sets.Of("API_ENABLED", "RUSTDESK_API_PROXY", "RUSTDESK_API_DISABLE_TOTP",
 		"RUSTDESK_API_DISABLE_TOTP_ACKNOWLEDGED", "SMTP_SECURE", "SMTP_TLS_VERIFY", "TRUST_PROXY",
 		"HTTPS_ENABLED", "HTTP_REDIRECT_HTTPS", "P2P_FIRST", "ALWAYS_USE_RELAY", "SAME_NAT_RELAY",
 		"ALLOW_SHARED_NAT_INITIATOR", "LOGGED_IN_ONLY_INITIATOR", "OPERATOR_ONLY_OUTBOUND",
 		"CDAP_ENABLED", "CDAP_TLS", "CDAP_TLS_REQUIRED", "BILLING_REQUIRE_SYNCED_CLOCK",
 		"BILLING_TRUST_OS_NTP", "BILLING_REQUIRE_WORK_REPORT")
-	portKeys = setOf("PORT", "HTTPS_PORT", "SMTP_PORT", "API_PORT", "GO_API_PORT", "CLIENT_API_PORT", "CHAT_PORT")
-	pathKeys = setOf("RUSTDESK_DIR", "KEYS_PATH", "PUB_KEY_PATH", "API_KEY_PATH", "DB_PATH", "DATA_DIR",
+	portKeys = sets.Of("PORT", "HTTPS_PORT", "SMTP_PORT", "API_PORT", "GO_API_PORT", "CLIENT_API_PORT", "CHAT_PORT")
+	pathKeys = sets.Of("RUSTDESK_DIR", "KEYS_PATH", "PUB_KEY_PATH", "API_KEY_PATH", "DB_PATH", "DATA_DIR",
 		"SSL_CERT_PATH", "SSL_KEY_PATH", "SSL_CA_PATH")
 	enumValues = map[string]map[string]bool{
-		"DB_TYPE":              setOf("sqlite", "postgres", "postgresql"),
-		"NODE_ENV":             setOf("development", "test", "production"),
-		"LOG_LEVEL":            setOf("error", "warn", "info", "debug"),
-		"SERVER_BACKEND":       setOf("neodesk", "rustdesk"),
-		"RUSTDESK_API_TLS":     setOf("auto", "true", "false"),
-		"UPDATE_GITHUB_BRANCH": setOf("main", "dev"),
-		"CDAP_TLS":             setOf("Y", "N", "y", "n", "true", "false", "1", "0"),
+		"DB_TYPE":              sets.Of("sqlite", "postgres", "postgresql"),
+		"NODE_ENV":             sets.Of("development", "test", "production"),
+		"LOG_LEVEL":            sets.Of("error", "warn", "info", "debug"),
+		"SERVER_BACKEND":       sets.Of("neodesk", "rustdesk"),
+		"RUSTDESK_API_TLS":     sets.Of("auto", "true", "false"),
+		"UPDATE_GITHUB_BRANCH": sets.Of("main", "dev"),
+		"CDAP_TLS":             sets.Of("Y", "N", "y", "n", "true", "false", "1", "0"),
 	}
-	booleanWords = setOf("true", "false", "1", "0", "yes", "no", "on", "off", "y", "n")
+	booleanWords = sets.Of("true", "false", "1", "0", "yes", "no", "on", "off", "y", "n")
 	secretKey    = regexp.MustCompile(`(?i)(PASSWORD|PASS|SECRET|TOKEN|API_KEY|PRIVATE_KEY|DATABASE_URL|VAULT_KEY|SEED)`)
 	portValue    = regexp.MustCompile(`^[0-9]{1,5}$`)
 )
-
-func setOf(values ...string) map[string]bool {
-	m := make(map[string]bool, len(values))
-	for _, v := range values {
-		m[v] = true
-	}
-	return m
-}
 
 // IsSecret reports a key whose value is never shown.
 func IsSecret(key string) bool { return secretKey.MatchString(key) }
@@ -348,7 +330,7 @@ func (c *Config) validateValue(key string, value any) (string, error) {
 // within reports candidate equal to root or below it, after both are
 // made absolute and clean.
 func within(candidate, root string) bool {
-	c, r := resolve(candidate), resolve(root)
+	c, r := safepath.Absolute(candidate), safepath.Absolute(root)
 	return c == r || strings.HasPrefix(c, r+string(filepath.Separator))
 }
 
@@ -494,7 +476,7 @@ func (c *Config) RestoreBackup(backupPath string) error {
 	writing.Lock()
 	defer writing.Unlock()
 	p := c.Paths()
-	if !strings.HasPrefix(backupPath, p.EnvPath+".bak.") || resolve(backupPath) != backupPath ||
+	if !strings.HasPrefix(backupPath, p.EnvPath+".bak.") || safepath.Absolute(backupPath) != backupPath ||
 		strings.ContainsAny(backupPath[len(p.EnvPath)+len(".bak."):], `/\`) {
 		return errors.New("Invalid environment backup path")
 	}

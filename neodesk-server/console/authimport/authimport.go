@@ -20,18 +20,16 @@ package authimport
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -168,7 +166,7 @@ func Run(ctx context.Context, db *store.DB, opts Options) (*Report, error) {
 		Skipped:  map[string]int64{},
 		Kept:     map[string]int64{},
 	}
-	if report.SourceSHA256, err = fileSHA256(source); err != nil {
+	if report.SourceSHA256, _, err = files.SHA256(source); err != nil {
 		return nil, fmt.Errorf("read %s: %w", source, err)
 	}
 	if err := snapshot(ctx, opts, report); err != nil {
@@ -268,7 +266,7 @@ func IsCopyOfMain(ctx context.Context, mainPath, source string) (bool, error) {
 // markSkipped writes the marker for an auth.db that was not imported
 // because it is a copy of the main file, so it is not looked at again.
 func markSkipped(ctx context.Context, db *store.DB, source string) error {
-	sum, err := fileSHA256(source)
+	sum, _, err := files.SHA256(source)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", source, err)
 	}
@@ -353,19 +351,6 @@ func vacuumInto(ctx context.Context, from, to string) error {
 		return fmt.Errorf("the snapshot %s fails its check: %s", to, result)
 	}
 	return nil
-}
-
-func fileSHA256(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func samePath(a, b string) bool {

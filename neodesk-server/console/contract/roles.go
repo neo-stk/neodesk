@@ -3,6 +3,8 @@ package contract
 import (
 	"fmt"
 	"slices"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // Role is who sends a request: one of the console's roles, or nobody.
@@ -51,10 +53,7 @@ func (r Role) Account() string {
 
 // sortRoles returns the roles in the order of AllRoles, each once.
 func sortRoles(roles []Role) []Role {
-	has := make(map[Role]bool, len(roles))
-	for _, r := range roles {
-		has[r] = true
-	}
+	has := sets.Of(roles...)
 	out := make([]Role, 0, len(has))
 	for _, r := range AllRoles {
 		if has[r] {

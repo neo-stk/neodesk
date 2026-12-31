@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
@@ -99,7 +100,7 @@ func escapeCSSString(value any) string {
 }
 
 func (s *Service) ensureFontsDir() {
-	if !exists(s.opts.FontsDir) {
+	if !files.Exists(s.opts.FontsDir) {
 		if err := os.MkdirAll(s.opts.FontsDir, 0o777); err != nil {
 			panic(fsError(err, "mkdir", s.opts.FontsDir))
 		}
@@ -159,7 +160,7 @@ func fontFiles(dir string) (files []string, weights []any) {
 // least one font file.
 func (s *Service) isFontDownloaded(family any) bool {
 	dir := s.fontDir(sanitizeFontName(family))
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		return false
 	}
 	files, _ := fontFiles(dir)
@@ -240,7 +241,7 @@ func (s *Service) SearchGoogleFonts(query, category string) (fonts []any, err er
 			fonts = append([]any{custom}, fonts...)
 		}
 	}
-	if exists(s.opts.FontCacheFile) {
+	if files.Exists(s.opts.FontCacheFile) {
 		// A cache file that is broken, or broken from some entry on,
 		// adds what came before the broken part.
 		_ = try(func() {
@@ -298,7 +299,7 @@ func (s *Service) getLocalFont(family any) *Object {
 		return nil
 	}
 	dir := s.fontDir(safeName)
-	if !exists(s.fontFile(safeName, "font.css")) {
+	if !files.Exists(s.fontFile(safeName, "font.css")) {
 		return nil
 	}
 	files, weights := fontFiles(dir)
@@ -330,13 +331,13 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 		if try(func() { dir = s.fontDir(name) }) != nil {
 			continue
 		}
-		if !exists(s.fontFile(name, "font.css")) {
+		if !files.Exists(s.fontFile(name, "font.css")) {
 			continue
 		}
-		files, weights := fontFiles(dir)
+		fontNames, weights := fontFiles(dir)
 		var family any = name
 		var category any = "sans-serif"
-		if metaFile := s.fontFile(name, "meta.json"); exists(metaFile) {
+		if metaFile := s.fontFile(name, "meta.json"); files.Exists(metaFile) {
 			_ = try(func() {
 				raw, err := os.ReadFile(metaFile)
 				if err != nil {
@@ -367,7 +368,7 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 			"category", category,
 			"css_path", "/fonts/"+name+"/font.css",
 			"weights", weights,
-			"file_count", float64(len(files)),
+			"file_count", float64(len(fontNames)),
 		))
 	}
 	return fonts, nil
@@ -378,7 +379,7 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 func (s *Service) DeleteLocalFont(family any) (deleted bool, err error) {
 	defer catch(&err)
 	dir := s.fontDir(sanitizeFontName(family))
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		return false, nil
 	}
 	if err := os.RemoveAll(dir); err != nil {
@@ -423,7 +424,7 @@ func (s *Service) RegisterUploadedFont(family any, filePath, fileName string) (f
 		throw(NotAFont)
 	}
 	dir := s.fontDir(safeName)
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		if err := os.MkdirAll(dir, 0o777); err != nil {
 			return nil, fsError(err, "mkdir", dir)
 		}
@@ -669,7 +670,7 @@ func (s *Service) DownloadFont(ctx context.Context, family string, weights any) 
 
 	safeName := sanitizeFontName(family)
 	dir := s.fontDir(safeName)
-	if !exists(dir) {
+	if !files.Exists(dir) {
 		if err := os.MkdirAll(dir, 0o777); err != nil {
 			return nil, fsError(err, "mkdir", dir)
 		}

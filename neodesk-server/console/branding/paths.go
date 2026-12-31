@@ -3,11 +3,12 @@ package branding
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // resolveChildPath returns the path of one entry of a folder. The name
@@ -34,7 +35,7 @@ func resolveChildPath(root, name string) string {
 func comparablePath(p string) string {
 	var rest []string
 	existing := p
-	for !exists(existing) {
+	for !files.Exists(existing) {
 		parent := filepath.Dir(existing)
 		if parent == existing {
 			break
@@ -42,7 +43,7 @@ func comparablePath(p string) string {
 		rest = append([]string{filepath.Base(existing)}, rest...)
 		existing = parent
 	}
-	if exists(existing) {
+	if files.Exists(existing) {
 		if real, err := filepath.EvalSymlinks(existing); err == nil {
 			p = filepath.Join(append([]string{real}, rest...)...)
 		}
@@ -51,13 +52,6 @@ func comparablePath(p string) string {
 		p = strings.ToLower(strings.TrimPrefix(p, `\\?\`))
 	}
 	return p
-}
-
-// exists is fs.existsSync: whether the path can be reached, following
-// symbolic links.
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }
 
 // fsError words a file error the way Node does, because some answers

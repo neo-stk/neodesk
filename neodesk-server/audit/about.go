@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // Who an event is about, by its action: target and actor hold a device's
@@ -14,7 +15,7 @@ import (
 // device, so nothing here is told by looking for one.
 var (
 	// aboutTarget: the target is a device
-	aboutTarget = actions(
+	aboutTarget = sets.Of[Action](
 		ActionPeerBanned, ActionPeerUnbanned, ActionPeerDeleted, ActionPeerRevoked, ActionPeerRestored,
 		ActionPeerUpdated, ActionPeerIDChanged, ActionPeerTagsUpdated, ActionConnectionModeChanged,
 		ActionPeerRegistrationRejected, ActionConnectionDenied, ActionConnectionAllowed,
@@ -29,34 +30,26 @@ var (
 		"token_bound", "pairing_code_redeemed", "support_session_grant_issued", "quick_support_device_removed",
 	)
 	// byDevice: the actor is a device, and the event is about it
-	byDevice = actions(
+	byDevice = sets.Of[Action](
 		ActionTelemetrySnapshotError, ActionTelemetryCommandResult, ActionSysinfoUpdated, ActionSysinfoError,
 		ActionEnrollmentPending, ActionUSBStoragePluggedIn, ActionDiscDriveUsed, ActionAuditRecordsMissing,
 		ActionServerAllowed, ActionServerWithdrawn,
 	)
 	// inDetails: the details name the device as device_id, and the target
 	// is the account
-	inDetails = actions(
+	inDetails = sets.Of[Action](
 		"cdap_audio_started", "cdap_audio_ended", "cdap_file_started", "cdap_file_ended",
 		"cdap_desktop_started", "cdap_desktop_ended", "cdap_terminal_started", "cdap_terminal_ended",
 		"cdap_video_started", "cdap_video_ended",
 	)
 	// aboutAccount: the target is an account
-	aboutAccount = actions(
+	aboutAccount = sets.Of[Action](
 		ActionAuthLogin, ActionAuthLoginFailed, ActionUserCreated, ActionUserUpdated, ActionUserDeleted,
 	)
 )
 
 // notAnAccount are the actors that are no account.
-var notAnAccount = actions("system", "api", "cdap", "mesh", "operator")
-
-func actions(list ...Action) map[Action]bool {
-	out := make(map[Action]bool, len(list))
-	for _, a := range list {
-		out[a] = true
-	}
-	return out
-}
+var notAnAccount = sets.Of[Action]("system", "api", "cdap", "mesh", "operator")
 
 // about is the device the event is about, the account it is about and the
 // account that acted; "" for none. An event about an account that also has

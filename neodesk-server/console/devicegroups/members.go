@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // The stored members of device groups: which devices an account put into
@@ -67,10 +68,7 @@ func (s *Service) DeviceGroupsForPeer(ctx context.Context, peerID string) ([]*go
 // once instead of asking per device.
 func (s *Service) DeviceGroupsForPeers(ctx context.Context, peerIDs []string) (map[string][]*goapi.Object, error) {
 	out := map[string][]*goapi.Object{}
-	wanted := make(map[string]bool, len(peerIDs))
-	for _, id := range peerIDs {
-		wanted[id] = true
-	}
+	wanted := sets.Of(peerIDs...)
 	if len(wanted) == 0 {
 		return out, nil
 	}

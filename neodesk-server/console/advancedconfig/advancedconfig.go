@@ -54,6 +54,8 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
@@ -183,7 +185,7 @@ var catalog = []definition{
 // (managedconfig.HostOnlyKeys). A file that cannot be read counts as
 // empty.
 func changesHostOnlyKeys(path, text string) bool {
-	old, _ := os.ReadFile(resolve(path))
+	old, _ := os.ReadFile(safepath.Absolute(path))
 	return !maps.Equal(managedconfig.HostOnlyValues(string(old)), managedconfig.HostOnlyValues(text))
 }
 
@@ -218,7 +220,7 @@ func buildHostOnlyValues(text string) map[string]string {
 // NEODESK_CLIENT_BUILD_COMMAND, the signing seed and the GitHub token from
 // that file, and those are set on the host only (L410).
 func changesBuildHostOnlyKeys(path, text string) bool {
-	old, _ := os.ReadFile(resolve(path))
+	old, _ := os.ReadFile(safepath.Absolute(path))
 	return !maps.Equal(buildHostOnlyValues(string(old)), buildHostOnlyValues(text))
 }
 
@@ -261,7 +263,7 @@ func (s *Service) auditLogPath() string {
 		return p
 	}
 	keysLog := filepath.Join(s.opts.KeysPath, "audit.jsonl")
-	if s.opts.Platform == "win32" || !exists(defaultAuditLog) && exists(keysLog) {
+	if s.opts.Platform == "win32" || !files.Exists(defaultAuditLog) && files.Exists(keysLog) {
 		return keysLog
 	}
 	return defaultAuditLog
@@ -273,12 +275,6 @@ func isAbsolute(p string) bool {
 		return filepath.IsAbs(p) || strings.HasPrefix(p, `\`) || strings.HasPrefix(p, "/")
 	}
 	return strings.HasPrefix(p, "/")
-}
-
-// exists is fs.existsSync.
-func exists(p string) bool {
-	_, err := os.Stat(p)
-	return err == nil
 }
 
 // RequiresRestart names what has to restart before a change of the file
@@ -427,7 +423,7 @@ func (s *Service) ReadFile(id string) (*Content, error) {
 	if !ok {
 		return nil, ErrUnknownFile
 	}
-	path := resolve(def.path(s))
+	path := safepath.Absolute(def.path(s))
 	info, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -512,7 +508,7 @@ func (s *Service) WriteFile(id string, content any) (*Written, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	path := resolve(def.path(s))
+	path := safepath.Absolute(def.path(s))
 	existed := false
 	info, err := os.Stat(path)
 	switch {
@@ -585,7 +581,7 @@ func (s *Service) RestoreBackup(id, backupPath any, created bool) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	target := resolve(def.path(s))
+	target := safepath.Absolute(def.path(s))
 	if created {
 		if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nodeError(err, "unlink", target)
@@ -596,22 +592,13 @@ func (s *Service) RestoreBackup(id, backupPath any, created bool) error {
 	if !isText || !strings.HasPrefix(backup, target+".bak.") {
 		return ErrInvalidBackup
 	}
-	if resolve(backup) != backup || !exists(backup) {
+	if safepath.Absolute(backup) != backup || !files.Exists(backup) {
 		return ErrInvalidBackup
 	}
 	if err := copyFile(backup, target); err != nil {
 		return nodeCopyError(err, backup, target)
 	}
 	return nil
-}
-
-// resolve is Node's path.resolve for one path: absolute and clean.
-func resolve(path string) string {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return filepath.Clean(path)
-	}
-	return abs
 }
 
 // copyFile copies a file as fs.copyFile does: the target gets the content

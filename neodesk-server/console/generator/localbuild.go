@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,7 +54,7 @@ func errorName(err error) string {
 }
 
 func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputDir string, progress Progress) error {
-	if !exists(requestPath) || !exists(filepath.Join(sourceDir, "build.py")) {
+	if !files.Exists(requestPath) || !files.Exists(filepath.Join(sourceDir, "build.py")) {
 		return codeError("local_builder_source_or_request_missing")
 	}
 	raw, err := os.ReadFile(requestPath)
@@ -226,7 +227,7 @@ func (b *localBuilder) loadVisualStudioEnvironment(ctx context.Context, env map[
 	if vsDevCmd == "" {
 		return env, nil
 	}
-	if !exists(vsDevCmd) {
+	if !files.Exists(vsDevCmd) {
 		return nil, codeError("local_builder_toolchain_invalid:NEODESK_CLIENT_VSDEVCMD")
 	}
 	shell := b.get("ComSpec")
@@ -245,7 +246,7 @@ func (b *localBuilder) loadVisualStudioEnvironment(ctx context.Context, env map[
 func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir string, env map[string]string) error {
 	bridgeRust := filepath.Join(sourceDir, "src", "bridge_generated.rs")
 	bridgeDart := filepath.Join(sourceDir, "flutter", "lib", "generated_bridge.dart")
-	if exists(bridgeRust) && exists(bridgeDart) {
+	if files.Exists(bridgeRust) && files.Exists(bridgeDart) {
 		return nil
 	}
 	codegenRoot := b.get("NEODESK_CLIENT_BRIDGE_CODEGEN_ROOT")
@@ -259,7 +260,7 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 	if err := os.MkdirAll(codegenRoot, 0o777); err != nil {
 		return nodeFSError(err, "mkdir", codegenRoot)
 	}
-	if !exists(codegen) {
+	if !files.Exists(codegen) {
 		install, err := b.run(ctx, cargo, []string{"install", "flutter_rust_bridge_codegen", "--version", "1.80.1", "--features", "uuid", "--locked", "--root", codegenRoot}, sourceDir, env)
 		if err != nil {
 			return err
@@ -285,7 +286,7 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 	args := []string{"--rust-input", "./src/flutter_ffi.rs", "--dart-output", "./flutter/lib/generated_bridge.dart", "--c-output", "./flutter/macos/Runner/bridge_generated.h"}
 	if b.windows && env["LIBCLANG_PATH"] != "" {
 		args = append(args, "--llvm-path", filepath.Dir(env["LIBCLANG_PATH"]))
-	} else if exists("/usr/lib/llvm-18") {
+	} else if files.Exists("/usr/lib/llvm-18") {
 		args = append(args, "--llvm-path", "/usr/lib/llvm-18")
 	}
 	generated, err := b.run(ctx, codegen, args, sourceDir, env)
@@ -296,12 +297,12 @@ func (b *localBuilder) ensureFlutterRustBridge(ctx context.Context, sourceDir st
 		return codeError("local_builder_bridge_codegen_failed:" + lastChars(generated.Stderr, 4000))
 	}
 	macHeader := filepath.Join(sourceDir, "flutter", "macos", "Runner", "bridge_generated.h")
-	if exists(macHeader) {
+	if files.Exists(macHeader) {
 		if err := copyFile(macHeader, filepath.Join(sourceDir, "flutter", "ios", "Runner", "bridge_generated.h")); err != nil {
 			return err
 		}
 	}
-	if !exists(bridgeRust) || !exists(bridgeDart) {
+	if !files.Exists(bridgeRust) || !files.Exists(bridgeDart) {
 		return codeError("local_builder_bridge_codegen_incomplete")
 	}
 	return nil
@@ -479,7 +480,7 @@ func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, bundle 
 	}
 	artifact := filepath.Join(outputDir, linuxPackage+"-"+generationOf(request)+"-linux-"+bundle.arch+".rpm")
 	built := filepath.Join(top, "RPMS", bundle.arch, linuxPackage+"-"+version+"-1."+bundle.arch+".rpm")
-	if !exists(built) {
+	if !files.Exists(built) {
 		return "", codeError("local_builder_rpm_output_missing:" + built)
 	}
 	if err := os.Rename(built, artifact); err != nil {
@@ -542,7 +543,7 @@ func (b *localBuilder) packageTarget(ctx context.Context, request any, target *g
 	}
 	if platform == "windows" {
 		source := filepath.Join(sourceDir, "flutter", "build", "windows", archName, "runner", "Release")
-		if !exists(source) {
+		if !files.Exists(source) {
 			return "", codeError("local_builder_output_missing:" + source)
 		}
 		if err := copyTree(source, stage); err != nil {
@@ -567,7 +568,7 @@ func (b *localBuilder) packageTarget(ctx context.Context, request any, target *g
 		}
 		source = candidates[0]
 		for _, c := range candidates {
-			if exists(c) {
+			if files.Exists(c) {
 				source = c
 				break
 			}
@@ -578,13 +579,13 @@ func (b *localBuilder) packageTarget(ctx context.Context, request any, target *g
 		release := filepath.Join(sourceDir, "flutter", "build", "macos", "Build", "Products", "Release")
 		source = filepath.Join(release, "NeoDesk Client.app")
 		for _, name := range []string{"NeoDesk Companion.app", "NeoDesk Desktop.app"} {
-			if exists(filepath.Join(release, name)) {
+			if files.Exists(filepath.Join(release, name)) {
 				source = filepath.Join(release, name)
 				break
 			}
 		}
 	}
-	if !exists(source) {
+	if !files.Exists(source) {
 		return "", codeError("local_builder_output_missing:" + source)
 	}
 	if platform == "linux" && format != "portable" {

@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
@@ -971,10 +972,7 @@ func (s *Server) mergeAdminTagsIntoAB(data string) string {
 	}
 
 	// Build a set of existing global tags
-	tagSet := make(map[string]bool)
-	for _, t := range existingTags {
-		tagSet[t] = true
-	}
+	tagSet := sets.Of(existingTags...)
 
 	// Merge admin tags and sysinfo into each peer; strip banned/deleted peers
 	modified := false
