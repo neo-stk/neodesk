@@ -38,7 +38,9 @@ package api
 //	failed            a cloned device: it has the binding but cannot sign the
 //	                  fresh challenge, or the binding signature is wrong
 //	chip_changed      a different chip_pub reported (TPM cleared, new board) —
-//	                  an administrator accepts the new chip before it verifies
+//	                  an administrator accepts the new chip before it verifies.
+//	                  The chip it replaces is remembered: when that one reports
+//	                  again, there are two computers
 //	two_computers     both the known chip and a different one report, in turns
 //	                  — a copy and the original: sticky, red, until an admin
 //	                  names the real one. The chip not chosen is remembered:
@@ -118,6 +120,9 @@ const (
 	attestStaleAfter = 72 * time.Hour
 	// attestReportLimit caps an attestation request body.
 	attestReportLimit = 16 << 10
+	// attestRejectedLimit is how many rejected chips a record remembers, the
+	// latest ones.
+	attestRejectedLimit = 5
 	// attestCASRetries bounds the compare-and-swap loop on a record.
 	attestCASRetries = 10
 	// p256PointLen is an uncompressed SEC1 P-256 public key: 0x04 || X || Y.
@@ -152,7 +157,8 @@ type attestRecord struct {
 	NewChipAnswered bool   `json:"new_chip_answered,omitempty"` // while chip_changed, the new chip answered
 	NewRegistration bool   `json:"new_registration,omitempty"`  // Recheck came from a new registration, not an admin
 	// RejectedChips are the chips an administrator did not choose while two
-	// computers answered.
+	// computers answered, and the ones an accepted new chip replaced; the
+	// latest attestRejectedLimit, oldest first.
 	RejectedChips []attestChip `json:"rejected_chips,omitempty"`
 }
 
@@ -189,6 +195,15 @@ func (rec *attestRecord) rejected(pub string) (attestChip, bool) {
 	return rec.RejectedChips[i], true
 }
 
+// reject remembers a chip as rejected and drops the oldest ones over the limit.
+func (rec *attestRecord) reject(c attestChip) {
+	rec.forgetRejected(c.Pub)
+	rec.RejectedChips = append(rec.RejectedChips, c)
+	if over := len(rec.RejectedChips) - attestRejectedLimit; over > 0 {
+		rec.RejectedChips = slices.Delete(rec.RejectedChips, 0, over)
+	}
+}
+
 // forgetRejected takes the chip with this key off the rejected ones.
 func (rec *attestRecord) forgetRejected(pub string) {
 	rec.RejectedChips = slices.DeleteFunc(rec.RejectedChips, func(c attestChip) bool { return c.Pub == pub })
@@ -203,7 +218,8 @@ var (
 
 // accept binds the device to the chip with this short hash, one of the two on
 // record; the device is pending until that chip answers a fresh challenge.
-// While two computers answer, the chip left over is remembered as rejected.
+// The chip left over, a copy's or the one a new mainboard replaced, is
+// remembered as rejected.
 // The record stays as it is when it returns an error.
 func (rec *attestRecord) accept(hash string, now time.Time) error {
 	if rec.Status != attestStateChipChanged && !rec.TwoComputers {
@@ -223,11 +239,10 @@ func (rec *attestRecord) accept(hash string, now time.Time) error {
 	default:
 		return errAttestOtherChip
 	}
-	if rec.TwoComputers && left.Pub != "" {
-		rec.forgetRejected(left.Pub)
-		rec.RejectedChips = append(rec.RejectedChips, left)
-	}
 	rec.forgetRejected(chosen.Pub)
+	if left.Pub != "" {
+		rec.reject(left)
+	}
 	rec.setKnownChip(chosen)
 	rec.setOtherChip(attestChip{})
 	rec.TwoComputers = false
@@ -1032,10 +1047,10 @@ func needsHTTPSResponse(p *db.Peer) map[string]any {
 //	accept  accept the chip whose short hash is chip_hash — re-bind to it and
 //	        set pending; it verifies only once that chip answers a fresh
 //	        challenge. Valid only while chip_changed or two_computers, and
-//	        only for a chip the device actually reported (else 409). While
-//	        two_computers it chooses the real computer: the answers of the
-//	        other chip no longer count, and its next report brings the
-//	        finding back.
+//	        only for a chip the device actually reported (else 409). The
+//	        answers of the other chip no longer count, whether it is the
+//	        second computer's or the one a new mainboard replaced; its next
+//	        report makes the device two_computers.
 //	revoke  block the device; sticky.
 //	lift    lift a revoke; the device re-proves before it is green.
 //	clear   confirm a "reported without its security chip" finding, clearing

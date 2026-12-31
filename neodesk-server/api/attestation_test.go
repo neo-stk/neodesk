@@ -925,3 +925,63 @@ func TestAttestationSaysWhenItNeedsHTTPS(t *testing.T) {
 		}
 	}
 }
+
+// TestAttestationReplacedChipComesBack: an accepted new chip replaces the old
+// one, which is remembered with the date it was first seen. If it reports
+// again, the "new mainboard" was a copy: two computers, not another changed
+// chip (#1465).
+func TestAttestationReplacedChipComesBack(t *testing.T) {
+	const early, late = "2026-12-01T08:00:00Z", "2026-12-30T08:00:00Z"
+	srv, id, identity := newAttestFixture(t)
+	old, replacement := newSoftChip(t), newSoftChip(t)
+	attProve(t, srv, id, identity, old)
+	if s := attProve(t, srv, id, identity, replacement); s != attestStateChipChanged {
+		t.Fatalf("a new chip = %q, want chip_changed", s)
+	}
+	backdate(t, srv, id, early, late)
+	if code, _ := attSetAction(t, srv, id, "accept", attestChipHash(replacement.pubB64())); code != http.StatusOK {
+		t.Fatalf("accept the new chip: %d", code)
+	}
+	if s := attProve(t, srv, id, identity, replacement); s != attestStateVerified {
+		t.Fatalf("the new chip = %q, want verified", s)
+	}
+	if s := attReport(t, srv, id, identity, old); s != attestStateTwoComputers {
+		t.Fatalf("the replaced chip reports again = %q, want two_computers", s)
+	}
+	got := attGet(t, srv, id, context.Background())
+	oldHash := attestChipHash(old.pubB64())
+	if got["other_chip_hash"] != oldHash || got["other_since"] != early || got["first_chip_hash"] != oldHash {
+		t.Errorf("the replaced chip is back as %v, want %s first seen %s", got, oldHash, early)
+	}
+}
+
+// TestAttestationRemembersTheLastRejectedChips: a record keeps the latest five
+// rejected chips, so it can't grow without bound; older ones count as unknown.
+func TestAttestationRemembersTheLastRejectedChips(t *testing.T) {
+	srv, id, identity := newAttestFixture(t)
+	chips := make([]*softChip, 8)
+	for i := range chips {
+		chips[i] = newSoftChip(t)
+		attReport(t, srv, id, identity, chips[i])
+		if i == 0 {
+			continue
+		}
+		if code, _ := attSetAction(t, srv, id, "accept", attestChipHash(chips[i].pubB64())); code != http.StatusOK {
+			t.Fatalf("accept chip %d: %d", i, code)
+		}
+		rec, err := srv.loadAttestRecord(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := len(rec.RejectedChips); n != min(i, 5) {
+			t.Fatalf("%d chips remembered after %d accepts, want %d", n, i, min(i, 5))
+		}
+	}
+	// 0 and 1 are forgotten, 2 to 6 remembered
+	if s := attReport(t, srv, id, identity, chips[1]); s != attestStateChipChanged {
+		t.Errorf("a forgotten chip = %q, want chip_changed", s)
+	}
+	if s := attReport(t, srv, id, identity, chips[2]); s != attestStateTwoComputers {
+		t.Errorf("the oldest one remembered = %q, want two_computers", s)
+	}
+}

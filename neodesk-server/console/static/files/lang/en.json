@@ -744,7 +744,7 @@
         "chip_changed_causes": "A new mainboard, a cleared chip or a copy of this computer.",
         "new_chip": "New chip: {chip}",
         "two_title": "Two computers answer as {device}",
-        "two_advice": "One of them is probably a copy. Switch off the copy or give it a new ID.",
+        "two_advice": "One of them is probably a copy. Switch the copy off and set NeoDesk up there from scratch.",
         "first_seen": "First seen",
         "seen_first": "seen first",
         "last_answered": "Last answered",
