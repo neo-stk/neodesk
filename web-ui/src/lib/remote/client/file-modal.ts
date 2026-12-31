@@ -91,6 +91,8 @@ export interface FileSheetTransferEvent {
 	skipped?: boolean;
 	error?: string;
 	resumable?: boolean;
+	/** Folder jobs: files left out (blocked or unreadable), name and why (#1464) */
+	skippedFiles?: { name: string; reason: string }[];
 }
 
 /** A row of the transfer queue */
@@ -107,6 +109,8 @@ export interface FileSheetTransferMeta {
 	resumable: boolean;
 	isFolder: boolean;
 	currentFile: string | null;
+	/** Folder jobs: the files left out and why, shown after the job finishes (#1464) */
+	skippedFiles?: { name: string; reason: string }[];
 }
 
 function t(key: string, fallback?: string): string {
@@ -1325,6 +1329,9 @@ export class FileTransferModal {
 		if (meta.phase === 'skipped') return t('remote.file_status_skipped', 'Skipped');
 		if (meta.phase === 'done') {
 			if (meta.isFolder) {
+				if (meta.skippedFiles && meta.skippedFiles.length) {
+					return this._leftOutText(meta.type, meta.skippedFiles, false);
+				}
 				return meta.type === 'upload'
 					? t('remote.file_status_folder_uploaded', 'Folder uploaded')
 					: t('remote.file_status_folder_downloaded', 'Folder downloaded');
@@ -1514,6 +1521,7 @@ export class FileTransferModal {
 		this._dropOverwritePrompt(data.id);
 		if (data.folderJobId && !data.isFolder) return;
 		const meta = this._ensureTransferMeta(data);
+		const leftOut = data.skippedFiles && data.skippedFiles.length ? data.skippedFiles : null;
 		if (data.skipped) {
 			meta.phase = 'skipped';
 			meta.percent = 0;
@@ -1527,7 +1535,41 @@ export class FileTransferModal {
 		meta.resumable = false;
 		meta.currentFile = null;
 		if (data.isFolder) meta.isFolder = true;
+		// A folder that finished with some files left out (blocked or unreadable)
+		// reports them in its status, so it never looks complete (#1464).
+		meta.skippedFiles = leftOut || undefined;
 		this._scheduleTransferQueuePaint(true);
+	}
+
+	/**
+	 * The message naming the files a folder job left out and why, so the result
+	 * never looks complete when files were blocked or unreadable (#1464). When
+	 * `none` is true every file was left out and nothing was saved.
+	 */
+	_leftOutText(
+		type: string,
+		files: { name: string; reason: string }[],
+		none: boolean
+	): string {
+		const names = files.map((f) => f.name).join(', ');
+		const reasons = [...new Set(files.map((f) => f.reason).filter(Boolean))];
+		const reason = reasons.length === 1 ? reasons[0]! : '';
+		const count = String(files.length);
+		const head = none
+			? type === 'upload'
+				? t('remote.file_folder_none_up', 'No files uploaded')
+				: t('remote.file_folder_none_down', 'No files downloaded')
+			: type === 'upload'
+				? t('remote.file_status_folder_uploaded', 'Folder uploaded')
+				: t('remote.file_status_folder_downloaded', 'Folder downloaded');
+		const tail = reason
+			? t('remote.file_left_out_reason', '{count} left out ({reason}): {names}')
+			: t('remote.file_left_out', '{count} left out: {names}');
+		return (
+			head +
+			' — ' +
+			tail.replace('{count}', count).replace('{reason}', reason).replace('{names}', names)
+		);
 	}
 
 	_errorTransfer(data: FileSheetTransferEvent): void {
@@ -1544,6 +1586,11 @@ export class FileTransferModal {
 		// the English sentence stands.
 		if (errMsg === "This file is blocked by your organisation's data protection policy.") {
 			errMsg = t('remote.file_blocked_by_data_protection');
+		}
+		// A folder job that saved nothing names every file it left out and why,
+		// so nothing looks complete when it isn't (#1464).
+		if (data.isFolder && data.skippedFiles && data.skippedFiles.length) {
+			errMsg = this._leftOutText(data.type || 'download', data.skippedFiles, true);
 		}
 		meta.error = errMsg;
 		meta.phase = 'error';

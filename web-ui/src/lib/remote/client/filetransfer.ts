@@ -212,6 +212,15 @@ interface RDFolderJobBase {
 	childId: number | null;
 	fileIndex: number;
 	startTime?: number;
+	/**
+	 * Files left out of the folder job because they were blocked (data
+	 * protection) or could not be read, with the reason, to report at the end so
+	 * the rest still transfers and the result never looks complete when it isn't
+	 * (#1464).
+	 */
+	skippedChildren?: { name: string; reason: string }[];
+	/** The last failed child's reason, captured as its transfer fails. */
+	_lastChildError?: string | null;
 }
 
 export interface RDFolderUploadJob extends RDFolderJobBase {
@@ -267,6 +276,8 @@ export interface RDFileTransferCompleteEvent {
 	elapsed: number;
 	isFolder?: boolean;
 	skipped?: boolean;
+	/** Folder jobs: the files left out (blocked or unreadable), name and why (#1464) */
+	skippedFiles?: { name: string; reason: string }[];
 }
 
 /** file_transfer_error */
@@ -279,6 +290,8 @@ export interface RDFileTransferErrorEvent {
 	folderJobId?: number | null;
 	currentFile?: string | null;
 	isFolder?: boolean;
+	/** Folder jobs that saved nothing: the files left out and why (#1464) */
+	skippedFiles?: { name: string; reason: string }[];
 }
 
 /** file_transfer_cancelled */
@@ -655,6 +668,7 @@ export class RDFileTransfer {
 			}
 		}
 		if (typeof transfer._folderWait === 'function') {
+			this._noteFolderChildError(transfer, message || 'Transfer failed');
 			const resolve = transfer._folderWait;
 			transfer._folderWait = null;
 			resolve(false);
@@ -1431,6 +1445,39 @@ export class RDFileTransfer {
 		} satisfies RDFileTransferProgressEvent);
 	}
 
+	/**
+	 * Remembers why a folder job's child failed, so the file can be named with
+	 * its reason when the job reports the files it left out (#1464).
+	 */
+	_noteFolderChildError(transfer: RDTransfer, reason: string): void {
+		if (
+			transfer.folderJobId != null &&
+			this._activeFolderJob &&
+			this._activeFolderJob.id === transfer.folderJobId
+		) {
+			this._activeFolderJob._lastChildError = reason;
+		}
+	}
+
+	/**
+	 * Ends a folder job that saved nothing because every file was left out
+	 * (blocked or unreadable): a failure that names the files and why, so there
+	 * is no archive and the result never looks complete (#1464).
+	 */
+	_failFolderJobLeftOut(job: RDFolderJob): void {
+		job.status = 'error';
+		this._emit('file_transfer_error', {
+			id: job.id,
+			fileName: job.fileName,
+			error: job.type === 'upload' ? 'No files uploaded' : 'No files downloaded',
+			resumable: false,
+			type: job.type,
+			isFolder: true,
+			skippedFiles: job.skippedChildren && job.skippedChildren.length ? job.skippedChildren : undefined
+		} satisfies RDFileTransferErrorEvent);
+		this._finishFolderJob(job, false);
+	}
+
 	_finishFolderJob(job: RDFolderJob, ok: boolean): void {
 		if (this._activeFolderJob && this._activeFolderJob.id === job.id) {
 			this._activeFolderJob = null;
@@ -1441,13 +1488,15 @@ export class RDFileTransfer {
 		}
 		if (ok) {
 			job.status = 'complete';
+			const skipped = job.skippedChildren || [];
 			this._emit('file_transfer_complete', {
 				id: job.id,
 				fileName: job.fileName,
 				fileSize: job.fileSize,
 				type: job.type,
 				isFolder: true,
-				elapsed: (Date.now() - (job.startTime || Date.now())) / 1000
+				elapsed: (Date.now() - (job.startTime || Date.now())) / 1000,
+				skippedFiles: skipped.length ? skipped : undefined
 			} satisfies RDFileTransferCompleteEvent);
 			if (job.type === 'upload') {
 				this.browseDir(this._currentPath);
@@ -1488,6 +1537,8 @@ export class RDFileTransfer {
 				});
 			}
 
+			job.skippedChildren = [];
+			let savedFiles = 0;
 			for (const [i, item] of job.files.entries()) {
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				const rel = item.relativePath || item.name;
@@ -1501,7 +1552,9 @@ export class RDFileTransfer {
 					file = LocalFiles.createNativeUploadFile(info);
 				}
 				if (!file) {
-					throw new Error('Could not open local file: ' + rel);
+					// Can't read it locally: leave it out and carry on (#1464).
+					job.skippedChildren.push({ name: rel, reason: 'could not be read' });
+					continue;
 				}
 
 				// Upload into remoteRoot with relative name so peer creates nested path.
@@ -1511,6 +1564,7 @@ export class RDFileTransfer {
 					: remoteRoot;
 				const baseName = rel.includes('/') ? rel.split('/').pop() : rel;
 
+				job._lastChildError = null;
 				const childId = this.uploadFile(file, remoteParent, {
 					remoteFileName: baseName,
 					folderJobId: job.id,
@@ -1521,8 +1575,15 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok) {
-					throw new Error('Failed to upload ' + rel);
+					// Blocked (data protection) or otherwise refused: leave it out,
+					// remember why, and carry on so the rest still uploads (#1464).
+					job.skippedChildren.push({
+						name: rel,
+						reason: job._lastChildError || 'could not be sent'
+					});
+					continue;
 				}
+				savedFiles++;
 				job.transferred += Number(item.size || file.size || 0);
 				this._emitFolderProgress(job);
 				await new Promise((r) => {
@@ -1530,6 +1591,10 @@ export class RDFileTransfer {
 				});
 			}
 
+			if (savedFiles === 0 && job.skippedChildren.length > 0) {
+				// Every file was left out: nothing was uploaded, only the message (#1464).
+				return this._failFolderJobLeftOut(job);
+			}
 			this._finishFolderJob(job, true);
 		} catch (err) {
 			if (isCancelled(job)) return this._finishFolderJob(job, false);
@@ -1610,12 +1675,15 @@ export class RDFileTransfer {
 			const root = name.replaceAll('\\', '_');
 			const entries: ZipEntry[] = [{ path: root + '/' }];
 			for (const dir of tree.dirs) entries.push({ path: `${root}/${dir.relativePath}/` });
+			job.skippedChildren = [];
+			let savedFiles = 0;
 			for (const [i, item] of tree.files.entries()) {
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				job.currentFile = item.relativePath;
 				job.fileIndex = i;
 				this._emitFolderProgress(job);
 				let data: Blob | null = null;
+				job._lastChildError = null;
 				const childId = this.downloadFile(
 					item.parentPath,
 					item.entry || { name: item.name, size: item.size, modifiedTime: item.modifiedTime },
@@ -1634,12 +1702,27 @@ export class RDFileTransfer {
 				const ok = await this._waitForChildTransfer(childId);
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
-				if (!ok || !data) throw new Error('Failed to download ' + item.relativePath);
+				if (!ok || !data) {
+					// Blocked (data protection) or otherwise unreadable: leave it out of
+					// the archive, remember why, and carry on so the rest still arrives
+					// and the ZIP never looks complete when it isn't (#1464).
+					job.skippedChildren.push({
+						name: item.relativePath,
+						reason: job._lastChildError || 'could not be read'
+					});
+					continue;
+				}
 				entries.push({ path: `${root}/${item.relativePath}`, data, modifiedTime: item.modifiedTime });
+				savedFiles++;
 				job.transferred += Number(item.size || 0);
 				this._emitFolderProgress(job);
 			}
 
+			if (savedFiles === 0 && job.skippedChildren.length > 0) {
+				// Every file was left out, so there is nothing to archive: no ZIP,
+				// only the message naming what was left out and why (#1464).
+				return this._failFolderJobLeftOut(job);
+			}
 			const zip = await buildZip(entries);
 			if (isCancelled(job)) return this._finishFolderJob(job, false);
 			// A failed save already reported its error for this job
@@ -1692,6 +1775,8 @@ export class RDFileTransfer {
 			job.fileSize = tree.totalSize;
 			job.pendingFiles = tree.files;
 			this._emitFolderProgress(job);
+			job.skippedChildren = [];
+			let savedFiles = 0;
 
 			for (const dir of tree.dirs) {
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
@@ -1714,6 +1799,7 @@ export class RDFileTransfer {
 				}
 				const absolutePath = RDFileTransfer.joinLocalPath(localFolder, item.relativePath);
 
+				job._lastChildError = null;
 				const childId = this.downloadFile(
 					item.parentPath,
 					item.entry || {
@@ -1733,8 +1819,15 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok) {
-					throw new Error('Failed to download ' + item.relativePath);
+					// Blocked (data protection) or otherwise unreadable: leave it out,
+					// remember why, and carry on so the rest still arrives (#1464).
+					job.skippedChildren.push({
+						name: item.relativePath,
+						reason: job._lastChildError || 'could not be read'
+					});
+					continue;
 				}
+				savedFiles++;
 				job.transferred += Number(item.size || 0);
 				this._emitFolderProgress(job);
 				await new Promise((r) => {
@@ -1742,6 +1835,10 @@ export class RDFileTransfer {
 				});
 			}
 
+			if (savedFiles === 0 && job.skippedChildren.length > 0) {
+				// Every file was left out: nothing was written, only the message (#1464).
+				return this._failFolderJobLeftOut(job);
+			}
 			this._finishFolderJob(job, true);
 		} catch (err) {
 			if (isCancelled(job)) return this._finishFolderJob(job, false);
@@ -2366,6 +2463,7 @@ export class RDFileTransfer {
 				if (!transfer.resumable) transfer.downloadHandle = null;
 			}
 			if (typeof transfer._folderWait === 'function') {
+				this._noteFolderChildError(transfer, error.error || 'Unknown error');
 				const resolve = transfer._folderWait;
 				transfer._folderWait = null;
 				resolve(false);
