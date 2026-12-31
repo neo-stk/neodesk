@@ -35,7 +35,7 @@ func TestUpdateFilesOnTheClientAPIPort(t *testing.T) {
 		handler http.Handler
 		path    string
 	}{
-		{w.s.ClientAPI().Handler(), "/api/companion-update/generic/companion-v0.0.15/manifest.sig"},
+		{w.s.net.clientAPI.Handler(), "/api/companion-update/generic/companion-v0.0.15/manifest.sig"},
 		{w.s, ClientAPIPath + "/api/companion-update/generic/companion-v0.0.15/manifest.sig"},
 	} {
 		req := httptest.NewRequest(http.MethodGet, c.path, nil)

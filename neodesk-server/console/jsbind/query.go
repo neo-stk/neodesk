@@ -30,7 +30,7 @@ const (
 //
 // Every other way to write the parameter (name[key]=, nested brackets, an
 // index given twice, more than 20 values) made an object or a list that
-// holds lists. Query answers all of those with one value, see IsComplex:
+// holds lists. Query answers all of those with one value (complex):
 // no statement of the console could do anything with them but fail or
 // find nothing.
 func Query(rawQuery, name string) Value {
@@ -238,12 +238,6 @@ func queryDecode(s string) string {
 	}
 	return decoded
 }
-
-// IsComplex reports whether v is a query parameter in a form Query does
-// not take apart. Such a value is an object for IsObject and Truthy. As a
-// statement parameter it is an error on SQLite and the text "{}" on
-// PostgreSQL.
-func (v Value) IsComplex() bool { return v.complex }
 
 // ErrNotOneText is QueryText's answer for a parameter the old console's
 // query parser made a list or an object of.

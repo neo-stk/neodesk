@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -48,7 +49,7 @@ func normalizeConfiguredHost(raw string) (string, bool) {
 		}
 		host = u.Hostname
 	}
-	host = jsLower(jsTrim(stripBrackets(host)))
+	host = jsbind.ToLower(jsTrim(stripBrackets(host)))
 	if host == "" || len(host) > 253 {
 		return "", false
 	}
@@ -74,16 +75,11 @@ func RedirectHost(configured, listenHost string) (host, source string) {
 	return "localhost", "fallback"
 }
 
-// SafeRedirectURL is the address of the redirect (buildSafeRedirectUrl):
+// redirectOrigin is the address of the redirect without its path:
 // https://, the host as normalizeConfiguredHost gives it ("localhost"
 // when it gives none; an IPv6 address in brackets and without its zone,
-// which browsers take in no URL), the HTTPS port unless it is 443 or not
-// above 0, and the request target when it is a path that starts with one
-// "/"; any other target (an absolute URL, "//host/...", "*") becomes "/".
-func SafeRedirectURL(host string, httpsPort int, target string) string {
-	return redirectOrigin(host, httpsPort) + samePath(target)
-}
-
+// which browsers take in no URL), and the HTTPS port unless it is 443 or
+// not above 0.
 func redirectOrigin(host string, httpsPort int) string {
 	safe, ok := normalizeConfiguredHost(host)
 	if !ok {
@@ -100,6 +96,8 @@ func redirectOrigin(host string, httpsPort int) string {
 	return "https://" + safe + suffix
 }
 
+// samePath is the request target when it is a path that starts with one
+// "/"; any other target (an absolute URL, "//host/...", "*") becomes "/".
 func samePath(target string) string {
 	if strings.HasPrefix(target, "/") && !strings.HasPrefix(target, "//") {
 		return target
@@ -114,10 +112,3 @@ func stripBrackets(s string) string {
 }
 
 func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
-
-// jsLower is toLowerCase as far as the host checks see it: they take
-// ASCII only, and the one letter Go lowers to ASCII where JavaScript does
-// not is the dotted capital I (an i and a combining dot there).
-func jsLower(s string) string {
-	return strings.ToLower(strings.ReplaceAll(s, "\u0130", "i\u0307"))
-}

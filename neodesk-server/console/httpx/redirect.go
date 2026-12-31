@@ -34,7 +34,7 @@ func Redirect(w http.ResponseWriter, r *http.Request, status int, target string)
 		body = http.StatusText(status) + ". Redirecting to " + location
 	case "text/html":
 		h.Set("Content-Type", "text/html; charset=utf-8")
-		body = "<p>" + http.StatusText(status) + ". Redirecting to " + escapeHTML(location) + "</p>"
+		body = "<p>" + http.StatusText(status) + ". Redirecting to " + EscapeHTML(location) + "</p>"
 	}
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)

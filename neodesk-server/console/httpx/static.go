@@ -446,7 +446,7 @@ func (q *staticRequest) redirect() {
 	}
 	loc := encodeURL(collapseLeadingSlashes(target+"/") + search + hash)
 	shown, _ := poweredby.Shown()
-	doc := htmlDocument("Redirecting", "Redirecting to "+escapeHTML(loc), shown)
+	doc := htmlDocument("Redirecting", "Redirecting to "+EscapeHTML(loc), shown)
 	h := q.w.Header()
 	h.Set("Content-Type", "text/html; charset=UTF-8")
 	h.Set("Content-Length", strconv.Itoa(len(doc)))
@@ -971,7 +971,8 @@ func htmlDocument(title, body string, poweredBy bool) string {
 
 var htmlEscaper = strings.NewReplacer(`"`, "&quot;", "&", "&amp;", "'", "&#39;", "<", "&lt;", ">", "&gt;")
 
-func escapeHTML(s string) string { return htmlEscaper.Replace(s) }
+// EscapeHTML escapes the five characters HTML reads as markup.
+func EscapeHTML(s string) string { return htmlEscaper.Replace(s) }
 
 // urlSafe is true for the bytes a Location header may carry as they are.
 func urlSafe(c byte) bool {

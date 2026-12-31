@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -97,15 +98,6 @@ var readPaths = []string{
 
 var avatarPaths = regexp.MustCompile(`^/api/users/(avatars|[0-9]+/avatar)$`)
 
-func contains(list []string, s string) bool {
-	for _, item := range list {
-		if item == s {
-			return true
-		}
-	}
-	return false
-}
-
 func isRead(r *http.Request) bool {
 	method := strings.ToUpper(r.Method)
 	return method == http.MethodGet || method == http.MethodHead
@@ -117,7 +109,7 @@ func IsPanelPoll(r *http.Request, apiPath string) bool {
 	if !isRead(r) {
 		return false
 	}
-	if contains(pollPaths, apiPath) {
+	if slices.Contains(pollPaths, apiPath) {
 		return true
 	}
 	for _, prefix := range pollPrefixes {
@@ -131,7 +123,7 @@ func IsPanelPoll(r *http.Request, apiPath string) bool {
 // IsPanelRead reports a GET or HEAD of a settings read path or of a
 // profile picture.
 func IsPanelRead(r *http.Request, apiPath string) bool {
-	return isRead(r) && (contains(readPaths, apiPath) || avatarPaths.MatchString(apiPath))
+	return isRead(r) && (slices.Contains(readPaths, apiPath) || avatarPaths.MatchString(apiPath))
 }
 
 // IsPanelPreferenceWrite reports the save of the desktop layout.
@@ -285,11 +277,6 @@ func (s *Set) userOrAddressKey(prefix string, r *http.Request) string {
 		return prefix + user
 	}
 	return s.addressKey(r)
-}
-
-// All lists the limiters.
-func (s *Set) All() []*Limiter {
-	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation, s.recordings.limiters[0], s.recordings.limiters[1]}
 }
 
 // TakeRecording counts a recording upload that is opened later on in front of

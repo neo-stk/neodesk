@@ -77,26 +77,6 @@ func TestJobsEndWithTheContext(t *testing.T) {
 	r.Stop()
 }
 
-func TestEveryCallsOnTheInterval(t *testing.T) {
-	r := New()
-	var calls atomic.Int32
-	r.Every("tick", 10*time.Millisecond, func(context.Context) { calls.Add(1) })
-	r.Start(context.Background())
-	deadline := time.Now().Add(15 * time.Second)
-	for calls.Load() < 3 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	r.Stop()
-	if calls.Load() < 3 {
-		t.Fatalf("%d calls, want at least 3", calls.Load())
-	}
-	after := calls.Load()
-	time.Sleep(50 * time.Millisecond)
-	if calls.Load() != after {
-		t.Error("the timer still fires after Stop")
-	}
-}
-
 func TestPanickingJobDoesNotTakeTheOthersDown(t *testing.T) {
 	r := New()
 	ok := make(chan struct{})

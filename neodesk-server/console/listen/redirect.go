@@ -16,7 +16,7 @@ import (
 // Redirect is the plain port of a console in HTTPS mode: every request,
 // whatever its method, is answered 307 to https://<host>:<httpsPort>
 // (the port left out when it is 443) and the request target when that is
-// a path (see SafeRedirectURL). host is the one RedirectHost chose when
+// a path (redirectOrigin and samePath). host is the one RedirectHost chose when
 // the listener was made, unless the request was sent to this machine
 // itself (ownHost): then the browser stays on the address it used, such
 // as the LAN address or localhost of a server whose public host only
@@ -52,7 +52,7 @@ func Redirect(host string, httpsPort int) http.Handler {
 			body = "Temporary Redirect. Redirecting to " + location
 		case "text/html":
 			h.Set("Content-Type", "text/html; charset=utf-8")
-			body = "<p>Temporary Redirect. Redirecting to " + escapeHTML(location) + "</p>"
+			body = "<p>Temporary Redirect. Redirecting to " + httpx.EscapeHTML(location) + "</p>"
 		}
 		h.Set("Content-Length", strconv.Itoa(len(body)))
 		w.WriteHeader(http.StatusTemporaryRedirect)
@@ -256,10 +256,6 @@ func allDigits(s string) bool {
 	}
 	return true
 }
-
-var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#39;")
-
-func escapeHTML(s string) string { return htmlEscaper.Replace(s) }
 
 // nonASCII reports a request target with a byte above 0x7f, which Node's
 // HTTP parser refused with 400.

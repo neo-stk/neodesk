@@ -5,9 +5,7 @@ import (
 	"regexp"
 	"runtime"
 	"strconv"
-	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/binderr"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
@@ -61,32 +59,9 @@ func capabilityBit(status string) bool {
 	if m == nil {
 		return false
 	}
-	digits := strings.TrimLeft(m[1], "0")
-	// Only the low 64 bits can hold the capabilities there are
-	if len(digits) > 16 {
-		digits = digits[len(digits)-16:]
-	}
-	if digits == "" {
-		return false
-	}
-	value, err := strconv.ParseUint(digits, 16, 64)
+	value, err := strconv.ParseUint(m[1], 16, 64)
 	if err != nil {
 		return false
 	}
 	return value&(1<<capNetBindService) != 0
 }
-
-// InUse reports a listen error because the address is taken.
-func InUse(err error) bool { return binderr.InUse(err) }
-
-// Denied reports a listen error because the process may not bind the
-// port (a port below 1024 on Unix).
-func Denied(err error) bool { return binderr.Denied(err) }
-
-// Held reports the listen error of Windows for a port another program
-// holds for itself alone or Windows has reserved.
-func Held(err error) bool { return binderr.Held(err) }
-
-// Taken reports a listen error because the port is not free: InUse or
-// Held.
-func Taken(err error) bool { return binderr.Taken(err) }

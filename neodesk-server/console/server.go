@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync/zammad"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/binderr"
 	"io/fs"
 	"net/http"
 	"os"
@@ -66,7 +67,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ndrelay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
@@ -1304,7 +1304,7 @@ func (s *Server) Start(ctx context.Context) error {
 	if err != nil {
 		s.closeListeners()
 		s.net.addr = ""
-		if s.cfg.PortUnset && listen.Taken(err) {
+		if s.cfg.PortUnset && binderr.Taken(err) {
 			return fmt.Errorf("%w: %w", ErrDefaultPortTaken, err)
 		}
 		return err

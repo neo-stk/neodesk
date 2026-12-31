@@ -7,74 +7,12 @@
 // A group is one package under console/routes, named after the Node route
 // file it replaces, with a Register function. Register lists every route
 // with its guards in the order of the Node file, so the two read alike.
-// The group below is complete: copy it.
-//
-//	// Package notes holds the notes people leave on a device.
-//	package notes
-//
-//	type handlers struct {
-//		d   *kit.Deps
-//		log *kit.Logger
-//	}
-//
-//	// Register adds the group's routes.
-//	func Register(d *kit.Deps) {
-//		h := &handlers{d: d, log: d.Log.Child("NOTES")}
-//		r := d.Router
-//		r.Get("/api/notes/{device}", h.list, d.RequireAuth, d.RequirePermission("device.view"))
-//		r.Post("/api/notes/{device}", h.add, d.Limits.Upload.Middleware, d.RequireAuth, d.RequirePermission("device.edit"))
-//	}
-//
-//	// add answers POST /api/notes/{device} with the body {"text":"..."}.
-//	func (h *handlers) add(w http.ResponseWriter, r *http.Request) {
-//		device := r.PathValue("device")              // req.params.device, decoded
-//		text := strings.TrimSpace(kit.Body(r).Text("text", "")) // req.body.text
-//		if text == "" {
-//			kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "notes.text_required", nil))
-//			return
-//		}
-//		// A call into the API server, as neodeskApi.getPeer(id) was
-//		if h.d.GoAPI.GetPeer(r.Context(), device) == nil {
-//			kit.Fail(w, r, http.StatusNotFound, kit.T(r, "notes.device_not_found", nil))
-//			return
-//		}
-//		user := kit.User(r) // req.session.user; never nil behind RequireAuth
-//		id, err := insertNote(r.Context(), h.d.Store, device, user.Username, text)
-//		if err != nil {
-//			h.log.Error("Add note error:", err)
-//			kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "notes.add_failed", nil))
-//			return
-//		}
-//		// db.logAction(req.session.userId, action, details, req.ip); this
-//		// route ignored a failure, as most do
-//		_ = h.d.LogAction(r, "note_added", "Note added to device "+device)
-//		kit.JSON(w, r, http.StatusCreated, added{Success: true, Data: addedData{ID: id}})
-//	}
-//
-//	// added is the answer to a new note. A struct keeps the keys in the
-//	// order the old route sent them; a map would sort them.
-//	type added struct {
-//		Success bool      `json:"success"`
-//		Data    addedData `json:"data"`
-//	}
-//
-//	type addedData struct {
-//		ID int64 `json:"id"`
-//	}
+// An answer is a struct with json tags: a map would sort the keys.
 //
 // Queries only the group uses live in its store.go as functions that take
-// the *store.DB; they are written once with ? placeholders:
+// the *store.DB; they are written once with ? placeholders.
 //
-//	func insertNote(ctx context.Context, db *store.DB, device, author, text string) (int64, error) {
-//		id, err := db.Insert(ctx, "INSERT INTO device_notes (device_id, author, text) VALUES (?, ?, ?)", device, author, text)
-//		if err != nil {
-//			return 0, fmt.Errorf("insert note for device %s: %w", device, err)
-//		}
-//		return id, nil
-//	}
-//
-// The group is switched on by one line in console/routes.go, at its place
-// in the order of web-nodejs/routes/index.js.
+// The group is switched on by one line in console/routes.go.
 //
 // # Routes
 //
@@ -118,10 +56,11 @@
 //
 // A route of the later stage steps aside for a later route
 // (next('route')), usually because its group is mounted twice and the
-// route belongs to one mount only. kit.OnMount does that as a middleware,
-// and it goes first in the list, where Node had it:
+// route belongs to one mount only. devicemount.Not does that for the
+// device mount as a middleware, and it goes first in the list, where Node
+// had it:
 //
-//	r.Get("/rules", h.rules, kit.OnMount("/api/automation"), d.RequireAuth)
+//	r.Get("/rules", h.rules, devicemount.Not, d.RequireAuth)
 //
 // A request that every route passed on ends in the pipeline's 404.
 //

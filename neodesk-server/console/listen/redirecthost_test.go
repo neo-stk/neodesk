@@ -137,9 +137,9 @@ func TestRedirectHostMatchesNode(t *testing.T) {
 				zones++
 			}
 		}
-		if got := SafeRedirectURL(c.host, c.port, c.target); got != want {
+		if got := redirectOrigin(c.host, c.port) + samePath(c.target); got != want {
 			failed++
-			t.Errorf("SafeRedirectURL(%q, %d, %q) = %q, want %q (Node %q)", c.host, c.port, c.target, got, want, c.want)
+			t.Errorf("redirect of host %q, port %d, target %q = %q, want %q (Node %q)", c.host, c.port, c.target, got, want, c.want)
 		}
 		if failed > 20 {
 			t.FailNow()
@@ -292,8 +292,8 @@ func FuzzRedirectHost(f *testing.F) {
 		if strings.HasPrefix(target, "/") && !strings.HasPrefix(target, "//") {
 			want = origin + target
 		}
-		if got := SafeRedirectURL(host, port, target); got != want {
-			t.Fatalf("SafeRedirectURL(%q, %d, %q) = %q, want %q", host, port, target, got, want)
+		if got := redirectOrigin(host, port) + samePath(target); got != want {
+			t.Fatalf("redirect of host %q, port %d, target %q = %q, want %q", host, port, target, got, want)
 		}
 		if strings.ContainsAny(target, " \x00\r\n") || !utf8.ValidString(hostHeader) {
 			return

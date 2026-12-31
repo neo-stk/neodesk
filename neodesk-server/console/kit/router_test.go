@@ -242,10 +242,21 @@ func TestPassOnFromMiddlewareSkipsTheHandler(t *testing.T) {
 
 func TestMountedRoutes(t *testing.T) {
 	rt := NewRouter()
+	onMount := func(prefix string) Middleware {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if MountPath(r) != prefix {
+					PassOn(w, r)
+					return
+				}
+				next.ServeHTTP(w, r)
+			})
+		}
+	}
 	register := func(r *Router, name string) {
 		r.Get("/", echo(name+"-root"))
-		r.Get("/{id}", echo(name+"-one"), OnMount("/api/inventory"))
-		r.Get("/commands", echo(name+"-commands"), OnMount("/api/nd"))
+		r.Get("/{id}", echo(name+"-one"), onMount("/api/inventory"))
+		r.Get("/commands", echo(name+"-commands"), onMount("/api/nd"))
 	}
 	register(rt.Mount("/api/nd"), "nd")
 	register(rt.Mount("/api/inventory"), "inv")
