@@ -56,7 +56,10 @@ var sessionPermissions = []sessionPermission{
 	{auth.PermDeviceConnect, []string{recordings.KindScreen, recordings.KindMesh}},
 	{auth.PermRemoteTargetConnect, []string{recordings.KindRDP, recordings.KindVNC}},
 	{auth.PermAgentTerminal, []string{recordings.KindTerminal}},
-	{auth.PermCDAPTerminal, []string{recordings.KindTerminal}},
+	// An IoT device's terminal and its screen (cdapproxy.Channels)
+	{auth.PermCDAPTerminal, []string{recordings.KindTerminal, recordings.KindScreen}},
+	// Its video
+	{auth.PermCDAPCommand, []string{recordings.KindScreen}},
 	{auth.PermMeshTerminal, []string{recordings.KindTerminal}},
 	{auth.PermDeviceShell, []string{recordings.KindTerminal}},
 }

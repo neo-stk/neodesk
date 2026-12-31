@@ -49,6 +49,13 @@ vi.mock('../../../src/lib/devices-area/cdap/streams.ts', () => ({
 	cdapSocketUrl: () => 'ws://test/desktop'
 }));
 
+vi.mock('../../../src/lib/remote/recording/provider.ts', () => ({
+	prepare: async () => null,
+	takePrepared: () => null,
+	onRecordingFailed: () => {},
+	unavailable: (err: unknown) => err
+}));
+
 const { default: DesktopWidget } =
 	await import('../../../src/routes/(console)/cdap/devices/[id]/DesktopWidget.svelte');
 const { MOUSE } = await import('../../../src/lib/devices-area/cdap/desktop.ts');

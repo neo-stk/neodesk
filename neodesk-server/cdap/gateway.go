@@ -708,6 +708,19 @@ func (g *Gateway) SendRevoke(ctx context.Context, deviceID, reason string) error
 	return nil
 }
 
+// Disconnect closes the connection of a CDAP device, which may come back and
+// register again; false when it has none here.
+func (g *Gateway) Disconnect(deviceID, reason string) bool {
+	dc := g.GetDeviceConn(deviceID)
+	if dc == nil {
+		return false
+	}
+	dc.Close(4002, reason)
+	g.removeDevice(dc)
+	log.Printf("[cdap] %s: disconnected (%s)", deviceID, reason)
+	return true
+}
+
 // GetDeviceConn returns the connection for a device, or nil if not connected.
 func (g *Gateway) GetDeviceConn(deviceID string) *DeviceConn {
 	val, ok := g.devices.Load(deviceID)

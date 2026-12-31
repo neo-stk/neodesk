@@ -113,7 +113,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell",
+     "error": "Permission denied: device.connect or remote_target.connect or agent.terminal or cdap.terminal or cdap.command or mesh.terminal or device.shell",
      "success": false
     }
    }

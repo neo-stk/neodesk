@@ -24,6 +24,9 @@
 		type StreamState
 	} from '#lib/devices-area/cdap/desktop.ts';
 	import { cdapSocketUrl } from '#lib/devices-area/cdap/streams.ts';
+	import { prepareCanvas, type CanvasRecording } from '#lib/remote/recording/canvas.ts';
+	import Watermark from '#lib/remote/viewer/Watermark.svelte';
+	import { session as account } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { copyText } from '#lib/ui/clipboard.svelte.ts';
@@ -45,6 +48,8 @@
 	let stage = $state<HTMLDivElement | null>(null);
 	let connectBtn = $state<HTMLElement | null>(null);
 	let session: DesktopSession | null = null;
+	/** By the device's rule (recording/canvas.ts) */
+	let recording = $state.raw<CanvasRecording | null>(null);
 	/** Counts the presses of Connect and Disconnect, so a cancelled connect stops */
 	let attempt = 0;
 	let phase = $state<StreamState>('idle');
@@ -60,13 +65,38 @@
 	const busy = $derived(phase === 'connecting');
 
 	async function connect() {
-		if (!canvas || session) return;
+		if (!canvas || session || phase === 'connecting') return;
 		const mine = ++attempt;
 		phase = 'connecting';
 		message = '';
 		const videoDecoder = hasVideoDecoder();
 		const mseH264 = videoDecoder ? false : await loadMseH264();
 		if (mine !== attempt) return;
+		let rec: CanvasRecording;
+		try {
+			rec = await prepareCanvas({
+				deviceId,
+				part: 'desktop',
+				canvas,
+				person: account.user?.display_name || account.user?.username || '',
+				onfail(why) {
+					if (recording !== rec) return;
+					disconnect();
+					phase = 'error';
+					message = why;
+				}
+			});
+		} catch (err) {
+			if (mine !== attempt) return;
+			phase = 'error';
+			message = err instanceof Error ? err.message : String(err);
+			return;
+		}
+		if (mine !== attempt || !canvas) {
+			rec.end();
+			return;
+		}
+		recording = rec;
 		const s = new DesktopSession({
 			url: cdapSocketUrl(deviceId, 'desktop'),
 			canvas,
@@ -75,10 +105,14 @@
 				onstate(state, msg) {
 					phase = state;
 					message = msg ?? '';
-					if (state === 'open') void tick().then(() => stage?.focus());
+					if (state === 'open') {
+						void tick().then(() => stage?.focus());
+						void rec.begin();
+					}
 					if (state === 'closed' || state === 'error') {
 						if (session === s) session = null;
 						monitors = [];
+						stopRecording(rec);
 					}
 				},
 				onmonitors(list, active) {
@@ -97,10 +131,16 @@
 		s.open();
 	}
 
+	function stopRecording(rec = recording) {
+		rec?.end();
+		if (recording === rec) recording = null;
+	}
+
 	function disconnect() {
 		attempt++;
 		session?.close();
 		session = null;
+		stopRecording();
 		phase = 'closed';
 		void tick().then(() => connectBtn?.focus());
 	}
@@ -119,6 +159,7 @@
 			attempt++;
 			session?.close();
 			session = null;
+			stopRecording();
 			clearTimeout(sentTimer);
 		};
 	});
@@ -292,6 +333,7 @@
 			onmousemove={(e) => session?.mouse(e, MOUSE.move)}
 			oncontextmenu={(e) => e.preventDefault()}
 		></canvas>
+		{#if open && recording?.watermark}<Watermark info={recording.watermark} />{/if}
 		{#if !open}
 			<div class="dt-overlay" aria-live="polite">{overlay}</div>
 		{/if}
