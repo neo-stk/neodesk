@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -16,7 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
-// ImportResult is what ImportAllTables did: the tables it replaced, the
+// ImportResult is what importAllTables did: the tables it replaced, the
 // names it left alone (no plain identifier, no such table, no list of
 // rows) and one warning per table that failed.
 type ImportResult struct {
@@ -43,7 +43,7 @@ type AccessResult struct {
 	Back, BackOn, OrgBack []string
 }
 
-// ImportAllTables puts a dump back (importAllTables of the old adapter).
+// importAllTables puts a dump back.
 // Each table of the dump that exists in the database is emptied and filled
 // with the dumped rows; a table that fails is left as it was and the
 // others go on. Only the columns the table has are written. Values are
@@ -60,13 +60,10 @@ type AccessResult struct {
 //
 // An error is returned when the run stops before the end; on SQLite the
 // tables up to that point are replaced, on PostgreSQL none is.
-func ImportAllTables(ctx context.Context, db *store.DB, dump any) (ImportResult, error) {
-	return importAllTables(ctx, db, dump, time.Now, nil, 0)
-}
-
-// importAllTables puts back the tables of the dump that keep takes, every
-// table for a nil keep; the others are left as they are and not listed.
-// account is the one of the person who restores (keepAccount), 0 for none.
+//
+// keep takes the tables to put back, every table for a nil keep; the
+// others are left as they are and not listed. account is the one of the
+// person who restores (keepAccount), 0 for none.
 func importAllTables(ctx context.Context, db *store.DB, dump any, now func() time.Time, keep func(table string) bool, account int64) (ImportResult, error) {
 	res := ImportResult{Restored: []string{}, Skipped: []string{}, Warnings: []string{}}
 	var tables any = branding.NewObject()
@@ -200,7 +197,7 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 			res.Warnings = append(res.Warnings, "Table "+j.name+": "+driverMessage(j.err))
 			continue
 		}
-		for _, col := range sortedKeys(j.leftOut) {
+		for _, col := range slices.Sorted(maps.Keys(j.leftOut)) {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("Table %s: %d rows without a value for %s left out", j.name, j.leftOut[col], col))
 		}
 		if j.unread != nil {
@@ -832,14 +829,4 @@ func driverMessage(err error) string {
 		return msg
 	}
 	return errorText(err)
-}
-
-// sortedKeys are the keys of m in order.
-func sortedKeys(m map[string]int) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

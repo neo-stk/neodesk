@@ -38,5 +38,5 @@
 // JSON.stringify and bound JSON values to statements with the same
 // drivers; the conversions of better-sqlite3 and node-postgres are kept
 // on both sides, so the same rows come out and go back in, failures
-// included. BUGS.md BK1 to BK15 list where that loses data.
+// included.
 package backup

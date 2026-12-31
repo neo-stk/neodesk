@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
 )
@@ -40,7 +41,7 @@ func TestRestoreKeepsHeldRecordings(t *testing.T) {
 			dump := parsedJSON(t, `{"tables":{`+
 				`"recording_recordings":[`+row("aaaaaaaaaaaaaaaa", "recording")+`,`+row("dddddddddddddddd", "finished")+`,`+row("eeeeeeeeeeeeeeee", "interrupted")+`],`+
 				`"recording_pieces":[{"recording_id":"aaaaaaaaaaaaaaaa","pos":0,"length":99,"stored":99},{"recording_id":"dddddddddddddddd","pos":0,"length":40,"stored":40}]}}`)
-			res, err := ImportAllTables(ctx, in.db, dump)
+			res, err := importAllTables(ctx, in.db, dump, time.Now, nil, 0)
 			if err != nil {
 				t.Fatal(err)
 			}

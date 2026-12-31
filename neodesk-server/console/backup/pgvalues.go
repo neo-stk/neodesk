@@ -124,10 +124,6 @@ func numberOf(v any) (float64, bool) {
 	switch x := v.(type) {
 	case float64:
 		return x, true
-	case int64:
-		return float64(x), true
-	case int:
-		return float64(x), true
 	case string:
 		s := strings.TrimSpace(x)
 		if s == "" || strings.Trim(s, "0123456789") != "" && !(strings.HasPrefix(s, "-") && strings.Trim(s[1:], "0123456789") == "") {

@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -79,7 +80,7 @@ func TestTimesOfASQLiteArchiveRestoreIntoPostgres(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := ImportAllTables(ctx, in.db, dump)
+		res, err := importAllTables(ctx, in.db, dump, time.Now, nil, 0)
 		if err != nil || len(res.Warnings) != 0 || !containsAll(res.Restored, "old_times") {
 			t.Fatalf("restore: %+v %v", res, err)
 		}
@@ -125,7 +126,7 @@ func TestAPostgresDumpRestoresIntoSQLite(t *testing.T) {
 	}
 	to := newInstall(t, "sqlite")
 	oldTimes(t, to.db)
-	res, err := ImportAllTables(ctx, to.db, dump)
+	res, err := importAllTables(ctx, to.db, dump, time.Now, nil, 0)
 	if err != nil || len(res.Warnings) != 0 {
 		t.Fatalf("restore: %+v %v", res, err)
 	}
@@ -160,7 +161,7 @@ func TestARowWithoutARequiredTimeIsLeftOutOnPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := ImportAllTables(ctx, in.db, dump)
+	res, err := importAllTables(ctx, in.db, dump, time.Now, nil, 0)
 	if err != nil || !containsAll(res.Restored, "old_times") || len(res.Warnings) != 1 ||
 		res.Warnings[0] != "Table old_times: 1 rows without a value for expires_at left out" {
 		t.Fatalf("restore: %+v %v", res, err)

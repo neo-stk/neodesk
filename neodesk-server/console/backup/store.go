@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
@@ -252,14 +253,14 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 			if err != nil {
 				return err
 			}
-			marks := joinComma(repeat("?", len(quoted)))
-			query := `INSERT OR REPLACE INTO users (` + joinComma(quoted) + `) VALUES (` + marks + `)`
+			marks := strings.TrimSuffix(strings.Repeat("?, ", len(quoted)), ", ")
+			query := `INSERT OR REPLACE INTO users (` + strings.Join(quoted, ", ") + `) VALUES (` + marks + `)`
 			if db.IsPostgres() {
-				set := joinComma(updates)
+				set := strings.Join(updates, ", ")
 				if set == "" {
 					set = `"username"=EXCLUDED."username"`
 				}
-				query = `INSERT INTO users (` + joinComma(quoted) + `) VALUES (` + marks + `) ON CONFLICT(id) DO UPDATE SET ` + set
+				query = `INSERT INTO users (` + strings.Join(quoted, ", ") + `) VALUES (` + marks + `) ON CONFLICT(id) DO UPDATE SET ` + set
 			}
 			if _, err := tx.Exec(ctx, query, args...); err != nil {
 				return err
@@ -274,25 +275,6 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 	res.SignedOut, res.Compared = err == nil, job.here && job.unread == nil
 	res.Back, res.BackOn = job.back, job.backOn
 	return res, err
-}
-
-func repeat(s string, n int) []string {
-	out := make([]string, n)
-	for i := range out {
-		out[i] = s
-	}
-	return out
-}
-
-func joinComma(items []string) string {
-	out := ""
-	for i, s := range items {
-		if i > 0 {
-			out += ", "
-		}
-		out += s
-	}
-	return out
 }
 
 // orValue is v || fallback.

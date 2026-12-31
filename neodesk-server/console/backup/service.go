@@ -257,21 +257,6 @@ type Components struct {
 	MeshAgentCert bool `json:"mesh_agent_cert"`
 }
 
-// BackupStats is getBackupStats: the counts and the backend.
-func (s *Service) BackupStats(ctx context.Context) (*goapi.Object, error) {
-	st := backupStats(ctx, s.o.Store)
-	raw, err := json.Marshal(st)
-	if err != nil {
-		return nil, err
-	}
-	v, err := goapi.Parse(raw)
-	if err != nil {
-		return nil, err
-	}
-	o, _ := v.(*goapi.Object)
-	return o.Set("backend", "neodesk"), nil
-}
-
 // FullBackupStats is getFullBackupStats. Its Parts come from the plan
 // CreateFullBackup follows, so the answer and the archive agree.
 func (s *Service) FullBackupStats(ctx context.Context) FullStats {
@@ -785,7 +770,7 @@ func (e *ErrInvalidArchive) Error() string {
 // in this order and each part on its own, so that a part that fails leaves
 // a warning and the next one still runs:
 //
-//  1. the logical dump, table by table (ImportAllTables): with Database
+//  1. the logical dump, table by table (importAllTables): with Database
 //     the console's tables, with GoDB the server's own (serverTables), so
 //     that one part leaves the other's tables as they are on SQLite and
 //     PostgreSQL alike; the branding cache is loaded again when
@@ -1197,9 +1182,6 @@ func writeFile(path string, data []byte, mode os.FileMode) error {
 // what the migration gives them at start (the snake_case names of 4.0.0
 // among them) without waiting for a restart.
 func (s *Service) migrateRestored(ctx context.Context, res *RestoreResult) {
-	if s.o.Store == nil {
-		return
-	}
 	if err := s.o.Store.Migrate(ctx); err != nil {
 		res.Warnings = append(res.Warnings, "Migration after the restore failed: "+driverMessage(err))
 	}
