@@ -679,7 +679,11 @@
             "status": "Server: {server}",
             "timezone_ask": "Time zone, such as Europe/Berlin. The update window follows it.",
             "timezone_done": "The time zone is {zone} now.",
-            "zone_host": "Time zone: {zone}    Host name: {host}"
+            "zone_host": "Time zone: {zone}    Host name: {host}",
+            "menu_database": "Check the database",
+            "database_ok": "No table of the database is damaged.",
+            "database_ask": "The database is damaged. Repair it and restart the server now? Active sessions end.\n\n{report}",
+            "database_started": "The server repairs the database and starts again."
         }
     },
     "attestation": {
@@ -1428,7 +1432,9 @@
         "value_computer": "the computer",
         "value_server_page": "the Server page",
         "value_command_line": "the command line",
-        "value_installer": "the installer"
+        "value_installer": "the installer",
+        "action_database_repaired": "Database repair",
+        "action_damaged_database_deleted": "Damaged database file deleted"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",
@@ -1595,7 +1601,8 @@
         "detections_chain": "Check the audit log's hash chain every day",
         "unit_minutes": "minutes",
         "unit_devices": "devices",
-        "unit_devices_within": "devices within"
+        "unit_devices_within": "devices within",
+        "chain_gap": "A repair of the database emptied the audit log on {when}. Entries up to number {seq} are missing unless a backup brought them back."
     },
     "auth": {
         "account_disabled": "This account is disabled. Ask an administrator.",
@@ -2081,7 +2088,47 @@
         "restored_org_accounts": "These accounts of organizations had been deleted on this server. They are back without a password. To let one sign in, set a new one with neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
         "restored_no_way_in": "If no account from the backup can sign in, set a new password on the server itself: neodesk-server reset-password",
         "restored_accounts_enabled": "These accounts had been deleted on this server. They are back and can sign in: {names}",
-        "table_chat": "Chat messages"
+        "table_chat": "Chat messages",
+        "damaged_title": "Damaged database",
+        "damaged_note": "These tables of the database are damaged. Whatever uses them doesn't work:",
+        "repair_title": "Repair the database",
+        "repair_help": "Empties the damaged tables and keeps everything else. You can fill them from a backup afterwards. The server restarts.",
+        "repair_button": "Repair…",
+        "repair_question": "Repair the database?",
+        "repair_message": "The server restarts with a new database file. These tables are empty then, until you restore them from a backup: {tables}.",
+        "repair_message_file": "The damaged file stays on the server until you delete it. Take a snapshot of the machine first if you can.",
+        "repair_confirm": "Repair and restart",
+        "repaired_title": "Repaired database",
+        "emptied_title": "Empty since the repair: {tables}",
+        "emptied_help": "Restore them from a backup below. Everything else stays as it is.",
+        "kept_title": "Damaged database file, {size}",
+        "kept_help": "Kept as {file}. Delete it once nothing is missing any more.",
+        "only_emptied": "Only the tables the repair emptied",
+        "only_emptied_hint": "{tables}. Everything else in the database stays as it is now.",
+        "damaged_index": "Only an index is damaged in these tables, so a repair loses nothing: {tables}.",
+        "repair_message_index": "The server restarts with a new database file. Nothing gets lost.",
+        "repair_running": "The server restarts and repairs the database. Keep this page open.",
+        "repair_by_hand": "Now restart the server. It repairs the database when it starts.",
+        "repair_failed": "The last repair changed nothing: {error}",
+        "kept_question": "Delete the damaged database file?",
+        "kept_message": "{file} is deleted for good.",
+        "confirm_emptied": "These tables are filled from {file}: {tables}. Rows written since the repair stay.",
+        "filled_rows": "Rows back in {table}: {added}",
+        "filled_rows_kept": "Rows back in {table}: {added}, left out because newer ones are there: {kept}",
+        "repair_postgres": "This server uses PostgreSQL. Repair the tables with PostgreSQL's own tools.",
+        "repair_impossible": "The console can't repair this database: {error}",
+        "repair_refused": "The server needs what is in these tables, so a repair doesn't empty them: {tables}. Restore a backup on a new server.",
+        "repair_nothing": "No table is damaged any more.",
+        "repair_changed": "Another table is damaged now. Load the page again and check the list.",
+        "repair_no_space": "The repair needs {missing} more free space in {folder}.",
+        "fill_nothing": "No repair left empty tables.",
+        "fill_other_server": "This backup was made on another server. Its rows would belong to the wrong accounts and devices here.",
+        "loss_audit_log": "Its entries are gone unless a backup has them. Until the repair, nobody can sign in.",
+        "loss_sign_ins": "Everyone has to sign in again afterwards.",
+        "table_ticket_comments": "Ticket comments",
+        "table_ticket_files": "Files on tickets",
+        "table_sign_ins": "Sign-ins to the console",
+        "table_app_sign_ins": "Sign-ins in the apps"
     },
     "branding": {
         "app_name": "Application name",

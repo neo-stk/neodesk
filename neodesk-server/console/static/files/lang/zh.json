@@ -679,7 +679,11 @@
       "status": "服务器：{server}",
       "timezone_ask": "时区，例如 Europe/Berlin。更新时段按它计算。",
       "timezone_done": "时区现在是 {zone}。",
-      "zone_host": "时区：{zone}    主机名：{host}"
+      "zone_host": "时区：{zone}    主机名：{host}",
+      "menu_database": "检查数据库",
+      "database_ok": "数据库中没有损坏的表。",
+      "database_ask": "数据库已损坏。现在修复并重新启动服务器吗？活动会话将结束。\n\n{report}",
+      "database_started": "服务器会修复数据库并重新启动。"
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "计算机",
     "value_server_page": "“服务器”页面",
     "value_command_line": "命令行",
-    "value_installer": "安装程序"
+    "value_installer": "安装程序",
+    "action_database_repaired": "数据库修复",
+    "action_damaged_database_deleted": "已删除损坏的数据库文件"
   },
   "auditforward": {
     "action_failed": "操作失败：{reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "每天检查审计日志的哈希链",
     "unit_minutes": "分钟",
     "unit_devices": "台设备",
-    "unit_devices_within": "台，时间："
+    "unit_devices_within": "台，时间：",
+    "chain_gap": "数据库修复于 {when} 清空了审计日志。编号 {seq} 及之前的条目缺失，除非已从备份恢复。"
   },
   "auth": {
     "account_disabled": "此账户已停用。请联系管理员。",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "这些组织账号之前已在此服务器上删除。它们已恢复但没有密码。若要让某个账号登录，请使用 neodesk organizations user-set ORG-ID USER-ID -f password=... 设置新密码：{names}",
     "restored_no_way_in": "如果备份中没有任何账号可以登录，请直接在服务器上设置新密码：neodesk-server reset-password",
     "restored_accounts_enabled": "这些账号之前已在此服务器上删除。它们已恢复并且可以登录：{names}",
-    "table_chat": "聊天消息"
+    "table_chat": "聊天消息",
+    "damaged_title": "数据库已损坏",
+    "damaged_note": "数据库中的以下表已损坏。使用这些表的功能无法工作：",
+    "damaged_index": "以下表只有索引损坏，修复不会丢失任何内容：{tables}。",
+    "repair_title": "修复数据库",
+    "repair_help": "清空已损坏的表，保留其他所有内容。之后你可以从备份中填回数据。服务器会重新启动。",
+    "repair_button": "修复…",
+    "repair_question": "要修复数据库吗？",
+    "repair_message": "服务器会使用新的数据库文件重新启动。在你从备份恢复之前，以下表为空：{tables}。",
+    "repair_message_index": "服务器会使用新的数据库文件重新启动。不会丢失任何内容。",
+    "repair_message_file": "损坏的文件会留在服务器上，直到你将其删除。如果可以，请先为这台机器创建快照。",
+    "repair_confirm": "修复并重新启动",
+    "repair_running": "服务器正在重新启动并修复数据库。请保持此页面打开。",
+    "repair_by_hand": "现在请重新启动服务器。它会在启动时修复数据库。",
+    "repair_failed": "上次修复没有更改任何内容：{error}",
+    "repaired_title": "已修复的数据库",
+    "emptied_title": "修复后为空：{tables}",
+    "emptied_help": "请在下方从备份恢复它们。其他内容保持不变。",
+    "kept_title": "损坏的数据库文件，{size}",
+    "kept_help": "保存为 {file}。确认没有缺少内容后再删除。",
+    "kept_question": "要删除损坏的数据库文件吗？",
+    "kept_message": "{file} 将被永久删除。",
+    "only_emptied": "仅修复时清空的表",
+    "only_emptied_hint": "{tables}。数据库中的其他内容保持现状。",
+    "confirm_emptied": "将从 {file} 填充以下表：{tables}。修复之后写入的行会保留。",
+    "filled_rows": "{table} 中恢复的行：{added}",
+    "filled_rows_kept": "{table} 中恢复的行：{added}，因已有更新的行而略过：{kept}",
+    "repair_postgres": "此服务器使用 PostgreSQL。请用 PostgreSQL 自带的工具修复这些表。",
+    "repair_impossible": "控制台无法修复此数据库：{error}",
+    "repair_refused": "服务器需要以下表中的内容，因此修复不会清空它们：{tables}。请在新服务器上恢复备份。",
+    "repair_nothing": "已经没有损坏的表。",
+    "repair_changed": "现在又有一个表损坏。请重新加载页面并检查列表。",
+    "repair_no_space": "修复还需要 {folder} 中有 {missing} 可用空间。",
+    "fill_nothing": "没有被修复清空的表。",
+    "fill_other_server": "此备份是在另一台服务器上创建的。它的行在这里会属于错误的账户和设备。",
+    "loss_audit_log": "除非备份中有，否则其条目会丢失。修复之前，任何人都无法登录。",
+    "loss_sign_ins": "之后所有人都需要重新登录。",
+    "table_ticket_comments": "工单评论",
+    "table_ticket_files": "工单文件",
+    "table_sign_ins": "控制台登录",
+    "table_app_sign_ins": "应用登录"
   },
   "branding": {
     "app_name": "应用名称",

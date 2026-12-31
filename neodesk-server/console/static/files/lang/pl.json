@@ -691,7 +691,11 @@
       "status": "Serwer: {server}",
       "timezone_ask": "Strefa czasowa, np. Europe/Berlin. Okno aktualizacji się do niej stosuje.",
       "timezone_done": "Strefa czasowa to teraz {zone}.",
-      "zone_host": "Strefa czasowa: {zone}    Nazwa hosta: {host}"
+      "zone_host": "Strefa czasowa: {zone}    Nazwa hosta: {host}",
+      "menu_database": "Sprawdź bazę danych",
+      "database_ok": "Żadna tabela bazy danych nie jest uszkodzona.",
+      "database_ask": "Baza danych jest uszkodzona. Naprawić ją i uruchomić teraz serwer ponownie? Aktywne sesje się zakończą.\n\n{report}",
+      "database_started": "Serwer naprawia bazę danych i uruchamia się ponownie."
     }
   },
   "attestation": {
@@ -1442,7 +1446,9 @@
     "value_computer": "komputer",
     "value_server_page": "strona Serwer",
     "value_command_line": "wiersz poleceń",
-    "value_installer": "instalator"
+    "value_installer": "instalator",
+    "action_database_repaired": "Naprawa bazy danych",
+    "action_damaged_database_deleted": "Usunięto uszkodzony plik bazy danych"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",
@@ -1609,7 +1615,8 @@
     "detections_chain": "Codziennie sprawdzaj łańcuch skrótów dziennika audytu",
     "unit_minutes": "min",
     "unit_devices": "urządzeń",
-    "unit_devices_within": "urządzeń w ciągu"
+    "unit_devices_within": "urządzeń w ciągu",
+    "chain_gap": "Naprawa bazy danych opróżniła dziennik audytu {when}. Brakuje wpisów do numeru {seq}, chyba że przywróciła je kopia zapasowa."
   },
   "auth": {
     "account_disabled": "To konto jest wyłączone. Skontaktuj się z administratorem.",
@@ -2101,7 +2108,47 @@
     "restored_org_accounts": "Te konta organizacji były usunięte na tym serwerze. Wróciły bez hasła. Aby konto mogło się zalogować, ustaw nowe za pomocą neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Jeśli żadnym kontem z kopii zapasowej nie da się zalogować, ustaw nowe hasło na samym serwerze: neodesk-server reset-password",
     "restored_accounts_enabled": "Te konta były usunięte na tym serwerze. Wróciły i mogą się logować: {names}",
-    "table_chat": "Wiadomości czatu"
+    "table_chat": "Wiadomości czatu",
+    "damaged_title": "Uszkodzona baza danych",
+    "damaged_note": "Te tabele bazy danych są uszkodzone. Wszystko, co z nich korzysta, nie działa:",
+    "damaged_index": "W tych tabelach uszkodzony jest tylko indeks, więc przy naprawie nic nie zginie: {tables}.",
+    "repair_title": "Napraw bazę danych",
+    "repair_help": "Opróżnia uszkodzone tabele i zachowuje całą resztę. Potem możesz je wypełnić z kopii zapasowej. Serwer uruchomi się ponownie.",
+    "repair_button": "Napraw…",
+    "repair_question": "Naprawić bazę danych?",
+    "repair_message": "Serwer uruchomi się z nowym plikiem bazy danych. Te tabele będą puste, dopóki nie przywrócisz ich z kopii zapasowej: {tables}.",
+    "repair_message_index": "Serwer uruchomi się z nowym plikiem bazy danych. Nic nie zginie.",
+    "repair_message_file": "Uszkodzony plik zostaje na serwerze, dopóki go nie usuniesz. Jeśli możesz, zrób najpierw migawkę maszyny.",
+    "repair_confirm": "Napraw i uruchom ponownie",
+    "repair_running": "Serwer uruchamia się ponownie i naprawia bazę danych. Nie zamykaj tej strony.",
+    "repair_by_hand": "Uruchom teraz serwer ponownie. Naprawi bazę danych przy starcie.",
+    "repair_failed": "Ostatnia naprawa niczego nie zmieniła: {error}",
+    "repaired_title": "Naprawiona baza danych",
+    "emptied_title": "Puste od naprawy: {tables}",
+    "emptied_help": "Przywróć je poniżej z kopii zapasowej. Cała reszta pozostanie bez zmian.",
+    "kept_title": "Uszkodzony plik bazy danych, {size}",
+    "kept_help": "Zachowany jako {file}. Usuń go, gdy niczego już nie brakuje.",
+    "kept_question": "Usunąć uszkodzony plik bazy danych?",
+    "kept_message": "Plik {file} zostanie trwale usunięty.",
+    "only_emptied": "Tylko tabele opróżnione przez naprawę",
+    "only_emptied_hint": "{tables}. Cała reszta bazy danych pozostanie taka, jaka jest teraz.",
+    "confirm_emptied": "Te tabele zostaną wypełnione z pliku {file}: {tables}. Wiersze zapisane od czasu naprawy pozostaną.",
+    "filled_rows": "Przywrócone wiersze w {table}: {added}",
+    "filled_rows_kept": "Przywrócone wiersze w {table}: {added}, pominięte z powodu nowszych: {kept}",
+    "repair_postgres": "Ten serwer używa PostgreSQL. Napraw tabele narzędziami PostgreSQL.",
+    "repair_impossible": "Konsola nie może naprawić tej bazy danych: {error}",
+    "repair_refused": "Serwer potrzebuje zawartości tych tabel, więc naprawa ich nie opróżnia: {tables}. Przywróć kopię zapasową na nowym serwerze.",
+    "repair_nothing": "Żadna tabela nie jest już uszkodzona.",
+    "repair_changed": "Teraz uszkodzona jest też inna tabela. Wczytaj stronę ponownie i sprawdź listę.",
+    "repair_no_space": "Naprawa potrzebuje jeszcze {missing} wolnego miejsca w {folder}.",
+    "fill_nothing": "Nie ma tabel opróżnionych przez naprawę.",
+    "fill_other_server": "Ta kopia zapasowa powstała na innym serwerze. Jej wiersze należałyby tu do niewłaściwych kont i urządzeń.",
+    "loss_audit_log": "Jego wpisy przepadną, jeśli nie ma ich w kopii zapasowej. Do czasu naprawy nikt nie może się zalogować.",
+    "loss_sign_ins": "Potem wszyscy muszą zalogować się ponownie.",
+    "table_ticket_comments": "Komentarze do zgłoszeń",
+    "table_ticket_files": "Pliki w zgłoszeniach",
+    "table_sign_ins": "Logowania do konsoli",
+    "table_app_sign_ins": "Logowania w aplikacjach"
   },
   "branding": {
     "app_name": "Nazwa aplikacji",

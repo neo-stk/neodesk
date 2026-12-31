@@ -685,7 +685,11 @@
       "status": "Máy chủ: {server}",
       "timezone_ask": "Múi giờ, ví dụ Europe/Berlin. Khung giờ cập nhật theo múi giờ này.",
       "timezone_done": "Múi giờ giờ là {zone}.",
-      "zone_host": "Múi giờ: {zone}    Tên máy: {host}"
+      "zone_host": "Múi giờ: {zone}    Tên máy: {host}",
+      "menu_database": "Kiểm tra cơ sở dữ liệu",
+      "database_ok": "Không có bảng nào của cơ sở dữ liệu bị hỏng.",
+      "database_ask": "Cơ sở dữ liệu bị hỏng. Sửa và khởi động lại máy chủ ngay? Các phiên đang hoạt động sẽ kết thúc.\n\n{report}",
+      "database_started": "Máy chủ sửa cơ sở dữ liệu và khởi động lại."
     }
   },
   "attestation": {
@@ -1434,7 +1438,9 @@
     "value_computer": "máy tính",
     "value_server_page": "trang Máy chủ",
     "value_command_line": "dòng lệnh",
-    "value_installer": "trình cài đặt"
+    "value_installer": "trình cài đặt",
+    "action_database_repaired": "Sửa cơ sở dữ liệu",
+    "action_damaged_database_deleted": "Đã xóa tệp cơ sở dữ liệu bị hỏng"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",
@@ -1601,7 +1607,8 @@
     "detections_chain": "Kiểm tra chuỗi băm của nhật ký kiểm tra mỗi ngày",
     "unit_minutes": "phút",
     "unit_devices": "thiết bị",
-    "unit_devices_within": "thiết bị trong vòng"
+    "unit_devices_within": "thiết bị trong vòng",
+    "chain_gap": "Một lần sửa cơ sở dữ liệu đã làm trống nhật ký kiểm tra vào {when}. Các mục đến số {seq} bị thiếu trừ khi bản sao lưu đã đưa chúng trở lại."
   },
   "auth": {
     "account_disabled": "Tài khoản này đã bị vô hiệu hóa. Hãy liên hệ quản trị viên.",
@@ -2087,7 +2094,47 @@
     "restored_org_accounts": "Các tài khoản tổ chức này đã bị xóa trên máy chủ này. Chúng đã trở lại nhưng không có mật khẩu. Để một tài khoản có thể đăng nhập, hãy đặt mật khẩu mới bằng neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Nếu không tài khoản nào trong bản sao lưu đăng nhập được, hãy đặt mật khẩu mới ngay trên máy chủ: neodesk-server reset-password",
     "restored_accounts_enabled": "Các tài khoản này đã bị xóa trên máy chủ này. Chúng đã trở lại và có thể đăng nhập: {names}",
-    "table_chat": "Tin nhắn trò chuyện"
+    "table_chat": "Tin nhắn trò chuyện",
+    "damaged_title": "Cơ sở dữ liệu bị hỏng",
+    "damaged_note": "Các bảng này của cơ sở dữ liệu bị hỏng. Những gì dùng chúng không hoạt động:",
+    "damaged_index": "Các bảng này chỉ hỏng chỉ mục, nên khi sửa không mất gì: {tables}.",
+    "repair_title": "Sửa cơ sở dữ liệu",
+    "repair_help": "Làm trống các bảng bị hỏng và giữ lại mọi thứ khác. Sau đó bạn có thể nạp lại chúng từ bản sao lưu. Máy chủ khởi động lại.",
+    "repair_button": "Sửa…",
+    "repair_question": "Sửa cơ sở dữ liệu?",
+    "repair_message": "Máy chủ khởi động lại với tệp cơ sở dữ liệu mới. Các bảng này sẽ trống cho đến khi bạn khôi phục chúng từ bản sao lưu: {tables}.",
+    "repair_message_index": "Máy chủ khởi động lại với tệp cơ sở dữ liệu mới. Không mất gì cả.",
+    "repair_message_file": "Tệp bị hỏng vẫn ở trên máy chủ cho đến khi bạn xóa. Nếu có thể, hãy tạo ảnh chụp nhanh của máy trước.",
+    "repair_confirm": "Sửa và khởi động lại",
+    "repair_running": "Máy chủ đang khởi động lại và sửa cơ sở dữ liệu. Hãy để trang này mở.",
+    "repair_by_hand": "Bây giờ hãy khởi động lại máy chủ. Máy chủ sửa cơ sở dữ liệu khi khởi động.",
+    "repair_failed": "Lần sửa gần nhất không thay đổi gì: {error}",
+    "repaired_title": "Cơ sở dữ liệu đã sửa",
+    "emptied_title": "Trống từ khi sửa: {tables}",
+    "emptied_help": "Khôi phục chúng từ bản sao lưu bên dưới. Mọi thứ khác giữ nguyên.",
+    "kept_title": "Tệp cơ sở dữ liệu bị hỏng, {size}",
+    "kept_help": "Được giữ tại {file}. Hãy xóa khi không còn thiếu gì.",
+    "kept_question": "Xóa tệp cơ sở dữ liệu bị hỏng?",
+    "kept_message": "{file} sẽ bị xóa vĩnh viễn.",
+    "only_emptied": "Chỉ các bảng mà lần sửa đã làm trống",
+    "only_emptied_hint": "{tables}. Mọi thứ khác trong cơ sở dữ liệu giữ nguyên như hiện tại.",
+    "confirm_emptied": "Các bảng này được nạp từ {file}: {tables}. Các dòng được ghi từ khi sửa vẫn giữ nguyên.",
+    "filled_rows": "Số dòng trở lại trong {table}: {added}",
+    "filled_rows_kept": "Số dòng trở lại trong {table}: {added}, bỏ qua vì đã có dòng mới hơn: {kept}",
+    "repair_postgres": "Máy chủ này dùng PostgreSQL. Hãy sửa các bảng bằng công cụ của PostgreSQL.",
+    "repair_impossible": "Bảng điều khiển không thể sửa cơ sở dữ liệu này: {error}",
+    "repair_refused": "Máy chủ cần nội dung của các bảng này nên việc sửa không làm trống chúng: {tables}. Hãy khôi phục bản sao lưu trên một máy chủ mới.",
+    "repair_nothing": "Không còn bảng nào bị hỏng.",
+    "repair_changed": "Hiện có thêm một bảng khác bị hỏng. Hãy tải lại trang và kiểm tra danh sách.",
+    "repair_no_space": "Việc sửa cần thêm {missing} dung lượng trống trong {folder}.",
+    "fill_nothing": "Không có bảng nào bị lần sửa làm trống.",
+    "fill_other_server": "Bản sao lưu này được tạo trên máy chủ khác. Các dòng của nó sẽ thuộc về sai tài khoản và thiết bị ở đây.",
+    "loss_audit_log": "Các mục của nó sẽ mất trừ khi có trong bản sao lưu. Cho đến khi sửa xong, không ai đăng nhập được.",
+    "loss_sign_ins": "Sau đó mọi người phải đăng nhập lại.",
+    "table_ticket_comments": "Bình luận của ticket",
+    "table_ticket_files": "Tệp trong ticket",
+    "table_sign_ins": "Lượt đăng nhập bảng điều khiển",
+    "table_app_sign_ins": "Lượt đăng nhập trong ứng dụng"
   },
   "branding": {
     "app_name": "Tên ứng dụng",

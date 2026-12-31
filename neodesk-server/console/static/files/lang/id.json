@@ -685,7 +685,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Zona waktu, seperti Europe/Berlin. Jendela pembaruan mengikutinya.",
       "timezone_done": "Zona waktu kini {zone}.",
-      "zone_host": "Zona waktu: {zone}    Nama host: {host}"
+      "zone_host": "Zona waktu: {zone}    Nama host: {host}",
+      "menu_database": "Periksa database",
+      "database_ok": "Tidak ada tabel database yang rusak.",
+      "database_ask": "Database rusak. Perbaiki dan mulai ulang server sekarang? Sesi aktif berakhir.\n\n{report}",
+      "database_started": "Server memperbaiki database dan mulai lagi."
     }
   },
   "attestation": {
@@ -1434,7 +1438,9 @@
     "value_computer": "komputer",
     "value_server_page": "halaman Server",
     "value_command_line": "baris perintah",
-    "value_installer": "penginstal"
+    "value_installer": "penginstal",
+    "action_database_repaired": "Perbaikan database",
+    "action_damaged_database_deleted": "File database rusak dihapus"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",
@@ -1601,7 +1607,8 @@
     "detections_chain": "Periksa rantai hash log audit setiap hari",
     "unit_minutes": "menit",
     "unit_devices": "perangkat",
-    "unit_devices_within": "perangkat dalam"
+    "unit_devices_within": "perangkat dalam",
+    "chain_gap": "Perbaikan database mengosongkan log audit pada {when}. Entri sampai nomor {seq} hilang kecuali sudah dikembalikan oleh cadangan."
   },
   "auth": {
     "account_disabled": "Akun ini dinonaktifkan. Hubungi administrator.",
@@ -2087,7 +2094,47 @@
     "restored_org_accounts": "Akun organisasi ini telah dihapus di server ini. Akun ini kembali tanpa kata sandi. Agar akun dapat masuk, tetapkan yang baru dengan neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Jika tidak ada akun dari cadangan yang dapat masuk, tetapkan kata sandi baru di server itu sendiri: neodesk-server reset-password",
     "restored_accounts_enabled": "Akun-akun ini telah dihapus di server ini. Akun ini kembali dan dapat masuk: {names}",
-    "table_chat": "Pesan obrolan"
+    "table_chat": "Pesan obrolan",
+    "damaged_title": "Database rusak",
+    "damaged_note": "Tabel database berikut rusak. Semua yang memakainya tidak berfungsi:",
+    "damaged_index": "Pada tabel berikut hanya indeks yang rusak, jadi perbaikan tidak menghilangkan apa pun: {tables}.",
+    "repair_title": "Perbaiki database",
+    "repair_help": "Mengosongkan tabel yang rusak dan mempertahankan yang lain. Anda bisa mengisinya dari cadangan setelah itu. Server dimulai ulang.",
+    "repair_button": "Perbaiki…",
+    "repair_question": "Perbaiki database?",
+    "repair_message": "Server dimulai ulang dengan file database baru. Tabel berikut kosong sampai Anda memulihkannya dari cadangan: {tables}.",
+    "repair_message_index": "Server dimulai ulang dengan file database baru. Tidak ada yang hilang.",
+    "repair_message_file": "File yang rusak tetap ada di server sampai Anda menghapusnya. Buat snapshot mesin terlebih dahulu jika bisa.",
+    "repair_confirm": "Perbaiki dan mulai ulang",
+    "repair_running": "Server dimulai ulang dan memperbaiki database. Biarkan halaman ini terbuka.",
+    "repair_by_hand": "Mulai ulang server sekarang. Server memperbaiki database saat dimulai.",
+    "repair_failed": "Perbaikan terakhir tidak mengubah apa pun: {error}",
+    "repaired_title": "Database yang diperbaiki",
+    "emptied_title": "Kosong sejak perbaikan: {tables}",
+    "emptied_help": "Pulihkan dari cadangan di bawah. Yang lain tetap seperti semula.",
+    "kept_title": "File database rusak, {size}",
+    "kept_help": "Disimpan sebagai {file}. Hapus setelah tidak ada lagi yang kurang.",
+    "kept_question": "Hapus file database yang rusak?",
+    "kept_message": "{file} dihapus untuk selamanya.",
+    "only_emptied": "Hanya tabel yang dikosongkan perbaikan",
+    "only_emptied_hint": "{tables}. Yang lain di database tetap seperti sekarang.",
+    "confirm_emptied": "Tabel berikut diisi dari {file}: {tables}. Baris yang ditulis sejak perbaikan tetap ada.",
+    "filled_rows": "Baris yang kembali di {table}: {added}",
+    "filled_rows_kept": "Baris yang kembali di {table}: {added}, dilewati karena ada yang lebih baru: {kept}",
+    "repair_postgres": "Server ini memakai PostgreSQL. Perbaiki tabel dengan alat PostgreSQL sendiri.",
+    "repair_impossible": "Konsol tidak dapat memperbaiki database ini: {error}",
+    "repair_refused": "Server memerlukan isi tabel berikut, jadi perbaikan tidak mengosongkannya: {tables}. Pulihkan cadangan di server baru.",
+    "repair_nothing": "Tidak ada lagi tabel yang rusak.",
+    "repair_changed": "Sekarang ada tabel lain yang rusak. Muat ulang halaman dan periksa daftarnya.",
+    "repair_no_space": "Perbaikan memerlukan {missing} ruang kosong lagi di {folder}.",
+    "fill_nothing": "Tidak ada tabel yang dikosongkan oleh perbaikan.",
+    "fill_other_server": "Cadangan ini dibuat di server lain. Barisnya akan menjadi milik akun dan perangkat yang salah di sini.",
+    "loss_audit_log": "Entrinya hilang kecuali ada di cadangan. Sampai diperbaiki, tidak ada yang bisa masuk.",
+    "loss_sign_ins": "Setelah itu semua orang harus masuk lagi.",
+    "table_ticket_comments": "Komentar tiket",
+    "table_ticket_files": "File pada tiket",
+    "table_sign_ins": "Proses masuk ke konsol",
+    "table_app_sign_ins": "Proses masuk di aplikasi"
   },
   "branding": {
     "app_name": "Nama Aplikasi",

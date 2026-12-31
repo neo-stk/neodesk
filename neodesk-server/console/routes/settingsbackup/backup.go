@@ -88,7 +88,11 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 }
 
 // tableTexts are the words the console has for the tables that matter most.
-var tableTexts = map[string]string{"users": "backup.stat_users", "peers": "nav.devices", "audit_log": "auditforward.group_audit", "chat_messages": "backups_page.table_chat"}
+var tableTexts = map[string]string{"users": "backup.stat_users", "peers": "nav.devices", "audit_log": "auditforward.group_audit", "chat_messages": "backups_page.table_chat",
+	"tickets": "nav.tickets", "ticket_comments": "backups_page.table_ticket_comments", "ticket_attachments": "backups_page.table_ticket_files",
+	"panel_sessions": "backups_page.table_sign_ins", "client_sessions": "backups_page.table_app_sign_ins", "address_books": "nav.address_books",
+	"alert_history": "reports.alerts", "help_requests": "nav.help_requests", "saved_reports": "reports.saved",
+}
 
 // TableLabel is the console's word for a table in the language of r, "" for
 // a table without one.
@@ -217,7 +221,7 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(ctx)
 
 	if archive {
-		result, err := h.backups.RestoreFullBackup(ctx, buf, backup.RestoreOptions{
+		opts := backup.RestoreOptions{
 			Database: notFalse("restore_database"),
 			Uploads:  notFalse("restore_uploads"),
 			Secrets:  isTrue("restore_secrets"),
@@ -226,7 +230,26 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 			Account:  kit.ActorID(r),
 
 			WithoutAccounts: isTrue("allow_missing_accounts"),
-		})
+		}
+		// Only the tables a repair emptied: the rest of the database stays,
+		// and of the other parts comes back what is asked for
+		var filled []string
+		var tables []filledView
+		var warnings []string
+		if isTrue("restore_emptied") {
+			res, ok := h.fillEmptied(w, r, buf)
+			if !ok {
+				return
+			}
+			filled, tables = filledTables(r, res)
+			warnings = append([]string{}, res.Warnings...)
+			opts.Database, opts.GoDB, opts.Uploads = false, false, isTrue("restore_uploads")
+			if !opts.Uploads && !opts.Secrets && !opts.Env {
+				kit.OK(w, r, filledAnswer{Type: "emptied", Restored: filled, Skipped: []string{}, Warnings: warnings, Filled: tables})
+				return
+			}
+		}
+		result, err := h.backups.RestoreFullBackup(ctx, buf, opts)
 		if errors.Is(err, backup.ErrNoAccounts) {
 			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "backups_page.restore_no_accounts", nil), "accounts_missing")
 			return
@@ -242,9 +265,12 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		h.audit(r, details+accessNote(result.Access))
 		data := branding.NewObject()
 		data.Set("type", "full")
-		data.Set("restored", strings2any(result.Restored))
+		data.Set("restored", strings2any(append(filled, result.Restored...)))
 		data.Set("skipped", strings2any(result.Skipped))
-		data.Set("warnings", strings2any(result.Warnings))
+		data.Set("warnings", strings2any(append(warnings, result.Warnings...)))
+		if tables != nil {
+			data.Set("filled", filledList(tables))
+		}
 		data.Set("requires_restart", result.RequiresRestart)
 		setAccess(data, result.Access)
 		if len(result.Missing) > 0 {

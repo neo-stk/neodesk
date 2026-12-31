@@ -607,9 +607,10 @@ test_old_backup_restores() (
     mgr 'COMMAND=install; do_install' > /dev/null 2>&1 || fail "the install failed"
     : > "$CALLS"
     mgr 'backup_volumes' > /dev/null 2>&1 || fail "the backup failed"
-    grep -q '^run .*-v neodesk-data:/backup/neodesk:ro .*czf /out/neodesk-[0-9-]*\.tar\.gz -C /backup neodesk console' "$CALLS" \
+    grep -q '^run .*-v neodesk-data:/backup/neodesk:ro .*czf /out/neodesk-[0-9-]*\.tar\.gz --exclude=neodesk/\*\.damaged-\* -C /backup neodesk console' "$CALLS" \
         || fail "a backup does not hold the folders neodesk and console: $(grep '^run' "$CALLS")"
-    if grep -q -- '--exclude' "$CALLS"; then fail "a backup made by hand leaves something out: $(grep '^run' "$CALLS")"; fi
+    # Only the damaged file of a database repair stays out of a backup made by hand
+    if grep -q -- '--exclude=console' "$CALLS"; then fail "a backup made by hand leaves something out: $(grep '^run' "$CALLS")"; fi
     # An update's backup leaves the imported Companion releases out, and the
     # restore keeps them
     : > "$CALLS"

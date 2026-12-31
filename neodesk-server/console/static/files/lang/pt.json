@@ -679,7 +679,11 @@
       "status": "Servidor: {server}",
       "timezone_ask": "Fuso horário, como Europe/Berlin. A janela de atualizações o segue.",
       "timezone_done": "O fuso horário agora é {zone}.",
-      "zone_host": "Fuso horário: {zone}    Nome do host: {host}"
+      "zone_host": "Fuso horário: {zone}    Nome do host: {host}",
+      "menu_database": "Verificar a base de dados",
+      "database_ok": "Nenhuma tabela da base de dados está danificada.",
+      "database_ask": "A base de dados está danificada. Repará-la e reiniciar o servidor agora? As sessões ativas terminam.\n\n{report}",
+      "database_started": "O servidor repara a base de dados e volta a arrancar."
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "o computador",
     "value_server_page": "a página Servidor",
     "value_command_line": "a linha de comandos",
-    "value_installer": "o instalador"
+    "value_installer": "o instalador",
+    "action_database_repaired": "Reparação da base de dados",
+    "action_damaged_database_deleted": "Ficheiro de base de dados danificado eliminado"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "Verificar todos os dias a cadeia de hash do registo de auditoria",
     "unit_minutes": "minutos",
     "unit_devices": "dispositivos",
-    "unit_devices_within": "dispositivos em"
+    "unit_devices_within": "dispositivos em",
+    "chain_gap": "Uma reparação da base de dados esvaziou o registo de auditoria em {when}. Faltam as entradas até ao número {seq}, a não ser que uma cópia de segurança as tenha reposto."
   },
   "auth": {
     "account_disabled": "Esta conta está desativada. Fale com um administrador.",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "Estas contas de organizações tinham sido excluídas neste servidor. Estão de volta sem senha. Para que uma possa iniciar sessão, defina uma nova com neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Se nenhuma conta da cópia de segurança conseguir iniciar sessão, defina uma nova senha no próprio servidor: neodesk-server reset-password",
     "restored_accounts_enabled": "Estas contas tinham sido excluídas neste servidor. Estão de volta e podem iniciar sessão: {names}",
-    "table_chat": "Mensagens do chat"
+    "table_chat": "Mensagens do chat",
+    "damaged_title": "Base de dados danificada",
+    "damaged_note": "Estas tabelas da base de dados estão danificadas. O que as usa não funciona:",
+    "damaged_index": "Nestas tabelas só um índice está danificado, por isso a reparação não perde nada: {tables}.",
+    "repair_title": "Reparar a base de dados",
+    "repair_help": "Esvazia as tabelas danificadas e mantém tudo o resto. Depois pode preenchê-las a partir de uma cópia de segurança. O servidor reinicia.",
+    "repair_button": "Reparar…",
+    "repair_question": "Reparar a base de dados?",
+    "repair_message": "O servidor reinicia com um novo ficheiro de base de dados. Estas tabelas ficam vazias até as restaurar a partir de uma cópia de segurança: {tables}.",
+    "repair_message_index": "O servidor reinicia com um novo ficheiro de base de dados. Nada se perde.",
+    "repair_message_file": "O ficheiro danificado fica no servidor até o eliminar. Se puder, faça antes um instantâneo da máquina.",
+    "repair_confirm": "Reparar e reiniciar",
+    "repair_running": "O servidor reinicia e repara a base de dados. Mantenha esta página aberta.",
+    "repair_by_hand": "Reinicie agora o servidor. Ele repara a base de dados ao arrancar.",
+    "repair_failed": "A última reparação não alterou nada: {error}",
+    "repaired_title": "Base de dados reparada",
+    "emptied_title": "Vazias desde a reparação: {tables}",
+    "emptied_help": "Restaure-as abaixo a partir de uma cópia de segurança. Tudo o resto fica como está.",
+    "kept_title": "Ficheiro de base de dados danificado, {size}",
+    "kept_help": "Guardado como {file}. Elimine-o quando já não faltar nada.",
+    "kept_question": "Eliminar o ficheiro de base de dados danificado?",
+    "kept_message": "{file} é eliminado definitivamente.",
+    "only_emptied": "Só as tabelas que a reparação esvaziou",
+    "only_emptied_hint": "{tables}. Tudo o resto na base de dados fica como está agora.",
+    "confirm_emptied": "Estas tabelas são preenchidas a partir de {file}: {tables}. As linhas escritas desde a reparação ficam.",
+    "filled_rows": "Linhas repostas em {table}: {added}",
+    "filled_rows_kept": "Linhas repostas em {table}: {added}, deixadas de fora por haver mais recentes: {kept}",
+    "repair_postgres": "Este servidor usa PostgreSQL. Repare as tabelas com as ferramentas do PostgreSQL.",
+    "repair_impossible": "A consola não consegue reparar esta base de dados: {error}",
+    "repair_refused": "O servidor precisa do conteúdo destas tabelas, por isso uma reparação não as esvazia: {tables}. Restaure uma cópia de segurança num servidor novo.",
+    "repair_nothing": "Já não há nenhuma tabela danificada.",
+    "repair_changed": "Agora há outra tabela danificada. Volte a carregar a página e verifique a lista.",
+    "repair_no_space": "Faltam {missing} de espaço livre em {folder} para a reparação.",
+    "fill_nothing": "Não há tabelas esvaziadas por uma reparação.",
+    "fill_other_server": "Esta cópia de segurança foi feita noutro servidor. Aqui, as suas linhas pertenceriam às contas e aos dispositivos errados.",
+    "loss_audit_log": "As suas entradas perdem-se, a não ser que estejam numa cópia de segurança. Até à reparação, ninguém consegue iniciar sessão.",
+    "loss_sign_ins": "Depois, todos têm de iniciar sessão novamente.",
+    "table_ticket_comments": "Comentários dos tickets",
+    "table_ticket_files": "Ficheiros dos tickets",
+    "table_sign_ins": "Inícios de sessão na consola",
+    "table_app_sign_ins": "Inícios de sessão nas aplicações"
   },
   "branding": {
     "app_name": "Nome da aplicação",

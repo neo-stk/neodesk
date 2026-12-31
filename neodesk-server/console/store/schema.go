@@ -192,7 +192,7 @@ func (m *migration) run(ctx context.Context, conn *sql.Conn, steps []step) (fail
 			failed, err = step{name: steps[len(steps)-1].name}, fmt.Errorf("commit: %w", cErr)
 		}
 	}()
-	tx := &Tx{tx: sqlTx, dialect: m.dialect, damaged: &damagedTables{}}
+	tx := &Tx{tx: sqlTx, dialect: m.dialect, db: &DB{}}
 	for _, st := range steps {
 		if err := st.run(ctx, tx, m); err != nil {
 			return st, err

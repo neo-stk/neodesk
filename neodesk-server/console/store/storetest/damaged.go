@@ -37,10 +37,15 @@ func Damaged(t testing.TB) (*store.DB, error) {
 	if err := errors.Join(err, f.Close()); err != nil {
 		t.Fatal(err)
 	}
-	if db, err = store.OpenSQLite(path); err != nil {
-		t.Fatal(err)
+	open := func() *store.DB {
+		db, err := store.OpenSQLite(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = db.Close() })
+		return db
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	_, err = db.Exec(t.Context(), `UPDATE broken SET a = ''`)
-	return db, err
+	_, damage := open().Exec(t.Context(), `UPDATE broken SET a = ''`)
+	// another one: it doesn't know of the damage yet
+	return open(), damage
 }

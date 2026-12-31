@@ -679,7 +679,11 @@
       "status": "伺服器：{server}",
       "timezone_ask": "時區，例如 Europe/Berlin。更新時段依它計算。",
       "timezone_done": "時區現在是 {zone}。",
-      "zone_host": "時區：{zone}    主機名稱：{host}"
+      "zone_host": "時區：{zone}    主機名稱：{host}",
+      "menu_database": "檢查資料庫",
+      "database_ok": "資料庫中沒有損毀的資料表。",
+      "database_ask": "資料庫已損毀。現在修復並重新啟動伺服器嗎？使用中的工作階段將結束。\n\n{report}",
+      "database_started": "伺服器會修復資料庫並重新啟動。"
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "電腦",
     "value_server_page": "「伺服器」頁面",
     "value_command_line": "命令列",
-    "value_installer": "安裝程式"
+    "value_installer": "安裝程式",
+    "action_database_repaired": "資料庫修復",
+    "action_damaged_database_deleted": "已刪除損毀的資料庫檔案"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "每天檢查稽核記錄的雜湊鏈",
     "unit_minutes": "分鐘",
     "unit_devices": "台裝置",
-    "unit_devices_within": "台，時間："
+    "unit_devices_within": "台，時間：",
+    "chain_gap": "資料庫修復於 {when} 清空了稽核記錄。編號 {seq} 及之前的項目遺失，除非已從備份還原。"
   },
   "auth": {
     "account_disabled": "此帳戶已停用。請聯絡管理員。",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "這些組織帳號先前已在此伺服器上刪除。它們已復原但沒有密碼。若要讓某個帳號登入，請使用 neodesk organizations user-set ORG-ID USER-ID -f password=... 設定新密碼：{names}",
     "restored_no_way_in": "如果備份中沒有任何帳號可以登入，請直接在伺服器上設定新密碼：neodesk-server reset-password",
     "restored_accounts_enabled": "這些帳號先前已在此伺服器上刪除。它們已復原並且可以登入：{names}",
-    "table_chat": "聊天訊息"
+    "table_chat": "聊天訊息",
+    "damaged_title": "資料庫已損毀",
+    "damaged_note": "資料庫中的下列資料表已損毀。使用這些資料表的功能無法運作：",
+    "damaged_index": "下列資料表只有索引損毀，修復不會遺失任何內容：{tables}。",
+    "repair_title": "修復資料庫",
+    "repair_help": "清空已損毀的資料表，保留其他所有內容。之後你可以從備份填回資料。伺服器會重新啟動。",
+    "repair_button": "修復…",
+    "repair_question": "要修復資料庫嗎？",
+    "repair_message": "伺服器會使用新的資料庫檔案重新啟動。在你從備份還原之前，下列資料表為空：{tables}。",
+    "repair_message_index": "伺服器會使用新的資料庫檔案重新啟動。不會遺失任何內容。",
+    "repair_message_file": "損毀的檔案會留在伺服器上，直到你將其刪除。如果可以，請先為這台機器建立快照。",
+    "repair_confirm": "修復並重新啟動",
+    "repair_running": "伺服器正在重新啟動並修復資料庫。請保持此頁面開啟。",
+    "repair_by_hand": "現在請重新啟動伺服器。它會在啟動時修復資料庫。",
+    "repair_failed": "上次修復沒有變更任何內容：{error}",
+    "repaired_title": "已修復的資料庫",
+    "emptied_title": "修復後為空：{tables}",
+    "emptied_help": "請在下方從備份還原它們。其他內容維持不變。",
+    "kept_title": "損毀的資料庫檔案，{size}",
+    "kept_help": "保存為 {file}。確認沒有缺少內容後再刪除。",
+    "kept_question": "要刪除損毀的資料庫檔案嗎？",
+    "kept_message": "{file} 將被永久刪除。",
+    "only_emptied": "僅修復時清空的資料表",
+    "only_emptied_hint": "{tables}。資料庫中的其他內容維持現狀。",
+    "confirm_emptied": "將從 {file} 填入下列資料表：{tables}。修復之後寫入的資料列會保留。",
+    "filled_rows": "{table} 中還原的資料列：{added}",
+    "filled_rows_kept": "{table} 中還原的資料列：{added}，因已有較新的資料列而略過：{kept}",
+    "repair_postgres": "這台伺服器使用 PostgreSQL。請用 PostgreSQL 自己的工具修復這些資料表。",
+    "repair_impossible": "主控台無法修復此資料庫：{error}",
+    "repair_refused": "伺服器需要下列資料表中的內容，因此修復不會清空它們：{tables}。請在新伺服器上還原備份。",
+    "repair_nothing": "已經沒有損毀的資料表。",
+    "repair_changed": "現在又有一個資料表損毀。請重新載入頁面並檢查清單。",
+    "repair_no_space": "修復還需要 {folder} 中有 {missing} 可用空間。",
+    "fill_nothing": "沒有被修復清空的資料表。",
+    "fill_other_server": "此備份是在另一台伺服器上建立的。它的資料列在這裡會屬於錯誤的帳戶和裝置。",
+    "loss_audit_log": "除非備份中有，否則其項目會遺失。修復之前，任何人都無法登入。",
+    "loss_sign_ins": "之後所有人都需要重新登入。",
+    "table_ticket_comments": "工單留言",
+    "table_ticket_files": "工單檔案",
+    "table_sign_ins": "主控台登入",
+    "table_app_sign_ins": "應用程式登入"
   },
   "branding": {
     "app_name": "應用名稱",

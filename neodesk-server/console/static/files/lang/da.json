@@ -685,7 +685,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Tidszone, som Europe/Berlin. Opdateringsvinduet følger den.",
       "timezone_done": "Tidszonen er nu {zone}.",
-      "zone_host": "Tidszone: {zone}    Værtsnavn: {host}"
+      "zone_host": "Tidszone: {zone}    Værtsnavn: {host}",
+      "menu_database": "Tjek databasen",
+      "database_ok": "Ingen tabel i databasen er beskadiget.",
+      "database_ask": "Databasen er beskadiget. Reparer den og genstart serveren nu? Aktive sessioner afsluttes.\n\n{report}",
+      "database_started": "Serveren reparerer databasen og starter igen."
     }
   },
   "attestation": {
@@ -1434,7 +1438,9 @@
     "value_computer": "computeren",
     "value_server_page": "siden Server",
     "value_command_line": "kommandolinjen",
-    "value_installer": "installationsprogrammet"
+    "value_installer": "installationsprogrammet",
+    "action_database_repaired": "Reparation af databasen",
+    "action_damaged_database_deleted": "Beskadiget databasefil slettet"
   },
   "auditforward": {
     "action_failed": "Det lykkedes ikke: {reason}",
@@ -1601,7 +1607,8 @@
     "detections_chain": "Kontrollér revisionsloggens hashkæde hver dag",
     "unit_minutes": "minutter",
     "unit_devices": "enheder",
-    "unit_devices_within": "enheder inden for"
+    "unit_devices_within": "enheder inden for",
+    "chain_gap": "En reparation af databasen tømte revisionsloggen den {when}. Poster til og med nummer {seq} mangler, medmindre en sikkerhedskopi bragte dem tilbage."
   },
   "auth": {
     "account_disabled": "Denne konto er deaktiveret. Kontakt en administrator.",
@@ -2087,7 +2094,47 @@
     "restored_org_accounts": "Disse organisationskonti var slettet på denne server. De er tilbage uden adgangskode. Angiv en ny med neodesk organizations user-set ORG-ID USER-ID -f password=..., så en konto kan logge ind: {names}",
     "restored_no_way_in": "Kan ingen konto fra sikkerhedskopien logge ind, så angiv en ny adgangskode på selve serveren: neodesk-server reset-password",
     "restored_accounts_enabled": "Disse konti var slettet på denne server. De er tilbage og kan logge ind: {names}",
-    "table_chat": "Chatbeskeder"
+    "table_chat": "Chatbeskeder",
+    "damaged_title": "Beskadiget database",
+    "damaged_note": "Disse tabeller i databasen er beskadiget. Alt, der bruger dem, virker ikke:",
+    "damaged_index": "Kun et indeks er beskadiget i disse tabeller, så en reparation mister intet: {tables}.",
+    "repair_title": "Reparer databasen",
+    "repair_help": "Tømmer de beskadigede tabeller og beholder alt andet. Du kan fylde dem fra en sikkerhedskopi bagefter. Serveren genstarter.",
+    "repair_button": "Reparer…",
+    "repair_question": "Reparer databasen?",
+    "repair_message": "Serveren genstarter med en ny databasefil. Disse tabeller er så tomme, indtil du gendanner dem fra en sikkerhedskopi: {tables}.",
+    "repair_message_index": "Serveren genstarter med en ny databasefil. Intet går tabt.",
+    "repair_message_file": "Den beskadigede fil bliver på serveren, indtil du sletter den. Tag først et snapshot af maskinen, hvis du kan.",
+    "repair_confirm": "Reparer og genstart",
+    "repair_running": "Serveren genstarter og reparerer databasen. Hold denne side åben.",
+    "repair_by_hand": "Genstart serveren nu. Den reparerer databasen, når den starter.",
+    "repair_failed": "Den seneste reparation ændrede intet: {error}",
+    "repaired_title": "Repareret database",
+    "emptied_title": "Tomme siden reparationen: {tables}",
+    "emptied_help": "Gendan dem fra en sikkerhedskopi nedenfor. Alt andet forbliver, som det er.",
+    "kept_title": "Beskadiget databasefil, {size}",
+    "kept_help": "Gemt som {file}. Slet den, når der ikke mangler noget mere.",
+    "kept_question": "Slet den beskadigede databasefil?",
+    "kept_message": "{file} slettes for altid.",
+    "only_emptied": "Kun de tabeller, reparationen tømte",
+    "only_emptied_hint": "{tables}. Alt andet i databasen forbliver, som det er nu.",
+    "confirm_emptied": "Disse tabeller fyldes fra {file}: {tables}. Rækker skrevet siden reparationen bliver.",
+    "filled_rows": "Rækker tilbage i {table}: {added}",
+    "filled_rows_kept": "Rækker tilbage i {table}: {added}, udeladt på grund af nyere: {kept}",
+    "repair_postgres": "Denne server bruger PostgreSQL. Reparer tabellerne med PostgreSQL's egne værktøjer.",
+    "repair_impossible": "Konsollen kan ikke reparere denne database: {error}",
+    "repair_refused": "Serveren har brug for indholdet i disse tabeller, så en reparation tømmer dem ikke: {tables}. Gendan en sikkerhedskopi på en ny server.",
+    "repair_nothing": "Ingen tabel er beskadiget længere.",
+    "repair_changed": "En anden tabel er nu også beskadiget. Genindlæs siden, og se listen igennem.",
+    "repair_no_space": "Reparationen mangler {missing} ledig plads i {folder}.",
+    "fill_nothing": "Der er ingen tabeller, som en reparation har tømt.",
+    "fill_other_server": "Denne sikkerhedskopi er lavet på en anden server. Dens rækker ville høre til forkerte konti og enheder her.",
+    "loss_audit_log": "Posterne er væk, medmindre en sikkerhedskopi har dem. Indtil reparationen kan ingen logge ind.",
+    "loss_sign_ins": "Alle skal logge ind igen bagefter.",
+    "table_ticket_comments": "Kommentarer til sager",
+    "table_ticket_files": "Filer på sager",
+    "table_sign_ins": "Logins på konsollen",
+    "table_app_sign_ins": "Logins i apps"
   },
   "branding": {
     "app_name": "Ansøgningsnavn",

@@ -77,6 +77,8 @@ var matrixSkips = []Skip{
 	{"POST /api/settings/restart/confirm", SkipServer, "Carries out a pending restart of the server."},
 	{"POST /api/settings/advanced/restart", SkipServer, "Restarts the service a configuration file belongs to."},
 	{"POST /api/settings/connection-mode/restart", SkipServer, "Runs docker compose up for the server and ends the console process when the caller has a pending restart; PUT /api/settings/connection-mode with {} creates one."},
+	{"POST /api/settings/database/repair", SkipServer, "Restarts the server to repair the database."},
+	{"DELETE /api/settings/database/repair/file", SkipServer, "Deletes the damaged database file of a repair."},
 	{"POST /api/settings/restore", SkipServer, "Restores the console from an uploaded backup."},
 	{"POST /api/settings/restore/check", SkipServer, "Reads an uploaded backup."},
 	{"POST /api/settings/updates/install", SkipServer, "Installs a console update from GitHub."},

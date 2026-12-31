@@ -199,6 +199,22 @@ export function restoreOutcome(
 	return skipped ? 'partial' : 'ok';
 }
 
+/** The parts that bring the whole database back: "Only the tables the repair emptied" excludes them */
+export const DATABASE_PARTS: ReadonlySet<RestorePart['field']> = new Set([
+	'restore_database',
+	'restore_go_db'
+]);
+
+/** What of the ticked parts counts next to "Only the tables the repair emptied" */
+export function besideEmptied(picked: ReadonlySet<RestorePart['field']>): Set<RestorePart['field']> {
+	return new Set([...picked].filter((field) => !DATABASE_PARTS.has(field)));
+}
+
+/** Tables by the server's word for them, the others by their name in the database */
+export function tableNames(tables: readonly { name: string; label?: string | undefined }[]): string {
+	return tables.map((x) => x.label || x.name).join(', ');
+}
+
 /** The tables the console has a word for */
 const TABLE_LABELS: Record<string, string> = {
 	users: 'backup.stat_users',

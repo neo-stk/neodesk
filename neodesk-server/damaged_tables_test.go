@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 )
 
 // startNeeds are the tables without which the server or its console doesn't
@@ -45,6 +48,83 @@ func TestTheServerStartsWithDamagedTables(t *testing.T) {
 	path := filepath.Join(dir, "db.sqlite3")
 	runUntilConsole(t, dir)
 
+	if damaged := damageTables(t, path, func(table string) bool { return !slices.Contains(startNeeds, table) }); len(damaged) < 150 {
+		t.Fatalf("damaged only %d tables", len(damaged))
+	}
+
+	log := runUntilConsole(t, dir)
+	for _, table := range []string{"saved_reports", "studio_flows", "tickets", "remote_commands", "wazuh_link_suggestions", "user_preferences"} {
+		if n := strings.Count(log, "the database table "+table+" is damaged"); n != 1 {
+			t.Errorf("the log names %s %d times, want once", table, n)
+		}
+	}
+}
+
+// Every table of a server is sorted for the repair (package backup), and the
+// repair of all it may empty at once gives a server that runs. A table that
+// counts its rows without AUTOINCREMENT fails it here.
+func TestTheStartRepairsADamagedDatabase(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "db.sqlite3")
+	runUntilConsole(t, dir)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO tickets (id, title, created_by) VALUES (41, 'lost', 'a')`); err != nil {
+		t.Fatal(err)
+	}
+	var accounts int
+	if err := errors.Join(db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&accounts), db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	tables := damageTables(t, path, func(table string) bool {
+		sorted, emptied := backup.SortedForRepair(table)
+		if !sorted {
+			t.Errorf("%s is in none of the lists of console/backup/repairtables.go", table)
+		}
+		return emptied
+	})
+	var out strings.Builder
+	if code := subcommands["repair-database"].run([]string{"--yes"}, strings.NewReader(""), &out, &out); code == 0 {
+		t.Errorf("repaired without a database: %s", &out)
+	}
+	t.Setenv("DATABASE_URL", path)
+	out.Reset()
+	if code := subcommands["repair-database"].run([]string{"--check"}, strings.NewReader(""), &out, &out); code != 3 || !strings.Contains(out.String(), "tickets") {
+		t.Errorf("--check: %d, %s", code, &out)
+	}
+	if code := subcommands["repair-database"].run(nil, strings.NewReader("n\n"), &out, &out); code != 1 || !strings.Contains(out.String(), "Nothing changed") {
+		t.Errorf("answered no: %d, %s", code, &out)
+	}
+	if code := subcommands["repair-database"].run([]string{"--yes"}, strings.NewReader(""), &out, &out); code != 0 {
+		t.Fatalf("the command answers %d: %s", code, &out)
+	}
+
+	if log := runUntilConsole(t, dir); strings.Contains(log, "is damaged") || !strings.Contains(log, "Database repaired") {
+		t.Errorf("the log after the repair of %d tables:\n%s", len(tables), log)
+	}
+	if db, err = sql.Open("sqlite", path); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO tickets (title, created_by) VALUES ('new', 'a')`); err != nil {
+		t.Fatal(err)
+	}
+	var ticket, still, entries int
+	if err := db.QueryRow(`SELECT (SELECT id FROM tickets), (SELECT COUNT(*) FROM users),
+		(SELECT COUNT(*) FROM audit_log WHERE action = 'database_repaired' AND details LIKE '%tickets%By: the server''s command line%')`).Scan(&ticket, &still, &entries); err != nil {
+		t.Fatal(err)
+	}
+	if ticket != 42 || still != accounts || entries != 1 {
+		t.Errorf("the new ticket is number %d, %d of %d accounts are there, %d audit entries", ticket, still, accounts, entries)
+	}
+}
+
+// damageTables overwrites the first page of each table which picks, and
+// names them.
+func damageTables(t *testing.T, path string, which func(table string) bool) []string {
+	t.Helper()
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
@@ -77,34 +157,39 @@ func TestTheServerStartsWithDamagedTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	damaged := 0
+	var damaged []string
 	for name, page := range pages {
-		if slices.Contains(startNeeds, name) {
+		if !which(name) {
 			continue
 		}
 		if _, err := f.WriteAt(bytes.Repeat([]byte{0xff}, int(size)), (page-1)*size); err != nil {
 			t.Fatal(err)
 		}
-		damaged++
+		damaged = append(damaged, name)
 	}
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if damaged < 150 {
-		t.Fatalf("damaged only %d of %d tables", damaged, len(pages))
-	}
-
-	log := runUntilConsole(t, dir)
-	for _, table := range []string{"saved_reports", "studio_flows", "tickets", "remote_commands", "wazuh_link_suggestions", "user_preferences"} {
-		if n := strings.Count(log, "the database table "+table+" is damaged"); n != 1 {
-			t.Errorf("the log names %s %d times, want once", table, n)
-		}
-	}
+	return damaged
 }
 
 // runUntilConsole starts the server in dir, waits until its console listens,
-// ends it and returns its log.
+// ends it and returns its log. When another program took one of the free
+// ports meanwhile, it tries others.
 func runUntilConsole(t *testing.T, dir string) string {
+	t.Helper()
+	for range 3 {
+		if log, ok := tryUntilConsole(t, dir); ok {
+			return log
+		}
+	}
+	t.Fatal("no free ports")
+	return ""
+}
+
+// tryUntilConsole is one start of runUntilConsole; false says that a port was
+// taken.
+func tryUntilConsole(t *testing.T, dir string) (string, bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
@@ -134,15 +219,21 @@ func runUntilConsole(t *testing.T, dir string) string {
 		if strings.Contains(log, "[console] listening on") {
 			cancel()
 			<-ended
-			return log
+			return log, true
 		}
 		if strings.Contains(log, "Failed to start console") {
 			cancel()
 			<-ended
+			if strings.Contains(log, "address already in use") {
+				return "", false
+			}
 			t.Fatalf("the console did not start:\n%s", tail(log))
 		}
 		select {
 		case err := <-ended:
+			if strings.Contains(read(), "address already in use") {
+				return "", false
+			}
 			t.Fatalf("the server ended (%v):\n%s", err, tail(read()))
 		case <-time.After(50 * time.Millisecond):
 		}

@@ -679,7 +679,11 @@
       "status": "Serveur : {server}",
       "timezone_ask": "Fuseau horaire, comme Europe/Berlin. La plage des mises à jour le suit.",
       "timezone_done": "Le fuseau horaire est désormais {zone}.",
-      "zone_host": "Fuseau horaire : {zone}    Nom d'hôte : {host}"
+      "zone_host": "Fuseau horaire : {zone}    Nom d'hôte : {host}",
+      "menu_database": "Vérifier la base de données",
+      "database_ok": "Aucune table de la base de données n'est endommagée.",
+      "database_ask": "La base de données est endommagée. La réparer et redémarrer le serveur maintenant ? Les sessions actives prennent fin.\n\n{report}",
+      "database_started": "Le serveur répare la base de données et redémarre."
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "l'ordinateur",
     "value_server_page": "la page Serveur",
     "value_command_line": "la ligne de commande",
-    "value_installer": "le programme d'installation"
+    "value_installer": "le programme d'installation",
+    "action_database_repaired": "Réparation de la base de données",
+    "action_damaged_database_deleted": "Fichier de base de données endommagé supprimé"
   },
   "auditforward": {
     "action_failed": "Cela n'a pas fonctionné : {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "Vérifier chaque jour la chaîne de hachage du journal d'audit",
     "unit_minutes": "minutes",
     "unit_devices": "appareils",
-    "unit_devices_within": "appareils en"
+    "unit_devices_within": "appareils en",
+    "chain_gap": "Une réparation de la base de données a vidé le journal d'audit le {when}. Les entrées jusqu'au numéro {seq} manquent, sauf si une sauvegarde les a ramenées."
   },
   "auth": {
     "account_disabled": "Ce compte est désactivé. Contactez un administrateur.",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "Ces comptes d'organisations avaient été supprimés sur ce serveur. Ils sont de retour sans mot de passe. Pour qu'un compte puisse se connecter, définissez-en un nouveau avec neodesk organizations user-set ORG-ID USER-ID -f password=... : {names}",
     "restored_no_way_in": "Si aucun compte de la sauvegarde ne peut se connecter, définissez un nouveau mot de passe sur le serveur lui-même : neodesk-server reset-password",
     "restored_accounts_enabled": "Ces comptes avaient été supprimés sur ce serveur. Ils sont de retour et peuvent se connecter : {names}",
-    "table_chat": "Messages du chat"
+    "table_chat": "Messages du chat",
+    "damaged_title": "Base de données endommagée",
+    "damaged_note": "Ces tables de la base de données sont endommagées. Ce qui les utilise ne fonctionne pas :",
+    "damaged_index": "Dans ces tables, seul un index est endommagé : la réparation ne fait rien perdre : {tables}.",
+    "repair_title": "Réparer la base de données",
+    "repair_help": "Vide les tables endommagées et garde tout le reste. Vous pourrez les remplir ensuite depuis une sauvegarde. Le serveur redémarre.",
+    "repair_button": "Réparer…",
+    "repair_question": "Réparer la base de données ?",
+    "repair_message": "Le serveur redémarre avec un nouveau fichier de base de données. Ces tables sont alors vides, jusqu'à ce que vous les restauriez depuis une sauvegarde : {tables}.",
+    "repair_message_index": "Le serveur redémarre avec un nouveau fichier de base de données. Rien n'est perdu.",
+    "repair_message_file": "Le fichier endommagé reste sur le serveur jusqu'à ce que vous le supprimiez. Si possible, faites d'abord un instantané de la machine.",
+    "repair_confirm": "Réparer et redémarrer",
+    "repair_running": "Le serveur redémarre et répare la base de données. Gardez cette page ouverte.",
+    "repair_by_hand": "Redémarrez maintenant le serveur. Il répare la base de données au démarrage.",
+    "repair_failed": "La dernière réparation n'a rien changé : {error}",
+    "repaired_title": "Base de données réparée",
+    "emptied_title": "Vides depuis la réparation : {tables}",
+    "emptied_help": "Restaurez-les ci-dessous depuis une sauvegarde. Tout le reste ne change pas.",
+    "kept_title": "Fichier de base de données endommagé, {size}",
+    "kept_help": "Conservé sous {file}. Supprimez-le quand il ne manque plus rien.",
+    "kept_question": "Supprimer le fichier de base de données endommagé ?",
+    "kept_message": "{file} est supprimé définitivement.",
+    "only_emptied": "Seulement les tables vidées par la réparation",
+    "only_emptied_hint": "{tables}. Tout le reste de la base de données ne change pas.",
+    "confirm_emptied": "Ces tables sont remplies depuis {file} : {tables}. Les lignes écrites depuis la réparation restent.",
+    "filled_rows": "Lignes revenues dans {table} : {added}",
+    "filled_rows_kept": "Lignes revenues dans {table} : {added}, laissées de côté car il y en a de plus récentes : {kept}",
+    "repair_postgres": "Ce serveur utilise PostgreSQL. Réparez les tables avec les outils de PostgreSQL.",
+    "repair_impossible": "La console ne peut pas réparer cette base de données : {error}",
+    "repair_refused": "Le serveur a besoin du contenu de ces tables, une réparation ne les vide donc pas : {tables}. Restaurez une sauvegarde sur un nouveau serveur.",
+    "repair_nothing": "Plus aucune table n'est endommagée.",
+    "repair_changed": "Une autre table est maintenant endommagée. Rechargez la page et vérifiez la liste.",
+    "repair_no_space": "Il manque {missing} d'espace libre dans {folder} pour la réparation.",
+    "fill_nothing": "Aucune table n'a été vidée par une réparation.",
+    "fill_other_server": "Cette sauvegarde vient d'un autre serveur. Ses lignes appartiendraient ici aux mauvais comptes et appareils.",
+    "loss_audit_log": "Ses entrées sont perdues, sauf si une sauvegarde les contient. Jusqu'à la réparation, personne ne peut se connecter.",
+    "loss_sign_ins": "Ensuite, tout le monde doit se reconnecter.",
+    "table_ticket_comments": "Commentaires des tickets",
+    "table_ticket_files": "Fichiers des tickets",
+    "table_sign_ins": "Connexions à la console",
+    "table_app_sign_ins": "Connexions dans les applications"
   },
   "branding": {
     "app_name": "Nom de l'application",

@@ -57,6 +57,8 @@ type Dump struct {
 	// Tables are the tables in it, Missing those that could not be read.
 	Tables  []string
 	Missing []Missing
+	// damaged are those of Missing that are damaged, with the error
+	damaged map[string]error
 }
 
 // DumpAllTables dumps the database. Every table is read in one snapshot
@@ -115,7 +117,7 @@ func dumpAllTables(ctx context.Context, db store.Querier) (Dump, error) {
 			logging.Logf("backup", "Not in the backup, another PostgreSQL role owns these tables and the server may not read them: %s", strings.Join(others, ", "))
 		}
 	}
-	dump := Dump{Tables: []string{}}
+	dump := Dump{Tables: []string{}, damaged: map[string]error{}}
 	var out bytes.Buffer
 	out.WriteString(`{"_engine":"` + db.Pick("sqlite", "postgres") + `","tables":{`)
 	for _, name := range names {
@@ -125,6 +127,9 @@ func dumpAllTables(ctx context.Context, db store.Querier) (Dump, error) {
 		}
 		if unread != nil {
 			dump.Missing = append(dump.Missing, Missing{Table: name, Reason: oneLine(unread)})
+			if store.IsDamaged(unread) {
+				dump.damaged[name] = unread
+			}
 			continue
 		}
 		if len(dump.Tables) > 0 {

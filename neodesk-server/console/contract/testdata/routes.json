@@ -903,6 +903,9 @@
   {"id":"GET /api/panel/fleet/organizations","method":"GET","path":"/api/panel/fleet/organizations","app":"console","group":"fleet","csrf":"gate","file":"console/routes/fleet/orgs.go"},
   {"id":"GET /api/devices/:id/response","method":"GET","path":"/api/devices/:id/response","app":"console","group":"devices","csrf":"gate","file":"console/routes/devices/response.go"},
   {"id":"POST /api/devices/:id/response","method":"POST","path":"/api/devices/:id/response","app":"console","group":"devices","csrf":"gate","file":"console/routes/devices/response.go"},
-  {"id":"POST /api/devices/:id/response/:actionId/cancel","method":"POST","path":"/api/devices/:id/response/:actionId/cancel","app":"console","group":"devices","csrf":"gate","file":"console/routes/devices/response.go"}
+  {"id":"POST /api/devices/:id/response/:actionId/cancel","method":"POST","path":"/api/devices/:id/response/:actionId/cancel","app":"console","group":"devices","csrf":"gate","file":"console/routes/devices/response.go"},
+  {"id":"GET /api/settings/database/repair","method":"GET","path":"/api/settings/database/repair","app":"console","group":"settings","csrf":"gate","file":"console/routes/settingsbackup/repair.go"},
+  {"id":"POST /api/settings/database/repair","method":"POST","path":"/api/settings/database/repair","app":"console","group":"settings","csrf":"gate","file":"console/routes/settingsbackup/repair.go"},
+  {"id":"DELETE /api/settings/database/repair/file","method":"DELETE","path":"/api/settings/database/repair/file","app":"console","group":"settings","csrf":"gate","file":"console/routes/settingsbackup/repair.go"}
  ]
 }

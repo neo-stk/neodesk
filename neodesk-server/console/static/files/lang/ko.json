@@ -679,7 +679,11 @@
       "status": "서버: {server}",
       "timezone_ask": "시간대(예: Europe/Berlin). 업데이트 시간대가 이를 따릅니다.",
       "timezone_done": "이제 시간대는 {zone}입니다.",
-      "zone_host": "시간대: {zone}    호스트 이름: {host}"
+      "zone_host": "시간대: {zone}    호스트 이름: {host}",
+      "menu_database": "데이터베이스 확인",
+      "database_ok": "데이터베이스에 손상된 테이블이 없습니다.",
+      "database_ask": "데이터베이스가 손상되었습니다. 지금 복구하고 서버를 다시 시작할까요? 활성 세션이 종료됩니다.\n\n{report}",
+      "database_started": "서버가 데이터베이스를 복구하고 다시 시작됩니다."
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "컴퓨터",
     "value_server_page": "서버 페이지",
     "value_command_line": "명령줄",
-    "value_installer": "설치 프로그램"
+    "value_installer": "설치 프로그램",
+    "action_database_repaired": "데이터베이스 복구",
+    "action_damaged_database_deleted": "손상된 데이터베이스 파일 삭제됨"
   },
   "auditforward": {
     "action_failed": "작업을 완료하지 못했습니다: {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "감사 로그의 해시 체인을 매일 확인",
     "unit_minutes": "분",
     "unit_devices": "대",
-    "unit_devices_within": "대, 시간:"
+    "unit_devices_within": "대, 시간:",
+    "chain_gap": "{when}에 데이터베이스 복구로 감사 로그가 비워졌습니다. 백업에서 되돌리지 않았다면 {seq}번까지의 항목이 없습니다."
   },
   "auth": {
     "account_disabled": "이 계정은 비활성화되었습니다. 관리자에게 문의하세요.",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "이 조직 계정들은 이 서버에서 삭제되었던 계정입니다. 비밀번호 없이 복원되었습니다. 로그인할 수 있게 하려면 neodesk organizations user-set ORG-ID USER-ID -f password=...(으)로 새 비밀번호를 설정하세요: {names}",
     "restored_no_way_in": "백업의 어떤 계정으로도 로그인할 수 없으면 서버에서 직접 새 비밀번호를 설정하세요: neodesk-server reset-password",
     "restored_accounts_enabled": "이 계정들은 이 서버에서 삭제되었던 계정입니다. 복원되었으며 로그인할 수 있습니다: {names}",
-    "table_chat": "채팅 메시지"
+    "table_chat": "채팅 메시지",
+    "damaged_title": "손상된 데이터베이스",
+    "damaged_note": "데이터베이스의 다음 테이블이 손상되었습니다. 이 테이블을 사용하는 기능은 작동하지 않습니다:",
+    "damaged_index": "다음 테이블은 인덱스만 손상되어 복구해도 잃는 것이 없습니다: {tables}.",
+    "repair_title": "데이터베이스 복구",
+    "repair_help": "손상된 테이블을 비우고 나머지는 모두 유지합니다. 나중에 백업에서 채울 수 있습니다. 서버가 다시 시작됩니다.",
+    "repair_button": "복구…",
+    "repair_question": "데이터베이스를 복구할까요?",
+    "repair_message": "서버가 새 데이터베이스 파일로 다시 시작됩니다. 다음 테이블은 백업에서 복원할 때까지 비어 있습니다: {tables}.",
+    "repair_message_index": "서버가 새 데이터베이스 파일로 다시 시작됩니다. 잃는 것은 없습니다.",
+    "repair_message_file": "손상된 파일은 삭제할 때까지 서버에 남습니다. 가능하면 먼저 컴퓨터의 스냅샷을 만드세요.",
+    "repair_confirm": "복구하고 다시 시작",
+    "repair_running": "서버가 다시 시작되어 데이터베이스를 복구하고 있습니다. 이 페이지를 열어 두세요.",
+    "repair_by_hand": "이제 서버를 다시 시작하세요. 시작할 때 데이터베이스를 복구합니다.",
+    "repair_failed": "마지막 복구에서 아무것도 바뀌지 않았습니다: {error}",
+    "repaired_title": "복구된 데이터베이스",
+    "emptied_title": "복구 이후 비어 있음: {tables}",
+    "emptied_help": "아래에서 백업으로 복원하세요. 나머지는 모두 그대로 유지됩니다.",
+    "kept_title": "손상된 데이터베이스 파일, {size}",
+    "kept_help": "{file}(으)로 보관 중입니다. 더 이상 빠진 것이 없으면 삭제하세요.",
+    "kept_question": "손상된 데이터베이스 파일을 삭제할까요?",
+    "kept_message": "{file} 파일이 영구히 삭제됩니다.",
+    "only_emptied": "복구로 비워진 테이블만",
+    "only_emptied_hint": "{tables}. 데이터베이스의 나머지는 지금 그대로 유지됩니다.",
+    "confirm_emptied": "다음 테이블을 {file}에서 채웁니다: {tables}. 복구 이후 기록된 행은 유지됩니다.",
+    "filled_rows": "{table}에 돌아온 행: {added}",
+    "filled_rows_kept": "{table}에 돌아온 행: {added}, 더 새로운 행이 있어 제외됨: {kept}",
+    "repair_postgres": "이 서버는 PostgreSQL을 사용합니다. PostgreSQL 자체 도구로 테이블을 복구하세요.",
+    "repair_impossible": "콘솔에서 이 데이터베이스를 복구할 수 없습니다: {error}",
+    "repair_refused": "서버에 다음 테이블의 내용이 필요하므로 복구 시 비우지 않습니다: {tables}. 새 서버에 백업을 복원하세요.",
+    "repair_nothing": "더 이상 손상된 테이블이 없습니다.",
+    "repair_changed": "다른 테이블도 손상되었습니다. 페이지를 새로 고치고 목록을 확인하세요.",
+    "repair_no_space": "복구하려면 {folder}에 여유 공간이 {missing} 더 필요합니다.",
+    "fill_nothing": "복구로 비워진 테이블이 없습니다.",
+    "fill_other_server": "이 백업은 다른 서버에서 만들어졌습니다. 여기서는 행이 잘못된 계정과 장치에 연결됩니다.",
+    "loss_audit_log": "백업에 없으면 항목이 사라집니다. 복구할 때까지 아무도 로그인할 수 없습니다.",
+    "loss_sign_ins": "이후 모두 다시 로그인해야 합니다.",
+    "table_ticket_comments": "티켓 댓글",
+    "table_ticket_files": "티켓 파일",
+    "table_sign_ins": "콘솔 로그인",
+    "table_app_sign_ins": "앱 로그인"
   },
   "branding": {
     "app_name": "애플리케이션 이름",

@@ -87,6 +87,9 @@ var routes = []struct{ method, path, body string }{
 	{"POST", "/api/settings/restore/check", "{}"},
 	{"GET", "/api/settings/backup/retention", ""},
 	{"PUT", "/api/settings/backup/retention", `{"count":1}`},
+	{"GET", "/api/settings/database/repair", ""},
+	{"POST", "/api/settings/database/repair", "{}"},
+	{"DELETE", "/api/settings/database/repair/file", ""},
 }
 
 // Every route needs a session and server.config; a refused request changes
@@ -706,6 +709,9 @@ func TestFullBackupIsForSuperAdmins(t *testing.T) {
 		{"PUT", "/api/settings/backup/schedule", `{"enabled":true}`},
 		{"POST", "/api/settings/backup/schedule/run", `{}`},
 		{"POST", "/api/settings/backup/destination/test", `{}`},
+		{"GET", "/api/settings/database/repair", ""},
+		{"POST", "/api/settings/database/repair", `{}`},
+		{"DELETE", "/api/settings/database/repair/file", ""},
 	} {
 		if res := serverAdmin.Do(r.method, r.path, r.body); res.Status != http.StatusForbidden || res.Body != refusal {
 			t.Errorf("%s %s as server_admin: %d %s", r.method, r.path, res.Status, shown(res))

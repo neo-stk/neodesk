@@ -59087,6 +59087,658 @@
     "x-command": "neodesk backups stats"
    }
   },
+  "/api/settings/database/repair": {
+   "get": {
+    "operationId": "backupsDamage",
+    "summary": "Show damaged tables of the database and the last repair",
+    "description": "Only for super admins. The first call after a table was found damaged reads the whole database. The tables of PostgreSQL are only named: repair them with PostgreSQL's own tools.",
+    "tags": [
+     "backups"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "damaged": {
+             "type": "array",
+             "description": "Tables that can't be read. A repair empties them",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "index": {
+             "type": "array",
+             "description": "Tables of which only an index is damaged. A repair makes the index new and the table keeps its rows",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "refused": {
+             "type": "string",
+             "description": "Why the console can't repair this database, empty when it can"
+            },
+            "emptied": {
+             "type": "array",
+             "description": "Tables the last repair emptied and no restore has filled since",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "at": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "date-time",
+             "description": "When the last repair ran"
+            },
+            "error": {
+             "type": "string",
+             "description": "Why the last repair changed nothing, empty when it worked"
+            },
+            "kept_file": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "The damaged database file the last repair kept",
+             "properties": {
+              "path": {
+               "type": "string"
+              },
+              "size_bytes": {
+               "type": "integer"
+              }
+             },
+             "required": [
+              "path",
+              "size_bytes"
+             ]
+            },
+            "restarts": {
+             "type": "boolean",
+             "description": "Whether the server comes back by itself after it stops for the repair. If not, start it by hand"
+            },
+            "step_up": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "What the repair asks of the caller",
+             "properties": {
+              "password": {
+               "type": "boolean"
+              },
+              "code": {
+               "type": "boolean"
+              },
+              "passkey": {
+               "type": "boolean"
+              },
+              "app": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "password",
+              "code",
+              "passkey",
+              "app"
+             ]
+            }
+           },
+           "required": [
+            "damaged",
+            "index",
+            "refused",
+            "emptied",
+            "at",
+            "error",
+            "kept_file",
+            "restarts",
+            "step_up"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk backups damage"
+   },
+   "post": {
+    "operationId": "backupsRepair",
+    "summary": "Repair a damaged SQLite database",
+    "description": "Only for super admins, who confirm with their password or second factor. The server restarts, writes a new database file with the damaged tables empty and everything else kept, checks it and puts it in place of the old one, which stays next to it. When anything fails, the old file stays in use. Tables that hold accounts, permissions, blocks or approvals are never emptied. neodesk-server repair-database does the same on the server.",
+    "tags": [
+     "backups"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "tables": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "The names under damaged: the tables that may be emptied"
+         },
+         "password": {
+          "type": "string",
+          "description": "The caller's password, when step_up asks for it"
+         },
+         "code": {
+          "type": "string",
+          "description": "The caller's second factor, when step_up asks for it"
+         }
+        },
+        "required": [
+         "tables"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "The server restarts and repairs the database",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "damaged": {
+             "type": "array",
+             "description": "Tables that can't be read. A repair empties them",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "index": {
+             "type": "array",
+             "description": "Tables of which only an index is damaged. A repair makes the index new and the table keeps its rows",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "refused": {
+             "type": "string",
+             "description": "Why the console can't repair this database, empty when it can"
+            },
+            "emptied": {
+             "type": "array",
+             "description": "Tables the last repair emptied and no restore has filled since",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "at": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "date-time",
+             "description": "When the last repair ran"
+            },
+            "error": {
+             "type": "string",
+             "description": "Why the last repair changed nothing, empty when it worked"
+            },
+            "kept_file": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "The damaged database file the last repair kept",
+             "properties": {
+              "path": {
+               "type": "string"
+              },
+              "size_bytes": {
+               "type": "integer"
+              }
+             },
+             "required": [
+              "path",
+              "size_bytes"
+             ]
+            },
+            "restarts": {
+             "type": "boolean",
+             "description": "Whether the server comes back by itself after it stops for the repair. If not, start it by hand"
+            },
+            "step_up": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "What the repair asks of the caller",
+             "properties": {
+              "password": {
+               "type": "boolean"
+              },
+              "code": {
+               "type": "boolean"
+              },
+              "passkey": {
+               "type": "boolean"
+              },
+              "app": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "password",
+              "code",
+              "passkey",
+              "app"
+             ]
+            }
+           },
+           "required": [
+            "damaged",
+            "index",
+            "refused",
+            "emptied",
+            "at",
+            "error",
+            "kept_file",
+            "restarts",
+            "step_up"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The password or the code is missing",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "409": {
+      "description": "Nothing is damaged (nothing_damaged), a repair can't help or would empty a table it must not (repair_refused), or another table is damaged by now (tables_changed)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/ConsoleTooManyRequests"
+     },
+     "507": {
+      "description": "Not enough free space for the copy and the new file. The message says how much is missing",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config"
+   }
+  },
+  "/api/settings/database/repair/file": {
+   "delete": {
+    "operationId": "backupsDamagedFileDelete",
+    "summary": "Delete the damaged database file a repair kept",
+    "description": "Only for super admins. The answer is the state afterwards.",
+    "tags": [
+     "backups"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "damaged": {
+             "type": "array",
+             "description": "Tables that can't be read. A repair empties them",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "index": {
+             "type": "array",
+             "description": "Tables of which only an index is damaged. A repair makes the index new and the table keeps its rows",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "refused": {
+             "type": "string",
+             "description": "Why the console can't repair this database, empty when it can"
+            },
+            "emptied": {
+             "type": "array",
+             "description": "Tables the last repair emptied and no restore has filled since",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "loss": {
+                "type": "string",
+                "description": "What it means that the rows are gone, for the tables where that matters most"
+               }
+              },
+              "required": [
+               "name"
+              ]
+             }
+            },
+            "at": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "format": "date-time",
+             "description": "When the last repair ran"
+            },
+            "error": {
+             "type": "string",
+             "description": "Why the last repair changed nothing, empty when it worked"
+            },
+            "kept_file": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "The damaged database file the last repair kept",
+             "properties": {
+              "path": {
+               "type": "string"
+              },
+              "size_bytes": {
+               "type": "integer"
+              }
+             },
+             "required": [
+              "path",
+              "size_bytes"
+             ]
+            },
+            "restarts": {
+             "type": "boolean",
+             "description": "Whether the server comes back by itself after it stops for the repair. If not, start it by hand"
+            },
+            "step_up": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "What the repair asks of the caller",
+             "properties": {
+              "password": {
+               "type": "boolean"
+              },
+              "code": {
+               "type": "boolean"
+              },
+              "passkey": {
+               "type": "boolean"
+              },
+              "app": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "password",
+              "code",
+              "passkey",
+              "app"
+             ]
+            }
+           },
+           "required": [
+            "damaged",
+            "index",
+            "refused",
+            "emptied",
+            "at",
+            "error",
+            "kept_file",
+            "restarts",
+            "step_up"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config",
+    "x-command": "neodesk backups damaged-file-delete",
+    "x-destructive": true
+   }
+  },
   "/api/settings/branding": {
    "get": {
     "operationId": "brandingShow",
@@ -65702,6 +66354,14 @@
            "false"
           ]
          },
+         "restore_emptied": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false"
+          ],
+          "description": "Full backups only: of the database, bring back only the tables a repair emptied. Rows written since the repair stay. restore_database and restore_go_db don't count then, and restore_uploads is off unless \"true\""
+         },
          "allow_missing_accounts": {
           "type": "string",
           "enum": [
@@ -65736,8 +66396,38 @@
              "type": "string",
              "enum": [
               "full",
-              "config"
+              "config",
+              "emptied"
              ]
+            },
+            "filled": {
+             "type": "array",
+             "description": "With restore_emptied: the tables that were filled",
+             "items": {
+              "type": "object",
+              "properties": {
+               "table": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string",
+                "description": "The console's word for the table, when it has one"
+               },
+               "added_count": {
+                "type": "integer",
+                "description": "Rows that came back"
+               },
+               "kept_count": {
+                "type": "integer",
+                "description": "Rows of the backup left out, as the table has a newer row in their place"
+               }
+              },
+              "required": [
+               "table",
+               "added_count",
+               "kept_count"
+              ]
+             }
             },
             "restored": {
              "type": "array",
@@ -65855,7 +66545,7 @@
       }
      },
      "409": {
-      "description": "The backup holds no accounts and allow_missing_accounts is not true. Nothing was restored",
+      "description": "The backup holds no accounts and allow_missing_accounts is not true, or with restore_emptied: no repair left empty tables (nothing_emptied), or the backup was made on another server (other_server). Nothing was restored",
       "content": {
        "application/json": {
         "schema": {
@@ -134150,6 +134840,30 @@
      "last_seq": {
       "type": "integer",
       "description": "The chain number of the last entry checked, 0 when there is none"
+     },
+     "gaps": {
+      "type": "array",
+      "description": "Where a repair of the database emptied the log. Entries up to seq are missing, unless a backup brought them back",
+      "items": {
+       "type": "object",
+       "properties": {
+        "seq": {
+         "type": "integer"
+        },
+        "hash": {
+         "type": "string"
+        },
+        "repaired_ms": {
+         "type": "integer",
+         "description": "When, in Unix milliseconds"
+        }
+       },
+       "required": [
+        "seq",
+        "hash",
+        "repaired_ms"
+       ]
+      }
      },
      "redacted": {
       "type": "integer",

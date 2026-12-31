@@ -619,6 +619,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// One backup service for the backup routes and the data backup the
 	// updater keeps before an install
 	backups := settingsbackup.NewBackups(s.deps, opts.ServerDB)
+	if err := settingsbackup.NoteRepair(ctx, s.deps, backups); err != nil {
+		s.deps.Log.Child("BACKUP").Error("The audit entry of the database repair:", err)
+	}
 	updates := updater.Options{
 		DataDir:    cfg.DataDir,
 		ConsoleDir: cfg.ConsoleDir,

@@ -52,6 +52,10 @@ var subcommands = map[string]subcommand{
 		usage: "reset-password [USER]                    set a password; the new one is read from standard input",
 		run:   withEnv(cli.ResetPassword),
 	},
+	"repair-database": {
+		usage: "repair-database [--check | --yes]        find damaged tables of the SQLite database and repair them at the next start",
+		run:   withEnv(cli.RepairDatabase),
+	},
 	"password-sign-in": {
 		usage: "password-sign-in on | status             turn password sign-in back on after it was turned off in the console",
 		run:   withEnv(cli.PasswordSignIn),

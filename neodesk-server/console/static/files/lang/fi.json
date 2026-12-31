@@ -685,7 +685,11 @@
       "status": "Palvelin: {server}",
       "timezone_ask": "Aikavyöhyke, kuten Europe/Berlin. Päivitysikkuna seuraa sitä.",
       "timezone_done": "Aikavyöhyke on nyt {zone}.",
-      "zone_host": "Aikavyöhyke: {zone}    Isäntänimi: {host}"
+      "zone_host": "Aikavyöhyke: {zone}    Isäntänimi: {host}",
+      "menu_database": "Tarkista tietokanta",
+      "database_ok": "Mikään tietokannan taulu ei ole vioittunut.",
+      "database_ask": "Tietokanta on vioittunut. Korjataanko se ja käynnistetäänkö palvelin nyt uudelleen? Aktiiviset istunnot päättyvät.\n\n{report}",
+      "database_started": "Palvelin korjaa tietokannan ja käynnistyy uudelleen."
     }
   },
   "attestation": {
@@ -1434,7 +1438,9 @@
     "value_computer": "tietokone",
     "value_server_page": "Palvelin-sivu",
     "value_command_line": "komentorivi",
-    "value_installer": "asennusohjelma"
+    "value_installer": "asennusohjelma",
+    "action_database_repaired": "Tietokannan korjaus",
+    "action_damaged_database_deleted": "Vioittunut tietokantatiedosto poistettu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -1601,7 +1607,8 @@
     "detections_chain": "Tarkista tarkastuslokin tiivisteketju joka päivä",
     "unit_minutes": "minuuttia",
     "unit_devices": "laitetta",
-    "unit_devices_within": "laitetta ajassa"
+    "unit_devices_within": "laitetta ajassa",
+    "chain_gap": "Tietokannan korjaus tyhjensi tarkastuslokin {when}. Merkinnät numeroon {seq} asti puuttuvat, ellei varmuuskopio ole palauttanut niitä."
   },
   "auth": {
     "account_disabled": "Tämä tili on poistettu käytöstä. Ota yhteyttä ylläpitäjään.",
@@ -2087,7 +2094,47 @@
     "restored_org_accounts": "Nämä organisaatioiden tilit oli poistettu tältä palvelimelta. Ne ovat palanneet ilman salasanaa. Aseta uusi komennolla neodesk organizations user-set ORG-ID USER-ID -f password=..., jotta tilillä voi kirjautua: {names}",
     "restored_no_way_in": "Jos millään varmuuskopion tilillä ei voi kirjautua, aseta uusi salasana itse palvelimella: neodesk-server reset-password",
     "restored_accounts_enabled": "Nämä tilit oli poistettu tältä palvelimelta. Ne ovat palanneet, ja niillä voi kirjautua: {names}",
-    "table_chat": "Keskusteluviestit"
+    "table_chat": "Keskusteluviestit",
+    "damaged_title": "Vioittunut tietokanta",
+    "damaged_note": "Nämä tietokannan taulut ovat vioittuneet. Niitä käyttävät toiminnot eivät toimi:",
+    "damaged_index": "Näissä tauluissa vain indeksi on vioittunut, joten korjauksessa ei katoa mitään: {tables}.",
+    "repair_title": "Korjaa tietokanta",
+    "repair_help": "Tyhjentää vioittuneet taulut ja säilyttää kaiken muun. Voit täyttää ne jälkeenpäin varmuuskopiosta. Palvelin käynnistyy uudelleen.",
+    "repair_button": "Korjaa…",
+    "repair_question": "Korjataanko tietokanta?",
+    "repair_message": "Palvelin käynnistyy uudella tietokantatiedostolla. Nämä taulut ovat sen jälkeen tyhjiä, kunnes palautat ne varmuuskopiosta: {tables}.",
+    "repair_message_index": "Palvelin käynnistyy uudella tietokantatiedostolla. Mitään ei katoa.",
+    "repair_message_file": "Vioittunut tiedosto jää palvelimelle, kunnes poistat sen. Ota koneesta ensin tilannevedos, jos voit.",
+    "repair_confirm": "Korjaa ja käynnistä uudelleen",
+    "repair_running": "Palvelin käynnistyy uudelleen ja korjaa tietokannan. Pidä tämä sivu auki.",
+    "repair_by_hand": "Käynnistä palvelin nyt uudelleen. Se korjaa tietokannan käynnistyessään.",
+    "repair_failed": "Viimeisin korjaus ei muuttanut mitään: {error}",
+    "repaired_title": "Korjattu tietokanta",
+    "emptied_title": "Tyhjiä korjauksesta lähtien: {tables}",
+    "emptied_help": "Palauta ne varmuuskopiosta alempana. Kaikki muu pysyy ennallaan.",
+    "kept_title": "Vioittunut tietokantatiedosto, {size}",
+    "kept_help": "Tallessa nimellä {file}. Poista se, kun mitään ei enää puutu.",
+    "kept_question": "Poistetaanko vioittunut tietokantatiedosto?",
+    "kept_message": "{file} poistetaan pysyvästi.",
+    "only_emptied": "Vain korjauksen tyhjentämät taulut",
+    "only_emptied_hint": "{tables}. Kaikki muu tietokannassa pysyy sellaisena kuin se on nyt.",
+    "confirm_emptied": "Nämä taulut täytetään tiedostosta {file}: {tables}. Korjauksen jälkeen kirjoitetut rivit säilyvät.",
+    "filled_rows": "Palautettuja rivejä, {table}: {added}",
+    "filled_rows_kept": "Palautettuja rivejä, {table}: {added}, uudempien vuoksi pois jätettyjä: {kept}",
+    "repair_postgres": "Tämä palvelin käyttää PostgreSQL:ää. Korjaa taulut PostgreSQL:n omilla työkaluilla.",
+    "repair_impossible": "Konsoli ei voi korjata tätä tietokantaa: {error}",
+    "repair_refused": "Palvelin tarvitsee näiden taulujen sisällön, joten korjaus ei tyhjennä niitä: {tables}. Palauta varmuuskopio uudelle palvelimelle.",
+    "repair_nothing": "Yksikään taulu ei ole enää vioittunut.",
+    "repair_changed": "Toinenkin taulu on nyt vioittunut. Lataa sivu uudelleen ja tarkista luettelo.",
+    "repair_no_space": "Korjaus tarvitsee {missing} lisää vapaata tilaa kansioon {folder}.",
+    "fill_nothing": "Korjauksen tyhjentämiä tauluja ei ole.",
+    "fill_other_server": "Tämä varmuuskopio on tehty toisella palvelimella. Sen rivit kuuluisivat täällä väärille tileille ja laitteille.",
+    "loss_audit_log": "Sen merkinnät katoavat, ellei niitä ole varmuuskopiossa. Kukaan ei voi kirjautua ennen korjausta.",
+    "loss_sign_ins": "Kaikkien on kirjauduttava sen jälkeen uudelleen.",
+    "table_ticket_comments": "Tikettien kommentit",
+    "table_ticket_files": "Tikettien tiedostot",
+    "table_sign_ins": "Kirjautumiset konsoliin",
+    "table_app_sign_ins": "Kirjautumiset sovelluksissa"
   },
   "branding": {
     "app_name": "Sovelluksen nimi",

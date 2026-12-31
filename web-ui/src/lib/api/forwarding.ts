@@ -71,6 +71,8 @@ export const ChainReport = v.looseObject({
 	last_seq: Int,
 	anchor: v.optional(Link, { seq: 0, hash: '' }),
 	head: v.optional(Link, { seq: 0, hash: '' }),
+	/** Where a repair of the database emptied the log: the entries up to seq are lost, or back from a backup */
+	gaps: v.optional(v.array(v.looseObject({ seq: Int, repaired_ms: Int })), []),
 	problem: v.optional(v.nullable(ChainProblem), null)
 });
 export type ChainReport = v.InferOutput<typeof ChainReport>;

@@ -266,6 +266,7 @@ console-http	DELETE /api/reports/saved/{id}	console/routes/reports/routes.go	ten
 console-http	DELETE /api/reports/saved/{id}/schedule	console/routes/reports/routes.go	tenant-resource
 console-http	DELETE /api/settings/branding/backgrounds/{name}	console/routes/settings/routes.go	tenant-resource
 console-http	DELETE /api/settings/branding/profiles/{id}	console/routes/settings/routes.go	tenant-resource
+console-http	DELETE /api/settings/database/repair/file	console/routes/settingsbackup/routes.go	platform-file
 console-http	DELETE /api/settings/fonts/{family}	console/routes/settings/routes.go	tenant-resource
 console-http	DELETE /api/settings/updates/backups/{name}	console/routes/settingsupdates/routes.go	platform-file
 console-http	DELETE /api/sites/{id}	console/routes/sites/routes.go	tenant-resource
@@ -698,6 +699,7 @@ console-http	GET /api/settings/client-sessions	console/routes/settings/routes.go
 console-http	GET /api/settings/connection-mode	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/console-allow-from	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/console-sessions	console/routes/settings/routes.go	tenant-resource
+console-http	GET /api/settings/database/repair	console/routes/settingsbackup/routes.go	platform-file
 console-http	GET /api/settings/device-scope	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/email/identity	console/routes/settings/mails.go	platform
 console-http	GET /api/settings/email/previews	console/routes/settings/mails.go	platform
@@ -1146,6 +1148,7 @@ console-http	POST /api/settings/branding/reset	console/routes/settings/routes.go
 console-http	POST /api/settings/branding/upload-background	console/routes/settings/routes.go	tenant-resource
 console-http	POST /api/settings/branding/upload-logo	console/routes/settings/routes.go	tenant-resource
 console-http	POST /api/settings/connection-mode/restart	console/routes/settings/routes.go	tenant-resource
+console-http	POST /api/settings/database/repair	console/routes/settingsbackup/routes.go	platform-file
 console-http	POST /api/settings/device-scope	console/routes/settings/routes.go	tenant-resource
 console-http	POST /api/settings/email/previews/{kind}/send	console/routes/settings/mails.go	platform
 console-http	POST /api/settings/email/smtp/test	console/routes/settings/routes.go	platform

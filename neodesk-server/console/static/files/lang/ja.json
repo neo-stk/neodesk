@@ -679,7 +679,11 @@
       "status": "サーバー: {server}",
       "timezone_ask": "タイムゾーン（例: Europe/Berlin）。更新の時間帯はこれに従います。",
       "timezone_done": "タイムゾーンは {zone} になりました。",
-      "zone_host": "タイムゾーン: {zone}    ホスト名: {host}"
+      "zone_host": "タイムゾーン: {zone}    ホスト名: {host}",
+      "menu_database": "データベースを確認",
+      "database_ok": "データベースに破損したテーブルはありません。",
+      "database_ask": "データベースが破損しています。今すぐ修復してサーバーを再起動しますか? アクティブなセッションは終了します。\n\n{report}",
+      "database_started": "サーバーはデータベースを修復して再起動します。"
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "コンピューター",
     "value_server_page": "「サーバー」ページ",
     "value_command_line": "コマンドライン",
-    "value_installer": "インストーラー"
+    "value_installer": "インストーラー",
+    "action_database_repaired": "データベースの修復",
+    "action_damaged_database_deleted": "破損したデータベースファイルを削除"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "監査ログのハッシュチェーンを毎日確認する",
     "unit_minutes": "分",
     "unit_devices": "台",
-    "unit_devices_within": "台、時間:"
+    "unit_devices_within": "台、時間:",
+    "chain_gap": "{when} のデータベース修復で監査ログが空になりました。バックアップから戻されていない限り、番号 {seq} までのエントリはありません。"
   },
   "auth": {
     "account_disabled": "このアカウントは無効になっています。管理者に連絡してください。",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "これらの組織アカウントはこのサーバーで削除されていました。パスワードなしで復元されています。サインインできるようにするには、neodesk organizations user-set ORG-ID USER-ID -f password=... で新しいパスワードを設定してください: {names}",
     "restored_no_way_in": "バックアップのどのアカウントでもサインインできない場合は、サーバー上で新しいパスワードを設定してください: neodesk-server reset-password",
     "restored_accounts_enabled": "これらのアカウントはこのサーバーで削除されていました。復元されており、サインインできます: {names}",
-    "table_chat": "チャットメッセージ"
+    "table_chat": "チャットメッセージ",
+    "damaged_title": "破損したデータベース",
+    "damaged_note": "データベースの次のテーブルが破損しています。これらを使う機能は動作しません:",
+    "damaged_index": "次のテーブルはインデックスだけが破損しているため、修復しても何も失われません: {tables}。",
+    "repair_title": "データベースを修復",
+    "repair_help": "破損したテーブルを空にし、ほかはすべて残します。後でバックアップから復元できます。サーバーは再起動します。",
+    "repair_button": "修復…",
+    "repair_question": "データベースを修復しますか?",
+    "repair_message": "サーバーは新しいデータベースファイルで再起動します。次のテーブルは、バックアップから復元するまで空になります: {tables}。",
+    "repair_message_index": "サーバーは新しいデータベースファイルで再起動します。何も失われません。",
+    "repair_message_file": "破損したファイルは、削除するまでサーバーに残ります。できれば先にマシンのスナップショットを作成してください。",
+    "repair_confirm": "修復して再起動",
+    "repair_running": "サーバーが再起動し、データベースを修復しています。このページを開いたままにしてください。",
+    "repair_by_hand": "サーバーを再起動してください。起動時にデータベースを修復します。",
+    "repair_failed": "前回の修復では何も変更されませんでした: {error}",
+    "repaired_title": "修復したデータベース",
+    "emptied_title": "修復以降空のテーブル: {tables}",
+    "emptied_help": "下でバックアップから復元してください。ほかはすべてそのままです。",
+    "kept_title": "破損したデータベースファイル、{size}",
+    "kept_help": "{file} として保存されています。足りないものがなくなったら削除してください。",
+    "kept_question": "破損したデータベースファイルを削除しますか?",
+    "kept_message": "{file} は完全に削除されます。",
+    "only_emptied": "修復で空になったテーブルのみ",
+    "only_emptied_hint": "{tables}。データベースのほかの内容は今のままです。",
+    "confirm_emptied": "次のテーブルを {file} から復元します: {tables}。修復以降に書き込まれた行は残ります。",
+    "filled_rows": "{table} に戻った行: {added}",
+    "filled_rows_kept": "{table} に戻った行: {added}、新しい行があるため除外: {kept}",
+    "repair_postgres": "このサーバーは PostgreSQL を使っています。PostgreSQL のツールでテーブルを修復してください。",
+    "repair_impossible": "コンソールではこのデータベースを修復できません: {error}",
+    "repair_refused": "次のテーブルの内容はサーバーに必要なため、修復では空にしません: {tables}。新しいサーバーにバックアップを復元してください。",
+    "repair_nothing": "破損したテーブルはもうありません。",
+    "repair_changed": "別のテーブルも破損しています。ページを再読み込みして一覧を確認してください。",
+    "repair_no_space": "修復には {folder} にあと {missing} の空き容量が必要です。",
+    "fill_nothing": "修復で空になったテーブルはありません。",
+    "fill_other_server": "このバックアップは別のサーバーで作成されました。その行はここでは誤ったアカウントやデバイスのものになります。",
+    "loss_audit_log": "バックアップにない限り、エントリは失われます。修復するまで誰もサインインできません。",
+    "loss_sign_ins": "その後、全員がもう一度サインインする必要があります。",
+    "table_ticket_comments": "チケットのコメント",
+    "table_ticket_files": "チケットのファイル",
+    "table_sign_ins": "コンソールへのサインイン",
+    "table_app_sign_ins": "アプリでのサインイン"
   },
   "branding": {
     "app_name": "アプリケーション名",

@@ -32,6 +32,8 @@ type handlers struct {
 	backups   *backup.Service
 	scheduled *scheduledbackup.Service
 	getenv    func(string) string
+	free      func(dir string) (int64, error)
+	damage    damageCheck
 }
 
 // Register adds the group's routes and the scheduled backup job, on a
@@ -155,7 +157,7 @@ func archiveLimits(getenv func(string) string, warn func(args ...any)) backup.Li
 }
 
 func register(d *kit.Deps, backups *backup.Service, scheduled *scheduledbackup.Service) {
-	h := &handlers{d: d, log: d.Log.Child("SETTINGS"), backups: backups, scheduled: scheduled, getenv: d.Config.Getenv}
+	h := &handlers{d: d, log: d.Log.Child("SETTINGS"), backups: backups, scheduled: scheduled, getenv: d.Config.Getenv, free: freeSpace}
 	if h.getenv == nil {
 		h.getenv = func(string) string { return "" }
 	}
@@ -173,6 +175,9 @@ func register(d *kit.Deps, backups *backup.Service, scheduled *scheduledbackup.S
 	r.Post("/api/settings/backup/destination/test", h.testDestination, auth, config, onlySuperAdmins)
 	r.Post("/api/settings/restore", h.restore, auth, config, onlySuperAdmins)
 	r.Post("/api/settings/restore/check", h.checkRestore, auth, config, onlySuperAdmins)
+	r.Get("/api/settings/database/repair", h.getRepair, auth, config, onlySuperAdmins)
+	r.Post("/api/settings/database/repair", h.startRepair, auth, config, onlySuperAdmins)
+	r.Delete("/api/settings/database/repair/file", h.deleteDamaged, auth, config, onlySuperAdmins)
 	r.Get("/api/settings/backup/retention", h.retention, auth, config)
 	r.Put("/api/settings/backup/retention", h.saveRetention, auth, config)
 }

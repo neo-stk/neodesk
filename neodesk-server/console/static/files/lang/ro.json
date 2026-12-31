@@ -691,7 +691,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Fus orar, cum ar fi Europe/Berlin. Fereastra de actualizări îl urmează.",
       "timezone_done": "Fusul orar este acum {zone}.",
-      "zone_host": "Fus orar: {zone}    Nume gazdă: {host}"
+      "zone_host": "Fus orar: {zone}    Nume gazdă: {host}",
+      "menu_database": "Verifică baza de date",
+      "database_ok": "Niciun tabel al bazei de date nu este deteriorat.",
+      "database_ask": "Baza de date este deteriorată. O repari și repornești serverul acum? Sesiunile active se încheie.\n\n{report}",
+      "database_started": "Serverul repară baza de date și pornește din nou."
     }
   },
   "attestation": {
@@ -1441,7 +1445,9 @@
     "value_computer": "computer",
     "value_server_page": "pagina Server",
     "value_command_line": "linia de comandă",
-    "value_installer": "programul de instalare"
+    "value_installer": "programul de instalare",
+    "action_database_repaired": "Repararea bazei de date",
+    "action_damaged_database_deleted": "Fișier deteriorat al bazei de date șters"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -1608,7 +1614,8 @@
     "detections_chain": "Verificați zilnic lanțul de hash al jurnalului de audit",
     "unit_minutes": "minute",
     "unit_devices": "dispozitive",
-    "unit_devices_within": "dispozitive în"
+    "unit_devices_within": "dispozitive în",
+    "chain_gap": "O reparare a bazei de date a golit jurnalul de audit la {when}. Intrările până la numărul {seq} lipsesc, dacă nu le-a readus o copie de rezervă."
   },
   "auth": {
     "account_disabled": "Acest cont este dezactivat. Contactați un administrator.",
@@ -2097,7 +2104,47 @@
     "restored_org_accounts": "Aceste conturi ale organizațiilor fuseseră șterse pe acest server. Au revenit fără parolă. Pentru ca un cont să se poată conecta, setați una nouă cu neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Dacă niciun cont din copia de rezervă nu se poate conecta, setați o parolă nouă chiar pe server: neodesk-server reset-password",
     "restored_accounts_enabled": "Aceste conturi fuseseră șterse pe acest server. Au revenit și se pot conecta: {names}",
-    "table_chat": "Mesaje din chat"
+    "table_chat": "Mesaje din chat",
+    "damaged_title": "Bază de date deteriorată",
+    "damaged_note": "Aceste tabele ale bazei de date sunt deteriorate. Ce le folosește nu funcționează:",
+    "damaged_index": "În aceste tabele este deteriorat doar un index, deci la reparare nu se pierde nimic: {tables}.",
+    "repair_title": "Repară baza de date",
+    "repair_help": "Golește tabelele deteriorate și păstrează tot restul. Le poți umple apoi dintr-o copie de rezervă. Serverul repornește.",
+    "repair_button": "Repară…",
+    "repair_question": "Repari baza de date?",
+    "repair_message": "Serverul repornește cu un fișier nou al bazei de date. Aceste tabele sunt apoi goale, până le restaurezi dintr-o copie de rezervă: {tables}.",
+    "repair_message_index": "Serverul repornește cu un fișier nou al bazei de date. Nu se pierde nimic.",
+    "repair_message_file": "Fișierul deteriorat rămâne pe server până îl ștergi. Dacă poți, fă întâi un instantaneu al mașinii.",
+    "repair_confirm": "Repară și repornește",
+    "repair_running": "Serverul repornește și repară baza de date. Lasă această pagină deschisă.",
+    "repair_by_hand": "Repornește acum serverul. Repară baza de date la pornire.",
+    "repair_failed": "Ultima reparare nu a schimbat nimic: {error}",
+    "repaired_title": "Bază de date reparată",
+    "emptied_title": "Goale de la reparare: {tables}",
+    "emptied_help": "Restaurează-le mai jos dintr-o copie de rezervă. Tot restul rămâne cum este.",
+    "kept_title": "Fișier deteriorat al bazei de date, {size}",
+    "kept_help": "Păstrat ca {file}. Șterge-l când nu mai lipsește nimic.",
+    "kept_question": "Ștergi fișierul deteriorat al bazei de date?",
+    "kept_message": "{file} este șters definitiv.",
+    "only_emptied": "Doar tabelele golite de reparare",
+    "only_emptied_hint": "{tables}. Tot restul din baza de date rămâne cum este acum.",
+    "confirm_emptied": "Aceste tabele sunt umplute din {file}: {tables}. Rândurile scrise de la reparare rămân.",
+    "filled_rows": "Rânduri readuse în {table}: {added}",
+    "filled_rows_kept": "Rânduri readuse în {table}: {added}, omise pentru că există altele mai noi: {kept}",
+    "repair_postgres": "Acest server folosește PostgreSQL. Repară tabelele cu instrumentele PostgreSQL.",
+    "repair_impossible": "Consola nu poate repara această bază de date: {error}",
+    "repair_refused": "Serverul are nevoie de conținutul acestor tabele, deci o reparare nu le golește: {tables}. Restaurează o copie de rezervă pe un server nou.",
+    "repair_nothing": "Nu mai este deteriorat niciun tabel.",
+    "repair_changed": "Acum este deteriorat și alt tabel. Reîncarcă pagina și verifică lista.",
+    "repair_no_space": "Pentru reparare lipsesc {missing} de spațiu liber în {folder}.",
+    "fill_nothing": "Nu există tabele golite de o reparare.",
+    "fill_other_server": "Această copie de rezervă a fost făcută pe alt server. Rândurile ei ar aparține aici unor conturi și dispozitive greșite.",
+    "loss_audit_log": "Intrările lui se pierd dacă nu sunt într-o copie de rezervă. Până la reparare, nimeni nu se poate autentifica.",
+    "loss_sign_ins": "După aceea, toți trebuie să se autentifice din nou.",
+    "table_ticket_comments": "Comentarii la tichete",
+    "table_ticket_files": "Fișiere la tichete",
+    "table_sign_ins": "Autentificări în consolă",
+    "table_app_sign_ins": "Autentificări în aplicații"
   },
   "branding": {
     "app_name": "Numele aplicației",

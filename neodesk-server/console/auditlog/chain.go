@@ -192,17 +192,26 @@ type Link struct {
 }
 
 // head is the last sealed entry, or the anchor retention left when there
-// is none.
+// is none; the gap of a repair (gap.go) when that is later.
 func head(ctx context.Context, q store.Querier) (Link, error) {
 	var l Link
 	err := q.QueryRow(ctx, `SELECT chain_seq, entry_hash FROM audit_log WHERE chain_seq IS NOT NULL ORDER BY chain_seq DESC LIMIT 1`).Scan(&l.Seq, &l.Hash)
-	if err == nil {
-		return l, nil
+	if errors.Is(err, sql.ErrNoRows) {
+		l, err = anchor(ctx, q)
 	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	if err != nil {
 		return l, err
 	}
-	return anchor(ctx, q)
+	all, err := gaps(ctx, q)
+	if err != nil {
+		return l, err
+	}
+	for _, g := range all {
+		if g.Seq >= l.Seq {
+			l = g.Link
+		}
+	}
+	return l, nil
 }
 
 func anchor(ctx context.Context, q store.Querier) (Link, error) {
@@ -499,6 +508,9 @@ type Report struct {
 	// data changed: their place in the chain is checked, their content
 	// isn't.
 	Redacted int64 `json:"redacted,omitempty"`
+	// Gaps are the places where a repair of the database emptied the log:
+	// the entries before them are lost, or came back from a backup.
+	Gaps []Gap `json:"gaps,omitempty"`
 	// Head is the last entry's number and hash. Note it somewhere else to
 	// prove later that nothing after it was rewritten.
 	Head    Link     `json:"head"`
@@ -558,6 +570,10 @@ func walk(ctx context.Context, db *store.DB, start Link) (Report, error) {
 	rep := Report{Anchor: start}
 	prev := start
 	after := int64(-1 << 62)
+	repaired, err := gaps(ctx, db)
+	if err != nil {
+		return rep, err
+	}
 	for {
 		rows, err := db.Query(ctx, `SELECT `+storedColumns+` FROM audit_log WHERE chain_seq IS NOT NULL AND chain_seq > ? ORDER BY chain_seq LIMIT 1000`, after)
 		if err != nil {
@@ -577,6 +593,10 @@ func walk(ctx context.Context, db *store.DB, start Link) (Report, error) {
 			return rep, err
 		}
 		for _, s := range batch {
+			if g, ok := repaired[s.Seq-1]; ok && g.Seq >= prev.Seq && s.PrevHash == g.Hash {
+				rep.Gaps = append(rep.Gaps, g)
+				prev = g.Link
+			}
 			p, err := check(ctx, db, s, prev)
 			if err != nil {
 				return rep, err
@@ -705,6 +725,9 @@ func Prune(ctx context.Context, db *store.DB, days int) (int64, error) {
 		}
 		deleted, _ = res.RowsAffected()
 		if _, err := tx.Exec(ctx, `DELETE FROM audit_refs WHERE seq <= ?`, last); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM audit_chain WHERE id >= ? AND anchor_seq < ?`, firstGap, last); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO audit_chain (id, anchor_seq, anchor_hash, updated_ms) VALUES (1, ?, ?, ?)

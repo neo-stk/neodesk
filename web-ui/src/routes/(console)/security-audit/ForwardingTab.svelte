@@ -436,6 +436,15 @@
 							? t('auditforward.chain_whole', { count: formatNumber(report.checked) })
 							: t('auditforward.chain_empty')}
 					/>
+					{#each report.gaps as gap (gap.seq)}
+						<Notice
+							tone="warning"
+							message={t('auditforward.chain_gap', {
+								when: formatDateTime(gap.repaired_ms),
+								seq: formatNumber(gap.seq)
+							})}
+						/>
+					{/each}
 					{#if report.head.hash}
 						<Facts
 							label={t('auditforward.chain_title')}

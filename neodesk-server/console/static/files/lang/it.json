@@ -679,7 +679,11 @@
       "status": "Server: {server}",
       "timezone_ask": "Fuso orario, come Europe/Berlin. La finestra degli aggiornamenti lo segue.",
       "timezone_done": "Il fuso orario ora è {zone}.",
-      "zone_host": "Fuso orario: {zone}    Nome host: {host}"
+      "zone_host": "Fuso orario: {zone}    Nome host: {host}",
+      "menu_database": "Controlla il database",
+      "database_ok": "Nessuna tabella del database è danneggiata.",
+      "database_ask": "Il database è danneggiato. Ripararlo e riavviare il server ora? Le sessioni attive terminano.\n\n{report}",
+      "database_started": "Il server ripara il database e si riavvia."
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "il computer",
     "value_server_page": "la pagina Server",
     "value_command_line": "la riga di comando",
-    "value_installer": "il programma di installazione"
+    "value_installer": "il programma di installazione",
+    "action_database_repaired": "Riparazione del database",
+    "action_damaged_database_deleted": "File di database danneggiato eliminato"
   },
   "auditforward": {
     "action_failed": "Non ha funzionato: {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "Controllare ogni giorno la catena di hash del registro di controllo",
     "unit_minutes": "minuti",
     "unit_devices": "dispositivi",
-    "unit_devices_within": "dispositivi entro"
+    "unit_devices_within": "dispositivi entro",
+    "chain_gap": "Una riparazione del database ha svuotato il registro di controllo il {when}. Mancano le voci fino al numero {seq}, a meno che un backup le abbia riportate."
   },
   "auth": {
     "account_disabled": "Questo account è disattivato. Rivolgiti a un amministratore.",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "Questi account di organizzazioni erano stati eliminati su questo server. Sono tornati senza password. Per consentire l'accesso a uno di essi, impostane una nuova con neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Se nessun account del backup riesce ad accedere, imposta una nuova password sul server stesso: neodesk-server reset-password",
     "restored_accounts_enabled": "Questi account erano stati eliminati su questo server. Sono tornati e possono accedere: {names}",
-    "table_chat": "Messaggi della chat"
+    "table_chat": "Messaggi della chat",
+    "damaged_title": "Database danneggiato",
+    "damaged_note": "Queste tabelle del database sono danneggiate. Ciò che le usa non funziona:",
+    "damaged_index": "In queste tabelle è danneggiato solo un indice, quindi con la riparazione non si perde nulla: {tables}.",
+    "repair_title": "Ripara il database",
+    "repair_help": "Svuota le tabelle danneggiate e mantiene tutto il resto. Dopo puoi riempirle da un backup. Il server si riavvia.",
+    "repair_button": "Ripara…",
+    "repair_question": "Riparare il database?",
+    "repair_message": "Il server si riavvia con un nuovo file di database. Queste tabelle restano vuote finché non le ripristini da un backup: {tables}.",
+    "repair_message_index": "Il server si riavvia con un nuovo file di database. Non si perde nulla.",
+    "repair_message_file": "Il file danneggiato resta sul server finché non lo elimini. Se puoi, crea prima uno snapshot della macchina.",
+    "repair_confirm": "Ripara e riavvia",
+    "repair_running": "Il server si riavvia e ripara il database. Tieni aperta questa pagina.",
+    "repair_by_hand": "Ora riavvia il server. Ripara il database all'avvio.",
+    "repair_failed": "L'ultima riparazione non ha cambiato nulla: {error}",
+    "repaired_title": "Database riparato",
+    "emptied_title": "Vuote dalla riparazione: {tables}",
+    "emptied_help": "Ripristinale qui sotto da un backup. Tutto il resto rimane com'è.",
+    "kept_title": "File di database danneggiato, {size}",
+    "kept_help": "Conservato come {file}. Eliminalo quando non manca più nulla.",
+    "kept_question": "Eliminare il file di database danneggiato?",
+    "kept_message": "{file} viene eliminato definitivamente.",
+    "only_emptied": "Solo le tabelle svuotate dalla riparazione",
+    "only_emptied_hint": "{tables}. Tutto il resto nel database rimane com'è ora.",
+    "confirm_emptied": "Queste tabelle vengono riempite da {file}: {tables}. Le righe scritte dopo la riparazione restano.",
+    "filled_rows": "Righe tornate in {table}: {added}",
+    "filled_rows_kept": "Righe tornate in {table}: {added}, tralasciate perché ce ne sono di più recenti: {kept}",
+    "repair_postgres": "Questo server usa PostgreSQL. Ripara le tabelle con gli strumenti di PostgreSQL.",
+    "repair_impossible": "La console non può riparare questo database: {error}",
+    "repair_refused": "Il server ha bisogno del contenuto di queste tabelle, quindi una riparazione non le svuota: {tables}. Ripristina un backup su un nuovo server.",
+    "repair_nothing": "Nessuna tabella è più danneggiata.",
+    "repair_changed": "Ora è danneggiata un'altra tabella. Ricarica la pagina e controlla l'elenco.",
+    "repair_no_space": "Alla riparazione mancano {missing} di spazio libero in {folder}.",
+    "fill_nothing": "Non ci sono tabelle svuotate da una riparazione.",
+    "fill_other_server": "Questo backup è stato creato su un altro server. Qui le sue righe apparterrebbero ad account e dispositivi sbagliati.",
+    "loss_audit_log": "Le sue voci sono perse, a meno che un backup le contenga. Fino alla riparazione nessuno può accedere.",
+    "loss_sign_ins": "Dopo, tutti devono accedere di nuovo.",
+    "table_ticket_comments": "Commenti dei ticket",
+    "table_ticket_files": "File dei ticket",
+    "table_sign_ins": "Accessi alla console",
+    "table_app_sign_ins": "Accessi nelle app"
   },
   "branding": {
     "app_name": "Nome applicazione",

@@ -24,6 +24,7 @@
 		getBackupRetention,
 		getBackupSchedule,
 		getBackupStats,
+		getDatabaseRepair,
 		pruneUpdateBackups,
 		restoreBackup,
 		runScheduledBackup,
@@ -31,6 +32,7 @@
 		setBackupRetention,
 		testBackupDestination,
 		type BackupStats,
+		type DatabaseRepair,
 		type RestoreResult,
 		type Schedule,
 		type ScheduleStatus,
@@ -43,8 +45,10 @@
 		INTERVALS,
 		JSON_RESTORE_ITEMS,
 		RESTORE_PARTS,
+		DATABASE_PARTS,
 		backupErrors,
 		backupValues,
+		besideEmptied,
 		canRestore,
 		fileKind,
 		lastBackupProblem,
@@ -62,6 +66,7 @@
 		savePlan,
 		scheduleBody,
 		securityWarning,
+		tableNames,
 		takesTimeOfDay,
 		timeOfDayOptions,
 		updateKeepFromStored,
@@ -71,6 +76,7 @@
 		type KeepValue,
 		type RestorePart
 	} from '#lib/settings-b/backup.ts';
+	import DamagedTables from '#lib/settings-b/DamagedTables.svelte';
 	import IdFacts, { type IdFact } from '#lib/settings-b/IdFacts.svelte';
 	import UpdateBackups from '#lib/settings-b/UpdateBackups.svelte';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
@@ -395,16 +401,29 @@
 	const file = $derived(files?.[0] ?? null);
 	const kind = $derived(fileKind(file?.name));
 	const step = $derived(restoreStep(kind, confirming));
-	const hint = $derived(restoreHint(kind, picked.size));
-	const startable = $derived(canRestore(kind, picked.size));
+	// ── Damaged tables, and what a repair emptied ──
+	let repair = $state.raw<DatabaseRepair | null>(null);
+	let onlyEmptied = $state(true);
+	const emptied = $derived(repair?.emptied ?? []);
+	/** Of the database only the tables a repair emptied: the parts with all of it don't count */
+	const filling = $derived(kind === 'archive' && onlyEmptied && emptied.length > 0);
+	const chosen = $derived(filling ? besideEmptied(picked) : picked);
+	const choices = $derived(chosen.size + (filling ? 1 : 0));
+	async function loadRepair() {
+		if (!fullBackups) return;
+		repair = await getDatabaseRepair().catch(() => null);
+	}
+
+	const hint = $derived(restoreHint(kind, choices));
+	const startable = $derived(canRestore(kind, choices));
 	const confirmItems = $derived(
 		kind === 'json'
 			? JSON_RESTORE_ITEMS.map((k) => t(k))
-			: RESTORE_PARTS.filter((p) => picked.has(p.field)).map((p) => t(p.label))
+			: [...RESTORE_PARTS.filter((p) => chosen.has(p.field)).map((p) => t(p.label))]
 	);
 	/** The database is chosen and the backup has no accounts: the restore needs a yes of its own */
 	const noAccounts = $derived(
-		picked.has('restore_database') && kind === 'archive' && !!gaps?.missing.includes('users')
+		chosen.has('restore_database') && kind === 'archive' && !!gaps?.missing.includes('users')
 	);
 	const fileError = $derived(kind === 'invalid' ? t('backup.invalid_format') : '');
 
@@ -429,7 +448,7 @@
 		gaps = null;
 		withoutAccounts = false;
 		restoreLine = NONE;
-		if (kind === 'archive' && (picked.has('restore_database') || picked.has('restore_go_db'))) {
+		if (kind === 'archive' && (chosen.has('restore_database') || chosen.has('restore_go_db'))) {
 			checking = true;
 			try {
 				gaps = await checkBackup(file);
@@ -452,10 +471,12 @@
 		const letGo = holdSignIn();
 		try {
 			result = await restoreBackup(file, {
-				...restoreFields(kind === 'archive' ? picked : new Set()),
+				...restoreFields(kind === 'archive' ? chosen : new Set()),
+				...(filling && { restore_emptied: true }),
 				...(noAccounts && withoutAccounts ? { allow_missing_accounts: true } : {})
 			});
-			const outcome = restoreOutcome(result, kind === 'archive' ? picked : new Set());
+			const outcome = restoreOutcome(result, kind === 'archive' ? chosen : new Set());
+			if (filling && !result.signed_out) void loadRepair();
 			if (result.signed_out) signInAgain = letGo;
 			restoreLine =
 				outcome === 'ok'
@@ -544,9 +565,11 @@
 	$effect(() => {
 		if (!allowed) return;
 		void loadStats();
+		void loadRepair();
 		void load();
 		return onRefresh(() => {
 			void loadStats();
+			void loadRepair();
 			void refreshSchedule();
 		});
 	});
@@ -572,6 +595,10 @@
 	need="server.config"
 	{sections}
 >
+	{#if repair}
+		<DamagedTables {repair} onchange={(next) => (repair = next)} />
+	{/if}
+
 	<SettingsGroup
 		id="backup-create"
 		title={tf('backups_page.make_title', 'Make a backup')}
@@ -865,12 +892,23 @@
 					<div class="step-body">
 						<fieldset id="restore-options" class="restore-options" hidden={kind !== 'archive'}>
 							<legend class="sr-only">{t('settings.backup_tab.restore_what')}</legend>
+							{#if emptied.length}
+								<Checkbox
+									id="restore-only-emptied"
+									label={t('backups_page.only_emptied')}
+									hint={t('backups_page.only_emptied_hint', {
+										tables: tableNames(emptied)
+									})}
+									bind:checked={onlyEmptied}
+								/>
+							{/if}
 							{#each RESTORE_PARTS as part (part.field)}
 								<Checkbox
 									id={part.id}
 									label={t(part.label)}
 									hint={t(part.desc)}
-									checked={picked.has(part.field)}
+									checked={chosen.has(part.field)}
+									disabled={filling && DATABASE_PARTS.has(part.field)}
 									onchange={(e) => togglePart(part.field, e.currentTarget.checked)}
 								/>
 							{/each}
@@ -984,12 +1022,22 @@
 </SettingsPage>
 
 {#snippet restoreFacts(result: RestoreResult)}
+	{@const restored = result.restored.filter((p) => !result.filled.some((x) => x.table === p))}
 	<div class="restore-result" id="restore-result">
-		{#if result.restored.length || result.skipped.length || result.backed_up_at}
+		{#each result.filled as x (x.table)}
+			<p>
+				{t(x.kept_count ? 'backups_page.filled_rows_kept' : 'backups_page.filled_rows', {
+					table: x.label || x.table,
+					added: formatNumber(x.added_count),
+					kept: formatNumber(x.kept_count)
+				})}
+			</p>
+		{/each}
+		{#if restored.length || result.skipped.length || result.backed_up_at}
 			<dl class="facts">
-				{#if result.restored.length}
+				{#if restored.length}
 					<dt>{t('backup.restored')}</dt>
-					<dd>{result.restored.map((p) => restoredPartLabel(p, t)).join(', ')}</dd>
+					<dd>{restored.map((p) => restoredPartLabel(p, t)).join(', ')}</dd>
 				{/if}
 				{#if result.skipped.length}
 					<dt>{t('backup.skipped')}</dt>
@@ -1081,24 +1129,29 @@
 
 {#if confirming && file}
 	<Dialog title={t('settings.backup_tab.confirm_title')} onclose={() => (confirming = false)}>
-		<p>{t('settings.backup_tab.confirm_intro', { file: file.name })}</p>
-		<ul class="confirm-list">
-			{#each confirmItems as item, i (i)}<li>{item}</li>{/each}
-		</ul>
-		<p>
-			{tf(
-				'backups_page.confirm_lost',
-				'What is on this server now in these parts and not in the backup is lost, for example accounts or settings added since the backup was made.'
-			)}
-		</p>
-		{#if restoreSignsOut(kind, picked)}
+		{#if filling}
+			<p>{t('backups_page.confirm_emptied', { file: file.name, tables: tableNames(emptied) })}</p>
+		{/if}
+		{#if confirmItems.length}
+			<p>{t('settings.backup_tab.confirm_intro', { file: file.name })}</p>
+			<ul class="confirm-list">
+				{#each confirmItems as item, i (i)}<li>{item}</li>{/each}
+			</ul>
+			<p>
+				{tf(
+					'backups_page.confirm_lost',
+					'What is on this server now in these parts and not in the backup is lost, for example accounts or settings added since the backup was made.'
+				)}
+			</p>
+		{/if}
+		{#if restoreSignsOut(kind, chosen)}
 			<p>
 				{tf(
 					'backups_page.confirm_signed_out',
 					'Everyone is signed out. What this server knows as revoked, disabled or used stays that way: API tokens, accounts, invites and device tokens. Links to set a password have to be sent again.'
 				)}
 			</p>
-			{#if picked.has('restore_database') && !noAccounts}
+			{#if chosen.has('restore_database') && !noAccounts}
 				<p>
 					{tf(
 						'backups_page.confirm_accounts',
@@ -1107,7 +1160,7 @@
 				</p>
 			{/if}
 		{/if}
-		<p>{t('settings.backup_tab.confirm_undo')}</p>
+		{#if confirmItems.length}<p>{t('settings.backup_tab.confirm_undo')}</p>{/if}
 		{#if restoreGaps(gaps, t)}
 			<Notice tone="warning" message={restoreGaps(gaps, t)} />
 		{/if}
@@ -1118,19 +1171,26 @@
 				bind:checked={withoutAccounts}
 			/>
 		{/if}
-		{#if restoreNeedsRestart(kind, picked)}
+		{#if restoreNeedsRestart(kind, chosen)}
 			<Notice tone="warning" message={t('backup.restart_required')} />
 		{/if}
 		{#snippet footer()}
 			<Button onclick={() => (confirming = false)}>{t('actions.cancel')}</Button>
-			<Button variant="danger" disabled={noAccounts && !withoutAccounts} onclick={restore}
-				>{t('settings.backup_tab.confirm_button')}</Button
+			<Button
+				variant={confirmItems.length ? 'danger' : 'primary'}
+				disabled={noAccounts && !withoutAccounts}
+				onclick={restore}>{t('settings.backup_tab.confirm_button')}</Button
 			>
 		{/snippet}
 	</Dialog>
 {/if}
 
 <style>
+	/* What "Only the tables the repair emptied" excludes */
+	.restore-options :global(label:has(input:disabled)) {
+		color: var(--text-muted);
+		cursor: default;
+	}
 	/* In a backup, left out and the counts side by side where there is room */
 	.contents {
 		display: grid;

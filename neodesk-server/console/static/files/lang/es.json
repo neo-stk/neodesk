@@ -679,7 +679,11 @@
       "status": "Servidor: {server}",
       "timezone_ask": "Zona horaria, como Europe/Berlin. La ventana de actualizaciones la sigue.",
       "timezone_done": "La zona horaria es ahora {zone}.",
-      "zone_host": "Zona horaria: {zone}    Nombre de host: {host}"
+      "zone_host": "Zona horaria: {zone}    Nombre de host: {host}",
+      "menu_database": "Comprobar la base de datos",
+      "database_ok": "Ninguna tabla de la base de datos está dañada.",
+      "database_ask": "La base de datos está dañada. ¿Repararla y reiniciar el servidor ahora? Las sesiones activas terminan.\n\n{report}",
+      "database_started": "El servidor repara la base de datos y vuelve a arrancar."
     }
   },
   "attestation": {
@@ -1428,7 +1432,9 @@
     "value_computer": "el equipo",
     "value_server_page": "la página Servidor",
     "value_command_line": "la línea de comandos",
-    "value_installer": "el instalador"
+    "value_installer": "el instalador",
+    "action_database_repaired": "Reparación de la base de datos",
+    "action_damaged_database_deleted": "Archivo de base de datos dañado eliminado"
   },
   "auditforward": {
     "action_failed": "No funcionó: {reason}",
@@ -1595,7 +1601,8 @@
     "detections_chain": "Comprobar cada día la cadena de hash del registro de auditoría",
     "unit_minutes": "minutos",
     "unit_devices": "dispositivos",
-    "unit_devices_within": "dispositivos en"
+    "unit_devices_within": "dispositivos en",
+    "chain_gap": "Una reparación de la base de datos vació el registro de auditoría el {when}. Faltan las entradas hasta el número {seq}, salvo que una copia de seguridad las haya recuperado."
   },
   "auth": {
     "account_disabled": "Esta cuenta está desactivada. Consulte a un administrador.",
@@ -2081,7 +2088,47 @@
     "restored_org_accounts": "Estas cuentas de organizaciones se habían eliminado en este servidor. Vuelven a estar, pero sin contraseña. Para que una pueda iniciar sesión, define una nueva con neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Si ninguna cuenta de la copia de seguridad puede iniciar sesión, define una contraseña nueva en el propio servidor: neodesk-server reset-password",
     "restored_accounts_enabled": "Estas cuentas se habían eliminado en este servidor. Vuelven a estar y pueden iniciar sesión: {names}",
-    "table_chat": "Mensajes de chat"
+    "table_chat": "Mensajes de chat",
+    "damaged_title": "Base de datos dañada",
+    "damaged_note": "Estas tablas de la base de datos están dañadas. Lo que las usa no funciona:",
+    "damaged_index": "En estas tablas solo está dañado un índice, así que la reparación no pierde nada: {tables}.",
+    "repair_title": "Reparar la base de datos",
+    "repair_help": "Vacía las tablas dañadas y conserva todo lo demás. Después puedes llenarlas desde una copia de seguridad. El servidor se reinicia.",
+    "repair_button": "Reparar…",
+    "repair_question": "¿Reparar la base de datos?",
+    "repair_message": "El servidor se reinicia con un archivo de base de datos nuevo. Estas tablas quedan vacías hasta que las restaures desde una copia de seguridad: {tables}.",
+    "repair_message_index": "El servidor se reinicia con un archivo de base de datos nuevo. No se pierde nada.",
+    "repair_message_file": "El archivo dañado se queda en el servidor hasta que lo elimines. Si puedes, haz antes una instantánea de la máquina.",
+    "repair_confirm": "Reparar y reiniciar",
+    "repair_running": "El servidor se reinicia y repara la base de datos. Deja esta página abierta.",
+    "repair_by_hand": "Reinicia ahora el servidor. Repara la base de datos al arrancar.",
+    "repair_failed": "La última reparación no cambió nada: {error}",
+    "repaired_title": "Base de datos reparada",
+    "emptied_title": "Vacías desde la reparación: {tables}",
+    "emptied_help": "Restáuralas abajo desde una copia de seguridad. Todo lo demás se queda como está.",
+    "kept_title": "Archivo de base de datos dañado, {size}",
+    "kept_help": "Guardado como {file}. Elimínalo cuando ya no falte nada.",
+    "kept_question": "¿Eliminar el archivo de base de datos dañado?",
+    "kept_message": "{file} se elimina para siempre.",
+    "only_emptied": "Solo las tablas que vació la reparación",
+    "only_emptied_hint": "{tables}. Todo lo demás en la base de datos se queda como está ahora.",
+    "confirm_emptied": "Estas tablas se llenan desde {file}: {tables}. Las filas escritas desde la reparación se conservan.",
+    "filled_rows": "Filas recuperadas en {table}: {added}",
+    "filled_rows_kept": "Filas recuperadas en {table}: {added}, omitidas porque hay otras más nuevas: {kept}",
+    "repair_postgres": "Este servidor usa PostgreSQL. Repara las tablas con las herramientas de PostgreSQL.",
+    "repair_impossible": "La consola no puede reparar esta base de datos: {error}",
+    "repair_refused": "El servidor necesita el contenido de estas tablas, así que una reparación no las vacía: {tables}. Restaura una copia de seguridad en un servidor nuevo.",
+    "repair_nothing": "Ya no hay ninguna tabla dañada.",
+    "repair_changed": "Ahora hay otra tabla dañada. Vuelve a cargar la página y revisa la lista.",
+    "repair_no_space": "A la reparación le faltan {missing} de espacio libre en {folder}.",
+    "fill_nothing": "No hay tablas que haya vaciado una reparación.",
+    "fill_other_server": "Esta copia de seguridad se hizo en otro servidor. Sus filas pertenecerían aquí a cuentas y dispositivos equivocados.",
+    "loss_audit_log": "Sus entradas se pierden salvo que estén en una copia de seguridad. Hasta la reparación, nadie puede iniciar sesión.",
+    "loss_sign_ins": "Después, todos tienen que iniciar sesión de nuevo.",
+    "table_ticket_comments": "Comentarios de tickets",
+    "table_ticket_files": "Archivos de tickets",
+    "table_sign_ins": "Inicios de sesión en la consola",
+    "table_app_sign_ins": "Inicios de sesión en las aplicaciones"
   },
   "branding": {
     "app_name": "Nombre de la aplicación",
