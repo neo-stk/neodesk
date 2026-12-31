@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// ValidateBrandingURL checks the address of a logo, background or slide
+// validateBrandingURL checks the address of a logo, background or slide
 // picture. It accepts an address on this server (one leading slash, no
 // ".." and no control character anywhere), which is returned as written,
 // and an http or https URL, which is returned the way a browser writes it
@@ -14,12 +14,6 @@ import (
 // else: other schemes, "//host/..." and text that is no URL. A control
 // character would end the quoted url("...") of a background in the
 // stylesheet.
-func ValidateBrandingURL(value any) (url string, ok bool, err error) {
-	defer catch(&err)
-	url, ok = validateBrandingURL(value)
-	return url, ok, nil
-}
-
 func validateBrandingURL(value any) (string, bool) {
 	if value == nil || value == Undefined {
 		return "", true

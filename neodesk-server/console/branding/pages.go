@@ -1,6 +1,10 @@
 package branding
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/gate"
+)
 
 // What the sign-in page and the console's bootstrap send of the branding.
 // Both read the cache only.
@@ -127,7 +131,7 @@ func (s *Service) BootstrapBranding(fallbackAppName string) *Object {
 		"footer_text", orEmpty(b, "footer_text"),
 		"show_powered_by", showPoweredBy(b),
 		"mode", s.Mode(),
-		"can_hide_powered_by", hidePoweredBy(),
+		"can_hide_powered_by", gate.HidePoweredBy(),
 		"revision", s.Revision(),
 	)
 }

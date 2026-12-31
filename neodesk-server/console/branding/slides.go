@@ -24,13 +24,8 @@ func DefaultLoginSlides() []any {
 	return out
 }
 
-// NormalizeLoginPromoMode returns the sign-in layout: classic, single or
+// normalizeLoginPromoMode returns the sign-in layout: classic, single or
 // slides, and classic for anything else.
-func NormalizeLoginPromoMode(mode any) (out string, err error) {
-	defer catch(&err)
-	return normalizeLoginPromoMode(mode), nil
-}
-
 func normalizeLoginPromoMode(mode any) string {
 	switch m := toLower(trim(toString(or(mode, "")))); m {
 	case "classic", "single", "slides":
@@ -39,23 +34,8 @@ func normalizeLoginPromoMode(mode any) string {
 	return "classic"
 }
 
-// ResolveLoginPromoMode returns the layout for a stored mode. A console
-// that never saved one shows the plain sign-in form.
-func ResolveLoginPromoMode(storedMode any, hadExplicitMode bool) (out string, err error) {
-	defer catch(&err)
-	if hadExplicitMode {
-		return normalizeLoginPromoMode(storedMode), nil
-	}
-	return "classic", nil
-}
-
-// NormalizeThemeMode returns system, dark, light or custom. The old value
+// normalizeThemeMode returns system, dark, light or custom. The old value
 // auto and everything unknown become dark.
-func NormalizeThemeMode(mode any) (out string, err error) {
-	defer catch(&err)
-	return normalizeThemeMode(mode), nil
-}
-
 func normalizeThemeMode(mode any) string {
 	switch m := toString(or(mode, "dark")); m {
 	case "system", "dark", "light", "custom":
@@ -95,16 +75,11 @@ func isSlideIDRune(r rune) bool {
 	return isSlideKeyRune(r) || r >= 'A' && r <= 'Z'
 }
 
-// SanitizeLoginSlides cleans a list of sign-in slides: at most
+// sanitizeLoginSlides cleans a list of sign-in slides: at most
 // MaxLoginSlides, each with a safe id, key, picture address, texts of
 // limited length and an overlay from 0 to 90. Text is read as JSON first.
 // Anything that is no list, an empty list, and a list without a usable
 // slide give the built-in slides.
-func SanitizeLoginSlides(raw any) (out []any, err error) {
-	defer catch(&err)
-	return sanitizeLoginSlides(raw), nil
-}
-
 func sanitizeLoginSlides(raw any) []any {
 	list := raw
 	if text, ok := list.(string); ok {
@@ -158,14 +133,9 @@ func sanitizeLoginSlides(raw any) []any {
 	return out
 }
 
-// UsesDefaultLogo reports whether the console shows the NeoDesk logo:
+// usesDefaultLogo reports whether the console shows the NeoDesk logo:
 // logo_type "default", or what older versions stored as the default (the
 // icon "dns", the old logo image, or a type whose content is empty).
-func UsesDefaultLogo(branding any) (out bool, err error) {
-	defer catch(&err)
-	return usesDefaultLogo(branding), nil
-}
-
 func usesDefaultLogo(branding any) bool {
 	b := or(branding, NewObject())
 	logoType := toString(or(property(b, "logo_type"), ""))

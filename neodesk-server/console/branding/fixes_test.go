@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -292,7 +293,7 @@ func (r *filesReplay) refusedRedirect(step, entry, value any, err error) bool {
 		if weight == nil {
 			t.Fatalf("a stored file without a weight: %s", name)
 		}
-		faces = append(faces, fontFaceCSS(orText(trim(family), "sans-serif"), weight[1], "/fonts/"+safeName+"/"+name, "woff2"))
+		faces = append(faces, fontFaceCSS(cmp.Or(trim(family), "sans-serif"), weight[1], "/fonts/"+safeName+"/"+name, "woff2"))
 		if have[name] {
 			continue
 		}
@@ -722,11 +723,11 @@ func TestStoreLogoTakesTheExtensionOfItsType(t *testing.T) {
 func TestBackgroundAddressWithALineBreakStaysInItsDeclaration(t *testing.T) {
 	const attack = "/a\n}\nbody{display:none}"
 	for _, address := range []string{attack, "/a\rb", "/a\fb", "/a\x00b", "/a\x7fb", "/a\tb", " /a\nb "} {
-		if url, ok, err := ValidateBrandingURL(address); ok || url != "" || err != nil {
-			t.Errorf("ValidateBrandingURL(%q) = %q, %v, %v; want refused", address, url, ok, err)
+		if url, ok, err := caughtOK(validateBrandingURL, address); ok || url != "" || err != nil {
+			t.Errorf("validateBrandingURL(%q) = %q, %v, %v; want refused", address, url, ok, err)
 		}
 	}
-	if url, ok, _ := ValidateBrandingURL(" /uploads/bg one.jpg\n"); !ok || url != "/uploads/bg one.jpg" {
+	if url, ok, _ := caughtOK(validateBrandingURL, " /uploads/bg one.jpg\n"); !ok || url != "/uploads/bg one.jpg" {
 		t.Errorf("an address with white space around it: %q, %v", url, ok)
 	}
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
@@ -818,21 +819,21 @@ func TestCleanersRemoveWordsWrappedAroundThemselves(t *testing.T) {
 		"a { -moz--moz-binding:binding: url(x) }":    "-moz-binding:",
 		"a { background: <st<style>yle>red }":        "<style",
 	} {
-		out, err := SanitizeCustomCSS(in)
+		out, err := caught(sanitizeCustomCSS, in)
 		if err != nil || strings.Contains(strings.ToLower(out), gone) {
-			t.Errorf("SanitizeCustomCSS(%q) = %q, %v", in, out, err)
+			t.Errorf("sanitizeCustomCSS(%q) = %q, %v", in, out, err)
 		}
 	}
 	for in, gone := range map[string]string{
 		"expexpression(ression(1)":         "expression(",
 		"linear-gradient(ururl(l(x), red)": "url(",
 	} {
-		out, err := SanitizeCSSColorValue(in)
+		out, err := caught(sanitizeCSSColorValue, in)
 		if err != nil || strings.Contains(out, gone) {
-			t.Errorf("SanitizeCSSColorValue(%q) = %q, %v", in, out, err)
+			t.Errorf("sanitizeCSSColorValue(%q) = %q, %v", in, out, err)
 		}
 	}
-	if out, _ := SanitizeCustomCSS("a { background: url(/img/x.png) }"); out != "a { background: url(/img/x.png) }" {
+	if out, _ := caught(sanitizeCustomCSS, "a { background: url(/img/x.png) }"); out != "a { background: url(/img/x.png) }" {
 		t.Errorf("a plain picture address in custom CSS: %q", out)
 	}
 }
@@ -882,10 +883,10 @@ func TestFontsAreStoredByTheirBytes(t *testing.T) {
 		if got := Stringify(tree(t, s.opts.FontsDir)); !strings.Contains(got, `"face/`+tc.stored+` = `) || strings.Count(got, `"face/`) != 4 {
 			t.Errorf("%q as %s: the fonts folder %s", tc.content[:4], tc.name, got)
 		}
-		if downloaded, err := s.IsFontDownloaded("Face"); !downloaded || err != nil {
+		if downloaded, err := caught(s.isFontDownloaded, "Face"); !downloaded || err != nil {
 			t.Errorf("%q as %s counts as not installed: %v", tc.content[:4], tc.name, err)
 		}
-		if local, _ := s.GetLocalFont("Face"); !strings.Contains(Stringify(local), `"weights":["400"],"file_count":1`) {
+		if local, _ := caught(s.getLocalFont, "Face"); !strings.Contains(Stringify(local), `"weights":["400"],"file_count":1`) {
 			t.Errorf("%q as %s: the installed font %s", tc.content[:4], tc.name, Stringify(local))
 		}
 		css, _ := os.ReadFile(filepath.Join(s.opts.FontsDir, "face", "font.css"))

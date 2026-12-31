@@ -286,10 +286,10 @@ func (r *filesReplay) fontSteps() {
 			case "searchGoogleFonts":
 				value, err = s.SearchGoogleFonts(textArg(a, 0), textArg(a, 1))
 			case "isFontDownloaded":
-				value, err = s.IsFontDownloaded(argAt(a, 0))
+				value, err = caught(s.isFontDownloaded, argAt(a, 0))
 			case "getLocalFont":
 				var font *Object
-				font, err = s.GetLocalFont(argAt(a, 0))
+				font, err = caught(s.getLocalFont, argAt(a, 0))
 				value = nil
 				if font != nil {
 					value = font
@@ -297,7 +297,7 @@ func (r *filesReplay) fontSteps() {
 			case "downloadFont":
 				value, err = s.DownloadFont(ctx, textArg(a, 0), argAt(a, 1))
 			case "generateFontCss":
-				value, err = s.GenerateFontCSS(argAt(a, 0), argAt(a, 1))
+				value, err = caughtFontCSS(s, argAt(a, 0), argAt(a, 1))
 			case "deleteLocalFont":
 				value, err = s.DeleteLocalFont(argAt(a, 0))
 			default:

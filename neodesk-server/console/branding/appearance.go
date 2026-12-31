@@ -87,21 +87,10 @@ func (s *Service) palette(mode string) *Object {
 	return out
 }
 
-// GetThemePalettes returns the built-in dark and light palettes, as new
-// objects.
-func (s *Service) GetThemePalettes() *Object {
-	return object("dark", s.palette("dark"), "light", s.palette("light"))
-}
-
-// ResolveThemeColors returns the colours the stylesheet uses for the
+// resolveThemeColors returns the colours the stylesheet uses for the
 // settings: the built-in light palette for light and system, the built-in
 // dark one for dark, and for custom the dark palette with the stored
 // colours on top.
-func (s *Service) ResolveThemeColors(branding any) (out *Object, err error) {
-	defer catch(&err)
-	return s.resolveThemeColors(branding), nil
-}
-
 func (s *Service) resolveThemeColors(branding any) *Object {
 	var mode, stored any = Undefined, Undefined
 	if Truthy(branding) {
@@ -130,14 +119,8 @@ func (s *Service) resolveThemeColors(branding any) *Object {
 
 var reHex6 = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
 
-// HexToMutedRGBA turns #RRGGBB (the # is optional) into a translucent
+// hexToMutedRGBA turns #RRGGBB (the # is optional) into a translucent
 // rgba() with the given alpha. ok is false for anything else.
-func HexToMutedRGBA(hex any, alpha float64) (out string, ok bool, err error) {
-	defer catch(&err)
-	out, ok = hexToMutedRGBA(hex, alpha)
-	return out, ok, nil
-}
-
 func hexToMutedRGBA(hex any, alpha float64) (string, bool) {
 	if hex == nil || hex == Undefined {
 		return "", false
@@ -149,10 +132,8 @@ func hexToMutedRGBA(hex any, alpha float64) (string, bool) {
 	if math.IsNaN(alpha) || math.IsInf(alpha, 0) {
 		alpha = 0.15
 	}
-	r, _ := strconv.ParseUint(raw[0:2], 16, 8)
-	g, _ := strconv.ParseUint(raw[2:4], 16, 8)
-	b, _ := strconv.ParseUint(raw[4:6], 16, 8)
-	return "rgba(" + strconv.Itoa(int(r)) + ", " + strconv.Itoa(int(g)) + ", " + strconv.Itoa(int(b)) + ", " + numberString(alpha) + ")", true
+	c, _ := hexToRGB(raw)
+	return "rgba(" + strconv.Itoa(c.r) + ", " + strconv.Itoa(c.g) + ", " + strconv.Itoa(c.b) + ", " + numberString(alpha) + ")", true
 }
 
 type rgb struct{ r, g, b int }
@@ -301,20 +282,11 @@ func (s *Service) appearanceModel(input any) *Object {
 	return out
 }
 
-// AssessAppearanceReadability checks the contrast of text on its
-// backgrounds and whether picture and gradient backgrounds have enough
-// overlay. The answer is {ok, issues}; ok is false when an issue is an
-// error. A branding that is nil stands for the current settings.
-func (s *Service) AssessAppearanceReadability(branding any) (out *Object, err error) {
-	defer catch(&err)
-	return s.assessReadability(branding), nil
-}
-
 // colourPairIssues are the issues of assessReadability about pairs of
 // stored colours.
 var colourPairIssues = map[string]bool{"page-text": true, "card-text": true, "muted-text": true, "button-primary": true}
 
-// SettingsReadability is AssessAppearanceReadability for the settings
+// SettingsReadability is assessReadability for the settings
 // page: of the stored colours it reports only what a page shows. They show
 // with the custom theme. The light, dark and system themes are the
 // built-in palettes, which take the accent alone, in a shade that reads on
@@ -345,6 +317,10 @@ func (s *Service) SettingsReadability(branding any) (out *Object, err error) {
 	return object("ok", ok, "issues", kept), nil
 }
 
+// assessReadability checks the contrast of text on its
+// backgrounds and whether picture and gradient backgrounds have enough
+// overlay. The answer is {ok, issues}; ok is false when an issue is an
+// error. A branding that is nil stands for the current settings.
 func (s *Service) assessReadability(input any) *Object {
 	branding := input
 	if !Truthy(branding) {

@@ -119,7 +119,7 @@ func SanitizeSVG(svg any) string {
 	if !ok || s == "" {
 		return ""
 	}
-	out, err := cleanSVG(s)
+	out, _, err := cleanSVGReporting(s)
 	if err != nil {
 		return ""
 	}
@@ -155,11 +155,6 @@ type svgCleaner struct {
 	// Comments, metadata and what an editor adds under its own prefix
 	// (inkscape:, sodipodi:) are left out without a mention.
 	removed []string
-}
-
-func cleanSVG(markup string) (string, error) {
-	out, _, err := cleanSVGReporting(markup)
-	return out, err
 }
 
 // SVGRemovals cleans markup as SanitizeSVG does and also names the parts

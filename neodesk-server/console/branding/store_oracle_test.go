@@ -248,7 +248,7 @@ func TestOracleStore(t *testing.T) {
 			branding := s.GetBranding()
 			text := func(v any, err error) string { return maskRevision(outcome(recordedOnly(v), err)) }
 			model, modelErr := s.GetAppearanceModel(branding)
-			readability, readErr := s.AssessAppearanceReadability(branding)
+			readability, readErr := caught(s.assessReadability, branding)
 			favicon := s.GenerateFavicon()
 			if favicon == string(defaultFavicon) {
 				favicon = "<default favicon>"

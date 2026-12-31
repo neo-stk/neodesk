@@ -8,7 +8,7 @@ const MaxLoginSlides = 10
 const LegacyDefaultLogoURL = "/img/neodesk_icon.png"
 
 // colorKeys are the colours of a palette, in the order they are stored and
-// written.
+// written. The CSS custom property of bg_primary is --bg-primary, and so on.
 var colorKeys = []string{
 	"bg_primary", "bg_secondary", "bg_tertiary", "bg_elevated",
 	"text_primary", "text_secondary",
@@ -18,43 +18,6 @@ var colorKeys = []string{
 	"accent_yellow", "accent_yellow_hover", "accent_yellow_muted",
 	"accent_purple", "accent_purple_hover", "accent_purple_muted",
 	"border_primary", "border_secondary",
-}
-
-// colorCSSVars pairs each palette colour with its CSS custom property.
-var colorCSSVars = [][2]string{
-	{"bg_primary", "--bg-primary"},
-	{"bg_secondary", "--bg-secondary"},
-	{"bg_tertiary", "--bg-tertiary"},
-	{"bg_elevated", "--bg-elevated"},
-	{"text_primary", "--text-primary"},
-	{"text_secondary", "--text-secondary"},
-	{"accent_blue", "--accent-blue"},
-	{"accent_blue_hover", "--accent-blue-hover"},
-	{"accent_blue_muted", "--accent-blue-muted"},
-	{"accent_green", "--accent-green"},
-	{"accent_green_hover", "--accent-green-hover"},
-	{"accent_green_muted", "--accent-green-muted"},
-	{"accent_red", "--accent-red"},
-	{"accent_red_hover", "--accent-red-hover"},
-	{"accent_red_muted", "--accent-red-muted"},
-	{"accent_yellow", "--accent-yellow"},
-	{"accent_yellow_hover", "--accent-yellow-hover"},
-	{"accent_yellow_muted", "--accent-yellow-muted"},
-	{"accent_purple", "--accent-purple"},
-	{"accent_purple_hover", "--accent-purple-hover"},
-	{"accent_purple_muted", "--accent-purple-muted"},
-	{"border_primary", "--border-primary"},
-	{"border_secondary", "--border-secondary"},
-}
-
-// ColorToCSSVar returns the CSS custom property of every palette colour,
-// in palette order.
-func ColorToCSSVar() *Object {
-	o := NewObject()
-	for _, pair := range colorCSSVars {
-		o.Set(pair[0], pair[1])
-	}
-	return o
 }
 
 // semanticColorAliases pairs the names of the appearance model with the

@@ -1,6 +1,7 @@
 package branding
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"strings"
@@ -72,8 +73,8 @@ func semanticAliasCSS(themeMode string) string {
 // muted colour given as hex becomes a translucent rgba.
 func paletteDeclarations(colors *Object) []string {
 	var out []string
-	for _, pair := range colorCSSVars {
-		value := property(colors, pair[0])
+	for _, key := range colorKeys {
+		value := property(colors, key)
 		if !Truthy(value) {
 			continue
 		}
@@ -81,12 +82,12 @@ func paletteDeclarations(colors *Object) []string {
 		if trim(text) == "" {
 			continue
 		}
-		if strings.HasSuffix(pair[0], "_muted") && strings.HasPrefix(text, "#") {
+		if strings.HasSuffix(key, "_muted") && strings.HasPrefix(text, "#") {
 			if muted, ok := hexToMutedRGBA(value, 0.15); ok {
 				text = muted
 			}
 		}
-		out = append(out, "    "+pair[1]+": "+text+";")
+		out = append(out, "    --"+strings.ReplaceAll(key, "_", "-")+": "+text+";")
 	}
 	return out
 }
@@ -327,14 +328,7 @@ func mixHex(hex string, toward int, share float64) (string, bool) {
 		return "", false
 	}
 	mix := func(v int) int { return int(float64(v) + float64(toward-v)*share + 0.5) }
-	const digits = "0123456789abcdef"
-	var b strings.Builder
-	b.WriteByte('#')
-	for _, v := range []int{mix(c.r), mix(c.g), mix(c.b)} {
-		b.WriteByte(digits[v>>4])
-		b.WriteByte(digits[v&15])
-	}
-	return b.String(), true
+	return fmt.Sprintf("#%02x%02x%02x", mix(c.r), mix(c.g), mix(c.b)), true
 }
 
 // customShadesCSS gives the accents of a custom theme their own hover and

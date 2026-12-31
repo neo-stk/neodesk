@@ -37,8 +37,10 @@ func TestBuiltinFilesFromFilesAsFromDisk(t *testing.T) {
 			services[name] = s
 		}
 		disk, files := services["disk"], services["files"]
-		if got, want := Stringify(files.GetThemePalettes()), Stringify(disk.GetThemePalettes()); got != want || got == `{"dark":{},"light":{}}` {
-			t.Errorf("palettes from Files: %s, from disk: %s", got, want)
+		for _, mode := range []string{"dark", "light"} {
+			if got, want := Stringify(files.palette(mode)), Stringify(disk.palette(mode)); got != want || got == `{}` {
+				t.Errorf("%s palette from Files: %s, from disk: %s", mode, got, want)
+			}
 		}
 		listFiles, err := files.ListThemes()
 		if err != nil {
@@ -80,7 +82,7 @@ func TestBuiltinPathWinsOverFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dark, _ := s.GetThemePalettes().Get("dark"); dark.(*Object).Text("bg_primary") != "#141616" {
+	if dark := s.palette("dark"); dark.Text("bg_primary") != "#141616" {
 		t.Errorf("the palettes came from Files beside PalettesFile: %s", Stringify(dark))
 	}
 	if s.GenerateFavicon() == `<svg id="files"/>` {
@@ -96,7 +98,7 @@ func TestBuiltinPathWinsOverFiles(t *testing.T) {
 	if s, err = New(opts); err != nil {
 		t.Fatal(err)
 	}
-	if dark, _ := s.GetThemePalettes().Get("dark"); dark.(*Object).Text("bg_primary") != "#010101" {
+	if dark := s.palette("dark"); dark.Text("bg_primary") != "#010101" {
 		t.Errorf("palettes from Files: %s", Stringify(dark))
 	}
 	if got := s.GenerateFavicon(); got != `<svg id="files"/>` {

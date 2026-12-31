@@ -172,40 +172,54 @@ func orNull(text string, ok bool) any {
 	return text
 }
 
+// caught is what fn answers for v, or the Error it threw.
+func caught[T any](fn func(any) T, v any) (out T, err error) {
+	err = try(func() { out = fn(v) })
+	return out, err
+}
+
+// caughtOK is caught for a function that also says whether v was right.
+func caughtOK(fn func(any) (string, bool), v any) (out string, ok bool, err error) {
+	err = try(func() { out, ok = fn(v) })
+	return out, ok, err
+}
+
+// caughtFontCSS is caught for the fonts' stylesheet.
+func caughtFontCSS(s *Service, headingFont, bodyFont any) (string, error) {
+	return caught(func(body any) string { return s.generateFontCSS(headingFont, body) }, bodyFont)
+}
+
 // pureCalls maps the name of a recorded function to the Go call.
 var pureCalls = map[string]func(s *Service, a []any) (any, error){
 	"sanitizeSvg": func(_ *Service, a []any) (any, error) { return SanitizeSVG(argAt(a, 0)), nil },
 	"validateBrandingUrl": func(_ *Service, a []any) (any, error) {
-		url, ok, err := ValidateBrandingURL(argAt(a, 0))
+		url, ok, err := caughtOK(validateBrandingURL, argAt(a, 0))
 		return orNull(url, ok), err
 	},
-	"sanitizeCssColorValue": func(_ *Service, a []any) (any, error) { return SanitizeCSSColorValue(argAt(a, 0)) },
-	"sanitizeCustomCss":     func(_ *Service, a []any) (any, error) { return SanitizeCustomCSS(argAt(a, 0)) },
+	"sanitizeCssColorValue": func(_ *Service, a []any) (any, error) { return caught(sanitizeCSSColorValue, argAt(a, 0)) },
+	"sanitizeCustomCss":     func(_ *Service, a []any) (any, error) { return caught(sanitizeCustomCSS, argAt(a, 0)) },
 	"buildBackgroundValue": func(_ *Service, a []any) (any, error) {
 		return BuildBackgroundValue(argAt(a, 0), argAt(a, 1), argAt(a, 2), argAt(a, 3))
 	},
-	"normalizeBackgroundSize": func(_ *Service, a []any) (any, error) { return NormalizeBackgroundSize(argAt(a, 0)) },
-	"normalizeLoginPromoMode": func(_ *Service, a []any) (any, error) { return NormalizeLoginPromoMode(argAt(a, 0)) },
-	"normalizeThemeMode":      func(_ *Service, a []any) (any, error) { return NormalizeThemeMode(argAt(a, 0)) },
-	"resolveLoginPromoMode": func(_ *Service, a []any) (any, error) {
-		return ResolveLoginPromoMode(argAt(a, 0), argAt(a, 2) == true)
-	},
-	"sanitizeLoginSlides":    func(_ *Service, a []any) (any, error) { return SanitizeLoginSlides(argAt(a, 0)) },
-	"flattenAppearanceInput": func(_ *Service, a []any) (any, error) { return FlattenAppearanceInput(argAt(a, 0)) },
-	"resolveThemeColors":     func(s *Service, a []any) (any, error) { return s.ResolveThemeColors(argAt(a, 0)) },
+	"normalizeBackgroundSize": func(_ *Service, a []any) (any, error) { return caught(normalizeBackgroundSize, argAt(a, 0)) },
+	"normalizeLoginPromoMode": func(_ *Service, a []any) (any, error) { return caught(normalizeLoginPromoMode, argAt(a, 0)) },
+	"normalizeThemeMode":      func(_ *Service, a []any) (any, error) { return caught(normalizeThemeMode, argAt(a, 0)) },
+	"sanitizeLoginSlides":     func(_ *Service, a []any) (any, error) { return caught(sanitizeLoginSlides, argAt(a, 0)) },
+	"flattenAppearanceInput":  func(_ *Service, a []any) (any, error) { return FlattenAppearanceInput(argAt(a, 0)) },
+	"resolveThemeColors":      func(s *Service, a []any) (any, error) { return caught(s.resolveThemeColors, argAt(a, 0)) },
 	"hexToMutedRgba": func(_ *Service, a []any) (any, error) {
 		alpha := 0.15
 		if n, ok := argAt(a, 1).(float64); ok {
 			alpha = n
 		}
-		text, ok, err := HexToMutedRGBA(argAt(a, 0), alpha)
+		text, ok, err := caughtOK(func(hex any) (string, bool) { return hexToMutedRGBA(hex, alpha) }, argAt(a, 0))
 		return orNull(text, ok), err
 	},
-	"usesDefaultLogo":             func(_ *Service, a []any) (any, error) { return UsesDefaultLogo(argAt(a, 0)) },
+	"usesDefaultLogo":             func(_ *Service, a []any) (any, error) { return caught(usesDefaultLogo, argAt(a, 0)) },
 	"getAppearanceModel":          func(s *Service, a []any) (any, error) { return s.GetAppearanceModel(argAt(a, 0)) },
-	"assessAppearanceReadability": func(s *Service, a []any) (any, error) { return s.AssessAppearanceReadability(argAt(a, 0)) },
+	"assessAppearanceReadability": func(s *Service, a []any) (any, error) { return caught(s.assessReadability, argAt(a, 0)) },
 	"sanitizeFontName":            func(_ *Service, a []any) (any, error) { return SanitizeFontName(argAt(a, 0)) },
-	"escapeCssString":             func(_ *Service, a []any) (any, error) { return EscapeCSSString(argAt(a, 0)) },
+	"escapeCssString":             func(_ *Service, a []any) (any, error) { return caught(escapeCSSString, argAt(a, 0)) },
 }
 
 // TestOraclePure replays the functions that need no database.
@@ -233,7 +247,7 @@ func replayCalls(t *testing.T, file string, atLeast int) map[string]int {
 	total := 0
 	fixed := map[string]int{}
 	for _, name := range data.(*Object).Keys() {
-		if name == "constants" {
+		if name == "constants" || name == "resolveLoginPromoMode" { // the console has no such function
 			continue
 		}
 		call, known := pureCalls[name]
@@ -278,15 +292,19 @@ func replayCalls(t *testing.T, file string, atLeast int) map[string]int {
 func TestOracleConstants(t *testing.T) {
 	constants := property(loadVectors(t, "pure"), "constants")
 	s := oracleService(t)
+	palettes := object("dark", s.palette("dark"), "light", s.palette("light"))
+	fonts := make([]any, len(curatedFonts))
+	for i := range curatedFonts {
+		fonts[i] = curatedFontObject(i)
+	}
 	for name, got := range map[string]string{
 		"DEFAULT_BRANDING":              Stringify(recordedOnly(DefaultBranding())),
-		"COLOR_TO_CSS_VAR":              Stringify(ColorToCSSVar()),
-		"BUILTIN_THEME_PALETTES":        Stringify(s.GetThemePalettes()),
-		"getThemePalettes":              Stringify(s.GetThemePalettes()),
+		"BUILTIN_THEME_PALETTES":        Stringify(palettes),
+		"getThemePalettes":              Stringify(palettes),
 		"getDefaultLoginSlides":         Stringify(DefaultLoginSlides()),
 		"MAX_LOGIN_SLIDES":              Stringify(float64(MaxLoginSlides)),
 		"LEGACY_DEFAULT_LOGO_URL":       LegacyDefaultLogoURL,
-		"CURATED_FONTS":                 Stringify(CuratedFonts()),
+		"CURATED_FONTS":                 Stringify(fonts),
 		"getBrandingBeforeLoad":         Stringify(recordedOnly(s.StoredBranding())),
 		"getBrandingRevisionBeforeLoad": s.Revision(),
 		"luminance":                     luminanceHex(),
