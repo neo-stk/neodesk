@@ -3836,7 +3836,7 @@
     "actions_for": "Autres actions pour {name}",
     "add_device": "Ajouter un appareil",
     "advanced": "Options avancées",
-    "client_note": "Les applications NeoDesk à partir de la version {version} appliquent ces règles et indiquent dans Appareils ce qu'elles appliquent. Les ordinateurs ajoutés avec MeshAgent ne les appliquent pas.",
+    "client_note": "Les applications NeoDesk à partir de la version {version} appliquent les règles de transfert de fichiers et de types de fichiers et indiquent dans Appareils ce qu'elles appliquent. Les ordinateurs ajoutés avec MeshAgent ne les appliquent pas.",
     "create_policy": "Créer une règle",
     "delete_confirm_message": "Supprimer la règle {name} ? Les appareils cessent de l'appliquer la prochaine fois qu'ils récupèrent les règles. Ses événements passés restent dans la liste.",
     "delete_failed": "Impossible de supprimer la règle.",
@@ -3933,7 +3933,8 @@
     "empty_devices_filtered": "Aucun ordinateur ne correspond à cette recherche.",
     "load_reports_failed": "Impossible de charger les ordinateurs",
     "search_devices": "Rechercher des ordinateurs",
-    "loading_devices": "Chargement des ordinateurs…"
+    "loading_devices": "Chargement des ordinateurs…",
+    "type_not_applied": "Aucune application n'applique encore ce type."
   },
   "days": {
     "fri": "ven",

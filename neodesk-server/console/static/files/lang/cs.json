@@ -3855,7 +3855,7 @@
     "actions_for": "Další akce pro {name}",
     "add_device": "Přidat zařízení",
     "advanced": "Pokročilé možnosti",
-    "client_note": "Aplikace NeoDesk od verze {version} tato pravidla uplatňují a v sekci Zařízení hlásí, co uplatňují. Počítače přidané přes MeshAgent je neuplatňují.",
+    "client_note": "Aplikace NeoDesk od verze {version} uplatňují pravidla pro přenos souborů a typy souborů a v sekci Zařízení hlásí, co uplatňují. Počítače přidané přes MeshAgent je neuplatňují.",
     "create_policy": "Vytvořit zásadu",
     "delete_confirm_message": "Smazat zásadu {name}? Zařízení ji přestanou používat, až si příště stáhnou zásady. Její dřívější události zůstanou v seznamu.",
     "delete_failed": "Zásadu se nepodařilo smazat.",
@@ -3954,7 +3954,8 @@
     "empty_devices_filtered": "Hledání neodpovídá žádný počítač.",
     "load_reports_failed": "Počítače se nepodařilo načíst",
     "search_devices": "Hledat počítače",
-    "loading_devices": "Načítání počítačů…"
+    "loading_devices": "Načítání počítačů…",
+    "type_not_applied": "Tento typ zatím nepoužívá žádná aplikace."
   },
   "days": {
     "fri": "Pá",

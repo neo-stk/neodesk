@@ -3836,7 +3836,7 @@
     "actions_for": "{name} のその他の操作",
     "add_device": "デバイスを追加",
     "advanced": "詳細オプション",
-    "client_note": "バージョン {version} 以降の NeoDesk アプリはこれらのルールを適用し、適用内容をデバイスに報告します。MeshAgent で追加したコンピューターは適用しません。",
+    "client_note": "バージョン {version} 以降の NeoDesk アプリはファイル転送とファイルの種類のルールを適用し、適用内容をデバイスに報告します。MeshAgent で追加したコンピューターは適用しません。",
     "create_policy": "ポリシーを作成",
     "delete_confirm_message": "ポリシー {name} を削除しますか？デバイスは次にポリシーを取得したときから適用しなくなります。過去のイベントは一覧に残ります。",
     "delete_failed": "ポリシーを削除できませんでした。",
@@ -3933,7 +3933,8 @@
     "empty_devices_filtered": "この検索に一致するコンピューターはありません。",
     "load_reports_failed": "コンピューターを読み込めませんでした",
     "search_devices": "コンピューターを検索",
-    "loading_devices": "コンピューターを読み込み中…"
+    "loading_devices": "コンピューターを読み込み中…",
+    "type_not_applied": "この種類を適用するアプリはまだありません。"
   },
   "days": {
     "fri": "金",

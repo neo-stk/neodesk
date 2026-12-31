@@ -3842,7 +3842,7 @@
     "actions_for": "Tindakan lain untuk {name}",
     "add_device": "Tambah perangkat",
     "advanced": "Opsi lanjutan",
-    "client_note": "Aplikasi NeoDesk mulai versi {version} menerapkan aturan ini dan melaporkan apa yang diterapkan di Perangkat. Komputer yang ditambahkan dengan MeshAgent tidak menerapkannya.",
+    "client_note": "Aplikasi NeoDesk mulai versi {version} menerapkan aturan transfer file dan jenis file serta melaporkan apa yang diterapkan di Perangkat. Komputer yang ditambahkan dengan MeshAgent tidak menerapkannya.",
     "create_policy": "Buat kebijakan",
     "delete_confirm_message": "Hapus kebijakan {name}? Perangkat berhenti menerapkannya saat berikutnya mengambil kebijakan. Peristiwa sebelumnya tetap ada di daftar.",
     "delete_failed": "Tidak dapat menghapus kebijakan.",
@@ -3939,7 +3939,8 @@
     "empty_devices_filtered": "Tidak ada komputer yang cocok dengan pencarian ini.",
     "load_reports_failed": "Tidak dapat memuat komputer",
     "search_devices": "Cari komputer",
-    "loading_devices": "Memuat komputer…"
+    "loading_devices": "Memuat komputer…",
+    "type_not_applied": "Belum ada aplikasi yang menerapkan jenis ini."
   },
   "days": {
     "fri": "Jum",

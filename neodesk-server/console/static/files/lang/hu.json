@@ -3842,7 +3842,7 @@
     "actions_for": "További műveletek: {name}",
     "add_device": "Eszköz hozzáadása",
     "advanced": "Speciális beállítások",
-    "client_note": "A(z) {version} verziótól a NeoDesk alkalmazások alkalmazzák ezeket a szabályokat, és az Eszközök alatt jelzik, mit alkalmaznak. A MeshAgenttel hozzáadott számítógépek nem alkalmazzák őket.",
+    "client_note": "A(z) {version} verziótól a NeoDesk alkalmazások alkalmazzák a fájlátvitelre és a fájltípusokra vonatkozó szabályokat, és az Eszközök alatt jelzik, mit alkalmaznak. A MeshAgenttel hozzáadott számítógépek nem alkalmazzák őket.",
     "create_policy": "Irányelv létrehozása",
     "delete_confirm_message": "Törli a(z) {name} irányelvet? Az eszközök a következő letöltéskor már nem alkalmazzák. A korábbi eseményei a listában maradnak.",
     "delete_failed": "Nem sikerült törölni az irányelvet.",
@@ -3939,7 +3939,8 @@
     "empty_devices_filtered": "Egyetlen számítógép sem felel meg ennek a keresésnek.",
     "load_reports_failed": "Nem sikerült betölteni a számítógépeket",
     "search_devices": "Számítógépek keresése",
-    "loading_devices": "Számítógépek betöltése…"
+    "loading_devices": "Számítógépek betöltése…",
+    "type_not_applied": "Ezt a típust még egyetlen alkalmazás sem alkalmazza."
   },
   "days": {
     "fri": "P",

@@ -3842,7 +3842,7 @@
     "actions_for": "Flere handlinger for {name}",
     "add_device": "Legg til en enhet",
     "advanced": "Avanserte alternativer",
-    "client_note": "NeoDesk-apper fra versjon {version} bruker disse reglene og rapporterer under Enheter hva de bruker. Datamaskiner lagt til med MeshAgent bruker dem ikke.",
+    "client_note": "NeoDesk-apper fra versjon {version} bruker regler for filoverføring og filtyper og rapporterer under Enheter hva de bruker. Datamaskiner lagt til med MeshAgent bruker dem ikke.",
     "create_policy": "Opprett retningslinje",
     "delete_confirm_message": "Slette retningslinjen {name}? Enhetene slutter å bruke den neste gang de henter retningslinjer. Tidligere hendelser blir værende i listen.",
     "delete_failed": "Kunne ikke slette retningslinjen.",
@@ -3939,7 +3939,8 @@
     "empty_devices_filtered": "Ingen datamaskin samsvarer med dette søket.",
     "load_reports_failed": "Kunne ikke laste inn datamaskinene",
     "search_devices": "Søk i datamaskiner",
-    "loading_devices": "Laster inn datamaskiner…"
+    "loading_devices": "Laster inn datamaskiner…",
+    "type_not_applied": "Ingen app bruker denne typen ennå."
   },
   "days": {
     "fri": "fre",

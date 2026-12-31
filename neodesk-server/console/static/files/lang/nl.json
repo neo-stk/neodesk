@@ -3836,7 +3836,7 @@
     "actions_for": "Meer acties voor {name}",
     "add_device": "Apparaat toevoegen",
     "advanced": "Geavanceerde opties",
-    "client_note": "NeoDesk-apps vanaf versie {version} passen deze regels toe en melden onder Apparaten wat ze toepassen. Computers die met MeshAgent zijn toegevoegd passen ze niet toe.",
+    "client_note": "NeoDesk-apps vanaf versie {version} passen regels voor bestandsoverdracht en bestandstypen toe en melden onder Apparaten wat ze toepassen. Computers die met MeshAgent zijn toegevoegd passen ze niet toe.",
     "create_policy": "Beleid aanmaken",
     "delete_confirm_message": "Beleid {name} verwijderen? Apparaten passen het niet meer toe zodra ze de volgende keer het beleid ophalen. De eerdere gebeurtenissen blijven in de lijst.",
     "delete_failed": "Kan het beleid niet verwijderen.",
@@ -3933,7 +3933,8 @@
     "empty_devices_filtered": "Geen computer komt overeen met deze zoekopdracht.",
     "load_reports_failed": "Kan de computers niet laden",
     "search_devices": "Computers zoeken",
-    "loading_devices": "Computers laden…"
+    "loading_devices": "Computers laden…",
+    "type_not_applied": "Nog geen app past dit type toe."
   },
   "days": {
     "fri": "vr",

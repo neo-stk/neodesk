@@ -3842,7 +3842,7 @@
     "actions_for": "Thao tác khác cho {name}",
     "add_device": "Thêm thiết bị",
     "advanced": "Tùy chọn nâng cao",
-    "client_note": "Các ứng dụng NeoDesk từ phiên bản {version} trở lên áp dụng các quy tắc này và báo cáo những gì chúng áp dụng trong mục Thiết bị. Máy tính được thêm bằng MeshAgent không áp dụng chúng.",
+    "client_note": "Các ứng dụng NeoDesk từ phiên bản {version} trở lên áp dụng các quy tắc truyền tệp và loại tệp, đồng thời báo cáo những gì chúng áp dụng trong mục Thiết bị. Máy tính được thêm bằng MeshAgent không áp dụng chúng.",
     "create_policy": "Tạo chính sách",
     "delete_confirm_message": "Xóa chính sách {name}? Thiết bị sẽ ngừng áp dụng vào lần tiếp theo lấy chính sách. Các sự kiện trước đó vẫn ở trong danh sách.",
     "delete_failed": "Không xóa được chính sách.",
@@ -3939,7 +3939,8 @@
     "empty_devices_filtered": "Không có máy tính nào khớp với tìm kiếm này.",
     "load_reports_failed": "Không tải được máy tính",
     "search_devices": "Tìm máy tính",
-    "loading_devices": "Đang tải máy tính…"
+    "loading_devices": "Đang tải máy tính…",
+    "type_not_applied": "Chưa có ứng dụng nào áp dụng loại này."
   },
   "days": {
     "fri": "T6",

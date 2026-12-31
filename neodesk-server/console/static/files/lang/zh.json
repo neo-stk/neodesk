@@ -3836,7 +3836,7 @@
     "actions_for": "{name} 的更多操作",
     "add_device": "添加设备",
     "advanced": "高级选项",
-    "client_note": "从版本 {version} 起，NeoDesk 应用会应用这些规则，并在设备中报告其应用情况。通过 MeshAgent 添加的计算机不会应用这些规则。",
+    "client_note": "从版本 {version} 起，NeoDesk 应用会应用文件传输和文件类型规则，并在设备中报告其应用情况。通过 MeshAgent 添加的计算机不会应用这些规则。",
     "create_policy": "创建策略",
     "delete_confirm_message": "要删除策略 {name} 吗？设备下次获取策略时将不再应用它。其过去的事件仍保留在列表中。",
     "delete_failed": "无法删除策略。",
@@ -3933,7 +3933,8 @@
     "empty_devices_filtered": "没有与此搜索匹配的计算机。",
     "load_reports_failed": "无法加载计算机",
     "search_devices": "搜索计算机",
-    "loading_devices": "正在加载计算机…"
+    "loading_devices": "正在加载计算机…",
+    "type_not_applied": "暂无应用会应用此类型。"
   },
   "days": {
     "fri": "周五",

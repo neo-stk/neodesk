@@ -27,6 +27,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import ChoiceSegments from '#lib/ui/settings/ChoiceSegments.svelte';
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
@@ -175,6 +176,10 @@
 						bind:value={form.values.policy_type}
 					/>{/snippet}
 			</Field>
+			<!-- The apps apply file transfer and file types; USB, clipboard and screen sharing have no app yet -->
+			{#if !isFileType(form.values.policy_type)}
+				<Notice tone="warning" message={t('dataguard.type_not_applied')} />
+			{/if}
 			<div class="scope">
 				<p class="scope-label" id="{uid}-scope-label">{t('dataguard.scope')}</p>
 				<ChoiceSegments

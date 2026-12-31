@@ -3836,7 +3836,7 @@
     "actions_for": "{name}에 대한 다른 작업",
     "add_device": "장치 추가",
     "advanced": "고급 옵션",
-    "client_note": "버전 {version} 이상의 NeoDesk 앱은 이 규칙을 적용하고 적용 내용을 기기에 보고합니다. MeshAgent로 추가한 컴퓨터는 적용하지 않습니다.",
+    "client_note": "버전 {version} 이상의 NeoDesk 앱은 파일 전송 및 파일 형식 규칙을 적용하고 적용 내용을 기기에 보고합니다. MeshAgent로 추가한 컴퓨터는 적용하지 않습니다.",
     "create_policy": "정책 만들기",
     "delete_confirm_message": "정책 {name}을(를) 삭제할까요? 기기는 다음에 정책을 가져올 때부터 이 정책을 적용하지 않습니다. 지난 이벤트는 목록에 남습니다.",
     "delete_failed": "정책을 삭제하지 못했습니다.",
@@ -3933,7 +3933,8 @@
     "empty_devices_filtered": "이 검색과 일치하는 컴퓨터가 없습니다.",
     "load_reports_failed": "컴퓨터를 불러오지 못했습니다",
     "search_devices": "컴퓨터 검색",
-    "loading_devices": "컴퓨터를 불러오는 중…"
+    "loading_devices": "컴퓨터를 불러오는 중…",
+    "type_not_applied": "아직 이 유형을 적용하는 앱이 없습니다."
   },
   "days": {
     "fri": "금",

@@ -3836,7 +3836,7 @@
     "actions_for": "Mais ações para {name}",
     "add_device": "Adicionar um dispositivo",
     "advanced": "Opções avançadas",
-    "client_note": "As aplicações NeoDesk a partir da versão {version} aplicam estas regras e indicam em Dispositivos o que aplicam. Os computadores adicionados com MeshAgent não as aplicam.",
+    "client_note": "As aplicações NeoDesk a partir da versão {version} aplicam as regras de transferência de ficheiros e de tipos de ficheiro e indicam em Dispositivos o que aplicam. Os computadores adicionados com MeshAgent não as aplicam.",
     "create_policy": "Criar política",
     "delete_confirm_message": "Eliminar a política {name}? Os dispositivos deixam de a aplicar da próxima vez que obtêm as políticas. Os eventos anteriores ficam na lista.",
     "delete_failed": "Não foi possível eliminar a política.",
@@ -3933,7 +3933,8 @@
     "empty_devices_filtered": "Nenhum computador corresponde a esta pesquisa.",
     "load_reports_failed": "Não foi possível carregar os computadores",
     "search_devices": "Pesquisar computadores",
-    "loading_devices": "A carregar computadores…"
+    "loading_devices": "A carregar computadores…",
+    "type_not_applied": "Ainda nenhuma aplicação aplica este tipo."
   },
   "days": {
     "fri": "sex",

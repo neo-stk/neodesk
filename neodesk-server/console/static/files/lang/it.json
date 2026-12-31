@@ -3836,7 +3836,7 @@
     "actions_for": "Altre azioni per {name}",
     "add_device": "Aggiungi un dispositivo",
     "advanced": "Opzioni avanzate",
-    "client_note": "Le app NeoDesk dalla versione {version} applicano queste regole e segnalano in Dispositivi ciò che applicano. I computer aggiunti con MeshAgent non le applicano.",
+    "client_note": "Le app NeoDesk dalla versione {version} applicano le regole di trasferimento file e di tipi di file e segnalano in Dispositivi ciò che applicano. I computer aggiunti con MeshAgent non le applicano.",
     "create_policy": "Crea criterio",
     "delete_confirm_message": "Eliminare il criterio {name}? I dispositivi smettono di applicarlo la prossima volta che scaricano i criteri. I suoi eventi passati restano nell'elenco.",
     "delete_failed": "Impossibile eliminare il criterio.",
@@ -3933,7 +3933,8 @@
     "empty_devices_filtered": "Nessun computer corrisponde a questa ricerca.",
     "load_reports_failed": "Impossibile caricare i computer",
     "search_devices": "Cerca computer",
-    "loading_devices": "Caricamento dei computer…"
+    "loading_devices": "Caricamento dei computer…",
+    "type_not_applied": "Nessuna app applica ancora questo tipo."
   },
   "days": {
     "fri": "ven",

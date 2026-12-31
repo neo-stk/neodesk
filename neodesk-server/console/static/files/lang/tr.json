@@ -3842,7 +3842,7 @@
     "actions_for": "{name} için diğer işlemler",
     "add_device": "Cihaz ekle",
     "advanced": "Gelişmiş seçenekler",
-    "client_note": "{version} sürümünden itibaren NeoDesk uygulamaları bu kuralları uygular ve neyi uyguladığını Cihazlar bölümünde bildirir. MeshAgent ile eklenen bilgisayarlar bunları uygulamaz.",
+    "client_note": "{version} sürümünden itibaren NeoDesk uygulamaları dosya aktarımı ve dosya türü kurallarını uygular ve neyi uyguladığını Cihazlar bölümünde bildirir. MeshAgent ile eklenen bilgisayarlar bunları uygulamaz.",
     "create_policy": "Politika oluştur",
     "delete_confirm_message": "{name} politikası silinsin mi? Cihazlar politikaları bir sonraki alışlarında onu uygulamayı bırakır. Geçmiş olayları listede kalır.",
     "delete_failed": "Politika silinemedi.",
@@ -3939,7 +3939,8 @@
     "empty_devices_filtered": "Bu aramayla eşleşen bilgisayar yok.",
     "load_reports_failed": "Bilgisayarlar yüklenemedi",
     "search_devices": "Bilgisayarlarda ara",
-    "loading_devices": "Bilgisayarlar yükleniyor…"
+    "loading_devices": "Bilgisayarlar yükleniyor…",
+    "type_not_applied": "Bu türü henüz hiçbir uygulama uygulamıyor."
   },
   "days": {
     "fri": "Cum",

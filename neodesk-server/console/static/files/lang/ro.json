@@ -3861,7 +3861,7 @@
     "actions_for": "Mai multe acțiuni pentru {name}",
     "add_device": "Adăugați un dispozitiv",
     "advanced": "Opțiuni avansate",
-    "client_note": "Aplicațiile NeoDesk de la versiunea {version} aplică aceste reguli și raportează la Dispozitive ce aplică. Computerele adăugate cu MeshAgent nu le aplică.",
+    "client_note": "Aplicațiile NeoDesk de la versiunea {version} aplică regulile de transfer de fișiere și de tipuri de fișiere și raportează la Dispozitive ce aplică. Computerele adăugate cu MeshAgent nu le aplică.",
     "create_policy": "Creați politică",
     "delete_confirm_message": "Ștergeți politica {name}? Dispozitivele nu o mai aplică data viitoare când preiau politicile. Evenimentele ei anterioare rămân în listă.",
     "delete_failed": "Politica nu a putut fi ștearsă.",
@@ -3960,7 +3960,8 @@
     "empty_devices_filtered": "Niciun computer nu corespunde acestei căutări.",
     "load_reports_failed": "Computerele nu au putut fi încărcate",
     "search_devices": "Căutați computere",
-    "loading_devices": "Se încarcă computerele…"
+    "loading_devices": "Se încarcă computerele…",
+    "type_not_applied": "Nicio aplicație nu aplică încă acest tip."
   },
   "days": {
     "fri": "vin",

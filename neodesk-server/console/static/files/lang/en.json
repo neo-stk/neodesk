@@ -3836,7 +3836,7 @@
         "actions_for": "More actions for {name}",
         "add_device": "Add a device",
         "advanced": "Advanced options",
-        "client_note": "NeoDesk apps from version {version} on apply these rules and report what they apply under Devices. Computers added with MeshAgent do not apply them.",
+        "client_note": "NeoDesk apps from version {version} on apply file transfer and file type rules and report what they apply under Devices. Computers added with MeshAgent do not apply them.",
         "not_applied_meshagent": "Added with MeshAgent, which doesn't apply these rules",
         "not_applied_old_app": "The app is too old, or it hasn't reported yet",
         "reason_newer_server": "a setting from a newer server this app doesn't apply yet",
@@ -3933,7 +3933,8 @@
         "empty_devices_filtered": "No computer matches your search.",
         "load_reports_failed": "Could not load the computers",
         "search_devices": "Search computers",
-        "loading_devices": "Loading computers…"
+        "loading_devices": "Loading computers…",
+        "type_not_applied": "No app applies this type yet."
     },
     "days": {
         "fri": "Fri",
