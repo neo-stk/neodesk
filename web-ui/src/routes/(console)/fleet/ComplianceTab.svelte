@@ -40,14 +40,13 @@
 	import Filter from './Filter.svelte';
 
 	interface Props {
-		ready: boolean;
 		unavailable: boolean;
 		noticeId: string;
 		orgs: Organization[];
 		org: string;
 	}
 
-	let { ready, unavailable = $bindable(), noticeId, orgs, org = $bindable() }: Props = $props();
+	let { unavailable = $bindable(), noticeId, orgs, org = $bindable() }: Props = $props();
 	/** Scans and remediation need Fleet at write */
 	const canEdit = $derived(canWrite('org.manage_devices'));
 
@@ -64,9 +63,9 @@
 	async function load(reset = false): Promise<void> {
 		inflight?.abort();
 		inflight = null;
-		if (!ready || unavailable) {
+		if (unavailable) {
 			list = [];
-			loaded = ready;
+			loaded = true;
 			return;
 		}
 		if (reset) {
@@ -95,7 +94,7 @@
 	}
 
 	$effect(() => {
-		void [ready, unavailable, org];
+		void [unavailable, org];
 		untrack(() => void load(true));
 	});
 	$effect(() => () => untrack(() => inflight?.abort()));
@@ -103,7 +102,7 @@
 	const summary = $derived(complianceSummary(list));
 	const hasPending = $derived(list.some((d) => d.status === 'pending'));
 	$effect(() => {
-		if (!ready || unavailable || scanning || !hasPending) return;
+		if (unavailable || scanning || !hasPending) return;
 		const id = setInterval(() => {
 			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 			void load();

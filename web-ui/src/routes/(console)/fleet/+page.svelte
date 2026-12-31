@@ -137,7 +137,6 @@
 					<div class="fleet-panel">
 						{#if id === 'resources'}
 							<ResourcesTab
-								{ready}
 								bind:unavailable
 								{orgs}
 								{orgsState}
@@ -147,11 +146,11 @@
 								bind:type={resType}
 							/>
 						{:else if id === 'tasks'}
-							<TasksTab {ready} bind:unavailable bind:query={taskSearch} bind:status={taskStatus} />
+							<TasksTab bind:unavailable bind:query={taskSearch} bind:status={taskStatus} />
 						{:else if id === 'builder'}
-							<WorkflowsTab {ready} bind:unavailable noticeId={NOTICE_ID} {editor} />
+							<WorkflowsTab bind:unavailable noticeId={NOTICE_ID} {editor} />
 						{:else}
-							<ComplianceTab {ready} bind:unavailable noticeId={NOTICE_ID} {orgs} bind:org={compOrg} />
+							<ComplianceTab bind:unavailable noticeId={NOTICE_ID} {orgs} bind:org={compOrg} />
 						{/if}
 					</div>
 				{/snippet}

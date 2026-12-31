@@ -90,7 +90,7 @@ describe('tasks', () => {
 
 	test('schedules: right away, cron, once at a time', () => {
 		expect(taskSchedule(task())).toEqual({ kind: 'immediate' });
-		expect(taskSchedule(task({ schedule_type: 'cron', cron: '0 3 * * *' }))).toEqual({
+		expect(taskSchedule(task({ schedule_type: 'cron', schedule_value: '0 3 * * *' }))).toEqual({
 			kind: 'cron',
 			value: '0 3 * * *'
 		});

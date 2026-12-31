@@ -21,6 +21,7 @@
 		retryTask,
 		runTask,
 		TASK_STATUSES,
+		TASK_TYPES,
 		type Task
 	} from '#lib/api/fleet.ts';
 	import {
@@ -56,13 +57,12 @@
 	import TaskSheet from './TaskSheet.svelte';
 
 	interface Props {
-		ready: boolean;
 		unavailable: boolean;
 		query: string;
 		status: string;
 	}
 
-	let { ready, unavailable = $bindable(), query = $bindable(), status = $bindable() }: Props = $props();
+	let { unavailable = $bindable(), query = $bindable(), status = $bindable() }: Props = $props();
 	/** Adding, editing, running and deleting need Fleet at write */
 	const canEdit = $derived(canWrite('org.manage_devices'));
 
@@ -78,9 +78,9 @@
 	async function load(): Promise<void> {
 		inflight?.abort();
 		inflight = null;
-		if (!ready || unavailable) {
+		if (unavailable) {
 			list = [];
-			loaded = ready;
+			loaded = true;
 			return;
 		}
 		const ctrl = new AbortController();
@@ -101,7 +101,7 @@
 	}
 
 	$effect(() => {
-		void [ready, unavailable, status];
+		void [unavailable, status];
 		untrack(() => void load());
 	});
 	$effect(() => () => untrack(() => inflight?.abort()));
@@ -200,9 +200,7 @@
 	const statusKey = (s: string) =>
 		(TASK_STATUSES as readonly string[]).includes(s) ? `fleet.status_${s}` : null;
 	const typeKey = (x: string) =>
-		['script', 'restart', 'update', 'install', 'file_deploy', 'registry'].includes(x)
-			? `fleet.task_type_${x}`
-			: null;
+		(TASK_TYPES as readonly string[]).includes(x) ? `fleet.task_type_${x}` : null;
 
 	const columns = $derived<Column<Task>[]>([
 		{
