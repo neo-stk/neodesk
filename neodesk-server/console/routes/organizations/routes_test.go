@@ -2,6 +2,7 @@ package organizations_test
 
 import (
 	"context"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 	"path/filepath"
 	"regexp"
@@ -169,8 +170,6 @@ func TestRemoveMember(t *testing.T) {
 }
 
 func TestLinkedGroups(t *testing.T) {
-	// The operator here stands for an account that reads organizations and manages their devices, which the role
-	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		api := routetest.NewAPI()
@@ -204,8 +203,6 @@ func TestLinkedGroups(t *testing.T) {
 // The roster of an organization's users needs user.view on top of
 // org.manage_users.
 func TestRosterNeedsUserView(t *testing.T) {
-	// The operator here stands for an account that reads organizations and manages their devices, which the role
-	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	api := routetest.NewAPI()
 	api.On("GET /api/org/org-1/users", 200, `[]`)
@@ -270,8 +267,6 @@ func TestDeleteKeepsTheDeviceGroupWithoutItsTeam(t *testing.T) {
 // org.manage_devices, which server_admin lacks. Nothing reaches the API
 // server for a refused read.
 func TestReadingNeedsUserView(t *testing.T) {
-	// The operator here stands for an account that reads organizations and manages their devices, which the role
-	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	api := routetest.NewAPI()
 	api.On("GET /api/org", 200, `{"organizations":[]}`)
@@ -294,29 +289,48 @@ func TestReadingNeedsUserView(t *testing.T) {
 	calls(t, "allowed reads", api, "GET /api/org", "GET /api/org/o1/peer-credentials")
 }
 
+// closedDeviceWorld is a console whose operator is a member of o1. Device A
+// is in a group closed to the operator, B is open to all. The API server
+// answers with reply, and what that leaves empty with the two devices.
+func closedDeviceWorld(t *testing.T, db *store.DB, roles access.OverrideStore, reply func(routetest.Call) routetest.Reply) (*routetest.API, *routetest.World) {
+	t.Helper()
+	api := routetest.NewAPI()
+	api.Fallback = func(c routetest.Call) routetest.Reply {
+		if r := reply(c); r.Status != 0 {
+			return r
+		}
+		switch {
+		case c.Target == "/api/peers" || c.Target == "/api/peers?include_deleted=true":
+			return routetest.Reply{Status: 200, Body: `{"peers":[{"id":"A","hostname":"a"},{"id":"B","hostname":"b"}]}`}
+		case c.Target == "/api/peers/A" || c.Target == "/api/peers/B":
+			return routetest.Reply{Status: 200, Body: `{"id":"` + strings.TrimPrefix(c.Target, "/api/peers/") + `"}`}
+		case strings.HasPrefix(c.Target, "/api/remote-targets"):
+			return routetest.Reply{Status: 200, Body: `{"targets":[]}`}
+		}
+		return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
+	}
+	langs := func(cfg *config.Config) { cfg.LangDir = filepath.Join("..", "..", "static", "files", "lang") }
+	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: langs, Roles: roles})
+	memberOf(t, w.DB, "o1")
+	exec(t, db, `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-admin', 'Admin only', '', '', 'manual', '')`)
+	exec(t, db, `INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-admin'`)
+	exec(t, db, `INSERT INTO device_group_members (device_group_id, peer_id) SELECT id, 'A' FROM device_groups WHERE guid = 'g-admin'`)
+	return api, w
+}
+
 // RV14: an account with a limited device scope puts into an organization,
 // and takes out of one, only a device it may see, and the list of an
 // organization's devices shows it only those. A is in a group closed to
 // the operator, B is open to all; an id no device has passes, as for the
 // device routes.
 func TestOrganizationDevicesFollowTheDeviceScope(t *testing.T) {
-	// The operator here stands for an account that reads organizations and manages their devices, which the role
-	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		api := routetest.NewAPI()
 		lookupFails := false
-		api.Fallback = func(c routetest.Call) routetest.Reply {
+		api, w := closedDeviceWorld(t, db, nil, func(c routetest.Call) routetest.Reply {
 			switch {
 			case lookupFails && strings.HasPrefix(c.Target, "/api/peers"):
 				return routetest.Reply{Status: 503, Body: `{"error":"unavailable"}`}
-			case c.Target == "/api/peers" || c.Target == "/api/peers?include_deleted=true":
-				return routetest.Reply{Status: 200, Body: `{"peers":[{"id":"A","hostname":"a"},{"id":"B","hostname":"b"}]}`}
-			case c.Target == "/api/peers/A" || c.Target == "/api/peers/B":
-				id := strings.TrimPrefix(c.Target, "/api/peers/")
-				return routetest.Reply{Status: 200, Body: `{"id":"` + id + `"}`}
-			case strings.HasPrefix(c.Target, "/api/remote-targets"):
-				return routetest.Reply{Status: 200, Body: `{"targets":[]}`}
 			case c.Method == "POST" && c.Target == "/api/org/o1/devices":
 				return routetest.Reply{Status: 201, Body: `{"org_id":"o1"}`}
 			case c.Method == "DELETE" && strings.HasPrefix(c.Target, "/api/org/o1/devices/"):
@@ -324,14 +338,8 @@ func TestOrganizationDevicesFollowTheDeviceScope(t *testing.T) {
 			case c.Target == "/api/org/o1/devices":
 				return routetest.Reply{Status: 200, Body: `{"devices":[{"org_id":"o1","device_id":"A","department":"lab"},{"org_id":"o1","device_id":"B"},{"org_id":"o1","device_id":"Z"}]}`}
 			}
-			return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
-		}
-		langs := func(cfg *config.Config) { cfg.LangDir = filepath.Join("..", "..", "static", "files", "lang") }
-		w := routetest.New(t, routetest.Options{DB: db, API: api, Config: langs})
-		memberOf(t, w.DB, "o1")
-		exec(t, db, `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-admin', 'Admin only', '', '', 'manual', '')`)
-		exec(t, db, `INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-admin'`)
-		exec(t, db, `INSERT INTO device_group_members (device_group_id, peer_id) SELECT id, 'A' FROM device_groups WHERE guid = 'g-admin'`)
+			return routetest.Reply{}
+		})
 		admin, operator := w.As("admin"), w.As("operator")
 		refused := `{"success":false,"error":"You don't have access to this device."}`
 
@@ -368,33 +376,18 @@ func TestOrganizationDevicesFollowTheDeviceScope(t *testing.T) {
 // sets or clears the stored password only of a device it may see. A is in
 // a group closed to the operator, B is open to all.
 func TestPeerCredentialsFollowTheDeviceScope(t *testing.T) {
-	// The operator here stands for an account that reads organizations and manages their devices, which the role
-	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		api := routetest.NewAPI()
-		api.Fallback = func(c routetest.Call) routetest.Reply {
+		// org.edit by an override, as no role with a limited scope has it
+		api, w := closedDeviceWorld(t, db, routetest.Overrides{"operator": {"org.edit": true}}, func(c routetest.Call) routetest.Reply {
 			switch {
-			case c.Target == "/api/peers" || c.Target == "/api/peers?include_deleted=true":
-				return routetest.Reply{Status: 200, Body: `{"peers":[{"id":"A","hostname":"a"},{"id":"B","hostname":"b"}]}`}
-			case c.Target == "/api/peers/A" || c.Target == "/api/peers/B":
-				return routetest.Reply{Status: 200, Body: `{"id":"` + strings.TrimPrefix(c.Target, "/api/peers/") + `"}`}
-			case strings.HasPrefix(c.Target, "/api/remote-targets"):
-				return routetest.Reply{Status: 200, Body: `{"targets":[]}`}
 			case c.Target == "/api/org/o1/peer-credentials":
 				return routetest.Reply{Status: 200, Body: `{"credentials":[{"org_id":"o1","peer_id":"A","password_set":true},{"org_id":"o1","peer_id":"B","password_set":true}]}`}
 			case strings.HasPrefix(c.Target, "/api/org/o1/peer-credentials/"):
 				return routetest.Reply{Status: 200, Body: `{"status":"ok"}`}
 			}
-			return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
-		}
-		langs := func(cfg *config.Config) { cfg.LangDir = filepath.Join("..", "..", "static", "files", "lang") }
-		// org.edit by an override, as no role with a limited scope has it
-		w := routetest.New(t, routetest.Options{DB: db, API: api, Config: langs, Roles: routetest.Overrides{"operator": {"org.edit": true}}})
-		memberOf(t, w.DB, "o1")
-		exec(t, db, `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-admin', 'Admin only', '', '', 'manual', '')`)
-		exec(t, db, `INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-admin'`)
-		exec(t, db, `INSERT INTO device_group_members (device_group_id, peer_id) SELECT id, 'A' FROM device_groups WHERE guid = 'g-admin'`)
+			return routetest.Reply{}
+		})
 		admin, operator := w.As("admin"), w.As("operator")
 		refused := `{"success":false,"error":"You don't have access to this device."}`
 
@@ -421,8 +414,6 @@ func TestPeerCredentialsFollowTheDeviceScope(t *testing.T) {
 // memberships (none after it leaves), the server-level roles all of them
 // (#523).
 func TestListKeepsToTheAccountsOrganizations(t *testing.T) {
-	// The operator here stands for an account that reads organizations and manages their devices, which the role
-	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)
@@ -524,8 +515,6 @@ func memberOf(t *testing.T, db *store.DB, org string) {
 // nothing reaches the API server; the server-level roles reach every
 // organization (#529).
 func TestOrganizationRoutesKeepToTheAccountsOrganizations(t *testing.T) {
-	// The operator here stands for an account that reads organizations and manages their devices, which the role
-	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	api := routetest.NewAPI()
 	w := routetest.New(t, routetest.Options{API: api, Roles: routetest.Overrides{"operator": {"org.manage_users": true, "org.edit": true}}})

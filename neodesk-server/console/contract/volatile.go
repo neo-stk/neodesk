@@ -272,7 +272,7 @@ func timeBound(value any, now time.Time) bool {
 	return false
 }
 
-// maskVolatile returns the answer with every volatile value replaced by a
+// MaskVolatile returns the answer with every volatile value replaced by a
 // placeholder of its type, so a golden holds nothing that belongs to one
 // instance and recording again changes as little as possible: strings
 // become "<volatile>", numbers 0, booleans false, objects {} and arrays [].
@@ -280,7 +280,7 @@ func timeBound(value any, now time.Time) bool {
 // its elements, masked by the marks below the array. An array in any
 // order is sorted. A volatile body that is not JSON loses
 // length, hash and head.
-func maskVolatile(a Answer, volatile []string) (Answer, error) {
+func MaskVolatile(a Answer, volatile []string) (Answer, error) {
 	set, err := newVolatileSet(volatile)
 	if err != nil {
 		return a, err

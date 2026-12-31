@@ -433,8 +433,6 @@ func (w *world) do(v *vector) *httptest.ResponseRecorder {
 	return rec
 }
 
-func jsTrim(s string) string { return jsbind.Trim(s) }
-
 var (
 	cookieExpires = regexp.MustCompile(`Expires=[A-Za-z]{3}, [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9:]{8} GMT`)
 	listIndex     = regexp.MustCompile(`\[[0-9]+\]`)
@@ -538,7 +536,7 @@ func TestNodeVectors(t *testing.T) {
 				continue
 			}
 			target := w
-			if v.World.Mock != nil && jsTrim(*v.World.Mock) == "1" {
+			if v.World.Mock != nil && jsbind.Trim(*v.World.Mock) == "1" {
 				target = on
 			}
 			rec := target.do(v)

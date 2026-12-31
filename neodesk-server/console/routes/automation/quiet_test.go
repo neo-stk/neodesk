@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -15,13 +14,7 @@ func TestQuietHoursRoutes(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		w.Exec("INSERT INTO alert_rules (id, name, condition_type) VALUES (7, 'CPU', 'cpu_usage')", nil)
-		do := func(method, path, body string) replay.Answer {
-			req := replay.Request{Role: "admin", Method: method, Path: path}
-			if body != "" {
-				req.Body = replay.Text(body)
-			}
-			return w.Do(req)
-		}
+		do := asAdmin(w)
 		for _, bad := range []string{
 			`{"days":[],"start_time":"22:00","end_time":"07:00"}`,
 			`{"days":["mon"],"start_time":"22:00","end_time":"22:00"}`,

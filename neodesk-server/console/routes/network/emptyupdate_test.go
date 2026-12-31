@@ -2,6 +2,7 @@ package network
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -33,7 +34,7 @@ func TestUpdateKeepsNameAndAddress(t *testing.T) {
 		if err := db.QueryRow(context.Background(), "SELECT id FROM network_targets").Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		path := "/api/network/targets/" + itoa(id)
+		path := "/api/network/targets/" + strconv.FormatInt(id, 10)
 		for b, want := range map[string]string{
 			`{"name":""}`:              `{"error":"name must not be empty"}`,
 			`{"name":"   "}`:           `{"error":"name must not be empty"}`,
@@ -58,16 +59,4 @@ func TestUpdateKeepsNameAndAddress(t *testing.T) {
 			t.Errorf("host cleared with a url: %d %s", rec.Code, rec.Body)
 		}
 	})
-}
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for n > 0 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-		n /= 10
-	}
-	return string(b)
 }

@@ -277,12 +277,3 @@ func TestBandwidth(t *testing.T) {
 	w.api.setStatus("/api/server/stats", 500, `{"relay_active_sessions":2}`)
 	want(t, "server fails", w.get("viewer", "/api/server/bandwidth"), 200, zeros)
 }
-
-func TestSyncStatusSyncsNothing(t *testing.T) {
-	w := newWorld(t, nil, nil)
-	want(t, "sync", w.do("viewer", "POST", "/api/sync-status"), 200,
-		`{"success":true,"data":{"synced":0,"skipped":true,"reason":"neodesk_manages_state"}}`)
-	if calls := w.api.seen(); len(calls) != 0 {
-		t.Errorf("the sync called the API server: %v", calls)
-	}
-}

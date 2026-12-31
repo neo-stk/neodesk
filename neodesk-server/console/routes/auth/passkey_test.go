@@ -10,6 +10,24 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys/passkeytest"
 )
 
+// passkeyIDs are the ids of the signed-in account's passkeys, and whether
+// its role must sign in with one.
+func passkeyIDs(a *agent) (ids []int64, required bool) {
+	var list struct {
+		Data struct {
+			Required bool `json:"required"`
+			Passkeys []struct {
+				ID int64 `json:"id"`
+			} `json:"passkeys"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal([]byte(a.get("/api/auth/passkeys").body), &list)
+	for _, p := range list.Data.Passkeys {
+		ids = append(ids, p.ID)
+	}
+	return ids, list.Data.Required
+}
+
 // The console behind a proxy at https://console.example.com, where a
 // browser offers passkeys.
 const passkeyOrigin = "https://console.example.com"
@@ -142,18 +160,11 @@ func TestPasskeySignIn(t *testing.T) {
 		}
 
 		// Rename and remove
-		var list struct {
-			Data struct {
-				Passkeys []struct {
-					ID int64 `json:"id"`
-				} `json:"passkeys"`
-			} `json:"data"`
+		ids, _ := passkeyIDs(a)
+		if len(ids) != 1 {
+			t.Fatalf("list: %v", ids)
 		}
-		_ = json.Unmarshal([]byte(a.get("/api/auth/passkeys").body), &list)
-		if len(list.Data.Passkeys) != 1 {
-			t.Fatalf("list: %+v", list)
-		}
-		id := list.Data.Passkeys[0].ID
+		id := ids[0]
 		if res := a.do("PATCH", fmt.Sprintf("/api/auth/passkeys/%d", id), `{"name":"Work laptop"}`, "Content-Type", "application/json", "X-CSRF-Token", a.csrf()); res.status != http.StatusOK || !strings.Contains(res.body, `"name":"Work laptop"`) {
 			t.Fatalf("rename: %d %s", res.status, res.body)
 		}
@@ -264,19 +275,11 @@ func TestPasskeyRequiredForRole(t *testing.T) {
 			`{"success":true,"totp_required":true,"methods":["passkey"]}`)
 		want(t, "app code refused", b.post("/api/auth/totp/verify", fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret))), http.StatusUnauthorized, invalidCode)
 
-		var list struct {
-			Data struct {
-				Required bool `json:"required"`
-				Passkeys []struct {
-					ID int64 `json:"id"`
-				} `json:"passkeys"`
-			} `json:"data"`
+		ids, required := passkeyIDs(a)
+		if !required || len(ids) != 1 {
+			t.Fatalf("list: %v", ids)
 		}
-		_ = json.Unmarshal([]byte(a.get("/api/auth/passkeys").body), &list)
-		if !list.Data.Required || len(list.Data.Passkeys) != 1 {
-			t.Fatalf("list: %+v", list)
-		}
-		want(t, "last passkey", a.do("DELETE", fmt.Sprintf("/api/auth/passkeys/%d", list.Data.Passkeys[0].ID), "", "X-CSRF-Token", a.csrf()), http.StatusConflict,
+		want(t, "last passkey", a.do("DELETE", fmt.Sprintf("/api/auth/passkeys/%d", ids[0]), "", "X-CSRF-Token", a.csrf()), http.StatusConflict,
 			`{"success":false,"error":"Your role must sign in with a passkey, so your last one can't be removed. Add another one first.","code":"passkey_last_required"}`)
 
 		// An account of the role without any second factor adds the passkey right after its password
@@ -395,22 +398,15 @@ func TestPasskeyRemovalWithoutAPassword(t *testing.T) {
 			t.Fatalf("add: %d %s", res.status, res.body)
 		}
 		addPasskey(t, a, passkeytest.New(passkeyOrigin), "Key", `{}`)
-		var list struct {
-			Data struct {
-				Passkeys []struct {
-					ID int64 `json:"id"`
-				} `json:"passkeys"`
-			} `json:"data"`
-		}
-		_ = json.Unmarshal([]byte(a.get("/api/auth/passkeys").body), &list)
-		if len(list.Data.Passkeys) != 2 {
-			t.Fatalf("list: %+v", list)
+		ids, _ := passkeyIDs(a)
+		if len(ids) != 2 {
+			t.Fatalf("list: %v", ids)
 		}
 		remove := func(id int64, body string) answer {
 			return a.do("DELETE", fmt.Sprintf("/api/auth/passkeys/%d", id), body, "Content-Type", "application/json", "X-CSRF-Token", a.csrf())
 		}
 		notAccepted := `{"success":false,"error":"The passkey was not accepted. Try again, or use another way to sign in.","code":"%s"}`
-		first, second := list.Data.Passkeys[0].ID, list.Data.Passkeys[1].ID
+		first, second := ids[0], ids[1]
 		want(t, "without a confirmation", remove(first, ""), http.StatusBadRequest, fmt.Sprintf(notAccepted, "code_required"))
 		want(t, "a password is no confirmation", remove(first, fmt.Sprintf(`{"password":%q}`, password)), http.StatusBadRequest, fmt.Sprintf(notAccepted, "code_required"))
 		res := passkeyStep(t, a, key, "/api/auth/passkeys/confirm/options", "/api/auth/passkeys/confirm", "")

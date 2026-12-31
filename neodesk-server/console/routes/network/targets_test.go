@@ -25,11 +25,6 @@ func TestTargetValuesOfTheWrongType(t *testing.T) {
 			}
 			return n
 		}
-		send := func(method, path, body string) (int, string) {
-			t.Helper()
-			rec := w.do("adm", method, path, &body, "")
-			return rec.Code, rec.Body.String()
-		}
 		const (
 			name     = `{"error":"name must be text"}`
 			host     = `{"error":"host must be text"}`
@@ -67,7 +62,7 @@ func TestTargetValuesOfTheWrongType(t *testing.T) {
 			`{"name":"x","check_type":"ping","host":"x","enabled":2}`:                            enabled,
 			`{"name":"x","check_type":"ping","host":"x","timeout_ms":"99999999999999999999999"}`: timeout,
 		} {
-			if status, answer := send("POST", "/api/network/targets", body); status != 400 || answer != want {
+			if status, answer := w.send("adm", "POST", "/api/network/targets", body); status != 400 || answer != want {
 				t.Errorf("create %s: %d %s, want 400 %s", body, status, answer, want)
 			}
 		}
@@ -76,7 +71,7 @@ func TestTargetValuesOfTheWrongType(t *testing.T) {
 		}
 
 		// What the web app sends, and the forms of a number the old routes took
-		status, answer := send("POST", "/api/network/targets", `{"name":"Printer","host":"10.1.2.3","check_type":"tcp","port":"9100","interval_ms":30000,"timeout_ms":0,"enabled":0}`)
+		status, answer := w.send("adm", "POST", "/api/network/targets", `{"name":"Printer","host":"10.1.2.3","check_type":"tcp","port":"9100","interval_ms":30000,"timeout_ms":0,"enabled":0}`)
 		var created struct {
 			ID         int64           `json:"id"`
 			Port       *float64        `json:"port"`
@@ -87,7 +82,7 @@ func TestTargetValuesOfTheWrongType(t *testing.T) {
 		if err := json.Unmarshal([]byte(answer), &created); status != 201 || err != nil || created.Port == nil || *created.Port != 9100 || created.TimeoutMs != 5000 || created.IntervalMs != 30000 || !isFlag(created.Enabled, false) {
 			t.Fatalf("create: %d %s", status, answer)
 		}
-		target := "/api/network/targets/" + json.Number(jsonInt(created.ID)).String()
+		target := "/api/network/targets/" + fmt.Sprint(created.ID)
 		for body, want := range map[string]string{
 			`{"name":null}`:                            name,
 			`{"name":["a","b"]}`:                       name,
@@ -105,12 +100,12 @@ func TestTargetValuesOfTheWrongType(t *testing.T) {
 			`{"check_type":null}`:                      kind,
 			`{"name":"renamed","port":"5000000000"}`:   port,
 		} {
-			if status, answer := send("PATCH", target, body); status != 400 || answer != want {
+			if status, answer := w.send("adm", "PATCH", target, body); status != 400 || answer != want {
 				t.Errorf("update %s: %d %s, want 400 %s", body, status, answer, want)
 			}
 		}
 		// A target keeps a host or a url (L418): the host goes, a url comes
-		status, answer = send("PATCH", target, `{"name":"Printer 2","host":null,"url":"http://10.1.2.3/","port":null,"timeout_ms":2500,"interval_ms":0,"enabled":true}`)
+		status, answer = w.send("adm", "PATCH", target, `{"name":"Printer 2","host":null,"url":"http://10.1.2.3/","port":null,"timeout_ms":2500,"interval_ms":0,"enabled":true}`)
 		var updated struct {
 			Name       string          `json:"name"`
 			Host       *string         `json:"host"`
@@ -134,32 +129,21 @@ func isFlag(raw json.RawMessage, on bool) bool {
 	return string(raw) == "0" || string(raw) == "false"
 }
 
-// jsonInt writes a whole number as JSON.
-func jsonInt(n int64) string {
-	out, _ := json.Marshal(n)
-	return string(out)
-}
-
 // An update that names no column answers the target as it is; 404 is for
 // an id no target has (BUGS.md NM2).
 func TestUpdateWithNothingAnswersTheTarget(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db, names{})
-		send := func(method, path, body string) (int, string) {
-			t.Helper()
-			rec := w.do("adm", method, path, &body, "")
-			return rec.Code, rec.Body.String()
-		}
-		status, created := send("POST", "/api/network/targets", `{"name":"Printer","host":"10.1.2.3","check_type":"ping"}`)
+		status, created := w.send("adm", "POST", "/api/network/targets", `{"name":"Printer","host":"10.1.2.3","check_type":"ping"}`)
 		if status != 201 {
 			t.Fatalf("create: %d %s", status, created)
 		}
 		for _, body := range []string{`{}`, `{"note":"x","last_status":"up","id":7}`, `[{"name":"x"}]`} {
-			if status, answer := send("PATCH", "/api/network/targets/1", body); status != 200 || answer != created {
+			if status, answer := w.send("adm", "PATCH", "/api/network/targets/1", body); status != 200 || answer != created {
 				t.Errorf("update %s: %d %s, want 200 %s", body, status, answer, created)
 			}
 		}
-		if status, answer := send("PATCH", "/api/network/targets/2", `{}`); status != 404 || answer != `{"error":"Target not found"}` {
+		if status, answer := w.send("adm", "PATCH", "/api/network/targets/2", `{}`); status != 404 || answer != `{"error":"Target not found"}` {
 			t.Errorf("update of a missing target: %d %s", status, answer)
 		}
 	})
@@ -175,16 +159,7 @@ func TestUpdateWithNothingAnswersTheTarget(t *testing.T) {
 func TestTargetIDsReadAsSQLiteReadsThem(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db, names{})
-		send := func(as, method, path, body string) (int, string) {
-			t.Helper()
-			var b *string
-			if body != "" {
-				b = &body
-			}
-			rec := w.do(as, method, path, b, "")
-			return rec.Code, rec.Body.String()
-		}
-		status, created := send("adm", "POST", "/api/network/targets", `{"name":"Printer","host":"10.1.2.3","check_type":"ping"}`)
+		status, created := w.send("adm", "POST", "/api/network/targets", `{"name":"Printer","host":"10.1.2.3","check_type":"ping"}`)
 		if status != 201 {
 			t.Fatalf("create: %d %s", status, created)
 		}
@@ -197,29 +172,29 @@ func TestTargetIDsReadAsSQLiteReadsThem(t *testing.T) {
 				{"olga", "POST", "/api/network/targets/" + id + "/check", `{}`},
 				{"adm", "DELETE", "/api/network/targets/" + id, ""},
 			} {
-				if status, answer := send(c.as, c.method, c.path, c.body); status != 404 || answer != notFound {
+				if status, answer := w.send(c.as, c.method, c.path, c.body); status != 404 || answer != notFound {
 					t.Errorf("%s %s: %d %s, want 404", c.method, c.path, status, answer)
 				}
 			}
-			if status, answer := send("vera", "GET", "/api/network/targets/"+id+"/history", ""); status != 200 || answer != `[]` {
+			if status, answer := w.send("vera", "GET", "/api/network/targets/"+id+"/history", ""); status != 200 || answer != `[]` {
 				t.Errorf("history of %s: %d %s, want 200 []", id, status, answer)
 			}
 		}
 		for _, id := range []string{"1", "01", "1.0", "1.", "1e0", "+1", "%201%20", "%091", "0.1e1", "100e-2"} {
-			if status, answer := send("vera", "GET", "/api/network/targets/"+id, ""); status != 200 || answer != created {
+			if status, answer := w.send("vera", "GET", "/api/network/targets/"+id, ""); status != 200 || answer != created {
 				t.Errorf("GET %s: %d %s, want the target", id, status, answer)
 			}
-			if status, answer := send("adm", "PATCH", "/api/network/targets/"+id, `{}`); status != 200 || answer != created {
+			if status, answer := w.send("adm", "PATCH", "/api/network/targets/"+id, `{}`); status != 200 || answer != created {
 				t.Errorf("PATCH %s: %d %s, want the target", id, status, answer)
 			}
 		}
-		if status, answer := send("olga", "POST", "/api/network/targets/1.0/check", `{}`); status != 200 || !strings.HasPrefix(answer, `{"target_id":1,`) {
+		if status, answer := w.send("olga", "POST", "/api/network/targets/1.0/check", `{}`); status != 200 || !strings.HasPrefix(answer, `{"target_id":1,`) {
 			t.Errorf("check of 1.0: %d %s", status, answer)
 		}
-		if status, answer := send("vera", "GET", "/api/network/targets/%201/history", ""); status != 200 || !strings.HasPrefix(answer, `[{"id":1,"target_id":1,`) {
+		if status, answer := w.send("vera", "GET", "/api/network/targets/%201/history", ""); status != 200 || !strings.HasPrefix(answer, `[{"id":1,"target_id":1,`) {
 			t.Errorf("history of ' 1': %d %s", status, answer)
 		}
-		if status, answer := send("adm", "DELETE", "/api/network/targets/1e0", ""); status != 200 || answer != `{"status":"deleted"}` {
+		if status, answer := w.send("adm", "DELETE", "/api/network/targets/1e0", ""); status != 200 || answer != `{"status":"deleted"}` {
 			t.Errorf("delete of 1e0: %d %s", status, answer)
 		}
 	})
@@ -233,20 +208,11 @@ func TestTargetIDsReadAsSQLiteReadsThem(t *testing.T) {
 func TestTargetFiltersAnswerAlikeOnBothDatabases(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db, names{})
-		send := func(as, method, path, body string) (int, string) {
-			t.Helper()
-			var b *string
-			if body != "" {
-				b = &body
-			}
-			rec := w.do(as, method, path, b, "")
-			return rec.Code, rec.Body.String()
-		}
 		for _, body := range []string{
 			`{"name":"Printer","host":"10.1.2.3","check_type":"tcp","port":9}`,
 			`{"name":"Router","host":"10.1.2.4","check_type":"ping"}`,
 		} {
-			if status, answer := send("adm", "POST", "/api/network/targets", body); status != 201 {
+			if status, answer := w.send("adm", "POST", "/api/network/targets", body); status != 201 {
 				t.Fatalf("create: %d %s", status, answer)
 			}
 		}
@@ -257,25 +223,25 @@ func TestTargetFiltersAnswerAlikeOnBothDatabases(t *testing.T) {
 		}
 		for _, query := range []string{"limit=-1", "limit=0", "limit=00", "limit=all", "limit=2.9", "limit=%202", "limit=1e1", "limit=+2",
 			"limit=2&limit=5", "limit[]=4", "limit[a]=4"} {
-			if status, answer := send("vera", "GET", "/api/network/targets/1/history?"+query, ""); status != 400 || answer != `{"error":"Invalid limit"}` {
+			if status, answer := w.send("vera", "GET", "/api/network/targets/1/history?"+query, ""); status != 400 || answer != `{"error":"Invalid limit"}` {
 				t.Errorf("history?%s: %d %s, want 400 Invalid limit", query, status, answer)
 			}
 		}
 		for query, want := range map[string]int{"": 3, "limit=": 3, "limit=2": 2, "limit=002": 2, "limit=99999999999999999999": 3} {
-			status, answer := send("vera", "GET", "/api/network/targets/1/history?"+query, "")
+			status, answer := w.send("vera", "GET", "/api/network/targets/1/history?"+query, "")
 			if got := strings.Count(answer, `"target_id":1`); status != 200 || got != want {
 				t.Errorf("history?%s: %d with %d checks, want 200 with %d: %s", query, status, got, want, answer)
 			}
 		}
 		for _, query := range []string{"check_type=tcp&check_type=ping", "check_type[]=tcp", "check_type[]=tcp&check_type[]=ping",
 			"check_type[0]=tcp", "check_type[is]=tcp", "check_type[a][b]=tcp", "enabled=true&check_type[]=tcp&check_type[]=x"} {
-			if status, answer := send("vera", "GET", "/api/network/targets?"+query, ""); status != 400 || answer != `{"error":"Invalid check_type"}` {
+			if status, answer := w.send("vera", "GET", "/api/network/targets?"+query, ""); status != 400 || answer != `{"error":"Invalid check_type"}` {
 				t.Errorf("targets?%s: %d %s, want 400 Invalid check_type", query, status, answer)
 			}
 		}
 		for query, want := range map[string]string{"check_type=tcp": "Printer", "check_type=": "Printer Router", "check_type": "Printer Router",
 			"check_type=icmp": "", "check_type=%74cp&enabled=true": "Printer"} {
-			status, answer := send("vera", "GET", "/api/network/targets?"+query, "")
+			status, answer := w.send("vera", "GET", "/api/network/targets?"+query, "")
 			var targets []struct {
 				Name string `json:"name"`
 			}

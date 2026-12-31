@@ -19,7 +19,7 @@ import (
 func TestBrandingKeepsTheServerHost(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
 		w := newWorld(t, sdb)
-		front, err := url.Parse(w.front.URL)
+		front, err := url.Parse(w.url)
 		if err != nil {
 			t.Fatal(err)
 		}

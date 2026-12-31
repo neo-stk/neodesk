@@ -242,12 +242,6 @@ func writeFixed(t *testing.T, file string, answers map[string]any) {
 		}
 		entries[step] = map[string]any{"bug": bug, "answer": answer}
 	}
-	if len(entries) == 0 {
-		if err := os.Remove(fixedFile(file)); err != nil && !os.IsNotExist(err) {
-			t.Fatalf("%v", err)
-		}
-		return
-	}
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)

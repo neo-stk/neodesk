@@ -2,12 +2,10 @@ package onboard_test
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // Quick support while another connection holds the SQLite file past
@@ -23,24 +21,9 @@ func TestQuickSupportSaysTheServerIsBusy(t *testing.T) {
 	w := newWorld(t, sdb)
 	operator := w.browser("operator")
 
-	other, err := sql.Open("sqlite", sqliteuri.File(storetest.DSN(t, sdb), "_pragma=busy_timeout(5000)"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = other.Close() })
-	ctx := context.Background()
-	hold, err := other.Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := hold.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
-		t.Fatal(err)
-	}
+	release := storetest.HoldFile(t, sdb)
 	res := operator.do(http.MethodPost, "/api/support/sessions", `{"name":"Ana"}`)
-	if _, err := hold.ExecContext(ctx, `ROLLBACK`); err != nil {
-		t.Fatal(err)
-	}
-	_ = hold.Close()
+	release()
 	if res.status != http.StatusServiceUnavailable {
 		t.Fatalf("quick support under a held file: %d %s; want 503", res.status, res.body)
 	}
@@ -62,23 +45,9 @@ func TestTheCompanionOfferSaysTheServerIsBusy(t *testing.T) {
 	w := newWorld(t, sdb)
 	admin := w.browser("admin")
 	ctx := context.Background()
-	other, err := sql.Open("sqlite", sqliteuri.File(storetest.DSN(t, sdb), "_pragma=busy_timeout(5000)"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = other.Close() })
-	hold, err := other.Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := hold.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
-		t.Fatal(err)
-	}
+	release := storetest.HoldFile(t, sdb)
 	res := admin.do(http.MethodPut, "/api/support/companion-offer", `{"enabled":false}`)
-	if _, err := hold.ExecContext(ctx, `ROLLBACK`); err != nil {
-		t.Fatal(err)
-	}
-	_ = hold.Close()
+	release()
 	if got := res.json(t); res.status != http.StatusServiceUnavailable || got["code"] != "database_busy" {
 		t.Fatalf("save under a held file: %d %s; want 503 database_busy", res.status, res.body)
 	}

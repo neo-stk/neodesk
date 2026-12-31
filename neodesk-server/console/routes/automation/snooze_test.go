@@ -19,13 +19,7 @@ func TestPauseResumeAndMute(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		w.Exec("INSERT INTO alert_rules (id, name, condition_type) VALUES (7, 'CPU', 'cpu_usage')", nil)
-		do := func(method, path, body string) replay.Answer {
-			req := replay.Request{Role: "admin", Method: method, Path: path}
-			if body != "" {
-				req.Body = replay.Text(body)
-			}
-			return w.Do(req)
-		}
+		do := asAdmin(w)
 		if got := do("POST", "/api/automation/rules/7/pause", `{"minutes":60}`); got.Status != 200 {
 			t.Fatalf("pause: %d %s", got.Status, got.Body)
 		}

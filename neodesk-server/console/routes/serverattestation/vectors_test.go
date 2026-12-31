@@ -70,14 +70,8 @@ func testHandlers(settings attestation.Settings, failLog bool, logs *[]logged) *
 
 // call sends a request to one handler, a body through the JSON parser.
 func call(h http.HandlerFunc, method, body string) answer {
-	var reader *strings.Reader
-	if body != "" {
-		reader = strings.NewReader(body)
-	} else {
-		reader = strings.NewReader("")
-	}
 	// The console's language files, so errors read as in the console
-	r := kit.Begin(httptest.NewRequest(method, "/api/server-attestation/x", reader), httpx.TrustProxy{}, consoleLanguages())
+	r := kit.Begin(httptest.NewRequest(method, "/api/server-attestation/x", strings.NewReader(body)), httpx.TrustProxy{}, consoleLanguages())
 	if body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}

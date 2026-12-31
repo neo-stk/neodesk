@@ -4,7 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 )
+
+// addSessionTable makes the server's table of sessions, which the console's
+// migrations don't have.
+func addSessionTable(t *testing.T, w *routetest.World) {
+	t.Helper()
+	if _, err := w.DB.Exec(context.Background(), `CREATE TABLE IF NOT EXISTS peer_connection_sessions (id INTEGER PRIMARY KEY, host_id TEXT NOT NULL,
+		peer_id TEXT NOT NULL DEFAULT '', username TEXT NOT NULL DEFAULT '', ended_at TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // A browser recording belongs to the device's session from the console's
 // browser viewer, not to the newest open session of any kind: another
@@ -15,10 +27,7 @@ import (
 func TestBrowserRecordingTakesTheBrowserSession(t *testing.T) {
 	w := newWorld(t, nil)
 	ctx := context.Background()
-	if _, err := w.DB.Exec(ctx, `CREATE TABLE IF NOT EXISTS peer_connection_sessions (id INTEGER PRIMARY KEY, host_id TEXT NOT NULL,
-		peer_id TEXT NOT NULL DEFAULT '', username TEXT NOT NULL DEFAULT '', ended_at TEXT)`); err != nil {
-		t.Fatal(err)
-	}
+	addSessionTable(t, w)
 	// An app session that is still open (or never got its end), and an
 	// older browser session that ended
 	if _, err := w.DB.Exec(ctx, `INSERT INTO peer_connection_sessions (id, host_id, peer_id, username, ended_at) VALUES

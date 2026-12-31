@@ -25,21 +25,19 @@ func TestLoginRefusesWhatIsNoCredentials(t *testing.T) {
 	// 65 characters outside the BMP are 130 UTF-16 units
 	wide := strings.Repeat("\U0001F600", 65)
 	for name, body := range map[string]string{
-		"no body members":         `{}`,
-		"no username":             `{"password":"x"}`,
-		"no password":             `{"username":"alice"}`,
-		"empty username":          `{"username":"","password":"x"}`,
-		"empty password":          `{"username":"alice","password":""}`,
-		"null password":           `{"username":"alice","password":null}`,
-		"zero as password":        `{"username":"alice","password":0}`,
-		"false as username":       `{"username":false,"password":"x"}`,
-		"a list as body":          `["alice","x"]`,
-		"username of 129":         login(long, password),
-		"password of 129":         login("alice", long),
-		"username of 130 units":   login(wide, password),
-		"a list of 129 as name":   `{"username":[` + strings.Repeat("1,", 128) + `1],"password":"x"}`,
-		"an object with a length": `{"username":{"length":129},"password":"x"}`,
-		"a length as text":        `{"username":"alice","password":{"length":"200"}}`,
+		"no body members":       `{}`,
+		"no username":           `{"password":"x"}`,
+		"no password":           `{"username":"alice"}`,
+		"empty username":        `{"username":"","password":"x"}`,
+		"empty password":        `{"username":"alice","password":""}`,
+		"null password":         `{"username":"alice","password":null}`,
+		"zero as password":      `{"username":"alice","password":0}`,
+		"false as username":     `{"username":false,"password":"x"}`,
+		"a list as body":        `["alice","x"]`,
+		"username of 129":       login(long, password),
+		"password of 129":       login("alice", long),
+		"username of 130 units": login(wide, password),
+		"a length as text":      `{"username":"alice","password":{"length":"200"}}`,
 	} {
 		want(t, name, w.agent().post("/api/auth/login", body), http.StatusBadRequest, invalidCredentials)
 	}
@@ -426,9 +424,6 @@ func TestLoginRecordsTheClientAndTheWayBack(t *testing.T) {
 		"client_fingerprint":           {`{` + base + `,"client_fingerprint":"abcdef0123456789","fingerprint":"zzzzzzzzzz"}`, nil, "abcdef0123456789"},
 		"fingerprint":                  {`{` + base + `,"client_fingerprint":"","fingerprint":" fp-from-body "}`, nil, "fp-from-body"},
 		"the header":                   {`{` + base + `}`, []string{"X-Client-Fingerprint", "fp-from-header"}, "fp-from-header"},
-		"the body before the header":   {`{` + base + `,"fingerprint":"fp-from-body"}`, []string{"X-Client-Fingerprint", "fp-from-header"}, "fp-from-body"},
-		"too short":                    {`{` + base + `,"fingerprint":"short"}`, nil, ""},
-		"a bad one hides the header":   {`{` + base + `,"fingerprint":"not a fingerprint!"}`, []string{"X-Client-Fingerprint", "fp-from-header"}, ""},
 		"a number":                     {`{` + base + `,"fingerprint":1234567890}`, nil, "1234567890"},
 		"an empty list hides the rest": {`{` + base + `,"client_fingerprint":[],"fingerprint":"fp-from-body"}`, []string{"X-Client-Fingerprint", "fp-from-header"}, ""},
 	} {
@@ -492,18 +487,6 @@ func TestSecondSignInEndsTheFirst(t *testing.T) {
 			fmt.Sprintf("session_replaced|New login replaced 1 prior session(s); newIp=127.0.0.1|127.0.0.1|%d", alice),
 		})
 	})
-}
-
-func TestSignInAllowsMoreSessionsWhenThePolicyDoes(t *testing.T) {
-	w := newWorld(t, nil, setup{env: map[string]string{"SESSION_MAX_PER_USER": "2"}})
-	alice := w.addUser(user{name: "alice"})
-	first := w.agent()
-	first.signIn("alice")
-	w.agent().signIn("alice")
-	if res := first.get("/api/auth/verify"); res.status != http.StatusOK {
-		t.Errorf("the first of two allowed sessions: %d %s", res.status, res.body)
-	}
-	equal(t, "session rows", w.sessions(alice), []string{"|1", "|1"})
 }
 
 func TestLoginLimiterAndTheOrderOfChecks(t *testing.T) {

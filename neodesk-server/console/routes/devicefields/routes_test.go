@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -380,10 +381,7 @@ func TestSetValues(t *testing.T) {
 	}
 }
 
-func itoa(n int64) string {
-	b, _ := json.Marshal(n)
-	return string(b)
-}
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // Acme and Globex may each have a field with one key. Setting it by key,
 // on one device or in bulk, sets the field of each device's own

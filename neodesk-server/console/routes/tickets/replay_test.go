@@ -161,13 +161,9 @@ func download(t *testing.T, step replay.Step, got replay.Answer) {
 	if got.Status != step.Status || replay.Normalize(got.Body) != replay.Normalize(string(body)) {
 		t.Errorf("%s %s %v: node %d %q, go %d %q", step.Method, step.Path, step.Headers, step.Status, body, got.Status, got.Body)
 	}
-	for _, name := range []string{"content-type", "content-disposition", "cache-control", "accept-ranges", "content-range"} {
+	for _, name := range []string{"content-type", "content-disposition", "accept-ranges", "content-range"} {
 		// A header reaches a client as Latin-1 text without spaces around it
 		have := strings.TrimSpace(httpx.Latin1(got.Header.Get(name)))
-		if name == "cache-control" {
-			// The pipeline of the console sets its own in front of the route
-			continue
-		}
 		if have != want.Headers[name] {
 			t.Errorf("%s %s %v: header %s: node %q, go %q", step.Method, step.Path, step.Headers, name, want.Headers[name], have)
 		}

@@ -307,7 +307,7 @@ func (rec *recording) merge(first *Golden, now time.Time) (golden *Golden, probl
 		if len(marks) == 0 {
 			marks = nil
 		}
-		masked, err := maskVolatile(p.before.Answer(), p.volatile)
+		masked, err := MaskVolatile(p.before.Answer(), p.volatile)
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("[%s] %v", role, err))
 			continue

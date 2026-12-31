@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -199,7 +200,7 @@ func TestDirectMessagesOfVersion2(t *testing.T) {
 		}
 		list, _ := st.History(context.Background(), "dm:5:6", 0, 10)
 		id := list[0].ID
-		idText := `"` + strings.TrimSpace(jsonNumber(id)) + `"`
+		idText := `"` + strconv.FormatInt(id, 10) + `"`
 		ben.send(t, `{"type":"edit","message_id":`+idText+`,"text":"hijack"}`)
 		if got := frames(ben.takeAtLeast(1), "error"); len(got) != 1 || got[0]["code"] != "not_yours" {
 			t.Errorf("ben editing anna's message: %v", got)
@@ -245,11 +246,6 @@ func TestVersion1SocketsGetMessagesOfVersion2(t *testing.T) {
 	})
 }
 
-func jsonNumber(n int64) string {
-	b, _ := json.Marshal(n)
-	return string(b)
-}
-
 // TestOldMessagesAreForAdminsToRead: history of version 1 that belongs to
 // no two accounts is kept as old messages (chatstore.ImportLegacy), which
 // admins read and nobody writes in, edits or reacts to.
@@ -277,7 +273,7 @@ func TestOldMessagesAreForAdminsToRead(t *testing.T) {
 		if got := frames(anna.takeAtLeast(1), "history", "error"); len(got) != 1 || got[0]["code"] != "no_access" {
 			t.Errorf("anna reading the old messages: %v", got)
 		}
-		idText := `"` + strings.TrimSpace(jsonNumber(id)) + `"`
+		idText := `"` + strconv.FormatInt(id, 10) + `"`
 		for _, f := range []string{
 			`{"type":"send","conversation_id":"old:operator:ghost","text":"hello?"}`,
 			`{"type":"edit","message_id":` + idText + `,"text":"changed"}`,
@@ -326,7 +322,7 @@ func TestErrorsNameTheirMessage(t *testing.T) {
 		}
 		dev1 := relay.v3(t, "dev1")
 		dev1.take()
-		id := strings.TrimSpace(jsonNumber(m.ID))
+		id := strconv.FormatInt(m.ID, 10)
 		dev1.send(t, `{"type":"edit","message_id":"`+id+`","text":"changed"}`)
 		got := frames(dev1.takeAtLeast(1), "error")
 		if len(got) != 1 || got[0]["code"] != "not_yours" || got[0]["message_id"] != id {
@@ -347,7 +343,7 @@ func TestAReplyToFilesShowsTheFirstName(t *testing.T) {
 		}
 		dev1 := relay.v3(t, "dev1")
 		dev1.take()
-		dev1.send(t, `{"type":"send","text":"thanks","reply_to":"`+strings.TrimSpace(jsonNumber(files.ID))+`"}`)
+		dev1.send(t, `{"type":"send","text":"thanks","reply_to":"`+strconv.FormatInt(files.ID, 10)+`"}`)
 		got := frames(dev1.takeAtLeast(1), "message.new")
 		reply, _ := got[0]["message"].(map[string]any)["reply_to"].(map[string]any)
 		if len(got) != 1 || reply["preview"] != "invoice.pdf" {

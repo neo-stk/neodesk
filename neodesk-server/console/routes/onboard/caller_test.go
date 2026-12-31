@@ -122,15 +122,10 @@ func TestQuickSupportVouchesOnlyForASignedInHelper(t *testing.T) {
 // person allowed on device, with the app's requests over https or not.
 func supportOnDevice(t *testing.T, w *world, device string, https bool) (app *browser, header []string) {
 	t.Helper()
-	made := w.browser("operator").do(http.MethodPost, "/api/support/sessions", `{"name":"Ana"}`).json(t)
-	app = w.app()
-	token := str(app.do(http.MethodPost, "/api/support/redeem", `{"code":"`+str(made, "code")+`"}`).json(t), "session_token")
-	header = []string{"Authorization", "Bearer " + token}
+	app, header = quickSupportBy(t, w, "operator", "Ana", device, "allow")
 	if https {
 		header = append(header, "X-Forwarded-Proto", "https")
 	}
-	app.do(http.MethodPost, "/api/support/session/device", `{"device_id":"`+device+`","hostname":"ana-laptop"}`, header...)
-	app.do(http.MethodPost, "/api/support/session/consent", `{"allowed":true}`, header...)
 	return app, header
 }
 

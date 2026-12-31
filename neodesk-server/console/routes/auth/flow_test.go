@@ -109,11 +109,11 @@ func (f *flow) keep(name, request string, answer contract.Answer, volatile ...st
 		Status: answer.Status, Redirects: answer.Redirects, Headers: answer.Headers, Body: answer.Body, Volatile: marks,
 	}
 	if answer.Body.Kind == contract.BodyJSON && len(paths) > 0 {
-		masked, err := maskPaths(answer.Body.JSON, paths)
+		masked, err := contract.MaskVolatile(answer, paths)
 		if err != nil {
 			f.t.Fatalf("%s: %v", name, err)
 		}
-		golden.Body.JSON = masked
+		golden.Body = masked.Body
 	}
 	f.steps = append(f.steps, flowStep{Name: name, Request: request, Answer: golden})
 	f.got = append(f.got, answer)
@@ -404,57 +404,4 @@ func auditSince(t *testing.T, admin *contract.Session, baseline int64) contract.
 		t.Fatalf("encode the audit entries: %v", err)
 	}
 	return contract.Answer{Status: http.StatusOK, Body: contract.Body{Kind: contract.BodyJSON, JSON: raw}}
-}
-
-// maskPaths replaces the values at the paths of a JSON text: strings by
-// "<volatile>", numbers by 0. A path is keys joined by dots; "[*]" after a
-// key stands for every element of the list there.
-func maskPaths(raw json.RawMessage, paths []string) (json.RawMessage, error) {
-	var value any
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&value); err != nil {
-		return nil, fmt.Errorf("mask: %w", err)
-	}
-	for _, p := range paths {
-		value = maskAt(value, strings.Split(p, "."))
-	}
-	var out bytes.Buffer
-	enc := json.NewEncoder(&out)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(value); err != nil {
-		return nil, fmt.Errorf("mask: %w", err)
-	}
-	return bytes.TrimSpace(out.Bytes()), nil
-}
-
-func maskAt(value any, keys []string) any {
-	if len(keys) == 0 {
-		switch value.(type) {
-		case string:
-			return "<volatile>"
-		case json.Number:
-			return json.Number("0")
-		}
-		return value
-	}
-	key, every := strings.CutSuffix(keys[0], "[*]")
-	object, ok := value.(map[string]any)
-	if !ok {
-		return value
-	}
-	child, has := object[key]
-	if !has {
-		return value
-	}
-	if every {
-		if list, ok := child.([]any); ok {
-			for i := range list {
-				list[i] = maskAt(list[i], keys[1:])
-			}
-		}
-	} else {
-		object[key] = maskAt(child, keys[1:])
-	}
-	return value
 }

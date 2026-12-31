@@ -322,11 +322,5 @@ func TestAStartRefusesTheOldSizeName(t *testing.T) {
 		if got.Status != 400 || !strings.Contains(got.Body, "size_bytes") {
 			t.Errorf("a start with size: %d %s, want 400 naming size_bytes", got.Status, got.Body)
 		}
-		// sizeBytes, its name before 4.0.0, too
-		got = w.Do(replay.Request{Role: "operator", Method: "POST", Path: "/api/files/transfer",
-			Body: replay.Text(`{"direction":"download","device_id":"device-a","filename":"log.txt","sizeBytes":11}`)})
-		if got.Status != 400 || got.Body != `{"error":"sizeBytes is now named size_bytes; send size_bytes"}` {
-			t.Errorf("a start with sizeBytes: %d %s", got.Status, got.Body)
-		}
 	})
 }

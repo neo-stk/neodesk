@@ -174,30 +174,15 @@ func newReplayer(t *testing.T, db *store.DB, rec recording) *replayer {
 	return p
 }
 
-// args are the parameters of a statement of the recording: a whole number
-// is bound as an integer.
-func args(params []any) []any {
-	out := make([]any, len(params))
-	for i, v := range params {
-		out[i] = v
-		if f, ok := v.(float64); ok && f == float64(int64(f)) {
-			out[i] = int64(f)
-		}
-	}
-	return out
-}
-
 func (p *replayer) run() {
 	t := p.t
-	ctx := context.Background()
+	db := &replay.World{T: t, DB: p.db}
 	for _, seed := range p.rec.Seed {
 		if strings.HasPrefix(seed.SQL, "DELETE FROM users") || strings.HasPrefix(seed.SQL, "INSERT INTO users") {
 			// routetest made the same accounts
 			continue
 		}
-		if _, err := p.db.Exec(ctx, seed.SQL, args(seed.Params)...); err != nil {
-			t.Fatalf("seed %s: %v", seed.SQL, err)
-		}
+		db.Exec(seed.SQL, seed.Params)
 	}
 	p.openPanel()
 	failed := 0
@@ -208,7 +193,7 @@ func (p *replayer) run() {
 		}
 	}
 	dialect := p.db.Dialect().String()
-	steps, errs := fixedSteps(dialect, p.rec.Steps)
+	steps, errs := fixedSteps(p.rec.Steps)
 	for _, err := range errs {
 		report("%v", err)
 	}
@@ -217,9 +202,7 @@ func (p *replayer) run() {
 	written := 0
 	for i, step := range steps {
 		if step.SQL != "" && !strings.HasPrefix(step.SQL, "SELECT") {
-			if _, err := p.db.Exec(ctx, step.SQL, args(step.Params)...); err != nil {
-				t.Fatalf("step %d %s: %v", i, step.Name, err)
-			}
+			db.Exec(step.SQL, step.Params)
 			continue
 		}
 		want := outcomeOf(step)
@@ -290,7 +273,7 @@ func (p *replayer) play(step recordedStep, want outcome) outcome {
 	ctx := context.Background()
 	switch {
 	case step.SQL != "":
-		return outcome{Rows: p.rows(step.SQL, step.Params)}
+		return outcome{Rows: (&replay.World{T: p.t, DB: p.db}).Rows(step.SQL, step.Params)}
 	case step.Notifications:
 		p.setOverrides(step.API)
 		p.api.Calls()
@@ -419,14 +402,10 @@ func unknownSteps(fixed map[string]fixedStep, steps []recordedStep) []string {
 // later one edits what an earlier one wrote.
 type fix struct {
 	bug string
-	// dialect limits the fix to one database's recording
-	dialect string
 	// steps are the names of the steps the fix changes; a name ending in
 	// "..." stands for the step with the name before it and every step
 	// after it, for a fix whose changed rows later steps list
 	steps []string
-	// status is the step's status now; 0 keeps Node's
-	status int
 	// answer is the step's whole answer now; "" keeps Node's
 	answer string
 	// edits are pairs of the text Node wrote and the text Go writes
@@ -466,7 +445,7 @@ func forwardedAddresses() []string {
 // fixedSteps returns the steps as the Go console answers them since the
 // fixes. A fix that changes no step, and a step a fix names that it does
 // not change, are errors, so the list cannot go stale.
-func fixedSteps(dialect string, steps []recordedStep) ([]recordedStep, []error) {
+func fixedSteps(steps []recordedStep) ([]recordedStep, []error) {
 	out := make([]recordedStep, len(steps))
 	for i, step := range steps {
 		step.Events = append([]string(nil), step.Events...)
@@ -474,9 +453,6 @@ func fixedSteps(dialect string, steps []recordedStep) ([]recordedStep, []error) 
 	}
 	var errs []error
 	for _, f := range fixes {
-		if f.dialect != "" && f.dialect != dialect {
-			continue
-		}
 		changed := 0
 		for _, name := range f.steps {
 			from, isRange := strings.CutSuffix(name, "...")
@@ -524,9 +500,6 @@ func (f fix) apply(step *recordedStep) bool {
 				changed = true
 			}
 		}
-	}
-	if f.status != 0 && f.status != step.Status {
-		step.Status, changed = f.status, true
 	}
 	if f.answer != "" && f.answer != step.Answer {
 		step.Answer, changed = f.answer, true
@@ -739,7 +712,7 @@ func (p *replayer) do(a *agent, method, target string, body []byte, contentType 
 	}
 	for name, value := range headers {
 		// Latin-1 text goes out byte for byte, as Node's client sent it
-		req.Header[http.CanonicalHeaderKey(name)] = []string{latin1Bytes(value)}
+		req.Header[http.CanonicalHeaderKey(name)] = []string{string(wstest.Latin1(value))}
 	}
 	if cookies := a.cookieHeader(); cookies != "" {
 		req.Header.Set("Cookie", cookies)
@@ -758,19 +731,6 @@ func (p *replayer) do(a *agent, method, target string, body []byte, contentType 
 		a.cookies[c.Name] = c.Value
 	}
 	return res.StatusCode, string(raw)
-}
-
-// latin1Bytes is s with each character below 256 as one byte.
-func latin1Bytes(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if r < 256 {
-			b.WriteByte(byte(r))
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 func (p *replayer) capture(step recordedStep, body string) {
@@ -797,46 +757,6 @@ func jsbindText(v any) string {
 		return s
 	}
 	return ""
-}
-
-// rows runs a SELECT of the recording and returns its rows as the JSON
-// the Node drivers' rows had.
-func (p *replayer) rows(query string, params []any) string {
-	rows, err := p.db.Query(context.Background(), query, args(params)...)
-	if err != nil {
-		p.t.Fatalf("%s: %v", query, err)
-	}
-	defer rows.Close()
-	columns, _ := rows.Columns()
-	var out bytes.Buffer
-	out.WriteByte('[')
-	for n := 0; rows.Next(); n++ {
-		cells := make([]jsbind.Cell, len(columns))
-		dest := make([]any, len(columns))
-		for i := range cells {
-			dest[i] = &cells[i]
-		}
-		if err := rows.Scan(dest...); err != nil {
-			p.t.Fatalf("%s: %v", query, err)
-		}
-		if n > 0 {
-			out.WriteByte(',')
-		}
-		out.WriteByte('{')
-		for i, column := range columns {
-			if i > 0 {
-				out.WriteByte(',')
-			}
-			name, _ := httpx.Marshal(column)
-			value, _ := cells[i].MarshalJSON()
-			out.Write(name)
-			out.WriteByte(':')
-			out.Write(value)
-		}
-		out.WriteByte('}')
-	}
-	out.WriteByte(']')
-	return out.String()
 }
 
 var (

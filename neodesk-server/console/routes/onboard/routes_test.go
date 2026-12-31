@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,12 +15,11 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
@@ -30,11 +28,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
 )
-
-var roleIDs = map[string]int64{
-	"admin": 1, "super_admin": 2, "server_admin": 3, "global_admin": 4,
-	"operator": 5, "viewer": 6, "guest_issuer": 7,
-}
 
 // serverKeys are the key pair of a server, and serverKey is the public one,
 // which the key file of every world has. A world's running server has none
@@ -50,11 +43,12 @@ var (
 // world is a console with its API server on one database, the client
 // packages in a folder, and a browser per role.
 type world struct {
-	t     *testing.T
-	db    *store.DB
-	gdb   db.Database
-	deps  *kit.Deps
-	front *httptest.Server
+	t    *testing.T
+	db   *store.DB
+	gdb  db.Database
+	deps *kit.Deps
+	// url is the console's address
+	url string
 	// blocklist is the API server's
 	blocklist *security.Blocklist
 	// api is the API server's listener, where devices register
@@ -67,15 +61,6 @@ type world struct {
 // and value in turn.
 func newWorld(t *testing.T, sdb *store.DB, more ...string) *world {
 	t.Helper()
-	ctx := context.Background()
-	for role, id := range roleIDs {
-		if _, err := sdb.Exec(ctx, "INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, 'x', ?)", id, "e2e_"+role, role); err != nil {
-			t.Fatalf("insert user: %v", err)
-		}
-	}
-	if _, err := sdb.Exec(ctx, "UPDATE users SET first_name = 'Olga', last_name = 'Operator' WHERE id = 5"); err != nil {
-		t.Fatal(err)
-	}
 	gdb := storetest.GoServer(t, sdb)
 	cfg := config.DefaultConfig()
 	cfg.EnrollmentMode = config.EnrollmentModeManaged
@@ -95,16 +80,13 @@ func newWorld(t *testing.T, sdb *store.DB, more ...string) *world {
 			t.Fatal(err)
 		}
 	}
-	data := t.TempDir()
-	if err := os.WriteFile(filepath.Join(data, "id_ed25519.pub"), []byte(serverKey+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	env := map[string]string{
-		"SESSION_SECRET":             "onboard-secret-0123456789abcdef0123456789abcdef",
-		"NEODESK_CLIENT_RELEASE_DIR": packages,
-	}
+	env := map[string]string{"NEODESK_CLIENT_RELEASE_DIR": packages}
 	for i := 0; i+1 < len(more); i += 2 {
 		env[more[i]] = more[i+1]
+	}
+	keyFile := filepath.Join(t.TempDir(), "id_ed25519.pub")
+	if err := os.WriteFile(keyFile, []byte(serverKey+"\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	// The app's requests come through a proxy on loopback, which names the
 	// scheme (X-Forwarded-Proto), as on a console behind a reverse proxy
@@ -112,35 +94,16 @@ func newWorld(t *testing.T, sdb *store.DB, more ...string) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ccfg := &consoleconfig.Config{
-		Host: "127.0.0.1", NodeEnv: "development", DataDir: data,
-		UploadsDir: filepath.Join(data, "uploads"), LangDir: filepath.Join("..", "..", "static", "files", "lang"),
-		WebUIDir: filepath.Join(data, "no-build"), DefaultLanguage: "en",
-		PubKeyPath: filepath.Join(data, "id_ed25519.pub"),
-		Getenv:     func(key string) string { return env[key] },
-		TrustProxy: trust,
-	}
-	s, err := console.New(ctx, console.Options{Config: ccfg, Store: sdb, API: apiSrv.InternalHandler(), Roles: gdb})
-	if err != nil {
+	web := routetest.New(t, routetest.Options{
+		DB: sdb, API: apiSrv.InternalHandler(), Roles: gdb, Env: env,
+		Config: func(cfg *consoleconfig.Config) {
+			cfg.LangDir, cfg.TrustProxy, cfg.PubKeyPath = filepath.Join("..", "..", "static", "files", "lang"), trust, keyFile
+		},
+	})
+	if _, err := sdb.Exec(context.Background(), "UPDATE users SET first_name = 'Olga', last_name = 'Operator' WHERE id = 5"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(s.Stop)
-	d := s.Deps()
-	s.Router().Get("/__test/signin/{role}", func(rw http.ResponseWriter, r *http.Request) {
-		role := r.PathValue("role")
-		sess := kit.Session(r)
-		_ = sess.Regenerate()
-		if _, err := sess.Establish(session.User{ID: roleIDs[role], Username: "e2e_" + role, Role: role}, d.Sessions.ClientMeta(r, "")); err != nil {
-			t.Errorf("establish: %v", err)
-		}
-		kit.OK(rw, r, nil)
-	})
-	s.Router().Get("/__test/token", func(rw http.ResponseWriter, r *http.Request) {
-		kit.JSON(rw, r, http.StatusOK, map[string]string{"token": kit.CSRFToken(r)})
-	})
-	w := &world{t: t, db: sdb, gdb: gdb, deps: d, front: httptest.NewServer(s), blocklist: bl, api: apiSrv.ListenerHandler(), apiSrv: apiSrv}
-	t.Cleanup(w.front.Close)
-	return w
+	return &world{t: t, db: sdb, gdb: gdb, deps: web.Server.Deps(), url: "http://" + web.Addr(), blocklist: bl, api: apiSrv.ListenerHandler(), apiSrv: apiSrv}
 }
 
 type answer struct {
@@ -184,7 +147,7 @@ func (b *browser) do(method, path, body string, header ...string) answer {
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
-	req, err := http.NewRequest(method, b.w.front.URL+path, reader)
+	req, err := http.NewRequest(method, b.w.url+path, reader)
 	if err != nil {
 		b.w.t.Fatal(err)
 	}
@@ -362,14 +325,14 @@ func TestJoinFlow(t *testing.T) {
 		}
 		p := page.json(t)
 		if str(p, "kind") != "join" || str(p, "app") != "companion" || !strings.Contains(str(p, "install_command"), "/join/"+code+"/install.sh") ||
-			str(p, "windows_install_command") != "irm '"+w.front.URL+"/join/"+code+"/install.ps1' | iex" ||
-			str(p, "macos_install_command") != "curl -fsSL '"+w.front.URL+"/join/"+code+"/install.sh' | sh" ||
+			str(p, "windows_install_command") != "irm '"+w.url+"/join/"+code+"/install.ps1' | iex" ||
+			str(p, "macos_install_command") != "curl -fsSL '"+w.url+"/join/"+code+"/install.sh' | sh" ||
 			str(p, "publisher") != "Rath & Blume GbR" {
 			t.Fatalf("public %v", p)
 		}
 		// The address a client asks for with the code alone (L340)
-		if str(p, "server", "address") != w.front.URL {
-			t.Errorf("server address %q, want %q", str(p, "server", "address"), w.front.URL)
+		if str(p, "server", "address") != w.url {
+			t.Errorf("server address %q, want %q", str(p, "server", "address"), w.url)
 		}
 		downloads, _ := p["downloads"].([]any)
 		if len(downloads) != 3 {

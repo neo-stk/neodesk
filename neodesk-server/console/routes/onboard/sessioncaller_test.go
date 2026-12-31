@@ -12,11 +12,7 @@ import (
 // askName is POST /api/nd/session/caller with the receiver's device token.
 func (rc *receiver) askName(session string, https bool) answer {
 	rc.w.t.Helper()
-	h := []string{"Authorization", "Bearer " + rc.token, "X-Device-Id", rc.device}
-	if https {
-		h = append(h, "X-Forwarded-Proto", "https")
-	}
-	return rc.w.app().do(http.MethodPost, "/api/nd/session/caller", callerBody(session), h...)
+	return rc.askAt("/api/nd/session/caller", session, https)
 }
 
 // TestSessionCallerNamesTheAccount: NeoDesk Desktop let a browser viewer

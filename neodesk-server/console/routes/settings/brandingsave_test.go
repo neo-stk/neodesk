@@ -119,10 +119,8 @@ func TestSaveBranding(t *testing.T) {
 			}
 		}
 		// a value that cannot be made text
-		for _, body := range []string{`{"app_name":{"toString":1}}`} {
-			if res := admin.Do("POST", "/api/settings/branding", body); res.Status != http.StatusInternalServerError || res.Body != `{"success":false,"error":"Server error"}` {
-				t.Errorf("%s: %d %s", body, res.Status, res.Body)
-			}
+		if res := admin.Do("POST", "/api/settings/branding", `{"app_name":{"toString":1}}`); res.Status != http.StatusInternalServerError || res.Body != `{"success":false,"error":"Server error"}` {
+			t.Errorf("a name that is no text: %d %s", res.Status, res.Body)
 		}
 		if res := admin.Do("POST", "/api/settings/branding", "app_name=x", "Content-Type", "application/x-www-form-urlencoded"); res.Status != http.StatusUnsupportedMediaType {
 			t.Errorf("a form: %d %s", res.Status, res.Body)
@@ -362,7 +360,7 @@ func TestSaveRefusesWhatItWouldClean(t *testing.T) {
 		res := admin.Do("POST", "/api/settings/branding", c.body)
 		body := decode(t, res.Body)
 		// the test console has no language files: the texts are their keys
-		if res.Status != http.StatusBadRequest || body["field"] != c.field || toText(body["error"]) != "settings.appearance."+c.reason {
+		if res.Status != http.StatusBadRequest || body["field"] != c.field || body["error"] != "settings.appearance."+c.reason {
 			t.Errorf("%s: %d %s, want 400 for %s: %s", c.body, res.Status, res.Body, c.field, c.reason)
 		}
 	}
@@ -385,9 +383,4 @@ func TestSaveRefusesWhatItWouldClean(t *testing.T) {
 	if res := admin.Do("POST", "/api/settings/branding", ok); res.Status != http.StatusOK {
 		t.Errorf("clean values: %d %s", res.Status, res.Body)
 	}
-}
-
-func toText(v any) string {
-	s, _ := v.(string)
-	return s
 }

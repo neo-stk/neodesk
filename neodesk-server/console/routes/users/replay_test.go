@@ -222,15 +222,10 @@ func (p *replayer) run() {
 		}
 	}
 	failed := 0
-	// USERS_REPLAY_FAILFAST=1 stops at the first difference, for mutation runs
-	failFast := os.Getenv("USERS_REPLAY_FAILFAST") != ""
 	report := func(format string, a ...any) {
 		failed++
 		if failed <= 40 {
 			t.Errorf(format, a...)
-		}
-		if failFast {
-			t.FailNow()
 		}
 	}
 	for i, step := range p.rec.Steps {

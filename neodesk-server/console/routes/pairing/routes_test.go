@@ -3,6 +3,7 @@ package pairing_test
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -94,14 +95,9 @@ func TestList(t *testing.T) {
 
 	for _, status := range []int{400, 401, 404, 500, 503} {
 		w.api.answer = answers(status, `{"error":"no"}`)
-		want(t, "server answers "+itoa(status), w.do("admin", "GET", "/api/panel/pairing/codes", ""), 502,
-			`{"success":false,"error":"Request failed with status code `+itoa(status)+`"}`)
+		want(t, "server answers "+strconv.Itoa(status), w.do("admin", "GET", "/api/panel/pairing/codes", ""), 502,
+			`{"success":false,"error":"Request failed with status code `+strconv.Itoa(status)+`"}`)
 	}
-}
-
-func itoa(n int) string {
-	raw, _ := json.Marshal(n)
-	return string(raw)
 }
 
 func TestCreate(t *testing.T) {
@@ -213,7 +209,7 @@ func TestCreateWhenTheServerRefuses(t *testing.T) {
 	for _, status := range []int{400, 403, 404, 429, 500} {
 		w.api.answer = answers(status, `{"error":"no"}`)
 		rec := w.do("admin", "POST", "/api/panel/pairing/codes", `{"label":"x"}`)
-		want(t, "server answers "+itoa(status), rec, 502, `{"success":false,"error":"Request failed with status code `+itoa(status)+`"}`)
+		want(t, "server answers "+strconv.Itoa(status), rec, 502, `{"success":false,"error":"Request failed with status code `+strconv.Itoa(status)+`"}`)
 	}
 	if entries := w.audit(); len(entries) != 0 {
 		t.Errorf("codes that were not made are in the audit log: %+v", entries)
@@ -293,7 +289,7 @@ func TestRevokeWhenTheServerRefuses(t *testing.T) {
 	for status, answered := range map[int]int{404: 404, 400: 502, 403: 502, 410: 502, 500: 502} {
 		w.api.answer = answers(status, `{"error":"no"}`)
 		rec := w.do("admin", "DELETE", "/api/panel/pairing/codes/"+codeID, "")
-		want(t, "server answers "+itoa(status), rec, answered, `{"success":false,"error":"Request failed with status code `+itoa(status)+`"}`)
+		want(t, "server answers "+strconv.Itoa(status), rec, answered, `{"success":false,"error":"Request failed with status code `+strconv.Itoa(status)+`"}`)
 	}
 	if entries := w.audit(); len(entries) != 0 {
 		t.Errorf("codes that were not revoked are in the audit log: %+v", entries)
