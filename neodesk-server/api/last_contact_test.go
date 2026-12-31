@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -81,6 +82,36 @@ func TestAKnownComputerThatEnrollsAgainIsNotedOnce(t *testing.T) {
 		var kept string
 		if err := sdb.QueryRow(t.Context(), `SELECT ip FROM device_response_addresses WHERE device_id = ?`, "AGAIN1").Scan(&kept); err != nil || kept != "203.0.113.121" {
 			t.Errorf("the old address: %q, %v", kept, err)
+		}
+	})
+}
+
+// Rejecting and banning a waiting computer that isn't connected takes it
+// offline, but doesn't make it look as if it was just seen, whether the
+// server knew it before or not.
+func TestABannedWaitingComputerKeepsItsLastContact(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		database := storetest.GoServer(t, sdb)
+		srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /api/enrollment/reject/{id}", srv.handleRejectDevice)
+		seen := time.Date(2026, 5, 4, 3, 2, 1, 0, time.UTC)
+		if err := database.UpsertPeer(&db.Peer{ID: "KNOWN1", UUID: "uuid-known-1", Status: "ONLINE", LastOnline: httpx.TimeOf(seen)}); err != nil {
+			t.Fatal(err)
+		}
+		for id, want := range map[string]time.Time{"KNOWN1": seen, "UNKNOWN1": {}} {
+			seedPendingEnrollment(t, database, id)
+			req := httptest.NewRequest(http.MethodPost, "/api/enrollment/reject/"+id, strings.NewReader(`{"ban":true}`))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			p, err := database.GetPeer(id)
+			if rec.Code != http.StatusOK || err != nil || p == nil {
+				t.Fatalf("%s: %d %s; %v, %v", id, rec.Code, rec.Body, p, err)
+			}
+			if !p.Banned || p.Status != "OFFLINE" || !p.LastOnline.Time.Equal(want) {
+				t.Errorf("%s: banned %v, %s, seen %q, want %q", id, p.Banned, p.Status, p.LastOnline.Time, want)
+			}
 		}
 	})
 }
