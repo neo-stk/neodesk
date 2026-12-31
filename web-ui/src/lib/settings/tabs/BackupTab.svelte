@@ -37,7 +37,7 @@
 		type ScheduleStatus,
 		type UpdateBackup
 	} from '#lib/api/settings-system.ts';
-	import { formatDateTime, formatList, formatNumber } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatWords, formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		INTERVALS,
@@ -1031,7 +1031,7 @@
 				message={tf(
 					'backups_page.restored_accounts',
 					'These accounts had been deleted on this server. They are back, but disabled, and you can enable them: {names}',
-					{ names: formatList(result.accounts_back) }
+					{ names: formatWords(result.accounts_back) }
 				)}
 			/>
 		{/if}
@@ -1041,7 +1041,7 @@
 				message={tf(
 					'backups_page.restored_accounts_enabled',
 					'These accounts had been deleted on this server. They are back and can sign in: {names}',
-					{ names: formatList(result.accounts_back_enabled) }
+					{ names: formatWords(result.accounts_back_enabled) }
 				)}
 			/>
 		{/if}
@@ -1051,7 +1051,7 @@
 				message={tf(
 					'backups_page.restored_org_accounts',
 					'These accounts of organizations had been deleted on this server. They are back without a password. To let one sign in, set a new one with neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}',
-					{ names: formatList(result.org_accounts_back) }
+					{ names: formatWords(result.org_accounts_back) }
 				)}
 			/>
 		{/if}

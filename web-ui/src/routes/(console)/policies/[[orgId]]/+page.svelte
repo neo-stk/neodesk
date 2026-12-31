@@ -621,6 +621,9 @@
 	const sectionName = (cat: string) =>
 		(SECTIONS as readonly string[]).includes(cat) ? t(SECTION_TITLE[cat as Section]) : cat;
 
+	/** What the change was made on: an organization by its name */
+	const targetName = (e: AuditEntry) => orgs.find((o) => o.id === e.target)?.name || e.target;
+
 	const auditColumns = $derived<Column<AuditEntry>[]>([
 		{ id: 'time', label: t('policies.col_time'), cell: timeCell, class: 'col-time' },
 		{ id: 'policy', label: t('policies.col_policy'), cell: policyCell },
@@ -638,7 +641,7 @@
 		>{/if}{/snippet}
 
 {#snippet sourceCell(e: AuditEntry)}{#if e.actor || e.user}<User user={e.actor || e.user} />{:else}<Empty
-		/>{/if}{#if e.target}<span class="cell-sub">{e.target}</span>{/if}{/snippet}
+		/>{/if}{#if targetName(e)}<span class="cell-sub">{targetName(e)}</span>{/if}{/snippet}
 
 {#snippet scope()}
 	{#if orgsState === 'ready' && orgs.length}

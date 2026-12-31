@@ -12,7 +12,7 @@
  *     // "Staff can connect without asking, Mon to Fri 08:00 to 18:00."
  */
 
-import { formatList, formatTime, knownZone as zoneKnown, readerTimeZone } from '#lib/i18n/format.ts';
+import { formatWords, formatTime, knownZone as zoneKnown, readerTimeZone } from '#lib/i18n/format.ts';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -163,7 +163,7 @@ export function daysText(days: readonly string[], t: T): string {
 		}
 		i = j + 1;
 	}
-	return formatList(parts);
+	return formatWords(parts);
 }
 
 /**
@@ -207,7 +207,7 @@ export function companionSentence(
 	}
 	const who = allowedOperators(orgOperators, access?.allowed_operators ?? []);
 	if (who && !who.length) return ask;
-	const whoText = who ? formatList(who) : null;
+	const whoText = who ? formatWords(who) : null;
 	if (when && whoText) return t('devices.unattended_line_when_who', { when, who: whoText });
 	if (when) return t('devices.unattended_line_when', { when });
 	if (whoText) return t('devices.unattended_line_who', { who: whoText });

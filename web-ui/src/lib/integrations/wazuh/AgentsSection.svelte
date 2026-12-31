@@ -9,7 +9,7 @@
 		type AgentCoverage,
 		type Connection
 	} from '#lib/api/wazuh.ts';
-	import { formatList, formatNumber } from '#lib/i18n/format.ts';
+	import { formatWords, formatNumber } from '#lib/i18n/format.ts';
 	import { i18n, t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
@@ -169,7 +169,7 @@
 		const expected = kept;
 		const change = fieldEdit;
 		if (disabled || !expected || !change || !fieldDirty) return;
-		const question = fieldConfirmation(change, t, formatList);
+		const question = fieldConfirmation(change, t, formatWords);
 		if (question && !(await confirm({ ...question, confirmLabel: t('actions.save') }))) return;
 		busy = true;
 		fieldsError = '';

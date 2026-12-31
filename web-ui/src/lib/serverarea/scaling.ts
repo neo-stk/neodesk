@@ -4,7 +4,7 @@
  * Tests: tests/unit/server/scaling.test.ts.
  */
 
-import { formatBitRate, formatList, formatNumber, formatPercent } from '#lib/i18n/format.ts';
+import { formatBitRate, formatWords, formatNumber, formatPercent } from '#lib/i18n/format.ts';
 import type { Capacity, Relay, Rule } from '#lib/api/scaling.ts';
 import { splitHostPort } from '#lib/settings/general.ts';
 
@@ -134,7 +134,7 @@ export function recommendations(
 	if ((tot.sessions / lim.sessions) * 100 > HIGH_PERCENT)
 		out.push({ key: 'scaling.rec_sessions_high', params: { pct } });
 	const hot = relays.filter((r) => (r.cpu_percent || 0) > HIGH_PERCENT).map((r) => r.name || r.id);
-	if (hot.length) out.push({ key: 'scaling.rec_cpu_high_named', params: { names: formatList(hot), pct } });
+	if (hot.length) out.push({ key: 'scaling.rec_cpu_high_named', params: { names: formatWords(hot), pct } });
 	return out;
 }
 

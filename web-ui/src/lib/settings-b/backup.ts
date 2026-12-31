@@ -5,7 +5,7 @@
  * renderBackupSide). No DOM.
  */
 
-import { formatList } from '#lib/i18n/format.ts';
+import { formatWords } from '#lib/i18n/format.ts';
 import type {
 	BackupPart,
 	BackupStats,
@@ -24,8 +24,8 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
  * file on Docker, where there is none (BUGS L557).
  */
 
-/** A list in the reader's format: "a, b and c" */
-const listText = (items: readonly string[]) => formatList(items);
+/** A list in the console language: "a, b and c" */
+const listText = (items: readonly string[]) => formatWords(items);
 
 /** A label of a part; a part this console has no words for keeps its id */
 function label(t: Translate, kind: 'part' | 'secret', id: string): string {
