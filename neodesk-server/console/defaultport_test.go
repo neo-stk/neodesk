@@ -4,12 +4,10 @@ import (
 	"context"
 	"errors"
 	"net"
-	"net/http"
 	"path/filepath"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
 // A port of the console that is taken stops the start with
@@ -25,19 +23,10 @@ func TestATakenPortGivesWayOnlyWithoutConsolePort(t *testing.T) {
 	port := held.Addr().(*net.TCPAddr).Port
 
 	for _, unset := range []bool{true, false} {
-		data := t.TempDir()
-		cfg := &config.Config{
-			Host: "127.0.0.1", Port: port, PortUnset: unset, NodeEnv: "development",
-			DataDir: data, UploadsDir: filepath.Join(data, "uploads"),
-			LangDir: filepath.Join("static", "files", "lang"), WebUIDir: filepath.Join(data, "no-build"),
-			DefaultLanguage: "en", EnvPath: filepath.Join(data, ".env"),
-			Getenv: testEnv,
-		}
-		s, err := New(context.Background(), Options{Config: cfg, Store: storetest.Migrated(t), API: http.NotFoundHandler()})
-		if err != nil {
-			t.Fatalf("New: %v", err)
-		}
-		err = s.Start(context.Background())
+		s := newWorld(t, setup{configure: func(c *config.Config) {
+			c.Port, c.PortUnset, c.EnvPath, c.Getenv = port, unset, filepath.Join(c.DataDir, ".env"), testEnv
+		}}).s
+		err := s.Start(context.Background())
 		s.Stop()
 		if err == nil {
 			t.Fatalf("PortUnset %v: the console started on a taken port", unset)

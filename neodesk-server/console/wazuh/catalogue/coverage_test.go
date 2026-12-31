@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -33,15 +32,6 @@ func nextFree(t *testing.T, b catalogue.Block) int {
 	return catalogue.NextFree(b, l)
 }
 
-func sorted[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
 // Every event type the code names, in a constant, a conversion or a text
 // used as one, has a row.
 func TestEveryEventTypeHasARow(t *testing.T) {
@@ -51,7 +41,7 @@ func TestEveryEventTypeHasARow(t *testing.T) {
 			t.Fatalf("integrations.Types has %s, which the scan missed", ty)
 		}
 	}
-	for _, ty := range sorted(types) {
+	for _, ty := range slices.Sorted(maps.Keys(types)) {
 		if _, ok := catalogue.Lookup(catalogue.Event, ty); !ok {
 			t.Errorf("event type %s (%s) has no row in eventRows (events.go); add one with offset %d",
 				ty, types[ty][0], nextFree(t, catalogue.EventBlock()))
@@ -86,7 +76,7 @@ func TestEveryAuditActionHasALabel(t *testing.T) {
 		t.Fatalf("found only %d language files", len(paths))
 	}
 	english := labelledActions(t)
-	keys := sorted(actions)
+	keys := slices.Sorted(maps.Keys(actions))
 	for _, path := range paths {
 		lang := filepath.Base(path)
 		labels := readAuditLabels(t, path)
@@ -97,7 +87,7 @@ func TestEveryAuditActionHasALabel(t *testing.T) {
 				t.Errorf("%s audit.action_%s is English", lang, key)
 			}
 		}
-		for _, key := range sorted(labels) {
+		for _, key := range slices.Sorted(maps.Keys(labels)) {
 			if !actions[key] {
 				t.Errorf("%s audit.action_%s has no catalogue row", lang, key)
 			}
@@ -144,14 +134,14 @@ func TestAuditWritesCanBeFollowed(t *testing.T) {
 // a label, which entries written by older versions still carry.
 func TestEveryAuditActionHasARow(t *testing.T) {
 	src := readSources(t)
-	for _, a := range sorted(src.actions) {
+	for _, a := range slices.Sorted(maps.Keys(src.actions)) {
 		if _, ok := catalogue.Lookup(catalogue.AuditAction, a); !ok {
 			t.Errorf("audit action %s (written in %s) has no row in auditRows (audit.go); add one with offset %d",
 				a, src.actions[a].where[0], nextFree(t, catalogue.AuditActionBlock()))
 		}
 	}
 	covered := auditLabelKeys()
-	for _, a := range sorted(labelledActions(t)) {
+	for _, a := range slices.Sorted(maps.Keys(labelledActions(t))) {
 		if !covered[a] {
 			t.Errorf("audit action %s (audit.action_%s in en.json) has no row in auditRows (audit.go); add one with offset %d,"+
 				" under the action as the code wrote it (with a dot where it had one)", a, a, nextFree(t, catalogue.AuditActionBlock()))

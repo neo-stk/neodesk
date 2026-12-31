@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -179,7 +180,7 @@ func (w *wazuhSecurity) handle(f *fake) func(http.ResponseWriter, *http.Request,
 		case key == "GET /security/policies":
 			var items []map[string]any
 			for n, p := range w.policies {
-				if ids := idList(q.Get("policy_ids")); len(ids) > 0 && !containsInt(ids, p.id) {
+				if ids := idList(q.Get("policy_ids")); len(ids) > 0 && !slices.Contains(ids, p.id) {
 					continue
 				}
 				items = append(items, map[string]any{"id": p.id, "name": n, "policy": p.body})
@@ -189,7 +190,7 @@ func (w *wazuhSecurity) handle(f *fake) func(http.ResponseWriter, *http.Request,
 			var items []map[string]any
 			ids := idList(q.Get("role_ids"))
 			for n, ro := range w.roles {
-				if len(ids) > 0 && !containsInt(ids, ro.id) {
+				if len(ids) > 0 && !slices.Contains(ids, ro.id) {
 					continue
 				}
 				items = append(items, map[string]any{"id": ro.id, "name": n, "policies": ro.policies})
@@ -203,7 +204,7 @@ func (w *wazuhSecurity) handle(f *fake) func(http.ResponseWriter, *http.Request,
 			var items []map[string]any
 			ids := idList(q.Get("user_ids"))
 			for n, u := range w.users {
-				if len(ids) > 0 && !containsInt(ids, u.id) {
+				if len(ids) > 0 && !slices.Contains(ids, u.id) {
 					continue
 				}
 				items = append(items, map[string]any{"id": u.id, "username": n, "roles": u.roles})
@@ -374,9 +375,7 @@ func mustSetUp(t *testing.T, s *Service, id string) *SetupResult {
 // every object. A second run repairs: it creates nothing, takes extra
 // policies and roles off its own role and user, and gives new passwords.
 func TestTheSetupMakesTheConnectionsOwnObjects(t *testing.T) {
-	_, sec, s := setupWorld(t)
-	f := newFake(t)
-	f.handle = sec.handle(f)
+	f, sec, s := setupWorld(t)
 	c := connectFor(t, s, f)
 	res := mustSetUp(t, s, c.ID)
 	after, _ := s.Connection(t.Context(), c.ID)
@@ -925,13 +924,4 @@ func TestTheSetupRefusesWhatWouldBreakWazuh(t *testing.T) {
 			t.Errorf("%+v: %v", tc.admin, err)
 		}
 	}
-}
-
-func containsInt(list []int, v int) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }

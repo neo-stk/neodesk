@@ -1,38 +1,19 @@
 package store_test
 
 import (
-	"bytes"
 	"log"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testlog"
 )
 
-// syncBuffer is a log destination the timer's goroutine and the test share.
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
-func captureSharedLog(t *testing.T) *syncBuffer {
+func captureSharedLog(t *testing.T) *testlog.Buffer {
 	t.Helper()
-	out := &syncBuffer{}
+	out := &testlog.Buffer{}
 	old, flags := log.Writer(), log.Flags()
 	log.SetOutput(out)
 	log.SetFlags(0)

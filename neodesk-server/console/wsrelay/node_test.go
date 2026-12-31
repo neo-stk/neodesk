@@ -745,8 +745,8 @@ func TestNodeScenarios(t *testing.T) {
 			for i, s := range sc.Steps {
 				st := s.Step
 				events, stepResult := s.Events, s.Result
-				if f, ok := fixFor(sc.Name, i); ok {
-					stepResult, events = f.apply(t, stepResult, events)
+				if f, ok := wstest.FixFor(fixes, sc.Name, i); ok {
+					stepResult, events = f.Apply(t, stepResult, events, eventKey(t))
 				}
 				var want []relayEvent
 				p.mu.Lock()
@@ -831,35 +831,24 @@ func TestNodeScenarios(t *testing.T) {
 	}
 }
 
-// fix is a step of the recording that a bug fix changed on purpose: what
-// the Go service does there since the fix, as the oracle would have noted
-// it. events, when set, replaces what the sockets, the servers and the API
-// saw; result, when set, replaces what the step's call returned.
-type fix struct {
-	bug, scenario string
-	step          int
-	events        string
-	result        string
-}
-
 // fixes are the steps the bug fixes changed, with what the replay sees
 // instead.
-var fixes = []fix{
+var fixes = []wstest.Fix{
 	// The check reads a frame as the signal server does: socket c's first
 	// frame holds punch_hole_request for TARGET01, then request_relay for
 	// OTHER01, which the server reads, so the bridge ends before the use is
 	// counted and nothing reaches the server
-	{bug: "RM20", scenario: "guest signal", step: 11, events: `[{"socket":"c","close":1005,"reason":""},{"socket":"c","end":true},{"tcp":"hbbs#3","closed":true}]`},
-	{bug: "RM20", scenario: "guest signal", step: 12, events: `[]`},
-	{bug: "RM20", scenario: "guest signal", step: 13, events: `[]`},
-	{bug: "RM20", scenario: "guest signal", step: 14, events: `[]`},
+	{Bug: "RM20", Scenario: "guest signal", Step: 11, Events: `[{"socket":"c","close":1005,"reason":""},{"socket":"c","end":true},{"tcp":"hbbs#3","closed":true}]`},
+	{Bug: "RM20", Scenario: "guest signal", Step: 12, Events: `[]`},
+	{Bug: "RM20", Scenario: "guest signal", Step: 13, Events: `[]`},
+	{Bug: "RM20", Scenario: "guest signal", Step: 14, Events: `[]`},
 	// request_relay for TARGET01, then punch_hole_request for OTHER01: the
 	// relay reads the second, which is no relay request for the link's
 	// device
-	{bug: "RM20", scenario: "guest relay", step: 19, events: `[{"socket":"g","close":1005,"reason":""},{"socket":"g","end":true},{"tcp":"hbbr#7","closed":true}]`},
+	{Bug: "RM20", Scenario: "guest relay", Step: 19, Events: `[{"socket":"g","close":1005,"reason":""},{"socket":"g","end":true},{"tcp":"hbbr#7","closed":true}]`},
 	// Socket d's relay request came in two messages: once it decodes, the
 	// relay gets all of it in one frame, not only the second part
-	{bug: "RM22", scenario: "guest relay", step: 12, events: `[
+	{Bug: "RM22", Scenario: "guest relay", Step: 12, Events: `[
 		{"api":"POST /guest/access-links/consume","body":"{\"token\":\"tok-valid\",\"peer_id\":\"TARGET01\"}","answer":{"status":200,"data":{"valid":true,"id":"g1","token_prefix":"tok-","peer_ids":["TARGET01"],"view_only":false,"label":"oracle","expires_at":"2023-11-14T22:23:20.000Z"}}},
 		{"tcp":"hbbr#4","data":"VJIBEgoIVEFSR0VUMDESBnV1aWQtMQ=="},
 		{"api":"POST /guest/access-links/events","body":"{\"event\":\"opened\",\"grant_id\":\"g1\",\"peer_id\":\"TARGET01\",\"session_id\":\"s4\",\"transport\":\"relay\",\"source_ip\":\"127.0.0.1\",\"duration_ms\":0,\"reason\":\"\"}","answer":{"status":200,"data":{"success":true}}}]`},
@@ -867,21 +856,21 @@ var fixes = []fix{
 	// frames, and so does the check: socket c's framed request goes on with
 	// what follows it, and socket e's, which has no header, waits for the
 	// rest of the frame its first bytes announce
-	{bug: "relay frames", scenario: "guest relay", step: 7, events: `[
+	{Bug: "relay frames", Scenario: "guest relay", Step: 7, Events: `[
 		{"api":"POST /guest/access-links/consume","body":"{\"token\":\"tok-valid\",\"peer_id\":\"TARGET01\"}","answer":{"status":200,"data":{"valid":true,"id":"g1","token_prefix":"tok-","peer_ids":["TARGET01"],"view_only":false,"label":"oracle","expires_at":"2023-11-14T22:23:20.000Z"}}},
 		{"tcp":"hbbr#3","data":"VJIBEgoIVEFSR0VUMDESBnV1aWQtMQ=="},
 		{"api":"POST /guest/access-links/events","body":"{\"event\":\"opened\",\"grant_id\":\"g1\",\"peer_id\":\"TARGET01\",\"session_id\":\"s3\",\"transport\":\"relay\",\"source_ip\":\"127.0.0.1\",\"duration_ms\":0,\"reason\":\"\"}","answer":{"status":200,"data":{"success":true}}}]`},
-	{bug: "relay frames", scenario: "guest relay", step: 8, events: `[{"tcp":"hbbr#3","data":{"length":1048476,"sha256":"36ebca408a987c4b746d856d0fe50d3dba158b5ab874d75a188cfeb6d3c9c8c3"}}]`},
-	{bug: "relay frames", scenario: "guest relay", step: 9, events: `[{"tcp":"hbbr#3","data":"/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w=="}]`},
-	{bug: "relay frames", scenario: "guest relay", step: 15, events: `[]`},
+	{Bug: "relay frames", Scenario: "guest relay", Step: 8, Events: `[{"tcp":"hbbr#3","data":{"length":1048476,"sha256":"36ebca408a987c4b746d856d0fe50d3dba158b5ab874d75a188cfeb6d3c9c8c3"}}]`},
+	{Bug: "relay frames", Scenario: "guest relay", Step: 9, Events: `[{"tcp":"hbbr#3","data":"/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w=="}]`},
+	{Bug: "relay frames", Scenario: "guest relay", Step: 15, Events: `[]`},
 	// The address is the one TRUST_PROXY gives (a proxy on loopback here):
 	// " 10.0.0.1 , 10.0.0.9" is 10.0.0.9, the address the trusted proxy
 	// saw, not the first entry, so the socket gets a budget of its own and
 	// the later connections to the signal server count one up
-	{bug: "RM24", scenario: "per-address limit", step: 7, events: `[{"socket":"list","head":` + head101 + `},{"tcp":"hbbs#5","accept":true}]`},
-	{bug: "RM24", scenario: "per-address limit", step: 9, events: `[{"socket":"again","head":` + head101 + `},{"tcp":"hbbs#6","accept":true}]`},
-	{bug: "RM24", scenario: "per-address limit", step: 11, events: `[{"socket":"socket1","head":` + head101 + `},{"tcp":"hbbs#7","accept":true}]`},
-	{bug: "RM24", scenario: "per-address limit", step: 12, events: `[{"socket":"socket2","head":` + head101 + `},{"tcp":"hbbs#8","accept":true}]`},
+	{Bug: "RM24", Scenario: "per-address limit", Step: 7, Events: `[{"socket":"list","head":` + head101 + `},{"tcp":"hbbs#5","accept":true}]`},
+	{Bug: "RM24", Scenario: "per-address limit", Step: 9, Events: `[{"socket":"again","head":` + head101 + `},{"tcp":"hbbs#6","accept":true}]`},
+	{Bug: "RM24", Scenario: "per-address limit", Step: 11, Events: `[{"socket":"socket1","head":` + head101 + `},{"tcp":"hbbs#7","accept":true}]`},
+	{Bug: "RM24", Scenario: "per-address limit", Step: 12, Events: `[{"socket":"socket2","head":` + head101 + `},{"tcp":"hbbs#8","accept":true}]`},
 }
 
 // head101 is the answer to a handshake of the oracle's client, as a JSON
@@ -898,50 +887,12 @@ func trustLoopback(t *testing.T) func(*http.Request) string {
 	return tp.ClientIP
 }
 
-// fixFor is the fix of a step, ok false for a step no fix changed.
-func fixFor(scenario string, step int) (fix, bool) {
-	for _, f := range fixes {
-		if f.scenario == scenario && f.step == step {
-			return f, true
-		}
-	}
-	return fix{}, false
-}
-
-// apply returns what the step looks like since the fix. A fix that
-// changes nothing is stale and fails the test.
-func (f fix) apply(t *testing.T, result json.RawMessage, events []json.RawMessage) (json.RawMessage, []json.RawMessage) {
-	t.Helper()
-	changed := false
-	if f.result != "" {
-		changed = compact(json.RawMessage(f.result)) != compact(result)
-		result = json.RawMessage(f.result)
-	}
-	if f.events != "" {
-		var fixed []json.RawMessage
-		if err := json.Unmarshal([]byte(f.events), &fixed); err != nil {
-			t.Fatalf("the %s fix of %q step %d: %v", f.bug, f.scenario, f.step, err)
-		}
-		if eventKeys(t, fixed) != eventKeys(t, events) {
-			changed = true
-		}
-		events = fixed
-	}
-	if !changed {
-		t.Errorf("the %s fix of %q step %d changes nothing", f.bug, f.scenario, f.step)
-	}
-	return result, events
-}
-
-// eventKeys is the events of a step per channel, for comparing.
-func eventKeys(t *testing.T, events []json.RawMessage) string {
-	t.Helper()
-	per := map[string][]string{}
-	for _, raw := range events {
+// eventKey is an event's channel and what it says, for comparing.
+func eventKey(t *testing.T) func(raw json.RawMessage) (channel, says string) {
+	return func(raw json.RawMessage) (string, string) {
 		e := parseEvent(t, raw)
-		per[e.channel()] = append(per[e.channel()], e.key())
+		return e.channel(), e.key()
 	}
-	return fmt.Sprint(per)
 }
 
 func stepText(st relayStep) string {

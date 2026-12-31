@@ -509,98 +509,39 @@ func (p *player) call(st step) string {
 	return ""
 }
 
-// fix is a step of the recording that a bug fix changed on purpose: what
-// the Go service does there since the fix, as the oracle would have noted
-// it. events, when set, replaces what the sockets saw; result, when set,
-// replaces what the step's call returned.
-type fix struct {
-	bug, scenario string
-	step          int
-	events        string
-	result        string
-}
-
 // fixes are the steps the bug fixes changed. The tests of each fix pin
 // what it does; here the steps say only what the replay sees instead.
-var fixes = []fix{
+var fixes = []wstest.Fix{
 	// A session without agent and viewer is gone: dev1's agent left
 	// earlier in the scenario
-	{bug: "RM8", scenario: "single-use token", step: 23, result: `["dev2","dev-3"]`},
-	{bug: "RM8", scenario: "streaming", step: 45, result: `null`},
-	{bug: "RM8", scenario: "streaming", step: 46, result: `[]`},
-	{bug: "RM8", scenario: "viewer first", step: 29, result: `null`},
-	{bug: "RM8", scenario: "viewer first", step: 30, result: `[]`},
+	{Bug: "RM8", Scenario: "single-use token", Step: 23, Result: `["dev2","dev-3"]`},
+	{Bug: "RM8", Scenario: "streaming", Step: 45, Result: `null`},
+	{Bug: "RM8", Scenario: "streaming", Step: 46, Result: `[]`},
+	{Bug: "RM8", Scenario: "viewer first", Step: 29, Result: `null`},
+	{Bug: "RM8", Scenario: "viewer first", Step: 30, Result: `[]`},
 	// Input reaches the agent only as one of its input kinds: these name
 	// "key", none ("unknown"), 7, an object, false, "\ud800", "after_stop"
 	// and "to_a2"
-	{bug: "RM5", scenario: "streaming", step: 21, events: `[]`},
-	{bug: "RM5", scenario: "streaming", step: 22, events: `[]`},
-	{bug: "RM5", scenario: "streaming", step: 23, events: `[]`},
-	{bug: "RM5", scenario: "streaming", step: 24, events: `[]`},
-	{bug: "RM5", scenario: "streaming", step: 25, events: `[]`},
-	{bug: "RM5", scenario: "streaming", step: 26, events: `[]`},
-	{bug: "RM5", scenario: "streaming", step: 27, events: `[]`},
-	{bug: "RM5", scenario: "streaming", step: 36, events: `[]`},
-	{bug: "RM5", scenario: "viewer first", step: 9, events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 21, Events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 22, Events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 23, Events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 24, Events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 25, Events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 26, Events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 27, Events: `[]`},
+	{Bug: "RM5", Scenario: "streaming", Step: 36, Events: `[]`},
+	{Bug: "RM5", Scenario: "viewer first", Step: 9, Events: `[]`},
 }
 
-// fixFor is the fix of a step, ok false for a step no fix changed.
-func fixFor(scenario string, step int) (fix, bool) {
-	for _, f := range fixes {
-		if f.scenario == scenario && f.step == step {
-			return f, true
-		}
-	}
-	return fix{}, false
-}
-
-// apply returns what the step looks like since the fix. A fix that
-// changes nothing is stale and fails the test.
-func (f fix) apply(t *testing.T, result json.RawMessage, events []json.RawMessage) (json.RawMessage, []json.RawMessage) {
-	t.Helper()
-	changed := false
-	if f.result != "" {
-		changed = canonical(f.result) != canonical(string(result))
-		result = json.RawMessage(f.result)
-	}
-	if f.events != "" {
-		var fixed []json.RawMessage
-		if err := json.Unmarshal([]byte(f.events), &fixed); err != nil {
-			t.Fatalf("the %s fix of %q step %d: %v", f.bug, f.scenario, f.step, err)
-		}
-		if eventKeys(t, fixed) != eventKeys(t, events) {
-			changed = true
-		}
-		events = fixed
-	}
-	if !changed {
-		t.Errorf("the %s fix of %q step %d changes nothing", f.bug, f.scenario, f.step)
-	}
-	return result, events
-}
-
-// eventKeys is the events of a step per socket, for comparing.
-func eventKeys(t *testing.T, events []json.RawMessage) string {
-	t.Helper()
-	per := map[string][]string{}
-	for _, raw := range events {
+// eventKey is an event's socket and what it says, for comparing.
+func eventKey(t *testing.T) func(raw json.RawMessage) (socket, says string) {
+	return func(raw json.RawMessage) (string, string) {
 		var e event
 		if err := json.Unmarshal(raw, &e); err != nil {
 			t.Fatal(err)
 		}
-		per[e.Socket] = append(per[e.Socket], e.key())
+		return e.Socket, e.key()
 	}
-	return fmt.Sprint(per)
-}
-
-// canonical writes a JSON text with sorted keys, for comparing results.
-func canonical(raw string) string {
-	var v any
-	if err := json.Unmarshal([]byte(raw), &v); err != nil {
-		return raw
-	}
-	b, _ := json.Marshal(v)
-	return string(b)
 }
 
 func loadRecording(t testing.TB) *remoteRecording {
@@ -680,10 +621,10 @@ func TestNodeScenarios(t *testing.T) {
 				}
 				got := p.take()
 				stepResult, events := s.Result, s.Events
-				if f, ok := fixFor(sc.Name, i); ok {
-					stepResult, events = f.apply(t, stepResult, events)
+				if f, ok := wstest.FixFor(fixes, sc.Name, i); ok {
+					stepResult, events = f.Apply(t, stepResult, events, eventKey(t))
 				}
-				if st.Call != "" && canonical(result) != canonical(withNewNames(t, string(stepResult))) {
+				if st.Call != "" && wstest.Canonical(result) != wstest.Canonical(withNewNames(t, string(stepResult))) {
 					t.Errorf("step %d %s: result\n node: %s\n   go: %s", i, st.Call, stepResult, result)
 				}
 				want := map[string][]string{}

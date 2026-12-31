@@ -9,11 +9,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // A workflow's "Send message" step started with a console API token runs
@@ -21,10 +19,7 @@ import (
 // is refused before the run starts (W95), though its account may. A
 // token given the permission messages the devices.
 func TestWorkflowMessageNeedsTheTokensOwnPermission(t *testing.T) {
-	sdb := storetest.Migrated(t)
-	gdb := storetest.GoServer(t, sdb)
-	apiSrv := api.New(config.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
-	w := newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler()})
+	w, gdb, apiSrv := apiWorld(t, storetest.Migrated(t), false)
 	apiSrv.SetFleetScope(w.s.FleetScope)
 	apiSrv.SetFleetPermission(w.s.FleetPermission)
 

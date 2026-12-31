@@ -13,13 +13,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/mailtest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -44,35 +44,15 @@ const impCookie = "nd.imp"
 // sidCookie is the session cookie of a console set up for HTTP.
 const sidCookie = "nd.sid"
 
-type outbox struct {
-	mu   sync.Mutex
-	sent []mail.Outgoing
-}
-
-func (o *outbox) Send(_ context.Context, _ mail.Settings, m mail.Outgoing) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.sent = append(o.sent, m)
-	return nil
-}
-
-func (o *outbox) Verify(context.Context, mail.Settings) error { return nil }
-
-func (o *outbox) all() []mail.Outgoing {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return append([]mail.Outgoing(nil), o.sent...)
-}
-
-// waitForMails waits until the outbox holds n mails, at most two seconds.
-func waitForMails(t *testing.T, box *outbox, n int) []mail.Outgoing {
+// waitForMails waits until the outbox holds n mails, at most 15 seconds.
+func waitForMails(t *testing.T, box *mailtest.Outbox, n int) []mail.Outgoing {
 	t.Helper()
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if got := box.all(); len(got) >= n {
+		if got := box.Sent(); len(got) >= n {
 			return got
 		}
 	}
-	got := box.all()
+	got := box.Sent()
 	t.Fatalf("%d mails, want %d", len(got), n)
 	return got
 }
@@ -88,7 +68,7 @@ type options struct {
 
 // newWorld is a console with the real language files, a made-up mail
 // server and a password for every test account.
-func newWorld(t *testing.T, o options) (*routetest.World, *outbox) {
+func newWorld(t *testing.T, o options) (*routetest.World, *mailtest.Outbox) {
 	t.Helper()
 	lang, err := filepath.Abs(filepath.Join("..", "..", "static", "files", "lang"))
 	if err != nil {
@@ -118,7 +98,7 @@ func newWorld(t *testing.T, o options) (*routetest.World, *outbox) {
 	opts.DB = o.db
 	opts.API = o.api
 	w := routetest.New(t, opts)
-	box := &outbox{}
+	box := &mailtest.Outbox{}
 	w.Server.Deps().Mail = mail.New(mail.Options{DB: w.DB, Transport: box, Getenv: func(name string) string { return env[name] }})
 	ctx := context.Background()
 	if _, err := w.DB.Exec(ctx, `INSERT INTO settings (key, value) VALUES ('smtp_config', '{"host":"smtp.example.test","port":25,"from":"desk@example.test"}')`); err != nil {

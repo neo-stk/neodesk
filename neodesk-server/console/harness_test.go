@@ -12,12 +12,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/api"
+	serverconfig "github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // setup says what kind of console a test wants.
@@ -151,6 +155,30 @@ func newWorld(t *testing.T, o setup) *world {
 	w.front = httptest.NewServer(s)
 	t.Cleanup(w.front.Close)
 	return w
+}
+
+// apiWorld is newWorld with the API server on the console's database. With
+// roles the console reads the roles from that server's store.
+func apiWorld(t *testing.T, sdb *store.DB, roles bool) (*world, db.Database, *api.Server) {
+	t.Helper()
+	gdb := storetest.GoServer(t, sdb)
+	apiSrv := api.New(serverconfig.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
+	return newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler(), options: func(o *Options) {
+		if roles {
+			o.Roles = gdb
+		}
+	}}), gdb, apiSrv
+}
+
+// testConfig is the least a console needs, for a test that builds one with
+// New.
+func testConfig(t *testing.T) *config.Config {
+	t.Helper()
+	return &config.Config{
+		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
+		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
+		Getenv: testEnv,
+	}
 }
 
 // answer is what the console answered.

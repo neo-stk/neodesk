@@ -4,20 +4,15 @@ import (
 	"context"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // The remote relay's block check reads the block through the API server
 // and fails when the block can't be read.
 func TestRelayReadsTheBlockThroughTheAPI(t *testing.T) {
 	sdb := storetest.Migrated(t)
-	gdb := storetest.GoServer(t, sdb)
-	apiSrv := api.New(config.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
-	w := newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler()})
+	w, gdb, _ := apiWorld(t, sdb, false)
 	for _, id := range []string{"BLOCKED1", "OPEN1"} {
 		if err := gdb.UpsertPeer(&db.Peer{ID: id, UUID: "u-" + id}); err != nil {
 			t.Fatal(err)

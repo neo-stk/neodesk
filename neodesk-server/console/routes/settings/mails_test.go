@@ -11,20 +11,12 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/mailtest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/mailcatalog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/openapi"
 )
-
-// outbox is a transport that keeps what it is handed.
-type outbox struct{ sent []mail.Outgoing }
-
-func (o *outbox) Send(_ context.Context, _ mail.Settings, m mail.Outgoing) error {
-	o.sent = append(o.sent, m)
-	return nil
-}
-func (o *outbox) Verify(context.Context, mail.Settings) error { return nil }
 
 // The sender and footer settings: saved, refused field by field, and in
 // the mails.
@@ -66,7 +58,7 @@ func TestMailPreviews(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := worldWith(t, db, map[string]string{"PANEL_PUBLIC_URL": "https://desk.example"})
 		admin := w.As("admin")
-		box := &outbox{}
+		box := &mailtest.Outbox{}
 		w.Server.Deps().Mail = mail.New(mail.Options{DB: w.DB, Transport: box, Getenv: func(n string) string {
 			return map[string]string{"PANEL_PUBLIC_URL": "https://desk.example"}[n]
 		}})
@@ -105,10 +97,11 @@ func TestMailPreviews(t *testing.T) {
 		if res := admin.Do("POST", "/api/settings/email/previews/alert/send", `{"lang":"en"}`, jsonType...); res.Status != http.StatusOK {
 			t.Fatalf("send: %d %s", res.Status, res.Body)
 		}
-		if len(box.sent) != 1 || box.sent[0].To[0] != "admin@example.test" || !strings.HasPrefix(box.sent[0].Subject, "mail.alert.subject") && box.sent[0].Subject == "" {
-			t.Errorf("sent %+v", box.sent)
+		sent := box.Sent()
+		if len(sent) != 1 || sent[0].To[0] != "admin@example.test" || !strings.HasPrefix(sent[0].Subject, "mail.alert.subject") && sent[0].Subject == "" {
+			t.Errorf("sent %+v", sent)
 		}
-		for _, h := range box.sent[0].Headers {
+		for _, h := range sent[0].Headers {
 			if h.Name == "List-Unsubscribe" {
 				t.Error("a sample can turn the admin's own alerts off")
 			}

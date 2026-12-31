@@ -9,11 +9,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // The console's response routes check the action's permission in the API
@@ -21,10 +19,7 @@ import (
 // neither blocks nor locks a device nor withdraws its action, and one
 // without device.isolate doesn't isolate, though its account may do all.
 func TestResponseRoutesNeedTheTokensOwnPermission(t *testing.T) {
-	sdb := storetest.Migrated(t)
-	gdb := storetest.GoServer(t, sdb)
-	apiSrv := api.New(config.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
-	w := newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler()})
+	w, gdb, _ := apiWorld(t, storetest.Migrated(t), false)
 
 	pk := make([]byte, 32)
 	_, _ = rand.Read(pk)

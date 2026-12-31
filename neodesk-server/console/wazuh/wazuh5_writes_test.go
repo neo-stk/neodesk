@@ -102,7 +102,7 @@ func TestPackRecoveryNeverWritesToWazuh5(t *testing.T) {
 	}
 	s.runs.Wait()
 	s.crashAt = ""
-	if record(t, s, c.ID).State != RunRunning || connOf(t, s, c.ID).PackSnapshot == "" {
+	if viewOf(t, s, c.ID).State != RunRunning || connOf(t, s, c.ID).PackSnapshot == "" {
 		t.Fatal("the run left nothing to put back")
 	}
 	m.mu.Lock()

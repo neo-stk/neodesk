@@ -25,16 +25,6 @@ func fieldFleet(t *testing.T, db *store.DB) (*fleet, *devicefields.Service) {
 	return fl, df
 }
 
-func choiceText(v any) string {
-	switch t := v.(type) {
-	case string:
-		return t
-	case []string:
-		return strings.Join(t, ",")
-	}
-	return ""
-}
-
 // A connection keeps two device fields on request and writes them after
 // each sync; people can't change, delete or write them while it keeps
 // them, and a field group by "Wazuh agent = Disconnected" finds the
@@ -116,7 +106,7 @@ func keptValuesText(t *testing.T, df *devicefields.Service, connID string) []str
 	for dev, byKey := range vals {
 		for _, f := range fields {
 			if v, ok := byKey[f.Key]; ok && v != nil {
-				text := choiceText(v)
+				text, _ := v.(string)
 				if yes, ok := v.(bool); ok {
 					text = strconv.FormatBool(yes)
 				}

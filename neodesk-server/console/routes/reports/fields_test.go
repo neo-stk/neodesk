@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/mailtest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/reportschedule"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -26,7 +27,7 @@ import (
 // price is restricted; acme_site is a field of Acme, so PC3 (of Globex)
 // never shows its value. The operator (id 5) is an admin of Acme, the
 // viewer (id 6) a member of Globex; neither has device.fields_restricted.
-func fieldsWorld(t *testing.T, db *store.DB, smtp bool) (*routetest.World, *outbox) {
+func fieldsWorld(t *testing.T, db *store.DB, smtp bool) (*routetest.World, *mailtest.Outbox) {
 	t.Helper()
 	api := routetest.NewAPI()
 	api.On("GET /api/peers", 200, `[{"id":"PC1"},{"id":"PC2"},{"id":"PC3"},{"id":"PC4"}]`)
@@ -282,7 +283,7 @@ func TestScheduledReportShowsWhatTheOwnerSees(t *testing.T) {
 			if ran := runDue(t, w, now, time.UTC); ran != 1 {
 				t.Fatalf("%d runs", ran)
 			}
-			mails := box.take()["extern@example.test"]
+			mails := box.Take()["extern@example.test"]
 			if len(mails) != 1 || len(mails[0].Attachments) != 1 {
 				t.Fatalf("mails: %v", mails)
 			}

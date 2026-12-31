@@ -2,12 +2,9 @@ package wsrelay
 
 import (
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
@@ -34,18 +31,9 @@ func TestAddressLimitCountsTheTrustedAddress(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			check := wstest.Goroutines(t)
 			defer check()
-			sig := newSink(t)
-			defer sig.close()
-			svc := New(Options{
-				SignalHost: "127.0.0.1", SignalPort: sig.port(), RelayHost: "127.0.0.1", RelayPort: sig.port(),
-				Interfaces: func() []InterfaceAddr { return nil },
-				GoAPI:      goapi.New(&guestAPI{}),
-			})
-			reg := ws.New(ws.Options{Session: wstest.OracleSession, Permission: oraclePermission, ClientIP: c.clientIP})
-			svc.Register(reg)
-			srv := httptest.NewServer(reg)
-			defer func() { reg.Close(); srv.Close() }()
-			addr := strings.TrimPrefix(srv.URL, "http://")
+			h := newHarnessWith(t, Options{}, ws.Options{Session: wstest.OracleSession, Permission: oraclePermission, ClientIP: c.clientIP})
+			defer h.close()
+			addr := h.addr
 			from := func(ip string) http.Header {
 				h := adminHeader()
 				h.Set("X-Forwarded-For", ip)
@@ -58,7 +46,7 @@ func TestAddressLimitCountsTheTrustedAddress(t *testing.T) {
 					t.Fatalf("socket %d: %v", i, err)
 				}
 				five = append(five, c)
-				waitFor(t, "the bridge counted", func() bool { return sig.count() == i+1 })
+				waitFor(t, "the bridge counted", func() bool { return h.sig.count() == i+1 })
 			}
 			other, _, err := wstest.Dial(addr, "/ws/rendezvous", from("10.0.0.2"))
 			if err != nil || other == nil {

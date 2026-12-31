@@ -92,11 +92,8 @@ func (f *fakeAgents) Agents(ctx context.Context, q AgentQuery) (*AgentPage, erro
 	if q.Group != "" {
 		var in []Agent
 		for _, a := range list {
-			for _, g := range a.Groups {
-				if g == q.Group {
-					in = append(in, a)
-					break
-				}
+			if slices.Contains(a.Groups, q.Group) {
+				in = append(in, a)
 			}
 		}
 		list = in

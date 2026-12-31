@@ -49,9 +49,6 @@ func viewOf(t *testing.T, s *Service, id string) *PackRun {
 func install(t *testing.T, s *Service, id string) *PackRun   { return runPack(t, s, id, OpInstall) }
 func uninstall(t *testing.T, s *Service, id string) *PackRun { return runPack(t, s, id, OpUninstall) }
 
-// record is the connection's last run as the status shows it.
-func record(t *testing.T, s *Service, id string) *PackRun { return viewOf(t, s, id) }
-
 func connOf(t *testing.T, s *Service, id string) *Connection {
 	t.Helper()
 	c, err := s.Connection(t.Context(), id)
@@ -592,7 +589,7 @@ func TestAFailedReloadPutsTheFilesBack(t *testing.T) {
 	}
 	// The job reloads the files of before
 	s.RecoverPackRuns(t.Context())
-	if after := record(t, s, c.ID); !after.Restored || !after.Recovered || connOf(t, s, c.ID).PackSnapshot != "" || !m.running("rules", pack.RulesFile, older(t)) {
+	if after := viewOf(t, s, c.ID); !after.Restored || !after.Recovered || connOf(t, s, c.ID).PackSnapshot != "" || !m.running("rules", pack.RulesFile, older(t)) {
 		t.Errorf("after the job:%s", dump(viewOf(t, s, c.ID)))
 	}
 	// Audited when it kept its snapshot, not again when the job ended it
@@ -667,12 +664,12 @@ func TestAnInterruptedRunIsRestoredByTheJob(t *testing.T) {
 			}
 			s.runs.Wait()
 			s.crashAt = ""
-			if rec := record(t, s, c.ID); rec.State != RunRunning || connOf(t, s, c.ID).PackSnapshot == "" {
+			if rec := viewOf(t, s, c.ID); rec.State != RunRunning || connOf(t, s, c.ID).PackSnapshot == "" {
 				t.Fatalf("after the stop:%s", dump(viewOf(t, s, c.ID)))
 			}
 			// The lease still holds: neither the job nor another run starts
 			s.RecoverPackRuns(t.Context())
-			if record(t, s, c.ID).State != RunRunning {
+			if viewOf(t, s, c.ID).State != RunRunning {
 				t.Fatal("the job ran while the lease held")
 			}
 			if _, err := s.StartPackInstall(t.Context(), c.ID, olga); !errors.Is(err, ErrPackBusy) {
@@ -684,7 +681,7 @@ func TestAnInterruptedRunIsRestoredByTheJob(t *testing.T) {
 			expireLease(t, s)
 			reloads, _ := m.counts()
 			s.RecoverPackRuns(t.Context())
-			rec := record(t, s, c.ID)
+			rec := viewOf(t, s, c.ID)
 			if rec.State != RunDone || rec.Result != PackFailed || !rec.Recovered || !rec.Restored || !rec.AuditWritten {
 				t.Fatalf("after the job:%s", dump(viewOf(t, s, c.ID)))
 			}
@@ -719,7 +716,7 @@ func TestAnInterruptedRestoreIsFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.runs.Wait()
-	if record(t, s, c.ID).State != RunRunning {
+	if viewOf(t, s, c.ID).State != RunRunning {
 		t.Fatal("the run ended")
 	}
 	expireLease(t, s)
@@ -735,7 +732,7 @@ func TestAnInterruptedRestoreIsFinished(t *testing.T) {
 	}
 	expireLease(t, s)
 	s.RecoverPackRuns(t.Context())
-	if rec := record(t, s, c.ID); !rec.Restored || !bytes.Equal(m.file("rules", pack.RulesFile), older(t)) || m.file("decoders", pack.DecodersFile) != nil {
+	if rec := viewOf(t, s, c.ID); !rec.Restored || !bytes.Equal(m.file("rules", pack.RulesFile), older(t)) || m.file("decoders", pack.DecodersFile) != nil {
 		t.Fatalf("after the job:%s", dump(viewOf(t, s, c.ID)))
 	}
 }
@@ -756,7 +753,7 @@ func TestAFailedTerminalWrite(t *testing.T) {
 		t.Fatal("no snapshot after two failed writes")
 	}
 	s.RecoverPackRuns(t.Context())
-	if rec := record(t, s, c.ID); rec.State != RunDone || !rec.Restored || connOf(t, s, c.ID).PackSnapshot != "" || m.file("rules", pack.RulesFile) != nil {
+	if rec := viewOf(t, s, c.ID); rec.State != RunDone || !rec.Restored || connOf(t, s, c.ID).PackSnapshot != "" || m.file("rules", pack.RulesFile) != nil {
 		t.Fatalf("after the job:%s", dump(viewOf(t, s, c.ID)))
 	}
 }
@@ -1120,9 +1117,7 @@ func TestTheSpotCheckCoversThePack(t *testing.T) {
 // A setup on a connection whose role a NeoDesk of before made, with
 // lists:delete on the pack's lists, takes that action away.
 func TestASetupTakesListDeletesAway(t *testing.T) {
-	_, sec, s := setupWorld(t)
-	f := newFake(t)
-	f.handle = sec.handle(f)
+	f, sec, s := setupWorld(t)
 	c := connectFor(t, s, f)
 	mustSetUp(t, s, c.ID)
 	actionsOf := func(p *secPolicy) []string {
@@ -1176,9 +1171,7 @@ func TestTheRoleFitsTheVersion(t *testing.T) {
 // A setup on a manager before 4.13 takes manager:restart off an existing
 // role; one on 4.13 or later adds it back.
 func TestASetupFitsTheRoleToTheVersion(t *testing.T) {
-	_, sec, s := setupWorld(t)
-	f := newFake(t)
-	f.handle = sec.handle(f)
+	f, sec, s := setupWorld(t)
 	c := connectFor(t, s, f)
 	restarts := func() bool {
 		sec.mu.Lock()
@@ -1342,7 +1335,7 @@ func TestRestoreLeavesAFileWithoutTheHeader(t *testing.T) {
 	m.set("decoders", pack.DecodersFile, foreign)
 	expireLease(t, s)
 	s.RecoverPackRuns(t.Context())
-	run := record(t, s, c.ID)
+	run := viewOf(t, s, c.ID)
 	if !bytes.Equal(m.file("decoders", pack.DecodersFile), foreign) {
 		t.Fatal("the job touched a file without the pack's header")
 	}
@@ -1406,13 +1399,13 @@ func TestAStaleRunSendsNothingAfterRecovery(t *testing.T) {
 	// The lease ran out, its margin didn't: the job leaves the run alone
 	pause(a.timing.lease + time.Second)
 	b.RecoverPackRuns(t.Context())
-	if record(t, b, c.ID).Recovered {
+	if viewOf(t, b, c.ID).Recovered {
 		t.Fatal("the job took the lease within its margin")
 	}
 	pause(a.timing.margin)
 	b.RecoverPackRuns(t.Context())
-	if !record(t, b, c.ID).Recovered || !bytes.Equal(m.file("rules", pack.RulesFile), older(t)) {
-		t.Fatalf("the job didn't put the files back:%s", dump(record(t, b, c.ID)))
+	if !viewOf(t, b, c.ID).Recovered || !bytes.Equal(m.file("rules", pack.RulesFile), older(t)) {
+		t.Fatalf("the job didn't put the files back:%s", dump(viewOf(t, b, c.ID)))
 	}
 	_, writes := m.counts()
 	close(release)
@@ -1532,7 +1525,7 @@ func TestAnOrphanedConnectionIsRecovered(t *testing.T) {
 		t.Fatalf("the prune deleted the connection: %v", err)
 	}
 	s.RecoverPackRuns(t.Context())
-	if run := record(t, s, c.ID); !run.Restored || connOf(t, s, c.ID).PackSnapshot != "" || !bytes.Equal(m.file("rules", pack.RulesFile), older(t)) {
+	if run := viewOf(t, s, c.ID); !run.Restored || connOf(t, s, c.ID).PackSnapshot != "" || !bytes.Equal(m.file("rules", pack.RulesFile), older(t)) {
 		t.Fatalf("after the job:%s", dump(run))
 	}
 	s.PruneOrganizations(t.Context())
@@ -1574,7 +1567,7 @@ func TestTheSnapshotGoesOnlyAfterAValidation(t *testing.T) {
 		m.mu.Unlock()
 		expireLease(t, s)
 		s.RecoverPackRuns(t.Context())
-		run := record(t, s, c.ID)
+		run := viewOf(t, s, c.ID)
 		if connOf(t, s, c.ID).PackSnapshot == "" || run.State != RunRunning || run.RestoreSince == 0 || len(run.ToRestore) == 0 {
 			t.Fatalf("%s:%s", a.name, dump(run))
 		}
@@ -1588,7 +1581,7 @@ func TestTheSnapshotGoesOnlyAfterAValidation(t *testing.T) {
 	m.mu.Unlock()
 	expireLease(t, s)
 	s.RecoverPackRuns(t.Context())
-	if run := record(t, s, c.ID); !run.Restored || connOf(t, s, c.ID).PackSnapshot != "" {
+	if run := viewOf(t, s, c.ID); !run.Restored || connOf(t, s, c.ID).PackSnapshot != "" {
 		t.Fatalf("after the manager answered:%s", dump(run))
 	}
 	// However often the job tried, it was one run
@@ -1649,7 +1642,7 @@ func TestAnOwedAuditEntryIsWrittenOnce(t *testing.T) {
 	}
 	s.runs.Wait()
 	s.crashAt = ""
-	run := record(t, s, c.ID)
+	run := viewOf(t, s, c.ID)
 	if run.Result != PackInstalled || run.AuditWritten || m.audit.count(runMark(run.ID)) != 0 {
 		t.Fatalf("after the stop:%s", dump(run))
 	}
@@ -1659,7 +1652,7 @@ func TestAnOwedAuditEntryIsWrittenOnce(t *testing.T) {
 	expireLease(t, s)
 	s.RecoverPackRuns(t.Context())
 	s.RecoverPackRuns(t.Context())
-	if n := m.audit.count(runMark(run.ID)); n != 1 || !record(t, s, c.ID).AuditWritten {
+	if n := m.audit.count(runMark(run.ID)); n != 1 || !viewOf(t, s, c.ID).AuditWritten {
 		t.Fatalf("%d entries after the job", n)
 	}
 	if !strings.Contains(m.audit.all(), "7/7 198.51.100.7 wazuh_pack_installed|") {
@@ -1671,7 +1664,7 @@ func TestAnOwedAuditEntryIsWrittenOnce(t *testing.T) {
 	}
 	expireLease(t, s)
 	s.RecoverPackRuns(t.Context())
-	if n := m.audit.count(runMark(run.ID)); n != 1 || !record(t, s, c.ID).AuditWritten {
+	if n := m.audit.count(runMark(run.ID)); n != 1 || !viewOf(t, s, c.ID).AuditWritten {
 		t.Errorf("%d entries after the second job", n)
 	}
 }

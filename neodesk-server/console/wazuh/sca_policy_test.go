@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -326,13 +327,7 @@ func TestThePolicyOfEachSystemAndProduct(t *testing.T) {
 	// Each kind of device has its own text, so its own name, but for an
 	// access policy that changes nothing (unattended access on)
 	seen := map[string]string{}
-	for _, variant := range slices.Sorted(func(yield func(string) bool) {
-		for v := range names {
-			if !yield(v) {
-				return
-			}
-		}
-	}) {
+	for _, variant := range slices.Sorted(maps.Keys(names)) {
 		name := names[variant]
 		if other, ok := seen[name]; ok && !(other == "windows-desktop" && variant == "windows-desktop-unattended-on") {
 			t.Errorf("%s and %s share %s", variant, other, name)

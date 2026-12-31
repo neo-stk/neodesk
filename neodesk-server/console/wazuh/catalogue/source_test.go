@@ -540,12 +540,7 @@ func (a *analysis) body(f fn, root ast.Node) {
 			if k := a.objKey(f.pkg, n.X); k != nil {
 				if w := a.writers[elem{k}]; w != nil {
 					if id, ok := n.Value.(*ast.Ident); ok {
-						if v, ok := f.pkg.info.Defs[id].(*types.Var); ok {
-							for i, fd := range w {
-								a.add(v.Origin(), i, fd)
-							}
-							a.copyUser(elem{k}, v.Origin(), 0)
-						} else if v, ok := f.pkg.info.Uses[id].(*types.Var); ok {
+						if v, ok := f.pkg.info.ObjectOf(id).(*types.Var); ok {
 							for i, fd := range w {
 								a.add(v.Origin(), i, fd)
 							}
@@ -1060,13 +1055,7 @@ func (a *analysis) entry(f fn, e ast.Expr, seen map[types.Object]bool) (resolved
 		}
 		var shape feed
 		out := a.local(f, v, seen, func(rhs ast.Expr) resolved {
-			for {
-				if u, ok := rhs.(*ast.UnaryExpr); ok && u.Op == token.AND {
-					rhs = u.X
-					continue
-				}
-				break
-			}
+			rhs = unaddr(rhs)
 			cl, ok := rhs.(*ast.CompositeLit)
 			if !ok {
 				return resolved{bad: true}
@@ -1299,9 +1288,6 @@ func (a *analysis) sql() {
 						vals := strings.Split(m[3], ",")
 						for i := range vals {
 							vals[i] = strings.TrimSpace(vals[i])
-						}
-						for i := range cols {
-							cols[i] = strings.ToLower(cols[i])
 						}
 						res := resolved{bad: true}
 						for ci, col := range cols {

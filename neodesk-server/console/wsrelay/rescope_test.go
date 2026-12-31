@@ -3,8 +3,6 @@ package wsrelay
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -67,26 +65,16 @@ func TestBridgeEndsWhenTheScopeLeavesItsDevice(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			check := wstest.Goroutines(t)
 			defer check()
-			sig := newSink(t)
-			defer sig.close()
 			sessions := &changingSessions{sessions: map[string]string{"s1": olga}}
 			scope := &changingScope{}
 			scope.set(c.unlimited, "TARGET01", "OTHER01")
 			opts := scopedOptions()
 			opts.CanAccess = scope.canAccess
-			opts.SignalHost, opts.SignalPort, opts.RelayHost, opts.RelayPort = "127.0.0.1", sig.port(), "127.0.0.1", sig.port()
-			opts.Interfaces = func() []InterfaceAddr { return nil }
-			opts.GoAPI = goapi.New(&guestAPI{})
 			opts.SessionCheck = 30 * time.Millisecond
-			svc := New(opts)
-			reg := ws.New(ws.Options{Session: sessions.session, Permission: sessions.permission})
-			svc.Register(reg)
-			srv := httptest.NewServer(reg)
-			defer func() { reg.Close(); srv.Close() }()
-			client, res, err := wstest.Dial(strings.TrimPrefix(srv.URL, "http://"), c.path, http.Header{"X-Test-Session": {"s1"}})
-			if err != nil || client == nil {
-				t.Fatalf("refused: %v %v", res, err)
-			}
+			h := newHarnessWith(t, opts, ws.Options{Session: sessions.session, Permission: sessions.permission})
+			defer h.close()
+			sig := h.sig
+			client := h.dial(c.path, http.Header{"X-Test-Session": {"s1"}})
 			waitFor(t, "the server's connection", func() bool { sig.mu.Lock(); defer sig.mu.Unlock(); return len(sig.conns) == 1 })
 			_ = client.Binary(c.message)
 			waitFor(t, "the message at the server", func() bool { return len(sig.received(1)) > 0 })
@@ -103,7 +91,7 @@ func TestBridgeEndsWhenTheScopeLeavesItsDevice(t *testing.T) {
 				client.Close(1000)
 				return
 			}
-			waitFor(t, "the place freed", func() bool { svc.mu.Lock(); defer svc.mu.Unlock(); return svc.perIP.Count("127.0.0.1") == 0 })
+			waitFor(t, "the place freed", func() bool { h.svc.mu.Lock(); defer h.svc.mu.Unlock(); return h.svc.perIP.Count("127.0.0.1") == 0 })
 			client.Drop()
 		})
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/mailtest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -521,7 +522,7 @@ func TestWithoutMailNothingIsSent(t *testing.T) {
 		t.Fatal(err)
 	}
 	english() // loads the bundle
-	transport, mailLog := &wire{}, &logLines{}
+	transport, mailLog := &mailtest.Outbox{}, &logLines{}
 	svc := mail.New(mail.Options{DB: db, Transport: transport, Getenv: func(string) string { return "" },
 		Texts: func() *i18n.Bundle { return bundle }, Logger: mailLog})
 	d := &kit.Deps{Store: db, Mail: svc, I18n: &i18n.Handlers{Bundle: bundle}}
@@ -533,8 +534,8 @@ func TestWithoutMailNothingIsSent(t *testing.T) {
 		o.NewDevices = func(context.Context, time.Time) ([]Item, error) { return devices, nil }
 	})
 	sweepUntil(s, c, start.Add(10*time.Minute))
-	if len(transport.sent) != 0 {
-		t.Fatalf("without mail settings %d mails went out", len(transport.sent))
+	if len(transport.Sent()) != 0 {
+		t.Fatalf("without mail settings %d mails went out", len(transport.Sent()))
 	}
 	if len(log.lines) != 0 || len(mailLog.lines) != 0 {
 		t.Errorf("without mail settings the service logged %q, the mail service %q", log.lines, mailLog.lines)
@@ -549,11 +550,11 @@ func TestWithoutMailNothingIsSent(t *testing.T) {
 	}
 	devices = append(devices, Item{Key: "b", Label: "KIOSK-2", Detail: "500000002"})
 	sweepUntil(s, c, start.Add(2*time.Hour))
-	if len(transport.sent) != 2 {
-		t.Fatalf("with mail settings %d mails went out, want 2", len(transport.sent))
+	if len(transport.Sent()) != 2 {
+		t.Fatalf("with mail settings %d mails went out, want 2", len(transport.Sent()))
 	}
 	byAddress := map[string]mail.Outgoing{}
-	for _, o := range transport.sent {
+	for _, o := range transport.Sent() {
 		byAddress[strings.Join(o.To, ",")] = o
 	}
 	root, ops := byAddress["root@example.com"], byAddress["ops@example.com"]
@@ -567,15 +568,6 @@ func TestWithoutMailNothingIsSent(t *testing.T) {
 		t.Errorf("logged %q", log.lines)
 	}
 }
-
-// wire is a mail transport that keeps what it is given.
-type wire struct{ sent []mail.Outgoing }
-
-func (w *wire) Send(_ context.Context, _ mail.Settings, m mail.Outgoing) error {
-	w.sent = append(w.sent, m)
-	return nil
-}
-func (w *wire) Verify(context.Context, mail.Settings) error { return nil }
 
 // TestNoFloodAfterRestart: a console that starts again (a new service on
 // the same database) sends the devices it finds again in the last hour no

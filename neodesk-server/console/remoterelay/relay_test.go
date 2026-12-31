@@ -291,13 +291,10 @@ func TestViewerOfAClosingAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = io.WriteString(conn, "GET /ws/remote-agent/dev1?token=tok-dev1-good HTTP/1.1\r\nHost: console.test\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
-	deadline := time.Now().Add(15 * time.Second)
-	for svc.SessionState("dev1") == nil || !svc.SessionState("dev1").AgentConnected {
-		if time.Now().After(deadline) {
-			t.Fatal("the agent did not connect")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitUntil(t, "the agent", func() bool {
+		state := svc.SessionState("dev1")
+		return state != nil && state.AgentConnected
+	})
 	clock.Advance(AgentIdleTTL)
 	viewer := dial(t, addr, "/ws/remote-viewer/dev1", operator)
 	viewer.Wait(500*time.Millisecond, func(f []wstest.Frame, _ bool) bool { return len(f) > 1 })

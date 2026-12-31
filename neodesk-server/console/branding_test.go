@@ -20,12 +20,8 @@ func TestBrandingAtStart(t *testing.T) {
 	if _, err := db.Exec(ctx, "INSERT INTO branding_config (key, value, updated_at) VALUES ('appName', 'Stored', '2026-01-02 03:04:05')"); err != nil {
 		t.Fatal(err)
 	}
-	cfg := &config.Config{
-		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
-		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		PalettesFile: filepath.Join("branding", "testdata", "console", "config", "theme-palettes.json"),
-		Getenv:       testEnv,
-	}
+	cfg := testConfig(t)
+	cfg.PalettesFile = filepath.Join("branding", "testdata", "console", "config", "theme-palettes.json")
 	s, err := New(ctx, Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
 	if err != nil {
 		t.Fatal(err)
