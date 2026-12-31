@@ -1559,6 +1559,17 @@ func (s *SQLiteDB) UpdatePeerStatus(id string, status string, ip string, source 
 
 // BatchUpdatePeerStatus sets status for many peers in one query (empty ip preserved).
 func (s *SQLiteDB) BatchUpdatePeerStatus(ids []string, status string, source string) error {
+	return s.batchPeerStatus(ids, status, source, "")
+}
+
+// MarkPeersOffline sets peers offline that were silent for that long.
+func (s *SQLiteDB) MarkPeersOffline(ids []string, silent time.Duration, source string) error {
+	return s.batchPeerStatus(ids, "OFFLINE", source,
+		`, last_online = max(COALESCE(datetime(last_online), ''), datetime('now', ?))`, fmt.Sprintf("-%d seconds", int(silent.Seconds())))
+}
+
+// batchPeerStatus sets the status and what set adds for many peers.
+func (s *SQLiteDB) batchPeerStatus(ids []string, status, source, set string, setArgs ...any) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -1590,14 +1601,13 @@ func (s *SQLiteDB) BatchUpdatePeerStatus(ids []string, status string, source str
 	}
 
 	placeholders := make([]string, len(ids))
-	args := make([]any, 0, len(ids)+1)
-	args = append(args, status)
+	args := append([]any{status}, setArgs...)
 	for i, id := range ids {
 		placeholders[i] = "?"
 		args = append(args, id)
 	}
 	query := fmt.Sprintf(
-		`UPDATE peers SET status = ?, last_online = datetime('now') WHERE soft_deleted = 0 AND id IN (%s)`,
+		`UPDATE peers SET status = ?`+set+` WHERE soft_deleted = 0 AND id IN (%s)`,
 		strings.Join(placeholders, ","),
 	)
 	_, err := s.db.Exec(query, args...)
