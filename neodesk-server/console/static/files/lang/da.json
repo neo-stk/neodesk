@@ -715,7 +715,7 @@
     "failed": "Mislykket",
     "known_since": "Kendt siden",
     "last_verified_on": "Sidst verificeret",
-    "legend_failed": "chip ændret eller kontrollen mislykkedes",
+    "legend_failed": "kontrollen mislykkedes, tilbagekaldt eller to computere",
     "legend_no_chip": "ingen sikkerhedschip",
     "legend_pending": "ikke bekræftet endnu",
     "legend_verified": "bekræftet",
@@ -745,7 +745,8 @@
     "unavailable_note": "Ingen enhed har rapporteret en sikkerhedschip endnu. En enhed vises her, når dens app beviser sin chip over for serveren.",
     "verified": "Bekræftet",
     "verify_failed": "Enheden kunne ikke markeres som bekræftet.",
-    "verify_success": "Enheden er markeret som bekræftet"
+    "verify_success": "Enheden er markeret som bekræftet",
+    "legend_attention": "chip ændret, mangler eller ikke kontrolleret for nylig"
   },
   "audit": {
     "action_2fa_disable": "2FA deaktiveret",

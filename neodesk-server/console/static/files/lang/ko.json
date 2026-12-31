@@ -709,7 +709,7 @@
     "failed": "실패",
     "known_since": "처음 확인된 시점",
     "last_verified_on": "마지막으로 확인됨",
-    "legend_failed": "칩 변경 또는 확인 실패",
+    "legend_failed": "확인 실패, 취소됨 또는 두 컴퓨터",
     "legend_no_chip": "보안 칩 없음",
     "legend_pending": "아직 확인 안 됨",
     "legend_verified": "확인됨",
@@ -739,7 +739,8 @@
     "unavailable_note": "아직 보안 칩을 보고한 장치가 없습니다. 장치의 앱이 서버에 칩을 증명하면 여기에 표시됩니다.",
     "verified": "확인됨",
     "verify_failed": "장치를 확인됨으로 표시할 수 없습니다.",
-    "verify_success": "장치를 확인됨으로 표시했습니다"
+    "verify_success": "장치를 확인됨으로 표시했습니다",
+    "legend_attention": "칩 변경, 칩 없음 또는 최근에 확인되지 않음"
   },
   "audit": {
     "action_2fa_disable": "2FA 비활성화됨",

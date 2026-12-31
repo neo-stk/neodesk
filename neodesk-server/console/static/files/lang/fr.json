@@ -709,7 +709,7 @@
     "failed": "En échec",
     "known_since": "Connu depuis",
     "last_verified_on": "Dernière vérification réussie le",
-    "legend_failed": "puce modifiée ou vérification échouée",
+    "legend_failed": "vérification échouée, révoqué ou deux ordinateurs",
     "legend_no_chip": "sans puce de sécurité",
     "legend_pending": "pas encore vérifiés",
     "legend_verified": "vérifiés",
@@ -739,7 +739,8 @@
     "unavailable_note": "Aucun appareil n'a encore signalé de puce de sécurité. Un appareil apparaît ici dès que son application prouve sa puce au serveur.",
     "verified": "Vérifié",
     "verify_failed": "Impossible de marquer l'appareil comme vérifié.",
-    "verify_success": "Appareil marqué comme vérifié"
+    "verify_success": "Appareil marqué comme vérifié",
+    "legend_attention": "puce modifiée, absente ou pas vérifiée récemment"
   },
   "audit": {
     "action_2fa_disable": "2FA désactivée",

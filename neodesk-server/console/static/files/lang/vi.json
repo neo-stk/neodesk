@@ -715,7 +715,7 @@
     "failed": "Thất bại",
     "known_since": "Được biết từ",
     "last_verified_on": "Xác minh lần cuối vào",
-    "legend_failed": "chip đã đổi hoặc kiểm tra thất bại",
+    "legend_failed": "kiểm tra thất bại, đã thu hồi hoặc hai máy tính",
     "legend_no_chip": "không có chip bảo mật",
     "legend_pending": "chưa xác minh",
     "legend_verified": "đã xác minh",
@@ -745,7 +745,8 @@
     "unavailable_note": "Chưa có thiết bị nào báo cáo chip bảo mật. Thiết bị sẽ hiện ở đây khi ứng dụng của nó chứng minh chip với máy chủ.",
     "verified": "Đã xác minh",
     "verify_failed": "Không thể đánh dấu thiết bị là đã xác minh.",
-    "verify_success": "Đã đánh dấu thiết bị là đã xác minh"
+    "verify_success": "Đã đánh dấu thiết bị là đã xác minh",
+    "legend_attention": "chip đã đổi, bị thiếu hoặc lâu chưa kiểm tra"
   },
   "audit": {
     "action_2fa_disable": "2FA bị vô hiệu hóa",

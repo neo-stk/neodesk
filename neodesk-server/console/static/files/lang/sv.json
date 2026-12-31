@@ -715,7 +715,7 @@
     "failed": "Misslyckades",
     "known_since": "Känd sedan",
     "last_verified_on": "Senast verifierad",
-    "legend_failed": "chippet har bytts eller kontrollen misslyckades",
+    "legend_failed": "kontrollen misslyckades, återkallad eller två datorer",
     "legend_no_chip": "inget säkerhetschipp",
     "legend_pending": "inte verifierade ännu",
     "legend_verified": "verifierade",
@@ -745,7 +745,8 @@
     "unavailable_note": "Ingen enhet har rapporterat något säkerhetschipp ännu. En enhet visas här när dess app styrker sitt chipp för servern.",
     "verified": "Verifierad",
     "verify_failed": "Det gick inte att markera enheten som verifierad.",
-    "verify_success": "Enheten har markerats som verifierad"
+    "verify_success": "Enheten har markerats som verifierad",
+    "legend_attention": "chippet har bytts, saknas eller inte kontrollerats nyligen"
   },
   "audit": {
     "action_2fa_disable": "2FA inaktiverad",

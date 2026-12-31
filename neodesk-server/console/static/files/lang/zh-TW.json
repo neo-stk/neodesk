@@ -709,7 +709,7 @@
     "failed": "失敗",
     "known_since": "首次記錄時間",
     "last_verified_on": "上次驗證通過時間",
-    "legend_failed": "晶片已變更或檢查失敗",
+    "legend_failed": "檢查失敗、已撤銷或有兩台電腦",
     "legend_no_chip": "沒有安全晶片",
     "legend_pending": "尚未驗證",
     "legend_verified": "已驗證",
@@ -739,7 +739,8 @@
     "unavailable_note": "尚無裝置回報安全晶片。當裝置的應用程式向伺服器證明其晶片後，該裝置就會顯示在這裡。",
     "verified": "已驗證",
     "verify_failed": "無法將裝置標記為已驗證。",
-    "verify_success": "已將裝置標記為已驗證"
+    "verify_success": "已將裝置標記為已驗證",
+    "legend_attention": "晶片已變更、缺少或近期未檢查"
   },
   "audit": {
     "action_2fa_disable": "已禁用 2FA",

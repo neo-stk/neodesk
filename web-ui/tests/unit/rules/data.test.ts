@@ -13,7 +13,7 @@ import {
 	canLift,
 	canRecheck,
 	canRevoke,
-	countGroups,
+	countParts,
 	sortRecords
 } from '../../../src/lib/rules/attestation.ts';
 import {
@@ -292,7 +292,8 @@ describe('device identity', () => {
 		expect(attStatus('chip_changed')).toMatchObject({ group: 'failed', tone: 'warning' });
 		expect(attStatus('two_computers')).toMatchObject({ group: 'failed', tone: 'danger' });
 		expect(attStatus('reported_no_chip')).toMatchObject({ group: 'failed', tone: 'warning' });
-		expect(attStatus('revoked')).toMatchObject({ group: 'failed', tone: 'neutral' });
+		expect(attStatus('revoked')).toMatchObject({ group: 'failed', tone: 'danger' });
+		expect(attStatus('failed')).toMatchObject({ group: 'failed', tone: 'danger' });
 		expect(attStatus('none')).toMatchObject({ group: 'none', tone: 'neutral' });
 		expect(attStatus('none', true)).toMatchObject({
 			tone: 'warning',
@@ -311,7 +312,22 @@ describe('device identity', () => {
 			rec('none', 'e')
 		];
 		expect(sortRecords(list).map((r) => r.device_id)).toEqual(['c', 'b', 'd', 'e', 'a']);
-		expect(countGroups(list)).toEqual({ verified: 1, pending: 2, failed: 1, none: 1 });
+	});
+
+	test('the bar counts red and amber rows by the colour of the row', () => {
+		const list = [
+			rec('two_computers'),
+			rec('failed'),
+			rec('revoked'),
+			rec('chip_changed'),
+			rec('reported_no_chip'),
+			rec('stale'),
+			{ ...rec('none', 'required'), chip_required: true },
+			rec('none'),
+			rec('pending'),
+			rec('verified')
+		];
+		expect(countParts(list)).toEqual({ danger: 3, warning: 4, pending: 1, none: 1, verified: 1 });
 	});
 
 	test('accept on a chip change or two computers (carrying the new chip hash); lift only a revoke', () => {

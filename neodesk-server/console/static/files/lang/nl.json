@@ -709,7 +709,7 @@
     "failed": "Mislukt",
     "known_since": "Bekend sinds",
     "last_verified_on": "Laatst geverifieerd op",
-    "legend_failed": "chip gewijzigd of controle mislukt",
+    "legend_failed": "controle mislukt, ingetrokken of twee computers",
     "legend_no_chip": "geen beveiligingschip",
     "legend_pending": "nog niet geverifieerd",
     "legend_verified": "geverifieerd",
@@ -739,7 +739,8 @@
     "unavailable_note": "Nog geen apparaat heeft een beveiligingschip gemeld. Een apparaat verschijnt hier zodra de app de chip aan de server bewijst.",
     "verified": "Geverifieerd",
     "verify_failed": "Het apparaat kon niet als geverifieerd worden gemarkeerd.",
-    "verify_success": "Apparaat gemarkeerd als geverifieerd"
+    "verify_success": "Apparaat gemarkeerd als geverifieerd",
+    "legend_attention": "chip gewijzigd, ontbreekt of niet recent gecontroleerd"
   },
   "audit": {
     "action_2fa_disable": "2FA uitgeschakeld",

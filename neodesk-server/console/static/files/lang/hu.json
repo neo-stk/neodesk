@@ -715,7 +715,7 @@
     "failed": "Sikertelen",
     "known_since": "Ismert ettől",
     "last_verified_on": "Utoljára ellenőrizve",
-    "legend_failed": "a chip megváltozott vagy az ellenőrzés sikertelen",
+    "legend_failed": "sikertelen ellenőrzés, visszavonva vagy két számítógép",
     "legend_no_chip": "nincs biztonsági chip",
     "legend_pending": "még nem ellenőrzött",
     "legend_verified": "ellenőrzött",
@@ -745,7 +745,8 @@
     "unavailable_note": "Még egyetlen eszköz sem jelentett biztonsági chipet. Egy eszköz akkor jelenik meg itt, amikor az alkalmazása igazolja a chipjét a szervernek.",
     "verified": "Ellenőrzött",
     "verify_failed": "Az eszközt nem sikerült ellenőrzöttként megjelölni.",
-    "verify_success": "Az eszköz ellenőrzöttként megjelölve"
+    "verify_success": "Az eszköz ellenőrzöttként megjelölve",
+    "legend_attention": "a chip megváltozott, hiányzik vagy régóta nem volt ellenőrizve"
   },
   "audit": {
     "action_2fa_disable": "2FA letiltva",

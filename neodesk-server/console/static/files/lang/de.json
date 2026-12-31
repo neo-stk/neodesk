@@ -709,7 +709,7 @@
     "failed": "Fehlgeschlagen",
     "known_since": "Bekannt seit",
     "last_verified_on": "Zuletzt verifiziert am",
-    "legend_failed": "Chip geändert oder Prüfung fehlgeschlagen",
+    "legend_failed": "Prüfung fehlgeschlagen, widerrufen oder zwei Computer",
     "legend_no_chip": "kein Sicherheitschip",
     "legend_pending": "noch nicht verifiziert",
     "legend_verified": "verifiziert",
@@ -739,7 +739,8 @@
     "unavailable_note": "Noch kein Gerät hat einen Sicherheitschip gemeldet. Ein Gerät erscheint hier, sobald seine App dem Server ihren Chip nachweist.",
     "verified": "Verifiziert",
     "verify_failed": "Das Gerät konnte nicht als verifiziert markiert werden.",
-    "verify_success": "Gerät als verifiziert markiert"
+    "verify_success": "Gerät als verifiziert markiert",
+    "legend_attention": "Chip geändert, fehlt oder länger nicht geprüft"
   },
   "audit": {
     "action_2fa_disable": "2FA deaktiviert",

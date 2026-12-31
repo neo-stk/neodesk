@@ -709,7 +709,7 @@
         "failed": "Failed",
         "known_since": "Known since",
         "last_verified_on": "Last verified on",
-        "legend_failed": "chip changed or the check failed",
+        "legend_failed": "check failed, revoked or two computers",
         "legend_no_chip": "no security chip",
         "legend_pending": "not verified yet",
         "legend_verified": "verified",
@@ -739,7 +739,8 @@
         "unavailable_note": "No device has reported a security chip yet. A device shows up here once its app proves its chip to the server.",
         "verified": "Verified",
         "verify_failed": "Could not mark the device as verified.",
-        "verify_success": "Device marked as verified"
+        "verify_success": "Device marked as verified",
+        "legend_attention": "chip changed, missing or not checked recently"
     },
     "audit": {
         "action_2fa_disable": "2FA Disabled",

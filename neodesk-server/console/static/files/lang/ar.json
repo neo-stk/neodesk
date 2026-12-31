@@ -737,7 +737,7 @@
     "failed": "فشل",
     "known_since": "معروف منذ",
     "last_verified_on": "آخر توثيق في",
-    "legend_failed": "تغيّرت الشريحة أو فشل الفحص",
+    "legend_failed": "فشل الفحص أو أُلغي أو حاسوبان",
     "legend_no_chip": "بلا شريحة أمان",
     "legend_pending": "لم تُوثَّق بعد",
     "legend_verified": "موثّقة",
@@ -767,7 +767,8 @@
     "unavailable_note": "لم يبلغ أي جهاز عن شريحة أمان بعد. يظهر الجهاز هنا بعد أن يثبت تطبيقه شريحته للخادم.",
     "verified": "موثّق",
     "verify_failed": "تعذّر وضع علامة موثّق على الجهاز.",
-    "verify_success": "تم وضع علامة موثّق على الجهاز"
+    "verify_success": "تم وضع علامة موثّق على الجهاز",
+    "legend_attention": "تغيّرت الشريحة أو غير موجودة أو لم تُفحص مؤخرًا"
   },
   "audit": {
     "action_2fa_disable": "2FA معطل",

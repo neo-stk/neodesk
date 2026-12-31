@@ -715,7 +715,7 @@
     "failed": "Başarısız",
     "known_since": "Bilinme tarihi",
     "last_verified_on": "Son doğrulanma tarihi",
-    "legend_failed": "çip değişti veya kontrol başarısız oldu",
+    "legend_failed": "kontrol başarısız, iptal edildi veya iki bilgisayar",
     "legend_no_chip": "güvenlik çipi yok",
     "legend_pending": "henüz doğrulanmadı",
     "legend_verified": "doğrulandı",
@@ -745,7 +745,8 @@
     "unavailable_note": "Henüz hiçbir cihaz güvenlik çipi bildirmedi. Bir cihaz, uygulaması çipini sunucuya kanıtladığında burada görünür.",
     "verified": "Doğrulandı",
     "verify_failed": "Cihaz doğrulandı olarak işaretlenemedi.",
-    "verify_success": "Cihaz doğrulandı olarak işaretlendi"
+    "verify_success": "Cihaz doğrulandı olarak işaretlendi",
+    "legend_attention": "çip değişti, eksik veya yakın zamanda kontrol edilmedi"
   },
   "audit": {
     "action_2fa_disable": "2FA Devre Dışı",

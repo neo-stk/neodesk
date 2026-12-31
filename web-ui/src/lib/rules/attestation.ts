@@ -1,7 +1,9 @@
 /**
  * Device identity without a DOM: each record's status group, tone and
  * label, the order of the list (problems first, then devices waiting, then
- * verified ones) and the counts for the share bar.
+ * verified ones) and the counts for the share bar. Red is for a device
+ * that may be an impostor or was cut off (two computers, a failed proof,
+ * revoked); what has an everyday cause, such as a new mainboard, is amber.
  */
 
 import type { AttestationRecord } from '#lib/api/attestation.ts';
@@ -29,8 +31,8 @@ export function attStatus(raw: string, chipRequired = false): AttStatus {
 	if (s === 'stale') return { group: 'failed', tone: 'warning', labelKey: 'attestation.status_stale' };
 	if (s === 'chip_changed')
 		return { group: 'failed', tone: 'warning', labelKey: 'attestation.status_chip_changed' };
-	if (s === 'mismatch') return { group: 'failed', tone: 'danger', labelKey: 'attestation.status_mismatch' };
-	if (s === 'revoked') return { group: 'failed', tone: 'neutral', labelKey: 'attestation.status_revoked' };
+	if (s === 'mismatch') return { group: 'failed', tone: 'warning', labelKey: 'attestation.status_mismatch' };
+	if (s === 'revoked') return { group: 'failed', tone: 'danger', labelKey: 'attestation.status_revoked' };
 	if (s === 'failed') return { group: 'failed', tone: 'danger', labelKey: 'attestation.failed' };
 	if ((s === 'none' || s === 'no_chip') && chipRequired)
 		return { group: 'none', tone: 'warning', labelKey: 'attestation.status_chip_required' };
@@ -70,9 +72,16 @@ export function sortRecords(list: readonly AttestationRecord[]): AttestationReco
 		.map((x) => x.r);
 }
 
-export function countGroups(list: readonly AttestationRecord[]): Record<AttGroup, number> {
-	const n = { verified: 0, pending: 0, failed: 0, none: 0 };
-	for (const r of list) n[attStatus(r.status).group]++;
+export type AttPart = 'danger' | 'warning' | 'pending' | 'none' | 'verified';
+
+/** The parts of the share bar: a red or amber row counts by its colour, the others by their group */
+export function countParts(list: readonly AttestationRecord[]): Record<AttPart, number> {
+	const n = { danger: 0, warning: 0, pending: 0, none: 0, verified: 0 };
+	for (const r of list) {
+		const { group, tone } = attStatus(r.status, r.chip_required);
+		if (tone === 'danger' || tone === 'warning') n[tone]++;
+		else if (group !== 'failed') n[group]++;
+	}
 	return n;
 }
 

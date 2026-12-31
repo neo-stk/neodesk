@@ -715,7 +715,7 @@
     "failed": "Gagal",
     "known_since": "Dikenal sejak",
     "last_verified_on": "Terakhir diverifikasi pada",
-    "legend_failed": "chip berubah atau pemeriksaan gagal",
+    "legend_failed": "pemeriksaan gagal, dicabut, atau dua komputer",
     "legend_no_chip": "tanpa chip keamanan",
     "legend_pending": "belum terverifikasi",
     "legend_verified": "terverifikasi",
@@ -745,7 +745,8 @@
     "unavailable_note": "Belum ada perangkat yang melaporkan chip keamanan. Perangkat tampil di sini setelah aplikasinya membuktikan chipnya kepada server.",
     "verified": "Terverifikasi",
     "verify_failed": "Perangkat tidak dapat ditandai terverifikasi.",
-    "verify_success": "Perangkat ditandai terverifikasi"
+    "verify_success": "Perangkat ditandai terverifikasi",
+    "legend_attention": "chip berubah, tidak ada, atau belum diperiksa baru-baru ini"
   },
   "audit": {
     "action_2fa_disable": "2FA Dinonaktifkan",

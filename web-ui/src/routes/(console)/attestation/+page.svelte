@@ -28,7 +28,7 @@
 		canLift,
 		canRecheck,
 		canRevoke,
-		countGroups,
+		countParts,
 		fingerprintOf,
 		sortRecords
 	} from '#lib/rules/attestation.ts';
@@ -77,12 +77,13 @@
 	});
 	$effect(() => onRefresh(() => void load()));
 
-	const groups = $derived(countGroups(records));
+	const counts = $derived(countParts(records));
 	const share = $derived([
-		{ value: groups.failed, label: t('attestation.legend_failed'), tone: 'danger' as const },
-		{ value: groups.pending, label: t('attestation.legend_pending'), tone: 'warning' as const },
-		{ value: groups.none, label: t('attestation.legend_no_chip'), tone: 'muted' as const },
-		{ value: groups.verified, label: t('attestation.legend_verified'), tone: 'ok' as const }
+		{ value: counts.danger, label: t('attestation.legend_failed'), tone: 'danger' as const },
+		{ value: counts.warning, label: t('attestation.legend_attention'), tone: 'warning' as const },
+		{ value: counts.pending, label: t('attestation.legend_pending'), tone: 'warning' as const },
+		{ value: counts.none, label: t('attestation.legend_no_chip'), tone: 'muted' as const },
+		{ value: counts.verified, label: t('attestation.legend_verified'), tone: 'ok' as const }
 	]);
 
 	let menuFor = $state<string | null>(null);

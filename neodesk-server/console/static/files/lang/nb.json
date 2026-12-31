@@ -715,7 +715,7 @@
     "failed": "Mislyktes",
     "known_since": "Kjent siden",
     "last_verified_on": "Sist verifisert",
-    "legend_failed": "brikke endret eller kontrollen mislyktes",
+    "legend_failed": "kontrollen mislyktes, tilbakekalt eller to datamaskiner",
     "legend_no_chip": "ingen sikkerhetsbrikke",
     "legend_pending": "ikke bekreftet ennå",
     "legend_verified": "bekreftet",
@@ -745,7 +745,8 @@
     "unavailable_note": "Ingen enhet har rapportert en sikkerhetsbrikke ennå. En enhet vises her når appen beviser brikken sin for serveren.",
     "verified": "Bekreftet",
     "verify_failed": "Kunne ikke merke enheten som bekreftet.",
-    "verify_success": "Enheten er merket som bekreftet"
+    "verify_success": "Enheten er merket som bekreftet",
+    "legend_attention": "brikke endret, mangler eller ikke kontrollert nylig"
   },
   "audit": {
     "action_2fa_disable": "2FA deaktivert",

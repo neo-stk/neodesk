@@ -709,7 +709,7 @@
     "failed": "Non riuscito",
     "known_since": "Noto dal",
     "last_verified_on": "Ultima verifica riuscita il",
-    "legend_failed": "chip cambiato o controllo non riuscito",
+    "legend_failed": "controllo non riuscito, revocato o due computer",
     "legend_no_chip": "senza chip di sicurezza",
     "legend_pending": "non ancora verificati",
     "legend_verified": "verificati",
@@ -739,7 +739,8 @@
     "unavailable_note": "Nessun dispositivo ha ancora segnalato un chip di sicurezza. Un dispositivo compare qui quando la sua app dimostra il proprio chip al server.",
     "verified": "Verificato",
     "verify_failed": "Impossibile segnare il dispositivo come verificato.",
-    "verify_success": "Dispositivo segnato come verificato"
+    "verify_success": "Dispositivo segnato come verificato",
+    "legend_attention": "chip cambiato, mancante o non controllato di recente"
   },
   "audit": {
     "action_2fa_disable": "2FA disabilitata",

@@ -21,12 +21,14 @@ import (
 // same question of a device without a desktop (/api/nd/shell/caller,
 // A282) and about the caller of a session it asks the person about
 // (/api/nd/session/caller), its recording rule and recording upload
-// (/api/nd/recording-rule, /api/record), and its resource control rules,
+// (/api/nd/recording-rule, /api/record), its resource control rules,
 // the report on them and the drives it logs (/api/nd/resource-policy,
-// /api/nd/resource-policy/report, /api/nd/resource-policy/events). The API's
-// listener hands exactly these requests to the console in this process,
-// before its own credential check, which knows no device tokens and
-// refused them with 401. The console checks them as on its own port: the
+// /api/nd/resource-policy/report, /api/nd/resource-policy/events), and the
+// proof of its security chip (/api/nd/attestation,
+// /api/nd/attestation-challenge). The API's listener hands exactly these
+// requests to the console in this process, before its own credential
+// check, which knows no device tokens and refused them with 401. The
+// console checks them as on its own port: the
 // device token, "Chat with computers", the socket and frame limits, the
 // rate limits and the origin rule. Nothing else of the console answers
 // here. The console's client API, on its own port and under /client-api,
@@ -91,6 +93,11 @@ const (
 	deviceResourcePolicy = "/api/nd/resource-policy"
 	deviceResourceReport = "/api/nd/resource-policy/report"
 	deviceResourceEvents = "/api/nd/resource-policy/events"
+	// deviceAttestation is where the apps report their security chip,
+	// deviceAttestChallenge where they fetch a challenge for it and send the
+	// chip's answer
+	deviceAttestation     = "/api/nd/attestation"
+	deviceAttestChallenge = "/api/nd/attestation-challenge"
 )
 
 // deviceTicketUploadTime is how long reading a computer's new ticket, reply
@@ -150,7 +157,7 @@ func deviceChatRequest(r *http.Request) (chat, socket bool) {
 	}
 	switch path {
 	case deviceChatFiles, deviceChatHelper, devicePolicy, deviceUnattended, deviceShellCaller, deviceSessionCaller, deviceRecordingRule, deviceRecordUpload,
-		deviceResourcePolicy, deviceResourceReport, deviceResourceEvents:
+		deviceResourcePolicy, deviceResourceReport, deviceResourceEvents, deviceAttestation, deviceAttestChallenge:
 		return true, false
 	}
 	if deviceTicketPath(path) {

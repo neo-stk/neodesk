@@ -716,7 +716,7 @@
     "failed": "Selhalo",
     "known_since": "Známé od",
     "last_verified_on": "Naposledy ověřeno",
-    "legend_failed": "čip změněn nebo kontrola selhala",
+    "legend_failed": "kontrola selhala, odvoláno nebo dva počítače",
     "legend_no_chip": "bez bezpečnostního čipu",
     "legend_pending": "zatím neověřeno",
     "legend_verified": "ověřeno",
@@ -746,7 +746,8 @@
     "unavailable_note": "Žádné zařízení zatím nenahlásilo bezpečnostní čip. Zařízení se zde zobrazí, jakmile jeho aplikace prokáže svůj čip serveru.",
     "verified": "Ověřeno",
     "verify_failed": "Zařízení se nepodařilo označit jako ověřené.",
-    "verify_success": "Zařízení označeno jako ověřené"
+    "verify_success": "Zařízení označeno jako ověřené",
+    "legend_attention": "čip změněn, chybí nebo dlouho nezkontrolován"
   },
   "audit": {
     "action_2fa_disable": "2FA zakázáno",

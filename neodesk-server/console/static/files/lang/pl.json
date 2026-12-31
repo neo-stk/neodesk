@@ -723,7 +723,7 @@
     "failed": "Nieudane",
     "known_since": "Znane od",
     "last_verified_on": "Ostatnio zweryfikowane",
-    "legend_failed": "układ zmieniony lub sprawdzenie nieudane",
+    "legend_failed": "sprawdzenie nieudane, odwołane lub dwa komputery",
     "legend_no_chip": "brak układu zabezpieczającego",
     "legend_pending": "jeszcze niezweryfikowane",
     "legend_verified": "zweryfikowane",
@@ -753,7 +753,8 @@
     "unavailable_note": "Żadne urządzenie nie zgłosiło jeszcze układu zabezpieczającego. Urządzenie pojawi się tutaj, gdy jego aplikacja potwierdzi swój układ przed serwerem.",
     "verified": "Zweryfikowane",
     "verify_failed": "Nie udało się oznaczyć urządzenia jako zweryfikowanego.",
-    "verify_success": "Urządzenie oznaczono jako zweryfikowane"
+    "verify_success": "Urządzenie oznaczono jako zweryfikowane",
+    "legend_attention": "układ zmieniony, brak układu lub dawno niesprawdzany"
   },
   "audit": {
     "action_2fa_disable": "Wyłączono 2FA",

@@ -84,13 +84,16 @@ var wanMethods = map[string][]string{
 	"/api/nd/register-status":            {"GET"},
 	"/api/device-password/answer":        {"POST"},
 	"/api/restart-notice":                {"POST"},
-	// The apps' device policy, recording rule and resource rules, with
-	// their device token; the server's API hands them to the console
+	// The apps' device policy, recording rule, resource rules and the proof
+	// of their security chip, with their device token; the server's API
+	// hands them to the console
 	"/api/nd/device-policy":          {"GET"},
 	"/api/nd/recording-rule":         {"GET"},
 	"/api/nd/resource-policy":        {"GET"},
 	"/api/nd/resource-policy/report": {"POST"},
 	"/api/nd/resource-policy/events": {"POST"},
+	"/api/nd/attestation":            {"POST"},
+	"/api/nd/attestation-challenge":  {"GET", "POST"},
 	// The recordings the apps make, in parts (wanRecordUpload)
 	"/api/record": {"POST"},
 }
@@ -216,7 +219,10 @@ var wanBodyLimits = map[string]int64{
 	"/api/nd/resource-policy/report": 4096,
 	// up to 50 drives with a label of up to 100 characters each
 	"/api/nd/resource-policy/events": 16384,
-	wanRecordUpload:                  wanRecordUploadLimit,
+	// the chip's key, the device's key, a nonce and a signature
+	"/api/nd/attestation":           4096,
+	"/api/nd/attestation-challenge": 4096,
+	wanRecordUpload:                 wanRecordUploadLimit,
 }
 
 const wanDefaultBodyLimit = 1024

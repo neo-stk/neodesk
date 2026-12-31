@@ -7,6 +7,7 @@ The server signs these answers to a computer with its server key (Ed25519), so w
 | `GET /api/nd/resource-policy` | `resource-policy` |
 | `GET /api/nd/device-policy` | `device-policy` |
 | `GET /api/nd/recording-rule` | `recording-rule` |
+| `GET /api/nd/attestation-challenge` | `attestation-challenge` |
 | `POST /api/nd/unattended/caller` | `unattended-caller` |
 | `POST /api/nd/session/caller` | `session-caller` |
 | `POST /api/nd/shell/caller` | `shell-caller` |
@@ -35,4 +36,4 @@ A request without a valid nonce gets its answer unsigned. A refused token is ans
 
 The app checks the signature over the bytes it received, with its own device ID, the nonce and the body it sent and the server key it is set to, before it reads the answer. A server that has shown a hybrid key ([hybrid-encryption.md](hybrid-encryption.md)) signs these answers, so the app takes no others from it.
 
-`neodesk-server/api/testdata/signed_answer.json` holds one signed answer of each kind; the client repository has the same file.
+`neodesk-server/api/testdata/signed_answer.json` holds one signed answer of each kind except `attestation-challenge`; the client repository has the same file.

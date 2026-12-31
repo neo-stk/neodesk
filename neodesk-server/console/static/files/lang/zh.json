@@ -709,7 +709,7 @@
     "failed": "失败",
     "known_since": "首次记录时间",
     "last_verified_on": "上次验证通过时间",
-    "legend_failed": "芯片已更改或检查失败",
+    "legend_failed": "检查失败、已撤销或有两台电脑",
     "legend_no_chip": "没有安全芯片",
     "legend_pending": "尚未验证",
     "legend_verified": "已验证",
@@ -739,7 +739,8 @@
     "unavailable_note": "尚无设备上报安全芯片。当设备的应用向服务器证明其芯片后，该设备就会显示在这里。",
     "verified": "已验证",
     "verify_failed": "无法将设备标记为已验证。",
-    "verify_success": "已将设备标记为已验证"
+    "verify_success": "已将设备标记为已验证",
+    "legend_attention": "芯片已更改、缺失或近期未检查"
   },
   "audit": {
     "action_2fa_disable": "已禁用 2FA",

@@ -715,7 +715,7 @@
     "failed": "Epäonnistui",
     "known_since": "Tunnettu alkaen",
     "last_verified_on": "Viimeksi vahvistettu",
-    "legend_failed": "siru vaihtunut tai tarkistus epäonnistui",
+    "legend_failed": "tarkistus epäonnistui, peruttu tai kaksi tietokonetta",
     "legend_no_chip": "ei turvasirua",
     "legend_pending": "ei vielä vahvistettu",
     "legend_verified": "vahvistettu",
@@ -745,7 +745,8 @@
     "unavailable_note": "Yksikään laite ei ole vielä ilmoittanut turvasirua. Laite näkyy tässä, kun sen sovellus todistaa sirunsa palvelimelle.",
     "verified": "Vahvistettu",
     "verify_failed": "Laitetta ei voitu merkitä vahvistetuksi.",
-    "verify_success": "Laite merkitty vahvistetuksi"
+    "verify_success": "Laite merkitty vahvistetuksi",
+    "legend_attention": "siru vaihtunut, puuttuu tai ei tarkistettu hiljattain"
   },
   "audit": {
     "action_2fa_disable": "2FA pois käytöstä",

@@ -709,7 +709,7 @@
     "failed": "失敗",
     "known_since": "初回確認日",
     "last_verified_on": "最後に確認できた日",
-    "legend_failed": "チップ変更または確認失敗",
+    "legend_failed": "確認失敗、取り消し済み、または 2 台のコンピューター",
     "legend_no_chip": "セキュリティチップなし",
     "legend_pending": "未確認",
     "legend_verified": "確認済み",
@@ -739,7 +739,8 @@
     "unavailable_note": "まだセキュリティチップを報告したデバイスはありません。デバイスのアプリがサーバーにチップを証明すると、ここに表示されます。",
     "verified": "確認済み",
     "verify_failed": "デバイスを確認済みにできませんでした。",
-    "verify_success": "デバイスを確認済みにしました"
+    "verify_success": "デバイスを確認済みにしました",
+    "legend_attention": "チップ変更、チップなし、または最近未確認"
   },
   "audit": {
     "action_2fa_disable": "2FA 無効",

@@ -722,7 +722,7 @@
     "failed": "Eșuat",
     "known_since": "Cunoscut din",
     "last_verified_on": "Ultima verificare reușită",
-    "legend_failed": "cip schimbat sau verificare eșuată",
+    "legend_failed": "verificare eșuată, revocat sau două computere",
     "legend_no_chip": "fără cip de securitate",
     "legend_pending": "încă neverificate",
     "legend_verified": "verificate",
@@ -752,7 +752,8 @@
     "unavailable_note": "Niciun dispozitiv nu a raportat încă un cip de securitate. Un dispozitiv apare aici după ce aplicația sa își dovedește cipul față de server.",
     "verified": "Verificat",
     "verify_failed": "Dispozitivul nu a putut fi marcat ca verificat.",
-    "verify_success": "Dispozitiv marcat ca verificat"
+    "verify_success": "Dispozitiv marcat ca verificat",
+    "legend_attention": "cip schimbat, lipsă sau neverificat recent"
   },
   "audit": {
     "action_2fa_disable": "2FA dezactivat",
