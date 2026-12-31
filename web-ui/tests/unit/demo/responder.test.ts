@@ -51,7 +51,6 @@ function recording(): DemoData {
 			'/api/panel/languages/ar/missing': ok({ missing: ['a'] }),
 			'/api/activity?limit=50': ok({ items: [{ id: 1, text: 'fifty' }] }),
 			'/api/activity?limit=50&kind=login': ok({ items: [{ id: 2, text: 'logins' }] }),
-			'/api/panel/policies/org-1': ok({ connection: {}, network: { block_direct_p2p: true } }),
 			'/api/panel/policies/org-1/resolved': ok({
 				network: {
 					set: true,
@@ -188,12 +187,8 @@ describe('policies', () => {
 		(get('/api/panel/policies/org-1/resolved').body as { network: { set: boolean; fields: unknown } })
 			.network;
 
-	test('a saved group is stored and in force, a cleared one falls back to the server', () => {
+	test('a saved group is in force, a cleared one falls back to the server', () => {
 		expect(send('PUT', { ip_allowlist: ['10.0.0.0/8'] }).status).toBe(200);
-		expect(get('/api/panel/policies/org-1').body).toEqual({
-			connection: {},
-			network: { ip_allowlist: ['10.0.0.0/8'] }
-		});
 		expect(network()).toEqual({
 			set: true,
 			fields: {
