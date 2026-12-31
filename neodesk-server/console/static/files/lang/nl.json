@@ -3836,7 +3836,7 @@
     "actions_for": "Meer acties voor {name}",
     "add_device": "Apparaat toevoegen",
     "advanced": "Geavanceerde opties",
-    "client_note": "NeoDesk past dit beleid nog niet toe op apparaten. Apparaten blokkeren of registreren hierdoor geen overdrachten.",
+    "client_note": "NeoDesk-apps vanaf versie {version} passen deze regels toe en melden onder Apparaten wat ze toepassen. Computers die met MeshAgent zijn toegevoegd passen ze niet toe.",
     "create_policy": "Beleid aanmaken",
     "delete_confirm_message": "Beleid {name} verwijderen? Apparaten passen het niet meer toe zodra ze de volgende keer het beleid ophalen. De eerdere gebeurtenissen blijven in de lijst.",
     "delete_failed": "Kan het beleid niet verwijderen.",

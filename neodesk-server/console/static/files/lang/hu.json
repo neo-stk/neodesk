@@ -3842,7 +3842,7 @@
     "actions_for": "További műveletek: {name}",
     "add_device": "Eszköz hozzáadása",
     "advanced": "Speciális beállítások",
-    "client_note": "A NeoDesk ezeket a szabályzatokat még nem alkalmazza az eszközökön. Az eszközök ezek alapján nem tiltanak le és nem naplóznak átvitelt.",
+    "client_note": "A(z) {version} verziótól a NeoDesk alkalmazások alkalmazzák ezeket a szabályokat, és az Eszközök alatt jelzik, mit alkalmaznak. A MeshAgenttel hozzáadott számítógépek nem alkalmazzák őket.",
     "create_policy": "Irányelv létrehozása",
     "delete_confirm_message": "Törli a(z) {name} irányelvet? Az eszközök a következő letöltéskor már nem alkalmazzák. A korábbi eseményei a listában maradnak.",
     "delete_failed": "Nem sikerült törölni az irányelvet.",

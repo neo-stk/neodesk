@@ -3836,7 +3836,7 @@
     "actions_for": "{name} 的更多動作",
     "add_device": "新增裝置",
     "advanced": "進階選項",
-    "client_note": "NeoDesk 目前還不會在裝置上套用這些原則。裝置不會因此封鎖或記錄任何傳輸。",
+    "client_note": "從版本 {version} 起，NeoDesk 應用程式會套用這些規則，並在裝置中回報套用情況。透過 MeshAgent 新增的電腦不會套用這些規則。",
     "create_policy": "建立策略",
     "delete_confirm_message": "要刪除策略 {name} 嗎？裝置下次取得策略時將不再套用。其過去的事件仍保留在清單中。",
     "delete_failed": "無法刪除策略。",

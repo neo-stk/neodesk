@@ -3842,7 +3842,7 @@
     "actions_for": "Thao tác khác cho {name}",
     "add_device": "Thêm thiết bị",
     "advanced": "Tùy chọn nâng cao",
-    "client_note": "NeoDesk chưa áp dụng các chính sách này trên thiết bị. Thiết bị không chặn hay ghi lại lần truyền nào vì chúng.",
+    "client_note": "Các ứng dụng NeoDesk từ phiên bản {version} trở lên áp dụng các quy tắc này và báo cáo những gì chúng áp dụng trong mục Thiết bị. Máy tính được thêm bằng MeshAgent không áp dụng chúng.",
     "create_policy": "Tạo chính sách",
     "delete_confirm_message": "Xóa chính sách {name}? Thiết bị sẽ ngừng áp dụng vào lần tiếp theo lấy chính sách. Các sự kiện trước đó vẫn ở trong danh sách.",
     "delete_failed": "Không xóa được chính sách.",

@@ -3842,7 +3842,7 @@
     "actions_for": "Fler åtgärder för {name}",
     "add_device": "Lägg till en enhet",
     "advanced": "Avancerade alternativ",
-    "client_note": "NeoDesk tillämpar inte de här policyerna på enheter ännu. Enheter blockerar eller loggar inga överföringar på grund av dem.",
+    "client_note": "NeoDesk-appar från version {version} tillämpar dessa regler och rapporterar under Enheter vad de tillämpar. Datorer som lagts till med MeshAgent tillämpar dem inte.",
     "create_policy": "Skapa policy",
     "delete_confirm_message": "Ta bort policyn {name}? Enheterna slutar tillämpa den nästa gång de hämtar policyer. Dess tidigare händelser finns kvar i listan.",
     "delete_failed": "Det gick inte att ta bort policyn.",

@@ -3861,7 +3861,7 @@
     "actions_for": "Mai multe acțiuni pentru {name}",
     "add_device": "Adăugați un dispozitiv",
     "advanced": "Opțiuni avansate",
-    "client_note": "NeoDesk nu aplică încă aceste politici pe dispozitive. Dispozitivele nu blochează și nu înregistrează niciun transfer din cauza lor.",
+    "client_note": "Aplicațiile NeoDesk de la versiunea {version} aplică aceste reguli și raportează la Dispozitive ce aplică. Computerele adăugate cu MeshAgent nu le aplică.",
     "create_policy": "Creați politică",
     "delete_confirm_message": "Ștergeți politica {name}? Dispozitivele nu o mai aplică data viitoare când preiau politicile. Evenimentele ei anterioare rămân în listă.",
     "delete_failed": "Politica nu a putut fi ștearsă.",

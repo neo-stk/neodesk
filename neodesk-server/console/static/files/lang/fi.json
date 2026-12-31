@@ -3842,7 +3842,7 @@
     "actions_for": "Lisää toimintoja: {name}",
     "add_device": "Lisää laite",
     "advanced": "Lisäasetukset",
-    "client_note": "NeoDesk ei vielä sovella näitä käytäntöjä laitteissa. Laitteet eivät estä tai kirjaa siirtoja niiden perusteella.",
+    "client_note": "NeoDesk-sovellukset versiosta {version} alkaen soveltavat näitä sääntöjä ja raportoivat Laitteet-kohdassa, mitä ne soveltavat. MeshAgentilla lisätyt tietokoneet eivät sovella niitä.",
     "create_policy": "Luo käytäntö",
     "delete_confirm_message": "Poistetaanko käytäntö {name}? Laitteet lakkaavat soveltamasta sitä, kun ne seuraavan kerran hakevat käytännöt. Sen aiemmat tapahtumat jäävät luetteloon.",
     "delete_failed": "Käytäntöä ei voitu poistaa.",

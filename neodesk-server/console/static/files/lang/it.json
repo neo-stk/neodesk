@@ -3836,7 +3836,7 @@
     "actions_for": "Altre azioni per {name}",
     "add_device": "Aggiungi un dispositivo",
     "advanced": "Opzioni avanzate",
-    "client_note": "NeoDesk non applica ancora questi criteri sui dispositivi. I dispositivi non bloccano né registrano alcun trasferimento in base a essi.",
+    "client_note": "Le app NeoDesk dalla versione {version} applicano queste regole e segnalano in Dispositivi ciò che applicano. I computer aggiunti con MeshAgent non le applicano.",
     "create_policy": "Crea criterio",
     "delete_confirm_message": "Eliminare il criterio {name}? I dispositivi smettono di applicarlo la prossima volta che scaricano i criteri. I suoi eventi passati restano nell'elenco.",
     "delete_failed": "Impossibile eliminare il criterio.",

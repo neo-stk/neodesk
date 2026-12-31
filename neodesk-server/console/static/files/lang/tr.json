@@ -3842,7 +3842,7 @@
     "actions_for": "{name} için diğer işlemler",
     "add_device": "Cihaz ekle",
     "advanced": "Gelişmiş seçenekler",
-    "client_note": "NeoDesk bu politikaları henüz cihazlarda uygulamıyor. Cihazlar bunlar nedeniyle hiçbir aktarımı engellemez veya kaydetmez.",
+    "client_note": "{version} sürümünden itibaren NeoDesk uygulamaları bu kuralları uygular ve neyi uyguladığını Cihazlar bölümünde bildirir. MeshAgent ile eklenen bilgisayarlar bunları uygulamaz.",
     "create_policy": "Politika oluştur",
     "delete_confirm_message": "{name} politikası silinsin mi? Cihazlar politikaları bir sonraki alışlarında onu uygulamayı bırakır. Geçmiş olayları listede kalır.",
     "delete_failed": "Politika silinemedi.",

@@ -3842,7 +3842,7 @@
     "actions_for": "Flere handlinger for {name}",
     "add_device": "Tilføj en enhed",
     "advanced": "Avancerede indstillinger",
-    "client_note": "NeoDesk anvender endnu ikke disse politikker på enheder. Enheder blokerer eller logger ingen overførsler på grund af dem.",
+    "client_note": "NeoDesk-apps fra version {version} anvender disse regler og rapporterer under Enheder, hvad de anvender. Computere tilføjet med MeshAgent anvender dem ikke.",
     "create_policy": "Opret politik",
     "delete_confirm_message": "Slet politikken {name}? Enhederne holder op med at anvende den, næste gang de henter politikker. Dens tidligere hændelser bliver i listen.",
     "delete_failed": "Politikken kunne ikke slettes.",

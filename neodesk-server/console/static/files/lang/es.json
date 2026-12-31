@@ -3836,7 +3836,7 @@
     "actions_for": "Más acciones para {name}",
     "add_device": "Añadir un dispositivo",
     "advanced": "Opciones avanzadas",
-    "client_note": "NeoDesk todavía no aplica estas políticas en los dispositivos. Los dispositivos no bloquean ni registran ninguna transferencia por ellas.",
+    "client_note": "Las aplicaciones de NeoDesk desde la versión {version} aplican estas reglas e informan en Dispositivos de lo que aplican. Los equipos añadidos con MeshAgent no las aplican.",
     "create_policy": "Crear política",
     "delete_confirm_message": "¿Eliminar la política {name}? Los dispositivos dejan de aplicarla la próxima vez que obtienen las políticas. Sus eventos anteriores permanecen en la lista.",
     "delete_failed": "No se pudo eliminar la política.",
