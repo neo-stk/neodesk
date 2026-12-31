@@ -11,7 +11,8 @@ import (
 )
 
 // The automatic import: the console imports the newest Companion release
-// by itself every AutoImportInterval, unless an admin paused it. Its state
+// by itself every AutoImportInterval, and sooner after a failed look
+// (NextLook), unless an admin paused it. Its state
 // is a JSON file next to the release folder, not in it: the folder's
 // existence says whether a release was ever imported (CacheExists).
 const (
@@ -26,6 +27,20 @@ const (
 	// memory, say) would end it again a minute after every start.
 	AutoImportRetry = time.Hour
 )
+
+// failedLookWaits are the waits after the first failed looks in a row: a
+// connection cut in the middle of a download is mostly there again soon.
+var failedLookWaits = []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour}
+
+// NextLook is how long the next look waits after failed looks in a row (0
+// after one that worked). After the last of failedLookWaits it is the usual
+// AutoImportInterval again, until a look works.
+func NextLook(failed int) time.Duration {
+	if failed < 1 || failed > len(failedLookWaits) {
+		return AutoImportInterval
+	}
+	return failedLookWaits[failed-1]
+}
 
 // AutoImportState is what the automatic import did last.
 type AutoImportState struct {

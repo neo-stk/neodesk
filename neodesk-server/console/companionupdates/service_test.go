@@ -299,11 +299,43 @@ func TestLookWhilePaused(t *testing.T) {
 	if _, err := s.Releases().SetPaused(true, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if tag := s.Look(context.Background()); tag != "" {
-		t.Errorf("imported %s while paused", tag)
+	if tag, err := s.Look(context.Background()); tag != "" || err != nil {
+		t.Errorf("imported %s while paused, %v", tag, err)
 	}
 	if state := s.Releases().AutoImport(); state.LastCheck != "" {
 		t.Errorf("looked while paused: %+v", state)
+	}
+}
+
+// After a failed look the automatic import tries again after 5, 15 and 60
+// minutes, then every six hours; a look that works starts that over.
+func TestAFailedLookIsRepeatedSooner(t *testing.T) {
+	s, _ := newService(t, nil)
+	s.Releases().SetImportSourceFunc(func(context.Context) (companionreleases.ImportSource, error) {
+		return companionreleases.ImportSource{}, io.ErrUnexpectedEOF
+	})
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	var waits []string
+	s.after = func(wait time.Duration) <-chan time.Time {
+		waits = append(waits, wait.String())
+		switch len(waits) {
+		case 6, 7:
+			// Paused, a look asks nobody and doesn't fail
+			if _, err := s.Releases().SetPaused(len(waits) == 6, "admin"); err != nil {
+				t.Error(err)
+			}
+		case 8:
+			stop()
+			return nil
+		}
+		now := make(chan time.Time, 1)
+		now <- time.Time{}
+		return now
+	}
+	s.Run(ctx)
+	if got, want := strings.Join(waits, " "), "1m0s 5m0s 15m0s 1h0m0s 6h0m0s 6h0m0s 6h0m0s 5m0s"; got != want {
+		t.Errorf("waits %s, want %s", got, want)
 	}
 }
 

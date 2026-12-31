@@ -109,6 +109,9 @@ type Service struct {
 	// stored is what this server last wrote to companion_seen
 	stored map[string]Seen
 	dirty  bool
+
+	// after is time.After (tests)
+	after func(time.Duration) <-chan time.Time
 }
 
 // Seen is what a Companion said in its last heartbeat.
@@ -126,7 +129,7 @@ func New(opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	s := &Service{opts: opts, seen: map[string]Seen{}, pending: map[string]Seen{}, stored: map[string]Seen{}}
+	s := &Service{opts: opts, after: time.After, seen: map[string]Seen{}, pending: map[string]Seen{}, stored: map[string]Seen{}}
 	if raw, err := os.ReadFile(s.seenPath()); err == nil {
 		_ = json.Unmarshal(raw, &s.seen)
 	}
@@ -470,20 +473,31 @@ func (s *Service) RunFlush(ctx context.Context) {
 }
 
 // Run is the automatic import: a look AutoImportFirst after the start,
-// then every AutoImportInterval, by the instance that holds the lease.
+// then every AutoImportInterval, or sooner after a failed one
+// (companionreleases.NextLook), by the instance that holds the lease.
 func (s *Service) Run(ctx context.Context) {
 	wait := s.firstLook()
+	failed := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
+		case <-s.after(wait):
 		}
 		wait = companionreleases.AutoImportInterval
 		if s.opts.Lease != nil && !s.opts.Lease() {
+			failed = 0
 			continue
 		}
-		s.Look(ctx)
+		if _, err := s.Look(ctx); err == nil {
+			failed = 0
+			continue
+		}
+		failed++
+		wait = companionreleases.NextLook(failed)
+		if s.opts.Log != nil && ctx.Err() == nil && wait < companionreleases.AutoImportInterval {
+			s.opts.Log.Info(fmt.Sprintf("The automatic import of NeoDesk Companion tries again in %.0f minutes", wait.Minutes()))
+		}
 	}
 }
 
@@ -501,21 +515,22 @@ func (s *Service) firstLook() time.Duration {
 }
 
 // Look runs one look of the automatic import and, after an import, the
-// rebuild of the embedded profiles. It returns the tag it imported. A
+// rebuild of the embedded profiles. It returns the tag it imported, or why
+// one of its imports failed. A
 // server with a release key of its own also imports the official release
 // generic Companions update to (companionreleases.ImportOfficial).
-func (s *Service) Look(ctx context.Context) string {
+func (s *Service) Look(ctx context.Context) (string, error) {
 	defer s.prune(ctx)
-	s.lookOfficial(ctx)
+	officialErr := s.lookOfficial(ctx)
 	imported, _, err := s.opts.Releases.ImportIfDue(ctx)
 	if err != nil {
 		if s.opts.Log != nil {
 			s.opts.Log.Warn("Companion release import failed:", err.Error())
 		}
-		return ""
+		return "", err
 	}
 	if imported == nil {
-		return ""
+		return "", officialErr
 	}
 	if s.opts.Log != nil {
 		s.opts.Log.Info("Imported NeoDesk Companion release " + imported.Tag)
@@ -524,7 +539,7 @@ func (s *Service) Look(ctx context.Context) string {
 		s.opts.Audit(ctx, "generic_agent_release_imported", "Imported NeoDesk Companion release "+imported.Tag+" automatically")
 	}
 	s.Rebuild(ctx, imported.Tag)
-	return imported.Tag
+	return imported.Tag, officialErr
 }
 
 // prune removes the releases no group is pinned to and that are neither among
@@ -578,7 +593,7 @@ func (s *Service) prune(ctx context.Context) {
 
 // lookOfficial imports the newest official release on a server with a
 // release key of its own.
-func (s *Service) lookOfficial(ctx context.Context) {
+func (s *Service) lookOfficial(ctx context.Context) error {
 	imported, err := s.opts.Releases.ImportOfficial(ctx, true)
 	switch {
 	case err != nil:
@@ -593,6 +608,7 @@ func (s *Service) lookOfficial(ctx context.Context) {
 			s.opts.Audit(ctx, "generic_agent_release_imported", "Imported official NeoDesk Companion release "+imported.Tag+" automatically, for the updates of generic Companions")
 		}
 	}
+	return err
 }
 
 // Rebuild queues the embedded profiles' builds at a release's tag (embedded
