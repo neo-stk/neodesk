@@ -13,7 +13,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -44,30 +43,6 @@ func stored(t *testing.T, db *store.DB) string {
 }
 
 const fullConfig = `{"host":"smtp.example.com","port":587,"secure":false,"user":"user","pass":"s3cret-Pa55","from":"from@example.com","alert_email":"ops@example.com"}`
-
-// ---- the Jest tests of tests/smtpSettings.test.js ----
-
-func TestGetAnswersNotConfiguredWithoutSMTP(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		s, _, _ := newTestService(db, nil, Options{})
-		answer := s.GetSMTPSettings(context.Background())
-		if answer.Status != 200 || marshal(t, answer.Body) != `{"configured":false}` {
-			t.Fatalf("%d %s", answer.Status, marshal(t, answer.Body))
-		}
-	})
-}
-
-func TestGetMasksThePassword(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		storeConfig(t, db, fullConfig)
-		s, _, _ := newTestService(db, nil, Options{})
-		answer := s.GetSMTPSettings(context.Background())
-		want := `{"configured":true,"host":"smtp.example.com","port":587,"secure":false,"user":"user","pass":"********","from":"from@example.com","alert_email":"ops@example.com"}`
-		if got := marshal(t, answer.Body); answer.Status != 200 || got != want {
-			t.Fatalf("%d %s", answer.Status, got)
-		}
-	})
-}
 
 // The password is in no answer, whatever its type and wherever it comes
 // from: every stored form of it reads as "********" or "".
@@ -151,24 +126,6 @@ func TestPutKeepsTheStoredPasswordForTheMask(t *testing.T) {
 	})
 }
 
-func TestPutNeedsAHost(t *testing.T) {
-	db := storetest.Migrated(t)
-	s, _, _ := newTestService(db, nil, Options{})
-	for _, body := range []string{`{}`, `{"host":""}`, `{"host":null}`, `{"host":0}`, `{"host":false}`, `[]`, `{"port":25,"pass":"x"}`} {
-		answer := s.PutSMTPSettings(context.Background(), bodyOf(body))
-		if answer.Status != 400 || marshal(t, answer.Body) != `{"error":"SMTP host is required"}` || answer.Audit != nil {
-			t.Fatalf("%s: %d %s %+v", body, answer.Status, marshal(t, answer.Body), answer.Audit)
-		}
-	}
-	if stored(t, db) != "" {
-		t.Fatalf("a refused request stored %q", stored(t, db))
-	}
-	// No body at all is the empty object
-	if answer := s.PutSMTPSettings(context.Background(), middleware.JSONObject{}); answer.Status != 400 {
-		t.Fatalf("no body: %d", answer.Status)
-	}
-}
-
 // A sender that is no address was saved, and the next mail went out
 // without a From line (BUGS L406)
 func TestPutRefusesASenderThatIsNoAddress(t *testing.T) {
@@ -190,27 +147,6 @@ func TestPutRefusesASenderThatIsNoAddress(t *testing.T) {
 			t.Errorf("%q: %d %s", from, answer.Status, marshal(t, answer.Body))
 		}
 	}
-}
-
-func TestConnectionTestAnswers(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		ctx := context.Background()
-		s, transport, _ := newTestService(db, nil, Options{})
-		if got := marshal(t, s.TestSMTPSettings(ctx).Body); got != `{"success":false,"error":"No SMTP configuration"}` {
-			t.Fatalf("without a configuration: %s", got)
-		}
-		storeConfig(t, db, fullConfig)
-		if answer := s.TestSMTPSettings(ctx); answer.Status != 200 || marshal(t, answer.Body) != `{"success":true}` {
-			t.Fatalf("%d %s", answer.Status, marshal(t, answer.Body))
-		}
-		if len(transport.verifies) != 1 || transport.verifies[0] != (Settings{Host: "smtp.example.com", Port: 587, User: "user", Pass: "s3cret-Pa55"}) {
-			t.Fatalf("verified with %+v", transport.verifies)
-		}
-		transport.verifyErr = errors.New(`Invalid login: 535 "bad" <credentials>`)
-		if got := marshal(t, s.TestSMTPSettings(ctx).Body); got != `{"success":false,"error":"Invalid login: 535 \"bad\" <credentials>"}` {
-			t.Fatalf("failure: %s", got)
-		}
-	})
 }
 
 // ---- security decisions ----

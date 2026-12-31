@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -133,19 +134,6 @@ func unhex(t testing.TB, s string) []byte {
 	return b
 }
 
-func contains(list []string, s string) bool {
-	for _, item := range list {
-		if item == s {
-			return true
-		}
-	}
-	return false
-}
-
-func sameStrings(a, b []string) bool {
-	return len(a) == len(b) && (len(a) == 0 || reflect.DeepEqual(a, b))
-}
-
 func TestEhloVectors(t *testing.T) {
 	vectors := loadVectors(t).Ehlo
 	if len(vectors) < 1000 {
@@ -186,17 +174,17 @@ func TestEhloVectors(t *testing.T) {
 				mechanisms = append(mechanisms, mechanism)
 			}
 		}
-		if info.allowsAuth != v.AllowsAuth || !sameStrings(info.mechanisms, mechanisms) {
+		if info.allowsAuth != v.AllowsAuth || !slices.Equal(info.mechanisms, mechanisms) {
 			t.Errorf("#%d reply %q: auth %v %q, want %v %q", i, v.Reply, info.allowsAuth, info.mechanisms, v.AllowsAuth, mechanisms)
 		}
-		if info.smtpUTF8 != contains(v.Extensions, "SMTPUTF8") || info.eightBitMIME != contains(v.Extensions, "8BITMIME") ||
-			info.pipelining != contains(v.Extensions, "PIPELINING") || info.size != contains(v.Extensions, "SIZE") {
+		if info.smtpUTF8 != slices.Contains(v.Extensions, "SMTPUTF8") || info.eightBitMIME != slices.Contains(v.Extensions, "8BITMIME") ||
+			info.pipelining != slices.Contains(v.Extensions, "PIPELINING") || info.size != slices.Contains(v.Extensions, "SIZE") {
 			t.Errorf("#%d reply %q: extensions %+v, want %q", i, v.Reply, info, v.Extensions)
 		}
 		if jsNumber(info.maxSize) != v.MaxAllowedSize {
 			t.Errorf("#%d reply %q: size limit %s, want %s", i, v.Reply, jsNumber(info.maxSize), v.MaxAllowedSize)
 		}
-		if !sameStrings(info.lines, v.EhloLines) {
+		if !slices.Equal(info.lines, v.EhloLines) {
 			t.Errorf("#%d reply %q: lines %q, want %q", i, v.Reply, info.lines, v.EhloLines)
 		}
 	}
@@ -422,8 +410,8 @@ func TestEnvelopeVectors(t *testing.T) {
 			continue
 		}
 		ehlo := ehloInfo{
-			smtpUTF8: contains(v.Extensions, "SMTPUTF8"), eightBitMIME: contains(v.Extensions, "8BITMIME"),
-			pipelining: contains(v.Extensions, "PIPELINING"), size: contains(v.Extensions, "SIZE"),
+			smtpUTF8: slices.Contains(v.Extensions, "SMTPUTF8"), eightBitMIME: slices.Contains(v.Extensions, "8BITMIME"),
+			pipelining: slices.Contains(v.Extensions, "PIPELINING"), size: slices.Contains(v.Extensions, "SIZE"),
 		}
 		command, _ := mailCommand(state, &env, &ehlo)
 		want := []string{command}
@@ -436,7 +424,7 @@ func TestEnvelopeVectors(t *testing.T) {
 		if !reflect.DeepEqual(want, v.Sent) {
 			t.Errorf("#%d envelope %+v with %q: commands %q, want %q", i, v.Envelope, v.Extensions, want, v.Sent)
 		}
-		if state.from != v.From || !sameStrings(state.to, v.To) {
+		if state.from != v.From || !slices.Equal(state.to, v.To) {
 			t.Errorf("#%d envelope %+v: addresses %q %q, want %q %q", i, v.Envelope, state.from, state.to, v.From, v.To)
 		}
 		kinds["ok"]++
@@ -549,7 +537,7 @@ func TestCertificateNames(t *testing.T) {
 	}
 	for _, v := range vectors {
 		names := namesOf(loadCertificate(t, v.Name))
-		if !sameStrings(names.commonNames, v.CN) {
+		if !slices.Equal(names.commonNames, v.CN) {
 			t.Errorf("%s: common names %q, want %q", v.Name, names.commonNames, v.CN)
 		}
 		if names.hasAlt != (v.AltNames != nil) {

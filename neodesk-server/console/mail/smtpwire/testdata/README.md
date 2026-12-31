@@ -16,10 +16,9 @@ No mail left a recording. Every session went to a scripted server on
 127.0.0.1. The Go tests have the same server (`sink_test.go`) and play the
 same scripts.
 
-The certificates in `certs` were made once by `gencerts`, and the
-recordings were made with them. Don't make them again; `gencerts` may only
-add new ones. The client trusted `certs/trusted.pem` through
-`NODE_EXTRA_CA_CERTS`, because the transport was created exactly as
+The certificates in `certs` were made once, and the recordings were made
+with them. Don't make them again. The client trusted `certs/trusted.pem`
+through `NODE_EXTRA_CA_CERTS`, because the transport was created exactly as
 `services/emailService.js` created it and so had no option for extra root
 certificates.
 
