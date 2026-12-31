@@ -191,22 +191,3 @@ func IsJSON(r *http.Request) bool {
 	mt, ok := requestMediaType(r)
 	return ok && mt.full == "application/json"
 }
-
-// latin1 turns header bytes into text, one letter per byte.
-func latin1(s string) string {
-	ascii := true
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
-			ascii = false
-			break
-		}
-	}
-	if ascii {
-		return s
-	}
-	runes := make([]rune, len(s))
-	for i := 0; i < len(s); i++ {
-		runes[i] = rune(s[i])
-	}
-	return string(runes)
-}

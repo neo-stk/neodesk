@@ -126,9 +126,6 @@ func TestUTF16Helpers(t *testing.T) {
 	if got := stringify(lone, ""); got != `"\ud83dx"` {
 		t.Errorf("stringify of a lone surrogate = %s", got)
 	}
-	if got := sliceUnits(s, 2); got != fromUnits([]uint16{'a', 0xD83D}) {
-		t.Errorf("sliceUnits cuts inside the pair as JavaScript does, got %q", got)
-	}
 }
 
 func TestJSStringAndTruthy(t *testing.T) {

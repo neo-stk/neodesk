@@ -191,7 +191,7 @@ func T(r *http.Request, key string, vars i18n.Vars) string {
 	if lang == "" {
 		lang = bundle.DefaultLang
 	}
-	return bundle.T(lang, key, vars)
+	return bundle.Translate(lang, key, vars)
 }
 
 // Vars builds the placeholder values for T from name, value pairs:

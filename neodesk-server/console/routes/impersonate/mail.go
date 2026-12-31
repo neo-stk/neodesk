@@ -80,7 +80,7 @@ func buildNotice(bundle *i18n.Bundle, lang string, f noticeFacts) brandmail.Mail
 		for k, v := range vars {
 			pairs = append(pairs, k, v)
 		}
-		return bundle.T(lang, key, i18n.V(pairs...))
+		return bundle.Translate(lang, key, i18n.V(pairs...))
 	}
 	host := brandmail.HostOf(f.Base)
 	vars := map[string]any{"admin": f.Admin, "username": f.Username, "reason": f.Reason, "host": host}

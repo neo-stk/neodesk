@@ -173,8 +173,8 @@ func TestNotFoundSpeaksTheRequestLanguage(t *testing.T) {
 	kit.SetAccess(req, &access.Context{UserID: 7, HasUser: true, Role: "global_admin"})
 	rec := httptest.NewRecorder()
 	w.router.Serve(rec, req)
-	want(t, "German", rec, 404, `{"success":false,"error":"`+w.bundle.T("de", "keys.api_not_found", nil)+`"}`)
-	if w.bundle.T("de", "keys.api_not_found", nil) == "API key not found" {
+	want(t, "German", rec, 404, `{"success":false,"error":"`+w.bundle.Translate("de", "keys.api_not_found", nil)+`"}`)
+	if w.bundle.Translate("de", "keys.api_not_found", nil) == "API key not found" {
 		t.Error("the German text is the English one: the test proves nothing")
 	}
 }

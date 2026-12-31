@@ -132,7 +132,7 @@ func Translator(d *kit.Deps, language string) func(key string, vars map[string]a
 		for k, v := range vars {
 			pairs = append(pairs, k, v)
 		}
-		return d.I18n.Bundle.T(language, key, i18n.V(pairs...))
+		return d.I18n.Bundle.Translate(language, key, i18n.V(pairs...))
 	}
 }
 

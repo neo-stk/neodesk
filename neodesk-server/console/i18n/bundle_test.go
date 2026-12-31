@@ -15,10 +15,7 @@ import (
 
 func listJSON(t *testing.T, b *Bundle) string {
 	t.Helper()
-	l, err := b.AvailableList()
-	if err != nil {
-		t.Fatalf("AvailableList: %v", err)
-	}
+	l := b.AvailableList()
 	items := make([]any, len(l))
 	for i, e := range l {
 		items[i] = e
@@ -122,7 +119,7 @@ func TestTranslate(t *testing.T) {
 		{"a value can hold the next placeholder", "en", "common.hello", V("name", "{count}", "count", 7), "Hello 7, you have 7 items 7"},
 		{"but not an earlier one", "en", "common.hello", V("count", 7, "name", "{count}"), "Hello {count}, you have 7 items {count}"},
 		{"numbers print as JavaScript prints them", "en", "common.hello", V("name", nil, "count", 1e21), "Hello null, you have 1e+21 items null"},
-		{"undefined", "en", "common.hello", V("name", Undefined, "count", 0.5), "Hello undefined, you have 0.5 items undefined"},
+		{"undefined", "en", "common.hello", V("name", undefined, "count", 0.5), "Hello undefined, you have 0.5 items undefined"},
 		{"odd names", "en", "common.nested.deep.leaf", V("[", "safe", "a.b", "dot", "", "none"), "Leaf {0} dot safe {b} none"},
 		{"numeric names first", "en", "common.nested.deep.leaf", V("b", "{0}", "0", "zero"), "Leaf zero {a.b} {[} {0} {}"},
 		{"unsafe path", "en", "__proto__.polluted", nil, "__proto__.polluted"},
@@ -136,9 +133,6 @@ func TestTranslate(t *testing.T) {
 		got := b.Translate(c.lang, c.key, c.vars)
 		if got != c.want {
 			t.Errorf("%s: Translate(%q, %q) = %#v, want %#v", c.name, c.lang, c.key, got, c.want)
-		}
-		if got := b.T(c.lang, c.key, c.vars); got != c.want {
-			t.Errorf("%s: T(%q, %q) = %#v, want %#v", c.name, c.lang, c.key, got, c.want)
 		}
 	}
 }
@@ -367,7 +361,7 @@ func TestSaveKeepsTheOldFileWhenTheWriteFails(t *testing.T) {
 	if got := fileNames(t, dir); !reflect.DeepEqual(got, names) {
 		t.Errorf("files after a failed save: %v, before %v", got, names)
 	}
-	if got := b.T("de", "a", nil); got != "A-de" {
+	if got := b.Translate("de", "a", nil); got != "A-de" {
 		t.Errorf("the language after a failed save: a = %q", got)
 	}
 
@@ -517,9 +511,9 @@ func TestAvailableListWithNativeNameThatIsNotText(t *testing.T) {
 			t.Fatal(err)
 		}
 		h, _, _ := handlersFor(t, dir, time.Now())
-		l, err := h.Bundle.AvailableList()
-		if err != nil || len(l) != 3 {
-			t.Errorf("%s: AvailableList = %v, %v", c.de, l, err)
+		l := h.Bundle.AvailableList()
+		if len(l) != 3 {
+			t.Errorf("%s: AvailableList = %v", c.de, l)
 			continue
 		}
 		if got := str(l[0], "code") + " " + str(l[1], "code") + " " + str(l[2], "code"); got != c.order {
@@ -658,7 +652,7 @@ func TestTranslateReturnsTheKeyForValuesThatAreNotText(t *testing.T) {
 		if got := b.Translate(c.lang, c.key, V("name", "Ada")); got != c.want {
 			t.Errorf("Translate(%q, %q) = %#v, want %q", c.lang, c.key, got, c.want)
 		}
-		if got := b.T(c.lang, c.key, nil); got != c.want {
+		if got := b.Translate(c.lang, c.key, nil); got != c.want {
 			t.Errorf("T(%q, %q) = %q, want %q", c.lang, c.key, got, c.want)
 		}
 	}

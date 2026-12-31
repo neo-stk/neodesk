@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
@@ -128,21 +129,7 @@ func (s *Service) guestToken(u *ws.Upgrade) (token, peerID string) {
 // cookieHeader is req.headers.cookie: the Cookie headers joined with "; ",
 // each byte read as a character as Node read header bytes.
 func cookieHeader(r *http.Request) string {
-	return latin1(strings.Join(r.Header.Values("Cookie"), "; "))
-}
-
-// latin1 reads every byte as the character of that number.
-func latin1(s string) string {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
-			runes := make([]rune, len(s))
-			for j := 0; j < len(s); j++ {
-				runes[j] = rune(s[j])
-			}
-			return string(runes)
-		}
-	}
-	return s
+	return httpx.Latin1(strings.Join(r.Header.Values("Cookie"), "; "))
 }
 
 // cookieToken is the old service's own cookie reader: the header split at

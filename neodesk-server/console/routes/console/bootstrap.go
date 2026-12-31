@@ -1,7 +1,6 @@
 package console
 
 import (
-	"fmt"
 	"net/http"
 	"time"
 
@@ -102,11 +101,6 @@ type bootstrapLang struct {
 // request is still checked on its own.
 func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	languages, err := languageList(h.d.I18n.Bundle)
-	if err != nil {
-		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
-		return
-	}
 	user := kit.User(r)
 	c := kit.Access(r)
 	superAdmin := access.IsSuperAdminRole(user.Role)
@@ -139,7 +133,7 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 		IsSuperAdmin:   superAdmin,
 		EmergencyMode:  sessionFlag(kit.Session(r), "emergencyMode"),
 		Nav:            nav.Bootstrap(),
-		Lang:           bootstrapLang{Code: lang.(string), Dir: dir.(string), StringsURL: stringsURL.(string), Available: languages},
+		Lang:           bootstrapLang{Code: lang.(string), Dir: dir.(string), StringsURL: stringsURL.(string), Available: languageList(h.d.I18n.Bundle)},
 		Branding:       h.d.Branding.BootstrapBranding(h.appName),
 		Palettes:       palettes,
 		SessionPolicy:  kit.Session(r).Policy(),
@@ -203,13 +197,9 @@ func sessionFlag(s *session.Session, key string) bool {
 
 // languageList is every language as the web app lists them: code, name,
 // native name, flag and whether it is written right to left, sorted by
-// the native name. It fails where sorting the list failed in JavaScript,
-// on a name that is no text.
-func languageList(bundle *i18n.Bundle) ([]*i18n.Object, error) {
-	entries, err := bundle.AvailableList()
-	if err != nil {
-		return nil, fmt.Errorf("list the languages: %w", err)
-	}
+// the native name.
+func languageList(bundle *i18n.Bundle) []*i18n.Object {
+	entries := bundle.AvailableList()
 	out := make([]*i18n.Object, 0, len(entries))
 	for _, entry := range entries {
 		l := i18n.NewObject()
@@ -224,7 +214,7 @@ func languageList(bundle *i18n.Bundle) ([]*i18n.Object, error) {
 		l.Set("rtl", rtl == true)
 		out = append(out, l)
 	}
-	return out, nil
+	return out
 }
 
 // customRoleLabel is the label of a custom role, "" for any other role.

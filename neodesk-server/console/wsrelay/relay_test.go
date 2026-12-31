@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
@@ -340,7 +341,7 @@ func TestCookieToken(t *testing.T) {
 			t.Errorf("%q (%s): want %q, got %q", c.header, c.name, c.want, got)
 		}
 	}
-	if got := cookieToken(latin1("nd.guest=\xe9"), "nd.guest"); got != "é" {
+	if got := cookieToken(httpx.Latin1("nd.guest=\xe9"), "nd.guest"); got != "é" {
 		t.Errorf("latin1: got %q", got)
 	}
 }

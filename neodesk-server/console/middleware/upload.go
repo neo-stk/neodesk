@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The codes of an UploadError the console's routes look at.
@@ -166,7 +168,7 @@ func ParseUpload(r *http.Request, opts UploadOptions) (*Upload, error) {
 		return nil, errors.New("Malformed content type")
 	}
 	if major != "multipart" || minor != "form-data" {
-		return nil, errors.New("Unsupported content type: " + latin1(header))
+		return nil, errors.New("Unsupported content type: " + httpx.Latin1(header))
 	}
 	boundary, hasBoundary := params["boundary"]
 	if !hasBoundary {
@@ -223,7 +225,7 @@ func ParseUpload(r *http.Request, opts UploadOptions) (*Upload, error) {
 			}
 			value := decodeUTF8(raw)
 			if isLatin1Charset(p.charset) {
-				value = latin1(string(raw))
+				value = httpx.Latin1(string(raw))
 			}
 			if err := fields.append(p.name, value); err != nil {
 				return fail(err)
@@ -542,7 +544,7 @@ func headerParams(s string, i int, disposition bool) (map[string]string, bool) {
 				if disposition {
 					value = decodeUTF8(b)
 				} else {
-					value = latin1(string(b))
+					value = httpx.Latin1(string(b))
 				}
 			} else {
 				start = i
@@ -609,7 +611,7 @@ func extendedValue(s string, i int) (string, int, bool) {
 	case charsetName == "utf-8" || charsetName == "utf8":
 		return decodeUTF8(b), i, true
 	case isLatin1Charset(charsetName):
-		return latin1(string(b)), i, true
+		return httpx.Latin1(string(b)), i, true
 	}
 	return "", 0, false
 }

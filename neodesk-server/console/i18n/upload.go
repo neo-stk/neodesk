@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"golang.org/x/text/encoding/htmlindex"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The upload form is read the way multer on busboy reads one, so that the
@@ -63,7 +65,7 @@ func isMultipart(r *http.Request) bool {
 	if len(r.TransferEncoding) == 0 && r.Header.Get("Content-Length") == "" && r.ContentLength <= 0 {
 		return false
 	}
-	value := latin1(r.Header.Get("Content-Type"))
+	value := httpx.Latin1(r.Header.Get("Content-Type"))
 	if value == "" {
 		return false
 	}
@@ -97,7 +99,7 @@ func readUpload(r *http.Request) upload {
 	if !isMultipart(r) {
 		return upload{code: undefined}
 	}
-	header := latin1(r.Header.Get("Content-Type"))
+	header := httpx.Latin1(r.Header.Get("Content-Type"))
 	contentType, ok := parseContentType(header)
 	if !ok {
 		return upload{failure: "Malformed content type"}
@@ -469,7 +471,7 @@ func decodeField(data []byte, charset string) string {
 	case "utf8":
 		return decodeUTF8(data)
 	case "latin1":
-		return latin1(string(data))
+		return httpx.Latin1(string(data))
 	case "utf16le":
 		u := make([]uint16, len(data)/2)
 		for i := range u {
@@ -598,7 +600,7 @@ func (h *partHeaderParser) push(chunk []byte) (n int, done, bad bool) {
 				h.pairCount++
 				if h.pairCount < maxPartHeaderPairs {
 					name := strings.ToLower(string(h.name))
-					h.header[name] = append(h.header[name], latin1(string(h.value)))
+					h.header[name] = append(h.header[name], httpx.Latin1(string(h.value)))
 				}
 				if c == '\r' {
 					h.crlf = 3

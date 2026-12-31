@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/attestation"
@@ -46,11 +45,6 @@ func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	s := h.d.Branding
 	badge := attestation.SignInBadge(ctx, attestation.StoreSettings(h.d.Store), s.GetBranding().Text("app_name"), func(key string) string { return kit.T(r, key, nil) })
-	languages, err := languageList(h.d.I18n.Bundle)
-	if err != nil {
-		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
-		return
-	}
 	desktop, _ := kit.Cookie(r, "neodesk_desktop_mode")
 	user := kit.User(r)
 	setupNeeded := false
@@ -65,7 +59,7 @@ func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 		DesktopMode: desktop == "true",
 		SignedIn:    kit.UserID(r) != 0 && (user == nil || user.Role != "pro"),
 		Branding:    s.SignInBranding(),
-		Languages:   languages,
+		Languages:   languageList(h.d.I18n.Bundle),
 		Attestation: badge,
 		RememberOff: h.d.Sessions.Policy().RememberMs == 0,
 		SetupNeeded: setupNeeded,
@@ -76,13 +70,9 @@ func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 
 // languageList is every language as the sign-in page lists them: code,
 // name, native name, flag and whether it is written right to left, sorted
-// by the native name. It fails where sorting the list failed in
-// JavaScript, on a name that is no text.
-func languageList(bundle *i18n.Bundle) ([]*i18n.Object, error) {
-	entries, err := bundle.AvailableList()
-	if err != nil {
-		return nil, fmt.Errorf("list the languages: %w", err)
-	}
+// by the native name.
+func languageList(bundle *i18n.Bundle) []*i18n.Object {
+	entries := bundle.AvailableList()
 	out := make([]*i18n.Object, 0, len(entries))
 	for _, entry := range entries {
 		l := i18n.NewObject()
@@ -97,5 +87,5 @@ func languageList(bundle *i18n.Bundle) ([]*i18n.Object, error) {
 		l.Set("rtl", rtl == true)
 		out = append(out, l)
 	}
-	return out, nil
+	return out
 }

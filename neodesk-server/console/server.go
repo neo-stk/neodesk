@@ -415,7 +415,6 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	bundle.Load()
 	languages := &i18n.Handlers{
 		Bundle:       bundle,
-		Production:   cfg.Production,
 		SecureCookie: sessions.SecureCookie,
 		PreferredLanguage: func(r *http.Request) string {
 			if user := kit.User(r); user != nil {

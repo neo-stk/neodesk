@@ -218,18 +218,6 @@ func utf16Len(s string) int {
 	return n
 }
 
-// sliceUnits is s.slice(0, n) in JavaScript.
-func sliceUnits(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	u := units(s)
-	if len(u) <= n {
-		return s
-	}
-	return fromUnits(u[:n])
-}
-
 // decodeUTF8 turns file or upload bytes into text the way Node does: each
 // broken sequence becomes one U+FFFD.
 func decodeUTF8(b []byte) string {
@@ -289,25 +277,6 @@ func decodeUTF8(b []byte) string {
 		out.WriteRune(0xFFFD)
 	}
 	return out.String()
-}
-
-// latin1 reads header bytes the way Node does: every byte is one character.
-func latin1(s string) string {
-	ascii := true
-	for i := 0; i < len(s); i++ {
-		if s[i] >= utf8.RuneSelf {
-			ascii = false
-			break
-		}
-	}
-	if ascii {
-		return s
-	}
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		b.WriteRune(rune(s[i]))
-	}
-	return b.String()
 }
 
 // --- conversions ---

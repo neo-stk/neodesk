@@ -236,12 +236,7 @@ func (s *Server) routeSection(r *http.Request) *access.RouteSection {
 // ?lang= choice in a cookie.
 func (s *Server) language(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		lang, err := s.deps.I18n.Language(w, r)
-		if err != nil {
-			s.deps.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
-			return
-		}
-		kit.SetLanguage(r, lang)
+		kit.SetLanguage(r, s.deps.I18n.Language(w, r))
 		next.ServeHTTP(w, r)
 	})
 }
