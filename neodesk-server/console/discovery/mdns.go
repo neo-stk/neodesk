@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -124,17 +125,18 @@ func (r *registry) register(records []dnsRecord) {
 		if !ok {
 			r.types = append(r.types, rec.Type)
 		}
-		duplicate := false
-		for _, have := range list {
-			if have.Name == rec.Name && dataEqual(have.Data, rec.Data) {
-				duplicate = true
-				break
-			}
-		}
-		if !duplicate {
+		if !hasRecord(list, rec) {
 			r.records[rec.Type] = append(list, rec)
 		}
 	}
+}
+
+// hasRecord reports whether list has a record with rec's type, name and
+// data.
+func hasRecord(list []dnsRecord, rec dnsRecord) bool {
+	return slices.ContainsFunc(list, func(have dnsRecord) bool {
+		return have.Type == rec.Type && have.Name == rec.Name && dataEqual(have.Data, rec.Data)
+	})
 }
 
 // dnsEqual compares names with the letters A to Z in lower case.
@@ -164,16 +166,6 @@ func (r *registry) recordsFor(name, typ string) []dnsRecord {
 		}
 	}
 	return out
-}
-
-// answer is the response to one question, nil when there is nothing to
-// say (see answerRecords).
-func (r *registry) answer(q dnsQuestion) []byte {
-	answers, additionals := r.answerRecords(q)
-	if len(answers) == 0 {
-		return nil
-	}
-	return encodeResponse(answers, additionals)
 }
 
 // answerRecords are the records that answer one question: for ANY every
@@ -233,23 +225,15 @@ func (r *registry) respond(datagram []byte) [][]byte {
 		return nil
 	}
 	var answers, additionals []dnsRecord
-	has := func(list []dnsRecord, rec dnsRecord) bool {
-		for _, have := range list {
-			if have.Type == rec.Type && have.Name == rec.Name && dataEqual(have.Data, rec.Data) {
-				return true
-			}
-		}
-		return false
-	}
 	for _, q := range msg.Questions {
 		a, extra := r.answerRecords(q)
 		for _, rec := range a {
-			if !has(answers, rec) {
+			if !hasRecord(answers, rec) {
 				answers = append(answers, rec)
 			}
 		}
 		for _, rec := range extra {
-			if !has(additionals, rec) {
+			if !hasRecord(additionals, rec) {
 				additionals = append(additionals, rec)
 			}
 		}
@@ -260,7 +244,7 @@ func (r *registry) respond(datagram []byte) [][]byte {
 	// A record that answers one question is no additional to another
 	kept := additionals[:0]
 	for _, rec := range additionals {
-		if !has(answers, rec) {
+		if !hasRecord(answers, rec) {
 			kept = append(kept, rec)
 		}
 	}
@@ -305,10 +289,6 @@ func (s Settings) mdnsEnabled() bool { return envvar.SwitchOr(s.MDNS, true) }
 // reason in the log.
 func (m *MDNS) prepare() (*service, bool) {
 	if !m.settings.mdnsEnabled() {
-		return nil, false
-	}
-	if _, err := m.settings.Announcement(); err != nil {
-		m.logf("WARN: [server] mDNS console discovery disabled: %v", err)
 		return nil, false
 	}
 	ifaces, err := m.settings.interfaces()
