@@ -3914,7 +3914,15 @@
     "type_hint": "Siirron tyyppi, jota käytäntö koskee.",
     "type_screen_share": "Näytön jakaminen",
     "type_usb": "USB-asemat",
-    "views_label": "Tietosuojan näkymät"
+    "views_label": "Tietosuojan näkymät",
+    "show_file_names": "Näytä tiedostonimet tapahtumissa",
+    "show_file_names_effect": "Tapahtumat luettelevat estettyjen tai kirjattujen tiedostojen nimet, jotka näkee jokainen, joka voi lukea tietosuojatapahtumat. Oletuksena pois; muuten tapahtumat vain laskevat tiedostot.",
+    "event_files_one": "{count} tiedosto",
+    "event_files_many": "{count} tiedostoa",
+    "event_dir_incoming": "Saapuva",
+    "event_dir_outgoing": "Lähtevä",
+    "event_more_one": "+{count} lisää",
+    "event_more_many": "+{count} lisää"
   },
   "days": {
     "fri": "pe",

@@ -3908,7 +3908,15 @@
     "type_hint": "此策略涵盖的传输类型。",
     "type_screen_share": "屏幕共享",
     "type_usb": "U 盘",
-    "views_label": "数据保护视图"
+    "views_label": "数据保护视图",
+    "show_file_names": "在事件中记录文件名",
+    "show_file_names_effect": "事件会列出被阻止或记录的文件名，凡是能查看数据保护事件的人都能看到。默认关闭；否则事件只统计文件数量。",
+    "event_files_one": "{count} 个文件",
+    "event_files_many": "{count} 个文件",
+    "event_dir_incoming": "传入",
+    "event_dir_outgoing": "传出",
+    "event_more_one": "+{count} 个",
+    "event_more_many": "+{count} 个"
   },
   "days": {
     "fri": "周五",

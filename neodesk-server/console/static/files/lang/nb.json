@@ -3914,7 +3914,15 @@
     "type_hint": "Typen overføring retningslinjen gjelder.",
     "type_screen_share": "Skjermdeling",
     "type_usb": "USB-stasjoner",
-    "views_label": "Visninger for databeskyttelse"
+    "views_label": "Visninger for databeskyttelse",
+    "show_file_names": "Ta med filnavn i hendelser",
+    "show_file_names_effect": "Hendelsene viser navnene på blokkerte eller loggede filer, som alle som kan lese personvernhendelsene ser. Av som standard; ellers teller hendelsene bare filene.",
+    "event_files_one": "{count} fil",
+    "event_files_many": "{count} filer",
+    "event_dir_incoming": "Innkommende",
+    "event_dir_outgoing": "Utgående",
+    "event_more_one": "+{count} til",
+    "event_more_many": "+{count} til"
   },
   "days": {
     "fri": "fre",

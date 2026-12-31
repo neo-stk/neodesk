@@ -3978,7 +3978,15 @@
     "type_hint": "نوع النقل الذي تشمله هذه السياسة.",
     "type_screen_share": "مشاركة الشاشة",
     "type_usb": "محركات USB",
-    "views_label": "طرق عرض حماية البيانات"
+    "views_label": "طرق عرض حماية البيانات",
+    "show_file_names": "إدراج أسماء الملفات في الأحداث",
+    "show_file_names_effect": "تُدرج الأحداث عندئذٍ أسماء الملفات المحظورة أو المسجَّلة، ويراها كل من يمكنه قراءة أحداث حماية البيانات. مُعطَّل افتراضيًا، وعندئذٍ تَعُدّ الأحداث الملفات فقط.",
+    "event_files_one": "{count} ملف",
+    "event_files_many": "{count} ملفات",
+    "event_dir_incoming": "واردة",
+    "event_dir_outgoing": "صادرة",
+    "event_more_one": "+{count} أخرى",
+    "event_more_many": "+{count} أخرى"
   },
   "days": {
     "fri": "الجمعة",

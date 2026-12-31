@@ -3908,7 +3908,15 @@
     "type_hint": "此策略涵蓋的傳輸類型。",
     "type_screen_share": "畫面分享",
     "type_usb": "USB 隨身碟",
-    "views_label": "資料保護檢視"
+    "views_label": "資料保護檢視",
+    "show_file_names": "在事件中記錄檔案名稱",
+    "show_file_names_effect": "事件會列出被封鎖或記錄的檔案名稱，凡是能查看資料保護事件的人都看得到。預設為關閉；否則事件只會計算檔案數量。",
+    "event_files_one": "{count} 個檔案",
+    "event_files_many": "{count} 個檔案",
+    "event_dir_incoming": "傳入",
+    "event_dir_outgoing": "傳出",
+    "event_more_one": "+{count} 個",
+    "event_more_many": "+{count} 個"
   },
   "days": {
     "fri": "週五",

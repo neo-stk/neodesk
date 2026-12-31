@@ -3914,7 +3914,15 @@
     "type_hint": "Den type overførsel, politikken dækker.",
     "type_screen_share": "Skærmdeling",
     "type_usb": "USB-drev",
-    "views_label": "Visninger for databeskyttelse"
+    "views_label": "Visninger for databeskyttelse",
+    "show_file_names": "Vis filnavne i hændelser",
+    "show_file_names_effect": "Hændelserne viser navnene på blokerede eller loggede filer, som alle, der kan læse databeskyttelseshændelserne, kan se. Slået fra som standard; ellers tæller hændelserne kun filerne.",
+    "event_files_one": "{count} fil",
+    "event_files_many": "{count} filer",
+    "event_dir_incoming": "Indgående",
+    "event_dir_outgoing": "Udgående",
+    "event_more_one": "+{count} flere",
+    "event_more_many": "+{count} flere"
   },
   "days": {
     "fri": "fre",

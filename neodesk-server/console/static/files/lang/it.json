@@ -3908,7 +3908,15 @@
     "type_hint": "Il tipo di trasferimento coperto da questo criterio.",
     "type_screen_share": "Condivisione schermo",
     "type_usb": "Unità USB",
-    "views_label": "Viste della protezione dei dati"
+    "views_label": "Viste della protezione dei dati",
+    "show_file_names": "Includi i nomi dei file negli eventi",
+    "show_file_names_effect": "Gli eventi elencano i nomi dei file bloccati o registrati, visibili a chiunque possa leggere gli eventi di protezione dei dati. Disattivato per impostazione predefinita; altrimenti gli eventi contano solo i file.",
+    "event_files_one": "{count} file",
+    "event_files_many": "{count} file",
+    "event_dir_incoming": "In entrata",
+    "event_dir_outgoing": "In uscita",
+    "event_more_one": "+{count} altri",
+    "event_more_many": "+{count} altri"
   },
   "days": {
     "fri": "ven",

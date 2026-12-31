@@ -3935,7 +3935,15 @@
     "type_hint": "Tipul de transfer acoperit de această politică.",
     "type_screen_share": "Partajarea ecranului",
     "type_usb": "Unități USB",
-    "views_label": "Vizualizări pentru protecția datelor"
+    "views_label": "Vizualizări pentru protecția datelor",
+    "show_file_names": "Include numele fișierelor în evenimente",
+    "show_file_names_effect": "Evenimentele indică atunci numele fișierelor blocate sau înregistrate, vizibile pentru oricine poate citi evenimentele de protecție a datelor. Dezactivat implicit; altfel evenimentele doar numără fișierele.",
+    "event_files_one": "{count} fișier",
+    "event_files_many": "{count} fișiere",
+    "event_dir_incoming": "Intrare",
+    "event_dir_outgoing": "Ieșire",
+    "event_more_one": "+{count} în plus",
+    "event_more_many": "+{count} în plus"
   },
   "days": {
     "fri": "vin",

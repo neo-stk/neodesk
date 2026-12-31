@@ -3908,7 +3908,15 @@
     "type_hint": "이 정책이 적용되는 전송 유형입니다.",
     "type_screen_share": "화면 공유",
     "type_usb": "USB 드라이브",
-    "views_label": "데이터 보호 보기"
+    "views_label": "데이터 보호 보기",
+    "show_file_names": "이벤트에 파일 이름 포함",
+    "show_file_names_effect": "이벤트에 차단되거나 기록된 파일의 이름이 표시되며, 데이터 보호 이벤트를 볼 수 있는 모든 사람이 이를 봅니다. 기본값은 꺼짐이며, 그러면 이벤트는 파일 개수만 셉니다.",
+    "event_files_one": "파일 {count}개",
+    "event_files_many": "파일 {count}개",
+    "event_dir_incoming": "수신",
+    "event_dir_outgoing": "송신",
+    "event_more_one": "+{count}개 더",
+    "event_more_many": "+{count}개 더"
   },
   "days": {
     "fri": "금",

@@ -3914,7 +3914,15 @@
     "type_hint": "Bu politikanın kapsadığı aktarım türü.",
     "type_screen_share": "Ekran paylaşımı",
     "type_usb": "USB sürücüler",
-    "views_label": "Veri koruma görünümleri"
+    "views_label": "Veri koruma görünümleri",
+    "show_file_names": "Dosya adlarını olaylara ekle",
+    "show_file_names_effect": "Olaylar o zaman engellenen veya kaydedilen dosyaların adlarını listeler; bunları veri koruma olaylarını okuyabilen herkes görür. Varsayılan olarak kapalı; aksi hâlde olaylar yalnızca dosyaları sayar.",
+    "event_files_one": "{count} dosya",
+    "event_files_many": "{count} dosya",
+    "event_dir_incoming": "Gelen",
+    "event_dir_outgoing": "Giden",
+    "event_more_one": "+{count} tane daha",
+    "event_more_many": "+{count} tane daha"
   },
   "days": {
     "fri": "Cum",

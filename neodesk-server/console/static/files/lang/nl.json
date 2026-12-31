@@ -3908,7 +3908,15 @@
     "type_hint": "Het soort overdracht waarvoor dit beleid geldt.",
     "type_screen_share": "Schermdeling",
     "type_usb": "USB-schijven",
-    "views_label": "Weergaven voor gegevensbescherming"
+    "views_label": "Weergaven voor gegevensbescherming",
+    "show_file_names": "Bestandsnamen opnemen in gebeurtenissen",
+    "show_file_names_effect": "De gebeurtenissen tonen dan de namen van geblokkeerde of gelogde bestanden, zichtbaar voor iedereen die de gegevensbeschermingsgebeurtenissen mag lezen. Standaard uit; anders tellen de gebeurtenissen alleen de bestanden.",
+    "event_files_one": "{count} bestand",
+    "event_files_many": "{count} bestanden",
+    "event_dir_incoming": "Inkomend",
+    "event_dir_outgoing": "Uitgaand",
+    "event_more_one": "+{count} meer",
+    "event_more_many": "+{count} meer"
   },
   "days": {
     "fri": "vr",

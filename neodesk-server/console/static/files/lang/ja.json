@@ -3908,7 +3908,15 @@
     "type_hint": "このポリシーが対象とする転送の種類です。",
     "type_screen_share": "画面共有",
     "type_usb": "USB ドライブ",
-    "views_label": "データ保護の表示"
+    "views_label": "データ保護の表示",
+    "show_file_names": "イベントにファイル名を記録する",
+    "show_file_names_effect": "イベントにブロックまたは記録されたファイルの名前が載り、データ保護イベントを閲覧できる全員が見られます。既定ではオフで、その場合イベントはファイル数だけを数えます。",
+    "event_files_one": "ファイル {count} 件",
+    "event_files_many": "ファイル {count} 件",
+    "event_dir_incoming": "受信",
+    "event_dir_outgoing": "送信",
+    "event_more_one": "他 {count} 件",
+    "event_more_many": "他 {count} 件"
   },
   "days": {
     "fri": "金",

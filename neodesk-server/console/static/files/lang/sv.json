@@ -3914,7 +3914,15 @@
     "type_hint": "Den typ av överföring som policyn gäller.",
     "type_screen_share": "Skärmdelning",
     "type_usb": "USB-enheter",
-    "views_label": "Vyer för dataskydd"
+    "views_label": "Vyer för dataskydd",
+    "show_file_names": "Visa filnamn i händelser",
+    "show_file_names_effect": "Händelserna visar namnen på blockerade eller loggade filer, som alla som kan läsa dataskyddshändelserna ser. Av som standard; annars räknar händelserna bara filerna.",
+    "event_files_one": "{count} fil",
+    "event_files_many": "{count} filer",
+    "event_dir_incoming": "Inkommande",
+    "event_dir_outgoing": "Utgående",
+    "event_more_one": "+{count} till",
+    "event_more_many": "+{count} till"
   },
   "days": {
     "fri": "fre",

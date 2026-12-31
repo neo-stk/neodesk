@@ -3929,7 +3929,15 @@
     "type_hint": "Typ přenosu, na který se zásada vztahuje.",
     "type_screen_share": "Sdílení obrazovky",
     "type_usb": "USB disky",
-    "views_label": "Zobrazení ochrany dat"
+    "views_label": "Zobrazení ochrany dat",
+    "show_file_names": "Uvádět názvy souborů v událostech",
+    "show_file_names_effect": "Události pak uvádějí názvy blokovaných nebo zaznamenaných souborů, které vidí každý, kdo může číst události ochrany dat. Ve výchozím nastavení vypnuto; jinak události soubory jen počítají.",
+    "event_files_one": "{count} soubor",
+    "event_files_many": "{count} souborů",
+    "event_dir_incoming": "Příchozí",
+    "event_dir_outgoing": "Odchozí",
+    "event_more_one": "+{count} dalších",
+    "event_more_many": "+{count} dalších"
   },
   "days": {
     "fri": "Pá",

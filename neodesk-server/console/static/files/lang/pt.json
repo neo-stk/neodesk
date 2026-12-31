@@ -3908,7 +3908,15 @@
     "type_hint": "O tipo de transferência que esta política abrange.",
     "type_screen_share": "Partilha de ecrã",
     "type_usb": "Unidades USB",
-    "views_label": "Vistas de proteção de dados"
+    "views_label": "Vistas de proteção de dados",
+    "show_file_names": "Incluir nomes de ficheiros nos eventos",
+    "show_file_names_effect": "Os eventos indicam os nomes dos ficheiros bloqueados ou registados, visíveis para quem pode ler os eventos de proteção de dados. Desativado por predefinição; caso contrário, os eventos apenas contam os ficheiros.",
+    "event_files_one": "{count} ficheiro",
+    "event_files_many": "{count} ficheiros",
+    "event_dir_incoming": "Entrada",
+    "event_dir_outgoing": "Saída",
+    "event_more_one": "+{count} mais",
+    "event_more_many": "+{count} mais"
   },
   "days": {
     "fri": "sex",

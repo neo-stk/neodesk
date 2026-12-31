@@ -3908,7 +3908,15 @@
     "type_hint": "Welche Art von Übertragung diese Richtlinie erfasst.",
     "type_screen_share": "Bildschirmfreigabe",
     "type_usb": "USB-Laufwerke",
-    "views_label": "Ansichten zum Datenschutz"
+    "views_label": "Ansichten zum Datenschutz",
+    "show_file_names": "Dateinamen in Ereignisse aufnehmen",
+    "show_file_names_effect": "Die Ereignisse führen dann die Namen blockierter oder protokollierter Dateien auf, die jeder sieht, der die Datenschutz-Ereignisse lesen darf. Standardmäßig aus; dann zählen die Ereignisse die Dateien nur.",
+    "event_files_one": "{count} Datei",
+    "event_files_many": "{count} Dateien",
+    "event_dir_incoming": "Eingehend",
+    "event_dir_outgoing": "Ausgehend",
+    "event_more_one": "+{count} weitere",
+    "event_more_many": "+{count} weitere"
   },
   "days": {
     "fri": "Fr",

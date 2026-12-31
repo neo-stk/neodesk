@@ -3908,7 +3908,15 @@
     "type_hint": "Le type de transfert couvert par cette règle.",
     "type_screen_share": "Partage d'écran",
     "type_usb": "Clés USB",
-    "views_label": "Vues de protection des données"
+    "views_label": "Vues de protection des données",
+    "show_file_names": "Afficher les noms de fichiers dans les événements",
+    "show_file_names_effect": "Les événements indiquent alors les noms des fichiers bloqués ou enregistrés, visibles par tous ceux qui peuvent lire les événements de protection des données. Désactivé par défaut ; sinon les événements comptent seulement les fichiers.",
+    "event_files_one": "{count} fichier",
+    "event_files_many": "{count} fichiers",
+    "event_dir_incoming": "Entrant",
+    "event_dir_outgoing": "Sortant",
+    "event_more_one": "+{count} de plus",
+    "event_more_many": "+{count} de plus"
   },
   "days": {
     "fri": "ven",

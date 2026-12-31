@@ -3914,7 +3914,15 @@
     "type_hint": "Loại truyền mà chính sách này áp dụng.",
     "type_screen_share": "Chia sẻ màn hình",
     "type_usb": "Ổ USB",
-    "views_label": "Các chế độ xem bảo vệ dữ liệu"
+    "views_label": "Các chế độ xem bảo vệ dữ liệu",
+    "show_file_names": "Đưa tên tệp vào sự kiện",
+    "show_file_names_effect": "Khi đó sự kiện sẽ liệt kê tên các tệp bị chặn hoặc được ghi lại, ai có thể đọc sự kiện bảo vệ dữ liệu đều thấy. Mặc định tắt; nếu không, sự kiện chỉ đếm số tệp.",
+    "event_files_one": "{count} tệp",
+    "event_files_many": "{count} tệp",
+    "event_dir_incoming": "Đến",
+    "event_dir_outgoing": "Đi",
+    "event_more_one": "+{count} nữa",
+    "event_more_many": "+{count} nữa"
   },
   "days": {
     "fri": "T6",
