@@ -5,6 +5,126 @@
 
 ---
 
+## [4.3.7] — 2026-12-31
+
+### Security
+This release closes security problems in the server and its installers. Most of them need an account, a joined computer or access to the server's machine.
+
+Advisories with the details follow, so that you have time to update first.
+
+### Added
+- **NeoDesk Headless 1.8.0 updates itself** when an organization's policy switches on **Update NeoDesk Headless automatically**. It is off. **Update now** on the computer's page asks for one update. Both wait until no session or task is open. A computer that can't reach GitHub gets the update from your server, and the **Hardware** tab says how the update stands (#1340).
+- **Alert rules on idle time** for computers with app 1.8.0 that share it. The policy **Share idle time with the server** switches that on or off for an organization. A rule takes at least 10 minutes.
+- Disk rules look at the fullest disk of a computer with app 1.8.0, and leave USB disks and network drives out. For older apps they take all disks together, and the alert says so.
+- The console says when a computer waits for its administrator's **Allow**, on its page, in its access policy and for tasks.
+- `neodesk settings connection-mode-set` has a flag for each setting, and `neodesk settings enrollment-set` for its three switches.
+- The SDKs for CDAP devices are packages now: `pip install neodesk-cdap` and `npm install neodesk-cdap`.
+- Ready for the next apps: recordings that arrive encrypted and go on after a pause.
+
+### Changed
+- On Linux, the installer itself runs the server's program as the account `neodesk` too, no longer as root, and checks releases with OpenSSL. On the VM image, the program belongs to root.
+- On Windows, the server checks who may change a folder that no setting names.
+- An account that isn't server-wide picks notification channels without a limit and those of its own organizations and device groups. A saved rule or workflow with another channel stays as it is: a workflow run leaves that channel out and says so, a rule still sends it the alerts of the channel's own devices.
+- A mail with collected alerts or a summary that the mail server refuses is sent again to that person, for up to three days.
+
+### Fixed
+**Backups**
+
+- A backup that can't read a table keeps everything else, ends in `-incomplete` and names what it lacks. It stops an update and doesn't count for the number of backups to keep. A restore says what is missing before it starts.
+- Files with long names are in the full backup under their own path.
+
+**Devices and updates**
+
+- Turning on approval for Companion updates keeps the release Production is pinned to.
+- The release folder offers its newest version, and the Companion with its own.
+- Approving several service keys checks all of them before the first is approved.
+- On PostgreSQL, two people who put the same device into different groups at the same moment no longer leave it in both.
+- **Join requests** says when a part of the list could not be loaded.
+- A computer that can't say whether its screen is locked shows **not known** instead of **failed**, once its app reports it.
+- **Unblock** is there again after a new quick support link.
+- Pairing names an IPv6 server in full.
+- Installers are served from a data folder below a hidden folder, and only downloads that start are counted.
+- A day's availability goes from midnight to midnight, also when the clocks change.
+- The connection mode can be saved in the console on a Linux install made by the installer (#1462).
+- **Open a shell on devices** is enough for the terminal in roles that also may see remote access, such as Technician (#1514).
+- A Companion package the server builds itself no longer fills its memory (#1468).
+- The update page follows a running update when a proxy cuts off the request, and says why one failed.
+- VM image: **Restart now** during an update restarts the VM after it.
+- Going back to the previous version works on file systems without hard links too.
+
+**People and sign-in**
+
+- SCIM: a new first and last name are taken when both are sent. The work address stays when the identity provider adds, changes or removes another one. An account without a display name gets its full name.
+- The notice that an account ends soon is sent again when the mail server was down.
+- An issuer address with a space or another escaped character is asked for as it was entered. Saving an issuer checks all its addresses.
+- A picture you uploaded stays when single sign-on brings one, and a new picture shows at once.
+- The export and the erasure of personal data stop with an error when a table can't be read.
+- The first setup says in your language why a password is refused, and goes on to the sign-in form when it is done.
+- The directory's bind password and the device password of an address book are kept as they were typed, with their spaces.
+- `neodesk.ps1 -ResetPassword` sets the password it shows, also in a UTF-8 console.
+
+**Help requests**
+
+- Everyone on a device group's access list gets the mail, also with more than 100 accounts.
+- For an account that sees only some computers, the list looks through the newest 500 requests instead of 200.
+- The trends report counts the newest 500 requests instead of 100.
+
+**Automation, reports and recordings**
+
+- Finished commands show up when the list is filtered by status.
+- The activity report counts a device once per app on PostgreSQL, and the security report names the full number of audit entries.
+- Limits you typed on the **Responses** tab stay when you filter the log or save another part.
+- A computer keeps its recording rule while the server can't read it.
+- A terminal in the browser doesn't start any more when the account can't read the recording rule. Before, it ran without a recording, also with **Always**. That happened to accounts with **Open a shell on devices** but without **View devices**, in 4.0.0 to 4.3.6. Missing recordings can't be made up for.
+- Behind a reverse proxy named in `TRUSTED_PROXIES`, unattended access and the name of a caller work on ports 21114 and 21121.
+
+**Remote sessions in the browser**
+
+- The **Map** keyboard mode types the right keys on a Mac.
+- Terminal and file transfer: when the device asks for a two-factor code, the page says why the connection ended.
+- Port relays: none stays open after its sheet closed or **Connect** was pressed twice.
+- A session that has to be recorded doesn't start when the server can't read where recordings go. Before, the recording went to the default folder.
+
+**IoT devices and bridges**
+
+- A file request carries its path, and a transfer shows as done or failed when the device answers.
+- The Windows key and Alt+Tab reach the device, and a session reconnects when the video format changes.
+- Bridges for Python and Node.js stop at once and reconnect quickly after a connection that worked.
+
+**Billing**
+
+- A session or maintenance window that ends after midnight shows its end date in your time zone.
+- The included minutes entered for a new package of a device group are saved.
+
+**Wazuh**
+
+- One agent that doesn't answer no longer stops the sync of the others. The next sync asks it again, and **Sync now** does at once. After two misses in a row NeoDesk waits an hour or longer (#1470).
+- Response actions that failed, were refused or expired reach Wazuh as `failure` now. Before, each of them said `success`. If a rule of your own looks at `neodesk.event.outcome`, check it.
+- Setting up a connection goes on when Wazuh is busy or has just started.
+- An install goes on with an agent that Wazuh registered too late, when it is certain that NeoDesk asked for it (#1472).
+- A connection keeps its device fields and events when its organization can't be read for a moment.
+- The pack installs on a master with a commented-out worker line.
+- An agent upgrade ends after 30 minutes, also when its result can't be read.
+- The time filter of the alerts uses the clock the list shows.
+
+**Console**
+
+- A page whose files didn't arrive loads again by itself instead of blaming the server (#1518).
+- **Toolkit** and **Server management** show processes and disks in Docker and on new Windows versions.
+- A wrong background size, a blank network target and unsaved changes to a configuration file are named before anything is lost or saved.
+- **Toolkit** shows the server's log on Windows and in Docker.
+- Sharing a start dashboard with one role keeps those of the other roles.
+- Network checks: with more than 500 targets due, every one is checked in turn.
+- NeoPBX: the contact search finds people by their full name.
+- **Chat:** a computer without power or network shows as gone, **Seen** shows in team conversations, and new messages that can't be read are reported instead of showing the old list.
+
+**Installers**
+
+- Kubernetes: a new pod gets visitors only once its console answers too. During an upgrade with several replicas some of them were refused for a few seconds.
+- An update on a nearly full disk no longer leaves half a program behind that takes the server down. If that happened to you on Linux, delete `/opt/neodesk/neodesk-server.prev` and run `sudo systemctl restart neodesk-server`.
+
+---
+
 ## [4.3.6] — 2026-12-30
 
 ### Security
