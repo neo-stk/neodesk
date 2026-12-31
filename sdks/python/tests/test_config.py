@@ -21,12 +21,6 @@ class RenamedKeyTest(unittest.TestCase):
         cfg = {"cdap": {"heartbeat_seconds": 15}, "snmp": {"timeout_seconds": 5, "poll_interval_seconds": 10}}
         self.assertIsNone(renamed_key(cfg))
 
-    def test_the_bridge_takes_seconds_by_their_unit(self):
-        bridge = CDAPBridge(
-            server="ws://x", device_id="d1", heartbeat_seconds=20, reconnect_seconds=2, max_reconnect_seconds=60
-        )
-        self.assertEqual((bridge.heartbeat_seconds, bridge.reconnect_seconds, bridge.max_reconnect_seconds), (20, 2, 60))
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -90,8 +90,8 @@ func TestSetConnectionConfigRejectsUnsafeInput(t *testing.T) {
 			if rec.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 			}
-			if _, err := srv.db.GetConfig(config.PersistedConnectionSettingsKey); err != nil {
-				t.Fatalf("read persisted config: %v", err)
+			if stored, err := srv.db.GetConfig(config.PersistedConnectionSettingsKey); err != nil || stored != "" {
+				t.Fatalf("a refused setting was stored: %q, %v", stored, err)
 			}
 			if active := srv.cfg.ConnectionSettings(); active.P2PFallbackMs != 2000 {
 				t.Fatalf("unsafe input changed runtime config: %+v", active)

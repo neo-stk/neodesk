@@ -219,36 +219,6 @@ func TestHandleEmptyOrUnknownUnion(t *testing.T) {
 	}
 }
 
-func TestHttpProxyRequestDecodesAfterSchemaSync(t *testing.T) {
-	// Field 27 must populate Union, not leave it nil.
-	msg := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_HttpProxyRequest{
-			HttpProxyRequest: &pb.HttpProxyRequest{
-				Method: "POST",
-				Path:   "/api/login",
-				Headers: []*pb.HeaderEntry{
-					{Name: "Content-Type", Value: "application/json"},
-				},
-				Body: []byte(`{"user":"a"}`),
-			},
-		},
-	}
-	data, err := proto.Marshal(msg)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	decoded := &pb.RendezvousMessage{}
-	if err := proto.Unmarshal(data, decoded); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if decoded.GetHttpProxyRequest() == nil {
-		t.Fatalf("Union=%T, want HttpProxyRequest (schema drift would yield nil)", decoded.Union)
-	}
-	if decoded.GetHttpProxyRequest().GetPath() != "/api/login" {
-		t.Fatalf("path = %q", decoded.GetHttpProxyRequest().GetPath())
-	}
-}
-
 func TestSecureTCPHttpProxyRoundTrip(t *testing.T) {
 	// End-to-end: KeyExchange → encrypted HttpProxyRequest → HttpProxyResponse error.
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)

@@ -3,6 +3,8 @@ package signal
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
+	"io"
 	"net"
 	"strconv"
 	"strings"
@@ -260,8 +262,8 @@ func TestARefusedChannelCloses(t *testing.T) {
 	addr := serveTCPOnLoopback(t, srv)
 	c := dialKx(t, addr, srv.kp.PublicKey, 0)
 	c.write(t, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RegisterPk{RegisterPk: &pb.RegisterPk{Id: "KXREG0001"}}})
-	if m := c.read(t); m != nil {
-		t.Fatalf("a refused channel answered %v", m)
+	if _, err := codec.ReadRawBytes(c.conn, 2*time.Second); !errors.Is(err, io.EOF) {
+		t.Fatalf("a refused channel did not close: %v", err)
 	}
 }
 

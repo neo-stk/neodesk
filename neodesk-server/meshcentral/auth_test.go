@@ -180,8 +180,7 @@ func TestCoreRetryPausesGrow(t *testing.T) {
 }
 
 func TestMeshPeerIDSanitize(t *testing.T) {
-	id := meshPeerID("abc@def$ghi")
-	if id == "" || len(id) < 6 {
+	if id := meshPeerID("abc@def$ghi"); id != "Mabc_def_ghi" {
 		t.Fatalf("bad id %s", id)
 	}
 }

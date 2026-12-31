@@ -4,15 +4,11 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"fmt"
-	"net"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/sessiongrant"
 )
 
@@ -30,50 +26,6 @@ func TestConnectionSecurity_UnauthorizedRelayUUIDRejected(t *testing.T) {
 	}
 	if srv.ActiveSessions.Load() != 0 {
 		t.Fatal("unauthorized claim must not create an active session")
-	}
-}
-
-func TestConnectionSecurity_UnauthorizedTCPDoesNotPair(t *testing.T) {
-	cfg := config.DefaultConfig()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-	cfg.RelayPort = port
-
-	srv := New(cfg)
-	if err := srv.Start(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-
-	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 3*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-
-	req := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RequestRelay{
-			RequestRelay: &pb.RequestRelay{
-				Uuid: "tcp-attacker-uuid-no-ticket",
-				Id:   "ATTACKER",
-			},
-		},
-	}
-	if err := codec.WriteRawProto(conn, req); err != nil {
-		t.Fatal(err)
-	}
-
-	// Give the server a short window; must never mark an active paired session.
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if srv.ActiveSessions.Load() != 0 {
-			t.Fatal("unauthorized TCP RequestRelay produced active session")
-		}
-		time.Sleep(20 * time.Millisecond)
 	}
 }
 

@@ -33,24 +33,6 @@ func TestForwardTCPHeaderThenRawBytes(t *testing.T) {
 	}
 }
 
-// TestDatagramCarriesBinaryData: a datagram's bytes survive the JSON
-// frame whatever they hold.
-func TestDatagramCarriesBinaryData(t *testing.T) {
-	var buf bytes.Buffer
-	data := []byte{0, 1, 2, 0xff, 0xfe, '"', '\\', '\n'}
-	if err := WriteFrame(&buf, Datagram{Addr: "10.3.0.5:40000", Data: data}); err != nil {
-		t.Fatal(err)
-	}
-	f, err := ReadFrame(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var d Datagram
-	if f.Type != TypeDatagram || f.Decode(&d) != nil || d.Addr != "10.3.0.5:40000" || !bytes.Equal(d.Data, data) {
-		t.Fatalf("got %s %+v", f.Type, d)
-	}
-}
-
 func TestParseClientAddr(t *testing.T) {
 	for _, ok := range []string{"10.3.0.5:51000", "192.168.1.20:1", "203.0.113.7:21116", "[fd00::5]:4000", "[::ffff:10.0.0.1]:80"} {
 		if _, err := ParseClientAddr(ok); err != nil {

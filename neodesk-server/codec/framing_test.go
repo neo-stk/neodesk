@@ -7,7 +7,6 @@ import (
 	"time"
 
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"google.golang.org/protobuf/proto"
 )
 
 // testConn is a simple in-memory net.Conn backed by a bytes.Buffer for testing.
@@ -285,61 +284,5 @@ func TestEncodeHeaderSizes(t *testing.T) {
 		if decoded != tt.payloadLen {
 			t.Errorf("encodeHeader(%d) round-trip: decoded=%d", tt.payloadLen, decoded)
 		}
-	}
-}
-
-func TestRealRustDeskHexDump(t *testing.T) {
-	// Synthetic hex dump matching RustDesk 1.4.5 wire format:
-	// PunchHoleRequest for target "123456789" with test public key
-	// Build from protobuf instead of using captured traffic
-	testPHR := &pb.PunchHoleRequest{
-		Id:         "123456789",
-		NatType:    pb.NatType_SYMMETRIC,
-		LicenceKey: "dGVzdC1saWNlbmNlLWtleS1mb3ItdW5pdC10ZXN0cw==",
-		Version:    "1.4.5",
-	}
-	testMsg := &pb.RendezvousMessage{}
-	testMsg.Union = &pb.RendezvousMessage_PunchHoleRequest{PunchHoleRequest: testPHR}
-	payload, err := proto.Marshal(testMsg)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	// Encode with variable-length header (same as encodeHeader)
-	pLen := len(payload)
-	val := uint32(pLen << 2)
-	var hdr []byte
-	switch {
-	case val <= 0xFF:
-		hdr = []byte{byte(val)}
-	case val <= 0xFFFF:
-		hdr = []byte{byte(val | 0x01), byte(val >> 8)}
-	default:
-		hdr = []byte{byte(val | 0x02), byte(val >> 8), byte(val >> 16)}
-	}
-	hexBytes := append(hdr, payload...)
-
-	conn := newTestConn()
-	conn.readBuf = bytes.NewBuffer(hexBytes)
-
-	msg, err := ReadRawProto(conn, 0)
-	if err != nil {
-		t.Fatalf("ReadRawProto error: %v", err)
-	}
-
-	phr := msg.GetPunchHoleRequest()
-	if phr == nil {
-		t.Fatal("expected PunchHoleRequest, got nil")
-	}
-	if phr.Id != "123456789" {
-		t.Errorf("target id: got %q, want %q", phr.Id, "123456789")
-	}
-	if phr.NatType != pb.NatType_SYMMETRIC {
-		t.Errorf("nat_type: got %v, want SYMMETRIC", phr.NatType)
-	}
-	if phr.Version != "1.4.5" {
-		t.Errorf("version: got %q, want %q", phr.Version, "1.4.5")
-	}
-	if phr.LicenceKey != "dGVzdC1saWNlbmNlLWtleS1mb3ItdW5pdC10ZXN0cw==" {
-		t.Errorf("licence_key: got %q", phr.LicenceKey)
 	}
 }

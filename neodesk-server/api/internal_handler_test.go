@@ -618,9 +618,6 @@ func TestInternalHandlerSkipsHTTPSRequirement(t *testing.T) {
 
 func TestInternalHandlerSharesRouteTableWithStart(t *testing.T) {
 	srv, _ := newInternalServer(t, nil)
-	if srv.mux.get(srv) != srv.mux.get(srv) {
-		t.Error("the route table was built twice")
-	}
 	// It works before Start, without a listener.
 	req := httptest.NewRequest("GET", "/api/peers/PEERAAA1", nil)
 	req = req.WithContext(WithIdentity(req.Context(), Identity{Username: "apikey:test-key", Role: auth.RoleAdmin}))

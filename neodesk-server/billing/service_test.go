@@ -31,17 +31,3 @@ func TestSweepStalePendingRelays(t *testing.T) {
 		t.Fatal("fresh pending relay should remain")
 	}
 }
-
-func TestOverageSplit(t *testing.T) {
-	remaining := 5
-	billed := 12
-	included := min(billed, remaining)
-	overage := 0
-	if billed > remaining {
-		overage = billed - remaining
-	}
-	if included != 5 || overage != 7 {
-		t.Fatalf("included=%d overage=%d", included, overage)
-	}
-	_ = time.Now()
-}

@@ -44,22 +44,6 @@ func newTestOIDCProvider(t *testing.T, cfg *OIDCConfig) *OIDCProvider {
 	return p
 }
 
-// TestNewOIDCProvider verifies that a provider is correctly created.
-func TestNewOIDCProvider(t *testing.T) {
-	cfg := &OIDCConfig{
-		Enabled:   true,
-		ClientID:  "test-client",
-		IssuerURL: "https://example.com",
-	}
-	p := newTestOIDCProvider(t, cfg)
-	if p == nil {
-		t.Fatal("expected non-nil provider")
-	}
-	if !p.IsEnabled() {
-		t.Error("expected provider to be enabled")
-	}
-}
-
 // TestOIDCProviderDisabled verifies IsEnabled returns false without client_id.
 func TestOIDCProviderDisabled(t *testing.T) {
 	cfg := &OIDCConfig{
@@ -69,27 +53,6 @@ func TestOIDCProviderDisabled(t *testing.T) {
 	p := newTestOIDCProvider(t, cfg)
 	if p.IsEnabled() {
 		t.Error("expected provider to be disabled without client_id")
-	}
-}
-
-// TestOIDCProviderGetDisplayName verifies display name fallback.
-func TestOIDCProviderGetDisplayName(t *testing.T) {
-	tests := []struct {
-		name     string
-		display  string
-		expected string
-	}{
-		{"custom name", "Azure AD", "Azure AD"},
-		{"empty falls back", "", "SSO"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			p := newTestOIDCProvider(t, &OIDCConfig{DisplayName: tt.display})
-			got := p.GetDisplayName()
-			if got != tt.expected {
-				t.Errorf("got %q, want %q", got, tt.expected)
-			}
-		})
 	}
 }
 

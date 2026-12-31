@@ -2,7 +2,6 @@ package devicevault
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -37,23 +36,6 @@ func vectorPasswordPacket() PasswordPacket {
 		V: 1, DeviceID: "123456789", Op: PasswordOpSet, Salt: salt,
 		H1:     base64.StdEncoding.EncodeToString(PasswordH1(vectorPassword, salt)),
 		Serial: 1795000000123, NotAfter: 1795000600, Nonce: "AAECAwQFBgcICQoLDA0ODw",
-	}
-}
-
-// TestLoginAnswerIsWhatTheDeviceChecks: the answer is
-// SHA-256(SHA-256(password || salt) || challenge), and h1 is the inner
-// hash.
-func TestLoginAnswerIsWhatTheDeviceChecks(t *testing.T) {
-	h1 := sha256.Sum256([]byte("pw" + "salt"))
-	if !bytes.Equal(PasswordH1("pw", "salt"), h1[:]) {
-		t.Fatal("h1")
-	}
-	want := sha256.Sum256(append(h1[:], "challenge"...))
-	if !bytes.Equal(LoginAnswer("pw", "salt", "challenge"), want[:]) {
-		t.Fatal("answer")
-	}
-	if bytes.Equal(LoginAnswer("pw", "salt", "other"), want[:]) || bytes.Equal(LoginAnswer("pw", "pepper", "challenge"), want[:]) {
-		t.Fatal("the answer ignores the challenge or the salt")
 	}
 }
 

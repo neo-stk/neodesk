@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -135,19 +134,4 @@ func doPanelJSONWithKey(t *testing.T, method, url string, body any, key string) 
 	var parsed map[string]any
 	_ = json.NewDecoder(resp.Body).Decode(&parsed)
 	return resp, parsed
-}
-
-// Keep the catalog response stable: a reload must not reorder the sections,
-// or the console's cached copy would churn on every request.
-func TestPanelCatalogOrderIsStable(t *testing.T) {
-	first := make([]string, len(panelSectionCatalog))
-	for i, s := range panelSectionCatalog {
-		first[i] = s.Key
-	}
-	time.Sleep(2 * time.Millisecond)
-	for i, s := range panelSectionCatalog {
-		if first[i] != s.Key {
-			t.Fatalf("catalog order changed at %d: %q != %q", i, s.Key, first[i])
-		}
-	}
 }

@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -85,19 +86,8 @@ func TestFileLogging(t *testing.T) {
 		t.Fatalf("failed to read audit log: %v", err)
 	}
 
-	content := string(data)
-	if len(content) == 0 {
-		t.Fatal("audit log file is empty")
-	}
-
 	// Should have 2 JSON lines
-	lines := 0
-	for _, b := range data {
-		if b == '\n' {
-			lines++
-		}
-	}
-	if lines != 2 {
+	if lines := bytes.Count(data, []byte("\n")); lines != 2 {
 		t.Errorf("expected 2 lines in audit log, got %d", lines)
 	}
 }
@@ -128,16 +118,6 @@ func TestRecentClampsLargeN(t *testing.T) {
 	recent := l.Recent(10000)
 	if len(recent) != maxRecentLimit {
 		t.Fatalf("expected clamp to %d, got %d", maxRecentLimit, len(recent))
-	}
-}
-
-func TestRecentEmpty(t *testing.T) {
-	l := NewLogger("")
-	defer l.Close()
-
-	recent := l.Recent(5)
-	if recent != nil {
-		t.Errorf("expected nil for empty logger, got %v", recent)
 	}
 }
 

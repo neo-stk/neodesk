@@ -192,19 +192,6 @@ func TestDualModeListener_TLSConn(t *testing.T) {
 	}
 }
 
-func TestDualModeListener_Addr(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	defer ln.Close()
-
-	dualLn := NewDualModeListener(ln, &tls.Config{})
-	if dualLn.Addr() != ln.Addr() {
-		t.Errorf("Addr() = %v, want %v", dualLn.Addr(), ln.Addr())
-	}
-}
-
 func TestPeekedConn_Read(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

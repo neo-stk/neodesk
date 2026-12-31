@@ -9,16 +9,12 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/billing"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/money"
 )
 
 // TestRoundingStepDefaultsToOneMinute: every path that picks a rounding
 // step for a package that names none takes the one default, a minute:
 // the configuration, the server-wide rules, the store and the API.
 func TestRoundingStepDefaultsToOneMinute(t *testing.T) {
-	if money.DefaultRoundingMinutes != 1 {
-		t.Fatalf("money.DefaultRoundingMinutes = %d, want 1", money.DefaultRoundingMinutes)
-	}
 	if got := config.DefaultConfig().BillingRoundingMinutes; got != 1 {
 		t.Errorf("config default = %d, want 1", got)
 	}

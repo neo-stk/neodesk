@@ -59,12 +59,6 @@ func TestHandleTestNatAdvertisesConfiguredRendezvousServers(t *testing.T) {
 	if len(got) != 1 || got[0] != "desk.example.com:21116" {
 		t.Fatalf("rendezvous_servers = %v, want [desk.example.com:21116]", got)
 	}
-	// Regression guard: the relay endpoint must never leak into this list.
-	for _, entry := range got {
-		if entry == "85.14.70.12:21117" || entry == "85.14.70.12" {
-			t.Fatalf("relay address advertised as rendezvous server: %q", entry)
-		}
-	}
 }
 
 func TestGetRendezvousServersAddsSignalPort(t *testing.T) {

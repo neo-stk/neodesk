@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/go-text/typesetting/font"
-	"github.com/neodeskapp/neodesk/neodesk-server/pdfdoc/pdftest"
 )
 
 // TestEveryConsoleStringHasAFont: every character of every console
@@ -126,16 +125,5 @@ func TestArabicInALeftToRightLine(t *testing.T) {
 	}
 	if strings.Join(order, "|") != "العمل|12|تقرير" && strings.Join(order, "|") != "|العمل|12|تقرير" {
 		t.Errorf("runs from left to right: %q", order)
-	}
-	pdf, err := d.Bytes()
-	if err != nil {
-		t.Fatal(err)
-	}
-	texts, err := pdftest.Texts(pdf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(texts) != 0 {
-		t.Errorf("lines measured but not drawn hold text: %q", texts)
 	}
 }

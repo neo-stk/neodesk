@@ -59,15 +59,13 @@ func TestRendezvousMetrics(t *testing.T) {
 		`neodesk_rendezvous_requests_total{transport="udp",type="relay"} 2`,
 		`neodesk_rendezvous_requests_total{transport="tcp",type="punch_hole"} 1`,
 		`neodesk_rendezvous_failures_total{reason="offline",type="relay"} 1`,
+		`neodesk_rendezvous_failures_total{reason="offline",type="punch_hole"} 1`,
 		`neodesk_rendezvous_request_duration_seconds_count{type="relay"} 2`,
 		`neodesk_rendezvous_request_duration_seconds_count{type="punch_hole"} 1`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("metrics lack %s:\n%s", want, got)
 		}
-	}
-	if !strings.Contains(got, `neodesk_rendezvous_failures_total{reason=`) || !strings.Contains(got, `type="punch_hole"} 1`) {
-		t.Errorf("the refused TCP punch is not counted:\n%s", got)
 	}
 }
 

@@ -202,6 +202,7 @@ func TestIsMissingClientSessionsTable(t *testing.T) {
 	}
 }
 
+// Nobody signs in as user 0: the check refuses it, and so does the database.
 func TestIssueClientSessionRejectsZeroUserID(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()

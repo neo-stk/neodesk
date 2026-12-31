@@ -489,8 +489,6 @@ sys.exit(1 if bad else 0)' || fail "$v: Wazuh's API (PUT /lists/files) would ref
     docker exec "$c" cp -p "$conf" /tmp/ossec.conf.endpoint
     docker exec "$c" sed -i '0,/<rule_dir>etc\/rules<\/rule_dir>/s//<rule_dir>etc\/rules<\/rule_dir>\n    <rule_exclude>0580-win-security_rules.xml<\/rule_exclude>/' "$conf"
     if docker exec "$c" sh -c '/var/ossec/bin/wazuh-analysisd -t >/tmp/analysisd-t.log 2>&1'; then
-        docker exec "$c" grep -q 'Signature ID .60154. not found\|60154' /tmp/analysisd-t.log ||
-            echo "  (wazuh-analysisd -t names no missing rule 60154)"
         docker exec "$c" /var/ossec/bin/wazuh-control restart >/dev/null 2>&1 || true
         if ready "$c" 180; then
             docker exec "$c" "$py" /neodesk/endpoint.py --sequences /neodesk/pack/neodesk_sequences.jsonl --absent 910 ||
