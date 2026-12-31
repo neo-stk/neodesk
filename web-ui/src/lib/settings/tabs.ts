@@ -12,7 +12,10 @@
  * Backups. Both searches and the links into settings go by place.
  */
 
+import { decodeHash } from '#lib/redirects.ts';
 import { SEARCH_INDEX, TAB_IDS } from './search-index.ts';
+
+export { decodeHash };
 
 export const TABS = [
 	'general',
@@ -31,23 +34,6 @@ export const TABS = [
 	'device-fields'
 ] as const;
 export type TabId = (typeof TABS)[number];
-
-/**
- * Tabs only people with server.config may open (tabAllowed has the
- * others). Sign-in holds only what applies to everyone since your own
- * password and two-factor sign-in moved to Your account.
- */
-export const ADMIN_TABS: readonly TabId[] = [
-	'auth',
-	'ldap',
-	'sso',
-	'joining',
-	'email',
-	'time',
-	'meshcentral',
-	'quicksupport',
-	'integrations'
-];
 
 /** The tab's name: page title, breadcrumb and search results */
 export const TAB_TITLE: Readonly<Record<TabId, string>> = {
@@ -217,16 +203,6 @@ export function hashTab(hash: string): TabId | null {
 	const name = decodeHash(hash);
 	if (name === 'server') return 'general';
 	return isTab(name) ? name : null;
-}
-
-/** "#public-endpoints" → "public-endpoints" (decoded; a broken escape stays as it is) */
-export function decodeHash(hash: string): string {
-	const raw = hash.replace(/^#/, '');
-	try {
-		return decodeURIComponent(raw);
-	} catch {
-		return raw;
-	}
 }
 
 let idPlace: Map<string, PlaceId> | null = null;

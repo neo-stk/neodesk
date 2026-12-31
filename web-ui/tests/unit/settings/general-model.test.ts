@@ -26,8 +26,7 @@ describe('the parts of one save', () => {
 			'endpoints',
 			'connection'
 		]);
-		expect(changedParts([change('scope')])).toEqual(['scope']);
-		expect(changedParts([change('availability_days'), change('enabled_unknown')])).toEqual(['availability']);
+		expect(changedParts([change('mode'), change('enabled_unknown')])).toEqual(['connection']);
 		expect(changedParts([])).toEqual([]);
 	});
 

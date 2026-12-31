@@ -23,14 +23,7 @@
 	import { formatBytes, formatNumber } from '#lib/i18n/format.ts';
 	import { has, t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { onRestartCanceled, showRestartPrompt } from '#lib/settings/restart.svelte.ts';
-	import {
-		fileLabelKey,
-		groupFiles,
-		isDirty,
-		newFileText,
-		restartHintKey,
-		showsRestart
-	} from '#lib/settings-b/advanced.ts';
+	import { fileLabelKey, groupFiles, restartHintKey, showsRestart } from '#lib/settings-b/advanced.ts';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -72,7 +65,7 @@
 	const groups = $derived(groupFiles(files));
 	const catalog = $derived(open ? files.find((f) => f.id === open?.id) : undefined);
 	const writable = $derived(!!catalog?.writable);
-	const dirty = $derived(!!open && isDirty(text, original));
+	const dirty = $derived(!!open && text !== original);
 	const restartRow = $derived(
 		showsRestart(
 			catalog ?? (open ? { requires_restart: open.requires_restart, exists: true, can_create: false } : null)
@@ -118,7 +111,7 @@
 				created: true
 			};
 			original = '';
-			text = newFileText(t('settings.advanced_new_file_hint'));
+			text = `# ${t('settings.advanced_new_file_hint')}\n`;
 			// The hint line is a start, not a change
 			original = text;
 			loadingFile = false;
@@ -147,10 +140,6 @@
 
 	async function save() {
 		if (!open) return;
-		if (!writable) {
-			toast.error(t('settings.advanced_error_not_writable'));
-			return;
-		}
 		const yes = await confirm({
 			title: t('settings.confirm.advanced_save_title'),
 			message: t('settings.advanced_save_confirm'),

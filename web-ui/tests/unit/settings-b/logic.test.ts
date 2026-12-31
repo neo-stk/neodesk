@@ -8,13 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { ConfigFile } from '../../../src/lib/api/settings-system.ts';
-import {
-	groupFiles,
-	isDirty,
-	newFileText,
-	restartHintKey,
-	showsRestart
-} from '../../../src/lib/settings-b/advanced.ts';
+import { groupFiles, restartHintKey, showsRestart } from '../../../src/lib/settings-b/advanced.ts';
 import {
 	canRestore,
 	fileKind,
@@ -35,7 +29,7 @@ import {
 	missingAreas,
 	showsReviewNote
 } from '../../../src/lib/settings-b/languages.ts';
-import { chosenZone, skewValid, zoneChoices, zoneLabel, zoneNow } from '../../../src/lib/settings-b/time.ts';
+import { chosenZone, skewValid, zoneChoices, zoneNow } from '../../../src/lib/settings-b/time.ts';
 import { zoneOffset } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import {
@@ -50,11 +44,9 @@ import {
 	installBlocked,
 	isDockerMode,
 	isRecoverableDisconnect,
-	needsReload,
 	preflightNotice,
 	progressPercent,
 	recoveredResult,
-	retentionValid,
 	shaMatches
 } from '../../../src/lib/settings-b/updates.ts';
 
@@ -77,10 +69,6 @@ describe('time zones', () => {
 		expect(list).not.toContain('Bad/Zone');
 		const regional = list.filter((z) => z.includes('/'));
 		expect(regional).toEqual([...regional].sort());
-	});
-
-	test('label with the offset, underscores as spaces', () => {
-		expect(zoneLabel('America/New_York', winter)).toBe('America/New York (UTC-05:00)');
 	});
 
 	test('the custom name wins over the pick', () => {
@@ -276,12 +264,10 @@ describe('updates', () => {
 	});
 
 	test('changed parts with their files, empty parts left out, unknown parts as other', () => {
-		const rows = componentRows({ console: ['a', 'b'], server: [], webui: ['u'], agent: ['x'], weird: ['y'] });
+		const rows = componentRows({ webui: ['a', 'b'], server: [], weird: ['y'] });
 		expect(rows).toEqual([
-			{ id: 'console', label: 'updates.component_console', auto: true, files: 2 },
 			// The new console's sources: part of the console, rebuilt on the server by the update
-			{ id: 'webui', label: 'updates.component_console', auto: true, files: 1 },
-			{ id: 'agent', label: 'updates.component_companion', auto: false, files: 1 },
+			{ id: 'webui', label: 'updates.component_console', auto: true, files: 2 },
 			{ id: 'weird', label: 'updates.component_other', auto: false, files: 1 }
 		]);
 		expect(hasServerUpdate({ commits: [], grouped: { server: ['s'] }, total_files: 1 })).toBe(true);
@@ -319,7 +305,7 @@ describe('updates', () => {
 		expect(installBlocked(null)).toBe(false);
 	});
 
-	test('failures and reloads', () => {
+	test('failures', () => {
 		expect(hasUpdateFailures({ failed: [], services_failed: [] })).toBe(false);
 		expect(hasUpdateFailures({ failed: [{}] })).toBe(true);
 		expect(hasUpdateFailures({ services_failed: [{}] })).toBe(true);
@@ -327,8 +313,6 @@ describe('updates', () => {
 		expect(hasUpdateFailures({ restartTimeout: true })).toBe(true);
 		expect(hasUpdateFailures({ server_deploy: { success: false } })).toBe(true);
 		expect(hasUpdateFailures(null)).toBe(false);
-		expect(needsReload(['web-nodejs/public/js/app.js'])).toBe(true);
-		expect(needsReload(['README.md', { file: 'x' }])).toBe(false);
 	});
 
 	test('a cut-off install call may still finish on the server', () => {
@@ -383,14 +367,6 @@ describe('updates', () => {
 		expect(currentStep('console', 'pending')).toBe(2);
 		expect(currentStep('confirm', 'pending')).toBe(1);
 	});
-
-	test('backups to keep', () => {
-		expect(retentionValid(0)).toBe(true);
-		expect(retentionValid(1000)).toBe(true);
-		expect(retentionValid(1001)).toBe(false);
-		expect(retentionValid(2.5)).toBe(false);
-		expect(retentionValid(-1)).toBe(false);
-	});
 });
 
 describe('configuration files', () => {
@@ -427,9 +403,6 @@ describe('configuration files', () => {
 		expect(showsRestart(file({ requires_restart: 'none' }))).toBe(false);
 		expect(showsRestart(file({ requires_restart: 'console', exists: false, can_create: false }))).toBe(false);
 		expect(showsRestart(null)).toBe(false);
-		expect(newFileText('New file')).toBe('# New file\n');
-		expect(isDirty('a', 'a')).toBe(false);
-		expect(isDirty('a\n', 'a')).toBe(true);
 	});
 });
 

@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte';
 	import { getOverview, type Overview } from '#lib/api/audit.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import BooleanStatus from '#lib/ui/BooleanStatus.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
@@ -37,10 +37,6 @@
 		untrack(() => void load());
 	});
 
-	function translated(key: string, fallback: string): string {
-		const v = t(key);
-		return v === key ? fallback : v;
-	}
 	/** The legend's word: the string without its number (the bar's legend puts the number first) */
 	const legendWord = (key: string) => t(key).replace('{n}', '').replace(/\s+/g, ' ').trim();
 
@@ -54,17 +50,14 @@
 	]);
 </script>
 
-{#snippet nameCell(c: Check)}{translated(`security_audit.check_${c.id}`, c.name)}{#if !c.pass}<span
-			class="cell-sub todo-sub">{translated(`security_audit.fix_${c.id}`, '')}</span
+{#snippet nameCell(c: Check)}{tf(`security_audit.check_${c.id}`, c.name)}{#if !c.pass}<span
+			class="cell-sub todo-sub">{tf(`security_audit.fix_${c.id}`, '')}</span
 		>{/if}{/snippet}
 {#snippet statusCell(c: Check)}<Status
 		tone={c.pass ? 'good' : 'danger'}
 		label={c.pass ? t('security_audit.passed') : t('security_audit.failed')}
 	/>{/snippet}
-{#snippet todoCell(c: Check)}{#if c.pass}<Empty />{:else}{translated(
-			`security_audit.fix_${c.id}`,
-			''
-		)}{/if}{/snippet}
+{#snippet todoCell(c: Check)}{#if c.pass}<Empty />{:else}{tf(`security_audit.fix_${c.id}`, '')}{/if}{/snippet}
 {#snippet num(v: number | null)}{#if v === null}<Empty />{:else}{formatNumber(v)}{/if}{/snippet}
 {#snippet failedLogins()}{@render num(data?.stats.failed_logins ?? null)}{/snippet}
 {#snippet blocked()}{@render num(data?.stats.bans ?? null)}{/snippet}

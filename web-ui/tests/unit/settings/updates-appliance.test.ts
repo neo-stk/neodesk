@@ -47,9 +47,6 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 			services_failed: [],
 			needs_console_restart: false,
 			console_restart_blocked: null,
-			agentRebuildQueued: false,
-			agentRebuildDeferred: false,
-			agentRebuildRemoteSHA: '',
 			host_updater_requested: true
 		};
 	})

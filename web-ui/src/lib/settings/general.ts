@@ -12,10 +12,10 @@ import { PartlySaved, type Change } from '#lib/ui/settings/draft.svelte.ts';
 import { ipv6, isHttpUrl } from '#lib/util/address.ts';
 import { wholeInRange } from '#lib/util/numbers.ts';
 
-export type GeneralPart = 'endpoints' | 'connection' | 'scope' | 'availability';
+export type GeneralPart = 'endpoints' | 'connection';
 
 /** The order the parts are saved in, as on the page */
-export const GENERAL_PARTS: readonly GeneralPart[] = ['endpoints', 'connection', 'scope', 'availability'];
+export const GENERAL_PARTS: readonly GeneralPart[] = ['endpoints', 'connection'];
 
 /** The draft fields of each part */
 export const partFields: Readonly<Record<GeneralPart, readonly string[]>> = {
@@ -27,9 +27,7 @@ export const partFields: Readonly<Record<GeneralPart, readonly string[]>> = {
 		'allow_shared_nat_initiator',
 		'logged_in_only_initiator',
 		'operator_only_outbound'
-	],
-	scope: ['scope'],
-	availability: ['availability_enabled', 'availability_days']
+	]
 };
 
 /** The parts of a tab that have a change, in the order given */
@@ -42,7 +40,7 @@ export function partsWithChanges<P extends string>(
 	return order.filter((p) => table[p].some((f) => fields.has(f)));
 }
 
-/** The parts Settings › General or Joining send: those with a change, in the order of the page */
+/** The parts Settings › General sends: those with a change, in the order of the page */
 export function changedParts(changes: readonly Pick<Change, 'field'>[]): GeneralPart[] {
 	return partsWithChanges(changes, partFields, GENERAL_PARTS);
 }
@@ -237,35 +235,12 @@ export function meshGroupIdValid(id: string): boolean {
 	return /^[A-Za-z0-9._-]{1,64}$/.test(id);
 }
 
-/** "Saved: A, B." or '' when nothing was saved */
-export function savedLine(saved: readonly string[], sentence: (parts: string) => string): string {
-	return saved.length ? sentence(saved.join(', ')) : '';
-}
-
 /** The variable that sets each address of the side column */
 export const ENDPOINT_VARIABLES = {
 	host: 'PUBLIC_SERVER_ID',
 	relay: 'PUBLIC_RELAY_SERVER',
 	api: 'PUBLIC_API_URL'
 } as const;
-
-/**
- * Where an address of the side column comes from, as its label says:
- * saved on this page, a variable of the server's environment (named), or
- * found automatically. PANEL_PUBLIC_HOST and RELAY_SERVERS (the address
- * the Docker installer found) come from the environment too.
- */
-export function endpointSourceLabel(
-	source: string | undefined,
-	variable: string,
-	t: (key: string, params?: Record<string, string>) => string
-): string {
-	if (source === 'saved') return t('settings.side.src_page');
-	if (source === 'env') return t('settings.side.src_env', { name: variable });
-	if (source === 'panel_host') return t('settings.side.src_env', { name: 'PANEL_PUBLIC_HOST' });
-	if (source === 'relay_servers') return t('settings.side.src_env', { name: 'RELAY_SERVERS' });
-	return t('settings.side.src_auto');
-}
 
 /**
  * The line under an empty address field of Settings › General: which

@@ -83,7 +83,7 @@ export const REDIRECTS: readonly Redirect[] = [
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** "#account-password" → "account-password" (decoded; a broken escape stays as it is) */
-function decodeId(hash: string): string {
+export function decodeHash(hash: string): string {
 	const raw = hash.replace(/^#/, '');
 	try {
 		return decodeURIComponent(raw);
@@ -99,7 +99,7 @@ function decodeId(hash: string): string {
 export function redirectTarget(path: string, search = '', hash = ''): string | null {
 	const old = new URLSearchParams(search);
 	const tab = old.get('tab');
-	const oldId = decodeId(hash);
+	const oldId = decodeHash(hash);
 	for (const r of REDIRECTS) {
 		if (!same(path, r.from)) continue;
 		if (r.tab !== undefined && (tab === null || !same(tab, r.tab))) continue;

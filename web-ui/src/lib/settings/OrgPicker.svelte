@@ -12,25 +12,14 @@
 
 	interface Props {
 		label: string;
-		hint?: string;
 		orgs: readonly { id: string; name: string }[];
 		value: string;
 		onchange: (id: string) => void;
 		id?: string;
 		placeholder?: string;
-		disabled?: boolean;
 	}
 
-	let {
-		label,
-		hint,
-		orgs,
-		value,
-		onchange,
-		id = 'scope-org',
-		placeholder,
-		disabled = false
-	}: Props = $props();
+	let { label, orgs, value, onchange, id = 'scope-org', placeholder }: Props = $props();
 
 	const options = $derived([
 		...(placeholder ? [{ value: '', label: placeholder }] : []),
@@ -38,13 +27,12 @@
 	]);
 </script>
 
-<Field {label} {hint} {id} width="host">
+<Field {label} {id} width="host">
 	{#snippet children(f)}
 		<Select
 			{...f}
 			{options}
 			{value}
-			{disabled}
 			onchange={(e) => onchange((e.currentTarget as HTMLSelectElement).value)}
 		/>
 	{/snippet}

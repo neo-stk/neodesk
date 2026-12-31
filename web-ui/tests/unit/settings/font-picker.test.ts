@@ -99,7 +99,7 @@ describe('fonts that come late', () => {
 });
 
 describe('font picker in a setting row', () => {
-	test('bare: the row names and describes it; the picker draws no label of its own', () => {
+	test('the row names and describes it; the picker draws no label of its own', () => {
 		const help = document.createElement('p');
 		help.id = 'row-help';
 		help.textContent = 'Used for headings.';
@@ -110,7 +110,6 @@ describe('font picker in a setting row', () => {
 			source: 'google',
 			category: '',
 			canEdit: true,
-			bare: true,
 			inputId: 'row-control',
 			describedby: 'row-help'
 		});

@@ -18,7 +18,6 @@ import {
 	currentStep,
 	hasUpdateFailures,
 	isRecoverableDisconnect,
-	needsReload,
 	progressPercent,
 	recoveredResult,
 	shaMatches,
@@ -55,9 +54,6 @@ export const RESTART_MAX = 90;
 function allPending(): Record<PhaseId, PhaseState> {
 	return Object.fromEntries(PHASES.map((p) => [p.id, 'pending'])) as Record<PhaseId, PhaseState>;
 }
-
-const say = (key: string, fallback: string, params?: Record<string, string | number>) =>
-	tf(key, fallback, params);
 
 export class InstallRun {
 	phases = $state<Record<PhaseId, PhaseState>>(allPending());
@@ -96,7 +92,7 @@ export class InstallRun {
 		this.log = [];
 		this.outcome = null;
 		this.state = 'running';
-		this.detail = say('updates.preparing', 'Preparing…');
+		this.detail = tf('updates.preparing', 'Preparing…');
 		let before = '';
 		try {
 			before = await this.#deps.consoleVersion();
@@ -104,10 +100,9 @@ export class InstallRun {
 			/* unknown: any answer after the restart counts */
 		}
 		this.setPhase('confirm', 'done');
-		if (create_backup) this.setPhase('backup', 'active', say('updates.creating_backup', 'Creating backup…'));
-		else
-			this.setPhase('backup', 'skipped', say('updates.backup_skipped', 'Backup skipped (per user choice)'));
-		this.setPhase('console', 'active', say('updates.downloading', 'Downloading files…'));
+		if (create_backup) this.setPhase('backup', 'active', tf('updates.creating_backup', 'Creating backup…'));
+		else this.setPhase('backup', 'skipped', tf('updates.backup_skipped', 'Backup skipped (per user choice)'));
+		this.setPhase('console', 'active', tf('updates.downloading', 'Downloading files…'));
 		this.logLine(`Starting update to ${sha.slice(0, 7)}…`);
 
 		let result: InstallResult & { recoveredAfterDisconnect?: boolean };
@@ -116,7 +111,7 @@ export class InstallRun {
 				result = await this.#deps.install(sha, create_backup);
 			} catch (err) {
 				if (!isRecoverableDisconnect(err)) throw err;
-				const msg = say(
+				const msg = tf(
 					'updates.proxy_timeout_recovering',
 					'Gateway/proxy timeout — checking whether the update is still running on the server…'
 				);
@@ -128,7 +123,7 @@ export class InstallRun {
 			const message =
 				err instanceof Error && err.message
 					? err.message
-					: say('updates.install_failed', 'Update installation failed');
+					: tf('updates.install_failed', 'Update installation failed');
 			const active = PHASES.find((p) => this.phases[p.id] === 'active');
 			if (active) this.setPhase(active.id, 'error', message);
 			this.logLine(`ERROR: ${message}`);
@@ -147,16 +142,16 @@ export class InstallRun {
 				st = await this.#deps.status();
 			} catch {
 				// The console may be restarting in the middle: keep waiting
-				this.setPhase('restart', 'active', say('updates.restarting', 'Waiting for console to restart…'));
+				this.setPhase('restart', 'active', tf('updates.restarting', 'Waiting for console to restart…'));
 			}
 			if (st?.in_progress) {
 				if (!sawRunning)
-					this.logLine(say('updates.install_still_running', 'Update is still running on the server…'));
+					this.logLine(tf('updates.install_still_running', 'Update is still running on the server…'));
 				sawRunning = true;
 				this.setPhase(
 					'console',
 					'active',
-					say('updates.install_still_running', 'Update is still running on the server…')
+					tf('updates.install_still_running', 'Update is still running on the server…')
 				);
 			} else if (st) {
 				const last = st.last_result;
@@ -164,7 +159,7 @@ export class InstallRun {
 				if (failure) throw new Error(failure.error);
 				if (st.pending || shaMatches(st.local_sha, sha)) {
 					this.logLine(
-						say(
+						tf(
 							'updates.install_recovered',
 							'Update finished on the server after the browser connection dropped'
 						)
@@ -172,12 +167,12 @@ export class InstallRun {
 					return recoveredResult(st, sha);
 				}
 				// It ran, has ended, and the old version is still in place
-				if (sawRunning) throw new Error(say('updates.install_failed', 'Update installation failed'));
+				if (sawRunning) throw new Error(tf('updates.install_failed', 'Update installation failed'));
 			}
 			await this.#deps.sleep(RECOVERY_STEP_MS);
 		}
 		throw new Error(
-			say(
+			tf(
 				'updates.install_recovery_timeout',
 				'Timed out waiting for the update to finish after a gateway disconnect.'
 			)
@@ -195,56 +190,36 @@ export class InstallRun {
 		if (result.server_build) {
 			if (result.server_build.success && !deployFailed) {
 				const secs = result.server_build.duration_ms ? Math.round(result.server_build.duration_ms / 1000) : 0;
-				const built = say('updates.server_built', 'Server program downloaded and checked');
+				const built = tf('updates.server_built', 'Server program downloaded and checked');
 				const detail = secs ? `${built}, ${formatDuration(secs)}` : built;
 				this.setPhase('server', 'done', detail);
 				this.logLine(detail);
 			} else if (result.server_build.success && deployFailed) {
-				const detail = say('updates.server_deploy_failed', 'Server deploy failed');
+				const detail = tf('updates.server_deploy_failed', 'Server deploy failed');
 				this.setPhase('server', 'error', detail);
 				this.logLine(`${detail}: ${result.server_deploy?.error ?? ''}`);
 			} else {
-				const detail = say('updates.server_build_failed', 'The server program could not be downloaded');
+				const detail = tf('updates.server_build_failed', 'The server program could not be downloaded');
 				this.setPhase('server', 'error', detail);
 				this.logLine(`${detail}: ${result.server_build.error ?? ''}`);
 			}
 		} else if (result.recoveredAfterDisconnect) {
-			this.setPhase('server', 'done', say('updates.install_recovered', 'Update finished on the server'));
+			this.setPhase('server', 'done', tf('updates.install_recovered', 'Update finished on the server'));
 		} else {
-			this.setPhase('server', 'skipped', say('updates.server_skipped', 'Server program skipped'));
+			this.setPhase('server', 'skipped', tf('updates.server_skipped', 'Server program skipped'));
 		}
 		this.logLine(
-			`${say('updates.applied', 'Applied')}: ${result.applied?.length ?? 0}, ${say('updates.failed', 'Failed')}: ${
+			`${tf('updates.applied', 'Applied')}: ${result.applied?.length ?? 0}, ${tf('updates.failed', 'Failed')}: ${
 				result.failed?.length ?? 0
-			}, ${say('updates.removed', 'Removed')}: ${result.removed?.length ?? 0}`
+			}, ${tf('updates.removed', 'Removed')}: ${result.removed?.length ?? 0}`
 		);
-		if (result.agentRebuildDeferred) {
-			this.logLine(
-				`NeoDesk Companion rebuild deferred until the console restarts (${result.agentRebuildRemoteSHA?.slice(0, 7) || 'pending'}).`
-			);
-		} else if (result.agentRebuildQueued) {
-			this.logLine(
-				say(
-					'updates.companion_rebuild_queued',
-					'Rebuild of {{count}} NeoDesk Companion bundle(s) queued ({{staged}}/{{paths}} source files synced).'
-				)
-					.replace('{{count}}', String(result.agentRebuildBundles ?? '?'))
-					.replace('{{staged}}', String(result.agentSourcesStaged ?? 0))
-					.replace('{{paths}}', String(result.agentSourcePaths ?? 0))
-			);
-		}
-		for (const f of result.failed ?? []) {
-			this.logLine(
-				f.file === 'support-agent-source-sync'
-					? `${say('updates.companion_source_sync_failed', 'Syncing the NeoDesk Companion sources failed, so the bundle rebuild may be incomplete.')} ${f.error ?? ''}`
-					: `${f.file}: ${f.error ?? ''}`
-			);
-		}
+		for (const f of result.failed ?? []) this.logLine(`${f.file}: ${f.error ?? ''}`);
+
 		for (const s of result.services_failed ?? []) this.logLine(`${s.service}: ${s.error ?? ''}`);
 
 		if (result.needs_console_restart && !result.console_restart_blocked) {
-			this.setPhase('restart', 'active', say('updates.restarting', 'Waiting for console to restart…'));
-			this.logLine(say('updates.console_will_restart', 'Console process will restart now…'));
+			this.setPhase('restart', 'active', tf('updates.restarting', 'Waiting for console to restart…'));
+			this.logLine(tf('updates.console_will_restart', 'Console process will restart now…'));
 			// systemd/NSSM need a few seconds to replace the process
 			await this.#deps.sleep(result.recoveredAfterDisconnect ? 2000 : 8000);
 			await this.#waitForRestart(result, before);
@@ -254,12 +229,12 @@ export class InstallRun {
 			this.setPhase(
 				'done',
 				'done',
-				say('updates.complete_with_errors', 'The update finished, but some steps failed.')
+				tf('updates.complete_with_errors', 'The update finished, but some steps failed.')
 			);
 			this.#end(hasUpdateFailures(result) ? 'partial_error' : 'success_no_reload', result);
 		} else {
-			this.setPhase('restart', 'skipped', say('updates.no_restart_needed', 'No restart required'));
-			this.setPhase('done', 'done', say('updates.complete', 'Update applied'));
+			this.setPhase('restart', 'skipped', tf('updates.no_restart_needed', 'No restart required'));
+			this.setPhase('done', 'done', tf('updates.complete', 'Update applied'));
 			this.#end(hasUpdateFailures(result) ? 'partial_error' : 'success_no_reload', result);
 		}
 	}
@@ -269,14 +244,14 @@ export class InstallRun {
 			this.setPhase(
 				'restart',
 				'active',
-				`${say('updates.restarting', 'Waiting for console to restart…')} (${attempt}/${RESTART_MAX})`
+				`${tf('updates.restarting', 'Waiting for console to restart…')} (${attempt}/${RESTART_MAX})`
 			);
 			try {
 				const version = await this.#deps.consoleVersion();
 				if (!(before && version && version === before)) {
-					const done = say('updates.restart_complete', 'Console restarted successfully');
+					const done = tf('updates.restart_complete', 'Console restarted successfully');
 					this.setPhase('restart', 'done', done);
-					this.setPhase('done', 'done', say('updates.complete', 'Update applied'));
+					this.setPhase('done', 'done', tf('updates.complete', 'Update applied'));
 					this.logLine(done);
 					const merged = { ...result, restartTimeout: false };
 					this.#end(hasUpdateFailures(merged) ? 'partial_error' : 'success_reload', merged);
@@ -288,9 +263,9 @@ export class InstallRun {
 			await this.#deps.sleep(RESTART_STEP_MS);
 		}
 		if (this.#stopped) return;
-		const late = say('updates.restart_timeout', 'The console did not come back in time.');
+		const late = tf('updates.restart_timeout', 'The console did not come back in time.');
 		this.setPhase('restart', 'warning', late);
-		this.setPhase('done', 'done', say('updates.complete', 'Update applied'));
+		this.setPhase('done', 'done', tf('updates.complete', 'Update applied'));
 		this.logLine(late);
 		this.#end('partial_error', { ...result, restartTimeout: true });
 	}
@@ -298,13 +273,5 @@ export class InstallRun {
 	#end(state: RunState, outcome: Outcome): void {
 		this.outcome = outcome;
 		this.state = state;
-	}
-
-	/** Changed web files: offer to load the page again */
-	get offersReload(): boolean {
-		return (
-			this.state === 'success_reload' ||
-			(this.state === 'success_no_reload' && needsReload(this.outcome?.applied))
-		);
 	}
 }

@@ -13,7 +13,7 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
-	import { roleLabel } from '#lib/settings/pickers.ts';
+	import { roleLabel } from '#lib/people/users.ts';
 	import { LIMITS, type Sharing } from './model.ts';
 
 	interface Props {

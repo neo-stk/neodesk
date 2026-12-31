@@ -287,6 +287,19 @@ export function formatRoleMap(rows: readonly RoleMapRow[], separator: '|' | '\n'
 		.join(separator);
 }
 
+/** The map in words, for the list of changes */
+export function roleMapWords(rows: unknown): string {
+	return (
+		(rows as RoleMapRow[])
+			.filter((r) => r.group.trim())
+			.map((r) => `${r.group} → ${r.role}`)
+			.join(', ') || tf('settings_ui.none', 'none')
+	);
+}
+
+/** A kept password in the list of changes: dots, or that there is none */
+export const secretWords = (v: unknown): string => (v ? '••••••' : tf('settings_ui.empty', 'empty'));
+
 /** What is wrong with each row ('' when nothing); an empty row is left out when saving */
 export function roleMapProblems(rows: readonly RoleMapRow[], roles: readonly string[]): string[] {
 	return rows.map((r, i) => {

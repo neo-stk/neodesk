@@ -51,13 +51,3 @@ export function showsRestart(
 ): boolean {
 	return !!file && file.requires_restart !== 'none' && !!(file.exists || file.can_create);
 }
-
-/** A file that doesn't exist yet opens with this line, so saving creates it */
-export function newFileText(hint: string): string {
-	return `# ${hint}\n`;
-}
-
-/** Unsaved: the editor's text differs from what was loaded */
-export function isDirty(text: string, original: string): boolean {
-	return text !== original;
-}

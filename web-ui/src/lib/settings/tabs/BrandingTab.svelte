@@ -118,13 +118,6 @@
 	/* ── Logo ── */
 
 	const LOGO_TYPES_LIST: readonly LogoType[] = ['default', 'text', 'icon', 'svg', 'image'];
-	const LOGO_LABEL: Record<LogoType, string> = {
-		default: 'branding.logo_type_default',
-		text: 'branding.logo_type_text',
-		icon: 'branding.logo_type_icon',
-		svg: 'branding.logo_type_svg',
-		image: 'branding.logo_type_image'
-	};
 
 	let logoFiles = $state<FileList | null>(null);
 	let logoPicker = $state<HTMLInputElement | null>(null);
@@ -441,7 +434,7 @@
 										value={kind}
 										group={v.logo_type}
 										onchange={() => setValue('logo_type', kind)}
-										label={t(LOGO_LABEL[kind])}
+										label={t(`branding.logo_type_${kind}`)}
 										aria-controls={kind === 'default' ? undefined : `logo-${kind}-panel`}
 									/>
 								{/each}

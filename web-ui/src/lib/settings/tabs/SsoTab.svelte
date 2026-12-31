@@ -57,7 +57,9 @@
 		splitNetworks,
 		suggestedRedirect,
 		type OidcValues,
-		type RoleMapRow
+		type RoleMapRow,
+		roleMapWords,
+		secretWords
 	} from '../signin.ts';
 	import { roleChoices, signInRoles } from '../signin-roles.ts';
 	import { storedSource } from '../sources.ts';
@@ -85,14 +87,8 @@
 	});
 
 	const onOff = (v: unknown) => (v ? t('settings.side.on') : t('settings.side.off'));
-	const secret = (v: unknown) => (v ? '••••••' : tf('settings_ui.empty', 'empty'));
 	const setOrNone = (v: unknown) =>
 		v ? tf('settings.sso.button_icon_set', 'set') : tf('settings_ui.none', 'none');
-	const mapWords = (v: unknown) =>
-		(v as RoleMapRow[])
-			.filter((r) => r.group.trim())
-			.map((r) => `${r.group} → ${r.role}`)
-			.join(', ') || tf('settings_ui.none', 'none');
 
 	const ROW_IDS: Record<Field, string> = {
 		enabled: 'oidc-enabled',
@@ -125,7 +121,7 @@
 		button_icon: ['settings.sso.button_icon', setOrNone],
 		issuer_url: ['settings.oidc_issuer_url'],
 		client_id: ['settings.oidc_client_id'],
-		client_secret: ['settings.oidc_client_secret', secret],
+		client_secret: ['settings.oidc_client_secret', secretWords],
 		redirect_url: ['settings.oidc_redirect_url'],
 		panel_url: ['settings.oidc_panel_url'],
 		scopes: ['settings.oidc_scopes'],
@@ -142,7 +138,7 @@
 		claim_name: ['settings.oidc_claim_name'],
 		claim_groups: ['settings.oidc_claim_groups'],
 		default_role: ['settings.oidc_default_role'],
-		group_role_map: ['settings.oidc_group_role_map', mapWords]
+		group_role_map: ['settings.oidc_group_role_map', roleMapWords]
 	};
 
 	const draft = new SettingsDraft<Form>(

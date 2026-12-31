@@ -71,6 +71,7 @@
 	import { sourceInfo, sourceRow, type SourceInfo } from '../sources.ts';
 	import { errorText } from '#lib/util/error-text.ts';
 	import { splitHostPort } from '#lib/util/address.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
 
 	const canConfig = can('server.config');
 	const errText = (err: unknown) => errorText(err, t('errors.server_error'));
@@ -225,9 +226,7 @@
 
 	const TITLES: Record<GeneralPart, string> = {
 		endpoints: 'settings.public_endpoints_title',
-		connection: 'settings.connection_mode_title',
-		scope: 'settings.device_scope_title',
-		availability: 'settings.availability_history_title'
+		connection: 'settings.connection_mode_title'
 	};
 
 	let restart: RestartItem | null = null;
@@ -382,11 +381,6 @@
 			ms: r.ms
 		});
 	});
-
-	function numberFrom(e: Event): number | null {
-		const raw = (e.currentTarget as HTMLInputElement).value;
-		return raw === '' ? null : Number(raw);
-	}
 
 	const connLocked = $derived(!connWritable);
 </script>

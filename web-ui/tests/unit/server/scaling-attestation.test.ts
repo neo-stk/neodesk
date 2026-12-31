@@ -9,8 +9,6 @@ import {
 	matchHint,
 	recommendations,
 	relayName,
-	relayStatus,
-	reportingCount,
 	sectionFor,
 	sortRules,
 	totals
@@ -23,7 +21,6 @@ import {
 	reportFileName,
 	tierName
 } from '../../../src/lib/serverarea/attestation.ts';
-import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 
 const relay = (over: Partial<Relay> = {}): Relay => ({
 	id: 'r-1',
@@ -79,18 +76,6 @@ describe('relay servers: values', () => {
 		expect(filterRelays(list, 'office').map((r) => r.id)).toEqual(['r-1']);
 		expect(filterRelays(list, '')).toHaveLength(2);
 	});
-	test('status tones and whether usage is shown', () => {
-		expect(relayStatus({ status: 'unknown' })).toEqual({
-			tone: 'neutral',
-			label: 'scaling.status_unknown',
-			reports: false
-		});
-		expect(relayStatus({ status: '' }).reports).toBe(false);
-		expect(relayStatus({ status: 'online' })).toMatchObject({ tone: 'good', reports: true });
-		expect(relayStatus({ status: 'degraded' }).tone).toBe('warning');
-		expect(relayStatus({ status: 'offline' }).tone).toBe('neutral');
-		expect(reportingCount([relay(), relay({ status: 'online' })])).toBe(1);
-	});
 	test('rules by priority, lowest first; relay names by id', () => {
 		expect(sortRules([{ priority: 20 }, { priority: 5 }, { priority: 10 }]).map((r) => r.priority)).toEqual([
 			5, 10, 20
@@ -112,25 +97,11 @@ describe('relay servers: values', () => {
 				?.max
 		).toBe(700);
 	});
-	test('advice: no relays, high device and session use, hot relay servers', () => {
-		expect(recommendations([], null).map((r) => r.key)).toEqual(['scaling.rec_no_relays']);
-		const busy = [relay({ connected_devices: 450, active_sessions: 45, cpu_percent: 90, name: 'Hot' })];
-		setFormatPrefs({ formats: 'de-DE' });
-		const recs = recommendations(busy, null);
-		setFormatPrefs({ formats: 'auto' });
-		expect(recs.map((r) => r.key)).toEqual([
-			'scaling.rec_devices_high',
-			'scaling.rec_sessions_high',
-			'scaling.rec_cpu_high_named'
-		]);
-		// The threshold comes as a percent in the reader's format, the text holds no % sign
-		expect(recs.map((r) => r.params)).toEqual([
-			{ pct: '80\u00a0%' },
-			{ pct: '80\u00a0%' },
-			{ names: 'Hot', pct: '80\u00a0%' }
-		]);
-		expect(recommendations([relay()], null)).toEqual([]);
+	test('advice: no relays', () => {
+		expect(recommendations([])).toEqual(['scaling.rec_no_relays']);
+		expect(recommendations([relay()])).toEqual([]);
 	});
+
 	test('match hints follow the kind of match', () => {
 		expect(matchHint('tag')[0]).toBe('scaling.rule_match_hint_tag');
 		expect(matchHint('whatever')[0]).toBe('scaling.rule_match_value_hint');

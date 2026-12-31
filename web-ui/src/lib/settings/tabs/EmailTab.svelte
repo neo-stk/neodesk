@@ -43,6 +43,8 @@
 	import MailIntakePanel from './MailIntakePanel.svelte';
 	import MailsPanel from './MailsPanel.svelte';
 	import { splitList } from '#lib/util/lists.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
+	import { secretWords } from '../signin.ts';
 
 	const allowed = can('server.config');
 
@@ -73,7 +75,7 @@
 		secure: { label: t('settings.email.secure_label'), format: onOff },
 		auth: { label: t('settings.email.auth_label'), format: onOff },
 		user: { label: t('settings.email.smtp_user') },
-		pass: { label: t('settings.email.smtp_pass'), format: (v) => (v ? '••••••' : t('settings_ui.empty')) },
+		pass: { label: t('settings.email.smtp_pass'), format: secretWords },
 		from: { label: t('settings.email.smtp_from') },
 		alert_email: { label: t('settings.email.alert_email') }
 	});
@@ -352,10 +354,7 @@
 								max="65535"
 								width="short"
 								value={v.port}
-								oninput={(e) => {
-									const raw = (e.currentTarget as HTMLInputElement).value;
-									set('port', raw === '' ? null : Number(raw));
-								}}
+								oninput={(e) => set('port', numberFrom(e))}
 							/>
 						{/snippet}
 					</SettingRow>

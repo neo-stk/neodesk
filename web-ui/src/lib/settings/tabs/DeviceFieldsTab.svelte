@@ -131,24 +131,22 @@
 	/>
 {:else}
 	<SettingsBody saveModel="none" {sections}>
-		{#if list.canManageServer}
-			<ScopeSection
-				id="device-fields-server"
-				orgId=""
-				title={tf('customfields.server_title', 'Server fields')}
-				description={tf('customfields.server_desc', 'Every device of this server has these fields.')}
-				{list}
-				{keeperNames}
-				onchange={(l) => (list = l)}
-				onreload={load}
-			>
-				{#snippet more()}
-					<Button size="sm" icon="sell" id="device-fields-tags" onclick={() => (converting = true)}
-						>{tf('customfields.tags_button', 'Turn tags into fields')}</Button
-					>
-				{/snippet}
-			</ScopeSection>
-		{/if}
+		<ScopeSection
+			id="device-fields-server"
+			orgId=""
+			title={tf('customfields.server_title', 'Server fields')}
+			description={tf('customfields.server_desc', 'Every device of this server has these fields.')}
+			{list}
+			{keeperNames}
+			onchange={(l) => (list = l)}
+			onreload={load}
+		>
+			{#snippet more()}
+				<Button size="sm" icon="sell" id="device-fields-tags" onclick={() => (converting = true)}
+					>{tf('customfields.tags_button', 'Turn tags into fields')}</Button
+				>
+			{/snippet}
+		</ScopeSection>
 		{#each orgScopes as id (id)}
 			<ScopeSection
 				id="device-fields-org-{id}"

@@ -27,11 +27,6 @@ export function zoneChoices(saved: string, common: readonly string[]): string[] 
 		.filter(knownZone);
 }
 
-/** "Europe/Berlin (UTC+01:00)" */
-export function zoneLabel(zone: string, at: Date = new Date()): string {
-	return `${zone.replace(/_/g, ' ')} (${zoneOffset(zone, at)})`;
-}
-
 /** The custom name wins when there is one (old resolveSelectedTimezone) */
 export function chosenZone(custom: string, picked: string): string {
 	return custom.trim() || picked || 'UTC';

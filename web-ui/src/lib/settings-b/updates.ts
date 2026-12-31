@@ -43,14 +43,12 @@ export function checkState(check: UpdateCheck): Exclude<UpdateState, 'idle' | 'c
 	return 'uptodate';
 }
 
-export type ComponentId = 'console' | 'webui' | 'server' | 'agent' | 'scripts' | 'other';
+export type ComponentId = 'webui' | 'server' | 'scripts' | 'other';
 
 export const COMPONENTS: Readonly<Record<ComponentId, { label: string; auto: boolean }>> = {
-	console: { label: 'updates.component_console', auto: true },
 	// The new console's sources (web-ui/): part of the console, rebuilt on the server
 	webui: { label: 'updates.component_console', auto: true },
 	server: { label: 'updates.component_server', auto: true },
-	agent: { label: 'updates.component_companion', auto: false },
 	scripts: { label: 'updates.component_scripts', auto: true },
 	other: { label: 'updates.component_other', auto: false }
 };
@@ -163,11 +161,6 @@ export function hasUpdateFailures(result: Failures | null | undefined): boolean 
 	);
 }
 
-/** Changed web files: the page should load again to show them */
-export function needsReload(applied: readonly unknown[] | undefined): boolean {
-	return (applied ?? []).some((p) => typeof p === 'string' && /\.(js|css|html|ejs)$/i.test(p));
-}
-
 /** The install call lost its connection (proxy timeout), but the update may still run on the server */
 export function isRecoverableDisconnect(err: unknown): boolean {
 	if (!err || typeof err !== 'object') return false;
@@ -214,16 +207,8 @@ export function recoveredResult(
 		console_restart_blocked: lr?.console_restart_blocked ?? null,
 		server_build: lr?.server_build ?? null,
 		server_deploy: lr?.server_deploy ?? null,
-		agentRebuildQueued: false,
-		agentRebuildDeferred: false,
-		agentRebuildRemoteSHA: '',
 		recoveredAfterDisconnect: true
 	};
-}
-
-/** Backups to keep: a whole number from 0 (keep all) to 1000 */
-export function retentionValid(n: number): boolean {
-	return Number.isInteger(n) && n >= 0 && n <= 1000;
 }
 
 /** How often the console is asked while it restarts, and how often at most */

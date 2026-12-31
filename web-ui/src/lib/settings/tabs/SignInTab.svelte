@@ -65,6 +65,7 @@
 	import { passkeyRoles } from '../signin-roles.ts';
 	import { sourceInfo, sourceRow, type SourceInfo } from '../sources.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
 
 	const canConfig = can('server.config');
 	/** session.DefaultMaxPerUser: sessions per account without the switch or SESSION_MAX_PER_USER */
@@ -404,11 +405,6 @@
 			? t('settings.signin.allow_from_env_error', { name: NETWORK_ENV, error: allowFrom.env_error })
 			: ''
 	);
-
-	function days(e: Event): number | null {
-		const raw = (e.currentTarget as HTMLInputElement).value;
-		return raw === '' ? null : Number(raw);
-	}
 </script>
 
 {#snippet bar()}<ChangesBar {draft} onsave={save} />{/snippet}
@@ -450,7 +446,7 @@
 							max="365"
 							width="short"
 							value={v.expiry_days}
-							oninput={(e) => draft.set('expiry_days', days(e))}
+							oninput={(e) => draft.set('expiry_days', numberFrom(e))}
 						/>
 					{/snippet}
 				</SettingRow>
@@ -485,7 +481,7 @@
 								max="365"
 								width="short"
 								value={v.max_days}
-								oninput={(e) => draft.set('max_days', days(e))}
+								oninput={(e) => draft.set('max_days', numberFrom(e))}
 							/>
 						{/snippet}
 					</SettingRow>
@@ -611,7 +607,7 @@
 								max={inactive.max_days}
 								width="short"
 								value={v.inactive_days}
-								oninput={(e) => draft.set('inactive_days', days(e))}
+								oninput={(e) => draft.set('inactive_days', numberFrom(e))}
 							/>
 						{/snippet}
 						<a

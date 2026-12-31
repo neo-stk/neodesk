@@ -63,7 +63,7 @@ async function pickDevelopment() {
 
 test('the channel in force is said under the choice only while another one is picked', async () => {
 	await pickDevelopment();
-	expect(screen.getByText(/Now: Stable\. Releases of neo-stk\/neodesk on GitHub\./)).toBeTruthy();
+	expect(screen.getByText(/Now: Stable\. settings\.updates_tab\.channel_source_stable\./)).toBeTruthy();
 });
 
 test('with the saved channel picked, the choice has no line repeating it', async () => {

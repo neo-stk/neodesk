@@ -358,12 +358,6 @@ export const InstallResult = v.looseObject({
 	console_restart_blocked: NullableText,
 	server_build: BuildStep,
 	server_deploy: BuildStep,
-	agentRebuildQueued: BoolLike,
-	agentRebuildDeferred: BoolLike,
-	agentRebuildBundles: v.optional(v.unknown()),
-	agentSourcesStaged: v.optional(v.unknown()),
-	agentSourcePaths: v.optional(v.unknown()),
-	agentRebuildRemoteSHA: Text,
 	host_updater_requested: BoolLike
 });
 export type InstallResult = v.InferOutput<typeof InstallResult>;

@@ -10,8 +10,6 @@
     2. Notification channels        lib/integrations/ChannelsSection.svelte
     3. Wazuh                        lib/integrations/wazuh/WazuhSection.svelte
     NeoPBX (a phone system)         lib/integrations/neopbx/NeoPBXSection.svelte
-    4. Ticket sync and mail intake  (part 3)
-    5. Inventory sync               (part 4)
 
   A section gets `targets` and reads its own kinds with targets.ofKind();
   after a change it calls targets.put() or targets.drop(), so the notice
@@ -58,7 +56,6 @@
 					{ id: 'ticketsync-section', label: t('ticketsync.title') },
 					{ id: 'wazuh-section', label: t('wazuh.title') },
 					{ id: 'neopbx-section', label: t('neopbx.title') }
-					// part 4 adds its section's link here
 				]
 	);
 </script>

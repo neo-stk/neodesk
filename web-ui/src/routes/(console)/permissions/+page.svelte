@@ -91,7 +91,8 @@
 	import SettingsPage from '#lib/settings/SettingsPage.svelte';
 	import { SettingsDraft, inWords, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { SettingsFilter } from '#lib/ui/settings/filter.svelte.ts';
-	import { roleLabel, roleOptions } from '#lib/settings/pickers.ts';
+	import { roleLabel } from '#lib/people/users.ts';
+	import { roleOptions } from '#lib/settings/pickers.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import RoleDialog from './RoleDialog.svelte';
 

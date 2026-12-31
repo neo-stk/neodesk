@@ -909,7 +909,6 @@
 						{#snippet control(f)}
 							<FontPicker
 								slot="heading"
-								bare
 								inputId={f.id}
 								describedby={f.describedby}
 								bind:value={() => String(values.font_heading ?? ''), (font) => setValue('font_heading', font)}
@@ -930,7 +929,6 @@
 						{#snippet control(f)}
 							<FontPicker
 								slot="body"
-								bare
 								inputId={f.id}
 								describedby={f.describedby}
 								bind:value={() => String(values.font_body ?? ''), (font) => setValue('font_body', font)}

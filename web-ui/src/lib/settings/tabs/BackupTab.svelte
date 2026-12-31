@@ -96,6 +96,7 @@
 	import SettingsPage from '#lib/settings/SettingsPage.svelte';
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
 
 	const allowed = can('server.config');
 	/** Full backups hold every secret of the server: only super admins download, schedule or restore them */
@@ -733,10 +734,7 @@
 								max="365"
 								step="1"
 								value={v.retention_count ?? ''}
-								oninput={(e) => {
-									const raw = e.currentTarget.value;
-									draft.set('retention_count', raw === '' ? null : Number(raw));
-								}}
+								oninput={(e) => draft.set('retention_count', numberFrom(e))}
 							/>
 						{/snippet}
 					</SettingRow>
