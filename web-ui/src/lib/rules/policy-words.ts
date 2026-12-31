@@ -33,6 +33,8 @@ export const FIELD_LABEL: Readonly<Record<string, string>> = {
 	'security.allow_shell_signed_out': 'policies.allow_shell_signed_out',
 	'security.shell_login': 'policies.shell_login',
 	'security.auto_update_headless': 'policies.auto_update_headless',
+	'security.require_security_chip': 'policies.require_security_chip',
+	'security.refuse_unverified_sessions': 'policies.refuse_unverified_sessions',
 	'network.block_direct_p2p': 'policies.block_direct_p2p',
 	'network.allowed_relay_servers': 'policies.allowed_relays',
 	'network.ip_allowlist': 'policies.ip_allowlist',

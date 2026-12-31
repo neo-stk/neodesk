@@ -1435,6 +1435,15 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		resp["sysinfo"] = true
 	}
 
+	// An administrator waits for a proof of the device's security chip
+	// (#1465). It only brings the proof forward, so it needs no sealed
+	// answer; the app hears of it at its next poll too.
+	if now, err := NewDeviceProofs(s.db).provesNow(deviceID); err != nil {
+		log.Printf("[attest] %s: %v", deviceID, err)
+	} else if now {
+		resp["prove_now"] = true
+	}
+
 	// The Companion's branding is fetched through NeoDesk's richer API. Do not
 	// push generic RustDesk config_options to an incoming-only client: those
 	// options can contain connection or lockdown settings that conflict with

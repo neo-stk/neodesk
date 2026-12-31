@@ -297,6 +297,7 @@ type call struct {
 	validateStatus func(int) bool
 	outsideAPI     bool
 	identity       *api.Identity
+	remoteAddr     string
 	err            error
 }
 
@@ -371,6 +372,17 @@ func ValidateStatus(ok func(status int) bool) CallOption {
 // Node console sent one.
 func As(id api.Identity) CallOption {
 	return func(c *call) { c.identity = &id }
+}
+
+// From makes ip the caller's address for this call, for a request the console
+// passes on for a device: the API server records where the device is. An ip
+// that is none leaves the client's caller address.
+func From(ip string) CallOption {
+	return func(c *call) {
+		if net.ParseIP(ip) != nil {
+			c.remoteAddr = net.JoinHostPort(ip, "0")
+		}
+	}
 }
 
 // outsideAPI makes the path absolute on the API server instead of relative
@@ -509,7 +521,7 @@ func (c *Client) send(ctx context.Context, method, target string, cl *call) (*Re
 	body, hasBody := cl.body, cl.hasBody
 	header := cl.header
 	for hop := 0; ; hop++ {
-		resp, err := c.roundTrip(ctx, method, target, header, body, hasBody, cl.identity)
+		resp, err := c.roundTrip(ctx, method, target, header, body, hasBody, cl.identity, cl.remoteAddr)
 		if err != nil {
 			return nil, err
 		}
@@ -533,12 +545,15 @@ func (c *Client) send(ctx context.Context, method, target string, cl *call) (*Re
 }
 
 // roundTrip runs the handler once, as the client's identity or as as when
-// it is set. The handler runs on its own goroutine, so that a handler that
+// it is set, and from the client's caller address or from when it is set. The handler runs on its own goroutine, so that a handler that
 // does not return in time cannot hold the caller.
-func (c *Client) roundTrip(ctx context.Context, method, target string, header http.Header, body []byte, hasBody bool, as *api.Identity) (*Response, error) {
+func (c *Client) roundTrip(ctx context.Context, method, target string, header http.Header, body []byte, hasBody bool, as *api.Identity, from string) (*Response, error) {
 	identity := c.identityFor(ctx)
 	if as != nil {
 		identity = *as
+	}
+	if from == "" {
+		from = c.remoteAddr
 	}
 	u, err := url.ParseRequestURI(target)
 	if err != nil {
@@ -558,7 +573,7 @@ func (c *Client) roundTrip(ctx context.Context, method, target string, header ht
 		Header:     header.Clone(),
 		Body:       http.NoBody,
 		Host:       c.host,
-		RemoteAddr: c.remoteAddr,
+		RemoteAddr: from,
 		RequestURI: target,
 	}).WithContext(api.WithIdentity(ctx, identity))
 	if hasBody {

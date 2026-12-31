@@ -143,15 +143,16 @@ func (s *Server) FleetChannels(ctx context.Context, account, token string, ids [
 }
 
 // sessionsBlockedBy reports through the API server whether an
-// administrator blocked new sessions to a device (a response action); a
-// device the API server doesn't answer, or whose block it couldn't read,
-// is an error.
+// administrator blocked new sessions to a device (a response action), or
+// its organization refuses them until it proved its security chip; a device
+// the API server doesn't answer, or whose block it couldn't read, is an
+// error.
 func sessionsBlockedBy(api *goapi.Client) func(ctx context.Context, deviceID string) (bool, error) {
 	return func(ctx context.Context, deviceID string) (bool, error) {
 		device := api.GetPeer(ctx, deviceID)
 		if device == nil || device.Bool("response_state_unreadable") {
 			return false, fmt.Errorf("the block of %s could not be read", deviceID)
 		}
-		return device.Bool("response_blocked"), nil
+		return device.Bool("response_blocked") || device.Bool("unverified_refused"), nil
 	}
 }

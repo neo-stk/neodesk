@@ -726,6 +726,11 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 			return
 		}
 
+		// Back after a silence, from the address it had
+		if existing.IsExpired(config.RegTimeout) && !s.newRegistration(id) {
+			return
+		}
+
 		// Update heartbeat
 		s.peers.UpdateHeartbeat(id, raddr, msg.Serial)
 
@@ -801,6 +806,10 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 	if s.storedPeerMoves(dbPeer, raddr.String()) || s.movesFromAnotherPod(id, raddr.String(), peer.ConnUDP) {
 		log.Printf("[signal] Heartbeat for stored peer %s from new address %s: asking for its key before registering it", id, raddr)
 		s.sendUDP(registerPeerResponse(true), raddr)
+		return
+	}
+
+	if dbPeer != nil && !s.newRegistration(id) {
 		return
 	}
 
@@ -1105,6 +1114,10 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 			s.refuseFirstKey(existingPeer, enrolled, msg.Pk, addrStr)
 			return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
 		}
+	}
+	// A device that is live here at this address only shows its key again
+	if existingPeer != nil && !again && !s.newRegistration(id) {
+		return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 	}
 	if existingPeer != nil {
 		s.dropRequestedKey(id, "")
@@ -3077,6 +3090,9 @@ const (
 	// refuseDeviceBlocked: an administrator blocked new sessions to the
 	// device (api/response.go)
 	refuseDeviceBlocked = "New sessions to this computer are blocked by its administrator"
+	// refuseDeviceUnverified: the device's organization refuses sessions to
+	// devices that didn't prove their security chip (api/attestation_policy.go)
+	refuseDeviceUnverified = "This computer has not proven its security chip, and its organization refuses sessions until it does"
 )
 
 // ticketIssueTimeout bounds how long admitSession waits for a ticket store
@@ -3127,6 +3143,9 @@ func (s *Server) admitSessionErr(tickets relay.Tickets, relayUUID, initiatorID, 
 	if s.sessionsBlocked(targetID) {
 		log.Printf("[signal] Session to %s refused: new sessions are blocked", targetID)
 		return admission{reason: refuseDeviceBlocked}
+	}
+	if s.refusesUnverified(targetID) {
+		return admission{reason: refuseDeviceUnverified}
 	}
 	if s.billing != nil {
 		if check := s.billing.CheckConnection(targetID); !check.Allowed {

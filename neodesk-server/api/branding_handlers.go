@@ -2151,6 +2151,11 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 	}
 	tags := normalizeEnrollmentTags(req.Tags)
 
+	// An ID that enrolls again proves its security chip again
+	if err := NewDeviceProofs(s.db).RequireFreshProof(req.DeviceID); err != nil {
+		return fmt.Errorf("ask the device for a fresh proof of its chip: %w", err)
+	}
+
 	// The key goes first: the ID server refuses a device whose key it doesn't
 	// find here, while a try without a device can be made again. That one then
 	// replaces the key or, bringing none, removes it.

@@ -49,6 +49,9 @@ var strictest = map[string]map[string]pick{
 		"allow_shell_signed_out":   prefer(false),
 		"shell_login":              firstOf("device_password", "account"),
 		"auto_update_headless":     prefer(false),
+
+		"require_security_chip":      prefer(true),
+		"refuse_unverified_sessions": prefer(true),
 	},
 	"network": {
 		"block_direct_p2p":      prefer(true),

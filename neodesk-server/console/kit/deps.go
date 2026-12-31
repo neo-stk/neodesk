@@ -145,6 +145,11 @@ type Deps struct {
 	// (services/brandingService.js, fontService.js). Its cache is what
 	// every route reads; the writes reload it.
 	Branding *branding.Service
+	// ServesHTTPS reports whether the apps can reach this server over HTTPS:
+	// the console has a certificate, or its public address is https. nil in
+	// tests that mount one group.
+	ServesHTTPS func() bool
+
 	// Mail is the mail service: the SMTP settings, the alert and help
 	// request mails, the log of notifications sent
 	// (services/emailService.js, lib/smtpSettingsHandlers.js).

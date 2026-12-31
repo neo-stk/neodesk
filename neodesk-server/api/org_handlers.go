@@ -1165,6 +1165,11 @@ func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 		"policies":  orgPolicies,
 		"shell":     deviceShellBlock(consoleUser, shell),
 	}
+	if attestation, err := s.attestationStateOf(deviceID); err != nil {
+		log.Printf("[attest] state of device %s: %v", deviceID, err)
+	} else if attestation != nil {
+		answer["attestation"] = attestation
+	}
 	if unread != nil {
 		log.Printf("[org] policies of device %s: %v", deviceID, unread)
 		answer["policies_incomplete"] = true

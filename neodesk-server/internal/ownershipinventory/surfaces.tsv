@@ -484,6 +484,7 @@ console-http	GET /api/nd [2]	console/routes/activity/routes.go	history
 console-http	GET /api/nd/api/enrollment/history	console/routes/registration/routes.go	history
 console-http	GET /api/nd/api/enrollment/pending	console/routes/registration/routes.go	tenant-resource
 console-http	GET /api/nd/api/help/requests	console/routes/registration/routes.go	tenant-resource
+console-http	GET /api/nd/api/nd/attestation-challenge	console/routes/policies/routes.go	tenant-resource
 console-http	GET /api/nd/api/nd/device-policy	console/routes/policies/routes.go	tenant-resource
 console-http	GET /api/nd/api/nd/resource-policy	console/routes/resourcecontrol/routes.go	tenant-resource
 console-http	GET /api/nd/api/panel/attestation	console/routes/policies/routes.go	tenant-resource
@@ -517,6 +518,7 @@ console-http	GET /api/nd/api/registrations	console/routes/registration/routes.go
 console-http	GET /api/nd/api/registrations/count	console/routes/registration/routes.go	tenant-resource
 console-http	GET /api/nd/api/registrations/enrollment-ui	console/routes/registration/routes.go	tenant-resource
 console-http	GET /api/nd/api/registrations/{id}	console/routes/registration/routes.go	tenant-resource
+console-http	GET /api/nd/attestation-challenge	console/routes/policies/routes.go	tenant-resource
 console-http	GET /api/nd/device-policy	console/routes/policies/routes.go	tenant-resource
 console-http	GET /api/nd/dlp-policies	console/routes/dataguard/routes.go	tenant-resource
 console-http	GET /api/nd/events	console/routes/dataguard/routes.go	tenant-resource
@@ -1019,11 +1021,13 @@ console-http	POST /api/nd/api/enrollment/reject/{id}	console/routes/registration
 console-http	POST /api/nd/api/help/requests/{id}/accept	console/routes/registration/routes.go	tenant-resource
 console-http	POST /api/nd/api/help/requests/{id}/resolve	console/routes/registration/routes.go	tenant-resource
 console-http	POST /api/nd/api/nd/attestation	console/routes/policies/routes.go	tenant-resource
+console-http	POST /api/nd/api/nd/attestation-challenge	console/routes/policies/routes.go	tenant-resource
 console-http	POST /api/nd/api/nd/fleet/software	console/routes/fleet/routes.go	tenant-resource
 console-http	POST /api/nd/api/nd/fleet/task-result	console/routes/fleet/routes.go	tenant-resource
 console-http	POST /api/nd/api/nd/resource-policy/events	console/routes/resourcecontrol/routes.go	tenant-resource
 console-http	POST /api/nd/api/nd/resource-policy/report	console/routes/resourcecontrol/routes.go	tenant-resource
 console-http	POST /api/nd/api/nd/scaling/relay-heartbeat	console/routes/scaling/routes.go	tenant-resource
+console-http	POST /api/nd/api/panel/attestation/{deviceId}/recheck	console/routes/policies/routes.go	tenant-resource
 console-http	POST /api/nd/api/panel/fleet/compliance/{deviceId}/remediate	console/routes/fleet/routes.go	tenant-resource
 console-http	POST /api/nd/api/panel/fleet/compliance/{deviceId}/scan	console/routes/fleet/routes.go	tenant-resource
 console-http	POST /api/nd/api/panel/fleet/resources/{orgId}	console/routes/fleet/routes.go	tenant-resource
@@ -1041,6 +1045,7 @@ console-http	POST /api/nd/api/panel/resource-control/policies/{deviceId}/usb	con
 console-http	POST /api/nd/api/panel/scaling/relays	console/routes/scaling/routes.go	tenant-resource
 console-http	POST /api/nd/api/panel/scaling/rules	console/routes/scaling/routes.go	tenant-resource
 console-http	POST /api/nd/attestation	console/routes/policies/routes.go	tenant-resource
+console-http	POST /api/nd/attestation-challenge	console/routes/policies/routes.go	tenant-resource
 console-http	POST /api/nd/dlp-events	console/routes/dataguard/routes.go	history
 console-http	POST /api/nd/enroll	console/routes/phase45/routes.go	tenant-resource
 console-http	POST /api/nd/file-transfer	console/routes/filetransfer/routes.go	tenant-file
@@ -1071,6 +1076,7 @@ console-http	POST /api/onboard/invites	console/routes/onboard/routes.go	credenti
 console-http	POST /api/onboard/invites/{id}/mail	console/routes/onboard/routes.go	credential
 console-http	POST /api/onboard/service-keys/approve	console/routes/onboard/routes.go	credential
 console-http	POST /api/panel/api-tokens	console/routes/apitokens/routes.go	identity
+console-http	POST /api/panel/attestation/{deviceId}/recheck	console/routes/policies/routes.go	platform
 console-http	POST /api/panel/billing/contracts	console/routes/commercialization/routes.go	tenant-resource
 console-http	POST /api/panel/billing/packages	console/routes/commercialization/routes.go	tenant-resource
 console-http	POST /api/panel/billing/sessions/{sessionId}/report	console/routes/commercialization/routes.go	history
@@ -1254,6 +1260,7 @@ console-http	PUT /api/generator/bundles/{bundleId}	console/routes/generator/rout
 console-http	PUT /api/integrations/neopbx	console/routes/neopbx/routes.go	platform
 console-http	PUT /api/integrations/rule-channels/{ruleId}	console/routes/integrations/routes.go	tenant-resource
 console-http	PUT /api/integrations/wazuh/connections/{id}/agents/{agent}/link	console/routes/wazuh/agents.go	tenant-resource
+console-http	PUT /api/nd/api/panel/attestation/{deviceId}	console/routes/policies/routes.go	tenant-resource
 console-http	PUT /api/nd/api/panel/fleet/resources/{orgId}/{resourceId}	console/routes/fleet/routes.go	tenant-resource
 console-http	PUT /api/nd/api/panel/fleet/tasks/{taskId}	console/routes/fleet/routes.go	tenant-resource
 console-http	PUT /api/nd/api/panel/fleet/workflows/{workflowId}	console/routes/fleet/routes.go	tenant-resource
@@ -1269,6 +1276,7 @@ console-http	PUT /api/nd/api/registrations/{id}/approve	console/routes/registrat
 console-http	PUT /api/nd/api/registrations/{id}/reject	console/routes/registration/routes.go	tenant-resource
 console-http	PUT /api/panel/access/groups/{guid}	console/routes/panelaccess/routes.go	tenant-resource
 console-http	PUT /api/panel/access/users/{id}	console/routes/panelaccess/routes.go	tenant-resource
+console-http	PUT /api/panel/attestation/{deviceId}	console/routes/policies/routes.go	platform
 console-http	PUT /api/panel/billing/clock/settings	console/routes/commercialization/routes.go	tenant-resource
 console-http	PUT /api/panel/billing/contracts/{contractId}	console/routes/commercialization/routes.go	tenant-resource
 console-http	PUT /api/panel/billing/packages/{packageId}	console/routes/commercialization/routes.go	tenant-resource
@@ -1397,6 +1405,8 @@ direct-http	DELETE /api/users/{id}/totp	api/auth_handlers	identity
 direct-http	GET /api/ab	api/client_api_handlers	tenant-resource
 direct-http	GET /api/ab/personal	api/client_api_handlers	tenant-resource
 direct-http	GET /api/ab/tags	api/client_api_handlers	tenant-resource
+direct-http	GET /api/attestation	api/attestation	device
+direct-http	GET /api/attestation/{id}	api/attestation	device
 direct-http	GET /api/audit	api/client_compat_handlers	history
 direct-http	GET /api/audit/alarm	api/client_audit_handlers	history
 direct-http	GET /api/audit/conn	api/client_audit_handlers	history
@@ -1504,6 +1514,7 @@ direct-http	GET /api/org/{id}/peer-credentials	api/org_peer_vault	organization
 direct-http	GET /api/org/{id}/policy	api/org_handlers	organization
 direct-http	GET /api/org/{id}/policy/audit	api/org_handlers	history
 direct-http	GET /api/org/{id}/policy/effective/{deviceId}	api/org_handlers	organization
+direct-http	GET /api/org/{id}/policy/lockout	api/attestation_policy	organization
 direct-http	GET /api/org/{id}/settings	api/org_handlers	organization
 direct-http	GET /api/org/{id}/users	api/org_handlers	organization
 direct-http	GET /api/pairing/codes	api/pairing_handlers	credential
@@ -1520,6 +1531,7 @@ direct-http	GET /api/peers/online	api/server	device
 direct-http	GET /api/peers/status/summary	api/server	device
 direct-http	GET /api/peers/{id}	api/server	device
 direct-http	GET /api/peers/{id}/access-policy	api/server	device
+direct-http	GET /api/peers/{id}/attestation/challenge	api/attestation	device
 direct-http	GET /api/peers/{id}/availability	api/server	device
 direct-http	GET /api/peers/{id}/connect-password	api/org_peer_vault	device
 direct-http	GET /api/peers/{id}/connection-mode	api/connection_mode_handlers	device
@@ -1576,6 +1588,7 @@ direct-http	POST /api/ab/settings	api/client_shared_ab	tenant-resource
 direct-http	POST /api/ab/shared/profiles	api/client_shared_ab	tenant-resource
 direct-http	POST /api/ab/tag/add/{guid}	api/client_shared_ab	tenant-resource
 direct-http	POST /api/ab/tags/{guid}	api/client_shared_ab	tenant-resource
+direct-http	POST /api/attestation/{id}/recheck	api/attestation	device
 direct-http	POST /api/audit/alarm	api/client_audit_handlers	history
 direct-http	POST /api/audit/conn	api/client_audit_handlers	history
 direct-http	POST /api/audit/file	api/client_audit_handlers	history
@@ -1671,6 +1684,8 @@ direct-http	POST /api/pairing/redeem	api/pairing_handlers	credential
 direct-http	POST /api/panel/device-groups	api/panel_groups_handlers	tenant-resource
 direct-http	POST /api/panel/folders	api/panel_groups_handlers	tenant-resource
 direct-http	POST /api/peers/list	api/client_api_handlers	device
+direct-http	POST /api/peers/{id}/attestation	api/attestation	device
+direct-http	POST /api/peers/{id}/attestation/challenge	api/attestation	device
 direct-http	POST /api/peers/{id}/ban	api/server	device
 direct-http	POST /api/peers/{id}/change-id	api/server	device
 direct-http	POST /api/peers/{id}/connect-password/answer	api/connect_password_answer	device
@@ -1711,6 +1726,7 @@ direct-http	POST /api/users/{id}/totp/setup	api/auth_handlers	identity
 direct-http	PUT /api/ab/peer/update/{guid}	api/client_shared_ab	tenant-resource
 direct-http	PUT /api/ab/tag/rename/{guid}	api/client_shared_ab	tenant-resource
 direct-http	PUT /api/ab/tag/update/{guid}	api/client_shared_ab	tenant-resource
+direct-http	PUT /api/attestation/{id}	api/attestation	device
 direct-http	PUT /api/auth/ldap/config	api/ldap_handlers	identity
 direct-http	PUT /api/auth/oidc/config	api/oidc_handlers	identity
 direct-http	PUT /api/billing/contracts/{id}	api/billing_handlers	tenant-resource

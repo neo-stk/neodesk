@@ -10,11 +10,11 @@ import (
 )
 
 // punchHoleRefused is the answer to a punch hole the admission refused:
-// offline, and for a blocked device the reason too (other_failure, which
-// clients show), so the viewer says why on every path.
+// offline, and for a blocked or an unverified device the reason too
+// (other_failure, which clients show), so the viewer says why on every path.
 func punchHoleRefused(reason string) *pb.RendezvousMessage {
 	msg := punchHoleOfflineResponse()
-	if reason == refuseDeviceBlocked {
+	if reason == refuseDeviceBlocked || reason == refuseDeviceUnverified {
 		msg.GetPunchHoleResponse().OtherFailure = reason
 	}
 	return msg

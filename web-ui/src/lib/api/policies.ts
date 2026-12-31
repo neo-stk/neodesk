@@ -82,7 +82,9 @@ export const ResolvedField = v.looseObject({
 	/** The server-wide value, only where a server-wide setting exists */
 	server_value: v.optional(v.unknown()),
 	/** Where the server-wide setting is set: label_key is a translation key */
-	server_setting: v.optional(v.looseObject({ label_key: v.string(), href: v.string() }))
+	server_setting: v.optional(v.looseObject({ label_key: v.string(), href: v.string() })),
+	/** Security chip switches: how many devices fall short of it now, null when that can't be read */
+	devices: v.optional(v.nullable(v.number()))
 });
 export type ResolvedField = v.InferOutput<typeof ResolvedField>;
 

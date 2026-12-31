@@ -12,5 +12,6 @@
 	"The person did not allow this in their quick support session": "consent_scope",
 	"This server needs a newer app, older ones are not allowed. Update the app and try again.": "client_too_old",
 	"This server needs a current NeoDesk app. RustDesk and older NeoDesk apps are not allowed.": "device_needs_neodesk",
-	"New sessions to this computer are blocked by its administrator": "sessions_blocked"
+	"New sessions to this computer are blocked by its administrator": "sessions_blocked",
+	"This computer has not proven its security chip, and its organization refuses sessions until it does": "device_not_verified"
 }

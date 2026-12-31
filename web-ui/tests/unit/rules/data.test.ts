@@ -6,11 +6,16 @@ import type { DlpEvent, DlpPolicy } from '../../../src/lib/api/dataguard.ts';
 import type { RcDevice } from '../../../src/lib/api/resourceControl.ts';
 import { isAdminRole } from '../../../src/lib/rules/access.ts';
 import {
+	acceptChipHash,
 	attStatus,
+	canAccept,
+	canClear,
+	canLift,
+	canRecheck,
 	canRevoke,
-	canVerify,
-	countGroups,
-	sortRecords
+	countParts,
+	sortRecords,
+	twoChips
 } from '../../../src/lib/rules/attestation.ts';
 import {
 	detailText,
@@ -272,27 +277,126 @@ describe('device identity', () => {
 		fingerprint: 'fp',
 		device_fingerprint: '',
 		status,
+		chip_kind: '',
+		chip_hash: 'abcd1234',
+		other_chip_hash: 'ef567890',
+		known_since: '',
+		other_since: '',
+		first_chip_hash: '',
+		chip_answered: '',
+		chip_address: '',
+		other_answered: '',
+		other_address: '',
+		no_chip_since: '',
+		last_verified: '',
 		last_check: ''
 	});
 
 	test('statuses map to groups and tones', () => {
 		expect(attStatus('trusted')).toMatchObject({ group: 'verified', tone: 'good' });
-		expect(attStatus('mismatch')).toMatchObject({ group: 'failed', tone: 'danger' });
-		expect(attStatus('revoked')).toMatchObject({ group: 'failed', tone: 'neutral' });
+		expect(attStatus('stale')).toMatchObject({ group: 'failed', tone: 'warning' });
+		expect(attStatus('chip_changed')).toMatchObject({ group: 'failed', tone: 'warning' });
+		expect(attStatus('two_computers')).toMatchObject({ group: 'failed', tone: 'danger' });
+		expect(attStatus('reported_no_chip')).toMatchObject({ group: 'failed', tone: 'warning' });
+		expect(attStatus('revoked')).toMatchObject({ group: 'failed', tone: 'danger' });
+		expect(attStatus('failed')).toMatchObject({ group: 'failed', tone: 'danger' });
+		expect(attStatus('none')).toMatchObject({ group: 'none', tone: 'neutral' });
+		expect(attStatus('none', true)).toMatchObject({
+			tone: 'warning',
+			labelKey: 'attestation.status_chip_required'
+		});
+		expect(attStatus('verified', true)).toMatchObject({ group: 'verified', tone: 'good' });
 		expect(attStatus('')).toMatchObject({ group: 'pending', tone: 'waiting' });
 	});
 
-	test('problems first, then waiting, then verified; order kept within a group', () => {
-		const list = [rec('verified', 'a'), rec('pending', 'b'), rec('mismatch', 'c'), rec('pending', 'd')];
-		expect(sortRecords(list).map((r) => r.device_id)).toEqual(['c', 'b', 'd', 'a']);
-		expect(countGroups(list)).toEqual({ verified: 1, pending: 2, failed: 1 });
+	test('problems first, then waiting, then no-chip, then verified; order kept within a group', () => {
+		const list = [
+			rec('verified', 'a'),
+			rec('pending', 'b'),
+			rec('chip_changed', 'c'),
+			rec('pending', 'd'),
+			rec('none', 'e')
+		];
+		expect(sortRecords(list).map((r) => r.device_id)).toEqual(['c', 'b', 'd', 'e', 'a']);
 	});
 
-	test('verify and revoke only where they change something', () => {
-		expect(canVerify(rec('verified'))).toBe(false);
-		expect(canVerify(rec('pending'))).toBe(true);
+	test('the bar counts red and amber rows by the colour of the row', () => {
+		const list = [
+			rec('two_computers'),
+			rec('failed'),
+			rec('revoked'),
+			rec('chip_changed'),
+			rec('reported_no_chip'),
+			rec('stale'),
+			{ ...rec('none', 'required'), chip_required: true },
+			rec('none'),
+			rec('pending'),
+			rec('verified')
+		];
+		expect(countParts(list)).toEqual({ danger: 3, warning: 4, pending: 1, none: 1, verified: 1 });
+	});
+
+	test('two computers: both chips, the one seen first in front', () => {
+		const r = {
+			...rec('two_computers'),
+			known_since: '2026-12-30T08:00:00Z',
+			chip_address: '192.0.2.10',
+			other_since: '2026-12-01T08:00:00Z',
+			other_answered: '2026-12-31T09:00:00Z',
+			other_address: '198.51.100.20',
+			first_chip_hash: 'ef567890'
+		};
+		expect(twoChips(r)).toEqual([
+			{
+				hash: 'ef567890',
+				firstSeen: '2026-12-01T08:00:00Z',
+				lastAnswered: '2026-12-31T09:00:00Z',
+				lastAddress: '198.51.100.20',
+				seenFirst: true
+			},
+			{
+				hash: 'abcd1234',
+				firstSeen: '2026-12-30T08:00:00Z',
+				lastAnswered: '',
+				lastAddress: '192.0.2.10',
+				seenFirst: false
+			}
+		]);
+		expect(twoChips({ ...r, first_chip_hash: 'abcd1234' })?.map((c) => c.hash)).toEqual([
+			'abcd1234',
+			'ef567890'
+		]);
+		expect(twoChips({ ...r, status: 'chip_changed' })).toBeNull();
+	});
+
+	test('no answer for want of HTTPS is not verified yet, and has nothing to check', () => {
+		const r = { ...rec('unknown'), needs_https: true };
+		expect(attStatus(r.status, false, true)).toEqual({
+			group: 'pending',
+			tone: 'neutral',
+			labelKey: 'attestation.needs_https'
+		});
+		expect(countParts([r, { ...r, chip_required: true }])).toMatchObject({ pending: 1, warning: 1, none: 0 });
+		expect(canRecheck(r)).toBe(false);
+	});
+
+	test('accept on a chip change (carrying the new chip hash), not between two computers; lift only a revoke', () => {
+		expect(canAccept(rec('chip_changed'))).toBe(true);
+		expect(canAccept(rec('two_computers'))).toBe(false);
+		expect(canAccept(rec('verified'))).toBe(false);
+		expect(canAccept(rec('pending'))).toBe(false);
+		expect(acceptChipHash(rec('chip_changed'))).toBe('ef567890');
+		expect(canLift(rec('revoked'))).toBe(true);
+		expect(canLift(rec('verified'))).toBe(false);
+		expect(canClear(rec('reported_no_chip'))).toBe(true);
+		expect(canClear(rec('verified'))).toBe(false);
+	});
+
+	test('recheck needs a chip and not a revoke; revoke unless already revoked', () => {
+		expect(canRecheck(rec('verified'))).toBe(true);
+		expect(canRecheck(rec('none'))).toBe(false);
+		expect(canRecheck(rec('revoked'))).toBe(false);
 		expect(canRevoke(rec('revoked'))).toBe(false);
 		expect(canRevoke(rec('verified'))).toBe(true);
-		expect(canVerify(rec('pending', ''))).toBe(false);
 	});
 });

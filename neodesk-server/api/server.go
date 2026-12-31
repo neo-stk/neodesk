@@ -642,6 +642,17 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/peers/{id}/response/{actionId}/cancel", s.requirePermission(auth.PermDeviceView, s.handleCancelPeerResponse))
 	mux.HandleFunc("POST /api/peers/{id}/session-grant", s.requirePermission(auth.PermDeviceConnect, s.handleIssueSupportSessionGrant))
 	mux.HandleFunc("GET /api/peers/{id}/policy", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetPeerPolicy)))
+	// Device verification with the security chip (#1465). The device fetches
+	// a fresh challenge, chip-signs it, posts the answer, and posts its
+	// binding report — all over the device API. Admins read the records and
+	// act on them.
+	mux.HandleFunc("GET /api/peers/{id}/attestation/challenge", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetAttestationChallenge)))
+	mux.HandleFunc("POST /api/peers/{id}/attestation/challenge", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handlePostAttestationChallenge)))
+	mux.HandleFunc("POST /api/peers/{id}/attestation", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handlePostAttestation)))
+	mux.HandleFunc("GET /api/attestation", s.requirePermission(auth.PermDeviceView, s.handleListAttestations))
+	mux.HandleFunc("GET /api/attestation/{id}", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetAttestation)))
+	mux.HandleFunc("PUT /api/attestation/{id}", s.requirePermission(auth.PermEnrollmentApprove, s.scopedDevice(s.handleSetAttestation)))
+	mux.HandleFunc("POST /api/attestation/{id}/recheck", s.requirePermission(auth.PermEnrollmentApprove, s.scopedDevice(s.handleRecheckAttestation)))
 	// The shell of a device without a desktop (A283): who it runs as
 	mux.HandleFunc("GET /api/peers/{id}/shell", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetPeerShell)))
 	mux.HandleFunc("PUT /api/peers/{id}/shell", s.requirePermission(auth.PermDeviceEdit, s.requirePermission(auth.PermDeviceShell, s.scopedDevice(s.handlePutPeerShell))))
@@ -724,6 +735,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/org/{id}/policy", s.requireAdminRole(s.requireOrgMembership("id", refuseOrgSignIn(s.handleGetOrgPolicy))))
 	mux.HandleFunc("PUT /api/org/{id}/policy/{category}", s.requirePermission(auth.PermOrgEdit, s.requireOrgMembership("id", s.handleSetOrgPolicy)))
 	mux.HandleFunc("GET /api/org/{id}/policy/effective/{deviceId}", s.requireAdminRole(s.requireOrgMembership("id", refuseOrgSignIn(s.handleGetEffectivePolicy))))
+	mux.HandleFunc("GET /api/org/{id}/policy/lockout", s.requireAdminRole(s.requireOrgMembership("id", refuseOrgSignIn(s.handleOrgPolicyLockout))))
 	mux.HandleFunc("GET /api/org/{id}/policy/audit", s.requireAdminRole(s.requireOrgMembership("id", refuseOrgSignIn(s.handleGetPolicyAudit))))
 
 	// Audit (audit.view permission required)
@@ -1734,6 +1746,9 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		ResponseBlocked    bool   `json:"response_blocked,omitempty"`
 		ResponseIsolation  string `json:"response_isolation,omitempty"`
 		ResponseUnreadable bool   `json:"response_state_unreadable,omitempty"`
+		// UnverifiedRefused: its organization refuses sessions until the
+		// device proved its security chip (attestation_policy.go)
+		UnverifiedRefused bool `json:"unverified_refused,omitempty"`
 		// AppMissing says the NeoDesk app was deleted from the computer
 		// while its background service keeps running; AppMissingSince is
 		// when that was first seen (#1285)
@@ -1753,6 +1768,11 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		if v := isolationView(st, time.Now()); v != "none" {
 			respIsolation = v
 		}
+	}
+	unverifiedRefused, err := NewDeviceProofs(s.db).RefusesSession(p.ID)
+	if err != nil {
+		log.Printf("[attest] %v", err)
+		respUnreadable = true
 	}
 	statusInt := 1
 	if p.Disabled {
@@ -1788,6 +1808,7 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		ResponseBlocked:    respBlocked,
 		ResponseIsolation:  respIsolation,
 		ResponseUnreadable: respUnreadable,
+		UnverifiedRefused:  unverifiedRefused,
 		AppMissing:         appMissing,
 		AppMissingSince:    appMissingSince,
 		ResourcesLeft:      resourcesLeft,

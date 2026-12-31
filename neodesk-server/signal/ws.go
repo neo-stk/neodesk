@@ -589,6 +589,11 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 			return registerPeerResponse(true), false
 		}
 
+		// Back after a silence, from the address it had
+		if existing.IsExpired(config.RegTimeout) && !s.newRegistration(id) {
+			return nil, false
+		}
+
 		// Update heartbeat (WS has no real UDP addr)
 		hasPK, ok := s.peers.WSHeartbeat(id, msg.Serial, remoteAddr)
 		if !ok {
@@ -638,6 +643,10 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 	if s.storedPeerMoves(dbPeer, remoteAddr) || s.movesFromAnotherPod(id, remoteAddr, peer.ConnWS) {
 		log.Printf("[signal] WS heartbeat for stored peer %s from new address %s: asking for its key before registering it", id, remoteAddr)
 		return registerPeerResponse(true), false
+	}
+
+	if dbPeer != nil && !s.newRegistration(id) {
+		return nil, false
 	}
 
 	// New peer via WS

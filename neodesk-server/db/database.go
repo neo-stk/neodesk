@@ -764,6 +764,11 @@ type Database interface {
 	// whether it did.
 	AddConfig(key, value string) (bool, error)
 	DeleteConfig(key string) error
+	// TakeConfig deletes a key and returns its value in one statement, so a
+	// value is handed out once even across replicas (found false for a key
+	// that was not there). Used for single-use tokens like the attestation
+	// challenge.
+	TakeConfig(key string) (value string, found bool, err error)
 	ListConfigByPrefix(prefix string) ([]ServerConfig, error)
 	// SetConfigContext is SetConfig that stops waiting when ctx ends.
 	SetConfigContext(ctx context.Context, key, value string) error

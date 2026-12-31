@@ -782,6 +782,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		sig.SetRateLimiter(ipLimiter)
 		sig.SetAuditLogger(auditLogger)
 		sig.SetBillingService(billingSvc)
+		sig.SetDeviceProofs(api.NewDeviceProofs(database))
 		sig.SetMetrics(mc.Rendezvous())
 		db.SetUnmatchedCloseCounter(mc.Rendezvous().UnmatchedClose)
 		mc.SetEventSource(sig.EventBus())

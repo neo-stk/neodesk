@@ -35262,7 +35262,7 @@
    "get": {
     "operationId": "policiesAttestations",
     "summary": "List what devices reported about their state",
-    "description": "The console asks the server API's /api/attestation and answers an empty list when it has no such route, which is the case for this server: the list is always empty.",
+    "description": "The devices that reported their security chip, newest first, each with its status (verified, stale, pending, failed, chip_changed, two_computers, reported_no_chip, none or revoked). chip_required marks a device without a proven chip whose organization requires one, checking a verified one that hasn't answered an administrator's Check now yet. For two_computers and chip_changed both chips are named: chip_hash, known_since, chip_answered and chip_address for the known one, other_chip_hash, other_since, other_answered and other_address for the other, and first_chip_hash for the one seen first. On a server without HTTPS the Linux and macOS devices that never answered follow, with status unknown and needs_https.",
     "tags": [
      "policies"
     ],
@@ -35339,7 +35339,7 @@
    "get": {
     "operationId": "policiesAttestation",
     "summary": "Show what one device reported about its state",
-    "description": "The console asks the server API's /api/attestation/{id} and answers status unknown when it has no record or no such route, which is always the case for this server.",
+    "description": "One device's security chip record; status unknown when the device never reported, with needs_https when it can't because the server has no HTTPS.",
     "tags": [
      "policies"
     ],
@@ -44156,7 +44156,7 @@
    "get": {
     "operationId": "policiesResolved",
     "summary": "Show which policy settings an organization sets and what applies where it sets none",
-    "description": "For each policy group: whether the organization stored anything, who applies it (the server applies the network group within a minute, the device apps the others at their next check), which settings NeoDesk Desktop and NeoDesk Companion apply, and for each setting the stored value and where the value in force comes from. Only block_direct_p2p falls back to a server-wide setting, the connection strategy.",
+    "description": "For each policy group: whether the organization stored anything, who applies it (the server applies the network group within a minute, the device apps the others at their next check; the security chip settings of the security group are the server's too), which settings NeoDesk Desktop and NeoDesk Companion apply, and for each setting the stored value and where the value in force comes from. Only block_direct_p2p falls back to a server-wide setting, the connection strategy.",
     "tags": [
      "policies"
     ],
@@ -44193,7 +44193,7 @@
               "device",
               "server_and_device"
              ],
-             "description": "Who applies the group: the server, the devices, or each some of its settings (the network group)"
+             "description": "Who applies the group: the server, the devices, or each some of its settings (the network and security groups)"
             },
             "device_app_applies": {
              "type": "boolean",
@@ -44304,7 +44304,7 @@
               "device",
               "server_and_device"
              ],
-             "description": "Who applies the group: the server, the devices, or each some of its settings (the network group)"
+             "description": "Who applies the group: the server, the devices, or each some of its settings (the network and security groups)"
             },
             "device_app_applies": {
              "type": "boolean",
@@ -44415,7 +44415,7 @@
               "device",
               "server_and_device"
              ],
-             "description": "Who applies the group: the server, the devices, or each some of its settings (the network group)"
+             "description": "Who applies the group: the server, the devices, or each some of its settings (the network and security groups)"
             },
             "device_app_applies": {
              "type": "boolean",
@@ -44481,6 +44481,13 @@
                 ],
                 "description": "block_direct_p2p only: whether the server's connection strategy is \"Always through the relay\"; null when it can't be read"
                },
+               "devices": {
+                "type": [
+                 "integer",
+                 "null"
+                ],
+                "description": "require_security_chip and refuse_unverified_sessions only: how many devices of the organization fall short of the setting now, whether it is on or not; null when that can't be read"
+               },
                "server_setting": {
                 "type": "object",
                 "description": "block_direct_p2p only: where the server-wide setting is in the console",
@@ -44526,7 +44533,7 @@
               "device",
               "server_and_device"
              ],
-             "description": "Who applies the group: the server, the devices, or each some of its settings (the network group)"
+             "description": "Who applies the group: the server, the devices, or each some of its settings (the network and security groups)"
             },
             "device_app_applies": {
              "type": "boolean",
@@ -44637,7 +44644,7 @@
               "device",
               "server_and_device"
              ],
-             "description": "Who applies the group: the server, the devices, or each some of its settings (the network group)"
+             "description": "Who applies the group: the server, the devices, or each some of its settings (the network and security groups)"
             },
             "device_app_applies": {
              "type": "boolean",
@@ -100207,6 +100214,98 @@
     ]
    }
   },
+  "/org/{id}/policy/lockout": {
+   "servers": [
+    {
+     "url": "{scheme}://{host}:21114/api",
+     "description": "The server API",
+     "variables": {
+      "scheme": {
+       "default": "http",
+       "enum": [
+        "http",
+        "https"
+       ]
+      },
+      "host": {
+       "default": "localhost",
+       "description": "The server's address; 21121 in place of 21114 in Docker"
+      }
+     }
+    }
+   ],
+   "get": {
+    "operationId": "serverGetOrgIdPolicyLockout",
+    "summary": "Count the devices the security chip switches are about",
+    "description": "Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\"). An organization sign-in is refused.",
+    "tags": [
+     "server organizations"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The organization's id (a UUID)",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "devices": {
+           "type": "integer",
+           "description": "The organization's devices, without deleted ones"
+          },
+          "chipless_devices": {
+           "type": "integer",
+           "description": "Devices without a proven security chip: they reported none, never reported, or stopped reporting it. What require_security_chip is about"
+          },
+          "unverified_devices": {
+           "type": "integer",
+           "description": "Devices that aren't verified, which get no session while refuse_unverified_sessions is on"
+          }
+         },
+         "required": [
+          "devices",
+          "chipless_devices",
+          "unverified_devices"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ServerUnauthorized"
+     },
+     "403": {
+      "description": "The role lacks the permission, or the caller is not a member of the organization",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "serverApiKey": []
+     },
+     {
+      "serverSignIn": []
+     }
+    ]
+   }
+  },
   "/org/{id}/policy/effective/{device_id}": {
    "servers": [
     {
@@ -126134,6 +126233,10 @@
       "type": "boolean",
       "description": "Only when true: the server couldn't read the block and isolation (of this device, or of every device in a list), so the device may be blocked or isolated, and the console refuses its tools"
      },
+     "unverified_refused": {
+      "type": "boolean",
+      "description": "Only when true, and only in one device's answer, not in a list: its organization refuses sessions until the device has proven its security chip (refuse_unverified_sessions)"
+     },
      "headless_outdated": {
       "type": "boolean",
       "description": "Only when true: a NeoDesk Headless install whose version is older than the newest client release"
@@ -128746,6 +128849,14 @@
       "type": "boolean",
       "description": "false: devices without a desktop turn their shell off. Left out allows it"
      },
+     "require_security_chip": {
+      "type": "boolean",
+      "description": "true: the Device verification page marks devices without a proven security chip. It refuses no session by itself. Left out keeps it off. On a device of several organizations one is enough"
+     },
+     "refuse_unverified_sessions": {
+      "type": "boolean",
+      "description": "true: the server opens no session to a device whose security chip isn't verified, devices without a chip included (reason device_not_verified). Left out keeps it off. On a device of several organizations one is enough"
+     },
      "auto_update_headless": {
       "type": "boolean",
       "description": "true: NeoDesk Headless installs new versions by itself, on Windows and from the portable package on Linux. Left out leaves it to the device, where it is off. The update group's auto_update never counts for it. On a device of several organizations every one of them has to switch it on"
@@ -130519,6 +130630,10 @@
      "response_state_unreadable": {
       "type": "boolean",
       "description": "Only when true: the server couldn't read the block and isolation (of this device, or of every device in a list), so the device may be blocked or isolated, and the console refuses its tools"
+     },
+     "unverified_refused": {
+      "type": "boolean",
+      "description": "Only when true, and only in one device's answer, not in a list: its organization refuses sessions until the device has proven its security chip (refuse_unverified_sessions)"
      },
      "app_missing": {
       "type": "boolean",
@@ -141531,6 +141646,34 @@
   }
  },
  "x-left-out": [
+  {
+   "route": "GET /api/attestation",
+   "reason": "The console's Device verification page and its /api/panel/attestation routes stand in front of it."
+  },
+  {
+   "route": "GET /api/attestation/{id}",
+   "reason": "The console's Device verification page and its /api/panel/attestation routes stand in front of it."
+  },
+  {
+   "route": "GET /api/peers/{id}/attestation/challenge",
+   "reason": "Devices call it through the console's /api/nd/attestation routes with their device token."
+  },
+  {
+   "route": "POST /api/attestation/{id}/recheck",
+   "reason": "The console's Device verification page and its /api/panel/attestation routes stand in front of it."
+  },
+  {
+   "route": "POST /api/peers/{id}/attestation",
+   "reason": "Devices call it through the console's /api/nd/attestation routes with their device token."
+  },
+  {
+   "route": "POST /api/peers/{id}/attestation/challenge",
+   "reason": "Devices call it through the console's /api/nd/attestation routes with their device token."
+  },
+  {
+   "route": "PUT /api/attestation/{id}",
+   "reason": "The console's Device verification page and its /api/panel/attestation routes stand in front of it."
+  },
   {
    "route": "DELETE /api/onboard/codes/{id}",
    "reason": "Only the console calls it, inside the server process; from outside it answers 404."

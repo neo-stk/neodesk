@@ -159,6 +159,9 @@ type Server struct {
 	// clustered server whose relay may be another pod, means the app is told
 	// nothing extra and shows the general message.
 	relayAddressAtLimit func(ip string) bool
+	// proofs answers for the devices' security-chip proofs
+	// (device_proofs.go); nil asks for none
+	proofs DeviceProofs
 	// onlineLimiter counts the OnlineRequests of each address (see
 	// SetRateLimiter); nil allows all.
 	onlineLimiter *ratelimit.WindowCounter

@@ -154,6 +154,10 @@ func normalisePeer(peer any, now time.Time) *Object {
 	if Truthy(p("response_state_unreadable")) {
 		out.Set("response_state_unreadable", true)
 	}
+	// Its organization refuses sessions until it proved its security chip
+	if Truthy(p("unverified_refused")) {
+		out.Set("unverified_refused", true)
+	}
 	// The app was deleted from the computer while its background service
 	// still runs (#1285), with the time it was first seen gone
 	if Truthy(p("app_missing")) {

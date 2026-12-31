@@ -189,8 +189,8 @@ func TestClientAPICompanionUpdatesHaveTheirOwnBudget(t *testing.T) {
 }
 
 // The apps read their device policy, recording rule and resource rules
-// at the client API port and report on the resource rules there, with
-// their device token (#481). Before, the path list answered 404, so a
+// at the client API port, report on the resource rules there and prove
+// their security chip, with their device token (#481, #1465). Before, the path list answered 404, so a
 // Companion on that port never got any of them.
 func TestClientAPITakesTheAppsDeviceRoutes(t *testing.T) {
 	h := wanHandler(WANOptions{Now: (&clock{}).now}, nil)
@@ -229,6 +229,24 @@ func TestClientAPITakesTheAppsDeviceRoutes(t *testing.T) {
 	}
 	if rec := hit(h, deviceRequest("GET", "/api/nd/resource-policy/events", ip, "", token)); rec.Code != 405 {
 		t.Errorf("GET the drive events: %d, want 405", rec.Code)
+	}
+	// The proof of the security chip (#1465)
+	proof := `{"platform_data":{"attestation":{"chip_pub":"` + strings.Repeat("x", 2000) + `"}}}`
+	for _, c := range []struct {
+		method, path, body string
+		status             int
+	}{
+		{"POST", "/api/nd/attestation", proof, 200},
+		{"POST", "/api/nd/attestation", `{"x":"` + strings.Repeat("x", 5000) + `"}`, 413},
+		{"GET", "/api/nd/attestation", "", 405},
+		{"GET", "/api/nd/attestation-challenge", "", 200},
+		{"POST", "/api/nd/attestation-challenge", proof, 200},
+		{"POST", "/api/nd/attestation-challenge", `{"x":"` + strings.Repeat("x", 5000) + `"}`, 413},
+		{"PUT", "/api/nd/attestation-challenge", "{}", 405},
+	} {
+		if rec := hit(h, deviceRequest(c.method, c.path, ip, c.body, token)); rec.Code != c.status {
+			t.Errorf("%s %s (%d bytes): %d %s, want %d", c.method, c.path, len(c.body), rec.Code, rec.Body.String(), c.status)
+		}
 	}
 }
 

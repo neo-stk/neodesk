@@ -53,6 +53,17 @@ var deviceFixes = slices.Concat(proxytest.Fixes("DV1",
 	// The body goes to the API server with every member, also __proto__,
 	// constructor and prototype.
 	97, 119,
+), proxytest.Fixes("AT1",
+	// Device verification (#1465): the attestation report no longer needs or
+	// forwards a software fingerprint — the security-chip binding is in
+	// platform_data. A report with only device_id is valid and goes to the
+	// API server; only a missing device_id is refused ("device_id required").
+	// Both mounts (/api/dataguard-style plain and /api/nd).
+	80, 84, 85, 86, 87, 88, 89, 90, 94, 95, 96, 98, 99, 100, 101, 102,
+	106, 107, 108, 109, 110, 111, 112, 116,
+	117, 118, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131,
+	132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142,
+	143, 144, 145, 146, 147, 148, 149,
 ))
 
 // TestDeviceVectors replays what the device routes of the Node file
@@ -69,4 +80,24 @@ func withToken(headers map[string]string, token string) map[string]string {
 		out[name] = value
 	}
 	return out
+}
+
+// TestChallengeCheckOnly: the check-only read reaches the API server as one,
+// and nothing else of the request's query does.
+func TestChallengeCheckOnly(t *testing.T) {
+	w := proxytest.NewWorld(t, withDevices(t))
+	const challenge = "/api/peers/device-a/attestation/challenge"
+	for query, want := range map[string]string{
+		"":                  challenge,
+		"?nonce=abc":        challenge,
+		"?check=0":          challenge,
+		"?check=1":          challenge + "?check=1",
+		"?check=1&nonce=ab": challenge + "?check=1",
+	} {
+		rec, calls := w.Do(proxytest.Request{Path: "/api/nd/attestation-challenge" + query, Headers: withToken(nil, "tok-device-a")},
+			&proxytest.Answer{Status: 200, Type: "application/json", Body: `{"recheck":true}`})
+		if rec.Code != 200 || len(calls) != 1 || calls[0].URL != want {
+			t.Errorf("GET %q: %d after %+v, want %s", query, rec.Code, calls, want)
+		}
+	}
 }

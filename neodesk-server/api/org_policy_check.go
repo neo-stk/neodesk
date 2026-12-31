@@ -149,6 +149,11 @@ var policySettings = map[string]map[string]policyRule{
 		// auto_update_headless true: NeoDesk Headless updates itself
 		// (#1340). Unset: off. update.auto_update never counts for it
 		"auto_update_headless": policySwitch,
+		// The devices' security chips (attestation_policy.go), both off
+		// when unset: the server marks devices without a proven chip, and
+		// refuses sessions to every device that isn't verified
+		requireChipSetting:      policySwitch,
+		refuseUnverifiedSetting: policySwitch,
 	},
 	"network": {
 		"block_direct_p2p":      policySwitch,

@@ -222,6 +222,14 @@ code and the language files say the same.
 | why | An administrator blocked new sessions to this computer. | Ein Administrator hat neue Sitzungen zu diesem Computer gesperrt. |
 | todo | Ask an administrator to allow sessions again. | Bitte einen Administrator, Sitzungen wieder zuzulassen. |
 
+## `device_not_verified`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | {name} is not verified. | {name} ist nicht verifiziert. |
+| why | Its organization refuses sessions until the computer has proven its security chip. | Die Organisation des Computers lehnt Sitzungen ab, bis er seinen Sicherheitschip nachgewiesen hat. |
+| todo | Ask an administrator to check the computer on the Device verification page. | Bitte einen Administrator, den Computer auf der Seite Geräteprüfung zu kontrollieren. |
+
 ## `client_too_old`
 
 | Part | English | German |

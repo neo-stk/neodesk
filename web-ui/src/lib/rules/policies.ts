@@ -60,7 +60,9 @@ export const FIELDS: Readonly<Record<Section, Readonly<Record<string, FieldKind>
 		allow_shell: { kind: 'switch' },
 		allow_shell_signed_out: { kind: 'switch' },
 		shell_login: { kind: 'choice', options: ['account', 'device_password'] },
-		auto_update_headless: { kind: 'switch' }
+		auto_update_headless: { kind: 'switch' },
+		require_security_chip: { kind: 'switch' },
+		refuse_unverified_sessions: { kind: 'switch' }
 	},
 	network: {
 		block_direct_p2p: { kind: 'switch' },

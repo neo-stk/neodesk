@@ -115,12 +115,12 @@ function addressesIn(text: string, where: string): Found[] {
 
 /**
  * A line that registers a route of the server, one that calls the Go API
- * (relay, fetch, call, proxy, load, apiGet and apiPost, goapipath, an
- * organization's item path), or the boot script's list of public page
+ * (relay, fetch, call, proxy, load, h.api, apiGet and apiPost, goapipath,
+ * an organization's item path), or the boot script's list of public page
  * prefixes (/join for /join/<code>): its paths are not addresses for people.
  */
 const ROUTE_CALL =
-	/\.(Get|Post|Put|Patch|Delete|Head|Options|Handle|HandleFunc|Route|Group|Mount|Method|Any)\(|\b(goapipath\.|goapi\.|api(Get|Post|Put|Delete)\(|h\.(relay|fetch|call|proxy|load)\(|orgItemPath\()|\bpath :?=\s*$|\bpublicPaths = /;
+	/\.(Get|Post|Put|Patch|Delete|Head|Options|Handle|HandleFunc|Route|Group|Mount|Method|Any)\(|\b(goapipath\.|goapi\.|api(Get|Post|Put|Delete)\(|h\.(relay|fetch|call|proxy|load)\(|h\.api\.|orgItemPath\()|\bpath :?=\s*$|\bpublicPaths = /;
 
 function goAddresses(): Found[] {
 	const files = walk(

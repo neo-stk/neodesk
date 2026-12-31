@@ -86,13 +86,17 @@ func TestComputersTicketsGoToTheConsole(t *testing.T) {
 // TestTheDevicePolicyGoesToTheConsole: NeoDesk Companion asks for its
 // policy (A277), about an unattended caller (A279) and, without a
 // desktop, about a shell caller (A282), and the apps read their
-// recording rule and upload recordings at the API port,
+// recording rule, upload recordings and prove their security chip (#1465) at the API port,
 // where it reaches its chat and tickets. Only those routes of /api/nd go
 // to the console; the others stay the API's.
 func TestTheDevicePolicyGoesToTheConsole(t *testing.T) {
 	for path, want := range map[string]bool{
 		"/api/nd/device-policy":          true,
 		"/api/nd/device-policy/":         false,
+		"/api/nd/attestation":            true,
+		"/api/nd/attestation/":           false,
+		"/api/nd/attestation-challenge":  true,
+		"/api/nd/attestation-challenge/": false,
 		"/api/nd/unattended/caller":      true,
 		"/api/nd/unattended/caller/":     false,
 		"/api/nd/shell/caller":           true,

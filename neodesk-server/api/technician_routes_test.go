@@ -26,7 +26,7 @@ func TestOldAPIOrganizationReadsAskTheConsolesChecks(t *testing.T) {
 	reads := []string{
 		"/api/org", "/api/org/org-a", "/api/org/org-a/users", "/api/org/org-a/devices", "/api/org/org-a/settings",
 		"/api/org/org-a/address-book", "/api/org/org-a/peer-credentials", "/api/org/org-a/policy",
-		"/api/org/org-a/policy/effective/PEERAAA1", "/api/org/org-a/policy/audit",
+		"/api/org/org-a/policy/effective/PEERAAA1", "/api/org/org-a/policy/audit", "/api/org/org-a/policy/lockout",
 	}
 	for _, path := range reads {
 		if status, body := listenerCall(t, srv, http.MethodGet, path, "", technician); status != http.StatusForbidden {

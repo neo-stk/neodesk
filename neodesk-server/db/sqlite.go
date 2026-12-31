@@ -2498,6 +2498,23 @@ func (s *SQLiteDB) DeleteConfig(key string) error {
 	return err
 }
 
+// TakeConfig deletes a key and returns its value atomically (DELETE ...
+// RETURNING), so a single-use token is handed out once.
+func (s *SQLiteDB) TakeConfig(key string) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var value string
+	err := s.db.QueryRow(`DELETE FROM server_config WHERE key = ? RETURNING value`, key).Scan(&value)
+	if err == sql.ErrNoRows {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return value, true, nil
+}
+
 // SetConfigContext is SetConfig that stops waiting for the file when ctx
 // ends.
 func (s *SQLiteDB) SetConfigContext(ctx context.Context, key, value string) error {
