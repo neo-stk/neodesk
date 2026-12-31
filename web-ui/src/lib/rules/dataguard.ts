@@ -50,10 +50,7 @@ export function filterReports(list: readonly DlpDeviceReport[], query: string): 
 }
 
 /** Keeps only the devices in one state ('' = every state). */
-export function filterByState(
-	list: readonly DlpDeviceReport[],
-	state: AppliesState | ''
-): DlpDeviceReport[] {
+export function filterByState(list: readonly DlpDeviceReport[], state: AppliesState | ''): DlpDeviceReport[] {
 	if (!state) return [...list];
 	return list.filter((d) => appliesState(d.types) === state);
 }
@@ -68,11 +65,7 @@ const REASON_CODES = ['removable', 'unsupported_type', 'newer_server'] as const;
 
 /** Says a reported reason in the reader's language from its code, or the app's
  *  English wording when the code is one the console doesn't know. */
-export function reasonText(
-	t: (key: string) => string,
-	code: string,
-	fallback: string
-): string {
+export function reasonText(t: (key: string) => string, code: string, fallback: string): string {
 	return (REASON_CODES as readonly string[]).includes(code)
 		? t(`dataguard.reason_${code}`)
 		: fallback || code;
@@ -150,6 +143,33 @@ export function filterPolicies(
 	return list.filter((p) =>
 		[p.name, p.description, p.scope, label(typeOf(p))].join(' ').toLowerCase().includes(q)
 	);
+}
+
+/**
+ * A file event's details, read safely: the direction of the transfer, how
+ * many files it was, and the base names the device sent (only when its
+ * policy had show_file_names on). A rename event may omit direction and
+ * count. `details` may be an object or the JSON text of one. (#1464)
+ */
+export function fileEventDetails(e: Pick<DlpEvent, 'details'>): {
+	direction?: 'incoming' | 'outgoing';
+	count?: number;
+	files: string[];
+} {
+	let d = e.details;
+	if (typeof d === 'string') {
+		try {
+			d = JSON.parse(d);
+		} catch {
+			d = null;
+		}
+	}
+	if (d === null || typeof d !== 'object') return { files: [] };
+	const o = d as Record<string, unknown>;
+	const direction = o.direction === 'incoming' || o.direction === 'outgoing' ? o.direction : undefined;
+	const count = typeof o.count === 'number' && Number.isFinite(o.count) ? o.count : undefined;
+	const files = Array.isArray(o.files) ? o.files.filter((f): f is string => typeof f === 'string') : [];
+	return { direction, count, files };
 }
 
 /** An event's details as one line of text (objects as JSON, empty objects as nothing) */

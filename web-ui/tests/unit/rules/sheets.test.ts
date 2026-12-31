@@ -208,6 +208,7 @@ describe('data loss prevention policy sheet', () => {
 		action: 'log',
 		scope: '',
 		enabled: true,
+		show_file_names: false,
 		rules: [{ key: 'file_ext', value: '.xlsx' }]
 	};
 

@@ -32,6 +32,7 @@
 		appliesState,
 		deviceReason,
 		detailText,
+		fileEventDetails,
 		dgTabFrom,
 		DLP_MIN_APP_VERSION,
 		filterByState,
@@ -354,7 +355,23 @@
 		/>{/if}{/snippet}
 {#snippet eventPolicyCell(e: DlpEvent)}{#if e.policy_name}{e.policy_name}{:else}<Empty />{/if}{/snippet}
 {#snippet eventActionCell(e: DlpEvent)}{#if e.action}{actionLabel(t, e.action)}{:else}<Empty />{/if}{/snippet}
-{#snippet eventDetailCell(e: DlpEvent)}{@const d = detailText(e)}{#if d}{d}{:else}<Empty />{/if}{/snippet}
+{#snippet eventDetailCell(e: DlpEvent)}{#if e.event_source === 'file'}{@const fd =
+			fileEventDetails(
+				e
+			)}{#if fd.count !== undefined || fd.direction || fd.files.length}{#if fd.count !== undefined}{t(
+					pluralKey('dataguard.event_files_one', 'dataguard.event_files_many', fd.count),
+					{ count: formatNumber(fd.count) }
+				)}{/if}{#if fd.direction}<span class="cell-sub"
+					>{t(
+						fd.direction === 'incoming' ? 'dataguard.event_dir_incoming' : 'dataguard.event_dir_outgoing'
+					)}</span
+				>{/if}{#if fd.files.length}<span class="cell-sub"
+					>{fd.files.slice(0, 8).join(', ')}{#if fd.files.length > 8}{' '}{t(
+							pluralKey('dataguard.event_more_one', 'dataguard.event_more_many', fd.files.length - 8),
+							{ count: formatNumber(fd.files.length - 8) }
+						)}{/if}</span
+				>{/if}{:else}<Empty />{/if}{:else}{@const d = detailText(e)}{#if d}{d}{:else}<Empty
+			/>{/if}{/if}{/snippet}
 
 {#snippet reportDeviceCell(d: DlpDeviceReport)}<span class="strong">{d.hostname || d.device_id}</span
 	>{#if d.hostname}<span class="cell-sub"><ValueCopy value={String(d.device_id)} /></span>{/if}{/snippet}

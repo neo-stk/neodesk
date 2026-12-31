@@ -24,6 +24,8 @@ export const DlpPolicy = v.looseObject({
 	action: Str,
 	scope: Str,
 	enabled: Bool,
+	/** Whether the device puts the first file names into its events (#1464) */
+	show_file_names: v.optional(Bool, false),
 	/** A JSON list of conditions; older rows may hold a string */
 	rules: v.optional(v.unknown())
 });
@@ -73,6 +75,7 @@ export interface DlpPolicyBody {
 	scope: string | null;
 	rules: unknown[];
 	enabled: boolean;
+	show_file_names: boolean;
 }
 
 export async function createDlpPolicy(body: DlpPolicyBody): Promise<void> {
