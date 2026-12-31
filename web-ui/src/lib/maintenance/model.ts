@@ -16,7 +16,6 @@ import type {
 import {
 	formatDateTime,
 	formatDuration,
-	dayKey,
 	formatList,
 	formatNumber,
 	formatTime,
@@ -28,6 +27,7 @@ import {
 } from '#lib/i18n/format.ts';
 import { pluralKey } from '#lib/i18n/i18n.svelte.ts';
 import type { Tone } from '#lib/util/display.ts';
+import { sameDay } from '#lib/people/dates.ts';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -64,10 +64,6 @@ export function stateKey(state: WindowState): string {
 export type Fmt = (ms: number, timeOnly?: boolean) => string;
 
 export const fmtTime: Fmt = (ms, timeOnly) => (timeOnly ? formatTime(ms) : formatDateTime(ms));
-
-function sameDay(a: number, b: number): boolean {
-	return dayKey(a) === dayKey(b);
-}
 
 /**
  * The run as one line: "Until 18:30" while it runs, "Grace time until

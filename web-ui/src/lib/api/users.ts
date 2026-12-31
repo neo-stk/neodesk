@@ -5,7 +5,7 @@
 
 import { LIMITS } from '#lib/limits.ts';
 import * as v from 'valibot';
-import { api, request, wrapped, Ok, Text } from './client.ts';
+import { api, request, wrapped, Ok } from './client.ts';
 import { Ids } from './lists.ts';
 
 /* ── The users page (routes/users.routes.js) ── */

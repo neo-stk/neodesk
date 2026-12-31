@@ -36,7 +36,6 @@
 		filterByDevice,
 		formatMinutes,
 		mergeEnded,
-		sameDay,
 		STATUS_TONE,
 		serverMonth,
 		usageRows,
@@ -65,6 +64,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import ReportDialog from './ReportDialog.svelte';
 	import SessionSheet from './SessionSheet.svelte';
+	import { sameDay } from '#lib/people/dates.ts';
 
 	interface Props {
 		canManage: boolean;

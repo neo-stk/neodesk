@@ -95,10 +95,7 @@
 		{/if}
 		<Checkbox
 			label={tf('recordings.guest_record', 'Record the sessions of this link')}
-			hint={tf(
-				'recordings.guest_record_hint',
-				'Where a device is recorded on request. Devices recorded always are recorded anyway; the guest is told before the session starts.'
-			)}
+			hint={t('recordings.guest_record_hint')}
 			bind:checked={record}
 		/>
 		{#if link}

@@ -264,10 +264,6 @@ export class AudioSession extends Channel {
 		super.open();
 	}
 
-	get muted(): boolean {
-		return this.#muted;
-	}
-
 	setMuted(m: boolean): void {
 		this.#muted = m;
 		if (this.#gain) this.#gain.gain.value = m ? 0 : 1;

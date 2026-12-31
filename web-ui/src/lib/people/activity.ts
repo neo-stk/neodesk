@@ -5,7 +5,7 @@
 
 import type { ActivitySummary, Range, TopApp } from '#lib/api/activity.ts';
 import { appSeconds } from '#lib/api/activity.ts';
-import { isoDay } from './dates.ts';
+import { dayKey } from '#lib/i18n/format.ts';
 
 /** The API compares ISO timestamps as text, so "to" must cover the whole day */
 export function rangeOf(from: string, to: string): Range {
@@ -17,7 +17,7 @@ export function presetRange(days: '' | '7' | '30', now = new Date()): { from: st
 	if (!days) return { from: '', to: '' };
 	const from = new Date(now);
 	from.setDate(from.getDate() - (Number(days) - 1));
-	return { from: isoDay(from), to: isoDay(now) };
+	return { from: dayKey(from), to: dayKey(now) };
 }
 
 /** Which preset the two dates are, or null when they are something else */

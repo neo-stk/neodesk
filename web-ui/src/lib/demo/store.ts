@@ -132,11 +132,6 @@ export class DemoStore {
 		return n;
 	}
 
-	/** Whether the visitor changed anything */
-	get dirty(): boolean {
-		return Object.keys(this.saved.changed).length > 0;
-	}
-
 	/** The answer for a key: the visitor's version first, then the recording */
 	get(key: string): Answer | null | undefined {
 		if (key in this.saved.changed) return this.saved.changed[key];
@@ -152,16 +147,6 @@ export class DemoStore {
 	keys(): string[] {
 		const all = new Set([...Object.keys(this.base), ...Object.keys(this.saved.changed)]);
 		return [...all].filter((k) => this.get(k) != null);
-	}
-
-	/** Forget every change and sign out */
-	reset(): void {
-		this.saved = blank();
-		try {
-			localStorage.removeItem(STATE_KEY);
-		} catch {
-			/* storage blocked: the state was only in memory */
-		}
 	}
 
 	private persist(): void {

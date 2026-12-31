@@ -3,12 +3,13 @@
 	import type { Delivery } from '#lib/api/forwarding.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { DELIVERY_TONE, eventLabel } from '#lib/people/forwarding.ts';
+	import { eventLabel } from '#lib/people/forwarding.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import type { Column } from '#lib/ui/table.ts';
+	import { deliveryTone } from './webhooks.ts';
 
 	let {
 		name,
@@ -70,7 +71,7 @@
 		>{:else}<Empty />{/if}{/snippet}
 {#snippet eventCell(d: Delivery)}{eventName(d.event_type)}{/snippet}
 {#snippet statusCell(d: Delivery)}{@const reason = d.status === 'skipped' ? skipReason(d) : ''}<Status
-		tone={DELIVERY_TONE[d.status] ?? 'neutral'}
+		tone={deliveryTone(d.status)}
 		label={statusLabel(d.status)}
 	/>{#if reason}<span class="reason">{reason}</span>{/if}{/snippet}
 {#snippet attemptsCell(d: Delivery)}{d.attempts}{/snippet}

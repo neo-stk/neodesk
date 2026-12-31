@@ -33,7 +33,7 @@
  *
  * Changing a device (device.edit)
  *   rename(d)                    prompt for the display name
- *   editNote(d)                  prompt for the note;  saveNote(d, note) without a dialog
+ *   saveNote(d, note)
  *   (the panel's edit form saves with saveEdit in panel-actions.svelte.ts)
  *   setTags(d, tags)             replace the tags;  addTag(d, tag), removeTag(d, tag)
  *   tagDevices(devices)          dialog: add tags to and take tags off one or more devices
@@ -43,7 +43,7 @@
  *   editSignin(d)                sheet: the saved sign-in the viewer types at the lock screen
  *                                (device.signin_manage; the password is never shown)
  *   editAccessPolicy(d)          sheet: unattended access, schedule, operators (org.edit,
- *                                as the organization policy; not while OFFER_ACCESS_POLICY is off)
+ *                                as the organization policy)
  *   setConnectionMode(d, mode, reason)   (device.connection_mode)
  *
  * Ban, delete, ID
@@ -102,18 +102,11 @@ import { ICONS } from '#lib/util/icons.ts';
 import { wakeRouteText } from '#lib/util/wake-route.ts';
 import { ask } from './ask.svelte.ts';
 import * as signinApi from '#lib/api/savedSignin.ts';
-import {
-	OFFER_ACCESS_POLICY,
-	deviceLabel,
-	isHeadless,
-	isMesh,
-	opensSignedOutShell,
-	watchable,
-	type DeviceLike
-} from './model.ts';
+import { deviceLabel, isHeadless, isMesh, opensSignedOutShell, watchable, type DeviceLike } from './model.ts';
 import { canRunManagedFleetTask, type PanelDevice } from './panel-logic.ts';
 import { newTaskUrl } from '#lib/canvas/fleet.ts';
 import { EXTEND_MINUTES, heldFor, lengthText, refusalText } from '#lib/maintenance/model.ts';
+import { isPhone } from '#lib/remote/capabilities.ts';
 
 export type { DeviceLike } from './model.ts';
 
@@ -195,12 +188,6 @@ export const may = {
 };
 
 /* ── Opening and connecting ── */
-
-function isPhone(): boolean {
-	if (typeof window === 'undefined' || !window.matchMedia) return false;
-	if (window.innerWidth > 767) return false;
-	return !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-}
 
 /** RDP and VNC targets open in the standalone viewer, in a tab of their own */
 function openViewer(id: string) {
@@ -435,18 +422,6 @@ export async function saveNote(d: DeviceLike, note: string): Promise<boolean> {
 	} catch (err) {
 		return fail(err, 'errors.server_error');
 	}
-}
-
-export async function editNote(d: DeviceLike): Promise<boolean> {
-	if (!may.edit(d)) return false;
-	const note = await prompt({
-		title: t('devices.note'),
-		label: t('devices.note'),
-		value: d.note ?? '',
-		confirmLabel: t('actions.save')
-	});
-	if (note === null) return false;
-	return saveNote(d, note);
 }
 
 export async function setTags(d: DeviceLike, tags: string[]): Promise<boolean> {
@@ -1309,7 +1284,7 @@ export function deviceMenu(
 				chooseFolder([d])
 			)
 		);
-		if (OFFER_ACCESS_POLICY && may.accessPolicy(d))
+		if (may.accessPolicy(d))
 			manage.push(
 				item('access-policy', t('devices.access_policy'), ICONS.access_policy, () => editAccessPolicy(d))
 			);

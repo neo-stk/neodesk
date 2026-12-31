@@ -145,7 +145,7 @@ describe('writes', () => {
 		expect((get('/api/enrollment/pending').body as { data: unknown[] }).data).toEqual([]);
 	});
 
-	test('changes survive a reload of the page and go with Reset', () => {
+	test('changes survive a reload of the page', () => {
 		send('DELETE', '/api/devices/900100001');
 		store.flush();
 		const again = new DemoStore();
@@ -155,10 +155,6 @@ describe('writes', () => {
 		).toMatchObject({
 			data: { devices: [{ id: '900100002' }] }
 		});
-		again.reset();
-		const fresh = new DemoStore();
-		fresh.load(recording(), T0);
-		expect(fresh.dirty).toBe(false);
 	});
 });
 

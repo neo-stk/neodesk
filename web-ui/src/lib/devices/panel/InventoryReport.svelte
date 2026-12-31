@@ -15,15 +15,17 @@
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import Version from '#lib/ui/Version.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
-	import { filterApps, type InventoryApp, type InventoryDisk, type InventoryView } from '../panel-logic.ts';
+	import {
+		filterApps,
+		type InventoryApp,
+		type InventoryDisk,
+		type InventoryView,
+		keep
+	} from '../panel-logic.ts';
 	import PanelSection from './PanelSection.svelte';
 	import { percent } from '#lib/util/numbers.ts';
 
 	let { report }: { report: InventoryView } = $props();
-
-	/** Facts without the empty ones */
-	const keep = (...items: (Fact | false | '' | 0 | null | undefined)[]): Fact[] =>
-		items.filter((f): f is Fact => !!f);
 
 	type Nic = InventoryView['nics'][number];
 

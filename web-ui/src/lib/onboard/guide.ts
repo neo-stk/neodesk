@@ -8,7 +8,6 @@
 import type { InviteDetail, InviteDevice } from '#lib/api/onboard.ts';
 
 export const GUIDE_STEPS = ['name', 'folder', 'reach', 'test'] as const;
-export type GuideStep = (typeof GUIDE_STEPS)[number];
 
 /** How often the sheet asks whether the computer joined, and whether it is online */
 export const FOLLOW_MS = 3000;

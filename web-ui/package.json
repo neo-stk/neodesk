@@ -51,7 +51,6 @@
 		"#lib/util/display.ts": "./kit/src/lib/util/display.ts",
 		"#lib/util/safe-link.ts": "./kit/src/lib/util/safe-link.ts",
 		"#lib/util/storage.ts": "./kit/src/lib/util/storage.ts",
-		"#lib": "./src/lib/index.ts",
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {

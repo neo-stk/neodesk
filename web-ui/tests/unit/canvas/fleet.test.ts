@@ -29,7 +29,6 @@ import {
 	filterResources,
 	filterTasks,
 	newTaskUrl,
-	resourceActive,
 	resourceTypeKey,
 	scopeKey,
 	score,
@@ -71,12 +70,6 @@ describe('resources', () => {
 		expect(scopeKey('site')).toBeNull();
 	});
 
-	test('active unless the server says otherwise', () => {
-		expect(resourceActive(resource())).toBe(true);
-		expect(resourceActive(resource({ active: false }))).toBe(false);
-		expect(resourceActive(resource({ active: 0 }))).toBe(false);
-	});
-
 	test('the type filter', () => {
 		const list = [resource({ type: 'dns' }), resource({ id: '2', type: 'vpn' })];
 		expect(filterResources(list, 'vpn').map((r) => r.id)).toEqual(['2']);
@@ -88,7 +81,7 @@ describe('tasks', () => {
 	test('search looks at the name and the devices', () => {
 		const list = [
 			task({ name: 'Patch Tuesday', targets: 'pc-1' }),
-			task({ id: '2', name: 'Reboot', device_id: 'KIOSK-7' })
+			task({ id: '2', name: 'Reboot', targets: 'KIOSK-7' })
 		];
 		expect(filterTasks(list, 'tues').map((x) => x.id)).toEqual(['1']);
 		expect(filterTasks(list, 'kiosk').map((x) => x.id)).toEqual(['2']);

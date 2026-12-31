@@ -5,13 +5,6 @@
  * tests/unit/clients/pages.test.ts.
  */
 
-/** The roles requireAdmin lets through (routes/generator.routes.js; DECISIONS R7) */
-export const ADMIN_ROLES: readonly string[] = ['super_admin', 'admin', 'global_admin', 'server_admin'];
-
-export function isAdminRole(role: string | null | undefined): boolean {
-	return ADMIN_ROLES.includes(String(role ?? ''));
-}
-
 /** Fill the agents strings' {{name}} placeholders (the console's own use {name}) */
 export function fill(text: string, values: Record<string, string>): string {
 	return text.replace(/\{\{(\w+)\}\}/g, (m, k: string) => values[k] ?? m);

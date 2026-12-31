@@ -167,8 +167,3 @@ export async function ask<K extends AskKind>(
 		askRequests.items = [...askRequests.items, { id, kind, props, settle } as AskRequest];
 	});
 }
-
-/** Close every device dialog as cancelled (leaving the page) */
-export function closeAsks(): void {
-	for (const r of askRequests.items) r.settle(null);
-}

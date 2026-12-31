@@ -494,9 +494,6 @@ export function draftBody(d: FieldDraft, before: FieldDefLike | null): FieldBody
 	return out;
 }
 
-/** Whether a body changes anything */
-export const changesSomething = (b: FieldBody): boolean => Object.keys(b).length > 0;
-
 /** The keys a new field of the scope orgId can't take: its scope's, and for the server's every key */
 export function takenKeys(fields: readonly { key: string; org_id: string }[], orgId: string): Set<string> {
 	return new Set(fields.filter((f) => !orgId || !f.org_id || f.org_id === orgId).map((f) => f.key));

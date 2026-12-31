@@ -9,14 +9,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { saveTask, TASK_TYPES, type Task } from '#lib/api/fleet.ts';
-	import {
-		onceToInput,
-		onceToServer,
-		taskNumbers,
-		taskProblem,
-		taskTargets,
-		taskType
-	} from '#lib/canvas/fleet.ts';
+	import { onceToInput, onceToServer, taskNumbers, taskProblem } from '#lib/canvas/fleet.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { canHold, holdChosen } from '#lib/maintenance/fleet-hold.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -66,7 +59,7 @@
 		return { url: '', path: '', sha256: '' };
 	}
 
-	const initialType = (editing && taskType(editing)) || 'script';
+	const initialType = editing?.type || 'script';
 	const initialScript = editing?.script || editing?.payload || '';
 	const initialCopy =
 		initialType === 'file_deploy' ? parseCopySpec(initialScript) : { url: '', path: '', sha256: '' };
@@ -77,7 +70,7 @@
 		initial: {
 			name: editing?.name ?? '',
 			type: initialType,
-			targets: editing ? taskTargets(editing) : startTargets,
+			targets: editing ? editing.targets : startTargets,
 			schedule_type: editing?.schedule_type || 'immediate',
 			schedule_value:
 				editing?.schedule_type === 'once'

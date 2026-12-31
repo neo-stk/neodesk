@@ -7,6 +7,7 @@
 	import { untrack } from 'svelte';
 	import type { AvailabilityEvent, ConnectionSession } from '#lib/api/device-agent.ts';
 	import {
+		dayKey,
 		formatAxisTime,
 		formatBitRate,
 		formatDate,
@@ -39,7 +40,6 @@
 		currentAvailState,
 		currentLoad,
 		effectiveMode,
-		localDay,
 		networkFromOldApp,
 		panelStatus,
 		shiftDay,
@@ -157,7 +157,7 @@
 	/* ── Availability ── */
 
 	const day = $derived(data.availabilityDay);
-	const isToday = $derived(day === localDay());
+	const isToday = $derived(day === dayKey(Date.now()));
 	const dayLabel = $derived(formatDate(day, { style: 'full' }));
 	const events = $derived(avail.value?.events ?? []);
 
@@ -340,7 +340,7 @@
 				disabled={isToday}
 				onclick={() => {
 					const next = shiftDay(day, 1);
-					if (next <= localDay()) void data.loadAvailability(next);
+					if (next <= dayKey(Date.now())) void data.loadAvailability(next);
 				}}>{t('device_detail.availability_next_day')}</Button
 			>
 		</div>

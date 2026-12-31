@@ -19,10 +19,11 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
-	import Select, { type SelectOption } from '#lib/ui/Select.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
 	import { GUIDE_STEPS, deviceLabel, reachOptions } from './guide.ts';
 	import { go, viewerPath } from './quick-support.ts';
+	import { folderOptions } from './invite.ts';
 
 	interface Props {
 		device: InviteDevice;
@@ -46,10 +47,6 @@
 	const connectable = $derived(can('device.connect'));
 	const label = $derived(deviceLabel({ ...device, name: name.trim() || device.name }));
 	const current = $derived(GUIDE_STEPS[step]);
-	const folderOptions = $derived<SelectOption<number>[]>([
-		{ value: 0, label: t('onboard.invite.no_folder') },
-		...folders.map((f) => ({ value: f.id, label: f.name }))
-	]);
 	const folderName = $derived(folders.find((f) => f.id === folder)?.name ?? '');
 
 	async function save(): Promise<boolean> {
@@ -118,7 +115,7 @@
 			hint={editable ? t('onboard.guide.folder_hint') : t('onboard.guide.no_permission')}
 		>
 			{#snippet children(f)}
-				<Select {...f} options={folderOptions} disabled={!editable} bind:value={folder} />
+				<Select {...f} options={folderOptions(folders)} disabled={!editable} bind:value={folder} />
 			{/snippet}
 		</Field>
 	{:else if current === 'reach'}

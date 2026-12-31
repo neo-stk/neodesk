@@ -31,10 +31,6 @@
 	}
 
 	let view = $state<'tokens' | 'pairing'>(untrack(() => pickView(initialView)));
-	$effect(() => {
-		const next = pickView(pair ? 'pairing' : initialView);
-		if (initialView === 'pairing' || pair) view = next;
-	});
 
 	const options = $derived([
 		...(canManage ? [{ value: 'tokens' as const, label: t('devices_add.tab_tokens') }] : []),

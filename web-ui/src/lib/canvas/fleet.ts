@@ -58,10 +58,6 @@ export function scopeKey(scope: string): string | null {
 	return SCOPES.includes(scope) ? 'fleet.scope_' + scope : null;
 }
 
-export function resourceActive(r: Pick<Resource, 'active'>): boolean {
-	return r.active !== false && r.active !== 0 && r.active !== '0' && r.active !== 'false';
-}
-
 export function filterResources(list: readonly Resource[], type: string): Resource[] {
 	return type ? list.filter((r) => r.type === type) : [...list];
 }
@@ -81,15 +77,6 @@ export function addressFor(type: string): { labelKey: string; example: string } 
 }
 
 /* ── Tasks ── */
-
-export function taskType(t: Pick<Task, 'type' | 'task_type'>): string {
-	return t.type || t.task_type;
-}
-
-/** The devices a task runs on, as entered */
-export function taskTargets(t: Pick<Task, 'targets' | 'device_id'>): string {
-	return t.targets || t.device_id;
-}
 
 /**
  * Whether Retry has something to run again: a failed task with a device
@@ -121,7 +108,7 @@ export function canRunNow(t: Pick<Task, 'status' | 'last_run'>): boolean {
 export function filterTasks(list: readonly Task[], query: string): Task[] {
 	const q = query.trim().toLowerCase();
 	if (!q) return [...list];
-	return list.filter((t) => t.name.toLowerCase().includes(q) || taskTargets(t).toLowerCase().includes(q));
+	return list.filter((t) => t.name.toLowerCase().includes(q) || t.targets.toLowerCase().includes(q));
 }
 
 export type Schedule =

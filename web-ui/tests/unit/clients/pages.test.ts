@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import type { DeviceToken } from '#lib/api/tokens.ts';
-import { fill, isAdminRole, releaseError } from '#lib/clients/companion.ts';
+import { fill, releaseError } from '#lib/clients/companion.ts';
 import {
 	brandingPayload,
 	buttonColors,
@@ -229,12 +229,6 @@ describe('support agents', () => {
 		expect(releaseError('', lookup, 'F')).toBe('F');
 	});
 
-	test('the page is for the four admin roles', () => {
-		for (const r of ['super_admin', 'admin', 'global_admin', 'server_admin'])
-			expect(isAdminRole(r)).toBe(true);
-		for (const r of ['operator', 'viewer', 'guest_issuer', '', null]) expect(isAdminRole(r)).toBe(false);
-	});
-
 	test('{{name}} placeholders', () => {
 		expect(fill('Imported {{tag}}.', { tag: 'support-v1.2' })).toBe('Imported support-v1.2.');
 		expect(fill('{{count}} installers, {{x}}', { count: '4' })).toBe('4 installers, {{x}}');
@@ -262,9 +256,9 @@ describe('client app branding', () => {
 	test('logo files: 512 KiB at most, PNG, JPEG or WebP', () => {
 		expect(checkLogo({ size: 1000, type: 'image/png' })).toBeNull();
 		expect(checkLogo({ size: 512 * 1024, type: 'image/webp' })).toBeNull();
-		expect(checkLogo({ size: 512 * 1024 + 1, type: 'image/png' })).toBe('too_large');
-		expect(checkLogo({ size: 0, type: 'image/png' })).toBe('too_large');
-		expect(checkLogo({ size: 10, type: 'image/svg+xml' })).toBe('invalid');
+		expect(checkLogo({ size: 512 * 1024 + 1, type: 'image/png' })).toBe('size');
+		expect(checkLogo({ size: 0, type: 'image/png' })).toBe('size');
+		expect(checkLogo({ size: 10, type: 'image/svg+xml' })).toBe('type');
 		expect(logoFromDataUrl('data:image/jpg;base64,AAAA', 'image/jpg')).toEqual({
 			mime: 'image/jpeg',
 			data_base64: 'AAAA'

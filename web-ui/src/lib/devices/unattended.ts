@@ -101,9 +101,6 @@ export function unattendedClosed(
 	return access?.unattended_enabled ? null : 'not_enabled';
 }
 
-/** A username as the rule compares it: trimmed, the case as it is (no folding) */
-const name = (s: string) => s.trim();
-
 /** A day name as schedules list them, in any case */
 const day = (s: string) => s.trim().toLowerCase();
 
@@ -121,8 +118,8 @@ export function allowedOperators(
 	if (!org.length && !dev.length) return null;
 	if (!org.length) return dev;
 	if (!dev.length) return org;
-	const inOrg = new Set(org.map(name));
-	return dev.filter((d) => inOrg.has(name(d)));
+	const inOrg = new Set(org);
+	return dev.filter((d) => inOrg.has(d));
 }
 
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;

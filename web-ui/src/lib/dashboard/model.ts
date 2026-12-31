@@ -47,14 +47,7 @@ export interface Sharing {
 	home: boolean;
 }
 
-export interface SharedBoard extends Board {
-	/** Roles that see it; empty means every account */
-	roles: string[];
-	/** Accounts can't hide it */
-	locked: boolean;
-	/** Opens first for the accounts that see it, unless they picked another */
-	home: boolean;
-}
+export type SharedBoard = Board & Sharing;
 
 export interface OwnBoards {
 	boards: Board[];

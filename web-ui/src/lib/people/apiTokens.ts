@@ -8,13 +8,10 @@ import type { ApiToken, Made } from '#lib/api/apiTokens.ts';
 import { dayKey, formatNumber, shiftDay } from '#lib/i18n/format.ts';
 import { pluralKey } from '#lib/i18n/i18n.svelte.ts';
 import { isAddressRange } from '#lib/util/address.ts';
+import { isAdminRole } from '#lib/rules/access.ts';
 
-/** The roles that make and revoke API tokens (the server's admin roles) */
-export const TOKEN_ROLES: readonly string[] = ['super_admin', 'admin', 'global_admin', 'server_admin'];
-
-export function mayMakeTokens(role: string | null | undefined): boolean {
-	return !!role && TOKEN_ROLES.includes(role);
-}
+/** The server's admin roles make and revoke API tokens */
+export const mayMakeTokens = isAdminRole;
 
 /** Days a new token lasts; the server takes at most 366 */
 export const EXPIRY_DAYS = [7, 30, 90, 365] as const;

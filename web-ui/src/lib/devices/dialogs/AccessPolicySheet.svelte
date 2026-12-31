@@ -165,13 +165,7 @@
 							{/snippet}
 						</Field>
 					</div>
-					<Field
-						label={t('devices.timezone')}
-						hint={tf(
-							'devices.timezone_hint',
-							'The days and times count in this time zone, for example Europe/Berlin.'
-						)}
-					>
+					<Field label={t('devices.timezone')} hint={t('devices.timezone_hint')}>
 						{#snippet children(f)}
 							<Input
 								{...f}

@@ -10,13 +10,13 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import {
-		conditionText,
 		listDeviceFields,
 		parseCondition,
 		type Condition,
 		type DeviceField
 	} from '#lib/api/deviceFieldPicker.ts';
 	import { saveDeviceGroup, type DeviceGroup } from '#lib/api/devices.ts';
+	import { conditionText } from '#lib/devices/fields.ts';
 	import { nameTaken } from '#lib/devices/model.ts';
 	import { listUserGroups, type UserGroup } from '#lib/api/users.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';

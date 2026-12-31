@@ -14,7 +14,6 @@
 import { collatorFor } from '#lib/i18n/format.ts';
 
 export const DEVICE_TYPES = ['iot', 'scada', 'os_agent', 'network', 'camera', 'custom'] as const;
-export type DeviceType = (typeof DEVICE_TYPES)[number];
 
 /** Longest list the page draws per manifest (the gateway's own limit) */
 export const MAX_WIDGETS = 200;
@@ -98,8 +97,6 @@ export interface Manifest {
 
 export const EMPTY_MANIFEST: Manifest = { name: '', type: '', firmware: '', widgets: [] };
 
-/** Widgets that open their own connection (a button starts it) */
-export const STREAM_TYPES = new Set(['terminal', 'desktop', 'video_stream', 'file_browser', 'audio']);
 /** Widgets that send commands, so the page keeps a log of them */
 export const COMMAND_TYPES = new Set(['toggle', 'button', 'slider', 'select', 'file_browser', 'table']);
 

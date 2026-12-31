@@ -70,12 +70,6 @@ export const STATUS_TONE: Record<string, string> = {
 	suspended: 'neutral'
 };
 
-/** A session ended on the day it started, in the reader's time zone: its end shows only the time */
-export function sameDay(a: unknown, b: unknown): boolean {
-	const day = dayKey(a);
-	return day !== '' && day === dayKey(b);
-}
-
 /* ── Packages ── */
 
 export function filterPackages<T extends Pick<BillingPackage, 'name' | 'description'>>(

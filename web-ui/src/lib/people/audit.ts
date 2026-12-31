@@ -348,31 +348,3 @@ export function hardeningText(
 
 /** Long details are cut after two lines; shorter ones never get "Show all" */
 export const DETAILS_CLAMP = 140;
-
-/* ── Sessions ── */
-
-/** "Chrome 156" and "Windows" from a browser string (either may be empty) */
-export function describeUa(ua: string): { browser: string; os: string } {
-	const m = (re: RegExp) => ua.match(re)?.[1] ?? '';
-	let browser = '';
-	if (/Edg\//.test(ua)) browser = `Edge ${m(/Edg\/(\d+)/)}`;
-	else if (/OPR\//.test(ua)) browser = `Opera ${m(/OPR\/(\d+)/)}`;
-	else if (/Firefox\//.test(ua)) browser = `Firefox ${m(/Firefox\/(\d+)/)}`;
-	else if (/Chrome\//.test(ua))
-		browser = `${/HeadlessChrome/.test(ua) ? 'Headless Chrome' : 'Chrome'} ${m(/Chrome\/(\d+)/)}`;
-	else if (/Safari\//.test(ua)) browser = `Safari ${m(/Version\/(\d+)/)}`;
-	let os = '';
-	if (/Windows/.test(ua)) os = 'Windows';
-	else if (/iPhone|iPad/.test(ua)) os = 'iOS';
-	else if (/Mac OS X|Macintosh/.test(ua)) os = 'macOS';
-	else if (/Android/.test(ua)) os = 'Android';
-	else if (/CrOS/.test(ua)) os = 'ChromeOS';
-	else if (/Linux/.test(ua)) os = 'Linux';
-	return { browser: browser.trim(), os };
-}
-
-export type SessionState = 'current' | 'active' | 'ended';
-
-export function sessionState(s: { current: boolean; active: boolean }): SessionState {
-	return s.current ? 'current' : s.active ? 'active' : 'ended';
-}

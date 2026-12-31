@@ -9,14 +9,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SupportSession } from '../../src/lib/api/onboard.ts';
 import { session as signedIn } from '../../src/lib/state/session.svelte.ts';
 import { inviteBody } from '../../src/lib/onboard/invite.ts';
-import {
-	canConnect,
-	desktopLink,
-	go,
-	isOver,
-	stateKey,
-	viewerPath
-} from '../../src/lib/onboard/quick-support.ts';
+import { canConnect, go, isOver, stateKey, viewerPath } from '../../src/lib/onboard/quick-support.ts';
+import { appSessionLink } from '#lib/util/app-links.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceState: vi.fn() }));
@@ -67,9 +61,9 @@ describe('session states', () => {
 
 	test('the desktop link carries the password, the viewer path never does', () => {
 		// NeoDesk's own scheme; rustdesk:// only when RustDesk is asked for (L423)
-		expect(desktopLink('123 456', 'a&b c')).toBe('neodesk://connection/new/123%20456?password=a%26b%20c');
-		expect(desktopLink('123456789', '')).toBe('neodesk://connection/new/123456789');
-		expect(desktopLink('123456789', 'pw', 'rustdesk')).toBe(
+		expect(appSessionLink('123 456', 'a&b c')).toBe('neodesk://connection/new/123%20456?password=a%26b%20c');
+		expect(appSessionLink('123456789', '')).toBe('neodesk://connection/new/123456789');
+		expect(appSessionLink('123456789', 'pw', 'rustdesk')).toBe(
 			'rustdesk://connection/new/123456789?password=pw'
 		);
 		// Quick support keeps the standalone viewer in its own tab, not the console's

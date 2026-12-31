@@ -31,8 +31,7 @@ export function valueImports(file: string, source: string): string[] {
 		const [, typeOnly, spec] = m;
 		if (typeOnly || !spec) continue;
 		let path: string;
-		if (spec === '#lib') path = join(LIB, 'index.ts');
-		else if (spec.startsWith('#lib/')) path = libPath(spec.slice(5), file);
+		if (spec.startsWith('#lib/')) path = libPath(spec.slice(5), file);
 		else if (spec.startsWith('#kit/')) path = join(KIT_LIB, spec.slice(5));
 		else if (spec.startsWith('.')) path = resolve(dirname(file), spec);
 		else continue;

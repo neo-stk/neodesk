@@ -9,7 +9,6 @@
 import { goto } from '$app/navigation';
 import type { SessionState, SupportSession } from '#lib/api/onboard.ts';
 import { link } from '#lib/nav.ts';
-import { appSessionLink, type DesktopApp } from '#lib/util/app-links.ts';
 
 /** How often the dialog asks for the session's state */
 export const POLL_MS = 2000;
@@ -53,16 +52,6 @@ export function stateTone(status: SessionState): string {
 	if (status === 'declined') return 'danger';
 	if (isOver(status)) return 'neutral';
 	return 'waiting';
-}
-
-/**
- * The desktop app's link to a device, with the session password when
- * there is one: neodesk://connection/new/<id>?password=<password>, or the
- * same with rustdesk:// for stock RustDesk. The link goes to the app on
- * this computer, not over the network.
- */
-export function desktopLink(deviceId: string, password: string, app: DesktopApp = 'neodesk'): string {
-	return appSessionLink(deviceId, password, app);
 }
 
 /** The browser viewer's address, standalone in its own tab; the viewer asks the server for the password itself */

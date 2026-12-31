@@ -77,15 +77,6 @@ export function groupEvents(types: readonly string[]): EventGroup[] {
 	return out;
 }
 
-/** The key of an event's name: "device.id_changed" → "webhooks.event_device_id_changed" */
-export function eventKey(type: string): string {
-	return `webhooks.event_${type.replace(/[^a-z0-9]+/gi, '_')}`;
-}
-
-export function eventGroupKey(id: string): string {
-	return `webhooks.group_${id.replace(/[^a-z0-9]+/gi, '_')}`;
-}
-
 /** Ticks or unticks every event of a group, keeping the server's order */
 export function setGroup(
 	selected: readonly string[],

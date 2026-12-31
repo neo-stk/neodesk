@@ -3,9 +3,10 @@
  * or names in a text, in bytes. Sizes are decimal (1 kB = 1000 bytes), so
  * a limit reads as a round figure through formatBytes ("25 MB").
  *
- * The server holds the same numbers in its constants; a Go test
- * (neodesk-server/console/limits_test.go) reads this file and fails when
- * the two differ, so there is no second copy to keep in step by hand.
+ * The server holds the same numbers in its constants; Go tests (the
+ * webuilimits_test.go files, through neodesk-server/internal/webuilimits)
+ * read this file and fail when the two differ, so there is no second copy
+ * to keep in step by hand.
  */
 export const LIMITS = {
 	/** users.importcsv maxImportBytes: a CSV of accounts to import */

@@ -18,7 +18,6 @@ import {
 	opensSettings,
 	roundingChoice,
 	roundingMinutes,
-	sameDay,
 	serverMonth,
 	thisMonth,
 	usageRows,
@@ -26,6 +25,7 @@ import {
 } from '../../../src/lib/serverarea/billing.ts';
 import { formatDate, formatMoney, moneyInput, parseMoney } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
+import { sameDay } from '#lib/people/dates.ts';
 
 const contract = (over: Partial<Contract> = {}): Contract => ({
 	id: 'c1',

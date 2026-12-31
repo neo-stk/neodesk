@@ -6,13 +6,11 @@
 	let {
 		events,
 		selected = $bindable(),
-		error,
-		disabled = false
+		error
 	}: {
 		events: string[];
 		selected: string[];
 		error?: string;
-		disabled?: boolean;
 	} = $props();
 
 	const groups = $derived([
@@ -40,7 +38,7 @@
 
 {#each groups as group (group.id)}
 	{#if group.types.length}
-		<fieldset class="group" {disabled}>
+		<fieldset class="group">
 			<legend>{group.title}</legend>
 			<ul class="pick">
 				{#each group.types as type (type)}

@@ -69,8 +69,3 @@ export function parseCondition(text: string): Condition {
 	const [key = '', op = '', ...rest] = text.split(':');
 	return { key: key.trim(), op: op.trim().toLowerCase(), value: rest.join(':') };
 }
-
-/** A condition as the server reads it */
-export function conditionText(c: Condition): string {
-	return takesValue(c.op) ? `${c.key}:${c.op}:${c.value}` : `${c.key}:${c.op}`;
-}

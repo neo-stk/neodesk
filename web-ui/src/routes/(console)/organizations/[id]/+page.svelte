@@ -61,6 +61,7 @@
 	import DevicesTab from './DevicesTab.svelte';
 	import MembersTab from './MembersTab.svelte';
 	import SettingsTab from './SettingsTab.svelte';
+	import { isAdminRole } from '#lib/rules/access.ts';
 
 	const orgId = $derived(page.params.id ?? '');
 
@@ -70,9 +71,7 @@
 	const canReadMembers = canUsers && canView;
 	const canFields = can('device.view') && can('device.fields_edit');
 	/** /policies/<id> lets in the administrator roles (requireAdmin in routes/policies.routes.js) */
-	const canPolicies = ['super_admin', 'admin', 'global_admin', 'server_admin'].includes(
-		session.user?.role ?? ''
-	);
+	const canPolicies = isAdminRole(session.user?.role);
 
 	/* ── Tabs in the hash ── */
 

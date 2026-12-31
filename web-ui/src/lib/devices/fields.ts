@@ -78,7 +78,7 @@ export function parseCondition(text: string): FieldCondition | null {
 	return { key, op: op as FieldOp, value };
 }
 
-export function conditionText(c: FieldCondition): string {
+export function conditionText(c: { key: string; op: string; value: string }): string {
 	return c.op === 'empty' || c.op === 'notempty' ? `${c.key}:${c.op}` : `${c.key}:${c.op}:${c.value}`;
 }
 

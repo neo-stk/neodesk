@@ -73,7 +73,7 @@ export const Resource = v.looseObject({
 	value: Str,
 	scope: Str,
 	scope_value: Str,
-	active: v.optional(v.nullable(v.union([v.boolean(), v.number(), v.string()])), null),
+	active: v.optional(v.boolean(), true),
 	/** Devices that get the resource, and how many applied or reported it unsupported */
 	devices: OptNum,
 	applied: OptNum,
@@ -148,9 +148,7 @@ export const Task = v.looseObject({
 	id: Id,
 	name: Str,
 	type: Str,
-	task_type: Str,
 	targets: Str,
-	device_id: Str,
 	schedule_type: Str,
 	schedule_value: Str,
 	cron: Str,
