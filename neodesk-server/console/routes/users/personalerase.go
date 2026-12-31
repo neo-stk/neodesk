@@ -288,13 +288,26 @@ func anonymiseConnected(ctx context.Context, c *columns, p person) (int64, error
 		if json.Unmarshal([]byte(text), &details) != nil {
 			continue
 		}
-		names := strings.Split(details["connected_accounts"], serveraudit.NameSeparator)
-		at := slices.Index(names, p.Username)
-		if at < 0 {
+		scrub := func(key string) bool {
+			if details[key] == "" {
+				return false
+			}
+			names := strings.Split(details[key], serveraudit.NameSeparator)
+			at := slices.Index(names, p.Username)
+			if at < 0 {
+				return false
+			}
+			names[at] = erasedName
+			details[key] = strings.Join(names, serveraudit.NameSeparator)
+			return true
+		}
+		// connected_claimed is a name the computer claimed for a session the
+		// server didn't know; it can still be the erased person, so scrub it too.
+		scrubbedAccounts := scrub("connected_accounts")
+		scrubbedClaimed := scrub("connected_claimed")
+		if !scrubbedAccounts && !scrubbedClaimed {
 			continue
 		}
-		names[at] = erasedName
-		details["connected_accounts"] = strings.Join(names, serveraudit.NameSeparator)
 		next, err := json.Marshal(details)
 		if err != nil {
 			rows.Close()

@@ -524,33 +524,37 @@ func (s *Server) serverRightDetails(report clientaudit.ServerRight, happened tim
 	if len(report.Sessions) == 0 {
 		return details, nil
 	}
-	var accounts, devices []string
+	var accounts, claimed, devices []string
 	add := func(list *[]string, name string) {
 		if name != "" && !slices.Contains(*list, name) {
 			*list = append(*list, name)
 		}
 	}
 	for _, one := range report.Sessions {
-		account, peer := one.Account, one.PeerID
-		if account == "" {
-			known, from, err := s.db.ConnectionSessionWho(report.HostID, one.AuditRef, one.ConnID, happened)
-			if err != nil {
-				return nil, err
-			}
-			account = known
-			if from != "" {
-				peer = from
-			}
+		// The server's own record of who was signed in stands; the computer
+		// could name anybody. The name the app claims counts only when the
+		// server doesn't know the session, and it stays apart (connected_claimed).
+		known, from, err := s.db.ConnectionSessionWho(report.HostID, one.AuditRef, one.ConnID, happened)
+		if err != nil {
+			return nil, err
 		}
-		if account != "" {
-			add(&accounts, account)
-		} else {
-			add(&devices, peer)
+		switch {
+		case known != "":
+			add(&accounts, known)
+		case from != "":
+			add(&devices, from)
+		case one.Account != "":
+			add(&claimed, one.Account)
+		default:
+			add(&devices, one.PeerID)
 		}
 	}
 	details["sessions"] = strconv.Itoa(len(report.Sessions))
 	if len(accounts) > 0 {
 		details["connected_accounts"] = strings.Join(accounts, audit.NameSeparator)
+	}
+	if len(claimed) > 0 {
+		details["connected_claimed"] = strings.Join(claimed, audit.NameSeparator)
 	}
 	if len(devices) > 0 {
 		details["connected_devices"] = strings.Join(devices, audit.NameSeparator)

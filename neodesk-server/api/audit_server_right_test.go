@@ -66,7 +66,10 @@ func TestADeviceReportsThatItsServerWasAllowed(t *testing.T) {
 		return entries[0].Details
 	}
 
-	full := fmt.Sprintf(`{"at":"2026-12-31T21:30:05+01:00","way":"server_page","admin":"PC-7\\boss","sessions":[{"conn_audit_ref":%q,"conn_id":"4"},{"account":"ben"},{"conn_id":77,"peer_id":"900100055"}]}`, session.ConnRef)
+	// Session one: the app claims "mallory", but the server knows it was anna,
+	// so anna stands. Session two: the server doesn't know it, so the claimed
+	// "ben" is kept apart in connected_claimed. Session three: only a peer id.
+	full := fmt.Sprintf(`{"at":"2026-12-31T21:30:05+01:00","way":"server_page","admin":"PC-7\\boss","sessions":[{"conn_audit_ref":%q,"conn_id":"4","account":"mallory"},{"account":"ben"},{"conn_id":77,"peer_id":"900100055"}]}`, session.ConnRef)
 	send("not sealed", id, "a", 13, full, false, http.StatusForbidden)
 	send("about another device", "900100009", "b", 13, full, true, http.StatusForbidden)
 	send("a type nobody knows", id, "c", 15, full, true, http.StatusBadRequest)
@@ -74,7 +77,7 @@ func TestADeviceReportsThatItsServerWasAllowed(t *testing.T) {
 	send("allowed", id, "e", 13, full, true, http.StatusOK)
 	if got, want := last(audit.ActionServerAllowed, 1), map[string]string{
 		"reported_by": "computer", "computer_time": "2026-12-31T20:30:05Z", "way": "server_page", "admin": `PC-7\boss`,
-		"sessions": "3", "connected_accounts": "anna, ben", "connected_devices": "900100055",
+		"sessions": "3", "connected_accounts": "anna", "connected_claimed": "ben", "connected_devices": "900100055",
 	}; !maps.Equal(got, want) {
 		t.Errorf("allowed: %v, want %v", got, want)
 	}
