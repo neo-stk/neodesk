@@ -34,8 +34,8 @@ func TestDataProtectionOnTheComputersPorts(t *testing.T) {
 	t.Cleanup(clientAPI.Close)
 
 	const policies, events = "/api/nd/dlp-policies", "/api/nd/dlp-events"
-	rules := `[{"id":1,"name":"everywhere","policy_type":"usb","action":"block","scope":"all","rules":[{"type":"usb"}]},` +
-		`{"id":2,"name":"mine","policy_type":"file","action":"log","scope":"` + otherDevice + `, ` + chatDevice + `","rules":[]}]`
+	rules := `[{"id":1,"name":"everywhere","policy_type":"usb","action":"block","scope":"all","show_file_names":false,"rules":[{"type":"usb"}]},` +
+		`{"id":2,"name":"mine","policy_type":"file","action":"log","scope":"` + otherDevice + `, ` + chatDevice + `","show_file_names":false,"rules":[]}]`
 	for name, base := range map[string]string{"the API port": front.URL, "the client API port": clientAPI.URL} {
 		t.Run(name, func(t *testing.T) {
 			for _, c := range []struct {

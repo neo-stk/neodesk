@@ -183,13 +183,21 @@ func checkMembers(w http.ResponseWriter, r *http.Request, texts []string, nullab
 			return false
 		}
 	}
+	if show := jsbind.Of(body.Get("show_file_names")); !show.IsUndefined() {
+		if _, ok := flag(show); !ok {
+			fail(w, r, http.StatusBadRequest, "Invalid show_file_names")
+			return false
+		}
+	}
 	return true
 }
 
 // create answers POST policies with the body
-// {name, description?, policy_type?, action?, scope?, enabled?, rules?}:
-// a name that is text, the other texts text or null (null takes the
-// default), enabled a flag (without it a policy is on) and rules a list.
+// {name, description?, policy_type?, action?, scope?, show_file_names?,
+// enabled?, rules?}: a name that is text, the other texts text or null
+// (null takes the default), show_file_names and enabled flags (without
+// enabled a policy is on, without show_file_names it is off) and rules a
+// list.
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	name, isText := body.String("name")
@@ -212,15 +220,20 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		on, _ = flag(enabled)
 	}
 	enabled := h.enabledFlag(on)
+	showNames := false
+	if show := jsbind.Of(body.Get("show_file_names")); !show.IsUndefined() {
+		showNames, _ = flag(show)
+	}
 	empty := jsbind.String("")
 	policy, err := createPolicy(r.Context(), h.db, newPolicy{
-		Name:        jsbind.String(name),
-		Description: jsbind.Of(body.Get("description")).Or(empty),
-		PolicyType:  jsbind.Of(body.Get("policy_type")).Or(empty),
-		Action:      jsbind.Of(body.Get("action")).Or(jsbind.String("log")),
-		Scope:       jsbind.Of(body.Get("scope")).Or(empty),
-		Enabled:     enabled,
-		Rules:       rulesText(rules),
+		Name:          jsbind.String(name),
+		Description:   jsbind.Of(body.Get("description")).Or(empty),
+		PolicyType:    jsbind.Of(body.Get("policy_type")).Or(empty),
+		Action:        jsbind.Of(body.Get("action")).Or(jsbind.String("log")),
+		Scope:         jsbind.Of(body.Get("scope")).Or(empty),
+		ShowFileNames: h.enabledFlag(showNames),
+		Enabled:       enabled,
+		Rules:         rulesText(rules),
 	})
 	if err != nil {
 		h.log.Error("POST /policies error:", err)
@@ -232,8 +245,8 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 
 // update answers PATCH policies/{id}: every member of the body that names
 // a column is written: a name that is text, the other texts text (scope
-// also null), enabled a flag and rules a list. A body that names none
-// answers the policy as it is.
+// also null), show_file_names and enabled flags and rules a list. A body
+// that names none answers the policy as it is.
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	id, ok := policyID(r)
 	if !ok {
@@ -276,6 +289,10 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if body.Has("enabled") {
 		on, _ := flag(jsbind.Of(body.Get("enabled")))
 		changes = append(changes, change{"enabled", h.enabledFlag(on)})
+	}
+	if body.Has("show_file_names") {
+		on, _ := flag(jsbind.Of(body.Get("show_file_names")))
+		changes = append(changes, change{"show_file_names", h.enabledFlag(on)})
 	}
 	if !rules.IsUndefined() {
 		changes = append(changes, change{"rules", rulesText(rules)})

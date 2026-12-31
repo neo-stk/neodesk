@@ -67,7 +67,7 @@ func TestDataProtectionRulesAreSignedAndSealed(t *testing.T) {
 	if _, err := w.db.Exec(context.Background(), `INSERT INTO dlp_policies (id, name, policy_type, action, scope, rules) VALUES (1, 'Büro', 'file', 'block', ?, '[{"type":"exe"}]')`, w.id); err != nil {
 		t.Fatal(err)
 	}
-	const dlp = `[{"id":1,"name":"Büro","policy_type":"file","action":"block","scope":"<id>","rules":[{"type":"exe"}]}]`
+	const dlp = `[{"id":1,"name":"Büro","policy_type":"file","action":"block","scope":"<id>","show_file_names":false,"rules":[{"type":"exe"}]}]`
 	nonce := bytes.Repeat([]byte{7}, 32)
 	query := "?nonce=" + base64.RawURLEncoding.EncodeToString(nonce)
 	le := func(n uint64) []byte { return binary.LittleEndian.AppendUint64(nil, n) }
