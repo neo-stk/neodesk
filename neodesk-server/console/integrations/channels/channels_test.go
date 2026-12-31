@@ -267,7 +267,7 @@ func TestEveryEventHasAMessage(t *testing.T) {
 		t.Fatalf("%d language files", len(files))
 	}
 	for _, ty := range types {
-		if !HasTitle(ty) {
+		if _, ok := titles[ty]; !ok {
 			t.Errorf("%s has no message of its own", ty)
 		}
 		for _, f := range files {

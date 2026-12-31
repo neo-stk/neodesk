@@ -161,7 +161,7 @@ func (s *Service) translate(ctx context.Context, ev events.Event) (Event, bool) 
 		setNumber(data, "skipped_count", d["skipped_count"])
 		// The account that started it by its id: a name can change hands.
 		// A schedule's run names its owner and is started by nobody
-		if id := s.accountID(ctx, d["started_by"]); id != 0 {
+		if id, ok := AccountNamed(ctx, s.o.DB, d["started_by"]); ok {
 			data["started_by_id"] = id
 		}
 		if s.o.OnFleetTask != nil {

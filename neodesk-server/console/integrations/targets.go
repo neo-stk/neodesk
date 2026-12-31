@@ -77,12 +77,7 @@ func (s *Service) ViewOf(t *Target) View {
 		}
 	}
 	if !t.Enabled {
-		switch t.DisabledReason {
-		case "failures":
-			v.Notice = "failures"
-		case "gone":
-			v.Notice = "gone"
-		}
+		v.Notice = t.DisabledReason
 	}
 	return v
 }
@@ -437,13 +432,13 @@ func Changes(before, after *Target, ob, oa Opened) []string {
 	if before.ScopeType != after.ScopeType || before.ScopeID != after.ScopeID {
 		out = append(out, "scope")
 	}
-	if !sameMap(ob.Headers, oa.Headers) {
+	if !maps.Equal(ob.Headers, oa.Headers) {
 		out = append(out, "headers")
 	}
 	if ob.Secret != oa.Secret {
 		out = append(out, "secret")
 	}
-	if !sameMap(ob.Secrets, oa.Secrets) {
+	if !maps.Equal(ob.Secrets, oa.Secrets) {
 		out = append(out, "credentials")
 	}
 	b, _ := json.Marshal(before.Settings)
@@ -459,18 +454,6 @@ func Changes(before, after *Target, ob, oa Opened) []string {
 		}
 	}
 	return out
-}
-
-func sameMap(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if w, ok := b[k]; !ok || w != v {
-			return false
-		}
-	}
-	return true
 }
 
 func typeStrings(ts []Type) []string {

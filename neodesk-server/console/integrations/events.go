@@ -104,12 +104,7 @@ var Types = []Type{
 
 // KnownType reports whether t is one of Types.
 func KnownType(t Type) bool {
-	for _, k := range Types {
-		if k == t {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(Types, t)
 }
 
 // PayloadVersion is the version of the event payload. A change that

@@ -229,12 +229,6 @@ var titles = map[integrations.Type]string{
 	integrations.SecurityAuditChainBroken:   "security_audit_chain_broken",
 }
 
-// HasTitle reports whether an event type has a message of its own.
-func HasTitle(ty integrations.Type) bool {
-	_, ok := titles[ty]
-	return ok
-}
-
 // str is a value of an event's data as text.
 func str(v any) string {
 	switch x := v.(type) {
@@ -245,8 +239,6 @@ func str(v any) string {
 		return strconv.FormatFloat(x, 'f', -1, 64)
 	case bool:
 		return strconv.FormatBool(x)
-	case nil:
-		return ""
 	}
 	return ""
 }
@@ -368,7 +360,7 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 		}
 	case integrations.MaintenanceStarted, integrations.MaintenanceEnded:
 		m.Text = str(data["note"])
-		fact("devices", strings.Join(stringList(data["scope"]), ", "))
+		fact("devices", strings.Join(list(data["scope"]), ", "))
 		if ev.Type == integrations.MaintenanceEnded {
 			fact("held", count(reader, data["held_alerts"]))
 		}
@@ -377,8 +369,6 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 		deviceFact()
 		severity()
 		fact("by", str(data["acknowledged_by"]))
-	case integrations.DeviceDeleted, integrations.DeviceOnline, integrations.DeviceOffline:
-	case integrations.DeviceIDChanged:
 	case integrations.JoinRequested:
 		fact("address", str(data["ip"]))
 	case integrations.HelpRequestOpened:
@@ -398,19 +388,7 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 		fact("status", w.word("tickets.status_", str(data["status"])))
 		fact("priority", w.word("tickets.priority_", str(data["priority"])))
 		deviceFact()
-	case integrations.SessionStarted, integrations.SessionEnded:
-		from := str(data["from_name"])
-		if id := str(data["from_id"]); id != "" {
-			if from != "" && from != id {
-				from += " (" + id + ")"
-			} else {
-				from = id
-			}
-		}
-		fact("from", from)
-		fact("address", str(data["from_ip"]))
-		fact("by", str(data["username"]))
-	case integrations.SessionFileTransfer, integrations.SessionAlarm, integrations.SessionRefused:
+	case integrations.SessionStarted, integrations.SessionEnded, integrations.SessionFileTransfer, integrations.SessionAlarm, integrations.SessionRefused:
 		from := str(data["from_name"])
 		if id := str(data["from_id"]); id != "" {
 			if from != "" && from != id {
@@ -422,6 +400,8 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 		fact("from", from)
 		fact("address", str(data["from_ip"]))
 		switch ev.Type {
+		case integrations.SessionStarted, integrations.SessionEnded:
+			fact("by", str(data["username"]))
 		case integrations.SessionAlarm:
 			m.Text = str(data["details"])
 		case integrations.SessionRefused:

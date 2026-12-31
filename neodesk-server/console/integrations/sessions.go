@@ -3,14 +3,12 @@ package integrations
 import (
 	"context"
 	"database/sql"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -124,14 +122,6 @@ func sessionKind(r sessionRow) string {
 	return r.connKind
 }
 
-// sessionRelay is how a session was relayed: the route signal recorded for
-// the relay it admitted, "" when it admitted none or recorded no route.
-// That a session went direct is no value: the server sees no direct
-// connection, and the device's report alone doesn't prove one.
-func sessionRelay(r sessionRow) string {
-	return r.relayVia
-}
-
 // sessionData is the data of a session's events.
 func (s *Service) sessionData(ctx context.Context, r sessionRow) map[string]any {
 	unattended := r.unattended
@@ -147,14 +137,18 @@ func (s *Service) sessionData(ctx context.Context, r sessionRow) map[string]any 
 		name = user
 	}
 	return map[string]any{
-		"session_id":   strconv.FormatInt(r.id, 10),
-		"from_id":      from,
-		"from_name":    name,
-		"from_ip":      r.peerIP,
-		"username":     user,
-		"transport":    r.transport,
-		"kind":         sessionKind(r),
-		"relay":        sessionRelay(r),
+		"session_id": strconv.FormatInt(r.id, 10),
+		"from_id":    from,
+		"from_name":  name,
+		"from_ip":    r.peerIP,
+		"username":   user,
+		"transport":  r.transport,
+		"kind":       sessionKind(r),
+		// The route signal recorded for the relay it admitted, "" when it
+		// admitted none or recorded no route. That a session went direct is
+		// no value: the server sees no direct connection, and the device's
+		// report alone doesn't prove one.
+		"relay":        r.relayVia,
 		"unattended":   unattended,
 		"target":       r.tunnelTarget,
 		"recording_id": s.sessionRecording(ctx, r.id),
@@ -175,22 +169,11 @@ func (s *Service) sessionRecording(ctx context.Context, session int64) string {
 // and which event it is. Every instance makes the same id, and an end,
 // whose time is never before its start's, sorts after the start.
 func sessionEventID(at time.Time, session int64, end bool) string {
-	var u uuid.UUID
-	ms := at.UnixMilli()
-	if ms < 0 {
-		ms = 0
-	}
-	for i := 0; i < 6; i++ {
-		u[i] = byte(uint64(ms) >> (40 - 8*i))
-	}
-	u[6] = 0x70 // version 7, rand_a 0
-	low := uint64(session) << 1
+	seq := session << 1
 	if end {
-		low |= 1
+		seq |= 1
 	}
-	binary.BigEndian.PutUint64(u[8:], low&(1<<62-1))
-	u[8] |= 0x80 // RFC 4122 variant
-	return "evt_" + u.String()
+	return "evt_" + auditEventID(at, seq)
 }
 
 // sessionStartEvent is the session.started event of a session row.
