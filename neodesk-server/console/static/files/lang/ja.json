@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "アプリが古すぎるか、まだ報告がありません",
     "reason_newer_server": "新しいサーバーの設定で、このアプリはまだ適用しません",
     "reason_removable": "ユーザー個人のフォルダーに保存されているため、コンピューターを操作する人がルールを削除できます",
-    "reason_unsupported_type": "まだ対応していません"
+    "reason_unsupported_type": "まだ対応していません",
+    "tab_devices": "デバイス",
+    "applies": "適用",
+    "applies_all": "すべて適用",
+    "applies_part": "一部適用",
+    "applies_none": "適用しない",
+    "applies_since": "適用開始",
+    "applies_detail": "対象外",
+    "empty_devices": "これらのルールについて報告したコンピューターはまだありません。",
+    "empty_devices_filtered": "この検索に一致するコンピューターはありません。",
+    "load_reports_failed": "コンピューターを読み込めませんでした",
+    "search_devices": "コンピューターを検索",
+    "loading_devices": "コンピューターを読み込み中…"
   },
   "days": {
     "fri": "金",
@@ -8502,7 +8514,8 @@
     "file_status_skipped": "スキップ済み",
     "zip_too_many": "フォルダーのファイルが多すぎて 1 つの ZIP アーカイブにまとめられません (最大 {count} 個)。",
     "block_input_failed": "{name} の入力をブロックできませんでした。",
-    "unblock_input_failed": "{name} の入力のブロックを解除できませんでした。"
+    "unblock_input_failed": "{name} の入力のブロックを解除できませんでした。",
+    "file_blocked_by_data_protection": "このファイルは組織のデータ保護ポリシーによってブロックされています。"
   },
   "remote_dashboard": {
     "all_devices": "すべてのデバイス",

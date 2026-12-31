@@ -3921,7 +3921,19 @@
         "event_dir_incoming": "Incoming",
         "event_dir_outgoing": "Outgoing",
         "event_more_one": "+{count} more",
-        "event_more_many": "+{count} more"
+        "event_more_many": "+{count} more",
+        "tab_devices": "Devices",
+        "applies": "Applies",
+        "applies_all": "Applies all",
+        "applies_part": "Applies part",
+        "applies_none": "Doesn't apply them",
+        "applies_since": "Since",
+        "applies_detail": "What it leaves out",
+        "empty_devices": "No computer has reported on these rules yet.",
+        "empty_devices_filtered": "No computer matches your search.",
+        "load_reports_failed": "Could not load the computers",
+        "search_devices": "Search computers",
+        "loading_devices": "Loading computers…"
     },
     "days": {
         "fri": "Fri",
@@ -8502,7 +8514,8 @@
         "file_status_skipped": "Skipped",
         "zip_too_many": "The folder has too many files for one ZIP archive (at most {count}).",
         "block_input_failed": "The input on {name} couldn't be blocked.",
-        "unblock_input_failed": "The input on {name} couldn't be unblocked."
+        "unblock_input_failed": "The input on {name} couldn't be unblocked.",
+        "file_blocked_by_data_protection": "This file is blocked by your organisation's data protection policy."
     },
     "remote_dashboard": {
         "all_devices": "All devices",

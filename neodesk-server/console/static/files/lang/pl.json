@@ -3963,7 +3963,19 @@
     "not_applied_old_app": "Aplikacja jest zbyt stara lub jeszcze się nie zgłosiła",
     "reason_newer_server": "ustawienie z nowszego serwera, którego ta aplikacja jeszcze nie stosuje",
     "reason_removable": "przechowywane w folderze osobistym użytkownika, więc osoba przy komputerze może usunąć reguły",
-    "reason_unsupported_type": "jeszcze nieobsługiwane"
+    "reason_unsupported_type": "jeszcze nieobsługiwane",
+    "tab_devices": "Urządzenia",
+    "applies": "Stosowanie",
+    "applies_all": "Stosuje wszystkie",
+    "applies_part": "Stosuje część",
+    "applies_none": "Nie stosuje ich",
+    "applies_since": "Od",
+    "applies_detail": "Co pomija",
+    "empty_devices": "Żaden komputer jeszcze nie zgłosił tych reguł.",
+    "empty_devices_filtered": "Żaden komputer nie pasuje do tego wyszukiwania.",
+    "load_reports_failed": "Nie udało się wczytać komputerów",
+    "search_devices": "Szukaj komputerów",
+    "loading_devices": "Wczytywanie komputerów…"
   },
   "days": {
     "fri": "Pt",
@@ -8580,7 +8592,8 @@
     "file_status_skipped": "Pominięto",
     "zip_too_many": "Folder zawiera za dużo plików na jedno archiwum ZIP (najwyżej {count}).",
     "block_input_failed": "Nie udało się zablokować wprowadzania na {name}.",
-    "unblock_input_failed": "Nie udało się odblokować wprowadzania na {name}."
+    "unblock_input_failed": "Nie udało się odblokować wprowadzania na {name}.",
+    "file_blocked_by_data_protection": "Ten plik jest zablokowany przez politykę ochrony danych Twojej organizacji."
   },
   "remote_dashboard": {
     "all_devices": "Wszystkie urządzenia",

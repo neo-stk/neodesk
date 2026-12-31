@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Sovellus on liian vanha, tai se ei ole vielä raportoinut",
     "reason_newer_server": "uudemman palvelimen asetus, jota tämä sovellus ei vielä sovella",
     "reason_removable": "tallennettu käyttäjän omaan kansioon, joten tietokoneen ääressä oleva voisi poistaa säännöt",
-    "reason_unsupported_type": "ei vielä tuettu"
+    "reason_unsupported_type": "ei vielä tuettu",
+    "tab_devices": "Laitteet",
+    "applies": "Soveltaa",
+    "applies_all": "Soveltaa kaikkia",
+    "applies_part": "Soveltaa osaa",
+    "applies_none": "Ei sovella niitä",
+    "applies_since": "Alkaen",
+    "applies_detail": "Mitä jää pois",
+    "empty_devices": "Mikään tietokone ei ole vielä raportoinut näistä säännöistä.",
+    "empty_devices_filtered": "Mikään tietokone ei vastaa tätä hakua.",
+    "load_reports_failed": "Tietokoneita ei voitu ladata",
+    "search_devices": "Hae tietokoneita",
+    "loading_devices": "Ladataan tietokoneita…"
   },
   "days": {
     "fri": "pe",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Ohitettu",
     "zip_too_many": "Kansiossa on liian monta tiedostoa yhteen ZIP-arkistoon (enintään {count}).",
     "block_input_failed": "Laitteen {name} syötettä ei voitu estää.",
-    "unblock_input_failed": "Laitteen {name} syötteen estoa ei voitu poistaa."
+    "unblock_input_failed": "Laitteen {name} syötteen estoa ei voitu poistaa.",
+    "file_blocked_by_data_protection": "Organisaatiosi tietosuojakäytäntö estää tämän tiedoston."
   },
   "remote_dashboard": {
     "all_devices": "Kaikki laitteet",

@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "Die App ist zu alt oder hat sich noch nicht gemeldet",
     "reason_newer_server": "eine Einstellung eines neueren Servers, die diese App noch nicht anwendet",
     "reason_removable": "im persönlichen Ordner des Benutzers gespeichert, sodass jemand am Computer die Regeln entfernen könnte",
-    "reason_unsupported_type": "noch nicht unterstützt"
+    "reason_unsupported_type": "noch nicht unterstützt",
+    "tab_devices": "Geräte",
+    "applies": "Anwendung",
+    "applies_all": "Wendet alle an",
+    "applies_part": "Wendet einige an",
+    "applies_none": "Wendet keine an",
+    "applies_since": "Seit",
+    "applies_detail": "Was fehlt",
+    "empty_devices": "Noch kein Computer hat zu diesen Regeln gemeldet.",
+    "empty_devices_filtered": "Kein Computer passt zu dieser Suche.",
+    "load_reports_failed": "Die Computer konnten nicht geladen werden",
+    "search_devices": "Computer durchsuchen",
+    "loading_devices": "Computer werden geladen…"
   },
   "days": {
     "fri": "Fr",
@@ -8502,7 +8514,8 @@
     "file_status_skipped": "Übersprungen",
     "zip_too_many": "Der Ordner hat zu viele Dateien für ein ZIP-Archiv (höchstens {count}).",
     "block_input_failed": "Die Eingabe an {name} konnte nicht gesperrt werden.",
-    "unblock_input_failed": "Die Eingabe an {name} konnte nicht entsperrt werden."
+    "unblock_input_failed": "Die Eingabe an {name} konnte nicht entsperrt werden.",
+    "file_blocked_by_data_protection": "Diese Datei ist durch die Datenschutzrichtlinie deiner Organisation blockiert."
   },
   "remote_dashboard": {
     "all_devices": "Alle Geräte",

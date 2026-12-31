@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Az alkalmazás túl régi, vagy még nem küldött jelentést",
     "reason_newer_server": "egy újabb szerver beállítása, amelyet ez az alkalmazás még nem alkalmaz",
     "reason_removable": "a felhasználó saját mappájában tárolva, így a számítógépnél ülő személy eltávolíthatja a szabályokat",
-    "reason_unsupported_type": "még nem támogatott"
+    "reason_unsupported_type": "még nem támogatott",
+    "tab_devices": "Eszközök",
+    "applies": "Alkalmazás",
+    "applies_all": "Mindet alkalmazza",
+    "applies_part": "Egy részét alkalmazza",
+    "applies_none": "Nem alkalmazza őket",
+    "applies_since": "Mióta",
+    "applies_detail": "Mit hagy ki",
+    "empty_devices": "Még egyetlen számítógép sem jelentett ezekről a szabályokról.",
+    "empty_devices_filtered": "Egyetlen számítógép sem felel meg ennek a keresésnek.",
+    "load_reports_failed": "Nem sikerült betölteni a számítógépeket",
+    "search_devices": "Számítógépek keresése",
+    "loading_devices": "Számítógépek betöltése…"
   },
   "days": {
     "fri": "P",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Kihagyva",
     "zip_too_many": "A mappában túl sok fájl van egy ZIP-archívumhoz (legfeljebb {count}).",
     "block_input_failed": "A(z) {name} bevitelét nem sikerült letiltani.",
-    "unblock_input_failed": "A(z) {name} bevitelének tiltását nem sikerült feloldani."
+    "unblock_input_failed": "A(z) {name} bevitelének tiltását nem sikerült feloldani.",
+    "file_blocked_by_data_protection": "Ezt a fájlt a szervezeted adatvédelmi szabálya blokkolja."
   },
   "remote_dashboard": {
     "all_devices": "Összes eszköz",

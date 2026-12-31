@@ -3948,7 +3948,19 @@
     "not_applied_old_app": "Aplicația este prea veche sau nu a raportat încă",
     "reason_newer_server": "o setare de la un server mai nou pe care această aplicație nu o aplică încă",
     "reason_removable": "păstrate în folderul personal al utilizatorului, așa că cineva aflat la computer ar putea elimina regulile",
-    "reason_unsupported_type": "încă neacceptat"
+    "reason_unsupported_type": "încă neacceptat",
+    "tab_devices": "Dispozitive",
+    "applies": "Aplicare",
+    "applies_all": "Le aplică pe toate",
+    "applies_part": "Aplică o parte",
+    "applies_none": "Nu le aplică",
+    "applies_since": "Din",
+    "applies_detail": "Ce omite",
+    "empty_devices": "Niciun computer nu a raportat încă despre aceste reguli.",
+    "empty_devices_filtered": "Niciun computer nu corespunde acestei căutări.",
+    "load_reports_failed": "Computerele nu au putut fi încărcate",
+    "search_devices": "Căutați computere",
+    "loading_devices": "Se încarcă computerele…"
   },
   "days": {
     "fri": "vin",
@@ -8548,7 +8560,8 @@
     "file_status_skipped": "Omis",
     "zip_too_many": "Folderul are prea multe fișiere pentru o singură arhivă ZIP (cel mult {count}).",
     "block_input_failed": "Introducerea pe {name} nu a putut fi blocată.",
-    "unblock_input_failed": "Introducerea pe {name} nu a putut fi deblocată."
+    "unblock_input_failed": "Introducerea pe {name} nu a putut fi deblocată.",
+    "file_blocked_by_data_protection": "Acest fișier este blocat de politica de protecție a datelor din organizația ta."
   },
   "remote_dashboard": {
     "all_devices": "Toate dispozitivele",

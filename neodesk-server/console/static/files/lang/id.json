@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Aplikasi terlalu lama, atau belum mengirim laporan",
     "reason_newer_server": "pengaturan dari server yang lebih baru yang belum diterapkan aplikasi ini",
     "reason_removable": "disimpan di folder pribadi pengguna, sehingga orang di depan komputer dapat menghapus aturan",
-    "reason_unsupported_type": "belum didukung"
+    "reason_unsupported_type": "belum didukung",
+    "tab_devices": "Perangkat",
+    "applies": "Penerapan",
+    "applies_all": "Menerapkan semua",
+    "applies_part": "Menerapkan sebagian",
+    "applies_none": "Tidak menerapkannya",
+    "applies_since": "Sejak",
+    "applies_detail": "Yang dilewatkan",
+    "empty_devices": "Belum ada komputer yang melaporkan aturan ini.",
+    "empty_devices_filtered": "Tidak ada komputer yang cocok dengan pencarian ini.",
+    "load_reports_failed": "Tidak dapat memuat komputer",
+    "search_devices": "Cari komputer",
+    "loading_devices": "Memuat komputer…"
   },
   "days": {
     "fri": "Jum",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Dilewati",
     "zip_too_many": "Folder berisi terlalu banyak file untuk satu arsip ZIP (paling banyak {count}).",
     "block_input_failed": "Input di {name} tidak dapat diblokir.",
-    "unblock_input_failed": "Blokir input di {name} tidak dapat dibuka."
+    "unblock_input_failed": "Blokir input di {name} tidak dapat dibuka.",
+    "file_blocked_by_data_protection": "File ini diblokir oleh kebijakan perlindungan data organisasi Anda."
   },
   "remote_dashboard": {
     "all_devices": "Semua perangkat",

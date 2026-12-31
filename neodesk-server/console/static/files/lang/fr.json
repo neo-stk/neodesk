@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "L'application est trop ancienne ou n'a pas encore envoyé de rapport",
     "reason_newer_server": "un réglage d'un serveur plus récent que cette application n'applique pas encore",
     "reason_removable": "conservées dans le dossier personnel de l'utilisateur, si bien qu'une personne devant l'ordinateur pourrait supprimer les règles",
-    "reason_unsupported_type": "pas encore pris en charge"
+    "reason_unsupported_type": "pas encore pris en charge",
+    "tab_devices": "Appareils",
+    "applies": "Application",
+    "applies_all": "Les applique toutes",
+    "applies_part": "En applique une partie",
+    "applies_none": "Ne les applique pas",
+    "applies_since": "Depuis",
+    "applies_detail": "Ce qu'il laisse de côté",
+    "empty_devices": "Aucun ordinateur n'a encore rendu compte de ces règles.",
+    "empty_devices_filtered": "Aucun ordinateur ne correspond à cette recherche.",
+    "load_reports_failed": "Impossible de charger les ordinateurs",
+    "search_devices": "Rechercher des ordinateurs",
+    "loading_devices": "Chargement des ordinateurs…"
   },
   "days": {
     "fri": "ven",
@@ -8506,7 +8518,8 @@
     "file_status_skipped": "Ignoré",
     "zip_too_many": "Le dossier contient trop de fichiers pour une archive ZIP (au plus {count}).",
     "block_input_failed": "La saisie sur {name} n'a pas pu être bloquée.",
-    "unblock_input_failed": "La saisie sur {name} n'a pas pu être débloquée."
+    "unblock_input_failed": "La saisie sur {name} n'a pas pu être débloquée.",
+    "file_blocked_by_data_protection": "Ce fichier est bloqué par la politique de protection des données de ton organisation."
   },
   "remote_dashboard": {
     "all_devices": "Tous les appareils",

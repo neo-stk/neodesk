@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "A aplicação é demasiado antiga ou ainda não enviou dados",
     "reason_newer_server": "uma definição de um servidor mais recente que esta aplicação ainda não aplica",
     "reason_removable": "guardadas na pasta pessoal do utilizador, pelo que alguém ao computador pode remover as regras",
-    "reason_unsupported_type": "ainda não suportado"
+    "reason_unsupported_type": "ainda não suportado",
+    "tab_devices": "Dispositivos",
+    "applies": "Aplicação",
+    "applies_all": "Aplica todas",
+    "applies_part": "Aplica algumas",
+    "applies_none": "Não as aplica",
+    "applies_since": "Desde",
+    "applies_detail": "O que deixa de fora",
+    "empty_devices": "Ainda nenhum computador comunicou estas regras.",
+    "empty_devices_filtered": "Nenhum computador corresponde a esta pesquisa.",
+    "load_reports_failed": "Não foi possível carregar os computadores",
+    "search_devices": "Pesquisar computadores",
+    "loading_devices": "A carregar computadores…"
   },
   "days": {
     "fri": "sex",
@@ -8502,7 +8514,8 @@
     "file_status_skipped": "Ignorado",
     "zip_too_many": "A pasta tem arquivos demais para um arquivo ZIP (no máximo {count}).",
     "block_input_failed": "Não foi possível bloquear a entrada em {name}.",
-    "unblock_input_failed": "Não foi possível desbloquear a entrada em {name}."
+    "unblock_input_failed": "Não foi possível desbloquear a entrada em {name}.",
+    "file_blocked_by_data_protection": "Este ficheiro está bloqueado pela política de proteção de dados da sua organização."
   },
   "remote_dashboard": {
     "all_devices": "Todos os dispositivos",

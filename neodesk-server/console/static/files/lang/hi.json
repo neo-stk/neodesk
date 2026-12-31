@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "ऐप बहुत पुराना है, या उसने अभी तक रिपोर्ट नहीं भेजी है",
     "reason_newer_server": "नए सर्वर की एक सेटिंग जिसे यह ऐप अभी लागू नहीं करता",
     "reason_removable": "व्यक्ति के अपने फ़ोल्डर में रखे गए हैं, इसलिए कंप्यूटर पर मौजूद कोई भी व्यक्ति नियम हटा सकता है",
-    "reason_unsupported_type": "अभी समर्थित नहीं"
+    "reason_unsupported_type": "अभी समर्थित नहीं",
+    "tab_devices": "उपकरण",
+    "applies": "लागू करना",
+    "applies_all": "सभी लागू करता है",
+    "applies_part": "कुछ लागू करता है",
+    "applies_none": "इन्हें लागू नहीं करता",
+    "applies_since": "कब से",
+    "applies_detail": "क्या छोड़ता है",
+    "empty_devices": "अभी तक किसी कंप्यूटर ने इन नियमों पर रिपोर्ट नहीं की है।",
+    "empty_devices_filtered": "इस खोज से कोई कंप्यूटर मेल नहीं खाता।",
+    "load_reports_failed": "कंप्यूटर लोड नहीं हो सके",
+    "search_devices": "कंप्यूटर खोजें",
+    "loading_devices": "कंप्यूटर लोड हो रहे हैं…"
   },
   "days": {
     "fri": "शुक्र",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "छोड़ दिया गया",
     "zip_too_many": "फ़ोल्डर में एक ZIP संग्रह के लिए बहुत अधिक फ़ाइलें हैं (अधिकतम {count})।",
     "block_input_failed": "{name} पर इनपुट ब्लॉक नहीं किया जा सका।",
-    "unblock_input_failed": "{name} पर इनपुट अनब्लॉक नहीं किया जा सका।"
+    "unblock_input_failed": "{name} पर इनपुट अनब्लॉक नहीं किया जा सका।",
+    "file_blocked_by_data_protection": "यह फ़ाइल तुम्हारे संगठन की डेटा सुरक्षा नीति द्वारा अवरुद्ध है।"
   },
   "remote_dashboard": {
     "all_devices": "सभी डिवाइस",

@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "應用程式版本過舊，或尚未回報",
     "reason_newer_server": "來自較新伺服器的設定，此應用程式尚未套用",
     "reason_removable": "存放在使用者的個人資料夾中，因此在電腦前的人可以移除這些規則",
-    "reason_unsupported_type": "尚未支援"
+    "reason_unsupported_type": "尚未支援",
+    "tab_devices": "裝置",
+    "applies": "套用情況",
+    "applies_all": "全部套用",
+    "applies_part": "部分套用",
+    "applies_none": "未套用",
+    "applies_since": "自",
+    "applies_detail": "未涵蓋的項目",
+    "empty_devices": "尚無電腦回報這些規則。",
+    "empty_devices_filtered": "沒有符合此搜尋的電腦。",
+    "load_reports_failed": "無法載入電腦",
+    "search_devices": "搜尋電腦",
+    "loading_devices": "正在載入電腦…"
   },
   "days": {
     "fri": "週五",
@@ -8506,7 +8518,8 @@
     "file_status_skipped": "已略過",
     "zip_too_many": "資料夾內的檔案太多，無法放入一個 ZIP 壓縮檔（最多 {count} 個）。",
     "block_input_failed": "無法阻止 {name} 上的輸入。",
-    "unblock_input_failed": "無法解除對 {name} 上輸入的阻止。"
+    "unblock_input_failed": "無法解除對 {name} 上輸入的阻止。",
+    "file_blocked_by_data_protection": "此檔案已被貴組織的資料保護原則封鎖。"
   },
   "remote_dashboard": {
     "all_devices": "所有裝置",

@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "L'app è troppo vecchia o non ha ancora inviato dati",
     "reason_newer_server": "un'impostazione di un server più recente che questa app non applica ancora",
     "reason_removable": "conservate nella cartella personale dell'utente, quindi chi è al computer potrebbe rimuovere le regole",
-    "reason_unsupported_type": "non ancora supportato"
+    "reason_unsupported_type": "non ancora supportato",
+    "tab_devices": "Dispositivi",
+    "applies": "Applicazione",
+    "applies_all": "Le applica tutte",
+    "applies_part": "Ne applica alcune",
+    "applies_none": "Non le applica",
+    "applies_since": "Da",
+    "applies_detail": "Cosa tralascia",
+    "empty_devices": "Nessun computer ha ancora segnalato queste regole.",
+    "empty_devices_filtered": "Nessun computer corrisponde a questa ricerca.",
+    "load_reports_failed": "Impossibile caricare i computer",
+    "search_devices": "Cerca computer",
+    "loading_devices": "Caricamento dei computer…"
   },
   "days": {
     "fri": "ven",
@@ -8502,7 +8514,8 @@
     "file_status_skipped": "Saltato",
     "zip_too_many": "La cartella contiene troppi file per un archivio ZIP (al massimo {count}).",
     "block_input_failed": "Non è stato possibile bloccare l'input su {name}.",
-    "unblock_input_failed": "Non è stato possibile sbloccare l'input su {name}."
+    "unblock_input_failed": "Non è stato possibile sbloccare l'input su {name}.",
+    "file_blocked_by_data_protection": "Questo file è bloccato dalla politica di protezione dei dati della tua organizzazione."
   },
   "remote_dashboard": {
     "all_devices": "Tutti i dispositivi",

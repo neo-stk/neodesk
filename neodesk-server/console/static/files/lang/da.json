@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Appen er for gammel, eller den har ikke rapporteret endnu",
     "reason_newer_server": "en indstilling fra en nyere server, som denne app ikke anvender endnu",
     "reason_removable": "gemt i personens egen mappe, så en person ved computeren kan fjerne reglerne",
-    "reason_unsupported_type": "understøttes ikke endnu"
+    "reason_unsupported_type": "understøttes ikke endnu",
+    "tab_devices": "Enheder",
+    "applies": "Anvender",
+    "applies_all": "Anvender alle",
+    "applies_part": "Anvender nogle",
+    "applies_none": "Anvender dem ikke",
+    "applies_since": "Siden",
+    "applies_detail": "Hvad den udelader",
+    "empty_devices": "Ingen computer har endnu rapporteret om disse regler.",
+    "empty_devices_filtered": "Ingen computer matcher denne søgning.",
+    "load_reports_failed": "Computerne kunne ikke indlæses",
+    "search_devices": "Søg i computere",
+    "loading_devices": "Indlæser computere…"
   },
   "days": {
     "fri": "fre",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Sprunget over",
     "zip_too_many": "Mappen har for mange filer til ét ZIP-arkiv (højst {count}).",
     "block_input_failed": "Indtastning på {name} kunne ikke blokeres.",
-    "unblock_input_failed": "Blokeringen af indtastning på {name} kunne ikke ophæves."
+    "unblock_input_failed": "Blokeringen af indtastning på {name} kunne ikke ophæves.",
+    "file_blocked_by_data_protection": "Denne fil er blokeret af din organisations databeskyttelsespolitik."
   },
   "remote_dashboard": {
     "all_devices": "Alle enheder",

@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "应用版本过旧，或尚未上报",
     "reason_newer_server": "来自较新服务器的设置，此应用尚未应用",
     "reason_removable": "保存在用户的个人文件夹中，因此在电脑前的人可以删除这些规则",
-    "reason_unsupported_type": "尚不支持"
+    "reason_unsupported_type": "尚不支持",
+    "tab_devices": "设备",
+    "applies": "应用情况",
+    "applies_all": "全部应用",
+    "applies_part": "部分应用",
+    "applies_none": "不应用",
+    "applies_since": "自",
+    "applies_detail": "未涵盖的项",
+    "empty_devices": "还没有计算机报告这些规则。",
+    "empty_devices_filtered": "没有与此搜索匹配的计算机。",
+    "load_reports_failed": "无法加载计算机",
+    "search_devices": "搜索计算机",
+    "loading_devices": "正在加载计算机…"
   },
   "days": {
     "fri": "周五",
@@ -8502,7 +8514,8 @@
     "file_status_skipped": "已跳过",
     "zip_too_many": "文件夹中的文件太多，无法放入一个 ZIP 压缩包（最多 {count} 个）。",
     "block_input_failed": "无法阻止 {name} 上的输入。",
-    "unblock_input_failed": "无法解除对 {name} 上输入的阻止。"
+    "unblock_input_failed": "无法解除对 {name} 上输入的阻止。",
+    "file_blocked_by_data_protection": "此文件已被您所在组织的数据保护策略阻止。"
   },
   "remote_dashboard": {
     "all_devices": "所有设备",

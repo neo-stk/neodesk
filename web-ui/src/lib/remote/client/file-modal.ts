@@ -1543,7 +1543,7 @@ export class FileTransferModal {
 		// own text. Translate it when this viewer knows the language; otherwise
 		// the English sentence stands.
 		if (errMsg === "This file is blocked by your organisation's data protection policy.") {
-			errMsg = t('remote.file_blocked_by_data_protection', errMsg);
+			errMsg = t('remote.file_blocked_by_data_protection');
 		}
 		meta.error = errMsg;
 		meta.phase = 'error';

@@ -3991,7 +3991,19 @@
     "not_applied_old_app": "التطبيق قديم جدًا، أو لم يرسل تقريرًا بعد",
     "reason_newer_server": "إعداد من خادم أحدث لا يطبّقه هذا التطبيق بعد",
     "reason_removable": "محفوظة في المجلد الشخصي للمستخدم، لذا يمكن لمن يستخدم الكمبيوتر إزالة القواعد",
-    "reason_unsupported_type": "غير مدعوم بعد"
+    "reason_unsupported_type": "غير مدعوم بعد",
+    "tab_devices": "الأجهزة",
+    "applies": "التطبيق",
+    "applies_all": "يطبّق الكل",
+    "applies_part": "يطبّق بعضها",
+    "applies_none": "لا يطبّقها",
+    "applies_since": "منذ",
+    "applies_detail": "ما الذي يتركه",
+    "empty_devices": "لم يُبلّغ أي جهاز كمبيوتر عن هذه القواعد بعد.",
+    "empty_devices_filtered": "لا يوجد جهاز كمبيوتر يطابق هذا البحث.",
+    "load_reports_failed": "تعذّر تحميل أجهزة الكمبيوتر",
+    "search_devices": "البحث في أجهزة الكمبيوتر",
+    "loading_devices": "جارٍ تحميل أجهزة الكمبيوتر…"
   },
   "days": {
     "fri": "الجمعة",
@@ -8627,7 +8639,8 @@
     "file_status_skipped": "تم التخطي",
     "zip_too_many": "يحتوي المجلد على ملفات أكثر مما يتسع له أرشيف ZIP واحد (بحد أقصى {count}).",
     "block_input_failed": "تعذّر حظر الإدخال على {name}.",
-    "unblock_input_failed": "تعذّر إلغاء حظر الإدخال على {name}."
+    "unblock_input_failed": "تعذّر إلغاء حظر الإدخال على {name}.",
+    "file_blocked_by_data_protection": "هذا الملف محظور بموجب سياسة حماية البيانات في مؤسستك."
   },
   "remote_dashboard": {
     "all_devices": "كل الأجهزة",

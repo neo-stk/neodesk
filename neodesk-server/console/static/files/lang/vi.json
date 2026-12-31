@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Ứng dụng quá cũ hoặc chưa gửi báo cáo",
     "reason_newer_server": "một cài đặt từ máy chủ mới hơn mà ứng dụng này chưa áp dụng",
     "reason_removable": "được lưu trong thư mục riêng của người dùng, nên người ngồi tại máy tính có thể xóa các quy tắc",
-    "reason_unsupported_type": "chưa được hỗ trợ"
+    "reason_unsupported_type": "chưa được hỗ trợ",
+    "tab_devices": "Thiết bị",
+    "applies": "Áp dụng",
+    "applies_all": "Áp dụng tất cả",
+    "applies_part": "Áp dụng một phần",
+    "applies_none": "Không áp dụng",
+    "applies_since": "Từ",
+    "applies_detail": "Những gì bị bỏ qua",
+    "empty_devices": "Chưa có máy tính nào báo cáo về các quy tắc này.",
+    "empty_devices_filtered": "Không có máy tính nào khớp với tìm kiếm này.",
+    "load_reports_failed": "Không tải được máy tính",
+    "search_devices": "Tìm máy tính",
+    "loading_devices": "Đang tải máy tính…"
   },
   "days": {
     "fri": "T6",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Đã bỏ qua",
     "zip_too_many": "Thư mục có quá nhiều tệp cho một tệp ZIP (tối đa {count}).",
     "block_input_failed": "Không thể chặn nhập liệu trên {name}.",
-    "unblock_input_failed": "Không thể bỏ chặn nhập liệu trên {name}."
+    "unblock_input_failed": "Không thể bỏ chặn nhập liệu trên {name}.",
+    "file_blocked_by_data_protection": "Tệp này bị chặn bởi chính sách bảo vệ dữ liệu của tổ chức bạn."
   },
   "remote_dashboard": {
     "all_devices": "Tất cả thiết bị",

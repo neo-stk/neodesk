@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Uygulama çok eski veya henüz bildirimde bulunmadı",
     "reason_newer_server": "daha yeni bir sunucudan gelen, bu uygulamanın henüz uygulamadığı bir ayar",
     "reason_removable": "kişinin kendi klasöründe tutuluyor, bu yüzden bilgisayar başındaki biri kuralları kaldırabilir",
-    "reason_unsupported_type": "henüz desteklenmiyor"
+    "reason_unsupported_type": "henüz desteklenmiyor",
+    "tab_devices": "Cihazlar",
+    "applies": "Uygulama",
+    "applies_all": "Tümünü uygular",
+    "applies_part": "Bir kısmını uygular",
+    "applies_none": "Bunları uygulamaz",
+    "applies_since": "Başlangıç",
+    "applies_detail": "Neyi atladığı",
+    "empty_devices": "Hiçbir bilgisayar bu kurallar hakkında henüz rapor vermedi.",
+    "empty_devices_filtered": "Bu aramayla eşleşen bilgisayar yok.",
+    "load_reports_failed": "Bilgisayarlar yüklenemedi",
+    "search_devices": "Bilgisayarlarda ara",
+    "loading_devices": "Bilgisayarlar yükleniyor…"
   },
   "days": {
     "fri": "Cum",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Atlandı",
     "zip_too_many": "Klasörde tek bir ZIP arşivi için fazla dosya var (en fazla {count}).",
     "block_input_failed": "{name} üzerindeki giriş engellenemedi.",
-    "unblock_input_failed": "{name} üzerindeki giriş engeli kaldırılamadı."
+    "unblock_input_failed": "{name} üzerindeki giriş engeli kaldırılamadı.",
+    "file_blocked_by_data_protection": "Bu dosya, kuruluşunuzun veri koruma politikası tarafından engellendi."
   },
   "remote_dashboard": {
     "all_devices": "Tüm cihazlar",

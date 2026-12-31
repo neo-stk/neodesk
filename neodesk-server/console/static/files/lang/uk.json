@@ -3969,7 +3969,19 @@
     "not_applied_old_app": "Застосунок застарий або ще не надіслав звіт",
     "reason_newer_server": "налаштування з новішого сервера, яке цей застосунок ще не застосовує",
     "reason_removable": "зберігаються в особистій папці користувача, тож людина за комп’ютером може видалити правила",
-    "reason_unsupported_type": "ще не підтримується"
+    "reason_unsupported_type": "ще не підтримується",
+    "tab_devices": "Пристрої",
+    "applies": "Застосування",
+    "applies_all": "Застосовує всі",
+    "applies_part": "Застосовує частину",
+    "applies_none": "Не застосовує",
+    "applies_since": "Від",
+    "applies_detail": "Що пропускає",
+    "empty_devices": "Жоден комп'ютер ще не звітував про ці правила.",
+    "empty_devices_filtered": "Жоден комп'ютер не відповідає цьому пошуку.",
+    "load_reports_failed": "Не вдалося завантажити комп'ютери",
+    "search_devices": "Шукати комп'ютери",
+    "loading_devices": "Завантаження комп'ютерів…"
   },
   "days": {
     "fri": "Пт",
@@ -8595,7 +8607,8 @@
     "file_status_skipped": "Пропущено",
     "zip_too_many": "У папці забагато файлів для одного ZIP-архіву (щонайбільше {count}).",
     "block_input_failed": "Не вдалося заблокувати введення на {name}.",
-    "unblock_input_failed": "Не вдалося розблокувати введення на {name}."
+    "unblock_input_failed": "Не вдалося розблокувати введення на {name}.",
+    "file_blocked_by_data_protection": "Цей файл заблоковано політикою захисту даних вашої організації."
   },
   "remote_dashboard": {
     "all_devices": "Усі пристрої",

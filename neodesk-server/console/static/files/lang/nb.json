@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Appen er for gammel, eller den har ikke rapportert ennå",
     "reason_newer_server": "en innstilling fra en nyere server som denne appen ikke bruker ennå",
     "reason_removable": "lagret i personens egen mappe, så noen ved datamaskinen kan fjerne reglene",
-    "reason_unsupported_type": "støttes ikke ennå"
+    "reason_unsupported_type": "støttes ikke ennå",
+    "tab_devices": "Enheter",
+    "applies": "Bruker",
+    "applies_all": "Bruker alle",
+    "applies_part": "Bruker noen",
+    "applies_none": "Bruker dem ikke",
+    "applies_since": "Siden",
+    "applies_detail": "Hva den utelater",
+    "empty_devices": "Ingen datamaskin har rapportert om disse reglene ennå.",
+    "empty_devices_filtered": "Ingen datamaskin samsvarer med dette søket.",
+    "load_reports_failed": "Kunne ikke laste inn datamaskinene",
+    "search_devices": "Søk i datamaskiner",
+    "loading_devices": "Laster inn datamaskiner…"
   },
   "days": {
     "fri": "fre",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Hoppet over",
     "zip_too_many": "Mappen har for mange filer for ett ZIP-arkiv (høyst {count}).",
     "block_input_failed": "Inndata på {name} kunne ikke blokkeres.",
-    "unblock_input_failed": "Blokkeringen av inndata på {name} kunne ikke oppheves."
+    "unblock_input_failed": "Blokkeringen av inndata på {name} kunne ikke oppheves.",
+    "file_blocked_by_data_protection": "Denne filen er blokkert av organisasjonens databeskyttelsespolicy."
   },
   "remote_dashboard": {
     "all_devices": "Alle enheter",

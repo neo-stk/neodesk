@@ -3921,7 +3921,19 @@
     "not_applied_old_app": "La aplicación es demasiado antigua o aún no ha enviado informes",
     "reason_newer_server": "un ajuste de un servidor más reciente que esta aplicación aún no aplica",
     "reason_removable": "guardadas en la carpeta personal del usuario, así que alguien frente al equipo podría eliminar las reglas",
-    "reason_unsupported_type": "aún no compatible"
+    "reason_unsupported_type": "aún no compatible",
+    "tab_devices": "Dispositivos",
+    "applies": "Aplicación",
+    "applies_all": "Aplica todas",
+    "applies_part": "Aplica algunas",
+    "applies_none": "No las aplica",
+    "applies_since": "Desde",
+    "applies_detail": "Qué omite",
+    "empty_devices": "Todavía ningún equipo ha informado sobre estas reglas.",
+    "empty_devices_filtered": "Ningún equipo coincide con esta búsqueda.",
+    "load_reports_failed": "No se pudieron cargar los equipos",
+    "search_devices": "Buscar equipos",
+    "loading_devices": "Cargando equipos…"
   },
   "days": {
     "fri": "vie",
@@ -8502,7 +8514,8 @@
     "file_status_skipped": "Omitido",
     "zip_too_many": "La carpeta tiene demasiados archivos para un archivo ZIP (como máximo {count}).",
     "block_input_failed": "No se pudo bloquear la entrada en {name}.",
-    "unblock_input_failed": "No se pudo desbloquear la entrada en {name}."
+    "unblock_input_failed": "No se pudo desbloquear la entrada en {name}.",
+    "file_blocked_by_data_protection": "Este archivo está bloqueado por la política de protección de datos de tu organización."
   },
   "remote_dashboard": {
     "all_devices": "Todos los dispositivos",

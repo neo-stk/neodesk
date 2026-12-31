@@ -260,7 +260,7 @@
 			reportsError = null;
 		} catch (err) {
 			reportsError =
-				`${tf('dataguard.load_reports_failed', 'Could not load the computers')} ${message(err)}`.trim();
+				`${t('dataguard.load_reports_failed')} ${message(err)}`.trim();
 		} finally {
 			reportsLoaded = true;
 		}
@@ -269,10 +269,10 @@
 	const shownReports = $derived(filterByState(filterReports(reports, reportQuery), reportState));
 	const appliesLabel = (s: AppliesState) =>
 		s === 'all'
-			? tf('dataguard.applies_all', 'Applies all')
+			? t('dataguard.applies_all')
 			: s === 'part'
-				? tf('dataguard.applies_part', 'Applies part')
-				: tf('dataguard.applies_none', "Doesn't apply them");
+				? t('dataguard.applies_part')
+				: t('dataguard.applies_none');
 	const stateOptions = $derived([
 		{ value: '', label: t('common.all') },
 		{ value: 'all', label: appliesLabel('all') },
@@ -301,20 +301,20 @@
 		},
 		{
 			id: 'applies',
-			label: tf('dataguard.applies', 'Applies'),
+			label: t('dataguard.applies'),
 			cell: reportAppliesCell,
 			sortValue: (d) => appliesState(d.types)
 		},
 		{
 			id: 'since',
-			label: tf('dataguard.applies_since', 'Since'),
+			label: t('dataguard.applies_since'),
 			cell: reportSinceCell,
 			sortValue: (d) => appliesSince(d.types),
 			class: 'col-time'
 		},
 		{
 			id: 'detail',
-			label: tf('dataguard.applies_detail', 'What it leaves out'),
+			label: t('dataguard.applies_detail'),
 			cell: reportDetailCell,
 			class: 'col-detail'
 		}
@@ -323,7 +323,7 @@
 	const tabs = $derived([
 		{ id: 'policies', label: t('dataguard.tab_policies') },
 		...(canEvents ? [{ id: 'events', label: t('dataguard.tab_events') }] : []),
-		...(canDevices ? [{ id: 'devices', label: tf('dataguard.tab_devices', 'Devices') }] : [])
+		...(canDevices ? [{ id: 'devices', label: t('dataguard.tab_devices') }] : [])
 	]);
 	const eventKey = (e: DlpEvent, i?: number) => e.id ?? `${e.created_at}-${e.device_id}-${i ?? 0}`;
 	const keyedEvents = $derived(shownEvents.map((e, i) => ({ ...e, id: eventKey(e, i) })));
@@ -491,11 +491,11 @@
 					<div class="panel">
 						<Toolbar>
 							{#snippet search()}<SearchField
-									label={tf('dataguard.search_devices', 'Search computers')}
+									label={t('dataguard.search_devices')}
 									bind:value={reportQuery}
 								/>{/snippet}
 							<SegmentedFilter
-								label={tf('dataguard.applies', 'Applies')}
+								label={t('dataguard.applies')}
 								options={stateOptions}
 								bind:value={reportState}
 							/>
@@ -504,14 +504,14 @@
 							rows={shownReports}
 							columns={reportColumns}
 							key={(d) => String(d.device_id)}
-							label={tf('dataguard.tab_devices', 'Devices')}
+							label={t('dataguard.tab_devices')}
 							loading={!reportsLoaded}
-							loadingText={tf('dataguard.loading_devices', 'Loading computers…')}
+							loadingText={t('dataguard.loading_devices')}
 							error={reportsError && !reports.length ? reportsError : null}
 							onretry={() => void loadReports()}
 							emptyText={reportQuery.trim()
-								? tf('dataguard.empty_devices_filtered', 'No computer matches your search.')
-								: tf('dataguard.empty_devices', 'No computer has reported on these rules yet.')}
+								? t('dataguard.empty_devices_filtered')
+								: t('dataguard.empty_devices')}
 						/>
 						{#if reportsError && reports.length}
 							<Notice tone="danger" role="alert" message={reportsError} />

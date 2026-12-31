@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "Appen är för gammal eller har inte rapporterat ännu",
     "reason_newer_server": "en inställning från en nyare server som den här appen inte tillämpar ännu",
     "reason_removable": "sparade i personens egen mapp, så någon vid datorn kan ta bort reglerna",
-    "reason_unsupported_type": "stöds inte ännu"
+    "reason_unsupported_type": "stöds inte ännu",
+    "tab_devices": "Enheter",
+    "applies": "Tillämpar",
+    "applies_all": "Tillämpar alla",
+    "applies_part": "Tillämpar några",
+    "applies_none": "Tillämpar dem inte",
+    "applies_since": "Sedan",
+    "applies_detail": "Vad den utelämnar",
+    "empty_devices": "Ingen dator har ännu rapporterat om dessa regler.",
+    "empty_devices_filtered": "Ingen dator matchar denna sökning.",
+    "load_reports_failed": "Det gick inte att läsa in datorerna",
+    "search_devices": "Sök datorer",
+    "loading_devices": "Läser in datorer…"
   },
   "days": {
     "fri": "fre",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "Överhoppad",
     "zip_too_many": "Mappen har för många filer för ett ZIP-arkiv (högst {count}).",
     "block_input_failed": "Det gick inte att blockera inmatningen på {name}.",
-    "unblock_input_failed": "Det gick inte att häva blockeringen av inmatningen på {name}."
+    "unblock_input_failed": "Det gick inte att häva blockeringen av inmatningen på {name}.",
+    "file_blocked_by_data_protection": "Den här filen blockeras av organisationens dataskyddspolicy."
   },
   "remote_dashboard": {
     "all_devices": "Alla enheter",

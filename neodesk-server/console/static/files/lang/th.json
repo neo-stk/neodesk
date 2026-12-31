@@ -3927,7 +3927,19 @@
     "not_applied_old_app": "แอปเก่าเกินไป หรือยังไม่ได้รายงาน",
     "reason_newer_server": "การตั้งค่าจากเซิร์ฟเวอร์รุ่นใหม่กว่าที่แอปนี้ยังไม่ใช้",
     "reason_removable": "เก็บไว้ในโฟลเดอร์ส่วนตัวของผู้ใช้ ผู้ที่อยู่หน้าคอมพิวเตอร์จึงอาจลบกฎได้",
-    "reason_unsupported_type": "ยังไม่รองรับ"
+    "reason_unsupported_type": "ยังไม่รองรับ",
+    "tab_devices": "อุปกรณ์",
+    "applies": "การบังคับใช้",
+    "applies_all": "บังคับใช้ทั้งหมด",
+    "applies_part": "บังคับใช้บางส่วน",
+    "applies_none": "ไม่บังคับใช้",
+    "applies_since": "ตั้งแต่",
+    "applies_detail": "สิ่งที่ไม่ครอบคลุม",
+    "empty_devices": "ยังไม่มีคอมพิวเตอร์ที่รายงานเกี่ยวกับกฎเหล่านี้",
+    "empty_devices_filtered": "ไม่มีคอมพิวเตอร์ที่ตรงกับการค้นหานี้",
+    "load_reports_failed": "โหลดคอมพิวเตอร์ไม่ได้",
+    "search_devices": "ค้นหาคอมพิวเตอร์",
+    "loading_devices": "กำลังโหลดคอมพิวเตอร์…"
   },
   "days": {
     "fri": "ศ.",
@@ -8508,7 +8520,8 @@
     "file_status_skipped": "ข้ามแล้ว",
     "zip_too_many": "โฟลเดอร์มีไฟล์มากเกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {count} ไฟล์)",
     "block_input_failed": "บล็อกการป้อนข้อมูลบน {name} ไม่ได้",
-    "unblock_input_failed": "ปลดบล็อกการป้อนข้อมูลบน {name} ไม่ได้"
+    "unblock_input_failed": "ปลดบล็อกการป้อนข้อมูลบน {name} ไม่ได้",
+    "file_blocked_by_data_protection": "ไฟล์นี้ถูกบล็อกโดยนโยบายการปกป้องข้อมูลขององค์กรของคุณ"
   },
   "remote_dashboard": {
     "all_devices": "อุปกรณ์ทั้งหมด",
