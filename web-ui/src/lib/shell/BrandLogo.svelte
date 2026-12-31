@@ -23,9 +23,9 @@
 
 	const uid = $props.id();
 	const trimmed = $derived(name.trim());
-	const full = $derived(!mark && (!trimmed || trimmed.toLowerCase() === 'neodesk'));
-	const label = $derived(trimmed || 'NeoDesk');
 	const ours = $derived(!trimmed || trimmed.toLowerCase() === 'neodesk');
+	const full = $derived(!mark && ours);
+	const label = $derived(trimmed || 'NeoDesk');
 
 	function guide(svg: SVGSVGElement) {
 		if (!ours) return;

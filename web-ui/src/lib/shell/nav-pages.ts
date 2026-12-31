@@ -26,10 +26,9 @@ import type {
  */
 export function pageKey(
 	path: string,
-	search: { get(name: string): string | null; toString(): string } | string = ''
+	search: { get(name: string): string | null; toString(): string }
 ): string {
-	const rawSearch = typeof search === 'string' ? search : search.toString();
-	const redirected = redirectTarget(path, rawSearch);
+	const redirected = redirectTarget(path, search.toString());
 	let effectivePath = path;
 	let q: { get(name: string): string | null };
 	if (redirected) {
@@ -38,7 +37,7 @@ export function pageKey(
 		effectivePath = rPath;
 		q = new URLSearchParams(rQuery);
 	} else {
-		q = typeof search === 'string' ? new URLSearchParams(search) : search;
+		q = search;
 	}
 
 	const [first = '', second = ''] = effectivePath.replace(/^\/+/, '').split('/');
@@ -47,7 +46,6 @@ export function pageKey(
 	if (first === '') return 'dashboard';
 	if (first === 'devices' && second === 'add') {
 		if (!tab) return 'devices-add';
-		if (tab === 'agents') return 'devices-add:companion';
 		if (tab === 'receiver' || tab === 'silent-install') return 'devices-add:invites';
 		if (tab === 'pairing') return 'devices-add:tokens';
 		return `devices-add:${tab}`;
@@ -93,8 +91,7 @@ export function isDetailPath(path: string): boolean {
  * (the account may open it, but it is not in the account's menu) or the
  * page is a detail page that sets no title of its own.
  */
-export function pageHeadingOf(main: ParentNode | null): string {
-	if (!main) return '';
+export function pageHeadingOf(main: ParentNode): string {
 	for (const h of main.querySelectorAll('h1')) {
 		if (h.closest('.shell-entry-head')) continue;
 		const text = h.textContent?.replace(/\s+/g, ' ').trim();

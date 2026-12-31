@@ -32,8 +32,6 @@ const visibility: Visibility = {
 export interface PollOptions {
 	/** Interval in ms while things work */
 	every: number;
-	/** Longest wait after repeated errors */
-	maxBackoff?: number;
 	/** Run once right away (default true) */
 	immediate?: boolean;
 	/** Keeps running while live updates are paused (not content people read) */
@@ -42,7 +40,7 @@ export interface PollOptions {
 
 /** Call `fn` every `every` ms while the tab is visible. Returns stop(). */
 export function poll(fn: () => Promise<unknown>, opts: PollOptions): () => void {
-	const maxBackoff = opts.maxBackoff ?? Math.max(opts.every * 8, 60_000);
+	const maxBackoff = Math.max(opts.every * 8, 60_000);
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let stopped = false;
 	let running: Promise<void> | null = null;
@@ -123,7 +121,6 @@ export interface SocketOptions {
 	onstatus?: (status: 'connecting' | 'open' | 'closed') => void;
 	/** Close this long after the tab is hidden (ms, default 30 s) */
 	hiddenGrace?: number;
-	maxBackoff?: number;
 }
 
 export interface LiveSocket {
@@ -133,7 +130,7 @@ export interface LiveSocket {
 
 /** A WebSocket to a same-origin path that reconnects with backoff. JSON messages are parsed. */
 export function socket(path: string, opts: SocketOptions): LiveSocket {
-	const maxBackoff = opts.maxBackoff ?? 30_000;
+	const maxBackoff = 30_000;
 	let ws: WebSocket | null = null;
 	let closed = false;
 	let attempts = 0;

@@ -25,9 +25,3 @@ export async function chooseLanguage(code: string): Promise<void> {
 		busy = false;
 	}
 }
-
-/** The language shown now, in its own name */
-export function currentLanguageName(): string {
-	const l = i18n.available.find((x) => x.code === i18n.lang);
-	return l?.native || l?.name || i18n.lang;
-}

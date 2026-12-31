@@ -25,3 +25,16 @@ export function logoSvg(svg: string | null | undefined): string {
 		? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 		: '';
 }
+
+/** The picture an SVG or image logo shows; '' for another kind of logo or one that can't be shown */
+export function logoImage(
+	b:
+		| { logo_type?: string | null; logo_svg?: string; logo_url?: string; logo_dark_url?: string }
+		| null
+		| undefined,
+	dark: boolean
+): string {
+	const own =
+		b?.logo_type === 'svg' ? logoSvg(b.logo_svg) : b?.logo_type === 'image' ? logoAddress(b.logo_url) : '';
+	return own && logoPicture(own, b?.logo_dark_url, dark);
+}

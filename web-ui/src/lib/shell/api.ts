@@ -1,14 +1,10 @@
 /**
- * Endpoints the shell calls (the old shell's scripts called the same):
- * notifications (notif-center.js), the registration count (app.js),
- * sign-out and session check (app.js, session-guard.js) and people for
- * the global search (ui-search.js). The branding details come with the
- * bootstrap.
+ * Endpoints the shell calls: notifications, the registration count,
+ * sign-out and session check, and people for the global search.
  */
 
 import * as v from 'valibot';
 import { api, request, wrapped, BoolLike, Text, NumLike, TimeMs } from '#lib/api/client.ts';
-import type { Bootstrap } from '#lib/api/console.ts';
 
 /* ── Notifications: GET /api/nd/notifications, POST .../:id/read, POST .../read-all ── */
 
@@ -86,12 +82,9 @@ export const NotificationList = v.union([
 
 export const NOTIFICATION_LIMIT = 10;
 
-export async function listNotifications(
-	signal?: AbortSignal
-): Promise<{ items: Notification[]; unread: number }> {
+export async function listNotifications(): Promise<{ items: Notification[]; unread: number }> {
 	const out = await api(NotificationList, '/api/nd/notifications', {
-		query: { limit: NOTIFICATION_LIMIT },
-		signal
+		query: { limit: NOTIFICATION_LIMIT }
 	});
 	const n = Number(out.unread_count);
 	const unread =
@@ -152,41 +145,9 @@ export function verifySession(activity = false): Promise<SessionInfo> {
 const SearchUserRow = v.looseObject({ username: Text, email: Text, role: Text });
 const UserList = wrapped(v.looseObject({ users: v.array(SearchUserRow) }));
 
-export async function listUsersForSearch(
-	signal?: AbortSignal
-): Promise<{ username: string; email: string; role: string }[]> {
-	const out = await api(UserList, '/api/users', { signal });
+export async function listUsersForSearch(): Promise<{ username: string; email: string; role: string }[]> {
+	const out = await api(UserList, '/api/users');
 	return out.users
 		.map((u) => ({ username: u.username ?? '', email: u.email ?? '', role: u.role ?? '' }))
 		.filter((u) => u.username);
-}
-
-/* ── Branding the old layout rendered on the server: in the bootstrap ── */
-
-/** The logo and footer from Settings › Appearance, as the sidebar draws them */
-export interface BrandingExtras {
-	logo_type: string;
-	logo_icon: string;
-	logo_svg: string;
-	logo_url: string;
-	/** The logo for dark backgrounds; empty uses logo_url */
-	logo_dark_url?: string;
-	logo_text: string;
-	logo_text_accent: string;
-	footer_text: string;
-	show_powered_by: boolean;
-}
-
-export function brandingExtras(b: Bootstrap['branding']): BrandingExtras {
-	return {
-		logo_type: b.logo_type ?? '',
-		logo_icon: b.logo_icon,
-		logo_svg: b.logo_svg,
-		logo_url: b.logo_url,
-		logo_dark_url: b.logo_dark_url ?? '',
-		logo_text: b.logo_text,
-		logo_text_accent: b.logo_text_accent,
-		footer_text: b.footer_text,
-		show_powered_by: b.show_powered_by
-	};
 }

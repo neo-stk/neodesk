@@ -6,17 +6,16 @@
 -->
 <script lang="ts">
 	import BrandLogo from '#lib/shell/BrandLogo.svelte';
-	import { logoAddress, logoPicture, logoSvg } from '#lib/shell/logo.ts';
+	import { logoImage } from '#lib/shell/logo.ts';
 	import { theme } from '#lib/state/theme.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { LoginBranding } from '#lib/api/signin.ts';
 
 	let { branding, appName }: { branding: LoginBranding; appName: string } = $props();
 
-	const svgSrc = $derived(logoSvg(branding.logo_svg));
-	const imgSrc = $derived(logoAddress(branding.logo_url));
 	// The logo for dark backgrounds in place of a picture logo while the page is dark
 	const dark = $derived(theme.shown === 'dark');
+	const picture = $derived(logoImage(branding, dark));
 </script>
 
 <div class="login-brand">
@@ -30,14 +29,8 @@
 		>
 	{:else if branding.logo_type === 'icon'}
 		<Icon name={branding.logo_icon || 'dns'} /><span class="login-logo-text">{appName}</span>
-	{:else if branding.logo_type === 'svg' && svgSrc}
-		<img class="login-logo-img" src={logoPicture(svgSrc, branding.logo_dark_url, dark)} alt="" /><span
-			class="login-logo-text">{appName}</span
-		>
-	{:else if branding.logo_type === 'image' && imgSrc}
-		<img class="login-logo-img" src={logoPicture(imgSrc, branding.logo_dark_url, dark)} alt="" /><span
-			class="login-logo-text">{appName}</span
-		>
+	{:else if picture}
+		<img class="login-logo-img" src={picture} alt="" /><span class="login-logo-text">{appName}</span>
 	{:else}
 		<span class="login-logo-text">{appName}</span>
 	{/if}
