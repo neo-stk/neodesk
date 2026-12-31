@@ -59,12 +59,17 @@ const row = (existing: ExistingDevice | null) =>
 
 const device: ExistingDevice = { id: '900100004', name: 'Front desk', deleted: false, in_scope: true };
 
-function open(existing: ExistingDevice | null, onapproved = vi.fn(), richApprove = true) {
+function open(
+	existing: ExistingDevice | null,
+	onapproved = vi.fn(),
+	richApprove = true,
+	groups: { guid: string; name: string; source_type: string }[] = []
+) {
 	render(RequestSheet, {
 		row: row(existing),
 		decidedHere: false,
 		folders: [{ id: 4, name: 'Office' } as never],
-		groups: [],
+		groups: groups as never,
 		tags: [],
 		tagPicker: false,
 		richApprove,
@@ -166,4 +171,20 @@ describe('Full approval form (Settings > Sign-in, BUGS L381)', () => {
 		await vi.waitFor(() => expect(onapproved).toHaveBeenCalledWith('new-pc'));
 		expect(bodies).toEqual([{ display_name: 'new-pc', tags: '', folder_id: 0, group_guids: [] }]);
 	});
+});
+
+test('one manual group at most: ticking another one takes its place, and field groups are not offered', async () => {
+	const user = userEvent.setup();
+	const onapproved = open(null, vi.fn(), true, [
+		{ guid: 'a', name: 'Alpha', source_type: 'manual' },
+		{ guid: 'b', name: 'Beta', source_type: 'manual' },
+		{ guid: 'f', name: 'By field', source_type: 'field' }
+	]);
+	expect(screen.queryByRole('checkbox', { name: 'By field' })).toBeNull();
+	await user.click(screen.getByRole('checkbox', { name: 'Alpha' }));
+	await user.click(screen.getByRole('checkbox', { name: 'Beta' }));
+	expect((screen.getByRole('checkbox', { name: 'Alpha' }) as HTMLInputElement).checked).toBe(false);
+	await user.click(screen.getByRole('button', { name: 'registrations.approve_btn' }));
+	await vi.waitFor(() => expect(onapproved).toHaveBeenCalled());
+	expect(bodies).toMatchObject([{ group_guids: ['b'] }]);
 });

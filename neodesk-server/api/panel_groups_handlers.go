@@ -435,8 +435,17 @@ func (s *Server) handlePanelDeviceGroupPeersPut(w http.ResponseWriter, r *http.R
 			return
 		}
 	}
+	before, err := store.ListDeviceGroupPeerIDs(guid)
+	if err != nil {
+		writeInternalError(w, err, "ListDeviceGroupPeerIDs")
+		return
+	}
 	if err := store.SetDeviceGroupPeers(guid, body.Peers); err != nil {
 		writeInternalError(w, err, "SetDeviceGroupPeers")
+		return
+	}
+	if err := s.leaveOtherGroups(r, store, guid, before, body.Peers); err != nil {
+		writeInternalError(w, err, "leave the other device groups")
 		return
 	}
 	peers, err := store.ListDeviceGroupPeerIDs(guid)
@@ -448,6 +457,44 @@ func (s *Server) handlePanelDeviceGroupPeersPut(w http.ResponseWriter, r *http.R
 		peers = []string{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"guid": guid, "peers": peers, "total": len(peers)})
+}
+
+// leaveOtherGroups takes the devices that just joined the group guid (those of
+// peers that were not among before) out of the other manual groups open to the
+// caller: a device is in one manual group, as when it is dropped on another one
+// in the console. Its groups closed to the caller stay.
+func (s *Server) leaveOtherGroups(r *http.Request, store db.PanelGroupStore, guid string, before, peers []string) error {
+	if s.panelStore == nil {
+		return nil
+	}
+	groups, err := s.panelStore.ListPanelDeviceGroups()
+	if err != nil {
+		return err
+	}
+	user, role := s.panelCaller(r)
+	var userGroups map[string]bool
+	if user != nil {
+		userGroups = s.consoleUserGroupGUIDs(user.ID)
+	}
+	var open []string
+	for _, g := range groups {
+		manual := g.SourceType == "" || g.SourceType == "manual"
+		if manual && panelGroupAllowedForUser(g, user, role, userGroups) {
+			open = append(open, g.GUID)
+		}
+	}
+	if !slices.Contains(open, guid) {
+		return nil // a tag or field group: its members are no choice
+	}
+	for _, id := range peers {
+		if id = strings.TrimSpace(id); id == "" || slices.Contains(before, id) {
+			continue
+		}
+		if err := store.SetDeviceManualGroup(id, open, guid); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // handlePanelDeviceManualGroup sets a device's manual group with

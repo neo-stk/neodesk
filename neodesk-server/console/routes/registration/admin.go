@@ -234,7 +234,7 @@ func (h *handlers) one(w http.ResponseWriter, r *http.Request) {
 // gets the display name and the tags; those of a device the API server
 // doesn't have yet are kept until it appears (ApplyKept). A display name
 // or tags that are truthy but no text, and group_guids that are no list or
-// name too many groups, answer 400 before anything is stored, so an
+// name more than one manual group, answer 400 before anything is stored, so an
 // approval always has its event and its audit entry. A registration whose device id is already a device, also a
 // deleted one, needs confirm_existing_device true in the body: without it
 // the route answers 409 with code existing_device and the device
@@ -271,8 +271,7 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	groupGUIDs := jsreq.Prop(body, "group_guids")
-	if _, err := groupGUIDList(groupGUIDs); err != nil {
-		failure(w, r, http.StatusBadRequest, err.Error())
+	if !h.oneGroup(w, r, groupGUIDs) {
 		return
 	}
 	device, allowed, err := h.knownDevice(r, reg.Get("device_id"))

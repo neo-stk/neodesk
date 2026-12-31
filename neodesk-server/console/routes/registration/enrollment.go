@@ -40,21 +40,19 @@ func (h *handlers) enrollmentHistory(w http.ResponseWriter, r *http.Request) {
 // folder and the device groups and the approval is audited. The answer is
 // the API client's, or 500 {success: false, error, data} when the folder
 // or the device groups could not be assigned. A sync_mode that is no
-// text, and group_guids that are no list of text or name too many groups,
-// answer 400 before the API server is asked.
+// text, and group_guids that are no list of text or name more than one
+// manual group, answer 400 before the API server is asked.
 func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 	body := jsreq.Body(r)
 	field := func(name string) any { return jsreq.Prop(body, name) }
 	syncMode, groupGUIDs := field("sync_mode"), field("group_guids")
 	mode, guids, problem := approvalFields(syncMode, groupGUIDs)
-	if problem == "" {
-		if _, err := groupGUIDList(groupGUIDs); err != nil {
-			problem = err.Error()
-		}
-	}
 	if problem != "" {
 		failure(w, r, http.StatusBadRequest, problem)
+		return
+	}
+	if !h.oneGroup(w, r, groupGUIDs) {
 		return
 	}
 	if !h.folderOpen(w, r, deviceID, field("folder_id")) {
@@ -227,10 +225,73 @@ func groupGUIDList(groupGUIDs any) ([]string, error) {
 // see.
 var errDeviceHidden = errors.New("the account may not see the device")
 
+// manualGroups are the guids of the manual device groups the account may
+// see, and those of them that guids names.
+func (h *handlers) manualGroups(r *http.Request, guids []string) (manual []string, selected map[string]bool, err error) {
+	ctx := r.Context()
+	groups, err := h.d.DeviceGroups.AllDeviceGroups(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	accessUser := h.d.DeviceGroups.UserAccessContext(ctx, kit.User(r))
+	inManual := map[string]bool{}
+	for _, group := range groups {
+		if _, isFolder := devicegroups.FolderIDFromGroupGUID(group.Get("guid")); isFolder {
+			continue
+		}
+		if !devicegroups.GroupAllowedForUser(group, accessUser) {
+			continue
+		}
+		if kind := orValue(devicegroups.Plain(group.Get("source_type")), "manual"); kind == "tag" || kind == devicefields.GroupSource {
+			continue
+		}
+		guid := jsreq.String(devicegroups.Plain(group.Get("guid")))
+		manual = append(manual, guid)
+		inManual[guid] = true
+	}
+	selected = map[string]bool{}
+	for _, guid := range guids {
+		if inManual[guid] {
+			selected[guid] = true
+		}
+	}
+	return manual, selected, nil
+}
+
+// oneGroup checks the device groups of an approval before anything is
+// approved: 400 for a value groupGUIDList refuses, and for more than one
+// manual group, as a device is in one at most. It returns false when it
+// answered.
+func (h *handlers) oneGroup(w http.ResponseWriter, r *http.Request, groupGUIDs any) bool {
+	guids, err := groupGUIDList(groupGUIDs)
+	if err != nil {
+		failure(w, r, http.StatusBadRequest, err.Error())
+		return false
+	}
+	if len(guids) < 2 {
+		return true
+	}
+	_, selected, err := h.manualGroups(r, guids)
+	if err != nil {
+		h.serverError(w, r, "Read the device groups of an approval error:", err)
+		return false
+	}
+	if len(selected) > 1 {
+		const key = "devices.group_one_only"
+		message := kit.T(r, key, nil)
+		if message == "" || message == key {
+			message = "A device can belong to only one group"
+		}
+		failure(w, r, http.StatusBadRequest, message)
+		return false
+	}
+	return true
+}
+
 // applyGroups is applyDeviceGroupMemberships: for a list of device group
-// guids (groupGUIDList), the device becomes a stored member of
-// each manual group the account may see that the list names, and stops
-// being one of the others. A device the API server does not have yet is a
+// guids (oneGroup), the device becomes a stored member of the manual group
+// the account may see that the list names, and stops being one of the
+// others. A device the API server does not have yet is a
 // member from its first connection on. It fails for a device the account
 // may not see and for one that can't be read.
 func (h *handlers) applyGroups(r *http.Request, deviceID string, groupGUIDs any) error {
@@ -258,32 +319,9 @@ func (h *handlers) applyGroups(r *http.Request, deviceID string, groupGUIDs any)
 			return errDeviceHidden
 		}
 	}
-	groups, err := h.d.DeviceGroups.AllDeviceGroups(ctx)
+	manual, selected, err := h.manualGroups(r, guids)
 	if err != nil {
 		return err
-	}
-	accessUser := h.d.DeviceGroups.UserAccessContext(ctx, user)
-	var manual []string
-	inManual := map[string]bool{}
-	for _, group := range groups {
-		if _, isFolder := devicegroups.FolderIDFromGroupGUID(group.Get("guid")); isFolder {
-			continue
-		}
-		if !devicegroups.GroupAllowedForUser(group, accessUser) {
-			continue
-		}
-		if kind := orValue(devicegroups.Plain(group.Get("source_type")), "manual"); kind == "tag" || kind == devicefields.GroupSource {
-			continue
-		}
-		guid := jsreq.String(devicegroups.Plain(group.Get("guid")))
-		manual = append(manual, guid)
-		inManual[guid] = true
-	}
-	selected := map[string]bool{}
-	for _, guid := range guids {
-		if inManual[guid] {
-			selected[guid] = true
-		}
 	}
 	for _, guid := range manual {
 		if selected[guid] {

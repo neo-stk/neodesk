@@ -16315,7 +16315,7 @@
           "items": {
            "type": "string"
           },
-          "description": "Make the device a member of these manual device groups and of no other manual group the account sees; at most 100"
+          "description": "The manual device group the device goes into, as a list of one; it leaves the other manual groups the account sees. More than one answers 400"
          },
          "service_key": {
           "type": "string",
@@ -52061,7 +52061,7 @@
           "items": {
            "type": "string"
           },
-          "description": "Make the device a member of these manual device groups and of no other manual group the account sees; at most 100"
+          "description": "The manual device group the device goes into, as a list of one; it leaves the other manual groups the account sees. More than one answers 400"
          },
          "display_name": {
           "type": "string"
@@ -102101,7 +102101,7 @@
    "put": {
     "operationId": "serverPutPanelDeviceGroupsGuidPeers",
     "summary": "Replace the devices of a device group",
-    "description": "Only devices you see may go in.",
+    "description": "Only devices you see may go in. A device that joins leaves the other manual groups open to you.",
     "tags": [
      "server device groups and folders"
     ],
