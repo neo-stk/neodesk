@@ -25,19 +25,6 @@ import (
 // value that needs quotes to read back the same is written quoted
 // (EnvQuote).
 
-// ProtectedEnvKeys are the keys a merge must never overwrite.
-var ProtectedEnvKeys = []string{
-	"SESSION_SECRET",
-	"DEFAULT_ADMIN_PASSWORD",
-	"DEFAULT_ADMIN_USERNAME",
-	"DATABASE_URL",
-	"DB_TYPE",
-	"DB_PATH",
-	"ORG_PEER_VAULT_KEY",
-	"REMOTE_TARGET_VAULT_KEY",
-	"JWT_SECRET",
-}
-
 // The kinds of line ParseEnvLines tells apart.
 const (
 	EnvComment = "comment"
