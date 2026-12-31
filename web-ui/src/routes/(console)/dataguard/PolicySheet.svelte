@@ -13,6 +13,7 @@
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		DLP_ACTIONS,
+		DLP_MIN_APP_VERSION,
 		DLP_TYPES,
 		parseRules,
 		rulesText,
@@ -228,8 +229,8 @@
 			</Disclosure>
 		</FormSection>
 		<FormSection title={t('dataguard.action')} id="{uid}-action">
-			<!-- No app applies the action, so the choices alone would promise too much -->
-			<Notice tone="warning" message={t('dataguard.client_note')} />
+			<!-- Which apps apply the action, so the choices alone don't promise too much -->
+			<Notice tone="info" message={t('dataguard.client_note', { version: DLP_MIN_APP_VERSION })} />
 			<ChoiceList
 				labelledby="{uid}-action-title"
 				name="{uid}-action"
