@@ -349,27 +349,25 @@ func (h *handlers) noteNotSealed(r *http.Request, deviceID string) {
 // writes "recording_unavailable", the app's did not (#672); this writes
 // it with the reason the server sees now, or the code the app names
 // (reason=, from reason in its rule answer) when the storage works again.
-// A device whose rule isn't "always" gets 200 and no entry.
+// A device whose rule isn't "always" gets 200 and no entry. When the rule
+// can't be read, the entry is written: the app had it when it refused.
 func (h *handlers) clientRefused(w http.ResponseWriter, r *http.Request, deviceID string) {
 	ctx := r.Context()
-	t := h.targetOf(ctx, deviceID, h.d.Backend.GetDeviceByID(ctx, deviceID, false))
-	res, err := h.reportedRule(ctx, t)
+	_, res, _, err := h.computerRule(ctx, deviceID)
 	if err != nil {
-		h.clientRefuse(w, r, err)
-		return
-	}
-	if res.Mode != recordings.ModeAlways {
+		h.log.Warn("Refused session of device "+deviceID+": its recording rule could not be read:", err.Error())
+	} else if res.Mode != recordings.ModeAlways {
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 		return
 	}
 	code := "recording_failed"
-	if ref := recordings.IsRefusal(h.rec.Ready(ctx, t.id)); ref != nil {
+	if ref := recordings.IsRefusal(h.rec.Ready(ctx, deviceID)); ref != nil {
 		code = ref.Code
 	} else if given := r.URL.Query().Get("reason"); refusalCode(given) {
 		code = given
 	}
-	_ = h.d.Audit.ForDevice(t.id).Write(ctx, 0, "recording_unavailable",
-		fmt.Sprintf("Session to device %s refused on the computer: it must be recorded and the recording can't start (%s)", t.id, code), kit.ClientIP(r))
+	_ = h.d.Audit.ForDevice(deviceID).Write(ctx, 0, "recording_unavailable",
+		fmt.Sprintf("Session to device %s refused on the computer: it must be recorded and the recording can't start (%s)", deviceID, code), kit.ClientIP(r))
 	httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 }
 
