@@ -54,6 +54,7 @@ import {
 	MONO,
 	demoDevice,
 	pad2,
+	type FileItem,
 	type MockMonitor,
 	type MockWindow,
 	type TrayInfo
@@ -70,7 +71,7 @@ import type { ICursorData, MessageInit } from './generated/protos.ts';
 import { RDInput } from './input.ts';
 import { ConnectionLogins, loginLatch } from './login-identity.ts';
 import { page } from './page.ts';
-import { RDRenderer, type RDRendererStats } from './renderer.ts';
+import { RDRenderer } from './renderer.ts';
 import type { RDDecodedFrame, RDVideoChunk } from './video.ts';
 
 /** The page's mock settings and first device, read once when the mock loads */
@@ -89,14 +90,7 @@ type Listener = (...args: never[]) => void;
 const KB = 1024;
 const MB = 1024 * 1024;
 
-interface MockEntry {
-	name: string;
-	isDir: boolean;
-	size?: number;
-	hidden?: boolean;
-}
-
-type MockTree = Record<string, MockEntry[]>;
+type MockTree = Record<string, FileItem[]>;
 
 function remoteTree(): MockTree {
 	return {
@@ -127,7 +121,7 @@ function remoteTree(): MockTree {
 
 const LOCAL_ROOT = 'Review files';
 
-function localEntry(e: MockEntry): LocalEntry {
+function localEntry(e: FileItem): LocalEntry {
 	return e.isDir
 		? { name: e.name, isDir: true, size: 0, modifiedTime: 0 }
 		: { name: e.name, isDir: false, size: e.size || 0, modifiedTime: 0 };
@@ -358,7 +352,7 @@ class MockFileTransfer implements FileSheetTransfer {
 		return id;
 	}
 
-	_listAt(dir: string): MockEntry[] {
+	_listAt(dir: string): FileItem[] {
 		return (this._tree[dir] ??= []);
 	}
 
@@ -915,15 +909,6 @@ class MockDesktop {
 const QUALITY_SCALE: Record<string, number> = { best: 1, balanced: 0.75, speed: 0.5 };
 const QUALITY_NAME: Record<string, string> = { best: 'Best', balanced: 'Balanced', speed: 'Low' };
 
-/** getStats: RDSession's fields the viewer reads, and the mock's own */
-type MockStats = ClientStats & {
-	state: string;
-	renderer: RDRendererStats;
-	audio: Record<string, never>;
-	connection: string;
-	diagnostics: Record<string, never>;
-};
-
 /** A drawn picture handed through the display streams in place of encoded video */
 interface MockChunk extends RDVideoChunk {
 	frame: RDDecodedFrame;
@@ -1027,7 +1012,6 @@ export class MockRemoteSession implements RemoteClient {
 	_codec: string;
 	_keyboardMode = 'Auto';
 	_needsPassword: boolean;
-	_muted = false;
 	_sid = 1;
 	_lastFrame = 0;
 	_raf = 0;
@@ -1100,16 +1084,6 @@ export class MockRemoteSession implements RemoteClient {
 		return this;
 	}
 
-	off(event: string, fn: Listener): this {
-		const list = this._listeners.get(event);
-		if (list)
-			this._listeners.set(
-				event,
-				list.filter((f) => f !== fn)
-			);
-		return this;
-	}
-
 	_emit(event: string, ...args: unknown[]): void {
 		for (const fn of (this._listeners.get(event) ?? []).slice()) {
 			try {
@@ -1140,7 +1114,6 @@ export class MockRemoteSession implements RemoteClient {
 		this._timers = [];
 	}
 
-	/** The same log lines RDSession writes, so the viewer maps them to its steps */
 	/** Who the viewer is to this device on this connection, as RDSession makes it */
 	_logins = new ConnectionLogins();
 	/** The caller the device latched from this connection's first login */
@@ -1737,16 +1710,9 @@ export class MockRemoteSession implements RemoteClient {
 		this._emit('quality_changed', preset);
 	}
 
-	setImageQuality(q: string): void {
-		this.setQualityPreset(String(q).toLowerCase());
-	}
-
 	setFpsMode(mode: string): void {
 		this._fpsMode = String(mode || 'adaptive');
 	}
-
-	/** The frame rate follows the mode */
-	setCustomFps(): void {}
 
 	setScaleMode(mode: string): void {
 		this.renderer.setScaleMode(mode);
@@ -1757,14 +1723,6 @@ export class MockRemoteSession implements RemoteClient {
 		this._emit('codec_changed', this._codec);
 	}
 
-	setAudioMuted(muted: boolean): void {
-		this._muted = !!muted;
-	}
-
-	setVolume(): void {}
-
-	setDisableAudio(): void {}
-
 	setBackgroundFps(fps: number): void {
 		this._backgroundFps = Number(fps) || 1;
 	}
@@ -1773,18 +1731,6 @@ export class MockRemoteSession implements RemoteClient {
 		this._active = !!active;
 		this._syncInput();
 	}
-
-	syncCliprdrFiles(): void {}
-
-	syncCliprdrPaths(): void {}
-
-	isFileConnectionReady(): boolean {
-		return true;
-	}
-
-	async ensureFileConnection(): Promise<void> {}
-
-	disconnectFileConnection(): void {}
 
 	getMonitors(): Monitor[] {
 		const cur = this.displays.together
@@ -1798,10 +1744,6 @@ export class MockRemoteSession implements RemoteClient {
 			primary: !!m.primary,
 			current: i === cur
 		}));
-	}
-
-	getCurrentDisplay(): number {
-		return this.desktop.current;
 	}
 
 	switchMonitor(idx: number): void {
@@ -1946,14 +1888,7 @@ export class MockRemoteSession implements RemoteClient {
 		this._emit('windows_session_selected', sid);
 	}
 
-	getStats(): MockStats {
-		return {
-			state: this._state,
-			video: { codec: this._codec },
-			audio: {},
-			renderer: this.renderer.getStats(),
-			connection: 'mock',
-			diagnostics: {}
-		};
+	getStats(): ClientStats {
+		return { video: { codec: this._codec }, renderer: this.renderer.getStats() };
 	}
 }
