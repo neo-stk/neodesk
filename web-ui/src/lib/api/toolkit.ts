@@ -211,7 +211,6 @@ export const Containers = v.looseObject({
 		v.array(
 			v.looseObject({
 				name: OptStr,
-				names: OptStr,
 				image: OptStr,
 				state: OptStr,
 				status: OptStr,

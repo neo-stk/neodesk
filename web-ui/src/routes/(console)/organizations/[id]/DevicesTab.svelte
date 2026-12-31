@@ -287,12 +287,6 @@
 {/if}
 
 <style>
-	.section :global(.cell-sub) {
-		display: block;
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-		font-weight: 400;
-	}
 	.group-head {
 		display: flex;
 		flex-wrap: wrap;

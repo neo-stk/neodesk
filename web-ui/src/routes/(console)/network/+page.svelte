@@ -548,13 +548,7 @@
 		font-weight: var(--strong);
 		overflow-wrap: anywhere;
 	}
-	.cell-sub {
-		display: block;
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-		font-weight: 400;
-	}
-	/* Two classes: wins over .cell-sub whatever order the build puts them in */
+	/* As specific as the Table's own rule for .cell-sub, and loaded after it */
 	.cell-sub:is(.addr-sub, .latency-sub) {
 		display: none;
 	}

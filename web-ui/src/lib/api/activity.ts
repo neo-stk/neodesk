@@ -43,7 +43,6 @@ export async function listActivity(range: Range, signal?: AbortSignal): Promise<
 
 export const TopApp = v.looseObject({
 	app_name: Str,
-	name: Str,
 	category: Str,
 	total_seconds: v.optional(v.nullable(v.number())),
 	session_count: Num
@@ -71,7 +70,6 @@ export const AppSession = v.looseObject({
 	window_title: Str,
 	category: Str,
 	started_at: Str,
-	session_start: Str,
 	duration_seconds: v.optional(v.nullable(v.number()))
 });
 export type AppSession = v.InferOutput<typeof AppSession>;

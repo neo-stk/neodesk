@@ -100,12 +100,9 @@ export async function exportAuditLog(q: AuditQuery): Promise<{ blob: Blob; filen
 
 export const ServerEvent = v.looseObject({
 	timestamp: Str,
-	created_at: Str,
 	action: Str,
 	actor: Str,
-	user: Str,
 	target: Str,
-	resource: Str,
 	details: v.optional(v.unknown())
 });
 export type ServerEvent = v.InferOutput<typeof ServerEvent>;

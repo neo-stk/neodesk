@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { listHardening, type HardeningItem } from '#lib/api/audit.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { hardeningText } from '#lib/people/audit.ts';
 	import BooleanStatus from '#lib/ui/BooleanStatus.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -34,8 +34,7 @@
 	});
 
 	function severity(sev: string): string {
-		const key = `security_audit.severity_${sev}`;
-		const word = t(key) === key ? sev : t(key);
+		const word = tf(`security_audit.severity_${sev}`, sev);
 		return word.charAt(0).toUpperCase() + word.slice(1);
 	}
 	const sevTone = (sev: string) =>

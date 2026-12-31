@@ -92,7 +92,7 @@ describe('app usage', () => {
 		const merged = mergeTopApps(
 			[
 				[a('Edge', 100), a('Outlook', 50)],
-				[a('Edge', 30), v.parse(TopApp, { name: 'Teams', total_seconds: 200 }), a('Idle', 0)]
+				[a('Edge', 30), a('Teams', 200), a('Idle', 0)]
 			],
 			2
 		);

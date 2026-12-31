@@ -302,10 +302,6 @@
 		if (row.status === 'pending' && !decided.has(row.key)) await loadFormData();
 	}
 
-	function me(): string {
-		return session.user?.username ?? '';
-	}
-
 	function decide(row: RequestRow, d: Omit<Decided, 'row' | 'decided_at' | 'decided_by'>, hostname?: string) {
 		// A new map each time: decided is $state.raw and replaced, never changed in place
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -313,7 +309,7 @@
 		next.set(row.key, {
 			...d,
 			decided_at: new Date().toISOString(),
-			decided_by: me(),
+			decided_by: session.user?.username ?? '',
 			row: { ...row, hostname: hostname || row.hostname }
 		});
 		decided = next;

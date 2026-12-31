@@ -10,12 +10,9 @@ vi.mock('../../../src/lib/api/audit.ts', () => ({
 		calls.push(q);
 		const events = Array.from({ length: Math.min(q.limit, 25) }, (_, i) => ({
 			timestamp: '2026-11-22T09:00:00Z',
-			created_at: '',
 			action: q.action || 'auth_login_failed',
 			actor: 'alice',
-			user: '',
 			target: `t${(q.offset ?? 0) + i}`,
-			resource: '',
 			details: undefined
 		}));
 		// The server counts the events of the filter (L91)

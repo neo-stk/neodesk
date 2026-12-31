@@ -115,13 +115,8 @@
 	// page shows no access and asks nothing (#635)
 	$effect(() => {
 		if (!allowed) return;
-		const f = { ...filters };
-		const p = pageNo;
-		const timer = setTimeout(() => {
-			void f;
-			void p;
-			void load();
-		}, 200);
+		void [{ ...filters }, pageNo];
+		const timer = setTimeout(() => void load(), 200);
 		return () => clearTimeout(timer);
 	});
 

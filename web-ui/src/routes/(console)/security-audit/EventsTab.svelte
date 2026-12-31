@@ -80,7 +80,7 @@
 		let all: number | null;
 		try {
 			const out = await listServerEvents({ limit: 1000 });
-			times = out.events.map((e) => parseDate(e.timestamp || e.created_at)).filter((d): d is Date => !!d);
+			times = out.events.map((e) => parseDate(e.timestamp)).filter((d): d is Date => !!d);
 			all = out.total;
 		} catch {
 			chart = null; // the table below shows the load error
@@ -153,14 +153,10 @@
 	]);
 </script>
 
-{#snippet timeCell(e: ServerEvent)}<Time
-		value={e.timestamp || e.created_at}
-		relative={false}
-		seconds
-	/>{/snippet}
+{#snippet timeCell(e: ServerEvent)}<Time value={e.timestamp} relative={false} seconds />{/snippet}
 {#snippet actionCell(e: ServerEvent)}{#if e.action}<Tag label={actionLabel(e.action, t)} />{/if}{/snippet}
-{#snippet actorCell(e: ServerEvent)}<User user={e.actor || e.user} />{/snippet}
-{#snippet targetCell(e: ServerEvent)}<ValueCopy value={e.target || e.resource} />{/snippet}
+{#snippet actorCell(e: ServerEvent)}<User user={e.actor} />{/snippet}
+{#snippet targetCell(e: ServerEvent)}<ValueCopy value={e.target} />{/snippet}
 {#snippet detailsCell(e: ServerEvent)}<DetailsText text={formatDetails(e.details, t)} />{/snippet}
 
 <section class="section" aria-labelledby="{uid}-title">

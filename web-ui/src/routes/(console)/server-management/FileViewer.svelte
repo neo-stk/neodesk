@@ -24,12 +24,11 @@
 
 	const uid = $props.id();
 	const path = $derived(file.path || requested);
-	const binary = $derived(file.is_binary || file.binary);
 	const meta = $derived(
-		t(binary ? 'server_mgmt.file_meta_binary' : 'server_mgmt.file_meta_text', {
+		t(file.is_binary ? 'server_mgmt.file_meta_binary' : 'server_mgmt.file_meta_text', {
 			size: formatBytes(file.size_bytes ?? 0) || '0 B'
 		}) +
-			(!binary && file.truncated
+			(!file.is_binary && file.truncated
 				? ' ' + t('server_mgmt.file_meta_truncated', { size: formatBytes(LIMITS.serverFilePreviewBytes) })
 				: '')
 	);

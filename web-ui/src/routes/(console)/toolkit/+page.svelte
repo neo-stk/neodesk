@@ -356,7 +356,7 @@
 	/>{/snippet}
 {#snippet dbNameCell(r: { name: string })}{r.name}{/snippet}
 {#snippet dbCountCell(r: { count: number })}{formatNumber(r.count)}{/snippet}
-{#snippet boxNameCell(c: Box)}<span class="mono">{c.name || c.names || ''}</span><span class="sub mono"
+{#snippet boxNameCell(c: Box)}<span class="mono">{c.name ?? ''}</span><span class="sub mono"
 		>{c.image ?? ''}</span
 	>{/snippet}
 {#snippet boxStatusCell(c: Box)}<Status

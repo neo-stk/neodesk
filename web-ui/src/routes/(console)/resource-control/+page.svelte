@@ -80,9 +80,8 @@
 
 	const shown = $derived(filterRcDevices(devices, query));
 	const view = $derived(compliance ? complianceView(compliance) : null);
-	/** What the device reported about its rules: in its row, else in the summary */
-	const resourcesOf = (d: RcDevice) =>
-		d.resources && typeof d.resources === 'object' ? d.resources : (view?.devices[d.id] ?? null);
+	/** What the device reported about its rules */
+	const resourcesOf = (d: RcDevice) => view?.devices[d.id] ?? null;
 	// The rules column only earns its place once some device reports its rules
 	const anyRules = $derived(devices.some((d) => resourcesOf(d) !== null));
 	const shareParts = $derived(

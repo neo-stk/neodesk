@@ -542,7 +542,7 @@
 									<li>
 										{p.name}
 										<Tag label={p.synced ? t('account.passkey_synced') : t('account.passkey_device_bound')} />
-										<span class="muted"
+										<span class="text-muted"
 											>{t('account.passkey_last_used')}
 											<Time value={p.last_used_at || null} empty={t('account.passkey_never_used')} /></span
 										>
@@ -853,9 +853,6 @@
 	.passkeys-title {
 		margin: var(--space-4) 0 var(--space-2);
 		font-size: var(--text-md);
-	}
-	.muted {
-		color: var(--text-muted);
 	}
 	.lines.states {
 		padding: 0;

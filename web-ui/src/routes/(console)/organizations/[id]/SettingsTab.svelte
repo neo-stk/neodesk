@@ -170,19 +170,14 @@
 				id="org-setting-shared_address_book_enabled"
 				label={t('organizations.address_book_enabled')}
 				keyName="shared_address_book_enabled"
-				source={view.addressBook
-					? {
-							kind: 'here',
-							text: tf('organizations.book_set_here', 'Set for this organization.'),
-							href: '#address-book',
-							linkLabel: tf('organizations.book_change', 'Change on the Address book tab')
-						}
-					: {
-							kind: 'default',
-							text: tf('organizations.book_default', 'Built-in default: on until it is turned off.'),
-							href: '#address-book',
-							linkLabel: tf('organizations.book_change', 'Change on the Address book tab')
-						}}
+				source={{
+					kind: view.addressBook ? 'here' : 'default',
+					text: view.addressBook
+						? tf('organizations.book_set_here', 'Set for this organization.')
+						: tf('organizations.book_default', 'Built-in default: on until it is turned off.'),
+					href: '#address-book',
+					linkLabel: tf('organizations.book_change', 'Change on the Address book tab')
+				}}
 			>
 				{#snippet control(f)}
 					<output id={f.id} aria-describedby={f.describedby} class="state is-set"

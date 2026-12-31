@@ -65,7 +65,7 @@ export function mergeTopApps(perDevice: readonly (readonly TopApp[])[], n = 8): 
 	const totals = new Map<string, AppTotal>();
 	for (const apps of perDevice) {
 		for (const a of apps) {
-			const name = a.app_name || a.name;
+			const name = a.app_name;
 			if (!name) continue;
 			const t = totals.get(name) ?? { name, secs: 0, devices: 0 };
 			t.secs += appSeconds(a);

@@ -89,7 +89,7 @@
 	import SettingRow, { type Dependency } from '#lib/ui/settings/SettingRow.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import SettingsPage from '#lib/settings/SettingsPage.svelte';
-	import { SettingsDraft, inWords, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
+	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { SettingsFilter } from '#lib/ui/settings/filter.svelte.ts';
 	import { roleLabel } from '#lib/people/users.ts';
 	import { roleOptions } from '#lib/settings/pickers.ts';
@@ -139,14 +139,9 @@
 	const yesNo = (on: boolean) =>
 		on ? tf('permissions.allowed', 'allowed') : tf('permissions.not_allowed', 'not allowed');
 
-	function lister(type: 'conjunction' | 'disjunction'): (items: string[]) => string {
-		if (type === 'conjunction') return formatWords;
-		return (items) => formatWords(items, { type: 'or' });
-	}
-
 	const sentence = $derived(
 		current && !current.is_super_admin
-			? roleSummary(live, all, t, lister('conjunction'), lister('disjunction'))
+			? roleSummary(live, all, t, formatWords, (items) => formatWords(items, { type: 'or' }))
 			: ''
 	);
 
@@ -162,13 +157,11 @@
 					{
 						label: permLabel(p, t),
 						format: (v: unknown) =>
-							v === null || v === undefined
+							v === null
 								? r.custom
 									? yesNo(false)
 									: tf('permissions.val_default', 'default ({value})', { value: yesNo(defaultOn(p, r)) })
-								: typeof v === 'boolean'
-									? yesNo(v)
-									: inWords(v)
+								: yesNo(v as boolean)
 					}
 				])
 			)
@@ -312,7 +305,7 @@
 				'permissions.in_use_message',
 				'It can be deleted once nothing uses it. Still using it: {list}.',
 				{
-					list: lister('conjunction')(roleUsesList(uses, t, formatNumber))
+					list: formatWords(roleUsesList(uses, t, formatNumber))
 				}
 			)
 		});
@@ -483,7 +476,7 @@
 		if (broken.length)
 			out.push({
 				text: tf('permissions.breaks', 'While this is off, these do nothing: {list}.', {
-					list: lister('conjunction')(broken.map((p) => permLabel(p, t)))
+					list: formatWords(broken.map((p) => permLabel(p, t)))
 				})
 			});
 		// server.keys creates keys only for a role that can give a role (api/auth_handlers.go handleCreateAPIKey)

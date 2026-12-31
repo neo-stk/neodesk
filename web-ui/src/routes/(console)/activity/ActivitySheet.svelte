@@ -70,12 +70,12 @@
 	]);
 </script>
 
-{#snippet appName(a: TopApp)}{#if a.app_name || a.name}{a.app_name || a.name}{:else}<Empty />{/if}{/snippet}
+{#snippet appName(a: TopApp)}{#if a.app_name}{a.app_name}{:else}<Empty />{/if}{/snippet}
 {#snippet appCategory(a: TopApp)}{#if a.category}<Tag label={categoryLabel(a.category)} />{:else}<Empty
 		/>{/if}{/snippet}
 {#snippet appTime(a: TopApp)}{#if appSeconds(a) > 0}{duration(appSeconds(a))}{:else}<Empty />{/if}{/snippet}
 {#snippet appSessions(a: TopApp)}{formatNumber(a.session_count)}{/snippet}
-{#snippet started(s: Row)}<Time value={s.started_at || s.session_start} relative={false} />{/snippet}
+{#snippet started(s: Row)}<Time value={s.started_at} relative={false} />{/snippet}
 {#snippet sessionApp(s: Row)}{#if s.app_name}{s.app_name}{:else}<Empty />{/if}{#if s.category}<span
 			class="cell-sub"><Tag label={categoryLabel(s.category)} /></span
 		>{/if}{/snippet}
@@ -99,7 +99,7 @@
 					<Table
 						rows={apps}
 						columns={appColumns}
-						key={(a) => `${a.app_name || a.name}|${a.category}`}
+						key={(a) => `${a.app_name}|${a.category}`}
 						label={t('activity.top_apps')}
 					/>
 				{/if}

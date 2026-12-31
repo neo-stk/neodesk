@@ -351,11 +351,6 @@
 		return fileByMail({ uploaded_by: by }, byMail) ? mailName(by) : by;
 	}
 
-	function openDeviceFromSheet(deviceId: string) {
-		// The panel takes the sheet's place; closing it goes back to the list
-		openDevice(deviceId);
-	}
-
 	async function remove() {
 		if (!ticket) return;
 		if (await ondelete(ticket)) onclose();
@@ -365,12 +360,13 @@
 <!-- The person at the computer, who opened the ticket or wrote in it from the app -->
 {#snippet atComputer(reporter: string)}<span class="at-computer">{computerName(reporter)}</span>{/snippet}
 
+<!-- The device panel takes the sheet's place; closing it goes back to the list -->
 {#snippet deviceValue(deviceId: string, name: string)}{@const text = name
 		? `${name} (${deviceId})`
 		: deviceId}{#if !deviceId}<Empty />{:else if canOpenDevice}<Button
 			variant="link"
 			class="ticket-device{name ? '' : ' mono'}"
-			onclick={() => openDeviceFromSheet(deviceId)}>{text}</Button
+			onclick={() => openDevice(deviceId)}>{text}</Button
 		>{:else}<span class={{ mono: !name }}>{text}</span>{/if}{/snippet}
 
 <Sheet {title} wide class="ticket-sheet" bind:element={sheetEl} {status} statusTone={statusKind} {onclose}>
