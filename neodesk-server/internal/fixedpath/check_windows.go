@@ -9,6 +9,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 )
 
 const (
@@ -24,6 +26,34 @@ const (
 	trustedInstaller = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
 	ownerRights      = "S-1-3-4"
 )
+
+// reads are the rights to read a file.
+const reads = 0x1 | windows.GENERIC_READ // FILE_READ_DATA
+
+// lookReaders is nil when only the accounts of trusted may read the file path.
+func lookReaders(path string) error {
+	_, err := checkOne(path, reads, trusted())
+	return err
+}
+
+// makeFolder is private.Folder. Tests replace it.
+var makeFolder = private.Folder
+
+// mayMakeIn reports whether this account may make a folder in dir.
+func mayMakeIn(dir string) bool {
+	name, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return false
+	}
+	handle, err := windows.CreateFile(name, 0x4, // FILE_ADD_SUBDIRECTORY
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
+		windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return false
+	}
+	_ = windows.CloseHandle(handle)
+	return true
+}
 
 // trusted are the accounts that may change what the server uses.
 func trusted() []*windows.SID {
@@ -126,7 +156,10 @@ func checkRights(path string, sd *windows.SECURITY_DESCRIPTOR, rights uint32, al
 			return fmt.Errorf("%s has an access entry of the unknown kind %d", path, ace.Header.AceType)
 		}
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
-		if uint32(ace.Mask)&rights != 0 && !may(sid) && sid.String() != ownerRights {
+		if got := uint32(ace.Mask) & rights; got != 0 && !may(sid) && sid.String() != ownerRights {
+			if got&changes == 0 {
+				return fmt.Errorf("%s may be read by %s", path, accountName(sid))
+			}
 			return fmt.Errorf("%s may be changed by %s", path, accountName(sid))
 		}
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -185,7 +186,7 @@ func writeBackup(ctx context.Context, getenv func(string) string, dsn, out strin
 	if out == "" {
 		out = filepath.Join(cfg.DataDir, "scheduled-backups")
 	}
-	if err := os.MkdirAll(out, 0o700); err != nil {
+	if err := fixedpath.MkdirAll(out, 0o700); err != nil {
 		return "", fmt.Errorf("make the folder %s: %w", out, err)
 	}
 	path := filepath.Join(out, name)

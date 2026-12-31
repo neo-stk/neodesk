@@ -4,6 +4,8 @@ package fixedpath
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"log"
 	"os"
 	"os/exec"
@@ -163,6 +165,15 @@ func TestUsable(t *testing.T) {
 	if got := out.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, open+" is not used") || !strings.Contains(got, "S-1-5-11") || !strings.Contains(got, "name it in KEYS_PATH") {
 		t.Fatalf("the log says: %s", got)
 	}
+	// Without a setting that could name it, the log advises none
+	out.Reset()
+	file := filepath.Join(open, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if Usable(file, "") || !strings.Contains(out.String(), "If it is yours, let only administrators") {
+		t.Fatalf("the log says of a file without a setting: %s", out.String())
+	}
 	out.Reset()
 	WarnDefault(os.Getenv("SystemRoot"), "CONSOLE_DIR")
 	WarnDefault(filepath.Join(dir, "missing"), "CONSOLE_DIR")
@@ -194,5 +205,125 @@ func TestUsable(t *testing.T) {
 	executable = func() (string, error) { return filepath.Join(open, "neodesk-server.exe"), nil }
 	if !Usable(other, "KEYS_PATH") {
 		t.Error("the program's folder is refused")
+	}
+}
+
+// replaceDefaults makes dirs the default folders for the test.
+func replaceDefaults(t *testing.T, dirs ...string) {
+	t.Helper()
+	before := defaults
+	defaults = dirs
+	t.Cleanup(func() { defaults = before })
+}
+
+// A default folder that isn't there is made for administrators and the server
+// only, below a folder everybody may change too. One that is there keeps its
+// rights, and other folders are made as always.
+func TestMkdirAllMakesDefaultFolders(t *testing.T) {
+	const modify = 0x1301BF
+	top := filepath.Join(t.TempDir(), "drive")
+	if err := os.Mkdir(top, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	setRights(t, top, grant{windows.WinAuthenticatedUserSid, modify, both})
+	missing, there, other := filepath.Join(top, "missing"), filepath.Join(top, "there"), filepath.Join(top, "other")
+	replaceDefaults(t, missing, there)
+	if err := os.Mkdir(there, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{missing, there, other} {
+		if err := MkdirAll(filepath.Join(dir, "data", "uploads"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := check(filepath.Join(missing, "data", "uploads"), top, trusted()); err != nil {
+		t.Errorf("a new default folder: %v", err)
+	}
+	for _, dir := range []string{there, other} {
+		if err := check(dir, top, trusted()); err == nil || !strings.Contains(err.Error(), "S-1-5-11") {
+			t.Errorf("%s: got %v, want the rights of the folder above", dir, err)
+		}
+	}
+}
+
+// Where this account may make no folder, the default one isn't made and the
+// error says so; an os.MkdirAll after it doesn't make it either. The same error
+// for a folder it could make is another one.
+func TestMakeDefaultWithoutTheRight(t *testing.T) {
+	top := filepath.Join(t.TempDir(), "drive")
+	if err := os.Mkdir(top, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(top, "default")
+	replaceDefaults(t, dir)
+
+	before := makeFolder
+	makeFolder = func(string) error { return windows.ERROR_ACCESS_DENIED }
+	err := MakeDefault(dir)
+	makeFolder = before
+	if err == nil || errors.Is(err, fs.ErrPermission) {
+		t.Errorf("refused although the account has the right: %v", err)
+	}
+
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd, err := windows.SecurityDescriptorFromString("D:P(D;;DCLC;;;" + user.User.Sid.String() + ")(A;OICI;FA;;;" + user.User.Sid.String() + ")")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := windows.SetNamedSecurityInfo(top, windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { setRights(t, top) })
+	if err := MakeDefault(filepath.Join(dir, "data")); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("got %v, want %v", err, fs.ErrPermission)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "data", "uploads"), 0o755); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("os.MkdirAll: got %v, want %v", err, fs.ErrPermission)
+	}
+	if _, err := os.Lstat(dir); !os.IsNotExist(err) {
+		t.Errorf("the folder is there: %v", err)
+	}
+}
+
+// A secret others may read or change is named in the log with what to do, in
+// a default folder only.
+func TestWarnSecret(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	dir := t.TempDir()
+	folder := func(name string, grants ...grant) string {
+		path := filepath.Join(dir, name)
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		setRights(t, path, grants...)
+		if err := os.WriteFile(filepath.Join(path, "secret"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	readers := grant{windows.WinBuiltinUsersSid, windows.GENERIC_READ, both}
+	own, read, named := folder("own"), folder("read", readers), folder("named", readers)
+	open := folder("open", grant{windows.WinAuthenticatedUserSid, windows.GENERIC_ALL, both})
+	replaceDefaults(t, own, read, open)
+	for _, c := range []struct{ folder, want string }{
+		{own, ""}, {filepath.Join(own, "missing"), ""}, {named, ""},
+		{read, "may be read by"}, {open, "may be changed by"},
+	} {
+		out.Reset()
+		WarnSecret(filepath.Join(c.folder, "secret"))
+		if got := out.String(); c.want == "" && got != "" ||
+			c.want != "" && (!strings.Contains(got, c.want) || !strings.Contains(got, "delete the file and restart the server")) {
+			t.Errorf("%s: the log says %q, want %q", c.folder, got, c.want)
+		}
 	}
 }

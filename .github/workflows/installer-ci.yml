@@ -41,6 +41,10 @@ on:
       - 'neodesk-server/console/discovery/**'
       - 'neodesk-server/internal/binderr/**'
       - 'neodesk-server/internal/fixedpath/**'
+      - 'neodesk-server/internal/private/**'
+      - 'neodesk-server/console/session/secret*.go'
+      - 'neodesk-server/console/authn/admin.go'
+      - 'neodesk-server/firstpassword_windows_test.go'
       - '.dockerignore'
       - 'docker/**'
       - '.github/workflows/installer-ci.yml'
@@ -84,6 +88,10 @@ on:
       - 'neodesk-server/console/discovery/**'
       - 'neodesk-server/internal/binderr/**'
       - 'neodesk-server/internal/fixedpath/**'
+      - 'neodesk-server/internal/private/**'
+      - 'neodesk-server/console/session/secret*.go'
+      - 'neodesk-server/console/authn/admin.go'
+      - 'neodesk-server/firstpassword_windows_test.go'
       - '.dockerignore'
       - 'docker/**'
       - '.github/workflows/installer-ci.yml'
@@ -244,6 +252,13 @@ jobs:
         working-directory: neodesk-server
         shell: pwsh
         run: go test -count=1 ./internal/fixedpath/...
+      - name: Test who may open the folders and secrets the server makes
+        working-directory: neodesk-server
+        shell: pwsh
+        run: |
+          go test -count=1 ./internal/private/...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 -run 'TestANewSecretIsPrivate|TestTheFirstPasswordsFileIsPrivate|TestCredentialDirs' . ./console/session ./console/authn
       - name: The server's log
         if: always()
         shell: pwsh

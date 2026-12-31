@@ -53,6 +53,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // MaxBytes is the largest file the editor reads or writes.
@@ -564,7 +565,7 @@ func (s *Service) WriteFile(id string, content any) (*Written, error) {
 	if existed {
 		backup = s.writeBackup(path)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
+	if err := fixedpath.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return nil, nodeError(err, "mkdir", filepath.Dir(path))
 	}
 	if err := os.WriteFile(path, data, 0o600); err != nil {

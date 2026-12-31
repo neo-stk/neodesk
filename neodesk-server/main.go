@@ -40,6 +40,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/productversion"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -1461,7 +1462,7 @@ func writeBootstrapAdminCredentials(dbDir, adminUser, adminPass string) (path st
 		"Admin Username: %s\nAdmin Password: %s\n\nChange this password immediately and delete this file!\n",
 		adminUser, adminPass,
 	)
-	file, err := os.OpenFile(credsFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	file, err := private.Create(credsFile)
 	if err != nil {
 		if !os.IsExist(err) {
 			return "", false, err

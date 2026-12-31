@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // Deploy is how the binary was put in place (serverDeploy of the answer).
@@ -301,7 +303,7 @@ func (s *Service) fetchBinary(ctx context.Context, rel *Release) (string, error)
 	if filepath.Dir(dir) != root || filepath.Dir(target) != dir {
 		return "", fmt.Errorf("the download path for %s is outside %s", rel.Asset.Path, root)
 	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := fixedpath.MkdirAll(dir, 0o750); err != nil {
 		return "", fmt.Errorf("create %s: %w", dir, err)
 	}
 	part := target + ".part"
