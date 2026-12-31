@@ -681,6 +681,9 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 	verified := false
 	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
 		rec.LastCheck = now.Format(time.RFC3339)
+		// The device answered a live challenge, whatever the outcome; clear any
+		// standing "Check now" so it does not keep opening the chip every poll.
+		rec.Recheck = ""
 		if rec.Revoked {
 			return
 		}
@@ -698,7 +701,6 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 			if key, perr := parseChip(rec.ChipPub); perr == nil && verifyP256(key, message, sig) {
 				verified = true
 				rec.LastVerified = now.Format(time.RFC3339)
-				rec.Recheck = ""
 				rec.Status = attestStateVerified
 			} else {
 				// A valid nonce with a wrong signature is a failed proof.

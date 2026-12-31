@@ -416,6 +416,44 @@ func TestAttestationNoChipClearsRecheck(t *testing.T) {
 	}
 }
 
+// TestAttestationRecheckClearsOnAnyAnswer: a "Check now" on a device whose
+// chip changed (its answers do not verify until an admin accepts the new
+// chip) must still clear once the device answers the challenge — otherwise it
+// opens the chip on every poll for good.
+func TestAttestationRecheckClearsOnAnyAnswer(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip) // verified
+
+	// A different chip reports: chip_changed.
+	newChip := newSoftChip(t)
+	if s := attReport(t, srv, deviceID, id, newChip); s != attestStateChipChanged {
+		t.Fatalf("report a different chip = %q, want chip_changed", s)
+	}
+
+	// An administrator asks for a fresh proof.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/attestation/"+deviceID+"/recheck", nil)
+	req.SetPathValue("id", deviceID)
+	srv.handleRecheckAttestation(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("recheck: %d %s", rec.Code, rec.Body.String())
+	}
+	nonce, recheck := attGetChallenge(t, srv, deviceID)
+	if !recheck {
+		t.Fatal("the challenge GET should flag the recheck before the answer")
+	}
+
+	// The device answers with the new chip: it does not verify (still
+	// chip_changed), but the recheck must clear all the same.
+	if verified, status, _ := attAnswer(t, srv, deviceID, id, newChip, nonce); verified || status != attestStateChipChanged {
+		t.Fatalf("answer while chip_changed: verified=%v status=%q, want false/chip_changed", verified, status)
+	}
+	if _, recheck := attGetChallenge(t, srv, deviceID); recheck {
+		t.Fatal("recheck must clear on a finished answer, even one that does not verify")
+	}
+}
+
 // TestAttestationNoChipStaysNeutral: a device that never had a chip stays
 // neutral and has no recheck action.
 func TestAttestationNoChipStaysNeutral(t *testing.T) {
