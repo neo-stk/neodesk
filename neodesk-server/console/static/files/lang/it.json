@@ -5368,7 +5368,12 @@
     "zoom_label": "Zoom",
     "zoom_out": "Riduci",
     "zoom_reset": "Ripristina vista",
-    "waits_for_administrator": "Ancora nessuna attività: prima un amministratore deve consentire questo server sul computer. Apri lì NeoDesk Companion e scegli Consenti. Dopo ci vogliono alcuni secondi. In attesa: {names}"
+    "waits_for_administrator": "Ancora nessuna attività: prima un amministratore deve consentire questo server sul computer. Apri lì NeoDesk Companion e scegli Consenti. Dopo ci vogliono alcuni secondi. In attesa: {names}",
+    "copy_sha256": "SHA-256 (facoltativo)",
+    "copy_url_required": "Inserisci un URL HTTPS per il file.",
+    "copy_path_required": "Inserisci un percorso di destinazione assoluto.",
+    "copy_sha256_invalid": "SHA-256 deve contenere 64 caratteri esadecimali.",
+    "install_hint": "Inserisci il nome di un pacchetto o l'URL HTTPS di un programma di installazione."
   },
   "folders": {
     "all_devices": "Tutti i dispositivi",

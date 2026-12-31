@@ -16,6 +16,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
 // fleetServer is newInternalServer with organization org-a holding both
@@ -1236,5 +1238,478 @@ func TestFleetSoftwareReportIsNoScan(t *testing.T) {
 	report("Nano")
 	if one := read(); one["score"] != 50.0 || one["last_scan"] != scanned["last_scan"] || len(one["checks"].([]any)) != 2 || program(one) != "Nano" {
 		t.Errorf("after a later report: %v", one)
+	}
+}
+
+type failNthTaskFleet struct {
+	db.FleetStore
+	failOn int
+	calls  int
+}
+
+func (f *failNthTaskFleet) CreateFleetTask(t *db.FleetTask) error {
+	f.calls++
+	if f.calls == f.failOn {
+		return fmt.Errorf("disk full")
+	}
+	return f.FleetStore.CreateFleetTask(t)
+}
+
+type failNthTaskDB struct {
+	*db.SQLiteDB
+	fleet *failNthTaskFleet
+}
+
+func (d failNthTaskDB) Fleet() db.FleetStore { return d.fleet }
+
+func TestWorkflowSplitsLargeTargetsAndReportsDispatchErrors(t *testing.T) {
+	t.Run("splits 501 devices into two tasks", func(t *testing.T) {
+		srv, database := fleetServer(t)
+		for i := 0; i < 500; i++ {
+			id := fmt.Sprintf("LARGE%04d", i)
+			if err := database.UpsertPeer(&db.Peer{ID: id, Hostname: id, OS: "Linux", Status: "OFFLINE"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := database.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-b", DeviceID: id}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		wfBody := `{"name":"Big","nodes":[` +
+			`{"id":"t1","type":"trigger_manual","config":{"targets":"org:org-b"}},` +
+			`{"id":"a1","type":"action_script","config":{"script":"hostname"}}` +
+			`],"connections":[{"from":"t1","to":"a1"}]}`
+		status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/workflows", wfBody)
+		if status != http.StatusCreated {
+			t.Fatalf("create workflow: %d %s", status, body)
+		}
+		id := strconv.FormatInt(int64(decode(t, body)["id"].(float64)), 10)
+		// Dry run counts both chunks.
+		status, body = asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/"+id+"/execute", `{"dry_run":true}`)
+		if status != http.StatusOK || !strings.Contains(decode(t, body)["output"].(string), "2 tasks would start") {
+			t.Fatalf("dry run: %d %s", status, body)
+		}
+		// Real run creates two tasks and queues all 501 devices without error.
+		status, body = asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/"+id+"/execute", `{}`)
+		if status != http.StatusOK {
+			t.Fatalf("execute: %d %s", status, body)
+		}
+		out := decode(t, body)
+		tasks, _ := out["tasks"].([]any)
+		if len(tasks) != 2 {
+			t.Fatalf("tasks = %v, want 2", tasks)
+		}
+		if got := commandsNamed(t, database, "LARGE0499", fleetRunCommand); len(got) != 1 {
+			t.Fatalf("501st device commands = %d, want 1", len(got))
+		}
+	})
+
+	t.Run("a partly started workflow is no refusal and says its problems", func(t *testing.T) {
+		srv, database := fleetServer(t)
+		wfBody := `{"name":"TwoSteps","nodes":[` +
+			`{"id":"t1","type":"trigger_manual","config":{"targets":"PEERAAA1"}},` +
+			`{"id":"a1","type":"action_script","config":{"script":"echo one"}},` +
+			`{"id":"a2","type":"action_script","config":{"script":"echo two"}}` +
+			`],"connections":[{"from":"t1","to":"a1"},{"from":"t1","to":"a2"}]}`
+		status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/workflows", wfBody)
+		if status != http.StatusCreated {
+			t.Fatalf("create workflow: %d %s", status, body)
+		}
+		wfID := int64(decode(t, body)["id"].(float64))
+		srv.db = failNthTaskDB{SQLiteDB: database.(*db.SQLiteDB), fleet: &failNthTaskFleet{FleetStore: database.Fleet(), failOn: 2}}
+		status, body = asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/"+strconv.FormatInt(wfID, 10)+"/execute", `{}`)
+		if status != http.StatusOK {
+			t.Fatalf("execute on partial failure: got %d %s, want 200", status, body)
+		}
+		out := decode(t, body)
+		if problems, _ := out["problems"].([]any); len(problems) != 1 {
+			t.Fatalf("problems = %v, want 1", out["problems"])
+		}
+		tasks, _ := out["tasks"].([]any)
+		if len(tasks) != 1 {
+			t.Fatalf("started tasks = %v, want 1", tasks)
+		}
+		runs, err := database.Fleet().ListFleetWorkflowRuns(wfID, 10)
+		if err != nil || len(runs) != 1 || runs[0].Status != "problems" {
+			t.Fatalf("workflow history = %+v %v, want problems", runs, err)
+		}
+	})
+}
+
+func TestFleetRetryAfterAnEdit(t *testing.T) {
+	// A retry by itself repeats only what failed; the button sends the task
+	// as it is now, but only to a device it still names
+	for edit, byHand := range map[string]int{
+		`{"targets":"PEERBBB2","type":"restart","script":""}`: 0,
+		`{"targets":"PEERBBB2"}`:                              0,
+		`{"script":"whoami"}`:                                 1,
+	} {
+		t.Run(edit, func(t *testing.T) {
+			srv, database := fleetServer(t)
+			status, out := createTask(t, srv, map[string]any{
+				"name": "Daily", "type": "script", "targets": "PEERAAA1", "script": "hostname", "retries": 1,
+			})
+			if status != http.StatusCreated {
+				t.Fatalf("create: %d %v", status, out)
+			}
+			path := "/api/fleet/tasks/" + strconv.FormatInt(int64(out["id"].(float64)), 10)
+			command := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+			if status, text := asConsole(t, srv, http.MethodPut, path, edit); status != http.StatusOK {
+				t.Fatalf("edit: %d %s", status, text)
+			}
+			deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": command.ID, "status": "error"})
+			if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 0 {
+				t.Errorf("tried again by itself after the edit: %+v", got)
+			}
+			status, text := asConsole(t, srv, http.MethodPost, path+"/retry", "")
+			if (status == http.StatusOK) != (byHand == 1) {
+				t.Errorf("retry by hand: %d %s", status, text)
+			}
+			got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)
+			if len(got) != byHand || byHand == 1 && !strings.Contains(got[0].Args, "whoami") {
+				t.Errorf("sent after the retry by hand: %+v", got)
+			}
+		})
+	}
+	t.Run("unchanged task still retries even when another sibling target disappeared", func(t *testing.T) {
+		srv, database := fleetServer(t)
+		status, out := createTask(t, srv, map[string]any{
+			"name": "Daily", "type": "script", "targets": "PEERAAA1, PEERBBB2", "script": "hostname", "retries": 0,
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("create: %d %v", status, out)
+		}
+		path := "/api/fleet/tasks/" + strconv.FormatInt(int64(out["id"].(float64)), 10)
+		command := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+		if err := database.DeletePeer("PEERBBB2"); err != nil {
+			t.Fatal(err)
+		}
+		deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": command.ID, "status": "error"})
+		if status, text := asConsole(t, srv, http.MethodPost, path+"/retry", ""); status != http.StatusOK {
+			t.Fatalf("unchanged retry refused after sibling delete: %d %s", status, text)
+		}
+		if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 1 {
+			t.Fatalf("retry commands = %d, want 1", len(got))
+		}
+	})
+}
+
+func TestFleetNetworkThresholdStopsWorkflowBeforeDispatch(t *testing.T) {
+	for _, metric := range []string{"network", "Network"} {
+		t.Run(metric, func(t *testing.T) {
+			srv, database := fleetServer(t)
+			body := `{"name":"Network limit","nodes":[` +
+				`{"id":"start","type":"trigger_manual","config":{"targets":"PEERAAA1, PEERBBB2"}},` +
+				`{"id":"limit","type":"cond_threshold","config":{"metric":"` + metric + `","operator":">","value":"999999"}},` +
+				`{"id":"install","type":"action_install","config":{"package":"vim"}},` +
+				`{"id":"other","type":"action_script","config":{"script":"hostname"}}` +
+				`],"connections":[{"from":"start","to":"other"},{"from":"start","to":"limit"},{"from":"limit","to":"install"}]}`
+			for _, path := range []string{"/api/fleet/workflows", "/api/fleet/workflows/draft/execute"} {
+				status, text := asConsole(t, srv, http.MethodPost, path, body)
+				if status != http.StatusBadRequest || !strings.Contains(strings.ToLower(text), "network") {
+					t.Errorf("%s: %d %s", path, status, text)
+				}
+			}
+			for _, device := range []string{"PEERAAA1", "PEERBBB2"} {
+				if got := commandsNamed(t, database, device, fleetRunCommand); len(got) != 0 {
+					t.Errorf("%s received %d commands", device, len(got))
+				}
+			}
+		})
+	}
+}
+
+func TestFleetHeartbeatCompletesMoreThan64Commands(t *testing.T) {
+	srv, database := fleetServer(t)
+	var answers []map[string]any
+	var ids []int64
+	for range 65 {
+		id, err := srv.queueFleetCommand("PEERAAA1", fleetRunCommand, fleetRunArgs{}, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+		answers = append(answers, map[string]any{"id": id, "status": "ok"})
+	}
+	deviceAnswers(t, srv, "PEERAAA1", answers...)
+	if open, err := database.OpenTelemetryCommands("PEERAAA1", ids); err != nil || len(open) != 0 {
+		t.Fatalf("unfinished commands: %v, %v", open, err)
+	}
+}
+
+func TestFleetSweepReconcilesCompletedCommand(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, out := createTask(t, srv, map[string]any{
+		"name": "Once", "type": "script", "targets": "PEERAAA1", "script": "hostname", "retries": 1,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create: %d %v", status, out)
+	}
+	taskID := int64(out["id"].(float64))
+	cmd := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmd.ID, "status": "running", "result": map[string]any{}})
+	// Command completed in the database before fleetRunAnswer ran.
+	if err := database.CompleteTelemetryCommand("PEERAAA1", cmd.ID, "ok", `{"exit_code":0,"output":"done"}`); err != nil {
+		t.Fatal(err)
+	}
+	srv.sweepStaleFleetRuns()
+	runs, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs: %+v %v", runs, err)
+	}
+	if runs[0].Status != db.FleetRunSuccess || runs[0].Output != "done" {
+		t.Fatalf("run = %+v, want success with output done", runs[0])
+	}
+	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 0 {
+		t.Fatalf("completed command was retried: %+v", got)
+	}
+
+	// ExpireFleetRun must also refuse to expire a run whose command already
+	// completed concurrently after the read.
+	status2, out2 := createTask(t, srv, map[string]any{
+		"name": "Race", "type": "script", "targets": "PEERBBB2", "script": "hostname",
+	})
+	if status2 != http.StatusCreated {
+		t.Fatalf("create2: %d %v", status2, out2)
+	}
+	task2ID := int64(out2["id"].(float64))
+	cmd2 := commandsNamed(t, database, "PEERBBB2", fleetRunCommand)[0]
+	runs2, _ := database.Fleet().ListFleetRuns(task2ID, 0)
+	if err := database.CompleteTelemetryCommand("PEERBBB2", cmd2.ID, "ok", `{"exit_code":0}`); err != nil {
+		t.Fatal(err)
+	}
+	runs2[0].Status = db.FleetRunTimeout
+	if expired, err := database.Fleet().ExpireFleetRun(runs2[0], nil); err != nil || expired {
+		t.Fatalf("ExpireFleetRun expired a completed command: expired=%v err=%v", expired, err)
+	}
+}
+
+func TestFleetRetryIsAtomicAcrossServers(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, out := createTask(t, srv, map[string]any{
+		"name": "Once", "type": "script", "targets": "PEERAAA1", "script": "hostname", "retries": 0,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create: %d %v", status, out)
+	}
+	taskID := int64(out["id"].(float64))
+	cmd := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmd.ID, "status": "error"})
+
+	task, err := database.Fleet().GetFleetTask(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runsA, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(runsA) != 1 {
+		t.Fatalf("runsA: %+v %v", runsA, err)
+	}
+	// Second server read the same failed run before the first retried it.
+	runB := *runsA[0]
+	targets, _ := srv.fleetRetryTargets(task)
+
+	if err := srv.retryFleetRun("server-a", task, runsA[0], targets); err != nil {
+		t.Fatalf("first retry failed: %v", err)
+	}
+	if err := srv.retryFleetRun("server-b", task, &runB, targets); err == nil {
+		t.Fatalf("second concurrent retry succeeded")
+	}
+	got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)
+	if len(got) != 1 || got[0].ID != runsA[0].CommandID {
+		t.Fatalf("queued commands = %+v, want only server-a's command %d", got, runsA[0].CommandID)
+	}
+	after, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(after) != 1 || after[0].Status != db.FleetRunPending || after[0].CommandID != runsA[0].CommandID {
+		t.Fatalf("run after losing retry = %+v %v, want server-a's pending run", after, err)
+	}
+
+	// A start between the failure and its retry sent the task already
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": got[0].ID, "status": "error"})
+	failed, err := database.Fleet().ListFleetRuns(taskID, 0)
+	if err != nil || len(failed) != 1 || failed[0].Status != db.FleetRunFailed {
+		t.Fatalf("failed run: %+v %v", failed, err)
+	}
+	if task, err = database.Fleet().GetFleetTask(taskID); err != nil {
+		t.Fatal(err)
+	}
+	if queued, _, err := srv.runFleetTask("test", task, "", targets); err != nil || queued != 1 {
+		t.Fatalf("second start: %d %v", queued, err)
+	}
+	if err := srv.retryFleetRun("server-a", task, failed[0], targets); err == nil {
+		t.Error("the retry was sent beside the later run")
+	}
+	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 1 {
+		t.Fatalf("the device has %d commands, want the later run's", len(got))
+	}
+}
+
+func TestScheduledWorkflowRunsOnceAcrossServersAndRepeatedHour(t *testing.T) {
+	srv1, database := fleetServer(t)
+	srv2 := New(srv1.cfg, database, peer.NewMap(), nil, "1.0.0-test")
+
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(serverzone.Swap(berlin))
+
+	wf := `{"name":"Autumn check","nodes":[
+		{"id":"n1","type":"trigger_schedule","config":{"targets":"PEERAAA1","cron":"15,45 2 * * *"}},
+		{"id":"n2","type":"action_script","config":{"script":"hostname","shell":"bash"}}
+	],"connections":[{"id":"c1","from":"n1","to":"n2"}]}`
+	status, text := asConsole(t, srv1, http.MethodPost, "/api/fleet/workflows", wf)
+	if status != http.StatusCreated {
+		t.Fatalf("save workflow: %d %s", status, text)
+	}
+	id := strconv.FormatInt(int64(decode(t, text)["id"].(float64)), 10)
+
+	// Two server instances sharing one database tick in the same minute (02:15 CEST):
+	// only the first must start the workflow.
+	t0215CEST := time.Date(2026, 10, 25, 0, 15, 0, 0, time.UTC)
+	srv1.runScheduledWorkflows(t0215CEST)
+	srv2.runScheduledWorkflows(t0215CEST)
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 1 {
+		t.Fatalf("two servers in the same minute queued %d commands, want 1", got)
+	}
+
+	// 02:45 CEST runs once.
+	t0245CEST := time.Date(2026, 10, 25, 0, 45, 0, 0, time.UTC)
+	srv1.runScheduledWorkflows(t0245CEST)
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 2 {
+		t.Fatalf("after 02:45 CEST queued %d commands, want 2", got)
+	}
+
+	// Clocks fall back: 02:15 CET and 02:45 CET repeat the same local minutes
+	// and must not run a second time.
+	t0215CET := time.Date(2026, 10, 25, 1, 15, 0, 0, time.UTC)
+	t0245CET := time.Date(2026, 10, 25, 1, 45, 0, 0, time.UTC)
+	srv1.runScheduledWorkflows(t0215CET)
+	srv1.runScheduledWorkflows(t0245CET)
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 2 {
+		t.Fatalf("repeated DST hour queued %d commands total, want 2", got)
+	}
+
+	// One that runs in every hour runs in the repeated hour too.
+	status, text = asConsole(t, srv1, http.MethodPost, "/api/fleet/workflows", strings.Replace(wf, "15,45 2 * * *", "20 * * * *", 1))
+	if status != http.StatusCreated {
+		t.Fatalf("save workflow: %d %s", status, text)
+	}
+	srv1.runScheduledWorkflows(time.Date(2026, 10, 25, 0, 20, 0, 0, time.UTC))
+	srv2.runScheduledWorkflows(time.Date(2026, 10, 25, 1, 20, 0, 0, time.UTC))
+	srv1.runScheduledWorkflows(time.Date(2026, 10, 25, 1, 20, 0, 0, time.UTC))
+	if got := len(commandsNamed(t, database, "PEERAAA1", fleetRunCommand)); got != 4 {
+		t.Fatalf("the hourly workflow queued %d commands with the others, want 4", got)
+	}
+
+	_, histBody := asConsole(t, srv1, http.MethodGet, "/api/fleet/workflows/"+id+"/history", "")
+	if strings.Contains(histBody, `"device_id"`) {
+		t.Fatalf("scheduled run history leaked device_id: %s", histBody)
+	}
+}
+
+func TestFleetScheduleShowsUnresolvedTargets(t *testing.T) {
+	srv, database := fleetServer(t)
+	task := &db.FleetTask{Name: "Once", Type: "update", Targets: "GONE1, PEERAAA1",
+		ScheduleType: "once", NextRun: time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)}
+	if err := database.Fleet().CreateFleetTask(task); err != nil {
+		t.Fatal(err)
+	}
+	srv.runDueFleetTasks(time.Now())
+	runs, err := database.Fleet().ListFleetRuns(task.ID, 0)
+	if err != nil || len(runs) != 1 || runs[0].Status != db.FleetRunSkipped || !strings.Contains(runs[0].Output, "GONE1") {
+		t.Fatalf("missing reason in task output: %+v, %v", runs, err)
+	}
+	saved, err := database.Fleet().GetFleetTask(task.ID)
+	if err != nil || saved.Status != db.FleetRunFailed || saved.NextRun != "" {
+		t.Fatalf("task after permanent target failure: %+v, %v", saved, err)
+	}
+}
+
+func TestFleetBusyAndOverlappingBatchesKeepOpenRunsVisible(t *testing.T) {
+	srv, database := fleetServer(t)
+
+	// Case A: single offline device across two scheduled ticks.
+	status, out := createTask(t, srv, map[string]any{
+		"name": "Daily single", "type": "script", "script": "hostname", "targets": "PEERAAA1",
+		"schedule_type": "cron", "schedule_value": "* * * * *", "retries": 1,
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create single: %d %v", status, out)
+	}
+	singleID := int64(out["id"].(float64))
+	single, _ := database.Fleet().GetFleetTask(singleID)
+	t1, _ := time.Parse(time.RFC3339, single.NextRun)
+	srv.fleetTick(t1)
+	single, _ = database.Fleet().GetFleetTask(singleID)
+	t2, _ := time.Parse(time.RFC3339, single.NextRun)
+	srv.fleetTick(t2)
+	single, _ = database.Fleet().GetFleetTask(singleID)
+	if single.Batch != 1 || single.NextRun <= t2.UTC().Format(time.RFC3339) {
+		t.Fatalf("all-busy tick replaced batch or stalled schedule: %+v", single)
+	}
+	_, outBody := asConsole(t, srv, http.MethodGet, "/api/fleet/tasks/"+strconv.FormatInt(singleID, 10)+"/output", "")
+	if !strings.Contains(outBody, `"PEERAAA1"`) {
+		t.Fatalf("output after all-busy tick lost PEERAAA1: %s", outBody)
+	}
+	cmd1 := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmd1.ID, "status": "error"})
+	retryCmds := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)
+	if len(retryCmds) != 1 || retryCmds[0].ID == cmd1.ID {
+		t.Fatalf("expected retry after all-busy tick, got %+v", retryCmds)
+	}
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": retryCmds[0].ID, "status": "ok", "result": map[string]any{"exit_code": 0}})
+	single, _ = database.Fleet().GetFleetTask(singleID)
+	if single.Status != db.FleetRunSuccess {
+		t.Fatalf("single task status = %q, want success", single.Status)
+	}
+
+	// Case B: mixed batch where PEERAAA1 stays open from batch 1 while PEERBBB2 finishes batch 2.
+	status, out = createTask(t, srv, map[string]any{
+		"name": "Daily pair", "type": "script", "script": "hostname", "targets": "PEERAAA1, PEERBBB2",
+		"schedule_type": "cron", "schedule_value": "* * * * *",
+	})
+	if status != http.StatusCreated {
+		t.Fatalf("create pair: %d %v", status, out)
+	}
+	pairID := int64(out["id"].(float64))
+	pairPath := "/api/fleet/tasks/" + strconv.FormatInt(pairID, 10)
+	pair, _ := database.Fleet().GetFleetTask(pairID)
+	p1, _ := time.Parse(time.RFC3339, pair.NextRun)
+	srv.fleetTick(p1)
+	cmdB1 := commandsNamed(t, database, "PEERBBB2", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERBBB2", map[string]any{"id": cmdB1.ID, "status": "ok",
+		"result": map[string]any{"exit_code": 0, "finished_at": "2026-12-30T10:01:00Z"}})
+
+	pair, _ = database.Fleet().GetFleetTask(pairID)
+	p2, _ := time.Parse(time.RFC3339, pair.NextRun)
+	srv.fleetTick(p2)
+	cmdB2 := commandsNamed(t, database, "PEERBBB2", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERBBB2", map[string]any{"id": cmdB2.ID, "status": "ok",
+		"result": map[string]any{"exit_code": 0, "finished_at": "2026-12-30T11:01:00Z"}})
+
+	pair, _ = database.Fleet().GetFleetTask(pairID)
+	if pair.Status != db.FleetRunRunning {
+		t.Fatalf("pair status with open batch-1 run = %q, want running", pair.Status)
+	}
+	_, outPair := asConsole(t, srv, http.MethodGet, pairPath+"/output", "")
+	if !strings.Contains(outPair, `"PEERAAA1"`) {
+		t.Fatalf("pair output dropped open batch-1 run: %s", outPair)
+	}
+	_, openBody := asConsole(t, srv, http.MethodGet, pairPath+"?include_open=1", "")
+	if !strings.Contains(openBody, `"PEERAAA1"`) {
+		t.Fatalf("include_open=1 dropped open batch-1 run: %s", openBody)
+	}
+
+	// PEERAAA1 finishes batch 1 later than batch 2: status becomes success and
+	// last_finished_at carries the later completion time for hold grace timing.
+	cmdA1 := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmdA1.ID, "status": "ok",
+		"result": map[string]any{"exit_code": 0, "finished_at": "2026-12-30T11:30:00Z"}})
+	pair, _ = database.Fleet().GetFleetTask(pairID)
+	if pair.Status != db.FleetRunSuccess {
+		t.Fatalf("pair status after batch-1 run finished = %q, want success", pair.Status)
+	}
+	_, doneBody := asConsole(t, srv, http.MethodGet, pairPath+"?include_open=1", "")
+	if !strings.Contains(doneBody, `"last_finished_at":"2026-12-30T11:30:00Z"`) {
+		t.Fatalf("include_open=1 did not report later batch-1 finish: %s", doneBody)
 	}
 }

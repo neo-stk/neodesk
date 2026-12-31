@@ -5374,7 +5374,12 @@
     "zoom_label": "Yakınlaştırma",
     "zoom_out": "Uzaklaştır",
     "zoom_reset": "Görünümü sıfırla",
-    "waits_for_administrator": "Henüz görev yok: Önce bir yöneticinin bilgisayarda bu sunucuya izin vermesi gerekir. Orada NeoDesk Companion'ı açıp İzin ver'i seçin. Ardından birkaç saniye sürer. Bekleyenler: {names}"
+    "waits_for_administrator": "Henüz görev yok: Önce bir yöneticinin bilgisayarda bu sunucuya izin vermesi gerekir. Orada NeoDesk Companion'ı açıp İzin ver'i seçin. Ardından birkaç saniye sürer. Bekleyenler: {names}",
+    "copy_sha256": "SHA-256 (isteğe bağlı)",
+    "copy_url_required": "Dosya için bir HTTPS adresi girin.",
+    "copy_path_required": "Mutlak bir hedef yol girin.",
+    "copy_sha256_invalid": "SHA-256, 64 onaltılık karakter olmalıdır.",
+    "install_hint": "Bir paket adı veya yükleyici için bir HTTPS adresi girin."
   },
   "folders": {
     "all_devices": "Tüm Cihazlar",

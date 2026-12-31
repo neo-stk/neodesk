@@ -5368,7 +5368,12 @@
     "zoom_label": "缩放",
     "zoom_out": "缩小",
     "zoom_reset": "重置视图",
-    "waits_for_administrator": "尚不接受任务：需要先由管理员在电脑上允许此服务器。请在那里打开 NeoDesk Companion 并选择“允许”。之后还需要几秒钟。等待中：{names}"
+    "waits_for_administrator": "尚不接受任务：需要先由管理员在电脑上允许此服务器。请在那里打开 NeoDesk Companion 并选择“允许”。之后还需要几秒钟。等待中：{names}",
+    "copy_sha256": "SHA-256（可选）",
+    "copy_url_required": "输入文件的 HTTPS 地址。",
+    "copy_path_required": "输入绝对目标路径。",
+    "copy_sha256_invalid": "SHA-256 必须是 64 个十六进制字符。",
+    "install_hint": "输入包名称或安装程序的 HTTPS 地址。"
   },
   "folders": {
     "all_devices": "所有设备",

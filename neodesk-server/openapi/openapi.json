@@ -40540,7 +40540,7 @@
            "items": {
             "type": "string"
            },
-           "description": "What is wrong with the workflow; a dry run lists them here"
+           "description": "What is wrong with the workflow; a dry run lists them here, and so does a run that started some of its tasks"
           }
          },
          "required": [
@@ -40555,7 +40555,7 @@
       }
      },
      "400": {
-      "description": "The body is no JSON object, the steps can't be read, or a run that is not dry found problems (then with output and problems)",
+      "description": "The body is no JSON object, the steps can't be read, or a run that is not dry found problems and started nothing (then with output and problems)",
       "content": {
        "application/json": {
         "schema": {
@@ -93601,7 +93601,7 @@
            "items": {
             "type": "string"
            },
-           "description": "What is wrong with the workflow; a dry run lists them here"
+           "description": "What is wrong with the workflow; a dry run lists them here, and so does a run that started some of its tasks"
           }
          },
          "required": [
@@ -93616,7 +93616,7 @@
       }
      },
      "400": {
-      "description": "The body is no JSON object, the steps can't be read, or a run that is not dry found problems (then with output and problems)",
+      "description": "The body is no JSON object, the steps can't be read, or a run that is not dry found problems and started nothing (then with output and problems)",
       "content": {
        "application/json": {
         "schema": {

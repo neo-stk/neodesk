@@ -146,6 +146,9 @@ func (s *Schedule) dayMatches(t time.Time) bool {
 	}
 }
 
+// EveryHour reports whether s may run in every hour of a day.
+func (s *Schedule) EveryHour() bool { return s.hour == 1<<24-1 }
+
 // Matches reports whether the minute of t matches.
 func (s *Schedule) Matches(t time.Time) bool {
 	return has(s.month, int(t.Month())) && s.dayMatches(t) && has(s.hour, t.Hour()) && has(s.minute, t.Minute())
@@ -215,17 +218,25 @@ func (s *Schedule) nextMatch(after time.Time) time.Time {
 	limit := after.AddDate(5, 0, 0)
 	for t.Before(limit) {
 		if !has(s.month, int(t.Month())) {
-			t = time.Date(t.Year(), t.Month()+1, 1, 0, 0, 0, 0, loc)
+			next := time.Date(t.Year(), t.Month()+1, 1, 0, 0, 0, 0, loc)
+			if !next.After(t) { // a clock change skips midnight on the first of the month
+				next = t.Add(time.Minute)
+			}
+			t = next
 			continue
 		}
 		if !s.dayMatches(t) {
-			t = time.Date(t.Year(), t.Month(), t.Day()+1, 0, 0, 0, 0, loc)
+			next := time.Date(t.Year(), t.Month(), t.Day()+1, 0, 0, 0, 0, loc)
+			if !next.After(t) { // a clock change skips midnight
+				next = t.Add(time.Minute)
+			}
+			t = next
 			continue
 		}
 		if !has(s.hour, t.Hour()) {
 			next := time.Date(t.Year(), t.Month(), t.Day(), t.Hour()+1, 0, 0, 0, loc)
-			if !next.After(t) { // a clock change repeats the hour
-				next = t.Add(time.Hour).Truncate(time.Hour)
+			if !next.After(t) { // a clock change repeats or skips the hour
+				next = t.Add(time.Minute)
 			}
 			t = next
 			continue

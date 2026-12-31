@@ -5368,7 +5368,12 @@
     "zoom_label": "Zoom",
     "zoom_out": "Uitzoomen",
     "zoom_reset": "Weergave herstellen",
-    "waits_for_administrator": "Nog geen taken: eerst moet een beheerder deze server op de computer toestaan. Open daar NeoDesk Companion en kies Toestaan. Daarna duurt het nog een paar seconden. Wachtend: {names}"
+    "waits_for_administrator": "Nog geen taken: eerst moet een beheerder deze server op de computer toestaan. Open daar NeoDesk Companion en kies Toestaan. Daarna duurt het nog een paar seconden. Wachtend: {names}",
+    "copy_sha256": "SHA-256 (optioneel)",
+    "copy_url_required": "Voer een HTTPS-URL voor het bestand in.",
+    "copy_path_required": "Voer een absoluut doelpad in.",
+    "copy_sha256_invalid": "SHA-256 moet uit 64 hexadecimale tekens bestaan.",
+    "install_hint": "Voer een pakketnaam of een HTTPS-URL van een installatiebestand in."
   },
   "folders": {
     "all_devices": "Alle apparaten",

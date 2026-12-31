@@ -89,8 +89,8 @@ describe('step types', () => {
 			['operator', 'select'],
 			['value', 'text']
 		]);
-		expect(STEP_FIELDS.action_script?.map((f) => f.kind)).toEqual(['script', 'select']);
-		expect(STEP_FIELDS.action_install?.find((f) => f.key === 'method')?.options).toContain('winget');
+		expect(STEP_FIELDS.action_script?.map((f) => [f.key, f.kind])).toEqual([['script', 'script']]);
+		expect(STEP_FIELDS.action_install?.map((f) => [f.key, f.kind])).toEqual([['package', 'text']]);
 		expect(STEP_FIELDS.result_log).toBeUndefined();
 		expect(STEP_FIELDS.transform_parse).toBeUndefined();
 	});

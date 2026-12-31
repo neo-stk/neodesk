@@ -332,3 +332,34 @@ func TestOldPendingCommandsEndAsNotDelivered(t *testing.T) {
 		}
 	})
 }
+
+func TestAutomationCommandKeepsItsOwnRunAfterTaskRetarget(t *testing.T) {
+	w, gdb := commandsWorld(t)
+	if err := gdb.UpsertPeer(&db.Peer{ID: "CMDDESK2", Hostname: "CMDDESK2", OS: "Windows", Status: "ONLINE"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gdb.SaveTelemetrySnapshot(&db.TelemetrySnapshot{DeviceID: "CMDDESK2", Kind: "identity", Status: "ok",
+		Payload: `{"product_sku":"neodesk-desktop"}`, CollectedAt: httpx.StoredTime("2026-12-01T00:00:00Z")}); err != nil {
+		t.Fatal(err)
+	}
+	admin := w.agent().signIn("admin")
+
+	id, taskID := sentCommand(t, admin.post("/api/automation/commands", `{"device_id":"CMDDESK1","command_type":"shell","payload":"hostname"}`))
+	finishRun(t, gdb, taskID, db.FleetRunSuccess, "output-from-A\n")
+
+	// Retarget the underlying fleet task to CMDDESK2 and run a second batch before Automation reads.
+	if got := admin.do(http.MethodPut, "/api/panel/fleet/tasks/"+strconv.FormatInt(taskID, 10),
+		`{"name":"Edited","type":"script","targets":"CMDDESK2","script":"whoami","schedule_type":"immediate"}`,
+		"Content-Type", "application/json", "X-CSRF-Token", admin.csrf()); got.status != http.StatusOK {
+		t.Fatalf("edit fleet task: %d %s", got.status, got.body)
+	}
+	if got := admin.post("/api/panel/fleet/tasks/"+strconv.FormatInt(taskID, 10)+"/run", `{}`); got.status != http.StatusOK {
+		t.Fatalf("run second batch: %d %s", got.status, got.body)
+	}
+	finishRun(t, gdb, taskID, db.FleetRunFailed, "output-from-B\n")
+
+	got := admin.get("/api/automation/commands/" + id)
+	if got.status != http.StatusOK || !strings.Contains(got.body, `"status":"completed"`) || !strings.Contains(got.body, `"result":"output-from-A\n"`) {
+		t.Fatalf("automation command picked another device's later run: %d %s", got.status, got.body)
+	}
+}

@@ -5374,7 +5374,12 @@
     "zoom_label": "Nagyítás mértéke",
     "zoom_out": "Kicsinyítés",
     "zoom_reset": "Nézet visszaállítása",
-    "waits_for_administrator": "Még nincsenek feladatok: előbb egy rendszergazdának engedélyeznie kell ezt a kiszolgálót a számítógépen. Nyissa meg ott a NeoDesk Companion alkalmazást, és válassza az Engedélyezés lehetőséget. Ezután még néhány másodpercig tart. Várakozik: {names}"
+    "waits_for_administrator": "Még nincsenek feladatok: előbb egy rendszergazdának engedélyeznie kell ezt a kiszolgálót a számítógépen. Nyissa meg ott a NeoDesk Companion alkalmazást, és válassza az Engedélyezés lehetőséget. Ezután még néhány másodpercig tart. Várakozik: {names}",
+    "copy_sha256": "SHA-256 (opcionális)",
+    "copy_url_required": "Adjon meg egy HTTPS-címet a fájlhoz.",
+    "copy_path_required": "Adjon meg egy abszolút célútvonalat.",
+    "copy_sha256_invalid": "A SHA-256 értéknek 64 hexadecimális karakterből kell állnia.",
+    "install_hint": "Adjon meg egy csomagnevet vagy egy telepítő HTTPS-címét."
   },
   "folders": {
     "all_devices": "Minden eszköz",

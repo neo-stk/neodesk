@@ -5374,7 +5374,12 @@
     "zoom_label": "Thu phóng",
     "zoom_out": "Thu nhỏ",
     "zoom_reset": "Đặt lại chế độ xem",
-    "waits_for_administrator": "Chưa nhận tác vụ: trước hết quản trị viên phải cho phép máy chủ này trên máy tính. Mở NeoDesk Companion ở đó và chọn Cho phép. Sau đó mất vài giây. Đang chờ: {names}"
+    "waits_for_administrator": "Chưa nhận tác vụ: trước hết quản trị viên phải cho phép máy chủ này trên máy tính. Mở NeoDesk Companion ở đó và chọn Cho phép. Sau đó mất vài giây. Đang chờ: {names}",
+    "copy_sha256": "SHA-256 (tùy chọn)",
+    "copy_url_required": "Nhập URL HTTPS cho tệp.",
+    "copy_path_required": "Nhập đường dẫn đích tuyệt đối.",
+    "copy_sha256_invalid": "SHA-256 phải gồm 64 ký tự thập lục phân.",
+    "install_hint": "Nhập tên gói hoặc URL HTTPS của trình cài đặt."
   },
   "folders": {
     "all_devices": "Tất cả thiết bị",

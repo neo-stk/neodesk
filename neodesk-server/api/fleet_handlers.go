@@ -799,12 +799,36 @@ func (s *Server) handleGetFleetTask(w http.ResponseWriter, r *http.Request) {
 	if task == nil {
 		return
 	}
-	runs, err := s.db.Fleet().ListFleetRuns(task.ID, 0)
+	fleet := s.db.Fleet()
+	batch := 0
+	if raw := r.URL.Query().Get("batch"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			batch = n
+		}
+	}
+	runs, err := fleet.ListFleetRuns(task.ID, batch)
+	var lastFinished string
+	if err == nil && r.URL.Query().Get("include_open") == "1" {
+		var open []*db.FleetRun
+		open, err = fleet.ListOpenFleetRuns(task.ID)
+		for _, run := range open {
+			if run.Batch != task.Batch {
+				runs = append(runs, run)
+			}
+		}
+		if err == nil {
+			lastFinished, err = fleet.LatestFleetRunFinished(task.ID)
+		}
+	}
 	if err != nil {
 		writeInternalError(w, err, "load fleet task")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "task": s.fleetTaskMasked(r, task), "runs": s.fleetRunsOut(runs)})
+	answer := map[string]any{"success": true, "task": s.fleetTaskMasked(r, task), "runs": s.fleetRunsOut(runs)}
+	if lastFinished != "" {
+		answer["last_finished_at"] = lastFinished
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 func (s *Server) handleUpdateFleetTask(w http.ResponseWriter, r *http.Request) {
@@ -903,7 +927,17 @@ func (s *Server) handleFleetTaskOutput(w http.ResponseWriter, r *http.Request) {
 	if task == nil {
 		return
 	}
-	runs, err := s.db.Fleet().ListFleetRuns(task.ID, 0)
+	fleet := s.db.Fleet()
+	runs, err := fleet.ListFleetRuns(task.ID, 0)
+	if err == nil {
+		var open []*db.FleetRun
+		open, err = fleet.ListOpenFleetRuns(task.ID)
+		for _, run := range open {
+			if run.Batch != task.Batch {
+				runs = append(runs, run)
+			}
+		}
+	}
 	if err != nil {
 		writeInternalError(w, err, "fleet task output")
 		return
@@ -935,9 +969,14 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fleet := s.db.Fleet()
+	targets, terr := s.fleetRetryTargets(task)
+	if terr != nil {
+		terr.write(w)
+		return
+	}
 	s.fleet.mu.Lock()
 	runs, err := fleet.ListFleetRuns(task.ID, 0)
-	queued, outside := 0, 0
+	queued, outside, gone := 0, 0, 0
 	if err == nil {
 		for _, run := range runs {
 			if run.Status != db.FleetRunFailed && run.Status != db.FleetRunTimeout {
@@ -950,8 +989,11 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 				outside++
 				continue
 			}
-			if s.retryFleetRun(s.eventActor(r), task, run) == nil {
+			switch rerr := s.retryFleetRun(s.eventActor(r), task, run, targets); {
+			case rerr == nil:
 				queued++
+			case errors.Is(rerr, errFleetTargetGone):
+				gone++
 			}
 		}
 	}
@@ -962,6 +1004,10 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if queued == 0 && outside > 0 {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "The devices to try again are outside the device scope of the task's account or of yours"})
+		return
+	}
+	if queued == 0 && gone > 0 {
+		badFleetRequest(w, "The task no longer names the devices that failed. Run the task again instead")
 		return
 	}
 	if queued == 0 {

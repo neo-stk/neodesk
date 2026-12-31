@@ -6,6 +6,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,9 +143,14 @@ func (s *Server) saveClientTelemetry(deviceID string, raw json.RawMessage) {
 // saveCommandResults stores what a device answered to its commands. whose
 // says which commands the sender may answer.
 func (s *Server) saveCommandResults(deviceID string, results []clientTelemetryCommandResult, whose commandFilter) {
-	if len(results) == 0 {
-		return
+	// Older clients batch by size only. Bound each lookup without losing
+	// the remaining answers when many short jobs finish together.
+	for batch := range slices.Chunk(results, 64) {
+		s.saveCommandBatch(deviceID, batch, whose)
 	}
+}
+
+func (s *Server) saveCommandBatch(deviceID string, results []clientTelemetryCommandResult, whose commandFilter) {
 	open := s.openTelemetryCommands(deviceID, results)
 	for _, result := range results {
 		// A device completes only commands queued for it.
@@ -332,7 +338,7 @@ func (s *Server) saveDeviceSnapshot(deviceID string, snapshot clientTelemetrySna
 func (s *Server) openTelemetryCommands(deviceID string, results []clientTelemetryCommandResult) map[int64]db.OpenTelemetryCommand {
 	ids := make([]int64, 0, len(results))
 	for _, result := range results {
-		if result.ID > 0 && len(ids) < 64 {
+		if result.ID > 0 {
 			ids = append(ids, result.ID)
 		}
 	}

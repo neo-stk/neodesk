@@ -5374,7 +5374,12 @@
     "zoom_label": "Zoom",
     "zoom_out": "Perkecil",
     "zoom_reset": "Atur ulang tampilan",
-    "waits_for_administrator": "Belum bisa menerima tugas: administrator harus mengizinkan server ini di komputer lebih dulu. Buka NeoDesk Companion di sana lalu pilih Izinkan. Setelah itu perlu beberapa detik. Menunggu: {names}"
+    "waits_for_administrator": "Belum bisa menerima tugas: administrator harus mengizinkan server ini di komputer lebih dulu. Buka NeoDesk Companion di sana lalu pilih Izinkan. Setelah itu perlu beberapa detik. Menunggu: {names}",
+    "copy_sha256": "SHA-256 (opsional)",
+    "copy_url_required": "Masukkan URL HTTPS untuk berkas tersebut.",
+    "copy_path_required": "Masukkan jalur tujuan absolut.",
+    "copy_sha256_invalid": "SHA-256 harus terdiri dari 64 karakter heksadesimal.",
+    "install_hint": "Masukkan nama paket atau URL HTTPS penginstal."
   },
   "folders": {
     "all_devices": "Semua Perangkat",

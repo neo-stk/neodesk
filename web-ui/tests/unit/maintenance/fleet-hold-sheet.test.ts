@@ -69,3 +69,58 @@ test('unticking it on a changed task sends it off', async () => {
 	await vi.waitFor(() => expect(sent.some((r) => r.method === 'PUT')).toBe(true));
 	expect(sent.find((r) => r.method === 'PUT')!.body.hold_alerts).toBe(false);
 });
+
+test('copy file tasks use separate fields, serialize JSON on save, and parse existing JSON when editing', async () => {
+	render(TaskSheet, { task: null, targets: 'D1', unavailable: false, onclose: () => {}, onsaved: () => {} });
+	await fireEvent.input(screen.getByRole('textbox', { name: 'fleet.col_task_name' }), {
+		target: { value: 'Deploy agent config' }
+	});
+	await fireEvent.change(screen.getByRole('combobox', { name: 'fleet.col_task_type' }), {
+		target: { value: 'file_deploy' }
+	});
+
+	expect(screen.queryByRole('textbox', { name: 'fleet.script_content' })).toBeNull();
+	await fireEvent.input(screen.getByRole('textbox', { name: 'fleet.prop_source' }), {
+		target: { value: 'https://example.org/app.conf' }
+	});
+	await fireEvent.input(screen.getByRole('textbox', { name: 'fleet.prop_destination' }), {
+		target: { value: '/etc/app.conf' }
+	});
+	await fireEvent.input(screen.getByRole('textbox', { name: 'fleet.copy_sha256' }), {
+		target: { value: 'a'.repeat(64) }
+	});
+	await fireEvent.click(screen.getByRole('button', { name: 'fleet.create_task' }));
+
+	await vi.waitFor(() => expect(sent.some((r) => r.method === 'POST')).toBe(true));
+	const post = sent.find((r) => r.method === 'POST')!;
+	expect(JSON.parse(String(post.body.script))).toEqual({
+		url: 'https://example.org/app.conf',
+		path: '/etc/app.conf',
+		sha256: 'a'.repeat(64)
+	});
+	cleanup();
+
+	const existingCopy = {
+		...nightly,
+		id: '9',
+		name: 'Existing copy',
+		type: 'file_deploy',
+		script: JSON.stringify({ url: 'https://example.org/a.bin', path: '/opt/a.bin' })
+	} as unknown as Task;
+	render(TaskSheet, { task: existingCopy, unavailable: false, onclose: () => {}, onsaved: () => {} });
+	expect(screen.getByRole('textbox', { name: 'fleet.prop_source' })).toHaveValue('https://example.org/a.bin');
+	expect(screen.getByRole('textbox', { name: 'fleet.prop_destination' })).toHaveValue('/opt/a.bin');
+});
+
+test('install tasks show package input and restart tasks hide the script section', async () => {
+	render(TaskSheet, { task: null, targets: 'D1', unavailable: false, onclose: () => {}, onsaved: () => {} });
+	const typeSelect = screen.getByRole('combobox', { name: 'fleet.col_task_type' });
+
+	await fireEvent.change(typeSelect, { target: { value: 'install' } });
+	expect(screen.getByRole('textbox', { name: 'fleet.prop_package' })).toBeTruthy();
+	expect(screen.queryByRole('textbox', { name: 'fleet.script_content' })).toBeNull();
+
+	await fireEvent.change(typeSelect, { target: { value: 'restart' } });
+	expect(screen.queryByRole('textbox', { name: 'fleet.prop_package' })).toBeNull();
+	expect(screen.queryByRole('textbox', { name: 'fleet.script_content' })).toBeNull();
+});

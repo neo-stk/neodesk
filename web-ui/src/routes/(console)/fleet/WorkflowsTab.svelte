@@ -86,7 +86,7 @@
 	/* ── Saved workflows ── */
 
 	let saved = $state.raw<WorkflowSummary[]>([]);
-	let choice = $state(untrack(() => editor.id ?? ''));
+	let choice = $derived(editor.id ?? '');
 
 	async function loadList(): Promise<void> {
 		if (!ready || unavailable) return;
@@ -99,7 +99,7 @@
 	}
 
 	$effect(() => {
-		void [ready, unavailable];
+		void [ready, unavailable, editor.savedListVersion];
 		untrack(() => void loadList());
 	});
 
@@ -107,6 +107,16 @@
 		{ value: '', label: t('fleet.select_workflow') },
 		...saved.map((w) => ({ value: w.id, label: w.name || w.id }))
 	]);
+
+	async function changeWorkflow(action: () => Promise<void>) {
+		if (editor.working) return;
+		editor.working = true;
+		try {
+			await action();
+		} finally {
+			editor.working = false;
+		}
+	}
 
 	async function open() {
 		const id = choice;
@@ -123,6 +133,7 @@
 	/* ── Toolbar ── */
 
 	function newWorkflow() {
+		if (editor.working) return;
 		editor.reset(stepName('trigger_manual'));
 		choice = '';
 		editor.say(t('fleet.workflow_new_status'));
@@ -151,8 +162,7 @@
 			});
 			if (id) editor.id = id;
 			editor.say(t('fleet.workflow_saved', { name: editor.name }), 'ok');
-			await loadList();
-			if (editor.id) choice = editor.id;
+			editor.savedListVersion++;
 		} catch (err) {
 			// A step this account may not take (Send message needs device.respond)
 			if (err instanceof ApiError && err.code === 'step_permission')
@@ -193,12 +203,14 @@
 		editor.say(dryRun ? t('fleet.dry_running') : t('fleet.running'));
 		try {
 			const doc = $state.snapshot(editor.doc);
-			const output = await executeWorkflow(editor.id || 'draft', {
+			const { output, problems } = await executeWorkflow(editor.id || 'draft', {
 				dry_run: dryRun,
 				nodes: doc.nodes,
 				connections: doc.connections
 			});
-			editor.say(dryRun ? t('fleet.dry_run_done') : t('fleet.run_started'), 'ok');
+			if (!dryRun && problems.length)
+				editor.say(t('fleet.run_failed', { error: problems.join('; ') }), 'error');
+			else editor.say(dryRun ? t('fleet.dry_run_done') : t('fleet.run_started'), 'ok');
 			if (output) result = { dryRun, text: output };
 		} catch (err) {
 			editor.say(t('fleet.run_failed', { error: message(err) }), 'error');
@@ -344,11 +356,11 @@
 		label={t('fleet.workflow_label')}
 		{options}
 		bind:value={choice}
-		disabled={unavailable}
+		disabled={unavailable || editor.working}
 		{describedby}
-		onchange={() => void open()}
+		onchange={() => void changeWorkflow(open)}
 	/>
-	<Button icon={ICONS.add} onclick={newWorkflow}>{t('fleet.new_workflow')}</Button>
+	<Button disabled={editor.working} icon={ICONS.add} onclick={newWorkflow}>{t('fleet.new_workflow')}</Button>
 	{#snippet end()}
 		<Button icon={ICONS.download} onclick={exportFile}>{t('fleet.export')}</Button>
 		<Button
@@ -365,9 +377,9 @@
 		>
 		<Button
 			variant="primary"
-			disabled={unavailable || !canEdit}
+			disabled={unavailable || editor.working || !canEdit}
 			aria-describedby={describedby}
-			onclick={() => void save()}>{t('fleet.save')}</Button
+			onclick={() => void changeWorkflow(save)}>{t('fleet.save')}</Button
 		>
 	{/snippet}
 </Toolbar>

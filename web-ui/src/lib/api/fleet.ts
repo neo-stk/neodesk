@@ -283,20 +283,23 @@ export async function saveWorkflow(id: string | null, body: WorkflowInput): Prom
 	return out.id === null || out.id === undefined ? '' : String(out.id);
 }
 
-/** Run (or try with dry_run) a workflow; resolves the output it reported, if any */
+/**
+ * Run (or try with dry_run) a workflow: the output it reported, if any, and
+ * what went wrong with a step while the others started.
+ */
 export async function executeWorkflow(
 	id: string,
 	body: { dry_run: boolean; nodes: unknown[]; connections: unknown[] }
-): Promise<string> {
+): Promise<{ output: string; problems: string[] }> {
 	const out = await api(
-		v.looseObject({ output: Str, log: Str }),
+		v.looseObject({ output: Str, log: Str, problems: v.optional(v.nullable(v.array(v.string())), null) }),
 		`/api/panel/fleet/workflows/${enc(id)}/execute`,
 		{
 			method: 'POST',
 			body
 		}
 	);
-	return out.output || out.log;
+	return { output: out.output || out.log, problems: out.problems ?? [] };
 }
 
 /* ── Compliance ── */

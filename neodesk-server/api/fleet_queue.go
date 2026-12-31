@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -65,9 +66,6 @@ type fleetState struct {
 	// synced is when a heartbeat last checked a device's resources
 	syncMu sync.Mutex
 	synced map[string]time.Time
-	// fired are the workflow schedule triggers already started, by
-	// workflow and step, with the minute they started in
-	fired map[string]string
 	// complianceAt is when the scheduler last looked for devices to scan
 	complianceAt time.Time
 	// lease reports whether this instance runs the scheduler for the
@@ -90,7 +88,6 @@ type fleetState struct {
 
 func (f *fleetState) init() {
 	f.synced = map[string]time.Time{}
-	f.fired = map[string]string{}
 	f.stop = make(chan struct{})
 }
 
@@ -156,23 +153,28 @@ func fleetTimeout(seconds int) int {
 func (s *Server) queueFleetRun(actor string, task *db.FleetTask, run *db.FleetRun) error {
 	timeout := fleetTimeout(task.Timeout)
 	args, wait := fleetCommandArgs(task, run, timeout)
-	id, err := s.queueFleetCommand(run.DeviceID, fleetRunCommand, args, wait)
+	raw, err := json.Marshal(args)
+	var body string
+	if err == nil {
+		body, err = telemetryJSON(raw, 48*1024)
+		if err != nil {
+			err = fmt.Errorf("fleet: the command is too large")
+		}
+	}
 	run.ExitCode, run.StartedAt, run.FinishedAt = nil, httpx.Time{}, httpx.Time{}
 	run.TaskType, run.ScriptSHA256 = task.Type, scriptSHA256(task.Script)
 	if err != nil {
-		run.Status, run.Output = db.FleetRunFailed, "The server could not queue the task: "+err.Error()
-		run.FinishedAt = httpx.TimeOf(time.Now())
-	} else {
-		run.Status, run.CommandID, run.Output = db.FleetRunPending, id, ""
-	}
-	if err != nil {
-		if uerr := s.db.Fleet().FailFleetRun(run, fleetFinishedEvent(task, run)); uerr != nil {
-			log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, uerr)
+		if run.Attempt == 1 {
+			run.Status, run.Output = db.FleetRunFailed, "The server could not queue the task: "+err.Error()
+			run.FinishedAt = httpx.TimeOf(time.Now())
+			if uerr := s.db.Fleet().FailFleetRun(run, fleetFinishedEvent(task, run)); uerr != nil {
+				log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, uerr)
+			}
 		}
 		return err
 	}
-	err = s.db.Fleet().UpdateFleetRun(run)
-	return err
+	run.Status, run.Output = db.FleetRunPending, ""
+	return s.db.Fleet().QueueFleetAttempt(run, fleetRunCommand, body, time.Now().Add(wait))
 }
 
 // fleetQueueFailed says on the bus that a run whose command could not be
@@ -181,6 +183,20 @@ func (s *Server) fleetQueueFailed(task *db.FleetTask, run *db.FleetRun) {
 	if run.Status == db.FleetRunFailed {
 		s.publishFleetFinished(task, run)
 	}
+}
+
+// expireFleetRun ends a stale run as timed out only while its command still
+// has no open lease or stored final answer.
+func (s *Server) expireFleetRun(task *db.FleetTask, run *db.FleetRun) bool {
+	ended, err := s.db.Fleet().ExpireFleetRun(run, fleetFinishedEvent(task, run))
+	if err != nil {
+		log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, err)
+		return false
+	}
+	if ended {
+		s.publishFleetFinished(task, run)
+	}
+	return ended
 }
 
 // finishFleetRun ends an open run with what run holds now (status, exit
@@ -263,11 +279,23 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 	if targets == nil {
 		var terr *fleetTargetError
 		if targets, terr = s.resolveFleetTargets(nil, task.Targets, fleetTargetOptions{org: task.OrgID}); terr != nil {
-			// Nothing runs; a schedule still moves on to its next time, unless
-			// the devices can't be read now: then the task stays due
+			// Keep transient read failures due. Record a permanent failure
+			// in Output before advancing a schedule, including one-time jobs.
 			if terr.status != http.StatusInternalServerError {
-				task.NextRun = nextRun
-				_ = fleet.UpdateFleetTask(task)
+				s.fleet.mu.Lock()
+				task.Batch++
+				run := &db.FleetRun{TaskID: task.ID, Batch: task.Batch, Status: db.FleetRunSkipped,
+					Output: terr.message, FinishedAt: httpx.TimeOf(time.Now())}
+				started := fleetStartedEvent(actor, task, 0, 1)
+				err := fleet.StartFleetRuns(task.ID, task.Batch, nextRun, []*db.FleetRun{run}, started)
+				if err != nil {
+					task.Batch--
+					s.fleet.mu.Unlock()
+					return 0, nil, err
+				}
+				s.publishFleet(started)
+				_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+				s.fleet.mu.Unlock()
 			}
 			return 0, nil, fmt.Errorf("%s", terr.message)
 		}
@@ -302,10 +330,19 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 		run := &db.FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, Attempt: 1}
 		planned, rows = append(planned, run), append(rows, run)
 	}
+	if len(rows) == 0 && len(open) > 0 {
+		task.Batch--
+		if err := fleet.AdvanceFleetTaskNextRun(task.ID, task.Batch, nextRun); err != nil {
+			return 0, skipped, err
+		}
+		task.NextRun = nextRun
+		return 0, skipped, nil
+	}
 	// the start is stored with the runs, before any device can see a
 	// command of them, so no end comes before it
 	started := fleetStartedEvent(actor, task, len(planned), len(skipped))
 	if err := fleet.StartFleetRuns(task.ID, batch, nextRun, rows, started); err != nil {
+		task.Batch--
 		return queued, skipped, err
 	}
 	s.publishFleet(started)
@@ -375,30 +412,57 @@ func fleetFinishedEvent(task *db.FleetTask, run *db.FleetRun) *db.FleetEvent {
 	return &db.FleetEvent{Type: string(eventsModule.EventFleetRunFinished), Data: data}
 }
 
+// fleetRetryTargets resolves the task's current targets for retries,
+// including dynamic group membership, without letting an unrelated
+// deleted or restricted sibling target block retries on valid devices.
+func (s *Server) fleetRetryTargets(task *db.FleetTask) (*fleetTargets, *fleetTargetError) {
+	return s.resolveFleetTargets(nil, task.Targets, fleetTargetOptions{org: task.OrgID, ignoreUnavailable: true})
+}
+
+// errFleetTargetGone says that a task no longer names the device of a run.
+var errFleetTargetGone = errors.New("the task no longer names the device")
+
+// fleetActionChanged reports whether the task does something else now than
+// what the run sent.
+func fleetActionChanged(task *db.FleetTask, run *db.FleetRun) bool {
+	return run.TaskType != "" && (run.TaskType != task.Type || run.ScriptSHA256 != scriptSHA256(task.Script))
+}
+
 // autoRetryFleetRun queues a failed run again when its task has retries
 // left. It keeps to the device scope of the task's account, as a run does:
-// a device that left the scope meanwhile keeps its failed run.
-func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun) {
+// a device that left the scope meanwhile keeps its failed run. So does one
+// whose task was given another action: a retry repeats what failed, and
+// nobody asked for the new action on this device yet.
+func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) {
 	allowed, reason, err := s.fleetOutsideScope(fleetAccount(task.CreatedBy, task.UpdatedBy))
 	switch {
 	case err != nil:
 		log.Printf("[fleet] run %d of %s is not tried again: %v", run.ID, run.DeviceID, err)
 	case allowed != nil && !allowed(run.DeviceID):
 		log.Printf("[fleet] run %d of %s is not tried again: %s", run.ID, run.DeviceID, reason)
+	case fleetActionChanged(task, run):
+		log.Printf("[fleet] run %d of %s is not tried again: the task was changed", run.ID, run.DeviceID)
 	default:
-		_ = s.retryFleetRun("fleet-retry", task, run)
+		if err := s.retryFleetRun("fleet-retry", task, run, targets); err != nil && !errors.Is(err, db.ErrFleetRunExists) {
+			log.Printf("[fleet] run %d of %s is not tried again: %v", run.ID, run.DeviceID, err)
+		}
 	}
 }
 
 // retryFleetRun queues a failed run again as its next attempt. The caller
-// checks the device scope.
-func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRun) error {
-	run.Attempt++
-	err := s.queueFleetRun(actor, task, run)
-	if err != nil {
-		s.fleetQueueFailed(task, run)
+// checks the device scope and passes the task's current targets.
+func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRun, targets *fleetTargets) error {
+	if !slices.Contains(targets.Devices, run.DeviceID) {
+		return errFleetTargetGone
 	}
-	return err
+	next := *run
+	next.Attempt++
+	err := s.queueFleetRun(actor, task, &next)
+	if err != nil {
+		return err
+	}
+	*run = next
+	return nil
 }
 
 // fleetRunStatus is a run's state from the device's final answer.
@@ -451,13 +515,14 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 		}
 	}()
 	s.fleet.mu.Lock()
-	defer s.fleet.mu.Unlock()
 	run, err := fleet.GetFleetRunByCommand(deviceID, commandID)
 	if err != nil || run == nil || !run.Open() {
+		s.fleet.mu.Unlock()
 		return telemetryCommandTTL
 	}
 	task, err := fleet.GetFleetTask(run.TaskID)
 	if err != nil {
+		s.fleet.mu.Unlock()
 		return telemetryCommandTTL
 	}
 	var result fleetRunResult
@@ -469,10 +534,12 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 			run.Output = result.Output
 		}
 		if ok, err := fleet.ProgressFleetRun(run); err != nil || !ok {
+			s.fleet.mu.Unlock()
 			return telemetryCommandTTL // the run ended meanwhile
 		}
 		answered = run
 		_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+		s.fleet.mu.Unlock()
 		return time.Duration(fleetTimeout(task.Timeout))*time.Second + fleetRunSlack
 	}
 	run.Status = fleetRunStatus(status, result.ExitCode)
@@ -489,13 +556,24 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 	}
 	run.FinishedAt = httpx.StoredTime(rfc3339OrNow(result.FinishedAt))
 	if !s.finishFleetRun(task, run) {
+		s.fleet.mu.Unlock()
 		return 0
 	}
 	answered = run
-	if (run.Status == db.FleetRunFailed || run.Status == db.FleetRunTimeout) && run.Attempt <= task.Retries && run.Batch == task.Batch {
-		s.autoRetryFleetRun(task, run)
-	}
+	shouldRetry := (run.Status == db.FleetRunFailed || run.Status == db.FleetRunTimeout) && run.Attempt <= task.Retries
 	_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+	s.fleet.mu.Unlock()
+	if shouldRetry {
+		targets, terr := s.fleetRetryTargets(task)
+		if terr != nil {
+			log.Printf("[fleet] run %d of %s is not tried again: %s", run.ID, run.DeviceID, terr.message)
+			return 0
+		}
+		s.fleet.mu.Lock()
+		s.autoRetryFleetRun(task, run, targets)
+		_, _ = fleet.RefreshFleetTaskStatus(task.ID)
+		s.fleet.mu.Unlock()
+	}
 	return 0
 }
 
@@ -508,8 +586,29 @@ func (s *Server) sweepStaleFleetRuns() {
 	if err != nil || len(stale) == 0 {
 		return
 	}
+	expired := stale[:0]
+	for _, run := range stale {
+		status, result, err := fleet.FleetResult(run.DeviceID, run.CommandID)
+		if err != nil {
+			log.Printf("[fleet] read result %d: %v", run.CommandID, err)
+			continue
+		}
+		if status != "" {
+			s.fleetRunAnswer(run.DeviceID, run.CommandID, status, json.RawMessage(result))
+			continue
+		}
+		expired = append(expired, run)
+	}
+	stale = expired
+	if len(stale) == 0 {
+		return
+	}
+	type pendingRetry struct {
+		task *db.FleetTask
+		run  *db.FleetRun
+	}
+	var retries []pendingRetry
 	s.fleet.mu.Lock()
-	defer s.fleet.mu.Unlock()
 	tasks := map[int64]*db.FleetTask{}
 	for _, run := range stale {
 		task, ok := tasks[run.TaskID]
@@ -523,16 +622,38 @@ func (s *Server) sweepStaleFleetRuns() {
 		if wasPending && run.Output == "" {
 			run.Output = "The device did not pick the task up in time."
 		}
-		if !s.finishFleetRun(task, run) {
-			continue // an answer came first
+		if !s.expireFleetRun(task, run) {
+			continue // an answer came first or the lease was renewed
 		}
 		s.wazuhRunAnswered(run.DeviceID, run, "", nil)
-		if task != nil && run.Attempt <= task.Retries && run.Batch == task.Batch && !wasPending {
-			s.autoRetryFleetRun(task, run)
+		if task != nil && run.Attempt <= task.Retries && !wasPending {
+			retries = append(retries, pendingRetry{task: task, run: run})
 		}
 	}
 	for id := range tasks {
 		_, _ = fleet.RefreshFleetTaskStatus(id)
+	}
+	s.fleet.mu.Unlock()
+	if len(retries) == 0 {
+		return
+	}
+	targetCache := map[int64]*fleetTargets{}
+	for _, item := range retries {
+		targets, ok := targetCache[item.task.ID]
+		if !ok {
+			var terr *fleetTargetError
+			if targets, terr = s.fleetRetryTargets(item.task); terr != nil {
+				log.Printf("[fleet] the runs of task %d are not tried again: %s", item.task.ID, terr.message)
+			}
+			targetCache[item.task.ID] = targets
+		}
+		if targets == nil {
+			continue
+		}
+		s.fleet.mu.Lock()
+		s.autoRetryFleetRun(item.task, item.run, targets)
+		_, _ = fleet.RefreshFleetTaskStatus(item.task.ID)
+		s.fleet.mu.Unlock()
 	}
 }
 

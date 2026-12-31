@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -271,6 +272,13 @@ type FleetStore interface {
 	// all or none. ErrFleetTaskStarted when another start came first, in
 	// any process.
 	StartFleetRuns(taskID int64, batch int, nextRun string, runs []*FleetRun, started *FleetEvent) error
+	// AdvanceFleetTaskNextRun updates next_run without advancing batch when
+	// every target still has an open run from an earlier batch.
+	AdvanceFleetTaskNextRun(taskID int64, batch int, nextRun string) error
+	// QueueFleetAttempt atomically claims the run's next attempt, inserts
+	// its telemetry command and links the command ID on the run. Returns
+	// ErrFleetRunExists when another server already claimed it.
+	QueueFleetAttempt(r *FleetRun, command, args string, expires time.Time) error
 	UpdateFleetRun(r *FleetRun) error
 	// FailFleetRun is UpdateFleetRun for an attempt that ends before its
 	// device hears of it, with the event of its end.
@@ -282,16 +290,25 @@ type FleetStore interface {
 	// FinishFleetRun ends an open run (FinishFleetRun of fleetStore) and
 	// stores the event of its end with it.
 	FinishFleetRun(r *FleetRun, ended *FleetEvent) (bool, error)
+	// ExpireFleetRun ends an open run as timed out only while its command
+	// has neither an open lease nor a stored final answer.
+	ExpireFleetRun(r *FleetRun, ended *FleetEvent) (bool, error)
 	// DeleteFleetEvents deletes the events stored before a time that
 	// nobody took (a server without a console), and answers how many.
 	DeleteFleetEvents(before time.Time) (int64, error)
 	GetFleetRunByCommand(deviceID string, commandID int64) (*FleetRun, error)
+	// FleetResult returns the stored final status and JSON result of a
+	// completed telemetry command, or empty strings when it has none yet.
+	FleetResult(device string, id int64) (status, result string, err error)
 	// ListFleetRuns are the device runs of one run of the task (batch 0:
 	// the last one), in device order.
 	ListFleetRuns(taskID int64, batch int) ([]*FleetRun, error)
 	// ListOpenFleetRuns are the task's device runs that wait for their
 	// device, of any of its runs.
 	ListOpenFleetRuns(taskID int64) ([]*FleetRun, error)
+	// LatestFleetRunFinished is the newest completion timestamp of any
+	// closed run of the task across batches, or "" when none finished.
+	LatestFleetRunFinished(taskID int64) (string, error)
 	// ListStaleFleetRuns are the open runs whose command the device can no
 	// longer answer: expired, closed without a result, or gone.
 	ListStaleFleetRuns() ([]*FleetRun, error)
@@ -415,6 +432,7 @@ func fleetSchema(serial, bigint string) []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_task_runs_task ON fleet_task_runs(task_id, batch)`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_task_runs_command ON fleet_task_runs(device_id, command_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_fleet_open_runs ON fleet_task_runs(id) WHERE status IN ('pending', 'running')`,
 		`CREATE TABLE IF NOT EXISTS fleet_workflows (
 			id ` + serial + `,
 			org_id TEXT NOT NULL DEFAULT '',
@@ -904,7 +922,8 @@ func (f *fleetStore) ListFleetTasks(filter FleetTaskFilter) ([]*FleetTask, error
 		return out, err
 	}
 	err = f.b.each(`SELECT r.task_id, r.status, COUNT(*) FROM fleet_task_runs r
-		JOIN fleet_tasks t ON t.id = r.task_id AND r.batch = t.batch
+		JOIN fleet_tasks t ON t.id = r.task_id
+		WHERE r.batch = t.batch OR r.status IN ('pending', 'running')
 		GROUP BY r.task_id, r.status`, nil, func(scan func(dest ...any) error) error {
 		var id, n int64
 		var status string
@@ -979,8 +998,8 @@ func FleetTaskStatus(counts map[string]int) string {
 
 func (f *fleetStore) RefreshFleetTaskStatus(id int64) (string, error) {
 	counts := map[string]int{}
-	err := f.b.each(`SELECT r.status, COUNT(*) FROM fleet_task_runs r JOIN fleet_tasks t ON t.id = r.task_id AND r.batch = t.batch
-		WHERE r.task_id = ? GROUP BY r.status`, []any{id}, func(scan func(dest ...any) error) error {
+	err := f.b.each(`SELECT r.status, COUNT(*) FROM fleet_task_runs r JOIN fleet_tasks t ON t.id = r.task_id
+		WHERE r.task_id = ? AND (r.batch = t.batch OR r.status IN ('pending', 'running')) GROUP BY r.status`, []any{id}, func(scan func(dest ...any) error) error {
 		var status string
 		var n int64
 		if err := scan(&status, &n); err != nil {
@@ -1064,6 +1083,17 @@ func (f *fleetStore) DeleteFleetEvents(before time.Time) (int64, error) {
 	return f.b.exec(`DELETE FROM fleet_run_events WHERE created_at < ?`, before.UTC().Format(time.RFC3339Nano))
 }
 
+func (f *fleetStore) AdvanceFleetTaskNextRun(taskID int64, batch int, nextRun string) error {
+	n, err := f.b.exec(`UPDATE fleet_tasks SET next_run = ? WHERE id = ? AND batch = ?`, nextRun, taskID, int64(batch))
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrFleetTaskStarted
+	}
+	return nil
+}
+
 func (f *fleetStore) StartFleetRuns(taskID int64, batch int, nextRun string, runs []*FleetRun, started *FleetEvent) error {
 	return f.b.tx(func(b fleetBackend) error {
 		now := f.stamp()
@@ -1104,6 +1134,41 @@ func (f *fleetStore) createRun(b fleetBackend, r *FleetRun) error {
 		rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), now, now, r.TaskType, r.ScriptSHA256)
 	r.ID = id
 	return err
+}
+
+func (f *fleetStore) QueueFleetAttempt(r *FleetRun, command, args string, expires time.Time) error {
+	return f.b.tx(func(b fleetBackend) error {
+		// A retry gives way to a later run of the task on the device: a
+		// start between the failure and its retry has sent it already
+		want, condition := r.Attempt-1, `status IN ('failed', 'timeout') AND NOT EXISTS (
+			SELECT 1 FROM fleet_task_runs later WHERE later.task_id = fleet_task_runs.task_id
+			AND later.device_id = fleet_task_runs.device_id AND later.batch > fleet_task_runs.batch AND later.status <> 'skipped')`
+		if r.Attempt == 1 {
+			want, condition = 1, "status = 'pending' AND command_id = 0"
+		}
+		n, err := b.exec(`UPDATE fleet_task_runs SET status = 'pending', attempt = ?
+			WHERE id = ? AND attempt = ? AND `+condition, int64(r.Attempt), r.ID, int64(want))
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrFleetRunExists
+		}
+		query := `INSERT INTO device_telemetry_commands (device_id, command, args, status, expires_at)
+			VALUES (?, ?, ?::jsonb, 'pending', ?) RETURNING id`
+		var until any = expires.UTC()
+		if _, ok := b.(sqliteFleetTx); ok {
+			query = `INSERT INTO device_telemetry_commands (device_id, command, args, status, expires_at)
+				VALUES (?, ?, ?, 'pending', ?) RETURNING id`
+			until = expires.UTC().Format("2006-01-02 15:04:05")
+		}
+		id, err := b.insert(query, r.DeviceID, command, args, until)
+		if err != nil {
+			return err
+		}
+		r.CommandID = id
+		return f.updateRun(b, r)
+	})
 }
 
 func (f *fleetStore) UpdateFleetRun(r *FleetRun) error { return f.updateRun(f.b, r) }
@@ -1161,10 +1226,43 @@ func (f *fleetStore) FinishFleetRun(r *FleetRun, ended *FleetEvent) (done bool, 
 
 func (f *fleetStore) finishRun(b fleetBackend, r *FleetRun) (bool, error) {
 	n, err := b.exec(`UPDATE fleet_task_runs SET status = ?, exit_code = ?, output = ?, started_at = ?, finished_at = ?, updated_at = ?
-		WHERE id = ? AND attempt = ? AND status IN (?, ?)`,
+		WHERE id = ? AND command_id = ? AND attempt = ? AND status IN (?, ?)`,
 		r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
-		r.ID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
+		r.ID, r.CommandID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
 	return n > 0, err
+}
+
+func (f *fleetStore) ExpireFleetRun(r *FleetRun, ended *FleetEvent) (done bool, err error) {
+	r.UpdatedAt = httpx.StoredTime(f.stamp())
+	r.Output = cutOutput(r.Output)
+	err = f.b.tx(func(b fleetBackend) error {
+		n, err := b.exec(`UPDATE fleet_task_runs SET status = ?, exit_code = ?, output = ?, started_at = ?, finished_at = ?, updated_at = ?
+			WHERE id = ? AND command_id = ? AND attempt = ? AND status IN (?, ?)
+			AND NOT EXISTS (
+				SELECT 1 FROM device_telemetry_commands c
+				WHERE c.id = fleet_task_runs.command_id AND c.device_id = fleet_task_runs.device_id
+				AND (`+f.b.openCommand()+` OR c.status NOT IN ('pending', 'running', 'cancelled'))
+			)`,
+			r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
+			r.ID, r.CommandID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
+		if err != nil || n == 0 {
+			return err
+		}
+		done = true
+		return f.addEvent(b, ended)
+	})
+	return done && err == nil, err
+}
+
+func (f *fleetStore) FleetResult(device string, id int64) (status, result string, err error) {
+	if id <= 0 {
+		return "", "", nil
+	}
+	err = f.b.each(`SELECT status, COALESCE(CAST(result AS TEXT), '{}')
+		FROM device_telemetry_commands WHERE device_id = ? AND id = ?
+		AND status NOT IN ('pending', 'running', 'cancelled')`, []any{device, id},
+		func(scan func(dest ...any) error) error { return scan(&status, &result) })
+	return status, result, err
 }
 
 func (f *fleetStore) GetFleetRunByCommand(deviceID string, commandID int64) (*FleetRun, error) {
@@ -1210,12 +1308,21 @@ func (f *fleetStore) ListOpenFleetRuns(taskID int64) ([]*FleetRun, error) {
 	return out, err
 }
 
+func (f *fleetStore) LatestFleetRunFinished(taskID int64) (string, error) {
+	var last string
+	err := f.b.each(`SELECT COALESCE(MAX(CASE WHEN finished_at <> '' THEN finished_at ELSE updated_at END), '')
+		FROM fleet_task_runs WHERE task_id = ? AND status NOT IN ('pending', 'running')`,
+		[]any{taskID}, func(scan func(dest ...any) error) error { return scan(&last) })
+	return last, err
+}
+
 func (f *fleetStore) ListStaleFleetRuns() ([]*FleetRun, error) {
 	out := []*FleetRun{}
+	cutoff := f.now().UTC().Add(-10 * time.Minute).Format(time.RFC3339)
 	err := f.b.each(`SELECT `+prefixed("r.", fleetRunColumns)+` FROM fleet_task_runs r
-		WHERE r.status IN ('pending', 'running') AND NOT EXISTS (
+		WHERE r.status IN ('pending', 'running') AND (r.command_id <> 0 OR r.created_at < ?) AND NOT EXISTS (
 			SELECT 1 FROM device_telemetry_commands c WHERE c.id = r.command_id AND c.device_id = r.device_id AND `+f.b.openCommand()+`)
-		ORDER BY r.id`, nil, func(scan func(dest ...any) error) error {
+		ORDER BY r.id`, []any{cutoff}, func(scan func(dest ...any) error) error {
 		r, err := scanFleetRun(scan)
 		if err == nil {
 			out = append(out, r)
@@ -1477,4 +1584,81 @@ func (f *fleetStore) SaveFleetComplianceResult(c *FleetCompliance) error {
 		err = fmt.Errorf("fleet: compliance answer for command %d of %s: %w", c.CommandID, c.DeviceID, ErrFleetNotFound)
 	}
 	return err
+}
+
+// SplitFleetTargets splits a target text: at commas, semicolons and line
+// breaks when it has any (so a group name may have spaces), else at
+// spaces.
+func SplitFleetTargets(text string) []string {
+	sep := func(r rune) bool { return r == ',' || r == ';' || r == '\n' || r == '\r' }
+	if !strings.ContainsAny(text, ",;\n\r") {
+		sep = func(r rune) bool { return r == ' ' || r == '\t' }
+	}
+	var out []string
+	for _, part := range strings.FieldsFunc(text, sep) {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// Device groups may have spaces. A whole group name takes precedence over
+// the space-separated list, as in resolveFleetTargets.
+const fleetRenameQuery = `SELECT 'task', id, targets FROM fleet_tasks WHERE targets LIKE ?
+	UNION ALL SELECT 'resource', id, scope_value FROM fleet_resources WHERE scope = 'device' AND scope_value LIKE ?
+	UNION ALL SELECT 'group', id, name FROM device_groups`
+
+func fleetRenameTargets(rows interface {
+	Next() bool
+	Scan(...any) error
+	Err() error
+}, oldID, newID string) ([]peerIDStatement, error) {
+	type target struct {
+		kind, text string
+		id         int64
+	}
+	var targets []target
+	var groups []string
+	for rows.Next() {
+		var t target
+		if err := rows.Scan(&t.kind, &t.id, &t.text); err != nil {
+			return nil, err
+		}
+		if t.kind == "group" {
+			groups = append(groups, t.text)
+		} else {
+			targets = append(targets, t)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var edits []peerIDStatement
+	for _, t := range targets {
+		parts := SplitFleetTargets(t.text)
+		if t.kind == "task" && len(parts) > 1 && !strings.ContainsAny(t.text, ",;\r\n") {
+			name := strings.TrimSpace(t.text)
+			if k, v, ok := strings.Cut(name, ":"); ok && strings.EqualFold(k, "group") {
+				name = strings.TrimSpace(v)
+			}
+			if slices.ContainsFunc(groups, func(g string) bool { return strings.EqualFold(name, g) }) {
+				continue
+			}
+		}
+		changed := false
+		for i, part := range parts {
+			if part == oldID {
+				parts[i], changed = newID, true
+			}
+		}
+		if changed {
+			query := `UPDATE fleet_tasks SET targets = ? WHERE id = ? AND targets = ?`
+			if t.kind == "resource" {
+				query = `UPDATE fleet_resources SET scope_value = ? WHERE id = ? AND scope_value = ? AND scope = 'device'`
+			}
+			edits = append(edits, peerIDStatement{query, []any{strings.Join(parts, ", "), t.id, t.text}})
+		}
+	}
+	return edits, nil
 }

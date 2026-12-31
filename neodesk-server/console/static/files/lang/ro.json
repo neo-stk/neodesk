@@ -5398,7 +5398,12 @@
     "zoom_label": "Mărire",
     "zoom_out": "Micșorați",
     "zoom_reset": "Resetați vizualizarea",
-    "waits_for_administrator": "Încă nicio sarcină: mai întâi, un administrator trebuie să permită acest server pe calculator. Deschide acolo NeoDesk Companion și alege Permite. După aceea durează câteva secunde. În așteptare: {names}"
+    "waits_for_administrator": "Încă nicio sarcină: mai întâi, un administrator trebuie să permită acest server pe calculator. Deschide acolo NeoDesk Companion și alege Permite. După aceea durează câteva secunde. În așteptare: {names}",
+    "copy_sha256": "SHA-256 (opțional)",
+    "copy_url_required": "Introdu o adresă HTTPS pentru fișier.",
+    "copy_path_required": "Introdu o cale de destinație absolută.",
+    "copy_sha256_invalid": "SHA-256 trebuie să aibă 64 de caractere hexazecimale.",
+    "install_hint": "Introdu numele unui pachet sau o adresă HTTPS a programului de instalare."
   },
   "folders": {
     "all_devices": "Toate Dispozitivele",

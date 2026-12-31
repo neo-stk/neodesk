@@ -5374,7 +5374,12 @@
     "zoom_label": "Zoom",
     "zoom_out": "Zooma ut",
     "zoom_reset": "Återställ vyn",
-    "waits_for_administrator": "Inga uppgifter ännu: en administratör måste först tillåta servern på datorn. Öppna NeoDesk Companion där och välj Tillåt. Därefter tar det några sekunder. Väntar: {names}"
+    "waits_for_administrator": "Inga uppgifter ännu: en administratör måste först tillåta servern på datorn. Öppna NeoDesk Companion där och välj Tillåt. Därefter tar det några sekunder. Väntar: {names}",
+    "copy_sha256": "SHA-256 (valfritt)",
+    "copy_url_required": "Ange en HTTPS-adress för filen.",
+    "copy_path_required": "Ange en absolut målsökväg.",
+    "copy_sha256_invalid": "SHA-256 måste vara 64 hexadecimala tecken.",
+    "install_hint": "Ange ett paketnamn eller en HTTPS-adress till en installationsfil."
   },
   "folders": {
     "all_devices": "Alla enheter",

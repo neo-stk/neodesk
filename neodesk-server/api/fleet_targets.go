@@ -123,22 +123,7 @@ type fleetTargets struct {
 	Orgs map[string]bool
 }
 
-// splitTargets splits a target text: at commas, semicolons and line
-// breaks when it has any (so a group name may have spaces), else at
-// spaces.
-func splitTargets(text string) []string {
-	sep := func(r rune) bool { return r == ',' || r == ';' || r == '\n' || r == '\r' }
-	if !strings.ContainsAny(text, ",;\n\r") {
-		sep = func(r rune) bool { return r == ' ' || r == '\t' }
-	}
-	var out []string
-	for _, part := range strings.FieldsFunc(text, sep) {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
+func splitTargets(text string) []string { return db.SplitFleetTargets(text) }
 
 // fleetGroups finds device groups by name or guid and their members.
 type fleetGroups struct {
@@ -210,6 +195,10 @@ type fleetTargetOptions struct {
 	// to it would see them: a run of an organization's task without a
 	// request (its schedule) reaches no device of another one.
 	org string
+	// ignoreUnavailable keeps the eligible devices even when another
+	// explicit device or group in the text disappeared or became restricted:
+	// a retry still checks the remaining current targets.
+	ignoreUnavailable bool
 }
 
 // handleResolveFleetTargets answers POST /api/fleet/targets/resolve with
@@ -231,6 +220,8 @@ func (s *Server) handleResolveFleetTargets(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "devices": nonNil(targets.Devices)})
 }
 
+const fleetMaxTargets = 500
+
 // resolveFleetTargets reads a task's target text: device ids, device
 // group names, org:<id>, group:<name or guid>, tag:<tag> and
 // field:<key>:<op>:<value> (the devices whose device field meets the
@@ -251,7 +242,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 	if len(tokens) == 0 {
 		return nil, &fleetTargetError{status: http.StatusBadRequest, message: "Enter at least one device ID or group"}
 	}
-	if len(tokens) > 500 {
+	if len(tokens) > fleetMaxTargets {
 		return nil, &fleetTargetError{status: http.StatusBadRequest, message: "Name at most 500 devices or groups"}
 	}
 	groups := &fleetGroups{s: s}
@@ -424,6 +415,9 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 		}
 		out.Devices = append(out.Devices, p.id)
 		out.keepOrgs(orgs)
+	}
+	if opt.ignoreUnavailable {
+		return out, nil
 	}
 	if len(unknown) > 0 {
 		return nil, &fleetTargetError{status: http.StatusBadRequest,

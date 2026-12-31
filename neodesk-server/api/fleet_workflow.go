@@ -315,6 +315,8 @@ func (p *wfPlan) walk(name string, g *wfGraph, from *wfNode, devices []string, d
 	}
 }
 
+const networkThresholdProblem = "network thresholds are unavailable. Choose CPU, RAM or disk."
+
 var fleetServiceName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,128}$`)
 
 // osFamily is windows, linux or macos from what the device said it runs.
@@ -397,9 +399,9 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 			p.problem(depth, "%s: the value %q is no number", label, n.Config["value"])
 			return nil, delay, true
 		}
-		if metric == "network" {
-			p.say(depth, "%s: network use is not checked; all devices pass", label)
-			return devices, delay, false
+		if strings.EqualFold(strings.TrimSpace(metric), "network") {
+			p.problem(depth, "%s: %s", label, networkThresholdProblem)
+			return nil, delay, true
 		}
 		var kept []string
 		for _, id := range devices {
@@ -654,6 +656,23 @@ func (p *wfPlan) addAction(name string, n *wfNode, variant, taskType, script str
 	p.say(depth, "%s: a %s task on %s, %s", stepName(n), taskType, countDevices(devices), when)
 }
 
+// A group or organization may resolve to more IDs than a stored task accepts.
+// Split before counting the dry run or performing any actions, including delayed tasks.
+func (p *wfPlan) splitTargets() {
+	var batches []*wfAction
+	for _, a := range p.actions {
+		for ids := range slices.Chunk(a.devices, fleetMaxTargets) {
+			part := *a
+			part.devices = ids
+			batches = append(batches, &part)
+		}
+	}
+	if len(batches) > fleetMaxActions {
+		p.problem(0, "a run makes at most %d tasks", fleetMaxActions)
+	}
+	p.actions = batches
+}
+
 // runWorkflow plans the workflow and, unless dry, makes and starts its
 // tasks. It returns the output text, the task ids and the problems. The
 // run keeps to the device scope of actor ("schedule:<account>" for a
@@ -690,6 +709,7 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 		name = "Workflow"
 	}
 	p.planGraph(name, g, onlyTrigger, 0)
+	p.splitTargets()
 	if len(p.actions) == 0 && len(p.problems) == 0 && len(p.responses) == 0 {
 		p.say(0, "Nothing to run: no step after the trigger makes a task.")
 	}
@@ -717,7 +737,7 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 			task.ScheduleType, task.ScheduleValue, task.NextRun = "once", at, at
 		}
 		if err := fleet.CreateFleetTask(task); err != nil {
-			p.say(0, "Could not make the task %q: %v", a.name, err)
+			p.problem(0, "Could not make the task %q: %v", a.name, err)
 			continue
 		}
 		ids = append(ids, task.ID)
@@ -730,12 +750,12 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 		}
 		queued, _, err := s.runFleetTask(actor, task, "", nil)
 		if err != nil {
-			p.say(0, "Task #%d %q could not start: %v", task.ID, a.name, err)
+			p.problem(0, "Task #%d %q could not start: %v", task.ID, a.name, err)
 			continue
 		}
 		p.say(0, "Task #%d %q queued on %d devices; each runs it with its next check-in.", task.ID, a.name, queued)
 	}
-	return strings.Join(p.lines, "\n"), ids, nil
+	return strings.Join(p.lines, "\n"), ids, p.problems
 }
 
 // wfChannelIDs reads the channels a step names: IDs separated by commas.
@@ -1070,6 +1090,10 @@ func (s *Server) saveWorkflowFrom(w http.ResponseWriter, r *http.Request, body *
 		}
 		for i := range g.nodes {
 			n := &g.nodes[i]
+			if n.Type == "cond_threshold" && strings.EqualFold(strings.TrimSpace(n.Config["metric"]), "network") {
+				badFleetRequest(w, "The workflow cannot be saved: "+stepName(n)+": "+networkThresholdProblem)
+				return false
+			}
 			if problem := responseStepProblem(n); problem != "" {
 				badFleetRequest(w, "The workflow cannot be saved: "+stepName(n)+": "+problem)
 				return false
@@ -1196,12 +1220,14 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 		_ = s.db.Fleet().AddFleetWorkflowRun(&db.FleetWorkflowRun{WorkflowID: wf.ID, DryRun: body.DryRun, Status: status,
 			Output: output, TaskIDs: string(taskIDs), StartedBy: actor})
 	}
-	if !body.DryRun && len(problems) == 0 {
+	if !body.DryRun && (len(problems) == 0 || len(ids) > 0) {
 		taskIDs, _ := json.Marshal(ids)
 		s.auditFleet(r, audit.ActionFleetWorkflowRun, strconv.FormatInt(wf.ID, 10), map[string]string{
 			"name": wf.Name, "tasks": string(taskIDs)})
 	}
-	if len(problems) > 0 && !body.DryRun {
+	// Once a task was made the answer is no refusal, even with problems:
+	// running the workflow again would send the started tasks twice
+	if len(problems) > 0 && !body.DryRun && len(ids) == 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": strings.Join(problems, "; "), "output": output, "problems": problems})
 		return
 	}
@@ -1224,7 +1250,7 @@ func (s *Server) handleFleetWorkflowHistory(w http.ResponseWriter, r *http.Reque
 		out[i] = map[string]any{"id": run.ID, "workflow_id": run.WorkflowID, "dry_run": run.DryRun, "status": run.Status,
 			"output": run.Output, "tasks": json.RawMessage(run.TaskIDs), "started_by": run.StartedBy, "created_at": run.CreatedAt}
 		// A run an alert started names its trigger and the alert's device
-		if run.TriggerID != "" {
+		if run.TriggerID != "" && !strings.HasPrefix(run.EventID, "schedule:") {
 			out[i]["trigger_id"], out[i]["device_id"] = run.TriggerID, run.DeviceID
 		}
 	}
@@ -1257,24 +1283,35 @@ func (s *Server) runScheduledWorkflows(now time.Time) {
 			if err != nil || !sched.Due(local) {
 				continue
 			}
-			key := strconv.FormatInt(wf.ID, 10) + "/" + n.ID
-			s.fleet.syncMu.Lock()
-			done := s.fleet.fired[key] == minute
-			s.fleet.fired[key] = minute
-			s.fleet.syncMu.Unlock()
-			if done {
+			actor := fleetSchedulePrefix + fleetAccount(wf.CreatedBy, wf.UpdatedBy)
+			// The hour the clocks repeat in autumn starts a daily workflow
+			// once, and one that runs in every hour again
+			at := minute
+			if sched.EveryHour() {
+				at = local.Format("2006-01-02T15:04Z07:00")
+			}
+			run := &db.FleetWorkflowRun{WorkflowID: wf.ID, StartedBy: actor,
+				TriggerID: n.ID, EventID: "schedule:" + at}
+			if err := s.db.Fleet().ClaimFleetEventRun(run, now, func(int, int) string { return "" }); err != nil {
+				if !errors.Is(err, db.ErrFleetRunExists) {
+					log.Printf("[fleet] claim schedule %d: %v", wf.ID, err)
+				}
 				continue
 			}
-			actor := fleetSchedulePrefix + fleetAccount(wf.CreatedBy, wf.UpdatedBy)
 			output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false)
 			status := "ok"
 			if len(problems) > 0 {
 				status = "problems"
 				log.Printf("[fleet] scheduled workflow %d: %s", wf.ID, strings.Join(problems, "; "))
 			}
+			if ids == nil {
+				ids = []int64{}
+			}
 			taskIDs, _ := json.Marshal(ids)
-			_ = s.db.Fleet().AddFleetWorkflowRun(&db.FleetWorkflowRun{WorkflowID: wf.ID, Status: status, Output: output,
-				TaskIDs: string(taskIDs), StartedBy: actor})
+			run.Status, run.Output, run.TaskIDs = status, output, string(taskIDs)
+			if err := s.db.Fleet().FinishFleetEventRun(run); err != nil {
+				log.Printf("[fleet] finish schedule %d: %v", wf.ID, err)
+			}
 		}
 	}
 }

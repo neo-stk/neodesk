@@ -137,3 +137,36 @@ func TestDue(t *testing.T) {
 		}
 	}
 }
+
+// Jumping to midnight of the next day or month must still move forward when
+// a clock change skips 00:00 (for example in America/Santiago).
+func TestNextAdvancesAcrossSkippedMidnight(t *testing.T) {
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Skip(err)
+	}
+	for _, tc := range []struct {
+		expr  string
+		after time.Time
+		want  string
+	}{
+		// 2026-09-06 00:00 is skipped in America/Santiago (clocks jump to 01:00).
+		{"0 9 * * sun", time.Date(2026, 8, 30, 9, 1, 0, 0, santiago), "2026-09-06 09:00"},
+		{"0 0 * * sun", time.Date(2026, 8, 30, 9, 1, 0, 0, santiago), "2026-09-06 01:00"},
+	} {
+		s, err := Parse(tc.expr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan time.Time, 1)
+		go func() { done <- s.Next(tc.after) }()
+		select {
+		case got := <-done:
+			if got.Format("2006-01-02 15:04") != tc.want {
+				t.Errorf("%q: next = %s, want %s", tc.expr, got.Format("2006-01-02 15:04 MST"), tc.want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("%q: Next stalled on a skipped midnight", tc.expr)
+		}
+	}
+}
