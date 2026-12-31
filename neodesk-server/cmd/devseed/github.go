@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	goflag "flag"
 	"fmt"
 	"io"
 	"log"
@@ -33,24 +34,25 @@ import (
 // everything else is 404. Flags --listen (default 127.0.0.1:443) and
 // --cert, the file the certificate goes to.
 func runGitHub(ctx context.Context, args []string, out io.Writer) error {
-	f, err := parseFlags(args, []string{"listen", "cert"}, nil)
-	if err != nil {
+	fs := goflag.NewFlagSet("github", goflag.ContinueOnError)
+	listen := fs.String("listen", "127.0.0.1:443", "the address")
+	file := fs.String("cert", "", "the file the certificate goes to")
+	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	file := f.get("cert", "")
-	if file == "" {
+	if *file == "" {
 		return errors.New("--cert names the file the certificate goes to")
 	}
 	cert, text, err := githubCertificate(time.Now())
 	if err != nil {
 		return fmt.Errorf("make the certificate: %w", err)
 	}
-	listener, err := net.Listen("tcp", f.get("listen", "127.0.0.1:443"))
+	listener, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return fmt.Errorf("listen for GitHub: %w", err)
 	}
 	// Whoever waits for the file finds the address answering
-	if err := os.WriteFile(file, text, 0o644); err != nil {
+	if err := os.WriteFile(*file, text, 0o644); err != nil {
 		listener.Close()
 		return fmt.Errorf("write the certificate: %w", err)
 	}

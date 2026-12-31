@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	goflag "flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -44,23 +45,26 @@ const (
 )
 
 func runAccounts(ctx context.Context, args []string, getenv func(string) string, out io.Writer) error {
-	f, err := parseFlags(args, []string{"go-db", "now"}, []string{"device-tokens-only"})
-	if err != nil {
+	fs := goflag.NewFlagSet("accounts", goflag.ContinueOnError)
+	goDB := fs.String("go-db", "", "the database")
+	nowText := fs.String("now", "", "the time the tokens count from")
+	tokensOnly := fs.Bool("device-tokens-only", false, "make the tokens only")
+	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if len(f.rest) != 1 {
+	if fs.NArg() != 1 {
 		return errors.New("usage: devseed accounts [--device-tokens-only] <file with the password>")
 	}
-	passwordFile := f.rest[0]
-	at, err := seedTime(f.get("now", ""))
+	passwordFile := fs.Arg(0)
+	at, err := seedTime(*nowText)
 	if err != nil {
 		return err
 	}
 	clock := time.Now
-	if f.get("now", "") != "" {
+	if *nowText != "" {
 		clock = func() time.Time { return at }
 	}
-	db, err := openDatabase(ctx, databaseFrom(f.get("go-db", ""), getenv))
+	db, err := openDatabase(ctx, databaseFrom(*goDB, getenv))
 	if err != nil {
 		return err
 	}
@@ -79,7 +83,7 @@ func runAccounts(ctx context.Context, args []string, getenv func(string) string,
 	if err != nil {
 		return err
 	}
-	if !f.switches["device-tokens-only"] {
+	if !*tokensOnly {
 		data, err := os.ReadFile(passwordFile)
 		if err != nil {
 			return fmt.Errorf("read the password: %w", err)
@@ -157,9 +161,6 @@ func writeToken(dir, name string, issue func() (string, error), out io.Writer, w
 		return err
 	}
 	if err := os.WriteFile(file, []byte(token), 0o600); err != nil {
-		return fmt.Errorf("write %s: %w", name, err)
-	}
-	if err := os.Chmod(file, 0o600); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
 	}
 	fmt.Fprintf(out, "created %s\n", what)

@@ -2,10 +2,9 @@ package main
 
 import (
 	"context"
+	goflag "flag"
 	"fmt"
 	"io"
-	"math"
-	"slices"
 	"strconv"
 	"time"
 
@@ -39,36 +38,34 @@ func perfPeer(i int, now func() float64) []col {
 		{"id", strconv.Itoa(firstPerfID + i)}, {"uuid", "perf-uuid-" + strconv.Itoa(i)},
 		{"ip", fmt.Sprintf("10.%d.%d.%d", (i>>16)&255, (i>>8)&255, i&255)},
 		{"user", "user" + strconv.Itoa(i%97)},
-		{"hostname", "perf-" + place + "-" + leftPad(strconv.Itoa(i), 5)},
+		{"hostname", fmt.Sprintf("perf-%s-%05d", place, i)},
 		{"os", perfOSes[i%len(perfOSes)]}, {"version", "1.4.2"}, {"status", "OFFLINE"},
 		{"last_online", ago(5 + i%10000)}, {"created_at", ago(60 * 24 * (i % 365))},
 		{"banned", flag(i%211 == 0)}, {"ban_reason", ""}, {"banned_at", nil}, {"soft_deleted", flag(false)},
-		{"deleted_at", nil}, {"note", note}, {"tags", tags},
+		{"deleted_at", nil}, {"note", note}, {"tags", tags}, {"device_type", "rustdesk"},
 	}
-}
-
-// perfCount reads --count as Number() does and keeps it between 1 and
-// 20000. Text that is no number gives NaN, and no devices.
-func perfCount(text string) float64 {
-	return jsMax(1, jsMin(20000, stringToNumber(text)))
 }
 
 func runManyDevices(ctx context.Context, args []string, getenv func(string) string, out io.Writer) error {
-	f, err := parseFlags(args, []string{"go-db", "count", "now"}, []string{"remove"})
-	if err != nil {
+	fs := goflag.NewFlagSet("many-devices", goflag.ContinueOnError)
+	goDB := fs.String("go-db", "", "the database")
+	count := fs.Int("count", 5000, "how many devices, at most 20000")
+	nowText := fs.String("now", "", "the time to seed at")
+	remove := fs.Bool("remove", false, "remove the devices again")
+	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	count := perfCount(f.get("count", "5000"))
+	n := max(1, min(20000, *count))
 	now := func() float64 { return float64(time.Now().UnixMilli()) }
-	if text := f.get("now", ""); text != "" {
-		at, err := seedTime(text)
+	if *nowText != "" {
+		at, err := seedTime(*nowText)
 		if err != nil {
 			return err
 		}
 		fixed := float64(at.UnixMilli())
 		now = func() float64 { return fixed }
 	}
-	db, err := openDatabase(ctx, databaseFrom(f.get("go-db", ""), getenv))
+	db, err := openDatabase(ctx, databaseFrom(*goDB, getenv))
 	if err != nil {
 		return err
 	}
@@ -77,7 +74,7 @@ func runManyDevices(ctx context.Context, args []string, getenv func(string) stri
 		return err
 	}
 
-	if f.switches["remove"] {
+	if *remove {
 		res, err := db.Exec(ctx, db.Pick(
 			`DELETE FROM peers WHERE CAST(id AS INTEGER) >= ? AND hostname LIKE 'perf-%'`,
 			`DELETE FROM peers WHERE (CASE WHEN id ~ '^[0-9]+$' THEN CAST(id AS NUMERIC) ELSE 0 END) >= ? AND hostname LIKE 'perf-%'`),
@@ -85,8 +82,8 @@ func runManyDevices(ctx context.Context, args []string, getenv func(string) stri
 		if err != nil {
 			return fmt.Errorf("remove the perf devices: %w", err)
 		}
-		n, _ := res.RowsAffected()
-		fmt.Fprintf(out, "removed %d perf devices\n", n)
+		removed, _ := res.RowsAffected()
+		fmt.Fprintf(out, "removed %d perf devices\n", removed)
 		return nil
 	}
 
@@ -94,18 +91,9 @@ func runManyDevices(ctx context.Context, args []string, getenv func(string) stri
 	if err != nil {
 		return err
 	}
-	cols, err := w.columns(ctx, "peers")
-	if err != nil {
-		return err
-	}
-	deviceType := slices.Contains(cols, "device_type")
 	err = db.InTx(ctx, func(tx *store.Tx) error {
-		for i := 0; float64(i) < count; i++ {
-			row := perfPeer(i, now)
-			if deviceType {
-				row = append(row, col{"device_type", "rustdesk"})
-			}
-			if err := w.insert(ctx, tx, "peers", row, `ON CONFLICT(id) DO NOTHING`); err != nil {
+		for i := range n {
+			if err := w.insert(ctx, tx, "peers", perfPeer(i, now), `ON CONFLICT(id) DO NOTHING`); err != nil {
 				return err
 			}
 		}
@@ -114,10 +102,6 @@ func runManyDevices(ctx context.Context, args []string, getenv func(string) stri
 	if err != nil {
 		return err
 	}
-	last := float64(firstPerfID) + count - 1
-	if math.IsNaN(count) {
-		last = math.NaN()
-	}
-	fmt.Fprintf(out, "added up to %s perf devices (IDs %d..%s)\n", numberString(count), firstPerfID, numberString(last))
+	fmt.Fprintf(out, "added up to %d perf devices (IDs %d..%d)\n", n, firstPerfID, firstPerfID+n-1)
 	return nil
 }

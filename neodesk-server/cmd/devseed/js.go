@@ -100,67 +100,6 @@ func some(items []any, match func(any) bool) bool {
 	return false
 }
 
-// toNumber is JavaScript's Number(v).
-func toNumber(v any) float64 {
-	switch x := v.(type) {
-	case nil:
-		return 0
-	case bool:
-		if x {
-			return 1
-		}
-		return 0
-	case float64:
-		return x
-	case string:
-		return stringToNumber(x)
-	}
-	return math.NaN()
-}
-
-// stringToNumber reads text as Number(text) does for decimal numbers,
-// Infinity and 0x, 0o and 0b integers. Anything else is NaN.
-func stringToNumber(s string) float64 {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return 0
-	}
-	switch s {
-	case "Infinity", "+Infinity":
-		return math.Inf(1)
-	case "-Infinity":
-		return math.Inf(-1)
-	}
-	if len(s) > 2 && s[0] == '0' {
-		base := 0
-		switch s[1] {
-		case 'x', 'X':
-			base = 16
-		case 'o', 'O':
-			base = 8
-		case 'b', 'B':
-			base = 2
-		}
-		if base != 0 {
-			n, err := strconv.ParseUint(s[2:], base, 64)
-			if err != nil {
-				return math.NaN()
-			}
-			return float64(n)
-		}
-	}
-	for _, c := range s {
-		if !strings.ContainsRune("0123456789.eE+-", c) {
-			return math.NaN()
-		}
-	}
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil {
-		return math.NaN()
-	}
-	return f
-}
-
 // toString is String(v), as a template literal puts v into text.
 func toString(v any) string {
 	switch x := v.(type) {
@@ -174,14 +113,6 @@ func toString(v any) string {
 		return numberString(x)
 	case string:
 		return x
-	case []any:
-		parts := make([]string, len(x))
-		for i, e := range x {
-			if e != nil && e != undefined {
-				parts[i] = toString(e)
-			}
-		}
-		return strings.Join(parts, ",")
 	}
 	return "[object Object]"
 }
@@ -220,31 +151,6 @@ func round(x float64) float64 {
 		r++
 	}
 	return r
-}
-
-// jsMin and jsMax are Math.min and Math.max: NaN when any argument is NaN.
-func jsMin(a float64, rest ...float64) float64 {
-	m := a
-	for _, x := range rest {
-		if math.IsNaN(x) || math.IsNaN(m) {
-			m = math.NaN()
-			continue
-		}
-		m = math.Min(m, x)
-	}
-	return m
-}
-
-func jsMax(a float64, rest ...float64) float64 {
-	m := a
-	for _, x := range rest {
-		if math.IsNaN(x) || math.IsNaN(m) {
-			m = math.NaN()
-			continue
-		}
-		m = math.Max(m, x)
-	}
-	return m
 }
 
 // mul is a*b rounded to a float64 on its own, so the compiler never fuses

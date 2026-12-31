@@ -31,7 +31,7 @@ func commandsOn(t *testing.T, dsn, dir string) map[string][]string {
 		t.Fatal(err)
 	}
 	return map[string][]string{
-		"demo": {"demo", "--go-db", dsn, "--auth-db", dsn, "--admin-password", "x", "--panel", "http://127.0.0.1:1",
+		"demo": {"demo", "--go-db", dsn, "--admin-password", "x", "--panel", "http://127.0.0.1:1",
 			"--online-file", filepath.Join(dir, "online.json"), "--now", "1795083630456"},
 		"many-devices":         {"many-devices", "--go-db", dsn, "--count", "5"},
 		"many-devices remove":  {"many-devices", "--go-db", dsn, "--remove"},
@@ -102,26 +102,5 @@ func TestTheCommandsRefuseADatabaseWithoutServerConfig(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), `cannot read the test stack marker (server_config key "devseed_test_stack")`) {
 			t.Errorf("%s: %v", name, err)
 		}
-	}
-}
-
-// TestDemoRefusesAnAuthDBWithoutTheMarker: demo writes into a separate
-// auth.db only when that one carries the marker too, and then seeds
-// neither database.
-func TestDemoRefusesAnAuthDBWithoutTheMarker(t *testing.T) {
-	mainDB := storetest.SQLite(t)
-	storetest.Prepare(t, mainDB, storetest.GoServerFirst)
-	markStack(t, mainDB)
-	auth := storetest.SQLite(t)
-	storetest.Prepare(t, auth, storetest.ConsoleFirst)
-	dir := t.TempDir()
-	args := []string{"demo", "--go-db", storetest.DSN(t, mainDB), "--auth-db", storetest.DSN(t, auth), "--admin-password", "x",
-		"--panel", "http://127.0.0.1:1", "--online-file", filepath.Join(dir, "online.json")}
-	err := run(context.Background(), args, func(string) string { return "" }, io.Discard, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "refusing to seed "+storetest.DSN(t, auth)) {
-		t.Fatalf("demo with an auth.db without the marker: %v", err)
-	}
-	if peers, _, _, _ := written(t, mainDB, dir); peers != 0 {
-		t.Errorf("demo wrote %d devices into the main database", peers)
 	}
 }

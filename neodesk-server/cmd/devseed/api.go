@@ -2,9 +2,6 @@ package main
 
 import (
 	"bytes"
-	"compress/flate"
-	"compress/gzip"
-	"compress/zlib"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -80,18 +78,8 @@ func (c *consoleClient) setCookie(name, value string) {
 func (c *consoleClient) keepCookies(header http.Header) {
 	for _, line := range header.Values("Set-Cookie") {
 		pair, _, _ := strings.Cut(line, ";")
-		eq := strings.Index(pair, "=")
-		if eq < 0 {
-			// No "=": the name is all but the last character, the value all
-			// of it, as slicing at -1 gave.
-			name := ""
-			if pair != "" {
-				name = pair[:len(pair)-1]
-			}
-			c.setCookie(strings.TrimSpace(name), strings.TrimSpace(pair))
-			continue
-		}
-		c.setCookie(strings.TrimSpace(pair[:eq]), strings.TrimSpace(pair[eq+1:]))
+		name, value, _ := strings.Cut(pair, "=")
+		c.setCookie(strings.TrimSpace(name), strings.TrimSpace(value))
 	}
 }
 
@@ -114,8 +102,8 @@ func (a answer) json() any {
 }
 
 // fetch sends one request with the headers a Node fetch adds: accept
-// (unless headers name one), accept-language, sec-fetch-mode, user-agent
-// and accept-encoding.
+// (unless headers name one), accept-language, sec-fetch-mode and
+// user-agent.
 func (c *consoleClient) fetch(ctx context.Context, method, path string, headers [][2]string, body []byte) (answer, error) {
 	var reader io.Reader
 	if body != nil {
@@ -134,45 +122,16 @@ func (c *consoleClient) fetch(ctx context.Context, method, path string, headers 
 	req.Header.Set("Accept-Language", "*")
 	req.Header.Set("Sec-Fetch-Mode", "cors")
 	req.Header.Set("User-Agent", "node")
-	req.Header.Set("Accept-Encoding", "gzip, deflate")
 	res, err := c.hc.Do(req)
 	if err != nil {
 		return answer{}, fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	defer res.Body.Close()
-	data, err := decodeBody(res)
+	data, err := io.ReadAll(res.Body)
 	if err != nil {
 		return answer{}, fmt.Errorf("%s %s: read the answer: %w", method, path, err)
 	}
 	return answer{status: res.StatusCode, header: res.Header, body: data}, nil
-}
-
-// decodeBody reads a body in the encoding the console chose.
-func decodeBody(res *http.Response) ([]byte, error) {
-	var r io.Reader = res.Body
-	switch strings.ToLower(strings.TrimSpace(res.Header.Get("Content-Encoding"))) {
-	case "", "identity":
-	case "gzip", "x-gzip":
-		gz, err := gzip.NewReader(res.Body)
-		if err != nil {
-			return nil, err
-		}
-		defer gz.Close()
-		r = gz
-	case "deflate":
-		raw, err := io.ReadAll(res.Body)
-		if err != nil {
-			return nil, err
-		}
-		if z, err := zlib.NewReader(bytes.NewReader(raw)); err == nil {
-			defer z.Close()
-			return io.ReadAll(z)
-		}
-		return io.ReadAll(flate.NewReader(bytes.NewReader(raw)))
-	default:
-		return nil, fmt.Errorf("content encoding %q", res.Header.Get("Content-Encoding"))
-	}
-	return io.ReadAll(r)
 }
 
 // refreshCSRF takes the CSRF token from JSON: the bootstrap once signed
@@ -220,12 +179,12 @@ func (c *consoleClient) api(ctx context.Context, method, path string, body any, 
 		if res.status != http.StatusTooManyRequests || attempt >= 8 {
 			break
 		}
-		wait := toNumber(res.header.Get("Ratelimit-Reset"))
-		if !truthy(wait) {
+		wait, _ := strconv.Atoi(res.header.Get("Ratelimit-Reset"))
+		if wait == 0 {
 			wait = 15
 		}
-		fmt.Fprintf(c.out, "  rate limited, waiting %ss\n", numberString(wait))
-		if err := c.sleep(ctx, time.Duration((wait+1)*1000)*time.Millisecond); err != nil {
+		fmt.Fprintf(c.out, "  rate limited, waiting %ds\n", wait)
+		if err := c.sleep(ctx, time.Duration(wait+1)*time.Second); err != nil {
 			return nil, err
 		}
 	}
@@ -437,7 +396,7 @@ func (d *demo) seedOrganizations(ctx context.Context, c *consoleClient) (map[str
 
 		for _, m := range o.Members {
 			if id := get(userIDs, m.Username); truthy(id) {
-				if _, err := c.api(ctx, http.MethodPost, base+"/members", object{{"user_id", toNumber(id)}, {"role", m.Role}}, 409); err != nil {
+				if _, err := c.api(ctx, http.MethodPost, base+"/members", object{{"user_id", id}, {"role", m.Role}}, 409); err != nil {
 					return nil, err
 				}
 			}
@@ -453,10 +412,7 @@ func (d *demo) seedOrganizations(ctx context.Context, c *consoleClient) (map[str
 		if err != nil {
 			return nil, err
 		}
-		orgUsers, isList := orgUsersRes.([]any)
-		if !isList {
-			orgUsers = listIn(orgUsersRes, "users")
-		}
+		orgUsers := listIn(orgUsersRes, "users")
 		orgUserID := func(name string) any {
 			u := or(find(orgUsers, func(x any) bool { return strictEqual(prop(x, "username"), name) }), emptyObject)
 			return or(prop(u, "id"), "")
@@ -521,7 +477,6 @@ func (d *demo) seedBilling(ctx context.Context, c *consoleClient, orgIDs map[str
 	}
 	pkgList := listIn(res, "packages")
 	pkgs := map[string]any{}
-	var pkgKeys []string
 	for _, p := range billingPackages {
 		pkg := find(pkgList, func(x any) bool { return strictEqual(prop(x, "name"), p.Name) })
 		if !truthy(pkg) {
@@ -531,9 +486,6 @@ func (d *demo) seedBilling(ctx context.Context, c *consoleClient, orgIDs map[str
 			}); err != nil {
 				return nil, err
 			}
-		}
-		if _, seen := pkgs[p.Key]; !seen {
-			pkgKeys = append(pkgKeys, p.Key)
 		}
 		pkgs[p.Key] = pkg
 	}
@@ -545,21 +497,13 @@ func (d *demo) seedBilling(ctx context.Context, c *consoleClient, orgIDs map[str
 	contractList := listIn(res, "contracts")
 	var made []contractTerms
 	for _, k := range contracts {
-		targetKey, otherKey := get(orgIDs, k.Org+":group"), get(orgIDs, k.Org)
+		targetKey := get(orgIDs, k.Org+":group")
 		if k.Target == "org" {
-			targetKey, otherKey = otherKey, targetKey
+			targetKey = get(orgIDs, k.Org)
 		}
 		pkg := get(pkgs, k.Package)
 		if !truthy(targetKey) || !truthy(pkg) || !truthy(prop(pkg, "id")) {
 			continue
-		}
-		// Drop an assignment from an earlier run that used the other target type.
-		for _, stale := range contractList {
-			if !strictEqual(prop(stale, "target_type"), k.Target) && strictEqual(prop(stale, "target_key"), otherKey) {
-				if _, err := c.api(ctx, http.MethodDelete, "/api/panel/billing/contracts/"+toString(prop(stale, "id")), nil); err != nil {
-					return nil, err
-				}
-			}
 		}
 		found := find(contractList, func(x any) bool {
 			return strictEqual(prop(x, "target_type"), k.Target) && strictEqual(prop(x, "target_key"), targetKey)
@@ -573,23 +517,11 @@ func (d *demo) seedBilling(ctx context.Context, c *consoleClient, orgIDs map[str
 			}
 		}
 		if truthy(found) && truthy(prop(found, "id")) {
-			made = setContract(made, contractTerms{Org: k.Org, ID: prop(found, "id"), Pkg: termsOf(pkg)})
+			made = append(made, contractTerms{Org: k.Org, ID: prop(found, "id"), Pkg: termsOf(pkg)})
 		}
 	}
-	fmt.Fprintf(c.out, "API: %d billing packages, %d contracts\n", len(pkgKeys), len(made))
+	fmt.Fprintf(c.out, "API: %d billing packages, %d contracts\n", len(pkgs), len(made))
 	return made, nil
-}
-
-// setContract records an organization's contract: a second one for the
-// same organization takes the first one's place.
-func setContract(made []contractTerms, c contractTerms) []contractTerms {
-	for i := range made {
-		if made[i].Org == c.Org {
-			made[i] = c
-			return made
-		}
-	}
-	return append(made, c)
 }
 
 func (d *demo) seedSavedReports(ctx context.Context, c *consoleClient) error {
@@ -597,10 +529,7 @@ func (d *demo) seedSavedReports(ctx context.Context, c *consoleClient) error {
 	if err != nil {
 		return err
 	}
-	have, isList := saved.([]any)
-	if !isList {
-		have = list(or(or(prop(saved, "reports"), prop(saved, "data")), []any{}))
-	}
+	have := list(saved)
 	n := 0
 	for _, r := range savedReports {
 		if some(have, func(x any) bool { return strictEqual(prop(x, "title"), r.Title) }) {

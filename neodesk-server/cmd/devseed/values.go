@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
@@ -87,15 +86,12 @@ type col struct {
 // writer writes the seed's rows into one database.
 type writer struct {
 	db *store.DB
-	// types are the column types of every table on PostgreSQL, as
-	// information_schema names them.
-	types map[string]map[string]string
-	// tables are the names of the tables there are.
-	tables map[string]bool
+	// shape holds the tables there are and their columns.
+	shape *store.Shape
 }
 
 func newWriter(ctx context.Context, db *store.DB) (*writer, error) {
-	w := &writer{db: db, types: map[string]map[string]string{}, tables: map[string]bool{}}
+	w := &writer{db: db}
 	if err := w.refresh(ctx); err != nil {
 		return nil, err
 	}
@@ -103,71 +99,20 @@ func newWriter(ctx context.Context, db *store.DB) (*writer, error) {
 }
 
 // refresh reads which tables and columns there are.
-func (w *writer) refresh(ctx context.Context) error {
-	w.tables = map[string]bool{}
-	w.types = map[string]map[string]string{}
-	query := `SELECT name, '', '' FROM sqlite_master WHERE type = 'table'`
-	if w.db.IsPostgres() {
-		query = `SELECT c.table_name, c.column_name, c.data_type FROM information_schema.columns c
-			JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-			WHERE c.table_schema = current_schema() AND t.table_type = 'BASE TABLE'`
-	}
-	rows, err := w.db.Query(ctx, query)
-	if err != nil {
-		return fmt.Errorf("list the tables: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var table, column, kind string
-		if err := rows.Scan(&table, &column, &kind); err != nil {
-			return fmt.Errorf("list the tables: %w", err)
-		}
-		w.tables[table] = true
-		if column != "" {
-			if w.types[table] == nil {
-				w.types[table] = map[string]string{}
-			}
-			w.types[table][column] = kind
-		}
-	}
-	return rows.Err()
+func (w *writer) refresh(ctx context.Context) (err error) {
+	w.shape, err = w.db.Inspect(ctx)
+	return err
 }
 
 // has reports whether the table exists.
-func (w *writer) has(table string) bool { return w.tables[table] }
-
-// columns are the names of a table's columns.
-func (w *writer) columns(ctx context.Context, table string) ([]string, error) {
-	if w.db.IsPostgres() {
-		var names []string
-		for name := range w.types[table] {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		return names, nil
-	}
-	rows, err := w.db.Query(ctx, `SELECT name FROM pragma_table_info(?)`, table)
-	if err != nil {
-		return nil, fmt.Errorf("columns of %s: %w", table, err)
-	}
-	defer rows.Close()
-	var names []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, fmt.Errorf("columns of %s: %w", table, err)
-		}
-		names = append(names, name)
-	}
-	return names, rows.Err()
-}
+func (w *writer) has(table string) bool { return w.shape.Table(table).Exists() }
 
 // value turns a seed value into the parameter for a column.
 func (w *writer) value(table, column string, v any) (any, error) {
 	if !w.db.IsPostgres() {
 		return sqliteValue(v)
 	}
-	return postgresValue(w.types[table][column], v)
+	return postgresValue(w.shape.Table(table).Column(column).Declared, v)
 }
 
 func sqliteValue(v any) (any, error) {
@@ -206,7 +151,7 @@ func postgresValue(kind string, v any) (any, error) {
 				return nil, fmt.Errorf("%v is not a whole number for a %s column", x, kind)
 			}
 			return int64(x), nil
-		case kind == "text" || kind == "character varying":
+		case kind == "text" || strings.HasPrefix(kind, "character varying"):
 			return numberString(x), nil
 		}
 		return x, nil

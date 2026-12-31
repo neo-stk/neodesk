@@ -5,9 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -19,23 +17,14 @@ import (
 // part replaces the demo rows an earlier run wrote instead of adding more.
 
 func (d *demo) seedGoDB(ctx context.Context, w *writer, out io.Writer) error {
-	cols, err := w.columns(ctx, "peers")
-	if err != nil {
-		return err
-	}
-	hasDeviceType := slices.Contains(cols, "device_type")
-
-	err = w.db.InTx(ctx, func(tx *store.Tx) error {
+	err := w.db.InTx(ctx, func(tx *store.Tx) error {
 		for _, p := range d.peerRows() {
 			row := []col{
 				{"id", p.ID}, {"uuid", p.UUID}, {"ip", p.IP}, {"user", p.User}, {"hostname", p.Hostname},
 				{"os", p.OS}, {"version", p.Version}, {"status", "OFFLINE"}, {"last_online", p.LastOnline},
 				{"created_at", p.CreatedAt}, {"banned", flag(p.Banned)}, {"ban_reason", p.BanReason},
 				{"banned_at", p.BannedAt}, {"soft_deleted", flag(p.SoftDeleted)}, {"deleted_at", p.DeletedAt},
-				{"note", p.Note}, {"tags", ""},
-			}
-			if hasDeviceType {
-				row = append(row, col{"device_type", p.DeviceType})
+				{"note", p.Note}, {"tags", ""}, {"device_type", p.DeviceType},
 			}
 			if err := w.insert(ctx, tx, "peers", row, `ON CONFLICT(id) DO UPDATE SET hostname = excluded.hostname, os = excluded.os,
 				version = excluded.version, "user" = excluded."user", last_online = excluded.last_online,
@@ -210,17 +199,6 @@ func (d *demo) seedActivity(ctx context.Context, w *writer, out io.Writer) error
 }
 
 func (d *demo) seedHistory(ctx context.Context, w *writer, out io.Writer) error {
-	want := []string{"peer_availability_events", "peer_connection_sessions", "peer_metrics"}
-	var missing []string
-	for _, t := range want {
-		if !w.has(t) {
-			missing = append(missing, t)
-		}
-	}
-	if len(missing) > 0 {
-		fmt.Fprintf(out, "Go DB: history tables missing, skipped: %s\n", strings.Join(missing, ", "))
-		return nil
-	}
 	var ids []string
 	for _, h := range historyDevices {
 		ids = append(ids, h.ID)
@@ -368,11 +346,7 @@ func (d *demo) seedAuthDB(ctx context.Context, w *writer, label string, out io.W
 	}
 
 	if w.has("panel_sessions") {
-		cols, err := w.columns(ctx, "panel_sessions")
-		if err != nil {
-			return err
-		}
-		if slices.Contains(cols, "is_active") && slices.Contains(cols, "end_reason") {
+		if t := w.shape.Table("panel_sessions"); t.Has("is_active") && t.Has("end_reason") {
 			if _, err := w.db.Exec(ctx, `DELETE FROM panel_sessions WHERE sid LIKE 'demo-ended-%'`); err != nil {
 				return fmt.Errorf("clear the demo sessions: %w", err)
 			}
@@ -555,7 +529,7 @@ func (d *demo) seedBillingSessions(ctx context.Context, w *writer, orgIDs map[st
 
 		// Keep the contract counters in line with the sessions above.
 		for _, c := range made {
-			inc := usedSoFar(used, c.Org)
+			inc := used[c.Org]
 			idArg, err := w.args("billing_sessions", []col{{"contract_id", c.ID}})
 			if err != nil {
 				return err
@@ -565,7 +539,7 @@ func (d *demo) seedBillingSessions(ctx context.Context, w *writer, orgIDs map[st
 				return err
 			}
 			set, err := w.args("billing_contracts", []col{
-				{"remaining_minutes", jsMax(0, c.Pkg.IncludedMinutes-inc)}, {"current_period_ym", period}, {"id", c.ID},
+				{"remaining_minutes", max(0, c.Pkg.IncludedMinutes-inc)}, {"current_period_ym", period}, {"id", c.ID},
 			})
 			if err != nil {
 				return err
