@@ -343,6 +343,16 @@ run_case "update-after-rollback-keeps-changes" "$COMPOSE_BACK"'
     update 4.2.0
     grep -q "# mine" "$file"
 '
+# The release's file put in place by hand: later updates replace it again
+run_case "release-compose-by-hand-is-replaced-later" "$COMPOSE_BACK"'
+    printf "# old\n" >> "$file"
+    update 4.2.0
+    mv "$file.new" "$file"
+    update 4.2.0
+    update 4.3.0
+    grep -q "neodesk:4.3.0" "$file"
+    [ ! -e "$file.new" ]
+'
 
 # 10. Going back on PostgreSQL puts the database and the files back together:
 # both from a whole dump, neither without one or when the database refuses it (#1320).

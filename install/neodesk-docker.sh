@@ -985,6 +985,7 @@ write_compose_file() {
         if [ -f "$record" ] && [ "$(sha_of "$dest")" != "$(cat "$record")" ]; then
             if cmp -s "$dest" "$new"; then
                 rm -f "$new"
+                sha_of "$dest" > "$record"
             else
                 mv "$new" "$dest.new"
                 warn "docker-compose.yml was changed by hand, so it stays. The release's file is $dest.new."
