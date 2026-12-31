@@ -1134,7 +1134,11 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	s.peers.RecordRegisterPk(id, uuidBytes, pk, addrStr)
 	s.bindTCPSessionPeer(addrStr, id)
 
-	// Persist to database
+	// Persist to database. The status of a known device goes first: it notes
+	// that the device came back, which the upsert doesn't
+	if existingPeer != nil {
+		s.db.UpdatePeerStatus(id, "ONLINE", clientHost, "signal")
+	}
 	dbPeer := &db.Peer{
 		ID:         id,
 		UUID:       fmt.Sprintf("%x", uuidBytes),

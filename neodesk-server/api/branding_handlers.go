@@ -2174,9 +2174,20 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 			return fmt.Errorf("remove an earlier key of the device: %w", err)
 		}
 	}
-	var seen httpx.Time
-	if !req.decided {
+	status, seen := "ONLINE", httpx.Time{}
+	if req.decided {
+		// A decision doesn't change whether a known device is there
+		known, err := s.db.GetPeer(req.DeviceID)
+		if err != nil {
+			return fmt.Errorf("load device: %w", err)
+		}
+		if known != nil {
+			status = known.Status
+		}
+	} else {
 		seen = httpx.TimeOf(time.Now())
+		// Notes that a known device came back, which the upsert doesn't
+		s.db.UpdatePeerStatus(req.DeviceID, status, clientIP, "status")
 	}
 	if err := s.db.UpsertPeer(&db.Peer{
 		ID:         req.DeviceID,
@@ -2188,7 +2199,7 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		Version:    req.Version,
 		DeviceType: devType,
 		Tags:       tags,
-		Status:     "ONLINE",
+		Status:     status,
 		LastOnline: seen,
 	}); err != nil {
 		if fresh && req.PublicKey != "" {
