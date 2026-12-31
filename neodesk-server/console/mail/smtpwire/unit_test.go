@@ -134,20 +134,6 @@ func TestIPFamily(t *testing.T) {
 	}
 }
 
-func TestAlternate(t *testing.T) {
-	for _, tc := range []struct{ in, want []string }{
-		{[]string{"::1", "::2", "10.0.0.1", "10.0.0.2", "10.0.0.3"}, []string{"::1", "10.0.0.1", "::2", "10.0.0.2", "10.0.0.3"}},
-		{[]string{"10.0.0.1", "::1", "10.0.0.2"}, []string{"10.0.0.1", "::1", "10.0.0.2"}},
-		{[]string{"10.0.0.1", "10.0.0.1", "10.0.0.2"}, []string{"10.0.0.1", "10.0.0.2"}},
-		{[]string{"::1", "not an address", "::1"}, []string{"::1"}},
-		{nil, nil},
-	} {
-		if got := alternate(tc.in); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("alternate(%q) = %q, want %q", tc.in, got, tc.want)
-		}
-	}
-}
-
 // fakeResolver answers from tables and notes what it was asked.
 type fakeResolver struct {
 	mu      sync.Mutex

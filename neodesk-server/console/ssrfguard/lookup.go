@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 )
@@ -117,4 +118,37 @@ func legacyNumber(part string) (uint64, bool) {
 	}
 	n, err := strconv.ParseUint(part, base, 64)
 	return n, err == nil
+}
+
+// TakeTurns orders addresses for connecting: the family of the first address
+// first, then the families in turn. An address is tried once.
+func TakeTurns(addresses []string) []string {
+	var first, second []string
+	firstV4 := false
+	seen := map[string]bool{}
+	for _, address := range addresses {
+		addr, err := netip.ParseAddr(address)
+		if err != nil || seen[address] {
+			continue
+		}
+		seen[address] = true
+		if len(first) == 0 {
+			firstV4 = addr.Is4()
+		}
+		if addr.Is4() == firstV4 {
+			first = append(first, address)
+		} else {
+			second = append(second, address)
+		}
+	}
+	var out []string
+	for i := 0; i < len(first) || i < len(second); i++ {
+		if i < len(first) {
+			out = append(out, first[i])
+		}
+		if i < len(second) {
+			out = append(out, second[i])
+		}
+	}
+	return out
 }

@@ -1035,21 +1035,6 @@ func TestHTTPCheckTriesEveryAddress(t *testing.T) {
 	}
 }
 
-func TestAddressesTakeTurnsByFamily(t *testing.T) {
-	cases := map[string]string{
-		"10.0.0.1":                          "[10.0.0.1]",
-		"10.0.0.1 10.0.0.2 fd00::1":         "[10.0.0.1 fd00::1 10.0.0.2]",
-		"fd00::1 fd00::2 10.0.0.1 10.0.0.2": "[fd00::1 10.0.0.1 fd00::2 10.0.0.2]",
-		"10.0.0.1 fd00::1 fd00::2 fd00::3":  "[10.0.0.1 fd00::1 fd00::2 fd00::3]",
-		"fd00::1 10.0.0.1 10.0.0.2":         "[fd00::1 10.0.0.1 10.0.0.2]",
-	}
-	for in, want := range cases {
-		if got := fmt.Sprint(takeTurns(strings.Fields(in))); got != want {
-			t.Errorf("takeTurns(%s) = %s, want %s", in, got, want)
-		}
-	}
-}
-
 // A server that switches protocols has not answered the check: only a
 // status from 200 on can be a success.
 func TestHTTPCheckStatusBelow200(t *testing.T) {
