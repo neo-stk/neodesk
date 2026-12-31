@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // TestLDAPAutoCreateSwitch: Auto-create users is on for a directory that
@@ -71,5 +72,30 @@ func TestLDAPWithoutAutoCreateSignsInOnlyExistingAccounts(t *testing.T) {
 	}
 	if result := srv.authenticatePasswordLogin("known.ad", "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK || result.User == nil {
 		t.Errorf("the existing account: status %v user %+v, want OK", result.Status, result.User)
+	}
+}
+
+// A person without an account who signs in at the directory gets one with
+// the role the directory says, and Viewer when it says none.
+func TestLDAPAutoCreateGivesTheDirectorysRole(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	srv := newClientLoginTestServer(database)
+	roles := map[string]string{"op.ad": auth.RoleOperator, "none.ad": ""}
+	srv.ldapProvider = &mockLDAPProvider{
+		enabled: true,
+		fn: func(username, password string) (*auth.LDAPResult, error) {
+			role, known := roles[username]
+			return &auth.LDAPResult{Authenticated: known && password == "ad-pass", Username: username, Role: role}, nil
+		},
+	}
+	for name, want := range map[string]string{"op.ad": auth.RoleOperator, "none.ad": auth.RoleViewer} {
+		if result := srv.authenticatePasswordLogin(name, "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK {
+			t.Fatalf("%s: status %v, want OK", name, result.Status)
+		}
+		u, err := database.GetUser(name)
+		if err != nil || u == nil || u.Role != want || u.AuthProvider != db.AuthProviderLDAP {
+			t.Errorf("%s: account %+v, %v, want a directory account with the role %s", name, u, err, want)
+		}
 	}
 }

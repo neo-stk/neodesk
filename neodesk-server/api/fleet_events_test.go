@@ -181,6 +181,27 @@ func TestEventTriggerWaitsForItsAlert(t *testing.T) {
 	}
 }
 
+// The limit across devices: a trigger starts at most per_hour_all runs an
+// hour whatever device the alerts are about.
+func TestEventRunsAreLimitedAcrossDevices(t *testing.T) {
+	srv, _ := fleetServer(t)
+	saveEventWorkflow(t, srv, "", `"type":"trigger_event","config":{"min_severity":"info","per_hour_all":"2"}`)
+	started := 0
+	for i, device := range []string{"PEERAAA1", "PEERBBB2", "PEERCCC3"} {
+		res, err := srv.StartEventWorkflows(WorkflowEvent{ID: "evt_" + strconv.Itoa(i), Severity: "critical", DeviceID: device})
+		if err != nil {
+			t.Fatal(err)
+		}
+		started += res.Started
+		if i == 2 && res.Limited != 1 {
+			t.Fatalf("the third device: %+v", res)
+		}
+	}
+	if started != 2 {
+		t.Fatalf("%d runs across devices, want the limit of 2", started)
+	}
+}
+
 // Deliveries at once never pass the limit together: the run is claimed
 // first and counted after.
 func TestEventRunLimitHoldsUnderParallelDeliveries(t *testing.T) {
