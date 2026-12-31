@@ -119,6 +119,27 @@ func TestLockoutCountsWithinTheWindow(t *testing.T) {
 	})
 }
 
+// A locked account opens again once LockoutMinutes have passed since the last
+// failure, without a success in between.
+func TestLockoutEnds(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s, _, _ := testService(t, db, func(o *Options) {
+			o.Settings = Settings{MaxFailedAttempts: 3, LockoutMinutes: 15, IPRateLimit: 30, AttemptWindowMinutes: 15}
+		})
+		for minutesAgo, blocked := range map[int]bool{14: true, 16: false} {
+			name := fmt.Sprintf("failed-%d", minutesAgo)
+			for range 3 {
+				mustExec(t, db, `INSERT INTO login_attempts (username, ip_address, success, created_at) VALUES (?, '203.0.113.7', `+db.Pick("0", "FALSE")+`, `+
+					db.Pick("datetime('now', ?)", "NOW() + CAST(? AS INTERVAL)")+`)`, name, fmt.Sprintf("-%d minutes", minutesAgo))
+			}
+			if got, err := s.CheckBruteForce(ctx, name, "203.0.113.7"); err != nil || got.Blocked != blocked {
+				t.Errorf("three failures %d minutes ago: %+v, %v, want blocked %v", minutesAgo, got, err, blocked)
+			}
+		}
+	})
+}
+
 // The spellings that sign in to one directory account count together for
 // its lockout and its alert, and Unlock clears them all. An account with
 // exactly the typed name, and a name of no directory account, count alone.

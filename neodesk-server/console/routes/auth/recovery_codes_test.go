@@ -64,3 +64,27 @@ func TestNewRecoveryCodesWithACurrentCode(t *testing.T) {
 		}
 	})
 }
+
+// Wrong codes for new recovery codes count as failed attempts of the
+// account: after ten the right one is refused as well, and the old codes
+// stay.
+func TestWrongCodesForNewRecoveryCodesLockTheAccount(t *testing.T) {
+	eachWorld(t, setup{}, func(t *testing.T, w *world) {
+		const old = `["3FA9-0C7E"]`
+		mia := w.addUser(user{name: "mia", totpSecret: totpSecret})
+		a := w.agent()
+		a.signIn("mia")
+		w.exec(`UPDATE users SET totp_enabled = `+w.db.Pick("1", "TRUE")+`, totp_recovery_codes = ? WHERE id = ?`, old, mia)
+		w.exec(`DELETE FROM login_attempts`)
+		for range 10 {
+			want(t, "a wrong code", a.post("/api/auth/totp/recovery-codes", fmt.Sprintf(`{"code":%q}`, wrongCode(t, totpSecret))), http.StatusBadRequest, invalidCode)
+		}
+		res := a.post("/api/auth/totp/recovery-codes", fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret)))
+		if res.status != http.StatusTooManyRequests || !strings.Contains(res.body, `"code":"account_locked"`) {
+			t.Errorf("the right code after ten wrong ones: %d %s", res.status, res.body)
+		}
+		if stored := w.text(`SELECT totp_recovery_codes FROM users WHERE id = ?`, mia); stored != old {
+			t.Errorf("the recovery codes changed: %s", stored)
+		}
+	})
+}
