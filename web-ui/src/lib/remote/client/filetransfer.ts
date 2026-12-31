@@ -31,6 +31,10 @@ import type {
 /** The largest file a remote-to-remote transfer passes through the browser's memory */
 const REMOTE_TO_REMOTE_MAX_BYTES = 256_000_000;
 
+/** The sentence the controlled side sends for a file its data protection policy
+ *  blocks, so a folder job can tell a block from another refusal (#1464). */
+const DATA_PROTECTION_BLOCK_MESSAGE = "This file is blocked by your organization's data protection policy.";
+
 export interface RDFileTransferOptions {
 	/** Protocol handler */
 	proto: RDProtocol;
@@ -668,7 +672,10 @@ export class RDFileTransfer {
 			}
 		}
 		if (typeof transfer._folderWait === 'function') {
-			this._noteFolderChildError(transfer, message || 'Transfer failed');
+			// A connection drop, a timeout or a disk/write failure comes through
+			// here, not the device's own per-file error: it ends the whole folder
+			// job (left as _lastChildError null so the loop re-throws), never a
+			// silent skip (#1464).
 			const resolve = transfer._folderWait;
 			transfer._folderWait = null;
 			resolve(false);
@@ -1460,6 +1467,19 @@ export class RDFileTransfer {
 	}
 
 	/**
+	 * A short code for why the device left a folder child out, from the message
+	 * it sent, so the UI shows a translated reason rather than the raw sentence
+	 * (#1464): "blocked" for the data protection block, else "unreadable" on a
+	 * download / "unsendable" on an upload.
+	 */
+	_leftOutCode(deviceMessage: string | null | undefined, upload: boolean): string {
+		if (deviceMessage === DATA_PROTECTION_BLOCK_MESSAGE) {
+			return 'blocked';
+		}
+		return upload ? 'unsendable' : 'unreadable';
+	}
+
+	/**
 	 * Ends a folder job that saved nothing because every file was left out
 	 * (blocked or unreadable): a failure that names the files and why, so there
 	 * is no archive and the result never looks complete (#1464).
@@ -1552,8 +1572,9 @@ export class RDFileTransfer {
 					file = LocalFiles.createNativeUploadFile(info);
 				}
 				if (!file) {
-					// Can't read it locally: leave it out and carry on (#1464).
-					job.skippedChildren.push({ name: rel, reason: 'could not be read' });
+					// Can't open it locally for the upload: leave it out and carry
+					// on, as for a file the device refuses (#1464).
+					job.skippedChildren.push({ name: rel, reason: 'unsendable' });
 					continue;
 				}
 
@@ -1575,11 +1596,15 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok) {
-					// Blocked (data protection) or otherwise refused: leave it out,
-					// remember why, and carry on so the rest still uploads (#1464).
+					// Only a file the device refused for itself (its own error) is
+					// left out; a dropped connection, a timeout or a disk error ends
+					// the whole job, as before (#1464).
+					if (job._lastChildError == null) {
+						throw new Error('Failed to upload ' + rel);
+					}
 					job.skippedChildren.push({
 						name: rel,
-						reason: job._lastChildError || 'could not be sent'
+						reason: this._leftOutCode(job._lastChildError, true)
 					});
 					continue;
 				}
@@ -1703,12 +1728,16 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok || !data) {
-					// Blocked (data protection) or otherwise unreadable: leave it out of
-					// the archive, remember why, and carry on so the rest still arrives
-					// and the ZIP never looks complete when it isn't (#1464).
+					// Only a file the device refused for itself (its own error) is
+					// left out of the archive; a dropped connection, a timeout or a
+					// disk error ends the whole job, so the ZIP never looks complete
+					// when it isn't (#1464).
+					if (job._lastChildError == null) {
+						throw new Error('Failed to download ' + item.relativePath);
+					}
 					job.skippedChildren.push({
 						name: item.relativePath,
-						reason: job._lastChildError || 'could not be read'
+						reason: this._leftOutCode(job._lastChildError, false)
 					});
 					continue;
 				}
@@ -1819,11 +1848,15 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok) {
-					// Blocked (data protection) or otherwise unreadable: leave it out,
-					// remember why, and carry on so the rest still arrives (#1464).
+					// Only a file the device refused for itself (its own error) is
+					// left out; a dropped connection, a timeout or a disk error ends
+					// the whole job, as before (#1464).
+					if (job._lastChildError == null) {
+						throw new Error('Failed to download ' + item.relativePath);
+					}
 					job.skippedChildren.push({
 						name: item.relativePath,
-						reason: job._lastChildError || 'could not be read'
+						reason: this._leftOutCode(job._lastChildError, false)
 					});
 					continue;
 				}

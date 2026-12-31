@@ -1541,20 +1541,32 @@ export class FileTransferModal {
 		this._scheduleTransferQueuePaint(true);
 	}
 
+	/** A whole translated reason for a left-out file, from its code (#1464). */
+	_leftOutReason(code: string): string {
+		if (code === 'blocked') {
+			return t('remote.file_left_out_blocked', 'Left out, blocked by the data protection policy');
+		}
+		if (code === 'unsendable') {
+			return t('remote.file_left_out_unsendable', 'Left out, could not be sent');
+		}
+		return t('remote.file_left_out_unreadable', 'Left out, could not be read');
+	}
+
+	/** Up to five names, then "and N more" — a folder can hold hundreds (#1464). */
+	_leftOutNames(names: string[]): string {
+		if (names.length <= 5) {
+			return names.join(', ');
+		}
+		const more = t('remote.file_and_more', 'and {n} more').replace('{n}', String(names.length - 5));
+		return names.slice(0, 5).join(', ') + ' ' + more;
+	}
+
 	/**
-	 * The message naming the files a folder job left out and why, so the result
-	 * never looks complete when files were blocked or unreadable (#1464). When
-	 * `none` is true every file was left out and nothing was saved.
+	 * Names the files a folder job left out and why, grouped by reason, each
+	 * reason translated and capped at five names. `none` means nothing was saved
+	 * (#1464).
 	 */
-	_leftOutText(
-		type: string,
-		files: { name: string; reason: string }[],
-		none: boolean
-	): string {
-		const names = files.map((f) => f.name).join(', ');
-		const reasons = [...new Set(files.map((f) => f.reason).filter(Boolean))];
-		const reason = reasons.length === 1 ? reasons[0]! : '';
-		const count = String(files.length);
+	_leftOutText(type: string, files: { name: string; reason: string }[], none: boolean): string {
 		const head = none
 			? type === 'upload'
 				? t('remote.file_folder_none_up', 'No files uploaded')
@@ -1562,14 +1574,16 @@ export class FileTransferModal {
 			: type === 'upload'
 				? t('remote.file_status_folder_uploaded', 'Folder uploaded')
 				: t('remote.file_status_folder_downloaded', 'Folder downloaded');
-		const tail = reason
-			? t('remote.file_left_out_reason', '{count} left out ({reason}): {names}')
-			: t('remote.file_left_out', '{count} left out: {names}');
-		return (
-			head +
-			' — ' +
-			tail.replace('{count}', count).replace('{reason}', reason).replace('{names}', names)
+		const groups = new Map<string, string[]>();
+		for (const f of files) {
+			const names = groups.get(f.reason) || [];
+			names.push(f.name);
+			groups.set(f.reason, names);
+		}
+		const parts = [...groups.entries()].map(
+			([code, names]) => this._leftOutReason(code) + ': ' + this._leftOutNames(names)
 		);
+		return head + '. ' + parts.join('. ');
 	}
 
 	_errorTransfer(data: FileSheetTransferEvent): void {

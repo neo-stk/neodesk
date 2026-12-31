@@ -6,7 +6,6 @@ import {
 	appliesState,
 	deviceReason,
 	dgTabFrom,
-	fileEventDetails,
 	filterByState,
 	filterReports,
 	reasonText

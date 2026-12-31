@@ -259,8 +259,7 @@
 			reports = await listDlpReports();
 			reportsError = null;
 		} catch (err) {
-			reportsError =
-				`${t('dataguard.load_reports_failed')} ${message(err)}`.trim();
+			reportsError = `${t('dataguard.load_reports_failed')} ${message(err)}`.trim();
 		} finally {
 			reportsLoaded = true;
 		}
@@ -288,6 +287,21 @@
 		if (left.length) return left;
 		const why = deviceReason(t, d);
 		return why ? [why] : [];
+	};
+
+	// The first eight file names of an event, then "+N more" — built as one
+	// string so the space before "more" survives (Svelte trims a literal space
+	// at the start of an {#if}).
+	const eventFileNames = (files: string[]): string => {
+		const shown = files.slice(0, 8).join(', ');
+		if (files.length <= 8) return shown;
+		return (
+			shown +
+			' ' +
+			t(pluralKey('dataguard.event_more_one', 'dataguard.event_more_many', files.length - 8), {
+				count: formatNumber(files.length - 8)
+			})
+		);
 	};
 
 	const reportColumns = $derived<Column<DlpDeviceReport>[]>([
@@ -365,13 +379,8 @@
 					>{t(
 						fd.direction === 'incoming' ? 'dataguard.event_dir_incoming' : 'dataguard.event_dir_outgoing'
 					)}</span
-				>{/if}{#if fd.files.length}<span class="cell-sub"
-					>{fd.files.slice(0, 8).join(', ')}{#if fd.files.length > 8}{' '}{t(
-							pluralKey('dataguard.event_more_one', 'dataguard.event_more_many', fd.files.length - 8),
-							{ count: formatNumber(fd.files.length - 8) }
-						)}{/if}</span
-				>{/if}{:else}<Empty />{/if}{:else}{@const d = detailText(e)}{#if d}{d}{:else}<Empty
-			/>{/if}{/if}{/snippet}
+				>{/if}{#if fd.files.length}<span class="cell-sub">{eventFileNames(fd.files)}</span>{/if}{:else}<Empty
+			/>{/if}{:else}{@const d = detailText(e)}{#if d}{d}{:else}<Empty />{/if}{/if}{/snippet}
 
 {#snippet reportDeviceCell(d: DlpDeviceReport)}<span class="strong">{d.hostname || d.device_id}</span
 	>{#if d.hostname}<span class="cell-sub"><ValueCopy value={String(d.device_id)} /></span>{/if}{/snippet}
@@ -382,7 +391,7 @@
 			value={since}
 		/>{:else}<Empty />{/if}{/snippet}
 {#snippet reportDetailCell(d: DlpDeviceReport)}{@const rs = reasons(d)}{#if rs.length}<ul class="reasons">
-			{#each rs as r}<li>{r}</li>{/each}
+			{#each rs as r, i (i)}<li>{r}</li>{/each}
 		</ul>{:else}<Empty />{/if}{/snippet}
 
 {#if !allowed}

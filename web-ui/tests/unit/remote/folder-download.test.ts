@@ -232,10 +232,11 @@ describe('a blocked file in the folder (#1464)', () => {
 			'mix/a_first.txt': 'first',
 			'mix/z_last.txt': 'last'
 		});
-		// The folder still completes, and it reports the left-out file with its
-		// reason, so the archive never looks complete when it isn't.
+		// The folder still completes, and it reports the left-out file by a code
+		// the UI translates ("blocked"), not the raw sentence, so the archive
+		// never looks complete when it isn't.
 		expect(event).toBe('file_transfer_complete');
-		expect(data.skippedFiles).toEqual([{ name: 'm_blocked.exe', reason: BLOCKED_MESSAGE }]);
+		expect(data.skippedFiles).toEqual([{ name: 'm_blocked.exe', reason: 'blocked' }]);
 	});
 
 	test('every file blocked: no ZIP, the job fails and names all of them', async () => {
@@ -247,6 +248,70 @@ describe('a blocked file in the folder (#1464)', () => {
 			'm_blocked.exe',
 			'z_last.txt'
 		]);
+		expect((data.skippedFiles as { reason: string }[]).every((f) => f.reason === 'blocked')).toBe(true);
+	});
+
+	test('the connection drops after the first file: the job fails, no ZIP', async () => {
+		const events: [string, Record<string, unknown>][] = [];
+		const proto = new RDProtocol();
+		await proto.load();
+		let served = 0;
+		const ftRef = { ft: null as RDFileTransfer | null };
+		const answer = (resp: object) =>
+			queueMicrotask(() =>
+				ftRef.ft!.handleFileResponse(
+					FileResponse.decode(FileResponse.encode(FileResponse.fromObject(resp)).finish())
+				)
+			);
+		const sends = new Map<number, string>();
+		const dropDevice = (msg: MessageInit) => {
+			const action = msg.fileAction;
+			if (action?.readDir) {
+				const path = action.readDir.path || '/ops';
+				const entries = (TREE[path] ?? []).map((e) => ({
+					name: e.name,
+					entryType: e.dir ? 0 : 4,
+					size: e.text ? enc(e.text).length : 0,
+					modifiedTime: 1
+				}));
+				answer({ dir: { id: 0, path, entries } });
+			} else if (action?.send) {
+				// The device answers the first file and then the connection drops:
+				// nothing comes back, so the child stalls (a _failTransfer, not a
+				// per-file error the device sent) and the whole job must fail.
+				if (served >= 1) return;
+				served++;
+				const id = Number(action.send.id);
+				sends.set(id, action.send.path ?? '');
+				answer({ digest: { id, fileNum: 0, fileSize: enc('first').length, lastModified: 1 } });
+			} else if (action?.sendConfirm) {
+				const id = Number(action.sendConfirm.id);
+				answer({
+					block: { id, fileNum: 0, data: enc(FILES[sends.get(id) ?? ''] ?? ''), compressed: false, blkId: 0 }
+				});
+				answer({ done: { id, fileNum: 0 } });
+			}
+		};
+		const ft = new RDFileTransfer({
+			proto,
+			sendMessage: (msg) => dropDevice(msg),
+			emit: (event: string, ...args: unknown[]) =>
+				events.push([event, (args[0] as Record<string, unknown>) || {}]),
+			ensureConnected: async () => {},
+			isConnected: () => true
+		});
+		ftRef.ft = ft;
+		(ft as unknown as { TRANSFER_STALL_MS: number }).TRANSFER_STALL_MS = 40;
+		ft.enable();
+		ft.downloadFolderAsZip('/ops', { name: 'mix', isDir: true, size: 0, entryType: 0 } as never);
+		const isFolderDone = ([ev, d]: [string, Record<string, unknown>]) =>
+			(ev === 'file_transfer_complete' || ev === 'file_transfer_error') && !!d.isFolder;
+		await vi.waitFor(() => expect(events.some(isFolderDone)).toBe(true), { timeout: 5000 });
+		const done = events.find(isFolderDone)!;
+		// The job fails outright (no silent skip), and no archive is saved.
+		expect(done[0]).toBe('file_transfer_error');
+		expect(done[1].skippedFiles).toBeFalsy();
+		expect(saved).toHaveLength(0);
 	});
 });
 
