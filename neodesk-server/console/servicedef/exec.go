@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // commandTimeout is how long one command may take.
@@ -51,7 +51,7 @@ func run(ctx context.Context, name string, args []string, shown string) (string,
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
 	if err == nil {
-		return advancedconfig.DecodeUTF8(stdout.Bytes()), nil
+		return httpx.DecodeUTF8(stdout.Bytes()), nil
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return "", errors.New("spawnSync " + name + " ETIMEDOUT")
@@ -60,7 +60,7 @@ func run(ctx context.Context, name string, args []string, shown string) (string,
 	if errors.As(err, &exit) {
 		message := "Command failed: " + shown
 		if stderr.Len() > 0 {
-			message += "\n" + advancedconfig.DecodeUTF8(stderr.Bytes())
+			message += "\n" + httpx.DecodeUTF8(stderr.Bytes())
 		}
 		return "", errors.New(message)
 	}

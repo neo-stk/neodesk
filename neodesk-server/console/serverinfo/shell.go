@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"runtime"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // shellTimeout is how long the restart command may take.
@@ -51,7 +53,7 @@ func runShellWithin(ctx context.Context, dir, command string, limit time.Duratio
 	if errors.As(err, &exit) {
 		message := "Command failed: " + command
 		if stderr.Len() > 0 {
-			message += "\n" + decodeUTF8(stderr.Bytes())
+			message += "\n" + httpx.DecodeUTF8(stderr.Bytes())
 		}
 		return errors.New(message)
 	}

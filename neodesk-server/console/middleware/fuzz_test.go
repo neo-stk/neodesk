@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // trackedBody counts what the parsers take from a request body and the
@@ -142,7 +144,7 @@ func FuzzJSONBody(f *testing.F) {
 
 		// The rule itself, for a plain UTF-8 JSON body
 		if mt.full == "application/json" && encoding == "" && lookupCharset(charsetOf(mt)) == charsetUTF8 {
-			text := bytes.TrimPrefix([]byte(decodeUTF8(data)), []byte(byteOrderMark))
+			text := bytes.TrimPrefix([]byte(httpx.DecodeUTF8(data)), []byte(byteOrderMark))
 			trimmed := bytes.Trim(text, " \t\n\r")
 			wantAccept := len(text) == 0 || (len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') && json.Valid(trimmed))
 			if !wantAccept {
@@ -176,7 +178,7 @@ func FuzzJSONBodyRefusals(f *testing.F) {
 			errors.As(err, &gotErr)
 		}})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(httptest.NewRecorder(), req)
 
-		text := bytes.TrimPrefix([]byte(decodeUTF8(data)), []byte(byteOrderMark))
+		text := bytes.TrimPrefix([]byte(httpx.DecodeUTF8(data)), []byte(byteOrderMark))
 		trimmed := bytes.Trim(text, " \t\n\r")
 		valid := len(text) == 0 || (len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') && json.Valid(trimmed))
 		switch {
@@ -210,7 +212,7 @@ func FuzzFormBody(f *testing.F) {
 			errors.As(err, &gotErr)
 		}})(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { passed = r })).ServeHTTP(httptest.NewRecorder(), req)
 
-		text := strings.TrimPrefix(decodeUTF8(data), byteOrderMark)
+		text := strings.TrimPrefix(httpx.DecodeUTF8(data), byteOrderMark)
 		switch {
 		case len(data) > 8192:
 			if gotErr == nil || gotErr.Status != 413 || gotErr.Type != ErrTypeTooLarge {

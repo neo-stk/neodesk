@@ -546,7 +546,7 @@ func TestOracleAddressBook(t *testing.T) {
 func bannedDevices(devices []any) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range devices {
-		if device := asObject(d); idOf(device) != "" && (truthy(device.Get("banned")) || truthy(device.Get("soft_deleted"))) {
+		if device := asObject(d); idOf(device) != "" && (goapi.Truthy(device.Get("banned")) || goapi.Truthy(device.Get("soft_deleted"))) {
 			out[idOf(device)] = true
 		}
 	}

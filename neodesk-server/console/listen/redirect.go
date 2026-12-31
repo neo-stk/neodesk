@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
@@ -260,12 +261,7 @@ func allDigits(s string) bool {
 // nonASCII reports a request target with a byte above 0x7f, which Node's
 // HTTP parser refused with 400.
 func nonASCII(target string) bool {
-	for i := 0; i < len(target); i++ {
-		if target[i] >= 0x80 {
-			return true
-		}
-	}
-	return false
+	return strings.IndexFunc(target, func(r rune) bool { return r >= utf8.RuneSelf }) >= 0
 }
 
 // badRequest is the 400 Node's HTTP parser answered a request it could

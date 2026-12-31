@@ -8,8 +8,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 var t0 = time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC)
 
 func at(min int) time.Time { return t0.Add(time.Duration(min) * time.Minute) }
@@ -104,7 +102,7 @@ func TestRulesValidate(t *testing.T) {
 			t.Errorf("case %d: %+v passed", i, r)
 		}
 	}
-	if ValidateOverrides(ok, &db.BillingRuleOverrides{MinimumMinutes: ptr(30), CapMinutes: ptr(20)}) == nil {
+	if ValidateOverrides(ok, &db.BillingRuleOverrides{MinimumMinutes: new(30), CapMinutes: new(20)}) == nil {
 		t.Error("a package minimum above its cap passed")
 	}
 }
@@ -220,7 +218,7 @@ func TestIdleTimeIsNotBilled(t *testing.T) {
 // back; the hour is left out and the pause ends with the session.
 func TestForgottenSessionStopsBilling(t *testing.T) {
 	eachDatabase(t, func(t *testing.T, database db.Database) {
-		svc, a := newRulesService(t, database, &db.BillingRuleOverrides{IdleExclude: ptr(true)})
+		svc, a := newRulesService(t, database, &db.BillingRuleOverrides{IdleExclude: new(true)})
 		billed, err := svc.RecordActivity("DEV1", "OP1", "", "idle", 3600)
 		if err != nil || !billed {
 			t.Fatalf("RecordActivity: %v %v", billed, err)
@@ -275,7 +273,7 @@ func TestActivityEndsPause(t *testing.T) {
 // finished session and are noted in its ledger.
 func TestMinimumAndCapOnFinish(t *testing.T) {
 	eachDatabase(t, func(t *testing.T, database db.Database) {
-		svc, a := newRulesService(t, database, &db.BillingRuleOverrides{CapMinutes: ptr(90)})
+		svc, a := newRulesService(t, database, &db.BillingRuleOverrides{CapMinutes: new(90)})
 		svc.finalizeSession(a)
 		sess := finished(t, database)
 		if sess.BilledMinutes != 90 {

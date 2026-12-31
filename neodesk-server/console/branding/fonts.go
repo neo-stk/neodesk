@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
@@ -128,7 +127,7 @@ func readDirNames(dir string) []string {
 	}
 	names := make([]string, len(list))
 	for i, e := range list {
-		names[i] = decodeUTF8([]byte(e.Name()))
+		names[i] = httpx.DecodeUTF8([]byte(e.Name()))
 	}
 	return names
 }
@@ -249,7 +248,7 @@ func (s *Service) SearchGoogleFonts(query, category string) (fonts []any, err er
 			if err != nil {
 				return
 			}
-			parsed, err := parseJSON(decodeUTF8(raw))
+			parsed, err := parseJSON(httpx.DecodeUTF8(raw))
 			if err != nil {
 				return
 			}
@@ -326,7 +325,7 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 		if !entry.IsDir() {
 			continue
 		}
-		name := decodeUTF8([]byte(entry.Name()))
+		name := httpx.DecodeUTF8([]byte(entry.Name()))
 		var dir string
 		if try(func() { dir = s.fontDir(name) }) != nil {
 			continue
@@ -343,7 +342,7 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 				if err != nil {
 					return
 				}
-				meta, err := parseJSON(decodeUTF8(raw))
+				meta, err := parseJSON(httpx.DecodeUTF8(raw))
 				if err != nil {
 					return
 				}
@@ -683,7 +682,7 @@ func (s *Service) DownloadFont(ctx context.Context, family string, weights any) 
 
 	files := []any{}
 	var faces []string
-	for _, block := range reFontBlockEnd.Split(decodeUTF8(cssData), -1) {
+	for _, block := range reFontBlockEnd.Split(httpx.DecodeUTF8(cssData), -1) {
 		urlMatch := reFontFileURL.FindStringSubmatch(block)
 		if urlMatch == nil || !strings.Contains(block, "latin") || strings.Contains(block, "latin-ext") {
 			continue

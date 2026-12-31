@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 type nodeInterface struct {
@@ -385,7 +387,7 @@ func (h *harness) runUntilSent(t *testing.T) {
 // localHost is the host name Go publishes for a machine's name: its first
 // label with .local.
 func localHost(hostname string) string {
-	label, _, _ := strings.Cut(strings.Trim(decodeUTF8([]byte(hostname)), "."), ".")
+	label, _, _ := strings.Cut(strings.Trim(httpx.DecodeUTF8([]byte(hostname)), "."), ".")
 	return label + tld
 }
 
@@ -395,7 +397,7 @@ func localHost(hostname string) string {
 // records change; Node wrote names without compression.
 func withLocalHost(t *testing.T, packet []byte, hostname string) []byte {
 	t.Helper()
-	bare, local := appendName(nil, decodeUTF8([]byte(hostname))), appendName(nil, localHost(hostname))
+	bare, local := appendName(nil, httpx.DecodeUTF8([]byte(hostname))), appendName(nil, localHost(hostname))
 	end := func(off int) int {
 		for off < len(packet) && packet[off] != 0 {
 			n := int(packet[off])
@@ -751,7 +753,7 @@ func TestMDNSAnswersAgainstNode(t *testing.T) {
 		reg := newRegistry()
 		reg.register(svc.records(ifaces))
 		nodeSvc := *svc
-		nodeSvc.host = decodeUTF8([]byte(a.Hostname))
+		nodeSvc.host = httpx.DecodeUTF8([]byte(a.Hostname))
 		nodeReg := newRegistry()
 		nodeReg.register(nodeSvc.records(ifaces))
 		for i, p := range a.Packets {

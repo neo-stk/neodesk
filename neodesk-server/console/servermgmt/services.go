@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -184,7 +185,7 @@ func (s *Service) ControlService(ctx context.Context, name, action string) (*Con
 	}
 	return &ControlResult{
 		Name: name, Action: action, ExitCode: code,
-		Stdout: lastUnits(decodeUTF8(stdout), 4096), Stderr: lastUnits(decodeUTF8(stderr), 4096),
+		Stdout: lastUnits(httpx.DecodeUTF8(stdout), 4096), Stderr: lastUnits(httpx.DecodeUTF8(stderr), 4096),
 	}, nil
 }
 
@@ -206,7 +207,7 @@ func (s *Service) output(ctx context.Context, timeout time.Duration, name string
 	if err != nil || code != 0 {
 		return ""
 	}
-	return jsbind.Trim(decodeUTF8(stdout))
+	return jsbind.Trim(httpx.DecodeUTF8(stdout))
 }
 
 // lastUnits is text.slice(-n): the last n UTF-16 code units. A character

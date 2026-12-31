@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // The rows that go straight into the database: devices, help requests,
@@ -91,7 +92,7 @@ func (d *demo) seedChat(ctx context.Context, w *writer, out io.Writer) error {
 	}
 	err := w.db.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM chat_messages WHERE conversation_id IN (`+marks(len(convs))+`)
-			AND text IN (`+marks(len(texts))+`)`, append(anys(convs), anys(texts)...)...); err != nil {
+			AND text IN (`+marks(len(texts))+`)`, append(anylist.Of(convs), anylist.Of(texts)...)...); err != nil {
 			return fmt.Errorf("clear the demo chat: %w", err)
 		}
 		for _, c := range conversations {
@@ -163,7 +164,7 @@ func (d *demo) seedActivity(ctx context.Context, w *writer, out io.Writer) error
 	}
 	count := 0
 	err := w.db.InTx(ctx, func(tx *store.Tx) error {
-		ids := anys(activityDevices)
+		ids := anylist.Of(activityDevices)
 		for _, table := range []string{"activity_sessions", "activity_summaries"} {
 			if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE device_id IN (`+marks(len(ids))+`)`, ids...); err != nil {
 				return fmt.Errorf("clear the demo %s: %w", table, err)
@@ -210,7 +211,7 @@ func (d *demo) seedHistory(ctx context.Context, w *writer, out io.Writer) error 
 			`DELETE FROM peer_metrics WHERE peer_id IN (` + marks(len(ids)) + `)`,
 			`DELETE FROM peer_connection_sessions WHERE host_id IN (` + marks(len(ids)) + `)`,
 		} {
-			if _, err := tx.Exec(ctx, clear, anys(ids)...); err != nil {
+			if _, err := tx.Exec(ctx, clear, anylist.Of(ids)...); err != nil {
 				return fmt.Errorf("clear the demo history: %w", err)
 			}
 		}
@@ -319,7 +320,7 @@ func (d *demo) seedAuthDB(ctx context.Context, w *writer, label string, out io.W
 		for i, e := range auditEntries {
 			details[i] = e.Details
 		}
-		if _, err := w.db.Exec(ctx, `DELETE FROM audit_log WHERE details IN (`+marks(len(details))+`)`, anys(details)...); err != nil {
+		if _, err := w.db.Exec(ctx, `DELETE FROM audit_log WHERE details IN (`+marks(len(details))+`)`, anylist.Of(details)...); err != nil {
 			return fmt.Errorf("clear the demo audit log: %w", err)
 		}
 		for _, e := range auditEntries {
@@ -381,7 +382,7 @@ func (d *demo) seedTickets(ctx context.Context, w *writer) error {
 	}
 	comments := w.has("ticket_comments")
 	return w.db.InTx(ctx, func(tx *store.Tx) error {
-		old, err := selectIDs(ctx, tx, `SELECT id FROM tickets WHERE title IN (`+marks(len(titles))+`)`, anys(titles)...)
+		old, err := selectIDs(ctx, tx, `SELECT id FROM tickets WHERE title IN (`+marks(len(titles))+`)`, anylist.Of(titles)...)
 		if err != nil {
 			return fmt.Errorf("find the demo tickets: %w", err)
 		}

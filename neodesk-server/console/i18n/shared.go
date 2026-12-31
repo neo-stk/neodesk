@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"weak"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // parsedFile is the content of one language file after parsing. Bundles
@@ -38,7 +40,7 @@ func parseFile(raw []byte) (*parsedFile, error) {
 	if held != nil {
 		return held, nil
 	}
-	data, err := parseJSON(strings.TrimPrefix(decodeUTF8(raw), byteOrderMark))
+	data, err := parseJSON(strings.TrimPrefix(httpx.DecodeUTF8(raw), byteOrderMark))
 	if err != nil {
 		return nil, err
 	}

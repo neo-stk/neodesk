@@ -115,11 +115,9 @@ func newReceiver(t *testing.T, statuses ...int) *receiver {
 
 func (r *receiver) count() int { r.mu.Lock(); defer r.mu.Unlock(); return len(r.got) }
 
-func ptr[T any](v T) *T { return &v }
-
 func webhook(t *testing.T, s *Service, url string, events ...Type) (*Target, string) {
 	t.Helper()
-	tg, secret, err := s.Create(context.Background(), Input{Kind: KindWebhook, Name: ptr("Hook"), URL: ptr(url), Events: &events,
+	tg, secret, err := s.Create(context.Background(), Input{Kind: KindWebhook, Name: new("Hook"), URL: new(url), Events: &events,
 		Headers: &map[string]string{"Authorization": "Bearer abc"}}, "admin")
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +218,7 @@ func TestSecretsAreSealedPerTargetAndMasked(t *testing.T) {
 	each(t, func(t *testing.T, db *store.DB) {
 		c := &clock{t: time.Unix(1_800_000_000, 0)}
 		s := newService(t, db, c, &audit{})
-		tg, secret, err := s.Create(context.Background(), Input{Kind: KindWebhook, Name: ptr("A"), URL: ptr("https://a.example/h"),
+		tg, secret, err := s.Create(context.Background(), Input{Kind: KindWebhook, Name: new("A"), URL: new("https://a.example/h"),
 			Events: &[]Type{AlertRaised}, Headers: &map[string]string{"x-api-key": "k-123"}}, "admin")
 		if err != nil {
 			t.Fatal(err)
@@ -240,12 +238,12 @@ func TestSecretsAreSealedPerTargetAndMasked(t *testing.T) {
 			t.Fatalf("view: %+v", v)
 		}
 		// a sealed value copied to another target does not open there
-		other, _, _ := s.Create(context.Background(), Input{Kind: KindWebhook, Name: ptr("B"), URL: ptr("https://b.example/h"), Events: &[]Type{AlertRaised}}, "admin")
+		other, _, _ := s.Create(context.Background(), Input{Kind: KindWebhook, Name: new("B"), URL: new("https://b.example/h"), Events: &[]Type{AlertRaised}}, "admin")
 		if _, err := s.o.Box.Open(KindWebhook, other.ID, "secret", sealedSecret); err == nil {
 			t.Fatal("a secret opens for another target")
 		}
 		// sending the mask back keeps the stored values
-		upd, changes, err := s.Update(context.Background(), tg.ID, Input{Name: ptr("A2"), Secret: ptr(Mask), Headers: &map[string]string{"X-Api-Key": Mask}})
+		upd, changes, err := s.Update(context.Background(), tg.ID, Input{Name: new("A2"), Secret: new(Mask), Headers: &map[string]string{"X-Api-Key": Mask}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -399,7 +397,7 @@ func TestTargetSwitchesOffAfterFailingForLong(t *testing.T) {
 			t.Fatal("a switched-off target got an event")
 		}
 		// switching it on again starts fresh
-		on, _, err := s.Update(ctx, tg.ID, Input{Enabled: ptr(true)})
+		on, _, err := s.Update(ctx, tg.ID, Input{Enabled: new(true)})
 		if err != nil || !on.Enabled || on.Failures != 0 || on.DisabledReason != "" {
 			t.Fatalf("switched on: %+v %v", on, err)
 		}
@@ -484,16 +482,16 @@ func TestScope(t *testing.T) {
 		}
 		mustExec(t, db, `INSERT INTO device_group_members (device_group_id, peer_id) VALUES (?, 'in-group')`, gid)
 		rOrg, rGroup := newReceiver(t, 200), newReceiver(t, 200)
-		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: ptr("org"), URL: ptr(rOrg.srv.URL), Events: &[]Type{DeviceOffline},
-			ScopeType: ptr(ScopeOrganization), ScopeID: ptr("org1")}, "a"); err != nil {
+		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: new("org"), URL: new(rOrg.srv.URL), Events: &[]Type{DeviceOffline},
+			ScopeType: new(ScopeOrganization), ScopeID: new("org1")}, "a"); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: ptr("grp"), URL: ptr(rGroup.srv.URL), Events: &[]Type{DeviceOffline},
-			ScopeType: ptr(ScopeDeviceGroup), ScopeID: ptr(itoa(gid))}, "a"); err != nil {
+		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: new("grp"), URL: new(rGroup.srv.URL), Events: &[]Type{DeviceOffline},
+			ScopeType: new(ScopeDeviceGroup), ScopeID: new(itoa(gid))}, "a"); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: ptr("bad"), URL: ptr(rOrg.srv.URL), Events: &[]Type{DeviceOffline},
-			ScopeType: ptr(ScopeOrganization), ScopeID: ptr("nope")}, "a"); err == nil {
+		if _, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: new("bad"), URL: new(rOrg.srv.URL), Events: &[]Type{DeviceOffline},
+			ScopeType: new(ScopeOrganization), ScopeID: new("nope")}, "a"); err == nil {
 			t.Fatal("a scope that doesn't exist was accepted")
 		}
 		for _, id := range []string{"in-org", "in-group", "elsewhere"} {

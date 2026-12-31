@@ -12,9 +12,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // Logger takes the service's messages. *kit.Logger is one. Messages never
@@ -121,7 +123,7 @@ func New(opts Options) *Service {
 		opts.Now = time.Now
 	}
 	if opts.Sleep == nil {
-		opts.Sleep = sleepContext
+		opts.Sleep = wait.Sleep
 	}
 	if opts.Rand == nil {
 		opts.Rand = randomReader
@@ -167,17 +169,6 @@ func (discardLogger) Info(...any)  {}
 func (discardLogger) Warn(...any)  {}
 func (discardLogger) Error(...any) {}
 
-func sleepContext(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
-}
-
 // environ returns the process environment as a map, with presence.
 func (s *Service) environ() map[string]string {
 	out := map[string]string{}
@@ -214,7 +205,7 @@ func (s *Service) loadBuildEnvironment() map[string]string {
 		return map[string]string{}
 	}
 	extra := map[string]string{}
-	for _, line := range splitLines(decodeUTF8(raw)) {
+	for _, line := range jsbind.Lines(decodeUTF8(raw)) {
 		m := buildEnvLine.FindStringSubmatch(line)
 		if m == nil {
 			continue
@@ -262,11 +253,6 @@ func (s *Service) childEnv(extra map[string]string) []string {
 		out = append(out, k+"="+v)
 	}
 	return out
-}
-
-// splitLines is text.split(/\r?\n/).
-func splitLines(text string) []string {
-	return regexp.MustCompile(`\r?\n`).Split(text, -1)
 }
 
 // relayPort is the port a relay address without one gets: the server info

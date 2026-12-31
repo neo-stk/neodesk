@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // The parts that go through the console's API: users, folders, groups,
@@ -319,7 +321,7 @@ func (d *demo) seedViaAPI(ctx context.Context, c *consoleClient) error {
 			continue
 		}
 		if dv.Tags != "" {
-			if _, err := c.api(ctx, http.MethodPut, "/api/devices/"+dv.ID+"/tags", object{{"tags", anys(strings.Split(dv.Tags, ","))}}); err != nil {
+			if _, err := c.api(ctx, http.MethodPut, "/api/devices/"+dv.ID+"/tags", object{{"tags", anylist.Of(strings.Split(dv.Tags, ","))}}); err != nil {
 				return err
 			}
 		}

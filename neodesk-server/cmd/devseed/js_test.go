@@ -42,11 +42,6 @@ func TestNumbersAndJSONAsJavaScriptWritesThem(t *testing.T) {
 			t.Errorf("numberString(%v) = %s, want %s", c.in, got, c.want)
 		}
 	}
-	for _, c := range []struct{ in, want float64 }{{-2.5, -2}, {2.5, 3}, {0.49999999999999994, 0}, {1.5, 2}} {
-		if got := round(c.in); got != c.want {
-			t.Errorf("round(%v) = %v, want %v", c.in, got, c.want)
-		}
-	}
 	got := mustStringify(object{{"a", "<&>"}, {"b", undefined}, {"c", []any{undefined, 1.5, 1e21, 1e-7, math.Copysign(0, -1)}}})
 	if want := `{"a":"<&>","c":[null,1.5,1e+21,1e-7,0]}`; got != want {
 		t.Errorf("stringify: %s, want %s", got, want)

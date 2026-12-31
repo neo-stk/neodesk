@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 )
@@ -98,7 +99,7 @@ func (h *handlers) processes(ctx context.Context) ([]process, error) {
 	if err != nil {
 		return nil, fmt.Errorf("powershell: %w", err)
 	}
-	return parseGetProcess(decodeUTF8([]byte(out))), nil
+	return parseGetProcess(httpx.DecodeUTF8([]byte(out))), nil
 }
 
 // shownDisks leaves out the file systems of the kernel and ones under one
@@ -239,7 +240,7 @@ func (h *handlers) tail(path string, limit int) ([]string, error) {
 		}
 		buf = append(block, buf...)
 	}
-	lines := strings.Split(decodeUTF8(buf), "\n")
+	lines := strings.Split(httpx.DecodeUTF8(buf), "\n")
 	if pos > 0 {
 		lines = lines[1:]
 	}

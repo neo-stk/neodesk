@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The size limits of uploads. A file may be exactly this long.
@@ -229,7 +230,7 @@ func (s *Service) ListBackgrounds() ([]any, error) {
 	}
 	var found []background
 	for _, entry := range list {
-		name := decodeUTF8([]byte(entry.Name()))
+		name := httpx.DecodeUTF8([]byte(entry.Name()))
 		if !reManagedBackground.MatchString(name) {
 			continue
 		}

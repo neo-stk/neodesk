@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The translations page of the console. These routes read the files in the
@@ -72,7 +74,7 @@ func (b *Bundle) readJSONFile(path string) (data any, message string, ok bool) {
 	if err != nil {
 		return nil, nodeFSMessage(err, "read", path), false
 	}
-	data, err = parseJSON(strings.TrimPrefix(decodeUTF8(raw), byteOrderMark))
+	data, err = parseJSON(strings.TrimPrefix(httpx.DecodeUTF8(raw), byteOrderMark))
 	if err != nil {
 		return nil, err.Error(), false
 	}
@@ -174,7 +176,7 @@ func (h *Handlers) panelLanguages() ([]any, int, error) {
 	}
 	total := len(refs.keys)
 	for _, file := range names {
-		code := strings.Replace(decodeUTF8([]byte(file)), ".json", "", 1)
+		code := strings.Replace(httpx.DecodeUTF8([]byte(file)), ".json", "", 1)
 		reference := code == "en" || code == "pl"
 		broken := func(message string) {
 			languages = append(languages, obj(

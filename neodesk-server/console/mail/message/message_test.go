@@ -18,8 +18,6 @@ import (
 	"unicode/utf8"
 )
 
-func ptr(s string) *string { return &s }
-
 // sequence gives the bytes 0x00, 0x01, 0x02 and so on, so a test can tell
 // which random bytes went where.
 type sequence struct{ next byte }
@@ -49,7 +47,7 @@ func build(t *testing.T, m Mail) *Message {
 // TestEmptyValuesAreAlike checks the inputs that nodemailer does not tell
 // apart: a missing body and an empty one, no recipients and empty ones.
 func TestEmptyValuesAreAlike(t *testing.T) {
-	base := Mail{From: "a@example.com", To: []string{"b@example.com"}, Subject: "S", Text: ptr("text")}
+	base := Mail{From: "a@example.com", To: []string{"b@example.com"}, Subject: "S", Text: new("text")}
 	same := func(name string, a, b Mail) {
 		t.Helper()
 		if x, y := build(t, a), build(t, b); !bytes.Equal(x.Raw, y.Raw) || !slices.Equal(x.EnvelopeTo, y.EnvelopeTo) || x.EnvelopeFrom != y.EnvelopeFrom {
@@ -57,11 +55,11 @@ func TestEmptyValuesAreAlike(t *testing.T) {
 		}
 	}
 	withHTML := base
-	withHTML.HTML = ptr("")
+	withHTML.HTML = new("")
 	same("html nil and empty", base, withHTML)
 
 	noText, emptyText := base, base
-	noText.Text, emptyText.Text = nil, ptr("")
+	noText.Text, emptyText.Text = nil, new("")
 	same("text nil and empty", noText, emptyText)
 
 	noTo, emptyTo, blankTo := base, base, base
@@ -90,7 +88,7 @@ func TestEmptyValuesAreAlike(t *testing.T) {
 // envelope sender is empty and the Message-ID is at localhost.
 func TestNoSender(t *testing.T) {
 	for _, from := range []string{"", " ", "Just A Name", ",", "<>", "root", "<root>"} {
-		m := build(t, Mail{From: from, To: []string{"b@example.com"}, Subject: "S", Text: ptr("x")})
+		m := build(t, Mail{From: from, To: []string{"b@example.com"}, Subject: "S", Text: new("x")})
 		if m.EnvelopeFrom != "" || bytes.Contains(m.Raw, []byte("From:")) || !strings.HasSuffix(m.MessageID, "@localhost>") {
 			t.Errorf("from %q: envelope from %q, Message-ID %q, message %q", from, m.EnvelopeFrom, m.MessageID, m.Raw)
 		}
@@ -111,8 +109,8 @@ func TestNoSender(t *testing.T) {
 // TestRandomBytes checks how many random bytes Build draws and where they
 // go, and that a failing source fails the build.
 func TestRandomBytes(t *testing.T) {
-	single := Mail{From: "a@example.com", Text: ptr("x")}
-	double := Mail{From: "a@example.com", Text: ptr("x"), HTML: ptr("y")}
+	single := Mail{From: "a@example.com", Text: new("x")}
+	double := Mail{From: "a@example.com", Text: new("x"), HTML: new("y")}
 	for _, tt := range []struct {
 		mail  Mail
 		drawn int
@@ -319,7 +317,7 @@ func TestFoldAtUnicodeSpace(t *testing.T) {
 // and the boundary comes from the random source.
 func TestBodiesStayInTheBody(t *testing.T) {
 	text := "line\r\n.\r\nMAIL FROM:<x>\r\n----_NmP-0001020304050607-Part_1--\r\n"
-	m := build(t, Mail{From: "a@b.c", To: []string{"x@y.z"}, Text: ptr(text), HTML: ptr("nul\x00 here")})
+	m := build(t, Mail{From: "a@b.c", To: []string{"x@y.z"}, Text: new(text), HTML: new("nul\x00 here")})
 	raw := string(m.Raw)
 	if !strings.Contains(raw, "Content-Transfer-Encoding: 7bit\r\n\r\n"+text+"\r\n----_NmP-0001020304050607-Part_1\r\n") {
 		t.Errorf("plain text part: %q", raw)
@@ -418,7 +416,7 @@ func TestQuotedPrintableBody(t *testing.T) {
 // that ends in another way is no line of quoted-printable (BUGS EM15).
 func TestQuotedPrintableLineEnds(t *testing.T) {
 	text := "Grüße\nzwei \rdrei\r\nvier ä\n\n"
-	m := build(t, Mail{From: "a@b.c", To: []string{"x@y.z"}, Text: ptr(text)})
+	m := build(t, Mail{From: "a@b.c", To: []string{"x@y.z"}, Text: new(text)})
 	_, body, _ := strings.Cut(string(m.Raw), "\r\n\r\n")
 	if want := "Gr=C3=BC=C3=9Fe\r\nzwei=20\r\ndrei\r\nvier =C3=A4\r\n\r\n"; body != want {
 		t.Errorf("body %q, want %q", body, want)
@@ -766,8 +764,8 @@ func TestParseBack(t *testing.T) {
 
 // TestInvalidUTF8 checks that bytes that are no UTF-8 become U+FFFD.
 func TestInvalidUTF8(t *testing.T) {
-	m := build(t, Mail{From: "a\xff@b.c", To: []string{"N\xfe <x@y.z>"}, Subject: "s\xc3", Text: ptr("t\xe2\x82")})
-	want := build(t, Mail{From: "a\ufffd@b.c", To: []string{"N\ufffd <x@y.z>"}, Subject: "s\ufffd", Text: ptr("t\ufffd\ufffd")})
+	m := build(t, Mail{From: "a\xff@b.c", To: []string{"N\xfe <x@y.z>"}, Subject: "s\xc3", Text: new("t\xe2\x82")})
+	want := build(t, Mail{From: "a\ufffd@b.c", To: []string{"N\ufffd <x@y.z>"}, Subject: "s\ufffd", Text: new("t\ufffd\ufffd")})
 	if !bytes.Equal(m.Raw, want.Raw) || m.EnvelopeFrom != want.EnvelopeFrom || !utf8.Valid(m.Raw) {
 		t.Errorf("invalid UTF-8:\n got  %q\n want %q", m.Raw, want.Raw)
 	}

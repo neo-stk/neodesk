@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
@@ -77,7 +78,7 @@ var (
 // and lines without a key are skipped; a key set twice has its last value.
 func ParseEnvFile(content string) map[string]string {
 	out := map[string]string{}
-	for _, line := range splitEnvLines(content) {
+	for _, line := range jsbind.Lines(content) {
 		trimmed := jsTrim(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue

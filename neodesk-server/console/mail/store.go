@@ -42,16 +42,12 @@ func setSetting(ctx context.Context, q store.Querier, key, value string) error {
 // hasEmailNotificationSent). The three texts are compared as they are:
 // case and white space count.
 func (s *Service) HasEmailNotificationSent(ctx context.Context, eventType, eventID, recipient string) (bool, error) {
-	var one int
-	err := s.opts.DB.QueryRow(ctx, `SELECT 1 FROM email_notification_log
-		WHERE event_type = ? AND event_id = ? AND recipient = ?`, eventType, eventID, recipient).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
+	found, err := s.opts.DB.Exists(ctx, `SELECT 1 FROM email_notification_log
+		WHERE event_type = ? AND event_id = ? AND recipient = ?`, eventType, eventID, recipient)
 	if err != nil {
 		return false, fmt.Errorf("read the notification log: %w", err)
 	}
-	return true, nil
+	return found, nil
 }
 
 // LogEmailNotificationSent notes in the notification log that the

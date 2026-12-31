@@ -341,15 +341,15 @@ func (d *demo) buildInventory(dv *devInfo) (hardware, software) {
 		}
 	}
 	for i := range hw.Disks {
-		hw.Disks[i].UsedGB = round(mul(mul(hw.Disks[i].TotalGB, 0.25+mul(r(), 0.7)), 10)) / 10
+		hw.Disks[i].UsedGB = math.Round(mul(mul(hw.Disks[i].TotalGB, 0.25+mul(r(), 0.7)), 10)) / 10
 	}
 	usage := 0.0
 	if dv.Online {
 		usage = 4 + mul(r(), 50)
 	}
-	hw.CPU.UsagePercent = round(mul(usage, 10)) / 10
+	hw.CPU.UsagePercent = math.Round(mul(usage, 10)) / 10
 	total := mul(memGB, gb)
-	hw.Memory = memoryInfo{TotalBytes: total, UsedBytes: round(mul(total, 0.3+mul(r(), 0.55)))}
+	hw.Memory = memoryInfo{TotalBytes: total, UsedBytes: math.Round(mul(total, 0.3+mul(r(), 0.55)))}
 
 	var sw software
 	for _, a := range apps[cls] {
@@ -619,8 +619,8 @@ func (d *demo) historyRows(h historyDevice) ([]availabilityRow, []metricRow, []c
 		days := (t - (d.now - 7*day)) / day
 		metrics = append(metrics, metricRow{
 			PeerID: h.ID,
-			CPU:    round(mul(cpu, 10)) / 10, Mem: round(mul(mem, 10)) / 10,
-			Disk:      round(mul(diskBase+mul(days, 0.4), 10)) / 10,
+			CPU:    math.Round(mul(cpu, 10)) / 10, Mem: math.Round(mul(mem, 10)) / 10,
+			Disk:      math.Round(mul(diskBase+mul(days, 0.4), 10)) / 10,
 			CreatedAt: stamp{t, sqlSeconds},
 		})
 	}

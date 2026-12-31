@@ -1595,7 +1595,7 @@ func TestSignInAndBootstrapBranding(t *testing.T) {
 // from what is stored, as at the upgrade of a server that never had one.
 func forgetMode(t testing.TB, db *store.DB) {
 	t.Helper()
-	if _, err := db.Exec(context.Background(), "DELETE FROM server_config WHERE key = 'branding_mode'"); err != nil && !noConfigTable(db, err) {
+	if _, err := db.Exec(context.Background(), "DELETE FROM server_config WHERE key = 'branding_mode'"); err != nil && !store.MissingTable(db, err) {
 		t.Fatal(err)
 	}
 }

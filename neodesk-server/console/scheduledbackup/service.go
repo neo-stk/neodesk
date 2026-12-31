@@ -40,7 +40,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/reportschedule"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -782,7 +781,16 @@ func (s *Service) nextRun(c Config, status any) time.Time {
 // slotAfter is the first time after t at which a clock in the server's
 // zone shows the time of day.
 func (s *Service) slotAfter(t time.Time, timeOfDay string) time.Time {
-	return reportschedule.Timing{Frequency: reportschedule.Daily, TimeOfDay: timeOfDay}.NextSlot(t, s.location())
+	hour, _ := strconv.Atoi(timeOfDay[:2])
+	minute, _ := strconv.Atoi(timeOfDay[3:])
+	zone := s.location()
+	local := t.In(zone)
+	slot := time.Date(local.Year(), local.Month(), local.Day(), hour, minute, 0, 0, zone)
+	for !slot.After(t) {
+		local = local.AddDate(0, 0, 1)
+		slot = time.Date(local.Year(), local.Month(), local.Day(), hour, minute, 0, 0, zone)
+	}
+	return slot
 }
 
 // location is Options.Location, else the server's time zone.
@@ -805,11 +813,12 @@ func parseDate(v any) (int64, bool) {
 	if !ok || text == "" {
 		return 0, false
 	}
-	t, err := time.Parse(time.RFC3339Nano, text)
-	if err != nil {
-		return 0, false
+	for _, layout := range []string{"2006-01-02T15:04:05.000Z07:00", time.RFC3339Nano, "2006-01-02"} {
+		if t, err := time.Parse(layout, text); err == nil {
+			return t.UnixMilli(), true
+		}
 	}
-	return t.UnixMilli(), true
+	return 0, false
 }
 
 // Run is the job: every minute RunIfDue, until ctx ends. A failed run is

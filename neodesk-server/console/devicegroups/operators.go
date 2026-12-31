@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Who hears of a device: the folder it is in, and the accounts on the
@@ -194,10 +195,7 @@ func ResolveOperatorEmailsForDevice(ctx context.Context, db *store.DB, deviceID 
 	if len(names) == 0 {
 		return out, nil
 	}
-	args := make([]any, len(names))
-	for i, name := range names {
-		args[i] = name
-	}
+	args := anylist.Of(names)
 	rows, err := Rows(ctx, db, `SELECT username, email FROM users
 		WHERE username IN (`+strings.TrimSuffix(strings.Repeat("?,", len(names)), ",")+`) AND email IS NOT NULL AND email != ''
 		AND `+db.Pick(`COALESCE(disabled, 0) = 0`, `COALESCE(disabled, FALSE) = FALSE`), args...)

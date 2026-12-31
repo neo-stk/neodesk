@@ -24,7 +24,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
@@ -530,22 +530,14 @@ func (r Report) Object() *Object {
 		out.Set("error", "Language not found")
 		return out
 	}
-	out.Set("missing", stringList(r.Missing))
-	out.Set("extra", stringList(r.Extra))
+	out.Set("missing", anylist.Of(r.Missing))
+	out.Set("extra", anylist.Of(r.Extra))
 	if r.Counted {
 		if math.IsNaN(r.CoveragePercent) {
 			out.Set("coverage_percent", nil)
 		} else {
 			out.Set("coverage_percent", r.CoveragePercent)
 		}
-	}
-	return out
-}
-
-func stringList(in []string) []any {
-	out := make([]any, len(in))
-	for i, s := range in {
-		out[i] = s
 	}
 	return out
 }

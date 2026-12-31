@@ -190,7 +190,7 @@ func MergeAddressBookData(data any, opts MergeOptions) string {
 	banned := map[string]bool{}
 	for _, d := range opts.Devices {
 		device := asObject(d)
-		if id := idOf(device); id != "" && (truthy(device.Get("banned")) || truthy(device.Get("soft_deleted"))) {
+		if id := idOf(device); id != "" && (goapi.Truthy(device.Get("banned")) || goapi.Truthy(device.Get("soft_deleted"))) {
 			banned[id] = true
 		}
 	}
@@ -256,11 +256,11 @@ func mergePeerFields(peer, device *goapi.Object, tags []string) *goapi.Object {
 	}
 	peer.Set("id", text(or(peer.Get("id"), device.Get("id"))))
 	fill := func(key string, sources ...string) {
-		if truthy(peer.Get(key)) {
+		if goapi.Truthy(peer.Get(key)) {
 			return
 		}
 		for _, source := range sources {
-			if value := device.Get(source); truthy(value) {
+			if value := device.Get(source); goapi.Truthy(value) {
 				peer.Set(key, goapi.String(value))
 				return
 			}

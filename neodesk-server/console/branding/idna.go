@@ -3,6 +3,7 @@ package branding
 import (
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -28,13 +29,7 @@ const (
 // A label that already is Punycode must decode to something that would
 // have been written that way. ok is false for a host that is refused.
 func domainToASCII(domain string) (string, bool) {
-	ascii := true
-	for i := 0; i < len(domain); i++ {
-		if domain[i] >= 0x80 {
-			ascii = false
-			break
-		}
-	}
+	ascii := isASCII(domain)
 	if ascii {
 		domain = strings.ToLower(domain)
 	} else {
@@ -72,12 +67,7 @@ func domainToASCII(domain string) (string, bool) {
 }
 
 func isASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
-			return false
-		}
-	}
-	return true
+	return strings.IndexFunc(s, func(r rune) bool { return r >= utf8.RuneSelf }) < 0
 }
 
 // validPunycodeLabel reports whether an "xn--" label is one the mapping

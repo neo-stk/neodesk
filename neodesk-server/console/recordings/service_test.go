@@ -370,10 +370,9 @@ func TestSweepEndsStaleAndDeletesExpired(t *testing.T) {
 // TestResolveRules: device over group over organization over server; the
 // strictest group wins; retention from the organization, else the server.
 func TestResolveRules(t *testing.T) {
-	d := func(n int64) *int64 { return &n }
 	rules := []Rule{
-		{Scope: ScopeServer, Mode: ModeOff, RetentionDays: d(30)},
-		{Scope: ScopeOrg, ScopeID: "acme", Mode: ModeOnRequest, RetentionDays: d(0)},
+		{Scope: ScopeServer, Mode: ModeOff, RetentionDays: new(int64(30))},
+		{Scope: ScopeOrg, ScopeID: "acme", Mode: ModeOnRequest, RetentionDays: new(int64(0))},
 		{Scope: ScopeOrg, ScopeID: "strict", Mode: ModeAlways},
 		{Scope: ScopeGroup, ScopeID: "g1", Mode: ModeOff},
 		{Scope: ScopeGroup, ScopeID: "g2", Mode: ModeAlways},
@@ -924,19 +923,17 @@ func TestTheStartStaysAfterTheEnd(t *testing.T) {
 func TestSettingsChecks(t *testing.T) {
 	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
 		ctx := context.Background()
-		str := func(v string) *string { return &v }
-		n := func(v int) *int { return &v }
 		neg := int64(-1)
 		bad := []struct {
 			c     SettingsChange
 			field string
 		}{
-			{SettingsChange{Storage: str("ftp")}, "storage"},
-			{SettingsChange{Folder: str("relative/path")}, "folder"},
+			{SettingsChange{Storage: new("ftp")}, "storage"},
+			{SettingsChange{Folder: new("relative/path")}, "folder"},
 			{SettingsChange{CapBytes: &neg}, "cap_bytes"},
-			{SettingsChange{WarnPercent: n(100)}, "warn_percent"},
-			{SettingsChange{Storage: str("s3")}, "s3.endpoint"},
-			{SettingsChange{Storage: str("s3"), S3: &S3Config{Endpoint: "https://s3.example", Bucket: "b", AccessKey: "a"}}, "s3.secret_key"},
+			{SettingsChange{WarnPercent: new(100)}, "warn_percent"},
+			{SettingsChange{Storage: new("s3")}, "s3.endpoint"},
+			{SettingsChange{Storage: new("s3"), S3: &S3Config{Endpoint: "https://s3.example", Bucket: "b", AccessKey: "a"}}, "s3.secret_key"},
 		}
 		for _, b := range bad {
 			var p *SettingsProblem
@@ -969,12 +966,11 @@ func TestSettingsThatCantBeRead(t *testing.T) {
 func TestSettingsKeepTheBucketInUseComplete(t *testing.T) {
 	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
 		ctx := context.Background()
-		str := func(v string) *string { return &v }
 		if err := s.SaveSettings(ctx, SettingsChange{S3: &S3Config{Endpoint: "https://s3.example"}}); err != nil {
 			t.Fatalf("an unfinished bucket while the folder is in use: %v", err)
 		}
 		full := S3Config{Endpoint: "https://s3.example", Bucket: "b", AccessKey: "a"}
-		if err := s.SaveSettings(ctx, SettingsChange{Storage: str("s3"), S3: &full, S3Secret: str("SECRET")}); err != nil {
+		if err := s.SaveSettings(ctx, SettingsChange{Storage: new("s3"), S3: &full, S3Secret: new("SECRET")}); err != nil {
 			t.Fatal(err)
 		}
 		for _, b := range []struct {
@@ -982,7 +978,7 @@ func TestSettingsKeepTheBucketInUseComplete(t *testing.T) {
 			field string
 		}{
 			{SettingsChange{S3: &S3Config{Endpoint: "https://s3.example", AccessKey: "a"}}, "s3.bucket"},
-			{SettingsChange{S3Secret: str("")}, "s3.secret_key"},
+			{SettingsChange{S3Secret: new("")}, "s3.secret_key"},
 		} {
 			var p *SettingsProblem
 			if err := s.SaveSettings(ctx, b.c); !errors.As(err, &p) || p.Field != b.field {

@@ -101,11 +101,11 @@ func EncodeURL(s string) string {
 		case i+1 == len(s):
 			b.WriteString("%25")
 			i++
-		case !isHex(s[i+1]):
+		case !IsHex(s[i+1]):
 			b.WriteString("%25")
 			i++
 			i += encode(i)
-		case i+2 == len(s) || isHex(s[i+2]):
+		case i+2 == len(s) || IsHex(s[i+2]):
 			b.WriteByte('%')
 			i++
 		default:

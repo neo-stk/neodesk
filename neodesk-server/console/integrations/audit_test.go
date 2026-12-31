@@ -314,14 +314,14 @@ func TestNamedTargetsGetAuditEntriesOnlyWithoutAScope(t *testing.T) {
 		r := newReceiver(t, 200)
 		create := func(name string, scope *string, scopeID *string) string {
 			t.Helper()
-			tg, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: ptr(name), URL: ptr(r.srv.URL), Events: &[]Type{DeviceOffline},
+			tg, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: new(name), URL: new(r.srv.URL), Events: &[]Type{DeviceOffline},
 				ScopeType: scope, ScopeID: scopeID}, "a")
 			if err != nil {
 				t.Fatal(err)
 			}
 			return tg.ID
 		}
-		whole, scoped := create("whole", nil, nil), create("org", ptr(ScopeOrganization), ptr("org1"))
+		whole, scoped := create("whole", nil, nil), create("org", new(ScopeOrganization), new("org1"))
 		s.AddRouter(func(context.Context, Event) []string { return []string{whole, scoped} })
 		sink := &endpoints{s: s}
 		for ty, want := range map[Type]string{
@@ -473,14 +473,14 @@ func TestNamedTargetsGetAlertsOnlyInTheirScope(t *testing.T) {
 		r := newReceiver(t, 200)
 		create := func(name string, scope *string, scopeID *string) string {
 			t.Helper()
-			tg, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: ptr(name), URL: ptr(r.srv.URL), Events: &[]Type{DeviceOffline},
+			tg, _, err := s.Create(ctx, Input{Kind: KindWebhook, Name: new(name), URL: new(r.srv.URL), Events: &[]Type{DeviceOffline},
 				ScopeType: scope, ScopeID: scopeID}, "a")
 			if err != nil {
 				t.Fatal(err)
 			}
 			return tg.ID
 		}
-		whole, scoped := create("whole", nil, nil), create("org", ptr(ScopeOrganization), ptr("org1"))
+		whole, scoped := create("whole", nil, nil), create("org", new(ScopeOrganization), new("org1"))
 		s.AddRouter(func(context.Context, Event) []string { return []string{whole, scoped} })
 		sink := &endpoints{s: s}
 		for _, tc := range []struct {
@@ -525,10 +525,10 @@ func TestAlertsAreScopedAsTheyGoOut(t *testing.T) {
 		for _, tc := range []struct {
 			r     *receiver
 			scope *string
-		}{{scoped, ptr(ScopeOrganization)}, {whole, nil}} {
-			in := Input{Kind: KindWebhook, Name: ptr("Hook"), URL: ptr(tc.r.srv.URL), Events: &[]Type{AlertRaised}, ScopeType: tc.scope}
+		}{{scoped, new(ScopeOrganization)}, {whole, nil}} {
+			in := Input{Kind: KindWebhook, Name: new("Hook"), URL: new(tc.r.srv.URL), Events: &[]Type{AlertRaised}, ScopeType: tc.scope}
 			if tc.scope != nil {
-				in.ScopeID = ptr("org1")
+				in.ScopeID = new("org1")
 			}
 			if _, _, err := s.Create(ctx, in, "a"); err != nil {
 				t.Fatal(err)

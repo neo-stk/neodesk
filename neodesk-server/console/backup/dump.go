@@ -266,7 +266,7 @@ func sqliteValueJSON(v any) []byte {
 	case float64:
 		return []byte(jsbind.Number(x).JSON())
 	case string:
-		return jsQuote(nil, nodeUTF8([]byte(x)))
+		return jsQuote(nil, httpx.DecodeUTF8([]byte(x)))
 	case []byte:
 		return bufJSON(x)
 	}

@@ -382,3 +382,12 @@ func (v Value) JSON() string {
 
 // IsNumber is typeof v === 'number'.
 func (v Value) IsNumber() bool { return v.kind == kindNumber }
+
+// Lines cuts text at "\n" and "\r\n".
+func Lines(text string) []string {
+	lines := strings.Split(text, "\n")
+	for i := 0; i < len(lines)-1; i++ {
+		lines[i] = strings.TrimSuffix(lines[i], "\r")
+	}
+	return lines
+}

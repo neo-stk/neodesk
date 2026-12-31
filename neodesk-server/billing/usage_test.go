@@ -122,8 +122,8 @@ func TestASessionOverAMonthsEndIsOneSession(t *testing.T) {
 		march, april int
 	}{
 		{"rounded up to 15 minutes", 15, nil, 2 * time.Minute, 1, 14},
-		{"free below 100 seconds", 1, &db.BillingRuleOverrides{FreeSeconds: ptr(100)}, 90 * time.Second, 0, 0},
-		{"a minimum of 10 minutes", 1, &db.BillingRuleOverrides{MinimumMinutes: ptr(10)}, 3 * time.Minute, 1, 9},
+		{"free below 100 seconds", 1, &db.BillingRuleOverrides{FreeSeconds: new(100)}, 90 * time.Second, 0, 0},
+		{"a minimum of 10 minutes", 1, &db.BillingRuleOverrides{MinimumMinutes: new(10)}, 3 * time.Minute, 1, 9},
 		{"half minutes on both sides", 1, nil, 61 * time.Second, 1, 1},
 	} {
 		for _, tick := range []bool{false, true} {

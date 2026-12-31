@@ -551,13 +551,10 @@ func (s *Service) Run(ctx context.Context) {
 // forget deletes the marks that say nothing any more, and those of
 // accounts that are gone.
 func (s *Service) forget(ctx context.Context, now time.Time) {
-	const old = ` FROM security_detection_marks WHERE (kind IN ('role', 'session', 'sweep') AND at_ms < ?)
+	const old = `security_detection_marks WHERE (kind IN ('role', 'session', 'sweep') AND at_ms < ?)
 		OR (kind = 'fleet' AND NOT EXISTS (SELECT 1 FROM users u WHERE CAST(u.id AS TEXT) = security_detection_marks.subject))`
 	cutoff := now.Add(-(MaxMinutes*time.Minute + sweepAgain)).UnixMilli()
-	if found, err := s.o.DB.WorthWriting(ctx, `SELECT 1`+old+` LIMIT 1`, cutoff); err != nil || !found {
-		return
-	}
-	if _, err := s.o.DB.Exec(ctx, `DELETE`+old, cutoff); err != nil {
+	if err := s.o.DB.DeleteSome(ctx, old, cutoff); err != nil {
 		s.o.Warn("Old detection marks can't be deleted:", err.Error())
 	}
 }

@@ -119,7 +119,7 @@ func NormalizeGroupPayload(body map[string]any) GroupPayload {
 			break
 		}
 	}
-	if truthy(body["guid"]) {
+	if goapi.Truthy(body["guid"]) {
 		p.GUID = cut(jsTrim(goapi.String(body["guid"])), 64)
 	}
 	name := jsTrim(text(body["name"]))
@@ -171,25 +171,9 @@ func (p GroupPayload) UpdateFields() GroupFields {
 	return GroupFields{Name: &p.Name, Note: p.Note, TeamID: p.TeamID, SourceType: &p.SourceType, TagFilter: &p.TagFilter}
 }
 
-// truthy reports whether a decoded JSON value counts as set in
-// JavaScript: nil, false, 0, NaN and "" do not.
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case string:
-		return x != ""
-	case float64:
-		return x != 0 && !math.IsNaN(x)
-	}
-	return true
-}
-
 // or is JavaScript's a || b.
 func or(a, b any) any {
-	if truthy(a) {
+	if goapi.Truthy(a) {
 		return a
 	}
 	return b
@@ -197,7 +181,7 @@ func or(a, b any) any {
 
 // text is JavaScript's String(v || ”).
 func text(v any) string {
-	if !truthy(v) {
+	if !goapi.Truthy(v) {
 		return ""
 	}
 	return goapi.String(v)

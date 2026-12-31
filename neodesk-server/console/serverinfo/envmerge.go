@@ -60,21 +60,12 @@ func (f *EnvFile) Keys() []string {
 	return append([]string(nil), f.keys...)
 }
 
-// splitEnvLines cuts text at "\n" and "\r\n".
-func splitEnvLines(content string) []string {
-	lines := strings.Split(content, "\n")
-	for i := 0; i < len(lines)-1; i++ {
-		lines[i] = strings.TrimSuffix(lines[i], "\r")
-	}
-	return lines
-}
-
 // ParseEnvLines reads env file text. A line without "=" or without a key
 // before it counts as a comment. The key is trimmed; the value is what
 // follows the first "=", read by EnvValue.
 func ParseEnvLines(content string) *EnvFile {
 	f := &EnvFile{values: map[string]string{}}
-	for _, raw := range splitEnvLines(content) {
+	for _, raw := range jsbind.Lines(content) {
 		trimmed := jsTrim(raw)
 		if trimmed == "" {
 			f.Entries = append(f.Entries, EnvLine{Type: EnvBlank, Raw: raw})
@@ -366,7 +357,7 @@ func BuildFreshEnv(templateContent string) string {
 // trimmed. Comment lines and "export KEY=value" lines do not.
 func UpsertEnvKey(existingContent, key, value string) string {
 	written := EnvQuote(value)
-	lines := splitEnvLines(existingContent)
+	lines := jsbind.Lines(existingContent)
 	replaced := false
 	for i, line := range lines {
 		trimmed := jsTrim(line)

@@ -92,7 +92,7 @@ func (e *Engine) parsePeer(row *goapi.Object) peer {
 				}
 			}
 		}
-	} else if Truthy(raw) {
+	} else if goapi.Truthy(raw) {
 		if parsed, err := ParseJSON(e.clock.String(raw)); err == nil {
 			info = parsed
 		}
@@ -107,7 +107,7 @@ func (e *Engine) parsePeer(row *goapi.Object) peer {
 	p.ip = or(ip, ipFound, or(row.Get("ip"), true, ""))
 	p.banReason = or(row.Get("banned_reason"), true, "")
 	if e.db.IsPostgres() {
-		p.online, p.banned = Truthy(row.Get("status_online")), Truthy(row.Get("is_banned"))
+		p.online, p.banned = goapi.Truthy(row.Get("status_online")), goapi.Truthy(row.Get("is_banned"))
 	} else {
 		p.online, p.banned = row.Get("status_online") == float64(1), row.Get("is_banned") == float64(1)
 	}
@@ -483,7 +483,7 @@ func (e *Engine) inventoryDocument(v any) (any, error) {
 	if e.db.IsPostgres() && (v == nil || isObject(v)) {
 		return v, nil
 	}
-	if !Truthy(v) {
+	if !goapi.Truthy(v) {
 		return goapi.NewObject(), nil
 	}
 	return ParseJSON(e.clock.String(v))

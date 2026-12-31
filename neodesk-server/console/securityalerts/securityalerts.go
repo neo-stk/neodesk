@@ -468,17 +468,7 @@ func (s *Service) Sweep(ctx context.Context) {
 		return
 	}
 	s.cleaned = now
-	const old = ` FROM security_alert_items WHERE sent_ms IS NOT NULL AND sent_ms < ?`
-	cutoff := now.Add(-keep).UnixMilli()
-	// looked for on a read connection first: the delete would hold the
-	// console's one write connection on SQLite while it scans
-	if found, err := s.opts.DB.WorthWriting(ctx, `SELECT 1`+old+` LIMIT 1`, cutoff); err != nil || !found {
-		if err != nil {
-			s.log.Warn("Removing old security alert items failed:", err.Error())
-		}
-		return
-	}
-	if _, err := s.opts.DB.Exec(ctx, `DELETE`+old, cutoff); err != nil {
+	if err := s.opts.DB.DeleteSome(ctx, `security_alert_items WHERE sent_ms IS NOT NULL AND sent_ms < ?`, now.Add(-keep).UnixMilli()); err != nil {
 		s.log.Warn("Removing old security alert items failed:", err.Error())
 	}
 }

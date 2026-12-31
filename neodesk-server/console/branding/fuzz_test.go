@@ -442,7 +442,7 @@ func FuzzBrandingURL(f *testing.F) {
 	})
 	f.Fuzz(func(t *testing.T, input string) {
 		// the routes hand over text from JSON: broken UTF-8 has become U+FFFD
-		input = decodeUTF8([]byte(input))
+		input = httpx.DecodeUTF8([]byte(input))
 		out, ok, err := caughtOK(validateBrandingURL, input)
 		if err != nil {
 			t.Fatalf("error %v", err)
@@ -503,7 +503,7 @@ func FuzzSanitizers(f *testing.F) {
 		})
 	}
 	f.Fuzz(func(t *testing.T, input string) {
-		input = decodeUTF8([]byte(input))
+		input = httpx.DecodeUTF8([]byte(input))
 
 		// one SVG document with nothing that runs or loads, or nothing at
 		// all, which cleaning again leaves as it is (BUGS BR13)
@@ -566,7 +566,7 @@ func FuzzFontFile(f *testing.F) {
 		f.Add("", "page.html", mimeType, []byte("<script>x</script>"))
 	}
 	f.Fuzz(func(t *testing.T, family, fileName, mimeType string, content []byte) {
-		family, fileName = decodeUTF8([]byte(family)), decodeUTF8([]byte(fileName))
+		family, fileName = httpx.DecodeUTF8([]byte(family)), httpx.DecodeUTF8([]byte(fileName))
 		if len(content) > 1<<16 {
 			content = content[:1<<16]
 		}

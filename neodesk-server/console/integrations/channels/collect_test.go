@@ -46,14 +46,14 @@ func newCollectRig(t *testing.T, db *store.DB) *collectRig {
 func (r *collectRig) channel(h *hook, kind, org string) *integrations.Target {
 	r.t.Helper()
 	events := []integrations.Type{integrations.AlertRaised}
-	in := integrations.Input{Kind: kind, Name: ptr("C " + kind + org), Events: &events}
+	in := integrations.Input{Kind: kind, Name: new("C " + kind + org), Events: &events}
 	if kind == integrations.KindWebhook {
 		in.URL = &h.srv.URL
 	} else {
 		in.Settings, in.Secrets = &map[string]any{"language": "en"}, &map[string]string{"webhook_url": h.srv.URL + "/services/T0/B0/x"}
 	}
 	if org != "" {
-		in.ScopeType, in.ScopeID = ptr(integrations.ScopeOrganization), &org
+		in.ScopeType, in.ScopeID = new(integrations.ScopeOrganization), &org
 	}
 	tg, _, err := r.s.Create(context.Background(), in, "admin")
 	if err != nil {

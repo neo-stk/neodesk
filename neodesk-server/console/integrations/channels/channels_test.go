@@ -464,8 +464,6 @@ func newHook(t *testing.T, status int) *hook {
 	return h
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func service(t *testing.T, db *store.DB) *integrations.Service {
 	t.Helper()
 	if err := integrations.Ensure(context.Background(), db); err != nil {
@@ -496,7 +494,7 @@ func TestChannelDeliversThroughTheCore(t *testing.T) {
 		address := h.srv.URL + "/services/T0/B0/slacksecret"
 		events := []integrations.Type{integrations.HelpRequestOpened}
 		tg, shown, err := s.Create(ctx, integrations.Input{
-			Kind: KindSlack, Name: ptr("Ops"), Events: &events,
+			Kind: KindSlack, Name: new("Ops"), Events: &events,
 			Settings: &map[string]any{"language": "de"}, Secrets: &map[string]string{"webhook_url": address},
 		}, "admin")
 		if err != nil {
@@ -564,7 +562,7 @@ func TestChannelDeliversThroughTheCore(t *testing.T) {
 		}
 
 		// a change that sends the mask back keeps the address
-		if _, _, err := s.Update(ctx, tg.ID, integrations.Input{Name: ptr("Ops 2"), Secrets: &map[string]string{"webhook_url": integrations.Mask}}); err != nil {
+		if _, _, err := s.Update(ctx, tg.ID, integrations.Input{Name: new("Ops 2"), Secrets: &map[string]string{"webhook_url": integrations.Mask}}); err != nil {
 			t.Fatal(err)
 		}
 		after, _ := s.Target(ctx, tg.ID)
@@ -591,7 +589,7 @@ func TestPushoverPostsItsKeysToTheAPI(t *testing.T) {
 		t.Cleanup(func() { PushoverURL = old })
 		events := []integrations.Type{integrations.AlertRaised}
 		secrets := sampleSecrets()[KindPushover]
-		tg, _, err := s.Create(ctx, integrations.Input{Kind: KindPushover, Name: ptr("Phone"), Events: &events, Secrets: &secrets}, "admin")
+		tg, _, err := s.Create(ctx, integrations.Input{Kind: KindPushover, Name: new("Phone"), Events: &events, Secrets: &secrets}, "admin")
 		if err != nil {
 			t.Fatal(err)
 		}

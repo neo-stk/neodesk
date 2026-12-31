@@ -4,6 +4,8 @@ import (
 	"context"
 	"regexp"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 var reThemeID = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
@@ -22,7 +24,7 @@ func (s *Service) ListThemes() ([]any, error) {
 		return nil, fsError(err, "scandir", folder.dir)
 	}
 	for _, entry := range list {
-		file := decodeUTF8([]byte(entry.Name()))
+		file := httpx.DecodeUTF8([]byte(entry.Name()))
 		if !strings.HasSuffix(file, ".json") {
 			continue
 		}
@@ -31,7 +33,7 @@ func (s *Service) ListThemes() ([]any, error) {
 			if err != nil {
 				return
 			}
-			data, err := parseJSON(decodeUTF8(raw))
+			data, err := parseJSON(httpx.DecodeUTF8(raw))
 			if err != nil {
 				return
 			}
@@ -88,7 +90,7 @@ func (s *Service) ApplyTheme(ctx context.Context, id string) (result ThemeResult
 	if err != nil {
 		return ThemeInvalidFormat, fsError(err, "open", file)
 	}
-	preset, err := parseJSON(decodeUTF8(raw))
+	preset, err := parseJSON(httpx.DecodeUTF8(raw))
 	if err != nil {
 		return ThemeInvalidFormat, err
 	}

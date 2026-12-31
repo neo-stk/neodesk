@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 func runDemo(ctx context.Context, args []string, getenv func(string) string, out, errOut io.Writer) error {
@@ -82,7 +84,7 @@ func runDemo(ctx context.Context, args []string, getenv func(string) string, out
 		return err
 	}
 	ids := onlineIDs()
-	if err := os.WriteFile(*onlineFile, []byte(mustStringify(anys(ids))), 0o666); err != nil {
+	if err := os.WriteFile(*onlineFile, []byte(mustStringify(anylist.Of(ids))), 0o666); err != nil {
 		return fmt.Errorf("write the online ids: %w", err)
 	}
 	fmt.Fprintf(out, "%d device IDs for heartbeats written to %s\n", len(ids), *onlineFile)

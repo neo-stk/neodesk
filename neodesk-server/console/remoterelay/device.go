@@ -129,14 +129,14 @@ func readPeer(ctx context.Context, db *store.DB, id string) (*peerRow, error) {
 func (p *peerRow) parse(postgres bool) (*goapi.Object, error) {
 	info, err := p.parsedInfo(postgres)
 	if err != nil {
-		if jsTruthy(driverValue(p.cols["note"])) {
+		if goapi.Truthy(driverValue(p.cols["note"])) {
 			return nil, errNullInfoOS
 		}
 		return nil, err
 	}
 	col := func(name string) any { return driverValue(p.cols[name]) }
 	or := func(v, fallback any) any {
-		if jsTruthy(v) {
+		if goapi.Truthy(v) {
 			return v
 		}
 		return fallback
@@ -147,7 +147,7 @@ func (p *peerRow) parse(postgres bool) (*goapi.Object, error) {
 	}
 	online, banned := col("status_online") == float64(1), col("is_banned") == float64(1)
 	if postgres {
-		online, banned = jsTruthy(col("status_online")), jsTruthy(col("is_banned"))
+		online, banned = goapi.Truthy(col("status_online")), goapi.Truthy(col("is_banned"))
 	}
 	tags := []any{}
 	if text, ok := col("tags").(string); ok && text != "" {
@@ -266,24 +266,6 @@ func driverValue(v any) any {
 		return float64(x)
 	}
 	return v
-}
-
-// jsTruthy is !!value for a value the driver returned; a Buffer and a
-// Date are truthy even when empty.
-func jsTruthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case []byte, time.Time:
-		return true
-	case float64:
-		return x != 0 && x == x
-	case string:
-		return x != ""
-	case bool:
-		return x
-	}
-	return true
 }
 
 // copyFromSignalServer writes the signal server's row of a device into

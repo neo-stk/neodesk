@@ -298,14 +298,6 @@ func (s *Service) insert(ctx context.Context, tx *store.Tx, req Request, row **g
 	return err
 }
 
-// orNull is v || null for a text.
-func orNull(v string) any {
-	if v == "" {
-		return nil
-	}
-	return v
-}
-
 // Approve is approvePendingRegistration: the pending row with the id
 // becomes approved by approvedBy ("admin" when empty) with the server
 // configuration, and its device token becomes due (DeliverToken). It
@@ -323,7 +315,7 @@ func (s *Service) Approve(ctx context.Context, id jsbind.Value, approvedBy strin
 			updated_at = ` + now + `
 		WHERE id = ? AND status = 'pending'`
 	row, changed, err := s.change(ctx, update, id,
-		approvedBy, tokenDue, orNull(cfg.ConsoleURL), orNull(cfg.ServerAddress), orNull(cfg.ServerKey))
+		approvedBy, tokenDue, store.NullIfEmpty(cfg.ConsoleURL), store.NullIfEmpty(cfg.ServerAddress), store.NullIfEmpty(cfg.ServerKey))
 	if err != nil {
 		return nil, false, fmt.Errorf("approve registration: %w", err)
 	}

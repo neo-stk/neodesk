@@ -139,14 +139,6 @@ func (t *Time) Std() *time.Time {
 	return &v
 }
 
-// Ptr is a pointer to the time, nil when it is zero.
-func (t Time) Ptr() *Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
-}
-
 // Scan implements sql.Scanner.
 func (t *Time) Scan(src any) error {
 	*t = Time{}

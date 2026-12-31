@@ -192,7 +192,7 @@ func anonymiseAudit(ctx context.Context, c *columns, p person) (int64, error) {
 	for _, n := range []string{p.Username, p.Email} {
 		if len(n) >= 2 {
 			where = append(where, store.FoldCaseSQL(c.q.Dialect(), `details`)+` LIKE ? ESCAPE '\'`)
-			args = append(args, "%"+escapeLikeText(strings.ToLower(n))+"%")
+			args = append(args, "%"+store.EscapeLike(strings.ToLower(n))+"%")
 		}
 	}
 	rows, err := c.q.Query(ctx, `SELECT id, details, user_id, `+pick(target, "target_user_id", "NULL")+` FROM audit_log WHERE `+strings.Join(where, " OR "), args...)
@@ -332,10 +332,6 @@ func pick(ok bool, yes, no string) string {
 		return yes
 	}
 	return no
-}
-
-func escapeLikeText(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 // anonymiseTickets keeps the tickets and comments without the person.
@@ -554,7 +550,7 @@ func forgetOwn(ctx context.Context, c *columns, p person) (int64, error) {
 		{"client_feature_policies", `subject_type = 'user' AND subject_id = ?`, []string{"subject_type", "subject_id"}, []any{id}, false},
 		{"strategy_assignments", `target_type = 'user' AND target_key = ?`, []string{"target_type", "target_key"}, []any{p.Username}, false},
 		{"settings", `key IN (?, ?)`, []string{"key"}, []any{"desktop_layout_" + id, "desktop_wallpaper_" + id}, false},
-		{"security_alert_items", `item_key LIKE ? ESCAPE '\'`, []string{"item_key"}, []any{"account:" + escapeLikeText(strings.ToLower(p.Username)) + "@%"}, false},
+		{"security_alert_items", `item_key LIKE ? ESCAPE '\'`, []string{"item_key"}, []any{"account:" + store.EscapeLike(strings.ToLower(p.Username)) + "@%"}, false},
 		{"security_alert_items", `kind = 'detection' AND item_key LIKE ?`, []string{"kind", "item_key"}, []any{"security.%:" + id + ":%"}, false},
 		{"security_detection_marks", `subject = ? AND kind IN ('role', 'session', 'sweep', 'fleet')`, []string{"subject", "kind"}, []any{id}, false},
 	} {

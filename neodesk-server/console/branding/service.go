@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/gate"
@@ -143,7 +144,7 @@ func New(opts Options) (*Service, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read the theme palettes: %w", err)
 		}
-		if parsed, err = parseJSON(decodeUTF8(raw)); err != nil {
+		if parsed, err = parseJSON(httpx.DecodeUTF8(raw)); err != nil {
 			return nil, fmt.Errorf("read the theme palettes %s: %w", where, err)
 		}
 		if parsed == nil {
@@ -414,7 +415,7 @@ func (s *Service) GenerateFavicon() string {
 			s.favicon = defaultFaviconFallback
 			return
 		}
-		s.favicon = decodeUTF8(raw)
+		s.favicon = httpx.DecodeUTF8(raw)
 	})
 	return s.favicon
 }

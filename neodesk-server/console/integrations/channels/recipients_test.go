@@ -18,7 +18,7 @@ func channel(t *testing.T, s *integrations.Service, h *hook, name string, events
 		events = []integrations.Type{}
 	}
 	tg, _, err := s.Create(context.Background(), integrations.Input{
-		Kind: KindSlack, Name: ptr(name), Events: &events, Secrets: &map[string]string{"webhook_url": h.srv.URL + "/" + name},
+		Kind: KindSlack, Name: new(name), Events: &events, Secrets: &map[string]string{"webhook_url": h.srv.URL + "/" + name},
 	}, "admin")
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestRuleChannelsAreChannelsThatExist(t *testing.T) {
 		h := newHook(t, http.StatusOK)
 		ch := channel(t, s, h, "ops")
 		events := []integrations.Type{integrations.AlertRaised}
-		wh, _, err := s.Create(ctx, integrations.Input{Kind: integrations.KindWebhook, Name: ptr("Hook"), URL: ptr(h.srv.URL), Events: &events}, "admin")
+		wh, _, err := s.Create(ctx, integrations.Input{Kind: integrations.KindWebhook, Name: new("Hook"), URL: new(h.srv.URL), Events: &events}, "admin")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +176,7 @@ func TestChannelMayHaveNoEvents(t *testing.T) {
 			t.Errorf("events: %v", tg.Events)
 		}
 		none := []integrations.Type{}
-		_, _, err := s.Create(ctx, integrations.Input{Kind: integrations.KindWebhook, Name: ptr("Hook"), URL: ptr(h.srv.URL), Events: &none}, "admin")
+		_, _, err := s.Create(ctx, integrations.Input{Kind: integrations.KindWebhook, Name: new("Hook"), URL: new(h.srv.URL), Events: &none}, "admin")
 		if bad, ok := integrations.IsInvalid(err); !ok || bad.Field != "events" {
 			t.Errorf("a webhook without events: %v", err)
 		}

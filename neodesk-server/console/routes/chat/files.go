@@ -223,16 +223,7 @@ func attachment(w http.ResponseWriter, filePath string, _ fs.FileInfo) {
 
 // isFileID reports whether id is 32 lower-case hex digits.
 func isFileID(id string) bool {
-	if len(id) != 32 {
-		return false
-	}
-	for i := 0; i < len(id); i++ {
-		c := id[i]
-		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
-		}
-	}
-	return true
+	return len(id) == 32 && strings.Trim(id, "0123456789abcdef") == ""
 }
 
 func lowerASCII(s string) string {

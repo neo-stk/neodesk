@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/brandmode"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -214,12 +213,6 @@ func (s *Service) loadMode(ctx context.Context, stored *Object) string {
 	return mode
 }
 
-// noConfigTable reports the error of a query on a database that has no
-// server_config table: a console database the server never worked on.
-func noConfigTable(db *store.DB, err error) bool {
-	return err != nil && strings.Contains(err.Error(), db.Pick("no such table", "does not exist"))
-}
-
 // readConfig reads one row of server_config. found is false without a
 // row, and without the table.
 func readConfig(ctx context.Context, db *store.DB, key string) (value string, found bool, err error) {
@@ -228,7 +221,7 @@ func readConfig(ctx context.Context, db *store.DB, key string) (value string, fo
 	switch {
 	case err == nil:
 		return v.String, true, nil
-	case errors.Is(err, sql.ErrNoRows), noConfigTable(db, err):
+	case errors.Is(err, sql.ErrNoRows), store.MissingTable(db, err):
 		return "", false, nil
 	}
 	return "", false, err

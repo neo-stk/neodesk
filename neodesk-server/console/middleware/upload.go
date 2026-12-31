@@ -217,7 +217,7 @@ func ParseUpload(r *http.Request, opts UploadOptions) (*Upload, error) {
 			if len(raw) > maxFieldSize {
 				return fail(uploadError(UploadFieldTooLong, p.name, ""))
 			}
-			value := decodeUTF8(raw)
+			value := httpx.DecodeUTF8(raw)
 			if isLatin1Charset(p.charset) {
 				value = httpx.Latin1(string(raw))
 			}
@@ -419,7 +419,7 @@ func isQuotedTextByte(c byte) bool {
 // type "/" subtype, then parameters.
 func partContentType(s string) (major, minor string, params map[string]string, ok bool) {
 	i := 0
-	for i < len(s) && isTokenByte(s[i]) {
+	for i < len(s) && IsTokenByte(s[i]) {
 		i++
 	}
 	if i == 0 || i >= len(s) || s[i] != '/' {
@@ -428,7 +428,7 @@ func partContentType(s string) (major, minor string, params map[string]string, o
 	major = strings.ToLower(s[:i])
 	start := i + 1
 	i = start
-	for i < len(s) && isTokenByte(s[i]) {
+	for i < len(s) && IsTokenByte(s[i]) {
 		i++
 	}
 	if i == start {
@@ -445,7 +445,7 @@ func parseDisposition(s string) (kind string, params map[string]string, ok bool)
 		return "", nil, false
 	}
 	i := 0
-	for i < len(s) && isTokenByte(s[i]) {
+	for i < len(s) && IsTokenByte(s[i]) {
 		i++
 	}
 	params, ok = headerParams(s, i, true)
@@ -480,7 +480,7 @@ func headerParams(s string, i int, disposition bool) (map[string]string, bool) {
 			return nil, false
 		}
 		start := i
-		for i < len(s) && isTokenByte(s[i]) {
+		for i < len(s) && IsTokenByte(s[i]) {
 			i++
 		}
 		if i == len(s) || s[i] != '=' {
@@ -532,13 +532,13 @@ func headerParams(s string, i int, disposition bool) (map[string]string, bool) {
 					return nil, false
 				}
 				if disposition {
-					value = decodeUTF8(b)
+					value = httpx.DecodeUTF8(b)
 				} else {
 					value = httpx.Latin1(string(b))
 				}
 			} else {
 				start = i
-				for i < len(s) && isTokenByte(s[i]) {
+				for i < len(s) && IsTokenByte(s[i]) {
 					i++
 				}
 				if i == start {
@@ -560,7 +560,7 @@ func extendedValue(s string, i int) (string, int, bool) {
 	start := i
 	for i < len(s) && s[i] != '\'' {
 		c := s[i]
-		if !isTokenByte(c) && c != '{' && c != '}' {
+		if !IsTokenByte(c) && c != '{' && c != '}' {
 			return "", 0, false
 		}
 		i++
@@ -587,11 +587,11 @@ func extendedValue(s string, i int) (string, int, bool) {
 			if i+2 >= len(s) || !isHexByte(s[i+1]) || !isHexByte(s[i+2]) {
 				return "", 0, false
 			}
-			b = append(b, hexValue(s[i+1])<<4|hexValue(s[i+2]))
+			b = append(b, httpx.HexValue(s[i+1])<<4|httpx.HexValue(s[i+2]))
 			i += 3
 			continue
 		}
-		if !isTokenByte(c) || c == '*' || c == '\'' || c == '%' {
+		if !IsTokenByte(c) || c == '*' || c == '\'' || c == '%' {
 			break
 		}
 		b = append(b, c)
@@ -599,7 +599,7 @@ func extendedValue(s string, i int) (string, int, bool) {
 	}
 	switch {
 	case charsetName == "utf-8" || charsetName == "utf8":
-		return decodeUTF8(b), i, true
+		return httpx.DecodeUTF8(b), i, true
 	case isLatin1Charset(charsetName):
 		return httpx.Latin1(string(b)), i, true
 	}

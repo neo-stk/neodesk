@@ -1173,8 +1173,8 @@ func TestDecodeUTF8ReplacesLikeBrowsers(t *testing.T) {
 		"\xc3\xc3\xa9":               fffd + "\xc3\xa9",
 		"\x80":                       fffd,
 	} {
-		if got := decodeUTF8([]byte(in)); got != want {
-			t.Errorf("decodeUTF8(%q) = %q, want %q", in, got, want)
+		if got := httpx.DecodeUTF8([]byte(in)); got != want {
+			t.Errorf("httpx.DecodeUTF8(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

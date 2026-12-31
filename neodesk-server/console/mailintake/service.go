@@ -1007,10 +1007,5 @@ func (s *Service) Run(ctx context.Context) {
 // a read connection looks first, so the console's one write connection on
 // SQLite isn't taken for a delete of nothing.
 func (s *Service) Prune(ctx context.Context) {
-	const old = ` FROM mailintake_messages WHERE ticket_id = 0 AND created_ms < ?`
-	cut := s.o.Now().Add(-ignoredKept).UnixMilli()
-	if found, err := s.o.DB.WorthWriting(ctx, `SELECT 1`+old+` LIMIT 1`, cut); err != nil || !found {
-		return
-	}
-	_, _ = s.o.DB.Exec(ctx, `DELETE`+old, cut)
+	_ = s.o.DB.DeleteSome(ctx, `mailintake_messages WHERE ticket_id = 0 AND created_ms < ?`, s.o.Now().Add(-ignoredKept).UnixMilli())
 }

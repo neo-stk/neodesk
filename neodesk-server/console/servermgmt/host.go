@@ -148,10 +148,10 @@ func (h *Host) Snapshot(started time.Time) Snapshot {
 	h.last = in.cpus
 	snap := Snapshot{
 		TS:  httpx.MilliTime(now.UnixMilli()),
-		CPU: Num(jsRound(cpu*10) / 10),
+		CPU: Num(math.Round(cpu*10) / 10),
 		Mem: Memory{
 			Total: Num(in.memTotal), Free: Num(in.free), Used: Num(in.memTotal - in.free),
-			Percent: Num(jsRound(((in.memTotal-in.free)/in.memTotal)*1000) / 10),
+			Percent: Num(math.Round(((in.memTotal-in.free)/in.memTotal)*1000) / 10),
 		},
 		Swap: in.swap,
 	}
@@ -173,9 +173,6 @@ func (h *Host) Snapshot(started time.Time) Snapshot {
 	snap.NodeUptime = Num(now.Sub(started).Seconds())
 	snap.CPUCount = len(in.cpus)
 	snap.CPUModel = firstSet(in.cpuModel, "unknown")
-	if len(in.cpus) == 0 {
-		snap.CPUModel = "unknown"
-	}
 	snap.Platform = in.platform
 	snap.Arch = in.goArch
 	snap.Hostname = in.hostname

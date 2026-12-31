@@ -3,6 +3,8 @@ package branding
 import (
 	"math"
 	"strconv"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // ParseJSON reads a JSON text into the values this package works on (see
@@ -10,7 +12,7 @@ import (
 // The error is a SyntaxError with the message JSON.parse gives, or a
 // RangeError when the text is nested deeper than MaxJSONDepth.
 func ParseJSON(data []byte) (any, error) {
-	return parseJSON(decodeUTF8(data))
+	return parseJSON(httpx.DecodeUTF8(data))
 }
 
 // MaxJSONDepth is how deep arrays and objects may be nested in a text given

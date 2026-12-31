@@ -336,7 +336,7 @@ func (h *handlers) getSaved(w http.ResponseWriter, r *http.Request) {
 			parsed = goapi.NewObject()
 		}
 		payload = parsed
-	} else if !engine.Truthy(payload) {
+	} else if !goapi.Truthy(payload) {
 		payload = goapi.NewObject()
 	}
 	report.Set("payload", payload)

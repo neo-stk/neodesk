@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // target is a picture address the console may ask: the parts of an http
@@ -373,7 +373,7 @@ func percentDecode(s string) string {
 	}
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
-		if s[i] == '%' && i+2 < len(s) && isHex(s[i+1]) && isHex(s[i+2]) {
+		if s[i] == '%' && i+2 < len(s) && httpx.IsHex(s[i+1]) && httpx.IsHex(s[i+2]) {
 			n, _ := strconv.ParseUint(s[i+1:i+3], 16, 8)
 			b.WriteByte(byte(n))
 			i += 2
@@ -387,10 +387,6 @@ func percentDecode(s string) string {
 func isAlpha(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 func isAlphanumeric(c byte) bool { return isAlpha(c) || c >= '0' && c <= '9' }
-
-func isHex(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
-}
 
 // resolve returns the address a redirect's Location names when it is read
 // against this one, as text for checkURL.

@@ -104,15 +104,11 @@ func accountByID(ctx context.Context, db *store.DB, id float64) (*account, error
 // letter case: "Admin" next to "admin" would look like the same person in
 // the lists and the audit log.
 func usernameTaken(ctx context.Context, db *store.DB, username string) (bool, error) {
-	var one int
-	err := db.QueryRow(ctx, `SELECT 1 FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1`, username).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
+	found, err := db.Exists(ctx, `SELECT 1 FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1`, username)
 	if err != nil {
 		return false, fmt.Errorf("load user by name: %w", err)
 	}
-	return true, nil
+	return found, nil
 }
 
 // insertAccount stores a local account and returns its id as the users
@@ -428,28 +424,20 @@ var (
 
 // userGroupExists reports whether a user group has the guid.
 func userGroupExists(ctx context.Context, db *store.DB, guid string) (bool, error) {
-	var one int
-	err := db.QueryRow(ctx, `SELECT 1 FROM user_groups WHERE guid = ?`, guid).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
+	found, err := db.Exists(ctx, `SELECT 1 FROM user_groups WHERE guid = ?`, guid)
 	if err != nil {
 		return false, fmt.Errorf("load user group %q: %w", guid, err)
 	}
-	return true, nil
+	return found, nil
 }
 
 // strategyExists reports whether a strategy has the guid.
 func strategyExists(ctx context.Context, db *store.DB, guid string) (bool, error) {
-	var one int
-	err := db.QueryRow(ctx, `SELECT 1 FROM strategies WHERE guid = ?`, guid).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
+	found, err := db.Exists(ctx, `SELECT 1 FROM strategies WHERE guid = ?`, guid)
 	if err != nil {
 		return false, fmt.Errorf("load strategy %q: %w", guid, err)
 	}
-	return true, nil
+	return found, nil
 }
 
 // assignStrategy assigns a strategy that checkScope found to an account,

@@ -3,6 +3,7 @@ package channels
 import (
 	"encoding/json"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"strconv"
 	"strings"
 
@@ -162,10 +163,7 @@ func (w words) word(prefix, value string) string {
 // say is the text of key with each {name} of pairs filled in.
 func (w words) say(key string, pairs ...string) string {
 	if w.b != nil {
-		vars := make([]any, len(pairs))
-		for i, p := range pairs {
-			vars[i] = p
-		}
+		vars := anylist.Of(pairs)
 		if out := w.b.Translate(w.lang, key, i18n.V(vars...)); out != key {
 			return out
 		}

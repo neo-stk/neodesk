@@ -25,7 +25,8 @@ func headerValue(h http.Header, name string) string {
 	return strings.Join(h.Values(name), ", ")
 }
 
-func isTokenByte(c byte) bool {
+// IsTokenByte reports a character of an HTTP token (RFC 7230).
+func IsTokenByte(c byte) bool {
 	switch {
 	case c >= '0' && c <= '9', c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z':
 		return true
@@ -111,7 +112,7 @@ func parseMediaType(header string) (mediaType, bool) {
 			i++
 		}
 		start := i
-		for i < len(rest) && isTokenByte(rest[i]) {
+		for i < len(rest) && IsTokenByte(rest[i]) {
 			i++
 		}
 		name := strings.ToLower(rest[start:i])
@@ -160,7 +161,7 @@ func parseMediaType(header string) (mediaType, bool) {
 			value = b.String()
 		} else {
 			start = i
-			for i < len(rest) && isTokenByte(rest[i]) {
+			for i < len(rest) && IsTokenByte(rest[i]) {
 				i++
 			}
 			if i == start {

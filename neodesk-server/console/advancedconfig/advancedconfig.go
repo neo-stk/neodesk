@@ -53,6 +53,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/safepath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
@@ -197,13 +198,11 @@ func changesHostOnlyKeys(path, text string) bool {
 // the generator's own rule.
 var buildEnvLine = regexp.MustCompile(`^[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*([A-Z_][A-Z0-9_]*)[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*=[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*(.*?)[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*$`)
 
-var lineBreak = regexp.MustCompile(`\r?\n`)
-
 // buildHostOnlyValues are the values the generator takes from a build
 // settings file for the host-only keys: the first line of a key wins.
 func buildHostOnlyValues(text string) map[string]string {
 	values := map[string]string{}
-	for _, line := range lineBreak.Split(text, -1) {
+	for _, line := range jsbind.Lines(text) {
 		m := buildEnvLine.FindStringSubmatch(line)
 		if m == nil || !managedconfig.HostOnlyKeys[m[1]] {
 			continue
@@ -446,7 +445,7 @@ func (s *Service) ReadFile(id string) (*Content, error) {
 	}
 	return &Content{
 		ID: def.id, Path: path, Size: info.Size(), Mtime: mtimeOf(info),
-		RequiresRestart: def.requiresRestart, Content: Text(DecodeUTF8(data)),
+		RequiresRestart: def.requiresRestart, Content: Text(httpx.DecodeUTF8(data)),
 	}, nil
 }
 

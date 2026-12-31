@@ -176,7 +176,7 @@ func (s *Service) Begin(ctx context.Context) error {
 // unused reports whether nobody has used the install yet: no account has
 // signed in and the server has no device.
 func (s *Service) unused(ctx context.Context) (bool, error) {
-	signedIn, err := exists(ctx, s.o.DB, `SELECT 1 FROM users WHERE last_login IS NOT NULL AND CAST(last_login AS TEXT) <> '' LIMIT 1`)
+	signedIn, err := s.o.DB.Exists(ctx, `SELECT 1 FROM users WHERE last_login IS NOT NULL AND CAST(last_login AS TEXT) <> '' LIMIT 1`)
 	if err != nil {
 		return false, fmt.Errorf("look for a sign-in: %w", err)
 	}
@@ -292,7 +292,7 @@ func (s *Service) sessionSeen(ctx context.Context) (bool, error) {
 		if !s.o.DB.Shape().Table(table).Exists() {
 			continue
 		}
-		if found, err := exists(ctx, s.o.DB, `SELECT 1 FROM `+table+` LIMIT 1`); err != nil || found {
+		if found, err := s.o.DB.Exists(ctx, `SELECT 1 FROM `+table+` LIMIT 1`); err != nil || found {
 			return found, err
 		}
 	}
@@ -302,7 +302,7 @@ func (s *Service) sessionSeen(ctx context.Context) (bool, error) {
 // backupSeen looks for a download or creation in the audit log, or a
 // successful scheduled run recorded in the schedule's status.
 func (s *Service) backupSeen(ctx context.Context) (bool, error) {
-	found, err := exists(ctx, s.o.DB, `SELECT 1 FROM audit_log WHERE action IN ('backup_created', 'backup_downloaded') LIMIT 1`)
+	found, err := s.o.DB.Exists(ctx, `SELECT 1 FROM audit_log WHERE action IN ('backup_created', 'backup_downloaded') LIMIT 1`)
 	if err != nil || found {
 		return found, err
 	}
@@ -391,18 +391,6 @@ func (s *Service) read(ctx context.Context, key string) (string, bool, error) {
 		return "", false, fmt.Errorf("read %s: %w", key, err)
 	}
 	return value.String, true, nil
-}
-
-func exists(ctx context.Context, db *store.DB, query string, args ...any) (bool, error) {
-	var one int
-	err := db.QueryRow(ctx, query, args...).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 type account struct {

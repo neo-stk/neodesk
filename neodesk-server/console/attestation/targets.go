@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // Network is where the run finds the server's websocket listeners: the
@@ -111,8 +112,8 @@ func (t *targets) probeLog() []any {
 // object is the targets as the result holds them.
 func (t *targets) object() *branding.Object {
 	o := branding.NewObject()
-	o.Set("signal", nullable(t.signal))
-	o.Set("relay", nullable(t.relay))
+	o.Set("signal", store.NullIfEmpty(t.signal))
+	o.Set("relay", store.NullIfEmpty(t.relay))
 	o.Set("host", t.host)
 	o.Set("signal_port", float64(t.signalPort))
 	o.Set("relay_port", float64(t.relayPort))
@@ -120,14 +121,6 @@ func (t *targets) object() *branding.Object {
 	o.Set("probe_log", t.probeLog())
 	o.Set("resolved", t.resolved)
 	return o
-}
-
-// nullable is s, or nil (null) for "".
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // resolveTargets tries each candidate of the signal server, then of the

@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // The tables. Times are milliseconds since 1970 (UTC).
@@ -221,18 +222,11 @@ func listMailboxes(ctx context.Context, q store.Querier) ([]*Mailbox, error) {
 	return out, rows.Err()
 }
 
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 func insertMailbox(ctx context.Context, q store.Querier, m *Mailbox) error {
 	_, err := q.Exec(ctx, `INSERT INTO mailintake_mailboxes (`+mailboxColumns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.Name, m.Address, m.Host, m.Port, m.Security, boolInt(m.TLSVerify), m.Username, m.PasswordSealed, m.Folder,
-		boolInt(m.Enabled), boolInt(m.Confirm), m.Priority, m.Category, int64(m.UIDValidity), int64(m.LastUID),
+		m.ID, m.Name, m.Address, m.Host, m.Port, m.Security, store.BoolInt(m.TLSVerify), m.Username, m.PasswordSealed, m.Folder,
+		store.BoolInt(m.Enabled), store.BoolInt(m.Confirm), m.Priority, m.Category, int64(m.UIDValidity), int64(m.LastUID),
 		m.LastPollMS, m.LastOKMS, m.LastError, m.CreatedBy, m.CreatedMS, m.UpdatedMS)
 	return err
 }
@@ -243,8 +237,8 @@ func updateMailbox(ctx context.Context, q store.Querier, m *Mailbox) error {
 	_, err := q.Exec(ctx, `UPDATE mailintake_mailboxes SET name = ?, address = ?, host = ?, port = ?, security = ?, tls_verify = ?,
 		username = ?, password_sealed = ?, folder = ?, enabled = ?, confirm = ?, priority = ?, category = ?,
 		uid_validity = ?, last_uid = ?, updated_ms = ? WHERE id = ?`,
-		m.Name, m.Address, m.Host, m.Port, m.Security, boolInt(m.TLSVerify), m.Username, m.PasswordSealed, m.Folder,
-		boolInt(m.Enabled), boolInt(m.Confirm), m.Priority, m.Category, int64(m.UIDValidity), int64(m.LastUID), m.UpdatedMS, m.ID)
+		m.Name, m.Address, m.Host, m.Port, m.Security, store.BoolInt(m.TLSVerify), m.Username, m.PasswordSealed, m.Folder,
+		store.BoolInt(m.Enabled), store.BoolInt(m.Confirm), m.Priority, m.Category, int64(m.UIDValidity), int64(m.LastUID), m.UpdatedMS, m.ID)
 	return err
 }
 
@@ -375,10 +369,7 @@ func ticketOfMessages(ctx context.Context, q store.Querier, messageIDs []string)
 	if len(messageIDs) > 50 {
 		messageIDs = messageIDs[len(messageIDs)-50:]
 	}
-	args := make([]any, len(messageIDs))
-	for i, id := range messageIDs {
-		args[i] = id
-	}
+	args := anylist.Of(messageIDs)
 	var ticket int64
 	err := q.QueryRow(ctx, `SELECT ticket_id FROM mailintake_messages WHERE ticket_id > 0 AND message_id IN (?`+
 		strings.Repeat(", ?", len(messageIDs)-1)+`) ORDER BY created_ms DESC, id DESC LIMIT 1`, args...).Scan(&ticket)

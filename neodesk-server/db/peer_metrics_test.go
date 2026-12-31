@@ -53,11 +53,10 @@ func TestPeerUsageKeepsUnknownValuesAndNetworkRates(t *testing.T) {
 			clean()
 			t.Cleanup(clean)
 		}
-		f := func(v float64) *float64 { return &v }
-		if err := database.SavePeerUsage(peerID, PeerUsage{CPU: f(37.5), Memory: f(41.25), Disk: f(22.5), NetRx: f(1100), NetTx: f(30)}); err != nil {
+		if err := database.SavePeerUsage(peerID, PeerUsage{CPU: new(float64(37.5)), Memory: new(float64(41.25)), Disk: new(float64(22.5)), NetRx: new(float64(1100)), NetTx: new(float64(30))}); err != nil {
 			t.Fatal(err)
 		}
-		if err := database.SavePeerUsage(peerID, PeerUsage{Memory: f(30)}); err != nil {
+		if err := database.SavePeerUsage(peerID, PeerUsage{Memory: new(float64(30))}); err != nil {
 			t.Fatal(err)
 		}
 		metrics, err := database.GetPeerMetrics(peerID, 10)

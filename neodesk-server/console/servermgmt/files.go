@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"io"
 	"math"
@@ -170,7 +171,7 @@ func (s *Service) ReadFilePreview(p string) (*Preview, error) {
 		IsBinary: bytes.IndexByte(buf, 0) >= 0, Truncated: st.Size() > int64(len(buf)),
 	}
 	if !preview.IsBinary {
-		preview.Content = decodeUTF8(buf)
+		preview.Content = httpx.DecodeUTF8(buf)
 	}
 	return preview, nil
 }
@@ -180,17 +181,5 @@ func (s *Service) ReadFilePreview(p string) (*Preview, error) {
 // the nearest, in UTC.
 func isoTime(t time.Time) string {
 	ms := float64(t.Unix())*1e3 + float64(t.Nanosecond())/1e6
-	return time.UnixMilli(int64(jsRound(ms))).UTC().Format("2006-01-02T15:04:05.000Z")
-}
-
-// jsRound is Math.round: the nearest integer, halves up.
-func jsRound(x float64) float64 {
-	if math.IsNaN(x) || math.IsInf(x, 0) {
-		return x
-	}
-	r := math.Floor(x)
-	if x-r >= 0.5 {
-		r++
-	}
-	return r
+	return httpx.ISOTime(time.UnixMilli(int64(math.Round(ms))))
 }

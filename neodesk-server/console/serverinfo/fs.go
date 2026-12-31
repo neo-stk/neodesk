@@ -3,6 +3,8 @@ package serverinfo
 import (
 	"io/fs"
 	"os"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // FS is the file access the services use. OSFS is the real one; tests wrap
@@ -49,14 +51,14 @@ func (OSFS) Rename(oldPath, newPath string) error { return os.Rename(oldPath, ne
 // Chmod implements FS.
 func (OSFS) Chmod(path string, mode fs.FileMode) error { return os.Chmod(path, mode) }
 
-// readText reads a file as UTF-8 text. See decodeUTF8 for bytes that are
-// not.
+// readText reads a file as UTF-8 text. See httpx.DecodeUTF8 for bytes that
+// are not.
 func readText(fsys FS, path string) (string, error) {
 	raw, err := fsys.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	return decodeUTF8(raw), nil
+	return httpx.DecodeUTF8(raw), nil
 }
 
 // Writable implements FS.

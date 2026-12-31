@@ -470,12 +470,7 @@ func idnaPunycodeEncode(out []byte, input []uint32) ([]byte, bool) {
 }
 
 func isASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
-			return false
-		}
-	}
-	return true
+	return strings.IndexFunc(s, func(r rune) bool { return r >= utf8.RuneSelf }) < 0
 }
 
 // idnaEncodedLabelValid checks a label that came in its "xn--" form: the

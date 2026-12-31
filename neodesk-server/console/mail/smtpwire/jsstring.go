@@ -97,12 +97,7 @@ func jsNumber(f float64) string {
 }
 
 func hasNonASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
-			return true
-		}
-	}
-	return false
+	return strings.IndexFunc(s, func(r rune) bool { return r >= utf8.RuneSelf }) >= 0
 }
 
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }

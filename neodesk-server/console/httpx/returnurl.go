@@ -162,7 +162,7 @@ func EncodeURIComponent(s string) string {
 	b.Grow(len(s) + 16)
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if isAlphanumeric(c) || strings.IndexByte("-_.!~*'()", c) >= 0 {
+		if IsAlphanumeric(c) || strings.IndexByte("-_.!~*'()", c) >= 0 {
 			b.WriteByte(c)
 			continue
 		}
@@ -179,12 +179,25 @@ func writePercent(b *strings.Builder, c byte) {
 	b.WriteByte(upperHex[c&0x0F])
 }
 
-func isAlphanumeric(c byte) bool {
+// IsAlphanumeric reports an ASCII letter or digit.
+func IsAlphanumeric(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
-func isHex(c byte) bool {
+// IsHex reports a hexadecimal digit.
+func IsHex(c byte) bool {
 	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
+}
+
+// HexValue is the value of a hexadecimal digit (IsHex).
+func HexValue(c byte) byte {
+	switch {
+	case c >= 'a':
+		return c - 'a' + 10
+	case c >= 'A':
+		return c - 'A' + 10
+	}
+	return c - '0'
 }
 
 // trimHeaderSpace removes the white space JavaScript's trim removes, as far
@@ -229,7 +242,7 @@ func hasEncodedControlOrBackslash(s string) bool {
 		}
 		a, b := s[i+1], s[i+2]|0x20
 		switch {
-		case (a == '0' || a == '1') && isHex(s[i+2]):
+		case (a == '0' || a == '1') && IsHex(s[i+2]):
 			return true
 		case a == '7' && b == 'f', a == '5' && b == 'c':
 			return true

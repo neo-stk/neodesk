@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/message"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Email is a mail for SendEmail: who gets it and what it says. The
@@ -96,10 +97,7 @@ func (s *Service) wordsIn(lang string) mailWords {
 		lang = b.DefaultLang
 	}
 	say := func(key string, pairs ...string) string {
-		vars := make([]any, len(pairs))
-		for i, p := range pairs {
-			vars[i] = p
-		}
+		vars := anylist.Of(pairs)
 		text := b.Translate(lang, key, i18n.V(vars...))
 		if text == key {
 			return ""

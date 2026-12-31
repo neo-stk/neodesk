@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Options configure an Engine.
@@ -352,7 +353,7 @@ func (e *Engine) activity(ctx context.Context, f Filters) (*goapi.Object, error)
 	var devices []any
 	for _, d := range perDevice {
 		reports += e.numberOrZero(d.Get("reports"))
-		if id := d.Get("device_id"); Truthy(id) {
+		if id := d.Get("device_id"); goapi.Truthy(id) {
 			devices = append(devices, id)
 		}
 	}
@@ -442,8 +443,8 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 		if err != nil {
 			return nil, err
 		}
-		banned = list(r.json)
-		f.text["banned_devices"] = list(r.text)
+		banned = anylist.Of(r.json)
+		f.text["banned_devices"] = anylist.Of(r.text)
 	}
 
 	audit, err := e.auditLogs(ctx, f)
@@ -455,10 +456,10 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 		return nil, err
 	}
 	data := goapi.NewObject(
-		"dlp", goapi.NewObject("stats", stats, "recent_events", list(recent[:min(20, len(recent))])),
+		"dlp", goapi.NewObject("stats", stats, "recent_events", anylist.Of(recent[:min(20, len(recent))])),
 		"banned_devices", banned,
 		"audit_log_count", total,
-		"recent_audit", list(audit[:min(20, len(audit))]),
+		"recent_audit", anylist.Of(audit[:min(20, len(audit))]),
 	)
 	if f.Fields.active() {
 		data.Set("device_fields", f.Fields.describe())
@@ -481,7 +482,7 @@ func withParsedDetails(events []*goapi.Object) []*goapi.Object {
 			if parsed, err := ParseJSON(text); err == nil {
 				value = parsed
 			}
-		case found && Truthy(details):
+		case found && goapi.Truthy(details):
 			value = details
 		}
 		out[i] = event.Clone().Set("details", value)
@@ -580,7 +581,7 @@ func (e *Engine) inventory(ctx context.Context, f Filters) (*goapi.Object, error
 
 		// Number(hw.memory && hw.memory.total_bytes) || 0
 		bytes, _ := prop(hw, "memory")
-		if Truthy(bytes) {
+		if goapi.Truthy(bytes) {
 			bytes, _ = prop(bytes, "total_bytes")
 		}
 		ramBytes += e.numberOrZero(bytes)
@@ -633,7 +634,7 @@ func (e *Engine) alerts(ctx context.Context, f Filters) (*goapi.Object, error) {
 	active := 0.0
 	for _, r := range rules {
 		enabled, enabledFound := prop(r, "enabled")
-		if enabledFound && Truthy(enabled) {
+		if enabledFound && goapi.Truthy(enabled) {
 			active++
 		}
 	}
@@ -642,7 +643,7 @@ func (e *Engine) alerts(ctx context.Context, f Filters) (*goapi.Object, error) {
 		"active_rules", active,
 		"total_alerts", float64(len(history)),
 		"alerts_per_rule", perRule.counts,
-		"recent_alerts", list(history[:min(20, len(history))]),
+		"recent_alerts", anylist.Of(history[:min(20, len(history))]),
 		"held_alerts", held,
 		"quiet_alerts", quiet,
 	), nil

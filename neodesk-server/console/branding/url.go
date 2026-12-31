@@ -4,6 +4,8 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // validateBrandingURL checks the address of a logo, background or slide
@@ -298,7 +300,7 @@ func parseHost(input string) (string, bool) {
 		}
 		return parseIPv6(input[1 : len(input)-1])
 	}
-	domain, ok := domainToASCII(decodeUTF8(percentDecode(input)))
+	domain, ok := domainToASCII(httpx.DecodeUTF8(percentDecode(input)))
 	if !ok || domain == "" {
 		return "", false
 	}

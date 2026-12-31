@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // MaxFieldColumns is the most field columns a report shows.
@@ -77,11 +78,7 @@ func jsonValue(c devicefields.Cell, found bool) any {
 	}
 	switch v := c.Field.Value(c.Stored).(type) {
 	case []string:
-		list := make([]any, len(v))
-		for i, s := range v {
-			list[i] = s
-		}
-		return list
+		return anylist.Of(v)
 	default:
 		return v
 	}
@@ -176,15 +173,6 @@ func (d *DeviceFields) withFields(ctx context.Context, rows []*goapi.Object, ids
 	return sorted, nil
 }
 
-// list is the rows as a report's list.
-func list(rows []*goapi.Object) []any {
-	out := make([]any, len(rows))
-	for i, row := range rows {
-		out[i] = row
-	}
-	return out
-}
-
 // deviceFieldsOf adds to the device report its device list with the field
 // columns, the columns' description and, when grouped, the groups: the
 // group field's text value (null for the devices without one) with how
@@ -201,8 +189,8 @@ func (e *Engine) deviceFieldsOf(ctx context.Context, d *DeviceFields, peers []pe
 		return nil, err
 	}
 	data.Set("device_fields", d.describe())
-	data.Set("devices", list(r.json))
-	text := map[string][]any{"devices": list(r.text)}
+	data.Set("devices", anylist.Of(r.json))
+	text := map[string][]any{"devices": anylist.Of(r.text)}
 	if d.GroupBy == "" {
 		return text, nil
 	}

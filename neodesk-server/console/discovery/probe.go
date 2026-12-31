@@ -1,5 +1,7 @@
 package discovery
 
+import "github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+
 // probeType is the "type" of a probe the responder answers.
 const probeType = "neodesk-discover"
 
@@ -10,7 +12,7 @@ const probeType = "neodesk-discover"
 //
 // The grammar is that of JSON.parse, with no limit on nesting.
 func IsProbe(msg []byte) bool {
-	p := probeParser{s: decodeUTF8(msg)}
+	p := probeParser{s: httpx.DecodeUTF8(msg)}
 	return p.probe()
 }
 

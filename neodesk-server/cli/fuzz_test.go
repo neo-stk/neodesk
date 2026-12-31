@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -130,7 +131,7 @@ func FuzzSubstFile(f *testing.F) {
 			t.Fatalf("%q: %v then %v", raw, err, err2)
 		}
 		if err != nil {
-			if json.Valid([]byte(serverinfo.DecodeUTF8(raw))) {
+			if json.Valid([]byte(httpx.DecodeUTF8(raw))) {
 				t.Fatalf("%q: refused valid JSON: %v", raw, err)
 			}
 			return
@@ -196,7 +197,7 @@ func FuzzEnvMerge(f *testing.F) {
 				t.Fatalf("stdout %q: %v", out.String(), err)
 			}
 			written, _ := os.ReadFile(file)
-			if result.Mode == "merge" && !strings.HasPrefix(serverinfo.DecodeUTF8(written), serverinfo.DecodeUTF8(target)) {
+			if result.Mode == "merge" && !strings.HasPrefix(httpx.DecodeUTF8(written), httpx.DecodeUTF8(target)) {
 				t.Fatalf("a merge lost the target's text: %q -> %q", target, written)
 			}
 		case 1:

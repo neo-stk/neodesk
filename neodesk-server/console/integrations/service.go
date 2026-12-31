@@ -889,30 +889,18 @@ func (s *Service) Delivery(ctx context.Context, id string) (*Delivery, Event, er
 // nothing waits for any more.
 func (s *Service) Prune(ctx context.Context) {
 	cut := ms(s.o.Now().Add(-keepDeliveries))
-	if err := s.deleteSome(ctx, `integration_deliveries WHERE status <> 'pending' AND updated_ms < ?`, cut); err != nil {
+	if err := s.o.DB.DeleteSome(ctx, `integration_deliveries WHERE status <> 'pending' AND updated_ms < ?`, cut); err != nil {
 		s.logError("Pruning deliveries:", err)
 		return
 	}
-	if err := s.deleteSome(ctx, `integration_collected WHERE created_ms < ?
+	if err := s.o.DB.DeleteSome(ctx, `integration_collected WHERE created_ms < ?
 		AND NOT EXISTS (SELECT 1 FROM integration_deliveries d WHERE d.id = integration_collected.delivery_id)`, cut); err != nil {
 		s.logError("Pruning collected alerts:", err)
 	}
-	if err := s.deleteSome(ctx, `integration_events WHERE state = 2 AND created_ms < ?
+	if err := s.o.DB.DeleteSome(ctx, `integration_events WHERE state = 2 AND created_ms < ?
 		AND NOT EXISTS (SELECT 1 FROM integration_deliveries d WHERE d.event_id = integration_events.id)`, cut); err != nil {
 		s.logError("Pruning events:", err)
 	}
-}
-
-// deleteSome deletes the rows of "table WHERE ..." when a read connection
-// finds one: most runs find none, and a delete takes the console's one
-// write connection on SQLite while it scans.
-func (s *Service) deleteSome(ctx context.Context, tableWhere string, args ...any) error {
-	found, err := s.o.DB.WorthWriting(ctx, `SELECT 1 FROM `+tableWhere+` LIMIT 1`, args...)
-	if err != nil || !found {
-		return err
-	}
-	_, err = s.o.DB.Exec(ctx, `DELETE FROM `+tableWhere, args...)
-	return err
 }
 
 // ExcerptBytes is how much of an answer the delivery log keeps.

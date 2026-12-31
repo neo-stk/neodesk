@@ -469,7 +469,7 @@ func baseName(path string) string {
 func decodeField(data []byte, charset string) string {
 	switch charsetFamily(charset) {
 	case "utf8":
-		return decodeUTF8(data)
+		return httpx.DecodeUTF8(data)
 	case "latin1":
 		return httpx.Latin1(string(data))
 	case "utf16le":
@@ -483,10 +483,10 @@ func decodeField(data []byte, charset string) string {
 	}
 	if enc, err := htmlindex.Get(charset); err == nil {
 		if text, err := enc.NewDecoder().Bytes(data); err == nil {
-			return decodeUTF8(text)
+			return httpx.DecodeUTF8(text)
 		}
 	}
-	return decodeUTF8(data)
+	return httpx.DecodeUTF8(data)
 }
 
 func charsetFamily(charset string) string {

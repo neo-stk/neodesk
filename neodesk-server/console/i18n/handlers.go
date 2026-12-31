@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Handlers serves the language routes.
@@ -143,11 +144,7 @@ func (h *Handlers) Language(w http.ResponseWriter, r *http.Request) string {
 // code and as a list sorted by name.
 func (h *Handlers) Languages(w http.ResponseWriter, r *http.Request) {
 	sorted := h.Bundle.AvailableList()
-	items := make([]any, len(sorted))
-	for i, e := range sorted {
-		items[i] = e
-	}
-	send(w, r, http.StatusOK, obj("success", true, "data", h.Bundle.Available(), "list", items))
+	send(w, r, http.StatusOK, obj("success", true, "data", h.Bundle.Available(), "list", anylist.Of(sorted)))
 }
 
 // Translations answers GET /api/i18n/translations/{code}: the texts of a
@@ -209,7 +206,7 @@ func (h *Handlers) Upload(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, "No file uploaded")
 		return
 	}
-	translations, err := parseJSON(decodeUTF8(form.data))
+	translations, err := parseJSON(httpx.DecodeUTF8(form.data))
 	if _, isObject := translations.(*Object); err != nil || !isObject {
 		fail(w, r, http.StatusBadRequest, "Invalid JSON file")
 		return

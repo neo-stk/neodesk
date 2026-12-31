@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
 // substValue is the value of a substitution as merge-env.js held it. text
@@ -32,7 +32,7 @@ var errSubstSyntax = errors.New("Unexpected token in JSON")
 // makes it: a number as JavaScript writes it, an array as its elements
 // joined with commas, an object as "[object Object]".
 func readSubstFile(subs *object[substValue], raw []byte) error {
-	text := []byte(serverinfo.DecodeUTF8(raw))
+	text := []byte(httpx.DecodeUTF8(raw))
 	dec := json.NewDecoder(bytes.NewReader(text))
 	dec.UseNumber()
 	var top json.RawMessage

@@ -102,8 +102,6 @@ func (w *dateWorld) check(day string) []string {
 	return got
 }
 
-func ptrTo[T any](v T) *T { return &v }
-
 func date(t *testing.T, s string) time.Time {
 	t.Helper()
 	d, err := time.Parse("2006-01-02", s)
@@ -118,7 +116,7 @@ func date(t *testing.T, s string) time.Time {
 // counts once at the first check.
 func TestDateFieldRuleAlertsOncePerDate(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
-		until := w.field(devicefields.Input{Key: ptrTo("warranty_end"), Label: ptrTo("Warranty end"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("warranty_end"), Label: new("Warranty end"), Type: new("date")})
 		w.device("A", "B", "C", "D")
 		w.set(until, "A", "2026-12-20") // 20 days ahead on the first day
 		w.set(until, "B", "2027-01-20") // within 30 days from 2026-12-21
@@ -142,7 +140,7 @@ func TestDateFieldRuleAlertsOncePerDate(t *testing.T) {
 // range and comes back unchanged stays quiet.
 func TestDateFieldRuleAlertsAgainForANewDate(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
-		until := w.field(devicefields.Input{Key: ptrTo("contract_end"), Label: ptrTo("Contract end"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("contract_end"), Label: new("Contract end"), Type: new("date")})
 		w.device("A")
 		w.set(until, "A", "2026-12-10")
 		w.rule("contract_end", 14, nil)
@@ -176,7 +174,7 @@ func TestDateFieldRuleAlertsAgainForANewDate(t *testing.T) {
 // within N days, one more day is not.
 func TestDateFieldRuleCountsDays(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
 		w.device("today", "tomorrow", "in9", "in10", "in11", "y2k")
 		w.set(until, "today", "2026-12-25")
 		w.set(until, "tomorrow", "2026-12-26")
@@ -206,7 +204,7 @@ func TestDateFieldRuleCountsDays(t *testing.T) {
 // 1 December in Berlin, where a date of 31 December is 30 days ahead.
 func TestDateFieldRuleTodayIsInTheEnginesZone(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
 		w.device("A")
 		w.set(until, "A", "2026-12-31")
 		w.rule("until", 30, nil)
@@ -230,8 +228,8 @@ func TestDateFieldRuleTodayIsInTheEnginesZone(t *testing.T) {
 // alert history and in the mail.
 func TestDateFieldRuleHidesARestrictedDate(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
-		open := w.field(devicefields.Input{Key: ptrTo("warranty_end"), Label: ptrTo("Warranty end"), Type: ptrTo("date")})
-		secret := w.field(devicefields.Input{Key: ptrTo("lease_end"), Label: ptrTo("Lease end"), Type: ptrTo("date"), Restricted: ptrTo(true)})
+		open := w.field(devicefields.Input{Key: new("warranty_end"), Label: new("Warranty end"), Type: new("date")})
+		secret := w.field(devicefields.Input{Key: new("lease_end"), Label: new("Lease end"), Type: new("date"), Restricted: new(true)})
 		w.device("A")
 		w.set(open, "A", "2026-12-20")
 		w.set(secret, "A", "2026-12-19")
@@ -287,7 +285,7 @@ func TestDateFieldRuleKeepsOrgFieldsToTheirDevices(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		acme := w.field(devicefields.Input{OrgID: ptrTo("acme"), Key: ptrTo("renewal"), Label: ptrTo("Renewal"), Type: ptrTo("date")})
+		acme := w.field(devicefields.Input{OrgID: new("acme"), Key: new("renewal"), Label: new("Renewal"), Type: new("date")})
 		w.device("A", "G", "S")
 		w.set(acme, "A", "2026-12-05")
 		// A value left on a device of another organization does not count
@@ -296,7 +294,7 @@ func TestDateFieldRuleKeepsOrgFieldsToTheirDevices(t *testing.T) {
 		if got := w.check("2026-12-01"); !reflect.DeepEqual(got, []string{"A"}) {
 			t.Fatalf("org field: alerts for %v, want [A]", got)
 		}
-		globex := w.field(devicefields.Input{OrgID: ptrTo("globex"), Key: ptrTo("renewal"), Label: ptrTo("Renewal"), Type: ptrTo("date")})
+		globex := w.field(devicefields.Input{OrgID: new("globex"), Key: new("renewal"), Label: new("Renewal"), Type: new("date")})
 		w.set(globex, "G", "2026-12-06")
 		w.set(globex, "S", "2026-12-06")
 		if got := w.check("2026-12-02"); !reflect.DeepEqual(got, []string{"G"}) {
@@ -310,9 +308,9 @@ func TestDateFieldRuleKeepsOrgFieldsToTheirDevices(t *testing.T) {
 // counts and what does not.
 func TestDateFieldRuleScopeAndDefaults(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
-		w.field(devicefields.Input{Key: ptrTo("note"), Label: ptrTo("Note"), Type: ptrTo("text")})
-		withDefault := w.field(devicefields.Input{Key: ptrTo("checkup"), Label: ptrTo("Checkup"), Type: ptrTo("date"), Default: "2026-12-03", HasDefault: true})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
+		w.field(devicefields.Input{Key: new("note"), Label: new("Note"), Type: new("text")})
+		withDefault := w.field(devicefields.Input{Key: new("checkup"), Label: new("Checkup"), Type: new("date"), Default: "2026-12-03", HasDefault: true})
 		w.device("A", "B")
 		w.devices = append(w.devices, goapi.NewObject("id", "gone", "soft_deleted", true))
 		w.set(until, "A", "2026-12-02")
@@ -346,7 +344,7 @@ func TestDateFieldRuleScopeAndDefaults(t *testing.T) {
 // lease is elsewhere checks nothing.
 func TestDateFieldJobChecksOnceADay(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
 		w.device("A", "B")
 		w.set(until, "A", "2026-12-02")
 		w.rule("until", 5, nil)
@@ -402,8 +400,8 @@ func TestDateFieldJobChecksOnceADay(t *testing.T) {
 func TestDateFieldAlertRowsGoWithTheirRuleAndField(t *testing.T) {
 	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
 		ctx := context.Background()
-		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
-		other := w.field(devicefields.Input{Key: ptrTo("other"), Label: ptrTo("Other"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("until"), Label: new("Until"), Type: new("date")})
+		other := w.field(devicefields.Input{Key: new("other"), Label: new("Other"), Type: new("date")})
 		w.device("A", "B")
 		for _, d := range []string{"A", "B"} {
 			w.set(until, d, "2026-12-02")
@@ -468,7 +466,7 @@ func TestDateFieldRuleCountsDaysInTheServerZone(t *testing.T) {
 			DB: w.db, Mail: w.mailer, Logger: &logLines{}, DeviceFields: w.fields,
 			Devices: func(context.Context) ([]*goapi.Object, error) { return w.devices, nil },
 		})
-		until := w.field(devicefields.Input{Key: ptrTo("licence_end"), Label: ptrTo("Licence end"), Type: ptrTo("date")})
+		until := w.field(devicefields.Input{Key: new("licence_end"), Label: new("Licence end"), Type: new("date")})
 		w.device("A")
 		w.set(until, "A", "2026-03-15")
 		w.rule("licence_end", 0, nil)

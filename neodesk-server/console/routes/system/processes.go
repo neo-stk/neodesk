@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 const (
@@ -72,9 +74,9 @@ func readProcesses(proc fs.FS, uptime float64) ([]process, error) {
 	for _, p := range all[:min(topCount, len(all))] {
 		// a process of the kernel has no command line
 		raw, _ := fs.ReadFile(proc, p.pid+"/cmdline")
-		name := trim(decodeUTF8([]byte(strings.ReplaceAll(string(raw), "\x00", " "))))
+		name := trim(httpx.DecodeUTF8([]byte(strings.ReplaceAll(string(raw), "\x00", " "))))
 		if name == "" {
-			name = "[" + decodeUTF8([]byte(p.comm)) + "]"
+			name = "[" + httpx.DecodeUTF8([]byte(p.comm)) + "]"
 		}
 		cpu := p.cpu
 		out = append(out, process{Name: jsText(substring(name, 64)), CPUPercent: &cpu, MemoryBytes: p.memory})

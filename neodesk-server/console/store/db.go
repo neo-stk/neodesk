@@ -489,3 +489,36 @@ func closingQuote(query string, i int) int {
 func EscapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
+
+// BoolInt is b as 1 or 0, for an INTEGER column on both databases.
+func BoolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// NullIfEmpty is s, or NULL for "".
+func NullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// DeleteSome deletes the rows of "table WHERE ..." when a read connection
+// finds one (WorthWriting): most clean-ups find none, and a delete takes
+// the console's one write connection on SQLite while it scans.
+func (d *DB) DeleteSome(ctx context.Context, tableWhere string, args ...any) error {
+	found, err := d.WorthWriting(ctx, `SELECT 1 FROM `+tableWhere+` LIMIT 1`, args...)
+	if err != nil || !found {
+		return err
+	}
+	_, err = d.Exec(ctx, `DELETE FROM `+tableWhere, args...)
+	return err
+}
+
+// MissingTable reports whether err says that a table isn't there.
+func MissingTable(q Querier, err error) bool {
+	return err != nil && strings.Contains(err.Error(), q.Pick("no such table", "does not exist"))
+}

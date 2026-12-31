@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The build queue (services/clientTemplateWorker.js). A bundle's
@@ -919,7 +921,7 @@ func (s *Service) assertEmbeddedArtifact(ctx context.Context, artifactPath, form
 		}
 		return errors.New("embedded_artifact_list_failed:" + detail)
 	}
-	for _, line := range splitLines(res.Stdout) {
+	for _, line := range jsbind.Lines(res.Stdout) {
 		name := strings.ToLower(strings.ReplaceAll(line, `\`, "/"))
 		if strings.HasSuffix(name, "/custom.txt") || strings.HasSuffix(name, "/.custom-txt-here") {
 			return errors.New("embedded_artifact_contains_external_config")
@@ -1046,8 +1048,8 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 			"schema_version", float64(1),
 			"product_sku", ProductCompanion,
 			"generationId", generationID,
-			"clientCommit", or(commit, nil),
-			"configFingerprint", or(fingerprint, nil),
+			"clientCommit", store.NullIfEmpty(commit),
+			"configFingerprint", store.NullIfEmpty(fingerprint),
 			"targets", targets,
 			"signed_config_b64", signed.Content,
 		)

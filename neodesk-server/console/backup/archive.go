@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -181,7 +182,7 @@ func readPaxPath(data []byte) string {
 			break
 		}
 		if v, ok := bytes.CutPrefix(data[len(size)+1:n], []byte("path=")); ok {
-			path = cutAtNUL(nodeUTF8(bytes.TrimSuffix(v, []byte("\n"))))
+			path = cutAtNUL(httpx.DecodeUTF8(bytes.TrimSuffix(v, []byte("\n"))))
 		}
 		data = data[n:]
 	}
@@ -312,8 +313,8 @@ func ExtractTarGz(buf []byte, limits Limits) (*Files, error) {
 		if allZero(header) {
 			break
 		}
-		name := cutAtNUL(nodeUTF8(field(header, 0, 100)))
-		if prefix := cutAtNUL(nodeUTF8(field(header, 345, 500))); prefix != "" {
+		name := cutAtNUL(httpx.DecodeUTF8(field(header, 0, 100)))
+		if prefix := cutAtNUL(httpx.DecodeUTF8(field(header, 345, 500))); prefix != "" {
 			name = prefix + "/" + name
 		}
 		entries++
@@ -438,62 +439,4 @@ func parseOctal(field []byte) int64 {
 		return -v
 	}
 	return v
-}
-
-// nodeUTF8 decodes bytes as Node's Buffer.toString('utf8') does: each
-// broken sequence becomes one U+FFFD (the WHATWG decoder).
-func nodeUTF8(b []byte) string {
-	var out strings.Builder
-	out.Grow(len(b))
-	needed, seen := 0, 0
-	var cp rune
-	lower, upper := byte(0x80), byte(0xBF)
-	for i := 0; i < len(b); i++ {
-		c := b[i]
-		if needed == 0 {
-			switch {
-			case c < 0x80:
-				out.WriteByte(c)
-			case c >= 0xC2 && c <= 0xDF:
-				needed, cp = 1, rune(c&0x1F)
-			case c >= 0xE0 && c <= 0xEF:
-				if c == 0xE0 {
-					lower = 0xA0
-				}
-				if c == 0xED {
-					upper = 0x9F
-				}
-				needed, cp = 2, rune(c&0x0F)
-			case c >= 0xF0 && c <= 0xF4:
-				if c == 0xF0 {
-					lower = 0x90
-				}
-				if c == 0xF4 {
-					upper = 0x8F
-				}
-				needed, cp = 3, rune(c&0x07)
-			default:
-				out.WriteRune(0xFFFD)
-			}
-			continue
-		}
-		if c < lower || c > upper {
-			needed, seen, cp = 0, 0, 0
-			lower, upper = 0x80, 0xBF
-			out.WriteRune(0xFFFD)
-			i--
-			continue
-		}
-		lower, upper = 0x80, 0xBF
-		cp = cp<<6 | rune(c&0x3F)
-		seen++
-		if seen == needed {
-			out.WriteRune(cp)
-			needed, seen, cp = 0, 0, 0
-		}
-	}
-	if needed != 0 {
-		out.WriteRune(0xFFFD)
-	}
-	return out.String()
 }
