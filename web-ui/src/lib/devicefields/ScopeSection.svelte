@@ -29,6 +29,7 @@
 	import FieldSheet from './FieldSheet.svelte';
 	import { moved, takenKeys } from './model.ts';
 	import { fieldLabel, typeName } from './words.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	interface Props {
 		/** The section's element id (the settings search jumps to it) */
@@ -63,8 +64,7 @@
 
 	const fields = $derived(list.fields.filter((f) => f.org_id === orgId));
 	const full = $derived(fields.length >= list.limits.fields);
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const errText = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	/** The editor: a field to change, or null for a new one */
 	let editing = $state<{ field: FieldDef | null } | null>(null);

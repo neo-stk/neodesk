@@ -62,12 +62,11 @@
 	import { partsWithChanges, saveInParts } from '../general.ts';
 	import { wholeInRange } from '../numbers.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canConfig = can('server.config');
 	/** The join mode is changed on Device tokens, under the permission that page asks */
 	const canChangeMode = can('enrollment.manage');
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
 
 	interface Values {
 		join_mode: EnrollmentMode;
@@ -180,7 +179,7 @@
 			loaded = true;
 		} catch (err) {
 			// Without the saved values the form would overwrite them with defaults
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -243,7 +242,7 @@
 			draft.commit(['key_check']);
 			toast.success(tf('settings.server_key.turned_on', 'Devices now need the server key to connect.'));
 		} catch (err) {
-			toast.error(errText(err));
+			toast.error(errorText(err, t('errors.server_error')));
 		} finally {
 			turningOn = false;
 		}

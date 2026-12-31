@@ -30,6 +30,7 @@
 	import DeliveryFacts from './DeliveryFacts.svelte';
 	import { DELIVERY_LIMIT, deliveryTone, durationText, mayRedeliver, prettyJson } from './webhooks.ts';
 	import { deliveryStatusLabel, eventLabel } from './words.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	let {
 		target,
@@ -42,8 +43,7 @@
 		onclose: () => void;
 	} = $props();
 
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const errText = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	let rows = $state.raw<Delivery[] | null>(null);
 	let failed = $state('');

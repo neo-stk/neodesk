@@ -46,6 +46,7 @@
 		switchesOn,
 		type ImportValues
 	} from './alerts.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	let { connection, onchange }: { connection: Connection; onchange?: () => void } = $props();
 
@@ -73,8 +74,7 @@
 	);
 	const body = $derived(stored ? importChanges(stored, values) : null);
 	const current = $derived(stored ? stateView(stored.state) : undefined);
-	const messageOf = (error: unknown) =>
-		error instanceof Error && error.message ? error.message : t('errors.server_error');
+	const messageOf = (error: unknown) => errorText(error, t('errors.server_error'));
 
 	function take(next: AlertImport) {
 		stored = next;

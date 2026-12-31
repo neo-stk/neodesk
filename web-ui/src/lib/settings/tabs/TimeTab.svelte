@@ -13,13 +13,13 @@
 	import {
 		checkTimeSync,
 		detectTimezone,
-		errorText,
 		getClockSettings,
 		getTimeSync,
 		saveClockSettings,
 		type ClockSettings,
 		type TimeSync
 	} from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { getSettingSources, type SettingSources } from '#lib/api/settings.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';

@@ -62,6 +62,7 @@ import {
 	type FlatBranding,
 	type PictureField
 } from './appearance.ts';
+import { errorText } from '#lib/util/error-text.ts';
 
 /**
  * The draft: the appearance, the names of picture files waiting for Save,
@@ -106,9 +107,6 @@ function readDataUrl(file: File): Promise<string> {
 		reader.readAsDataURL(file);
 	});
 }
-
-const errText = (err: unknown, fallback = t('errors.server_error')) =>
-	err instanceof Error && err.message ? err.message : fallback;
 
 const BG_KIND: Record<string, string> = {
 	none: 'branding.bg_type_none',
@@ -334,7 +332,7 @@ export class AppearanceForm {
 			this.loaded = true;
 			this.loadError = '';
 		} catch (err) {
-			this.loadError = errText(err);
+			this.loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 

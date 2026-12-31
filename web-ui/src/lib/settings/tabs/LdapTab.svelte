@@ -51,10 +51,9 @@
 	} from '../signin.ts';
 	import { roleChoices, signInRoles } from '../signin-roles.ts';
 	import { storedSource } from '../sources.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canConfig = can('server.config');
-	const errText = (err: unknown, fallback = t('errors.server_error')) =>
-		err instanceof Error && err.message ? err.message : fallback;
 
 	type Form = Omit<LdapValues, 'group_role_map'> & { group_role_map: RoleMapRow[]; [key: string]: unknown };
 	type Field = keyof Form & string;
@@ -129,7 +128,7 @@
 			loadError = '';
 			loaded = true;
 		} catch (err) {
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -196,7 +195,8 @@
 					await saveLdap(body);
 				} catch (err) {
 					const field = err instanceof ApiError ? (err.data as { field?: unknown } | null)?.field : undefined;
-					if (typeof field === 'string' && field in ROW_IDS) refused = { [field]: errText(err) };
+					if (typeof field === 'string' && field in ROW_IDS)
+						refused = { [field]: errorText(err, t('errors.server_error')) };
 					throw err;
 				}
 			},
@@ -215,7 +215,7 @@
 					? { message: t('settings.ldap_test_success'), tone: 'ok' }
 					: { message: r.error || t('settings.ldap_test_failed'), tone: 'error' };
 		} catch (err) {
-			test = { message: errText(err, t('settings.ldap_test_failed')), tone: 'error' };
+			test = { message: errorText(err, t('settings.ldap_test_failed')), tone: 'error' };
 		} finally {
 			testing = false;
 		}

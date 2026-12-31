@@ -14,7 +14,6 @@
 <script lang="ts">
 	import {
 		checkForUpdates,
-		errorText,
 		getApplianceState,
 		getConsoleStatus,
 		getInstallStatus,
@@ -33,6 +32,7 @@
 		type Preflight,
 		type UpdateCheck
 	} from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { formatBytes, formatNumber, formatTime } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import ApplianceOs from '#lib/settings-b/ApplianceOs.svelte';

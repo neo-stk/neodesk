@@ -38,12 +38,12 @@
 	import type { IntegrationTargets } from './targets.svelte.ts';
 	import { KIND_WEBHOOK, stateTone, targetState, urlHost } from './webhooks.ts';
 	import { stateHelp, stateLabel } from './words.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	let { targets }: { targets: IntegrationTargets } = $props();
 
 	const hooks = $derived(targets.ofKind(KIND_WEBHOOK));
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const errText = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	/** The sheet: a webhook to change, or null for a new one */
 	let editing = $state<{ target: Target | null } | null>(null);

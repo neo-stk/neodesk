@@ -64,12 +64,11 @@
 	import { sessionProblems } from '../signin.ts';
 	import { passkeyRoles } from '../signin-roles.ts';
 	import { sourceInfo, sourceRow, type SourceInfo } from '../sources.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canConfig = can('server.config');
 	/** session.DefaultMaxPerUser: sessions per account without the switch or SESSION_MAX_PER_USER */
 	const DEFAULT_MAX_PER_USER = 10;
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
 
 	interface Values {
 		expiry_days: number | null;
@@ -267,7 +266,7 @@
 			loaded = true;
 		} catch (err) {
 			// Without the saved values the form would overwrite them with defaults
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 

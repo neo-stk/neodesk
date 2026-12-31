@@ -70,10 +70,10 @@
 	import MetricsSettings from '../MetricsSettings.svelte';
 	import { onRestartCanceled, showRestartPrompt } from '../restart.svelte.ts';
 	import { sourceInfo, sourceRow, type SourceInfo } from '../sources.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canConfig = can('server.config');
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const errText = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	/* ── Server information (versions for everyone, the rest with server.config) ── */
 

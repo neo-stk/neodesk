@@ -33,6 +33,7 @@
 	import Table from '#lib/ui/Table.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	interface Props {
 		/** The console can send mail, so invites can go out */
@@ -55,8 +56,7 @@
 	let results = $state.raw<ImportResult[]>([]);
 	let error = $state('');
 
-	const message = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const message = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	const modes = $derived([
 		{

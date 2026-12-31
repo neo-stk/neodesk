@@ -14,12 +14,12 @@
 <script lang="ts">
 	import { getPendingRestart } from '#lib/api/restart.ts';
 	import {
-		errorText,
 		listConfigFiles,
 		readConfigFile,
 		saveConfigFile,
 		type ConfigFile
 	} from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { formatBytes, formatNumber } from '#lib/i18n/format.ts';
 	import { has, t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { onRestartCanceled, showRestartPrompt } from '#lib/settings/restart.svelte.ts';

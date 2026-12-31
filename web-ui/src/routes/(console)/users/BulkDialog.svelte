@@ -18,6 +18,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	interface Props {
 		kind: BulkKind;
@@ -68,8 +69,7 @@
 	let result = $state.raw<BulkSummary | null>(null);
 	let error = $state('');
 
-	const message = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const message = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	// What the action would do: asked again when the role or organization changes
 	$effect(() => {

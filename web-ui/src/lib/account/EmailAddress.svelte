@@ -36,21 +36,19 @@
 	import { prompt } from '#lib/ui/dialogs.svelte.ts';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { EMAIL_NEEDS_MAIL, emailRefusal } from '#lib/account/email-refusal.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	let current = $state.raw<OwnEmail | null>(null);
 	let loadError = $state('');
 	let busy = $state(false);
 	let line = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({ message: '', tone: 'neutral' });
 
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
-
 	async function load() {
 		try {
 			current = await getOwnEmail();
 			loadError = '';
 		} catch (err) {
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -96,7 +94,7 @@
 			current = await run();
 			line = { message: done, tone: 'ok' };
 		} catch (err) {
-			line = { message: errText(err), tone: 'error' };
+			line = { message: errorText(err, t('errors.server_error')), tone: 'error' };
 		} finally {
 			busy = false;
 		}

@@ -61,11 +61,10 @@
 	} from '../signin.ts';
 	import { roleChoices, signInRoles } from '../signin-roles.ts';
 	import { storedSource } from '../sources.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canConfig = can('server.config');
 	const origin = location.origin;
-	const errText = (err: unknown, fallback = t('errors.server_error')) =>
-		err instanceof Error && err.message ? err.message : fallback;
 
 	type Form = Omit<OidcValues, 'group_role_map' | 'allowed_private_cidrs'> & {
 		group_role_map: RoleMapRow[];
@@ -181,7 +180,7 @@
 			loadError = '';
 			loaded = true;
 		} catch (err) {
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -254,7 +253,7 @@
 				} catch (err) {
 					const field = err instanceof ApiError ? (err.data as { field?: unknown } | null)?.field : undefined;
 					if (typeof field === 'string' && field in ROW_IDS) {
-						refused = { [field]: errText(err) };
+						refused = { [field]: errorText(err, t('errors.server_error')) };
 					}
 					throw err;
 				}
@@ -285,7 +284,7 @@
 				test = { message: r.error || t('settings.oidc_test_failed'), tone: 'error' };
 			}
 		} catch (err) {
-			test = { message: errText(err, t('settings.oidc_test_failed')), tone: 'error' };
+			test = { message: errorText(err, t('settings.oidc_test_failed')), tone: 'error' };
 		} finally {
 			testing = false;
 		}

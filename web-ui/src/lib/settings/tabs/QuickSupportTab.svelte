@@ -48,10 +48,9 @@
 	} from '#lib/support/feedback-form.ts';
 	import { problemText, questionLine } from '#lib/support/feedback-words.ts';
 	import { tick } from 'svelte';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canConfig = can('server.config');
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
 
 	interface Values {
 		enabled: boolean;
@@ -97,7 +96,7 @@
 			loadError = '';
 			loaded = true;
 		} catch (err) {
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 

@@ -71,13 +71,13 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import DeliveriesSheet from './DeliveriesSheet.svelte';
 	import SyslogTargetSheet from './SyslogTargetSheet.svelte';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const uid = $props.id();
 	const canConfig = can('server.config');
 	const canVerify = can('audit.verify');
 
-	const errorText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('auditforward.request_failed');
+	const reasonOf = (err: unknown) => errorText(err, t('auditforward.request_failed'));
 
 	/* ── Retention ── */
 
@@ -97,7 +97,7 @@
 			try {
 				retention = await setRetention(days);
 			} catch (err) {
-				throw new FormError(errorText(err), 'days');
+				throw new FormError(reasonOf(err), 'days');
 			}
 			return { days: String(retention.days) };
 		}
@@ -109,7 +109,7 @@
 			retention = await getRetention();
 			retentionForm.reset({ days: String(retention.days) });
 		} catch (err) {
-			retentionError = errorText(err);
+			retentionError = reasonOf(err);
 		}
 	}
 
@@ -135,7 +135,7 @@
 			report = await verifyAudit();
 		} catch (err) {
 			report = null;
-			checkError = errorText(err);
+			checkError = reasonOf(err);
 		} finally {
 			checking = false;
 		}
@@ -178,7 +178,7 @@
 					audit_chain: x.chain
 				});
 			} catch (err) {
-				throw new FormError(errorText(err));
+				throw new FormError(reasonOf(err));
 			}
 			return valuesOf(detections);
 		}
@@ -190,7 +190,7 @@
 			detections = await getDetections();
 			detectionsForm.reset(valuesOf(detections));
 		} catch (err) {
-			detectionsError = errorText(err);
+			detectionsError = reasonOf(err);
 		}
 	}
 
@@ -205,7 +205,7 @@
 			targets = await listSyslogTargets();
 			targetsError = null;
 		} catch (err) {
-			targetsError = errorText(err);
+			targetsError = reasonOf(err);
 		} finally {
 			targetsLoaded = true;
 		}
@@ -232,7 +232,7 @@
 					t('auditforward.test_failed', { name: x.name, reason: d.last_error || t('auditforward.no_answer') })
 				);
 		} catch (err) {
-			toast.error(t('auditforward.test_failed', { name: x.name, reason: errorText(err) }));
+			toast.error(t('auditforward.test_failed', { name: x.name, reason: reasonOf(err) }));
 		} finally {
 			testing = null;
 		}
@@ -244,7 +244,7 @@
 			await updateSyslogTarget(x.id, { enabled: on });
 			toast.success(t(on ? 'auditforward.switched_on' : 'auditforward.switched_off', { name: x.name }));
 		} catch (err) {
-			toast.error(t('auditforward.action_failed', { reason: errorText(err) }));
+			toast.error(t('auditforward.action_failed', { reason: reasonOf(err) }));
 		}
 		await loadTargets();
 	}
@@ -261,7 +261,7 @@
 			await deleteSyslogTarget(x.id);
 			toast.success(t('auditforward.deleted', { name: x.name }));
 		} catch (err) {
-			toast.error(t('auditforward.action_failed', { reason: errorText(err) }));
+			toast.error(t('auditforward.action_failed', { reason: reasonOf(err) }));
 		}
 		await loadTargets();
 	}
