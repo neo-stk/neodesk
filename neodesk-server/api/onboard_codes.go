@@ -863,6 +863,9 @@ func (s *Server) handleOnboardRedeem(w http.ResponseWriter, r *http.Request) {
 		}
 		if record.Kind == onboardKindJoin {
 			s.noteTokenAdmission(record.CreatedByToken, strings.TrimSpace(body.Device.DeviceID), admittedByInvite)
+			// The console gives it its token, so issueEnrollmentDeviceToken
+			// doesn't do this
+			s.resendFleetResources(strings.TrimSpace(body.Device.DeviceID))
 		}
 	}
 	record.UsesLeft--

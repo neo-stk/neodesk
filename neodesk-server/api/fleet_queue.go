@@ -846,6 +846,78 @@ func (s *Server) fleetHeartbeat(deviceID string) {
 	s.syncFleetResources("fleet-sync", deviceID, resources, &fleetGroups{s: s})
 }
 
+// resendFleetResources sends the device its resources again with one of its
+// next heartbeats. It is for a device that came back: an app takes away what
+// a server set up when it leaves that server, and doesn't tell it.
+func (s *Server) resendFleetResources(deviceID string) {
+	if err := s.db.Fleet().ForgetFleetResources(deviceID); err != nil {
+		log.Printf("[fleet] resources of %s: %v", deviceID, err)
+		return
+	}
+	s.fleet.syncMu.Lock()
+	delete(s.fleet.synced, deviceID)
+	s.fleet.syncMu.Unlock()
+}
+
+const (
+	// fleetServerKeyConfig is the server_config key of the fleetServerKey
+	fleetServerKeyConfig = "fleet_resources_server_key"
+	// fleetOldKeyLasts is how long an app with the server's former key can
+	// still seal heartbeats to this server: it keeps the telemetry key that
+	// was signed with it for an hour. The rest is for the time it takes to
+	// remove the resources.
+	fleetOldKeyLasts = 90 * time.Minute
+)
+
+// fleetServerKey is the server's key the resources were sent under.
+type fleetServerKey struct {
+	Key string `json:"key"`
+	// Again is when every device gets its resources once more after the key
+	// changed, zero when that is done
+	Again time.Time `json:"again,omitzero"`
+}
+
+// resendAfterKeyChange sends every device its resources again when the
+// server has another key than before. Apps know a server by its key and take
+// away what it set up under the old one, whenever they get the new one. Until
+// the old one has run out an app can answer for a list it takes away after
+// that, so they go a second time then.
+func (s *Server) resendAfterKeyChange(now time.Time) {
+	if s.keyPair == nil {
+		return
+	}
+	stored, err := s.db.GetConfig(fleetServerKeyConfig)
+	if err != nil {
+		return
+	}
+	var known fleetServerKey
+	if stored != "" {
+		_ = json.Unmarshal([]byte(stored), &known)
+	}
+	next := fleetServerKey{Key: s.keyPair.PublicKeyBase64()}
+	switch {
+	case known.Key == "":
+		// The first start that notes the key
+	case known.Key != next.Key:
+		next.Again = now.Add(fleetOldKeyLasts).UTC()
+	case known.Again.IsZero() || now.Before(known.Again):
+		return
+	}
+	if known.Key != "" {
+		if err := s.db.Fleet().ForgetAllFleetResources(); err != nil {
+			log.Printf("[fleet] resources after the server's key changed: %v", err)
+			return
+		}
+	}
+	raw, err := json.Marshal(next)
+	if err != nil {
+		return
+	}
+	if err := s.db.SetConfig(fleetServerKeyConfig, string(raw)); err != nil {
+		log.Printf("[fleet] note of the server's key: %v", err)
+	}
+}
+
 type fleetResourceOutcome struct {
 	ID      int64  `json:"id"`
 	Status  string `json:"status"`
@@ -1195,6 +1267,7 @@ func (s *Server) fleetTick(now time.Time) {
 			log.Printf("[fleet] scheduler: %v", r)
 		}
 	}()
+	s.resendAfterKeyChange(now)
 	// Until the console gives the device scopes, nothing scheduled runs:
 	// due tasks stay due for the next round
 	waits := s.fleetSchedulesWait()

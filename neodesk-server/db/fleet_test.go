@@ -87,6 +87,37 @@ func TestFleetResourcesStore(t *testing.T) {
 			t.Errorf("a failed list: %+v, want rev-1 kept and failed", state)
 		}
 
+		// A device that came back is owed its list again, an earlier answer
+		// counts no more, and one with an empty list in place is left alone
+		if err := fleet.SaveFleetResourcesSent("dev2", FleetEmptyRevision, 13); err != nil {
+			t.Fatal(err)
+		}
+		if err := fleet.SaveFleetResourcesResult("dev2", 13, true, FleetEmptyRevision, `[]`); err != nil {
+			t.Fatal(err)
+		}
+		for name, forget := range map[string]func() error{
+			"one": func() error { return fleet.ForgetFleetResources("dev1") }, "all": fleet.ForgetAllFleetResources,
+		} {
+			if err := fleet.SaveFleetResourcesSent("dev1", "rev-2", 14); err != nil {
+				t.Fatal(err)
+			}
+			if err := fleet.SaveFleetResourcesResult("dev1", 14, true, "rev-2", `[]`); err != nil {
+				t.Fatal(err)
+			}
+			if err := forget(); err != nil {
+				t.Fatal(err)
+			}
+			if err := fleet.SaveFleetResourcesResult("dev1", 14, true, "rev-2", `[]`); err != nil {
+				t.Fatal(err)
+			}
+			if state, err := fleet.GetFleetDeviceResources("dev1"); err != nil || state.Applied != "" || state.Status != "pending" {
+				t.Errorf("forgotten (%s): %+v %v", name, state, err)
+			}
+			if state, err := fleet.GetFleetDeviceResources("dev2"); err != nil || state.Applied != FleetEmptyRevision || state.Status != "applied" {
+				t.Errorf("the empty list (%s): %+v %v", name, state, err)
+			}
+		}
+
 		// Re-keying a device (reinstall approved under the same ID) clears its
 		// applied resource state so resources are sent again.
 		if err := store.UpsertPeer(&Peer{ID: "dev1", UUID: "u1", PK: []byte("old-key"), Status: "ONLINE"}); err != nil {

@@ -274,6 +274,13 @@ type FleetStore interface {
 	// heartbeat sync tries the same revision again.
 	SaveFleetResourcesDeferred(deviceID string, commandID int64, items string) error
 	SaveFleetResourcesLeft(deviceID string, commandID int64, known, left string) error
+	// ForgetFleetResources makes the device's list go to it again: what it
+	// has in place is no longer known, and an answer still on its way counts
+	// for nothing. A device that was never sent a list stays without one.
+	ForgetFleetResources(deviceID string) error
+	// ForgetAllFleetResources is ForgetFleetResources for every device but
+	// those that have an empty list in place.
+	ForgetAllFleetResources() error
 
 	CreateFleetTask(t *FleetTask) error
 	UpdateFleetTask(t *FleetTask) error
@@ -852,6 +859,22 @@ func (f *fleetStore) SaveFleetResourcesDeferred(deviceID string, commandID int64
 	}
 	_, err := f.b.exec(`UPDATE fleet_device_resources SET status = 'deferred', items = ?, updated_at = ?
 		WHERE device_id = ? AND command_id = ?`, items, f.stamp(), deviceID, commandID)
+	return err
+}
+
+// fleetResourcesForgotten leaves a row as if a list had been sent whose
+// command is gone, so the next look at the device sends the current one, an
+// empty one too.
+const fleetResourcesForgotten = `UPDATE fleet_device_resources
+	SET revision_applied = '', command_id = 0, status = 'pending', items = '[]', updated_at = ?`
+
+func (f *fleetStore) ForgetFleetResources(deviceID string) error {
+	_, err := f.b.exec(fleetResourcesForgotten+` WHERE device_id = ?`, f.stamp(), deviceID)
+	return err
+}
+
+func (f *fleetStore) ForgetAllFleetResources() error {
+	_, err := f.b.exec(fleetResourcesForgotten+` WHERE NOT (status = 'applied' AND revision_applied = ?)`, f.stamp(), FleetEmptyRevision)
 	return err
 }
 
