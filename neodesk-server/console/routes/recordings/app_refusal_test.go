@@ -44,3 +44,19 @@ func TestAppRefusalIsInTheAuditLog(t *testing.T) {
 		t.Fatalf("without a device token: %d", status)
 	}
 }
+
+// TestAppRefusalWithoutAReadableRule: when the server can't read the computer's
+// policy, or not all of it, the refusal is in the audit log too.
+func TestAppRefusalWithoutAReadableRule(t *testing.T) {
+	w := newWorld(t, nil)
+	for i, id := range []string{"PC4", "PC5"} {
+		addDeviceToken(t, w, "tok-"+id, id)
+		if status, body := clientPost(t, w, "tok-"+id, "type=refused&reason=recording_storage_full", nil); status != 200 {
+			t.Fatalf("%s: %d %s", id, status, body)
+		}
+		rows := audit(w, "recording_unavailable")
+		if len(rows) != i+1 || !strings.Contains(strings.Join(rows, "\n"), "Session to device "+id+" refused on the computer: it must be recorded and the recording can't start (recording_storage_full)") {
+			t.Fatalf("%s, audit: %v", id, rows)
+		}
+	}
+}

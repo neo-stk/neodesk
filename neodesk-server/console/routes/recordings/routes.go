@@ -373,9 +373,9 @@ func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved,
 	return res, false, nil
 }
 
-// reportedRule is the rule for a report about a session that is over or was
-// refused. A policy that couldn't be read counts as forbidding there, so the
-// report is still taken.
+// reportedRule is the rule for a report about a session that ran unrecorded.
+// A policy that couldn't be read counts as forbidding there, so the report is
+// still taken.
 func (h *handlers) reportedRule(ctx context.Context, t *target) (recordings.Resolved, error) {
 	res, _, err := h.ruleFor(ctx, t)
 	var unread *policyUnread
