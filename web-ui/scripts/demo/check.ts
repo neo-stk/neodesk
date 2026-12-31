@@ -17,7 +17,6 @@ import { DEMO_HOST, testTraces } from './hosts.ts';
 
 const BASE = process.env.ND_URL ?? 'http://127.0.0.1:25190';
 const ROUTES = JSON.parse(fs.readFileSync('build/routes.json', 'utf8')) as { id: string }[];
-const SHOTS = process.env.ND_SHOTS;
 /** The organisations in the demo's data, for their detail pages */
 const DATA = JSON.parse(fs.readFileSync('build/demo/data.json', 'utf8')) as {
 	answers: Record<string, { body: unknown }>;
@@ -94,7 +93,6 @@ async function newPage(signedIn?: Awaited<ReturnType<BrowserContext['storageStat
 const first = await newPage();
 await first.page.goto('/login');
 await settle(first.page);
-if (SHOTS) await first.page.screenshot({ path: `${SHOTS}/login.png` });
 await first.page
 	.getByRole('button', { name: /sign in/i })
 	.first()
@@ -115,7 +113,6 @@ async function checkPath(on: { page: Page; where: string }, path: string): Promi
 	await page.goto(path).catch((e) => note(`goto failed: ${e.message}`, path));
 	await settle(page);
 	if (/\/login$/.test(new URL(page.url()).pathname)) note('signed out', path);
-	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${path.replace(/\W+/g, '_') || 'home'}.png` });
 	const tabs = Math.min(await page.locator('main [role="tab"]').count(), 25);
 	for (let i = 0; i < tabs; i++) {
 		const tab = page.locator('main [role="tab"]').nth(i);

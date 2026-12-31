@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { operatorsFor, takesValue, type Condition, type DeviceField } from '#lib/api/deviceFieldPicker.ts';
 	import { fieldLabel } from '#lib/devicefields/words.ts';
+	import { MAX_CONDITIONS } from '#lib/devices/fields.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -16,13 +17,11 @@
 	interface Props {
 		fields: readonly DeviceField[];
 		conditions: Condition[];
-		/** The most conditions a filter has */
-		max?: number;
 		disabled?: boolean;
 		describedby?: string;
 	}
 
-	let { fields, conditions = $bindable(), max = 20, disabled = false, describedby }: Props = $props();
+	let { fields, conditions = $bindable(), disabled = false, describedby }: Props = $props();
 
 	/** One field per key, in the order of the list */
 	const byKey = $derived.by(() => {
@@ -125,7 +124,13 @@
 </ul>
 {#if !disabled}
 	<div>
-		<Button flush size="sm" icon="add" onclick={add} disabled={!byKey.length || conditions.length >= max}>
+		<Button
+			flush
+			size="sm"
+			icon="add"
+			onclick={add}
+			disabled={!byKey.length || conditions.length >= MAX_CONDITIONS}
+		>
 			{t('customfields.group_add_condition')}
 		</Button>
 	</div>

@@ -95,6 +95,7 @@
 	import { readabilityText } from '../readability.ts';
 	import '../side-rows.css';
 	import { errorText } from '#lib/util/error-text.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	const canEdit = can('branding.edit');
 	const form = new AppearanceForm();
@@ -474,12 +475,7 @@
 		try {
 			const preset = await exportBranding();
 			const blob = new Blob([JSON.stringify(preset, null, 2)], { type: 'application/json' });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = 'neodesk-theme.json';
-			a.click();
-			setTimeout(() => URL.revokeObjectURL(url), 1000);
+			saveFile(blob, 'neodesk-theme.json');
 			ieStatus = { message: t('branding.exported'), tone: 'ok' };
 		} catch (err) {
 			ieStatus = { message: errText(err), tone: 'error' };

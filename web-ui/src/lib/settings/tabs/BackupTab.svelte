@@ -97,6 +97,7 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { numberFrom } from '#lib/util/numbers.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	const allowed = can('server.config');
 	/** Full backups hold every secret of the server: only super admins download, schedule or restore them */
@@ -275,12 +276,7 @@
 		downloadLine = NONE;
 		try {
 			const { blob, filename } = await downloadBackup();
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = filename;
-			a.click();
-			URL.revokeObjectURL(url);
+			saveFile(blob, filename);
 			downloadLine = ok(t('settings.backup_tab.downloaded', { name: filename }));
 		} catch (err) {
 			downloadLine = fail(err);

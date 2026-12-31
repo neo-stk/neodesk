@@ -34,12 +34,9 @@
 		);
 	});
 
-	function serverRole(r: string): string {
-		return roleLabel(r, t);
-	}
 	const userOptions = $derived([
 		{ value: '', label: t('organizations.select_user_placeholder') },
-		...available.map((u) => ({ value: String(u.id), label: `${u.username} (${serverRole(u.role)})` }))
+		...available.map((u) => ({ value: String(u.id), label: `${u.username} (${roleLabel(u.role, t)})` }))
 	]);
 
 	const form = createForm({

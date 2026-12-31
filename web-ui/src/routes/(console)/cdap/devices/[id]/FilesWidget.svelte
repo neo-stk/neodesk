@@ -21,6 +21,7 @@
 	import Time from '#lib/ui/Time.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	interface Props {
 		widget: Widget;
@@ -93,14 +94,7 @@
 					say(m || tf('cdap.files_failed', 'The device could not do that.'), true);
 				},
 				ondownload(name, bytes) {
-					const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
-					const a = document.createElement('a');
-					a.href = url;
-					a.download = name;
-					document.body.appendChild(a);
-					a.click();
-					a.remove();
-					setTimeout(() => URL.revokeObjectURL(url), 5000);
+					saveFile(new Blob([bytes as BlobPart]), name);
 					say(tf('cdap.file_downloaded', '{name} downloaded.', { name }));
 				}
 			},
@@ -281,10 +275,6 @@
 		min-height: var(--control-h-sm);
 		padding: var(--space-1) var(--space-2);
 		border-bottom: 1px solid var(--rule);
-	}
-	.fw-entry :global(.material-symbols-outlined) {
-		color: var(--text-muted);
-		font-size: 18px;
 	}
 	.fw-name {
 		flex: 1;

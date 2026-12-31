@@ -30,7 +30,6 @@
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import {
-		effectiveRules,
 		PACKAGE_RULES,
 		packageRuleForm,
 		packageRulesBody,
@@ -119,7 +118,7 @@
 	function ownRuleErrors(v: RuleFields): Partial<Record<keyof RuleFields, string>> {
 		const own = packageRulesBody(rulesOf(v));
 		if (!own || !server) return {};
-		const errors = ruleErrors(effectiveRules(server, own));
+		const errors = ruleErrors({ ...server, ...own });
 		const out: Partial<Record<keyof RuleFields, string>> = {};
 		for (const [k, message] of Object.entries(errors) as [PackageRule, string][]) {
 			if (k in own) out[ruleField(k)] = message;
@@ -149,10 +148,10 @@
 
 	const serverValue = (k: PackageRule) =>
 		server
-			? tf('commercialization.rules.server_value', 'Server rule ({value})', {
+			? t('commercialization.rules.server_value', {
 					value: ruleFormat(k, server[k])
 				})
-			: tf('commercialization.rules.server', 'Server rule');
+			: t('commercialization.rules.server');
 
 	/** The choices of a rule: the server's, or the package's own value */
 	function choicesOf(k: PackageRule) {
@@ -186,10 +185,7 @@
 
 <Sheet
 	title={pkg ? t('commercialization.packages.edit_title') : t('commercialization.packages.create_title')}
-	subtitle={tf(
-		'commercialization.ui.package_sheet_desc',
-		'Support time a device group gets each month, and the price for time beyond it.'
-	)}
+	subtitle={t('commercialization.ui.package_sheet_desc')}
 	status={form.status.state === 'saving' ? t('commercialization.ui.saving') : form.status.message}
 	statusTone={form.status.state === 'error' ? 'error' : 'neutral'}
 	{onclose}
@@ -288,10 +284,7 @@
 		</FormSection>
 		<FormSection title={tf('commercialization.rules.package_title', 'Billing rules')}>
 			<p class="hint lead">
-				{tf(
-					'commercialization.rules.package_hint',
-					'Each rule follows Billing settings unless this package sets its own.'
-				)}
+				{t('commercialization.rules.package_hint')}
 			</p>
 			{#each PACKAGE_RULES as k (k)}
 				{@const field = ruleField(k)}

@@ -35,7 +35,7 @@ test('a workflow that started only partly says what went wrong, and shows what s
 	const editor = new WorkflowEditor();
 	editor.reset('Start');
 	const say = vi.spyOn(editor, 'say');
-	render(WorkflowsTab, { editor, ready: true, unavailable: false, noticeId: 'notice' });
+	render(WorkflowsTab, { editor, unavailable: false, noticeId: 'notice' });
 	await fireEvent.click(screen.getByRole('button', { name: 'fleet.execute' }));
 	await screen.findByText(/Task #7 queued on 3 devices/);
 	expect(say).toHaveBeenLastCalledWith(expect.stringContaining('fleet.run_failed'), 'error');

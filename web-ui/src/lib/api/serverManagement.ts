@@ -127,7 +127,6 @@ export const FileContent = v.looseObject({
 	path: Str,
 	size_bytes: NumOrNull,
 	is_binary: Bool,
-	binary: Bool,
 	truncated: Bool,
 	content: Str
 });

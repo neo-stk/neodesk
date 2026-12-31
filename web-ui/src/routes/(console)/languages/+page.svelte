@@ -318,13 +318,7 @@
 {/snippet}
 {#snippet missingFact()}
 	<span class="side-value">
-		<span>{formatNumber(lang.missing_keys)}</span>
-		{#if (lang.untranslated_keys ?? 0) > 0}<span class="cell-sub"
-				>{t('languages.untranslated_count', { n: formatNumber(lang.untranslated_keys) })}</span
-			>{/if}
-		{#if (lang.extra_keys ?? 0) > 0}<span class="cell-sub"
-				>{t('languages.extra_count', { n: formatNumber(lang.extra_keys) })}</span
-			>{/if}
+		{@render missingCell(lang)}
 	</span>
 {/snippet}
 {#snippet fileFact()}<ValueCopy value={`lang/${lang.code}.json`} copy={false} />{/snippet}
@@ -491,9 +485,6 @@
 		max-width: var(--measure);
 		color: var(--text-muted);
 	}
-	.status-legend {
-		font-size: var(--text-sm);
-	}
 	.lang-cell {
 		display: inline-flex;
 		align-items: center;
@@ -536,6 +527,7 @@
 	}
 	.status-legend {
 		margin: var(--space-3) 0 0;
+		font-size: var(--text-sm);
 	}
 	.languages-page :global(.languages-table .col-coverage) {
 		width: 220px;

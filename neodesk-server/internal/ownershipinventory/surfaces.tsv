@@ -2140,7 +2140,6 @@ web-page	(console)/authorize-device/[id]	web-ui/src/routes	tenant-resource
 web-page	(console)/automation	web-ui/src/routes	tenant-resource
 web-page	(console)/billing	web-ui/src/routes	tenant-resource
 web-page	(console)/cdap	web-ui/src/routes	tenant-resource
-web-page	(console)/cdap/devices	web-ui/src/routes	device
 web-page	(console)/cdap/devices/[id]	web-ui/src/routes	device
 web-page	(console)/chat	web-ui/src/routes	tenant-resource
 web-page	(console)/cross-platform	web-ui/src/routes	tenant-resource
@@ -2196,6 +2195,7 @@ web-page	(studio)/cdap-studio	web-ui/src/routes	tenant-resource
 web-redirect	/ [query: { activateAgent: '1' }] -> /devices/add?tab=pairing&pair=1	web-ui/src/lib/redirects.ts	legacy
 web-redirect	/agents -> /devices/add?tab=companion	web-ui/src/lib/redirects.ts	legacy
 web-redirect	/api-tokens -> /account#api-tokens	web-ui/src/lib/redirects.ts	legacy
+web-redirect	/cdap/devices -> /cdap	web-ui/src/lib/redirects.ts	legacy
 web-redirect	/client-branding -> /settings?tab=brand#client-app	web-ui/src/lib/redirects.ts	legacy
 web-redirect	/commercialization -> /billing	web-ui/src/lib/redirects.ts	legacy
 web-redirect	/devices/add [tab: 'agents'] -> /devices/add?tab=companion	web-ui/src/lib/redirects.ts	legacy

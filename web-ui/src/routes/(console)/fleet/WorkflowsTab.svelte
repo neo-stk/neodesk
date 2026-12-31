@@ -62,15 +62,15 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import Filter from './Filter.svelte';
 	import OutputSheet from './OutputSheet.svelte';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	interface Props {
-		ready: boolean;
 		unavailable: boolean;
 		noticeId: string;
 		editor: WorkflowEditor;
 	}
 
-	let { ready, unavailable = $bindable(), noticeId, editor }: Props = $props();
+	let { unavailable = $bindable(), noticeId, editor }: Props = $props();
 
 	const uid = $props.id();
 	const message = (err: unknown) => (err instanceof Error ? err.message : '');
@@ -89,7 +89,7 @@
 	let choice = $derived(editor.id ?? '');
 
 	async function loadList(): Promise<void> {
-		if (!ready || unavailable) return;
+		if (unavailable) return;
 		try {
 			saved = await listWorkflows();
 		} catch (err) {
@@ -99,7 +99,7 @@
 	}
 
 	$effect(() => {
-		void [ready, unavailable, editor.savedListVersion];
+		void [unavailable, editor.savedListVersion];
 		untrack(() => void loadList());
 	});
 
@@ -173,14 +173,7 @@
 
 	function exportFile() {
 		const file = workflowFile(editor.name || untitled(), $state.snapshot(editor.doc));
-		const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = file.fileName;
-		document.body.append(a);
-		a.click();
-		a.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		saveFile(new Blob([file.text], { type: 'application/json' }), file.fileName);
 	}
 
 	let result = $state<{ dryRun: boolean; text: string } | null>(null);
@@ -266,10 +259,6 @@
 	}
 
 	/* ── Step settings ── */
-
-	function setLabel(node: WorkflowNode, value: string) {
-		node.label = value;
-	}
 
 	function setConfig(node: WorkflowNode, key: string, value: string) {
 		node.config[key] = value;
@@ -463,7 +452,7 @@
 						{#snippet children(f)}<Input
 								{...f}
 								value={selected.label}
-								onchange={(e) => setLabel(selected, e.currentTarget.value)}
+								onchange={(e) => (selected.label = e.currentTarget.value)}
 							/>{/snippet}
 					</Field>
 					{#each STEP_FIELDS[selected.type] ?? [] as field (field.key)}

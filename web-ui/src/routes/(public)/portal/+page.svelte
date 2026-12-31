@@ -95,21 +95,7 @@
 </DownloadFrame>
 
 <style>
-	.dl-head {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-2);
-	}
-	.dl-description {
-		max-width: var(--measure);
-		color: var(--text-muted);
-	}
 	.count-line {
 		color: var(--text-muted);
-	}
-	.dl-footer {
-		color: var(--text-muted);
-		font-size: var(--text-sm);
 	}
 </style>

@@ -37,7 +37,6 @@
 	import ResourceSheet from './ResourceSheet.svelte';
 
 	interface Props {
-		ready: boolean;
 		unavailable: boolean;
 		orgs: Organization[];
 		orgsState: 'loading' | 'ok' | 'failed';
@@ -49,7 +48,6 @@
 	}
 
 	let {
-		ready,
 		unavailable = $bindable(),
 		orgs,
 		orgsState,
@@ -76,9 +74,9 @@
 		inflight?.abort();
 		inflight = null;
 		error = null;
-		if (!ready || unavailable || orgsState !== 'ok' || !org) {
+		if (unavailable || orgsState !== 'ok' || !org) {
 			list = [];
-			loading = !ready || orgsState === 'loading';
+			loading = orgsState === 'loading';
 			return;
 		}
 		const ctrl = new AbortController();
@@ -100,7 +98,7 @@
 	}
 
 	$effect(() => {
-		void [ready, unavailable, orgsState, org];
+		void [unavailable, orgsState, org];
 		untrack(() => void load());
 	});
 	$effect(() => () => untrack(() => inflight?.abort()));
@@ -181,7 +179,7 @@
 		label={key ? t(key) : r.type || '–'}
 	/>{/snippet}
 
-{#snippet addressCell(r: Resource)}<ValueCopy value={r.address || r.value} />{/snippet}
+{#snippet addressCell(r: Resource)}<ValueCopy value={r.address} />{/snippet}
 
 {#snippet scopeCell(r: Resource)}{@const key = scopeKey(r.scope)}{key
 		? t(key)

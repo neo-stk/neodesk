@@ -117,8 +117,8 @@ export type Schedule =
 	| { kind: 'once'; value: string; date: Date | null };
 
 /** When a task runs: right away, on a cron expression, or once at a time */
-export function taskSchedule(t: Pick<Task, 'schedule_type' | 'schedule_value' | 'cron'>): Schedule {
-	if (t.schedule_type === 'cron') return { kind: 'cron', value: t.schedule_value || t.cron };
+export function taskSchedule(t: Pick<Task, 'schedule_type' | 'schedule_value'>): Schedule {
+	if (t.schedule_type === 'cron') return { kind: 'cron', value: t.schedule_value };
 	if (t.schedule_type === 'once') {
 		const d = t.schedule_value ? new Date(t.schedule_value) : null;
 		return { kind: 'once', value: t.schedule_value, date: d && !Number.isNaN(d.getTime()) ? d : null };

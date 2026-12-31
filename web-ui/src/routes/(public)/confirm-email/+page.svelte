@@ -157,17 +157,7 @@
 </DownloadFrame>
 
 <style>
-	.link-head h1 {
-		margin: 0;
-	}
-	.link-body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		max-width: var(--measure);
-	}
 	.link-body p {
-		margin: 0;
 		overflow-wrap: anywhere;
 	}
 </style>

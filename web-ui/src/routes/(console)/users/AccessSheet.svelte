@@ -230,19 +230,7 @@
 		];
 	}
 
-	/** English for the source words until the server has loaded the new strings */
-	const SOURCE_FALLBACK: Record<string, string> = {
-		'users.access_source_user': 'set for this person',
-		'users.access_source_group': 'from a group',
-		'users.access_source_group_own': 'set for this group',
-		'users.access_source_role': 'from the role',
-		'users.access_source_unset': 'not set',
-		'users.access_source_default': 'default'
-	};
-	function sourceText(source: string): string {
-		const key = sourceKey(source, kind);
-		return tf(key, SOURCE_FALLBACK[key] ?? source);
-	}
+	const sourceText = (source: string) => t(sourceKey(source, kind));
 
 	const levelText = (level: string | undefined) =>
 		t(LEVEL_KEYS[level as keyof typeof LEVEL_KEYS] ?? 'users.access_none');

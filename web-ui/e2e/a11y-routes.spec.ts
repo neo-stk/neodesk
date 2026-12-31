@@ -27,7 +27,6 @@ const CONSOLE: Record<string, string> = {
 	'/(console)/automation': '/automation',
 	'/(console)/billing': '/billing',
 	'/(console)/cdap': '/cdap',
-	'/(console)/cdap/devices': '/cdap/devices',
 	'/(console)/chat': '/chat',
 	'/(console)/cross-platform': '/cross-platform',
 	'/(console)/dataguard': '/dataguard',
@@ -96,16 +95,12 @@ const WIDTHS = [320, 1280] as const;
 
 function routeIds(): string[] {
 	const root = fileURLToPath(new URL('../src/routes', import.meta.url));
-	const out: string[] = [];
-	const walk = (dir: string) => {
-		for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-			const p = path.join(dir, e.name);
-			if (e.isDirectory()) walk(p);
-			else if (e.name === '+page.svelte') out.push('/' + path.relative(root, dir).split(path.sep).join('/'));
-		}
-	};
-	walk(root);
-	return out.map((id) => (id === '/' ? '/' : id.replace(/\/$/, ''))).sort();
+	return fs
+		.readdirSync(root, { recursive: true, encoding: 'utf8' })
+		.filter((f) => path.basename(f) === '+page.svelte')
+		.map((f) => '/' + path.dirname(f).split(path.sep).join('/'))
+		.map((id) => (id === '/.' ? '/' : id))
+		.sort();
 }
 
 async function violations(page: Page): Promise<string[]> {

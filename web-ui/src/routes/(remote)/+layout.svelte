@@ -16,7 +16,7 @@
 	import PoweredBy from '#lib/public/PoweredBy.svelte';
 	import { startRemotePage } from '#lib/remote/boot.ts';
 	import { watchSignOut } from '#lib/remote/secure-store.ts';
-	import Button from '#lib/ui/Button.svelte';
+	import StartError from '#lib/shell/StartError.svelte';
 	import DialogHost from '#lib/ui/DialogHost.svelte';
 	import ToastHost from '#lib/ui/ToastHost.svelte';
 
@@ -49,25 +49,12 @@
 	{@render children()}
 	<PoweredBy />
 {:else if failed}
-	<div class="start-error" role="alert">
-		<p>{tf('shell.start_failed', 'The console could not start.')}</p>
-		<Button onclick={() => void start()} {busy}>{tf('errors.try_again', 'Try again')}</Button>
-	</div>
+	<StartError
+		message={tf('shell.start_failed', 'The console could not start.')}
+		{busy}
+		onretry={() => void start()}
+	/>
 {/if}
 
 <DialogHost />
 <ToastHost />
-
-<style>
-	.start-error {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-3);
-		max-width: var(--measure);
-		padding: var(--space-7) var(--page-pad);
-	}
-	.start-error p {
-		color: var(--danger);
-	}
-</style>

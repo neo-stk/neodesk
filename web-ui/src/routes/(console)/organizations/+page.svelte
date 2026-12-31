@@ -31,7 +31,7 @@
 	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
-	import type { Column, SortState } from '#lib/ui/table.ts';
+	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 
@@ -104,7 +104,6 @@
 		};
 	});
 
-	let sort = $state<SortState | null>(null);
 	let dialog = $state<{ org: Organization | null } | null>(null);
 
 	const href = (o: Organization) => link(`/organizations/${encodeURIComponent(o.id)}`);
@@ -237,7 +236,6 @@
 				{columns}
 				key={(o) => o.id}
 				label={t('nav.organizations')}
-				bind:sort
 				onrowclick={(o) => go(href(o))}
 				loading={!loaded}
 				loadingText={t('organizations.loading_list')}
@@ -277,9 +275,6 @@
 	}
 	/* The slug keeps its line; it doesn't break at its hyphens */
 	.org-table :global(.cell-sub) {
-		display: block;
-		color: var(--text-muted);
-		font-size: var(--text-sm);
 		white-space: nowrap;
 	}
 	.org-table {
@@ -293,8 +288,5 @@
 		.org-table :global(:is(th, td).col-created) {
 			display: none;
 		}
-	}
-	.org-table :global(tbody tr) {
-		cursor: pointer;
 	}
 </style>

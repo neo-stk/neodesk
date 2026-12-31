@@ -51,6 +51,7 @@ export const REDIRECTS: readonly Redirect[] = [
 	{ from: '/security-audit', tab: 'hardening', to: '/security-checks?tab=hardening' },
 	{ from: '/security-audit', tab: 'vulnerabilities', to: '/security-checks?tab=hardening' },
 	{ from: '/commercialization', to: '/billing' },
+	{ from: '/cdap/devices', to: '/cdap' },
 	// Branding (plan step 5): Client app branding is a part of Settings › Branding
 	{ from: '/client-branding', to: '/settings?tab=brand#client-app' },
 	// Your account (plan step 2): your password, two-factor sign-in, sessions

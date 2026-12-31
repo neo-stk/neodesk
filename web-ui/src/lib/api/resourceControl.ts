@@ -21,9 +21,7 @@ export const RcDevice = v.looseObject({
 	platform: Str,
 	status: Str,
 	online: v.optional(v.boolean()),
-	device_type: Str,
-	/** Per category: compliant, partial, noncompliant or na, once devices report it */
-	resources: v.optional(v.nullable(v.record(v.string(), v.unknown())), null)
+	device_type: Str
 });
 export type RcDevice = v.InferOutput<typeof RcDevice>;
 

@@ -75,7 +75,7 @@
 			schedule_value:
 				editing?.schedule_type === 'once'
 					? onceToInput(editing.schedule_value) || editing.schedule_value
-					: editing?.schedule_value || editing?.cron || '',
+					: editing?.schedule_value || '',
 			script: initialType === 'file_deploy' ? '' : initialScript,
 			copy_url: initialCopy.url,
 			copy_path: initialCopy.path,

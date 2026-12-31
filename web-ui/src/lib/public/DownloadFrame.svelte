@@ -67,6 +67,27 @@
 		border-radius: var(--radius);
 		background: var(--bg);
 	}
+	/* The parts of the pages in the frame */
+	.dl-content :global(.dl-head) {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-2);
+	}
+	.dl-content :global(.dl-description) {
+		max-width: var(--measure);
+		color: var(--text-muted);
+	}
+	.dl-content :global(.dl-footer) {
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
+	.dl-content :global(:is(.link-body, .invite-body)) {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		max-width: var(--measure);
+	}
 	/* The bundle's colour on buttons only; links keep the console accent, tuned for both themes */
 	.has-accent :global(.btn-primary),
 	.has-accent :global(.btn-primary:hover) {

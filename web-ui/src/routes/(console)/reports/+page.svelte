@@ -60,6 +60,7 @@
 	import ReportFieldPicker from './ReportFieldPicker.svelte';
 	import ReportSchedule from './ReportSchedule.svelte';
 	import Trends from '#lib/people/Trends.svelte';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	const allowed = can('audit.view');
 	/** Generating, the CSV download, saving and deleting are writes: they need Reports at write */
@@ -192,14 +193,7 @@
 	}
 
 	function download(text: string, mime: string, name: string) {
-		const url = URL.createObjectURL(new Blob([text], { type: mime }));
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = name;
-		document.body.appendChild(a);
-		a.click();
-		a.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		saveFile(new Blob([text], { type: mime }), name);
 	}
 
 	async function downloadAs(kind: 'json' | 'csv') {

@@ -133,14 +133,8 @@
 <Sheet
 	title={contract ? t('commercialization.contracts.edit_title') : t('commercialization.assign.title')}
 	subtitle={contract
-		? tf(
-				'commercialization.ui.assignment_edit_desc',
-				'The device group and the package stay. Change the time left this month, the rates or the dates.'
-			)
-		: tf(
-				'commercialization.ui.assign_sheet_desc',
-				'Sessions on the devices of this group count against the package from now on.'
-			)}
+		? t('commercialization.ui.assignment_edit_desc')
+		: t('commercialization.ui.assign_sheet_desc')}
 	status={groupsError ||
 		(form.status.state === 'saving' ? t('commercialization.ui.saving') : form.status.message)}
 	statusTone={groupsError || form.status.state === 'error' ? 'error' : 'neutral'}

@@ -42,7 +42,7 @@
 		initial: {
 			name: editing?.name ?? '',
 			type: editing?.type || 'printer',
-			address: editing?.address || editing?.value || '',
+			address: editing?.address ?? '',
 			scope: devicesOnly ? 'device' : editing?.scope || 'org',
 			scope_value: devicesOnly && editing?.scope !== 'device' ? '' : (editing?.scope_value ?? '')
 		},

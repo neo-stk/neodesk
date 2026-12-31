@@ -152,11 +152,7 @@
 	/** A short tone when someone new is waiting (as the old page did) */
 	function chime() {
 		try {
-			const Ctx =
-				window.AudioContext ??
-				(window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-			if (!Ctx) return;
-			const ctx = new Ctx();
+			const ctx = new AudioContext();
 			const osc = ctx.createOscillator();
 			const gain = ctx.createGain();
 			osc.connect(gain);

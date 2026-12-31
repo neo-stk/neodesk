@@ -188,12 +188,6 @@
 
 	/* ── Tables ── */
 
-	let menuFor = $state<string | null>(null);
-	const bindMenu = (id: string) => ({
-		get: () => menuFor === id,
-		set: (v: boolean) => (menuFor = v ? id : menuFor === id ? null : menuFor)
-	});
-
 	const packageColumns = $derived<Column<BillingPackage>[]>([
 		{
 			id: 'name',
@@ -301,12 +295,7 @@
 		>{t('commercialization.preview.open')}</Button
 	>
 	{#if canManage}
-		{@const m = bindMenu('p:' + p.id)}
-		<MenuButton
-			kebab
-			label={t('commercialization.ui.actions_for', { name: p.name })}
-			bind:open={m.get, m.set}
-		>
+		<MenuButton kebab label={t('commercialization.ui.actions_for', { name: p.name })}>
 			<MenuItem class="act-edit" icon={ICONS.edit} onselect={() => (packageSheet = { pkg: p })}
 				>{t('commercialization.actions.edit')}</MenuItem
 			>
@@ -358,13 +347,8 @@
 
 {#snippet cActions(c: Contract)}
 	{#if canManage}
-		{@const m = bindMenu('c:' + c.id)}
 		{@const suspended = c.status === 'suspended'}
-		<MenuButton
-			kebab
-			label={t('commercialization.ui.actions_for', { name: c.target_name || c.target_key })}
-			bind:open={m.get, m.set}
-		>
+		<MenuButton kebab label={t('commercialization.ui.actions_for', { name: c.target_name || c.target_key })}>
 			<MenuItem class="act-edit" icon={ICONS.edit} onselect={() => (assignSheet = { contract: c })}
 				>{t('commercialization.actions.edit')}</MenuItem
 			>
@@ -405,8 +389,6 @@
 						key={(p) => p.id}
 						label={t('commercialization.packages.heading')}
 						onrowclick={(p) => (previewFor = p)}
-						loading={packages === null && !packagesError}
-						loadingText={t('commercialization.ui.loading_packages')}
 						error={packages === null ? packagesError : null}
 						onretry={() => void loadPackages()}
 						emptyText={packages?.length
@@ -444,8 +426,6 @@
 						key={(c) => c.id}
 						label={t('commercialization.contracts.assignments_title')}
 						onrowclick={canManage ? (c) => (assignSheet = { contract: c }) : undefined}
-						loading={contracts === null && !contractsError}
-						loadingText={t('commercialization.ui.loading_assignments')}
 						error={contractsError}
 						onretry={() => void loadContracts()}
 						emptyText={contractQuery.trim() || statusFilter

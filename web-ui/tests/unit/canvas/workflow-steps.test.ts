@@ -60,7 +60,7 @@ function open(type: string, config: Record<string, string>): WorkflowEditor {
 		'w1'
 	);
 	editor.selectedNode = 'n1';
-	render(WorkflowsTab, { ready: false, unavailable: false, noticeId: 'notice', editor });
+	render(WorkflowsTab, { unavailable: false, noticeId: 'notice', editor });
 	return editor;
 }
 

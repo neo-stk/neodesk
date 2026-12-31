@@ -47,6 +47,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import { link } from '#lib/nav.ts';
 	import { can } from '#lib/state/session.svelte.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	/** Entries about a recording link to it (Recordings, recording.view) */
 	const canWatch = can('recording.view');
@@ -177,12 +178,7 @@
 		exporting = true;
 		try {
 			const { blob, filename } = await exportAuditLog(serverQuery());
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = filename;
-			a.click();
-			setTimeout(() => URL.revokeObjectURL(url), 1000);
+			saveFile(blob, filename);
 		} catch (err) {
 			const reason = err instanceof Error && err.message ? ` ${err.message}` : '';
 			toast.error(`${t('customfields.export_failed')}${reason}`);

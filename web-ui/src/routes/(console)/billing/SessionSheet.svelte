@@ -59,12 +59,12 @@
 		return () => ctl.abort();
 	});
 	const pauses = $derived(breakdown?.pauses ?? []);
-	const RULE_WORDS: Record<string, [string, string]> = {
-		free: ['commercialization.rules.applied_free', 'Not billed: shorter than the free time'],
-		minimum: ['commercialization.rules.applied_minimum', 'Raised to the minimum charge'],
-		cap: ['commercialization.rules.applied_cap', 'Cut to the cap per session']
+	const RULE_WORDS: Record<string, string> = {
+		free: 'commercialization.rules.applied_free',
+		minimum: 'commercialization.rules.applied_minimum',
+		cap: 'commercialization.rules.applied_cap'
 	};
-	const ruleWords = (r: string) => (RULE_WORDS[r] ? tf(RULE_WORDS[r][0], RULE_WORDS[r][1]) : r);
+	const ruleWords = (r: string) => (RULE_WORDS[r] ? t(RULE_WORDS[r]) : r);
 	const seconds = (n: unknown) => formatMinutes(Math.round((Number(n) || 0) / 60));
 	const money = (amountMinor: number | null) => formatMoney(amountMinor, s.currency);
 	const operator = $derived(s.operator_name || s.operator_id);

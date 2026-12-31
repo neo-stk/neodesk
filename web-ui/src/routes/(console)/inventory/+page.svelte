@@ -423,12 +423,6 @@
 		font-weight: var(--strong);
 		white-space: nowrap;
 	}
-	.cell-sub {
-		display: block;
-		color: var(--text-muted);
-		font-size: var(--text-sm);
-		font-weight: 400;
-	}
 	.cpu-name {
 		display: block;
 		max-width: 28ch;
@@ -436,7 +430,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* Two classes: wins over .cell-sub whatever order the build puts them in */
+	/* As specific as the Table's own rule for .cell-sub, and loaded after it */
 	.cell-sub.phone-only {
 		display: none;
 	}

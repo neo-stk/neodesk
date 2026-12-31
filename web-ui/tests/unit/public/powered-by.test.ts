@@ -154,12 +154,11 @@ describe('the layouts draw it', () => {
 	});
 });
 
-/** Every file below a folder, as paths relative to it with forward slashes */
-function walk(dir: string, base = dir): string[] {
-	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-		const full = path.join(dir, entry.name);
-		return entry.isDirectory() ? walk(full, base) : [path.relative(base, full).split(path.sep).join('/')];
-	});
+/** Everything below a folder, as paths relative to it with forward slashes */
+function walk(dir: string): string[] {
+	return fs
+		.readdirSync(dir, { recursive: true, encoding: 'utf8' })
+		.map((file) => file.split(path.sep).join('/'));
 }
 
 describe('every page outside the console carries it', () => {

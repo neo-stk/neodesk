@@ -104,10 +104,7 @@
 	const form = createForm({
 		initial: untrack(() => ({
 			name: folder?.name ?? '',
-			color:
-				folder?.color && COLORS.includes(folder.color)
-					? folder.color
-					: (folder?.color ?? COLORS[0] ?? '#6366f1'),
+			color: folder?.color ?? COLORS[0] ?? '#6366f1',
 			allowedUsers: listed.users,
 			allowedGroups: [...listed.groups],
 			site: folder?.site_id ?? ''

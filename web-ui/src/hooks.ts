@@ -1,6 +1,6 @@
 /**
- * Error pages the server decided on (web-nodejs/lib/webUi.js
- * sendErrorPage, lib/public/server-error.ts): the address keeps its URL and
+ * Error pages the server decided on (neodesk-server/console/webui,
+ * lib/public/server-error.ts): the address keeps its URL and
  * the server's status; the app shows the error page there instead of the
  * route that would match. Only the address the page was loaded with.
  */

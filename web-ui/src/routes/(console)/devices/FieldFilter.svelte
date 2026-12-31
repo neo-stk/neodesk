@@ -207,75 +207,71 @@
 		aria-label={t('customfields.list_filter_label')}
 		hidden={!open}
 	>
-		{#if !fields.length}
-			<p class="note">{t('customfields.list_no_fields')}</p>
-		{:else}
-			<p class="note">{t('customfields.list_filter_note')}</p>
-			{#if conditions.length}
-				<ul class="conds">
-					{#each conditions as c, i (`${c.key}:${c.op}:${c.value}`)}
-						<li>
-							<span class="cond-text">{describe(c)}</span>
-							<IconButton
-								class="cond-remove"
-								icon="close"
-								label={t('customfields.list_remove_filter', { name: describe(c) })}
-								onclick={() => remove(i)}
-							/>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			<form
-				class="add"
-				onsubmit={(e) => {
-					e.preventDefault();
-					add();
-				}}
-			>
-				<label class="row">
-					<span class="row-label">{t('customfields.list_field')}</span>
-					<Select small options={fieldOptions} bind:value={() => field?.key ?? '', (v) => (key = v)} />
-				</label>
-				<label class="row">
-					<span class="row-label">{t('customfields.list_compare')}</span>
-					<Select small options={pickOptions} bind:value={pick} />
-				</label>
-				{#if pick === 'range'}
-					<div class="range">
-						<label class="row">
-							<span class="row-label">{t('customfields.list_from')}</span>
-							<Input small type={inputType} step="any" bind:value={low} />
-						</label>
-						<label class="row">
-							<span class="row-label">{t('customfields.list_to')}</span>
-							<Input small type={inputType} step="any" bind:value={high} />
-						</label>
-					</div>
-				{:else if pick !== 'empty' && pick !== 'notempty'}
-					<label class="row">
-						<span class="row-label">{t('customfields.list_value')}</span>
-						{#if field?.type === 'yesno'}
-							<Select small options={yesNoOptions} bind:value />
-						{:else if field?.type === 'choice'}
-							<Select small options={choiceOptions} bind:value />
-						{:else}
-							<Input small type={inputType} step="any" bind:value />
-						{/if}
-					</label>
-				{/if}
-				<div class="actions">
-					{#if conditions.length}
-						<Button size="sm" variant="ghost" onclick={() => onchange([])}
-							>{t('customfields.list_clear_filters')}</Button
-						>
-					{/if}
-					<Button size="sm" variant="primary" type="submit" disabled={!draft}
-						>{t('customfields.list_add_filter')}</Button
-					>
-				</div>
-			</form>
+		<p class="note">{t('customfields.list_filter_note')}</p>
+		{#if conditions.length}
+			<ul class="conds">
+				{#each conditions as c, i (`${c.key}:${c.op}:${c.value}`)}
+					<li>
+						<span class="cond-text">{describe(c)}</span>
+						<IconButton
+							class="cond-remove"
+							icon="close"
+							label={t('customfields.list_remove_filter', { name: describe(c) })}
+							onclick={() => remove(i)}
+						/>
+					</li>
+				{/each}
+			</ul>
 		{/if}
+		<form
+			class="add"
+			onsubmit={(e) => {
+				e.preventDefault();
+				add();
+			}}
+		>
+			<label class="row">
+				<span class="row-label">{t('customfields.list_field')}</span>
+				<Select small options={fieldOptions} bind:value={() => field?.key ?? '', (v) => (key = v)} />
+			</label>
+			<label class="row">
+				<span class="row-label">{t('customfields.list_compare')}</span>
+				<Select small options={pickOptions} bind:value={pick} />
+			</label>
+			{#if pick === 'range'}
+				<div class="range">
+					<label class="row">
+						<span class="row-label">{t('customfields.list_from')}</span>
+						<Input small type={inputType} step="any" bind:value={low} />
+					</label>
+					<label class="row">
+						<span class="row-label">{t('customfields.list_to')}</span>
+						<Input small type={inputType} step="any" bind:value={high} />
+					</label>
+				</div>
+			{:else if pick !== 'empty' && pick !== 'notempty'}
+				<label class="row">
+					<span class="row-label">{t('customfields.list_value')}</span>
+					{#if field?.type === 'yesno'}
+						<Select small options={yesNoOptions} bind:value />
+					{:else if field?.type === 'choice'}
+						<Select small options={choiceOptions} bind:value />
+					{:else}
+						<Input small type={inputType} step="any" bind:value />
+					{/if}
+				</label>
+			{/if}
+			<div class="actions">
+				{#if conditions.length}
+					<Button size="sm" variant="ghost" onclick={() => onchange([])}
+						>{t('customfields.list_clear_filters')}</Button
+					>
+				{/if}
+				<Button size="sm" variant="primary" type="submit" disabled={!draft}
+					>{t('customfields.list_add_filter')}</Button
+				>
+			</div>
+		</form>
 	</div>
 </div>
 
