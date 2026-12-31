@@ -2,11 +2,14 @@ package db
 
 import (
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
@@ -557,3 +560,50 @@ const ConnectionAccountSQL = `COALESCE((SELECT username FROM peer_connection_ses
 // Ref is the reference signal gave the attempt, "" when the report names
 // none or no valid one.
 func (r ConnectionReport) Ref() string { return validConnRef(r.AuditRef) }
+
+// connWhoSlack is how much later than it happened a report can seem to be:
+// an app sends the age of a record only once it held it back.
+const connWhoSlack = time.Minute
+
+// connectionWhoSQL is the query of ConnectionSessionWho; "" when the report
+// names no session. A device counts its connections anew after each start, so
+// its number only finds one that was open at the time.
+func connectionWhoSQL(postgres bool, hostID, auditRef, connID string, at time.Time) (string, []any) {
+	const from = `SELECT username, peer_id FROM peer_connection_sessions WHERE host_id = ? AND `
+	if ref := validConnRef(auditRef); ref != "" {
+		return from + `conn_ref = ? ORDER BY id DESC LIMIT 1`, []any{hostID, ref}
+	}
+	if connID = strings.TrimSpace(connID); connID == "" || connID == "0" {
+		return "", nil
+	}
+	return from + `device_conn_id = ? AND started_at <= ? AND (ended_at IS NULL OR ended_at >= ?) ORDER BY id DESC LIMIT 1`,
+		[]any{hostID, connID, SessionStamp(postgres, at), SessionStamp(postgres, at.Add(-connWhoSlack))}
+}
+
+// ConnectionSessionWho implements Database.
+func (s *SQLiteDB) ConnectionSessionWho(hostID, auditRef, connID string, at time.Time) (account, peerID string, err error) {
+	query, args := connectionWhoSQL(false, hostID, auditRef, connID, at)
+	if query == "" {
+		return "", "", nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if err = s.db.QueryRow(query, args...).Scan(&account, &peerID); errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return account, peerID, err
+}
+
+// ConnectionSessionWho implements Database.
+func (pg *PostgresDB) ConnectionSessionWho(hostID, auditRef, connID string, at time.Time) (account, peerID string, err error) {
+	query, args := connectionWhoSQL(true, hostID, auditRef, connID, at)
+	if query == "" {
+		return "", "", nil
+	}
+	ctx, cancel := pg.opCtx()
+	defer cancel()
+	if err = pg.pool.QueryRow(ctx, postgresPlaceholders(query), args...).Scan(&account, &peerID); errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
+	return account, peerID, err
+}

@@ -634,3 +634,5 @@
 | 117767 | 3 | `audit.entry` | `ticket_sync_tested` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | – | – |
 | 117768 | 5 | `audit.entry` | `signon_link_cleared` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_IA.5`, `tsc_CC6.1` | – |
 | 117769 | 3 | `audit.entry` | `generic_agent_release_removed` | `neodesk`, `neodesk_fleet`, `neodesk_audit_chain` | – | – |
+| 117770 | 5 | `audit.entry` | `server_allowed` | `neodesk`, `neodesk_device` | `hipaa_164.312.a.1`, `nist_800_53_AC.3`, `tsc_CC6.1` | – |
+| 117771 | 5 | `audit.entry` | `server_withdrawn` | `neodesk`, `neodesk_device` | `hipaa_164.312.a.1`, `nist_800_53_AC.3`, `tsc_CC6.1` | – |

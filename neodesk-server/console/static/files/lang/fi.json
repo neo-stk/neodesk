@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "Tikettisynkronointi käynnistetty",
     "action_ticket_sync_secret_rotated": "Tikettisynkronoinnin webhook-salaisuus uusittu",
     "action_ticket_sync_tested": "Tikettisynkronoinnin yhteys testattu",
-    "action_generic_agent_release_removed": "Vanhat NeoDesk Companion -julkaisut poistettu"
+    "action_generic_agent_release_removed": "Vanhat NeoDesk Companion -julkaisut poistettu",
+    "action_server_allowed": "Palvelimelle sallittu täydet oikeudet tietokoneella",
+    "action_server_withdrawn": "Palvelimella ei enää ole täysiä oikeuksia tietokoneella",
+    "field_admin": "järjestelmänvalvoja",
+    "field_computer_time": "aika tietokoneella",
+    "field_connected_accounts": "yhdistetyt tilit",
+    "field_connected_devices": "yhdistetyt laitteet",
+    "field_reported_by": "ilmoittaja",
+    "field_way": "tehty kohteesta",
+    "value_computer": "tietokone",
+    "value_server_page": "Palvelin-sivu",
+    "value_command_line": "komentorivi",
+    "value_installer": "asennusohjelma"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",

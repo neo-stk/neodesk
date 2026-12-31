@@ -1423,7 +1423,19 @@
     "action_ticket_sync_run": "Synchronizace tiketů spuštěna ručně",
     "action_ticket_sync_secret_rotated": "Tajný klíč webhooku synchronizace tiketů obnoven",
     "action_ticket_sync_tested": "Připojení synchronizace tiketů otestováno",
-    "action_generic_agent_release_removed": "Stará vydání NeoDesk Companion odebrána"
+    "action_generic_agent_release_removed": "Stará vydání NeoDesk Companion odebrána",
+    "action_server_allowed": "Serveru povolena plná práva na počítači",
+    "action_server_withdrawn": "Serveru odebrána plná práva na počítači",
+    "field_admin": "správce",
+    "field_computer_time": "čas na počítači",
+    "field_connected_accounts": "připojené účty",
+    "field_connected_devices": "připojená zařízení",
+    "field_reported_by": "nahlásil",
+    "field_way": "provedeno přes",
+    "value_computer": "počítač",
+    "value_server_page": "stránka Server",
+    "value_command_line": "příkazový řádek",
+    "value_installer": "instalační program"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",

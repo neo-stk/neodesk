@@ -1416,7 +1416,19 @@
     "action_ticket_sync_run": "已要求執行工單同步",
     "action_ticket_sync_secret_rotated": "工單同步 Webhook 密鑰已更新",
     "action_ticket_sync_tested": "工單同步連線已測試",
-    "action_generic_agent_release_removed": "已移除舊的 NeoDesk Companion 發行版"
+    "action_generic_agent_release_removed": "已移除舊的 NeoDesk Companion 發行版",
+    "action_server_allowed": "已允許伺服器在電腦上使用完整權限",
+    "action_server_withdrawn": "不再允許伺服器在電腦上使用完整權限",
+    "field_admin": "管理員",
+    "field_computer_time": "電腦上的時間",
+    "field_connected_accounts": "已連線的帳戶",
+    "field_connected_devices": "已連線的裝置",
+    "field_reported_by": "回報者",
+    "field_way": "操作方式",
+    "value_computer": "電腦",
+    "value_server_page": "「伺服器」頁面",
+    "value_command_line": "命令列",
+    "value_installer": "安裝程式"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",

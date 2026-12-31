@@ -1416,7 +1416,19 @@
     "action_ticket_sync_run": "Ticketsynchronisatie handmatig gestart",
     "action_ticket_sync_secret_rotated": "Webhook-geheim van ticketsynchronisatie vernieuwd",
     "action_ticket_sync_tested": "Ticketsynchronisatieverbinding getest",
-    "action_generic_agent_release_removed": "Oude NeoDesk Companion-releases verwijderd"
+    "action_generic_agent_release_removed": "Oude NeoDesk Companion-releases verwijderd",
+    "action_server_allowed": "Server heeft volledige rechten op de computer gekregen",
+    "action_server_withdrawn": "Server heeft geen volledige rechten meer op de computer",
+    "field_admin": "beheerder",
+    "field_computer_time": "tijd op de computer",
+    "field_connected_accounts": "verbonden accounts",
+    "field_connected_devices": "verbonden apparaten",
+    "field_reported_by": "gemeld door",
+    "field_way": "gedaan via",
+    "value_computer": "de computer",
+    "value_server_page": "de pagina Server",
+    "value_command_line": "de opdrachtregel",
+    "value_installer": "het installatieprogramma"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",

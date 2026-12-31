@@ -1416,7 +1416,19 @@
     "action_ticket_sync_run": "Ticket-Sync manuell gestartet",
     "action_ticket_sync_secret_rotated": "Webhook-Geheimnis der Ticket-Sync-Verbindung erneuert",
     "action_ticket_sync_tested": "Ticket-Sync-Verbindung getestet",
-    "action_generic_agent_release_removed": "Alte NeoDesk-Companion-Versionen entfernt"
+    "action_generic_agent_release_removed": "Alte NeoDesk-Companion-Versionen entfernt",
+    "action_server_allowed": "Server darf volle Rechte auf dem Computer nutzen",
+    "action_server_withdrawn": "Server darf keine vollen Rechte mehr auf dem Computer nutzen",
+    "field_admin": "Administrator",
+    "field_computer_time": "Uhrzeit auf dem Computer",
+    "field_connected_accounts": "verbundene Konten",
+    "field_connected_devices": "verbundene Geräte",
+    "field_reported_by": "gemeldet von",
+    "field_way": "erledigt über",
+    "value_computer": "dem Computer",
+    "value_server_page": "die Seite „Server“",
+    "value_command_line": "die Befehlszeile",
+    "value_installer": "das Installationsprogramm"
   },
   "auditforward": {
     "action_failed": "Das hat nicht geklappt: {reason}",

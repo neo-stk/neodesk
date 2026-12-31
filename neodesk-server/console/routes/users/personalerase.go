@@ -2,13 +2,16 @@ package users
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
+	serveraudit "github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -32,7 +35,8 @@ import (
 //     what the delete takes), preferences, dashboards and per-account
 //     settings go.
 //   - Other records that name the person as the one who made, changed or
-//     handled them (nameRefs) name erasedName instead. Device field values
+//     handled them (nameRefs), or as connected when a computer's server was
+//     allowed or withdrawn, name erasedName instead. Device field values
 //     the person set stay, set by no one (updated_by_id).
 //
 // Recordings of the sessions the person ran are deleted or kept without
@@ -135,6 +139,11 @@ func anonymise(ctx context.Context, q store.Querier, p person) (erased, []string
 		}
 		out.OtherRecords += n
 	}
+	n, err := anonymiseConnected(ctx, c, p)
+	if err != nil {
+		return out, nil, err
+	}
+	out.OtherRecords += n
 	if p.Email != "" {
 		n, err := c.exec(ctx, "email_notification_log", []string{"recipient"},
 			`UPDATE email_notification_log SET recipient = ? WHERE `+store.FoldCaseSQL(q.Dialect(), `recipient`)+` = `+store.FoldCaseSQL(q.Dialect(), `?`), erasedName, p.Email)
@@ -143,7 +152,7 @@ func anonymise(ctx context.Context, q store.Querier, p person) (erased, []string
 		}
 		out.OtherRecords += n
 	}
-	n, err := c.exec(ctx, "device_connection_mode_commands", []string{"operator_id"},
+	n, err = c.exec(ctx, "device_connection_mode_commands", []string{"operator_id"},
 		`UPDATE device_connection_mode_commands SET operator_id = ? WHERE operator_id = ?`, erasedName, p.Username)
 	if err != nil {
 		return out, nil, err
@@ -254,6 +263,68 @@ func anonymiseAudit(ctx context.Context, c *columns, p person) (int64, error) {
 		}
 	}
 	return changed, nil
+}
+
+// anonymiseConnected takes the person out of the server events that name who
+// was connected when a computer's server was allowed or withdrawn.
+func anonymiseConnected(ctx context.Context, c *columns, p person) (int64, error) {
+	if !c.has(ctx, "server_events", "id", "action", "details") {
+		return 0, c.err
+	}
+	rows, err := c.q.Query(ctx, `SELECT id, details FROM server_events WHERE action IN (?, ?)`,
+		string(serveraudit.ActionServerAllowed), string(serveraudit.ActionServerWithdrawn))
+	if err != nil {
+		return 0, fmt.Errorf("server events of %d: %w", p.ID, err)
+	}
+	changed := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var text string
+		if err := rows.Scan(&id, &text); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		var details map[string]string
+		if json.Unmarshal([]byte(text), &details) != nil {
+			continue
+		}
+		scrub := func(key string) bool {
+			if details[key] == "" {
+				return false
+			}
+			names := strings.Split(details[key], serveraudit.NameSeparator)
+			at := slices.Index(names, p.Username)
+			if at < 0 {
+				return false
+			}
+			names[at] = erasedName
+			details[key] = strings.Join(names, serveraudit.NameSeparator)
+			return true
+		}
+		// connected_claimed is a name the computer claimed for a session the
+		// server didn't know; it can still be the erased person, so scrub it too.
+		scrubbedAccounts := scrub("connected_accounts")
+		scrubbedClaimed := scrub("connected_claimed")
+		if !scrubbedAccounts && !scrubbedClaimed {
+			continue
+		}
+		next, err := json.Marshal(details)
+		if err != nil {
+			rows.Close()
+			return 0, err
+		}
+		changed[id] = string(next)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for id, details := range changed {
+		if _, err := c.q.Exec(ctx, `UPDATE server_events SET details = ? WHERE id = ?`, details, id); err != nil {
+			return 0, fmt.Errorf("server event %d: %w", id, err)
+		}
+	}
+	return int64(len(changed)), nil
 }
 
 func pick(ok bool, yes, no string) string {

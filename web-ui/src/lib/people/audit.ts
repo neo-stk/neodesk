@@ -143,6 +143,11 @@ const VALUES: Readonly<Record<string, string>> = {
 	'queued for approval (managed mode)': 'audit.value_queued_managed',
 	idle: 'audit.value_idle',
 	support: 'audit.value_support',
+	// How an administrator allowed or withdrew a computer's server, and who says so
+	server_page: 'audit.value_server_page',
+	command_line: 'audit.value_command_line',
+	installer: 'audit.value_installer',
+	computer: 'audit.value_computer',
 	// The status of a response action whose result the device can't tell
 	not_known: 'device_response.status_not_known',
 	// How an unattended caller came, and why the server refused one

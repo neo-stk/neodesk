@@ -42,3 +42,32 @@ func TestAFailedLookIsNoMissingTable(t *testing.T) {
 		t.Error("the next statement ran as if nothing had failed")
 	}
 }
+
+// The person goes from the list of who was connected when a computer's server
+// was allowed; the others in it, a longer name and the rest of the event stay.
+func TestErasureTakesThePersonOutOfWhoWasConnected(t *testing.T) {
+	ctx, db := context.Background(), storetest.Migrated(t)
+	for _, q := range []string{
+		`CREATE TABLE IF NOT EXISTS server_events (id INTEGER PRIMARY KEY, action TEXT NOT NULL, details TEXT NOT NULL)`,
+		`INSERT INTO server_events (id, action, details) VALUES (1, 'server_allowed', '{"admin":"bob","connected_accounts":"bobby, bob, ann","connected_claimed":"bob"}')`,
+		`INSERT INTO server_events (id, action, details) VALUES (2, 'server_withdrawn', '{"connected_accounts":"bobby"}')`,
+		`INSERT INTO server_events (id, action, details) VALUES (3, 'server_withdrawn', '{"connected_claimed":"carol, bob"}')`,
+	} {
+		if _, err := db.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := anonymiseConnected(ctx, newColumns(db), person{ID: 7, Username: "bob"}); err != nil || n != 2 {
+		t.Fatalf("%d events, %v", n, err)
+	}
+	for id, want := range map[int]string{
+		1: `{"admin":"bob","connected_accounts":"bobby, ` + erasedName + `, ann","connected_claimed":"` + erasedName + `"}`,
+		2: `{"connected_accounts":"bobby"}`,
+		3: `{"connected_claimed":"carol, ` + erasedName + `"}`,
+	} {
+		var got string
+		if err := db.QueryRow(ctx, `SELECT details FROM server_events WHERE id = ?`, id).Scan(&got); err != nil || got != want {
+			t.Errorf("event %d: %s, %v; want %s", id, got, err, want)
+		}
+	}
+}

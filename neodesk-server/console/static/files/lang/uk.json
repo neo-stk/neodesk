@@ -1436,7 +1436,19 @@
     "action_ticket_sync_run": "Синхронізацію тікетів запущено",
     "action_ticket_sync_secret_rotated": "Секрет вебхука синхронізації тікетів оновлено",
     "action_ticket_sync_tested": "З’єднання синхронізації тікетів перевірено",
-    "action_generic_agent_release_removed": "Старі релізи NeoDesk Companion видалено"
+    "action_generic_agent_release_removed": "Старі релізи NeoDesk Companion видалено",
+    "action_server_allowed": "Серверу надано повні права на комп'ютері",
+    "action_server_withdrawn": "Сервер більше не має повних прав на комп'ютері",
+    "field_admin": "адміністратор",
+    "field_computer_time": "час на комп'ютері",
+    "field_connected_accounts": "підключені облікові записи",
+    "field_connected_devices": "підключені пристрої",
+    "field_reported_by": "джерело повідомлення",
+    "field_way": "спосіб",
+    "value_computer": "комп'ютер",
+    "value_server_page": "сторінка «Сервер»",
+    "value_command_line": "командний рядок",
+    "value_installer": "інсталятор"
   },
   "auditforward": {
     "action_failed": "Не вдалося: {reason}",

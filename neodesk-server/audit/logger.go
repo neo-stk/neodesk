@@ -96,6 +96,10 @@ const (
 	// Audit records of a device that were refused for their size and are
 	// lost, as the device reports them (LogMissingRecord).
 	ActionAuditRecordsMissing Action = "audit_records_missing"
+	// An administrator of a computer allowed its server to use full rights
+	// there, or took that back, as the computer reports it (LogServerRight).
+	ActionServerAllowed   Action = "server_allowed"
+	ActionServerWithdrawn Action = "server_withdrawn"
 )
 
 // Event represents a single audit log entry.
@@ -251,6 +255,37 @@ func countMissing(old map[string]string, kind string, size int64, at time.Time) 
 		out["last_at"] = when
 	}
 	return out
+}
+
+// NameSeparator stands between the names of the detail connected_accounts.
+const NameSeparator = ", "
+
+// rightRepeat is how long a device can send its report of a server right
+// again (clientaudit.MaxHeld).
+const rightRepeat = 7 * 24 * time.Hour
+
+// LogServerRight notes that an administrator of the device allowed the server
+// to use full rights there, or took that back. An app whose answer got lost
+// sends the report again, days later when it was off meanwhile: with the time
+// on the computer and the way of the device's last such entry it is the same
+// one and makes no other.
+func (l *Logger) LogServerRight(device string, allowed bool, details map[string]string) error {
+	action := ActionServerWithdrawn
+	if allowed {
+		action = ActionServerAllowed
+	}
+	if store := l.storeOf(); store != nil {
+		repeated := false
+		_, err := store.UpdateServerEvent(string(action), device, time.Now().Add(-rightRepeat), func(last map[string]string) map[string]string {
+			repeated = last["computer_time"] == details["computer_time"] && last["way"] == details["way"]
+			return last
+		})
+		if err != nil || repeated {
+			return err
+		}
+	}
+	l.Log(action, device, device, details)
+	return nil
 }
 
 func redactDetailsForLog(details map[string]string) map[string]string {

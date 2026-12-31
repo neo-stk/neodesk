@@ -1429,7 +1429,19 @@
     "action_ticket_sync_run": "Sincronizare tichete pornită manual",
     "action_ticket_sync_secret_rotated": "Secretul webhook de sincronizare tichete a fost reînnoit",
     "action_ticket_sync_tested": "Conexiune de sincronizare tichete testată",
-    "action_generic_agent_release_removed": "Versiuni vechi NeoDesk Companion eliminate"
+    "action_generic_agent_release_removed": "Versiuni vechi NeoDesk Companion eliminate",
+    "action_server_allowed": "Serverul a primit drepturi depline pe computer",
+    "action_server_withdrawn": "Serverul nu mai are drepturi depline pe computer",
+    "field_admin": "administrator",
+    "field_computer_time": "ora de pe computer",
+    "field_connected_accounts": "conturi conectate",
+    "field_connected_devices": "dispozitive conectate",
+    "field_reported_by": "raportat de",
+    "field_way": "făcut prin",
+    "value_computer": "computer",
+    "value_server_page": "pagina Server",
+    "value_command_line": "linia de comandă",
+    "value_installer": "programul de instalare"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",

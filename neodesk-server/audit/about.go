@@ -21,7 +21,7 @@ var (
 		ActionTelemetryCommandQueued, ActionFleetScanRequested,
 		ActionOrgPeerCredentialSet, ActionOrgPeerCredentialClear, ActionOrgPeerCredentialFetch,
 		ActionGuestSessionOpened, ActionGuestSessionClosed, ActionUSBStoragePluggedIn, ActionDiscDriveUsed,
-		ActionAuditRecordsMissing, ActionHelpRequestCreated, ActionChatMessage,
+		ActionAuditRecordsMissing, ActionServerAllowed, ActionServerWithdrawn, ActionHelpRequestCreated, ActionChatMessage,
 		"device_key_replaced", "device_service_key_approved", "device_service_key_refused", "device_service_key_withdrawn",
 		"device_enrolled", "device_pending", "device_approved", "device_rejected", "enrollment_rejection_cleared",
 		"cdap_command_sent", "cdap_revoke", "clipboard_sync", "cdap_register_refused", "cdap_register",
@@ -32,6 +32,7 @@ var (
 	byDevice = actions(
 		ActionTelemetrySnapshotError, ActionTelemetryCommandResult, ActionSysinfoUpdated, ActionSysinfoError,
 		ActionEnrollmentPending, ActionUSBStoragePluggedIn, ActionDiscDriveUsed, ActionAuditRecordsMissing,
+		ActionServerAllowed, ActionServerWithdrawn,
 	)
 	// inDetails: the details name the device as device_id, and the target
 	// is the account

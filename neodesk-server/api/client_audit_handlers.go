@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -381,6 +383,10 @@ func (s *Server) handleAuditAlarmPost(w http.ResponseWriter, r *http.Request) {
 		s.auditRecordMissing(w, r, body)
 		return
 	}
+	if clientaudit.IsServerRight(body) {
+		s.auditServerRight(w, r, body)
+		return
+	}
 	a, problem := clientaudit.ParseAlarm(body)
 	if problem != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
@@ -456,6 +462,104 @@ func (s *Server) auditRecordMissing(w http.ResponseWriter, r *http.Request, body
 	}
 	claim.Commit()
 	writeJSON(w, http.StatusOK, map[string]any{})
+}
+
+// auditServerRight takes a device's word that an administrator there allowed
+// its server to use full rights, or took that back
+// (clientaudit.TypeServerAllowed). Only the device itself can say it, sealed,
+// and the server can't check it, so the server event names the computer as
+// the one that reported it. Who was connected then is named as this server
+// knows the sessions, unless the report names the account.
+func (s *Server) auditServerRight(w http.ResponseWriter, r *http.Request, body map[string]any) {
+	report, problem := clientaudit.ParseServerRight(body)
+	if !sealedBy(r, report.HostID) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Only the device itself can report this, sealed"})
+		return
+	}
+	if !s.auditFromKnownDevice(w, report.HostID, body) {
+		return
+	}
+	if problem != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
+		return
+	}
+	// by this server's clock, which the sessions have too
+	happened := reportRecord(r, report.HostID, body).At
+	if happened.IsZero() {
+		happened = time.Now()
+	}
+	claim, ok := s.claimReport(w, r, "server-right", report.HostID, coerceStr(body["nonce"]))
+	if !ok {
+		return
+	}
+	defer claim.Release()
+	details, err := s.serverRightDetails(report, happened)
+	if err != nil {
+		writeInternalError(w, err, "ConnectionSessionWho")
+		return
+	}
+	if s.auditLog != nil {
+		if err := s.auditLog.LogServerRight(report.HostID, report.Allowed, details); err != nil {
+			writeInternalError(w, err, "LogServerRight")
+			return
+		}
+	}
+	claim.Commit()
+	writeJSON(w, http.StatusOK, map[string]any{})
+}
+
+// serverRightDetails are the details of the report's server event.
+func (s *Server) serverRightDetails(report clientaudit.ServerRight, happened time.Time) (map[string]string, error) {
+	at := report.At
+	if at.IsZero() {
+		at = happened
+	}
+	details := map[string]string{"reported_by": "computer", "computer_time": at.UTC().Format(time.RFC3339)}
+	if report.Way != "" {
+		details["way"] = report.Way
+	}
+	if report.Admin != "" {
+		details["admin"] = report.Admin
+	}
+	if len(report.Sessions) == 0 {
+		return details, nil
+	}
+	var accounts, claimed, devices []string
+	add := func(list *[]string, name string) {
+		if name != "" && !slices.Contains(*list, name) {
+			*list = append(*list, name)
+		}
+	}
+	for _, one := range report.Sessions {
+		// The server's own record of who was signed in stands; the computer
+		// could name anybody. The name the app claims counts only when the
+		// server doesn't know the session, and it stays apart (connected_claimed).
+		known, from, err := s.db.ConnectionSessionWho(report.HostID, one.AuditRef, one.ConnID, happened)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case known != "":
+			add(&accounts, known)
+		case from != "":
+			add(&devices, from)
+		case one.Account != "":
+			add(&claimed, one.Account)
+		default:
+			add(&devices, one.PeerID)
+		}
+	}
+	details["sessions"] = strconv.Itoa(len(report.Sessions))
+	if len(accounts) > 0 {
+		details["connected_accounts"] = strings.Join(accounts, audit.NameSeparator)
+	}
+	if len(claimed) > 0 {
+		details["connected_claimed"] = strings.Join(claimed, audit.NameSeparator)
+	}
+	if len(devices) > 0 {
+		details["connected_devices"] = strings.Join(devices, audit.NameSeparator)
+	}
+	return details, nil
 }
 
 // handleAuditAlarmGet returns alarm audit records. Auth enforced by route wrapper.
