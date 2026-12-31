@@ -739,7 +739,6 @@
     "new_chip": "Uusi siru: {chip}",
     "page_description": "Näyttää, onko kukin laite todistanut henkilöllisyytensä turvasirulla (TPM tai Secure Enclave), jotta huomaat laitetunnuksen, joka ilmestyy eri laitteistolle.",
     "pending": "Odottaa",
-    "proof_limits": "Tämä todistaa, että laitteen avain on yhä saman tietokoneen turvasirussa. Se ei todista, että tietokonetta ei ole muuten peukaloitu, eikä sitä, että siru oli siinä, kun laite nähtiin ensimmäisen kerran. Virtuaalikone, joka kopioidaan virtuaalisiruineen, näyttää samalta.",
     "recheck_failed": "Laitteelta ei voitu kysyä.",
     "recheck_success": "Laitetta pyydettiin todistamaan sirunsa uudelleen",
     "revoke": "Peru…",

@@ -739,7 +739,6 @@
     "new_chip": "Chip mới: {chip}",
     "page_description": "Cho biết mỗi thiết bị đã chứng minh danh tính bằng chip bảo mật (TPM hoặc Secure Enclave) hay chưa, để bạn phát hiện ID thiết bị xuất hiện trên phần cứng khác.",
     "pending": "Đang chờ",
-    "proof_limits": "Điều này chứng minh khóa của thiết bị vẫn nằm trong một chip bảo mật trên cùng máy tính đó. Nó không chứng minh máy tính không bị can thiệp theo cách khác, hay chip đã có ở đó khi thiết bị được thấy lần đầu. Một máy ảo được sao chép cùng với chip ảo của nó trông giống hệt.",
     "recheck_failed": "Không thể hỏi thiết bị.",
     "recheck_success": "Đã yêu cầu thiết bị chứng minh chip lần nữa",
     "revoke": "Thu hồi…",

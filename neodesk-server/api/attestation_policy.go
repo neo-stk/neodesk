@@ -85,7 +85,11 @@ func (p *DeviceProofs) RefusesSession(deviceID string) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		return displayNow(rec) != attestStateVerified, nil
+		status, err := attestDisplay(p.db, rec)
+		if err != nil {
+			return false, fmt.Errorf("last sign of life of %s: %w", deviceID, err)
+		}
+		return status != attestStateVerified, nil
 	}
 	return false, nil
 }
@@ -94,8 +98,8 @@ func (p *DeviceProofs) RefusesSession(deviceID string) (bool, error) {
 // as verified. The signal server calls it for every new registration, and
 // enrollment and a replaced device key do: verified belongs to the device
 // ID, so a copy that takes the ID over must not inherit the original's
-// proof. An open challenge goes too, since its answer would be a proof from
-// before the registration. A device without a chip on record has nothing to
+// proof, also not during a "Check now". An open challenge goes too, since its
+// answer would be a proof from before the registration. A device without a chip on record has nothing to
 // prove.
 func (p *DeviceProofs) RequireFreshProof(deviceID string) error {
 	rec, err := loadAttestRecord(p.db, deviceID)
@@ -114,14 +118,27 @@ func (p *DeviceProofs) RequireFreshProof(deviceID string) error {
 	if err := p.db.DeleteConfig(attestPendingPrefix + deviceID); err != nil {
 		return err
 	}
-	if rec.Recheck != "" {
+	if rec.Recheck != "" && !rec.Checking {
 		return nil
 	}
 	_, err = updateAttestRecord(p.db, deviceID, func(rec *attestRecord) {
-		rec.Recheck = time.Now().UTC().Format(time.RFC3339)
+		rec.requireProof(time.Now().UTC())
 		rec.NewRegistration = true
 	})
 	return err
+}
+
+// provesNow reports whether the heartbeat's answer asks the app for a proof at
+// once: an administrator waits for it ("Check now", an accepted chip, a chosen
+// computer, a lifted revoke). After a new registration the apps prove
+// themselves unasked, spread over some seconds, so that a restarted server
+// doesn't hear them all at once.
+func (p *DeviceProofs) provesNow(deviceID string) (bool, error) {
+	rec, err := loadAttestRecord(p.db, deviceID)
+	if err != nil {
+		return false, err
+	}
+	return rec.Recheck != "" && !rec.NewRegistration && !rec.Revoked, nil
 }
 
 // refuseUnverified answers 409 device_not_verified for a device whose
@@ -166,10 +183,7 @@ func (s *Server) handleOrgPolicyLockout(w http.ResponseWriter, r *http.Request) 
 		writeInternalError(w, err, "list attestation records")
 		return
 	}
-	present := make(map[string]bool, len(peers))
-	for _, p := range peers {
-		present[p.ID] = true
-	}
+	seen := lastSeen(peers)
 	now := time.Now().UTC()
 	statuses := make(map[string]string, len(configs))
 	for _, c := range configs {
@@ -179,11 +193,11 @@ func (s *Server) handleOrgPolicyLockout(w http.ResponseWriter, r *http.Request) 
 			statuses[strings.TrimPrefix(c.Key, attestConfigPrefix)] = attestStateFailed
 			continue
 		}
-		statuses[strings.TrimPrefix(c.Key, attestConfigPrefix)] = attestDisplayStatus(&rec, now)
+		statuses[strings.TrimPrefix(c.Key, attestConfigPrefix)] = attestDisplayStatus(&rec, now, seen[strings.TrimPrefix(c.Key, attestConfigPrefix)])
 	}
 	devices, withoutChip, unverified := 0, 0, 0
 	for _, d := range assigned {
-		if !present[d.DeviceID] {
+		if _, present := seen[d.DeviceID]; !present {
 			continue
 		}
 		devices++

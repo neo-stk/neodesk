@@ -126,6 +126,35 @@ describe('device verification page', () => {
 		expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
 	});
 
+	test('Check now leaves a verified device verified, with Checking beside it', async () => {
+		records = [
+			{ device_id: '900100003', status: 'verified', checking: true },
+			{ device_id: '900100004', status: 'verified' }
+		];
+		render(Page);
+		expect(await screen.findAllByText('Checking')).toHaveLength(1);
+		expect(screen.getAllByText('Verified')).toHaveLength(2);
+	});
+
+	test('the bar names only what there is, and what waits is as grey as its row', async () => {
+		records = [
+			{ device_id: '900100005', status: 'pending' },
+			{ device_id: '900100006', status: 'unknown', needs_https: true },
+			{ device_id: '900100007', status: 'chip_changed', other_chip_hash: 'cccccccccccccccc' }
+		];
+		render(Page);
+		const legend = await screen.findByRole('list', { name: 'Device verification' });
+		const parts = within(legend).getAllByRole('listitem');
+		expect(parts.map((li) => li.textContent?.trim())).toEqual([
+			'1 chip changed, missing or not checked recently',
+			'2 not verified yet'
+		]);
+		expect(parts.map((li) => li.querySelector('.key')?.className)).toEqual([
+			expect.stringContaining('is-warning'),
+			expect.stringContaining('is-muted')
+		]);
+	});
+
 	test('reads every page of the list, so a finding far back shows', async () => {
 		records = [
 			...Array.from({ length: 200 }, (_, i) => ({ device_id: `dev${i}`, status: 'verified' })),

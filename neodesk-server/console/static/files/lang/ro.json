@@ -746,7 +746,6 @@
     "new_chip": "Cip nou: {chip}",
     "page_description": "Arată dacă fiecare dispozitiv și-a dovedit identitatea cu un cip de securitate (TPM sau Secure Enclave), ca să puteți observa un ID de dispozitiv care apare pe alt hardware.",
     "pending": "În așteptare",
-    "proof_limits": "Aceasta dovedește că cheia unui dispozitiv se află în continuare într-un cip de securitate de pe același computer. Nu dovedește că acel computer nu a fost modificat în alt mod și nici că cipul era acolo când dispozitivul a fost văzut prima dată. O mașină virtuală copiată împreună cu cipul ei virtual arată la fel.",
     "recheck_failed": "Dispozitivul nu a putut fi întrebat.",
     "recheck_success": "I s-a cerut dispozitivului să își dovedească din nou cipul",
     "revoke": "Revocați…",

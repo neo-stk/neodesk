@@ -18,7 +18,8 @@
 		setAttestationAction,
 		type AttestationRecord
 	} from '#lib/api/attestation.ts';
-	import { t, pluralKey } from '#lib/i18n/i18n.svelte.ts';
+	import { docsHref } from '#lib/docs.ts';
+	import { i18n, t, pluralKey } from '#lib/i18n/i18n.svelte.ts';
 	import { isAdminRole } from '#lib/rules/access.ts';
 	import {
 		acceptChipHash,
@@ -81,13 +82,16 @@
 	$effect(() => onRefresh(() => void load()));
 
 	const counts = $derived(countParts(records));
-	const share = $derived([
-		{ value: counts.danger, label: t('attestation.legend_failed'), tone: 'danger' as const },
-		{ value: counts.warning, label: t('attestation.legend_attention'), tone: 'warning' as const },
-		{ value: counts.pending, label: t('attestation.legend_pending'), tone: 'warning' as const },
-		{ value: counts.none, label: t('attestation.legend_no_chip'), tone: 'muted' as const },
-		{ value: counts.verified, label: t('attestation.legend_verified'), tone: 'ok' as const }
-	]);
+	/* Red and amber need somebody to act, grey doesn't. A part with 0 is left out */
+	const share = $derived(
+		[
+			{ value: counts.danger, label: t('attestation.legend_failed'), tone: 'danger' as const },
+			{ value: counts.warning, label: t('attestation.legend_attention'), tone: 'warning' as const },
+			{ value: counts.pending, label: t('attestation.legend_pending'), tone: 'muted' as const },
+			{ value: counts.none, label: t('attestation.legend_no_chip'), tone: 'muted' as const },
+			{ value: counts.verified, label: t('attestation.legend_verified'), tone: 'ok' as const }
+		].filter((part) => part.value > 0)
+	);
 
 	const doubles = $derived(
 		records.flatMap((record) => {
@@ -214,8 +218,9 @@
 		r.status,
 		r.chip_required,
 		r.needs_https
-	)}<Status tone={s.tone} label={t(s.labelKey)} />{#if canAccept(r)}<span class="cell-sub"
-			>{t('attestation.chip_changed_causes')}</span
+	)}<Status tone={s.tone} label={t(s.labelKey)} />{#if r.checking}<span class="checking"
+			><Status tone="waiting" label={t('attestation.checking')} /></span
+		>{/if}{#if canAccept(r)}<span class="cell-sub">{t('attestation.chip_changed_causes')}</span
 		>{/if}{/snippet}
 {#snippet lastCell(r: AttestationRecord)}{#if r.no_chip_since}<span class="cell-sub"
 			><Time value={r.no_chip_since} /></span
@@ -263,8 +268,12 @@
 	<div class="page page-wide att-page">
 		<div class="page-head">
 			<h1>{t('nav.attestation')}</h1>
-			<p class="page-description">{t('attestation.page_description')}</p>
-			<p class="page-description">{t('attestation.proof_limits')}</p>
+			<p class="page-description">
+				{t('attestation.page_description')}
+				<a href={docsHref('console/device-verification', i18n.lang)} target="_blank" rel="noopener noreferrer"
+					>{t('attestation.docs_link')}</a
+				>
+			</p>
 		</div>
 
 		<section class="section" aria-labelledby="att-list-title">
@@ -318,6 +327,9 @@
 	}
 	.att-page :global(td.col-status .status) {
 		white-space: normal;
+	}
+	.checking {
+		margin-inline-start: var(--space-4);
 	}
 	/* A fingerprint stays on one line, cut off with an ellipsis; Copy takes the whole value */
 	.att-page :global(td.col-fp) {

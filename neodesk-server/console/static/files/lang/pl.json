@@ -747,7 +747,6 @@
     "new_chip": "Nowy układ: {chip}",
     "page_description": "Pokazuje, czy każde urządzenie potwierdziło swoją tożsamość układem zabezpieczającym (TPM lub Secure Enclave), dzięki czemu zauważysz identyfikator urządzenia, który pojawia się na innym sprzęcie.",
     "pending": "Oczekuje",
-    "proof_limits": "To potwierdza, że klucz urządzenia nadal znajduje się w układzie zabezpieczającym w tym samym komputerze. Nie potwierdza, że w komputer nie ingerowano w inny sposób ani że układ był w nim, gdy urządzenie zobaczono po raz pierwszy. Maszyna wirtualna skopiowana razem z wirtualnym układem wygląda tak samo.",
     "recheck_failed": "Nie udało się zapytać urządzenia.",
     "recheck_success": "Poproszono urządzenie o ponowne potwierdzenie układu",
     "revoke": "Odwołaj…",

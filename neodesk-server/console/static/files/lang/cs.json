@@ -740,7 +740,6 @@
     "new_chip": "Nový čip: {chip}",
     "page_description": "Ukazuje, zda každé zařízení prokázalo svou identitu bezpečnostním čipem (TPM nebo Secure Enclave), abyste odhalili ID zařízení, které se objeví na jiném hardwaru.",
     "pending": "Čeká",
-    "proof_limits": "Tím se prokazuje, že klíč zařízení je stále v bezpečnostním čipu na stejném počítači. Neprokazuje to, že s počítačem nebylo jinak manipulováno, ani že v něm čip byl, když bylo zařízení poprvé zaznamenáno. Virtuální stroj zkopírovaný i se svým virtuálním čipem vypadá stejně.",
     "recheck_failed": "Zařízení se nepodařilo dotázat.",
     "recheck_success": "Zařízení bylo požádáno, aby svůj čip prokázalo znovu",
     "revoke": "Odvolat…",

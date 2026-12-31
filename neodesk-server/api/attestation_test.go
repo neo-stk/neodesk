@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	bdcrypto "github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -500,38 +502,213 @@ func TestAttestationDeviceDeleted(t *testing.T) {
 // stale window is no longer green.
 func TestAttestationStaleAfterSilence(t *testing.T) {
 	rec := &attestRecord{ChipPub: "x", Status: attestStateVerified, LastVerified: time.Now().UTC().Add(-attestStaleAfter - time.Hour).Format(time.RFC3339)}
-	if s := attestDisplayStatus(rec, time.Now().UTC()); s != attestStateStale {
+	if s := attestDisplayStatus(rec, time.Now().UTC(), time.Time{}); s != attestStateStale {
 		t.Fatalf("old verification = %q, want stale", s)
 	}
 	rec.LastVerified = time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
-	if s := attestDisplayStatus(rec, time.Now().UTC()); s != attestStateVerified {
+	if s := attestDisplayStatus(rec, time.Now().UTC(), time.Time{}); s != attestStateVerified {
 		t.Fatalf("recent verification = %q, want verified", s)
 	}
 }
 
-// TestAttestationRecheckShowsPending: "Check now" makes a verified device
-// show pending until it answers a fresh challenge, and the challenge GET
-// tells the device a recheck is due.
-func TestAttestationRecheckShowsPending(t *testing.T) {
-	srv, deviceID, id := newAttestFixture(t)
-	chip := newSoftChip(t)
-	attProve(t, srv, deviceID, id, chip)
-
+// attCheckNow presses "Check now" and returns the status it answers.
+func attCheckNow(t *testing.T, srv *Server, deviceID string) string {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/attestation/"+deviceID+"/recheck", nil)
 	req.SetPathValue("id", deviceID)
 	rec := httptest.NewRecorder()
 	srv.handleRecheckAttestation(rec, req)
-	if rec.Code != http.StatusOK {
+	var out struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("recheck: %d %s", rec.Code, rec.Body.String())
 	}
-	if s := attStatusOf(t, srv, deviceID); s != attestStatePending {
-		t.Fatalf("after Check now = %q, want pending", s)
+	return out.Status
+}
+
+// checkedDevice is a verified device in an organization that refuses
+// sessions, after an administrator's "Check now".
+func checkedDevice(t *testing.T) (*Server, string, ed25519.PublicKey, *softChip) {
+	t.Helper()
+	srv, id, identity := newAttestFixture(t)
+	attestOrg(t, srv.db, "org-check", id)
+	setSecurityPolicy(t, srv.db, "org-check", `{"refuse_unverified_sessions":true}`)
+	chip := newSoftChip(t)
+	attProve(t, srv, id, identity, chip)
+	if s := attCheckNow(t, srv, id); s != attestStateVerified {
+		t.Fatalf("after Check now = %q, want verified", s)
 	}
-	if _, recheck := attGetChallenge(t, srv, deviceID); !recheck {
-		t.Fatal("the challenge GET should flag a recheck")
+	return srv, id, identity, chip
+}
+
+// expectCheck compares the status, the marker and whether sessions are refused.
+func expectCheck(t *testing.T, srv *Server, id, status string, checking bool) {
+	t.Helper()
+	got := attGet(t, srv, id, context.Background())
+	if got["status"] != status || (got["checking"] == true) != checking {
+		t.Errorf("status %v, checking %v; want %s, %v", got["status"], got["checking"], status, checking)
 	}
-	if s := attProve(t, srv, deviceID, id, chip); s != attestStateVerified {
-		t.Fatalf("after re-proof = %q, want verified", s)
+	if refused := refuses(t, srv.db, id); refused != (status != attestStateVerified) {
+		t.Errorf("sessions refused %v while %s", refused, status)
+	}
+}
+
+// ageCheck makes the "Check now" older and sets the device's last sign of
+// life, both as time before now.
+func ageCheck(t *testing.T, srv *Server, id string, asked, seen time.Duration) {
+	t.Helper()
+	now := time.Now().UTC()
+	if _, err := srv.updateAttestRecord(id, func(rec *attestRecord) { rec.Recheck = now.Add(-asked).Format(time.RFC3339) }); err != nil {
+		t.Fatal(err)
+	}
+	p, err := srv.db.GetPeer(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.LastOnline = httpx.TimeOf(now.Add(-seen))
+	if err := srv.db.UpsertPeer(p); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ = srv.db.GetPeer(id); p.LastOnline.Sub(now.Add(-seen)).Abs() > time.Second {
+		t.Fatalf("last sign of life %v, want %v ago", p.LastOnline, seen)
+	}
+}
+
+// TestCheckNowKeepsAVerifiedDeviceUsable: during an administrator's "Check
+// now" the last proof still counts, with a marker beside it, so nobody is
+// locked out; the device's answer decides (#1465).
+func TestCheckNowKeepsAVerifiedDeviceUsable(t *testing.T) {
+	t.Run("a good answer renews it", func(t *testing.T) {
+		srv, id, identity, chip := checkedDevice(t)
+		expectCheck(t, srv, id, attestStateVerified, true)
+		if _, recheck := attGetChallenge(t, srv, id); !recheck {
+			t.Error("the device doesn't hear of the Check now")
+		}
+		if s := attProve(t, srv, id, identity, chip); s != attestStateVerified {
+			t.Errorf("after the proof = %q", s)
+		}
+		expectCheck(t, srv, id, attestStateVerified, false)
+	})
+	t.Run("a wrong answer fails it at once, and a report doesn't undo that", func(t *testing.T) {
+		srv, id, identity, chip := checkedDevice(t)
+		nonce, _ := attGetChallenge(t, srv, id)
+		attAnswer(t, srv, id, identity, newSoftChip(t), nonce)
+		expectCheck(t, srv, id, attestStateFailed, false)
+		attReport(t, srv, id, identity, chip)
+		expectCheck(t, srv, id, attestStatePending, false)
+	})
+	t.Run("online for ten minutes without an answer", func(t *testing.T) {
+		srv, id, _, _ := checkedDevice(t)
+		ageCheck(t, srv, id, 9*time.Minute, 0)
+		expectCheck(t, srv, id, attestStateVerified, true)
+		ageCheck(t, srv, id, 11*time.Minute, 0)
+		expectCheck(t, srv, id, attestStatePending, false)
+		// Asking again gives no more time, nor does going offline now
+		if s := attCheckNow(t, srv, id); s != attestStatePending {
+			t.Errorf("Check now again = %q, want pending", s)
+		}
+		ageCheck(t, srv, id, 60*time.Minute, 45*time.Minute)
+		expectCheck(t, srv, id, attestStatePending, false)
+	})
+	t.Run("offline before the ten minutes were over", func(t *testing.T) {
+		srv, id, _, _ := checkedDevice(t)
+		ageCheck(t, srv, id, 60*time.Minute, 55*time.Minute)
+		expectCheck(t, srv, id, attestStateVerified, true)
+	})
+}
+
+// TestCheckNowDoesNotSoftenTheStrictCases: what needs a fresh proof before a
+// device counts still does, also when it happens during a "Check now".
+func TestCheckNowDoesNotSoftenTheStrictCases(t *testing.T) {
+	for name, happens := range map[string]func(t *testing.T, srv *Server, id string, identity ed25519.PublicKey, chip *softChip){
+		"a new registration": func(t *testing.T, srv *Server, id string, _ ed25519.PublicKey, _ *softChip) {
+			if err := NewDeviceProofs(srv.db).RequireFreshProof(id); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a new key": func(t *testing.T, srv *Server, id string, _ ed25519.PublicKey, _ *softChip) {
+			key, _, err := ed25519.GenerateKey(cryptoRand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := srv.replaceDeviceKey(id, base64.StdEncoding.EncodeToString(key)); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"an accepted chip": func(t *testing.T, srv *Server, id string, identity ed25519.PublicKey, _ *softChip) {
+			replacement := newSoftChip(t)
+			attReport(t, srv, id, identity, replacement)
+			attSetAction(t, srv, id, "accept", attestChipHash(replacement.pubB64()))
+		},
+		"a chosen computer": func(t *testing.T, srv *Server, id string, identity ed25519.PublicKey, chip *softChip) {
+			attReport(t, srv, id, identity, newSoftChip(t))
+			if s := attReport(t, srv, id, identity, chip); s != attestStateTwoComputers {
+				t.Fatalf("both reported = %q", s)
+			}
+			attSetAction(t, srv, id, "accept", attestChipHash(chip.pubB64()))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, id, identity, chip := checkedDevice(t)
+			happens(t, srv, id, identity, chip)
+			expectCheck(t, srv, id, attestStatePending, false)
+			// Check now can't turn the wait into a proof
+			if s := attCheckNow(t, srv, id); s != attestStatePending {
+				t.Errorf("Check now after it = %q, want pending", s)
+			}
+			expectCheck(t, srv, id, attestStatePending, false)
+		})
+	}
+}
+
+// TestTheHeartbeatAsksForAProof: the answer to the app's heartbeat says
+// prove_now while an administrator waits for a proof, and not after a new
+// registration, when the apps prove themselves unasked.
+func TestTheHeartbeatAsksForAProof(t *testing.T) {
+	srv, id, identity := newAttestFixture(t)
+	asks := func() bool {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/api/heartbeat", strings.NewReader(`{"id":"`+id+`","uuid":"u-`+id+`"}`))
+		req.RemoteAddr = "198.51.100.10:1234"
+		rec := httptest.NewRecorder()
+		srv.handleClientHeartbeat(rec, req)
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("heartbeat: %d %s", rec.Code, rec.Body.String())
+		}
+		return out["prove_now"] == true
+	}
+	first, second := newSoftChip(t), newSoftChip(t)
+	if asks() {
+		t.Error("a device without a record is asked")
+	}
+	attProve(t, srv, id, identity, first)
+	if asks() {
+		t.Error("a verified device is asked")
+	}
+	attCheckNow(t, srv, id)
+	if !asks() {
+		t.Error("Check now doesn't reach the heartbeat")
+	}
+	attProve(t, srv, id, identity, first)
+	if asks() {
+		t.Error("asked again after the proof")
+	}
+	if err := NewDeviceProofs(srv.db).RequireFreshProof(id); err != nil {
+		t.Fatal(err)
+	}
+	if asks() {
+		t.Error("asked for a proof after a new registration")
+	}
+	attReport(t, srv, id, identity, second)
+	attSetAction(t, srv, id, "accept", attestChipHash(second.pubB64()))
+	if !asks() {
+		t.Error("an accepted chip doesn't reach the heartbeat")
+	}
+	attSetAction(t, srv, id, "revoke", "")
+	if asks() {
+		t.Error("a revoked device is asked")
 	}
 }
 

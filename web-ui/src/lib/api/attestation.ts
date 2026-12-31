@@ -38,6 +38,8 @@ export const AttestationRecord = v.looseObject({
 	last_check: Str,
 	/** Without a proven chip while its organization requires one */
 	chip_required: v.optional(v.boolean()),
+	/** Verified, and has not answered an administrator's "Check now" yet */
+	checking: v.optional(v.boolean()),
 	/** Never answered: its app needs HTTPS for this, which the server doesn't have */
 	needs_https: v.optional(v.boolean())
 });

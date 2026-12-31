@@ -733,7 +733,6 @@
     "new_chip": "Neuer Chip: {chip}",
     "page_description": "Zeigt, ob jedes Gerät seine Identität mit einem Sicherheitschip (TPM oder Secure Enclave) nachgewiesen hat, damit du eine Geräte-ID erkennst, die auf anderer Hardware auftaucht.",
     "pending": "Ausstehend",
-    "proof_limits": "Das beweist, dass der Schlüssel eines Geräts noch in einem Sicherheitschip auf demselben Computer liegt. Es beweist nicht, dass der Computer sonst unverändert ist oder dass der Chip schon da war, als das Gerät zum ersten Mal gesehen wurde. Eine virtuelle Maschine, die samt ihrem virtuellen Chip kopiert wird, sieht genauso aus.",
     "recheck_failed": "Das Gerät konnte nicht angefragt werden.",
     "recheck_success": "Das Gerät wurde aufgefordert, seinen Chip erneut nachzuweisen",
     "revoke": "Widerrufen…",

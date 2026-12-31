@@ -32,7 +32,10 @@ package api
 //
 // States surfaced to the console (console/static/files/lang/en.json):
 //
-//	verified          binding ok and a fresh challenge answered recently
+//	verified          binding ok and a fresh challenge answered recently. It
+//	                  stays so during an administrator's "Check now", with
+//	                  checking beside it, until the device answers or was
+//	                  online for attestCheckTimeout without an answer
 //	stale             was verified, but no fresh challenge in a few days
 //	pending           bound, waiting for a challenge answer
 //	failed            a cloned device: it has the binding but cannot sign the
@@ -118,6 +121,10 @@ const (
 	attestChallengeTTL = 5 * time.Minute
 	// attestStaleAfter is how long a challenge answer keeps a device green.
 	attestStaleAfter = 72 * time.Hour
+	// attestCheckTimeout is how long an online device may take to answer a
+	// "Check now" before its last proof stops counting. The apps ask for one
+	// at least every five minutes.
+	attestCheckTimeout = 10 * time.Minute
 	// attestReportLimit caps an attestation request body.
 	attestReportLimit = 16 << 10
 	// attestRejectedLimit is how many rejected chips a record remembers, the
@@ -156,6 +163,7 @@ type attestRecord struct {
 	ReportedNoChip  bool   `json:"reported_no_chip,omitempty"`  // sticky; only an admin clears
 	NewChipAnswered bool   `json:"new_chip_answered,omitempty"` // while chip_changed, the new chip answered
 	NewRegistration bool   `json:"new_registration,omitempty"`  // Recheck came from a new registration, not an admin
+	Checking        bool   `json:"checking,omitempty"`          // Recheck is a "Check now" on a verified device, whose last proof still counts
 	// RejectedChips are the chips an administrator did not choose while two
 	// computers answered, and the ones an accepted new chip replaced; the
 	// latest attestRejectedLimit, oldest first.
@@ -250,9 +258,46 @@ func (rec *attestRecord) accept(hash string, now time.Time) error {
 	rec.NoChipSince = ""
 	rec.NewChipAnswered = false
 	rec.LastVerified = ""
-	rec.Recheck = now.Format(time.RFC3339)
+	rec.requireProof(now)
 	rec.Status = attestStatePending
 	return nil
+}
+
+// requireProof asks for a fresh proof, before which no older one counts.
+func (rec *attestRecord) requireProof(now time.Time) {
+	rec.Recheck = now.Format(time.RFC3339)
+	rec.Checking = false
+	rec.NewRegistration = false
+}
+
+// checkNow asks for a fresh proof on an administrator's "Check now". A
+// verified device stays verified meanwhile. A proof that is asked for already
+// stays as it is: pressing again neither gives a device more time nor makes
+// one verified that has to prove itself first.
+func (rec *attestRecord) checkNow(now time.Time) {
+	rec.NewRegistration = false
+	if rec.Recheck != "" {
+		return
+	}
+	verified := attestDisplayStatus(rec, now, time.Time{}) == attestStateVerified
+	rec.requireProof(now)
+	rec.Checking = verified
+}
+
+// proofAnswered ends the wait for a proof.
+func (rec *attestRecord) proofAnswered() {
+	rec.Recheck = ""
+	rec.Checking = false
+	rec.NewRegistration = false
+}
+
+// checkUnanswered reports whether a device still showed a sign of life
+// attestCheckTimeout after a "Check now" it hasn't answered. seen is the last
+// one, so this stays true when the device goes offline afterwards; one that
+// went offline before has to prove itself anyway when it registers again.
+func (rec *attestRecord) checkUnanswered(seen time.Time) bool {
+	since, err := time.Parse(time.RFC3339, rec.Recheck)
+	return err != nil || !seen.Before(since.Add(attestCheckTimeout))
 }
 
 // attestPending is an open, single-use challenge for a device.
@@ -466,8 +511,10 @@ func (s *Server) takeAttestationChallenge(deviceID, nonce string) (bool, error) 
 // attestDisplayStatus is the state the console shows, from the stored record
 // and how fresh the last challenge is. Sticky flags win over the base
 // status; "verified" means a fresh challenge was answered within
-// attestStaleAfter, so a green device always proved its chip recently.
-func attestDisplayStatus(rec *attestRecord, now time.Time) string {
+// attestStaleAfter, so a green device always proved its chip recently. seen is
+// the device's last sign of life; it counts only while rec.Checking
+// (attestDisplay reads it).
+func attestDisplayStatus(rec *attestRecord, now, seen time.Time) string {
 	switch {
 	case rec.Revoked:
 		return attestStateRevoked
@@ -491,9 +538,9 @@ func attestDisplayStatus(rec *attestRecord, now time.Time) string {
 	if err != nil {
 		return attestStatePending
 	}
-	// A "Check now" the device has not answered yet shows pending; a
-	// successful challenge clears it, so a non-empty value is unanswered.
-	if rec.Recheck != "" {
+	// A proof that is asked for and not answered yet: the last one counts on
+	// only during a "Check now", and not for good.
+	if rec.Recheck != "" && (!rec.Checking || rec.checkUnanswered(seen)) {
 		return attestStatePending
 	}
 	if now.Sub(verifiedAt) <= attestStaleAfter {
@@ -514,8 +561,12 @@ func (s *Server) attestationStateOf(deviceID string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	status, err := attestDisplay(s.db, rec)
+	if err != nil {
+		return nil, err
+	}
 	state := map[string]any{
-		"status":  attestDisplayStatus(rec, time.Now().UTC()),
+		"status":  status,
 		"recheck": rec.Recheck != "",
 	}
 	if rec.ChipKind != "" {
@@ -533,8 +584,12 @@ func (s *Server) attestationStateOf(deviceID string) (map[string]any, error) {
 // attestResponse is the record as the console reads it: the display status
 // and the chip short-hashes, never the raw chip keys. While two chips are on
 // record first_chip_hash names the one seen first.
-func attestResponse(rec *attestRecord, now time.Time) map[string]any {
-	out := map[string]any{"device_id": rec.DeviceID, "status": attestDisplayStatus(rec, now)}
+func attestResponse(rec *attestRecord, now, seen time.Time) map[string]any {
+	status := attestDisplayStatus(rec, now, seen)
+	out := map[string]any{"device_id": rec.DeviceID, "status": status}
+	if rec.Checking && status == attestStateVerified {
+		out["checking"] = true
+	}
 	first := ""
 	if rec.ChipPub != "" && rec.OtherChipPub != "" {
 		first = rec.ChipPub
@@ -585,8 +640,27 @@ func (s *Server) auditAttestChange(r *http.Request, deviceID, before, after, eve
 	})
 }
 
-// displayNow is attestDisplayStatus at the current time.
-func displayNow(rec *attestRecord) string { return attestDisplayStatus(rec, time.Now().UTC()) }
+// attestDisplay is attestDisplayStatus at the current time.
+func attestDisplay(database db.Database, rec *attestRecord) (string, error) {
+	seen, err := attestSeen(database, rec)
+	if err != nil {
+		return "", err
+	}
+	return attestDisplayStatus(rec, time.Now().UTC(), seen), nil
+}
+
+// attestSeen is the device's last sign of life on any replica, read only
+// while its record's status depends on it.
+func attestSeen(database db.Database, rec *attestRecord) (time.Time, error) {
+	if !rec.Checking {
+		return time.Time{}, nil
+	}
+	p, err := database.GetPeer(rec.DeviceID)
+	if err != nil || p == nil {
+		return time.Time{}, err
+	}
+	return p.LastOnline.Time, nil
+}
 
 // --- Device-facing report ---
 
@@ -636,8 +710,7 @@ func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
 			}
 			// Reporting is the device's answer to any outstanding "Check now",
 			// so clear it; otherwise a chip-less device re-reports every poll.
-			rec.Recheck = ""
-			rec.NewRegistration = false
+			rec.proofAnswered()
 			// A device whose chip is known reporting none stays visible until
 			// an administrator confirms it (not red): a BIOS toggle or a
 			// chip-less copy.
@@ -704,7 +777,9 @@ func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
 			if rec.OtherChipPub != "" {
 				rec.TwoComputers = true
 			} else if rec.Status == attestStateFailed {
+				// Only a new proof ends the failure, not the one from before
 				rec.Status = attestStatePending
+				rec.LastVerified = ""
 			}
 		default:
 			// A different chip: chip_changed until an administrator accepts
@@ -743,7 +818,11 @@ func (s *Server) applyReport(w http.ResponseWriter, r *http.Request, deviceID st
 		writeInternalError(w, err, "save attestation record")
 		return
 	}
-	after := displayNow(rec)
+	after, err := attestDisplay(s.db, rec)
+	if err != nil {
+		writeInternalError(w, err, "load device")
+		return
+	}
 	s.auditAttestChange(r, deviceID, before, after, "attestation_report")
 	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": after})
 }
@@ -755,7 +834,7 @@ func (s *Server) currentStatus(deviceID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return displayNow(rec), nil
+	return attestDisplay(s.db, rec)
 }
 
 // --- Device API: the challenge exchange ---
@@ -857,9 +936,8 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 		rec.LastCheck = now.Format(time.RFC3339)
 		// The device answered a live challenge, whatever the outcome; clear any
 		// standing "Check now" so it does not keep opening the chip every poll.
-		rec.Recheck = ""
 		registered = rec.NewRegistration
-		rec.NewRegistration = false
+		rec.proofAnswered()
 		if rec.Revoked {
 			return
 		}
@@ -889,7 +967,11 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 		writeInternalError(w, err, "save attestation record")
 		return
 	}
-	after := displayNow(rec)
+	after, err := attestDisplay(s.db, rec)
+	if err != nil {
+		writeInternalError(w, err, "load device")
+		return
+	}
 	// A device that proved itself again after it registered is as it was: no
 	// entry for every restart
 	if !registered || after != attestStateVerified {
@@ -927,6 +1009,12 @@ func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) 
 		answer     map[string]any
 	}
 	reported := make(map[string]bool, len(configs))
+	peers, err := s.db.ListPeers(false)
+	if err != nil {
+		writeInternalError(w, err, "list devices")
+		return
+	}
+	seen := lastSeen(peers)
 	rows := make([]listed, 0, len(configs))
 	for _, c := range configs {
 		deviceID := strings.TrimPrefix(c.Key, attestConfigPrefix)
@@ -939,18 +1027,13 @@ func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		rec.DeviceID = deviceID
-		answer := attestResponse(&rec, now)
-		if required[deviceID] && lacksChip(attestDisplayStatus(&rec, now)) {
+		answer := attestResponse(&rec, now, seen[deviceID])
+		if required[deviceID] && lacksChip(answer["status"].(string)) {
 			answer["chip_required"] = true
 		}
 		rows = append(rows, listed{knownSince: rec.KnownSince, answer: answer})
 	}
 	if s.lacksHTTPS(r) {
-		peers, err := s.db.ListPeers(false)
-		if err != nil {
-			writeInternalError(w, err, "list devices")
-			return
-		}
 		for _, p := range peers {
 			if reported[p.ID] || visible != nil && !visible[p.ID] || !provesOverHTTPSOnly(p) {
 				continue
@@ -1010,7 +1093,21 @@ func (s *Server) handleGetAttestation(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "load attestation record")
 		return
 	}
-	writeJSON(w, http.StatusOK, attestResponse(rec, time.Now().UTC()))
+	seen, err := attestSeen(s.db, rec)
+	if err != nil {
+		writeInternalError(w, err, "load device")
+		return
+	}
+	writeJSON(w, http.StatusOK, attestResponse(rec, time.Now().UTC(), seen))
+}
+
+// lastSeen is the last sign of life of each device.
+func lastSeen(peers []*db.Peer) map[string]time.Time {
+	seen := make(map[string]time.Time, len(peers))
+	for _, p := range peers {
+		seen[p.ID] = p.LastOnline.Time
+	}
+	return seen
 }
 
 // serverHTTPSKey holds what WithServerHTTPS says.
@@ -1105,7 +1202,7 @@ func (s *Server) handleSetAttestation(w http.ResponseWriter, r *http.Request) {
 			rec.Revoked = true
 		case "lift":
 			rec.Revoked = false
-			rec.Recheck = now.Format(time.RFC3339)
+			rec.requireProof(now)
 			rec.LastVerified = ""
 			rec.Status = attestStatePending
 		case "clear":
@@ -1124,7 +1221,11 @@ func (s *Server) handleSetAttestation(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": refused.Error()})
 		return
 	}
-	after := displayNow(rec)
+	after, err := attestDisplay(s.db, rec)
+	if err != nil {
+		writeInternalError(w, err, "load device")
+		return
+	}
 	s.auditAttestChange(r, deviceID, before, after, "attestation_"+body.Action)
 	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": after})
 }
@@ -1145,16 +1246,21 @@ func (s *Server) handleRecheckAttestation(w http.ResponseWriter, r *http.Request
 		return
 	}
 	now := time.Now().UTC()
-	before := displayNow(guard)
-	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
-		rec.Recheck = now.Format(time.RFC3339)
-		rec.NewRegistration = false
-	})
+	before, err := attestDisplay(s.db, guard)
+	if err != nil {
+		writeInternalError(w, err, "load device")
+		return
+	}
+	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) { rec.checkNow(now) })
 	if err != nil {
 		writeInternalError(w, err, "save attestation record")
 		return
 	}
-	after := displayNow(rec)
+	after, err := attestDisplay(s.db, rec)
+	if err != nil {
+		writeInternalError(w, err, "load device")
+		return
+	}
 	s.auditAttestChange(r, deviceID, before, after, "attestation_recheck")
 	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": after})
 }

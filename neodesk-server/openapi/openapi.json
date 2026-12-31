@@ -35262,7 +35262,7 @@
    "get": {
     "operationId": "policiesAttestations",
     "summary": "List what devices reported about their state",
-    "description": "The devices that reported their security chip, newest first, each with its status (verified, stale, pending, failed, chip_changed, two_computers, reported_no_chip, none or revoked). chip_required marks a device without a proven chip whose organization requires one. For two_computers and chip_changed both chips are named: chip_hash, known_since, chip_answered and chip_address for the known one, other_chip_hash, other_since, other_answered and other_address for the other, and first_chip_hash for the one seen first. On a server without HTTPS the Linux and macOS devices that never answered follow, with status unknown and needs_https.",
+    "description": "The devices that reported their security chip, newest first, each with its status (verified, stale, pending, failed, chip_changed, two_computers, reported_no_chip, none or revoked). chip_required marks a device without a proven chip whose organization requires one, checking a verified one that hasn't answered an administrator's Check now yet. For two_computers and chip_changed both chips are named: chip_hash, known_since, chip_answered and chip_address for the known one, other_chip_hash, other_since, other_answered and other_address for the other, and first_chip_hash for the one seen first. On a server without HTTPS the Linux and macOS devices that never answered follow, with status unknown and needs_https.",
     "tags": [
      "policies"
     ],

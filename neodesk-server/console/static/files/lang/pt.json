@@ -733,7 +733,6 @@
     "new_chip": "Novo chip: {chip}",
     "page_description": "Mostra se cada dispositivo comprovou a identidade com um chip de segurança (TPM ou Secure Enclave), para você perceber um ID de dispositivo que aparece em outro hardware.",
     "pending": "Pendente",
-    "proof_limits": "Isso comprova que a chave de um dispositivo continua em um chip de segurança no mesmo computador. Não comprova que o computador não foi adulterado de outra forma, nem que o chip estava lá quando o dispositivo foi visto pela primeira vez. Uma máquina virtual copiada junto com seu chip virtual parece igual.",
     "recheck_failed": "Não foi possível consultar o dispositivo.",
     "recheck_success": "Foi pedido ao dispositivo que comprove o chip novamente",
     "revoke": "Revogar…",
