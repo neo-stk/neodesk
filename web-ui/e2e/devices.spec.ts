@@ -326,17 +326,20 @@ test.describe('a long device list', () => {
 			const devices = (body.data?.devices ?? []) as Record<string, unknown>[];
 			const many = Array.from({ length: 300 }, (_, i) => {
 				const d = devices[i % devices.length]!;
-				return { ...d, id: `${d.id}${i}`, hostname: `long-list-host-${i}` };
+				return { ...d, id: String(900200000 + i), hostname: `long-list-host-${i}` };
 			});
 			await route.fulfill({ response, json: { ...body, data: { ...body.data, devices: many } } });
 		});
-		for (const width of [1366, 1440, 1600]) {
+		for (const width of [1280, 1366, 1440, 1500, 1536, 1600]) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(`${UI}/devices`);
 			const name = page.locator('.devices-table tbody tr[data-key] .device-name').first();
 			await expect(name).toBeVisible();
 			const cell = await page.locator('.devices-table thead th.col-name').boundingBox();
 			expect(cell?.width ?? 0, `name column at ${width} px`).toBeGreaterThanOrEqual(150);
+			// The ID shows whole, not cut with "…"
+			const id = page.locator('.devices-table tbody tr[data-key] td.col-id').first();
+			expect(await id.evaluate((el) => el.scrollWidth - el.clientWidth), `ID at ${width} px`).toBe(0);
 			// The header names fit their columns: Hostname isn't under Type
 			await page.getByRole('columnheader', { name: 'Hostname' }).getByRole('button').click({ trial: true });
 		}
@@ -359,7 +362,7 @@ test.describe('a long device list', () => {
 			});
 			await route.fulfill({ response, json: { ...body, data: { ...body.data, devices: many } } });
 		});
-		for (const width of [1366, 1440, 1600, 1920]) {
+		for (const width of [1366, 1440, 1500, 1536, 1600, 1920]) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(`${UI}/devices`);
 			const row = page.locator('.devices-table tbody tr[data-key]').first();
