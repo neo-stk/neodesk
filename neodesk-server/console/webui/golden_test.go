@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -147,6 +148,9 @@ func TestAnswersMatchNode(t *testing.T) {
 				fixed := map[string]int{}
 				failing := failingTargets(golden.Cases)
 				for _, c := range golden.Cases {
+					if runtime.GOOS == "windows" && !inBinary && linuxName(c.Target) {
+						continue
+					}
 					if bug := intended(config.base, &c, failing); bug != "" {
 						fixed[bug]++
 					}
@@ -234,6 +238,13 @@ func TestAnswersMatchNode(t *testing.T) {
 			})
 		}
 	}
+}
+
+// linuxName says that a recorded path names no file only where names are as on
+// Linux: the disk of Windows finds one whatever the case of its letters, and
+// drops a space at the end. The build in the binary has no disk.
+func linuxName(target string) bool {
+	return strings.HasSuffix(target, "%20") || strings.Contains(target, "/_UI/") || strings.HasSuffix(target, "/LICENSES.TXT")
 }
 
 // intended turns a recorded answer into what the console answers since a
