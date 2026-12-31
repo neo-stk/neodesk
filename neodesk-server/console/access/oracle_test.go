@@ -966,8 +966,8 @@ func TestOracleViewerReturnURL(t *testing.T) {
 		case c.Output != nil && (!ok || got != *c.Output):
 			t.Errorf("NormalizeViewerReturnURL(%q) = %q, %v; Node says %q", c.Input, got, ok, *c.Output)
 		}
-		if IsSafeViewerReturnURL(c.Input) != c.Safe {
-			t.Errorf("IsSafeViewerReturnURL(%q) = %v, Node says %v", c.Input, !c.Safe, c.Safe)
+		if ok != c.Safe {
+			t.Errorf("NormalizeViewerReturnURL(%q) accepts: %v, Node says %v", c.Input, ok, c.Safe)
 		}
 	}
 }
@@ -1279,8 +1279,8 @@ func TestOracleScope(t *testing.T) {
 			t.Fatalf("%s: CountEffectiveScope = %+v, %v; Node says %+v", label, got, err, c.Expected.Count)
 		}
 		counts := []int{}
-		for _, g := range service().EnrichGroups(ctx, data.deviceGroups, devices) {
-			counts = append(counts, *g.MemberCount)
+		for _, g := range data.deviceGroups {
+			counts = append(counts, len(service().GroupPeerIDs(ctx, g, devices)))
 		}
 		if !reflect.DeepEqual(counts, c.Expected.MemberCounts) {
 			t.Fatalf("%s: member counts %v, Node says %v", label, counts, c.Expected.MemberCounts)

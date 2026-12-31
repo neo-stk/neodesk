@@ -17,11 +17,6 @@ type Options struct {
 	// DeviceScopeDefault is the DEVICE_SCOPE_DEFAULT setting: "restricted"
 	// hides devices nobody was given, anything else shows them.
 	DeviceScopeDefault string
-	// PeerExists reports whether a device id is known. It is used only to
-	// log grants for unknown devices; nil turns that off.
-	PeerExists func(ctx context.Context, id string) (bool, error)
-	// Now is the clock; nil means time.Now.
-	Now func() time.Time
 }
 
 // Service loads and decides access for the console: role permissions with
@@ -31,10 +26,9 @@ type Service struct {
 	db *store.DB
 	// data is where the decisions read stored rows from: the Service's own
 	// queries on db.
-	data       reader
-	roles      *roleCache
-	now        func() time.Time
-	peerExists func(ctx context.Context, id string) (bool, error)
+	data  reader
+	roles *roleCache
+	now   func() time.Time
 	// fields judges the members of field groups.
 	fields *devicefields.Service
 
@@ -48,15 +42,10 @@ type Service struct {
 // New returns a Service on the console's database that takes role
 // permissions from roles.
 func New(db *store.DB, roles RoleSource, opts Options) *Service {
-	now := opts.Now
-	if now == nil {
-		now = time.Now
-	}
 	s := &Service{
 		db:                 db,
-		roles:              newRoleCache(roles, now),
-		now:                now,
-		peerExists:         opts.PeerExists,
+		roles:              newRoleCache(roles, time.Now),
+		now:                time.Now,
 		fields:             devicefields.New(db),
 		scopeEnvRestricted: strings.ToLower(opts.DeviceScopeDefault) == "restricted",
 	}
@@ -87,9 +76,7 @@ func (s *Service) EffectivePermissions(ctx context.Context, role string) (Permis
 // InvalidateRole drops a role's cached permissions. Call it after writing
 // an override of the role.
 func (s *Service) InvalidateRole(role string) {
-	if role != "" {
-		s.roles.invalidate(role)
-	}
+	s.roles.invalidate(role)
 }
 
 // ClearRoleCache drops every cached role.
@@ -177,9 +164,9 @@ func (s *Service) MissingPermission(ctx context.Context, caller string, permissi
 	return "", nil
 }
 
-// MayChangeAccount is the package's MayChangeAccount with MayGiveRole for
-// the target's role: the caller's own account, or one whose role the
-// caller may give.
+// MayChangeAccount reports whether the signed-in account callerID with the
+// role callerRole may change an account, its access policy included: its
+// own, or one whose role the caller may give (MayGiveRole).
 func (s *Service) MayChangeAccount(ctx context.Context, callerID int64, callerRole string, target PolicyUser) (bool, error) {
 	if callerID != 0 && callerID == target.ID {
 		return true, nil

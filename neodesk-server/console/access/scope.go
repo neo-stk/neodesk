@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // Which devices an account may see. Admin roles see everything. For the
@@ -28,7 +27,6 @@ const (
 	maxFolderIDs         = 200
 	maxPeerGrants        = 500
 	folderGroupNote      = "NeoDesk folder access scope"
-	maxUnknownPeerLogs   = 20
 )
 
 // ScopeUser is the account a device scope is computed for.
@@ -354,18 +352,6 @@ func (s *Service) groupPeerIDs(ctx context.Context, group DeviceGroup, devices [
 	return ids, err
 }
 
-// EnrichGroups returns the groups with MemberCount set to the number of
-// devices GroupPeerIDs finds for each.
-func (s *Service) EnrichGroups(ctx context.Context, groups []DeviceGroup, devices []Device) []DeviceGroup {
-	out := make([]DeviceGroup, len(groups))
-	for i, group := range groups {
-		count := len(s.GroupPeerIDs(ctx, group, devices))
-		group.MemberCount = &count
-		out[i] = group
-	}
-	return out
-}
-
 // DeviceScopeRestrictedDefault reports whether devices nobody was given
 // are hidden: the stored setting device_scope_default when it has a value,
 // else the DEVICE_SCOPE_DEFAULT option. The answer is reused for 30
@@ -410,10 +396,6 @@ func (s *Service) InvalidateDeviceScopeDefault() {
 	s.scopeCached = false
 	s.scopeMu.Unlock()
 }
-
-// DeviceScopeEnvRestricted reports whether the DEVICE_SCOPE_DEFAULT option
-// alone is "restricted".
-func (s *Service) DeviceScopeEnvRestricted() bool { return s.scopeEnvRestricted }
 
 // DeviceScopeForUser returns the devices an account may see among devices,
 // or nil when there is no limit.
@@ -756,8 +738,7 @@ func (s *Service) UserPeerGrantIDs(ctx context.Context, userID int64) ([]string,
 
 // SyncUserPeerGrants replaces an account's direct grants with peerIDs (a
 // submitted list or comma-separated text, read by NormalizePeerIDs) and
-// returns what was stored. Grants for device ids nobody knows are stored
-// and logged.
+// returns what was stored, device ids nobody knows among them.
 func (s *Service) SyncUserPeerGrants(ctx context.Context, userID int64, peerIDs any) ([]string, error) {
 	if userID == 0 {
 		return []string{}, nil
@@ -766,31 +747,5 @@ func (s *Service) SyncUserPeerGrants(ctx context.Context, userID int64, peerIDs 
 	if err := s.setUserPeerGrants(ctx, userID, normalized); err != nil {
 		return nil, err
 	}
-	s.warnUnknownPeerIDs(ctx, normalized)
 	return normalized, nil
-}
-
-// warnUnknownPeerIDs logs the granted ids that are no known device, up to
-// 20 lines. It never fails.
-func (s *Service) warnUnknownPeerIDs(ctx context.Context, ids []string) {
-	if len(ids) == 0 || s.peerExists == nil {
-		return
-	}
-	warned := 0
-	for _, id := range ids {
-		if warned >= maxUnknownPeerLogs {
-			logging.Logf("userScope", "WARN: peer grant lookup capped after %d warnings (%d remaining unchecked)",
-				maxUnknownPeerLogs, len(ids)-maxUnknownPeerLogs)
-			return
-		}
-		known, err := s.peerExists(ctx, id)
-		switch {
-		case err != nil:
-			logging.Logf("userScope", "WARN: peer id lookup failed for %s: %v", id, err)
-			warned++
-		case !known:
-			logging.Logf("userScope", "WARN: peer grant references unknown device id: %s", id)
-			warned++
-		}
-	}
 }

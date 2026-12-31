@@ -7,6 +7,11 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
+// Guard is GuardRoute for a route that declares nothing about its section.
+func (c *Context) Guard(method, path string) GuardResult {
+	return c.GuardRoute(method, path, nil)
+}
+
 // The tables this package reads and writes, as the Node console creates
 // them (web-nodejs/services/dbAdapter.js, ensureAuthTables for SQLite and
 // ensureSchema for PostgreSQL). The package itself never creates a table.

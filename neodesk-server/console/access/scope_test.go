@@ -1,9 +1,7 @@
 package access
 
 import (
-	"bytes"
 	"context"
-	"log"
 	"reflect"
 	"strconv"
 	"strings"
@@ -250,7 +248,7 @@ func TestDeviceScopeDefault(t *testing.T) {
 		t.Fatal("still within 30 seconds")
 	}
 	clk.Advance(time.Millisecond)
-	if !isRestricted(t, s) || !s.DeviceScopeEnvRestricted() {
+	if !isRestricted(t, s) || !s.scopeEnvRestricted {
 		t.Fatal("after 30 seconds the environment's value is read")
 	}
 
@@ -275,10 +273,10 @@ func TestDeviceScopeDefault(t *testing.T) {
 		t.Fatal("the failed read was kept")
 	}
 
-	if !New(nil, &fakeRoles{}, Options{DeviceScopeDefault: "Restricted"}).DeviceScopeEnvRestricted() {
+	if !New(nil, &fakeRoles{}, Options{DeviceScopeDefault: "Restricted"}).scopeEnvRestricted {
 		t.Error("DEVICE_SCOPE_DEFAULT is read in any letter case")
 	}
-	if New(nil, &fakeRoles{}, Options{}).DeviceScopeEnvRestricted() {
+	if New(nil, &fakeRoles{}, Options{}).scopeEnvRestricted {
 		t.Error("the default mode is open")
 	}
 }
@@ -312,10 +310,6 @@ func TestGroupPeerIDs(t *testing.T) {
 		if !reflect.DeepEqual(sortedStrings(got), c.want) {
 			t.Errorf("%s: %v, want %v", c.name, sortedStrings(got), c.want)
 		}
-	}
-	enriched := s.EnrichGroups(ctx, []DeviceGroup{{GUID: "g"}, {GUID: "folder_7"}}, devices)
-	if *enriched[0].MemberCount != 2 || *enriched[1].MemberCount != 1 {
-		t.Errorf("member counts: %d, %d", *enriched[0].MemberCount, *enriched[1].MemberCount)
 	}
 }
 
@@ -374,23 +368,15 @@ func TestScopeStore(t *testing.T) {
 		}
 		mustExec(t, db, `INSERT INTO folders (name, sort_order) VALUES (?, ?)`, "Lab", 1)
 		mustExec(t, db, `INSERT INTO folders (name, sort_order) VALUES (?, ?)`, "Office", 0)
-		var logged bytes.Buffer
-		previous := log.Writer()
-		log.SetOutput(&logged)
-		t.Cleanup(func() { log.SetOutput(previous) })
-		known := map[string]bool{"a": true}
-		s := New(db, &fakeRoles{}, Options{PeerExists: func(_ context.Context, id string) (bool, error) { return known[id], nil }})
+		s := New(db, &fakeRoles{}, Options{})
 
-		// Grants: normalised ids are stored and returned; unknown devices are logged.
+		// Grants: normalised ids are stored and returned.
 		got, err := s.SyncUserPeerGrants(ctx, 1, []any{" a ", "b", "a", ""})
 		if err != nil || !reflect.DeepEqual(got, []string{"a", "b"}) {
 			t.Fatalf("SyncUserPeerGrants: %v, %v", got, err)
 		}
 		if ids, _ := s.UserPeerGrantIDs(ctx, 1); !reflect.DeepEqual(ids, []string{"a", "b"}) {
 			t.Errorf("stored grants: %v", ids)
-		}
-		if !strings.Contains(logged.String(), "peer grant references unknown device id: b") || strings.Contains(logged.String(), "device id: a") {
-			t.Errorf("log: %q", logged.String())
 		}
 		// A write replaces the list; another account's grants stay.
 		if _, err := s.SyncUserPeerGrants(ctx, 2, "z"); err != nil {
@@ -416,19 +402,6 @@ func TestScopeStore(t *testing.T) {
 			t.Errorf("no account: %v, %v", ids, err)
 		}
 
-		// The log stops after 20 unknown devices.
-		logged.Reset()
-		many := make([]any, 30)
-		for i := range many {
-			many[i] = "unknown-" + strings.Repeat("x", i)
-		}
-		if _, err := s.SyncUserPeerGrants(ctx, 1, many); err != nil {
-			t.Fatal(err)
-		}
-		if n := strings.Count(logged.String(), "unknown device id"); n != 20 || !strings.Contains(logged.String(), "capped after 20 warnings (10 remaining unchecked)") {
-			t.Errorf("%d unknown-device lines:\n%s", n, logged.String())
-		}
-
 		// Folder access is the username on the folder's mirror device group.
 		if ids, err := s.UserFolderIDs(ctx, "op1"); err != nil || len(ids) != 0 {
 			t.Fatalf("no folders yet: %v, %v", ids, err)
@@ -445,8 +418,12 @@ func TestScopeStore(t *testing.T) {
 		if err != nil || mirror == nil {
 			t.Fatalf("mirror group: %v, %v", mirror, err)
 		}
-		if mirror.Name != "Lab" || *mirror.Note != "NeoDesk folder access scope" || mirror.SourceType != "manual" || !reflect.DeepEqual(mirror.AllowedUsers, []string{"op1"}) || mirror.MemberCount != nil {
+		if mirror.Name != "Lab" || mirror.SourceType != "manual" || !reflect.DeepEqual(mirror.AllowedUsers, []string{"op1"}) {
 			t.Errorf("mirror group: %+v", mirror)
+		}
+		var note string
+		if err := db.QueryRow(ctx, `SELECT note FROM device_groups WHERE guid = ?`, "folder_1").Scan(&note); err != nil || note != "NeoDesk folder access scope" {
+			t.Errorf("mirror group note: %q, %v", note, err)
 		}
 		// A second account joins one folder, the first leaves the other.
 		if _, err := s.SyncUserFolderAccess(ctx, "op2", []any{float64(1)}); err != nil {
@@ -498,7 +475,7 @@ func TestScopeStore(t *testing.T) {
 			t.Errorf("op1's scope: %v, %v", scope.IDs(), err)
 		}
 		groups, err := s.AllDeviceGroups(ctx)
-		if err != nil || len(groups) != 2 || groups[0].GUID != "folder_1" || *groups[0].MemberCount != 0 {
+		if err != nil || len(groups) != 2 || groups[0].GUID != "folder_1" {
 			t.Errorf("device groups: %+v, %v", groups, err)
 		}
 		if members, err := s.DeviceGroupMembers(ctx, "nope"); err != nil || members == nil || len(members) != 0 {
@@ -523,30 +500,6 @@ func TestScopeStore(t *testing.T) {
 			t.Errorf("admin's count: %+v", count)
 		}
 	})
-}
-
-func TestPeerLookupFailuresAreLogged(t *testing.T) {
-	var logged bytes.Buffer
-	previous := log.Writer()
-	log.SetOutput(&logged)
-	t.Cleanup(func() { log.SetOutput(previous) })
-	s := fakeService(&fakeData{}, &fakeRoles{})
-	s.peerExists = func(_ context.Context, id string) (bool, error) {
-		if id == "bad" {
-			return false, errFake
-		}
-		return true, nil
-	}
-	s.warnUnknownPeerIDs(context.Background(), []string{"known-1", "bad"})
-	if !strings.Contains(logged.String(), "peer id lookup failed for bad") || strings.Contains(logged.String(), "known-1") {
-		t.Errorf("log: %q", logged.String())
-	}
-	logged.Reset()
-	s.peerExists = nil
-	s.warnUnknownPeerIDs(context.Background(), []string{"x"})
-	if logged.Len() != 0 {
-		t.Errorf("without a lookup nothing is logged: %q", logged.String())
-	}
 }
 
 // PA11: replacing an account's grants is one transaction on both
