@@ -32,9 +32,13 @@ const (
 // dlpReport is one type of a device's report as stored: whether the device
 // applies the rules of that type, why not, and since when it says so.
 type dlpReport struct {
-	Supported bool   `json:"supported"`
-	Reason    string `json:"reason"`
-	Since     string `json:"since"`
+	Supported bool `json:"supported"`
+	// Partial is set when the device applies this type's rules but not out of
+	// the person's reach (an app that isn't installed as a service): they hold,
+	// but a local administrator could remove them. The page shows it as "part".
+	Partial bool   `json:"partial"`
+	Reason  string `json:"reason"`
+	Since   string `json:"since"`
 }
 
 // handleDeviceDLPReport answers POST /api/devices/{id}/dlp-report with the
@@ -57,6 +61,7 @@ func (s *Server) handleDeviceDLPReport(w http.ResponseWriter, r *http.Request) {
 		Types *[]struct {
 			PolicyType *string `json:"policy_type"`
 			Supported  *bool   `json:"supported"`
+			Partial    *bool   `json:"partial"`
 			Reason     string  `json:"reason"`
 		} `json:"types"`
 	}
@@ -80,9 +85,26 @@ func (s *Server) handleDeviceDLPReport(w http.ResponseWriter, r *http.Request) {
 			refuse(*t.PolicyType + ": reason is not valid")
 			return
 		}
-		if before, twice := reported[*t.PolicyType]; !twice || before.Supported && !*t.Supported {
-			reported[*t.PolicyType] = dlpReport{Supported: *t.Supported, Reason: reason, Since: now}
+		partial := t.Partial != nil && *t.Partial
+		cur, twice := reported[*t.PolicyType]
+		if !twice {
+			reported[*t.PolicyType] = dlpReport{
+				Supported: *t.Supported,
+				Partial:   *t.Supported && partial,
+				Reason:    reason,
+				Since:     now,
+			}
+			continue
 		}
+		// A type applies only when every rule of it does (supported is an AND); a
+		// downgrade to unsupported takes its reason. It applies only in part when
+		// any applied rule is partial (an OR among the supported ones).
+		if cur.Supported && !*t.Supported {
+			cur.Supported, cur.Partial, cur.Reason = false, false, reason
+		} else if cur.Supported && *t.Supported && partial && !cur.Partial {
+			cur.Partial, cur.Reason = true, reason
+		}
+		reported[*t.PolicyType] = cur
 	}
 	last, err := s.db.ResourcePolicies(db.ResourceScopeDLPReport, p.ID)
 	if err != nil {
@@ -91,7 +113,7 @@ func (s *Server) handleDeviceDLPReport(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, row := range last {
 		var before dlpReport
-		if t, ok := reported[row.Kind]; ok && json.Unmarshal([]byte(row.Settings), &before) == nil && before.Supported == t.Supported && before.Since != "" {
+		if t, ok := reported[row.Kind]; ok && json.Unmarshal([]byte(row.Settings), &before) == nil && before.Supported == t.Supported && before.Partial == t.Partial && before.Since != "" {
 			t.Since = before.Since
 			reported[row.Kind] = t
 		}

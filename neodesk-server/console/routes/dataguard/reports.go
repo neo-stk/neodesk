@@ -42,8 +42,11 @@ type deviceReport struct {
 	Types    []struct {
 		PolicyType string `json:"policy_type"`
 		Supported  bool   `json:"supported"`
-		Reason     string `json:"reason"`
-		Since      string `json:"since"`
+		// Partial: applied, but from a place the person could change (an app not
+		// installed as a service) — shown as "part".
+		Partial bool   `json:"partial"`
+		Reason  string `json:"reason"`
+		Since   string `json:"since"`
 	} `json:"types"`
 	UpdatedAt string `json:"updated_at"`
 }

@@ -88,6 +88,62 @@ func TestDLPReport(t *testing.T) {
 	}
 }
 
+func TestDLPReportPartial(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	report := func(body string) {
+		t.Helper()
+		if status, _ := asConsole(t, srv, http.MethodPost, "/api/devices/PEERAAA1/dlp-report", body); status != http.StatusOK {
+			t.Fatalf("report %s: %d", body, status)
+		}
+	}
+	readType := func() dlpReport {
+		t.Helper()
+		status, answer := asConsole(t, srv, http.MethodGet, "/api/dlp-reports", "")
+		var got struct{ Devices []dlpDeviceReport }
+		if err := json.Unmarshal([]byte(answer), &got); status != http.StatusOK || err != nil || len(got.Devices) != 1 || len(got.Devices[0].Types) != 1 {
+			t.Fatalf("reports: %d %s", status, answer)
+		}
+		return got.Devices[0].Types[0].dlpReport
+	}
+	// An app that isn't installed as a service: it applies the file rules, but
+	// only in part (a local administrator could remove them).
+	report(`{"types":[{"policy_type":"file_transfer","supported":true,"partial":true,"reason":"not a service"}]}`)
+	if r := readType(); !r.Supported || !r.Partial || r.Reason != "not a service" || r.Since == "" {
+		t.Fatalf("a partial type is not kept: %+v", r)
+	}
+	// Any applied rule of a type that is only partial makes the whole type
+	// partial (an OR across the entries).
+	report(`{"types":[{"policy_type":"file_transfer","supported":true,"partial":false},{"policy_type":"file_transfer","supported":true,"partial":true,"reason":"one part only"}]}`)
+	if r := readType(); !r.Partial {
+		t.Errorf("one partial rule should make the type partial: %+v", r)
+	}
+	// Fix the since long ago; the same state (still partial) keeps it.
+	const longAgo = "2026-01-02T03:04:05Z"
+	rows, err := database.ResourcePolicies(db.ResourceScopeDLPReport, "PEERAAA1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		var s dlpReport
+		_ = json.Unmarshal([]byte(row.Settings), &s)
+		row.Settings = strings.Replace(row.Settings, s.Since, longAgo, 1)
+		row.UpdatedAt = longAgo
+	}
+	if err := database.ReplaceResourcePolicies(db.ResourceScopeDLPReport, "PEERAAA1", rows); err != nil {
+		t.Fatal(err)
+	}
+	report(`{"types":[{"policy_type":"file_transfer","supported":true,"partial":true}]}`)
+	if r := readType(); r.Since != longAgo {
+		t.Errorf("the same state should keep the since: %+v", r)
+	}
+	// Now fully applied (part -> all): the state changed, so the since resets
+	// and partial clears.
+	report(`{"types":[{"policy_type":"file_transfer","supported":true,"partial":false}]}`)
+	if r := readType(); r.Partial || r.Since == longAgo {
+		t.Errorf("part->all should reset the since and clear partial: %+v", r)
+	}
+}
+
 func TestDLPReportRefused(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
 	const path = "/api/devices/PEERAAA1/dlp-report"
