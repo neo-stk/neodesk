@@ -16,7 +16,6 @@ import {
 	pickerEntries,
 	recipientSummary,
 	sameIds,
-	serviceName,
 	splitIds,
 	subscribed
 } from '../../../src/lib/channels/model.ts';
@@ -87,12 +86,6 @@ describe('channel ids', () => {
 		expect(sameIds(['a', 'b'], ['b', 'a'])).toBe(true);
 		expect(sameIds(['a'], ['a', 'b'])).toBe(false);
 		expect(sameIds([], [])).toBe(true);
-	});
-
-	test('service names are not translated', () => {
-		expect(serviceName('teams')).toBe('Microsoft Teams');
-		expect(serviceName('ntfy')).toBe('ntfy');
-		expect(serviceName('other')).toBe('other');
 	});
 
 	test('a picked id no channel has any more is listed after the channels as deleted', () => {

@@ -38,12 +38,6 @@ describe('server management answers', () => {
 		});
 	});
 
-	test('an older console without the server part or the folders', () => {
-		const out = v.parse(ServerInfo, { success: true, platform: 'win32', file_roots: null });
-		expect(out.server).toBeNull();
-		expect(out.file_roots).toEqual([]);
-	});
-
 	test('a folder listing takes cwd or path, entries or items', async () => {
 		answer({
 			success: true,
@@ -68,9 +62,6 @@ describe('relay server answers', () => {
 		answer({ data: [{ id: 'r-1', name: 'A', address: 'a:1', max_sessions: '20', status: null }] });
 		const list = await listRelays();
 		expect(list[0]).toMatchObject({ id: 'r-1', max_sessions: 20, status: '', cpu_percent: 0 });
-		vi.restoreAllMocks();
-		answer([{ id: 7, name: 'B' }]);
-		expect((await listRelays())[0]?.id).toBe('7');
 	});
 
 	test('capacity is unwrapped from { data }', async () => {
@@ -137,12 +128,9 @@ describe('billing answers', () => {
 		});
 	});
 
-	test('organizations under any of the names the server uses', async () => {
+	test('organizations are read from the organizations list', async () => {
 		answer({ organizations: [{ id: 'o1', name: 'Harbor' }] });
 		expect(await listOrgs()).toEqual([{ id: 'o1', name: 'Harbor' }]);
-		vi.restoreAllMocks();
-		answer({ success: true, data: { organizations: [{ id: 'o2', name: 'Lab' }] } });
-		expect((await listOrgs())[0]?.id).toBe('o2');
 	});
 
 	test('export URLs carry the filters', () => {

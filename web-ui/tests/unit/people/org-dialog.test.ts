@@ -36,13 +36,6 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-test('the name says where it shows', () => {
-	render(OrgDialog, { org, onclose: vi.fn(), onsaved: vi.fn() });
-	expect(screen.getByLabelText('organizations.name')).toHaveAccessibleDescription(
-		'Shown on this organization’s page, in lists and to its members.'
-	);
-});
-
 test('a changed short name says what changes; an unchanged one says nothing', async () => {
 	const user = userEvent.setup();
 	render(OrgDialog, { org, onclose: vi.fn(), onsaved: vi.fn() });

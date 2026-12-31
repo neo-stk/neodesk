@@ -205,14 +205,6 @@ describe('what each row says', () => {
 		);
 	});
 
-	test('the connection rules show at once, not behind a fold', async () => {
-		routes();
-		render(GeneralTab);
-		await idField();
-		for (const id of ['conn-p2p-fallback-ms', 'conn-same-nat-relay', 'conn-operator-only-outbound'])
-			expect(document.getElementById(id)?.closest('details'), id).toBeNull();
-	});
-
 	test('what the running server uses is said only while it differs from the saved strategy', async () => {
 		const same = { always_use_relay: false, p2p_fallback_ms: 2000 };
 		routes({

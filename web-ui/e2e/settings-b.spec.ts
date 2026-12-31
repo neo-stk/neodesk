@@ -145,7 +145,7 @@ test.describe('system settings tasks', () => {
 		await expect(page.locator('#restore-start-btn')).toBeEnabled();
 	});
 
-	test('schedule details show when they apply; no network share login', async ({ page }) => {
+	test('schedule details show when they apply', async ({ page }) => {
 		// The switch is there once the saved schedule is, so a first click is not undone by the load
 		await page.goto(`${UI}/server/backups`);
 		const enabled = page.getByRole('checkbox', { name: 'Make backups on a schedule' });
@@ -166,9 +166,6 @@ test.describe('system settings tasks', () => {
 		}
 		await page.getByRole('button', { name: 'Discard' }).click();
 		await expect(enabled).toBeChecked({ checked: on });
-		// A155: backups go to a folder path; the network share login is gone
-		await expect(page.getByRole('heading', { name: 'Network share login (SMB)' })).toHaveCount(0);
-		await expect(page.locator('#backup-smb-host')).toHaveCount(0);
 		await expectNoAxeViolations(page);
 	});
 

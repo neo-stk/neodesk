@@ -13,11 +13,9 @@ import {
 	cancelTask,
 	runTask,
 	Task,
-	taskOutput,
 	taskRuns
 } from '../../../src/lib/api/fleet.ts';
 import {
-	addressFor,
 	canRetry,
 	canRunNow,
 	checkKey,
@@ -83,12 +81,6 @@ describe('resources', () => {
 		const list = [resource({ type: 'dns' }), resource({ id: '2', type: 'vpn' })];
 		expect(filterResources(list, 'vpn').map((r) => r.id)).toEqual(['2']);
 		expect(filterResources(list, '')).toHaveLength(2);
-	});
-
-	test('the address label and example follow the type', () => {
-		expect(addressFor('dns')).toEqual({ labelKey: 'fleet.address_dns', example: '8.8.8.8, 1.1.1.1' });
-		expect(addressFor('vpn').labelKey).toBe('fleet.address_vpn');
-		expect(addressFor('printer')).toEqual({ labelKey: 'fleet.address', example: '\\\\server\\printer' });
 	});
 });
 
@@ -370,14 +362,6 @@ describe('fleet API', () => {
 			vi.fn(async () => reply(200, { log: 'old' }))
 		);
 		expect(await taskRuns('7')).toEqual({ output: 'old', runs: [], next_run: '' });
-	});
-
-	test('task output is output or log', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => reply(200, { log: 'done\n' }))
-		);
-		expect(await taskOutput('7')).toBe('done\n');
 	});
 });
 

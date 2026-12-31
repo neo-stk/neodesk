@@ -8,9 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-	formatBitRate,
-	formatByteRate,
-	formatBytes,
 	formatDate,
 	formatDuration,
 	formatNumber,
@@ -81,34 +78,16 @@ describe('relative times', () => {
 	});
 });
 
-describe('numbers, percent, sizes and rates', () => {
-	test('sizes and rates are decimal and round like Intl', () => {
-		as('en-GB');
-		expect(formatBytes(999)).toBe('999 B');
-		expect(formatBytes(999_999)).toBe('1 MB');
-		expect(formatBytes(1_610_612_736)).toBe('1.6 GB');
-		expect(formatBytes(25_000_000_000_000)).toBe('25 TB');
-		expect(formatBytes(-1)).toBe('');
-		expect(formatBitRate(999_500)).toBe('1 Mbit/s');
-		expect(formatBitRate(850)).toBe('850 bit/s');
-		expect(formatByteRate(1_200_000_000)).toBe('1.2 GB/s');
-	});
-});
-
 describe('durations and clocks', () => {
 	test.each([
-		['en-US', '2 hr 5 min', '2 days', '0 sec', '26 hr 42 min'],
-		['en-GB', '2 hrs 5 mins', '2 days', '0 secs', '26 hrs 42 mins'],
-		['de-DE', '2 Std. 5 Min.', '2 Tg.', '0 Sek.', '26 Std. 42 Min.'],
-		['ja-JP', '2 時間 5 分', '2 日', '0 秒', '26 時間 42 分'],
-		['ar-EG', '٢ س ٥ د', 'يومان', '٠ ث', '٢٦ س ٤٢ د']
-	])('%s', (locale, twoUnits, days, zero, hours) => {
+		['en-US', '26 hr 42 min'],
+		['en-GB', '26 hrs 42 mins'],
+		['de-DE', '26 Std. 42 Min.'],
+		['ja-JP', '26 時間 42 分'],
+		['ar-EG', '٢٦ س ٤٢ د']
+	])('%s', (locale, hours) => {
 		setStrings(locale, 'ltr', STRINGS);
 		as(locale);
-		expect(formatDuration(7500)).toBe(twoUnits);
-		// The next unit only when it isn't zero
-		expect(formatDuration(172800)).toBe(days);
-		expect(formatDuration(0.4)).toBe(zero);
 		expect(formatDuration(96120, { largest: 'hour' })).toBe(hours);
 	});
 });

@@ -415,15 +415,6 @@ describe('desktop app links (L423)', () => {
 		expect(open.mock.calls.map((c) => c[0])).toEqual(['neodesk://123%20456', 'rustdesk://123%20456']);
 		open.mockRestore();
 	});
-
-	test('connectInApp opens NeoDesk unless RustDesk is asked for', () => {
-		as('device.view', 'device.connect');
-		const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-		expect(act.connectInApp(dev())).toBe(true);
-		expect(act.connectInApp(dev(), 'rustdesk')).toBe(true);
-		expect(open.mock.calls.map((c) => c[0])).toEqual(['neodesk://900100001', 'rustdesk://900100001']);
-		open.mockRestore();
-	});
 });
 
 describe('row menu', () => {

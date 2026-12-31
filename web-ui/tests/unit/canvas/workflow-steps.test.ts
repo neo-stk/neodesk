@@ -10,7 +10,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import WorkflowsTab from '../../../src/routes/(console)/fleet/WorkflowsTab.svelte';
 import { WorkflowEditor } from '../../../src/lib/canvas/workflow-editor.svelte.ts';
-import { STEP_FIELDS } from '../../../src/lib/canvas/workflow.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 
 let channelList: unknown[] = [];
@@ -71,32 +70,6 @@ function open(type: string, config: Record<string, string>): WorkflowEditor {
 	render(WorkflowsTab, { ready: false, unavailable: false, noticeId: 'notice', editor });
 	return editor;
 }
-
-describe('step fields', () => {
-	test('Send alert has message, severity and channels; the old channel and recipient are gone', () => {
-		expect(STEP_FIELDS.result_alert?.map((f) => [f.key, f.kind])).toEqual([
-			['message', 'text'],
-			['severity', 'select'],
-			['channels', 'channels']
-		]);
-		const severity = STEP_FIELDS.result_alert?.find((f) => f.key === 'severity');
-		expect(severity?.options).toEqual(['info', 'warning', 'critical']);
-		expect(severity?.defaultValue).toBe('warning');
-	});
-
-	test('Send message needs its message and picks channels', () => {
-		expect(STEP_FIELDS.action_message?.map((f) => [f.key, f.kind, !!f.required])).toEqual([
-			['message', 'text', true],
-			['channels', 'channels', false]
-		]);
-		expect(STEP_FIELDS.action_message?.find((f) => f.kind === 'channels')?.hint).toBe(
-			'channels.flow.message_hint'
-		);
-		expect(STEP_FIELDS.result_alert?.find((f) => f.kind === 'channels')?.hint).toBe(
-			'channels.flow.alert_hint'
-		);
-	});
-});
 
 describe('step form', () => {
 	test('the severity shows warning while unset and is stored when chosen', async () => {

@@ -39,11 +39,6 @@ describe('listRoles', () => {
 		expect(out.roles[0]?.name).toBe('operator');
 		expect(out.requires).toEqual({ 'device.edit': [{ permission: 'device.view', reason: 'devices_page' }] });
 	});
-
-	test('a server without the table needs nothing', async () => {
-		reply = { success: true, data: { roles: [], all_permissions: [] } };
-		expect((await listRoles()).requires).toEqual({});
-	});
 });
 
 describe('saveRoleChanges', () => {

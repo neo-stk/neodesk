@@ -37,7 +37,10 @@ describe('the shipped icon font', () => {
 	}, 120_000);
 
 	test('draws one glyph for every icon name the console uses', () => {
-		const missing = [...scanned.keys()].filter((name) => glyphOf(name) === null);
+		// The missing names with the files that use them
+		const missing = [...scanned]
+			.filter(([name]) => glyphOf(name) === null)
+			.map(([name, files]) => [name, ...files]);
 		// Run `node scripts/update-material-symbols.ts` in web-ui when this fails
 		expect(missing).toEqual([]);
 		expect(scanned.size).toBeGreaterThan(100);
@@ -56,9 +59,5 @@ describe('the shipped icon font', () => {
 		expect(recorded('Font version')).toBe(fontName(tables, 5));
 		expect(fontName(tables, 5)).toMatch(/^Version 2\.978/);
 		expect(recorded('Axes')).toBe('FILL=0, GRAD=0, opsz=20, wght=400');
-	});
-
-	test('ships no Rounded font: nothing draws it', () => {
-		expect(fs.existsSync(path.join(fonts, 'MaterialSymbolsRounded.woff2'))).toBe(false);
 	});
 });

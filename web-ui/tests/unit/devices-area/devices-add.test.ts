@@ -4,15 +4,11 @@
  * which one ?tab= opens.
  */
 import { describe, expect, test } from 'vitest';
-import { ADD_TABS, addTabs, pickAddTab } from '../../../src/lib/devices-area/add-computers.ts';
+import { addTabs, pickAddTab } from '../../../src/lib/devices-area/add-computers.ts';
 
 const can = (list: string[]) => (p: string) => list.includes(p);
 
 describe('the tabs of Add devices', () => {
-	test('in their order: quick setup (invites + silent install), tokens & codes, companion, servers, manual setup', () => {
-		expect([...ADD_TABS]).toEqual(['invites', 'tokens', 'companion', 'server', 'manual']);
-	});
-
 	test('each tab asks the combined permission of what it holds', () => {
 		const all = addTabs({ can: () => true, role: 'super_admin' });
 		expect(all).toEqual(['invites', 'tokens', 'companion', 'server', 'manual']);

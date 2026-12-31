@@ -183,9 +183,4 @@ test.describe('remote client pages without a session', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Invalid guest link/);
 		await expectNoAxeViolations(page);
 	});
-
-	test('the dev mock has no script of its own: it loads with the web app', async ({ page }) => {
-		const r = await page.request.get('/dev/mock-remote.js');
-		expect(r.status()).toBe(404);
-	});
 });

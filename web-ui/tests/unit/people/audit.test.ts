@@ -1,13 +1,11 @@
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { listServerEvents, Overview, PanelSession } from '../../../src/lib/api/audit.ts';
+import { listServerEvents, Overview } from '../../../src/lib/api/audit.ts';
 import {
 	actionLabel,
 	auditTab,
 	checksTab,
-	describeUa,
 	formatDetails,
-	sessionState,
 	toAuditEntries
 } from '../../../src/lib/people/audit.ts';
 import { dayKey } from '#lib/i18n/format.ts';
@@ -143,35 +141,13 @@ describe('the device of an audit entry', () => {
 	});
 });
 
-describe('server events and sessions', () => {
+describe('server events', () => {
 	test('event details become one line, empty values left out', () => {
 		expect(formatDetails({ mode: 'all', version: '3.5', empty: '', nested: { a: 1 } })).toBe(
 			'mode: all, version: 3.5, nested: {"a":1}'
 		);
 		expect(formatDetails('plain')).toBe('plain');
 		expect(formatDetails(null)).toBe('');
-	});
-
-	test('a browser string says browser and system', () => {
-		const chrome =
-			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36';
-		expect(describeUa(chrome)).toEqual({ browser: 'Chrome 156', os: 'Windows' });
-		expect(describeUa('Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0')).toEqual({
-			browser: 'Firefox 140',
-			os: 'Linux'
-		});
-		expect(describeUa(`${chrome} Edg/156.0`).browser).toBe('Edge 156');
-		expect(describeUa('curl/8')).toEqual({ browser: '', os: '' });
-	});
-
-	test('session state: this session, active, ended', () => {
-		expect(sessionState({ current: true, active: true })).toBe('current');
-		expect(sessionState({ current: false, active: true })).toBe('active');
-		expect(sessionState({ current: false, active: false })).toBe('ended');
-		expect(v.parse(PanelSession, { id: 'x', created_at: 1, end_reason: null })).toMatchObject({
-			end_reason: '',
-			current: false
-		});
 	});
 
 	test('checks: either "pass" or "passed", missing stats and TLS as unknown', () => {

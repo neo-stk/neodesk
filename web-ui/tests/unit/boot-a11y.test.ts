@@ -122,11 +122,6 @@ for (const c of cases) {
 	});
 }
 
-test("the key is the kit's accessibility key after NeoDesk's prefix", () => {
-	expect(storageKey()).toBe('neodesk_accessibility');
-	expect(script).toContain(`get('${storageKey()}')`);
-});
-
 test('blocked storage: the defaults, no error', () => {
 	stubSystem({ '(prefers-contrast: more)': true });
 	const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {

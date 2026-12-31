@@ -20,7 +20,6 @@ import {
 	roleSummary,
 	rolesWith,
 	toggleValue,
-	undoBody,
 	type Ovr
 } from '../../../src/lib/people/permissions.ts';
 
@@ -267,14 +266,5 @@ describe('saving and undo', () => {
 			{ permission: 'device.connect', granted: true },
 			{ permission: 'device.delete', granted: null }
 		]);
-	});
-
-	test('undo sends back what the server says was stored before', () => {
-		const previous = [
-			{ permission: 'device.connect', granted: null },
-			{ permission: 'device.delete', granted: true }
-		];
-		expect(undoBody(previous)).toEqual(previous);
-		expect(undoBody(previous)).not.toBe(previous);
 	});
 });

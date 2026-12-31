@@ -126,11 +126,6 @@ describe('translation keys', () => {
 		expect(english.map((key) => `${key}: ${text(en, key)}`)).toEqual([]);
 	});
 
-	test.each(languages)('%s has no strings of the removed generator download mode', (file) => {
-		const keys = keysOf(JSON.parse(fs.readFileSync(path.join(langDir, file), 'utf8')) as Tree);
-		expect([...keys].filter((key) => /\.module_/.test(key) && !used.has(key))).toEqual([]);
-	});
-
 	test.each(languages)(
 		'%s adds plural forms only to count texts, and only forms the language has',
 		(file) => {

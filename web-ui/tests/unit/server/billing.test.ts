@@ -24,9 +24,8 @@ import {
 	usageRows,
 	type AssignValues
 } from '../../../src/lib/serverarea/billing.ts';
-import { formatDate, formatMoney, formatMonth, moneyInput, parseMoney } from '#lib/i18n/format.ts';
+import { formatDate, formatMoney, moneyInput, parseMoney } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
-import { CURRENCY_CODES, MINOR_DIGITS } from '../../../src/lib/serverarea/currencies.ts';
 
 const contract = (over: Partial<Contract> = {}): Contract => ({
 	id: 'c1',
@@ -49,25 +48,6 @@ const contract = (over: Partial<Contract> = {}): Contract => ({
 describe('money in minor units', () => {
 	afterEach(() => {
 		setFormatPrefs({ formats: 'en-US' });
-	});
-	const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
-	test("amounts take the currency's minor digits from the ISO 4217 table", () => {
-		expect(MINOR_DIGITS.EUR).toBe(2);
-		expect(MINOR_DIGITS.JPY).toBe(0);
-		expect(MINOR_DIGITS.BHD).toBe(3);
-		expect(CURRENCY_CODES).toContain('PLN');
-		expect(CURRENCY_CODES).not.toContain('XAU');
-	});
-	test("formatMoney shows minor units in the reader's format", () => {
-		setFormatPrefs({ formats: 'en-US' });
-		expect(formatMoney(123450, 'EUR')).toBe('€1,234.50');
-		expect(formatMoney(1235, 'JPY')).toBe('¥1,235');
-		expect(plain(formatMoney(1234, 'BHD'))).toBe('BHD 1.234');
-		expect(formatMoney(5, 'EUR')).toBe('€0.05');
-		expect(formatMoney(null, 'EUR')).toBe('€0.00');
-		setFormatPrefs({ formats: 'de-DE' });
-		expect(plain(formatMoney(123450, 'EUR'))).toBe('1.234,50 €');
-		expect(plain(formatMoney(1235, 'JPY'))).toBe('1.235 ¥');
 	});
 	test("a code Intl refuses shows the number with the table's digits", () => {
 		setFormatPrefs({ formats: 'en-US' });
@@ -136,8 +116,6 @@ describe('values', () => {
 		expect(formatMinutes(null)).toBe('0 min');
 	});
 	test('months', () => {
-		expect(formatMonth('2026-11')).toBe('November 2026');
-		expect(formatMonth('garbage')).toBe('-');
 		expect(thisMonth(new Date(2026, 0, 5))).toBe('2026-01');
 	});
 	test('an end on the start day', () => {

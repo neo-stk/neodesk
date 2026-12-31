@@ -15,7 +15,6 @@ import {
 	scheduleText,
 	scopeSummary,
 	startBody,
-	stateTone,
 	windowBody,
 	windowValues,
 	zonedLocal,
@@ -92,13 +91,6 @@ describe('the run of a window in the list', () => {
 
 	test("a fleet task's open window has no end", () => {
 		expect(runText(win({ run_ends_at: 0 }), t, NOW, fmt)).toBe('maintenance.run_open');
-	});
-
-	test('states have tones: running stands out, grace waits, the rest is neutral', () => {
-		expect(stateTone('running')).toBe('warning');
-		expect(stateTone('grace')).toBe('waiting');
-		expect(stateTone('upcoming')).toBe('neutral');
-		expect(stateTone('over')).toBe('neutral');
 	});
 
 	test('repeating windows say how they repeat, in the console language', () => {

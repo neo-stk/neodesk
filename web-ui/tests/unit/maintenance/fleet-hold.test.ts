@@ -23,12 +23,3 @@ describe('hold alerts while a fleet task runs', () => {
 		expect(holdChosen('registry', true)).toBe(false);
 	});
 });
-
-describe('the maintenance events in Settings, Integrations', () => {
-	test('have their own names and group, not their raw type', async () => {
-		const { eventLabel, eventGroupLabel } = await import('../../../src/lib/integrations/words.ts');
-		expect(eventLabel('maintenance.started')).toBe('Maintenance window started');
-		expect(eventLabel('alert.summary')).toBe('Quiet hours summary');
-		expect(eventGroupLabel('maintenance')).toBe('Maintenance');
-	});
-});

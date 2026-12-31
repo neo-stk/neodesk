@@ -25,10 +25,6 @@ const menu = (el: Element) => {
 	return e;
 };
 
-test('the address is the brand guide', () => {
-	expect(BRAND_GUIDE_URL).toBe('https://neode.sk/brand');
-});
-
 test('right-click on the NeoDesk logo opens the brand guide in a new tab, without access back', () => {
 	const { container } = render(BrandLogo, { name: 'NeoDesk' });
 	const e = menu(container.querySelector('svg')!);

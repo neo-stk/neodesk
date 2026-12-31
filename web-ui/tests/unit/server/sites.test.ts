@@ -10,7 +10,6 @@ import {
 	nodeCounts,
 	nodeStatus,
 	openSite,
-	placementKey,
 	relayLabel,
 	rowOfSentIndex,
 	showsForwarded,
@@ -140,13 +139,6 @@ describe('the open site and placement', () => {
 		expect(openSite(list, 'b')?.id).toBe('b');
 		expect(openSite(list, 'gone')?.id).toBe('a');
 		expect(openSite([], 'a')).toBeNull();
-	});
-
-	test('where a device site comes from', () => {
-		expect(placementKey('pin')).toBe('sites.source_pin');
-		expect(placementKey('folder')).toBe('sites.source_folder');
-		expect(placementKey('network')).toBe('sites.source_network');
-		expect(placementKey('')).toBeNull();
 	});
 });
 

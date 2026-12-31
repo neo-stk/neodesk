@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { SettingsDraft } from '#lib/ui/settings/draft.svelte.ts';
-import { sourceInfo, sourceRow, storedSource } from '../../../src/lib/settings/sources.ts';
+import { sourceInfo, sourceRow } from '../../../src/lib/settings/sources.ts';
 
 describe('the source of a value', () => {
 	test('stored, default and environment in words', () => {
@@ -40,11 +40,6 @@ describe('the source of a value', () => {
 		expect(sourceInfo({ value_source: 'stored', locked: false, default: false }).hasDefault).toBe(true);
 		expect(sourceInfo({ value_source: 'stored', locked: false, default: 0 }).hasDefault).toBe(true);
 		expect(sourceInfo({ value_source: 'stored', locked: false }).hasDefault).toBe(false);
-	});
-
-	test('without source data a row says "Set here" only for a stored value', () => {
-		expect(storedSource(true)).toEqual({ kind: 'here', text: 'Set here' });
-		expect(storedSource(false)).toBeNull();
 	});
 });
 

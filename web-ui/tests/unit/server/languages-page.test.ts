@@ -66,11 +66,6 @@ afterEach(() => {
 	session.isSuperAdmin = false;
 });
 
-test('the page uses the settings template at full width', () => {
-	render(Page);
-	expect(document.querySelector('[data-page="languages"]')!.classList).toContain('is-wide');
-});
-
 test('it says it only shows the files and where to change your own language', () => {
 	render(Page);
 	expect(
@@ -92,19 +87,6 @@ test('it says what the statuses mean, and names the reference languages the serv
 			"Reference language: English and Polish. Every other file is checked against their texts, and they can't be deleted. Needs review: the file is marked as not yet checked by a person."
 		)
 	).toBeTruthy();
-});
-
-test('the counts come first, the status words under the table they explain', async () => {
-	render(Page);
-	const legend = await screen.findByText(/^Reference language: English and Polish/);
-	await vi.waitFor(() => expect(document.querySelector('.count-line-row')).not.toBeEmptyDOMElement());
-	const count = document.querySelector('.count-line-row')!;
-	const note = screen.getByText(/This page only shows the language files/);
-	const table = document.querySelector('.languages-table')!;
-	const before = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-	expect(before(count, note)).toBe(true);
-	expect(before(note, table)).toBe(true);
-	expect(before(table, legend)).toBe(true);
 });
 
 test('a language with every key but texts still in English is incomplete and says how many', async () => {

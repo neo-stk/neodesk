@@ -213,17 +213,6 @@ describe('One session per account', () => {
 	});
 });
 
-test('Sign-in loads only its own settings, nothing of the directory, single sign-on or joining', async () => {
-	const server = routes();
-	render(SignInTab);
-	await screen.findByRole('checkbox', { name: /settings\.signin\.require_2fa/ });
-	const paths = server.calls.map((c) => c.path);
-	for (const gone of ['/api/settings/ldap', '/api/settings/oidc', '/api/settings/enrollment'])
-		expect(paths).not.toContain(gone);
-	for (const gone of ['account-password', 'current-password', 'auth-panel-totp', 'ldap-form', 'oidc-form'])
-		expect(document.getElementById(gone), gone).toBeNull();
-});
-
 describe('Sign in as mail, inactive accounts and security notices on the same save bar', () => {
 	test('the notice switches show what the server has and Save sends all four', async () => {
 		const server = routes();

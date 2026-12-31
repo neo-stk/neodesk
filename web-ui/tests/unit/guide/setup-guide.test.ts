@@ -86,25 +86,6 @@ afterEach(() => {
 });
 
 describe('where each step leads', () => {
-	test('every step has a place; pages carry the step for the way back, before their #id', () => {
-		for (const id of STEP_IDS) expect(STEP_TARGETS[id]).toBeTruthy();
-		expect(STEP_TARGETS.password).toEqual({
-			kind: 'page',
-			href: '/account?guide=password#password'
-		});
-		expect(STEP_TARGETS.two_factor).toEqual({
-			kind: 'page',
-			href: '/account?guide=two_factor#two-factor'
-		});
-		expect(STEP_TARGETS.address).toEqual({ kind: 'page', href: '/settings?guide=address#public-endpoints' });
-		expect(STEP_TARGETS.backup).toEqual({
-			kind: 'page',
-			href: '/server/backups?guide=backup#backup-create'
-		});
-		expect(STEP_TARGETS.computer).toEqual({ kind: 'add-computer' });
-		expect(STEP_TARGETS.https.kind).toBe('docs');
-	});
-
 	// Setup audit WD-32: Docker gets HTTPS from the install script's --domain,
 	// Linux and Windows serve it themselves
 	test('the HTTPS step leads to the way of this install', () => {

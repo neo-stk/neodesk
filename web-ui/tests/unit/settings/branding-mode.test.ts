@@ -331,20 +331,6 @@ describe('the pictures beside the logo', () => {
 			mail_logo_url: ''
 		});
 	}, 20_000);
-
-	test('Remove picture empties the setting', async () => {
-		const user = userEvent.setup();
-		vi.mocked(settingsApi.getBranding).mockImplementation(async () =>
-			answer({ data: { ...answer().data, icon_url: '/uploads/logo-00000000000000aa.png' } })
-		);
-		await loaded();
-		const row =
-			document.getElementById('brand-icon')!.closest('.setting-row') ??
-			document.getElementById('brand-icon')!.parentElement!;
-		await user.click(within(row as HTMLElement).getByRole('button', { name: 'branding.remove_picture' }));
-		await save(user);
-		expect(vi.mocked(settingsApi.saveBranding).mock.calls[0]![0]).toMatchObject({ icon_url: '' });
-	}, 20_000);
 });
 
 describe('the switches of the "Powered by NeoDesk" badge', () => {

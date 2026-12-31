@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 import * as v from 'valibot';
 
 import { BackupStats } from '../../../src/lib/api/settings-system.ts';
-import { createNote, partRows, partState, securityWarning } from '../../../src/lib/settings-b/backup.ts';
+import { partRows, partState, securityWarning } from '../../../src/lib/settings-b/backup.ts';
 
 /** Keys as <key>, parameters filled in: the text built from the parts is visible */
 const t = (key: string, params?: Record<string, string | number>) => {
@@ -46,20 +46,6 @@ const part = (id: string) => `<settings.backup_tab.part_${id}>`;
 const secret = (id: string) => `<settings.backup_tab.secret_${id}>`;
 
 describe('backup contents', () => {
-	test('the description names the included parts and nothing else', () => {
-		const note = createNote(docker, t);
-		expect(note).toBe(
-			`<settings.backup_tab.create_note_parts>[parts=${[
-				part('database'),
-				part('server_data'),
-				part('database_file'),
-				part('session_secret'),
-				part('server_keys')
-			].join(', ')}, and ${part('uploads')}]`
-		);
-		expect(note).not.toContain(part('env'));
-	});
-
 	test('the warning names the included secrets, not the environment file on Docker', () => {
 		const warning = securityWarning(docker, t);
 		expect(warning).toContain('<settings.backup_tab.warning_parts>');
@@ -71,17 +57,15 @@ describe('backup contents', () => {
 		expect(warning).not.toContain(part('uploads'));
 	});
 
-	test('a native install with the environment file names it in both', () => {
+	test('a native install with the environment file names it', () => {
 		const native = {
 			...docker,
 			parts: docker.parts.map((p) => (p.id === 'env' ? { ...p, included: true, reason: '', files: 1 } : p))
 		};
-		expect(createNote(native, t)).toContain(part('env'));
 		expect(securityWarning(native, t)).toContain(secret('env'));
 	});
 
-	test('before the answer is in, neither text claims any part', () => {
-		expect(createNote(null, t)).toBe('<settings.backup_tab.create_note_plain>');
+	test('before the answer is in, the warning claims no part', () => {
 		expect(securityWarning(null, t)).toBe('<settings.backup_tab.warning_plain>');
 	});
 

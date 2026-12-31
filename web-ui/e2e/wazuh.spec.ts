@@ -1,4 +1,4 @@
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { expect, expectNoAxeViolations, test } from './fixtures.ts';
 import { authFile, UI } from './roles.ts';
 import { ownAddresses } from './sinks.ts';
@@ -716,15 +716,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 			return value;
 		};
 		const reply = (route: Route, result: object) => route.fulfill({ json: { success: true, data: result } });
-		async function shot(label: string, locator: Locator) {
-			const out = process.env.WAZUH_SCREENSHOTS;
-			if (!out || lang === 'fr') return;
-			for (const theme of ['light', 'dark'] as const) {
-				await page.emulateMedia({ colorScheme: theme });
-				await locator.screenshot({ path: `${out}/${label}-${lang}-${theme}.png`, animations: 'disabled' });
-			}
-			await page.emulateMedia({ colorScheme: 'light' });
-		}
 
 		await page
 			.context()
@@ -971,8 +962,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 				'href',
 				`https://docs.neode.sk${lang === 'de' ? '/de' : ''}/operations/wazuh/#let-neodesk-create-the-users`
 			);
-			await shot('index-purposes', edit.locator('ul').filter({ hasText: 'wazuh-alerts-*' }));
-			await shot('setup-docs-link', edit.locator('p').filter({ hasText: w('wazuh.setup_docs') }));
 			await edit.getByRole('radio', { name: w('wazuh.setup_choice') }).check();
 			await edit.getByLabel(w('wazuh.api_admin_user'), { exact: true }).fill('test-admin');
 			await edit.getByLabel(w('wazuh.api_admin_password'), { exact: true }).fill('fixture-only-password');
@@ -982,7 +971,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 			await expect(setup).toContainText(w('wazuh.setup_policy'));
 			await expect(setup.getByText(`policy ${objectName}-agents`, { exact: true })).toHaveCount(0);
 			await expect(setup).not.toContainText(' · ');
-			await shot('setup-result', setup);
 			await edit.getByRole('button', { name: w('wazuh.open_connection'), exact: true }).click();
 			await page.reload();
 
@@ -994,17 +982,14 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 			);
 			await expect(owned).not.toContainText(' · ');
 			await expect(owned).not.toContainText('fixture-only-password');
-			await shot('created-objects', owned);
 
 			const pack = detail.locator('#wazuh-pack');
 			await expect(pack).toContainText(w('wazuh_pack.state_restart'));
 			await expect(pack.getByText(missing, { exact: true })).toBeVisible();
-			await shot('pack-missing-lists', pack);
 			waitingForRestart = false;
 			await page.reload();
 			await expect(pack).toContainText(w('wazuh_pack.state_partial').replace('{version}', '12'));
 			await expect(pack.getByText(missing, { exact: true })).toBeVisible();
-			await shot('pack-partial', pack);
 
 			const report = detail.locator('#wazuh-test');
 			await expect(report).toContainText(copy.roleScope);
@@ -1012,14 +997,12 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 			await expect(report).toContainText('The indexer cluster is green, 1 node.');
 			await expect(report).toContainText('NeoDesk never restarts a manager.');
 			await expect(report).not.toContainText('api.role_scope');
-			await shot('test-stages', report);
 
 			const agents = detail.locator('#wazuh-agents');
 			await expect(agents.getByRole('checkbox', { name: w('wazuh_agents.sync') })).not.toBeChecked();
 			await expect(agents).toContainText(w('wazuh_agents.sync_help'));
 			await expect(agents.getByRole('link', { name: copy.unlinked })).toBeVisible();
 			await expect(agents).toContainText(copy.relative);
-			await shot('agents-settings', agents);
 
 			const events = detail.getByRole('region', { name: w('wazuh.events_title') });
 			await expect(events).toContainText(copy.arrived);
@@ -1030,7 +1013,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 			await expect(events).toContainText(copy.heartbeat);
 			await expect(events).not.toContainText('integration.heartbeat');
 			await expect(events).not.toContainText('The heartbeat arrived in Wazuh.');
-			await shot('event-and-delivery', events);
 
 			for (const next of ['not_found', 'not_checked', 'indexer_unreadable', 'not_sent', 'pending'] as const) {
 				arrival = next;
@@ -1040,7 +1022,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 				if (next === 'not_found') {
 					await expect(events).toContainText(w('wazuh.loopback_detail_threshold'));
 					await expect(events).toContainText(w('wazuh.loopback_detail_recent_alerts'));
-					await shot('event-not-found', events.locator('.result'));
 				}
 				if (next === 'not_sent') await expect(events).toContainText(w('wazuh.loopback_detail_not_sent'));
 			}
@@ -1049,7 +1030,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 			const notice = events.locator('.notice').first();
 			await expect(notice).toContainText(w('wazuh.events_unavailable'));
 			await expect(notice.locator('p[lang="en"]')).toHaveText(fileGroupError);
-			await shot('events-unavailable', notice);
 			unavailable = false;
 
 			await page.goto(`${UI}/settings/wazuh?connection=${id}`);
@@ -1062,7 +1042,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 				elements.map((select) => select.getBoundingClientRect().bottom)
 			);
 			expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(2);
-			await shot('agents-list', list);
 
 			await list.getByRole('link', { name: w('wazuh_agents.suggestions'), exact: true }).click();
 			const suggestion = list.getByRole('row').filter({ hasText: 'ndlab-linux' });
@@ -1086,7 +1065,6 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 					);
 				expect(names.filter((label) => /\bLinks?\b/.test(label))).toEqual([]);
 			}
-			await shot('suggestions', list);
 			await list.getByRole('link', { name: w('wazuh_agents.coverage_without_agent'), exact: true }).click();
 			await expect(
 				list.getByRole('heading', { name: w('wazuh_agents.coverage_without_agent') })
@@ -1099,15 +1077,12 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 			await panel.getByRole('tab', { name: w('wazuh_agents.security'), exact: true }).click();
 			await expect(panel).toContainText(copy.relative);
 			await expect(panel).toContainText(w('wazuh_agents.link_confirmed'));
-			await shot('device-security', panel.getByRole('tabpanel'));
 			await panel.getByRole('tab', { name: w('customfields.fields_title'), exact: true }).click();
 			await expect(panel).toContainText(copy.agentVersion);
 			await expect(panel).toContainText(copy.help);
-			await shot('device-kept-field', panel.getByRole('tabpanel'));
 			await page.goto(`${UI}/settings?tab=device-fields`);
 			const fields = page.locator('#device-fields-server');
 			await expect(fields).toContainText(copy.agentVersion);
-			await shot('kept-fields-settings', fields);
 		} finally {
 			await call('DELETE', conn);
 		}
@@ -1184,15 +1159,6 @@ test("counts the Wazuh coverage widget in each language's plural forms", async (
 				count('count_outdated_many', 4)
 			])
 				await expect(widget).toContainText(text);
-			const out = process.env.WAZUH_SCREENSHOTS;
-			if (out)
-				for (const theme of ['light', 'dark'] as const) {
-					await page.emulateMedia({ colorScheme: theme });
-					await widget.screenshot({
-						path: `${out}/coverage-widget-${lang}-${theme}.png`,
-						animations: 'disabled'
-					});
-				}
 		} finally {
 			const own = before.own as { boards?: unknown[] } | null;
 			if (own?.boards?.length) await call('PUT', '/api/dashboards', own);

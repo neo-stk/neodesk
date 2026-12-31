@@ -15,9 +15,6 @@
 		"chromium": 35,
 		"firefox": 50
 	},
-	"a11y-probe.spec.ts": {
-		"chromium": 0
-	},
 	"a11y-routes.spec.ts": {
 		"chromium": 324,
 		"firefox": 740
@@ -25,9 +22,6 @@
 	"a11y-structure.spec.ts": {
 		"chromium": 29,
 		"firefox": 38
-	},
-	"a11y-sweep.spec.ts": {
-		"chromium": 0
 	},
 	"a11y-tasks.spec.ts": {
 		"chromium": 15,

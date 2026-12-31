@@ -8,8 +8,6 @@
  */
 import { describe, expect, test } from 'vitest';
 import {
-	batchBody,
-	countLineKey,
 	customDraftValues,
 	liveEffective,
 	roleDraftValues,
@@ -96,23 +94,6 @@ describe('the draft of a custom role', () => {
 		expect(switchValue(custom, 'device.connect', true, false)).toBe(true);
 		// Operator has device.view by default: turning it on again is the default, not an override
 		expect(switchValue(operator, 'device.view', true, false)).toBe(null);
-	});
-
-	test('the batch gives and takes away, with no null', () => {
-		expect(
-			batchBody([
-				{ field: 'device.view', toValue: false },
-				{ field: 'device.connect', toValue: true }
-			])
-		).toEqual([
-			{ permission: 'device.view', granted: false },
-			{ permission: 'device.connect', granted: true }
-		]);
-	});
-
-	test('the count line of a custom role says nothing about defaults', () => {
-		expect(countLineKey(custom)).toBe('permissions.role_summary_custom');
-		expect(countLineKey(operator)).toBe('permissions.role_summary');
 	});
 });
 

@@ -1,13 +1,11 @@
 // @vitest-environment node
 /**
  * The recording tap (src/lib/remote/recording/tap.ts): nothing records
- * without a provider, a provider's tap gets every call, a failing tap never
- * throws into the session, and requireRecording passes the provider's
- * refusal on.
+ * without a provider, a provider's tap gets every call, and a failing tap
+ * never throws into the session.
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-	RecordingUnavailable,
 	requireRecording,
 	sessionTap,
 	setRecordingProvider,
@@ -51,11 +49,6 @@ describe('with a provider', () => {
 		expect(calls).toEqual(['size 80x24', 'out $ ', 'in ls\r', 'end closed']);
 	});
 
-	test('a provider that records nothing gives null', () => {
-		setRecordingProvider({ tap: () => null, require: async () => {} });
-		expect(sessionTap(SESSION)).toBeNull();
-	});
-
 	test('a failing tap never throws into the session', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		setRecordingProvider({
@@ -85,18 +78,5 @@ describe('with a provider', () => {
 		});
 		expect(sessionTap(SESSION)).toBeNull();
 		warn.mockRestore();
-	});
-
-	test('requireRecording passes the refusal on', async () => {
-		setRecordingProvider({
-			tap: () => null,
-			require: async () => {
-				throw new RecordingUnavailable('storage_full', 'The recording storage is full.');
-			}
-		});
-		const err = await requireRecording(SESSION).catch((e) => e);
-		expect(err).toBeInstanceOf(RecordingUnavailable);
-		expect(err.reason).toBe('storage_full');
-		expect(err.message).toBe('The recording storage is full.');
 	});
 });

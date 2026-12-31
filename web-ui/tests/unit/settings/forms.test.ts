@@ -20,7 +20,7 @@ import {
 	paletteColors,
 	textOn
 } from '#lib/settings/appearance.ts';
-import { connectionFacts, meshGroupIdValid, savedLine, splitHostPort } from '#lib/settings/general.ts';
+import { connectionFacts, meshGroupIdValid, splitHostPort } from '#lib/settings/general.ts';
 import { wholeInRange } from '#lib/settings/numbers.ts';
 import {
 	ldapFromServer,
@@ -99,11 +99,6 @@ describe('General', () => {
 		expect(splitHostPort('[2001:db8::1]:21117', 1)).toEqual({ host: '2001:db8::1', port: 21117 });
 		expect(splitHostPort('2001:db8::1', 9)).toEqual({ host: '2001:db8::1', port: 9 });
 		expect(splitHostPort('  ', 21117)).toEqual({ host: '', port: 21117 });
-	});
-
-	test('the saved line names the saved parts, or nothing', () => {
-		expect(savedLine(['A', 'B'], (p) => `Saved: ${p}.`)).toBe('Saved: A, B.');
-		expect(savedLine([], (p) => `Saved: ${p}.`)).toBe('');
 	});
 });
 

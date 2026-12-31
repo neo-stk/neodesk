@@ -111,13 +111,16 @@ describe('the shared rule vectors', () => {
 		expect(listed).toBe(v.want === 'allow');
 	});
 
-	test.each(vectors.map((v) => [v.name, v] as const))('a sentence that lets nobody in asks: %s', (_, v) => {
-		// A vector the rule refuses before the time or the caller counts
-		// must not read as "without asking"
-		if (v.want === 'ask_always' || v.want === 'not_enabled')
-			expect(companionSentence(v.mode, v.org_operators, v.access, t, BERLIN)).toBe(
-				'Someone at the computer must click Allow.'
-			);
+	// A vector the rule refuses before the time or the caller counts
+	// must not read as "without asking"
+	test.each(
+		vectors
+			.filter((v) => v.want === 'ask_always' || v.want === 'not_enabled')
+			.map((v) => [v.name, v] as const)
+	)('a sentence that lets nobody in asks: %s', (_, v) => {
+		expect(companionSentence(v.mode, v.org_operators, v.access, t, BERLIN)).toBe(
+			'Someone at the computer must click Allow.'
+		);
 	});
 });
 

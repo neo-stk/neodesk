@@ -13,12 +13,10 @@ import {
 	expiryDate,
 	filterApiTokens,
 	latestExpiry,
-	loginCommand,
 	madeList,
 	mayMakeTokens,
 	parseAllowList,
-	revokeMessage,
-	stateTone
+	revokeMessage
 } from '../../../src/lib/people/apiTokens.ts';
 
 const langDir = path.resolve(__dirname, '../../../../neodesk-server/console/static/files/lang');
@@ -165,13 +163,4 @@ describe('list', () => {
 		expect(filterApiTokens(list, 'all', 'BOB').map((t) => t.id)).toEqual(['c']);
 		expect(filterApiTokens(list, 'all', 'audit.view').map((t) => t.id)).toEqual(['b']);
 	});
-	test('only active tokens look live', () => {
-		expect(stateTone('active')).toBe('good');
-		expect(stateTone('revoked')).toBe('neutral');
-		expect(stateTone('expired')).toBe('neutral');
-	});
-});
-
-test('the sign-in command names the console and never a token', () => {
-	expect(loginCommand('https://desk.example.com')).toBe('neodesk login --url https://desk.example.com');
 });

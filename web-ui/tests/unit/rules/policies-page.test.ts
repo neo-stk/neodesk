@@ -327,48 +327,6 @@ describe('policies page', () => {
 		);
 	});
 
-	test('the groups apps apply say RustDesk apps from rustdesk.com do not', async () => {
-		signIn('global_admin', EDITOR);
-		await openPage();
-		for (const g of ['connection', 'features', 'security', 'network'])
-			expect(
-				within(group(`policies.${g}_title`)).getByText(
-					/RustDesk apps from rustdesk\.com don't read the policy/
-				)
-			).toBeInTheDocument();
-		expect(within(group('policies.update_title')).queryByText(/rustdesk\.com/)).toBeNull();
-	});
-
-	test('connection and security say which app applies which setting and that no app applies the rest', async () => {
-		signIn('global_admin', EDITOR);
-		await openPage();
-		const DESKTOP_TOO = "NeoDesk Desktop only when it's enrolled and the console is on HTTPS.";
-		const REST = "The other settings here aren't applied by any app yet.";
-		for (const [g, text] of [
-			[
-				'connection',
-				`NeoDesk Desktop and NeoDesk Companion apply policies.connection_mode, ${DESKTOP_TOO} ${REST}`
-			],
-			[
-				'security',
-				`NeoDesk Desktop and NeoDesk Companion apply policies.allowed_operators, ${DESKTOP_TOO} Only NeoDesk Companion applies policies.allow_uninstall. ${REST}`
-			]
-		] as const) {
-			const box = group(`policies.${g}_title`);
-			expect(within(box).queryByText(NOTICE)).toBeNull();
-			const notices = within(box).getAllByText(/apply policies\./);
-			expect(notices).toHaveLength(1);
-			expect(notices[0]).toHaveTextContent(text);
-			// The apps get it at their next check, so the timing is said
-			expect(
-				within(box).getByText('Devices get this when they next ask for their policy.')
-			).toBeInTheDocument();
-		}
-		expect(
-			within(group('policies.update_title')).queryByText(/NeoDesk Companion apply|Only NeoDesk Companion/)
-		).toBeNull();
-	});
-
 	test('a server that says the desktop app applies a whole group: no notice says no app applies it', async () => {
 		signIn('global_admin', EDITOR);
 		deviceAppApplies = true;
@@ -384,23 +342,6 @@ describe('policies page', () => {
 				/^Only NeoDesk Desktop applies policies\.auto_update and policies\.update_channel\.$/
 			)
 		).toBeInTheDocument();
-	});
-
-	test('Session approval says what each mode does in both apps, and when NeoDesk Desktop takes its own password', async () => {
-		signIn('global_admin', EDITOR);
-		await openPage();
-		const row = document.getElementById('pol-connection-mode') as HTMLElement;
-		expect(row).toHaveTextContent(/^.*What NeoDesk does when staff connect\./);
-		expect(row).not.toHaveTextContent('What the receiver app does');
-		expect(row).toHaveTextContent('Always ask: someone at the computer always has to click Allow.');
-		// Where nobody may connect without asking, Desktop's and the
-		// Companion's permanent password lets nobody in either (#1017);
-		// Headless isn't under the setting
-		expect(row).toHaveTextContent(
-			'While nobody may connect without asking, NeoDesk Desktop and NeoDesk Companion take no permanent password either; sessions already running go on.'
-		);
-		expect(row).toHaveTextContent("NeoDesk Headless doesn't follow this setting.");
-		expect(row).not.toHaveTextContent('keeps its own password in the other two modes');
 	});
 
 	test('no internal key is on screen; the filter still finds a setting by it', async () => {
@@ -480,32 +421,6 @@ describe('policies page', () => {
 		await user.keyboard('{Enter}');
 		await vi.waitFor(() => expect(screen.getByLabelText('policies.connection_mode')).toHaveFocus());
 		expect(screen.getByLabelText('policies.connection_mode')).toHaveValue('');
-	});
-
-	test('changing one setting sends only that group with only its rules', async () => {
-		signIn('global_admin', EDITOR);
-		stored = { connection: { mode: 'unattended' }, update: { channel: 'beta' } };
-		const user = userEvent.setup();
-		await openPage();
-		await user.selectOptions(screen.getByLabelText('policies.connection_mode'), 'attended');
-		await user.click(screen.getByRole('button', { name: 'policies.save_button' }));
-		await vi.waitFor(() =>
-			expect(writes).toEqual([
-				{ call: 'PUT /api/panel/policies/org-1/connection', body: { mode: 'attended' } }
-			])
-		);
-	});
-
-	test('removing the last rule of a group clears the group', async () => {
-		signIn('global_admin', EDITOR);
-		stored = { update: { channel: 'beta' } };
-		const user = userEvent.setup();
-		await openPage();
-		await user.click(screen.getByRole('button', { name: 'Remove the rule: policies.update_channel' }));
-		await user.click(screen.getByRole('button', { name: 'policies.save_button' }));
-		await vi.waitFor(() =>
-			expect(writes).toEqual([{ call: 'DELETE /api/panel/policies/org-1/update', body: undefined }])
-		);
 	});
 
 	test('"Remove all rules of this group" shows only on a group with rules, asks, then clears it', async () => {

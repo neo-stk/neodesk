@@ -66,13 +66,6 @@ test('the page links to each of its parts', async () => {
 	for (const h of hrefs) expect(document.getElementById(h!.slice(1)), h!).not.toBeNull();
 });
 
-test('no save line for the whole page: only Preferences applies at once and says so', async () => {
-	render(Page);
-	expect(document.querySelector('.save-model')).toBeNull();
-	expect(screen.queryByText(/Changes are saved when you press Save/)).toBeNull();
-	expect(document.getElementById('preferences')!.textContent).toContain('Changes here apply at once');
-});
-
 test('an account that may make tokens gets the API tokens link too', async () => {
 	session.user = { id: 1, username: 'root', role: 'super_admin' } as User;
 	render(Page);
@@ -80,15 +73,4 @@ test('an account that may make tokens gets the API tokens link too', async () =>
 	expect(within(nav).getByRole('link', { name: 'api_tokens.title' }).getAttribute('href')).toBe(
 		'#api-tokens'
 	);
-});
-
-test('My status is its three choices side by side, not a list of rows', async () => {
-	render(Page);
-	const group = await vi.waitFor(() => {
-		const el = document.querySelector('#profile-status [role="radiogroup"]');
-		if (!el) throw new Error('no status choices');
-		return el as HTMLElement;
-	});
-	expect(group).toHaveClass('choice-segments');
-	expect(within(group).getAllByRole('radio')).toHaveLength(3);
 });

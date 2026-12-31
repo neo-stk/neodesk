@@ -74,7 +74,7 @@ export function collectIcons(valid: Set<string>, candidates = collectCandidateIc
 	icons.sort((a, b) => a.localeCompare(b));
 	if (skipped.length) {
 		// An icon place holds a name the font doesn't know: a typo, or a word the scan shouldn't read.
-		// icons.test.ts fails until it is fixed.
+		// icon-font.test.ts fails until it is fixed.
 		console.warn(`Not Material Symbols names, left out:\n  ${skipped.join('\n  ')}`);
 	}
 	return icons;

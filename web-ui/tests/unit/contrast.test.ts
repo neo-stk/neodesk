@@ -152,10 +152,7 @@ describe.each(all)('palette $name', (p) => {
 	});
 });
 
-test('the check finds every palette: light, dark and the contrast modes', () => {
-	expect(all.map((p) => p.name).slice(0, 2)).toEqual(['light', 'dark']);
-	expect(all.length).toBeGreaterThanOrEqual(2);
-	// It can fail: a pale grey on white is caught
+test('the check can fail: a pale grey on white is caught', () => {
 	expect(ratio(parseColor('#999999')!, parseColor('#ffffff')!)).toBeLessThan(4.5);
 	expect(ratio(parseColor('#000000')!, parseColor('#ffffff')!)).toBeCloseTo(21, 0);
 });

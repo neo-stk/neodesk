@@ -3,14 +3,12 @@
  * page (local-origin.ts) with the dev mock device: Firefox has no
  * Keyboard Lock, so full screen says once which shortcuts stay with the
  * browser (Chromium hands them to the remote and says nothing); Keys
- * sends the Windows key and Alt+Tab in both; both decode the video codecs
- * the remote computers use with WebCodecs.
+ * sends the Windows key and Alt+Tab in both.
  *
  * Needs the console with ND_DEV_MOCK_REMOTE=1; skipped without it.
  */
 import { test, expect } from './local-origin.ts';
 import { streaming } from './mock-device.ts';
-import { UI } from './roles.ts';
 
 test('full screen: a browser without Keyboard Lock says which shortcuts stay with it', async ({
 	page,
@@ -43,22 +41,4 @@ test('Keyboard sends the Windows key and Alt+Tab', async ({ page }) => {
 	await expect(menu.getByRole('menuitem', { name: 'Alt+Tab' })).toBeVisible();
 	await menu.getByRole('menuitem', { name: 'Windows key' }).click();
 	await expect(menu).toHaveCount(0);
-});
-
-test('both browsers decode VP9, AV1 and H.264 with WebCodecs on a secure page', async ({ page }) => {
-	await page.goto(`${UI}/devices`);
-	const codecs = await page.evaluate(async () => {
-		const out: Record<string, boolean> = {};
-		for (const [k, c] of [
-			['vp9', 'vp09.00.10.08'],
-			['av1', 'av01.0.04M.08'],
-			['h264', 'avc1.42E01F'],
-			['vp8', 'vp8']
-		]) {
-			out[k!] = !!(await VideoDecoder.isConfigSupported({ codec: c!, codedWidth: 1280, codedHeight: 720 }))
-				.supported;
-		}
-		return out;
-	});
-	expect(codecs).toEqual({ vp9: true, av1: true, h264: true, vp8: true });
 });

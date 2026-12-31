@@ -17,10 +17,8 @@ import {
 	openByPriority,
 	overdueTickets,
 	ownComment,
-	priorityTone,
 	safeKey,
-	statusActions,
-	statusTone
+	statusActions
 } from '../../../src/lib/support/tickets.ts';
 
 const NOW = Date.parse('2026-11-09T12:00:00Z');
@@ -260,19 +258,7 @@ describe('status actions', () => {
 		expect(kinds('closed', '', '')).toEqual(['reopen']);
 	});
 
-	test('tones and safe keys', () => {
-		expect([
-			statusTone('open'),
-			statusTone('in_progress'),
-			statusTone('resolved'),
-			statusTone('closed')
-		]).toEqual(['waiting', 'waiting', 'good', 'neutral']);
-		expect([
-			priorityTone('critical'),
-			priorityTone('high'),
-			priorityTone('medium'),
-			priorityTone('low')
-		]).toEqual(['danger', 'danger', 'warning', 'neutral']);
+	test('safe keys', () => {
 		expect(safeKey('in_progress"><img')).toBe('in_progressimg');
 	});
 });

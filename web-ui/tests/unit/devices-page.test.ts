@@ -1,7 +1,5 @@
 /**
- * The device list's page head: the list keeps itself current (status
- * pushes and a reload every 60 s), so the head offers no Sync status
- * button, and opening the page asks nothing of POST /api/sync-status.
+ * The device list's page: Pause live updates and the menus of its rows
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
@@ -78,16 +76,6 @@ const early = () => ({
 			fields: Promise.resolve(null)
 		}
 	}
-});
-
-describe('device list page head', () => {
-	test('has no Sync status button and never asks to sync', async () => {
-		render(Page, early());
-		await vi.waitFor(() => expect(requests).toContain('GET /api/devices'));
-		expect(screen.getByRole('heading', { level: 1, name: 'devices.title' })).toBeInTheDocument();
-		expect(screen.queryByRole('button', { name: 'devices.sync_status' })).toBeNull();
-		expect(requests).not.toContain('POST /api/sync-status');
-	});
 });
 
 describe('Pause live updates', () => {

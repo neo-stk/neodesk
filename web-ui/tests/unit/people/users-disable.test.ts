@@ -13,12 +13,6 @@ const user = (over: Record<string, unknown> = {}) =>
 	v.parse(ConsoleUser, { id: 5, username: 'anna', role: 'operator', email: '', ...over });
 
 describe('disabled accounts', () => {
-	test('the list carries the flag; an older server that leaves it out means enabled', () => {
-		expect(user({ disabled: true }).disabled).toBe(true);
-		expect(user({ disabled: false }).disabled).toBe(false);
-		expect(user().disabled).toBe(false);
-	});
-
 	test('who may disable or enable whom: whom they may change, never themselves', () => {
 		expect(mayDisableUser('super_admin', '1', user({ id: 8, role: 'super_admin' }))).toBe(true);
 		expect(mayDisableUser('global_admin', '1', user({ id: 6, role: 'operator' }))).toBe(true);

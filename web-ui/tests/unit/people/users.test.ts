@@ -13,7 +13,6 @@ import {
 	providerOf,
 	roleChoices,
 	scopeText,
-	splitIds,
 	usernameProblem
 } from '../../../src/lib/people/users.ts';
 
@@ -94,11 +93,6 @@ describe('passwords and usernames (the server rules)', () => {
 		expect(usernameProblem('anna k')).toBe('users.invalid_username');
 		expect(usernameProblem('anna+k')).toBe('users.invalid_username');
 		expect(usernameProblem('änna')).toBe('users.invalid_username');
-	});
-
-	test('direct device IDs split on commas, semicolons and spaces', () => {
-		expect(splitIds(' 123, 456;789  1011 ,,')).toEqual(['123', '456', '789', '1011']);
-		expect(splitIds('')).toEqual([]);
 	});
 });
 

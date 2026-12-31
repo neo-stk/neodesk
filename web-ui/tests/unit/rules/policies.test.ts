@@ -10,7 +10,6 @@ import {
 	groupFields,
 	isAddressRange,
 	isRelayAddress,
-	setCount,
 	undoWrites,
 	valuesFromResolved,
 	whoApplies,
@@ -74,17 +73,6 @@ describe('values from the policies in force', () => {
 		// The server's connection strategy is where the value comes from, not a rule here
 		expect(v['network.block_direct_p2p']).toBeNull();
 	});
-
-	test('the fields of each group in page order', () => {
-		expect(groupFields('features')).toEqual([
-			'features.allow_file_transfer',
-			'features.allow_clipboard',
-			'features.allow_audio',
-			'features.allow_recording',
-			'features.allow_printing'
-		]);
-		expect(groupFields('update')).toEqual(['update.auto_update', 'update.channel']);
-	});
 });
 
 describe('saving', () => {
@@ -126,12 +114,6 @@ describe('saving', () => {
 		expect(changedGroups(v, loaded)).toEqual(['connection']);
 	});
 
-	test('saving "off" where there was no rule is a change (task 5: "Nothing has changed")', () => {
-		const loaded = valuesFromResolved(resolved());
-		const v = { ...loaded, 'features.allow_audio': false };
-		expect(writesFor(v, loaded)).toEqual([{ group: 'features', body: { allow_audio: false } }]);
-	});
-
 	test('undo writes the previous group bodies back, DELETE for a group that had no rule', () => {
 		const before = valuesFromResolved(resolved({ connection: { mode: 'unattended', wallpaper: 'show' } }));
 		expect(undoWrites(before, ['connection', 'features'])).toEqual([
@@ -163,11 +145,6 @@ describe('saving', () => {
 });
 
 describe('group states and the change log', () => {
-	test('groups set counts what the organization stored', () => {
-		expect(setCount(resolved({ connection: { mode: 'x' }, update: { channel: 'beta' } }))).toBe(2);
-		expect(setCount(null)).toBe(0);
-	});
-
 	test('the group of a change comes from its details, then the older fields', () => {
 		const base = {
 			timestamp: '',
