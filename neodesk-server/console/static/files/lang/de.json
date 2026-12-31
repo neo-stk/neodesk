@@ -5040,6 +5040,11 @@
       "what": "{name} braucht eine aktuelle NeoDesk-App.",
       "why": "Dieser Server lässt nur Sitzungen zu, die auch vor Quantencomputern geschützt sind. Ältere NeoDesk-Apps und RustDesk können das nicht.",
       "todo": "Installiere die aktuelle NeoDesk-App auf {name} und verbinde dich dann neu."
+    },
+    "recording_rule_unread": {
+      "what": "Die Sitzung zu {name} wurde nicht gestartet.",
+      "why": "Der Server konnte nicht feststellen, ob die Sitzung aufgezeichnet werden muss.",
+      "todo": "Versuch es gleich noch einmal. Wenn es wieder passiert, bitte einen Administrator, in das Protokoll des Servers zu sehen."
     }
   },
   "file_transfer": {
@@ -8069,7 +8074,8 @@
     "watermark_inherit": "Wasserzeichen aus der weiteren Regel",
     "watermark_off": "Wasserzeichen aus",
     "watermark_on": "Wasserzeichen an",
-    "rules_docs": "So funktionieren die Aufzeichnungsregeln"
+    "rules_docs": "So funktionieren die Aufzeichnungsregeln",
+    "err_rule_unread": "Der Server kann gerade nicht feststellen, ob die Sitzung aufgezeichnet werden muss. Versuch es gleich noch einmal."
   },
   "service_key": {
     "title": "Hintergrunddienst",

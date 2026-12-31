@@ -70,10 +70,13 @@ func (h *handlers) guestRuleRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	t := h.targetOf(ctx, strings.TrimSpace(id), h.d.Backend.GetDeviceByID(ctx, strings.TrimSpace(id), false))
+	t, ok := h.guestTarget(w, r, strings.TrimSpace(id))
+	if !ok {
+		return
+	}
 	res, forbids, err := h.guestRule(ctx, t, grant)
 	if err != nil {
-		h.refuse(w, r, err)
+		h.unread(w, r, t.id, err)
 		return
 	}
 	answer := answerOf(t.id, res, forbids)
@@ -104,10 +107,13 @@ func (h *handlers) guestStart(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	id := strings.TrimSpace(body.DeviceID)
-	t := h.targetOf(ctx, id, h.d.Backend.GetDeviceByID(ctx, id, false))
+	t, ok := h.guestTarget(w, r, id)
+	if !ok {
+		return
+	}
 	res, _, err := h.guestRule(ctx, t, grant)
 	if err != nil {
-		h.refuse(w, r, err)
+		h.unread(w, r, t.id, err)
 		return
 	}
 	if res.Mode != recordings.ModeAlways {

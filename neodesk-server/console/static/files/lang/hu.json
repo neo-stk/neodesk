@@ -5046,6 +5046,11 @@
       "what": "{name}: aktuális NeoDesk-alkalmazás szükséges.",
       "why": "Ez a kiszolgáló csak olyan munkameneteket enged, amelyek a kvantumszámítógépektől is védettek. A régebbi NeoDesk-alkalmazások és a RustDesk erre nem képesek.",
       "todo": "Telepítsd az aktuális NeoDesk-alkalmazást a(z) {name} gépre, majd csatlakozz újra."
+    },
+    "recording_rule_unread": {
+      "what": "A munkamenet nem indult el ezzel: {name}.",
+      "why": "A szerver nem tudta megállapítani, hogy a munkamenetet rögzíteni kell-e.",
+      "todo": "Próbáld újra egy kis idő múlva. Ha újra előfordul, kérj meg egy rendszergazdát, hogy nézze meg a szerver naplóját."
     }
   },
   "file_transfer": {
@@ -8075,7 +8080,8 @@
     "watermark_inherit": "Vízjel a tágabb szabályból",
     "watermark_off": "Vízjel ki",
     "watermark_on": "Vízjel be",
-    "rules_docs": "Így működnek a rögzítési szabályok"
+    "rules_docs": "Így működnek a rögzítési szabályok",
+    "err_rule_unread": "A szerver most nem tudja megállapítani, hogy a munkamenetet rögzíteni kell-e. Próbáld újra egy kis idő múlva."
   },
   "service_key": {
     "title": "Háttérszolgáltatás",

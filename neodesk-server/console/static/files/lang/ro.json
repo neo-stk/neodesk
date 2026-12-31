@@ -5070,6 +5070,11 @@
       "what": "{name} are nevoie de o aplicație NeoDesk actuală.",
       "why": "Acest server permite doar sesiuni protejate și de calculatoarele cuantice. Aplicațiile NeoDesk mai vechi și RustDesk nu pot face asta.",
       "todo": "Instalează aplicația NeoDesk actuală pe {name}, apoi reconectează-te."
+    },
+    "recording_rule_unread": {
+      "what": "Sesiunea cu {name} nu a pornit.",
+      "why": "Serverul nu a putut stabili dacă sesiunea trebuie înregistrată.",
+      "todo": "Încearcă din nou peste câteva momente. Dacă se repetă, roagă un administrator să verifice jurnalul serverului."
     }
   },
   "file_transfer": {
@@ -8114,7 +8119,8 @@
     "watermark_inherit": "Filigran din regula mai largă",
     "watermark_off": "Filigran dezactivat",
     "watermark_on": "Filigran activat",
-    "rules_docs": "Cum funcționează regulile de înregistrare"
+    "rules_docs": "Cum funcționează regulile de înregistrare",
+    "err_rule_unread": "Serverul nu poate stabili acum dacă sesiunea trebuie înregistrată. Încearcă din nou peste câteva momente."
   },
   "service_key": {
     "title": "Serviciu în fundal",

@@ -6,7 +6,8 @@
  * requireRecording(session) asks the rule. When the session must be
  * recorded it starts the recording on the server before the session opens,
  * and refuses the session (RecordingUnavailable, with the server's reason)
- * when that fails. sessionTap(session) then hands a terminal session the
+ * when that fails. While the server can't read the rule, it asks again for
+ * about 10 seconds, and then refuses the session too. sessionTap(session) then hands a terminal session the
  * recorder of that recording (asciicast); screen sessions record their
  * canvas in the viewer (screen.ts) and take the prepared upload with
  * takePrepared. prepare answers the rule, so the viewer knows whether to
@@ -21,6 +22,11 @@ import { TerminalRecorder } from './terminal.ts';
 import { RecordingUpload } from './upload.ts';
 
 const RULE_TTL_MS = 30_000;
+/** How long a session waits for a server that can't read the rule */
+const RULE_WAIT_MS = 10_000;
+const RULE_PAUSE_MS = 1_500;
+/** The refusal of a server that can't read the rule now */
+const RULE_UNREAD = 'recording_rule_unread';
 
 const rules = new Map<string, { at: number; rule: Rule }>();
 const prepared = new Map<string, RecordingUpload>();
@@ -31,10 +37,10 @@ function key(s: TapSession): string {
 }
 
 /** The rule of a device, kept half a minute */
-export async function ruleOf(deviceId: string): Promise<Rule> {
+export async function ruleOf(deviceId: string, signal?: AbortSignal): Promise<Rule> {
 	const hit = rules.get(deviceId);
 	if (hit && Date.now() - hit.at < RULE_TTL_MS) return hit.rule;
-	const rule = await getRule(deviceId);
+	const rule = await getRule(deviceId, signal);
 	rules.set(deviceId, { at: Date.now(), rule });
 	return rule;
 }
@@ -54,6 +60,17 @@ export function unavailable(err: unknown): RecordingUnavailable {
 	);
 }
 
+/** The session doesn't start: whether it must be recorded is not known */
+function ruleUnread(): RecordingUnavailable {
+	return new RecordingUnavailable(
+		RULE_UNREAD,
+		tf(
+			'recordings.err_rule_unread',
+			"The server can't tell right now whether the session must be recorded. Try again in a moment."
+		)
+	);
+}
+
 /** Tell handler when the recording of the session fails while it runs */
 export function onRecordingFailed(session: TapSession, handler: (err: Error) => void): void {
 	failHandlers.set(key(session), handler);
@@ -65,6 +82,38 @@ function failed(session: TapSession) {
 		failHandlers.delete(key(session));
 		handler?.(err);
 	};
+}
+
+/** The server, or the way to it, failed for the moment: the rule stays unknown */
+function noRuleYet(err: unknown): boolean {
+	return err instanceof ApiError && [0, 502, 503, 504].includes(err.status);
+}
+
+/**
+ * Asks until the server can answer, for at most RULE_WAIT_MS after since;
+ * then the last failure. unread says which failures are worth another try.
+ */
+async function whenReadable<T>(
+	ask: (signal?: AbortSignal) => Promise<T>,
+	unread: (err: unknown) => boolean,
+	since: number,
+	wanted: () => boolean
+): Promise<T> {
+	let last: unknown;
+	for (let signal: AbortSignal | undefined; ;) {
+		try {
+			return await ask(signal);
+		} catch (err) {
+			// A try that ran into the end of the wait: the failure before it says why
+			if (signal?.aborted) throw last;
+			if (!unread(err)) throw err;
+			last = err;
+		}
+		if (!wanted() || Date.now() - since + RULE_PAUSE_MS >= RULE_WAIT_MS) throw last;
+		await new Promise((done) => setTimeout(done, RULE_PAUSE_MS));
+		if (!wanted()) throw last;
+		signal = AbortSignal.timeout(Math.max(RULE_WAIT_MS - (Date.now() - since), 1));
+	}
 }
 
 function kindOf(session: TapSession): 'screen' | 'rdp' | 'vnc' | 'mesh' | 'terminal' {
@@ -80,24 +129,33 @@ export interface PrepareOptions {
 	guest?: boolean;
 	/** Asked before a recorded session starts; false keeps the session from opening */
 	confirm?: () => Promise<boolean>;
+	/** False once the session was cancelled or closed: the wait for the rule ends */
+	wanted?: () => boolean;
 }
 
 /**
- * The rule the session starts under, null when the server has none for it
- * (a server from before recordings)
+ * The rule the session starts under, null for a device the server doesn't have
  */
 export async function prepare(session: TapSession, opts: PrepareOptions = {}): Promise<Rule | null> {
+	const since = Date.now();
+	const wanted = opts.wanted ?? (() => true);
 	let rule: Rule;
 	try {
-		rule = opts.guest ? await getGuestRule(session.deviceId) : await ruleOf(session.deviceId);
+		rule = await whenReadable(
+			(signal) => (opts.guest ? getGuestRule(session.deviceId, signal) : ruleOf(session.deviceId, signal)),
+			noRuleYet,
+			since,
+			wanted
+		);
 	} catch (err) {
-		// A server from before recordings, or one that doesn't know the device,
-		// answers 404: nothing requires a recording, and the session starts.
-		// Every other refusal leaves the rule unknown, and the session doesn't
-		if (err instanceof ApiError && err.status === 404) return null;
+		// A device the server doesn't have needs no recording: no session gets
+		// through to it, and the connection says that the ID doesn't exist.
+		// Every other refusal leaves the rule unknown, and the session doesn't start
+		if (err instanceof ApiError && err.code === 'recording_device_not_found') return null;
+		if (noRuleYet(err)) throw ruleUnread();
 		throw unavailable(err);
 	}
-	if (!rule.must_record) return rule;
+	if (!rule.must_record || !wanted()) return rule;
 	if (opts.confirm && !(await opts.confirm()))
 		throw new RecordingUnavailable(
 			'recording_declined',
@@ -105,9 +163,16 @@ export async function prepare(session: TapSession, opts: PrepareOptions = {}): P
 		);
 	try {
 		const kind = kindOf(session);
-		const upload = await RecordingUpload.start(
-			{ device_id: session.deviceId, kind, format: kind === 'terminal' ? 'cast' : 'webm' },
-			{ onFail: failed(session), guest: opts.guest }
+		// The server reads the rule again here; without it, it starts no recording
+		const upload = await whenReadable(
+			() =>
+				RecordingUpload.start(
+					{ device_id: session.deviceId, kind, format: kind === 'terminal' ? 'cast' : 'webm' },
+					{ onFail: failed(session), guest: opts.guest }
+				),
+			(err) => err instanceof ApiError && err.code === RULE_UNREAD,
+			Date.now(),
+			wanted
 		);
 		const old = prepared.get(key(session));
 		old?.abandon('replaced');

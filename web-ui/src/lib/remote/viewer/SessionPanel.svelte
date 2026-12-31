@@ -284,7 +284,10 @@
 									variant={s.billing || s.actions.includes('unblock') ? 'secondary' : 'primary'}
 									icon="refresh"
 									bind:element={reconnectBtn}
-									onclick={() => viewer.reconnect(s)}>{tf('remote.reconnect', 'Reconnect')}</Button
+									onclick={() => viewer.reconnect(s)}
+									>{s.outcomeKind === 'recording_rule_unread'
+										? tf('errors.try_again', 'Try again')
+										: tf('remote.reconnect', 'Reconnect')}</Button
 								>
 							{/if}
 							{#if s.helpUrl}

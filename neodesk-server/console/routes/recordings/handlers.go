@@ -68,7 +68,7 @@ func (h *handlers) rule(w http.ResponseWriter, r *http.Request) {
 	}
 	res, forbids, err := h.ruleFor(r.Context(), t)
 	if err != nil {
-		h.refuse(w, r, err)
+		h.unread(w, r, t.id, err)
 		return
 	}
 	kit.OK(w, r, answerOf(t.id, res, forbids))
@@ -101,6 +101,7 @@ type startBody struct {
 //	recording off for the device      409 recording_off
 //	storage full                      507 recording_storage_full
 //	storage can't be written          503 recording_storage_unreachable
+//	the rule can't be read now        503 recording_rule_unread
 func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 	var body startBody
 	if err := kit.Bind(r, &body); err != nil {
@@ -126,7 +127,7 @@ func (h *handlers) begin(w http.ResponseWriter, r *http.Request, body startBody,
 	ctx := r.Context()
 	res, _, err := h.ruleFor(ctx, t)
 	if err != nil {
-		h.refuse(w, r, err)
+		h.unread(w, r, t.id, err)
 		return
 	}
 	if res.Mode == recordings.ModeOff {

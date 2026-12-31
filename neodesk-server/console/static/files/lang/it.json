@@ -5040,6 +5040,11 @@
       "what": "{name} ha bisogno di un'app NeoDesk attuale.",
       "why": "Questo server consente solo sessioni protette anche dai computer quantistici. Le app NeoDesk più vecchie e RustDesk non possono farlo.",
       "todo": "Installa l'app NeoDesk attuale su {name}, poi riconnettiti."
+    },
+    "recording_rule_unread": {
+      "what": "La sessione con {name} non è partita.",
+      "why": "Il server non è riuscito a stabilire se la sessione deve essere registrata.",
+      "todo": "Riprova tra un momento. Se succede ancora, chiedi a un amministratore di guardare il log del server."
     }
   },
   "file_transfer": {
@@ -8069,7 +8074,8 @@
     "watermark_inherit": "Filigrana dalla regola più ampia",
     "watermark_off": "Filigrana disattivata",
     "watermark_on": "Filigrana attiva",
-    "rules_docs": "Come funzionano le regole di registrazione"
+    "rules_docs": "Come funzionano le regole di registrazione",
+    "err_rule_unread": "Al momento il server non riesce a stabilire se la sessione deve essere registrata. Riprova tra un momento."
   },
   "service_key": {
     "title": "Servizio in background",

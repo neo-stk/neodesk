@@ -5040,6 +5040,11 @@
       "what": "{name}에 최신 NeoDesk 앱이 필요합니다.",
       "why": "이 서버는 양자 컴퓨터로부터도 보호되는 세션만 허용합니다. 이전 NeoDesk 앱과 RustDesk는 이를 지원하지 않습니다.",
       "todo": "{name}에 최신 NeoDesk 앱을 설치한 다음 다시 연결하세요."
+    },
+    "recording_rule_unread": {
+      "what": "{name} 세션이 시작되지 않았습니다.",
+      "why": "서버가 세션을 녹화해야 하는지 확인할 수 없었습니다.",
+      "todo": "잠시 후 다시 시도하세요. 계속 발생하면 관리자에게 서버 로그를 확인해 달라고 하세요."
     }
   },
   "file_transfer": {
@@ -8069,7 +8074,8 @@
     "watermark_inherit": "상위 규칙의 워터마크",
     "watermark_off": "워터마크 꺼짐",
     "watermark_on": "워터마크 켜짐",
-    "rules_docs": "녹화 규칙의 작동 방식"
+    "rules_docs": "녹화 규칙의 작동 방식",
+    "err_rule_unread": "서버가 지금 세션을 녹화해야 하는지 확인할 수 없습니다. 잠시 후 다시 시도하세요."
   },
   "service_key": {
     "title": "백그라운드 서비스",

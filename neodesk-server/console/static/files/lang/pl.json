@@ -5088,6 +5088,11 @@
       "what": "{name} potrzebuje aktualnej aplikacji NeoDesk.",
       "why": "Ten serwer zezwala tylko na sesje chronione także przed komputerami kwantowymi. Starsze aplikacje NeoDesk i RustDesk tego nie potrafią.",
       "todo": "Zainstaluj aktualną aplikację NeoDesk na {name}, a potem połącz się ponownie."
+    },
+    "recording_rule_unread": {
+      "what": "Sesja z {name} nie rozpoczęła się.",
+      "why": "Serwer nie mógł ustalić, czy sesja musi być nagrywana.",
+      "todo": "Spróbuj ponownie za chwilę. Jeśli to się powtarza, poproś administratora o sprawdzenie dziennika serwera."
     }
   },
   "file_transfer": {
@@ -8147,7 +8152,8 @@
     "watermark_inherit": "Znak wodny z szerszej reguły",
     "watermark_off": "Znak wodny wyłączony",
     "watermark_on": "Znak wodny włączony",
-    "rules_docs": "Jak działają reguły nagrywania"
+    "rules_docs": "Jak działają reguły nagrywania",
+    "err_rule_unread": "Serwer nie może teraz ustalić, czy sesja musi być nagrywana. Spróbuj ponownie za chwilę."
   },
   "service_key": {
     "title": "Usługa w tle",

@@ -5040,6 +5040,11 @@
       "what": "{name} precisa de uma app NeoDesk atual.",
       "why": "Este servidor só permite sessões protegidas também contra computadores quânticos. As apps NeoDesk mais antigas e o RustDesk não conseguem fazê-lo.",
       "todo": "Instala a app NeoDesk atual em {name} e volta a ligar."
+    },
+    "recording_rule_unread": {
+      "what": "A sessão com {name} não começou.",
+      "why": "O servidor não conseguiu determinar se a sessão precisa ser gravada.",
+      "todo": "Tente de novo daqui a pouco. Se continuar acontecendo, peça a um administrador para ver o log do servidor."
     }
   },
   "file_transfer": {
@@ -8069,7 +8074,8 @@
     "watermark_inherit": "Marca d'água da regra mais ampla",
     "watermark_off": "Marca d'água desativada",
     "watermark_on": "Marca d'água ativada",
-    "rules_docs": "Como funcionam as regras de gravação"
+    "rules_docs": "Como funcionam as regras de gravação",
+    "err_rule_unread": "O servidor não consegue determinar agora se a sessão precisa ser gravada. Tente de novo daqui a pouco."
   },
   "service_key": {
     "title": "Serviço em segundo plano",

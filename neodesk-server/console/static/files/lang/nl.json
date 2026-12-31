@@ -5040,6 +5040,11 @@
       "what": "{name} heeft een actuele NeoDesk-app nodig.",
       "why": "Deze server staat alleen sessies toe die ook tegen kwantumcomputers beschermd zijn. Oudere NeoDesk-apps en RustDesk kunnen dat niet.",
       "todo": "Installeer de actuele NeoDesk-app op {name} en maak dan opnieuw verbinding."
+    },
+    "recording_rule_unread": {
+      "what": "De sessie met {name} is niet gestart.",
+      "why": "De server kon niet vaststellen of de sessie moet worden opgenomen.",
+      "todo": "Probeer het zo meteen opnieuw. Als het blijft gebeuren, vraag een beheerder dan om in het logboek van de server te kijken."
     }
   },
   "file_transfer": {
@@ -8069,7 +8074,8 @@
     "watermark_inherit": "Watermerk uit de bredere regel",
     "watermark_off": "Watermerk uit",
     "watermark_on": "Watermerk aan",
-    "rules_docs": "Zo werken opnameregels"
+    "rules_docs": "Zo werken opnameregels",
+    "err_rule_unread": "De server kan nu niet vaststellen of de sessie moet worden opgenomen. Probeer het zo meteen opnieuw."
   },
   "service_key": {
     "title": "Achtergronddienst",

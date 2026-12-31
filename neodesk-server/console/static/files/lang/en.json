@@ -5040,6 +5040,11 @@
             "what": "{name} needs a current version of NeoDesk.",
             "why": "This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that.",
             "todo": "Install the current version of NeoDesk on {name}, then reconnect."
+        },
+        "recording_rule_unread": {
+            "what": "The session to {name} did not start.",
+            "why": "The server could not tell whether the session must be recorded.",
+            "todo": "Try again in a moment. If it keeps happening, ask an administrator to look at the server's log."
         }
     },
     "file_transfer": {
@@ -8069,7 +8074,8 @@
         "watermark_inherit": "Watermark from the wider rule",
         "watermark_off": "Watermark off",
         "watermark_on": "Watermark on",
-        "rules_docs": "How recording rules work"
+        "rules_docs": "How recording rules work",
+        "err_rule_unread": "The server can't tell right now whether the session must be recorded. Try again in a moment."
     },
     "service_key": {
         "title": "Background service",
