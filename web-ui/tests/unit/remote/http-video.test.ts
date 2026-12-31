@@ -51,8 +51,6 @@ describe('what the viewer tells the device', () => {
 		const decoding = proto.buildSupportedDecoding({
 			abilities,
 			prefer: 'VP9',
-			hasWebCodecs: false,
-			hasJMuxer: true
 		});
 		expect(decoding.abilityVp9).toBe(0);
 		expect(decoding.abilityH264).toBe(1);
@@ -68,8 +66,6 @@ describe('what the viewer tells the device', () => {
 		const decoding = proto.buildSupportedDecoding({
 			abilities,
 			prefer: 'VP9',
-			hasWebCodecs: true,
-			hasJMuxer: true
 		});
 		expect(decoding.prefer).toBe(proto.preferCodecValue('VP9'));
 	});

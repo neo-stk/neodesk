@@ -4,7 +4,6 @@
  */
 import type { MessageInit } from './generated/protos.ts';
 import { RDKeyboardEncoder, type RDKeyboardMode } from './keyboard-encoder.ts';
-import { RDKeyboardScancode } from './keyboard-scancode.ts';
 import { pageControlFocused } from './page-focus.ts';
 import { WheelAccumulator } from './wheel.ts';
 
@@ -55,8 +54,6 @@ export class RDInput {
 	/** Callback to send protocol messages */
 	sendMessage: (msg: MessageInit) => void;
 	enabled: boolean;
-	/** Pointer lock active */
-	pointerLocked: boolean;
 	/** Currently pressed keys (code → metadata) */
 	pressedKeys: Map<string, { key: string }>;
 	/** Mouse buttons held on the device (RustDesk button → last position) */
@@ -76,14 +73,10 @@ export class RDInput {
 	_onWheel: (e: WheelEvent) => void;
 	_onKeyDown: (e: KeyboardEvent) => void;
 	_onKeyUp: (e: KeyboardEvent) => void;
-	_onCompositionStart: () => void;
 	_onCompositionEnd: (e: CompositionEvent) => void;
 	_onContextMenu: (e: Event) => void;
-	_onPointerLockChange: () => void;
 	_onWindowBlur: () => void;
 	_onVisibilityChange: () => void;
-	/** IME / dead-key composition in progress */
-	_composing: boolean;
 	/** Physical codes suppressed while awaiting compositionend */
 	_deadCodes: Set<string>;
 	/** While set, mouse moves, presses and the wheel go nowhere: a local file drag is under way */
@@ -110,7 +103,6 @@ export class RDInput {
 		this.sendMessage = sendMessage;
 
 		this.enabled = false;
-		this.pointerLocked = false;
 		this.pressedKeys = new Map();
 		this._buttonsDown = new Map();
 
@@ -126,14 +118,11 @@ export class RDInput {
 		this._onWheel = this._handleWheel.bind(this);
 		this._onKeyDown = this._handleKeyDown.bind(this);
 		this._onKeyUp = this._handleKeyUp.bind(this);
-		this._onCompositionStart = this._handleCompositionStart.bind(this);
 		this._onCompositionEnd = this._handleCompositionEnd.bind(this);
 		this._onContextMenu = (e) => e.preventDefault();
-		this._onPointerLockChange = this._handlePointerLockChange.bind(this);
 		this._onWindowBlur = this._handleWindowBlur.bind(this);
 		this._onVisibilityChange = this._handleVisibilityChange.bind(this);
 
-		this._composing = false;
 		this._deadCodes = new Set();
 
 		this._mouseSuppressed = false;
@@ -177,10 +166,8 @@ export class RDInput {
 		if (this.keyboard) {
 			doc.addEventListener('keydown', this._onKeyDown);
 			doc.addEventListener('keyup', this._onKeyUp);
-			doc.addEventListener('compositionstart', this._onCompositionStart);
 			doc.addEventListener('compositionend', this._onCompositionEnd);
 		}
-		doc.addEventListener('pointerlockchange', this._onPointerLockChange);
 		win.addEventListener('blur', this._onWindowBlur);
 		doc.addEventListener('visibilitychange', this._onVisibilityChange);
 
@@ -207,30 +194,13 @@ export class RDInput {
 
 		doc.removeEventListener('keydown', this._onKeyDown);
 		doc.removeEventListener('keyup', this._onKeyUp);
-		doc.removeEventListener('compositionstart', this._onCompositionStart);
 		doc.removeEventListener('compositionend', this._onCompositionEnd);
-		doc.removeEventListener('pointerlockchange', this._onPointerLockChange);
 		win.removeEventListener('blur', this._onWindowBlur);
 		doc.removeEventListener('visibilitychange', this._onVisibilityChange);
 
-		if (this.pointerLocked) {
-			doc.exitPointerLock();
-		}
-
 		this.pressedKeys.clear();
 		this._deadCodes.clear();
-		this._composing = false;
 		this.enabled = false;
-	}
-
-	requestPointerLock(): void {
-		this.canvas.requestPointerLock();
-	}
-
-	exitPointerLock(): void {
-		if (this.pointerLocked) {
-			this.doc.exitPointerLock();
-		}
 	}
 
 	static MOUSE_TYPE_DOWN = 1;
@@ -240,14 +210,6 @@ export class RDInput {
 	static MOUSE_BUTTON_LEFT = 1;
 	static MOUSE_BUTTON_RIGHT = 2;
 	static MOUSE_BUTTON_MIDDLE = 4;
-
-	_encoder(): typeof RDKeyboardEncoder {
-		return RDKeyboardEncoder;
-	}
-
-	_getScancodeLib(): typeof RDKeyboardScancode {
-		return RDKeyboardScancode;
-	}
 
 	_handleMouseMove(e: MouseEvent): void {
 		if (!this.enabled || this._mouseSuppressed) return;
@@ -426,7 +388,6 @@ export class RDInput {
 		const keyCode = e.code;
 		if (isDead) {
 			this._deadCodes.add(keyCode);
-			this._composing = true;
 			// Keep Shift / modifiers tracked; do not emit Digit Map for Dead.
 			if (e.shiftKey) this._ensureShiftTracked(e);
 			this.pressedKeys.set(keyCode, { key: e.key });
@@ -437,9 +398,9 @@ export class RDInput {
 		this.pressedKeys.set(keyCode, { key: e.key });
 
 		if (isRepeat) {
-			this._sendKey(e, false, true);
+			this._sendKeyForCode(e.code, e.key, false, true, e);
 		} else {
-			this._sendKey(e, true, false);
+			this._sendKeyForCode(e.code, e.key, true, false, e);
 		}
 	}
 
@@ -460,23 +421,16 @@ export class RDInput {
 			this._deadCodes.delete(e.code);
 			return;
 		}
-		this._sendKey(e, false, false);
-	}
-
-	_handleCompositionStart(): void {
-		if (!this.enabled || this._isInputFocused()) return;
-		this._composing = true;
+		this._sendKeyForCode(e.code, e.key, false, false, e);
 	}
 
 	_handleCompositionEnd(e: CompositionEvent | null): void {
 		if (!this.enabled || this._isInputFocused()) return;
-		this._composing = false;
 		this._deadCodes.clear();
 		const data = e && typeof e.data === 'string' ? e.data : '';
 		if (!data) return;
-		const enc = this._encoder();
 		for (const ch of data) {
-			const keyEvent = enc.encodeCharPress(ch);
+			const keyEvent = RDKeyboardEncoder.encodeCharPress(ch);
 			if (keyEvent) this.sendMessage({ keyEvent });
 		}
 	}
@@ -491,8 +445,7 @@ export class RDInput {
 		if (this.pressedKeys.has('ShiftLeft') || this.pressedKeys.has('ShiftRight')) {
 			return;
 		}
-		const enc = this._encoder();
-		const evt = enc.buildShiftReassertDown(this._getScancodeLib(), this.peerPlatform);
+		const evt = RDKeyboardEncoder.buildShiftReassertDown(this.peerPlatform);
 		if (evt) {
 			this.sendMessage({ keyEvent: evt });
 		}
@@ -526,30 +479,18 @@ export class RDInput {
 	}
 
 	_releaseAllModifiers(): void {
-		const enc = this._encoder();
-		const events = enc.buildModifierReleaseEvents(
-			this._getScancodeLib(),
-			this.keyboardMode,
-			this.peerPlatform
-		);
+		const events = RDKeyboardEncoder.buildModifierReleaseEvents(this.keyboardMode, this.peerPlatform);
 		for (const keyEvent of events) {
 			this.sendMessage({ keyEvent });
 		}
 	}
 
-	_sendKey(e: KeyboardEvent, down: boolean, press: boolean): void {
-		this._sendKeyForCode(e.code, e.key, down, press, e);
-	}
-
 	_sendKeyForCode(code: string, key: string, down: boolean, press: boolean, e: KeyboardEvent | null): void {
-		const enc = this._encoder();
-		const scLib = this._getScancodeLib();
-
 		if (down && e && code !== 'ShiftLeft' && code !== 'ShiftRight') {
 			this._ensureShiftTracked(e);
 		}
 
-		const keyEvent = enc.encodeKeyEvent({
+		const keyEvent = RDKeyboardEncoder.encodeKeyEvent({
 			code,
 			key,
 			down,
@@ -557,8 +498,7 @@ export class RDInput {
 			e,
 			keyboardMode: this.keyboardMode,
 			peerPlatform: this.peerPlatform,
-			pressedCodes: this.pressedKeys.keys(),
-			scancodeLib: scLib
+			pressedCodes: this.pressedKeys.keys()
 		});
 
 		if (keyEvent) {
@@ -578,10 +518,6 @@ export class RDInput {
 
 		if (rawDx === 0 && rawDy === 0) return null;
 		return this._wheel.push(rawDx, rawDy, e.deltaMode, e.timeStamp || performance.now());
-	}
-
-	_handlePointerLockChange(): void {
-		this.pointerLocked = this.doc.pointerLockElement === this.canvas;
 	}
 
 	_getRemotePosition(e: { clientX: number; clientY: number }): RDRemotePoint | null {
@@ -614,20 +550,15 @@ export class RDInput {
 		altKey: boolean;
 		metaKey: boolean;
 	}): number[] {
-		const enc = this._encoder();
 		const mods: number[] = [];
-		if (e.shiftKey) mods.push(enc.MOD_SHIFT);
-		if (e.ctrlKey) mods.push(enc.MOD_CTRL);
-		if (e.altKey) mods.push(enc.MOD_ALT);
-		if (e.metaKey) mods.push(enc.MOD_META);
+		if (e.shiftKey) mods.push(RDKeyboardEncoder.MOD_SHIFT);
+		if (e.ctrlKey) mods.push(RDKeyboardEncoder.MOD_CTRL);
+		if (e.altKey) mods.push(RDKeyboardEncoder.MOD_ALT);
+		if (e.metaKey) mods.push(RDKeyboardEncoder.MOD_META);
 		return mods;
 	}
 
 	_isInputFocused(): boolean {
 		return pageControlFocused(this.doc, this.canvas);
-	}
-
-	close(): void {
-		this.stop();
 	}
 }

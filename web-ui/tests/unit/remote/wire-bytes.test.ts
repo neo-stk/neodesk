@@ -247,7 +247,7 @@ describe('messages the protocol layer builds', () => {
 					'C:\\dest',
 					[
 						{ name: 'a.txt', size: 3, modifiedTime: 1_699_999_999 },
-						{ name: 'big.bin', size: 5_000_000_000, entry_type: 4, is_hidden: true }
+						{ name: 'big.bin', size: 5_000_000_000, entryType: 4, isHidden: true }
 					],
 					0,
 					5_000_000_003

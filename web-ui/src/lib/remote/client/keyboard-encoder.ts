@@ -19,12 +19,6 @@ export interface RDModifierState {
 	meta: boolean;
 }
 
-/** What the encoder uses of a scancode table: RDKeyboardScancode or a stand-in */
-export interface RDScancodeLib {
-	MODIFIER_CODES?: string[];
-	codeToScancode(code: string, peerPlatform?: string | null): number | null;
-}
-
 export interface RDEncodeKeyOptions {
 	code: string;
 	key: string;
@@ -34,7 +28,6 @@ export interface RDEncodeKeyOptions {
 	keyboardMode: RDKeyboardMode;
 	peerPlatform?: string;
 	pressedCodes: Iterable<string>;
-	scancodeLib?: RDScancodeLib | null;
 }
 
 /** DOM code → RustDesk ControlKey name (Legacy fallback). */
@@ -184,8 +177,7 @@ export const RDKeyboardEncoder = {
 		code: string,
 		keyboardMode: RDKeyboardMode,
 		peerPlatform: string,
-		modState: RDModifierState,
-		scancodeLib?: RDScancodeLib | null
+		modState: RDModifierState
 	): boolean {
 		if (keyboardMode === 'Legacy') return false;
 		if (keyboardMode === 'Map') return true;
@@ -196,9 +188,8 @@ export const RDKeyboardEncoder = {
 		if (this.isLetterCode(code)) return true;
 		if (this.KEY_MAP[code]) return true;
 
-		const scLib = this._getScancodeLib(scancodeLib);
 		if (modState.shift || modState.ctrl || modState.alt || modState.meta) {
-			return scLib.codeToScancode(code, peerPlatform) != null;
+			return RDKeyboardScancode.codeToScancode(code, peerPlatform) != null;
 		}
 		return false;
 	},
@@ -299,11 +290,6 @@ export const RDKeyboardEncoder = {
 		return mods.filter((m) => m !== this.MOD_CTRL && m !== this.MOD_ALT);
 	},
 
-	_getScancodeLib(scancodeLib?: RDScancodeLib | null): RDScancodeLib {
-		if (scancodeLib) return scancodeLib;
-		return RDKeyboardScancode;
-	},
-
 	/**
 	 * Inject a composed / typed character without a DOM KeyboardEvent
 	 * (dead-key compositionend, toolbar type-text single chars).
@@ -350,9 +336,8 @@ export const RDKeyboardEncoder = {
 	 * Map-mode ShiftLeft keydown used when e.shiftKey is set but Shift was
 	 * never recorded in pressedKeys (sticky / missed keydown desync).
 	 */
-	buildShiftReassertDown(scancodeLib: RDScancodeLib | null, peerPlatform = ''): KeyEventInit {
-		const scLib = this._getScancodeLib(scancodeLib);
-		const sc = scLib.codeToScancode('ShiftLeft', peerPlatform);
+	buildShiftReassertDown(peerPlatform = ''): KeyEventInit {
+		const sc = RDKeyboardScancode.codeToScancode('ShiftLeft', peerPlatform);
 		if (sc != null) {
 			return {
 				chr: sc,
@@ -375,17 +360,7 @@ export const RDKeyboardEncoder = {
 	 * Build zero or one RustDesk keyEvent payload.
 	 */
 	encodeKeyEvent(opts: RDEncodeKeyOptions): KeyEventInit | null {
-		const {
-			code,
-			key,
-			down,
-			press,
-			e = null,
-			keyboardMode,
-			peerPlatform = '',
-			pressedCodes,
-			scancodeLib = null
-		} = opts;
+		const { code, key, down, press, e = null, keyboardMode, peerPlatform = '', pressedCodes } = opts;
 
 		// Dead keys (e.g. PL Shift+6 → ^) must not emit Map Digit scancodes;
 		// RDInput waits for compositionend and sends encodeCharPress instead.
@@ -394,16 +369,15 @@ export const RDKeyboardEncoder = {
 		}
 
 		const modState = this.modifierStateFromPressed(pressedCodes);
-		const scLib = this._getScancodeLib(scancodeLib);
 		const controlKey = this.KEY_MAP[code];
-		const useMap = this.shouldUseMapScancode(code, keyboardMode, peerPlatform, modState, scLib);
+		const useMap = this.shouldUseMapScancode(code, keyboardMode, peerPlatform, modState);
 
 		if (this.SILENT_LOCK_CODES.includes(code)) {
 			return null;
 		}
 
 		if (useMap) {
-			const sc = scLib.codeToScancode(code, peerPlatform);
+			const sc = RDKeyboardScancode.codeToScancode(code, peerPlatform);
 			if (sc != null) {
 				return {
 					chr: sc,
@@ -411,17 +385,6 @@ export const RDKeyboardEncoder = {
 					press,
 					modifiers: this.lockModeModifiers(code, e),
 					mode: 'Map'
-				};
-			}
-			if (controlKey) {
-				let modifiers = this.legacyModifiers(code, modState);
-				modifiers = modifiers.concat(this.lockModeModifiers(code, e));
-				return {
-					controlKey,
-					down,
-					press,
-					modifiers,
-					mode: 'Legacy'
 				};
 			}
 		}
@@ -458,29 +421,14 @@ export const RDKeyboardEncoder = {
 	/**
 	 * Build modifier keyup events for toolbar recovery.
 	 */
-	buildModifierReleaseEvents(
-		scancodeLib: RDScancodeLib | null,
-		keyboardMode: RDKeyboardMode,
-		peerPlatform = ''
-	): KeyEventInit[] {
-		const lib = this._getScancodeLib(scancodeLib);
-		const codes = lib.MODIFIER_CODES || [
-			'ShiftLeft',
-			'ShiftRight',
-			'ControlLeft',
-			'ControlRight',
-			'AltLeft',
-			'AltRight',
-			'MetaLeft',
-			'MetaRight'
-		];
+	buildModifierReleaseEvents(keyboardMode: RDKeyboardMode, peerPlatform = ''): KeyEventInit[] {
 		const platform = (peerPlatform || '').toLowerCase();
 		const useMapRelease = keyboardMode === 'Map' || (keyboardMode === 'Auto' && platform === 'windows');
 
 		const events: KeyEventInit[] = [];
-		for (const code of codes) {
+		for (const code of RDKeyboardScancode.MODIFIER_CODES) {
 			if (useMapRelease) {
-				const sc = lib.codeToScancode(code, peerPlatform);
+				const sc = RDKeyboardScancode.codeToScancode(code, peerPlatform);
 				if (sc != null) {
 					events.push({
 						chr: sc,
