@@ -29,32 +29,27 @@ type Options struct {
 	DB *store.DB
 	// Now is the clock for generated_at. Default time.Now.
 	Now func() time.Time
-	// Location is the zone in which a PostgreSQL time without a zone is
-	// read and a time is written where a report counts values by their
-	// text. Default UTC, the zone the database keeps its times in.
-	Location *time.Location
 	// SyncPeers brings the console's device table up to date with the
 	// server's before the engine reads it (syncGoPeers in getAllPeers and
 	// getPeerStats). Default: the table is read as it is.
 	SyncPeers func(context.Context)
-	// MaxActivityRange is the longest time an activity report covers: a
-	// range that starts earlier, or has no start, starts this long before
-	// its end, or before now without an end. Default
-	// DefaultMaxActivityRange.
-	MaxActivityRange time.Duration
 }
 
-// DefaultMaxActivityRange is the longest time an activity report covers
-// unless Options say otherwise.
-const DefaultMaxActivityRange = 366 * 24 * time.Hour
+// maxActivityRange is the longest time an activity report covers: a range
+// that starts earlier, or has no start, starts this long before its end, or
+// before now without an end.
+const maxActivityRange = 366 * 24 * time.Hour
 
 // Engine makes reports.
 type Engine struct {
 	db *store.DB
 	// query runs the statements that read rows: db, or in a test a
 	// database that notes them.
-	query       store.Querier
-	now         func() time.Time
+	query store.Querier
+	now   func() time.Time
+	// clock has the zone in which a PostgreSQL time without a zone is read
+	// and a time is written where a report counts values by their text: UTC,
+	// the zone the database keeps its times in
 	clock       clock
 	sync        func(context.Context)
 	maxActivity time.Duration
@@ -65,18 +60,12 @@ func New(opts Options) *Engine {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	if opts.Location == nil {
-		opts.Location = time.UTC
-	}
 	if opts.SyncPeers == nil {
 		opts.SyncPeers = func(context.Context) {}
 	}
-	if opts.MaxActivityRange <= 0 {
-		opts.MaxActivityRange = DefaultMaxActivityRange
-	}
 	return &Engine{
-		db: opts.DB, query: opts.DB, now: opts.Now, clock: clock{loc: opts.Location},
-		sync: opts.SyncPeers, maxActivity: opts.MaxActivityRange,
+		db: opts.DB, query: opts.DB, now: opts.Now, clock: clock{loc: time.UTC},
+		sync: opts.SyncPeers, maxActivity: maxActivityRange,
 	}
 }
 
@@ -280,11 +269,8 @@ func (e *Engine) Generate(ctx context.Context, typ jsbind.Value, f Filters) (*Re
 	return nil, &UnknownTypeError{Type: typ.ToString()}
 }
 
-// numberOrZero is Number(v) || 0; found false is undefined.
-func (e *Engine) numberOrZero(v any, found bool) float64 {
-	if !found {
-		return 0
-	}
+// numberOrZero is Number(v) || 0.
+func (e *Engine) numberOrZero(v any) float64 {
 	n := e.clock.Number(v)
 	if math.IsNaN(n) {
 		return 0
@@ -341,7 +327,7 @@ type appUsage struct {
 }
 
 // activityFrom is the start of an activity report's range (see bound),
-// moved up to the longest range before its end (Options.MaxActivityRange).
+// moved up to the longest range before its end (maxActivityRange).
 func (e *Engine) activityFrom(from, to string) string {
 	end := e.now()
 	if t, ok := store.ParseTime(to); to != "" && ok {
@@ -365,17 +351,14 @@ func (e *Engine) activity(ctx context.Context, f Filters) (*goapi.Object, error)
 	var reports, active, idle float64
 	var devices []any
 	for _, d := range perDevice {
-		v, found := prop(d, "reports")
-		reports += e.numberOrZero(v, found)
+		reports += e.numberOrZero(d.Get("reports"))
 		if id := d.Get("device_id"); Truthy(id) {
 			devices = append(devices, id)
 		}
 	}
 	for _, d := range append(perDevice, odd...) {
-		v, found := prop(d, "active")
-		active += e.numberOrZero(v, found)
-		v, found = prop(d, "idle")
-		idle += e.numberOrZero(v, found)
+		active += e.numberOrZero(d.Get("active"))
+		idle += e.numberOrZero(d.Get("idle"))
 	}
 
 	appsOf, err := e.appsPerDevice(ctx, from, f.to, f.Scope)
@@ -394,10 +377,8 @@ func (e *Engine) activity(ctx context.Context, f Filters) (*goapi.Object, error)
 				entry = &appUsage{name: name, category: or(app.Get("category"), true, "")}
 				usage.Set(key, entry)
 			}
-			v, found := prop(app, "total_secs")
-			entry.totalSecs += e.numberOrZero(v, found)
-			v, found = prop(app, "session_count")
-			entry.sessions += e.numberOrZero(v, found)
+			entry.totalSecs += e.numberOrZero(app.Get("total_secs"))
+			entry.sessions += e.numberOrZero(app.Get("session_count"))
 			if !counted[key] {
 				counted[key] = true
 				entry.devices++
@@ -465,7 +446,7 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 		f.text["banned_devices"] = list(r.text)
 	}
 
-	audit, err := e.auditLogs(ctx, 100, 0, f)
+	audit, err := e.auditLogs(ctx, f)
 	if err != nil {
 		return nil, err
 	}
@@ -474,10 +455,10 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 		return nil, err
 	}
 	data := goapi.NewObject(
-		"dlp", goapi.NewObject("stats", stats, "recent_events", objects(recent, 20)),
+		"dlp", goapi.NewObject("stats", stats, "recent_events", list(recent[:min(20, len(recent))])),
 		"banned_devices", banned,
 		"audit_log_count", total,
-		"recent_audit", objects(audit, 20),
+		"recent_audit", list(audit[:min(20, len(audit))]),
 	)
 	if f.Fields.active() {
 		data.Set("device_fields", f.Fields.describe())
@@ -504,18 +485,6 @@ func withParsedDetails(events []*goapi.Object) []*goapi.Object {
 			value = details
 		}
 		out[i] = event.Clone().Set("details", value)
-	}
-	return out
-}
-
-// objects is rows.slice(0, n) as an array.
-func objects(rows []*goapi.Object, n int) []any {
-	if len(rows) > n {
-		rows = rows[:n]
-	}
-	out := make([]any, len(rows))
-	for i, row := range rows {
-		out[i] = row
 	}
 	return out
 }
@@ -574,7 +543,7 @@ func (e *Engine) network(ctx context.Context, f Filters) (*goapi.Object, error) 
 	list := make([]any, len(targets))
 	for i, t := range targets {
 		status, _ := t.Get("last_status").(string)
-		switch jsLower(status) {
+		switch jsbind.ToLower(status) {
 		case "up":
 			up++
 		case "down":
@@ -603,23 +572,22 @@ func (e *Engine) inventory(ctx context.Context, f Filters) (*goapi.Object, error
 	var ramBytes float64
 	for _, inv := range inventories {
 		var hw any = goapi.NewObject()
-		if isObject(inv.hardware) {
-			hw = inv.hardware
+		if isObject(inv) {
+			hw = inv
 		}
 		osName, found := prop(hw, "os_name")
 		systems.add(e.clock.String(or(osName, found, "Unknown")))
 
 		// Number(hw.memory && hw.memory.total_bytes) || 0
-		memory, memoryFound := prop(hw, "memory")
-		bytes, bytesFound := memory, memoryFound
-		if memoryFound && Truthy(memory) {
-			bytes, bytesFound = prop(memory, "total_bytes")
+		bytes, _ := prop(hw, "memory")
+		if Truthy(bytes) {
+			bytes, _ = prop(bytes, "total_bytes")
 		}
-		ramBytes += e.numberOrZero(bytes, bytesFound)
+		ramBytes += e.numberOrZero(bytes)
 	}
 	avg := 0.0
 	if n := float64(len(inventories)); n > 0 {
-		avg = jsRound(ramBytes / n)
+		avg = math.Round(ramBytes / n)
 	}
 	return goapi.NewObject(
 		"total_inventoried", float64(len(inventories)),
@@ -665,8 +633,7 @@ func (e *Engine) alerts(ctx context.Context, f Filters) (*goapi.Object, error) {
 	active := 0.0
 	for _, r := range rules {
 		enabled, enabledFound := prop(r, "enabled")
-		on, onFound := prop(r, "active")
-		if (enabledFound && Truthy(enabled)) || (onFound && Truthy(on)) {
+		if enabledFound && Truthy(enabled) {
 			active++
 		}
 	}
@@ -675,7 +642,7 @@ func (e *Engine) alerts(ctx context.Context, f Filters) (*goapi.Object, error) {
 		"active_rules", active,
 		"total_alerts", float64(len(history)),
 		"alerts_per_rule", perRule.counts,
-		"recent_alerts", objects(history, 20),
+		"recent_alerts", list(history[:min(20, len(history))]),
 		"held_alerts", held,
 		"quiet_alerts", quiet,
 	), nil

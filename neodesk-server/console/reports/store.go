@@ -331,10 +331,10 @@ func (e *Engine) dlpEvents(ctx context.Context, limit int, f Filters) ([]*goapi.
 	return rows, nil
 }
 
-// auditLogs is getAuditLogs(limit, offset): the newest entries of the
+// auditLogs is getAuditLogs(100, 0): the newest entries of the
 // report's period with the account's name, those the account the report is
 // for may read.
-func (e *Engine) auditLogs(ctx context.Context, limit, offset int, f Filters) ([]*goapi.Object, error) {
+func (e *Engine) auditLogs(ctx context.Context, f Filters) ([]*goapi.Object, error) {
 	period, args, err := e.auditWhere(ctx, f)
 	if err != nil {
 		return nil, err
@@ -342,8 +342,8 @@ func (e *Engine) auditLogs(ctx context.Context, limit, offset int, f Filters) ([
 	rows, err := e.rows(ctx, `
                 SELECT a.id, a.user_id, a.action, a.details, a.ip_address, a.created_at, u.username FROM audit_log a
                 LEFT JOIN users u ON a.user_id = u.id WHERE 1=1`+period+`
-                ORDER BY a.created_at DESC LIMIT ? OFFSET ?
-            `, append(args, limit, offset)...)
+                ORDER BY a.created_at DESC LIMIT 100
+            `, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}
@@ -458,24 +458,19 @@ func (e *Engine) ticketsBy(ctx context.Context, column string, f Filters) ([]*go
 	return rows, nil
 }
 
-// inventory is a row of getAllInventories() as the report reads it.
-type inventory struct {
-	hardware any
-}
-
 // allInventories is getAllInventories(): every report of the scope, newest
-// received first, with its hardware parsed. A report whose hardware does
+// received first, its hardware parsed. A report whose hardware does
 // not parse is left out; the software is not read.
-func (e *Engine) allInventories(ctx context.Context, scope *access.DeviceScope) ([]inventory, error) {
+func (e *Engine) allInventories(ctx context.Context, scope *access.DeviceScope) ([]any, error) {
 	condition, args := e.andInScope(scope, "device_id", nil)
 	rows, err := e.rows(ctx, "SELECT hardware FROM device_inventory WHERE 1=1"+condition+" ORDER BY received_at DESC", args...)
 	if err != nil {
 		return nil, fmt.Errorf("read the inventory: %w", err)
 	}
-	out := make([]inventory, 0, len(rows))
+	out := make([]any, 0, len(rows))
 	for _, row := range rows {
 		if hardware, err := e.inventoryDocument(row.Get("hardware")); err == nil {
-			out = append(out, inventory{hardware: hardware})
+			out = append(out, hardware)
 		}
 	}
 	return out, nil

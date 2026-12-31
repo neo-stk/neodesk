@@ -707,7 +707,7 @@ func TestReportsReadBoundedRows(t *testing.T) {
 			}
 		}
 		now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
-		e := New(Options{DB: db, Now: func() time.Time { return now }, Location: time.UTC})
+		e := New(Options{DB: db, Now: func() time.Time { return now }})
 		read := &statements{Querier: db}
 		e.query = read
 		recent := `"devices_with_activity":30,"daily_reports":30,"total_active_seconds":300,"total_idle_seconds":30,` +
@@ -822,7 +822,8 @@ func TestCSVQuotesCarriageReturnsAndWritesISOTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := New(Options{Location: berlin})
+	e := New(Options{})
+	e.clock = clock{loc: berlin}
 	rows := []any{
 		goapi.NewObject("a", "only\rcarriage", "list", []any{1.0, "a,b", nil}, "obj", goapi.NewObject("x", 1.0),
 			"at", Date{T: time.Date(2019, 11, 26, 1, 25, 25, 500e6, time.UTC)}),
@@ -925,7 +926,8 @@ func replayRecording(t *testing.T, db *store.DB, file string, used map[string]bo
 	}
 	// The activity of the recordings lies years before their time: the
 	// longest range covers it, as the old console had none (RV96)
-	e := New(Options{DB: db, Now: func() time.Time { return now }, Location: loc, MaxActivityRange: 50 * 366 * 24 * time.Hour})
+	e := New(Options{DB: db, Now: func() time.Time { return now }})
+	e.clock, e.maxActivity = clock{loc: loc}, 50*366*24*time.Hour
 	ctx := context.Background()
 
 	if got, _ := json.Marshal(ListTypes()); string(got) != rec.Types {
@@ -1052,7 +1054,7 @@ func TestAlertReportMarksAlertsNotSent(t *testing.T) {
 			}
 		}
 		now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
-		e := New(Options{DB: db, Now: func() time.Time { return now }, Location: time.UTC})
+		e := New(Options{DB: db, Now: func() time.Time { return now }})
 		report, err := e.Generate(ctx, jsbind.String("alerts"), Filters{From: jsbind.Undefined, To: jsbind.Undefined})
 		if err != nil {
 			t.Fatal(err)
@@ -1102,7 +1104,7 @@ func TestAlertReportLeavesOutSecurityDigests(t *testing.T) {
 			}
 		}
 		now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
-		e := New(Options{DB: db, Now: func() time.Time { return now }, Location: time.UTC})
+		e := New(Options{DB: db, Now: func() time.Time { return now }})
 		report, err := e.Generate(ctx, jsbind.String("alerts"), Filters{From: jsbind.Undefined, To: jsbind.Undefined})
 		if err != nil {
 			t.Fatal(err)

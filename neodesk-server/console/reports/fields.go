@@ -2,6 +2,7 @@ package reports
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,19 +49,10 @@ func (d *DeviceFields) active() bool {
 // by first when it is no picked column, then the picked ones.
 func (d *DeviceFields) keys() []string {
 	out := make([]string, 0, len(d.Columns)+1)
-	if d.GroupBy != "" && !contains(d.Columns, d.GroupBy) {
+	if d.GroupBy != "" && !slices.Contains(d.Columns, d.GroupBy) {
 		out = append(out, d.GroupBy)
 	}
 	return append(out, d.Columns...)
-}
-
-func contains(list []string, s string) bool {
-	for _, item := range list {
-		if item == s {
-			return true
-		}
-	}
-	return false
 }
 
 // describe is the list of the field columns for the answer: key, label
@@ -76,11 +68,6 @@ func (d *DeviceFields) describe() []any {
 		out = append(out, goapi.NewObject("key", f.Key, "label", f.Label, "type", f.Type, "column", fieldPrefix+f.Key, "group", key == d.GroupBy))
 	}
 	return out
-}
-
-// deviceCells reads the values of the fields for devices.
-func (d *DeviceFields) deviceCells(ctx context.Context, ids []string) (map[string]map[string]devicefields.Cell, error) {
-	return d.Service.Cells(ctx, d.Fields, ids)
 }
 
 // jsonValue is a field value as a report's JSON carries it.
@@ -154,7 +141,7 @@ type fieldRows struct {
 // field's value, keeping their order within a group. The rows given stay
 // as they are.
 func (d *DeviceFields) withFields(ctx context.Context, rows []*goapi.Object, ids []string) (fieldRows, error) {
-	cells, err := d.deviceCells(ctx, ids)
+	cells, err := d.Service.Cells(ctx, d.Fields, ids)
 	if err != nil {
 		return fieldRows{}, err
 	}

@@ -1,8 +1,6 @@
 package reports
 
 import (
-	"math"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
@@ -93,22 +91,3 @@ func (r *Report) CSVRows(section jsbind.Value) []any {
 	}
 	return []any{flat}
 }
-
-// jsRound is Math.round: halves go up, toward positive infinity.
-func jsRound(x float64) float64 {
-	if math.IsNaN(x) || math.IsInf(x, 0) {
-		return x
-	}
-	r := math.Floor(x)
-	if x-r >= 0.5 {
-		r++
-	}
-	if r == 0 && math.Signbit(x) {
-		// -0.4 and -0 round to -0
-		return math.Copysign(0, -1)
-	}
-	return r
-}
-
-// jsLower is s.toLowerCase().
-func jsLower(s string) string { return jsbind.ToLower(s) }
