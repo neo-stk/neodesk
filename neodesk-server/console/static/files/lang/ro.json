@@ -13787,5 +13787,18 @@
     "switched_off": "{name} oprită.",
     "import_scope": "Această conexiune nu importă tichete din Zammad. Doar una pentru toate dispozitivele o face, deoarece un tichet importat nu are dispozitiv.",
     "poll_off_hint": "Doar webhook-uri. Modificările al căror webhook se pierde nu sunt preluate ulterior."
+  },
+  "combobox": {
+    "failed": "Lista nu a putut fi încărcată.",
+    "found": "Găsite: {count}",
+    "none": "Nu s-a găsit nimic",
+    "options": "Opțiuni",
+    "shown": "{shown} din {total}"
+  },
+  "file_picker": {
+    "choose": "Alege fișierul",
+    "choose_several": "Alege fișierele",
+    "none": "Niciun fișier ales",
+    "several": "Fișiere: {count}"
   }
 }

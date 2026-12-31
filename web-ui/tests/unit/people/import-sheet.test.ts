@@ -22,7 +22,7 @@ afterEach(cleanup);
 test('a file that is too large takes the file before it away', async () => {
 	const Sheet = (await import('../../../src/routes/(console)/users/ImportSheet.svelte')).default;
 	render(Sheet, { mailReady: false, onclose: () => {}, ondone: () => {} });
-	const picker = document.querySelector<HTMLInputElement>('.import-file')!;
+	const picker = document.querySelector<HTMLInputElement>('.import-file input')!;
 	const run = () => document.querySelector<HTMLButtonElement>('.import-run')!;
 	const choose = (file: File) => {
 		Object.defineProperty(picker, 'files', { value: [file], writable: true, configurable: true });

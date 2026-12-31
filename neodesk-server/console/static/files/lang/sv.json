@@ -13711,5 +13711,18 @@
     "switched_off": "{name} avstängd.",
     "import_scope": "Den här anslutningen importerar inga ärenden från Zammad. Bara en för alla enheter gör det, eftersom ett importerat ärende inte har någon enhet.",
     "poll_off_hint": "Endast webhooks. Ändringar vars webhook går förlorad hämtas inte senare."
+  },
+  "combobox": {
+    "failed": "Listan kunde inte läsas in.",
+    "found": "{count} hittades",
+    "none": "Inget hittades",
+    "options": "Val",
+    "shown": "{shown} av {total}"
+  },
+  "file_picker": {
+    "choose": "Välj fil",
+    "choose_several": "Välj filer",
+    "none": "Ingen fil vald",
+    "several": "Filer: {count}"
   }
 }

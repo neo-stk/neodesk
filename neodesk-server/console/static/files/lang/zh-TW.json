@@ -13709,5 +13709,18 @@
     "switched_off": "已停用 {name}。",
     "import_scope": "此連線不會從 Zammad 匯入工單。只有適用於所有裝置的連線才會匯入，因為匯入的工單沒有對應的裝置。",
     "poll_off_hint": "僅使用 Webhook。Webhook 遺失的變更之後不會補抓。"
+  },
+  "combobox": {
+    "failed": "無法載入清單。",
+    "found": "找到 {count} 項",
+    "none": "找不到任何項目",
+    "options": "選項",
+    "shown": "{shown}/{total}"
+  },
+  "file_picker": {
+    "choose": "選擇檔案",
+    "choose_several": "選擇檔案",
+    "none": "未選擇檔案",
+    "several": "檔案：{count}"
   }
 }

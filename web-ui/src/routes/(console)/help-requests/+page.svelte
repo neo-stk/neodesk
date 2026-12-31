@@ -613,7 +613,7 @@
 	.hr-sub-narrow {
 		display: none;
 	}
-	@container hrlist (max-width: 760px) {
+	@container hrlist (max-width: 1080px) {
 		.hr-table :global(:is(th, td).col-device),
 		.hr-table :global(:is(th, td).col-age) {
 			display: none;

@@ -13705,5 +13705,18 @@
     "switched_off": "{name} desativada.",
     "import_scope": "Esta ligação não importa tickets do Zammad. Só uma ligação para todos os dispositivos o faz, porque um ticket importado não tem dispositivo.",
     "poll_off_hint": "Apenas webhooks. As alterações cujo webhook se perde não são obtidas mais tarde."
+  },
+  "combobox": {
+    "failed": "Não foi possível carregar a lista.",
+    "found": "Encontrados: {count}",
+    "none": "Nada encontrado",
+    "options": "Opções",
+    "shown": "{shown} de {total}"
+  },
+  "file_picker": {
+    "choose": "Escolher ficheiro",
+    "choose_several": "Escolher ficheiros",
+    "none": "Nenhum ficheiro escolhido",
+    "several": "Ficheiros: {count}"
   }
 }

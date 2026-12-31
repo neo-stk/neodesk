@@ -44,6 +44,13 @@
 	} = $props();
 
 	let picker = $state<HTMLInputElement | null>(null);
+	let files = $state<FileList | null>(null);
+
+	/** Empties the file field: the field doesn't notice a value set from here */
+	function clearFile() {
+		if (picker) picker.value = '';
+		files = null;
+	}
 
 	const src = $derived(buttonIconSrc(value));
 
@@ -52,7 +59,7 @@
 		if (!file) return;
 		onproblem('');
 		const read = await readButtonIcon(file);
-		if (picker) picker.value = '';
+		clearFile();
 		if (read.problem === 'size') {
 			onproblem(
 				tf('settings.signin.check_icon_size', 'Pick an image of at most {text}.', {
@@ -71,7 +78,7 @@
 	function remove() {
 		onproblem('');
 		onchange('');
-		if (picker) picker.value = '';
+		clearFile();
 	}
 </script>
 
@@ -93,6 +100,7 @@
 		{invalid}
 		{disabled}
 		accept={BUTTON_ICON_TYPES.join(',')}
+		bind:files
 		bind:element={picker}
 		onchange={(e) => void onFile(e.currentTarget as HTMLInputElement)}
 	/>

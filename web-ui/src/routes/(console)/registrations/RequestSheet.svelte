@@ -51,7 +51,7 @@
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import Version from '#lib/ui/Version.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { Cancelled, createForm } from '#lib/ui/form.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import {
 		around,
@@ -140,7 +140,7 @@
 						}),
 					'registrations.approve_failed'
 				);
-			} else if (!(await approveLanRequest(body))) return;
+			} else if (!(await approveLanRequest(body))) throw new Cancelled();
 			onapproved(body.display_name || name);
 		}
 	});

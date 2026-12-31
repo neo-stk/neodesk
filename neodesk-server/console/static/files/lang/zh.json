@@ -13705,5 +13705,18 @@
     "switched_off": "已停用 {name}。",
     "import_scope": "此连接不从 Zammad 导入工单。只有面向所有设备的连接才会导入，因为导入的工单没有对应的设备。",
     "poll_off_hint": "仅使用 Webhook。Webhook 丢失的更改之后不会补取。"
+  },
+  "combobox": {
+    "failed": "无法加载列表。",
+    "found": "找到 {count} 项",
+    "none": "未找到任何内容",
+    "options": "选项",
+    "shown": "{shown}/{total}"
+  },
+  "file_picker": {
+    "choose": "选择文件",
+    "choose_several": "选择文件",
+    "none": "未选择文件",
+    "several": "文件：{count}"
   }
 }

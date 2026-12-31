@@ -13711,5 +13711,18 @@
     "switched_off": "{name} kapatıldı.",
     "import_scope": "Bu bağlantı Zammad'dan talep içe aktarmaz. İçe aktarılan talebin cihazı olmadığı için bunu yalnızca tüm cihazlara yönelik bağlantı yapar.",
     "poll_off_hint": "Yalnızca webhook. Webhook'u kaybolan değişiklikler sonradan alınmaz."
+  },
+  "combobox": {
+    "failed": "Liste yüklenemedi.",
+    "found": "{count} bulundu",
+    "none": "Hiçbir şey bulunamadı",
+    "options": "Seçenekler",
+    "shown": "{shown} / {total}"
+  },
+  "file_picker": {
+    "choose": "Dosya seç",
+    "choose_several": "Dosyaları seç",
+    "none": "Dosya seçilmedi",
+    "several": "Dosyalar: {count}"
   }
 }

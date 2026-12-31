@@ -268,6 +268,7 @@
 			toast.error(errText(err));
 		} finally {
 			if (fontPicker) fontPicker.value = '';
+			fontFiles = null;
 		}
 	}
 
@@ -504,6 +505,7 @@
 			ieStatus = { message: errText(err, t('branding.import_error')), tone: 'error' };
 		} finally {
 			if (importPicker) importPicker.value = '';
+			importFiles = null;
 		}
 	}
 

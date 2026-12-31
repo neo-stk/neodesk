@@ -500,6 +500,16 @@
 
 	let listWidth = $state(0);
 	const tightTable = $derived(listWidth > 736 && listWidth <= 860);
+	/** The columns that leave a narrow table unless someone chose them. A long
+	    list has fixed column widths, so its name column needs the room earlier. */
+	const dropped = $derived(
+		listWidth <= 736
+			? []
+			: [
+					...(listWidth <= (long ? 1010 : 860) ? ['device_type'] : []),
+					...(long && listWidth <= 806 ? ['tags'] : [])
+				]
+	);
 
 	function observeListWidth(node: HTMLElement) {
 		listWidth = node.clientWidth;
@@ -533,7 +543,7 @@
 			return;
 		}
 		const optIn = OPT_IN.includes(id);
-		if (optIn || id === 'device_type') {
+		if (optIn || id === 'device_type' || id === 'tags') {
 			shownColumns = visible
 				? [...shownColumns.filter((c) => c !== id), id]
 				: shownColumns.filter((c) => c !== id);
@@ -548,7 +558,7 @@
 
 	const shown = (id: string) => {
 		if (OPT_IN.includes(id)) return shownColumns.includes(id);
-		if (id === 'device_type' && tightTable) return shownColumns.includes(id);
+		if (dropped.includes(id)) return shownColumns.includes(id);
 		return !hiddenColumns.includes(id);
 	};
 	/** The server has sites: the device answers carry one (null for none) */
@@ -1690,12 +1700,21 @@
 			width: 7rem;
 		}
 	}
-	@container devlist (736px < width <= 860px) {
+	/* Without Type (see `dropped`) */
+	@container devlist (736px < width <= 1010px) {
 		.devices-table.is-long :global(th.select-col) {
 			width: 2rem;
 		}
+		.devices-table.is-long :global(th.col-status) {
+			width: 8.5rem;
+		}
+		.devices-table.is-long :global(th.col-actions) {
+			width: 3.25rem;
+		}
+	}
+	@container devlist (736px < width <= 860px) {
 		.devices-table.is-long :global(th.col-id) {
-			width: 6rem;
+			width: 7.25rem;
 		}
 		.devices-table.is-long :global(th.col-type) {
 			width: 4.75rem;
@@ -1706,14 +1725,8 @@
 		.devices-table.is-long :global(th.col-seen) {
 			width: 6.75rem;
 		}
-		.devices-table.is-long :global(th.col-status) {
-			width: 8.5rem;
-		}
 		.devices-table.is-long :global(th.col-tags) {
 			width: 5.5rem;
-		}
-		.devices-table.is-long :global(th.col-actions) {
-			width: 3.25rem;
 		}
 	}
 	/* Narrow: each device is a short block instead of a wide row */

@@ -13711,5 +13711,18 @@
     "switched_off": "{name} slået fra.",
     "import_scope": "Denne forbindelse importerer ingen sager fra Zammad. Det gør kun en for alle enheder, fordi en importeret sag ikke har nogen enhed.",
     "poll_off_hint": "Kun webhooks. Ændringer, hvis webhook går tabt, hentes ikke senere."
+  },
+  "combobox": {
+    "failed": "Listen kunne ikke indlæses.",
+    "found": "{count} fundet",
+    "none": "Intet fundet",
+    "options": "Valgmuligheder",
+    "shown": "{shown} af {total}"
+  },
+  "file_picker": {
+    "choose": "Vælg fil",
+    "choose_several": "Vælg filer",
+    "none": "Ingen fil valgt",
+    "several": "Filer: {count}"
   }
 }

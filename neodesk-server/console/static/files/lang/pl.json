@@ -13844,5 +13844,18 @@
     "switched_off": "Wyłączono {name}.",
     "import_scope": "To połączenie nie importuje zgłoszeń z Zammad. Robi to tylko połączenie dla wszystkich urządzeń, bo zaimportowane zgłoszenie nie ma urządzenia.",
     "poll_off_hint": "Tylko webhooki. Zmiany, których webhook zaginie, nie są później pobierane."
+  },
+  "combobox": {
+    "failed": "Nie udało się wczytać listy.",
+    "found": "Znaleziono: {count}",
+    "none": "Nic nie znaleziono",
+    "options": "Opcje",
+    "shown": "{shown} z {total}"
+  },
+  "file_picker": {
+    "choose": "Wybierz plik",
+    "choose_several": "Wybierz pliki",
+    "none": "Nie wybrano pliku",
+    "several": "Pliki: {count}"
   }
 }

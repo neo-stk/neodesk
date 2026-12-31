@@ -95,6 +95,12 @@
 		percent: 0
 	});
 
+	/** Empties the file field: the field doesn't notice a value set from here */
+	function clearFile() {
+		if (picker) picker.value = '';
+		files = null;
+	}
+
 	async function onFile() {
 		const file = files?.[0];
 		if (!file) return;
@@ -107,7 +113,7 @@
 				}),
 				percent: 0
 			};
-			if (picker) picker.value = '';
+			clearFile();
 			return;
 		}
 		progress = { state: 'uploading', message: `${file.name}: ${t('branding.status_saving')}`, percent: 1 };
@@ -129,7 +135,7 @@
 				percent: 0
 			};
 		} finally {
-			if (picker) picker.value = '';
+			clearFile();
 		}
 	}
 </script>

@@ -749,7 +749,7 @@
 	/* With the side column beside the table, the address and the queue name
 	   leave the row (both are in the request's sheet, and the side column
 	   counts the queues); also on medium widths */
-	@media (min-width: 1200px) and (max-width: 1599px), (max-width: 1100px) {
+	@media (min-width: 1200px) and (max-width: 1679px), (max-width: 1100px) {
 		.registrations-table :global(.col-ip),
 		.registrations-table :global(.col-source) {
 			display: none;

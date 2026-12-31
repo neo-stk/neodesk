@@ -130,6 +130,12 @@
 	let logoPicker = $state<HTMLInputElement | null>(null);
 	let logoProblem = $state('');
 
+	/** Empties the file field: the field doesn't notice a value set from here */
+	function clearFile() {
+		if (logoPicker) logoPicker.value = '';
+		logoFiles = null;
+	}
+
 	// Picking a file only remembers it; Save uploads it, so the current logo stays until then
 	function onLogoFile() {
 		const file = logoFiles?.[0];
@@ -144,7 +150,7 @@
 				problem === 'size' ? 'branding.logo_image_too_large' : 'branding.logo_image_invalid_type'
 			);
 			form.pickLogo(null);
-			if (logoPicker) logoPicker.value = '';
+			clearFile();
 			return;
 		}
 		form.pickLogo(file);
@@ -152,7 +158,7 @@
 
 	// Discard or a save took the waiting file away: so does the picker
 	$effect(() => {
-		if (!form.pendingLogo && logoPicker) logoPicker.value = '';
+		if (!form.pendingLogo) clearFile();
 	});
 
 	let pendingLogoUrl = $state('');

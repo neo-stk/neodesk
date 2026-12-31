@@ -13711,5 +13711,18 @@
     "switched_off": "{name} slått av.",
     "import_scope": "Denne tilkoblingen importerer ingen saker fra Zammad. Bare en for alle enheter gjør det, fordi en importert sak ikke har noen enhet.",
     "poll_off_hint": "Kun webhooks. Endringer der webhooken går tapt, hentes ikke senere."
+  },
+  "combobox": {
+    "failed": "Listen kunne ikke lastes inn.",
+    "found": "{count} funnet",
+    "none": "Ingenting funnet",
+    "options": "Valg",
+    "shown": "{shown} av {total}"
+  },
+  "file_picker": {
+    "choose": "Velg fil",
+    "choose_several": "Velg filer",
+    "none": "Ingen fil valgt",
+    "several": "Filer: {count}"
   }
 }
