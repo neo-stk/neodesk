@@ -91,14 +91,6 @@ func isBool(v jsbind.Value) bool {
 	return !v.IsString() && !v.IsNumber() && !v.IsNull() && !v.IsUndefined() && !v.IsArray() && !v.IsObject()
 }
 
-// jsMax is Math.max(a, b): NaN when either is NaN.
-func jsMax(a, b float64) float64 {
-	if math.IsNaN(a) || math.IsNaN(b) {
-		return math.NaN()
-	}
-	return math.Max(a, b)
-}
-
 // jsRound is Math.round(x): the nearest whole number, a half rounding
 // up (2.5 is 3, -2.5 is -2).
 func jsRound(x float64) float64 {

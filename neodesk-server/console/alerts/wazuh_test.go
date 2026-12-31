@@ -171,7 +171,7 @@ func (w *wazuhWorld) raise(alerts ...WazuhAlert) int {
 		}
 		w.mu.Unlock()
 	}
-	n, err := w.engine.RaiseWazuh(context.Background(), alerts)
+	n, _, err := w.engine.RaiseWazuhHeld(context.Background(), alerts)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -520,7 +520,7 @@ func TestWazuhWorkIsDurable(t *testing.T) {
 		w.failTickets = 1
 		a := wazuhAlert("7.1", "D1", 10)
 		a.RowID, w.devices[1] = 1, "D1"
-		if n, err := w.engine.RaiseWazuh(ctx, []WazuhAlert{a}); n != 1 || err != nil {
+		if n, _, err := w.engine.RaiseWazuhHeld(ctx, []WazuhAlert{a}); n != 1 || err != nil {
 			t.Fatalf("raised %d, %v", n, err)
 		}
 		if waiting, _ := w.queued(); waiting != 2 {
@@ -579,7 +579,7 @@ func TestWazuhWorkTwoWorkersOneTicket(t *testing.T) {
 	eachWazuhWorld(t, func(t *testing.T, w *wazuhWorld) {
 		ctx := context.Background()
 		w.rule(WazuhRule{MinLevel: 7, OpenTicket: true}, nil)
-		if n, err := w.engine.RaiseWazuh(ctx, []WazuhAlert{func() WazuhAlert { a := wazuhAlert("7.5", "D1", 10); a.RowID = 5; return a }()}); n != 1 || err != nil {
+		if n, _, err := w.engine.RaiseWazuhHeld(ctx, []WazuhAlert{func() WazuhAlert { a := wazuhAlert("7.5", "D1", 10); a.RowID = 5; return a }()}); n != 1 || err != nil {
 			t.Fatalf("raised %d, %v", n, err)
 		}
 		w.devices[5] = "D1"
@@ -636,7 +636,7 @@ func TestWazuhTicketTakesTheDeviceAsItIsNow(t *testing.T) {
 		w.rule(WazuhRule{MinLevel: 7, OpenTicket: true}, nil)
 		a, b := wazuhAlert("7.9", "D1", 10), wazuhAlert("7.10", "D2", 10)
 		a.RowID, b.RowID = 9, 10
-		if n, err := w.engine.RaiseWazuh(ctx, []WazuhAlert{a, b}); n != 2 || err != nil {
+		if n, _, err := w.engine.RaiseWazuhHeld(ctx, []WazuhAlert{a, b}); n != 2 || err != nil {
 			t.Fatalf("raised %d, %v", n, err)
 		}
 		w.devices[9], w.devices[10] = "D1-renamed", ""
@@ -672,7 +672,7 @@ func TestWazuhRulesThatCantBeReadAreAnError(t *testing.T) {
 	eachWazuhWorld(t, func(t *testing.T, w *wazuhWorld) {
 		w.rule(WazuhRule{MinLevel: 7}, nil)
 		w.exec(`DROP TABLE alert_rule_wazuh`)
-		if n, err := w.engine.RaiseWazuh(context.Background(), []WazuhAlert{wazuhAlert("8.1", "D1", 10)}); err == nil || n != 0 {
+		if n, _, err := w.engine.RaiseWazuhHeld(context.Background(), []WazuhAlert{wazuhAlert("8.1", "D1", 10)}); err == nil || n != 0 {
 			t.Fatalf("raised %d, %v", n, err)
 		}
 	})

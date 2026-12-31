@@ -30,11 +30,6 @@ const AllDisks = "disk_usage_all"
 var ops = map[string]string{"gt": "gt", "gte": "gte", "lt": "lt", "lte": "lte", "eq": "eq", "neq": "neq",
 	">": "gt", ">=": "gte", "<": "lt", "<=": "lte", "==": "eq", "=": "eq", "!=": "neq"}
 
-// Keys are the language file keys a reading needs besides the measure's
-// name (automation.type_<metric>).
-var Keys = []string{"automation.reading_gt", "automation.reading_gte", "automation.reading_lt",
-	"automation.reading_lte", "automation.reading_eq", "automation.reading_neq"}
-
 // Text writes the reading with say, which gives a key's text with its
 // {name} placeholders filled from name, value pairs ("" for a key the
 // language lacks), and number, which writes a number for the reader. ok
@@ -67,10 +62,6 @@ type DateReading struct {
 	Left, Days  int64
 }
 
-// DateKeys are the language file keys of a date reading.
-var DateKeys = []string{"automation.reading_date_ahead", "automation.reading_date_today", "automation.reading_date_past",
-	"automation.reading_date_restricted", "automation.reading_date_restricted_today"}
-
 // Text writes the reading with say (as Reading.Text) and the reader's
 // date and day formats. ok is false for a date it can't read or a
 // language without the text.
@@ -90,11 +81,7 @@ func (r DateReading) Text(say func(key string, pairs ...string) string, reader h
 		}
 		// A day, not an instant: noon of it in the reader's zone keeps it
 		// that day whatever the zone
-		zone := reader.Zone()
-		if zone == nil {
-			zone = time.UTC
-		}
-		date := reader.Date(time.Date(at.Year(), at.Month(), at.Day(), 12, 0, 0, 0, zone))
+		date := reader.Date(time.Date(at.Year(), at.Month(), at.Day(), 12, 0, 0, 0, reader.Zone()))
 		switch {
 		case r.Left > 0:
 			key, pairs = "automation.reading_date_ahead", []string{"field", r.Field, "date", date, "days", days(r.Left)}
@@ -121,9 +108,6 @@ type WazuhReading struct {
 	Device      string
 	Description string
 }
-
-// WazuhKeys are the language file keys of a Wazuh reading.
-var WazuhKeys = []string{"wazuh_alerts.reading", "wazuh_alerts.reading_no_device"}
 
 // Text writes the reading with say (as Reading.Text) and the reader's
 // number format. ok is false for a language without the text.

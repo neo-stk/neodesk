@@ -425,21 +425,16 @@ func allDevices(scope string) bool {
 	return s == "" || strings.EqualFold(s, "all")
 }
 
-// RaiseWazuh decides on imported alerts: every enabled rule of the type
+// RaiseWazuhHeld decides on imported alerts: every enabled rule of the type
 // wazuh_alert that matches one raises an alert for it, through the Gate,
 // the cooldown and the brake. It answers how many alerts it raised. An
 // error, also a failed read of the rules, leaves the rest to the
 // caller's next try; an alert a rule raised already is refused by its
 // external id. What the raised alerts have to send is queued with them
 // (alert_work) and sent by RunWazuhWorkOnce.
-func (e *Engine) RaiseWazuh(ctx context.Context, list []WazuhAlert) (int, error) {
-	n, _, err := e.RaiseWazuhHeld(ctx, list)
-	return n, err
-}
-
-// RaiseWazuhHeld is RaiseWazuh that also answers, by the alerts' RowID,
-// the first rule that raised an alert from one, or else the first rule
-// whose cooldown held it back.
+//
+// It also answers, by the alerts' RowID, the first rule that raised an
+// alert from one, or else the first rule whose cooldown held it back.
 func (e *Engine) RaiseWazuhHeld(ctx context.Context, list []WazuhAlert) (int, map[int64]WazuhHeld, error) {
 	held := map[int64]WazuhHeld{}
 	n, err := e.raiseWazuhList(ctx, list, held)
@@ -594,7 +589,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 	// found on a read connection first so an alert in its cooldown leaves
 	// the console's write lock alone (#1128). The transaction below checks
 	// again so concurrent writers still serialize.
-	if recent, err := e.recentWazuh(ctx, db, db.Pick, rule, a, cooldown, decision.Hold != nil); err == nil && recent != "" {
+	if recent, err := e.recentWazuh(ctx, db, rule, a, cooldown, decision.Hold != nil); err == nil && recent != "" {
 		var nowAt string
 		if err := db.QueryRow(ctx, db.Pick(`SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&nowAt); err == nil {
@@ -616,7 +611,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&triggeredAt); err != nil {
 			return fmt.Errorf("read the database's time: %w", err)
 		}
-		recent, err := e.recentWazuh(ctx, tx, tx.Pick, rule, a, cooldown, decision.Hold != nil)
+		recent, err := e.recentWazuh(ctx, tx, rule, a, cooldown, decision.Hold != nil)
 		if err != nil {
 			return err
 		}
@@ -1000,12 +995,12 @@ const brakeBy = "brake"
 // happened, except for another late find: a sweep raises one of them per
 // cooldown. It answers the latest such alert's time, "" when there is
 // none.
-func (e *Engine) recentWazuh(ctx context.Context, q store.Querier, pick func(sqlite, postgres string) string, rule Rule, a WazuhAlert, cooldown float64, held bool) (string, error) {
+func (e *Engine) recentWazuh(ctx context.Context, q store.Querier, rule Rule, a WazuhAlert, cooldown float64, held bool) (string, error) {
 	since := `COALESCE(occurred_at, triggered_at)`
 	if a.Late {
 		since = `triggered_at`
 	}
-	recent := pick(`datetime(`+since+`) > datetime('now', '-' || ? || ' seconds')`, since+` > NOW() - INTERVAL '1 second' * ?`)
+	recent := q.Pick(`datetime(`+since+`) > datetime('now', '-' || ? || ' seconds')`, since+` > NOW() - INTERVAL '1 second' * ?`)
 	ruleID := int64(rule.ID.ToNumber())
 	var query string
 	var args []any
