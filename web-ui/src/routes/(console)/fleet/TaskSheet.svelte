@@ -255,7 +255,11 @@
 						: t('fleet.section_script')}
 			>
 				{#if form.values.type === 'file_deploy'}
-					<Field label={t('fleet.prop_source')} error={form.errors.copy_url}>
+					<Field
+						label={t('fleet.prop_source')}
+						hint={form.errors.copy_url ? undefined : t('fleet.copy_url_required')}
+						error={form.errors.copy_url}
+					>
 						{#snippet children(f)}<Input
 								{...f}
 								class="mono"
@@ -265,7 +269,11 @@
 								bind:value={form.values.copy_url}
 							/>{/snippet}
 					</Field>
-					<Field label={t('fleet.prop_destination')} error={form.errors.copy_path}>
+					<Field
+						label={t('fleet.prop_destination')}
+						hint={form.errors.copy_path ? undefined : t('fleet.copy_path_required')}
+						error={form.errors.copy_path}
+					>
 						{#snippet children(f)}<Input
 								{...f}
 								class="mono"
