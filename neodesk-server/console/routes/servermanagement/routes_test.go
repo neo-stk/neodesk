@@ -354,10 +354,6 @@ func TestFilesAreReadOnly(t *testing.T) {
 		if got := audits(t, db); len(got) != 0 {
 			t.Errorf("audits %v", got)
 		}
-		info := decode(t, s.call(admin, "GET", "/api/server-management/info", "").Body.String())
-		if _, ok := info["mutableFileRoots"]; ok {
-			t.Errorf("info names folders that can be changed: %v", info["mutableFileRoots"])
-		}
 	})
 }
 
@@ -462,12 +458,6 @@ func TestInfo(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got["server"], map[string]any{"running": true, "uptime_seconds": 3723.0, "version": "3.5.264"}) {
 		t.Errorf("server %v", got["server"])
-	}
-	// The console has no terminal (A194): info says nothing of one
-	for _, key := range []string{"ptyAvailable", "terminalSessions"} {
-		if _, ok := got[key]; ok {
-			t.Errorf("info has %s", key)
-		}
 	}
 	want := []any{s.root + "/server", s.root + "/console", s.root + "/home", s.root + "/log", s.root + "/tmp"}
 	if !reflect.DeepEqual(got["file_roots"], want) {

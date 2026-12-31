@@ -163,13 +163,10 @@ type browser struct {
 	w       *world
 	cookies map[string]string
 	token   string
-	// ip is the client address the requests come from (X-Forwarded-For
-	// is not trusted, so each browser here is the test's loopback).
-	headers map[string]string
 }
 
 func (w *world) browser(role string) *browser {
-	b := &browser{w: w, cookies: map[string]string{}, headers: map[string]string{}}
+	b := &browser{w: w, cookies: map[string]string{}}
 	if role != "" {
 		if res := b.do(http.MethodGet, "/__test/signin/"+role, ""); res.status != http.StatusOK {
 			w.t.Fatalf("sign in %s: %d %s", role, res.status, res.body)

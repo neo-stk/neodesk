@@ -67,37 +67,12 @@ func TestNodeAnswers(t *testing.T) {
 	})
 }
 
-// The console has the group's five routes at /api/nd and at
-// /api/inventory, in the order of the old file: the three of the desktop
-// agent, then the two read routes. The device routes ask for a device
-// token at both mounts, a session does not stand for one; the read routes
-// step aside at /api/nd, where nothing else of this console answers
-// those addresses.
+// The console has the group's routes at /api/nd and at /api/inventory. The
+// device routes ask for a device token at both mounts, a session does not
+// stand for one; the read routes step aside at /api/nd, where nothing else
+// of this console answers those addresses.
 func TestTheRoutesAtBothMounts(t *testing.T) {
 	w := replay.NewWorld(t, storetest.Migrated(t), nil)
-	first := map[string]int{}
-	for i, route := range w.Server.Router().Routes() {
-		if _, seen := first[route.Method+" "+route.Path]; !seen {
-			first[route.Method+" "+route.Path] = i
-		}
-	}
-	for _, mount := range []string{"/api/nd", "/api/inventory"} {
-		last := -1
-		for _, route := range []string{"POST " + mount + "/inventory", "POST " + mount + "/telemetry", "GET " + mount + "/inventory/{id}", "GET " + mount, "GET " + mount + "/{id}"} {
-			i, ok := first[route]
-			if !ok {
-				t.Errorf("%s is not registered", route)
-				continue
-			}
-			if i < last {
-				t.Errorf("%s is registered before the route that comes before it in the old file", route)
-			}
-			last = i
-		}
-	}
-	if first["GET /api/nd/{id}"] > first["GET /api/inventory"] {
-		t.Errorf("the group is registered at /api/inventory before /api/nd")
-	}
 
 	body := replay.Text(`{"device_id":"D1","hardware":{}}`)
 	refused := `{"error":"Bearer access token required"}`

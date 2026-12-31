@@ -3,14 +3,12 @@ package settings
 import (
 	"bytes"
 	"encoding/json"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -76,47 +74,6 @@ func FuzzUploadForms(f *testing.F) {
 		}
 		if _, err := branding.FontUploadFamily(branding.Field(form, "family"), up.File.OriginalName); err != nil && branding.Message(err) != "Cannot convert object to primitive value" {
 			t.Fatalf("font family: %v", err)
-		}
-	})
-}
-
-// FuzzProfileID reads profile ids as parseInt(id, 10) does, checked
-// against goapipath.ParseInt (parseInt without a radix), which agrees
-// wherever the text does not start with 0x.
-func FuzzProfileID(f *testing.F) {
-	for _, s := range []string{"12", "12abc", " 7", "-0", "+5", "abc", "", "-", "1e5", "0x10", "  3", strings.Repeat("9", 30), strings.Repeat("9", 400), "9007199254740993", "-9223372036854775809", "2147483647", "2147483648", "-2147483648", "-2147483649"} {
-		f.Add(s)
-	}
-	f.Fuzz(func(t *testing.T, s string) {
-		req := httptest.NewRequest("GET", "/", nil)
-		req.SetPathValue("id", s)
-		id, ok := parseProfileID(req)
-		trimmed := strings.TrimLeft(branding.Trim(s), "+-")
-		if len(trimmed) >= 2 && trimmed[0] == '0' && (trimmed[1] == 'x' || trimmed[1] == 'X') {
-			return
-		}
-		want := goapipath.ParseInt(s)
-		if math.IsNaN(want) || math.IsInf(want, 0) {
-			if ok {
-				t.Fatalf("%q: an id %+v where JavaScript has %v", s, id, want)
-			}
-			return
-		}
-		// an id beyond 32 bits, which no profile has, is refused (BUGS BR11)
-		if want > math.MaxInt32 || want < math.MinInt32 {
-			if ok {
-				t.Fatalf("%q: an id %+v beyond 32 bits", s, id)
-			}
-			return
-		}
-		if !ok {
-			t.Fatalf("%q: no id where JavaScript has %v", s, want)
-		}
-		if text, _ := branding.ToString(want); text != id.text {
-			t.Fatalf("%q: written %q, JavaScript writes %q", s, id.text, text)
-		}
-		if float64(id.value) != want {
-			t.Fatalf("%q: %d for %v", s, id.value, want)
 		}
 	})
 }

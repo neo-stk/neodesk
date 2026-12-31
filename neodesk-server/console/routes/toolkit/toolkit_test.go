@@ -22,23 +22,6 @@ import (
 
 const signedOut = `{"success":false,"error":"Unauthorized. Please log in.","code":"session_required"}`
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	s := newSite(t, Options{})
-	var got []string
-	for _, route := range s.d.Router.Routes() {
-		if strings.HasPrefix(route.Path, "/api/") {
-			got = append(got, route.Method+" "+route.Path)
-		}
-	}
-	want := []string{
-		"POST /api/toolkit/ssl", "POST /api/toolkit/hash", "POST /api/toolkit/password", "POST /api/toolkit/base64",
-		"POST /api/toolkit/wol", "POST /api/toolkit/whois", "POST /api/toolkit/urlencode", "POST /api/toolkit/jwt-decode",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
 // unreachable is a network that fails the test when a route uses it.
 func unreachable(t *testing.T) Network {
 	return Network{

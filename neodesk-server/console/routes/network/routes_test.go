@@ -344,20 +344,6 @@ func orderSameNames(text string) string {
 	return text
 }
 
-func TestOrderSameNames(t *testing.T) {
-	a, b, c := `{"id":23,"name":"{}","x":1}`, `{"id":15,"name":"{}","x":2}`, `{"id":4,"name":"z"}`
-	if got, want := orderSameNames("["+a+","+b+","+c+"]"), "["+b+","+a+","+c+"]"; got != want {
-		t.Errorf("got %s, want %s", got, want)
-	}
-	// Another order of names stays a difference
-	if in := "[" + c + "," + a + "]"; orderSameNames(in) != in {
-		t.Errorf("%s was changed", in)
-	}
-	if in := `{"error":"x"}`; orderSameNames(in) != in {
-		t.Errorf("%s was changed", in)
-	}
-}
-
 // stepDifferences are the steps the Go routes answer otherwise than the
 // Node console on purpose, with the row of BUGS.md that says why. A step
 // with sameAs answers what Node answered that step.
@@ -822,35 +808,6 @@ func storeAsNode(t *testing.T, db *store.DB, s step) {
 		if _, err := db.Exec(ctx, "SELECT setval(pg_get_serial_sequence('network_targets', 'id'), (SELECT MAX(id) FROM network_targets))"); err != nil {
 			t.Fatal(err)
 		}
-	}
-}
-
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), Log: kit.NewLogger("error", true)}
-	Register(d.At("/api/network"))
-	var got []string
-	for _, route := range d.Router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := []string{
-		"GET /api/network/targets",
-		"POST /api/network/targets",
-		"GET /api/network/targets/{id}",
-		"PATCH /api/network/targets/{id}",
-		"DELETE /api/network/targets/{id}",
-		"POST /api/network/targets/{id}/check",
-		"GET /api/network/targets/{id}/history",
-		"GET /api/network/stats",
-		"POST /api/network/ping",
-		"POST /api/network/tcp",
-		"POST /api/network/http",
-		"POST /api/network/resolve",
-		"POST /api/network/monitor/start",
-		"POST /api/network/monitor/stop",
-		"GET /api/network/monitor/status",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

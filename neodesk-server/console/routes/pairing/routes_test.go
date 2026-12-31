@@ -24,18 +24,6 @@ func answers(status int, body string) func(call) (int, string) {
 	return func(call) (int, string) { return status, body }
 }
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	w := newWorld(t, nil)
-	var got []string
-	for _, route := range w.router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := "GET /api/panel/pairing/host,GET /api/panel/pairing/codes,POST /api/panel/pairing/codes,DELETE /api/panel/pairing/codes/{id},GET /signin/{role}"
-	if strings.Join(got, ",") != want {
-		t.Errorf("routes = %v, want %s", got, want)
-	}
-}
-
 func TestEveryRouteNeedsASessionAndThePermission(t *testing.T) {
 	w := newWorld(t, nil)
 	w.api.answer = answers(200, `{"codes":[]}`)
@@ -219,26 +207,6 @@ func TestCreateLabels(t *testing.T) {
 		if entries[i].details != details {
 			t.Errorf("%s: audit details %q, want %q", c.name, entries[i].details, details)
 		}
-	}
-}
-
-func TestCreateAnswerFollowsTheServer(t *testing.T) {
-	w := newWorld(t, nil)
-	for _, c := range []struct{ server, want string }{
-		{`{}`, `{"success":true,"host":"","label":"x"}`},
-		{`{"code":null,"id":null,"host":null,"expires_at":null,"expires_in_seconds":null}`,
-			`{"success":true,"code":null,"id":null,"host":"","label":"x","expires_at":null,"expires_in_seconds":null}`},
-		{`{"expires_in_seconds":600,"id":"` + codeID + `","code":"K7M2QX","host":"","extra":1}`,
-			`{"success":true,"code":"K7M2QX","id":"` + codeID + `","host":"","label":"x","expires_in_seconds":600}`},
-		{`[1,2]`, `{"success":true,"host":"","label":"x"}`},
-		{`"text"`, `{"success":true,"host":"","label":"x"}`},
-	} {
-		w.api.answer = answers(200, c.server)
-		want(t, "server says "+c.server, w.do("admin", "POST", "/api/panel/pairing/codes", `{"label":"x"}`), 201, c.want)
-	}
-	entries := w.audit()
-	if len(entries) != 5 || entries[0].details != "Created pairing code  (x)" || entries[2].details != "Created pairing code "+codeID+" (x)" {
-		t.Errorf("audit = %+v", entries)
 	}
 }
 

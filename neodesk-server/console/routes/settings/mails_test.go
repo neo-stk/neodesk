@@ -98,7 +98,7 @@ func TestMailPreviews(t *testing.T) {
 			t.Fatalf("send: %d %s", res.Status, res.Body)
 		}
 		sent := box.Sent()
-		if len(sent) != 1 || sent[0].To[0] != "admin@example.test" || !strings.HasPrefix(sent[0].Subject, "mail.alert.subject") && sent[0].Subject == "" {
+		if len(sent) != 1 || sent[0].To[0] != "admin@example.test" || strings.HasPrefix(sent[0].Subject, "mail.alert.subject") || sent[0].Subject == "" {
 			t.Errorf("sent %+v", sent)
 		}
 		for _, h := range sent[0].Headers {

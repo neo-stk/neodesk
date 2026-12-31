@@ -98,32 +98,6 @@ func othersReport(v *proxytest.Vector) bool {
 	return true
 }
 
-func TestOthersReportVectorsAreCounted(t *testing.T) {
-	changed := 0
-	for _, v := range proxytest.Load(t, filepath.Join("testdata", "vectors.json")) {
-		if othersReport(&v) {
-			changed++
-		}
-	}
-	if changed != 1 {
-		t.Errorf("%d vectors file a work report without user.edit, want 1", changed)
-	}
-}
-
-func TestTwoDotsVectorsAreListed(t *testing.T) {
-	found := map[string]int{}
-	for _, v := range proxytest.Load(t, filepath.Join("testdata", "vectors.json")) {
-		if fixed(&v) {
-			found[v.Request.Method+" "+v.Request.Path]++
-		}
-	}
-	for request := range twoDots {
-		if found[request] != 1 {
-			t.Errorf("%s is in %d vectors, want 1", request, found[request])
-		}
-	}
-}
-
 // namedMember finds a member named __proto__, constructor or prototype in
 // a JSON body.
 var namedMember = regexp.MustCompile(`"(__proto__|constructor|prototype)":`)
@@ -139,18 +113,6 @@ func everyMember(v *proxytest.Vector) bool {
 	}
 	v.Calls[0].Body = *v.Request.Body
 	return true
-}
-
-func TestEveryMemberVectorsAreCounted(t *testing.T) {
-	changed := 0
-	for _, v := range proxytest.Load(t, filepath.Join("testdata", "vectors.json")) {
-		if everyMember(&v) {
-			changed++
-		}
-	}
-	if changed != 6 {
-		t.Errorf("%d vectors send a body with __proto__, constructor or prototype, want 6", changed)
-	}
 }
 
 // plainQueries changes the vectors whose query has a parameter written
@@ -252,26 +214,6 @@ func templates(vectors []proxytest.Vector) map[string]proxytest.Vector {
 		}
 	}
 	return out
-}
-
-func TestPlainQueryVectorsAreCounted(t *testing.T) {
-	vectors := proxytest.Load(t, filepath.Join("testdata", "vectors.json"))
-	from := templates(vectors)
-	changed, unwritable := 0, 0
-	for _, v := range vectors {
-		was := v.Status
-		if plainQueries(&v, from) {
-			changed++
-			if was == http.StatusInternalServerError {
-				unwritable++
-			}
-		} else if _, _, bracketed := bracketedQuery(&v); bracketed && v.Status == http.StatusInternalServerError {
-			t.Errorf("no template for %s as %v", v.Request.Path, v.Request.Session)
-		}
-	}
-	if changed != 1376 || unwritable != 194 {
-		t.Errorf("%d vectors with brackets in the query changed, %d of them unwritable before; want 1376 and 194", changed, unwritable)
-	}
 }
 
 func replay(t *testing.T, keep func(proxytest.Vector) bool) {

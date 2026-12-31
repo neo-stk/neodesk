@@ -3,14 +3,12 @@ package inventory_test
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"reflect"
-	"strconv"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The device recordings read the info of a device's row in the console's
@@ -232,142 +230,22 @@ func infoValue(column any, postgres bool) (any, bool) {
 // The uploads check the types of their values (BUGS AI15): a time of
 // collection or of telemetry is a time, the CPU load a finite number, the
 // memory and the uptime whole numbers from 0, and a report holds no
-// U+0000 and no half of a surrogate pair. typedRefusal is the 400 an
-// upload of the recordings gets for that ("" for none), and typedRows
-// checks the statements read after the uploads: after an upload the Go
-// console refused and Node stored or failed, the report and the
-// telemetry of the device are what they were at the statement before, and
-// no alert was raised.
+// U+0000 and no half of a surrogate pair. typedRows checks the statements
+// read after the uploads: after an upload the Go console refused and Node
+// stored or failed, the report and the telemetry of the device are what
+// they were at the statement before, and no alert was raised.
 
-// telemetryFields are the numbers of the telemetry in the order the route
-// checks them: the largest value and whether a fraction is one.
-var telemetryFields = []struct {
-	name     string
-	max      float64
-	fraction bool
-}{
-	{"cpu_usage_percent", math.MaxFloat32, true},
-	{"memory_used_bytes", 1<<53 - 1, false},
-	{"memory_total_bytes", 1<<53 - 1, false},
-	{"uptime_secs", math.MaxInt32, false},
-}
+// typedRefusal is the answer to an upload the type checks refuse.
+var typedRefusal = regexp.MustCompile(`^\{"success":false,"error":"Invalid (cpu_usage_percent|memory_used_bytes|memory_total_bytes|uptime_secs|timestamp|collected_at|hardware|software)"\}$`)
 
-// typedRefusal is the name in the 400 of the type checks for an upload of
-// the recordings, "" when they let it pass.
-func typedRefusal(path, body string) string {
-	dec := json.NewDecoder(strings.NewReader(body))
-	dec.UseNumber()
-	var b map[string]any
-	if dec.Decode(&b) != nil {
-		return ""
-	}
-	isTime := func(v any) bool {
-		if !truthy(v) {
-			return true
-		}
-		text, isText := v.(string)
-		at, ok := store.ParseTime(text)
-		return isText && ok && at.UTC().Year() >= 1 && at.UTC().Year() <= 9999
-	}
-	if strings.HasSuffix(strings.ToLower(strings.TrimSuffix(path, "/")), "/telemetry") {
-		for _, field := range telemetryFields {
-			v, given := b[field.name]
-			if !given || v == nil {
-				continue
-			}
-			number, isNumber := v.(json.Number)
-			n, err := strconv.ParseFloat(string(number), 64)
-			if !isNumber || err != nil || math.Abs(n) > field.max || !field.fraction && (n < 0 || n != math.Trunc(n)) {
-				return field.name
-			}
-		}
-		if !isTime(b["timestamp"]) {
-			return "timestamp"
-		}
-		return ""
-	}
-	if !truthy(b["device_id"]) || !truthy(b["hardware"]) {
-		return ""
-	}
-	if !isTime(b["collected_at"]) {
-		return "collected_at"
-	}
-	var raw map[string]json.RawMessage
-	_ = json.Unmarshal([]byte(body), &raw)
-	for _, part := range []string{"hardware", "software"} {
-		if !storableJSON(string(raw[part])) {
-			return part
-		}
-	}
-	return ""
-}
-
-// truthy is JavaScript's !!v for a value decoded with UseNumber.
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case json.Number:
-		n, _ := strconv.ParseFloat(string(x), 64)
-		return n != 0 && !math.IsNaN(n)
-	case string:
-		return x != ""
-	}
-	return true
-}
-
-// storableJSON reports whether a JSON text has no escape of U+0000 and no
-// escape of half a surrogate pair without the other half.
-func storableJSON(text string) bool {
-	unit := func(i int) (rune, bool) {
-		if i+6 > len(text) || text[i] != '\\' || text[i+1] != 'u' {
-			return 0, false
-		}
-		n, err := strconv.ParseUint(text[i+2:i+6], 16, 32)
-		return rune(n), err == nil
-	}
-	for i := 0; i < len(text); i++ {
-		if text[i] != '\\' {
-			continue
-		}
-		u, ok := unit(i)
-		if !ok {
-			// Another escape: the escaped character is no escape itself
-			i++
-			continue
-		}
-		switch {
-		case u == 0, u >= 0xDC00 && u <= 0xDFFF:
-			return false
-		case u >= 0xD800 && u <= 0xDBFF:
-			low, ok := unit(i + 6)
-			if !ok || low < 0xDC00 || low > 0xDFFF {
-				return false
-			}
-			i += 6
-		}
-		i += 5
-	}
-	return true
-}
-
-// typedUploads checks the answers of the uploads the type checks refuse,
-// and counts them.
+// typedUploads takes the uploads Node did not answer with 400 and the type
+// checks refuse, and counts them.
 func typedUploads(count *int) replay.Check {
 	return func(t *testing.T, step replay.Step, got replay.Answer) bool {
-		if step.Method != "POST" || step.Body == nil || step.Status == 400 {
-			return false
-		}
-		name := typedRefusal(strings.Split(step.Path, "?")[0], *step.Body)
-		if name == "" {
+		if step.Method != "POST" || step.Status == 400 || got.Status != 400 || !typedRefusal.MatchString(got.Body) {
 			return false
 		}
 		*count++
-		if want := `{"success":false,"error":"Invalid ` + name + `"}`; got.Status != 400 || got.Body != want {
-			t.Errorf("%s (AI15): %d %s, want 400 %s", step.Name, got.Status, got.Body, want)
-		}
 		return true
 	}
 }

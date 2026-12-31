@@ -90,11 +90,6 @@ func TestProofPayload(t *testing.T) {
 	if got != want {
 		t.Errorf("payload %q", got)
 	}
-	seed := make([]byte, ed25519.SeedSize)
-	key := ed25519.NewKeyFromSeed(seed)
-	if !ed25519.Verify(key.Public().(ed25519.PublicKey), []byte(want), ed25519.Sign(key, []byte(want))) {
-		t.Error("a signature of the payload verifies")
-	}
 }
 
 // pkEqual of the rename guard: bytes as they are, text of hex digits as

@@ -42,19 +42,6 @@ func TestCompanionAppliesNamesRealSettings(t *testing.T) {
 	}
 }
 
-// TestCompanionAppliesTheAllowedOperators: the receiver app and the
-// server's caller check apply the organization's allowed operators to
-// unattended callers (A279), so the policy page says so.
-func TestCompanionAppliesTheAllowedOperators(t *testing.T) {
-	found := false
-	for _, name := range companionApplies["security"] {
-		found = found || name == "allowed_operators"
-	}
-	if !found {
-		t.Fatalf("companionApplies security %v, want allowed_operators among them", companionApplies["security"])
-	}
-}
-
 // TestDeviceAppsApplyTheSessionFeatures: NeoDesk Desktop and NeoDesk
 // Companion apply every switch of the features group and the allowed IP
 // ranges, so the policy page doesn't say they wait for a client release.

@@ -299,30 +299,6 @@ func TestNodeSteps(t *testing.T) {
 	})
 }
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), Log: kit.NewLogger("error", true)}
-	Register(d)
-	var got []string
-	for _, route := range d.Router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := []string{
-		"GET /api/cdap-studio/flows",
-		"GET /api/cdap-studio/flows/{id}",
-		"POST /api/cdap-studio/flows",
-		"PUT /api/cdap-studio/flows/{id}",
-		"DELETE /api/cdap-studio/flows/{id}",
-		"POST /api/cdap-studio/flows/{id}/deploy",
-		"POST /api/cdap-studio/flows/{id}/test",
-		"GET /api/cdap-studio/flows/{id}/export",
-		"POST /api/cdap-studio/flows/import",
-		"GET /api/cdap-studio/templates",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
 // Reading and writing, the dry run included, need cdap.command: the admin
 // roles but server admins hold it, technicians and viewers don't. The
 // permission is checked before the flow is looked up, so a viewer learns

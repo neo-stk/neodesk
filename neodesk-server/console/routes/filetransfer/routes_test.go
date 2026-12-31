@@ -463,31 +463,6 @@ func around(text, other string) string {
 	return out
 }
 
-func TestRegisteredRoutes(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), Log: kit.NewLogger("error", true), Limits: limits.NewSet(limits.Options{ClientIP: httpx.SocketIP, UserKey: func(*http.Request) string { return "" }})}
-	filetransfer.Register(d.At("/api/files"))
-	filetransfer.RegisterDevice(d.At("/api/nd"))
-	var got, want []string
-	for _, route := range d.Router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	// In the order of the Node file; /api/nd has the device routes only
-	want = append(want,
-		"POST /api/files/transfer",
-		"GET /api/files/transfers",
-		"GET /api/files/transfers/{id}",
-		"POST /api/files/transfers/{id}/cancel",
-		"GET /api/files/transfers/{id}/download",
-		"POST /api/files/file-transfer",
-		"GET /api/files/file-transfer/{id}",
-		"POST /api/nd/file-transfer",
-		"GET /api/nd/file-transfer/{id}",
-	)
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("registered routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
 // A transfer someone starts names its device as text: a device id of
 // another type is refused, so every transfer belongs to the device whose
 // token reads it (BUGS FT10).

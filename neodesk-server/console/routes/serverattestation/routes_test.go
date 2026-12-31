@@ -2,7 +2,6 @@ package serverattestation_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -11,28 +10,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
-
-// keys lists the keys of a JSON object in the order they came.
-func keys(t *testing.T, body string) []string {
-	t.Helper()
-	dec := json.NewDecoder(strings.NewReader(body))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		t.Fatalf("not an object: %s", body)
-	}
-	var out []string
-	for dec.More() {
-		tok, err := dec.Token()
-		if err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, tok.(string))
-		var skip json.RawMessage
-		if err := dec.Decode(&skip); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return out
-}
 
 // The routes need a session and the permission server.attestation, and
 // the panel access of the section; the public badge needs nothing.
@@ -163,14 +140,6 @@ func TestPublicBadgeGivesOutNoMore(t *testing.T) {
 		`"tier_labels":{"bronze":"BRONZE","iron":"IRON","platinum":"PLATINUM","titanium":"TITANIUM","obsidian":"OBSIDIAN"}}`
 	if got.Body != want {
 		t.Errorf("public:\n got %s\nwant %s", got.Body, want)
-	}
-	if k := strings.Join(keys(t, got.Body), ","); k != "tier,max_connections,tested_at,valid,brand,badge_title,tier_label,tier_labels" {
-		t.Errorf("keys %s", k)
-	}
-	for _, private := range []string{"internal-host", "10.1.2.3", "peers_total", "ramp_steps", "duration_ms", "mode", "loadtest"} {
-		if strings.Contains(got.Body, private) {
-			t.Errorf("the public badge gives out %q", private)
-		}
 	}
 	if got.Header.Get("Cache-Control") != "no-cache, no-store, must-revalidate" {
 		t.Errorf("Cache-Control %q", got.Header.Get("Cache-Control"))

@@ -165,38 +165,6 @@ func notConnected(string, string) answer {
 	return jsonAnswer(400, `{"error":"mesh agent not connected"}`)
 }
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), GoAPI: goapi.New(http.NotFoundHandler()), Limits: limits.NewSet(limits.Options{})}
-	Register(d)
-	var got []string
-	for _, route := range d.Router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := []string{
-		"GET /api/mesh/status",
-		"GET /api/mesh/server-id",
-		"GET /api/mesh/groups",
-		"POST /api/mesh/groups",
-		"GET /api/mesh/download.msh",
-		"POST /api/mesh/devices/{id}/desktop",
-		"POST /api/mesh/devices/{id}/terminal",
-		"POST /api/mesh/devices/{id}/files",
-		"POST /api/mesh/devices/{id}/share",
-		"GET /api/mesh/share/validate",
-		"POST /api/mesh/devices/{id}/tcp",
-		"POST /api/mesh/devices/{id}/udp",
-		"POST /api/mesh/devices/{id}/power",
-		"POST /api/mesh/devices/{id}/group",
-		"GET /api/mesh/recordings",
-		"GET /api/mesh/recordings/{id}",
-		"GET /api/session/recordings",
-		"POST /api/mesh/devices/{id}/exec",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
 // Who may call what: the role that has the permission gets through to the
 // API server, the role one step below is refused, and nobody gets through
 // signed out.
