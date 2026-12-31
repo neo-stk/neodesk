@@ -1093,10 +1093,10 @@ function Test-FromSourceFindsTheCheckout {
     foreach ($part in 'web-ui', 'remote-gateway') {
         if (-not (Get-Command Get-RepoDir -ErrorAction SilentlyContinue) -or -not (Test-Path (Join-Path (Get-RepoDir) $part) -PathType Container)) { Fail "from a checkout's install folder $part is not found" }
     }
-    # The functions take web-ui, remote-gateway and the old patch folder
+    # The functions take web-ui and remote-gateway
     # from the checkout, not from the script's own folder
     $text = ($ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false) | ForEach-Object { $_.Extent.Text }) -join "`n"
-    foreach ($part in 'web-ui', 'remote-gateway', 'hbbs-patch-v2') {
+    foreach ($part in 'web-ui', 'remote-gateway') {
         if ($text -match [regex]::Escape('Join-Path $script:ScriptDir "' + $part)) { Fail "neodesk.ps1 looks for $part next to the script" }
     }
     if ($text -match [regex]::Escape('git -C $script:ScriptDir')) { Fail "neodesk.ps1 reads the commit of the script's folder" }

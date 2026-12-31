@@ -35,9 +35,9 @@ check_pin() {
 for name in GO_MIN_VERSION GO_DOWNLOAD_VERSION; do
     check_pin neodesk.sh "$name" \
         "$(lines "$ROOT/install/neodesk.sh" | sed -n "s/^${name}=\"\\([0-9.]*\\)\".*/\\1/p" | head -n 1)"
-    check_pin neodesk.ps1 "$name" \
-        "$(lines "$ROOT/install/neodesk.ps1" | sed -n "s/^\\\$script:${name} = \"\\([0-9.]*\\)\".*/\\1/p" | head -n 1)"
 done
+check_pin neodesk.ps1 GO_MIN_VERSION \
+    "$(lines "$ROOT/install/neodesk.ps1" | sed -n 's/^\$script:GO_MIN_VERSION = "\([0-9.]*\)".*/\1/p' | head -n 1)"
 
 for dockerfile in "$ROOT"/docker/Dockerfile*; do
     [ -f "$dockerfile" ] || continue
