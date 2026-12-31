@@ -508,7 +508,7 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 	if command == updateNowCommand {
 		if prior, _ := s.updateNowOf(deviceID); prior != nil {
 			update, _ := s.headlessUpdateStateOf(deviceID)
-			switch prior.standsAt(peer.Version, update, time.Now()) {
+			switch prior.standsAt(peer.Version, s.headlessIsNewest(peer.Version), update, time.Now()) {
 			case updateNowQueued, updateNowStarted, updateNowWaiting, updateNowUpdating:
 				writeJSON(w, http.StatusConflict, map[string]any{"error": "update_in_progress"})
 				return

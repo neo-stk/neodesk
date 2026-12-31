@@ -4161,7 +4161,8 @@
     "update_now_refused": "デバイスは更新の依頼を受け付けませんでした。",
     "update_now_refused_not_elevated": "デバイスがこのサーバーによる管理を許可していないため、更新を依頼できません。",
     "update_now_refused_no_self_update": "このインストールは自動で更新されません。インストールしたときと同じ方法で更新してください。",
-    "update_now_refused_command_not_supported": "このバージョンの NeoDesk には更新を依頼できません。一度手動で更新してください。"
+    "update_now_refused_command_not_supported": "このバージョンの NeoDesk には更新を依頼できません。一度手動で更新してください。",
+    "update_now_newest": "このデバイスではすでに最新バージョンが動作しています。"
   },
   "device_response": {
     "allow": "新しいセッションを許可",

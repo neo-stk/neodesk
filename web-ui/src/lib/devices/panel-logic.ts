@@ -105,7 +105,8 @@ const REQUEST_STATES = [
 	'waiting',
 	'updating',
 	'done',
-	'unchanged'
+	'unchanged',
+	'newest'
 ] as const;
 const WAITS_FOR = ['session', 'terminal', 'task', 'audit_record'];
 const REFUSALS = ['not_elevated', 'no_self_update', 'command_not_supported'];
@@ -126,7 +127,7 @@ export function canUpdateNow(d: PanelDevice, can: Can): boolean {
 		!d.banned &&
 		!d.remote_target &&
 		can('device.edit') &&
-		!['queued', 'started', 'updating'].includes(state)
+		!['queued', 'started', 'waiting', 'updating'].includes(state)
 	);
 }
 

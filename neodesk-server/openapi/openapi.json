@@ -10807,9 +10807,10 @@
                         "waiting",
                         "updating",
                         "done",
-                        "unchanged"
+                        "unchanged",
+                        "newest"
                        ],
-                       "description": "queued: on its way to the device; no_answer: the device didn't fetch it in time; refused: see code; started: looking for a newer version; waiting: for what is open to be closed; updating: being put in place; done: the device runs another version than when it was asked; unchanged: it took the request and still runs the same version"
+                       "description": "queued: on its way to the device; no_answer: the device didn't fetch it in time; refused: see code; started: looking for a newer version; waiting: for what is open to be closed; updating: being put in place; done: the device runs another version than when it was asked; unchanged: it took the request and still runs the same version; newest: the device has the newest version already"
                       },
                       "waits_for": {
                        "type": "array",
@@ -10822,7 +10823,7 @@
                          "audit_record"
                         ]
                        },
-                       "description": "What was open when the device answered, with waiting only"
+                       "description": "What was open when the device answered, with waiting only. An open terminal is named terminal, not session"
                       },
                       "code": {
                        "type": "string",
@@ -107011,9 +107012,10 @@
                 "waiting",
                 "updating",
                 "done",
-                "unchanged"
+                "unchanged",
+                "newest"
                ],
-               "description": "queued: on its way to the device; no_answer: the device didn't fetch it in time; refused: see code; started: looking for a newer version; waiting: for what is open to be closed; updating: being put in place; done: the device runs another version than when it was asked; unchanged: it took the request and still runs the same version"
+               "description": "queued: on its way to the device; no_answer: the device didn't fetch it in time; refused: see code; started: looking for a newer version; waiting: for what is open to be closed; updating: being put in place; done: the device runs another version than when it was asked; unchanged: it took the request and still runs the same version; newest: the device has the newest version already"
               },
               "waits_for": {
                "type": "array",
@@ -107026,7 +107028,7 @@
                  "audit_record"
                 ]
                },
-               "description": "What was open when the device answered, with waiting only"
+               "description": "What was open when the device answered, with waiting only. An open terminal is named terminal, not session"
               },
               "code": {
                "type": "string",

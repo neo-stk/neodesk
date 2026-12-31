@@ -176,6 +176,46 @@ func tooManyPackages() map[string][]byte {
 	return files
 }
 
+// A folder serves the packages it has. One that is added later comes with the
+// next look, and one that isn't the signed file keeps the release back.
+func TestHeadlessFolderWithSomePackages(t *testing.T) {
+	const other = "neodesk-headless-1.7.3-windows-x86_64.zip"
+	ctx := context.Background()
+	s, dir := headlessFolder(t, nil)
+	if err := os.Remove(filepath.Join(dir, other)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PrepareHeadless(ctx); err != nil {
+		t.Fatalf("without one package: %v", err)
+	}
+	if got := packageText(t, s.Headless(), headlessTar); got != "linux" {
+		t.Errorf("the package that is there: %q", got)
+	}
+	if _, ok := s.Headless().Package(other); ok {
+		t.Error("the missing package is handed out")
+	}
+	if err := os.WriteFile(filepath.Join(dir, other), []byte("windows"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PrepareHeadless(ctx); err != nil || packageText(t, s.Headless(), other) != "windows" {
+		t.Errorf("the package that was added isn't served: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, other), []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PrepareHeadless(ctx); err == nil || s.Headless() != nil {
+		t.Errorf("a release with another file is served: %v", err)
+	}
+	for _, name := range []string{headlessTar, other} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.PrepareHeadless(ctx); err == nil || errors.Is(err, ErrNoHeadless) || s.Headless() != nil {
+		t.Errorf("a folder without any package: %v", err)
+	}
+}
+
 func TestHeadlessReleaseIsRefused(t *testing.T) {
 	asset := func(m map[string]any, key string, value any) {
 		for _, a := range m["assets"].([]map[string]any) {

@@ -44,6 +44,11 @@ test('Update now is offered where the device takes it, to accounts that edit dev
 	expect(canUpdateNow(asked(undefined, undefined, { banned: true }), editor)).toBe(false);
 	expect(canUpdateNow(asked(undefined, undefined, { telemetry: {} }), editor)).toBe(false);
 	expect(canUpdateNow(asked({ state: 'queued' }), editor)).toBe(false);
+	expect(canUpdateNow(asked({ state: 'waiting' }), editor)).toBe(false);
+	expect(canUpdateNow(asked({ state: 'newest' }), editor)).toBe(true);
+	expect(updateLines(asked({ state: 'newest' }))).toEqual([
+		{ key: 'device_detail.update_now_newest', open: [] }
+	]);
 	expect(canUpdateNow(asked({ state: 'refused' }), editor)).toBe(true);
 });
 

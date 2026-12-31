@@ -4167,7 +4167,8 @@
     "update_now_refused": "Az eszköz nem fogadta el a frissítési kérést.",
     "update_now_refused_not_elevated": "Az eszköz nem engedi, hogy ez a kiszolgáló kezelje, ezért nem kérhető tőle frissítés.",
     "update_now_refused_no_self_update": "Ez a telepítés nem frissíti magát. Frissítsd ugyanúgy, ahogyan telepítve lett.",
-    "update_now_refused_command_not_supported": "A NeoDesk ezen verziójától nem kérhető frissítés. Frissítsd egyszer kézzel."
+    "update_now_refused_command_not_supported": "A NeoDesk ezen verziójától nem kérhető frissítés. Frissítsd egyszer kézzel.",
+    "update_now_newest": "Az eszközön már a legújabb verzió fut."
   },
   "device_response": {
     "allow": "Új munkamenetek engedélyezése",
