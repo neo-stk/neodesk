@@ -80,7 +80,6 @@ export interface NativeUploadFile {
 	lastModified: number;
 	/** The desktop shell's read handle, as it gave it */
 	__rdNativeHandle: unknown;
-	__rdNativePath: unknown;
 	slice(start?: number, end?: number): NativeUploadSlice;
 }
 
@@ -210,10 +209,6 @@ function bytesToBase64(data: unknown): string {
 	return btoa(binary);
 }
 
-function base64ToBytes(b64: unknown): Uint8Array {
-	return coerceBinaryPayload(b64);
-}
-
 /**
  * Build a duck-typed File-like object backed by a native read handle.
  * @param info - { handle, name, size, modifiedTime|modified_time }
@@ -231,7 +226,6 @@ function createNativeUploadFile(info: unknown): NativeUploadFile | null {
 		size: Number(answerField(info, 'size') || 0),
 		lastModified: Number(modified),
 		__rdNativeHandle: answerField(info, 'handle'),
-		__rdNativePath: answerField(info, 'path') || null,
 		slice(start?: number, end?: number): NativeUploadSlice {
 			const handle = answerField(info, 'handle');
 			const offset = Math.max(0, Number(start || 0));
@@ -243,7 +237,7 @@ function createNativeUploadFile(info: unknown): NativeUploadFile | null {
 						offset: offset,
 						length: length
 					}).then((payload) => {
-						const bytes = bufferBytes(base64ToBytes(payload));
+						const bytes = bufferBytes(coerceBinaryPayload(payload));
 						return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 					});
 				}
@@ -280,8 +274,6 @@ export class LocalFiles {
 
 	static isDesktopBridge = isDesktopBridge;
 	static createNativeUploadFile = createNativeUploadFile;
-	static bytesToBase64 = bytesToBase64;
-	static base64ToBytes = base64ToBytes;
 	static coerceBinaryPayload = coerceBinaryPayload;
 
 	get currentPath(): string {
@@ -572,14 +564,6 @@ export class LocalFiles {
 			console.warn('[LocalFiles] save to folder failed:', e);
 			return false;
 		}
-	}
-
-	async mkdirp(path: string): Promise<boolean> {
-		if (isDesktopBridge()) {
-			await desktopInvoke('desktop_mkdir_p', { path: path });
-			return true;
-		}
-		return false;
 	}
 
 	/**

@@ -198,7 +198,6 @@ export class MockLocalFiles extends LocalFiles {
 			size: entry.size || 0,
 			lastModified: 0,
 			__rdNativeHandle: null,
-			__rdNativePath: null,
 			slice: () => ({ arrayBuffer: async () => new ArrayBuffer(0) })
 		};
 	}
