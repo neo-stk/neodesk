@@ -335,7 +335,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		if rule.ScopeDeviceID.Truthy() && !strictEqual(rule.ScopeDeviceID, deviceID) {
 			continue
 		}
-		op, err := jsString(rule.ConditionOp)
+		op, err := rule.ConditionOp.Text()
 		if err != nil {
 			return err
 		}
@@ -366,9 +366,9 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		severity := rule.Severity.Or(jsbind.String("warning"))
 		var decision Decision
 		if e.opts.Gate != nil {
-			ruleID, _ := jsString(rule.ID)
-			device, _ := jsString(deviceID)
-			sev, _ := jsString(severity)
+			ruleID, _ := rule.ID.Text()
+			device, _ := deviceID.Text()
+			sev, _ := severity.Text()
 			decision = e.opts.Gate.Decide(ctx, Due{RuleID: ruleID, DeviceID: device, Severity: sev, At: e.now()})
 		}
 		if decision.Drop {
@@ -438,7 +438,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		}
 		var device string
 		if err == nil {
-			device, err = jsString(deviceID)
+			device, err = deviceID.Text()
 		}
 		if err != nil {
 			e.log.Error("Failed to create alert: " + jsbind.Message(err))
@@ -454,9 +454,9 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		}
 		e.log.Info("ALERT fired: " + message + " for " + device)
 		if e.opts.Integrations != nil {
-			ruleID, _ := jsString(rule.ID)
-			ruleName, _ := jsString(rule.Name)
-			sev, _ := jsString(severity)
+			ruleID, _ := rule.ID.Text()
+			ruleName, _ := rule.Name.Text()
+			sev, _ := severity.Text()
 			data := map[string]any{
 				"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
 				"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,

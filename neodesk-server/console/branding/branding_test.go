@@ -787,7 +787,7 @@ func TestAppearanceAndReadability(t *testing.T) {
 		if Stringify(good) != `{"ok":true,"issues":[]}` {
 			t.Errorf("readability of a readable palette: %s", Stringify(good))
 		}
-		if ratio, ok := contrastRatio("#000000", "#ffffff"); !ok || ratio != 21 {
+		if ratio, ok := ContrastRatio("#000000", "#ffffff"); !ok || ratio != 21 {
 			t.Errorf("contrast of black on white = %v, %v", ratio, ok)
 		}
 	})

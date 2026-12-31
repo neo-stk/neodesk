@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // Tests of the settings snapshot that need neither Node nor, unless a
@@ -49,7 +50,7 @@ func restoreSettings(t *testing.T, s *Service, snapshot string) RestoreResult {
 
 func addressBooks(t *testing.T, in *install) string {
 	t.Helper()
-	rows, err := readStrings(context.Background(), in.db, `SELECT username || '|' || ab_type || '|' || data FROM address_books ORDER BY username, ab_type`)
+	rows, err := store.ReadStrings(context.Background(), in.db, `SELECT username || '|' || ab_type || '|' || data FROM address_books ORDER BY username, ab_type`)
 	if err != nil {
 		t.Fatal(err)
 	}

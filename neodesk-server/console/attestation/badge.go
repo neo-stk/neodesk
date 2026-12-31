@@ -232,8 +232,8 @@ func BuildPublicSummary(result any, p *Presentation) *branding.Object {
 		return o
 	}
 	o.Set("tier", tier)
-	o.Set("max_connections", or(branding.Field(result, "max_connections"), float64(0)))
-	o.Set("tested_at", or(or(branding.Field(result, "tested_at"), branding.Field(result, "completed_at")), nil))
+	o.Set("max_connections", branding.Or(branding.Field(result, "max_connections"), float64(0)))
+	o.Set("tested_at", branding.Or(branding.Or(branding.Field(result, "tested_at"), branding.Field(result, "completed_at")), nil))
 	o.Set("valid", branding.Field(result, "valid") != false)
 	if p != nil {
 		o.Set("brand", p.Brand)
@@ -242,14 +242,6 @@ func BuildPublicSummary(result any, p *Presentation) *branding.Object {
 		o.Set("tier_labels", labels(p.TierLabels))
 	}
 	return o
-}
-
-// or is a || b.
-func or(a, b any) any {
-	if branding.Truthy(a) {
-		return a
-	}
-	return b
 }
 
 // tierOf is result && result.tier: the tier a presentation is made for.
@@ -294,11 +286,11 @@ func SignInBadge(ctx context.Context, settings Settings, brandName string, t Tra
 	}
 	badge := branding.NewObject()
 	badge.Set("tier", text)
-	badge.Set("brand", or(branding.Field(summary, "brand"), ""))
-	badge.Set("badge_title", or(branding.Field(summary, "badge_title"), ""))
+	badge.Set("brand", branding.Or(branding.Field(summary, "brand"), ""))
+	badge.Set("badge_title", branding.Or(branding.Field(summary, "badge_title"), ""))
 	// The summary's tier_label is the presentation's; a function there
 	// is truthy and is left out of the JSON
-	badge.Set("tier_label", value(or(p.TierLabel, "")))
+	badge.Set("tier_label", value(branding.Or(p.TierLabel, "")))
 	return badge
 }
 

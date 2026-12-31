@@ -69,7 +69,7 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 	res := ImportResult{Restored: []string{}, Skipped: []string{}, Warnings: []string{}}
 	var tables any = branding.NewObject()
 	if truthy(dump) {
-		if t := prop(dump, "tables"); truthy(t) {
+		if t := branding.Field(dump, "tables"); truthy(t) {
 			tables = t
 		}
 	}
@@ -218,7 +218,7 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 
 // liveTables are the tables the database has.
 func liveTables(ctx context.Context, db *store.DB) (map[string]bool, error) {
-	names, err := readStrings(ctx, db, db.Pick(`SELECT name FROM sqlite_master WHERE type='table'`,
+	names, err := store.ReadStrings(ctx, db, db.Pick(`SELECT name FROM sqlite_master WHERE type='table'`,
 		`SELECT table_name FROM information_schema.tables
 			WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'`))
 	if err != nil {
@@ -233,7 +233,7 @@ func liveTables(ctx context.Context, db *store.DB) (map[string]bool, error) {
 func withoutShareLogin(rows []any) []any {
 	out := make([]any, 0, len(rows))
 	for _, row := range rows {
-		if key, _ := prop(row, "key").(string); key == shareLoginSetting {
+		if key, _ := branding.Field(row, "key").(string); key == shareLoginSetting {
 			continue
 		}
 		out = append(out, row)
@@ -345,7 +345,7 @@ func keepHeldRecordings(ctx context.Context, db *store.DB, live map[string]bool,
 	if _, has := cols["hold_ms"]; !has {
 		return nil
 	}
-	ids, err := readStrings(ctx, db, `SELECT id FROM recording_recordings WHERE `+heldRecording)
+	ids, err := store.ReadStrings(ctx, db, `SELECT id FROM recording_recordings WHERE `+heldRecording)
 	if err != nil {
 		return fmt.Errorf("held recordings: %w", err)
 	}
@@ -355,7 +355,7 @@ func keepHeldRecordings(ctx context.Context, db *store.DB, live map[string]bool,
 	held := sets.Of(ids...)
 	dumped := func(key string) func(row any) bool {
 		return func(row any) bool {
-			v, ok := prop(row, key).(string)
+			v, ok := branding.Field(row, key).(string)
 			return ok && held[v]
 		}
 	}
@@ -515,7 +515,7 @@ func writeRows(ctx context.Context, tx *store.Tx, j *tableJob) error {
 			if !has || !isSafeIdent(k) {
 				continue
 			}
-			v := prop(row, k)
+			v := branding.Field(row, k)
 			if text, ok := isBufferObject(v); ok {
 				v = buffer(nodeBase64(text))
 			}

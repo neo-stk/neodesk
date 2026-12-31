@@ -180,7 +180,7 @@ func RenameTagAcrossScope(ctx context.Context, devices []*goapi.Object, groups [
 			return res, err
 		}
 		if !ok {
-			res.Errors = append(res.Errors, jsString(device.Get("id")))
+			res.Errors = append(res.Errors, goapi.String(device.Get("id")))
 			res.Skipped++
 			continue
 		}
@@ -236,7 +236,7 @@ func DeleteTagAcrossScope(ctx context.Context, devices []*goapi.Object, groups [
 			return res, err
 		}
 		if !ok {
-			res.Errors = append(res.Errors, jsString(device.Get("id")))
+			res.Errors = append(res.Errors, goapi.String(device.Get("id")))
 			res.Skipped++
 			continue
 		}

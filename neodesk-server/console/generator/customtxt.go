@@ -45,7 +45,7 @@ const (
 // name. The app takes it as its name.
 func companionAppName(name any) string {
 	if truthy(name) {
-		if text := jsTrim(jsString(name)); text != "" && text != OldDefaultAppName {
+		if text := jsTrim(goapi.String(name)); text != "" && text != OldDefaultAppName {
 			return text
 		}
 	}
@@ -59,7 +59,7 @@ func BuildCompanionCustomTxt(o CustomTxtOptions) *goapi.Object {
 		if !truthy(v) {
 			return ""
 		}
-		return jsTrim(jsString(v))
+		return jsTrim(goapi.String(v))
 	}
 	disable := "N"
 	if o.DisableSettings {

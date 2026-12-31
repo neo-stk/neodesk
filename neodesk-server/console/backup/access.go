@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -277,15 +278,15 @@ func originOfDump(ctx context.Context, db *store.DB, live map[string]bool, table
 		if !live[origins[i].table] {
 			return nil
 		}
-		values, _ := readStrings(ctx, db, originQuery(i, ""))
+		values, _ := store.ReadStrings(ctx, db, originQuery(i, ""))
 		return values
 	}, func(i int) []string {
-		rows, _ := prop(tables, origins[i].table).([]any)
+		rows, _ := branding.Field(tables, origins[i].table).([]any)
 		values := make([]string, 0, len(rows))
 		for _, row := range rows {
 			parts := make([]string, len(origins[i].columns))
 			for n, c := range origins[i].columns {
-				parts[n] = idText(prop(row, c))
+				parts[n] = idText(branding.Field(row, c))
 			}
 			values = append(values, strings.Join(parts, "\n"))
 		}
@@ -308,11 +309,11 @@ func idText(v any) string {
 // another number is left out, and so is one linked to the same person at the
 // single sign-on's provider (db.SignOnLink): a person has one account.
 func keepAccount(ctx context.Context, db *store.DB, jobs []*tableJob, id int64) error {
-	names, err := readStrings(ctx, db, `SELECT username FROM users WHERE id = ?`, id)
+	names, err := store.ReadStrings(ctx, db, `SELECT username FROM users WHERE id = ?`, id)
 	if err != nil || len(names) != 1 {
 		return err
 	}
-	links, err := readStrings(ctx, db, `SELECT sso_issuer || CAST(? AS TEXT) || sso_subject FROM users WHERE id = ? AND sso_issuer IS NOT NULL AND sso_subject IS NOT NULL`, "\n", id)
+	links, err := store.ReadStrings(ctx, db, `SELECT sso_issuer || CAST(? AS TEXT) || sso_subject FROM users WHERE id = ? AND sso_issuer IS NOT NULL AND sso_subject IS NOT NULL`, "\n", id)
 	if err != nil {
 		return err
 	}
@@ -332,8 +333,8 @@ func keepAccount(ctx context.Context, db *store.DB, jobs []*tableJob, id int64) 
 			j.keptNote = gosrvdb.SignOnAddressKey(id)
 		}
 		j.skip = func(row any) bool {
-			return idText(prop(row, column)) == number || column == "id" && (idText(prop(row, "username")) == names[0] ||
-				slices.Contains(links, idText(prop(row, "sso_issuer"))+"\n"+idText(prop(row, "sso_subject"))))
+			return idText(branding.Field(row, column)) == number || column == "id" && (idText(branding.Field(row, "username")) == names[0] ||
+				slices.Contains(links, idText(branding.Field(row, "sso_issuer"))+"\n"+idText(branding.Field(row, "sso_subject"))))
 		}
 	}
 	return nil
@@ -408,17 +409,17 @@ const (
 
 // isSignOnNote reports whether a dumped row of server_config is a note.
 func isSignOnNote(row any) bool {
-	key, _ := prop(row, "key").(string)
+	key, _ := branding.Field(row, "key").(string)
 	return strings.HasPrefix(key, signOnNotePrefix)
 }
 
 // notesOfDump are the notes of a dump by their key.
 func notesOfDump(tables any) map[string]string {
 	notes := map[string]string{}
-	rows, _ := prop(tables, "server_config").([]any)
+	rows, _ := branding.Field(tables, "server_config").([]any)
 	for _, row := range rows {
 		if isSignOnNote(row) {
-			notes[idText(prop(row, "key"))] = idText(prop(row, "value"))
+			notes[idText(branding.Field(row, "key"))] = idText(branding.Field(row, "value"))
 		}
 	}
 	return notes
@@ -428,8 +429,8 @@ func notesOfDump(tables any) map[string]string {
 func notesOfUsers(users []any) map[string]string {
 	notes := map[string]string{}
 	for _, u := range users {
-		if note, _ := prop(u, signOnNoteMember).(string); note != "" {
-			notes[signOnNotePrefix+idText(prop(u, "id"))] = note
+		if note, _ := branding.Field(u, signOnNoteMember).(string); note != "" {
+			notes[signOnNotePrefix+idText(branding.Field(u, "id"))] = note
 		}
 	}
 	return notes

@@ -51,7 +51,7 @@ func TestRestoresAFullBackupFromBefore400(t *testing.T) {
 		b := withBrandingService(t, in, s)
 
 		check := s.ValidateFullBackup(archive)
-		if !check.Valid || prop(check.Manifest, "db_type") != "sqlite" || check.Manifest.(*branding.Object).Has("dbType") {
+		if !check.Valid || branding.Field(check.Manifest, "db_type") != "sqlite" || check.Manifest.(*branding.Object).Has("dbType") {
 			t.Fatalf("validation %v %v, manifest %s", check.Valid, check.Errors, branding.Stringify(check.Manifest))
 		}
 		res, err := s.RestoreFullBackup(ctx, archive, RestoreOptions{Database: true})

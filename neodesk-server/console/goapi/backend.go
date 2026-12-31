@@ -131,13 +131,13 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 	} else {
 		byPeer := make(map[string]*Object, len(rows))
 		for _, row := range rows {
-			byPeer[jsString(row.Get("peer_id"))] = row
+			byPeer[String(row.Get("peer_id"))] = row
 		}
 		for _, peer := range peers {
 			if peer == nil {
 				continue
 			}
-			si := byPeer[jsString(peer.Get("id"))]
+			si := byPeer[String(peer.Get("id"))]
 			if si == nil {
 				continue
 			}
@@ -193,14 +193,14 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 		column = "last_online"
 	}
 	ascending := filters.SortOrder == "asc"
-	order := newCollator()
+	order := NewCollator()
 	sort.SliceStable(peers, func(i, j int) bool {
-		a := jsString(or(peers[i].Get(column), ""))
-		z := jsString(or(peers[j].Get(column), ""))
+		a := String(or(peers[i].Get(column), ""))
+		z := String(or(peers[j].Get(column), ""))
 		if ascending {
-			return order.compare(a, z) < 0
+			return order.Compare(a, z) < 0
 		}
-		return order.compare(z, a) < 0
+		return order.Compare(z, a) < 0
 	})
 	return peers, failed
 }
@@ -227,7 +227,7 @@ func (b *Backend) overlayFolders(ctx context.Context, devices ...*Object) error 
 // overlayFolder sets folder_id from the console's assignment of the device,
 // as a number when the stored value is one.
 func overlayFolder(peer *Object, assignments map[string]any) {
-	raw, ok := assignments[jsString(peer.Get("id"))]
+	raw, ok := assignments[String(peer.Get("id"))]
 	if !ok {
 		return
 	}
@@ -366,7 +366,7 @@ func (b *Backend) UpdateDevice(ctx context.Context, id string, data *Object) *Ob
 	fields := NewObject()
 	for _, key := range []string{"note", "user", "display_name"} {
 		if data.Has(key) {
-			fields.Set(key, jsString(data.Get(key)))
+			fields.Set(key, String(data.Get(key)))
 		}
 	}
 	if fields.Len() > 0 {

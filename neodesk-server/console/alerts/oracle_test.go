@@ -933,7 +933,7 @@ func TestEngineAsNodeOnRows(t *testing.T) {
 			blur := func(lines [][2]string) [][2]string {
 				out := make([][2]string, len(lines))
 				for k, line := range lines {
-					if at := strings.Index(line[1], "Failed to create alert: "); at >= 0 && !strings.HasSuffix(line[1], errNotPrimitive.Error()) {
+					if at := strings.Index(line[1], "Failed to create alert: "); at >= 0 && !strings.HasSuffix(line[1], jsbind.ErrNotPrimitive.Error()) {
 						line[1] = line[1][:at] + "Failed to create alert: (database)"
 					}
 					out[k] = line

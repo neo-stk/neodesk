@@ -15,6 +15,7 @@
 package companionreleases
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -330,7 +331,7 @@ func (s *Service) ListCached() []Release {
 		if err != nil {
 			continue
 		}
-		manifest, err := goapi.Parse([]byte(decodeUTF8(raw)))
+		manifest, err := goapi.Parse([]byte(string(bytes.Runes(raw))))
 		if err != nil || manifest == nil {
 			// a manifest of null has no imported_at to read
 			continue

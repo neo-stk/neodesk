@@ -178,11 +178,11 @@ func str(a []any, i int) string {
 	if v == nil {
 		return ""
 	}
-	return jsString(v)
+	return String(v)
 }
 
 // id returns argument i as the text the Node client's id check saw:
 // String(value || "").
 func id(a []any, i int) string {
-	return jsString(or(arg(a, i), ""))
+	return String(or(arg(a, i), ""))
 }

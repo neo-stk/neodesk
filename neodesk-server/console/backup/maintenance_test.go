@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // A backup carries the maintenance windows, the paused and muted rules,
@@ -38,7 +40,7 @@ func TestBackupCarriesMaintenance(t *testing.T) {
 				`SELECT days || ':' || start_time || '-' || end_time || ':' || summary FROM maintenance_quiet_hours`:                         "mon:20:00-07:00:drop",
 				`SELECT window_name FROM maintenance_alert_marks`:                                                                            "Patch night",
 			} {
-				got, err := readStrings(ctx, in.db, query)
+				got, err := store.ReadStrings(ctx, in.db, query)
 				if err != nil {
 					t.Fatal(err)
 				}

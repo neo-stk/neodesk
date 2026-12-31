@@ -394,7 +394,7 @@ func folderReleaseTag(dir, subName string) (tag, version string, ok bool) {
 	if err != nil {
 		return "", "", false
 	}
-	manifest, err := goapi.Parse([]byte(decodeUTF8(raw)))
+	manifest, err := goapi.Parse([]byte(string(bytes.Runes(raw))))
 	if err == nil && manifest != nil {
 		if v := jsTrim(jsString(goapi.Dig(manifest, "version"), "")); v != "" && isReleaseTag(releasePrefix+v) {
 			return releasePrefix + v, v, true
@@ -540,7 +540,7 @@ func (h *httpsSource) resolve(ctx context.Context) ([]mirrorRelease, error) {
 		}
 		return nil, err
 	}
-	manifest, err := goapi.Parse([]byte(decodeUTF8(manifestBody)))
+	manifest, err := goapi.Parse([]byte(string(bytes.Runes(manifestBody))))
 	if err != nil || manifest == nil {
 		return nil, errMirrorUnreachable
 	}

@@ -47,7 +47,7 @@ func (s *Service) AvailablePlatforms() []Platform {
 	supported := map[string]bool{}
 	targets, _ := s.BuildCapabilities().Get("targets").([]any)
 	for _, t := range targets {
-		supported[jsString(prop(t, "platform"))+"/"+jsString(prop(t, "arch"))+"/"+jsString(prop(t, "format"))] = true
+		supported[goapi.String(prop(t, "platform"))+"/"+goapi.String(prop(t, "arch"))+"/"+goapi.String(prop(t, "format"))] = true
 	}
 	for _, p := range Platforms {
 		if supported[p.Key()] {
@@ -87,7 +87,7 @@ func (s *Service) platformStatusReason(p Platform, caps *goapi.Object) string {
 			parts := make([]string, len(missing))
 			for i, m := range missing {
 				if m != nil {
-					parts[i] = jsString(m)
+					parts[i] = goapi.String(m)
 				}
 			}
 			return "local_builder_toolchain_missing:" + strings.Join(parts, ",")
@@ -95,7 +95,7 @@ func (s *Service) platformStatusReason(p Platform, caps *goapi.Object) string {
 		return "local_builder_toolchain_missing"
 	}
 	for _, t := range targets {
-		if jsString(prop(t, "platform"))+"/"+jsString(prop(t, "arch"))+"/"+jsString(prop(t, "format")) == p.Key() {
+		if goapi.String(prop(t, "platform"))+"/"+goapi.String(prop(t, "arch"))+"/"+goapi.String(prop(t, "format")) == p.Key() {
 			return ""
 		}
 	}
@@ -117,7 +117,7 @@ func (s *Service) PlatformCatalog() []PlatformStatus {
 	}
 	out := make([]PlatformStatus, 0, len(Platforms))
 	for _, p := range Platforms {
-		st := PlatformStatus{Platform: p.Platform, Arch: p.Arch, Format: p.Format, Label: p.Label, Available: available[p.Key()], Provider: jsString(caps.Get("mode"))}
+		st := PlatformStatus{Platform: p.Platform, Arch: p.Arch, Format: p.Format, Label: p.Label, Available: available[p.Key()], Provider: goapi.String(caps.Get("mode"))}
 		if !st.Available {
 			if reason := s.platformStatusReason(p, caps); reason != "" {
 				st.Reason = &reason
@@ -130,9 +130,9 @@ func (s *Service) PlatformCatalog() []PlatformStatus {
 
 // requestedPlatform is a platform as a request names it.
 func requestedPlatform(v any) (platform, arch, format string) {
-	return jsString(or(or(prop(v, "platform"), prop(v, "os")), "")),
-		jsString(or(prop(v, "arch"), "x64")),
-		jsString(or(prop(v, "format"), "portable"))
+	return goapi.String(or(or(prop(v, "platform"), prop(v, "os")), "")),
+		goapi.String(or(prop(v, "arch"), "x64")),
+		goapi.String(or(prop(v, "format"), "portable"))
 }
 
 // filterPlatforms is the available platforms a list names; nil is all.
@@ -327,7 +327,7 @@ func (s *Service) atInstalledSource(ctx context.Context, row *Bundle) (*Bundle, 
 	if err != nil {
 		return nil, err
 	}
-	installed := jsString(or(prop(state, "installed_commit"), ""))
+	installed := goapi.String(or(prop(state, "installed_commit"), ""))
 	if !commitPattern.MatchString(installed) || strings.EqualFold(installed, row.ClientCommit.String) {
 		return row, nil
 	}
@@ -759,16 +759,16 @@ func parseRowBranding(raw string) any {
 // buildAPIServer is the API address a build's custom.txt names.
 func (s *Service) buildAPIServer(branding any) string {
 	if v := prop(branding, "api_server"); truthy(v) {
-		return jsTrim(jsString(v))
+		return jsTrim(goapi.String(v))
 	}
 	host := or(prop(branding, "server_host"), s.opts.ServerInfo.DefaultServerHost())
 	useHTTPS := truthy(nullish(prop(branding, "use_https"), true))
-	port := jsString(or(prop(branding, "api_port"), s.opts.ServerInfo.DefaultAPIPort()))
+	port := goapi.String(or(prop(branding, "api_port"), s.opts.ServerInfo.DefaultAPIPort()))
 	scheme := "http"
 	if useHTTPS {
 		scheme = "https"
 	}
-	address := serverinfo.HostForURL(jsString(host))
+	address := serverinfo.HostForURL(goapi.String(host))
 	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
 		return scheme + "://" + address
 	}
@@ -854,7 +854,7 @@ func (s *Service) findManifestArtifact(root string, manifest any, platform, arch
 	assets, _ := prop(manifest, "assets").([]any)
 	var matches []any
 	for _, a := range assets {
-		key := strings.ToLower(jsString(or(prop(a, "platform"), ""))) + "/" + strings.ToLower(jsString(or(prop(a, "arch"), ""))) + "/" + strings.ToLower(jsString(or(prop(a, "format"), "portable")))
+		key := strings.ToLower(goapi.String(or(prop(a, "platform"), ""))) + "/" + strings.ToLower(goapi.String(or(prop(a, "arch"), ""))) + "/" + strings.ToLower(goapi.String(or(prop(a, "format"), "portable")))
 		if key == target {
 			matches = append(matches, a)
 		}
@@ -863,7 +863,7 @@ func (s *Service) findManifestArtifact(root string, manifest any, platform, arch
 		return "", errors.New("embedded_manifest_asset_target_count_invalid:" + platform + "/" + arch)
 	}
 	name := tmpl(matches[0], "name")
-	candidate := s.absPath(root, jsString(prop(matches[0], "name")))
+	candidate := s.absPath(root, goapi.String(prop(matches[0], "name")))
 	rel, err := filepath.Rel(s.absPath(root), candidate)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) ||
 		!strings.HasSuffix(strings.ToLower(candidate), artifactExtension(platform, format)) || !isFile(candidate) {
@@ -955,7 +955,7 @@ func (s *Service) validateEmbeddedManifest(outputDir string, bundle *Bundle, req
 		return nil, errors.New("embedded_manifest_external_config")
 	}
 	if bundle != nil && bundle.ClientCommit.String != "" &&
-		strings.ToLower(jsString(or(prop(manifest, "client_commit"), ""))) != strings.ToLower(bundle.ClientCommit.String) {
+		strings.ToLower(goapi.String(or(prop(manifest, "client_commit"), ""))) != strings.ToLower(bundle.ClientCommit.String) {
 		return nil, errors.New("embedded_manifest_client_commit_mismatch")
 	}
 	assets, isList := prop(manifest, "assets").([]any)
@@ -981,7 +981,7 @@ func (s *Service) validateEmbeddedManifest(outputDir string, bundle *Bundle, req
 			return nil, errors.New("embedded_manifest_asset_target_invalid:" + key)
 		}
 		targets[key] = true
-		if !sha256Text.MatchString(jsString(or(prop(a, "sha256"), ""))) {
+		if !sha256Text.MatchString(goapi.String(or(prop(a, "sha256"), ""))) {
 			return nil, errors.New("embedded_manifest_asset_checksum_missing:" + name)
 		}
 		size, isNumber := prop(a, "size").(float64)
@@ -1000,7 +1000,7 @@ func (s *Service) validateEmbeddedManifest(outputDir string, bundle *Bundle, req
 		if err != nil {
 			return nil, err
 		}
-		if !strings.EqualFold(actual, jsString(prop(a, "sha256"))) {
+		if !strings.EqualFold(actual, goapi.String(prop(a, "sha256"))) {
 			return nil, errors.New("embedded_manifest_asset_checksum_mismatch:" + name)
 		}
 	}
@@ -1068,7 +1068,7 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 		var updateAssets []ManifestAsset
 		assets, _ := prop(manifest, "assets").([]any)
 		for _, a := range assets {
-			have[jsString(prop(a, "platform"))+"/"+jsString(prop(a, "arch"))+"/"+jsString(or(prop(a, "format"), "portable"))] = true
+			have[goapi.String(prop(a, "platform"))+"/"+goapi.String(prop(a, "arch"))+"/"+goapi.String(or(prop(a, "format"), "portable"))] = true
 		}
 		for _, p := range platforms {
 			targetKey := p.Platform + "/" + providerArch(p.Arch) + "/" + p.Format

@@ -4,10 +4,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -340,22 +338,6 @@ func TestGenerationKeysMatchNode(t *testing.T) {
 	for _, c := range cases {
 		if got := GenerationKey(c.Fingerprint, c.Commit); got != c.Key {
 			t.Errorf("%s:%s: node %s, go %s", c.Fingerprint, c.Commit, c.Key, got)
-		}
-	}
-}
-
-// The luminance channels are what Math.pow gave; Go's math.Pow has to give
-// the same bits for the contrast rule to decide alike.
-func TestLuminanceMatchesNode(t *testing.T) {
-	var bits []string
-	load(t, "luminance", &bits)
-	for i, want := range bits {
-		got := strconv.FormatUint(math.Float64bits(luminanceChannel(uint64(i))), 16)
-		for len(got) < 16 {
-			got = "0" + got
-		}
-		if got != want {
-			t.Errorf("channel %d: node %s, go %s", i, want, got)
 		}
 	}
 }

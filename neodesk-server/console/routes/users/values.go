@@ -19,10 +19,6 @@ import (
 // jsbind.Value, the value JSON.parse gave the old console; the functions
 // here are the JavaScript expressions the routes wrote on it.
 
-// errNotPrimitive is the TypeError JavaScript throws when it turns an
-// object into text whose own toString member hides the method.
-var errNotPrimitive = errors.New("Cannot convert object to primitive value")
-
 // refusal is an error the routes answer with its status and its text, as
 // the errors with a status the old routes threw.
 type refusal struct {
@@ -149,35 +145,12 @@ func member(body middleware.JSONObject, name string) jsbind.Value {
 	return jsbind.Of(body.Get(name))
 }
 
-// text is String(v). An object with its own toString member cannot be
-// turned into text, also inside a list.
-func text(v jsbind.Value) (string, error) {
-	if hidesToString(v) {
-		return "", errNotPrimitive
-	}
-	return v.ToString(), nil
-}
-
-func hidesToString(v jsbind.Value) bool {
-	switch {
-	case v.IsObject():
-		return !v.Member("toString").IsUndefined()
-	case v.IsArray():
-		for _, item := range v.Items() {
-			if hidesToString(item) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // textOr is String(v || fallback).
 func textOr(v jsbind.Value, fallback string) (string, error) {
 	if !v.Truthy() {
 		return fallback, nil
 	}
-	return text(v)
+	return v.Text()
 }
 
 // trimmedOr is String(v || fallback).trim().
@@ -277,7 +250,7 @@ func normalizeEmail(v jsbind.Value) (*string, error) {
 	if v.IsUndefined() || v.IsNull() {
 		return nil, nil
 	}
-	s, err := text(v)
+	s, err := v.Text()
 	if err != nil {
 		return nil, err
 	}

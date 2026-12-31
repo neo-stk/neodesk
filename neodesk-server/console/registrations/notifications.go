@@ -70,10 +70,10 @@ func (s *Service) lanNotification(row *goapi.Object) (*goapi.Object, float64) {
 	if row.Get("id") == nil {
 		return nil, 0
 	}
-	deviceID := jsString(orValue(row.Get("device_id"), ""))
+	deviceID := goapi.String(orValue(row.Get("device_id"), ""))
 	createdAt, ms := s.createdAt(orValue(row.Get("created_at"), row.Get("updated_at")))
 	return goapi.NewObject(
-		"id", "registration:lan:"+jsString(row.Get("id")),
+		"id", "registration:lan:"+goapi.String(row.Get("id")),
 		"title", orValue(row.Get("hostname"), deviceID),
 		"message", message(deviceID, row.Get("platform"), row.Get("ip_address")),
 		"icon", "how_to_reg",
@@ -83,9 +83,9 @@ func (s *Service) lanNotification(row *goapi.Object) (*goapi.Object, float64) {
 		"kind", "registration",
 		"source", "lan",
 		"device_id", deviceID,
-		"hostname", jsString(orValue(row.Get("hostname"), "")),
-		"platform", jsString(orValue(row.Get("platform"), "")),
-		"ip", jsString(orValue(row.Get("ip_address"), "")),
+		"hostname", goapi.String(orValue(row.Get("hostname"), "")),
+		"platform", goapi.String(orValue(row.Get("platform"), "")),
+		"ip", goapi.String(orValue(row.Get("ip_address"), "")),
 		"status", "pending",
 	), ms
 }
@@ -98,7 +98,7 @@ func (s *Service) enrollmentNotification(v any) (*goapi.Object, float64) {
 	if enrollment == nil || !goapi.Truthy(enrollment.Get("device_id")) {
 		return nil, 0
 	}
-	deviceID := jsString(enrollment.Get("device_id"))
+	deviceID := goapi.String(enrollment.Get("device_id"))
 	createdAt, ms := s.createdAt(enrollment.Get("created_at"))
 	return goapi.NewObject(
 		"id", "registration:enrollment:"+deviceID,
@@ -111,9 +111,9 @@ func (s *Service) enrollmentNotification(v any) (*goapi.Object, float64) {
 		"kind", "registration",
 		"source", "enrollment",
 		"device_id", deviceID,
-		"hostname", jsString(orValue(enrollment.Get("hostname"), "")),
-		"platform", jsString(orValue(enrollment.Get("platform"), "")),
-		"ip", jsString(orValue(enrollment.Get("ip"), "")),
+		"hostname", goapi.String(orValue(enrollment.Get("hostname"), "")),
+		"platform", goapi.String(orValue(enrollment.Get("platform"), "")),
+		"ip", goapi.String(orValue(enrollment.Get("ip"), "")),
 		"status", "pending",
 	), ms
 }
@@ -134,7 +134,7 @@ func message(deviceID string, platform, ip any) string {
 	var parts []string
 	for _, v := range []any{deviceID, platform, ip} {
 		if goapi.Truthy(v) {
-			parts = append(parts, jsString(v))
+			parts = append(parts, goapi.String(v))
 		}
 	}
 	return strings.Join(parts, " · ")

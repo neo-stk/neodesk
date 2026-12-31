@@ -265,7 +265,7 @@ func (f *fakeGitHub) RoundTrip(r *http.Request) (*http.Response, error) {
 func dispatchedRequestID(r *http.Request) string {
 	raw, _ := io.ReadAll(r.Body)
 	body, _ := parseJSON(string(raw))
-	return jsString(or(prop(prop(body, "inputs"), "request_id"), ""))
+	return goapi.String(or(prop(prop(body, "inputs"), "request_id"), ""))
 }
 
 // runListWith is a run list with run 7 at commit abc, named after the
@@ -449,7 +449,7 @@ func TestGithubActionsBuildTakesItsOwnRun(t *testing.T) {
 			case r.Method == http.MethodPost && strings.HasSuffix(u, "/dispatches"):
 				raw, _ := io.ReadAll(r.Body)
 				body, _ := parseJSON(string(raw))
-				id := jsString(or(prop(prop(body, "inputs"), "request_id"), ""))
+				id := goapi.String(or(prop(prop(body, "inputs"), "request_id"), ""))
 				if !current && id != "" {
 					return reply(422, []byte(`{"message":"Unexpected inputs provided: [\"request_id\"]"}`))
 				}

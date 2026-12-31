@@ -272,7 +272,7 @@ func (r *filesReplay) fontSteps() {
 	registered := 0
 	for i, entry := range steps {
 		step := property(entry, "step")
-		a := args(object("a", or(property(step, "args"), []any{})))
+		a := args(object("a", Or(property(step, "args"), []any{})))
 		r.google.requests = nil
 		var value any = Undefined
 		var err error
@@ -376,7 +376,7 @@ func (r *filesReplay) fontSteps() {
 			if asked == nil {
 				asked = []any{}
 			}
-			if got, want := Stringify(asked), Stringify(or(property(entry, "requests"), []any{})); got != want {
+			if got, want := Stringify(asked), Stringify(Or(property(entry, "requests"), []any{})); got != want {
 				t.Errorf("font step %d %s: requests\n got  %s\n want %s", i, clip(Stringify(step)), got, want)
 			}
 		}

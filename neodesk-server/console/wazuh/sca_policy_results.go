@@ -86,7 +86,7 @@ const prunePolicyFilesEvery = 24 * time.Hour
 // NeoDesk didn't make.
 func (s *Service) prunePolicyFiles(ctx context.Context) (int, error) {
 	cutoff := s.o.Now().Add(-policyFilesKept).UnixMilli()
-	old, err := readNames(ctx, s.o.DB, `SELECT name FROM wazuh_policy_files WHERE made_ms < ?`, cutoff)
+	old, err := store.ReadStrings(ctx, s.o.DB, `SELECT name FROM wazuh_policy_files WHERE made_ms < ?`, cutoff)
 	if err != nil || len(old) == 0 {
 		return 0, err
 	}
@@ -122,23 +122,6 @@ func (s *Service) prunePolicyFiles(ctx context.Context) (int, error) {
 		dropped += int(n)
 	}
 	return dropped, nil
-}
-
-func readNames(ctx context.Context, db *store.DB, query string, args ...any) ([]string, error) {
-	rows, err := db.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out = append(out, name)
-	}
-	return out, rows.Err()
 }
 
 // placedPolicy is the policy file the device's report says NeoDesk placed

@@ -27,7 +27,7 @@ func DefaultLoginSlides() []any {
 // normalizeLoginPromoMode returns the sign-in layout: classic, single or
 // slides, and classic for anything else.
 func normalizeLoginPromoMode(mode any) string {
-	switch m := toLower(trim(toString(or(mode, "")))); m {
+	switch m := toLower(trim(toString(Or(mode, "")))); m {
 	case "classic", "single", "slides":
 		return m
 	}
@@ -37,7 +37,7 @@ func normalizeLoginPromoMode(mode any) string {
 // normalizeThemeMode returns system, dark, light or custom. The old value
 // auto and everything unknown become dark.
 func normalizeThemeMode(mode any) string {
-	switch m := toString(or(mode, "dark")); m {
+	switch m := toString(Or(mode, "dark")); m {
 	case "system", "dark", "light", "custom":
 		return m
 	}
@@ -104,11 +104,11 @@ func sanitizeLoginSlides(raw any) []any {
 			continue
 		}
 		fallbackID := "slide-" + strconv.Itoa(i+1)
-		slideKey := keepRunes(toLower(trim(toString(or(property(item, "slide_key"), "")))), isSlideKeyRune)
+		slideKey := keepRunes(toLower(trim(toString(Or(property(item, "slide_key"), "")))), isSlideKeyRune)
 		if len(slideKey) > 32 {
 			slideKey = ""
 		}
-		idRaw := substring(trim(toString(or(or(property(item, "id"), slideKey), fallbackID))), 64)
+		idRaw := substring(trim(toString(Or(Or(property(item, "id"), slideKey), fallbackID))), 64)
 		id := keepRunes(idRaw, isSlideIDRune)
 		if id == "" {
 			id = fallbackID
@@ -122,8 +122,8 @@ func sanitizeLoginSlides(raw any) []any {
 			"slide_key", slideKey,
 			"order", float64(len(out)),
 			"image_url", imageURL,
-			"title", substring(toString(or(property(item, "title"), "")), 120),
-			"body", substring(toString(or(property(item, "body"), "")), 400),
+			"title", substring(toString(Or(property(item, "title"), "")), 120),
+			"body", substring(toString(Or(property(item, "body"), "")), 400),
 			"overlay", overlay,
 		))
 	}
@@ -137,8 +137,8 @@ func sanitizeLoginSlides(raw any) []any {
 // logo_type "default", or what older versions stored as the default (the
 // icon "dns", the old logo image, or a type whose content is empty).
 func usesDefaultLogo(branding any) bool {
-	b := or(branding, NewObject())
-	logoType := toString(or(property(b, "logo_type"), ""))
+	b := Or(branding, NewObject())
+	logoType := toString(Or(property(b, "logo_type"), ""))
 	if logoType == "default" {
 		return true
 	}
@@ -151,6 +151,6 @@ func usesDefaultLogo(branding any) bool {
 	if logoURL := property(b, "logo_url"); logoType == "image" && Truthy(logoURL) {
 		return logoURL == LegacyDefaultLogoURL
 	}
-	icon := trim(toString(or(property(b, "logo_icon"), "")))
+	icon := trim(toString(Or(property(b, "logo_icon"), "")))
 	return icon == "" || icon == "dns"
 }

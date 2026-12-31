@@ -7,40 +7,11 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // What the notification view model did with values in JavaScript, for
 // the values package goapi reads JSON into: nil, bool, float64, string,
 // []any and *goapi.Object.
-
-// jsString is String(v). An object is "[object Object]".
-func jsString(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return t
-	case bool:
-		return strconv.FormatBool(t)
-	case float64:
-		return jsbind.NumberString(t)
-	case []any:
-		return joinList(t, ",")
-	}
-	return "[object Object]"
-}
-
-// joinList is list.join(sep): null elements are empty.
-func joinList(list []any, sep string) string {
-	parts := make([]string, len(list))
-	for i, item := range list {
-		if item != nil {
-			parts[i] = jsString(item)
-		}
-	}
-	return strings.Join(parts, sep)
-}
 
 // orValue is a || b.
 func orValue(a, b any) any {
@@ -75,7 +46,7 @@ func dateValue(v any, loc *time.Location) (ms float64, ok bool) {
 	case string:
 		return parseDate(t, loc)
 	case []any:
-		return parseDate(joinList(t, ","), loc)
+		return parseDate(goapi.String(t), loc)
 	}
 	return 0, false
 }

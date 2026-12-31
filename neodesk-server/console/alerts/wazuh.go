@@ -178,23 +178,6 @@ func CheckWazuhRule(r WazuhRule) string {
 	return ""
 }
 
-func joinNames(list []string) string {
-	if len(list) == 0 {
-		return ""
-	}
-	return "," + strings.Join(list, ",") + ","
-}
-
-func splitNames(s string) []string {
-	out := []string{}
-	for _, v := range strings.Split(strings.Trim(s, ","), ",") {
-		if v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
 // SetWazuhRule writes the Wazuh part of a rule.
 func SetWazuhRule(ctx context.Context, q store.Querier, ruleID int64, r WazuhRule) error {
 	if r.BrakePerHour == 0 {
@@ -212,7 +195,7 @@ func SetWazuhRule(ctx context.Context, q store.Querier, ruleID int64, r WazuhRul
 		mitre = excluded.mitre, devices = excluded.devices, connection_id = excluded.connection_id, unlinked = excluded.unlinked,
 		neodesk_events = excluded.neodesk_events, open_ticket = excluded.open_ticket, brake_per_hour = excluded.brake_per_hour,
 		actions = excluded.actions, actions_by = excluded.actions_by`,
-		ruleID, r.MinLevel, joinNames(r.Groups), joinNames(r.RuleIDs), joinNames(r.MITRE), r.Devices, r.ConnectionID,
+		ruleID, r.MinLevel, store.JoinList(r.Groups), store.JoinList(r.RuleIDs), store.JoinList(r.MITRE), r.Devices, r.ConnectionID,
 		b2i(r.Unlinked), b2i(r.NeoDeskEvents), b2i(r.OpenTicket), r.BrakePerHour, string(actions), r.ActionsBy)
 	if err != nil {
 		return fmt.Errorf("set the Wazuh part of alert rule %d: %w", ruleID, err)
@@ -258,7 +241,7 @@ func WazuhRules(ctx context.Context, q store.Querier) (map[string]*WazuhRule, er
 				return nil, fmt.Errorf("read the actions of alert rule %d: %w", id, err)
 			}
 		}
-		r.Groups, r.RuleIDs, r.MITRE = splitNames(groups), splitNames(ids), splitNames(mitre)
+		r.Groups, r.RuleIDs, r.MITRE = store.SplitList(groups), store.SplitList(ids), store.SplitList(mitre)
 		r.Unlinked, r.NeoDeskEvents, r.OpenTicket = unlinked != 0, neodesk != 0, ticket != 0
 		out[strconv.FormatInt(id, 10)] = &r
 	}
@@ -571,7 +554,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 		return false, -1, err
 	}
 	severity := rule.Severity.Or(jsbind.String("warning"))
-	sev, _ := jsString(severity)
+	sev, _ := severity.Text()
 	ruleID := int64(rule.ID.ToNumber())
 	var decision Decision
 	if e.opts.Gate != nil {

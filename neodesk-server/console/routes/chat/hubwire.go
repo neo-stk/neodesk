@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -109,7 +111,7 @@ func auditTo(log *auditlog.Log) func(ctx context.Context, userID int64, action s
 			return
 		}
 		var parts []string
-		for _, k := range sortedKeys(details) {
+		for _, k := range slices.Sorted(maps.Keys(details)) {
 			parts = append(parts, k+"="+toText(details[k]))
 		}
 		if err := log.Write(ctx, userID, action, strings.Join(parts, " "), ""); err != nil {
@@ -130,19 +132,6 @@ func toText(v any) string {
 		return strconv.FormatBool(t)
 	}
 	return ""
-}
-
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	for i := 1; i < len(keys); i++ {
-		for j := i; j > 0 && keys[j] < keys[j-1]; j-- {
-			keys[j], keys[j-1] = keys[j-1], keys[j]
-		}
-	}
-	return keys
 }
 
 // deliverV1 hands a message of version 2 to the sockets of version 1 of a

@@ -35,20 +35,6 @@ var (
 	errNullToObjct = jsTypeError("Cannot convert undefined or null to object")
 )
 
-// prop is v[key] for a parsed value: the member of an object, undefined
-// for anything else. A string has no members a backup uses.
-func prop(v any, key string) any {
-	o, ok := v.(*branding.Object)
-	if !ok || o == nil {
-		return branding.Undefined
-	}
-	value, has := o.Get(key)
-	if !has {
-		return branding.Undefined
-	}
-	return value
-}
-
 // readProp is v.key where JavaScript throws for null and undefined.
 func readProp(v any, key string) (any, error) {
 	switch v.(type) {
@@ -58,7 +44,7 @@ func readProp(v any, key string) (any, error) {
 	if v == branding.Undefined {
 		return nil, jsTypeError("Cannot read properties of undefined (reading '" + key + "')")
 	}
-	return prop(v, key), nil
+	return branding.Field(v, key), nil
 }
 
 // objectKeys is Object.keys(v): an object's keys, a string's indexes, an

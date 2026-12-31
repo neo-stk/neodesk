@@ -649,10 +649,10 @@ func (s *Service) ValidateFullBackup(buf []byte) Validation {
 		return Validation{Errors: []string{"manifest.json is not valid JSON: " + errorText(err)}}
 	}
 	var errs []string
-	if prop(manifest, "_format") != FullFormatName {
+	if branding.Field(manifest, "_format") != FullFormatName {
 		errs = append(errs, "Archive is not a NeoDesk full backup (wrong _format)")
 	}
-	version := prop(manifest, "_version")
+	version := branding.Field(manifest, "_version")
 	if n, isNumber := version.(float64); !isNumber || n > FullFormatVersion {
 		errs = append(errs, "Unsupported full-backup version: "+jsString(version))
 	} else if n < 2 {
@@ -1063,7 +1063,7 @@ var serverTables = map[string]bool{
 // dumpHasServerTables reports whether a dump holds any of the server's own
 // tables, as every dump of a 3.6 install does.
 func dumpHasServerTables(dump any) bool {
-	tables := prop(dump, "tables")
+	tables := branding.Field(dump, "tables")
 	for _, e := range entriesOf(tables) {
 		if serverTables[e.key] {
 			return true

@@ -110,7 +110,7 @@ func tmpl(v any, name string) string {
 	if o == nil || !o.Has(name) {
 		return "undefined"
 	}
-	return jsString(o.Get(name))
+	return goapi.String(o.Get(name))
 }
 
 func isFile(p string) bool {

@@ -155,8 +155,8 @@ func TestJSString(t *testing.T) {
 		{[]any{"a", nil, 2.0, []any{"b"}}, "a,,2,b"}, {NewObject("a", 1.0), "[object Object]"}, {7, "7"}, {int64(8), "8"},
 	}
 	for _, c := range cases {
-		if got := jsString(c.v); got != c.want {
-			t.Errorf("jsString(%#v) = %q, want %q", c.v, got, c.want)
+		if got := String(c.v); got != c.want {
+			t.Errorf("String(%#v) = %q, want %q", c.v, got, c.want)
 		}
 	}
 }

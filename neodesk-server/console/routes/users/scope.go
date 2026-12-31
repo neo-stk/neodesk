@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -29,11 +30,11 @@ func plainMember(body middleware.JSONObject, name string) any {
 // that exists. It returns the strategy's guid.
 func (h *handlers) checkScope(ctx context.Context, body middleware.JSONObject) (string, error) {
 	// Only a list of folders is read, item by item as text
-	if ids := member(body, "folder_ids"); body.Has("folder_ids") && ids.IsArray() && hidesToString(ids) {
-		return "", errNotPrimitive
+	if ids := member(body, "folder_ids"); body.Has("folder_ids") && ids.IsArray() && ids.HidesToString() {
+		return "", jsbind.ErrNotPrimitive
 	}
-	if body.Has("peer_ids") && hidesToString(member(body, "peer_ids")) {
-		return "", errNotPrimitive
+	if body.Has("peer_ids") && member(body, "peer_ids").HidesToString() {
+		return "", jsbind.ErrNotPrimitive
 	}
 	if err := h.checkKnown(ctx, body); err != nil {
 		return "", err

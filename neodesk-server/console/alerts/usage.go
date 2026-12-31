@@ -120,7 +120,7 @@ func (e *Engine) EvaluateUsage(ctx context.Context, deviceID string, usage Usage
 		metricType := rule.ConditionType.ToString()
 		measure := measureFor(rule, readings)
 		value := readings[measure]
-		op, err := jsString(rule.ConditionOp)
+		op, err := rule.ConditionOp.Text()
 		if err != nil {
 			return err
 		}

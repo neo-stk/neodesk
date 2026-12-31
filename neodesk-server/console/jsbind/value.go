@@ -24,9 +24,11 @@
 package jsbind
 
 import (
+	"errors"
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -200,6 +202,32 @@ func (v Value) ToNumber() float64 {
 		return v.num
 	}
 	return ParseNumber(v.ToString())
+}
+
+// ErrNotPrimitive is the TypeError JavaScript throws when it needs text or
+// a number of an object that has a member named toString: the member
+// stands in the way of the method every object has.
+var ErrNotPrimitive = errors.New("Cannot convert object to primitive value")
+
+// Text is String(v) with the error JavaScript throws: ErrNotPrimitive for
+// a value with HidesToString.
+func (v Value) Text() (string, error) {
+	if v.HidesToString() {
+		return "", ErrNotPrimitive
+	}
+	return v.ToString(), nil
+}
+
+// HidesToString reports an object with a member named toString, also
+// inside a list.
+func (v Value) HidesToString() bool {
+	switch {
+	case v.IsObject():
+		return !v.Member("toString").IsUndefined()
+	case v.IsArray():
+		return slices.ContainsFunc(v.Items(), Value.HidesToString)
+	}
+	return false
 }
 
 var decimalLiteral = regexp.MustCompile(`^[+-]?(?:[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)$`)

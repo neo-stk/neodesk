@@ -131,7 +131,7 @@ func jsText(v any) string {
 	if o, ok := Plain(v).(*goapi.Object); ok && o != nil {
 		return "[object Object]"
 	}
-	return jsString(Plain(v))
+	return goapi.String(Plain(v))
 }
 
 // textOr is String(v || fallback).

@@ -135,7 +135,7 @@ func TestScheduleMatchesNode(t *testing.T) {
 		body := parse(t, c.Body)
 		got, err := s.SaveConfig(ctx, body)
 		stored := storedSetting(t, s, ConfigKey)
-		if keep := prop(body, "retention_count"); keep != branding.Undefined && !retentionGiven(keep) {
+		if keep := branding.Field(body, "retention_count"); keep != branding.Undefined && !retentionGiven(keep) {
 			// BUGS L418: a number of archives Node turned into 1, 7 or 365
 			// is refused, and nothing is stored
 			if !errors.Is(err, ErrRetention) || stored != nil {

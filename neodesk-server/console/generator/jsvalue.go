@@ -159,29 +159,6 @@ func isObject(v any) bool {
 	return false
 }
 
-// jsString is String(v).
-func jsString(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return t
-	case bool:
-		return strconv.FormatBool(t)
-	case float64:
-		return jsbind.NumberString(t)
-	case []any:
-		parts := make([]string, len(t))
-		for i, el := range t {
-			if el != nil {
-				parts[i] = jsString(el)
-			}
-		}
-		return strings.Join(parts, ",")
-	}
-	return "[object Object]"
-}
-
 // stringify is JSON.stringify(v): no white space, keys in property
 // order, numbers in their shortest form, only what JSON requires
 // escaped, lone surrogates as \u escapes.
@@ -318,7 +295,7 @@ func jsNumber(v any) float64 {
 	case string:
 		return jsbind.ParseNumber(t)
 	case []any:
-		return jsbind.ParseNumber(jsString(t))
+		return jsbind.ParseNumber(goapi.String(t))
 	}
 	return math.NaN()
 }

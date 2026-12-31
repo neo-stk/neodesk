@@ -331,7 +331,7 @@ func (e *Engine) raiseDateAlert(ctx context.Context, rule Rule, f *devicefields.
 	// window holds the alert, quiet hours record it for their summary
 	var decision Decision
 	if e.opts.Gate != nil {
-		sev, _ := jsString(severity)
+		sev, _ := severity.Text()
 		decision = e.opts.Gate.Decide(ctx, Due{RuleID: rule.ID.ToString(), DeviceID: device, Severity: sev, At: at})
 	}
 	if decision.Drop {
@@ -387,7 +387,7 @@ func (e *Engine) raiseDateAlert(ctx context.Context, rule Rule, f *devicefields.
 	}
 	e.log.Info("ALERT fired: " + message + " for " + device)
 	if e.opts.Integrations != nil {
-		sev, _ := jsString(severity)
+		sev, _ := severity.Text()
 		data := map[string]any{
 			"rule_id": rule.ID.ToString(), "rule_name": name, "severity": sev, "message": message,
 			"metric": RuleTypeDateField, "field": f.Key, "field_label": label, "days": days, "triggered_at": triggeredAt,

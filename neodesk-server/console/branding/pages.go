@@ -11,7 +11,7 @@ import (
 
 // orEmpty is the value of a setting, and "" when it is empty or missing.
 func orEmpty(b *Object, key string) any {
-	return or(property(b, key), "")
+	return Or(property(b, key), "")
 }
 
 // showPoweredBy reports whether the settings in effect show the line
@@ -63,7 +63,7 @@ func (s *Service) SignInBranding() *Object {
 		}
 	}
 	return object(
-		"logo_type", or(property(b, "logo_type"), "default"),
+		"logo_type", Or(property(b, "logo_type"), "default"),
 		// the icon of the icon logo, which the sign-in page draws too (BUGS L370)
 		"logo_icon", orEmpty(b, "logo_icon"),
 		"logo_svg", orEmpty(b, "logo_svg"),
@@ -121,7 +121,7 @@ func (s *Service) BootstrapBranding(fallbackAppName string) *Object {
 		"app_name", s.AppName(fallbackAppName),
 		"app_description", orEmpty(b, "app_description"),
 		"theme_mode", s.ThemeMode(),
-		"logo_type", or(property(b, "logo_type"), nil),
+		"logo_type", Or(property(b, "logo_type"), nil),
 		"logo_icon", orEmpty(b, "logo_icon"),
 		"logo_svg", orEmpty(b, "logo_svg"),
 		"logo_url", orEmpty(b, "logo_url"),

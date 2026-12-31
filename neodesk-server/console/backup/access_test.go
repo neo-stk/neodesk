@@ -118,14 +118,14 @@ func access(t *testing.T, db *store.DB, server string) map[string]string {
 		"sign-ins": `SELECT sid FROM panel_sessions WHERE is_active = ` + db.Pick("1", "TRUE") + ` OR session_json <> '{}'
 			UNION SELECT token_hash FROM client_sessions UNION SELECT token_hash FROM password_links UNION SELECT token_hash FROM email_changes`,
 	} {
-		rows, err := readStrings(context.Background(), db, query)
+		rows, err := store.ReadStrings(context.Background(), db, query)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		slices.Sort(rows)
 		out[name] = strings.ReplaceAll(strings.Join(rows, " "), server+"-", "")
 	}
-	live, err := readStrings(context.Background(), db, `SELECT token_hash FROM access_tokens WHERE `+isOff("revoked"))
+	live, err := store.ReadStrings(context.Background(), db, `SELECT token_hash FROM access_tokens WHERE `+isOff("revoked"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestSignOnNotesGoWithTheirAccounts(t *testing.T) {
 				} else if res := in.snapshotService(t).RestoreBackup(ctx, parsedJSON(t, string(file)), SnapshotOptions{Users: true, Account: 10}); len(res.Warnings) != 0 {
 					t.Fatalf("restore: %+v", res)
 				}
-				rows, err := readStrings(ctx, in.db, `SELECT key || '=' || value FROM server_config WHERE key LIKE 'signon%' ORDER BY key`)
+				rows, err := store.ReadStrings(ctx, in.db, `SELECT key || '=' || value FROM server_config WHERE key LIKE 'signon%' ORDER BY key`)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -459,7 +459,7 @@ func TestRestoreKeepsOneAccountPerPerson(t *testing.T) {
 				} else if res := in.snapshotService(t).RestoreBackup(ctx, parsedJSON(t, string(file)), SnapshotOptions{Users: true, Account: 20}); len(res.Warnings) != 0 {
 					t.Fatalf("restore: %+v", res)
 				}
-				rows, err := readStrings(ctx, in.db, `SELECT username || '=' || COALESCE(sso_subject, '') FROM users WHERE id >= 10 ORDER BY username`)
+				rows, err := store.ReadStrings(ctx, in.db, `SELECT username || '=' || COALESCE(sso_subject, '') FROM users WHERE id >= 10 ORDER BY username`)
 				if err != nil {
 					t.Fatal(err)
 				}

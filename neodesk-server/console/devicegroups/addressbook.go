@@ -1,13 +1,8 @@
 package devicegroups
 
 import (
-	"sort"
 	"strconv"
 	"strings"
-	"unicode"
-
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 )
@@ -266,7 +261,7 @@ func mergePeerFields(peer, device *goapi.Object, tags []string) *goapi.Object {
 		}
 		for _, source := range sources {
 			if value := device.Get(source); truthy(value) {
-				peer.Set(key, jsString(value))
+				peer.Set(key, goapi.String(value))
 				return
 			}
 		}
@@ -290,10 +285,7 @@ func CollectVisibleTags(devices []any) []string {
 			}
 		}
 	}
-	c := collate.New(language.English)
-	sort.SliceStable(list.tags, func(i, j int) bool {
-		return c.CompareString(asciiDigits(list.tags[i]), asciiDigits(list.tags[j])) < 0
-	})
+	SortLikeLocaleCompare(list.tags)
 	return list.tags
 }
 
@@ -345,31 +337,4 @@ func FilterAddressBookPeersByScope(data any, visible func(id string) bool, known
 	}
 	ab.Set("peers", peers)
 	return stringify(ab)
-}
-
-// asciiDigits replaces the decimal digits of other scripts by 0 to 9:
-// JavaScript's order does not tell an Arabic or Devanagari digit from the
-// ASCII one, the collation tables used here do. The fullwidth and the
-// mathematical digits stay: both orders put them after the ASCII digit.
-func asciiDigits(s string) string {
-	folded := func(r rune) bool {
-		if r <= unicode.MaxASCII || !unicode.IsDigit(r) {
-			return false
-		}
-		return !(r >= 0xFF10 && r <= 0xFF19) && !(r >= 0x1D7CE && r <= 0x1D7FF)
-	}
-	if strings.IndexFunc(s, folded) < 0 {
-		return s
-	}
-	return strings.Map(func(r rune) rune {
-		if !folded(r) {
-			return r
-		}
-		// The digits of a script are ten code points in a row, from 0 to 9
-		zero := r
-		for unicode.IsDigit(zero - 1) {
-			zero--
-		}
-		return '0' + (r-zero)%10
-	}, s)
 }

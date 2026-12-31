@@ -305,8 +305,8 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	data.Set("restored", strings2any(result.Restored))
 	data.Set("skipped", strings2any(result.Skipped))
 	data.Set("warnings", strings2any(result.Warnings))
-	data.Set("backed_up_at", backupTime(member(parsed, "_created")))
-	data.Set("backup_version", member(parsed, "_console_version"))
+	data.Set("backed_up_at", backupTime(branding.Field(parsed, "_created")))
+	data.Set("backup_version", branding.Field(parsed, "_console_version"))
 	setAccess(data, result.Access)
 	writeData(w, r, branding.Stringify(data))
 }
@@ -370,19 +370,6 @@ func (h *handlers) audit(r *http.Request, details string) {
 	if err := h.d.LogAction(r, "backup_restored", details); err != nil {
 		h.log.Error("Restore audit error:", err)
 	}
-}
-
-// member is v[key], undefined when v has no such key.
-func member(v any, key string) any {
-	o, ok := v.(*branding.Object)
-	if !ok {
-		return branding.Undefined
-	}
-	value, has := o.Get(key)
-	if !has {
-		return branding.Undefined
-	}
-	return value
 }
 
 func strings2any(items []string) []any {

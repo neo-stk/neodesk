@@ -270,7 +270,7 @@ func (r *filesReplay) refusedRedirect(step, entry, value any, err error) bool {
 	}
 	t := r.t
 	t.Helper()
-	if got, want := Stringify(or(r.google.requests, []any{})), Stringify(or(allowed, []any{})); got != want {
+	if got, want := Stringify(Or(r.google.requests, []any{})), Stringify(Or(allowed, []any{})); got != want {
 		t.Errorf("a download sent away from Google Fonts: requests\n got  %s\n want %s", got, want)
 	}
 	want, _ := expected(property(entry, "result"))

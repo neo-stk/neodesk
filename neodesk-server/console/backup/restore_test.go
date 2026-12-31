@@ -595,7 +595,7 @@ func TestSQLiteNumbersComeBackAsTheyWere(t *testing.T) {
 	if _, err := importAllTables(ctx, dst.db, parsed, time.Now, nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := readStrings(ctx, dst.db, `SELECT key || '=' || value || ':' || typeof(value) FROM settings ORDER BY key`)
+	rows, err := store.ReadStrings(ctx, dst.db, `SELECT key || '=' || value || ':' || typeof(value) FROM settings ORDER BY key`)
 	if err != nil {
 		t.Fatal(err)
 	}

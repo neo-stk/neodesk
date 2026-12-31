@@ -391,7 +391,7 @@ func TestPolicyFilesNoReportNamesArePruned(t *testing.T) {
 		if n, err := fl.s.prunePolicyFiles(ctx); err != nil || n != 1 {
 			t.Fatalf("after policyFilesKept: %d dropped, %v", n, err)
 		}
-		left, err := readNames(ctx, db, `SELECT name FROM wazuh_policy_files ORDER BY name`)
+		left, err := store.ReadStrings(ctx, db, `SELECT name FROM wazuh_policy_files ORDER BY name`)
 		if err != nil {
 			t.Fatal(err)
 		}

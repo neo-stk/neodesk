@@ -67,7 +67,7 @@ func sanitizeFontName(family any) string {
 // a family that leaves no folder name.
 func fontFolderName(family any) (string, bool) {
 	var kept strings.Builder
-	for _, r := range toString(or(family, "")) {
+	for _, r := range toString(Or(family, "")) {
 		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || httpx.IsJSSpace(r) {
 			kept.WriteRune(r)
 		}
@@ -79,7 +79,7 @@ func fontFolderName(family any) (string, bool) {
 // escapeCSSString makes text safe inside a quoted CSS string: quotes and
 // the backslash get a backslash, control characters become hex escapes.
 func escapeCSSString(value any) string {
-	s := toString(or(value, ""))
+	s := toString(Or(value, ""))
 	var b strings.Builder
 	b.Grow(len(s))
 	for i := 0; i < len(s); i++ {
@@ -457,7 +457,7 @@ func (s *Service) RegisterUploadedFont(family any, filePath, fileName string) (f
 // its folder name. It throws "Font family name is required" for a blank
 // family and "Invalid font family name" for one that gives no folder name.
 func uploadedFontName(family any) (display, safeName string) {
-	display = substring(trim(toString(or(family, "Custom Font"))), 80)
+	display = substring(trim(toString(Or(family, "Custom Font"))), 80)
 	if display == "" {
 		throw("Font family name is required")
 	}

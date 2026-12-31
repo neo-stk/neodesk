@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // The old service took whatever JSON a device or a request sent and let
@@ -59,8 +59,6 @@ func jsText(v any) (text string, ok bool) {
 	return "", false
 }
 
-var decimalLiteral = regexp.MustCompile(`^[+-]?(?:[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?)$`)
-
 // toNumber is Number(v): 0 for null, false and blank text, NaN for text
 // that is no number and for objects. ok is false where JavaScript throws.
 func toNumber(v any) (n float64, ok bool) {
@@ -77,13 +75,13 @@ func toNumber(v any) (n float64, ok bool) {
 	case float64:
 		return t, true
 	case string:
-		return textToNumber(t), true
+		return jsbind.ParseNumber(t), true
 	}
 	text, ok := jsText(v)
 	if !ok {
 		return 0, false
 	}
-	return textToNumber(text), true
+	return jsbind.ParseNumber(text), true
 }
 
 // number is toNumber for a value that was checked before: the size of a
@@ -91,48 +89,6 @@ func toNumber(v any) (n float64, ok bool) {
 func number(v any) float64 {
 	n, _ := toNumber(v)
 	return n
-}
-
-func textToNumber(text string) float64 {
-	s := strings.TrimFunc(text, httpx.IsJSSpace)
-	switch s {
-	case "":
-		return 0
-	case "Infinity", "+Infinity":
-		return math.Inf(1)
-	case "-Infinity":
-		return math.Inf(-1)
-	}
-	if len(s) > 2 && s[0] == '0' {
-		base := 0
-		switch s[1] {
-		case 'x', 'X':
-			base = 16
-		case 'o', 'O':
-			base = 8
-		case 'b', 'B':
-			base = 2
-		}
-		if base != 0 {
-			value := 0.0
-			for i := 2; i < len(s); i++ {
-				digit, err := strconv.ParseUint(s[i:i+1], base, 8)
-				if err != nil {
-					return math.NaN()
-				}
-				value = value*float64(base) + float64(digit)
-			}
-			return value
-		}
-	}
-	if !decimalLiteral.MatchString(s) {
-		return math.NaN()
-	}
-	value, err := strconv.ParseFloat(s, 64)
-	if err != nil && !math.IsInf(value, 0) {
-		return math.NaN()
-	}
-	return value
 }
 
 // ParseSize is the size a request names, as the routes for people read

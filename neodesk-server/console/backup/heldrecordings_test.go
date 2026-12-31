@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // A restore leaves the recordings under a legal hold as they are, with
@@ -49,7 +50,7 @@ func TestRestoreKeepsHeldRecordings(t *testing.T) {
 				t.Fatalf("result %+v", res)
 			}
 
-			got, err := readStrings(ctx, in.db, `SELECT id || ':' || state || ':' || COALESCE(CAST(hold_ms AS TEXT), '-') || ':' || hold_reason
+			got, err := store.ReadStrings(ctx, in.db, `SELECT id || ':' || state || ':' || COALESCE(CAST(hold_ms AS TEXT), '-') || ':' || hold_reason
 				FROM recording_recordings ORDER BY id`)
 			if err != nil {
 				t.Fatal(err)
@@ -58,7 +59,7 @@ func TestRestoreKeepsHeldRecordings(t *testing.T) {
 			if strings.Join(got, ",") != want {
 				t.Errorf("recordings %v,\nwant %s", got, want)
 			}
-			pieces, err := readStrings(ctx, in.db, `SELECT recording_id || ':' || CAST(length AS TEXT) FROM recording_pieces ORDER BY recording_id`)
+			pieces, err := store.ReadStrings(ctx, in.db, `SELECT recording_id || ':' || CAST(length AS TEXT) FROM recording_pieces ORDER BY recording_id`)
 			if err != nil {
 				t.Fatal(err)
 			}

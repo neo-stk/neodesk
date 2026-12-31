@@ -40,27 +40,7 @@ func Prop(v any, name string) any {
 // String is JavaScript's String(v): text as it is, a number in its
 // shortest form, a list as its elements joined by commas (null elements
 // empty), an object as "[object Object]", nil as "null".
-func String(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "null"
-	case string:
-		return t
-	case bool:
-		return strconv.FormatBool(t)
-	case float64:
-		return numberString(t)
-	case []any:
-		parts := make([]string, len(t))
-		for i, el := range t {
-			if el != nil {
-				parts[i] = String(el)
-			}
-		}
-		return strings.Join(parts, ",")
-	}
-	return "[object Object]"
-}
+func String(v any) string { return goapi.String(v) }
 
 // StringOr is String(v || fallback) for a text fallback: the fallback
 // for null, false, 0, NaN and "".

@@ -1,12 +1,12 @@
 package reports
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -148,20 +148,6 @@ func or(a any, found bool, b any) any {
 	return b
 }
 
-// bufferText is buf.toString(): the bytes read as UTF-8.
-func bufferText(b Buffer) string {
-	if utf8.Valid(b) {
-		return string(b)
-	}
-	var out strings.Builder
-	for len(b) > 0 {
-		r, size := utf8.DecodeRune(b)
-		out.WriteRune(r)
-		b = b[size:]
-	}
-	return out.String()
-}
-
 // clock knows the zone in which a PostgreSQL time without a zone is read.
 type clock struct {
 	loc *time.Location
@@ -192,7 +178,8 @@ func (c clock) String(v any) string {
 		// the ISO text of the JSON answers, never Date.toString's
 		return httpx.ISOTime(t.T)
 	case Buffer:
-		return bufferText(t)
+		// the bytes read as UTF-8
+		return string(bytes.Runes(t))
 	}
 	return fmt.Sprint(v)
 }

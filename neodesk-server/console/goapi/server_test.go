@@ -181,7 +181,7 @@ func TestAgainstAPIServer(t *testing.T) {
 		if len(token) < 20 {
 			t.Errorf("CreateDeviceToken gave no token: %s", toJSON(t, created))
 		}
-		tokenID := jsString(Dig(created, "data", "id"))
+		tokenID := String(Dig(created, "data", "id"))
 
 		wantAt(t, "GetDeviceToken", c.GetDeviceToken(ctx, tokenID), `"pending"`, "data", "status")
 		if c.GetDeviceToken(ctx, tokenID).Object("data").Has("token") {
@@ -292,11 +292,11 @@ func TestAgainstAPIServer(t *testing.T) {
 		}
 		list := c.ListHelpRequests(ctx, NewObject("device_id", "PEERAAA1"))
 		wantAt(t, "ListHelpRequests", list, `"help me"`, "data", 0, "message")
-		acknowledged := c.AcknowledgeHelpRequest(ctx, jsString(float64(id)))
+		acknowledged := c.AcknowledgeHelpRequest(ctx, String(float64(id)))
 		wantAt(t, "AcknowledgeHelpRequest", acknowledged, `"acknowledged"`, "data", "status")
 		// The API server records the console's API key as the handler.
 		wantAt(t, "AcknowledgeHelpRequest", acknowledged, `"apikey:console-bridge"`, "data", "handled_by")
-		wantAt(t, "ResolveHelpRequest", c.ResolveHelpRequest(ctx, jsString(float64(id))), `"resolved"`, "data", "status")
+		wantAt(t, "ResolveHelpRequest", c.ResolveHelpRequest(ctx, String(float64(id))), `"resolved"`, "data", "status")
 	})
 
 	t.Run("directory and single sign-on settings", func(t *testing.T) {

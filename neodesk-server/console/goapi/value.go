@@ -416,8 +416,8 @@ func or(a, b any) any {
 	return b
 }
 
-// jsString is JavaScript's String(v) for a parsed JSON value.
-func jsString(v any) string {
+// String is JavaScript's String(v) for a parsed JSON value.
+func String(v any) string {
 	switch t := v.(type) {
 	case nil:
 		return "null"
@@ -435,11 +435,13 @@ func jsString(v any) string {
 		parts := make([]string, len(t))
 		for i, el := range t {
 			if el != nil {
-				parts[i] = jsString(el)
+				parts[i] = String(el)
 			}
 		}
 		return strings.Join(parts, ",")
-	case *Object:
+	case []string:
+		return strings.Join(t, ",")
+	case *Object, map[string]any:
 		return "[object Object]"
 	}
 	return fmt.Sprint(v)
@@ -563,7 +565,7 @@ func appendParam(dst []queryPair, key string, v any) []queryPair {
 		}
 		return dst
 	}
-	return append(dst, queryPair{key, jsString(v)})
+	return append(dst, queryPair{key, String(v)})
 }
 
 // appendNested adds a value below the top level, where axios writes null as

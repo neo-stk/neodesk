@@ -38,7 +38,7 @@ func (in *install) openWith(t *testing.T, options string) *store.DB {
 func waitForLock(t *testing.T, db *store.DB, atLeast string) int {
 	t.Helper()
 	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		pids, err := readStrings(t.Context(), db, `SELECT pid::text FROM pg_stat_activity WHERE datname = current_database()
+		pids, err := store.ReadStrings(t.Context(), db, `SELECT pid::text FROM pg_stat_activity WHERE datname = current_database()
 			AND wait_event_type = 'Lock' AND clock_timestamp() - query_start > '`+atLeast+`'::interval`)
 		if err != nil {
 			t.Fatal(err)

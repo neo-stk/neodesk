@@ -93,7 +93,7 @@ func TestServerTablesAreTheSignalServersOwn(t *testing.T) {
 
 func names(t *testing.T, db *store.DB, query string) []string {
 	t.Helper()
-	out, err := readStrings(context.Background(), db, query)
+	out, err := store.ReadStrings(context.Background(), db, query)
 	if err != nil {
 		t.Fatal(err)
 	}

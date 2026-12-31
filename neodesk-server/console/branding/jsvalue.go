@@ -397,8 +397,8 @@ func toString(v any) string {
 	return ""
 }
 
-// or is a || b.
-func or(a, b any) any {
+// Or is a || b.
+func Or(a, b any) any {
 	if Truthy(a) {
 		return a
 	}

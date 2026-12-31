@@ -119,9 +119,9 @@ func glassCSS(branding *Object, themeMode string, colors *Object) string {
 		percent = 55
 	}
 	opacity := percent / 100
-	color := trim(toString(or(property(branding, "glass_color"), "")))
+	color := trim(toString(Or(property(branding, "glass_color"), "")))
 	if !reHashHex6.MatchString(color) {
-		if fromColors := toString(or(property(colors, "bg_secondary"), "")); reHashHex6.MatchString(fromColors) {
+		if fromColors := toString(Or(property(colors, "bg_secondary"), "")); reHashHex6.MatchString(fromColors) {
 			color = fromColors
 		} else if themeMode == "light" {
 			color = "#ffffff"
@@ -249,7 +249,7 @@ func backgroundCSS(branding *Object) string {
 		}
 	}
 
-	rdType := or(get("rdclient_bg_type"), "inherit")
+	rdType := Or(get("rdclient_bg_type"), "inherit")
 	rdBg := ""
 	rdAlpha, rdOverlay := "", false
 	if rdType == "inherit" {
@@ -263,7 +263,7 @@ func backgroundCSS(branding *Object) string {
 	if rdBg != "" {
 		size := ""
 		if rdType == "image" {
-			size = sizeRule(or(get("rdclient_bg_size"), get("bg_size")))
+			size = sizeRule(Or(get("rdclient_bg_size"), get("bg_size")))
 		}
 		out.WriteString("body.rd-desk-body::before {\n" +
 			"    content: '';\n    position: fixed;\n    inset: 0;\n    z-index: 0;\n    pointer-events: none;\n" +
@@ -342,7 +342,7 @@ func customShadesCSS(colors any) string {
 		if !Truthy(colors) {
 			return ""
 		}
-		return trim(toString(or(property(colors, key), "")))
+		return trim(toString(Or(property(colors, key), "")))
 	}
 	toward, share := 255, 0.2
 	if bg := stored("bg_primary"); reHashHex6.MatchString(bg) {
@@ -379,7 +379,7 @@ func brandAccent(colors any) string {
 	if !Truthy(colors) {
 		return ""
 	}
-	accent := trim(toString(or(property(colors, "accent_blue"), "")))
+	accent := trim(toString(Or(property(colors, "accent_blue"), "")))
 	if reHashHex3.MatchString(accent) {
 		accent = "#" + string([]byte{accent[1], accent[1], accent[2], accent[2], accent[3], accent[3]})
 	}
@@ -442,7 +442,7 @@ func readableAccent(accent, surface string, dark bool) string {
 		if !ok {
 			return accent
 		}
-		if ratio, ok := contrastRatio(shade, surface); !ok || ratio >= accentTextContrast {
+		if ratio, ok := ContrastRatio(shade, surface); !ok || ratio >= accentTextContrast {
 			return shade
 		}
 	}
@@ -562,7 +562,7 @@ func consoleCSS(branding *Object, surfaces accentSurfaces) string {
 		out.WriteString(wallpaperRules("body:has(> #bd-root .shell)", "#bd-root .shell", consoleBg, imageSize(get("bg_type"), get("bg_size")), blur, alpha, hasOverlay))
 	}
 
-	rdType := or(get("rdclient_bg_type"), "inherit")
+	rdType := Or(get("rdclient_bg_type"), "inherit")
 	rdBg, rdSize := "", ""
 	rdAlpha, rdOverlay := "", false
 	if rdType == "inherit" {
@@ -570,7 +570,7 @@ func consoleCSS(branding *Object, surfaces accentSurfaces) string {
 		rdAlpha, rdOverlay = overlayAlpha(get("bg_overlay"))
 	} else if rdType != "none" {
 		rdBg = buildBackgroundValue(rdType, get("rdclient_bg_color"), get("rdclient_bg_gradient"), get("rdclient_bg_image_url"))
-		rdSize = imageSize(rdType, or(get("rdclient_bg_size"), get("bg_size")))
+		rdSize = imageSize(rdType, Or(get("rdclient_bg_size"), get("bg_size")))
 		rdAlpha, rdOverlay = overlayAlpha(get("rdclient_bg_overlay"))
 	}
 	if rdBg != "" {

@@ -197,7 +197,7 @@ func sanitizeCustomCSS(value any) string {
 // normalizeBackgroundSize returns the size when it is one of contain,
 // repeat, center, auto and cover, and "cover" otherwise.
 func normalizeBackgroundSize(size any) string {
-	switch trim(toString(or(size, ""))) {
+	switch trim(toString(Or(size, ""))) {
 	case "contain", "repeat", "center", "auto", "cover":
 		return trim(toString(size))
 	}

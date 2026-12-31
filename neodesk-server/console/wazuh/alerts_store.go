@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -529,27 +528,8 @@ func scanAlert(row scanner) (*AlertRow, error) {
 		return nil, err
 	}
 	a.OrgID, a.Live, a.Late, a.AboutNeoDesk, a.OwnEvent = org.String, live != 0, late != 0, about != 0, own != 0
-	a.Groups, a.MITRE = splitList(groups), splitList(mitre)
+	a.Groups, a.MITRE = store.SplitList(groups), store.SplitList(mitre)
 	return &a, nil
-}
-
-// splitList reads a list stored as ",a,b,": the commas around each name
-// let a filter match one whole name with LIKE.
-func splitList(s string) []string {
-	out := []string{}
-	for _, v := range strings.Split(strings.Trim(s, ","), ",") {
-		if v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-func joinList(list []string) string {
-	if len(list) == 0 {
-		return ""
-	}
-	return "," + strings.Join(list, ",") + ","
 }
 
 func isNoRows(err error) bool { return errors.Is(err, sql.ErrNoRows) }

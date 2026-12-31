@@ -17,6 +17,7 @@ import (
 	serveraudit "github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The server events feed is the audit feed's second half: the ID, relay
@@ -191,7 +192,7 @@ func (s *Service) ServerEventEntry(ctx context.Context, e ServerEvent) Event {
 			actor = ""
 		}
 	}
-	if id, ok := s.accountNamed(ctx, actor); ok {
+	if id, ok := AccountNamed(ctx, s.o.DB, actor); ok {
 		if e.Action == "auth_login_failed" {
 			data.TargetUserID, data.TargetUsername = &id, actor
 		} else {
@@ -251,12 +252,14 @@ func (s *Service) known(ctx context.Context, query, id string) string {
 	return found
 }
 
-func (s *Service) accountNamed(ctx context.Context, name string) (int64, bool) {
+// AccountNamed is the account of a user name; false for none (a schedule,
+// a name of the server's own, an account that is gone).
+func AccountNamed(ctx context.Context, db *store.DB, name string) (int64, bool) {
 	if name == "" {
 		return 0, false
 	}
 	var id int64
-	err := s.o.DB.QueryRow(ctx, `SELECT id FROM users WHERE username = ?`, name).Scan(&id)
+	err := db.QueryRow(ctx, `SELECT id FROM users WHERE username = ?`, name).Scan(&id)
 	return id, err == nil
 }
 

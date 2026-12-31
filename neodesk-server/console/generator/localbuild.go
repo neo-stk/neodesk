@@ -86,17 +86,17 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 	}
 	if len(targets) == 0 {
 		first := requested[0]
-		return codeError("local_builder_target_unsupported:" + jsString(or(prop(first, "platform"), "unknown")) + "/" + jsString(or(prop(first, "arch"), "unknown")))
+		return codeError("local_builder_target_unsupported:" + goapi.String(or(prop(first, "platform"), "unknown")) + "/" + goapi.String(or(prop(first, "arch"), "unknown")))
 	}
 	available := map[string]bool{}
 	caps := b.capabilities()
 	list, _ := caps.Get("targets").([]any)
 	for _, t := range list {
-		available[jsString(prop(t, "platform"))+"/"+jsString(prop(t, "arch"))+"/"+jsString(prop(t, "format"))] = true
+		available[goapi.String(prop(t, "platform"))+"/"+goapi.String(prop(t, "arch"))+"/"+goapi.String(prop(t, "format"))] = true
 	}
 	for _, t := range targets {
-		if !available[jsString(t.Get("platform"))+"/"+jsString(t.Get("arch"))+"/"+jsString(t.Get("format"))] {
-			return codeError("local_builder_format_unsupported:" + jsString(or(t.Get("format"), "portable")))
+		if !available[goapi.String(t.Get("platform"))+"/"+goapi.String(t.Get("arch"))+"/"+goapi.String(t.Get("format"))] {
+			return codeError("local_builder_format_unsupported:" + goapi.String(or(t.Get("format"), "portable")))
 		}
 	}
 	if err := os.MkdirAll(outputDir, 0o777); err != nil {
@@ -125,7 +125,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 		args = append(args, "--skip-portable-pack")
 	}
 	progress(10, "compiling")
-	toolchain["NEODESK_SUPPORT_CONFIG_B64"] = jsString(prop(request, "signed_config_b64"))
+	toolchain["NEODESK_SUPPORT_CONFIG_B64"] = goapi.String(prop(request, "signed_config_b64"))
 	toolchain["NEODESK_FORCE_LOCAL_CARGO_TARGET"] = "1"
 	build, err := b.run(ctx, python, args, sourceDir, toolchain)
 	if err != nil {
@@ -163,7 +163,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 			"sha256", sum,
 			"size", float64(info.Size()),
 			"platform", a.target.Get("platform"),
-			"arch", providerArch(jsString(a.target.Get("arch"))),
+			"arch", providerArch(goapi.String(a.target.Get("arch"))),
 			"format", or(a.target.Get("format"), "portable"),
 		))
 	}
@@ -334,7 +334,7 @@ func assertNoExternalConfig(root string) error {
 // packageVersion is 0.0.0.<first 12 hex digits of the commit>, or
 // 0.0.0.local.
 func packageVersion(request any) string {
-	commit := strings.ToLower(jsString(or(prop(request, "clientCommit"), "")))
+	commit := strings.ToLower(goapi.String(or(prop(request, "clientCommit"), "")))
 	commit = jsSlice(commit, 12)
 	var b strings.Builder
 	for _, c := range commit {
@@ -353,8 +353,8 @@ type linuxBundle struct {
 }
 
 func (b *localBuilder) prepareLinuxBundle(source, outputDir string, target *goapi.Object) (linuxBundle, error) {
-	arch := providerArch(jsString(target.Get("arch")))
-	targetName := "linux-" + arch + "-" + jsString(target.Get("format"))
+	arch := providerArch(goapi.String(target.Get("arch")))
+	targetName := "linux-" + arch + "-" + goapi.String(target.Get("format"))
 	stage := filepath.Join(outputDir, "stage", targetName)
 	_ = os.RemoveAll(stage)
 	if err := os.MkdirAll(stage, 0o777); err != nil {
@@ -369,7 +369,7 @@ func (b *localBuilder) prepareLinuxBundle(source, outputDir string, target *goap
 	return linuxBundle{arch: arch, targetName: targetName, stage: stage}, nil
 }
 
-func generationOf(request any) string { return jsString(prop(request, "generationId")) }
+func generationOf(request any) string { return goapi.String(prop(request, "generationId")) }
 
 // The name of the Linux packages of a Companion bundle and their folder
 // below /opt, and the package name from before the rename, which a new
@@ -533,7 +533,7 @@ func (b *localBuilder) packageLinuxArch(ctx context.Context, request any, bundle
 }
 
 func (b *localBuilder) packageTarget(ctx context.Context, request any, target *goapi.Object, sourceDir, outputDir string) (string, error) {
-	platform, archName, format := jsString(target.Get("platform")), jsString(target.Get("arch")), jsString(target.Get("format"))
+	platform, archName, format := goapi.String(target.Get("platform")), goapi.String(target.Get("arch")), goapi.String(target.Get("format"))
 	arch := providerArch(archName)
 	targetName := platform + "-" + arch + "-" + format
 	stage := filepath.Join(outputDir, "stage", targetName)

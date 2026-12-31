@@ -380,7 +380,7 @@ func FontUploadFamily(family any, originalName string) (name string, err error) 
 }
 
 func fontUploadFamily(family any, originalName string) string {
-	return trim(toString(or(family, basenameWithout(originalName, posixExtname(originalName)))))
+	return trim(toString(Or(family, basenameWithout(originalName, posixExtname(originalName)))))
 }
 
 // MailLogo is the logo for a mail to carry as an inline image: its bytes
