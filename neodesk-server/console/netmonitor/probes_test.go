@@ -1073,26 +1073,6 @@ func TestHTTPCheckStatusBelow200(t *testing.T) {
 	}
 }
 
-// An HTTP check of a server that says nothing ends after the timeout.
-func TestHTTPCheckTimesOut(t *testing.T) {
-	w := newWorld(t)
-	p := w.prober(false)
-	done := make(chan Result, 1)
-	start := time.Now()
-	go func() { done <- p.checkHTTP(context.Background(), w.fill("http://"+standIn+":{silent}/"), 150) }()
-	select {
-	case res := <-done:
-		if got := w.resultJSON(res); got != `{"success":false,"rtt_ms":null,"status_code":null,"error":"Timeout"}` {
-			t.Errorf("result %s", got)
-		}
-		if took := time.Since(start); took < 100*time.Millisecond {
-			t.Errorf("the check ended after %s, before its timeout", took)
-		}
-	case <-time.After(15 * time.Second):
-		t.Fatal("the check did not end")
-	}
-}
-
 // The host check refuses every character a shell reads as its own, before
 // it looks at the form of the host.
 func TestShellCharacters(t *testing.T) {

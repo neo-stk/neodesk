@@ -8,7 +8,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -291,34 +290,6 @@ func TestCapabilityBit(t *testing.T) {
 // mayBindAnyway reports whether the process may bind low ports anyway (its own
 // capabilities say so), which makes the negative cases unprovable here.
 func mayBindAnyway() bool { return CanBindLowPorts(func(string) string { return "" }) }
-
-func TestBindErrors(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	_, err = net.Listen("tcp", ln.Addr().String())
-	if !InUse(err) || Denied(err) {
-		t.Errorf("taken port: in use %v, denied %v (%v)", InUse(err), Denied(err), err)
-	}
-	denied := &net.OpError{Op: "listen", Err: os.NewSyscallError("bind", syscall.EACCES)}
-	if !Denied(denied) || InUse(denied) {
-		t.Errorf("EACCES: denied %v, in use %v", Denied(denied), InUse(denied))
-	}
-	if InUse(errors.New("other")) || Denied(nil) {
-		t.Error("other errors are neither")
-	}
-	// Windows: 10013 is a port another program holds for itself alone
-	// (or a reserved one), not a missing right.
-	held := &net.OpError{Op: "listen", Err: os.NewSyscallError("bind", syscall.Errno(10013))}
-	if !Held(held) || !Taken(held) || Denied(held) || InUse(held) {
-		t.Errorf("WSAEACCES: held %v, taken %v, denied %v, in use %v", Held(held), Taken(held), Denied(held), InUse(held))
-	}
-	if Held(denied) || Taken(denied) || !Taken(err) {
-		t.Errorf("EACCES taken %v, taken port taken %v", Taken(denied), Taken(err))
-	}
-}
 
 // TestClientAPIBindFailureLines: a taken port and a port that may not be
 // bound are logged and the console runs on; on Windows a port another

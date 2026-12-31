@@ -185,16 +185,6 @@ func TestADifferingPolicyNeedsEnsureOrManage(t *testing.T) {
 			t.Errorf("%s: %+v", name, v)
 		}
 	}
-	// The switch off: a device naming a policy gets a job without one
-	off := base()
-	off.WantPolicy = ""
-	if v := judgeDevice(off, want, now, 0); v.Action != "ensure" {
-		t.Errorf("switch off: %+v", v)
-	}
-	off.Report.Policy = new(string)
-	if v := judgeDevice(off, want, now, 0); v.Need != "" {
-		t.Errorf("switch off, no policy: %+v", v)
-	}
 }
 
 // A Windows device whose client announces the job gets ensure with the

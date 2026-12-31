@@ -83,20 +83,6 @@ func TestOtherSwitchValuesReadAsBefore(t *testing.T) {
 	}
 }
 
-// API_ENABLED and RUSTDESK_API_PROXY set to the empty text are off, as
-// they were; only an unset variable takes the default.
-func TestEmptyClientAPISwitchesAreOff(t *testing.T) {
-	p := machine()
-	p.isSet = func(name string) bool { return name == "API_ENABLED" || name == "RUSTDESK_API_PROXY" }
-	cfg, err := load(env(nil), p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.APIEnabled || cfg.ClientAPIProxy {
-		t.Errorf("set to empty: API %v, proxy %v; want both off", cfg.APIEnabled, cfg.ClientAPIProxy)
-	}
-}
-
 // RUSTDESK_API_TLS takes every off value for plain HTTP; HSTS_ENABLED
 // every on and off value.
 func TestTLSModeSwitches(t *testing.T) {

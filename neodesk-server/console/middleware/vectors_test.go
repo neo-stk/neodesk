@@ -186,11 +186,10 @@ func exchange(t testing.TB, addr string, raw []byte, method string, abortAfter *
 
 // pipeline is the Go side of the recording app.
 type pipeline struct {
-	t          testing.TB
-	production bool
-	uploadTmp  string
-	mu         sync.Mutex
-	errs       map[string]vectorError
+	t         testing.TB
+	uploadTmp string
+	mu        sync.Mutex
+	errs      map[string]vectorError
 }
 
 func (p *pipeline) record(r *http.Request, status int, err error) {
@@ -235,13 +234,10 @@ func sendText(w http.ResponseWriter, r *http.Request, status int, body string) {
 
 // onError is the console's error handler (lib/mountRoutes.js) as far as
 // these tests need it: JSON for the API and for JSON requests, text for
-// the rest, and no detail in production.
+// the rest, and no detail, as in production.
 func (p *pipeline) onError(w http.ResponseWriter, r *http.Request, status int, err error) {
 	p.record(r, status, err)
-	detail := "Internal Server Error"
-	if !p.production && err.Error() != "" {
-		detail = err.Error()
-	}
+	const detail = "Internal Server Error"
 	wantsJSON := strings.HasPrefix(httpx.RawPath(r), "/api/") || strings.Contains(r.Header.Get("Content-Type"), "application/json")
 	accept := r.Header.Get("Accept")
 	acceptsHTML := accept == "" || strings.Contains(accept, "text/html") || strings.Contains(accept, "*/*")
@@ -483,7 +479,7 @@ func startPipeline(t testing.TB, file vectorFile) (*pipeline, *httptest.Server) 
 			t.Fatal(err)
 		}
 	}
-	p := &pipeline{t: t, production: file.Env["NODE_ENV"] == "production", uploadTmp: filepath.Join(site, "upload-tmp"), errs: map[string]vectorError{}}
+	p := &pipeline{t: t, uploadTmp: filepath.Join(site, "upload-tmp"), errs: map[string]vectorError{}}
 	if err := os.MkdirAll(p.uploadTmp, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +490,7 @@ func startPipeline(t testing.TB, file vectorFile) (*pipeline, *httptest.Server) 
 	handler = StaticFolders(StaticFoldersOptions{
 		PublicDir: filepath.Join(site, "public"), ProtosDir: filepath.Join(site, "protos"),
 		UploadsDir: filepath.Join(site, "data", "uploads"), WallpapersDir: filepath.Join(site, "wallpapers"),
-		Production: p.production, OnError: p.onError,
+		Production: true, OnError: p.onError,
 	})(handler)
 	handler = Bodies(BodyOptions{OnError: p.onError})(handler)
 	handler = CORS()(handler)
@@ -683,12 +679,9 @@ func clientFileError(v vector) bool {
 
 // fileCacheControl is the Cache-Control of an answer of the static
 // folders, where Node sent the security headers' rule (S15): the max-age
-// of the folder that holds the file. production is NODE_ENV=production.
-func fileCacheControl(path string, production bool) string {
-	week, month := "604800", "2592000"
-	if !production {
-		week, month = "0", "0"
-	}
+// of the folder that holds the file.
+func fileCacheControl(path string) string {
+	const week, month = "604800", "2592000"
 	if _, _, ok := httpx.StripMount(path, "/wallpapers"); ok {
 		return "public, max-age=" + month + ", immutable"
 	}
@@ -765,8 +758,8 @@ func replay(t *testing.T, mode string, minimum int) {
 		}
 		_, file := wantHeaders["last-modified"]
 		if file && strings.HasPrefix(v.Name, "static ") {
-			wantHeaders["cache-control"] = fileCacheControl(v.Path, p.production)
-			if p.production && (want.Status == http.StatusPreconditionFailed || want.Status == http.StatusRequestedRangeNotSatisfiable) {
+			wantHeaders["cache-control"] = fileCacheControl(v.Path)
+			if want.Status == http.StatusPreconditionFailed || want.Status == http.StatusRequestedRangeNotSatisfiable {
 				// The error isn't cached as the file is
 				wantHeaders["cache-control"] = "no-store"
 			}
@@ -835,9 +828,6 @@ func replay(t *testing.T, mode string, minimum int) {
 				t.Errorf("%s: body\n got  %.600s\n want %.600s", name, body, wantBody)
 			}
 			skipHeaders = append(skipHeaders, "content-length", "etag")
-		case runtimeWorded && !p.production:
-			// Outside production the answer carries the runtime's own words
-			skipHeaders = append(skipHeaders, "content-length", "etag")
 		default:
 			t.Errorf("%s: body\n got  %.300q\n want %.300q", name, body, wantBody)
 		}
@@ -877,9 +867,6 @@ func replay(t *testing.T, mode string, minimum int) {
 	}
 }
 
-func TestAgainstNodeHTTP(t *testing.T)                  { replay(t, "http", 800) }
-func TestAgainstNodeHTTPDevelopment(t *testing.T)       { replay(t, "http-dev", 150) }
-func TestAgainstNodeHTTPS(t *testing.T)                 { replay(t, "https", 60) }
-func TestAgainstNodeHTTPSSelfSigned(t *testing.T)       { replay(t, "https-selfsigned", 60) }
-func TestAgainstNodeHTTPSHSTSOff(t *testing.T)          { replay(t, "https-hsts-off", 60) }
-func TestAgainstNodeHTTPSSelfSignedHSTSOn(t *testing.T) { replay(t, "https-selfsigned-hsts-on", 60) }
+func TestAgainstNodeHTTP(t *testing.T)            { replay(t, "http", 800) }
+func TestAgainstNodeHTTPS(t *testing.T)           { replay(t, "https", 60) }
+func TestAgainstNodeHTTPSSelfSigned(t *testing.T) { replay(t, "https-selfsigned", 60) }

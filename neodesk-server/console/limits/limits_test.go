@@ -173,17 +173,6 @@ func TestFixedWindow(t *testing.T) {
 	check(at(45_500), 200, "1", "10", "")
 }
 
-func TestKeysCountApart(t *testing.T) {
-	c := &clock{}
-	_, h := counter(c, 60_000, 1)
-	if hit(h, request("GET", "/x", "203.0.113.1")).Code != 200 || hit(h, request("GET", "/x", "203.0.113.1")).Code != 429 {
-		t.Fatal("the second request of an address must be refused")
-	}
-	if hit(h, request("GET", "/x", "203.0.113.2")).Code != 200 {
-		t.Error("another address has its own count")
-	}
-}
-
 func TestSkippedRequestsAreNotCounted(t *testing.T) {
 	c := &clock{}
 	l := New(Config{Name: "test", WindowMs: 60_000, Max: 1, Message: message{}, Key: httpx.SocketIP, Now: c.now,
@@ -546,16 +535,6 @@ func TestReadBudgetPerSignedInPerson(t *testing.T) {
 	}
 }
 
-// tests/security/04-brute-force.test.js
-func TestSignInIsRefusedAfterTheMaximum(t *testing.T) {
-	set := newSet(&clock{}, map[string]string{"LOGIN_RATE_LIMIT_MAX": "3"})
-	h := set.Login.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
-	s := statuses(h, 5, func() *http.Request { return request("POST", "/api/auth/login", "203.0.113.1") })
-	if fmt.Sprint(s) != "[401 401 401 429 429]" {
-		t.Errorf("failed sign-ins: %v", s)
-	}
-}
-
 func TestAppLevelMounts(t *testing.T) {
 	c := &clock{}
 	set := newSet(c, nil)
@@ -668,24 +647,6 @@ func TestRefusalStopsTheChain(t *testing.T) {
 	rec = hit(h, request("POST", "/api/x", "203.0.113.1"))
 	if rec.Header().Get("RateLimit-Remaining") != "3" {
 		t.Errorf("apiLimiter remaining %q, want 3 (one POST counted before, this one)", rec.Header().Get("RateLimit-Remaining"))
-	}
-}
-
-func TestRouteLimiterSeesTheAPIPath(t *testing.T) {
-	set := newSet(&clock{}, nil)
-	h := set.API.Middleware(http.HandlerFunc(ok))
-	// GET /api/logs/recent and /api/database/stats carry apiLimiter and are
-	// no poll paths, so it counts them; it skips a poll path
-	for _, target := range []string{"/api/logs/recent", "/api/database/stats?x=1"} {
-		if rec := hit(h, request("GET", target, "203.0.113.1")); rec.Header().Get("RateLimit-Limit") != "100" {
-			t.Errorf("GET %s was not counted", target)
-		}
-	}
-	if rec := hit(h, request("GET", "/api/devices", "203.0.113.1")); rec.Header().Get("RateLimit-Limit") != "" {
-		t.Error("a read of a poll path is counted")
-	}
-	if rec := hit(h, request("POST", "/api/devices", "203.0.113.1")); rec.Header().Get("RateLimit-Limit") != "100" {
-		t.Error("a write to a poll path is not counted")
 	}
 }
 

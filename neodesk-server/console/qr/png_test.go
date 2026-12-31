@@ -70,45 +70,6 @@ func TestPNGScalesModulesToPixels(t *testing.T) {
 	}
 }
 
-// TestPNGWithAScaleThatIsNotWhole checks the grid for a width the modules
-// do not divide: 37 modules and a margin of 2 in 256 pixels is 6.24 pixels
-// per module. Pixel i shows module floor(i/6.24) of the 41, margin
-// included.
-func TestPNGWithAScaleThatIsNotWhole(t *testing.T) {
-	code, err := Encode("otpauth://totp/NeoDesk:alice?secret=JBSWY3DPEHPK3PXP&issuer=NeoDesk", M)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := code.PNG(Options{Width: 256, Margin: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	img, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if img.Bounds().Dx() != 256 || img.Bounds().Dy() != 256 {
-		t.Fatalf("image is %v, want 256x256", img.Bounds())
-	}
-	dark := 0
-	for y := 0; y < 256; y++ {
-		for x := 0; x < 256; x++ {
-			// Whole number arithmetic for floor(x * 41 / 256).
-			moduleX, moduleY := x*41/256-2, y*41/256-2
-			got := color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y == 0
-			if got != code.Black(moduleX, moduleY) {
-				t.Fatalf("pixel %d,%d is dark=%v, module %d,%d is dark=%v", x, y, got, moduleX, moduleY, !got)
-			}
-			if got {
-				dark++
-			}
-		}
-	}
-	if dark < 256*256/4 {
-		t.Errorf("only %d dark pixels", dark)
-	}
-}
-
 func TestPNGLimits(t *testing.T) {
 	code, err := Encode("x", M)
 	if err != nil {

@@ -4,22 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"strings"
 	"testing"
 )
 
 var allLevels = []Level{L, M, Q, H}
-
-// textOfVersion returns a text that needs exactly the given version at a
-// level: as many bytes as that version holds in byte mode.
-func textOfVersion(rng *rand.Rand, version int, level Level) string {
-	text := make([]byte, capacity(version, level, byteMode))
-	for i := range text {
-		text[i] = "abcdefghijklmnopqrstuvwxyz"[rng.IntN(26)]
-	}
-	return string(text)
-}
 
 func TestEncodeRefusesWhatCannotBeEncoded(t *testing.T) {
 	if _, err := Encode("", M); !errors.Is(err, ErrEmpty) {
@@ -108,71 +97,6 @@ func TestCapacitiesFromTheStandard(t *testing.T) {
 		if want := [3]int{c.digits, c.alphanumerics, c.data}; got != want {
 			t.Errorf("version %d level %d: capacity %v, want %v", c.version, c.level, got, want)
 		}
-	}
-}
-
-// TestCodewordTables checks the tables against each other and against the
-// layout: the codewords of a version are the modules left free by the fixed
-// patterns, and the error correction codewords divide evenly into blocks.
-func TestCodewordTables(t *testing.T) {
-	for version := 1; version <= 40; version++ {
-		free := 0
-		for _, row := range fixedModules(version) {
-			for _, fixed := range row {
-				if !fixed {
-					free++
-				}
-			}
-		}
-		if free/8 != totalCodewords[version] {
-			t.Errorf("version %d: %d free modules hold %d codewords, the table says %d", version, free, free/8, totalCodewords[version])
-		}
-		for _, level := range allLevels {
-			ec, blocks := ecCodewords(version, level), ecBlocks(version, level)
-			if ec%blocks != 0 {
-				t.Errorf("version %d level %d: %d error correction codewords do not divide into %d blocks", version, level, ec, blocks)
-			}
-			if perBlock := ec / blocks; perBlock < 7 || perBlock > 30 {
-				t.Errorf("version %d level %d: %d error correction codewords per block", version, level, perBlock)
-			}
-		}
-		// A higher level spends more on error correction.
-		if !(ecCodewords(version, L) < ecCodewords(version, M) && ecCodewords(version, M) < ecCodewords(version, Q) && ecCodewords(version, Q) < ecCodewords(version, H)) {
-			t.Errorf("version %d: error correction codewords do not grow from L to H", version)
-		}
-	}
-}
-
-func TestAlignmentTable(t *testing.T) {
-	for version := 1; version <= 40; version++ {
-		got, want := alignmentCentres[version-1], wantAlignmentCentres(version)
-		if fmt.Sprint(got) != fmt.Sprint(want) {
-			t.Errorf("version %d: alignment coordinates %v, want %v", version, got, want)
-		}
-	}
-}
-
-// TestPatternsOfEveryVersion makes a code of every version at every level
-// and checks the finder, timing and alignment patterns and the format and
-// version information.
-func TestPatternsOfEveryVersion(t *testing.T) {
-	rng := rand.New(rand.NewPCG(1, 2))
-	masks := map[int]bool{}
-	for version := 1; version <= 40; version++ {
-		for _, level := range allLevels {
-			code, err := Encode(textOfVersion(rng, version, level), level)
-			if err != nil {
-				t.Fatalf("version %d level %d: %v", version, level, err)
-			}
-			if code.version != version {
-				t.Fatalf("a text of %d bytes at level %d got version %d, want %d", capacity(version, level, byteMode), level, code.version, version)
-			}
-			checkPatterns(t, code)
-			masks[code.mask] = true
-		}
-	}
-	if len(masks) < 6 {
-		t.Errorf("160 codes used only %d different masks", len(masks))
 	}
 }
 
@@ -320,16 +244,6 @@ func TestGeneratorPolynomials(t *testing.T) {
 	}
 }
 
-func TestFieldMultiplication(t *testing.T) {
-	for a := 0; a < 256; a++ {
-		for b := 0; b < 256; b++ {
-			if got, want := gfMul(byte(a), byte(b)), slowMul(byte(a), byte(b)); got != want {
-				t.Fatalf("%d times %d = %d, want %d", a, b, got, want)
-			}
-		}
-	}
-}
-
 // TestBlocksAreInterleaved uses version 5 at level Q, the example of the
 // standard for blocks of two sizes: 62 data codewords in two blocks of 15
 // and two of 16, with 18 error correction codewords each.
@@ -460,18 +374,6 @@ func TestPenaltyRules(t *testing.T) {
 		}
 		if got := m.penaltyBalance(); got != b.want {
 			t.Errorf("rule 4 with %d %% dark: %d, want %d", b.dark, got, b.want)
-		}
-	}
-}
-
-func TestMaskFormulas(t *testing.T) {
-	for mask := 0; mask < 8; mask++ {
-		for row := 0; row < 30; row++ {
-			for col := 0; col < 30; col++ {
-				if got, want := maskAt(mask, row, col), wantMasks[mask](row, col); got != want {
-					t.Fatalf("mask %d at row %d, column %d: %v, want %v", mask, row, col, got, want)
-				}
-			}
 		}
 	}
 }

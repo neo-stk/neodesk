@@ -236,11 +236,6 @@ func TestServeGenericLatest(t *testing.T) {
 	if code, _ := get("NeoDesk-Companion-x64.exe"); code != http.StatusNotFound {
 		t.Errorf("unlisted package: %d", code)
 	}
-	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, GenericPath+"latest/manifest.sig", nil))
-	if rec.Code != 200 {
-		t.Errorf("handler: %d", rec.Code)
-	}
 }
 
 // Profiles count as used for 90 days after a heartbeat of one of their

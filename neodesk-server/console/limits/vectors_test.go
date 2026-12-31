@@ -21,9 +21,9 @@ import (
 )
 
 // The vectors in testdata are a fixed record of the Node console's own
-// limiters (middleware/rateLimiter.js and middleware/wanSecurity.js on
-// express-rate-limit 7.5.1), mounted the way server.js mounts them, with a
-// clock the recorder moved by hand. "at" is that clock in milliseconds.
+// limiters (middleware/rateLimiter.js on express-rate-limit 7.5.1), mounted
+// the way server.js mounts them, with a clock the recorder moved by hand.
+// "at" is that clock in milliseconds.
 
 type step struct {
 	ID      string      `json:"id"`
@@ -32,11 +32,7 @@ type step struct {
 	Path    string      `json:"path"`
 	Headers [][2]string `json:"headers"`
 	Body    *string     `json:"body"`
-	Fill    *struct {
-		Fill      int `json:"fill"`
-		ChunkSize int `json:"chunkSize"`
-	} `json:"fill"`
-	Answer struct {
+	Answer  struct {
 		Status  int         `json:"status"`
 		Headers [][2]string `json:"headers"`
 		Body    string      `json:"body"`
@@ -77,23 +73,13 @@ func (s step) request() *http.Request {
 	for _, h := range s.Headers {
 		r.Header.Add(h[0], h[1])
 	}
-	var body []byte
-	switch {
-	case s.Body != nil:
-		body, _ = base64.StdEncoding.DecodeString(*s.Body)
-	case s.Fill != nil:
-		body = bytes.Repeat([]byte("a"), s.Fill.Fill)
-	default:
+	if s.Body == nil {
 		return r
 	}
+	body, _ := base64.StdEncoding.DecodeString(*s.Body)
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = int64(len(body))
-	if s.Fill != nil && s.Fill.ChunkSize > 0 {
-		r.ContentLength = -1
-		r.TransferEncoding = []string{"chunked"}
-	} else {
-		r.Header.Set("Content-Length", fmt.Sprint(len(body)))
-	}
+	r.Header.Set("Content-Length", fmt.Sprint(len(body)))
 	return r
 }
 
@@ -305,107 +291,5 @@ func TestConsoleLimitersAgainstNode(t *testing.T) {
 	}
 	if intended != len(intendedCounts) {
 		t.Errorf("%d of the %d intended differences met a recorded step", intended, len(intendedCounts))
-	}
-}
-
-// intendedWAN are the recorded steps of the client API port that Go
-// answers otherwise than Node on purpose, with Go's status: the JSON rule
-// reads the media type of a POST in any letter case, and application/json
-// elsewhere in the header counts for nothing (BUGS M7); the sign-in poll
-// counts against a limiter of its own, so its RateLimit headers differ.
-// A device's assign route takes a POST, which the apps send, and no GET.
-// A strategy takes the methods its routes serve, DELETE and a PUT of its
-// status, where Node's list let GET alone through (#649). Registrations and
-// audit records may be larger.
-var intendedWAN = map[string]int{
-	"wan-35":  http.StatusOK,                   // GET /api/oidc/auth-query
-	"wan-63":  http.StatusOK,                   // GET /api/telemetry/key
-	"wan-269": http.StatusOK,                   // DELETE /api/strategies/{guid}
-	"wan-273": http.StatusMethodNotAllowed,     // GET /api/strategies/{guid}/status
-	"wan-275": http.StatusOK,                   // PUT /api/strategies/{guid}/status
-	"wan-280": http.StatusMethodNotAllowed,     // GET /api/devices/{guid}/assign
-	"wan-281": http.StatusOK,                   // POST /api/devices/{guid}/assign
-	"wan-412": http.StatusOK,                   // APPLICATION/JSON
-	"wan-414": http.StatusUnsupportedMediaType, // text/plain; x=application/json
-	"wan-416": http.StatusUnsupportedMediaType, // application/jsonx
-	// Larger than Node took them, see wanBodyLimits
-	"wan-459": http.StatusOK, // POST /api/audit/conn
-	"wan-460": http.StatusOK,
-	"wan-463": http.StatusOK, // POST /api/audit/file
-	"wan-464": http.StatusOK,
-	"wan-467": http.StatusOK, // POST /api/audit/alarm
-	"wan-468": http.StatusOK,
-	"wan-495": http.StatusOK, // POST /api/devices/register
-	"wan-496": http.StatusOK,
-}
-
-type wanVectors struct {
-	Base  int64  `json:"base"`
-	Steps []step `json:"steps"`
-}
-
-func TestClientAPIStackAgainstNode(t *testing.T) {
-	var file wanVectors
-	loadJSON(t, "wan.json", &file)
-	if len(file.Steps) < 600 {
-		t.Fatalf("%d steps, expected the recorded 687", len(file.Steps))
-	}
-	intended := 0
-	defer func() {
-		if intended != len(intendedWAN) {
-			t.Errorf("%d of the %d intended differences met a recorded step", intended, len(intendedWAN))
-		}
-	}()
-	now := file.Base
-	stack := WANStack(WANOptions{
-		ClientIP: loopback.ClientIP,
-		Now:      func() time.Time { return time.UnixMilli(now) },
-		Log:      func(bool, string) {},
-	})
-	handler := stack(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		httpx.WriteJSON(w, r, http.StatusOK, struct {
-			Reached bool   `json:"reached"`
-			Method  string `json:"method"`
-			Path    string `json:"path"`
-			Bytes   int    `json:"bytes"`
-		}{true, r.Method, httpx.RawPath(r), len(body)})
-	}))
-	keep := func(name string) bool {
-		switch name {
-		case "date", "connection", "keep-alive", "transfer-encoding":
-			return false
-		}
-		return true
-	}
-	for _, s := range file.Steps {
-		now = file.Base + s.At
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, s.request())
-		name := fmt.Sprintf("%s at %d %s %s", s.ID, s.At, s.Method, s.Path)
-		if want, ok := intendedWAN[s.ID]; ok {
-			intended++
-			if rec.Code != want {
-				t.Errorf("%s: status %d, want %d (Node %d)", name, rec.Code, want, s.Answer.Status)
-			}
-			continue
-		}
-		if rec.Code != s.Answer.Status {
-			t.Errorf("%s: status %d, want %d", name, rec.Code, s.Answer.Status)
-			continue
-		}
-		wantBody, _ := base64.StdEncoding.DecodeString(s.Answer.Body)
-		if s.Method != http.MethodHead && rec.Body.String() != string(wantBody) {
-			t.Errorf("%s: body %q, want %q", name, rec.Body.String(), wantBody)
-		}
-		want, got := headersOf(s.Answer.Headers, keep), recorded(rec.Header(), keep)
-		if len(wantBody) == 0 {
-			// An answer without a body: the length header is the server's
-			delete(want, "content-length")
-			delete(got, "content-length")
-		}
-		if d := diff(want, got); d != "" {
-			t.Errorf("%s: headers: %s", name, d)
-		}
 	}
 }

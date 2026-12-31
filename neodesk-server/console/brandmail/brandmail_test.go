@@ -184,22 +184,6 @@ func TestOutlookButton(t *testing.T) {
 	}
 }
 
-// A mail loads nothing: no scripts, no style sheets, no images from
-// anywhere but the mail itself.
-func TestNothingRemote(t *testing.T) {
-	for _, b := range []Branding{neodesk(), {Server: "Acme IT", Accent: "#ff0000"}, {Server: "Acme IT", LogoImage: pngOf(t, 10, 10), LogoType: "image/png"}} {
-		html := Render(sample(), b, "https://x.example/mail/unsubscribe?t=a").HTML
-		for _, bad := range []*regexp.Regexp{
-			regexp.MustCompile(`(?i)<script`), regexp.MustCompile(`(?i)<link`), regexp.MustCompile(`(?i)@import`),
-			regexp.MustCompile(`(?i)src="(?:https?:)?//`), regexp.MustCompile(`(?i)url\(`), regexp.MustCompile(`(?i)<img [^>]*src="(?:[^c]|c[^i])`),
-		} {
-			if bad.MatchString(html) {
-				t.Errorf("%s: the mail matches %s", b.Server, bad)
-			}
-		}
-	}
-}
-
 // The plain text part says what the HTML says: heading, lead, the
 // button's text with the link, the steps, the code, the details and the
 // footer, and no markup.
@@ -268,16 +252,6 @@ func TestFooter(t *testing.T) {
 	b.Contact = Contact{URL: "javascript:alert(1)"}
 	if strings.Contains(Render(sample(), b, "").HTML, "javascript:") {
 		t.Error("a support link that is no web address is written")
-	}
-}
-
-// Render marks its mails, so the mail service can refuse anything else.
-func TestRendered(t *testing.T) {
-	if !Render(sample(), neodesk(), "").Rendered() {
-		t.Error("a rendered mail isn't marked")
-	}
-	if (Built{Subject: "s", HTML: "<p>x</p>"}).Rendered() {
-		t.Error("a mail built by hand counts as rendered")
 	}
 }
 

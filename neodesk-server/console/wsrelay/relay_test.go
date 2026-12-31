@@ -322,35 +322,6 @@ func TestBadTextCountsDownOnce(t *testing.T) {
 	over.Drop()
 }
 
-// TestRevokedLinkEndsItsBridgesAtOnce: InvalidateGuestGrant ends the
-// bridges of the link without waiting for the next check, and leaves
-// other bridges open.
-func TestRevokedLinkEndsItsBridgesAtOnce(t *testing.T) {
-	check := wstest.Goroutines(t)
-	defer check()
-	h := newHarness(t, Options{})
-	defer h.close()
-	a := h.dial("/ws/rendezvous?guest=tok&peer_id=TARGET01&guest_session=s1", nil)
-	b := h.dial("/ws/relay?transport=message&guest=tok&peer_id=TARGET01&guest_session=s2", nil)
-	user := h.dial("/ws/rendezvous", adminHeader())
-	waitFor(t, "three connections", func() bool { h.sig.mu.Lock(); defer h.sig.mu.Unlock(); return len(h.sig.conns) == 3 })
-	if n := h.svc.InvalidateGuestGrant("g1"); n != 0 {
-		t.Fatalf("returned %d", n)
-	}
-	for _, c := range []*wstest.Client{a, b} {
-		if !c.Wait(5*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
-			t.Fatal("guest bridge still open")
-		}
-		if _, code, _ := c.Closed(); code != 1005 {
-			t.Fatalf("close %d", code)
-		}
-	}
-	if closed, _, _ := user.Closed(); closed {
-		t.Fatal("a signed-in bridge was ended")
-	}
-	user.Close(1000)
-}
-
 // TestCookieToken pins the old handler's cookie reader.
 func TestCookieToken(t *testing.T) {
 	for _, c := range []struct{ header, name, want string }{

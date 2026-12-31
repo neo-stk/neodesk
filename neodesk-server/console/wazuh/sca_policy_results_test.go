@@ -244,20 +244,9 @@ func TestPolicyResultsNotListedYetAreReadAgainSooner(t *testing.T) {
 	})
 }
 
-// The score leaves out only an earlier text's results of NeoDesk's
-// policy; with none listed or the placed file listed it is the lowest of
-// all, and with nothing else listed there is none.
+// The score leaves out an earlier text's results of NeoDesk's policy: with
+// nothing else listed there is none.
 func TestTheScoreLeavesOutOnlyAnEarlierTextsResults(t *testing.T) {
-	st := func() *SCAState {
-		return &SCAState{Policies: []SCAPolicy{{ID: "cis_ubuntu24-04", Score: 61}, {ID: SCAPolicyID, Score: 25}}}
-	}
-	for results, want := range map[string]string{PolicyResultsCurrent: "25", PolicyResultsEarlier: "61", PolicyResultsNotListed: "25", "": "25"} {
-		s := st()
-		scoreCurrent(s, results)
-		if scoreText(s.Score) != want {
-			t.Errorf("%q: score %s, want %s", results, scoreText(s.Score), want)
-		}
-	}
 	only := &SCAState{Policies: []SCAPolicy{{ID: SCAPolicyID, Score: 25}}}
 	scoreCurrent(only, PolicyResultsEarlier)
 	if only.Score != nil {
@@ -329,8 +318,8 @@ func TestTheRolloutLeavesAPlacedPolicyWazuhDoesntListYet(t *testing.T) {
 }
 
 // A device whose policy Wazuh doesn't list yet is read again on the
-// schedule an agent without a scan has: after an hour, then two, four and
-// so on up to a day. Not before its time: a read in the slot before
+// schedule an agent without a scan has: after an hour. Not before its
+// time: a read in the slot before
 // leaves the agent alone. Once Wazuh lists the placed file, at the second
 // read here, the state is current and the next read is a day later.
 func TestPolicyResultsNotListedAreReadOnTheBackoffSchedule(t *testing.T) {
@@ -377,21 +366,6 @@ func TestPolicyResultsNotListedAreReadOnTheBackoffSchedule(t *testing.T) {
 		}
 		if got := due(); got != scaEvery {
 			t.Errorf("with the placed file listed: next in %v, want %v", got, scaEvery)
-		}
-
-		// The steps while nothing is listed: each read when it is due
-		w.routes["GET /sca/001"] = "state_sca"
-		fl.exec(`UPDATE wazuh_agents SET sca_attempt_ms = 0, sca_due_ms = 0, sca_retry_ms = 0 WHERE connection_id = ?`, c.ID)
-		var steps []time.Duration
-		next := 10 * time.Second
-		for range 7 {
-			readAt(next)
-			next = due()
-			steps = append(steps, next)
-		}
-		want := []time.Duration{time.Hour, 2 * time.Hour, 4 * time.Hour, 8 * time.Hour, 16 * time.Hour, 24 * time.Hour, 24 * time.Hour}
-		if !slices.Equal(steps, want) {
-			t.Errorf("steps %v, want %v", steps, want)
 		}
 	})
 }

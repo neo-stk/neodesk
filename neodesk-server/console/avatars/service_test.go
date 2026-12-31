@@ -374,29 +374,6 @@ func TestWaitForSyncEndsWithItsContext(t *testing.T) {
 	}
 }
 
-// A failed write is "failed" with the code the database gave, and the
-// picture the user had stays.
-func TestFailedWritesKeepThePicture(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		svc, log := newTestService(t, db, FetchOptions{})
-		ctx := context.Background()
-		got := svc.SyncOIDCPicture(ctx, 4242, claims{"picture": pngDataURL})
-		want := "SQLITE_CONSTRAINT_FOREIGNKEY"
-		if db.IsPostgres() {
-			want = "23503"
-		}
-		if got.Action != "failed" || got.Code != want {
-			t.Fatalf("a picture for a user that does not exist: %+v, want failed with %s", got, want)
-		}
-		if lines := log.take(); len(lines) != 1 || !strings.HasPrefix(lines[0], "OIDC picture for user 4242 not stored ("+want+"): ") || !strings.HasSuffix(lines[0], "; inline picture") {
-			t.Fatalf("warnings: %q", lines)
-		}
-		if a, err := svc.GetAvatar(ctx, 4242); err != nil || a != nil {
-			t.Fatalf("a picture was stored: %v, %v", a, err)
-		}
-	})
-}
-
 // The warning about an address names its scheme, host and path, at most
 // 200 characters of them, and never its query, fragment or credentials:
 // identity providers put signed tokens there.

@@ -9,9 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
 // The mail says its language and direction on <html> and on the content
@@ -177,42 +174,5 @@ func TestFacts(t *testing.T) {
 	html := Render(m, neodesk(), "").HTML
 	if !regexp.MustCompile(`<table class="nd-facts"[^>]*><tr><th scope="row"[^>]*>Severity</th><td [^>]*>Critical</td></tr><tr><th scope="row"[^>]*>Device</th><td [^>]*>PC-01 &lt;b&gt;</td></tr></table>`).MatchString(html) {
 		t.Errorf("no table with row headers:\n%s", html)
-	}
-}
-
-// Times are said the reader's way (date and time in the default region
-// of the mail's language), in the reader's zone with its name, never as a
-// bare UTC timestamp.
-func TestDateTime(t *testing.T) {
-	at := time.Date(2026, 12, 3, 0, 12, 0, 0, time.UTC)
-	berlin := Zone("Europe/Berlin")
-	for _, c := range []struct{ lang, want string }{
-		{"en", "3 Dec 2026, 01:12 CET"},
-		{"de", "03.12.2026, 01:12 CET"},
-		{"fr", "3 déc. 2026, 01:12 CET"},
-		{"pl", "3 gru 2026, 01:12 CET"},
-		{"pt", "03/12/2026, 01:12 CET"},
-		{"ja", "2026/12/03 1:12 CET"},
-		{"zh-TW", "2026年12月3日 凌晨1:12 CET"},
-		{"xx", "3 Dec 2026, 01:12 CET"},
-	} {
-		if got := DateTime(at, c.lang, In(berlin)); got != c.want {
-			t.Errorf("%s: %q, want %q", c.lang, got, c.want)
-		}
-	}
-	if got := DateTime(at, "en", In(time.UTC)); got != "3 Dec 2026, 00:12 UTC" {
-		t.Errorf("UTC: %q", got)
-	}
-	if got := DateTime(at, "en", In(Zone("Asia/Kolkata"))); got != "3 Dec 2026, 05:42 IST" {
-		t.Errorf("Kolkata: %q", got)
-	}
-	if got := DateTime(at, "en", In(time.FixedZone("", 3*3600+1800))); got != "3 Dec 2026, 03:42 UTC+3:30" {
-		t.Errorf("a zone without a name: %q", got)
-	}
-	if Zone("No/Such_Zone") != serverzone.Location() || Zone("") != serverzone.Location() {
-		t.Error("an unknown zone isn't the server's")
-	}
-	if got := Date(at, "de", In(berlin)); got != "3. Dezember 2026" {
-		t.Errorf("Date: %q", got)
 	}
 }

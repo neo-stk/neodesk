@@ -10,12 +10,11 @@ only kind they take.
 | File | What it holds | Replayed by |
 |---|---|---|
 | `../storetest/dumps/node-sqlite.sql`, `node-postgres.sql` | the schema the Node console created on an empty database | `storetest.NodeSchema`, `TestMigrateFreshEqualsNodeDump` (`schema_test.go`) |
-| `dumps/shared-*.sql` | what a real Node console and signal server left behind together, in both start orders, on both databases | `TestSharedDatabaseStartOrders` (`shared_test.go`), `TestShapeOfSharedDumps` (`shape_test.go`) |
+| `dumps/shared-*.sql` | what a real Node console and signal server left behind together, in both start orders, on both databases | `TestSharedDatabaseStartOrders` (`shared_test.go`) |
 | `old/v3.0.0-*.sql`, `old/v3.4.0-*.sql`, `old/v3.5.200-*.sql` | the schemas those releases made with their own start code, with rows | `TestMigrateOldInstalls` (`old_test.go`) |
 | `vectors/values-sqlite.json` | what better-sqlite3 returned for each column type, as JSON | `TestValuesMatchNode` (`values_test.go`) |
 | `vectors/values-postgres-utc.json`, `vectors/values-postgres-berlin.json` | what node-postgres returned for each column type, as JSON, with the console running in that time zone | `TestValuesMatchNode`, `TestLocalWallClockMatchesNode` |
 | `vectors/backfills.json` | slugs the console's migration gave a table of agent bundles, slugs of single names, token hashes, `toISOString` of some instants | `TestSlugAndTokenHashMatchNode` (`steps_test.go`), `TestTimeFormats` |
-| `vectors/fractions.json` | the milliseconds node-postgres made of 4000 fractions of a second | `TestISOTimeCutsToMilliseconds` |
 
 ## What is recorded
 

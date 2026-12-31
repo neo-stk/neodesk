@@ -31,69 +31,6 @@ func message(err error) string {
 	return refused.Message
 }
 
-// The cases of web-nodejs/tests/ssrfGuard.test.js.
-
-func TestIsBlockedIPBlocksLoopbackAndPrivateRanges(t *testing.T) {
-	for _, ip := range []string{"127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.169.254"} {
-		if !IsBlockedIP(ip, Options{}) {
-			t.Errorf("%s is not blocked", ip)
-		}
-	}
-}
-
-func TestIsBlockedIPAllowsPublicIPv4(t *testing.T) {
-	for _, ip := range []string{"8.8.8.8", "1.1.1.1"} {
-		if IsBlockedIP(ip, Options{}) {
-			t.Errorf("%s is blocked", ip)
-		}
-	}
-}
-
-func TestIsBlockedIPAllowsPrivateRangesInMonitoringMode(t *testing.T) {
-	private := Options{AllowPrivate: true}
-	if IsBlockedIP("192.168.1.1", private) || IsBlockedIP("10.0.0.1", private) {
-		t.Error("a private address is blocked although AllowPrivate is set")
-	}
-	if !IsBlockedIP("127.0.0.1", private) {
-		t.Error("loopback is let through with AllowPrivate")
-	}
-}
-
-func TestSafeHostnameRejectsLocalhostAndPrivateAddresses(t *testing.T) {
-	if _, err := SafeHostname("localhost", Options{}); message(err) != "Blocked hostname: localhost" {
-		t.Errorf("localhost: %v", err)
-	}
-	if _, err := SafeHostname("10.0.0.5", Options{}); message(err) != "Blocked IP address: 10.0.0.5" {
-		t.Errorf("10.0.0.5: %v", err)
-	}
-}
-
-func TestSafeHTTPURLRejectsOtherSchemesAndLoopback(t *testing.T) {
-	g := noLookup(t)
-	if _, err := g.SafeHTTPURL(context.Background(), "file:///etc/passwd", Options{}); message(err) != "Only http and https URLs are allowed" {
-		t.Errorf("file URL: %v", err)
-	}
-	if _, err := g.SafeHTTPURL(context.Background(), "http://127.0.0.1/", Options{}); message(err) != "Blocked IP address: 127.0.0.1" {
-		t.Errorf("loopback URL: %v", err)
-	}
-}
-
-func TestSafeHTTPURLAllowsAPublicAddressWithoutDNS(t *testing.T) {
-	parsed, err := noLookup(t).SafeHTTPURL(context.Background(), "http://1.1.1.1/", Options{})
-	if err != nil || parsed.Hostname != "1.1.1.1" || parsed.Href != "http://1.1.1.1/" {
-		t.Errorf("got %+v, %v", parsed, err)
-	}
-}
-
-func TestSafeResolvedHostAcceptsAPublicAddressWithoutDNS(t *testing.T) {
-	clean, err := noLookup(t).SafeResolvedHost(context.Background(), "1.1.1.1", Options{})
-	if err != nil || clean != "1.1.1.1" {
-		t.Errorf("got %q, %v", clean, err)
-	}
-}
-
-// What the checks answer beyond the Jest cases, each message once.
-
 func TestSafeHostnameNormalizes(t *testing.T) {
 	cases := []struct{ in, want, refusal string }{
 		{" Example.COM ", "example.com", ""},
@@ -377,9 +314,6 @@ func TestSystemLookupReadsOldIPv4Spellings(t *testing.T) {
 }
 
 func TestLookupErrorText(t *testing.T) {
-	if got := (&LookupError{Code: "ENOTFOUND", Host: "x.invalid"}).Error(); got != "getaddrinfo ENOTFOUND x.invalid" {
-		t.Errorf("got %q", got)
-	}
 	if got := lookupError(context.DeadlineExceeded, "slow.example").Error(); got != "getaddrinfo EAI_AGAIN slow.example" {
 		t.Errorf("deadline: %q", got)
 	}

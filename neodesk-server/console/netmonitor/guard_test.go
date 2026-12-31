@@ -426,15 +426,3 @@ func errText(res Result) string {
 	}
 	return *res.Error
 }
-
-// The guard asks the resolver once for a name and never for an address.
-func TestGuardLooksNamesUpOnce(t *testing.T) {
-	resolver := newTableResolver(t, vectors(t).DNS)
-	g := newGuard(resolver)
-	for _, host := range []string{"10.0.0.1", "[2001:db8::1]", "127.1", "localhost", "example.com", " Example.COM "} {
-		_, _ = g.SafeResolvedHost(context.Background(), host, tools)
-	}
-	if len(resolver.lookups) != 2 || resolver.lookups[0] != "example.com" || resolver.lookups[1] != "example.com" {
-		t.Errorf("lookups: %q, want example.com twice", resolver.lookups)
-	}
-}

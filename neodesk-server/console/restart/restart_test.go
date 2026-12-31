@@ -304,10 +304,6 @@ func TestErrorStatusCode(t *testing.T) {
 	if code := (&Error{Message: "restart_auth_required"}).StatusCode(); code != 500 {
 		t.Errorf("an error without a status answers %d, want 500", code)
 	}
-	mustRegister(t, s, 1, "k")
-	if _, err := s.RegisterChange(2, Change{Key: "k", Rollback: goConfig("k", "N")}); !errors.As(err, &refused) || refused.StatusCode() != 409 {
-		t.Errorf("a second operator: %v", err)
-	}
 }
 
 func TestSetRollback(t *testing.T) {

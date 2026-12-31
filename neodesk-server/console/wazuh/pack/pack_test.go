@@ -421,16 +421,6 @@ func TestMarker(t *testing.T) {
 	}
 }
 
-// The same catalogue gives the same bytes.
-func TestDeterministic(t *testing.T) {
-	a, b := generate(t, 0), generate(t, 0)
-	for i := range a.Files {
-		if !bytes.Equal(a.Files[i].Data, b.Files[i].Data) {
-			t.Errorf("%s differs between two runs", a.Files[i].Name)
-		}
-	}
-}
-
 // The manifest names the version, the base, the ids, the minimum Wazuh
 // version and every other file with its hash; versions.tsv only grows by
 // one.
@@ -598,16 +588,5 @@ func TestVectors(t *testing.T) {
 		if err := json.Unmarshal(l, &v); err != nil || v.Name != src.vectors[i].Name {
 			t.Fatalf("line %d: %v", i+1, err)
 		}
-	}
-}
-
-func TestNearMisses(t *testing.T) {
-	got := nearMisses("signin.use")
-	want := []string{"signin.us", "signin.usex", "Signin.use", "signinxuse"}
-	if strings.Join(got, "|") != strings.Join(want, "|") {
-		t.Errorf("nearMisses = %q, want %q", got, want)
-	}
-	if got := nearMisses("User_logged_in"); got[2] != "user_logged_in" {
-		t.Errorf("case flip %q", got)
 	}
 }

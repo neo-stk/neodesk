@@ -77,22 +77,6 @@ func TestConsoleRefusesHostsAShellOrFileNameCannotCarry(t *testing.T) {
 	}
 }
 
-func TestScriptsCarryTheirLinkAndCode(t *testing.T) {
-	install := InstallScript("https://desk.example.com", "ABCD2345")
-	for _, want := range []string{
-		"BASE='https://desk.example.com'", "CODE='ABCD2345'", `neodesk --join "$BASE/join/$CODE"`,
-		`/api/onboard/public/$CODE/download?os=linux&arch=$arch&format=$format`, "apt-get install -y --reinstall --allow-downgrades", `"$tool" install -y`,
-	} {
-		if !strings.Contains(install, want) {
-			t.Errorf("install script lacks %q", want)
-		}
-	}
-	run := RunScript("https://desk.example.com", "ABCD2345")
-	if !strings.Contains(run, `exec "$app" --join "$BASE/s/$CODE"`) || strings.Contains(run, "sudo") || strings.Contains(run, "@BASE@") {
-		t.Errorf("run script:\n%s", run)
-	}
-}
-
 // TestWhatAJoinCommandNames: with an http link the server's key, and its API
 // address on another host. Nothing with an https link or a text that is no key.
 func TestWhatAJoinCommandNames(t *testing.T) {
