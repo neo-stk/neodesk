@@ -2118,6 +2118,9 @@ func (s *Server) issueEnrollmentDeviceToken(deviceID string) (string, error) {
 		return "", fmt.Errorf("end the earlier device tokens of %s: %w", deviceID, err)
 	}
 	s.credentialsEnded(deviceID)
+	// An app keeps the token of one server, so one that asks for another was
+	// with a different server or lost what it had
+	s.resendFleetResources(deviceID)
 
 	return plainToken, nil
 }
