@@ -510,15 +510,9 @@ func readUDPUntil(c *net.UDPConn, deadline time.Time, want func(*pb.RendezvousMe
 	}
 }
 
-// dialInitiator opens the controlling client's TCP signal connection and
-// registers its key on it, so signal knows who sends the RequestRelay that
-// follows on the same connection.
-func (s *server) dialInitiator(d device) net.Conn {
-	s.t.Helper()
-	return s.dialInitiatorAt(d, s.signalAddr)
-}
-
-// dialInitiatorAt is dialInitiator with the ID server at sigAddr.
+// dialInitiatorAt opens the controlling client's TCP signal connection to
+// the ID server at sigAddr and registers its key on it, so signal knows who
+// sends the RequestRelay that follows on the same connection.
 func (s *server) dialInitiatorAt(d device, sigAddr string) net.Conn {
 	t := s.t
 	t.Helper()

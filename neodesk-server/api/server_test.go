@@ -62,7 +62,6 @@ func testSetupDB(t *testing.T) db.Database {
 func TestHealthEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	// Add some test peers
 	database.UpsertPeer(&db.Peer{ID: "T1", Status: "ONLINE"})
@@ -112,7 +111,6 @@ func TestHealthEndpoint(t *testing.T) {
 func TestHealthDetailEndpointRequiresAuth(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	database.UpsertPeer(&db.Peer{ID: "T1", Status: "ONLINE"})
 	database.UpsertPeer(&db.Peer{ID: "T2", Status: "OFFLINE"})
@@ -156,7 +154,6 @@ func TestHealthDetailEndpointRequiresAuth(t *testing.T) {
 func TestMetricsEndpointRequiresAuth(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	cfg.APIPort = 19887
 	srv := New(cfg, database, peer.NewMap(), nil, "1.0.0-test")
@@ -190,7 +187,6 @@ func TestMetricsEndpointRequiresAuth(t *testing.T) {
 func TestServerStatsEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	peerMap := peer.NewMap()
 	peerMap.Put(&peer.Entry{ID: "MEM1", LastReg: time.Now()})
@@ -224,7 +220,6 @@ func TestServerStatsEndpoint(t *testing.T) {
 func TestListPeersEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	database.UpsertPeer(&db.Peer{ID: "P1", Hostname: "pc-1", Status: "ONLINE"})
 	database.UpsertPeer(&db.Peer{ID: "P2", Hostname: "pc-2", Status: "OFFLINE"})
@@ -254,7 +249,6 @@ func TestListPeersEndpoint(t *testing.T) {
 func TestListPeersPaginatedEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	for i := 1; i <= 3; i++ {
 		id := fmt.Sprintf("PG%02d", i)
@@ -290,7 +284,6 @@ func TestListPeersPaginatedEndpoint(t *testing.T) {
 func TestBanUnbanEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	database.UpsertPeer(&db.Peer{ID: "BAN1", Status: "ONLINE"})
 	peerMap := peer.NewMap()
@@ -336,7 +329,6 @@ func TestBanUnbanEndpoint(t *testing.T) {
 func TestBanKeepsLastSeenOfOfflinePeer(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	seen := time.Now().Add(-72 * time.Hour).UTC().Truncate(time.Second)
 	database.UpsertPeer(&db.Peer{ID: "BANOLD1", Status: "OFFLINE", IP: "10.0.0.7", LastOnline: httpx.TimeOf(seen)})
@@ -377,7 +369,6 @@ func TestBanKeepsLastSeenOfOfflinePeer(t *testing.T) {
 func TestBanRemovesPeerFromMap(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	database.UpsertPeer(&db.Peer{ID: "EVICT1", Status: "ONLINE"})
 	peerMap := peer.NewMap()
@@ -434,7 +425,6 @@ func TestBanRemovesPeerFromMap(t *testing.T) {
 func TestChangePeerIDSoftDeletedTargetReturnsConflict(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	if err := database.UpsertPeer(&db.Peer{ID: "OLD213", Status: "ONLINE"}); err != nil {
 		t.Fatal(err)
@@ -478,7 +468,6 @@ func TestChangePeerIDSoftDeletedTargetReturnsConflict(t *testing.T) {
 func TestStatusSummaryEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	peerMap := peer.NewMap()
 	peerMap.Put(&peer.Entry{ID: "ON1", LastReg: time.Now(), FirstSeen: time.Now(), ConnType: peer.ConnUDP, MissedBeats: 0})
@@ -517,7 +506,6 @@ func TestStatusSummaryEndpoint(t *testing.T) {
 func TestOnlinePeersEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	peerMap := peer.NewMap()
 	peerMap.Put(&peer.Entry{
@@ -552,7 +540,6 @@ func TestOnlinePeersEndpoint(t *testing.T) {
 func TestPeerStatusEndpoint(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	// Add peer to memory (live)
 	peerMap := peer.NewMap()
@@ -622,7 +609,6 @@ func TestPeerStatusEndpoint(t *testing.T) {
 func TestBlocklistEndpoints(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	peerMap := peer.NewMap()
 	bl := security.NewBlocklist()
@@ -687,7 +673,6 @@ func TestBlocklistEndpoints(t *testing.T) {
 func TestServerStatsWithBandwidthAndBlocklist(t *testing.T) {
 	cfg := config.DefaultConfig()
 	database := testSetupDB(t)
-	defer database.Close()
 
 	peerMap := peer.NewMap()
 	peerMap.Put(&peer.Entry{ID: "X", LastReg: time.Now(), FirstSeen: time.Now()})

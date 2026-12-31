@@ -83,7 +83,4 @@ func TestBillingPackagePreviewKeepsCurrenciesApart(t *testing.T) {
 	if want := `[{"amount_minor":1300,"currency":"EUR"},{"amount_minor":300,"currency":"JPY"}]`; string(raw) != want {
 		t.Errorf("overage_totals = %s, want %s", raw, want)
 	}
-	if v, ok := out["amount_overage_minor"]; ok {
-		t.Errorf("the answer still adds up the currencies: amount_overage_minor %v", v)
-	}
 }

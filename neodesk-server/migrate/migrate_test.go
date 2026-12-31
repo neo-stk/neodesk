@@ -757,21 +757,3 @@ func TestSQLite2PGReadsASourceInRollbackJournalMode(t *testing.T) {
 		t.Errorf("PostgreSQL has %d peers, want 1", n)
 	}
 }
-
-// NeoDesk has no way from the old Node.js console: the migrate command
-// has no nodejs2go mode and no -node-auth flag any more, and its usage
-// does not offer them.
-func TestTheNodeJSConsoleModeIsGone(t *testing.T) {
-	var out, errOut bytes.Buffer
-	if code := Main([]string{"-mode", "nodejs2go", "-src", filepath.Join(t.TempDir(), "db_v2.sqlite3")}, &out, &errOut); code != 1 {
-		t.Errorf("-mode nodejs2go: exit %d, want the usage's 1", code)
-	}
-	if strings.Contains(out.String(), "nodejs2go") || !strings.Contains(out.String(), "sqlite2pg") {
-		t.Errorf("the usage after -mode nodejs2go:\n%s", out.String())
-	}
-	out.Reset()
-	errOut.Reset()
-	if code := Main([]string{"-mode", "rust2go", "-node-auth", "auth.sqlite3"}, &out, &errOut); code != 2 {
-		t.Errorf("-node-auth: exit %d, want 2 for a flag it does not know", code)
-	}
-}

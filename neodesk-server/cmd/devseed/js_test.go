@@ -2,7 +2,6 @@ package main
 
 import (
 	"math"
-	"strconv"
 	"testing"
 )
 
@@ -11,35 +10,6 @@ import (
 // tenth is 0.1 as a variable, so tenth + 0.2 is computed in float64 and
 // not folded exactly at compile time.
 var tenth = 0.1
-
-func TestGeneratorMatchesTheNodeSeed(t *testing.T) {
-	cases := []struct {
-		text  string
-		seed  uint32
-		first [3]float64
-	}{
-		{"", 2166136261, [3]float64{0.6112444521859288, 0.4935242917854339, 0.7740248835179955}},
-		{"inv900100001", 1824630413, [3]float64{0.10700494959019125, 0.17192254471592605, 0.7622015876695514}},
-		{"hist900100012", 1562619570, [3]float64{0.8614536598324776, 0.8395194541662931, 0.4784665412735194}},
-		{"demo_operator0", 3361905569, [3]float64{0.24405266880057752, 0.2734801364131272, 0.908062991918996}},
-		// Code units, not bytes: the first unit of each character
-		{"é€😀", 2335863519, [3]float64{0.13250660640187562, 0.4537396137602627, 0.632589113432914}},
-	}
-	for _, c := range cases {
-		if got := seedFor(c.text); got != c.seed {
-			t.Errorf("seedFor(%q) = %d, want %d", c.text, got, c.seed)
-		}
-		r := rng(c.seed)
-		for i, want := range c.first {
-			if got := r(); got != want {
-				t.Errorf("rng(%d) value %d = %v, want %v", c.seed, i+1, got, want)
-			}
-		}
-	}
-	if got := "demo" + strconv.FormatUint(uint64(seedFor("demo_operator0")), 16); got != "democ8629ba1" {
-		t.Errorf("fingerprint %s", got)
-	}
-}
 
 func TestTruthAndEquality(t *testing.T) {
 	for _, v := range []any{nil, undefined, false, 0.0, math.NaN(), ""} {

@@ -111,8 +111,6 @@ func TestHandleClientLoginIssuesOpaqueSessionToken(t *testing.T) {
 		t.Fatalf("expected 64-char hex token, got %q", token)
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/currentUser", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
 	username, role, ok := srv.authenticateClientSession(token)
 	if !ok || username != "admin" || role == "" {
 		t.Fatalf("authenticateClientSession failed: ok=%v user=%q role=%q", ok, username, role)

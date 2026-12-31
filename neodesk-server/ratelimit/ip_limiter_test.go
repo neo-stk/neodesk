@@ -145,17 +145,6 @@ func TestIPLimiterPrune(t *testing.T) {
 	}
 }
 
-func BenchmarkIPLimiterAllow(b *testing.B) {
-	l := NewIPLimiter(100, 1*time.Minute, 5*time.Minute)
-	defer l.Stop()
-
-	b.RunParallel(func(pb *testing.PB) {
-		for pb.Next() {
-			l.Allow("bench-ip")
-		}
-	})
-}
-
 // An IPv6 address counts as its /64: one host commonly has a whole /64,
 // and a new address for every request would never be limited (RV118).
 func TestIPLimiterCountsAnIPv6NetworkAsOne(t *testing.T) {

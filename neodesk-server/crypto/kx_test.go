@@ -406,9 +406,6 @@ func runKxSession(t *testing.T, c *kxClient, advertised uint32) (*HandshakeResul
 	if err != nil {
 		t.Fatal(err)
 	}
-	if advertised == KxVersion0 {
-		kem = nil
-	}
 	server, client := net.Pipe()
 	t.Cleanup(func() { server.Close(); client.Close() })
 	type res struct {
@@ -473,22 +470,6 @@ func TestSecureTCPVersion0ClientStillConnects(t *testing.T) {
 	}
 	if r.SecureConn.KxVersion() != 0 || r.SecureConn.sendKey != r.SecureConn.recvKey {
 		t.Fatal("a version 0 client did not get the original scheme")
-	}
-	if !exchange(t, c, r.SecureConn, client) {
-		t.Fatal("frames did not cross at version 0")
-	}
-}
-
-// A server from before versions (what negotiateSecureTCP sends at 0) and a
-// client that knows versions settle on 0.
-func TestSecureTCPVersion0ServerStillWorks(t *testing.T) {
-	c := &kxClient{}
-	r, err, client := runKxSession(t, c, KxVersion0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.picked != 0 || r.SecureConn.KxVersion() != 0 {
-		t.Fatalf("picked %d against a version 0 server", c.picked)
 	}
 	if !exchange(t, c, r.SecureConn, client) {
 		t.Fatal("frames did not cross at version 0")

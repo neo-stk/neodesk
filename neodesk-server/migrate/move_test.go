@@ -795,13 +795,3 @@ func schemaText(t *testing.T, path string) string {
 	}
 	return b.String()
 }
-
-// serverTime reads a time the signal server's code returns as text: the
-// console's forms, or PostgreSQL's own text of a timestamptz.
-func serverTime(s string) (time.Time, bool) {
-	if at, ok := store.ParseTime(s); ok {
-		return at, true
-	}
-	at, err := time.Parse("2006-01-02 15:04:05.999999-07", s)
-	return at, err == nil
-}
