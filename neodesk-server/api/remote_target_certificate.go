@@ -31,6 +31,9 @@ type remoteTargetSecurity struct {
 // remoteTargetCertificateError refuses a target for its certificate. The
 // fingerprint is set when a person may trust it.
 type remoteTargetCertificateError struct {
+	// code is the viewer's reason (web-ui/src/lib/remote/failure-texts.ts),
+	// which says what to change; reason is the text for logs and Details.
+	code        string
 	reason      string
 	fingerprint string
 }
@@ -62,14 +65,14 @@ func checkRemoteTargetSecurity(ctx context.Context, target *db.RemoteTarget, hos
 	}
 	if target.TLSMode == "disabled" {
 		if target.CertFingerprint != "" {
-			return remoteTargetSecurity{}, &remoteTargetCertificateError{reason: "TLS encryption is off for this target, so its trusted certificate can't be checked."}
+			return remoteTargetSecurity{}, &remoteTargetCertificateError{code: "rdp_tls_off", reason: "TLS encryption is off for this target, so its trusted certificate can't be checked."}
 		}
 		return remoteTargetSecurity{mode: "rdp"}, nil
 	}
 	state, err := rdpCertificate(ctx, net.JoinHostPort(host, strconv.Itoa(target.Port)), name)
 	if errors.Is(err, errRDPWithoutTLS) {
 		if target.TLSMode == "required" || target.CertFingerprint != "" {
-			return remoteTargetSecurity{}, &remoteTargetCertificateError{reason: "The computer offers no TLS encryption."}
+			return remoteTargetSecurity{}, &remoteTargetCertificateError{code: "rdp_no_tls", reason: "The computer offers no TLS encryption."}
 		}
 		return remoteTargetSecurity{mode: "rdp"}, nil
 	}
@@ -83,7 +86,7 @@ func checkRemoteTargetSecurity(ctx context.Context, target *db.RemoteTarget, hos
 	if target.CertFingerprint != "" {
 		want := strings.NewReplacer(":", "", " ", "", "-", "").Replace(strings.ToLower(target.CertFingerprint))
 		if fingerprint != want {
-			return remoteTargetSecurity{}, &remoteTargetCertificateError{reason: "The computer's certificate is not the trusted one."}
+			return remoteTargetSecurity{}, &remoteTargetCertificateError{code: "rdp_other_certificate", reason: "The computer's certificate is not the trusted one."}
 		}
 		return checked, nil
 	}
@@ -92,7 +95,7 @@ func checkRemoteTargetSecurity(ctx context.Context, target *db.RemoteTarget, hos
 		intermediates.AddCert(cert)
 	}
 	if _, err := leaf.Verify(x509.VerifyOptions{DNSName: name, Intermediates: intermediates}); err != nil {
-		return remoteTargetSecurity{}, &remoteTargetCertificateError{reason: "The computer's certificate is not trusted.", fingerprint: fingerprint}
+		return remoteTargetSecurity{}, &remoteTargetCertificateError{code: "rdp_untrusted_certificate", reason: "The computer's certificate is not trusted.", fingerprint: fingerprint}
 	}
 	return checked, nil
 }
@@ -156,9 +159,14 @@ func rdpCertificate(ctx context.Context, address, name string) (tls.ConnectionSt
 }
 
 // guacError is the error instruction the viewer shows, with guacd's code for
-// a failure at the target.
-func guacError(message string) []byte {
-	return encodeGuacInstruction(guacInstruction{opcode: "error", args: []string{message, "515"}})
+// a failure at the target. A refusal has its reason code as a third value.
+func guacError(err error) []byte {
+	args := []string{err.Error(), "515"}
+	var refusal *remoteTargetCertificateError
+	if errors.As(err, &refusal) {
+		args = append(args, refusal.code)
+	}
+	return encodeGuacInstruction(guacInstruction{opcode: "error", args: args})
 }
 
 // remoteTargetCheckTimeout bounds the question for the certificate, and

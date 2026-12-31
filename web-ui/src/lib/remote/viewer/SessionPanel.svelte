@@ -85,7 +85,7 @@
 	const rows = $derived(result ? viewer.details(s) : []);
 	const hasMessage = $derived(!!(s.endInfo?.reason || s.lastError));
 	const detailsShown = $derived(showDetails(view, hasMessage, s.endedBy));
-	const openDevice = $derived(!viewer.guest && !viewer.remoteTarget);
+	const openDevice = $derived(!viewer.guest && (!viewer.remoteTarget || s.actions.includes('open_device')));
 	const signinOffer = $derived(s.signinOffer);
 	const signinText = $derived.by(() => {
 		if (s.signinNote) return s.signinNote;

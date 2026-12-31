@@ -261,6 +261,17 @@ describe('an RDP or VNC session with guacd', () => {
 		expect(asked.events).toEqual([['password_required']]);
 	});
 
+	test('passes on the reason of a refusal, and only when there is one', async () => {
+		const refused = await session();
+		refused.guacd.says(['error', 'The computer offers no TLS encryption.', '515', 'rdp_no_tls']);
+		expect(refused.events).toEqual([
+			['error', 'The computer offers no TLS encryption.', { reason: 'rdp_no_tls' }]
+		]);
+		const failed = await session();
+		failed.guacd.says(['error', 'Connection failed', '519']);
+		expect(failed.events).toEqual([['error', 'Connection failed']]);
+	});
+
 	test('offers the certificate the server could not check', async () => {
 		const { guacd, events } = await session();
 		const fingerprint = 'ab'.repeat(32);

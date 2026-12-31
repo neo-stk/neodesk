@@ -122,12 +122,15 @@ export interface FailureContext {
 	canUnblock?: boolean;
 }
 
-/** Reasons the device panel helps with: unban, restore, approve the key */
+/** Reasons the device panel helps with: unban, restore, approve the key, change the RDP settings */
 const PANEL_REASONS: ReadonlySet<Reason> = new Set([
 	'device_banned',
 	'device_removed',
 	'key_changed',
-	'device_offline'
+	'device_offline',
+	'rdp_no_tls',
+	'rdp_other_certificate',
+	'rdp_tls_off'
 ] as Reason[]);
 
 /** Reasons a reconnect can't change until someone acts elsewhere */

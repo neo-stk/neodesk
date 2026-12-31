@@ -5097,6 +5097,26 @@
       "what": "De sessie met {name} is niet gestart.",
       "why": "De server kon niet vaststellen of de sessie moet worden opgenomen.",
       "todo": "Probeer het zo meteen opnieuw. Als het blijft gebeuren, vraag een beheerder dan om in het logboek van de server te kijken."
+    },
+    "rdp_no_tls": {
+      "what": "{name} biedt geen TLS-versleuteling aan.",
+      "why": "De instellingen van de computer in NeoDesk vragen om TLS of noemen een vertrouwd certificaat, dus de server heeft geen verbinding gemaakt.",
+      "todo": "Zet TLS aan op de computer. Of zet “TLS-versleuteling” op “Als de computer het ondersteunt” in de instellingen van de computer in NeoDesk en maak “Vingerafdruk van vertrouwd certificaat” leeg."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} toont een ander certificaat dan het vertrouwde.",
+      "why": "De computer heeft misschien een nieuw certificaat, of een andere computer antwoordt op dat adres.",
+      "todo": "Als u een nieuw certificaat verwachtte, wijzig dan “Vingerafdruk van vertrouwd certificaat” in de instellingen van de computer in NeoDesk. Maak daarna opnieuw verbinding."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Het certificaat van {name} wordt niet vertrouwd.",
+      "why": "De server kan niet nagaan wie het heeft uitgegeven, en niemand heeft het nog bevestigd.",
+      "todo": "Maak opnieuw verbinding, vergelijk de vingerafdruk met die van de computer en vertrouw het certificaat als ze gelijk zijn."
+    },
+    "rdp_tls_off": {
+      "what": "Het certificaat van {name} kan niet worden gecontroleerd.",
+      "why": "TLS-versleuteling staat uit voor deze computer, maar er is een vertrouwd certificaat opgeslagen.",
+      "todo": "Zet “TLS-versleuteling” op “Vereist” in de instellingen van de computer in NeoDesk. Maak daarna opnieuw verbinding."
     }
   },
   "file_transfer": {

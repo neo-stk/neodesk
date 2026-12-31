@@ -5120,6 +5120,26 @@
       "what": "Relace s {name} se nespustila.",
       "why": "Server nedokázal zjistit, zda se relace musí nahrávat.",
       "todo": "Zkuste to za chvíli znovu. Pokud se to opakuje, požádejte správce, aby se podíval do protokolu serveru."
+    },
+    "rdp_no_tls": {
+      "what": "{name} nenabízí šifrování TLS.",
+      "why": "Jeho nastavení v NeoDesk vyžaduje TLS nebo uvádí důvěryhodný certifikát, proto se server nepřipojil.",
+      "todo": "Zapněte na počítači TLS. Nebo v jeho nastavení v NeoDesk nastavte „Šifrování TLS“ na „Když to počítač podporuje“ a vymažte pole „Otisk důvěryhodného certifikátu“."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} ukazuje jiný certifikát než ten důvěryhodný.",
+      "why": "Počítač může mít nový certifikát, nebo na jeho adrese odpovídá jiný počítač.",
+      "todo": "Pokud jste nový certifikát čekali, změňte „Otisk důvěryhodného certifikátu“ v jeho nastavení v NeoDesk. Potom se připojte znovu."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Certifikát počítače {name} není důvěryhodný.",
+      "why": "Server nemůže ověřit, kdo ho vydal, a nikdo ho zatím nepotvrdil.",
+      "todo": "Připojte se znovu, porovnejte otisk s otiskem počítače a pokud se shodují, certifikátu důvěřujte."
+    },
+    "rdp_tls_off": {
+      "what": "Certifikát počítače {name} nelze ověřit.",
+      "why": "Šifrování TLS je pro tento počítač vypnuté, ale je pro něj uložen důvěryhodný certifikát.",
+      "todo": "V jeho nastavení v NeoDesk nastavte „Šifrování TLS“ na „Vyžadováno“. Potom se připojte znovu."
     }
   },
   "file_transfer": {

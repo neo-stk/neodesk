@@ -5143,6 +5143,26 @@
       "what": "Sesja z {name} nie rozpoczęła się.",
       "why": "Serwer nie mógł ustalić, czy sesja musi być nagrywana.",
       "todo": "Spróbuj ponownie za chwilę. Jeśli to się powtarza, poproś administratora o sprawdzenie dziennika serwera."
+    },
+    "rdp_no_tls": {
+      "what": "{name} nie oferuje szyfrowania TLS.",
+      "why": "Ustawienia komputera w NeoDesk wymagają TLS albo wskazują zaufany certyfikat, dlatego serwer się nie połączył.",
+      "todo": "Włącz TLS na komputerze. Albo w ustawieniach komputera w NeoDesk ustaw „Szyfrowanie TLS” na „Gdy komputer to obsługuje” i wyczyść pole „Odcisk zaufanego certyfikatu”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} pokazuje inny certyfikat niż zaufany.",
+      "why": "Komputer może mieć nowy certyfikat albo pod jego adresem odpowiada inny komputer.",
+      "todo": "Jeśli spodziewasz się nowego certyfikatu, zmień „Odcisk zaufanego certyfikatu” w ustawieniach komputera w NeoDesk. Potem połącz się ponownie."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Certyfikat komputera {name} nie jest zaufany.",
+      "why": "Serwer nie może sprawdzić, kto go wystawił, i nikt go jeszcze nie potwierdził.",
+      "todo": "Połącz się ponownie, porównaj odcisk z odciskiem komputera i zaufaj certyfikatowi, jeśli są zgodne."
+    },
+    "rdp_tls_off": {
+      "what": "Nie można sprawdzić certyfikatu komputera {name}.",
+      "why": "Szyfrowanie TLS jest wyłączone dla tego komputera, ale zapisano dla niego zaufany certyfikat.",
+      "todo": "W ustawieniach komputera w NeoDesk ustaw „Szyfrowanie TLS” na „Wymagane”. Potem połącz się ponownie."
     }
   },
   "file_transfer": {

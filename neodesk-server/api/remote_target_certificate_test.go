@@ -62,33 +62,37 @@ func TestRemoteTargetCertificate(t *testing.T) {
 	old, _ := rdpServer(t, []byte{3, 0, 0, 11, 6, 0xd0, 0, 0, 0x12, 0x34, 0})
 	trusted := strings.ToUpper(fingerprint[:2] + ":" + fingerprint[2:])
 	for name, c := range map[string]struct {
-		port             int
-		mode, saved      string
-		want             remoteTargetSecurity
-		refused, toTrust bool
+		port        int
+		mode, saved string
+		want        remoteTargetSecurity
+		refused     string // the reason code
+		toTrust     bool
 	}{
-		"unknown certificate with NLA": {port: withNLA, mode: "preferred", refused: true, toTrust: true},
-		"unknown certificate with TLS": {port: withTLS, mode: "required", refused: true, toTrust: true},
+		"unknown certificate with NLA": {port: withNLA, mode: "preferred", refused: "rdp_untrusted_certificate", toTrust: true},
+		"unknown certificate with TLS": {port: withTLS, mode: "required", refused: "rdp_untrusted_certificate", toTrust: true},
 		"trusted certificate":          {port: withNLA, mode: "required", saved: trusted, want: remoteTargetSecurity{certificateChecked: true}},
-		"another certificate":          {port: withNLA, mode: "preferred", saved: strings.Repeat("ab", 32), refused: true},
+		"another certificate":          {port: withNLA, mode: "preferred", saved: strings.Repeat("ab", 32), refused: "rdp_other_certificate"},
 		"no TLS":                       {port: plain, mode: "preferred", want: remoteTargetSecurity{mode: "rdp"}},
 		"no TLS, an old server":        {port: old, mode: "preferred", want: remoteTargetSecurity{mode: "rdp"}},
-		"no TLS but required":          {port: old, mode: "required", refused: true},
-		"no TLS but a trusted one":     {port: old, mode: "preferred", saved: trusted, refused: true},
+		"no TLS but required":          {port: old, mode: "required", refused: "rdp_no_tls"},
+		"no TLS but a trusted one":     {port: old, mode: "preferred", saved: trusted, refused: "rdp_no_tls"},
 		"TLS off":                      {port: withTLS, mode: "disabled", want: remoteTargetSecurity{mode: "rdp"}},
-		"TLS off but a trusted one":    {port: withTLS, mode: "disabled", saved: trusted, refused: true},
+		"TLS off but a trusted one":    {port: withTLS, mode: "disabled", saved: trusted, refused: "rdp_tls_off"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			target := &db.RemoteTarget{Protocol: "rdp", Port: c.port, TLSMode: c.mode, CertFingerprint: c.saved}
 			got, err := checkRemoteTargetSecurity(context.Background(), target, "127.0.0.1", "pc.example.com")
 			var refusal *remoteTargetCertificateError
-			if errors.As(err, &refusal) != c.refused || (err != nil) != c.refused {
-				t.Fatalf("refused with %v, want refused %v", err, c.refused)
+			if errors.As(err, &refusal); (err != nil) != (c.refused != "") || err != nil && (refusal == nil || refusal.code != c.refused) {
+				t.Fatalf("refused with %v, want the reason %q", err, c.refused)
+			}
+			if err != nil && !strings.HasSuffix(string(guacError(err)), c.refused+";") {
+				t.Errorf("the viewer gets %s, want the reason at its end", guacError(err))
 			}
 			if got != c.want {
 				t.Errorf("got %+v, want %+v", got, c.want)
 			}
-			if c.refused && (refusal.fingerprint == fingerprint || refusal.fingerprint != "") != c.toTrust {
+			if refusal != nil && (refusal.fingerprint == fingerprint || refusal.fingerprint != "") != c.toTrust {
 				t.Errorf("fingerprint to trust %q, want one: %v", refusal.fingerprint, c.toTrust)
 			}
 		})
