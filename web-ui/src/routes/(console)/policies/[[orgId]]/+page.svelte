@@ -239,6 +239,16 @@
 					'policies.help_auto_update_headless',
 					'On: servers with NeoDesk Headless install new versions by themselves once no session or task is open, on Windows and from the portable package on Linux. apt and dnf update their own packages. Not set leaves it to the server, where it is off.'
 				);
+			case 'security.require_security_chip':
+				return tf(
+					'policies.help_require_security_chip',
+					'On: the Device verification page marks every device without a proven security chip (TPM or Secure Enclave). Sessions to them stay allowed unless Refuse sessions is on. Not set keeps it off.'
+				);
+			case 'security.refuse_unverified_sessions':
+				return tf(
+					'policies.help_refuse_unverified_sessions',
+					"On: the server opens no remote session to a device that isn't verified by its security chip, which includes devices without one. After a restart or from a new address, a device has to prove its chip again first, which can take about 10 minutes. Not set keeps it off."
+				);
 			case 'network.block_direct_p2p':
 				return tf(
 					'policies.help_block_p2p',
@@ -557,6 +567,16 @@
 			: fromServer(field);
 	}
 
+	/** How many devices a security chip switch is about; '' for every other setting */
+	function devicesLine(field: string): string {
+		const count = fieldOf(field)?.devices;
+		if (count === undefined) return '';
+		if (count === null) return tf('policies.lockout_unknown', 'The affected devices could not be counted.');
+		return field === 'security.refuse_unverified_sessions'
+			? tn('policies.lockout_count_one', 'policies.lockout_count', count)
+			: tn('policies.chip_missing_count_one', 'policies.chip_missing_count', count);
+	}
+
 	/** An emptied list is no rule: an empty list limits nothing, like no rule */
 	const listValue = (list: string[]) => (list.length ? list : null);
 
@@ -678,15 +698,17 @@
 	{@const value = draft.values[field]}
 	{@const unset = value === null || value === undefined}
 	{#if kind?.kind === 'switch'}
+		{@const devices = devicesLine(field)}
 		<ChoiceSegments
 			id={f.id}
 			labelledby={f.labelledby}
-			describedby={f.describedby}
+			describedby={[f.describedby, devices && `${f.id}-devices`].filter(Boolean).join(' ') || undefined}
 			disabled={!canEdit}
 			options={switchOptions(field)}
 			value={unset ? '' : value ? 'on' : 'off'}
 			onchange={(v) => draft.set(field, v === '' ? null : v === 'on')}
 		/>
+		{#if devices}<p class="devices-line" id={`${f.id}-devices`}>{devices}</p>{/if}
 	{:else if kind?.kind === 'choice'}
 		<Select
 			id={f.id}
@@ -931,6 +953,11 @@
 		gap: var(--space-1) var(--space-3);
 	}
 	.unset-hint {
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
+	.devices-line {
+		margin: var(--space-1) 0 0;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
 	}

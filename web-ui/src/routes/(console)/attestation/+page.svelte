@@ -178,12 +178,12 @@
 			value={fingerprintOf(r)}
 			label={t('attestation.col_fingerprint')}
 		/>{:else}<Empty />{/if}{/snippet}
-{#snippet statusCell(r: AttestationRecord)}{@const s = attStatus(r.status)}<Status
+{#snippet statusCell(r: AttestationRecord)}{@const s = attStatus(r.status, r.chip_required)}<Status
 		tone={s.tone}
 		label={t(s.labelKey)}
 	/>{/snippet}
-{#snippet lastCell(r: AttestationRecord)}{#if r.no_chip_since}<span
-			class="cell-sub"><Time value={r.no_chip_since} /></span
+{#snippet lastCell(r: AttestationRecord)}{#if r.no_chip_since}<span class="cell-sub"
+			><Time value={r.no_chip_since} /></span
 		>{/if}{#if r.last_verified}<span title={t('attestation.last_verified_on')}
 			><Time value={r.last_verified} /></span
 		>{:else}<Time value={r.last_check} />{/if}{#if r.known_since}<span class="cell-sub"
@@ -201,7 +201,8 @@
 		}
 	>
 		{#if canRecheck(r)}
-			<MenuItem icon={ICONS.check_now} onselect={() => void recheck(r)}>{t('attestation.check_now')}</MenuItem>
+			<MenuItem icon={ICONS.check_now} onselect={() => void recheck(r)}>{t('attestation.check_now')}</MenuItem
+			>
 		{/if}
 		{#if canLift(r)}
 			<MenuItem icon={ICONS.unban} onselect={() => void lift(r)}>{t('attestation.lift')}</MenuItem>

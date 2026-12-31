@@ -1805,6 +1805,22 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'policies',
+		'pol-security-require-security-chip',
+		'policies.require_security_chip',
+		'policies.security_title',
+		['policies.help_require_security_chip'],
+		''
+	],
+	[
+		'policies',
+		'pol-security-refuse-unverified-sessions',
+		'policies.refuse_unverified_sessions',
+		'policies.security_title',
+		['policies.help_refuse_unverified_sessions'],
+		''
+	],
+	[
+		'policies',
 		'pol-network-block-direct-p2p',
 		'policies.block_direct_p2p',
 		'policies.network_title',

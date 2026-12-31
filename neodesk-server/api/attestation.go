@@ -68,6 +68,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // Attestation states, as the console reads them.
@@ -135,6 +136,7 @@ type attestRecord struct {
 	TwoComputers    bool   `json:"two_computers,omitempty"`     // sticky; only an admin clears
 	ReportedNoChip  bool   `json:"reported_no_chip,omitempty"`  // sticky; only an admin clears
 	NewChipAnswered bool   `json:"new_chip_answered,omitempty"` // while chip_changed, the new chip answered
+	NewRegistration bool   `json:"new_registration,omitempty"`  // Recheck came from a new registration, not an admin
 }
 
 // attestPending is an open, single-use challenge for a device.
@@ -233,7 +235,11 @@ func (s *Server) deviceIdentityKey(deviceID string) ([]byte, error) {
 // --- The record, changed replica-safe ---
 
 func (s *Server) loadAttestRecord(deviceID string) (*attestRecord, error) {
-	value, err := s.db.GetConfig(attestConfigPrefix + deviceID)
+	return loadAttestRecord(s.db, deviceID)
+}
+
+func loadAttestRecord(database db.Database, deviceID string) (*attestRecord, error) {
+	value, err := database.GetConfig(attestConfigPrefix + deviceID)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +248,7 @@ func (s *Server) loadAttestRecord(deviceID string) (*attestRecord, error) {
 		return rec, nil
 	}
 	if err := json.Unmarshal([]byte(value), rec); err != nil {
-		return nil, fmt.Errorf("stored attestation record is not JSON: %w", err)
+		return nil, fmt.Errorf("%w: %w", errAttestCorrupt, err)
 	}
 	rec.DeviceID = deviceID
 	return rec, nil
@@ -254,16 +260,20 @@ func (s *Server) loadAttestRecord(deviceID string) (*attestRecord, error) {
 // two replicas — no in-process lock needed. mutate may run more than once,
 // so it must decide only from the record it is handed.
 func (s *Server) updateAttestRecord(deviceID string, mutate func(*attestRecord)) (*attestRecord, error) {
+	return updateAttestRecord(s.db, deviceID, mutate)
+}
+
+func updateAttestRecord(database db.Database, deviceID string, mutate func(*attestRecord)) (*attestRecord, error) {
 	key := attestConfigPrefix + deviceID
 	for attempt := 0; attempt < attestCASRetries; attempt++ {
-		raw, err := s.db.GetConfig(key)
+		raw, err := database.GetConfig(key)
 		if err != nil {
 			return nil, err
 		}
 		rec := &attestRecord{DeviceID: deviceID}
 		if raw != "" {
 			if err := json.Unmarshal([]byte(raw), rec); err != nil {
-				return nil, fmt.Errorf("stored attestation record is not JSON: %w", err)
+				return nil, fmt.Errorf("%w: %w", errAttestCorrupt, err)
 			}
 			rec.DeviceID = deviceID
 		}
@@ -273,7 +283,7 @@ func (s *Server) updateAttestRecord(deviceID string, mutate func(*attestRecord))
 			return nil, err
 		}
 		if raw == "" {
-			ok, err := s.db.AddConfig(key, string(data))
+			ok, err := database.AddConfig(key, string(data))
 			if err != nil {
 				return nil, err
 			}
@@ -281,7 +291,7 @@ func (s *Server) updateAttestRecord(deviceID string, mutate func(*attestRecord))
 				return rec, nil
 			}
 		} else {
-			ok, err := s.db.CompareAndSwapConfig(key, raw, string(data))
+			ok, err := database.CompareAndSwapConfig(key, raw, string(data))
 			if err != nil {
 				return nil, err
 			}
@@ -496,6 +506,7 @@ func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
 			// Reporting is the device's answer to any outstanding "Check now",
 			// so clear it; otherwise a chip-less device re-reports every poll.
 			rec.Recheck = ""
+			rec.NewRegistration = false
 			// A device whose chip is known reporting none stays visible until
 			// an administrator confirms it (not red): a BIOS toggle or a
 			// chip-less copy.
@@ -678,12 +689,14 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 		writeInternalError(w, err, "load attestation record")
 		return
 	}
-	verified := false
+	verified, registered := false, false
 	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
 		rec.LastCheck = now.Format(time.RFC3339)
 		// The device answered a live challenge, whatever the outcome; clear any
 		// standing "Check now" so it does not keep opening the chip every poll.
 		rec.Recheck = ""
+		registered = rec.NewRegistration
+		rec.NewRegistration = false
 		if rec.Revoked {
 			return
 		}
@@ -713,7 +726,11 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 		return
 	}
 	after := displayNow(rec)
-	s.auditAttestChange(r, deviceID, before, after, "attestation_challenge")
+	// A device that proved itself again after it registered is as it was: no
+	// entry for every restart
+	if !registered || after != attestStateVerified {
+		s.auditAttestChange(r, deviceID, before, after, "attestation_challenge")
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "verified": verified && after == attestStateVerified, "status": after})
 }
 
@@ -721,6 +738,8 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 
 // handleListAttestations answers GET /api/attestation?limit=&offset=: the
 // attestation records of devices the caller may see, newest binding first.
+// chip_required marks a device without a proven chip whose organization
+// requires one.
 func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) {
 	visible, err := s.visibleDeviceIDs(r)
 	if err != nil {
@@ -730,6 +749,11 @@ func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) 
 	configs, err := s.db.ListConfigByPrefix(attestConfigPrefix)
 	if err != nil {
 		writeInternalError(w, err, "list attestation records")
+		return
+	}
+	required, err := s.chipRequiredOn()
+	if err != nil {
+		writeInternalError(w, err, "organizations that require a chip")
 		return
 	}
 	now := time.Now().UTC()
@@ -748,7 +772,11 @@ func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		rec.DeviceID = deviceID
-		rows = append(rows, listed{knownSince: rec.KnownSince, answer: attestResponse(&rec, now)})
+		answer := attestResponse(&rec, now)
+		if required[deviceID] && lacksChip(attestDisplayStatus(&rec, now)) {
+			answer["chip_required"] = true
+		}
+		rows = append(rows, listed{knownSince: rec.KnownSince, answer: answer})
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].knownSince > rows[j].knownSince })
 
@@ -904,6 +932,7 @@ func (s *Server) handleRecheckAttestation(w http.ResponseWriter, r *http.Request
 	before := displayNow(guard)
 	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
 		rec.Recheck = now.Format(time.RFC3339)
+		rec.NewRegistration = false
 	})
 	if err != nil {
 		writeInternalError(w, err, "save attestation record")

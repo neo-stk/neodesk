@@ -252,7 +252,7 @@ func (s *Server) completeLocalLANAddr(msg *pb.LocalAddr, sender *net.UDPAddr) {
 	}
 
 	if !s.relayResponseSourceMatchesTarget(msg.Id, sender) ||
-		!s.targetAcceptsInboundSession(msg.Id) || s.sessionsBlocked(msg.Id) {
+		!s.targetAcceptsInboundSession(msg.Id) || s.sessionsBlocked(msg.Id) || s.refusesUnverified(msg.Id) {
 		return
 	}
 	target := s.peers.Get(msg.Id)

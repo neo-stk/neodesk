@@ -18,7 +18,7 @@ export interface AttStatus {
 
 const norm = (raw: string) => (raw || 'pending').toLowerCase().replace(/-/g, '_');
 
-export function attStatus(raw: string): AttStatus {
+export function attStatus(raw: string, chipRequired = false): AttStatus {
 	const s = norm(raw);
 	if (s === 'verified' || s === 'trusted')
 		return { group: 'verified', tone: 'good', labelKey: 'attestation.verified' };
@@ -32,6 +32,8 @@ export function attStatus(raw: string): AttStatus {
 	if (s === 'mismatch') return { group: 'failed', tone: 'danger', labelKey: 'attestation.status_mismatch' };
 	if (s === 'revoked') return { group: 'failed', tone: 'neutral', labelKey: 'attestation.status_revoked' };
 	if (s === 'failed') return { group: 'failed', tone: 'danger', labelKey: 'attestation.failed' };
+	if ((s === 'none' || s === 'no_chip') && chipRequired)
+		return { group: 'none', tone: 'warning', labelKey: 'attestation.status_chip_required' };
 	if (s === 'none' || s === 'no_chip')
 		return { group: 'none', tone: 'neutral', labelKey: 'attestation.status_no_chip' };
 	return { group: 'pending', tone: 'waiting', labelKey: 'attestation.pending' };
@@ -52,8 +54,7 @@ export const acceptChipHash = (r: AttestationRecord) => r.other_chip_hash || '';
 export const canLift = (r: AttestationRecord) => !!r.device_id && norm(r.status) === 'revoked';
 
 /** A "reported without its security chip" finding can be cleared once confirmed. */
-export const canClear = (r: AttestationRecord) =>
-	!!r.device_id && norm(r.status) === 'reported_no_chip';
+export const canClear = (r: AttestationRecord) => !!r.device_id && norm(r.status) === 'reported_no_chip';
 
 /** "Check now" needs a chip to prove; a no-chip device has none. */
 export const canRecheck = (r: AttestationRecord) =>
@@ -76,6 +77,5 @@ export function countGroups(list: readonly AttestationRecord[]): Record<AttGroup
 }
 
 /** What the list shows in the chip column: the bound chip's short hash. */
-export const fingerprintOf = (r: AttestationRecord) =>
-	r.chip_hash || r.fingerprint || r.device_fingerprint;
+export const fingerprintOf = (r: AttestationRecord) => r.chip_hash || r.fingerprint || r.device_fingerprint;
 export const canRevoke = (r: AttestationRecord) => !!r.device_id && norm(r.status) !== 'revoked';

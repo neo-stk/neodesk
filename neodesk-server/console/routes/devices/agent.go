@@ -414,14 +414,18 @@ func (h *handlers) terminal(w http.ResponseWriter, r *http.Request) {
 }
 
 // sessionsBlocked answers for a device whose new sessions an administrator
-// blocked: 409 sessions_blocked, or a server error when the API couldn't
-// read the block (the check fails closed). It reports whether it answered.
+// blocked with 409 sessions_blocked, for one its organization refuses until
+// it proved its security chip with 409 device_not_verified, or with a server
+// error when the API couldn't read either (the check fails closed). It
+// reports whether it answered.
 func sessionsBlocked(w http.ResponseWriter, r *http.Request, device *goapi.Object) bool {
 	switch {
 	case device.Bool("response_state_unreadable"):
 		answer(w, r, http.StatusInternalServerError, failure{Error: "response_state_unavailable"})
 	case device.Bool("response_blocked"):
 		answer(w, r, http.StatusConflict, failure{Error: "sessions_blocked"})
+	case device.Bool("unverified_refused"):
+		answer(w, r, http.StatusConflict, failure{Error: "device_not_verified"})
 	default:
 		return false
 	}

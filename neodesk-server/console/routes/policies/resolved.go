@@ -76,7 +76,19 @@ var headlessApplies = map[string][]string{
 // app has nothing to do for them. IP ranges are the devices'
 // to apply: only the device sees the address of the computer that
 // connects, also on a direct connection that never reaches the server.
-var serverApplies = map[string][]string{"network": {"allowed_relay_servers", "block_direct_p2p"}}
+// The security chip switches are the server's too (api/attestation_policy.go).
+var serverApplies = map[string][]string{
+	"network":  {"allowed_relay_servers", "block_direct_p2p"},
+	"security": {"refuse_unverified_sessions", "require_security_chip"},
+}
+
+// chipSwitches are the security settings that say with "devices" how many of
+// the organization's devices they are about, on or off, each with the name
+// of its count in GET /api/org/{id}/policy/lockout.
+var chipSwitches = map[string]string{
+	"refuse_unverified_sessions": "unverified_devices",
+	"require_security_chip":      "chipless_devices",
+}
 
 // serverSetting is a server-wide setting a policy field falls back to: the
 // translation key of its name and where in the console it is set.
@@ -100,7 +112,7 @@ var connectionStrategy = serverSetting{LabelKey: "settings.connection_mode_title
 //	  server_applies: [<field>...],
 //	  timing: "server_minute"|"device_next_check"|"server_minute_and_device_next_check",
 //	  fields: {<field>: {value, source: "organization"|"server"|"none",
-//	    server_value?, server_setting?: {label_key, href}}}}}
+//	    server_value?, server_setting?: {label_key, href}, devices?}}}}
 //
 // desktop_app_applies names the group's settings NeoDesk Desktop
 // applies (desktopAppApplies), receiver_applies those NeoDesk Companion
@@ -113,7 +125,9 @@ var connectionStrategy = serverSetting{LabelKey: "settings.connection_mode_title
 // read only that. "none" is a setting without a rule:
 // each device keeps its own. Only
 // block_direct_p2p has a server-wide setting, the connection strategy:
-// with "Always through the relay" no connection goes direct.
+// with "Always through the relay" no connection goes direct. devices is on
+// the chipSwitches only: how many devices of the organization fall short of
+// the switch now, null when that can't be read.
 func (h *handlers) resolved(w http.ResponseWriter, r *http.Request) {
 	path, err := policyPath(r, "")
 	if err != nil {
@@ -131,6 +145,12 @@ func (h *handlers) resolved(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	relayOnly := h.relayOnly(r.Context())
+	var lockout *goapi.Object
+	if resp, err := h.api.Request(r.Context(), http.MethodGet, path+"/lockout"); err == nil {
+		lockout, _ = resp.Data().(*goapi.Object)
+	} else {
+		h.log.Warn("The devices without a proven security chip can't be counted:", err)
+	}
 	out := goapi.NewObject()
 	for _, group := range api.PolicyFields() {
 		values, _ := stored.Get(group.Group).(*goapi.Object)
@@ -155,6 +175,9 @@ func (h *handlers) resolved(w http.ResponseWriter, r *http.Request) {
 					field.Set("source", "server")
 				}
 				field.Set("server_value", relayOnly).Set("server_setting", connectionStrategy)
+			}
+			if count := chipSwitches[name]; group.Group == "security" && count != "" {
+				field.Set("devices", lockout.Get(count))
 			}
 			fields.Set(name, field)
 		}

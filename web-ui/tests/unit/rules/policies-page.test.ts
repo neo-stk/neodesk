@@ -46,7 +46,9 @@ const GROUP_FIELDS: Record<string, string[]> = {
 		'password_max_age_days',
 		'password_min_length',
 		'password_require_special',
-		'require_2fa'
+		'refuse_unverified_sessions',
+		'require_2fa',
+		'require_security_chip'
 	],
 	network: ['allowed_relay_servers', 'block_direct_p2p', 'ip_allowlist', 'ip_blocklist'],
 	update: ['auto_update', 'channel']
@@ -79,7 +81,11 @@ function resolvedFor(stored: Record<string, Record<string, unknown>>, deviceAppA
 		const fields: Fields = {};
 		for (const name of names) {
 			const has = name in values;
-			fields[name] = { value: has ? values[name] : null, source: has ? 'organization' : 'none' };
+			fields[name] = {
+				value: has ? values[name] : null,
+				source: has ? 'organization' : 'none',
+				...(name in chipDevices ? { devices: chipDevices[name] } : {})
+			};
 		}
 		if (group === 'network') {
 			fields.block_direct_p2p = {
@@ -112,6 +118,8 @@ let writes: { call: string; body: unknown }[] = [];
 let stored: Record<string, Record<string, unknown>> = {};
 let deviceAppApplies = false;
 let deviceCount = 2;
+/** What the server counts for the security chip switches */
+let chipDevices: Record<string, number | null> = {};
 
 function answer(path: string): unknown {
 	switch (path) {
@@ -140,6 +148,7 @@ beforeEach(() => {
 	stored = {};
 	deviceAppApplies = false;
 	deviceCount = 2;
+	chipDevices = {};
 	confirm.mockClear();
 	vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
 		const url = new URL(input, location.origin);
@@ -189,6 +198,18 @@ const NOTICE =
 	'Neither NeoDesk Desktop nor NeoDesk Companion applies this group yet. It is saved and handed to devices that ask.';
 
 describe('policies page', () => {
+	test('the security chip switches say how many devices they are about, before they are on', async () => {
+		signIn('admin', EDITOR);
+		chipDevices = { require_security_chip: 1, refuse_unverified_sessions: null };
+		await openPage();
+		const require = choice('policies.require_security_chip');
+		expect(within(require).getByRole('radio', { name: 'Not set' })).toBeChecked();
+		expect(require).toHaveAccessibleDescription(/policies\.chip_missing_count_one/);
+		expect(choice('policies.refuse_unverified_sessions')).toHaveAccessibleDescription(
+			/The affected devices could not be counted\./
+		);
+	});
+
 	test('server_admin (no org.edit) reads everything but can set nothing and writes nothing', async () => {
 		signIn('server_admin', ['server.config', 'user.view', 'device.view']);
 		stored = { connection: { mode: 'unattended' } };

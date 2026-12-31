@@ -29,6 +29,19 @@ func TestRelayReadsTheBlockThroughTheAPI(t *testing.T) {
 	if got, err := blocked(ctx, "OPEN1"); err != nil || got {
 		t.Errorf("device without a block: %v %v", got, err)
 	}
+	// An organization that refuses unverified devices counts like the block
+	if err := gdb.CreateOrganization(&db.Organization{ID: "org-chip", Name: "Org", Slug: "org-chip"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gdb.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-chip", DeviceID: "OPEN1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gdb.SetOrgSetting("org-chip", "policy_security", `{"refuse_unverified_sessions":true}`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := blocked(ctx, "OPEN1"); err != nil || !got {
+		t.Errorf("unverified device of an organization that refuses it: %v %v", got, err)
+	}
 	if _, err := sdb.Exec(ctx, `DROP TABLE device_response_state`); err != nil {
 		t.Fatal(err)
 	}

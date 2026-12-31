@@ -730,6 +730,7 @@
         "revoke_success": "Device revoked",
         "status_chip_changed": "Security chip changed",
         "status_mismatch": "Fingerprint changed",
+        "status_chip_required": "No security chip, but one is required",
         "status_no_chip": "No security chip",
         "status_reported_no_chip": "Reported without its security chip",
         "status_revoked": "Revoked",
@@ -5065,6 +5066,11 @@
             "what": "Could not connect to {name}.",
             "why": "The cause is not known. The details below show what this browser saw."
         },
+        "device_not_verified": {
+            "what": "{name} is not verified.",
+            "why": "Its organization refuses sessions until the computer has proven its security chip.",
+            "todo": "Ask an administrator to check the computer on the Device verification page."
+        },
         "device_needs_neodesk": {
             "what": "{name} needs a current version of NeoDesk.",
             "why": "This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that.",
@@ -7837,7 +7843,16 @@
         "share_idle_time": "Share idle time with the server",
         "help_share_idle_time": "On: the apps tell the server how long ago the keyboard or mouse was last used, for alert rules on idle time. The server keeps the time only in an alert it raises. Off: people can't turn it on. Not set leaves it to each device, where it starts off.",
         "auto_update_headless": "Update NeoDesk Headless automatically",
-        "help_auto_update_headless": "On: servers with NeoDesk Headless install new versions by themselves once no session or task is open, on Windows and from the portable package on Linux. apt and dnf update their own packages. Not set leaves it to the server, where it is off."
+        "help_auto_update_headless": "On: servers with NeoDesk Headless install new versions by themselves once no session or task is open, on Windows and from the portable package on Linux. apt and dnf update their own packages. Not set leaves it to the server, where it is off.",
+        "require_security_chip": "Require a security chip",
+        "help_require_security_chip": "On: the Device verification page marks every device without a proven security chip (TPM or Secure Enclave). Sessions to them stay allowed unless Refuse sessions is on. Not set keeps it off.",
+        "refuse_unverified_sessions": "Refuse sessions",
+        "help_refuse_unverified_sessions": "On: the server opens no remote session to a device that isn't verified by its security chip, which includes devices without one. After a restart or from a new address, a device has to prove its chip again first, which can take about 10 minutes. Not set keeps it off.",
+        "chip_missing_count_one": "1 device has no proven security chip.",
+        "chip_missing_count": "{count} devices have no proven security chip.",
+        "lockout_count_one": "1 device isn't verified and gets no sessions while this is on.",
+        "lockout_count": "{count} devices aren't verified and get no sessions while this is on.",
+        "lockout_unknown": "The affected devices could not be counted."
     },
     "portal": {
         "description": "Install this small app on your computer so your support team can help you remotely.",

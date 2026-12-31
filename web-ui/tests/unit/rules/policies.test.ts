@@ -224,7 +224,8 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 			...r.security!,
 			desktop_app_applies: ['allowed_operators', 'share_idle_time'],
 			receiver_applies: ['allow_shell_signed_out', 'allow_uninstall', 'allowed_operators', 'share_idle_time'],
-			headless_applies: ['allow_shell', 'auto_update_headless', 'shell_login']
+			headless_applies: ['allow_shell', 'auto_update_headless', 'shell_login'],
+			server_applies: ['refuse_unverified_sessions', 'require_security_chip']
 		};
 		return r;
 	}
@@ -254,7 +255,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 				'security.password_require_special',
 				'security.password_max_age_days'
 			],
-			server: []
+			server: ['security.require_security_chip', 'security.refuse_unverified_sessions']
 		});
 		expect(whoApplies('features', r)?.both).toEqual([
 			'features.allow_file_transfer',

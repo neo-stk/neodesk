@@ -215,8 +215,9 @@ func (s *Server) unblocked(param string, handler http.HandlerFunc) http.HandlerF
 }
 
 // refuseBlocked answers 409 sessions_blocked for a device whose new
-// sessions are blocked, and a server error when its state can't be read;
-// it reports whether it answered.
+// sessions are blocked, 409 device_not_verified for one its organization
+// refuses until it proved its chip (attestation_policy.go), and a server
+// error when its state can't be read; it reports whether it answered.
 func (s *Server) refuseBlocked(w http.ResponseWriter, deviceID string) bool {
 	st, err := s.db.Response().GetResponseState(deviceID)
 	if err != nil {
@@ -228,7 +229,7 @@ func (s *Server) refuseBlocked(w http.ResponseWriter, deviceID string) bool {
 			"message": "New sessions to this computer are blocked by its administrator"})
 		return true
 	}
-	return false
+	return s.refuseUnverified(w, deviceID)
 }
 
 // blockOnDevice says whether the device enforces the server's block too:

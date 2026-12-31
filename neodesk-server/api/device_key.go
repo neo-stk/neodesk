@@ -241,6 +241,10 @@ func (s *Server) replaceDeviceKey(deviceID, key string) error {
 	if p == nil {
 		return fmt.Errorf("no device %s", deviceID)
 	}
+	// The chip vouched for the old key
+	if err := NewDeviceProofs(s.db).RequireFreshProof(deviceID); err != nil {
+		return err
+	}
 	// The key and what was bound to the old one (a Wazuh agent install
 	// waiting for the device, the saved sign-in) change in one transaction
 	if err := s.db.SetPeerKey(deviceID, pk); err != nil {

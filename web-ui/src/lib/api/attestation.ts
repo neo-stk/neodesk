@@ -27,7 +27,9 @@ export const AttestationRecord = v.looseObject({
 	other_since: Str,
 	no_chip_since: Str,
 	last_verified: Str,
-	last_check: Str
+	last_check: Str,
+	/** Without a proven chip while its organization requires one */
+	chip_required: v.optional(v.boolean())
 });
 export type AttestationRecord = v.InferOutput<typeof AttestationRecord>;
 

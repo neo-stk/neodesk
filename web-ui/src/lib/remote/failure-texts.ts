@@ -118,6 +118,11 @@ export const FAILURE_TEXTS = {
 		why: 'An administrator blocked new sessions to this computer.',
 		todo: 'Ask an administrator to allow sessions again.'
 	},
+	device_not_verified: {
+		what: '{name} is not verified.',
+		why: 'Its organization refuses sessions until the computer has proven its security chip.',
+		todo: 'Ask an administrator to check the computer on the Device verification page.'
+	},
 	client_too_old: {
 		what: 'NeoDesk on {name} is too old for this.',
 		why: 'The version on the computer does not support this connection.',

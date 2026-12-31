@@ -14799,6 +14799,38 @@
  ],
  "excluded": [
   {
+   "route": "GET /api/nd/api/nd/attestation-challenge",
+   "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
+  },
+  {
+   "route": "GET /api/nd/attestation-challenge",
+   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
+  },
+  {
+   "route": "POST /api/nd/api/nd/attestation-challenge",
+   "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
+  },
+  {
+   "route": "POST /api/nd/api/panel/attestation/{device_id}/recheck",
+   "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
+  },
+  {
+   "route": "POST /api/nd/attestation-challenge",
+   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
+  },
+  {
+   "route": "POST /api/panel/attestation/{device_id}/recheck",
+   "reason": "A decision about one device on the Device verification page, made next to its status."
+  },
+  {
+   "route": "PUT /api/nd/api/panel/attestation/{device_id}",
+   "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
+  },
+  {
+   "route": "PUT /api/panel/attestation/{device_id}",
+   "reason": "A decision about one device on the Device verification page, made next to its status."
+  },
+  {
    "route": "ALL /api/currentUser",
    "reason": "The RustDesk client API: desktop clients call it with their own sign-in."
   },

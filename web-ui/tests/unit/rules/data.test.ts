@@ -294,6 +294,11 @@ describe('device identity', () => {
 		expect(attStatus('reported_no_chip')).toMatchObject({ group: 'failed', tone: 'warning' });
 		expect(attStatus('revoked')).toMatchObject({ group: 'failed', tone: 'neutral' });
 		expect(attStatus('none')).toMatchObject({ group: 'none', tone: 'neutral' });
+		expect(attStatus('none', true)).toMatchObject({
+			tone: 'warning',
+			labelKey: 'attestation.status_chip_required'
+		});
+		expect(attStatus('verified', true)).toMatchObject({ group: 'verified', tone: 'good' });
 		expect(attStatus('')).toMatchObject({ group: 'pending', tone: 'waiting' });
 	});
 

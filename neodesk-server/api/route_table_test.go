@@ -225,6 +225,7 @@ var noCheckHere = map[string]string{
 	"GET /api/org/{id}/policy":                      "organization members (requireOrgMembership)",
 	"GET /api/org/{id}/policy/effective/{deviceId}": "organization members (requireOrgMembership)",
 	"GET /api/org/{id}/policy/audit":                "organization members (requireOrgMembership)",
+	"GET /api/org/{id}/policy/lockout":              "organization members (requireOrgMembership)",
 }
 
 // checkedElsewhere are the wrappers that stand for a check of their own.
