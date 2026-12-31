@@ -101,12 +101,7 @@ type Options struct {
 // Service reads and writes the files of the catalog. It is safe for
 // concurrent use; one write or restore runs at a time.
 type Service struct {
-	// noContentChecks gives the editor the old console's rules: it lets a
-	// write through that the checks of L399, L404 and L410 refuse. The
-	// replay of the old console's vectors, which saved such content and
-	// wrote the audit log, turns it on to check the rest of their steps.
-	noContentChecks bool
-	opts            Options
+	opts Options
 	// writable is fs.access(path, W_OK); tests replace it, because a test
 	// that runs as root may write everything.
 	writable func(path string) bool
@@ -319,7 +314,7 @@ func (s *Service) RequiresRestart(id string) (string, bool) {
 // editor does not offer here.
 func (s *Service) HoldsSecrets(id string) bool {
 	def, ok := s.lookup(id)
-	return ok && (def.secret || def.hostOnly && !s.noContentChecks)
+	return ok && (def.secret || def.hostOnly)
 }
 
 func (s *Service) lookup(id any) (definition, bool) {
@@ -367,13 +362,13 @@ type fileState struct {
 }
 
 func (s *Service) state(def definition, path string) fileState {
-	readOnly := (def.readOnly || def.hostOnly) && !s.noContentChecks
+	readOnly := def.readOnly || def.hostOnly
 	info, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			// A file saving creates only where its folder can be made
 			// and written (L404)
-			return fileState{writable: def.canCreate && !readOnly && (s.noContentChecks || s.canMake(path))}
+			return fileState{writable: def.canCreate && !readOnly && s.canMake(path)}
 		}
 		return fileState{err: nodeError(err, "stat", path).Error()}
 	}
@@ -422,7 +417,7 @@ func (s *Service) ListFiles() []File {
 		st := s.state(def, path)
 		files = append(files, File{
 			ID: def.id, Path: path, Category: def.category, RequiresRestart: def.requiresRestart,
-			CanCreate: def.canCreate && (!def.readOnly || s.noContentChecks), Exists: st.exists, Size: st.size, Mtime: st.mtime,
+			CanCreate: def.canCreate && !def.readOnly, Exists: st.exists, Size: st.size, Mtime: st.mtime,
 			Readable: st.readable, Writable: st.writable, Error: st.err,
 		})
 	}
@@ -512,27 +507,23 @@ func (s *Service) WriteFile(id string, content any) (*Written, error) {
 	}
 	// A file the editor could not open again, or a session secret the
 	// console cannot start with, is not saved (L399)
-	if !s.noContentChecks {
-		if strings.IndexByte(text, 0) >= 0 {
-			return nil, ErrBinary
-		}
-		if def.id == "console-session-secret" && !strongSecret(text) {
-			return nil, ErrWeakSecret
-		}
+	if strings.IndexByte(text, 0) >= 0 {
+		return nil, ErrBinary
 	}
-	if def.readOnly && !s.noContentChecks {
+	if def.id == "console-session-secret" && !strongSecret(text) {
+		return nil, ErrWeakSecret
+	}
+	if def.readOnly {
 		return nil, ErrReadOnly
 	}
-	if def.hostOnly && !s.noContentChecks {
+	if def.hostOnly {
 		return nil, ErrHostOnlyFile
 	}
 	// The keys set on the host only stay as the env file has them (L410)
-	if !s.noContentChecks && (def.id == "console-env" || def.id == "console-env-local") {
-		if changesHostOnlyKeys(def.path(s), text) {
-			return nil, ErrHostOnlyKey
-		}
+	if (def.id == "console-env" || def.id == "console-env-local") && changesHostOnlyKeys(def.path(s), text) {
+		return nil, ErrHostOnlyKey
 	}
-	if !s.noContentChecks && def.id == "build-env" && changesBuildHostOnlyKeys(def.path(s), text) {
+	if def.id == "build-env" && changesBuildHostOnlyKeys(def.path(s), text) {
 		return nil, ErrHostOnlyKey
 	}
 
@@ -609,7 +600,7 @@ func (s *Service) RestoreBackup(id, backupPath any, created bool) error {
 	if !ok {
 		return ErrUnknownFile
 	}
-	if def.readOnly && !s.noContentChecks {
+	if def.readOnly {
 		return ErrReadOnly
 	}
 	s.mu.Lock()
