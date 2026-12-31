@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -118,11 +117,11 @@ func TestClientDefaultsAndOptions(t *testing.T) {
 	if got.Host != "127.0.0.1:21114" || got.RemoteAddr != "127.0.0.1:0" {
 		t.Errorf("defaults: Host %q, RemoteAddr %q", got.Host, got.RemoteAddr)
 	}
-	if _, err := New(handler, WithRemoteAddr("192.0.2.1:9"), WithHost("")).Get(context.Background(), "/health"); err != nil {
+	if _, err := New(handler, WithHost("")).Get(context.Background(), "/health"); err != nil {
 		t.Fatal(err)
 	}
-	if got.Host != "127.0.0.1:21114" || got.RemoteAddr != "192.0.2.1:9" {
-		t.Errorf("options: Host %q, RemoteAddr %q", got.Host, got.RemoteAddr)
+	if got.Host != "127.0.0.1:21114" {
+		t.Errorf("an empty host: Host %q", got.Host)
 	}
 }
 
@@ -535,13 +534,11 @@ func TestQueryParamsFollowAxios(t *testing.T) {
 	c := New(handler)
 	cases := []struct {
 		name   string
-		params any
+		params *Object
 		want   string
 	}{
 		{"object", NewObject("b", "x y", "a", 2.0, "skip", nil, "flag", false, "empty", ""), "/api/q?b=x+y&a=2&flag=false&empty="},
 		{"list and nested", NewObject("ids", []any{"1", 2.0}, "f", NewObject("k", "v", "n", nil)), "/api/q?ids%5B%5D=1&ids%5B%5D=2&f%5Bk%5D=v&f%5Bn%5D="},
-		{"map", map[string]any{"b": 1.5, "a": "x"}, "/api/q?a=x&b=1.5"},
-		{"values", url.Values{"a": {"1"}, "m": {"x", "y"}}, "/api/q?a=1&m%5B%5D=x&m%5B%5D=y"},
 		{"nil", nil, "/api/q"},
 	}
 	for _, tc := range cases {

@@ -383,20 +383,11 @@ func Dig(v any, path ...any) any {
 		case string:
 			v = prop(v, s)
 		case int:
-			switch arr := v.(type) {
-			case []any:
-				if s < 0 || s >= len(arr) {
-					return nil
-				}
-				v = arr[s]
-			case []*Object:
-				if s < 0 || s >= len(arr) {
-					return nil
-				}
-				v = arr[s]
-			default:
+			arr, ok := v.([]any)
+			if !ok || s < 0 || s >= len(arr) {
 				return nil
 			}
+			v = arr[s]
 		default:
 			return nil
 		}
@@ -569,22 +560,12 @@ func appendParam(dst []queryPair, key string, v any) []queryPair {
 			dst = appendNested(dst, key+"[]", el)
 		}
 		return dst
-	case []string:
-		for _, el := range t {
-			dst = append(dst, queryPair{key + "[]", el})
-		}
-		return dst
 	case *Object:
 		if t == nil {
 			return dst
 		}
 		for _, k := range t.Keys() {
 			dst = appendNested(dst, key+"["+k+"]", t.Get(k))
-		}
-		return dst
-	case map[string]any:
-		for _, k := range sortedKeys(t) {
-			dst = appendNested(dst, key+"["+k+"]", t[k])
 		}
 		return dst
 	}
@@ -598,47 +579,6 @@ func appendNested(dst []queryPair, key string, v any) []queryPair {
 		return append(dst, queryPair{key, ""})
 	}
 	return appendParam(dst, key, v)
-}
-
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// paramsOf turns the params argument of a call into query pairs. It takes
-// an *Object, a map[string]any or url.Values.
-func paramsOf(params any) []queryPair {
-	var dst []queryPair
-	switch t := params.(type) {
-	case *Object:
-		for _, k := range t.Keys() {
-			dst = appendParam(dst, k, t.Get(k))
-		}
-	case map[string]any:
-		for _, k := range sortedKeys(t) {
-			dst = appendParam(dst, k, t[k])
-		}
-	case url.Values:
-		keys := make([]string, 0, len(t))
-		for k := range t {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if len(t[k]) == 1 {
-				dst = append(dst, queryPair{k, t[k][0]})
-				continue
-			}
-			for _, v := range t[k] {
-				dst = append(dst, queryPair{k + "[]", v})
-			}
-		}
-	}
-	return dst
 }
 
 func encodeQuery(pairs []queryPair) string {

@@ -9,12 +9,8 @@ import (
 
 // The audit log and the client audit records.
 
-// GetAuditEvents calls GET /api/audit/events with limit; a nil limit is
-// 100. W or F1.
+// GetAuditEvents calls GET /api/audit/events with limit. W or F1.
 func (c *Client) GetAuditEvents(ctx context.Context, limit any) *Object {
-	if limit == nil {
-		limit = float64(100)
-	}
 	return c.wrapped(ctx, f1, http.MethodGet, "/audit/events", Query("limit", limit))
 }
 
@@ -38,7 +34,8 @@ func (c *Client) GetClientAuditAlarms(ctx context.Context, filters any) *Object 
 }
 
 func (c *Client) clientAudit(ctx context.Context, name, path string, filters any) *Object {
-	data, e := c.data(ctx, http.MethodGet, path, QueryParams(filters))
+	params, _ := filters.(*Object)
+	data, e := c.data(ctx, http.MethodGet, path, QueryParams(params))
 	var rows, total any
 	if e == nil {
 		rows, e = propOf(data, "data")

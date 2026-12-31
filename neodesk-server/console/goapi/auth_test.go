@@ -63,12 +63,10 @@ func TestSignInCallsSendOnlyTheBody(t *testing.T) {
 		request string
 		sent    string
 	}{
-		{"AuthenticateViaGo", func() { c.AuthenticateViaGo(ctx, "alice", "pw") }, "POST /api/auth/login", `{"username":"alice","password":"pw"}`},
 		{"VerifyTOTPViaGo", func() { c.VerifyTOTPViaGo(ctx, "partial", "123456") }, "POST /api/auth/login/2fa", `{"partial_token":"partial","code":"123456"}`},
 		{"TryGoServerAuth", func() { c.TryGoServerAuth(ctx, "alice", "pw") }, "POST /api/auth/login", `{"username":"alice","password":"pw"}`},
 		{"TryLDAPVerifyOnGo", func() { c.TryLDAPVerifyOnGo(ctx, "alice", "pw") }, "POST /api/auth/ldap/verify", `{"username":"alice","password":"pw"}`},
 		{"GetGoSSOStatus", func() { c.GetGoSSOStatus(ctx) }, "GET /api/auth/sso/status", ""},
-		{"CheckGoServerHealth", func() { c.CheckGoServerHealth(ctx) }, "GET /api/health", ""},
 	}
 	for _, tc := range calls {
 		tc.call()
@@ -82,36 +80,6 @@ func TestSignInCallsSendOnlyTheBody(t *testing.T) {
 		if api.header.Get("Content-Type") != wantType || api.header.Get("Accept") != "" || api.header.Get("User-Agent") != "" {
 			t.Errorf("%s: headers = %v", tc.name, api.header)
 		}
-	}
-}
-
-func TestAuthenticateViaGo(t *testing.T) {
-	cases := []struct {
-		status int
-		body   string
-		want   string
-	}{
-		{200, `{"token":"t","role":"admin","username":"alice"}`, `{"token":"t","role":"admin","username":"alice"}`},
-		{200, `{"requires_2fa":true,"partial_token":"p"}`, `{"requires_2fa":true,"partial_token":"p"}`},
-		{200, `null`, `null`},
-		{401, `{"error":"Invalid credentials"}`, `{"rejected":true,"status":401,"error":"Invalid credentials"}`},
-		{400, `{"error":"Invalid JSON"}`, `{"rejected":true,"status":400,"error":"Invalid JSON"}`},
-		{401, `{}`, `{"rejected":true,"status":401}`},
-		{401, `null`, `null`},
-		{429, `{"error":"Too many login attempts"}`, `{"rejected":true,"rateLimited":true,"error":"Too many login attempts"}`},
-		{403, `{"error":"x"}`, `null`},
-		{500, `{"error":"x"}`, `null`},
-		{401, `not json`, `null`},
-		{200, ``, `null`},
-	}
-	for _, c := range cases {
-		api := &signInAPI{status: c.status, body: c.body}
-		if got := toJSON(t, New(api).AuthenticateViaGo(context.Background(), "u", "p")); got != c.want {
-			t.Errorf("status %d body %s: %s, want %s", c.status, c.body, got, c.want)
-		}
-	}
-	if got := New(&signInAPI{hang: true}, WithTimeout(20*time.Millisecond)).AuthenticateViaGo(context.Background(), "u", "p"); got != nil {
-		t.Errorf("no answer: %v, want nil", got)
 	}
 }
 
@@ -243,51 +211,6 @@ func TestGetGoSSOStatusAndItsCache(t *testing.T) {
 	down.set(func(s *signInAPI) { s.hang, s.status, s.body = false, 200, `{"oidc_enabled":1,"any_enabled":"yes"}` })
 	if got := toJSON(t, c.GetGoSSOStatus(ctx)); got != `{"ldap":false,"oidc":true,"any":true}` || down.callCount() != 2 {
 		t.Errorf("after no answer: %s, %d calls", got, down.callCount())
-	}
-}
-
-func TestCheckGoServerHealthAndItsCache(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, c := range []struct {
-		status int
-		want   bool
-	}{{200, true}, {204, true}, {302, true}, {399, true}, {400, false}, {404, false}, {500, false}, {199, false}} {
-		api := &signInAPI{status: c.status}
-		if got := New(api).CheckGoServerHealth(ctx); got != c.want {
-			t.Errorf("status %d: %v, want %v", c.status, got, c.want)
-		}
-	}
-
-	api := &signInAPI{status: 200}
-	c := New(api)
-	c.now = func() time.Time { return now }
-	if !c.CheckGoServerHealth(ctx) {
-		t.Fatal("healthy server reported as down")
-	}
-	api.status = 500
-	now = now.Add(9 * time.Second)
-	if !c.CheckGoServerHealth(ctx) || api.calls != 1 {
-		t.Errorf("after 9 s the kept result was not used (%d calls)", api.calls)
-	}
-	now = now.Add(2 * time.Second)
-	if c.CheckGoServerHealth(ctx) || api.calls != 2 {
-		t.Errorf("after 11 s the server was not asked again (%d calls)", api.calls)
-	}
-	// A failure is kept too.
-	api.status = 200
-	if c.CheckGoServerHealth(ctx) || api.calls != 2 {
-		t.Errorf("the failure was not kept (%d calls)", api.calls)
-	}
-
-	// The check gives up after two seconds, whatever the client's timeout.
-	slow := &signInAPI{hang: true}
-	start := time.Now()
-	if New(slow, WithTimeout(time.Minute)).CheckGoServerHealth(ctx) {
-		t.Error("a server that does not answer is healthy")
-	}
-	if elapsed := time.Since(start); elapsed < 1900*time.Millisecond || elapsed > 10*time.Second {
-		t.Errorf("gave up after %v, want two seconds", elapsed)
 	}
 }
 

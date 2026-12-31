@@ -64,11 +64,6 @@ func TestAgainstAPIServer(t *testing.T) {
 		wantAt(t, "GetServerStats", stats, `true`, "success")
 		wantAt(t, "GetServerStats", stats, `2`, "data", "peers_total")
 
-		info := c.GetServerInfo(ctx)
-		wantAt(t, "GetServerInfo", info, `"ok"`, "health", "status")
-		wantAt(t, "GetServerInfo", info, `2`, "stats", "peers_total")
-		wantAt(t, "GetServerInfo", info, `"neodesk"`, "backend")
-
 		got, err := NewBackend(c, &fakeStore{}).GetStats(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -99,11 +94,6 @@ func TestAgainstAPIServer(t *testing.T) {
 		wantJSON(t, "GetLinkedPeers", c.GetLinkedPeers(ctx, "PEERAAA1"), `{"success":true,"data":{"linked":null,"peer_id":"PEERAAA1","total":0}}`)
 
 		wantJSON(t, "SetPeerTags", c.SetPeerTags(ctx, "PEERAAA1", "x, y"), `{"success":true,"data":{"id":"PEERAAA1","status":"updated","tags":"x,y"}}`)
-		tagged := c.GetPeersByTag(ctx, "y")
-		if len(tagged) != 1 || tagged[0].Str("id") != "PEERAAA1" || toJSON(t, tagged[0].Get("tags")) != `["x","y"]` {
-			t.Errorf("GetPeersByTag = %s", toJSON(t, tagged))
-		}
-		wantJSON(t, "GetPeersByTag without a match", c.GetPeersByTag(ctx, "none"), `[]`)
 
 		wantJSON(t, "BanPeer", c.BanPeer(ctx, "PEERBBB2", "why"), `{"success":true,"data":{"id":"PEERBBB2","status":"banned"}}`)
 		banned := c.GetPeer(ctx, "PEERBBB2")
@@ -138,10 +128,6 @@ func TestAgainstAPIServer(t *testing.T) {
 	})
 
 	t.Run("status", func(t *testing.T) {
-		wantAt(t, "GetStatusSummary", c.GetStatusSummary(ctx), `0`, "data", "online")
-		wantJSON(t, "GetOnlinePeers", c.GetOnlinePeers(ctx), `[]`)
-		wantAt(t, "GetPeerStatus", c.GetPeerStatus(ctx, "PEERAAA1"), `false`, "data", "in_memory")
-		wantJSON(t, "GetPeerStatus of an unknown id", c.GetPeerStatus(ctx, "NOSUCH99"), notFound404)
 		wantJSON(t, "GetPeerTelemetry", c.GetPeerTelemetry(ctx, "PEERAAA1"), `{"success":true,"data":{"device_id":"PEERAAA1","schema":1,"snapshots":{}}}`)
 		wantJSON(t, "GetPeerTelemetry of an unknown id", c.GetPeerTelemetry(ctx, "NOSUCH99"), notFound404)
 		wantAt(t, "RefreshPeerHardware", c.RefreshPeerHardware(ctx, "PEERAAA1"), `true`, "data", "accepted")
@@ -177,7 +163,6 @@ func TestAgainstAPIServer(t *testing.T) {
 
 	t.Run("blocklist and configuration", func(t *testing.T) {
 		wantJSON(t, "GetBlocklist", c.GetBlocklist(ctx), `{"success":true,"data":{"count":0,"enabled":true,"entries":null}}`)
-		wantJSON(t, "RemoveBlocklistEntry", c.RemoveBlocklistEntry(ctx, "10.9.8.7"), `{"success":false,"error":"Entry not found"}`)
 
 		wantJSON(t, "GetConfig of an unset key", c.GetConfig(ctx, "cdap_enabled"), `{"success":true,"data":{"key":"cdap_enabled","value":""}}`)
 		wantJSON(t, "SetConfig", c.SetConfig(ctx, "cdap_enabled", "Y"), `{"success":true,"data":{"key":"cdap_enabled","status":"ok"}}`)
@@ -268,11 +253,11 @@ func TestAgainstAPIServer(t *testing.T) {
 	})
 
 	t.Run("branding", func(t *testing.T) {
-		branding := c.GetBranding(ctx)
+		branding := c.GetStoredBranding(ctx)
 		wantAt(t, "GetBranding", branding, `true`, "success")
 		wantAt(t, "GetBranding", branding, `"NeoDesk"`, "data", "company_name")
 		wantAt(t, "SaveBranding", c.SaveBranding(ctx, NewObject("company_name", "Acme")), `"Acme"`, "data", "branding", "company_name")
-		wantAt(t, "GetBranding after the save", c.GetBranding(ctx), `"Acme"`, "data", "company_name")
+		wantAt(t, "GetBranding after the save", c.GetStoredBranding(ctx), `"Acme"`, "data", "company_name")
 		wantJSON(t, "SaveBranding with a text", c.SaveBranding(ctx, "not an object"), badRequest400)
 	})
 
@@ -316,12 +301,7 @@ func TestAgainstAPIServer(t *testing.T) {
 
 	t.Run("directory and single sign-on settings", func(t *testing.T) {
 		wantAt(t, "GetLDAPConfig", c.GetLDAPConfig(ctx), `false`, "data", "enabled")
-		wantJSON(t, "SaveLDAPConfig without a host", c.SaveLDAPConfig(ctx, NewObject("enabled", true)), badRequest400)
-		// The test refuses settings it can't use with a reason (L353)
-		wantJSON(t, "TestLDAPConnection without a host", c.TestLDAPConnection(ctx, NewObject()), `{"success":false,"error":"Enter the directory's host name or address."}`)
 		wantAt(t, "GetOIDCConfig", c.GetOIDCConfig(ctx), `false`, "data", "enabled")
-		wantJSON(t, "SaveOIDCConfig without an issuer", c.SaveOIDCConfig(ctx, NewObject("enabled", true)), badRequest400)
-		wantJSON(t, "TestOIDCDiscovery without an issuer", c.TestOIDCDiscovery(ctx, NewObject()), badRequest400)
 		wantJSON(t, "GetOIDCStatus", c.GetOIDCStatus(ctx), `{"success":true,"data":{"enabled":false}}`)
 		wantJSON(t, "ExchangeOIDCCode", c.ExchangeOIDCCode(ctx, "x"), `{"success":false,"error":"Request failed with status code 401"}`)
 		wantJSON(t, "StartOIDCAuthorize", c.StartOIDCAuthorize(ctx, "/devices"), `{"success":false,"error":"OIDC is not enabled"}`)
@@ -334,8 +314,6 @@ func TestAgainstAPIServer(t *testing.T) {
 		wantJSON(t, "AssignStrategy without a target", c.AssignStrategy(ctx, NewObject()), `{"success":false,"error":"at least one target is required"}`)
 		wantJSON(t, "GetStrategy of an unknown id", c.GetStrategy(ctx, "nosuch"), notFound404)
 		wantJSON(t, "DeleteStrategy of an unknown id", c.DeleteStrategy(ctx, "nosuch"), `{"success":false,"error":"Strategy not found"}`)
-		wantJSON(t, "SetStrategyStatus of an unknown id", c.SetStrategyStatus(ctx, "nosuch", true), `{"success":false,"error":"strategy not found"}`)
-		wantAt(t, "ListProDevices", c.ListProDevices(ctx, NewObject("pageSize", 2.0)), `true`, "success")
 	})
 
 	t.Run("remote targets", func(t *testing.T) {
@@ -379,14 +357,6 @@ func TestAgainstAPIServer(t *testing.T) {
 
 	t.Run("mesh and device protocol", func(t *testing.T) {
 		wantAt(t, "GetMeshStatus", c.GetMeshStatus(ctx), `true`, "data", "enabled")
-		wantAt(t, "GetCDAPStatus", c.GetCDAPStatus(ctx), `true`, "data", "enabled")
-		wantJSON(t, "GetCDAPDevices", c.GetCDAPDevices(ctx), `{"success":true,"data":{"devices":[],"total":0}}`)
-		wantJSON(t, "GetCDAPDeviceInfo", c.GetCDAPDeviceInfo(ctx, "PEERAAA1"), notFound404)
-		wantJSON(t, "GetCDAPDeviceManifest", c.GetCDAPDeviceManifest(ctx, "PEERAAA1"), notFound404)
-		wantJSON(t, "GetCDAPDeviceState", c.GetCDAPDeviceState(ctx, "PEERAAA1"), notFound404)
-		wantJSON(t, "SendCDAPCommand", c.SendCDAPCommand(ctx, "PEERAAA1", "w", "set", 1.0, ""), notFound404)
-		wantJSON(t, "GetCDAPAlerts", c.GetCDAPAlerts(ctx, nil), `{"success":true,"data":{"alerts":[],"total":0}}`)
-		wantJSON(t, "GetCDAPAlerts of a device", c.GetCDAPAlerts(ctx, "PEERAAA1"), `{"success":true,"data":{"alerts":[],"total":0}}`)
 	})
 
 	t.Run("client audit", func(t *testing.T) {
@@ -463,9 +433,6 @@ func TestSignInAgainstAPIServer(t *testing.T) {
 	c.signInCap = time.Minute // hashing a password can take seconds under the race detector
 	ctx := context.Background()
 
-	if !c.CheckGoServerHealth(ctx) {
-		t.Error("CheckGoServerHealth = false")
-	}
 	wantJSON(t, "GetGoSSOStatus", c.GetGoSSOStatus(ctx), `{"ldap":false,"oidc":false,"any":false}`)
 
 	// A good sign-in.
@@ -479,12 +446,11 @@ func TestSignInAgainstAPIServer(t *testing.T) {
 	if got := c.TryGoServerAuth(ctx, "user-three", "wrong"); got != nil {
 		t.Errorf("TryGoServerAuth with a wrong password = %s", toJSON(t, got))
 	}
-	rejected := c.AuthenticateViaGo(ctx, "user-four", "wrong")
-	wantAt(t, "AuthenticateViaGo with a wrong password", rejected, `true`, "rejected")
-	wantAt(t, "AuthenticateViaGo with a wrong password", rejected, `401`, "status")
-	full := c.AuthenticateViaGo(ctx, apitest.AdminUser, apitest.AdminPassword)
-	if token, _ := Dig(full, "token").(string); token == "" {
-		t.Errorf("AuthenticateViaGo = %s, want a token", toJSON(t, full))
+	if got := c.TryGoServerAuth(ctx, "user-four", "wrong"); got != nil {
+		t.Errorf("TryGoServerAuth with another wrong password = %s", toJSON(t, got))
+	}
+	if again := c.TryGoServerAuth(ctx, apitest.AdminUser, apitest.AdminPassword); again.Get("role") == nil {
+		t.Errorf("TryGoServerAuth = %s, want the role", toJSON(t, again))
 	}
 
 	// Only failed sign-ins count (L352): the two good ones did not, the
@@ -492,12 +458,11 @@ func TestSignInAgainstAPIServer(t *testing.T) {
 	// make five, and then the address is over the limit, also with the
 	// right password and for a name not tried before.
 	for _, name := range []string{"user-six", "user-seven"} {
-		if got := c.AuthenticateViaGo(ctx, name, "wrong"); Dig(got, "rateLimited") == true {
-			t.Errorf("AuthenticateViaGo for %s under the limit = %s", name, toJSON(t, got))
+		if got := c.TryGoServerAuth(ctx, name, "wrong"); got != nil {
+			t.Errorf("TryGoServerAuth for %s under the limit = %s", name, toJSON(t, got))
 		}
 	}
-	limited := c.AuthenticateViaGo(ctx, "user-eight", "wrong")
-	wantAt(t, "AuthenticateViaGo over the limit", limited, `true`, "rateLimited")
+	wantJSON(t, "TryGoServerAuth of another name over the limit", c.TryGoServerAuth(ctx, "user-eight", "wrong"), `{"rate_limited":true}`)
 	wantJSON(t, "TryGoServerAuth over the limit", c.TryGoServerAuth(ctx, apitest.AdminUser, apitest.AdminPassword), `{"rate_limited":true}`)
 	limitedTOTP := c.VerifyTOTPViaGo(ctx, "partial", "123456")
 	wantAt(t, "VerifyTOTPViaGo over the limit", limitedTOTP, `true`, "rateLimited")

@@ -142,24 +142,3 @@ func listOf(data any, name string) ([]any, *Error) {
 	}
 	return arr, nil
 }
-
-// spread is JavaScript's {...v} for a parsed JSON value.
-func spread(v any) *Object {
-	switch t := v.(type) {
-	case *Object:
-		return t.Clone()
-	case []any:
-		o := NewObject()
-		for i, el := range t {
-			o.Set(itoa(i), el)
-		}
-		return o
-	case string:
-		o := NewObject()
-		for i, r := range []rune(t) {
-			o.Set(itoa(i), string(r))
-		}
-		return o
-	}
-	return NewObject()
-}

@@ -2,18 +2,15 @@ package goapi
 
 import (
 	"math"
-	"strconv"
 	"strings"
 	"time"
 )
-
-func itoa(i int) string { return strconv.Itoa(i) }
 
 // noSignalWindow is how long after its last contact an offline device is
 // shown as "no signal" instead of offline.
 const noSignalWindow = 5 * time.Minute
 
-// NormalisePeer maps a peer as the API server sends it to the shape the
+// normalisePeer maps a peer as the API server sends it to the shape the
 // console works with. The API server's names are on the left:
 //
 //	user                      -> username
@@ -29,13 +26,6 @@ const noSignalWindow = 5 * time.Minute
 // and was seen in the last five minutes; paused is set only for a paused
 // device. pk, status, status_text and the API server's
 // own platform are dropped. A null peer stays null.
-func NormalisePeer(peer any) any {
-	if o := normalisePeer(peer, time.Now()); o != nil {
-		return o
-	}
-	return nil
-}
-
 func normalisePeer(peer any, now time.Time) *Object {
 	if !Truthy(peer) {
 		return nil
@@ -254,9 +244,6 @@ func jsDate(v any) (float64, bool) {
 // enabled), online (always false), last_online (the last test) and note
 // ("host:port").
 func normaliseRemoteTarget(target any) *Object {
-	if !Truthy(target) {
-		target = NewObject()
-	}
 	p := func(key string) any { return prop(target, key) }
 	protocol := strings.ToLower(jsString(or(p("protocol"), "")))
 	name := or(p("name"), or(p("host"), ""))
@@ -270,7 +257,8 @@ func normaliseRemoteTarget(target any) *Object {
 		note = jsString(p("host")) + ":" + jsString(or(p("port"), ""))
 	}
 
-	o := spread(target)
+	parsed, _ := target.(*Object)
+	o := parsed.Clone()
 	o.Set("id", jsString(or(p("id"), "")))
 	o.Set("hostname", name)
 	o.Set("display_name", name)

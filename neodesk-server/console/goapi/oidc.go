@@ -2,9 +2,10 @@ package goapi
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,16 +18,6 @@ import (
 // is masked.
 func (c *Client) GetOIDCConfig(ctx context.Context) *Object {
 	return c.wrapped(ctx, f1, http.MethodGet, "/auth/oidc/config")
-}
-
-// SaveOIDCConfig calls PUT /api/auth/oidc/config with config. W or F1.
-func (c *Client) SaveOIDCConfig(ctx context.Context, config any) *Object {
-	return c.wrapped(ctx, f1, http.MethodPut, "/auth/oidc/config", Body(config))
-}
-
-// TestOIDCDiscovery calls POST /api/auth/oidc/test with config. W or F1.
-func (c *Client) TestOIDCDiscovery(ctx context.Context, config any) *Object {
-	return c.wrapped(ctx, f1, http.MethodPost, "/auth/oidc/test", Body(config))
 }
 
 // GetOIDCStatus calls GET /api/auth/oidc/status. W or F1.
@@ -103,7 +94,7 @@ type CallbackAnswer struct {
 func (c *Client) ProxyOIDCCallback(ctx context.Context, query url.Values) *CallbackAnswer {
 	path := "/auth/oidc/callback"
 	var pairs []string
-	for _, key := range sortedValueKeys(query) {
+	for _, key := range slices.Sorted(maps.Keys(query)) {
 		name := strings.TrimSuffix(key, "[]")
 		if strings.ContainsAny(name, "[]") || len(query[key]) == 0 {
 			continue
@@ -139,13 +130,4 @@ func (c *Client) ProxyOIDCCallback(ctx context.Context, query url.Values) *Callb
 		CacheControl: resp.Header.Get("Cache-Control"),
 		Body:         resp.Body,
 	}
-}
-
-func sortedValueKeys(v url.Values) []string {
-	keys := make([]string, 0, len(v))
-	for k := range v {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

@@ -126,9 +126,7 @@ func (h *handlers) applyScope(ctx context.Context, userID int64, username string
 		if err != nil {
 			return err
 		}
-		if h.d.Backend.IsNeoDesk() {
-			h.tellStrategy(ctx, userID, assigned)
-		}
+		h.tellStrategy(ctx, userID, assigned)
 	}
 	return nil
 }

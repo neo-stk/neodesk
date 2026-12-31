@@ -71,15 +71,3 @@ func (d DeviceStore) UpdateDevice(ctx context.Context, id string, data *goapi.Ob
 	}
 	return nil
 }
-
-// SetSetting stores a console setting.
-func (d DeviceStore) SetSetting(ctx context.Context, key, value string) error {
-	db := d.db()
-	now := store.NowSQL(db.Dialect())
-	_, err := db.Exec(ctx, `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, `+now+`)
-		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = `+now, key, value)
-	if err != nil {
-		return fmt.Errorf("store setting %s: %w", key, err)
-	}
-	return nil
-}
