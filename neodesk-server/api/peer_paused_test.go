@@ -115,6 +115,7 @@ func TestPausedOnlyWhileItsHeartbeatsCome(t *testing.T) {
 		{"paused, silent past the window", db.Peer{Status: peerStatusPaused, LastOnline: httpx.TimeOf(now.Add(-pausedWindow - time.Second))}, false, false},
 		{"paused, never seen", db.Peer{Status: peerStatusPaused}, false, false},
 		{"heartbeat now", db.Peer{Status: "ONLINE", LastOnline: httpx.TimeOf(now)}, false, true},
+		{"disconnected now", db.Peer{Status: "OFFLINE", LastOnline: httpx.TimeOf(now)}, false, false},
 		{"heartbeat past the registration timeout", db.Peer{Status: "ONLINE", LastOnline: httpx.TimeOf(now.Add(-config.RegTimeout - time.Second))}, false, false},
 	}
 	for _, c := range cases {
