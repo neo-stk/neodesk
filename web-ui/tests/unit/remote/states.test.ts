@@ -38,16 +38,6 @@ describe('what happened, in plain words', () => {
 		],
 		['License limit reached', 'limit', 'The server does not allow this connection right now.'],
 		['Rendezvous connection failed', 'relay', 'The relay server could not be reached.'],
-		[
-			'Handshake failed: the device did not encrypt the connection',
-			'insecure',
-			'The connection to demo-build-server was stopped because it could not be secured.'
-		],
-		[
-			'Handshake failed: the device answered for another ID',
-			'insecure',
-			'The connection to demo-build-server was stopped because it could not be secured.'
-		],
 		// The server refuses a session its client features turn off for the account (L41)
 		[
 			'Connection refused: File transfer is turned off for your account on this server',

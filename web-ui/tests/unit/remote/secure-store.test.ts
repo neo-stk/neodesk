@@ -120,7 +120,7 @@ describe('remote client secure store', () => {
 			rememberPassword: true
 		});
 		await s.saveCredentials('demo_ui_admin', 'console-pw', false);
-		expect(await s.hasStoredPassword()).toBe(false);
+		expect(db.data.has(CRED_ID)).toBe(false);
 	});
 
 	test('the last username saved before the rename to NeoDesk Viewer is read, then moved to the new key', async () => {

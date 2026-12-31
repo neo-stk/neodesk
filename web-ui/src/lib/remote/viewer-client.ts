@@ -191,7 +191,6 @@ export interface ClientOptions {
 	adaptiveQuality: boolean;
 	preferCodec: string;
 	disableAudio: boolean;
-	serverRecord: boolean;
 	/** A watch-only guest link: the client sends no input and the guest cannot turn view only off */
 	viewOnly: boolean;
 }

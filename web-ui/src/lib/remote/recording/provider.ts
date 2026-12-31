@@ -116,14 +116,6 @@ async function whenReadable<T>(
 	}
 }
 
-function kindOf(session: TapSession): 'screen' | 'rdp' | 'vnc' | 'mesh' | 'terminal' {
-	return session.kind;
-}
-
-/**
- * Before a session opens: resolves when it may start. A session that must
- * be recorded gets its recording started here; a refusal rejects.
- */
 export interface PrepareOptions {
 	/** A guest link's session: the guest link's rule, and its own upload credential */
 	guest?: boolean;
@@ -162,7 +154,7 @@ export async function prepare(session: TapSession, opts: PrepareOptions = {}): P
 			tf('recordings.declined', 'The session did not start: it would have been recorded.')
 		);
 	try {
-		const kind = kindOf(session);
+		const { kind } = session;
 		// The server reads the rule again here; without it, it starts no recording
 		const upload = await whenReadable(
 			() =>

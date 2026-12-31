@@ -1,9 +1,8 @@
 <!--
   A control in the viewer's session bar that opens a menu: icon, and under
   it the label with a caret (visually hidden in the narrowest viewers, kept
-  as the name). hint is the tooltip: what the menu holds. iconOnly keeps
-  the label for the name and tooltip only and leaves out the caret. buttonId names the button, so a side sheet
-  opened from the menu can give focus back to it. Same keyboard as MenuButton: Enter, Space or the arrows open it,
+  as the name). hint is the tooltip: what the menu holds. buttonId names
+  the button, so a side sheet opened from the menu can give focus back to it. Same keyboard as MenuButton: Enter, Space or the arrows open it,
   Escape closes and returns focus.
 -->
 <script lang="ts">
@@ -19,13 +18,12 @@
 		hint?: string;
 		icon: string;
 		menuClass?: string;
-		iconOnly?: boolean;
 		buttonId?: string;
 		onopen?: () => void;
 		children: Snippet;
 	}
 
-	let { label, hint, icon, menuClass = '', iconOnly = false, buttonId, onopen, children }: Props = $props();
+	let { label, hint, icon, menuClass = '', buttonId, onopen, children }: Props = $props();
 
 	const uid = $props.id();
 	const btnId = $derived(buttonId ?? `${uid}-btn`);
@@ -48,7 +46,7 @@
 
 <span class="tool-anchor">
 	<Button
-		class={iconOnly ? 'toolbar-btn is-icon' : 'toolbar-btn'}
+		class="toolbar-btn"
 		{icon}
 		bind:element={button}
 		id={btnId}
@@ -69,9 +67,7 @@
 			}
 		}}
 	>
-		{#if iconOnly}<span class="sr-only">{label}</span>{:else}<span class="tb-label"
-				>{label}<Icon name="expand_more" class="btn-caret" /></span
-			>{/if}
+		<span class="tb-label">{label}<Icon name="expand_more" class="btn-caret" /></span>
 	</Button>
 	<Menu
 		bind:open

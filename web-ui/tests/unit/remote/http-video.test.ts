@@ -17,7 +17,6 @@ vi.mock('jmuxer', () => ({
 
 const { RDSession } = await import('../../../src/lib/remote/client/client.ts');
 const { RDProtocol } = await import('../../../src/lib/remote/client/protocol.ts');
-const { classifyEnd } = await import('../../../src/lib/remote/states.ts');
 const { LoginResponse, VideoFrame } = await import('../../../src/lib/remote/client/generated/protos.ts');
 
 beforeEach(() => {
@@ -35,8 +34,8 @@ async function client() {
 	await c.proto.load();
 	c.conn.sendRelay = () => {};
 	vi.spyOn(c.renderer, 'startRenderLoop').mockImplementation(() => {});
-	const errors: string[] = [];
-	c.on('error', (msg: unknown) => errors.push(String(msg)));
+	const errors: unknown[] = [];
+	c.on('error', (_msg: unknown, info: { reason?: string }) => errors.push(info.reason));
 	return { c, errors };
 }
 
@@ -50,7 +49,7 @@ describe('what the viewer tells the device', () => {
 		const abilities = { vp9: false, h264: true, av1: false, vp8: false, h265: false };
 		const decoding = proto.buildSupportedDecoding({
 			abilities,
-			prefer: 'VP9',
+			prefer: 'VP9'
 		});
 		expect(decoding.abilityVp9).toBe(0);
 		expect(decoding.abilityH264).toBe(1);
@@ -65,7 +64,7 @@ describe('what the viewer tells the device', () => {
 		const abilities = { vp9: true, h264: true, av1: false, vp8: false, h265: false };
 		const decoding = proto.buildSupportedDecoding({
 			abilities,
-			prefer: 'VP9',
+			prefer: 'VP9'
 		});
 		expect(decoding.prefer).toBe(proto.preferCodecValue('VP9'));
 	});
@@ -77,8 +76,7 @@ describe('a device that sends video the viewer cannot play', () => {
 		c._startSession();
 		await c._handleVideoFrame(frameOf('vp9s'));
 		expect(c.state).toBe('error');
-		expect(errors).toHaveLength(1);
-		expect(classifyEnd(errors[0], null, { name: 'ndlab-linux', everStreamed: true }).kind).toBe('https');
+		expect(errors).toEqual(['https_required']);
 	});
 
 	test('an H.264 frame goes on to the decoder', async () => {
@@ -99,7 +97,7 @@ describe('a device that sends video the viewer cannot play', () => {
 			})
 		);
 		expect(c.state).toBe('error');
-		expect(classifyEnd(errors[0], null, { name: 'ndlab-linux', everStreamed: false }).kind).toBe('https');
+		expect(errors).toEqual(['https_required']);
 	});
 
 	test('a device with an H.264 encoder starts the session', async () => {

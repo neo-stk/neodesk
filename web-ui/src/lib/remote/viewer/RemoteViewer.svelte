@@ -27,7 +27,7 @@
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import type { ViewerData } from '#lib/api/remote.ts';
-	import { addFromHash, guestTokenFromSearch, isDeviceId } from '#lib/remote/access.ts';
+	import { addFromHash, guestTokenFromSearch } from '#lib/remote/access.ts';
 	import { isMobileViewer, isPhone, phoneGate } from '#lib/remote/capabilities.ts';
 	import { isReleaseKey } from '#lib/remote/screen-focus.ts';
 	import { tabStatus } from '#lib/remote/states.ts';
@@ -501,7 +501,7 @@
 				const msg = ev.data as { type?: string; deviceId?: string; deviceName?: string } | null;
 				if (!msg || typeof msg !== 'object') return;
 				if (msg.type === 'add-session' && msg.deviceId) {
-					if (!isDeviceId(msg.deviceId) && !/^[A-Za-z0-9_-]+$/.test(msg.deviceId)) return;
+					if (!/^[A-Za-z0-9_-]+$/.test(msg.deviceId)) return;
 					if (phone) return;
 					viewer.open(msg.deviceId, msg.deviceName || '');
 					bc?.postMessage({ type: 'session-added', deviceId: msg.deviceId });
@@ -882,9 +882,6 @@
 		color: var(--text-muted);
 		font-size: 18px;
 	}
-	.session-bar :global(.bar-btn[aria-expanded='true']) {
-		background: var(--btn-hover-bg);
-	}
 	.session-bar :global(.bar-end) {
 		margin-inline-start: auto;
 	}
@@ -1027,9 +1024,6 @@
 		.session-bar :global(.bar-btn) {
 			width: var(--control-h);
 			padding: 0;
-		}
-		.session-bar :global(.bar-btn .btn-caret) {
-			display: none;
 		}
 	}
 	@media (max-width: 900px) {

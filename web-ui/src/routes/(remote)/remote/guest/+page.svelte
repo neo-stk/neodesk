@@ -9,10 +9,9 @@
 	import { onMount } from 'svelte';
 	import { getGuestInfo, type GuestDevice, type GuestInfo } from '#lib/api/remote.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
-	import { tf } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { guestTokenFromSearch } from '#lib/remote/access.ts';
-	import { setLanguages } from '#lib/remote/boot.ts';
 	import LinkButton from '#lib/remote/LinkButton.svelte';
 	import RemoteBrand from '#lib/remote/RemoteBrand.svelte';
 	import Status from '#lib/ui/Status.svelte';
@@ -53,7 +52,7 @@
 	onMount(async () => {
 		try {
 			info = await getGuestInfo(guestTokenFromSearch(location.search));
-			if (info.page.languages.length) setLanguages(info.page.languages);
+			if (info.page.languages.length) i18n.available = info.page.languages;
 		} catch {
 			failed = true;
 		}

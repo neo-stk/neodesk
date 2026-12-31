@@ -32,7 +32,8 @@ function isCmd(code: string): boolean {
 	return code === 'MetaLeft' || code === 'MetaRight';
 }
 
-function out(e: KeyboardEvent, patch: Partial<KeyOut> = {}): KeyOut {
+/** The event as it is, with the fields of patch over it */
+export function out(e: KeyboardEvent, patch: Partial<KeyOut> = {}): KeyOut {
 	return {
 		type: e.type === 'keyup' ? 'keyup' : 'keydown',
 		key: e.key,

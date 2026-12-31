@@ -6,7 +6,7 @@
  * lists /remote as a public path, so no bootstrap request starts early).
  */
 
-import { i18n, setStrings, type Language } from '#lib/i18n/i18n.svelte.ts';
+import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { initTheme } from '#lib/state/theme.svelte.ts';
 
 interface BootWindow {
@@ -40,9 +40,4 @@ export async function startRemotePage(): Promise<void> {
 		light: boot?.palettes?.light ?? null,
 		dark: boot?.palettes?.dark ?? null
 	});
-}
-
-/** The languages a page offers (from its own endpoint), for the language picker */
-export function setLanguages(list: Language[]): void {
-	i18n.available = list;
 }

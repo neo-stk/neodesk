@@ -87,7 +87,7 @@
 	);
 	// A watch-only guest link: no chat or files, and nothing that sends input to the device
 	const watchOnly = $derived(viewer.viewOnlyGuest);
-	const recording = $derived(!!(s?.recording || s?.meshServerRecord));
+	const recording = $derived(!!s?.recording);
 	const clipState = $derived(viewer.clipboard.state());
 	// The clipboard shows when it needs a click or is off on its own; view only says so itself
 	const clipShown = $derived(!terminal && clipState !== 'on' && viewer.clipboardOff() !== 'view_only');

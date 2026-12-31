@@ -9,8 +9,6 @@ import { page } from './page.ts';
 
 export interface MeshSessionOptions extends NeoViewerOptions {
 	deviceId?: string;
-	/** Ask the server to record the session */
-	serverRecord?: boolean;
 }
 
 /** An event listener; each event has its own data (see the _emit calls) */
@@ -113,7 +111,7 @@ export class MeshSession {
 		if (capsEarly.guest_view_only) {
 			tunnelQs.set('view_only', '1');
 		}
-		if (pageQs.get('record') === '1' || this.opts.serverRecord) {
+		if (pageQs.get('record') === '1') {
 			tunnelQs.set('record', '1');
 		}
 		const csrf = page().NeoDesk?.csrfToken || '';

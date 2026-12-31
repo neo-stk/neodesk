@@ -72,9 +72,7 @@ describe('viewer preferences', () => {
 	afterEach(() => vi.useRealTimers());
 
 	test('only known values survive', () => {
-		expect(
-			sanitizePrefs({ quality: 'Ultra', scale: '1:1', fpsMode: '60', backgroundFps: 9, keyboardMode: 'Map' })
-		).toEqual({
+		expect(sanitizePrefs({ quality: 'Ultra', scale: '1:1', fpsMode: '60', keyboardMode: 'Map' })).toEqual({
 			...DEFAULT_PREFS,
 			scale: '1:1',
 			fpsMode: '60',
@@ -97,8 +95,8 @@ describe('viewer preferences', () => {
 	test('quality presets and frame rates', () => {
 		expect(presetForQuality('Low')).toBe('speed');
 		expect(presetForQuality('x')).toBe('balanced');
-		expect(fpsForMode('adaptive', 'Low')).toBe(60);
-		expect(fpsForMode('30', 'Best')).toBe(30);
+		expect(fpsForMode('adaptive')).toBe(60);
+		expect(fpsForMode('30')).toBe(30);
 	});
 });
 

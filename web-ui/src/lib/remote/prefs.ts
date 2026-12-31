@@ -15,22 +15,16 @@ export interface ViewerPrefs {
 	scale: ScaleMode;
 	codec: string;
 	fpsMode: FpsMode;
-	adaptiveQuality: boolean;
-	backgroundFps: number;
 	keyboardMode: KeyboardMode;
 	/** On a Mac: Cmd with C, V, X, A, Z, S or F goes to a remote that isn't a Mac as Ctrl */
 	cmdAsCtrl: boolean;
 }
-
-export const BACKGROUND_FPS = 1;
 
 export const DEFAULT_PREFS: Readonly<ViewerPrefs> = Object.freeze({
 	quality: 'Best',
 	scale: 'fit',
 	codec: 'Auto',
 	fpsMode: 'adaptive',
-	adaptiveQuality: true,
-	backgroundFps: BACKGROUND_FPS,
 	keyboardMode: 'Auto',
 	cmdAsCtrl: true
 });
@@ -46,7 +40,6 @@ const QUALITY_TO_PRESET: Record<Quality, QualityPreset> = {
 	Balanced: 'balanced',
 	Low: 'speed'
 };
-const PRESET_FPS: Record<string, number> = { best: 60, balanced: 30, quality: 30, speed: 60 };
 
 function oneOf<T extends string>(list: readonly T[], v: unknown): v is T {
 	return typeof v === 'string' && (list as readonly string[]).includes(v);
@@ -59,9 +52,6 @@ export function sanitizePrefs(raw: unknown): ViewerPrefs {
 	if (oneOf(SCALES, s.scale)) clean.scale = s.scale;
 	if (typeof s.codec === 'string' && s.codec.length <= 16) clean.codec = s.codec;
 	if (oneOf(FPS_MODES, s.fpsMode)) clean.fpsMode = s.fpsMode;
-	if (typeof s.adaptiveQuality === 'boolean') clean.adaptiveQuality = s.adaptiveQuality;
-	const bg = Number(s.backgroundFps);
-	if (Number.isFinite(bg) && bg >= 1 && bg <= 5) clean.backgroundFps = Math.round(bg);
 	if (oneOf(KEYBOARD_MODES, s.keyboardMode)) clean.keyboardMode = s.keyboardMode;
 	if (typeof s.cmdAsCtrl === 'boolean') clean.cmdAsCtrl = s.cmdAsCtrl;
 	return clean;
@@ -100,8 +90,6 @@ export function presetForQuality(quality: string): QualityPreset {
 	return QUALITY_TO_PRESET[quality as Quality] ?? 'balanced';
 }
 
-export function fpsForMode(mode: string, quality: string): number {
-	if (mode === '60' || mode === 'adaptive') return 60;
-	if (mode === '30') return 30;
-	return PRESET_FPS[presetForQuality(quality)] ?? 30;
+export function fpsForMode(mode: FpsMode): number {
+	return mode === '30' ? 30 : 60;
 }

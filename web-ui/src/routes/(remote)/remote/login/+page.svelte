@@ -13,7 +13,6 @@
 	import { getLoginInfo, signIn, verifyTotp, type PageInfo } from '#lib/api/remote.ts';
 	import { i18n, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { base, link } from '#lib/nav.ts';
-	import { setLanguages } from '#lib/remote/boot.ts';
 	import { safeRemoteReturn, splitBase, totpDigits } from '#lib/remote/login.ts';
 	import { secureStore } from '#lib/remote/secure-store.ts';
 	import LanguageSelect from '#lib/remote/LanguageSelect.svelte';
@@ -52,7 +51,7 @@
 			const out = await getLoginInfo(path);
 			info = out;
 			setCsrfToken(out.csrf_token);
-			setLanguages(out.languages);
+			i18n.available = out.languages;
 			const next = safeRemoteReturn(out.return_url) ?? '/remote';
 			target = underBase ? base + next : link(next);
 			if (out.signed_in) return go();

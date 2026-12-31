@@ -90,8 +90,7 @@ function fakeEnv(
 			copies.push(t);
 			return true;
 		},
-		webkit: opts.webkit ?? false,
-		now: () => Date.now()
+		webkit: opts.webkit ?? false
 	};
 	return { env, written, refuse, readPerm, local, copies };
 }
@@ -272,14 +271,11 @@ describe('the remote computer to this one', () => {
 		const fake = fakeEnv({ webkit: true });
 		const { b } = bridge(fake);
 		b.copyKey();
-		expect(b.copyArmed()).toBe(true);
 		b.fromRemote({ text: 'copied over there' });
 		await vi.runAllTimersAsync();
 		const item = fake.written[0] as Record<string, Blob>;
 		expect(await item['text/plain']!.text()).toBe('copied over there');
 		expect(b.pending).toBeNull();
-		vi.advanceTimersByTime(6000);
-		expect(b.copyArmed()).toBe(false);
 	});
 
 	test('Safari: a second copy key keeps its wait when the time of the first runs out', async () => {

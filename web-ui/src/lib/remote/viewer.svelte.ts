@@ -351,7 +351,6 @@ export class ViewerSession {
 	mustRecord = $state(false);
 	/** The recording this connection had to have was ended before its picture: no picture may follow */
 	recordingEnded = false;
-	meshServerRecord = $state(false);
 	viewOnly = $state(false);
 	/** What the device lets this session use (PermissionInfo messages) */
 	allowed = $state<DevicePermissions>({ ...ALL_ALLOWED });
@@ -427,10 +426,6 @@ export class ViewerSession {
 	get label(): string {
 		return this.deviceName || this.deviceId;
 	}
-
-	get streaming(): boolean {
-		return this.view === 'streaming';
-	}
 }
 
 /** Narrower windows and touch tablets show one display at a time */
@@ -461,6 +456,15 @@ function windowFeatures(d: RDDisplay | undefined, onScreen: Rect | null): string
 interface ScreenDetailsLike {
 	screens: { availLeft: number; availTop: number; availWidth: number; availHeight: number }[];
 	currentScreen: unknown;
+}
+
+/** Ends a client's session; one that fails to end must not stop what follows */
+function hangUp(c: RemoteClient | null | undefined): void {
+	try {
+		c?.disconnect();
+	} catch {
+		/* gone */
+	}
 }
 
 export interface ViewerOptions {
@@ -563,10 +567,7 @@ export class Viewer {
 		if (!s.terminalFiles) {
 			const { TerminalFiles } = await import('./terminal/files.ts');
 			s.terminalFiles ??= new TerminalFiles({
-				deviceId: s.deviceId,
-				serverPubKey: this.data.server_pub_key,
-				connection: this.data.connection,
-				myName: this.data.user?.name || 'NeoDesk Web',
+				...this.terminalConnection(s),
 				password: () => s.terminalPassword
 			});
 		}
@@ -809,11 +810,7 @@ export class Viewer {
 			const why = err instanceof RecordingUnavailable ? err : unavailable(err);
 			s.lastError = why.message;
 			s.endInfo = { reason: why.message, meta: null, at: Date.now(), step: s.stepId };
-			try {
-				s.client?.disconnect();
-			} catch {
-				/* gone */
-			}
+			hangUp(s.client);
 			this.showFailure(s, 'recording_failed');
 			return;
 		}
@@ -890,11 +887,7 @@ export class Viewer {
 		this.clearConsent(s);
 		if (s.endTimer) clearTimeout(s.endTimer);
 		if (s.signinTimer) clearTimeout(s.signinTimer);
-		try {
-			s.client?.disconnect();
-		} catch {
-			/* gone already */
-		}
+		hangUp(s.client);
 		s.terminalFiles?.close();
 		s.terminalFiles = null;
 		const files = fileSheet();
@@ -929,11 +922,7 @@ export class Viewer {
 	teardown(): void {
 		for (const s of this.sessions) {
 			this.closeDisplayWindows(s);
-			try {
-				s.client?.disconnect();
-			} catch {
-				/* gone */
-			}
+			hangUp(s.client);
 			s.recorder?.abandon('page_closed');
 			s.recorder = null;
 		}
@@ -942,11 +931,7 @@ export class Viewer {
 	reconnect(s: ViewerSession): void {
 		const old = s.client;
 		s.client = null;
-		try {
-			old?.disconnect();
-		} catch {
-			/* gone */
-		}
+		hangUp(old);
 		s.cdapFallback = false;
 		s.billing = null;
 		s.autoplayBlocked = false;
@@ -962,11 +947,7 @@ export class Viewer {
 
 	cancel(s: ViewerSession): void {
 		s.endedBy = 'cancel';
-		try {
-			s.client?.disconnect();
-		} catch {
-			/* gone */
-		}
+		hangUp(s.client);
 		// Transports that do not report the state change still end here
 		if (s.view !== 'ended') this.finishEnd(s);
 	}
@@ -995,14 +976,13 @@ export class Viewer {
 			connection: this.data.connection,
 			myName: this.data.user?.name || 'NeoDesk Web',
 			scaleMode: p.scale,
-			fps: fpsForMode(p.fpsMode, p.quality),
+			fps: fpsForMode(p.fpsMode),
 			fpsMode: p.fpsMode,
 			imageQuality: p.quality,
 			qualityPreset: presetForQuality(p.quality),
-			adaptiveQuality: p.fpsMode === 'adaptive' && p.adaptiveQuality !== false,
+			adaptiveQuality: p.fpsMode === 'adaptive',
 			preferCodec: p.codec || 'Auto',
 			disableAudio: false,
-			serverRecord: s.meshServerRecord,
 			viewOnly: this.viewOnlyGuest
 		};
 	}
@@ -1044,7 +1024,7 @@ export class Viewer {
 		if (!s.canvas) return;
 		if (this.isActive(s)) this.clipboard.changeTarget();
 		s.client = createClient(s.canvas, this.clientOptions(s), this.transport);
-		s.client.setBackgroundFps?.(s.prefs.backgroundFps || 1);
+		s.client.setBackgroundFps?.(1);
 		// A watch-only guest link: no keyboard or mouse input, also not after a reconnect
 		if (this.viewOnlyGuest) s.client.setViewOnly?.(true);
 		// Disable clipboard is also a local flag in the client: a new client starts with it
@@ -1097,7 +1077,6 @@ export class Viewer {
 		});
 		// The server recorded the MeshAgent session, and does not any more
 		on('recording_failed', () => {
-			s.meshServerRecord = false;
 			this.recordingStopped();
 		});
 		on('cdap_fallback_available', () => {
@@ -1246,9 +1225,6 @@ export class Viewer {
 		on('stats', () => {
 			s.statsTick++;
 		});
-		on('diagnostics', () => {
-			/* window.NeoDesk.debugRelay logs them in the client */
-		});
 		on('latency', (rtt: unknown) => {
 			s.latency = Number(rtt) || 0;
 		});
@@ -1310,11 +1286,7 @@ export class Viewer {
 		const insecure = (msg: unknown) => {
 			console.warn('[Remote] Connection not secure:', msg);
 			this.fail(s, `Handshake failed: ${String(msg ?? '')}`);
-			try {
-				c.disconnect();
-			} catch {
-				/* gone */
-			}
+			hangUp(c);
 		};
 		on('signature_warning', insecure);
 		on('encryption_warning', insecure);
@@ -1587,11 +1559,7 @@ export class Viewer {
 		s.endInfo = { reason: s.lastError, meta: null, at: Date.now(), step: s.stepId };
 		this.clearConsent(s);
 		this.showFailure(s, reason);
-		try {
-			c.disconnect();
-		} catch {
-			/* gone */
-		}
+		hangUp(c);
 	}
 
 	/**
@@ -1950,13 +1918,7 @@ export class Viewer {
 
 	/** Work report (controls row): the form opens when the session ends */
 	markReportIntent(): void {
-		const s = this.active;
-		if (!s) return;
-		try {
-			sessionStorage.setItem(`nd-billing-report-intent:${s.deviceId}`, '1');
-		} catch {
-			/* storage blocked */
-		}
+		if (!this.active) return;
 		toast.info(tf('commercialization.report.intent_hint', 'Report form will open when the session ends'));
 	}
 
@@ -2126,7 +2088,7 @@ export class Viewer {
 		const c = s.client;
 		if (!c) return;
 		const p = s.prefs;
-		c.setBackgroundFps?.(p.backgroundFps || 1);
+		c.setBackgroundFps?.(1);
 		if (c._state !== 'streaming' && c.state !== 'streaming') return;
 		c.setQualityPreset?.(presetForQuality(p.quality));
 		c.setFpsMode?.(p.fpsMode || 'adaptive');
@@ -2672,16 +2634,6 @@ export class Viewer {
 				/* not ready */
 			}
 		});
-	}
-
-	resizeAll(): void {
-		for (const s of this.sessions) {
-			try {
-				s.client?.renderer?.resize();
-			} catch {
-				/* not ready */
-			}
-		}
 	}
 
 	/** Keyboard, mouse, inbound clipboard and audio only for the active streaming tab, and not while parked */

@@ -20,7 +20,7 @@
   interrupt otherwise, Ctrl+Shift+C always copies, Ctrl+V and Ctrl+Shift+V
   paste; the hint says so.
 
-  Exported: reconnect(), disconnect(), clear(), focus().
+  Exported: reconnect(), disconnect().
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -49,8 +49,6 @@
 		convertEol?: boolean;
 		/** Focus the terminal as soon as the session is open */
 		focusOnOpen?: boolean;
-		/** Replaces the keyboard hint under the terminal */
-		hint?: string;
 		onstatechange?: (state: TerminalState) => void;
 	}
 
@@ -61,7 +59,6 @@
 		adapter,
 		convertEol = false,
 		focusOnOpen = false,
-		hint,
 		onstatechange
 	}: Props = $props();
 
@@ -166,14 +163,6 @@
 		conn?.close();
 		conn = null;
 		setState('closed');
-	}
-
-	export function clear() {
-		term?.clear();
-	}
-
-	export function focus() {
-		term?.focus();
 	}
 
 	/**
@@ -315,11 +304,10 @@
 	</div>
 	<div bind:this={host} class="terminal-box" role="region" aria-label={label} aria-describedby={hintId}></div>
 	<p id={hintId} class="terminal-hint">
-		{hint ??
-			tf(
-				'server_mgmt.term_keyboard',
-				'Inside the terminal, Tab goes to the shell; press Esc and then Tab to move on.'
-			)}
+		{tf(
+			'server_mgmt.term_keyboard',
+			'Inside the terminal, Tab goes to the shell; press Esc and then Tab to move on.'
+		)}
 		{tf(
 			'server_mgmt.term_clipboard',
 			'Ctrl+C copies selected text and otherwise stops the running command; Ctrl+Shift+C always copies, Ctrl+V pastes.'

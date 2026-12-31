@@ -233,64 +233,6 @@ export function classifyEnd(
 			)
 		);
 	}
-	// The device sends video this browser plays only in a secure context
-	// (client.ts HTTPS_REQUIRED): without HTTPS it would stay black
-	if (/^https required/.test(m)) {
-		return {
-			...pick(
-				'https',
-				tf('remote_viewer.fail_https', "{name} can't be shown over plain HTTP.", p),
-				tf(
-					'remote_viewer.try_https',
-					'This device has no H.264 encoder, and over HTTP the browser plays only H.264. Open the console over HTTPS to see its screen.'
-				)
-			),
-			helpUrl: HTTPS_DOCS_URL
-		};
-	}
-	// The client stopped before signing in: the device's identity or the encryption did not check out
-	if (/^handshake failed/.test(m)) {
-		return pick(
-			'insecure',
-			tf(
-				'remote_viewer.fail_insecure',
-				'The connection to {name} was stopped because it could not be secured.',
-				p
-			),
-			tf(
-				'remote_viewer.try_insecure',
-				'No password was sent. Someone between this browser and the device may be listening in, or the server key is not set up. Ask an administrator to check the server.'
-			)
-		);
-	}
-
-	// The device closed the connection while it had a sign-in to answer: it refused the sign-in,
-	// it isn't asleep (L530: a device that latches the first login's caller closes on a second one)
-	if (meta?.loginUnanswered && !ctx.everStreamed && !/password|refus|reject|declin|denied/.test(m)) {
-		return pick(
-			'signin_closed',
-			tf('remote_viewer.fail_signin_closed', '{name} closed the connection when this browser signed in.', p),
-			tf(
-				'remote_viewer.try_signin_closed',
-				'The device refused the sign-in. Reconnect and sign in again. If it keeps happening, ask an administrator to look at the log of NeoDesk on the device.'
-			)
-		);
-	}
-
-	// The device ended the session because its recording stopped (#663)
-	if (/^remote:/.test(m) && (recordingStopped(m.slice(7)) || recordingStopped(meta?.peerReason))) {
-		return {
-			...pick(
-				'recording_failed',
-				tf('failure.recording_failed.what', 'The session to {name} ended because its recording stopped.', p),
-				tf(
-					'failure.recording_failed.todo',
-					'Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect.'
-				)
-			),
-			ended: true
-		};
-	}
 	if (
 		/^remote:|closed manually|by the peer|peer closed|session (was )?ended|agent_end/.test(m) &&
 		!/refus|reject|declin|denied/.test(m)

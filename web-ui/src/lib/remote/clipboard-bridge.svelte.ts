@@ -76,7 +76,6 @@ export interface ClipboardEnv {
 	execCopy(text: string): boolean;
 	/** Safari and other WebKit browsers: writes only inside the gesture */
 	webkit: boolean;
-	now(): number;
 }
 
 export interface ClipboardHooks {
@@ -95,8 +94,7 @@ export function browserClipboardEnv(): ClipboardEnv {
 		permissions: nav?.permissions,
 		ClipboardItem: typeof ClipboardItem !== 'undefined' ? ClipboardItem : undefined,
 		execCopy,
-		webkit: /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua),
-		now: () => Date.now()
+		webkit: /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)
 	};
 }
 
@@ -190,13 +188,11 @@ export class ClipboardBridge {
 	private generation = 0;
 	changeTarget(): void {
 		this.generation++;
-		this.copyArmedAt = -Infinity;
 		this.lastKey = '';
 		this.pending = null;
 		this.copyWaiter?.(null);
 		this.copyWaiter = null;
 	}
-	private copyArmedAt = -Infinity;
 	/** Safari's copy key: the item's text waits for the remote */
 	private copyWaiter: ((entry: ClipEntry | null) => void) | null = null;
 	private writing = false;
@@ -366,7 +362,6 @@ export class ClipboardBridge {
 	 */
 	copyKey(): void {
 		if (this.hooks.allowed()) return;
-		this.copyArmedAt = this.env.now();
 		const { clipboard, ClipboardItem: Item, webkit } = this.env;
 		if (!webkit || !clipboard?.write || !Item) return;
 		const text = new Promise<Blob>((resolve, reject) => {
@@ -383,11 +378,6 @@ export class ClipboardBridge {
 			this.copyWaiter = waiter;
 		});
 		clipboard.write([new Item({ 'text/plain': text })]).catch(() => {});
-	}
-
-	/** A copy key was pressed in the viewer within the wait */
-	copyArmed(): boolean {
-		return this.env.now() - this.copyArmedAt < COPY_WAIT_MS;
 	}
 
 	/** Writes the pending content; it stays pending when the browser refuses */

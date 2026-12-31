@@ -77,7 +77,6 @@ export function punchHoleReason(failure: number): Reason {
 	return 'device_unknown';
 }
 
-/** A button of a failure; the viewer wires each to its step */
 /**
  * Why a quick support computer offers the person no Allow for this viewer,
  * from the console's answer about its caller check (A273), or null to keep

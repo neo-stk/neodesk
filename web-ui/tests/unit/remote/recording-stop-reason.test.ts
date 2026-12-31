@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
-import { classifyEnd, rdEndReason } from '#lib/remote/states.ts';
+import { rdEndReason } from '#lib/remote/states.ts';
 
 // The NeoDesk app ends a session that must be recorded when the server
 // stops taking its recording, with the server's refusal as the close
@@ -18,21 +18,6 @@ describe('a session the device ended because its recording stopped', () => {
 				{ source: 'peer', peerReason: 'Closed manually by the peer' },
 				{ everStreamed: true, awaitingConsent: false }
 			)
-		).toBe('peer');
-	});
-
-	test('the message path names the recording', () => {
-		const out = classifyEnd(
-			'Remote: ' + refusal,
-			{ source: 'peer', peerReason: refusal },
-			{ name: 'ndlab-win11', everStreamed: true }
-		);
-		expect(out.kind).toBe('recording_failed');
-		expect(out.text).toBe('The session to ndlab-win11 ended because its recording stopped.');
-		expect(out.ended).toBe(true);
-		expect(
-			classifyEnd('Remote: Closed manually by the peer', null, { name: 'ndlab-win11', everStreamed: true })
-				.kind
 		).toBe('peer');
 	});
 });
