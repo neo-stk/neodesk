@@ -204,6 +204,28 @@ func TestTurnOffTwoFactorNeedsSecurity(t *testing.T) {
 	}
 }
 
+// The routes for the sign-in security of another account need
+// user.security: an account of a higher role without it is refused.
+func TestAccountSecurityRoutesNeedSecurity(t *testing.T) {
+	for _, holds := range []bool{true, false} {
+		w := routetest.New(t, routetest.Options{Roles: routetest.Overrides{"global_admin": {"user.security": holds}}})
+		admin := w.As("global_admin")
+		for _, c := range []struct{ method, path, body string }{
+			{"POST", "/api/users/6/unlock", `{}`},
+			{"PUT", "/api/users/6/two-factor-required", `{"required":true}`},
+			{"POST", "/api/users/6/two-factor/reset", `{}`},
+			{"POST", "/api/users/6/recovery-codes/invalidate", `{}`},
+			{"DELETE", "/api/users/6/signon-link", ""},
+			{"POST", "/api/users/require-password-change", `{"ids":[6]}`},
+			{"POST", "/api/users/6/temporary-password", `{}`},
+		} {
+			if got := admin.Do(c.method, c.path, c.body); (got.Status != http.StatusForbidden) != holds {
+				t.Errorf("%s %s with user.security %v: %d %s", c.method, c.path, holds, got.Status, got.Body)
+			}
+		}
+	}
+}
+
 // A waiting reset link: the list and the dialog say until when, and the
 // admin can cancel it; the link then stops working.
 func TestCancelResetLink(t *testing.T) {
