@@ -27,6 +27,17 @@ const (
 // errNoHash is what a compare with a missing stored hash fails with.
 var errNoHash = errors.New("data and hash arguments required")
 
+// hashKind is the type of a stored hash as the log lines name it.
+func hashKind(hash string) string {
+	switch {
+	case isPBKDF2Hash(hash):
+		return "PBKDF2"
+	case strings.HasPrefix(hash, "$2"):
+		return "bcrypt"
+	}
+	return "unknown"
+}
+
 // isPBKDF2Hash reports whether a stored hash is one of the signal server's
 // two PBKDF2 forms: "pbkdf2-sha256$<iterations>$<hex salt>$<hex hash>", or
 // 32 hex digits, a colon and 64 hex digits. Hashes that start with "$2a$"
@@ -122,10 +133,6 @@ const (
 	ErrTOTPAlreadyOn    Refusal = "Two-factor sign-in is already on"
 	ErrInvalidTOTPCode  Refusal = "Invalid verification code"
 )
-
-// MinPasswordLength is the shortest new password, in UTF-16 units: the
-// password rule of every path (auth.CheckNewPassword).
-const MinPasswordLength = auth.MinPasswordLength
 
 // MaxPasswordLength is the longest password, in UTF-16 units, that the
 // sign-in takes.

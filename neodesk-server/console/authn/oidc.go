@@ -63,22 +63,6 @@ func ParseOIDCRedirectURL(raw string) OIDCRedirectURL {
 // IsValidOIDCRedirectURL reports whether raw passes ParseOIDCRedirectURL.
 func IsValidOIDCRedirectURL(raw string) bool { return ParseOIDCRedirectURL(raw).OK }
 
-// SuggestOIDCRedirectURL returns the Redirect URL for a console reached
-// at panelOrigin ("https://host:5443"): its origin and
-// /api/auth/oidc/callback. It is empty when panelOrigin is no http or
-// https URL.
-func SuggestOIDCRedirectURL(panelOrigin string) string {
-	base := strings.TrimRight(jsTrim(toWellFormed(panelOrigin)), "/")
-	if base == "" {
-		return ""
-	}
-	u, ok := parseAbsoluteURL(base)
-	if !ok || u.scheme != "http" && u.scheme != "https" {
-		return ""
-	}
-	return u.origin() + oidcCallbackPath
-}
-
 // ErrUsernameCollision is the error of a single sign-on whose user name
 // belongs to a local or directory account.
 var ErrUsernameCollision = errors.New("the user name belongs to an account of another provider")
@@ -111,7 +95,7 @@ func (s *Service) OIDCUser(ctx context.Context, username, role string) (*Account
 			logName(username), normalizeAuthProvider(user.AuthProvider.String)))
 		return nil, ErrUsernameCollision
 	}
-	if user != nil && s.ended(ctx, user) {
+	if user != nil && s.AccountEnded(ctx, user) {
 		s.log.Info(fmt.Sprintf("[OIDC] Login refused: '%s' is disabled", logName(username)))
 		return nil, ErrAccountDisabled
 	}
@@ -178,7 +162,7 @@ func (s *Service) SAMLUser(ctx context.Context, username, role string, roleFromM
 			logName(username), normalizeAuthProvider(user.AuthProvider.String)))
 		return nil, ErrUsernameCollision
 	}
-	if user != nil && s.ended(ctx, user) {
+	if user != nil && s.AccountEnded(ctx, user) {
 		return nil, ErrAccountDisabled
 	}
 	if user == nil {

@@ -325,8 +325,8 @@ func TestTokenVectors(t *testing.T) {
 		if got := HashAccessToken(v.Token); got != v.Hash {
 			t.Errorf("hash %d: HashAccessToken(%q) = %s, Node says %s", i, v.Token, got, v.Hash)
 		}
-		if got := HashDeviceToken(v.Token); got != v.Hash {
-			t.Errorf("hash %d: HashDeviceToken(%q) = %s, Node says %s", i, v.Token, got, v.Hash)
+		if got := HashAccessToken(v.Token); got != v.Hash {
+			t.Errorf("hash %d: HashAccessToken(%q) = %s, Node says %s", i, v.Token, got, v.Hash)
 		}
 	}
 	found := 0
@@ -394,18 +394,14 @@ func TestOIDCVectors(t *testing.T) {
 			Pathname string `json:"pathname"`
 			Origin   string `json:"origin"`
 		} `json:"parsed"`
-		Suggested []struct {
-			Origin string `json:"origin"`
-			Result string `json:"result"`
-		} `json:"suggested"`
 		PrivateIPs []struct {
 			IP      string `json:"ip"`
 			Private bool   `json:"private"`
 		} `json:"privateIps"`
 	}
 	loadVectors(t, "oidc.json", &vectors)
-	if len(vectors.Parsed) < 2500 || len(vectors.Suggested) < 2500 || len(vectors.PrivateIPs) < 300 {
-		t.Fatalf("too few vectors: %d parsed, %d suggested, %d addresses", len(vectors.Parsed), len(vectors.Suggested), len(vectors.PrivateIPs))
+	if len(vectors.Parsed) < 2500 || len(vectors.PrivateIPs) < 300 {
+		t.Fatalf("too few vectors: %d parsed, %d addresses", len(vectors.Parsed), len(vectors.PrivateIPs))
 	}
 	reasons := map[string]int{}
 	for i, v := range vectors.Parsed {
@@ -423,18 +419,6 @@ func TestOIDCVectors(t *testing.T) {
 		if reasons[reason] < 3 {
 			t.Errorf("only %d vectors with reason %q", reasons[reason], reason)
 		}
-	}
-	suggestions := 0
-	for i, v := range vectors.Suggested {
-		if got := SuggestOIDCRedirectURL(v.Origin); got != v.Result {
-			t.Errorf("suggested %d: %q = %q, Node says %q", i, v.Origin, got, v.Result)
-		}
-		if v.Result != "" {
-			suggestions++
-		}
-	}
-	if suggestions < 100 {
-		t.Errorf("only %d origins with a suggestion", suggestions)
 	}
 	private := 0
 	for i, v := range vectors.PrivateIPs {

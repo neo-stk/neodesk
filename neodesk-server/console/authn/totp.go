@@ -17,6 +17,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 )
 
@@ -268,7 +269,7 @@ func (s *Service) VerifyTOTPCode(ctx context.Context, userID int64, token string
 	if required, err := s.PasskeyRequiredFor(ctx, user.Role.String); err != nil {
 		return false, err
 	} else if required {
-		if n, err := s.PasskeyCount(ctx, userID); err != nil || n > 0 {
+		if n, err := passkeys.Count(ctx, s.db, userID); err != nil || n > 0 {
 			return false, err
 		}
 	}
@@ -406,7 +407,7 @@ func (s *Service) hasTwoFactor(ctx context.Context, user *Account) (bool, error)
 	if user.TOTPEnabled.True() {
 		return true, nil
 	}
-	n, err := s.PasskeyCount(ctx, user.ID.V)
+	n, err := passkeys.Count(ctx, s.db, user.ID.V)
 	return n > 0, err
 }
 

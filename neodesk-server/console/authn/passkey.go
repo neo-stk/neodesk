@@ -95,14 +95,9 @@ func (s *Service) usePasskeyProof(ctx context.Context, userID int64, token strin
 // code of the app.
 func IsPasskeyProof(code string) bool { return strings.HasPrefix(code, PasskeyProofPrefix) }
 
-// PasskeyCount is the number of passkeys of the account.
-func (s *Service) PasskeyCount(ctx context.Context, userID int64) (int, error) {
-	return passkeys.Count(ctx, s.db, userID)
-}
-
-// configValue reads a key of the server's configuration; "" when it is
+// ServerConfig reads a key of the server's configuration; "" when it is
 // not set or the table does not exist.
-func (s *Service) configValue(ctx context.Context, key string) (string, error) {
+func (s *Service) ServerConfig(ctx context.Context, key string) (string, error) {
 	var value string
 	err := s.db.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, key).Scan(&value)
 	switch {
@@ -114,27 +109,17 @@ func (s *Service) configValue(ctx context.Context, key string) (string, error) {
 	return "", fmt.Errorf("read %s: %w", key, err)
 }
 
-// ServerConfig reads a key of the server's configuration; "" when it is
-// not set.
-func (s *Service) ServerConfig(ctx context.Context, key string) (string, error) {
-	return s.configValue(ctx, key)
-}
-
-// AccountEnded reports whether the account may not sign in: disabled, or
-// past its end date.
-func (s *Service) AccountEnded(ctx context.Context, user *Account) bool { return s.ended(ctx, user) }
-
 // PasswordSignInOff reports whether a super admin turned password
 // sign-in off for everyone.
 func (s *Service) PasswordSignInOff(ctx context.Context) (bool, error) {
-	v, err := s.configValue(ctx, PasswordSignInOffKey)
+	v, err := s.ServerConfig(ctx, PasswordSignInOffKey)
 	return v == "true", err
 }
 
 // PasskeySignInAllowed reports whether a passkey may sign in without a
 // password. It is on unless an admin turned it off.
 func (s *Service) PasskeySignInAllowed(ctx context.Context) (bool, error) {
-	v, err := s.configValue(ctx, PasskeySignInKey)
+	v, err := s.ServerConfig(ctx, PasskeySignInKey)
 	return v != "false", err
 }
 
@@ -163,7 +148,7 @@ func PasskeyRoleChoice(role string) bool { return auth.PasskeyRoleChoice(role) }
 
 // PasskeyRequiredRoles returns the roles that must sign in with a passkey.
 func (s *Service) PasskeyRequiredRoles(ctx context.Context) ([]string, error) {
-	v, err := s.configValue(ctx, PasskeyRequiredRolesKey)
+	v, err := s.ServerConfig(ctx, PasskeyRequiredRolesKey)
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +221,7 @@ func (s *Service) secondFactorsOf(ctx context.Context, user *Account) (SecondFac
 	var f SecondFactors
 	var err error
 	f.TOTP = user.TOTPEnabled.True() && user.TOTPSecret.String != ""
-	if f.Passkeys, err = s.PasskeyCount(ctx, user.ID.V); err != nil {
+	if f.Passkeys, err = passkeys.Count(ctx, s.db, user.ID.V); err != nil {
 		return f, err
 	}
 	if f.PasskeyRequired, err = s.PasskeyRequiredFor(ctx, user.Role.String); err != nil {
