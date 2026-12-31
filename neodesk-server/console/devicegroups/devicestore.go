@@ -36,7 +36,7 @@ func (d DeviceStore) GetAllFolderAssignments(ctx context.Context) (map[string]an
 // GetAllPeerSysinfo returns the system information rows with the fields
 // the device layer reads: peer_id, hostname, platform, os_full, version.
 func (d DeviceStore) GetAllPeerSysinfo(ctx context.Context) ([]*goapi.Object, error) {
-	rows, err := readRows(ctx, d.db(), `SELECT * FROM peer_sysinfo`)
+	rows, err := Rows(ctx, d.db(), `SELECT * FROM peer_sysinfo`)
 	if err != nil {
 		return nil, fmt.Errorf("load system information: %w", err)
 	}

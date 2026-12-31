@@ -159,7 +159,7 @@ const keptHelp = "Kept by a Wazuh connection: written after each agent sync, not
 
 // KeepFields makes the connection's device fields, takes up the ones it
 // keeps already, or adopts released ones of the same key whose type and
-// values fit (devicefields.KeepField), and writes their values. Anything
+// values fit (devicefields.Service.KeepFieldsIn), and writes their values. Anything
 // else of one of their keys is ErrFieldsTaken with the key and the
 // reason: kept_taken (another integration keeps it) or kept_misfit
 // (people's field, or another type or other values).

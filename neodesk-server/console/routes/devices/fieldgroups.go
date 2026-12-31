@@ -2,6 +2,7 @@ package devices
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
@@ -103,7 +104,7 @@ func (h *handlers) checkFieldFilter(r *http.Request, p *devicegroups.GroupPayloa
 			}
 		}
 		if hidden > 0 {
-			if p.SourceType != devicefields.GroupSource || p.FieldFilterErr != nil || !devicefields.SameFilter(p.FieldFilter, visible) {
+			if p.SourceType != devicefields.GroupSource || p.FieldFilterErr != nil || !slices.Equal(p.FieldFilter, visible) {
 				return devicefields.FilterLocked()
 			}
 			p.FieldFilter, p.TagFilter = storedConds, storedText
@@ -116,7 +117,7 @@ func (h *handlers) checkFieldFilter(r *http.Request, p *devicegroups.GroupPayloa
 	if p.FieldFilterErr != nil {
 		return p.FieldFilterErr
 	}
-	if storedText != "" && devicefields.SameFilter(p.FieldFilter, storedConds) {
+	if storedText != "" && slices.Equal(p.FieldFilter, storedConds) {
 		// Unchanged: kept as it is, even if a field changed since
 		p.TagFilter = storedText
 		return nil

@@ -1,7 +1,6 @@
 package devicegroups
 
 import (
-	"encoding/json"
 	"sort"
 	"strconv"
 	"strings"
@@ -104,10 +103,6 @@ func NormalizeTags(value any) []string {
 	}
 	return out.tags
 }
-
-// FilterFolderTags is NormalizeTags: folder names are not taken out of
-// the tags.
-func FilterFolderTags(tags any) []string { return NormalizeTags(tags) }
 
 // ParseAddressBookData reads address book data: an object, or JSON text
 // of one. Anything else is an empty book. The result always has "peers"
@@ -351,8 +346,6 @@ func FilterAddressBookPeersByScope(data any, visible func(id string) bool, known
 	ab.Set("peers", peers)
 	return stringify(ab)
 }
-
-var _ = json.Valid
 
 // asciiDigits replaces the decimal digits of other scripts by 0 to 9:
 // JavaScript's order does not tell an Arabic or Devanagari digit from the

@@ -468,11 +468,11 @@ func TakeScope(ctx context.Context, db *store.DB, devices ...*goapi.Object) erro
 	if len(devices) == 1 {
 		where, args = func(column string) string { return " WHERE " + column + " = ?" }, []any{jsText(devices[0].Get("id"))}
 	}
-	tagged, err := readRows(ctx, db, `SELECT id, tags FROM peers`+where("id"), args...)
+	tagged, err := Rows(ctx, db, `SELECT id, tags FROM peers`+where("id"), args...)
 	if err != nil && !strings.Contains(err.Error(), "no such table") && !strings.Contains(err.Error(), "does not exist") {
 		return fmt.Errorf("load the tags of the devices: %w", err)
 	}
-	assigned, err := readRows(ctx, db, `SELECT device_id, folder_id FROM device_folder_assignments`+where("device_id"), args...)
+	assigned, err := Rows(ctx, db, `SELECT device_id, folder_id FROM device_folder_assignments`+where("device_id"), args...)
 	if err != nil {
 		return fmt.Errorf("load the folders of the devices: %w", err)
 	}

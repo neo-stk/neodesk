@@ -174,11 +174,7 @@ func RenameTagAcrossScope(ctx context.Context, devices []*goapi.Object, groups [
 		if !DeviceHasTag(device, res.From) {
 			continue
 		}
-		tags, changed := RewriteTagsRename(device.Get("tags"), res.From, res.To)
-		if !changed {
-			res.Skipped++
-			continue
-		}
+		tags, _ := RewriteTagsRename(device.Get("tags"), res.From, res.To)
 		ok, err := setPeerTags(ctx, device.Get("id"), tags)
 		if err != nil {
 			return res, err
@@ -234,11 +230,7 @@ func DeleteTagAcrossScope(ctx context.Context, devices []*goapi.Object, groups [
 		if !DeviceHasTag(device, res.Tag) {
 			continue
 		}
-		tags, changed := RewriteTagsDelete(device.Get("tags"), res.Tag)
-		if !changed {
-			res.Skipped++
-			continue
-		}
+		tags, _ := RewriteTagsDelete(device.Get("tags"), res.Tag)
 		ok, err := setPeerTags(ctx, device.Get("id"), tags)
 		if err != nil {
 			return res, err

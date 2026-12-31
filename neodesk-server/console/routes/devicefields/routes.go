@@ -429,7 +429,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	// A field an integration keeps is refused before its values are
 	// counted: confirming wouldn't help
-	if h.fields.Kept(r.Context(), f) {
+	if h.fields.Kept(r.Context(), h.d.Store, f) {
 		_, _, err := h.fields.Delete(r.Context(), f.ID)
 		h.refuse(w, r, err)
 		return

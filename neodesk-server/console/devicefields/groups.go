@@ -92,15 +92,11 @@ func GroupFilterInput(v any) (conds []Condition, ok bool, err error) {
 }
 
 // CheckGroupFilter checks the filter of a field group the viewer sets: at
-// least one condition, at most MaxConditions, each on a field the viewer
-// sees and with an operator and a value that fit it. It returns the
+// least one condition, each on a field the viewer sees and with an operator and a value that fit it. It returns the
 // filter as the group stores it.
 func (s *Service) CheckGroupFilter(ctx context.Context, v *Viewer, conds []Condition) (string, error) {
 	if len(conds) == 0 {
 		return "", bad("group_filter_required", "A field group needs at least one condition")
-	}
-	if len(conds) > MaxConditions {
-		return "", bad("bad_filter", "A filter has at most %d field conditions", MaxConditions)
 	}
 	for _, c := range conds {
 		if strings.ContainsAny(c.Value, "\r\n") {
@@ -178,14 +174,10 @@ func (s *Service) FilterFor(ctx context.Context, v *Viewer, filter string) (visi
 	if err != nil {
 		return nil, 0, err
 	}
-	return splitFilter(Visible(all, v), conds)
-}
-
-func splitFilter(visible []*Field, conds []Condition) ([]Condition, int, error) {
+	seen := Visible(all, v)
 	out := []Condition{}
-	hidden := 0
 	for _, c := range conds {
-		if ByKey(visible, c.Key) == nil {
+		if ByKey(seen, c.Key) == nil {
 			hidden++
 			continue
 		}
@@ -198,18 +190,4 @@ func splitFilter(visible []*Field, conds []Condition) ([]Condition, int, error) 
 // that names a field the account doesn't see.
 func FilterLocked() *Refusal {
 	return refuse(http.StatusForbidden, "group_filter_locked", "This group selects by device fields you can't see, so only an account that sees them can change its filter")
-}
-
-// SameFilter reports whether two filters hold the same conditions in the
-// same order.
-func SameFilter(a, b []Condition) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

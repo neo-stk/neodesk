@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -464,20 +465,11 @@ func ParseShared(raw []byte) ([]Shared, error) {
 func VisibleTo(boards []Shared, role string, all bool) []Shared {
 	out := make([]Shared, 0, len(boards))
 	for _, b := range boards {
-		if all || len(b.Roles) == 0 || contains(b.Roles, role) {
+		if all || len(b.Roles) == 0 || slices.Contains(b.Roles, role) {
 			out = append(out, b)
 		}
 	}
 	return out
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // Load reads the layout of an account: nil when it never saved one, or

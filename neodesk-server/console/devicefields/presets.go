@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -95,7 +97,7 @@ func (s *Service) CheckPresets(ctx context.Context, v *Viewer, orgID string, val
 	}
 	visible := Visible(all, v)
 	out := map[*Field]Parsed{}
-	for _, key := range sortedKeys(values) {
+	for _, key := range slices.Sorted(maps.Keys(values)) {
 		f := ByKey(visible, strings.TrimSpace(key))
 		if f == nil {
 			return nil, unknownField(key)

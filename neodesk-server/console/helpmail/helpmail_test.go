@@ -3,6 +3,7 @@ package helpmail
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -202,7 +203,7 @@ func TestEventVectors(t *testing.T) {
 				FolderName: func(_ context.Context, id string) (string, error) {
 					rec.note("folder", id)
 					if sc.Throws {
-						return "", devicegroups.ErrAssignmentsNotIterable
+						return "", errors.New("(assignments || []) is not iterable")
 					}
 					return sc.Folder, nil
 				},

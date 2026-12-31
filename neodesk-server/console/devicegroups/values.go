@@ -17,8 +17,8 @@ import (
 // bigint, store.Time for a time, jsbind.Cell for everything else), and
 // the keys the old code added behind them as plain JSON values.
 
-// readRows runs a query and returns its rows.
-func readRows(ctx context.Context, q store.Querier, query string, args ...any) ([]*goapi.Object, error) {
+// Rows runs a query and returns its rows.
+func Rows(ctx context.Context, q store.Querier, query string, args ...any) ([]*goapi.Object, error) {
 	rows, err := store.Select(ctx, q, query, args...)
 	if err != nil {
 		return nil, err
@@ -52,9 +52,9 @@ func readRows(ctx context.Context, q store.Querier, query string, args ...any) (
 	return out, nil
 }
 
-// readRow is readRows for at most one row; nil when there is none.
+// readRow is Rows for at most one row; nil when there is none.
 func readRow(ctx context.Context, q store.Querier, query string, args ...any) (*goapi.Object, error) {
-	rows, err := readRows(ctx, q, query, args...)
+	rows, err := Rows(ctx, q, query, args...)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
