@@ -8716,7 +8716,8 @@
     "windows": "Finestre",
     "windows_key_hint": "Apre il menu Start",
     "work_on": "Lavora su",
-    "zoom": "Dimensione"
+    "zoom": "Dimensione",
+    "not_allowed_there": "Questo computer non lo consente"
   },
   "reports": {
     "action": "Azione",

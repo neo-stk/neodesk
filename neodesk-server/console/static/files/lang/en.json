@@ -8716,7 +8716,8 @@
         "windows": "Windows",
         "windows_key_hint": "Opens the Start menu",
         "work_on": "Work on",
-        "zoom": "Zoom"
+        "zoom": "Zoom",
+        "not_allowed_there": "This computer doesn't allow it"
     },
     "reports": {
         "action": "Action",

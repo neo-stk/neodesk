@@ -8722,7 +8722,8 @@
     "windows": "Ablakok",
     "windows_key_hint": "Megnyitja a Start menüt",
     "work_on": "Munka ezen",
-    "zoom": "Méret"
+    "zoom": "Méret",
+    "not_allowed_there": "Ez a számítógép nem engedélyezi"
   },
   "reports": {
     "action": "Művelet",

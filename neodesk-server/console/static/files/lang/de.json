@@ -8716,7 +8716,8 @@
     "windows": "Fenster",
     "windows_key_hint": "Öffnet das Startmenü",
     "work_on": "Arbeiten auf",
-    "zoom": "Größe"
+    "zoom": "Größe",
+    "not_allowed_there": "Dieser Computer lässt das nicht zu"
   },
   "reports": {
     "action": "Aktion",

@@ -2,9 +2,10 @@
  * What the device turns off for a session. The server hands the device the
  * account's client features (L41); a RustDesk device then tells the viewer
  * per permission (PermissionInfo: Keyboard 0, Clipboard 2, File 4,
- * Restart 5), and the viewer follows: no input and view only without the
- * keyboard, no clipboard sync without the clipboard, no file sheet without
- * file transfer, no restart without restart.
+ * Restart 5, BlockInput 7, PrivacyMode 8), and the viewer follows: no input
+ * and view only without the keyboard, no clipboard sync without the
+ * clipboard, no file sheet without file transfer, no restart without restart,
+ * and Block user input and Privacy mode stay off without theirs.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FakeClient } from './fake-client.ts';
@@ -202,6 +203,23 @@ describe('restarting the device', () => {
 });
 
 describe('Block user input', () => {
+	test.each([
+		['blockInput', 7],
+		['privacy', 8]
+	] as const)('%s follows the permission of the device', (key, permission) => {
+		const { v, s, c } = streaming();
+		c.emit('permission', { permission, enabled: false });
+		v.setToggle(key, true);
+		expect(s.toggles[key]).toBe(false);
+		c.emit('permission', { permission, enabled: true });
+		v.setToggle(key, true);
+		expect(s.toggles[key]).toBe(true);
+		// Taken away meanwhile: it can still be switched off
+		c.emit('permission', { permission, enabled: false });
+		v.setToggle(key, false);
+		expect(s.toggles[key]).toBe(false);
+	});
+
 	test('the switch shows what the computer did, and a refusal says why', () => {
 		const { v, s, c } = streaming();
 		const error = vi.spyOn(toast, 'error');

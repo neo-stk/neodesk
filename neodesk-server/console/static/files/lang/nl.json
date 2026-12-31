@@ -8716,7 +8716,8 @@
     "windows": "Vensters",
     "windows_key_hint": "Opent het Startmenu",
     "work_on": "Werken op",
-    "zoom": "Grootte"
+    "zoom": "Grootte",
+    "not_allowed_there": "Deze computer staat het niet toe"
   },
   "reports": {
     "action": "Actie",

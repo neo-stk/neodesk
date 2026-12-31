@@ -170,6 +170,8 @@ export interface DevicePermissions {
 	restart: boolean;
 	/** The device's "Allow recording session": off wins over every rule */
 	recording: boolean;
+	blockInput: boolean;
+	privacy: boolean;
 }
 
 const ALL_ALLOWED: DevicePermissions = {
@@ -177,7 +179,9 @@ const ALL_ALLOWED: DevicePermissions = {
 	clipboard: true,
 	file: true,
 	restart: true,
-	recording: true
+	recording: true,
+	blockInput: true,
+	privacy: true
 };
 
 /** PermissionInfo.Permission values (message.proto) the viewer follows */
@@ -186,7 +190,9 @@ const DEVICE_PERMISSIONS: Record<number, keyof DevicePermissions> = {
 	2: 'clipboard',
 	4: 'file',
 	5: 'restart',
-	6: 'recording'
+	6: 'recording',
+	7: 'blockInput',
+	8: 'privacy'
 };
 
 /** The wait before the viewer signs in by itself, so the first picture of the screen is there */
@@ -1318,7 +1324,8 @@ export class Viewer {
 	 * The device turned a permission of this session on or off
 	 * (PermissionInfo): without the keyboard the session is view only and
 	 * sends no input, without the clipboard the client keeps it off, without
-	 * file transfer the file sheet closes, without restart the command goes.
+	 * file transfer the file sheet closes, without restart the command goes,
+	 * and blocking the input or privacy mode can't be switched on.
 	 */
 	private applyPermission(s: ViewerSession, c: RemoteClient, info: unknown): void {
 		if (!info || typeof info !== 'object') return;
@@ -1340,6 +1347,9 @@ export class Viewer {
 			this.syncTouch();
 		} else if (key === 'clipboard') {
 			c.setDisableClipboard?.(!on || s.toggles.disableClipboard);
+		} else if (key === 'privacy' && !on) {
+			// The device leaves privacy mode before it takes the permission away
+			s.toggles = { ...s.toggles, privacy: false };
 		} else if (key === 'file' && !on && this.sheet === 'files' && this.isActive(s)) {
 			this.closeSheet();
 		} else if (key === 'recording' && !on && s.recorder) {
@@ -2085,6 +2095,7 @@ export class Viewer {
 		const s = this.active;
 		if (!s) return;
 		if (key === 'blockInput' && this.viewOnlyGuest) return;
+		if (on && (key === 'blockInput' || key === 'privacy') && !s.allowed[key]) return;
 		s.toggles = { ...s.toggles, [key]: on };
 		const c = s.client;
 		if (!c) return;

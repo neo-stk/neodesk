@@ -8716,7 +8716,8 @@
     "windows": "창",
     "windows_key_hint": "시작 메뉴를 엽니다",
     "work_on": "작업할 디스플레이",
-    "zoom": "크기"
+    "zoom": "크기",
+    "not_allowed_there": "이 컴퓨터에서 허용하지 않습니다"
   },
   "reports": {
     "action": "작업",

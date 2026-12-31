@@ -8794,7 +8794,8 @@
     "windows": "Okna",
     "windows_key_hint": "Otwiera menu Start",
     "work_on": "Pracuj na",
-    "zoom": "Powiększenie"
+    "zoom": "Powiększenie",
+    "not_allowed_there": "Ten komputer na to nie pozwala"
   },
   "reports": {
     "action": "Akcja",

@@ -8722,7 +8722,8 @@
     "windows": "Pencereler",
     "windows_key_hint": "Başlat menüsünü açar",
     "work_on": "Üzerinde çalış",
-    "zoom": "Boyut"
+    "zoom": "Boyut",
+    "not_allowed_there": "Bu bilgisayar buna izin vermiyor"
   },
   "reports": {
     "action": "İşlem",

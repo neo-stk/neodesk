@@ -106,6 +106,10 @@
 			clipShown
 	);
 
+	/** The device doesn't allow it; what is on already can still be switched off */
+	const refused = (key: 'blockInput' | 'privacy') => !!s && !s.allowed[key] && !s.toggles[key];
+	const refusedHint = $derived(tf('remote_viewer.not_allowed_there', "This computer doesn't allow it"));
+
 	/* ── Settings: the ones people seldom change wait behind Show advanced settings ── */
 
 	const ADVANCED_KEY = 'nd_viewer_view_advanced';
@@ -458,10 +462,13 @@
 									kind="checkbox"
 									checked={s?.toggles.blockInput ?? false}
 									icon="block"
-									hint={tf(
-										'remote_viewer.block_input_hint',
-										"People at the device can't use their mouse or keyboard"
-									)}
+									disabled={refused('blockInput')}
+									hint={refused('blockInput')
+										? refusedHint
+										: tf(
+												'remote_viewer.block_input_hint',
+												"People at the device can't use their mouse or keyboard"
+											)}
 									onselect={() => viewer.setToggle('blockInput', !(s?.toggles.blockInput ?? false))}
 									>{tf('remote.block_input', 'Block user input')}</MenuChoice
 								>
@@ -470,7 +477,10 @@
 								kind="checkbox"
 								checked={s?.toggles.privacy ?? false}
 								icon="visibility_off"
-								hint={tf('remote_viewer.privacy_hint', 'The screen at the device goes dark while you work')}
+								disabled={refused('privacy')}
+								hint={refused('privacy')
+									? refusedHint
+									: tf('remote_viewer.privacy_hint', 'The screen at the device goes dark while you work')}
 								onselect={() => viewer.setToggle('privacy', !(s?.toggles.privacy ?? false))}
 								>{tf('remote.privacy_mode', 'Privacy mode')}</MenuChoice
 							>

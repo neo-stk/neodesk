@@ -8722,7 +8722,8 @@
     "windows": "หน้าต่าง",
     "windows_key_hint": "เปิดเมนู Start",
     "work_on": "ทำงานบน",
-    "zoom": "ขนาด"
+    "zoom": "ขนาด",
+    "not_allowed_there": "คอมพิวเตอร์เครื่องนี้ไม่อนุญาต"
   },
   "reports": {
     "action": "การดำเนินการ",

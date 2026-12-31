@@ -8722,7 +8722,8 @@
     "windows": "Jendela",
     "windows_key_hint": "Membuka menu Start",
     "work_on": "Bekerja di",
-    "zoom": "Ukuran"
+    "zoom": "Ukuran",
+    "not_allowed_there": "Komputer ini tidak mengizinkannya"
   },
   "reports": {
     "action": "Tindakan",

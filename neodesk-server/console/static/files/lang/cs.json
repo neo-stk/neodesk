@@ -8755,7 +8755,8 @@
     "windows": "Okna",
     "windows_key_hint": "Otevře nabídku Start",
     "work_on": "Pracovat na",
-    "zoom": "Velikost"
+    "zoom": "Velikost",
+    "not_allowed_there": "Tento počítač to nepovoluje"
   },
   "reports": {
     "action": "Akce",
