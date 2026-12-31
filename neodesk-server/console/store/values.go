@@ -619,17 +619,6 @@ func (j *JSONText) Scan(src any) error {
 	return nil
 }
 
-// IsNull reports whether the column was NULL.
-func (j JSONText) IsNull() bool { return j.state == jsonNull }
-
-// Text returns the JSON text of the column, empty for NULL.
-func (j JSONText) Text() string { return j.text }
-
-// Parsed returns the column as a parsed value, see JSONParsed.
-func (j JSONText) Parsed(fallback string) JSONParsed {
-	return JSONParsed{Fallback: fallback, state: j.state, text: j.text}
-}
-
 // MarshalJSON implements json.Marshaler.
 func (j JSONText) MarshalJSON() ([]byte, error) {
 	switch j.state {
@@ -885,8 +874,8 @@ func jsQuote(buf []byte, s string) []byte {
 // ---- NullString ----
 
 // NullString is a text column that can be NULL. The JSON is the text, or
-// null for NULL. The console often sent something else for the empty
-// cases; OrEmpty and OrNull are those two habits.
+// null for NULL. Where the console sent null for an empty text too, use
+// OrNull.
 type NullString struct {
 	String string
 	Valid  bool
@@ -906,10 +895,6 @@ func (n *NullString) Scan(src any) error {
 	}
 	return nil
 }
-
-// OrEmpty returns the text, and "" for NULL, where the console wrote the
-// value or else an empty string.
-func (n NullString) OrEmpty() string { return n.String }
 
 // OrNull returns the value with the empty text turned into NULL, where the
 // console wrote the value or else null.

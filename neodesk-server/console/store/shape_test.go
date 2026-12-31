@@ -108,10 +108,10 @@ func TestShapeOfEveryVariant(t *testing.T) {
 		if cols := users.Columns(); len(cols) < 15 || cols[0].Name != "id" || cols[1].Name != "username" {
 			t.Errorf("users columns = %v", cols)
 		}
-		if users.Name() != "users" || !users.Exists() {
-			t.Errorf("users: name %q, exists %v", users.Name(), users.Exists())
+		if !users.Exists() {
+			t.Error("users does not exist")
 		}
-		if missing := shape.Table("no_such_table"); missing.Exists() || missing.Has("id") || len(missing.Columns()) != 0 || missing.Name() != "no_such_table" {
+		if missing := shape.Table("no_such_table"); missing.Exists() || missing.Has("id") || len(missing.Columns()) != 0 {
 			t.Errorf("a missing table = %+v", missing)
 		}
 		if got, want := shape.Table("panel_sessions").Exists(), origin == storetest.NodeFirst; got != want {

@@ -106,7 +106,7 @@ func (tmpl *template) makeSQLite(t *testing.T, origin Origin) {
 
 func (tmpl *template) copySQLite(t *testing.T, sdb *store.DB) {
 	t.Helper()
-	path := goServerDSN(t, sdb)
+	path := DSN(t, sdb)
 	if err := sdb.Close(); err != nil {
 		t.Fatalf("close the empty database: %v", err)
 	}

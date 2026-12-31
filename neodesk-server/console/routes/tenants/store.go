@@ -203,7 +203,7 @@ func tenantDevices(ctx context.Context, db *store.DB, tenantID jsbind.Value) ([]
 		if err := rows.Scan(&d.DeviceID, &d.AssignedAt, &note, &ip); err != nil {
 			return nil, fmt.Errorf("%s: %w", doing, err)
 		}
-		d.Hostname, d.IP = note.OrEmpty(), ip.OrEmpty()
+		d.Hostname, d.IP = note.String, ip.String
 		devices = append(devices, d)
 	}
 	if err := rows.Err(); err != nil {

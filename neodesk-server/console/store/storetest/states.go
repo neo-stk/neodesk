@@ -139,7 +139,7 @@ func GoServer(t *testing.T, sdb *store.DB) db.Database {
 
 func openGoServer(t *testing.T, sdb *store.DB) db.Database {
 	t.Helper()
-	gdb, err := db.Open(goServerDSN(t, sdb))
+	gdb, err := db.Open(DSN(t, sdb))
 	if err != nil {
 		t.Fatalf("open the database as the signal server: %v", err)
 	}
@@ -158,14 +158,6 @@ func openGoServer(t *testing.T, sdb *store.DB) db.Database {
 // a command of neodesk-server: the file path on SQLite, the server's
 // address with the test's schema as search path on PostgreSQL.
 func DSN(t *testing.T, sdb *store.DB) string {
-	t.Helper()
-	return goServerDSN(t, sdb)
-}
-
-// goServerDSN returns what the signal server needs to open the same
-// database: the file path on SQLite, the server's address with the test's
-// schema as search path on PostgreSQL.
-func goServerDSN(t *testing.T, sdb *store.DB) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
