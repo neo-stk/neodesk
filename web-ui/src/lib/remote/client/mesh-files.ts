@@ -1,7 +1,9 @@
 /**
  * MeshCentral remote files protocol (relay p=5) for NeoDesk mesh transport.
  */
+import { asRecord } from './cdap-filetransfer.ts';
 import { RDFileTransfer } from './filetransfer.ts';
+import { foldersFirst } from './local-files.ts';
 import { page } from './page.ts';
 
 const CTRL = '102938';
@@ -14,8 +16,6 @@ export interface MeshFileEntry {
 	/** Milliseconds */
 	modifiedTime: number;
 	isDir: boolean;
-	/** 0 for a directory, 4 for a file */
-	entry_type: number;
 }
 
 export interface MeshDownload {
@@ -132,11 +132,6 @@ interface MeshTransferStep {
 export type MeshFileRequest =
 	MeshLs | MeshMkdir | MeshRm | MeshDownloadRequest | MeshUploadRequest | MeshUploadDone | MeshTransferStep;
 
-/** The parsed value's fields; a value that is not an object has none */
-function asRecord<T extends object>(value: unknown): Partial<T> {
-	return typeof value === 'object' && value !== null ? (value as Partial<T>) : {};
-}
-
 /** A field of a parsed value, as the JS read it (no throw on a value that is not an object) */
 function field(value: unknown, key: string): unknown {
 	return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
@@ -153,7 +148,6 @@ export class MeshFileTransfer {
 	_ws: WebSocket | null;
 	_enabled: boolean;
 	_currentPath: string;
-	_showHidden: boolean;
 	_nextId: number;
 	_nextReqId: number;
 	_transfers: Map<number, MeshTransfer>;
@@ -165,7 +159,6 @@ export class MeshFileTransfer {
 	_browseTimedOut: boolean;
 	_connecting: Promise<void> | null;
 	_relayReady: boolean;
-	_protocolSent: boolean;
 	/**
 	 * Set by the file sheet: saves a finished download into the chosen local
 	 * folder; false (or a promise of false) leaves it to the browser
@@ -178,7 +171,6 @@ export class MeshFileTransfer {
 		this._ws = null;
 		this._enabled = false;
 		this._currentPath = '';
-		this._showHidden = false;
 		this._nextId = 1;
 		this._nextReqId = 1;
 		this._transfers = new Map();
@@ -186,7 +178,6 @@ export class MeshFileTransfer {
 		this._browseTimedOut = false;
 		this._connecting = null;
 		this._relayReady = false;
-		this._protocolSent = false;
 		this._saveDownload = null;
 	}
 
@@ -206,7 +197,6 @@ export class MeshFileTransfer {
 			this._ws = null;
 		}
 		this._relayReady = false;
-		this._protocolSent = false;
 	}
 
 	get enabled(): boolean {
@@ -256,11 +246,7 @@ export class MeshFileTransfer {
 				ws.binaryType = 'arraybuffer';
 				this._ws = ws;
 				this._relayReady = false;
-				this._protocolSent = false;
 
-				ws.onopen = () => {
-					/* wait for c */
-				};
 				ws.onerror = () => {
 					reject(new Error('Mesh files relay error'));
 				};
@@ -277,7 +263,6 @@ export class MeshFileTransfer {
 							if (!this._relayReady) {
 								this._relayReady = true;
 								ws.send(PROTOCOL);
-								this._protocolSent = true;
 								resolve();
 							}
 						}
@@ -400,19 +385,14 @@ export class MeshFileTransfer {
 			const entries = dir.map((item): MeshFileEntry => {
 				const e = asRecord<MeshDirItem>(item);
 				const name = typeof e.n === 'string' ? e.n : '';
-				const isDir = e.t === 1 || e.t === 2;
 				return {
 					name: name,
 					size: typeof e.s === 'number' ? e.s : 0,
 					modifiedTime: Number(e.dt || 0) * 1000,
-					isDir: isDir,
-					entry_type: isDir ? 0 : 4
+					isDir: e.t === 1 || e.t === 2
 				};
 			});
-			entries.sort((a, b) => {
-				if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-				return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-			});
+			entries.sort(foldersFirst);
 			this._emit('file_dir', { path: this._currentPath, entries: entries });
 			return;
 		}

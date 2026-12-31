@@ -98,8 +98,6 @@ export class RDVideo {
 	_videoElListeners: AbortController | null;
 	/** RAF id for video-to-canvas sync */
 	_syncRafId: number;
-	/** Whether JMuxer video has started playing */
-	_videoPlaying: boolean;
 	/** Timestamps of recent feeds for FPS calculation */
 	_feedTimestamps: number[];
 	/** Monotonic feed counter for new-frame detection */
@@ -160,7 +158,6 @@ export class RDVideo {
 		this._videoEl = null;
 		this._videoElListeners = null;
 		this._syncRafId = 0;
-		this._videoPlaying = false;
 		this._feedTimestamps = [];
 		this._feedId = 0;
 		this._healthInterval = 0;
@@ -185,13 +182,6 @@ export class RDVideo {
 	 */
 	static isSupported(): boolean {
 		return typeof VideoDecoder !== 'undefined';
-	}
-
-	/**
-	 * Check if secure context is available (needed for WebCodecs)
-	 */
-	static isSecureContext(): boolean {
-		return window.isSecureContext === true;
 	}
 
 	/** WebKitGTK / Safari — AV1 HW decode is often broken; prefer software. */
@@ -242,13 +232,6 @@ export class RDVideo {
 	}
 
 	/**
-	 * Check if JMuxer fallback is available
-	 */
-	static isJMuxerAvailable(): boolean {
-		return typeof JMuxer === 'function';
-	}
-
-	/**
 	 * Codec string candidates per logical codec (broadest / HW-friendly first).
 	 */
 	static codecCandidates(codecName: string): string[] {
@@ -278,9 +261,11 @@ export class RDVideo {
 		if (!candidates.length) return null;
 
 		const baseAccel = accel || RDVideo.defaultAcceleration(codecName);
-		const probes: Pick<VideoDecoderConfig, 'hardwareAcceleration'>[] = baseAccel
-			? [{ hardwareAcceleration: baseAccel }, { hardwareAcceleration: 'prefer-software' }, {}]
-			: [{ hardwareAcceleration: 'prefer-hardware' }, { hardwareAcceleration: 'prefer-software' }, {}];
+		const probes: Pick<VideoDecoderConfig, 'hardwareAcceleration'>[] = [
+			{ hardwareAcceleration: baseAccel },
+			{ hardwareAcceleration: 'prefer-software' },
+			{}
+		];
 
 		for (const codec of candidates) {
 			for (const extra of probes) {
@@ -307,7 +292,7 @@ export class RDVideo {
 			// In fallback mode, only H.264 via JMuxer is supported
 			return {
 				vp9: false,
-				h264: RDVideo.isJMuxerAvailable(),
+				h264: true,
 				av1: false,
 				vp8: false,
 				h265: false
@@ -333,8 +318,7 @@ export class RDVideo {
 	static async probeDecodableWireCodecs(): Promise<string[]> {
 		const list: string[] = [];
 		if (!RDVideo.isSupported()) {
-			if (RDVideo.isJMuxerAvailable()) list.push('h264');
-			list.push('webp', 'jpeg');
+			list.push('h264', 'webp', 'jpeg');
 			return list;
 		}
 		const support = await RDVideo.getSupportedCodecs();
@@ -361,11 +345,6 @@ export class RDVideo {
 			if (codecName !== 'h264') {
 				console.warn('[RDVideo] WebCodecs unavailable and JMuxer only supports H.264, got:', codecName);
 				// Still initialize — frames will be dropped but won't crash
-			}
-
-			if (!RDVideo.isJMuxerAvailable()) {
-				console.error('[RDVideo] JMuxer not loaded. Cannot decode video in HTTP mode.');
-				throw new Error('JMuxer not available for H.264 fallback decoding');
 			}
 
 			debugLog('[RDVideo] Using JMuxer (H.264 via MSE) fallback for', codecName);
@@ -512,7 +491,7 @@ export class RDVideo {
 			// HTTP/mobile fallback uses MSE/JMuxer and must not be fed at a
 			// 60fps target; that causes queue growth and visible stalls on
 			// tablet browsers.
-			fps: RDVideo.isSupported() ? 60 : 30,
+			fps: 30,
 			// JMuxer removes played video every 10 seconds (keeping 30 seconds before the last keyframe)
 			clearBuffer: true,
 			debug: false,
@@ -1251,19 +1230,6 @@ export class RDVideo {
 	}
 
 	/**
-	 * Flush pending frames
-	 */
-	async flush(): Promise<void> {
-		if (this.decoder && this.decoder.state !== 'closed') {
-			try {
-				await this.decoder.flush();
-			} catch {
-				// Ignore flush errors on closed decoder
-			}
-		}
-	}
-
-	/**
 	 * Get decoder statistics
 	 */
 	getStats(): RDVideoStats {
@@ -1347,7 +1313,6 @@ export class RDVideo {
 			this._videoEl = null;
 		}
 
-		this._videoPlaying = false;
 		this.fallbackMode = false;
 		this.currentCodec = null;
 		this.initialized = false;

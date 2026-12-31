@@ -14,7 +14,7 @@
 		formatMilliseconds,
 		formatNumber
 	} from '#lib/i18n/format.ts';
-	import { tabStatus } from '#lib/remote/states.ts';
+	import { qualityLabel, tabStatus } from '#lib/remote/states.ts';
 	import type { Viewer } from '#lib/remote/viewer.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
@@ -62,17 +62,7 @@
 		}
 	});
 	const st = $derived(tabStatus(s?.view ?? null));
-	const quality = $derived(
-		s
-			? (
-					{
-						Best: tf('remote.quality_best', 'Best'),
-						Balanced: tf('remote.quality_balanced', 'Balanced'),
-						Low: tf('remote.quality_low', 'Low')
-					} as Record<string, string>
-				)[s.prefs.quality]
-			: ''
-	);
+	const quality = $derived(s ? qualityLabel(s.prefs.quality) : '');
 	const codec = $derived(stats?.video?.codec || stats?.video?.currentCodec || '');
 	/** Each display's pictures and video over the last second, while several stream at once */
 	const traffic = $derived.by(() => {

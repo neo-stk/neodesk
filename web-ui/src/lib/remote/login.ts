@@ -1,7 +1,7 @@
 /**
  * The remote client's sign-in (/remote/login): where to go afterwards. Only
  * paths under /remote (not /remote/login itself), as the server's
- * normalizeRdClientReturnUrl allows; in a build for another base, a return
+ * NormalizeViewerReturnURL allows; in a build for another base, a return
  * path under the base stays there.
  */
 
@@ -16,7 +16,6 @@ export function splitBase(returnParam: string, base: string): { path: string; un
 	return { path: returnParam, underBase: false };
 }
 
-/** The same rule as middleware/auth.js normalizeRdClientReturnUrl, for the address the page goes to */
 export function safeRemoteReturn(u: string | null | undefined): string | null {
 	if (typeof u !== 'string' || !u) return null;
 	if (/[\r\n\0\\]/.test(u) || /%(?:00|0a|0d|5c)/i.test(u)) return null;

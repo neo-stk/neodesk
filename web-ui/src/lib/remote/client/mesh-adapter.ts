@@ -9,8 +9,6 @@ import { page } from './page.ts';
 
 export interface MeshSessionOptions extends NeoViewerOptions {
 	deviceId?: string;
-	/** Ask the server to record the session */
-	serverRecord?: boolean;
 }
 
 /** An event listener; each event has its own data (see the _emit calls) */
@@ -83,20 +81,11 @@ export class MeshSession {
 			if (this._closing) return;
 			this._emit('disconnected', reason);
 		});
-		desktop.on('videoFrame', (f: unknown) => {
-			this._emit('videoFrame', f);
-		});
 		desktop.on('stats', (s: unknown) => {
 			this._emit('stats', s);
 		});
-		desktop.on('inputLock', (locked: boolean) => {
-			this._emit('cursorUpdate', { locked: locked });
-		});
 		desktop.on('recording_failed', () => {
 			this._emit('recording_failed');
-		});
-		desktop.on('keyboardState', (state: unknown) => {
-			this._emit('keyboardState', state);
 		});
 	}
 
@@ -122,7 +111,7 @@ export class MeshSession {
 		if (capsEarly.guest_view_only) {
 			tunnelQs.set('view_only', '1');
 		}
-		if (pageQs.get('record') === '1' || this.opts.serverRecord) {
+		if (pageQs.get('record') === '1') {
 			tunnelQs.set('record', '1');
 		}
 		const csrf = page().NeoDesk?.csrfToken || '';
@@ -170,9 +159,7 @@ export class MeshSession {
 	}
 
 	_onStreaming(): void {
-		if (this.fileTransfer && typeof this.fileTransfer.enable === 'function') {
-			this.fileTransfer.enable();
-		}
+		this.fileTransfer?.enable();
 	}
 
 	/** End the session; it says so once, also when the desktop viewer or the socket's close said it first */

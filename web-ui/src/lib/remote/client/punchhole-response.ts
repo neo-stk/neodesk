@@ -67,13 +67,11 @@ function interpretPunchHoleResponse(resp: IPunchHoleResponse | null | undefined)
 	}
 
 	return {
-		error: otherFailure || FAILURE_NAMES[FAILURE.ID_NOT_EXIST] || 'Device not found',
-		reason: otherFailure ? serverRefusalReason(otherFailure) : 'device_unknown'
+		error: 'Device not found',
+		reason: 'device_unknown'
 	};
 }
 
 export const RDPunchHoleResponse = {
-	FAILURE,
-	FAILURE_NAMES,
 	interpretPunchHoleResponse
 };

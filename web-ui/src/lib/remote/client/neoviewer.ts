@@ -8,17 +8,12 @@ import { pageControlFocused } from './page-focus.ts';
 
 const CMD_TILE = 3;
 const CMD_SCREEN = 7;
-const CMD_GET_DISPLAYS = 11;
-const CMD_INPUT_LOCK = 87;
-const CMD_KEYSTATE = 18;
 // A packet too long for the 16-bit size: 8 bytes with a 32-bit size, then the packet
 const CMD_JUMBO = 27;
 
 const INPUT_KEY = 1;
 const INPUT_MOUSE = 2;
 const INPUT_CTRLALTDEL = 10;
-export const INPUT_TOUCH = 15;
-export const INPUT_KEYUNICODE = 85;
 
 const KEY_DOWN = 1;
 const KEY_UP = 2;
@@ -28,16 +23,10 @@ const MOUSE_LEFT = 0x02;
 const MOUSE_RIGHT = 0x08;
 const MOUSE_MIDDLE = 0x20;
 
-export const MESH_KVM_MAGIC = [0x11, 0xfe, 0x00, 0x00, 0x4d, 0x45, 0x53, 0x48, 0x00, 0x00, 0x00, 0x00, 0x02];
-
 // Bytes that are no packet header the parser skips in a row before it gives up on the stream
 const MAX_JUNK = 64 * 1024;
 // The longest packet a jumbo header may announce, the relay's limit for a message
 const MAX_JUMBO = 32 * 1024 * 1024;
-
-export function shortToBytes(v: number): number[] {
-	return [(v >> 8) & 0xff, v & 0xff];
-}
 
 /** The server's word that it does not record the session any more (meshcentral/recording.go) */
 function saysRecordingFailed(text: string): boolean {
@@ -87,7 +76,6 @@ export class NeoViewer {
 	opts: NeoViewerOptions;
 	_ws: WebSocket | null;
 	_relayReady: boolean;
-	_protocolSent: boolean;
 	_accum: Uint8Array<ArrayBuffer>;
 	_junk: number;
 	/** 0 idle, 3 streaming */
@@ -113,7 +101,6 @@ export class NeoViewer {
 	_active: boolean;
 	/** The keys (keyCode) pressed on the device and not yet let go */
 	_keysDown: Set<number>;
-	_pressedKeys: number[];
 	/** The mouse buttons pressed on the device and not yet let go, and where */
 	_buttonsDown: Map<number, { x: number; y: number }>;
 	_viewOnly: boolean;
@@ -125,7 +112,6 @@ export class NeoViewer {
 		this.opts = opts || {};
 		this._ws = null;
 		this._relayReady = false;
-		this._protocolSent = false;
 		this._accum = new Uint8Array(0);
 		this._junk = 0;
 		this._state = 0;
@@ -147,7 +133,6 @@ export class NeoViewer {
 		this._inputListeners = [];
 		this._active = true;
 		this._keysDown = new Set();
-		this._pressedKeys = [];
 		this._buttonsDown = new Map();
 		this._viewOnly = !!(opts && opts.viewOnly);
 		this.setScaleMode(this.opts.scaleMode || 'fit');
@@ -172,7 +157,6 @@ export class NeoViewer {
 	attachWebSocket(ws: WebSocket): void {
 		this._ws = ws;
 		this._relayReady = false;
-		this._protocolSent = false;
 		this._accum = new Uint8Array(0);
 		this._state = 0;
 
@@ -194,9 +178,8 @@ export class NeoViewer {
 	_onRelayReady(): void {
 		if (this._relayReady) return;
 		this._relayReady = true;
-		if (!this._protocolSent && this._ws && this._ws.readyState === 1) {
+		if (this._ws && this._ws.readyState === 1) {
 			this._ws.send('2');
-			this._protocolSent = true;
 		}
 		this._state = 3;
 		this._emit('state', 'streaming');
@@ -316,7 +299,6 @@ export class NeoViewer {
 				const packet = buf.slice(off + 8, off + 8 + size);
 				off += 8 + size;
 				this._handlePacket(packet);
-				if (this._accum !== buf) return;
 				continue;
 			}
 			if (buf.length - off < total) break;
@@ -324,8 +306,6 @@ export class NeoViewer {
 			const packet = buf.slice(off, off + total);
 			off += total;
 			this._handlePacket(packet);
-			// A packet handler may have ended the session
-			if (this._accum !== buf) return;
 		}
 		this._accum = off ? buf.slice(off) : buf;
 	}
@@ -343,12 +323,6 @@ export class NeoViewer {
 			const w = ((view[4] ?? 0) << 8) | (view[5] ?? 0);
 			const h = ((view[6] ?? 0) << 8) | (view[7] ?? 0);
 			this._setScreenSize(w, h);
-		} else if (cmd === CMD_GET_DISPLAYS) {
-			/* optional multi-display UI */
-		} else if (cmd === CMD_KEYSTATE && view.length >= 5) {
-			this._emit('keyboardState', view[4]);
-		} else if (cmd === CMD_INPUT_LOCK && view.length >= 5) {
-			this._emit('inputLock', view[4] !== 0);
 		}
 	}
 
@@ -369,7 +343,6 @@ export class NeoViewer {
 		this._sendCompression();
 		this._sendUnpause();
 		this._sendRemoteInputLockQuery();
-		this._emit('videoFrame', { width: w, height: h });
 	}
 
 	_drawTile(jpegBytes: Uint8Array<ArrayBuffer>, x: number, y: number): void {
@@ -400,7 +373,6 @@ export class NeoViewer {
 			this.ctx.drawImage(next.img, next.x, next.y);
 			this._tilesDrawn++;
 			this._stats.frames++;
-			this._emit('videoFrame', { width: this._screenW, height: this._screenH });
 		}
 	}
 
@@ -408,11 +380,9 @@ export class NeoViewer {
 		this._sendPacket(INPUT_CTRLALTDEL, new Uint8Array(0));
 	}
 
-	_sendKeyKC(action: number, kc: number, extended: boolean): void {
-		let up = action - 1;
-		if (extended) up = action === KEY_DOWN ? 3 : 4;
+	_sendKeyKC(action: number, kc: number): void {
 		const payload = new Uint8Array(2);
-		payload[0] = up;
+		payload[0] = action - 1;
 		payload[1] = kc & 0xff;
 		this._sendPacket(INPUT_KEY, payload);
 	}
@@ -429,10 +399,8 @@ export class NeoViewer {
 			const d = delta < 0 ? 0x10000 + delta : delta;
 			payload[6] = (d >> 8) & 0xff;
 			payload[7] = d & 0xff;
-			this._sendPacket(INPUT_MOUSE, payload);
-		} else {
-			this._sendPacket(INPUT_MOUSE, payload);
 		}
+		this._sendPacket(INPUT_MOUSE, payload);
 	}
 
 	/** The canvas keeps the screen's size, CSS scales it into its box */
@@ -504,7 +472,7 @@ export class NeoViewer {
 		this._listen(document, 'keydown', (e) => {
 			if (!this._sendsInput() || pageControlFocused(document, this.canvas)) return;
 			this._keysDown.add(e.keyCode);
-			this._sendKeyKC(KEY_DOWN, e.keyCode, false);
+			this._sendKeyKC(KEY_DOWN, e.keyCode);
 			e.preventDefault();
 		});
 		this._listen(document, 'keyup', (e) => {
@@ -512,7 +480,7 @@ export class NeoViewer {
 			const held = this._keysDown.delete(e.keyCode);
 			const onPage = pageControlFocused(document, this.canvas);
 			if (!this._sendsInput() || (onPage && !held)) return;
-			this._sendKeyKC(KEY_UP, e.keyCode, false);
+			this._sendKeyKC(KEY_UP, e.keyCode);
 			if (!onPage) e.preventDefault();
 		});
 		// The page does not see a key or button let go after it lost the focus
@@ -521,7 +489,7 @@ export class NeoViewer {
 
 	/** Let go of every key and mouse button still held on the device */
 	_letGo(): void {
-		for (const kc of this._keysDown) this._sendKeyKC(KEY_UP, kc, false);
+		for (const kc of this._keysDown) this._sendKeyKC(KEY_UP, kc);
 		this._keysDown.clear();
 		for (const [btn, c] of this._buttonsDown) this._sendMouse(KEY_UP, c.x, c.y, btn * 2);
 		this._buttonsDown.clear();

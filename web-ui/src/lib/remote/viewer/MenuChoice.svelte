@@ -16,7 +16,6 @@
 		checked?: boolean;
 		icon?: string;
 		disabled?: boolean;
-		title?: string;
 		hint?: string;
 		expanded?: boolean;
 		onselect: () => void;
@@ -28,7 +27,6 @@
 		checked = false,
 		icon,
 		disabled = false,
-		title,
 		hint,
 		expanded,
 		onselect,
@@ -47,7 +45,6 @@
 	aria-checked={kind === 'action' ? undefined : checked}
 	tabindex="-1"
 	{disabled}
-	{title}
 	aria-expanded={expanded}
 	aria-describedby={hint ? `${uid}-hint` : undefined}
 	onclick={() => {

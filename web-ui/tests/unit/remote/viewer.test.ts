@@ -503,9 +503,9 @@ describe('remote target or device', () => {
 
 describe('several displays of one device', () => {
 	const DISPLAYS = [
-		{ idx: 0, name: 'Display 1', x: 0, y: 0, width: 1920, height: 1080, scale: 1, primary: true },
-		{ idx: 1, name: 'Display 2', x: 1920, y: 0, width: 1280, height: 1024, scale: 1, primary: false },
-		{ idx: 2, name: 'Display 3', x: -1600, y: 180, width: 1600, height: 900, scale: 1, primary: false }
+		{ idx: 0, name: 'Display 1', x: 0, y: 0, width: 1920, height: 1080, scale: 1 },
+		{ idx: 1, name: 'Display 2', x: 1920, y: 0, width: 1280, height: 1024, scale: 1 },
+		{ idx: 2, name: 'Display 3', x: -1600, y: 180, width: 1600, height: 900, scale: 1 }
 	];
 
 	/** A client of a device with three displays; `together` says whether it streams them at once */

@@ -19,8 +19,6 @@ const X25519_SIZE = 32;
 
 /** Bytes of a public key: ML-KEM-768, then X25519 */
 export const HYBRID_PUBLIC_KEY_SIZE = KEM_KEY_SIZE + X25519_SIZE;
-/** Bytes of a ciphertext: ML-KEM-768, then X25519 */
-export const HYBRID_CIPHERTEXT_SIZE = 1088 + X25519_SIZE;
 
 /** X-Wing's label, a picture of the plane: \./ over /^\ */
 const XWING_LABEL = Uint8Array.of(0x5c, 0x2e, 0x2f, 0x2f, 0x5e, 0x5c);

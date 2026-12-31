@@ -66,15 +66,8 @@ export interface WindowsSessions {
 }
 
 export interface ClientStats {
-	/** RDSession */
 	video?: { codec?: string | null; currentCodec?: string | null };
 	renderer?: { fps?: number; remoteWidth?: number; remoteHeight?: number };
-	/** CDAPSession */
-	frames?: number;
-	bytes?: number;
-	fps?: number;
-	kbps?: number;
-	transport?: string;
 }
 
 export interface RemoteClient {
@@ -198,7 +191,6 @@ export interface ClientOptions {
 	adaptiveQuality: boolean;
 	preferCodec: string;
 	disableAudio: boolean;
-	serverRecord: boolean;
 	/** A watch-only guest link: the client sends no input and the guest cannot turn view only off */
 	viewOnly: boolean;
 }

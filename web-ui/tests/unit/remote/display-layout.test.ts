@@ -8,12 +8,10 @@
 import { describe, expect, test } from 'vitest';
 import {
 	arrangedTiles,
-	desktopToTile,
 	displayAt,
 	gridShape,
 	gridTiles,
 	planSpread,
-	tileToDesktop,
 	viewTransform
 } from '../../../src/lib/remote/client/display-layout.ts';
 import {
@@ -53,7 +51,7 @@ describe('which devices stream several displays together', () => {
 		expect(canShowDisplaysTogether(null)).toBe(false);
 	});
 
-	test('a display reads its place, size and scale; the one at the origin is the primary', () => {
+	test('a display reads its place, size and scale', () => {
 		expect(D2).toEqual({
 			idx: 2,
 			name: 'Display 3',
@@ -61,10 +59,8 @@ describe('which devices stream several displays together', () => {
 			y: 360,
 			width: 2560,
 			height: 1440,
-			scale: 2,
-			primary: false
+			scale: 2
 		});
-		expect(D0.primary).toBe(true);
 		expect(D0.scale).toBe(1);
 	});
 });
@@ -128,30 +124,13 @@ describe('a picture in its tile', () => {
 });
 
 describe('a pixel of a tile on the desktop', () => {
-	const picture = { w: 2560, h: 1440 };
-	const quarter = viewTransform(picture, { w: 640, h: 360 }, 'fit');
-
-	test('a display at a negative origin adds its origin to the picture pixel', () => {
-		expect(tileToDesktop(D2, picture, quarter, 320, 180)).toEqual({ x: 0, y: 1080 });
-		expect(tileToDesktop(D2, picture, quarter, 0, 0)).toEqual({ x: -1280, y: 360 });
-		expect(tileToDesktop(D2, picture, quarter, -1, 10)).toBeNull();
-		expect(tileToDesktop(D2, picture, quarter, 10, 361)).toBeNull();
-	});
-
 	test('a Retina display the Mac does not treat as current gets desktop units, not pixels', () => {
 		const units = pointScale(D2, 0, 'Mac OS');
 		expect(units).toBe(0.5);
-		expect(tileToDesktop(D2, picture, quarter, 320, 180, units)).toEqual({ x: -640, y: 720 });
 		// The current display, and every display of another system, the device converts itself
 		expect(pointScale(D2, 2, 'Mac OS')).toBe(1);
 		expect(pointScale(D2, 0, 'Windows')).toBe(1);
 		expect(pointScale(D0, 2, 'Mac OS')).toBe(1);
-	});
-
-	test('the cursor goes back to the same pixel, and only on its own display', () => {
-		expect(desktopToTile(D2, picture, quarter, 0, 1080)).toEqual({ x: 320, y: 180 });
-		expect(desktopToTile(D2, picture, quarter, -640, 720, 0.5)).toEqual({ x: 320, y: 180 });
-		expect(desktopToTile(D2, picture, quarter, 100, 100)).toBeNull();
 	});
 
 	test('the display under a desktop point', () => {

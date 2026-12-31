@@ -13,7 +13,7 @@
  *   goes over as Ctrl (cmd-as-ctrl.ts), the paste above first.
  */
 import { PasteGate, isCopyKey, isPasteKey } from '../clipboard-bridge.svelte.ts';
-import { CmdAsCtrl, type KeyOut } from './cmd-as-ctrl.ts';
+import { CmdAsCtrl, out, type KeyOut } from './cmd-as-ctrl.ts';
 import type { Viewer } from '../viewer.svelte.ts';
 
 /** How long the held keys wait for the clipboard to go out once the paste event came */
@@ -59,20 +59,9 @@ export function attachClipboardKeys(viewer: Viewer, opts: ClipboardKeysOptions):
 			replaying = false;
 		}
 	};
-	const asIs = (e: KeyboardEvent): KeyOut => ({
-		type: e.type === 'keyup' ? 'keyup' : 'keydown',
-		key: e.key,
-		code: e.code,
-		location: e.location,
-		repeat: e.repeat,
-		ctrlKey: e.ctrlKey,
-		shiftKey: e.shiftKey,
-		altKey: e.altKey,
-		metaKey: e.metaKey
-	});
 
 	// The held keys go to the screen that had them, Cmd turned into Ctrl where it is for that
-	const gate = new PasteGate((e) => send(target, cmdAsCtrl.handle(e) ?? [asIs(e)]));
+	const gate = new PasteGate((e) => send(target, cmdAsCtrl.handle(e) ?? [out(e)]));
 
 	const onKey = (e: KeyboardEvent) => {
 		if (replaying) return;

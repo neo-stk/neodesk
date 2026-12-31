@@ -21,6 +21,7 @@
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
 	import { formatMinutes } from '#lib/serverarea/billing.ts';
 	import { FPS_MODES, KEYBOARD_MODES, QUALITIES, SCALES } from '#lib/remote/prefs.ts';
+	import { qualityLabel } from '#lib/remote/states.ts';
 	import { SHEET_BUTTONS, type Viewer } from '#lib/remote/viewer.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
@@ -87,7 +88,7 @@
 	);
 	// A watch-only guest link: no chat or files, and nothing that sends input to the device
 	const watchOnly = $derived(viewer.viewOnlyGuest);
-	const recording = $derived(!!(s?.recording || s?.meshServerRecord));
+	const recording = $derived(!!s?.recording);
 	const clipState = $derived(viewer.clipboard.state());
 	// The clipboard shows when it needs a click or is off on its own; view only says so itself
 	const clipShown = $derived(!terminal && clipState !== 'on' && viewer.clipboardOff() !== 'view_only');
@@ -130,12 +131,6 @@
 		}
 	}
 
-	const qualityLabel = (q: string) =>
-		q === 'Best'
-			? tf('remote.quality_best', 'Best')
-			: q === 'Balanced'
-				? tf('remote.quality_balanced', 'Balanced')
-				: tf('remote.quality_low', 'Low');
 	const scaleLabel = (m: string) =>
 		m === 'fit'
 			? tf('remote.scale_fit', 'Fit to window')

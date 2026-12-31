@@ -177,22 +177,6 @@ export function createSecureStore(deps: SecureStoreDeps) {
 		}
 	}
 
-	async function clearCredentials(): Promise<void> {
-		saveLastUsername('');
-		await clearStoredPassword();
-	}
-
-	async function hasStoredPassword(): Promise<boolean> {
-		const db = await deps.backend().catch(() => null);
-		if (!db) return false;
-		try {
-			const rec = (await db.get(CRED_ID)) as { rememberPassword?: boolean; password?: unknown } | undefined;
-			return !!(rec?.rememberPassword && rec.password);
-		} catch {
-			return false;
-		}
-	}
-
 	const peerKey = (id: string) => PEER_PREFIX + String(id || '').trim();
 
 	async function savePeerPassword(deviceId: string, password: string): Promise<void> {
@@ -238,20 +222,12 @@ export function createSecureStore(deps: SecureStoreDeps) {
 	return {
 		saveCredentials,
 		loadCredentials,
-		clearCredentials,
 		clearStoredPassword,
-		hasStoredPassword,
 		loadLastUsername,
 		savePeerPassword,
 		loadPeerPassword,
 		clearPeerPassword,
-		forgetDevicePasswords,
-		/** For tests: the key the store uses */
-		vaultKey: async () => {
-			const db = await deps.backend();
-			if (!db) throw new Error('no database');
-			return vaultKey(db);
-		}
+		forgetDevicePasswords
 	};
 }
 
@@ -343,9 +319,8 @@ export function secureStore(): SecureStore {
  * a sign-out already happened elsewhere (another tab), and whenever the
  * shell announces one. Returns the function that stops listening.
  */
-export function watchSignOut(
-	onSignOut: () => void = () => void secureStore().forgetDevicePasswords()
-): () => void {
+export function watchSignOut(): () => void {
+	const onSignOut = () => void secureStore().forgetDevicePasswords();
 	const onStorage = (e: StorageEvent) => {
 		if (e.key === SIGN_OUT_KEY && readLastSignOut(safeStorage()) > 0) onSignOut();
 	};

@@ -700,12 +700,17 @@ describe('device clipboard', () => {
 
 	test('the device clipboard goes to the viewer, never straight to this computer', async () => {
 		const c = await client();
-		const write = vi.spyOn(g.RDClipboard, 'writeLocalRich');
+		const write = vi.fn();
+		vi.stubGlobal(
+			'navigator',
+			Object.assign(Object.create(navigator), { clipboard: { write, writeText: write } })
+		);
 		const handed: unknown[] = [];
 		c.on('clipboard_remote', (e: unknown) => void handed.push(e));
 		c._state = 'streaming';
 		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 		await c._applyRemoteClipboard([entry(), { content: png, format: 22 }]);
+		vi.unstubAllGlobals();
 		expect(write).not.toHaveBeenCalled();
 		expect(handed).toHaveLength(1);
 		const got = handed[0] as { text: string; pngBlob: Blob };

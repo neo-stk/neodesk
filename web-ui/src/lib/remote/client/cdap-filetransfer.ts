@@ -2,6 +2,7 @@
  * CDAP file transfer adapter — RDFileTransfer-compatible surface over the
  * existing /api/cdap/devices/:id/files WebSocket (same protocol as cdap-filebrowser.js).
  */
+import { foldersFirst } from './local-files.ts';
 
 /** A directory entry as the file sheet lists it */
 export interface CDAPFileEntry {
@@ -95,7 +96,7 @@ interface CDAPFileWrite {
 export type CDAPFileRequest = CDAPFileList | CDAPFileRead | CDAPFileWrite;
 
 /** The parsed value's fields; a value that is not an object has none */
-function asRecord<T extends object>(value: unknown): Partial<T> {
+export function asRecord<T extends object>(value: unknown): Partial<T> {
 	return typeof value === 'object' && value !== null ? (value as Partial<T>) : {};
 }
 
@@ -113,7 +114,6 @@ export class CDAPFileTransfer {
 	_deviceId: string;
 	_emit: CDAPFileEmit;
 	_ws: WebSocket | null;
-	_connected: boolean;
 	_currentPath: string;
 	_entries: CDAPFileEntry[];
 	/** The transfers whose answer is still out, by request_id: called with it, or with an error */
@@ -129,7 +129,6 @@ export class CDAPFileTransfer {
 		this._deviceId = opts.deviceId;
 		this._emit = opts.emit;
 		this._ws = null;
-		this._connected = false;
 		this._currentPath = '/';
 		this._entries = [];
 		this._pending = {};
@@ -184,7 +183,6 @@ export class CDAPFileTransfer {
 
 			ws.onopen = () => {
 				clearTimeout(timer);
-				this._connected = true;
 				this._connectPromise = null;
 				resolve();
 			};
@@ -207,7 +205,6 @@ export class CDAPFileTransfer {
 				reject(new Error('File transfer connection closed'));
 				// close() let go of this socket already, and a newer one may be in use
 				if (this._ws !== ws) return;
-				this._connected = false;
 				this._ws = null;
 				this._connectPromise = null;
 				this._failPending('File transfer connection closed');
@@ -288,10 +285,7 @@ export class CDAPFileTransfer {
 				entryType: e.is_dir ? 0 : 4,
 				isDir: !!e.is_dir
 			}))
-			.sort((a, b) => {
-				if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-				return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-			});
+			.sort(foldersFirst);
 		this._emit('file_dir', { path: this._currentPath, entries: this._entries });
 	}
 
@@ -444,7 +438,6 @@ export class CDAPFileTransfer {
 			}
 		}
 		this._ws = null;
-		this._connected = false;
 		this._connectPromise = null;
 		this._failPending('File transfer connection closed');
 	}

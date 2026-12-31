@@ -399,14 +399,12 @@ function readLiterals(data: Uint8Array, pos: number, end: number, st: FrameState
 		comp = (h >>> 14) & 0x3ff;
 		head = 3;
 	} else if (format === 2) {
-		const h =
-			(b0 | ((data[pos + 1] ?? 0) << 8) | ((data[pos + 2] ?? 0) << 16) | ((data[pos + 3] ?? 0) << 24)) >>> 0;
+		const h = readU32(data, pos);
 		regen = (h >>> 4) & 0x3fff;
 		comp = h >>> 18;
 		head = 4;
 	} else {
-		const h =
-			(b0 | ((data[pos + 1] ?? 0) << 8) | ((data[pos + 2] ?? 0) << 16) | ((data[pos + 3] ?? 0) << 24)) >>> 0;
+		const h = readU32(data, pos);
 		regen = (h >>> 4) & 0x3ffff;
 		comp = (h >>> 22) + ((data[pos + 4] ?? 0) << 10);
 		head = 5;

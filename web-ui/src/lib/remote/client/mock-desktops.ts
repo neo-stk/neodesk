@@ -871,7 +871,6 @@ export class DesktopSkin {
 		const now = new Date();
 		const mac = this.kind === 'macos';
 		const phone = this.kind === 'phone';
-		const full = (c + ' ' + arg).trim();
 		switch (c) {
 			case 'help':
 				return [
@@ -1042,7 +1041,7 @@ export class DesktopSkin {
 		}
 		if (this.shell === 'zsh') return ['zsh: command not found: ' + c];
 		if (this.shell === 'sh') return ['/system/bin/sh: ' + c + ': inaccessible or not found'];
-		return [full.split(' ')[0] + ': command not found'];
+		return [c + ': command not found'];
 	}
 
 	nic(): string {
@@ -1854,7 +1853,6 @@ export class DesktopSkin {
 					1.5,
 					focused ? '#5ab0ff' : '#9aa4ab'
 				);
-			if (win) win._task = { x, y, w: slot, h: TB };
 			this.zone(x, y, slot, TB, () => this.task(d, a.win, idx));
 			x += slot;
 		}
@@ -2008,7 +2006,6 @@ export class DesktopSkin {
 			this.icon(ctx, a, x + 6, 7, 16, 0.2);
 			ctx.font = '12px ' + FONT;
 			text(ctx, fit(ctx, win.title, 150), x + 28, 19, '12px ' + FONT, '#e6e9eb');
-			win._task = { x, y: 3, w: 190, h: 24 };
 			this.zone(x, 0, 190, 30, () => this.task(d, a.win, idx));
 			x += 196;
 		}

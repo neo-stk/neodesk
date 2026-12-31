@@ -162,46 +162,6 @@ export function viewTransform(
 	};
 }
 
-/** A point of the device's desktop */
-export interface DesktopPoint {
-	x: number;
-	y: number;
-}
-
-/**
- * The desktop point under a canvas pixel of a display's tile, or null when
- * the pixel is beside the picture. `units` is desktop units per picture
- * pixel (pointScale in displays.ts).
- */
-export function tileToDesktop(
-	d: RDDisplay,
-	picture: Size,
-	t: ViewTransform,
-	px: number,
-	py: number,
-	units = 1
-): DesktopPoint | null {
-	const fx = (px - t.offsetX) / t.scale;
-	const fy = (py - t.offsetY) / t.scale;
-	if (fx < 0 || fy < 0 || fx > picture.w || fy > picture.h) return null;
-	return { x: d.x + Math.round(fx * units), y: d.y + Math.round(fy * units) };
-}
-
-/** The canvas pixel of a desktop point on a display's tile, or null when the point is on another display */
-export function desktopToTile(
-	d: RDDisplay,
-	picture: Size,
-	t: ViewTransform,
-	gx: number,
-	gy: number,
-	units = 1
-): DesktopPoint | null {
-	const fx = (gx - d.x) / units;
-	const fy = (gy - d.y) / units;
-	if (fx < 0 || fy < 0 || fx >= picture.w || fy >= picture.h) return null;
-	return { x: t.offsetX + fx * t.scale, y: t.offsetY + fy * t.scale };
-}
-
 /** The display whose footprint holds a desktop point, or -1 */
 export function displayAt(displays: readonly RDDisplay[], gx: number, gy: number): number {
 	for (const d of displays) {

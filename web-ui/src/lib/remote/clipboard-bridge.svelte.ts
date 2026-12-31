@@ -26,6 +26,8 @@
  * with the copy command inside a gesture, images can't be written there.
  */
 
+import { drawnPng } from '#lib/util/picture.ts';
+
 /** Size caps in bytes, decimal (1 MB = 1,000,000 bytes): text and images sent from here, and what the remote may send */
 export const CLIPBOARD_LIMITS = Object.freeze({
 	text: 4_000_000,
@@ -76,7 +78,6 @@ export interface ClipboardEnv {
 	execCopy(text: string): boolean;
 	/** Safari and other WebKit browsers: writes only inside the gesture */
 	webkit: boolean;
-	now(): number;
 }
 
 export interface ClipboardHooks {
@@ -95,8 +96,7 @@ export function browserClipboardEnv(): ClipboardEnv {
 		permissions: nav?.permissions,
 		ClipboardItem: typeof ClipboardItem !== 'undefined' ? ClipboardItem : undefined,
 		execCopy,
-		webkit: /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua),
-		now: () => Date.now()
+		webkit: /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)
 	};
 }
 
@@ -142,17 +142,10 @@ async function asPng(blob: Blob): Promise<Blob | null> {
 	if (typeof createImageBitmap !== 'function') return null;
 	try {
 		const bitmap = await createImageBitmap(blob);
-		const canvas =
-			typeof OffscreenCanvas !== 'undefined'
-				? new OffscreenCanvas(bitmap.width, bitmap.height)
-				: Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
-		const ctx = canvas.getContext('2d') as
-			CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-		if (!ctx) return null;
-		ctx.drawImage(bitmap, 0, 0);
-		bitmap.close();
-		if ('convertToBlob' in canvas) return await canvas.convertToBlob({ type: 'image/png' });
-		return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+		return await drawnPng(bitmap.width, bitmap.height, (ctx) => {
+			ctx.drawImage(bitmap, 0, 0);
+			bitmap.close();
+		});
 	} catch {
 		return null;
 	}
@@ -190,13 +183,11 @@ export class ClipboardBridge {
 	private generation = 0;
 	changeTarget(): void {
 		this.generation++;
-		this.copyArmedAt = -Infinity;
 		this.lastKey = '';
 		this.pending = null;
 		this.copyWaiter?.(null);
 		this.copyWaiter = null;
 	}
-	private copyArmedAt = -Infinity;
 	/** Safari's copy key: the item's text waits for the remote */
 	private copyWaiter: ((entry: ClipEntry | null) => void) | null = null;
 	private writing = false;
@@ -366,7 +357,6 @@ export class ClipboardBridge {
 	 */
 	copyKey(): void {
 		if (this.hooks.allowed()) return;
-		this.copyArmedAt = this.env.now();
 		const { clipboard, ClipboardItem: Item, webkit } = this.env;
 		if (!webkit || !clipboard?.write || !Item) return;
 		const text = new Promise<Blob>((resolve, reject) => {
@@ -383,11 +373,6 @@ export class ClipboardBridge {
 			this.copyWaiter = waiter;
 		});
 		clipboard.write([new Item({ 'text/plain': text })]).catch(() => {});
-	}
-
-	/** A copy key was pressed in the viewer within the wait */
-	copyArmed(): boolean {
-		return this.env.now() - this.copyArmedAt < COPY_WAIT_MS;
 	}
 
 	/** Writes the pending content; it stays pending when the browser refuses */

@@ -15,6 +15,7 @@ export interface TauriApi {
 	core?: {
 		invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 	};
+	window?: { getCurrentWindow?: () => { close?: () => Promise<unknown> } };
 	event?: {
 		listen?: (event: string, handler: (event: { payload: unknown }) => void) => Promise<() => void>;
 	};
@@ -37,10 +38,8 @@ export interface PageGlobals {
 	__mockRemote?: { scenario: string } | null;
 	__TAURI__?: TauriApi;
 	__NEODESK_RDCLIENT_DESKTOP__?: boolean;
-	/** The viewer's touch detection (none in this console: the client treats it as a desktop) */
+	/** The viewer's touch detection */
 	DeviceCapabilities?: { isTouch(): boolean; isPhone(): boolean };
-	/** A shared clipboard of several viewers (none in this console) */
-	rdClipboardHub?: { setFromRemote(entry: unknown, deviceId: string): void };
 	webkitAudioContext?: typeof AudioContext;
 	/** The file transfer sheet; file-modal.ts creates it when it loads (null when that failed) */
 	__fileTransferModal?: FileTransferModal | null;

@@ -3,8 +3,8 @@
  *
  * Drop-in replacement for `RDSession` when the target device is a
  * NeoDesk OS-agent (CDAP transport). Exposes the same public surface
- * (`connect`, `disconnect`, `authenticate`, `verify2fa`, event emitter
- * with `state`/`log`/`session_start`/`disconnected`/`error`/`stats`)
+ * (`connect`, `disconnect`, `authenticate`, event emitter
+ * with `state`/`log`/`session_start`/`disconnected`/`error`)
  * so the viewer can swap implementations without branching.
  *
  * The CDAP path:
@@ -16,9 +16,9 @@
  * operator session), so we transition straight from `connecting` →
  * `streaming` on `ready`.
  */
-import JMuxer from 'jmuxer';
+import { MOUSE, hasMseH264, hasVideoDecoder, mouseButton } from '#lib/devices-area/cdap/desktop.ts';
 import { CDAPAudio } from './cdap-audio.ts';
-import { CDAPFileTransfer } from './cdap-filetransfer.ts';
+import { CDAPFileTransfer, asRecord } from './cdap-filetransfer.ts';
 import * as log from './log.ts';
 import { page } from './page.ts';
 import { pageControlFocused } from './page-focus.ts';
@@ -31,46 +31,12 @@ function debugLog(...args: unknown[]): void {
 	}
 }
 
-// Mouse encoding (MUST match cdap server expectations + cdap-desktop.js)
-const MOUSE_TYPE_MOVE = 0;
-const MOUSE_TYPE_DOWN = 1;
-const MOUSE_TYPE_UP = 2;
-const MOUSE_TYPE_WHEEL = 3;
-const MOUSE_BUTTON_LEFT = 1;
-const MOUSE_BUTTON_RIGHT = 2;
-const MOUSE_BUTTON_MIDDLE = 4;
-
 const PRESENCE_PING_MS = 15000;
-const STATS_INTERVAL_MS = 1000;
 
 // Video codecs that can be hardware-decoded in the browser image formats
 // (webp/jpeg) are always handled by createImageBitmap.
 const VIDEO_CODECS = ['av1', 'vp9', 'h264'];
 const isVideoCodec = (fmt: string): boolean => VIDEO_CODECS.indexOf(fmt) !== -1;
-
-/**
- * Probe whether the H.264 elementary stream can be decoded through Media
- * Source Extensions (JMuxer). MSE, unlike WebCodecs, does NOT require a
- * secure context, so this path enables GPU-accelerated H.264 over plain
- * HTTP (no HTTPS / domain / certificate needed).
- */
-function hasMseH264(): boolean {
-	return (
-		typeof JMuxer === 'function' &&
-		typeof window.MediaSource !== 'undefined' &&
-		typeof window.MediaSource.isTypeSupported === 'function' &&
-		window.MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')
-	);
-}
-
-/**
- * Whether the full WebCodecs `VideoDecoder` pipeline is usable. Requires a
- * secure context (HTTPS or localhost). When available it unlocks AV1/VP9/
- * H.264 hardware decode.
- */
-function hasWebCodecs(): boolean {
-	return window.isSecureContext === true && typeof window.VideoDecoder !== 'undefined';
-}
 
 let _decodableCodecsPromise: Promise<string[]> | null = null;
 /** Codecs confirmed broken at runtime (e.g. AV1 on WebKit HW). */
@@ -81,7 +47,7 @@ const _blockedWireCodecs = new Set<string>();
  */
 function decodableCodecsSync(): string[] {
 	const list: string[] = [];
-	if (hasWebCodecs()) {
+	if (hasVideoDecoder()) {
 		const allowAv1 = RDVideo.av1ReliableOnRuntime();
 		if (allowAv1 && !_blockedWireCodecs.has('av1')) list.push('av1');
 		list.push('vp9', 'h264');
@@ -114,11 +80,6 @@ function blockWireCodec(codec: string): void {
 	if (!codec) return;
 	_blockedWireCodecs.add(String(codec).toLowerCase());
 	_decodableCodecsPromise = null;
-}
-
-/** The parsed value's fields; a value that is not an object has none */
-function asRecord<T extends object>(value: unknown): Partial<T> {
-	return typeof value === 'object' && value !== null ? (value as Partial<T>) : {};
 }
 
 /** A text field; a field of another type reads as absent */
@@ -243,7 +204,7 @@ interface CDAPMouseInput {
 	/** Wheel only: ±1 */
 	deltaX?: number;
 	deltaY?: number;
-	/** MOUSE_TYPE_* | (MOUSE_BUTTON_* << 3) */
+	/** MOUSE.* | (mouseButton << 3) */
 	button: number;
 }
 
@@ -287,40 +248,6 @@ export interface CDAPMonitor {
 	height: number;
 }
 
-export interface CDAPPeerInfo {
-	username: string;
-	hostname: string;
-	version: 'cdap';
-	platform: string;
-}
-
-/** getStats(): the counters since the last stats event */
-export interface CDAPSessionStats {
-	frames: number;
-	bytes: number;
-	fps: number;
-	kbps: number;
-	transport: 'cdap';
-}
-
-/** The stats event, once a second while streaming */
-export interface CDAPStatsEvent {
-	fps: number;
-	kbps: number;
-	transport: 'cdap';
-}
-
-/** The RDSession input surface the toolbar calls */
-export interface CDAPInputShim {
-	start(): void;
-	stop(): void;
-	resetKeyboard(): void;
-	blockInput(): boolean;
-	setBlockInput(b: boolean): void;
-	_handleKeyDown(e: KeyboardEvent): void;
-	_handleKeyUp(e: KeyboardEvent): void;
-}
-
 /**
  * Stub renderer that mirrors the subset of `RDRenderer` the viewer uses
  * (resize + scale mode). Frames are painted directly by the adapter; no
@@ -328,12 +255,10 @@ export interface CDAPInputShim {
  */
 export class CDAPRenderer {
 	canvas: HTMLCanvasElement;
-	ctx: CanvasRenderingContext2D | null;
 	scaleMode: string;
 
 	constructor(canvas: HTMLCanvasElement) {
 		this.canvas = canvas;
-		this.ctx = canvas.getContext('2d');
 		this.scaleMode = 'fit';
 	}
 	resize(): void {
@@ -350,18 +275,6 @@ export class CDAPRenderer {
 		};
 		this.canvas.style.objectFit = map[mode] || 'contain';
 	}
-	// Subset of RDRenderer used elsewhere — left as no-ops so the
-	// shared toolbar code does not throw when wired against CDAP.
-	drawCursor(): void {
-		/* handled by canvas.style.cursor on cursor_update */
-	}
-	clear(): void {
-		try {
-			this.ctx?.clearRect(0, 0, this.canvas.width, this.canvas.height);
-		} catch {
-			/* noop */
-		}
-	}
 }
 
 export class CDAPSession {
@@ -372,11 +285,11 @@ export class CDAPSession {
 	renderer: CDAPRenderer;
 	canvas: HTMLCanvasElement;
 	ctx: CanvasRenderingContext2D | null;
-	input: CDAPInputShim;
+	/** The key handlers the viewer calls */
+	input: { _handleKeyDown(e: KeyboardEvent): void; _handleKeyUp(e: KeyboardEvent): void };
 	fileTransfer: CDAPFileTransfer;
 	_chatWs: WebSocket | null;
 	_audioMuted: boolean;
-	_blockInput: boolean;
 	_clipboardDisabled: boolean;
 	_ws: WebSocket | null;
 	_connected: boolean;
@@ -387,7 +300,6 @@ export class CDAPSession {
 	/** The mouse buttons pressed on the device and not yet let go, and where */
 	_buttonsDown: Map<number, { x: number; y: number }>;
 	_presenceTimer: ReturnType<typeof setInterval> | null;
-	_statsTimer: ReturnType<typeof setInterval> | null;
 	_readyTimer: ReturnType<typeof setTimeout> | null;
 	_monitors: CDAPMonitor[];
 	_activeMonitor: number;
@@ -402,16 +314,11 @@ export class CDAPSession {
 	_fpsMode: string;
 	_backgroundFps: number;
 	_streamThrottledActive: boolean | null;
-	_frameCount: number;
-	_frameBytes: number;
-	_lastStatsTime: number;
-	_lastFrameTime: number;
 	/** The encoding the agent is currently sending (from desktop_meta; MJPEG until then) */
 	_activeFormat: string;
 	_codecString: string | null;
 	/** The socket closes to reconnect with another codec */
 	_codecFallbackDone: boolean;
-	_videoRenderedFrames: number;
 	/** RDVideo instance (lazy) */
 	_video: RDVideo | null;
 	_gotKeyframe: boolean;
@@ -441,20 +348,7 @@ export class CDAPSession {
 		this.canvas = canvas;
 		this.ctx = canvas.getContext('2d');
 
-		// Public RDSession-compatible stubs so the shared toolbar code
-		// does not crash.
 		this.input = {
-			start: () => {
-				/* keyboard/mouse are bound on connect */
-			},
-			stop: () => {
-				this._letGo();
-			},
-			resetKeyboard: () => {
-				this._releaseAllKeys(true);
-			},
-			blockInput: () => this._blockInput,
-			setBlockInput: (b) => this.setBlockInput(b),
 			_handleKeyDown: (e) => this._handleKeyDown(e),
 			_handleKeyUp: (e) => this._handleKeyUp(e)
 		};
@@ -464,7 +358,6 @@ export class CDAPSession {
 		});
 		this._chatWs = null;
 		this._audioMuted = true;
-		this._blockInput = false;
 		this._clipboardDisabled = false;
 
 		this._ws = null;
@@ -474,7 +367,6 @@ export class CDAPSession {
 		this._wheel = new WheelAccumulator();
 		this._buttonsDown = new Map();
 		this._presenceTimer = null;
-		this._statsTimer = null;
 		this._readyTimer = null;
 		this._monitors = [];
 		this._activeMonitor = 0;
@@ -491,19 +383,12 @@ export class CDAPSession {
 		this._backgroundFps = 1;
 		this._streamThrottledActive = null;
 
-		// Stats counters
-		this._frameCount = 0;
-		this._frameBytes = 0;
-		this._lastStatsTime = 0;
-		this._lastFrameTime = 0;
-
 		// Video decode pipeline (WebCodecs / JMuxer-MSE). `_activeFormat`
 		// tracks the encoding the agent is currently sending; it is set
 		// from `desktop_meta` and defaults to the legacy MJPEG path.
 		this._activeFormat = 'jpeg';
 		this._codecString = null;
 		this._codecFallbackDone = false;
-		this._videoRenderedFrames = 0;
 		this._video = null;
 		this._gotKeyframe = false;
 		this._keyframeRequestedAt = 0;
@@ -528,24 +413,11 @@ export class CDAPSession {
 	get state(): string {
 		return this._state;
 	}
-	get peerInfo(): CDAPPeerInfo {
-		return {
-			username: this.deviceId,
-			hostname: this.deviceId,
-			version: 'cdap',
-			platform: ''
-		};
-	}
 
 	// ── Event Emitter ────────────────────────────────────────────────
 
 	on(event: string, fn: CDAPSessionListener): this {
 		(this._listeners[event] = this._listeners[event] || []).push(fn);
-		return this;
-	}
-	off(event: string, fn: CDAPSessionListener): this {
-		const arr = this._listeners[event];
-		if (arr) this._listeners[event] = arr.filter((f) => f !== fn);
 		return this;
 	}
 	_emit(event: string, ...args: unknown[]): void {
@@ -624,17 +496,10 @@ export class CDAPSession {
 	disconnect(): void {
 		this._unbindInput();
 		this._stopPresencePing();
-		this._stopStats();
 		this._closeVideoDecoder();
 		this._closeChat();
 		this._setAudioActive(false);
-		if (this.fileTransfer && typeof this.fileTransfer.close === 'function') {
-			try {
-				this.fileTransfer.close();
-			} catch {
-				/* ignore */
-			}
-		}
+		this.fileTransfer.close();
 		if (this._readyTimer) {
 			clearTimeout(this._readyTimer);
 			this._readyTimer = null;
@@ -658,9 +523,6 @@ export class CDAPSession {
 		// CDAP transport does not use a password challenge.
 		return Promise.resolve();
 	}
-	verify2fa(_code?: string): Promise<void> {
-		return Promise.resolve();
-	}
 
 	// RDSession toolbar-shim methods. Most are no-ops because the
 	// CDAP transport renegotiates quality/cursor/etc. via dedicated
@@ -668,10 +530,6 @@ export class CDAPSession {
 	// exist so the shared toolbar code in the viewer does not throw
 	// when the operator clicks them.
 
-	setQuality(label?: string): void {
-		const q = this._qualityFromLabel(label);
-		this._send({ type: 'quality_set', quality: q });
-	}
 	setQualityPreset(preset: string): void {
 		const balanced = { quality: 75, fps: 30 };
 		const presets: Record<string, { quality: number; fps: number } | undefined> = {
@@ -712,9 +570,6 @@ export class CDAPSession {
 			/* noop */
 		}
 	}
-	setShowCursor(_b?: boolean): void {
-		/* CDAP cursor is server-driven */
-	}
 	setShowRemoteCursor(b: boolean): void {
 		this._send({ type: 'show_cursor', enabled: !!b });
 	}
@@ -730,7 +585,6 @@ export class CDAPSession {
 		this._send({ type: 'disable_clipboard', enabled: !!b });
 	}
 	setBlockInput(b: boolean): void {
-		this._blockInput = !!b;
 		this._send({ type: 'block_input', enabled: !!b });
 	}
 	setAudioMuted(muted: boolean): void {
@@ -743,15 +597,10 @@ export class CDAPSession {
 	 */
 	setSessionActive(active: boolean): void {
 		const next = !!active;
-		const changed = next !== this._sessionActive;
 		this._sessionActive = next;
 		this._clipboardToLocalEnabled = next;
 		this._syncInputCapture();
-		if (this._connected) {
-			this._syncStreamThrottle();
-		} else if (changed) {
-			this._syncStreamThrottle();
-		}
+		this._syncStreamThrottle();
 	}
 
 	setBackgroundFps(fps: number): void {
@@ -788,14 +637,8 @@ export class CDAPSession {
 		}
 	}
 
-	requestKeyframe(): void {
-		this._send({ type: 'keyframe_request' });
-	}
 	sendRefreshScreen(): void {
 		this._send({ type: 'keyframe_request' });
-	}
-	sendCAD(): void {
-		this.sendCtrlAltDel();
 	}
 	sendCtrlAltDel(): void {
 		// Synthesised as Ctrl+Alt+Delete key combo.
@@ -818,19 +661,12 @@ export class CDAPSession {
 	sendLockScreen(): void {
 		this._send({ type: 'lock_screen' });
 	}
-	sendRestart(): void {
-		this.sendRestartRemoteDevice();
-	}
 	sendRestartRemoteDevice(): void {
 		this._send({ type: 'restart_device' });
 	}
 	sendClipboard(text: string): boolean {
 		if (!text) return false;
 		return this.sendText(text);
-	}
-	toggleAudio(): boolean {
-		this.setAudioMuted(!this._audioMuted);
-		return !this._audioMuted;
 	}
 	sendChat(msg: string): boolean {
 		const text = String(msg || '').trim();
@@ -941,41 +777,6 @@ export class CDAPSession {
 		this._send({ type: 'monitor_select', index: i });
 	}
 
-	// Fullscreen — delegate to the container the toolbar passes in.
-	toggleFullscreen(container?: Element | null): void {
-		const target = container || this.canvas.closest('.viewer-container') || this.canvas;
-		if (!document.fullscreenElement) {
-			if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
-		} else if (document.exitFullscreen) {
-			document.exitFullscreen().catch(() => {});
-		}
-	}
-
-	// Remote-side recording stubs: the viewer records locally with
-	// MediaRecorder over canvas.captureStream().
-	startRecording(): boolean {
-		return false;
-	}
-	stopRecording(): boolean {
-		return false;
-	}
-	downloadRecording(): boolean {
-		return false;
-	}
-	isRecording(): boolean {
-		return false;
-	}
-
-	getStats(): CDAPSessionStats {
-		return {
-			frames: this._frameCount,
-			bytes: this._frameBytes,
-			fps: 0,
-			kbps: 0,
-			transport: 'cdap'
-		};
-	}
-
 	// ── Internal: WS lifecycle ───────────────────────────────────────
 
 	_handleOpen(): void {
@@ -1041,7 +842,6 @@ export class CDAPSession {
 	_stopConnection(): void {
 		this._unbindInput();
 		this._stopPresencePing();
-		this._stopStats();
 		this._closeVideoDecoder();
 		if (this._readyTimer) {
 			clearTimeout(this._readyTimer);
@@ -1091,7 +891,6 @@ export class CDAPSession {
 				this._connected = true;
 				this._setState('streaming');
 				this._syncInputCapture();
-				this._startStats();
 				this._emit('login_success');
 				this._emit('session_start');
 				this._emit('log', 'Streaming');
@@ -1194,9 +993,6 @@ export class CDAPSession {
 	_renderBinaryFrame(buf: ArrayBuffer): void {
 		const mime = this._activeFormat === 'webp' ? 'image/webp' : 'image/jpeg';
 		const blob = new Blob([buf], { type: mime });
-		this._frameCount++;
-		this._frameBytes += buf.byteLength;
-		this._lastFrameTime = performance.now();
 		// Prefer createImageBitmap (off-thread decode); fall back to Image.
 		if (typeof createImageBitmap === 'function') {
 			createImageBitmap(blob)
@@ -1273,11 +1069,9 @@ export class CDAPSession {
 			return;
 		}
 		this._closeVideoDecoder();
-		this._videoRenderedFrames = 0;
 		const v = new RDVideo();
 		this._video = v;
 		v.onFrame = (frame) => {
-			this._videoRenderedFrames++;
 			this._drawVideoFrame(frame);
 		};
 		v.onError = () => {
@@ -1317,10 +1111,6 @@ export class CDAPSession {
 		if (bytes.length < 2) return;
 		const isKey = ((bytes[0] ?? 0) & 1) === 1;
 		const payload = bytes.subarray(1);
-
-		this._frameCount++;
-		this._frameBytes += buf.byteLength;
-		this._lastFrameTime = performance.now();
 
 		if (!this._video) {
 			this._ensureVideoDecoder(this._activeFormat);
@@ -1397,8 +1187,6 @@ export class CDAPSession {
 		// The frame is text (a data URI or base64); anything else is no frame
 		if (typeof data !== 'string') return;
 		const src = data.startsWith('data:') ? data : `data:image/${String(fmt)};base64,${data}`;
-		this._frameCount++;
-		this._lastFrameTime = performance.now();
 		const img = new Image();
 		img.onload = () => {
 			try {
@@ -1554,35 +1342,28 @@ export class CDAPSession {
 		};
 	}
 
-	_mouseButton(e: MouseEvent): number {
-		if (e.button === 0) return MOUSE_BUTTON_LEFT;
-		if (e.button === 2) return MOUSE_BUTTON_RIGHT;
-		if (e.button === 1) return MOUSE_BUTTON_MIDDLE;
-		return 0;
-	}
-
 	_handleMouseDown(e: MouseEvent): void {
 		if (!this._connected) return;
 		const { x, y } = this._coords(e);
-		const btn = this._mouseButton(e);
+		const btn = mouseButton(e.button);
 		this._buttonsDown.set(btn, { x, y });
-		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE_TYPE_DOWN | (btn << 3) });
+		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE.down | (btn << 3) });
 		e.preventDefault();
 		this.canvas.focus();
 	}
 	_handleMouseUp(e: MouseEvent): void {
-		const btn = this._mouseButton(e);
+		const btn = mouseButton(e.button);
 		if (!this._buttonsDown.delete(btn) || !this._connected) return;
 		this._sendMouseUp(btn, this._coords(e));
 		if (e.target === this.canvas) e.preventDefault();
 	}
 	_sendMouseUp(btn: number, at: { x: number; y: number }): void {
-		this._send({ type: 'input', input_type: 'mouse', x: at.x, y: at.y, button: MOUSE_TYPE_UP | (btn << 3) });
+		this._send({ type: 'input', input_type: 'mouse', x: at.x, y: at.y, button: MOUSE.up | (btn << 3) });
 	}
 	_handleMouseMove(e: MouseEvent): void {
 		if (!this._connected) return;
 		const { x, y } = this._coords(e);
-		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE_TYPE_MOVE });
+		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE.move });
 	}
 	_handleWheel(e: WheelEvent): void {
 		if (!this._connected) return;
@@ -1601,7 +1382,7 @@ export class CDAPSession {
 			y,
 			deltaX: delta.dx,
 			deltaY: delta.dy,
-			button: MOUSE_TYPE_WHEEL
+			button: MOUSE.wheel
 		});
 	}
 
@@ -1674,17 +1455,6 @@ export class CDAPSession {
 		return true;
 	}
 
-	async pasteFromClipboard(): Promise<boolean> {
-		if (!navigator.clipboard || !navigator.clipboard.readText) return false;
-		try {
-			const text = await navigator.clipboard.readText();
-			if (!text) return false;
-			return this.sendText(text);
-		} catch {
-			return false;
-		}
-	}
-
 	// ── Wire helpers ─────────────────────────────────────────────────
 
 	_send(payload: CDAPDesktopMessage): void {
@@ -1725,34 +1495,6 @@ export class CDAPSession {
 		if (this._presenceTimer) {
 			clearInterval(this._presenceTimer);
 			this._presenceTimer = null;
-		}
-	}
-
-	// ── Stats (1s aggregate, fed to the toolbar) ─────────────────────
-
-	_startStats(): void {
-		this._stopStats();
-		this._lastStatsTime = performance.now();
-		this._statsTimer = setInterval(() => {
-			const now = performance.now();
-			const dt = (now - this._lastStatsTime) / 1000;
-			if (dt <= 0) return;
-			const fps = this._frameCount / dt;
-			const kbps = (this._frameBytes * 8) / 1000 / dt;
-			this._frameCount = 0;
-			this._frameBytes = 0;
-			this._lastStatsTime = now;
-			this._emit('stats', {
-				fps: Math.round(fps * 10) / 10,
-				kbps: Math.round(kbps),
-				transport: 'cdap'
-			} satisfies CDAPStatsEvent);
-		}, STATS_INTERVAL_MS);
-	}
-	_stopStats(): void {
-		if (this._statsTimer) {
-			clearInterval(this._statsTimer);
-			this._statsTimer = null;
 		}
 	}
 }

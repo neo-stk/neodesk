@@ -3,6 +3,7 @@
  * Browser: File System Access API when available (Chrome/Edge + HTTPS).
  * RdClient desktop: native folder picker + path-based reads via Tauri.
  */
+import { bufferBytes } from './compress.ts';
 import { page, tauriInvoke } from './page.ts';
 
 /** The File System Access folder picker (Chrome and Edge); TypeScript's DOM lib does not have it */
@@ -80,7 +81,6 @@ export interface NativeUploadFile {
 	lastModified: number;
 	/** The desktop shell's read handle, as it gave it */
 	__rdNativeHandle: unknown;
-	__rdNativePath: unknown;
 	slice(start?: number, end?: number): NativeUploadSlice;
 }
 
@@ -151,15 +151,6 @@ function isArrayLike(value: object): value is ArrayLike<number> {
 	return 'length' in value && value.length != null;
 }
 
-/** The bytes on an ArrayBuffer, as ArrayBuffer.slice takes them (bytes on other memory go as a copy) */
-function bufferBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
-	return isOnArrayBuffer(data) ? data : new Uint8Array(data);
-}
-
-function isOnArrayBuffer(data: Uint8Array): data is Uint8Array<ArrayBuffer> {
-	return data.buffer instanceof ArrayBuffer;
-}
-
 /**
  * Coerce IPC / File payloads to Uint8Array.
  *
@@ -210,10 +201,6 @@ function bytesToBase64(data: unknown): string {
 	return btoa(binary);
 }
 
-function base64ToBytes(b64: unknown): Uint8Array {
-	return coerceBinaryPayload(b64);
-}
-
 /**
  * Build a duck-typed File-like object backed by a native read handle.
  * @param info - { handle, name, size, modifiedTime|modified_time }
@@ -231,7 +218,6 @@ function createNativeUploadFile(info: unknown): NativeUploadFile | null {
 		size: Number(answerField(info, 'size') || 0),
 		lastModified: Number(modified),
 		__rdNativeHandle: answerField(info, 'handle'),
-		__rdNativePath: answerField(info, 'path') || null,
 		slice(start?: number, end?: number): NativeUploadSlice {
 			const handle = answerField(info, 'handle');
 			const offset = Math.max(0, Number(start || 0));
@@ -243,7 +229,7 @@ function createNativeUploadFile(info: unknown): NativeUploadFile | null {
 						offset: offset,
 						length: length
 					}).then((payload) => {
-						const bytes = bufferBytes(base64ToBytes(payload));
+						const bytes = bufferBytes(coerceBinaryPayload(payload));
 						return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 					});
 				}
@@ -252,6 +238,16 @@ function createNativeUploadFile(info: unknown): NativeUploadFile | null {
 	};
 }
 
+/** A folder listing's order: folders first, then by name */
+export function foldersFirst(
+	a: { isDir: boolean; name: string },
+	b: { isDir: boolean; name: string }
+): number {
+	if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+	return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+}
+
+/** The order folders are made in: parents first */
 function byRelativePath(a: { relativePath: string }, b: { relativePath: string }): number {
 	return a.relativePath.length - b.relativePath.length || a.relativePath.localeCompare(b.relativePath);
 }
@@ -281,7 +277,6 @@ export class LocalFiles {
 	static isDesktopBridge = isDesktopBridge;
 	static createNativeUploadFile = createNativeUploadFile;
 	static bytesToBase64 = bytesToBase64;
-	static base64ToBytes = base64ToBytes;
 	static coerceBinaryPayload = coerceBinaryPayload;
 
 	get currentPath(): string {
@@ -341,11 +336,7 @@ export class LocalFiles {
 					: { name: entry.name, isDir: false, size: 0, modifiedTime: 0, handle: entry }
 			);
 		}
-		entries.sort((a, b) => {
-			if (a.isDir && !b.isDir) return -1;
-			if (!a.isDir && b.isDir) return 1;
-			return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-		});
+		entries.sort(foldersFirst);
 		for (const e of entries) {
 			if (!e.isDir && e.handle) {
 				try {
@@ -572,14 +563,6 @@ export class LocalFiles {
 			console.warn('[LocalFiles] save to folder failed:', e);
 			return false;
 		}
-	}
-
-	async mkdirp(path: string): Promise<boolean> {
-		if (isDesktopBridge()) {
-			await desktopInvoke('desktop_mkdir_p', { path: path });
-			return true;
-		}
-		return false;
 	}
 
 	/**

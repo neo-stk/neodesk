@@ -2,7 +2,7 @@
  * NeoDesk Viewer — touch and touchpad input for tablet / fold devices.
  */
 import type { MessageInit } from './generated/protos.ts';
-import { RDInput, toDesktop, type RDInputRenderer, type RDRemotePoint } from './input.ts';
+import { RDInput, pictureAt, toDesktop, type RDInputRenderer, type RDRemotePoint } from './input.ts';
 
 /** A finger as RDTouch reads it: a Touch, or a plain object with the same fields */
 export interface RDTouchPoint {
@@ -18,10 +18,8 @@ export interface RDTouchEventLike {
 	changedTouches: ArrayLike<RDTouchPoint>;
 }
 
-/** A finger on the screen in direct mode: where it is and where it went down */
+/** A finger on the screen in direct mode: where it went down */
 interface RDActiveTouch {
-	x: number;
-	y: number;
 	startX: number;
 	startY: number;
 }
@@ -116,17 +114,6 @@ export class RDTouch {
 		this.enabled = false;
 	}
 
-	_posFromTouch(touch: RDTouchPoint): RDRemotePoint | null {
-		const rect = this.canvas.getBoundingClientRect();
-		const canvasX = touch.clientX - rect.left;
-		const canvasY = touch.clientY - rect.top;
-		const pos = this.renderer.canvasToRemote(canvasX, canvasY);
-		if (pos.x < 0 || pos.y < 0 || pos.x > this.renderer.remoteWidth || pos.y > this.renderer.remoteHeight) {
-			return null;
-		}
-		return pos;
-	}
-
 	/** A move to a picture pixel (sent as its desktop point) */
 	_sendMove(x: number, y: number): void {
 		const now = performance.now();
@@ -180,15 +167,13 @@ export class RDTouch {
 			const touch = e.changedTouches[i];
 			if (!touch) continue;
 			this._activeTouches.set(touch.identifier, {
-				x: touch.clientX,
-				y: touch.clientY,
 				startX: touch.clientX,
 				startY: touch.clientY
 			});
 
 			if (e.touches.length === 1) {
 				this._directPressed = false;
-				const pos = this._posFromTouch(touch);
+				const pos = pictureAt(this.canvas, this.renderer, touch);
 				if (!pos) continue;
 				this._longPressTriggered = false;
 				this._longPressTimer = setTimeout(() => {
@@ -249,7 +234,7 @@ export class RDTouch {
 
 		const touch = e.touches[0];
 		if (!touch) return;
-		const pos = this._posFromTouch(touch);
+		const pos = pictureAt(this.canvas, this.renderer, touch);
 		if (!pos) return;
 		const active = this._activeTouches.get(touch.identifier);
 		if (
@@ -301,7 +286,8 @@ export class RDTouch {
 			this._activeTouches.delete(touch.identifier);
 			if (e.touches.length === 0 && !longPressTriggered) {
 				// A drag that ends outside the screen lets go where it last was on it
-				const pos = this._posFromTouch(touch) || (this._directPressed ? this._dragPos : null);
+				const pos =
+					pictureAt(this.canvas, this.renderer, touch) || (this._directPressed ? this._dragPos : null);
 				if (!pos) continue;
 				if (this._directPressed) {
 					this._sendButton(RDInput.MOUSE_TYPE_UP, RDInput.MOUSE_BUTTON_LEFT, pos.x, pos.y);

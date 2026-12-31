@@ -37,10 +37,10 @@ function zstdStream<T extends object>(Stream: { prototype: T; new (format: Compr
 }
 
 /**
- * The bytes as the stream and Blob types take them: on an ArrayBuffer.
+ * The bytes as the stream, Blob and WebSocket types take them: on an ArrayBuffer.
  * Protobuf and TextEncoder bytes always are; bytes on other memory go as a copy.
  */
-function bufferBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
+export function bufferBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
 	return isOnArrayBuffer(data) ? data : new Uint8Array(data);
 }
 

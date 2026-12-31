@@ -12,64 +12,8 @@ function protoTypes() {
 	return {
 		RendezvousMessage: hbb.RendezvousMessage,
 		Message: hbb.Message,
-		PunchHoleRequest: hbb.PunchHoleRequest,
-		PunchHoleResponse: hbb.PunchHoleResponse,
-		RequestRelay: hbb.RequestRelay,
-		RelayResponse: hbb.RelayResponse,
-		LoginRequest: hbb.LoginRequest,
-		LoginResponse: hbb.LoginResponse,
-		SignedId: hbb.SignedId,
-		PublicKey: hbb.PublicKey,
-		Hash: hbb.Hash,
-		MouseEvent: hbb.MouseEvent,
-		KeyEvent: hbb.KeyEvent,
-		VideoFrame: hbb.VideoFrame,
-		AudioFrame: hbb.AudioFrame,
-		CursorData: hbb.CursorData,
-		CursorPosition: hbb.CursorPosition,
-		TestDelay: hbb.TestDelay,
-		Misc: hbb.Misc,
-		OptionMessage: hbb.OptionMessage,
-		SupportedDecoding: hbb.SupportedDecoding,
-		Clipboard: hbb.Clipboard,
-		MultiClipboards: hbb.MultiClipboards,
-		PeerInfo: hbb.PeerInfo,
 		IdPk: hbb.IdPk,
-		Resolution: hbb.Resolution,
-		ChatMessage: hbb.ChatMessage,
-		TogglePrivacyMode: hbb.TogglePrivacyMode,
-		SwitchDisplay: hbb.SwitchDisplay,
-		Auth2FA: hbb.Auth2FA,
-
-		FileAction: hbb.FileAction,
-		FileResponse: hbb.FileResponse,
-		FileDirectory: hbb.FileDirectory,
-		FileEntry: hbb.FileEntry,
-		ReadDir: hbb.ReadDir,
-		FileTransferSendRequest: hbb.FileTransferSendRequest,
-		FileTransferReceiveRequest: hbb.FileTransferReceiveRequest,
-		FileTransferBlock: hbb.FileTransferBlock,
-		FileTransferDigest: hbb.FileTransferDigest,
-		FileTransferDone: hbb.FileTransferDone,
-		FileTransferCancel: hbb.FileTransferCancel,
-		FileTransferSendConfirmRequest: hbb.FileTransferSendConfirmRequest,
-		FileTransferError: hbb.FileTransferError,
-		FileDirCreate: hbb.FileDirCreate,
-		FileRemoveDir: hbb.FileRemoveDir,
-		FileRemoveFile: hbb.FileRemoveFile,
-		FileRename: hbb.FileRename,
-		FileTransfer: hbb.FileTransfer,
-
-		Cliprdr: hbb.Cliprdr,
-		CliprdrMonitorReady: hbb.CliprdrMonitorReady,
-		CliprdrFormat: hbb.CliprdrFormat,
-		CliprdrServerFormatList: hbb.CliprdrServerFormatList,
-		CliprdrServerFormatListResponse: hbb.CliprdrServerFormatListResponse,
-		CliprdrServerFormatDataRequest: hbb.CliprdrServerFormatDataRequest,
-		CliprdrServerFormatDataResponse: hbb.CliprdrServerFormatDataResponse,
-		CliprdrFileContentsRequest: hbb.CliprdrFileContentsRequest,
-		CliprdrFileContentsResponse: hbb.CliprdrFileContentsResponse,
-		CliprdrTryEmpty: hbb.CliprdrTryEmpty
+		FileEntry: hbb.FileEntry
 	};
 }
 
@@ -78,11 +22,8 @@ function protoEnums() {
 	return {
 		ConnType: { values: hbb.ConnType },
 		NatType: { values: hbb.NatType },
-		ControlKey: { values: hbb.ControlKey },
-		KeyboardMode: { values: hbb.KeyboardMode },
 		ImageQuality: { values: hbb.ImageQuality },
 		ClipboardFormat: { values: hbb.ClipboardFormat },
-		FileType: { values: hbb.FileType },
 		PreferCodec: { values: hbb.SupportedDecoding_PreferCodec }
 	};
 }
@@ -119,8 +60,6 @@ export interface RDSupportedDecodingOptions {
 	abilities?: RDCodecAbilities | null;
 	/** PreferCodec name (Auto/VP9/H264/H265/VP8/AV1) */
 	prefer?: string | null;
-	hasWebCodecs?: boolean;
-	hasJMuxer?: boolean;
 }
 
 export interface RDLoginRequestOptions {
@@ -209,16 +148,13 @@ export interface RDOptionMiscOptions {
 	supportedDecoding?: RDSupportedDecodingOptions;
 }
 
-/** A file for FileAction.receive (camelCase or the desktop bridge's snake_case) */
+/** A file for FileAction.receive */
 export interface RDFileReceiveEntry {
 	entryType?: number | null;
-	entry_type?: number | null;
 	name?: string | null;
 	size?: number | null;
 	modifiedTime?: number | null;
-	modified_time?: number | null;
 	isHidden?: boolean | null;
-	is_hidden?: boolean | null;
 }
 
 export interface RDFileDigestOptions {
@@ -305,21 +241,6 @@ export class RDProtocol {
 	serializeMessage(msgObj: hbb.MessageInit): Uint8Array {
 		const msg = this.types.Message.fromObject(msgObj);
 		return this.types.Message.encode(msg).finish();
-	}
-
-	/**
-	 * Encode a Message (peer-to-peer) with RustDesk variable-length frame header
-	 * (used when no encryption is active)
-	 */
-	encodeMessage(msgObj: hbb.MessageInit): Uint8Array<ArrayBuffer> {
-		return this._encodeFrame(this.serializeMessage(msgObj));
-	}
-
-	/**
-	 * Add frame header to raw bytes (e.g. after encryption)
-	 */
-	frameBytes(rawBytes: Uint8Array): Uint8Array<ArrayBuffer> {
-		return this._encodeFrame(rawBytes);
 	}
 
 	/**
@@ -481,10 +402,6 @@ export class RDProtocol {
 	 * Build LoginRequest message
 	 */
 	buildLoginRequest(passwordHash: Uint8Array, opts: RDLoginRequestOptions = {}): hbb.MessageInit {
-		// Dynamically detect codec support
-		const hasWebCodecs = typeof VideoDecoder !== 'undefined';
-		const hasJMuxer = typeof JMuxer === 'function';
-
 		// Default to Best quality for sharpest image
 		const quality = opts.imageQuality || 'Best';
 
@@ -503,9 +420,7 @@ export class RDProtocol {
 						enumLookup(this.enums.ImageQuality.values, quality) || this.enums.ImageQuality.values.Best,
 					supportedDecoding: this.buildSupportedDecoding({
 						abilities: opts.codecAbilities,
-						prefer: opts.preferCodec,
-						hasWebCodecs,
-						hasJMuxer
+						prefer: opts.preferCodec
 					}),
 					customFps: opts.fps || 60,
 					showRemoteCursor: 2, // Yes
@@ -525,9 +440,7 @@ export class RDProtocol {
 	 */
 	preferCodecValue(name: string | null | undefined): number | hbb.SupportedDecoding_PreferCodecName {
 		if (!name) return 0;
-		const v = this.enums.PreferCodec.values;
-		const value = enumLookup(v, name);
-		return v && value !== undefined ? value : 0;
+		return enumLookup(this.enums.PreferCodec.values, name) ?? 0;
 	}
 
 	/**
@@ -539,8 +452,8 @@ export class RDProtocol {
 	 * WebCodecs.
 	 */
 	buildSupportedDecoding(o: RDSupportedDecodingOptions = {}): hbb.SupportedDecodingInit {
-		const hasWebCodecs = o.hasWebCodecs !== undefined ? o.hasWebCodecs : typeof VideoDecoder !== 'undefined';
-		const hasJMuxer = o.hasJMuxer !== undefined ? o.hasJMuxer : typeof JMuxer === 'function';
+		const hasWebCodecs = typeof VideoDecoder !== 'undefined';
+		const hasJMuxer = typeof JMuxer === 'function';
 		const a = o.abilities || null;
 		const can = (key: keyof RDCodecAbilities, fallback: boolean) => (a ? (a[key] ? 1 : 0) : fallback ? 1 : 0);
 		const decoding = {
@@ -748,21 +661,11 @@ export class RDProtocol {
 	}
 
 	buildCliprdrFormatDataResponse(msgFlags: number, formatData: RDBinaryPayload): hbb.MessageInit {
-		const bytes =
-			formatData instanceof Uint8Array
-				? formatData
-				: typeof formatData === 'string'
-					? // Callers must pass binary; string here is almost always mistaken base64.
-						// `new Uint8Array(string)` is length 0 — refuse silent empty FormatData.
-						LocalFiles.coerceBinaryPayload(formatData)
-					: Array.isArray(formatData) || formatData instanceof ArrayBuffer
-						? new Uint8Array(formatData)
-						: new Uint8Array(0);
 		return {
 			cliprdr: {
 				formatDataResponse: {
 					msgFlags: msgFlags,
-					formatData: bytes
+					formatData: LocalFiles.coerceBinaryPayload(formatData)
 				}
 			}
 		};
@@ -773,20 +676,12 @@ export class RDProtocol {
 		streamId: number,
 		requestedData: RDBinaryPayload
 	): hbb.MessageInit {
-		const bytes =
-			requestedData instanceof Uint8Array
-				? requestedData
-				: typeof requestedData === 'string'
-					? LocalFiles.coerceBinaryPayload(requestedData)
-					: Array.isArray(requestedData) || requestedData instanceof ArrayBuffer
-						? new Uint8Array(requestedData)
-						: new Uint8Array(0);
 		return {
 			cliprdr: {
 				fileContentsResponse: {
 					msgFlags: msgFlags,
 					streamId: streamId,
-					requestedData: bytes
+					requestedData: LocalFiles.coerceBinaryPayload(requestedData)
 				}
 			}
 		};
@@ -913,7 +808,7 @@ export class RDProtocol {
 	 * Build FileAction.receive (operator uploads to remote — remote dir + FileEntry[]).
 	 * @param id - Transfer ID
 	 * @param path - Remote directory path
-	 * @param files - Array of { name, size, modified_time, entry_type }
+	 * @param files - Array of { name, size, modifiedTime, entryType }
 	 * @param fileNum - File sequence number in transfer
 	 * @param totalSize - Total bytes
 	 */
@@ -925,17 +820,13 @@ export class RDProtocol {
 		totalSize?: number
 	): hbb.MessageInit {
 		const normalized = (files || []).map((f) => {
-			const entry = {
-				entryType: f.entryType != null ? f.entryType : f.entry_type != null ? f.entry_type : 4,
+			return this.types.FileEntry.create({
+				entryType: f.entryType != null ? f.entryType : 4,
 				name: f.name || '',
 				size: Number(f.size || 0),
-				modifiedTime: Number(f.modifiedTime != null ? f.modifiedTime : f.modified_time || 0),
-				isHidden: !!(f.isHidden || f.is_hidden)
-			};
-			if (this.types.FileEntry) {
-				return this.types.FileEntry.create(entry);
-			}
-			return entry;
+				modifiedTime: Number(f.modifiedTime || 0),
+				isHidden: !!f.isHidden
+			});
 		});
 		return {
 			fileAction: {
@@ -1112,20 +1003,6 @@ export class RDProtocol {
 	}
 
 	// ---- Message parsing helpers ----
-
-	/**
-	 * Get the active field name from a oneof message
-	 */
-	getOneOfField(msg: object | null | undefined, oneofName: string): string | null {
-		if (!msg) return null;
-		// protobufjs stores the active field name directly
-		for (const [key, value] of Object.entries(msg)) {
-			if (key !== oneofName && value != null) {
-				return key;
-			}
-		}
-		return null;
-	}
 
 	/**
 	 * Detect video codec from VideoFrame message

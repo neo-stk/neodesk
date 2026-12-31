@@ -7,6 +7,7 @@
  */
 import { DISPLAY_LAYOUTS, type DisplayLayout, type DisplayZoom } from './client/display-layout.ts';
 import { BACKGROUND_MODES, type BackgroundMode } from './client/display-streams.ts';
+import { oneOf } from './prefs.ts';
 
 export interface DisplayPrefs {
 	layout: DisplayLayout;
@@ -25,10 +26,6 @@ export const DEFAULT_DISPLAY_PREFS: Readonly<DisplayPrefs> = Object.freeze({
 });
 
 const KEEP = 50;
-
-function oneOf<T extends string>(list: readonly T[], v: unknown): v is T {
-	return typeof v === 'string' && (list as readonly string[]).includes(v);
-}
 
 export function sanitizeDisplayPrefs(raw: unknown): DisplayPrefs {
 	const s = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};

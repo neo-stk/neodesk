@@ -13,6 +13,8 @@
 import { RecordingUpload, type UploadHooks } from './upload.ts';
 import { WatermarkCompositor, type WatermarkInfo } from './watermark.ts';
 
+/** Pictures a second in the recording */
+const FPS = 15;
 /** How often MediaRecorder hands over a piece */
 export const PIECE_MS = 3000;
 
@@ -30,7 +32,6 @@ export interface ScreenRecorderOptions extends UploadHooks {
 	upload?: RecordingUpload;
 	/** What to start when there is none */
 	start?: { device_id: string; kind: 'screen' | 'rdp' | 'vnc' | 'mesh' };
-	fps?: number;
 	/** Draw the watermark into the recording (the device's rule has it on) */
 	watermark?: WatermarkInfo | null;
 }
@@ -65,10 +66,9 @@ export class ScreenRecorder {
 			(await RecordingUpload.start({ ...startOf(opts), format: 'webm', mime: mime || 'video/webm' }, opts));
 		let recorder: MediaRecorder;
 		let compositor: WatermarkCompositor | null = null;
-		const fps = opts.fps ?? 15;
 		try {
-			if (opts.watermark) compositor = new WatermarkCompositor(opts.canvas, opts.watermark, { fps });
-			const stream = (compositor?.canvas ?? opts.canvas).captureStream(fps);
+			if (opts.watermark) compositor = new WatermarkCompositor(opts.canvas, opts.watermark, { fps: FPS });
+			const stream = (compositor?.canvas ?? opts.canvas).captureStream(FPS);
 			recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
 		} catch (err) {
 			compositor?.stop();
@@ -81,14 +81,6 @@ export class ScreenRecorder {
 		};
 		recorder.start(PIECE_MS);
 		return rec;
-	}
-
-	get id(): string {
-		return this.upload.id;
-	}
-
-	get recording(): boolean {
-		return this.recorder.state === 'recording' && !this.stopping;
 	}
 
 	/** Stops recording; the last piece goes up and the recording ends */
