@@ -351,7 +351,7 @@ func setupWorld(t *testing.T) (*fake, *wazuhSecurity, *Service) {
 func connectFor(t *testing.T, s *Service, f *fake) *Connection {
 	t.Helper()
 	c := connect(t, s, f)
-	c, _, err := s.Update(t.Context(), c.ID, Input{Budget: ptr(MaxBudget)})
+	c, _, err := s.Update(t.Context(), c.ID, Input{Budget: new(MaxBudget)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +395,7 @@ func TestTheSetupMakesTheConnectionsOwnObjects(t *testing.T) {
 	}
 	// The role of the recorded manager's version: the setup reads it
 	// when no test did
-	roles := v4Roles(suffix, V(4, 14, 11))
+	roles := v4RolesFor(suffix, V(4, 14, 11), "")
 	var policyIDs []int
 	for _, pol := range roles.API.Policies {
 		p := sec.policies[pol.Name]
@@ -503,7 +503,7 @@ func TestTheSetupStartsOverWhenWazuhIsBusy(t *testing.T) {
 	if gaveUp["GET /security/actions"] != 2 || gaveUp["POST /security/roles"] != 1 {
 		t.Errorf("given up: %v", gaveUp)
 	}
-	if len(sec.roles) != 1 || len(sec.users) != 1 || len(sec.policies) != len(v4Roles(after.SetupSuffix, V(4, 14, 11)).API.Policies) {
+	if len(sec.roles) != 1 || len(sec.users) != 1 || len(sec.policies) != len(v4RolesFor(after.SetupSuffix, V(4, 14, 11), "").API.Policies) {
 		t.Errorf("%d roles, %d users, %d policies", len(sec.roles), len(sec.users), len(sec.policies))
 	}
 	if r := sec.roles[name]; r == nil || after.Owned.API.Role.ID != r.id || len(r.policies) != len(sec.policies) || len(sec.users[name].roles) != 1 {
@@ -717,7 +717,7 @@ func TestTheSetupSealsFirstAndSavesEachStep(t *testing.T) {
 	c := connectFor(t, s, f)
 	// A fresh connection holds no password yet: only the setup's own
 	// sealing can find that the key is missing
-	fresh, err := s.Create(t.Context(), Input{Name: ptr("Fresh"), APIURL: ptr(f.srv.URL), IndexerURL: ptr(f.srv.URL), CACerts: ptr(f.caPEM())}, "test")
+	fresh, err := s.Create(t.Context(), Input{Name: new("Fresh"), APIURL: new(f.srv.URL), IndexerURL: new(f.srv.URL), CACerts: new(f.caPEM())}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -769,7 +769,7 @@ func TestOneSetupAtATime(t *testing.T) {
 	if _, err := s.SetUp(t.Context(), c.ID, admin); !errors.Is(err, ErrBusy) {
 		t.Errorf("a second setup: %v", err)
 	}
-	if _, _, err := s.Update(t.Context(), c.ID, Input{Name: ptr("x")}); !errors.Is(err, ErrBusy) {
+	if _, _, err := s.Update(t.Context(), c.ID, Input{Name: new("x")}); !errors.Is(err, ErrBusy) {
 		t.Errorf("a change during a setup: %v", err)
 	}
 	if _, _, err := s.Delete(t.Context(), c.ID, AdminLogin{}); !errors.Is(err, ErrBusy) {
@@ -854,7 +854,7 @@ func TestTheSetupTakesNoPartAnswersAndSignsInOnce(t *testing.T) {
 	sec.mu.Unlock()
 	mustSetUp(t, s, c.ID)
 	mustSetUp(t, s, c.ID)
-	if n := len(sec.policies); n != 9+len(V4Roles().API.Policies) {
+	if n := len(sec.policies); n != 9+len(v4RolesFor("<suffix>", v4ReloadSince, "").API.Policies) {
 		t.Errorf("%d policies after two setups over paged lists", n)
 	}
 }
@@ -877,11 +877,11 @@ func TestDeletingAConnectionRemovesItsObjects(t *testing.T) {
 		sec.indexer["internalusers/"+a.IndexerUser] != nil || sec.indexer["rolesmapping/"+a.IndexerUser] != nil {
 		t.Error("a's objects are still in Wazuh")
 	}
-	if sec.users[b.APIUser] == nil || sec.indexer["rolesmapping/"+b.IndexerUser] == nil || len(sec.policies) != len(V4Roles().API.Policies) {
+	if sec.users[b.APIUser] == nil || sec.indexer["rolesmapping/"+b.IndexerUser] == nil || len(sec.policies) != len(v4RolesFor("<suffix>", v4ReloadSince, "").API.Policies) {
 		t.Error("deleting a removed b's objects")
 	}
 	_, res, err = s.Delete(t.Context(), b.ID, AdminLogin{})
-	if err != nil || res.Deleted != b.ID || len(res.LeftInWazuh) != len(V4Roles().API.Policies)+5 {
+	if err != nil || res.Deleted != b.ID || len(res.LeftInWazuh) != len(v4RolesFor("<suffix>", v4ReloadSince, "").API.Policies)+5 {
 		t.Fatalf("delete without a login: %+v %v", res, err)
 	}
 	if sec.users[b.APIUser] == nil {

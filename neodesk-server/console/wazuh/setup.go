@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // A setup works for at most setupDeadline, on a context of its own: a
@@ -213,7 +215,7 @@ func (s *Service) setupMayWait(ctx context.Context) bool {
 	if end, ok := ctx.Deadline(); ok && time.Until(end) < pause+setupReserve {
 		return false
 	}
-	return sleepCtx(ctx, pause) == nil
+	return wait.Sleep(ctx, pause) == nil
 }
 
 func times(n int) string {

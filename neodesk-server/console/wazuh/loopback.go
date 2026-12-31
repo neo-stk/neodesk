@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 const (
@@ -172,7 +173,7 @@ func (s *Service) loopback(ctx context.Context, queue *integrations.Service, c *
 				Delay: max(0, s.o.Now().Sub(start).Seconds()), AgentID: hit.AgentID, Location: hit.Location}
 		}
 		searched = true
-		if !waitForPoll(readCtx, timing.poll) {
+		if wait.Sleep(readCtx, timing.poll) != nil {
 			break
 		}
 	}
@@ -219,20 +220,9 @@ func waitForHeartbeatDelivery(ctx context.Context, queue *integrations.Service, 
 				return time.Time{}, errors.New("The heartbeat delivery ended before it was sent.")
 			}
 		}
-		if !waitForPoll(ctx, poll) {
+		if wait.Sleep(ctx, poll) != nil {
 			return time.Time{}, errors.New("The heartbeat did not reach the front of the event queue before the check timed out.")
 		}
-	}
-}
-
-func waitForPoll(ctx context.Context, d time.Duration) bool {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return false
-	case <-timer.C:
-		return true
 	}
 }
 
@@ -295,7 +285,7 @@ func (s *Service) RunEventLoopback(ctx context.Context, queue *integrations.Serv
 				checks.Wait()
 			}
 		}
-		if !waitForPoll(ctx, time.Second) {
+		if wait.Sleep(ctx, time.Second) != nil {
 			return
 		}
 	}

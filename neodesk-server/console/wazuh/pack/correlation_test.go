@@ -278,7 +278,7 @@ func TestSequenceFile(t *testing.T) {
 			}
 		}
 	}
-	data, err := sequencesJSONL(src.sequences)
+	data, err := jsonLines(src.sequences)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -49,10 +49,6 @@ var defaultPackTiming = packTiming{
 	tail:         5 * time.Minute,
 }
 
-// fenced reports whether a request sent right after a confirmation ends
-// before the lease can run out, also when the next renewal fails.
-func (t packTiming) fenced() bool { return t.renew+t.renewTimeout+t.request < t.lease }
-
 func (t packTiming) claim() time.Duration { return t.work + t.tail + 5*time.Minute }
 
 // errFenced is a change of the manager not sent because the lease was not
@@ -607,12 +603,8 @@ func (r *packRun) main(letGo func()) {
 		if r.gone {
 			return
 		}
-		if p := recover(); p != nil {
-			// A run that broke: its snapshot and record stay for the
-			// recovery job, the lease goes so the job can start
-			letGo()
-			panic(p)
-		}
+		// Also when the run broke: its snapshot and record stay for the
+		// recovery job, the lease goes so the job can start
 		letGo()
 	}()
 	if r.rec.Operation == OpUninstall {

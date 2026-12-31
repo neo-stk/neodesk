@@ -575,7 +575,7 @@ func TestVectors(t *testing.T) {
 		t.Error("no near miss for the dot of signin.use")
 	}
 	// The vectors file is one JSON object per line
-	data, err := vectorsJSONL(src.vectors)
+	data, err := jsonLines(src.vectors)
 	if err != nil {
 		t.Fatal(err)
 	}

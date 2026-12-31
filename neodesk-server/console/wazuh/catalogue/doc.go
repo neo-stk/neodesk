@@ -102,7 +102,7 @@
 //
 // # Rule ids
 //
-// The offsets are cut into blocks (Blocks): 0 to 49 for the root rule and
+// The offsets are cut into blocks: 0 to 49 for the root rule and
 // the category rules, 50 to 199 for event types, 200 to 899 for audit
 // actions, 900 to 999 for correlation rules (Correlations). An offset is
 // given once and never again: people write their own rules on top of
@@ -185,12 +185,11 @@
 // same_field and different_field compare a field of the current event
 // with each counted one; a list must be declared in ossec.conf, and a
 // lookup for absence alerts on every event while the list is empty, so
-// such a rule also needs ListMaintained in the list. Held rows (Held)
-// stay out of the pack until what they need exists.
+// such a rule also needs ListMaintained in the list.
 //
 // # Walking the catalogue
 //
-// Root, Categories, Rows, Blocks, Fields, Vectors and Given return copies
+// Root, Categories, Rows, Fields, Vectors and Given return copies
 // in a fixed order (rule id order, table order), for generators that
 // write files from them.
 package catalogue

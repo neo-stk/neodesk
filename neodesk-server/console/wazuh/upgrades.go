@@ -113,11 +113,6 @@ func scanUpgrade(row scanner) (*upgradeRow, error) {
 // open reports whether Wazuh still works on the upgrade.
 func (u *upgradeRow) open() bool { return u.State == UpgradeQueued || u.State == UpgradeRunning }
 
-// failed reports whether the upgrade ended without the new version.
-func (u *upgradeRow) failed() bool {
-	return u.State == UpgradeFailed || u.State == UpgradeTimedOut
-}
-
 func loadUpgrades(ctx context.Context, q store.Querier, where string, args ...any) ([]*upgradeRow, error) {
 	rows, err := q.Query(ctx, `SELECT `+upgradeColumns+` FROM wazuh_upgrades WHERE `+where, args...)
 	if err != nil {
@@ -207,7 +202,7 @@ func (s *Service) upgradeAgents(ctx context.Context, c *Connection, cl Client, v
 				}
 				if _, err := tx.Exec(ctx, `INSERT INTO wazuh_upgrades (connection_id, agent_id, registered_ms, device_id, org_id, from_version,
 					to_version, task_id, state, code, wave, tries, requested_by, requested_ms, updated_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-					c.ID, t.agent.AgentID, t.agent.RegisteredMS, t.device, nullable(t.orgID), plainVersion(t.agent.Version), version.String(),
+					c.ID, t.agent.AgentID, t.agent.RegisteredMS, t.device, store.NullIfEmpty(t.orgID), plainVersion(t.agent.Version), version.String(),
 					task.TaskID, state, code, wave, tries, by, now, now); err != nil {
 					return err
 				}

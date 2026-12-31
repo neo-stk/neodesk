@@ -49,11 +49,6 @@ type rule struct {
 	weekday    string
 }
 
-// ruleSources make the pack's rules: the catalogue's rule tree and the
-// correlation rules (offsets 900 to 999), which go into a file of their
-// own.
-var ruleSources = []func() []rule{catalogueRules, correlationRules}
-
 // correlationRules are the active correlation rules of the catalogue.
 func correlationRules() []rule {
 	var out []rule
@@ -124,10 +119,7 @@ type source struct {
 }
 
 func sources() (*source, error) {
-	var rules []rule
-	for _, s := range ruleSources {
-		rules = append(rules, s()...)
-	}
+	rules := append(catalogueRules(), correlationRules()...)
 	if err := checkRules(rules); err != nil {
 		return nil, err
 	}
@@ -574,11 +566,11 @@ func deviceDecodersXML() []byte {
 
 // build writes the files for a base and the hash of what it wrote.
 func (s *source) build(base int) (bodies, string, error) {
-	vectors, err := vectorsJSONL(s.vectors)
+	vectors, err := jsonLines(s.vectors)
 	if err != nil {
 		return bodies{}, "", err
 	}
-	sequences, err := sequencesJSONL(s.sequences)
+	sequences, err := jsonLines(s.sequences)
 	if err != nil {
 		return bodies{}, "", err
 	}

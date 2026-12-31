@@ -557,7 +557,6 @@ when its condition holds its alert takes the place of that event's own.
 | 117900 | 10 | 6 sign-ins fail from one address within 300 s: failed passwords, sign-ins blocked while an account or address is locked, and wrong second factors, at the console and the client, also for different accounts | 6 failures, 300 s | T1110 |
 | 117901 | 11 | A sign-in works from an address after 5 or more failed ones from it within 900 s; once, not for every later sign-in | 5 failures before it, 900 s | T1110 |
 | 117902 | 7 | One account (or API token) deletes or bans 10 devices within 600 s; a bulk delete counts once | 10 removals, 600 s | |
-| 117903 | | Kept for a large fleet task by an account that never started one; not in the pack yet | 50 or more devices | |
 | 117904 | 7 | A remote session starts to a device in `neodesk-work-hours` before 07:00 or after 19:00 on the manager's clock | 07:00 to 19:00 | |
 | 117905 | 7 | A remote session starts to a device in `neodesk-work-hours` on a Saturday or Sunday by day (working days Monday to Friday) | Monday to Friday | |
 | 117906 | 8 | A remote session starts to a device in `neodesk-critical-devices` | none | |
@@ -587,10 +586,6 @@ What they catch and don't:
   117900 counts the failures at level 10.
 - 117902 counts per account and server; a bulk delete is one audit entry,
   whatever number of devices it removed (its own rule raises it).
-- 117903 needs memory Wazuh's rules don't have ("an account that never
-  started a task"): NeoDesk will keep `neodesk-operators` filled with the
-  accounts that did. It waits for a stable account id on the fleet events
-  and for that synchronisation, and isn't in the pack until then.
 - 117904 and 117905 are a policy signal for devices you put on the list,
   not proof of an attack. They use the manager's local time when it
   processes the event, not the device's time zone; Wazuh counts 07:00 and
@@ -836,7 +831,7 @@ A new policy from NeoDesk has a new name: replace the file and the line, or the 
 |---|---|---|---|
 | `neodesk-servers` | Host name or address of a NeoDesk server or relay | `server` or `relay` | 117908, 117909 |
 | `neodesk-critical-devices` | NeoDesk device id | Device name | 117906 |
-| `neodesk-operators` | NeoDesk account id | User name | 117903, when it ships |
+| `neodesk-operators` | NeoDesk account id | User name | no rule yet |
 | `neodesk-device-agents` | Wazuh agent id | NeoDesk device id | dashboards and later rules |
 | `neodesk-work-hours` | NeoDesk device id | Device name | 117904, 117905 |
 

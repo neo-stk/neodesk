@@ -21,12 +21,9 @@ var deviceEventsJSON []byte
 // DeviceEvent is one event of the device audit file as the app describes
 // it.
 type DeviceEvent struct {
-	Type        string   `json:"type"`
-	Category    string   `json:"category"`
-	Severity    string   `json:"severity"`
-	Outcome     string   `json:"outcome"`
-	Description string   `json:"description"`
-	Fields      []string `json:"fields"`
+	Type     string   `json:"type"`
+	Category string   `json:"category"`
+	Fields   []string `json:"fields"`
 	// Sample is a line as the app's writer writes it.
 	Sample string `json:"sample"`
 }
@@ -58,18 +55,7 @@ var deviceFile = func() DeviceFile {
 
 // DeviceEvents returns the app's description of the device audit file,
 // as vendored.
-func DeviceEvents() DeviceFile {
-	out := DeviceFile{Schema: deviceFile.Schema}
-	for _, f := range deviceFile.Fields {
-		f.Values = append([]string(nil), f.Values...)
-		out.Fields = append(out.Fields, f)
-	}
-	for _, e := range deviceFile.Events {
-		e.Fields = append([]string(nil), e.Fields...)
-		out.Events = append(out.Events, e)
-	}
-	return out
-}
+func DeviceEvents() DeviceFile { return deviceFile }
 
 // DeviceAuditLocation is the location a line of the device audit file
 // has in Wazuh: the file's path on Windows, macOS or Linux, as the agent

@@ -112,8 +112,7 @@ func TestRecordAnswers(t *testing.T) {
 	}
 	box, _ := integrations.BoxFromKey(make([]byte, 32))
 	s := New(Options{DB: db, Box: box})
-	str := func(v string) *string { return &v }
-	c, err := s.Create(t.Context(), Input{Name: str("record"), APIURL: str(env["WAZUH_API_URL"]), IndexerURL: str(env["WAZUH_INDEXER_URL"]), CACerts: str(env["CA"])}, "test")
+	c, err := s.Create(t.Context(), Input{Name: new("record"), APIURL: new(env["WAZUH_API_URL"]), IndexerURL: new(env["WAZUH_INDEXER_URL"]), CACerts: new(env["CA"])}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}

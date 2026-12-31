@@ -78,19 +78,25 @@ func expect(v Vector, r rule) Vector {
 	return v
 }
 
-// buildVectors makes the vectors from the catalogue and the rules.
-func buildVectors(rules []rule) ([]Vector, error) {
+// rulesByOffset finds the rule at an offset; what names the user in the
+// error of an offset without one.
+func rulesByOffset(rules []rule, what string) func(offset int) (rule, error) {
 	byOffset := map[int]rule{}
 	for _, r := range rules {
 		byOffset[r.offset] = r
 	}
-	at := func(offset int) (rule, error) {
+	return func(offset int) (rule, error) {
 		r, ok := byOffset[offset]
 		if !ok {
-			return rule{}, fmt.Errorf("vectors: no rule at offset %d", offset)
+			return rule{}, fmt.Errorf("%s: no rule at offset %d", what, offset)
 		}
 		return r, nil
 	}
+}
+
+// buildVectors makes the vectors from the catalogue and the rules.
+func buildVectors(rules []rule) ([]Vector, error) {
+	at := rulesByOffset(rules, "vectors")
 	var out []Vector
 
 	// The catalogue's own vectors: each row's sample reaches its rule.
@@ -427,10 +433,10 @@ func marshal(v any) (string, error) {
 	return strings.TrimSuffix(b.String(), "\n"), nil
 }
 
-// vectorsJSONL writes one vector per line.
-func vectorsJSONL(vectors []Vector) ([]byte, error) {
+// jsonLines writes one item per line.
+func jsonLines[T any](items []T) ([]byte, error) {
 	var b bytes.Buffer
-	for _, v := range vectors {
+	for _, v := range items {
 		line, err := marshal(v)
 		if err != nil {
 			return nil, err

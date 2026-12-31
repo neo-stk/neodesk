@@ -157,23 +157,16 @@ func (s *Service) Fields(ctx context.Context, connID string) (*FieldsView, error
 // connection, which people who see the field may not know of.
 const keptHelp = "Kept by a Wazuh connection: written after each agent sync, not by hand."
 
-// KeepFields makes the connection's device fields, takes up the ones it
+// EditKeptFields makes the connection's device fields, takes up the ones it
 // keeps already, or adopts released ones of the same key whose type and
 // values fit (devicefields.Service.KeepFieldsIn), and writes their values.
 // Anything else of one of their keys is ErrFieldsTaken with the key and the
 // reason: kept_taken (another integration keeps it) or kept_misfit
 // (people's field, or another type or other values).
-func (s *Service) KeepFields(ctx context.Context, connID string) (*FieldsView, error) {
-	return s.KeepSelectedFields(ctx, connID, nil)
-}
-
-// KeepSelectedFields takes up a set of keys atomically. An omitted
-// selection keeps the agent's fields.
-func (s *Service) KeepSelectedFields(ctx context.Context, connID string, keys []string) (*FieldsView, error) {
-	return s.EditKeptFields(ctx, connID, keys, nil, nil)
-}
-
-// EditKeptFields applies a console selection under the connection lock.
+//
+// It applies a console selection under the connection lock: keys are taken
+// up atomically, release are let go. No keys and no expected list keep the
+// agent's fields.
 func (s *Service) EditKeptFields(ctx context.Context, connID string, keys, release, expected []string) (*FieldsView, error) {
 	c, err := s.usableConnection(ctx, connID)
 	if err != nil {
@@ -292,25 +285,23 @@ func TakenKey(err error) string {
 	return ""
 }
 
-func ptrTo[T any](v T) *T { return &v }
-
 func agentFieldInput(org, help string) devicefields.Input {
 	choices := make([]devicefields.ChoiceInput, len(agentChoices))
 	for i, c := range agentChoices {
 		choices[i] = devicefields.ChoiceInput{Label: c.label}
 	}
-	return devicefields.Input{OrgID: ptrTo(org), Key: ptrTo(FieldAgent), Label: ptrTo("Wazuh agent"), Type: ptrTo(devicefields.TypeChoice),
-		Help: ptrTo(help), Choices: &choices}
+	return devicefields.Input{OrgID: new(org), Key: new(FieldAgent), Label: new("Wazuh agent"), Type: new(devicefields.TypeChoice),
+		Help: new(help), Choices: &choices}
 }
 
 func versionFieldInput(org, help string) devicefields.Input {
-	return devicefields.Input{OrgID: ptrTo(org), Key: ptrTo(FieldAgentVersion), Label: ptrTo("Wazuh agent version"),
-		Type: ptrTo(devicefields.TypeText), Help: ptrTo(help)}
+	return devicefields.Input{OrgID: new(org), Key: new(FieldAgentVersion), Label: new("Wazuh agent version"),
+		Type: new(devicefields.TypeText), Help: new(help)}
 }
 
 func outdatedFieldInput(org, help string) devicefields.Input {
-	return devicefields.Input{OrgID: ptrTo(org), Key: ptrTo(FieldAgentOutdated), Label: ptrTo("Wazuh agent outdated"),
-		Type: ptrTo(devicefields.TypeYesNo), Help: ptrTo(help)}
+	return devicefields.Input{OrgID: new(org), Key: new(FieldAgentOutdated), Label: new("Wazuh agent outdated"),
+		Type: new(devicefields.TypeYesNo), Help: new(help)}
 }
 
 // ReleaseFields stops keeping a connection's fields: their values are

@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // The refusals of a switch-on.
@@ -315,7 +317,7 @@ func (s *Service) updateAlertImport(ctx context.Context, id string, in AlertImpo
 	err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		if err := affected(tx.Exec(ctx, `UPDATE wazuh_connections SET sync_alerts = ?, min_level = ?, alert_settings = ?, updated_ms = ?,
 			revision = revision + 1 WHERE id = ? AND revision = ? AND `+unclaimed(s.o.DB),
-			boolInt(c.Sync.Alerts), c.MinLevel, string(raw), now, c.ID, c.Revision)); err != nil {
+			store.BoolInt(c.Sync.Alerts), c.MinLevel, string(raw), now, c.ID, c.Revision)); err != nil {
 			return err
 		}
 		if !switchedOn {
@@ -427,11 +429,6 @@ const visibleAlerts = `(c.scope = 'server' OR a.device_id = ''
 
 var raiseStates = map[int]string{RaiseNone: "none", RaisePending: "pending", RaiseDone: "done", RaiseUnfit: "unfit", RaiseExpired: "expired"}
 
-// likeEscape escapes % and _ for LIKE ... ESCAPE '\'.
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}
-
 // Alerts lists imported alerts, newest first.
 func (s *Service) Alerts(ctx context.Context, f AlertFilter) (*AlertList, error) {
 	where := []string{visibleAlerts}
@@ -447,10 +444,7 @@ func (s *Service) Alerts(ctx context.Context, f AlertFilter) (*AlertList, error)
 		if len(f.Connections) == 0 {
 			return &AlertList{Alerts: []AlertView{}, Offset: f.Offset, Limit: f.Limit}, nil
 		}
-		ids := make([]any, len(f.Connections))
-		for i, id := range f.Connections {
-			ids[i] = id
-		}
+		ids := anylist.Of(f.Connections)
 		add(`a.connection_id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, ids...)
 	}
 	if f.DeviceID != "" {
@@ -466,7 +460,7 @@ func (s *Service) Alerts(ctx context.Context, f AlertFilter) (*AlertList, error)
 		add(`a.rule_id = ?`, f.RuleID)
 	}
 	if f.Group != "" {
-		add(`a.rule_groups LIKE ? ESCAPE '\'`, "%,"+likeEscape(f.Group)+",%")
+		add(`a.rule_groups LIKE ? ESCAPE '\'`, "%,"+store.EscapeLike(f.Group)+",%")
 	}
 	if f.FromMS > 0 {
 		add(`a.last_ms >= ?`, f.FromMS)
@@ -729,7 +723,7 @@ func (s *Service) RunAlertRetention(ctx context.Context) {
 		case <-t.C:
 		}
 		if s.o.SyncLease == nil || s.o.SyncLease() {
-			_ = s.PruneAlerts(ctx)
+			jobs.Ran(ctx, s.PruneAlerts(ctx))
 		}
 	}
 }

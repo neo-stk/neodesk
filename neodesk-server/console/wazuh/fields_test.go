@@ -46,7 +46,7 @@ func TestKeptFieldsAreWrittenByTheSyncAndRefusedToPeople(t *testing.T) {
 		if _, err := fl.s.Link(ctx, c.ID, "002", "100000002", "admin"); err != nil {
 			t.Fatal(err)
 		}
-		view, err := fl.s.KeepFields(ctx, c.ID)
+		view, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,12 +62,12 @@ func TestKeptFieldsAreWrittenByTheSyncAndRefusedToPeople(t *testing.T) {
 			t.Errorf("values:\n got  %s\n want %s", got, want)
 		}
 		// Asking again takes them up, nothing doubles
-		if again, err := fl.s.KeepFields(ctx, c.ID); err != nil || len(again.Fields) != 3 {
+		if again, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil); err != nil || len(again.Fields) != 3 {
 			t.Errorf("keep again: %+v %v", again, err)
 		}
 		agent := view.Fields[0]
 		// People are refused; the server writes
-		if _, err := df.Update(ctx, agent.ID, devicefields.Input{Label: ptr("Mine now")}); !isKept(err) {
+		if _, err := df.Update(ctx, agent.ID, devicefields.Input{Label: new("Mine now")}); !isKept(err) {
 			t.Errorf("update by a person: %v", err)
 		}
 		if _, _, err := df.Delete(ctx, agent.ID); !isKept(err) {
@@ -139,12 +139,12 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 		fl.register(c, "001", "100000001")
 		fl.next()
 		fl.sync(c)
-		if _, err := fl.s.KeepFields(ctx, c.ID); err != nil {
+		if _, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		// Another connection of the server can't take the same keys
 		other, _ := fl.connection(ScopeServer, "")
-		if _, err := fl.s.KeepFields(ctx, other.ID); !errors.Is(err, ErrFieldsTaken) || TakenKey(err) != FieldAgent {
+		if _, err := fl.s.EditKeptFields(ctx, other.ID, nil, nil, nil); !errors.Is(err, ErrFieldsTaken) || TakenKey(err) != FieldAgent {
 			t.Errorf("second connection: %v", err)
 		}
 		// Switch off: values gone, fields still kept
@@ -198,7 +198,7 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 		}
 
 		// Deleting the connection releases its fields
-		if _, err := fl.s.KeepFields(ctx, c.ID); err != nil {
+		if _, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		kept, _ := df.KeptFields(ctx, keeperOf(c.ID))
@@ -222,7 +222,7 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 		if _, err := fl.s.Link(ctx, acme.ID, "001", "100000001", "admin"); err != nil {
 			t.Fatal(err)
 		}
-		view, err := fl.s.KeepFields(ctx, acme.ID)
+		view, err := fl.s.EditKeptFields(ctx, acme.ID, nil, nil, nil)
 		if err != nil || len(view.Fields) != 3 || view.Fields[0].OrgID != "acme" {
 			t.Fatalf("organization's fields: %+v %v", view, err)
 		}
@@ -256,7 +256,7 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 				t.Errorf("an orphaned connection's field keeps %d values", n)
 			}
 		}
-		if _, err := df.Update(ctx, view.Fields[1].ID, devicefields.Input{Label: ptr("Version")}); err != nil {
+		if _, err := df.Update(ctx, view.Fields[1].ID, devicefields.Input{Label: new("Version")}); err != nil {
 			t.Errorf("an orphaned connection's field can't be changed: %v", err)
 		}
 	})
@@ -291,7 +291,7 @@ func TestKeptFieldsOnlyTheKeeperWritesAndALateSyncLoses(t *testing.T) {
 		if _, err := fl.s.Link(ctx, c.ID, "001", "100000001", "admin"); err != nil {
 			t.Fatal(err)
 		}
-		view, err := fl.s.KeepFields(ctx, c.ID)
+		view, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -345,14 +345,14 @@ func TestKeepFieldsAdoptsAFittingReleasedDefinition(t *testing.T) {
 		c, _ := fl.connection(ScopeServer, "", active("001", "pc-01", ""))
 		fl.sync(c)
 		ctx := t.Context()
-		first, err := fl.s.KeepFields(ctx, c.ID)
+		first, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := fl.s.ReleaseFields(ctx, c.ID); err != nil {
 			t.Fatal(err)
 		}
-		again, err := fl.s.KeepFields(ctx, c.ID)
+		again, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -366,10 +366,10 @@ func TestKeepFieldsAdoptsAFittingReleasedDefinition(t *testing.T) {
 		if _, _, err := df.Delete(ctx, first.Fields[0].ID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := df.Create(ctx, devicefields.Input{Key: ptr(FieldAgent), Label: ptr("Agent"), Type: ptr(devicefields.TypeText)}); err != nil {
+		if _, err := df.Create(ctx, devicefields.Input{Key: new(FieldAgent), Label: new("Agent"), Type: new(devicefields.TypeText)}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fl.s.KeepFields(ctx, c.ID); !errors.Is(err, ErrFieldsTaken) || TakenKey(err) != FieldAgent || TakenReason(err) != "kept_misfit" {
+		if _, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil); !errors.Is(err, ErrFieldsTaken) || TakenKey(err) != FieldAgent || TakenReason(err) != "kept_misfit" {
 			t.Errorf("a misfit was taken up: %v", err)
 		}
 	})
@@ -390,7 +390,7 @@ func TestKeptValuesFollowTheLinkAndTheOrganization(t *testing.T) {
 		if _, err := fl.s.Link(ctx, c.ID, "001", "100000001", "admin"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fl.s.KeepFields(ctx, c.ID); err != nil {
+		if _, err := fl.s.EditKeptFields(ctx, c.ID, nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		// A person unlinks the agent while the sync computes its values
@@ -441,7 +441,7 @@ func TestCriticalPresetFollowsTheVulnerabilitySync(t *testing.T) {
 		if _, err := fl.s.syncVulnerabilityState(ctx, c, 1); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fl.s.KeepSelectedFields(ctx, c.ID, []string{FieldAgent, FieldAgentVersion, FieldCriticalVulnerabilities}); err != nil {
+		if _, err := fl.s.EditKeptFields(ctx, c.ID, []string{FieldAgent, FieldAgentVersion, FieldCriticalVulnerabilities}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		presets := func(agentPresets bool) string {

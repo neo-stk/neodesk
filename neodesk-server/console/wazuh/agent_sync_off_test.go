@@ -34,7 +34,7 @@ func TestAgentJobsNeedTheAgentsSync(t *testing.T) {
 		if _, err := b.s.RemoveAgent(ctx, ActionRequest{ConnectionID: b.c.ID, DeviceID: dev(1), Account: "admin"}); errors.Is(err, ErrAgentsSyncOff) {
 			t.Errorf("remove was refused for the sync: %v", err)
 		}
-		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: ptr(true)}, "admin"); !errors.Is(err, ErrAgentsSyncOff) {
+		if _, err := b.s.UpdateRollout(ctx, b.c.ID, RolloutInput{Enabled: new(true)}, "admin"); !errors.Is(err, ErrAgentsSyncOff) {
 			t.Errorf("rollout: %v", err)
 		}
 		states, err := b.s.DeviceAgentStates(ctx, dev(1))

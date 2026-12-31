@@ -188,19 +188,11 @@ func judge(ch packCheck, out *LogtestResult, base int) (problem string, site int
 		}
 		return expect + "; Wazuh answered " + got, 0
 	}
-	same := func(a, b []string) bool { return slices.Equal(nonNil(a), nonNil(b)) }
-	if r.Level != ch.v.Level || !same(r.Groups, ch.v.Groups) || !same(r.PCIDSS, ch.v.PCIDSS) || !same(r.GDPR, ch.v.GDPR) ||
-		!same(r.HIPAA, ch.v.HIPAA) || !same(r.NIST80053, ch.v.NIST80053) || !same(r.TSC, ch.v.TSC) || !same(r.MITRE, ch.v.MITRE) {
+	if r.Level != ch.v.Level || !slices.Equal(r.Groups, ch.v.Groups) || !slices.Equal(r.PCIDSS, ch.v.PCIDSS) || !slices.Equal(r.GDPR, ch.v.GDPR) ||
+		!slices.Equal(r.HIPAA, ch.v.HIPAA) || !slices.Equal(r.NIST80053, ch.v.NIST80053) || !slices.Equal(r.TSC, ch.v.TSC) || !slices.Equal(r.MITRE, ch.v.MITRE) {
 		return expect + "; Wazuh answered " + got, 0
 	}
 	return "", 0
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
 }
 
 // describeAnswer says what logtest answered in numbers and the pack's own
@@ -223,7 +215,7 @@ func describeAnswer(out *LogtestResult, want string, ours func(int) bool, expect
 		return "no rule, " + dec
 	case ours(out.Rule.ID):
 		groups := "the expected groups " + strings.Join(expected, ",")
-		if !slices.Equal(nonNil(out.Rule.Groups), nonNil(expected)) {
+		if !slices.Equal(out.Rule.Groups, expected) {
 			groups = fmt.Sprintf("other groups (%d)", len(out.Rule.Groups))
 		}
 		return fmt.Sprintf("rule %d level %d, %s, %s", out.Rule.ID, out.Rule.Level, groups, dec)

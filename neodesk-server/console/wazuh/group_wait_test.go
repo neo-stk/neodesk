@@ -17,7 +17,7 @@ func groupWorld(t *testing.T, db *store.DB) (*fleet, *Connection, *fakeAgents, *
 	t.Helper()
 	fl, _, _, ro := rolloutFleet(t, db)
 	c, f := fl.connection(ScopeOrganization, "acme")
-	c, _, err := fl.s.Update(t.Context(), c.ID, Input{AgentGroup: ptr("neodesk-acme")})
+	c, _, err := fl.s.Update(t.Context(), c.ID, Input{AgentGroup: new("neodesk-acme")})
 	if err != nil {
 		t.Fatal(err)
 	}

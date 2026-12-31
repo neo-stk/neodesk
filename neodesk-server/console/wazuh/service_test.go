@@ -27,9 +27,9 @@ func TestConnectionsAreStoredWithSealedPasswords(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
 		s := testService(t, db)
 		ctx := t.Context()
-		c, err := s.Create(ctx, Input{Name: ptr("Wazuh"), APIURL: ptr("https://wazuh.example.org:55000/"),
-			IndexerURL: ptr("https://wazuh.example.org:9200"), APIUser: ptr("ops"), APIPassword: ptr("Api-Secr3t."),
-			IndexerPassword: ptr("Idx-Secr3t.")}, "admin")
+		c, err := s.Create(ctx, Input{Name: new("Wazuh"), APIURL: new("https://wazuh.example.org:55000/"),
+			IndexerURL: new("https://wazuh.example.org:9200"), APIUser: new("ops"), APIPassword: new("Api-Secr3t."),
+			IndexerPassword: new("Idx-Secr3t.")}, "admin")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -53,14 +53,14 @@ func TestConnectionsAreStoredWithSealedPasswords(t *testing.T) {
 			t.Errorf("view: %s", raw)
 		}
 
-		after, changed, err := s.Update(ctx, c.ID, Input{APIPassword: ptr(integrations.Mask), IndexerPassword: ptr(""), MinLevel: ptr(10),
-			Budget: ptr(60), DashboardURL: ptr("https://dash.example.org"), Sync: &struct {
+		after, changed, err := s.Update(ctx, c.ID, Input{APIPassword: new(integrations.Mask), IndexerPassword: new(""), MinLevel: new(10),
+			Budget: new(60), DashboardURL: new("https://dash.example.org"), Sync: &struct {
 				Agents          *bool `json:"agents"`
 				Alerts          *bool `json:"alerts"`
 				Vulnerabilities *bool `json:"vulnerabilities"`
 				SCA             *bool `json:"sca"`
 				Inventory       *bool `json:"inventory"`
-			}{Agents: ptr(true)}})
+			}{Agents: new(true)}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +82,7 @@ func TestConnectionsAreStoredWithSealedPasswords(t *testing.T) {
 		// A write from an older read changes nothing
 		stale := *c
 		stale.Name = "stale"
-		if err := updateSettings(ctx, db, &stale); !errors.Is(err, ErrChanged) {
+		if err := updateSettingsIn(ctx, db, db, &stale, false); !errors.Is(err, ErrChanged) {
 			t.Errorf("a write of revision 1 over 2: %v", err)
 		}
 
@@ -116,22 +116,22 @@ func TestAConnectionBelongsToItsOrganization(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		org, err := s.Create(ctx, Input{Name: ptr("Fernhill"), Scope: ptr(ScopeOrganization), OrgID: ptr("org1"), APIURL: ptr("https://10.0.0.5:55000")}, "x")
+		org, err := s.Create(ctx, Input{Name: new("Fernhill"), Scope: new(ScopeOrganization), OrgID: new("org1"), APIURL: new("https://10.0.0.5:55000")}, "x")
 		if err != nil || org.OrgID != "org1" {
 			t.Fatalf("an organization's connection: %+v %v", org, err)
 		}
-		server, err := s.Create(ctx, Input{Name: ptr("Server"), APIURL: ptr("https://10.0.0.6:55000")}, "x")
+		server, err := s.Create(ctx, Input{Name: new("Server"), APIURL: new("https://10.0.0.6:55000")}, "x")
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, in := range []Input{{Scope: ptr(ScopeServer)}, {OrgID: ptr("org2")}, {Scope: ptr(ScopeOrganization), OrgID: ptr("org2")}} {
+		for _, in := range []Input{{Scope: new(ScopeServer)}, {OrgID: new("org2")}, {Scope: new(ScopeOrganization), OrgID: new("org2")}} {
 			if _, _, err := s.Update(ctx, org.ID, in); err == nil {
 				t.Errorf("moved %+v", in)
 			} else if bad, ok := IsInvalid(err); !ok || bad.Field != "scope" || !strings.Contains(bad.Message, "make a new connection") {
 				t.Errorf("moving %+v: %v", in, err)
 			}
 		}
-		if _, _, err := s.Update(ctx, server.ID, Input{Scope: ptr(ScopeOrganization), OrgID: ptr("org1")}); err == nil {
+		if _, _, err := s.Update(ctx, server.ID, Input{Scope: new(ScopeOrganization), OrgID: new("org1")}); err == nil {
 			t.Error("a server connection moved into an organization")
 		}
 		// The database holds the pair, whatever the code does
@@ -224,8 +224,8 @@ func TestANewAddressNeedsItsOwnLogin(t *testing.T) {
 	s := testService(t, nil)
 	s.o.Guard = func() *integrations.Guard { return integrations.DefaultGuard }
 	ctx := t.Context()
-	c, err := s.Create(ctx, Input{Name: ptr("W"), APIURL: ptr("https://10.0.0.5:55000"), IndexerURL: ptr("https://10.0.0.5:9200"),
-		APIUser: ptr("ops"), APIPassword: ptr("Old-Passw0rd."), IndexerUser: ptr("ops"), IndexerPassword: ptr("Old-Passw0rd.")}, "x")
+	c, err := s.Create(ctx, Input{Name: new("W"), APIURL: new("https://10.0.0.5:55000"), IndexerURL: new("https://10.0.0.5:9200"),
+		APIUser: new("ops"), APIPassword: new("Old-Passw0rd."), IndexerUser: new("ops"), IndexerPassword: new("Old-Passw0rd.")}, "x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,10 +233,10 @@ func TestANewAddressNeedsItsOwnLogin(t *testing.T) {
 		in    Input
 		field string
 	}{
-		{Input{APIURL: ptr("https://10.0.0.6:55000")}, "api_password"},
-		{Input{APIURL: ptr("https://10.0.0.6:55000"), APIUser: ptr("ops"), APIPassword: ptr(integrations.Mask)}, "api_password"},
-		{Input{APIURL: ptr("https://10.0.0.6:55000"), APIPassword: ptr("New-Passw0rd.")}, "api_password"},
-		{Input{IndexerURL: ptr("https://10.0.0.6:9200"), IndexerUser: ptr("ops")}, "indexer_password"},
+		{Input{APIURL: new("https://10.0.0.6:55000")}, "api_password"},
+		{Input{APIURL: new("https://10.0.0.6:55000"), APIUser: new("ops"), APIPassword: new(integrations.Mask)}, "api_password"},
+		{Input{APIURL: new("https://10.0.0.6:55000"), APIPassword: new("New-Passw0rd.")}, "api_password"},
+		{Input{IndexerURL: new("https://10.0.0.6:9200"), IndexerUser: new("ops")}, "indexer_password"},
 	} {
 		if _, _, err := s.Update(ctx, c.ID, tc.in); err == nil {
 			t.Errorf("%+v went through", tc.in)
@@ -244,7 +244,7 @@ func TestANewAddressNeedsItsOwnLogin(t *testing.T) {
 			t.Errorf("%+v: %v", tc.in, err)
 		}
 	}
-	moved, _, err := s.Update(ctx, c.ID, Input{APIURL: ptr("https://10.0.0.6:55000"), APIUser: ptr("ops2"), APIPassword: ptr("New-Passw0rd.")})
+	moved, _, err := s.Update(ctx, c.ID, Input{APIURL: new("https://10.0.0.6:55000"), APIUser: new("ops2"), APIPassword: new("New-Passw0rd.")})
 	if err != nil || moved.APIURL != "https://10.0.0.6:55000" || moved.APIUser != "ops2" {
 		t.Fatalf("a move with its login: %+v %v", moved, err)
 	}
@@ -260,7 +260,7 @@ func TestANewAddressNeedsItsOwnLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	releaseSetup(ctx, s.o.DB, c.ID, "t")
-	_, _, err = s.Update(ctx, c.ID, Input{IndexerURL: ptr("https://10.0.0.6:9200"), IndexerUser: ptr("x"), IndexerPassword: ptr("New-Passw0rd.")})
+	_, _, err = s.Update(ctx, c.ID, Input{IndexerURL: new("https://10.0.0.6:9200"), IndexerUser: new("x"), IndexerPassword: new("New-Passw0rd.")})
 	if bad, ok := IsInvalid(err); !ok || bad.Field != "indexer_url" || !strings.Contains(bad.Message, "remove them first") {
 		t.Errorf("moving an indexer with objects: %v", err)
 	}
@@ -273,7 +273,7 @@ func TestConnectionSettingsAreChecked(t *testing.T) {
 	s := testService(t, nil)
 	s.o.Guard = func() *integrations.Guard { return integrations.DefaultGuard }
 	good := func() Input {
-		return Input{Name: ptr("Wazuh"), APIURL: ptr("https://10.0.0.5:55000"), IndexerURL: ptr("https://10.0.0.5:9200")}
+		return Input{Name: new("Wazuh"), APIURL: new("https://10.0.0.5:55000"), IndexerURL: new("https://10.0.0.5:9200")}
 	}
 	if _, err := s.Create(t.Context(), good(), "x"); err != nil {
 		t.Fatalf("a Wazuh on the LAN: %v", err)
@@ -283,30 +283,30 @@ func TestConnectionSettingsAreChecked(t *testing.T) {
 		field string
 		edit  func(*Input)
 	}{
-		{"name", func(in *Input) { in.Name = ptr("") }},
+		{"name", func(in *Input) { in.Name = new("") }},
 		{"api_url", func(in *Input) { in.APIURL = nil }},
-		{"api_url", func(in *Input) { in.APIURL = ptr("http://10.0.0.5:55000") }},
-		{"api_url", func(in *Input) { in.APIURL = ptr("https://127.0.0.1:55000") }},
-		{"api_url", func(in *Input) { in.APIURL = ptr("https://169.254.169.254") }},
-		{"api_url", func(in *Input) { in.APIURL = ptr("https://user:pw@10.0.0.5:55000") }},
-		{"api_url", func(in *Input) { in.APIURL = ptr("https://10.0.0.5:55000/?x=1") }},
-		{"indexer_url", func(in *Input) { in.IndexerURL = ptr("https://localhost:9200") }},
-		{"dashboard_url", func(in *Input) { in.DashboardURL = ptr("ftp://dash") }},
-		{"api_user", func(in *Input) { in.APIUser = ptr("neo desk") }},
-		{"indexer_user", func(in *Input) { in.IndexerUser = ptr(strings.Repeat("a", 65)) }},
-		{"ca_certs", func(in *Input) { in.CACerts = ptr("not a certificate") }},
-		{"ca_certs", func(in *Input) { in.CACerts = ptr("Wazuh root CA\n" + ca) }},
-		{"ca_certs", func(in *Input) { in.CACerts = ptr(ca + "\nsee the wiki\n" + ca) }},
-		{"ca_certs", func(in *Input) { in.CACerts = ptr(ca + "trailing words") }},
+		{"api_url", func(in *Input) { in.APIURL = new("http://10.0.0.5:55000") }},
+		{"api_url", func(in *Input) { in.APIURL = new("https://127.0.0.1:55000") }},
+		{"api_url", func(in *Input) { in.APIURL = new("https://169.254.169.254") }},
+		{"api_url", func(in *Input) { in.APIURL = new("https://user:pw@10.0.0.5:55000") }},
+		{"api_url", func(in *Input) { in.APIURL = new("https://10.0.0.5:55000/?x=1") }},
+		{"indexer_url", func(in *Input) { in.IndexerURL = new("https://localhost:9200") }},
+		{"dashboard_url", func(in *Input) { in.DashboardURL = new("ftp://dash") }},
+		{"api_user", func(in *Input) { in.APIUser = new("neo desk") }},
+		{"indexer_user", func(in *Input) { in.IndexerUser = new(strings.Repeat("a", 65)) }},
+		{"ca_certs", func(in *Input) { in.CACerts = new("not a certificate") }},
+		{"ca_certs", func(in *Input) { in.CACerts = new("Wazuh root CA\n" + ca) }},
+		{"ca_certs", func(in *Input) { in.CACerts = new(ca + "\nsee the wiki\n" + ca) }},
+		{"ca_certs", func(in *Input) { in.CACerts = new(ca + "trailing words") }},
 		{"ca_certs", func(in *Input) {
-			in.CACerts = ptr("-----BEGIN CERTIFICATE-----\nbroken\n-----END CERTIFICATE-----\n" + ca)
+			in.CACerts = new("-----BEGIN CERTIFICATE-----\nbroken\n-----END CERTIFICATE-----\n" + ca)
 		}},
-		{"min_level", func(in *Input) { in.MinLevel = ptr(17) }},
-		{"request_budget_count", func(in *Input) { in.Budget = ptr(0) }},
-		{"request_budget_count", func(in *Input) { in.Budget = ptr(301) }},
-		{"scope", func(in *Input) { in.Scope = ptr("device_group") }},
-		{"org_id", func(in *Input) { in.Scope = ptr(ScopeOrganization) }},
-		{"org_id", func(in *Input) { in.OrgID = ptr("org1") }},
+		{"min_level", func(in *Input) { in.MinLevel = new(17) }},
+		{"request_budget_count", func(in *Input) { in.Budget = new(0) }},
+		{"request_budget_count", func(in *Input) { in.Budget = new(301) }},
+		{"scope", func(in *Input) { in.Scope = new("device_group") }},
+		{"org_id", func(in *Input) { in.Scope = new(ScopeOrganization) }},
+		{"org_id", func(in *Input) { in.OrgID = new("org1") }},
 	} {
 		in := good()
 		tc.edit(&in)
@@ -317,14 +317,14 @@ func TestConnectionSettingsAreChecked(t *testing.T) {
 	}
 	// Two certificates with blank lines around them are fine
 	in := good()
-	in.CACerts = ptr("\n" + ca + "\n\n" + ca + "\n")
+	in.CACerts = new("\n" + ca + "\n\n" + ca + "\n")
 	if _, err := s.Create(t.Context(), in, "x"); err != nil {
 		t.Errorf("two certificates: %v", err)
 	}
 	// Without the key file nothing secret can be stored
 	s.o.Box = nil
 	in = good()
-	in.APIPassword = ptr("pw")
+	in.APIPassword = new("pw")
 	if _, err := s.Create(t.Context(), in, "x"); err != integrations.ErrNoKey {
 		t.Errorf("without a key: %v", err)
 	}
@@ -352,7 +352,7 @@ func TestTheAuditFileSwitchIsStored(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
 		s := testService(t, db)
 		ctx := t.Context()
-		c, err := s.Create(ctx, Input{Name: ptr("Wazuh"), APIURL: ptr("https://wazuh.example.org:55000")}, "admin")
+		c, err := s.Create(ctx, Input{Name: new("Wazuh"), APIURL: new("https://wazuh.example.org:55000")}, "admin")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -360,7 +360,7 @@ func TestTheAuditFileSwitchIsStored(t *testing.T) {
 			t.Fatal("a new connection has the audit file switch on")
 		}
 		for _, on := range []bool{true, false} {
-			_, changed, err := s.Update(ctx, c.ID, Input{AuditFile: ptr(on)})
+			_, changed, err := s.Update(ctx, c.ID, Input{AuditFile: new(on)})
 			if err != nil || !contains(changed, "audit_file") {
 				t.Fatalf("switch to %v: %v %v", on, changed, err)
 			}
@@ -368,7 +368,7 @@ func TestTheAuditFileSwitchIsStored(t *testing.T) {
 				t.Errorf("stored %v, want %v", got.AuditFile, on)
 			}
 		}
-		made, err := s.Create(ctx, Input{Name: ptr("Other"), APIURL: ptr("https://wazuh2.example.org:55000"), AuditFile: ptr(true)}, "admin")
+		made, err := s.Create(ctx, Input{Name: new("Other"), APIURL: new("https://wazuh2.example.org:55000"), AuditFile: new(true)}, "admin")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -445,7 +445,7 @@ func TestAnOrganizationsConnectionNeedsItsGroup(t *testing.T) {
 
 		// The second of the two writes fails
 		fl.exec(`ALTER TABLE wazuh_connections RENAME COLUMN sca_policy TO sca_policy_away`)
-		if _, err := fl.s.Create(ctx, Input{Name: ptr("Acme 2"), Scope: ptr(ScopeOrganization), OrgID: ptr("acme"), APIURL: ptr("https://10.0.0.7:55000"), Sync: syncAgents(true)}, "x"); err == nil {
+		if _, err := fl.s.Create(ctx, Input{Name: new("Acme 2"), Scope: new(ScopeOrganization), OrgID: new("acme"), APIURL: new("https://10.0.0.7:55000"), Sync: syncAgents(true)}, "x"); err == nil {
 			t.Fatal("the connection was made without its second write")
 		}
 		if n := count("wazuh_connections"); n != 1 {

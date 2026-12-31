@@ -152,10 +152,10 @@ type alertFleet struct {
 func newAlertFleet(t *testing.T, db *store.DB, scope, org string) *alertFleet {
 	t.Helper()
 	fl := newFleet(t, db)
-	in := Input{Name: ptr("Wazuh " + scope + org), APIURL: ptr("https://wazuh.example.org:55000"), Scope: ptr(scope),
-		IndexerURL: ptr("https://wazuh.example.org:9200"), IndexerUser: ptr("neodesk"), IndexerPassword: ptr("Idx-Secr3t."), Sync: syncAgents(true)}
+	in := Input{Name: new("Wazuh " + scope + org), APIURL: new("https://wazuh.example.org:55000"), Scope: new(scope),
+		IndexerURL: new("https://wazuh.example.org:9200"), IndexerUser: new("neodesk"), IndexerPassword: new("Idx-Secr3t."), Sync: syncAgents(true)}
 	if org != "" {
-		in.OrgID = ptr(org)
+		in.OrgID = new(org)
 	}
 	c, err := fl.s.Create(t.Context(), in, "test")
 	if err != nil {
@@ -184,7 +184,7 @@ func newAlertFleet(t *testing.T, db *store.DB, scope, org string) *alertFleet {
 
 func (af *alertFleet) switchOn(backfill int) {
 	af.t.Helper()
-	c, _, err := af.s.UpdateAlertImport(af.t.Context(), af.c.ID, AlertImportInput{Enabled: ptr(true), BackfillHours: ptr(backfill)})
+	c, _, err := af.s.UpdateAlertImport(af.t.Context(), af.c.ID, AlertImportInput{Enabled: new(true), BackfillHours: new(backfill)})
 	if err != nil {
 		af.t.Fatal(err)
 	}
@@ -897,7 +897,7 @@ func TestAlertSwitchOnStartsThenOrBackfills(t *testing.T) {
 		if res := af.poll(); res.New != 1 {
 			t.Fatalf("the alert after the switch-on: %+v", res)
 		}
-		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: ptr(false)}); err != nil {
+		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: new(false)}); err != nil {
 			t.Fatal(err)
 		}
 		af.idx.add(alertDoc(af.now.Add(time.Second), "master", "11.3", "001", 10, "5762"))
@@ -932,8 +932,8 @@ func TestAlertFeedIdentity(t *testing.T) {
 			t.Fatalf("%d pending", n)
 		}
 		// Another indexer
-		if _, _, err := af.s.Update(t.Context(), af.c.ID, Input{IndexerURL: ptr("https://other.example.org:9200"), IndexerUser: ptr("neodesk"),
-			IndexerPassword: ptr("Idx-Secr3t.")}); err != nil {
+		if _, _, err := af.s.Update(t.Context(), af.c.ID, Input{IndexerURL: new("https://other.example.org:9200"), IndexerUser: new("neodesk"),
+			IndexerPassword: new("Idx-Secr3t.")}); err != nil {
 			t.Fatal(err)
 		}
 		af.raiser.fail = nil
@@ -951,8 +951,8 @@ func TestAlertFeedIdentity(t *testing.T) {
 		var once sync.Once
 		af.idx.before = func(AlertQuery) {
 			once.Do(func() {
-				_, _, _ = af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: ptr(false)})
-				_, _, _ = af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: ptr(true)})
+				_, _, _ = af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: new(false)})
+				_, _, _ = af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: new(true)})
 			})
 		}
 		af.idx.add(alertDoc(af.now.Add(time.Second), "master", "12.2", "001", 10, "5760"))
@@ -1043,7 +1043,7 @@ func TestAlertAboutADeviceAuditLineIsNotOwn(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The session row is level 3
-		if _, _, err := af.s.Update(t.Context(), af.c.ID, Input{MinLevel: ptr(3)}); err != nil {
+		if _, _, err := af.s.Update(t.Context(), af.c.ID, Input{MinLevel: new(3)}); err != nil {
 			t.Fatal(err)
 		}
 		af.switchOn(0)
@@ -1092,7 +1092,7 @@ func TestImportedEndpointDetectionRaisesOneNeoDeskAlert(t *testing.T) {
 		}
 		engine := alerts.New(alerts.Options{DB: db, Integrations: integrations.New(integrations.Options{DB: db})})
 		af.s.SetAlertRaiser(engineRaiser{e: engine, db: db})
-		if _, _, err := af.s.Update(ctx, af.c.ID, Input{MinLevel: ptr(3)}); err != nil {
+		if _, _, err := af.s.Update(ctx, af.c.ID, Input{MinLevel: new(3)}); err != nil {
 			t.Fatal(err)
 		}
 		af.switchOn(0)
@@ -1189,13 +1189,13 @@ func TestAlertOrganizationConnection(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
 		af := newAlertFleet(t, db, ScopeOrganization, "acme")
 		af.exec(`UPDATE wazuh_connections SET sync_agents = 0 WHERE id = ?`, af.c.ID)
-		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: ptr(true)}); err == nil || !strings.Contains(err.Error(), "agent sync") {
+		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: new(true)}); err == nil || !strings.Contains(err.Error(), "agent sync") {
 			t.Fatalf("switched on without the agents sync: %v", err)
 		}
 		af.exec(`UPDATE wazuh_connections SET sync_agents = 1, agent_group = '' WHERE id = ?`, af.c.ID)
 		// Without an agent group every agent of a shared manager would count
 		// (a connection made before groups were required)
-		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: ptr(true)}); err == nil || !strings.Contains(err.Error(), "agent group") {
+		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{Enabled: new(true)}); err == nil || !strings.Contains(err.Error(), "agent group") {
 			t.Fatalf("switched on without an agent group: %v", err)
 		}
 		af.exec(`UPDATE wazuh_connections SET agent_group = 'default' WHERE id = ?`, af.c.ID)
@@ -1314,7 +1314,7 @@ func TestAlertRetention(t *testing.T) {
 		withVar(t, &maxAlertRows, 4)
 		af := newAlertFleet(t, db, ScopeServer, "")
 		af.exec(`UPDATE wazuh_connections SET request_budget = 300 WHERE id = ?`, af.c.ID)
-		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{KeepDays: ptr(1)}); err != nil {
+		if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{KeepDays: new(1)}); err != nil {
 			t.Fatal(err)
 		}
 		af.switchOn(24)

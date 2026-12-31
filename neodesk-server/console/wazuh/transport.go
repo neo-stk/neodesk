@@ -161,9 +161,6 @@ type endpoint struct {
 // certFingerprint is the SHA-256 of the certificate the endpoint's server
 // last showed, "" before an answer.
 func (e *endpoint) certFingerprint() string {
-	if e == nil {
-		return ""
-	}
 	s, _ := e.cert.Load().(string)
 	return s
 }

@@ -67,8 +67,8 @@ func TestProducersMatchTheFixtures(t *testing.T) {
 	// The audit fixtures use the feed's own AuditData, so a renamed key
 	// changes both sides: hold every field the encoder reads from the feed
 	// to its value.
-	ev := s.AuditEvent(ctx, auditlog.Stored{ID: 1, CreatedAt: "2026-12-05T10:15:00.123000Z", UserID: ptr(int64(7)),
-		Action: "role_changed", Details: ptr("viewer to admin"), IP: ptr("198.51.100.7"), TargetUserID: ptr(int64(12)),
+	ev := s.AuditEvent(ctx, auditlog.Stored{ID: 1, CreatedAt: "2026-12-05T10:15:00.123000Z", UserID: new(int64(7)),
+		Action: "role_changed", Details: new("viewer to admin"), IP: new("198.51.100.7"), TargetUserID: new(int64(12)),
 		Seq: 4711, PrevHash: "cd", Hash: "ab"})
 	v := leaves(t, mustEncode(t, queued(t, ev), input()))
 	for p, want := range map[string]any{"neodesk.actor.id": "7", "neodesk.actor.name": "olga", "neodesk.actor.ip": "198.51.100.7",
@@ -79,8 +79,8 @@ func TestProducersMatchTheFixtures(t *testing.T) {
 			t.Errorf("audit feed: %s is %v, want %v", p, v[p], want)
 		}
 	}
-	ev = s.AuditEvent(ctx, auditlog.Stored{ID: 2, CreatedAt: "2026-12-05T10:15:00.123000Z", UserID: ptr(int64(7)),
-		Action: "totp_failed", Details: ptr("Method: recovery"), Seq: 4712, PrevHash: "ab", Hash: "ef"})
+	ev = s.AuditEvent(ctx, auditlog.Stored{ID: 2, CreatedAt: "2026-12-05T10:15:00.123000Z", UserID: new(int64(7)),
+		Action: "totp_failed", Details: new("Method: recovery"), Seq: 4712, PrevHash: "ab", Hash: "ef"})
 	v = leaves(t, mustEncode(t, queued(t, ev), input()))
 	if v["neodesk.signin.second_factor"] != "recovery" || v["neodesk.signin.channel"] != "console" || v["neodesk.signin.method"] != "password" {
 		t.Errorf("audit feed sign-in: %v", v)

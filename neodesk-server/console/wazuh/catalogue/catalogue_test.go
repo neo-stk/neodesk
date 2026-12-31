@@ -131,7 +131,7 @@ func TestCompareLedgers(t *testing.T) {
 // A full block means the next row has no id: make room before it comes.
 func TestBlocksHaveRoom(t *testing.T) {
 	ledger := readLedger(t)
-	bs := Blocks()
+	bs := blocks
 	for i, b := range bs {
 		if b.First < 0 || b.Last >= Size || b.First > b.Last {
 			t.Errorf("block %s (%d to %d) is outside 0 to %d", b.Name, b.First, b.Last, Size-1)
@@ -451,11 +451,6 @@ func TestWalkIsStable(t *testing.T) {
 	f[0].Values[0] = "changed"
 	if Fields()[0].Values[0] != "neodesk" {
 		t.Fatal("Fields hands out the table itself")
-	}
-	b := Blocks()
-	b[1].Last = 60
-	if EventBlock().Last != 199 || Blocks()[1].Last != 199 {
-		t.Fatal("Blocks hands out the blocks themselves")
 	}
 	c := Categories()
 	c[0].Match[0].Value = "changed"

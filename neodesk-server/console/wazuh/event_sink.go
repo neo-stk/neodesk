@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/encode"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 type eventFile struct {
@@ -55,10 +56,7 @@ func (k *eventSink) Targets(ctx context.Context, ev integrations.Event) ([]strin
 	if len(orgs) == 0 {
 		orgs = []string{""}
 	}
-	args := make([]any, len(orgs))
-	for i, org := range orgs {
-		args[i] = org
-	}
+	args := anylist.Of(orgs)
 	rows, err := s.o.DB.Query(ctx, `SELECT id, scope, COALESCE(org_id, ''), event_settings FROM wazuh_connections
 		WHERE event_enabled = 1 AND enabled = 1
 		AND (scope = 'server' OR (org_id <> '' AND org_id IN (?`+strings.Repeat(", ?", len(orgs)-1)+`)))`, args...)

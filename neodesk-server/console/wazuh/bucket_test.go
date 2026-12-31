@@ -38,40 +38,40 @@ func TestTheBucketKeepsTheBudget(t *testing.T) {
 	clk := &clock{t: time.Unix(1_800_000_000, 0)}
 	b := newBucket(30, clk.now)
 	for i := range 30 {
-		if d, _ := b.reserve(); d != 0 {
+		if d, _ := b.reserveFor(TargetAPI); d != 0 {
 			t.Fatalf("request %d waits %v", i+1, d)
 		}
 	}
-	if d, _ := b.reserve(); d != 2*time.Second {
+	if d, _ := b.reserveFor(TargetAPI); d != 2*time.Second {
 		t.Errorf("the 31st waits %v, want 2s", d)
 	}
-	if d, _ := b.reserve(); d != 4*time.Second {
+	if d, _ := b.reserveFor(TargetAPI); d != 4*time.Second {
 		t.Errorf("the 32nd waits %v, want 4s", d)
 	}
 	clk.add(time.Minute + 4*time.Second)
 	for i := range 30 {
-		if d, _ := b.reserve(); d != 0 {
+		if d, _ := b.reserveFor(TargetAPI); d != 0 {
 			t.Fatalf("after a minute, request %d waits %v", i+1, d)
 		}
 	}
 	// A 429 closes the bucket for Wazuh's minute, also with tokens left
 	b.setRate(30)
 	clk.add(time.Hour)
-	until := b.block(defaultBlock)
-	if d, closed := b.reserve(); d != time.Minute || !closed.Equal(until) {
+	until := b.blockFor(TargetAPI, defaultBlock)
+	if d, closed := b.reserveFor(TargetAPI); d != time.Minute || !closed.Equal(until) {
 		t.Errorf("after a 429: wait %v until %v, want a minute", d, closed)
 	}
 	clk.add(time.Minute)
-	if d, _ := b.reserve(); d != 0 {
+	if d, _ := b.reserveFor(TargetAPI); d != 0 {
 		t.Errorf("a minute after the 429: wait %v", d)
 	}
 	// A smaller budget takes effect at once
 	clk.add(time.Hour)
 	b.setRate(6)
 	for range 6 {
-		b.reserve()
+		b.reserveFor(TargetAPI)
 	}
-	if d, _ := b.reserve(); d != 10*time.Second {
+	if d, _ := b.reserveFor(TargetAPI); d != 10*time.Second {
 		t.Errorf("at 6 a minute: %v, want 10s", d)
 	}
 }
@@ -81,14 +81,14 @@ func TestTheBucketKeepsTheBudget(t *testing.T) {
 func TestWaitingEndsWithTheContextAndIsCounted(t *testing.T) {
 	b := newBucket(60, time.Now)
 	for range 60 {
-		b.reserve()
+		b.reserveFor(TargetAPI)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	if _, err := b.Wait(ctx); err == nil {
+	if _, err := b.WaitFor(ctx, TargetAPI); err == nil {
 		t.Fatal("waited past the context")
 	}
-	if d, err := b.Wait(context.Background()); err != nil || d < 900*time.Millisecond || d > 1100*time.Millisecond {
+	if d, err := b.WaitFor(context.Background(), TargetAPI); err != nil || d < 900*time.Millisecond || d > 1100*time.Millisecond {
 		t.Errorf("the next request waited %v (%v), want about a second: the given-up token came back", d, err)
 	}
 

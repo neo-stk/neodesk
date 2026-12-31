@@ -444,20 +444,6 @@ func listConnections(ctx context.Context, q store.Querier) ([]*Connection, error
 	return out, rows.Err()
 }
 
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-
 func ownedJSON(o Owned) string {
 	if o.IsEmpty() {
 		return ""
@@ -469,10 +455,10 @@ func ownedJSON(o Owned) string {
 func insertConnection(ctx context.Context, q store.Querier, c *Connection) error {
 	_, err := q.Exec(ctx, `INSERT INTO wazuh_connections (`+columns+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, c.Scope, nullable(c.OrgID), c.Name, boolInt(c.Enabled), c.APIURL, c.APIUser, c.APIPasswordSealed, c.IndexerURL,
-		c.IndexerUser, c.IndexerPasswordSealed, c.CACerts, c.DashboardURL, c.MinLevel, boolInt(c.Sync.Agents),
-		boolInt(c.Sync.Alerts), boolInt(c.Sync.Vulnerabilities), boolInt(c.Sync.SCA), boolInt(c.Sync.Inventory), c.Budget,
-		c.Version, c.ClusterName, c.DetectedMS, c.LastTestMS, boolInt(c.LastTestOK), c.LastTest, c.SetupSuffix,
+		c.ID, c.Scope, store.NullIfEmpty(c.OrgID), c.Name, store.BoolInt(c.Enabled), c.APIURL, c.APIUser, c.APIPasswordSealed, c.IndexerURL,
+		c.IndexerUser, c.IndexerPasswordSealed, c.CACerts, c.DashboardURL, c.MinLevel, store.BoolInt(c.Sync.Agents),
+		store.BoolInt(c.Sync.Alerts), store.BoolInt(c.Sync.Vulnerabilities), store.BoolInt(c.Sync.SCA), store.BoolInt(c.Sync.Inventory), c.Budget,
+		c.Version, c.ClusterName, c.DetectedMS, c.LastTestMS, store.BoolInt(c.LastTestOK), c.LastTest, c.SetupSuffix,
 		ownedJSON(c.Owned), c.APIPasswordPending, c.IndexerPasswordPending, c.ClaimToken, c.ClaimUntilMS, c.OrgMissingSinceMS,
 		c.PackBase, packJSON(c.Pack), runJSON(c.PackRun), c.PackSnapshot, c.PackAudit, c.Revision, c.CreatedBy, c.CreatedMS, c.UpdatedMS)
 	return err
@@ -512,21 +498,12 @@ func unclaimed(db *store.DB) string {
 	return `(setup_claim_token = '' OR setup_claim_until_ms < ` + dbNow(db) + `)`
 }
 
-// updateSettings writes what people set, when the row is still at
+// updateSettingsIn writes what people set, when the row is still at
 // c.Revision and no setup holds it; it moves the revision on. A change of
 // the API address holds only while no run of the content pack left files
 // to put back (pack_snapshot): that check is in the write itself, since
 // a run can leave its snapshot after the row was read.
-func updateSettings(ctx context.Context, db *store.DB, c *Connection) error {
-	return updateSettingsIf(ctx, db, c, false)
-}
-
-func updateSettingsIf(ctx context.Context, db *store.DB, c *Connection, addressChanged bool) error {
-	return updateSettingsIn(ctx, db, db, c, addressChanged)
-}
-
-// updateSettingsIn is updateSettingsIf with q, a transaction of the
-// caller's.
+// addressChanged asks for it. q is db or a transaction of the caller's.
 func updateSettingsIn(ctx context.Context, db *store.DB, q store.Querier, c *Connection, addressChanged bool) error {
 	cond := ""
 	if addressChanged {
@@ -536,9 +513,9 @@ func updateSettingsIn(ctx context.Context, db *store.DB, q store.Querier, c *Con
 		api_password_sealed = ?, indexer_url = ?, indexer_user = ?, indexer_password_sealed = ?, ca_certs = ?, dashboard_url = ?,
 		min_level = ?, sync_agents = ?, sync_alerts = ?, sync_vulnerabilities = ?, sync_sca = ?, sync_inventory = ?,
 		request_budget = ?, pack_base = ?, agent_group = ?, audit_file = ?, sca_policy = ?, client_min_version = ?, whole_manager = ?, proven_ms = ?, indexer_proven_ms = ?, manager_host = ?, api_cert_sha256 = ?, updated_ms = ?, revision = revision + 1 WHERE id = ? AND revision = ? AND `+unclaimed(db)+cond,
-		c.Name, boolInt(c.Enabled), c.APIURL, c.APIUser, c.APIPasswordSealed, c.IndexerURL, c.IndexerUser,
-		c.IndexerPasswordSealed, c.CACerts, c.DashboardURL, c.MinLevel, boolInt(c.Sync.Agents), boolInt(c.Sync.Alerts),
-		boolInt(c.Sync.Vulnerabilities), boolInt(c.Sync.SCA), boolInt(c.Sync.Inventory), c.Budget, c.PackBase, c.AgentGroup, boolInt(c.AuditFile), boolInt(c.SCAPolicy), c.ClientMinVersion, boolInt(c.WholeManager), c.ProvenMS, c.IndexerProvenMS, c.ManagerHost, c.APICertSHA256, c.UpdatedMS, c.ID,
+		c.Name, store.BoolInt(c.Enabled), c.APIURL, c.APIUser, c.APIPasswordSealed, c.IndexerURL, c.IndexerUser,
+		c.IndexerPasswordSealed, c.CACerts, c.DashboardURL, c.MinLevel, store.BoolInt(c.Sync.Agents), store.BoolInt(c.Sync.Alerts),
+		store.BoolInt(c.Sync.Vulnerabilities), store.BoolInt(c.Sync.SCA), store.BoolInt(c.Sync.Inventory), c.Budget, c.PackBase, c.AgentGroup, store.BoolInt(c.AuditFile), store.BoolInt(c.SCAPolicy), c.ClientMinVersion, store.BoolInt(c.WholeManager), c.ProvenMS, c.IndexerProvenMS, c.ManagerHost, c.APICertSHA256, c.UpdatedMS, c.ID,
 		c.Revision))
 	if err == nil {
 		c.Revision++
@@ -551,7 +528,7 @@ func updateSettingsIn(ctx context.Context, db *store.DB, q store.Querier, c *Con
 func updateFindings(ctx context.Context, q store.Querier, c *Connection) error {
 	return affected(q.Exec(ctx, `UPDATE wazuh_connections SET version = ?, cluster_name = ?, detected_ms = ?, last_test_ms = ?,
 		last_test_ok = ?, last_test = ?, manager_host = ?, api_cert_sha256 = ?, proven_ms = ?, indexer_proven_ms = ? WHERE id = ? AND revision = ?`,
-		c.Version, c.ClusterName, c.DetectedMS, c.LastTestMS, boolInt(c.LastTestOK), c.LastTest, c.ManagerHost, c.APICertSHA256, c.ProvenMS, c.IndexerProvenMS, c.ID, c.Revision))
+		c.Version, c.ClusterName, c.DetectedMS, c.LastTestMS, store.BoolInt(c.LastTestOK), c.LastTest, c.ManagerHost, c.APICertSHA256, c.ProvenMS, c.IndexerProvenMS, c.ID, c.Revision))
 }
 
 // saveSetup writes what a running setup or removal did: its suffix, its

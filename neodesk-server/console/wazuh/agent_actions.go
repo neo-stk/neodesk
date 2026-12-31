@@ -404,7 +404,7 @@ func (s *Service) actionAnswered(ctx context.Context, j *jobRow, r agentResult, 
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO wazuh_adoptions (connection_id, agent_id, registered_ms, agent_name, device_id, device_key, org_id,
 				key_fp, adopted_by, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, j.ConnectionID, j.AgentID, j.RegisteredMS, j.AgentName,
-				j.DeviceID, deviceKey, nullable(j.OrgID), r.Report.KeyFP, j.RequestedBy, nowMS); err != nil {
+				j.DeviceID, deviceKey, store.NullIfEmpty(j.OrgID), r.Report.KeyFP, j.RequestedBy, nowMS); err != nil {
 				return err
 			}
 			outcome = "managed by NeoDesk"
@@ -485,7 +485,7 @@ func (s *Service) holdAdoption(ctx context.Context, j *jobRow, keyFP string) {
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO wazuh_adoptions (connection_id, agent_id, registered_ms, agent_name, device_id, device_key, org_id,
 			key_fp, adopted_by, created_ms, pending) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`, j.ConnectionID, j.AgentID, j.RegisteredMS,
-			j.AgentName, j.DeviceID, j.DeviceKey, nullable(j.OrgID), keyFP, j.RequestedBy, s.o.Now().UnixMilli()); err != nil {
+			j.AgentName, j.DeviceID, j.DeviceKey, store.NullIfEmpty(j.OrgID), keyFP, j.RequestedBy, s.o.Now().UnixMilli()); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE wazuh_agent_jobs SET code = ?, message = ?, updated_ms = ? WHERE connection_id = ? AND device_id = ?

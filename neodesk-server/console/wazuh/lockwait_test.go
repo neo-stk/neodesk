@@ -18,7 +18,7 @@ func TestAlertRetentionWithNothingOldLeavesTheWriterAlone(t *testing.T) {
 	withVar(t, &pruneBatch, 2)
 	af := newAlertFleet(t, db, ScopeServer, "")
 	af.exec(`UPDATE wazuh_connections SET request_budget = 300 WHERE id = ?`, af.c.ID)
-	if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{KeepDays: ptr(1)}); err != nil {
+	if _, _, err := af.s.UpdateAlertImport(t.Context(), af.c.ID, AlertImportInput{KeepDays: new(1)}); err != nil {
 		t.Fatal(err)
 	}
 	af.switchOn(24)

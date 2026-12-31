@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/wait"
 )
 
 // DefaultBudget is how many requests a connection sends a minute when it
@@ -76,11 +78,8 @@ func (b *bucket) refill() {
 	b.last = now
 }
 
-// block closes the bucket for d (a 429) and answers until when. A
-// shorter block than one already there changes nothing.
-func (b *bucket) block(d time.Duration) time.Time { return b.blockFor(TargetAPI, d) }
-
-// blockFor closes the bucket for one target.
+// blockFor closes the bucket for one target for d (a 429) and answers
+// until when. A shorter block than one already there changes nothing.
 func (b *bucket) blockFor(target string, d time.Duration) time.Time {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -91,11 +90,9 @@ func (b *bucket) blockFor(target string, d time.Duration) time.Time {
 	return b.closed[target]
 }
 
-// reserve takes a token and says how long to wait before using it: zero
-// when one was there and the bucket is open. The token is taken either
-// way, so requests that wait are served in order.
-func (b *bucket) reserve() (time.Duration, time.Time) { return b.reserveFor(TargetAPI) }
-
+// reserveFor takes a token for a request to one target and says how long
+// to wait before using it: zero when one was there and the bucket is open.
+// The token is taken either way, so requests that wait are served in order.
 func (b *bucket) reserveFor(target string) (time.Duration, time.Time) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -118,15 +115,13 @@ func (b *bucket) giveBack() {
 	b.tokens++
 }
 
-// Wait takes a token, waiting for it when the budget is used up or a
+// WaitFor takes a token for a request to one target, waiting for it when the budget is used up or a
 // rate limit closed the bucket, and answers how long it waited. It gives
 // up when ctx ends, and at once with a *limitedError when a rate limit
 // lasts longer than ctx may wait. A request that wakes looks again: a 429
 // that came while it waited closes the bucket for it too.
-func (b *bucket) Wait(ctx context.Context) (time.Duration, error) { return b.WaitFor(ctx, TargetAPI) }
-
-// WaitFor is Wait for a request to one target: only that target's rate
-// limit holds it.
+//
+// Only the target's own rate limit holds it.
 func (b *bucket) WaitFor(ctx context.Context, target string) (time.Duration, error) {
 	d, closed := b.reserveFor(target)
 	var waited time.Duration
@@ -157,14 +152,7 @@ func (b *bucket) sleep(ctx context.Context, d time.Duration) error {
 		b.waiting--
 		b.mu.Unlock()
 	}()
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-t.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return wait.Sleep(ctx, d)
 }
 
 // closedUntil is when a rate limit Wazuh set ends; in the past when none

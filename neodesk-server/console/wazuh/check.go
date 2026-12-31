@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -207,7 +208,7 @@ func (s *Service) check(ctx context.Context, c *Connection, client Client) *Test
 		for _, p := range roles.API.Permissions {
 			if err == nil {
 				for _, res := range grants.Wider(p) {
-					if w := p.Action + " on " + res; !containsString(wide, w) {
+					if w := p.Action + " on " + res; !slices.Contains(wide, w) {
 						wide = append(wide, w)
 					}
 				}

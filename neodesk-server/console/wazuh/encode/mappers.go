@@ -429,9 +429,7 @@ func detection(e *event) error {
 // join request are no failure.
 func security(e *event) error {
 	l := e.l
-	if ip := e.text("from_ip"); ip != "" {
-		l.str("neodesk.actor.ip", ip)
-	}
+	l.str("neodesk.actor.ip", e.text("from_ip"))
 	l.str("neodesk.event.reason", e.text("reason"))
 	l.str("neodesk.security.claimed_id", e.text("claimed_id"))
 	l.str("neodesk.security.node_id", e.text("node_id"))

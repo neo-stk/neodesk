@@ -23,7 +23,7 @@ func TestEventTargetSubscribesToTheAuditFeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := connect(t, s, newFake(t))
-	setEvents(t, s, c.ID, EventInput{Enabled: ptr(true)})
+	setEvents(t, s, c.ID, EventInput{Enabled: new(true)})
 	if err := log.Write(ctx, 0, "integration_created", "webhook created", ""); err != nil {
 		t.Fatal(err)
 	}

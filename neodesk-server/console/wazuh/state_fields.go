@@ -35,8 +35,8 @@ func fieldStateKind(key string) string {
 }
 
 func keptStateInput(org, key, label, typ string) devicefields.Input {
-	return devicefields.Input{OrgID: ptrTo(org), Key: ptrTo(key), Label: ptrTo(label), Type: ptrTo(typ),
-		Help: ptrTo("Kept by a Wazuh connection from the device's last security or inventory sync.")}
+	return devicefields.Input{OrgID: new(org), Key: new(key), Label: new(label), Type: new(typ),
+		Help: new("Kept by a Wazuh connection from the device's last security or inventory sync.")}
 }
 
 func parseKeptState(f *devicefields.Field, value any) (devicefields.Parsed, error) {

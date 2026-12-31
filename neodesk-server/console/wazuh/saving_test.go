@@ -18,7 +18,7 @@ func TestSavingAConnectionInUse(t *testing.T) {
 		id, ctx := b.c.ID, t.Context()
 		saves := map[string]func() error{
 			"the connection": func() error {
-				_, _, err := b.s.Update(ctx, id, Input{Name: ptr("n" + time.Now().Format("150405.000000"))})
+				_, _, err := b.s.Update(ctx, id, Input{Name: new("n" + time.Now().Format("150405.000000"))})
 				return err
 			},
 			"the alert import": func() error {
@@ -26,7 +26,7 @@ func TestSavingAConnectionInUse(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				_, _, err = b.s.UpdateAlertImport(ctx, id, AlertImportInput{KeepDays: ptr(st.KeepDays%100 + 1)})
+				_, _, err = b.s.UpdateAlertImport(ctx, id, AlertImportInput{KeepDays: new(st.KeepDays%100 + 1)})
 				return err
 			},
 			"the event target": func() error {
@@ -40,7 +40,7 @@ func TestSavingAConnectionInUse(t *testing.T) {
 				}
 				// The row moves on between the request's read and its write
 				b.exec(`UPDATE wazuh_connections SET revision = revision + 1 WHERE id = ?`, id)
-				_, _, err = b.s.UpdateEventTarget(ctx, c, EventInput{IncludeFileNames: ptr(!st.IncludeFileNames)})
+				_, _, err = b.s.UpdateEventTarget(ctx, c, EventInput{IncludeFileNames: new(!st.IncludeFileNames)})
 				return err
 			},
 		}

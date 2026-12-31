@@ -129,8 +129,8 @@ func TestEventFileLeaseOrderRestartAndModeChange(t *testing.T) {
 	if err != nil || view.Mode != ModeFile || view.Enabled || view.CustomFields || view.RequestBudget != 20 {
 		t.Fatalf("defaults: %+v %v", view, err)
 	}
-	setEvents(t, s, c.ID, EventInput{Enabled: ptr(true)})
-	if _, _, err := s.UpdateEventTarget(ctx, second, EventInput{Enabled: ptr(true)}); err == nil {
+	setEvents(t, s, c.ID, EventInput{Enabled: new(true)})
+	if _, _, err := s.UpdateEventTarget(ctx, second, EventInput{Enabled: new(true)}); err == nil {
 		t.Fatal("two connections share the same agent file")
 	}
 	q.Emit(ctx, integrations.Event{Type: integrations.DeviceOnline, Subject: "first"})
@@ -184,7 +184,7 @@ func TestEventFileLeaseOrderRestartAndModeChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setEvents(t, s, c.ID, EventInput{Mode: ptr(ModeSyslog), SyslogAddress: ptr("tcp://" + l.Addr().String())})
+	setEvents(t, s, c.ID, EventInput{Mode: new(ModeSyslog), SyslogAddress: new("tcp://" + l.Addr().String())})
 	q.Step(ctx, nil, nil)
 	select {
 	case frame := <-received:
@@ -210,7 +210,7 @@ func TestEventAPIOutagePartialAndBudget(t *testing.T) {
 	f := newFake(t)
 	c := connect(t, s, f)
 	ctx := t.Context()
-	view := setEvents(t, s, c.ID, EventInput{Enabled: ptr(true), Mode: ptr(ModeAPI), RequestBudget: ptr(4)})
+	view := setEvents(t, s, c.ID, EventInput{Enabled: new(true), Mode: new(ModeAPI), RequestBudget: new(4)})
 	var received []string
 	var failedOnce bool
 	f.handle = func(w http.ResponseWriter, r *http.Request, raw []byte) bool {
@@ -331,7 +331,7 @@ func TestEventOrganizationAndFields(t *testing.T) {
 			org, key   string
 			restricted bool
 		}{{"", "shared", false}, {"acme", "own", false}, {"other", "private_org", false}, {"", "restricted", true}} {
-			f, err := fs.Create(ctx, devicefields.Input{OrgID: ptr(x.org), Key: ptr(x.key), Label: ptr(x.key), Type: ptr("text"), Restricted: ptr(x.restricted)})
+			f, err := fs.Create(ctx, devicefields.Input{OrgID: new(x.org), Key: new(x.key), Label: new(x.key), Type: new("text"), Restricted: new(x.restricted)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -340,12 +340,12 @@ func TestEventOrganizationAndFields(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		c, err := s.Create(ctx, Input{Name: ptr("Acme"), Scope: ptr(ScopeOrganization), OrgID: ptr("acme"),
-			APIURL: ptr("https://manager.example")}, "test")
+		c, err := s.Create(ctx, Input{Name: new("Acme"), Scope: new(ScopeOrganization), OrgID: new("acme"),
+			APIURL: new("https://manager.example")}, "test")
 		if err != nil {
 			t.Fatal(err)
 		}
-		view := setEvents(t, s, c.ID, EventInput{Enabled: ptr(true)})
+		view := setEvents(t, s, c.ID, EventInput{Enabled: new(true)})
 		if view.ScopeHint == "" || slices.Contains(view.EligibleTypes, integrations.SignInFailed) || !slices.Contains(view.EligibleTypes, integrations.AuditEntry) {
 			t.Fatalf("organization event settings: %+v", view)
 		}
@@ -376,7 +376,7 @@ func TestEventOrganizationAndFields(t *testing.T) {
 			t.Fatalf("an organization's delivery: %v", lines)
 		}
 		lines = lines[:1]
-		setEvents(t, s, c.ID, EventInput{CustomFields: ptr(true)})
+		setEvents(t, s, c.ID, EventInput{CustomFields: new(true)})
 		q.Emit(ctx, ev)
 		q.Step(ctx, nil, nil)
 		lines = readEventFile(t, s.o.DataDir)
@@ -411,10 +411,10 @@ func TestADeviceInTwoOrganizationsReachesBothConnections(t *testing.T) {
 		}
 		defer udp.Close()
 		for org, in := range map[string]EventInput{
-			"acme":  {Enabled: ptr(true), Mode: ptr(ModeSyslog), SyslogAddress: ptr("udp://" + udp.LocalAddr().String())},
-			"other": {Enabled: ptr(true)},
+			"acme":  {Enabled: new(true), Mode: new(ModeSyslog), SyslogAddress: new("udp://" + udp.LocalAddr().String())},
+			"other": {Enabled: new(true)},
 		} {
-			c, err := s.Create(ctx, Input{Name: ptr(org), Scope: ptr(ScopeOrganization), OrgID: ptr(org), APIURL: ptr("https://manager.example")}, "test")
+			c, err := s.Create(ctx, Input{Name: new(org), Scope: new(ScopeOrganization), OrgID: new(org), APIURL: new("https://manager.example")}, "test")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -498,11 +498,11 @@ func TestEventFileGroupErrorIsLocalToFileMode(t *testing.T) {
 	s = New(s.o)
 	eventQueue(t, s)
 	c := connect(t, s, newFake(t))
-	view := setEvents(t, s, c.ID, EventInput{Enabled: ptr(true)})
+	view := setEvents(t, s, c.ID, EventInput{Enabled: new(true)})
 	if view.State != "unavailable" || !strings.Contains(view.Reason, "WAZUH_FILE_GID") {
 		t.Fatalf("invalid group did not pause file mode: %+v", view)
 	}
-	view = setEvents(t, s, c.ID, EventInput{Mode: ptr(ModeSyslog), SyslogAddress: ptr("tcp://syslog.example.org:514")})
+	view = setEvents(t, s, c.ID, EventInput{Mode: new(ModeSyslog), SyslogAddress: new("tcp://syslog.example.org:514")})
 	if view.State != "ready" {
 		t.Fatalf("an invalid file group interfered with syslog: %+v", view)
 	}
@@ -514,13 +514,13 @@ func TestEventFileNamesRequireOptIn(t *testing.T) {
 	t.Cleanup(s.closeEventFile)
 	q := eventQueue(t, s)
 	c := connect(t, s, newFake(t))
-	setEvents(t, s, c.ID, EventInput{Enabled: ptr(true)})
+	setEvents(t, s, c.ID, EventInput{Enabled: new(true)})
 	ev := integrations.Event{Type: integrations.SessionFileTransfer, Data: map[string]any{
 		"path": "/private/records", "file_name": "personal.txt", "size_bytes": int64(3221225477),
 	}}
 	q.Emit(t.Context(), ev)
 	q.Step(t.Context(), nil, nil)
-	setEvents(t, s, c.ID, EventInput{IncludeFileNames: ptr(true)})
+	setEvents(t, s, c.ID, EventInput{IncludeFileNames: new(true)})
 	q.Emit(t.Context(), ev)
 	q.Step(t.Context(), nil, nil)
 	lines := readEventFile(t, s.o.DataDir)
@@ -540,15 +540,15 @@ func TestEventBudgetPreservesConnectionReserve(t *testing.T) {
 	eventQueue(t, s)
 	ctx := t.Context()
 	c := connect(t, s, newFake(t))
-	c, _, err := s.Update(ctx, c.ID, Input{Budget: ptr(10)})
+	c, _, err := s.Update(ctx, c.ID, Input{Budget: new(10)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.UpdateEventTarget(ctx, c, EventInput{RequestBudget: ptr(6)}); err == nil {
+	if _, _, err := s.UpdateEventTarget(ctx, c, EventInput{RequestBudget: new(6)}); err == nil {
 		t.Fatal("event budget took one of the connection's reserved requests")
 	}
-	setEvents(t, s, c.ID, EventInput{Enabled: ptr(true), Mode: ptr(ModeAPI), RequestBudget: ptr(5)})
-	c, _, err = s.Update(ctx, c.ID, Input{Budget: ptr(7)})
+	setEvents(t, s, c.ID, EventInput{Enabled: new(true), Mode: new(ModeAPI), RequestBudget: new(5)})
+	c, _, err = s.Update(ctx, c.ID, Input{Budget: new(7)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +574,7 @@ func TestEventBacklogMetricsDuringAnOutage(t *testing.T) {
 	q := eventQueue(t, s)
 	ctx := t.Context()
 	c := connect(t, s, newFake(t))
-	setEvents(t, s, c.ID, EventInput{Enabled: ptr(true)})
+	setEvents(t, s, c.ID, EventInput{Enabled: new(true)})
 	q.Emit(ctx, integrations.Event{Type: integrations.DeviceOnline})
 	q.Emit(ctx, integrations.Event{Type: integrations.DeviceOffline})
 	if n, err := q.FanOut(ctx); n != 2 || err != nil {
@@ -633,7 +633,7 @@ func TestEventTargetSkipsWhatFollowsFromWazuh(t *testing.T) {
 				replyEvents(w, req.Events, nil, 0)
 				return true
 			}
-			in := EventInput{Enabled: ptr(true), Mode: ptr(mode), Events: ptr(append([]integrations.Type{integrations.DeviceOnline}, types...))}
+			in := EventInput{Enabled: new(true), Mode: new(mode), Events: new(append([]integrations.Type{integrations.DeviceOnline}, types...))}
 			if mode == ModeSyslog {
 				l, err := net.Listen("tcp", "127.0.0.1:0")
 				if err != nil {
@@ -659,7 +659,7 @@ func TestEventTargetSkipsWhatFollowsFromWazuh(t *testing.T) {
 						}
 					}
 				}()
-				in.SyslogAddress = ptr("tcp://" + l.Addr().String())
+				in.SyslogAddress = new("tcp://" + l.Addr().String())
 			}
 			setEvents(t, s, c.ID, in)
 			for _, ty := range types {

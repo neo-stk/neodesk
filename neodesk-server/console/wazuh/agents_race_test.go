@@ -21,7 +21,7 @@ func TestSupersededSyncStoresNothing(t *testing.T) {
 		c, f := fl.connection(ScopeServer, "", active("001", "x1", ""), active("002", "x2", ""))
 		f.labels["001"] = map[string]string{LabelDeviceID: "100000001"}
 		fl.s.afterAgentList = func() {
-			if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: ptr("acme")}); err != nil {
+			if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: new("acme")}); err != nil {
 				t.Errorf("update during the sync: %v", err)
 			}
 		}

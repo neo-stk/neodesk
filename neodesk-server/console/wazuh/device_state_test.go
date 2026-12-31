@@ -18,8 +18,8 @@ const vulnerabilitySearch = "POST /wazuh-states-vulnerabilities-*/_search"
 
 func (fl *fleet) stateConnection(c *Connection, f *fakeAgents, httpFake *fake) *Connection {
 	fl.t.Helper()
-	out, _, err := fl.s.Update(fl.t.Context(), c.ID, Input{IndexerURL: ptr(httpFake.srv.URL), IndexerUser: ptr("neodesk"),
-		IndexerPassword: ptr("indexer-Passw0rd."), CACerts: ptr(httpFake.caPEM())})
+	out, _, err := fl.s.Update(fl.t.Context(), c.ID, Input{IndexerURL: new(httpFake.srv.URL), IndexerUser: new("neodesk"),
+		IndexerPassword: new("indexer-Passw0rd."), CACerts: new(httpFake.caPEM())})
 	if err != nil {
 		fl.t.Fatal(err)
 	}
@@ -241,8 +241,8 @@ func TestStateWritesAreFencedByRegistrationScopeAndFeed(t *testing.T) {
 						case "moved":
 							fl.exec(`UPDATE org_devices SET org_id = 'globex' WHERE device_id = '100000001'`)
 						case "repointed":
-							if _, _, err := fl.s.Update(t.Context(), c.ID, Input{IndexerURL: ptr(w.srv.URL + "/new"),
-								IndexerUser: ptr("neodesk"), IndexerPassword: ptr("new-Passw0rd.")}); err != nil {
+							if _, _, err := fl.s.Update(t.Context(), c.ID, Input{IndexerURL: new(w.srv.URL + "/new"),
+								IndexerUser: new("neodesk"), IndexerPassword: new("new-Passw0rd.")}); err != nil {
 								t.Fatal(err)
 							}
 						case "manager_changed":
@@ -526,10 +526,10 @@ func TestStateKeptFieldsTakeUpTogetherAndClearWithTheirSync(t *testing.T) {
 		fl, df := fieldFleet(t, db)
 		c, _, _ := fl.linkedStateFixture(ScopeServer, "")
 		ctx := t.Context()
-		if _, err := df.Create(ctx, devicefields.Input{Key: ptr(FieldSCAScore), Label: ptr("Test"), Type: ptr(devicefields.TypeText)}); err != nil {
+		if _, err := df.Create(ctx, devicefields.Input{Key: new(FieldSCAScore), Label: new("Test"), Type: new(devicefields.TypeText)}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fl.s.KeepSelectedFields(ctx, c.ID, []string{FieldCriticalVulnerabilities, FieldSCAScore}); !errors.Is(err, ErrFieldsTaken) {
+		if _, err := fl.s.EditKeptFields(ctx, c.ID, []string{FieldCriticalVulnerabilities, FieldSCAScore}, nil, nil); !errors.Is(err, ErrFieldsTaken) {
 			t.Fatalf("incompatible second field: %v", err)
 		}
 		if fields, err := df.KeptFields(ctx, keeperOf(c.ID)); err != nil || len(fields) != 0 {
@@ -538,7 +538,7 @@ func TestStateKeptFieldsTakeUpTogetherAndClearWithTheirSync(t *testing.T) {
 		if _, err := fl.s.syncVulnerabilityState(ctx, c, 1); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fl.s.KeepSelectedFields(ctx, c.ID, []string{FieldHighVulnerabilities, FieldCriticalVulnerabilities}); err != nil {
+		if _, err := fl.s.EditKeptFields(ctx, c.ID, []string{FieldHighVulnerabilities, FieldCriticalVulnerabilities}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		var n int

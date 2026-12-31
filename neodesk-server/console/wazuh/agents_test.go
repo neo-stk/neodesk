@@ -208,9 +208,9 @@ func (fl *fleet) connection(scope, org string, agents ...Agent) (*Connection, *f
 	if fl.made > 1 {
 		address = fmt.Sprintf("https://wazuh-%d.example.org:55000", fl.made)
 	}
-	in := Input{Name: ptr("Wazuh " + scope + org), APIURL: ptr(address), Scope: ptr(scope), Sync: syncAgents(true)}
+	in := Input{Name: new("Wazuh " + scope + org), APIURL: new(address), Scope: new(scope), Sync: syncAgents(true)}
 	if org != "" {
-		in.OrgID, in.AgentGroup = ptr(org), ptr("default")
+		in.OrgID, in.AgentGroup = new(org), new("default")
 	}
 	c, err := fl.s.Create(fl.t.Context(), in, "test")
 	if err != nil {
@@ -633,7 +633,7 @@ func TestAgentIdentityAndRepoint(t *testing.T) {
 			t.Errorf("the new agents' suggestions: %v", got)
 		}
 		// Another group: what was read goes
-		if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: ptr("acme")}); err != nil {
+		if _, _, err := fl.s.Update(ctx, c.ID, Input{AgentGroup: new("acme")}); err != nil {
 			t.Fatal(err)
 		}
 		if n, _ := countRows(t, db, `SELECT COUNT(*) FROM wazuh_agents WHERE connection_id = ?`, c.ID); n != 0 {
@@ -645,7 +645,7 @@ func TestAgentIdentityAndRepoint(t *testing.T) {
 		// Another manager: the same
 		fl.next()
 		fl.sync(c)
-		if _, _, err := fl.s.Update(ctx, c.ID, Input{APIURL: ptr("https://other.example.org:55000"), APIUser: ptr("neodesk"), APIPassword: ptr("Other-Passw0rd.")}); err != nil {
+		if _, _, err := fl.s.Update(ctx, c.ID, Input{APIURL: new("https://other.example.org:55000"), APIUser: new("neodesk"), APIPassword: new("Other-Passw0rd.")}); err != nil {
 			t.Fatal(err)
 		}
 		if n, _ := countRows(t, db, `SELECT COUNT(*) FROM wazuh_agents WHERE connection_id = ?`, c.ID); n != 0 {
@@ -672,7 +672,7 @@ func TestAgentGroupNarrowsTheSync(t *testing.T) {
 		in, out := active("001", "a1", ""), active("002", "a2", "")
 		in.Groups = []string{"default", "acme"}
 		c, f := fl.connection(ScopeServer, "", in, out)
-		if _, _, err := fl.s.Update(t.Context(), c.ID, Input{AgentGroup: ptr("acme")}); err != nil {
+		if _, _, err := fl.s.Update(t.Context(), c.ID, Input{AgentGroup: new("acme")}); err != nil {
 			t.Fatal(err)
 		}
 		res := fl.sync(c)
@@ -682,7 +682,7 @@ func TestAgentGroupNarrowsTheSync(t *testing.T) {
 		if _, err := loadAgent(t.Context(), db, c.ID, "002"); !errors.Is(err, ErrAgentNotFound) {
 			t.Errorf("an agent outside the group was stored: %v", err)
 		}
-		if _, _, err := fl.s.Update(t.Context(), c.ID, Input{AgentGroup: ptr("<b>")}); err == nil {
+		if _, _, err := fl.s.Update(t.Context(), c.ID, Input{AgentGroup: new("<b>")}); err == nil {
 			t.Error("a group name with markup was taken")
 		}
 	})

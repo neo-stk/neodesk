@@ -152,7 +152,7 @@ func (s *Service) DevicesWithoutAgent(ctx context.Context, connID, search string
 	args = append(args, c.ID)
 	const name = `COALESCE(NULLIF(p.display_name, ''), p.hostname, '')`
 	if q := strings.ToLower(strings.TrimSpace(search)); q != "" {
-		like := "%" + likeEscape(q) + "%"
+		like := "%" + store.EscapeLike(q) + "%"
 		where += ` AND (LOWER(p.id) LIKE ? ESCAPE '\' OR ` + store.FoldCaseSQL(s.o.DB.Dialect(), name) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}

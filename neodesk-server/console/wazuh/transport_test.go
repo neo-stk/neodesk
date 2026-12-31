@@ -229,14 +229,14 @@ func TestTheTokenStaysWithItsAddress(t *testing.T) {
 func TestAQueuedRequestSeesALaterRateLimit(t *testing.T) {
 	b := newBucket(600, time.Now)
 	for range 600 {
-		b.reserve()
+		b.reserveFor(TargetAPI)
 	}
 	go func() {
 		time.Sleep(30 * time.Millisecond)
-		b.block(600 * time.Millisecond)
+		b.blockFor(TargetAPI, 600*time.Millisecond)
 	}()
 	start := time.Now()
-	if _, err := b.Wait(context.Background()); err != nil {
+	if _, err := b.WaitFor(context.Background(), TargetAPI); err != nil {
 		t.Fatal(err)
 	}
 	if waited := time.Since(start); waited < 550*time.Millisecond {

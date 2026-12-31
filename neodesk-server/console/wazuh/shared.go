@@ -91,12 +91,9 @@ func (s *Service) SharingManager(ctx context.Context, c *Connection) ([]*Connect
 	return out, nil
 }
 
-// MadeBefore is madeBefore for the routes.
-func MadeBefore(o, c *Connection) bool { return madeBefore(o, c) }
-
-// madeBefore reports whether o was made before c: in a clash on one manager
+// MadeBefore reports whether o was made before c: in a clash on one manager
 // the newer connection stops, never the older.
-func madeBefore(o, c *Connection) bool {
+func MadeBefore(o, c *Connection) bool {
 	return o.CreatedMS < c.CreatedMS || (o.CreatedMS == c.CreatedMS && o.ID < c.ID)
 }
 
@@ -110,7 +107,7 @@ func (s *Service) sharedRefusal(ctx context.Context, c *Connection) (string, err
 	}
 	for _, o := range others {
 		// Only an older connection stops this one
-		if !madeBefore(o, c) {
+		if !MadeBefore(o, c) {
 			continue
 		}
 		switch {
@@ -141,7 +138,7 @@ func (s *Service) packElsewhere(ctx context.Context, c *Connection) (bool, error
 	for _, o := range others {
 		// The newer connection yields: an older one's pack, installed,
 		// waiting for a restart, or in work
-		if !madeBefore(o, c) {
+		if !MadeBefore(o, c) {
 			continue
 		}
 		if !o.Pack.IsEmpty() || (o.PackRun != nil && o.PackRun.End == nil) {

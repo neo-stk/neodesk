@@ -287,9 +287,6 @@ const (
 // accept requests again.
 const StateWaiting = "waiting"
 
-// PackStage is one step of a run, in NeoDesk's words. Code is Wazuh's
-// error number of a failure; Wazuh's own text is never kept, and of the
-// names a manager gives only those of NeoDesk's pack are.
 // PackListEntry is an entry of one of the manager's lists that can never
 // match, and how to write it.
 type PackListEntry struct {
@@ -305,6 +302,9 @@ type PackLeftOut struct {
 	NeedsID int `json:"needs_rule_id"`
 }
 
+// PackStage is one step of a run, in NeoDesk's words. Code is Wazuh's
+// error number of a failure; Wazuh's own text is never kept, and of the
+// names a manager gives only those of NeoDesk's pack are.
 type PackStage struct {
 	ID       string    `json:"id"`
 	Subject  string    `json:"subject,omitempty"`

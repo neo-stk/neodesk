@@ -159,14 +159,11 @@ type CorrelationRow struct {
 	// Pending lists the rows of On and Counts that have no rule yet. A
 	// pending rule is in the ledger but not in the pack.
 	Pending []Ref
-	// Held, when set, says what the rule still needs: it stays out of the
-	// pack even when its rows exist.
-	Held string
 }
 
-// Active reports whether the pack writes the rule: it isn't held and
-// every row it hangs on and counts has a rule.
-func (c CorrelationRow) Active() bool { return len(c.Pending) == 0 && c.Held == "" }
+// Active reports whether the pack writes the rule: every row it hangs on
+// and counts has a rule.
+func (c CorrelationRow) Active() bool { return len(c.Pending) == 0 }
 
 // Sequence is a test of a correlation rule: events sent in order through
 // one logtest session, each with the rule it must raise.
@@ -235,7 +232,6 @@ const (
 	successAfterWindow   = 900
 	removedDevices       = 10
 	removedDevicesWindow = 600
-	taskDevicesPattern   = `^(?:[5-9][0-9]|[1-9][0-9]{2,})\z`
 	workHours            = "!07:00 - 19:00"
 	weekend              = "weekends"
 	auditReuseWindow     = 21600
@@ -391,25 +387,6 @@ var correlationRows = []CorrelationRow{
 		},
 		Catches: "One account (or API token) deleting or banning devices one after another on one NeoDesk server.",
 		Misses:  "A bulk delete is one audit entry and counts once, whatever number of devices it removed (its own rule raises it). Removals by several accounts are counted per account. Devices deleted or banned straight at the API server (peer_deleted, peer_banned) don't count: a removal in the console writes those entries too and would count twice.",
-	},
-	{
-		Offset: 903, Key: "fleet.large_task_by_new_account", Category: Fleet, Level: 12,
-		Description: "Fleet task for many devices started by an account that never started one", MITRE: []string{"T1072"}, Compliance: tFleet,
-		On:       []Ref{ev("fleet.task_started")},
-		Patterns: []FieldPattern{{Field: "neodesk.task.device_count", Pattern: taskDevicesPattern}},
-		Lists: []ListCheck{
-			{Field: "integration", List: ListOperators, Lookup: MatchKey},
-			{Field: "neodesk.actor.id", List: ListOperators, Lookup: NotMatchKey},
-		},
-		After: NoParent,
-		// Held: NeoDesk remembers itself who started a fleet task before and
-		// sends security.first_fleet_task, which has a rule of its own.
-		Held: "NeoDesk detects it: security.first_fleet_task",
-		Constants: []Constant{
-			{"devices", "50 or more", "a task larger than the trials and small groups a new admin starts with"},
-		},
-		Catches: "Nothing: Wazuh's rules have no memory of who started a fleet task before. NeoDesk has, and sends security.first_fleet_task.",
-		Misses:  "Not written: the rule of security.first_fleet_task answers.",
 	},
 	{
 		Offset: 904, Key: "session.outside_work_hours", Category: Session, Level: 7, Compliance: tSession,
@@ -960,8 +937,8 @@ func sequencesOf(c CorrelationRow) []Sequence {
 		var more []Sequence
 		switch c.Offset {
 		case 910:
-			hit, hitRule = windowsGroupAdd("S-1-5-32-544", "Administrators"), 60154
-			miss, missRule = windowsGroupAdd("S-1-5-32-545", "Users"), 60170
+			hit, hitRule = windowsGroup(4732, "S-1-5-32-544", "Administrators"), 60154
+			miss, missRule = windowsGroup(4732, "S-1-5-32-545", "Users"), 60170
 			aloneRule = 60154
 			direct := step(Event, "client.session.started", map[string]any{"neodesk.session.route": "direct",
 				"neodesk.session.rendezvous_server": nil, "neodesk.session.relay_server": nil}, 916)
@@ -970,7 +947,7 @@ func sequencesOf(c CorrelationRow) []Sequence {
 			unknown.Agent = "a"
 			more = append(more,
 				Sequence{Name: "a session, then a member removed from the Administrators group",
-					Steps: []Step{session("a"), stock("a", windowsGroupRemove("S-1-5-32-544", "Administrators"), 60154, false)}},
+					Steps: []Step{session("a"), stock("a", windowsGroup(4733, "S-1-5-32-544", "Administrators"), 60154, false)}},
 				Sequence{Name: "a direct session, then the change", Fires: true,
 					Lists: map[string][]string{ListServers: {Placeholder}},
 					Steps: []Step{direct, stock("a", hit, hitRule, true)}},
