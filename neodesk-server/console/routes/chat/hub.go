@@ -158,12 +158,11 @@ func (h *Hub) serveOperator(u *ws.Upgrade, user *session.User) {
 	}
 	defer conn.Wait()
 	m.conn = conn
-	conn.SendText(frame("welcome", map[string]any{
+	h.join(m, frame("welcome", map[string]any{
 		"v": Version3, "capabilities": capabilities3, "server_time": wireTime(time.Now().UnixMilli()),
 		"me":  map[string]any{"id": user.ID, "name": m.name, "username": user.Username},
 		"may": map[string]bool{"support": m.support, "team": m.team, "assign": m.assign, "delete_any": m.admin},
 	}))
-	h.join(m)
 	defer h.leave(m)
 	h.run(m)
 }
@@ -178,11 +177,10 @@ func (h *Hub) serveDevice(u *ws.Upgrade, device, name, token string) {
 	defer conn.Wait()
 	m := &member{conn: conn, device: device, name: name, token: token}
 	ctx := conn.Context()
-	conn.SendText(frame("welcome", map[string]any{
+	h.join(m, frame("welcome", map[string]any{
 		"v": Version3, "capabilities": capabilities3, "server_time": wireTime(time.Now().UnixMilli()),
 		"device_id": device, "name": name,
 	}))
-	h.join(m)
 	defer h.leave(m)
 	h.sendHistory(ctx, m, device, 0, 50)
 	h.sendHelper(ctx, m)
@@ -213,8 +211,12 @@ func (h *Hub) run(m *member) {
 	}
 }
 
-func (h *Hub) join(m *member) {
+// join sends the welcome and makes m a member in one step: the welcome is
+// m's first frame, and from then on it misses no message. What it loads
+// after the welcome holds the ones before.
+func (h *Hub) join(m *member, welcome string) {
 	h.mu.Lock()
+	m.conn.SendText(welcome)
 	h.members[m] = struct{}{}
 	h.mu.Unlock()
 	if m.user != nil {
