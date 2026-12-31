@@ -12,6 +12,7 @@
  */
 
 import { collatorFor } from '#lib/i18n/format.ts';
+import { t } from '#lib/i18n/i18n.svelte.ts';
 
 export const DEVICE_TYPES = ['iot', 'scada', 'os_agent', 'network', 'camera', 'custom'] as const;
 
@@ -408,8 +409,8 @@ export function describeDevice<D extends DeviceLike>(device: D): ListedDevice<D>
 }
 
 /** The name of a known type, or the type as the device wrote it */
-export function typeLabelKey(type: string): string | null {
-	return (DEVICE_TYPES as readonly string[]).includes(type) ? `cdap.type_${type}` : null;
+export function typeLabel(type: string): string {
+	return (DEVICE_TYPES as readonly string[]).includes(type) ? t(`cdap.type_${type}`) : type;
 }
 
 export function filterListed<D extends DeviceLike>(

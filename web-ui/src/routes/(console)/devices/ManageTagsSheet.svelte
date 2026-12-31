@@ -93,10 +93,7 @@
 		const index = tags.indexOf(tag);
 		const ok = await confirm({
 			title: t('devices.delete_tag'),
-			message: t('devices.delete_tag_confirm')
-				.replace('{tag}', tag)
-				.replace('{count}', String(deviceCount(tag)))
-				.replace('{groups}', String(groupCount(tag))),
+			message: t('devices.delete_tag_confirm', { tag, count: deviceCount(tag) }),
 			confirmLabel: t('actions.delete'),
 			confirmIcon: ICONS.delete,
 			danger: true

@@ -276,10 +276,6 @@
 		padding: var(--space-1) var(--space-2);
 		border-bottom: 1px solid var(--rule);
 	}
-	.fw-entry :global(.material-symbols-outlined) {
-		color: var(--text-muted);
-		font-size: 18px;
-	}
 	.fw-name {
 		flex: 1;
 		min-width: 0;

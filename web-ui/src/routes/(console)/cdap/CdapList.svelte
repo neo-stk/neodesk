@@ -1,5 +1,5 @@
 <!--
-  IoT devices (/cdap and /cdap/devices): the devices connected to the CDAP
+  IoT devices (/cdap): the devices connected to the CDAP
   gateway, searchable and filtered by type, and the gateway's state beside
   them. A click anywhere on a row opens the device's page (its name is the
   link). While the gateway is off the page says so and, for people with
@@ -27,7 +27,7 @@
 		connectedSeconds,
 		describeDevice,
 		filterListed,
-		typeLabelKey,
+		typeLabel,
 		type ListedDevice
 	} from '#lib/devices-area/cdap/model.ts';
 	import { link } from '#lib/nav.ts';
@@ -110,11 +110,6 @@
 		{ value: '', label: t('common.all') },
 		...DEVICE_TYPES.map((x) => ({ value: x as string, label: t(`cdap.type_${x}`) }))
 	]);
-
-	function typeLabel(x: string): string {
-		const key = typeLabelKey(x);
-		return key ? t(key) : x;
-	}
 
 	/* ── Gateway on and off ── */
 

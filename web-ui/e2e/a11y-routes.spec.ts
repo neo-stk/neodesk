@@ -27,7 +27,6 @@ const CONSOLE: Record<string, string> = {
 	'/(console)/automation': '/automation',
 	'/(console)/billing': '/billing',
 	'/(console)/cdap': '/cdap',
-	'/(console)/cdap/devices': '/cdap/devices',
 	'/(console)/chat': '/chat',
 	'/(console)/cross-platform': '/cross-platform',
 	'/(console)/dataguard': '/dataguard',

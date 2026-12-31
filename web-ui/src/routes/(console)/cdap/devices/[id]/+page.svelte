@@ -47,7 +47,7 @@
 		severityOf,
 		severityTone,
 		textOf,
-		typeLabelKey,
+		typeLabel,
 		type LogEntry,
 		type Manifest,
 		type Widget
@@ -273,11 +273,6 @@
 		} catch (err) {
 			toast.error(t('cdap.link_failed', { error: errorText(err) }));
 		}
-	}
-
-	function typeLabel(x: string): string {
-		const key = typeLabelKey(x);
-		return key ? t(key) : x;
 	}
 
 	const uptime = $derived(info ? connectedSeconds(info, now) : null);
