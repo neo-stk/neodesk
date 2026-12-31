@@ -8398,7 +8398,9 @@
     "windows_sessions": "Phiên Windows",
     "zip_too_large": "Thư mục quá lớn cho một tệp ZIP (tối đa {size}).",
     "file_status_skipped": "Đã bỏ qua",
-    "zip_too_many": "Thư mục có quá nhiều tệp cho một tệp ZIP (tối đa {count})."
+    "zip_too_many": "Thư mục có quá nhiều tệp cho một tệp ZIP (tối đa {count}).",
+    "block_input_failed": "Không thể chặn nhập liệu trên {name}.",
+    "unblock_input_failed": "Không thể bỏ chặn nhập liệu trên {name}."
   },
   "remote_dashboard": {
     "all_devices": "Tất cả thiết bị",

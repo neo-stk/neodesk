@@ -8487,7 +8487,9 @@
     "windows_sessions": "Сеанси Windows",
     "zip_too_large": "Папка завелика для одного ZIP-архіву (щонайбільше {size}).",
     "file_status_skipped": "Пропущено",
-    "zip_too_many": "У папці забагато файлів для одного ZIP-архіву (щонайбільше {count})."
+    "zip_too_many": "У папці забагато файлів для одного ZIP-архіву (щонайбільше {count}).",
+    "block_input_failed": "Не вдалося заблокувати введення на {name}.",
+    "unblock_input_failed": "Не вдалося розблокувати введення на {name}."
   },
   "remote_dashboard": {
     "all_devices": "Усі пристрої",

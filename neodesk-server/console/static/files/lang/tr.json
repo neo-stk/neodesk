@@ -8398,7 +8398,9 @@
     "windows_sessions": "Windows oturumları",
     "zip_too_large": "Klasör tek bir ZIP arşivi için fazla büyük (en fazla {size}).",
     "file_status_skipped": "Atlandı",
-    "zip_too_many": "Klasörde tek bir ZIP arşivi için fazla dosya var (en fazla {count})."
+    "zip_too_many": "Klasörde tek bir ZIP arşivi için fazla dosya var (en fazla {count}).",
+    "block_input_failed": "{name} üzerindeki giriş engellenemedi.",
+    "unblock_input_failed": "{name} üzerindeki giriş engeli kaldırılamadı."
   },
   "remote_dashboard": {
     "all_devices": "Tüm cihazlar",

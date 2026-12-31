@@ -8392,7 +8392,9 @@
     "windows_sessions": "Sessoes Windows",
     "zip_too_large": "A pasta é demasiado grande para um arquivo ZIP (no máximo {size}).",
     "file_status_skipped": "Ignorado",
-    "zip_too_many": "A pasta tem arquivos demais para um arquivo ZIP (no máximo {count})."
+    "zip_too_many": "A pasta tem arquivos demais para um arquivo ZIP (no máximo {count}).",
+    "block_input_failed": "Não foi possível bloquear a entrada em {name}.",
+    "unblock_input_failed": "Não foi possível desbloquear a entrada em {name}."
   },
   "remote_dashboard": {
     "all_devices": "Todos os dispositivos",

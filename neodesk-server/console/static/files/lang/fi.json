@@ -8398,7 +8398,9 @@
     "windows_sessions": "Windows-istunnot",
     "zip_too_large": "Kansio on liian suuri yhteen ZIP-arkistoon (enintään {size}).",
     "file_status_skipped": "Ohitettu",
-    "zip_too_many": "Kansiossa on liian monta tiedostoa yhteen ZIP-arkistoon (enintään {count})."
+    "zip_too_many": "Kansiossa on liian monta tiedostoa yhteen ZIP-arkistoon (enintään {count}).",
+    "block_input_failed": "Laitteen {name} syötettä ei voitu estää.",
+    "unblock_input_failed": "Laitteen {name} syötteen estoa ei voitu poistaa."
   },
   "remote_dashboard": {
     "all_devices": "Kaikki laitteet",

@@ -8392,7 +8392,9 @@
     "windows_sessions": "Sesiones de Windows",
     "zip_too_large": "La carpeta es demasiado grande para un archivo ZIP (como máximo {size}).",
     "file_status_skipped": "Omitido",
-    "zip_too_many": "La carpeta tiene demasiados archivos para un archivo ZIP (como máximo {count})."
+    "zip_too_many": "La carpeta tiene demasiados archivos para un archivo ZIP (como máximo {count}).",
+    "block_input_failed": "No se pudo bloquear la entrada en {name}.",
+    "unblock_input_failed": "No se pudo desbloquear la entrada en {name}."
   },
   "remote_dashboard": {
     "all_devices": "Todos los dispositivos",

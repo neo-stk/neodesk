@@ -8520,7 +8520,9 @@
     "windows_sessions": "جلسات Windows",
     "zip_too_large": "المجلد أكبر من أن يوضع في أرشيف ZIP واحد (بحد أقصى {size}).",
     "file_status_skipped": "تم التخطي",
-    "zip_too_many": "يحتوي المجلد على ملفات أكثر مما يتسع له أرشيف ZIP واحد (بحد أقصى {count})."
+    "zip_too_many": "يحتوي المجلد على ملفات أكثر مما يتسع له أرشيف ZIP واحد (بحد أقصى {count}).",
+    "block_input_failed": "تعذّر حظر الإدخال على {name}.",
+    "unblock_input_failed": "تعذّر إلغاء حظر الإدخال على {name}."
   },
   "remote_dashboard": {
     "all_devices": "كل الأجهزة",

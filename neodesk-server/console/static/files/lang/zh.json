@@ -8392,7 +8392,9 @@
     "windows_sessions": "Windows 会话",
     "zip_too_large": "文件夹太大，无法放入一个 ZIP 压缩包（最多 {size}）。",
     "file_status_skipped": "已跳过",
-    "zip_too_many": "文件夹中的文件太多，无法放入一个 ZIP 压缩包（最多 {count} 个）。"
+    "zip_too_many": "文件夹中的文件太多，无法放入一个 ZIP 压缩包（最多 {count} 个）。",
+    "block_input_failed": "无法阻止 {name} 上的输入。",
+    "unblock_input_failed": "无法解除对 {name} 上输入的阻止。"
   },
   "remote_dashboard": {
     "all_devices": "所有设备",

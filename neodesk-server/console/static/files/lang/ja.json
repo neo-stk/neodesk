@@ -8392,7 +8392,9 @@
     "windows_sessions": "Windows セッション",
     "zip_too_large": "フォルダーが大きすぎて 1 つの ZIP アーカイブにまとめられません (最大 {size})。",
     "file_status_skipped": "スキップ済み",
-    "zip_too_many": "フォルダーのファイルが多すぎて 1 つの ZIP アーカイブにまとめられません (最大 {count} 個)。"
+    "zip_too_many": "フォルダーのファイルが多すぎて 1 つの ZIP アーカイブにまとめられません (最大 {count} 個)。",
+    "block_input_failed": "{name} の入力をブロックできませんでした。",
+    "unblock_input_failed": "{name} の入力のブロックを解除できませんでした。"
   },
   "remote_dashboard": {
     "all_devices": "すべてのデバイス",

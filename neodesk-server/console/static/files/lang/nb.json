@@ -8398,7 +8398,9 @@
     "windows_sessions": "Windows-økter",
     "zip_too_large": "Mappen er for stor for ett ZIP-arkiv (høyst {size}).",
     "file_status_skipped": "Hoppet over",
-    "zip_too_many": "Mappen har for mange filer for ett ZIP-arkiv (høyst {count})."
+    "zip_too_many": "Mappen har for mange filer for ett ZIP-arkiv (høyst {count}).",
+    "block_input_failed": "Inndata på {name} kunne ikke blokkeres.",
+    "unblock_input_failed": "Blokkeringen av inndata på {name} kunne ikke oppheves."
   },
   "remote_dashboard": {
     "all_devices": "Alle enheter",

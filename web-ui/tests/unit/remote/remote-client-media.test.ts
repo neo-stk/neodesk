@@ -97,6 +97,28 @@ describe("the device's sound format", () => {
 	});
 });
 
+describe("the computer's answer to Block user input", () => {
+	test('each answer of the protocol says what was asked and whether it was done; another one is no answer', async () => {
+		const s = await streaming({ disableAudio: true });
+		const heard: unknown[] = [];
+		s.c.on('block_input', (answer: unknown) => heard.push(answer));
+		const send = (backNotification: object) =>
+			s.c._dispatchMessage(
+				s.c.proto.decodeMessage(s.c.proto.serializeMessage({ misc: { backNotification } }))
+			);
+		for (const blockInputState of [2, 3, 4, 5]) send({ blockInputState, details: 'why' });
+		send({ blockInputState: 0 });
+		send({ privacyModeState: 4 });
+		expect(heard).toEqual([
+			{ on: true, done: true, details: 'why' },
+			{ on: true, done: false, details: 'why' },
+			{ on: false, done: true, details: 'why' },
+			{ on: false, done: false, details: 'why' }
+		]);
+		s.c.disconnect();
+	});
+});
+
 describe('the relay socket fails', () => {
 	test('the session ends with a reason in words, not "undefined" or "[object Event]"', async () => {
 		const c = new RDSession(document.createElement('canvas'), { deviceId: '900100012' });
