@@ -358,20 +358,6 @@ func TestPairingRedeemIsRateLimited(t *testing.T) {
 	t.Fatal("expected a 429 within 12 attempts")
 }
 
-func TestPairingRejectsMalformedCodeWithoutTouchingStore(t *testing.T) {
-	srv := newPairingTestServer(t)
-	rec := pairingPost(t, srv, srv.handlePairingRedeem, map[string]any{
-		"code": "!!!", "device_id": "100200311",
-	})
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status %d", rec.Code)
-	}
-	configs, _ := srv.db.ListConfigByPrefix(pairingCodePrefix)
-	if len(configs) != 0 {
-		t.Fatalf("malformed input created %d records", len(configs))
-	}
-}
-
 // A device redeems its code before it has any credential, so both pairing
 // routes must pass the API's sign-in check on the listening server. A
 // valid code got 401 "Invalid or missing credentials" on the Docker

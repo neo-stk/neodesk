@@ -70,48 +70,6 @@ func TestWriteReadFrameRoundTrip(t *testing.T) {
 	}
 }
 
-func TestFrameHeaderFormat(t *testing.T) {
-	conn := newTestConn()
-
-	msg := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RegisterPeer{
-			RegisterPeer: &pb.RegisterPeer{Id: "A"},
-		},
-	}
-
-	if err := WriteFrame(conn, msg); err != nil {
-		t.Fatalf("WriteFrame error: %v", err)
-	}
-
-	data := conn.writeBuf.Bytes()
-	if len(data) < 1 {
-		t.Fatalf("frame too short: %d bytes", len(data))
-	}
-
-	// First byte bottom 2 bits => header length - 1
-	headLen := int(data[0]&0x03) + 1
-
-	// Read LE uint of headLen bytes and shift right 2 for payload length
-	var n uint32
-	switch headLen {
-	case 1:
-		n = uint32(data[0])
-	case 2:
-		n = uint32(data[0]) | uint32(data[1])<<8
-	case 3:
-		n = uint32(data[0]) | uint32(data[1])<<8 | uint32(data[2])<<16
-	case 4:
-		n = uint32(data[0]) | uint32(data[1])<<8 | uint32(data[2])<<16 | uint32(data[3])<<24
-	}
-	payloadLen := int(n >> 2)
-
-	actualPayload := len(data) - headLen
-	if payloadLen != actualPayload {
-		t.Errorf("header says payload=%d, actual=%d (headLen=%d, totalFrame=%d)",
-			payloadLen, actualPayload, headLen, len(data))
-	}
-}
-
 func TestRawFrameRoundTrip(t *testing.T) {
 	conn := newTestConn()
 

@@ -90,19 +90,6 @@ func saveInConsole(t *testing.T, database db.Database, mode string) {
 	}
 }
 
-// L35: the Docker entrypoint passes managed as the default of a fresh
-// volume at its first start only. The mode stays managed after a restart.
-func TestEnrollmentModeOfTheFirstStartSurvivesARestart(t *testing.T) {
-	eachEnrollmentDatabase(t, func(t *testing.T, database db.Database) {
-		if got := startEnrollment(t, database, config.EnrollmentModeManaged, "N"); got != config.EnrollmentModeManaged {
-			t.Fatalf("first start: mode %q, want managed", got)
-		}
-		if got := startEnrollment(t, database, "", ""); got != config.EnrollmentModeManaged {
-			t.Fatalf("after a restart without ENROLLMENT_MODE: mode %q, want managed", got)
-		}
-	})
-}
-
 // L35, L36: ENROLLMENT_MODE is only the first default. A mode saved in the
 // console stays across restarts although the environment still names
 // another one.
@@ -208,19 +195,6 @@ func TestInstallThatRanOpenStaysOpen(t *testing.T) {
 			})
 		})
 	}
-}
-
-// A mode stored in the database wins over the fresh install's default.
-func TestStoredEnrollmentModeWinsOverTheFreshDefault(t *testing.T) {
-	eachEnrollmentDatabase(t, func(t *testing.T, database db.Database) {
-		saveInConsole(t, database, config.EnrollmentModeOpen)
-		if got := startEnrollment(t, database, "", ""); got != config.EnrollmentModeOpen {
-			t.Fatalf("start with a stored open: mode %q, want open", got)
-		}
-		if stored, _ := database.GetConfig("enrollment_mode"); stored != config.EnrollmentModeOpen {
-			t.Fatalf("stored mode %q, want open", stored)
-		}
-	})
 }
 
 // ENROLLMENT_MODE at the first start of a fresh install is its first

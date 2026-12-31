@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -40,27 +41,38 @@ func applyHeaders(req *http.Request, headers http.Header) {
 	}
 }
 
-func TestVerifyNdMgmtRequestAcceptsValidSignature(t *testing.T) {
+// A management request counts only with the signature of the device it is
+// for: not with another key's, nor with the device's own for another device.
+func TestVerifyNdMgmtRequestNeedsTheDevicesSignature(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()
-
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, other, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := database.UpsertPeer(&db.Peer{ID: "BDM001", PK: pub, Status: "ONLINE"}); err != nil {
 		t.Fatal(err)
 	}
-
 	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
-	req, err := http.NewRequest("GET", "http://example.test/ws/nd-mgmt/BDM001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	applyHeaders(req, signedNdMgmtHeaders(t, priv, "BDM001"))
-
-	if err := srv.verifyNdMgmtRequest(req, "BDM001"); err != nil {
-		t.Fatalf("verifyNdMgmtRequest returned error: %v", err)
+	for _, tc := range []struct {
+		what   string
+		key    ed25519.PrivateKey
+		signed string
+		good   bool
+	}{
+		{"another key", other, "BDM001", false},
+		{"signed for another device", priv, "BDM002", false},
+		{"the device's own", priv, "BDM001", true},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/ws/nd-mgmt/BDM001", nil)
+		applyHeaders(req, signedNdMgmtHeaders(t, tc.key, tc.signed))
+		if err := srv.verifyNdMgmtRequest(req, "BDM001"); (err == nil) != tc.good {
+			t.Errorf("%s: %v", tc.what, err)
+		}
 	}
 }
 

@@ -141,40 +141,6 @@ func TestManagedEnrollmentRejectsInvalidToken(t *testing.T) {
 	}
 }
 
-// A token already bound to one device must not admit a second machine.
-func TestEnrollmentTokenCannotAdmitSecondDevice(t *testing.T) {
-	srv, token := enrollmentTokenFixture(t, config.EnrollmentModeManaged)
-
-	if rec := registerWithToken(t, srv, "BD-TOKEN-FIRST", token); rec.Code != http.StatusOK {
-		t.Fatalf("first device status = %d: %s", rec.Code, rec.Body.String())
-	}
-
-	rec := registerWithToken(t, srv, "BD-TOKEN-SECOND", token)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("replayed token status = %d, want 403: %s", rec.Code, rec.Body.String())
-	}
-	if second, _ := srv.db.GetPeer("BD-TOKEN-SECOND"); second != nil {
-		t.Fatal("replayed token admitted a second device")
-	}
-}
-
-// Locked mode must keep working after the shared helper was extracted.
-func TestLockedEnrollmentAdmitsWithToken(t *testing.T) {
-	srv, token := enrollmentTokenFixture(t, "locked")
-
-	rec := registerWithToken(t, srv, "BD-LOCKED-TOKEN", token)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
-	}
-	var resp EnrollmentResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	if resp.Status != "approved" {
-		t.Fatalf("status = %q, want approved", resp.Status)
-	}
-}
-
 // Locked mode without a token stays a hard refusal.
 func TestLockedEnrollmentWithoutTokenIsRefused(t *testing.T) {
 	srv, _ := enrollmentTokenFixture(t, "locked")

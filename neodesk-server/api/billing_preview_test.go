@@ -84,3 +84,23 @@ func TestBillingPackagePreviewKeepsCurrenciesApart(t *testing.T) {
 		t.Errorf("overage_totals = %s, want %s", raw, want)
 	}
 }
+
+// A month keeps the limit it had: a later change of the package's minutes
+// moves the current month, not a past one.
+func TestBillingPackagePreviewKeepsAPastMonthsLimit(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	srv.now = func() time.Time { return time.Date(2025, 4, 10, 12, 0, 0, 0, time.UTC) }
+	previewPackage(t, database)
+	if err := database.CreateBillingContract(&db.BillingContract{ID: "c-one", TargetType: db.BillingTargetDevice, TargetKey: "PEERAAA1", PackageID: "pkg-preview", Status: "active"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.UpsertBillingPeriodTotal(&db.BillingPeriodTotal{ContractID: "c-one", PackageID: "pkg-preview", PeriodYM: "2025-03", Timezone: "UTC", IncludedMinutesUsed: 200, IncludedLimitSnapshot: 300, Currency: "EUR"}); err != nil {
+		t.Fatal(err)
+	}
+	for period, want := range map[string]float64{"2025-03": 300, "2025-04": 600} {
+		code, out := previewCall(t, srv, "/api/billing/packages/pkg-preview/preview?period="+period)
+		if code != http.StatusOK || out["included_limit"] != want {
+			t.Errorf("%s: %d, limit %v, want %v", period, code, out["included_limit"], want)
+		}
+	}
+}

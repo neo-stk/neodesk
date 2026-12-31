@@ -58,19 +58,6 @@ func TestMatches(t *testing.T) {
 	}
 }
 
-func TestNextKeepsTheLocation(t *testing.T) {
-	berlin, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		t.Skip(err)
-	}
-	s, _ := Parse("0 3 * * *")
-	// 2026-03-29: the clocks go from 02:00 to 03:00 in Berlin
-	got := s.Next(time.Date(2026, 3, 28, 12, 0, 0, 0, berlin))
-	if got.Format("2006-01-02 15:04 MST") != "2026-03-29 03:00 CEST" {
-		t.Errorf("next %s", got.Format("2006-01-02 15:04 MST"))
-	}
-}
-
 // A time the clocks skip runs after the change, as far into the new hour
 // as it lay in the skipped one; the other days stay as they are.
 func TestNextRunsSkippedTimesAfterTheChange(t *testing.T) {

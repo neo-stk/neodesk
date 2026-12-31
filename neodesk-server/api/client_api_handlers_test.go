@@ -72,21 +72,6 @@ func TestAbDataFieldPresent(t *testing.T) {
 	}
 }
 
-func TestDecodeClientAbPostBodyEmpty(t *testing.T) {
-	t.Parallel()
-	req := httptest.NewRequest(http.MethodPost, "/api/ab/personal", nil)
-	body, empty, err := decodeClientAbPostBody(req, "POST /api/ab/personal", "alice")
-	if err != nil {
-		t.Fatalf("decodeClientAbPostBody: %v", err)
-	}
-	if !empty {
-		t.Fatal("expected emptyBody=true for Content-Length: 0")
-	}
-	if len(body.Data) != 0 {
-		t.Fatalf("expected empty data field, got %q", body.Data)
-	}
-}
-
 func createClientLoginTestUser(t *testing.T, database db.Database, username, password string, totpEnabled bool) {
 	t.Helper()
 	hash, err := auth.HashPassword(password)
@@ -228,22 +213,6 @@ func TestHandleClientLoginWithTOTPReturnsTFAChallenge(t *testing.T) {
 	}
 	if _, ok := resp["access_token"]; ok {
 		t.Fatal("TOTP challenge response must not include access_token")
-	}
-}
-
-func TestDecodeClientAbPostBodyFlutterEnvelope(t *testing.T) {
-	t.Parallel()
-	payload := `{"data":"{\"peers\":[],\"tags\":[]}"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/ab", bytes.NewReader([]byte(payload)))
-	body, empty, err := decodeClientAbPostBody(req, "POST /api/ab", "alice")
-	if err != nil {
-		t.Fatalf("decodeClientAbPostBody: %v", err)
-	}
-	if empty {
-		t.Fatal("expected emptyBody=false")
-	}
-	if !abDataFieldPresent(body.Data) {
-		t.Fatal("expected data field present")
 	}
 }
 

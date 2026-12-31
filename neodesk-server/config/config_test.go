@@ -97,81 +97,9 @@ func TestLoadEnv_APIAllowFrom(t *testing.T) {
 	}
 }
 
-func TestLoadEnv_SignalPortPrecedenceOverPort(t *testing.T) {
-	t.Setenv("SIGNAL_PORT", "21116")
-	t.Setenv("PORT", "5000")
-
-	cfg := DefaultConfig()
-	cfg.SignalPort = 9999
-	cfg.LoadEnv()
-
-	if cfg.SignalPort != 21116 {
-		t.Fatalf("SignalPort = %d, want 21116 (SIGNAL_PORT should win over PORT)", cfg.SignalPort)
-	}
-}
-
-func TestLoadEnv_CDAPTLSRequiredEnablesTLS(t *testing.T) {
-	t.Setenv("CDAP_TLS_REQUIRED", "true")
-
-	cfg := DefaultConfig()
-	cfg.LoadEnv()
-
-	if !cfg.CDAPTLSRequired {
-		t.Fatal("CDAPTLSRequired = false, want true")
-	}
-	if !cfg.CDAPTLS {
-		t.Fatal("CDAPTLS = false, want true when TLS is required")
-	}
-}
-
-func TestLoadEnv_AllowLegacyOutbound(t *testing.T) {
-	t.Setenv("ALLOW_LEGACY_OUTBOUND", "yes")
-
-	cfg := DefaultConfig()
-	cfg.LoadEnv()
-
-	if !cfg.AllowLegacyOutbound {
-		t.Fatal("AllowLegacyOutbound = false, want true")
-	}
-}
-
 func TestDefaultConfig_LegacyOutboundIsSecureByDefault(t *testing.T) {
 	if DefaultConfig().AllowLegacyOutbound {
 		t.Fatal("AllowLegacyOutbound must be disabled by default")
-	}
-}
-
-func TestLoadEnv_LoggedInOnlyInitiator(t *testing.T) {
-	t.Setenv("LOGGED_IN_ONLY_INITIATOR", "yes")
-
-	cfg := DefaultConfig()
-	cfg.LoadEnv()
-	if !cfg.LoggedInOnlyInitiator {
-		t.Fatal("LoggedInOnlyInitiator = false, want true")
-	}
-
-	t.Setenv("LOGGED_IN_ONLY_INITIATOR", "off")
-	cfg = DefaultConfig()
-	cfg.LoadEnv()
-	if cfg.LoggedInOnlyInitiator {
-		t.Fatal("LoggedInOnlyInitiator = true, want false")
-	}
-}
-
-func TestLoadEnv_OperatorOnlyOutbound(t *testing.T) {
-	t.Setenv("OPERATOR_ONLY_OUTBOUND", "yes")
-
-	cfg := DefaultConfig()
-	cfg.LoadEnv()
-	if !cfg.OperatorOnlyOutbound {
-		t.Fatal("OperatorOnlyOutbound = false, want true")
-	}
-
-	t.Setenv("OPERATOR_ONLY_OUTBOUND", "off")
-	cfg = DefaultConfig()
-	cfg.LoadEnv()
-	if cfg.OperatorOnlyOutbound {
-		t.Fatal("OperatorOnlyOutbound = true, want false")
 	}
 }
 

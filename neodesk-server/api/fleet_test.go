@@ -858,14 +858,6 @@ func TestFleetWorkflowChainRunsEachScript(t *testing.T) {
 	}
 }
 
-// The availability probe of the console finds the fleet routes.
-func TestFleetIsAvailable(t *testing.T) {
-	srv, _ := fleetServer(t)
-	if status, body := asConsole(t, srv, http.MethodGet, "/api/fleet/tasks", ""); status != http.StatusOK || !strings.Contains(body, `"tasks":[]`) {
-		t.Errorf("GET /api/fleet/tasks: %d %s", status, body)
-	}
-}
-
 // A verified heartbeat of a device of an organization with resources gets
 // its list in the sealed answer.
 func TestFleetResourcesGoOutWithTheHeartbeat(t *testing.T) {

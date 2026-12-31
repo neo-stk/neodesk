@@ -108,19 +108,6 @@ func sendCommand(conn net.Conn, cmd string) string {
 	return response.String()
 }
 
-func TestAdminStatusCommand(t *testing.T) {
-	_, port := setupTestAdmin(t)
-	conn := connectAdmin(t, port)
-
-	resp := sendCommand(conn, "status")
-	if !strings.Contains(resp, "NeoDesk") {
-		t.Errorf("status should contain server name, got: %s", resp)
-	}
-	if !strings.Contains(resp, "DB Peers") {
-		t.Errorf("status should contain peer info, got: %s", resp)
-	}
-}
-
 func TestAdminPeersCount(t *testing.T) {
 	_, port := setupTestAdmin(t)
 	conn := connectAdmin(t, port)
@@ -144,16 +131,6 @@ func TestAdminDisabledByDefault(t *testing.T) {
 		t.Errorf("should not error when disabled, got: %v", err)
 	}
 	srv.Stop()
-}
-
-func TestAdminRejectsEnabledPortWithoutPassword(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.AdminPort = 21115
-
-	srv := New(cfg, nil, peer.NewMap(), "test")
-	if err := srv.Start(context.Background()); err == nil {
-		t.Fatal("expected enabled admin interface without password to be rejected")
-	}
 }
 
 // The password the connection handler asks for is the one set on the

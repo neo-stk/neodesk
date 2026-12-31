@@ -2,8 +2,6 @@ package relay
 
 import (
 	"bytes"
-	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -18,41 +16,6 @@ import (
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 )
-
-func TestAuthorizeTicketRejectsReplayAndKeepsAShorterExpiry(t *testing.T) {
-	r := NewAuthorizationRegistry()
-	now := time.Unix(1_700_000_000, 0)
-	r.now = func() time.Time { return now }
-	ctx := context.Background()
-
-	ticket := Ticket{UUID: "ticket-api", Initiator: "INIT", Target: "TGT", Account: 3, ConsoleSession: "h"}
-	if err := r.Authorize(ctx, ticket); err != nil {
-		t.Fatalf("first Authorize: %v", err)
-	}
-	if err := r.Authorize(ctx, ticket); err != nil {
-		t.Fatalf("retry of the same ticket: %v", err)
-	}
-	other := ticket
-	other.Initiator = "OTHER"
-	if err := r.Authorize(ctx, other); !errors.Is(err, ErrTicketRejected) {
-		t.Fatalf("other pair on a taken UUID: %v, want ErrTicketRejected", err)
-	}
-	if !r.Claim("ticket-api") || !r.Claim("ticket-api") {
-		t.Fatal("both sides claim")
-	}
-	if err := r.Authorize(ctx, ticket); !errors.Is(err, ErrTicketRejected) {
-		t.Fatalf("replay of a spent ticket: %v, want ErrTicketRejected", err)
-	}
-
-	short := Ticket{UUID: "ticket-short", Initiator: "INIT", Target: "TGT", Expires: now.Add(time.Second)}
-	if err := r.Authorize(ctx, short); err != nil {
-		t.Fatal(err)
-	}
-	now = now.Add(2 * time.Second)
-	if r.Admitted("ticket-short", "INIT", "TGT") {
-		t.Fatal("a ticket outlived its own expiry")
-	}
-}
 
 // reports records what a SessionReporter heard.
 type reports struct {

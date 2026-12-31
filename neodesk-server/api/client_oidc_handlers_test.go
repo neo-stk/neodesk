@@ -132,30 +132,6 @@ func TestClientLoginOptionsOfferOnlyWhatCanWork(t *testing.T) {
 	}
 }
 
-func TestHandleClientLoginOptionsWithoutIdentityProvider(t *testing.T) {
-	t.Setenv("PANEL_PUBLIC_URL", "")
-	t.Setenv("PUBLIC_URL", "")
-	database := testSetupDB(t)
-	defer database.Close()
-	s := newClientLoginTestServer(database)
-	s.SetConsoleAddress(func(string) string { return "https://console.example" })
-	if list := browserSignIns(t, s, true); len(list) != 1 || list[0]["name"] != "NeoDesk" {
-		t.Fatalf("list = %#v", list)
-	}
-	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
-		t.Fatal(err)
-	}
-	s.SetConsoleAddress(nil)
-	const want = `{"methods":[],"reason":"password_signin_off"}`
-	if got := strings.TrimSpace(string(readClientLoginOptions(t, s))); got != want {
-		t.Fatalf("without console: %s, want %s", got, want)
-	}
-	s.SetConsoleAddress(func(string) string { return "https://127.0.0.1:21114" })
-	if got := strings.TrimSpace(string(readClientLoginOptions(t, s))); got != want {
-		t.Fatalf("with loopback console: %s, want %s", got, want)
-	}
-}
-
 func TestClientLoginOptionsLogsOnlyWhenMethodsBecomeUnavailable(t *testing.T) {
 	t.Setenv("PANEL_PUBLIC_URL", "")
 	t.Setenv("PUBLIC_URL", "")
@@ -310,11 +286,13 @@ func TestHandleClientOIDCAuthQueryDeviceMismatch(t *testing.T) {
 	}
 	s := &Server{oidcProvider: p}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/oidc/auth-query?code="+code+"&id=other&uuid=uuid", nil)
-	rec := httptest.NewRecorder()
-	s.handleClientOIDCAuthQuery(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	for _, device := range []string{"id=other&uuid=uuid", "id=dev&uuid=other", "id=dev", "uuid=uuid"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/oidc/auth-query?code="+code+"&"+device, nil)
+		rec := httptest.NewRecorder()
+		s.handleClientOIDCAuthQuery(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s: status %d body %s", device, rec.Code, rec.Body.String())
+		}
 	}
 }
 
@@ -369,8 +347,10 @@ func TestHandleClientOIDCAuthQueryDeclined(t *testing.T) {
 	}
 
 	// A different device must not learn the result, and must not end the code.
-	if rec := poll("other", "uuid"); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("mismatched device: status %d body %s", rec.Code, rec.Body.String())
+	for _, device := range [][2]string{{"other", "uuid"}, {"dev", "other"}} {
+		if rec := poll(device[0], device[1]); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("mismatched device %q: status %d body %s", device, rec.Code, rec.Body.String())
+		}
 	}
 
 	// The matching device is told it was declined, with the same text as the

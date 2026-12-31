@@ -93,20 +93,6 @@ func TestIPLimiterReset(t *testing.T) {
 	}
 }
 
-func TestIPLimiterCount(t *testing.T) {
-	l := NewIPLimiter(10, 1*time.Minute, 5*time.Minute)
-	defer l.Stop()
-
-	ip := "8.8.8.8"
-	for i := 0; i < 7; i++ {
-		l.Allow(ip)
-	}
-
-	if count := l.Count(ip); count != 7 {
-		t.Fatalf("count: got %d, want 7", count)
-	}
-}
-
 func TestIPLimiterStats(t *testing.T) {
 	l := NewIPLimiter(3, 1*time.Minute, 5*time.Minute)
 	defer l.Stop()

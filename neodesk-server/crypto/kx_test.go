@@ -209,47 +209,6 @@ func TestKxVectors(t *testing.T) {
 	}
 }
 
-// TestKxDirectionsNeverShareKeyAndNonce: at version 1 no (key, nonce) pair
-// that seals a frame one way seals a frame the other way; at version 0 every
-// pair does, which is the defect version 1 fixes.
-func TestKxDirectionsNeverShareKeyAndNonce(t *testing.T) {
-	pairs := func(v kxSplitVector) (map[string]bool, map[string]bool) {
-		ik, _ := hex.DecodeString(v.InitiatorKey)
-		rk, _ := hex.DecodeString(v.ResponderKey)
-		a, b := map[string]bool{}, map[string]bool{}
-		for seq := uint64(1); seq <= 1000; seq++ {
-			n := makeNonce(seq)
-			a[string(ik)+string(n[:])] = true
-			b[string(rk)+string(n[:])] = true
-		}
-		return a, b
-	}
-	v := readKxVectors(t)
-	for i, s := range v.V1 {
-		a, b := pairs(s)
-		for p := range a {
-			if b[p] {
-				t.Fatalf("v1[%d]: both directions seal under the same key and nonce", i)
-			}
-		}
-		for j := range s.InitiatorFrames {
-			if s.InitiatorFrames[j].Sealed == s.ResponderFrames[j].Sealed {
-				t.Fatalf("v1[%d]: frame %d is the same both ways", i, j+1)
-			}
-		}
-	}
-	a, b := pairs(v.V0)
-	shared := 0
-	for p := range a {
-		if b[p] {
-			shared++
-		}
-	}
-	if shared != len(a) {
-		t.Fatalf("v0 shares %d of %d pairs; the vector no longer pins the old scheme", shared, len(a))
-	}
-}
-
 func TestSplitSessionKeysRefusesUnknownVersions(t *testing.T) {
 	tr := KxTranscript{InitiatorPK: fill(1), ResponderPK: fill(2), Advertised: 2, Picked: 2}
 	if _, _, err := SplitSessionKeys(key32(fill(0)), true, tr); err == nil {

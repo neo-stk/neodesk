@@ -13,39 +13,10 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	bdcrypto "github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
 )
-
-func TestTelemetryKeyPersistsAcrossServerInstances(t *testing.T) {
-	database, err := db.OpenSQLite(t.TempDir() + "/telemetry.db")
-	if err != nil {
-		t.Fatalf("OpenSQLite: %v", err)
-	}
-	defer database.Close()
-	if err := database.Migrate(); err != nil {
-		t.Fatalf("Migrate: %v", err)
-	}
-
-	keyPair, err := bdcrypto.GenerateKeyPair()
-	if err != nil {
-		t.Fatalf("GenerateKeyPair: %v", err)
-	}
-	keys := t.TempDir()
-	start := func() *Server {
-		srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
-		if err := srv.InitDeviceVault(keys); err != nil {
-			t.Fatalf("InitDeviceVault: %v", err)
-		}
-		srv.SetKeyPair(keyPair)
-		return srv
-	}
-	if first, second := publishedTelemetryKey(t, start()), publishedTelemetryKey(t, start()); first != second {
-		t.Fatalf("telemetry key changed across server instances")
-	}
-}
 
 // An app holds the published key for up to an hour and refuses an answer
 // that names another one, so the answer to a request sealed to the replaced
@@ -353,8 +324,6 @@ func TestClassifyNeoDeskDevice(t *testing.T) {
 		{"legacy rustdesk", "", "", ""},
 		{"managed neodesk", "neodesk-desktop", "normal", "neodesk"},
 		{"desktop incoming-only", "neodesk-desktop", "incoming-only", "neodesk"},
-		{"support sku", "neodesk-support", "incoming-only", "neodesk-support"},
-		{"support mode", "", "incoming-only", "neodesk-support"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

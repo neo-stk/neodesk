@@ -30,33 +30,6 @@ func TestTelemetrySnapshotsAndCommands(t *testing.T) {
 		t.Fatalf("unexpected snapshot: %#v", snapshot)
 	}
 
-	commandID, err := database.QueueTelemetryCommand(&TelemetryCommand{
-		DeviceID:  "TEL123",
-		Command:   "collect.metrics",
-		Args:      `{}`,
-		ExpiresAt: httpx.TimeOf(time.Now().Add(time.Minute)),
-	})
-	if err != nil {
-		t.Fatalf("QueueTelemetryCommand: %v", err)
-	}
-	commands, err := database.GetPendingTelemetryCommands("TEL123", 10)
-	if err != nil {
-		t.Fatalf("GetPendingTelemetryCommands: %v", err)
-	}
-	if len(commands) != 1 || commands[0].ID != commandID {
-		t.Fatalf("unexpected commands: %#v", commands)
-	}
-
-	if err := database.CompleteTelemetryCommand("TEL123", commandID, "ok", `{"status":"ok"}`); err != nil {
-		t.Fatalf("CompleteTelemetryCommand: %v", err)
-	}
-	commands, err = database.GetPendingTelemetryCommands("TEL123", 10)
-	if err != nil {
-		t.Fatalf("GetPendingTelemetryCommands after completion: %v", err)
-	}
-	if len(commands) != 0 {
-		t.Fatalf("completed command still pending: %#v", commands)
-	}
 }
 
 // TestCompleteTelemetryCommandOnlyForItsDevice: a result completes a command

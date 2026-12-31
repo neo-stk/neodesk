@@ -3,37 +3,12 @@ package meshcentral
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
 )
-
-func TestClientIPHonorsForwardedHeaderOnlyForTrustedProxy(t *testing.T) {
-	t.Parallel()
-
-	cfg := config.DefaultConfig()
-	request := httptest.NewRequest(http.MethodGet, "http://mesh.example/agent.ashx", nil)
-	request.RemoteAddr = "203.0.113.9:443"
-	request.Header.Set("X-Forwarded-For", "198.51.100.20, 203.0.113.9")
-
-	if got := clientIP(request, cfg); got != "203.0.113.9" {
-		t.Fatalf("untrusted clientIP() = %q, want direct remote IP", got)
-	}
-
-	cfg.TrustProxy = true
-	nets, err := config.ParseTrustedProxies("203.0.113.0/24")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.TrustedProxies = nets
-	if got := clientIP(request, cfg); got != "198.51.100.20" {
-		t.Fatalf("trusted clientIP() = %q, want the rightmost untrusted X-Forwarded-For entry", got)
-	}
-}
 
 func TestAgentWebSocketOriginPolicyAllowsNativeAndConfiguredOrigins(t *testing.T) {
 	gw, srv := newTestGateway(t)

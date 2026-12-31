@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bufio"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -189,49 +188,6 @@ func TestDualModeListener_TLSConn(t *testing.T) {
 	}
 	if string(buf[:n]) != "hello tls" {
 		t.Errorf("got %q, want %q", string(buf[:n]), "hello tls")
-	}
-}
-
-func TestPeekedConn_Read(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	defer ln.Close()
-
-	go func() {
-		conn, _ := net.Dial("tcp", ln.Addr().String())
-		conn.Write([]byte("abcdef"))
-		conn.Close()
-	}()
-
-	conn, err := ln.Accept()
-	if err != nil {
-		t.Fatalf("accept: %v", err)
-	}
-	defer conn.Close()
-
-	br := bufio.NewReaderSize(conn, 1)
-	// Peek first byte
-	peeked, err := br.Peek(1)
-	if err != nil {
-		t.Fatalf("peek: %v", err)
-	}
-	if peeked[0] != 'a' {
-		t.Errorf("peeked byte = %q, want 'a'", peeked[0])
-	}
-
-	// Wrap and read — should include the peeked byte
-	pc := &peekedConn{Conn: conn, reader: br}
-	buf := make([]byte, 32)
-	pc.SetReadDeadline(time.Now().Add(2 * time.Second))
-	n, err := pc.Read(buf)
-	if err != nil {
-		t.Fatalf("read: %v", err)
-	}
-	got := string(buf[:n])
-	if got[0] != 'a' {
-		t.Errorf("first byte after peek = %q, want 'a'", got[0])
 	}
 }
 

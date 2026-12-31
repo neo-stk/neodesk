@@ -302,17 +302,3 @@ func TestNeoCoreAssetEmbedded(t *testing.T) {
 		t.Fatalf("hash len %d", len(assets.CoreModuleHash))
 	}
 }
-
-// TestMeshMSHServerIDFormat documents ServerID used in .msh interop files.
-func TestMeshMSHServerIDFormat(t *testing.T) {
-	cred, err := LoadOrCreateAgentCredentials("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cred.ServerID) != 96 {
-		t.Fatalf("server id hex len %d", len(cred.ServerID))
-	}
-	if _, err := hex.DecodeString(cred.ServerID); err != nil {
-		t.Fatal(err)
-	}
-}

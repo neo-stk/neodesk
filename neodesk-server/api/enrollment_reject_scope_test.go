@@ -55,7 +55,7 @@ func TestEnrollmentRejectTouchesOnlyPendingRequests(t *testing.T) {
 		t.Fatalf("reject with ban made no banned row: %+v", p)
 	}
 	status, body = call(http.MethodPost, "/api/enrollment/clear-rejection/PENDNEW1", `{}`)
-	if status != http.StatusOK || !strings.Contains(body, `"peer_removed":true`) {
+	if status != http.StatusOK || !strings.Contains(body, `"peer_removed":true,"success":true,"unbanned":true`) {
 		t.Errorf("clear the rejection of a new request: %d %s, want the row removed", status, body)
 	}
 	if p, _ := database.GetPeer("PENDNEW1"); p != nil {

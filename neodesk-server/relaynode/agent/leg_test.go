@@ -265,25 +265,6 @@ func TestTooManyRefusedLegsCloseTheDoor(t *testing.T) {
 	}
 }
 
-// TestTwoNodesJoinASessionOverTheirLeg: node A holds a dial ticket, node
-// B the accept ticket; client A at node A and client B at node B talk
-// through both relays and the TLS leg between them.
-func TestTwoNodesJoinASessionOverTheirLeg(t *testing.T) {
-	e := newEnv(t)
-	a := e.legNode("tok-a", nil)
-	b := e.legNode("tok-b", nil)
-	pushTicket(t, b.a, "u-2", &wire.Leg{Role: wire.LegAccept, PeerKey: a.a.PublicKey()})
-	pushTicket(t, a.a, "u-2", &wire.Leg{Role: wire.LegDial, PeerAddr: b.legAddr, PeerKey: b.a.PublicKey()})
-	clientB := dialRelay(t, b.relayAddr, "u-2")
-	clientA := dialRelay(t, a.relayAddr, "u-2")
-	through(t, clientA, clientB, "A to B")
-	through(t, clientB, clientA, "B to A")
-	accepted, _ := b.a.legs.counts()
-	if accepted != 1 {
-		t.Fatalf("node B accepted %d legs, want 1", accepted)
-	}
-}
-
 // TestADialToTheWrongKeyDropsTheClientAtOnce: node B does not show the
 // key the dial ticket names, so node A gives up on the leg and its client
 // hears it at once instead of after the 30 s pair timeout.

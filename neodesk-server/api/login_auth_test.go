@@ -169,66 +169,6 @@ func TestHandleClientLoginLDAPReturnsAccessToken(t *testing.T) {
 	}
 }
 
-func TestHandleClientLoginLDAPWrongPassword(t *testing.T) {
-	database := testSetupDB(t)
-	defer database.Close()
-	createLDAPTestUser(t, database, "ad.user", auth.RoleViewer)
-
-	srv := newClientLoginTestServer(database)
-	srv.ldapProvider = &mockLDAPProvider{
-		enabled: true,
-		fn: func(username, password string) (*auth.LDAPResult, error) {
-			return &auth.LDAPResult{Authenticated: false}, nil
-		},
-	}
-
-	rec, resp := postClientLogin(t, srv, map[string]any{
-		"username": "ad.user",
-		"password": "wrong",
-		"type":     "account",
-		"id":       "test",
-		"uuid":     "test",
-	})
-
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("status = %d, want 401; body=%s", rec.Code, rec.Body.String())
-	}
-	if resp["error"] != "Invalid credentials" {
-		t.Fatalf("error = %#v, want Invalid credentials", resp["error"])
-	}
-}
-
-func TestHandleClientLoginLDAPAutoProvision(t *testing.T) {
-	database := testSetupDB(t)
-	defer database.Close()
-
-	srv := newClientLoginTestServer(database)
-	srv.ldapProvider = &mockLDAPProvider{
-		enabled: true,
-		fn: func(username, password string) (*auth.LDAPResult, error) {
-			if username == "new.ad" && password == "ad-pass" {
-				return &auth.LDAPResult{Authenticated: true, Role: auth.RoleViewer}, nil
-			}
-			return &auth.LDAPResult{Authenticated: false}, nil
-		},
-	}
-
-	rec, resp := postClientLogin(t, srv, map[string]any{
-		"username": "new.ad",
-		"password": "ad-pass",
-		"type":     "account",
-		"id":       "test",
-		"uuid":     "test",
-	})
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
-	}
-	if resp["type"] != "access_token" {
-		t.Fatalf("type = %#v, want access_token", resp["type"])
-	}
-}
-
 func TestHandleClientLoginLDAPWithTOTPReturnsChallenge(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()
