@@ -21,16 +21,15 @@ type Avatar struct {
 	// Source is "oidc" for a picture from the identity provider and
 	// "profile" for one from the avatar address of the profile.
 	Source    string
-	SourceURL store.NullString
 	UpdatedAt store.Time
 }
 
 // getUserAvatar returns the picture of a user, or nil when there is none.
 func getUserAvatar(ctx context.Context, q store.Querier, userID int64) (*Avatar, error) {
 	a := &Avatar{}
-	err := store.SelectRow(ctx, q, `SELECT user_id, mime_type, data, version, source, source_url, updated_at
+	err := store.SelectRow(ctx, q, `SELECT user_id, mime_type, data, version, source, updated_at
 		FROM user_avatars WHERE user_id = ?`, userID).
-		Scan(&a.UserID, &a.MimeType, &a.Data, &a.Version, &a.Source, &a.SourceURL, &a.UpdatedAt)
+		Scan(&a.UserID, &a.MimeType, &a.Data, &a.Version, &a.Source, &a.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

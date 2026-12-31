@@ -201,7 +201,10 @@ func TestOracleStore(t *testing.T) {
 					t.Fatalf("%s: %v", what, err)
 				}
 				if a != nil {
-					plain := plainAvatar{UserID: a.UserID, MimeType: a.MimeType, Data: a.Data, Version: a.Version, Source: a.Source, SourceURL: a.SourceURL}
+					plain := plainAvatar{UserID: a.UserID, MimeType: a.MimeType, Data: a.Data, Version: a.Version, Source: a.Source}
+					if err := db.QueryRow(ctx, `SELECT source_url FROM user_avatars WHERE user_id = ?`, step.UserID).Scan(&plain.SourceURL); err != nil {
+						t.Fatalf("%s: %v", what, err)
+					}
 					plain.UpdatedAtType = "string"
 					format := sqliteTime
 					if db.IsPostgres() {

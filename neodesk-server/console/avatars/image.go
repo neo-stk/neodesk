@@ -4,7 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
-	"unicode"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // MaxAvatarBytes is the largest picture the console stores: 512 KB.
@@ -79,7 +80,7 @@ func SniffImageType(buf []byte) string {
 // image/jpeg.
 func normalizeMime(value string) string {
 	m, _, _ := strings.Cut(value, ";")
-	m = asciiLower(jsTrim(m))
+	m = asciiLower(jsbind.Trim(m))
 	if m == "image/jpg" || m == "image/pjpeg" {
 		return TypeJPEG
 	}
@@ -115,7 +116,7 @@ func ParseDataURL(value string, maxBytes int) (Image, error) {
 	if maxBytes <= 0 {
 		maxBytes = MaxAvatarBytes
 	}
-	declared, payload, ok := splitDataURL(jsTrim(value))
+	declared, payload, ok := splitDataURL(jsbind.Trim(value))
 	if !ok {
 		return Image{}, refuse("invalid_data_url", "Not a base64 data:image URL")
 	}
@@ -225,37 +226,4 @@ func decodeBase64(text string) []byte {
 		}
 	}
 	return out
-}
-
-// jsTrim removes what JavaScript's String.prototype.trim removes: white
-// space, line ends and the byte order mark.
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
-
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
-
-// sliceUnits returns the first n UTF-16 code units of s, as JavaScript's
-// slice(0, n) does. A character outside the Basic Multilingual Plane that
-// the cut falls into leaves its first half, which is stored as U+FFFD.
-func sliceUnits(s string, n int) string {
-	units := 0
-	for i, r := range s {
-		size := 1
-		if r > 0xffff {
-			size = 2
-		}
-		if units+size > n {
-			if units < n {
-				return s[:i] + string(unicode.ReplacementChar)
-			}
-			return s[:i]
-		}
-		units += size
-	}
-	return s
 }

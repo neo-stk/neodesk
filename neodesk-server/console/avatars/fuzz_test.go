@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/base64"
 	"net/http"
+	"net/netip"
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -96,7 +98,7 @@ func FuzzAvatarImage(f *testing.F) {
 					t.Fatalf("value %d: refused with %s, and the stored picture changed", i, result.Code)
 				}
 			case "cleared":
-				if after != nil || jsTrim(value) != "" {
+				if after != nil || jsbind.Trim(value) != "" {
 					t.Fatalf("value %d: cleared for %q, picture %v", i, value, after)
 				}
 			default:
@@ -144,7 +146,7 @@ func FuzzCheckURL(f *testing.F) {
 			t.Fatalf("checkURL(%q) let the host %q through", text, host)
 		}
 		if strings.Contains(host, ":") || endsInNumber(host) {
-			if IsRefusedAddress(host) {
+			if addr, err := netip.ParseAddr(host); err != nil || refusedAddr(addr, false) {
 				t.Fatalf("checkURL(%q) let the address %q through", text, host)
 			}
 		}

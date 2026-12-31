@@ -2,7 +2,6 @@ package avatars
 
 import (
 	"net/netip"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
@@ -31,37 +30,9 @@ var privateV4 = []netip.Prefix{
 	netip.MustParsePrefix("100.64.0.0/10"), // carrier-grade NAT
 }
 
-// IsRefusedAddress reports whether the console must not fetch a picture
-// from this address. Text that is no IP address is refused. An IPv6
-// address may carry a zone of letters, digits and "-.:".
-func IsRefusedAddress(ip string) bool {
-	if i := strings.IndexByte(ip, '%'); i >= 0 {
-		if !strings.Contains(ip[:i], ":") || !validZone(ip[i+1:]) {
-			return true
-		}
-	}
-	addr, err := netip.ParseAddr(ip)
-	if err != nil {
-		return true
-	}
-	return refusedAddr(addr, false)
-}
-
-func validZone(zone string) bool {
-	if zone == "" {
-		return false
-	}
-	for i := 0; i < len(zone); i++ {
-		c := zone[i]
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '-' || c == '.' || c == ':') {
-			return false
-		}
-	}
-	return true
-}
-
-// refusedAddr is IsRefusedAddress for a parsed address. With private set
-// the addresses of private networks are refused too: privateV4, IPv6
+// refusedAddr reports whether the console must not fetch a picture from
+// this address. With private set the addresses of private networks are
+// refused too: privateV4, IPv6
 // unique local (fc00::/7) and site-local (fec0::/10) addresses, and
 // addresses that carry a private IPv4 address.
 func refusedAddr(addr netip.Addr, private bool) bool {
