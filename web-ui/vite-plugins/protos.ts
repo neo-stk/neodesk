@@ -22,9 +22,9 @@ import type { Enum, Field, NamespaceBase, ReflectionObject, Type } from 'protobu
 import type { Plugin } from 'vite';
 
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const PROTO_DIR = path.resolve(UI, '../neodesk-server/protos');
-export const PROTO_FILES = ['rendezvous.proto', 'message.proto'];
-export const OUT_FILE = path.join(UI, 'src/lib/remote/client/generated/protos.ts');
+const PROTO_DIR = path.resolve(UI, '../neodesk-server/protos');
+const PROTO_FILES = ['rendezvous.proto', 'message.proto'];
+const OUT_FILE = path.join(UI, 'src/lib/remote/client/generated/protos.ts');
 
 /** protobuf.js's wire types of the scalar types (types.basic) */
 const WIRE: Record<string, number> = {
@@ -90,11 +90,8 @@ function initType(f: Field): string {
 	if (isMessage(f)) t = `${tsName(f.resolvedType as Type)}Init`;
 	else if (isEnum(f)) t = `${enumNames(f.resolvedType as Enum)} | number`;
 	else if (LONG.has(f.type)) t = 'LongInput';
-	else if (NUMBER.has(f.type)) t = 'number';
-	else if (f.type === 'bool') t = 'boolean';
-	else if (f.type === 'string') t = 'string';
 	else if (f.type === 'bytes') t = 'Uint8Array | string';
-	else throw new Error(`protos: field ${f.fullName} has the unsupported type ${f.type}`);
+	else return instanceType(f);
 	return f.repeated ? `(${t})[]` : t;
 }
 
@@ -138,20 +135,18 @@ function encodeField(f: Field, out: string[]): void {
 		out.push('\t\t}');
 		return;
 	}
-	const guard = f.optional ? `if (${ref} != null && Object.hasOwnProperty.call(m, ${q(f.name)})) ` : '';
+	const guard = `if (${ref} != null && Object.hasOwnProperty.call(m, ${q(f.name)})) `;
 	if (wire === undefined) {
 		const name = tsName(f.resolvedType as Type);
-		out.push(
-			`\t\t${guard}${name}.encode(${ref}${f.optional ? '' : '!'}, w.uint32(${tag(2)}).fork(), q + 1).ldelim();`
-		);
+		out.push(`\t\t${guard}${name}.encode(${ref}, w.uint32(${tag(2)}).fork(), q + 1).ldelim();`);
 	} else {
-		out.push(`\t\t${guard}w.uint32(${tag(wire)}).${type}(${ref}${f.optional ? '' : '!'});`);
+		out.push(`\t\t${guard}w.uint32(${tag(wire)}).${type}(${ref});`);
 	}
 }
 
 /** What the reader gives for one value of the field */
 function readValue(f: Field): string {
-	if (isMessage(f)) return `${tsName(f.resolvedType as Type)}.decode(r, r.uint32(), undefined, n + 1)`;
+	if (isMessage(f)) return `${tsName(f.resolvedType as Type)}.decode(r, r.uint32(), n + 1)`;
 	const type = wireName(f);
 	if (LONG.has(type)) return `longNumber(r.${type}(), ${UNSIGNED_LONG.has(type)})`;
 	return `r.${type}()`;
@@ -212,15 +207,12 @@ function scalarFromObject(f: Field, v: string, t: string, out: string[], indent:
 			out.push(`${indent}else if (${v}.length >= 0) ${t} = ${v};`);
 			return;
 	}
-	if (LONG.has(f.type)) {
-		const unsigned = UNSIGNED_LONG.has(f.type) ? 'true' : '';
-		out.push(`${indent}if (typeof ${v} === 'string') ${t} = parseInt(${v}, 10);`);
-		out.push(`${indent}else if (typeof ${v} === 'number') ${t} = ${v};`);
-		out.push(`${indent}else if (typeof ${v} === 'object')`);
-		out.push(`${indent}\t${t} = new $util.LongBits(${v}.low >>> 0, ${v}.high >>> 0).toNumber(${unsigned});`);
-		return;
-	}
-	throw new Error(`protos: field ${f.fullName} has the unsupported type ${f.type}`);
+	// The 64-bit types
+	const unsigned = UNSIGNED_LONG.has(f.type) ? 'true' : '';
+	out.push(`${indent}if (typeof ${v} === 'string') ${t} = parseInt(${v}, 10);`);
+	out.push(`${indent}else if (typeof ${v} === 'number') ${t} = ${v};`);
+	out.push(`${indent}else if (typeof ${v} === 'object')`);
+	out.push(`${indent}\t${t} = new $util.LongBits(${v}.low >>> 0, ${v}.high >>> 0).toNumber(${unsigned});`);
 }
 
 /**
@@ -231,9 +223,8 @@ function scalarFromObject(f: Field, v: string, t: string, out: string[], indent:
 function enumFromObject(f: Field, v: string, t: string, out: string[], indent: string): void {
 	const values = (f.resolvedType as Enum).values;
 	out.push(`${indent}switch (${v}) {`);
-	let defaultDone = false;
 	for (const [name, id] of Object.entries(values)) {
-		if (id === f.typeDefault && !defaultDone) {
+		if (id === f.typeDefault) {
 			out.push(`${indent}\tdefault:`);
 			out.push(`${indent}\t\tif (typeof ${v} === 'number') {`);
 			out.push(`${indent}\t\t\t${t} = ${v};`);
@@ -241,7 +232,6 @@ function enumFromObject(f: Field, v: string, t: string, out: string[], indent: s
 			out.push(`${indent}\t\t}`);
 			if (f.repeated) out.push(`${indent}\t\t${t} = ${id};`);
 			out.push(`${indent}\t\tbreak;`);
-			defaultDone = true;
 		}
 		out.push(`${indent}\tcase ${q(name)}:`);
 		out.push(`${indent}\tcase ${id}:`);
@@ -325,7 +315,7 @@ function messageCode(type: Type): string {
 	out.push('\t}');
 	out.push('');
 
-	out.push(`\tstatic decode(r: Reader | Uint8Array, l?: number, e?: number, n?: number): ${name} {`);
+	out.push(`\tstatic decode(r: Reader | Uint8Array, l?: number, n?: number): ${name} {`);
 	out.push('\t\tif (!(r instanceof $Reader)) r = $Reader.create(r);');
 	out.push('\t\tif (n === undefined) n = 0;');
 	out.push("\t\tif (n > $Reader.recursionLimit) throw Error('maximum nesting depth exceeded');");
@@ -340,7 +330,6 @@ function messageCode(type: Type): string {
 	out.push(`\t\tconst m = new ${name}();`);
 	out.push('\t\twhile (r.pos < c) {');
 	out.push('\t\t\tconst t = r.uint32();');
-	out.push('\t\t\tif (t === e) break;');
 	out.push('\t\t\tswitch (t >>> 3) {');
 	for (const f of fields) decodeField(f, out);
 	out.push('\t\t\t\tdefault:');
@@ -352,12 +341,6 @@ function messageCode(type: Type): string {
 	out.push("\t\t\tif (r.pos !== c) throw RangeError('index out of range');");
 	out.push('\t\t\tr.len = l;');
 	out.push('\t\t}');
-	for (const f of fields) {
-		if (f.required) {
-			out.push(`\t\tif (!Object.hasOwnProperty.call(m, ${q(f.name)}))`);
-			out.push(`\t\t\tthrow $util.ProtocolError(${q(`missing required '${f.name}'`)}, { instance: m });`);
-		}
-	}
 	out.push('\t\treturn m;');
 	out.push('\t}');
 	out.push('');
@@ -401,11 +384,11 @@ function enumCode(e: Enum): string {
 	].join('\n');
 }
 
-/** The TypeScript module for the schema in dir */
-export function generateProtos(dir = PROTO_DIR): string {
+/** The TypeScript module for the schema */
+function generateProtos(): string {
 	const root = new protobuf.Root();
 	root.loadSync(
-		PROTO_FILES.map((f) => path.join(dir, f)),
+		PROTO_FILES.map((f) => path.join(PROTO_DIR, f)),
 		{ keepCase: false }
 	);
 	root.resolveAll();
@@ -438,11 +421,11 @@ export function generateProtos(dir = PROTO_DIR): string {
 }
 
 /** Write the module when its text changed, so watchers see no change for nothing */
-export function writeProtos(dir = PROTO_DIR, file = OUT_FILE): void {
-	const text = generateProtos(dir);
-	if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return;
-	fs.mkdirSync(path.dirname(file), { recursive: true });
-	fs.writeFileSync(file, text);
+function writeProtos(): void {
+	const text = generateProtos();
+	if (fs.existsSync(OUT_FILE) && fs.readFileSync(OUT_FILE, 'utf8') === text) return;
+	fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
+	fs.writeFileSync(OUT_FILE, text);
 }
 
 export function protos(): Plugin {

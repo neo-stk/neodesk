@@ -2,7 +2,7 @@
  * Puts routes.json next to the build's index.html: every page of the app with
  * the pattern SvelteKit matches its path against (groups left out, [param],
  * [[optional]] and [...rest] as SvelteKit reads them). The server
- * (web-nodejs/lib/webUi.js) answers an address that matches none of them
+ * (neodesk-server/console/webui/page.go) answers an address that matches none of them
  * with status 404, and the app shows its not-found page there.
  *
  * Next to it, redirects.json: the old addresses of the console and where

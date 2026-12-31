@@ -13,6 +13,9 @@ with fonttools 4.66.0):
 
   python3 scripts/build-material-symbols.py --names <file with one name per line>
 
+A line may name the files that draw the icon after its name. A name
+Material Symbols doesn't have is reported with them and left out.
+
 It downloads the variable font and its codepoints from the pinned commit of
 github.com/google/material-design-icons and checks their SHA-256 (--src DIR
 reads them from DIR instead, names as in the repository's variablefont/),
@@ -75,12 +78,15 @@ def read_names(path, codepoints):
     names = []
     with open(path, encoding="utf-8") as f:
         for line in f:
-            name = line.strip()
+            name, _, where = line.strip().partition(" ")
             if not name:
                 continue
-            if name not in codepoints:
-                sys.exit(f"{name}: no Material Symbol of that name")
-            names.append(name)
+            if name in codepoints:
+                names.append(name)
+            else:
+                print(f"{name}: no Material Symbol of that name, left out", f"({where})" if where else "")
+    if len(names) < 20 or "expand_more" not in names or "devices" not in names:
+        sys.exit(f"The list has {len(names)} icons without expand_more or devices; check icon-names.ts.")
     return sorted(set(names))
 
 
