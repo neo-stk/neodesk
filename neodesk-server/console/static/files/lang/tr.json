@@ -2086,7 +2086,8 @@
     "restored_unknown": "Bu sunucu, yedek alındıktan sonra nelerin iptal edildiğini veya devre dışı bırakıldığını bilmiyor. API belirteçlerini, hesapları, davetleri ve cihaz belirteçlerini kontrol edin.",
     "restored_org_accounts": "Kuruluşlara ait bu hesaplar bu sunucuda silinmişti. Parolasız olarak geri geldiler. Bir hesabın oturum açabilmesi için neodesk organizations user-set ORG-ID USER-ID -f password=... ile yeni bir parola belirleyin: {names}",
     "restored_no_way_in": "Yedekteki hiçbir hesap oturum açamıyorsa sunucunun kendisinde yeni bir parola belirleyin: neodesk-server reset-password",
-    "restored_accounts_enabled": "Bu hesaplar bu sunucuda silinmişti. Geri geldiler ve oturum açabilirler: {names}"
+    "restored_accounts_enabled": "Bu hesaplar bu sunucuda silinmişti. Geri geldiler ve oturum açabilirler: {names}",
+    "table_chat": "Sohbet mesajları"
   },
   "branding": {
     "app_name": "Uygulama Adı",
@@ -11667,6 +11668,11 @@
       "go_back_message": "Güncelleme hizmeti {version} sürümünü son güncelleme öncesindeki veritabanıyla geri yükler. O zamandan beri yapılan değişiklikler kaybolur.",
       "go_back_title": "NeoDesk {version} sürümüne dönülsün mü?",
       "install_message": "Güncelleme hizmeti sürümü doğrular, yedek alır, kurar ve sunucuyu yeniden başlatır. Yeni sürüm yanıt vermezse eski sürüm veritabanıyla birlikte geri gelir.",
+      "lacks_changed": "Yedeğin okuyamadıkları değişti. Sayfayı yeniden yükleyin.",
+      "lacks_confirm": "Bu güncellemenin yedeğinde şu olmayacak: {missing}.",
+      "lacks_hint": "Güncelleme başarısız olursa eski sürüm geri gelir. Bundan sonra yedeği geri yüklemeniz gerekirse şu kaybolur: {missing}. Mümkünse önce sanal makinenin anlık görüntüsünü alın. Bu güncellemeden sonra anahtar yeniden kapalıdır.",
+      "lacks_note": "Hiçbir şey değiştirilmedi. Güncellemeden önceki yedek şunu okuyamadı:",
+      "lacks_switch": "Bir kez tam yedek olmadan güncelle",
       "os_checked": "Denetlendi",
       "os_clock": "Saat",
       "os_clock_not_synced": "Eşitlenmedi",

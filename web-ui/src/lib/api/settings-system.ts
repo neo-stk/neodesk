@@ -695,7 +695,12 @@ export const ApplianceResult = v.looseObject({
 	to: Text,
 	outcome: Text,
 	at: NullableText,
-	error: Text
+	error: Text,
+	/** What the backup before the update could not read; the update stopped for it */
+	missing: v.optional(
+		v.nullable(v.array(v.looseObject({ name: v.string(), label: Text, reason: Text }))),
+		null
+	)
 });
 export type ApplianceResult = v.InferOutput<typeof ApplianceResult>;
 
@@ -778,10 +783,11 @@ export function getApplianceState(signal?: AbortSignal) {
 	return api(wrapped(ApplianceView), '/api/settings/updates/appliance', { signal });
 }
 
-export function installApplianceUpdate(version: string, proof: StepUpProof) {
+/** acceptMissing: the names of last_result.missing this one update may lack in its backup */
+export function installApplianceUpdate(version: string, proof: StepUpProof, acceptMissing: string[] = []) {
 	return api(wrapped(ApplianceView), '/api/settings/updates/appliance/install', {
 		method: 'POST',
-		body: { version, ...proof }
+		body: { version, ...proof, ...(acceptMissing.length && { accept_missing: acceptMissing }) }
 	});
 }
 
@@ -817,13 +823,18 @@ export function restartApplianceOS(proof: StepUpProof) {
 	});
 }
 
-export async function uploadApplianceBundle(file: File, proof: StepUpProof): Promise<ApplianceView> {
+export async function uploadApplianceBundle(
+	file: File,
+	proof: StepUpProof,
+	acceptMissing: string[] = []
+): Promise<ApplianceView> {
 	const headers: Record<string, string> = {
 		'Content-Type': 'application/x-tar',
 		'X-CSRF-Token': getCsrfToken()
 	};
 	if (proof.password) headers['X-Confirm-Password'] = proof.password;
 	if (proof.code) headers['X-Confirm-Code'] = proof.code;
+	if (acceptMissing.length) headers['X-Accept-Missing'] = acceptMissing.join(',');
 	let res: Response;
 	try {
 		res = await fetch('/api/settings/updates/appliance/upload', {

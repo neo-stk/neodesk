@@ -11,7 +11,8 @@ const mocks = vi.hoisted(() => ({
 	appliance: null as ApplianceView | null,
 	check: null as UpdateCheck | null,
 	backupDisk: null as null | { available_bytes: number; minimum_free_bytes: number; sufficient: boolean },
-	installCalled: [] as Array<[string, boolean, boolean]>
+	installCalled: [] as Array<[string, boolean, boolean]>,
+	vmInstall: vi.fn()
 }));
 
 vi.mock('#lib/api/settings-system.ts', async (orig) => ({
@@ -22,6 +23,7 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 		detail: '',
 		cli_outdated: false
 	})),
+	installApplianceUpdate: mocks.vmInstall,
 	getApplianceState: vi.fn(async () => {
 		if (!mocks.appliance) throw new Error('not appliance');
 		return mocks.appliance;
@@ -217,5 +219,48 @@ describe('UpdatesTab in Docker helper, raw Docker, and VM appliance modes', () =
 		expect(screen.getByText('updates.appliance.os_title')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'updates.appliance.upload' })).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'updates.appliance.os_restart_now' })).toBeInTheDocument();
+	});
+
+	test('the switch for an incomplete backup shows after such a stop and counts for one update', async () => {
+		const stopped: ApplianceView = {
+			appliance: true,
+			docker_helper: false,
+			version: '4.1.0',
+			can_upload: false,
+			request_waiting: false,
+			previous_version: '',
+			progress: null,
+			last_result: { from: '4.1.0', to: '4.2.0', outcome: 'failed', at: null, error: 'x', missing: null },
+			disk: null,
+			step_up: { password: false, code: false, passkey: false, app: false }
+		};
+		const lacks = { name: 'updates.appliance.lacks_switch' };
+		mocks.check = baseCheck({ docker_image_mode: false, docker_update: null, deployment_mode: 'appliance' });
+		mocks.appliance = stopped;
+		render(UpdatesTab);
+		await screen.findByText(/updates\.appliance\.outcome_failed/);
+		expect(screen.queryByRole('checkbox', lacks)).toBeNull();
+		cleanup();
+
+		const missing = [{ name: 'audit_log', label: 'Audit log', reason: 'damaged' }];
+		mocks.appliance = { ...stopped, last_result: { ...stopped.last_result!, missing } };
+		mocks.vmInstall.mockResolvedValue(mocks.appliance);
+		render(UpdatesTab);
+		await userEvent.click(screen.getByRole('button', { name: 'updates.check_now' }));
+		const install = async () => {
+			await userEvent.click(await screen.findByRole('button', { name: 'updates.install (4.2.0)' }));
+			const dialog = await screen.findByRole('dialog');
+			await userEvent.click(within(dialog).getByRole('button', { name: 'updates.install' }));
+			await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+		};
+		expect(await screen.findByText('Audit log (audit_log)')).toBeInTheDocument();
+		await userEvent.click(screen.getByRole('checkbox', lacks));
+		await install();
+		expect(screen.getByRole('checkbox', lacks)).not.toBeChecked();
+		await install();
+		expect(mocks.vmInstall.mock.calls).toEqual([
+			['4.2.0', {}, ['audit_log']],
+			['4.2.0', {}, []]
+		]);
 	});
 });

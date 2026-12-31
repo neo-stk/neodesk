@@ -88,7 +88,16 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 }
 
 // tableTexts are the words the console has for the tables that matter most.
-var tableTexts = map[string]string{"users": "backup.stat_users", "peers": "nav.devices", "audit_log": "auditforward.group_audit"}
+var tableTexts = map[string]string{"users": "backup.stat_users", "peers": "nav.devices", "audit_log": "auditforward.group_audit", "chat_messages": "backups_page.table_chat"}
+
+// TableLabel is the console's word for a table in the language of r, "" for
+// a table without one.
+func TableLabel(r *http.Request, table string) string {
+	if key := tableTexts[table]; key != "" {
+		return kit.T(r, key, nil)
+	}
+	return ""
+}
 
 // MissingText lists what a backup could not read, and why, in the
 // language of r.
@@ -96,8 +105,8 @@ func MissingText(r *http.Request, missing []backup.Missing) string {
 	items := make([]string, len(missing))
 	for i, m := range missing {
 		items[i] = m.Name() + ": " + m.Reason
-		if key := tableTexts[m.Table]; key != "" {
-			items[i] = kit.T(r, key, nil) + " (" + m.Table + "): " + m.Reason
+		if label := TableLabel(r, m.Table); label != "" {
+			items[i] = label + " (" + m.Table + "): " + m.Reason
 		}
 	}
 	return strings.Join(items, "; ")

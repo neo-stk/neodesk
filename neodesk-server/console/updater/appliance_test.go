@@ -145,7 +145,7 @@ func TestApplianceRunInstallRollbackAndSpace(t *testing.T) {
 	goodRun := ApplianceRun{
 		DataDir: dataDir, WorkDir: workDir, Version: "4.1.0", Arch: "amd64", Keys: keys,
 		Free:      func(string) (int64, uint64, error) { return 10 << 30, 1, nil },
-		Backup:    func(context.Context, string) error { return nil },
+		Backup:    func(context.Context, string, []string) error { return nil },
 		Install:   func(context.Context, string) error { installedVer = "4.2.0"; return nil },
 		Installed: func(context.Context) string { return installedVer },
 	}
@@ -155,6 +155,30 @@ func TestApplianceRunInstallRollbackAndSpace(t *testing.T) {
 	}
 	if ReadApplianceProgress(dataDir) != nil {
 		t.Fatal("progress should be cleared after install")
+	}
+
+	// A backup that lacks something stops the update and is named in the
+	// result; what the request accepts reaches the backup.
+	f, _ = os.Open(bundle)
+	_, fileName, err = WriteUpload(dataDir, f, keys, "amd64")
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var accepted []string
+	lacksRun := goodRun
+	lacksRun.Installed = func(context.Context) string { return "4.1.0" }
+	lacksRun.Install = func(context.Context, string) error { t.Error("installed without a complete backup"); return nil }
+	lacksRun.Backup = func(_ context.Context, _ string, accept []string) error {
+		accepted = accept
+		return &BackupLacksError{Missing: []MissingPart{{Name: "chat_messages", Reason: "damaged"}}}
+	}
+	res, err = lacksRun.Run(context.Background(), ApplianceRequest{Action: ActionInstall, Version: "4.2.0", File: fileName, AcceptMissing: []string{"users"}})
+	if err == nil || res.Outcome != OutcomeFailed || res.Reason != ReasonBackupLacks || len(accepted) != 1 || accepted[0] != "users" {
+		t.Fatalf("incomplete backup: res=%+v err=%v accepted=%v", res, err, accepted)
+	}
+	if last := ReadApplianceResult(dataDir); last == nil || len(last.Missing) != 1 || last.Missing[0].Name != "chat_messages" {
+		t.Fatalf("the stored result %+v names nothing missing", last)
 	}
 
 	// Failed install where old binary remains -> OutcomeRolledBack.

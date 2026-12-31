@@ -2080,7 +2080,8 @@
     "restored_unknown": "Ce serveur ne sait pas ce qui a été révoqué ou désactivé après la sauvegarde. Vérifiez les jetons d'API, les comptes, les invitations et les jetons d'appareil.",
     "restored_org_accounts": "Ces comptes d'organisations avaient été supprimés sur ce serveur. Ils sont de retour sans mot de passe. Pour qu'un compte puisse se connecter, définissez-en un nouveau avec neodesk organizations user-set ORG-ID USER-ID -f password=... : {names}",
     "restored_no_way_in": "Si aucun compte de la sauvegarde ne peut se connecter, définissez un nouveau mot de passe sur le serveur lui-même : neodesk-server reset-password",
-    "restored_accounts_enabled": "Ces comptes avaient été supprimés sur ce serveur. Ils sont de retour et peuvent se connecter : {names}"
+    "restored_accounts_enabled": "Ces comptes avaient été supprimés sur ce serveur. Ils sont de retour et peuvent se connecter : {names}",
+    "table_chat": "Messages du chat"
   },
   "branding": {
     "app_name": "Nom de l'application",
@@ -11665,6 +11666,11 @@
       "go_back_message": "Le service de mise à jour restaure {version} avec la base de données d'avant la dernière mise à jour. Les modifications effectuées depuis seront perdues.",
       "go_back_title": "Revenir à NeoDesk {version} ?",
       "install_message": "Le service de mise à jour vérifie la version, crée une sauvegarde, l'installe et redémarre le serveur. Si la nouvelle version ne répond pas, l'ancienne revient avec sa base de données.",
+      "lacks_changed": "Ce que la sauvegarde ne peut pas lire a changé. Rechargez la page.",
+      "lacks_confirm": "La sauvegarde de cette mise à jour ne contiendra pas ceci : {missing}.",
+      "lacks_hint": "Si la mise à jour échoue, l'ancienne version revient. Si vous devez ensuite restaurer la sauvegarde, ceci est perdu : {missing}. Prenez d'abord un instantané de la machine virtuelle si vous le pouvez. L'interrupteur est de nouveau désactivé après cette mise à jour.",
+      "lacks_note": "Rien n'a été modifié. La sauvegarde avant la mise à jour n'a pas pu lire ceci :",
+      "lacks_switch": "Mettre à jour une fois sans sauvegarde complète",
       "os_checked": "Vérifié",
       "os_clock": "Horloge",
       "os_clock_not_synced": "Non synchronisée",

@@ -2100,7 +2100,8 @@
     "restored_unknown": "Ten serwer nie wie, co cofnięto lub wyłączono po utworzeniu kopii zapasowej. Sprawdź tokeny API, konta, zaproszenia i tokeny urządzeń.",
     "restored_org_accounts": "Te konta organizacji były usunięte na tym serwerze. Wróciły bez hasła. Aby konto mogło się zalogować, ustaw nowe za pomocą neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Jeśli żadnym kontem z kopii zapasowej nie da się zalogować, ustaw nowe hasło na samym serwerze: neodesk-server reset-password",
-    "restored_accounts_enabled": "Te konta były usunięte na tym serwerze. Wróciły i mogą się logować: {names}"
+    "restored_accounts_enabled": "Te konta były usunięte na tym serwerze. Wróciły i mogą się logować: {names}",
+    "table_chat": "Wiadomości czatu"
   },
   "branding": {
     "app_name": "Nazwa aplikacji",
@@ -11747,6 +11748,11 @@
       "go_back_message": "Usługa aktualizacji przywróci wersję {version} wraz z bazą danych sprzed ostatniej aktualizacji. Zmiany wprowadzone od tego czasu zostaną utracone.",
       "go_back_title": "Wrócić do NeoDesk {version}?",
       "install_message": "Usługa aktualizacji weryfikuje wydanie, tworzy kopię zapasową, instaluje je i restartuje serwer. Jeśli nowa wersja nie odpowie, przywracana jest poprzednia wraz z bazą danych.",
+      "lacks_changed": "Zmieniło się to, czego kopia zapasowa nie może odczytać. Załaduj stronę ponownie.",
+      "lacks_confirm": "W kopii zapasowej dla tej aktualizacji zabraknie: {missing}.",
+      "lacks_hint": "Jeśli aktualizacja się nie powiedzie, wróci stara wersja. Jeśli potem trzeba będzie przywrócić kopię zapasową, przepadnie: {missing}. Jeśli możesz, zrób najpierw migawkę maszyny wirtualnej. Po tej aktualizacji przełącznik jest znowu wyłączony.",
+      "lacks_note": "Nic nie zmieniono. Kopia zapasowa przed aktualizacją nie mogła odczytać:",
+      "lacks_switch": "Zaktualizuj raz bez pełnej kopii zapasowej",
       "os_checked": "Sprawdzono",
       "os_clock": "Zegar",
       "os_clock_not_synced": "Niezsynchronizowany",

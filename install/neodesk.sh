@@ -7765,6 +7765,8 @@ backup_lacks() {
 # has no complete database, which its name says too (-incomplete), or could
 # not be written. Without room for the server's own backup it keeps a copy
 # of the database file, and with BACKUP_NEEDS_ROOM=true nothing.
+# NEODESK_INCOMPLETE_BACKUP=accepted (the VM's update page) lets an update go
+# on with one that lacks something.
 do_backup_silent() {
     local backup_name="neodesk_backup_$(date +%Y%m%d_%H%M%S)"
     local backup_path="$BACKUP_DIR/$backup_name"
@@ -7848,7 +7850,7 @@ do_backup_silent() {
         print_warning "The backup is incomplete, it lacks: $lacks. Saved as $archive_path (readable by root only)"
     fi
     prune_backups
-    [ "$complete" = true ]
+    [ "$complete" = true ] || [ "${NEODESK_INCOMPLETE_BACKUP:-}" = accepted ]
 }
 
 #===============================================================================

@@ -2086,7 +2086,8 @@
     "restored_unknown": "Server ini tidak tahu apa yang dicabut atau dinonaktifkan setelah cadangan dibuat. Periksa token API, akun, undangan, dan token perangkat.",
     "restored_org_accounts": "Akun organisasi ini telah dihapus di server ini. Akun ini kembali tanpa kata sandi. Agar akun dapat masuk, tetapkan yang baru dengan neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Jika tidak ada akun dari cadangan yang dapat masuk, tetapkan kata sandi baru di server itu sendiri: neodesk-server reset-password",
-    "restored_accounts_enabled": "Akun-akun ini telah dihapus di server ini. Akun ini kembali dan dapat masuk: {names}"
+    "restored_accounts_enabled": "Akun-akun ini telah dihapus di server ini. Akun ini kembali dan dapat masuk: {names}",
+    "table_chat": "Pesan obrolan"
   },
   "branding": {
     "app_name": "Nama Aplikasi",
@@ -11667,6 +11668,11 @@
       "go_back_message": "Layanan pembaruan mengembalikan {version} beserta basis data sebelum pembaruan terakhir. Perubahan sejak pembaruan itu akan hilang.",
       "go_back_title": "Kembali ke NeoDesk {version}?",
       "install_message": "Layanan pembaruan memverifikasi rilis, membuat cadangan, memasangnya, dan memulai ulang server. Jika versi baru tidak merespons, versi lama kembali beserta basis datanya.",
+      "lacks_changed": "Yang tidak dapat dibaca cadangan telah berubah. Muat ulang halaman.",
+      "lacks_confirm": "Cadangan untuk pembaruan ini tidak akan memuat: {missing}.",
+      "lacks_hint": "Jika pembaruan gagal, versi lama kembali. Jika setelah itu Anda harus memulihkan cadangan, ini hilang: {missing}. Buat snapshot VM terlebih dahulu jika bisa. Sakelar mati lagi setelah pembaruan ini.",
+      "lacks_note": "Tidak ada yang diubah. Cadangan sebelum pembaruan tidak dapat membaca ini:",
+      "lacks_switch": "Perbarui sekali tanpa cadangan lengkap",
       "os_checked": "Diperiksa",
       "os_clock": "Jam",
       "os_clock_not_synced": "Tidak tersinkron",

@@ -2086,7 +2086,8 @@
     "restored_unknown": "Denne serveren vet ikke hva som ble tilbakekalt eller deaktivert etter at sikkerhetskopien ble laget. Sjekk API-tokener, kontoer, invitasjoner og enhetstokener.",
     "restored_org_accounts": "Disse organisasjonskontoene var slettet på denne serveren. De er tilbake uten passord. Angi et nytt med neodesk organizations user-set ORG-ID USER-ID -f password=... for at en konto skal kunne logge på: {names}",
     "restored_no_way_in": "Hvis ingen konto fra sikkerhetskopien kan logge på, angir du et nytt passord på selve serveren: neodesk-server reset-password",
-    "restored_accounts_enabled": "Disse kontoene var slettet på denne serveren. De er tilbake og kan logge på: {names}"
+    "restored_accounts_enabled": "Disse kontoene var slettet på denne serveren. De er tilbake og kan logge på: {names}",
+    "table_chat": "Chatmeldinger"
   },
   "branding": {
     "app_name": "Søknadsnavn",
@@ -11667,6 +11668,11 @@
       "go_back_message": "Oppdateringstjenesten gjenoppretter {version} med databasen slik den var før forrige oppdatering. Endringer siden da går tapt.",
       "go_back_title": "Gå tilbake til NeoDesk {version}?",
       "install_message": "Oppdateringstjenesten kontrollerer utgivelsen, tar sikkerhetskopi, installerer den og starter serveren på nytt. Hvis den nye versjonen ikke svarer, gjenopprettes den gamle med databasen.",
+      "lacks_changed": "Det sikkerhetskopien ikke kan lese, har endret seg. Last inn siden på nytt.",
+      "lacks_confirm": "Sikkerhetskopien for denne oppdateringen vil mangle dette: {missing}.",
+      "lacks_hint": "Hvis oppdateringen mislykkes, kommer den gamle versjonen tilbake. Hvis du deretter må gjenopprette sikkerhetskopien, går dette tapt: {missing}. Ta først et øyeblikksbilde av den virtuelle maskinen hvis du kan. Bryteren er av igjen etter denne oppdateringen.",
+      "lacks_note": "Ingenting ble endret. Sikkerhetskopien før oppdateringen kunne ikke lese dette:",
+      "lacks_switch": "Oppdater én gang uten fullstendig sikkerhetskopi",
       "os_checked": "Kontrollert",
       "os_clock": "Klokke",
       "os_clock_not_synced": "Ikke synkronisert",

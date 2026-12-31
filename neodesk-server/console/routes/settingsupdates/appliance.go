@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/stepup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 )
@@ -108,6 +110,11 @@ func (h *handlers) buildApplianceView(r *http.Request) applianceView {
 		out.RequestWaiting = updater.ApplianceRequestWaits(dir)
 		out.Progress = updater.ReadApplianceProgress(dir)
 		out.LastResult = updater.ReadApplianceResult(dir)
+		if out.LastResult != nil {
+			for i, m := range out.LastResult.Missing {
+				out.LastResult.Missing[i].Label = settingsbackup.TableLabel(r, m.Name)
+			}
+		}
 		if rb := updater.ReadApplianceRollback(dir); rb != nil {
 			out.PreviousVersion = rb.PreviousVersion
 		}
@@ -278,6 +285,9 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 
 	var in struct {
 		Version string `json:"version"`
+		// AcceptMissing are the names of last_result.missing, for this one
+		// update without a complete backup
+		AcceptMissing []string `json:"accept_missing"`
 	}
 	_ = kit.Bind(r, &in)
 	target := strings.TrimSpace(in.Version)
@@ -300,6 +310,9 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 	dir := h.dataDir()
 	if updater.ApplianceRequestWaits(dir) || updater.ReadApplianceProgress(dir) != nil {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.install_still_running", nil), "update_in_progress")
+		return
+	}
+	if !h.mayLack(w, r, dir, in.AcceptMissing) {
 		return
 	}
 	tag := ""
@@ -326,14 +339,42 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 		Tag:     tag,
 		By:      actorName(r),
 		At:      time.Now().UTC(),
+
+		AcceptMissing: in.AcceptMissing,
 	}
 	if err := updater.WriteApplianceRequest(dir, req); err != nil {
 		h.log.Error("Write appliance install request:", err)
 		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.install_failed", nil))
 		return
 	}
-	_ = h.d.LogAction(r, "system_update", "Requested appliance update to "+target)
+	_ = h.d.LogAction(r, "system_update", "Requested appliance update to "+target+withoutBackupOf(in.AcceptMissing))
 	kit.JSON(w, r, http.StatusAccepted, answer{Success: true, Data: h.buildApplianceView(r)})
+}
+
+// mayLack reports whether an update may go on without accept in its backup:
+// only without what the last update stopped for, which the page showed. It
+// answers the request when not.
+func (h *handlers) mayLack(w http.ResponseWriter, r *http.Request, dir string, accept []string) bool {
+	if len(accept) == 0 {
+		return true
+	}
+	last := updater.ReadApplianceResult(dir)
+	for _, name := range accept {
+		if last == nil || !slices.ContainsFunc(last.Missing, func(m updater.MissingPart) bool { return m.Name == name }) {
+			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.appliance.lacks_changed", nil), "missing_changed")
+			return false
+		}
+	}
+	return true
+}
+
+// withoutBackupOf is the audit entry's part about a backup that may lack
+// something.
+func withoutBackupOf(accept []string) string {
+	if len(accept) == 0 {
+		return ""
+	}
+	return " without a complete backup; it may lack: " + strings.Join(accept, ", ")
 }
 
 // uploadAppliance answers POST /api/settings/updates/appliance/upload
@@ -349,6 +390,13 @@ func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 	dir := h.dataDir()
 	if updater.ApplianceRequestWaits(dir) || updater.ReadApplianceProgress(dir) != nil {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.install_still_running", nil), "update_in_progress")
+		return
+	}
+	var accept []string
+	if list := r.Header.Get("X-Accept-Missing"); list != "" {
+		accept = strings.Split(list, ",")
+	}
+	if !h.mayLack(w, r, dir, accept) {
 		return
 	}
 	ct := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
@@ -384,13 +432,15 @@ func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 		File:    fileName,
 		By:      actorName(r),
 		At:      time.Now().UTC(),
+
+		AcceptMissing: accept,
 	}
 	if err := updater.WriteApplianceRequest(dir, req); err != nil {
 		h.log.Error("Write appliance upload request:", err)
 		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.appliance.upload_failed", nil))
 		return
 	}
-	_ = h.d.LogAction(r, "system_update", "Uploaded signed appliance bundle "+m.Version)
+	_ = h.d.LogAction(r, "system_update", "Uploaded signed appliance bundle "+m.Version+withoutBackupOf(accept))
 	kit.JSON(w, r, http.StatusAccepted, answer{Success: true, Data: h.buildApplianceView(r)})
 }
 

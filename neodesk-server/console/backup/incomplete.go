@@ -42,6 +42,16 @@ func (e *IncompleteError) Error() string {
 	return text
 }
 
+// Lost is what a restore of the backup can't bring back. A damaged table also
+// keeps SQLite from copying the database file, but a restore takes the other
+// tables from the dump, so the file is no further loss then.
+func (e *IncompleteError) Lost() []Missing {
+	if !slices.ContainsFunc(e.Missing, func(m Missing) bool { return m.Table != "" }) {
+		return e.Missing
+	}
+	return slices.DeleteFunc(slices.Clone(e.Missing), func(m Missing) bool { return m.Part == serverDBEntry })
+}
+
 // incompleteSuffix ends the name of an incomplete archive.
 const incompleteSuffix = "-incomplete.tar.gz"
 

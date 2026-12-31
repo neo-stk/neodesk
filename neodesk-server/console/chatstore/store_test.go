@@ -1,8 +1,11 @@
 package chatstore
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -67,6 +70,34 @@ func post(t *testing.T, s *Store, conv string, from Party, text string) Message 
 // TestReadStateIsPerAccount: what one account reads stays unread for
 // every other account (L492: one read flag for everyone before), its own
 // messages are never unread for it, and a mark only moves forward.
+// A console whose chat messages can't be read still starts: only the first
+// run looks at them.
+func TestEnsureReadsTheMessagesOnlyOnce(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "chat.sqlite3")
+	db := must(store.OpenSQLite(path))
+	if err := Ensure(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var root, size int64
+	if err := db.QueryRow(ctx, `SELECT rootpage, (SELECT page_size FROM pragma_page_size) FROM sqlite_master WHERE name = 'chat_messages'`).Scan(&root, &size); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	f := must(os.OpenFile(path, os.O_RDWR, 0))
+	must(f.WriteAt(bytes.Repeat([]byte{0xff}, int(size)), (root-1)*size))
+	f.Close()
+
+	db = must(store.OpenSQLite(path))
+	defer db.Close()
+	if _, err := db.Exec(ctx, `SELECT MAX(id) FROM chat_messages`); err == nil {
+		t.Fatal("the table isn't damaged")
+	}
+	if err := Ensure(ctx, db); err != nil {
+		t.Errorf("the second start: %v", err)
+	}
+}
+
 func TestReadStateIsPerAccount(t *testing.T) {
 	each(t, func(t *testing.T, s *Store, _ *clock) {
 		ctx := context.Background()

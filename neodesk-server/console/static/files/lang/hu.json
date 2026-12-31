@@ -2086,7 +2086,8 @@
     "restored_unknown": "Ez a szerver nem tudja, mit vontak vissza vagy tiltottak le a biztonsági mentés óta. Ellenőrizd az API-tokeneket, a fiókokat, a meghívókat és az eszköztokeneket.",
     "restored_org_accounts": "Ezeket a szervezeti fiókokat törölték ezen a kiszolgálón. Jelszó nélkül kerültek vissza. Ahhoz, hogy egy fiók bejelentkezhessen, állítson be újat ezzel: neodesk organizations user-set ORG-ID USER-ID -f password=... Fiókok: {names}",
     "restored_no_way_in": "Ha a biztonsági mentés egyik fiókjával sem lehet bejelentkezni, állítson be új jelszót magán a kiszolgálón: neodesk-server reset-password",
-    "restored_accounts_enabled": "Ezeket a fiókokat törölték ezen a kiszolgálón. Visszakerültek, és be lehet velük jelentkezni: {names}"
+    "restored_accounts_enabled": "Ezeket a fiókokat törölték ezen a kiszolgálón. Visszakerültek, és be lehet velük jelentkezni: {names}",
+    "table_chat": "Csevegőüzenetek"
   },
   "branding": {
     "app_name": "Alkalmazás neve",
@@ -11667,6 +11668,11 @@
       "go_back_message": "A frissítési szolgáltatás visszaállítja a(z) {version} verziót az utolsó frissítés előtti adatbázissal. Az azóta végzett módosítások elvesznek.",
       "go_back_title": "Vissza a NeoDesk {version} verzióra?",
       "install_message": "A frissítési szolgáltatás ellenőrzi a kiadást, biztonsági mentést készít, telepíti és újraindítja a szervert. Ha az új verzió nem válaszol, a régi visszaáll az adatbázisával.",
+      "lacks_changed": "Megváltozott, hogy mit nem tud beolvasni a biztonsági mentés. Töltse be újra az oldalt.",
+      "lacks_confirm": "Ennek a frissítésnek a biztonsági mentéséből hiányozni fog: {missing}.",
+      "lacks_hint": "Ha a frissítés sikertelen, a régi verzió visszatér. Ha ezután vissza kell állítania a biztonsági mentést, ez elvész: {missing}. Ha teheti, előbb készítsen pillanatképet a virtuális gépről. A kapcsoló a frissítés után újra ki van kapcsolva.",
+      "lacks_note": "Semmi sem változott. A frissítés előtti biztonsági mentés ezt nem tudta beolvasni:",
+      "lacks_switch": "Frissítés egyszer, teljes biztonsági mentés nélkül",
       "os_checked": "Ellenőrizve",
       "os_clock": "Óra",
       "os_clock_not_synced": "Nincs szinkronban",

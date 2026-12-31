@@ -2086,7 +2086,8 @@
     "restored_unknown": "Denne server ved ikke, hvad der er tilbagekaldt eller deaktiveret, efter sikkerhedskopien blev lavet. Tjek API-tokens, konti, invitationer og enhedstokens.",
     "restored_org_accounts": "Disse organisationskonti var slettet på denne server. De er tilbage uden adgangskode. Angiv en ny med neodesk organizations user-set ORG-ID USER-ID -f password=..., så en konto kan logge ind: {names}",
     "restored_no_way_in": "Kan ingen konto fra sikkerhedskopien logge ind, så angiv en ny adgangskode på selve serveren: neodesk-server reset-password",
-    "restored_accounts_enabled": "Disse konti var slettet på denne server. De er tilbage og kan logge ind: {names}"
+    "restored_accounts_enabled": "Disse konti var slettet på denne server. De er tilbage og kan logge ind: {names}",
+    "table_chat": "Chatbeskeder"
   },
   "branding": {
     "app_name": "Ansøgningsnavn",
@@ -11667,6 +11668,11 @@
       "go_back_message": "Opdateringstjenesten gendanner {version} med databasen, som den var før sidste opdatering. Ændringer siden da går tabt.",
       "go_back_title": "Gå tilbage til NeoDesk {version}?",
       "install_message": "Opdateringstjenesten kontrollerer udgivelsen, laver en sikkerhedskopi, installerer den og genstarter serveren. Svarer den nye version ikke, gendannes den gamle med databasen.",
+      "lacks_changed": "Det, sikkerhedskopien ikke kan læse, har ændret sig. Indlæs siden igen.",
+      "lacks_confirm": "Sikkerhedskopien til denne opdatering kommer til at mangle dette: {missing}.",
+      "lacks_hint": "Hvis opdateringen mislykkes, kommer den gamle version tilbage. Hvis du derefter må gendanne sikkerhedskopien, går dette tabt: {missing}. Tag først et snapshot af den virtuelle maskine, hvis du kan. Kontakten er slået fra igen efter denne opdatering.",
+      "lacks_note": "Intet blev ændret. Sikkerhedskopien før opdateringen kunne ikke læse dette:",
+      "lacks_switch": "Opdater én gang uden fuldstændig sikkerhedskopi",
       "os_checked": "Kontrolleret",
       "os_clock": "Ur",
       "os_clock_not_synced": "Ikke synkroniseret",

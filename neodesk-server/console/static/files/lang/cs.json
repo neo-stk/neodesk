@@ -2090,7 +2090,8 @@
     "restored_unknown": "Tento server neví, co bylo po vytvoření zálohy odvoláno nebo vypnuto. Zkontrolujte tokeny API, účty, pozvánky a tokeny zařízení.",
     "restored_org_accounts": "Tyto účty organizací byly na tomto serveru smazané. Jsou zpět bez hesla. Aby se některý mohl přihlásit, nastavte nové pomocí neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Pokud se nelze přihlásit žádným účtem ze zálohy, nastavte nové heslo přímo na serveru: neodesk-server reset-password",
-    "restored_accounts_enabled": "Tyto účty byly na tomto serveru smazané. Jsou zpět a mohou se přihlásit: {names}"
+    "restored_accounts_enabled": "Tyto účty byly na tomto serveru smazané. Jsou zpět a mohou se přihlásit: {names}",
+    "table_chat": "Zprávy chatu"
   },
   "branding": {
     "app_name": "Název aplikace",
@@ -11704,6 +11705,11 @@
       "go_back_message": "Služba aktualizací vrátí verzi {version} spolu s databází ve stavu před poslední aktualizací. Změny provedené od té doby budou ztraceny.",
       "go_back_title": "Vrátit se na NeoDesk {version}?",
       "install_message": "Služba aktualizací ověří vydání, vytvoří zálohu, nainstaluje jej a restartuje server. Pokud nová verze neodpoví, vrátí se stará verze i s databází.",
+      "lacks_changed": "Změnilo se to, co záloha nemůže přečíst. Načtěte stránku znovu.",
+      "lacks_confirm": "V záloze pro tuto aktualizaci bude chybět: {missing}.",
+      "lacks_hint": "Pokud aktualizace selže, vrátí se stará verze. Pokud pak budete muset obnovit zálohu, přijdete o toto: {missing}. Pokud můžete, vytvořte nejdřív snímek virtuálního počítače. Po této aktualizaci je přepínač znovu vypnutý.",
+      "lacks_note": "Nic se nezměnilo. Záloha před aktualizací nemohla přečíst toto:",
+      "lacks_switch": "Jednou aktualizovat bez úplné zálohy",
       "os_checked": "Zkontrolováno",
       "os_clock": "Hodiny",
       "os_clock_not_synced": "Nesynchronizované",

@@ -13,11 +13,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
@@ -110,6 +112,8 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 
 	envvar.DatabaseFrom(os.Getenv).Warn(stderr)
 	dbPath := resolveApplianceDBPath(cfg)
+	// The person accepted what this update's backup lacks
+	incompleteBackup := false
 	run := updater.ApplianceRun{
 		DataDir: cfg.DataDir,
 		WorkDir: applianceWorkDir,
@@ -121,23 +125,30 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 			return svc.DownloadApplianceBundle(ctx, version, tag, dest)
 		},
 		DatabaseBytes: func() int64 { return applianceSQLiteBytes(dbPath) },
-		Backup: func(ctx context.Context, fromVersion string) error {
+		Backup: func(ctx context.Context, fromVersion string, accept []string) error {
 			if err := os.MkdirAll(applianceBackupDir, 0o700); err != nil {
 				return err
 			}
 			_, err := writeBackup(ctx, os.Getenv, "", applianceBackupDir, applianceKeepBackups)
 			var incomplete *backup.IncompleteError
 			if errors.As(err, &incomplete) {
-				return fmt.Errorf("%w. Repair what it lacks, or restore a complete backup, before you update", err)
-			}
-			if err != nil {
+				if err := acceptMissing(incomplete.Lost(), accept); err != nil {
+					return err
+				}
+				incompleteBackup = true
+				logf("WARN: going on without a complete backup, as asked: %v", incomplete)
+			} else if err != nil {
 				return err
 			}
-			return saveApplianceRollbackSnapshot(ctx, fromVersion, applianceBinary, dbPath)
+			return saveApplianceRollbackSnapshot(ctx, fromVersion, applianceBinary, dbPath, incompleteBackup)
 		},
 		Install: func(ctx context.Context, dir string) error {
 			cmd := exec.CommandContext(ctx, "bash", filepath.Join(dir, "appliance", "apply.sh"), dir)
 			cmd.Stdout, cmd.Stderr = stdout, stderr
+			if incompleteBackup {
+				// The installer makes a backup of its own
+				cmd.Env = append(os.Environ(), "NEODESK_INCOMPLETE_BACKUP=accepted")
+			}
 			err := cmd.Run()
 			if err != nil {
 				logf("WARN: apply.sh failed (%v); verifying rollback state", err)
@@ -194,7 +205,9 @@ type rollbackSnapshotMeta struct {
 	CreatedAt       time.Time `json:"created_at"`
 }
 
-func saveApplianceRollbackSnapshot(ctx context.Context, fromVersion, binPath, dbPath string) error {
+// With damaged set, a database that can't be copied table by table is copied
+// file by file, damage included.
+func saveApplianceRollbackSnapshot(ctx context.Context, fromVersion, binPath, dbPath string, damaged bool) error {
 	tmp := applianceRollbackDir + ".new"
 	_ = os.RemoveAll(tmp)
 	if err := os.MkdirAll(filepath.Join(tmp, "rootfs"), 0o700); err != nil {
@@ -205,7 +218,12 @@ func saveApplianceRollbackSnapshot(ctx context.Context, fromVersion, binPath, db
 		return fmt.Errorf("snapshot server binary: %w", err)
 	}
 	if dbPath != "" {
-		if err := snapshotApplianceDB(ctx, dbPath, filepath.Join(tmp, "db.sqlite3")); err != nil {
+		snap := filepath.Join(tmp, "db.sqlite3")
+		err := snapshotApplianceDB(ctx, dbPath, snap)
+		if err != nil && damaged {
+			err = copyApplianceDBFiles(ctx, dbPath, snap)
+		}
+		if err != nil {
 			_ = os.RemoveAll(tmp)
 			return fmt.Errorf("snapshot database %s: %w", dbPath, err)
 		}
@@ -245,6 +263,41 @@ func saveApplianceRollbackSnapshot(ctx context.Context, fromVersion, binPath, db
 	}
 	_ = os.RemoveAll(old)
 	return nil
+}
+
+// acceptMissing is nil when a backup that lacks missing may be used: accept
+// names each of them.
+func acceptMissing(missing []backup.Missing, accept []string) error {
+	lacks := &updater.BackupLacksError{}
+	accepted := true
+	for _, m := range missing {
+		lacks.Missing = append(lacks.Missing, updater.MissingPart{Name: m.Name(), Reason: m.Reason})
+		accepted = accepted && slices.Contains(accept, m.Name())
+	}
+	if accepted {
+		return nil
+	}
+	return lacks
+}
+
+// copyApplianceDBFiles copies the SQLite file and its write-ahead log as they
+// are, next to dest, for a database SQLite can't read whole. The write lock
+// is held meanwhile, so no change and no reset of the log falls in between.
+func copyApplianceDBFiles(ctx context.Context, dbPath, dest string) error {
+	db, closeDB, err := openBackupStore(ctx, dbPath)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	_ = os.Remove(dest)
+	return db.InTx(ctx, func(*store.Tx) error {
+		for _, suffix := range []string{"", "-wal"} {
+			if err := copyFileExact(dbPath+suffix, dest+suffix, 0o600); err != nil && (suffix == "" || !errors.Is(err, fs.ErrNotExist)) {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // snapshotApplianceDB copies the SQLite database into the new file dest

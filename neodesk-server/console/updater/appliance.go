@@ -40,6 +40,9 @@ const (
 const (
 	ReasonNoSpace    = "no_space"
 	ReasonIncomplete = "incomplete"
+	// ReasonBackupLacks is an update that stopped because its backup could
+	// not read everything (ApplianceResult.Missing).
+	ReasonBackupLacks = "backup_lacks"
 )
 
 const (
@@ -79,6 +82,28 @@ type ApplianceRequest struct {
 	File    string    `json:"file,omitempty"`
 	By      string    `json:"by,omitempty"`
 	At      time.Time `json:"at"`
+	// AcceptMissing are the tables and parts this one update may go on
+	// without in its backup, as the last result named them.
+	AcceptMissing []string `json:"accept_missing,omitempty"`
+}
+
+// MissingPart is a table or a part of the data a backup could not read.
+type MissingPart struct {
+	Name string `json:"name"`
+	// Label is the console's word for the table, set only in its answers.
+	Label  string `json:"label,omitempty"`
+	Reason string `json:"reason"`
+}
+
+// BackupLacksError stops an update: its backup lacks Missing.
+type BackupLacksError struct{ Missing []MissingPart }
+
+func (e *BackupLacksError) Error() string {
+	items := make([]string, len(e.Missing))
+	for i, m := range e.Missing {
+		items[i] = m.Name + " (" + m.Reason + ")"
+	}
+	return "the backup before the update lacks " + strings.Join(items, ", ")
 }
 
 // ApplianceProgress tracks the currently executing step across restarts.
@@ -100,6 +125,8 @@ type ApplianceResult struct {
 	NeedBytes int64     `json:"need_bytes,omitempty"`
 	FreeBytes int64     `json:"free_bytes,omitempty"`
 	Error     string    `json:"error,omitempty"`
+	// Missing is what the backup could not read (ReasonBackupLacks)
+	Missing []MissingPart `json:"missing,omitempty"`
 }
 
 // ApplianceRollbackInfo tells the console whether Go back is available.
@@ -254,8 +281,9 @@ type ApplianceRun struct {
 	Download func(ctx context.Context, version, tag, dest string) error
 	// BundleSize estimates the bundle download size (0 falls back to default estimate).
 	BundleSize func(ctx context.Context, version, tag string) int64
-	// Backup makes a pre-update backup and saves the rollback snapshot.
-	Backup func(ctx context.Context, fromVersion string) error
+	// Backup makes a pre-update backup and saves the rollback snapshot. A
+	// backup that lacks more than accept is a *BackupLacksError.
+	Backup func(ctx context.Context, fromVersion string, accept []string) error
 	// Install applies the verified extracted bundle in dir and verifies health;
 	// on health failure it rolls back to the previous binary and DB.
 	Install func(ctx context.Context, dir string) error
@@ -399,7 +427,11 @@ func (a ApplianceRun) install(ctx context.Context, req ApplianceRequest, step fu
 
 	step(StepBackup, targetVersion)
 	if a.Backup != nil {
-		if err := a.Backup(ctx, a.Version); err != nil {
+		if err := a.Backup(ctx, a.Version, req.AcceptMissing); err != nil {
+			var lacks *BackupLacksError
+			if errors.As(err, &lacks) {
+				failed.Reason, failed.Missing = ReasonBackupLacks, lacks.Missing
+			}
 			return failed, fmt.Errorf("pre-update backup: %w", err)
 		}
 	}
