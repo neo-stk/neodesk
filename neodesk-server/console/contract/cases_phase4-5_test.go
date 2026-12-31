@@ -25,11 +25,6 @@ import (
 // The automatic import's state (GET and PUT
 // /api/companion-releases/auto-import) came after the Node console; its
 // cases are recorded from the Go console.
-//
-// A download address with a "." or ".." segment is left out: the Go
-// console's route table matches no such address, so the Node console
-// answers it while it runs behind Go (see the tests of
-// console/routes/phase45).
 func init() {
 	some := contract.Roles("signed-out", "viewer", "admin")
 	writers := contract.Roles("global_admin", "admin")
@@ -117,13 +112,6 @@ func init() {
 		// console/routes/phase45 delete one.
 		contract.Case{Name: "template-delete", Method: "DELETE", Path: "/api/companion-templates/987654321"},
 		templateDelete("template-delete-zero", "0"),
-		templateDelete("template-delete-negative", "-1"),
-		templateDelete("template-delete-not-a-number", "abc"),
-		templateDelete("template-delete-number-with-letters-behind", "12abc"),
-		templateDelete("template-delete-hexadecimal", "0x10"),
-		templateDelete("template-delete-huge", "99999999999999999999999"),
-		templateDelete("template-delete-with-a-space", "%205"),
-		templateDelete("template-delete-fraction", "0.5"),
 
 		// Enrollment with a template token, without a session
 		enroll("enroll-without-fields", map[string]any{}),

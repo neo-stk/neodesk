@@ -36,12 +36,6 @@ var notMembers = map[string]string{
 
 var camelCase = regexp.MustCompile(`^[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*$`)
 
-// checked says a route's names are held to snake_case: it is under none of
-// the kept prefixes.
-func checked(path string, kept map[string][]string) bool {
-	return !inGroups(path, kept)
-}
-
 func inGroups(path string, groups map[string][]string) bool {
 	// the console takes other spellings of a route (/API/Stats/)
 	path = strings.ToLower(path)
@@ -131,7 +125,7 @@ func specCamelMembers(t *testing.T, raw []byte, kept map[string][]string) []stri
 	paths, _ := spec["paths"].(map[string]any)
 	var problems []string
 	for path, item := range paths {
-		if !checked(path, kept) {
+		if inGroups(path, kept) {
 			continue
 		}
 		ops, _ := item.(map[string]any)
@@ -172,7 +166,7 @@ func goldenCamelMembers(t *testing.T, dir string, kept map[string][]string) []st
 				} `json:"body"`
 			} `json:"answers"`
 		}
-		if json.Unmarshal(raw, &g) != nil || g.Request.Path == "" || !checked(g.Request.Path, kept) {
+		if json.Unmarshal(raw, &g) != nil || g.Request.Path == "" || inGroups(g.Request.Path, kept) {
 			return nil
 		}
 		found := map[string]bool{}

@@ -281,16 +281,8 @@ func newSecretSuite(t *testing.T, mode RecordMode, goldenDir, secretsDir string)
 		}
 	}))
 	t.Cleanup(srv.Close)
-	passwordFile := filepath.Join(t.TempDir(), "e2e_password")
-	if err := os.WriteFile(passwordFile, []byte("the-password\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	base, _ := url.Parse(srv.URL)
-	settings := &Settings{BaseURL: base, PasswordFile: passwordFile, SecretsDir: secretsDir, Timeout: 2 * time.Second, Record: mode, GoldenDir: goldenDir}
-	client, err := NewClient(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	settings := &Settings{SecretsDir: secretsDir, Timeout: 2 * time.Second, Record: mode, GoldenDir: goldenDir}
+	client := clientOf(t, srv, settings)
 	s := &Suite{
 		Settings: settings, Client: client, Report: newReport(settings), Now: time.Now(),
 		sessions: map[Role]*Session{}, goldens: map[string]*Golden{},

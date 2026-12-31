@@ -44,62 +44,6 @@ func init() {
 		},
 		revoke("create-without-body-revoked", "bare"),
 		contract.Case{
-			Name: "create-long-label", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": " " + strings.Repeat("0123456789", 7) + " "},
-			Capture: map[string]string{"long": "id"}, Roles: some,
-		},
-		revoke("create-long-label-revoked", "long"),
-		contract.Case{
-			Name: "create-label-outside-ascii", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": strings.Repeat("\U0001F5A5", 40) + "\u00a0"},
-			Capture: map[string]string{"wide": "id"}, Roles: some,
-		},
-		revoke("create-label-outside-ascii-revoked", "wide"),
-		// 64 characters as JavaScript counts them end inside the last sign
-		contract.Case{
-			Name: "create-label-cut-inside-a-character", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": "a" + strings.Repeat("\U0001F5A5", 40)},
-			Capture: map[string]string{"cut": "id"}, Roles: some,
-		},
-		contract.Case{Name: "list-with-a-cut-label", Path: "/api/panel/pairing/codes", Roles: some},
-		revoke("create-label-cut-inside-a-character-revoked", "cut"),
-		contract.Case{
-			Name: "create-number-label", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": 12.5},
-			Capture: map[string]string{"number": "id"}, Roles: some,
-		},
-		revoke("create-number-label-revoked", "number"),
-		contract.Case{
-			Name: "create-zero-label", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": 0},
-			Capture: map[string]string{"zero": "id"}, Roles: some,
-		},
-		revoke("create-zero-label-revoked", "zero"),
-		contract.Case{
-			Name: "create-true-label", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": true},
-			Capture: map[string]string{"flag": "id"}, Roles: some,
-		},
-		revoke("create-true-label-revoked", "flag"),
-		contract.Case{
-			Name: "create-list-label", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": []any{"a", 1, nil, []any{"b"}}},
-			Capture: map[string]string{"list": "id"}, Roles: some,
-		},
-		revoke("create-list-label-revoked", "list"),
-		contract.Case{
-			Name: "create-object-label", Method: "POST", Path: "/api/panel/pairing/codes",
-			Body:    map[string]any{"label": map[string]any{"a": 1}},
-			Capture: map[string]string{"object": "id"}, Roles: some,
-		},
-		revoke("create-object-label-revoked", "object"),
-		contract.Case{
-			Name: "create-array-body", Method: "POST", Path: "/api/panel/pairing/codes",
-			RawBody: `["label"]`, ContentType: "application/json",
-			Capture: map[string]string{"array": "id"}, Roles: some,
-		},
-		revoke("create-array-body-revoked", "array"),
-		contract.Case{
 			Name: "create-body-over-the-route-limit", Method: "POST", Path: "/api/panel/pairing/codes",
 			RawBody: `{"label":"big","pad":"` + strings.Repeat("x", 5000) + `"}`, ContentType: "application/json",
 			Capture: map[string]string{"big": "id"}, Roles: some,

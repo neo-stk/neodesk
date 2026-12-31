@@ -15,10 +15,6 @@ import (
 //
 // What the group writes it puts back: the group list is saved as it was
 // read, the device's group is set and cleared.
-//
-// A query whose parameter has a toString member
-// (?mesh_share[toString]=x on the desktop route) is left out: it stops
-// the Node console (BUGS.md MC1).
 func init() {
 	const device = "/api/mesh/devices/900100001"
 	few := contract.Roles("signed-out", "viewer", "admin")
@@ -202,10 +198,7 @@ func init() {
 	)
 }
 
-// The desktop route with a guest link that exists. The link is made and
-// deleted through the guest routes, which are another group: with
-// CONTRACT_REQUIRE_GO these two steps fail for as long as Node answers
-// them, which is why the cases are a group of their own.
+// The desktop route with a guest link that exists.
 func init() {
 	const device = "/api/mesh/devices/900100001"
 	ends := contract.Roles("signed-out", "admin")

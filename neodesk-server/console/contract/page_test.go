@@ -6,9 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -139,15 +136,7 @@ func TestHeadPolicyHashOfThePagesScriptIsAWord(t *testing.T) {
 		_, _ = io.WriteString(w, page)
 	}))
 	t.Cleanup(srv.Close)
-	passwordFile := filepath.Join(t.TempDir(), "e2e_password")
-	if err := os.WriteFile(passwordFile, []byte("the-password\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	base, _ := url.Parse(srv.URL)
-	client, err := NewClient(&Settings{BaseURL: base, PasswordFile: passwordFile, Timeout: 2 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	client := clientOf(t, srv, &Settings{Timeout: 2 * time.Second})
 	a := client.NewSession("signed-out").Do(Request{Method: http.MethodHead, Path: "/_ui/immutable/contract-missing"})
 	if a.Body.Kind != BodyEmpty {
 		t.Fatalf("HEAD answer has a body: %+v", a.Body)

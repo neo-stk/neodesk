@@ -11,14 +11,6 @@ import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
 // alone never changes the branding mode), makes a profile, deletes it,
 // resets the branding and switches back to NeoDesk in every turn, so the
 // instance ends as it began.
-//
-// The writes are routes of the settings group, which the Node console
-// answers until that group moves; the reads are answered by the Go
-// console. So these cases show that the Go console reads what the Node
-// console saved at once: its branding has no cache of its own while the
-// Node console runs behind it. With CONTRACT_REQUIRE_GO the four writes
-// fail for as long as Node answers them, which is why the cases are a
-// group of their own.
 func init() {
 	roles := contract.Roles("signed-out", "guest_issuer", "viewer", "operator", "admin")
 	saved := map[string]any{

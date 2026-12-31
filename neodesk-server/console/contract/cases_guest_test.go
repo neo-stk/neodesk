@@ -16,10 +16,6 @@ import (
 // could not. The requests of a link holder go out without cookies, so the
 // guest cookie a good link sets stays out of the role's cookie jar and of
 // the groups after this one.
-//
-// A query whose token has a toString member (?guest[toString]=x on the
-// peers and desktop routes) is left out: it stops the Node console
-// (BUGS.md MC1).
 func init() {
 	const links = "/api/guest/access-links"
 	const desktop = "/api/guest/mesh/devices/900100001/desktop"

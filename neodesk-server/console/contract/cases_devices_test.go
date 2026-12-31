@@ -37,15 +37,6 @@ func init() {
 	for i := range guids101 {
 		guids101[i] = "g"
 	}
-	// The ids of the device groups a turn makes are counters, which depend
-	// on what ran before
-	list := func(name string, query string) contract.Case {
-		values, err := url.ParseQuery(query)
-		if err != nil {
-			panic(err)
-		}
-		return contract.Case{Name: name, Path: "/api/devices", Query: values, Volatile: []string{"data.devices[*].groups[*].id"}}
-	}
 	contract.Group("devices",
 		// Setup: a group only e2e_viewer may see, with 900100019 in it
 		contract.Case{
@@ -61,25 +52,25 @@ func init() {
 
 		// The list, in a fixed order: the default order is by last contact,
 		// which changes while devices report in
-		list("list", "sort_by=id&sort_order=asc"),
-		list("list-by-hostname-desc", "sort_by=hostname&sort_order=DESC"),
-		list("list-search", "search=DEMO-LAB&sort_by=id&sort_order=asc"),
-		list("list-search-note", "search=fan%20is&sort_by=id&sort_order=asc"),
-		list("list-search-nothing", "search=no-such-device-anywhere"),
-		list("list-online", "status=online&sort_by=id&sort_order=asc"),
-		list("list-offline", "status=offline&sort_by=id&sort_order=asc"),
-		list("list-banned", "status=banned"),
-		list("list-unknown-status", "status=sleeping&sort_by=id&sort_order=asc"),
-		list("list-has-notes", "has_notes=true&sort_by=id&sort_order=asc"),
-		list("list-has-notes-not-true", "has_notes=TRUE&status=banned"),
-		list("list-include-deleted", "include_deleted=true&sort_by=id&sort_order=asc"),
-		list("list-unknown-sort", "status=banned&sort_by=password&sort_order=sideways"),
-		list("list-sort-by-version", "sort_by=version&sort_order=asc"),
-		list("list-sort-by-note", "has_notes=true&sort_by=note"),
-		list("list-sort-list", "status=banned&sort_by[]=id&sort_order[]=asc"),
-		list("list-search-list", "search[]=demo&sort_by=id&sort_order=asc"),
-		list("list-status-list", "status[]=banned&sort_by=id&sort_order=asc"),
-		list("list-pages-ignored", "page=2&limit=3&offset=5&sort_by=id&sort_order=asc"),
+		deviceList("list", "sort_by=id&sort_order=asc"),
+		deviceList("list-by-hostname-desc", "sort_by=hostname&sort_order=DESC"),
+		deviceList("list-search", "search=DEMO-LAB&sort_by=id&sort_order=asc"),
+		deviceList("list-search-note", "search=fan%20is&sort_by=id&sort_order=asc"),
+		deviceList("list-search-nothing", "search=no-such-device-anywhere"),
+		deviceList("list-online", "status=online&sort_by=id&sort_order=asc"),
+		deviceList("list-offline", "status=offline&sort_by=id&sort_order=asc"),
+		deviceList("list-banned", "status=banned"),
+		deviceList("list-unknown-status", "status=sleeping&sort_by=id&sort_order=asc"),
+		deviceList("list-has-notes", "has_notes=true&sort_by=id&sort_order=asc"),
+		deviceList("list-has-notes-not-true", "has_notes=TRUE&status=banned"),
+		deviceList("list-include-deleted", "include_deleted=true&sort_by=id&sort_order=asc"),
+		deviceList("list-unknown-sort", "status=banned&sort_by=password&sort_order=sideways"),
+		deviceList("list-sort-by-version", "sort_by=version&sort_order=asc"),
+		deviceList("list-sort-by-note", "has_notes=true&sort_by=note"),
+		deviceList("list-sort-list", "status=banned&sort_by[]=id&sort_order[]=asc"),
+		deviceList("list-search-list", "search[]=demo&sort_by=id&sort_order=asc"),
+		deviceList("list-status-list", "status[]=banned&sort_by=id&sort_order=asc"),
+		deviceList("list-pages-ignored", "page=2&limit=3&offset=5&sort_by=id&sort_order=asc"),
 		// A request with a bearer token belongs to the RustDesk client API
 		// in front of the console's route; without one, or with a blank
 		// one, the console answers
@@ -527,6 +518,16 @@ func init() {
 			Body: map[string]any{"group_guids": []any{}},
 		},
 		contract.Case{Name: "cleanup-restricted", Method: "DELETE", Path: "/api/device-groups/{restricted}", As: "admin"},
-		list("list-at-the-end", "sort_by=id&sort_order=asc"),
+		deviceList("list-at-the-end", "sort_by=id&sort_order=asc"),
 	)
+}
+
+// deviceList reads the device list. The ids of the device groups a turn
+// makes are counters, which depend on what ran before.
+func deviceList(name string, query string) contract.Case {
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		panic(err)
+	}
+	return contract.Case{Name: name, Path: "/api/devices", Query: values, Volatile: []string{"data.devices[*].groups[*].id"}}
 }

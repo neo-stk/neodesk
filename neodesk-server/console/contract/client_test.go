@@ -180,16 +180,24 @@ func newTestClient(t *testing.T, routing bool) (*Client, *fakeConsole) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 
-	passwordFile := filepath.Join(t.TempDir(), "e2e_password")
-	if err := os.WriteFile(passwordFile, []byte("the-password\n"), 0o600); err != nil {
+	client := clientOf(t, srv, &Settings{Timeout: 700 * time.Millisecond})
+	return client, fake
+}
+
+// clientOf is a client of the test server srv with a password file; it
+// fills in both in settings.
+func clientOf(t *testing.T, srv *httptest.Server, settings *Settings) *Client {
+	t.Helper()
+	settings.PasswordFile = filepath.Join(t.TempDir(), "e2e_password")
+	if err := os.WriteFile(settings.PasswordFile, []byte("the-password\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	base, _ := url.Parse(srv.URL)
-	client, err := NewClient(&Settings{BaseURL: base, PasswordFile: passwordFile, Timeout: 700 * time.Millisecond})
+	settings.BaseURL, _ = url.Parse(srv.URL)
+	client, err := NewClient(settings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return client, fake
+	return client
 }
 
 func echo(t *testing.T, a Answer) map[string]string {

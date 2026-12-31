@@ -105,8 +105,6 @@ func resolve(spec *openAPI, s map[string]any) map[string]any {
 			s = next
 			continue
 		}
-		var responses map[string]map[string]json.RawMessage
-		_ = responses
 		return map[string]any{}
 	}
 	return s

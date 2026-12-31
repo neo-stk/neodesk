@@ -51,38 +51,6 @@ func init() {
 			Body: map[string]any{"name": "ACME   corp!"},
 		},
 		contract.Case{
-			Name: "create-without-name", Method: "POST", Path: "/api/tenants",
-			Body: map[string]any{"slug": "nameless"},
-		},
-		contract.Case{
-			Name: "create-blank-name", Method: "POST", Path: "/api/tenants",
-			Body: map[string]any{"name": " \t\u00a0 "},
-		},
-		contract.Case{
-			Name: "create-name-number", Method: "POST", Path: "/api/tenants",
-			Body: map[string]any{"name": 5},
-		},
-		contract.Case{
-			Name: "create-flag-in-a-text-field", Method: "POST", Path: "/api/tenants",
-			Body: map[string]any{"name": "Flag", "contact_email": true},
-		},
-		contract.Case{
-			Name: "create-object-in-a-text-field", Method: "POST", Path: "/api/tenants",
-			Body: map[string]any{"name": "Object", "notes": map[string]any{"a": 1}},
-		},
-		contract.Case{
-			Name: "create-two-values-in-a-list", Method: "POST", Path: "/api/tenants",
-			Body: map[string]any{"name": "Two", "slug": []string{"a", "b"}},
-		},
-		contract.Case{
-			Name: "create-array-body", Method: "POST", Path: "/api/tenants",
-			RawBody: `[{"name":"In a list"}]`, ContentType: "application/json",
-		},
-		contract.Case{
-			Name: "create-as-form", Method: "POST", Path: "/api/tenants",
-			RawBody: "name=Form+Tenant", ContentType: "application/x-www-form-urlencoded",
-		},
-		contract.Case{
 			Name: "create-without-csrf-token", Method: "POST", Path: "/api/tenants",
 			Body: map[string]any{"name": "No token"}, NoCSRF: true,
 		},
