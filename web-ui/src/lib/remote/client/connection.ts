@@ -19,10 +19,7 @@ function isOnArrayBuffer(data: Uint8Array): data is Uint8Array<ArrayBuffer> {
 }
 
 export interface RDConnectionOptions {
-	/** Base URL of the NeoDesk server (auto-detected) */
-	baseUrl?: string;
 	deviceId?: string | number;
-	guestSessionId?: string;
 }
 
 export type RDConnectionState = 'disconnected' | 'rendezvous' | 'relay' | 'connected' | 'error';
@@ -37,18 +34,12 @@ export interface RDCloseInfo {
 
 /** The events of a connection and their arguments */
 export interface RDConnectionEvents {
-	state: [state: RDConnectionState, prev: RDConnectionState];
-	'rendezvous:open': [];
-	'rendezvous:error': [event: Event];
-	'rendezvous:close': [code: number, reason: string, info: RDCloseInfo];
 	/** The socket's data: an ArrayBuffer for binary messages */
 	'rendezvous:message': [data: unknown];
-	'relay:open': [];
 	'relay:error': [event: Event];
 	'relay:close': [code: number, reason: string, info: RDCloseInfo];
 	/** The socket's data: an ArrayBuffer for binary messages */
 	'relay:message': [data: unknown];
-	disconnected: [reason: string, info: RDCloseInfo];
 }
 
 export type RDConnectionListener<E extends keyof RDConnectionEvents> = (
@@ -72,10 +63,10 @@ export class RDConnection {
 	constructor(opts: RDConnectionOptions = {}) {
 		const loc = window.location;
 		const wsProtocol = loc.protocol === 'https:' ? 'wss:' : 'ws:';
-		this.wsBase = opts.baseUrl || `${wsProtocol}//${loc.host}`;
+		this.wsBase = `${wsProtocol}//${loc.host}`;
 		this.deviceId = String(opts.deviceId || '');
-		this.guestSessionId = String(opts.guestSessionId || '');
-		if (!this.guestSessionId && this.deviceId) {
+		this.guestSessionId = '';
+		if (this.deviceId) {
 			if (window.crypto && typeof window.crypto.randomUUID === 'function') {
 				this.guestSessionId = window.crypto.randomUUID();
 			} else if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
@@ -172,21 +163,18 @@ export class RDConnection {
 				if (this.rendezvousWs !== ws) return;
 				settle();
 				this._lastClose = null;
-				this._emit('rendezvous:open');
 				resolve(ws);
 			};
 
-			ws.onerror = (e) => {
+			ws.onerror = () => {
 				settle();
-				this._emit('rendezvous:error', e);
 				reject(new ReasonError('server_unreachable', 'Rendezvous connection failed'));
 			};
 
 			ws.onclose = (e) => {
 				if (this.rendezvousWs !== ws) return;
 				this.rendezvousWs = null;
-				const info = this._recordClose('rendezvous', e);
-				this._emit('rendezvous:close', info.code, info.reason, info);
+				this._recordClose('rendezvous', e);
 			};
 
 			ws.onmessage = (e) => {
@@ -234,7 +222,6 @@ export class RDConnection {
 				if (this.relayWs !== ws) return;
 				settle();
 				this._lastClose = null;
-				this._emit('relay:open');
 				resolve(ws);
 			};
 
@@ -249,10 +236,7 @@ export class RDConnection {
 				this.relayWs = null;
 				const info = this._recordClose('relay', e);
 				this._emit('relay:close', info.code, info.reason, info);
-				if (this._state === 'connected') {
-					this._setState('disconnected');
-					this._emit('disconnected', info.reason || 'Connection closed', info);
-				}
+				if (this._state === 'connected') this._setState('disconnected');
 			};
 
 			ws.onmessage = (e) => {
@@ -303,10 +287,6 @@ export class RDConnection {
 	}
 
 	_setState(state: RDConnectionState): void {
-		if (this._state !== state) {
-			const prev = this._state;
-			this._state = state;
-			this._emit('state', state, prev);
-		}
+		this._state = state;
 	}
 }

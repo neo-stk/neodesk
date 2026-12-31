@@ -18,10 +18,8 @@ export interface RDTouchEventLike {
 	changedTouches: ArrayLike<RDTouchPoint>;
 }
 
-/** A finger on the screen in direct mode: where it is and where it went down */
+/** A finger on the screen in direct mode: where it went down */
 interface RDActiveTouch {
-	x: number;
-	y: number;
 	startX: number;
 	startY: number;
 }
@@ -180,8 +178,6 @@ export class RDTouch {
 			const touch = e.changedTouches[i];
 			if (!touch) continue;
 			this._activeTouches.set(touch.identifier, {
-				x: touch.clientX,
-				y: touch.clientY,
 				startX: touch.clientX,
 				startY: touch.clientY
 			});

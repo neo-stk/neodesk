@@ -1532,7 +1532,7 @@ export class MockRemoteSession implements RemoteClient {
 			return;
 		}
 		const all = d.allMonitors();
-		const geometry = all.map((m, idx) => ({ ...m, idx, scale: 1, primary: !!m.primary }));
+		const geometry = all.map((m, idx) => ({ ...m, idx, scale: 1 }));
 		const idx = displayAt(geometry, gx, gy);
 		if (type === 0) {
 			this._cursorAt(gx, gy);
@@ -1824,8 +1824,7 @@ export class MockRemoteSession implements RemoteClient {
 			y: m.y,
 			width: m.width,
 			height: m.height,
-			scale: 1,
-			primary: m.x === 0 && m.y === 0
+			scale: 1
 		}));
 	}
 

@@ -344,9 +344,6 @@ export class RDSession {
 	/** Which display's video goes where, and which displays the device streams */
 	displays: RDDisplayStreams<DisplayViewParts>;
 	_virtualDisplay?: RDSessionVirtualDisplaySupport;
-	_recorder?: MediaRecorder | null;
-	_recordedChunks?: Blob[];
-	_recordingStartTime?: number;
 
 	constructor(canvas: HTMLCanvasElement, opts: RDSessionOptions = { deviceId: '' }) {
 		if (!canvas) throw new Error('Canvas element required');
@@ -557,11 +554,7 @@ export class RDSession {
 				this._debugRelay(
 					'[RDSession] Connection policy:',
 					JSON.stringify({
-						p2p_first: this._connectionParams.p2p_first,
-						always_use_relay: this._connectionParams.always_use_relay,
-						p2p_fallback_ms: this._connectionParams.p2p_fallback_ms,
-						same_nat_relay: this._connectionParams.same_nat_relay,
-						relay_servers: this._connectionParams.relay_servers || '',
+						connection: this.opts.connection,
 						forceRelay: true,
 						rendezvousTimeoutMs: this._rendezvousTimeoutMs,
 						signalRelayTimeoutMs: this._signalRelayTimeoutMs
@@ -721,16 +714,10 @@ export class RDSession {
 		return !!(this._fileConnection && this._fileConnection.state === 'ready');
 	}
 
-	/** compress and file-connection are imported modules: nothing to load at run time */
-	_loadFileTransferRuntime(): Promise<void> {
-		return Promise.resolve();
-	}
-
 	/**
 	 * Open dedicated FILE_TRANSFER relay (lazy). Reuses desktop session password.
 	 */
 	async ensureFileConnection(): Promise<void> {
-		await this._loadFileTransferRuntime();
 		if (!this.proto.loaded) await this.proto.load();
 		if (!this._fileConnection) {
 			this._fileConnection = new RDFileConnection({
@@ -1653,19 +1640,13 @@ export class RDSession {
 		const decoded = await RDClipboard.decodeEntries(list, report);
 		if (report.tooLarge) this._emit('clipboard_too_large');
 		const text = RDClipboard.pickBestText(decoded);
-		const entry = {
-			text,
-			html: decoded.find((e) => e.format === 'html' && e.html)?.html || '',
-			pngBlob: decoded.find((e) => e.pngBlob)?.pngBlob || null
-		};
-		const hub = typeof window !== 'undefined' && page().rdClipboardHub;
-		if (hub) hub.setFromRemote(entry, this.deviceId);
+		const pngBlob = decoded.find((e) => e.pngBlob)?.pngBlob || null;
 		if (text) {
 			this._emit('clipboard', text);
 		}
 		// Turned off or another tab while it decoded
 		if (!this._clipboardToLocalEnabled || this._clipboardDisabled) return;
-		if (text || entry.pngBlob) this._emit('clipboard_remote', { text, pngBlob: entry.pngBlob });
+		if (text || pngBlob) this._emit('clipboard_remote', { text, pngBlob });
 	}
 
 	_handleClipboard(clipboard: Clipboard): void {
@@ -2221,21 +2202,6 @@ export class RDSession {
 		}
 	}
 
-	/**
-	 * Sync local file clipboard to remote (desktop Cliprdr).
-	 */
-	syncCliprdrFiles(): ReturnType<typeof RDCliprdr.syncLocalFiles> {
-		if (!RDCliprdr.isSupported()) {
-			return Promise.resolve({ hasFiles: false, signature: '', busy: false });
-		}
-		return RDCliprdr.syncLocalFiles(this);
-	}
-
-	syncCliprdrPaths(paths: string[], position?: { x?: number; y?: number } | null): void {
-		if (!RDCliprdr.isSupported()) return;
-		void RDCliprdr.syncPaths(this, paths, position || null);
-	}
-
 	_handleCliprdr(cliprdr: Cliprdr): void {
 		if (!RDCliprdr.isSupported()) return;
 		void RDCliprdr.handleMessage(this, cliprdr);
@@ -2289,119 +2255,6 @@ export class RDSession {
 	sendRefreshScreen(): void {
 		if (this._state !== 'streaming') return;
 		this._sendPeerMessage(this.proto.buildMisc('refreshVideo', true));
-	}
-
-	// ---- Session Recording (WebM via MediaRecorder) ----
-
-	/**
-	 * Start recording the remote session as WebM video.
-	 * @returns True if recording started
-	 */
-	startRecording(): boolean {
-		if (this._recorder) return false;
-		if (this._state !== 'streaming') return false;
-
-		try {
-			const canvas = this.renderer.canvas;
-			const stream = canvas.captureStream(15); // 15fps recording
-
-			// The device's sound: the volume node plays into the recording as well
-			const audioCtx = this.audio.audioCtx;
-			if (audioCtx && audioCtx.state === 'running' && this.audio.gainNode) {
-				try {
-					const sound = audioCtx.createMediaStreamDestination();
-					this.audio.gainNode.connect(sound);
-					const track = sound.stream.getAudioTracks()[0];
-					if (track) stream.addTrack(track);
-				} catch {
-					// The recording goes on without sound
-				}
-			}
-
-			let mimeType = 'video/webm;codecs=vp9,opus';
-			if (!MediaRecorder.isTypeSupported(mimeType)) {
-				mimeType = 'video/webm;codecs=vp8,opus';
-			}
-			if (!MediaRecorder.isTypeSupported(mimeType)) {
-				mimeType = 'video/webm';
-			}
-
-			this._recordedChunks = [];
-			this._recorder = new MediaRecorder(stream, {
-				mimeType: mimeType,
-				videoBitsPerSecond: 2500000 // 2.5 Mbps
-			});
-
-			this._recorder.ondataavailable = (e) => {
-				if (e.data && e.data.size > 0) {
-					this._recordedChunks?.push(e.data);
-				}
-			};
-
-			this._recorder.onstop = () => {
-				this._emit('recording_stopped', this._recordedChunks);
-			};
-
-			this._recorder.start(1000); // 1 second chunks
-			this._recordingStartTime = Date.now();
-			this._emit('recording_started');
-			return true;
-		} catch (err) {
-			console.warn('[RDSession] Recording failed:', errorField(err, 'message'));
-			return false;
-		}
-	}
-
-	/**
-	 * Stop recording and return the WebM blob.
-	 */
-	stopRecording(): Promise<Blob | null> {
-		return new Promise((resolve) => {
-			const recorder = this._recorder;
-			if (!recorder || recorder.state === 'inactive') {
-				resolve(null);
-				return;
-			}
-
-			recorder.onstop = () => {
-				const blob = new Blob(this._recordedChunks, { type: recorder.mimeType });
-				this._recordedChunks = [];
-				this._recorder = null;
-				this._emit('recording_stopped');
-				resolve(blob);
-			};
-
-			recorder.stop();
-		});
-	}
-
-	/**
-	 * Download recorded session as a file.
-	 */
-	async downloadRecording(): Promise<void> {
-		const blob = await this.stopRecording();
-		if (!blob) return;
-
-		const ts = new Date().toISOString().replace(/[:.]/g, '-');
-		const filename = 'session_' + this.deviceId + '_' + ts + '.webm';
-
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = filename;
-		a.click();
-		URL.revokeObjectURL(url);
-	}
-
-	/** Whether recording is active */
-	get isRecording() {
-		return this._recorder && this._recorder.state === 'recording';
-	}
-
-	/** Recording duration in seconds */
-	get recordingDuration(): number {
-		if (!this._recordingStartTime || !this.isRecording) return 0;
-		return Math.floor((Date.now() - this._recordingStartTime) / 1000);
 	}
 
 	// ---- Monitor Switching ----
@@ -2617,10 +2470,6 @@ export class RDSession {
 
 	// ---- Virtual Displays (RustDesk IDD / Amyuni IDD) ----
 
-	/**
-	 * Parse peer info into cached current-display and virtual-display state.
-	 * @param info PeerInfo from login response or peer_info message
-	 */
 	/** `displaysOnly`: a later peer info of changed displays; the display shown stays */
 	_processPeerInfo(info: PeerInfo | null, displaysOnly = false): void {
 		if (!info) return;
@@ -3064,33 +2913,12 @@ export class RDSession {
 	}
 
 	/**
-	 * Toggle fullscreen
-	 */
-	async toggleFullscreen(container: HTMLElement): Promise<void> {
-		if (document.fullscreenElement) {
-			await document.exitFullscreen();
-		} else {
-			await container.requestFullscreen();
-		}
-		// Resize after fullscreen change
-		setTimeout(() => this.renderer.resize(), 100);
-	}
-
-	/**
 	 * Set scale mode
 	 * @param mode 'fit' | 'fill' | '1:1' | 'stretch'
 	 */
 	setScaleMode(mode: string): void {
 		this.renderer.setScaleMode(mode);
 		this.opts.scaleMode = mode;
-	}
-
-	/**
-	 * Set audio volume
-	 * @param volume 0 to 1
-	 */
-	setVolume(volume: number): void {
-		this.audio.setVolume(volume);
 	}
 
 	/**

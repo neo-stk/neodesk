@@ -20,8 +20,6 @@ export interface RDDisplay {
 	height: number;
 	/** Picture pixels per desktop unit, at least 1 */
 	scale: number;
-	/** The display at the desktop's origin */
-	primary: boolean;
 }
 
 /** The fields of PeerInfo this module reads */
@@ -78,8 +76,7 @@ export function displaysOf(info: RDPeerDisplays | null | undefined): RDDisplay[]
 			y,
 			width: Number(d.width) || 0,
 			height: Number(d.height) || 0,
-			scale,
-			primary: x === 0 && y === 0
+			scale
 		};
 	});
 }

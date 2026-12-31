@@ -39,7 +39,6 @@ export interface RDParsedSignedId {
 	peerPk: Uint8Array;
 	signature: Uint8Array;
 	payload: Uint8Array;
-	signatureVerified: boolean | null;
 	/** The newest key exchange version the device speaks (IdPk.kx_version; 0 when absent) */
 	kxVersion: number;
 	/** The device's hybrid key for version 2 (IdPk.nd_kem_pk; empty when absent) */
@@ -56,7 +55,6 @@ export interface RDHybridOffer {
 export interface RDVerifiedIdPk {
 	peerId: string;
 	peerPk: Uint8Array;
-	signatureVerified: boolean;
 }
 
 /** checkPeer's answer: the device's session key, or why it was refused */
@@ -245,7 +243,6 @@ export class RDCrypto {
 				peerPk: new Uint8Array(peerPk),
 				signature: new Uint8Array(signature),
 				payload: new Uint8Array(payload),
-				signatureVerified: null, // set by verifySignedId()
 				kxVersion: idPk.kxVersion || 0,
 				kemPk: new Uint8Array(idPk.ndKemPk ?? [])
 			};
@@ -357,8 +354,7 @@ export class RDCrypto {
 		if (!ok) return null;
 		return {
 			peerId: parsed.peerId,
-			peerPk: parsed.peerPk,
-			signatureVerified: true
+			peerPk: parsed.peerPk
 		};
 	}
 
@@ -665,14 +661,6 @@ export class RDCrypto {
 	 */
 	commitDecrypt(seq: number): void {
 		this._recvSeq = seq;
-	}
-
-	/**
-	 * Process incoming data — decrypt if encryption is enabled
-	 */
-	processIncoming(data: Uint8Array): Uint8Array | null {
-		if (!this.enabled) return data;
-		return this.decrypt(data);
 	}
 
 	/**

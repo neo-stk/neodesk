@@ -14,19 +14,6 @@ export interface RDClipboardDecoded {
 	svgText?: string;
 }
 
-/** A clipboard entry of this browser: what readLocalRich reads and writeLocalRich writes */
-export interface RDClipboardLocalEntry {
-	text?: string | null;
-	html?: string | null;
-	pngBlob?: Blob | null;
-}
-
-/** writeLocalRich's answer: whether the entry is on the clipboard, and why not */
-export interface RDClipboardWriteStatus {
-	ok: boolean;
-	reason?: string;
-}
-
 /**
  * The bytes as Blob takes them: on an ArrayBuffer.
  * Decoded and inflated bytes always are; bytes on other memory go as a copy.
@@ -246,95 +233,6 @@ export const RDClipboard = {
 			if (e && e.format === 'image/svg+xml' && e.text) return e.text;
 		}
 		return '';
-	},
-
-	async applyToLocal(
-		decodedEntries: (RDClipboardDecoded | null | undefined)[] | null | undefined,
-		opts?: { enabled?: boolean } | null
-	): Promise<void> {
-		const options = opts || {};
-		if (!options.enabled) return;
-		const entries = (decodedEntries || []).filter((e): e is RDClipboardDecoded => Boolean(e));
-		if (!entries.length) return;
-		await RDClipboard.writeLocalRich({
-			text: RDClipboard.pickBestText(entries),
-			html: entries.find((e) => e.format === 'html' && e.html)?.html || '',
-			pngBlob: entries.find((e) => e.pngBlob)?.pngBlob || null
-		});
-	},
-
-	/**
-	 * Read the richest clipboard representation supported by this browser.
-	 */
-	async readLocalRich(): Promise<RDClipboardLocalEntry> {
-		if (!navigator.clipboard) throw new Error('clipboard_unavailable');
-		if (navigator.clipboard.read) {
-			const items = await navigator.clipboard.read();
-			const entry: RDClipboardLocalEntry = {};
-			for (const item of items || []) {
-				if (item.types.includes('text/plain')) {
-					entry.text = await (await item.getType('text/plain')).text();
-				}
-				if (item.types.includes('text/html')) {
-					entry.html = await (await item.getType('text/html')).text();
-				}
-				const imageType = item.types.find((type) => type === 'image/png');
-				if (imageType) entry.pngBlob = await item.getType(imageType);
-			}
-			if (entry.text || entry.html || entry.pngBlob) return entry;
-		}
-		if (navigator.clipboard.readText) {
-			const text = await navigator.clipboard.readText();
-			if (text) return { text };
-		}
-		return {};
-	},
-
-	/**
-	 * Write a rich clipboard entry. The return value lets the UI distinguish
-	 * browser permission failures from an empty clipboard.
-	 */
-	async writeLocalRich(entry: RDClipboardLocalEntry | null | undefined): Promise<RDClipboardWriteStatus> {
-		if (!navigator.clipboard) return { ok: false, reason: 'clipboard_unavailable' };
-
-		const value = entry || {};
-		const text = value.text || '';
-
-		try {
-			if (
-				navigator.clipboard.write &&
-				typeof ClipboardItem !== 'undefined' &&
-				(value.pngBlob || value.html)
-			) {
-				const data: Record<string, Blob> = {};
-				if (value.pngBlob) data['image/png'] = value.pngBlob;
-				if (value.html) {
-					data['text/html'] = new Blob([value.html], { type: 'text/html' });
-					data['text/plain'] = new Blob([text || RDClipboard.stripHtml(value.html)], {
-						type: 'text/plain'
-					});
-				} else if (text) {
-					data['text/plain'] = new Blob([text], { type: 'text/plain' });
-				}
-				await navigator.clipboard.write([new ClipboardItem(data)]);
-				return { ok: true };
-			}
-			if (text && navigator.clipboard.writeText) {
-				await navigator.clipboard.writeText(text);
-				return { ok: true };
-			}
-			return { ok: false, reason: 'clipboard_write_unsupported' };
-		} catch {
-			if (text && navigator.clipboard.writeText) {
-				try {
-					await navigator.clipboard.writeText(text);
-					return { ok: true, reason: 'rich_write_fallback' };
-				} catch {
-					return { ok: false, reason: 'clipboard_permission_denied' };
-				}
-			}
-			return { ok: false, reason: 'clipboard_permission_denied' };
-		}
 	},
 
 	async decodeEntries(

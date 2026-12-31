@@ -558,14 +558,7 @@ export class RDRenderer {
 		this._unfollow?.();
 		this._unfollow = null;
 		this.canvas.removeEventListener('pointermove', this._onPointerMove);
-		if (this._pendingFrame) {
-			this._pendingFrame.close();
-			this._pendingFrame = null;
-		}
-		if (this._shownFrame) {
-			this._shownFrame.close();
-			this._shownFrame = null;
-		}
+		this.releaseFrames();
 		if (this.cursorImage) {
 			this.cursorImage.close();
 			this.cursorImage = null;

@@ -147,7 +147,7 @@ export class RDDisplayStreams<Extra = unknown> {
 		const view: RDDisplayView<Extra> = { idx, decoder, screen, visible: true, background: false, extra };
 		decoder.onFrame = (frame) => {
 			screen.pushFrame(frame);
-			this._pictureShown(idx);
+			this._endSnapshot(idx, true);
 		};
 		this.views.set(idx, view);
 		this.sync();
@@ -279,10 +279,6 @@ export class RDDisplayStreams<Extra = unknown> {
 		clearTimeout(timer);
 		this._snapshots.delete(idx);
 		if (sync) this.sync();
-	}
-
-	_pictureShown(idx: number): void {
-		if (this._snapshots.has(idx)) this._endSnapshot(idx, true);
 	}
 
 	/** Pictures decoded on every decoder: the stall check watches it grow */

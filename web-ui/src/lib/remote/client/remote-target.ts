@@ -24,17 +24,6 @@ export interface RemoteTargetOptions {
 	deviceId?: string;
 }
 
-/** What this client can do for the toolbar */
-export interface RemoteTargetCapabilities {
-	clipboard: boolean;
-	mouse: boolean;
-	keyboard: boolean;
-	fileTransfer: boolean;
-	audio: boolean;
-	multiMonitor: boolean;
-	recording: boolean;
-}
-
 /** An event listener; each event has its own arguments (see the emit calls) */
 export type RemoteTargetListener = (...args: never[]) => void;
 
@@ -80,7 +69,6 @@ export class RemoteTargetSession {
 	sessionActive: boolean;
 	state: string;
 	renderer: { resize: () => void };
-	capabilities: RemoteTargetCapabilities;
 	/** The symbols of the keys held down, by KeyboardEvent.code */
 	keys: Map<string, number>;
 	wheel: WheelAccumulator;
@@ -104,15 +92,6 @@ export class RemoteTargetSession {
 		this.sessionActive = true;
 		this.state = 'idle';
 		this.renderer = { resize: () => this.resize() };
-		this.capabilities = {
-			clipboard: true,
-			mouse: true,
-			keyboard: true,
-			fileTransfer: false,
-			audio: false,
-			multiMonitor: false,
-			recording: false
-		};
 		this.keys = new Map();
 		this.wheel = new WheelAccumulator();
 		this._bindInput();

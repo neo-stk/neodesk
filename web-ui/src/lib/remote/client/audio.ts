@@ -58,8 +58,6 @@ export class RDAudio {
 	_opusSupported: boolean;
 	/** Monotonic timestamp counter for Opus decoder (microseconds) */
 	_opusTimestamp: number;
-	/** Resumes this session's context when it is suspended (set by init) */
-	_resumeHook?: (() => void) | null;
 
 	constructor() {
 		this.audioCtx = null;
@@ -104,13 +102,6 @@ export class RDAudio {
 			latencyHint: 'interactive'
 		});
 		this.audioCtx = audioCtx;
-
-		// Lets a caller resume this session's context after a user gesture
-		this._resumeHook = () => {
-			if (this.audioCtx && this.audioCtx.state === 'suspended') {
-				this.audioCtx.resume();
-			}
-		};
 
 		// Create gain node for volume control
 		const gainNode = audioCtx.createGain();
@@ -287,15 +278,6 @@ export class RDAudio {
 	}
 
 	/**
-	 * Set volume level
-	 * @param vol - 0.0 to 1.0
-	 */
-	setVolume(vol: number): void {
-		this.volume = Math.max(0, Math.min(1, vol));
-		this._updateGain();
-	}
-
-	/**
 	 * Mute/unmute audio (toolbar toggle)
 	 */
 	setMuted(muted: boolean): void {
@@ -356,7 +338,6 @@ export class RDAudio {
 			}
 		}
 		this.audioCtx = null;
-		this._resumeHook = null;
 		this.gainNode = null;
 		this.initialized = false;
 		this.framesPlayed = 0;

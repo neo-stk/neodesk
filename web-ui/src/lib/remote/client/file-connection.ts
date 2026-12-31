@@ -120,12 +120,6 @@ export class RDFileConnection {
 		return this;
 	}
 
-	off(event: string, fn: RDFileConnectionListener): this {
-		const arr = this._listeners[event];
-		if (arr) this._listeners[event] = arr.filter((f) => f !== fn);
-		return this;
-	}
-
 	_emit(event: string, ...args: unknown[]): void {
 		const arr = this._listeners[event];
 		if (arr)
@@ -201,7 +195,6 @@ export class RDFileConnection {
 			this._peerEncryptionConfirmed = false;
 			this._loginChallenge = '';
 			this._loginSalt = '';
-			this._pendingPassword = password;
 
 			const ct = this._connType();
 			await this.conn.connectRendezvous();
@@ -359,15 +352,11 @@ export class RDFileConnection {
 		if (this._loginReject) this._armLoginTimeout();
 	}
 
-	sendMessage(msgObj: MessageInit): void {
-		this._sendPeerMessage(msgObj);
-	}
-
 	/**
 	 * One relay socket message per peer message: the console frames it for
 	 * the device itself (/ws/relay?transport=message), as for the desktop session
 	 */
-	_sendPeerMessage(msgObj: MessageInit): void {
+	sendMessage(msgObj: MessageInit): void {
 		if (!this.proto.loaded || this._state !== 'ready') return;
 		this._sendPeerMessageRaw(msgObj);
 	}
@@ -584,10 +573,6 @@ export class RDFileConnection {
 		}
 		if (msg.fileAction) {
 			this._emit('file_action', msg.fileAction);
-			return;
-		}
-		if (msg.peerInfo) {
-			// Some peers send peerInfo before login completes on FT sessions
 			return;
 		}
 	}
