@@ -628,6 +628,9 @@ type EnrollmentRequest struct {
 	// whose key registration the ID server noted (approvedIdentity), never
 	// from a request body.
 	RendezvousPK []byte `json:"-"`
+	// decided says that an administrator decides about a waiting computer,
+	// which is no contact with it.
+	decided bool
 }
 
 // EnrollmentResponse is returned to the app.
@@ -1766,6 +1769,7 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 		Tags:         pending.Tags,
 		PublicKey:    pending.PublicKey,
 		RendezvousPK: registeredKey,
+		decided:      true,
 	}
 	if err := s.createPeerFromEnrollment(enrollment, pending.IP, true); err != nil {
 		http.Error(w, "Failed to approve device", http.StatusInternalServerError)
@@ -1934,6 +1938,7 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 				BundleID:   pending.BundleID,
 				Tags:       pending.Tags,
 				PublicKey:  pending.PublicKey,
+				decided:    true,
 			}, pending.IP, false); err != nil {
 				log.Printf("[API] handleRejectDevice: failed to create audit peer %s: %v", deviceID, err)
 			}
@@ -2169,6 +2174,10 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 			return fmt.Errorf("remove an earlier key of the device: %w", err)
 		}
 	}
+	var seen httpx.Time
+	if !req.decided {
+		seen = httpx.TimeOf(time.Now())
+	}
 	if err := s.db.UpsertPeer(&db.Peer{
 		ID:         req.DeviceID,
 		UUID:       req.UUID,
@@ -2180,6 +2189,7 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		DeviceType: devType,
 		Tags:       tags,
 		Status:     "ONLINE",
+		LastOnline: seen,
 	}); err != nil {
 		if fresh && req.PublicKey != "" {
 			if derr := s.db.DeleteConfig(ndMgmtPublicKeyConfigPref + req.DeviceID); derr != nil {

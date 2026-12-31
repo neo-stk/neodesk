@@ -1136,20 +1136,18 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 
 	// Persist to database
 	dbPeer := &db.Peer{
-		ID:     id,
-		UUID:   fmt.Sprintf("%x", uuidBytes),
-		PK:     pk,
-		Status: "ONLINE",
+		ID:         id,
+		UUID:       fmt.Sprintf("%x", uuidBytes),
+		PK:         pk,
+		IP:         clientHost,
+		Status:     "ONLINE",
+		LastOnline: httpx.TimeOf(time.Now()),
 	}
 	if err := s.db.UpsertPeer(dbPeer); err != nil {
 		log.Printf("[signal] Failed to upsert peer %s: %v", id, err)
 	} else {
 		// Bind peers.user when an active RustDesk client login exists for this device.
 		db.ApplyActiveSessionOwner(s.db, id, dbPeer.UUID)
-	}
-	if again {
-		// None of its heartbeats may get as far as this
-		s.db.UpdatePeerStatus(id, "ONLINE", clientHost, "signal")
 	}
 
 	log.Printf("[signal] PK registered for %s (pk=%d bytes)", id, len(msg.Pk))

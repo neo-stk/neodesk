@@ -3,6 +3,7 @@ package devicegroups_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -173,11 +174,12 @@ func TestStaleSweepReadsTimesOfEveryForm(t *testing.T) {
 		"unix-new":  `strftime('%s', 'now', '-100 seconds')`,
 		"plain-old": `datetime('now', '-1000 seconds')`,
 		"plain-new": `datetime('now', '-100 seconds')`,
-		"empty":     `''`,
 		"garbage":   `'garbage'`,
 	} {
 		exec(t, db, `INSERT INTO peer (id, status_online, last_online) VALUES ('`+id+`', 1, `+value+`)`)
 	}
+	exec(t, db, `INSERT INTO peer (id, status_online, last_online, created_at) VALUES
+		('empty-old', 1, '', datetime('now', '-1000 seconds')), ('empty-new', 1, '', datetime('now', '-100 seconds'))`)
 	s := devicegroups.New(devicegroups.Options{DB: db})
 	changed, err := s.CleanupStaleOnlinePeers(context.Background(), 500)
 	if err != nil {
@@ -199,7 +201,7 @@ func TestStaleSweepReadsTimesOfEveryForm(t *testing.T) {
 		}
 		offline = append(offline, id)
 	}
-	if got := strings.Join(offline, " "); got != "empty iso-old plain-old unix-old" {
+	if got := strings.Join(offline, " "); got != "empty-old iso-old plain-old unix-old" {
 		t.Errorf("offline after the sweep: %s", got)
 	}
 }
@@ -241,6 +243,41 @@ func TestCleanupStaleOnlinePeersExpiresSharedPeersTable(t *testing.T) {
 		}
 		if !liveOnline || liveStatus != "ONLINE" {
 			t.Fatalf("LIVE1 should stay online: peer.status_online=%v peers.status=%q", liveOnline, liveStatus)
+		}
+	})
+}
+
+// A device that was approved and never connected has no time of a last
+// contact. It counts as online for as long as one that was just seen, then
+// it is offline in both tables and stays so.
+func TestADeviceThatNeverConnectsGoesOffline(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		storetest.GoServerMigrate(t, db)
+		ctx := context.Background()
+		ago := func(seconds string) string {
+			return db.Pick(`datetime('now', '-`+seconds+` seconds')`, `NOW() - INTERVAL '`+seconds+` seconds'`)
+		}
+		none := db.Pick(`''`, `NULL`)
+		exec(t, db, `INSERT INTO peers (id, uuid, status, last_online, created_at) VALUES
+			('NEW1', 'u1', 'ONLINE', `+none+`, `+ago("100")+`), ('NEVER1', 'u2', 'ONLINE', `+none+`, `+ago("200")+`)`)
+		now := time.Now()
+		s := devicegroups.New(devicegroups.Options{DB: db, Now: func() time.Time { return now }})
+		for range 2 {
+			s.SyncServerPeers(ctx)
+			if _, err := s.CleanupStaleOnlinePeers(ctx, 90); err != nil {
+				t.Fatal(err)
+			}
+			now = now.Add(time.Minute) // past serverPeerSyncInterval
+			for id, want := range map[string]string{"NEW1": "true ONLINE", "NEVER1": "false OFFLINE"} {
+				var online bool
+				var status string
+				if err := db.QueryRow(ctx, `SELECT peer.status_online, peers.status FROM peer JOIN peers ON peers.id = peer.id WHERE peer.id = ?`, id).Scan(&online, &status); err != nil {
+					t.Fatal(err)
+				}
+				if got := fmt.Sprint(online, " ", status); got != want {
+					t.Errorf("%s is %s, want %s", id, got, want)
+				}
+			}
 		}
 	})
 }

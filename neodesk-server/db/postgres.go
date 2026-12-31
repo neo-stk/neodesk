@@ -1187,7 +1187,7 @@ func (pg *PostgresDB) UpsertPeer(p *Peer) error {
 			version       = COALESCE(NULLIF(EXCLUDED.version, ''), peers.version),
 			status        = EXCLUDED.status,
 			nat_type      = EXCLUDED.nat_type,
-			last_online   = EXCLUDED.last_online,
+			last_online   = COALESCE(EXCLUDED.last_online, peers.last_online),
 			disabled      = EXCLUDED.disabled,
 			note          = COALESCE(NULLIF(EXCLUDED.note, ''), peers.note),
 			tags          = COALESCE(NULLIF(EXCLUDED.tags, ''), peers.tags),

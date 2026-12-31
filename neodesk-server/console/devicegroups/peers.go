@@ -288,6 +288,10 @@ func (s *Service) CascadePeerIDChange(ctx context.Context, oldID, newID string) 
 	}
 }
 
+// contactWriteSeconds is how long the server may take to write that a
+// device is there: it does so about once a minute.
+const contactWriteSeconds = 180
+
 // CleanupStaleOnlinePeers sets the copies of devices offline that count as
 // online in the console's table but whose last contact is more than
 // thresholdSeconds ago, and returns how many it changed. The threshold is
@@ -300,24 +304,18 @@ func (s *Service) CascadePeerIDChange(ctx context.Context, oldID, newID string) 
 // alone), digits alone as Unix seconds. Text that datetime() cannot read
 // is compared as text.
 func (s *Service) CleanupStaleOnlinePeers(ctx context.Context, thresholdSeconds float64) (int64, error) {
-	where := s.db.Pick(`
-                WHERE status_online = 1
-                  AND last_online IS NOT NULL
-                  AND COALESCE(CASE WHEN last_online NOT GLOB '*[^0-9]*' THEN datetime(last_online, 'unixepoch') ELSE datetime(last_online) END, last_online)
-                      < datetime('now', '-' || ? || ' seconds')`, `
-                WHERE status_online = TRUE
-                  AND last_online IS NOT NULL
-                  AND last_online < NOW() - INTERVAL '1 second' * ?`)
+	where := s.staleWhere(s.db.Pick("status_online = 1", "status_online = TRUE"))
+	withoutContact := max(thresholdSeconds, contactWriteSeconds)
 	// It runs every 15 seconds and rarely finds a device: it asks a read
 	// connection first, so the console's one write connection isn't parked
 	// on a file another connection holds (store.DB.Exists).
 	var changed int64
-	stale, err := s.db.Exists(ctx, `SELECT 1 FROM peer `+where+` LIMIT 1`, thresholdSeconds)
+	stale, err := s.db.Exists(ctx, `SELECT 1 FROM peer `+where+` LIMIT 1`, thresholdSeconds, withoutContact)
 	if err != nil {
 		return 0, fmt.Errorf("look for stale devices: %w", err)
 	}
 	if stale {
-		res, err := s.db.Exec(ctx, `UPDATE peer SET status_online = `+s.db.Pick("0", "FALSE")+where, thresholdSeconds)
+		res, err := s.db.Exec(ctx, `UPDATE peer SET status_online = `+s.db.Pick("0", "FALSE")+where, thresholdSeconds, withoutContact)
 		if err != nil {
 			return 0, fmt.Errorf("set stale devices offline: %w", err)
 		}
@@ -327,6 +325,27 @@ func (s *Service) CleanupStaleOnlinePeers(ctx context.Context, thresholdSeconds 
 		return changed, err
 	}
 	return changed, nil
+}
+
+// staleWhere is the condition of a row that counts as online but whose
+// device is gone. It takes two parameters: the seconds since the last
+// contact and, for a device that never was in contact (approved, but not
+// connected yet), the seconds since its row was made.
+func (s *Service) staleWhere(online string) string {
+	if s.db.IsPostgres() {
+		return `
+                WHERE ` + online + `
+                  AND (last_online < NOW() - INTERVAL '1 second' * ?
+                    OR last_online IS NULL AND created_at < NOW() - INTERVAL '1 second' * ?)`
+	}
+	before := func(column string) string {
+		return `COALESCE(CASE WHEN ` + column + ` NOT GLOB '*[^0-9]*' THEN datetime(` + column + `, 'unixepoch') ELSE datetime(` + column + `) END, ` + column + `)
+                      < datetime('now', '-' || ? || ' seconds')`
+	}
+	return `
+                WHERE ` + online + `
+                  AND (last_online <> '' AND ` + before("last_online") + `
+                    OR COALESCE(last_online, '') = '' AND ` + before("created_at") + `)`
 }
 
 // cleanupStaleServerPeers marks stale rows offline in the signal server's
@@ -349,25 +368,16 @@ func (s *Service) cleanupStaleServerPeers(ctx context.Context, thresholdSeconds 
 	if !hasPeers {
 		return nil
 	}
-	// A device that is there writes its row about once a minute, whatever
-	// the console's own threshold is
-	thresholdSeconds = max(thresholdSeconds, 180)
-	where := s.db.Pick(`
-                WHERE status IN ('ONLINE', 'DEGRADED', 'CRITICAL')
-                  AND last_online IS NOT NULL
-                  AND COALESCE(CASE WHEN last_online NOT GLOB '*[^0-9]*' THEN datetime(last_online, 'unixepoch') ELSE datetime(last_online) END, last_online)
-                      < datetime('now', '-' || ? || ' seconds')`, `
-                WHERE status IN ('ONLINE', 'DEGRADED', 'CRITICAL')
-                  AND last_online IS NOT NULL
-                  AND last_online < NOW() - INTERVAL '1 second' * ?`)
-	stale, err := s.db.Exists(ctx, `SELECT 1 FROM peers `+where+` LIMIT 1`, thresholdSeconds)
+	thresholdSeconds = max(thresholdSeconds, contactWriteSeconds)
+	where := s.staleWhere(`status IN ('ONLINE', 'DEGRADED', 'CRITICAL')`)
+	stale, err := s.db.Exists(ctx, `SELECT 1 FROM peers `+where+` LIMIT 1`, thresholdSeconds, thresholdSeconds)
 	if err != nil {
 		return fmt.Errorf("look for stale server devices: %w", err)
 	}
 	if !stale {
 		return nil
 	}
-	if _, err := s.db.Exec(ctx, `UPDATE peers SET status = 'OFFLINE'`+where, thresholdSeconds); err != nil {
+	if _, err := s.db.Exec(ctx, `UPDATE peers SET status = 'OFFLINE'`+where, thresholdSeconds, thresholdSeconds); err != nil {
 		return fmt.Errorf("set stale server devices offline: %w", err)
 	}
 	return nil
