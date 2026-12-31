@@ -1584,7 +1584,7 @@ export class FileTransferModal {
 		// sentence (so an older viewer shows it in words), which is this key's
 		// own text. Translate it when this viewer knows the language; otherwise
 		// the English sentence stands.
-		if (errMsg === "This file is blocked by your organisation's data protection policy.") {
+		if (errMsg === "This file is blocked by your organization's data protection policy.") {
 			errMsg = t('remote.file_blocked_by_data_protection');
 		}
 		// A folder job that saved nothing names every file it left out and why,
