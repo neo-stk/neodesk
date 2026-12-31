@@ -2,9 +2,8 @@
   The remote viewer (/remote/<device id>): one tab per device, the
   connection states in plain words, the controls row and the side sheets.
   Opens for a console session with device.connect (remote_target.connect
-  for rt_ targets), a guest link (?guest= / ?t= or its cookie) or a mesh
-  share (?mesh_share=); GET /api/remote/viewer/<id> decides and gives the
-  page its data. Keeps ?transport=, ?panel=files, #add=<id>, the
+  for rt_ targets) or a guest link (?guest= / ?t= or its cookie); GET
+  /api/remote/viewer/<id> decides and gives the page its data. Keeps ?transport=, ?panel=files, #add=<id>, the
   BroadcastChannel "neodesk-remote" and, in development with
   ND_DEV_MOCK_REMOTE=1, ?mock=1&scenario=. With ?popout=<display> it is a
   display's window of its own: the viewer that opened it draws into it and
@@ -43,10 +42,10 @@
 	let problem = $state.raw<Problem | null>(null);
 	let busy = $state(false);
 
-	/** The console holds this session: a signed-in account on the RustDesk transport, no guest or share link */
+	/** The console holds this session: a signed-in account on the RustDesk transport, no guest link */
 	function insideConsole(d: ViewerData): boolean {
 		const q = new URLSearchParams(location.search);
-		if (q.get('standalone') === '1' || q.has('guest') || q.has('t') || q.has('mesh_share')) return false;
+		if (q.get('standalone') === '1' || q.has('guest') || q.has('t')) return false;
 		const w = window as unknown as { __TAURI__?: unknown; __NEODESK_RDCLIENT_DESKTOP__?: boolean };
 		if (w.__TAURI__ || w.__NEODESK_RDCLIENT_DESKTOP__) return false;
 		const caps = d.capabilities;

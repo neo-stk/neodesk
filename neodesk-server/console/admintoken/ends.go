@@ -2,8 +2,8 @@ package admintoken
 
 // What ends with a token. A token can make credentials that outlive the
 // request that made them: guest links, device tokens, quick support
-// sessions with their codes, invites (join codes), pairing codes, mesh
-// share links and organization invitations. Each one records the token's
+// sessions with their codes, invites (join codes), pairing codes
+// and organization invitations. Each one records the token's
 // public id (created_by_token: a column of device_tokens and
 // org_invitations, a field of the JSON the others keep in server_config).
 // When the token ends, they end with it, in the same transaction:
@@ -44,13 +44,12 @@ type Made struct {
 	SupportSessions         int `json:"support_sessions"`
 	Invites                 int `json:"invites"`
 	PairingCodes            int `json:"pairing_codes"`
-	ShareLinks              int `json:"share_links"`
 	OrganizationInvitations int `json:"organization_invitations"`
 }
 
 // Total is how many there are of every kind.
 func (m Made) Total() int {
-	return m.GuestLinks + m.DeviceTokens + m.SupportSessions + m.Invites + m.PairingCodes + m.ShareLinks + m.OrganizationInvitations
+	return m.GuestLinks + m.DeviceTokens + m.SupportSessions + m.Invites + m.PairingCodes + m.OrganizationInvitations
 }
 
 // Text lists the counts that are not zero for the audit log: "1 guest
@@ -70,7 +69,6 @@ func (m Made) Text() string {
 	add(m.SupportSessions, "support session", "support sessions")
 	add(m.Invites, "invite", "invites")
 	add(m.PairingCodes, "pairing code", "pairing codes")
-	add(m.ShareLinks, "guest desktop link", "guest desktop links")
 	add(m.OrganizationInvitations, "organization invitation", "organization invitations")
 	return strings.Join(parts, ", ")
 }
@@ -387,7 +385,6 @@ const (
 	guestLinkPrefix      = "gal_"
 	pairingCodePrefix    = "pairing_code_"
 	supportSessionPrefix = "support_session_"
-	shareLinkPrefix      = "mesh_share_"
 )
 
 // madeRow is a server_config row that holds a credential.
@@ -435,9 +432,6 @@ func (r *madeRow) open(now time.Time) bool {
 			return true
 		}
 		return false
-	case strings.HasPrefix(r.key, shareLinkPrefix):
-		end, ok := r.time("expires_at")
-		return ok && now.Before(end)
 	}
 	return false
 }
@@ -449,7 +443,7 @@ func madeRows(ctx context.Context, q store.Querier, want map[string]bool) ([]*ma
 		return nil, err
 	}
 	rows, err := q.Query(ctx, `SELECT key, value FROM server_config
-		WHERE (key LIKE 'gal\_%' ESCAPE '\' OR key LIKE 'pairing\_code\_%' ESCAPE '\' OR key LIKE 'support\_session\_%' ESCAPE '\' OR key LIKE 'mesh\_share\_%' ESCAPE '\')
+		WHERE (key LIKE 'gal\_%' ESCAPE '\' OR key LIKE 'pairing\_code\_%' ESCAPE '\' OR key LIKE 'support\_session\_%' ESCAPE '\')
 		AND value LIKE '%"created\_by\_token":"%' ESCAPE '\'`)
 	if err != nil {
 		return nil, fmt.Errorf("read what tokens made: %w", err)
@@ -554,13 +548,6 @@ func (s *Service) walkMade(ctx context.Context, q store.Querier, want map[string
 				supportCodes[r.token] = map[string]bool{}
 			}
 			supportCodes[r.token][r.text("id")] = true
-		case strings.HasPrefix(r.key, shareLinkPrefix):
-			if end {
-				if _, err := q.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, r.key); err != nil {
-					return nil, fmt.Errorf("end a share link: %w", err)
-				}
-			}
-			e.Ended.ShareLinks++
 		}
 	}
 	for token, ids := range supportCodes {

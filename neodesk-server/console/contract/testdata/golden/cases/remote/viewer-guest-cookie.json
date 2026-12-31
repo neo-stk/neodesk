@@ -61,8 +61,6 @@
       ],
       "guest_view_only": false,
       "mesh_connected": false,
-      "mesh_share": false,
-      "mesh_view_only": false,
       "os_agent": false,
       "remote_protocol": "",
       "remote_target": false,

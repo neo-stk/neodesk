@@ -385,7 +385,7 @@
   },
   {
    "name": "server meshcentral",
-   "description": "MeshCentral support: devices that run a MeshAgent, their groups, relays for desktop, terminal, files and ports, power actions, commands, share links and recordings."
+   "description": "MeshCentral support: devices that run a MeshAgent, their groups, relays for desktop, terminal, files and ports, power actions, commands, guest links and recordings."
   },
   {
    "name": "server remote targets",
@@ -35161,7 +35161,7 @@
    "delete": {
     "operationId": "apiTokensRevoke",
     "summary": "Revoke an API token at once. Scripts that use it stop working",
-    "description": "Your own token, or any for a super admin (a token of a super admin only when it is full); another account's answers 404. What was made with the token ends with it: guest links, device tokens, support sessions, invites, pairing codes, share links and organization invitations, counted under ended. The computers it let in stay. A token revoked before answers as it is.",
+    "description": "Your own token, or any for a super admin (a token of a super admin only when it is full); another account's answers 404. What was made with the token ends with it: guest links, device tokens, support sessions, invites, pairing codes and organization invitations, counted under ended. The computers it let in stay. A token revoked before answers as it is.",
     "tags": [
      "api-tokens"
     ],
@@ -95898,14 +95898,6 @@
       }
      },
      {
-      "name": "mesh_share",
-      "in": "query",
-      "description": "A share link token: the relay opens as the link's maker, view only when the link is",
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
       "name": "guest",
       "in": "query",
       "description": "A guest access link token: the relay opens as the link's maker, view only when the link is",
@@ -97416,133 +97408,6 @@
      }
     },
     "x-permission": "server.config",
-    "security": [
-     {
-      "serverApiKey": []
-     },
-     {
-      "serverSignIn": []
-     }
-    ]
-   }
-  },
-  "/mesh/share/validate": {
-   "servers": [
-    {
-     "url": "{scheme}://{host}:21114/api",
-     "description": "The server API",
-     "variables": {
-      "scheme": {
-       "default": "http",
-       "enum": [
-        "http",
-        "https"
-       ]
-      },
-      "host": {
-       "default": "localhost",
-       "description": "The server's address; 21121 in place of 21114 in Docker"
-      }
-     }
-    }
-   ],
-   "get": {
-    "operationId": "serverGetMeshShareValidate",
-    "summary": "Check a MeshCentral share link",
-    "description": "Asks no permission, only a valid API key or sign-in token; the console calls it for visitors who open a share link.",
-    "tags": [
-     "server meshcentral"
-    ],
-    "parameters": [
-     {
-      "name": "token",
-      "in": "query",
-      "description": "The link's token",
-      "schema": {
-       "type": "string"
-      },
-      "required": true
-     },
-     {
-      "name": "peer_id",
-      "in": "query",
-      "description": "The device the link is for",
-      "schema": {
-       "type": "string"
-      },
-      "required": true
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "The link works",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "valid": {
-           "type": "boolean",
-           "const": true
-          },
-          "peer_id": {
-           "type": "string"
-          },
-          "view_only": {
-           "type": "boolean"
-          },
-          "expires_at": {
-           "type": "string",
-           "format": "date-time"
-          }
-         }
-        }
-       }
-      }
-     },
-     "400": {
-      "description": "token or peer_id is missing",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ServerError"
-        }
-       }
-      }
-     },
-     "403": {
-      "description": "The link is not valid for the device or has expired",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "error": {
-           "type": "string"
-          },
-          "valid": {
-           "type": "boolean",
-           "const": false
-          }
-         },
-         "required": [
-          "error"
-         ]
-        }
-       }
-      }
-     },
-     "404": {
-      "description": "MeshCentral support is off",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ServerError"
-        }
-       }
-      }
-     }
-    },
     "security": [
      {
       "serverApiKey": []
@@ -122448,9 +122313,6 @@
       "type": "integer"
      },
      "pairing_codes": {
-      "type": "integer"
-     },
-     "share_links": {
       "type": "integer"
      },
      "organization_invitations": {

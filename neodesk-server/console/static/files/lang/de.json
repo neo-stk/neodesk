@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "{count} Einladung in eine Organisation",
     "made_pairing_codes_many": "{count} Kopplungscodes",
     "made_pairing_codes_one": "{count} Kopplungscode",
-    "made_share_links_many": "{count} Gast-Desktop-Links",
-    "made_share_links_one": "{count} Gast-Desktop-Link",
     "made_support_sessions_many": "{count} Support-Sitzungen",
     "made_support_sessions_one": "{count} Support-Sitzung",
     "made_title": "Token erstellt",

@@ -7,7 +7,7 @@ vector goes into `fixedVectors` in `routes_test.go` with the row id.
 
 | File | What it holds | Replayed by |
 |---|---|---|
-| `vectors.json` | requests to the guest link routes of `routes/guest.routes.js` | `TestVectors` (`routes_test.go`) |
+| `vectors.json` | 2,016 requests (those with a share link are gone with it) to the guest link routes of `routes/guest.routes.js` | `TestVectors` (`routes_test.go`) |
 
 ## What is recorded
 

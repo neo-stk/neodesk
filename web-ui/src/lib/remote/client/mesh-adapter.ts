@@ -114,16 +114,12 @@ export class MeshSession {
 		const relayBase = window.location.origin + '/';
 		const tunnelQs = new URLSearchParams({ relay_base: relayBase });
 		const pageQs = new URLSearchParams(window.location.search);
-		const meshShare = pageQs.get('mesh_share');
-		if (meshShare) {
-			tunnelQs.set('mesh_share', meshShare);
-		}
 		const guest = pageQs.get('guest') || pageQs.get('t');
 		if (guest) {
 			tunnelQs.set('guest', guest);
 		}
 		const capsEarly: Partial<ViewerCapabilities> = page().__capabilities || {};
-		if (capsEarly.guest_view_only || capsEarly.mesh_view_only) {
+		if (capsEarly.guest_view_only) {
 			tunnelQs.set('view_only', '1');
 		}
 		if (pageQs.get('record') === '1' || this.opts.serverRecord) {
@@ -165,7 +161,7 @@ export class MeshSession {
 		desktop.attachWebSocket(ws);
 
 		const caps: Partial<ViewerCapabilities> = page().__capabilities || {};
-		if ((caps.mesh_view_only || caps.guest_view_only) && typeof desktop.setViewOnly === 'function') {
+		if (caps.guest_view_only && typeof desktop.setViewOnly === 'function') {
 			desktop.setViewOnly(true);
 		}
 

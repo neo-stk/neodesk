@@ -94,7 +94,6 @@ const MADE_KINDS: readonly (keyof Made)[] = [
 	'support_sessions',
 	'invites',
 	'pairing_codes',
-	'share_links',
 	'organization_invitations'
 ];
 

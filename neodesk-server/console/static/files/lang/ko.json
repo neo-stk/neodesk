@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "조직 초대 {count}개",
     "made_pairing_codes_many": "페어링 코드 {count}개",
     "made_pairing_codes_one": "페어링 코드 {count}개",
-    "made_share_links_many": "게스트 데스크톱 링크 {count}개",
-    "made_share_links_one": "게스트 데스크톱 링크 {count}개",
     "made_support_sessions_many": "지원 세션 {count}개",
     "made_support_sessions_one": "지원 세션 {count}개",
     "made_title": "토큰을 만들었습니다",

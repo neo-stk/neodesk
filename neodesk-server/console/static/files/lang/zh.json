@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "{count} 个组织邀请",
     "made_pairing_codes_many": "{count} 个配对码",
     "made_pairing_codes_one": "{count} 个配对码",
-    "made_share_links_many": "{count} 个访客桌面链接",
-    "made_share_links_one": "{count} 个访客桌面链接",
     "made_support_sessions_many": "{count} 个支持会话",
     "made_support_sessions_one": "{count} 个支持会话",
     "made_title": "令牌已创建",

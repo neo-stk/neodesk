@@ -95,8 +95,6 @@ func init() {
 		contract.Case{Name: "viewer-short-id", Path: viewer + "ab"},
 		contract.Case{Name: "viewer-login", Path: viewer + "login"},
 		contract.Case{Name: "viewer-remote-target-unknown", Path: viewer + "rt_contract-none"},
-		contract.Case{Name: "viewer-mesh-share", Path: viewer + "900100001", Query: url.Values{"mesh_share": {"contract-no-such-share"}}},
-		contract.Case{Name: "viewer-mesh-share-signed-out", Path: viewer + "900100001", Query: url.Values{"mesh_share": {"contract-no-such-share"}}, NoCookies: true, Roles: ends},
 
 		// The native remote sessions, before and while an agent is there
 		contract.Case{Name: "sessions-before", Path: "/api/remote/sessions"},

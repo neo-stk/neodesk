@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "{count} invito a un'organizzazione",
     "made_pairing_codes_many": "{count} codici di abbinamento",
     "made_pairing_codes_one": "{count} codice di abbinamento",
-    "made_share_links_many": "{count} link desktop ospite",
-    "made_share_links_one": "{count} link desktop ospite",
     "made_support_sessions_many": "{count} sessioni di assistenza",
     "made_support_sessions_one": "{count} sessione di assistenza",
     "made_title": "Token creato",

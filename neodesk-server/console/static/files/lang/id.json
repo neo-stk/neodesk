@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} undangan organisasi",
     "made_pairing_codes_many": "{count} kode pemasangan",
     "made_pairing_codes_one": "{count} kode pemasangan",
-    "made_share_links_many": "{count} tautan desktop tamu",
-    "made_share_links_one": "{count} tautan desktop tamu",
     "made_support_sessions_many": "{count} sesi dukungan",
     "made_support_sessions_one": "{count} sesi dukungan",
     "made_title": "Token dibuat",

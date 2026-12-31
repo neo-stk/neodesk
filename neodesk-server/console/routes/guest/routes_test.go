@@ -172,8 +172,8 @@ func TestVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &vectors); err != nil {
 		t.Fatal(err)
 	}
-	if len(vectors) < 2300 {
-		t.Fatalf("%d vectors, the file should hold more than 2300", len(vectors))
+	if len(vectors) < 2000 {
+		t.Fatalf("%d vectors, the file should hold more than 2000", len(vectors))
 	}
 	w := newWorld(t)
 	failures, spelledDifferently := 0, 0
@@ -267,13 +267,13 @@ func TestVectors(t *testing.T) {
 }
 
 // TestTokensWithoutATextAreRefused covers the requests the old console
-// stopped at (BUGS.md MC1, GA1), which no vector can hold: a guest token,
-// share token or guest cookie that is no text is refused with 400 before
+// stopped at (BUGS.md MC1, GA1), which no vector can hold: a guest
+// token or guest cookie that is no text is refused with 400 before
 // the API server is asked, as the mesh desktop route refuses it.
 func TestTokensWithoutATextAreRefused(t *testing.T) {
 	w := newWorld(t)
 	grant := &proxytest.Answer{Status: 200, Type: "application/json", Body: `{"valid":true,"peer_ids":["dev-1"]}`}
-	const badGuest, badShare = `{"error":"Invalid guest token"}`, `{"error":"Invalid share token"}`
+	const badGuest = `{"error":"Invalid guest token"}`
 	body := "{}"
 	refused := func(what string, req proxytest.Request, want string) {
 		t.Helper()
@@ -289,13 +289,8 @@ func TestTokensWithoutATextAreRefused(t *testing.T) {
 	} {
 		refused("GET "+target, proxytest.Request{Path: target}, badGuest)
 	}
-	for query, want := range map[string]string{
-		"guest[toString]=x":                badGuest,
-		"t[toString]=x":                    badGuest,
-		"mesh_share[toString]=x":           badShare,
-		"guest=tok&mesh_share[toString]=x": badShare,
-	} {
-		refused("POST ?"+query, proxytest.Request{Method: "POST", Path: "/api/guest/mesh/devices/dev-1/desktop?" + query, Type: "application/json", Body: &body}, want)
+	for _, query := range []string{"guest[toString]=x", "t[toString]=x"} {
+		refused("POST ?"+query, proxytest.Request{Method: "POST", Path: "/api/guest/mesh/devices/dev-1/desktop?" + query, Type: "application/json", Body: &body}, badGuest)
 	}
 	cookie := map[string]string{"Cookie": `nd.guest=j:{"toString":1}`}
 	refused("a cookie without a text", proxytest.Request{Path: "/api/guest/access-links/peers", Headers: cookie}, badGuest)

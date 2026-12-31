@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} kutsu organisaatioon",
     "made_pairing_codes_many": "{count} parituskoodia",
     "made_pairing_codes_one": "{count} parituskoodi",
-    "made_share_links_many": "{count} vieraan työpöytälinkkiä",
-    "made_share_links_one": "{count} vieraan työpöytälinkki",
     "made_support_sessions_many": "{count} tukiistuntoa",
     "made_support_sessions_one": "{count} tukiistunto",
     "made_title": "Tunnus luotu",

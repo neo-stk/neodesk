@@ -26,7 +26,7 @@ type Identity struct {
 	// Token is the public id of the console API token the person's request
 	// came with, "" for a request without one. The API server records it
 	// on the credentials the call makes (guest links, device tokens, join,
-	// support and pairing codes, share links, organization invitations),
+	// support and pairing codes, organization invitations),
 	// so that the end of the token ends them too.
 	Token string
 }

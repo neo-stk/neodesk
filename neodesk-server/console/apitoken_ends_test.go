@@ -205,7 +205,7 @@ func testTheTokenListCountsWhatEndsWithIt(t *testing.T, w *world) {
 	value, id := w.makeToken("super_admin", `{"name":"script","permissions":`+allAdmin+`,"read_only":false,"expires_in_days":1}`)
 	makeEverything(t, w.bearer(value), "by token")
 	makeEverything(t, w.agent().signIn("super_admin"), "by browser")
-	counts := `{"guest_links":1,"device_tokens":1,"support_sessions":1,"invites":1,"pairing_codes":1,"share_links":0,"organization_invitations":1}`
+	counts := `{"guest_links":1,"device_tokens":1,"support_sessions":1,"invites":1,"pairing_codes":1,"organization_invitations":1}`
 	admin := w.agent().signIn("super_admin")
 	if res := admin.get("/api/panel/api-tokens"); !strings.Contains(res.body, `"ends_with_it":`+counts) {
 		t.Errorf("the list does not count what ends with the token, want %s:\n%s", counts, res.body)

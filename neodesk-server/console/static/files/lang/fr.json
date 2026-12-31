@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "{count} invitation à une organisation",
     "made_pairing_codes_many": "{count} codes d'appairage",
     "made_pairing_codes_one": "{count} code d'appairage",
-    "made_share_links_many": "{count} liens bureau invité",
-    "made_share_links_one": "{count} lien bureau invité",
     "made_support_sessions_many": "{count} sessions d'assistance",
     "made_support_sessions_one": "{count} session d'assistance",
     "made_title": "Jeton créé",

@@ -478,7 +478,6 @@ console-http	GET /api/mesh/groups	console/routes/meshcentral/routes.go	device
 console-http	GET /api/mesh/recordings	console/routes/meshcentral/routes.go	history
 console-http	GET /api/mesh/recordings/{id}	console/routes/meshcentral/routes.go	history
 console-http	GET /api/mesh/server-id	console/routes/meshcentral/routes.go	device
-console-http	GET /api/mesh/share/validate	console/routes/meshcentral/routes.go	device
 console-http	GET /api/mesh/status	console/routes/meshcentral/routes.go	device
 console-http	GET /api/nd	console/routes/inventory/routes.go	history
 console-http	GET /api/nd [2]	console/routes/activity/routes.go	history
@@ -1481,7 +1480,6 @@ direct-http	GET /api/mesh/groups	api/mesh_handlers	tenant-resource
 direct-http	GET /api/mesh/recordings	api/mesh_handlers	history
 direct-http	GET /api/mesh/recordings/{id}	api/mesh_handlers	history
 direct-http	GET /api/mesh/server-id	api/mesh_handlers	tenant-resource
-direct-http	GET /api/mesh/share/validate	api/mesh_handlers	tenant-resource
 direct-http	GET /api/mesh/status	api/mesh_handlers	tenant-resource
 direct-http	GET /api/nd/mgmt/connected	api/nd_mgmt_handlers	device
 direct-http	GET /api/nd/mgmt/{device_id}/status	api/nd_mgmt_handlers	device

@@ -120,7 +120,7 @@ func TestPublicPagesOpenWithoutSession(t *testing.T) {
 
 func TestRemoteViewerOpensWithoutSession(t *testing.T) {
 	bases(t, func(t *testing.T, h *Host, base, _ string) {
-		for _, p := range []string{"/remote/900100012", "/remote/900100012?guest=tok", "/remote/rt_abc?mesh_share=x", "/remote/" + strings.Repeat("a", 64)} {
+		for _, p := range []string{"/remote/900100012", "/remote/900100012?guest=tok", "/remote/rt_abc?t=x", "/remote/" + strings.Repeat("a", 64)} {
 			a := serve(h, "GET", base+p, nil)
 			wantPage(t, a, p, 200)
 			if !strings.Contains(a.get("Content-Security-Policy"), "frame-ancestors 'none'") {

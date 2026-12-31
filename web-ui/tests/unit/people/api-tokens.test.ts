@@ -27,7 +27,6 @@ const none = {
 	support_sessions: 0,
 	invites: 0,
 	pairing_codes: 0,
-	share_links: 0,
 	organization_invitations: 0
 };
 
@@ -62,8 +61,8 @@ describe('what ends with a token', () => {
 		expect(madeList({ ...none, guest_links: 2, device_tokens: 1, organization_invitations: 1 }, t)).toBe(
 			'2 guest links, 1 device token, 1 organization invitation'
 		);
-		expect(madeList({ ...none, support_sessions: 1, invites: 3, pairing_codes: 1, share_links: 2 }, t)).toBe(
-			'1 support session, 3 invites, 1 pairing code, 2 guest desktop links'
+		expect(madeList({ ...none, support_sessions: 1, invites: 3, pairing_codes: 1 }, t)).toBe(
+			'1 support session, 3 invites, 1 pairing code'
 		);
 		expect(madeList(none, t)).toBe('');
 	});

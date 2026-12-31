@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} invitasjon til en organisasjon",
     "made_pairing_codes_many": "{count} paringskoder",
     "made_pairing_codes_one": "{count} paringskode",
-    "made_share_links_many": "{count} gjest-skrivebordslenker",
-    "made_share_links_one": "{count} gjest-skrivebordslenke",
     "made_support_sessions_many": "{count} støtteøkter",
     "made_support_sessions_one": "{count} støtteøkt",
     "made_title": "Token opprettet",

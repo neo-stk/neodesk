@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} szervezeti meghívó",
     "made_pairing_codes_many": "{count} párosítási kód",
     "made_pairing_codes_one": "{count} párosítási kód",
-    "made_share_links_many": "{count} vendég asztali link",
-    "made_share_links_one": "{count} vendég asztali link",
     "made_support_sessions_many": "{count} támogatási munkamenet",
     "made_support_sessions_one": "{count} támogatási munkamenet",
     "made_title": "Token létrehozva",

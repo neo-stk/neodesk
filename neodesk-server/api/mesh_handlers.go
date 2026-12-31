@@ -138,18 +138,6 @@ func (s *Server) handleMeshDesktopTunnel(w http.ResponseWriter, r *http.Request)
 	peerID := r.PathValue("id")
 	username := usernameFromRequest(r)
 	viewOnly := false
-	shareToken := strings.TrimSpace(r.URL.Query().Get("mesh_share"))
-	if shareToken != "" {
-		grant, err := s.meshGw.ValidateShareGrant(shareToken, peerID)
-		if err != nil {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
-			return
-		}
-		viewOnly = grant.ViewOnly
-		if grant.CreatedBy != "" {
-			username = grant.CreatedBy
-		}
-	}
 	guestToken := strings.TrimSpace(r.URL.Query().Get("guest"))
 	var holds func() bool
 	if guestToken != "" {
@@ -165,7 +153,7 @@ func (s *Server) handleMeshDesktopTunnel(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		holds = func() bool { return links.StillHolds(guestToken, peerID) }
-		viewOnly = viewOnly || grant.ViewOnly
+		viewOnly = grant.ViewOnly
 		if grant.CreatedBy != "" {
 			username = grant.CreatedBy
 		}
@@ -224,30 +212,6 @@ func (s *Server) handleMeshShareCreate(w http.ResponseWriter, r *http.Request) {
 		"path":        path,
 		"view_only":   body.ViewOnly,
 		"ttl_minutes": body.TTLMinutes,
-	})
-}
-
-func (s *Server) handleMeshShareValidate(w http.ResponseWriter, r *http.Request) {
-	if s.meshGw == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
-		return
-	}
-	token := strings.TrimSpace(r.URL.Query().Get("token"))
-	peerID := strings.TrimSpace(r.URL.Query().Get("peer_id"))
-	if token == "" || peerID == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "token and peer_id required"})
-		return
-	}
-	grant, err := s.meshGw.ValidateShareGrant(token, peerID)
-	if err != nil {
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error(), "valid": false})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"valid":      true,
-		"peer_id":    grant.PeerID,
-		"view_only":  grant.ViewOnly,
-		"expires_at": grant.ExpiresAt,
 	})
 }
 

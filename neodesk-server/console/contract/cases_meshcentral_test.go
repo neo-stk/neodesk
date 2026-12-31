@@ -68,29 +68,7 @@ func init() {
 			Query: url.Values{"name[toString]": {"x"}}, Roles: few,
 		},
 
-		contract.Case{Name: "share-validate-nothing", Path: "/api/mesh/share/validate"},
-		contract.Case{
-			Name: "share-validate-unknown", Path: "/api/mesh/share/validate",
-			Query: url.Values{"token": {"abc"}, "peer_id": {"900100001"}},
-		},
-		contract.Case{
-			Name: "share-validate-lists", Path: "/api/mesh/share/validate",
-			Query: url.Values{"token[]": {"abc"}, "peer_id[x]": {"1"}}, Roles: ends,
-		},
-		contract.Case{
-			Name: "share-validate-token-only", Path: "/api/mesh/share/validate",
-			Query: url.Values{"token": {"abc"}}, Roles: ends,
-		},
-		contract.Case{
-			Name: "share-validate-query-that-cannot-be-text", Path: "/api/mesh/share/validate",
-			Query: url.Values{"token[toString]": {"x"}}, Roles: ends,
-		},
-
 		contract.Case{Name: "desktop", Method: "POST", Path: device + "/desktop", Body: empty},
-		contract.Case{
-			Name: "desktop-unknown-share", Method: "POST", Path: device + "/desktop",
-			Query: url.Values{"mesh_share": {"abc"}}, Body: empty,
-		},
 		contract.Case{
 			Name: "desktop-unknown-guest", Method: "POST", Path: device + "/desktop",
 			Query: url.Values{"guest": {"abc"}}, Body: empty,
@@ -98,18 +76,6 @@ func init() {
 		contract.Case{
 			Name: "desktop-unknown-t", Method: "POST", Path: device + "/desktop",
 			Query: url.Values{"t": {"abc"}}, Body: empty, Roles: ends,
-		},
-		contract.Case{
-			Name: "desktop-share-before-guest", Method: "POST", Path: device + "/desktop",
-			Query: url.Values{"mesh_share": {"abc"}, "guest": {"abc"}}, Body: empty, Roles: ends,
-		},
-		contract.Case{
-			Name: "desktop-blank-tokens", Method: "POST", Path: device + "/desktop",
-			Query: url.Values{"mesh_share": {" "}, "guest": {" "}}, Body: empty, Roles: few,
-		},
-		contract.Case{
-			Name: "desktop-share-as-list", Method: "POST", Path: device + "/desktop",
-			Query: url.Values{"mesh_share[]": {"abc"}}, Body: empty, Roles: ends,
 		},
 		contract.Case{
 			Name: "desktop-guest-as-object", Method: "POST", Path: device + "/desktop",

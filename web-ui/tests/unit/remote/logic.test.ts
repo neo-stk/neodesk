@@ -47,18 +47,15 @@ describe('who may open which session', () => {
 		expect(transportOf(null)).toBe('rd');
 	});
 
-	test('a guest opens only the devices of the link; a mesh share only its device', () => {
+	test('a guest opens only the devices of the link', () => {
 		const guest = { transport: 'rd', guest_access: true, guest_peer_ids: ['A01', 'B02'] };
 		expect(isGuestMode(guest)).toBe(true);
-		expect(peerAllowed(guest, 'A01', 'B02')).toBe(true);
-		expect(peerAllowed(guest, 'A01', 'C03')).toBe(false);
-		const share = { transport: 'mesh', mesh_share: true };
-		expect(peerAllowed(share, 'M01', 'M01')).toBe(true);
-		expect(peerAllowed(share, 'M01', 'M02')).toBe(false);
+		expect(peerAllowed(guest, 'B02')).toBe(true);
+		expect(peerAllowed(guest, 'C03')).toBe(false);
 		// A guest grant without devices allows nothing
-		expect(peerAllowed({ transport: 'rd', guest_access: true }, 'A01', 'A01')).toBe(false);
+		expect(peerAllowed({ transport: 'rd', guest_access: true }, 'A01')).toBe(false);
 		// Console sessions: the server decides
-		expect(peerAllowed({ transport: 'rd' }, 'A01', 'Z99')).toBe(true);
+		expect(peerAllowed({ transport: 'rd' }, 'Z99')).toBe(true);
 	});
 
 	test('#add=<id> and the guest token in the address', () => {

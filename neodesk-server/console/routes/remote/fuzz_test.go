@@ -18,8 +18,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 )
 
-// fuzzAPI answers a guest link as good for dev-1 only and a share link
-// as good for no device; everything else is not found.
+// fuzzAPI answers a guest link as good for dev-1 only; everything else is
+// not found.
 func fuzzAPI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch {
@@ -40,7 +40,7 @@ func fuzzAPI(w http.ResponseWriter, r *http.Request) {
 // reaches.
 func FuzzRequests(f *testing.F) {
 	for _, seed := range [][3]string{
-		{"dev-1", "guest=tok", ""}, {"rt_abcdefgh", "transport=mesh", ""}, {"dev-1", "mesh_share=s&t=x", "nd.guest=tok"},
+		{"dev-1", "guest=tok", ""}, {"rt_abcdefgh", "transport=mesh", ""}, {"dev-1", "t=x", "nd.guest=tok"},
 		{"900100001", "mock=1&scenario=SLOW", ""}, {"a%20b", "guest[toString]=1", ""}, {"dev-2", "return=/remote", "nd.guest=j:5"},
 		{"dev-1", "t[a][b]=1&t=2", "nd.guest=%zz"}, {"login", "return=%2F%2Fevil", ""},
 	} {

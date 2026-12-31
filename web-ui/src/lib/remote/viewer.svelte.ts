@@ -598,7 +598,7 @@ export class Viewer {
 		platform = '',
 		opts: { filesOnConnect?: boolean; kind?: 'screen' | 'terminal' } = {}
 	): void {
-		if (!peerAllowed(this.data.capabilities, this.data.device_id, deviceId)) {
+		if (!peerAllowed(this.data.capabilities, deviceId)) {
 			console.warn('Guest access: refused session outside allowlist', deviceId);
 			return;
 		}

@@ -396,7 +396,6 @@ func (h *handlers) validate(w http.ResponseWriter, r *http.Request) {
 // the mesh desktop route gives.
 var (
 	badGuestToken = failure{Error: "Invalid guest token"}
-	badShareToken = failure{Error: "Invalid share token"}
 )
 
 // token is the request's guest token. A token that cannot be turned into
@@ -438,11 +437,9 @@ func (h *handlers) peers(w http.ResponseWriter, r *http.Request) {
 }
 
 // desktop answers POST /api/guest/mesh/devices/{id}/desktop, which opens
-// a desktop tunnel to a mesh agent for someone with a link: a guest link
-// (?guest=, ?t= or the guest cookie) or a share link (?mesh_share=). The
-// API server says whether the link is good for this device, and the
-// request goes on with its query. With a guest link the query goes on
-// without "t", with the checked token as "guest", so the API server
+// a desktop tunnel to a mesh agent for someone with a guest link (?guest=,
+// ?t= or the guest cookie). The API server says whether the link is good
+// for this device, and the request goes on with its query, without "t", with the checked token as "guest", so the API server
 // checks the link again and writes the tunnel to its creator, and with
 // view_only=1 when the link only allows watching.
 func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
@@ -451,52 +448,29 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := reqquery.Of(r)
-	share := ""
-	if value := query.Get("mesh_share"); value.Truthy() {
-		text, ok := value.Text()
-		if !ok {
-			kit.JSON(w, r, http.StatusBadRequest, badShareToken)
-			return
-		}
-		share = trim(text)
+	if guest == "" {
+		kit.JSON(w, r, http.StatusUnauthorized, failure{Error: "guest token required"})
+		return
 	}
+	query := reqquery.Of(r)
 	path := "/mesh/devices/" + goapi.EncodeURIComponent(peerID) + "/desktop"
 
-	if guest != "" {
-		grant, err := h.guests.AttachGrant(r.Context(), r, peerID)
-		if err != nil {
-			kit.JSON(w, r, http.StatusBadRequest, badGuestToken)
-			return
-		}
-		if grant == nil || !guestaccess.PeerAllowed(grant.Data, peerID) {
-			kit.JSON(w, r, http.StatusForbidden, failure{Error: "Invalid or expired guest link"})
-			return
-		}
-		goapipath.ProxyToGo(h.api, w, r, http.MethodPost, func() (string, error) {
-			query.Delete("t")
-			query.Set("guest", guest)
-			if grant.ViewOnly() {
-				query.Set("view_only", "1")
-			}
-			text, err := search(query)
-			return path + text, err
-		})
+	grant, err := h.guests.AttachGrant(r.Context(), r, peerID)
+	if err != nil {
+		kit.JSON(w, r, http.StatusBadRequest, badGuestToken)
 		return
 	}
-
-	if share != "" {
-		resp, err := h.api.Get(r.Context(), "/mesh/share/validate", goapi.Query("token", share), goapi.Query("peer_id", peerID))
-		if err != nil || !goapi.Truthy(goapi.Dig(resp.Data(), "valid")) {
-			kit.JSON(w, r, http.StatusForbidden, failure{Error: "Invalid or expired share link"})
-			return
-		}
-		goapipath.ProxyToGo(h.api, w, r, http.MethodPost, func() (string, error) {
-			text, err := search(query)
-			return path + text, err
-		})
+	if grant == nil || !guestaccess.PeerAllowed(grant.Data, peerID) {
+		kit.JSON(w, r, http.StatusForbidden, failure{Error: "Invalid or expired guest link"})
 		return
 	}
-
-	kit.JSON(w, r, http.StatusUnauthorized, failure{Error: "guest token or mesh_share required"})
+	goapipath.ProxyToGo(h.api, w, r, http.MethodPost, func() (string, error) {
+		query.Delete("t")
+		query.Set("guest", guest)
+		if grant.ViewOnly() {
+			query.Set("view_only", "1")
+		}
+		text, err := search(query)
+		return path + text, err
+	})
 }

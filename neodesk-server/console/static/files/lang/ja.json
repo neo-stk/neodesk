@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "組織への招待 {count} 件",
     "made_pairing_codes_many": "ペアリングコード {count} 件",
     "made_pairing_codes_one": "ペアリングコード {count} 件",
-    "made_share_links_many": "ゲストデスクトップリンク {count} 件",
-    "made_share_links_one": "ゲストデスクトップリンク {count} 件",
     "made_support_sessions_many": "サポートセッション {count} 件",
     "made_support_sessions_one": "サポートセッション {count} 件",
     "made_title": "トークンを作成しました",

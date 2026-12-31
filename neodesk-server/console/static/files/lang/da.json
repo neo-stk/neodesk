@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} invitation til en organisation",
     "made_pairing_codes_many": "{count} parringskoder",
     "made_pairing_codes_one": "{count} parringskode",
-    "made_share_links_many": "{count} gæst-desktoplinks",
-    "made_share_links_one": "{count} gæst-desktoplink",
     "made_support_sessions_many": "{count} supportsessioner",
     "made_support_sessions_one": "{count} supportsession",
     "made_title": "Token oprettet",

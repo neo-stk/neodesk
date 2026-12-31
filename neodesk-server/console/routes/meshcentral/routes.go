@@ -42,7 +42,6 @@ func Register(d *kit.Deps) {
 	r.Post("/api/mesh/devices/{id}/terminal", h.device("terminal", false), d.RequireAuth, d.RequirePermission("mesh.terminal"), scope, h.needsFeature("terminal"))
 	r.Post("/api/mesh/devices/{id}/files", h.device("files", false), d.RequireAuth, d.RequirePermission("mesh.files"), scope, h.needsFeature("file_transfer"))
 	r.Post("/api/mesh/devices/{id}/share", h.share, d.RequireAuth, connect, d.RequirePermission("guest.create"), scope)
-	r.Get("/api/mesh/share/validate", h.validateShare, page)
 	r.Post("/api/mesh/devices/{id}/tcp", h.device("tcp", true), d.RequireAuth, connect, scope, h.needsFeature("tunnel"))
 	r.Post("/api/mesh/devices/{id}/udp", h.device("udp", true), d.RequireAuth, connect, scope, h.needsFeature("tunnel"))
 	r.Post("/api/mesh/devices/{id}/power", h.device("power", true), d.RequireAuth, d.RequirePermission("mesh.power"), scope, h.powerNeedsReboot)

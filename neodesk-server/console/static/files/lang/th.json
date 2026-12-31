@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "คำเชิญเข้าองค์กร {count} รายการ",
     "made_pairing_codes_many": "รหัสจับคู่ {count} รายการ",
     "made_pairing_codes_one": "รหัสจับคู่ {count} รายการ",
-    "made_share_links_many": "ลิงก์เดสก์ท็อปสำหรับผู้เยี่ยมชม {count} รายการ",
-    "made_share_links_one": "ลิงก์เดสก์ท็อปสำหรับผู้เยี่ยมชม {count} รายการ",
     "made_support_sessions_many": "เซสชันความช่วยเหลือ {count} รายการ",
     "made_support_sessions_one": "เซสชันความช่วยเหลือ {count} รายการ",
     "made_title": "สร้างโทเค็นแล้ว",

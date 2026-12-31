@@ -202,18 +202,6 @@ func (h *handlers) agentServer(r *http.Request) string {
 	return "wss://" + host + "/agent.ashx"
 }
 
-// validateShare answers GET /api/mesh/share/validate, which needs no
-// session: the link's token is the credential. token and peer_id go on,
-// each one text.
-func (h *handlers) validateShare(w http.ResponseWriter, r *http.Request) {
-	search, bad := requestQuery(r).only("token", "peer_id")
-	if bad != "" {
-		badParameter(w, r, bad)
-		return
-	}
-	h.pass(w, r, http.MethodGet, withSearch("/mesh/share/validate", search))
-}
-
 // recordings answers a recording list of the API server with the
 // recordings the account may see.
 func (h *handlers) recordings(path string) http.HandlerFunc {

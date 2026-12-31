@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} संगठन आमंत्रण",
     "made_pairing_codes_many": "{count} पेयरिंग कोड",
     "made_pairing_codes_one": "{count} पेयरिंग कोड",
-    "made_share_links_many": "{count} अतिथि डेस्कटॉप लिंक",
-    "made_share_links_one": "{count} अतिथि डेस्कटॉप लिंक",
     "made_support_sessions_many": "{count} सहायता सत्र",
     "made_support_sessions_one": "{count} सहायता सत्र",
     "made_title": "टोकन बन गया",
