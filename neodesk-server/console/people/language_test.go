@@ -50,7 +50,7 @@ func TestBrowserLanguageIsTheMailLanguageUntilOneIsPicked(t *testing.T) {
 		if got := MailLanguage(ctx, db, 7, " it "); got != "it" {
 			t.Errorf("a picked language: %q", got)
 		}
-		if got := TimeZone(ctx, db, 7); got != "Europe/Berlin" {
+		if got := PrefsOf(ctx, db, 7).TimeZone; got != "Europe/Berlin" {
 			t.Errorf("time zone after the browser language: %q", got)
 		}
 		if got := MailLanguage(ctx, db, 9, ""); got != "" {

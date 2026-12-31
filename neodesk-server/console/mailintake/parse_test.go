@@ -2,6 +2,7 @@ package mailintake
 
 import (
 	"encoding/base64"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -101,7 +102,7 @@ func TestParseDropsWhatIsTooMuch(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("From: anna@example.org\nSubject: Many\nContent-Type: multipart/mixed; boundary=\"b\"\n\n--b\nContent-Type: text/plain\n\nText\x00 here\n")
 	for i := 0; i < MaxFiles+2; i++ {
-		b.WriteString("--b\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename=\"f" + itoa(int64(i)) + ".bin\"\n\ndata\n")
+		b.WriteString("--b\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename=\"f" + strconv.Itoa(i) + ".bin\"\n\ndata\n")
 	}
 	b.WriteString("--b--\n")
 	p, err := Parse(crlf(b.String()))

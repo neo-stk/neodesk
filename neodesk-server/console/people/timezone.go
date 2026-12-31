@@ -91,47 +91,10 @@ func CheckTimeZone(name string) (string, error) {
 	return name, nil
 }
 
-// TimeZone returns the account's time zone, "" for none. A database
-// without the table has none.
-func TimeZone(ctx context.Context, q store.Querier, userID int64) string {
-	if q == nil {
-		return ""
-	}
-	var zone string
-	if err := q.QueryRow(ctx, `SELECT time_zone FROM account_profile WHERE user_id = ?`, userID).Scan(&zone); err != nil {
-		return ""
-	}
-	return zone
-}
-
-// TimeZones returns the time zone of every account that has one.
-func TimeZones(ctx context.Context, q store.Querier) (map[int64]string, error) {
-	rows, err := q.Query(ctx, `SELECT user_id, time_zone FROM account_profile WHERE time_zone <> ''`)
-	if err != nil {
-		return nil, fmt.Errorf("account profile: list: %w", err)
-	}
-	defer rows.Close()
-	out := map[int64]string{}
-	for rows.Next() {
-		var id int64
-		var zone string
-		if err := rows.Scan(&id, &zone); err != nil {
-			return nil, err
-		}
-		out[id] = zone
-	}
-	return out, rows.Err()
-}
-
 // SetTimeZone gives the account the time zone, "" for none. The name must
 // have passed CheckTimeZone.
 func SetTimeZone(ctx context.Context, q store.Querier, userID int64, zone string) error {
-	_, err := q.Exec(ctx, `INSERT INTO account_profile (user_id, time_zone) VALUES (?, ?)
-		ON CONFLICT (user_id) DO UPDATE SET time_zone = excluded.time_zone`, userID, zone)
-	if err != nil {
-		return fmt.Errorf("account profile: write %d: %w", userID, err)
-	}
-	return nil
+	return setProfile(ctx, q, userID, "time_zone", zone)
 }
 
 // Forget deletes the row of an account that is deleted.

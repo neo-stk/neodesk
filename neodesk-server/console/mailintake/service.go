@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/mail"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -320,15 +321,6 @@ var (
 	categories = []string{"general", "hardware", "software", "network", "access", "other"}
 )
 
-func oneOf(v string, all []string) bool {
-	for _, a := range all {
-		if a == v {
-			return true
-		}
-	}
-	return false
-}
-
 // plainAddress reads one mail address without a name.
 func plainAddress(v string) (string, bool) {
 	v = strings.TrimSpace(v)
@@ -420,14 +412,14 @@ func (s *Service) apply(m *Mailbox, in Input) ([]string, error) {
 	flag("enabled", &m.Enabled, in.Enabled)
 	flag("confirm", &m.Confirm, in.Confirm)
 	if in.Priority != nil && *in.Priority != m.Priority {
-		if !oneOf(*in.Priority, priorities) {
+		if !slices.Contains(priorities, *in.Priority) {
 			return nil, invalid("priority", "Invalid priority. Valid: "+strings.Join(priorities, ", "))
 		}
 		m.Priority = *in.Priority
 		changed = append(changed, "priority")
 	}
 	if in.Category != nil && *in.Category != m.Category {
-		if !oneOf(*in.Category, categories) {
+		if !slices.Contains(categories, *in.Category) {
 			return nil, invalid("category", "Invalid category. Valid: "+strings.Join(categories, ", "))
 		}
 		m.Category = *in.Category
@@ -733,7 +725,7 @@ func (s *Service) poll(ctx context.Context, m *Mailbox) (Result, error) {
 		}
 		if l.Size > MaxMailSize {
 			row := &Message{ID: "msg_" + uuid.NewString(), MailboxID: m.ID, Direction: In, UID: int64(l.UID),
-				MessageID: "<" + itoa(int64(m.UIDValidity)) + "." + itoa(int64(l.UID)) + "@too-large>",
+				MessageID: "<" + strconv.FormatInt(int64(m.UIDValidity), 10) + "." + strconv.FormatInt(int64(l.UID), 10) + "@too-large>",
 				Outcome:   OutcomeIgnored, Reason: ReasonTooLarge}
 			_ = record(ctx, s.o.DB, row, s.tick())
 			res.Ignored++
@@ -784,7 +776,7 @@ func (s *Service) take(ctx context.Context, m *Mailbox, uid uint32, raw []byte, 
 	row := &Message{ID: "msg_" + uuid.NewString(), MailboxID: m.ID, Direction: In, UID: int64(uid)}
 	p, err := Parse(raw)
 	if err != nil {
-		row.MessageID = "<" + itoa(int64(m.UIDValidity)) + "." + itoa(int64(uid)) + "@unreadable>"
+		row.MessageID = "<" + strconv.FormatInt(int64(m.UIDValidity), 10) + "." + strconv.FormatInt(int64(uid), 10) + "@unreadable>"
 		row.Outcome, row.Reason = OutcomeFailed, ReasonUnreadable
 		res.Failed++
 		return record(ctx, s.o.DB, row, now)
@@ -953,7 +945,7 @@ func (s *Service) withDropped(text string, p *Parsed) string {
 func (s *Service) attach(ctx context.Context, ticket, comment int64, by string, p *Parsed) {
 	for _, f := range p.Files {
 		if err := s.o.Tickets.Attach(ctx, ticket, comment, by, f); err != nil {
-			s.logError("A file of a mail for ticket #"+itoa(ticket)+" was not kept:", err)
+			s.logError("A file of a mail for ticket #"+strconv.FormatInt(ticket, 10)+" was not kept:", err)
 		}
 	}
 }
@@ -975,8 +967,8 @@ func (s *Service) PollAll(ctx context.Context) {
 		case err != nil:
 			s.logError("Mailbox "+m.Name+":", failure(err))
 		case res.Tickets+res.Comments+res.Ignored+res.Failed > 0:
-			s.logInfo("Mailbox " + m.Name + ": " + itoa(int64(res.Tickets)) + " new tickets, " + itoa(int64(res.Comments)) +
-				" replies, " + itoa(int64(res.Ignored)) + " left alone, " + itoa(int64(res.Failed)) + " unreadable")
+			s.logInfo("Mailbox " + m.Name + ": " + strconv.Itoa(res.Tickets) + " new tickets, " + strconv.Itoa(res.Comments) +
+				" replies, " + strconv.Itoa(res.Ignored) + " left alone, " + strconv.Itoa(res.Failed) + " unreadable")
 		}
 	}
 }

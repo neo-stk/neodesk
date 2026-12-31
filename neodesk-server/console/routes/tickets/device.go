@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"net/http"
 	"strings"
@@ -452,21 +453,9 @@ func (h *handlers) deviceCommentOf(ctx context.Context, t *ticket, c comment) de
 	case sourceSync:
 		out.AuthorName = c.Author
 	default:
-		out.AuthorName = h.staffName(ctx, c.Author)
+		out.AuthorName = people.NameOfUsername(ctx, h.db, c.Author)
 	}
 	return out
-}
-
-// staffName is a staff member's first and last name, else the user name.
-func (h *handlers) staffName(ctx context.Context, username string) string {
-	var first, last store.NullString
-	if err := h.db.QueryRow(ctx, `SELECT first_name, last_name FROM users WHERE username = ?`, username).Scan(&first, &last); err != nil {
-		return username
-	}
-	if name := jsbind.Trim(jsbind.Trim(first.String) + " " + jsbind.Trim(last.String)); name != "" {
-		return name
-	}
-	return username
 }
 
 // commentFromAgent answers POST /api/tickets/nd/{id}/comments with the

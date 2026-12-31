@@ -14,6 +14,7 @@ import (
 	"net/mail"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"golang.org/x/text/encoding/htmlindex"
@@ -289,10 +290,7 @@ func (w *walker) file(name, mediatype string, body io.Reader) {
 			name = "message.eml"
 		}
 	}
-	data, err := io.ReadAll(io.LimitReader(body, MaxFileSize+1))
-	if err != nil && len(data) == 0 {
-		return
-	}
+	data, _ := io.ReadAll(io.LimitReader(body, MaxFileSize+1))
 	if len(data) == 0 {
 		return
 	}
@@ -464,7 +462,7 @@ func SubjectTicket(subject string) int64 {
 }
 
 // SubjectTag is how a ticket's number stands in the subject of its mails.
-func SubjectTag(id int64) string { return "[#" + itoa(id) + "]" }
+func SubjectTag(id int64) string { return "[#" + strconv.FormatInt(id, 10) + "]" }
 
 var replyPrefix = regexp.MustCompile(`(?i)^((re|aw|fwd?|wg|tr|sv|vs|antw)\s*:\s*)+`)
 
@@ -486,26 +484,4 @@ func Title(subject, text string) string {
 		t = strings.TrimSpace(string(r[:MaxTitle-1])) + "…"
 	}
 	return t
-}
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [20]byte
-	i := len(b)
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
 }

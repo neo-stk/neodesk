@@ -60,8 +60,7 @@ type Options struct {
 	// to fill it. When it is smaller than the number of modules, margin
 	// included, every module is 4 pixels wide instead.
 	Width int
-	// Margin is the white border in modules. Zero means no border; a
-	// negative value means the 4 modules the standard asks for.
+	// Margin is the white border in modules. Zero means no border.
 	Margin int
 }
 

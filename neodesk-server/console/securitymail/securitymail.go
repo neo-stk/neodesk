@@ -122,7 +122,7 @@ func languageOr(d *kit.Deps, preferred string) string {
 }
 
 // Translator gives the texts of a language with their placeholders
-// filled, for the mail builders (passwordlinks.Translate has its form).
+// filled, for the mail builders (brandmail.Translate has its form).
 func Translator(d *kit.Deps, language string) func(key string, vars map[string]any) string {
 	return func(key string, vars map[string]any) string {
 		if d.I18n == nil || d.I18n.Bundle == nil {
