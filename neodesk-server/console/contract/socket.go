@@ -308,13 +308,6 @@ func (sc *socketConn) take() ([]socketMessage, bool, int, string) {
 	return messages, sc.closed, sc.closeCode, sc.closeReason
 }
 
-// state reports how many messages wait and whether the socket ended.
-func (sc *socketConn) state() (int, bool) {
-	sc.mu.Lock()
-	defer sc.mu.Unlock()
-	return len(sc.messages), sc.closed
-}
-
 // close sends a close frame with code 1000 and waits a moment for the
 // console's answer, then drops the connection.
 func (sc *socketConn) close() {

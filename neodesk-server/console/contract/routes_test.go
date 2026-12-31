@@ -116,11 +116,11 @@ func TestRouteSlug(t *testing.T) {
 	}
 }
 
-// withTables runs f with the matrix tables replaced, and puts them back.
-func withTables(skips []Skip, routeParams map[string]map[string]string, f func()) {
-	oldSkips, oldParams := matrixSkips, matrixRouteParams
-	matrixSkips, matrixRouteParams = skips, routeParams
-	defer func() { matrixSkips, matrixRouteParams = oldSkips, oldParams }()
+// withSkips runs f with the matrix's skip list replaced, and puts it back.
+func withSkips(skips []Skip, f func()) {
+	old := matrixSkips
+	matrixSkips = skips
+	defer func() { matrixSkips = old }()
 	f()
 }
 
@@ -151,9 +151,8 @@ func TestPlanMatrix(t *testing.T) {
 		{ID: "ALL /api/any", Method: "ALL", Path: "/api/any", App: ConsoleApp, Group: "c"},
 	}
 	skips := []Skip{{ID: "POST /api/restart", Reason: SkipServer, Why: "test"}}
-	params := map[string]map[string]string{"GET /api/a/:id": {"id": "900100001"}}
 	withHeads(t, "GET /api/a/:id")
-	withTables(skips, params, func() {
+	withSkips(skips, func() {
 		plan := PlanMatrix(routes)
 		var reads, writes []string
 		for _, e := range plan.Reads {
@@ -163,8 +162,8 @@ func TestPlanMatrix(t *testing.T) {
 			writes = append(writes, e.ID+" -> "+e.Method+" "+e.Path+" "+string(e.Body))
 		}
 		wantReads := []string{
-			"GET /api/a/:id -> GET /api/a/900100001",
-			"HEAD /api/a/:id -> HEAD /api/a/900100001",
+			"GET /api/a/:id -> GET /api/a/999999999",
+			"HEAD /api/a/:id -> HEAD /api/a/999999999",
 			"GET /api/b/:id -> GET /api/b/999999999",
 			"GET /api/a (2) -> GET /api/a",
 			"ALL /api/any as GET -> GET /api/any",
@@ -211,7 +210,7 @@ func TestMatrixQuery(t *testing.T) {
 		{ID: "GET /api/list/:kind", Method: "GET", Path: "/api/list/:kind", App: ConsoleApp, Group: "g"},
 		{ID: "GET /api/plain", Method: "GET", Path: "/api/plain", App: ConsoleApp, Group: "g"},
 	}
-	withTables(nil, nil, func() {
+	withSkips(nil, func() {
 		reads := PlanMatrix(routes).Reads
 		if len(reads) != 3 || reads[0].Path != "/api/list/999999999?sortBy=id" || reads[1].Path != reads[0].Path || reads[2].Path != "/api/plain" {
 			t.Errorf("reads = %+v, want the query on the GET and on its HEAD sample only", reads)
@@ -225,16 +224,11 @@ func TestPlanProblems(t *testing.T) {
 		{ID: "GET /api/t/:name", Method: "GET", Path: "/api/t/:name", App: ConsoleApp, Group: "t"},
 		{ID: "GET /api/t__name", Method: "GET", Path: "/api/t__name", App: ConsoleApp, Group: "t"},
 	}
-	withTables(nil, nil, func() {
+	withSkips(nil, func() {
 		problems := planProblems(PlanMatrix(routes))
 		all := strings.Join(problems, "\n")
 		if len(problems) != 2 || !strings.Contains(all, "would share the golden") || !strings.Contains(all, "parameter id must match [a-f]+") {
 			t.Errorf("problems = %q, want a shared golden and a placeholder that does not fit", problems)
-		}
-	})
-	withTables(nil, map[string]map[string]string{`GET /api/t/:id([a-f]+)`: {"id": "abc"}}, func() {
-		if problems := planProblems(PlanMatrix(routes[:2])); len(problems) != 0 {
-			t.Errorf("with a fitting placeholder: problems %q", problems)
 		}
 	})
 }
@@ -248,8 +242,8 @@ func TestLoadRoutes(t *testing.T) {
 		}
 		return file
 	}
-	list, err := LoadRoutes(write(`{"source":"x","routes":[{"id":"GET /a","method":"GET","path":"/a","app":"console","group":"g","csrf":"gate"}]}`))
-	if err != nil || len(list.Routes) != 1 || list.Routes[0].Group != "g" || list.Routes[0].CSRF != "gate" {
+	list, err := LoadRoutes(write(`{"source":"x","routes":[{"id":"GET /a","method":"GET","path":"/a","app":"console","group":"g"}]}`))
+	if err != nil || len(list.Routes) != 1 || list.Routes[0].Group != "g" {
 		t.Errorf("LoadRoutes = %+v, %v", list, err)
 	}
 	for _, bad := range []string{
@@ -269,8 +263,7 @@ func TestLoadRoutes(t *testing.T) {
 
 // TestRouteListAndTablesFit checks the route list in the repository against
 // the matrix tables: every placeholder fits, no two routes share a golden,
-// the skip list and the per-route tables name routes that exist, and only
-// reads use placeholders of things that exist.
+// and the skip list and the per-route tables name routes that exist.
 func TestRouteListAndTablesFit(t *testing.T) {
 	list, err := LoadRoutes("testdata/routes.json")
 	if err != nil {
@@ -286,14 +279,6 @@ func TestRouteListAndTablesFit(t *testing.T) {
 	byID := map[string]Route{}
 	for _, route := range list.Routes {
 		byID[route.ID] = route
-	}
-	for id := range matrixRouteParams {
-		route, ok := byID[id]
-		if !ok {
-			t.Errorf("matrixRouteParams names %q, which is not in the route list", id)
-		} else if route.Method != "GET" {
-			t.Errorf("matrixRouteParams has %q: only GET routes may be sent with things that exist", id)
-		}
 	}
 	sent := map[string]bool{}
 	for _, entry := range plan.Entries() {
@@ -314,11 +299,6 @@ func TestRouteListAndTablesFit(t *testing.T) {
 	for id := range matrixHeads {
 		if route, ok := byID[id]; !ok || route.Method != "GET" || !sent[id] {
 			t.Errorf("matrixHeads names %q, which is not a GET request of the matrix", id)
-		}
-	}
-	for id := range matrixPaths {
-		if _, ok := byID[id]; !ok {
-			t.Errorf("matrixPaths names %q, which is not in the route list", id)
 		}
 	}
 	for id := range matrixQueries {

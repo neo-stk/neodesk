@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
 	"net/url"
-	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -55,10 +56,6 @@ type Case struct {
 	// without any cookie.
 	NoSession bool
 	NoCookies bool
-	// FollowRedirects follows redirects and records the last answer, with
-	// the list of redirects on the way. Without it the redirect itself is
-	// the answer.
-	FollowRedirects bool
 
 	// Roles are the roles the case runs for, AllRoles when empty.
 	Roles []Role
@@ -210,7 +207,7 @@ func (c *Case) check() error {
 		return fmt.Errorf("give one of Body, RawBody and Multipart")
 	}
 	for _, role := range append(append([]Role{}, c.Roles...), c.As) {
-		if role != "" && roleIndex(role) < 0 {
+		if role != "" && !slices.Contains(AllRoles, role) {
 			return fmt.Errorf("unknown role %q", role)
 		}
 	}
@@ -233,7 +230,7 @@ func (c *Case) check() error {
 	if _, err := parseCompute(c.Compute); err != nil {
 		return err
 	}
-	byHand, _ := handMarks(c.Volatile)
+	byHand, _, _ := handMarks(c.Volatile)
 	if _, err := newVolatileSet(byHand); err != nil {
 		return fmt.Errorf("volatile: %w", err)
 	}
@@ -243,8 +240,8 @@ func (c *Case) check() error {
 		}
 	}
 	if c.Socket != nil {
-		if c.Method != http.MethodGet || bodies > 0 || c.FollowRedirects || c.NoCSRF {
-			return fmt.Errorf("a socket case is a GET without body, redirects or CSRF settings")
+		if c.Method != http.MethodGet || bodies > 0 || c.NoCSRF {
+			return fmt.Errorf("a socket case is a GET without body or CSRF settings")
 		}
 		if err := c.Socket.check(); err != nil {
 			return err
@@ -262,12 +259,7 @@ func (c *Case) roles() []Role {
 }
 
 func (c *Case) runsFor(role Role) bool {
-	for _, r := range c.roles() {
-		if r == role {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.roles(), role)
 }
 
 // variables are the values captured so far in one role's turn.
@@ -414,7 +406,7 @@ func (c *Case) request(tn *turn) (Request, error) {
 	}
 	r := Request{
 		Method: c.Method, Path: target,
-		NoCSRF: c.NoCSRF, NoSession: c.NoSession, NoCookies: c.NoCookies, FollowRedirects: c.FollowRedirects,
+		NoCSRF: c.NoCSRF, NoSession: c.NoSession, NoCookies: c.NoCookies,
 	}
 	if len(c.Headers) > 0 {
 		r.Header = http.Header{}
@@ -521,9 +513,6 @@ func (c *Case) info() RequestInfo {
 	}
 	if c.NoCookies {
 		info.Notes = append(info.Notes, "no cookies")
-	}
-	if c.FollowRedirects {
-		info.Notes = append(info.Notes, "redirects followed")
 	}
 	if c.As != "" {
 		info.Notes = append(info.Notes, fmt.Sprintf("sent as %s in every role's turn", c.As))
@@ -686,14 +675,9 @@ func RunCases(t *testing.T) {
 	if len(groups) == 0 {
 		t.Fatal("no case groups are registered")
 	}
-	keep := map[string]bool{}
 	for _, group := range groups {
 		t.Run(group.Name, func(t *testing.T) { s.runGroup(t, group) })
-		for _, c := range group.Cases {
-			keep[filepath.Clean(goldenFile(s.Settings.GoldenDir, "cases", group.Name, c.Name))] = true
-		}
 	}
-	s.prune(t, filepath.Join(s.Settings.GoldenDir, "cases"), keep)
 }
 
 func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
@@ -718,7 +702,7 @@ func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
 		}
 		return browsers[role]
 	}
-	for _, role := range sortRoles(roleKeys(turns)) {
+	for _, role := range sortRoles(slices.Collect(maps.Keys(turns))) {
 		t.Run(string(role), func(t *testing.T) {
 			tn := newTurn(s.Client.secrets)
 			tn.vars[ConsoleHost] = s.Client.base.Hostname()

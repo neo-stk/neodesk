@@ -15,5 +15,3 @@
 // builds without the tag. README.md says how to run, record and read the
 // suite.
 package contract
-
-//go:generate go run ./gen -inventory /notes/inventory.json -out testdata/routes.json

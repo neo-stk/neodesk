@@ -13,6 +13,7 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,8 +90,6 @@ type Request struct {
 	// cookie. The cookies of the answer are then not kept.
 	NoSession bool
 	NoCookies bool
-	// FollowRedirects follows up to ten redirects on this console.
-	FollowRedirects bool
 }
 
 // Session is one browser: a cookie jar, a CSRF token and, after SignIn, a
@@ -218,54 +217,32 @@ func (s *Session) Do(r Request) Answer {
 		// The console replaced the CSRF cookie; the token must match it.
 		_ = s.fetchToken()
 	}
-	target := r.Path
-	var redirects []string
-	method, body := r.Method, r.Body
-	for hop := 0; ; hop++ {
-		ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
-		req, err := http.NewRequestWithContext(ctx, method, c.base.String()+target, bytes.NewReader(body))
-		if err != nil {
-			cancel()
-			return Answer{Failed: "connection", Body: Body{Kind: BodyEmpty}}
-		}
-		s.setHeaders(req, r, body)
-		res, raw, undecoded, err := c.send(req)
-		cancel()
-		if err != nil {
-			failed := "connection"
-			var netErr net.Error
-			if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()) {
-				failed = "timeout"
-			}
-			return Answer{Failed: failed, Redirects: redirects, Body: Body{Kind: BodyEmpty}}
-		}
-		if !r.NoSession && !r.NoCookies {
-			s.keep(res.Cookies())
-		}
-		location := res.Header.Get("Location")
-		if r.FollowRedirects && hop < 10 && res.StatusCode >= 300 && res.StatusCode < 400 && location != "" {
-			next, err := c.base.Parse(target)
-			if err == nil {
-				next, err = next.Parse(location)
-			}
-			if err == nil && next.Host == c.base.Host {
-				redirects = append(redirects, c.norm().Text(location))
-				target = next.RequestURI()
-				if res.StatusCode != http.StatusTemporaryRedirect && res.StatusCode != http.StatusPermanentRedirect {
-					method, body = http.MethodGet, nil
-				}
-				continue
-			}
-		}
-		page := raw
-		if method == http.MethodHead && !undecoded && mediaTypeOf(res.Header.Get("Content-Type")) == "text/html" {
-			page = s.headPage(r, target)
-		}
-		answer := newAnswer(res.StatusCode, res.Header, raw, undecoded, c.norm(), page)
-		answer.Redirects = redirects
-		answer.raw = &rawAnswer{status: res.StatusCode, header: res.Header.Clone(), body: raw, undecoded: undecoded, page: page}
-		return answer
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, r.Method, c.base.String()+r.Path, bytes.NewReader(r.Body))
+	if err != nil {
+		return Answer{Failed: "connection", Body: Body{Kind: BodyEmpty}}
 	}
+	s.setHeaders(req, r, r.Body)
+	res, raw, undecoded, err := c.send(req)
+	if err != nil {
+		failed := "connection"
+		var netErr net.Error
+		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()) {
+			failed = "timeout"
+		}
+		return Answer{Failed: failed, Body: Body{Kind: BodyEmpty}}
+	}
+	if !r.NoSession && !r.NoCookies {
+		s.keep(res.Cookies())
+	}
+	page := raw
+	if r.Method == http.MethodHead && !undecoded && mediaTypeOf(res.Header.Get("Content-Type")) == "text/html" {
+		page = s.headPage(r, r.Path)
+	}
+	answer := newAnswer(res.StatusCode, res.Header, raw, undecoded, c.norm(), page)
+	answer.raw = &rawAnswer{status: res.StatusCode, header: res.Header.Clone(), body: raw, undecoded: undecoded, page: page}
+	return answer
 }
 
 // headPage is the page a GET of target sends, for a HEAD answer: a HEAD
@@ -295,9 +272,6 @@ func (c *Client) remask(a Answer) Answer {
 		return a
 	}
 	again := newAnswer(a.raw.status, a.raw.header, a.raw.body, a.raw.undecoded, c.norm(), a.raw.page)
-	for _, location := range a.Redirects {
-		again.Redirects = append(again.Redirects, c.secrets.mask(location))
-	}
 	again.raw = a.raw
 	return again
 }
@@ -324,7 +298,7 @@ func (s *Session) setHeaders(req *http.Request, r Request, body []byte) {
 	if !r.NoCookies {
 		var pairs []string
 		for _, c := range s.jar {
-			if r.NoSession && contains(sessionCookies, c.Name) {
+			if r.NoSession && slices.Contains(sessionCookies, c.Name) {
 				continue
 			}
 			pairs = append(pairs, c.Name+"="+c.Value)
@@ -339,15 +313,6 @@ func (s *Session) setHeaders(req *http.Request, r Request, body []byte) {
 			req.Header.Add(name, value)
 		}
 	}
-}
-
-func contains(list []string, s string) bool {
-	for _, item := range list {
-		if item == s {
-			return true
-		}
-	}
-	return false
 }
 
 // send does one round trip and reads the body. undecoded says the body is

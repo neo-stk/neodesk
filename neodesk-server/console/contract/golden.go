@@ -6,9 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 )
@@ -42,11 +43,10 @@ type RequestInfo struct {
 
 // GoldenAnswer is an answer and the roles that got it.
 type GoldenAnswer struct {
-	Roles     []Role              `json:"roles"`
-	Status    int                 `json:"status"`
-	Failed    string              `json:"failed,omitempty"`
-	Redirects []string            `json:"redirects,omitempty"`
-	Headers   map[string][]string `json:"headers,omitempty"`
+	Roles   []Role              `json:"roles"`
+	Status  int                 `json:"status"`
+	Failed  string              `json:"failed,omitempty"`
+	Headers map[string][]string `json:"headers,omitempty"`
 	// VolatileHeaders are headers that only have to be present.
 	VolatileHeaders []string `json:"volatileHeaders,omitempty"`
 	// Volatile are the paths of the body whose values change from run to
@@ -57,12 +57,12 @@ type GoldenAnswer struct {
 
 // Answer is the answer part of a golden entry.
 func (g GoldenAnswer) Answer() Answer {
-	return Answer{Status: g.Status, Failed: g.Failed, Redirects: g.Redirects, Headers: g.Headers, Body: g.Body}
+	return Answer{Status: g.Status, Failed: g.Failed, Headers: g.Headers, Body: g.Body}
 }
 
 func newGoldenAnswer(a Answer, volatile []VolatileMark, volatileHeaders []string) GoldenAnswer {
 	return GoldenAnswer{
-		Status: a.Status, Failed: a.Failed, Redirects: a.Redirects, Headers: a.Headers, Body: a.Body,
+		Status: a.Status, Failed: a.Failed, Headers: a.Headers, Body: a.Body,
 		Volatile: volatile, VolatileHeaders: volatileHeaders,
 	}
 }
@@ -171,15 +171,9 @@ func asInstant(mark VolatileMark) VolatileMark {
 // apiTimeClass is the class of an API time, 2026-12-02T14:03:05.123Z.
 const apiTimeClass = "9999-99-99A99:99:99.999A"
 
-// handMarks splits the marks set by hand into their paths and the set of
-// those that are free in format or API times.
-func handMarks(marks []string) (paths []string, free map[string]bool) {
-	paths, free, _ = handMarkKinds(marks)
-	return paths, free
-}
-
-// handMarkKinds is handMarks with the set of the paths of API times too.
-func handMarkKinds(marks []string) (paths []string, free, instant map[string]bool) {
+// handMarks splits the marks set by hand into their paths, the set of
+// those that are free in format and the set of those of API times.
+func handMarks(marks []string) (paths []string, free, instant map[string]bool) {
 	free, instant = map[string]bool{}, map[string]bool{}
 	for _, mark := range marks {
 		text := strings.TrimPrefix(mark, FreeForm)
@@ -201,7 +195,7 @@ func handMarkKinds(marks []string) (paths []string, free, instant map[string]boo
 // formats; those come with the second recording.
 func (rec *recording) build() *Golden {
 	perRole := map[Role]GoldenAnswer{}
-	byHand, _ := handMarks(rec.Volatile)
+	byHand, _, _ := handMarks(rec.Volatile)
 	for role, answer := range rec.Answers {
 		perRole[role] = newGoldenAnswer(answer, plainMarks(byHand), sortedCopy(rec.VolatileHeaders))
 	}
@@ -225,7 +219,7 @@ func (rec *recording) merge(first *Golden, now time.Time) (golden *Golden, probl
 			perRole[role] = answer
 		}
 	}
-	for _, role := range sortRoles(roleKeys(perRole)) {
+	for _, role := range sortRoles(slices.Collect(maps.Keys(perRole))) {
 		if _, again := rec.Answers[role]; !again {
 			problems = append(problems, fmt.Sprintf("[%s] the second recording has no answer for this role", role))
 		}
@@ -240,8 +234,8 @@ func (rec *recording) merge(first *Golden, now time.Time) (golden *Golden, probl
 	}
 	pairs := map[Role]pair{}
 	samples := map[int][]any{}
-	byHand, free, instant := handMarkKinds(rec.Volatile)
-	roles := sortRoles(roleKeys(rec.Answers))
+	byHand, free, instant := handMarks(rec.Volatile)
+	roles := sortRoles(slices.Collect(maps.Keys(rec.Answers)))
 	for _, role := range roles {
 		second := rec.Answers[role]
 		before, ok := perRole[role]
@@ -326,7 +320,7 @@ func (rec *recording) merge(first *Golden, now time.Time) (golden *Golden, probl
 func groupByAnswer(perRole map[Role]GoldenAnswer) []GoldenAnswer {
 	var groups []GoldenAnswer
 	index := map[string]int{}
-	for _, role := range sortRoles(roleKeys(perRole)) {
+	for _, role := range sortRoles(slices.Collect(maps.Keys(perRole))) {
 		answer := perRole[role]
 		answer.Roles = nil
 		key, err := json.Marshal(answer)
@@ -344,27 +338,10 @@ func groupByAnswer(perRole map[Role]GoldenAnswer) []GoldenAnswer {
 	return groups
 }
 
-func roleKeys[V any](m map[Role]V) []Role {
-	roles := make([]Role, 0, len(m))
-	for role := range m {
-		roles = append(roles, role)
-	}
-	return roles
-}
-
 func union(a, b []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, list := range [][]string{a, b} {
-		for _, s := range list {
-			if !seen[s] {
-				seen[s] = true
-				out = append(out, s)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
+	out := slices.Concat(a, b)
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func sortedCopy(list []string) []string {
@@ -407,7 +384,6 @@ type goldenAnswerFile struct {
 	Roles           []Role                  `json:"roles"`
 	Status          int                     `json:"status"`
 	Failed          string                  `json:"failed,omitempty"`
-	Redirects       []string                `json:"redirects,omitempty"`
 	Headers         map[string]headerValues `json:"headers,omitempty"`
 	VolatileHeaders []string                `json:"volatileHeaders,omitempty"`
 	Volatile        []VolatileMark          `json:"volatile,omitempty"`
@@ -443,7 +419,7 @@ func (h *headerValues) UnmarshalJSON(data []byte) error {
 // MarshalJSON writes the answer as a golden file holds it.
 func (g GoldenAnswer) MarshalJSON() ([]byte, error) {
 	file := goldenAnswerFile{
-		Roles: g.Roles, Status: g.Status, Failed: g.Failed, Redirects: g.Redirects,
+		Roles: g.Roles, Status: g.Status, Failed: g.Failed,
 		VolatileHeaders: g.VolatileHeaders, Volatile: g.Volatile, Body: g.Body,
 	}
 	if len(g.Headers) > 0 {
@@ -465,7 +441,7 @@ func (g *GoldenAnswer) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*g = GoldenAnswer{
-		Roles: file.Roles, Status: file.Status, Failed: file.Failed, Redirects: file.Redirects,
+		Roles: file.Roles, Status: file.Status, Failed: file.Failed,
 		VolatileHeaders: file.VolatileHeaders, Volatile: file.Volatile, Body: file.Body,
 	}
 	if len(file.Headers) > 0 {
@@ -494,7 +470,7 @@ func marshalPlain(value any) ([]byte, error) {
 // recording again. A mark that is free in format takes the format off a
 // recorded mark for the same path.
 func withHandMarks(want GoldenAnswer, volatile, volatileHeaders []string) GoldenAnswer {
-	paths, free, instant := handMarkKinds(volatile)
+	paths, free, instant := handMarks(volatile)
 	if len(paths) > 0 {
 		marks := append([]VolatileMark(nil), want.Volatile...)
 		known := map[string]int{}
@@ -519,20 +495,11 @@ func withHandMarks(want GoldenAnswer, volatile, volatileHeaders []string) Golden
 	if len(volatileHeaders) > 0 {
 		headers := append([]string(nil), want.VolatileHeaders...)
 		for _, name := range volatileHeaders {
-			if !containsFold(headers, name) {
+			if !slices.ContainsFunc(headers, func(h string) bool { return strings.EqualFold(h, name) }) {
 				headers = append(headers, name)
 			}
 		}
 		want.VolatileHeaders = headers
 	}
 	return want
-}
-
-func containsFold(list []string, s string) bool {
-	for _, item := range list {
-		if strings.EqualFold(item, s) {
-			return true
-		}
-	}
-	return false
 }

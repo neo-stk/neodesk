@@ -3,8 +3,10 @@ package contract
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/big"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -51,9 +53,6 @@ func CompareAnswers(want GoldenAnswer, got Answer) []Diff {
 	if want.Status != got.Status {
 		diffs = append(diffs, Diff{Where: "status", Want: fmt.Sprint(want.Status), Got: fmt.Sprint(got.Status)})
 	}
-	if !equalStrings(want.Redirects, got.Redirects) {
-		diffs = append(diffs, Diff{Where: "redirects", Want: quoteList(want.Redirects), Got: quoteList(got.Redirects)})
-	}
 	diffs = append(diffs, compareHeaders(want.Headers, got.Headers, want.VolatileHeaders)...)
 
 	volatile, err := newVolatileSetOf(want.Volatile)
@@ -99,7 +98,7 @@ func compareHeaders(want, got map[string][]string, volatile []string) []Diff {
 		case !hasWant:
 			diffs = append(diffs, Diff{Where: where, What: "unexpected", Want: "no header", Got: quoteList(g)})
 		case skipValue[name]:
-		case !equalStrings(w, g) && !equalStrings(maskGoldenVersions(w), g):
+		case !slices.Equal(w, g) && !slices.Equal(maskGoldenVersions(w), g):
 			diffs = append(diffs, Diff{Where: where, Want: quoteList(w), Got: quoteList(g)})
 		}
 	}
@@ -207,7 +206,7 @@ func compareJSON(p path, want, got any, at volatileAt, diffs *[]Diff) {
 	switch w := want.(type) {
 	case map[string]any:
 		g := got.(map[string]any)
-		for _, key := range sortedKeys(w) {
+		for _, key := range slices.Sorted(maps.Keys(w)) {
 			gotValue, ok := g[key]
 			if !ok {
 				if !at.key(key).isOptional() {
@@ -217,7 +216,7 @@ func compareJSON(p path, want, got any, at volatileAt, diffs *[]Diff) {
 			}
 			compareJSON(p.with(step{kind: stepKey, key: key}), w[key], gotValue, at.key(key), diffs)
 		}
-		for _, key := range sortedKeys(g) {
+		for _, key := range slices.Sorted(maps.Keys(g)) {
 			if _, ok := w[key]; !ok && !at.key(key).isOptional() {
 				*diffs = append(*diffs, Diff{Where: where, What: "unexpected key " + quote(key) + " with value " + show(g[key])})
 			}
@@ -311,27 +310,6 @@ func equalScalar(a, b any) bool {
 		return okA && okB && ar.Cmp(br) == 0
 	}
 	return a == b
-}
-
-func sortedKeys(object map[string]any) []string {
-	keys := make([]string, 0, len(object))
-	for key := range object {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // clipAt is how much of a value a diff shows.

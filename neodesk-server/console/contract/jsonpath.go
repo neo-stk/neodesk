@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -217,7 +218,7 @@ func newVolatileSetOf(marks []VolatileMark) (*volatileSet, error) {
 			if len(p) > 0 && p[len(p)-1].kind == stepLength {
 				return nil, fmt.Errorf("path %q: an array in any order has no length mark", marks[i].Path)
 			}
-			set.addAnyOrder(p)
+			set.reach(p).anyOrder = true
 			continue
 		}
 		if node := set.add(p); node != nil {
@@ -240,12 +241,6 @@ func (set *volatileSet) add(p path) *volatileNode {
 	node := set.reach(p)
 	node.value = true
 	return node
-}
-
-// addAnyOrder marks the array at a path as one whose elements come in
-// any order.
-func (set *volatileSet) addAnyOrder(p path) {
-	set.reach(p).anyOrder = true
 }
 
 // reach returns the node of a path without [#], making the nodes on the
@@ -293,25 +288,15 @@ func (set *volatileSet) at() volatileAt {
 
 // isValue reports whether the value here is volatile.
 func (at volatileAt) isValue() bool {
-	for _, node := range at {
-		if node.value {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(at, func(n *volatileNode) bool { return n.value })
+}
+
+// nullable reports whether a mark here takes null besides its format.
+func (at volatileAt) nullable() bool {
+	return slices.ContainsFunc(at.marks(), func(m *VolatileMark) bool { return m.Nullable })
 }
 
 // marks lists what stays checked of the volatile value here.
-// nullable reports whether a mark here takes null besides its format.
-func (at volatileAt) nullable() bool {
-	for _, mark := range at.marks() {
-		if mark.Nullable {
-			return true
-		}
-	}
-	return false
-}
-
 func (at volatileAt) marks() []*VolatileMark {
 	var marks []*VolatileMark
 	for _, node := range at {
@@ -324,12 +309,7 @@ func (at volatileAt) marks() []*VolatileMark {
 
 // isOptional reports whether the key here may be missing.
 func (at volatileAt) isOptional() bool {
-	for _, node := range at {
-		if node.optional {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(at, func(n *volatileNode) bool { return n.optional })
 }
 
 // isAnyOrder reports whether the array here is compared after sorting.
@@ -355,12 +335,7 @@ func (at volatileAt) checksElements() bool {
 
 // isLength reports whether the array here has a volatile length.
 func (at volatileAt) isLength() bool {
-	for _, node := range at {
-		if node.length {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(at, func(n *volatileNode) bool { return n.length })
 }
 
 func (at volatileAt) key(key string) volatileAt {

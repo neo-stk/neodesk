@@ -12,16 +12,6 @@ var matrixParams = map[string]string{
 	"*": "contract-missing",
 }
 
-// matrixRouteParams holds placeholders for single routes, by route ID and
-// parameter name. Only GET routes are listed with things that exist (the
-// seeded devices are 900100001 to 900100020): a write with a real ID would
-// change or delete what later requests read.
-var matrixRouteParams = map[string]map[string]string{}
-
-// matrixPaths holds the whole path to send for routes whose path is not one
-// FillPath can fill (a regular expression), by route ID.
-var matrixPaths = map[string]string{}
-
 // matrixQueries holds a query string for GET routes that answer in an order
 // that changes from minute to minute without one, by route ID.
 var matrixQueries = map[string]string{

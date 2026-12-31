@@ -162,12 +162,11 @@ func TestCompareBodiesThatAreNotJSON(t *testing.T) {
 	}
 }
 
-func TestCompareFailedAndRedirects(t *testing.T) {
+func TestCompareFailed(t *testing.T) {
 	ok := jsonAnswer(200, `{}`)
-	ok.Redirects = []string{"/login"}
 	timeout := Answer{Failed: "timeout", Body: Body{Kind: BodyEmpty}}
 	diffs := diffStrings(CompareAnswers(golden(ok), timeout))
-	if len(diffs) < 3 || diffs[0] != "answer: expected an answer, got no answer (timeout)" || diffs[2] != `redirects: expected "/login", got none` {
+	if len(diffs) < 2 || diffs[0] != "answer: expected an answer, got no answer (timeout)" {
 		t.Errorf("diffs %q", diffs)
 	}
 	if diffs := CompareAnswers(golden(timeout), timeout); len(diffs) > 0 {

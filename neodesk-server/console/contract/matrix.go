@@ -3,7 +3,6 @@ package contract
 import (
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -123,23 +122,16 @@ func (p MatrixPlan) Entries() []MatrixEntry {
 // with a placeholder for each parameter, and the route's query when
 // matrixQueries has one.
 func matrixPath(route Route) string {
-	target, ok := matrixPaths[route.ID]
-	if !ok {
-		target = FillPath(route.Path, func(name string) string { return matrixParam(route, name) })
-	}
+	target := FillPath(route.Path, matrixParam)
 	if query := matrixQueries[route.ID]; query != "" {
 		target += "?" + query
 	}
 	return target
 }
 
-// matrixParam is the placeholder for one parameter of a route: the route's
-// own value when it has one, else the value for the parameter's name, else
-// an ID that does not exist.
-func matrixParam(route Route, name string) string {
-	if value, ok := matrixRouteParams[route.ID][name]; ok {
-		return value
-	}
+// matrixParam is the placeholder for a parameter: the value for its name
+// when it has one, else an ID that does not exist.
+func matrixParam(name string) string {
 	if value, ok := matrixParams[name]; ok {
 		return value
 	}
@@ -243,11 +235,6 @@ func RunMatrix(t *testing.T) {
 		})
 	}
 	s.flush(t, ordered)
-	keep := map[string]bool{}
-	for _, sl := range ordered {
-		keep[filepath.Clean(sl.file(s.Settings.GoldenDir))] = true
-	}
-	s.prune(t, filepath.Join(s.Settings.GoldenDir, "matrix"), keep)
 }
 
 // planProblems checks a plan before anything is sent: two entries must not
@@ -261,15 +248,15 @@ func planProblems(plan MatrixPlan) []string {
 			problems = append(problems, fmt.Sprintf("%s and %s would share the golden %s", other, entry.ID, name))
 		}
 		files[name] = entry.ID
-		if _, whole := matrixPaths[entry.Route.ID]; whole || entry.ID != entry.Route.ID {
+		if entry.ID != entry.Route.ID {
 			continue
 		}
 		for _, part := range parsePattern(entry.Route.Path) {
 			if part.param == "" {
 				continue
 			}
-			if problem := constraintProblem(part, matrixParam(entry.Route, part.param)); problem != "" {
-				problems = append(problems, fmt.Sprintf("%s: %s (add it to matrixRouteParams)", entry.ID, problem))
+			if problem := constraintProblem(part, matrixParam(part.param)); problem != "" {
+				problems = append(problems, fmt.Sprintf("%s: %s (add it to matrixParams)", entry.ID, problem))
 			}
 		}
 	}

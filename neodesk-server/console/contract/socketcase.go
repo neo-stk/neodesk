@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -260,7 +261,7 @@ func (sess *Session) socketHeaders(r Request, sk *Socket, c *Client) http.Header
 	if !r.NoCookies {
 		var pairs []string
 		for _, ck := range sess.jar {
-			if r.NoSession && contains(sessionCookies, ck.Name) {
+			if r.NoSession && slices.Contains(sessionCookies, ck.Name) {
 				continue
 			}
 			pairs = append(pairs, ck.Name+"="+ck.Value)
