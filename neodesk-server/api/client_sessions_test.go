@@ -202,6 +202,17 @@ func TestIsMissingClientSessionsTable(t *testing.T) {
 	}
 }
 
+// Nobody signs in as user 0: the check refuses it, and so does the database.
+func TestIssueClientSessionRejectsZeroUserID(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	srv := newClientLoginTestServer(database)
+	_, err := srv.issueClientSession(&db.User{ID: 0, Username: "nobody"}, "dev", "uuid", "127.0.0.1")
+	if err == nil {
+		t.Fatal("expected error for user id 0")
+	}
+}
+
 func TestManagedLoginQueuesViewerEnrollment(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()
