@@ -10,8 +10,7 @@ import { FakeClient } from './fake-client.ts';
 
 class ViewerClient extends FakeClient {
 	disconnected = false;
-	viewOnly = false;
-	renderer = { resize: vi.fn(), canvasToRemote: vi.fn(() => ({ x: 0, y: 0 })) };
+	override renderer = { resize: vi.fn(), canvasToRemote: vi.fn(() => ({ x: 0, y: 0 })) };
 	input = { sendMessage: vi.fn() };
 	sent: string[] = [];
 	override disconnect = vi.fn(() => {
@@ -580,7 +579,7 @@ describe('the clipboard of the active session', () => {
 		v.attach(other, document.createElement('canvas'));
 		for (const reconnect of [false, true]) {
 			if (reconnect) v.reconnect(other);
-			const client = FakeClient.made.at(-1)!;
+			const client = FakeClient.made.at(-1) as ViewerClient;
 			client.emit('state', 'streaming');
 			await v.clipboard.fromPaste(paste('hello'));
 			expect(client.sendClipboard).toHaveBeenCalledWith({ text: 'hello' });
@@ -589,7 +588,7 @@ describe('the clipboard of the active session', () => {
 		v.open('900100088');
 		const reopened = v.active!;
 		v.attach(reopened, document.createElement('canvas'));
-		const freshClient = FakeClient.made.at(-1)!;
+		const freshClient = FakeClient.made.at(-1) as ViewerClient;
 		freshClient.emit('state', 'streaming');
 		await v.clipboard.fromPaste(paste('hello'));
 		expect(freshClient.sendClipboard).toHaveBeenCalledWith({ text: 'hello' });
@@ -679,7 +678,7 @@ describe('touch input across reconnects', () => {
 			expect(instances[0]!.renderer).toBe(c.renderer);
 
 			v.reconnect(s);
-			const nextClient = FakeClient.made.at(-1)!;
+			const nextClient = FakeClient.made.at(-1) as ViewerClient;
 			nextClient.emit('state', 'streaming');
 
 			expect(instances[0]!.stop).toHaveBeenCalled();
@@ -709,7 +708,7 @@ describe('opening files on connect', () => {
 			v.open('900100099', 'second', 'Ubuntu 24.04');
 			const second = v.sessions[0]!;
 			v.attach(second, document.createElement('canvas'));
-			const secondClient = FakeClient.made.at(-1)!;
+			const secondClient = FakeClient.made.at(-1) as ViewerClient;
 			(secondClient as unknown as { fileTransfer: object }).fileTransfer = {};
 			secondClient.emit('session_start');
 			await vi.runAllTimersAsync();
@@ -729,14 +728,14 @@ describe('opening files on connect', () => {
 			v.open('900100012', 'first', 'Ubuntu 24.04', { filesOnConnect: true });
 			const first = v.sessions[0]!;
 			v.attach(first, document.createElement('canvas'));
-			const firstClient = FakeClient.made.at(-1)!;
+			const firstClient = FakeClient.made.at(-1) as ViewerClient;
 			(firstClient as unknown as { fileTransfer: object }).fileTransfer = {};
 
 			// Opening another session without filesOnConnect neither opens files for it nor clears first's flag
 			v.open('900100099', 'second', 'Ubuntu 24.04');
 			const second = v.sessions[1]!;
 			v.attach(second, document.createElement('canvas'));
-			const secondClient = FakeClient.made.at(-1)!;
+			const secondClient = FakeClient.made.at(-1) as ViewerClient;
 			(secondClient as unknown as { fileTransfer: object }).fileTransfer = {};
 
 			secondClient.emit('session_start');

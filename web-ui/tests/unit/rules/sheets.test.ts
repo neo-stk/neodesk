@@ -30,7 +30,15 @@ beforeEach(() => {
 		const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
 		calls.push({ method, path: url.pathname, body });
 		const data = (method === 'GET' && answers[url.pathname]) || { success: true };
-		return Response.json(data);
+		return {
+			ok: true,
+			status: 200,
+			redirected: false,
+			url: url.href,
+			headers: new Headers({ 'content-type': 'application/json' }),
+			json: async () => data,
+			text: async () => JSON.stringify(data)
+		} as unknown as Response;
 	});
 });
 
