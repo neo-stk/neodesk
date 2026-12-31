@@ -38654,7 +38654,11 @@
                },
                "applied": {
                 "type": "integer",
-                "description": "Of those, the devices that applied their current list"
+                "description": "Of those, the devices that applied this resource from their current list"
+               },
+               "unsupported": {
+                "type": "integer",
+                "description": "Of those, the devices that reported this resource as unsupported on their system"
                },
                "can_edit": {
                 "type": "boolean",
@@ -91511,7 +91515,11 @@
                },
                "applied": {
                 "type": "integer",
-                "description": "Of those, the devices that applied their current list"
+                "description": "Of those, the devices that applied this resource from their current list"
+               },
+               "unsupported": {
+                "type": "integer",
+                "description": "Of those, the devices that reported this resource as unsupported on their system"
                },
                "can_edit": {
                 "type": "boolean",

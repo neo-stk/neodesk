@@ -49,7 +49,7 @@ var unitless = map[string]bool{
 	"queued": true, "ready": true, "recording": true, "removed": true, "resolved": true,
 	"restored": true, "sealed": true, "sent": true, "set": true, "signed_out": true,
 	"skipped": true, "stock": true, "stored": true, "unassigned": true, "unchanged": true,
-	"unknown": true, "unread": true, "unreported": true, "up": true, "waiting": true,
+	"unknown": true, "unread": true, "unreported": true, "unsupported": true, "up": true, "waiting": true,
 	"with_policy": true, "acknowledged": true, "backed_up": true, "last_pruned": true,
 	"suppressed": true,
 	"last_sent":  true, "tickets_opened": true, "help_requests_resolved": true,

@@ -509,3 +509,80 @@ func TestDeviceResourceEventsGoToTheActivityLog(t *testing.T) {
 		t.Errorf("an unknown device: %d, want 404", status)
 	}
 }
+
+func TestResourceRemovalFailureStaysVisible(t *testing.T) {
+	srv, _ := fleetServer(t)
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/devices/PEERAAA1/resources/optical", `{"policy":"blocked"}`); status != http.StatusOK {
+		t.Fatalf("save optical: %d %s", status, body)
+	}
+	if status, body := asConsole(t, srv, http.MethodDelete, "/api/devices/PEERAAA1/resources/optical", ""); status != http.StatusOK {
+		t.Fatalf("delete optical: %d %s", status, body)
+	}
+	// Device fails to lift the removed optical rule on empty policy.
+	report := `{"updated_at":"","kinds":{"optical":{"state":"noncompliant","detail":"could not remove udev rule"}}}`
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/devices/PEERAAA1/resources/report", report); status != http.StatusOK {
+		t.Fatalf("report: %d %s", status, body)
+	}
+	_, rulesBody := asConsole(t, srv, http.MethodGet, "/api/devices/PEERAAA1/resources", "")
+	gotReports, _ := json.Marshal(decode(t, rulesBody)["reports"])
+	if want := `{"optical":{"detail":"could not remove udev rule","state":"noncompliant"}}`; string(gotReports) != want {
+		t.Fatalf("device reports = %s, want %s (%s)", gotReports, want, rulesBody)
+	}
+	_, compBody := asConsole(t, srv, http.MethodGet, "/api/org/default/resource-policy/compliance", "")
+	comp := decode(t, compBody)
+	if comp["with_policy"] != float64(1) || comp["non_compliant"] != float64(1) || comp["unreported"] != float64(0) {
+		t.Fatalf("compliance after removal failure = %s", compBody)
+	}
+	devicesJSON, _ := json.Marshal(comp["devices"])
+	if string(devicesJSON) != `{"PEERAAA1":{"optical":"noncompliant"}}` {
+		t.Fatalf("compliance devices = %s", devicesJSON)
+	}
+
+	// Once cleanup succeeds, the absent rule's compliant report disappears again.
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/devices/PEERAAA1/resources/report",
+		`{"updated_at":"","kinds":{"optical":{"state":"compliant"}}}`); status != http.StatusOK {
+		t.Fatalf("compliant report: %d %s", status, body)
+	}
+	_, rulesBody = asConsole(t, srv, http.MethodGet, "/api/devices/PEERAAA1/resources", "")
+	if _, has := decode(t, rulesBody)["reports"]; has {
+		t.Fatalf("compliant report on absent rule should stay hidden: %s", rulesBody)
+	}
+	_, compBody = asConsole(t, srv, http.MethodGet, "/api/org/default/resource-policy/compliance", "")
+	comp = decode(t, compBody)
+	if comp["with_policy"] != float64(0) || comp["non_compliant"] != float64(0) {
+		t.Fatalf("compliance after cleanup = %s", compBody)
+	}
+}
+
+func TestDeletingDeviceOverrideClearsOldComplianceReport(t *testing.T) {
+	srv, database := fleetServer(t)
+	if err := database.SaveResourcePolicy(&db.ResourcePolicy{
+		Scope: db.ResourceScopeDevice, ScopeID: "PEERAAA1", Kind: "monitors",
+		Settings: `{"max_count":0,"resolution":"any","brightness_percent":70,"power_schedule":""}`, UpdatedAt: "2026-12-01T10:00:00Z",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.SaveResourcePolicy(&db.ResourcePolicy{
+		Scope: db.ResourceScopeDefault, ScopeID: "", Kind: "monitors",
+		Settings: `{"max_count":0,"resolution":"any","brightness_percent":35,"power_schedule":""}`, UpdatedAt: "2026-12-01T12:00:00Z",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/devices/PEERAAA1/resources/report",
+		`{"updated_at":"2026-12-01T12:00:00Z","kinds":{"monitors":{"state":"compliant"}}}`); status != http.StatusOK {
+		t.Fatalf("report: %d %s", status, body)
+	}
+
+	status, body := asConsole(t, srv, http.MethodDelete, "/api/devices/PEERAAA1/resources/monitors", "")
+	if status != http.StatusOK {
+		t.Fatalf("delete override: %d %s", status, body)
+	}
+	if _, hasReports := decode(t, body)["reports"]; hasReports {
+		t.Fatalf("old override report survived Use default: %s", body)
+	}
+	_, compBody := asConsole(t, srv, http.MethodGet, "/api/org/default/resource-policy/compliance", "")
+	comp := decode(t, compBody)
+	if comp["compliant"] != float64(0) {
+		t.Fatalf("compliance still counted old override as compliant: %s", compBody)
+	}
+}

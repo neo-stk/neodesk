@@ -200,6 +200,22 @@ describe('compliance', () => {
 		expect(scanned(v.parse(ComplianceRow, { device_id: 'c', score: 0 }))).toBe(true);
 	});
 
+	test('a device whose latest scan failed stays out of the summary even with a previous score', () => {
+		const rows = [
+			v.parse(ComplianceRow, { device_id: 'a', score: 90, status: 'ok' }),
+			v.parse(ComplianceRow, { device_id: 'b', score: 100, status: 'error' }),
+			v.parse(ComplianceRow, { device_id: 'c', score: null, status: 'error' })
+		];
+		expect(complianceSummary(rows)).toEqual({
+			count: 1,
+			compliant: 1,
+			warning: 0,
+			critical: 0,
+			score: 90,
+			unscanned: 0
+		});
+	});
+
 	test('checks and run states have their words', () => {
 		expect(checkKey('firewall')).toBe('fleet.check_firewall');
 		expect(checkKey('usb_ports')).toBeNull();

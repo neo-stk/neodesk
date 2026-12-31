@@ -1311,8 +1311,11 @@ func (s *SQLiteDB) SetPeerKey(id string, pk []byte) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("no device %s", id)
 	}
-	// The saved sign-in was for the old key
+	// The saved sign-in and applied resources were for the old installation
 	if _, err := tx.Exec(`DELETE FROM device_signin WHERE device_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM fleet_device_resources WHERE device_id = ?`, id); err != nil {
 		return err
 	}
 	if err := sqliteWazuh(tx, wazuhDeviceRekeyed, id); err != nil {

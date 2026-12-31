@@ -16,6 +16,7 @@
 	} from '#lib/api/fleet.ts';
 	import type { Organization } from '#lib/api/orgs.ts';
 	import { filterResources, resourceActive, resourceTypeKey, scopeKey } from '#lib/canvas/fleet.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -191,7 +192,9 @@
 		label={resourceActive(r) ? t('fleet.active') : t('fleet.inactive')}
 	/>{#if resourceActive(r) && Number(r.devices ?? 0) > 0}<span class="cell-sub"
 			>{t('fleet.applied_count', { applied: Number(r.applied ?? 0), devices: Number(r.devices) })}</span
-		>{/if}{/snippet}
+		>{#if Number(r.unsupported ?? 0) > 0}<span class="cell-sub"
+				>{t('fleet.unsupported_count', { count: formatNumber(Number(r.unsupported)) })}</span
+			>{/if}{/if}{/snippet}
 
 {#snippet actionsCell(r: Resource)}{#if canEdit && r.can_edit}<MenuButton
 			kebab

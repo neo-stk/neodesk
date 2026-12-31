@@ -1713,3 +1713,175 @@ func TestFleetBusyAndOverlappingBatchesKeepOpenRunsVisible(t *testing.T) {
 		t.Fatalf("include_open=1 did not report later batch-1 finish: %s", doneBody)
 	}
 }
+
+func TestFleetClearsPartiallyAppliedResources(t *testing.T) {
+	srv, database := fleetServer(t)
+	fleet := database.Fleet()
+	if err := fleet.SaveFleetResourcesSent("PEERAAA1", "partial", 42); err != nil {
+		t.Fatal(err)
+	}
+	srv.fleetResourcesAnswer("PEERAAA1", 42, "error", json.RawMessage(`{"items":[{"id":1,"status":"ok"},{"id":2,"status":"error"}]}`))
+	srv.fleetHeartbeat("PEERAAA1")
+	got := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(got) != 1 || !strings.Contains(got[0].Args, `"resources":[]`) {
+		t.Fatalf("expected removal of the first resource, got %+v", got)
+	}
+}
+
+func TestFleetDeferredResourcesRetryOnNextHeartbeat(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a",
+		`{"name":"Shared","type":"network_drive","address":"\\\\files.example.org\\share","scope":"device","scope_value":"PEERAAA1"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create resource: %d %s", status, body)
+	}
+	resID := int64(decode(t, body)["id"].(float64))
+
+	cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(cmds) != 1 {
+		t.Fatalf("initial commands = %+v", cmds)
+	}
+	cmd1 := cmds[0]
+
+	// Older client at Windows login screen reports error with "Nobody is signed in".
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     cmd1.ID,
+		"status": "error",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": resID, "status": "error", "message": "Nobody is signed in to this computer."},
+			},
+		},
+	})
+	// Not at the next look, but after a while
+	srv.fleetHeartbeat("PEERAAA1")
+	if cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand); len(cmds) != 0 {
+		t.Fatalf("sent again at once: %+v", cmds)
+	}
+	every := fleetDeferredEvery
+	fleetDeferredEvery = 0
+	t.Cleanup(func() { fleetDeferredEvery = every })
+	srv.fleet.syncMu.Lock()
+	delete(srv.fleet.synced, "PEERAAA1")
+	srv.fleet.syncMu.Unlock()
+	srv.fleetHeartbeat("PEERAAA1")
+	cmds = commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(cmds) != 1 || cmds[0].ID == cmd1.ID {
+		t.Fatalf("expected retry after login-screen deferral, got %+v", cmds)
+	}
+	cmd2 := cmds[0]
+
+	// Explicit deferred status from newer clients also retries after the sync interval.
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     cmd2.ID,
+		"status": "deferred",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": resID, "status": "deferred", "message": "Waiting for user sign-in."},
+			},
+		},
+	})
+	srv.fleet.syncMu.Lock()
+	delete(srv.fleet.synced, "PEERAAA1")
+	srv.fleet.syncMu.Unlock()
+	srv.fleetHeartbeat("PEERAAA1")
+	cmds = commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if len(cmds) != 1 || cmds[0].ID == cmd2.ID {
+		t.Fatalf("expected retry after explicit deferred status, got %+v", cmds)
+	}
+	cmd3 := cmds[0]
+
+	// Permanent failure stays suppressed for the same revision.
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     cmd3.ID,
+		"status": "error",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": resID, "status": "error", "message": "Access is denied."},
+			},
+		},
+	})
+	srv.fleet.syncMu.Lock()
+	delete(srv.fleet.synced, "PEERAAA1")
+	srv.fleet.syncMu.Unlock()
+	srv.fleetHeartbeat("PEERAAA1")
+	if cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand); len(cmds) != 0 {
+		t.Fatalf("permanent failure should stay suppressed, got %+v", cmds)
+	}
+}
+
+func TestFleetResourcesCountAcrossMultipleOrgs(t *testing.T) {
+	srv, database := fleetServer(t)
+	if err := database.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-b", DeviceID: "PEERAAA1"}); err != nil {
+		t.Fatal(err)
+	}
+	status, bodyA := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a",
+		`{"name":"DNS A","type":"dns","address":"192.0.2.53","scope":"device","scope_value":"PEERAAA1"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create org-a: %d %s", status, bodyA)
+	}
+	idA := int64(decode(t, bodyA)["id"].(float64))
+	status, bodyB := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-b",
+		`{"name":"Proxy B","type":"proxy","address":"http://proxy.example.org:8080","scope":"device","scope_value":"PEERAAA1"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create org-b: %d %s", status, bodyB)
+	}
+	idB := int64(decode(t, bodyB)["id"].(float64))
+
+	cmds := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	latest := cmds[len(cmds)-1]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id":     latest.ID,
+		"status": "ok",
+		"result": map[string]any{
+			"items": []map[string]any{
+				{"id": idA, "status": "ok"},
+				{"id": idB, "status": "ok"},
+			},
+		},
+	})
+
+	for _, org := range []string{"org-a", "org-b"} {
+		status, body := asConsole(t, srv, http.MethodGet, "/api/fleet/resources/"+org, "")
+		if status != http.StatusOK {
+			t.Fatalf("list %s: %d %s", org, status, body)
+		}
+		list := decode(t, body)["resources"].([]any)
+		row := list[0].(map[string]any)
+		if row["devices"] != float64(1) || row["applied"] != float64(1) {
+			t.Fatalf("%s resource count = devices:%v applied:%v, want 1/1 (%s)", org, row["devices"], row["applied"], body)
+		}
+	}
+}
+
+func TestFleetResourcesCountUnsupportedSeparately(t *testing.T) {
+	srv, database := fleetServer(t)
+	status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a",
+		`{"name":"Office Share","type":"network_drive","address":"\\\\files.example.org\\share","scope":"org"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("create drive: %d %s", status, body)
+	}
+	resID := int64(decode(t, body)["id"].(float64))
+
+	// PEERAAA1 (Windows) applies it; PEERBBB2 (Linux) reports it unsupported in an ok list.
+	cmdWin := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)[0]
+	cmdLin := commandsNamed(t, database, "PEERBBB2", fleetResourcesCommand)[0]
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{
+		"id": cmdWin.ID, "status": "ok",
+		"result": map[string]any{"items": []map[string]any{{"id": resID, "status": "ok"}}},
+	})
+	deviceAnswers(t, srv, "PEERBBB2", map[string]any{
+		"id": cmdLin.ID, "status": "ok",
+		"result": map[string]any{"items": []map[string]any{{"id": resID, "status": "unsupported", "message": "Network drives apply on Windows only."}}},
+	})
+
+	status, body = asConsole(t, srv, http.MethodGet, "/api/fleet/resources/org-a", "")
+	if status != http.StatusOK {
+		t.Fatalf("list: %d %s", status, body)
+	}
+	row := decode(t, body)["resources"].([]any)[0].(map[string]any)
+	if row["devices"] != float64(2) || row["applied"] != float64(1) || row["unsupported"] != float64(1) {
+		t.Fatalf("counts = devices:%v applied:%v unsupported:%v, want 2/1/1 (%s)",
+			row["devices"], row["applied"], row["unsupported"], body)
+	}
+}

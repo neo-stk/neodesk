@@ -181,7 +181,7 @@ func (s *Server) saveCommandBatch(deviceID string, results []clientTelemetryComm
 			continue
 		}
 		switch status {
-		case "queued", "ok", "rejected", "unsupported", "permission_denied", "error", "timeout":
+		case "queued", "ok", "rejected", "unsupported", "permission_denied", "deferred", "error", "timeout":
 		default:
 			status = "error"
 		}

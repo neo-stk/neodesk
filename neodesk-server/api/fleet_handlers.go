@@ -172,9 +172,27 @@ var fleetResourceTypes = map[string]bool{"printer": true, "network_drive": true,
 // delete it (mayChangeFleetResource).
 type fleetResourceJSON struct {
 	*db.FleetResource
-	Devices int  `json:"devices"`
-	Applied int  `json:"applied"`
-	CanEdit bool `json:"can_edit"`
+	Devices     int  `json:"devices"`
+	Applied     int  `json:"applied"`
+	Unsupported int  `json:"unsupported,omitempty"`
+	CanEdit     bool `json:"can_edit"`
+}
+
+func fleetResourceItemStatuses(raw string) map[int64]string {
+	var outcomes []fleetResourceOutcome
+	if json.Unmarshal([]byte(raw), &outcomes) != nil || len(outcomes) == 0 {
+		return nil
+	}
+	out := make(map[int64]string, len(outcomes))
+	for _, item := range outcomes {
+		if item.ID > 0 && item.Status != "" {
+			out[item.ID] = item.Status
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request) {
@@ -222,21 +240,55 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 		out[i] = fleetResourceJSON{FleetResource: res, CanEdit: canEdit}
 		index[res.ID] = i
 	}
+	byOrg := map[string][]*db.FleetResource{orgID: resources}
 	for _, id := range ids {
-		items, err := fleetResourcesFor(id, resources, groups)
+		orgIDs, err := s.db.DeviceOrgIDs(id)
 		if err != nil {
 			writeInternalError(w, err, "list fleet resources")
 			return
 		}
+		var allResources []*db.FleetResource
+		for _, oid := range orgIDs {
+			list, cached := byOrg[oid]
+			if !cached {
+				list, err = fleet.ListFleetResources(oid)
+				if err != nil {
+					writeInternalError(w, err, "list fleet resources")
+					return
+				}
+				byOrg[oid] = list
+			}
+			allResources = append(allResources, list...)
+		}
+		items, err := fleetResourcesFor(id, allResources, groups)
+		if err != nil {
+			writeInternalError(w, err, "list fleet resources")
+			return
+		}
+		var itemStatus map[int64]string
 		applied := false
-		if state := states[id]; state != nil {
-			applied = state.Applied == db.FleetResourceRevision(items)
+		if state := states[id]; state != nil && state.Applied == db.FleetResourceRevision(items) {
+			applied = true
+			itemStatus = fleetResourceItemStatuses(state.Items)
 		}
 		for _, item := range items {
-			i := index[item.ID]
+			i, inOrg := index[item.ID]
+			if !inOrg {
+				continue
+			}
 			out[i].Devices++
-			if applied {
+			if !applied {
+				continue
+			}
+			if itemStatus == nil {
 				out[i].Applied++
+				continue
+			}
+			switch itemStatus[item.ID] {
+			case "ok":
+				out[i].Applied++
+			case "unsupported":
+				out[i].Unsupported++
 			}
 		}
 	}

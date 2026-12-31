@@ -254,6 +254,10 @@ type FleetStore interface {
 	// applied says whether it applied revision. An answer to another
 	// command than the last one sent changes nothing.
 	SaveFleetResourcesResult(deviceID string, commandID int64, applied bool, revision, items string) error
+	// SaveFleetResourcesDeferred stores a temporary failure of commandID
+	// (such as a user-scoped drive while nobody is signed in) so the next
+	// heartbeat sync tries the same revision again.
+	SaveFleetResourcesDeferred(deviceID string, commandID int64, items string) error
 
 	CreateFleetTask(t *FleetTask) error
 	UpdateFleetTask(t *FleetTask) error
@@ -813,6 +817,15 @@ func (f *fleetStore) SaveFleetResourcesResult(deviceID string, commandID int64, 
 		return err
 	}
 	_, err := f.b.exec(`UPDATE fleet_device_resources SET status = 'failed', items = ?, updated_at = ?
+		WHERE device_id = ? AND command_id = ?`, items, f.stamp(), deviceID, commandID)
+	return err
+}
+
+func (f *fleetStore) SaveFleetResourcesDeferred(deviceID string, commandID int64, items string) error {
+	if items == "" {
+		items = "[]"
+	}
+	_, err := f.b.exec(`UPDATE fleet_device_resources SET status = 'deferred', items = ?, updated_at = ?
 		WHERE device_id = ? AND command_id = ?`, items, f.stamp(), deviceID, commandID)
 	return err
 }

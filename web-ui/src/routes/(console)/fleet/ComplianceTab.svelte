@@ -61,13 +61,21 @@
 	let error = $state<string | null>(null);
 	let inflight: AbortController | null = null;
 
-	async function load(): Promise<void> {
+	async function load(reset = false): Promise<void> {
 		inflight?.abort();
 		inflight = null;
 		if (!ready || unavailable) {
 			list = [];
 			loaded = ready;
 			return;
+		}
+		if (reset) {
+			list = [];
+			loaded = false;
+			error = null;
+			details = null;
+			menuFor = null;
+			scanStatus = { text: '', tone: 'neutral' };
 		}
 		const ctrl = new AbortController();
 		inflight = ctrl;
@@ -88,11 +96,20 @@
 
 	$effect(() => {
 		void [ready, unavailable, org];
-		untrack(() => void load());
+		untrack(() => void load(true));
 	});
 	$effect(() => () => untrack(() => inflight?.abort()));
 
 	const summary = $derived(complianceSummary(list));
+	const hasPending = $derived(list.some((d) => d.status === 'pending'));
+	$effect(() => {
+		if (!ready || unavailable || scanning || !hasPending) return;
+		const id = setInterval(() => {
+			if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+			void load();
+		}, 5000);
+		return () => clearInterval(id);
+	});
 	const orgOptions = $derived([
 		{ value: '', label: t('fleet.all_organizations') },
 		...orgs.map((o) => ({ value: o.id, label: o.name || o.id }))
@@ -116,6 +133,7 @@
 	}
 
 	async function scanAll() {
+		if (scanning || !loaded || unavailable || !canEdit) return;
 		const devices = list.map(deviceOf);
 		if (!devices.length) {
 			scanStatus = { text: t('fleet.scan_nothing'), tone: 'error' };
@@ -201,12 +219,17 @@
 				tone={level}
 				label={t(LEVEL_LABEL[level])}
 			/></span
-		>{:else}<Status tone="neutral" label={t('fleet.not_scanned')} />{/if}{/snippet}
+		>{:else if d.status === 'error'}<Status tone="danger" label={t('fleet.scan_error')} />{:else}<Status
+			tone="neutral"
+			label={t('fleet.not_scanned')}
+		/>{/if}{/snippet}
 
 {#snippet issuesCell(d: ComplianceRow)}{scanned(d) ? formatNumber(d.issues ?? 0) : '–'}{/snippet}
 
 {#snippet lastScanCell(d: ComplianceRow)}<Time value={d.last_scan} />{#if d.status === 'pending'}<span
 			class="cell-sub">{t('fleet.scan_waiting')}</span
+		>{:else if d.status === 'error' && scanned(d)}<span class="cell-sub"
+			><Status tone="danger" label={t('fleet.scan_error')} /></span
 		>{/if}{/snippet}
 
 {#snippet actionsCell(d: ComplianceRow)}{#if canEdit}<Button
@@ -229,14 +252,14 @@
 
 <p class="note">{t('fleet.compliance_note')}</p>
 <Toolbar>
-	<Filter label={t('fleet.scope_org')} options={orgOptions} bind:value={org} />
+	<Filter label={t('fleet.scope_org')} options={orgOptions} bind:value={org} disabled={scanning} />
 	{#snippet end()}
 		<FormStatus message={scanStatus.text} tone={scanStatus.tone} />
 		<Button
 			variant="primary"
 			icon={ICONS.compliance_scan}
 			busy={scanning}
-			disabled={unavailable || !canEdit}
+			disabled={unavailable || !canEdit || !loaded || scanning}
 			aria-describedby={unavailable ? noticeId : undefined}
 			onclick={() => void scanAll()}>{t('fleet.scan_all')}</Button
 		>

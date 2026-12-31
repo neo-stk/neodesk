@@ -710,6 +710,10 @@ func fleetScopeTakes(r *db.FleetResource, deviceID string, groups *fleetGroups) 
 	return false, nil
 }
 
+// fleetDeferredEvery is how often a device gets a list again that waits
+// for someone to sign in on it. A variable for the tests.
+var fleetDeferredEvery = 15 * time.Minute
+
 // fleetResourcesArgs are the arguments of fleet.resources.
 type fleetResourcesArgs struct {
 	Revision  string                 `json:"revision"`
@@ -737,11 +741,12 @@ func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.Flee
 	if state != nil && state.Applied != "" {
 		applied = state.Applied
 	}
-	if want == applied {
+	if want == applied && (state == nil || state.Status == "applied") {
 		return false
 	}
 	if state != nil && state.Sent == want {
-		if state.Status == "failed" {
+		if state.Status == "failed" ||
+			state.Status == "deferred" && time.Since(state.UpdatedAt.Time) < fleetDeferredEvery {
 			return false
 		}
 		if state.Status == "pending" {
@@ -821,14 +826,63 @@ func (s *Server) fleetHeartbeat(deviceID string) {
 		return
 	}
 	if len(resources) == 0 {
-		// Nothing to get: only a device that applied a list before needs
-		// to hear that it is empty now
+		// Nothing to get unless this device had resources sent to it before
+		// that are not yet confirmed cleared
 		state, err := s.db.Fleet().GetFleetDeviceResources(deviceID)
-		if err != nil || state == nil || state.Applied == "" || state.Applied == db.FleetEmptyRevision {
+		if err != nil || state == nil || ((state.Applied == "" || state.Applied == db.FleetEmptyRevision) && state.Status == "applied") {
 			return
 		}
 	}
 	s.syncFleetResources("fleet-sync", deviceID, resources, &fleetGroups{s: s})
+}
+
+type fleetResourceOutcome struct {
+	ID      int64  `json:"id"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
+}
+
+// fleetResourcesDeferred reports whether a fleet.resources answer failed
+// only because applying or removing a user-scoped resource could not run
+// in the current session yet (for example while nobody is signed in).
+func fleetResourcesDeferred(status string, itemsRaw, removedRaw json.RawMessage) bool {
+	if status == "ok" {
+		return false
+	}
+	if status == "deferred" {
+		return true
+	}
+	if status != "error" {
+		return false
+	}
+	var all []fleetResourceOutcome
+	for _, raw := range []json.RawMessage{itemsRaw, removedRaw} {
+		if len(raw) == 0 {
+			continue
+		}
+		var list []fleetResourceOutcome
+		if json.Unmarshal(raw, &list) != nil {
+			return false
+		}
+		all = append(all, list...)
+	}
+	deferred := false
+	for _, entry := range all {
+		switch entry.Status {
+		case "ok", "unsupported":
+			continue
+		case "deferred":
+			deferred = true
+		case "error":
+			if !strings.Contains(strings.ToLower(entry.Message), "nobody is signed in") {
+				return false
+			}
+			deferred = true
+		default:
+			return false
+		}
+	}
+	return deferred
 }
 
 // fleetResourcesAnswer stores a device's answer to fleet.resources.
@@ -836,6 +890,7 @@ func (s *Server) fleetResourcesAnswer(deviceID string, commandID int64, status s
 	var result struct {
 		Revision string          `json:"revision"`
 		Items    json.RawMessage `json:"items"`
+		Removed  json.RawMessage `json:"removed"`
 	}
 	_ = json.Unmarshal(raw, &result)
 	fleet := s.db.Fleet()
@@ -846,6 +901,12 @@ func (s *Server) fleetResourcesAnswer(deviceID string, commandID int64, status s
 	items := "[]"
 	if len(result.Items) > 0 && json.Valid(result.Items) && strings.HasPrefix(strings.TrimSpace(string(result.Items)), "[") {
 		items = string(result.Items)
+	}
+	if fleetResourcesDeferred(status, result.Items, result.Removed) {
+		if err := fleet.SaveFleetResourcesDeferred(deviceID, commandID, items); err != nil {
+			log.Printf("[fleet] resources answer of %s: %v", deviceID, err)
+		}
+		return
 	}
 	if err := fleet.SaveFleetResourcesResult(deviceID, commandID, status == "ok", state.Sent, items); err != nil {
 		log.Printf("[fleet] resources answer of %s: %v", deviceID, err)

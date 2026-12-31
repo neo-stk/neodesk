@@ -48,7 +48,10 @@
 		},
 		validate: (v) => ({
 			name: v.name.trim() ? undefined : t('fleet.name_required'),
-			scope_value: devicesOnly && !v.scope_value.trim() ? t('organizations.device_id_required') : undefined
+			scope_value:
+				(devicesOnly || v.scope !== 'org') && !v.scope_value.trim()
+					? t(v.scope === 'device' ? 'organizations.device_id_required' : 'fleet.scope_value_hint')
+					: undefined
 		}),
 		submit: async (v) => {
 			const body = {
@@ -56,7 +59,7 @@
 				type: v.type,
 				address: v.address.trim(),
 				scope: v.scope,
-				scope_value: v.scope_value.trim()
+				scope_value: !devicesOnly && v.scope === 'org' ? '' : v.scope_value.trim()
 			};
 			try {
 				await saveResource(org, editing?.id ?? null, body);
@@ -130,18 +133,20 @@
 						/>{/snippet}
 				</Field>
 			{/if}
-			<Field
-				label={devicesOnly ? t('fleet.scope_label') : t('fleet.scope_value')}
-				hint={devicesOnly ? t('users.user_direct_devices_placeholder') : t('fleet.scope_value_hint')}
-				error={form.errors.scope_value}
-			>
-				{#snippet children(f)}<Input
-						{...f}
-						width="host"
-						autocomplete="off"
-						bind:value={form.values.scope_value}
-					/>{/snippet}
-			</Field>
+			{#if devicesOnly || form.values.scope !== 'org'}
+				<Field
+					label={devicesOnly ? t('fleet.scope_label') : t('fleet.scope_value')}
+					hint={devicesOnly ? t('users.user_direct_devices_placeholder') : t('fleet.scope_value_hint')}
+					error={form.errors.scope_value}
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							width="host"
+							autocomplete="off"
+							bind:value={form.values.scope_value}
+						/>{/snippet}
+				</Field>
+			{/if}
 		</FormSection>
 	</form>
 	{#snippet footer()}

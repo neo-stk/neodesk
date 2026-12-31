@@ -146,12 +146,13 @@
 			}
 			return;
 		}
+		const targetId = device.id;
 		const next = $state.snapshot(loaded) as RcValues;
 		const nextSources = { ...sources };
 		const failed: { cat: RcCategory; msg: string }[] = [];
 		for (const c of cats) {
 			try {
-				await saveDeviceRules(device.id, c, rcBody(c, snapshot));
+				await saveDeviceRules(targetId, c, rcBody(c, snapshot));
 				(next as Record<RcCategory, unknown>)[c] = snapshot[c];
 				nextSources[c] = 'device';
 			} catch (err) {
@@ -159,8 +160,32 @@
 				failed.push({ cat: c, msg });
 			}
 		}
+		if (failed.length < cats.length) {
+			try {
+				const read = await getDeviceRules(targetId);
+				if (device?.id !== targetId) {
+					saving = false;
+					return;
+				}
+				const fresh = rcValuesFrom(read.rules);
+				const failedCats = new Set(failed.map((f) => f.cat));
+				for (const c of RC_CATEGORIES) {
+					if (!failedCats.has(c)) {
+						(values as Record<RcCategory, unknown>)[c] = fresh[c];
+						(next as Record<RcCategory, unknown>)[c] = structuredClone(fresh[c]);
+					}
+				}
+				stored = read.rules;
+				sources = read.sources;
+				reports = read.reports;
+				phase = read.rules ? 'ready' : 'none';
+			} catch {
+				sources = nextSources;
+			}
+		} else {
+			sources = nextSources;
+		}
 		loaded = next;
-		sources = nextSources;
 		saving = false;
 		if (!failed.length) {
 			status = t('ui_form.saved');

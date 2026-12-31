@@ -75,9 +75,10 @@ export const Resource = v.looseObject({
 	scope: Str,
 	scope_value: Str,
 	active: v.optional(v.nullable(v.union([v.boolean(), v.number(), v.string()])), null),
-	/** Devices that get the resource, and how many of them applied their current list */
+	/** Devices that get the resource, and how many applied or reported it unsupported */
 	devices: OptNum,
 	applied: OptNum,
+	unsupported: OptNum,
 	/** The account may change and delete it */
 	can_edit: v.optional(v.boolean(), true)
 });

@@ -86,6 +86,18 @@ func TestFleetResourcesStore(t *testing.T) {
 		if state.Applied != "rev-1" || state.Status != "failed" {
 			t.Errorf("a failed list: %+v, want rev-1 kept and failed", state)
 		}
+
+		// Re-keying a device (reinstall approved under the same ID) clears its
+		// applied resource state so resources are sent again.
+		if err := store.UpsertPeer(&Peer{ID: "dev1", UUID: "u1", PK: []byte("old-key"), Status: "ONLINE"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SetPeerKey("dev1", []byte("new-key")); err != nil {
+			t.Fatal(err)
+		}
+		if after, err := fleet.GetFleetDeviceResources("dev1"); err != nil || after != nil {
+			t.Errorf("after SetPeerKey: %+v (%v), want nil", after, err)
+		}
 	})
 }
 
