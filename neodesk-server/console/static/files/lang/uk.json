@@ -4522,7 +4522,7 @@
     "manage_tags": "Керувати тегами",
     "manage_user_groups": "Керуйте групами користувачів",
     "manual_groups": "Ручні групи",
-    "manual_groups_hint": "Позначте групи, до яких належить цей пристрій.",
+    "manual_groups_hint": "Виберіть одну ручну групу для цього пристрою або залиште всі позначки знятими.",
     "mark_blocked": "Нові сеанси заблоковано",
     "mark_isolated": "Ізольовано",
     "mark_isolation_pending": "Ізоляція очікує",
@@ -5806,7 +5806,9 @@
     "uptime": "Час роботи",
     "used": "Використано",
     "used_of": "{used} з {total}",
-    "version": "Версія"
+    "version": "Версія",
+    "count_partial": "Показано {loaded} із {total} пристроїв.",
+    "load_more": "Завантажити ще"
   },
   "keys": {
     "api_not_found": "Ключ API не знайдено",

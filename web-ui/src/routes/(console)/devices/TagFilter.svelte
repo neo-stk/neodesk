@@ -32,6 +32,7 @@
 	let popup = $state<HTMLElement | null>(null);
 	let release: (() => void) | null = null;
 
+	const choices = $derived([...new Set([...tags, ...selected])]);
 	const summary = $derived(
 		selected.length === 0
 			? ''
@@ -111,7 +112,7 @@
 	>
 		<p class="note">{t('devices.tag_filter_note')}</p>
 		<div class="options">
-			{#each tags as tag (tag)}
+			{#each choices as tag (tag)}
 				<label class="checkbox-row">
 					<input
 						type="checkbox"

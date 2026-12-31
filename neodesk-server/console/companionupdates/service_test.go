@@ -402,3 +402,141 @@ func TestFirstLookAfterAnUnfinishedImport(t *testing.T) {
 		t.Errorf("after an unfinished import: %v, log %q", wait, log.lines)
 	}
 }
+
+// Replicas sharing a database see each other's Companion heartbeats for
+// version counts and embedded bundle rebuilds, import legacy seen.json
+// entries on upgrade, keep newer heartbeats on out-of-order writes, and
+// prune old rows across the shared store.
+func TestSeenSharedAcrossReplicasAndBackfilledFromFile(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+		clkA := &clock{now: now}
+		clkB := &clock{now: now}
+		dirA, dirB := t.TempDir(), t.TempDir()
+		// Pre-upgrade seen.json on replica A.
+		write(t, filepath.Join(dirA, seenFile),
+			`{"legacy-1":{"kind":"embedded","version":"0.0.12","bundle":"prof-legacy","at":"2026-11-25T10:00:00Z"}}`)
+
+		replicaA := New(Options{
+			Releases: companionreleases.New(companionreleases.Options{DataDir: dirA}),
+			Store:    db,
+			DataDir:  dirA,
+			Now:      clkA.Now,
+		})
+		replicaB := New(Options{
+			Releases: companionreleases.New(companionreleases.Options{DataDir: dirB}),
+			Store:    db,
+			DataDir:  dirB,
+			Now:      clkB.Now,
+		})
+
+		ctx := context.Background()
+		replicaA.Answer(ctx, Query{DeviceID: "dev-a", Kind: KindEmbedded, Version: "0.0.14", Bundle: "prof-a"})
+		replicaB.Answer(ctx, Query{DeviceID: "dev-b", Kind: KindGeneric, Version: "0.0.15"})
+
+		// Replica B sees both replica A's heartbeat and the backfilled legacy file.
+		if !replicaB.RecentBundle("prof-a") {
+			t.Errorf("replica B did not see embedded bundle prof-a recorded on replica A")
+		}
+		if !replicaB.RecentBundle("prof-legacy") {
+			t.Errorf("replica B did not see backfilled bundle prof-legacy from replica A's seen.json")
+		}
+		want := "embedded 0.0.14 1, embedded 0.0.12 1, generic 0.0.15 1"
+		if got := describe(replicaB.Versions()); got != want {
+			t.Errorf("replica B versions = %q, want %q", got, want)
+		}
+		if got := describe(replicaA.Versions()); got != want {
+			t.Errorf("replica A versions = %q, want %q", got, want)
+		}
+
+		// An unchanged check-in isn't written again within the hour.
+		storedAt := func() (at int64) {
+			if err := db.QueryRow(ctx, `SELECT seen_at FROM companion_seen WHERE device_id = 'dev-a'`).Scan(&at); err != nil {
+				t.Fatal(err)
+			}
+			return at
+		}
+		for _, step := range []struct {
+			after   time.Duration
+			written bool
+		}{{time.Minute, false}, {storeEvery, true}} {
+			before := storedAt()
+			clkA.now = now.Add(step.after)
+			replicaA.Answer(ctx, Query{DeviceID: "dev-a", Kind: KindEmbedded, Version: "0.0.14", Bundle: "prof-a"})
+			if written := storedAt() != before; written != step.written {
+				t.Errorf("after %s: written %v, want %v", step.after, written, step.written)
+			}
+		}
+		clkA.now = now
+
+		// Older heartbeat arriving on replica B must not overwrite newer version.
+		clkB.now = now.Add(-time.Hour)
+		replicaB.Answer(ctx, Query{DeviceID: "dev-a", Kind: KindEmbedded, Version: "0.0.13", Bundle: "prof-a"})
+		clkB.now = now
+		if got := describe(replicaA.Versions()); got != want {
+			t.Errorf("after stale heartbeat, versions = %q, want %q", got, want)
+		}
+
+		// Prune expired rows in Flush after 2*RecentDays.
+		clkA.now = now.Add(181 * 24 * time.Hour)
+		clkB.now = clkA.now
+		if err := replicaA.Flush(); err != nil {
+			t.Fatalf("Flush: %v", err)
+		}
+		if got := replicaB.Versions(); len(got) != 0 {
+			t.Errorf("after 181 days, versions = %q, want empty", describe(got))
+		}
+		var rows int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM companion_seen`).Scan(&rows); err != nil {
+			t.Fatalf("count companion_seen: %v", err)
+		}
+		if rows != 0 {
+			t.Errorf("companion_seen has %d rows after prune, want 0", rows)
+		}
+	})
+}
+
+// A transient database failure during a heartbeat is retried on Flush, and
+// RecentBundle fails safe (returns true) when the store query fails so an
+// active embedded profile is not silently skipped during a release rebuild.
+func TestSeenRetryOnFlushAndFailSafeRecentBundle(t *testing.T) {
+	db := storetest.SQLite(t)
+	if err := db.Migrate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	clk := &clock{now: now}
+	dir := t.TempDir()
+	logs := &logLines{}
+	s := New(Options{
+		Releases: companionreleases.New(companionreleases.Options{DataDir: dir}),
+		Store:    db,
+		DataDir:  dir,
+		Log:      logs,
+		Now:      clk.Now,
+	})
+
+	ctx := context.Background()
+	// Simulate a temporary table unavailability so note() and RecentBundle() fail.
+	if _, err := db.Exec(ctx, `ALTER TABLE companion_seen RENAME TO companion_seen_away`); err != nil {
+		t.Fatal(err)
+	}
+	s.Answer(ctx, Query{DeviceID: "dev-retry", Kind: KindEmbedded, Version: "0.0.14", Bundle: "prof-retry"})
+	if !s.RecentBundle("other-prof") {
+		t.Errorf("RecentBundle returned false on store error; want fail-safe true")
+	}
+
+	// Restore table and verify Flush persists the deferred heartbeat.
+	if _, err := db.Exec(ctx, `ALTER TABLE companion_seen_away RENAME TO companion_seen`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Flush(); err != nil {
+		t.Fatalf("Flush after DB recovery: %v", err)
+	}
+	if !s.RecentBundle("prof-retry") {
+		t.Errorf("Flush did not retry pending heartbeat into companion_seen")
+	}
+	if s.RecentBundle("other-prof") {
+		t.Errorf("RecentBundle returned true for unseen profile after DB recovery")
+	}
+}

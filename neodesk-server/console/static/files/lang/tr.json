@@ -4478,7 +4478,7 @@
     "manage_tags": "Etiketleri yönet",
     "manage_user_groups": "Kullanıcı gruplarını yönet",
     "manual_groups": "Manuel gruplar",
-    "manual_groups_hint": "Bu cihazın ait olduğu grupları işaretleyin.",
+    "manual_groups_hint": "Bu cihaz için bir manuel grup seçin veya tümünü işaretsiz bırakın.",
     "mark_blocked": "Yeni oturumlar engellendi",
     "mark_isolated": "Yalıtıldı",
     "mark_isolation_pending": "Yalıtım bekliyor",
@@ -5750,7 +5750,9 @@
     "uptime": "Çalışma süresi",
     "used": "Kullanılan",
     "used_of": "{used} / {total}",
-    "version": "Sürüm"
+    "version": "Sürüm",
+    "count_partial": "{total} cihazdan {loaded} tanesi gösteriliyor.",
+    "load_more": "Daha fazla yükle"
   },
   "keys": {
     "api_not_found": "API anahtarı bulunamadı",

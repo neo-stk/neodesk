@@ -4478,7 +4478,7 @@
     "manage_tags": "Hallitse tageja",
     "manage_user_groups": "Hallinnoi käyttäjäryhmiä",
     "manual_groups": "Manuaaliset ryhmät",
-    "manual_groups_hint": "Valitse ryhmät, joihin tämä laite kuuluu.",
+    "manual_groups_hint": "Valitse tälle laitteelle yksi manuaalinen ryhmä tai jätä kaikki valitsematta.",
     "mark_blocked": "Uudet istunnot estetty",
     "mark_isolated": "Eristetty",
     "mark_isolation_pending": "Eristys odottaa",
@@ -5750,7 +5750,9 @@
     "uptime": "Käynnissä",
     "used": "Käytetty",
     "used_of": "{used} / {total}",
-    "version": "Versio"
+    "version": "Versio",
+    "count_partial": "Näytetään {loaded} / {total} laitetta.",
+    "load_more": "Lataa lisää"
   },
   "keys": {
     "api_not_found": "API-avainta ei löydy",

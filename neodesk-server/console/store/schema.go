@@ -293,6 +293,7 @@ func sqliteSteps() []step {
 	s = append(s, createTable("device_field_presets"))
 	s = append(s, createTables("alert_rule_fields", "device_field_alerts")...)
 	s = append(s, createTable("companion_update_devices"))
+	s = append(s, createTable("companion_seen"))
 	s = append(s, unitNamesInStoredJSON()...)
 	s = append(s, unitNamesInSettings()...)
 	s = append(s, savedReportMemory())
@@ -327,6 +328,7 @@ func sqliteSteps() []step {
 	s = append(s, signOnLink()...)
 	// Since when an alert rule's condition holds for a device
 	s = append(s, createTable("alert_over"))
+	s = append(s, runScript("indexes_network_checks"))
 	return s
 }
 
@@ -421,6 +423,7 @@ func postgresSteps() []step {
 	s = append(s, createTable("device_field_presets"))
 	s = append(s, createTables("alert_rule_fields", "device_field_alerts")...)
 	s = append(s, createTable("companion_update_devices"))
+	s = append(s, createTable("companion_seen"))
 	s = append(s, unitNamesInStoredJSON()...)
 	s = append(s, unitNamesInSettings()...)
 	s = append(s, savedReportMemory())
@@ -455,6 +458,7 @@ func postgresSteps() []step {
 	s = append(s, signOnLink()...)
 	// Since when an alert rule's condition holds for a device
 	s = append(s, createTable("alert_over"))
+	s = append(s, runScript("indexes_network_checks"))
 	return s
 }
 

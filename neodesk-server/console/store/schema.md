@@ -243,10 +243,13 @@ in both orders, `create alert_rule_fields` and then
   sent yet. The rows go with their rule and their field, and with the
   device when it is deleted.
 
-`create companion_update_devices` follows in both orders. It holds each
-installed Companion's last authenticated update check-in and its optional
-Pilot or Production assignment, bound to the enrolled device's signing
-key. The groups' release pins are stored in `settings`.
+`create companion_update_devices` and `create companion_seen` follow in both
+orders. `companion_update_devices` holds each installed Companion's last
+authenticated update check-in and its optional Pilot or Production assignment,
+bound to the enrolled device's signing key. `companion_seen` holds each
+Companion's last reported kind, version, embedded bundle and check-in time for
+shared version counts and embedded bundle rebuilds across replicas. The groups'
+release pins are stored in `settings`.
 
 Last in both orders come the alerts from Wazuh (package `console/alerts`):
 the columns `source`, `external_id`, `org_id` and `ticket_id` of
@@ -279,7 +282,8 @@ alerts from other systems and of the devices' reports:
 | `run indexes_agent_bundle_builds` | `idx_agent_bundle_builds_hash`, `idx_agent_bundle_builds_status` | `IF NOT EXISTS` | with the table | after the five agent_bundle_builds columns | 4731-4732 |
 | `run indexes_agent_templates` | `idx_agent_templates_token` | `IF NOT EXISTS` | with the table | after the two agent_templates columns | 4632 of 3.5.264 |
 | `run indexes_alert_sources` | `idx_alert_history_external` (unique on `rule_id`, `external_id` where `external_id` is set), `idx_alert_history_org`, `idx_alert_history_ticket` (unique on `ticket_id` where it is set) | `IF NOT EXISTS` | after `alert_history.ticket_id` | after `alert_history.ticket_id` | not in Node |
-| `run indexes_audit_records` | `idx_audit_conn_record`, `idx_audit_files_record`, `idx_audit_alarms_record` (each unique on `host_id`, `record_id` where `record_id` is set) | `IF NOT EXISTS` | last step | last step | not in Node |
+| `run indexes_audit_records` | `idx_audit_conn_record`, `idx_audit_files_record`, `idx_audit_alarms_record` (each unique on `host_id`, `record_id` where `record_id` is set) | `IF NOT EXISTS` | after `audit_connections.account` | after `audit_connections.account` | not in Node |
+| `run indexes_network_checks` | `idx_network_checks_latest` on `network_checks (target_id, checked_at DESC, id DESC)` | `IF NOT EXISTS` | last step | last step | not in Node |
 
 ### Added columns
 

@@ -53,10 +53,11 @@ export type InventoryRow = v.InferOutput<typeof InventoryRow>;
 
 const Page = v.looseObject({
 	devices: v.optional(v.nullable(v.array(InventoryRow)), null),
+	total: Num,
 	total_pages: Num
 });
 
-/** The most pages read (100 rows each), as the old page did */
+/** The most pages read in one batch (100 rows each), as the old page did */
 export const MAX_PAGES = 50;
 
 function getPage(page: number, signal?: AbortSignal) {
@@ -64,19 +65,38 @@ function getPage(page: number, signal?: AbortSignal) {
 }
 
 /**
- * Every row: the first page, then the rest at the same time. `peerList` is
- * true when the rows are the plain device list (no agent sent a report).
+ * A batch of up to MAX_PAGES pages starting at `startPage`, returning the
+ * deduplicated rows plus totals so the page can tell the person when more
+ * pages remain and load them on demand. `peerList` is true when the rows are
+ * the plain device list (no agent sent a report).
  */
 export async function listInventory(
-	signal?: AbortSignal
-): Promise<{ rows: InventoryRow[]; peerList: boolean }> {
-	const first = await getPage(1, signal);
-	const pages = Math.min(MAX_PAGES, Math.max(1, first.total_pages ?? 1));
-	const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => getPage(i + 2, signal)));
+	signal?: AbortSignal,
+	startPage = 1
+): Promise<{
+	rows: InventoryRow[];
+	peerList: boolean;
+	total: number;
+	totalPages: number;
+	loadedPages: number;
+}> {
+	const first = await getPage(startPage, signal);
+	const totalPages = Math.max(startPage, first.total_pages ?? startPage);
+	const endPage = Math.min(startPage + MAX_PAGES - 1, totalPages);
+	const rest = await Promise.all(
+		Array.from({ length: Math.max(0, endPage - startPage) }, (_, i) => getPage(startPage + 1 + i, signal))
+	);
 	// A device that moved between pages while they were read comes twice: keep the first
 	const seen = new Set<string>();
 	const rows = [first, ...rest]
 		.flatMap((p) => p.devices ?? [])
 		.filter((r) => !seen.has(r.device_id) && !!seen.add(r.device_id));
-	return { rows, peerList: rows.some((r) => r.source === 'peer_list') };
+	const total = first.total ?? rows.length;
+	return {
+		rows,
+		peerList: rows.some((r) => r.source === 'peer_list'),
+		total,
+		totalPages,
+		loadedPages: endPage
+	};
 }

@@ -60,6 +60,9 @@ const (
 	seenFile = "companion-updates-seen.json"
 	// flushEvery is how often the versions are written to seenFile.
 	flushEvery = 5 * time.Minute
+	// storeEvery is how often an unchanged check-in is written to the
+	// database.
+	storeEvery = time.Hour
 	// rebuildTimeout bounds the source sync and the queueing of a rebuild.
 	rebuildTimeout = 30 * time.Minute
 )
@@ -98,9 +101,12 @@ type Options struct {
 type Service struct {
 	opts Options
 
-	mu    sync.Mutex
-	seen  map[string]Seen
-	dirty bool
+	mu      sync.Mutex
+	seen    map[string]Seen
+	pending map[string]Seen
+	// stored is what this server last wrote to companion_seen
+	stored map[string]Seen
+	dirty  bool
 }
 
 // Seen is what a Companion said in its last heartbeat.
@@ -111,14 +117,28 @@ type Seen struct {
 	At      httpx.Time `json:"at"`
 }
 
-// New returns a Service and reads the versions kept from before.
+// New returns a Service and reads the versions kept from before. When a
+// shared store is configured, any legacy seen.json entries are imported into
+// companion_seen without overwriting newer check-ins.
 func New(opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	s := &Service{opts: opts, seen: map[string]Seen{}}
+	s := &Service{opts: opts, seen: map[string]Seen{}, pending: map[string]Seen{}, stored: map[string]Seen{}}
 	if raw, err := os.ReadFile(s.seenPath()); err == nil {
 		_ = json.Unmarshal(raw, &s.seen)
+	}
+	if s.opts.Store != nil && len(s.seen) > 0 {
+		ctx := context.Background()
+		cutoff := s.opts.Now().Add(-2 * RecentDays * 24 * time.Hour)
+		for id, seen := range s.seen {
+			if id == "" || seen.Kind == "" || seen.At.IsZero() || seen.At.Before(cutoff) {
+				continue
+			}
+			if err := s.upsertSeen(ctx, id, seen); err != nil {
+				s.pending[id] = seen
+			}
+		}
 	}
 	return s
 }
@@ -170,7 +190,7 @@ func (s *Service) Answer(ctx context.Context, q Query) *Update {
 	if q.Kind != KindGeneric && q.Kind != KindEmbedded {
 		return nil
 	}
-	s.note(q)
+	s.note(ctx, q)
 	if update, managed := s.rolloutAnswer(ctx, q); managed {
 		return update
 	}
@@ -199,14 +219,53 @@ func (s *Service) Answer(ctx context.Context, q Query) *Update {
 }
 
 // note keeps what the heartbeat said.
-func (s *Service) note(q Query) {
+func (s *Service) note(ctx context.Context, q Query) {
 	if q.DeviceID == "" {
 		return
 	}
+	seen := Seen{Kind: q.Kind, Version: truncate(q.Version, 64), Bundle: truncate(q.Bundle, 128), At: httpx.TimeOf(s.opts.Now().UTC())}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.seen[q.DeviceID] = Seen{Kind: q.Kind, Version: truncate(q.Version, 64), Bundle: truncate(q.Bundle, 128), At: httpx.TimeOf(s.opts.Now().UTC())}
-	s.dirty = true
+	if prev, ok := s.seen[q.DeviceID]; !ok || !prev.At.After(seen.At.Time) {
+		s.seen[q.DeviceID] = seen
+		s.dirty = true
+	}
+	last, known := s.stored[q.DeviceID]
+	s.mu.Unlock()
+	// A Companion checks in with every heartbeat; its row only needs to be
+	// about right as long as it says the same
+	same := known && last.Kind == seen.Kind && last.Version == seen.Version && last.Bundle == seen.Bundle
+	if s.opts.Store != nil && !(same && seen.At.Sub(last.At.Time).Abs() < storeEvery) {
+		if err := s.upsertSeen(ctx, q.DeviceID, seen); err != nil {
+			s.mu.Lock()
+			if prev, ok := s.pending[q.DeviceID]; !ok || !prev.At.After(seen.At.Time) {
+				s.pending[q.DeviceID] = seen
+			}
+			s.mu.Unlock()
+			if s.opts.Log != nil {
+				s.opts.Log.Warn("Companion heartbeat not stored:", err.Error())
+			}
+		} else {
+			s.mu.Lock()
+			s.stored[q.DeviceID] = seen
+			if prev, ok := s.pending[q.DeviceID]; ok && !prev.At.After(seen.At.Time) {
+				delete(s.pending, q.DeviceID)
+			}
+			s.mu.Unlock()
+		}
+	}
+}
+
+func (s *Service) upsertSeen(ctx context.Context, deviceID string, seen Seen) error {
+	_, err := s.opts.Store.Exec(ctx, `INSERT INTO companion_seen (device_id, kind, version, bundle, seen_at)
+		VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(device_id) DO UPDATE SET
+			kind = excluded.kind,
+			version = excluded.version,
+			bundle = excluded.bundle,
+			seen_at = excluded.seen_at
+		WHERE excluded.seen_at >= companion_seen.seen_at`,
+		deviceID, seen.Kind, truncate(seen.Version, 64), truncate(seen.Bundle, 128), seen.At.UTC().UnixMilli())
+	return err
 }
 
 func truncate(text string, n int) string {
@@ -220,6 +279,18 @@ func truncate(text string, n int) string {
 // in the last RecentDays.
 func (s *Service) RecentBundle(bundleID string) bool {
 	since := s.opts.Now().Add(-RecentDays * 24 * time.Hour)
+	if s.opts.Store != nil {
+		found, err := s.opts.Store.Exists(context.Background(),
+			`SELECT 1 FROM companion_seen WHERE kind = ? AND bundle = ? AND seen_at > ? LIMIT 1`,
+			KindEmbedded, bundleID, since.UTC().UnixMilli())
+		if err == nil {
+			return found
+		}
+		if s.opts.Log != nil {
+			s.opts.Log.Warn("Companion heartbeat lookup failed:", err.Error())
+		}
+		return true
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, seen := range s.seen {
@@ -242,6 +313,11 @@ type VersionCount struct {
 // counts under "".
 func (s *Service) Versions() []VersionCount {
 	since := s.opts.Now().Add(-RecentDays * 24 * time.Hour)
+	if s.opts.Store != nil {
+		if out, err := s.storeVersions(since); err == nil {
+			return out
+		}
+	}
 	counts := map[[2]string]int{}
 	s.mu.Lock()
 	for _, seen := range s.seen {
@@ -254,19 +330,100 @@ func (s *Service) Versions() []VersionCount {
 	for key, n := range counts {
 		out = append(out, VersionCount{Kind: key[0], Version: key[1], Count: n})
 	}
+	sortVersionCounts(out)
+	return out
+}
+
+func (s *Service) storeVersions(since time.Time) ([]VersionCount, error) {
+	rows, err := s.opts.Store.Query(context.Background(),
+		`SELECT kind, version, COUNT(*) FROM companion_seen WHERE seen_at > ? GROUP BY kind, version`,
+		since.UTC().UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []VersionCount{}
+	for rows.Next() {
+		var vc VersionCount
+		if err := rows.Scan(&vc.Kind, &vc.Version, &vc.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, vc)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	sortVersionCounts(out)
+	return out, nil
+}
+
+func sortVersionCounts(out []VersionCount) {
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Kind != out[j].Kind {
 			return out[i].Kind < out[j].Kind
 		}
 		return companionreleases.CompareVersions(out[i].Version, out[j].Version) > 0
 	})
-	return out
 }
 
 // Flush writes the versions when they changed, and drops Companions not
 // seen for twice RecentDays.
 func (s *Service) Flush() error {
 	cutoff := s.opts.Now().Add(-2 * RecentDays * 24 * time.Hour)
+	if s.opts.Store != nil {
+		s.mu.Lock()
+		for id, seen := range s.seen {
+			if seen.At.Before(cutoff) {
+				delete(s.seen, id)
+			}
+		}
+		for id, seen := range s.stored {
+			if seen.At.Before(cutoff) {
+				delete(s.stored, id)
+			}
+		}
+		retry := make(map[string]Seen, len(s.pending))
+		for id, seen := range s.pending {
+			if seen.At.Before(cutoff) {
+				delete(s.pending, id)
+				continue
+			}
+			retry[id] = seen
+		}
+		s.dirty = false
+		s.mu.Unlock()
+		ctx := context.Background()
+		var firstErr error
+		for id, seen := range retry {
+			if err := s.upsertSeen(ctx, id, seen); err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
+			s.mu.Lock()
+			if cur, ok := s.pending[id]; ok && !cur.At.After(seen.At.Time) {
+				delete(s.pending, id)
+			}
+			s.mu.Unlock()
+		}
+		old, err := s.opts.Store.WorthWriting(ctx, `SELECT 1 FROM companion_seen WHERE seen_at < ? LIMIT 1`, cutoff.UTC().UnixMilli())
+		if err != nil {
+			if firstErr != nil {
+				return firstErr
+			}
+			return err
+		}
+		if old {
+			if _, err = s.opts.Store.Exec(ctx, `DELETE FROM companion_seen WHERE seen_at < ?`, cutoff.UTC().UnixMilli()); err != nil {
+				if firstErr != nil {
+					return firstErr
+				}
+				return err
+			}
+		}
+		return firstErr
+	}
 	s.mu.Lock()
 	if !s.dirty {
 		s.mu.Unlock()

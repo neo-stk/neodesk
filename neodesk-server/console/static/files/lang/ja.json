@@ -4472,7 +4472,7 @@
     "manage_tags": "タグを管理",
     "manage_user_groups": "ユーザーグループの管理",
     "manual_groups": "マニュアルグループ",
-    "manual_groups_hint": "このデバイスが属するグループにチェックを入れます。",
+    "manual_groups_hint": "このデバイスの手動グループを 1 つ選ぶか、すべて未選択のままにします。",
     "mark_blocked": "新しいセッションをブロック中",
     "mark_isolated": "隔離中",
     "mark_isolation_pending": "隔離待ち",
@@ -5744,7 +5744,9 @@
     "uptime": "稼働時間",
     "used": "使用済み",
     "used_of": "{used} / {total}",
-    "version": "バージョン"
+    "version": "バージョン",
+    "count_partial": "{total} 台のうち {loaded} 台を表示しています。",
+    "load_more": "さらに読み込む"
   },
   "keys": {
     "api_not_found": "API キーが見つかりません",

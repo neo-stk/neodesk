@@ -38,7 +38,7 @@
 			(m) => {
 				if (gone) return;
 				data = m;
-				picked = [...m.selected];
+				picked = m.selected.slice(0, 1);
 			},
 			(err: unknown) => {
 				if (!gone) loadError = err instanceof Error ? err.message : String(err);
@@ -50,7 +50,7 @@
 	});
 
 	function toggle(guid: string, on: boolean) {
-		picked = on ? [...picked.filter((g) => g !== guid), guid] : picked.filter((g) => g !== guid);
+		picked = on ? [guid] : [];
 	}
 
 	async function submit(e: SubmitEvent) {

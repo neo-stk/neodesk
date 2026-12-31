@@ -49,6 +49,7 @@
 	import Time from '#lib/ui/Time.svelte';
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import type { Column } from '#lib/ui/table.ts';
+	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 
 	const allowed = can('metrics.view');
@@ -57,6 +58,10 @@
 
 	let rows = $state.raw<InventoryRow[]>([]);
 	let peerList = $state(false);
+	let total = $state(0);
+	let totalPages = $state(1);
+	let loadedPages = $state(0);
+	let loadingMore = $state(false);
 	let loaded = $state(false);
 	let loading = $state(false);
 	let loadError = $state<string | null>(null);
@@ -68,23 +73,55 @@
 		const ctrl = new AbortController();
 		inflight = ctrl;
 		loading = true;
+		loadingMore = false;
 		void fieldValues.load(ctrl.signal);
 		try {
 			const out = await listInventory(ctrl.signal);
 			if (inflight !== ctrl) return;
 			rows = out.rows;
 			peerList = out.peerList;
+			total = out.total;
+			totalPages = out.totalPages;
+			loadedPages = out.loadedPages;
 			loadError = null;
 		} catch (err) {
 			if (err instanceof DOMException && err.name === 'AbortError') return;
 			if (inflight !== ctrl) return;
 			rows = [];
+			total = 0;
+			totalPages = 1;
+			loadedPages = 0;
 			loadError = err instanceof Error && err.message ? err.message : '';
 		} finally {
 			if (inflight === ctrl) {
 				loading = false;
 				loaded = true;
 			}
+		}
+	}
+
+	async function loadMore(): Promise<void> {
+		if (loading || loadingMore || loadedPages >= totalPages) return;
+		const ctrl = new AbortController();
+		inflight = ctrl;
+		loadingMore = true;
+		try {
+			const out = await listInventory(ctrl.signal, loadedPages + 1);
+			if (inflight !== ctrl) return;
+			const seen = new Set(rows.map((r) => r.device_id));
+			const added = out.rows.filter((r) => !seen.has(r.device_id));
+			rows = [...rows, ...added];
+			peerList = peerList || out.peerList;
+			total = Math.max(out.total, rows.length);
+			totalPages = out.totalPages;
+			loadedPages = out.loadedPages;
+		} catch (err) {
+			if (err instanceof DOMException && err.name === 'AbortError') return;
+			if (inflight !== ctrl) return;
+			const detail = err instanceof Error && err.message ? err.message : '';
+			toast.error(`${t('inventory.load_failed')} ${detail}`.trim());
+		} finally {
+			if (inflight === ctrl) loadingMore = false;
 		}
 	}
 
@@ -107,8 +144,9 @@
 	});
 
 	const shown = $derived(search ? rows.filter((r) => matches(r, search)) : rows);
+	const hasMore = $derived(loaded && loadError === null && loadedPages < totalPages);
 	const counted = $derived(
-		loadError === null ? joinSentences(countLine(rows, peerList, !!search, shown.length), t) : null
+		loadError === null ? joinSentences(countLine(rows, peerList, !!search, shown.length, total), t) : null
 	);
 
 	/** A system name in the side column fills the search and moves there */
@@ -246,6 +284,9 @@
 				</Toolbar>
 				<div class="count" aria-live="polite">
 					{#if counted && counted.text}<CountLine text={counted.text} values={counted.values} />{/if}
+					{#if hasMore}<Button size="sm" busy={loadingMore} onclick={() => void loadMore()}
+							>{t('inventory.load_more')}</Button
+						>{/if}
 				</div>
 
 				<div class="inventory-table">

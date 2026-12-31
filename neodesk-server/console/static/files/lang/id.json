@@ -4478,7 +4478,7 @@
     "manage_tags": "Kelola tag",
     "manage_user_groups": "Kelola grup pengguna",
     "manual_groups": "Grup manual",
-    "manual_groups_hint": "Centang grup tempat perangkat ini berada.",
+    "manual_groups_hint": "Pilih satu grup manual untuk perangkat ini, atau biarkan semuanya tidak dicentang.",
     "mark_blocked": "Sesi baru diblokir",
     "mark_isolated": "Diisolasi",
     "mark_isolation_pending": "Isolasi tertunda",
@@ -5750,7 +5750,9 @@
     "uptime": "Berjalan selama",
     "used": "Terpakai",
     "used_of": "{used} dari {total}",
-    "version": "Versi"
+    "version": "Versi",
+    "count_partial": "Menampilkan {loaded} dari {total} perangkat.",
+    "load_more": "Muat lainnya"
   },
   "keys": {
     "api_not_found": "Kunci API tidak ditemukan",

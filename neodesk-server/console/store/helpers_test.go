@@ -351,6 +351,9 @@ var laterIndexes = []struct{ key, sqlite, postgres string }{
 	{"users.idx_users_sso",
 		"unique=1 origin=c partial=0 columns=(sso_issuer,sso_subject) sql=CREATE UNIQUE INDEX idx_users_sso ON users(sso_issuer, sso_subject)",
 		"CREATE UNIQUE INDEX idx_users_sso ON users USING btree (sso_issuer, sso_subject)"},
+	{"network_checks.idx_network_checks_latest",
+		"unique=0 origin=c partial=0 columns=(target_id,checked_at,id) sql=CREATE INDEX idx_network_checks_latest ON network_checks (target_id, checked_at DESC, id DESC)",
+		"CREATE INDEX idx_network_checks_latest ON network_checks USING btree (target_id, checked_at DESC, id DESC)"},
 }
 
 // withLater is the catalog of a database as the Go console leaves it with

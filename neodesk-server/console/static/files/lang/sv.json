@@ -4478,7 +4478,7 @@
     "manage_tags": "Hantera taggar",
     "manage_user_groups": "Hantera användargrupper",
     "manual_groups": "Manuella grupper",
-    "manual_groups_hint": "Markera de grupper som enheten hör till.",
+    "manual_groups_hint": "Välj en manuell grupp för den här enheten eller lämna alla omarkerade.",
     "mark_blocked": "Nya sessioner blockerade",
     "mark_isolated": "Isolerad",
     "mark_isolation_pending": "Isolering väntar",
@@ -5750,7 +5750,9 @@
     "uptime": "Drifttid",
     "used": "Använt",
     "used_of": "{used} av {total}",
-    "version": "Version"
+    "version": "Version",
+    "count_partial": "Visar {loaded} av {total} enheter.",
+    "load_more": "Läs in fler"
   },
   "keys": {
     "api_not_found": "API-nyckeln hittades inte",

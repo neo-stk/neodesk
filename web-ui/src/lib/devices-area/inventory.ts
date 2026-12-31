@@ -78,15 +78,23 @@ export function countLine(
 	rows: InventoryRow[],
 	peerList: boolean,
 	searching: boolean,
-	shown: number
+	shown: number,
+	total?: number
 ): Sentence[] {
 	if (!rows.length) return [];
-	if (peerList) return [{ key: 'inventory.count_no_reports', params: { count: rows.length } }];
+	const partial = total !== undefined && total > rows.length;
+	if (peerList) {
+		const out: Sentence[] = [{ key: 'inventory.count_no_reports', params: { count: rows.length } }];
+		if (partial) out.push({ key: 'inventory.count_partial', params: { loaded: rows.length, total } });
+		return out;
+	}
 	const out: Sentence[] = [
-		{
-			key: pluralKey('inventory.count_one', 'inventory.count_many', rows.length),
-			params: { count: rows.length }
-		}
+		partial
+			? { key: 'inventory.count_partial', params: { loaded: rows.length, total } }
+			: {
+					key: pluralKey('inventory.count_one', 'inventory.count_many', rows.length),
+					params: { count: rows.length }
+				}
 	];
 	const loads = rows.map((r) => r.cpu_percent).filter((v): v is number => v !== null);
 	if (loads.length) {

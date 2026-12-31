@@ -4472,7 +4472,7 @@
     "manage_tags": "Administrar etiquetas",
     "manage_user_groups": "Administrar grupos de usuarios",
     "manual_groups": "Grupos manuales",
-    "manual_groups_hint": "Marque los grupos a los que pertenece este dispositivo.",
+    "manual_groups_hint": "Elige un grupo manual para este dispositivo o deja todos sin marcar.",
     "mark_blocked": "Sesiones nuevas bloqueadas",
     "mark_isolated": "Aislado",
     "mark_isolation_pending": "Aislamiento pendiente",
@@ -5744,7 +5744,9 @@
     "uptime": "Tiempo encendido",
     "used": "Usado",
     "used_of": "{used} de {total}",
-    "version": "Versión"
+    "version": "Versión",
+    "count_partial": "Mostrando {loaded} de {total} dispositivos.",
+    "load_more": "Cargar más"
   },
   "keys": {
     "api_not_found": "Clave API no encontrada",

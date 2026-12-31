@@ -38,6 +38,21 @@ describe('popups of checkboxes on Devices', () => {
 		render(TagFilter, { tags: ['office', 'scanner'], selected: [], onchange: () => {} });
 		await expectDisclosure(screen.getByRole('button', { name: /devices\.tags/ }));
 	});
+
+	test('Tags still lists a selected tag after it is removed from every device so it can be unchecked', async () => {
+		let next: string[] | null = null;
+		const user = userEvent.setup();
+		render(TagFilter, {
+			tags: ['office'],
+			selected: ['retired'],
+			onchange: (s) => (next = s)
+		});
+		await user.click(screen.getByRole('button', { name: /devices\.tags/ }));
+		const retired = screen.getByLabelText('retired') as HTMLInputElement;
+		expect(retired.checked).toBe(true);
+		await user.click(retired);
+		expect(next).toEqual([]);
+	});
 });
 
 /**

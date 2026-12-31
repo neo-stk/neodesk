@@ -4545,7 +4545,7 @@
     "manage_tags": "إدارة الوسوم",
     "manage_user_groups": "إدارة مجموعات المستخدمين",
     "manual_groups": "المجموعات اليدوية",
-    "manual_groups_hint": "حدّد المجموعات التي ينتمي إليها هذا الجهاز.",
+    "manual_groups_hint": "اختر مجموعة يدوية واحدة لهذا الجهاز، أو اتركها جميعًا غير محددة.",
     "mark_blocked": "الجلسات الجديدة محظورة",
     "mark_isolated": "معزول",
     "mark_isolation_pending": "العزل قيد الانتظار",
@@ -5829,7 +5829,9 @@
     "uptime": "يعمل منذ",
     "used": "المستخدم",
     "used_of": "{used} من {total}",
-    "version": "الإصدار"
+    "version": "الإصدار",
+    "count_partial": "عرض {loaded} من أصل {total} جهازًا.",
+    "load_more": "تحميل المزيد"
   },
   "keys": {
     "api_not_found": "لم يتم العثور على مفتاح API",

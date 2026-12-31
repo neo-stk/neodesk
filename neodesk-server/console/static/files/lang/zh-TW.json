@@ -4472,7 +4472,7 @@
     "manage_tags": "管理標籤",
     "manage_user_groups": "管理用戶組",
     "manual_groups": "手動分組",
-    "manual_groups_hint": "勾選此裝置所屬的群組。",
+    "manual_groups_hint": "為此裝置選擇一個手動群組，或全部不勾選。",
     "mark_blocked": "已封鎖新的工作階段",
     "mark_isolated": "已隔離",
     "mark_isolation_pending": "隔離待確認",
@@ -5744,7 +5744,9 @@
     "uptime": "運作時間",
     "used": "已使用",
     "used_of": "{used} / {total}",
-    "version": "版本"
+    "version": "版本",
+    "count_partial": "已顯示 {loaded} / {total} 台裝置。",
+    "load_more": "載入更多"
   },
   "keys": {
     "api_not_found": "未找到 API 密鑰",
