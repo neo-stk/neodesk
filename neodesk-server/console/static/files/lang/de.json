@@ -5097,6 +5097,26 @@
       "what": "Die Sitzung zu {name} wurde nicht gestartet.",
       "why": "Der Server konnte nicht feststellen, ob die Sitzung aufgezeichnet werden muss.",
       "todo": "Versuch es gleich noch einmal. Wenn es wieder passiert, bitte einen Administrator, in das Protokoll des Servers zu sehen."
+    },
+    "rdp_no_tls": {
+      "what": "{name} bietet keine TLS-Verschlüsselung an.",
+      "why": "Die Einstellungen des Computers in NeoDesk verlangen TLS oder nennen ein vertrauenswürdiges Zertifikat, deshalb hat der Server keine Verbindung aufgebaut.",
+      "todo": "Schalte TLS auf dem Computer ein. Oder stelle „TLS-Verschlüsselung“ in seinen Einstellungen in NeoDesk auf „Wenn der Computer es unterstützt“ und leere das Feld „Fingerabdruck des vertrauenswürdigen Zertifikats“."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} zeigt ein anderes Zertifikat als das vertrauenswürdige.",
+      "why": "Der Computer hat vielleicht ein neues Zertifikat, oder unter seiner Adresse antwortet ein anderer Computer.",
+      "todo": "Wenn du ein neues Zertifikat erwartet hast, ändere „Fingerabdruck des vertrauenswürdigen Zertifikats“ in seinen Einstellungen in NeoDesk. Verbinde dich dann neu."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Das Zertifikat von {name} ist nicht vertrauenswürdig.",
+      "why": "Der Server kann nicht prüfen, wer es ausgestellt hat, und noch hat es niemand bestätigt.",
+      "todo": "Verbinde dich neu, vergleiche den Fingerabdruck mit dem des Computers und vertraue dem Zertifikat, wenn beide gleich sind."
+    },
+    "rdp_tls_off": {
+      "what": "Das Zertifikat von {name} kann nicht geprüft werden.",
+      "why": "Für diesen Computer ist die TLS-Verschlüsselung aus, aber ein vertrauenswürdiges Zertifikat ist gespeichert.",
+      "todo": "Stelle „TLS-Verschlüsselung“ in seinen Einstellungen in NeoDesk auf „Erforderlich“. Verbinde dich dann neu."
     }
   },
   "file_transfer": {

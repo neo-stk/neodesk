@@ -5126,6 +5126,26 @@
       "what": "Sesiunea cu {name} nu a pornit.",
       "why": "Serverul nu a putut stabili dacă sesiunea trebuie înregistrată.",
       "todo": "Încearcă din nou peste câteva momente. Dacă se repetă, roagă un administrator să verifice jurnalul serverului."
+    },
+    "rdp_no_tls": {
+      "what": "{name} nu oferă criptare TLS.",
+      "why": "Setările computerului din NeoDesk cer TLS sau indică un certificat de încredere, așa că serverul nu s-a conectat.",
+      "todo": "Activați TLS pe computer. Sau setați „Criptare TLS” la „Când computerul o acceptă” în setările computerului din NeoDesk și goliți câmpul „Amprenta certificatului de încredere”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} arată alt certificat decât cel de încredere.",
+      "why": "Computerul poate avea un certificat nou sau alt computer răspunde la adresa lui.",
+      "todo": "Dacă așteptați un certificat nou, modificați „Amprenta certificatului de încredere” în setările computerului din NeoDesk. Apoi reconectați-vă."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Certificatul computerului {name} nu este de încredere.",
+      "why": "Serverul nu poate verifica cine l-a emis și nimeni nu l-a confirmat încă.",
+      "todo": "Reconectați-vă, comparați amprenta cu cea a computerului și acordați încredere certificatului dacă se potrivesc."
+    },
+    "rdp_tls_off": {
+      "what": "Certificatul computerului {name} nu poate fi verificat.",
+      "why": "Criptarea TLS este oprită pentru acest computer, dar există un certificat de încredere salvat.",
+      "todo": "Setați „Criptare TLS” la „Obligatorie” în setările computerului din NeoDesk. Apoi reconectați-vă."
     }
   },
   "file_transfer": {

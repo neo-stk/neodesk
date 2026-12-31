@@ -389,6 +389,17 @@ describe('a session that must be recorded', () => {
 		expect(upload.finish).toHaveBeenCalledExactlyOnceWith('closed', 0);
 	});
 
+	test('an RDP refusal says what to change, and no note about video shows', async () => {
+		vi.stubGlobal('location', { ...location, protocol: 'http:', hostname: 'console.example.com' });
+		const { v, s, c } = setup(data({ capabilities: { transport: 'rdp', remote_target: true } }));
+		await vi.advanceTimersByTimeAsync(0);
+		c.emit('error', 'The computer offers no TLS encryption.', { reason: 'rdp_no_tls' });
+		expect(v.httpWarning).toBe(false);
+		expect(s.outcomeKind).toBe('rdp_no_tls');
+		expect(s.tryText).toContain('TLS encryption');
+		v.closeAll();
+	});
+
 	test('an RDP try refused for its certificate ends its recording; the one after Trust gets its own', async () => {
 		const { v, c } = setup(data({ capabilities: { transport: 'rdp', remote_target: true } }));
 		await vi.advanceTimersByTimeAsync(0);

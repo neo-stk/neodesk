@@ -5103,6 +5103,26 @@
       "what": "{name} oturumu başlamadı.",
       "why": "Sunucu, oturumun kaydedilmesi gerekip gerekmediğini belirleyemedi.",
       "todo": "Birazdan tekrar dene. Tekrarlanırsa bir yöneticiden sunucunun günlüğüne bakmasını iste."
+    },
+    "rdp_no_tls": {
+      "what": "{name} TLS şifrelemesi sunmuyor.",
+      "why": "NeoDesk'teki ayarları TLS istiyor veya güvenilen bir sertifika belirtiyor, bu yüzden sunucu bağlanmadı.",
+      "todo": "Bilgisayarda TLS'yi açın. Ya da NeoDesk'teki ayarlarında “TLS şifrelemesi” seçeneğini “Bilgisayar destekliyorsa” olarak ayarlayın ve “Güvenilen sertifika parmak izi” alanını boşaltın."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} güvenilen sertifikadan farklı bir sertifika gösteriyor.",
+      "why": "Bilgisayarın yeni bir sertifikası olabilir veya adresinde başka bir bilgisayar yanıt veriyor olabilir.",
+      "todo": "Yeni bir sertifika bekliyorsanız NeoDesk'teki ayarlarında “Güvenilen sertifika parmak izi” alanını değiştirin. Sonra yeniden bağlanın."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "{name} sertifikasına güvenilmiyor.",
+      "why": "Sunucu sertifikayı kimin verdiğini denetleyemiyor ve henüz kimse onaylamadı.",
+      "todo": "Yeniden bağlanın, parmak izini bilgisayarınkiyle karşılaştırın ve aynıysa sertifikaya güvenin."
+    },
+    "rdp_tls_off": {
+      "what": "{name} sertifikası denetlenemiyor.",
+      "why": "Bu bilgisayar için TLS şifrelemesi kapalı, ama güvenilen bir sertifika kayıtlı.",
+      "todo": "NeoDesk'teki ayarlarında “TLS şifrelemesi” seçeneğini “Zorunlu” olarak ayarlayın. Sonra yeniden bağlanın."
     }
   },
   "file_transfer": {

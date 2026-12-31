@@ -5103,6 +5103,26 @@
       "what": "Istunto kohteeseen {name} ei alkanut.",
       "why": "Palvelin ei saanut selville, pitääkö istunto tallentaa.",
       "todo": "Yritä hetken kuluttua uudelleen. Jos tämä toistuu, pyydä ylläpitäjää katsomaan palvelimen lokia."
+    },
+    "rdp_no_tls": {
+      "what": "{name} ei tarjoa TLS-salausta.",
+      "why": "Tietokoneen asetukset NeoDeskissä vaativat TLS:n tai nimeävät luotetun varmenteen, joten palvelin ei yhdistänyt.",
+      "todo": "Ota TLS käyttöön tietokoneessa. Tai aseta ”TLS-salaus” arvoon ”Kun tietokone tukee sitä” sen NeoDesk-asetuksissa ja tyhjennä kenttä ”Luotetun varmenteen sormenjälki”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} näyttää eri varmenteen kuin luotettu.",
+      "why": "Tietokoneella voi olla uusi varmenne, tai sen osoitteessa vastaa toinen tietokone.",
+      "todo": "Jos odotit uutta varmennetta, muuta ”Luotetun varmenteen sormenjälki” sen NeoDesk-asetuksissa. Yhdistä sitten uudelleen."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Laitteen {name} varmenteeseen ei luoteta.",
+      "why": "Palvelin ei voi tarkistaa, kuka sen on myöntänyt, eikä kukaan ole vielä vahvistanut sitä.",
+      "todo": "Yhdistä uudelleen, vertaa sormenjälkeä tietokoneen sormenjälkeen ja luota varmenteeseen, jos ne täsmäävät."
+    },
+    "rdp_tls_off": {
+      "what": "Laitteen {name} varmennetta ei voi tarkistaa.",
+      "why": "TLS-salaus on pois päältä tälle tietokoneelle, mutta sille on tallennettu luotettu varmenne.",
+      "todo": "Aseta ”TLS-salaus” arvoon ”Pakollinen” sen NeoDesk-asetuksissa. Yhdistä sitten uudelleen."
     }
   },
   "file_transfer": {

@@ -71,7 +71,7 @@ func (s *Server) handleRemoteTargetTunnel(w http.ResponseWriter, r *http.Request
 		log.Printf("[remote-target] session to %s refused: %v", target.ID, err)
 		writeCtx, cancel := context.WithTimeout(r.Context(), remoteTargetCheckTimeout)
 		defer cancel()
-		_ = ws.Write(writeCtx, websocket.MessageText, guacError(err.Error()))
+		_ = ws.Write(writeCtx, websocket.MessageText, guacError(err))
 		_ = ws.Close(websocket.StatusNormalClosure, "session refused")
 		return
 	}

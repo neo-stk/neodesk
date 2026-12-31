@@ -5103,6 +5103,26 @@
       "what": "Sesi ke {name} tidak dimulai.",
       "why": "Server tidak dapat memastikan apakah sesi harus direkam.",
       "todo": "Coba lagi sebentar lagi. Jika terus terjadi, minta administrator memeriksa log server."
+    },
+    "rdp_no_tls": {
+      "what": "{name} tidak menawarkan enkripsi TLS.",
+      "why": "Pengaturannya di NeoDesk meminta TLS atau menyebutkan sertifikat tepercaya, jadi server tidak tersambung.",
+      "todo": "Aktifkan TLS di komputer. Atau atur “Enkripsi TLS” ke “Jika komputer mendukungnya” di pengaturannya di NeoDesk dan kosongkan “Sidik jari sertifikat tepercaya”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} menunjukkan sertifikat yang berbeda dari yang tepercaya.",
+      "why": "Komputer itu mungkin punya sertifikat baru, atau komputer lain menjawab di alamatnya.",
+      "todo": "Jika Anda memang menunggu sertifikat baru, ubah “Sidik jari sertifikat tepercaya” di pengaturannya di NeoDesk. Lalu sambungkan ulang."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Sertifikat {name} tidak tepercaya.",
+      "why": "Server tidak dapat memeriksa siapa yang menerbitkannya, dan belum ada yang mengonfirmasinya.",
+      "todo": "Sambungkan ulang, bandingkan sidik jari dengan milik komputer, dan percayai sertifikat jika cocok."
+    },
+    "rdp_tls_off": {
+      "what": "Sertifikat {name} tidak dapat diperiksa.",
+      "why": "Enkripsi TLS dimatikan untuk komputer ini, tetapi ada sertifikat tepercaya yang tersimpan untuknya.",
+      "todo": "Atur “Enkripsi TLS” ke “Wajib” di pengaturannya di NeoDesk. Lalu sambungkan ulang."
     }
   },
   "file_transfer": {

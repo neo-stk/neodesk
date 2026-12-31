@@ -5103,6 +5103,26 @@
       "what": "Phiên đến {name} chưa bắt đầu.",
       "why": "Máy chủ không xác định được phiên có phải được ghi lại hay không.",
       "todo": "Hãy thử lại sau giây lát. Nếu vẫn xảy ra, hãy nhờ quản trị viên xem nhật ký của máy chủ."
+    },
+    "rdp_no_tls": {
+      "what": "{name} không hỗ trợ mã hóa TLS.",
+      "why": "Cài đặt của máy này trong NeoDesk yêu cầu TLS hoặc nêu một chứng chỉ tin cậy, nên máy chủ đã không kết nối.",
+      "todo": "Hãy bật TLS trên máy tính. Hoặc đặt “Mã hóa TLS” thành “Khi máy tính hỗ trợ” trong cài đặt của máy này trong NeoDesk và xóa trống “Dấu vân tay chứng chỉ tin cậy”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} đưa ra chứng chỉ khác với chứng chỉ tin cậy.",
+      "why": "Máy tính có thể có chứng chỉ mới, hoặc một máy khác đang trả lời tại địa chỉ của nó.",
+      "todo": "Nếu bạn biết có chứng chỉ mới, hãy đổi “Dấu vân tay chứng chỉ tin cậy” trong cài đặt của máy này trong NeoDesk. Sau đó kết nối lại."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Chứng chỉ của {name} không đáng tin cậy.",
+      "why": "Máy chủ không kiểm tra được ai đã cấp chứng chỉ, và chưa có ai xác nhận nó.",
+      "todo": "Hãy kết nối lại, so sánh dấu vân tay với dấu vân tay của máy tính và tin cậy chứng chỉ nếu chúng khớp."
+    },
+    "rdp_tls_off": {
+      "what": "Không thể kiểm tra chứng chỉ của {name}.",
+      "why": "Mã hóa TLS đang tắt cho máy tính này, nhưng có một chứng chỉ tin cậy được lưu cho nó.",
+      "todo": "Hãy đặt “Mã hóa TLS” thành “Bắt buộc” trong cài đặt của máy này trong NeoDesk. Sau đó kết nối lại."
     }
   },
   "file_transfer": {

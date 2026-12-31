@@ -37,6 +37,9 @@ Where the codes come from:
   start (`recording_required`), or when the server can't read the rule for
   about 10 seconds (`recording_rule_unread`), and ends when the server stops taking it
   (`recording_failed`); the server's reason goes under Details.
+- The server's check of an RDP target's TLS and certificate before it
+  connects (`neodesk-server/api/remote_target_certificate.go`): the reason is
+  the third value of the `error` instruction it sends.
 
 The texts are the `failure.<reason>.what`, `.why`, `.todo` keys of the
 console's language files (`todo_ask` for someone who may not unblock).
@@ -437,6 +440,38 @@ code and the language files say the same.
 | what | The session to {name} ended because its recording stopped. | Die Sitzung zu {name} wurde beendet, weil ihre Aufzeichnung abgebrochen ist. |
 | why | Every session to {name} is recorded, and the server stopped taking the recording. | Jede Sitzung zu {name} wird aufgezeichnet, und der Server hat die Aufzeichnung nicht mehr angenommen. |
 | todo | Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect. | Bitte einen Administrator, den Speicher für Aufzeichnungen unter Einstellungen, Gerätestandards, Aufzeichnung zu prüfen, und verbinde dich dann neu. |
+
+## `rdp_no_tls`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | {name} offers no TLS encryption. | {name} bietet keine TLS-Verschlüsselung an. |
+| why | Its settings in NeoDesk ask for TLS or name a trusted certificate, so the server did not connect. | Die Einstellungen des Computers in NeoDesk verlangen TLS oder nennen ein vertrauenswürdiges Zertifikat, deshalb hat der Server keine Verbindung aufgebaut. |
+| todo | Turn on TLS on the computer. Or set “TLS encryption” to “When the computer supports it” in its settings in NeoDesk and empty “Trusted certificate fingerprint”. | Schalte TLS auf dem Computer ein. Oder stelle „TLS-Verschlüsselung“ in seinen Einstellungen in NeoDesk auf „Wenn der Computer es unterstützt“ und leere das Feld „Fingerabdruck des vertrauenswürdigen Zertifikats“. |
+
+## `rdp_other_certificate`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | {name} shows another certificate than the trusted one. | {name} zeigt ein anderes Zertifikat als das vertrauenswürdige. |
+| why | The computer may have a new certificate, or another computer answers at its address. | Der Computer hat vielleicht ein neues Zertifikat, oder unter seiner Adresse antwortet ein anderer Computer. |
+| todo | If you expected a new certificate, change “Trusted certificate fingerprint” in its settings in NeoDesk. Then reconnect. | Wenn du ein neues Zertifikat erwartet hast, ändere „Fingerabdruck des vertrauenswürdigen Zertifikats“ in seinen Einstellungen in NeoDesk. Verbinde dich dann neu. |
+
+## `rdp_untrusted_certificate`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | The certificate of {name} is not trusted. | Das Zertifikat von {name} ist nicht vertrauenswürdig. |
+| why | The server can't check who issued it, and nobody has confirmed it yet. | Der Server kann nicht prüfen, wer es ausgestellt hat, und noch hat es niemand bestätigt. |
+| todo | Reconnect, compare the fingerprint with the computer's and trust the certificate if they match. | Verbinde dich neu, vergleiche den Fingerabdruck mit dem des Computers und vertraue dem Zertifikat, wenn beide gleich sind. |
+
+## `rdp_tls_off`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | The certificate of {name} can't be checked. | Das Zertifikat von {name} kann nicht geprüft werden. |
+| why | TLS encryption is off for this computer, but a trusted certificate is saved for it. | Für diesen Computer ist die TLS-Verschlüsselung aus, aber ein vertrauenswürdiges Zertifikat ist gespeichert. |
+| todo | Set “TLS encryption” to “Required” in its settings in NeoDesk. Then reconnect. | Stelle „TLS-Verschlüsselung“ in seinen Einstellungen in NeoDesk auf „Erforderlich“. Verbinde dich dann neu. |
 
 ## `unknown`
 

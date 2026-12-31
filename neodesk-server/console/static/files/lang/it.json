@@ -5097,6 +5097,26 @@
       "what": "La sessione con {name} non è partita.",
       "why": "Il server non è riuscito a stabilire se la sessione deve essere registrata.",
       "todo": "Riprova tra un momento. Se succede ancora, chiedi a un amministratore di guardare il log del server."
+    },
+    "rdp_no_tls": {
+      "what": "{name} non offre la crittografia TLS.",
+      "why": "Le sue impostazioni in NeoDesk richiedono TLS o indicano un certificato attendibile, quindi il server non si è collegato.",
+      "todo": "Attiva TLS sul computer. Oppure imposta «Crittografia TLS» su «Se il computer la supporta» nelle sue impostazioni in NeoDesk e svuota «Impronta del certificato attendibile»."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} mostra un certificato diverso da quello attendibile.",
+      "why": "Il computer potrebbe avere un nuovo certificato, oppure un altro computer risponde al suo indirizzo.",
+      "todo": "Se aspettavi un nuovo certificato, cambia «Impronta del certificato attendibile» nelle sue impostazioni in NeoDesk. Poi ricollegati."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Il certificato di {name} non è attendibile.",
+      "why": "Il server non può controllare chi lo ha emesso e nessuno lo ha ancora confermato.",
+      "todo": "Ricollegati, confronta l'impronta con quella del computer e considera attendibile il certificato se coincidono."
+    },
+    "rdp_tls_off": {
+      "what": "Il certificato di {name} non può essere controllato.",
+      "why": "La crittografia TLS è disattivata per questo computer, ma è salvato un certificato attendibile.",
+      "todo": "Imposta «Crittografia TLS» su «Obbligatoria» nelle sue impostazioni in NeoDesk. Poi ricollegati."
     }
   },
   "file_transfer": {

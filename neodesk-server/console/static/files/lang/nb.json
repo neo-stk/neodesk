@@ -5103,6 +5103,26 @@
       "what": "Økten til {name} startet ikke.",
       "why": "Serveren kunne ikke avgjøre om økten må tas opp.",
       "todo": "Prøv igjen om et øyeblikk. Hvis det fortsetter, be en administrator se i serverens logg."
+    },
+    "rdp_no_tls": {
+      "what": "{name} tilbyr ingen TLS-kryptering.",
+      "why": "Innstillingene til maskinen i NeoDesk krever TLS eller oppgir et klarert sertifikat, så serveren koblet ikke til.",
+      "todo": "Slå på TLS på maskinen. Eller sett «TLS-kryptering» til «Når maskinen støtter det» i innstillingene til maskinen i NeoDesk, og tøm feltet «Fingeravtrykk for klarert sertifikat»."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} viser et annet sertifikat enn det klarerte.",
+      "why": "Maskinen kan ha fått et nytt sertifikat, eller en annen maskin svarer på adressen.",
+      "todo": "Hvis du ventet et nytt sertifikat, endrer du «Fingeravtrykk for klarert sertifikat» i innstillingene til maskinen i NeoDesk. Koble deretter til igjen."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Sertifikatet til {name} er ikke klarert.",
+      "why": "Serveren kan ikke kontrollere hvem som har utstedt det, og ingen har bekreftet det ennå.",
+      "todo": "Koble til igjen, sammenlign fingeravtrykket med maskinens, og klarer sertifikatet hvis de er like."
+    },
+    "rdp_tls_off": {
+      "what": "Sertifikatet til {name} kan ikke kontrolleres.",
+      "why": "TLS-kryptering er av for denne maskinen, men et klarert sertifikat er lagret for den.",
+      "todo": "Sett «TLS-kryptering» til «Påkrevd» i innstillingene til maskinen i NeoDesk. Koble deretter til igjen."
     }
   },
   "file_transfer": {

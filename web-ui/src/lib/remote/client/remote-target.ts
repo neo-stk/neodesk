@@ -252,7 +252,8 @@ export class RemoteTargetSession {
 				this._ask();
 				break;
 			case 'error':
-				this._fail(args[0] || 'RDP/VNC connection failed', Number(args[1]) || 0);
+				// The third value is the server's own: the reason of a refusal
+				this._fail(args[0] || 'RDP/VNC connection failed', Number(args[1]) || 0, args[2]);
 				break;
 			case 'disconnect':
 				this.socket?.close();
@@ -287,7 +288,7 @@ export class RemoteTargetSession {
 		this.emit('password_required');
 	}
 
-	_fail(message: string, status: number): void {
+	_fail(message: string, status: number, reason?: string): void {
 		// guacd tells the cause first, then that the session was aborted
 		if (this.failed) return;
 		this.failed = true;
@@ -305,7 +306,8 @@ export class RemoteTargetSession {
 			this.emit('login_error', message);
 			return;
 		}
-		this.emit('error', message);
+		if (reason) this.emit('error', message, { reason });
+		else this.emit('error', message);
 		this.setState('error');
 	}
 

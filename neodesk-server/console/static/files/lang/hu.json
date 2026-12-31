@@ -5103,6 +5103,26 @@
       "what": "A munkamenet nem indult el ezzel: {name}.",
       "why": "A szerver nem tudta megállapítani, hogy a munkamenetet rögzíteni kell-e.",
       "todo": "Próbáld újra egy kis idő múlva. Ha újra előfordul, kérj meg egy rendszergazdát, hogy nézze meg a szerver naplóját."
+    },
+    "rdp_no_tls": {
+      "what": "A(z) {name} nem kínál TLS-titkosítást.",
+      "why": "A NeoDesk-beállításai TLS-t kérnek vagy megbízható tanúsítványt adnak meg, ezért a kiszolgáló nem csatlakozott.",
+      "todo": "Kapcsolja be a TLS-t a számítógépen. Vagy állítsa a(z) „TLS-titkosítás” beállítást erre: „Ha a számítógép támogatja” a NeoDesk-beállításaiban, és ürítse ki a(z) „Megbízható tanúsítvány ujjlenyomata” mezőt."
+    },
+    "rdp_other_certificate": {
+      "what": "A(z) {name} nem a megbízható tanúsítványt mutatja.",
+      "why": "Lehet, hogy a számítógépnek új tanúsítványa van, vagy másik számítógép válaszol a címén.",
+      "todo": "Ha új tanúsítványra számított, módosítsa a(z) „Megbízható tanúsítvány ujjlenyomata” mezőt a NeoDesk-beállításaiban. Ezután csatlakozzon újra."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "A(z) {name} tanúsítványa nem megbízható.",
+      "why": "A kiszolgáló nem tudja ellenőrizni, ki állította ki, és még senki sem hagyta jóvá.",
+      "todo": "Csatlakozzon újra, hasonlítsa össze az ujjlenyomatot a számítógépével, és ha egyeznek, bízzon meg a tanúsítványban."
+    },
+    "rdp_tls_off": {
+      "what": "A(z) {name} tanúsítványa nem ellenőrizhető.",
+      "why": "Ennél a számítógépnél a TLS-titkosítás ki van kapcsolva, de megbízható tanúsítvány van hozzá mentve.",
+      "todo": "Állítsa a(z) „TLS-titkosítás” beállítást erre: „Kötelező” a NeoDesk-beállításaiban. Ezután csatlakozzon újra."
     }
   },
   "file_transfer": {

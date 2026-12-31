@@ -5097,6 +5097,26 @@
       "what": "La session vers {name} n'a pas démarré.",
       "why": "Le serveur n'a pas pu déterminer si la session doit être enregistrée.",
       "todo": "Réessayez dans un instant. Si cela se reproduit, demandez à un administrateur de consulter le journal du serveur."
+    },
+    "rdp_no_tls": {
+      "what": "{name} ne propose pas de chiffrement TLS.",
+      "why": "Ses paramètres dans NeoDesk exigent TLS ou indiquent un certificat de confiance, le serveur ne s'est donc pas connecté.",
+      "todo": "Activez TLS sur l'ordinateur. Ou réglez « Chiffrement TLS » sur « Si l'ordinateur le prend en charge » dans ses paramètres NeoDesk et videz le champ « Empreinte du certificat de confiance »."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} présente un autre certificat que celui de confiance.",
+      "why": "L'ordinateur a peut-être un nouveau certificat, ou un autre ordinateur répond à son adresse.",
+      "todo": "Si vous attendiez un nouveau certificat, modifiez « Empreinte du certificat de confiance » dans ses paramètres NeoDesk. Reconnectez-vous ensuite."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Le certificat de {name} n'est pas approuvé.",
+      "why": "Le serveur ne peut pas vérifier qui l'a émis, et personne ne l'a encore confirmé.",
+      "todo": "Reconnectez-vous, comparez l'empreinte à celle de l'ordinateur et approuvez le certificat si elles correspondent."
+    },
+    "rdp_tls_off": {
+      "what": "Le certificat de {name} ne peut pas être vérifié.",
+      "why": "Le chiffrement TLS est désactivé pour cet ordinateur, mais un certificat de confiance est enregistré.",
+      "todo": "Réglez « Chiffrement TLS » sur « Obligatoire » dans ses paramètres NeoDesk. Reconnectez-vous ensuite."
     }
   },
   "file_transfer": {

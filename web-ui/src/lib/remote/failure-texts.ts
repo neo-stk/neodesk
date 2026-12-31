@@ -253,6 +253,26 @@ export const FAILURE_TEXTS = {
 		why: 'Every session to {name} is recorded, and the server stopped taking the recording.',
 		todo: 'Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect.'
 	},
+	rdp_no_tls: {
+		what: '{name} offers no TLS encryption.',
+		why: 'Its settings in NeoDesk ask for TLS or name a trusted certificate, so the server did not connect.',
+		todo: 'Turn on TLS on the computer. Or set “TLS encryption” to “When the computer supports it” in its settings in NeoDesk and empty “Trusted certificate fingerprint”.'
+	},
+	rdp_other_certificate: {
+		what: '{name} shows another certificate than the trusted one.',
+		why: 'The computer may have a new certificate, or another computer answers at its address.',
+		todo: 'If you expected a new certificate, change “Trusted certificate fingerprint” in its settings in NeoDesk. Then reconnect.'
+	},
+	rdp_untrusted_certificate: {
+		what: 'The certificate of {name} is not trusted.',
+		why: "The server can't check who issued it, and nobody has confirmed it yet.",
+		todo: "Reconnect, compare the fingerprint with the computer's and trust the certificate if they match."
+	},
+	rdp_tls_off: {
+		what: "The certificate of {name} can't be checked.",
+		why: 'TLS encryption is off for this computer, but a trusted certificate is saved for it.',
+		todo: 'Set “TLS encryption” to “Required” in its settings in NeoDesk. Then reconnect.'
+	},
 	unknown: {
 		what: 'Could not connect to {name}.',
 		why: 'The cause is not known. The details below show what this browser saw.',

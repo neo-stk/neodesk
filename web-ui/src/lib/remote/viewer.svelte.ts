@@ -623,7 +623,8 @@ export class Viewer {
 				location.protocol === 'http:' &&
 				location.hostname !== 'localhost' &&
 				location.hostname !== '127.0.0.1';
-			if (insecure) this.httpWarning = true;
+			// Only these sessions send video the browser decodes; RDP and VNC send pictures
+			if (insecure && this.transport === 'rd') this.httpWarning = true;
 		}
 		this.sessions = [...this.sessions, s];
 		this.switchTo(deviceId);

@@ -5097,6 +5097,26 @@
       "what": "La sesión con {name} no se inició.",
       "why": "El servidor no pudo determinar si la sesión debe grabarse.",
       "todo": "Inténtalo de nuevo en un momento. Si sigue pasando, pide a un administrador que mire el registro del servidor."
+    },
+    "rdp_no_tls": {
+      "what": "{name} no ofrece cifrado TLS.",
+      "why": "Su configuración en NeoDesk exige TLS o indica un certificado de confianza, por eso el servidor no se conectó.",
+      "todo": "Active TLS en el equipo. O ponga «Cifrado TLS» en «Cuando el equipo lo admita» en su configuración de NeoDesk y vacíe «Huella del certificado de confianza»."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} muestra un certificado distinto del de confianza.",
+      "why": "Puede que el equipo tenga un certificado nuevo o que otro equipo responda en su dirección.",
+      "todo": "Si esperaba un certificado nuevo, cambie «Huella del certificado de confianza» en su configuración de NeoDesk. Después, vuelva a conectarse."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "El certificado de {name} no es de confianza.",
+      "why": "El servidor no puede comprobar quién lo emitió y nadie lo ha confirmado todavía.",
+      "todo": "Vuelva a conectarse, compare la huella con la del equipo y confíe en el certificado si coinciden."
+    },
+    "rdp_tls_off": {
+      "what": "No se puede comprobar el certificado de {name}.",
+      "why": "El cifrado TLS está desactivado para este equipo, pero hay un certificado de confianza guardado.",
+      "todo": "Ponga «Cifrado TLS» en «Obligatorio» en su configuración de NeoDesk. Después, vuelva a conectarse."
     }
   },
   "file_transfer": {

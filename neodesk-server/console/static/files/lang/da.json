@@ -5103,6 +5103,26 @@
       "what": "Sessionen til {name} startede ikke.",
       "why": "Serveren kunne ikke afgøre, om sessionen skal optages.",
       "todo": "Prøv igen om et øjeblik. Hvis det bliver ved, så bed en administrator om at se i serverens log."
+    },
+    "rdp_no_tls": {
+      "what": "{name} tilbyder ingen TLS-kryptering.",
+      "why": "Computerens indstillinger i NeoDesk kræver TLS eller angiver et betroet certifikat, så serveren oprettede ikke forbindelse.",
+      "todo": "Slå TLS til på computeren. Eller sæt “TLS-kryptering” til “Når computeren understøtter det” i dens indstillinger i NeoDesk, og tøm feltet “Fingeraftryk for betroet certifikat”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} viser et andet certifikat end det betroede.",
+      "why": "Computeren har måske et nyt certifikat, eller en anden computer svarer på dens adresse.",
+      "todo": "Hvis du ventede et nyt certifikat, så ret “Fingeraftryk for betroet certifikat” i dens indstillinger i NeoDesk. Opret derefter forbindelse igen."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Der er ikke tillid til certifikatet fra {name}.",
+      "why": "Serveren kan ikke kontrollere, hvem der har udstedt det, og ingen har bekræftet det endnu.",
+      "todo": "Opret forbindelse igen, sammenlign fingeraftrykket med computerens, og hav tillid til certifikatet, hvis de er ens."
+    },
+    "rdp_tls_off": {
+      "what": "Certifikatet fra {name} kan ikke kontrolleres.",
+      "why": "TLS-kryptering er slået fra for denne computer, men der er gemt et betroet certifikat til den.",
+      "todo": "Sæt “TLS-kryptering” til “Påkrævet” i dens indstillinger i NeoDesk. Opret derefter forbindelse igen."
     }
   },
   "file_transfer": {

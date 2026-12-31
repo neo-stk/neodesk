@@ -5103,6 +5103,26 @@
       "what": "Sessionen till {name} startade inte.",
       "why": "Servern kunde inte avgöra om sessionen måste spelas in.",
       "todo": "Försök igen om en stund. Om det fortsätter hända, be en administratör titta i serverns logg."
+    },
+    "rdp_no_tls": {
+      "what": "{name} erbjuder ingen TLS-kryptering.",
+      "why": "Datorns inställningar i NeoDesk kräver TLS eller anger ett betrott certifikat, så servern anslöt inte.",
+      "todo": "Slå på TLS på datorn. Eller sätt ”TLS-kryptering” till ”När datorn stöder det” i datorns inställningar i NeoDesk och töm fältet ”Fingeravtryck för betrott certifikat”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} visar ett annat certifikat än det betrodda.",
+      "why": "Datorn kan ha ett nytt certifikat, eller så svarar en annan dator på dess adress.",
+      "todo": "Om du väntade dig ett nytt certifikat ändrar du ”Fingeravtryck för betrott certifikat” i datorns inställningar i NeoDesk. Anslut sedan igen."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "Certifikatet från {name} är inte betrott.",
+      "why": "Servern kan inte kontrollera vem som har utfärdat det, och ingen har bekräftat det än.",
+      "todo": "Anslut igen, jämför fingeravtrycket med datorns och lita på certifikatet om de stämmer överens."
+    },
+    "rdp_tls_off": {
+      "what": "Certifikatet från {name} kan inte kontrolleras.",
+      "why": "TLS-kryptering är avstängd för den här datorn, men ett betrott certifikat är sparat för den.",
+      "todo": "Sätt ”TLS-kryptering” till ”Krävs” i datorns inställningar i NeoDesk. Anslut sedan igen."
     }
   },
   "file_transfer": {

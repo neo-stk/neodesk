@@ -5097,6 +5097,26 @@
       "what": "A sessão com {name} não começou.",
       "why": "O servidor não conseguiu determinar se a sessão precisa ser gravada.",
       "todo": "Tente de novo daqui a pouco. Se continuar acontecendo, peça a um administrador para ver o log do servidor."
+    },
+    "rdp_no_tls": {
+      "what": "{name} não oferece criptografia TLS.",
+      "why": "As definições do computador no NeoDesk exigem TLS ou indicam um certificado confiável, por isso o servidor não se ligou.",
+      "todo": "Ative o TLS no computador. Ou defina “Criptografia TLS” como “Quando o computador oferece suporte” nas definições do computador no NeoDesk e esvazie “Impressão digital do certificado confiável”."
+    },
+    "rdp_other_certificate": {
+      "what": "{name} mostra um certificado diferente do confiável.",
+      "why": "O computador pode ter um certificado novo, ou outro computador responde no endereço dele.",
+      "todo": "Se esperava um certificado novo, altere “Impressão digital do certificado confiável” nas definições do computador no NeoDesk. Depois volte a ligar-se."
+    },
+    "rdp_untrusted_certificate": {
+      "what": "O certificado de {name} não é confiável.",
+      "why": "O servidor não consegue verificar quem o emitiu, e ainda ninguém o confirmou.",
+      "todo": "Volte a ligar-se, compare a impressão digital com a do computador e confie no certificado se forem iguais."
+    },
+    "rdp_tls_off": {
+      "what": "Não é possível verificar o certificado de {name}.",
+      "why": "A criptografia TLS está desativada para este computador, mas há um certificado confiável guardado.",
+      "todo": "Defina “Criptografia TLS” como “Obrigatória” nas definições do computador no NeoDesk. Depois volte a ligar-se."
     }
   },
   "file_transfer": {
