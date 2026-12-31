@@ -37,16 +37,20 @@ func (h *handlers) reportApplied(w http.ResponseWriter, r *http.Request) {
 // deviceReport is a device's last report: per type of rule whether the device
 // applies it, else why not, and since when.
 type deviceReport struct {
-	DeviceID string `json:"device_id"`
-	Hostname string `json:"hostname"`
-	Types    []struct {
+	DeviceID   string `json:"device_id"`
+	Hostname   string `json:"hostname"`
+	DeviceType string `json:"device_type"`
+	Types      []struct {
 		PolicyType string `json:"policy_type"`
 		Supported  bool   `json:"supported"`
 		// Partial: applied, but from a place the person could change (an app not
 		// installed as a service) — shown as "part".
-		Partial bool   `json:"partial"`
-		Reason  string `json:"reason"`
-		Since   string `json:"since"`
+		Partial bool `json:"partial"`
+		// ReasonCode: the console says it in the reader's language; Reason is the
+		// app's English fallback.
+		ReasonCode string `json:"reason_code"`
+		Reason     string `json:"reason"`
+		Since      string `json:"since"`
 	} `json:"types"`
 	UpdatedAt string `json:"updated_at"`
 }

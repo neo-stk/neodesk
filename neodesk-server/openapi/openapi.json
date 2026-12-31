@@ -9500,9 +9500,13 @@
              "hostname": {
               "type": "string"
              },
+             "device_type": {
+              "type": "string",
+              "description": "Tells a MeshAgent computer (never applies) from a NeoDesk one whose app is too old or hasn't reported"
+             },
              "types": {
               "type": "array",
-              "description": "Per type of rule, by name",
+              "description": "Per type of rule, by name; empty when the device never reported",
               "items": {
                "type": "object",
                "properties": {
@@ -9514,14 +9518,22 @@
                  "type": "boolean",
                  "description": "Whether the device applies the rules of this type"
                 },
+                "partial": {
+                 "type": "boolean",
+                 "description": "Applied, but from a place the person could change (an app not installed as a service)"
+                },
+                "reason_code": {
+                 "type": "string",
+                 "description": "A short code the console says in the reader's language; empty when it applies the type fully"
+                },
                 "reason": {
                  "type": "string",
-                 "description": "The device's word on why it doesn't, empty when it does"
+                 "description": "The device's English word on why it doesn't apply or only in part, a fallback for the code"
                 },
                 "since": {
                  "type": "string",
                  "format": "date-time",
-                 "description": "Since when the device says the same about supported"
+                 "description": "Since when the device says the same about supported and partial"
                 }
                },
                "required": [
@@ -9535,7 +9547,7 @@
              "updated_at": {
               "type": "string",
               "format": "date-time",
-              "description": "When the device last reported"
+              "description": "When the device last reported, empty if it never did"
              }
             },
             "required": [
@@ -89737,10 +89749,19 @@
             "supported": {
              "type": "boolean"
             },
+            "partial": {
+             "type": "boolean",
+             "description": "Applied, but from a place the person could change (an app not installed as a service)"
+            },
+            "reason_code": {
+             "type": "string",
+             "maxLength": 100,
+             "description": "A short code for why, which the console says in the reader's language"
+            },
             "reason": {
              "type": "string",
              "maxLength": 200,
-             "description": "Why the device doesn't apply it"
+             "description": "The English wording of reason_code, a fallback"
             }
            },
            "required": [
@@ -89881,9 +89902,13 @@
              "hostname": {
               "type": "string"
              },
+             "device_type": {
+              "type": "string",
+              "description": "Tells a MeshAgent computer (never applies) from a NeoDesk one whose app is too old or hasn't reported"
+             },
              "types": {
               "type": "array",
-              "description": "Per type of rule, by name",
+              "description": "Per type of rule, by name; empty when the device never reported",
               "items": {
                "type": "object",
                "properties": {
@@ -89895,14 +89920,22 @@
                  "type": "boolean",
                  "description": "Whether the device applies the rules of this type"
                 },
+                "partial": {
+                 "type": "boolean",
+                 "description": "Applied, but from a place the person could change (an app not installed as a service)"
+                },
+                "reason_code": {
+                 "type": "string",
+                 "description": "A short code the console says in the reader's language; empty when it applies the type fully"
+                },
                 "reason": {
                  "type": "string",
-                 "description": "The device's word on why it doesn't, empty when it does"
+                 "description": "The device's English word on why it doesn't apply or only in part, a fallback for the code"
                 },
                 "since": {
                  "type": "string",
                  "format": "date-time",
-                 "description": "Since when the device says the same about supported"
+                 "description": "Since when the device says the same about supported and partial"
                 }
                },
                "required": [
@@ -89916,7 +89949,7 @@
              "updated_at": {
               "type": "string",
               "format": "date-time",
-              "description": "When the device last reported"
+              "description": "When the device last reported, empty if it never did"
              }
             },
             "required": [

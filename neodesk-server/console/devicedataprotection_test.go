@@ -116,8 +116,8 @@ func TestDataProtectionOnTheComputersPorts(t *testing.T) {
 		}
 	}
 	read := w.agent().signIn("admin").do(http.MethodGet, "/api/dataguard/reports", "")
-	for _, part := range []string{`{"devices":[{"device_id":"` + chatDevice + `",`, `{"policy_type":"file","supported":true,"reason":"","since":"2`,
-		`{"policy_type":"usb","supported":false,"reason":"not yet","since":"2`, `],"updated_at":"2`} {
+	for _, part := range []string{`{"device_id":"` + chatDevice + `",`, `{"policy_type":"file","supported":true,"partial":false,"reason_code":"","reason":"","since":"2`,
+		`{"policy_type":"usb","supported":false,"partial":false,"reason_code":"","reason":"not yet","since":"2`, `],"updated_at":"2`} {
 		if read.status != http.StatusOK || !strings.Contains(read.body, part) {
 			t.Errorf("the reports: %d %s, want %s", read.status, read.body, part)
 		}

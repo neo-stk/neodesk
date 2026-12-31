@@ -35,10 +35,13 @@ type dlpReport struct {
 	Supported bool `json:"supported"`
 	// Partial is set when the device applies this type's rules but not out of
 	// the person's reach (an app that isn't installed as a service): they hold,
-	// but a local administrator could remove them. The page shows it as "part".
-	Partial bool   `json:"partial"`
-	Reason  string `json:"reason"`
-	Since   string `json:"since"`
+	// but the person at the computer could remove them. The page shows it "part".
+	Partial bool `json:"partial"`
+	// ReasonCode is a short, stable code the console says in the reader's
+	// language; Reason is the app's English wording, a fallback.
+	ReasonCode string `json:"reason_code"`
+	Reason     string `json:"reason"`
+	Since      string `json:"since"`
 }
 
 // handleDeviceDLPReport answers POST /api/devices/{id}/dlp-report with the
@@ -62,6 +65,7 @@ func (s *Server) handleDeviceDLPReport(w http.ResponseWriter, r *http.Request) {
 			PolicyType *string `json:"policy_type"`
 			Supported  *bool   `json:"supported"`
 			Partial    *bool   `json:"partial"`
+			ReasonCode string  `json:"reason_code"`
 			Reason     string  `json:"reason"`
 		} `json:"types"`
 	}
@@ -81,7 +85,9 @@ func (s *Server) handleDeviceDLPReport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reason := strings.TrimSpace(t.Reason)
-		if len([]rune(reason)) > maxDLPReportReason || strings.ContainsFunc(reason, unicode.IsControl) {
+		code := strings.TrimSpace(t.ReasonCode)
+		if len([]rune(reason)) > maxDLPReportReason || strings.ContainsFunc(reason, unicode.IsControl) ||
+			len([]rune(code)) > maxDLPReportType || strings.ContainsFunc(code, unicode.IsControl) {
 			refuse(*t.PolicyType + ": reason is not valid")
 			return
 		}
@@ -89,10 +95,11 @@ func (s *Server) handleDeviceDLPReport(w http.ResponseWriter, r *http.Request) {
 		cur, twice := reported[*t.PolicyType]
 		if !twice {
 			reported[*t.PolicyType] = dlpReport{
-				Supported: *t.Supported,
-				Partial:   *t.Supported && partial,
-				Reason:    reason,
-				Since:     now,
+				Supported:  *t.Supported,
+				Partial:    *t.Supported && partial,
+				ReasonCode: code,
+				Reason:     reason,
+				Since:      now,
 			}
 			continue
 		}
@@ -100,9 +107,9 @@ func (s *Server) handleDeviceDLPReport(w http.ResponseWriter, r *http.Request) {
 		// downgrade to unsupported takes its reason. It applies only in part when
 		// any applied rule is partial (an OR among the supported ones).
 		if cur.Supported && !*t.Supported {
-			cur.Supported, cur.Partial, cur.Reason = false, false, reason
+			cur.Supported, cur.Partial, cur.ReasonCode, cur.Reason = false, false, code, reason
 		} else if cur.Supported && *t.Supported && partial && !cur.Partial {
-			cur.Partial, cur.Reason = true, reason
+			cur.Partial, cur.ReasonCode, cur.Reason = true, code, reason
 		}
 		reported[*t.PolicyType] = cur
 	}
@@ -137,16 +144,20 @@ type dlpReportType struct {
 }
 
 type dlpDeviceReport struct {
-	DeviceID string          `json:"device_id"`
-	Hostname string          `json:"hostname"`
-	Types    []dlpReportType `json:"types"`
-	// UpdatedAt is when the device last reported
+	DeviceID string `json:"device_id"`
+	Hostname string `json:"hostname"`
+	// DeviceType tells a MeshAgent computer (which never applies the rules) from
+	// a NeoDesk one whose app is too old or hasn't reported yet.
+	DeviceType string          `json:"device_type"`
+	Types      []dlpReportType `json:"types"`
+	// UpdatedAt is when the device last reported, empty if it never did
 	UpdatedAt string `json:"updated_at"`
 }
 
 // handleDLPReports answers GET /api/dlp-reports: {"devices": [...]}, by ID,
-// the last report of each device the caller sees. A device without rules, or
-// with an app that doesn't report, is not in it.
+// EVERY device the caller sees with its last report — a device whose app is too
+// old, or a MeshAgent one, is in it too with no types, so the page shows where
+// the rules aren't applied.
 func (s *Server) handleDLPReports(w http.ResponseWriter, r *http.Request) {
 	peers, err := s.db.ListPeers(false)
 	if err != nil {
@@ -171,11 +182,15 @@ func (s *Server) handleDLPReports(w http.ResponseWriter, r *http.Request) {
 		types[row.ScopeID] = append(types[row.ScopeID], t)
 		updated[row.ScopeID] = row.UpdatedAt
 	}
-	devices := []dlpDeviceReport{}
+	devices := make([]dlpDeviceReport, 0, len(peers))
 	for _, p := range peers {
-		if list := types[p.ID]; len(list) > 0 {
-			devices = append(devices, dlpDeviceReport{DeviceID: p.ID, Hostname: p.Hostname, Types: list, UpdatedAt: updated[p.ID]})
-		}
+		devices = append(devices, dlpDeviceReport{
+			DeviceID:   p.ID,
+			Hostname:   p.Hostname,
+			DeviceType: p.DeviceType,
+			Types:      types[p.ID],
+			UpdatedAt:  updated[p.ID],
+		})
 	}
 	slices.SortFunc(devices, func(a, b dlpDeviceReport) int { return strings.Compare(a.DeviceID, b.DeviceID) })
 	writeJSON(w, http.StatusOK, map[string]any{"devices": devices})

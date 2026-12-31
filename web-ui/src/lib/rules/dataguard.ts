@@ -49,6 +49,48 @@ export function filterReports(list: readonly DlpDeviceReport[], query: string): 
 	);
 }
 
+/** Keeps only the devices in one state ('' = every state). */
+export function filterByState(
+	list: readonly DlpDeviceReport[],
+	state: AppliesState | ''
+): DlpDeviceReport[] {
+	if (!state) return [...list];
+	return list.filter((d) => appliesState(d.types) === state);
+}
+
+/** The lowest NeoDesk app version that applies these rules. One place — the
+ *  owner sets the real number at the release (versions are year.release.fix from
+ *  2027, so this is a placeholder). */
+export const DLP_MIN_APP_VERSION = '27.1';
+
+/** The reason codes the app sends and the console says in the reader's language. */
+const REASON_CODES = ['removable', 'unsupported_type', 'newer_server'] as const;
+
+/** Says a reported reason in the reader's language from its code, or the app's
+ *  English wording when the code is one the console doesn't know. */
+export function reasonText(
+	t: (key: string) => string,
+	code: string,
+	fallback: string
+): string {
+	return (REASON_CODES as readonly string[]).includes(code)
+		? t(`dataguard.reason_${code}`)
+		: fallback || code;
+}
+
+function isMeshAgent(deviceType: string): boolean {
+	return /mesh/i.test(deviceType || '');
+}
+
+/** Why a device that reported nothing doesn't apply the rules: a MeshAgent
+ *  computer never does; a NeoDesk one has too old an app, or hasn't reported. */
+export function deviceReason(t: (key: string) => string, d: DlpDeviceReport): string {
+	if (d.types.length > 0) return '';
+	return isMeshAgent(d.device_type)
+		? t('dataguard.not_applied_meshagent')
+		: t('dataguard.not_applied_old_app');
+}
+
 /** The policy's transfer type (newer rows: policy_type, older: type) */
 export function typeOf(p: Pick<DlpPolicy, 'policy_type' | 'type'>): string {
 	return p.policy_type || p.type || '';

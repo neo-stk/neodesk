@@ -40,6 +40,8 @@ export const DlpReportType = v.looseObject({
 	policy_type: Str,
 	supported: Bool,
 	partial: v.optional(Bool, false),
+	/** A short code the console localises; `reason` is the app's English fallback */
+	reason_code: v.optional(Str, ''),
 	reason: Str,
 	since: Str
 });
@@ -48,6 +50,8 @@ export type DlpReportType = v.InferOutput<typeof DlpReportType>;
 export const DlpDeviceReport = v.looseObject({
 	device_id: Id,
 	hostname: Str,
+	/** Tells a MeshAgent computer (never applies) from an old/not-yet NeoDesk one */
+	device_type: v.optional(Str, ''),
 	types: v.array(DlpReportType),
 	updated_at: Str
 });

@@ -29,18 +29,29 @@ func TestDLPReport(t *testing.T) {
 		}
 		return got.Devices
 	}
-	if got := read(); len(got) != 0 {
+	find := func(id string) dlpDeviceReport {
+		t.Helper()
+		for _, d := range read() {
+			if d.DeviceID == id {
+				return d
+			}
+		}
+		t.Fatalf("device %s is not in the reports", id)
+		return dlpDeviceReport{}
+	}
+	// Every device the caller sees is listed; before a report this one has no types.
+	if got := find("PEERAAA1"); len(got.Types) != 0 {
 		t.Fatalf("before a report: %+v", got)
 	}
 	// An entry per rule: one rule of the type the device can't apply is enough
 	report(`{"types":[{"policy_type":"file_transfer","supported":true,"reason":""},{"policy_type":"usb","supported":false,"reason":"not yet"},
 		{"policy_type":"file_transfer","supported":false,"reason":"unknown key"},{"policy_type":"file_transfer","supported":true}]}`)
-	got := read()
-	if len(got) != 1 || got[0].DeviceID != "PEERAAA1" || got[0].UpdatedAt == "" || len(got[0].Types) != 2 {
-		t.Fatalf("after a report: %+v", got)
+	dev := find("PEERAAA1")
+	if dev.UpdatedAt == "" || len(dev.Types) != 2 {
+		t.Fatalf("after a report: %+v", dev)
 	}
 	for i, want := range []dlpReportType{{"file_transfer", dlpReport{Reason: "unknown key"}}, {"usb", dlpReport{Reason: "not yet"}}} {
-		have := got[0].Types[i]
+		have := dev.Types[i]
 		if have.Since == "" {
 			t.Errorf("%s has no since", have.PolicyType)
 		}
@@ -65,15 +76,15 @@ func TestDLPReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	report(`{"types":[{"policy_type":"file_transfer","supported":true},{"policy_type":"usb","supported":false,"reason":"another word"}]}`)
-	got = read()
-	files, usb := got[0].Types[0], got[0].Types[1]
+	dev = find("PEERAAA1")
+	files, usb := dev.Types[0], dev.Types[1]
 	if !files.Supported || files.Reason != "" || files.Since == longAgo {
 		t.Errorf("a type applied from now on: %+v", files)
 	}
 	if usb.Supported || usb.Reason != "another word" || usb.Since != longAgo {
 		t.Errorf("a type that is still not applied: %+v, want since %s", usb, longAgo)
 	}
-	if got[0].UpdatedAt == longAgo {
+	if dev.UpdatedAt == longAgo {
 		t.Error("the report keeps the time of the one before")
 	}
 
@@ -83,7 +94,7 @@ func TestDLPReport(t *testing.T) {
 		t.Errorf("the resource rules after a report: %s", answer)
 	}
 	report(`{"types":[]}`)
-	if got := read(); len(got) != 0 {
+	if got := find("PEERAAA1"); len(got.Types) != 0 {
 		t.Errorf("after an empty report: %+v", got)
 	}
 }
@@ -100,10 +111,16 @@ func TestDLPReportPartial(t *testing.T) {
 		t.Helper()
 		status, answer := asConsole(t, srv, http.MethodGet, "/api/dlp-reports", "")
 		var got struct{ Devices []dlpDeviceReport }
-		if err := json.Unmarshal([]byte(answer), &got); status != http.StatusOK || err != nil || len(got.Devices) != 1 || len(got.Devices[0].Types) != 1 {
+		if err := json.Unmarshal([]byte(answer), &got); status != http.StatusOK || err != nil {
 			t.Fatalf("reports: %d %s", status, answer)
 		}
-		return got.Devices[0].Types[0].dlpReport
+		for _, d := range got.Devices {
+			if d.DeviceID == "PEERAAA1" && len(d.Types) == 1 {
+				return d.Types[0].dlpReport
+			}
+		}
+		t.Fatalf("PEERAAA1 has no single type: %s", answer)
+		return dlpReport{}
 	}
 	// An app that isn't installed as a service: it applies the file rules, but
 	// only in part (a local administrator could remove them).

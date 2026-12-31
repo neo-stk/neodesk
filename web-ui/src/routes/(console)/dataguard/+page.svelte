@@ -30,14 +30,19 @@
 		actionLabel,
 		appliesSince,
 		appliesState,
+		deviceReason,
 		detailText,
 		dgTabFrom,
+		DLP_MIN_APP_VERSION,
+		filterByState,
 		filterEvents,
 		filterReports,
 		mergeOlderEvents,
 		filterPolicies,
+		reasonText,
 		typeLabel,
 		typeOf,
+		type AppliesState,
 		type DataguardTab
 	} from '#lib/rules/dataguard.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -246,6 +251,7 @@
 	let reportsLoaded = $state(false);
 	let reportsError = $state<string | null>(null);
 	let reportQuery = $state('');
+	let reportState = $state<AppliesState | ''>('');
 
 	async function loadReports() {
 		try {
@@ -259,21 +265,29 @@
 		}
 	}
 
-	const shownReports = $derived(filterReports(reports, reportQuery));
-	const appliesLabel = (s: 'all' | 'part' | 'none') =>
+	const shownReports = $derived(filterByState(filterReports(reports, reportQuery), reportState));
+	const appliesLabel = (s: AppliesState) =>
 		s === 'all'
 			? tf('dataguard.applies_all', 'Applies all')
 			: s === 'part'
 				? tf('dataguard.applies_part', 'Applies part')
-				: tf('dataguard.applies_none', 'Not applied');
-	/** The types a device doesn't apply fully, with why, for the row's detail */
-	const reasons = (d: DlpDeviceReport) =>
-		d.types
+				: tf('dataguard.applies_none', "Doesn't apply them");
+	const stateOptions = $derived([
+		{ value: '', label: t('common.all') },
+		{ value: 'all', label: appliesLabel('all') },
+		{ value: 'part', label: appliesLabel('part') },
+		{ value: 'none', label: appliesLabel('none') }
+	]);
+	/** Why a device doesn't apply all the rules, for the row's detail: the types
+	 *  it leaves out (in the reader's language), or — if it never reported — why. */
+	const reasons = (d: DlpDeviceReport) => {
+		const left = d.types
 			.filter((ty) => !ty.supported || ty.partial)
-			.map((ty) => {
-				const name = typeLabel(t, ty.policy_type);
-				return ty.reason ? `${name}: ${ty.reason}` : name;
-			});
+			.map((ty) => `${typeLabel(t, ty.policy_type)}: ${reasonText(t, ty.reason_code, ty.reason)}`);
+		if (left.length) return left;
+		const why = deviceReason(t, d);
+		return why ? [why] : [];
+	};
 
 	const reportColumns = $derived<Column<DlpDeviceReport>[]>([
 		{
@@ -365,7 +379,11 @@
 		<!-- From which app version the rules count, and that MeshAgent computers
 		     don't apply them. Said once at the top for the whole page. -->
 		<div class="client-note">
-			<Notice id="dg-client-note" tone="info" message={t('dataguard.client_note')} />
+			<Notice
+				id="dg-client-note"
+				tone="info"
+				message={t('dataguard.client_note', { version: DLP_MIN_APP_VERSION })}
+			/>
 		</div>
 
 		<Tabs {tabs} value={shownTab} label={t('dataguard.views_label')} onchange={selectTab}>
@@ -459,6 +477,11 @@
 									label={tf('dataguard.search_devices', 'Search computers')}
 									bind:value={reportQuery}
 								/>{/snippet}
+							<SegmentedFilter
+								label={tf('dataguard.applies', 'Applies')}
+								options={stateOptions}
+								bind:value={reportState}
+							/>
 						</Toolbar>
 						<Table
 							rows={shownReports}
@@ -525,6 +548,8 @@
 	}
 	.client-note {
 		max-width: var(--measure);
+		/* Sit close to the heading, not in the page's full gap, as on other pages */
+		margin-block: calc(var(--space-3) - var(--space-6));
 	}
 	/* Plain coloured words, not a pill (design: no text pills) */
 	.applies {
