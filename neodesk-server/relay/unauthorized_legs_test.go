@@ -20,7 +20,12 @@ func TestTwoLegsWithoutATicketNeverPair(t *testing.T) {
 			return relayLeg(t, addr, uuid, "", "")
 		},
 		"WebSocket": func(t *testing.T, srv *Server, _, uuid string) net.Conn {
-			ws, _, err := websocket.Dial(t.Context(), fmt.Sprintf("ws://127.0.0.1:%d/", srv.cfg.WSRelayPort()), nil)
+			url := fmt.Sprintf("ws://127.0.0.1:%d/", srv.cfg.WSRelayPort())
+			ws, _, err := websocket.Dial(t.Context(), url, nil)
+			// The relay opens this port in the background
+			for deadline := time.Now().Add(10 * time.Second); err != nil && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+				ws, _, err = websocket.Dial(t.Context(), url, nil)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -43,9 +48,9 @@ func TestTwoLegsWithoutATicketNeverPair(t *testing.T) {
 			return client
 		},
 	} {
+		srv, _, _, addr := keyCheckRelay(t, false)
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			srv, _, _, addr := keyCheckRelay(t, false)
 			legs := []net.Conn{open(t, srv, addr, "nobody-authorized-uuid"), open(t, srv, addr, "nobody-authorized-uuid")}
 			for i, leg := range legs {
 				// The relay waits RelayAuthWait for the ticket first
