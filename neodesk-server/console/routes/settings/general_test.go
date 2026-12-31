@@ -387,17 +387,22 @@ func TestAdvancedFileRefusals(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(s.Console, ".env.local"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(s.DataDir, ".session_secret"), make([]byte, advancedconfig.MaxBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct{ method, id, body, want string }{
 		{"GET", "nope", "", `404 {"success":false,"error":"settings.advanced_error_unknown"}`},
 		{"GET", "console-env", "", `404 {"success":false,"error":"settings.advanced_error_not_found"}`},
 		{"GET", "go-blocklist", "", `400 {"success":false,"error":"settings.advanced_error_binary"}`},
 		{"GET", "console-env-local", "", `400 {"success":false,"error":"settings.advanced_error_not_file"}`},
+		{"GET", "console-session-secret", "", `400 {"success":false,"error":"settings.advanced_error_too_large"}`},
 		{"PUT", "nope", `{"content":"x"}`, `404 {"success":false,"error":"settings.advanced_error_unknown"}`},
 		{"PUT", "console-env", `{"content":"x"}`, `404 {"success":false,"error":"settings.advanced_error_not_found"}`},
 		{"PUT", "console-env-local", `{"content":"x"}`, `400 {"success":false,"error":"settings.advanced_error_not_file"}`},
 		{"PUT", "go-blocklist", `{"content":5}`, `400 {"success":false,"error":"settings.advanced_error_invalid"}`},
 		{"PUT", "go-blocklist", `["content"]`, `400 {"success":false,"error":"settings.advanced_error_invalid"}`},
 		{"PUT", "go-blocklist", `{"content":"` + strings.Repeat("é", advancedconfig.MaxBytes/2+1) + `"}`, `400 {"success":false,"error":"settings.advanced_error_too_large"}`},
+		{"PUT", "console-session-secret", `{"content":"session-SECRET-0123456789abcdef0123"}`, `400 {"success":false,"error":"settings.advanced_error_too_large"}`},
 	} {
 		res := admin.Do(c.method, "/api/settings/advanced/files/"+c.id, c.body)
 		if strconv.Itoa(res.Status)+" "+res.Body != c.want {
