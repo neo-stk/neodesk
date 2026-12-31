@@ -192,17 +192,10 @@ export class InstallRun {
 			if (this.phases[p] !== 'done' && this.phases[p] !== 'skipped') this.setPhase(p, 'done');
 		}
 		const deployFailed = result.server_deploy?.success === false;
-		if (result.toolchainInstall) {
-			this.logLine(
-				result.toolchainInstall.success
-					? `Go toolchain ready: ${result.toolchainInstall.version ?? ''}`.trim()
-					: `Go toolchain install failed: ${result.toolchainInstall.error || 'unknown'}`
-			);
-		}
 		if (result.server_build) {
 			if (result.server_build.success && !deployFailed) {
 				const secs = result.server_build.duration_ms ? Math.round(result.server_build.duration_ms / 1000) : 0;
-				const built = say('updates.server_built', 'Server binary compiled');
+				const built = say('updates.server_built', 'Server program downloaded and checked');
 				const detail = secs ? `${built}, ${formatDuration(secs)}` : built;
 				this.setPhase('server', 'done', detail);
 				this.logLine(detail);
@@ -211,22 +204,15 @@ export class InstallRun {
 				this.setPhase('server', 'error', detail);
 				this.logLine(`${detail}: ${result.server_deploy?.error ?? ''}`);
 			} else {
-				const detail = say('updates.server_build_failed', 'Server compilation failed');
+				const detail = say('updates.server_build_failed', 'The server program could not be downloaded');
 				this.setPhase('server', 'error', detail);
 				this.logLine(`${detail}: ${result.server_build.error ?? ''}`);
 			}
 		} else if (result.recoveredAfterDisconnect) {
 			this.setPhase('server', 'done', say('updates.install_recovered', 'Update finished on the server'));
 		} else {
-			this.setPhase('server', 'skipped', say('updates.server_skipped', 'Go server skipped'));
+			this.setPhase('server', 'skipped', say('updates.server_skipped', 'Server program skipped'));
 		}
-		if (result.autoRebuild?.success) {
-			this.logLine(`${say('updates.server_built', 'Server binary compiled')} (auto-rebuild)`);
-			this.setPhase('server', 'done', say('updates.server_built', 'Server binary compiled'));
-		} else if (result.autoRebuild?.error) {
-			this.logLine(`Auto-rebuild: ${result.autoRebuild.error}`);
-		}
-
 		this.logLine(
 			`${say('updates.applied', 'Applied')}: ${result.applied?.length ?? 0}, ${say('updates.failed', 'Failed')}: ${
 				result.failed?.length ?? 0

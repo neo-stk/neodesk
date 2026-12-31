@@ -351,22 +351,6 @@ export function getUpdatePreflight(serverUpdate: { sha: string } | null) {
 	});
 }
 
-export const ServerInfo = v.looseObject({
-	go_available: BoolLike,
-	go_meets_minimum: v.optional(v.nullable(v.boolean())),
-	go_version: Text,
-	go_source: Text,
-	can_install_go: BoolLike,
-	vendored_go_installed: BoolLike,
-	binary_path: Text,
-	source_present: BoolLike
-});
-export type ServerInfo = v.InferOutput<typeof ServerInfo>;
-
-export function getServerBuildInfo() {
-	return api(wrapped(ServerInfo), '/api/settings/updates/server-info');
-}
-
 const BuildStep = v.optional(
 	v.nullable(
 		v.looseObject({ success: v.optional(v.boolean()), error: Text, duration_ms: Num, version: Text })
@@ -382,8 +366,6 @@ export const InstallResult = v.looseObject({
 	console_restart_blocked: NullableText,
 	server_build: BuildStep,
 	server_deploy: BuildStep,
-	toolchainInstall: BuildStep,
-	autoRebuild: BuildStep,
 	agentRebuildQueued: BoolLike,
 	agentRebuildDeferred: BoolLike,
 	agentRebuildBundles: v.optional(v.unknown()),
