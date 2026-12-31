@@ -28,7 +28,7 @@
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import EventPicker from './EventPicker.svelte';
-	import ScopeFields, { type ScopeChoice } from './ScopeFields.svelte';
+	import ScopeFields, { type ScopeChoice, type ScopeErrors } from './ScopeFields.svelte';
 	import {
 		hasMoved,
 		headerProblem,
@@ -47,6 +47,8 @@
 		events,
 		orgs,
 		groups,
+		scopeErrors,
+		onscopesretry,
 		onclose,
 		onsaved,
 		onrotate
@@ -56,6 +58,8 @@
 		events: readonly string[];
 		orgs: readonly ScopeChoice[];
 		groups: readonly ScopeChoice[];
+		scopeErrors: ScopeErrors;
+		onscopesretry: () => void;
 		onclose: () => void;
 		/** The webhook as saved, and its secret when the server made one */
 		onsaved: (target: Target, secret: string) => void;
@@ -165,6 +169,8 @@
 			bind:scopeId={form.values.scope_id}
 			{orgs}
 			{groups}
+			listErrors={scopeErrors}
+			onretry={onscopesretry}
 			error={form.errors.scope_id}
 		/>
 

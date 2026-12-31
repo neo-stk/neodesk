@@ -27,6 +27,7 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { loadCanned, MAX_FILE, uploadFile } from './api.ts';
 	import ChatEmoji from './ChatEmoji.svelte';
 	import { chat } from './client.svelte.ts';
@@ -219,6 +220,7 @@
 	let emojiOpen = $state(false);
 	let cannedOpen = $state(false);
 	let canned = $state.raw<CannedReply[] | null>(null);
+	let cannedError = $state('');
 
 	function insert(text: string) {
 		const el = element;
@@ -239,8 +241,9 @@
 		cannedOpen = true;
 		try {
 			canned = (await loadCanned()).replies;
-		} catch {
-			canned = [];
+			cannedError = '';
+		} catch (err) {
+			cannedError = errorText(err, t('chat.action_failed'));
 		}
 	}
 </script>
@@ -382,7 +385,9 @@
 			if (back) cannedBtn?.focus();
 		}}
 	>
-		{#if canned === null}
+		{#if cannedError}
+			<MenuItem disabled>{cannedError}</MenuItem>
+		{:else if canned === null}
 			<MenuItem disabled>{t('common.loading')}</MenuItem>
 		{:else if !canned.length}
 			<MenuItem disabled>{t('chat.no_canned')}</MenuItem>

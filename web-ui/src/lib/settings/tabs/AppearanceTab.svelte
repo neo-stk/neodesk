@@ -189,7 +189,7 @@
 
 	// Built-in themes: picking one changes nothing; Apply saves it at once
 	let themes = $state.raw<BuiltinTheme[]>([]);
-	let themesFailed = $state(false);
+	let themesError = $state('');
 	let themePick = $state('');
 	let themeBusy = $state(false);
 	let themeSelect = $state<HTMLSelectElement | null>(null);
@@ -197,8 +197,9 @@
 	async function loadThemes() {
 		try {
 			themes = await listThemes();
-		} catch {
-			themesFailed = true;
+			themesError = '';
+		} catch (err) {
+			themesError = errText(err);
 		}
 	}
 
@@ -736,17 +737,23 @@
 									id={f.id}
 									bind:element={themeSelect}
 									bind:value={themePick}
-									disabled={themesFailed || !canEdit}
+									disabled={!!themesError || !canEdit}
 									describedby={f.describedby}
 									options={[
 										{ value: '', label: t('settings.appearance.pick_theme') },
 										...themes.map((x) => ({ value: x.id, label: x.name || x.id }))
 									]}
 								/>
-								<Button id="branding-theme-apply" busy={themeBusy} onclick={() => void applyPickedTheme()}
-									>{t('settings.appearance.apply_theme')}</Button
+								<Button
+									id="branding-theme-apply"
+									busy={themeBusy}
+									disabled={!!themesError}
+									onclick={() => void applyPickedTheme()}>{t('settings.appearance.apply_theme')}</Button
 								>
 							</div>
+							{#if themesError}
+								<States kind="error" message={themesError} onretry={() => void loadThemes()} />
+							{/if}
 						{/snippet}
 					</SettingRow>
 				</div>

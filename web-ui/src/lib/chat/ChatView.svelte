@@ -117,8 +117,8 @@
 			const c = await api.openDirect(p.id);
 			chat.listVersion++;
 			open(c.id, row);
-		} catch {
-			/* the list stays */
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : t('chat.action_failed'));
 		}
 	}
 

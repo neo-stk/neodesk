@@ -26,9 +26,12 @@
 	const tabs = $derived(addTabs({ can, role: session.user?.role }));
 	const initialRaw = untrack(() => (page.url.searchParams.get('tab') ?? '').toLowerCase());
 	let tab = $state<AddTab>(untrack(() => pickAddTab(initialRaw, tabs)));
-	/** ?pair=1: Pair with code opens once on Tokens & codes */
-	const pair = untrack(() => page.url.searchParams.get('pair') === '1');
-	const initialPairing = initialRaw === 'pairing' || pair;
+	/** What the address asks of Tokens & codes: the pairing codes, and with ?pair=1 also Pair with code, once */
+	const asksOf = (query: Pick<URLSearchParams, 'get'>) => {
+		const pair = query.get('pair') === '1';
+		return { pair, pairing: pair || (query.get('tab') ?? '').toLowerCase() === 'pairing' };
+	};
+	let asked = $state.raw(untrack(() => asksOf(page.url.searchParams)));
 	const focusSilent = initialRaw === 'silent-install' || initialRaw === 'receiver';
 	const title = $derived(t('nav.devices_add'));
 
@@ -41,14 +44,18 @@
 		replaceState(url, page.state);
 	}
 
-	// The address names the tab that shows, also when it asked for one the account doesn't have
+	// The address names the tab that shows, also when it asked for one the account doesn't have.
+	// A link on this page asks for the pairing codes the same way
+	let first = true;
 	$effect(() => {
 		if (!tabs.length) return;
 		const raw = page.url.searchParams.get('tab');
+		const asks = asksOf(page.url.searchParams);
 		untrack(() => {
-			const wanted = pickAddTab(raw, tabs);
-			if (wanted !== tab) tab = wanted;
-			if (raw !== tab) writeUrl();
+			if (!first && (asks.pairing || pickAddTab(raw, tabs) !== tab)) asked = asks;
+			first = false;
+			tab = pickAddTab(raw, tabs);
+			if (raw !== tab || asks.pair) writeUrl();
 		});
 	});
 </script>
@@ -66,7 +73,9 @@
 			{#if tab === 'invites'}
 				<Invites {focusSilent} />
 			{:else if tab === 'tokens'}
-				<TokensAndCodes initialView={initialPairing ? 'pairing' : 'tokens'} {pair} />
+				{#key asked}
+					<TokensAndCodes initialView={asked.pairing ? 'pairing' : 'tokens'} pair={asked.pair} />
+				{/key}
 			{:else if tab === 'companion'}
 				<Companion />
 			{:else if tab === 'server'}

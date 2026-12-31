@@ -9,6 +9,8 @@
 		id: string;
 		name: string;
 	}
+	/** Why a list couldn't be read, by the kind of scope that picks from it ('' when it could) */
+	export type ScopeErrors = Record<'organization' | 'device_group', string>;
 </script>
 
 <script lang="ts">
@@ -16,6 +18,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import States from '#lib/ui/States.svelte';
 	import ChoiceSegments from '#lib/ui/settings/ChoiceSegments.svelte';
 	import type { ScopeType } from './webhooks.ts';
 
@@ -25,6 +28,8 @@
 		scopeId = $bindable(),
 		orgs,
 		groups,
+		listErrors,
+		onretry,
 		error
 	}: {
 		/** "webhook" or "channel": the ids are <prefix>-scope and <prefix>-scope-id */
@@ -33,6 +38,8 @@
 		scopeId: string;
 		orgs: readonly ScopeChoice[];
 		groups: readonly ScopeChoice[];
+		listErrors: ScopeErrors;
+		onretry: () => void;
 		error?: string | undefined;
 	} = $props();
 
@@ -100,6 +107,7 @@
 					<Select {...f} options={choices} bind:value={scopeId} />
 				{/snippet}
 			</Field>
+			{#if listErrors[scopeType]}<States kind="error" message={listErrors[scopeType]} {onretry} />{/if}
 		</div>
 	{/if}
 </FormSection>

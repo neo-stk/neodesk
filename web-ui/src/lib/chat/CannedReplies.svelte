@@ -18,12 +18,14 @@
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import * as api from './api.ts';
 	import type { CannedReply } from './types.ts';
 
 	let { onclose }: { onclose: () => void } = $props();
 
 	let replies = $state.raw<CannedReply[] | null>(null);
+	let loadError = $state('');
 	let mayShared = $state(false);
 	let editing = $state<{ id: number | null; title: string; body: string; shared: boolean } | null>(null);
 	let busy = $state(false);
@@ -33,8 +35,9 @@
 			const r = await api.loadCanned();
 			replies = r.replies;
 			mayShared = r.mayManageShared;
-		} catch {
-			replies = [];
+			loadError = '';
+		} catch (err) {
+			loadError = errorText(err, t('chat.action_failed'));
 		}
 	}
 	void load();
@@ -86,6 +89,8 @@
 		{#if editing.id === null && mayShared}
 			<Checkbox bind:checked={editing.shared} label={t('chat.canned_shared')} />
 		{/if}
+	{:else if loadError}
+		<States kind="error" message={loadError} onretry={() => void load()} />
 	{:else if replies === null}
 		<States kind="loading" />
 	{:else if !replies.length}

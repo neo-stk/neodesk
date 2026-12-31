@@ -36,6 +36,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { asksFirst, codeKey, planNumbers, rolloutBody, rolloutForm, type RolloutForm } from './rollout.ts';
 
 	let { connection, organizations }: { connection: ConnectionDetail; organizations: OrganizationScope[] } =
@@ -43,6 +44,7 @@
 
 	let rollout = $state.raw<Rollout>();
 	let groups = $state.raw<DeviceGroup[]>([]);
+	let groupsError = $state('');
 	let plan = $state.raw<RolloutPlan>();
 	let loadError = $state('');
 	let error = $state('');
@@ -75,10 +77,15 @@
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : t('errors.server_error');
 		}
+		await loadGroups();
+	}
+
+	async function loadGroups() {
 		try {
 			groups = await listDeviceGroups();
-		} catch {
-			groups = [];
+			groupsError = '';
+		} catch (err) {
+			groupsError = errorText(err, t('errors.server_error'));
 		}
 	}
 	$effect(() => {
@@ -310,9 +317,10 @@
 								g.id === undefined ? [] : [{ value: Number(g.id), label: g.name ?? String(g.id) }]
 							)}
 							bind:value={form.group}
-							disabled={!canChange}
+							disabled={!canChange || !!groupsError}
 						/>{/snippet}
 				</Field>
+				{#if groupsError}<States kind="error" message={groupsError} onretry={() => void loadGroups()} />{/if}
 			{/if}
 			<Field label={t('wazuh_rollout.version')} hint={t('wazuh_rollout.version_hint')} width="short">
 				{#snippet children(f)}<Input
