@@ -583,7 +583,7 @@
 	}
 	.dg-page :global(ul.reasons) {
 		margin: 0;
-		padding-left: 1.1em;
+		padding-inline-start: 1.1em;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
 	}
