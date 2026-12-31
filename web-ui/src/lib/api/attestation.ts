@@ -1,12 +1,11 @@
 /**
- * Device identity (routes/policies.routes.js): the hardware fingerprints
- * devices report. The list needs one of the four admin roles.
+ * Device identity (#1465): whether each device proved its identity with a
+ * security chip. The list and the actions need one of the four admin roles.
  *
- * The Go server has no attestation endpoints yet (BUGS.md P5): the list
- * route answers { records: [] } when Go says 404, and there is no Node
- * route for PUT /api/panel/attestation/:deviceId, so marking a device
- * verified or revoked fails until both exist. No record can exist before
- * then, so the page never offers it.
+ * Verified belongs to the chip, not to an administrator: the only hand
+ * actions are accepting a device's new chip (after a chip change, carrying
+ * the short hash the admin saw), revoking a device, and lifting a revoke.
+ * "Check now" asks a device to prove its chip before its next daily proof.
  */
 
 import * as v from 'valibot';
@@ -21,6 +20,13 @@ export const AttestationRecord = v.looseObject({
 	fingerprint: Str,
 	device_fingerprint: Str,
 	status: Str,
+	chip_kind: Str,
+	chip_hash: Str,
+	other_chip_hash: Str,
+	known_since: Str,
+	other_since: Str,
+	no_chip_since: Str,
+	last_verified: Str,
 	last_check: Str
 });
 export type AttestationRecord = v.InferOutput<typeof AttestationRecord>;
@@ -29,7 +35,22 @@ export async function listAttestation(signal?: AbortSignal): Promise<Attestation
 	return api(listIn(AttestationRecord, 'records', 'data'), '/api/panel/attestation', { signal });
 }
 
-/** Mark a device verified or revoked */
-export async function setAttestationStatus(deviceId: string, status: 'verified' | 'revoked'): Promise<void> {
-	await request(`/api/panel/attestation/${enc(deviceId)}`, { method: 'PUT', body: { status } });
+/**
+ * Accept a device's new security chip (carries the short hash the admin
+ * saw), revoke a device, or lift a revoke.
+ */
+export async function setAttestationAction(
+	deviceId: string,
+	action: 'accept' | 'revoke' | 'lift' | 'clear',
+	chipHash?: string
+): Promise<void> {
+	await request(`/api/panel/attestation/${enc(deviceId)}`, {
+		method: 'PUT',
+		body: { action, chip_hash: chipHash ?? '' }
+	});
+}
+
+/** Ask a device to prove its chip again ("Check now"). */
+export async function recheckAttestation(deviceId: string): Promise<void> {
+	await request(`/api/panel/attestation/${enc(deviceId)}/recheck`, { method: 'POST' });
 }

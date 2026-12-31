@@ -1,0 +1,654 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/elliptic"
+	cryptoRand "crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	bdcrypto "github.com/neodeskapp/neodesk/neodesk-server/crypto"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+)
+
+// softChip is the TPM simulator for the tests: a software P-256 key that
+// signs binding and challenge messages exactly as a real chip key does.
+type softChip struct{ key *ecdsa.PrivateKey }
+
+func newSoftChip(t *testing.T) *softChip {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), cryptoRand.Reader)
+	if err != nil {
+		t.Fatalf("chip key: %v", err)
+	}
+	return &softChip{key: key}
+}
+
+func (c *softChip) pubSEC1() []byte {
+	x := c.key.PublicKey.X.Bytes()
+	y := c.key.PublicKey.Y.Bytes()
+	out := make([]byte, p256PointLen)
+	out[0] = 4
+	copy(out[33-len(x):33], x)
+	copy(out[65-len(y):65], y)
+	return out
+}
+
+func (c *softChip) pubB64() string { return base64.StdEncoding.EncodeToString(c.pubSEC1()) }
+
+func (c *softChip) sign(t *testing.T, message []byte) []byte {
+	t.Helper()
+	digest := sha256.Sum256(message)
+	r, s, err := ecdsa.Sign(cryptoRand.Reader, c.key, digest[:])
+	if err != nil {
+		t.Fatalf("chip sign: %v", err)
+	}
+	out := make([]byte, p256SigLen)
+	rb, sb := r.Bytes(), s.Bytes()
+	copy(out[32-len(rb):32], rb)
+	copy(out[64-len(sb):64], sb)
+	return out
+}
+
+var attestDeviceSeq atomic.Uint64
+
+// attestServer builds a server instance over a database — several of them
+// over one database stand in for the replicas behind one address.
+func attestServer(t *testing.T, database db.Database) *Server {
+	t.Helper()
+	keyPair, err := bdcrypto.GenerateKeyPair()
+	if err != nil {
+		t.Fatalf("server key: %v", err)
+	}
+	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+	srv.SetKeyPair(keyPair)
+	srv.SetAuditLogger(audit.NewLogger(""))
+	return srv
+}
+
+// registerDevice adds a device with a unique id and its registered key.
+func registerDevice(t *testing.T, database db.Database) (string, ed25519.PublicKey) {
+	t.Helper()
+	pub, _, err := ed25519.GenerateKey(cryptoRand.Reader)
+	if err != nil {
+		t.Fatalf("device key: %v", err)
+	}
+	deviceID := "attestdev" + itoa(attestDeviceSeq.Add(1))
+	if err := database.UpsertPeer(&db.Peer{ID: deviceID, UUID: "u-" + deviceID, PK: pub, Hostname: "office-pc"}); err != nil {
+		t.Fatalf("UpsertPeer: %v", err)
+	}
+	return deviceID, pub
+}
+
+// newAttestFixture builds a server and a registered device with a unique id.
+func newAttestFixture(t *testing.T) (*Server, string, ed25519.PublicKey) {
+	t.Helper()
+	database := testSetupDB(t)
+	deviceID, pub := registerDevice(t, database)
+	return attestServer(t, database), deviceID, pub
+}
+
+// report runs the binding report as the app sends it: with a chip, or (chip
+// nil) a device that has none. Returns the status the handler reported.
+func attReport(t *testing.T, srv *Server, deviceID string, identity []byte, chip *softChip) string {
+	t.Helper()
+	body := map[string]any{"platform_data": map[string]any{}}
+	if chip != nil {
+		nonce := "bind-nonce"
+		sig := chip.sign(t, attestBindingMessage(deviceID, identity, chip.pubSEC1(), nonce))
+		body["platform_data"] = map[string]any{"attestation": map[string]any{
+			"chip_kind":     "tpm",
+			"chip_pub":      chip.pubB64(),
+			"ed25519_pub":   base64.StdEncoding.EncodeToString(identity),
+			"binding_nonce": nonce,
+			"binding_sig":   base64.StdEncoding.EncodeToString(sig),
+		}}
+	}
+	raw, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, "/api/peers/"+deviceID+"/attestation", bytes.NewReader(raw))
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handlePostAttestation(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("report: %d %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Status string `json:"status"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return out.Status
+}
+
+// getChallenge fetches a fresh challenge nonce and the recheck flag.
+func attGetChallenge(t *testing.T, srv *Server, deviceID string) (string, bool) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/peers/"+deviceID+"/attestation/challenge", nil)
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handleGetAttestationChallenge(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get challenge: %d %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Nonce   string `json:"nonce"`
+		Recheck bool   `json:"recheck"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return out.Nonce, out.Recheck
+}
+
+// answer posts a chip's signature over a challenge nonce.
+func attAnswer(t *testing.T, srv *Server, deviceID string, identity []byte, chip *softChip, nonce string) (verified bool, status string, staleNonce bool) {
+	t.Helper()
+	sig := chip.sign(t, attestChallengeMessage(deviceID, identity, nonce))
+	body, _ := json.Marshal(map[string]string{"nonce": nonce, "signature": base64.StdEncoding.EncodeToString(sig)})
+	req := httptest.NewRequest(http.MethodPost, "/api/peers/"+deviceID+"/attestation/challenge", bytes.NewReader(body))
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handlePostAttestationChallenge(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("answer: %d %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Verified   bool   `json:"verified"`
+		Status     string `json:"status"`
+		StaleNonce bool   `json:"stale_nonce"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return out.Verified, out.Status, out.StaleNonce
+}
+
+// prove is the app's steady cycle: report, get a challenge, answer it.
+func attProve(t *testing.T, srv *Server, deviceID string, identity []byte, chip *softChip) string {
+	t.Helper()
+	attReport(t, srv, deviceID, identity, chip)
+	nonce, _ := attGetChallenge(t, srv, deviceID)
+	_, status, _ := attAnswer(t, srv, deviceID, identity, chip, nonce)
+	return status
+}
+
+func attStatusOf(t *testing.T, srv *Server, deviceID string) string {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/attestation/"+deviceID, nil)
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handleGetAttestation(rec, req)
+	var out struct {
+		Status string `json:"status"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return out.Status
+}
+
+func attSetAction(t *testing.T, srv *Server, deviceID, action, chipHash string) (int, string) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"action": action, "chip_hash": chipHash})
+	req := httptest.NewRequest(http.MethodPut, "/api/attestation/"+deviceID, bytes.NewReader(body))
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handleSetAttestation(rec, req)
+	var out struct {
+		Status string `json:"status"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	return rec.Code, out.Status
+}
+
+// TestAttestationFirstTime: a first report binds the chip (pending) and the
+// first challenge answer verifies.
+func TestAttestationFirstTime(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	if s := attReport(t, srv, deviceID, id, chip); s != attestStatePending {
+		t.Fatalf("first report = %q, want pending", s)
+	}
+	nonce, _ := attGetChallenge(t, srv, deviceID)
+	verified, status, _ := attAnswer(t, srv, deviceID, id, chip, nonce)
+	if !verified || status != attestStateVerified {
+		t.Fatalf("first answer verified=%v status=%q", verified, status)
+	}
+}
+
+// TestAttestationDaily: a steady device re-proving stays verified.
+func TestAttestationDaily(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+	if s := attProve(t, srv, deviceID, id, chip); s != attestStateVerified {
+		t.Fatalf("daily re-proof = %q, want verified", s)
+	}
+}
+
+// TestAttestationChipChangedAcceptedVerified: a new chip shows chip_changed;
+// its challenge answer is noted but does not verify; the admin accepts the
+// chip they saw, and only then does a fresh challenge verify.
+func TestAttestationChipChangedAcceptedVerified(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	newChip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	if s := attReport(t, srv, deviceID, id, newChip); s != attestStateChipChanged {
+		t.Fatalf("new chip report = %q, want chip_changed", s)
+	}
+	// The new chip answers while chip_changed: noted, not verified.
+	nonce, _ := attGetChallenge(t, srv, deviceID)
+	verified, status, _ := attAnswer(t, srv, deviceID, id, newChip, nonce)
+	if verified || status != attestStateChipChanged {
+		t.Fatalf("new chip answer before accept: verified=%v status=%q", verified, status)
+	}
+
+	// Accept with a stale hash → 409; with the right hash → pending.
+	if code, _ := attSetAction(t, srv, deviceID, "accept", "deadbeef"); code != http.StatusConflict {
+		t.Fatalf("accept wrong hash: %d, want 409", code)
+	}
+	if code, st := attSetAction(t, srv, deviceID, "accept", attestChipHash(newChip.pubB64())); code != http.StatusOK || st != attestStatePending {
+		t.Fatalf("accept: %d %q", code, st)
+	}
+	if s := attProve(t, srv, deviceID, id, newChip); s != attestStateVerified {
+		t.Fatalf("after accept = %q, want verified", s)
+	}
+}
+
+// TestAttestationAcceptOnlyWhenChanged: accept is refused when the chip has
+// not changed.
+func TestAttestationAcceptOnlyWhenChanged(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+	if code, _ := attSetAction(t, srv, deviceID, "accept", attestChipHash(chip.pubB64())); code != http.StatusConflict {
+		t.Fatalf("accept a steady device: %d, want 409", code)
+	}
+}
+
+// TestAttestationTwoComputers: a copy reports its chip, then the original
+// reports the known chip — both answer as this device. The finding is sticky
+// red and survives a good answer until an admin acts.
+func TestAttestationTwoComputers(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	copyChip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	if s := attReport(t, srv, deviceID, id, copyChip); s != attestStateChipChanged {
+		t.Fatalf("copy report = %q, want chip_changed", s)
+	}
+	if s := attReport(t, srv, deviceID, id, chip); s != attestStateTwoComputers {
+		t.Fatalf("original back = %q, want two_computers", s)
+	}
+	// A good answer does not clear it.
+	if s := attProve(t, srv, deviceID, id, chip); s != attestStateTwoComputers {
+		t.Fatalf("good answer under two_computers = %q, want two_computers", s)
+	}
+	// The admin keeps the original chip; it re-proves to verified.
+	if code, st := attSetAction(t, srv, deviceID, "accept", attestChipHash(chip.pubB64())); code != http.StatusOK || st != attestStatePending {
+		t.Fatalf("accept original: %d %q", code, st)
+	}
+	if s := attProve(t, srv, deviceID, id, chip); s != attestStateVerified {
+		t.Fatalf("after accept = %q, want verified", s)
+	}
+}
+
+// TestAttestationRevokedIsSticky: once revoked, a good report and answer keep
+// it revoked until an admin lifts it.
+func TestAttestationRevokedIsSticky(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+	if code, st := attSetAction(t, srv, deviceID, "revoke", ""); code != http.StatusOK || st != attestStateRevoked {
+		t.Fatalf("revoke: %d %q", code, st)
+	}
+	if s := attProve(t, srv, deviceID, id, chip); s != attestStateRevoked {
+		t.Fatalf("good proof under revoke = %q, want revoked", s)
+	}
+	// A different chip under revoke also stays revoked.
+	if s := attReport(t, srv, deviceID, id, newSoftChip(t)); s != attestStateRevoked {
+		t.Fatalf("chip change under revoke = %q, want revoked", s)
+	}
+	if code, st := attSetAction(t, srv, deviceID, "lift", ""); code != http.StatusOK || st != attestStatePending {
+		t.Fatalf("lift: %d %q", code, st)
+	}
+	if s := attProve(t, srv, deviceID, id, chip); s != attestStateVerified {
+		t.Fatalf("after lift = %q, want verified", s)
+	}
+}
+
+// TestAttestationLostNonceNoChange: a replayed or unknown nonce changes
+// nothing; the device just gets a new challenge.
+func TestAttestationLostNonceNoChange(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attReport(t, srv, deviceID, id, chip)
+	nonce, _ := attGetChallenge(t, srv, deviceID)
+	if v, _, _ := attAnswer(t, srv, deviceID, id, chip, nonce); !v {
+		t.Fatal("first answer should verify")
+	}
+	// The same nonce again: already used → no change.
+	_, status, stale := attAnswer(t, srv, deviceID, id, chip, nonce)
+	if !stale || status != attestStateVerified {
+		t.Fatalf("replayed nonce: stale=%v status=%q, want stale and still verified", stale, status)
+	}
+	// An unknown nonce: no change.
+	_, status, stale = attAnswer(t, srv, deviceID, id, chip, "never-issued")
+	if !stale || status != attestStateVerified {
+		t.Fatalf("unknown nonce: stale=%v status=%q", stale, status)
+	}
+}
+
+// TestAttestationWrongSignatureFails: a valid nonce with a wrong signature
+// (a clone that cannot sign) is failed.
+func TestAttestationWrongSignatureFails(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	clone := newSoftChip(t)
+	attReport(t, srv, deviceID, id, chip)
+	nonce, _ := attGetChallenge(t, srv, deviceID)
+	if v, status, _ := attAnswer(t, srv, deviceID, id, clone, nonce); v || status != attestStateFailed {
+		t.Fatalf("clone answer: verified=%v status=%q, want failed", v, status)
+	}
+}
+
+// TestAttestationReportedNoChip: a bound device that reports no chip (BIOS
+// toggle, or a chip-less copy) shows "reported without its security chip"
+// and stays visible even after the chip comes back and proves itself, until
+// an administrator clears it.
+func TestAttestationReportedNoChip(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	// The chip is switched off and the device reports none.
+	if s := attReport(t, srv, deviceID, id, nil); s != attestStateReportedNoChip {
+		t.Fatalf("no-chip report from a bound device = %q, want reported_no_chip", s)
+	}
+	// The chip comes back and the device proves it — but the finding stays
+	// visible; the original's report must not silently erase it.
+	if s := attProve(t, srv, deviceID, id, chip); s != attestStateReportedNoChip {
+		t.Fatalf("after the chip returned = %q, want reported_no_chip (still visible)", s)
+	}
+	// An administrator confirms it; then the normal (verified) state shows.
+	if code, _ := attSetAction(t, srv, deviceID, "clear", ""); code != http.StatusOK {
+		t.Fatalf("clear: %d", code)
+	}
+	if s := attStatusOf(t, srv, deviceID); s != attestStateVerified {
+		t.Fatalf("after clear = %q, want verified", s)
+	}
+}
+
+// TestAttestationNoChipClearsRecheck: a "Check now" on a bound device that
+// then reports no chip is answered by that report. The recheck must clear, or
+// the device keeps re-reporting no chip on every poll.
+func TestAttestationNoChipClearsRecheck(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/attestation/"+deviceID+"/recheck", nil)
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handleRecheckAttestation(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("recheck: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, recheck := attGetChallenge(t, srv, deviceID); !recheck {
+		t.Fatal("the challenge GET should flag the recheck before the report")
+	}
+
+	// The device answers by reporting no chip; the recheck clears.
+	attReport(t, srv, deviceID, id, nil)
+	if _, recheck := attGetChallenge(t, srv, deviceID); recheck {
+		t.Fatal("a no-chip report should clear the recheck, not leave it re-reporting")
+	}
+}
+
+// TestAttestationNoChipStaysNeutral: a device that never had a chip stays
+// neutral and has no recheck action.
+func TestAttestationNoChipStaysNeutral(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	if s := attReport(t, srv, deviceID, id, nil); s != attestStateNone {
+		t.Fatalf("no-chip report = %q, want none", s)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/attestation/"+deviceID+"/recheck", nil)
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handleRecheckAttestation(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("recheck no-chip device: %d, want 409", rec.Code)
+	}
+}
+
+// TestAttestationDeviceDeleted: a hard delete removes the attestation record
+// with the device's other data.
+func TestAttestationDeviceDeleted(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+	if s := attStatusOf(t, srv, deviceID); s != attestStateVerified {
+		t.Fatalf("before delete = %q", s)
+	}
+	if err := srv.db.HardDeletePeer(deviceID); err != nil {
+		t.Fatalf("HardDeletePeer: %v", err)
+	}
+	rec, err := srv.loadAttestRecord(deviceID)
+	if err != nil {
+		t.Fatalf("load after delete: %v", err)
+	}
+	if rec.ChipPub != "" || rec.Status != "" {
+		t.Fatalf("attestation record survived the delete: %+v", rec)
+	}
+	if s := attStatusOf(t, srv, deviceID); s != "unknown" {
+		t.Fatalf("after delete = %q, want unknown", s)
+	}
+}
+
+// TestAttestationStaleAfterSilence: a verified device gone silent past the
+// stale window is no longer green.
+func TestAttestationStaleAfterSilence(t *testing.T) {
+	rec := &attestRecord{ChipPub: "x", Status: attestStateVerified, LastVerified: time.Now().UTC().Add(-attestStaleAfter - time.Hour).Format(time.RFC3339)}
+	if s := attestDisplayStatus(rec, time.Now().UTC()); s != attestStateStale {
+		t.Fatalf("old verification = %q, want stale", s)
+	}
+	rec.LastVerified = time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
+	if s := attestDisplayStatus(rec, time.Now().UTC()); s != attestStateVerified {
+		t.Fatalf("recent verification = %q, want verified", s)
+	}
+}
+
+// TestAttestationRecheckShowsPending: "Check now" makes a verified device
+// show pending until it answers a fresh challenge, and the challenge GET
+// tells the device a recheck is due.
+func TestAttestationRecheckShowsPending(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/attestation/"+deviceID+"/recheck", nil)
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handleRecheckAttestation(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("recheck: %d %s", rec.Code, rec.Body.String())
+	}
+	if s := attStatusOf(t, srv, deviceID); s != attestStatePending {
+		t.Fatalf("after Check now = %q, want pending", s)
+	}
+	if _, recheck := attGetChallenge(t, srv, deviceID); !recheck {
+		t.Fatal("the challenge GET should flag a recheck")
+	}
+	if s := attProve(t, srv, deviceID, id, chip); s != attestStateVerified {
+		t.Fatalf("after re-proof = %q, want verified", s)
+	}
+}
+
+// TestAttestationConcurrentRequests: two reports of one device at once never
+// corrupt the record (the per-device lock serialises load/change/save).
+func TestAttestationConcurrentRequests(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(2)
+		go func() { defer wg.Done(); attReport(t, srv, deviceID, id, chip) }()
+		go func() {
+			defer wg.Done()
+			nonce, _ := attGetChallenge(t, srv, deviceID)
+			attAnswer(t, srv, deviceID, id, chip, nonce)
+		}()
+	}
+	wg.Wait()
+	// The record is still coherent and the device stays a known, verified one.
+	loaded, err := srv.loadAttestRecord(deviceID)
+	if err != nil {
+		t.Fatalf("load after concurrency: %v", err)
+	}
+	if loaded.ChipPub != chip.pubB64() {
+		t.Fatalf("the bound chip changed under concurrency")
+	}
+	if s := attStatusOf(t, srv, deviceID); s != attestStateVerified && s != attestStatePending {
+		t.Fatalf("status after concurrency = %q", s)
+	}
+}
+
+// TestAttestationSurfacedOnPolicy: the device policy answer carries the
+// attestation state, which the console reads.
+func TestAttestationSurfacedOnPolicy(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/peers/"+deviceID+"/policy", nil)
+	req.SetPathValue("id", deviceID)
+	req = req.WithContext(context.WithValue(req.Context(), ctxKeyRole, auth.RoleGlobalAdmin))
+	rec := httptest.NewRecorder()
+	srv.handleGetPeerPolicy(rec, req)
+	var policy struct {
+		Attestation map[string]any `json:"attestation"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &policy); err != nil {
+		t.Fatalf("decode policy: %v", err)
+	}
+	if policy.Attestation["status"] != attestStateVerified {
+		t.Fatalf("policy attestation = %v, want verified", policy.Attestation)
+	}
+}
+
+// TestAttestationListHidesChipKeys: the admin list returns records with chip
+// short-hashes, never the raw keys.
+func TestAttestationListHidesChipKeys(t *testing.T) {
+	srv, deviceID, id := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attProve(t, srv, deviceID, id, chip)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/attestation", nil)
+	req = req.WithContext(context.WithValue(req.Context(), ctxKeyRole, auth.RoleGlobalAdmin))
+	rec := httptest.NewRecorder()
+	srv.handleListAttestations(rec, req)
+	var out struct {
+		Records []map[string]any `json:"records"`
+		Total   int              `json:"total"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode list: %v", err)
+	}
+	found := false
+	for _, r := range out.Records {
+		if r["device_id"] == deviceID {
+			found = true
+			if _, leaked := r["chip_pub"]; leaked {
+				t.Fatal("the list must not expose the bound chip key")
+			}
+			if r["chip_hash"] != attestChipHash(chip.pubB64()) {
+				t.Fatalf("chip_hash = %v", r["chip_hash"])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("device not in the list (total %d)", out.Total)
+	}
+}
+
+// crossInstanceSequence runs a proof where the challenge is issued by one
+// server instance and answered on another, then concurrent reports from
+// both, against one shared database — the replicas-behind-one-address case.
+func crossInstanceSequence(t *testing.T, database db.Database) {
+	t.Helper()
+	srv1 := attestServer(t, database)
+	srv2 := attestServer(t, database)
+	deviceID, id := registerDevice(t, database)
+	chip := newSoftChip(t)
+
+	// Bind on srv1.
+	if s := attReport(t, srv1, deviceID, id, chip); s != attestStatePending {
+		t.Fatalf("report on srv1 = %q, want pending", s)
+	}
+	// Challenge issued by srv1, answered on srv2: the open challenge is in the
+	// database, so srv2 knows the nonce.
+	nonce, _ := attGetChallenge(t, srv1, deviceID)
+	verified, status, _ := attAnswer(t, srv2, deviceID, id, chip, nonce)
+	if !verified || status != attestStateVerified {
+		t.Fatalf("answer on srv2: verified=%v status=%q", verified, status)
+	}
+	// The nonce is single-use across instances: replayed on srv1 → no change.
+	_, status, stale := attAnswer(t, srv1, deviceID, id, chip, nonce)
+	if !stale || status != attestStateVerified {
+		t.Fatalf("replay on srv1: stale=%v status=%q", stale, status)
+	}
+
+	// Concurrent reports from both instances must not corrupt the record.
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(2)
+		go func() { defer wg.Done(); attReport(t, srv1, deviceID, id, chip) }()
+		go func() { defer wg.Done(); attReport(t, srv2, deviceID, id, chip) }()
+	}
+	wg.Wait()
+	rec, err := srv1.loadAttestRecord(deviceID)
+	if err != nil {
+		t.Fatalf("load after concurrency: %v", err)
+	}
+	if rec.ChipPub != chip.pubB64() {
+		t.Fatalf("the bound chip changed under concurrent instances")
+	}
+}
+
+// TestAttestationCrossInstanceSQLite runs the sequence with two instances
+// over one SQLite database, so it always runs locally.
+func TestAttestationCrossInstanceSQLite(t *testing.T) {
+	crossInstanceSequence(t, testSetupDB(t))
+}
+
+// TestAttestationTwoInstancesOnePostgres runs the same sequence with two
+// instances over one PostgreSQL, the real replicas case. It skips without a
+// test database (CI sets NEODESK_TEST_POSTGRES_DSN).
+func TestAttestationTwoInstancesOnePostgres(t *testing.T) {
+	dsn := os.Getenv("NEODESK_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("NEODESK_TEST_POSTGRES_DSN is not set")
+	}
+	database, err := db.OpenPostgres(dsn)
+	if err != nil {
+		t.Fatalf("OpenPostgres: %v", err)
+	}
+	defer database.Close()
+	if err := database.Migrate(); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	crossInstanceSequence(t, database)
+}

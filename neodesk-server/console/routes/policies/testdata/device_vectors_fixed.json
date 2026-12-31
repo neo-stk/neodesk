@@ -416,6 +416,113 @@
   ]
  },
  {
+  "vector": 80,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":{\"os\":\"linux\",\"tpm\":true}}"
+   }
+  ]
+ },
+ {
+  "vector": 84,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
+ },
+ {
+  "vector": 85,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 86,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
+ },
+ {
+  "vector": 87,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 88,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 89,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 90,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
+ },
+ {
   "vector": 92,
   "bug": "DV4",
   "request": "POST /api/nd/attestation",
@@ -434,6 +541,54 @@
   "calls": []
  },
  {
+  "vector": 94,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 95,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation?device_id=device-b",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 96,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":null}"
+   }
+  ]
+ },
+ {
   "vector": 97,
   "bug": "FL6",
   "request": "POST /api/nd/attestation",
@@ -445,9 +600,173 @@
     "method": "POST",
     "url": "/api/peers/device-a/attestation",
     "type": "application/json",
-    "body": "{\"fingerprint\":{\"sha\":\"x\",\"__proto__\":{\"y\":1},\"constructor\":2},\"platform_data\":[1,{\"prototype\":3}]}"
+    "body": "{\"platform_data\":[1,{\"prototype\":3}]}"
    }
   ]
+ },
+ {
+  "vector": 98,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":\"text\"}"
+   }
+  ]
+ },
+ {
+  "vector": 99,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":12345678901234567000}"
+   }
+  ]
+ },
+ {
+  "vector": 100,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
+ },
+ {
+  "vector": 101,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 102,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":{\"os\":\"linux\",\"tpm\":true}}"
+   }
+  ]
+ },
+ {
+  "vector": 106,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
+ },
+ {
+  "vector": 107,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 108,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
+ },
+ {
+  "vector": 109,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 110,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 111,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 112,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
  },
  {
   "vector": 114,
@@ -468,6 +787,54 @@
   "calls": []
  },
  {
+  "vector": 116,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 117,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation?device_id=device-b",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 118,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":null}"
+   }
+  ]
+ },
+ {
   "vector": 119,
   "bug": "FL6",
   "request": "POST /api/nd/api/nd/attestation",
@@ -479,7 +846,480 @@
     "method": "POST",
     "url": "/api/peers/device-a/attestation",
     "type": "application/json",
-    "body": "{\"fingerprint\":{\"sha\":\"x\",\"__proto__\":{\"y\":1},\"constructor\":2},\"platform_data\":[1,{\"prototype\":3}]}"
+    "body": "{\"platform_data\":[1,{\"prototype\":3}]}"
+   }
+  ]
+ },
+ {
+  "vector": 120,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":\"text\"}"
+   }
+  ]
+ },
+ {
+  "vector": 121,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{\"platform_data\":12345678901234567000}"
+   }
+  ]
+ },
+ {
+  "vector": 122,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"device_id required\"}",
+  "calls": []
+ },
+ {
+  "vector": 123,
+  "bug": "AT1",
+  "request": "POST /api/nd/api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"device_id\":\"x\",\"rules\":{\"b\":1,\"a\":[1]}}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 124,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"2\":\"y\",\"10\":\"x\",\"b\":1,\"a\":[1,2,{\"z\":null,\"y\":true}]}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 125,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "[]",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 126,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"id\":\"t-1\",\"n\":1.5,\"big\":12345678901234567000,\"exp\":1e+21,\"small\":1e-7,\"html\":\"<a href=\\\"x\\\">&</a>\",\"u\":\"é世\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 127,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "\"plain text, not JSON\"",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 128,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"json\":\"in a text answer\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 129,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "\"\"",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 130,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "null",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 131,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "\"text\"",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 132,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "17",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 133,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"zero\":0,\"list\":[0,{\"__proto__\":1,\"constructor\":{\"prototype\":2}}]}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 134,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 409,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 135,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 200,
+  "type": "application/json; charset=utf-8",
+  "body": "\"\"",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 136,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 400,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"bad request\",\"details\":[\"a\",\"b\"]}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 137,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 403,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Not a member of this organization\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 138,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 404,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"not found\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 139,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 404,
+  "type": "application/json; charset=utf-8",
+  "body": "\"404 page not found\\n\"",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 140,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 404,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 141,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 409,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 142,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 409,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 143,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 409,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 144,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 409,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 145,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 409,
+  "type": "application/json; charset=utf-8",
+  "body": "[]",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 146,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 500,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"failed to save policy\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 147,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 502,
+  "type": "application/json; charset=utf-8",
+  "body": "\"<html>Bad Gateway</html>\"",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 148,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 503,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
+   }
+  ]
+ },
+ {
+  "vector": 149,
+  "bug": "AT1",
+  "request": "POST /api/nd/attestation",
+  "status": 500,
+  "type": "application/json; charset=utf-8",
+  "body": "{\"error\":\"Attestation report failed\"}",
+  "calls": [
+   {
+    "method": "POST",
+    "url": "/api/peers/device-a/attestation",
+    "type": "application/json",
+    "body": "{}"
    }
   ]
  }

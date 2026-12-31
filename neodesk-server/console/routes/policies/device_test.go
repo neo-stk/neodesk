@@ -53,6 +53,17 @@ var deviceFixes = slices.Concat(proxytest.Fixes("DV1",
 	// The body goes to the API server with every member, also __proto__,
 	// constructor and prototype.
 	97, 119,
+), proxytest.Fixes("AT1",
+	// Device verification (#1465): the attestation report no longer needs or
+	// forwards a software fingerprint — the security-chip binding is in
+	// platform_data. A report with only device_id is valid and goes to the
+	// API server; only a missing device_id is refused ("device_id required").
+	// Both mounts (/api/dataguard-style plain and /api/nd).
+	80, 84, 85, 86, 87, 88, 89, 90, 94, 95, 96, 98, 99, 100, 101, 102,
+	106, 107, 108, 109, 110, 111, 112, 116,
+	117, 118, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131,
+	132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142,
+	143, 144, 145, 146, 147, 148, 149,
 ))
 
 // TestDeviceVectors replays what the device routes of the Node file

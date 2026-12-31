@@ -1,0 +1,913 @@
+package api
+
+// Device verification with the security chip (#1465), slice 1.
+//
+// Every device already owns one Ed25519 key — the device key — that is its
+// identity for every signed answer (RegisterPk, telemetry). The chip key
+// does not replace it and the device key is NOT sealed to the chip. Instead
+// the chip key vouches for the device key:
+//
+//   - At the first attestation the device generates a non-exportable P-256
+//     key in its security chip and sends a binding: a chip-key signature
+//     over (device_id, device_key, chip_pub, nonce). The server stores
+//     chip_pub, trusting the first chip on sight.
+//   - A binding blob alone proves nothing — a cloned disk carries the same
+//     blob. So the server runs a challenge: it hands out a fresh nonce, the
+//     chip key signs it (over device_id, device_key, nonce), and the server
+//     checks the signature against the stored chip_pub. Only a device that
+//     still holds the chip key can answer. The device key goes into both
+//     messages, so every proof is bound to the identity, not just the first.
+//
+// The whole exchange is over the device API, device-token-authenticated and
+// signed like the resource rules (console/routes/policies). The device's
+// background service, at its start and once a day (and on an administrator's
+// "Check now"), POSTs its binding report, GETs a fresh challenge (a signed
+// answer), and POSTs the chip's answer.
+//
+// Replica-safe (several servers behind one address): the open challenge and
+// the record live in the database, not in memory. The challenge is taken
+// with one delete-and-return statement so it is single-use across replicas;
+// the record is changed with a compare-and-swap loop, not an in-process
+// lock, so two requests landing on two replicas never overwrite each other.
+//
+// States surfaced to the console (console/static/files/lang/en.json):
+//
+//	verified          binding ok and a fresh challenge answered recently
+//	stale             was verified, but no fresh challenge in a few days
+//	pending           bound, waiting for a challenge answer
+//	failed            a cloned device: it has the binding but cannot sign the
+//	                  fresh challenge, or the binding signature is wrong
+//	chip_changed      a different chip_pub reported (TPM cleared, new board) —
+//	                  an administrator accepts the new chip before it verifies
+//	two_computers     both the known chip and a different one report, in turns
+//	                  — a copy and the original: sticky, red, until an admin acts
+//	reported_no_chip  a device whose chip was known reported none (BIOS toggle
+//	                  or a chip-less copy): visible, not red, until an admin
+//	                  confirms it
+//	none              the device has no security chip — neutral, never a failure
+//	revoked           an administrator revoked the device; sticky until lifted
+//
+// revoked, two_computers and reported_no_chip are sticky: no device report
+// or challenge answer clears them, only an administrator does.
+
+import (
+	"bytes"
+	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+)
+
+// Attestation states, as the console reads them.
+const (
+	attestStateNone           = "none"
+	attestStatePending        = "pending"
+	attestStateVerified       = "verified"
+	attestStateStale          = "stale"
+	attestStateFailed         = "failed"
+	attestStateChipChanged    = "chip_changed"
+	attestStateTwoComputers   = "two_computers"
+	attestStateReportedNoChip = "reported_no_chip"
+	attestStateRevoked        = "revoked"
+)
+
+// Binding and challenge message formats. The server (verify) and the client
+// (sign) build these byte-for-byte the same way, so a change here is a
+// change to src/attestation on the client too. Both carry the device's
+// Ed25519 key, so every proof is bound to the identity.
+const (
+	attestBindingTag   = "nd-attest-bind-v1"
+	attestChallengeTag = "nd-attest-chal-v1"
+)
+
+const (
+	// attestConfigPrefix stores one JSON record per device, and
+	// attestPendingPrefix the open challenge. Both are in
+	// db.deviceConfigPrefixes, so they follow an ID change and go on a
+	// device delete.
+	attestConfigPrefix  = "device_attest_rec_"
+	attestPendingPrefix = "device_attest_pending_"
+	// attestChallengeTTL is how long a handed-out challenge stays valid. It
+	// is single-use (taken from the database) and short, so a captured nonce
+	// is worthless minutes later.
+	attestChallengeTTL = 5 * time.Minute
+	// attestStaleAfter is how long a challenge answer keeps a device green.
+	attestStaleAfter = 72 * time.Hour
+	// attestReportLimit caps an attestation request body.
+	attestReportLimit = 16 << 10
+	// attestCASRetries bounds the compare-and-swap loop on a record.
+	attestCASRetries = 10
+	// p256PointLen is an uncompressed SEC1 P-256 public key: 0x04 || X || Y.
+	p256PointLen = 65
+	// p256SigLen is a raw ECDSA P-256 signature: r || s, 32 bytes each.
+	p256SigLen = 64
+)
+
+// attestRecord is the stored record of one device. Sticky flags (Revoked,
+// TwoComputers, ReportedNoChip) live beside the base Status so a device
+// report or challenge answer cannot clear what only an administrator may.
+type attestRecord struct {
+	DeviceID        string `json:"device_id"`
+	Hostname        string `json:"hostname,omitempty"`
+	Status          string `json:"status"` // base: pending, verified, failed, chip_changed
+	ChipKind        string `json:"chip_kind,omitempty"`
+	ChipPub         string `json:"chip_pub,omitempty"`       // the known/bound chip, base64 SEC1
+	KnownSince      string `json:"known_since,omitempty"`    // first bound (trust on first sight)
+	OtherChipPub    string `json:"other_chip_pub,omitempty"` // a different chip that reported
+	OtherSince      string `json:"other_since,omitempty"`    // when the other chip first reported
+	LastVerified    string `json:"last_verified,omitempty"`  // last successful challenge
+	LastCheck       string `json:"last_check,omitempty"`     // last challenge attempt
+	Recheck         string `json:"recheck_requested,omitempty"`
+	NoChipSince     string `json:"no_chip_since,omitempty"`     // when it reported no chip
+	Revoked         bool   `json:"revoked,omitempty"`           // sticky; only an admin lift clears
+	TwoComputers    bool   `json:"two_computers,omitempty"`     // sticky; only an admin clears
+	ReportedNoChip  bool   `json:"reported_no_chip,omitempty"`  // sticky; only an admin clears
+	NewChipAnswered bool   `json:"new_chip_answered,omitempty"` // while chip_changed, the new chip answered
+}
+
+// attestPending is an open, single-use challenge for a device.
+type attestPending struct {
+	Nonce  string `json:"nonce"`
+	Issued string `json:"issued"`
+}
+
+// attestBindingMessage is the message a chip key signs to bind itself to a
+// device's Ed25519 identity.
+func attestBindingMessage(deviceID string, deviceKey, chipPub []byte, nonce string) []byte {
+	return fmt.Appendf(nil, "%s\n%s\n%s\n%s\n%s",
+		attestBindingTag,
+		deviceID,
+		base64.StdEncoding.EncodeToString(deviceKey),
+		base64.StdEncoding.EncodeToString(chipPub),
+		nonce)
+}
+
+// attestChallengeMessage is the message a chip key signs to answer a fresh
+// server challenge. It carries the device key, so the answer is bound to the
+// identity each time.
+func attestChallengeMessage(deviceID string, deviceKey []byte, nonce string) []byte {
+	return fmt.Appendf(nil, "%s\n%s\n%s\n%s",
+		attestChallengeTag,
+		deviceID,
+		base64.StdEncoding.EncodeToString(deviceKey),
+		nonce)
+}
+
+// parseP256PublicKey reads an uncompressed SEC1 P-256 point and rejects one
+// that is malformed or off the curve.
+func parseP256PublicKey(sec1 []byte) (*ecdsa.PublicKey, error) {
+	if len(sec1) != p256PointLen || sec1[0] != 4 {
+		return nil, fmt.Errorf("chip public key is not a 65-byte uncompressed P-256 point")
+	}
+	if _, err := ecdh.P256().NewPublicKey(sec1); err != nil {
+		return nil, fmt.Errorf("chip public key is not on the P-256 curve: %w", err)
+	}
+	return &ecdsa.PublicKey{
+		Curve: elliptic.P256(),
+		X:     new(big.Int).SetBytes(sec1[1:33]),
+		Y:     new(big.Int).SetBytes(sec1[33:65]),
+	}, nil
+}
+
+// verifyP256 checks a raw r||s ECDSA P-256 signature over SHA-256(message).
+func verifyP256(pub *ecdsa.PublicKey, message, sig []byte) bool {
+	if len(sig) != p256SigLen {
+		return false
+	}
+	digest := sha256.Sum256(message)
+	r := new(big.Int).SetBytes(sig[:32])
+	s := new(big.Int).SetBytes(sig[32:])
+	return ecdsa.Verify(pub, digest[:], r, s)
+}
+
+func parseChip(chipPubB64 string) (*ecdsa.PublicKey, error) {
+	raw, err := base64.StdEncoding.DecodeString(chipPubB64)
+	if err != nil {
+		return nil, err
+	}
+	return parseP256PublicKey(raw)
+}
+
+// attestChipHash is the short hash of a chip key the console shows and the
+// accept action carries, so an administrator accepts exactly the chip they
+// saw. Empty for an empty key.
+func attestChipHash(chipPubB64 string) string {
+	if chipPubB64 == "" {
+		return ""
+	}
+	raw, err := base64.StdEncoding.DecodeString(chipPubB64)
+	if err != nil {
+		return ""
+	}
+	h := sha256.Sum256(raw)
+	return hex.EncodeToString(h[:4])
+}
+
+// deviceIdentityKey is the Ed25519 key the device is registered with — the
+// same key telemetry checks against (peer.PK / RegisterPk).
+func (s *Server) deviceIdentityKey(deviceID string) ([]byte, error) {
+	peerInfo, err := s.db.GetPeer(deviceID)
+	if err != nil {
+		return nil, err
+	}
+	if peerInfo == nil || len(peerInfo.PK) != 32 {
+		return nil, fmt.Errorf("device has no registered Ed25519 key")
+	}
+	key := make([]byte, 32)
+	copy(key, peerInfo.PK)
+	return key, nil
+}
+
+// --- The record, changed replica-safe ---
+
+func (s *Server) loadAttestRecord(deviceID string) (*attestRecord, error) {
+	value, err := s.db.GetConfig(attestConfigPrefix + deviceID)
+	if err != nil {
+		return nil, err
+	}
+	rec := &attestRecord{DeviceID: deviceID}
+	if value == "" {
+		return rec, nil
+	}
+	if err := json.Unmarshal([]byte(value), rec); err != nil {
+		return nil, fmt.Errorf("stored attestation record is not JSON: %w", err)
+	}
+	rec.DeviceID = deviceID
+	return rec, nil
+}
+
+// updateAttestRecord reads the record, lets mutate change it, and writes it
+// back only if nobody else changed it meanwhile (compare-and-swap). It
+// retries on a clash, so it is safe when two requests of one device land on
+// two replicas — no in-process lock needed. mutate may run more than once,
+// so it must decide only from the record it is handed.
+func (s *Server) updateAttestRecord(deviceID string, mutate func(*attestRecord)) (*attestRecord, error) {
+	key := attestConfigPrefix + deviceID
+	for attempt := 0; attempt < attestCASRetries; attempt++ {
+		raw, err := s.db.GetConfig(key)
+		if err != nil {
+			return nil, err
+		}
+		rec := &attestRecord{DeviceID: deviceID}
+		if raw != "" {
+			if err := json.Unmarshal([]byte(raw), rec); err != nil {
+				return nil, fmt.Errorf("stored attestation record is not JSON: %w", err)
+			}
+			rec.DeviceID = deviceID
+		}
+		mutate(rec)
+		data, err := json.Marshal(rec)
+		if err != nil {
+			return nil, err
+		}
+		if raw == "" {
+			ok, err := s.db.AddConfig(key, string(data))
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				return rec, nil
+			}
+		} else {
+			ok, err := s.db.CompareAndSwapConfig(key, raw, string(data))
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				return rec, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("attestation record for %s kept changing under concurrent writes", deviceID)
+}
+
+// --- The challenge, kept in the database ---
+
+// issueAttestationChallenge stores a fresh challenge for the device (one
+// open at a time) and returns its nonce.
+func (s *Server) issueAttestationChallenge(deviceID string) (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	nonce := base64.StdEncoding.EncodeToString(buf)
+	data, err := json.Marshal(attestPending{Nonce: nonce, Issued: time.Now().UTC().Format(time.RFC3339)})
+	if err != nil {
+		return "", err
+	}
+	if err := s.db.SetConfig(attestPendingPrefix+deviceID, string(data)); err != nil {
+		return "", err
+	}
+	return nonce, nil
+}
+
+// takeAttestationChallenge reports whether nonce is this device's live
+// challenge and consumes it in one delete-and-return statement, so it is
+// single-use even when the GET and the answer hit different replicas. A
+// mismatched, expired or already-used nonce returns false and changes
+// nothing the caller acts on.
+func (s *Server) takeAttestationChallenge(deviceID, nonce string) (bool, error) {
+	value, found, err := s.db.TakeConfig(attestPendingPrefix + deviceID)
+	if err != nil || !found {
+		return false, err
+	}
+	var p attestPending
+	if json.Unmarshal([]byte(value), &p) != nil || p.Nonce != nonce {
+		return false, nil
+	}
+	issued, err := time.Parse(time.RFC3339, p.Issued)
+	if err != nil || time.Since(issued) > attestChallengeTTL {
+		return false, nil
+	}
+	return true, nil
+}
+
+// --- State the console shows ---
+
+// attestDisplayStatus is the state the console shows, from the stored record
+// and how fresh the last challenge is. Sticky flags win over the base
+// status; "verified" means a fresh challenge was answered within
+// attestStaleAfter, so a green device always proved its chip recently.
+func attestDisplayStatus(rec *attestRecord, now time.Time) string {
+	switch {
+	case rec.Revoked:
+		return attestStateRevoked
+	case rec.TwoComputers:
+		return attestStateTwoComputers
+	case rec.ReportedNoChip:
+		return attestStateReportedNoChip
+	case rec.Status == attestStateChipChanged:
+		return attestStateChipChanged
+	case rec.ChipPub == "":
+		if rec.Status == attestStateFailed {
+			return attestStateFailed
+		}
+		return attestStateNone
+	case rec.Status == attestStateFailed:
+		return attestStateFailed
+	case rec.LastVerified == "":
+		return attestStatePending
+	}
+	verifiedAt, err := time.Parse(time.RFC3339, rec.LastVerified)
+	if err != nil {
+		return attestStatePending
+	}
+	// A "Check now" the device has not answered yet shows pending; a
+	// successful challenge clears it, so a non-empty value is unanswered.
+	if rec.Recheck != "" {
+		return attestStatePending
+	}
+	if now.Sub(verifiedAt) <= attestStaleAfter {
+		return attestStateVerified
+	}
+	return attestStateStale
+}
+
+// attestationStateOf is the record a /peers/{id}/policy answer carries, or
+// nil when the device has none. recheck rides here so the device learns of a
+// "Check now" on an answer it already fetches, without a challenge of its own.
+func (s *Server) attestationStateOf(deviceID string) (map[string]any, error) {
+	value, err := s.db.GetConfig(attestConfigPrefix + deviceID)
+	if err != nil || value == "" {
+		return nil, err
+	}
+	rec, err := s.loadAttestRecord(deviceID)
+	if err != nil {
+		return nil, err
+	}
+	state := map[string]any{
+		"status":  attestDisplayStatus(rec, time.Now().UTC()),
+		"recheck": rec.Recheck != "",
+	}
+	if rec.ChipKind != "" {
+		state["chip_kind"] = rec.ChipKind
+	}
+	if rec.KnownSince != "" {
+		state["known_since"] = rec.KnownSince
+	}
+	if rec.LastVerified != "" {
+		state["last_verified"] = rec.LastVerified
+	}
+	return state, nil
+}
+
+// attestResponse is the record as the console reads it: the display status
+// and the chip short-hashes, never the raw chip keys.
+func attestResponse(rec *attestRecord, now time.Time) map[string]any {
+	out := map[string]any{"device_id": rec.DeviceID, "status": attestDisplayStatus(rec, now)}
+	for key, val := range map[string]string{
+		"hostname":        rec.Hostname,
+		"chip_kind":       rec.ChipKind,
+		"chip_hash":       attestChipHash(rec.ChipPub),
+		"other_chip_hash": attestChipHash(rec.OtherChipPub),
+		"known_since":     rec.KnownSince,
+		"other_since":     rec.OtherSince,
+		"last_verified":   rec.LastVerified,
+		"last_check":      rec.LastCheck,
+		"no_chip_since":   rec.NoChipSince,
+	} {
+		if val != "" {
+			out[key] = val
+		}
+	}
+	if rec.NewChipAnswered {
+		out["new_chip_answered"] = true
+	}
+	return out
+}
+
+// auditAttestChange logs a state change: nothing when the display status is
+// unchanged, so a daily re-proof of a steady device writes no entry.
+func (s *Server) auditAttestChange(r *http.Request, deviceID, before, after, event string) {
+	if before == after || s.auditLog == nil {
+		return
+	}
+	actor, ip := "", ""
+	if r != nil {
+		actor = actorFromCtx(r)
+		ip = s.remoteIP(r)
+	}
+	s.auditLog.Log(audit.ActionPeerUpdated, ip, deviceID, map[string]string{
+		"event": event, "from": before, "to": after, "actor": actor,
+	})
+}
+
+// displayNow is attestDisplayStatus at the current time.
+func displayNow(rec *attestRecord) string { return attestDisplayStatus(rec, time.Now().UTC()) }
+
+// --- Device-facing report ---
+
+// handlePostAttestation receives a device's attestation report and binding.
+// Route: POST /api/peers/{id}/attestation
+//
+// Body: {platform_data:{attestation:{chip_kind, chip_pub, ed25519_pub,
+// binding_nonce, binding_sig}}}. The attestation block is absent when the
+// device has no chip, which it also reports.
+func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
+	deviceID := strings.TrimSpace(r.PathValue("id"))
+	if deviceID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device id required"})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, attestReportLimit)
+	var body struct {
+		PlatformData struct {
+			Attestation *struct {
+				ChipKind     string `json:"chip_kind"`
+				ChipPub      string `json:"chip_pub"`
+				Ed25519Pub   string `json:"ed25519_pub"`
+				BindingNonce string `json:"binding_nonce"`
+				BindingSig   string `json:"binding_sig"`
+			} `json:"attestation"`
+		} `json:"platform_data"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		return
+	}
+
+	hostname := ""
+	if peerInfo, _ := s.db.GetPeer(deviceID); peerInfo != nil {
+		hostname = peerInfo.Hostname
+	}
+	now := time.Now().UTC()
+
+	// No chip reported.
+	if body.PlatformData.Attestation == nil {
+		s.applyReport(w, r, deviceID, func(rec *attestRecord) {
+			if hostname != "" {
+				rec.Hostname = hostname
+			}
+			if rec.Revoked {
+				return
+			}
+			// Reporting is the device's answer to any outstanding "Check now",
+			// so clear it; otherwise a chip-less device re-reports every poll.
+			rec.Recheck = ""
+			// A device whose chip is known reporting none stays visible until
+			// an administrator confirms it (not red): a BIOS toggle or a
+			// chip-less copy.
+			if rec.ChipPub != "" && !rec.ReportedNoChip {
+				rec.ReportedNoChip = true
+				rec.NoChipSince = now.Format(time.RFC3339)
+			}
+		})
+		return
+	}
+
+	att := body.PlatformData.Attestation
+	chipPub, err := base64.StdEncoding.DecodeString(att.ChipPub)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "chip_pub is not base64"})
+		return
+	}
+	chipKey, err := parseP256PublicKey(chipPub)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	bindingSig, err := base64.StdEncoding.DecodeString(att.BindingSig)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "binding_sig is not base64"})
+		return
+	}
+	identity, err := s.deviceIdentityKey(deviceID)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device has no registered identity key"})
+		return
+	}
+	reportedIdentity, idErr := base64.StdEncoding.DecodeString(att.Ed25519Pub)
+	// The binding must name the device's registered identity, the same key
+	// telemetry checks against, and the chip must have signed exactly this
+	// tuple. Only a wrong/other-key binding is a failed binding.
+	bindingOK := idErr == nil && bytes.Equal(reportedIdentity, identity) &&
+		verifyP256(chipKey, attestBindingMessage(deviceID, identity, chipPub, att.BindingNonce), bindingSig)
+
+	s.applyReport(w, r, deviceID, func(rec *attestRecord) {
+		if hostname != "" {
+			rec.Hostname = hostname
+		}
+		if rec.Revoked {
+			return
+		}
+		if !bindingOK {
+			rec.Status = attestStateFailed
+			rec.LastCheck = now.Format(time.RFC3339)
+			return
+		}
+		rec.ChipKind = att.ChipKind
+		switch {
+		case rec.ChipPub == "":
+			rec.ChipPub = att.ChipPub
+			rec.KnownSince = now.Format(time.RFC3339)
+			rec.Status = attestStatePending
+		case att.ChipPub == rec.ChipPub:
+			// The known chip reported. If a different chip is also on record,
+			// the original and a copy both answer as this device.
+			if rec.OtherChipPub != "" {
+				rec.TwoComputers = true
+			} else if rec.Status == attestStateFailed {
+				rec.Status = attestStatePending
+			}
+		default:
+			// A different chip: chip_changed until an administrator accepts
+			// it; a later report from the known chip turns this into
+			// two_computers (above).
+			rec.OtherChipPub = att.ChipPub
+			rec.OtherSince = now.Format(time.RFC3339)
+			rec.NewChipAnswered = false
+			if !rec.TwoComputers {
+				rec.Status = attestStateChipChanged
+			}
+		}
+	})
+}
+
+// applyReport runs the record change replica-safe and answers with the
+// resulting status, auditing a change.
+func (s *Server) applyReport(w http.ResponseWriter, r *http.Request, deviceID string, mutate func(*attestRecord)) {
+	before, err := s.currentStatus(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+	rec, err := s.updateAttestRecord(deviceID, mutate)
+	if err != nil {
+		writeInternalError(w, err, "save attestation record")
+		return
+	}
+	after := displayNow(rec)
+	s.auditAttestChange(r, deviceID, before, after, "attestation_report")
+	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": after})
+}
+
+// currentStatus is the display status of the stored record, "" base when the
+// device has none.
+func (s *Server) currentStatus(deviceID string) (string, error) {
+	rec, err := s.loadAttestRecord(deviceID)
+	if err != nil {
+		return "", err
+	}
+	return displayNow(rec), nil
+}
+
+// --- Device API: the challenge exchange ---
+
+// handleGetAttestationChallenge answers GET /api/peers/{id}/attestation/challenge:
+// a fresh, single-use nonce for the device's chip to sign, and whether an
+// administrator asked for a fresh proof. The console serves it as a signed
+// answer.
+func (s *Server) handleGetAttestationChallenge(w http.ResponseWriter, r *http.Request) {
+	deviceID := strings.TrimSpace(r.PathValue("id"))
+	if deviceID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device id required"})
+		return
+	}
+	nonce, err := s.issueAttestationChallenge(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "issue attestation challenge")
+		return
+	}
+	rec, err := s.loadAttestRecord(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"device_id": deviceID,
+		"nonce":     nonce,
+		"recheck":   rec.Recheck != "",
+	})
+}
+
+// handlePostAttestationChallenge answers POST /api/peers/{id}/attestation/challenge
+// with {nonce, signature}: the device's chip signature over the challenge.
+func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.Request) {
+	deviceID := strings.TrimSpace(r.PathValue("id"))
+	r.Body = http.MaxBytesReader(w, r.Body, attestReportLimit)
+	var body struct {
+		Nonce     string `json:"nonce"`
+		Signature string `json:"signature"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		return
+	}
+
+	// An expired, unknown or replayed nonce changes nothing; the app just
+	// asks for a new challenge. Taken in one statement, so single-use across
+	// replicas.
+	fresh, err := s.takeAttestationChallenge(deviceID, body.Nonce)
+	if err != nil {
+		writeInternalError(w, err, "take attestation challenge")
+		return
+	}
+	if !fresh {
+		status, _ := s.currentStatus(deviceID)
+		writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "verified": false, "stale_nonce": true, "status": status})
+		return
+	}
+
+	identity, err := s.deviceIdentityKey(deviceID)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device has no registered identity key"})
+		return
+	}
+	sig, err := base64.StdEncoding.DecodeString(body.Signature)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "signature is not base64"})
+		return
+	}
+	message := attestChallengeMessage(deviceID, identity, body.Nonce)
+	now := time.Now().UTC()
+
+	before, err := s.currentStatus(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+	verified := false
+	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
+		rec.LastCheck = now.Format(time.RFC3339)
+		if rec.Revoked {
+			return
+		}
+		switch {
+		case rec.Status == attestStateChipChanged && rec.OtherChipPub != "" && !rec.TwoComputers:
+			// While chip_changed the app keeps proving; check against the NEW
+			// reported key and note that the new chip answers — do not verify,
+			// only the administrator's accept does.
+			if key, perr := parseChip(rec.OtherChipPub); perr == nil && verifyP256(key, message, sig) {
+				rec.NewChipAnswered = true
+			}
+		case rec.ChipPub == "":
+			// Nothing bound to verify against.
+		default:
+			if key, perr := parseChip(rec.ChipPub); perr == nil && verifyP256(key, message, sig) {
+				verified = true
+				rec.LastVerified = now.Format(time.RFC3339)
+				rec.Recheck = ""
+				rec.Status = attestStateVerified
+			} else {
+				// A valid nonce with a wrong signature is a failed proof.
+				rec.Status = attestStateFailed
+			}
+		}
+	})
+	if err != nil {
+		writeInternalError(w, err, "save attestation record")
+		return
+	}
+	after := displayNow(rec)
+	s.auditAttestChange(r, deviceID, before, after, "attestation_challenge")
+	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "verified": verified && after == attestStateVerified, "status": after})
+}
+
+// --- Admin panel ---
+
+// handleListAttestations answers GET /api/attestation?limit=&offset=: the
+// attestation records of devices the caller may see, newest binding first.
+func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) {
+	visible, err := s.visibleDeviceIDs(r)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	configs, err := s.db.ListConfigByPrefix(attestConfigPrefix)
+	if err != nil {
+		writeInternalError(w, err, "list attestation records")
+		return
+	}
+	now := time.Now().UTC()
+	type listed struct {
+		knownSince string
+		answer     map[string]any
+	}
+	rows := make([]listed, 0, len(configs))
+	for _, c := range configs {
+		deviceID := strings.TrimPrefix(c.Key, attestConfigPrefix)
+		if visible != nil && !visible[deviceID] {
+			continue
+		}
+		var rec attestRecord
+		if err := json.Unmarshal([]byte(c.Value), &rec); err != nil {
+			continue
+		}
+		rec.DeviceID = deviceID
+		rows = append(rows, listed{knownSince: rec.KnownSince, answer: attestResponse(&rec, now)})
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].knownSince > rows[j].knownSince })
+
+	limit, offset := queryLimitOffset(r)
+	total := len(rows)
+	if offset > total {
+		offset = total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	records := make([]map[string]any, 0, end-offset)
+	for _, row := range rows[offset:end] {
+		records = append(records, row.answer)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"records": records, "total": total})
+}
+
+// handleGetAttestation answers GET /api/attestation/{id}: one device's
+// record, or {status:"unknown"} when it has none.
+func (s *Server) handleGetAttestation(w http.ResponseWriter, r *http.Request) {
+	deviceID := strings.TrimSpace(r.PathValue("id"))
+	value, err := s.db.GetConfig(attestConfigPrefix + deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+	if value == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": "unknown"})
+		return
+	}
+	rec, err := s.loadAttestRecord(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+	writeJSON(w, http.StatusOK, attestResponse(rec, time.Now().UTC()))
+}
+
+// handleSetAttestation answers PUT /api/attestation/{id} with
+// {action, chip_hash?}: an administrator's hand action, recorded in the audit
+// log on a change. Nobody but the chip can make a device "verified":
+//
+//	accept  accept the chip whose short hash is chip_hash — re-bind to it and
+//	        set pending; it verifies only once that chip answers a fresh
+//	        challenge. Valid only while chip_changed or two_computers, and
+//	        only for a chip the device actually reported (else 409).
+//	revoke  block the device; sticky.
+//	lift    lift a revoke; the device re-proves before it is green.
+//	clear   confirm a "reported without its security chip" finding, clearing
+//	        it so the device's normal state shows again.
+func (s *Server) handleSetAttestation(w http.ResponseWriter, r *http.Request) {
+	deviceID := strings.TrimSpace(r.PathValue("id"))
+	r.Body = http.MaxBytesReader(w, r.Body, attestReportLimit)
+	var body struct {
+		Action   string `json:"action"`
+		ChipHash string `json:"chip_hash"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
+		return
+	}
+	now := time.Now().UTC()
+	before, err := s.currentStatus(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+
+	// Guard the actions whose precondition the admin must meet before the
+	// record is changed, reading the current record once.
+	guard, err := s.loadAttestRecord(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+	var acceptTarget string
+	switch body.Action {
+	case "accept":
+		if !(guard.Status == attestStateChipChanged || guard.TwoComputers) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "the device's chip has not changed"})
+			return
+		}
+		switch body.ChipHash {
+		case attestChipHash(guard.OtherChipPub):
+			acceptTarget = guard.OtherChipPub
+		case attestChipHash(guard.ChipPub):
+			acceptTarget = guard.ChipPub
+		default:
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "that chip is not the one the device reports now"})
+			return
+		}
+	case "revoke", "lift", "clear":
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "action must be accept, revoke, lift or clear"})
+		return
+	}
+
+	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
+		switch body.Action {
+		case "revoke":
+			rec.Revoked = true
+		case "lift":
+			rec.Revoked = false
+			rec.Recheck = now.Format(time.RFC3339)
+			rec.LastVerified = ""
+			rec.Status = attestStatePending
+		case "clear":
+			rec.ReportedNoChip = false
+			rec.NoChipSince = ""
+		case "accept":
+			if acceptTarget != rec.ChipPub {
+				rec.ChipPub = acceptTarget
+				rec.KnownSince = now.Format(time.RFC3339)
+			}
+			rec.OtherChipPub = ""
+			rec.OtherSince = ""
+			rec.TwoComputers = false
+			rec.ReportedNoChip = false
+			rec.NoChipSince = ""
+			rec.NewChipAnswered = false
+			rec.LastVerified = ""
+			rec.Recheck = now.Format(time.RFC3339)
+			rec.Status = attestStatePending
+		}
+	})
+	if err != nil {
+		writeInternalError(w, err, "save attestation record")
+		return
+	}
+	after := displayNow(rec)
+	s.auditAttestChange(r, deviceID, before, after, "attestation_"+body.Action)
+	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": after})
+}
+
+// handleRecheckAttestation answers POST /api/attestation/{id}/recheck: an
+// administrator's "Check now". It marks that a fresh proof is wanted; the
+// device shows pending and re-proves on its next sync tick. It needs a bound
+// chip.
+func (s *Server) handleRecheckAttestation(w http.ResponseWriter, r *http.Request) {
+	deviceID := strings.TrimSpace(r.PathValue("id"))
+	guard, err := s.loadAttestRecord(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "load attestation record")
+		return
+	}
+	if guard.ChipPub == "" {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "device has no security chip"})
+		return
+	}
+	now := time.Now().UTC()
+	before := displayNow(guard)
+	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
+		rec.Recheck = now.Format(time.RFC3339)
+	})
+	if err != nil {
+		writeInternalError(w, err, "save attestation record")
+		return
+	}
+	after := displayNow(rec)
+	s.auditAttestChange(r, deviceID, before, after, "attestation_recheck")
+	writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": after})
+}

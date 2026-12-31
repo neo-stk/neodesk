@@ -642,6 +642,17 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/peers/{id}/response/{actionId}/cancel", s.requirePermission(auth.PermDeviceView, s.handleCancelPeerResponse))
 	mux.HandleFunc("POST /api/peers/{id}/session-grant", s.requirePermission(auth.PermDeviceConnect, s.handleIssueSupportSessionGrant))
 	mux.HandleFunc("GET /api/peers/{id}/policy", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetPeerPolicy)))
+	// Device verification with the security chip (#1465). The device fetches
+	// a fresh challenge, chip-signs it, posts the answer, and posts its
+	// binding report — all over the device API. Admins read the records and
+	// act on them.
+	mux.HandleFunc("GET /api/peers/{id}/attestation/challenge", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetAttestationChallenge)))
+	mux.HandleFunc("POST /api/peers/{id}/attestation/challenge", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handlePostAttestationChallenge)))
+	mux.HandleFunc("POST /api/peers/{id}/attestation", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handlePostAttestation)))
+	mux.HandleFunc("GET /api/attestation", s.requirePermission(auth.PermDeviceView, s.handleListAttestations))
+	mux.HandleFunc("GET /api/attestation/{id}", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetAttestation)))
+	mux.HandleFunc("PUT /api/attestation/{id}", s.requirePermission(auth.PermEnrollmentApprove, s.scopedDevice(s.handleSetAttestation)))
+	mux.HandleFunc("POST /api/attestation/{id}/recheck", s.requirePermission(auth.PermEnrollmentApprove, s.scopedDevice(s.handleRecheckAttestation)))
 	// The shell of a device without a desktop (A283): who it runs as
 	mux.HandleFunc("GET /api/peers/{id}/shell", s.requirePermission(auth.PermDeviceView, s.scopedDevice(s.handleGetPeerShell)))
 	mux.HandleFunc("PUT /api/peers/{id}/shell", s.requirePermission(auth.PermDeviceEdit, s.requirePermission(auth.PermDeviceShell, s.scopedDevice(s.handlePutPeerShell))))

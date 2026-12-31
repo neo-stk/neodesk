@@ -2237,6 +2237,20 @@ func (pg *PostgresDB) DeleteConfig(key string) error {
 	return err
 }
 
+// TakeConfig deletes a key and returns its value atomically (DELETE ...
+// RETURNING), so a single-use token is handed out once even across replicas.
+func (pg *PostgresDB) TakeConfig(key string) (string, bool, error) {
+	var value string
+	err := pg.pool.QueryRow(pg.ctx, `DELETE FROM server_config WHERE key = $1 RETURNING value`, key).Scan(&value)
+	if err == pgx.ErrNoRows {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return value, true, nil
+}
+
 // SetConfigContext is SetConfig that stops when ctx ends.
 func (pg *PostgresDB) SetConfigContext(ctx context.Context, key, value string) error {
 	_, err := pg.pool.Exec(ctx,

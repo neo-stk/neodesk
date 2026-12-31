@@ -12,13 +12,22 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { listAttestation, setAttestationStatus, type AttestationRecord } from '#lib/api/attestation.ts';
+	import {
+		listAttestation,
+		recheckAttestation,
+		setAttestationAction,
+		type AttestationRecord
+	} from '#lib/api/attestation.ts';
 	import { t, pluralKey } from '#lib/i18n/i18n.svelte.ts';
 	import { isAdminRole } from '#lib/rules/access.ts';
 	import {
+		acceptChipHash,
 		attStatus,
+		canAccept,
+		canClear,
+		canLift,
+		canRecheck,
 		canRevoke,
-		canVerify,
 		countGroups,
 		fingerprintOf,
 		sortRecords
@@ -72,26 +81,57 @@
 	const share = $derived([
 		{ value: groups.failed, label: t('attestation.legend_failed'), tone: 'danger' as const },
 		{ value: groups.pending, label: t('attestation.legend_pending'), tone: 'warning' as const },
+		{ value: groups.none, label: t('attestation.legend_no_chip'), tone: 'muted' as const },
 		{ value: groups.verified, label: t('attestation.legend_verified'), tone: 'ok' as const }
 	]);
 
 	let menuFor = $state<string | null>(null);
 	const keyOf = (r: AttestationRecord) => r.device_id || r.hostname || fingerprintOf(r);
 
-	async function verify(r: AttestationRecord) {
+	async function accept(r: AttestationRecord) {
 		const ok = await confirm({
-			title: t('attestation.confirm_verify_title', { device: r.device_id }),
-			message: t('attestation.confirm_verify_message'),
-			confirmLabel: t('attestation.mark_verified'),
+			title: t('attestation.confirm_accept_title', { device: r.device_id }),
+			message: t('attestation.confirm_accept_message'),
+			confirmLabel: t('attestation.accept_chip'),
 			confirmIcon: ICONS.approve
 		});
 		if (!ok) return;
 		try {
-			await setAttestationStatus(r.device_id, 'verified');
-			toast.success(t('attestation.verify_success'));
+			await setAttestationAction(r.device_id, 'accept', acceptChipHash(r));
+			toast.success(t('attestation.accept_success'));
 			void load();
 		} catch (err) {
-			toast.error(`${t('attestation.verify_failed')} ${err instanceof Error ? err.message : ''}`.trim());
+			toast.error(`${t('attestation.accept_failed')} ${err instanceof Error ? err.message : ''}`.trim());
+		}
+	}
+
+	async function lift(r: AttestationRecord) {
+		try {
+			await setAttestationAction(r.device_id, 'lift');
+			toast.success(t('attestation.lift_success'));
+			void load();
+		} catch (err) {
+			toast.error(`${t('attestation.lift_failed')} ${err instanceof Error ? err.message : ''}`.trim());
+		}
+	}
+
+	async function clear(r: AttestationRecord) {
+		try {
+			await setAttestationAction(r.device_id, 'clear');
+			toast.success(t('attestation.clear_success'));
+			void load();
+		} catch (err) {
+			toast.error(`${t('attestation.clear_failed')} ${err instanceof Error ? err.message : ''}`.trim());
+		}
+	}
+
+	async function recheck(r: AttestationRecord) {
+		try {
+			await recheckAttestation(r.device_id);
+			toast.success(t('attestation.recheck_success'));
+			void load();
+		} catch (err) {
+			toast.error(`${t('attestation.recheck_failed')} ${err instanceof Error ? err.message : ''}`.trim());
 		}
 	}
 
@@ -105,7 +145,7 @@
 		});
 		if (!ok) return;
 		try {
-			await setAttestationStatus(r.device_id, 'revoked');
+			await setAttestationAction(r.device_id, 'revoke');
 			toast.success(t('attestation.revoke_success'));
 			void load();
 		} catch (err) {
@@ -142,11 +182,17 @@
 		tone={s.tone}
 		label={t(s.labelKey)}
 	/>{/snippet}
-{#snippet lastCell(r: AttestationRecord)}<Time value={r.last_check} />{/snippet}
-{#snippet actionsCell(r: AttestationRecord)}{#if canVerify(r)}<Button
+{#snippet lastCell(r: AttestationRecord)}{#if r.no_chip_since}<span
+			class="cell-sub"><Time value={r.no_chip_since} /></span
+		>{/if}{#if r.last_verified}<span title={t('attestation.last_verified_on')}
+			><Time value={r.last_verified} /></span
+		>{:else}<Time value={r.last_check} />{/if}{#if r.known_since}<span class="cell-sub"
+			>{t('attestation.known_since')} <Time value={r.known_since} /></span
+		>{/if}{/snippet}
+{#snippet actionsCell(r: AttestationRecord)}{#if canAccept(r)}<Button
 			size="sm"
 			icon={ICONS.approve}
-			onclick={() => void verify(r)}>{t('attestation.mark_verified')}</Button
+			onclick={() => void accept(r)}>{t('attestation.accept_chip')}</Button
 		>{/if}<MenuButton
 		kebab
 		label={t('attestation.actions_for', { device: r.device_id || r.hostname })}
@@ -154,6 +200,15 @@
 			() => menuFor === keyOf(r), (v) => (menuFor = v ? keyOf(r) : menuFor === keyOf(r) ? null : menuFor)
 		}
 	>
+		{#if canRecheck(r)}
+			<MenuItem icon={ICONS.check_now} onselect={() => void recheck(r)}>{t('attestation.check_now')}</MenuItem>
+		{/if}
+		{#if canLift(r)}
+			<MenuItem icon={ICONS.unban} onselect={() => void lift(r)}>{t('attestation.lift')}</MenuItem>
+		{/if}
+		{#if canClear(r)}
+			<MenuItem icon={ICONS.approve} onselect={() => void clear(r)}>{t('attestation.clear')}</MenuItem>
+		{/if}
 		<MenuItem icon={ICONS.copy} disabled={!fingerprintOf(r)} onselect={() => void copyFingerprint(r)}
 			>{t('attestation.copy_fingerprint')}</MenuItem
 		>

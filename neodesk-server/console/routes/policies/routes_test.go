@@ -98,7 +98,11 @@ func TestRegisteredRoutes(t *testing.T) {
 		"GET /api/panel/policies/{orgId}/audit",
 		"GET /api/panel/attestation",
 		"GET /api/panel/attestation/{deviceId}",
+		"PUT /api/panel/attestation/{deviceId}",
+		"POST /api/panel/attestation/{deviceId}/recheck",
 		"GET /api/nd/device-policy",
+		"GET /api/nd/attestation-challenge",
+		"POST /api/nd/attestation-challenge",
 		"POST /api/nd/attestation",
 	}
 	var want []string

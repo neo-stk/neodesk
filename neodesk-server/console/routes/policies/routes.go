@@ -46,7 +46,14 @@ func Register(d *kit.Deps) {
 
 	r.Get("/api/panel/attestation", h.attestations, d.RequireAuth, d.RequireAdmin)
 	r.Get("/api/panel/attestation/{deviceId}", h.attestation, d.RequireAuth, d.RequireAdmin)
+	r.Put("/api/panel/attestation/{deviceId}", h.setAttestation, d.RequireAuth, d.RequireAdmin, d.RequirePermission("enrollment.approve"))
+	r.Post("/api/panel/attestation/{deviceId}/recheck", h.recheckAttestation, d.RequireAuth, d.RequireAdmin, d.RequirePermission("enrollment.approve"))
 
+	// The device's attestation, device-token routes beside the resource
+	// rules: fetch a signed challenge, post its chip-signed answer, post the
+	// binding report.
+	r.Get("/api/nd/attestation-challenge", h.challenge, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("attestation-challenge"))
+	r.Post("/api/nd/attestation-challenge", h.challengeAnswer, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 	r.Post("/api/nd/attestation", h.report, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 }
 
@@ -232,4 +239,40 @@ func (h *handlers) attestation(w http.ResponseWriter, r *http.Request) {
 	}
 	status, data := goapipath.FailureOf(err, "Attestation fetch failed")
 	goapipath.WriteJSON(w, r, status, data)
+}
+
+// setAttestation answers PUT /api/panel/attestation/{deviceId} with
+// {action}: an administrator accepts a device's new chip or revokes it. It
+// passes the body on to the API server's PUT /attestation.
+func (h *handlers) setAttestation(w http.ResponseWriter, r *http.Request) {
+	device, err := goapipath.AssertSafeAPIID(r.PathValue("deviceId"), "deviceId")
+	if err != nil {
+		kit.JSON(w, r, http.StatusBadRequest, goapipath.ErrorBody{Error: err.Error()})
+		return
+	}
+	resp, err := h.api.Request(r.Context(), http.MethodPut, "/attestation/"+goapi.EncodeURIComponent(device), goapipath.Body(goapipath.RequestBody(r)))
+	if err != nil {
+		status, data := goapipath.FailureOf(err, "Attestation update failed")
+		goapipath.WriteJSON(w, r, status, data)
+		return
+	}
+	goapipath.WriteJSON(w, r, resp.Status, resp.Data())
+}
+
+// recheckAttestation answers POST /api/panel/attestation/{deviceId}/recheck:
+// an administrator's "Check now". It asks the API server for a fresh proof
+// before the device's next daily one.
+func (h *handlers) recheckAttestation(w http.ResponseWriter, r *http.Request) {
+	device, err := goapipath.AssertSafeAPIID(r.PathValue("deviceId"), "deviceId")
+	if err != nil {
+		kit.JSON(w, r, http.StatusBadRequest, goapipath.ErrorBody{Error: err.Error()})
+		return
+	}
+	resp, err := h.api.Request(r.Context(), http.MethodPost, "/attestation/"+goapi.EncodeURIComponent(device)+"/recheck")
+	if err != nil {
+		status, data := goapipath.FailureOf(err, "Attestation recheck failed")
+		goapipath.WriteJSON(w, r, status, data)
+		return
+	}
+	goapipath.WriteJSON(w, r, resp.Status, resp.Data())
 }
