@@ -172,20 +172,18 @@ first_password_replaced() {
 if [ -n "${INIT_ADMIN_PASS:-}" ] || [ -n "${DEFAULT_ADMIN_PASSWORD:-}" ]; then
     sync_exports
     _env_pass="${INIT_ADMIN_PASS:-$DEFAULT_ADMIN_PASSWORD}"
-    if [ -n "$_env_pass" ]; then
-        echo "Bootstrap: INIT_ADMIN_PASS/DEFAULT_ADMIN_PASSWORD set=yes (password not logged)"
-        run_as_neodesk mkdir -p "$CREDS_DIR" 2>/dev/null || true
-        if first_password_replaced; then
-            : # the admin changed the first password; nothing to publish
-        elif ! file_exists_as_neodesk "$CREDS_FILE" && ! primary_database_has_users; then
+    echo "Bootstrap: INIT_ADMIN_PASS/DEFAULT_ADMIN_PASSWORD set=yes (password not logged)"
+    run_as_neodesk mkdir -p "$CREDS_DIR" 2>/dev/null || true
+    if first_password_replaced; then
+        : # the admin changed the first password; nothing to publish
+    elif ! file_exists_as_neodesk "$CREDS_FILE" && ! primary_database_has_users; then
+        write_bootstrap_credentials "$_env_pass" " (ADMIN_PASSWORD)"
+        echo "Bootstrap admin credentials → ${CREDS_FILE} (from ADMIN_PASSWORD / INIT_ADMIN_PASS)"
+    elif ! primary_database_has_users; then
+        _existing_pass=$(parse_creds_password "$CREDS_FILE" || true)
+        if [ "$_existing_pass" != "$_env_pass" ]; then
             write_bootstrap_credentials "$_env_pass" " (ADMIN_PASSWORD)"
-            echo "Bootstrap admin credentials → ${CREDS_FILE} (from ADMIN_PASSWORD / INIT_ADMIN_PASS)"
-        elif ! primary_database_has_users; then
-            _existing_pass=$(parse_creds_password "$CREDS_FILE" || true)
-            if [ "$_existing_pass" != "$_env_pass" ]; then
-                write_bootstrap_credentials "$_env_pass" " (ADMIN_PASSWORD)"
-                echo "Bootstrap admin credentials refreshed → ${CREDS_FILE} (fresh primary database)"
-            fi
+            echo "Bootstrap admin credentials refreshed → ${CREDS_FILE} (fresh primary database)"
         fi
     fi
     return 0 2>/dev/null || exit 0

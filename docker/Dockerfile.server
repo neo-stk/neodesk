@@ -86,15 +86,8 @@ COPY --from=builder /neodesk-server /usr/local/bin/neodesk-server
 RUN chmod +x /usr/local/bin/neodesk-server \
     && ln -s neodesk-server /usr/local/bin/neodesk
 
-# Create data directory before writing build metadata into it
 # The data volume is mounted at /opt/neodesk/data (docker/data-path.sh)
 RUN mkdir -p /opt/neodesk/data && chown neodesk:neodesk /opt/neodesk/data
-
-ARG NEODESK_COMMIT_SHA=unknown
-ARG NEODESK_IMAGE_VERSION=unknown
-ENV NEODESK_IMAGE_SHA=${NEODESK_COMMIT_SHA}
-ENV NEODESK_IMAGE_VERSION=${NEODESK_IMAGE_VERSION}
-RUN printf '%s\n' "${NEODESK_COMMIT_SHA}" > /opt/neodesk/data/.image-commit
 
 # Entrypoint script: fixes volume permissions, then drops to neodesk user
 COPY docker/ensure-app-user.sh /ensure-app-user.sh

@@ -102,11 +102,7 @@ jobs:
         run: bash scripts/docker-publish-tag.sh
       - id: ver
         run: |
-          if [ -f VERSION ]; then
-            version="$(tr -d '\n\r' < VERSION)"
-          else
-            version=dev
-          fi
+          version="$(tr -d '\n\r' < VERSION)"
           # A v* tag publishes the version it names, as release-go.yml does
           if [[ "${GITHUB_REF}" == refs/tags/v* ]] && [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
             echo "::error::The tag ${GITHUB_REF_NAME} does not match VERSION ${version}."
@@ -135,6 +131,9 @@ jobs:
   # build before the push is rejected. A bounded retry absorbs short blips.
   ghcr-preflight:
     needs: read-version
+    # Tags/dispatch always; branch pushes only on CI version-bump subjects.
+    # Match subject markers (chore: bump/release … [version-bump]), not incidental
+    # mentions of [version-bump] in a feature commit body.
     if: |
       github.event_name == 'workflow_dispatch' ||
       startsWith(github.ref, 'refs/tags/v') ||
@@ -179,24 +178,12 @@ jobs:
 
   build-server:
     needs: [read-version, ghcr-preflight]
-    # Tags/dispatch always; branch pushes only on CI version-bump subjects.
-    # Match subject markers (chore: bump/release … [version-bump]), not incidental
-    # mentions of [version-bump] in a feature commit body.
-    if: |
-      github.event_name == 'workflow_dispatch' ||
-      startsWith(github.ref, 'refs/tags/v') ||
-      (github.event_name == 'push' &&
-        (startsWith(github.event.head_commit.message, 'chore: bump version') ||
-         startsWith(github.event.head_commit.message, 'chore: release version')) &&
-        contains(github.event.head_commit.message, '[version-bump]'))
     runs-on: ubuntu-latest
     timeout-minutes: 330
     permissions:
       contents: read
       packages: write
     outputs:
-      tags: ${{ steps.meta.outputs.tags }}
-      json: ${{ steps.meta.outputs.json }}
       digest: ${{ steps.build.outputs.digest }}
 
     steps:
@@ -221,16 +208,6 @@ jobs:
           # Prefer product VERSION over tag name (dispatch with tag=latest must not label as "latest")
           labels: |
             org.opencontainers.image.version=${{ needs.read-version.outputs.version }}
-          # latest only by the rule below, never added for a tag by itself
-          flavor: latest=false
-          tags: |
-            type=raw,value=latest,enable=${{ needs.read-version.outputs.latest == 'true' }}
-            type=raw,value=dev,enable=${{ (github.ref == 'refs/heads/main' && github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && github.event.inputs.tag == 'dev') }}
-            type=ref,event=tag
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') && (github.event_name != 'workflow_dispatch' || !contains(github.event.inputs.tag, '-')) }}
-            type=raw,value=${{ github.event.inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '' && github.event.inputs.tag != 'latest' && github.event.inputs.tag != 'dev' }}
-            type=sha,prefix=sha-,enable=${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.event.inputs.tag == 'dev') }}
 
       # The layer cache lives in the image's own package as the
       # buildcache-<arch> tag, not in the Actions cache: its blobs filled the
@@ -245,7 +222,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             NEODESK_COMMIT_SHA=${{ github.sha }}
-            NEODESK_IMAGE_VERSION=${{ needs.read-version.outputs.version }}
             NEODESK_PRODUCT_VERSION=${{ needs.read-version.outputs.version }}
           cache-from: ${{ !inputs.release && format('type=registry,ref={0}/neodesk-server:buildcache-amd64', needs.read-version.outputs.image_prefix) || '' }}
           cache-to: ${{ !inputs.release && format('type=registry,ref={0}/neodesk-server:buildcache-amd64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', needs.read-version.outputs.image_prefix) || '' }}
@@ -268,21 +244,12 @@ jobs:
 
   build-allinone:
     needs: [read-version, ghcr-preflight]
-    # Tags/dispatch always; branch pushes only on CI version-bump subjects.
-    if: |
-      github.event_name == 'workflow_dispatch' ||
-      startsWith(github.ref, 'refs/tags/v') ||
-      (github.event_name == 'push' &&
-        (startsWith(github.event.head_commit.message, 'chore: bump version') ||
-         startsWith(github.event.head_commit.message, 'chore: release version')) &&
-        contains(github.event.head_commit.message, '[version-bump]'))
     runs-on: ubuntu-latest
     timeout-minutes: 330
     permissions:
       contents: read
       packages: write
     outputs:
-      tags: ${{ steps.meta.outputs.tags }}
       digest: ${{ steps.build.outputs.digest }}
 
     steps:
@@ -299,13 +266,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve AIO platforms
-        id: plats
-        run: |
-          # The amd64 leg is always built on the native amd64 runner.
-          # The arm64 leg is built separately on ubuntu-24.04-arm below.
-          echo "platforms=linux/amd64" >> "$GITHUB_OUTPUT"
-
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
@@ -313,16 +273,6 @@ jobs:
           images: ${{ needs.read-version.outputs.image_prefix }}/neodesk
           labels: |
             org.opencontainers.image.version=${{ needs.read-version.outputs.version }}
-          # latest only by the rule below, never added for a tag by itself
-          flavor: latest=false
-          tags: |
-            type=raw,value=latest,enable=${{ needs.read-version.outputs.latest == 'true' }}
-            type=raw,value=dev,enable=${{ (github.ref == 'refs/heads/main' && github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && github.event.inputs.tag == 'dev') }}
-            type=ref,event=tag
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') && (github.event_name != 'workflow_dispatch' || !contains(github.event.inputs.tag, '-')) }}
-            type=raw,value=${{ github.event.inputs.tag }},enable=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '' && github.event.inputs.tag != 'latest' && github.event.inputs.tag != 'dev' }}
-            type=sha,prefix=sha-,enable=${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.event.inputs.tag == 'dev') }}
 
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -339,7 +289,7 @@ jobs:
             ${{ !inputs.release && format('type=registry,ref={0}/neodesk:buildcache-amd64', needs.read-version.outputs.image_prefix) || '' }}
             ${{ !inputs.release && format('type=registry,ref={0}/neodesk-server:buildcache-amd64', needs.read-version.outputs.image_prefix) || '' }}
           cache-to: ${{ !inputs.release && format('type=registry,ref={0}/neodesk:buildcache-amd64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', needs.read-version.outputs.image_prefix) || '' }}
-          platforms: ${{ steps.plats.outputs.platforms }}
+          platforms: linux/amd64
 
       - name: Export image digest
         run: |
@@ -363,13 +313,7 @@ jobs:
     if: |
       always() &&
       needs.read-version.result == 'success' &&
-      needs.build-server.result == 'success' &&
-      (github.event_name == 'workflow_dispatch' ||
-       startsWith(github.ref, 'refs/tags/v') ||
-       (github.event_name == 'push' &&
-        (startsWith(github.event.head_commit.message, 'chore: bump version') ||
-         startsWith(github.event.head_commit.message, 'chore: release version')) &&
-        contains(github.event.head_commit.message, '[version-bump]')))
+      needs.build-server.result == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -409,7 +353,6 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           build-args: |
             NEODESK_COMMIT_SHA=${{ github.sha }}
-            NEODESK_IMAGE_VERSION=${{ needs.read-version.outputs.version }}
             NEODESK_PRODUCT_VERSION=${{ needs.read-version.outputs.version }}
           cache-from: ${{ !inputs.release && format('type=registry,ref={0}/{1}:buildcache-arm64', needs.read-version.outputs.image_prefix, matrix.image) || '' }}
           cache-to: ${{ !inputs.release && format('type=registry,ref={0}/{1}:buildcache-arm64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', needs.read-version.outputs.image_prefix, matrix.image) || '' }}
@@ -437,13 +380,7 @@ jobs:
       always() &&
       needs.read-version.result == 'success' &&
       needs.build-allinone.result == 'success' &&
-      (needs.build-arm64.result == 'success' || needs.build-arm64.result == 'failure') &&
-      (github.event_name == 'workflow_dispatch' ||
-       startsWith(github.ref, 'refs/tags/v') ||
-       (github.event_name == 'push' &&
-        (startsWith(github.event.head_commit.message, 'chore: bump version') ||
-         startsWith(github.event.head_commit.message, 'chore: release version')) &&
-        contains(github.event.head_commit.message, '[version-bump]')))
+      (needs.build-arm64.result == 'success' || needs.build-arm64.result == 'failure')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 330
     permissions:

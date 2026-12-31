@@ -7,8 +7,6 @@ import hashlib
 import json
 import re
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from verify_remote_gateway import download, request_json
@@ -75,6 +73,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (RuntimeError, ValueError, urllib.error.URLError) as error:
+    except (RuntimeError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         raise SystemExit(1)

@@ -129,28 +129,6 @@ jobs:
             echo "Fix: git update-index --chmod=+x <script>"
             exit 1
           fi
-      - name: Parse all Bash installers
-        run: |
-          set -euo pipefail
-          while IFS= read -r file; do
-            bash -n "$file"
-          done < <(printf '%s\n' \
-            install/install.sh \
-            install/neodesk.sh \
-            install/neodesk-docker.sh \
-            scripts/test-native-installer.sh \
-            scripts/test-go-installer.sh \
-            scripts/test-setup-command.sh \
-            scripts/test-docker-data-path.sh \
-            scripts/build-test-image.sh \
-            scripts/test-docker-installer.sh \
-            scripts/check-supervisor-env.sh \
-            scripts/check-go-toolchain-pins.sh \
-            scripts/test-postgresql-hba.sh \
-            scripts/test-docker-hardening.sh \
-            scripts/docker-latest.sh \
-            scripts/test-docker-latest.sh \
-            scripts/test-docker-cli-signin.sh)
       - name: Run ShellCheck
         run: |
           shellcheck --severity=error \
@@ -188,45 +166,15 @@ jobs:
       - name: Test PostgreSQL pg_hba.conf setup
         run: bash scripts/test-postgresql-hba.sh
 
-  powershell-static:
-    name: PowerShell installer syntax
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Parse PowerShell installers
-        shell: pwsh
-        run: |
-          $files = @(
-            "install/neodesk.ps1",
-            "scripts/test-windows-installer.ps1",
-            "scripts/test-windows-service.ps1",
-            "scripts/install-build-toolchain.ps1",
-            "scripts/test-build-toolchain.ps1"
-          )
-          foreach ($file in $files) {
-            $tokens = $null
-            $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile(
-              (Resolve-Path $file),
-              [ref]$tokens,
-              [ref]$errors
-            ) | Out-Null
-            if ($errors.Count -gt 0) {
-              $messages = $errors | ForEach-Object { $_.Message }
-              throw "$file failed to parse: $($messages -join '; ')"
-            }
-          }
-      - name: Test who may change the build toolchain's folder
-        shell: powershell
-        run: .\scripts\test-build-toolchain.ps1
-
   windows-service:
     name: Windows service on a real install
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Test who may change the build toolchain's folder
+        shell: powershell
+        run: .\scripts\test-build-toolchain.ps1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: neodesk-server/go.mod
@@ -279,10 +227,6 @@ jobs:
         with:
           go-version-file: neodesk-server/go.mod
           cache-dependency-path: neodesk-server/go.sum
-      # The subcommands the installers call (check, env merge, config,
-      # reset-password), the path checks and the updater
-      - name: Run installer-focused tests
-        run: go test -count=1 ./cli/... ./console/safepath/... ./console/updater/...
       # neodesk hands neodesk.sh's options to neodesk-setup and the desktop
       # client's to /usr/bin/neodesk: the lists in Go against the
       # installer's argument loop and the client's (testdata), and the
@@ -509,9 +453,9 @@ jobs:
   # files of the release it was built from (a compose file of this checkout
   # can name paths an older image does not have)
   docker-hardening-smoke:
-    name: Docker hardened bind-mount smoke
+    name: Docker hardened bind-mount and runtime smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       NEODESK_IMAGE_TAG: ${{ inputs.image_tag || 'local' }}
     steps:
@@ -539,6 +483,38 @@ jobs:
           git checkout --detach FETCH_HEAD
       - name: Verify hardened bind mounts and restart behavior
         run: bash scripts/test-docker-hardening.sh
+      - name: The compose file of the image's commit
+        run: |
+          # In install/ since 3.6.0-rc.5, at the root before
+          compose=install/docker-compose.quick.single.yml
+          [ -f "$compose" ] || compose=docker-compose.quick.single.yml
+          echo "COMPOSE_FILE=$compose" >> "$GITHUB_ENV"
+          # The console's port: 3375 since 3.6.0-rc.5, 5000 before
+          port=3375
+          grep -q 'NEODESK_CONSOLE_PORT:-3375' "$compose" || port=5000
+          echo "CONSOLE_PORT_OF_IMAGE=$port" >> "$GITHUB_ENV"
+      - name: Start official single-container stack
+        env:
+          ADMIN_PASSWORD: InstallerSmoke-ChangeMe-9
+        run: |
+          set -euo pipefail
+          docker compose -f "$COMPOSE_FILE" up -d --wait --pull never
+      - name: Verify API and console health
+        run: |
+          set -euo pipefail
+          curl --fail --retry 30 --retry-delay 2 --retry-connrefused \
+            http://127.0.0.1:21121/api/health
+          curl --fail --retry 30 --retry-delay 2 --retry-connrefused \
+            "http://127.0.0.1:${CONSOLE_PORT_OF_IMAGE}/health"
+          docker compose -f "$COMPOSE_FILE" exec -T -u neodesk neodesk \
+            /usr/local/bin/neodesk-server check \
+            --api http://127.0.0.1:21121/api/health \
+            --panel "http://127.0.0.1:${CONSOLE_PORT_OF_IMAGE}/health" \
+            --port 127.0.0.1:21121
+          docker compose -f "$COMPOSE_FILE" ps
+      - name: Tear down smoke stack
+        if: always() && env.COMPOSE_FILE
+        run: docker compose -f "$COMPOSE_FILE" down -v
 
   docker-cli-signin:
     name: Docker command line sign-in across updates
@@ -560,64 +536,3 @@ jobs:
           NEODESK_TEST_BINARY="$RUNNER_TEMP/neodesk-server" bash scripts/build-test-image.sh local
       - name: Sign in, make the container new, still signed in; no token in the backup
         run: NEODESK_IMAGE_TAG=local bash scripts/test-docker-cli-signin.sh
-
-  docker-runtime-smoke:
-    name: Docker runtime smoke
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      NEODESK_IMAGE_TAG: ${{ inputs.image_tag || 'local' }}
-      ADMIN_PASSWORD: InstallerSmoke-ChangeMe-9
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        if: ${{ !inputs.image_tag }}
-        with:
-          go-version-file: neodesk-server/go.mod
-          cache-dependency-path: neodesk-server/go.sum
-      - name: Build the image of this checkout
-        if: ${{ !inputs.image_tag }}
-        run: |
-          set -euo pipefail
-          (cd neodesk-server && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/neodesk-server" .)
-          NEODESK_TEST_BINARY="$RUNNER_TEMP/neodesk-server" bash scripts/build-test-image.sh "$NEODESK_IMAGE_TAG"
-      - name: Check out the release of the published image
-        if: ${{ inputs.image_tag }}
-        run: |
-          set -euo pipefail
-          image="ghcr.io/neo-stk/neodesk:$NEODESK_IMAGE_TAG"
-          docker pull -q "$image"
-          revision=$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
-          [ -n "$revision" ] || { echo "$image names no revision"; exit 1; }
-          git fetch --depth=1 origin "$revision"
-          git checkout --detach FETCH_HEAD
-      - name: The compose file of the image's commit
-        run: |
-          # In install/ since 3.6.0-rc.5, at the root before
-          compose=install/docker-compose.quick.single.yml
-          [ -f "$compose" ] || compose=docker-compose.quick.single.yml
-          echo "COMPOSE_FILE=$compose" >> "$GITHUB_ENV"
-          # The console's port: 3375 since 3.6.0-rc.5, 5000 before
-          port=3375
-          grep -q 'NEODESK_CONSOLE_PORT:-3375' "$compose" || port=5000
-          echo "CONSOLE_PORT_OF_IMAGE=$port" >> "$GITHUB_ENV"
-      - name: Start official single-container stack
-        run: |
-          set -euo pipefail
-          docker compose -f "$COMPOSE_FILE" up -d --wait --pull never
-      - name: Verify API and console health
-        run: |
-          set -euo pipefail
-          curl --fail --retry 30 --retry-delay 2 --retry-connrefused \
-            http://127.0.0.1:21121/api/health
-          curl --fail --retry 30 --retry-delay 2 --retry-connrefused \
-            "http://127.0.0.1:${CONSOLE_PORT_OF_IMAGE}/health"
-          docker compose -f "$COMPOSE_FILE" exec -T -u neodesk neodesk \
-            /usr/local/bin/neodesk-server check \
-            --api http://127.0.0.1:21121/api/health \
-            --panel "http://127.0.0.1:${CONSOLE_PORT_OF_IMAGE}/health" \
-            --port 127.0.0.1:21121
-          docker compose -f "$COMPOSE_FILE" ps
-      - name: Tear down smoke stack
-        if: always()
-        run: docker compose -f "$COMPOSE_FILE" down -v

@@ -16,8 +16,8 @@
 // server_config, the table the Go server keeps its settings in and that
 // no route lists. The test stack (.ui-rework/go/stack/instance.sh) writes
 // it before it seeds; a real install never has it, so the commands refuse
-// a live database. demo asks it of a separate auth.db as well. For
-// a console in Docker, build it for Linux and copy it into the container:
+// a live database. For a console in Docker, build it for Linux and copy it
+// into the container:
 //
 //	cd neodesk-server
 //	CGO_ENABLED=0 GOOS=linux go build -o devseed ./cmd/devseed
@@ -44,8 +44,6 @@
 //	                  so signing in ends the one a browser has)
 //	--panel           the console (default http://127.0.0.1:$PORT, PORT 3375)
 //	--go-db           the database (see above)
-//	--auth-db         an older install's separate user database (default
-//	                  AUTH_DB_PATH or /app/data/auth.db when it exists)
 //	--online-file     where the ids for heartbeats go (default
 //	                  /app/data/dev-online-ids.json)
 //	--now             the time to seed at, milliseconds since 1970 or RFC
@@ -93,7 +91,6 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -149,55 +146,6 @@ func run(ctx context.Context, args []string, getenv func(string) string, out, er
 	}
 	fmt.Fprintln(errOut, usage)
 	return fmt.Errorf("unknown command %q", cmd)
-}
-
-// flags reads --name value pairs and --name switches. A name given twice
-// takes its first value; a name followed by nothing or by an empty value
-// keeps the default.
-type flags struct {
-	values   map[string]string
-	switches map[string]bool
-	rest     []string
-}
-
-func parseFlags(args []string, valued, switches []string) (*flags, error) {
-	f := &flags{values: map[string]string{}, switches: map[string]bool{}}
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		name, isFlag := strings.CutPrefix(a, "--")
-		if !isFlag {
-			if name, isFlag = strings.CutPrefix(a, "-"); !isFlag || name == "" {
-				f.rest = append(f.rest, a)
-				continue
-			}
-		}
-		name, inline, hasInline := strings.Cut(name, "=")
-		switch {
-		case slices.Contains(switches, name):
-			f.switches[name] = true
-		case slices.Contains(valued, name):
-			value := inline
-			if !hasInline {
-				if i+1 < len(args) {
-					value = args[i+1]
-					i++
-				}
-			}
-			if _, set := f.values[name]; !set && value != "" {
-				f.values[name] = value
-			}
-		default:
-			return nil, fmt.Errorf("unknown flag --%s", name)
-		}
-	}
-	return f, nil
-}
-
-func (f *flags) get(name, fallback string) string {
-	if v, ok := f.values[name]; ok {
-		return v
-	}
-	return fallback
 }
 
 // seedTime reads --now: milliseconds since 1970 or RFC 3339. Empty is the

@@ -4,30 +4,6 @@
 #   NeoDesk Console Manager v4.3.8-dev.49
 #   All-in-One Interactive Tool for Linux
 #
-#   Features:
-#     - Fresh installation: one service, neodesk-server, that serves the
-#       signal and relay server, the API and the web console
-#     - Minimal installation (the same server with its web console off)
-#     - Update an installation (release binaries checked by SHA-256 and the
-#       release signature)
-#     - Repair/fix issues (enhanced with graceful shutdown)
-#     - Validate installation
-#     - Backup & restore
-#     - Reset admin password
-#     - Build & deploy server (rebuild Go binary with rollback)
-#     - Full diagnostics
-#     - SHA-256 and signature checks of release binaries
-#     - Auto mode (non-interactive)
-#     - Enhanced service management with health verification
-#     - Port conflict detection
-#     - Fixed ban system (device-specific, not IP-based)
-#     - RustDesk Client API (login, address book sync)
-#     - TOTP Two-Factor Authentication
-#     - SSL/TLS certificate configuration
-#     - PostgreSQL database support
-#     - SQLite to PostgreSQL migration
-#     - CDAP (Connected Device Access Protocol) support
-#
 #   Usage: 
 #     Interactive: sudo ./neodesk.sh
 #     Auto mode:   sudo ./neodesk.sh --auto
@@ -41,6 +17,7 @@ set -e
 # Version
 VERSION="4.3.8-dev.49"
 # Bump when installer control-flow changes must apply mid-session after Update.
+# shellcheck disable=SC2034  # install.sh and is_old_manager know this file by this line
 NEODESK_SH_REVISION="20261125-console-port-3375-309"
 # Where people ask for help: the NeoDesk Discord
 NEODESK_HELP_URL="https://discord.gg/nwERSawufr"
@@ -55,7 +32,7 @@ REPO_DIR="$SCRIPT_DIR"
 [ -d "$SCRIPT_DIR/../neodesk-server" ] && REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # This file; empty when the script is piped into bash
 NEODESK_SELF="${BASH_SOURCE[0]:-}"
-# Preserve argv before shift — used to re-exec after installer self-update.
+# The arguments as given, before they are parsed
 NEODESK_ORIG_ARGV=("$@")
 
 # This installer as a command, for updates and the uninstall later:
@@ -95,27 +72,19 @@ is_our_cli() {
 # root's own, by a rename in its folder: any user may run it, while the
 # server folder stays closed and only root changes the copy
 place_cli() {
-    local dir tmp
-    dir=$(dirname "$CLI_COMMAND")
-    mkdir -p "$dir" || return 1
-    tmp=$(mktemp "$dir/.$(basename "$CLI_COMMAND").XXXXXX") || return 1
-    if cp "$1" "$tmp" && chmod 755 "$tmp" && { [ "$(id -u)" != 0 ] || chown 0:0 "$tmp"; } \
-        && mv -f "$tmp" "$CLI_COMMAND"; then
-        return 0
-    fi
-    rm -f "$tmp"
-    return 1
+    replace_file "$1" "$CLI_COMMAND"
 }
 
-# replace_file SRC DEST: DEST becomes a copy of SRC (mode 755) by a rename
-# in DEST's folder, never by writing over it: bash reads a script while it
+# replace_file SRC DEST: DEST becomes a copy of SRC (mode 755, and root's own
+# when root runs this) by a rename in DEST's folder, never by writing over it: bash reads a script while it
 # runs, and a copy that runs from DEST reads on from the file it opened.
 replace_file() {
     local dir tmp
     dir=$(dirname "$2")
     mkdir -p "$dir" || return 1
     tmp=$(mktemp "$dir/.$(basename "$2").XXXXXX") || return 1
-    if cp "$1" "$tmp" && chmod 755 "$tmp" && mv -f "$tmp" "$2"; then
+    if cp "$1" "$tmp" && chmod 755 "$tmp" && { [ "$(id -u)" != 0 ] || chown 0:0 "$tmp"; } \
+        && mv -f "$tmp" "$2"; then
         return 0
     fi
     rm -f "$tmp"
@@ -514,7 +483,6 @@ OLD_BACKUP_DIR="/opt/rustdesk-backups"
 # RustDesk clients when API_ENABLED is true.
 GO_API_PORT="${GO_API_PORT:-21114}"
 CLIENT_API_PORT="${CLIENT_API_PORT:-21121}"
-API_PORT="${API_PORT:-$GO_API_PORT}"
 STORE_ADMIN_CREDENTIALS="${STORE_ADMIN_CREDENTIALS:-false}"
 
 # The one service. It runs as SERVICE_USER, so the binary lives in the
@@ -1384,13 +1352,6 @@ ui_panel_header() {
     echo ""
 }
 
-# ui_section "Title"  — a lightweight section divider for output screens.
-ui_section() {
-    echo ""
-    echo -e "  ${CYAN}${BOLD}== $1 ==${NC}"
-    echo ""
-}
-
 # menu_choose "Title" "Subtitle"
 # Caller must pre-populate two parallel arrays:
 #   _menu_items=( "Label\tDescription" ... )   # what the user sees
@@ -1798,12 +1759,10 @@ kill_stale_processes() {
 # Check if a port is available
 check_port_available() {
     local port="$1"
-    local service_name="${2:-unknown}"
     
     if ss -tlnp 2>/dev/null | grep -q ":${port} " || \
        netstat -tlnp 2>/dev/null | grep -q ":${port} "; then
-        local process=$(ss -tlnp 2>/dev/null | grep ":${port} " | awk '{print $NF}' || \
-                       netstat -tlnp 2>/dev/null | grep ":${port} " | awk '{print $NF}')
+        local process=$(ss -tlnp 2>/dev/null | grep ":${port} " | awk '{print $NF}')
         print_error "Port $port is already in use by: $process"
         return 1
     fi
@@ -2536,7 +2495,6 @@ apply_console_reverse_proxy_mode() {
     local panel_bind="${4:-127.0.0.1}"
     local remote_proxies="${5:-}"
     local env_file="${CONSOLE_PATH}/.env"
-    local go_port="${GO_API_PORT:-21114}"
 
     apply_console_protocol_mode http
     clear_go_server_signal_relay_tls
@@ -2556,9 +2514,6 @@ apply_console_reverse_proxy_mode() {
     elif [ "$(env_file_value "$env_file" TRUSTED_PROXIES)" = "$loopback" ]; then
         _remove_env_line "$env_file" TRUSTED_PROXIES
     fi
-    _upsert_env_line "$env_file" HTTP_REDIRECT_HTTPS false
-    _upsert_env_line "$env_file" HBBS_API_URL "http://localhost:${go_port}/api"
-    _upsert_env_line "$env_file" NEODESK_API_URL "http://localhost:${go_port}/api"
 
     if [ -n "$panel_host" ]; then
         _upsert_env_line "$env_file" PANEL_PUBLIC_HOST "$panel_host"
@@ -2587,77 +2542,55 @@ apply_console_reverse_proxy_mode() {
 
 # Write Caddy/Nginx snippets and verify script under $RUSTDESK_PATH/reverse-proxy/.
 generate_reverse_proxy_config() {
-    local panel_host="${1:-}"
-    local proxy_type="${2:-caddy}"
-    local route_wss="${3:-yes}"
-    local server_id="${4:-}"
-    local panel_bind="${5:-}"
-    local upstream_addr="${6:-}"
+    local panel_host="$1" proxy_type route_wss server_id="" panel_bind upstream_addr
     local trusted_proxies="" answer
 
-    if [ -z "$panel_host" ]; then
-        read -p "Public console hostname (e.g., console.example.com): " panel_host
-        if [ -z "$panel_host" ]; then
-            print_error "Hostname is required for reverse-proxy snippets"
+    if confirm "Is the reverse proxy on THIS server (same host as NeoDesk)?"; then
+        panel_bind="127.0.0.1"
+        upstream_addr="127.0.0.1"
+    else
+        panel_bind="0.0.0.0"
+        upstream_addr=$(ip route get 1 2>/dev/null | awk '{print $7; exit}')
+        [ -z "$upstream_addr" ] && upstream_addr=$(hostname -I 2>/dev/null | awk '{print $1}')
+        echo ""
+        read -p "NeoDesk LAN IP for proxy upstream [${upstream_addr}]: " _custom_up
+        [ -n "$_custom_up" ] && upstream_addr="$_custom_up"
+        if [ -z "$upstream_addr" ]; then
+            print_error "LAN IP required when the proxy runs on another host"
             return 1
         fi
+        print_warning "Console will listen on 0.0.0.0:$(resolve_panel_http_port) — restrict firewall to your proxy host"
+        echo ""
+        echo "NeoDesk takes a client's address only from the proxies it knows. Without your"
+        echo "proxy's address, all apps behind it count as one client."
+        while :; do
+            read -r -p "Address of the proxy, IP or network, several with commas (Enter: set it later): " answer || answer=""
+            [ -n "$answer" ] || break
+            if trusted_proxies=$(proxy_addresses "$answer"); then break; fi
+            print_error "$answer is no IP address or network, such as 192.168.1.5 or 10.0.0.0/24"
+        done
     fi
-
-    if [ -z "$panel_bind" ]; then
-        if confirm "Is the reverse proxy on THIS server (same host as NeoDesk)?"; then
-            panel_bind="127.0.0.1"
-            upstream_addr="127.0.0.1"
-        else
-            panel_bind="0.0.0.0"
-            upstream_addr=$(ip route get 1 2>/dev/null | awk '{print $7; exit}')
-            [ -z "$upstream_addr" ] && upstream_addr=$(hostname -I 2>/dev/null | awk '{print $1}')
-            echo ""
-            read -p "NeoDesk LAN IP for proxy upstream [${upstream_addr}]: " _custom_up
-            [ -n "$_custom_up" ] && upstream_addr="$_custom_up"
-            if [ -z "$upstream_addr" ]; then
-                print_error "LAN IP required when the proxy runs on another host"
-                return 1
-            fi
-            print_warning "Console will listen on 0.0.0.0:$(resolve_panel_http_port) — restrict firewall to your proxy host"
-            echo ""
-            echo "NeoDesk takes a client's address only from the proxies it knows. Without your"
-            echo "proxy's address, all apps behind it count as one client."
-            while :; do
-                read -r -p "Address of the proxy, IP or network, several with commas (Enter: set it later): " answer || answer=""
-                [ -n "$answer" ] || break
-                if trusted_proxies=$(proxy_addresses "$answer"); then break; fi
-                print_error "$answer is no IP address or network, such as 192.168.1.5 or 10.0.0.0/24"
-            done
-        fi
-    fi
-    [ -z "$upstream_addr" ] && upstream_addr="$panel_bind"
-    if [ "$panel_bind" = "0.0.0.0" ] && [ "$upstream_addr" = "0.0.0.0" ]; then
+    if [ "$upstream_addr" = "0.0.0.0" ]; then
         upstream_addr=$(ip route get 1 2>/dev/null | awk '{print $7; exit}')
     fi
 
-    if [ -z "$proxy_type" ] || [ "$proxy_type" = "prompt" ]; then
-        echo ""
-        echo "  1) Caddy"
-        echo "  2) Nginx"
-        read -p "Proxy type [1]: " _proxy_pick
-        case "${_proxy_pick:-1}" in
-            2) proxy_type="nginx" ;;
-            *) proxy_type="caddy" ;;
-        esac
+    echo ""
+    echo "  1) Caddy"
+    echo "  2) Nginx"
+    read -p "Proxy type [1]: " _proxy_pick
+    case "${_proxy_pick:-1}" in
+        2) proxy_type="nginx" ;;
+        *) proxy_type="caddy" ;;
+    esac
+
+    if confirm "Route RustDesk WSS paths (/ws/id, /ws/relay) on the same hostname?"; then
+        route_wss="yes"
+    else
+        route_wss="no"
     fi
 
-    if [ -z "$route_wss" ] || [ "$route_wss" = "prompt" ]; then
-        if confirm "Route RustDesk WSS paths (/ws/id, /ws/relay) on the same hostname?"; then
-            route_wss="yes"
-        else
-            route_wss="no"
-        fi
-    fi
-
-    if [ -z "$server_id" ]; then
-        if confirm "Use a different hostname for RustDesk ID/relay clients than the console?"; then
-            read -p "RustDesk ID server hostname (e.g., desk.example.com): " server_id
-        fi
+    if confirm "Use a different hostname for RustDesk ID/relay clients than the console?"; then
+        read -p "RustDesk ID server hostname (e.g., desk.example.com): " server_id
     fi
     [ -z "$server_id" ] && server_id="$panel_host"
 
@@ -2882,7 +2815,6 @@ VERIFYEOF
         print_info "RustDesk clients: ID server ${server_id} (set PUBLIC_SERVER_ID in .env)"
     fi
 
-    REVERSE_PROXY_GENERATED_HOST="$panel_host"
     REVERSE_PROXY_GENERATED_SERVER_ID="$server_id"
     REVERSE_PROXY_GENERATED_WS_ORIGINS="$ws_origins"
     REVERSE_PROXY_PANEL_BIND="$panel_bind"
@@ -2905,7 +2837,7 @@ do_configure_reverse_proxy() {
         return 1
     fi
 
-    if ! generate_reverse_proxy_config "$panel_host" "prompt" "prompt" ""; then
+    if ! generate_reverse_proxy_config "$panel_host"; then
         return 1
     fi
 
@@ -2991,10 +2923,6 @@ client_api_should_use_tls() {
     if [ -z "$cert_path" ] || [ ! -f "$cert_path" ] || [ -z "$key_path" ] || [ ! -f "$key_path" ]; then
         return 1
     fi
-    if [ "$mode" = "true" ] || [ "$mode" = "1" ] || [ "$mode" = "on" ] || [ "$mode" = "https" ]; then
-        return 0
-    fi
-    # auto — certs present
     return 0
 }
 
@@ -3015,11 +2943,11 @@ start_services_with_verification() {
 
     local has_errors=false
     if ! systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
-        if ! check_port_available "21116" "signal"; then
+        if ! check_port_available "21116"; then
             print_error "Port 21116 (ID server) is not available"
             has_errors=true
         fi
-        if ! check_port_available "21117" "relay"; then
+        if ! check_port_available "21117"; then
             print_error "Port 21117 (relay) is not available"
             has_errors=true
         fi
@@ -3221,8 +3149,6 @@ merge_console_env() {
         ND_SUBST_RUSTDESK_DIR="$RUSTDESK_PATH" \
         ND_SUBST_PUB_KEY_PATH="$RUSTDESK_PATH/id_ed25519.pub" \
         ND_SUBST_API_KEY_PATH="$RUSTDESK_PATH/.api_key" \
-        ND_SUBST_DB_TYPE="$db_type" \
-        ND_SUBST_DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3" \
         ND_SUBST_DATABASE_URL="$database_url" \
         ND_SUBST_DATA_DIR="$CONSOLE_PATH/data" \
         ND_SUBST_GO_API_PORT="$go_port" \
@@ -3615,12 +3541,6 @@ check_go_installed() {
         local min_minor=$(_go_version_part "$GO_MIN_VERSION" 2)
         local min_patch=$(_go_version_part "$GO_MIN_VERSION" 3)
 
-        # Security hardening: reject vulnerable Go 1.26.0 stdlib.
-        if [ "$go_major" -eq 1 ] && [ "$go_minor" -eq 26 ] && [ "$go_patch" -eq 0 ]; then
-            print_warning "Detected vulnerable Go version $go_version (known stdlib CVEs)."
-            return 1
-        fi
-        
         if [ "$go_major" -gt "$min_major" ] ||
            ([ "$go_major" -eq "$min_major" ] && [ "$go_minor" -gt "$min_minor" ]) ||
            ([ "$go_major" -eq "$min_major" ] && [ "$go_minor" -eq "$min_minor" ] && [ "$go_patch" -ge "$min_patch" ]); then
@@ -5623,14 +5543,6 @@ setup_console_home() {
         print_info "Minimal installation: the web console stays off (CONSOLE_PORT=0)"
     fi
 
-    if [ -d "$REPO_DIR/remote-gateway" ]; then
-        run_as_service_user mkdir -p "$CONSOLE_PATH/remote-gateway"
-        tar -C "$REPO_DIR/remote-gateway" -cf - . | run_as_service_user tar -C "$CONSOLE_PATH/remote-gateway" -xf -
-    fi
-    if [ -f "$REPO_DIR/VERSION" ]; then
-        put_service_file "$CONSOLE_PATH/VERSION" 644 < "$REPO_DIR/VERSION" || true
-    fi
-
     own_by_service_user "$CONSOLE_PATH"
     chmod 750 "$CONSOLE_PATH"
     run_as_service_user chmod 700 "$CONSOLE_PATH/data"
@@ -5775,14 +5687,6 @@ generate_ssl_certificates() {
             # API port stays on HTTP until a trusted certificate is set up
             _upsert_env_line "$env_file" RUSTDESK_API_TLS false
             # The internal API URLs stay http://: API TLS breaks RustDesk clients.
-
-            # Enterprise TLS compatibility: Go API must remain HTTP because
-            # RustDesk desktop clients use plain HTTP on signal_port-2.
-            if [ "${ENTERPRISE_TLS:-false}" = "true" ]; then
-                _upsert_env_line "$env_file" ALLOW_SELF_SIGNED_CERTS true
-                settings_run "$env_file" 'sed -i --follow-symlinks -E "s,^(HBBS|NEODESK)_API_URL=https://localhost,\1_API_URL=http://localhost," "$1"'
-                print_info "Enterprise TLS: Go API stays HTTP for RustDesk client compatibility"
-            fi
         fi
     fi
     
@@ -6516,9 +6420,6 @@ refuse_node_era_install() {
     print_info "Back up its data and install NeoDesk on a clean server."
 }
 
-# update_go_install: the newest release of the update channel (or --binary,
-# --from-source, RELEASE_BASE_URL), the unit written again, a restart and a
-# check. A new binary that does not come up is replaced by the previous one.
 # console_port_named: the install's settings name the console's port
 # (CONSOLE_PORT or PORT in the unit or .env). One that names none follows
 # the server's default, CONSOLE_DEFAULT_PORT.
@@ -6575,6 +6476,9 @@ say_not_updated() {
 # they were too, the running server is not restarted. A binary that is not
 # its release's file (compare_installed_binary) is asked nothing more: the
 # release makes the backup from beside it, and nothing puts the other back.
+# update_go_install: the newest release of the update channel (or --binary,
+# --from-source, RELEASE_BASE_URL), the unit written again, a restart and a
+# check. A new binary that does not come up is replaced by the previous one.
 update_go_install() {
     local RELEASE_BASE_URL="${RELEASE_BASE_URL:-}" compared=0 given=false bin before after port_named=true env_before unit_before
     bin=$(server_binary_path)
@@ -6736,10 +6640,6 @@ create_admin_user() {
     else
         print_warning "No admin password to show; set one with: sudo $(basename "$MANAGER_COMMAND") --reset-password"
     fi
-}
-
-start_services() {
-    start_services_with_verification
 }
 
 # print_install_summary: what the admin needs after an install, and no
@@ -6928,7 +6828,7 @@ do_install() {
     fi
 
     local install_ok=true
-    if ! start_services; then
+    if ! start_services_with_verification; then
         install_ok=false
     fi
     [ "$install_ok" = true ] && forget_first_admin_password
@@ -7049,25 +6949,6 @@ switch_update_channel() {
     esac
     print_info "The next update (Settings > Backups & updates > Updates in the console, or Update here) installs the channel's release."
     press_enter
-}
-
-# If Update already wrote a newer neodesk.sh, re-exec before Repair/Toggle.
-maybe_reexec_if_installer_on_disk_is_newer() {
-    if [ "${AUTO_MODE:-false}" = "true" ]; then
-        return 0
-    fi
-    if [ "${NEODESK_REEXECED:-}" = "1" ]; then
-        return 0
-    fi
-    local self="${SCRIPT_DIR}/neodesk.sh"
-    [ -f "$self" ] || return 0
-    local disk_rev
-    disk_rev=$(grep -m1 '^NEODESK_SH_REVISION=' "$self" 2>/dev/null | cut -d= -f2- | tr -d "\"'[:space:]")
-    if [ -z "$disk_rev" ] || [ "$disk_rev" = "${NEODESK_SH_REVISION:-}" ]; then
-        return 0
-    fi
-    print_info "Installer on disk is newer (revision $disk_rev) — reloading before this action"
-    exec env NEODESK_REEXECED=1 bash "$self" "${NEODESK_ORIG_ARGV[@]}"
 }
 
 # version_newer A B: version A is newer than B (x.y.z first, then a
@@ -7291,7 +7172,6 @@ do_update() {
 #===============================================================================
 
 do_repair() {
-    maybe_reexec_if_installer_on_disk_is_newer
     print_header
     echo -e "${WHITE}${BOLD}══════════ REPAIR INSTALLATION ══════════${NC}"
     echo ""
@@ -7931,7 +7811,6 @@ do_backup_silent() {
         fi
     fi
     
-    # Backup keys
     if [ -f "$RUSTDESK_PATH/id_ed25519" ]; then
         local f
         for f in "$RUSTDESK_PATH/id_ed25519"*; do take_service_file "$f" "$backup_path"; done
@@ -8089,14 +7968,6 @@ do_reset_password() {
 # Build Functions
 #===============================================================================
 
-# Legacy source staging of the old Support Agent. Branded Companions are
-# built in embedded mode only, from the client source the console syncs
-# itself. Kept as a no-op so older install/update call sites do not fail.
-stage_support_agent_source() {
-    print_info "The NeoDesk Companion generator needs nothing staged"
-    return 0
-}
-
 # Optional developer toolchain for local embedded neodesk-client builds.
 # Production installs should import the latest NeoDesk Companion release in
 # the console instead: signed releases come from GitHub (neodesk-client),
@@ -8136,15 +8007,11 @@ do_install_build_toolchain() {
         fi
     fi
 
-    local extra_args=()
-    [ "$AUTO_MODE" = true ] && extra_args+=(--unattended)
-
     BUILD_USER="${SUDO_USER:-${BUILD_USER:-neodesk}}" \
-        bash "$toolchain_script" "${extra_args[@]}"
+        bash "$toolchain_script"
 
     local rc=$?
     if [ $rc -eq 0 ]; then
-        stage_support_agent_source "$script_dir" || true
         print_success "Build toolchain installed."
         print_info "Restart the server to pick up the new PATH:"
         print_info "  sudo systemctl restart neodesk-server"
@@ -8159,17 +8026,15 @@ do_build() {
     local _menu_items=(
         $'Rebuild & deploy server\tCompile, stop, replace and restart the Go server'
         $'Compile server only\tBuild the Go binary without deploying it'
-        $'Build legacy Rust binaries\tArchived hbbs/hbbr (advanced)'
         $'Back\tReturn to the main menu'
     )
-    local _menu_returns=( 1 2 3 0 )
+    local _menu_returns=( 1 2 0 )
     menu_choose "Build & Deploy" "Rebuild and deploy the NeoDesk Go server"
     local build_choice="${MENU_CHOICE:-1}"
 
     case $build_choice in
         1) do_rebuild_go_server ;;
         2) do_compile_go_only ;;
-        3) do_build_legacy_rust ;;
         0) return ;;
         *) print_warning "Invalid option"; sleep 1 ;;
     esac
@@ -8291,79 +8156,6 @@ do_compile_go_only() {
     size=$(du -h "$new_binary" | cut -f1)
     print_success "Binary compiled: $new_binary ($size)"
     print_info "Use option 7 → 1 to deploy it, or copy manually."
-
-    press_enter
-}
-
-# Legacy Rust build (archived — hbbs/hbbr)
-do_build_legacy_rust() {
-    print_header
-    echo -e "${WHITE}${BOLD}══════════ BUILD LEGACY RUST BINARIES ══════════${NC}"
-    echo ""
-    print_warning "Legacy Rust binaries (hbbs/hbbr) are archived."
-    print_info "The Go server is the current architecture."
-    echo ""
-    if ! confirm "Continue with legacy Rust build anyway?"; then
-        return
-    fi
-
-    # Check Rust
-    if ! command -v cargo &> /dev/null; then
-        print_warning "Rust is not installed!"
-        echo ""
-        if confirm "Do you want to install Rust?"; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-            source "$HOME/.cargo/env"
-        else
-            press_enter
-            return
-        fi
-    fi
-
-    print_info "Rust: $(cargo --version)"
-    echo ""
-
-    local build_dir
-    build_dir=$(mktemp -d /tmp/neodesk_build.XXXXXX) || { print_error "Could not make a temporary folder"; press_enter; return; }
-    cd "$build_dir"
-
-    print_step "Downloading RustDesk Server sources..."
-    git clone --depth 1 --branch 1.1.14 https://github.com/rustdesk/rustdesk-server.git
-    cd rustdesk-server
-    git submodule update --init --recursive
-
-    print_step "Applying NeoDesk modifications..."
-
-    # Copy modified sources
-    if [ -d "$REPO_DIR/hbbs-patch-v2/src" ]; then
-        cp "$REPO_DIR/hbbs-patch-v2/src/main.rs" src/ 2>/dev/null || true
-        cp "$REPO_DIR/hbbs-patch-v2/src/http_api.rs" src/ 2>/dev/null || true
-        cp "$REPO_DIR/hbbs-patch-v2/src/database.rs" src/ 2>/dev/null || true
-        cp "$REPO_DIR/hbbs-patch-v2/src/peer.rs" src/ 2>/dev/null || true
-        cp "$REPO_DIR/hbbs-patch-v2/src/rendezvous_server.rs" src/ 2>/dev/null || true
-    else
-        print_error "Modified sources not found in hbbs-patch-v2/src/"
-        press_enter
-        return
-    fi
-
-    print_step "Compiling (may take several minutes)..."
-    cargo build --release
-
-    # Copy results
-    print_step "Copying binaries..."
-    detect_architecture
-    mkdir -p "$REPO_DIR/hbbs-patch-v2"
-
-    cp target/release/hbbs "$REPO_DIR/hbbs-patch-v2/hbbs-linux-$ARCH_NAME"
-    cp target/release/hbbr "$REPO_DIR/hbbs-patch-v2/hbbr-linux-$ARCH_NAME"
-
-    # Cleanup
-    cd /
-    rm -rf "$build_dir"
-
-    print_success "Legacy Rust compilation completed!"
-    print_info "Binaries saved in: $REPO_DIR/hbbs-patch-v2/"
 
     press_enter
 }
@@ -8639,12 +8431,10 @@ do_diagnostics() {
     echo -e "${WHITE}${BOLD}═══ Firewall status ═══${NC}"
     echo ""
     
-    local fw_type="none"
     local missing_rules=0
     local required_ports="${GO_API_PORT:-21114} ${CLIENT_API_PORT:-21121} 21115 21116 21117 $(resolve_panel_http_port)"
     
     if ufw_active; then
-        fw_type="ufw"
         echo -e "  Firewall: ${YELLOW}UFW (active)${NC}"
         echo ""
         
@@ -8660,7 +8450,6 @@ do_diagnostics() {
         done
         
     elif command -v firewall-cmd &>/dev/null && systemctl is-active --quiet firewalld 2>/dev/null; then
-        fw_type="firewalld"
         echo -e "  Firewall: ${YELLOW}firewalld (active)${NC}"
         echo ""
         
@@ -8676,7 +8465,6 @@ do_diagnostics() {
         done
         
     elif iptables -L INPUT -n 2>/dev/null | grep -q "ACCEPT"; then
-        fw_type="iptables"
         echo -e "  Firewall: ${YELLOW}iptables${NC}"
         echo ""
         
@@ -8928,7 +8716,6 @@ do_uninstall() {
 #===============================================================================
 
 do_configure_ssl() {
-    maybe_reexec_if_installer_on_disk_is_newer
     print_header
     echo -e "${WHITE}${BOLD}══════════ SSL CERTIFICATE CONFIGURATION ══════════${NC}"
     echo ""
@@ -9132,7 +8919,6 @@ do_configure_ssl() {
             fi
 
             apply_console_protocol_mode https "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" true true
-            _upsert_env_line "$env_file" ENTERPRISE_TLS true
             ssl_tls_active="yes"
 
             print_success "Enterprise TLS configured successfully!"
@@ -9480,7 +9266,6 @@ run_protocol_tests() {
 #===============================================================================
 
 do_toggle_protocol() {
-    maybe_reexec_if_installer_on_disk_is_newer
     print_header
     echo -e "${WHITE}${BOLD}══════════ PROTOCOL TOGGLE (HTTP / HTTPS) ══════════${NC}"
     echo ""

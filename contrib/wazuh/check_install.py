@@ -6,7 +6,6 @@ failure. It takes install.sh's arguments and the comma-separated names in
 NEODESK_PACK_TEST_FAULT:
 
     restart-timeout      the next restart of the manager reports a timeout
-    reload-fail          the next reload of analysisd reports a failure
     record-save          saving the record fails once
     skip-checks          the vectors and sequences aren't sent through
                          logtest (for runs about refusals and rollback,
@@ -17,7 +16,7 @@ NEODESK_PACK_TEST_FAULT:
                          rollback meets files that changed after this run
                          wrote them
 
-Each of the first four only makes a run fail or skips work in it; none of
+Each of the first three only makes a run fail or skips work in it; none of
 them is reachable through install.sh or the environment of a manager.
 """
 
@@ -37,7 +36,7 @@ def once(name):
     return False
 
 
-real_restart, real_reload, real_put_record = n.Wazuh.restart, n.Wazuh.reload, n.State.put_record
+real_restart, real_put_record = n.Wazuh.restart, n.State.put_record
 real_logtest, real_sequences = n.run_logtest, n.run_sequences
 
 
@@ -45,12 +44,6 @@ def restart(self):
     if once("restart-timeout"):
         return False, "the restart didn't finish within %d s (fault injected by the test)" % n.RESTART_TIMEOUT
     return real_restart(self)
-
-
-def reload(self):
-    if once("reload-fail"):
-        return False, "analysisd refused to reload: (fault injected by the test)"
-    return real_reload(self)
 
 
 def put_record(self, raw):
@@ -80,7 +73,7 @@ def run_sequences(wazuh, *a, **kw):
     return real_sequences(wazuh, *a, **kw)
 
 
-n.Wazuh.restart, n.Wazuh.reload, n.State.put_record = restart, reload, put_record
+n.Wazuh.restart, n.State.put_record = restart, put_record
 n.run_logtest, n.run_sequences = run_logtest, run_sequences
 
 if __name__ == "__main__":

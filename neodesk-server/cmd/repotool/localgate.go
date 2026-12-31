@@ -70,20 +70,6 @@ var composeFiles = []string{
 	"install/docker-compose.quick.single.macvlan.yml",
 }
 
-var bashInstallerFiles = []string{
-	"install/install.sh",
-	"install/neodesk.sh",
-	"install/neodesk-docker.sh",
-	"scripts/test-native-installer.sh",
-	"scripts/test-go-installer.sh",
-	"scripts/check-go-toolchain-pins.sh",
-	"scripts/test-docker-installer.sh",
-	"scripts/check-supervisor-env.sh",
-	"scripts/test-postgresql-hba.sh",
-	"scripts/test-docker-hardening.sh",
-	"scripts/local-gate.sh",
-}
-
 // outOfScope are what the gate cannot check from a checkout; the report
 // names them.
 type scopeEntry struct {
@@ -218,7 +204,6 @@ func (g *gate) run(opts gateOptions) *gateReport {
 - npm install/audit, frontend/protocol/i18n/provenance and the web app's tests
 - Go vet/tests/race/vulnerability scan/build/cross-build
 - Python compile/tests/pip-audit
-- Rust tests and cargo-audit when Rust manifests are present
 - gitleaks, sensitive path scan and Trivy
 - Bash/ShellCheck/PowerShell installer checks
 - Compose validation, local image builds, PostgreSQL and runtime smoke
@@ -232,12 +217,12 @@ func (g *gate) run(opts gateOptions) *gateReport {
 	func() {
 		defer func() {
 			if p := recover(); p != nil {
-				g.addInternal("local-gate-fatal", "Local gate orchestration", "FAIL", fmt.Sprint(p), internalExtra{})
+				g.addInternal("local-gate-fatal", "Local gate orchestration", "FAIL", fmt.Sprint(p))
 			}
 		}()
 		if g.getenv("GITHUB_ACTIONS") == "true" {
 			g.addInternal("local-only-guard", "Local-only execution guard", "BLOCKED",
-				"The local gate is intentionally disabled inside GitHub Actions.", internalExtra{})
+				"The local gate is intentionally disabled inside GitHub Actions.")
 			return
 		}
 		env := g.preflight()
@@ -247,7 +232,6 @@ func (g *gate) run(opts gateOptions) *gateReport {
 		g.runVersionAndDiffChecks()
 		g.runNodeChecks(env.tools)
 		g.runPythonChecks(env.tools, env.manifests)
-		g.runRustChecks(env.tools, env.manifests)
 		g.runInstallerChecks(env.tools)
 		g.runSecurityChecks(env.tools)
 		builds := g.runComposeConfigChecks(env.tools)
@@ -402,22 +386,14 @@ type procResult struct {
 	err      error
 }
 
-type statusOptions struct {
-	allowSkip    bool
-	expectedSkip bool
-}
-
-func resultStatus(r procResult, o statusOptions) string {
+func resultStatus(r procResult) string {
 	switch {
 	case r.notFound:
 		return "BLOCKED"
 	case r.err != nil, r.timedOut, r.code == nil || *r.code != 0:
 		return "FAIL"
 	}
-	if !o.allowSkip && containsUnexpectedSkip(r.stdout+"\n"+r.stderr) {
-		if o.expectedSkip {
-			return "OUT_OF_SCOPE"
-		}
+	if containsUnexpectedSkip(r.stdout + "\n" + r.stderr) {
 		return "BLOCKED"
 	}
 	return "PASS"
@@ -453,8 +429,6 @@ type runOptions struct {
 	cwd     string
 	env     map[string]string
 	timeout time.Duration
-	statusOptions
-	required *bool
 }
 
 func (g *gate) runProcess(command string, args []string, o runOptions) procResult {
@@ -522,7 +496,7 @@ func (g *gate) runCheck(id, label, command string, args []string, o runOptions) 
 	fmt.Fprintf(g.stdout, "\n=== %s ===\n$ %s\n", label, commandText)
 	started := time.Now()
 	r := g.runProcess(command, args, o)
-	status := resultStatus(r, o.statusOptions)
+	status := resultStatus(r)
 	timeout := o.timeout
 	if timeout == 0 {
 		timeout = commandTimeout
@@ -550,7 +524,7 @@ func (g *gate) runCheck(id, label, command string, args []string, o runOptions) 
 		ID:         id,
 		Label:      label,
 		Status:     status,
-		Required:   (o.required == nil || *o.required) && status != "OUT_OF_SCOPE",
+		Required:   true,
 		Command:    commandText,
 		Cwd:        cwd,
 		StartedAt:  isoTime(started),
@@ -577,13 +551,13 @@ func (g *gate) runRepotool(id, label string, args []string) *gateResult {
 	errOut := &capture{mu: &mu, echo: g.stderr}
 	code := run(append([]string{"--root", g.root}, args...), out, errOut)
 	r := procResult{code: &code, stdout: out.buf.String(), stderr: errOut.buf.String()}
-	status := resultStatus(r, statusOptions{})
+	status := resultStatus(r)
 	detail := "Completed successfully"
 	if code != 0 {
 		detail = fmt.Sprintf("Exit code %d", code)
 	}
 	rec := &gateResult{
-		ID: id, Label: label, Status: status, Required: status != "OUT_OF_SCOPE",
+		ID: id, Label: label, Status: status, Required: true,
 		Command: commandText, Cwd: g.root, StartedAt: isoTime(started),
 		DurationMs: time.Since(started).Milliseconds(), ExitCode: r.code,
 		Detail: detail, Stdout: r.stdout, Stderr: r.stderr,
@@ -593,17 +567,10 @@ func (g *gate) runRepotool(id, label string, args []string) *gateResult {
 	return rec
 }
 
-type internalExtra struct {
-	command  string
-	notReq   bool
-	exitCode *int
-}
-
-func (g *gate) addInternal(id, label, status, detail string, extra internalExtra) *gateResult {
+func (g *gate) addInternal(id, label, status, detail string) *gateResult {
 	rec := &gateResult{
-		ID: id, Label: label, Status: status, Required: !extra.notReq,
-		Command: extra.command, Cwd: g.root, StartedAt: isoNow(),
-		ExitCode: extra.exitCode, Detail: detail,
+		ID: id, Label: label, Status: status, Required: true,
+		Cwd: g.root, StartedAt: isoNow(), Detail: detail,
 	}
 	g.report.Results = append(g.report.Results, rec)
 	fmt.Fprintf(g.stdout, "[%s] %s: %s\n", status, label, detail)
@@ -726,7 +693,6 @@ func listFiles(root string, keep func(string) bool) []string {
 type securityManifests struct {
 	pythonRequirements []string
 	pythonProjects     []string
-	rustProjects       []string
 }
 
 var reRequirements = regexp.MustCompile(`(?i)(^|[\\/])requirements[^\\/]*\.txt$`)
@@ -742,9 +708,6 @@ func discoverSecurityManifests(root string) securityManifests {
 		if strings.ToLower(filepath.Base(f)) == "pyproject.toml" {
 			m.pythonProjects = append(m.pythonProjects, f)
 		}
-		if filepath.Base(f) == "Cargo.toml" {
-			m.rustProjects = append(m.rustProjects, f)
-		}
 		return false
 	})
 	return m
@@ -758,12 +721,12 @@ var (
 // extractPyprojectDependencies is the project's dependency list of a
 // pyproject.toml, for pip-audit.
 func extractPyprojectDependencies(file string) ([]string, error) {
-	text, err := readText(file)
+	text, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
 	deps := []string{}
-	m := reDependencies.FindStringSubmatch(text)
+	m := reDependencies.FindStringSubmatch(string(text))
 	if m == nil {
 		return deps, nil
 	}
@@ -773,6 +736,15 @@ func extractPyprojectDependencies(file string) ([]string, error) {
 		}
 	}
 	return deps, nil
+}
+
+// relPath is path relative to root, as path.relative words it.
+func relPath(root, path string) string {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return path
+	}
+	return rel
 }
 
 // ---- Stages --------------------------------------------------------------
@@ -814,13 +786,10 @@ func (g *gate) preflight() preflightResult {
 	if len(manifests.pythonRequirements) > 0 || len(manifests.pythonProjects) > 0 {
 		required = append(required, tool{"python", first("python", "python3")}, tool{"pip-audit", g.executable("pip-audit")})
 	}
-	if len(manifests.rustProjects) > 0 {
-		required = append(required, tool{"cargo", g.executable("cargo")}, tool{"cargo-audit", g.executable("cargo-audit")})
-	}
 	for _, t := range required {
 		if t.command == "" {
 			missing = append(missing, t.name)
-			g.addInternal("preflight-"+t.name, "Required tool: "+t.name, "BLOCKED", "Command not found", internalExtra{})
+			g.addInternal("preflight-"+t.name, "Required tool: "+t.name, "BLOCKED", "Command not found")
 			continue
 		}
 		tools[t.name] = t.command
@@ -828,15 +797,15 @@ func (g *gate) preflight() preflightResult {
 		if t.name == "go" {
 			versionArg = "version"
 		}
-		g.addInternal("preflight-"+t.name, "Required tool: "+t.name, "PASS", g.commandVersion(t.command, versionArg), internalExtra{})
+		g.addInternal("preflight-"+t.name, "Required tool: "+t.name, "PASS", g.commandVersion(t.command, versionArg))
 	}
 
 	if docker := tools["docker"]; docker != "" {
 		if v := g.commandVersion(docker, "compose", "version"); v == "" {
 			missing = append(missing, "docker compose")
-			g.addInternal("preflight-docker-compose", "Docker Compose plugin", "BLOCKED", "docker compose version failed", internalExtra{})
+			g.addInternal("preflight-docker-compose", "Docker Compose plugin", "BLOCKED", "docker compose version failed")
 		} else {
-			g.addInternal("preflight-docker-compose", "Docker Compose plugin", "PASS", v, internalExtra{})
+			g.addInternal("preflight-docker-compose", "Docker Compose plugin", "PASS", v)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		info := exec.CommandContext(ctx, docker, "info")
@@ -845,9 +814,9 @@ func (g *gate) preflight() preflightResult {
 		cancel()
 		if err != nil {
 			missing = append(missing, "Docker daemon")
-			g.addInternal("preflight-docker-daemon", "Docker daemon", "BLOCKED", "docker info failed", internalExtra{})
+			g.addInternal("preflight-docker-daemon", "Docker daemon", "BLOCKED", "docker info failed")
 		} else {
-			g.addInternal("preflight-docker-daemon", "Docker daemon", "PASS", "Docker daemon is available", internalExtra{})
+			g.addInternal("preflight-docker-daemon", "Docker daemon", "PASS", "Docker daemon is available")
 		}
 	}
 
@@ -855,9 +824,9 @@ func (g *gate) preflight() preflightResult {
 		version := g.commandVersion(node, "--version")
 		if !atLeastVersion(parseVersion(version), semver{22, 0, 0}) {
 			missing = append(missing, "Node.js >= 22")
-			g.addInternal("preflight-node-version", "Node.js version", "BLOCKED", version+"; required >= 22.0.0", internalExtra{})
+			g.addInternal("preflight-node-version", "Node.js version", "BLOCKED", version+"; required >= 22.0.0")
 		} else {
-			g.addInternal("preflight-node-version", "Node.js version", "PASS", version, internalExtra{})
+			g.addInternal("preflight-node-version", "Node.js version", "PASS", version)
 		}
 	}
 
@@ -870,17 +839,17 @@ func (g *gate) preflight() preflightResult {
 		}
 		if !atLeastVersion(version, semver{1, 25, 0}) {
 			missing = append(missing, "Go >= 1.25")
-			g.addInternal("preflight-go-version", "Go version", "BLOCKED", text+"; required >= 1.25", internalExtra{})
+			g.addInternal("preflight-go-version", "Go version", "BLOCKED", text+"; required >= 1.25")
 		} else {
-			g.addInternal("preflight-go-version", "Go version", "PASS", text, internalExtra{})
+			g.addInternal("preflight-go-version", "Go version", "PASS", text)
 		}
 	}
 
 	if len(missing) > 0 {
 		g.addInternal("preflight-summary", "Required local environment", "BLOCKED",
-			"Missing or unavailable: "+strings.Join(unique(missing), ", "), internalExtra{})
+			"Missing or unavailable: "+strings.Join(unique(missing), ", "))
 	} else {
-		g.addInternal("preflight-summary", "Required local environment", "PASS", "All required tools and services are available", internalExtra{})
+		g.addInternal("preflight-summary", "Required local environment", "PASS", "All required tools and services are available")
 	}
 	return preflightResult{ok: len(missing) == 0, tools: tools, manifests: manifests}
 }
@@ -904,7 +873,7 @@ func (g *gate) runNodeChecks(tools gateTools) {
 	} {
 		g.runCheck(a.id, a.label, tools["npm"], []string{"audit", "--audit-level=moderate"}, runOptions{cwd: a.dir, timeout: securityTimeout})
 	}
-	g.runRepotool("i18n-parity", "Verify all locale keys and translations", []string{"i18n-check", "--system", "console"})
+	g.runRepotool("i18n-parity", "Verify all locale keys and translations", []string{"i18n-check"})
 	g.runRepotool("provenance-policy", "Verify clean-room provenance policy", []string{"check-provenance"})
 }
 
@@ -927,7 +896,7 @@ func (g *gate) runGoChecks(tools gateTools, postgresDSN string) {
 	if _, err := os.Stat(binary); err == nil {
 		g.runCheck("go-binary-help", "Verify NeoDesk server binary help", binary, []string{"--help"}, runOptions{cwd: server, timeout: 15 * time.Second})
 	} else {
-		g.addInternal("go-binary-help", "Verify NeoDesk server binary help", "BLOCKED", "Build did not create the expected binary", internalExtra{})
+		g.addInternal("go-binary-help", "Verify NeoDesk server binary help", "BLOCKED", "Build did not create the expected binary")
 	}
 	_ = os.Remove(binary)
 
@@ -941,14 +910,6 @@ func (g *gate) runGoChecks(tools gateTools, postgresDSN string) {
 		g.runCheck("go-cross-"+goos+"-"+goarch, "Cross-compile Go server for "+goos+"/"+goarch, tools["go"],
 			[]string{"build", "-o", output, "."}, runOptions{cwd: server, env: map[string]string{"GOOS": goos, "GOARCH": goarch}})
 		_ = os.Remove(output)
-	}
-
-	if postgresDSN != "" {
-		g.runCheck("go-postgres-tests", "Go PostgreSQL integration tests", tools["go"],
-			[]string{"test", "./db/...", "-run", "Postgres", "-count=1"},
-			runOptions{cwd: server, env: map[string]string{"NEODESK_TEST_POSTGRES_DSN": postgresDSN}})
-	} else {
-		g.addInternal("go-postgres-tests", "Go PostgreSQL integration tests", "BLOCKED", "No temporary PostgreSQL DSN was created", internalExtra{})
 	}
 }
 
@@ -967,12 +928,12 @@ func (g *gate) runPythonChecks(tools gateTools, m securityManifests) {
 		label := "Audit Python project " + relPath(g.root, project)
 		deps, _ := extractPyprojectDependencies(project)
 		if len(deps) == 0 {
-			g.addInternal(id, label, "BLOCKED", "No project dependencies could be extracted", internalExtra{})
+			g.addInternal(id, label, "BLOCKED", "No project dependencies could be extracted")
 			continue
 		}
 		temp := filepath.Join(os.TempDir(), fmt.Sprintf("neodesk-python-deps-%d.txt", os.Getpid()))
 		if err := os.WriteFile(temp, []byte(strings.Join(deps, "\n")+"\n"), 0o600); err != nil {
-			g.addInternal(id, label, "FAIL", err.Error(), internalExtra{})
+			g.addInternal(id, label, "FAIL", err.Error())
 			continue
 		}
 		g.runCheck(id, label, tools["pip-audit"], []string{"-r", temp}, runOptions{cwd: g.root, timeout: securityTimeout})
@@ -980,27 +941,11 @@ func (g *gate) runPythonChecks(tools gateTools, m securityManifests) {
 	}
 }
 
-func (g *gate) runRustChecks(tools gateTools, m securityManifests) {
-	var dirs []string
-	for _, f := range m.rustProjects {
-		if d := filepath.Dir(f); !slices.Contains(dirs, d) {
-			dirs = append(dirs, d)
-		}
-	}
-	for _, dir := range dirs {
-		rel := relPath(g.root, dir)
-		g.runCheck("cargo-audit-"+rel, "Audit Rust dependencies in "+rel, tools["cargo"], []string{"audit"}, runOptions{cwd: dir, timeout: securityTimeout})
-		g.runCheck("cargo-test-"+rel, "Run Rust tests in "+rel, tools["cargo"], []string{"test", "--locked"}, runOptions{cwd: dir})
-	}
-}
-
 func (g *gate) runInstallerChecks(tools gateTools) {
-	files := slices.Clone(bashInstallerFiles)
+	var files []string
 	for _, f := range listFiles(g.root, func(f string) bool { return strings.HasSuffix(strings.ToLower(f), ".sh") }) {
 		files = append(files, filepath.ToSlash(relPath(g.root, f)))
 	}
-	slices.Sort(files)
-	files = slices.Compact(files)
 	// ShellCheck parses every script too; bash -n would read only the first
 	g.runCheck("shellcheck", "Run ShellCheck on installers and wrappers", tools["shellcheck"], append([]string{"--severity=error"}, files...), runOptions{timeout: 2 * time.Minute})
 
@@ -1051,7 +996,7 @@ func (g *gate) runComposeConfigChecks(tools gateTools) dockerBuilds {
 	for _, file := range composeFiles {
 		full := g.path(file)
 		if _, err := os.Stat(full); err != nil {
-			g.addInternal("compose-config-"+file, "Validate "+file, "BLOCKED", "Compose file is missing", internalExtra{})
+			g.addInternal("compose-config-"+file, "Validate "+file, "BLOCKED", "Compose file is missing")
 			continue
 		}
 		g.runCheck("compose-config-"+file, "Validate "+file, tools["docker"], []string{"compose", "-f", full, "config", "--quiet"}, runOptions{
@@ -1110,7 +1055,7 @@ func (g *gate) startPostgres(tools gateTools) postgresInstance {
 		time.Sleep(time.Second)
 	}
 	if !ready {
-		g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "FAIL", "pg_isready did not succeed within 120 seconds", internalExtra{})
+		g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "FAIL", "pg_isready did not succeed within 120 seconds")
 		return p
 	}
 	cmd := exec.Command(tools["docker"], "port", p.name, "5432/tcp")
@@ -1118,19 +1063,19 @@ func (g *gate) startPostgres(tools gateTools) postgresInstance {
 	out, _ := cmd.Output()
 	m := reMappedPort.FindStringSubmatch(string(out))
 	if m == nil {
-		g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "FAIL", "Could not determine the mapped PostgreSQL port", internalExtra{})
+		g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "FAIL", "Could not determine the mapped PostgreSQL port")
 		return p
 	}
 	p.dsn = "postgres://neodesk:" + postgresPassword + "@127.0.0.1:" + m[1] + "/neodesk?sslmode=disable"
 	p.containerDSN = "postgres://neodesk:" + postgresPassword + "@" + p.name + ":5432/neodesk?sslmode=disable"
-	g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "PASS", "PostgreSQL is ready on an ephemeral local port "+m[1], internalExtra{})
+	g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "PASS", "PostgreSQL is ready on an ephemeral local port "+m[1])
 	return p
 }
 
 func (g *gate) runDockerRuntimeChecks(tools gateTools, p postgresInstance, builds dockerBuilds) {
 	if !builds.singleBuilt {
 		g.addInternal("docker-runtime-prerequisite", "Local Docker runtime prerequisite", "BLOCKED",
-			"The single-container image build failed; runtime checks will not use a stale local image.", internalExtra{})
+			"The single-container image build failed; runtime checks will not use a stale local image.")
 		return
 	}
 	g.runRepotool("docker-smoke-sqlite", "Smoke-test local Docker image with SQLite", []string{"docker-smoke", "--database-type", "sqlite"})
@@ -1138,7 +1083,7 @@ func (g *gate) runDockerRuntimeChecks(tools gateTools, p postgresInstance, build
 		g.runRepotool("docker-smoke-postgres", "Smoke-test local Docker image with PostgreSQL",
 			[]string{"docker-smoke", "--database-type", "postgres", "--database-url", p.containerDSN, "--network", p.name})
 	} else {
-		g.addInternal("docker-smoke-postgres", "Smoke-test local Docker image with PostgreSQL", "BLOCKED", "PostgreSQL container was not ready", internalExtra{})
+		g.addInternal("docker-smoke-postgres", "Smoke-test local Docker image with PostgreSQL", "BLOCKED", "PostgreSQL container was not ready")
 	}
 	for _, image := range []string{"neodesk:local", "neodesk-server:local"} {
 		g.runCheck("trivy-image-"+reNotAlnum.ReplaceAllString(image, "-"), "Scan local image "+image, tools["trivy"], []string{

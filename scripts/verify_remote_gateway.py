@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Verify pinned NeoDesk RDP/VNC gateway sources and license gates.
 
-This script intentionally never updates the manifest. CI can report upstream
-updates, but changing a dependency requires a reviewed pull request.
+This script intentionally never updates the manifest: changing a dependency
+requires a reviewed pull request.
 """
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import io
 import json
@@ -24,7 +23,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "remote-gateway" / "manifest.json"
 AUDIT_PATH = ROOT / "remote-gateway" / "license-audit.json"
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
-VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
 
 class VerificationError(RuntimeError):
@@ -33,7 +31,7 @@ class VerificationError(RuntimeError):
 
 def request_json(url: str) -> object:
     headers = {"User-Agent": "NeoDesk-remote-gateway-verifier/1"}
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    token = os.environ.get("GITHUB_TOKEN", "").strip() or os.environ.get("GH_TOKEN", "").strip()
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
@@ -118,30 +116,6 @@ def verify_dependency(dependency: dict, allowed_hosts: set[str]) -> None:
     print(f"verified source: {dependency['id']} {dependency['version']} {commit}")
 
 
-def check_upstream(manifest: dict) -> None:
-    for dependency in manifest.get("dependencies", []):
-        tags_url = f"https://api.github.com/repos/{dependency['repository']}/tags?per_page=100"
-        tags = request_json(tags_url)
-        stable = []
-        if isinstance(tags, list):
-            for tag in tags:
-                name = tag.get("name", "") if isinstance(tag, dict) else ""
-                match = VERSION_RE.fullmatch(name)
-                if match:
-                    stable.append((tuple(int(part) for part in match.groups()), name))
-        if not stable:
-            print(f"::warning::No stable upstream tag found for {dependency['repository']}")
-            continue
-        latest = max(stable)[1]
-        if latest != dependency["version"]:
-            print(
-                f"::notice::Upstream {dependency['repository']} has {latest}; "
-                f"manifest remains pinned to {dependency['version']} until reviewed"
-            )
-        else:
-            print(f"upstream stable tag unchanged: {dependency['repository']} {latest}")
-
-
 def verify_license_gate(manifest: dict, audit: dict) -> None:
     permitted = set(manifest.get("permitted_licenses", []))
     if not permitted:
@@ -162,9 +136,6 @@ def verify_license_gate(manifest: dict, audit: dict) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--check-upstream", action="store_true")
-    args = parser.parse_args()
     try:
         manifest = load_json(MANIFEST_PATH)
         audit = load_json(AUDIT_PATH)
@@ -174,8 +145,6 @@ def main() -> int:
         verify_license_gate(manifest, audit)
         for dependency in manifest.get("dependencies", []):
             verify_dependency(dependency, allowed_hosts)
-        if args.check_upstream:
-            check_upstream(manifest)
     except VerificationError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1

@@ -139,19 +139,6 @@ if [ "${DB_TYPE:-}" = "postgres" ] || [ "${DB_TYPE:-}" = "postgresql" ]; then
     if [ -n "${DATABASE_URL:-}" ]; then
         export DB_URL="${DATABASE_URL}"
         echo "Database:     PostgreSQL ($(dsn_for_log "$DATABASE_URL"))"
-    else
-        echo "WARNING: DB_TYPE=postgres but DATABASE_URL not set — falling back to SQLite"
-        export DB_URL="$DATA_PATH/db_v2.sqlite3"
-    fi
-else
-    export DB_URL="${DB_PATH:-$DATA_PATH/db_v2.sqlite3}"
-    export AUTH_DB_PATH="${AUTH_DB_PATH:-/app/data/auth.db}"
-    echo "Database:     SQLite ($(dsn_for_log "$DB_URL"))"
-fi
-
-# Wait for PostgreSQL if configured
-if [ "${DB_TYPE:-}" = "postgres" ] || [ "${DB_TYPE:-}" = "postgresql" ]; then
-    if [ -n "${DATABASE_URL:-}" ]; then
         echo "Waiting for PostgreSQL..."
         PG_HOST=$(dsn_host "$DATABASE_URL")
         PG_PORT=$(dsn_port "$DATABASE_URL")
@@ -169,12 +156,16 @@ if [ "${DB_TYPE:-}" = "postgres" ] || [ "${DB_TYPE:-}" = "postgresql" ]; then
         if [ "$RETRIES" -ge "$MAX_RETRIES" ]; then
             echo "  WARNING: PostgreSQL not reachable — starting anyway"
         fi
+    else
+        echo "WARNING: DB_TYPE=postgres but DATABASE_URL not set — falling back to SQLite"
+        export DB_URL="$DATA_PATH/db_v2.sqlite3"
     fi
+else
+    export DB_URL="${DB_PATH:-$DATA_PATH/db_v2.sqlite3}"
+    export AUTH_DB_PATH="${AUTH_DB_PATH:-/app/data/auth.db}"
+    echo "Database:     SQLite ($(dsn_for_log "$DB_URL"))"
 fi
 
-# The signal port is SIGNAL_PORT, never the PORT an older compose file sets
-export SIGNAL_PORT="${SIGNAL_PORT:-21116}"
-export SIGNAL_RATE_LIMIT_PER_IP="${SIGNAL_RATE_LIMIT_PER_IP:-20}"
 export HOST="${HOST:-0.0.0.0}"
 
 # Relay server address: if not explicitly set, try to auto-detect public IP.

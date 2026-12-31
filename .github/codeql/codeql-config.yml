@@ -2,7 +2,6 @@ name: NeoDesk CodeQL
 
 # Dev-only tooling and test harnesses are not production attack surface.
 paths-ignore:
-  - neodesk-mgmt
   # MeshAgent tunnel TLS pin (checkServerIdentity); not default chain validation.
   - neodesk-server/meshcentral/assets/neocore.js
 
@@ -31,12 +30,6 @@ query-filters:
       paths:
         - neodesk-server/api/auth_handlers.go
         - neodesk-server/main.go
-
-  # --- Test golden vectors + Tauri handler registration FP (not production secrets) ---
-  - exclude:
-      id: rust/hard-coded-cryptographic-value
-      paths:
-        - neodesk-desktop/src/crypto.rs
 
   # --- Relay conn limit clamped to int32 before NewConnLimiter ---
   - exclude:

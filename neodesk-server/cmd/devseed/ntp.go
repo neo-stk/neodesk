@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	goflag "flag"
 	"fmt"
 	"io"
 	"net"
@@ -16,11 +17,12 @@ import (
 // server on the internet, and its answers are the same everywhere (L441).
 // Flag --listen (default 127.0.0.1:123).
 func runNTP(ctx context.Context, args []string, out io.Writer) error {
-	f, err := parseFlags(args, []string{"listen"}, nil)
-	if err != nil {
+	fs := goflag.NewFlagSet("ntp", goflag.ContinueOnError)
+	listen := fs.String("listen", "127.0.0.1:123", "the address")
+	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	conn, err := net.ListenPacket("udp", f.get("listen", "127.0.0.1:123"))
+	conn, err := net.ListenPacket("udp", *listen)
 	if err != nil {
 		return fmt.Errorf("listen for NTP: %w", err)
 	}

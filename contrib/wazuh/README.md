@@ -28,7 +28,7 @@ CI checks every rule on both. Older versions are not supported.
 | `install.sh` | Installs, updates and removes the pack | run on the manager |
 | `neodesk_pack.py` | Does the work of `install.sh` with Wazuh's own Python; also sends the test events through logtest on its own | stays here |
 | `integrations/export.py`, `integrations/check.sh` | Write and check the folder for github.com/wazuh/integrations (see below) | stays here |
-| `check.sh`, `deliver.py`, `endpoint.py`, `agent-check.sh`, `overrides.py`, `clock.py`, `test-clock.c`, `check_install.py` | CI's check of the pack on real managers; `check_install.py` holds the faults it injects, `test-clock.c` the clock it moves | stays here, never on a manager |
+| `check.sh`, `ready.sh`, `deliver.py`, `endpoint.py`, `agent-check.sh`, `overrides.py`, `clock.py`, `test-clock.c`, `check_install.py` | CI's check of the pack on real managers; `check_install.py` holds the faults it injects, `test-clock.c` the clock it moves | stays here, never on a manager |
 
 The names start with 0011 and 0012 because Wazuh loads its own rule files
 and yours sorted together by name, and a rule can only hang on a rule

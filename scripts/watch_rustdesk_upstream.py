@@ -10,44 +10,22 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
+
+from verify_remote_gateway import request_json
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "config" / "rustdesk-upstream-watch.json"
 VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
-MARKER_RE = re.compile(
-    r"<!--\s*rustdesk-upstream-watch:\s*([a-z_]+)=([^\s>]+)\s*-->",
-    re.IGNORECASE,
-)
 COMPONENT_KEYS = ("client", "server_oss")
-# The checklist a review issue links to
-CHECKLIST_URL = "https://neode.sk/docs/development/rustdesk-compatibility#the-checklist-for-a-new-rustdesk-release"
 
 
 class WatchError(RuntimeError):
     pass
-
-
-def request_json(url: str) -> Any:
-    headers = {"User-Agent": "NeoDesk-rustdesk-upstream-watch/1", "Accept": "application/vnd.github+json"}
-    token = os.environ.get("GITHUB_TOKEN", "").strip() or os.environ.get("GH_TOKEN", "").strip()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(url, headers=headers)
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.load(response)
-    except urllib.error.HTTPError as error:
-        raise WatchError(f"GitHub API request failed: {error.code} {url}") from error
-    except urllib.error.URLError as error:
-        raise WatchError(f"Network request failed for {url}: {error}") from error
 
 
 def version_key(tag: str) -> tuple[int, int, int]:
@@ -113,14 +91,9 @@ def fetch_latest_stable_release(repository: str) -> dict[str, str]:
 
 
 def run_gh(args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
-    env = os.environ.copy()
-    token = env.get("GITHUB_TOKEN", "").strip()
-    if token and not env.get("GH_TOKEN"):
-        env["GH_TOKEN"] = token
     result = subprocess.run(
         ["gh", *args],
         cwd=ROOT,
-        env=env,
         text=True,
         capture_output=True,
         check=False,
@@ -194,9 +167,6 @@ def open_issues_for_component(component_id: str, tag: str) -> bool:
         if not isinstance(issue, dict):
             continue
         body = str(issue.get("body") or "")
-        for match in MARKER_RE.finditer(body):
-            if match.group(1) == component_id and match.group(2) == tag:
-                return True
         if needle in body:
             return True
     return False
@@ -305,7 +275,7 @@ def main() -> int:
 
     manifest = load_manifest()
     labels = [str(x) for x in manifest.get("issue_labels") or ["Next Updates", "compatibility"]]
-    checklist_url = str(manifest.get("checklist_url") or CHECKLIST_URL)
+    checklist_url = str(manifest["checklist_url"])
 
     any_changed = False
     latest_by_id: dict[str, dict[str, str]] = {}
@@ -339,10 +309,7 @@ def main() -> int:
         if not needs_review(component):
             continue
         tag = str(component["last_seen_tag"])
-        latest = latest_by_id.get(key) or {
-            "tag": tag,
-            "html_url": f"https://github.com/{component['repository']}/releases/tag/{tag}",
-        }
+        latest = latest_by_id[key]
         if open_issues_for_component(key, tag):
             print(f"open issue already tracks {key}={tag}")
             continue
@@ -362,6 +329,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except WatchError as error:
+    except RuntimeError as error:
         print(f"error: {error}", file=sys.stderr)
         raise SystemExit(1) from error

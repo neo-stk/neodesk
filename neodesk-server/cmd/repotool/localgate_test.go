@@ -123,7 +123,7 @@ func TestProcessInvocation(t *testing.T) {
 	}
 }
 
-func TestSkipsBlockUnlessAllowed(t *testing.T) {
+func TestSkipsBlock(t *testing.T) {
 	if !containsUnexpectedSkip("--- SKIP: Docker is not available") || containsUnexpectedSkip("Tests: 12 passed, 0 skipped") {
 		t.Error("skip detection")
 	}
@@ -136,20 +136,17 @@ func TestSkipsBlockUnlessAllowed(t *testing.T) {
 	skipped := procResult{code: &zero, stdout: "SKIP: unavailable"}
 	for _, c := range []struct {
 		r    procResult
-		o    statusOptions
 		want string
 	}{
-		{skipped, statusOptions{}, "BLOCKED"},
-		{skipped, statusOptions{allowSkip: true}, "PASS"},
-		{procResult{code: &zero, stdout: "1 skipped"}, statusOptions{expectedSkip: true}, "OUT_OF_SCOPE"},
-		{procResult{notFound: true}, statusOptions{}, "BLOCKED"},
-		{procResult{code: intPtr(2)}, statusOptions{}, "FAIL"},
-		{procResult{}, statusOptions{}, "FAIL"},
-		{procResult{code: &zero, timedOut: true}, statusOptions{}, "FAIL"},
-		{procResult{code: &zero}, statusOptions{}, "PASS"},
+		{skipped, "BLOCKED"},
+		{procResult{notFound: true}, "BLOCKED"},
+		{procResult{code: intPtr(2)}, "FAIL"},
+		{procResult{}, "FAIL"},
+		{procResult{code: &zero, timedOut: true}, "FAIL"},
+		{procResult{code: &zero}, "PASS"},
 	} {
-		if got := resultStatus(c.r, c.o); got != c.want {
-			t.Errorf("resultStatus(%+v, %+v) = %s, want %s", c.r, c.o, got, c.want)
+		if got := resultStatus(c.r); got != c.want {
+			t.Errorf("resultStatus(%+v) = %s, want %s", c.r, got, c.want)
 		}
 	}
 }
@@ -183,9 +180,6 @@ func TestSecurityManifestsOfTheRepository(t *testing.T) {
 	if !has(m.pythonRequirements, "bridges/modbus/requirements.txt") || !has(m.pythonProjects, "sdks/python/pyproject.toml") {
 		t.Errorf("manifests: %+v", m)
 	}
-	if len(m.rustProjects) != 0 {
-		t.Errorf("rust projects: %v", m.rustProjects)
-	}
 	deps, err := extractPyprojectDependencies(filepath.Join(root, "sdks", "python", "pyproject.toml"))
 	if err != nil || !reflect.DeepEqual(deps, []string{"websockets>=12.0"}) {
 		t.Errorf("dependencies %v, %v", deps, err)
@@ -203,7 +197,6 @@ func TestListFilesSkipsBuildFolders(t *testing.T) {
 		".cache/requirements.txt":              "",
 		"c/target/requirements.txt":            "",
 		"d/requirements/notes.txt":             "",
-		"e/Cargo.toml":                         "",
 		"f/PyProject.toml":                     "",
 		"g/sub/dist/pyproject.toml":            "",
 		"h/__pycache__/requirements.txt":       "",
@@ -222,9 +215,6 @@ func TestListFilesSkipsBuildFolders(t *testing.T) {
 	}
 	if got := rel(m.pythonProjects); !reflect.DeepEqual(got, []string{"f/PyProject.toml"}) {
 		t.Errorf("projects %v", got)
-	}
-	if got := rel(m.rustProjects); !reflect.DeepEqual(got, []string{"e/Cargo.toml"}) {
-		t.Errorf("rust %v", got)
 	}
 }
 
@@ -291,11 +281,7 @@ func TestRunCheck(t *testing.T) {
 	if rec := g.runCheck("skip", "Skipped", self, nil, helper("skip", runOptions{})); rec.Status != "BLOCKED" || !rec.Required {
 		t.Errorf("skip: %+v", rec)
 	}
-	if rec := g.runCheck("skip", "Skipped", self, nil, helper("skip", runOptions{statusOptions: statusOptions{expectedSkip: true}})); rec.Status != "OUT_OF_SCOPE" || rec.Required {
-		t.Errorf("expected skip: %+v", rec)
-	}
-	no := false
-	if rec := g.runCheck("ok", "Fine", self, nil, helper("ok", runOptions{required: &no})); rec.Status != "PASS" || rec.Detail != "Completed successfully" || rec.Required {
+	if rec := g.runCheck("ok", "Fine", self, nil, helper("ok", runOptions{})); rec.Status != "PASS" || rec.Detail != "Completed successfully" {
 		t.Errorf("ok: %+v", rec)
 	}
 	if rec := g.runCheck("missing", "Missing", "no-such-tool-here", nil, runOptions{}); rec.Status != "BLOCKED" || rec.Detail != "Required command not found: no-such-tool-here" || rec.ExitCode != nil {
@@ -314,7 +300,7 @@ func TestRunCheck(t *testing.T) {
 	if len(rec.Stdout) != maxCapture+len("\n...[output truncated]") || !strings.HasSuffix(rec.Stdout, "x\n...[output truncated]") {
 		t.Errorf("big output kept %d bytes", len(rec.Stdout))
 	}
-	if len(g.report.Results) != 7 {
+	if len(g.report.Results) != 6 {
 		t.Errorf("%d results", len(g.report.Results))
 	}
 }

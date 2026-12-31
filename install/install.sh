@@ -107,9 +107,8 @@ case "$COLOR_DEPTH" in
 esac
 if [ -n "$COLOR_DEPTH" ]; then
     C_RESET='\033[0m'
-    C_BOLD='\033[1m'
 else
-    C_RESET='' C_BOLD=''
+    C_RESET=''
 fi
 
 log()  { echo -e "${C_CYAN}[install]${C_RESET} $*"; }
@@ -625,8 +624,7 @@ rescue_docker_mode() {
     ok "Rescue script ready: $rescue_script"
 
     log "Running Docker rescue action: $RESCUE_ACTION"
-    DATA_DIR="${DATA_DIR:-}" COMPOSE_FILE="${COMPOSE_FILE:-}" \
-        "$rescue_script" "$rescue_flag" --dir "${INSTALL_DIR}/docker"
+    "$rescue_script" "$rescue_flag" --dir "${INSTALL_DIR}/docker"
 }
 
 uninstall_docker_mode() {
@@ -700,9 +698,7 @@ native_clone_source() {
         && [ ! -e "$staging_repo/neodesk-server/data" ]; then
         if ! cp -a "$backup_dir/neodesk-server/data" "$staging_repo/neodesk-server/"; then
             rm -rf "$staging_parent"
-            if [ -n "$backup_dir" ]; then
-                mv "$backup_dir" "$repo_dir" 2>/dev/null || true
-            fi
+            mv "$backup_dir" "$repo_dir" 2>/dev/null || true
             return 1
         fi
     fi
@@ -950,7 +946,6 @@ run_native_management_action() {
     [ -x "$native_installer" ] || die "Native NeoDesk manager not found at ${native_installer}"
     local args=()
     [ "$CHECK_CAPABILITIES" = true ] && args+=(--check-permissions)
-    [ "${REPAIR_PERMISSIONS:-false}" = true ] && args+=(--repair-permissions)
     local change
     for change in "${MANAGED_CONFIG_CHANGES[@]}"; do
         args+=(--set-config "$change")
@@ -963,7 +958,6 @@ run_docker_management_action() {
     [ -x "$manager" ] || die "Docker NeoDesk manager not found at ${manager}"
     local args=(--dir "${INSTALL_DIR}/docker")
     [ "$CHECK_CAPABILITIES" = true ] && args+=(--check-permissions)
-    [ "${REPAIR_PERMISSIONS:-false}" = true ] && args+=(--repair-permissions)
     local change
     for change in "${MANAGED_CONFIG_CHANGES[@]}"; do
         args+=(--set-config "$change")

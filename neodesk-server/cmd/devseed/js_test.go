@@ -28,9 +28,6 @@ func TestTruthAndEquality(t *testing.T) {
 	if or(0.0, "x") != "x" || or("a", "x") != "a" || and(nil, "x") != nil || and(1.0, "x") != "x" {
 		t.Error("|| or && does not return the deciding value")
 	}
-	if toNumber("42") != 42 || toNumber(" 7 ") != 7 || toNumber("") != 0 || !math.IsNaN(toNumber("12abc")) || toNumber("0x10") != 16 || toNumber(nil) != 0 || !math.IsNaN(toNumber(undefined)) {
-		t.Error("toNumber does not follow Number()")
-	}
 }
 
 func TestNumbersAndJSONAsJavaScriptWritesThem(t *testing.T) {

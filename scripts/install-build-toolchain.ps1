@@ -34,10 +34,6 @@ function Write-Info([string]$Message) {
     Write-Host "[toolchain] $Message" -ForegroundColor Cyan
 }
 
-function Write-Warn([string]$Message) {
-    Write-Warning "[toolchain] $Message"
-}
-
 function Require-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)

@@ -144,7 +144,7 @@ jobs:
           # The Wazuh content pack is written from the catalogue by the pack
           # package, exported by the server's wazuh command and checked on
           # the pinned Wazuh versions, including dashboard import and rendering
-          wazuh_pack=$(part '^(neodesk-server/(console/wazuh/(catalogue|pack|dashboards)/|cmd/wazuh-compare/|wazuh_cmd\.go$|subcommands\.go$)|contrib/wazuh/|\.github/test-wazuh/(up\.sh|versions\.txt)$)')
+          wazuh_pack=$(part '^(neodesk-server/(console/wazuh/(catalogue|pack|dashboards)/|cmd/wazuh-compare/|wazuh_cmd\.go$|subcommands\.go$)|contrib/wazuh/|\.github/test-wazuh/((up|lib)\.sh|versions\.txt)$)')
           # Which contrib/<name>/check.sh to run: every folder that changed,
           # and monitoring and wazuh when their part changed. A selected
           # folder without a check.sh fails the job when it is monitoring or
@@ -248,10 +248,9 @@ jobs:
             echo "stores=$stores"; echo "e2e_shards=$e2e_shards"; echo "browsers=$browsers"; echo "contrib_parts=$contrib_parts"
           } | tee -a "$GITHUB_OUTPUT"
 
-  # Secrets, path fingerprints, ports in the docs, language parity, the
-  # JavaScript allow list, the security regressions of the 2026-11-13
-  # audit, the product version in every file that carries it and the
-  # generated protobuf code
+  # Secrets, path fingerprints, the JavaScript allow list, the security
+  # regressions of the 2026-11-13 audit, the product version in every file
+  # that carries it and the generated protobuf code
   checks:
     name: repo checks
     runs-on: ubuntu-latest
@@ -283,14 +282,6 @@ jobs:
         with:
           go-version-file: neodesk-server/go.mod
           cache-dependency-path: neodesk-server/go.sum
-
-      - name: Check that no script or Go file presents port 21120 as live
-        working-directory: neodesk-server
-        run: go run ./cmd/repotool check-port-docs
-
-      - name: Check pairing i18n parity across console locales
-        working-directory: neodesk-server
-        run: go run ./cmd/repotool check-pairing-i18n
 
       - name: Check that no JavaScript is left outside the allow list
         working-directory: neodesk-server
@@ -577,14 +568,12 @@ jobs:
             go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-
 
       # The tests open many connections side by side, and need no
-      # durability. The server is reached as bdgo-testpg, the name of the
-      # local test database, which recordings of the Node tools print.
+      # durability
       - name: Set up PostgreSQL for the tests
         if: matrix.db == 'postgres'
         env:
           PG: ${{ job.services.postgres.id }}
         run: |
-          echo "127.0.0.1 bdgo-testpg" | sudo tee -a /etc/hosts >/dev/null
           docker exec "$PG" psql -U neodesk -d neodesk_test -q \
             -c "ALTER SYSTEM SET max_connections = 300" \
             -c "ALTER SYSTEM SET fsync = off" \
@@ -603,7 +592,7 @@ jobs:
       # process (SERVER_TIMEZONE is the server's zone).
       - name: go test
         env:
-          NEODESK_TEST_POSTGRES_DSN: ${{ matrix.db == 'postgres' && 'postgres://neodesk@bdgo-testpg:5432/neodesk_test?sslmode=disable' || '' }}
+          NEODESK_TEST_POSTGRES_DSN: ${{ matrix.db == 'postgres' && 'postgres://neodesk@127.0.0.1:5432/neodesk_test?sslmode=disable' || '' }}
           TZ: ${{ matrix.db == 'postgres' && 'America/New_York' || 'UTC' }}
           SET: ${{ matrix.set }}
           SHARD: ${{ matrix.shard }}
@@ -832,7 +821,7 @@ jobs:
             go-build-
 
       - name: Check the console's language files
-        run: go run ./cmd/repotool i18n-check --system console
+        run: go run ./cmd/repotool i18n-check
 
       - name: Embed the web app and record the times of the console's files
         run: go run ./cmd/embed-webui

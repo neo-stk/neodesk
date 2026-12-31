@@ -26,7 +26,7 @@ export RUSTDESK_PATH=/opt/rustdesk DATA_DIR=/app/data
 export DB_PATH=/opt/rustdesk/db_v2.sqlite3 PUB_KEY_PATH=/opt/rustdesk/id_ed25519.pub API_KEY_PATH=/opt/rustdesk/.api_key
 export NODE_ENV=production DOCKER=true SERVER_BACKEND=neodesk API_ENABLED=false
 export HBBS_API_URL=http://127.0.0.1:21121/api NEODESK_API_URL=http://127.0.0.1:21121/api
-export ENCRYPTED_ONLY=1 SIGNAL_PORT=21116 SIGNAL_RATE_LIMIT_PER_IP=0 HOST=0.0.0.0 API_HOST=0.0.0.0
+export SIGNAL_PORT=21116 SIGNAL_RATE_LIMIT_PER_IP=0 HOST=0.0.0.0 API_HOST=0.0.0.0
 export NTP_SERVERS=pool.ntp.org BILLING_MAX_CLOCK_SKEW_MS=2000 BILLING_REQUIRE_SYNCED_CLOCK=0 BILLING_TRUST_OS_NTP=Y
 export AGENT_BUILD_WORKER=off
 # No client release: the goldens of Add a computer expect none. The stand-in

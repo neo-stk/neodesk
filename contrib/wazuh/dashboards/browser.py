@@ -33,7 +33,7 @@ PANELS_READY = """({panels, errorSelector}) => {
         if (panel?.kind === 'vegatable') {
             return !!tile.querySelector('.vgaVis__view g.no-results text, .vgaVis__view g.header-0 text');
         }
-        return !['table', 'search'].includes(panel?.kind) ||
+        return panel?.kind !== 'table' ||
             !!tile.querySelector('[role="gridcell"], tbody tr, .visError');
     });
 }"""
@@ -147,7 +147,7 @@ CHECK_PANELS = r"""({panels, errorSelector, heartbeatOnly}) => {
                 fail('legend overflows its panel or clips a label');
             }
         }
-        const isTable = ['table', 'search'].includes(panel.kind);
+        const isTable = panel.kind === 'table';
         if (!isTable) {
             const marks = [...tile.querySelectorAll(
                 'rect[data-label], .mark-rect.role-mark path, .mark-rect.role-mark rect'

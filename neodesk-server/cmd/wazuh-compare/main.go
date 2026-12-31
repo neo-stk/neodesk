@@ -30,6 +30,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
@@ -239,7 +240,7 @@ func compareVectors(path string) ([]string, string, error) {
 				problems = append(problems, fmt.Sprintf("vectors: %s comes from %s as %v; a device row's vector is a JSON line of %s",
 					v.Name, v.Location, v.Modes, catalogue.DeviceAuditPath))
 			}
-		case len(v.Modes) > 0 && !(contains(v.Modes, "json") && contains(v.Modes, "syslog")):
+		case len(v.Modes) > 0 && !(slices.Contains(v.Modes, "json") && slices.Contains(v.Modes, "syslog")):
 			problems = append(problems, fmt.Sprintf("vectors: %s runs only as %v; a catalogue vector runs as a JSON line and as a syslog line",
 				v.Name, v.Modes))
 		}
@@ -268,13 +269,4 @@ func compareVectors(path string) ([]string, string, error) {
 		problems = append(problems, fmt.Sprintf("vectors: %d catalogue vectors in %s, %d in the catalogue", rows, filepath.Base(path), len(want)))
 	}
 	return problems, fmt.Sprintf("vectors: %d catalogue vectors in the file, %d in the catalogue", rows, len(want)), nil
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }

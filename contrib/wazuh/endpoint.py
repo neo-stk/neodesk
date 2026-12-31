@@ -62,6 +62,9 @@ OSSEC_LOG = "/var/ossec/logs/ossec.log"
 # every 4.x manager; the canary agents' ids are below the sequences' ones.
 CANARY = "Dec 10 00:00:00 neodesk-canary sshd[4711]: Invalid user neodesk-canary from 192.0.2.10 port 4711"
 CANARY_TIMEOUT = 300
+TIMEOUT = 30
+# How long to wait for an alert a rule that must never answer could raise
+QUIET_TIMEOUT = 8
 
 
 def load_lists(reader, canaries):
@@ -209,9 +212,6 @@ def main():
     p.add_argument("--absent", default="",
                    help="offsets of endpoint rules whose Wazuh parents the ruleset leaves out, comma-separated: "
                         "they must never answer")
-    p.add_argument("--timeout", type=float, default=30)
-    p.add_argument("--quiet-timeout", type=float, default=8,
-                   help="how long to wait for an alert a rule that must never answer could raise")
     args = p.parse_args()
     absent = {int(x) for x in args.absent.split(",") if x.strip()}
     seqs = [json.loads(l) for l in open(args.sequences, encoding="utf-8") if l.strip()]
@@ -256,7 +256,7 @@ def main():
             agent = agents[step["agent"]]
             location = "[%s] (vector-agent-%s) any->%s" % (agent, agent, step["location"])
             sock.send(("%s:%s:%s" % (step["queue_type"], location, step["event"])).encode("utf-8"))
-            a = wait_for(reader, agent, args.quiet_timeout if seq["rule"] in absent else args.timeout)
+            a = wait_for(reader, agent, QUIET_TIMEOUT if seq["rule"] in absent else TIMEOUT)
             if seq["rule"] in absent:
                 # the rule's Wazuh parent is left out: nothing of the
                 # endpoint rule may answer, whatever the step expects

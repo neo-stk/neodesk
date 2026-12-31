@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -34,7 +33,6 @@ func dockerSmoke(root string, args []string, stdout, stderr io.Writer) int {
 	}
 	if err == nil {
 		s := &smoke{
-			root:   root,
 			stdout: stdout,
 			stderr: stderr,
 			image:  os.Getenv("NEODESK_LOCAL_IMAGE"),
@@ -144,7 +142,6 @@ func smokeClient() *http.Client {
 }
 
 type smoke struct {
-	root           string
 	stdout, stderr io.Writer
 	image          string
 	docker         dockerRunner
@@ -437,22 +434,6 @@ func firstCookie(h http.Header) string {
 	return strings.Join(parts, "; ")
 }
 
-var csrfPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`csrfToken:` + jsSpace + `*'([^']+)'`),
-	regexp.MustCompile(`csrfToken:` + jsSpace + `*"([^"]+)"`),
-	regexp.MustCompile(`(?i)name=["']_csrf["'][^>]+value=["']([^"']+)["']`),
-}
-
-// getCsrfToken is the CSRF token a sign-in page carries in its HTML.
-func getCsrfToken(html string) string {
-	for _, re := range csrfPatterns {
-		if m := re.FindStringSubmatch(html); m != nil {
-			return m[1]
-		}
-	}
-	return ""
-}
-
 // login signs in as the admin and checks the session.
 func (s *smoke) login(panelURL string) error {
 	// The sign-in page answers 200 without a session: directly, or after one
@@ -475,24 +456,18 @@ func (s *smoke) login(panelURL string) error {
 		return fmt.Errorf("login page returned HTTP %d", page.status)
 	}
 
-	// A page may carry the CSRF token in its HTML; the console asks the server for it
-	csrf := getCsrfToken(page.body)
-	cookie := firstCookie(page.header)
-	if csrf == "" {
-		boot, err := s.request(http.MethodGet, panelURL+"/api/auth/login-page", map[string]string{"Accept": "application/json"}, "")
-		if err != nil {
-			return err
-		}
-		var payload struct {
-			CSRFToken any `json:"csrf_token"`
-		}
-		if json.Unmarshal([]byte(boot.body), &payload) == nil {
-			if token, ok := payload.CSRFToken.(string); ok {
-				csrf = token
-			}
-		}
-		cookie = firstCookie(boot.header)
+	boot, err := s.request(http.MethodGet, panelURL+"/api/auth/login-page", map[string]string{"Accept": "application/json"}, "")
+	if err != nil {
+		return err
 	}
+	var payload struct {
+		CSRFToken any `json:"csrf_token"`
+	}
+	csrf := ""
+	if json.Unmarshal([]byte(boot.body), &payload) == nil {
+		csrf, _ = payload.CSRFToken.(string)
+	}
+	cookie := firstCookie(boot.header)
 	if csrf == "" {
 		return errors.New("login page did not expose a CSRF token")
 	}
@@ -538,19 +513,8 @@ func (s *smoke) login(panelURL string) error {
 	if err := json.Unmarshal([]byte(verify.body), &session); err != nil {
 		return fmt.Errorf("session verification returned invalid JSON: %s", verify.body)
 	}
-	if session.Success != true || !jsTruthyJSON(session.User) {
+	if session.Success != true || !jsTruthy(session.User) {
 		return fmt.Errorf("session verification failed: %s", verify.body)
 	}
 	return nil
-}
-
-// jsTruthyJSON is JavaScript's truthiness for a value encoding/json read.
-func jsTruthyJSON(v any) bool {
-	switch t := v.(type) {
-	case float64:
-		return jsTruthy(t)
-	case map[string]any, []any:
-		return true
-	}
-	return jsTruthy(v)
 }

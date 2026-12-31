@@ -50,6 +50,8 @@
 # and the network, so two runs on one machine don't meet.
 #
 set -euo pipefail
+# shellcheck disable=SC1091
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # Ubuntu's mirrors are sometimes mid-sync ("File has unexpected size ...
 # Mirror sync in progress?", for an hour and more) or unreachable from a
@@ -116,25 +118,6 @@ stop() {
     if [ -n "$dir" ] && [ -f "$dir/.wz-up" ]; then
         rm -rf "$dir"
     fi
-}
-
-# password prints a random password Wazuh's API takes: 8 to 64
-# characters with upper and lower case, a digit and a symbol.
-password() {
-    printf '%s%s' "$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | cut -c1-24)" 'Aa1.'
-}
-
-# cert <name> <subject> <subjectAltName>: a key and a certificate signed
-# by the run's root CA, the key in PKCS#8 as OpenSearch wants it.
-cert() {
-    local name="$1" subject="$2" san="$3"
-    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$certs/$name-key.pem" 2>/dev/null
-    openssl req -new -key "$certs/$name-key.pem" -subj "$subject" -out "$certs/$name.csr"
-    printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\n%s\n' \
-        "${san:+subjectAltName=$san}" > "$certs/$name.ext"
-    openssl x509 -req -in "$certs/$name.csr" -CA "$certs/root-ca.pem" -CAkey "$certs/root-ca-key.pem" -CAcreateserial \
-        -days 7 -sha256 -extfile "$certs/$name.ext" -out "$certs/$name.pem" 2>/dev/null
-    rm -f "$certs/$name.csr" "$certs/$name.ext"
 }
 
 wait_for() {

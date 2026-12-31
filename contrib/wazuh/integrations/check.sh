@@ -75,25 +75,8 @@ chmod 0755 "$tmp/scripts/10-no-vulnerability-feed.sh"
 
 py=/var/ossec/framework/python/bin/python3
 
-# ready <container> <seconds>: analysisd runs and logtest answers
-ready() {
-    local c="$1" end=$((SECONDS + $2))
-    until docker exec "$c" sh -c 'test -S /var/ossec/queue/sockets/logtest &&
-            /var/ossec/bin/wazuh-control status 2>/dev/null | grep -q "wazuh-analysisd is running"' >/dev/null 2>&1 &&
-        docker exec "$c" "$py" -c 'import sys
-sys.path.insert(0, "/neodesk")
-import neodesk_pack as n
-s = n.Session("/var/ossec/queue/sockets/logtest")
-s.process("Dec  5 10:15:00 desk-01 check: ready", "syslog", "check")
-s.close()' >/dev/null 2>&1; do
-        if [ "$SECONDS" -ge "$end" ]; then
-            docker logs --tail 60 "$c" 2>&1 || true
-            echo "  the manager's logtest didn't answer within $2 s"
-            return 1
-        fi
-        sleep 3
-    done
-}
+# shellcheck disable=SC1091
+. "$wazuh_dir/ready.sh"
 
 # warnings <container>: the warnings and errors of wazuh-analysisd -t, and
 # its status as the last line

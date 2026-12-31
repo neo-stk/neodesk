@@ -349,13 +349,8 @@ cmd_ssh() {
 		fi
 		;;
 	off)
-		if [ -z "$ROOT" ]; then
-			if ! NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" appliance ssh-off >/dev/null 2>&1; then
-				refuse error_ssh_off "SSH did not switch off; the journal of this machine says why."
-			fi
-		else
-			rm -f "$SSH_KEYS"
-			systemctl disable --now ssh.service 2>/dev/null || true
+		if ! NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" appliance ssh-off >/dev/null 2>&1; then
+			refuse error_ssh_off "SSH did not switch off; the journal of this machine says why."
 		fi
 		;;
 	pending) NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" appliance ssh-pending ;;

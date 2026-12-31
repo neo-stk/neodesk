@@ -16,7 +16,7 @@
 # script does not install or pretend to provide cross-compilers for them.
 #
 # Usage:
-#   sudo ./install-build-toolchain.sh [--unattended]
+#   sudo ./install-build-toolchain.sh
 #
 # Environment overrides:
 #   BUILD_USER         user that runs the local builder (default: neodesk)
@@ -30,10 +30,8 @@
 
 set -euo pipefail
 
-UNATTENDED=0
 for arg in "$@"; do
     case "$arg" in
-        --unattended) UNATTENDED=1 ;;
         -h|--help)
             sed -n '2,25p' "$0"
             exit 0
@@ -133,8 +131,7 @@ esac
 #
 # Order:
 #   1. FLUTTER_ARCHIVE_SHA256 override (explicit operator trust decision)
-#   2. releases_linux.json base_url + current_release hash
-#   3. releases_linux.json entry whose archive path matches ${archive}
+#   2. releases_linux.json entry whose archive path matches ${archive}
 #
 # Prints the hash on success and nothing on failure; callers must treat an
 # empty result as fatal rather than proceeding unverified.
@@ -178,14 +175,6 @@ for release in manifest.get("releases") or []:
         print(sha)
         sys.exit(0)
 
-# Fall back to the manifest's per-channel hash lookup.
-for channel, ref in hash_by_ref.items():
-    for release in manifest.get("releases") or []:
-        if release.get("hash") == ref and str(release.get("version")) == version:
-            sha = str(release.get("sha256") or "").strip()
-            if sha:
-                print(sha)
-                sys.exit(0)
 sys.exit(0)
 PY
 }

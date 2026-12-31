@@ -150,6 +150,8 @@ BACKUP = "ossec.conf.backup"
 RECORD_SCHEMA = 3
 # The generation of installer this is: a pack names the one it needs
 INSTALLER = 3
+# How many failed checks logtest and an install print
+MAX_FAILURES = 40
 # The files of a record of schema 1 (pack versions 3 and 4)
 SCHEMA1_FILES = ("0011-neodesk_decoders.xml", "0011-neodesk_rules.xml")
 # The files a record of schema 2 names (pack versions up to 22): without
@@ -795,14 +797,17 @@ class Wazuh:
             raise Refused("can't tell the Wazuh version (%s info -v said %r)" % (self.control, out))
         return v
 
-    def cluster_worker(self):
+    def conf_text(self):
+        """etc/ossec.conf without its comments, "" when it is missing."""
         fd = self.folder("etc")
         try:
-            got = read_at(fd, "ossec.conf", limit=MAX_FILE)
+            got = read_at(fd, "ossec.conf")
         finally:
             os.close(fd)
-        conf = re.sub(r"<!--.*?-->", "", got[0].decode("utf-8", "replace") if got else "", flags=re.S)
-        for block in re.findall(r"<cluster>(.*?)</cluster>", conf, re.S):
+        return re.sub(r"<!--.*?-->", "", got[0].decode("utf-8", "replace") if got else "", flags=re.S)
+
+    def cluster_worker(self):
+        for block in re.findall(r"<cluster>(.*?)</cluster>", self.conf_text(), re.S):
             if re.search(r"<disabled>\s*no\s*</disabled>", block) and re.search(r"<node_type>\s*worker\s*</node_type>", block):
                 return True
         return False
@@ -1082,14 +1087,7 @@ def site_rules(rules_fd, skip):
 
 def correlation_excluded(wazuh):
     """Whether ossec.conf leaves the pack's correlation file out (rule_exclude)."""
-    fd = wazuh.folder("etc")
-    try:
-        got = read_at(fd, "ossec.conf")
-    finally:
-        os.close(fd)
-    text = got[0].decode("utf-8", "replace") if got else ""
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
-    return CORRELATION in [x.strip() for x in re.findall(r"<rule_exclude>([^<]*)</rule_exclude>", text)]
+    return CORRELATION in [x.strip() for x in re.findall(r"<rule_exclude>([^<]*)</rule_exclude>", wazuh.conf_text())]
 
 
 def hangs_on(rule_id, expected_id, parents, base):
@@ -1173,7 +1171,7 @@ def send(session, event, mode, program=None, decoder=None, location=None):
     return session.process(line, "syslog", "198.51.100.10"), "neodesk"
 
 
-def run_logtest(wazuh, vectors_data, base, modes, quiet, max_failures):
+def run_logtest(wazuh, vectors_data, base, modes, quiet):
     """Send every vector; return the number of failed checks."""
     vectors = [json.loads(line) for line in vectors_data.decode("utf-8").splitlines() if line.strip()]
     if not vectors:
@@ -1199,12 +1197,12 @@ def run_logtest(wazuh, vectors_data, base, modes, quiet, max_failures):
                     overrides.append((m, v["name"], override, base + v["offset"]))
                 if problem:
                     failed_here += 1
-                    if failed_here <= max_failures:
+                    if failed_here <= MAX_FAILURES:
                         print("FAIL [%s] %s: %s" % (m, v["name"], problem))
                 elif not quiet:
                     print("ok   [%s] %s" % (m, v["name"]))
-            if failed_here > max_failures:
-                print("FAIL [%s] and %d more" % (m, failed_here - max_failures))
+            if failed_here > MAX_FAILURES:
+                print("FAIL [%s] and %d more" % (m, failed_here - MAX_FAILURES))
             failed += failed_here
     except (SocketError, OSError, ValueError) as e:
         raise Refused("logtest couldn't be asked: %s" % e)
@@ -1293,7 +1291,7 @@ def run_sequence(wazuh, seq, mode, base, site):
     return problems, overrides
 
 
-def run_sequences(wazuh, data, base, modes, quiet, max_failures, set_lists=False, threads=1):
+def run_sequences(wazuh, data, base, modes, quiet, set_lists=False, threads=1):
     """Send every sequence, each through a session of its own; return the
     number of failed sequences. Without set_lists, sequences that need
     list entries are skipped."""
@@ -1351,7 +1349,7 @@ def run_sequences(wazuh, data, base, modes, quiet, max_failures, set_lists=False
                           % (m, s["name"], ", ".join(map(str, sorted(set(overrides))))))
                 if problems:
                     failed += 1
-                    if failed <= max_failures:
+                    if failed <= MAX_FAILURES:
                         print("FAIL [%s] %s, %s: %s" % (m, s["name"], problems[0][0], problems[0][1]))
                 elif not quiet:
                     print("ok   [%s] %s" % (m, s["name"]))
@@ -1362,8 +1360,8 @@ def run_sequences(wazuh, data, base, modes, quiet, max_failures, set_lists=False
             for name in LISTS:
                 put_list(lists_fd, name, originals[name][0] if originals.get(name) else None)
             os.close(lists_fd)
-    if failed > max_failures:
-        print("FAIL and %d more sequences" % (failed - max_failures))
+    if failed > MAX_FAILURES:
+        print("FAIL and %d more sequences" % (failed - MAX_FAILURES))
     if skipped:
         print("sequences: %d need list entries and are not checked here (contrib/wazuh/check.sh checks them)" % len(skipped))
     if queued:
@@ -1386,13 +1384,7 @@ def put_list(lists_fd, name, data):
 
 def rule_test_threads(wazuh):
     """analysisd's logtest threads from ossec.conf (rule_test), at most 4."""
-    fd = wazuh.folder("etc")
-    try:
-        got = read_at(fd, "ossec.conf")
-    finally:
-        os.close(fd)
-    text = re.sub(r"<!--.*?-->", "", got[0].decode("utf-8", "replace") if got else "", flags=re.S)
-    m = re.search(r"<rule_test>.*?<threads>\s*(\d+|auto)\s*</threads>.*?</rule_test>", text, re.S)
+    m = re.search(r"<rule_test>.*?<threads>\s*(\d+|auto)\s*</threads>.*?</rule_test>", wazuh.conf_text(), re.S)
     if not m:
         return 1
     if m.group(1) == "auto":
@@ -1523,7 +1515,6 @@ def install(args):
             state.remove()
             say("the pack is not installed; nothing to remove")
             return 0
-        args.base = record["base"] if record else 0
         writes = [(t, None) for t in present]
         removed, kept = [], []
         for t in lists:
@@ -1598,8 +1589,8 @@ def install(args):
 
         def check():
             say("sending the pack's vectors and sequences through logtest")
-            failed = run_logtest(wazuh, files[VECTORS], args.base, ["json", "syslog"], True, 40)
-            failed += run_sequences(wazuh, files[SEQUENCES], args.base, ["json"], True, 40, threads=rule_test_threads(wazuh))
+            failed = run_logtest(wazuh, files[VECTORS], args.base, ["json", "syslog"], True)
+            failed += run_sequences(wazuh, files[SEQUENCES], args.base, ["json"], True, threads=rule_test_threads(wazuh))
             if failed:
                 raise Refused("logtest doesn't raise the rules the pack expects")
 
@@ -1812,7 +1803,6 @@ def main():
     lt.add_argument("--wazuh-dir", default="/var/ossec")
     lt.add_argument("--modes", default="json,syslog")
     lt.add_argument("--quiet", action="store_true")
-    lt.add_argument("--max-failures", type=int, default=40)
     rl = sub.add_parser("reload")
     rl.add_argument("--wazuh-dir", default="/var/ossec")
     sub.add_parser("selftest")
@@ -1843,10 +1833,10 @@ def main():
         failed = 0
         if args.vectors:
             with open(args.vectors, "rb") as f:
-                failed += run_logtest(wazuh, f.read(), args.base, modes, args.quiet, args.max_failures)
+                failed += run_logtest(wazuh, f.read(), args.base, modes, args.quiet)
         if args.sequences:
             with open(args.sequences, "rb") as f:
-                failed += run_sequences(wazuh, f.read(), args.base, modes, args.quiet, args.max_failures,
+                failed += run_sequences(wazuh, f.read(), args.base, modes, args.quiet,
                                         set_lists=args.set_lists, threads=args.threads or rule_test_threads(wazuh))
         return 1 if failed else 0
     except Refused as e:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 
@@ -53,36 +53,10 @@ class Widget:
     def to_dict(self) -> dict[str, Any]:
         """Serialize widget to CDAP-compatible dict, omitting zero-value fields."""
         d: dict[str, Any] = {"type": self.type, "id": self.id, "label": self.label}
-        _optional = {
-            "group": self.group,
-            "value": self.value,
-            "readonly": self.readonly,
-            "unit": self.unit,
-            "min": self.min,
-            "max": self.max,
-            "step": self.step,
-            "precision": self.precision,
-            "warning_low": self.warning_low,
-            "warning_high": self.warning_high,
-            "confirm": self.confirm,
-            "confirm_message": self.confirm_message,
-            "style": self.style,
-            "icon": self.icon,
-            "cooldown": self.cooldown,
-            "options": self.options,
-            "chart_type": self.chart_type,
-            "points": self.points,
-            "series": self.series,
-            "retention": self.retention,
-            "columns": self.columns,
-            "max_rows": self.max_rows,
-            "sortable": self.sortable,
-        }
-        for k, v in _optional.items():
+        for f in fields(Widget)[3:]:
+            v = getattr(self, f.name)
             if v:  # skip zero-values
-                d[k] = v
-        if self.permissions:
-            d["permissions"] = self.permissions
+                d[f.name] = v
         return d
 
 

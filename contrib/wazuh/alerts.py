@@ -80,11 +80,6 @@ class Reader:
         """Where the reader is: the alerts after it are still to come."""
         return "%d:%d:%s" % (self.inode, self.pos, self.name)
 
-    def skip(self):
-        """Move the mark to the end of what is written now."""
-        self.close()
-        self._open_current(at_end=True)
-
     def close(self):
         if self.f is not None:
             self.f.close()

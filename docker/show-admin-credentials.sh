@@ -7,11 +7,7 @@
 set -e
 
 if [ "$(id -u)" = "0" ]; then
-    if command -v su-exec >/dev/null 2>&1; then
-        exec su-exec neodesk "$0" "$@"
-    fi
-    # All-in-one image historically lacked su-exec; busybox su works with SETUID.
-    exec su -s /bin/sh neodesk -c 'exec "$0" "$@"' -- "$0" "$@"
+    exec su-exec neodesk "$0" "$@"
 fi
 
 # The data volume, where the settings put it (RUSTDESK_PATH)

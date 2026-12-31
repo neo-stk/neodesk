@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,22 +35,13 @@ func rng(seed uint32) func() float64 {
 	}
 }
 
-// seedFor hashes a text into a generator seed (FNV-1a over UTF-16 code
-// units, as the text's characters).
+// seedFor hashes an ASCII text into a generator seed (FNV-1a).
 func seedFor(text string) uint32 {
 	h := uint32(2166136261)
 	for _, r := range text {
-		h = (h ^ uint32(firstUnit(r))) * 16777619
+		h = (h ^ uint32(r)) * 16777619
 	}
 	return h
-}
-
-// firstUnit is the first UTF-16 code unit of a character.
-func firstUnit(r rune) uint16 {
-	if r >= 0x10000 {
-		return uint16(0xD800 + ((r - 0x10000) >> 10))
-	}
-	return uint16(r)
 }
 
 // jsDate is new Date(ms): the instant, with a fraction of a millisecond
@@ -128,11 +121,7 @@ func (d *demo) peerRows() []peerRow {
 			CreatedAt: d.ago(float64(60 * 24 * (40 - i))),
 			Banned:    dv.Banned != "", BanReason: dv.Banned, SoftDeleted: dv.Deleted,
 			Note: dv.Note, DeviceType: "rustdesk",
-		}
-		if dv.Online {
-			r.LastOnline = d.ago(0)
-		} else {
-			r.LastOnline = d.ago(float64(60 * (2 + i*7)))
+			LastOnline: stamp{ms: d.dev[dv.ID].LastOnline, form: sqlSeconds},
 		}
 		if dv.Banned != "" {
 			r.BannedAt = d.ago(60 * 24 * 3)
@@ -275,11 +264,7 @@ type installedApp struct {
 	InstalledAt string `json:"installed_at"`
 }
 
-func pickString(r func() float64, items ...string) string {
-	return items[int(math.Floor(r()*float64(len(items))))]
-}
-
-func pickNumber(r func() float64, items ...float64) float64 {
+func pick[T any](r func() float64, items ...T) T {
 	return items[int(math.Floor(r()*float64(len(items))))]
 }
 
@@ -311,17 +296,17 @@ func (d *demo) buildInventory(dv *devInfo) (hardware, software) {
 		} else {
 			hw.OSVersion, hw.Kernel = "22H2 (19045.5131)", "10.0.19045"
 		}
-		hw.CPU.Brand = pickString(r, "Intel(R) Core(TM) i5-12500", "Intel(R) Core(TM) i7-1365U", "AMD Ryzen 7 PRO 7840U")
-		hw.CPU.LogicalCores = pickNumber(r, 8, 12, 16)
-		memGB = pickNumber(r, 8, 16, 16, 32)
-		hw.Disks = []disk{{Device: "C:", MountPoint: `C:\`, Filesystem: "NTFS", TotalGB: pickNumber(r, 237.9, 475.8, 951.6)}}
+		hw.CPU.Brand = pick(r, "Intel(R) Core(TM) i5-12500", "Intel(R) Core(TM) i7-1365U", "AMD Ryzen 7 PRO 7840U")
+		hw.CPU.LogicalCores = pick[float64](r, 8, 12, 16)
+		memGB = pick[float64](r, 8, 16, 16, 32)
+		hw.Disks = []disk{{Device: "C:", MountPoint: `C:\`, Filesystem: "NTFS", TotalGB: pick[float64](r, 237.9, 475.8, 951.6)}}
 	case "mac":
 		hw.OSVersion = strings.Replace(dv.OS, "macOS ", "", 1)
 		hw.Kernel = "Darwin 24.1.0"
-		hw.CPU.Brand = pickString(r, "Apple M3 Pro", "Apple M2", "Apple M1 Max")
-		hw.CPU.LogicalCores = pickNumber(r, 8, 10, 12)
-		memGB = pickNumber(r, 16, 18, 32)
-		hw.Disks = []disk{{Device: "disk3s1", MountPoint: "/", Filesystem: "APFS", TotalGB: pickNumber(r, 494.4, 994.7)}}
+		hw.CPU.Brand = pick(r, "Apple M3 Pro", "Apple M2", "Apple M1 Max")
+		hw.CPU.LogicalCores = pick[float64](r, 8, 10, 12)
+		memGB = pick[float64](r, 16, 18, 32)
+		hw.Disks = []disk{{Device: "disk3s1", MountPoint: "/", Filesystem: "APFS", TotalGB: pick[float64](r, 494.4, 994.7)}}
 	case "rpi":
 		hw.OSVersion = "Debian 12 (bookworm)"
 		hw.Kernel = "6.6.51+rpt-rpi-2712"
@@ -338,7 +323,7 @@ func (d *demo) buildInventory(dv *devInfo) (hardware, software) {
 			{Device: "D:", MountPoint: `D:\`, Filesystem: "NTFS", TotalGB: 511.9},
 		}
 	default:
-		hw.OSVersion = linuxVersion(dv.OS)
+		_, hw.OSVersion, _ = strings.Cut(dv.OS, " ")
 		switch {
 		case strings.Contains(dv.OS, "24.04"):
 			hw.Kernel = "6.8.0-48-generic"
@@ -347,9 +332,9 @@ func (d *demo) buildInventory(dv *devInfo) (hardware, software) {
 		default:
 			hw.Kernel = "6.1.0-26-amd64"
 		}
-		hw.CPU.Brand = pickString(r, "Intel(R) Xeon(R) E-2388G CPU @ 3.20GHz", "AMD EPYC 7313P 16-Core Processor")
-		hw.CPU.LogicalCores = pickNumber(r, 16, 32)
-		memGB = pickNumber(r, 32, 64, 128)
+		hw.CPU.Brand = pick(r, "Intel(R) Xeon(R) E-2388G CPU @ 3.20GHz", "AMD EPYC 7313P 16-Core Processor")
+		hw.CPU.LogicalCores = pick[float64](r, 16, 32)
+		memGB = pick[float64](r, 32, 64, 128)
 		hw.Disks = []disk{
 			{Device: "/dev/nvme0n1p2", MountPoint: "/", Filesystem: "ext4", TotalGB: 233.7},
 			{Device: "/dev/md0", MountPoint: "/srv", Filesystem: "xfs", TotalGB: 3725.3},
@@ -375,31 +360,6 @@ func (d *demo) buildInventory(dv *devInfo) (hardware, software) {
 		})
 	}
 	return hw, sw
-}
-
-// linuxVersion is the operating system's name without its first word, or
-// "6.1" when nothing is left.
-func linuxVersion(os string) string {
-	i := strings.IndexFunc(os, isJSSpace)
-	if i == 0 {
-		return os
-	}
-	if i < 0 {
-		return "6.1"
-	}
-	rest := strings.TrimLeftFunc(os[i:], isJSSpace)
-	if rest == "" {
-		return "6.1"
-	}
-	return rest
-}
-
-func isJSSpace(r rune) bool {
-	switch r {
-	case ' ', '\t', '\n', '\v', '\f', '\r', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
 }
 
 // inventoryRow is a device's rows of device_inventory and
@@ -476,7 +436,7 @@ func (d *demo) activityRows(id string) ([]activitySession, []activitySummary) {
 		for t < end && t < d.now-10*minute {
 			a := activityApps[int(math.Floor(r()*float64(len(activityApps))))]
 			secs := math.Floor(mul(3+mul(r(), 45), 60))
-			stop := jsMin(t+secs*1000, d.now-5*minute)
+			stop := min(t+secs*1000, d.now-5*minute)
 			dur := math.Floor((stop - t) / 1000)
 			sessions = append(sessions, activitySession{
 				DeviceID: id, App: a.App, Title: a.Title, Category: a.Category,
@@ -488,10 +448,10 @@ func (d *demo) activityRows(id string) ([]activitySession, []activitySummary) {
 			t = stop + math.Floor(r()*20)*minute
 		}
 		if n > 0 {
-			span := math.Floor((jsMin(t, d.now) - dayStart) / 1000)
+			span := math.Floor((min(t, d.now) - dayStart) / 1000)
 			summaries = append(summaries, activitySummary{
-				DeviceID: id, Idle: jsMax(0, span-active), Sessions: n, Active: active,
-				ReportedAt: stamp{dayStart, isoMillis}, ReceivedAt: stamp{jsMin(t, d.now), sqlSeconds},
+				DeviceID: id, Idle: max(0, span-active), Sessions: n, Active: active,
+				ReportedAt: stamp{dayStart, isoMillis}, ReceivedAt: stamp{min(t, d.now), sqlSeconds},
 			})
 		}
 	}
@@ -587,12 +547,8 @@ func (d *demo) buildTimeline(id, kind string) []event {
 // the opposite of an ONLINE first event, else ONLINE.
 func statusAt(timeline []event, t float64) string {
 	s := "OFFLINE"
-	if len(timeline) > 0 {
-		if timeline[0].Status == "ONLINE" {
-			s = "OFFLINE"
-		} else {
-			s = "ONLINE"
-		}
+	if len(timeline) > 0 && timeline[0].Status != "ONLINE" {
+		s = "ONLINE"
 	}
 	for _, e := range timeline {
 		if e.At > t {
@@ -658,8 +614,8 @@ func (d *demo) historyRows(h historyDevice) ([]availabilityRow, []metricRow, []c
 		if r() < 0.03 {
 			load += 45
 		}
-		cpu := jsMin(99, load)
-		mem := jsMin(97, 40+mul(busy, 15)+mul(r(), 20))
+		cpu := min(99, load)
+		mem := min(97, 40+mul(busy, 15)+mul(r(), 20))
 		days := (t - (d.now - 7*day)) / day
 		metrics = append(metrics, metricRow{
 			PeerID: h.ID,
@@ -684,7 +640,7 @@ func (d *demo) historyRows(h historyDevice) ([]availabilityRow, []metricRow, []c
 		dur := mul(3+mul(r(), 70), minute)
 		web := r() < 0.4
 		relay := r() < 0.5
-		row := connectionRow{HostID: h.ID, StartedAt: stamp{t, sqlSeconds}, EndedAt: stamp{jsMin(t+dur, d.now-5*minute), sqlSeconds}}
+		row := connectionRow{HostID: h.ID, StartedAt: stamp{t, sqlSeconds}, EndedAt: stamp{min(t+dur, d.now-5*minute), sqlSeconds}}
 		if web {
 			row.PeerID, row.PeerName, row.PeerIP, row.Username = "panel-web-remote", "Web Remote", "127.0.0.1", "web_remote"
 		} else {
@@ -747,7 +703,7 @@ func (d *demo) ticketRows() []ticketRow {
 			touches = append(touches, c.AgoHours)
 		}
 		touches = append(touches, t.AgeHours)
-		lastTouch := jsMin(touches[0], touches[1:]...)
+		lastTouch := slices.Min(touches)
 		row := ticketRow{
 			Title: t.Title, Description: t.Description, Status: t.Status, Priority: t.Priority, Category: t.Category,
 			Device: nullable(t.Device), CreatedBy: t.CreatedBy, AssignedTo: nullable(t.AssignedTo),
@@ -779,16 +735,22 @@ type pkgTerms struct {
 	OverageRateMinor int64
 }
 
+// number is a number of a decoded JSON answer, 0 for anything else.
+func number(v any) float64 {
+	n, _ := v.(float64)
+	return n
+}
+
 // termsOf reads a package from the console's answer, as the seed used the
-// values: numbers through Number(), the rounding 10 when it is missing or 0.
+// values: the rounding 10 when it is missing or 0.
 func termsOf(pkg any) pkgTerms {
 	rounding := or(prop(pkg, "rounding_minutes"), 10.0)
 	return pkgTerms{
 		ID:               prop(pkg, "id"),
 		Currency:         prop(pkg, "currency"),
-		IncludedMinutes:  toNumber(prop(pkg, "included_minutes")),
-		RoundingMinutes:  toNumber(rounding),
-		OverageRateMinor: int64(toNumber(prop(pkg, "overage_rate_minor"))),
+		IncludedMinutes:  number(prop(pkg, "included_minutes")),
+		RoundingMinutes:  number(rounding),
+		OverageRateMinor: int64(number(prop(pkg, "overage_rate_minor"))),
 	}
 }
 
@@ -829,7 +791,7 @@ func (d *demo) billingRows(orgIDs map[string]any, terms map[string]pkgTerms, con
 		if !hasContract || !truthy(orgIDs[s.Org]) {
 			continue
 		}
-		id := "demo-bs-" + leftPad(strconv.Itoa(i+1), 3)
+		id := "demo-bs-" + fmt.Sprintf("%03d", i+1)
 		started := d.now - mul(s.StartedMinutesAgo, minute)
 		var ended float64
 		running := s.RawMinutes == nil
@@ -841,10 +803,10 @@ func (d *demo) billingRows(orgIDs map[string]any, terms map[string]pkgTerms, con
 		if !running {
 			billed = mul(math.Ceil(*s.RawMinutes/rounding), rounding)
 		}
-		left := jsMax(0, pkg.IncludedMinutes-usedSoFar(used, s.Org))
-		included := jsMin(billed, left)
+		left := max(0, pkg.IncludedMinutes-used[s.Org])
+		included := min(billed, left)
 		overage := billed - included
-		used[s.Org] = usedSoFar(used, s.Org) + included
+		used[s.Org] += included
 		amount := money.Amount(int(overage), pkg.OverageRateMinor)
 		relay := "demo-relay-bs-" + strconv.Itoa(i+1)
 		row := billingRow{
@@ -879,23 +841,6 @@ func (d *demo) billingRows(orgIDs map[string]any, terms map[string]pkgTerms, con
 		rows = append(rows, row)
 	}
 	return rows, used
-}
-
-// usedSoFar is the included minutes an organization has used, 0 before
-// its first session (and in place of NaN, as used[org] || 0 gave).
-func usedSoFar(used map[string]float64, org string) float64 {
-	u := used[org]
-	if math.IsNaN(u) {
-		return 0
-	}
-	return u
-}
-
-func leftPad(s string, n int) string {
-	for len(s) < n {
-		s = "0" + s
-	}
-	return s
 }
 
 // onlineIDs are the devices fake heartbeats keep online: online, neither

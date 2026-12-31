@@ -348,10 +348,6 @@ $script:RELAY_SERVERS = if ($RelayServers) { $RelayServers } elseif ($env:RELAY_
 $script:GO_SERVER_SOURCE = Join-Path (Get-RepoDir) "neodesk-server"
 # Must match the toolchain pinned in neodesk-server/go.mod.
 $script:GO_MIN_VERSION = "1.26.12"
-$script:GO_DOWNLOAD_VERSION = "1.26.12"
-# Legacy Rust checksums (deprecated, kept for migration purposes)
-$script:HBBS_WINDOWS_X86_64_SHA256 = "B790FA44CAC7482A057ED322412F6D178FB33F3B05327BFA753416E9879BD62F"
-$script:HBBR_WINDOWS_X86_64_SHA256 = "368C71E8D3AEF4C5C65177FBBBB99EA045661697A89CB7C2A703759C575E8E9F"
 
 # Default paths
 $script:RUSTDESK_PATH = if ($env:RUSTDESK_PATH) { $env:RUSTDESK_PATH } else { "C:\NeoDesk" }
@@ -362,7 +358,6 @@ $script:DB_PATH = "$script:RUSTDESK_PATH\db_v2.sqlite3"
 # API configuration
 $script:GO_API_PORT = if ($env:GO_API_PORT) { $env:GO_API_PORT } elseif ($env:API_PORT) { $env:API_PORT } else { "21114" }
 $script:CLIENT_API_PORT = if ($env:CLIENT_API_PORT) { $env:CLIENT_API_PORT } else { "21121" }
-$script:API_PORT = $script:GO_API_PORT
 $script:STORE_ADMIN_CREDENTIALS = ($env:STORE_ADMIN_CREDENTIALS -eq "true")
 
 # Common installation paths to search
@@ -389,8 +384,6 @@ $script:CONSOLE_SERVICE = "NeoDeskConsole"
 # Status variables
 $script:INSTALL_STATUS = "none"
 $script:SERVER_RUNNING = $false  # Go server
-$script:HBBS_RUNNING = $false    # Legacy Rust
-$script:HBBR_RUNNING = $false    # Legacy Rust
 $script:CONSOLE_RUNNING = $false
 $script:BINARIES_OK = $false
 $script:DATABASE_OK = $false
@@ -702,14 +695,12 @@ function Invoke-MenuChoose {
         [string[]]$Returns
     )
     $script:MENU_CHOICE = ''
-    $lastIdx = $Returns.Count - 1
-    if ($lastIdx -lt 0) { $lastIdx = 0 }
 
     if (Test-TuiAvailable) {
         if (Invoke-TuiSelect -Title $Title -Subtitle $Subtitle -Items $Items) {
             $script:MENU_CHOICE = $Returns[$script:TUI_RESULT]
         } else {
-            $script:MENU_CHOICE = $Returns[$lastIdx]
+            $script:MENU_CHOICE = $Returns[-1]
         }
         return
     }
@@ -891,20 +882,16 @@ function Merge-ConsoleEnv {
         $remoteTargetVaultKey = Generate-RandomPassword -Length 64
     }
 
-    $goPort = if ($script:GO_API_PORT) { $script:GO_API_PORT } else { 21114 }
-    $clientPort = if ($script:CLIENT_API_PORT) { $script:CLIENT_API_PORT } else { 21121 }
     $subst = [ordered]@{
         RUSTDESK_DIR            = $script:RUSTDESK_PATH
         PUB_KEY_PATH            = (Join-Path $script:RUSTDESK_PATH "id_ed25519.pub")
         API_KEY_PATH            = (Join-Path $script:RUSTDESK_PATH ".api_key")
-        DB_TYPE                 = $dbType
-        DB_PATH                 = (Join-Path $script:RUSTDESK_PATH "db_v2.sqlite3")
         DATABASE_URL            = $databaseUrl
         DATA_DIR                = (Join-Path $script:CONSOLE_PATH "data")
-        GO_API_PORT             = [string]$goPort
-        HBBS_API_URL            = "http://localhost:${goPort}/api"
-        NEODESK_API_URL      = "http://localhost:${goPort}/api"
-        API_PORT                = [string]$clientPort
+        GO_API_PORT             = [string]$script:GO_API_PORT
+        HBBS_API_URL            = "http://localhost:$($script:GO_API_PORT)/api"
+        NEODESK_API_URL      = "http://localhost:$($script:GO_API_PORT)/api"
+        API_PORT                = [string]$script:CLIENT_API_PORT
         DEFAULT_ADMIN_PASSWORD  = [string]$adminPassword
         SESSION_SECRET          = [string]$sessionSecret
         REMOTE_TARGET_VAULT_KEY = [string]$remoteTargetVaultKey
@@ -2236,7 +2223,6 @@ function Test-BinaryHasSubcommands {
     return [bool](Select-String -Path $Path -Pattern 'upgrade-env --from FILE' -SimpleMatch -Quiet)
 }
 
-# True when the binary can make the install's certificate (cert).
 # True when the binary's reset-password can turn off the account's
 # two-factor sign-in (--reset-two-factor).
 function Test-BinaryResetsTwoFactor {
@@ -2245,6 +2231,7 @@ function Test-BinaryResetsTwoFactor {
     return [bool](Select-String -Path $Path -Pattern 'reset-password [--reset-two-factor]' -SimpleMatch -Quiet)
 }
 
+# True when the binary can make the install's certificate (cert).
 function Test-BinaryHasCertCommand {
     param([string]$Path = (Get-ServerBinaryPath))
     if (-not (Test-ProgramFile $Path)) { return $false }
@@ -3208,8 +3195,6 @@ function Set-ServerService {
         [string]$Description = "NeoDesk server and web console (signal, relay, API, console)")
     $name = $script:SERVER_SERVICE
     $commandLine = Get-ServerServiceCommandLine -Arguments $Arguments
-    $displayName = $DisplayName
-    $description = $Description
     $info = Get-ServerServiceInfo
     try {
         if (-not $info) {
@@ -3353,10 +3338,6 @@ function Stop-ServerService {
     Start-Sleep -Seconds 2
 }
 
-# The update of the server with its console: the newest release of the
-# update channel (or -Binary, -FromSource, RELEASE_BASE_URL), the service
-# settings written again, a restart and a check. A new binary that does not
-# come up is replaced by the previous one.
 # The console's plain port: CONSOLE_PORT, else PORT (the old console's,
 # which upgrade-env copies), else the server's default.
 function Get-ConsoleHttpPort {
@@ -3383,6 +3364,10 @@ function Show-ConsolePortMove {
     Print-Warning "The console now answers on port 3375; it was 5000. To keep 5000 set CONSOLE_PORT=5000 in $(Join-Path $script:CONSOLE_PATH '.env'), then: $(Get-RestartCommand)"
 }
 
+# The update of the server with its console: the newest release of the
+# update channel (or -Binary, -FromSource, RELEASE_BASE_URL), the service
+# settings written again, a restart and a check. A new binary that does not
+# come up is replaced by the previous one.
 function Update-GoInstall {
     # Before .env is merged: an install that names no port moves to the new
     # default port (Show-ConsolePortMove)
@@ -3721,14 +3706,6 @@ function Setup-Services {
         return $false
     }
 
-    # Retired services of older installs
-    foreach ($svc in @($script:HBBS_SERVICE, $script:HBBR_SERVICE, "NeoDeskAPI")) {
-        if (Get-Service -Name $svc -ErrorAction SilentlyContinue) {
-            Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
-            Invoke-ServiceControl delete $svc | Out-Null
-        }
-    }
-
     # A reinstall keeps the settings the server had
     $kind = Get-ServerSupervisor
     $current = @()
@@ -3746,18 +3723,14 @@ function Setup-Services {
     return $true
 }
 
-function Start-Services {
-    Start-ServicesWithVerification | Out-Null
-}
-
 function Start-ServicesWithVerification {
     Print-Step "Starting $($script:SERVER_SERVICE) with health verification..."
 
     $running = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
     if (-not $running) {
         $hasErrors = $false
-        if (-not (Test-PortAvailable -Port 21116 -ServiceName "neodesk-server")) { $hasErrors = $true }
-        if (-not (Test-PortAvailable -Port 21117 -ServiceName "neodesk-server")) { $hasErrors = $true }
+        if (-not (Test-PortAvailable -Port 21116)) { $hasErrors = $true }
+        if (-not (Test-PortAvailable -Port 21117)) { $hasErrors = $true }
         if ($hasErrors) {
             Print-Error "Cannot start neodesk-server - ports in use"
             Print-Info "Use: Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 21116,21117"
@@ -4430,8 +4403,6 @@ function Update-EnvForTLS {
 function Detect-Installation {
     $script:INSTALL_STATUS = "none"
     $script:SERVER_RUNNING = $false
-    $script:HBBS_RUNNING = $false
-    $script:HBBR_RUNNING = $false
     $script:CONSOLE_RUNNING = $false
     $script:BINARIES_OK = $false
     $script:DATABASE_OK = $false
@@ -4476,23 +4447,10 @@ function Detect-Installation {
         }
     }
     
-    # Check services - Go server first
+    # Check services
     $serverService = Get-Service -Name $script:SERVER_SERVICE -ErrorAction SilentlyContinue
     if ($serverService -and $serverService.Status -eq 'Running') {
         $script:SERVER_RUNNING = $true
-        $script:HBBS_RUNNING = $true  # Go handles both
-        $script:HBBR_RUNNING = $true
-    } else {
-        # Check legacy Rust services
-        $hbbsService = Get-Service -Name $script:HBBS_SERVICE -ErrorAction SilentlyContinue
-        if ($hbbsService -and $hbbsService.Status -eq 'Running') {
-            $script:HBBS_RUNNING = $true
-        }
-        
-        $hbbrService = Get-Service -Name $script:HBBR_SERVICE -ErrorAction SilentlyContinue
-        if ($hbbrService -and $hbbrService.Status -eq 'Running') {
-            $script:HBBR_RUNNING = $true
-        }
     }
     
     if ($script:CONSOLE_TYPE -eq "go") {
@@ -4641,7 +4599,6 @@ function Print-Status {
     Write-Host "=== Services Status ===" -ForegroundColor White
     Write-Host ""
     
-    # Check if using Go server or legacy Rust
     if ($script:SERVER_RUNNING -or $script:SERVER_TYPE -eq "go") {
         if ($script:SERVER_RUNNING) {
             Write-Host "  NeoDesk Server (Go): " -NoNewline; Write-Host "* Active (Signal + Relay + API)" -ForegroundColor Green
@@ -4656,20 +4613,7 @@ function Print-Status {
             }
         }
     } else {
-        # Legacy Rust services
-        if ($script:HBBS_RUNNING) {
-            Write-Host "  HBBS (Signal): " -NoNewline; Write-Host "* Active " -ForegroundColor Green -NoNewline
-            Write-Host "(Legacy Rust)" -ForegroundColor Yellow
-        } else {
-            Write-Host "  HBBS (Signal): " -NoNewline; Write-Host "o Inactive" -ForegroundColor Red
-        }
-        
-        if ($script:HBBR_RUNNING) {
-            Write-Host "  HBBR (Relay):  " -NoNewline; Write-Host "* Active " -ForegroundColor Green -NoNewline
-            Write-Host "(Legacy Rust)" -ForegroundColor Yellow
-        } else {
-            Write-Host "  HBBR (Relay):  " -NoNewline; Write-Host "o Inactive" -ForegroundColor Red
-        }
+        Write-Host "  NeoDesk Server: " -NoNewline; Write-Host "o Inactive" -ForegroundColor Red
     }
     
     if ($script:CONSOLE_RUNNING) {
@@ -4693,19 +4637,6 @@ function Print-Status {
 # Go Installation and Compilation Functions
 #===============================================================================
 
-function Get-GoVersionPart {
-    param(
-        [string]$Version,
-        [int]$Index = 0
-    )
-    $normalized = ($Version -replace '[^0-9.]', '')
-    $parts = $normalized -split '\.'
-    if ($Index -lt $parts.Count -and $parts[$Index] -match '^\d+$') {
-        return [int]$parts[$Index]
-    }
-    return 0
-}
-
 function Test-GoInstalled {
     $goCmd = Get-Command go -ErrorAction SilentlyContinue
     if (-not $goCmd) {
@@ -4713,28 +4644,13 @@ function Test-GoInstalled {
     }
     
     $goVersionOutput = & go version 2>&1
-    $goMatch = [regex]::Match($goVersionOutput, 'go(\d+)\.(\d+)(?:\.(\d+))?')
+    $goMatch = [regex]::Match($goVersionOutput, 'go\d+\.\d+(\.\d+)?')
     if (-not $goMatch.Success) {
         return $false
     }
 
-    $goVersion = $goMatch.Groups[0].Value.Replace('go', '')
-    $currentMajor = [int]$goMatch.Groups[1].Value
-    $currentMinor = [int]$goMatch.Groups[2].Value
-    $currentPatch = if ($goMatch.Groups[3].Success) { [int]$goMatch.Groups[3].Value } else { 0 }
-
-    # Security hardening: reject vulnerable Go 1.26.0 stdlib.
-    if ($currentMajor -eq 1 -and $currentMinor -eq 26 -and $currentPatch -eq 0) {
-        Print-Warning "Detected vulnerable Go version $goVersion (known stdlib CVEs)."
-        return $false
-    }
-    $minMajor = Get-GoVersionPart -Version $script:GO_MIN_VERSION -Index 0
-    $minMinor = Get-GoVersionPart -Version $script:GO_MIN_VERSION -Index 1
-    $minPatch = Get-GoVersionPart -Version $script:GO_MIN_VERSION -Index 2
-    
-    if ($currentMajor -gt $minMajor -or
-        ($currentMajor -eq $minMajor -and $currentMinor -gt $minMinor) -or
-        ($currentMajor -eq $minMajor -and $currentMinor -eq $minMinor -and $currentPatch -ge $minPatch)) {
+    $goVersion = $goMatch.Value.Replace('go', '')
+    if ([version]$goVersion -ge [version]$script:GO_MIN_VERSION) {
         return $true
     }
     
@@ -4745,7 +4661,7 @@ function Test-GoInstalled {
 function Install-Golang {
     Print-Step "Installing Go toolchain..."
     
-    $goVersion = $script:GO_DOWNLOAD_VERSION
+    $goVersion = $script:GO_MIN_VERSION
     $goUrl = "https://go.dev/dl/go$goVersion.windows-amd64.zip"
     # Go publishes each archive's SHA-256 next to it
     $goSumUrl = "https://dl.google.com/go/go$goVersion.windows-amd64.zip.sha256"
@@ -4985,8 +4901,6 @@ function Remove-ConsoleEnvValue {
     }
 }
 
-# Install-FlaskConsole removed in v2.3.0 - Flask support deprecated
-
 function Generate-SSLCertificates {
     Print-Step "Generating self-signed TLS certificates..."
     
@@ -5151,12 +5065,8 @@ function Stop-AllServices {
     Start-Sleep -Seconds 2
 }
 
-#===============================================================================
-# Enhanced Service Management Functions (v2.1.2)
-#===============================================================================
-
 function Test-PortAvailable {
-    param([int]$Port, [string]$ServiceName = "unknown")
+    param([int]$Port)
     
     $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
     
@@ -5167,10 +5077,6 @@ function Test-PortAvailable {
     }
     return $true
 }
-
-#=============================================================================
-# Minimal Installation Function (Go server only, no web console)
-#===============================================================================
 
 #=============================================================================
 # Main Installation Function
@@ -5295,9 +5201,6 @@ $script:UPDATE_GITHUB_REPO = if ($env:UPDATE_GITHUB_REPO) { $env:UPDATE_GITHUB_R
 # id, main for stable and dev for development, not a git branch.
 $script:UPDATE_GITHUB_BRANCH_GIVEN = if ($Channel -eq "dev") { "dev" } elseif ($Channel -eq "stable") { "main" } elseif ($env:UPDATE_GITHUB_BRANCH) { $env:UPDATE_GITHUB_BRANCH } else { "" }
 $script:UPDATE_GITHUB_BRANCH = if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { $script:UPDATE_GITHUB_BRANCH_GIVEN } else { "main" }
-# The branch the installer itself comes from for its copy in the install
-# folder: the repository's branch, main. The release channel above is
-# separate.
 
 function Read-UpdateGitHubBranchFromEnv {
     if ($script:UPDATE_GITHUB_BRANCH_GIVEN) { return }
@@ -5737,10 +5640,6 @@ function New-Backup {
 }
 
 #===============================================================================
-# Password Reset Function
-#===============================================================================
-
-#===============================================================================
 # Diagnostics Function
 #===============================================================================
 
@@ -6088,13 +5987,13 @@ conn.close()
     Write-Host "=== API Connectivity ===" -ForegroundColor White
     Write-Host ""
     
-    $apiUrl = "http://127.0.0.1:$($script:API_PORT)/api/server-info"
+    $apiUrl = "http://127.0.0.1:$($script:GO_API_PORT)/api/server-info"
     try {
         $response = Invoke-WebRequest -Uri $apiUrl -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop
-        Write-Host "  Server API ($($script:API_PORT)): " -NoNewline
+        Write-Host "  Server API ($($script:GO_API_PORT)): " -NoNewline
         Write-Host "OK (HTTP $($response.StatusCode))" -ForegroundColor Green
     } catch {
-        Write-Host "  Server API ($($script:API_PORT)): " -NoNewline
+        Write-Host "  Server API ($($script:GO_API_PORT)): " -NoNewline
         Write-Host "UNREACHABLE" -ForegroundColor Red
     }
     
@@ -6353,10 +6252,9 @@ function Do-Build {
     $items = @(
         "Rebuild & deploy Go server`tCompile, stop, replace, start",
         "Compile Go server only`tBuild without deploying",
-        "Build legacy Rust binaries`tArchived hbbs/hbbr",
         "Back`tReturn to the main menu"
     )
-    $returns = @("1", "2", "3", "0")
+    $returns = @("1", "2", "0")
     Invoke-MenuChoose -Title "Build & Deploy" -Subtitle "Compile the NeoDesk server" -Items $items -Returns $returns
     $buildChoice = $script:MENU_CHOICE
     if ([string]::IsNullOrEmpty($buildChoice)) { $buildChoice = "1" }
@@ -6364,7 +6262,6 @@ function Do-Build {
     switch ($buildChoice) {
         "1" { Do-RebuildGoServer }
         "2" { Do-CompileGoOnly }
-        "3" { Do-BuildLegacyRust }
         "0" { return }
         default { Print-Warning "Invalid option"; Start-Sleep -Seconds 1 }
     }
@@ -6444,7 +6341,7 @@ function Do-RebuildGoServer {
     $script:STAGED_SERVER_BINARY = $newBinary
     $deployed = Install-StagedBinary -Suffix ".backup.${ts}"
     $script:STAGED_SERVER_BINARY = ""
-    if (-not $deployed) { Start-Services; Press-Enter; return }
+    if (-not $deployed) { Start-ServicesWithVerification | Out-Null; Press-Enter; return }
     $size = [math]::Round((Get-Item $installedBinary).Length / 1MB, 2)
     Print-Success "Deployed: $installedBinary ($size MB)"
 
@@ -6467,7 +6364,7 @@ function Do-RebuildGoServer {
             Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             Move-OverFile -Path $backupPath -Destination $installedBinary
-            Start-Services
+            Start-ServicesWithVerification | Out-Null
             Start-Sleep -Seconds 3
             $rollbackProcess = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
             if ($rollbackProcess) {
@@ -6499,79 +6396,6 @@ function Do-CompileGoOnly {
     $size = [math]::Round((Get-Item $newBinary).Length / 1MB, 2)
     Print-Success "Binary compiled: $newBinary ($size MB)"
     Print-Info "Use option 7 -> 1 to deploy it, or copy manually."
-
-    Press-Enter
-}
-
-# Legacy Rust build (archived - hbbs/hbbr)
-function Do-BuildLegacyRust {
-    Print-Header
-    Write-Host "========== BUILD LEGACY RUST BINARIES ==========" -ForegroundColor White
-    Write-Host ""
-    Print-Warning "Legacy Rust binaries (hbbs/hbbr) are archived."
-    Print-Info "The Go server is the current architecture."
-    Write-Host ""
-    if (-not (Confirm-Action "Continue with legacy Rust build anyway?")) {
-        return
-    }
-
-    # Check Rust
-    $cargoCmd = Get-Command cargo -ErrorAction SilentlyContinue
-    if (-not $cargoCmd) {
-        Print-Error "Rust is not installed!"
-        Print-Info "Install from: https://rustup.rs"
-        if (Confirm-Action "Open Rust installation page?") {
-            Start-Process "https://rustup.rs"
-        }
-        Press-Enter
-        return
-    }
-
-    $rustVersion = rustc --version
-    Print-Info "Rust: $rustVersion"
-    Write-Host ""
-
-    $buildDir = Join-Path $env:TEMP "neodesk_build_$((Get-Date).Ticks)"
-    New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
-
-    Push-Location $buildDir
-
-    try {
-        Print-Step "Downloading RustDesk Server sources..."
-        git clone --depth 1 --branch 1.1.14 https://github.com/rustdesk/rustdesk-server.git
-        Set-Location "rustdesk-server"
-        git submodule update --init --recursive
-
-        Print-Step "Applying NeoDesk modifications..."
-
-        $srcDir = Join-Path (Get-RepoDir) "hbbs-patch-v2\src"
-        if (Test-Path $srcDir) {
-            Copy-Item -Path "$srcDir\main.rs" -Destination "src\main.rs" -Force
-            Copy-Item -Path "$srcDir\http_api.rs" -Destination "src\http_api.rs" -Force
-            Copy-Item -Path "$srcDir\database.rs" -Destination "src\database.rs" -Force
-            Copy-Item -Path "$srcDir\peer.rs" -Destination "src\peer.rs" -Force -ErrorAction SilentlyContinue
-            Copy-Item -Path "$srcDir\rendezvous_server.rs" -Destination "src\rendezvous_server.rs" -Force -ErrorAction SilentlyContinue
-        } else {
-            Print-Error "Source modifications not found: $srcDir"
-            return
-        }
-
-        Print-Step "Compiling (may take several minutes)..."
-        cargo build --release
-
-        Print-Step "Copying binaries..."
-
-        $outputDir = Join-Path (Get-RepoDir) "hbbs-patch-v2"
-        Copy-Item -Path "target\release\hbbs.exe" -Destination "$outputDir\hbbs-windows-x86_64.exe" -Force
-        Copy-Item -Path "target\release\hbbr.exe" -Destination "$outputDir\hbbr-windows-x86_64.exe" -Force
-
-        Print-Success "Legacy Rust compilation completed!"
-        Print-Info "Binaries saved in: $outputDir"
-
-    } finally {
-        Pop-Location
-        Remove-Item -Path $buildDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
 
     Press-Enter
 }
@@ -6872,13 +6696,6 @@ function Do-ConfigureSSL {
             $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
             $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
             
-            # Set ENTERPRISE_TLS marker
-            if ($envContent -match 'ENTERPRISE_TLS=') {
-                $envContent = $envContent -replace 'ENTERPRISE_TLS=.*', 'ENTERPRISE_TLS=true'
-            } else {
-                $envContent = $envContent.TrimEnd() + "`nENTERPRISE_TLS=true`n"
-            }
-            
             Set-Content $envFile -Value $envContent -NoNewline
             
             # === Configure Go server with TLS for signal + relay only ===
@@ -6912,16 +6729,13 @@ function Do-ConfigureSSL {
     # Go API TLS (--tls-api) is intentionally not enabled by SSL options.
     # RustDesk desktop clients use plain HTTP on :GO_API_PORT or compat :CLIENT_API_PORT.
     $envContent = Get-Content $envFile -Raw
+    $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
+    $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
     
     if ($sslChoice -eq "5") {
         Print-Info "Console, signal and relay use TLS; the internal Go API stays HTTP"
-        $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
-        $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
     } elseif ($sslChoice -ne "4") {
         # === Standard SSL (options 1-3): API stays HTTP for RustDesk client compatibility ===
-        $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
-        $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
-        
         # Only the Node.js console read NODE_EXTRA_CA_CERTS
         $envContent = $envContent -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
 
@@ -6935,8 +6749,6 @@ function Do-ConfigureSSL {
         Print-Info "Signal/relay TLS enabled, API stays HTTP (RustDesk client compatibility)"
     } else {
         # === SSL disabled (option 4) — revert API URLs to HTTP ===
-        $envContent = $envContent -replace 'HBBS_API_URL=https://localhost', 'HBBS_API_URL=http://localhost'
-        $envContent = $envContent -replace 'NEODESK_API_URL=https://localhost', 'NEODESK_API_URL=http://localhost'
         $envContent = $envContent -replace '(?m)^NODE_EXTRA_CA_CERTS=.*\r?\n?', ''
         $envContent = $envContent -replace '(?m)^ENTERPRISE_TLS=.*\r?\n?', ''
         $envContent = $envContent -replace 'ALLOW_SELF_SIGNED_CERTS=.*', 'ALLOW_SELF_SIGNED_CERTS=false'
@@ -7094,11 +6906,6 @@ function Do-ToggleProtocol {
                 } else {
                     $content = $content -replace "(?m)^ALLOW_SELF_SIGNED_CERTS=.*$", "ALLOW_SELF_SIGNED_CERTS=true"
                 }
-                if ($content -notmatch "NODE_EXTRA_CA_CERTS=") {
-                    $content += "`nNODE_EXTRA_CA_CERTS=$certFile"
-                } else {
-                    $content = $content -replace "(?m)^NODE_EXTRA_CA_CERTS=.*$", "NODE_EXTRA_CA_CERTS=$certFile"
-                }
                 Set-Content -Path $envFile -Value $content.TrimEnd() -Encoding UTF8
             }
 
@@ -7163,11 +6970,6 @@ function Get-MigrateBin {
     return $null
 }
 
-# Confirm-MigrateOverwrite decides whether the migration tool may replace
-# the SQLite file at Destination. It sets $script:MIGRATE_OVERWRITE to
-# "-overwrite" when the file (or a -wal, -shm or -journal of one) exists
-# and the user agreed, to "" when there is nothing to replace, and returns
-# $false when the user declined. A postgres:// destination needs nothing.
 # A postgres:// address that names a user but no password gets the
 # password, asked for with hidden input and put in URL-encoded; an empty
 # answer leaves it without one (trust sign-in). An address that has a
@@ -7196,6 +6998,11 @@ function Read-PostgresAddress {
     return (Add-PostgresPassword -Address $address)
 }
 
+# Confirm-MigrateOverwrite decides whether the migration tool may replace
+# the SQLite file at Destination. It sets $script:MIGRATE_OVERWRITE to
+# "-overwrite" when the file (or a -wal, -shm or -journal of one) exists
+# and the user agreed, to "" when there is nothing to replace, and returns
+# $false when the user declined. A postgres:// destination needs nothing.
 function Confirm-MigrateOverwrite {
     param([string]$Destination)
     $script:MIGRATE_OVERWRITE = ""
@@ -7250,9 +7057,8 @@ function Test-SameDatabase {
 
 # Where the install runs now, read from .env.
 function Write-InstallDatabase {
-    param([string]$Prefix = "The install runs on")
     $db = Get-InstallDatabase
-    if ($db) { Print-Info "$Prefix $(Format-Database $db)" }
+    if ($db) { Print-Info "The install runs on $(Format-Database $db)" }
 }
 
 # Asks before a copy replaces the database the install runs on. True only
@@ -7309,8 +7115,7 @@ function Do-MigrateDatabase {
         return
     }
 
-    if ($migrateBin -eq "Invoke-ServerMigrate") { Print-Info "Migration tool: $(Get-ServerBinaryPath) migrate" }
-    else { Print-Info "Migration binary: $migrateBin" }
+    Print-Info "Migration tool: $(Get-ServerBinaryPath) migrate"
     Write-Host ""
     $items = @(
         "Rust -> Go`tLegacy Rust hbbs database to Go server",
@@ -7775,7 +7580,6 @@ function Main {
 
         $choice = ""
         if (Test-TuiAvailable) {
-            $statusLine = "NeoDesk Console Manager v$VERSION"
             if (Invoke-TuiSelect -Title "NeoDesk Console Manager v$VERSION" -Subtitle "Use arrow keys, Enter to select" -Items $menuLabels) {
                 $choice = $menuActions[$script:TUI_RESULT]
             } else {

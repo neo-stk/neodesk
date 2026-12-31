@@ -24,6 +24,8 @@
 # Everything is throwaway, as in up.sh: the certificates are made here
 # with openssl, the passwords are random per run and only in <dir>.
 set -euo pipefail
+# shellcheck disable=SC1091
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 cmd="${1:?find, start, stop or logs}"
 prefix="${WZ_PREFIX:-wz-next}"
@@ -83,23 +85,6 @@ stop() {
     if [ -n "$dir" ] && [ -f "$dir/.wz-next" ]; then
         rm -rf "$dir"
     fi
-}
-
-# password: 5.0's rule is 12 to 64 characters from A-Z a-z 0-9 and
-# . , _ + : @ % ^ = ~ -, with every class in it
-password() {
-    printf '%s%s' "$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | cut -c1-28)" 'Aa1.'
-}
-
-cert() {
-    local name="$1" subject="$2" san="$3"
-    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$certs/$name-key.pem" 2>/dev/null
-    openssl req -new -key "$certs/$name-key.pem" -subj "$subject" -out "$certs/$name.csr"
-    printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\n%s\n' \
-        "${san:+subjectAltName=$san}" > "$certs/$name.ext"
-    openssl x509 -req -in "$certs/$name.csr" -CA "$certs/root-ca.pem" -CAkey "$certs/root-ca-key.pem" -CAcreateserial \
-        -days 7 -sha256 -extfile "$certs/$name.ext" -out "$certs/$name.pem" 2>/dev/null
-    rm -f "$certs/$name.csr" "$certs/$name.ext"
 }
 
 # certs_volume <image> <volume> <owner> <dir mode> <file mode>
