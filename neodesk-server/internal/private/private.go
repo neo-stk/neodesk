@@ -23,6 +23,11 @@ func Write(path string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(data)
+	return fill(f, data)
+}
+
+// fill writes data into the new file f and closes it.
+func fill(f *os.File, data []byte) error {
+	_, err := f.Write(data)
 	return errors.Join(err, f.Close())
 }
