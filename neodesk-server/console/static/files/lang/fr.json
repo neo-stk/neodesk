@@ -8732,7 +8732,8 @@
     "windows": "Fenêtres",
     "windows_key_hint": "Ouvre le menu Démarrer",
     "work_on": "Travailler sur",
-    "zoom": "Taille"
+    "zoom": "Taille",
+    "not_allowed_there": "Cet ordinateur ne l'autorise pas"
   },
   "reports": {
     "action": "Action",

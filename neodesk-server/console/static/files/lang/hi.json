@@ -8734,7 +8734,8 @@
     "windows": "विंडो",
     "windows_key_hint": "Start मेनू खोलता है",
     "work_on": "इस पर काम करें",
-    "zoom": "आकार"
+    "zoom": "आकार",
+    "not_allowed_there": "यह कंप्यूटर इसकी अनुमति नहीं देता"
   },
   "reports": {
     "action": "कार्रवाई",

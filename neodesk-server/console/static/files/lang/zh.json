@@ -8728,7 +8728,8 @@
     "windows": "窗口",
     "windows_key_hint": "打开开始菜单",
     "work_on": "操作",
-    "zoom": "大小"
+    "zoom": "大小",
+    "not_allowed_there": "这台电脑不允许此操作"
   },
   "reports": {
     "action": "操作",

@@ -8774,7 +8774,8 @@
     "windows": "Ferestre",
     "windows_key_hint": "Deschide meniul Start",
     "work_on": "Lucrează pe",
-    "zoom": "Dimensiune"
+    "zoom": "Dimensiune",
+    "not_allowed_there": "Acest computer nu permite acest lucru"
   },
   "reports": {
     "action": "Acțiune",

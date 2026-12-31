@@ -8734,7 +8734,8 @@
     "windows": "Fönster",
     "windows_key_hint": "Öppnar Start-menyn",
     "work_on": "Arbeta på",
-    "zoom": "Storlek"
+    "zoom": "Storlek",
+    "not_allowed_there": "Den här datorn tillåter det inte"
   },
   "reports": {
     "action": "Åtgärd",

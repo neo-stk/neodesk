@@ -53,6 +53,20 @@ function streamingViewer(capabilities: ViewerData['capabilities']) {
 }
 
 describe('remote viewer controls', () => {
+	test('what the computer does not allow is greyed out in Settings and says so', async () => {
+		const v = streamingViewer({ transport: 'rd' });
+		render(ControlsRow, { viewer: v, id: 'ctl' });
+		const c = v.sessions[0]!.client as unknown as FakeClient;
+		await fireEvent.click(button('Settings')!);
+		const item = (name: string) => screen.getByRole('menuitemcheckbox', { name });
+		expect(item('Block user input')).toBeEnabled();
+		for (const permission of [7, 8]) c.emit('permission', { permission, enabled: false });
+		await vi.waitFor(() => expect(item('Block user input')).toBeDisabled());
+		expect(item('Privacy mode')).toBeDisabled();
+		expect(item('Privacy mode')).toHaveAccessibleDescription("This computer doesn't allow it");
+		expect(item('Lock after session')).toBeEnabled();
+	});
+
 	test('a watch-only guest gets no control that sends input to the device', () => {
 		const v = streamingViewer({
 			transport: 'rd',

@@ -8734,7 +8734,8 @@
     "windows": "Cửa sổ",
     "windows_key_hint": "Mở menu Start",
     "work_on": "Làm việc trên",
-    "zoom": "Kích thước"
+    "zoom": "Kích thước",
+    "not_allowed_there": "Máy tính này không cho phép"
   },
   "reports": {
     "action": "Hành động",

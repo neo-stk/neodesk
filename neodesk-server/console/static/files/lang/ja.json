@@ -8728,7 +8728,8 @@
     "windows": "ウィンドウ",
     "windows_key_hint": "スタートメニューを開きます",
     "work_on": "作業する画面",
-    "zoom": "サイズ"
+    "zoom": "サイズ",
+    "not_allowed_there": "このコンピューターでは許可されていません"
   },
   "reports": {
     "action": "操作",

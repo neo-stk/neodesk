@@ -8734,7 +8734,8 @@
     "windows": "Ikkunat",
     "windows_key_hint": "Avaa Käynnistä-valikon",
     "work_on": "Työskentele näytöllä",
-    "zoom": "Koko"
+    "zoom": "Koko",
+    "not_allowed_there": "Tämä tietokone ei salli sitä"
   },
   "reports": {
     "action": "Toiminto",

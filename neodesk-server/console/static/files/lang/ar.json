@@ -8853,7 +8853,8 @@
     "windows": "النوافذ",
     "windows_key_hint": "يفتح قائمة ابدأ",
     "work_on": "العمل على",
-    "zoom": "الحجم"
+    "zoom": "الحجم",
+    "not_allowed_there": "لا يسمح هذا الكمبيوتر بذلك"
   },
   "reports": {
     "action": "الإجراء",

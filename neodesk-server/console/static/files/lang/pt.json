@@ -8728,7 +8728,8 @@
     "windows": "Janelas",
     "windows_key_hint": "Abre o menu Iniciar",
     "work_on": "Trabalhar em",
-    "zoom": "Tamanho"
+    "zoom": "Tamanho",
+    "not_allowed_there": "Este computador não o permite"
   },
   "reports": {
     "action": "Ação",

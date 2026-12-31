@@ -8732,7 +8732,8 @@
     "windows": "視窗",
     "windows_key_hint": "開啟開始功能表",
     "work_on": "操作",
-    "zoom": "大小"
+    "zoom": "大小",
+    "not_allowed_there": "這部電腦不允許此操作"
   },
   "reports": {
     "action": "操作",

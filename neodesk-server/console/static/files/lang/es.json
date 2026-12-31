@@ -8728,7 +8728,8 @@
     "windows": "Ventanas",
     "windows_key_hint": "Abre el menú Inicio",
     "work_on": "Trabajar en",
-    "zoom": "Tamaño"
+    "zoom": "Tamaño",
+    "not_allowed_there": "Este equipo no lo permite"
   },
   "reports": {
     "action": "Acción",

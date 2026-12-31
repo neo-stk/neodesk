@@ -8734,7 +8734,8 @@
     "windows": "Vinduer",
     "windows_key_hint": "Åbner menuen Start",
     "work_on": "Arbejd på",
-    "zoom": "Størrelse"
+    "zoom": "Størrelse",
+    "not_allowed_there": "Denne computer tillader det ikke"
   },
   "reports": {
     "action": "Handling",
