@@ -111,7 +111,6 @@ export class CDAPBridge extends EventEmitter {
   private _ws: WebSocket | null = null;
   private _registered = false;
   private _heartbeatTimer: NodeJS.Timeout | null = null;
-  private _token: string | null = null;
   private _running = false;
   private _backoff: number;
   /** Ends the wait to reconnect early */
@@ -273,7 +272,6 @@ export class CDAPBridge extends EventEmitter {
           case 'auth_result':
             if (msg.payload.success) {
               authenticated = true;
-              this._token = (msg.payload.token as string) || this._token;
               if (msg.payload.device_id) this.deviceId = msg.payload.device_id as string;
               this._register();
             } else {
@@ -309,11 +307,7 @@ export class CDAPBridge extends EventEmitter {
         this._clearHeartbeat();
         this._ws = null;
         this.emit('disconnected', { code, reason: reason.toString() });
-        if (authenticated) {
-          resolve(); // normal reconnect
-        } else if (code !== 4001) {
-          resolve();
-        }
+        resolve();
       });
 
       ws.on('error', (err) => {
@@ -342,16 +336,11 @@ export class CDAPBridge extends EventEmitter {
   }
 
   private _register(): void {
-    const widgets: unknown[] = [];
-    for (const w of this._widgets.values()) {
-      widgets.push(typeof w.toJSON === 'function' ? w.toJSON() : w);
-    }
-
     const manifest: Record<string, unknown> = {
       manifest_version: '1.0',
       device: { name: this.deviceName, type: this.deviceType },
       capabilities: ['telemetry', 'commands', 'alerts', 'logs'],
-      widgets,
+      widgets: [...this._widgets.values()],
       heartbeat_interval_seconds: this.heartbeatSeconds,
     };
     if (this._alerts.size > 0) manifest.alerts = [...this._alerts.values()];

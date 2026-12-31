@@ -136,7 +136,6 @@ class CDAPBridge:
         self._widget_values: dict[str, Any] = {}
         self._command_handlers: dict[str, Callable] = {}
         self._global_command_handler: Callable | None = None
-        self._token: str = ""
         self._assigned_device_id: str = ""
         self._role: str = ""
         self._running = False
@@ -337,7 +336,6 @@ class CDAPBridge:
         if not msg.payload.get("success"):
             raise RuntimeError(f"Auth failed: {msg.payload.get('error', 'unknown')}")
 
-        self._token = msg.payload.get("token", "")
         self._assigned_device_id = msg.payload.get("device_id", "")
         self._role = msg.payload.get("role", "")
 

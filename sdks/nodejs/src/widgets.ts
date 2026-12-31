@@ -92,8 +92,6 @@ export class Widget {
         d[key] = v;
       }
     }
-    // Always include permissions if present (even if empty sub-fields)
-    if (this.permissions) d.permissions = this.permissions;
     return d;
   }
 }
