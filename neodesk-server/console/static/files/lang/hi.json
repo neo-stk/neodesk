@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "इनकमिंग",
     "event_dir_outgoing": "आउटगोइंग",
     "event_more_one": "+{count} और",
-    "event_more_many": "+{count} और"
+    "event_more_many": "+{count} और",
+    "not_applied_meshagent": "MeshAgent से जोड़ा गया, जो इन नियमों को लागू नहीं करता",
+    "not_applied_old_app": "ऐप बहुत पुराना है, या उसने अभी तक रिपोर्ट नहीं भेजी है",
+    "reason_newer_server": "नए सर्वर की एक सेटिंग जिसे यह ऐप अभी लागू नहीं करता",
+    "reason_removable": "व्यक्ति के अपने फ़ोल्डर में रखे गए हैं, इसलिए कंप्यूटर पर मौजूद कोई भी व्यक्ति नियम हटा सकता है",
+    "reason_unsupported_type": "अभी समर्थित नहीं"
   },
   "days": {
     "fri": "शुक्र",

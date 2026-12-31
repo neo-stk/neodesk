@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "Entrada",
     "event_dir_outgoing": "Saída",
     "event_more_one": "+{count} mais",
-    "event_more_many": "+{count} mais"
+    "event_more_many": "+{count} mais",
+    "not_applied_meshagent": "Adicionado com o MeshAgent, que não aplica estas regras",
+    "not_applied_old_app": "A aplicação é demasiado antiga ou ainda não enviou dados",
+    "reason_newer_server": "uma definição de um servidor mais recente que esta aplicação ainda não aplica",
+    "reason_removable": "guardadas na pasta pessoal do utilizador, pelo que alguém ao computador pode remover as regras",
+    "reason_unsupported_type": "ainda não suportado"
   },
   "days": {
     "fri": "sex",

@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "Masuk",
     "event_dir_outgoing": "Keluar",
     "event_more_one": "+{count} lainnya",
-    "event_more_many": "+{count} lainnya"
+    "event_more_many": "+{count} lainnya",
+    "not_applied_meshagent": "Ditambahkan dengan MeshAgent, yang tidak menerapkan aturan ini",
+    "not_applied_old_app": "Aplikasi terlalu lama, atau belum mengirim laporan",
+    "reason_newer_server": "pengaturan dari server yang lebih baru yang belum diterapkan aplikasi ini",
+    "reason_removable": "disimpan di folder pribadi pengguna, sehingga orang di depan komputer dapat menghapus aturan",
+    "reason_unsupported_type": "belum didukung"
   },
   "days": {
     "fri": "Jum",

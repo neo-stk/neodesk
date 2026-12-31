@@ -3937,7 +3937,12 @@
     "event_dir_incoming": "Příchozí",
     "event_dir_outgoing": "Odchozí",
     "event_more_one": "+{count} dalších",
-    "event_more_many": "+{count} dalších"
+    "event_more_many": "+{count} dalších",
+    "not_applied_meshagent": "Přidáno přes MeshAgent, který tato pravidla neuplatňuje",
+    "not_applied_old_app": "Aplikace je příliš stará, nebo se ještě neohlásila",
+    "reason_newer_server": "nastavení z novějšího serveru, které tato aplikace zatím neuplatňuje",
+    "reason_removable": "uloženo ve vlastní složce uživatele, takže kdokoli u počítače může pravidla odstranit",
+    "reason_unsupported_type": "zatím není podporováno"
   },
   "days": {
     "fri": "Pá",

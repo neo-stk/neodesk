@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "Bejövő",
     "event_dir_outgoing": "Kimenő",
     "event_more_one": "+{count} további",
-    "event_more_many": "+{count} további"
+    "event_more_many": "+{count} további",
+    "not_applied_meshagent": "MeshAgenttel lett hozzáadva, amely nem alkalmazza ezeket a szabályokat",
+    "not_applied_old_app": "Az alkalmazás túl régi, vagy még nem küldött jelentést",
+    "reason_newer_server": "egy újabb szerver beállítása, amelyet ez az alkalmazás még nem alkalmaz",
+    "reason_removable": "a felhasználó saját mappájában tárolva, így a számítógépnél ülő személy eltávolíthatja a szabályokat",
+    "reason_unsupported_type": "még nem támogatott"
   },
   "days": {
     "fri": "P",

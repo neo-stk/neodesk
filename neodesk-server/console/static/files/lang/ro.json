@@ -3943,7 +3943,12 @@
     "event_dir_incoming": "Intrare",
     "event_dir_outgoing": "Ieșire",
     "event_more_one": "+{count} în plus",
-    "event_more_many": "+{count} în plus"
+    "event_more_many": "+{count} în plus",
+    "not_applied_meshagent": "Adăugat cu MeshAgent, care nu aplică aceste reguli",
+    "not_applied_old_app": "Aplicația este prea veche sau nu a raportat încă",
+    "reason_newer_server": "o setare de la un server mai nou pe care această aplicație nu o aplică încă",
+    "reason_removable": "păstrate în folderul personal al utilizatorului, așa că cineva aflat la computer ar putea elimina regulile",
+    "reason_unsupported_type": "încă neacceptat"
   },
   "days": {
     "fri": "vin",

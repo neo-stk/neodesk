@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "수신",
     "event_dir_outgoing": "송신",
     "event_more_one": "+{count}개 더",
-    "event_more_many": "+{count}개 더"
+    "event_more_many": "+{count}개 더",
+    "not_applied_meshagent": "이 규칙을 적용하지 않는 MeshAgent로 추가됨",
+    "not_applied_old_app": "앱이 너무 오래되었거나 아직 보고하지 않았습니다",
+    "reason_newer_server": "이 앱이 아직 적용하지 않는 최신 서버의 설정",
+    "reason_removable": "사용자 개인 폴더에 보관되어 있어 컴퓨터를 사용하는 사람이 규칙을 삭제할 수 있음",
+    "reason_unsupported_type": "아직 지원되지 않음"
   },
   "days": {
     "fri": "금",

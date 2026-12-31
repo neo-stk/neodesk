@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "受信",
     "event_dir_outgoing": "送信",
     "event_more_one": "他 {count} 件",
-    "event_more_many": "他 {count} 件"
+    "event_more_many": "他 {count} 件",
+    "not_applied_meshagent": "MeshAgent で追加されたため、これらのルールは適用されません",
+    "not_applied_old_app": "アプリが古すぎるか、まだ報告がありません",
+    "reason_newer_server": "新しいサーバーの設定で、このアプリはまだ適用しません",
+    "reason_removable": "ユーザー個人のフォルダーに保存されているため、コンピューターを操作する人がルールを削除できます",
+    "reason_unsupported_type": "まだ対応していません"
   },
   "days": {
     "fri": "金",

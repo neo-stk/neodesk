@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "传入",
     "event_dir_outgoing": "传出",
     "event_more_one": "+{count} 个",
-    "event_more_many": "+{count} 个"
+    "event_more_many": "+{count} 个",
+    "not_applied_meshagent": "通过 MeshAgent 添加，它不会应用这些规则",
+    "not_applied_old_app": "应用版本过旧，或尚未上报",
+    "reason_newer_server": "来自较新服务器的设置，此应用尚未应用",
+    "reason_removable": "保存在用户的个人文件夹中，因此在电脑前的人可以删除这些规则",
+    "reason_unsupported_type": "尚不支持"
   },
   "days": {
     "fri": "周五",

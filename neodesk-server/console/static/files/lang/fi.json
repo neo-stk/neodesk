@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "Saapuva",
     "event_dir_outgoing": "Lähtevä",
     "event_more_one": "+{count} lisää",
-    "event_more_many": "+{count} lisää"
+    "event_more_many": "+{count} lisää",
+    "not_applied_meshagent": "Lisätty MeshAgentilla, joka ei sovella näitä sääntöjä",
+    "not_applied_old_app": "Sovellus on liian vanha, tai se ei ole vielä raportoinut",
+    "reason_newer_server": "uudemman palvelimen asetus, jota tämä sovellus ei vielä sovella",
+    "reason_removable": "tallennettu käyttäjän omaan kansioon, joten tietokoneen ääressä oleva voisi poistaa säännöt",
+    "reason_unsupported_type": "ei vielä tuettu"
   },
   "days": {
     "fri": "pe",

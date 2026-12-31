@@ -3986,7 +3986,12 @@
     "event_dir_incoming": "واردة",
     "event_dir_outgoing": "صادرة",
     "event_more_one": "+{count} أخرى",
-    "event_more_many": "+{count} أخرى"
+    "event_more_many": "+{count} أخرى",
+    "not_applied_meshagent": "أُضيف باستخدام MeshAgent الذي لا يطبّق هذه القواعد",
+    "not_applied_old_app": "التطبيق قديم جدًا، أو لم يرسل تقريرًا بعد",
+    "reason_newer_server": "إعداد من خادم أحدث لا يطبّقه هذا التطبيق بعد",
+    "reason_removable": "محفوظة في المجلد الشخصي للمستخدم، لذا يمكن لمن يستخدم الكمبيوتر إزالة القواعد",
+    "reason_unsupported_type": "غير مدعوم بعد"
   },
   "days": {
     "fri": "الجمعة",

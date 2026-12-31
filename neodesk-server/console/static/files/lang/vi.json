@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "Đến",
     "event_dir_outgoing": "Đi",
     "event_more_one": "+{count} nữa",
-    "event_more_many": "+{count} nữa"
+    "event_more_many": "+{count} nữa",
+    "not_applied_meshagent": "Được thêm bằng MeshAgent, vốn không áp dụng các quy tắc này",
+    "not_applied_old_app": "Ứng dụng quá cũ hoặc chưa gửi báo cáo",
+    "reason_newer_server": "một cài đặt từ máy chủ mới hơn mà ứng dụng này chưa áp dụng",
+    "reason_removable": "được lưu trong thư mục riêng của người dùng, nên người ngồi tại máy tính có thể xóa các quy tắc",
+    "reason_unsupported_type": "chưa được hỗ trợ"
   },
   "days": {
     "fri": "T6",

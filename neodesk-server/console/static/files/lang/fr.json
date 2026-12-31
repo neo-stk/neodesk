@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "Entrant",
     "event_dir_outgoing": "Sortant",
     "event_more_one": "+{count} de plus",
-    "event_more_many": "+{count} de plus"
+    "event_more_many": "+{count} de plus",
+    "not_applied_meshagent": "Ajouté avec MeshAgent, qui n'applique pas ces règles",
+    "not_applied_old_app": "L'application est trop ancienne ou n'a pas encore envoyé de rapport",
+    "reason_newer_server": "un réglage d'un serveur plus récent que cette application n'applique pas encore",
+    "reason_removable": "conservées dans le dossier personnel de l'utilisateur, si bien qu'une personne devant l'ordinateur pourrait supprimer les règles",
+    "reason_unsupported_type": "pas encore pris en charge"
   },
   "days": {
     "fri": "ven",

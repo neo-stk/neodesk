@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "Gelen",
     "event_dir_outgoing": "Giden",
     "event_more_one": "+{count} tane daha",
-    "event_more_many": "+{count} tane daha"
+    "event_more_many": "+{count} tane daha",
+    "not_applied_meshagent": "Bu kuralları uygulamayan MeshAgent ile eklendi",
+    "not_applied_old_app": "Uygulama çok eski veya henüz bildirimde bulunmadı",
+    "reason_newer_server": "daha yeni bir sunucudan gelen, bu uygulamanın henüz uygulamadığı bir ayar",
+    "reason_removable": "kişinin kendi klasöründe tutuluyor, bu yüzden bilgisayar başındaki biri kuralları kaldırabilir",
+    "reason_unsupported_type": "henüz desteklenmiyor"
   },
   "days": {
     "fri": "Cum",

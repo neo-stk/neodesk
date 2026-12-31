@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "ขาเข้า",
     "event_dir_outgoing": "ขาออก",
     "event_more_one": "+{count} รายการ",
-    "event_more_many": "+{count} รายการ"
+    "event_more_many": "+{count} รายการ",
+    "not_applied_meshagent": "เพิ่มด้วย MeshAgent ซึ่งไม่ใช้กฎเหล่านี้",
+    "not_applied_old_app": "แอปเก่าเกินไป หรือยังไม่ได้รายงาน",
+    "reason_newer_server": "การตั้งค่าจากเซิร์ฟเวอร์รุ่นใหม่กว่าที่แอปนี้ยังไม่ใช้",
+    "reason_removable": "เก็บไว้ในโฟลเดอร์ส่วนตัวของผู้ใช้ ผู้ที่อยู่หน้าคอมพิวเตอร์จึงอาจลบกฎได้",
+    "reason_unsupported_type": "ยังไม่รองรับ"
   },
   "days": {
     "fri": "ศ.",

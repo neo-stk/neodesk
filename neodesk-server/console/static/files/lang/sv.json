@@ -3922,7 +3922,12 @@
     "event_dir_incoming": "Inkommande",
     "event_dir_outgoing": "Utgående",
     "event_more_one": "+{count} till",
-    "event_more_many": "+{count} till"
+    "event_more_many": "+{count} till",
+    "not_applied_meshagent": "Tillagd med MeshAgent, som inte tillämpar de här reglerna",
+    "not_applied_old_app": "Appen är för gammal eller har inte rapporterat ännu",
+    "reason_newer_server": "en inställning från en nyare server som den här appen inte tillämpar ännu",
+    "reason_removable": "sparade i personens egen mapp, så någon vid datorn kan ta bort reglerna",
+    "reason_unsupported_type": "stöds inte ännu"
   },
   "days": {
     "fri": "fre",

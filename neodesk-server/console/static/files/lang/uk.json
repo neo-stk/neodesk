@@ -3964,7 +3964,12 @@
     "event_dir_incoming": "Вхідні",
     "event_dir_outgoing": "Вихідні",
     "event_more_one": "+{count} ще",
-    "event_more_many": "+{count} ще"
+    "event_more_many": "+{count} ще",
+    "not_applied_meshagent": "Додано через MeshAgent, який не застосовує ці правила",
+    "not_applied_old_app": "Застосунок застарий або ще не надіслав звіт",
+    "reason_newer_server": "налаштування з новішого сервера, яке цей застосунок ще не застосовує",
+    "reason_removable": "зберігаються в особистій папці користувача, тож людина за комп’ютером може видалити правила",
+    "reason_unsupported_type": "ще не підтримується"
   },
   "days": {
     "fri": "Пт",

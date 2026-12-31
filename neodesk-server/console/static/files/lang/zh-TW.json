@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "傳入",
     "event_dir_outgoing": "傳出",
     "event_more_one": "+{count} 個",
-    "event_more_many": "+{count} 個"
+    "event_more_many": "+{count} 個",
+    "not_applied_meshagent": "透過 MeshAgent 新增，它不會套用這些規則",
+    "not_applied_old_app": "應用程式版本過舊，或尚未回報",
+    "reason_newer_server": "來自較新伺服器的設定，此應用程式尚未套用",
+    "reason_removable": "存放在使用者的個人資料夾中，因此在電腦前的人可以移除這些規則",
+    "reason_unsupported_type": "尚未支援"
   },
   "days": {
     "fri": "週五",

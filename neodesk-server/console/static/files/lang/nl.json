@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "Inkomend",
     "event_dir_outgoing": "Uitgaand",
     "event_more_one": "+{count} meer",
-    "event_more_many": "+{count} meer"
+    "event_more_many": "+{count} meer",
+    "not_applied_meshagent": "Toegevoegd met MeshAgent, dat deze regels niet toepast",
+    "not_applied_old_app": "De app is te oud of heeft nog niet gerapporteerd",
+    "reason_newer_server": "een instelling van een nieuwere server die deze app nog niet toepast",
+    "reason_removable": "bewaard in de eigen map van de gebruiker, dus iemand achter de computer kan de regels verwijderen",
+    "reason_unsupported_type": "nog niet ondersteund"
   },
   "days": {
     "fri": "vr",

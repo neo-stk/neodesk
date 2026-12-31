@@ -3916,7 +3916,12 @@
     "event_dir_incoming": "In entrata",
     "event_dir_outgoing": "In uscita",
     "event_more_one": "+{count} altri",
-    "event_more_many": "+{count} altri"
+    "event_more_many": "+{count} altri",
+    "not_applied_meshagent": "Aggiunto con MeshAgent, che non applica queste regole",
+    "not_applied_old_app": "L'app è troppo vecchia o non ha ancora inviato dati",
+    "reason_newer_server": "un'impostazione di un server più recente che questa app non applica ancora",
+    "reason_removable": "conservate nella cartella personale dell'utente, quindi chi è al computer potrebbe rimuovere le regole",
+    "reason_unsupported_type": "non ancora supportato"
   },
   "days": {
     "fri": "ven",
