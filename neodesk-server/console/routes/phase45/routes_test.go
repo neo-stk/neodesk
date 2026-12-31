@@ -525,3 +525,33 @@ func TestTemplateEnrollmentNamesNoDevice(t *testing.T) {
 		}
 	})
 }
+
+// TestSyncOfAnOlderRelease: importing a release older than one the cache
+// holds asks for an admin role beside enrollment.manage; a newer one and
+// the newest without a tag don't.
+func TestSyncOfAnOlderRelease(t *testing.T) {
+	w := routetest.New(t, routetest.Options{Roles: routetest.Overrides{"operator": {"enrollment.manage": true}},
+		Env: map[string]string{"NEODESK_COMPANION_RELEASE_DIR": t.TempDir()}})
+	folder := filepath.Join(w.DataDir, "modules", "neodesk-companion-releases", "companion-v0.0.15")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "manifest.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		role, body string
+		refused    bool
+	}{
+		{"operator", `{"tag":"companion-v0.0.14"}`, true},
+		{"operator", `{"tag":"support-v0.0.9"}`, true},
+		{"operator", `{"tag":"companion-v0.0.16"}`, false},
+		{"operator", `{}`, false},
+		{"admin", `{"tag":"companion-v0.0.14"}`, false},
+	} {
+		got := w.As(c.role).Do("POST", "/api/companion-releases/sync", c.body)
+		if refused := got.Status == http.StatusForbidden && strings.Contains(got.Body, "Admin access required"); refused != c.refused {
+			t.Errorf("%s with %s: %d %s, want refused %v", c.role, c.body, got.Status, got.Body, c.refused)
+		}
+	}
+}

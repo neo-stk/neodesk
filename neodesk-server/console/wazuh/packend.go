@@ -94,6 +94,7 @@ func (r *packRun) finish(result string, st PackState) {
 		// recovery job ends it
 		return
 	}
+	r.s.metrics.packRun(r.c.ID, r.rec.Operation, end.Result, r.out.restored)
 	r.crash(crashTerminal)
 	r.audit(end.Result)
 }
@@ -148,7 +149,6 @@ func (r *packRun) audit(result string) {
 	if r.lost.Load() {
 		return
 	}
-	r.s.metrics.packRun(r.c.ID, r.rec.Operation, result, r.out.restored)
 	if r.c.PackAudit == r.rec.ID {
 		return
 	}

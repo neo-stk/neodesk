@@ -53,6 +53,7 @@ var securityEvents = []struct {
 	{"passkey_added", true},
 	{"passkey_removed", true},
 	{"passkey_removed_by_admin", false},
+	{"signon_link_cleared", false},
 }
 
 // securityEvent is one entry of the history.

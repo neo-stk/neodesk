@@ -42,6 +42,8 @@ func TestCheckSettings(t *testing.T) {
 		{`{"custom_css":"` + strings.Repeat("a", 20001) + `"}`, "custom_css:custom_css_long(20000)"},
 		{`{"theme_mode":"auto","login_promo_mode":"Slides","bg_size":"huge","rdclient_bg_size":"contain"}`, "bg_size:choice login_promo_mode:choice theme_mode:choice"},
 		{`{"appearance":{"rdclient":{"rdclient_bg_size":"big"}}}`, "rdclient_bg_size:choice"},
+		{`{"bg_size":{"toString":1}}`, "bg_size:choice"},
+		{`{"appearance":{"rdclient":{"rdclient_bg_size":{"toString":1}}}}`, "rdclient_bg_size:choice"},
 		{`{"theme_mode":"custom","login_promo_mode":"single","bg_size":""}`, ""},
 		{`{"login_slides":"not a list"}`, "login_slides:slides"},
 		{`{"login_slides":[null,{"image_url":"javascript:x"},{"title":"` + strings.Repeat("t", 121) + `","body":"b"}]}`,

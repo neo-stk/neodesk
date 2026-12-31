@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
@@ -381,37 +382,54 @@ func (h *handlers) deviceGroupList(w http.ResponseWriter, r *http.Request, acces
 
 // peerList is getRustDeskPeerList.
 func (h *handlers) peerList(ctx context.Context, user *tokenUser, p filterParams) (listAnswer, error) {
+	peers, err := h.peerRows(ctx, user, p, "")
+	if err != nil {
+		return listAnswer{}, err
+	}
+	page := math.Max(1, orNaN(parseInt10(p.get("page")), 1))
+	pageSize := math.Min(200, math.Max(1, orNaN(parseInt10(or(p.get("page_size"), p.get("pageSize"))), 100)))
+	start := (page - 1) * pageSize
+	paged := []any{}
+	for i := start; i < start+pageSize && i < float64(len(peers)); i++ {
+		paged = append(paged, peers[int(i)])
+	}
+	return listAnswer{Data: paged, Total: len(peers)}, nil
+}
+
+// peerRows is peerList before its pages, only the device only when it is
+// given.
+func (h *handlers) peerRows(ctx context.Context, user *tokenUser, p filterParams, only string) ([]any, error) {
 	folders, err := h.d.DeviceGroups.AllFolders(ctx)
 	if err != nil {
 		folders = nil
 	}
 	requestedFolder, hasFolder, err := resolveRequestedFolderID(p, folders)
 	if err != nil {
-		return listAnswer{}, err
+		return nil, err
 	}
 	requestedGroup, err := requestedGroupValue(p)
 	if err != nil {
-		return listAnswer{}, err
+		return nil, err
 	}
 	requestedTags, err := requestedTagValues(p)
 	if err != nil {
-		return listAnswer{}, err
+		return nil, err
 	}
 	search := or(p.get("search"), "")
 	searchText, isText := search.(string)
 	if !isText {
 		// filters.search.toLowerCase() of the device layer threw
-		return listAnswer{}, errors.New("filters.search.toLowerCase is not a function")
+		return nil, errors.New("filters.search.toLowerCase is not a function")
 	}
 	devices, err := h.filterDevices(ctx, user, goapi.DeviceFilters{Search: searchText})
 	if err != nil {
-		return listAnswer{}, err
+		return nil, err
 	}
 	accessUser := h.d.DeviceGroups.UserAccessContext(ctx, user.sessionUser())
 
 	kept := make([]*goapi.Object, 0, len(devices))
 	for _, d := range devices {
-		if d != nil && !truthy(d.Get("banned")) && !truthy(d.Get("disabled")) {
+		if d != nil && !truthy(d.Get("banned")) && !truthy(d.Get("disabled")) && (only == "" || deviceID(d) == only) {
 			kept = append(kept, d)
 		}
 	}
@@ -483,7 +501,7 @@ func (h *handlers) peerList(ctx context.Context, user *tokenUser, p filterParams
 	}
 	sysinfo, err := h.store.allSysinfo(ctx)
 	if err != nil {
-		return listAnswer{}, err
+		return nil, err
 	}
 
 	peers := make([]any, 0, len(devices))
@@ -530,15 +548,7 @@ func (h *handlers) peerList(ctx context.Context, user *tokenUser, p filterParams
 			"hash", or(d.Get("hash"), ""),
 		))
 	}
-
-	page := math.Max(1, orNaN(parseInt10(p.get("page")), 1))
-	pageSize := math.Min(200, math.Max(1, orNaN(parseInt10(or(p.get("page_size"), p.get("pageSize"))), 100)))
-	start := (page - 1) * pageSize
-	paged := []any{}
-	for i := start; i < start+pageSize && i < float64(len(peers)); i++ {
-		paged = append(paged, peers[int(i)])
-	}
-	return listAnswer{Data: paged, Total: len(peers)}, nil
+	return peers, nil
 }
 
 // orNaN is n || fallback for a number.
@@ -617,6 +627,39 @@ func (h *handlers) peersList(w http.ResponseWriter, r *http.Request) {
 	}
 	kit.JSON(w, r, http.StatusOK, listMsgAnswer{Data: result.Data, Total: result.Total, Msg: "success"})
 }
+
+// peer answers GET /api/peers/{id} by a plain device ID: the device as the
+// account's list (peersList) has it, else 404, and 403 for a role that sees no
+// devices. The computer of a quick support session is there while the session
+// is open. The server's API answers its callers the same (handleClientPeer).
+func (h *handlers) peer(w http.ResponseWriter, r *http.Request) {
+	ctx, id, user := r.Context(), r.PathValue("id"), authUser(r)
+	if !limits.PeerPath("/api/peers/" + id) {
+		fail(w, r, http.StatusNotFound, msgPeerNotFound)
+		return
+	}
+	if !h.canBrowseDeviceInventory(ctx, user) {
+		fail(w, r, http.StatusForbidden, "Insufficient permissions")
+		return
+	}
+	rows, err := h.peerRows(ctx, user, h.filterParams(r), id)
+	if err == nil && len(rows) == 1 && devicegroups.Plain(h.d.Backend.GetDeviceByID(ctx, id, false).Get("device_type")) == "quick_support" {
+		var session string
+		if session, err = h.d.Authn.ServerConfig(ctx, "quick_support_device_"+id); session == "" {
+			rows = nil
+		}
+	}
+	switch {
+	case err != nil:
+		h.serverFailure(w, r, "Look up a device:", err)
+	case len(rows) == 0:
+		fail(w, r, http.StatusNotFound, msgPeerNotFound)
+	default:
+		kit.JSON(w, r, http.StatusOK, rows[0])
+	}
+}
+
+const msgPeerNotFound = "Peer not found"
 
 // ---- Device groups ----
 

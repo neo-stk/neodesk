@@ -621,6 +621,14 @@ func (s *Server) fleetTaskFrom(w http.ResponseWriter, r *http.Request, body flee
 		terr.write(w)
 		return nil
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if ok && !reach.covers(task.Targets) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Device is outside your device scope"})
+		return nil
+	}
+	if !ok {
+		return nil
+	}
 	return targets
 }
 
@@ -688,8 +696,16 @@ func (s *Server) fleetTaskFor(w http.ResponseWriter, r *http.Request) *db.FleetT
 	if !ok {
 		return nil
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return nil
+	}
 	task, err := s.db.Fleet().GetFleetTask(id)
-	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !s.fleetTaskVisible(r, task)) {
+	open := err == nil && reach.task(task)
+	if open {
+		open, err = reach.lastRun(task)
+	}
+	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !open) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Task not found"})
 		return nil
 	}
@@ -698,14 +714,6 @@ func (s *Server) fleetTaskFor(w http.ResponseWriter, r *http.Request) *db.FleetT
 		return nil
 	}
 	return task
-}
-
-func (s *Server) fleetTaskVisible(r *http.Request, task *db.FleetTask) bool {
-	own := fleetOrgOf(r)
-	if own != "" {
-		return task.OrgID == own
-	}
-	return task.OrgID == "" || s.fleetOrgAllowed(r, task.OrgID)
 }
 
 func (s *Server) handleListFleetTasks(w http.ResponseWriter, r *http.Request) {
@@ -726,9 +734,13 @@ func (s *Server) handleListFleetTasks(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "list fleet tasks")
 		return
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return
+	}
 	out := make([]fleetTaskJSON, 0, len(tasks))
 	for _, t := range tasks {
-		if s.fleetTaskVisible(r, t) {
+		if reach.task(t) {
 			out = append(out, fleetTaskOut(s.fleetTaskMasked(r, t)))
 		}
 	}
@@ -903,21 +915,39 @@ func (s *Server) handleFleetTaskOutput(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleRetryFleetTask runs the failed and timed out runs of a task's last
+// run again, with what the task sends now. It keeps to the device scope of
+// the task's account, as every run does, and to the caller's: a device
+// outside one of them keeps its failed run.
 func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 	task := s.fleetTaskFor(w, r)
 	if task == nil || refuseWazuhAgentTask(w, task) {
 		return
 	}
+	allowed, _, err := s.fleetOutsideScope(fleetAccount(task.CreatedBy, task.UpdatedBy))
+	if err != nil {
+		writeInternalError(w, err, "retry fleet task")
+		return
+	}
+	callers, err := s.fleetResourceScope(r)
+	if err != nil {
+		writeInternalError(w, err, "retry fleet task")
+		return
+	}
 	fleet := s.db.Fleet()
 	s.fleet.mu.Lock()
 	runs, err := fleet.ListFleetRuns(task.ID, 0)
-	queued := 0
+	queued, outside := 0, 0
 	if err == nil {
 		for _, run := range runs {
 			if run.Status != db.FleetRunFailed && run.Status != db.FleetRunTimeout {
 				continue
 			}
 			if s.fleetRestriction(run.DeviceID) != "" {
+				continue
+			}
+			if allowed != nil && !allowed(run.DeviceID) || callers != nil && !callers(run.DeviceID) {
+				outside++
 				continue
 			}
 			if s.retryFleetRun(s.eventActor(r), task, run) == nil {
@@ -928,6 +958,10 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 	s.fleet.mu.Unlock()
 	if err != nil {
 		writeInternalError(w, err, "retry fleet task")
+		return
+	}
+	if queued == 0 && outside > 0 {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "The devices to try again are outside the device scope of the task's account or of yours"})
 		return
 	}
 	if queued == 0 {

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -164,5 +165,110 @@ func TestUpdatePolicyReachesTheApps(t *testing.T) {
 		if _, ok := got["update-channel"]; ok {
 			t.Errorf("cleared policy still sends update-channel: %v", got)
 		}
+	}
+}
+
+// Share idle time with the server reaches the apps that know it, Companion
+// included; one that doesn't would keep it as the person's own choice.
+func TestTheIdleTimePolicyReachesTheAppsThatKnowIt(t *testing.T) {
+	srv, deviceID, deviceUUID, priv, responsePub, responsePriv := newConnectionModeFixture(t)
+	if err := srv.db.CreateOrganization(&db.Organization{ID: "org-idle", Name: "Org", Slug: "org-idle"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.db.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-idle", DeviceID: deviceID}); err != nil {
+		t.Fatal(err)
+	}
+	seq := uint64(0)
+	optionOf := func(sku string, capabilities ...string) any {
+		seq++
+		identity := desktopIdentity(deviceID, deviceUUID, "normal")
+		identity["product_sku"], identity["capabilities"] = sku, capabilities
+		sealed := openSealedHeartbeat(t, srv, postHeartbeat(t, srv, deviceID, deviceUUID,
+			sealClientHeartbeat(t, srv, deviceID, priv, seq, identity, responsePub)), responsePriv)
+		if taken := sealed["idle_time_taken"] == true; taken != slices.Contains(capabilities, CapIdleTime) {
+			t.Errorf("%s with %v hears that the server takes the idle time: %v", sku, capabilities, taken)
+		}
+		strategy, _ := sealed["strategy"].(map[string]any)
+		options, _ := strategy["config_options"].(map[string]any)
+		return options["telemetry-idle-enabled"]
+	}
+	for _, step := range []struct {
+		policy string
+		want   any
+	}{{`{"share_idle_time":true}`, "Y"}, {`{"share_idle_time":false}`, "N"}, {`{}`, nil}} {
+		if err := srv.db.SetOrgSetting("org-idle", "policy_security", step.policy); err != nil {
+			t.Fatal(err)
+		}
+		for _, sku := range []string{"neodesk-desktop", "neodesk-companion"} {
+			if got := optionOf(sku, "telemetry.metrics", CapIdleTime); got != step.want {
+				t.Errorf("%s with %s gets %v, want %v", sku, step.policy, got, step.want)
+			}
+			if got := optionOf(sku, "telemetry.metrics"); got != nil {
+				t.Errorf("an older %s with %s gets %v", sku, step.policy, got)
+			}
+		}
+	}
+}
+
+// Update NeoDesk Headless automatically (#1340) reaches NeoDesk Headless
+// only, and nothing but this setting starts it: neither Install updates
+// automatically nor one of several organizations.
+func TestHeadlessUpdatePolicyReachesHeadlessOnly(t *testing.T) {
+	srv, deviceID, deviceUUID, priv, responsePub, responsePriv := newConnectionModeFixture(t)
+	join := func(org string) {
+		t.Helper()
+		if err := srv.db.CreateOrganization(&db.Organization{ID: org, Name: org, Slug: org}); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.db.AssignDeviceToOrg(&db.OrgDevice{OrgID: org, DeviceID: deviceID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set := func(org, group, policy string) {
+		t.Helper()
+		if err := srv.db.SetOrgSetting(org, "policy_"+group, policy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seq := uint64(0)
+	told := func(identity map[string]any) any {
+		t.Helper()
+		seq++
+		sealed := openSealedHeartbeat(t, srv, postHeartbeat(t, srv, deviceID, deviceUUID,
+			sealClientHeartbeat(t, srv, deviceID, priv, seq, identity, responsePub)), responsePriv)
+		strategy, _ := sealed["strategy"].(map[string]any)
+		options, _ := strategy["config_options"].(map[string]any)
+		return options["allow-headless-auto-update"]
+	}
+	headless := headlessIdentity(deviceID, deviceUUID, "ops", false)
+
+	join("one")
+	set("one", "update", `{"auto_update":true,"channel":"stable"}`)
+	if got := told(headless); got != nil {
+		t.Fatalf("Install updates automatically reached Headless: %v", got)
+	}
+	set("one", "security", `{"auto_update_headless":true}`)
+	if got := told(headless); got != "Y" {
+		t.Fatalf("switched on: %v", got)
+	}
+	for _, sku := range []string{"neodesk-desktop", companionSKU} {
+		other := headlessIdentity(deviceID, deviceUUID, "", false)
+		other["product_sku"] = sku
+		if got := told(other); got != nil {
+			t.Errorf("%s got the switch of Headless: %v", sku, got)
+		}
+	}
+	join("two")
+	if got := told(headless); got != "N" {
+		t.Errorf("one of two organizations switched it on for both: %v", got)
+	}
+	set("two", "security", `{"auto_update_headless":true}`)
+	if got := told(headless); got != "Y" {
+		t.Errorf("both switched it on: %v", got)
+	}
+	set("one", "security", `{}`)
+	set("two", "security", `{}`)
+	if got := told(headless); got != nil {
+		t.Errorf("a cleared setting is still sent: %v", got)
 	}
 }

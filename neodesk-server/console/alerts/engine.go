@@ -5,10 +5,12 @@
 // A rule (a row of alert_rules) has a condition type, an operator and a
 // value:
 //
-//	cpu_usage         the CPU load a device reports with its telemetry
-//	memory_usage      used memory in percent, from the same report
-//	disk_usage        the fullest disk in percent, from an inventory
-//	idle_duration     seconds without input, from an activity report
+//	cpu_usage         the CPU load of a device, from its heartbeats
+//	memory_usage      used memory in percent, from the same reading
+//	disk_usage        the fullest disk in percent, from a heartbeat that
+//	                  has it or an inventory
+//	idle_duration     seconds without input, from a heartbeat that has
+//	                  them or an activity report
 //	offline_duration  seconds since a device was last seen, from the sweep
 //	date_field_within a date field of the device, once a day (datefield.go)
 //	custom            never checked: it has nothing to compare
@@ -32,7 +34,8 @@
 // still offline when the window and its grace time are over raises its
 // alert with the next sweep, once.
 //
-// Nothing in the package runs on its own. The routes call EvaluateRules
+// Nothing in the package runs on its own. The API server's heartbeats come
+// in through EvaluateUsage (usage.go), the routes call EvaluateRules
 // and EvaluateTelemetry (usually through EvaluateInBackground), and the
 // console's job registry calls Sweep once a minute when it is told to, and
 // RunDateFields checks the date field rules once a day.
@@ -40,10 +43,11 @@ package alerts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"math"
-	"strconv"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -65,8 +69,9 @@ const DefaultCooldownSecs = 300
 const SweepInterval = time.Minute
 
 // The alert mails: how many are sent at a time, and how many may wait. A
-// sweep that finds many devices offline at once fills the queue, and the
-// mails beyond it are dropped instead of opening a connection each.
+// rule mails its first alerts one by one and lists the rest (collectMail),
+// so the queue fills only when many rules go off at once; what doesn't fit
+// goes into the lists too.
 const (
 	DefaultMailWorkers = 4
 	DefaultMailQueue   = 500
@@ -194,6 +199,9 @@ type Decision struct {
 	// Quiet writes the alert marked as recorded in the rule's quiet hours;
 	// it is sent later in one summary.
 	Quiet bool
+	// Collect is the engine's own: the alert's mail waits for a list of
+	// its rule's alerts (collectMail).
+	Collect bool
 }
 
 // Hold names the maintenance window that holds an alert.
@@ -313,7 +321,11 @@ func (e *Engine) loadRules(ctx context.Context, metricType string) []Rule {
 		e.log.Error("Failed to load rules: " + jsbind.Message(err))
 		return nil
 	}
-	return rules
+	// A rule on idle time that is refused today can come from before, also
+	// with a backup
+	return slices.DeleteFunc(rules, func(r Rule) bool {
+		return r.ConditionType.ToString() == RuleTypeIdle && !IdleRuleRuns(r.ConditionOp, r.ConditionValue)
+	})
 }
 
 // evaluateAgainst checks one value against rules already loaded (all of
@@ -325,7 +337,14 @@ func (e *Engine) loadRules(ctx context.Context, metricType string) []Rule {
 // whether an alert is in its cooldown and then leaves it. A report is
 // evaluated as before, in the cooldown step alone, so a reading just
 // before the cooldown ends waits for the writer and counts after it.
+//
+// metricType can be alertreading.AllDisks: the value goes to the rules on
+// disk use, and the alert says that it is all disks together.
 func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsbind.Value, metricType string, metric, minCooldownSecs float64, peek bool) error {
+	measure, note := metricType, ""
+	if measure == alertreading.AllDisks {
+		metricType, note = "disk_usage", ", all disks together"
+	}
 	for _, rule := range rules {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -354,7 +373,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		// The mails, channel messages, summary mails and the Alerts tab
 		// write what the rule saw in their reader's language; the stored
 		// message stays English (#583)
-		reading := &alertreading.Reading{Metric: metricType, Op: op, Value: metric, Threshold: limit}
+		reading := &alertreading.Reading{Metric: measure, Op: op, Value: metric, Threshold: limit}
 
 		cooldown, err := ruleCooldown(rule.CooldownSecs)
 		if err != nil {
@@ -385,6 +404,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 		var (
 			message, triggeredAt string
 			inCooldown           bool
+			mailWaits            bool
 			textErr              error
 		)
 		err = e.store.cooldownStep(ctx, rule.ID, deviceID, func(s alertStore) error {
@@ -405,7 +425,7 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			}
 			var t texts
 			message = t.of(rule.Name) + ": " + metricType + " = " + jsbind.NumberString(metric) +
-				" (" + op + " " + t.of(rule.ConditionValue) + ")"
+				" (" + op + " " + t.of(rule.ConditionValue) + ")" + note
 			if textErr = t.err; textErr != nil {
 				return textErr
 			}
@@ -413,13 +433,20 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			// cooldown is checked against
 			var err error
 			triggeredAt, err = s.createAlert(ctx, NewAlert{RuleID: rule.ID, DeviceID: deviceID, Severity: severity, Message: jsbind.String(message), Reading: reading.Store()})
-			if err != nil || (decision.Hold == nil && !decision.Quiet) {
+			if err != nil {
 				return err
 			}
-			if marks, ok := s.(markStore); ok {
+			marks, ok := s.(markStore)
+			if !ok {
+				return nil
+			}
+			if decision.Hold != nil || decision.Quiet {
 				return marks.markAlert(ctx, rule.ID, deviceID, decision)
 			}
-			return nil
+			if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
+				mailWaits, err = marks.collectMail(ctx, rule.ID, deviceID)
+			}
+			return err
 		})
 		if textErr != nil {
 			return textErr
@@ -448,18 +475,21 @@ func (e *Engine) evaluateAgainst(ctx context.Context, rules []Rule, deviceID jsb
 			ruleID, _ := jsString(rule.ID)
 			ruleName, _ := jsString(rule.Name)
 			sev, _ := jsString(severity)
+			data := map[string]any{
+				"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
+				"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,
+			}
+			if measure != metricType {
+				data["measure"] = measure
+			}
 			e.opts.Integrations.Emit(ctx, integrations.Event{
 				Type: integrations.AlertRaised, Device: &integrations.Device{ID: device}, Subject: ruleName,
-				Link: integrations.DeviceLink(device),
-				Data: map[string]any{
-					"rule_id": ruleID, "rule_name": ruleName, "severity": sev, "message": message,
-					"metric": metricType, "value": metric, "op": op, "threshold": limit, "triggered_at": triggeredAt,
-				},
+				Link: integrations.DeviceLink(device), Data: data,
 			})
 		}
 
-		if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
-			e.mailAlert(
+		if rule.NotifyEmails.Truthy() && e.opts.Mail != nil && !mailWaits {
+			e.mailAlert(ctx, rule.ID,
 				mail.Alert{Severity: severity, DeviceID: deviceID, Message: jsbind.String(message), TriggeredAt: jsbind.String(triggeredAt), Reading: reading},
 				mail.AlertRule{
 					Name: rule.Name, Description: rule.Description, ConditionType: rule.ConditionType,
@@ -494,14 +524,37 @@ type alertMail struct {
 
 // mailAlert queues the alert mail; the evaluation does not wait for it.
 // At most MailWorkers mails are sent at a time, each over a connection of
-// its own, and at most MailQueue wait: a mail that finds the queue full
-// is dropped and logged. A failure is logged.
-func (e *Engine) mailAlert(alert mail.Alert, rule mail.AlertRule) {
+// its own, and at most MailQueue wait: an alert that finds the queue full
+// goes into its rule's next list. A failure is logged.
+func (e *Engine) mailAlert(ctx context.Context, ruleID jsbind.Value, alert mail.Alert, rule mail.AlertRule) {
+	if e.queueMail(alert, rule) {
+		return
+	}
+	err := errors.New("no database")
+	if e.opts.DB != nil {
+		err = e.opts.DB.InTx(ctx, func(tx *store.Tx) error {
+			return txStore{tx: tx}.markAlert(ctx, ruleID, alert.DeviceID, Decision{Collect: true})
+		})
+	}
+	if err != nil {
+		e.log.Error("Email dropped: too many alert mails are waiting already, and this one can't be collected: " + err.Error())
+	}
+}
+
+// mailOrDrop queues the mail of an alert from Wazuh, whose rules have a
+// brake of their own: one that finds the queue full is dropped and logged.
+func (e *Engine) mailOrDrop(alert mail.Alert, rule mail.AlertRule) {
+	if !e.queueMail(alert, rule) {
+		e.log.Error("Email dropped: too many alert mails are waiting already")
+	}
+}
+
+// queueMail reports false when the queue is full.
+func (e *Engine) queueMail(alert mail.Alert, rule mail.AlertRule) bool {
 	e.mailMu.Lock()
 	defer e.mailMu.Unlock()
 	if len(e.mailQueue) >= e.opts.MailQueue {
-		e.log.Error("Email dropped: " + strconv.Itoa(len(e.mailQueue)) + " alert mails are waiting already")
-		return
+		return false
 	}
 	e.background.Add(1)
 	e.mailQueue = append(e.mailQueue, alertMail{alert, rule})
@@ -509,6 +562,7 @@ func (e *Engine) mailAlert(alert mail.Alert, rule mail.AlertRule) {
 		e.mailWorkers++
 		go e.sendMails()
 	}
+	return true
 }
 
 // sendMails sends queued alert mails until the queue is empty.

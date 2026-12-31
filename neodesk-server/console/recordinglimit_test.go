@@ -29,7 +29,7 @@ func TestRecordingUploadsHaveALimitOfTheirOwn(t *testing.T) {
 			apiSrv := api.New(config.DefaultConfig(), storetest.GoServer(t, sdb), peer.NewMap(), nil, "test")
 			w := newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler(), listener: apiSrv.ListenerHandler(),
 				configure: func(c *consoleconfig.Config) { c.APIEnabled, c.ClientAPIProxy = true, true }})
-			apiSrv.SetDeviceChat(w.s)
+			apiSrv.SetDeviceChat(w.s.DeviceChatHandler())
 			port := http.Handler(w.s)
 			if way == "client API port" {
 				port = w.s.ClientAPIHandler()

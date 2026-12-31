@@ -1,10 +1,10 @@
 package servermgmt
 
 import (
+	"context"
 	"runtime"
 	"strconv"
 	"syscall"
-	"time"
 	"unsafe"
 )
 
@@ -37,9 +37,8 @@ type osVersionInfo struct {
 }
 
 // readHost reads the memory, the processor times, the uptime and the
-// version from the system, the processor's name from the registry and the
-// disks from wmic, as Node's os module and serverManagement did on
-// Windows. The processor times are those of all processors together,
+// version and the disks from the system and the processor's name from the
+// registry, as Node's os module did on Windows. The processor times are those of all processors together,
 // counted as one per processor.
 func readHost() hostReading {
 	in := hostReading{hostname: hostname(), platform: "win32", goArch: Arch()}
@@ -69,7 +68,8 @@ func readHost() hostReading {
 		in.release = strconv.Itoa(int(v.major)) + "." + strconv.Itoa(int(v.minor)) + "." + strconv.Itoa(int(v.build))
 	}
 	in.load = []float64{0, 0, 0}
-	in.disks = parseWMIC(commandOutput(8*time.Second, "wmic", "logicaldisk", "where", "DriveType=3", "get", "DeviceID,FileSystem,FreeSpace,Size", "/format:csv"))
+	disks, _ := Disks(context.Background())
+	in.disks = realDisks(disks)
 	in.network = networkAddresses()
 	return in
 }

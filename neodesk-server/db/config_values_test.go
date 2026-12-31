@@ -30,3 +30,25 @@ func TestSetConfigValuesStoresAllOrNone(t *testing.T) {
 		}
 	}
 }
+
+// AddConfig stores a value once: a key that is there, also with an empty
+// value, keeps what it has.
+func TestAddConfigKeepsWhatIsThere(t *testing.T) {
+	freshStores(t, func(t *testing.T, store Database) {
+		if err := store.SetConfig("x.empty", ""); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			key, value, want string
+			added            bool
+		}{{"x.new", "first", "first", true}, {"x.new", "second", "first", false}, {"x.empty", "value", "", false}} {
+			added, err := store.AddConfig(c.key, c.value)
+			if err != nil || added != c.added {
+				t.Errorf("%s=%s: added %v, %v, want %v", c.key, c.value, added, err, c.added)
+			}
+			if got, err := store.GetConfig(c.key); err != nil || got != c.want {
+				t.Errorf("%s holds %q, %v, want %q", c.key, got, err, c.want)
+			}
+		}
+	})
+}

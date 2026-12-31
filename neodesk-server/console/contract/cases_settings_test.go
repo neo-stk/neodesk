@@ -199,12 +199,16 @@ func init() {
 		contract.Case{Name: "enrollment", Path: "/api/settings/enrollment", Roles: readers},
 		contract.Case{
 			Name: "enrollment-toggles", Method: "PUT", Path: "/api/settings/enrollment",
-			Body: map[string]any{"rich_approve": false, "tag_picker": 0}, Roles: contract.Roles("operator", "server_admin", "super_admin", "admin"),
+			Body: map[string]any{"rich_approve": false, "tag_picker": false}, Roles: contract.Roles("operator", "server_admin", "super_admin", "admin"),
 		},
 		contract.Case{Name: "enrollment-after", Path: "/api/settings/enrollment", Roles: writers},
 		contract.Case{
 			Name: "enrollment-require-approval", Method: "PUT", Path: "/api/settings/enrollment",
-			Body: map[string]any{"require_approval": true, "rich_approve": "yes"}, Roles: admin,
+			Body: map[string]any{"require_approval": true, "rich_approve": true}, Roles: admin,
+		},
+		contract.Case{
+			Name: "enrollment-no-boolean", Method: "PUT", Path: "/api/settings/enrollment",
+			Body: map[string]any{"require_approval": "true"}, Roles: writers,
 		},
 		contract.Case{
 			Name: "enrollment-locked", Method: "PUT", Path: "/api/settings/enrollment",
@@ -269,6 +273,10 @@ func init() {
 		contract.Case{
 			Name: "client-sessions-odd-types", Method: "PUT", Path: "/api/settings/client-sessions",
 			Body: map[string]any{"expiry_days": "12.9days", "sliding": "false", "max_days": 1000}, Roles: admin,
+		},
+		contract.Case{
+			Name: "client-sessions-no-boolean", Method: "PUT", Path: "/api/settings/client-sessions",
+			Body: map[string]any{"sliding": "false"}, Roles: writers,
 		},
 		contract.Case{Name: "client-sessions-after-odd", Path: "/api/settings/client-sessions", Roles: admin},
 		contract.Case{
@@ -437,11 +445,16 @@ func init() {
 			Body: map[string]any{}, Roles: contract.Roles("signed-out", "operator", "server_admin", "super_admin", "admin"),
 		},
 
-		// Connection mode: read; saved only by roles that are refused
+		// Connection mode: read; saved only by roles and with values that are
+		// refused
 		contract.Case{Name: "connection-mode", Path: "/api/settings/connection-mode", Roles: readers},
 		contract.Case{
 			Name: "connection-mode-save-refused", Method: "PUT", Path: "/api/settings/connection-mode",
 			Body: map[string]any{"mode": "relay_only"}, Roles: refused,
+		},
+		contract.Case{
+			Name: "connection-mode-no-boolean", Method: "PUT", Path: "/api/settings/connection-mode",
+			Body: map[string]any{"logged_in_only_initiator": "true"}, Roles: writers,
 		},
 
 		// Public endpoints: read; saved only with values the validation

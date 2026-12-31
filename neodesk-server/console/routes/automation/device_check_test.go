@@ -78,15 +78,21 @@ func TestACommandNeedsAKnownDevice(t *testing.T) {
 	})
 }
 
-// When the API server fails, a command says so instead of "Unknown device"
-// (400), which is only for a device it doesn't know.
+// When the API server fails, a command and a mute say so instead of
+// "Unknown device" (400), which is only for a device it doesn't know.
 func TestAFailingAPIServerIsNoUnknownDevice(t *testing.T) {
 	db := storetest.Migrated(t)
 	w := replay.NewWorldWithAPI(t, db, nil, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
-	got := w.Do(replay.Request{Role: "admin", Method: "POST", Path: "/api/automation/commands", Body: replay.Text(`{"device_id":"D1","payload":"whoami"}`)})
-	if got.Status != http.StatusServiceUnavailable || got.Body != `{"error":"Go server unreachable"}` {
-		t.Errorf("%d %s, want 503", got.Status, got.Body)
+	w.Exec("INSERT INTO alert_rules (id, name, condition_type, condition_op, condition_value, created_by) VALUES (1, 'Disk', 'disk_usage', 'gt', 90, 'e2e_admin')", nil)
+	for path, body := range map[string]string{
+		"/api/automation/commands":     `{"device_id":"D1","payload":"whoami"}`,
+		"/api/automation/rules/1/mute": `{"device_id":"D1"}`,
+	} {
+		got := w.Do(replay.Request{Role: "admin", Method: "POST", Path: path, Body: replay.Text(body)})
+		if got.Status != http.StatusServiceUnavailable || got.Body != `{"error":"Go server unreachable"}` {
+			t.Errorf("%s: %d %s, want 503", path, got.Status, got.Body)
+		}
 	}
 }

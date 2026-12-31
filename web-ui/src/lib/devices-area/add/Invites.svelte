@@ -36,6 +36,8 @@
 		type SilentInstallSetup
 	} from '#lib/api/silent-install.ts';
 	import { createToken, type NewToken } from '#lib/api/tokens.ts';
+	import type { KeyRequest } from '#lib/api/key-request.ts';
+	import KeyRequestLines from '#lib/devices/KeyRequestLines.svelte';
 	import { approveNewKey } from '#lib/devices/actions.svelte.ts';
 	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -197,10 +199,10 @@
 		finished = result;
 	}
 
-	async function approveKey(device: string) {
+	async function approveKey(device: string, key: KeyRequest) {
 		approving = true;
 		try {
-			if (await approveNewKey({ id: device })) keyApproved = device;
+			if (await approveNewKey({ id: device }, key)) keyApproved = device;
 		} finally {
 			approving = false;
 		}
@@ -406,11 +408,13 @@
 			{:else if made}
 				{#if refused && refused.reason === 'key_changed'}
 					<Notice tone="warning" title={t('onboard.guide.key_changed')}>
-						{#if keyApproved === refused.device_id || !refused.key_request}
+						{#if keyApproved === refused.device_id || !refused.new_key}
 							<p>{t('onboard.guide.key_approved')}</p>
 						{:else}
+							{@const key = refused.new_key}
+							<KeyRequestLines id={refused.device_id} request={key} />
 							<p>{t('onboard.guide.key_changed_hint')}</p>
-							<Button size="sm" busy={approving} onclick={() => void approveKey(refused.device_id)}
+							<Button size="sm" busy={approving} onclick={() => void approveKey(refused.device_id, key)}
 								>{t('onboard.guide.approve_key')}</Button
 							>
 						{/if}

@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/sitedata"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -104,6 +105,15 @@ func (h *handlers) pinFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	if folder == nil {
 		fail(w, r, http.StatusNotFound, "folders.not_found")
+		return
+	}
+	// As for putting devices into it: an account pins only the folders open
+	// to it
+	if _, open, err := placement.Folder(r.Context(), h.d, kit.User(r), n); err != nil {
+		h.serverError(w, r, "Folder rights error:", err)
+		return
+	} else if !open {
+		fail(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	site, ok := h.pinTarget(w, r)

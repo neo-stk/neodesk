@@ -92,7 +92,6 @@ var unitExceptions = []timeException{
 	{`(POST|openapi) /api/network/http`, "*", "what the checked address answered"},
 	{`(GET|openapi) /api/chat/messages/\{?[^/]*\}?/trail`, "size", "a chat attachment's size: the chat WebSocket's attachments change with the client (DEVICE-PROTOCOL.md, part 6)"},
 	{`GET /ws/chat.*`, "file_size", "the chat WebSocket changes with the client (DEVICE-PROTOCOL.md, part 6)"},
-	{`GET /ws/nd-relay`, "*", "what one device relays to the other, passed on as it came"},
 	{`(GET|openapi) /scim/v2/ServiceProviderConfig`, "maxPayloadSize", "SCIM's own name (RFC 7643)"},
 	{`GET /api/auth/login-page`, "overlay", "the branding as it was saved, its own data"},
 	{`GET /api/device-fields`, "help", "a case stores numbers where text belongs and the answer gives them back"},

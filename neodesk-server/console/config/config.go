@@ -13,9 +13,11 @@ import (
 	"strings"
 	"time"
 
+	serverconfig "github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/productversion"
 )
 
@@ -31,7 +33,7 @@ type Config struct {
 	PortUnset bool
 
 	// TrustProxy says which reverse proxies may speak for the client
-	// (TRUST_PROXY).
+	// (TRUST_PROXY and TRUSTED_PROXIES).
 	TrustProxy httpx.TrustProxy
 
 	// DebugRouting adds GET /__nd/routing, where the contract suite asks
@@ -250,6 +252,8 @@ type probe struct {
 	// isSet reports whether a variable is set, also to the empty text.
 	// nil counts a variable as set when getenv gives more than "".
 	isSet func(name string) bool
+	// warn is fixedpath.WarnDefault; nil warns of nothing.
+	warn func(path, setting string)
 }
 
 func systemProbe() probe {
@@ -259,6 +263,7 @@ func systemProbe() probe {
 			return err == nil
 		},
 		windows: runtime.GOOS == "windows",
+		warn:    fixedpath.WarnDefault,
 	}
 }
 
@@ -300,13 +305,18 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("TRUST_PROXY: %w", err)
 	}
+	// A list that can't be read leaves TRUST_PROXY alone; the server's
+	// configuration names it in the log
+	if proxies, err := serverconfig.ParseTrustedProxies(getenv("TRUSTED_PROXIES")); err == nil {
+		trust = trust.From(proxies)
+	}
 	cfg.TrustProxy = trust
 
 	cfg.DebugRouting = envvar.SwitchOr(getenv("CONSOLE_DEBUG_ROUTING"), false)
 
 	cfg.NodeEnv = orDefault(getenv("NODE_ENV"), "development")
 	cfg.Production = cfg.NodeEnv == "production"
-	cfg.Docker = envvar.SwitchOr(getenv("DOCKER"), false) || p.exists("/.dockerenv")
+	cfg.Docker = envvar.SwitchOr(getenv("DOCKER"), false) || !p.windows && p.exists("/.dockerenv")
 
 	cfg.ConsoleDir = consoleDir(getenv, p, cfg.Docker)
 	cfg.DataDir = getenv("DATA_DIR")
@@ -484,6 +494,9 @@ func consoleDir(getenv func(string) string, p probe, docker bool) string {
 	}
 	if p.windows {
 		places = append(places, `C:\NeoDeskConsole`)
+		if p.warn != nil && !docker {
+			p.warn(`C:\NeoDeskConsole`, "CONSOLE_DIR")
+		}
 	} else {
 		places = append(places, "/opt/NeoDeskConsole", "/opt/neodesk", "/var/lib/neodesk")
 	}
@@ -528,7 +541,8 @@ const (
 // RUSTDESK_DIR, else RUSTDESK_PATH, else /opt/neodesk/data in a container
 // (the entrypoint sets RUSTDESK_PATH when an older compose file mounts the
 // data at /opt/rustdesk), else the first of the usual two folders that has
-// the private key (id_ed25519), else the newer of the two.
+// the private key (id_ed25519), else the newer of the two. On Windows the
+// log names the folder when others may change it (fixedpath).
 func keysPath(getenv func(string) string, p probe, docker bool) string {
 	for _, name := range []string{"KEYS_PATH", "RUSTDESK_DIR", "RUSTDESK_PATH"} {
 		if dir := getenv(name); dir != "" {
@@ -542,12 +556,17 @@ func keysPath(getenv func(string) string, p probe, docker bool) string {
 	if p.windows {
 		places, separator = []string{`C:\NeoDesk`, `C:\RustDesk`}, `\`
 	}
+	dir, used := places[0], places[0]
 	for _, place := range places {
-		if p.exists(place + separator + "id_ed25519") {
-			return place
+		if key := place + separator + "id_ed25519"; p.exists(key) {
+			dir, used = place, key
+			break
 		}
 	}
-	return places[0]
+	if p.windows && p.warn != nil {
+		p.warn(used, "KEYS_PATH")
+	}
+	return dir
 }
 
 // parseIntOr is parseInt(s, 10) || fallback, which is how the old console

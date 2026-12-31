@@ -4,10 +4,14 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // canonicalKey reads a key the forgiving way Node's Buffer.from(text,
@@ -111,6 +115,35 @@ func TestKeysEqual(t *testing.T) {
 	} {
 		if got := keysEqual(c.a, c.b); got != c.want {
 			t.Errorf("keysEqual(%v, %v) = %v", c.a, c.b, got)
+		}
+	}
+}
+
+// A device whose API address has the console's /client-api in it signs that
+// path; the request arrives without it.
+func TestVerifyProofUnderClientAPI(t *testing.T) {
+	key := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
+	public := base64.StdEncoding.EncodeToString(key.Public().(ed25519.PublicKey))
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	h := &handlers{nonces: newNonces(nil), now: func() time.Time { return now }}
+	for i, tt := range []struct {
+		signed, want string
+		under        bool
+	}{
+		{"/api/nd/register", "", true}, {"/client-api/api/nd/register", "", true}, {"/api/nd/register", "", false},
+		{"/client-api/api/nd/register", "invalid_signature", false},
+		{"/other/api/nd/register", "invalid_signature", true}, {"/client-api/api/nd/register-status", "invalid_signature", true},
+	} {
+		at, nonce := now.Format(time.RFC3339), "n"+strconv.Itoa(i)
+		r := httptest.NewRequest(http.MethodPost, "/api/nd/register", nil)
+		if tt.under {
+			r = r.WithContext(httpx.WithClientAPIPath(r.Context()))
+		}
+		r.Header.Set("X-ND-Enrollment-Timestamp", at)
+		r.Header.Set("X-ND-Enrollment-Nonce", nonce)
+		r.Header.Set("X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(key, proofPayload("POST", tt.signed, "DEV1", public, at, nonce))))
+		if got := h.verifyProof(r, "DEV1", public); got != tt.want {
+			t.Errorf("signed for %s: %q, want %q", tt.signed, got, tt.want)
 		}
 	}
 }

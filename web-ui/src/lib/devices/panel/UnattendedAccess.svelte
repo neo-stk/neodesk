@@ -6,7 +6,8 @@
   operators and the device's access policy, with the
   same precedence as the server's check (lib/devices/unattended.ts).
   Nothing shows while the mode can't be read (an organization whose
-  policies this account doesn't see). Change opens the access policy sheet.
+  policies this account doesn't see). A Companion that waits for an
+  administrator's yes on the computer says that instead. Change opens the access policy sheet.
 -->
 <script lang="ts">
 	import { getAccessPolicy } from '#lib/api/devices.ts';
@@ -29,6 +30,10 @@
 		sentence = '';
 		(async () => {
 			const policy = await getAccessPolicy(id, ctrl.signal);
+			if (policy.waits_for_administrator) {
+				if (!ctrl.signal.aborted) sentence = t('devices.waits_for_administrator');
+				return;
+			}
 			// NeoDesk Desktop: the server's decision itself
 			if (isDesktopDevice(device)) {
 				if (!ctrl.signal.aborted) sentence = desktopLine(policy.unattended_access, t) ?? '';

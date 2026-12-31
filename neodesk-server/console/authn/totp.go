@@ -17,6 +17,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 )
 
 // Two-factor sign-in with time-based codes: HMAC-SHA1, 6 digits, a step
@@ -170,8 +171,9 @@ func (s *Service) GenerateTOTPSetup(ctx context.Context, userID int64) (*TOTPSet
 // of the stored secret it turns two-factor sign-in on and returns the 8
 // new recovery codes (auth.GenerateRecoveryCodesFrom). Only their hashes
 // are stored, as the API server stores them (auth.HashRecoveryCodes). It
-// returns ErrTOTPNotSetUp when the account has no secret and
-// ErrInvalidTOTPCode for a wrong code.
+// returns ErrTOTPAlreadyOn when the account has two-factor sign-in, whose
+// codes and recovery codes it then leaves alone, ErrTOTPNotSetUp when it
+// has no secret and ErrInvalidTOTPCode for a wrong code.
 func (s *Service) VerifyAndEnableTOTP(ctx context.Context, userID int64, token string) ([]string, error) {
 	user, err := getUserByID(ctx, s.db, userID)
 	if err != nil {
@@ -179,6 +181,9 @@ func (s *Service) VerifyAndEnableTOTP(ctx context.Context, userID int64, token s
 	}
 	if user == nil || user.TOTPSecret.String == "" {
 		return nil, ErrTOTPNotSetUp
+	}
+	if user.TOTPEnabled.True() {
+		return nil, ErrTOTPAlreadyOn
 	}
 	valid, err := totpVerify(token, user.TOTPSecret.String, s.now())
 	if err != nil {
@@ -244,7 +249,9 @@ func (s *Service) RenewRecoveryCodes(ctx context.Context, userID int64, token st
 // already signed the account in (a code works once), for a proof that was
 // used, expired or issued for another account, and for the app's code of
 // an account that has a passkey and whose role must use one
-// (PasskeyRequiredFor).
+// (PasskeyRequiredFor). With too many wrong codes of the account, from any
+// address and at either port, no further code is checked and the error is
+// *auth.TooManyCodes (TooManyCodes reads it); a passkey proof still counts.
 func (s *Service) VerifyTOTPCode(ctx context.Context, userID int64, token string) (bool, error) {
 	if IsPasskeyProof(token) {
 		return s.usePasskeyProof(ctx, userID, token)
@@ -265,12 +272,38 @@ func (s *Service) VerifyTOTPCode(ctx context.Context, userID int64, token string
 			return false, err
 		}
 	}
+	if len(token) != totpDigits {
+		return false, nil
+	}
+	try, err := s.wrongCodes.Try(ctx, userID)
+	if err != nil {
+		return false, err
+	}
 	now := s.now()
 	valid, err := totpVerify(token, user.TOTPSecret.String, now)
 	if err != nil || !valid {
 		return false, err
 	}
+	try.Right(ctx)
 	return s.useTOTPStep(ctx, userID, totpStep(now))
+}
+
+// TooManyCodes is the lockout an error of VerifyTOTPCode or
+// RenewRecoveryCodes stands for: Blocked when the account gave too many
+// wrong codes, for the code step alone.
+func TooManyCodes(err error) BruteForce {
+	var refused *auth.TooManyCodes
+	if !errors.As(err, &refused) {
+		return BruteForce{}
+	}
+	return BruteForce{Blocked: true, Reason: refused.Refusal(), Until: refused.Until, RetryAfter: refused.RetryAfter}
+}
+
+// TimeFor is at as the account's person reads a time in lang: in the
+// account's time zone, Formats and Clock. acceptLanguage is the header of
+// the request.
+func (s *Service) TimeFor(ctx context.Context, userID int64, lang, acceptLanguage string, at time.Time) string {
+	return people.PrefsOf(ctx, s.db, userID).Reader(lang, acceptLanguage).DateTimeZone(at)
 }
 
 // totpStep is the number of the 30-second step that contains at.

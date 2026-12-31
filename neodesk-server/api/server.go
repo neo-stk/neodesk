@@ -69,7 +69,7 @@ var configKeyRegexp = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
 func configKeyIsSecret(key string) bool {
 	k := strings.ToLower(key)
 	switch k {
-	case "jwt_secret", "api_key", telemetrykeys.LegacyKey:
+	case "jwt_secret", "api_key", "saml.sp_key", telemetrykeys.LegacyKey:
 		return true
 	}
 	for _, prefix := range []string{"device_totp_secret_", "signon_address_", ndMgmtPublicKeyConfigPref, pairingCodePrefix, supportSessionPrefix, "mesh_share_"} {
@@ -151,6 +151,9 @@ type Server struct {
 	metricsSrv      *http.Server // the METRICS_LISTEN listener, nil without one
 	jwtManager      *auth.JWTManager
 	loginLimiter    *ratelimit.IPLimiter
+	// wrongCodes caps the wrong two-factor codes of an account, the
+	// console's sign-ins included (WrongCodes)
+	wrongCodes auth.WrongCodes
 	// heartbeatLimiter is the ceiling per source address of the client
 	// API's heartbeat and sysinfo calls, heartbeatDeviceLimiter the one per
 	// device (L498); see heartbeatsPerAddress.
@@ -240,6 +243,8 @@ type Server struct {
 	// devicePasswords are the hook and scheduler of device passwords set
 	// from the console (device_passwords.go)
 	devicePasswords devicePasswordState
+	// usageReports gets the usage of heartbeats (telemetry_handlers.go)
+	usageReports atomic.Pointer[func(UsageReport)]
 	// callerUses are the relay sessions whose quick support or unattended
 	// caller the server vouched for (support_caller.go,
 	// unattended_caller.go), once each, whichever route asks
@@ -301,6 +306,9 @@ type Server struct {
 	kxBook *kxseen.Book
 	// eventViews is what the accounts with an events socket may see
 	eventViews eventViews
+	// helpRequests counts the help requests of each device, here and on the
+	// CDAP port
+	helpRequests *ratelimit.WindowCounter
 }
 
 // SetPanelStore attaches the panel data source for RustDesk group/folder sync.
@@ -325,6 +333,7 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		heartbeatLimiter:       ratelimit.NewWindowCounter(heartbeatsPerAddress, time.Minute),
 		heartbeatDeviceLimiter: ratelimit.NewWindowCounter(heartbeatsPerDevice, time.Minute),
 		rootUnauthLimiter:      ratelimit.NewWindowCounter(rootRequestsUnauth, time.Minute),
+		helpRequests:           ratelimit.NewWindowCounter(cdap.MaxHelpRequests, time.Minute),
 		heartbeatDropLog:       make(map[string]time.Time),
 		maxWaitingDevices:      defaultMaxWaitingDevices,
 		enrollmentLimiter:      ratelimit.NewIPLimiter(20, 1*time.Minute, 5*time.Minute), // M-07: 20/min per IP, 5-min block
@@ -346,6 +355,9 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		now:               time.Now,
 	}
 	s.fleet.init()
+	if database != nil {
+		s.wrongCodes.Keep(codeLog{database})
+	}
 	return s
 }
 
@@ -505,11 +517,13 @@ func (s *Server) SetKeyPair(kp *crypto.KeyPair) {
 
 // SetCDAPGateway sets the CDAP gateway for serving CDAP REST endpoints and
 // gives it the API's permission check for registrations with a password or
-// an API key.
+// an API key, and the API's password sign-in.
 func (s *Server) SetCDAPGateway(gw *cdap.Gateway) {
 	s.cdapGw = gw
 	if gw != nil {
 		gw.SetPermissionChecker(s)
+		gw.SetPasswordSignIn(s.cdapPasswordSignIn)
+		gw.SetHelpRequestLimit(s.helpRequests)
 	}
 }
 
@@ -633,7 +647,8 @@ func (s *Server) routes() *http.ServeMux {
 	// Manually configured RDP/VNC targets.
 	mux.HandleFunc("GET /api/remote-targets", s.requirePermission(auth.PermRemoteTargetView, s.handleListRemoteTargets))
 	mux.HandleFunc("POST /api/remote-targets", s.requirePermission(auth.PermRemoteTargetEdit, s.handleCreateRemoteTarget))
-	mux.HandleFunc("POST /api/remote-targets/test", s.requirePermission(auth.PermRemoteTargetTest, s.handleTestRemoteTarget))
+	mux.HandleFunc("POST /api/remote-targets/test", s.requirePermission(auth.PermRemoteTargetTest,
+		s.requirePermission(auth.PermRemoteTargetEdit, s.handleTestRemoteTarget)))
 	mux.HandleFunc("GET /api/remote-targets/readiness", s.requirePermission(auth.PermRemoteTargetView, s.handleRemoteTargetReadiness))
 	mux.HandleFunc("GET /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetView, s.scopedRemoteTarget(s.handleGetRemoteTargetCredentialStatus)))
 	mux.HandleFunc("PUT /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetEdit, s.scopedRemoteTarget(s.handleSetRemoteTargetCredentials)))
@@ -717,8 +732,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/ws/events", s.requirePermission(auth.PermAuditView, s.handleWSEvents))
 
 	// Config (server.config permission)
-	mux.HandleFunc("GET /api/config/{key}", s.requirePermission(auth.PermServerConfig, s.handleGetConfig))
-	mux.HandleFunc("PUT /api/config/{key}", s.broadcasts(eventsModule.SettingsConfig, s.requirePermission(auth.PermServerConfig, s.handleSetConfig)))
+	mux.HandleFunc("GET /api/config/{key}", s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleGetConfig)))
+	mux.HandleFunc("PUT /api/config/{key}", s.broadcasts(eventsModule.SettingsConfig, s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleSetConfig))))
 	mux.HandleFunc("GET /api/connection/config", s.requirePermission(auth.PermServerConfig, s.handleGetConnectionConfig))
 	mux.HandleFunc("PUT /api/connection/config", s.broadcasts(eventsModule.SettingsConfig, s.requirePermission(auth.PermServerConfig, s.handleSetConnectionConfig)))
 
@@ -911,13 +926,13 @@ func (s *Server) routes() *http.ServeMux {
 
 	// LDAP configuration (server.config permission)
 	mux.HandleFunc("GET /api/auth/ldap/config", s.requirePermission(auth.PermServerConfig, s.handleGetLDAPConfig))
-	mux.HandleFunc("PUT /api/auth/ldap/config", s.broadcasts(eventsModule.SettingsLDAP, s.requirePermission(auth.PermServerConfig, s.handleSaveLDAPConfig)))
+	mux.HandleFunc("PUT /api/auth/ldap/config", s.broadcasts(eventsModule.SettingsLDAP, s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleSaveLDAPConfig))))
 	mux.HandleFunc("POST /api/auth/ldap/test", s.requirePermission(auth.PermServerConfig, s.handleTestLDAPConnection))
 	mux.HandleFunc("POST /api/auth/ldap/verify", s.requireConsoleCaller(s.handleLDAPVerifyCredentials))
 
 	// OIDC/OAuth2 configuration (server.config permission)
 	mux.HandleFunc("GET /api/auth/oidc/config", s.requirePermission(auth.PermServerConfig, s.handleGetOIDCConfig))
-	mux.HandleFunc("PUT /api/auth/oidc/config", s.broadcasts(eventsModule.SettingsOIDC, s.requirePermission(auth.PermServerConfig, s.handleSaveOIDCConfig)))
+	mux.HandleFunc("PUT /api/auth/oidc/config", s.broadcasts(eventsModule.SettingsOIDC, s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleSaveOIDCConfig))))
 	mux.HandleFunc("POST /api/auth/oidc/test", s.requirePermission(auth.PermServerConfig, s.handleTestOIDCDiscovery))
 	// OIDC public endpoints (no auth — used by login page and IdP callback)
 	mux.HandleFunc("GET /api/auth/oidc/status", s.handleOIDCLoginStatus)
@@ -997,7 +1012,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/mesh/devices/{id}/desktop", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshDesktopTunnel, "mesh")))))
 	mux.HandleFunc("POST /api/mesh/devices/{id}/terminal", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshTerminalTunnel, "mesh")))))
 	mux.HandleFunc("POST /api/mesh/devices/{id}/files", s.requirePermission(auth.PermMeshFiles, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshFilesTunnel, "mesh")))))
-	mux.HandleFunc("POST /api/mesh/devices/{id}/share", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshShareCreate, "mesh")))))
+	mux.HandleFunc("POST /api/mesh/devices/{id}/share", s.requirePermission(auth.PermDeviceConnect, s.requirePermission(auth.PermGuestCreate, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshShareCreate, "mesh"))))))
 	mux.HandleFunc("GET /api/mesh/share/validate", s.handleMeshShareValidate)
 
 	// Guest Access Links (temporary NeoDesk Viewer allowlist links)
@@ -1006,7 +1021,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("DELETE /api/guest/access-links/{id}", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessRevoke))
 	mux.HandleFunc("GET /api/guest/access-links/validate", s.handleGuestAccessValidate)
 	mux.HandleFunc("POST /api/guest/access-links/consume", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessConsume))
-	mux.HandleFunc("POST /api/guest/access-links/events", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessEvent))
+	mux.HandleFunc("POST /api/guest/access-links/events", s.inProcessOnly(s.handleGuestAccessEvent))
 	mux.HandleFunc("GET /api/guest/access-links/peers", s.handleGuestAccessPeers)
 	mux.HandleFunc("POST /api/mesh/devices/{id}/tcp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshTcpRelay, "mesh")))))
 	mux.HandleFunc("POST /api/mesh/devices/{id}/udp", s.requirePermission(auth.PermDeviceConnect, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshUdpRelay, "mesh")))))
@@ -1077,6 +1092,14 @@ func (s *Server) ListenerHandler() http.Handler {
 	return s.deviceChatGate(s.secureEnvelopeMiddleware(s.authMiddleware(metrics.RecordPattern(s.mux.get(s)))))
 }
 
+// PortHandler is what the API port answers: ListenerHandler behind the
+// rule for callers outside this machine (outside.go). The signal server
+// answers its clients' HttpProxyRequest with it while the console, whose
+// client API takes over then, isn't up.
+func (s *Server) PortHandler() http.Handler {
+	return s.outsideGate(s.ListenerHandler())
+}
+
 // routePattern is the route table's pattern for r, for the route label of
 // a request a middleware answered before the table saw it.
 func (s *Server) routePattern(r *http.Request) string {
@@ -1092,7 +1115,7 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	s.httpSrv = &http.Server{
 		Addr:        addr,
-		Handler:     s.metrics.HTTP().MiddlewareWithLookup(s.outsideGate(s.ListenerHandler()), s.routePattern),
+		Handler:     s.metrics.HTTP().MiddlewareWithLookup(s.PortHandler(), s.routePattern),
 		ReadTimeout: 10 * time.Second,
 		// No WriteTimeout — WebSocket connections need unlimited write time.
 		// Individual REST handlers are responsible for their own deadlines.
@@ -1624,6 +1647,10 @@ func (s *Server) handleClientPeersList(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	if atClientPort(r) {
+		s.handleClientPeer(w, r, id)
+		return
+	}
 
 	// Org scope check: org-scoped users can only access devices in their org.
 	if !s.deviceInScope(w, r, id) {
@@ -2273,13 +2300,22 @@ func (s *Server) handleSetConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Value string `json:"value"`
+		Value *string `json:"value"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		return
 	}
-	if err := s.db.SetConfig(key, body.Value); err != nil {
+	values, written := configValuesOf(key)
+	if !written {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": key + " can't be set with this route"})
+		return
+	}
+	if body.Value == nil || !values.ok(*body.Value) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": key + " takes only " + values.takes})
+		return
+	}
+	if err := s.db.SetConfig(key, *body.Value); err != nil {
 		writeInternalError(w, err, "SetConfig")
 		return
 	}
@@ -2373,6 +2409,8 @@ func (s *Server) handlePeerStatus(w http.ResponseWriter, r *http.Request) {
 
 // handlePeerAvailability returns server-observed status transitions for one local day.
 // GET /api/peers/{id}/availability?day=YYYY-MM-DD&tz_offset_minutes=<js getTimezoneOffset()>
+// from and to give the day's start and end themselves: a day the clocks
+// change on has 23 or 25 hours, which one offset can't say.
 func (s *Server) handlePeerAvailability(w http.ResponseWriter, r *http.Request) {
 	if refused := renamed.InQuery(renamed.Availability, r.URL.Query()); refused != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": refused})
@@ -2404,6 +2442,15 @@ func (s *Server) handlePeerAvailability(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid day; expected YYYY-MM-DD"})
 		return
+	}
+	if start, end := r.URL.Query().Get("from"), r.URL.Query().Get("to"); start != "" || end != "" {
+		var ferr, terr error
+		from, ferr = time.Parse(time.RFC3339, start)
+		to, terr = time.Parse(time.RFC3339, end)
+		if ferr != nil || terr != nil || !to.After(from) || to.Sub(from) > 48*time.Hour {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid from or to; expected the start and end of one day, like " + httpx.TimeExample})
+			return
+		}
 	}
 
 	events := []*db.PeerAvailabilityEvent{}
@@ -3103,6 +3150,9 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		access = ""
 	}
+	// The computer applies none of this until an administrator there allowed
+	// this server
+	waits := s.verifiedIdentity(id).WaitsForAdministrator
 	policy, err := s.db.GetAccessPolicy(id)
 	if err != nil && !db.IsNoRows(err) {
 		log.Printf("[API] access policy of %s: %v", id, err)
@@ -3111,7 +3161,7 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		// No policy = defaults (all disabled)
-		writeJSON(w, http.StatusOK, map[string]any{
+		out := map[string]any{
 			"peer_id":             id,
 			"org_id":              orgID,
 			"org_mode":            orgMode,
@@ -3127,7 +3177,11 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 			"allowed_operators":   "",
 			"updated_at":          nil,
 			"updated_by":          "",
-		})
+		}
+		if waits {
+			out["waits_for_administrator"] = true
+		}
+		writeJSON(w, http.StatusOK, out)
 		return
 	}
 
@@ -3137,7 +3191,8 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 		OrgMode          *string  `json:"org_mode"`
 		OrgOperators     []string `json:"org_operators"`
 		UnattendedAccess string   `json:"unattended_access"`
-	}{policy, orgID, orgMode, orgOperators, access})
+		Waits            bool     `json:"waits_for_administrator,omitempty"`
+	}{policy, orgID, orgMode, orgOperators, access, waits})
 }
 
 func (s *Server) handleSaveAccessPolicy(w http.ResponseWriter, r *http.Request) {

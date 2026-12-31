@@ -237,6 +237,25 @@ func TestStartupCheckCleansUp(t *testing.T) {
 	}
 }
 
+// Without hard links the rollback keeps the replaced binary as a copy.
+func TestRollbackWithoutLinks(t *testing.T) {
+	in := newInstall(t)
+	in.gh.serve(newTestRelease("3.6.0", newCommit, BranchStable))
+	ops := osFileOps()
+	ops.link = func(string, string) error { return errors.New("no links here") }
+	in.svc.ops = ops
+	installed(t, in, newCommit)
+	if _, err := in.svc.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if in.binaryContent() != string(binaryFor("3.5.0", oldCommit)) {
+		t.Error("the old binary is not back")
+	}
+	if prev, _ := os.ReadFile(in.binary + ".prev"); string(prev) != string(binaryFor("3.6.0", newCommit)) {
+		t.Error("the replaced binary is not kept")
+	}
+}
+
 // The operator's rollback swaps the two binaries, so a second one undoes
 // the first.
 func TestRollbackCommand(t *testing.T) {

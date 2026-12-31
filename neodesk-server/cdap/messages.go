@@ -164,6 +164,9 @@ type DeviceConn struct {
 	Token       string
 	TokenExpiry time.Time
 	SessionID   string
+	// signedIn asks again whether the credential of the sign-in is still
+	// good, and for which role. It returns errSignedOut when it isn't.
+	signedIn func() (role string, err error)
 
 	// Timestamps
 	ConnectedAt   time.Time

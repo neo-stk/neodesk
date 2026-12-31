@@ -1,7 +1,6 @@
 package limits
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -96,16 +95,29 @@ var wanMethods = map[string][]string{
 	"/api/record": {"POST"},
 }
 
-// companionUpdatePrefix is where the files installed Companions update
-// from are (companionupdates).
-const companionUpdatePrefix = "/api/companion-update/"
+// Where the files installed Companions and NeoDesk Headless update from are
+// (companionupdates).
+const (
+	companionUpdatePrefix = "/api/companion-update/"
+	headlessUpdatePrefix  = "/api/headless-update/"
+)
 
 // wanPatterns are the paths with a parameter that take GET only.
 var wanPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^/api/peer-key/[a-zA-Z0-9_-]{1,32}$`),
-	// the files installed Companions update from (companionupdates)
-	regexp.MustCompile(`^/api/companion-update/(generic|embedded)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$`),
+	// the files installed Companions and NeoDesk Headless update from
+	// (companionupdates)
+	regexp.MustCompile(`^/api/(companion-update/(generic|embedded)|headless-update)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$`),
 }
+
+// PeerPath reports the path of one device by a plain device ID, which takes
+// GET only and is answered from the account's /api/peers. "online" is a list
+// of the server's API, which this port doesn't have.
+func PeerPath(p string) bool {
+	return wanPeer.MatchString(p) && p != "/api/peers/online"
+}
+
+var wanPeer = regexp.MustCompile(`^/api/peers/[A-Za-z0-9_-]{6,16}$`)
 
 // wanAssignPath is the app's --assign, with up to a dozen names and a note
 // the administrator writes.
@@ -234,7 +246,12 @@ func bodyLimit(path string) int64 {
 
 // SealedBody is the most bytes a request for path may have in an envelope. It
 // is the same on every port that takes sealed requests.
-func SealedBody(path string) int64 { return sealedLimit(bodyLimit(path)) }
+func SealedBody(path string) int64 {
+	if path == wanRecordUpload {
+		return sealedLimit(SealedPiece)
+	}
+	return sealedLimit(bodyLimit(path))
+}
 
 // largeBodies bounds the heartbeats above heartbeatsize.Plain that are in
 // memory at once. Whoever sends one proves nothing before it was read whole
@@ -280,7 +297,26 @@ const (
 	wanRecordUpload      = "/api/record"
 	wanRecordUploadLimit = 16_000_000
 	wanRecordUploadTime  = 5 * time.Minute
+	// SealedPiece is the most bytes one sealed upload carries: opening it
+	// takes several times that in memory. The recording rule tells the apps
+	SealedPiece = 4_000_000
 )
+
+// recordingBusy is the answer to an upload that has to wait: 429 or 503 with
+// Retry-After.
+type recordingBusy struct {
+	Success bool   `json:"success"`
+	Error   string `json:"error"`
+	Code    string `json:"code"`
+}
+
+const recordingBusyCode = "recording_busy"
+
+// RefuseBusy answers a recording upload there is no room for now.
+func RefuseBusy(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Retry-After", "5")
+	httpx.WriteJSON(w, r, http.StatusServiceUnavailable, recordingBusy{Error: "Too many large requests", Code: recordingBusyCode})
+}
 
 // viewerUpload is where the browser viewer uploads the recordings it makes,
 // on the console's port only.
@@ -301,7 +337,7 @@ func recorder(r *http.Request) string {
 	if id := ViewerRecording(r); id != "" {
 		return "recording|" + id
 	}
-	if isRecordUpload(r) {
+	if IsRecordUpload(r) {
 		return wanDeviceKey(r, wanRecordUpload, nil)
 	}
 	return ""
@@ -364,8 +400,8 @@ func (b *recordingBudget) take(w http.ResponseWriter, r *http.Request) (counted 
 	return r.WithContext(context.WithValue(r.Context(), recordingCounted{}, true)), true, true
 }
 
-// isRecordUpload reports a recording upload.
-func isRecordUpload(r *http.Request) bool {
+// IsRecordUpload reports a recording upload of the apps.
+func IsRecordUpload(r *http.Request) bool {
 	return r.Method == http.MethodPost && httpx.RawPath(r) == wanRecordUpload
 }
 
@@ -377,6 +413,8 @@ func isRecordUpload(r *http.Request) bool {
 type Uploads struct {
 	// Wait is how long an upload waits for room
 	Wait time.Duration
+
+	most, mostPerAddress, mostPerDevice int64
 
 	mu    sync.Mutex
 	total int64
@@ -398,7 +436,21 @@ const (
 
 // NewUploads is the bound of one server.
 func NewUploads() *Uploads {
-	return &Uploads{Wait: wanUploadWait, by: map[string]int64{}, freed: make(chan struct{})}
+	return newUploads(wanUploadWait, wanUploads, wanUploadsPerAddress, wanUploadsPerDevice)
+}
+
+func newUploads(wait time.Duration, most, perAddress, perDevice int64) *Uploads {
+	return &Uploads{Wait: wait, most: most, mostPerAddress: perAddress, mostPerDevice: perDevice, by: map[string]int64{}, freed: make(chan struct{})}
+}
+
+// newOpenings is the turns to open a sealed upload that has arrived: four at
+// once, three of one address, one of one computer. Each has the piece up to
+// four times in memory.
+func newOpenings() *Uploads { return newUploads(10*time.Second, 4, 3, 1) }
+
+// Turn waits for the turn to open an upload; done ends it.
+func (u *Uploads) Turn(ctx context.Context, address, device string) (done func(), ok bool) {
+	return u.take(ctx, bucketKey(address), device, 1)
 }
 
 // uploadHeld marks a request whose body has its room already.
@@ -430,15 +482,15 @@ func (u *Uploads) Hold(r *http.Request, address, device string, limit int64) (he
 // gives it back.
 func (u *Uploads) take(ctx context.Context, address, device string, size int64) (done func(), ok bool) {
 	address, device = "address|"+address, "device|"+device
-	perDevice := int64(wanUploadsPerDevice)
+	perDevice := u.mostPerDevice
 	if device == "device|" {
-		perDevice = wanUploads
+		perDevice = u.most
 	}
 	timer := time.NewTimer(u.Wait)
 	defer timer.Stop()
 	for {
 		u.mu.Lock()
-		if u.total+size <= wanUploads && u.by[address]+size <= wanUploadsPerAddress && u.by[device]+size <= perDevice {
+		if u.total+size <= u.most && u.by[address]+size <= u.mostPerAddress && u.by[device]+size <= perDevice {
 			u.total += size
 			u.by[address] += size
 			u.by[device] += size
@@ -589,6 +641,33 @@ type wanMessage struct {
 	Error string `json:"error"`
 }
 
+// minute is the window of the client API port's limiters.
+const minute = 60 * 1000
+
+// wanAddressKey counts requests per client address.
+func wanAddressKey(clientIP func(*http.Request) string) func(*http.Request) string {
+	return func(r *http.Request) string {
+		if ip := clientIP(r); ip != "" {
+			return bucketKey(ip)
+		}
+		return "unknown"
+	}
+}
+
+// newCompanionUpdates is the limiter of the update files,
+// wanCompanionUpdates a minute per address.
+func newCompanionUpdates(clientIP func(*http.Request) string, now func() time.Time, skip func(*http.Request, string) bool) *Limiter {
+	return New(Config{Name: "wanCompanionUpdateLimiter", WindowMs: minute, Max: wanCompanionUpdates, Message: wanMessage{"Too many requests"},
+		Key: wanAddressKey(clientIP), Now: now, Skip: skip})
+}
+
+// CompanionUpdates is the limiter of the update files for a port that
+// serves them outside WANStack. It counts every request it sees, so it
+// goes in front of the files' handler only.
+func CompanionUpdates(clientIP func(*http.Request) string) *Limiter {
+	return newCompanionUpdates(clientIP, nil, nil)
+}
+
 // WANStack is what every request on the client API port passes, in this
 // order:
 //
@@ -604,7 +683,8 @@ type wanMessage struct {
 //  5. Limiters per minute: 60 per device for a request that names one
 //     (wanDeviceKey) with a ceiling of 6000 per address over all devices,
 //     else 60 per address; per address 180 for the sign-in poll (GET
-//     /api/oidc/auth-query), 3000 for GET of Companion update files
+//     /api/oidc/auth-query), 3000 for GET of update files, the
+//     Companions' and NeoDesk Headless's together
 //     (wanCompanionUpdates, outside the 60), 600 for GET
 //     /api/telemetry/key (also outside the 60), 5 for /api/login and
 //     /api/logout; 20 for POST under /api/audit/, per device where the
@@ -645,19 +725,14 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			logging.Logf("client-api", "%s", line)
 		}
 	}
-	key := func(r *http.Request) string {
-		if ip := opts.ClientIP(r); ip != "" {
-			return bucketKey(ip)
-		}
-		return "unknown"
-	}
-	const minute = 60 * 1000
+	key := wanAddressKey(opts.ClientIP)
 	// The desktop app asks for the result of a browser sign-in every
 	// second until the person allowed it, next to its own calls; within
 	// the 60 of everything else it got 429 after about a minute.
 	isSignInPoll := func(r *http.Request) bool { return httpx.RawPath(r) == wanSignInPollPath }
 	isCompanionUpdate := func(r *http.Request) bool {
-		return r.Method == http.MethodGet && strings.HasPrefix(httpx.RawPath(r), companionUpdatePrefix)
+		p := httpx.RawPath(r)
+		return r.Method == http.MethodGet && (strings.HasPrefix(p, companionUpdatePrefix) || strings.HasPrefix(p, headlessUpdatePrefix))
 	}
 	// Without the server's key an app seals nothing, so its fetch doesn't
 	// compete with what else goes on behind the address
@@ -674,8 +749,8 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 		}})
 	keyFetches := New(Config{Name: "wanTelemetryKeyLimiter", WindowMs: minute, Max: TelemetryKeysPerAddress, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
 		Skip: func(r *http.Request, _ string) bool { return !isKeyFetch(r) || device(r) != "" }})
-	companionUpdates := New(Config{Name: "wanCompanionUpdateLimiter", WindowMs: minute, Max: wanCompanionUpdates, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
-		Skip: func(r *http.Request, _ string) bool { return !isCompanionUpdate(r) || device(r) != "" }})
+	companionUpdates := newCompanionUpdates(opts.ClientIP, opts.Now,
+		func(r *http.Request, _ string) bool { return !isCompanionUpdate(r) || device(r) != "" })
 	ceiling := New(Config{Name: "wanAddressCeiling", WindowMs: minute, Max: wanAddressCeiling, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
 		Skip: func(r *http.Request, _ string) bool { return device(r) == "" }})
 	isAddressBook := func(r *http.Request) bool { return wanAddressBookEntryAPI(httpx.RawPath(r)) }
@@ -703,7 +778,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			return p != "/api/login" && p != "/api/logout"
 		}})
 
-	recordings := newRecordingBudget(Config{Name: "wanRecordingLimiter", Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now}, opts.LiveToken)
+	recordings := newRecordingBudget(Config{Name: "wanRecordingLimiter", Message: recordingBusy{Error: "Too many requests", Code: recordingBusyCode}, Key: key, Now: opts.Now}, opts.LiveToken)
 	large := &largeBodies{by: map[string]int{}}
 	return func(next http.Handler) http.Handler {
 		inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -714,7 +789,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			}
 			limit := bodyLimit(p)
 			if p != "/api/heartbeat" && r.Header.Get("X-NeoDesk-Envelope") == "1" {
-				limit = sealedLimit(limit)
+				limit = SealedBody(p)
 			}
 			// A body that names the device is read before the limiters
 			// count; its errors are answered after them, as for any body
@@ -749,11 +824,11 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 					return
 				}
 			}
-			if r.Method == http.MethodPost && !isJSON(r.Header.Get("Content-Type")) && !isRecordUpload(r) {
+			if r.Method == http.MethodPost && !isJSON(r.Header.Get("Content-Type")) && !IsRecordUpload(r) {
 				httpx.WriteJSON(w, r, http.StatusUnsupportedMediaType, wanMessage{"Content-Type must be application/json"})
 				return
 			}
-			if isRecordUpload(r) {
+			if IsRecordUpload(r) {
 				// What is refused here has not sent its body yet
 				w.Header().Set("Connection", "close")
 				device := ""
@@ -765,7 +840,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 				}
 				held, done, ok := opts.Uploads.Hold(r, opts.ClientIP(r), device, limit)
 				if !ok {
-					httpx.WriteJSON(w, r, http.StatusServiceUnavailable, wanMessage{"Too many large requests"})
+					RefuseBusy(w, r)
 					return
 				}
 				defer done()
@@ -786,7 +861,11 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 				body = append(body, rest...)
 			}
 			if !read {
-				body, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
+				size := int64(0)
+				if IsRecordUpload(r) {
+					size = r.ContentLength
+				}
+				body, err = httpx.ReadHeld(r.Body, size, limit+1)
 			}
 			if err != nil {
 				// The body did not arrive: in time (the listener's read
@@ -813,7 +892,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			if tw, ok := w.(*timeoutWriter); ok {
 				tw.arrived()
 			}
-			r.Body = io.NopCloser(bytes.NewReader(body))
+			r.Body = httpx.Held(body)
 			next.ServeHTTP(w, r)
 		})
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -863,7 +942,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 				inner.ServeHTTP(tw, r)
 			}()
 			timeout := opts.Timeout
-			if isRecordUpload(r) {
+			if IsRecordUpload(r) {
 				// The listener's read deadline is its ten seconds; a part
 				// of a recording takes longer. A writer that can't move it
 				// (a test's) has none.
@@ -905,6 +984,10 @@ func isJSON(contentType string) bool {
 	return (err == nil || errors.Is(err, mime.ErrInvalidMediaParameter)) && mediaType == "application/json"
 }
 
+// WANListed reports whether the client API port's path list has path, with
+// whatever methods.
+func WANListed(path string) bool { return wanPathStatus(path, http.MethodOptions) == 0 }
+
 // wanPathStatus is 0 for a path and method the client API port takes,
 // else 404 or 405.
 func wanPathStatus(p, method string) int {
@@ -924,13 +1007,11 @@ func wanPathStatus(p, method string) int {
 				return 0
 			}
 		}
-		for _, pattern := range wanPatterns {
-			if pattern.MatchString(p) {
-				if method != http.MethodGet && method != http.MethodOptions {
-					return http.StatusMethodNotAllowed
-				}
-				return 0
+		if PeerPath(p) || slices.ContainsFunc(wanPatterns, func(pattern *regexp.Regexp) bool { return pattern.MatchString(p) }) {
+			if method != http.MethodGet && method != http.MethodOptions {
+				return http.StatusMethodNotAllowed
 			}
+			return 0
 		}
 		return http.StatusNotFound
 	}

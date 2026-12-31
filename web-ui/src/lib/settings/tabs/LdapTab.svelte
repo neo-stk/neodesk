@@ -38,6 +38,7 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { SettingsFilter } from '#lib/ui/settings/filter.svelte.ts';
 	import RoleMapEditor from '../RoleMapEditor.svelte';
+	import SuperAdminOnly from '../SuperAdminOnly.svelte';
 	import {
 		formatRoleMap,
 		ldapFromServer,
@@ -335,294 +336,300 @@
 		{:else if !loaded}
 			<States kind="loading" />
 		{:else}
-			<SettingsGroup
-				id="ldap-form"
-				title={tf('settings.ldap.signin_title', 'Directory sign-in')}
-				consequence={t('settings.signin.ldap_effect')}
-			>
-				{@render toggle('enabled', t('settings.ldap_enabled'), t('settings.signin.ldap_enabled_hint'))}
-				{#if !v.enabled}<div class="row-note">{@render offNote()}</div>{/if}
-			</SettingsGroup>
+			<SuperAdminOnly>
+				<SettingsGroup
+					id="ldap-form"
+					title={tf('settings.ldap.signin_title', 'Directory sign-in')}
+					consequence={t('settings.signin.ldap_effect')}
+				>
+					{@render toggle('enabled', t('settings.ldap_enabled'), t('settings.signin.ldap_enabled_hint'))}
+					{#if !v.enabled}<div class="row-note">{@render offNote()}</div>{/if}
+				</SettingsGroup>
 
-			<SettingsGroup
-				id="ldap-connection"
-				title={t('settings.ldap_connection')}
-				description={tf('settings.ldap.connection_note', 'Where the console reaches your directory server.')}
-			>
-				{#snippet actions()}
-					<Button id="ldap-test-btn" size="sm" busy={testing} onclick={() => void runTest()}
-						>{testing ? t('settings.ldap_testing') : t('settings.ldap_test_connection')}</Button
+				<SettingsGroup
+					id="ldap-connection"
+					title={t('settings.ldap_connection')}
+					description={tf(
+						'settings.ldap.connection_note',
+						'Where the console reaches your directory server.'
+					)}
+				>
+					{#snippet actions()}
+						<Button id="ldap-test-btn" size="sm" busy={testing} onclick={() => void runTest()}
+							>{testing ? t('settings.ldap_testing') : t('settings.ldap_test_connection')}</Button
+						>
+					{/snippet}
+					<div class="test-line"><FormStatus message={test.message} tone={test.tone} /></div>
+					{@render text(
+						'host',
+						t('settings.ldap_host'),
+						tf(
+							'settings.ldap.host_help',
+							'Host name or IP address of the directory server, without ldap:// and without a port. For example ldap.example.com.'
+						),
+						{ mono: true }
+					)}
+					<SettingRow
+						id="ldap-port"
+						label={t('settings.ldap_port')}
+						help={tf('settings.ldap.port_help', 'Usually 389, or 636 with LDAPS. Empty: the usual port.')}
+						changed={draft.isChanged('port')}
+						error={errorOf('port')}
 					>
-				{/snippet}
-				<div class="test-line"><FormStatus message={test.message} tone={test.tone} /></div>
-				{@render text(
-					'host',
-					t('settings.ldap_host'),
-					tf(
-						'settings.ldap.host_help',
-						'Host name or IP address of the directory server, without ldap:// and without a port. For example ldap.example.com.'
-					),
-					{ mono: true }
-				)}
-				<SettingRow
-					id="ldap-port"
-					label={t('settings.ldap_port')}
-					help={tf('settings.ldap.port_help', 'Usually 389, or 636 with LDAPS. Empty: the usual port.')}
-					changed={draft.isChanged('port')}
-					error={errorOf('port')}
-				>
-					{#snippet control(f)}
-						<Input
-							id={f.id}
-							describedby={f.describedby}
-							invalid={f.invalid}
-							type="number"
-							min="1"
-							max="65535"
-							width="short"
-							value={v.port}
-							oninput={(e) => set('port', numberFrom(e))}
-						/>
-					{/snippet}
-				</SettingRow>
-				{@render toggle(
-					'use_tls',
-					t('settings.ldap_use_tls'),
-					tf(
-						'settings.ldap.tls_help',
-						'Connect with TLS from the start, usually on port 636. Turning it on or off moves the port along.'
-					),
-					setTls
-				)}
-				{@render toggle(
-					'start_tls',
-					t('settings.ldap_start_tls'),
-					tf(
-						'settings.ldap.start_tls_help',
-						'Start without TLS on the usual port and switch to TLS before signing in.'
-					)
-				)}
-				<h3 class="rows-subhead" id="ldap-advanced">{t('settings.connection_mode_advanced')}</h3>
-				{@render toggle(
-					'skip_tls_verify',
-					t('settings.ldap_skip_verify'),
-					tf(
-						'settings.ldap.skip_verify_help',
-						'Accepts any certificate from the directory. Use it only to test with a self-signed certificate.'
-					)
-				)}
-				<SettingRow
-					id="ldap-conn-timeout"
-					label={t('settings.ldap_timeout')}
-					help={tf(
-						'settings.ldap.timeout_help',
-						'Seconds to wait for the directory, when connecting and for each answer. Empty: 10 seconds.'
+						{#snippet control(f)}
+							<Input
+								id={f.id}
+								describedby={f.describedby}
+								invalid={f.invalid}
+								type="number"
+								min="1"
+								max="65535"
+								width="short"
+								value={v.port}
+								oninput={(e) => set('port', numberFrom(e))}
+							/>
+						{/snippet}
+					</SettingRow>
+					{@render toggle(
+						'use_tls',
+						t('settings.ldap_use_tls'),
+						tf(
+							'settings.ldap.tls_help',
+							'Connect with TLS from the start, usually on port 636. Turning it on or off moves the port along.'
+						),
+						setTls
 					)}
-					changed={draft.isChanged('conn_timeout_seconds')}
-					error={errorOf('conn_timeout_seconds')}
-				>
-					{#snippet control(f)}
-						<Input
-							id={f.id}
-							describedby={f.describedby}
-							invalid={f.invalid}
-							type="number"
-							min="1"
-							max="120"
-							width="short"
-							value={v.conn_timeout_seconds}
-							oninput={(e) => set('conn_timeout_seconds', numberFrom(e))}
-						/>
-					{/snippet}
-				</SettingRow>
-			</SettingsGroup>
+					{@render toggle(
+						'start_tls',
+						t('settings.ldap_start_tls'),
+						tf(
+							'settings.ldap.start_tls_help',
+							'Start without TLS on the usual port and switch to TLS before signing in.'
+						)
+					)}
+					<h3 class="rows-subhead" id="ldap-advanced">{t('settings.connection_mode_advanced')}</h3>
+					{@render toggle(
+						'skip_tls_verify',
+						t('settings.ldap_skip_verify'),
+						tf(
+							'settings.ldap.skip_verify_help',
+							'Accepts any certificate from the directory. Use it only to test with a self-signed certificate.'
+						)
+					)}
+					<SettingRow
+						id="ldap-conn-timeout"
+						label={t('settings.ldap_timeout')}
+						help={tf(
+							'settings.ldap.timeout_help',
+							'Seconds to wait for the directory, when connecting and for each answer. Empty: 10 seconds.'
+						)}
+						changed={draft.isChanged('conn_timeout_seconds')}
+						error={errorOf('conn_timeout_seconds')}
+					>
+						{#snippet control(f)}
+							<Input
+								id={f.id}
+								describedby={f.describedby}
+								invalid={f.invalid}
+								type="number"
+								min="1"
+								max="120"
+								width="short"
+								value={v.conn_timeout_seconds}
+								oninput={(e) => set('conn_timeout_seconds', numberFrom(e))}
+							/>
+						{/snippet}
+					</SettingRow>
+				</SettingsGroup>
 
-			<SettingsGroup
-				id="ldap-bind"
-				title={t('settings.ldap_bind_mode')}
-				description={tf(
-					'settings.ldap.bind_note',
-					'Either a service account searches for the person, or the console signs in with a name built from what they typed.'
-				)}
-			>
-				{@render toggle(
-					'direct_bind',
-					t('settings.ldap_direct_bind'),
-					tf(
-						'settings.ldap.direct_bind_help',
-						'Sign in with a DN built from the name the person types, without a service account.'
-					),
-					undefined,
-					'ldap-direct-bind-fields ldap-bind-search-fields'
-				)}
-				<!-- The service account's fields: only without direct bind (and while the filter looks) -->
-				<ShowWhen
-					id="ldap-bind-search-fields"
-					class="when-off setting-rows-when"
-					when={!v.direct_bind || filter.active}
+				<SettingsGroup
+					id="ldap-bind"
+					title={t('settings.ldap_bind_mode')}
+					description={tf(
+						'settings.ldap.bind_note',
+						'Either a service account searches for the person, or the console signs in with a name built from what they typed.'
+					)}
 				>
-					{@render text(
-						'bind_dn',
-						t('settings.ldap_bind_dn'),
+					{@render toggle(
+						'direct_bind',
+						t('settings.ldap_direct_bind'),
 						tf(
-							'settings.ldap.bind_dn_help',
-							'A read-only account that searches for people. For example cn=readonly,dc=example,dc=com.'
+							'settings.ldap.direct_bind_help',
+							'Sign in with a DN built from the name the person types, without a service account.'
 						),
+						undefined,
+						'ldap-direct-bind-fields ldap-bind-search-fields'
+					)}
+					<!-- The service account's fields: only without direct bind (and while the filter looks) -->
+					<ShowWhen
+						id="ldap-bind-search-fields"
+						class="when-off setting-rows-when"
+						when={!v.direct_bind || filter.active}
+					>
+						{@render text(
+							'bind_dn',
+							t('settings.ldap_bind_dn'),
+							tf(
+								'settings.ldap.bind_dn_help',
+								'A read-only account that searches for people. For example cn=readonly,dc=example,dc=com.'
+							),
+							{ mono: true }
+						)}
+						{@render text(
+							'bind_password',
+							t('settings.ldap_bind_password'),
+							tf('settings.ldap.bind_password_help', 'The password of the service account.'),
+							{ password: true }
+						)}
+						{@render text(
+							'user_filter',
+							t('settings.ldap_user_filter'),
+							tf(
+								'settings.ldap.user_filter_help',
+								'How a person is found by the name they type, with {{username}} where the name goes. Empty: (sAMAccountName={{username}}). For example (uid={{username}}).'
+							),
+							{ mono: true }
+						)}
+					</ShowWhen>
+					<ShowWhen
+						id="ldap-direct-bind-fields"
+						class="setting-rows-when"
+						when={v.direct_bind || filter.active}
+					>
+						{@render text(
+							'direct_bind_dn',
+							t('settings.ldap_direct_bind_dn'),
+							tf(
+								'settings.ldap.direct_bind_dn_help',
+								'The DN to sign in with, with {{username}} where the name goes. For example uid={{username}},ou=users,dc=example,dc=com.'
+							),
+							{ mono: true }
+						)}
+					</ShowWhen>
+					<!-- Used both ways: direct bind searches groups under it too -->
+					{@render text(
+						'base_dn',
+						t('settings.ldap_base_dn'),
+						tf('settings.ldap.base_dn_help', 'Where people are searched. For example dc=example,dc=com.'),
 						{ mono: true }
 					)}
+					<div class="rows-subhead" id="ldap-attrs">
+						<h3>{t('settings.ldap_user_attrs')}</h3>
+						<p class="subhead-note">{t('settings.signin.attrs_note')}</p>
+					</div>
 					{@render text(
-						'bind_password',
-						t('settings.ldap_bind_password'),
-						tf('settings.ldap.bind_password_help', 'The password of the service account.'),
-						{ password: true }
-					)}
-					{@render text(
-						'user_filter',
-						t('settings.ldap_user_filter'),
+						'user_attr_id',
+						t('settings.ldap_attr_id'),
 						tf(
-							'settings.ldap.user_filter_help',
-							'How a person is found by the name they type, with {{username}} where the name goes. Empty: (sAMAccountName={{username}}). For example (uid={{username}}).'
-						),
-						{ mono: true }
+							'settings.ldap.attr_id_help',
+							'The attribute with the sign-in name. For example sAMAccountName or uid.'
+						)
 					)}
-				</ShowWhen>
-				<ShowWhen
-					id="ldap-direct-bind-fields"
-					class="setting-rows-when"
-					when={v.direct_bind || filter.active}
-				>
 					{@render text(
-						'direct_bind_dn',
-						t('settings.ldap_direct_bind_dn'),
-						tf(
-							'settings.ldap.direct_bind_dn_help',
-							'The DN to sign in with, with {{username}} where the name goes. For example uid={{username}},ou=users,dc=example,dc=com.'
-						),
-						{ mono: true }
+						'user_attr_email',
+						t('settings.ldap_attr_email'),
+						tf('settings.ldap.attr_email_help', 'For example mail.')
 					)}
-				</ShowWhen>
-				<!-- Used both ways: direct bind searches groups under it too -->
-				{@render text(
-					'base_dn',
-					t('settings.ldap_base_dn'),
-					tf('settings.ldap.base_dn_help', 'Where people are searched. For example dc=example,dc=com.'),
-					{ mono: true }
-				)}
-				<div class="rows-subhead" id="ldap-attrs">
-					<h3>{t('settings.ldap_user_attrs')}</h3>
-					<p class="subhead-note">{t('settings.signin.attrs_note')}</p>
-				</div>
-				{@render text(
-					'user_attr_id',
-					t('settings.ldap_attr_id'),
-					tf(
-						'settings.ldap.attr_id_help',
-						'The attribute with the sign-in name. For example sAMAccountName or uid.'
-					)
-				)}
-				{@render text(
-					'user_attr_email',
-					t('settings.ldap_attr_email'),
-					tf('settings.ldap.attr_email_help', 'For example mail.')
-				)}
-				{@render text(
-					'user_attr_name',
-					t('settings.ldap_attr_name'),
-					tf('settings.ldap.attr_name_help', 'For example displayName or cn.')
-				)}
-			</SettingsGroup>
+					{@render text(
+						'user_attr_name',
+						t('settings.ldap_attr_name'),
+						tf('settings.ldap.attr_name_help', 'For example displayName or cn.')
+					)}
+				</SettingsGroup>
 
-			<SettingsGroup
-				id="ldap-groups"
-				title={t('settings.ldap_group_mapping')}
-				description={tf('settings.ldap.groups_note', 'Which role people get, from the groups they are in.')}
-				consequence={tf(
-					'settings.ldap.groups_effect',
-					'A person gets the role at each sign-in through the directory.'
-				)}
-			>
-				{@render text(
-					'group_base_dn',
-					t('settings.ldap_group_base_dn'),
-					tf(
-						'settings.ldap.group_base_dn_help',
-						'Where groups are searched. Empty: the Base DN. For example ou=groups,dc=example,dc=com.'
-					),
-					{ mono: true }
-				)}
-				{@render text(
-					'group_filter',
-					t('settings.ldap_group_filter'),
-					tf(
-						'settings.ldap.group_filter_help',
-						"How a person's groups are found, with {{dn}} for the person's DN. For example (member={{dn}})."
-					),
-					{ mono: true }
-				)}
-				{@render text(
-					'group_attr_name',
-					t('settings.ldap_group_attr_name'),
-					tf(
-						'settings.ldap.group_attr_help',
-						'Role map entries can name a group by this attribute, besides its DN or CN. For example cn.'
-					)
-				)}
-				{@render toggle(
-					'allow_signup',
-					t('settings.ldap_allow_signup'),
-					t('settings.ldap_allow_signup_hint')
-				)}
-				<SettingRow
-					id="ldap-default-role"
-					label={t('settings.ldap_default_role')}
-					help={tf(
-						'settings.ldap.default_role_help',
-						'The role of people whose groups match no entry of the map below.'
+				<SettingsGroup
+					id="ldap-groups"
+					title={t('settings.ldap_group_mapping')}
+					description={tf('settings.ldap.groups_note', 'Which role people get, from the groups they are in.')}
+					consequence={tf(
+						'settings.ldap.groups_effect',
+						'A person gets the role at each sign-in through the directory.'
 					)}
-					changed={draft.isChanged('default_role')}
-					source={stored('default_role')}
-					error={errorOf('default_role')}
 				>
-					{#snippet control(f)}
-						<Select
-							id={f.id}
-							describedby={[f.describedby, roleHint && 'ldap-default-role-hint'].filter(Boolean).join(' ') ||
-								undefined}
-							invalid={f.invalid}
-							options={roleOptions}
-							bind:value={() => v.default_role, (r) => set('default_role', r)}
-						/>
-						{#if roleHint}<p class="field-now" id="ldap-default-role-hint">{roleHint}</p>{/if}
-					{/snippet}
-				</SettingRow>
-				<SettingRow
-					id="ldap-group-role-map"
-					label={t('settings.ldap_group_role_map')}
-					help={tf(
-						'settings.ldap.role_map_help',
-						'One entry per group: the group by its DN or name, and the role its people get. For example CN=NeoDesk Admins,OU=Groups,DC=example,DC=com with Administrator.'
+					{@render text(
+						'group_base_dn',
+						t('settings.ldap_group_base_dn'),
+						tf(
+							'settings.ldap.group_base_dn_help',
+							'Where groups are searched. Empty: the Base DN. For example ou=groups,dc=example,dc=com.'
+						),
+						{ mono: true }
 					)}
-					group
-					changed={draft.isChanged('group_role_map')}
-					source={stored('group_role_map')}
-					error={refused.group_role_map ?? ''}
-				>
-					{#snippet control(f)}
-						<RoleMapEditor
-							id={f.id}
-							describedby={f.describedby}
-							rows={v.group_role_map}
-							{roles}
-							problems={mapRowProblems}
-							onchange={(rows) => set('group_role_map', rows)}
-							groupLabel={(n) => tf('settings.signin.map_group_n', 'Group {n}', { n: formatNumber(n) })}
-							roleLabel={(n) =>
-								tf('settings.signin.map_role_n', 'Role for group {n}', { n: formatNumber(n) })}
-							addLabel={tf('settings.signin.map_add', 'Add a group')}
-						/>
-					{/snippet}
-				</SettingRow>
-			</SettingsGroup>
+					{@render text(
+						'group_filter',
+						t('settings.ldap_group_filter'),
+						tf(
+							'settings.ldap.group_filter_help',
+							"How a person's groups are found, with {{dn}} for the person's DN. For example (member={{dn}})."
+						),
+						{ mono: true }
+					)}
+					{@render text(
+						'group_attr_name',
+						t('settings.ldap_group_attr_name'),
+						tf(
+							'settings.ldap.group_attr_help',
+							'Role map entries can name a group by this attribute, besides its DN or CN. For example cn.'
+						)
+					)}
+					{@render toggle(
+						'allow_signup',
+						t('settings.ldap_allow_signup'),
+						t('settings.ldap_allow_signup_hint')
+					)}
+					<SettingRow
+						id="ldap-default-role"
+						label={t('settings.ldap_default_role')}
+						help={tf(
+							'settings.ldap.default_role_help',
+							'The role of people whose groups match no entry of the map below.'
+						)}
+						changed={draft.isChanged('default_role')}
+						source={stored('default_role')}
+						error={errorOf('default_role')}
+					>
+						{#snippet control(f)}
+							<Select
+								id={f.id}
+								describedby={[f.describedby, roleHint && 'ldap-default-role-hint']
+									.filter(Boolean)
+									.join(' ') || undefined}
+								invalid={f.invalid}
+								options={roleOptions}
+								bind:value={() => v.default_role, (r) => set('default_role', r)}
+							/>
+							{#if roleHint}<p class="field-now" id="ldap-default-role-hint">{roleHint}</p>{/if}
+						{/snippet}
+					</SettingRow>
+					<SettingRow
+						id="ldap-group-role-map"
+						label={t('settings.ldap_group_role_map')}
+						help={tf(
+							'settings.ldap.role_map_help',
+							'One entry per group: the group by its DN or name, and the role its people get. For example CN=NeoDesk Admins,OU=Groups,DC=example,DC=com with Administrator.'
+						)}
+						group
+						changed={draft.isChanged('group_role_map')}
+						source={stored('group_role_map')}
+						error={refused.group_role_map ?? ''}
+					>
+						{#snippet control(f)}
+							<RoleMapEditor
+								id={f.id}
+								describedby={f.describedby}
+								rows={v.group_role_map}
+								{roles}
+								problems={mapRowProblems}
+								onchange={(rows) => set('group_role_map', rows)}
+								groupLabel={(n) => tf('settings.signin.map_group_n', 'Group {n}', { n: formatNumber(n) })}
+								roleLabel={(n) =>
+									tf('settings.signin.map_role_n', 'Role for group {n}', { n: formatNumber(n) })}
+								addLabel={tf('settings.signin.map_add', 'Add a group')}
+							/>
+						{/snippet}
+					</SettingRow>
+				</SettingsGroup>
+			</SuperAdminOnly>
 		{/if}
 	</SettingsBody>
 {/if}

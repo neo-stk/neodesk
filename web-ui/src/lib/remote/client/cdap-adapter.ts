@@ -23,6 +23,7 @@ import * as log from './log.ts';
 import { page } from './page.ts';
 import { pageControlFocused } from './page-focus.ts';
 import { RDVideo, type RDDecodedFrame } from './video.ts';
+import { WheelAccumulator } from './wheel.ts';
 
 function debugLog(...args: unknown[]): void {
 	if (page().NeoDesk?.debugRemote === true) {
@@ -38,26 +39,6 @@ const MOUSE_TYPE_WHEEL = 3;
 const MOUSE_BUTTON_LEFT = 1;
 const MOUSE_BUTTON_RIGHT = 2;
 const MOUSE_BUTTON_MIDDLE = 4;
-
-/** Normalize browser wheel deltas to ±1 (Windows agent multiplies by 120). */
-function normalizeWheelDelta(e: WheelEvent): { dx: number; dy: number } | null {
-	let rawDx = e.deltaX;
-	let rawDy = e.deltaY;
-	if (e.shiftKey && rawDy !== 0 && rawDx === 0) {
-		rawDx = rawDy;
-		rawDy = 0;
-	}
-	if (rawDx === 0 && rawDy === 0) return null;
-	let dx = 0;
-	let dy = 0;
-	if (Math.abs(rawDx) > Math.abs(rawDy)) {
-		dx = rawDx > 0 ? -1 : 1;
-	} else if (rawDy !== 0) {
-		dy = rawDy > 0 ? -1 : 1;
-	}
-	if (dx === 0 && dy === 0) return null;
-	return { dx, dy };
-}
 
 const PRESENCE_PING_MS = 15000;
 const STATS_INTERVAL_MS = 1000;
@@ -336,6 +317,8 @@ export interface CDAPInputShim {
 	resetKeyboard(): void;
 	blockInput(): boolean;
 	setBlockInput(b: boolean): void;
+	_handleKeyDown(e: KeyboardEvent): void;
+	_handleKeyUp(e: KeyboardEvent): void;
 }
 
 /**
@@ -399,6 +382,8 @@ export class CDAPSession {
 	_connected: boolean;
 	_inputBound: boolean;
 	_pressedKeys: Set<string>;
+	/** Wheel events to notches: a touchpad's small deltas add up (wheel.ts) */
+	_wheel: WheelAccumulator;
 	/** The mouse buttons pressed on the device and not yet let go, and where */
 	_buttonsDown: Map<number, { x: number; y: number }>;
 	_presenceTimer: ReturnType<typeof setInterval> | null;
@@ -424,6 +409,7 @@ export class CDAPSession {
 	/** The encoding the agent is currently sending (from desktop_meta; MJPEG until then) */
 	_activeFormat: string;
 	_codecString: string | null;
+	/** The socket closes to reconnect with another codec */
 	_codecFallbackDone: boolean;
 	_videoRenderedFrames: number;
 	/** RDVideo instance (lazy) */
@@ -468,7 +454,9 @@ export class CDAPSession {
 				this._releaseAllKeys(true);
 			},
 			blockInput: () => this._blockInput,
-			setBlockInput: (b) => this.setBlockInput(b)
+			setBlockInput: (b) => this.setBlockInput(b),
+			_handleKeyDown: (e) => this._handleKeyDown(e),
+			_handleKeyUp: (e) => this._handleKeyUp(e)
 		};
 		this.fileTransfer = new CDAPFileTransfer({
 			deviceId: this.deviceId,
@@ -483,6 +471,7 @@ export class CDAPSession {
 		this._connected = false;
 		this._inputBound = false;
 		this._pressedKeys = new Set();
+		this._wheel = new WheelAccumulator();
 		this._buttonsDown = new Map();
 		this._presenceTimer = null;
 		this._statsTimer = null;
@@ -604,7 +593,10 @@ export class CDAPSession {
 			console.warn('[CDAP] socket error');
 			this._emit('log', 'CDAP socket error');
 		});
-		ws.addEventListener('close', (e) => this._handleClose(e));
+		// Once the end was reported, the socket's close has nothing to add
+		ws.addEventListener('close', (e) => {
+			if (this._ws === ws) this._handleClose(e);
+		});
 
 		this._connectChat();
 
@@ -656,6 +648,8 @@ export class CDAPSession {
 		}
 		this._ws = null;
 		this._connected = false;
+		// A session that already ended said so
+		if (this._state === 'disconnected') return;
 		this._setState('disconnected');
 		this._emit('disconnected', 'user');
 	}
@@ -1026,6 +1020,25 @@ export class CDAPSession {
 	}
 
 	_handleClose(e: CloseEvent): void {
+		const reason = (e && e.reason) || 'closed';
+		debugLog('[CDAP] socket closed', e && e.code, reason);
+		if (this._codecFallbackDone) {
+			this._stopConnection();
+			this.connect().catch(() => {});
+			return;
+		}
+		this._ended(reason);
+	}
+
+	/** The session is over: said once, by the device's end message or by the socket's close */
+	_ended(reason: unknown): void {
+		this._stopConnection();
+		this._setState('disconnected');
+		this._emit('disconnected', reason);
+	}
+
+	/** Lets go of the socket and of what runs with it */
+	_stopConnection(): void {
 		this._unbindInput();
 		this._stopPresencePing();
 		this._stopStats();
@@ -1035,10 +1048,9 @@ export class CDAPSession {
 			this._readyTimer = null;
 		}
 		this._connected = false;
-		const reason = (e && e.reason) || 'closed';
-		debugLog('[CDAP] socket closed', e && e.code, reason);
-		this._setState('disconnected');
-		this._emit('disconnected', reason);
+		const ws = this._ws;
+		this._ws = null;
+		ws?.close();
 	}
 
 	_handleMessage(event: MessageEvent<unknown>): void {
@@ -1165,13 +1177,8 @@ export class CDAPSession {
 				break;
 
 			case 'end':
-				if (this._readyTimer) {
-					clearTimeout(this._readyTimer);
-					this._readyTimer = null;
-				}
 				debugLog('[CDAP] end', msg);
-				this._setState('disconnected');
-				this._emit('disconnected', msg.reason || 'agent_end');
+				this._ended(msg.reason || 'agent_end');
 				break;
 
 			default:
@@ -1295,17 +1302,8 @@ export class CDAPSession {
 		this._closeVideoDecoder();
 		this._gotKeyframe = false;
 		this._emit('log', 'Codec ' + c.toUpperCase() + ' failed — reconnecting with VP9/H.264…');
-		const ws = this._ws;
-		try {
-			if (ws) ws.close(4002, 'codec_fallback');
-		} catch {
-			/* noop */
-		}
-		setTimeout(() => {
-			if (this._state === 'disconnected' || this._state === 'error') {
-				this.connect().catch(() => {});
-			}
-		}, 400);
+		// _handleClose reconnects once the server let go of this session
+		this._ws?.close(4002, 'codec_fallback');
 	}
 
 	/**
@@ -1588,9 +1586,14 @@ export class CDAPSession {
 	}
 	_handleWheel(e: WheelEvent): void {
 		if (!this._connected) return;
-		const { x, y } = this._coords(e);
-		const delta = normalizeWheelDelta(e);
+		// Shift turns a vertical wheel sideways
+		const sideways = e.shiftKey && e.deltaX === 0;
+		const [dx, dy] = sideways ? [e.deltaY, 0] : [e.deltaX, e.deltaY];
+		if (!dx && !dy) return;
+		e.preventDefault();
+		const delta = this._wheel.push(dx, dy, e.deltaMode, e.timeStamp);
 		if (!delta) return;
+		const { x, y } = this._coords(e);
 		this._send({
 			type: 'input',
 			input_type: 'mouse',
@@ -1600,7 +1603,6 @@ export class CDAPSession {
 			deltaY: delta.dy,
 			button: MOUSE_TYPE_WHEEL
 		});
-		e.preventDefault();
 	}
 
 	_handleKeyDown(e: KeyboardEvent): void {

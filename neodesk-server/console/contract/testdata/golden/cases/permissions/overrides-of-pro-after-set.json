@@ -80,7 +80,7 @@
       "overrides": [
        {
         "granted": true,
-        "permission": "device.view",
+        "permission": "user.view",
         "role": "pro"
        }
       ]

@@ -296,6 +296,9 @@ jobs:
         working-directory: neodesk-server
         run: go run ./cmd/repotool check-js
 
+      - name: Check which secrets and actions the workflows reach
+        run: python3 scripts/check_workflows.py
+
       - name: Check security regressions from the 2026-11-13 audit
         run: bash scripts/check-security-regressions.sh
 

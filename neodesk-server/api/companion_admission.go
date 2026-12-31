@@ -148,8 +148,23 @@ func (s *Server) giveBackCompanionAdmission(secret string, rec companionAdmissio
 // answerAdmission answers a registration in managed or locked mode that
 // carries an admission: approved with a device token when the admission
 // works, else 403 admission_rejected. When the device can't be stored it is
-// 503, and the admission stays good. The device goes into no folder.
+// 503, and the admission stays good; so it does for an ID under which another
+// computer waits for approval (409, as with a token). The device goes into no
+// folder and keeps only the tags of the NeoDesk apps.
 func (s *Server) answerAdmission(w http.ResponseWriter, req *EnrollmentRequest, admission, clientIP, mode string) {
+	if waits, err := s.anotherComputerWaits(req, "a quick support admission"); err != nil {
+		enrollmentUnchecked(w, req.DeviceID, err)
+		return
+	} else if waits {
+		s.refuseEnrollmentToken(w, req, enrollmentIDTaken, clientIP, mode)
+		return
+	}
+	place, err := s.enrollmentPlaceOf(nil, req)
+	if err != nil {
+		enrollmentUnchecked(w, req.DeviceID, err)
+		return
+	}
+	req.Tags = place.tags
 	rec, ok := s.spendCompanionAdmission(admission)
 	if ok {
 		if err := s.createPeerFromEnrollment(req, clientIP, true); errors.Is(err, db.ErrPeerIDSoftDeleted) {

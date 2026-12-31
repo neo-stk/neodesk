@@ -11,10 +11,12 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // The user's page (/users/{id}): one account with everything the list
@@ -59,6 +61,9 @@ type pageAccount struct {
 	// (users API or SCIM), while the console keeps the note of it; left
 	// out for an account made otherwise.
 	CreatedWithToken *admintoken.AccountToken `json:"created_with_token,omitempty"`
+	// SignOnLinked says the account belongs to one person at the single
+	// sign-on's provider (db.SignOnLink); left out for one that does not.
+	SignOnLinked bool `json:"signon_linked,omitempty"`
 }
 
 type pageInvite struct {
@@ -197,6 +202,11 @@ func (h *handlers) pageAccountOf(r *http.Request, user *account) (*pageAccount, 
 		return nil, err
 	}
 	out.withPicture.DisplayName = people.Name(out.FirstName, out.LastName, user.username())
+	link, err := authn.SignOnLinkOf(ctx, h.d.Store, id)
+	if err != nil {
+		return nil, err
+	}
+	out.SignOnLinked = link != (db.SignOnLink{})
 	prefs := people.PrefsOf(ctx, h.d.Store, id)
 	out.TimeZone, out.Formats, out.Clock = prefs.TimeZone, prefs.Formats, prefs.Clock
 	if h.d.AdminTokens != nil {

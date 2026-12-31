@@ -249,13 +249,6 @@ type panelConn struct {
 	clientIP string
 }
 
-// isPanelConnAddr reports whether addr is the address of an open TCP
-// connection that proved itself the panel's web client.
-func (s *Server) isPanelConnAddr(addr *net.UDPAddr) bool {
-	_, ok := s.panelConnAt(addr)
-	return ok
-}
-
 // panelConnAt returns the panel's connection at addr.
 func (s *Server) panelConnAt(addr *net.UDPAddr) (*panelConn, bool) {
 	if addr == nil {

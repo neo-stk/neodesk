@@ -181,6 +181,9 @@ func restoreOffsite(ctx context.Context, options offsiteConfig, target, snapshot
 	if err := dataRepo.restore(ctx, snapshot, dataDir); err != nil {
 		return "", fmt.Errorf("restore data snapshot: %w", err)
 	}
+	if err := onlyRecoveryFiles(dataDir); err != nil {
+		return "", err
+	}
 	data := filepath.Join(dataDir, recoveryPayload)
 	var m recoveryManifest
 	if err := readRecoveryJSON(filepath.Join(data, recoveryManifestName), &m); err != nil {
@@ -198,6 +201,9 @@ func restoreOffsite(ctx context.Context, options offsiteConfig, target, snapshot
 	}
 	if err := keyRepo.restore(ctx, m.KeySnapshot, keyDir); err != nil {
 		return "", fmt.Errorf("restore required key snapshot %s: %w", m.KeySnapshot, err)
+	}
+	if err := onlyRecoveryFiles(keyDir); err != nil {
+		return "", err
 	}
 	keys := filepath.Join(keyDir, recoveryPayload)
 	var env map[string]string
@@ -224,7 +230,7 @@ func restoreOffsite(ctx context.Context, options offsiteConfig, target, snapshot
 		if err := os.Rename(filepath.Join(data, recoveryPG), dump); err != nil {
 			return "", err
 		}
-		if err := restoreRecoveryPG(ctx, dsn, stage, dump, recordingsDir, m.Recordings); err != nil {
+		if err := restoreRecoveryPG(ctx, dsn, dump, recordingsDir, m.Recordings); err != nil {
 			return "", err
 		}
 	} else if err := restoreRecoverySQLite(ctx, filepath.Join(data, recoverySQLite), recordingsDir, m.Recordings); err != nil {

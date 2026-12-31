@@ -116,11 +116,26 @@ func TestEventLoopbackStages(t *testing.T) {
 			if err != nil || repeat.CheckedAt != pending.CheckedAt {
 				t.Fatalf("duplicate check: %+v (%v)", repeat, err)
 			}
+			// How long the check looks. "found" ends with the first search. The
+			// check for "not_found" looks to the end, so it starts short. When
+			// a busy machine didn't get a search through, it looks longer.
 			search := 750 * time.Millisecond
-			if tc.name == "last poll expired" {
-				search = 3 * time.Second // its first poll has to end in time, also on a busy machine
+			if tc.state == "found" {
+				search = 30 * time.Second
 			}
-			result, err := s.testEvents(ctx, q, c.ID, loopbackTiming{delivery: 10 * time.Second, search: search, poll: 25 * time.Millisecond})
+			var result LoopbackResult
+			for {
+				result, err = s.testEvents(ctx, q, c.ID, loopbackTiming{delivery: 30 * time.Second, search: search, poll: 25 * time.Millisecond})
+				slow := result.Stage == "indexer" || result.RecentNeoDeskAlerts == nil
+				if err != nil || tc.state != "not_found" || !slow || search > 30*time.Second {
+					break
+				}
+				search *= 4
+				searches.Store(0)
+				if _, err := s.StartEventTest(ctx, c.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if err != nil || result.State != tc.state || result.Stage != tc.stage || result.Message == "" {
 				t.Fatalf("loopback = %+v (%v), want %s %s", result, err, tc.state, tc.stage)
 			}

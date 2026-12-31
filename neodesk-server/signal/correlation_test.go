@@ -284,6 +284,7 @@ func TestRelayResponseForwardHonorsPanelWebClient(t *testing.T) {
 		}, targetAddr)
 	}
 
+	srv.storePendingUUID("TGTPANEL399", initiatorAddr, "", panelWebRemoteInitiatorID)
 	const relayUUID = "399-panel-proxy-forward-uuid"
 	forward(initiatorAddr, relayUUID)
 	// A ticket that exists refuses other initiators; a missing one would be

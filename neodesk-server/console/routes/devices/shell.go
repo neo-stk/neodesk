@@ -20,8 +20,10 @@ import (
 //	                                   and Open a shell on devices), audited
 //
 // may_shell tells the console whether to offer Terminal: Open a shell on
-// devices and the terminal client feature. The API server keeps the
-// account and refuses root for a device that wasn't joined to take it.
+// devices and the terminal client feature, as the browser bridge asks for
+// them. Terminal on NeoDesk agents is for another program. The API server
+// keeps the account and refuses root for a device that wasn't joined to
+// take it.
 
 // shellStatus answers GET /api/devices/{id}/shell.
 func (h *handlers) shellStatus(w http.ResponseWriter, r *http.Request) {
@@ -36,7 +38,7 @@ func (h *handlers) shellStatus(w http.ResponseWriter, r *http.Request) {
 	if a.status == http.StatusOK {
 		var st map[string]any
 		if err := json.Unmarshal(a.body, &st); err == nil && st != nil {
-			st["may_shell"] = h.allowed(r, terminalTool) && kit.HasPermission(r, auth.PermDeviceShell)
+			st["may_shell"] = h.allowed(r, agentTool{auth.PermDeviceShell, terminalTool.feature})
 			answer(w, r, http.StatusOK, st)
 			return
 		}

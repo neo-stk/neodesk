@@ -8,7 +8,7 @@ to the Node console while it runs behind this one. Sockets that live here:
 
 | Path | Package | Old service |
 |---|---|---|
-| `/ws/nd-relay`, `/ws/nd-signal` | `console/ndrelay` | `services/bdRelay.js` |
+| `/ws/nd-signal` | `console/ndrelay` | `services/bdRelay.js` |
 | `/ws/chat/<id>`, `/ws/chat-operator/<id>` | `console/routes/chat` (`relay.go`) | `services/chatRelay.js` |
 | `/api/cdap/devices/<id>/terminal`, `desktop`, `video`, `files`, `audio` | `console/cdapproxy` | `services/cdapTerminalProxy.js`, `services/cdapMediaProxy.js` |
 | `/agent.ashx`, `/meshrelay.ashx`, `/control.ashx` | `console/meshproxy` | `services/meshAshxProxy.js` |
@@ -91,7 +91,7 @@ Other cases between the steps cause what a socket should push (a new device
 id, a LAN registration). The cases run for every role of
 `contract/roles.go` and signed out, were recorded from the Node console
 while it still existed, and are checked against the Go console. The groups
-are `ws-device-status`, `ws-panel-events`, `ws-nd-signal`, `ws-nd-relay`,
+are `ws-device-status`, `ws-panel-events`, `ws-nd-signal`,
 `ws-chat`, `ws-cdap`, `ws-mesh`, `ws-rendezvous`, `ws-relay`, `ws-remote`
 and `ws-remote-target`; their names start with `ws-` so they run
 after the route groups, whose answers they would otherwise change (audit

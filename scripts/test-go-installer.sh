@@ -24,8 +24,14 @@ load() {
     RUSTDESK_PATH="$TEST_DIR/opt-neodesk"
     CONSOLE_PATH="$TEST_DIR/console"
     mkdir -p "$RUSTDESK_PATH" "$CONSOLE_PATH"
+    KNOWN_BINARIES="$TEST_DIR/setup/known-binaries"
     LOG_FILE=/dev/null
     print_info() { :; }
+    # The installed binary is its release's (test_installed_binary_is_compared_with_its_release)
+    compare_installed_binary() { :; }
+    # No account is made on the machine that runs the tests
+    prepare_service_account() { :; }
+    ensure_service_user() { :; }
 }
 
 # fake_current_binary: an installed binary that checks release signatures
@@ -49,6 +55,13 @@ commands_in_test_dir() {
     MANAGER_COMMAND="$TEST_DIR/sbin/neodesk-setup"
     OLD_MANAGER_COMMAND="$TEST_DIR/sbin/neodesk"
     CLI_COMMAND="$TEST_DIR/bin/neodesk"
+    # The installed binary counts as checked (test_command_line_is_a_checked_binary)
+    checked_server_binary() { cp "$(server_binary_path)" "$1" && chmod 755 "$1"; }
+}
+
+# as_marked: what runs as the service account sees AS_SERVICE=1.
+as_marked() {
+    run_as_service_user() { AS_SERVICE=1 "$@"; }
 }
 
 # The units an install with the Node.js console has (neodesk.sh 3.5.221).
@@ -261,6 +274,146 @@ test_failed_update_puts_the_previous_binary_back() (
     grep -q '^systemctl start neodesk-server' "$TEST_DIR/calls" || fail "the service was not started again: $(cat "$TEST_DIR/calls")"
     if grep -q 'the commands were installed' "$TEST_DIR/calls"; then fail "a failed update replaced the installer's commands"; fi
     rm -rf "$TEST_DIR"
+)
+
+# On a disk of its own that is too small, an update stops before it writes or
+# stops anything, whether the binaries or the backup don't fit. When the disk
+# fills up all the same, the installed binary and the earlier copy stay, no
+# part of a file does, and the server starts again.
+test_update_on_a_small_disk() (
+    load
+    local disk="$TEST_DIR/disk" out before as_root=()
+    [ "$(id -u)" = 0 ] || as_root=(sudo -n)
+    mkdir "$disk"
+    if ! "${as_root[@]}" mount -t tmpfs -o "size=160m,uid=$(id -u),mode=755" tmpfs "$disk" 2>/dev/null; then
+        [ -z "${CI:-}" ] || fail "no small disk could be made"
+        echo "test_update_on_a_small_disk skipped: it needs root for a small disk"
+        exit 0
+    fi
+    # shellcheck disable=SC2064
+    trap "${as_root[*]} umount '$disk'; rm -rf '$TEST_DIR'" EXIT
+    RUSTDESK_PATH="$disk/neodesk"
+    BACKUP_DIR="$disk/backups"
+    DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3"
+    UPDATE_RESERVE_MB=5
+    mkdir "$RUSTDESK_PATH"
+    printf 'DB_TYPE=sqlite\n' > "$CONSOLE_PATH/.env"
+    # A binary of 20 MB. Its backup has a copy of the database and the
+    # archive in the folder at the same time, as the server's
+    server() {
+        printf '#!/bin/sh\n# upgrade-env --from FILE; verify-release --manifest FILE; backup [--out DIR]\n'
+        printf 'case "$1" in backup) cp "%s" "$3/copy" && cat "$3/copy" > "$3/archive.tar.gz" && rm "$3/copy" || { rm -f "$3"/*; echo "neodesk-server backup: no space left on device" >&2; exit 1; } ;; *) echo %s ;; esac\nexit\n' "$DB_PATH" "$1"
+        head -c 20971520 /dev/urandom
+    }
+    server before > "$RUSTDESK_PATH/neodesk-server"
+    server new > "$TEST_DIR/new"
+    chmod +x "$RUSTDESK_PATH/neodesk-server" "$TEST_DIR/new"
+    printf 'earlier\n' > "$RUSTDESK_PATH/neodesk-server.prev"
+    obtain_server_binary() {
+        STAGED_SERVER_DIR=$(mktemp -d "$TEST_DIR/staged.XXXXXX")
+        STAGED_SERVER_BINARY="$STAGED_SERVER_DIR/neodesk-server"
+        cp "$TEST_DIR/new" "$STAGED_SERVER_BINARY"
+    }
+    SERVER_BINARY_FILE="$TEST_DIR/new"
+    LOG_FILE="$TEST_DIR/log"
+    print_info() { echo "$1"; }
+    merge_console_env() { :; }
+    maybe_update_services() { :; }
+    set_server_folder_permissions() { :; }
+    wait_for_service_stop() { :; }
+    install_manager_command() { :; }
+    # The server answers when it could write to its folder at the start
+    systemctl() {
+        echo "$1" >> "$TEST_DIR/calls"
+        rm -f "$TEST_DIR/answers"
+        case "$1" in
+            start|restart) head -c 1048576 /dev/zero > "$RUSTDESK_PATH/started" && "$RUSTDESK_PATH/neodesk-server" > "$TEST_DIR/answers"
+                rm -f "$RUSTDESK_PATH/started" ;;
+        esac
+    }
+    verify_go_install() { [ "$(cat "$TEST_DIR/answers" 2>/dev/null)" = new ]; }
+    # leave MB: a file takes all but that much of the disk
+    leave() {
+        rm -f "$disk/fill"
+        head -c "$((($(df -Pm "$disk" | awk 'NR == 2 { print $4 }') - $1) * 1048576))" /dev/zero > "$disk/fill"
+    }
+    state() { (cd "$disk" && find . -type f -printf '%p %s\n' | sort && sha256sum neodesk/*); }
+    systemctl start neodesk-server
+
+    # small MB_OF_THE_DATABASE FREE WHAT
+    small() {
+        rm -f "$disk/fill"
+        head -c "$(($1 * 1048576))" /dev/urandom > "$DB_PATH"
+        leave "$2"
+        rm -f "$TEST_DIR/calls"
+        before=$(state)
+        out=$(update_go_install 2>&1) && fail "$3: an update without room reported success: $out"
+        case "$out" in *"Not enough room in $RUSTDESK_PATH, $BACKUP_DIR: up to "*" MB are needed there and $2 MB are free, so "*" MB are missing"*"Nothing was changed"*) ;; *) fail "$3: the update doesn't say what is missing: $out" ;; esac
+        [ "$(state)" = "$before" ] || fail "$3: the disk isn't as before: $(diff <(echo "$before") <(state))"
+        [ ! -e "$TEST_DIR/calls" ] || fail "$3: the server was touched: $(cat "$TEST_DIR/calls")"
+        [ "$(cat "$TEST_DIR/answers")" = before ] || fail "$3: the server doesn't answer"
+    }
+    local hint="start the update again with SKIP_ROOM_CHECK=1"
+    small 1 30 "a small database and no room for the binaries"
+    case "$out" in *"$hint"*) fail "the way around the check is named where the binaries don't fit: $out" ;; esac
+    small 25 60 "room for one copy of the database"
+    case "$out" in *"Most databases need much less"*"$hint"*"sudo SKIP_ROOM_CHECK=1 "*" --update"*) ;; *) fail "the way around the check is not named: $out" ;; esac
+    # With it the backup may try, the binaries still have to fit
+    export SKIP_ROOM_CHECK=1
+    small 25 30 "the way around the check and no room for the binaries"
+    case "$out" in *"up to 46 MB"*) ;; *) fail "the backup counts with SKIP_ROOM_CHECK=1: $out" ;; esac
+    rm -f "$disk/fill" "$TEST_DIR/calls"
+    head -c 36700160 /dev/urandom > "$DB_PATH"
+    leave 60
+    before=$(cd "$RUSTDESK_PATH" && sha256sum -- *)
+    out=$(update_go_install 2>&1) && fail "an update whose backup didn't fit reported success: $out"
+    case "$out" in *"Nothing was updated: the backup before the update failed"*) ;; *) fail "the backup that didn't fit is not said: $out" ;; esac
+    [ "$(cd "$RUSTDESK_PATH" && sha256sum -- * && ls -A | grep -c '^\.')" = "$before
+0" ] || fail "a backup that didn't fit changed the server's folder: $(ls -A "$RUSTDESK_PATH")"
+    [ ! -e "$TEST_DIR/calls" ] || fail "a backup that didn't fit stopped the server: $(cat "$TEST_DIR/calls")"
+    unset SKIP_ROOM_CHECK
+    rm -rf "$BACKUP_DIR"
+    # This much is refused without it, and goes in with it
+    small 10 55 "a database that may not fit"
+    rm -rf "$TEST_DIR/tried" && cp -a "$disk" "$TEST_DIR/tried"
+    out=$(SKIP_ROOM_CHECK=1 update_go_install 2>&1) || fail "SKIP_ROOM_CHECK=1 didn't let the update try: $out"
+    [ "$(cat "$TEST_DIR/answers")" = new ] || fail "the update with SKIP_ROOM_CHECK=1 isn't in: $out"
+    rm -rf "$disk/fill" "$BACKUP_DIR" "$RUSTDESK_PATH" && cp -a "$TEST_DIR/tried/neodesk" "$RUSTDESK_PATH"
+    rm -rf "$TEST_DIR/tried"
+    systemctl start neodesk-server
+    # The server's own updater wants its 512 MB before the backup too
+    (
+        SERVER_BINARY_FILE=""
+        server_cmd() { [ "$*" = "update --check" ] || fail "the server's updater ran: $*"; echo "A new release"; }
+        small 1 60 "no room for the server's own updater"
+    )
+
+    # The disk fills up after the check, at the copy of the installed binary
+    # (15 MB) and at the new one (30 MB)
+    local free
+    for free in 15 30; do
+        rm -f "$disk/fill"
+        head -c 1048576 /dev/urandom > "$DB_PATH"
+        leave "$free"
+        before=$(state)
+        out=$(room_for_update() { :; }; do_backup_silent() { :; }; update_go_install 2>&1) && fail "$free MB: an update that didn't fit reported success: $out"
+        case "$out" in *"Could not install $RUSTDESK_PATH/neodesk-server"*) ;; *) fail "$free MB: the update doesn't say that it failed: $out" ;; esac
+        [ "$(state)" = "$before" ] || fail "$free MB: the disk isn't as before: $(diff <(echo "$before") <(state))"
+        [ "$(tail -n 1 "$TEST_DIR/calls")" = start ] && [ "$(cat "$TEST_DIR/answers")" = before ] || fail "$free MB: the server from before doesn't answer: $(cat "$TEST_DIR/calls")"
+    done
+
+    # With room it goes through and keeps the installed binary
+    leave 60
+    out=$(update_go_install 2>&1) || fail "an update with room failed: $out"
+    [ "$(cat "$TEST_DIR/answers")" = new ] && [ "$("$RUSTDESK_PATH/neodesk-server.prev")" = before ] || fail "the update isn't in: $out"
+    [ "$(cd "$RUSTDESK_PATH" && echo *)" = "db_v2.sqlite3 neodesk-server neodesk-server.prev" ] || fail "the update left files: $(ls -A "$RUSTDESK_PATH")"
+
+    # A binary that doesn't come up goes back on a full disk too
+    server broken > "$TEST_DIR/new"
+    leave 45
+    out=$(verify_go_install() { rm -f "$disk/more"; [ "$(cat "$TEST_DIR/answers")" = new ] || { cat /dev/zero > "$disk/more" 2>/dev/null; return 1; }; }; update_go_install 2>&1) && fail "a broken binary counts as updated: $out"
+    rm -f "$disk/more"
+    [ "$("$RUSTDESK_PATH/neodesk-server")" = new ] || fail "the binary from before isn't back: $out"
 )
 
 # Stopping stale servers ends a running neodesk-server, never a process
@@ -492,6 +645,27 @@ test_server_folder_mode() (
     rm -rf "$TEST_DIR"
 )
 
+# On the VM image the binary root's units run is root's own, in a folder
+# where the service account can replace only its own files; the database and
+# the keys stay the service account's.
+test_appliance_binary_is_roots() (
+    load
+    local owned="$TEST_DIR/owned" mode
+    SERVICE_USER=neodesk
+    APPLIANCE_MODE=true
+    chown() { printf '%s\n' "chown $*" >> "$owned"; }
+    own_by_service_user() { printf 'service %s\n' "$@" >> "$owned"; }
+    printf 'x' | tee "$RUSTDESK_PATH/db_v2.sqlite3" "$RUSTDESK_PATH/neodesk-server" "$RUSTDESK_PATH/neodesk-server.prev" >/dev/null
+    set_server_folder_permissions
+    grep -qxF "chown -h root:root $RUSTDESK_PATH/neodesk-server" "$owned" || fail "the binary is not root's: $(cat "$owned")"
+    grep -qxF "chown -h root:root $RUSTDESK_PATH/neodesk-server.prev" "$owned" || fail "the binary's copy is not root's: $(cat "$owned")"
+    grep -qxF "service $RUSTDESK_PATH/db_v2.sqlite3" "$owned" || fail "the database is not the service account's: $(cat "$owned")"
+    if grep -q '^service .*neodesk-server' "$owned"; then fail "the binary goes to the service account: $(cat "$owned")"; fi
+    mode=$(stat -c %a "$RUSTDESK_PATH")
+    [ "$mode" = 3770 ] || fail "the server folder has mode $mode, want 3770"
+    rm -rf "$TEST_DIR"
+)
+
 # The console's language files, themes and images come from the binary:
 # an update copies none from a web-nodejs folder an older release left in
 # the checkout, and the console folder keeps its .env, data, installed
@@ -708,6 +882,9 @@ test_installer_comes_from_the_release() (
     install -m 0755 "$SCRIPT_ROOT/install/neodesk.sh" "$MANAGER_COMMAND"
     install_manager_command >/dev/null 2>&1
     cmp -s "$MANAGER_COMMAND" "$rel/neodesk.sh" || fail "the installed neodesk-setup did not update itself from the release"
+    sed -i 's/^VERSION=".*"/VERSION="3.6.0"/' "$rel/neodesk.sh"
+    sign_list "$TEST_DIR/key.pem"
+    kept "a neodesk.sh older than this one"
     rm -f "$rel/neodesk.sh" "$rel/SHA256SUMS" "$rel/SHA256SUMS.sig"
     kept "a release without neodesk.sh"
     unset -f curl
@@ -947,13 +1124,13 @@ test_reset_password_can_reset_two_factor() (
     local out
     RESET_TWO_FACTOR=true
     out=$(do_reset_password 2>&1) || fail "the reset with --reset-two-factor failed: $out"
-    [ "$(cat "$TEST_DIR/args")" = "--as-service reset-password --reset-two-factor admin" ] \
+    [ "$(cat "$TEST_DIR/args")" = "reset-password --reset-two-factor admin" ] \
         || fail "the server's reset ran as: $(cat "$TEST_DIR/args")"
     case "$out" in *"Two-factor sign-in is off for admin"*) ;; *) fail "the reset does not say two-factor sign-in is off: $out" ;; esac
 
     RESET_TWO_FACTOR=false
     out=$(do_reset_password 2>&1) || fail "the reset failed: $out"
-    [ "$(cat "$TEST_DIR/args")" = "--as-service reset-password admin" ] || fail "a plain reset ran as: $(cat "$TEST_DIR/args")"
+    [ "$(cat "$TEST_DIR/args")" = "reset-password admin" ] || fail "a plain reset ran as: $(cat "$TEST_DIR/args")"
     case "$out" in *"--reset-password --reset-two-factor"*) ;; *) fail "a plain reset does not name --reset-two-factor: $out" ;; esac
 
     # An older binary does not have it
@@ -1018,30 +1195,45 @@ test_backup_uses_the_servers_backup() (
     printf 'SESSION_SECRET=kept\n' > "$CONSOLE_PATH/.env"
     cat > "$RUSTDESK_PATH/neodesk-server" <<FAKE
 #!/bin/bash
-# Stands in for the binary: upgrade-env --from FILE, backup [--out DIR] (its commands)
+# Stands in for the binary: upgrade-env --from FILE, backup [--out DIR],
+# verify-release --manifest FILE (its commands)
 printf '%s|%s\n' "\$*" "\$NEODESK_ENV_FILE" > "$TEST_DIR/args"
-[ -f "$TEST_DIR/backup-fails" ] && { echo "open PostgreSQL: refused" >&2; exit 1; }
+[ -f "$TEST_DIR/backup-fails" ] && { cat "$TEST_DIR/backup-fails" >&2; exit 1; }
 printf 'archive\n' > "\$3/neodesk-full-backup.zip"
 echo "\$3/neodesk-full-backup.zip"
 FAKE
     chmod +x "$RUSTDESK_PATH/neodesk-server"
     local out list
     out=$(do_backup_silent 2>&1) || fail "the backup failed: $out"
+    case "$out" in *"Backup saved: $BACKUP_DIR/neodesk_backup_"*) ;; *) fail "the backup does not say where it is: $out" ;; esac
     [ "$(cut -d'|' -f2 "$TEST_DIR/args")" = "$CONSOLE_PATH/.env" ] || fail "the server's backup did not get the env file: $(cat "$TEST_DIR/args")"
-    case "$(cut -d'|' -f1 "$TEST_DIR/args")" in "backup --out $BACKUP_DIR/neodesk_backup_"*) ;; *) fail "the server's backup ran as: $(cat "$TEST_DIR/args")" ;; esac
+    case "$(cut -d'|' -f1 "$TEST_DIR/args")" in "backup --out $RUSTDESK_PATH/.backup."*) ;; *) fail "the server's backup ran as: $(cat "$TEST_DIR/args")" ;; esac
+    [ -z "$(find "$RUSTDESK_PATH" -name '.backup.*')" ] || fail "the backup left its folder: $(ls -A "$RUSTDESK_PATH")"
     list=$(tar -tzf "$BACKUP_DIR"/neodesk_backup_*.tar.gz)
     case "$list" in *neodesk-full-backup.zip*) ;; *) fail "the backup has no archive of the server: $list" ;; esac
     case "$list" in *id_ed25519*) ;; *) fail "the backup has no server key: $list" ;; esac
     case "$list" in *db_v2.sqlite3*) fail "the backup copied the live SQLite file beside the server's backup: $list" ;; esac
 
+    # Without room for it in the server's folder, what is missing is said
+    rm -f "$BACKUP_DIR"/*.tar.gz "$TEST_DIR/args"
+    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { case "$*" in *.sqlite3) echo 314572800 ;; *) return 1 ;; esac; }; do_backup_silent 2>&1) \
+        && fail "a backup without room for the server's own counts as complete: $out"
+    case "$out" in *"up to 600 MB in $RUSTDESK_PATH and 100 MB are free: 500 MB are missing"*"no complete copy of the database"*) ;; *) fail "the missing room is not said: $out" ;; esac
+    [ ! -e "$TEST_DIR/args" ] || fail "the server's backup ran without room for it"
+
     rm -f "$BACKUP_DIR"/*.tar.gz
-    touch "$TEST_DIR/backup-fails"
+    echo "neodesk-server backup: the backup is incomplete, it lacks users (read table users: ERROR: permission denied (SQLSTATE 42501)), audit_log (damaged). It is kept as /tmp/x-incomplete.tar.gz" > "$TEST_DIR/backup-fails"
     LOG_FILE="$TEST_DIR/log"
+    out=$(do_backup_silent 2>&1) && fail "a backup without two tables counts as complete: $out"
+    case "$out" in *"The backup is incomplete, it lacks: users, audit_log. Saved as $BACKUP_DIR/neodesk_backup_"*-incomplete.tar.gz*) ;; *) fail "the backup does not say what it lacks: $out" ;; esac
+    case "$out" in *"Backup saved"*) fail "an incomplete backup is reported as saved: $out" ;; esac
+    rm -f "$BACKUP_DIR"/*.tar.gz
+    echo "open PostgreSQL: refused" > "$TEST_DIR/backup-fails"
     out=$(do_backup_silent 2>&1) && fail "a backup without the server's backup counts as complete: $out"
-    case "$out" in *"neodesk-server backup failed: open PostgreSQL: refused"*) ;; *) fail "the failed server backup is not said: $out" ;; esac
+    case "$out" in *"neodesk-server backup failed: open PostgreSQL: refused"*"it lacks: a complete copy of the database. Saved as "*) ;; *) fail "the failed server backup is not said: $out" ;; esac
     # Listed to a file first: grep -q stops at its first match, and with
     # pipefail tar's broken pipe would fail the check
-    tar -tzf "$BACKUP_DIR"/neodesk_backup_*.tar.gz > "$TEST_DIR/backup.list" || fail "the backup can't be listed"
+    tar -tzf "$BACKUP_DIR"/neodesk_backup_*-incomplete.tar.gz > "$TEST_DIR/backup.list" || fail "the backup isn't there as an incomplete one: $(ls "$BACKUP_DIR")"
     grep -q 'db_v2.sqlite3$' "$TEST_DIR/backup.list" || fail "without the server's backup the database file is not in the backup"
 
     cp "$RUSTDESK_PATH/neodesk-server" "$TEST_DIR/before"
@@ -1050,7 +1242,15 @@ FAKE
     systemctl() { fail "the update went on without a backup: systemctl $*"; }
     out=$(update_go_install 2>&1) && fail "an update without a backup reported success: $out"
     case "$out" in *"Nothing was updated: the backup before the update failed"*) ;; *) fail "the update does not say why it stopped: $out" ;; esac
+    case "$out" in *"without a backup: sudo neodesk-setup, Repair installation, Repair binaries"*) ;; *) fail "the update does not name the way around: $out" ;; esac
     cmp -s "$TEST_DIR/before" "$RUSTDESK_PATH/neodesk-server" || fail "an update without a backup replaced the server"
+
+    # An update that stops for lack of room leaves no copy of the database
+    rm -f "$BACKUP_DIR"/*.tar.gz
+    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { case "$*" in *.sqlite3) echo 314572800 ;; *) return 1 ;; esac; }; update_go_install 2>&1) \
+        && fail "an update without room for its backup reported success: $out"
+    case "$out" in *"600 MB are missing"*) ;; *) fail "the update without room does not say why it stopped: $out" ;; esac
+    [ -z "$(ls -A "$BACKUP_DIR")" ] || fail "an update without room left something in the backup folder: $(ls -A "$BACKUP_DIR")"
     rm -rf "$TEST_DIR"
 )
 
@@ -1102,7 +1302,7 @@ test_backups_are_for_root_only() (
 
 # LINUX-NATIVE-16: the newest BACKUP_KEEP (5) of the installer's backups
 # stay, older ones go; BACKUP_KEEP=0 keeps every one, and other files in the
-# folder stay.
+# folder stay. Incomplete ones don't count, and only the newest of them stays.
 test_old_backups_are_pruned() (
     load
     print_step() { :; }
@@ -1115,8 +1315,14 @@ test_old_backups_are_pruned() (
     for day in 01 02 03 04 05 06; do
         printf 'old\n' > "$BACKUP_DIR/neodesk_backup_202601${day}_000000.tar.gz"
     done
+    for day in 07 08; do
+        printf 'short\n' > "$BACKUP_DIR/neodesk_backup_202601${day}_000000-incomplete.tar.gz"
+    done
     printf 'mine\n' > "$BACKUP_DIR/notes.txt"
     do_backup_silent >/dev/null 2>&1 || fail "the backup failed"
+    [ "$(ls "$BACKUP_DIR" | grep -- -incomplete)" = neodesk_backup_20260108_000000-incomplete.tar.gz ] \
+        || fail "not only the newest incomplete backup stays: $(ls "$BACKUP_DIR")"
+    rm "$BACKUP_DIR"/*-incomplete.tar.gz
     [ "$(ls "$BACKUP_DIR"/neodesk_backup_*.tar.gz | wc -l)" = 5 ] || fail "not five backups stay: $(ls "$BACKUP_DIR")"
     [ ! -e "$BACKUP_DIR/neodesk_backup_20260101_000000.tar.gz" ] && [ ! -e "$BACKUP_DIR/neodesk_backup_20260102_000000.tar.gz" ] \
         || fail "the oldest backups stayed: $(ls "$BACKUP_DIR")"
@@ -1127,6 +1333,15 @@ test_old_backups_are_pruned() (
     sleep 1
     BACKUP_KEEP=0 do_backup_silent >/dev/null 2>&1 || fail "the backup with BACKUP_KEEP=0 failed"
     [ "$(ls "$BACKUP_DIR"/neodesk_backup_*.tar.gz | wc -l)" = 7 ] || fail "BACKUP_KEEP=0 removed backups: $(ls "$BACKUP_DIR")"
+
+    printf 'short\n' > "$BACKUP_DIR/neodesk_backup_20260108_000000-incomplete.tar.gz"
+    printf '#!/bin/bash\n# backup [--out DIR]\nexit 1\n' > "$RUSTDESK_PATH/neodesk-server"
+    chmod +x "$RUSTDESK_PATH/neodesk-server"
+    LOG_FILE="$TEST_DIR/log"
+    sleep 1
+    BACKUP_KEEP=7 do_backup_silent >/dev/null 2>&1 && fail "an incomplete backup counts as complete"
+    [ "$(ls "$BACKUP_DIR"/neodesk_backup_*.tar.gz | wc -l)" = 8 ] && [ ! -e "$BACKUP_DIR/neodesk_backup_20260108_000000-incomplete.tar.gz" ] \
+        || fail "not the seven complete backups and the new incomplete one stay: $(ls "$BACKUP_DIR")"
     rm -rf "$TEST_DIR"
 )
 
@@ -1141,6 +1356,29 @@ workflow_step() {
         body { print "" }
     ' "$SCRIPT_ROOT/.github/workflows/release-go.yml"
 }
+
+# release-go.yml, which signs, runs on main and on v* tags that sit on a
+# commit of main, and stops anywhere else.
+test_releases_come_from_main() (
+    local dir check
+    dir=$(mktemp -d)
+    check=$(workflow_step 'name: Check where this run comes from')
+    [ -n "$check" ] || fail "release-go.yml does not check where a run comes from"
+    export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@localhost GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@localhost
+    git init -q -b main "$dir/origin"
+    git -C "$dir/origin" commit -q --allow-empty -m one
+    git -C "$dir/origin" commit -q --allow-empty -m two
+    git clone -q "$dir/origin" "$dir/run"
+    git -C "$dir/run" checkout -q --detach main~1
+    git -C "$dir/run" commit -q --allow-empty -m side
+    # from REF COMMIT: a run on REF at COMMIT goes on
+    from() { (cd "$dir/run" && GITHUB_REF="$1" GITHUB_SHA=$(git rev-parse "$2") bash -c "$check" > /dev/null 2>&1); }
+    from refs/heads/main origin/main || fail "a run on main stops"
+    from refs/tags/v9.9.9 origin/main~1 || fail "a tag on a commit of main stops"
+    if from refs/tags/v9.9.9 HEAD; then fail "a tag beside main goes on"; fi
+    if from refs/heads/feature origin/main; then fail "a run on another branch goes on"; fi
+    rm -rf "$dir"
+)
 
 # L210 (A183): release-go.yml publishes a v* tag with a suffix
 # (v3.6.0-rc.1) as a GitHub pre-release, never the latest release; a
@@ -1786,7 +2024,7 @@ test_update_hands_over_to_the_releases_installer() (
     stub='#!/bin/bash
 VERSION="4.1.0"
 NEODESK_SH_REVISION=stub
-echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELEASE_HINT"'
+echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELEASE_HINT SKIP=${SKIP_ROOM_CHECK:-}"'
     printf '%s\n' "$stub" > "$rel/v4.1.0/neodesk.sh"
     printf '%s\n' "$stub" | sed 's/^VERSION=.*/VERSION="4.0.0-rc.2"/' > "$rel/v4.0.0-rc.2/neodesk.sh"
     printf '#!/bin/sh\necho RUN >> "%s/ran"\n' "$TEST_DIR" > "$bin"
@@ -1840,6 +2078,8 @@ echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELE
 
     out=$(update --update) && rc=0 || rc=$?
     case "$out" in *"Handing the update over to neodesk.sh of the release v4.1.0"*"RELEASE INSTALLER --update HANDED=1 HINT="*) ;; *) fail "the update was not handed to the newest release's installer: $out" ;; esac
+    out=$(SKIP_ROOM_CHECK=1 update --update) && rc=0 || rc=$?
+    case "$out" in *"RELEASE INSTALLER --update HANDED=1"*"SKIP=1"*) ;; *) fail "SKIP_ROOM_CHECK=1 did not reach the release's installer: $out" ;; esac
     case "$out" in *UPDATED*) fail "the installed script updated after the hand-over: $out" ;; esac
     # From the menu: the release's installer gets --update
     out=$(update)
@@ -2210,6 +2450,38 @@ Environment=NEODESK_SUPERVISOR=systemd
     rm -rf "$TEST_DIR"
 )
 
+# A reverse proxy on another machine: the set-up asks for its address, takes
+# addresses and networks only, and writes them for the server and into the
+# snippet. Enter leaves it for later and says so; then a proxy that was on
+# this machine before is not named any more.
+test_remote_proxy_address_is_asked() (
+    load
+    command -v env_file_value > /dev/null || fail "neodesk.sh has no env_file_value"
+    printf '[Service]\nEnvironment=NEODESK_SUPERVISOR=systemd\nExecStart=/opt/neodesk/neodesk-server -mode all\n' > "$SERVER_UNIT"
+    ip() { :; }
+    hostname() { echo 192.168.1.20; }
+    systemctl() { :; }
+    print_info() { echo "$1"; }
+    # setup ADDRESS...: the answers: host name, not this machine, its LAN
+    # address, the proxy's, Caddy, no WSS, the same name for the apps
+    setup() {
+        printf 'CONSOLE_PORT=3375\nTRUSTED_PROXIES=127.0.0.1/32,::1/128\n' > "$CONSOLE_PATH/.env"
+        out=$({ printf 'console.example.com\nn\n192.168.1.20\n'; printf '%s\n' "$@"; printf '1\nn\nn\n'; } | do_configure_reverse_proxy 2>&1) \
+            || fail "the reverse proxy set-up failed: $out"
+    }
+    local out
+    setup proxy.local 192.168.1.500 0.0.0.0/0 "192.168.1.5, fd00::/64"
+    grep -qx 'TRUSTED_PROXIES=192.168.1.5,fd00::/64' "$CONSOLE_PATH/.env" || fail "the proxy's address is not in .env: $(cat "$CONSOLE_PATH/.env") $out"
+    grep -qx 'Environment=TRUSTED_PROXIES=192.168.1.5,fd00::/64' "$SERVER_UNIT" || fail "the proxy's address is not in the unit: $(cat "$SERVER_UNIT")"
+    grep -qx 'TRUSTED_PROXIES=192.168.1.5,fd00::/64' "$RUSTDESK_PATH/reverse-proxy/neodesk.env.snippet" || fail "the snippet names another proxy"
+    [ "$(printf '%s\n' "$out" | grep -c 'is no IP address or network')" = 3 ] || fail "wrong addresses are not refused: $out"
+    setup ""
+    if grep -q '^TRUSTED_PROXIES=' "$CONSOLE_PATH/.env"; then fail "without an address .env names $(grep '^TRUSTED' "$CONSOLE_PATH/.env")"; fi
+    if grep -q 'TRUSTED_PROXIES' "$SERVER_UNIT"; then fail "without an address the unit names a proxy: $(cat "$SERVER_UNIT")"; fi
+    printf '%s' "$out" | grep -q 'TRUSTED_PROXIES: set it to' || fail "the address left out is not said: $out"
+    rm -rf "$TEST_DIR"
+)
+
 # L307: an installed ufw that is off is no active firewall: neodesk.sh
 # writes no rules into it (they would go live with the next "ufw enable")
 # and its diagnostics do not report it as active
@@ -2417,9 +2689,9 @@ sign_release() {
 
 # A152: a downloaded binary is installed only when the release's manifest
 # carries a valid signature of the release key and names that binary for
-# the channel. The installed neodesk-server checks it when it has
-# verify-release, else openssl with the key in the script; an openssl that
-# cannot check ed25519 is said plainly and the SHA-256 check stays.
+# the channel. openssl checks it with the key in the script; one that
+# cannot check ed25519 is said plainly, and the command line neodesk checks
+# then (verify-release).
 test_release_signature() (
     load
     if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
@@ -2472,11 +2744,23 @@ test_release_signature() (
     [ "$rc" = 2 ] || fail "an openssl without ed25519 gave $rc: $(cat "$TEST_DIR/out")"
     case "$RELEASE_CHECK_PROBLEM" in *"OpenSSL 1.1.1w"*) ;; *) fail "the reason names no OpenSSL version: $RELEASE_CHECK_PROBLEM" ;; esac
 
-    # An installed binary with verify-release checks the release itself,
-    # with the release key it carries
-    cat > "$RUSTDESK_PATH/neodesk-server" <<'FAKE'
+    # An openssl that knows the option and refuses ed25519 (FIPS mode) checks nothing
+    openssl() { [ "$1 ${2:-}" != "pkeyutl -verify" ] || return 1; command openssl "$@"; }
+    rc=0
+    verify_release_files "$rel" "$asset" dev > "$TEST_DIR/out" 2>&1 || rc=$?
+    unset -f openssl
+    [ "$rc" = 2 ] || fail "an openssl that refuses ed25519 gave $rc: $(cat "$TEST_DIR/out")"
+    case "$RELEASE_CHECK_PROBLEM" in *"refuses ed25519"*) ;; *) fail "the reason is: $RELEASE_CHECK_PROBLEM" ;; esac
+
+    # Without OpenSSL 3 a binary with verify-release checks it, with the
+    # release key it carries: the command line neodesk, when the release
+    # neodesk-setup is of lists its SHA-256. The installed one is not asked.
+    commands_in_test_dir
+    mkdir -p "$TEST_DIR/bin" "$TEST_DIR/sbin"
+    printf 'VERSION="4.3.4"\n' > "$MANAGER_COMMAND"
+    cat > "$CLI_COMMAND" <<'FAKE'
 #!/bin/sh
-# Stands in for the binary: verify-release --manifest FILE (the commands it has)
+# Stands in for the binary: verify-release --sums FILE (the commands it has)
 printf '%s\n' "$*" > "$(dirname "$0")/verify-args"
 if [ -f "$(dirname "$0")/refuse" ]; then
     echo "neodesk-server verify-release: the signature of the manifest does not verify against the release key" >&2
@@ -2484,24 +2768,660 @@ if [ -f "$(dirname "$0")/refuse" ]; then
 fi
 echo "verified: neodesk-server 3.6.0 (0123456), $7"
 FAKE
-    chmod +x "$RUSTDESK_PATH/neodesk-server"
+    printf '#!/bin/sh\n# verify-release --sums FILE, --manifest FILE\necho asked > "%s/installed"\n' "$TEST_DIR" > "$RUSTDESK_PATH/neodesk-server"
+    chmod +x "$CLI_COMMAND" "$RUSTDESK_PATH/neodesk-server"
+    release_asset_name() { echo "$asset"; }
+    fetch_release_file() {
+        [ "$1/$2" = "https://github.com/neo-stk/neodesk/releases/download/v4.3.4/SHA256SUMS" ] || fail "asked for $1/$2"
+        printf '%s  %s\n' "$listed" "$asset" > "$3"
+    }
+    old_openssl() { openssl_checks_releases() { RELEASE_CHECK_PROBLEM="OpenSSL 1.1.1w"; return 1; }; }
     sign_release "$rel" "$TEST_DIR/other.pem" dev
     check dev
-    [ "$rc" = 0 ] || fail "the installed binary's check was not used ($rc): $out"
-    [ "$(cat "$RUSTDESK_PATH/verify-args")" = "verify-release --manifest $rel/manifest.json --signature $rel/manifest.sig --name $asset $rel/$asset" ] \
-        || fail "verify-release ran as: $(cat "$RUSTDESK_PATH/verify-args")"
-    case "$out" in *"installed neodesk-server"*"3.6.0"*) ;; *) fail "the check does not say who checked it: $out" ;; esac
-    check main
-    [ "$rc" = 1 ] || fail "the installed binary's check let another channel's release pass ($rc): $out"
-    touch "$RUSTDESK_PATH/refuse"
+    [ "$rc" = 1 ] || fail "with OpenSSL 3, openssl did not check the release ($rc): $out"
+    old_openssl
+    local listed
+    listed=$(file_sum "$CLI_COMMAND")
     check dev
-    [ "$rc" = 1 ] || fail "a release the installed binary refused passed ($rc): $out"
+    [ "$rc" = 0 ] || fail "without OpenSSL 3 the command line did not check the release ($rc): $out"
+    [ "$(cat "$TEST_DIR/bin/verify-args")" = "verify-release --manifest $rel/manifest.json --signature $rel/manifest.sig --name $asset $rel/$asset" ] \
+        || fail "verify-release ran as: $(cat "$TEST_DIR/bin/verify-args")"
+    case "$out" in *"$CLI_COMMAND"*"3.6.0"*) ;; *) fail "the check does not say who checked it: $out" ;; esac
+    check main
+    [ "$rc" = 1 ] || fail "the command line's check let another channel's release pass ($rc): $out"
+    touch "$TEST_DIR/bin/refuse"
+    check dev
+    [ "$rc" = 1 ] || fail "a release the command line refused passed ($rc): $out"
     case "$out" in *"does not verify"*) ;; *) fail "the refusal does not say why: $out" ;; esac
+    rm -f "$TEST_DIR/bin/refuse" "$TEST_DIR/bin/verify-args"
+    listed=$(file_sum "$rel/$asset")
+    check dev
+    [ "$rc" = 2 ] && [ ! -e "$TEST_DIR/bin/verify-args" ] || fail "a command line its release does not list was asked ($rc): $out"
+    verify_release_files "$rel" "$asset" dev >/dev/null 2>&1 || true
+    case "$RELEASE_CHECK_PROBLEM" in *"$CLI_COMMAND can't stand in"*) ;; *) fail "the command line that was not accepted is not said: $RELEASE_CHECK_PROBLEM" ;; esac
+    [ ! -e "$TEST_DIR/installed" ] || fail "another program than the command line checked the release"
     rm -rf "$TEST_DIR"
 )
 
+# The command line neodesk is a copy of a checked server binary: the
+# installed one when this run put it in or a release's signed list has it,
+# else the release's own. When no list can be checked, neodesk stays.
+test_command_line_is_a_checked_binary() (
+    load
+    if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
+        echo "skipped: no OpenSSL 3"
+        exit 0
+    fi
+    print_warning() { echo "$1"; }
+    MANAGER_COMMAND="$TEST_DIR/sbin/neodesk-setup"
+    OLD_MANAGER_COMMAND="$TEST_DIR/sbin/neodesk"
+    CLI_COMMAND="$TEST_DIR/bin/neodesk"
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/key.pem" 2>/dev/null
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/other.pem" 2>/dev/null
+    RELEASE_PUBLIC_KEY_PEM=$(openssl pkey -in "$TEST_DIR/key.pem" -pubout 2>/dev/null)
+    local rel="$TEST_DIR/releases/v4.3.4" bin="$RUSTDESK_PATH/neodesk-server" out tag
+    VERSION=4.3.4
+    release_asset_name() { echo neodesk-server-linux-amd64; }
+    fetch_release_file() {
+        case "$1" in "https://github.com/neo-stk/neodesk/releases/download/"*) ;; *) fail "asked $1" ;; esac
+        echo "${1##*/}/$2" >> "$TEST_DIR/fetched"
+        if [ -f "$TEST_DIR/releases/${1##*/}/$2" ]; then cp "$TEST_DIR/releases/${1##*/}/$2" "$3"; echo 200; else echo 404; fi
+    }
+    # server FILE VERSION TEXT: a binary whose command line hands over
+    server() { printf '#!/bin/sh\n# neodesk-setup, %s\necho neodesk-server %s\n' "$3" "$2" > "$1"; chmod 755 "$1"; }
+    # sign TAG KEY: the release's SHA256SUMS, signed with KEY
+    sign() {
+        (cd "$TEST_DIR/releases/$1" && sha256sum neodesk-server-linux-amd64 > SHA256SUMS)
+        { printf 'neodesk-release-files-v1\n'; cat "$TEST_DIR/releases/$1/SHA256SUMS"; } > "$TEST_DIR/payload"
+        openssl pkeyutl -sign -inkey "$2" -rawin -in "$TEST_DIR/payload" | base64 -w0 > "$TEST_DIR/releases/$1/SHA256SUMS.sig"
+    }
+    # place: neodesk before the run is another one
+    place() { mkdir -p "$TEST_DIR/bin"; server "$CLI_COMMAND" 1.0.0 another; : > "$TEST_DIR/fetched"; out=$(install_manager_command 2>&1); }
+    # is_from TAG WHAT: the command line is that release's file, open to all
+    is_from() {
+        cmp -s "$CLI_COMMAND" "$TEST_DIR/releases/$1/neodesk-server-linux-amd64" || fail "$2: the command line is not the one of $1: $out"
+        [ "$(stat -c %a "$CLI_COMMAND")" = 755 ] || fail "$2: the command line has mode $(stat -c %a "$CLI_COMMAND")"
+    }
+
+    for tag in v4.0.0 v4.3.4 v4.4.0; do
+        mkdir -p "$TEST_DIR/releases/$tag"
+        server "$TEST_DIR/releases/$tag/neodesk-server-linux-amd64" "${tag#v}" "the release's"
+        sign "$tag" "$TEST_DIR/key.pem"
+    done
+    cp -p "$rel/neodesk-server-linux-amd64" "$bin"
+    place
+    is_from v4.3.4 "the installed binary of a release"
+    if grep -q neodesk-server-linux "$TEST_DIR/fetched"; then fail "a listed binary was downloaded again"; fi
+    cp -p "$TEST_DIR/releases/v4.4.0/neodesk-server-linux-amd64" "$bin"
+    place
+    is_from v4.4.0 "an installed binary newer than the installer"
+    # Never a release older than the installer, whatever .env names
+    printf 'UPDATE_GITHUB_OWNER=another\n' > "$CONSOLE_PATH/.env"
+    cp -p "$TEST_DIR/releases/v4.0.0/neodesk-server-linux-amd64" "$bin"
+    place
+    is_from v4.3.4 "an installed binary older than the installer"
+    CHECKED_SERVER_SUM=$(file_sum "$bin") STAGED_SERVER_VERSION="neodesk-server 4.0.0"
+    place
+    is_from v4.3.4 "an older one this run put in"
+
+    server "$bin" 4.3.4 "in no list"
+    CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
+    place
+    is_from v4.3.4 "beside a binary in no list"
+    CHECKED_SERVER_SUM=$(file_sum "$bin") STAGED_SERVER_VERSION="neodesk-server 4.3.4"
+    place
+    cmp -s "$CLI_COMMAND" "$bin" || fail "the binary this run put in is not the command line: $out"
+    CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
+
+    sign v4.3.4 "$TEST_DIR/other.pem"
+    place
+    grep -q another "$CLI_COMMAND" || fail "a list signed with another key changed the command line"
+    case "$out" in *"$CLI_COMMAND stays as it is"*) ;; *) fail "the command line that stays is not said: $out" ;; esac
+    [ -z "$(find "$TEST_DIR/bin" -name '.neodesk*')" ] || fail "something is left beside the command line: $(ls -A "$TEST_DIR/bin")"
+
+    # Without OpenSSL 3 the list of this installer's own release counts by HTTPS
+    openssl_checks_releases() { RELEASE_CHECK_PROBLEM="OpenSSL 1.1.1w"; return 1; }
+    place
+    is_from v4.3.4 "without OpenSSL 3"
+    case "$out" in *"SHA-256 over HTTPS only"*) ;; *) fail "the check without a signature is not said: $out" ;; esac
+    rm -rf "$TEST_DIR"
+)
+
+# load_compare: load with the real comparison of the installed binary, and
+# a release v4.3.4 whose list the test signs.
+load_compare() {
+    load
+    # shellcheck disable=SC1091
+    eval "$(set --; source "$SCRIPT_ROOT/install/neodesk.sh"; declare -f compare_installed_binary)"
+    print_warning() { echo "$1"; }
+    print_info() { echo "$1"; }
+    print_error() { echo "$1"; }
+    print_step() { :; }
+    print_success() { :; }
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/key.pem" 2>/dev/null
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/other.pem" 2>/dev/null
+    RELEASE_PUBLIC_KEY_PEM=$(openssl pkey -in "$TEST_DIR/key.pem" -pubout 2>/dev/null)
+    unset UPDATE_GITHUB_OWNER_GIVEN UPDATE_GITHUB_REPO_GIVEN UPDATE_GITHUB_BRANCH_GIVEN RELEASE_BASE_URL
+    UPDATE_GITHUB_OWNER=neo-stk UPDATE_GITHUB_REPO=neodesk UPDATE_GITHUB_BRANCH=main
+    REL="$TEST_DIR/releases"
+    BIN="$RUSTDESK_PATH/neodesk-server"
+    release_asset_name() { echo neodesk-server-linux-amd64; }
+    latest_release_tag() { echo v4.3.4; }
+    fetch_release_file() {
+        local from="$REL/${1##*/}/$2"
+        echo "$1/$2" >> "$TEST_DIR/fetched"
+        [ ! -e "$TEST_DIR/offline" ] || { echo 000; return 0; }
+        if [ -f "$from" ]; then cp "$from" "$3"; echo 200; else echo 404; fi
+    }
+}
+
+# release TAG VERSION KEY: a release with its binary, its list signed with KEY
+release() {
+    mkdir -p "$REL/$1"
+    printf '#!/bin/sh\n# upgrade-env --from FILE; verify-release --manifest FILE; %s\necho "neodesk-server %s (built 2026-12-26T00:00:00Z, commit abc)"\n' "$1" "$2" > "$REL/$1/neodesk-server-linux-amd64"
+    echo sig > "$REL/$1/manifest.sig"
+    chmod 755 "$REL/$1/neodesk-server-linux-amd64"
+    sign_files "$1" "$3"
+}
+
+# sign_files TAG KEY: SHA256SUMS of the release's files and its signature
+sign_files() {
+    (cd "$REL/$1" && rm -f SHA256SUMS* && sha256sum -- * > "$TEST_DIR/sums" && mv "$TEST_DIR/sums" SHA256SUMS)
+    { printf 'neodesk-release-files-v1\n'; cat "$REL/$1/SHA256SUMS"; } > "$TEST_DIR/payload"
+    openssl pkeyutl -sign -inkey "$2" -rawin -in "$TEST_DIR/payload" | base64 -w0 > "$REL/$1/SHA256SUMS.sig"
+}
+
+# The installed binary is compared with the signed list of the release it
+# names. Only one that differs from it is another file; where there is
+# nothing to compare with, a warning says why.
+test_installed_binary_is_compared_with_its_release() (
+    if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
+        echo "skipped: no OpenSSL 3"
+        exit 0
+    fi
+    load_compare
+    local out rc
+    # compared WANT TEXT WHAT: the comparison returns WANT and says TEXT (nothing when empty)
+    compared() {
+        : > "$TEST_DIR/fetched"
+        rc=0
+        out=$(compare_installed_binary "$(file_sum "$BIN")") || rc=$?
+        [ "$rc" = "$1" ] || fail "$3: returned $rc: $out"
+        case "$out" in *"$2"*) ;; *) fail "$3: says: $out" ;; esac
+        [ -n "$2" ] || [ -z "$out" ] || fail "$3: says: $out"
+        case "$1 $out" in "0 "|"1 "*|*"Repair installation, Repair binaries"*) ;; *) fail "$3: does not say what to do: $out" ;; esac
+    }
+    # other LINE: another file that answers LINE to -version
+    other() { printf '#!/bin/sh\necho "%s"\n' "$1" > "$BIN"; chmod 755 "$BIN"; rm -f "$KNOWN_BINARIES"; }
+    release v4.3.4 4.3.4 "$TEST_DIR/key.pem"
+    release dev 4.3.5-dev.9 "$TEST_DIR/key.pem"
+
+    cp -p "$REL/v4.3.4/neodesk-server-linux-amd64" "$BIN"
+    compared 0 "" "the release's file"
+    if grep -q neodesk-server-linux "$TEST_DIR/fetched"; then fail "the release's binary was downloaded to compare"; fi
+    compared 0 "" "the release's file a second time"
+    [ ! -s "$TEST_DIR/fetched" ] || fail "a known binary was looked up again"
+
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    compared 1 "is not the file of the release it names (4.3.4)" "another file"
+    other ""
+    compared 0 "gives no version" "a file without a version"
+    printf '#!/bin/sh\necho "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"\nexit 3\n' > "$BIN"
+    compared 0 "ends with an error" "a file that ends with an error"
+
+    other "neodesk-server 4.3.4 (built unknown, commit abc)"
+    compared 0 "built from source" "a build from source"
+    other "neodesk-server 4.3.5-dev.8 (built 2026-12-26T00:00:00Z, commit abc)"
+    compared 0 "development channel" "an older development build"
+    cp -p "$REL/dev/neodesk-server-linux-amd64" "$BIN"
+    compared 0 "" "the newest development build"
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    printf 'UPDATE_GITHUB_BRANCH=dev\n' > "$CONSOLE_PATH/.env"
+    compared 0 "development channel" "a build of the development channel at a release"
+    rm -f "$CONSOLE_PATH/.env"
+    UPDATE_GITHUB_BRANCH=main
+    other "neodesk-server 9.9.9 (built 2026-12-26T00:00:00Z, commit abc)"
+    compared 0 "there is no release v9.9.9" "a version without a release"
+
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    touch "$TEST_DIR/offline"
+    compared 0 "GitHub gave no list" "a machine without a network"
+    rm -f "$TEST_DIR/offline"
+    release_asset_name() { echo neodesk-server-linux-armv7; }
+    compared 0 "has no neodesk-server-linux-armv7" "a release without this architecture"
+    release_asset_name() { echo neodesk-server-linux-amd64; }
+    sign_files v4.3.4 "$TEST_DIR/other.pem"
+    compared 0 "not signed with the release key" "a list signed with another key"
+    remember_binary "$(file_sum "$BIN")"
+    compared 0 "" "a binary the installer put in"
+
+    # What goes in is the project's newest release, whatever .env names
+    release v4.3.4 4.3.4 "$TEST_DIR/key.pem"
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    printf 'UPDATE_GITHUB_OWNER=another\n' > "$CONSOLE_PATH/.env"
+    compare_installed_binary "$(file_sum "$BIN")" > /dev/null && fail "another file than the release's went on"
+    [ "${RELEASE_BASE_URL:-}" = https://github.com/neo-stk/neodesk/releases/latest/download ] || fail "the release to put in is ${RELEASE_BASE_URL:-from .env}"
+    rm -f "$CONSOLE_PATH/.env"
+    unset RELEASE_BASE_URL
+    # A release newer than the newest stable one stays the release to put in
+    release v4.4.0-rc.1 4.4.0-rc.1 "$TEST_DIR/key.pem"
+    other "neodesk-server 4.4.0-rc.1 (built 2026-12-26T00:00:00Z, commit abc)"
+    compare_installed_binary "$(file_sum "$BIN")" > /dev/null && fail "another file than the release candidate's went on"
+    [ "${RELEASE_BASE_URL:-}" = https://github.com/neo-stk/neodesk/releases/download/v4.4.0-rc.1 ] || fail "the release to put in is ${RELEASE_BASE_URL:-the newest}"
+    rm -rf "$TEST_DIR"
+)
+
+# An update and a repair put the release in place of a binary that is not
+# its file, without another word from that binary; the release makes the
+# backup, and the file stays aside.
+test_other_binary_makes_way_for_the_release() (
+    if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
+        echo "skipped: no OpenSSL 3"
+        exit 0
+    fi
+    load_compare
+    local out
+    release v4.3.4 4.3.4 "$TEST_DIR/key.pem"
+    obtain_server_binary() {
+        STAGED_SERVER_DIR=$(mktemp -d "$TEST_DIR/staged.XXXXXX")
+        STAGED_SERVER_BINARY="$STAGED_SERVER_DIR/neodesk-server"
+        cp -p "$REL/v4.3.4/neodesk-server-linux-amd64" "$STAGED_SERVER_BINARY"
+    }
+    # The backup comes before the release goes in, and the release makes it
+    do_backup_silent() { file_sum "$(server_binary_path)" > "$TEST_DIR/backed-up-by"; file_sum "$BIN" >> "$TEST_DIR/backed-up-by"; }
+    local want
+    merge_console_env() { :; }
+    maybe_update_services() { :; }
+    install_manager_command() { :; }
+    note_console_port_move() { :; }
+    graceful_stop_services() { :; }
+    wait_for_service_stop() { :; }
+    systemctl() { return 1; }
+    verify_go_install() { :; }
+    start_services_with_verification() { :; }
+    other() {
+        printf '#!/bin/sh\n# upgrade-env --from FILE; verify-release --manifest FILE\necho "$1" >> "%s/asked"\n[ "$1" = -version ] || { echo "Already up to date"; exit 0; }\necho "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"\n' "$TEST_DIR" > "$BIN"
+        chmod 755 "$BIN"
+        rm -f "$BIN.replaced" "$TEST_DIR/asked"
+        cp "$BIN" "$TEST_DIR/other"
+    }
+    # replaced WHAT: the release is in, the file is aside and was asked its version only
+    replaced() {
+        cmp -s "$BIN" "$REL/v4.3.4/neodesk-server-linux-amd64" || fail "$1 left the other binary in place: $out"
+        cmp -s "$BIN.replaced" "$TEST_DIR/other" || fail "$1 did not keep the file"
+        [ "$(sort -u "$TEST_DIR/asked")" = -version ] || fail "$1 asked it for: $(cat "$TEST_DIR/asked")"
+    }
+    other
+    want=$(file_sum "$REL/v4.3.4/neodesk-server-linux-amd64"; file_sum "$BIN")
+    printf 'an older one\n' > "$BIN.prev"
+    # Without a backup nothing changes
+    out=$(do_backup_silent() { return 1; }; systemctl() { fail "the update went on without a backup: systemctl $*"; }; update_go_install 2>&1) \
+        && fail "an update without a backup reported success: $out"
+    case "$out" in *"Nothing was updated: the backup before the update failed"*"Repair binaries"*) ;; *) fail "the update does not say why it stopped and what to do: $out" ;; esac
+    cmp -s "$BIN" "$TEST_DIR/other" && [ ! -e "$BIN.release" ] && [ ! -e "$BIN.replaced" ] || fail "an update without a backup changed the server's folder"
+    # A folder that has the name of the release's copy is not in the way
+    mkdir "$BIN.release" && touch "$BIN.release/x"
+    out=$(update_go_install 2>&1) || fail "the update failed: $out"
+    replaced "the update"
+    [ "$(cat "$TEST_DIR/backed-up-by")" = "$want" ] || fail "the update's backup was not made by the release before it went in"
+    [ ! -e "$BIN.release" ] || fail "the update left the release beside the binary"
+    # A release that does not start is not followed by the other file
+    other
+    if out=$(verify_go_install() { return 1; }; update_go_install 2>&1); then fail "an update that did not come up reported success"; fi
+    cmp -s "$BIN" "$REL/v4.3.4/neodesk-server-linux-amd64" || fail "another binary came back"
+
+    print_header() { :; }
+    print_status() { :; }
+    detect_installation() { :; }
+    check_management_capabilities() { :; }
+    preserve_database_config() { :; }
+    repair_permissions() { touch "$TEST_DIR/repaired"; }
+    menu_choose() { MENU_CHOICE=4; }
+    other
+    want=$(file_sum "$REL/v4.3.4/neodesk-server-linux-amd64"; file_sum "$BIN")
+    out=$(do_repair 2>&1 < /dev/null) || fail "the repair failed: $out"
+    replaced "the repair"
+    [ "$(cat "$TEST_DIR/backed-up-by")" = "$want" ] || fail "the backup was not made by the release before it went in"
+    [ ! -e "$BIN.release" ] || fail "the repair left the release beside the binary"
+    [ -e "$TEST_DIR/repaired" ] || fail "the repair that was chosen did not run"
+    # On a terminal it asks first
+    has_terminal() { return 0; }
+    confirm() { echo "asked: $1"; return "$answer"; }
+    local answer=1
+    other
+    out=$(do_repair 2>&1 < /dev/null)
+    cmp -s "$BIN" "$TEST_DIR/other" || fail "a no replaced the binary: $out"
+    case "$out" in *"asked: Put the newest release in"*) ;; *) fail "the repair did not ask: $out" ;; esac
+    answer=0
+    out=$(do_repair 2>&1 < /dev/null)
+    replaced "a yes at the repair"
+    # Repair binaries compares nothing
+    menu_choose() { MENU_CHOICE=1; }
+    printf '#!/bin/sh\necho "neodesk-server 4.3.4 (built unknown)"\n' > "$BIN"
+    out=$(do_repair 2>&1 < /dev/null)
+    cmp -s "$BIN" "$REL/v4.3.4/neodesk-server-linux-amd64" || fail "Repair binaries left the other binary in place: $out"
+    case "$out" in *compared*) fail "Repair binaries compared: $out" ;; esac
+    # and takes NeoDesk's own release unless the other repository is confirmed
+    printf 'UPDATE_GITHUB_OWNER=another\n' > "$CONSOLE_PATH/.env"
+    FROM_DIR="" SERVER_BINARY_FILE="" FROM_SOURCE=false
+    for answer in 1 0; do
+        out=$(obtain_server_binary() { echo "from ${RELEASE_BASE_URL:-.env}"; return 1; }; repair_binaries 2>&1) && fail "a repair without a release went on"
+        case "$answer $out" in
+            "1 "*"asked: "*another/neodesk*"from https://github.com/neo-stk/neodesk/releases/latest/download"*|"0 "*"asked: "*another/neodesk*"from .env"*) ;;
+            *) fail "with another repository in .env: $out" ;;
+        esac
+    done
+    rm -f "$CONSOLE_PATH/.env"
+    menu_choose() { MENU_CHOICE=4; }
+    # What the installer put in itself stays
+    other
+    remember_binary "$(file_sum "$BIN")"
+    out=$(do_repair 2>&1 < /dev/null)
+    cmp -s "$BIN" "$TEST_DIR/other" || fail "a binary the installer put in was replaced: $out"
+    rm -rf "$TEST_DIR"
+)
+
+# neodesk-setup and neodesk are placed after an update that failed too.
+test_failed_update_places_the_commands() (
+    load
+    print_header() { :; }
+    print_error() { :; }
+    detect_installation() { INSTALL_STATUS=complete; }
+    preserve_database_config() { :; }
+    hand_over_update() { :; }
+    update_go_install() { return 1; }
+    install_manager_command() { touch "$TEST_DIR/placed"; }
+    AUTO_MODE=true
+    if do_update > /dev/null; then fail "a failed update reported success"; fi
+    [ -e "$TEST_DIR/placed" ] || fail "the commands were not placed after the failed update"
+    rm -rf "$TEST_DIR"
+)
+
+# Every command of the installed binary runs as the service account, which
+# the binary belongs to.
+test_server_binary_runs_as_the_service_account() (
+    load
+    as_marked
+    print_step() { :; }
+    print_success() { :; }
+    print_warning() { :; }
+    BACKUP_DIR="$TEST_DIR/backups"
+    DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3"
+    printf 'x' > "$DB_PATH"
+    cat > "$RUSTDESK_PATH/neodesk-server" <<FAKE
+#!/bin/bash
+# upgrade-env --from FILE, backup [--out DIR], cert --out DIR, migrate -mode sqlite2pg, verify-release --manifest FILE, --no-restart-hint
+printf '%s %s\n' "\${AS_SERVICE:-root}" "\$1" >> "$TEST_DIR/ran"
+case "\$1" in
+    -version) echo "neodesk-server 4.3.4" ;;
+    env) touch "\$4"; echo '{"success":true}' ;;
+    cert) touch "\$3/neodesk.crt" "\$3/neodesk.key" ;;
+    backup) touch "\$3/a.zip"; echo "\$3/a.zip" ;;
+    update) echo "Already up to date" ;;
+esac
+FAKE
+    chmod +x "$RUSTDESK_PATH/neodesk-server"
+    curl() { :; }
+    latest_release_tag() { :; }
+    get_public_ip() { echo 203.0.113.7; }
+    systemctl() { :; }
+    verify_go_install() { :; }
+    install_manager_command() { installer_release_base >/dev/null; }
+    printf '[Service]\nEnvironment=NEODESK_SUPERVISOR=systemd\nExecStart=%s -mode all\n' "$RUSTDESK_PATH/neodesk-server" > "$SERVER_UNIT"
+    USE_POSTGRESQL=false
+    generate_ssl_certificates >/dev/null 2>&1 || fail "the certificate failed"
+    merge_console_env true || fail "the settings failed"
+    do_backup_silent
+    server_migrate -mode backup -src "$DB_PATH"
+    find_binary_release "$DB_PATH" || true
+    update_go_install >/dev/null || fail "the update failed"
+    local command
+    for command in -version env upgrade-env cert backup migrate update; do
+        grep -qx "1 $command" "$TEST_DIR/ran" || fail "$command did not run: $(cat "$TEST_DIR/ran")"
+    done
+    if grep '^root ' "$TEST_DIR/ran"; then fail "a command of the installed binary did not run as the service account"; fi
+    rm -rf "$TEST_DIR"
+)
+
+# A machine that can't run programs as the service account, or not in the
+# server's folder, keeps everything as it is.
+test_nothing_changes_without_the_service_account() (
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    TEST_DIR=$(mktemp -d)
+    RUSTDESK_PATH="$TEST_DIR/server"
+    CONSOLE_PATH="$TEST_DIR/console"
+    LOG_FILE=/dev/null
+    ensure_service_user() { :; }
+    own_by_service_user() { touch "$TEST_DIR/changed"; }
+    set_server_folder_permissions() { touch "$TEST_DIR/changed"; }
+    mkdir -p "$RUSTDESK_PATH" "$CONSOLE_PATH"
+    local out
+    findmnt() { echo rw,nosuid,noexec; }
+    out=$(prepare_service_account 2>&1) && fail "a folder mounted noexec went on"
+    case "$out" in *noexec*"Nothing was changed"*) ;; *) fail "the noexec folder is not said: $out" ;; esac
+    findmnt() { echo rw,relatime; }
+    out=$(command() { [ "${2:-}" != runuser ] && [ "${2:-}" != setpriv ] && builtin command "$@"; }; prepare_service_account 2>&1) \
+        && fail "a machine without runuser went on"
+    case "$out" in *util-linux*"Nothing was changed"*|*"Nothing was changed"*util-linux*) ;; *) fail "the missing runuser is not said: $out" ;; esac
+    out=$(run_as_service_user() { "$@" || true; }; prepare_service_account 2>&1) && fail "a machine that loses the exit status went on"
+    case "$out" in *"exit status"*"Nothing was changed"*) ;; *) fail "the lost exit status is not said: $out" ;; esac
+    [ ! -e "$TEST_DIR/changed" ] || fail "something changed before the check"
+    prepare_service_account || fail "a machine that has all of it was refused"
+    [ -e "$TEST_DIR/changed" ] || fail "the folders were not handed to the service account"
+    rm -rf "$TEST_DIR"
+)
+
+# A program run as the service account is waited for, gives its exit status
+# and output back and has no terminal, with a setsid that has -w and with an
+# older one (util-linux 2.23).
+test_service_account_programs_are_waited_for() (
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    TEST_DIR=$(mktemp -d)
+    local form rc out real forms="with without"
+    real=$(command -v setsid)
+    setsid -w true 2>/dev/null || forms=without
+    # Stand-ins for root and runuser; setsid is the real one
+    id() { [ "$1" != -u ] || echo 0; }
+    mkdir -p "$TEST_DIR/with" "$TEST_DIR/without"
+    printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$TEST_DIR/with/runuser"
+    cp "$TEST_DIR/with/runuser" "$TEST_DIR/without/runuser"
+    printf '#!/bin/sh\necho "$1" >> "%s/forms"\nexec %s "$@"\n' "$TEST_DIR" "$real" > "$TEST_DIR/with/setsid"
+    printf '#!/bin/sh\n[ "$1" != -w ] || { echo "invalid option" >&2; exit 1; }\necho "$1" >> "%s/forms"\nexec %s "$@"\n' "$TEST_DIR" "$real" > "$TEST_DIR/without/setsid"
+    chmod +x "$TEST_DIR"/with*/*
+    for form in $forms; do
+        rm -f "$TEST_DIR/forms"
+        PATH="$TEST_DIR/$form:$PATH"
+        for want in 0 3 143; do
+            rc=0
+            if [ "$want" = 143 ]; then out='kill -TERM $$'; else out="exit $want"; fi
+            run_as_service_user sh -c "$out" || rc=$?
+            [ "$rc" = "$want" ] || fail "$form -w: $out gave $rc"
+        done
+        rc=0
+        out=$(echo in | run_as_service_user sh -c 'read -r x; sleep 1; echo "$x out"; [ "$(ps -o sid= -p $$ | tr -d " ")" != "$1" ] || echo same; exit 5' sh "$(ps -o sid= -p $$ | tr -d ' ')") || rc=$?
+        [ "$rc $out" = "5 in out" ] || fail "$form -w: a program of a second gave $rc: $out"
+        [ "$(sort -u "$TEST_DIR/forms" | tail -n 1)" = "$([ "$form" = with ] && echo -w || echo runuser)" ] || fail "$form -w ran as: $(sort -u "$TEST_DIR/forms")"
+    done
+    rm -rf "$TEST_DIR"
+)
+
+# What the installer writes into the server's folders it writes as the
+# service account, and a name there is replaced, never written through.
+# Root's own files (a relay node's settings, the admin's sign-in) stay so.
+test_files_are_written_as_the_service_account() (
+    load
+    as_marked
+    print_success() { :; }
+    print_step() { :; }
+    local real_sh ran="$TEST_DIR/ran" f
+    # sh and tar say who ran them
+    mkdir -p "$TEST_DIR/stub"
+    real_sh=$(command -v sh)
+    printf '#!%s\necho "${AS_SERVICE:-root}" >> "%s"\nexec %s "$@"\n' "$real_sh" "$ran" "$real_sh" > "$TEST_DIR/stub/sh"
+    chmod +x "$TEST_DIR/stub/sh"
+    PATH="$TEST_DIR/stub:$PATH"
+    printf 'PORT=1\n' > "$CONSOLE_PATH/.env"
+    _upsert_env_line "$CONSOLE_PATH/.env" PORT 'a\n|b'  2>/dev/null || true
+    _upsert_env_line "$CONSOLE_PATH/.env" HOST 'c:\new'
+    grep -qxF 'HOST=c:\new' "$CONSOLE_PATH/.env" || fail "a value changed on its way: $(cat "$CONSOLE_PATH/.env")"
+    _remove_env_line "$CONSOLE_PATH/.env" HOST
+    use_database_in_env postgres 'postgres://u:p&|@h/db'
+    grep -qF 'postgres://u:p&|@h/db' "$CONSOLE_PATH/.env" || fail "the database did not reach .env: $(cat "$CONSOLE_PATH/.env")"
+    if grep root "$ran"; then fail ".env was not written as the service account"; fi
+    : > "$ran"
+    NODE_ENV_FILE="$TEST_DIR/node.env"
+    _upsert_env_line "$NODE_ENV_FILE" MODE node
+    [ "$(cat "$ran")" = root ] && grep -qx MODE=node "$NODE_ENV_FILE" || fail "a relay node's settings were not written as root"
+
+    # Links and files that have the names already
+    local kept="$TEST_DIR/kept"
+    STAGED_SERVER_BINARY="$TEST_DIR/staged"
+    printf 'new server\n' > "$STAGED_SERVER_BINARY"
+    printf 'cert\n' > "$TEST_DIR/cert"
+    printf 'key\n' > "$TEST_DIR/key"
+    printf 'old server\n' > "$RUSTDESK_PATH/neodesk-server"
+    mkdir -p "$RUSTDESK_PATH/ssl"
+    printf 'kept\n' > "$kept"
+    chmod 644 "$kept"
+    ln -s "$kept" "$RUSTDESK_PATH/neodesk-server.prev"
+    install_staged_binary || fail "the binary was not installed"
+    for f in .api_key .admin_credentials ssl/neodesk.crt ssl/neodesk.key; do ln -s "$kept" "$RUSTDESK_PATH/$f"; done
+    printf 'api\n' | put_service_file "$RUSTDESK_PATH/.api_key" 600
+    save_admin_credentials "$RUSTDESK_PATH/.admin_credentials" secret test
+    deploy_ssl_material_to_rustdesk_dir "$TEST_DIR/cert" "$TEST_DIR/key" || fail "the certificate was not put in"
+    # The same name twice: a link becomes a file with what the account reads there
+    ln -sf "$TEST_DIR/key" "$RUSTDESK_PATH/ssl/neodesk.key"
+    deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/neodesk.key" || fail "a certificate made in place was refused"
+    [ ! -L "$RUSTDESK_PATH/ssl/neodesk.key" ] || fail "the key is still a link"
+    [ "$(cat "$kept") $(stat -c %a "$kept")" = "kept 644" ] || fail "the file behind the links changed: $(ls -l "$kept"; cat "$kept")"
+    [ "$(cat "$RUSTDESK_PATH/neodesk-server" "$RUSTDESK_PATH/neodesk-server.prev" "$RUSTDESK_PATH/.api_key" "$RUSTDESK_PATH/ssl/neodesk.key" | tr '\n' ,)" = "new server,old server,api,key," ] \
+        || fail "the files are not the ones written"
+    for f in .api_key .admin_credentials; do
+        [ "$(stat -c %a "$RUSTDESK_PATH/$f")" = 600 ] && [ ! -L "$RUSTDESK_PATH/$f" ] || fail "$f: $(ls -l "$RUSTDESK_PATH/$f")"
+    done
+    rm -rf "$TEST_DIR"
+)
+
+# Each entry of the server's folder is handed over under its whole name. A
+# settings file and a file for the account that are below its folders are
+# read as the account.
+test_names_from_the_servers_folders() (
+    load
+    local got
+    own_by_service_user() { for got in "$@"; do case "$got" in "$RUSTDESK_PATH"/*) ;; *) fail "handed over: $got" ;; esac; done; }
+    touch "$RUSTDESK_PATH/a"$'\n'"b"
+    set_server_folder_permissions
+    mkdir -p "$TEST_DIR/elsewhere" "$RUSTDESK_PATH/own"
+    printf 'cert\n' | tee "$TEST_DIR/elsewhere/x.pem" > "$RUSTDESK_PATH/own/x.pem"
+    ln -s "$TEST_DIR/elsewhere" "$RUSTDESK_PATH/given"
+    ln -s "$RUSTDESK_PATH/own" "$TEST_DIR/into"
+    run_as_service_user() { echo "account"; }
+    printf 'PORT=1\n' > "$TEST_DIR/other"
+    printf 'PORT=2\n' > "$CONSOLE_PATH/.env"
+    [ "$(env_file_value "$CONSOLE_PATH/.env" PORT)" = 2 ] || fail "the settings were not read"
+    ln -sf "$TEST_DIR/other" "$CONSOLE_PATH/.env"
+    [ "$(run_as_service_user() { echo PORT=account; }; env_file_value "$CONSOLE_PATH/.env" PORT)" = account ] || fail "a link was not read as the account"
+    [ "$(read_for_service "$TEST_DIR/other")" = PORT=1 ] || fail "a file elsewhere was not read"
+    [ "$(read_for_service "$RUSTDESK_PATH/x.pem")" = account ] && [ "$(read_for_service "$TEST_DIR/./opt-neodesk/x.pem")" = account ] \
+        || fail "a file in the server's folder was not read as the account"
+    for got in "$RUSTDESK_PATH/given/x.pem" "$TEST_DIR/./opt-neodesk//given/x.pem" "$TEST_DIR/into/x.pem"; do
+        [ "$(read_for_service "$got")" = account ] || fail "$got was not read as the account"
+    done
+    [ "$(cd "$RUSTDESK_PATH" && read_for_service given/x.pem)" = account ] || fail "a relative path was not read as the account"
+    [ "$(read_for_service "$TEST_DIR/elsewhere/x.pem")" = cert ] || fail "a file elsewhere was not read"
+    truncate -s 3M "$TEST_DIR/elsewhere/large.pem"
+    [ "$(read_for_service "$TEST_DIR/elsewhere/large.pem" | wc -c)" = 1048576 ] || fail "a large file has no end"
+    print_error() { echo "$1"; }
+    if _safe_cp_tls_file "$TEST_DIR/elsewhere/large.pem" "$RUSTDESK_PATH/ssl/neodesk.crt"; then fail "a file of 3 MB was taken for a certificate"; fi
+    # The same name twice, behind a link the account can't follow
+    run_as_service_user() { return 1; }
+    if got=$(_safe_cp_tls_file "$RUSTDESK_PATH/own/x.pem" "$RUSTDESK_PATH/own/x.pem"); then fail "a file the account can't read counts as put in"; fi
+    case "$got" in *"can't read $RUSTDESK_PATH/own/x.pem"*remove*) ;; *) fail "the link is not said: $got" ;; esac
+    rm -rf "$TEST_DIR"
+)
+
+# Certificates are taken from the folder in root's note. An install without
+# a note gets the one of .env noted once, when only root writes there;
+# another one in .env is named with what to do. The hook copies when certbot
+# renewed that folder.
+test_certificate_folder_is_noted() (
+    load
+    local out hook run
+    print_info() { echo "$1"; }
+    print_warning() { echo "$1"; }
+    LE_HOOK="$TEST_DIR/hooks/neodesk-reload.sh"
+    LE_NOTE="$TEST_DIR/hooks/neodesk-reload.conf"
+    mkdir -p "$TEST_DIR/hooks" "$TEST_DIR/live/a" "$TEST_DIR/live/b" "$RUSTDESK_PATH/ssl" "$TEST_DIR/stub"
+    for f in a b; do printf 'crt %s\n' $f > "$TEST_DIR/live/$f/fullchain.pem"; printf 'key %s\n' $f > "$TEST_DIR/live/$f/privkey.pem"; done
+    only_root_writes() { [ "$1" != "$TEST_DIR/live/open" ]; }
+    in_env() { printf 'LE_CERT_LIVE_DIR=%s\n' "$1" > "$CONSOLE_PATH/.env"; }
+
+    # Without a hook nothing is noted
+    in_env "$TEST_DIR/live/a"
+    out=$(check_le_folder)
+    [ -z "$(resolve_le_cert_live_dir)" ] && [ ! -e "$LE_HOOK" ] || fail "a folder was noted without a hook"
+    case "$out" in *"$TEST_DIR/live/a"*"LE_CERT_LIVE_DIR="*) ;; *) fail "the folder that isn't noted is not named: $out" ;; esac
+    # The hook and the note of an older installer: once
+    touch "$LE_HOOK"
+    printf 'RUSTDESK_PATH=/x\nCONSOLE_PATH=/y\n' > "$LE_NOTE"
+    out=$(check_le_folder)
+    [ "$(resolve_le_cert_live_dir)" = "$TEST_DIR/live/a" ] || fail "the folder of .env was not noted"
+    case "$out" in *"renewed from $TEST_DIR/live/a from now on"*"not this server's certificate?"*"LE_CERT_LIVE_DIR="*) ;; *) fail "the noted folder is not said: $out" ;; esac
+    [ -z "$(check_le_folder)" ] || fail "the noted folder is said again"
+    in_env "$TEST_DIR/live/b"
+    out=$(check_le_folder)
+    [ "$(resolve_le_cert_live_dir)" = "$TEST_DIR/live/a" ] || fail "the note follows .env"
+    case "$out" in *"$TEST_DIR/live/b"*) ;; *) fail "the other folder in .env is not named: $out" ;; esac
+    # A folder others may write is not noted, and not at the next run either
+    printf 'RUSTDESK_PATH=/x\n' > "$LE_NOTE"
+    in_env "$TEST_DIR/live/open"
+    out=$(check_le_folder)
+    in_env "$TEST_DIR/live/b"
+    out+=$(check_le_folder)
+    [ -z "$(resolve_le_cert_live_dir)" ] || fail "noted: $(resolve_le_cert_live_dir)"
+
+    # The hook, with stand-ins for runuser and systemctl
+    printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$TEST_DIR/stub/runuser"
+    printf '#!/bin/sh\necho "$*" >> "%s/restarts"\n' "$TEST_DIR" > "$TEST_DIR/stub/systemctl"
+    chmod +x "$TEST_DIR/stub/runuser" "$TEST_DIR/stub/systemctl"
+    renew() { rm -f "$TEST_DIR/restarts"; run=$(PATH="$TEST_DIR/stub:$PATH" "$@" "$LE_HOOK" 2>&1) || fail "the hook failed: $run"; }
+    in_env "$TEST_DIR/live/b"
+    renew env
+    case "$run" in *"$TEST_DIR/live/b is not there or not noted"*"LE_CERT_LIVE_DIR="*) ;; *) fail "the hook does not name the folder: $run" ;; esac
+    [ ! -e "$RUSTDESK_PATH/ssl/neodesk.key" ] || fail "the hook copied from a folder that is not noted"
+    install_le_certbot_renew_hook "$TEST_DIR/live/a"
+    renew env RENEWED_LINEAGE=/etc/letsencrypt/live/other
+    [ "$(cat "$RUSTDESK_PATH/ssl/neodesk.key" "$RUSTDESK_PATH/ssl/neodesk.crt" | tr '\n' ,)" = "key a,crt a," ] && [ -s "$TEST_DIR/restarts" ] \
+        || fail "the hook did not copy from the noted folder outside /etc/letsencrypt: $run"
+    # One of certbot's own is copied when certbot renewed that one
+    sed -i "s#^case .*#case /etc/letsencrypt/live/a in#; s#{LE_CERT_LIVE_DIR%/}#{LE_CERT_LIVE_DIR\#\#*/}#; s#{RENEWED_LINEAGE%/}#{RENEWED_LINEAGE\#\#*/}#" "$LE_HOOK"
+    rm -f "$RUSTDESK_PATH/ssl/neodesk.key"
+    renew env RENEWED_LINEAGE=/etc/letsencrypt/live/b
+    [ ! -e "$RUSTDESK_PATH/ssl/neodesk.key" ] && [ ! -e "$TEST_DIR/restarts" ] || fail "the hook ran for another certificate"
+    renew env RENEWED_LINEAGE=/etc/letsencrypt/live/a
+    [ -e "$RUSTDESK_PATH/ssl/neodesk.key" ] && [ -s "$TEST_DIR/restarts" ] || fail "the hook did not run for its certificate"
+    rm -rf "$TEST_DIR"
+)
+
+# What a message shows has no control characters.
+test_messages_are_plain_text() (
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    LOG_FILE=/dev/null
+    local got
+    got=$(print_info $'a\033]0;t\007b \\033[2J ä \xc2\x9b1m\tz')
+    [ "$got" = $'i a]0;tb \\033[2J ä 1m\tz' ] || fail "printed: $(printf '%q' "$got")"
+    [ "$(print_info $'one\ntwo')" = $'i one\ntwo' ] || fail "a text of two lines changed"
+)
+
 # A152: the download checks SHA256SUMS and the signature, installs nothing
-# when one fails and says so; --skip-verify skips both.
+# when one fails or can't be checked and says so; --skip-verify takes a
+# release without the signature, by its SHA-256.
 test_download_checks_the_signature() (
     load
     if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
@@ -2530,6 +3450,14 @@ test_download_checks_the_signature() (
     [ -f "$TEST_DIR/stage/neodesk-server" ] || fail "the checked binary is not staged"
     case "$out" in *"SHA-256"*"signature checked"*) ;; *) fail "the download does not say what it checked: $out" ;; esac
 
+    # OpenSSL 1.1 checks no ed25519 signature
+    rm -rf "$TEST_DIR/stage" && mkdir -p "$TEST_DIR/stage"
+    if out=$(openssl() { echo "OpenSSL 1.1.1w  11 Sep 2023"; }; download_release_binary "$TEST_DIR/stage" 2>&1); then
+        fail "a release whose signature can't be checked was installed: $out"
+    fi
+    [ ! -f "$TEST_DIR/stage/neodesk-server" ] || fail "a binary whose signature can't be checked is staged"
+    case "$out" in *"OpenSSL 1.1.1w"*"--skip-verify"*) ;; *) fail "the refusal does not say what to do: $out" ;; esac
+
     rm -rf "$TEST_DIR/stage" && mkdir -p "$TEST_DIR/stage"
     rm -f "$rel/manifest.sig"
     if out=$(download_release_binary "$TEST_DIR/stage" 2>&1); then fail "a release without a signature was installed: $out"; fi
@@ -2537,7 +3465,10 @@ test_download_checks_the_signature() (
     case "$out" in *"no signed manifest"*"--skip-verify"*) ;; *) fail "the refusal does not say what to do: $out" ;; esac
     SKIP_VERIFY=true
     out=$(download_release_binary "$TEST_DIR/stage" 2>&1) || fail "--skip-verify did not install: $out"
-    case "$out" in *"checks skipped (--skip-verify)"*) ;; *) fail "--skip-verify does not say what it skipped: $out" ;; esac
+    case "$out" in *"signature is not checked (--skip-verify)"*) ;; *) fail "--skip-verify does not say what it skipped: $out" ;; esac
+    rm -rf "$TEST_DIR/stage" && mkdir -p "$TEST_DIR/stage"
+    printf 'another server\n' > "$rel/neodesk-server-linux-amd64"
+    if out=$(download_release_binary "$TEST_DIR/stage" 2>&1); then fail "--skip-verify took a file SHA256SUMS does not list: $out"; fi
     rm -rf "$TEST_DIR"
 )
 
@@ -2604,6 +3535,7 @@ test_offsite_backup_units
 test_node_era_detection
 test_no_upgrade_from_the_node_console
 test_failed_update_puts_the_previous_binary_back
+test_update_on_a_small_disk
 test_kill_stale_processes
 test_fresh_env_admin_password
 test_database_url_only
@@ -2611,6 +3543,7 @@ test_update_channel_in_env
 test_update_channel_before_server_update
 test_update_channel_kept_without_one
 test_server_folder_mode
+test_appliance_binary_is_roots
 test_console_home_copies_no_console_files
 test_releases_come_from_the_fork
 test_update_keeps_the_admins_ports
@@ -2631,6 +3564,7 @@ test_reset_password_can_reset_two_factor
 test_backup_uses_the_servers_backup
 test_backups_are_for_root_only
 test_old_backups_are_pruned
+test_releases_come_from_main
 test_release_workflow_publishes_candidates_as_prereleases
 test_release_workflow_takes_the_notes_file
 test_no_stable_release_installs_the_newest_prerelease
@@ -2655,12 +3589,24 @@ test_update_without_a_new_release_changes_nothing
 test_update_asks_the_fork
 test_firewall_ports
 test_reverse_proxy_closes_the_console_ports
+test_remote_proxy_address_is_asked
 test_inactive_ufw_is_left_alone
 test_switched_off_firewall_gets_no_iptables_rules
 test_pg_uri_is_used_as_given
 test_self_signed_keeps_the_client_api_on_http
 test_port_taken_by_another_program
 test_release_signature
+test_command_line_is_a_checked_binary
+test_installed_binary_is_compared_with_its_release
+test_other_binary_makes_way_for_the_release
+test_failed_update_places_the_commands
+test_server_binary_runs_as_the_service_account
+test_nothing_changes_without_the_service_account
+test_service_account_programs_are_waited_for
+test_files_are_written_as_the_service_account
+test_names_from_the_servers_folders
+test_certificate_folder_is_noted
+test_messages_are_plain_text
 test_download_checks_the_signature
 test_older_binary_updates_through_the_installer
 test_appliance_auto_detect_console_path

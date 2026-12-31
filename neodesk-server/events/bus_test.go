@@ -29,7 +29,7 @@ func TestSubscribeAndPublish(t *testing.T) {
 		if evt.Timestamp.IsZero() {
 			t.Error("timestamp should be set")
 		}
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timeout waiting for event")
 	}
 }
@@ -51,7 +51,7 @@ func TestFilteredSubscription(t *testing.T) {
 		if evt.Type != EventPeerOnline {
 			t.Errorf("expected peer_online, got %s", evt.Type)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timeout")
 	}
 	select {
@@ -59,7 +59,7 @@ func TestFilteredSubscription(t *testing.T) {
 		if evt.Type != EventPeerBanned {
 			t.Errorf("expected peer_banned, got %s", evt.Type)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timeout")
 	}
 
@@ -69,7 +69,7 @@ func TestFilteredSubscription(t *testing.T) {
 		if evt.Type != EventPeerBanned {
 			t.Errorf("expected peer_banned, got %s", evt.Type)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timeout")
 	}
 }

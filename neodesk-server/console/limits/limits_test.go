@@ -125,7 +125,11 @@ func TestEveryLimiterHasItsOwnAnswer(t *testing.T) {
 		for i := int64(0); i <= l.Max(); i++ {
 			last = hit(h, newRequest())
 		}
-		if last.Code != 429 || last.Body.String() != `{"success":false,"error":"`+want[l.Name()]+`"}` {
+		code := ""
+		if strings.HasPrefix(l.Name(), "recording") {
+			code = `,"code":"recording_busy"`
+		}
+		if last.Code != 429 || last.Body.String() != `{"success":false,"error":"`+want[l.Name()]+`"`+code+`}` {
 			t.Errorf("%s: %d %s", l.Name(), last.Code, last.Body.String())
 		}
 	}
@@ -825,6 +829,17 @@ func TestClientAPIPathList(t *testing.T) {
 		{"GET", "/api/peer-key/abc_DEF-123", 200},
 		{"POST", "/api/peer-key/abc", 405},
 		{"GET", "/api/peer-key/" + strings.Repeat("a", 33), 404},
+		// one device by its plain ID, and nothing below it
+		{"GET", "/api/peers/123456789", 200},
+		{"GET", "/api/peers/office_pc-2", 200},
+		{"POST", "/api/peers/123456789", 405},
+		{"DELETE", "/api/peers/123456789", 405},
+		{"GET", "/api/peers/123456789/", 404},
+		{"GET", "/api/peers/123456789/status", 404},
+		{"GET", "/api/peers/12345%36789", 404},
+		{"GET", "/api/peers/12345", 404},
+		{"GET", "/api/peers/" + strings.Repeat("1", 17), 404},
+		{"GET", "/api/peers/online", 404},
 		// a strategy takes the methods its routes serve: GET and DELETE,
 		// and a PUT of its status (RustDesk's strategies.py, #649)
 		{"GET", "/api/strategies/01234567-89AB-cdef-0123-456789abcdef", 200},
@@ -850,6 +865,13 @@ func TestClientAPIPathList(t *testing.T) {
 		{"GET", "/api/companion-update/generic/../manifest.json", 404},
 		{"GET", "/api/companion-update/generic/.hidden/manifest.json", 404},
 		{"GET", "/api/companion-update/generic/companion-v0.0.15/a/manifest.json", 404},
+		{"GET", "/api/headless-update/latest/neodesk-desktop-releases.json", 200},
+		{"GET", "/api/headless-update/desktop-v1.7.3/neodesk-headless-1.7.3-linux-x86_64.tar.gz", 200},
+		{"POST", "/api/headless-update/latest/neodesk-desktop-releases.json", 405},
+		{"GET", "/api/headless-update/../peers", 404},
+		{"GET", "/api/headless-update/desktop-v1.7.3/..%2f..%2fetc", 404},
+		{"GET", "/api/headless-update/desktop-v1.7.3/.download-1", 404},
+		{"GET", "/api/headless-update/desktop-v1.7.3/a/SHA256SUMS", 404},
 		{"HEAD", "/api/peers", 405},
 		{"DELETE", "/api/ab", 200},
 	}

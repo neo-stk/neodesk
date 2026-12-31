@@ -224,6 +224,19 @@ func writeRecoveredEnv(payload, target, dsn string, env map[string]string, postg
 	return os.WriteFile(path, []byte(text.String()), 0o600)
 }
 
+// onlyRecoveryFiles returns an error for a restored snapshot that holds
+// anything but files and folders: a backup writes nothing else
+// (copyRecoveryTree).
+func onlyRecoveryFiles(dir string) error {
+	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && !entry.Type().IsRegular() {
+			name, _ := filepath.Rel(dir, path)
+			err = fmt.Errorf("the snapshot holds %s, which is neither a file nor a folder", name)
+		}
+		return err
+	})
+}
+
 var errRecoveryTreeAbsent = errors.New("source folder does not exist")
 
 func copyRecoveryTree(ctx context.Context, source, dest string) error {

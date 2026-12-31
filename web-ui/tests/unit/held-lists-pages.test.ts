@@ -32,9 +32,12 @@ import { setLivePaused } from '#lib/state/live-updates.svelte.ts';
 import { dismissAll } from '#lib/ui/toasts.svelte.ts';
 
 let requests: string[] = [];
+/** Answers other than an empty list, by path; a number is that status */
+let answers: Record<string, unknown[] | number> = {};
 
 beforeEach(() => {
 	requests = [];
+	answers = {};
 	events.listeners.clear();
 	vi.stubGlobal('matchMedia', (query: string) => ({
 		matches: false,
@@ -45,10 +48,13 @@ beforeEach(() => {
 	vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
 		const url = new URL(input, location.origin);
 		requests.push(`${init.method ?? 'GET'} ${url.pathname}`);
+		const answer = answers[url.pathname] ?? [];
 		const data =
-			url.pathname === '/api/help/requests' ? { success: true, requests: [] } : { success: true, data: [] };
+			url.pathname === '/api/help/requests'
+				? { success: true, requests: [] }
+				: { success: typeof answer !== 'number', data: answer };
 		return new Response(JSON.stringify(data), {
-			status: 200,
+			status: typeof answer === 'number' ? answer : 200,
 			headers: { 'Content-Type': 'application/json' }
 		});
 	});
@@ -101,4 +107,21 @@ describe.each(pages)('$name', ({ Page, path, event }) => {
 		await vi.waitFor(() => expect(loads()).toBe(2));
 		expect(screen.queryByRole('button', { name: 'live.new_entries' })).toBeNull();
 	});
+});
+
+test('Registrations says that a list is missing beside the rows that did load', async () => {
+	answers = {
+		'/api/enrollment/pending': 500,
+		'/api/registrations': [{ id: 1, device_id: '289485451', hostname: 'front-desk', status: 'pending' }]
+	};
+	render(Registrations, {});
+	expect(await screen.findByText('registrations.load_part_failed')).toBeInTheDocument();
+	expect(screen.getByText('front-desk')).toBeInTheDocument();
+
+	answers['/api/registrations'] = [];
+	await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+	await vi.waitFor(() => expect(screen.queryByText('front-desk')).toBeNull());
+	expect(screen.getByText('registrations.load_part_failed')).toBeInTheDocument();
+	expect(screen.queryByText('registrations.empty_pending')).toBeNull();
+	expect(screen.queryByText('registrations.count_none')).toBeNull();
 });

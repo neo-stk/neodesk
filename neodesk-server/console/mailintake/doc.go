@@ -22,9 +22,11 @@
 // A mail belongs to a ticket when it names a mail of that ticket in
 // In-Reply-To or References (the mails read and the mails sent are both
 // in mailintake_messages), or when its subject carries the ticket's
-// number as "[#12]" and it comes from the address the ticket is from.
-// Anything else opens a ticket. A reply to a resolved or closed ticket
-// opens it again.
+// number as "[#12]", it comes from the address the ticket is from and the
+// ticket is open. The comment such a mail becomes begins with a line that
+// says its sender was not checked. Anything else opens a ticket, also a mail with the verdict
+// dmarc=fail of a mail server. A reply to a mail of a resolved or
+// closed ticket opens it again.
 //
 // # What is left alone
 //
@@ -37,10 +39,15 @@
 // than MaxPerSenderHour mails in an hour is left alone for the rest of
 // it, which ends a loop none of the checks caught.
 //
+// A mailbox takes in so many tickets and bytes within an hour (PerHour).
+// The mails after that stay unread in the mailbox, its last error says so,
+// and a later poll takes them.
+//
 // # Mails out
 //
 // Service.Sink is a sink of the integrations' queue: ticket.created from
-// a mail gets the confirmation with the ticket's number, a public comment
+// a mail gets the confirmation with the ticket's number (while the mailbox
+// opened no more than PerHour.Confirmations within the hour), a public comment
 // of staff and a change of status each get a mail. They go out through
 // the console's mail service in the server's layout, with the ticket's
 // number in the subject, the conversation's Message-IDs in In-Reply-To

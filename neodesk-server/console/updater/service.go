@@ -114,6 +114,8 @@ type Service struct {
 	channelEnv *managedconfig.Config
 
 	busy atomic.Bool
+	// failed is the last install when it failed (keepOutcome).
+	failed atomic.Pointer[LastResult]
 	// ops replaces the file calls of a swap in tests.
 	ops fileOps
 
@@ -490,12 +492,18 @@ type InstallStatus struct {
 // its first start. A marker of an install that is not running (a process
 // that ended during one) is removed.
 func (s *Service) InstallStatus() InstallStatus {
-	out := InstallStatus{LocalSHA: nullable(s.opts.Commit), LastResult: s.files.readResult()}
+	out := InstallStatus{LocalSHA: nullable(s.opts.Commit)}
 	if s.busy.Load() {
 		out.InProgress = true
 		out.Marker = s.files.readInProgress()
 	} else {
 		s.files.clearInProgress()
+	}
+	// Read after busy, so an install that ends in between has its result
+	if failed := s.failed.Load(); failed != nil {
+		out.LastResult = failed
+	} else {
+		out.LastResult = s.files.readResult()
 	}
 	if paths, err := ResolveBinaryPaths(s.opts.Executable); err == nil {
 		if m, err := readMarker(paths.Pending); err == nil {

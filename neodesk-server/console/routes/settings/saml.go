@@ -118,8 +118,11 @@ var samlFields = []string{"enabled", "display_name", "button_icon", "metadata_ur
 // saveSAML answers PUT /api/settings/saml with any of samlFields:
 // metadata_xml is a metadata file's text, metadata_url a URL the console
 // fetches it from now (both checked as identity provider metadata). SAML
-// can be turned on only with metadata. A value of the wrong type, an
-// unknown role or metadata that does not pass is refused with 400.
+// can be turned on only with metadata and a set console address, which the
+// provider's answers are checked against. A server that has SAML on
+// without one keeps it, with the address of the request. A value of the
+// wrong type, an unknown role or metadata that does not pass is refused
+// with 400.
 func (g *general) saveSAML(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if refuseNothingToSave(w, r, body, samlFields...) {
@@ -132,6 +135,7 @@ func (g *general) saveSAML(w http.ResponseWriter, r *http.Request) {
 		g.serverError(w, r, "SAML settings error", err)
 		return
 	}
+	wasOn := c.Enabled
 	bad := func(key string) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, key, nil), "invalid_value")
 	}
@@ -211,6 +215,11 @@ func (g *general) saveSAML(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.Enabled && c.MetadataXML == "" {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "settings.saml_needs_metadata", nil), "metadata_required")
+		return
+	}
+	if _, from := g.samlBase(r); c.Enabled && !wasOn && from == "request" {
+		text := kit.T(r, "settings.saml_needs_address", kit.Vars("setting", kit.T(r, "settings.oidc_panel_url", nil)))
+		kit.FailCode(w, r, http.StatusBadRequest, text, "address_required")
 		return
 	}
 	if err := svc.Save(ctx, c); err != nil {

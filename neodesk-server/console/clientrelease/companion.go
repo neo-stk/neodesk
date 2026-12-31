@@ -2,12 +2,11 @@ package clientrelease
 
 import (
 	"context"
-	"crypto/ed25519"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 
@@ -26,6 +25,9 @@ import (
 // package of NeoDesk Desktop's release, as before, and so does every
 // system while no Companion release can be used. Callers can pass
 // AppDesktop to request NeoDesk Desktop directly.
+//
+// On Linux an invite installs NeoDesk Desktop from its package, and the
+// Companion is for quick support only (companionFor).
 
 // App tracks accepted by OffersForApp and OpenForApp.
 const (
@@ -58,7 +60,7 @@ var (
 // (support-v0.0.12 on; a name without macOS- or Linux- is Windows's).
 var (
 	genericName = regexp.MustCompile(`^neodesk-(?:companion|support)-generic-(windows|macos|linux)-(x86_64|aarch64)\.(exe|dmg|tar\.gz|msi|zip)$`)
-	versionName = regexp.MustCompile(`^NeoDesk-(?:Companion|Support)-[0-9][0-9A-Za-z.+_-]*?-(?:(macOS|Linux)-)?(x64|arm64)\.(exe|dmg|tar\.gz|msi|zip)$`)
+	versionName = regexp.MustCompile(`^NeoDesk-(?:Companion|Support)-([0-9][0-9A-Za-z.+_-]*?)-(?:(macOS|Linux)-)?(x64|arm64)\.(exe|dmg|tar\.gz|msi|zip)$`)
 )
 
 // manifestAsset is what a Companion release's manifest says about a file.
@@ -110,7 +112,8 @@ func extOf(name string) string {
 // (shared by join and support for windows/exe, macos/dmg and linux/tar.gz),
 // by the manifest's platform and arch where it has them (with the file's
 // extension, since the manifest calls the zip and both tar.gz "portable"),
-// else by the file's name. Its version is the release tag's.
+// else by the file's name. Its version is the release tag's, in a folder
+// (tag "local") the one in the file's name.
 func matchCompanionAsset(name, tag string, manifest map[string]manifestAsset) (Package, string, bool) {
 	ext := extOf(name)
 	if m, ok := manifest[name]; ok && m.Platform != "" && m.Arch != "" {
@@ -125,12 +128,15 @@ func matchCompanionAsset(name, tag string, manifest map[string]manifestAsset) (P
 		return p, companionVersion(tag), ok
 	}
 	if m := versionName.FindStringSubmatch(name); m != nil {
-		osName := m[1]
+		version, osName := companionVersion(tag), m[2]
+		if !companionTag(tag) {
+			version = m[1]
+		}
 		if osName == "" {
 			osName = "windows"
 		}
-		p, ok := companionPkg(KindSupport, osName, m[2], m[3])
-		return p, companionVersion(tag), ok
+		p, ok := companionPkg(KindSupport, osName, m[3], m[4])
+		return p, version, ok
 	}
 	return Package{}, "", false
 }
@@ -206,15 +212,7 @@ func (s *Service) readCompanionRelease(ctx context.Context, repo string) ([]byte
 // Companion's sku under either name, and a SHA-256 for each file.
 func (s *Service) checkedCompanionRelease(tag string, manifest, sig []byte) (*release, error) {
 	rel := &release{tag: tag, assets: map[string]asset{}, source: "github"}
-	settings := s.companionSettings()
-	keyText := strings.TrimSpace(settings.PublicKey)
-	if keyText == "" {
-		keyText = companionreleases.DefaultPublicKey
-	}
-	key, err := base64.StdEncoding.DecodeString(keyText)
-	signature, sigErr := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
-	if err != nil || sigErr != nil || len(key) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize ||
-		!ed25519.Verify(ed25519.PublicKey(key), manifest, signature) {
+	if !companionreleases.VerifyManifest(s.companionSettings().PublicKey, manifest, sig) {
 		return nil, fmt.Errorf("the signature of the manifest of release %s does not verify", tag)
 	}
 	rel.verified = true
@@ -250,6 +248,12 @@ func (s *Service) checkedTrackRelease(tag string, meta, sig []byte) (*release, e
 	return s.checkedRelease(tag, meta, sig, true)
 }
 
+// companionFor reports whether codes of the kind get NeoDesk Companion on the
+// system: an invite installs NeoDesk Desktop on Linux, from its package.
+func companionFor(kind, osName string) bool {
+	return kind == KindSupport || kind == KindJoin && osName != "linux"
+}
+
 // companionOffers are the packages for kind preferring the Companion's
 // release where it has one, falling back to Desktop's for the others.
 func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, error) {
@@ -263,7 +267,7 @@ func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, er
 		if !p.For(kind) {
 			continue
 		}
-		if companion != nil {
+		if companion != nil && companionFor(kind, p.OS) {
 			if a, ok := companion.assets[p.key()]; ok {
 				out = append(out, Offer{Package: p, App: AppCompanion, Version: a.version, Size: a.size})
 				continue
@@ -278,20 +282,20 @@ func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, er
 	return out, nil
 }
 
-// companionPackage is the Companion's copy of a package, "" when its
-// release has none for that system or can't be used.
-func (s *Service) companionPackage(ctx context.Context, pkg Package) (string, Offer, bool) {
+// companionPackage opens the Companion's copy of a package, false when its
+// release has none for that system or can't be used. The caller closes it.
+func (s *Service) companionPackage(ctx context.Context, pkg Package) (*os.File, Offer, bool) {
 	rel, err := s.companion.release(ctx)
 	if err != nil {
-		return "", Offer{}, false
+		return nil, Offer{}, false
 	}
 	a, ok := rel.assets[pkg.key()]
 	if !ok {
-		return "", Offer{}, false
+		return nil, Offer{}, false
 	}
-	path, err := s.companion.ensureFile(ctx, rel, a)
+	f, err := s.companion.ensureFile(ctx, rel, a)
 	if err != nil {
-		return "", Offer{}, false
+		return nil, Offer{}, false
 	}
-	return path, Offer{Package: pkg, App: AppCompanion, Version: a.version, Size: a.size}, true
+	return f, Offer{Package: pkg, App: AppCompanion, Version: a.version, Size: a.size}, true
 }

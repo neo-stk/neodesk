@@ -101,6 +101,39 @@ func TestChangingAccessAsksFirst(t *testing.T) {
 	}
 }
 
+// Every command that changes something either asks first or is listed in
+// testdata/no-question.txt, so whoever adds one decides: give its route to
+// one of the changes... patterns, mark it exec or destructive, or list it
+// there when an agent may run it on its own.
+func TestEveryWriteAsksFirstOrIsListed(t *testing.T) {
+	tab, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("testdata/no-question.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, name := range strings.Split(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
+		if name != "" && !strings.HasPrefix(name, "#") {
+			listed[name] = true
+		}
+	}
+	for _, c := range tab.Commands {
+		switch asks := c.ReadOnly() || c.AsksFirst(); {
+		case !asks && !listed[c.Name]:
+			t.Errorf("%s (%s) runs without a question and is not listed", c.Name, c.Route)
+		case asks && listed[c.Name]:
+			t.Errorf("%s is listed, but it reads only or asks first", c.Name)
+		}
+		delete(listed, c.Name)
+	}
+	for name := range listed {
+		t.Errorf("%s is listed, but there is no such command", name)
+	}
+}
+
 func TestTheTableIsValidAndCoversItsGroups(t *testing.T) {
 	tab, err := Load()
 	if err != nil {
@@ -346,7 +379,8 @@ func TestLoginChecksTheTokenAndSavesIt(t *testing.T) {
 	if _, err := os.Stat(cfg); err == nil {
 		t.Error("a refused token was saved")
 	}
-	code, stdout, stderr := runCLI(t, env, testToken+"\n", "login", "--url", f.srv.URL)
+	// as Windows PowerShell pipes it with its console in UTF-8
+	code, stdout, stderr := runCLI(t, env, "\uFEFF"+testToken+"\r\n", "login", "--url", f.srv.URL)
 	if code != 0 || !strings.Contains(stdout, "Signed in") || strings.Contains(stdout+stderr, testToken[17:]) {
 		t.Fatalf("login: %d %s %s", code, stdout, stderr)
 	}
@@ -412,7 +446,7 @@ func TestSignInToAnUnknownServerNamesTheRealRelease(t *testing.T) {
 func TestSecretsComeFromStandardInput(t *testing.T) {
 	f := newFake(t)
 	env := map[string]string{"NEODESK_URL": f.srv.URL, "NEODESK_TOKEN": testToken}
-	code, _, stderr := runCLI(t, env, "s3cret-Pass!\n", "users", "create", "--username", "ann", "--role", "operator", "--password-stdin")
+	code, _, stderr := runCLI(t, env, "\uFEFFs3cret-Pass!\r\n", "users", "create", "--username", "ann", "--role", "operator", "--password-stdin")
 	if code != 0 {
 		t.Fatalf("%d %s", code, stderr)
 	}

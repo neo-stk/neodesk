@@ -11,6 +11,7 @@ import {
 	defaultBoard,
 	kindOf,
 	linksOf,
+	makeHome,
 	metricAllowed,
 	METRIC_INFO,
 	moveTo,
@@ -73,6 +74,28 @@ describe('tabs', () => {
 		expect(openTab(tabs, sharedKey('s'), 'b')?.key).toBe('shared:s');
 		expect(openTab(tabs, null, 'b')?.key).toBe('b');
 		expect(openTab(tabs, 'gone', 'gone')?.key).toBe('a');
+	});
+});
+
+describe('a new home', () => {
+	const homes = (boards: SharedBoard[]) => boards.filter((b) => b.home).map((b) => b.id);
+	const viewers = shared('viewers', { roles: ['viewer'], home: true });
+
+	test('leaves the home of other roles alone', () => {
+		const ops = shared('ops', { roles: ['operator'], home: true });
+		expect(homes(makeHome([viewers, ops], 'ops'))).toEqual(['ops', 'viewers']);
+	});
+
+	test('takes over from a home whose accounts all see it', () => {
+		const both = shared('both', { roles: ['operator', 'viewer'], home: true });
+		expect(homes(makeHome([viewers, both], 'both'))).toEqual(['both']);
+		const all = shared('all', { home: true });
+		expect(homes(makeHome([viewers, all], 'all'))).toEqual(['all']);
+	});
+
+	test('for some roles opens before the home for everyone, which the others keep', () => {
+		const all = shared('all', { home: true });
+		expect(homes(makeHome([all, viewers], 'viewers'))).toEqual(['viewers', 'all']);
 	});
 });
 

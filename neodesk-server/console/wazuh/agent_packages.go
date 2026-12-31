@@ -66,8 +66,11 @@ type AgentPackage struct {
 const (
 	// packagesBase is where Wazuh 4.x keeps its packages.
 	packagesBase = "https://packages.wazuh.com/4.x/"
-	// packagesTTL is how long a version's package list is kept.
-	packagesTTL = 24 * time.Hour
+	// packagesTTL is how long a version's package list is kept,
+	// shortPackagesTTL how long one that lacks a package whose hash could
+	// not be read.
+	packagesTTL      = 24 * time.Hour
+	shortPackagesTTL = 2 * time.Minute
 	// maxChecksumFile and maxAptIndex bound what is read from Wazuh.
 	maxChecksumFile = 4 << 10
 	maxAptIndex     = 4 << 20
@@ -122,15 +125,15 @@ func packageFiles(v Version) []packageFile {
 	return out
 }
 
-// packageCache keeps each version's list for packagesTTL.
+// packageCache keeps each version's list for a while (packagesTTL).
 type packageCache struct {
 	mu   sync.Mutex
 	list map[string]cachedPackages
 }
 
 type cachedPackages struct {
-	at   time.Time
-	list []AgentPackage
+	until time.Time
+	list  []AgentPackage
 }
 
 // ErrNoAgentPackage is a device for which NeoDesk can name no package.
@@ -162,7 +165,7 @@ func (s *Service) agentPackages(ctx context.Context, v Version) ([]AgentPackage,
 	}
 	key := v.String()
 	s.packages.mu.Lock()
-	if c, ok := s.packages.list[key]; ok && s.o.Now().Sub(c.at) < packagesTTL {
+	if c, ok := s.packages.list[key]; ok && s.o.Now().Before(c.until) {
 		s.packages.mu.Unlock()
 		return c.list, nil
 	}
@@ -171,11 +174,15 @@ func (s *Service) agentPackages(ctx context.Context, v Version) ([]AgentPackage,
 	if len(list) == 0 {
 		return nil, ErrNoAgentPackage
 	}
+	ttl := packagesTTL
+	if len(list) < len(packageFiles(v)) {
+		ttl = shortPackagesTTL
+	}
 	s.packages.mu.Lock()
 	if s.packages.list == nil {
 		s.packages.list = map[string]cachedPackages{}
 	}
-	s.packages.list[key] = cachedPackages{at: s.o.Now(), list: list}
+	s.packages.list[key] = cachedPackages{until: s.o.Now().Add(ttl), list: list}
 	s.packages.mu.Unlock()
 	return list, nil
 }

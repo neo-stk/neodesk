@@ -250,8 +250,42 @@ func (g *Gateway) BuildMSH(meshName, meshIDHex, meshServerURL string) (string, e
 		mshValue(meshName), meshID, g.creds.ServerID, mshValue(meshServerURL)), nil
 }
 
-func (g *Gateway) CreateDesktopTunnel(ctx context.Context, peerID, userID, relayBase string, record, viewOnly bool) (string, string, error) {
-	return g.createRelayTunnel(peerID, userID, relayBase, relayProtocolKVM, "kvm", record, viewOnly, nil)
+// CreateDesktopTunnel opens relay p=2 for a desktop session. holds says
+// whether the guest link it is opened with is still good, nil without one: the
+// desktop ends when the link does.
+func (g *Gateway) CreateDesktopTunnel(ctx context.Context, peerID, userID, relayBase string, record, viewOnly bool, holds func() bool) (string, string, error) {
+	relayID, browserPath, err := g.createRelayTunnel(peerID, userID, relayBase, relayProtocolKVM, "kvm", record, viewOnly, nil)
+	if err == nil && holds != nil {
+		time.AfterFunc(g.checkLinksEvery(), func() { g.endWithLink(relayID, holds) })
+	}
+	return relayID, browserPath, err
+}
+
+// linkCheckDefault is how often a desktop asks for its guest link again, as
+// often as the console asks for the sessions of the web client.
+const linkCheckDefault = 15 * time.Second
+
+func (g *Gateway) checkLinksEvery() time.Duration {
+	if g.linkCheck > 0 {
+		return g.linkCheck
+	}
+	return linkCheckDefault
+}
+
+// endWithLink ends the desktop relayID once its guest link no longer holds,
+// and asks again while the relay is there.
+func (g *Gateway) endWithLink(relayID string, holds func() bool) {
+	hub, open := g.relayHubs.Load(relayID)
+	if !open && g.getRelayMeta(relayID) == nil {
+		return
+	}
+	if !holds() {
+		g.setRelayMeta(relayID, nil)
+		if open {
+			hub.(*relayHub).finish()
+		}
+	}
+	time.AfterFunc(g.checkLinksEvery(), func() { g.endWithLink(relayID, holds) })
 }
 
 // CreateTerminalTunnel opens relay p=1 (admin shell) for browser terminal sessions.

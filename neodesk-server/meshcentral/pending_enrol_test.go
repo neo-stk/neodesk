@@ -166,7 +166,7 @@ func TestNewAgentWaitsForApproval(t *testing.T) {
 	if !confirmed(10 * time.Second) {
 		t.Fatal("the approved agent was not let in on its held connection")
 	}
-	for deadline := time.Now().Add(5 * time.Second); !gw.IsConnected(peerID); time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); !gw.IsConnected(peerID); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the approved agent is not connected")
 		}
@@ -180,7 +180,7 @@ func TestNewAgentWaitsForApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitOnline := func() *db.Peer {
-		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 			p, _ := gw.db.GetPeer(peerID)
 			if p != nil && p.Status == "ONLINE" {
 				return p

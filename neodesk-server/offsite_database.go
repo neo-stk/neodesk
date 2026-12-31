@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -29,6 +32,10 @@ func snapshotRecoverySQLite(ctx context.Context, source, dest string) error {
 		return err
 	}
 	if err := backup.CopySQLiteTo(ctx, db, dest); err != nil {
+		// SQLite doesn't say which table is damaged
+		if dump, dumpErr := backup.DumpAllTables(ctx, db); dumpErr == nil && len(dump.Missing) > 0 {
+			return fmt.Errorf("%w: %w", err, &backup.IncompleteError{Missing: dump.Missing})
+		}
 		return err
 	}
 	return os.Chmod(dest, 0o600)
@@ -144,7 +151,7 @@ func restoreRecoverySQLite(ctx context.Context, path, recordingsDir string, hasR
 	})
 }
 
-func restoreRecoveryPG(ctx context.Context, dsn, stage, dump, recordingsDir string, hasRecordings bool) error {
+func restoreRecoveryPG(ctx context.Context, dsn, dump, recordingsDir string, hasRecordings bool) error {
 	conn, err := pgx.Connect(ctx, withoutPoolSettings(dsn))
 	if err != nil {
 		return errors.New("could not connect to destination PostgreSQL database")
@@ -168,16 +175,110 @@ func restoreRecoveryPG(ctx context.Context, dsn, stage, dump, recordingsDir stri
 	if populated {
 		return errors.New("the destination PostgreSQL database must be empty")
 	}
-	args := []string{"--no-psqlrc", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", dump}
-	if hasRecordings {
-		path := filepath.Join(stage, "relocate.sql")
-		sql := "SET search_path = public, pg_catalog;\n" + strings.Join(recordings.RecoveryLocationSQL(":'recordings_dir'"), ";\n") + ";\n"
-		if err := os.WriteFile(path, []byte(sql), 0o600); err != nil {
+	file, err := os.Open(dump)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		if err := loadRecoveryDump(ctx, tx, file); err != nil {
+			return fmt.Errorf("load the database dump: %w", err)
+		}
+		if !hasRecordings {
+			return nil
+		}
+		// The dump empties the search path of its session
+		if _, err := tx.Exec(ctx, `SET search_path = public, pg_catalog`); err != nil {
 			return err
 		}
-		args = append(args, "--set", "recordings_dir="+recordingsDir, "--file", path)
+		queries := recordings.RecoveryLocationSQL("$1")
+		if _, err := tx.Exec(ctx, queries[0], recordingsDir); err != nil {
+			return err
+		}
+		for _, query := range queries[1:] {
+			if _, err := tx.Exec(ctx, query); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// loadRecoveryDump runs a plain pg_dump file in tx: its SQL as it is, and
+// the data of each "COPY ... FROM stdin" over the copy protocol. The file is
+// SQL and data alone. The lines pg_dump writes for psql, \restrict and
+// \unrestrict, are left out, and any other command of psql is an error.
+func loadRecoveryDump(ctx context.Context, tx pgx.Tx, dump io.Reader) error {
+	conn := tx.Conn().PgConn()
+	in := bufio.NewReaderSize(dump, 1<<20)
+	var sql bytes.Buffer
+	flush := func() error {
+		if len(bytes.TrimSpace(sql.Bytes())) == 0 {
+			sql.Reset()
+			return nil
+		}
+		_, err := conn.Exec(ctx, sql.String()).ReadAll()
+		sql.Reset()
+		return err
 	}
-	return runRecoveryPG(ctx, dsn, "psql", args...)
+	for n := 1; ; n++ {
+		line, err := in.ReadBytes('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		text := bytes.TrimRight(line, "\r\n")
+		switch {
+		case bytes.HasPrefix(text, []byte(`\restrict `)), bytes.HasPrefix(text, []byte(`\unrestrict `)):
+		case bytes.HasPrefix(text, []byte(`\`)):
+			return fmt.Errorf("line %d of the dump is a command of psql", n)
+		case bytes.HasPrefix(text, []byte("COPY ")) && bytes.HasSuffix(text, []byte(" FROM stdin;")):
+			if err := flush(); err != nil {
+				return err
+			}
+			data := &copyData{in: in}
+			if _, err := conn.CopyFrom(ctx, data, strings.TrimSuffix(string(text), ";")); err != nil {
+				return err
+			}
+			if !data.ended {
+				return fmt.Errorf("the dump ends within the data of line %d", n)
+			}
+			n += data.lines
+		default:
+			sql.Write(line)
+		}
+		if err != nil {
+			return flush()
+		}
+	}
+}
+
+// copyData reads the lines of a COPY up to the line \. that ends them.
+type copyData struct {
+	in      *bufio.Reader
+	pending []byte
+	lines   int
+	ended   bool
+}
+
+func (c *copyData) Read(p []byte) (int, error) {
+	if len(c.pending) == 0 {
+		if c.ended {
+			return 0, io.EOF
+		}
+		line, err := c.in.ReadBytes('\n')
+		if err != nil {
+			return 0, err
+		}
+		c.lines++
+		if string(bytes.TrimRight(line, "\r\n")) == `\.` {
+			c.ended = true
+			return 0, io.EOF
+		}
+		c.pending = line
+	}
+	n := copy(p, c.pending)
+	c.pending = c.pending[n:]
+	return n, nil
 }
 
 // withoutPoolSettings is a PostgreSQL URL without pool_max_conns and the
@@ -219,7 +320,15 @@ func runRecoveryPG(ctx context.Context, dsn, tool string, args ...string) error 
 	if password != "" {
 		cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
 	}
+	var said bytes.Buffer
+	if tool == "pg_dump" {
+		// it names the table it could not read; the other tools may print rows
+		cmd.Stderr = &said
+	}
 	if err := cmd.Run(); err != nil {
+		if text := strings.Join(strings.Fields(said.String()), " "); text != "" {
+			return fmt.Errorf("%w: %.600s", err, text)
+		}
 		return fmt.Errorf("%s: %w", tool, err)
 	}
 	return nil

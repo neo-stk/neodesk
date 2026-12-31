@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +27,8 @@ type applianceSSHView struct {
 	User      string           `json:"user"`
 	Keys      []updater.SSHKey `json:"keys"`
 	Waiting   bool             `json:"waiting"`
+	// Confirm are the keys that wait for a yes on the VM's screen
+	Confirm   []updater.SSHKey `json:"confirm"`
 	ChangedAt *time.Time       `json:"changed_at"`
 	ChangedBy string           `json:"changed_by"`
 	Error     string           `json:"error"`
@@ -89,7 +90,7 @@ func (h *handlers) buildApplianceView(r *http.Request) applianceView {
 		DockerHelper: dockerHelper,
 		Version:      h.currentVersion(),
 		CanUpload:    appliance,
-		SSH:          applianceSSHView{Keys: []updater.SSHKey{}},
+		SSH:          applianceSSHView{Keys: []updater.SSHKey{}, Confirm: []updater.SSHKey{}},
 		OS:           applianceOSView{Settings: updater.DefaultOSSettings},
 	}
 
@@ -155,11 +156,15 @@ func (h *handlers) buildSSHView(dir string) applianceSSHView {
 		User:      s.User,
 		Keys:      s.Keys,
 		Waiting:   updater.SSHRequestWaits(dir),
+		Confirm:   s.Confirm,
 		ChangedBy: s.By,
 		Error:     s.Error,
 	}
 	if view.Keys == nil {
 		view.Keys = []updater.SSHKey{}
+	}
+	if view.Confirm == nil {
+		view.Confirm = []updater.SSHKey{}
 	}
 	if !s.At.IsZero() {
 		at := s.At
@@ -240,11 +245,7 @@ func (h *handlers) requireApplianceStepUp(w http.ResponseWriter, r *http.Request
 		return nil, false
 	}
 	if !res.OK {
-		status, key := stepup.RefusalOf(res)
-		if res.Reason == stepup.Locked {
-			w.Header().Set("Retry-After", strconv.FormatInt(res.RetryAfter, 10))
-		}
-		kit.FailCode(w, r, status, kit.T(r, key, nil), res.Reason)
+		stepup.Refuse(w, r, h.d.Authn, acct, res)
 		return nil, false
 	}
 	return acct, true

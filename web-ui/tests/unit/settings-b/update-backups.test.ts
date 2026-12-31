@@ -31,15 +31,18 @@ vi.mock('#lib/ui/toasts.svelte.ts', async (orig) => ({
 	toast: toastMock
 }));
 
+import { session } from '#lib/state/session.svelte.ts';
 import * as api from '../../../src/lib/api/settings-system.ts';
 import UpdateBackups from '../../../src/lib/settings-b/UpdateBackups.svelte';
 
 beforeEach(() => {
 	for (const fn of Object.values(toastMock)) fn.mockReset();
+	session.isSuperAdmin = true;
 });
 
 afterEach(() => {
 	cleanup();
+	session.isSuperAdmin = false;
 });
 
 describe('update backups', () => {
@@ -53,5 +56,12 @@ describe('update backups', () => {
 			expect(toastMock.warning).toHaveBeenCalledWith('Backup restored. Start the server again to use it.')
 		);
 		expect(toastMock.success).not.toHaveBeenCalled();
+	});
+
+	test('only a super admin gets the button that puts the files back', async () => {
+		session.isSuperAdmin = false;
+		render(UpdateBackups);
+		expect(await screen.findByRole('button', { name: /updates.delete/ })).toBeTruthy();
+		expect(screen.queryByRole('button', { name: /settings.updates_tab.restore_files/ })).toBeNull();
 	});
 });

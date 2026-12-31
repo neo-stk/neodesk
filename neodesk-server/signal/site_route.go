@@ -43,6 +43,13 @@ type ForwardRouter interface {
 	ForwardedNodeRoute(initiatorID string, initiatorIP net.IP, initiatorNode, targetID string, targetIP net.IP, targetNode string) (NodeRelay, bool)
 }
 
+// NodeOwner is optional on SiteRouter: whether a relay node belongs to an
+// organization of the device. Without it a computer that is registered keeps
+// the way it came.
+type NodeOwner interface {
+	NodeServes(nodeID, deviceID string) bool
+}
+
 // SetSiteRouter turns relay node routing on; nil turns it off.
 func (s *Server) SetSiteRouter(r SiteRouter) {
 	s.siteMu.Lock()

@@ -39,14 +39,15 @@ func (h *handlers) reportsExport(csv http.HandlerFunc) http.HandlerFunc {
 			got.send(w)
 			return
 		}
-		rows, err := billing.ReadReportsCSV(got.body.Bytes())
+		rows, more, err := billing.ReadReportsCSV(got.body.Bytes())
 		if err == nil {
 			h.nameRows(r.Context(), rows)
 			var pdf []byte
 			now := time.Now()
 			lang := kit.Lang(r)
 			labels := pdfLabels(lang, func(key string) string { return kit.T(r, key, nil) })
-			if pdf, err = billing.WriteReportsPDF(rows, labels, h.reader(r), now); err == nil {
+			labels.Cut = kit.T(r, "commercialization.pdf.newest_only", kit.Vars("count", len(rows)))
+			if pdf, err = billing.WriteReportsPDF(rows, more, labels, h.reader(r), now); err == nil {
 				w.Header().Set("Content-Disposition", `attachment; filename="`+exportfile.Name("billing-reports", "pdf", now)+`"`)
 				httpx.WriteBody(w, r, http.StatusOK, "application/pdf", pdf)
 				return
@@ -99,7 +100,7 @@ func pdfLabels(lang string, t func(key string) string) billing.PDFLabels {
 		Time: t("commercialization.ui.report_date"), Billed: t("commercialization.ui.billed_time"),
 		Amount: t("commercialization.pdf.amount"), Category: t("commercialization.report.category"),
 		Ticket: t("commercialization.report.ticket_ref"), Summary: t("commercialization.report.summary"),
-		None: t("commercialization.pdf.empty"),
+		None: t("commercialization.pdf.empty"), Cut: t("commercialization.pdf.newest_only"),
 		CategoryName: func(category string) string {
 			for _, known := range []string{"software", "hardware", "network", "account", "other"} {
 				if category == known {

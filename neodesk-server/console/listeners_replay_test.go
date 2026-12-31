@@ -256,6 +256,8 @@ func newGoStackWith(t *testing.T, db *store.DB, scenario oracleScenario, certs *
 			_ = os.Unsetenv(key)
 		}
 	}
+	// The recording's requests come from loopback, as from a proxy there
+	t.Setenv("TRUSTED_PROXIES", "127.0.0.1")
 	t.Setenv("SESSION_SECRET", testSecret)
 	t.Setenv("CONSOLE_DIR", t.TempDir())
 	// With a first password the start makes the first account at once,

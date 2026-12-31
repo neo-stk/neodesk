@@ -4,8 +4,8 @@
 Periodically polls SNMP OIDs and pushes values to NeoDesk via CDAP.
 Supports counter-rate computation, timetick formatting, and byte formatting.
 
-Usage:
-    pip install neodesk-cdap pysnmp
+Usage, in this folder of the repository:
+    pip install ../../sdks/python -r requirements.txt
     python bridge_snmp.py --config config.json
 """
 

@@ -15,6 +15,7 @@
 import * as v from 'valibot';
 import { parseDate } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { link } from '#lib/nav.ts';
 
 export class ApiError extends Error {
 	readonly status: number;
@@ -105,7 +106,7 @@ let viewingAs = false;
 export function setViewingAs(on: boolean): void {
 	viewingAs = on;
 }
-let onViewingEnded: () => void = () => location.assign('/users');
+let onViewingEnded: () => void = () => location.assign(link('/users'));
 export function setViewingEndedHandler(fn: () => void): void {
 	onViewingEnded = fn;
 }
@@ -115,7 +116,7 @@ let onUnauthorized: UnauthorizedHandler = (code) => {
 	const here = location.pathname + location.search;
 	const qs = new URLSearchParams({ expired: '1', return: here });
 	if (code) qs.set('reason', code);
-	location.assign('/login?' + qs.toString());
+	location.assign(link('/login?' + qs.toString()));
 };
 export function setUnauthorizedHandler(fn: UnauthorizedHandler): void {
 	onUnauthorized = fn;
@@ -151,6 +152,13 @@ function errorMessage(
 	const code = obj && typeof obj.code === 'string' ? obj.code : null;
 	if (message === 'support_agent_restricted' && typeof obj?.message === 'string') {
 		message = obj.message;
+	}
+	// A computer that waits for an administrator there, in the console's language
+	if (obj?.waits_for_administrator === true && message) {
+		const names = Array.isArray(obj.names) ? obj.names.join(', ') : '';
+		message = names
+			? tf('fleet.waits_for_administrator', message, { names })
+			: tf('devices.waits_for_administrator', message);
 	}
 	let permission: string | null = null;
 	if (status === 403 && (!message || /^Permission denied\b/i.test(message))) {

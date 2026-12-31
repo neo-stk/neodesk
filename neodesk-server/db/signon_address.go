@@ -294,19 +294,6 @@ func SignOnAccounts(ctx context.Context, tx *sql.Tx, postgres bool) ([]SignOnAcc
 	return accounts, rows.Err()
 }
 
-// EnterSignOnAddress is EnterSignOnAddressIn in a transaction of its own.
-func EnterSignOnAddress(ctx context.Context, q *sql.DB, postgres bool, id int64, address string) error {
-	tx, err := q.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := EnterSignOnAddressIn(ctx, tx, postgres, id, address); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
 // EnterSignOnAddressIn makes address the one the account belongs to, for a
 // command, which has no Database: in the profile, or in the note when the
 // database has no profile columns.

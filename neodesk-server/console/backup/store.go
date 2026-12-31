@@ -62,9 +62,36 @@ func allSettings(ctx context.Context, db *store.DB) (*goapi.Object, error) {
 }
 
 // usersForBackup is getAllUsersForBackup: every column of every account,
-// password hashes and two-factor secrets included.
+// password hashes and two-factor secrets included, and the note on its email
+// address where it has one (signOnNotes).
 func usersForBackup(ctx context.Context, db *store.DB) ([]*goapi.Object, error) {
-	return devicegroups.Rows(ctx, db, `SELECT * FROM users ORDER BY id`)
+	users, err := devicegroups.Rows(ctx, db, `SELECT * FROM users ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	live, err := liveTables(ctx, db)
+	if err != nil || !live["server_config"] {
+		return users, err
+	}
+	rows, err := db.Query(ctx, `SELECT u.username, c.value FROM server_config c JOIN users u ON c.key = '`+signOnNotePrefix+`' || CAST(u.id AS TEXT)`)
+	if err != nil {
+		return nil, fmt.Errorf("the notes on email addresses: %w", err)
+	}
+	defer rows.Close()
+	notes := map[string]string{}
+	for rows.Next() {
+		var name, note string
+		if err := rows.Scan(&name, &note); err != nil {
+			return nil, fmt.Errorf("the notes on email addresses: %w", err)
+		}
+		notes[name] = note
+	}
+	for _, u := range users {
+		if name, _ := devicegroups.Plain(u.Get("username")).(string); notes[name] != "" {
+			u.Set(signOnNoteMember, notes[name])
+		}
+	}
+	return users, rows.Err()
 }
 
 // usernameAddressBooks reports whether address_books is keyed by user
@@ -155,10 +182,28 @@ func setSetting(ctx context.Context, db *store.DB, key string, value any) error 
 // restoreUsers is restoreUsers of the Node adapters: in one transaction every
 // account is deleted (which deletes what hangs on accounts with ON DELETE
 // CASCADE) and the backup's accounts are written with the columns the
-// table has. The same transaction sets the accounts' sign-in token times
-// (endReplacedCredentials) when the table has credentials_changed_at.
-func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() time.Time) error {
-	return db.InTx(ctx, func(tx *store.Tx) error {
+// table has. The same transaction ends every sign-in and keeps accounts
+// disabled that are (access.go). account is the one of the person who
+// restores, 0 for none.
+func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() time.Time, account int64) (AccessResult, error) {
+	var res AccessResult
+	live, err := liveTables(ctx, db)
+	if err != nil {
+		return res, err
+	}
+	dumped := branding.NewObject()
+	dumped.Set("users", users)
+	job := &tableJob{name: "users", access: accessRules["users"], here: originOfDump(ctx, db, live, dumped).console}
+	if job.here && account > 0 {
+		if err := keepAccount(ctx, db, []*tableJob{job}, account); err != nil {
+			return res, err
+		}
+	}
+	if live["server_config"] {
+		job.notes = notesOfUsers(users)
+	}
+	has := hasSignIns(ctx, db, live)
+	err = db.InTx(ctx, func(tx *store.Tx) error {
 		var names []string
 		var err error
 		if db.IsPostgres() {
@@ -174,16 +219,16 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 		for _, n := range names {
 			cols[n] = true
 		}
-		var before map[string]credential
-		if cols[credentialsChangedColumn] {
-			if before, err = readCredentials(ctx, tx.Query, true); err != nil {
-				return err
-			}
+		if err := job.noteAccess(ctx, tx); err != nil {
+			return err
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM users`); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM users`+job.replaced()); err != nil {
 			return err
 		}
 		for _, u := range users {
+			if job.skip != nil && job.skip(u) {
+				continue
+			}
 			keys, err := objectKeys(u)
 			if err != nil {
 				return err
@@ -220,11 +265,15 @@ func restoreUsers(ctx context.Context, db *store.DB, users []any, now func() tim
 				return err
 			}
 		}
-		if before == nil {
-			return nil
+		if err := job.applyAccess(ctx, tx); err != nil {
+			return err
 		}
-		return endReplacedCredentials(ctx, tx.Query, tx.Exec, before, now().Unix())
+		res.Sessions, err = endSignIns(ctx, runnerOf(tx), has, now(), !job.here)
+		return err
 	})
+	res.SignedOut, res.Compared = err == nil, job.here && job.unread == nil
+	res.Back, res.BackOn = job.back, job.backOn
+	return res, err
 }
 
 func repeat(s string, n int) []string {

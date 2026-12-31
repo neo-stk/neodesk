@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // Deleting an account, and what it hands over.
@@ -332,7 +333,8 @@ func (h *handlers) handOver(r *http.Request, from, to *account) (handedOver, err
 
 // leftovers removes what still points at a deleted account and is not
 // handed over: its API tokens (revoked, which ends what they made), the
-// note that a token created it, its organization memberships, its rules
+// note that a token created it, the times of its wrong two-factor codes,
+// its organization memberships, its rules
 // on shared address books (the books it owned stay, without owner), the
 // failed sign-ins and lockout of its name, an address book keyed by its
 // name, and open tickets assigned to it.
@@ -365,6 +367,7 @@ func (h *handlers) leftovers(r *http.Request, user *account) error {
 		// owner: an id SQLite hands out again must not inherit them
 		{`DELETE FROM shared_address_book_members WHERE user_id = ?`, []any{user.ID.V}},
 		{`UPDATE shared_address_books SET owner_id = 0 WHERE owner_id = ?`, []any{user.ID.V}},
+		{`DELETE FROM server_config WHERE key = ?`, []any{serverdb.WrongCodesKey(user.ID.V)}},
 		{`DELETE FROM login_attempts WHERE username = ?`, []any{name}},
 		{`DELETE FROM account_lockouts WHERE username = ?`, []any{name}},
 		{`UPDATE tickets SET assigned_to = NULL WHERE assigned_to = ? AND ` + openTicket, []any{name}},

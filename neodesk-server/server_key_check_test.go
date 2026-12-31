@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -64,6 +67,54 @@ func TestTheServerKeyCheckIsDecidedAtTheFirstStart(t *testing.T) {
 				t.Errorf("next start = %q, check %v; want the stored %v", source, cfg2.ServerKeyCheck(), tc.want)
 			}
 		})
+	}
+}
+
+// A new install starts with tickets without a device open to limited
+// accounts only as their own, an existing install with "all". What the
+// settings say stays at every later start.
+func TestTheTicketRuleOfANewInstall(t *testing.T) {
+	ctx := context.Background()
+	for _, fresh := range []bool{true, false} {
+		path := filepath.Join(t.TempDir(), "rule.db")
+		database, err := db.OpenSQLite(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { database.Close() })
+		if err := database.Migrate(); err != nil {
+			t.Fatal(err)
+		}
+		sdb, err := store.OpenSQLite(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { sdb.Close() })
+		if err := sdb.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		want := access.TicketsAll
+		if fresh {
+			want = access.TicketsOwn
+			if err := startTicketRule(database); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rules := access.New(sdb, nil, access.Options{})
+		check := func(when, want string) {
+			t.Helper()
+			if err := takeTicketRule(ctx, database, sdb); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := rules.TicketsWithoutDevice(ctx); err != nil || got != want {
+				t.Errorf("new install %v, %s: %q %v, want %q", fresh, when, got, err, want)
+			}
+		}
+		check("the first start", want)
+		if _, err := sdb.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, 'all') ON CONFLICT (key) DO UPDATE SET value = 'all'`, access.TicketsWithoutDeviceSetting); err != nil {
+			t.Fatal(err)
+		}
+		check("after a change in the settings", access.TicketsAll)
 	}
 }
 

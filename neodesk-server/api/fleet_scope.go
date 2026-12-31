@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -114,6 +116,55 @@ func (s *Server) fleetAccountHolds(r *http.Request, account, perm string) (bool,
 	ctx, cancel := context.WithTimeout(context.Background(), fleetScopeWait)
 	defer cancel()
 	return (*fn)(ctx, account, token, perm)
+}
+
+// FleetChannels answers which of the notification channels ids the account,
+// by its name, may not send to. token is as in FleetPermission.
+type FleetChannels func(ctx context.Context, account, token string, ids []string) (outside []string, err error)
+
+// FleetChannelsUnfit answers which of the notification channels ids get
+// nothing from a workflow step of the organization (empty for none) about
+// the devices, because of what they are limited to.
+type FleetChannelsUnfit func(ctx context.Context, org string, devices, ids []string) (unfit []string, err error)
+
+// SetFleetChannels names who knows the accounts' notification channels and
+// what they are limited to; nil for nobody, a server without channels.
+func (s *Server) SetFleetChannels(outside FleetChannels, unfit FleetChannelsUnfit) {
+	s.fleet.channels.Store(nil)
+	s.fleet.unfit.Store(nil)
+	if unfit != nil {
+		s.fleet.unfit.Store(&unfit)
+	}
+	if outside != nil {
+		s.fleet.channels.Store(&outside)
+	}
+}
+
+// fleetChannelsUnfit are the channels of ids that take nothing from a step.
+func (s *Server) fleetChannelsUnfit(org string, devices, ids []string) ([]string, error) {
+	fn := s.fleet.unfit.Load()
+	if fn == nil || len(ids) == 0 {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), fleetScopeWait)
+	defer cancel()
+	return (*fn)(ctx, org, devices, ids)
+}
+
+// fleetChannelsOutside are the channels of ids the account may not send
+// to. An API key of this server reaches them all.
+func (s *Server) fleetChannelsOutside(r *http.Request, account string, ids []string) ([]string, error) {
+	fn := s.fleet.channels.Load()
+	if fn == nil || len(ids) == 0 || strings.HasPrefix(account, "apikey:") {
+		return nil, nil
+	}
+	token := ""
+	if r != nil && actorFromCtx(r) == account {
+		token = tokenOf(r)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), fleetScopeWait)
+	defer cancel()
+	return (*fn)(ctx, account, token, ids)
 }
 
 // NoFleetScope says the server runs without a console: there are no
@@ -285,4 +336,121 @@ func (s *Server) mayChangeFleetResource(w http.ResponseWriter, r *http.Request, 
 		return false
 	}
 	return true
+}
+
+// fleetReach is which tasks and workflows a caller may open: those of its
+// organizations, and with a device scope the ones the console gives an
+// account with one (console/routes/fleet/scope.go). A task or workflow is
+// then the caller's when every device it names is in the scope, a workflow
+// with a trigger that names none when the caller made it or changed it last.
+type fleetReach struct {
+	s       *Server
+	r       *http.Request
+	account string
+	// allowed are the caller's devices, nil for every device. The console
+	// holds its own accounts to theirs.
+	allowed func(deviceID string) bool
+}
+
+func (s *Server) fleetReachOf(r *http.Request) (*fleetReach, error) {
+	reach := &fleetReach{s: s, r: r, account: actorFromCtx(r)}
+	if actorOf(r) != "" {
+		return reach, nil
+	}
+	var err error
+	reach.allowed, err = s.fleetResourceScope(r)
+	return reach, err
+}
+
+// fleetReachFor is fleetReachOf for a route. When the scope can't be read,
+// the refusal has been written.
+func (s *Server) fleetReachFor(w http.ResponseWriter, r *http.Request) (*fleetReach, bool) {
+	reach, err := s.fleetReachOf(r)
+	if err != nil {
+		log.Printf("[fleet] device scope of %q: %v", actorFromCtx(r), err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not read your device scope"})
+	}
+	return reach, err == nil
+}
+
+func (f *fleetReach) inOrg(orgID string) bool {
+	if own := fleetOrgOf(f.r); own != "" {
+		return orgID == own
+	}
+	return orgID == "" || f.s.fleetOrgAllowed(f.r, orgID)
+}
+
+// covers reports whether every device a target text names now is in the
+// scope. A text that can't be read or names no device now counts as outside.
+func (f *fleetReach) covers(targets string) bool {
+	if f.allowed == nil {
+		return true
+	}
+	named, problem := f.s.resolveFleetTargets(nil, targets, fleetTargetOptions{keepCompanions: true, allowEmpty: true})
+	if problem != nil {
+		return false
+	}
+	_, outside := splitByScope(named.Devices, f.allowed)
+	return len(named.Devices) > 0 && len(outside) == 0
+}
+
+func (f *fleetReach) task(t *db.FleetTask) bool { return f.inOrg(t.OrgID) && f.covers(t.Targets) }
+
+// lastRun reports whether every device of a task's last run is in the
+// scope: the runs keep the devices the task named when it started, and the
+// routes of one task show their output and run them again.
+func (f *fleetReach) lastRun(t *db.FleetTask) (bool, error) {
+	if f.allowed == nil {
+		return true, nil
+	}
+	runs, err := f.s.db.Fleet().ListFleetRuns(t.ID, 0)
+	if err != nil {
+		return false, err
+	}
+	for _, run := range runs {
+		if !f.allowed(run.DeviceID) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func (f *fleetReach) workflow(wf *db.FleetWorkflow) bool {
+	return wf != nil && f.inOrg(wf.OrgID) && f.saved(wf, map[int64]bool{wf.ID: true}, fleetMaxChain)
+}
+
+func (f *fleetReach) saved(wf *db.FleetWorkflow, seen map[int64]bool, depth int) bool {
+	if f.allowed == nil {
+		return true
+	}
+	g, err := parseWorkflow(json.RawMessage(wf.Nodes), json.RawMessage(wf.Connections))
+	return err == nil && f.steps(g, f.account != "" && (wf.CreatedBy == f.account || wf.UpdatedBy == f.account), seen, depth)
+}
+
+// steps reports whether every trigger of the steps names devices in the
+// scope, and every workflow they start does too, depth workflows deep. mine
+// says that the steps are the caller's own, whose triggers may name none.
+func (f *fleetReach) steps(g *wfGraph, mine bool, seen map[int64]bool, depth int) bool {
+	if f.allowed == nil {
+		return true
+	}
+	triggers := 0
+	for _, n := range g.nodes {
+		if fleetStepTypes[n.Type] == "trigger" {
+			triggers++
+			if targets := n.Config["targets"]; !(mine && targets == "") && !f.covers(targets) {
+				return false
+			}
+		}
+		id, err := strconv.ParseInt(n.Config["workflow_id"], 10, 64)
+		if n.Type != "result_chain" || err != nil || seen[id] {
+			continue
+		}
+		seen[id] = true
+		next, err := f.s.db.Fleet().GetFleetWorkflow(id)
+		if err != nil || depth == 0 || !f.saved(next, seen, depth-1) {
+			return false
+		}
+	}
+	return mine || triggers > 0
 }

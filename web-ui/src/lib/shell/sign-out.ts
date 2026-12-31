@@ -7,6 +7,7 @@
 
 import { formatNumber } from '#lib/i18n/format.ts';
 import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+import { link } from '#lib/nav.ts';
 import { consoleSessions } from '#lib/remote/console-sessions.svelte.ts';
 import { clearSession } from '#lib/state/session.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -32,5 +33,5 @@ export async function signOut(): Promise<void> {
 	stopGuard();
 	broadcastExpired('logout');
 	clearSession();
-	location.assign('/login');
+	location.assign(link('/login'));
 }

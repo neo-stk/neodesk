@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/accountmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/stepup"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // NoticeKey is the server_config key of the switch for the notice to the
@@ -130,8 +131,8 @@ func (c *Changer) reconfirm(r *http.Request, t Target) error {
 	if err != nil || res.OK {
 		return err
 	}
-	status, key := stepup.RefusalOf(res)
-	return &Refusal{Status: status, Code: res.Reason, Key: key}
+	status, key, again := stepup.RefusalOf(r, c.D.Authn, acct, res)
+	return &Refusal{Status: status, Code: res.Reason, Key: key, Vars: map[string]any{"time": again}}
 }
 
 // External reports whether the account signs in with a directory or
@@ -291,20 +292,51 @@ func (c *Changer) Cancel(r *http.Request, t Target) error {
 // who gives the same address again. One the provider
 // vouched for already stays as it is.
 func (c *Changer) vouch(r *http.Request, t Target) error {
-	noted, err := lifecycle.ForgetSignOnAddress(r.Context(), c.D.Store, t.ID)
+	noted, unlinked := false, false
+	err := c.D.Store.InTx(r.Context(), func(tx *store.Tx) (err error) {
+		if noted, err = lifecycle.ForgetSignOnAddress(r.Context(), tx, t.ID); err == nil && noted {
+			unlinked, err = lifecycle.ClearSignOnLink(r.Context(), tx, t.ID)
+		}
+		return err
+	})
 	if err != nil || !noted {
 		return err
 	}
-	return c.D.LogAccountAction(r, t.ID, "email_changed", "Confirmed the email address of user "+t.Username+": "+t.Email)
-}
-
-// apply sets the address at once.
-func (c *Changer) apply(r *http.Request, t Target, email string, self bool, how string) error {
-	ctx := r.Context()
-	if _, err := c.D.Store.Exec(ctx, `UPDATE users SET email = ? WHERE id = ?`, email, t.ID); err != nil {
+	if err := c.D.LogAccountAction(r, t.ID, "email_changed", "Confirmed the email address of user "+t.Username+": "+t.Email); err != nil {
 		return err
 	}
-	if _, err := lifecycle.ForgetSignOnAddress(ctx, c.D.Store, t.ID); err != nil {
+	return c.noteUnlinked(r, t, unlinked)
+}
+
+// noteUnlinked writes the audit entry about a link the address cleared.
+func (c *Changer) noteUnlinked(r *http.Request, t Target, unlinked bool) error {
+	if !unlinked {
+		return nil
+	}
+	return c.D.LogAccountAction(r, t.ID, lifecycle.LinkCleared, lifecycle.LinkClearedByAddress(t.Username))
+}
+
+// apply sets the address at once. Another address an admin enters also
+// clears the account's link to its person at the single sign-on's provider:
+// the account is the one's who has the address.
+func (c *Changer) apply(r *http.Request, t Target, email string, self bool, how string) error {
+	ctx := r.Context()
+	unlinked := false
+	if err := c.D.Store.InTx(ctx, func(tx *store.Tx) (err error) {
+		if _, err = tx.Exec(ctx, `UPDATE users SET email = ? WHERE id = ?`, email, t.ID); err != nil {
+			return err
+		}
+		if _, err = lifecycle.ForgetSignOnAddress(ctx, tx, t.ID); err != nil {
+			return err
+		}
+		if !self && email != "" && !caseOnly(email, t.Email) {
+			unlinked, err = lifecycle.ClearSignOnLink(ctx, tx, t.ID)
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	if err := c.noteUnlinked(r, t, unlinked); err != nil {
 		return err
 	}
 	if _, err := c.Life.CancelEmailChange(ctx, t.ID); err != nil {

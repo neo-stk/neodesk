@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -147,11 +148,81 @@ func checkSignOnAddress(t *testing.T, users *sql.DB, postgres, console bool, cwd
 		t.Errorf("with the console %v: %q", console, out)
 	}
 
+	checkSignOnLinks(t, users, console, exec, run)
+
 	exec(`DELETE FROM users`)
 	if console {
 		exec(`DELETE FROM audit_log`)
 	}
 	checkSignOnDomain(t, users, postgres, console, exec, run)
+}
+
+// An address entered clears the link of the account to its person at the
+// provider, --domain does not. --clear-link clears it for one account, of
+// SAML too, or with --all for every one, and ends their sign-ins.
+func checkSignOnLinks(t *testing.T, users *sql.DB, console bool, exec func(string), run func(...string) (int, string)) {
+	t.Helper()
+	// state names the accounts with a link, and those whose sign-ins ended
+	state := func() string {
+		t.Helper()
+		var parts []string
+		for _, condition := range []string{`sso_issuer IS NOT NULL AND sso_subject IS NOT NULL`, `credentials_changed_at > 0`} {
+			rows, err := users.Query(`SELECT username FROM users WHERE ` + condition + ` ORDER BY username`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var names []string
+			for rows.Next() {
+				var name string
+				if err := rows.Scan(&name); err != nil {
+					t.Fatal(err)
+				}
+				names = append(names, name)
+			}
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+				t.Fatal(err)
+			}
+			parts = append(parts, strings.Join(names, " "))
+		}
+		return strings.Join(parts, ", ended: ")
+	}
+	const linked = "anna bert emil fred"
+	usage, entries := signOnAddressUsage, 0
+	for _, step := range []struct {
+		args    []string
+		status  int
+		out     string
+		state   string
+		cleared int
+	}{
+		{[]string{"anna", "anna@five.example"}, 0, "It is no longer linked to the person who signed in to it.", "bert emil fred, ended: anna", 1},
+		{[]string{"anna", "ANNA@five.example"}, 0, "It is no longer linked to the person who signed in to it.", "bert emil fred, ended: anna", 1},
+		{[]string{"--domain", "one.example"}, 0, "Entered: 2 at one.example.", linked + ", ended: ", 0},
+		{[]string{"--clear-link"}, 1, usage, linked + ", ended: ", 0},
+		{[]string{"--clear-link", "anna", "anna@one.example"}, 1, usage, linked + ", ended: ", 0},
+		{[]string{"--clear-link", "--domain", "one.example"}, 1, usage, linked + ", ended: ", 0},
+		{[]string{"--clear-link", "--all", "anna"}, 1, usage, linked + ", ended: ", 0},
+		{[]string{"--all"}, 1, usage, linked + ", ended: ", 0},
+		{[]string{"--clear-link", "anna"}, 0, "anna is no longer linked to a person at the provider. Its console sessions", "bert emil fred, ended: anna", 1},
+		{[]string{"--clear-link", "emil"}, 0, "emil is no longer linked to a person at the provider. Its console sessions", "anna bert fred, ended: emil", 1},
+		{[]string{"--clear-link", "gina"}, 0, "gina was linked to nobody at the provider. Its console sessions", linked + ", ended: gina", 0},
+		{[]string{"--clear-link", "carl"}, 1, "carl is no account of single sign-on. Nothing was changed.", linked + ", ended: ", 0},
+		{[]string{"--clear-link", "--all", "--dry-run"}, 0, "anna\nbert\nemil\nfred\nAccounts linked to a person at the provider: 4. Nothing was changed.\n", linked + ", ended: ", 0},
+		{[]string{"--clear-link", "--all"}, 0, "Links cleared: 4. The console sessions and app sign-ins of these accounts were ended.", ", ended: " + linked, 4},
+	} {
+		exec(`UPDATE users SET credentials_changed_at = 0`)
+		exec(`UPDATE users SET sso_issuer = 'idp', sso_subject = username WHERE username IN ('anna', 'bert', 'emil', 'fred')`)
+		status, out := run(step.args...)
+		if got := state(); status != step.status || !strings.Contains(out, step.out) || got != step.state {
+			t.Errorf("%q: %d %q, linked: %s\nwant %d %q, linked: %s", step.args, status, out, got, step.status, step.out, step.state)
+		}
+		entries += step.cleared
+		var n int
+		err := users.QueryRow(`SELECT COUNT(*) FROM audit_log a JOIN users u ON u.id = a.target_user_id WHERE a.action = 'signon_link_cleared' AND a.details LIKE '%command line%'`).Scan(&n)
+		if console && (err != nil || n != entries) {
+			t.Errorf("%q: %d audit entries about links (%v), want %d", step.args, n, err, entries)
+		}
+	}
 }
 
 // --domain enters NAME@domain on the accounts without an address and leaves

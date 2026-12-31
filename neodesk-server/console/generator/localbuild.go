@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
 	"os"
 	"path/filepath"
 	"strings"
@@ -197,7 +198,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 // ensureBuildCapacity needs NEODESK_CLIENT_BUILD_MIN_FREE_MB
 // (minFreeMB) free below the output folder.
 func (b *localBuilder) ensureBuildCapacity(ctx context.Context, outputDir string) error {
-	free, err := freeBytes(outputDir)
+	free, _, err := diskfree.Bytes(outputDir)
 	if err != nil {
 		if !b.windows {
 			return nodeFSError(err, "statfs", outputDir)

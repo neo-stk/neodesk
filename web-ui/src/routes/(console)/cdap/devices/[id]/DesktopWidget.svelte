@@ -45,6 +45,8 @@
 	let stage = $state<HTMLDivElement | null>(null);
 	let connectBtn = $state<HTMLElement | null>(null);
 	let session: DesktopSession | null = null;
+	/** Counts the presses of Connect and Disconnect, so a cancelled connect stops */
+	let attempt = 0;
 	let phase = $state<StreamState>('idle');
 	let message = $state('');
 	let monitors = $state.raw<Monitor[]>([]);
@@ -59,10 +61,12 @@
 
 	async function connect() {
 		if (!canvas || session) return;
+		const mine = ++attempt;
 		phase = 'connecting';
 		message = '';
 		const videoDecoder = hasVideoDecoder();
 		const mseH264 = videoDecoder ? false : await loadMseH264();
+		if (mine !== attempt) return;
 		const s = new DesktopSession({
 			url: cdapSocketUrl(deviceId, 'desktop'),
 			canvas,
@@ -94,8 +98,10 @@
 	}
 
 	function disconnect() {
+		attempt++;
 		session?.close();
 		session = null;
+		phase = 'closed';
 		void tick().then(() => connectBtn?.focus());
 	}
 
@@ -110,6 +116,7 @@
 		window.addEventListener('pagehide', gone);
 		return () => {
 			window.removeEventListener('pagehide', gone);
+			attempt++;
 			session?.close();
 			session = null;
 			clearTimeout(sentTimer);

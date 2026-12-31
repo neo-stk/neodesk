@@ -74,6 +74,8 @@ type clientHeartbeatRequest struct {
 	Telemetry         json.RawMessage `json:"telemetry"`
 	TelemetryEnvelope json.RawMessage `json:"telemetry_envelope"`
 	NeoDeskEnvelope   json.RawMessage `json:"neodesk_envelope"`
+	// WaitsForAdministrator: see verifiedDeviceIdentity
+	WaitsForAdministrator bool `json:"waits_for_administrator"`
 	// Ver is the app's version number. Every stock RustDesk heartbeat
 	// carries it; a NeoDesk app on a plain-http API address leaves it out
 	// of the heartbeats it sends without an envelope (noteStockClient).
@@ -91,6 +93,9 @@ type clientHeartbeatRequest struct {
 	// only inside the signed envelope.
 	ShellUser string `json:"shell_user"`
 	ShellRoot bool   `json:"shell_root"`
+	// HeadlessUpdate is how the update of NeoDesk Headless stands; it
+	// counts only inside the signed envelope (headless_update.go).
+	HeadlessUpdate json.RawMessage `json:"headless_update"`
 	// CompanionKind, CompanionVersion and CompanionBundle: an installed
 	// Companion that updates itself names its kind (generic or
 	// embedded), the Companion version it runs and, embedded, its
@@ -451,6 +456,13 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 		return
 	}
 
+	try, err := s.wrongCodes.Try(context.Background(), user.ID)
+	if err != nil {
+		// The code wasn't checked, so the waiting sign-in goes on
+		s.clientTFASessions.put(secret, sess)
+		s.writeCodeNotChecked(w, clientIP, user.Username, err)
+		return
+	}
 	if !auth.ValidateTOTP(user.TOTPSecret, totpCode) {
 		if s.auditLog != nil {
 			s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, sess.username,
@@ -461,6 +473,8 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid verification code"})
 		return
 	}
+
+	try.Right(context.Background())
 
 	token, err := s.issueClientSession(user, sess.clientID, sess.clientUUID, clientIP)
 	if err != nil {
@@ -1293,11 +1307,13 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		s.rememberVerifiedIdentity(peer, body)
 		s.unsealed.sealed(deviceID)
+		s.noteSealedRecordings(deviceID, body.Capabilities)
 		if body.UptimeSeconds != nil {
 			s.noteDeviceStarted(deviceID, *body.UptimeSeconds, time.Now())
 		}
 		s.processConnectionModeAck(deviceID, body)
 		s.processDevicePasswordReport(deviceID, body.DevicePassword)
+		s.noteHeadlessUpdate(deviceID, body.ProductSKU, body.HeadlessUpdate)
 		if body.KxVersion != nil {
 			s.kxBook.Note(deviceID, *body.KxVersion, kxseen.SourceApp)
 		}
@@ -1423,10 +1439,11 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// push generic RustDesk config_options to an incoming-only client: those
 	// options can contain connection or lockdown settings that conflict with
 	// its signed profile. Connection mode itself is never placed here.
-	// The organization's update policy goes to every NeoDesk app: Desktop
+	// What of the organization's policy is an option of the apps (updates,
+	// idle time) goes to every NeoDesk app: Desktop
 	// with its strategy, the Companion as a strategy of only these
-	// options (updatePolicyOptions)
-	updateOptions, strategyOptions, err := s.heartbeatOptions(deviceID, peer)
+	// options (policyOptions)
+	updateOptions, strategyOptions, err := s.heartbeatOptions(deviceID, peer, body.Capabilities)
 	withheld := s.withholdClientStrategy(deviceID, body, peer.DeviceType, envelopeVerified)
 	branding := s.loadBrandingConfig()
 	var dropped []string
@@ -1470,6 +1487,12 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// This server compares the idle time with the alert rules and doesn't
+	// store it; an app tells it to no other
+	if reply != nil && slices.Contains(body.Capabilities, CapIdleTime) {
+		resp["idle_time_taken"] = true
+	}
+
 	if packetKeyWanted && reply != nil {
 		resp["packet_key_wanted"] = true
 	}
@@ -1508,11 +1531,11 @@ const (
 )
 
 // heartbeatOptions are the options a heartbeat's answer gives a device: those
-// of the update policy and the device audit file, which every NeoDesk app
+// of the policy and the device audit file, which every NeoDesk app
 // gets, and all of them with the device's access rules. The error is a read
 // that failed: then nothing is known of what applies to the device.
-func (s *Server) heartbeatOptions(deviceID string, peer *db.Peer) (update, all map[string]string, err error) {
-	if update, err = s.updatePolicyOptions(deviceID); err != nil {
+func (s *Server) heartbeatOptions(deviceID string, peer *db.Peer, capabilities []string) (update, all map[string]string, err error) {
+	if update, err = s.policyOptions(deviceID, capabilities); err != nil {
 		return nil, nil, err
 	}
 	if all, err = s.clientStrategyConfigOptions(deviceID); err != nil {

@@ -7,7 +7,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -62,12 +61,8 @@ func (f *Files) Names() []string { return f.names }
 // CreateTarGz packs the entries into a gzip-compressed tar file. mtime is
 // the modification time of every file, in seconds. An entry without a name
 // is left out. A name longer than 100 bytes is split at a slash into the
-// ustar prefix and name; one that does not fit is an error.
+// ustar prefix and name; one that does not fit goes into a pax header.
 func CreateTarGz(entries []Entry, mtime int64) ([]byte, error) {
-	tar, err := buildTar(entries, mtime)
-	if err != nil {
-		return nil, err
-	}
 	var out bytes.Buffer
 	zw, err := gzip.NewWriterLevel(&out, gzip.BestCompression)
 	if err != nil {
@@ -75,7 +70,7 @@ func CreateTarGz(entries []Entry, mtime int64) ([]byte, error) {
 	}
 	// zlib on Unix names the system as Unix; Go would say "unknown".
 	zw.OS = 3
-	if _, err := zw.Write(tar); err != nil {
+	if _, err := zw.Write(buildTar(entries, mtime)); err != nil {
 		return nil, err
 	}
 	if err := zw.Close(); err != nil {
@@ -85,7 +80,7 @@ func CreateTarGz(entries []Entry, mtime int64) ([]byte, error) {
 }
 
 // buildTar is the tar file before compression.
-func buildTar(entries []Entry, mtime int64) ([]byte, error) {
+func buildTar(entries []Entry, mtime int64) []byte {
 	var tar bytes.Buffer
 	for _, e := range entries {
 		if e.Name == "" {
@@ -96,43 +91,26 @@ func buildTar(entries []Entry, mtime int64) ([]byte, error) {
 		if mode == 0 {
 			mode = 0o644
 		}
-		header, err := buildHeader(name, int64(len(e.Data)), mode, mtime)
-		if err != nil {
-			return nil, err
+		if _, _, ok := splitName(name); !ok {
+			writeEntry(&tar, 'x', "PaxHeader", paxPath(name), mode, mtime)
 		}
-		tar.Write(header)
-		tar.Write(e.Data)
-		if pad := padToBlock(int64(len(e.Data))); pad > 0 {
-			tar.Write(make([]byte, pad))
-		}
+		writeEntry(&tar, '0', name, e.Data, mode, mtime)
 	}
 	tar.Write(make([]byte, 2*blockSize))
-	return tar.Bytes(), nil
+	return tar.Bytes()
 }
 
-// buildHeader builds the 512-byte ustar header of a regular file.
-func buildHeader(name string, size, mode, mtime int64) ([]byte, error) {
+// writeEntry writes a header, its data and the padding after them.
+func writeEntry(tar *bytes.Buffer, kind byte, name string, data []byte, mode, mtime int64) {
+	tar.Write(buildHeader(kind, name, int64(len(data)), mode, mtime))
+	tar.Write(data)
+	tar.Write(make([]byte, padToBlock(int64(len(data)))))
+}
+
+// buildHeader builds the 512-byte ustar header of a file of type kind.
+func buildHeader(kind byte, name string, size, mode, mtime int64) []byte {
 	header := make([]byte, blockSize)
-	filename, prefix := name, ""
-	if len(filename) > 100 {
-		// The split point is found in UTF-16 units, as JavaScript's
-		// lastIndexOf('/', 155) found it.
-		units := utf16.Encode([]rune(filename))
-		start := 155
-		if start > len(units)-1 {
-			start = len(units) - 1
-		}
-		for i := start; i > 0; i-- {
-			if units[i] == '/' {
-				prefix = string(utf16.Decode(units[:i]))
-				filename = string(utf16.Decode(units[i+1:]))
-				break
-			}
-		}
-	}
-	if len(filename) > 100 {
-		return nil, errors.New("Archive entry name too long: " + name)
-	}
+	filename, prefix, _ := splitName(name)
 	copy(header[0:100], filename)
 	writeOctal(header, mode&0o7777, 100, 8)
 	writeOctal(header, 0, 108, 8)
@@ -140,11 +118,11 @@ func buildHeader(name string, size, mode, mtime int64) ([]byte, error) {
 	writeOctal(header, size, 124, 12)
 	writeOctal(header, mtime, 136, 12)
 	copy(header[148:156], "        ")
-	header[156] = '0'
+	header[156] = kind
 	copy(header[257:], "ustar\x00")
 	copy(header[263:], "00")
 	if prefix != "" {
-		copy(header[345:500], truncateUTF8(prefix, 155))
+		copy(header[345:500], prefix)
 	}
 	sum := 0
 	for _, b := range header {
@@ -155,7 +133,7 @@ func buildHeader(name string, size, mode, mtime int64) ([]byte, error) {
 	copy(header[148:154], chk[len(chk)-6:])
 	header[154] = 0
 	header[155] = ' '
-	return header, nil
+	return header
 }
 
 // writeOctal writes value as length-1 octal digits, zero padded, and a
@@ -167,6 +145,47 @@ func writeOctal(buf []byte, value int64, offset, length int) {
 	}
 	copy(buf[offset:offset+length-1], s[len(s)-(length-1):])
 	buf[offset+length-1] = 0
+}
+
+// splitName splits a name into the 100 bytes of the ustar name and the 155
+// of its prefix, at the last slash that leaves a prefix that fits. ok is
+// false for a name that has no such place.
+func splitName(name string) (filename, prefix string, ok bool) {
+	if len(name) <= 100 {
+		return name, "", true
+	}
+	if i := strings.LastIndexByte(name[:min(156, len(name))], '/'); i > 0 && len(name)-i-1 <= 100 {
+		return name[i+1:], name[:i], true
+	}
+	return truncateUTF8(name, 100), "", false
+}
+
+// paxPath is the content of a pax header (type 'x') that names the file
+// after it: "<length> path=<name>\n", the length counting its own digits.
+func paxPath(name string) []byte {
+	rest := " path=" + name + "\n"
+	n := len(rest)
+	for n != len(rest)+len(strconv.Itoa(n)) {
+		n = len(rest) + len(strconv.Itoa(n))
+	}
+	return []byte(strconv.Itoa(n) + rest)
+}
+
+// readPaxPath is the path a pax header names, "" for none.
+func readPaxPath(data []byte) string {
+	path := ""
+	for len(data) > 0 {
+		size, _, ok := bytes.Cut(data, []byte(" "))
+		n, err := strconv.Atoi(string(size))
+		if !ok || err != nil || n <= len(size) || n > len(data) {
+			break
+		}
+		if v, ok := bytes.CutPrefix(data[len(size)+1:n], []byte("path=")); ok {
+			path = cutAtNUL(nodeUTF8(bytes.TrimSuffix(v, []byte("\n"))))
+		}
+		data = data[n:]
+	}
+	return path
 }
 
 // truncateUTF8 cuts s to at most n bytes without splitting a character,
@@ -258,9 +277,9 @@ func EnvLimit(value string) (limit float64, ok bool) {
 
 // ExtractTarGz unpacks an archive made by CreateTarGz, as the old console
 // read it: up to the first block of zeros, regular files only (type '0'
-// or NUL), names cut at the first NUL that no line break follows, a size
-// field read with parseInt in base 8 after its spaces and NULs are
-// removed. Within the limits: an archive that unpacks to more than
+// or NUL) and the path a pax header gives the file after it, names cut at
+// the first NUL that no line break follows, a size field read with
+// parseInt in base 8 after its spaces and NULs are removed. Within the limits: an archive that unpacks to more than
 // MaxBytes is zlib's RangeError, an entry beyond MaxEntries is "Backup
 // archive has more than <n> entries" (every header counts: folders, links
 // and repeated names too), and an entry whose size
@@ -281,6 +300,8 @@ func ExtractTarGz(buf []byte, limits Limits) (*Files, error) {
 	seen := map[int64]bool{}
 	offset := int64(0)
 	entries := 0
+	// The name a pax header gives the file after it
+	pax := ""
 	for offset+blockSize <= n {
 		if seen[offset] {
 			return nil, ErrNoProgress
@@ -301,9 +322,10 @@ func ExtractTarGz(buf []byte, limits Limits) (*Files, error) {
 		}
 		size := parseOctal(field(header, 124, 136))
 		// A header too short for a type counts as a regular file ('').
-		regular := true
+		regular, named := true, false
 		if t := field(header, 156, 157); len(t) == 1 {
 			regular = t[0]&0x7f == '0' || t[0]&0x7f == 0
+			named = t[0] == 'x'
 		}
 		offset += blockSize
 		if offset+size > n {
@@ -312,6 +334,13 @@ func ExtractTarGz(buf []byte, limits Limits) (*Files, error) {
 		from, to := subarray(n, offset, offset+size)
 		data := tar[from:to]
 		offset += size + padToBlock(size)
+		if named {
+			pax = readPaxPath(data)
+			continue
+		}
+		if pax != "" {
+			name, pax = pax, ""
+		}
 		if regular {
 			files.set(name, bytes.Clone(data))
 		}

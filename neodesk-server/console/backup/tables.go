@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +23,24 @@ type ImportResult struct {
 	Restored []string
 	Skipped  []string
 	Warnings []string
+	Access   AccessResult
+}
+
+// AccessResult is what a restore did with the access to the server
+// (access.go).
+type AccessResult struct {
+	// SignedOut says every sign-in ended.
+	SignedOut bool
+	// Sessions are the ids of the console sessions that ended.
+	Sessions []string
+	// Compared says the backup was made on this server, so what ended here
+	// since stays ended.
+	Compared bool
+	// Back are the accounts that had been deleted on this server: they are
+	// back, disabled. BackOn are back and can sign in, as no administrator
+	// is left who could enable them. OrgBack are those of organizations,
+	// back without a password (accountsBack).
+	Back, BackOn, OrgBack []string
 }
 
 // ImportAllTables puts a dump back (importAllTables of the old adapter).
@@ -36,19 +55,19 @@ type ImportResult struct {
 // in a transaction of its own and rows are written with INSERT OR REPLACE.
 // PostgreSQL: see replacePostgresTables.
 //
-// The users table gets the sign-in token times of the accounts it replaced
-// (endReplacedCredentials, with the time of the restore from now) in the
-// same transaction as its rows; on PostgreSQL right before the commit.
+// Every sign-in ends, and what was revoked, disabled or used here stays so
+// (access.go): a table's part of that is in the transaction of its rows.
 //
 // An error is returned when the run stops before the end; on SQLite the
 // tables up to that point are replaced, on PostgreSQL none is.
 func ImportAllTables(ctx context.Context, db *store.DB, dump any) (ImportResult, error) {
-	return importAllTables(ctx, db, dump, time.Now, nil)
+	return importAllTables(ctx, db, dump, time.Now, nil, 0)
 }
 
 // importAllTables puts back the tables of the dump that keep takes, every
 // table for a nil keep; the others are left as they are and not listed.
-func importAllTables(ctx context.Context, db *store.DB, dump any, now func() time.Time, keep func(table string) bool) (ImportResult, error) {
+// account is the one of the person who restores (keepAccount), 0 for none.
+func importAllTables(ctx context.Context, db *store.DB, dump any, now func() time.Time, keep func(table string) bool, account int64) (ImportResult, error) {
 	res := ImportResult{Restored: []string{}, Skipped: []string{}, Warnings: []string{}}
 	var tables any = branding.NewObject()
 	if truthy(dump) {
@@ -56,23 +75,14 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 			tables = t
 		}
 	}
-	liveQuery := `SELECT name FROM sqlite_master WHERE type='table'`
-	if db.IsPostgres() {
-		liveQuery = `SELECT table_name FROM information_schema.tables
-			WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'`
-	}
-	liveNames, err := readStrings(ctx, db, liveQuery)
+	live, err := liveTables(ctx, db)
 	if err != nil {
-		return res, fmt.Errorf("list tables: %w", err)
-	}
-	live := map[string]bool{}
-	for _, n := range liveNames {
-		live[n] = true
+		return res, err
 	}
 
 	var jobs []*tableJob
 	for _, e := range entriesOf(tables) {
-		if keep != nil && !keep(e.key) {
+		if keep != nil && !keep(e.key) || neverRestored[e.key] {
 			continue
 		}
 		rows, isList := e.value.([]any)
@@ -103,11 +113,48 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 	}
 	billingInMinorUnits(jobs)
 
+	if len(jobs) == 0 {
+		return res, nil
+	}
+
+	here := originOfDump(ctx, db, live, tables)
+	console := false
+	res.Access.Compared = true
+	for _, j := range jobs {
+		console = console || !serverTables[j.name]
+		res.Access.Compared = res.Access.Compared && here.of(j.name)
+		j.here = here.of(j.name)
+		if rule := accessRules[j.name]; rule != nil && !slices.ContainsFunc(rule.columns(), func(c string) bool { return j.cols[c] == "" }) {
+			j.access = rule
+		}
+		if j.name == "users" && live["server_config"] {
+			j.notes = notesOfDump(tables)
+		} else if j.name == "server_config" {
+			j.keep, j.skip = signOnNotes, isSignOnNote
+		}
+	}
+	if console && here.console && account > 0 {
+		if err := keepAccount(ctx, db, jobs, account); err != nil {
+			return res, fmt.Errorf("read the account of the restore: %w", err)
+		}
+	}
+	has := hasSignIns(ctx, db, live)
+	endSignIns := func(tx *store.Tx) error {
+		ended, err := endSignIns(ctx, runnerOf(tx), has, now(), console && !here.console)
+		res.Access.Sessions = append(res.Access.Sessions, ended...)
+		return err
+	}
+
 	if db.IsPostgres() {
-		if err := replacePostgresTables(ctx, db, jobs, now); err != nil {
+		if err := replacePostgresTables(ctx, db, jobs, endSignIns); err != nil {
 			return res, err
 		}
 	} else {
+		// before the first table and after the last: no session of an old
+		// account goes on when the run stops between two tables
+		if err := db.InTx(ctx, endSignIns); err != nil {
+			return res, err
+		}
 		if _, err := db.Exec(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
 			return res, fmt.Errorf("switch foreign keys off: %w", err)
 		}
@@ -124,7 +171,7 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 			}
 			err := db.InTx(ctx, func(tx *store.Tx) error {
 				for _, u := range unit {
-					if err := u.readCredentials(ctx, tx); err != nil {
+					if err := u.noteAccess(ctx, tx); err != nil {
 						return err
 					}
 					if _, err := tx.Exec(ctx, `DELETE FROM `+quoteIdent(u.name)+u.replaced()); err != nil {
@@ -133,7 +180,7 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 					if err := writeRows(ctx, tx, u); err != nil {
 						return err
 					}
-					if err := u.endReplacedCredentials(ctx, tx, now); err != nil {
+					if err := u.applyAccess(ctx, tx); err != nil {
 						return err
 					}
 				}
@@ -143,7 +190,11 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 				u.err, done[u] = err, true
 			}
 		}
+		if err := db.InTx(ctx, endSignIns); err != nil {
+			return res, err
+		}
 	}
+	res.Access.SignedOut = true
 	for _, j := range jobs {
 		if j.err != nil {
 			res.Warnings = append(res.Warnings, "Table "+j.name+": "+driverMessage(j.err))
@@ -152,11 +203,34 @@ func importAllTables(ctx context.Context, db *store.DB, dump any, now func() tim
 		for _, col := range sortedKeys(j.leftOut) {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("Table %s: %d rows without a value for %s left out", j.name, j.leftOut[col], col))
 		}
+		if j.unread != nil {
+			res.Warnings = append(res.Warnings, "Table "+j.name+": what was revoked, disabled or used here since the backup could not be read and may work again: "+driverMessage(j.unread))
+		}
+		if j.name == "users" {
+			res.Access.Back, res.Access.BackOn = j.back, j.backOn
+		} else if len(j.back) > 0 {
+			res.Access.OrgBack = j.back
+		}
 		if !j.emptied {
 			res.Restored = append(res.Restored, j.name)
 		}
 	}
 	return res, nil
+}
+
+// liveTables are the tables the database has.
+func liveTables(ctx context.Context, db *store.DB) (map[string]bool, error) {
+	names, err := readStrings(ctx, db, db.Pick(`SELECT name FROM sqlite_master WHERE type='table'`,
+		`SELECT table_name FROM information_schema.tables
+			WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'`))
+	if err != nil {
+		return nil, fmt.Errorf("list tables: %w", err)
+	}
+	live := map[string]bool{}
+	for _, n := range names {
+		live[n] = true
+	}
+	return live, nil
 }
 
 // withoutShareLogin is the dumped rows of settings without the network
@@ -184,9 +258,20 @@ type tableJob struct {
 	leftOut map[string]int
 	rows    []any
 	err     error
-	// credentials are the accounts before the restore, for the users
-	// table with credentials_changed_at
-	credentials map[string]credential
+	// access is what the table takes over from the rows there before, nil
+	// for a table without access; here says the backup was made on this
+	// server, unread why the rows could not be read, back and backOn which
+	// accounts had been deleted (accountsBack)
+	access *accessRule
+	here   bool
+	unread error
+	back   []string
+	backOn []string
+	// notes are the backup's notes on the accounts' email addresses, nil for
+	// another table than users, and keptNote the key of the one that stays
+	// (bringNotes)
+	notes    map[string]string
+	keptNote string
 	// keep is a condition on the rows that stay as they are: the restore
 	// neither removes them nor writes dumped rows over them (skip says
 	// which dumped rows those are). "" replaces every row.
@@ -294,30 +379,38 @@ func keepHeldRecordings(ctx context.Context, db *store.DB, live map[string]bool,
 	return nil
 }
 
-// tracksCredentials is true for the users table with
-// credentials_changed_at.
-func (j *tableJob) tracksCredentials() bool {
-	_, has := j.cols[credentialsChangedColumn]
-	return j.name == "users" && has
-}
-
-// readCredentials keeps the accounts' credentials before the table is
+// noteAccess keeps what the table knows of access that ended, before it is
 // emptied.
-func (j *tableJob) readCredentials(ctx context.Context, tx *store.Tx) error {
-	if !j.tracksCredentials() {
+func (j *tableJob) noteAccess(ctx context.Context, tx *store.Tx) error {
+	if j.access == nil {
 		return nil
 	}
-	before, err := readCredentials(ctx, tx.Query, true)
-	j.credentials = before
-	return err
+	j.unread = inSavepoint(ctx, tx, func() error { return j.access.note(ctx, runnerOf(tx), "") })
+	return ctx.Err()
 }
 
-// endReplacedCredentials sets the token times of the restored accounts.
-func (j *tableJob) endReplacedCredentials(ctx context.Context, tx *store.Tx, now func() time.Time) error {
-	if j.credentials == nil {
+// applyAccess gives the restored rows what noteAccess kept.
+func (j *tableJob) applyAccess(ctx context.Context, tx *store.Tx) error {
+	if err := j.bringNotes(ctx, runnerOf(tx)); err != nil {
+		return err
+	}
+	if j.access == nil || j.unread != nil {
 		return nil
 	}
-	return endReplacedCredentials(ctx, tx.Query, tx.Exec, j.credentials, now().Unix())
+	q := runnerOf(tx)
+	if err := j.access.apply(ctx, q, j.here); err != nil {
+		return err
+	}
+	if j.here && hasAccounts(j.name) {
+		var err error
+		if j.back, j.backOn, err = accountsBack(ctx, q, j.name); err != nil {
+			return err
+		}
+	}
+	if q.postgres {
+		return nil // dropped by the commit
+	}
+	return q.run(ctx, `DROP TABLE `+j.access.before())
 }
 
 type entry struct {
@@ -491,10 +584,9 @@ func writeRows(ctx context.Context, tx *store.Tx, j *tableJob) error {
 // rows fail gets its rows from before back (kept in a temporary table).
 // With its rows, every sequence of a serial column of the table is moved
 // to the column's largest value, so the next row gets a free id; a table
-// whose sequence cannot be moved counts as failed. The token times of the
-// restored accounts are set last, so that the time of the restore is the
-// time of the commit; when that fails, nothing is replaced.
-func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, now func() time.Time) error {
+// whose sequence cannot be moved counts as failed. last runs before the
+// commit; when it fails, nothing is replaced.
+func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, last func(tx *store.Tx) error) error {
 	order, err := parentsFirst(ctx, db, jobs)
 	if err != nil {
 		return err
@@ -532,7 +624,7 @@ func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, 
 		}
 		save := func(unit []*tableJob) error {
 			for _, u := range unit {
-				if err := u.readCredentials(ctx, tx); err != nil {
+				if err := u.noteAccess(ctx, tx); err != nil {
 					return err
 				}
 				if _, err := tx.Exec(ctx, `CREATE TEMP TABLE `+kept(at[u])+` ON COMMIT DROP AS SELECT * FROM `+quoteIdent(u.name)+u.replaced()); err != nil {
@@ -577,6 +669,9 @@ func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, 
 					if err := moveSequences(ctx, tx, u.name); err != nil {
 						return fmt.Errorf("%s: %w", u.name, err)
 					}
+					if err := u.applyAccess(ctx, tx); err != nil {
+						return fmt.Errorf("%s: %w", u.name, err)
+					}
 				}
 				return nil
 			})
@@ -595,15 +690,7 @@ func replacePostgresTables(ctx context.Context, db *store.DB, jobs []*tableJob, 
 				return fmt.Errorf("put back %s after a failed restore: %w", unit[0].name, errors.Join(err, rerr))
 			}
 		}
-		for _, j := range order {
-			if j.err != nil {
-				continue
-			}
-			if err := j.endReplacedCredentials(ctx, tx, now); err != nil {
-				return err
-			}
-		}
-		return nil
+		return last(tx)
 	})
 }
 

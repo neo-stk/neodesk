@@ -31,7 +31,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { setCsrfToken } from '#lib/api/client.ts';
+	import { ApiError, setCsrfToken } from '#lib/api/client.ts';
 	import { saveLanguage } from '#lib/api/console.ts';
 	import { addPasskey, PasskeyCancelled, passkeysSupported, signInWithPasskey } from '#lib/api/passkeys.ts';
 	import { passwordResetAvailable } from '#lib/api/passwordlinks.ts';
@@ -229,8 +229,10 @@
 			return;
 		}
 		busy = true;
+		let made = false;
 		try {
 			await completeSetup({ username: name, password: setupPassword, setup_code: codeVal });
+			made = true;
 			const res = await signIn({
 				username: name,
 				password: setupPassword,
@@ -241,7 +243,15 @@
 			await nextStep(res);
 		} catch (err) {
 			busy = false;
-			error = signInErrorText(err, 'setup.failed');
+			error = signInErrorText(err, made ? 'auth.login_failed' : 'setup.failed');
+			// The account exists: from here on only signing in helps
+			if (made || (err instanceof ApiError && err.code === 'setup_already_done')) {
+				username = name;
+				password = setupPassword;
+				page = { ...page, setup_needed: false };
+				await tick();
+				passwordInput?.focus();
+			}
 		}
 	}
 

@@ -156,6 +156,23 @@ export const RESPONSE_VIEWS = {
 			})
 		]
 	}),
+	// Two locks: one the device can't confirm, one that failed
+	lockNotKnown: responseView({
+		actions: [
+			responseAction('lock_screen', 'failed', {
+				action_id: '1'.repeat(32),
+				code: 'lock_unconfirmed',
+				message: "The screen was asked to lock, but this desktop doesn't say whether it did.",
+				finished_at: at
+			}),
+			responseAction('lock_screen', 'failed', {
+				action_id: '2'.repeat(32),
+				code: 'failed',
+				message: 'The session service did not answer',
+				finished_at: at
+			})
+		]
+	}),
 	protectedHost: responseView({ protected: ['wazuh_manager'] }),
 	noAddress: responseView({ allow: [], allow_version: '' })
 };

@@ -9,7 +9,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.20"
+    app.kubernetes.io/version: "4.3.7"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:
@@ -28,7 +28,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.20"
+    app.kubernetes.io/version: "4.3.7"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
   annotations:
@@ -49,7 +49,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.20"
+    app.kubernetes.io/version: "4.3.7"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:
@@ -78,7 +78,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.20"
+    app.kubernetes.io/version: "4.3.7"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:
@@ -99,7 +99,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.20"
+    app.kubernetes.io/version: "4.3.7"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
     app.kubernetes.io/component: server
@@ -166,9 +166,12 @@ spec:
             # NEODESK_CLUSTER_SECRET; not published
             - { name: cluster, containerPort: 21124, protocol: TCP }
           startupProbe:
-            httpGet: { path: /api/health, port: api }
+            # The console listens last, after the API and its own migration.
+            # A pod that counted as ready before would refuse its visitors
+            tcpSocket: { port: console }
             periodSeconds: 5
-            failureThreshold: 120
+            # 30 minutes, for a migration of a large database
+            failureThreshold: 360
           readinessProbe:
             # 503 while the pod drains or Valkey does not answer. Asked
             # often, so a stopping pod stops serving within seconds and
@@ -226,7 +229,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.20"
+    app.kubernetes.io/version: "4.3.7"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:

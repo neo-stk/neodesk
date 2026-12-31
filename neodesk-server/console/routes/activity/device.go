@@ -1,7 +1,6 @@
 package activity
 
 import (
-	"context"
 	"fmt"
 	"math"
 	"net/http"
@@ -9,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -34,8 +32,9 @@ func (h *handlers) failReport(w http.ResponseWriter, r *http.Request, err error)
 // with a start and an end (500 at most) are stored, and the report's
 // summary replaces the one of the same device and time. The summary
 // counts the stored sessions and adds their durations, each a number or
-// text that is one (anything else counts 0). Then the idle time is
-// checked against the alert rules in the background.
+// text that is one (anything else counts 0). The report's idle_seconds
+// are neither stored nor checked: the apps tell the idle time with the
+// heartbeat, in minutes and only while they may share it.
 //
 // The device guards came first: the report is the token's device's, and
 // a device the body, the query or X-Device-Id names is that device. A body
@@ -68,9 +67,8 @@ func (h *handlers) report(w http.ResponseWriter, r *http.Request) {
 	for _, session := range stored {
 		total += seconds(session.Get("duration_secs"))
 	}
-	idle := jsbind.Of(body.Get("idle_seconds"))
 	err := upsertActivitySummary(r.Context(), h.db, device, summary{
-		IdleSeconds:     orZero(idle),
+		IdleSeconds:     jsbind.Number(0),
 		SessionCount:    jsbind.Number(float64(len(stored))),
 		TotalActiveSecs: jsbind.Number(math.Round(total)),
 		ReportedAt:      jsbind.Of(body.Get("timestamp")).Or(jsbind.String(httpx.ISOTime(time.Now()))),
@@ -79,12 +77,7 @@ func (h *handlers) report(w http.ResponseWriter, r *http.Request) {
 		h.failReport(w, r, err)
 		return
 	}
-	if !idle.IsUndefined() && !idle.IsNull() && h.alerts != nil {
-		h.alerts.EvaluateInBackground(func(ctx context.Context) error {
-			return h.alerts.EvaluateRules(ctx, jsbind.String(device), "idle_duration", idle, alerts.EvalOptions{})
-		})
-	}
-	h.log.Info(fmt.Sprintf("Received %d sessions from %s (idle: %s)", len(stored), device, idleText(body.Get("idle_seconds"))))
+	h.log.Info(fmt.Sprintf("Received %d sessions from %s", len(stored), device))
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
 }
 
@@ -104,15 +97,6 @@ func seconds(v middleware.Value) float64 {
 		return 0
 	}
 	return n
-}
-
-// idleText is the idle time of a report for the log: its JSON, or 0s
-// when the report has none.
-func idleText(v middleware.Value) string {
-	if !v.Exists() || v.Kind() == middleware.KindNull {
-		return "0s"
-	}
-	return string(v.Raw()) + "s"
 }
 
 // orZero is v ?? 0.

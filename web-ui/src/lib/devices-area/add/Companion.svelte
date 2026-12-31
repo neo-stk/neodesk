@@ -244,8 +244,9 @@
 	let available = $state.raw<CompanionAvailable[]>([]);
 	/** The version the Import button imports; the newest by default */
 	let selectedTag = $state('');
-	/** A failed load of the options (source, versions, approval) */
+	/** A failed load of the source and the approval, and of the versions */
 	let optionsError = $state<string | null>(null);
+	let versionsError = $state<string | null>(null);
 
 	let source = $state.raw<ImportSource | null>(null);
 	let sourceChoice = $state<ImportSourceKind>('github');
@@ -273,24 +274,30 @@
 		await loadSource();
 	}
 
-	/** Load the version list the first time Options is opened. */
-	let versionsLoaded = $state(false);
+	/** Load the version list when Options is opened, until it has loaded once. */
+	let versionsLoaded = false;
 	function loadVersionsOnce(): void {
-		if (versionsLoaded) return;
-		versionsLoaded = true;
-		void loadAvailable();
+		if (!versionsLoaded) void loadAvailable();
 	}
 
+	/** The newest load of the versions; a slower one before it asked the old source */
+	let versionsRun = 0;
 	async function loadAvailable(): Promise<void> {
+		const run = ++versionsRun;
+		versionsLoaded = true;
+		versionsError = null;
 		try {
 			const list = await availableReleases();
+			if (run !== versionsRun) return;
 			available = list;
 			// Keep a chosen tag the source still offers, else take the newest
 			if (!selectedTag || !list.some((r) => r.tag === selectedTag)) {
 				selectedTag = list[0]?.tag ?? '';
 			}
 		} catch (err) {
-			optionsError = why(err);
+			if (run !== versionsRun) return;
+			versionsLoaded = false;
+			versionsError = why(err);
 		}
 	}
 
@@ -532,6 +539,7 @@
 						>
 							<div class="companion-options">
 								{#if optionsError}<FormStatus message={optionsError} tone="error" />{/if}
+								{#if versionsError}<FormStatus message={versionsError} tone="error" />{/if}
 
 								<div class="option">
 									<span class="option-label" id="companion-source-label"
@@ -778,7 +786,7 @@
 					<div {@attach externalLinks}>
 						<RowList>
 							<ListRow
-								href="/portal"
+								href={link('/portal')}
 								title={t('companion.get_portal')}
 								sub={t('companion.portal_open_hint')}
 								chevron={false}
@@ -885,6 +893,9 @@
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: var(--space-6) var(--space-7);
 			align-items: start;
+		}
+		#companion-rollout {
+			grid-column: 1 / -1;
 		}
 	}
 </style>

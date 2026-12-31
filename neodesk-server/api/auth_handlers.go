@@ -56,6 +56,22 @@ func (s *Server) requirePerson(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// requireSuperAdmin lets the roles through that hold every permission: a
+// super admin, an API key made with that role, which only a super admin
+// can give, and the console calling in this process, which checks the
+// signed-in person before. It guards the settings that decide who signs
+// in and with which role, and the config route, which writes any of them.
+// It goes behind requirePermission.
+func requireSuperAdmin(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !auth.IsSuperAdminRole(getRoleFromCtx(r)) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Only super admins can use this route"})
+			return
+		}
+		handler(w, r)
+	}
+}
+
 // mayGiveRole reports whether the caller may give an account or an API key
 // the role target: the role boundary of auth.CanAssignRole, and every
 // permission target holds in effect, overrides included, the caller holds
@@ -294,21 +310,9 @@ func (s *Server) requireOrgMembership(paramName string, handler http.HandlerFunc
 			return
 		}
 
-		// Check if the user's JWT org_id matches the target org
-		userOrgID := getOrgIDFromCtx(r)
-		if userOrgID != "" && userOrgID == targetOrgID {
+		if s.inOrg(r, targetOrgID) {
 			handler(w, r)
 			return
-		}
-
-		// For global users (no org_id in JWT), check DB membership
-		username := getUsernameFromCtx(r)
-		if username != "" {
-			orgUser, err := s.db.GetOrgUserByUsername(targetOrgID, username)
-			if err == nil && orgUser != nil {
-				handler(w, r)
-				return
-			}
 		}
 
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Not a member of this organization"})
@@ -358,21 +362,49 @@ func refuseOrgSignIn(handler http.HandlerFunc) http.HandlerFunc {
 }
 
 // callerOrgUser is the caller's organization user row in orgID: the row an
-// organization token was issued for, or the membership of a server account.
-// nil when the caller is no member.
+// organization token was issued for, or the membership of a server account,
+// which is linked to it by its id. nil when the caller is no member. A row
+// without a link is an organization's own sign-in. An API key is no member
+// of any.
 func (s *Server) callerOrgUser(r *http.Request, orgID string) *db.OrgUser {
 	username := getUsernameFromCtx(r)
-	if getOrgIDFromCtx(r) == orgID {
-		username = strings.TrimPrefix(username, orgTokenSubject(orgID, ""))
-	}
-	if username == "" {
+	if username == "" || orgID == "" || viaAPIKey(r) {
 		return nil
 	}
-	u, err := s.db.GetOrgUserByUsername(orgID, username)
+	if own := getOrgIDFromCtx(r); own != "" {
+		if own != orgID {
+			return nil
+		}
+		u, err := s.db.GetOrgUserByUsername(orgID, strings.TrimPrefix(username, orgTokenSubject(orgID, "")))
+		if err != nil {
+			return nil
+		}
+		return u
+	}
+	user, ok := r.Context().Value(ctxKeyUser).(*db.User)
+	if !ok || user == nil {
+		var err error
+		if user, err = s.db.GetUser(username); err != nil || user == nil {
+			return nil
+		}
+	}
+	if user.ID <= 0 {
+		return nil
+	}
+	u, err := s.db.GetOrgUserByServerUserID(orgID, user.ID)
 	if err != nil {
 		return nil
 	}
 	return u
+}
+
+// inOrg reports whether the caller belongs to the organization: a token of
+// it, or a server account that is a member.
+func (s *Server) inOrg(r *http.Request, orgID string) bool {
+	if own := getOrgIDFromCtx(r); own != "" {
+		return own == orgID
+	}
+	return s.callerOrgUser(r, orgID) != nil
 }
 
 // requireOrgManager lets through super admins, global admins and members
@@ -428,15 +460,7 @@ func (s *Server) canReadDeviceOrg(r *http.Request, orgID string) bool {
 	if auth.IsSuperAdminRole(userRole) || userRole == auth.RoleGlobalAdmin {
 		return true
 	}
-	if userOrgID := getOrgIDFromCtx(r); userOrgID != "" && userOrgID == orgID {
-		return true
-	}
-	username := getUsernameFromCtx(r)
-	if username == "" {
-		return false
-	}
-	orgUser, err := s.db.GetOrgUserByUsername(orgID, username)
-	return err == nil && orgUser != nil
+	return s.inOrg(r, orgID)
 }
 
 // --- Login Handlers ---
@@ -585,6 +609,23 @@ func writeLoginSuccess(w http.ResponseWriter, user *db.User, token string, extra
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// writeCodeNotChecked answers a two-factor code that wasn't checked: 429
+// for an account with too many wrong ones, 503 when their number can't be
+// read.
+func (s *Server) writeCodeNotChecked(w http.ResponseWriter, clientIP, username string, err error) {
+	var refused *auth.TooManyCodes
+	if !errors.As(err, &refused) {
+		log.Printf("[auth] two-factor code of %q not checked: %v", username, err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "The code could not be checked. Please try again."})
+		return
+	}
+	if s.auditLog != nil {
+		s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, map[string]string{"reason": "too_many_totp", "until": httpx.ISOTime(refused.Until)})
+	}
+	w.Header().Set("Retry-After", strconv.FormatInt(refused.RetryAfter, 10))
+	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": refused.Refusal()})
+}
+
 // handleLogin2FA completes a two-factor authentication login.
 // POST /api/auth/login/2fa
 func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
@@ -612,9 +653,10 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// H-03: per-username 2FA rate limiting (in addition to per-IP).
+	// H-03: per-username 2FA rate limiting (in addition to per-IP), apart
+	// from the wrong passwords for the name
 	if claims != nil && claims.Sub != "" {
-		if s.loginLimiter != nil && !s.loginLimiter.Allow(signInAccountKey(claims.Sub)) {
+		if s.loginLimiter != nil && !s.loginLimiter.Allow("2fa:"+signInAccountKey(claims.Sub)) {
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{
 				"error": "Too many 2FA attempts. Please try again later.",
 			})
@@ -640,7 +682,18 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !auth.ValidateTOTP(user.TOTPSecret, body.Code) {
+	right := false
+	if auth.IsTOTPCode(body.Code) {
+		try, err := s.wrongCodes.Try(r.Context(), user.ID)
+		if err != nil {
+			s.writeCodeNotChecked(w, clientIP, user.Username, err)
+			return
+		}
+		if right = auth.ValidateTOTP(user.TOTPSecret, body.Code); right {
+			try.Right(r.Context())
+		}
+	}
+	if !right {
 		// H4: fall back to recovery code consumption (single-use).
 		if user.TOTPRecoveryCodes != "" {
 			newStore, matched, rcErr := auth.ConsumeRecoveryCode(user.TOTPRecoveryCodes, body.Code)
@@ -1487,6 +1540,11 @@ func (s *Server) orgTokenPrincipal(claims *auth.Claims) (username, role string, 
 		return "", "", false, nil
 	}
 	if u, err := s.db.GetOrgUserByUsername(claims.OrgID, claims.Sub); err != nil || u == nil {
+		return "", "", false, unread(err)
+	}
+	// A restore of a backup ends every sign-in before it
+	ended, err := s.db.GetConfig(db.SignInsEndedKey)
+	if at, _ := strconv.ParseInt(ended, 10, 64); err != nil || claims.Iat < at {
 		return "", "", false, unread(err)
 	}
 	return orgTokenSubject(claims.OrgID, claims.Sub), orgTokenRole, true, nil

@@ -77,7 +77,7 @@ func TestFailedPasswordSignInsAreCounted(t *testing.T) {
 		return w.g
 	}
 	signIn := func(g *Gateway, name, password, ip string) error {
-		_, _, err := g.authUserPassword(AuthPayload{Username: name, Password: password}, ip)
+		_, _, err := g.authUserPassword(context.Background(), AuthPayload{Username: name, Password: password}, ip)
 		return err
 	}
 

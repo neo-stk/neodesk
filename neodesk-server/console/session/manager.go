@@ -76,6 +76,9 @@ type Manager struct {
 	// allowed is the console network restriction (RestrictAddresses);
 	// nil lets every address keep its session.
 	allowed func(ctx context.Context, ip string) bool
+	// over reports whether an account's sessions end (EndAccountsWhen); nil
+	// lets every account keep them.
+	over func(ctx context.Context, userID int64) (bool, error)
 	endHooks
 }
 
@@ -134,6 +137,16 @@ func (m *Manager) Policy() Policy { return m.policy }
 // before the manager serves requests.
 func (m *Manager) RestrictAddresses(allowed func(ctx context.Context, ip string) bool) {
 	m.allowed = allowed
+}
+
+// EndAccountsWhen gives the manager the end of an account: over reports
+// whether the account may no longer be signed in. A request of such an
+// account's session ends the session (ReasonRevoked) and goes on signed
+// out; the browser is told why (Notice), and websockets (Load) get no
+// session. A request whose account can't be read fails and ends nothing.
+// Call it before the manager serves requests.
+func (m *Manager) EndAccountsWhen(over func(ctx context.Context, userID int64) (bool, error)) {
+	m.over = over
 }
 
 // ClientMeta collects what sign-in records about the client: its address,
@@ -249,6 +262,15 @@ func (m *Manager) load(r *http.Request) (s *Session, expired string, err error) 
 				return m.endOutside(r, s, id, ip)
 			}
 		}
+		if s.signedInLocked() && m.over != nil {
+			over, err := m.over(r.Context(), s.UserID())
+			if err != nil {
+				return nil, "", err
+			}
+			if over {
+				return m.endTold(r, id, ReasonRevoked)
+			}
+		}
 		return s, "", nil
 	}
 	if s.signedInLocked() {
@@ -268,19 +290,26 @@ func (m *Manager) load(r *http.Request) (s *Session, expired string, err error) 
 // (Middleware answers it with Notice of ReasonOutsideNetwork).
 func (m *Manager) endOutside(r *http.Request, s *Session, id, ip string) (*Session, string, error) {
 	userID := s.UserID()
-	if err := m.endRow(r.Context(), id, ReasonOutsideNetwork); err != nil {
-		return nil, "", err
-	}
-	if m.audit != nil {
+	empty, expired, err := m.endTold(r, id, ReasonOutsideNetwork)
+	if err == nil && m.audit != nil {
 		m.audit(r.Context(), userID, "session_outside_network",
 			"Signed out: the address "+cleanIP(ip)+" is outside the console network restriction", ip)
+	}
+	return empty, expired, err
+}
+
+// endTold ends the session id for a reason the browser is told (Notice) and
+// gives the request an empty one.
+func (m *Manager) endTold(r *http.Request, id, reason string) (*Session, string, error) {
+	if err := m.endRow(r.Context(), id, reason); err != nil {
+		return nil, "", err
 	}
 	empty, err := m.newSession(r)
 	if err != nil {
 		return nil, "", err
 	}
 	empty.cookieID = id
-	empty.notice = ReasonOutsideNetwork
+	empty.notice = reason
 	return empty, "", nil
 }
 

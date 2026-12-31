@@ -6,6 +6,7 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, test, vi } from 'vitest';
+import { CDAPSession } from '../../../src/lib/remote/client/cdap-adapter.ts';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -145,6 +146,28 @@ describe('remote viewer controls', () => {
 		v.disconnect();
 		expect(stop).toHaveBeenCalledOnce();
 		expect(v.sessions[0]!.endedBy).toBe('user');
+	});
+
+	test('Alt+Tab from the Keyboard menu goes to a CDAP device', async () => {
+		const v = streamingViewer({ transport: 'cdap' });
+		const s = v.sessions[0]!;
+		const canvas = document.createElement('canvas');
+		canvas.tabIndex = 0;
+		document.body.append(canvas);
+		const session = new CDAPSession(canvas, { deviceId: s.deviceId });
+		const sent: unknown[] = [];
+		session._send = (m: unknown) => void sent.push(m);
+		session._connected = true;
+		(s.client as unknown as { input: unknown }).input = session.input;
+		s.focus = { canvas: () => canvas.focus(), reconnect: () => {} } as typeof s.focus;
+		render(ControlsRow, { viewer: v, id: 'ctl' });
+		await fireEvent.click(button('Keyboard')!);
+		await fireEvent.click(await screen.findByRole('menuitem', { name: 'Alt+Tab' }));
+		expect(sent).toMatchObject([
+			{ code: 'Tab', down: true, modifiers: { alt: true } },
+			{ code: 'Tab', down: false }
+		]);
+		canvas.remove();
 	});
 
 	test('view only shows in the bar while it is on, and a click there turns it off', async () => {

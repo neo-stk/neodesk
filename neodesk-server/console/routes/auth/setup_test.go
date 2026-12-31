@@ -39,6 +39,14 @@ func TestFirstRunSetupFlow(t *testing.T) {
 		t.Fatalf("wrong setup code: got %d %s, want 403", bad.status, bad.body)
 	}
 
+	// A password that breaks the rule is refused in the reader's language.
+	for password, want := range map[string]string{"short": "mindestens 8 Zeichen", strings.Repeat("x", 129): "höchstens 128 Zeichen"} {
+		weak := browser.post("/api/setup", `{"username":"admin","password":"`+password+`","setup_code":"ABCD-EFGH-2345"}`, "Accept-Language", "de")
+		if weak.status != http.StatusBadRequest || !strings.Contains(weak.body, want) {
+			t.Errorf("a password of %d characters: %d %s, want %q", len(password), weak.status, weak.body, want)
+		}
+	}
+
 	// Normalized setup code (lowercase, spaces instead of hyphens) creates the first admin.
 	ok := browser.post("/api/setup", `{"username":"firstadmin","password":"Setup-Password-1!","setup_code":"abcd efgh 2345"}`)
 	if ok.status != http.StatusCreated {

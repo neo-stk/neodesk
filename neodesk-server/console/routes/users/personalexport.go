@@ -4,7 +4,9 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -32,6 +34,9 @@ type person struct {
 	DisplayName string
 	Role        string
 	Provider    string
+	// err is why the display name could not be read: the export and the
+	// erasure stop on it, since they would miss it.
+	err error
 }
 
 // personOf reads the names of the account.
@@ -45,9 +50,12 @@ func (h *handlers) personOf(ctx context.Context, a *account) person {
 	}
 	c := newColumns(h.d.Store)
 	if c.has(ctx, "users", "first_name", "last_name") {
-		first := columnText(ctx, h.d.Store, `SELECT first_name FROM users WHERE id = ?`, p.ID)
-		last := columnText(ctx, h.d.Store, `SELECT last_name FROM users WHERE id = ?`, p.ID)
-		p.DisplayName = strings.TrimSpace(first + " " + last)
+		var first, last sql.NullString
+		p.err = h.d.Store.QueryRow(ctx, `SELECT first_name, last_name FROM users WHERE id = ?`, p.ID).Scan(&first, &last)
+		p.DisplayName = strings.TrimSpace(strings.TrimSpace(first.String) + " " + strings.TrimSpace(last.String))
+	}
+	if c.err != nil {
+		p.err = c.err
 	}
 	return p
 }
@@ -78,6 +86,9 @@ Files:
 // the account that asked for it: device fields it doesn't see are left
 // out.
 func (h *handlers) buildExport(ctx context.Context, p person, viewer *devicefields.Viewer, by int64, now time.Time) ([]byte, error) {
+	if p.err != nil {
+		return nil, p.err
+	}
 	c := newColumns(h.d.Store)
 	files, err := h.exportFiles(ctx, c, p, viewer)
 	if err != nil {
@@ -158,7 +169,11 @@ func (h *handlers) exportFiles(ctx context.Context, c *columns, p person, viewer
 			return nil, err
 		}
 	}
-	if pic, mime := h.picture(ctx, c, p.ID); pic != nil {
+	pic, mime, err := h.picture(ctx, c, p.ID)
+	if err != nil {
+		return nil, fmt.Errorf("export the picture: %w", err)
+	}
+	if pic != nil {
 		name := "picture" + pictureExt(mime)
 		files = append(files, exportFile{name: name, about: "The account's profile picture.", raw: pic})
 	}
@@ -180,16 +195,20 @@ func pictureExt(mime string) string {
 }
 
 // picture is the account's profile picture and its type, nil for none.
-func (h *handlers) picture(ctx context.Context, c *columns, id int64) ([]byte, string) {
+func (h *handlers) picture(ctx context.Context, c *columns, id int64) ([]byte, string, error) {
 	if !c.has(ctx, "user_avatars", "user_id", "mime_type", "data") {
-		return nil, ""
+		return nil, "", c.err
 	}
 	var data []byte
 	var mime string
-	if err := h.d.Store.QueryRow(ctx, `SELECT data, mime_type FROM user_avatars WHERE user_id = ?`, id).Scan(&data, &mime); err != nil || len(data) == 0 {
-		return nil, ""
+	err := h.d.Store.QueryRow(ctx, `SELECT data, mime_type FROM user_avatars WHERE user_id = ?`, id).Scan(&data, &mime)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
 	}
-	return data, mime
+	if err != nil || len(data) == 0 {
+		return nil, "", err
+	}
+	return data, mime, nil
 }
 
 func (h *handlers) exportAccount(ctx context.Context, c *columns, p person) (any, error) {
@@ -266,7 +285,7 @@ func (h *handlers) exportMemberships(ctx context.Context, c *columns, p person) 
 // rowsOfColumns reads only the named columns of table.
 func rowsOfColumns(ctx context.Context, c *columns, table string, cols []string, where string, args ...any) ([]row, error) {
 	if !c.has(ctx, table, cols...) {
-		return []row{}, nil
+		return []row{}, c.err
 	}
 	quoted := make([]string, len(cols))
 	for i, col := range cols {

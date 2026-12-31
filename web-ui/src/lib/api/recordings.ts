@@ -147,7 +147,12 @@ export const Usage = v.looseObject({
 	encrypt: Bool,
 	key_readable: Bool,
 	storage_ok: v.optional(v.nullable(v.boolean()), null),
-	storage_error: Str
+	storage_error: Str,
+	/** The computers that can't begin another upload while others still can */
+	full_for: v.optional(
+		v.array(v.looseObject({ device_id: Str, device_name: Str, count: Num, bytes: Num })),
+		[]
+	)
 });
 export type Usage = v.InferOutput<typeof Usage>;
 

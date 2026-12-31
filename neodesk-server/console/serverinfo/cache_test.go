@@ -50,6 +50,21 @@ func TestResolvePublicKeyCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	step("the key file wins", 0, second, fileKey, 0)
+	running := func(name string, advance time.Duration, serverKey, want string) {
+		t.Helper()
+		clock = clock.Add(advance)
+		api.set("GET", answer(serverKey))
+		if got := string(s.RunningPublicKey(ctx)); got != want {
+			t.Errorf("%s: running key %q, want %q", name, got, want)
+		}
+	}
+	running("the file has another key than the server", 0, second, "")
+	running("the server has the key of the file", 30*time.Second, fileKey, fileKey)
+	running("the server gives no key", 30*time.Second, "not a key", "")
+	api.set("GET", answer(first))
+	if got := string(s.RunningPublicKey(ctx)); got != "" {
+		t.Errorf("another key again: %q", got)
+	}
 	if err := os.Remove(pubKey); err != nil {
 		t.Fatal(err)
 	}

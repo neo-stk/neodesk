@@ -91,7 +91,7 @@
     "json": {
      "data": {
       "permissions": [
-       "device.view"
+       "user.view"
       ],
       "role": "pro"
      },

@@ -142,6 +142,29 @@ var tables = []struct{ sqlite, postgres string }{
 		`CREATE INDEX IF NOT EXISTS idx_integration_deliveries_target ON integration_deliveries(target_id, created_ms)`},
 	{`CREATE INDEX IF NOT EXISTS idx_integration_deliveries_wazuh_waiting ON integration_deliveries(target_id, created_ms) WHERE sink = 'wazuh' AND status = 'pending'`,
 		`CREATE INDEX IF NOT EXISTS idx_integration_deliveries_wazuh_waiting ON integration_deliveries(target_id, created_ms) WHERE sink = 'wazuh' AND status = 'pending'`},
+	// the alerts of a rule that went to a notification channel, which of
+	// them wait to go out in one list, and the delivery that sent it
+	// (collect.go)
+	{`CREATE TABLE IF NOT EXISTS integration_collected (
+			delivery_id TEXT PRIMARY KEY,
+			target_id TEXT NOT NULL,
+			rule_id TEXT NOT NULL,
+			created_ms INTEGER NOT NULL,
+			waits INTEGER NOT NULL DEFAULT 0,
+			leader TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS integration_collected (
+			delivery_id TEXT PRIMARY KEY,
+			target_id TEXT NOT NULL,
+			rule_id TEXT NOT NULL,
+			created_ms BIGINT NOT NULL,
+			waits INTEGER NOT NULL DEFAULT 0,
+			leader TEXT NOT NULL DEFAULT ''
+		)`},
+	{`CREATE INDEX IF NOT EXISTS idx_integration_collected_rule ON integration_collected(target_id, rule_id, created_ms)`,
+		`CREATE INDEX IF NOT EXISTS idx_integration_collected_rule ON integration_collected(target_id, rule_id, created_ms)`},
+	{`CREATE INDEX IF NOT EXISTS idx_integration_collected_leader ON integration_collected(leader)`,
+		`CREATE INDEX IF NOT EXISTS idx_integration_collected_leader ON integration_collected(leader)`},
 	// how far a feed of events got: the audit log's chain number
 	{`CREATE TABLE IF NOT EXISTS integration_cursors (
 			name TEXT PRIMARY KEY,

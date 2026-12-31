@@ -72,11 +72,19 @@ func (s *Service) serverAlert(ctx context.Context, a ServerAlert) {
 // shell on a monitored device can write a NeoDesk event to a log its
 // agent reads, which has another agent or location; through the
 // manager's API every event is agent 000 at API-Webhook, whoever sent it;
-// a syslog sender's address can be forged. why says, for a false,
-// whether the connection's events aren't in file mode ("mode"), the
-// connection can't tell yet (no heartbeat found: "unknown"), or the
-// alert came another way ("elsewhere").
+// a syslog sender's address can be forged. The connection is one of the
+// server, which gets the events of the whole installation. why says, for a
+// false, whether the connection is an organization's ("organization"), its
+// events aren't in file mode ("mode"), it can't tell yet (no heartbeat
+// found: "unknown"), or the alert came another way ("elsewhere").
 func (s *Service) OwnTransport(ctx context.Context, a ServerAlert) (ok bool, why string) {
+	c, err := loadConnection(ctx, s.o.DB, a.ConnectionID)
+	if err != nil {
+		return false, "unknown"
+	}
+	if c.Scope != ScopeServer {
+		return false, "organization"
+	}
 	st, err := s.eventSettings(ctx, a.ConnectionID)
 	if err != nil {
 		return false, "unknown"
@@ -94,7 +102,7 @@ func (s *Service) OwnTransport(ctx context.Context, a ServerAlert) (ok bool, why
 	return true, ""
 }
 
-// BanTransport says whether any connection delivers NeoDesk's events in
+// BanTransport says whether any connection of the server delivers NeoDesk's events in
 // file mode, the only one the ban acts on: the console says so at the
 // ban's switch.
 func (s *Service) BanTransport(ctx context.Context) bool {
@@ -103,6 +111,9 @@ func (s *Service) BanTransport(ctx context.Context) bool {
 		return false
 	}
 	for _, c := range conns {
+		if c.Scope != ScopeServer {
+			continue
+		}
 		if st, err := s.eventSettings(ctx, c.ID); err == nil && st.Enabled && st.Mode == ModeFile {
 			return true
 		}

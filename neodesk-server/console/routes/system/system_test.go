@@ -14,10 +14,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -29,6 +31,28 @@ const signedOut = `{"success":false,"error":"Unauthorized. Please log in.","code
 type shell struct {
 	outputs map[string]string
 	ran     []string
+	broken  error
+}
+
+func (s *shell) processes() ([]process, error) {
+	s.ran = append(s.ran, "processes")
+	if s.broken != nil {
+		return nil, s.broken
+	}
+	cpu := 12.5
+	return []process{{Name: "/usr/bin/node /app/server.js --flag", CPUPercent: &cpu, MemoryBytes: 65432}}, nil
+}
+
+func (s *shell) disks(context.Context) ([]servermgmt.Disk, error) {
+	s.ran = append(s.ran, "disks")
+	if s.broken != nil {
+		return nil, s.broken
+	}
+	var out []servermgmt.Disk
+	for _, mount := range []string{"/", "/dev/shm", "/run", "/snap/core", "/snapshots", "/running"} {
+		out = append(out, servermgmt.Disk{Mount: mount, Size: 5000000, Used: 4000000, Avail: 900000})
+	}
+	return append(out, servermgmt.Disk{Mount: "/tiny", Size: 524288}), nil
 }
 
 func (s *shell) run(_ context.Context, command string, timeout time.Duration) (string, error) {
@@ -62,7 +86,7 @@ func linuxSite(t *testing.T, sh *shell, read func(string) ([]byte, error)) *site
 	if read == nil {
 		read = noFiles
 	}
-	return newSite(t, Options{Run: sh.run, Platform: "linux", TotalMemory: func() uint64 { return 8 << 30 }, OpenFile: opener(read), Process: fixedProcess})
+	return newSite(t, Options{Run: sh.run, Platform: "linux", Processes: sh.processes, Disks: sh.disks, OpenFile: opener(read), Process: fixedProcess, RecentLog: noLog})
 }
 
 func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
@@ -125,7 +149,7 @@ func TestHostDetailsNeedServerConfig(t *testing.T) {
 	// The operator here stands for an account that reads the server's metrics, which the role
 	// lacks by default since the technician role got the support pages only
 	rolegrant.Grant(t, "operator", "metrics.view")
-	sh := &shell{outputs: map[string]string{psCommand: psOutput, dfCommand: dfOutput}}
+	sh := &shell{}
 	s := linuxSite(t, sh, nil)
 	for _, role := range []string{"viewer", "operator", "global_admin"} {
 		cookie := s.signIn(role)
@@ -139,8 +163,8 @@ func TestHostDetailsNeedServerConfig(t *testing.T) {
 			t.Errorf("info as %s: %d %s", role, rec.Code, rec.Body.String())
 		}
 	}
-	if strings.Join(sh.ran, "|") != strings.Repeat("5s "+dfCommand+"|", 2)+"5s "+dfCommand {
-		t.Errorf("commands for the roles without server.config: %q", sh.ran)
+	if strings.Join(sh.ran, "|") != "disks|disks|disks" {
+		t.Errorf("reads for the roles without server.config: %q", sh.ran)
 	}
 	sh.ran = nil
 	admin := s.signIn("server_admin")
@@ -154,74 +178,75 @@ func TestHostDetailsNeedServerConfig(t *testing.T) {
 	}
 }
 
-var psOutput = `USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
-root          42 12.5  3.0 123456 65432 ?        Ssl  10:00   1:23 /usr/bin/node /app/server.js --flag
-www-data       7  0.0  0.5   1234   567 ?        S    10:00   0:00 nginx: worker process
-short line with too few fields
-root           9  abc  1x5      0     0 ?        S    10:00   0:00 ` + "\tweird name " + strings.Repeat("n", 80) + `
-`
-
-const dfOutput = `/                  107374182400 53687091200 53687091200
-/dev/shm             67108864        0    67108864
-/sys/fs/cgroup              0        0           0
-/proc/acpi                  0        0           0
-/run/lock             5242880        0     5242880
-/snap/core           58720256 58720256           0
-/tiny                  524288     1024      523264
-/data/big          2000000000000 1500000000000 500000000000
-/mnt/odd name      1048576 x 5
-three fields only
-`
-
 func TestInfoOnLinux(t *testing.T) {
-	sh := &shell{outputs: map[string]string{psCommand: psOutput, dfCommand: dfOutput}}
+	sh := &shell{}
 	s := linuxSite(t, sh, nil)
 	rec := s.call(s.signIn("server_admin"), "GET", "/api/system/info", "")
-	want := `{"processes":[` +
-		`{"name":"/usr/bin/node /app/server.js --flag","cpu_percent":12.5,"memory_bytes":257698038},` +
-		`{"name":"nginx: worker process","cpu_percent":0,"memory_bytes":42949673},` +
-		`{"name":"weird name ` + strings.Repeat("n", 53) + `","cpu_percent":0,"memory_bytes":85899346}],` +
-		`"disks":[{"mount":"/","total_bytes":107374182400,"used_bytes":53687091200,"free_bytes":53687091200},` +
-		`{"mount":"/data/big","total_bytes":2000000000000,"used_bytes":1500000000000,"free_bytes":500000000000},` +
-		`{"mount":"/mnt/odd","total_bytes":0,"used_bytes":1048576,"free_bytes":-1048576}],` +
+	want := `{"processes":[{"name":"/usr/bin/node /app/server.js --flag","cpu_percent":12.5,"memory_bytes":65432}],` +
+		`"disks":[{"mount":"/","total_bytes":5000000,"used_bytes":4000000,"free_bytes":1000000},` +
+		`{"mount":"/snapshots","total_bytes":5000000,"used_bytes":4000000,"free_bytes":1000000},` +
+		`{"mount":"/running","total_bytes":5000000,"used_bytes":4000000,"free_bytes":1000000}],` +
 		`"node":{"pid":4711,"uptime_seconds":90,"heap_used_bytes":12,"heap_total_bytes":20,"rss_bytes":64}}`
-	// The mount with a space in its name shifts its fields: the old code
-	// read them that way, and so the entry is dropped for its size of 0
-	want = strings.Replace(want, `,{"mount":"/mnt/odd","total_bytes":0,"used_bytes":1048576,"free_bytes":-1048576}`, "", 1)
 	if rec.Code != 200 || rec.Body.String() != want {
 		t.Errorf("info:\n got  %d %s\n want 200 %s", rec.Code, rec.Body.String(), want)
-	}
-	if strings.Join(sh.ran, "\n") != "5s "+psCommand+"\n5s "+dfCommand {
-		t.Errorf("commands: %q", sh.ran)
 	}
 	if rec := s.call(s.signIn("server_admin"), "HEAD", "/api/system/info", ""); rec.Code != 200 || rec.Body.Len() != 0 {
 		t.Errorf("HEAD: %d with %d bytes", rec.Code, rec.Body.Len())
 	}
 }
 
-func TestInfoWithoutTheCommands(t *testing.T) {
-	sh := &shell{}
-	s := linuxSite(t, sh, nil)
+// A list that could not be read says why.
+func TestInfoSaysWhatFailed(t *testing.T) {
+	s := linuxSite(t, &shell{broken: errors.New("no df")}, nil)
 	rec := s.call(s.signIn("server_admin"), "GET", "/api/system/info", "")
-	if want := `{"processes":[],"disks":[],"node":{"pid":4711,"uptime_seconds":90,"heap_used_bytes":12,"heap_total_bytes":20,"rss_bytes":64}}`; rec.Code != 200 || rec.Body.String() != want {
+	if want := `{"processes":[],"processes_error":"no df","disks":[],"disks_error":"no df","node":{"pid":4711,"uptime_seconds":90,"heap_used_bytes":12,"heap_total_bytes":20,"rss_bytes":64}}`; rec.Code != 200 || rec.Body.String() != want {
 		t.Errorf("got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestReadProcesses(t *testing.T) {
+	stat := func(comm string, user, system, start, pages int) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte(fmt.Sprintf("1 (%s) S 1 1 1 0 -1 4194560 0 0 0 0 %d %d 0 0 20 0 1 0 %d 1000 %d 0 0\n", comm, user, system, start, pages))}
+	}
+	proc := fstest.MapFS{
+		"uptime":      {Data: []byte("x")},
+		"2/stat":      stat("kworker/0:1 (x)", 0, 0, 0, 0),
+		"7/stat":      stat("nginx", 100, 100, 90000, 3),
+		"7/cmdline":   {Data: []byte("nginx: worker process\x00\x00")},
+		"42/stat":     stat("node", 4000, 1000, 90000, 16),
+		"42/cmdline":  {Data: []byte("/usr/bin/node\x00" + strings.Repeat("n", 80) + "\x00")},
+		"99/cmdline":  {Data: []byte("ended")},
+		"self/status": {Data: []byte("x")},
+	}
+	got, err := readProcesses(proc, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, p := range got {
+		lines = append(lines, fmt.Sprintf("%s %v %v", p.Name, *p.CPUPercent, p.MemoryBytes/float64(os.Getpagesize())))
+	}
+	want := "/usr/bin/node " + strings.Repeat("n", 50) + " 50 16|nginx: worker process 2 3|[kworker/0:1 (x)] 0 0"
+	if strings.Join(lines, "|") != want {
+		t.Errorf("got  %s\nwant %s", strings.Join(lines, "|"), want)
 	}
 }
 
 func TestInfoOnWindowsAndElsewhere(t *testing.T) {
 	sh := &shell{outputs: map[string]string{
 		processCommand: "chrome|536870912\r\nSystem|102400\r\nbroken\r\n",
-		diskCommand:    "\r\nNode,DeviceID,FreeSpace,Size\r\nPC,C:,1000,5000\r\nPC,D:,,\r\nPC,,5,5\r\n",
 	}}
-	s := newSite(t, Options{Run: sh.run, Platform: "win32", OpenFile: opener(noFiles), Process: fixedProcess})
+	s := newSite(t, Options{Run: sh.run, Platform: "win32", Disks: func(context.Context) ([]servermgmt.Disk, error) {
+		return []servermgmt.Disk{{Mount: "C:", Size: 5000000, Used: 4000000, Avail: 1000000}}, nil
+	}, OpenFile: opener(noFiles), Process: fixedProcess})
 	rec := s.call(s.signIn("server_admin"), "GET", "/api/system/info", "")
 	want := `{"processes":[{"name":"chrome","cpu_percent":null,"memory_bytes":536870912},{"name":"System","cpu_percent":null,"memory_bytes":102400}],` +
-		`"disks":[{"mount":"C:","name":"C:","total_bytes":5000,"used_bytes":4000,"free_bytes":1000}],` +
+		`"disks":[{"mount":"C:","name":"C:","total_bytes":5000000,"used_bytes":4000000,"free_bytes":1000000}],` +
 		`"node":{"pid":4711,"uptime_seconds":90,"heap_used_bytes":12,"heap_total_bytes":20,"rss_bytes":64}}`
 	if rec.Code != 200 || rec.Body.String() != want {
 		t.Errorf("windows:\n got  %d %s\n want 200 %s", rec.Code, rec.Body.String(), want)
 	}
-	if strings.Join(sh.ran, "\n") != "10s "+processCommand+"\n10s "+diskCommand {
+	if strings.Join(sh.ran, "\n") != "10s "+processCommand {
 		t.Errorf("commands: %q", sh.ran)
 	}
 
@@ -286,58 +311,61 @@ func TestLogs(t *testing.T) {
 	}
 }
 
-func TestLogsFromFiles(t *testing.T) {
-	files := map[string]string{
-		"/opt/neodesk/server.log":          "a\nb\n\nc\nd\n",
-		"/var/log/neodesk-server.log":      "never read: an earlier file exists",
-		"/var/log/neodesk-console.log":     "x\ny\nz",
-		"/opt/rustdesk/neodesk-go.log":     "not a file the route knows",
-		"/opt/rustdesk/console.log.broken": "",
-	}
-	var opened []string
+// TestLogsFromTheServiceFile: on Windows the log is the service's file,
+// for the server and for the console, which are one process.
+func TestLogsFromTheServiceFile(t *testing.T) {
+	const file = `C:\NeoDesk\logs\server.log`
 	read := func(path string) ([]byte, error) {
-		opened = append(opened, path)
-		if content, ok := files[path]; ok {
-			return []byte(content), nil
+		if path == file {
+			return []byte("a\nb\n\nc\nd\n"), nil
 		}
 		return nil, fs.ErrNotExist
 	}
 	sh := &shell{}
-	s := linuxSite(t, sh, read)
+	windows := func(read func(string) ([]byte, error)) *site {
+		return newSite(t, Options{Run: sh.run, Platform: "win32", LogFile: file, OpenFile: opener(read), Process: fixedProcess, RecentLog: noLog})
+	}
+	s := windows(read)
 	admin := s.signIn("server_admin")
 	for query, want := range map[string]string{
 		"?source=go":          `{"source":"go","lines":["a","b","c","d"]}`,
 		"?source=go&limit=3":  `{"source":"go","lines":["c","d"]}`,
 		"?source=go&limit=-1": `{"source":"go","lines":["a","b","c","d"]}`,
-		"?source=go&limit=-9": `{"source":"go","lines":["a","b","c","d"]}`,
-		"?limit=2":            `{"source":"console","lines":["y","z"]}`,
-		"?source=other":       `{"source":"other","lines":["x","y","z"]}`,
+		"?limit=2":            `{"source":"console","lines":["d"]}`,
+		"?source=other":       `{"source":"other","lines":["a","b","c","d"]}`,
 	} {
 		if rec := s.call(admin, "GET", "/api/logs/recent"+query, ""); rec.Code != 200 || rec.Body.String() != want {
 			t.Errorf("%s: %d %s, want %s", query, rec.Code, rec.Body.String(), want)
 		}
 	}
-	opened = nil
-	s.call(admin, "GET", "/api/logs/recent?source=go", "")
-	if strings.Join(opened, " ") != "/opt/rustdesk/neodesk-server.log /opt/neodesk/server.log" {
-		t.Errorf("files tried: %q", opened)
-	}
 
 	// A file that is there and cannot be read fails the request
-	denied := linuxSite(t, &shell{}, func(string) ([]byte, error) { return nil, fs.ErrPermission })
+	denied := windows(func(string) ([]byte, error) { return nil, fs.ErrPermission })
 	if rec := denied.call(denied.signIn("server_admin"), "GET", "/api/logs/recent", ""); rec.Code != 500 || rec.Body.String() != `{"error":"Failed to read logs"}` {
 		t.Errorf("unreadable file: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := denied.call(denied.signIn("server_admin"), "GET", "/api/logs/recent?limit[toString]=1", ""); rec.Code != 500 || rec.Body.String() != `{"error":"Failed to read logs"}` {
 		t.Errorf("a limit that is no text: %d %s", rec.Code, rec.Body.String())
 	}
-	// Nothing anywhere, and no journal on other systems
-	other := &shell{}
-	elsewhere := newSite(t, Options{Run: other.run, Platform: "win32", OpenFile: opener(noFiles), Process: fixedProcess})
-	if rec := elsewhere.call(elsewhere.signIn("server_admin"), "GET", "/api/logs/recent?source=go", ""); rec.Body.String() != `{"source":"go","lines":[]}` || len(other.ran) != 0 {
-		t.Errorf("windows: %s, commands %q", rec.Body.String(), other.ran)
+	if len(sh.ran) != 0 {
+		t.Errorf("commands %q", sh.ran)
 	}
 }
+
+// TestLogsFromTheProcess: without a journal, as in a container, or for a
+// unit the journal doesn't know, the log is what the process wrote.
+func TestLogsFromTheProcess(t *testing.T) {
+	const console = "journalctl -u neodesk-console --no-pager -n 2 --output=short-iso 2>/dev/null"
+	for _, sh := range []*shell{{}, {outputs: map[string]string{console: "-- No entries --\n"}}} {
+		s := newSite(t, Options{Run: sh.run, Platform: "linux", OpenFile: opener(noFiles), Process: fixedProcess,
+			RecentLog: func(n int) []string { return []string{"one", "two", "three"}[3-n:] }})
+		if rec := s.call(s.signIn("server_admin"), "GET", "/api/logs/recent?limit=2", ""); rec.Body.String() != `{"source":"console","lines":["two","three"]}` {
+			t.Errorf("%v: %d %s", sh.outputs, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func noLog(int) []string { return nil }
 
 // countingFile is a file in memory that counts the bytes read from it.
 type countingFile struct {
@@ -363,12 +391,12 @@ func TestLogsReadOnlyTheEndOfALargeFile(t *testing.T) {
 	}
 	read := 0
 	open := func(path string) (io.ReadSeekCloser, error) {
-		if path != "/opt/rustdesk/neodesk-server.log" {
+		if path != "server.log" {
 			return nil, fs.ErrNotExist
 		}
 		return countingFile{bytes.NewReader([]byte(content.String())), &read}, nil
 	}
-	s := newSite(t, Options{Run: (&shell{}).run, Platform: "linux", TotalMemory: func() uint64 { return 8 << 30 }, OpenFile: open, Process: fixedProcess})
+	s := newSite(t, Options{Run: (&shell{}).run, Platform: "win32", LogFile: "server.log", OpenFile: open, Process: fixedProcess})
 	admin := s.signIn("server_admin")
 	// The line end at the end of the file counts as a line, as it did
 	for limit, first := range map[string]int{"3": 199998, "200": 199801, "": 199951} {
@@ -647,7 +675,7 @@ func TestTextRules(t *testing.T) {
 // command or a query string. Nothing may panic, and what goes into an
 // answer must be text.
 func FuzzCommandOutput(f *testing.F) {
-	for _, seed := range []string{psOutput, dfOutput, "a|b|c", "Node,DeviceID,FreeSpace,Size\r\nPC,C:,1,2", "source=go&limit=5", "source[]=a&source[b]=c&size=%zz", "\xff\xfe", ""} {
+	for _, seed := range []string{"a|b|c", "source=go&limit=5", "source[]=a&source[b]=c&size=%zz", "\xff\xfe", ""} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, raw string) {
@@ -655,22 +683,7 @@ func FuzzCommandOutput(f *testing.F) {
 		if !utf8.ValidString(text) {
 			t.Fatalf("decodeUTF8(%q) is not UTF-8", raw)
 		}
-		for _, p := range parsePS(text, 8<<30) {
-			if n := len([]rune(string(p.Name))); n > 64 {
-				t.Fatalf("a process name of %d characters", n)
-			}
-		}
-		for _, d := range parseDF(text) {
-			if d.TotalBytes < megabyte || d.FreeBytes != d.TotalBytes-d.UsedBytes {
-				t.Fatalf("disk %+v", d)
-			}
-		}
 		parseGetProcess(text)
-		for _, d := range parseWMIC(text) {
-			if d.TotalBytes <= 0 || d.Mount == "" {
-				t.Fatalf("disk %+v", d)
-			}
-		}
 		if limit := logLimit(text); limit < 1 || limit > 200 || float64(len(lastLines(strings.Split(text, "\n"), limit))) > limit {
 			t.Fatalf("limit %v of %q", limit, text)
 		}

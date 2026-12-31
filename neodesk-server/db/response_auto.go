@@ -129,6 +129,16 @@ func (r *responseStore) UpdateResponseAuto(e *ResponseAutoEntry) error {
 }
 
 func (r *responseStore) CountResponseAutoGroup(kinds, outcomes []string, source string, since time.Time, upTo int64) (int, error) {
+	return r.countResponseAuto(kinds, outcomes, source, nil, since, upTo)
+}
+
+func (r *responseStore) CountResponseAutoOrg(kinds, outcomes []string, source, orgID string, since time.Time, upTo int64) (int, error) {
+	return r.countResponseAuto(kinds, outcomes, source, &orgID, since, upTo)
+}
+
+// countResponseAuto counts the entries of a source, "" for every one, and
+// of an organization, nil for all.
+func (r *responseStore) countResponseAuto(kinds, outcomes []string, source string, orgID *string, since time.Time, upTo int64) (int, error) {
 	if len(kinds) == 0 || len(outcomes) == 0 {
 		return 0, nil
 	}
@@ -145,6 +155,10 @@ func (r *responseStore) CountResponseAutoGroup(kinds, outcomes []string, source 
 	if source != "" {
 		q += ` AND source = ?`
 		args = append(args, source)
+	}
+	if orgID != nil {
+		q += ` AND org_id = ?`
+		args = append(args, *orgID)
 	}
 	if upTo > 0 {
 		q += ` AND id <= ?`

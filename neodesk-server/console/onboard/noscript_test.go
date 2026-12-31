@@ -117,7 +117,7 @@ func TestNoScriptNamesTheAppItHandsOut(t *testing.T) {
 		{"asked for desktop", page(win, "desktop", only("desktop")), true, desktopButton},
 		{"no companion for windows", page(win, "companion", desktopFor("windows")), true, desktopButton},
 		{"other systems from desktop", page(win, "companion", desktopFor("macos")), false, `<span class="muted">NeoDesk Desktop</span>`},
-		{"linux command installs the deb", page(linuxUA, "companion", desktopFor("linux")), true, "onboard.public.command_hint_join_desktop"},
+		{"linux command installs the package", page(linuxUA, "companion", desktopFor("linux")), true, "onboard.public.command_hint_join_desktop"},
 	} {
 		if strings.Contains(tc.block, "onboard.public.welcome_step_1_desktop") != tc.desktop || !strings.Contains(tc.block, tc.has) {
 			t.Errorf("%s: desktop wording %v or %s missing:\n%s", tc.name, tc.desktop, tc.has, tc.block)

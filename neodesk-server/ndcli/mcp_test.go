@@ -242,7 +242,7 @@ func TestMCPExecAndSecretsNeedTheirOwnFlags(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"device-control run", "mesh exec", "mesh terminal", "server exec", "settings file-set", "fleet workflow-run"} {
+	for _, want := range []string{"device-control run", "mesh exec", "mesh terminal", "server exec", "settings file-set", "fleet workflow-run", "devices wazuh-install", "wazuh rollout-set"} {
 		if c := tab.Find(strings.Fields(want)[0], strings.Fields(want)[1]); c == nil || !c.Exec {
 			t.Errorf("%s is not marked exec", want)
 		}

@@ -200,8 +200,8 @@ func (s *Service) UpdateEventTarget(ctx context.Context, c *Connection, in Event
 }
 
 func (s *Service) updateEventTarget(ctx context.Context, c *Connection, in EventInput) (EventTarget, bool, error) {
-	if s.orgMissing(ctx, c) {
-		return EventTarget{}, false, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return EventTarget{}, false, err
 	}
 	st, err := s.eventSettings(ctx, c.ID)
 	if err != nil {

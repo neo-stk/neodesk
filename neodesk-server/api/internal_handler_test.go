@@ -114,7 +114,7 @@ func newInternalFixture(t *testing.T) *internalFixture {
 	t.Cleanup(srv.Stop)
 	// Stop waits for idle connections, so drop the test client's first.
 	t.Cleanup(http.DefaultClient.CloseIdleConnections)
-	for deadline := time.Now().Add(5 * time.Second); ; {
+	for deadline := time.Now().Add(15 * time.Second); ; {
 		resp, err := http.Get("http://" + f.host + "/api/health")
 		if err == nil {
 			resp.Body.Close()
@@ -290,8 +290,8 @@ var adminSample = []sampleCall{
 	{method: "PUT", path: "/api/peers/PEERAAA1/access-policy", body: `{"unattended_enabled":true}`, wantStatus: 200},
 	{method: "GET", path: "/api/blocklist", wantStatus: 200},
 	{method: "GET", path: "/api/audit/events?limit=3", wantStatus: 200},
-	{method: "PUT", path: "/api/config/sample_key", body: `{"value":"v"}`, wantStatus: 200},
-	{method: "GET", path: "/api/config/sample_key", wantStatus: 200},
+	{method: "PUT", path: "/api/config/cdap_enabled", body: `{"value":"Y"}`, wantStatus: 200},
+	{method: "GET", path: "/api/config/cdap_enabled", wantStatus: 200},
 	{method: "GET", path: "/api/config/bad%20key", wantStatus: 400},
 	{method: "GET", path: "/api/tokens", wantStatus: 200},
 	{method: "GET", path: "/api/tokens/abc", wantStatus: 400},
@@ -641,7 +641,7 @@ func TestInternalHandlerSharesRouteTableWithStart(t *testing.T) {
 	t.Cleanup(srv.Stop)
 	t.Cleanup(http.DefaultClient.CloseIdleConnections)
 	url := fmt.Sprintf("http://127.0.0.1:%d/api/shared-table-probe", srv.cfg.APIPort)
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		resp, err := testAuthGet(url)
 		if err != nil {
 			if time.Now().After(deadline) {

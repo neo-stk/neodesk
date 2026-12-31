@@ -10,7 +10,8 @@ import (
 
 // How long a recording may go without a piece before it counts as broken
 // off: a browser sends a piece every few seconds, the app every second
-// while the picture changes and nothing while it doesn't.
+// while the picture changes and a sign of life (signOfLife) every ten minutes
+// while it doesn't.
 const (
 	StaleBrowser = 2 * time.Minute
 	StaleClient  = 30 * time.Minute

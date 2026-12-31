@@ -38,6 +38,7 @@
 	import { BUTTON_ICON_MAX } from '#lib/util/button-icon.ts';
 	import ButtonIconPicker from './ButtonIconPicker.svelte';
 	import RoleMapEditor from './RoleMapEditor.svelte';
+	import SuperAdminOnly from './SuperAdminOnly.svelte';
 	import { formatRoleMap, parseRoleMap, roleMapProblems, type RoleMapRow } from './signin.ts';
 
 	let {
@@ -199,130 +200,136 @@
 			{/if}
 		</div>
 
-		<form class="saml-form" novalidate onsubmit={save}>
-			<Switch id="saml-enabled" label={t('settings.saml_enabled')} bind:checked={enabled} />
-			<Field
-				label={t('settings.saml_display_name')}
-				id="saml-display-name"
-				hint={t('settings.saml_display_name_hint')}
-			>
-				{#snippet children(f)}<Input {...f} maxlength={100} bind:value={displayName} />{/snippet}
-			</Field>
-			<Field
-				label={t('settings.sso.button_icon')}
-				id="saml-button-icon"
-				hint={t('settings.sso.button_icon_help', { size: formatBytes(BUTTON_ICON_MAX) })}
-				error={iconProblem || undefined}
-			>
-				{#snippet children(f)}<ButtonIconPicker
-						id={f.id}
-						describedby={f.describedby}
-						invalid={f.invalid}
-						value={buttonIcon}
-						label={displayName.trim()
-							? t('auth.login_sso_with', { provider: displayName.trim() })
-							: t('auth.login_sso')}
-						onchange={(icon) => (buttonIcon = icon)}
-						onproblem={(message) => (iconProblem = message)}
-					/>{/snippet}
-			</Field>
-
-			<fieldset class="saml-source" id="saml-metadata">
-				<legend>{t('settings.saml_metadata')}</legend>
-				<Radio
-					name="saml-source"
-					value="url"
-					label={t('settings.saml_metadata_from_url')}
-					bind:group={source}
-				/>
-				<Radio
-					name="saml-source"
-					value="file"
-					label={t('settings.saml_metadata_from_file')}
-					bind:group={source}
-				/>
-				{#if source === 'url'}
-					<Field
-						label={t('settings.saml_metadata_url_field')}
-						id="saml-metadata-url"
-						hint={t('settings.saml_metadata_url_hint')}
-					>
-						{#snippet children(f)}<Input {...f} type="url" bind:value={metadataUrl} />{/snippet}
-					</Field>
-				{:else}
-					<Field label={t('settings.saml_metadata_file')} id="saml-metadata-file">
-						{#snippet children(f)}<input
-								id={f.id}
-								type="file"
-								accept=".xml,application/xml,application/samlmetadata+xml,text/xml"
-								onchange={readFile}
-							/>{/snippet}
-					</Field>
-					{#if fileName}<p class="section-note">{fileName}</p>{/if}
-				{/if}
-				{#if loaded.idp}
-					<dl class="saml-idp">
-						<dt>{t('settings.saml_idp_entity')}</dt>
-						<dd>{loaded.idp.entity_id}</dd>
-						<dt>{t('settings.saml_idp_sso')}</dt>
-						<dd>{loaded.idp.sso_url}</dd>
-						{#each loaded.idp.certificates ?? [] as c (c.subject + c.not_after)}
-							<dt>{t('settings.saml_idp_certificate')}</dt>
-							<dd>
-								{c.subject}, {t('settings.saml_valid_until')}
-								<Time value={c.not_after} relative={false} />
-							</dd>
-						{/each}
-					</dl>
-				{:else}
-					<p class="section-note">{t('settings.saml_no_metadata')}</p>
-				{/if}
-			</fieldset>
-
-			<fieldset class="saml-attrs" id="saml-attributes">
-				<legend>{t('settings.saml_attributes')}</legend>
+		<SuperAdminOnly note={false}>
+			<form class="saml-form" novalidate onsubmit={save}>
+				<Switch id="saml-enabled" label={t('settings.saml_enabled')} bind:checked={enabled} />
 				<Field
-					label={t('settings.saml_attr_username')}
-					id="saml-attr-username"
-					hint={t('settings.saml_attr_username_hint')}
+					label={t('settings.saml_display_name')}
+					id="saml-display-name"
+					hint={t('settings.saml_display_name_hint')}
 				>
-					{#snippet children(f)}<Input {...f} bind:value={attrUsername} />{/snippet}
+					{#snippet children(f)}<Input {...f} maxlength={100} bind:value={displayName} />{/snippet}
 				</Field>
-				<Field label={t('settings.saml_attr_email')} id="saml-attr-email">
-					{#snippet children(f)}<Input {...f} bind:value={attrEmail} />{/snippet}
+				<Field
+					label={t('settings.sso.button_icon')}
+					id="saml-button-icon"
+					hint={t('settings.sso.button_icon_help', { size: formatBytes(BUTTON_ICON_MAX) })}
+					error={iconProblem || undefined}
+				>
+					{#snippet children(f)}<ButtonIconPicker
+							id={f.id}
+							describedby={f.describedby}
+							invalid={f.invalid}
+							value={buttonIcon}
+							label={displayName.trim()
+								? t('auth.login_sso_with', { provider: displayName.trim() })
+								: t('auth.login_sso')}
+							onchange={(icon) => (buttonIcon = icon)}
+							onproblem={(message) => (iconProblem = message)}
+						/>{/snippet}
 				</Field>
-				<Field label={t('settings.saml_attr_name')} id="saml-attr-name">
-					{#snippet children(f)}<Input {...f} bind:value={attrName} />{/snippet}
-				</Field>
-				<Field label={t('settings.saml_attr_groups')} id="saml-attr-groups">
-					{#snippet children(f)}<Input {...f} bind:value={attrGroups} />{/snippet}
-				</Field>
-			</fieldset>
 
-			<fieldset class="saml-roles" id="saml-roles">
-				<legend>{t('settings.oidc_role_mapping')}</legend>
-				<Field label={t('settings.oidc_default_role')} id="saml-default-role">
-					{#snippet children(f)}<Select {...f} options={[...roles]} bind:value={defaultRole} />{/snippet}
-				</Field>
-				<RoleMapEditor
-					id="saml-group-role-map"
-					rows={roleMap}
-					{roles}
-					problems={mapProblems}
-					onchange={(rows) => (roleMap = rows)}
-					groupLabel={(n) => t('settings.signin.map_group_n', { n: formatNumber(n) })}
-					roleLabel={(n) => t('settings.signin.map_role_n', { n: formatNumber(n) })}
-					addLabel={t('settings.signin.map_add')}
-				/>
-				<Checkbox id="saml-allow-signup" label={t('settings.saml_allow_signup')} bind:checked={allowSignup} />
-			</fieldset>
+				<fieldset class="saml-source" id="saml-metadata">
+					<legend>{t('settings.saml_metadata')}</legend>
+					<Radio
+						name="saml-source"
+						value="url"
+						label={t('settings.saml_metadata_from_url')}
+						bind:group={source}
+					/>
+					<Radio
+						name="saml-source"
+						value="file"
+						label={t('settings.saml_metadata_from_file')}
+						bind:group={source}
+					/>
+					{#if source === 'url'}
+						<Field
+							label={t('settings.saml_metadata_url_field')}
+							id="saml-metadata-url"
+							hint={t('settings.saml_metadata_url_hint')}
+						>
+							{#snippet children(f)}<Input {...f} type="url" bind:value={metadataUrl} />{/snippet}
+						</Field>
+					{:else}
+						<Field label={t('settings.saml_metadata_file')} id="saml-metadata-file">
+							{#snippet children(f)}<input
+									id={f.id}
+									type="file"
+									accept=".xml,application/xml,application/samlmetadata+xml,text/xml"
+									onchange={readFile}
+								/>{/snippet}
+						</Field>
+						{#if fileName}<p class="section-note">{fileName}</p>{/if}
+					{/if}
+					{#if loaded.idp}
+						<dl class="saml-idp">
+							<dt>{t('settings.saml_idp_entity')}</dt>
+							<dd>{loaded.idp.entity_id}</dd>
+							<dt>{t('settings.saml_idp_sso')}</dt>
+							<dd>{loaded.idp.sso_url}</dd>
+							{#each loaded.idp.certificates ?? [] as c (c.subject + c.not_after)}
+								<dt>{t('settings.saml_idp_certificate')}</dt>
+								<dd>
+									{c.subject}, {t('settings.saml_valid_until')}
+									<Time value={c.not_after} relative={false} />
+								</dd>
+							{/each}
+						</dl>
+					{:else}
+						<p class="section-note">{t('settings.saml_no_metadata')}</p>
+					{/if}
+				</fieldset>
 
-			<div class="saml-buttons">
-				<Button type="submit" variant="primary" {busy}>{t('actions.save')}</Button>
-				<Button disabled={!loaded.idp} onclick={() => go(SAML_TEST_URL)}>{t('settings.saml_test')}</Button>
-			</div>
-			<FormStatus message={line.message} tone={line.tone} />
-		</form>
+				<fieldset class="saml-attrs" id="saml-attributes">
+					<legend>{t('settings.saml_attributes')}</legend>
+					<Field
+						label={t('settings.saml_attr_username')}
+						id="saml-attr-username"
+						hint={t('settings.saml_attr_username_hint')}
+					>
+						{#snippet children(f)}<Input {...f} bind:value={attrUsername} />{/snippet}
+					</Field>
+					<Field label={t('settings.saml_attr_email')} id="saml-attr-email">
+						{#snippet children(f)}<Input {...f} bind:value={attrEmail} />{/snippet}
+					</Field>
+					<Field label={t('settings.saml_attr_name')} id="saml-attr-name">
+						{#snippet children(f)}<Input {...f} bind:value={attrName} />{/snippet}
+					</Field>
+					<Field label={t('settings.saml_attr_groups')} id="saml-attr-groups">
+						{#snippet children(f)}<Input {...f} bind:value={attrGroups} />{/snippet}
+					</Field>
+				</fieldset>
+
+				<fieldset class="saml-roles" id="saml-roles">
+					<legend>{t('settings.oidc_role_mapping')}</legend>
+					<Field label={t('settings.oidc_default_role')} id="saml-default-role">
+						{#snippet children(f)}<Select {...f} options={[...roles]} bind:value={defaultRole} />{/snippet}
+					</Field>
+					<RoleMapEditor
+						id="saml-group-role-map"
+						rows={roleMap}
+						{roles}
+						problems={mapProblems}
+						onchange={(rows) => (roleMap = rows)}
+						groupLabel={(n) => t('settings.signin.map_group_n', { n: formatNumber(n) })}
+						roleLabel={(n) => t('settings.signin.map_role_n', { n: formatNumber(n) })}
+						addLabel={t('settings.signin.map_add')}
+					/>
+					<Checkbox
+						id="saml-allow-signup"
+						label={t('settings.saml_allow_signup')}
+						bind:checked={allowSignup}
+					/>
+				</fieldset>
+
+				<div class="saml-buttons">
+					<Button type="submit" variant="primary" {busy}>{t('actions.save')}</Button>
+					<Button disabled={!loaded.idp} onclick={() => go(SAML_TEST_URL)}>{t('settings.saml_test')}</Button>
+				</div>
+				<FormStatus message={line.message} tone={line.tone} />
+			</form>
+		</SuperAdminOnly>
 
 		<div class="saml-test" id="saml-test" aria-live="polite">
 			<h3>{t('settings.saml_test_title')}</h3>

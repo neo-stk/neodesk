@@ -26,7 +26,7 @@
 	import { deviceLabel } from '../model.ts';
 	import type { PanelDevice } from '../panel-logic.ts';
 	import PanelSection from './PanelSection.svelte';
-	import { byKey, codeKey, needsRefresh, releasedKey } from './response-logic.ts';
+	import { byKey, codeKey, needsRefresh, releasedKey, statusKey } from './response-logic.ts';
 
 	interface Props {
 		device: PanelDevice;
@@ -241,22 +241,6 @@
 		}
 	}
 
-	function statusText(status: string): string {
-		switch (status) {
-			case 'pending':
-			case 'running':
-				return t('device_response.status_open');
-			case 'done':
-				return t('device_response.status_done');
-			case 'refused':
-				return t('device_response.status_refused');
-			case 'failed':
-				return t('device_response.status_failed');
-			default:
-				return t('device_response.status_not_carried');
-		}
-	}
-
 	const ACTION_KEYS: Record<string, string> = {
 		end_sessions: 'device_response.end_sessions',
 		lock_screen: 'device_response.lock',
@@ -413,7 +397,7 @@
 				{#each recent as a (a.action_id)}
 					<li>
 						<span>{actionLabel(a.action)}</span>
-						<span class="rs-status">{statusText(a.status)}</span>
+						<span class="rs-status">{t(statusKey(a))}</span>
 						<span class="rs-time">{when(a.finished_at || a.requested_at)}</span>
 						{#if (a.status === 'pending' || a.status === 'running') && a.revision === 0 && mayRespond}
 							<Button

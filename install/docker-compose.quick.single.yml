@@ -40,6 +40,7 @@
 #                                  without it, on every IPv4 and IPv6 address)
 #   ADMIN_PASSWORD=...             the admin's password, at the first start only
 #   TRUST_PROXY=1                  the console is behind one reverse proxy
+#   TRUSTED_PROXIES=10.0.0.5       that proxy's address, or its Docker network
 #
 # HTTPS with Let's Encrypt (the profile "traefik"): a small Traefik in front
 # of the console gets a certificate for a domain that points at this server
@@ -110,7 +111,8 @@ services:
         required: false
     environment:
       - NODE_ENV=production
-      # Set TRUST_PROXY=1 when the console is behind one reverse proxy.
+      # Set TRUST_PROXY=1 when the console is behind one reverse proxy, and
+      # TRUSTED_PROXIES to the proxy's address or its Docker network.
       - TRUST_PROXY=${TRUST_PROXY:-}
       - CONSOLE_PORT=3375
       - HOST=0.0.0.0

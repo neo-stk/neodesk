@@ -217,3 +217,26 @@ func TestTheSealedHeartbeatCarriesTheMinimumBothWays(t *testing.T) {
 		t.Fatalf("sealed min_kx_version = %v at minimum 0", sealed["min_kx_version"])
 	}
 }
+
+// The sealed answer says that the ID server's WebSocket runs the key exchange
+// for an app that asks. A plain answer, which anyone in between can write,
+// doesn't.
+func TestTheSealedHeartbeatNamesTheWebSocketsKeyExchange(t *testing.T) {
+	srv, deviceID, deviceUUID, priv, responsePub, responsePriv := newConnectionModeFixture(t)
+	identity := desktopIdentity(deviceID, deviceUUID, "normal")
+
+	raw, _ := json.Marshal(identity)
+	rec := httptest.NewRecorder()
+	srv.handleClientHeartbeat(rec, httptest.NewRequest(http.MethodPost, "/api/heartbeat", bytes.NewReader(raw)))
+	if rec.Code != http.StatusOK || bytes.Contains(rec.Body.Bytes(), []byte("ws_kx")) {
+		t.Fatalf("plain answer: %d %s", rec.Code, rec.Body.String())
+	}
+
+	answer := postHeartbeat(t, srv, deviceID, deviceUUID, sealClientHeartbeat(t, srv, deviceID, priv, 1, identity, responsePub))
+	if _, plain := answer["ws_kx"]; plain {
+		t.Error("ws_kx is outside the envelope")
+	}
+	if sealed := openSealedHeartbeat(t, srv, answer, responsePriv); sealed["ws_kx"] != true {
+		t.Errorf("sealed ws_kx = %v", sealed["ws_kx"])
+	}
+}

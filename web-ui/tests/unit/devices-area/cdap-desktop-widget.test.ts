@@ -7,6 +7,8 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, test, vi } from 'vitest';
 
 const made = vi.hoisted(() => [] as FakeSession[]);
+/** What the browser decodes with; without WebCodecs, Connect waits for the video module */
+const decoder = vi.hoisted(() => ({ video: true, loaded: Promise.resolve(false) }));
 interface FakeSession {
 	connected: boolean;
 	keys: [Record<string, unknown>, boolean][];
@@ -41,7 +43,7 @@ vi.mock('../../../src/lib/devices-area/cdap/desktop.ts', async (importOriginal) 
 		paste() {}
 		selectMonitor() {}
 	}
-	return { ...real, DesktopSession, hasVideoDecoder: () => true };
+	return { ...real, DesktopSession, hasVideoDecoder: () => decoder.video, loadMseH264: () => decoder.loaded };
 });
 vi.mock('../../../src/lib/devices-area/cdap/streams.ts', () => ({
 	cdapSocketUrl: () => 'ws://test/desktop'
@@ -58,6 +60,33 @@ async function connected() {
 	const stage = await screen.findByRole('application');
 	return { stage, s: made[0]!, canvas: stage.querySelector('canvas')! };
 }
+
+describe('CDAP desktop widget connect', () => {
+	test.each(['Disconnect', 'leaving the page'])(
+		'%s while the video module loads starts no session',
+		async (how) => {
+			made.length = 0;
+			let loaded = (_: boolean) => {};
+			decoder.video = false;
+			decoder.loaded = new Promise((resolve) => (loaded = resolve));
+			const { unmount } = render(DesktopWidget, {
+				deviceId: 'cdap-1',
+				deviceName: 'Printer',
+				canConnect: true
+			});
+			await fireEvent.click(screen.getByRole('button'));
+			if (how === 'Disconnect') {
+				await fireEvent.click(screen.getByRole('button', { name: 'remote.disconnect' }));
+				expect(screen.queryByText('Connecting…')).toBeNull();
+			} else unmount();
+			loaded(false);
+			await decoder.loaded;
+			await Promise.resolve();
+			expect(made).toEqual([]);
+			decoder.video = true;
+		}
+	);
+});
 
 describe('CDAP desktop widget input', () => {
 	test('keys still held when the screen loses focus are released on the device', async () => {

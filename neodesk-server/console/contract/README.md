@@ -434,7 +434,8 @@ An answer is:
     stays as sent, so a wrong one still shows.
 - **The body.** JSON (by content type) is kept parsed. Anything else is kept
   as media type, length and SHA-256, and for text also the first 300 bytes
-  to make a diff readable. An event stream is not read.
+  to make a diff readable. An event stream is not read. In an install script
+  (`text/x-shellscript`) the server's key becomes `<key>`.
 - **The web app's page** (`text/html`, the page with SvelteKit's start
   script) becomes `<web-app-page>` and the tags the server puts into it: the
   error it decided (`<meta name="bd-error" ...>`) and the text for a browser

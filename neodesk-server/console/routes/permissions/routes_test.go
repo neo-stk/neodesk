@@ -339,3 +339,15 @@ func TestASingleChangeIsAudited(t *testing.T) {
 		}
 	}
 }
+
+// A permission the code fixes for a role is refused, as in a batch: the
+// change would have no effect.
+func TestAFixedPermissionIsRefused(t *testing.T) {
+	api := routetest.NewAPI()
+	api.On("POST /api/role-permissions", 200, `{"status":"ok"}`)
+	w := routetest.New(t, routetest.Options{API: api})
+	got := w.As("admin").Do("POST", "/api/panel/role-permissions", `{"role":"operator","permission":"user.create","granted":true}`)
+	if got.Status != 400 || !strings.Contains(got.Body, "user.create is fixed for the role operator") {
+		t.Errorf("%d %s, want it refused", got.Status, got.Body)
+	}
+}

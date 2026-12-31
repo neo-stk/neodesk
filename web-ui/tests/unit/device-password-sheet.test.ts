@@ -73,6 +73,18 @@ afterEach(() => {
 
 // t() answers with the key in the unit tests
 describe('device password sheet', () => {
+	test('a computer that waits for its administrator: says so, and a password can be set for later', async () => {
+		api.status = status({ waits_for_administrator: true, state: 'pending' });
+		open();
+		expect(await screen.findByText('devices.waits_for_administrator')).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'devices.device_password_generate' })).toBeTruthy();
+		cleanup();
+		api.status = status({ waits_for_administrator: false });
+		open();
+		expect(await screen.findByText('devices.device_password_state_applied')).toBeTruthy();
+		expect(screen.queryByText('devices.waits_for_administrator')).toBeNull();
+	});
+
 	test('a RustDesk client: says it cannot take a password from the console', async () => {
 		api.status = status({ client: 'stock', set: false, op: '', state: '' });
 		open();

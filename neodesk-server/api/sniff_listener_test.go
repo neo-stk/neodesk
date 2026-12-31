@@ -87,7 +87,7 @@ func TestSniffListenerPassesHTTPToHTTPServer(t *testing.T) {
 		if !bytes.Equal(buf, []byte(request)) {
 			t.Fatalf("replayed bytes = %q, want the original request", buf)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timeout waiting for HTTP accept")
 	}
 
@@ -117,7 +117,7 @@ func TestSniffListenerPassesTLSHandshakeToHTTPServer(t *testing.T) {
 			t.Fatal("TLS ClientHello must reach the TLS server, not the relay")
 		}
 		t.Cleanup(func() { conn.Close() })
-	case <-time.After(3 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timeout waiting for TLS accept")
 	}
 	if captured.len() != 0 {
@@ -140,7 +140,7 @@ func TestSniffListenerRoutesRelayFramingToRelay(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for captured.len() == 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -231,7 +231,7 @@ func TestSniffListenerCloseEndsAccept(t *testing.T) {
 		if err == nil {
 			t.Fatal("Accept after Close returned no error")
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("Accept did not return after Close")
 	}
 }

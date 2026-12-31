@@ -123,12 +123,12 @@ local now = tonumber(tm[1]) * 1000 + math.floor(tonumber(tm[2]) / 1000)
 `
 
 // authorizeScript issues a ticket. KEYS: ticket, used, peer set of the
-// initiator, peer set of the target. ARGV: initiator, target, account,
+// initiator, peer set of the target, live. ARGV: initiator, target, account,
 // session, expiry (unix ms), uuid, channel, caller secret hash. Returns 1
 // when issued or an identical retry (which replaces the hash), 0 when
 // refused.
 var authorizeScript = redis.NewScript(luaNow + `
-if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+if redis.call('EXISTS', KEYS[2], KEYS[5]) > 0 then return 0 end
 local cur = redis.call('HMGET', KEYS[1], 'i', 't', 'a', 's')
 if cur[1] then
   if cur[1] == ARGV[1] and cur[2] == ARGV[2] and cur[3] == ARGV[3] and cur[4] == ARGV[4] then
@@ -216,7 +216,7 @@ func (s *ValkeyTickets) Authorize(ctx context.Context, t Ticket) error {
 	if !t.Expires.IsZero() && t.Expires.Before(expires) {
 		expires = t.Expires
 	}
-	keys := []string{s.ticketKey(t.UUID), s.usedKey(t.UUID), s.peerKey(t.Initiator), s.peerKey(t.Target)}
+	keys := []string{s.ticketKey(t.UUID), s.usedKey(t.UUID), s.peerKey(t.Initiator), s.peerKey(t.Target), s.liveKey(t.UUID)}
 	issued, err := authorizeScript.Run(ctx, s.client, keys,
 		t.Initiator, t.Target, strconv.FormatInt(t.Account, 10), t.ConsoleSession,
 		expires.UnixMilli(), t.UUID, s.authChannel(), t.CallerSecretHash).Int()

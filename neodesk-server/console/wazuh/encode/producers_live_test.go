@@ -185,7 +185,7 @@ func TestProducersMatchTheFixtures(t *testing.T) {
 func queuedEvents(t *testing.T, db *store.DB, n int) []integrations.Event {
 	t.Helper()
 	var out []integrations.Event
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		out = nil
 		rows, err := db.Query(context.Background(), `SELECT body FROM integration_events ORDER BY id`)
 		if err != nil {

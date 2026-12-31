@@ -57,13 +57,68 @@ $script:leastPrivilege = @()
 function Set-ServiceLeastPrivilege { param($ServiceName, $Paths) $script:leastPrivilege += , @($ServiceName, $Paths) }
 $script:icaclsCalls = @()
 function icacls { $script:icaclsCalls += , @($args | ForEach-Object { "$_" }); $global:LASTEXITCODE = 0 }
+# Owners and rights: a file or folder belongs to Administrators, and only
+# they and SYSTEM have rights on it, unless a test gives it others
+# ($script:fakeEntries: path = @{ Owner; Rules; Link }). What the installer
+# sets is written down and holds from then on. No list of folders others
+# could change is kept in a registry here.
+$script:ADMIN_SIDS = @{ 'S-1-5-32-544' = $true; 'S-1-5-18' = $true; 'S-1-5-21-1-2-3-500' = $true; 'S-1-5-80-3166752456-3574165950-2006663429-1556081-3220724344' = $true }
+$script:fakeEntries = @{}
+$script:rightsSet = @()
+$script:uncheckedFolders = @()
+$script:lockedRules = 'A,3,2032127,S-1-5-32-544;A,3,2032127,S-1-5-18'
+$script:otherAccount = 'S-1-5-21-1-2-3-1007'
+function Read-FolderEntry([string]$Path, [switch]$Follow) {
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if (-not $item) { return $null }
+    $fake = $script:fakeEntries[$Path]
+    $service = ';A,3,1245631,S-1-5-80-3166752456-3574165950-2006663429-1556081-3220724344'
+    return [pscustomobject]@{
+        Path = $Path; Folder = $item.PSIsContainer; Names = 1; Problem = ''; Protected = $true
+        Link = [bool]($fake -and $fake.Link)
+        Owner = $(if ($fake -and $fake.Owner) { $fake.Owner } else { 'S-1-5-32-544' })
+        Rules = $(if ($fake -and $fake.Rules) { $fake.Rules } else { "$($script:lockedRules)$service" })
+    }
+}
+function Read-FolderTree([string]$Path) {
+    Read-FolderEntry $Path
+    foreach ($item in @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue)) {
+        if ($item.PSIsContainer) { Read-FolderTree $item.FullName } else { Read-FolderEntry $item.FullName }
+    }
+}
+function Read-FolderKinds([string]$Path, [string[]]$Except = @()) {
+    $script:walks += $Path
+    foreach ($group in @(Read-FolderTree $Path | Where-Object { $Except -notcontains $_.Path } | Group-Object { "$($_.Path -eq $Path)|$($_.Owner)|$($_.Link)|$($_.Rules)" })) {
+        [pscustomobject]@{ First = $group.Group[0]; Entries = @($group.Group) }
+    }
+}
+function Set-EntryRights {
+    param($Entry, [string]$Rights)
+    if ($script:refuseRights) { $script:refusals++; if ($Entry.Path -like $script:refuseRights) { throw 'Access is denied' } }
+    $script:rightsSet += "$($Entry.Path) $Rights"
+    # Somebody who gives the rights back on another one each time
+    foreach ($path in @($script:givesBack | Where-Object { $_ -and $_ -ne $Entry.Path })) { $script:fakeEntries[$path] = @{ Rules = "$($script:lockedRules);A,3,1245631,S-1-5-11" } }
+    $script:fakeEntries[$Entry.Path] = @{ Owner = 'S-1-5-32-544'; Rules = "$($script:lockedRules)$(if ($Rights -match '(S-1-5-80-[\d-]+)') { ";A,3,1245631,$($Matches[1])" })" }
+}
+function New-ProtectedFolder([string]$Path, [string]$Rights) { New-Item -ItemType Directory -Path $Path -ErrorAction Stop | Out-Null; $script:rightsSet += "$Path $Rights" }
+function New-InstallFolder([string]$Path, [switch]$ServiceAccount) { New-ProtectedFolder -Path $Path -Rights (Get-FolderRights -Top -ServiceAccount:$ServiceAccount) }
+function Open-FolderHold([string]$Path, [switch]$Link) { $script:held += $Path; [IO.MemoryStream]::new() }
+function Rename-FolderEntry([string]$Path, [string]$To, [switch]$Replace) { Move-Item -LiteralPath $Path -Destination $To -Force:$Replace -ErrorAction Stop }
+function Get-UncheckedFolders { $script:uncheckedFolders }
+function Set-UncheckedFolders([string[]]$Folders) { $script:uncheckedFolders = @($Folders | Where-Object { $_ }) }
+function Resolve-InstallFolder([string]$Path) {
+    [pscustomobject]@{ Path = $Path; Entry = (Read-FolderEntry $Path); Links = @($script:fakeLinks | Where-Object { $_ }); Above = @($script:fakeAbove | Where-Object { $_ }); Outside = '' }
+}
 function Unregister-ScheduledTask { param($TaskName, [switch]$Confirm, $ErrorAction) $script:registeredTasks.Remove($TaskName) }
 function New-ScheduledTaskAction { param($Execute, $Argument, $WorkingDirectory) [pscustomobject]@{ Execute = $Execute; Arguments = $Argument } }
 function New-ScheduledTaskTrigger { param([switch]$AtStartup) 'startup' }
 function New-ScheduledTaskPrincipal { param($UserId, $LogonType, $RunLevel) $UserId }
 function New-ScheduledTaskSettingsSet { param([switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, $RestartCount, $RestartInterval, $ExecutionTimeLimit) [pscustomobject]@{ ExecutionTimeLimit = $ExecutionTimeLimit } }
 function Register-ScheduledTask { param($TaskName, $Action, $Trigger, $Principal, $Settings, $Description, $Xml) $script:registeredTasks[$TaskName] = $Settings }
-function Get-ScheduledTask { param($TaskName, $ErrorAction) if ($script:registeredTasks.ContainsKey($TaskName)) { [pscustomobject]@{ TaskName = $TaskName } } }
+function Get-ScheduledTask { param($TaskName, $ErrorAction) if ($script:registeredTasks.ContainsKey($TaskName)) { [pscustomobject]@{ TaskName = $TaskName; Principal = [pscustomobject]@{ UserId = $script:taskAccount }; Actions = @([pscustomobject]@{ Execute = 'cmd.exe'; Arguments = $script:taskArguments }) } } }
+# The task of an older install runs as SYSTEM
+$script:taskAccount = 'SYSTEM'
+$script:taskArguments = ''
 function Get-Service { param($Name, $ErrorAction) if ($script:fakeService -and $Name -eq 'NeoDeskServer') { [pscustomobject]@{ Name = $Name; Status = 'Stopped' } } }
 # Windows Firewall: the rules in a list
 $script:fwRules = @()
@@ -130,6 +185,25 @@ function New-TestInstall {
     $script:scCalls = @()
     $script:nssmSettings = @{}
     $script:leastPrivilege = @()
+    $script:fakeEntries = @{}
+    $script:fakeLinks = @()
+    $script:fakeAbove = @()
+    $script:rightsSet = @()
+    $script:refuseRights = ''
+    $script:refusals = 0
+    $script:walks = @()
+    $script:held = @()
+    $script:FOLDERS_PROTECTED = @{}
+    $script:FOLDER_PINS = @{}
+    $script:givesBack = @()
+    $script:taskAccount = 'SYSTEM'
+    $script:taskArguments = ''
+    $script:OLD_PROGRAM = ''
+    $script:uncheckedFolders = @()
+    $script:TAKE_OVER_FOLDERS = $false
+    $script:ASK_ABOUT_FOLDERS = $false
+    $script:STAGED_SERVER_BINARY = ''
+    $script:STAGED_SERVER_DIR = ''
     return $dir
 }
 
@@ -213,6 +287,7 @@ function Test-TaskBecomesTheService {
         '@echo off',
         'set "DB_URL=C:\NeoDesk\db_v2.sqlite3"',
         'set "CONSOLE_PORT=0"',
+        'set "Path=C:\Elsewhere"',
         'set "NEODESK_SUPERVISOR=task"',
         ':run',
         "`"$exe`" -mode all -relay-servers 203.0.113.7 -api-port 21114 >> `"C:\NeoDesk\logs\server.log`" 2>&1",
@@ -225,6 +300,7 @@ function Test-TaskBecomesTheService {
     if ($svc.PathName -ne "`"$exe`" -mode all -relay-servers 203.0.113.7 -api-port 21114") { Fail "the service lost the task's arguments: $($svc.PathName)" }
     if ($svc.Environment -notcontains 'DB_URL=C:\NeoDesk\db_v2.sqlite3') { Fail "the service lost the launcher's settings: $($svc.Environment -join ' ')" }
     if ($svc.Environment -contains 'CONSOLE_PORT=0') { Fail 'the service keeps CONSOLE_PORT=0 of the old launcher' }
+    if (@($svc.Environment | Where-Object { $_ -like 'Path=*' }).Count) { Fail "the service finds programs where the launcher says: $($svc.Environment -join ' ')" }
     if (@($svc.Environment | Where-Object { $_ -like 'NEODESK_SUPERVISOR=*' }) -join ' ' -ne 'NEODESK_SUPERVISOR=windows-service') { Fail "the service's supervisor: $($svc.Environment -join ' ')" }
     if ($svc.StartName -ne 'NT SERVICE\NeoDeskServer') { Fail "the former task runs as $($svc.StartName)" }
     if ($script:registeredTasks.ContainsKey('NeoDeskServer')) { Fail 'the task stays next to the service and would start a second server' }
@@ -1474,6 +1550,72 @@ function Test-MigrateCommand {
     Remove-Item -Recurse -Force $dir
 }
 
+# On a disk that is too small, an update stops before the backup and before
+# the server stops. When the disk fills up all the same, the installed binary
+# and the earlier copy stay and no part of a file does.
+function Test-UpdateOnASmallDisk {
+    $dir = New-TestInstall
+    # Install-StagedBinary is the installer's own (an earlier check may stand one in)
+    foreach ($fn in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -in 'Install-StagedBinary', 'Update-GoInstall' }, $false)) { . ([scriptblock]::Create($fn.Extent.Text)) }
+    function Get-ServerBinaryPath { Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe' }
+    function Test-ProgramChecked { $true }
+    $script:did = @()
+    function Do-BackupSilent { $script:did += 'backup'; $true }
+    function Stop-ServerService { $script:did += 'stop' }
+    function Start-ServerService { $script:did += 'start' }
+    function Test-BinaryVerifiesReleases { param($Path) $false }
+    $target = Get-ServerBinaryPath
+    New-Item -ItemType Directory -Path $script:RUSTDESK_PATH -Force | Out-Null
+    Set-Content -Path $target -Value 'before'
+    Set-Content -Path "$target.prev" -Value 'earlier'
+    $script:STAGED_SERVER_DIR = Join-Path $dir 'staged'
+    New-Item -ItemType Directory -Path $script:STAGED_SERVER_DIR -Force | Out-Null
+    $staged = Join-Path $script:STAGED_SERVER_DIR 'neodesk-server.exe'
+    Set-Content -Path $staged -Value 'new'
+    function Get-StagedServerBinary { $script:STAGED_SERVER_BINARY = $staged; $true }
+
+    $script:UPDATE_RESERVE_MB = 100
+    function Get-DriveRoom { param($Path) @{ Name = 'C:\'; Free = 50 } }
+    $out = (Update-GoInstall 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Not enough room on C:\\ .*up to \d+ MB are needed there and 50 MB are free, so \d+ MB are missing' -or $out -notmatch 'Nothing was changed') { Fail "an update without room does not say what is missing: $out" }
+    if ($script:did) { Fail "an update without room went on: $($script:did -join ', ')" }
+    if ($out -match 'SKIP_ROOM_CHECK') { Fail "the way around the check is named where the binaries don't fit: $out" }
+
+    # SKIP_ROOM_CHECK=1 leaves the backup out, the binaries still count
+    $script:DB_PATH = Join-Path $script:RUSTDESK_PATH 'db_v2.sqlite3'
+    Set-Content -Path $script:DB_PATH -Value ('x' * 3MB) -NoNewline
+    function Get-DriveRoom { param($Path) @{ Name = 'C:\'; Free = 105 } }
+    if ((Test-UpdateRoom -Backup 6> $null)) { Fail 'a backup of twice 4 MB fits into 3 MB' }
+    $out = (Test-UpdateRoom -Backup 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Most databases need much less.*SKIP_ROOM_CHECK=1' -or $out -notmatch "env:SKIP_ROOM_CHECK = '1'; .* -Update") { Fail "the way around the check is not named: $out" }
+    $env:SKIP_ROOM_CHECK = '1'
+    if (-not (Test-UpdateRoom -Backup 6> $null)) { Fail 'SKIP_ROOM_CHECK=1 does not let the update try' }
+    function Get-DriveRoom { param($Path) @{ Name = 'C:\'; Free = 50 } }
+    if ((Test-UpdateRoom -Backup 6> $null)) { Fail 'SKIP_ROOM_CHECK=1 leaves the binaries out too' }
+    $env:SKIP_ROOM_CHECK = $null
+    Remove-Item $script:DB_PATH
+
+    New-Item -ItemType Directory -Path $script:STAGED_SERVER_DIR -Force | Out-Null
+    Set-Content -Path $staged -Value 'new'
+    $script:STAGED_SERVER_BINARY = $staged
+    $before = @(Get-ChildItem $script:RUSTDESK_PATH | ForEach-Object { $_.Name }) -join ' '
+    foreach ($full in "$target.new", "$target.prev.new") {
+        # The disk is full at this file: half of it is there
+        function Copy-Item { param($Path, $Destination, [switch]$Force, $ErrorAction) if ($Destination -eq $full) { Set-Content -Path $Destination -Value 'ha'; throw 'There is not enough space on the disk.' }; Microsoft.PowerShell.Management\Copy-Item -Path $Path -Destination $Destination -Force }
+        $out = (Install-StagedBinary 6>&1 | Out-String -Width 4096)
+        if ($out -notmatch 'Could not install') { Fail "a full disk at $full counts as installed: $out" }
+        $after = @(Get-ChildItem $script:RUSTDESK_PATH | ForEach-Object { $_.Name }) -join ' '
+        if ($after -ne $before -or (Get-Content $target) -ne 'before' -or (Get-Content "$target.prev") -ne 'earlier') { Fail "a full disk at $full changed the server's folder: $after" }
+    }
+    Remove-Item function:Copy-Item
+    if (-not (Install-StagedBinary 6> $null) -or (Get-Content $target) -ne 'new' -or (Get-Content "$target.prev") -ne 'before') { Fail 'the binary did not go in with the old one kept' }
+    $after = @(Get-ChildItem $script:RUSTDESK_PATH | ForEach-Object { $_.Name }) -join ' '
+    if ($after -ne $before) { Fail "the installed binary came with other files: $after" }
+    $script:STAGED_SERVER_BINARY = ''
+    $script:STAGED_SERVER_DIR = ''
+    Remove-Item -Recurse -Force $dir
+}
+
 # L73: the installer's backup is the server's own (database, PostgreSQL
 # too, settings, the console's data) plus the keys; without the backup
 # command, or when it fails, the SQLite file is copied as before.
@@ -1499,14 +1641,16 @@ function Test-BackupUsesTheServersBackup {
     }
     function Test-BinaryBacksUp { param($Path) $true }
     function Invoke-ServerCommand {
-        param([string[]]$Arguments, $InputText, $Binary)
+        param([string[]]$Arguments, $InputText, $Binary, [switch]$KeepOutput)
         $script:backupArgs = $Arguments
+        $script:SERVER_OUTPUT = @($script:backupSays)
         if ($script:backupFails) { return 1 }
         Set-Content -Path (Join-Path $Arguments[2] 'neodesk-full-backup.zip') -Value 'archive'
         return 0
     }
     $script:backupFails = $false
-    Do-BackupSilent *> $null
+    $out = (Do-BackupSilent 6>&1 | Out-String -Width 4096)
+    if ($out -notmatch 'Backup saved: ') { Fail "the backup does not say where it is: $out" }
     $zip = @(Get-ChildItem -Path $script:BACKUP_DIR -Filter '*.zip')[0]
     if (-not $zip) { Fail 'no backup was made' }
     else {
@@ -1518,10 +1662,28 @@ function Test-BackupUsesTheServersBackup {
     }
     $script:backupFails = $true
     $out = (Do-BackupSilent 6>&1 | Out-String -Width 4096)
-    if ($out -notmatch 'neodesk-server backup failed') { Fail "a failed server backup is not said: $out" }
+    if ($out -notmatch 'neodesk-server backup failed' -or $out -notmatch 'it lacks: a complete copy of the database\. Saved as ') { Fail "a failed server backup is not said: $out" }
+    if ($out -match 'Backup saved') { Fail "an incomplete backup is reported as saved: $out" }
+    $script:backupSays = 'neodesk-server backup: the backup is incomplete, it lacks users (read table users: ERROR: permission denied (SQLSTATE 42501)), audit_log (damaged). It is kept as C:\x\y-incomplete.tar.gz'
+    if ((Get-BackupLacks $script:backupSays) -ne 'users, audit_log') { Fail "what the backup lacks: $(Get-BackupLacks $script:backupSays)" }
     $zip = @(Get-ChildItem -Path $script:BACKUP_DIR -Filter '*.zip')[0]
     $names = Get-ZipNames $zip.FullName
     if ($names -notcontains 'db_v2.sqlite3') { Fail "without the server backup the database file is not in the backup: $($names -join ', ')" }
+
+    # Only the newest incomplete backup stays, also when it is a folder, and
+    # the complete ones stay beside it
+    $whole = Join-Path $script:BACKUP_DIR 'neodesk_backup_20260101_000000.zip'
+    Set-Content -Path $whole -Value 'zip'
+    Rename-Item -Path $zip.FullName -NewName 'neodesk_backup_20260102_000000-incomplete.zip'
+    if ((Do-BackupSilent 6> $null) -ne $false) { Fail 'an incomplete backup counts as complete' }
+    $left = @(Get-ChildItem -Path $script:BACKUP_DIR | Sort-Object Name | ForEach-Object { $_.Name })
+    if ($left.Count -ne 2 -or $left[0] -ne 'neodesk_backup_20260101_000000.zip' -or $left[1] -notlike '*-incomplete.zip' -or $left[1] -like '*20260102*') { Fail "after an incomplete backup: $($left -join ', ')" }
+    Rename-Item -Path (Join-Path $script:BACKUP_DIR $left[1]) -NewName 'neodesk_backup_20260102_000000-incomplete.zip'
+    function Copy-Item { throw 'the disk is full' }
+    if ((Do-BackupSilent 6> $null) -ne $false) { Fail 'a backup that broke off counts as complete' }
+    Remove-Item function:Copy-Item
+    $left = @(Get-ChildItem -Path $script:BACKUP_DIR | Sort-Object Name | ForEach-Object { $_.Name })
+    if (($left -join ' ') -ne 'neodesk_backup_20260101_000000.zip neodesk_backup_20260102_000000-incomplete.zip') { Fail "a backup that copied nothing left: $($left -join ', ')" }
     Remove-Item -Recurse -Force $dir
 }
 
@@ -1679,7 +1841,7 @@ function Get-CommandsIn([string]$Function, [string]$Name) {
 }
 
 # WD-1: the install's folders at the drive root hold the keys, .env and
-# the database. They lose the ACL they inherit from C:\ (every user reads
+# the database. They lose the rights they inherit from C:\ (every user reads
 # it on Windows Server, changes it on Windows 10 and 11): Administrators
 # and SYSTEM by SID, the service's account while the service exists. The
 # install locks them before the keys are made, the update too, and the
@@ -1687,21 +1849,30 @@ function Get-CommandsIn([string]$Function, [string]$Name) {
 function Test-FoldersAreLocked {
     $dir = New-TestInstall
     New-Item -ItemType Directory -Path $script:BACKUP_DIR -Force | Out-Null
-    Protect-InstallFolders 3> $null | Out-Null
-    foreach ($path in $script:RUSTDESK_PATH, $script:CONSOLE_PATH, $script:BACKUP_DIR) {
-        $call = $script:icaclsCalls | Where-Object { $_[0] -eq $path -and $_ -contains '/inheritance:r' } | Select-Object -First 1
-        if (-not $call) { Fail "$path keeps the ACL it inherits: $(($script:icaclsCalls | ForEach-Object { $_ -join ' ' }) -join ' | ')"; continue }
-        foreach ($grant in '/grant:r', '*S-1-5-32-544:(OI)(CI)F', '*S-1-5-18:(OI)(CI)F') {
-            if ($call -notcontains $grant) { Fail "the lock of $path lacks $grant`: $($call -join ' ')" }
-        }
+    $folders = @($script:RUSTDESK_PATH, $script:CONSOLE_PATH, $script:BACKUP_DIR)
+    # As a folder at the drive root of Windows 11 inherits them
+    foreach ($path in $folders) { $script:fakeEntries[$path] = @{ Rules = 'A,19,2032127,S-1-5-32-544;A,19,2032127,S-1-5-18;A,19,1179817,S-1-5-32-545;A,19,1245631,S-1-5-11' } }
+    if (-not (Protect-InstallFolders 6> $null)) { Fail 'the folders could not be locked' }
+    # The account of the service by its SID, also before the service is there
+    $account = '(A;OICI;0x1301bf;;;S-1-5-80-3166752456-3574165950-2006663429-1556081-3220724344)'
+    foreach ($path in $folders) {
+        $rights = "$path O:BAD:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)$(if ($path -ne $script:BACKUP_DIR) { $account })"
+        if ($script:rightsSet -notcontains $rights) { Fail "$path keeps the rights it inherits, or the lock names more than Administrators, SYSTEM and the service: $($script:rightsSet -join ' | ')" }
     }
-    if ((($script:icaclsCalls | ForEach-Object { $_ -join ' ' }) -join "`n") -match 'NT SERVICE') { Fail 'without the service the folders name its account' }
-    function Get-Service { param($Name, $ErrorAction) [pscustomobject]@{ Name = $Name } }
-    $script:icaclsCalls = @()
-    Protect-InstallFolders 3> $null | Out-Null
-    $granted = @($script:icaclsCalls | Where-Object { ($_ -join ' ') -match 'NT SERVICE\\NeoDeskServer:\(OI\)\(CI\)M' } | ForEach-Object { $_[0] })
-    if (($granted -join '|') -ne "$($script:RUSTDESK_PATH)|$($script:CONSOLE_PATH)") { Fail "the service's account may change: $($granted -join ', ')" }
-    Remove-Item function:Get-Service -ErrorAction SilentlyContinue
+    # Where others had rights the folders are walked once more. Once a walk
+    # found nobody else, there is none while the server is stopped
+    $script:walks = @()
+    Protect-InstallFolders 6> $null | Out-Null
+    if (($script:walks -join '|') -ne ($folders -join '|')) { Fail "folders others had rights in are not walked again: $($script:walks -join ', ')" }
+    $script:walks = @()
+    Protect-InstallFolders 6> $null | Out-Null
+    foreach ($fn in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Set-ServiceLeastPrivilege' }, $false)) { . ([scriptblock]::Create($fn.Extent.Text)) }
+    Set-ServiceLeastPrivilege -ServiceName 'NeoDeskServer' -Paths $folders[0], $folders[1] 6> $null
+    if ($script:walks.Count) { Fail "the folders are walked a second time: $($script:walks -join ', ')" }
+    # A folder whose rights changed since is
+    $script:fakeEntries[$script:RUSTDESK_PATH] = @{ Rules = "$($script:lockedRules);A,3,1245631,S-1-5-11" }
+    Protect-InstallFolders 6> $null | Out-Null
+    if ((@($script:walks | Select-Object -Unique) -join '|') -ne $script:RUSTDESK_PATH) { Fail "a folder that got other rights is not looked at: $($script:walks -join ', ')" }
 
     function Invoke-ManagementCli { param($Action, $Arguments) $true }
     Set-Content -Path (Join-Path $script:CONSOLE_PATH '.env') -Value 'SESSION_SECRET=kept'
@@ -1709,7 +1880,7 @@ function Test-FoldersAreLocked {
     $script:icaclsCalls = @()
     Repair-ManagementPermissions *> $null
     $all = @($script:icaclsCalls | ForEach-Object { $_ -join ' ' })
-    if (($all -join "`n") -match '/inheritance:e') { Fail "the repair turns inheritance back on: $($all -join ' | ')" }
+    if (($all -join "`n") -match '/inheritance:e|/T( |$)') { Fail "the repair turns inheritance back on: $($all -join ' | ')" }
     if (($all -join "`n") -match '(^| )(Administrators|SYSTEM):') { Fail "the repair names accounts in English, which fails on other languages: $($all -join ' | ')" }
     foreach ($secret in (Join-Path $script:CONSOLE_PATH '.env'), (Join-Path $script:RUSTDESK_PATH 'id_ed25519')) {
         if (-not ($script:icaclsCalls | Where-Object { $_[0] -eq $secret -and $_ -contains '/inheritance:r' })) { Fail "the repair does not lock $secret" }
@@ -1724,7 +1895,336 @@ function Test-FoldersAreLocked {
     Remove-Item -Recurse -Force $dir
 }
 
+# A folder, or something in it, that belongs to an account that is no
+# administrator stops a first install and an update before anything in the
+# folders is run, read or changed, and the message says what to do.
+# -TakeOverFolders goes on with the data that is there.
+function Test-FoldersOfAnotherAccountStopTheRun {
+    $dir = New-TestInstall
+    $script:did = @()
+    function Test-NodeEraInstall { $false }
+    function Get-InstallDatabase { '' }
+    function Do-BackupSilent { $script:did += 'backup' }
+    function Choose-DatabaseType { $script:did += 'database' }
+    function Install-Binaries { $script:did += 'binary'; $false }
+    function Preserve-DatabaseConfig { $script:did += 'settings' }
+    function Invoke-UpdateHandOver { $script:did += 'hand-over'; $null }
+    function Update-GoInstall { $script:did += 'update'; $true }
+    $envFile = Join-Path $script:CONSOLE_PATH '.env'
+    Set-Content -Path $envFile -Value 'SESSION_SECRET=kept'
+    Set-Content -Path (Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe') -Value 'program'
+    foreach ($place in $script:RUSTDESK_PATH, $script:BACKUP_DIR, $envFile) {
+        New-Item -ItemType Directory -Path $script:BACKUP_DIR -Force | Out-Null
+        $script:fakeEntries = @{ $place = @{ Owner = $script:otherAccount } }
+        foreach ($action in 'Do-Install', 'Do-Update') {
+            $script:did = @()
+            $script:rightsSet = @()
+            $script:result = @()
+            $out = (& { $script:result = @(& $action) } 6>&1 | Out-String -Width 4096)
+            if ($script:result.Count -eq 0 -or $script:result[-1] -ne $false -or $script:did.Count) { Fail "$action goes on although $place belongs to another account: $($script:did -join ', '), result $($script:result -join ',')" }
+            if ($script:fakeEntries[$place].Owner -ne $script:otherAccount) { Fail "$action changed $place without being asked to" }
+            foreach ($text in $place, $script:otherAccount, 'Rename-Item', '-TakeOverFolders') { if (-not $out.Contains($text)) { Fail "the message of $action does not name ${text}: $out" } }
+        }
+    }
+    # Taken over: Administrators own all of it, .env and the keys are as they were
+    $script:TAKE_OVER_FOLDERS = $true
+    $script:fakeEntries = @{ $script:RUSTDESK_PATH = @{ Owner = $script:otherAccount }; $envFile = @{ Owner = $script:otherAccount } }
+    $script:did = @()
+    Do-Update 6> $null | Out-Null
+    if (($script:did -join ',') -ne 'settings,hand-over,update') { Fail "-TakeOverFolders does not go on: $($script:did -join ', ')" }
+    if (@($script:fakeEntries.Values | Where-Object { $_.Owner -eq $script:otherAccount }).Count) { Fail 'something still belongs to the other account' }
+    if ((Get-Content $envFile) -ne 'SESSION_SECRET=kept') { Fail 'taking the folders over changed .env' }
+    if (Test-ProgramChecked) { Fail 'the program in a folder that was taken over counts as checked' }
+    Remove-Item -Recurse -Force $dir
+}
 
+# In a folder of the administrators the rights of all others go, whoever gave
+# them, and the data stays. An account that could only read leaves the
+# server's program in doubt no more than none at all.
+function Test-ExtraRightsGoAndDataStays {
+    $dir = New-TestInstall
+    $keep = @{}
+    foreach ($name in 'db_v2.sqlite3', 'id_ed25519', '.api_key', 'neodesk-server.exe') { $keep[(Join-Path $script:RUSTDESK_PATH $name)] = $name }
+    $keep[(Join-Path $script:CONSOLE_PATH '.env')] = 'SESSION_SECRET=kept'
+    foreach ($path in $keep.Keys) { Set-Content -Path $path -Value $keep[$path] }
+    $reads = @{ Rules = "$($script:lockedRules);A,3,1179817,S-1-5-21-1-2-3-1100" }
+    foreach ($path in @($script:RUSTDESK_PATH, $script:CONSOLE_PATH) + @($keep.Keys)) { $script:fakeEntries[$path] = $reads }
+    $script:result = $null
+    $out = (& { $script:result = Confirm-InstallFolders } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $true) { Fail "rights an administrator gave stop the run: $out" }
+    foreach ($entry in @(Read-FolderTree $dir)) { if ($entry.Rules -match '1100') { Fail "$($entry.Path) keeps the right of another account" } }
+    if ($out -notmatch 'S-1-5-21-1-2-3-1100') { Fail "the run does not say whose rights went: $out" }
+    if (-not (Test-ProgramChecked)) { Fail 'a right to read puts the program in doubt' }
+    foreach ($path in $keep.Keys) { if ((Get-Content $path) -ne $keep[$path]) { Fail "$path did not stay as it was" } }
+    if (-not (Test-Path $script:BACKUP_DIR)) { Fail 'the folder of the backups is not made with the others' }
+    # Again: nothing to do and nothing to say
+    $script:rightsSet = @()
+    $out = (& { $script:result = Confirm-InstallFolders } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $true -or $script:rightsSet.Count -or $out.Trim()) { Fail "a second run changes something again: $($script:rightsSet -join ' | ') $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# A program others could change is not run, also not by a run that starts
+# after one that was interrupted. The update gets the new one first, makes
+# the backup with it and puts it in place as a new file; the other programs
+# of the folder go aside, and there is no old one to go back to.
+function Test-UnreliableBinaryIsReplacedNotRun {
+    $dir = New-TestInstall
+    Use-RealServerBinaryPath
+    # Install-StagedBinary and Test-Binary... are the installer's own here
+    foreach ($fn in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -in 'Do-BackupSilent', 'Install-StagedBinary', 'Test-BinaryBacksUp', 'Test-BinaryVerifiesReleases', 'Update-GoInstall', 'Get-ReleaseBinary', 'Invoke-ServerCommand' }, $false)) { . ([scriptblock]::Create($fn.Extent.Text)) }
+    $exe = Get-ServerBinaryPath
+    $marks = 'upgrade-env --from FILE verify-release --manifest FILE backup [--out DIR]'
+    foreach ($name in 'neodesk-server.exe', 'neodesk-server.exe.prev', 'version.dll', 'neodesk.ps1') { Set-Content -Path (Join-Path $script:RUSTDESK_PATH $name) -Value "old $marks" }
+    New-Item -ItemType Directory -Path (Join-Path $script:RUSTDESK_PATH 'data') -Force | Out-Null
+    foreach ($name in 'id_ed25519', 'data/client.exe') { Set-Content -Path (Join-Path $script:RUSTDESK_PATH $name) -Value 'data' }
+    $envFile = Join-Path $script:CONSOLE_PATH '.env'
+    Set-Content -Path $envFile -Value 'SESSION_SECRET=kept'
+    $script:fakeEntries[$script:RUSTDESK_PATH] = @{ Rules = "$($script:lockedRules);A,3,1245631,S-1-5-11" }
+    if (Test-ProgramChecked) { Fail 'a program others can change counts as checked' }
+    foreach ($run in 1, 2) {
+        Confirm-InstallFolders 6> $null | Out-Null
+        if ($script:fakeEntries[$script:RUSTDESK_PATH].Rules -match 'S-1-5-11') { Fail 'the folder keeps the right to change it' }
+        if ((Test-ProgramChecked) -or (Test-BinaryVerifiesReleases)) { Fail "run $run asks the program others could change" }
+    }
+    $out = (& { $script:result = Invoke-ServerCommand -Arguments @('check') } 6>&1 | Out-String -Width 4096)
+    if ($script:result -eq 0 -or $out -notmatch 'is not run') { Fail "the program others could change is run: $out" }
+
+    # The settings don't choose where the new one comes from
+    function Invoke-WebRequest { throw 'downloaded' }
+    Set-Content -Path $envFile -Value @('SESSION_SECRET=kept', 'UPDATE_GITHUB_OWNER=somebody')
+    $script:UPDATE_GITHUB_OWNER_GIVEN = ''
+    $script:UPDATE_GITHUB_REPO_GIVEN = ''
+    $out = (& { $script:result = Get-ReleaseBinary -Dir $dir } 6>&1 | Out-String -Width 4096)
+    if ($script:result -or $out -notmatch 'UPDATE_GITHUB_OWNER=somebody') { Fail "the settings choose the repository of the new program: $out" }
+    Set-Content -Path $envFile -Value 'SESSION_SECRET=kept'
+
+    $script:did = @()
+    $script:givenBack = @()
+    function Get-StagedServerBinary {
+        if ($script:STAGED_SERVER_BINARY) { return $true }
+        $script:did += 'got the new one'
+        $script:STAGED_SERVER_DIR = Join-Path $dir 'staged'
+        New-Item -ItemType Directory -Path $script:STAGED_SERVER_DIR -Force | Out-Null
+        $script:STAGED_SERVER_BINARY = Join-Path $script:STAGED_SERVER_DIR 'neodesk-server.exe'
+        Set-Content -Path $script:STAGED_SERVER_BINARY -Value "new $marks"
+        return $true
+    }
+    function Invoke-ServerCommand { param($Arguments, $InputText, $Binary) $script:did += "$($Arguments[0]) by the $(if ($Binary -and (Get-Content $Binary) -like 'new*') { 'new' } else { 'old' }) one"; return 0 }
+    function Compress-Archive { }
+    # Until it is stopped the old program runs as the service and may give
+    # rights on what it owns: they are gone before the settings are read
+    function Stop-ServerService {
+        $script:did += 'stop'
+        foreach ($path in $envFile, (Join-Path $script:RUSTDESK_PATH 'id_ed25519')) { $script:fakeEntries[$path] = @{ Rules = "$($script:lockedRules);A,3,1245631,$($script:otherAccount)" } }
+    }
+    function Start-ServerService { $script:did += 'start' }
+    function Merge-ConsoleEnv {
+        param([bool]$FreshInstall)
+        foreach ($entry in @(Read-FolderTree $dir)) { if ($entry.Rules -match $script:otherAccount) { $script:givenBack += $entry.Path } }
+        $script:did += "settings read by the $((Get-Content $exe) -split ' ' | Select-Object -First 1) one"
+        $true
+    }
+    function Update-ServerServiceDefinition { $true }
+    function Test-GoInstall { param($TimeoutSeconds) $false }
+    $out = (Update-GoInstall 6>&1 | Out-String -Width 4096)
+    $want = 'got the new one,backup by the new one,stop,settings read by the new one,start'
+    if (($script:did -join ',') -ne $want) { Fail "the update did '$($script:did -join ',')', not '$want'" }
+    if ($script:givenBack.Count) { Fail "rights given back before the stop are still there when the settings are read: $($script:givenBack -join ', ')" }
+    if ((Get-Content $exe) -notlike 'new*' -or -not (Test-ProgramChecked) -or $script:uncheckedFolders.Count) { Fail 'the new program is not in place, or still counts as unchecked' }
+    # Which ones, and where the old program is when the new one does not start
+    foreach ($name in 'neodesk-server.exe.prev', 'version.dll', 'neodesk.ps1', "Move-Item -Force '$($script:OLD_PROGRAM)'") { if (-not $out.Contains($name)) { Fail "the update does not name ${name}: $out" } }
+    if (-not $script:OLD_PROGRAM -or (Get-Content $script:OLD_PROGRAM) -notlike 'old*') { Fail "the old program is not at $($script:OLD_PROGRAM)" }
+    if ((Get-Content $script:LOG_FILE -Raw) -notmatch 'Renamed .*version\.dll') { Fail 'the renamed files are not in the log' }
+    foreach ($name in 'neodesk-server.exe.prev', 'version.dll', 'neodesk.ps1') { if (Test-Path (Join-Path $script:RUSTDESK_PATH $name)) { Fail "$name stays under its name" } }
+    if (@(Get-ChildItem $script:RUSTDESK_PATH -Filter '*.unchecked-*').Count -ne 4) { Fail "the old programs were not kept aside: $((Get-ChildItem $script:RUSTDESK_PATH).Name -join ', ')" }
+    foreach ($name in 'id_ed25519', 'data/client.exe') { if ((Get-Content (Join-Path $script:RUSTDESK_PATH $name)) -ne 'data') { Fail "$name did not stay" } }
+    Remove-Item -Recurse -Force $dir
+}
+
+# A link that another account made or can change stops the run, on the way to
+# a folder and in it, also with -TakeOverFolders. So does a folder around a
+# new install that others can replace; an install that is there goes on with
+# a warning.
+function Test-LinksAndFoldersAroundAreLookedAt {
+    $dir = New-TestInstall
+    $script:TAKE_OVER_FOLDERS = $true
+    $link = [pscustomobject]@{ Path = (Join-Path $dir 'link'); Target = 'C:\Elsewhere'; Last = $true; Link = $true; Folder = $true; Problem = ''; Protected = $false; Owner = $script:otherAccount; Rules = $script:lockedRules }
+    $script:fakeLinks = @($link)
+    $out = (& { $script:result = Confirm-InstallFolders } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $false -or $out -notmatch 'C:\\Elsewhere') { Fail "a link of another account on the way does not stop the run: $out" }
+    # An administrator's link further up keeps its rights. One whose
+    # attributes others may write stops the run with the command that helps;
+    # with less an install that is there goes on, held in place.
+    $link.Owner = 'S-1-5-32-544'
+    $link.Last = $false
+    Set-Content -Path (Join-Path $script:RUSTDESK_PATH 'id_ed25519') -Value 'key'
+    Set-Content -Path (Join-Path $script:CONSOLE_PATH '.env') -Value 'SESSION_SECRET=kept'
+    $folders = @($script:RUSTDESK_PATH, $script:CONSOLE_PATH)
+    if ((Confirm-InstallFolders $folders 6> $null) -ne $true) { Fail "an administrator's link on the way stops the run" }
+    if (@($script:rightsSet | Where-Object { $_ -like "$($link.Path) *" }).Count) { Fail "the rights of a link further up were changed: $($script:rightsSet -join ' | ')" }
+    $link.Rules = "$($script:lockedRules);A,0,1245631,S-1-5-11"
+    $out = (& { $script:result = Confirm-InstallFolders $folders } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $false -or -not $out.Contains("icacls `"$($link.Path)`" /inheritance:r")) { Fail "a link others can point elsewhere does not stop the run, or the way out is missing: $out" }
+    $link.Rules = "$($script:lockedRules);A,3,1179817,S-1-5-32-545;A,2,6,S-1-5-32-545"
+    $script:held = @()
+    $out = (& { $script:result = Confirm-InstallFolders $folders } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $true -or $script:held -notcontains $link.Path -or $out -notmatch [regex]::Escape($link.Path)) { Fail "an install behind a link others can write to is not held in place, or not named: $out" }
+    # What runs the program without that check holds it too, or does not run it
+    $script:FOLDER_PINS = @{}
+    $script:held = @()
+    Set-Content -Path (Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe') -Value 'program'
+    if (-not (Test-ProgramChecked) -or $script:held -notcontains $link.Path -or $script:held -notcontains $script:RUSTDESK_PATH) { Fail "the program is used without holding the way to it: $($script:held -join ', ')" }
+    $link.Rules = "$($script:lockedRules);A,0,256,S-1-5-11"
+    if (Test-ProgramChecked) { Fail 'the program is used behind a link others can point elsewhere' }
+    $script:FOLDER_PINS = @{}
+    $script:fakeLinks = @()
+    Remove-Item -Path (Join-Path $script:RUSTDESK_PATH 'id_ed25519'), (Join-Path $script:RUSTDESK_PATH 'neodesk-server.exe')
+
+    $inside = Join-Path $script:CONSOLE_PATH 'data'
+    New-Item -ItemType Directory -Path $inside | Out-Null
+    $script:fakeEntries = @{ $inside = @{ Owner = $script:otherAccount; Link = $true } }
+    if ((Confirm-InstallFolders 6> $null) -ne $false) { Fail 'a link of another account in the folder does not stop the run' }
+    if (@($script:rightsSet | Where-Object { $_ -like "$inside *" }).Count) { Fail 'the rights of a link of another account were set' }
+
+    $script:fakeEntries = @{}
+    $script:fakeAbove = @([pscustomobject]@{ Path = 'C:\Shared'; Owner = 'S-1-5-32-544'; Rules = "$($script:lockedRules);A,3,1245631,S-1-5-11" })
+    $out = (& { $script:result = Confirm-InstallFolders $script:RUSTDESK_PATH } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $false -or $out -notmatch 'C:\\Shared' -or $out -notmatch 'env:RUSTDESK_PATH = ') { Fail "a new install goes into a folder others can replace, or no other way is named: $out" }
+    Set-Content -Path (Join-Path $script:RUSTDESK_PATH 'id_ed25519') -Value 'key'
+    $out = (& { $script:result = Confirm-InstallFolders $script:RUSTDESK_PATH } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $true -or $out -notmatch 'C:\\Shared' -or $script:held -notcontains $script:RUSTDESK_PATH) { Fail "an install that is there does not go on with a warning: $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# A change that is refused ends the walk after the pass, with the name of
+# what refused it. A pass in which something worked is followed by another.
+function Test-RefusedRightsEndTheWalk {
+    $dir = New-TestInstall
+    Set-Content -Path (Join-Path $script:CONSOLE_PATH '.env') -Value 'SESSION_SECRET=kept'
+    foreach ($n in 1..60) { $path = Join-Path $script:CONSOLE_PATH "f$n"; Set-Content -Path $path -Value 'x'; $script:fakeEntries[$path] = @{ Rules = "$($script:lockedRules);A,3,1245631,S-1-5-11" } }
+    $script:refuseRights = '*'
+    $script:walks = @()
+    $out = (& { $script:result = Confirm-InstallFolders $script:CONSOLE_PATH } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $false -or $out -notmatch 'f\d+: .*denied') { Fail "a refused change is not named: $out" }
+    if ($script:walks.Count -ne 1 -or $script:refusals -gt 50) { Fail "every change is refused, and the run took $($script:walks.Count) walks and $($script:refusals) tries" }
+    $script:refuseRights = '*f7'
+    $script:walks = @()
+    $out = (& { $script:result = Confirm-InstallFolders $script:CONSOLE_PATH } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $false -or $out -notmatch 'f7: ') { Fail "the one refused change is not named: $out" }
+    if ($script:walks.Count -gt 2 -or @($script:rightsSet | Where-Object { $_ -match 'f\d+ ' }).Count -ne 59) { Fail "one change is refused, and the run took $($script:walks.Count) walks for $($script:rightsSet.Count) others" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# Rights that come back on one entry after another end the run as well.
+function Test-RightsThatComeBackEndTheWalk {
+    $dir = New-TestInstall
+    $script:givesBack = @(foreach ($n in 1, 2) { $path = Join-Path $script:CONSOLE_PATH "neodesk$n"; Set-Content -Path $path -Value 'x'; $path })
+    $script:fakeEntries[$script:givesBack[0]] = @{ Rules = "$($script:lockedRules);A,3,1245631,S-1-5-11" }
+    $script:result = $null
+    $out = (& { $script:result = Confirm-InstallFolders $script:CONSOLE_PATH } 6>&1 | Out-String -Width 4096)
+    if ($script:result -ne $false -or $out -notmatch 'keeps changing' -or $script:walks.Count -gt 10) { Fail "after $($script:walks.Count) walks: $out" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# A first install into a folder that holds something else stops and leaves
+# it as it is; the menu asks. A folder with a file of NeoDesk, or with no
+# more than an install that was interrupted left, is fine. What belongs to
+# Windows is never given to anybody.
+function Test-FolderInUseStopsAFirstInstall {
+    $dir = New-TestInstall
+    $other = Join-Path $script:RUSTDESK_PATH 'accounts.xlsx'
+    Set-Content -Path $other -Value 'x'
+    # As if everybody had rights there, which an install would take away
+    foreach ($path in $script:RUSTDESK_PATH, $other) { $script:fakeEntries[$path] = @{ Rules = "$($script:lockedRules);A,3,1245631,S-1-5-32-545" } }
+    $run = { $script:result = $null; $script:out = (& { $script:result = Confirm-InstallFolders } 6>&1 | Out-String -Width 4096) }
+    & $run
+    if ($script:result -ne $false -or $script:out -notmatch 'accounts\.xlsx' -or $script:out -notmatch 'env:RUSTDESK_PATH = ') { Fail "a folder in use does not stop the install: $($script:out)" }
+    if ($script:rightsSet.Count) { Fail "the rights in a folder in use were changed: $($script:rightsSet -join ' | ')" }
+    $script:TAKE_OVER_FOLDERS = $true
+    & $run
+    if ($script:result -ne $false) { Fail '-TakeOverFolders goes into a folder in use' }
+    $script:TAKE_OVER_FOLDERS = $false
+    $script:ASK_ABOUT_FOLDERS = $true
+    foreach ($answer in $false, $true) {
+        function Confirm-Action { param($Prompt) $answer }
+        & $run
+        if ($script:result -ne $answer) { Fail "the menu's answer $answer gives $($script:result): $($script:out)" }
+    }
+    $script:ASK_ABOUT_FOLDERS = $false
+    # Now one of NeoDesk's own next to it, then only what an install makes first
+    Set-Content -Path (Join-Path $script:RUSTDESK_PATH 'db_v2.sqlite3') -Value 'x'
+    & $run
+    if ($script:result -ne $true) { Fail "a folder with a database of NeoDesk stops: $($script:out)" }
+    Remove-Item -Path $other, (Join-Path $script:RUSTDESK_PATH 'db_v2.sqlite3')
+    foreach ($name in 'data', 'logs') { New-Item -ItemType Directory -Path (Join-Path $script:CONSOLE_PATH $name) -Force | Out-Null }
+    & $run
+    if ($script:result -ne $true) { Fail "an install that was interrupted can not be repeated: $($script:out)" }
+    $script:rightsSet = @()
+    $own = Join-Path $script:CONSOLE_PATH 'data'
+    $script:fakeEntries = @{ $script:CONSOLE_PATH = @{ Rules = "$($script:lockedRules);A,3,1245631,S-1-5-11" }; $own = @{ Owner = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464' } }
+    & $run
+    if ($script:result -ne $false -or $script:out -notmatch 'belongs to Windows' -or $script:rightsSet.Count) { Fail "something of Windows was given away: $($script:rightsSet -join ' | ') $($script:out)" }
+    Remove-Item -Recurse -Force $dir
+}
+
+# A first install goes into the folders of RUSTDESK_PATH and CONSOLE_PATH.
+# An install that is there keeps its own: the ones its service names, or
+# those in the usual places.
+function Test-FoldersOfTheInstall {
+    $dir = New-TestInstall
+    foreach ($fn in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -in 'Auto-DetectPaths', 'Get-RegisteredFolders' }, $false)) { . ([scriptblock]::Create($fn.Extent.Text)) }
+    $usual = Join-Path $dir 'usual'
+    $script:COMMON_RUSTDESK_PATHS = @($usual)
+    $script:COMMON_CONSOLE_PATHS = @((Join-Path $dir 'usual-console'))
+    $given = @((Join-Path $dir 'given'), (Join-Path $dir 'given-console'))
+    $find = { $script:RUSTDESK_PATH, $script:CONSOLE_PATH = $given; Auto-DetectPaths 6> $null; "$($script:RUSTDESK_PATH)|$($script:CONSOLE_PATH)" }
+    if ((& $find) -ne ($given -join '|')) { Fail "a first install goes to $(& $find)" }
+    New-Item -ItemType Directory -Path $usual -Force | Out-Null
+    Set-Content -Path (Join-Path $usual 'neodesk-server.exe') -Value 'x'
+    if ((& $find) -ne "$usual|$($given[1])") { Fail "an install in the usual place moves to $(& $find)" }
+    # The service of an install in a folder of its own, with a space in it
+    $own = @((Join-Path $dir 'own server'), (Join-Path $dir 'own console'))
+    New-Item -ItemType Directory -Path $own -Force | Out-Null
+    Set-Content -Path (Join-Path $own[0] 'neodesk-server.exe') -Value 'x'
+    Set-Content -Path (Join-Path $own[1] '.env') -Value 'x'
+    $script:fakeService = [pscustomobject]@{ PathName = "`"$(Join-Path $own[0] 'neodesk-server.exe')`" -mode all"; StartName = 'x'; Environment = @("NEODESK_ENV_FILE=$(Join-Path $own[1] '.env')") }
+    if ((& $find) -ne ($own -join '|')) { Fail "the install of the service is looked for in $(& $find)" }
+    Remove-Item -Path (Join-Path $own[0] 'neodesk-server.exe'), (Join-Path $usual 'neodesk-server.exe')
+    if ((& $find) -ne ($own -join '|')) { Fail "without its program the install is looked for in $(& $find)" }
+    # An older install's task ran as SYSTEM. A task of another account by
+    # that name does not say where the install is
+    $script:fakeService = $null
+    $script:registeredTasks['NeoDeskServer'] = 'x'
+    $script:taskArguments = "/c `"$(Join-Path $own[0] 'start-neodesk-server.cmd')`""
+    if ((& $find) -ne "$($own[0])|$($given[1])" -or (Get-ServerSupervisor) -ne 'task') { Fail "the install of an older task is looked for in $(& $find)" }
+    foreach ($account in $script:otherAccount, 'nduser', '') {
+        $script:taskAccount = $account
+        if ((& $find) -ne ($given -join '|') -or (Get-ServerSupervisor)) { Fail "a task of '$account' sends the install to $(& $find)" }
+    }
+    Remove-Item -Recurse -Force $dir
+}
+
+# Whatever installs, updates, repairs or backs up looks at the folders
+# before it reads or runs something in them.
+function Test-FoldersComeBeforeEverythingElse {
+    foreach ($pair in @(
+            @('Do-Install', @('Do-BackupSilent', 'Install-Binaries', 'Setup-ConsoleHome')),
+            @('Do-Update', @('Preserve-DatabaseConfig', 'Invoke-UpdateHandOver', 'Update-GoInstall')),
+            @('Do-Repair', @('Test-ManagementCapabilities', 'Preserve-DatabaseConfig', 'Repair-Binaries')),
+            @('Repair-ManagementPermissions', @('Protect-InstallFolders', 'Test-ManagementCapabilities')),
+            @('New-Backup', @('New-Item', 'Invoke-ServerCommand', 'Copy-Item')),
+            @('Do-RebuildGoServer', @('Compile-GoServer', 'Install-StagedBinary')),
+            @('Do-RelayNode', @('Get-StagedServerBinary', 'Install-StagedBinary')))) {
+        $look = @(Get-CommandsIn $pair[0] 'Confirm-InstallFolders')
+        if (-not $look.Count) { Fail "$($pair[0]) does not look at the folders"; continue }
+        foreach ($name in $pair[1]) {
+            $first = @(Get-CommandsIn $pair[0] $name)
+            if (-not $first.Count) { Fail "$($pair[0]) has no $name any more" }
+            elseif ($first[0].Extent.StartOffset -lt $look[0].Extent.StartOffset) { Fail "$($pair[0]) calls $name before it looks at the folders" }
+        }
+    }
+}
 
 # WD-3: the admin's first password is in the summary, and the summary is
 # the last thing of the install: no menu, no question and no cleared
@@ -2149,7 +2649,7 @@ function Test-UpdateHandsOverToTheReleasesInstaller {
 param([switch]$Update, [switch]$Auto, [string]$Binary)
 $script:VERSION = "4.1.0"
 function Install-ManagerScript { }
-Add-Content -Path $env:ND_TEST_EVENTS -Value "RELEASE INSTALLER Update=$Update Binary=$Binary HANDED=$env:NEODESK_HANDED_OVER HINT=$env:NEODESK_BINARY_RELEASE_HINT"
+Add-Content -Path $env:ND_TEST_EVENTS -Value "RELEASE INSTALLER Update=$Update Binary=$Binary HANDED=$env:NEODESK_HANDED_OVER HINT=$env:NEODESK_BINARY_RELEASE_HINT SKIP=$env:SKIP_ROOM_CHECK"
 exit 7
 '@
     Set-Content -Path (Join-Path $rel 'v4.1.0/neodesk.ps1') -Value $stub
@@ -2209,6 +2709,10 @@ exit 7
 
     $r = & $run @{ Update = [switch]$true }
     if ($r.Code -ne 7 -or (& $handed $r) -notmatch '^RELEASE INSTALLER Update=True Binary= HANDED=1') { Fail "the update was not handed to the newest release's installer: $($r.Code) $($r.Lines -join ' | ')" }
+    $env:SKIP_ROOM_CHECK = '1'
+    $r = & $run @{ Update = [switch]$true }
+    $env:SKIP_ROOM_CHECK = $null
+    if ((& $handed $r) -notmatch ' SKIP=1$') { Fail "SKIP_ROOM_CHECK=1 did not reach the release's installer: $($r.Lines -join ' | ')" }
     if (@($r.Lines | Where-Object { $_ -like 'SIGNATURE verify-release --sums*--name neodesk.ps1*' }).Count -ne 1) { Fail "the signature of the release's list was not checked: $($r.Lines -join ' | ')" }
     if ($env:NEODESK_HANDED_OVER) { Fail 'NEODESK_HANDED_OVER stayed set after the hand-over' }
     # From the menu: -Update
@@ -2219,7 +2723,7 @@ exit 7
     # goes only to an installer that takes it
     $script:BINARY_FILE = $given
     $r = & $run @{ Update = [switch]$true; Binary = $given; Release = '4.0.0-rc.2' }
-    if ($r.Code -ne 7 -or (& $handed $r) -notmatch "Binary=$([regex]::Escape($given)) HANDED=1 HINT=v4\.0\.0-rc\.2$") { Fail "the update of a release's file was not handed to its release's installer: $($r.Lines -join ' | ')" }
+    if ($r.Code -ne 7 -or (& $handed $r) -notmatch "Binary=$([regex]::Escape($given)) HANDED=1 HINT=v4\.0\.0-rc\.2 SKIP=$") { Fail "the update of a release's file was not handed to its release's installer: $($r.Lines -join ' | ')" }
     if ($r.Lines -contains 'RUN') { Fail 'the file ran before the hand-over' }
     # A release older than this installer: it goes on itself
     $script:VERSION = '4.0.0'
@@ -2392,6 +2896,16 @@ Test-MigrateCommand
 Test-BackupUsesTheServersBackup
 Test-FreshInstallStartsManaged
 Test-FoldersAreLocked
+Test-FoldersOfAnotherAccountStopTheRun
+Test-ExtraRightsGoAndDataStays
+Test-UpdateOnASmallDisk
+Test-UnreliableBinaryIsReplacedNotRun
+Test-LinksAndFoldersAroundAreLookedAt
+Test-RefusedRightsEndTheWalk
+Test-RightsThatComeBackEndTheWalk
+Test-FolderInUseStopsAFirstInstall
+Test-FoldersOfTheInstall
+Test-FoldersComeBeforeEverythingElse
 Test-PasswordIsTheLastThingShown
 Test-SummaryNamesTheLanAddress
 Test-ResetPasswordWithoutQuestions

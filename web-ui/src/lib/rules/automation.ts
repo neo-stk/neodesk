@@ -55,6 +55,26 @@ export const CONDITION_TYPES = [
 export const DATE_FIELD_TYPE = 'date_field_within';
 /** The most days ahead a date field rule looks */
 export const MAX_DATE_FIELD_DAYS = 3650;
+/** The condition type of the rules on idle time, and the shortest time they take */
+export const IDLE_TYPE = 'idle_duration';
+export const MIN_IDLE_SECONDS = 600;
+
+/**
+ * Whether a rule is checked with what the apps report: one on idle time
+ * only with "greater than" and ten minutes or more (alerts.IdleRuleRuns of
+ * the server), so nobody can tell from it when somebody comes and goes
+ */
+export function runsForApps(r: {
+	condition_type: string;
+	condition_op: string;
+	condition_value: number | null;
+}): boolean {
+	return (
+		r.condition_type !== IDLE_TYPE ||
+		(r.condition_op === 'gt' && (r.condition_value ?? 0) >= MIN_IDLE_SECONDS)
+	);
+}
+
 export const OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'neq'] as const;
 export const SEVERITIES = ['info', 'warning', 'critical'] as const;
 /** What a NeoDesk client runs as a fleet task: a script in its shell, and a restart of the computer */
@@ -106,11 +126,12 @@ export function checkedWhenKey(type: string): { key: string; fallback: string } 
 				fallback: 'Checked with each usage report from a device.'
 			};
 		case 'disk_usage':
-			return { key: 'automation.checked_disk', fallback: 'Checked when a device sends its inventory.' };
+			return { key: 'automation.checked_disk', fallback: 'Checked with each usage report from a device.' };
 		case 'idle_duration':
 			return {
 				key: 'automation.checked_idle',
-				fallback: 'Checked with each activity report from a device.'
+				fallback:
+					"Checked with each usage report from a device that shares its idle time. A policy or the app's settings turn that on."
 			};
 		case 'offline_duration':
 			return {
@@ -186,7 +207,13 @@ export type RuleCheck =
  * mail addresses go as notify_emails, joined with ", "; the first one the
  * server would refuse is named.
  */
-export function ruleBody(v: RuleValues, stored?: Pick<AlertRule, 'name' | 'description'> | null): RuleCheck {
+export function ruleBody(
+	v: RuleValues,
+	stored?:
+		| (Pick<AlertRule, 'name' | 'description'> &
+				Partial<Pick<AlertRule, 'condition_type' | 'condition_op' | 'condition_value'>>)
+		| null
+): RuleCheck {
 	// The server's default rule shows translated: saved while the fields
 	// still hold the translation, it keeps the server's own words, so every
 	// reader goes on seeing it in their language
@@ -226,6 +253,12 @@ export function ruleBody(v: RuleValues, stored?: Pick<AlertRule, 'name' | 'descr
 	const n = v.condition_value;
 	const has = typeof n === 'number' && Number.isFinite(n);
 	if (v.condition_type !== 'custom' && !has) return { ok: false, field: 'condition_value' };
+	// A stored rule that doesn't run keeps its condition while the rest is changed
+	const sameCondition =
+		stored?.condition_type === v.condition_type &&
+		stored?.condition_op === v.condition_op &&
+		stored?.condition_value === n;
+	if (!runsForApps(v) && !sameCondition) return { ok: false, field: 'condition_value' };
 	const date = v.condition_type === DATE_FIELD_TYPE;
 	if (date && !v.condition_field) return { ok: false, field: 'condition_field' };
 	if (date && !(Number.isInteger(n) && (n as number) >= 0 && (n as number) <= MAX_DATE_FIELD_DAYS))

@@ -2,10 +2,13 @@ package main
 
 import (
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
+	"os"
+	"strconv"
+	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
 )
 
 // listener is a TCP port the start opens and the setting that names it.
@@ -110,9 +113,15 @@ func startDerivedClientPort(cfg *config.Config, getenv func(string) string) int 
 // so outside callers on the server's API port get its client API
 // (api.Server.LimitOutside), also when the console has no port of its own
 // for it (API_ENABLED=false, as in Docker).
-// ccfg is nil when the console's configuration does not load.
-func consoleClientAPI(ccfg *consoleconfig.Config) bool {
-	return ccfg != nil && ccfg.Port != 0
+// ccfg is nil when the console's configuration does not load: the console
+// is wanted then, and stays away until somebody corrects the
+// configuration, unless CONSOLE_PORT turns it off.
+func consoleClientAPI(ccfg *consoleconfig.Config, getenv func(string) string) bool {
+	if ccfg == nil {
+		port, err := strconv.Atoi(strings.TrimSpace(getenv("CONSOLE_PORT")))
+		return err != nil || port != 0
+	}
+	return ccfg.Port != 0
 }
 
 // startConsoleClientAPI is consoleClientAPI for this start.
@@ -121,5 +130,5 @@ func startConsoleClientAPI() bool {
 	if err != nil {
 		ccfg = nil
 	}
-	return consoleClientAPI(ccfg)
+	return consoleClientAPI(ccfg, os.Getenv)
 }

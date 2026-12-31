@@ -96,6 +96,28 @@ func proofHeaders(r *http.Request) (timestamp, nonce, signature string) {
 		trim(headerText(r, "X-Nd-Enrollment-Signature"))
 }
 
+// Proofs checks the key proof of a device's request for the routes of
+// another package.
+type Proofs struct{ h *handlers }
+
+// NewProofs returns the check. The nonces are kept in kv, the one the
+// routes of this package use (kit.Deps.KV).
+func NewProofs(kv cluster.KV, now func() time.Time) *Proofs {
+	return &Proofs{&handlers{nonces: newNonces(kv), now: now}}
+}
+
+// Provable reports whether publicKey is a key a device can prove.
+func (p *Proofs) Provable(publicKey any) bool {
+	_, ok := canonicalKey(publicKey)
+	return ok
+}
+
+// Good reports whether the request carries a proof of the device's public
+// key.
+func (p *Proofs) Good(r *http.Request, deviceID string, publicKey any) bool {
+	return p.h.verifyProof(r, deviceID, publicKey) == ""
+}
+
 // verifyProof checks the proof of a request for a device and a public
 // key. It returns "" for a good proof and the reason otherwise, in the
 // order the old module checked.
@@ -128,8 +150,14 @@ func (h *handlers) verifyProof(r *http.Request, deviceID string, publicKey any) 
 	}
 	raw, _ := base64.StdEncoding.DecodeString(key)
 	// The path the device sent: the mount as spelled and the path below it
-	payload := proofPayload(r.Method, httpx.RawPath(r), deviceID, key, timestamp, nonce)
-	if !ed25519.Verify(ed25519.PublicKey(raw), payload, sig) {
+	signed := false
+	for _, path := range httpx.SignedPaths(r, httpx.RawPath(r)) {
+		if ed25519.Verify(ed25519.PublicKey(raw), proofPayload(r.Method, path, deviceID, key, timestamp, nonce), sig) {
+			signed = true
+			break
+		}
+	}
+	if !signed {
 		return "invalid_signature"
 	}
 	if h.nonces.markUsed("enrollment:"+deviceID+":"+nonce, now) {

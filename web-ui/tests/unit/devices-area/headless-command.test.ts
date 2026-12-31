@@ -28,6 +28,22 @@ describe('the commands of a server without a desktop', () => {
 		);
 	});
 
+	test('an http link goes with the key and the API address of the server', () => {
+		const key = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=';
+		const api = 'http://192.168.1.5:21121';
+		const link = 'http://desk.lan:5000/join/ABCD2345';
+		expect(joinCommand(link, 'ops', 'linux', { key, api: '' })).toBe(
+			`sudo neodesk --join ${link} --key ${key} --shell-user ops`
+		);
+		expect(joinCommand(link, 'ops', 'linux', { key, api })).toBe(
+			`sudo neodesk --join ${link} --key ${key} --api ${api} --shell-user ops`
+		);
+		expect(joinCommand(link)).toBe(`sudo neodesk --join ${link}`);
+		expect(joinCommand('https://sup.example.com/join/ABCD2345', '', 'linux', { key, api })).toBe(
+			'sudo neodesk --join https://sup.example.com/join/ABCD2345'
+		);
+	});
+
 	test('enroll with a token: server, key, api, token, folder, then the user', () => {
 		const v = {
 			idServer: 'sup.example.com:21116',
@@ -69,6 +85,21 @@ describe('the commands of a Windows server', () => {
 		);
 		expect(joinCommand('https://x/join/A', 'ops', 'windows')).toBe(
 			`${exe} --join https://x/join/A --shell-user ops`
+		);
+	});
+
+	test('an http link goes with the key and the API address of the server, quoted for PowerShell', () => {
+		const key = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=';
+		const api = 'http://192.168.1.5:21121';
+		const link = 'http://desk.lan:5000/join/ABCD2345';
+		expect(joinCommand(link, 'ops', 'windows', { key, api: '' })).toBe(
+			`${exe} --join ${link} --key '${key}' --shell-user ops`
+		);
+		expect(joinCommand(link, '', 'windows', { key, api })).toBe(
+			`${exe} --join ${link} --key '${key}' --api ${api}`
+		);
+		expect(joinCommand('https://x/join/A', '', 'windows', { key, api })).toBe(
+			`${exe} --join https://x/join/A`
 		);
 	});
 

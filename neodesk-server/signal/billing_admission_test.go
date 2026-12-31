@@ -132,6 +132,7 @@ func TestBillingMetersRelaySessionsWhateverSignalledThem(t *testing.T) {
 		targetAddr := udpAddr("203.0.113.65", 59000)
 		putOnlinePeer(srv, "BILLINI05", initiatorAddr.IP.String(), initiatorAddr.Port, peer.ConnTCP)
 		putOnlinePeer(srv, "BILLTGT05", targetAddr.IP.String(), targetAddr.Port, peer.ConnTCP)
+		srv.storePendingUUID("BILLTGT05", initiatorAddr, "", "BILLINI05")
 
 		srv.handleRelayResponseForward(&pb.RendezvousMessage{
 			Union: &pb.RendezvousMessage_RelayResponse{

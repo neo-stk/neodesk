@@ -2,6 +2,7 @@ package maintenance
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -23,10 +24,11 @@ func TestQuietHoursSendOneSummaryAtTheirEnd(t *testing.T) {
 		r := newRig(t, db, c, f)
 		var mu sync.Mutex
 		var summaries []*Summary
-		r.svc.o.Summary = func(_ context.Context, s *Summary) {
+		r.svc.o.Summary = func(_ context.Context, s *Summary) error {
 			mu.Lock()
 			summaries = append(summaries, s)
 			mu.Unlock()
+			return nil
 		}
 		if err := SetQuietHours(context.Background(), db, &QuietHours{RuleID: rule, Days: []string{"tue"}, StartTime: "22:00", EndTime: "07:00", Summary: SummarySend}); err != nil {
 			t.Fatal(err)
@@ -90,7 +92,7 @@ func TestQuietHoursBypassAndDrop(t *testing.T) {
 		f.set(offlineSince("PC000002", now.Add(-time.Hour)))
 		r.sweep(t)
 		called := 0
-		r.svc.o.Summary = func(context.Context, *Summary) { called++ }
+		r.svc.o.Summary = func(context.Context, *Summary) error { called++; return nil }
 		c.set(time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC))
 		r.svc.Sweep(context.Background())
 		if called != 0 || r.mail.n.Load() != 1 {
@@ -100,6 +102,67 @@ func TestQuietHoursBypassAndDrop(t *testing.T) {
 		_ = db.QueryRow(context.Background(), `SELECT COUNT(*) FROM maintenance_alert_marks WHERE kind = 'quiet' AND summarized_ms = 0`).Scan(&left)
 		if left != 0 {
 			t.Fatalf("%d quiet alerts left unsummarized", left)
+		}
+	})
+}
+
+// A summary of quiet hours and a list of collected alerts reach every
+// recipient once: one the mail server refuses is tried again, later each
+// time, and the others and the channels get nothing twice. After three days
+// it is given up.
+func TestARefusedSummaryIsTriedAgainForThatRecipientOnly(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		for kind, channels := range map[string]int{MarkQuiet: 1, MarkMail: 0} {
+			ctx := t.Context()
+			rule := addOfflineRule(t, db)
+			if _, err := db.Exec(ctx, `UPDATE alert_rules SET notify_emails = 'one@example.org, two@example.org, never@example.org' WHERE id = ?`, rule); err != nil {
+				t.Fatal(err)
+			}
+			now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+			c := &clock{t: now}
+			for i := 0; i < 2; i++ {
+				alert := 900 + 10*channels + i
+				if _, err := db.Exec(ctx, `INSERT INTO alert_history (id, rule_id, device_id, message, severity, triggered_at) VALUES (?, ?, 'PC1', 'M', 'warning', '2026-12-01T11:00:00Z')`, alert, rule); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.Exec(ctx, `INSERT INTO maintenance_alert_marks (alert_id, kind, rule_id, created_ms) VALUES (?, ?, ?, ?)`,
+					alert, kind, rule, now.Add(-time.Hour).UnixMilli()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			sent := map[string]int{}
+			svc := New(Options{DB: db, Now: c.now,
+				Summary: func(context.Context, *Summary) error { sent["channels"]++; return nil },
+				SummaryMail: func(_ context.Context, sum *Summary, addr string) error {
+					if len(sum.Items) != 2 || sum.Collected != (kind == MarkMail) {
+						t.Errorf("%s: %s gets %+v", kind, addr, sum)
+					}
+					sent[addr]++
+					if addr == "never@example.org" || addr == "two@example.org" && sent[addr] < 3 {
+						return errors.New("SMTP offline")
+					}
+					return nil
+				}})
+			open := func() (waiting, marks int) {
+				if err := db.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM maintenance_summary_queue), (SELECT COUNT(*) FROM maintenance_alert_marks WHERE summarized_ms = 0)`).Scan(&waiting, &marks); err != nil {
+					t.Fatal(err)
+				}
+				return waiting, marks
+			}
+			svc.Sweep(ctx)
+			svc.Sweep(ctx)
+			if waiting, marks := open(); sent["one@example.org"] != 1 || sent["two@example.org"] != 1 || waiting != 2 || marks != 2 {
+				t.Errorf("%s: at first sent %v, %d destinations and %d alerts wait, want one try each, 2 and 2", kind, sent, waiting, marks)
+			}
+			for ; c.now().Before(now.Add(4 * 24 * time.Hour)); c.set(c.now().Add(time.Minute * 5)) {
+				svc.Sweep(ctx)
+			}
+			if waiting, marks := open(); sent["one@example.org"] != 1 || sent["two@example.org"] != 3 || sent["channels"] != channels || waiting != 0 || marks != 0 {
+				t.Errorf("%s: sent %v, %d destinations and %d alerts wait", kind, sent, waiting, marks)
+			}
+			if n := sent["never@example.org"]; n < 10 || n > 40 {
+				t.Errorf("%s: %d tries in three days for the one that never works", kind, n)
+			}
 		}
 	})
 }

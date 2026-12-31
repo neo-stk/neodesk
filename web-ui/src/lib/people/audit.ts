@@ -143,6 +143,8 @@ const VALUES: Readonly<Record<string, string>> = {
 	'queued for approval (managed mode)': 'audit.value_queued_managed',
 	idle: 'audit.value_idle',
 	support: 'audit.value_support',
+	// The status of a response action whose result the device can't tell
+	not_known: 'device_response.status_not_known',
 	// How an unattended caller came, and why the server refused one
 	console: 'audit.value_via_console',
 	desktop: 'audit.value_via_desktop',

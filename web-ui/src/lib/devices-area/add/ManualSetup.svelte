@@ -342,7 +342,7 @@
 								end={externalMark}
 							/>
 							<ListRow
-								href="/portal"
+								href={link('/portal')}
 								title={t('keys.portal_title')}
 								sub={t('keys.portal_sub')}
 								chevron={false}

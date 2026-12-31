@@ -37,6 +37,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
 )
@@ -99,6 +100,9 @@ func refusalAnswer(err error) map[string]any {
 // The client shows it after "did not accept this computer:".
 const joinProofRefusal = "This computer's ID is already enrolled on this server. Update NeoDesk on this computer and open the invite again, or ask your administrator to delete the device in the console."
 
+// otherMachineRefusal refuses an ID the server knows with another uuid.
+const otherMachineRefusal = "Device ID is already registered to a different machine"
+
 // revokedRefusal and blockedRefusal refuse an ID on the blocklist: one a
 // device revoke put there, and one blocked for another reason.
 const (
@@ -123,7 +127,7 @@ func refusalCode(refusal string) string {
 		return "device_removed"
 	case "Device enrollment was rejected":
 		return "device_rejected"
-	case "Device ID is already registered to a different machine":
+	case otherMachineRefusal:
 		return "other_machine"
 	case keyChangedRefusal:
 		return "key_changed"
@@ -557,6 +561,11 @@ func (s *Server) admissionRefusal(dev *onboardDevice, proved bool) (refusal, unp
 	if err != nil {
 		return "", "", fmt.Errorf("load device: %w", err)
 	}
+	if dev.Temporary {
+		if refusal, err := s.quickSupportRefusal(req, existing); err != nil || refusal != "" {
+			return refusal, "", err
+		}
+	}
 	if existing == nil {
 		return "", "", nil
 	}
@@ -580,7 +589,7 @@ func (s *Server) admissionRefusal(dev *onboardDevice, proved bool) (refusal, unp
 		return joinProofRefusal, "empty_uuid", nil
 	}
 	if req.UUID != "" && existing.UUID != "" && !sameDeviceUUID(existing.UUID, req.UUID) {
-		return "Device ID is already registered to a different machine", "", nil
+		return otherMachineRefusal, "", nil
 	}
 	if req.PublicKey == "" {
 		return "", "", nil
@@ -616,6 +625,54 @@ func (s *Server) admissionRefusal(dev *onboardDevice, proved bool) (refusal, unp
 	return "", "", nil
 }
 
+// quickSupportRefusal answers why a quick support session can't run under the
+// ID its app names, "" when it can. The app names its computer by ID and uuid:
+// both fit the device, or the computer that waits for approval. A temporary
+// device without a uuid is its session's until that ends.
+func (s *Server) quickSupportRefusal(req *EnrollmentRequest, existing *db.Peer) (string, error) {
+	switch {
+	case existing == nil:
+		waits, err := s.waitsForQuickSupport(req)
+		if err != nil {
+			return "", err
+		}
+		if waits == queuedForAnotherComputer {
+			return otherMachineRefusal, nil
+		}
+	case existing.UUID != "":
+		if !sameDeviceUUID(existing.UUID, req.UUID) {
+			return otherMachineRefusal, nil
+		}
+	case existing.DeviceType == onboardDeviceType:
+		session, err := s.db.GetConfig(quickSupportDevicePrefix + req.DeviceID)
+		if err != nil {
+			return "", fmt.Errorf("read the device's session: %w", err)
+		}
+		if session != "" {
+			return otherMachineRefusal, nil
+		}
+	}
+	return "", nil
+}
+
+// waitsForQuickSupport is whose join request waits under the ID of a quick
+// support session's app, told by the uuid.
+func (s *Server) waitsForQuickSupport(req *EnrollmentRequest) (queuedFor, error) {
+	raw, err := s.db.GetConfig(pendingDevicePrefix + req.DeviceID)
+	if err != nil {
+		return queuedForUnknown, fmt.Errorf("read waiting request: %w", err)
+	}
+	var queued pendingDeployEntry
+	if raw == "" {
+		return queuedForNobody, nil
+	}
+	if json.Unmarshal([]byte(raw), &queued) != nil {
+		return queuedForUnknown, nil
+	}
+	queued.PublicKey = ""
+	return requestQueuedFor(queued, req), nil
+}
+
 // keptOut is why the server keeps a device ID out whoever comes with it: it
 // is banned, was removed or its enrollment was rejected; "" when it doesn't.
 func (s *Server) keptOut(id string) (string, error) {
@@ -646,10 +703,12 @@ func (s *Server) keptOut(id string) (string, error) {
 // admitOnboardDevice makes the device approved: a device the server does
 // not know becomes a peer (also in managed and locked mode: the code or
 // the session is the operator's approval). It takes the device out of the
-// queue of pending enrollments and gives it the display name. created
-// reports a new peer. A known device keeps its name when the console
-// gives none and always for a temporary device. proved asks a known device
-// for the proof of its key (a join, admissionRefusal).
+// queue of pending enrollments and gives it the display name. A quick
+// support session takes only its own computer out of the queue and leaves
+// a computer that is enrolled as it is. created reports a new peer. A
+// known device keeps its name when the console gives none and always for a
+// temporary device. proved asks a known device for the proof of its key (a
+// join, admissionRefusal).
 func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved bool) (created bool, err error) {
 	req := dev.enrollment()
 	reason, unproved, err := s.admissionRefusal(dev, proved)
@@ -704,9 +763,19 @@ func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved 
 		_ = s.db.SetConfig("device_display_name_"+req.DeviceID, name)
 		_ = s.db.UpdatePeerFields(req.DeviceID, map[string]string{"display_name": name, "note": name})
 	}
-	_ = s.db.DeleteConfig(pendingDevicePrefix + req.DeviceID)
-	// It came in with the key the server knows
-	_ = s.db.DeleteConfig(deviceKeyRequestPrefix + req.DeviceID)
+	waits := queuedForThisComputer
+	if dev.Temporary {
+		if waits, err = s.waitsForQuickSupport(req); err != nil {
+			log.Printf("[API] The join request of quick support device %s stays: %v", req.DeviceID, err)
+		}
+	}
+	if waits == queuedForThisComputer && (created || !dev.Temporary) {
+		_ = s.db.DeleteConfig(pendingDevicePrefix + req.DeviceID)
+	}
+	if created || !dev.Temporary {
+		// It came in with the key the server knows
+		_ = s.db.DeleteConfig(deviceKeyRequestPrefix + req.DeviceID)
+	}
 	if s.auditLog != nil && created {
 		mode := "join_code"
 		if dev.Temporary {

@@ -51,7 +51,8 @@
 //     alerts'), otherwise catalogue.Severity of the row's level. An
 //     acknowledgement keeps its row's level and carries the alert's
 //     severity in alert.severity only.
-//   - outcome is catalogue.Outcome; origin is server.
+//   - outcome is catalogue.Outcome, for a response action that ended by
+//     the status in its details (unknown for not_known); origin is server.
 //   - subject is the event's, or the row's description where the event
 //     has none or only repeats the action (audit entries and sign-ins).
 //

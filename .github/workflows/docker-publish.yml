@@ -7,12 +7,16 @@
 #
 # Tags:
 #   - main: dev, sha-<commit>
-#   - a pushed v* tag: the version (3.6.0-rc.1), the tag (v3.6.0-rc.1),
-#     major.minor for a stable release, and latest when
+#   - a v* tag, called by release-go.yml: the version (3.6.0-rc.1), the tag
+#     (v3.6.0-rc.1), major.minor for a stable release, and latest when
 #     scripts/docker-latest.sh says so: always for a stable release, for a
 #     pre-release while there is no stable release and no newer pre-release
-#   - workflow_dispatch on a v* tag with tag empty/latest: as a pushed tag;
-#     tag=dev: dev, sha-<commit>; else the custom tag
+#   - workflow_dispatch: tag=dev on main: dev, sha-<commit>; a custom tag that
+#     starts with dev- or test- on any branch, and no other tag
+#
+# A release's images are built without the layer cache in the registry, and
+# their digests go back to release-go.yml (output images), which signs the
+# list with the release. Both platforms have to be there for a release.
 #
 # Pushes to main: build ONLY on CI version-bump subjects
 # (`chore: bump version … [version-bump]`) so the GHCR image VERSION matches
@@ -23,33 +27,40 @@
 #
 # Note: pushes and releases made with GITHUB_TOKEN start no workflow, so
 # version-bump.yml dispatches this workflow on main with tag=dev after each
-# successful bump, and a v* tag starts it by its push, not through the
-# release release-go.yml makes for it. GitHub starts no workflow for tags
-# pushed more than three at a time.
+# successful bump. GitHub starts no workflow for tags pushed more than three
+# at a time.
 #
 # Phase 1 (amd64) then Phase 2 (native ubuntu-24.04-arm). AIO :dev is
 # multi-arch again; ARM runs last so amd64 still publishes if ARM fails
-# (soft-merge). Native ARM avoids the old QEMU/npm 6h limit.
+# (soft-merge, not for a release). Native ARM avoids the old QEMU/npm 6h limit.
 #
-# Triggers: push main (path-filtered), push of a v* tag, manual
+# Triggers: push main (path-filtered), release-go.yml on a v* tag, manual
 # =============================================================================
 
 name: Build & Publish Docker Images
 
 on:
+  workflow_call:
+    inputs:
+      release:
+        description: 'The images of the v* tag the calling workflow runs on'
+        required: true
+        type: boolean
+    outputs:
+      images:
+        description: 'One line for each image and platform: name, platform, digest'
+        value: ${{ jobs.digests.outputs.images }}
+
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Image tag (empty or latest = push latest + the version, only when run on a v* tag; else custom tag). Use tag=dev for multi-arch :dev (amd64+arm64); custom tip tags such as dev-arm still work.'
-        required: false
-        default: 'latest'
+        description: 'dev (on main, amd64 and arm64), or a tag of your own that starts with dev- or test-'
+        required: true
+        default: 'dev'
         type: string
 
   push:
     branches: [main]
-    # The paths below apply to main only; GitHub does not filter tag
-    # pushes by path.
-    tags: ['v*']
     paths:
       - 'install/docker-compose*.yml'
       - 'docker/**'
@@ -82,13 +93,13 @@ jobs:
       latest: ${{ steps.latest.outputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Validate manual publish tag
-        # Tags are checked out as `refs/tags/vX.Y.Z`; only a run on a release
-        # tag may publish `latest`. main is the development branch.
-        if: github.event_name == 'workflow_dispatch' && (github.event.inputs.tag == '' || github.event.inputs.tag == 'latest') && !startsWith(github.ref, 'refs/tags/')
-        run: |
-          echo "::error::The latest tag may only be published from a release tag. Use tag=dev or a custom test tag such as dev-arm."
-          exit 1
+      - name: Check which tag this run may publish
+        # The version tags and latest come with a release, whose signed list
+        # names the digests of its images
+        env:
+          RELEASE: ${{ inputs.release }}
+          TAG: ${{ github.event.inputs.tag }}
+        run: bash scripts/docker-publish-tag.sh
       - id: ver
         run: |
           if [ -f VERSION ]; then
@@ -186,6 +197,7 @@ jobs:
     outputs:
       tags: ${{ steps.meta.outputs.tags }}
       json: ${{ steps.meta.outputs.json }}
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -223,6 +235,7 @@ jobs:
       # The layer cache lives in the image's own package as the
       # buildcache-<arch> tag, not in the Actions cache: its blobs filled the
       # repository's 10 GB there and pushed out the Go test caches CI needs.
+      # A release neither reads nor writes it: any branch's build may write it.
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -234,8 +247,8 @@ jobs:
             NEODESK_COMMIT_SHA=${{ github.sha }}
             NEODESK_IMAGE_VERSION=${{ needs.read-version.outputs.version }}
             NEODESK_PRODUCT_VERSION=${{ needs.read-version.outputs.version }}
-          cache-from: type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk-server:buildcache-amd64
-          cache-to: type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk-server:buildcache-amd64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+          cache-from: ${{ !inputs.release && format('type=registry,ref={0}/neodesk-server:buildcache-amd64', needs.read-version.outputs.image_prefix) || '' }}
+          cache-to: ${{ !inputs.release && format('type=registry,ref={0}/neodesk-server:buildcache-amd64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', needs.read-version.outputs.image_prefix) || '' }}
           platforms: linux/amd64
 
       - name: Export image digest
@@ -270,6 +283,7 @@ jobs:
       packages: write
     outputs:
       tags: ${{ steps.meta.outputs.tags }}
+      digest: ${{ steps.build.outputs.digest }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -322,9 +336,9 @@ jobs:
             NEODESK_IMAGE_VERSION=${{ needs.read-version.outputs.version }}
             NEODESK_PRODUCT_VERSION=${{ needs.read-version.outputs.version }}
           cache-from: |
-            type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk:buildcache-amd64
-            type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk-server:buildcache-amd64
-          cache-to: type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk:buildcache-amd64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+            ${{ !inputs.release && format('type=registry,ref={0}/neodesk:buildcache-amd64', needs.read-version.outputs.image_prefix) || '' }}
+            ${{ !inputs.release && format('type=registry,ref={0}/neodesk-server:buildcache-amd64', needs.read-version.outputs.image_prefix) || '' }}
+          cache-to: ${{ !inputs.release && format('type=registry,ref={0}/neodesk:buildcache-amd64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', needs.read-version.outputs.image_prefix) || '' }}
           platforms: ${{ steps.plats.outputs.platforms }}
 
       - name: Export image digest
@@ -368,6 +382,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -395,8 +411,8 @@ jobs:
             NEODESK_COMMIT_SHA=${{ github.sha }}
             NEODESK_IMAGE_VERSION=${{ needs.read-version.outputs.version }}
             NEODESK_PRODUCT_VERSION=${{ needs.read-version.outputs.version }}
-          cache-from: type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/${{ matrix.image }}:buildcache-arm64
-          cache-to: type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/${{ matrix.image }}:buildcache-arm64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+          cache-from: ${{ !inputs.release && format('type=registry,ref={0}/{1}:buildcache-arm64', needs.read-version.outputs.image_prefix, matrix.image) || '' }}
+          cache-to: ${{ !inputs.release && format('type=registry,ref={0}/{1}:buildcache-arm64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', needs.read-version.outputs.image_prefix, matrix.image) || '' }}
           platforms: linux/arm64
 
       - name: Export image digest
@@ -433,6 +449,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -461,9 +479,9 @@ jobs:
             NEODESK_IMAGE_VERSION=${{ needs.read-version.outputs.version }}
             NEODESK_PRODUCT_VERSION=${{ needs.read-version.outputs.version }}
           cache-from: |
-            type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk:buildcache-arm64
-            type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk-server:buildcache-arm64
-          cache-to: type=registry,ref=${{ needs.read-version.outputs.image_prefix }}/neodesk:buildcache-arm64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+            ${{ !inputs.release && format('type=registry,ref={0}/neodesk:buildcache-arm64', needs.read-version.outputs.image_prefix) || '' }}
+            ${{ !inputs.release && format('type=registry,ref={0}/neodesk-server:buildcache-arm64', needs.read-version.outputs.image_prefix) || '' }}
+          cache-to: ${{ !inputs.release && format('type=registry,ref={0}/neodesk:buildcache-arm64,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true', needs.read-version.outputs.image_prefix) || '' }}
           platforms: linux/arm64
 
       - name: Export image digest
@@ -483,13 +501,15 @@ jobs:
 
   # Soft-merge: require amd64 success; include ARM digests when present.
   # ARM failure still publishes amd64-only (or partial) tags so the channel stays live.
+  # A release needs both platforms.
   merge-images:
     needs: [read-version, ghcr-preflight, build-server, build-allinone, build-arm64, build-aio-arm64]
     if: |
       always() &&
       needs.read-version.result == 'success' &&
       needs.build-server.result == 'success' &&
-      needs.build-allinone.result == 'success'
+      needs.build-allinone.result == 'success' &&
+      (!inputs.release || (needs.build-arm64.result == 'success' && needs.build-aio-arm64.result == 'success'))
     strategy:
       fail-fast: false
       matrix:
@@ -601,6 +621,35 @@ jobs:
           format: table
           exit-code: 0
           severity: CRITICAL,HIGH
+
+  # The list a release signs: each build's own digest, not what a tag of the
+  # registry points at
+  digests:
+    needs: [read-version, build-server, build-allinone, build-arm64, build-aio-arm64, merge-images]
+    if: inputs.release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - id: list
+        env:
+          PREFIX: ${{ needs.read-version.outputs.image_prefix }}
+          AIO_AMD64: ${{ needs.build-allinone.outputs.digest }}
+          AIO_ARM64: ${{ needs.build-aio-arm64.outputs.digest }}
+          SERVER_AMD64: ${{ needs.build-server.outputs.digest }}
+          SERVER_ARM64: ${{ needs.build-arm64.outputs.digest }}
+        run: |
+          set -euo pipefail
+          {
+            echo "images<<IMAGES_END"
+            echo "${PREFIX}/neodesk linux/amd64 ${AIO_AMD64}"
+            echo "${PREFIX}/neodesk linux/arm64 ${AIO_ARM64}"
+            echo "${PREFIX}/neodesk-server linux/amd64 ${SERVER_AMD64}"
+            echo "${PREFIX}/neodesk-server linux/arm64 ${SERVER_ARM64}"
+            echo "IMAGES_END"
+          } | tee -a "$GITHUB_OUTPUT"
 
   update-description:
     needs: [read-version, merge-images]

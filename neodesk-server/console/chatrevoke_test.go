@@ -48,7 +48,7 @@ func revokeWorld(t *testing.T) (*world, *wstest.Client, int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	apiSrv.SetDeviceChat(w.s)
+	apiSrv.SetDeviceChat(w.s.DeviceChatHandler())
 	front := httptest.NewServer(apiSrv.ListenerHandler())
 	t.Cleanup(front.Close)
 	watch, stop := context.WithCancel(ctx)

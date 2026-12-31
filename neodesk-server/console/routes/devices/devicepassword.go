@@ -269,6 +269,10 @@ func (h *handlers) devicePasswordReveal(w http.ResponseWriter, r *http.Request) 
 	}
 	if !res.OK {
 		h.passwordRefused(r, "show", id, res.Reason)
+		if res.Reason == stepup.TooManyCodes {
+			stepup.Refuse(w, r, h.d.Authn, acct, res)
+			return
+		}
 		if res.Reason == stepup.Locked {
 			w.Header().Set("Retry-After", strconv.FormatInt(res.RetryAfter, 10))
 			answer(w, r, http.StatusTooManyRequests, failure{Error: res.Reason})

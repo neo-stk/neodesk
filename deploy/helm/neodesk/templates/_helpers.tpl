@@ -60,6 +60,14 @@ server refuses them too, at its start). */}}
 {{- end -}}
 {{- end -}}
 
+{{/* Set when an old and a new pod can run side by side during an upgrade:
+several replicas, or one with a ReadWriteMany volume, PostgreSQL and
+Valkey. */}}
+{{- define "neodesk.rolling" -}}
+{{- $shared := and (eq .Values.persistence.accessMode "ReadWriteMany") .Values.postgresql.url (include "neodesk.valkeyURL" .) -}}
+{{- if or (gt (int .Values.replicaCount) 1) .Values.autoscaling.enabled $shared -}}true{{- end -}}
+{{- end -}}
+
 {{/* The port the server's /metrics is on: metrics.port, else the API port,
 and the name of that port on the pod. */}}
 {{- define "neodesk.metricsPort" -}}

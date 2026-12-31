@@ -709,13 +709,19 @@ comes from Wazuh.
 ## The enrolment key
 
 The server reserves the install first (one per device and connection),
-then registers the agent with `POST /agents` under the name
-`<host name>-<device id>` (the host name reduced to `[A-Za-z0-9_.-]`),
-reads back its registration time, puts it into the connection's agent
+then makes a key and registers the agent with it (`POST /agents/insert`)
+under the name `<host name>-<device id>` (the host name reduced to
+`[A-Za-z0-9_.-]`), reads back its registration time, puts it into the connection's agent
 group when the connection names one, and keeps the registration with the
 key's fingerprint. It reuses an agent it registered before only when
 Wazuh's id and registration time are still the recorded ones; when they
 can't be read it refuses.
+
+Wazuh can give the registration up after 10 seconds (error 3021) and still
+do it later. The install then ends with `registration_pending`. The next
+one finds the name taken and goes on with that agent when Wazuh has it with
+the key of the earlier request; any other agent of the name is left alone
+(`agent_name_taken`). NeoDesk remembers those requests until it restarts.
 
 The key is sealed with the integrations' Box into the table
 `wazuh_enrolments`, bound to the install's `ref`, the fleet run, the

@@ -79,3 +79,9 @@ func resolvePeerForClient(database Database, clientID, clientUUID string) (*Peer
 	}
 	return nil, nil
 }
+
+// SignInsEndedKey is the server_config key of the time (Unix seconds) at
+// which a restore of a backup ended every sign-in. The API refuses an
+// organization's sign-in token issued before it; an account's token ends
+// by the account's credentials_changed_at.
+const SignInsEndedKey = "sign_ins_ended_at"

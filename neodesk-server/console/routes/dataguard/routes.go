@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -22,11 +24,20 @@ import (
 type handlers struct {
 	db  *store.DB
 	log *kit.Logger
+	// scope is the device scope of the account of a request, nil when it
+	// sees every device
+	scope func(r *http.Request) (*access.DeviceScope, error)
 }
 
 // Register adds the group's routes below the mount.
 func Register(d *kit.Deps) {
 	h := &handlers{db: d.Store, log: d.Log.Child("DataGuard")}
+	h.scope = func(r *http.Request) (*access.DeviceScope, error) {
+		ctx := r.Context()
+		return d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {
+			return d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
+		})
+	}
 	r := d.Router
 	r.Get("/policies", h.policies, d.RequireAuth, d.RequirePermission("device.view"))
 	r.Get("/policies/{id}", h.policy, d.RequireAuth, d.RequirePermission("device.view"))
@@ -62,7 +73,8 @@ func policyID(r *http.Request) (id jsbind.Value, ok bool) {
 	return jsbind.Number(n), true
 }
 
-// policies answers GET policies: every policy with its rules as a list.
+// policies answers GET policies: every policy with its rules as a list. An
+// account with a device scope gets those for its devices (cutPolicy).
 func (h *handlers) policies(w http.ResponseWriter, r *http.Request) {
 	policies, err := listPolicies(r.Context(), h.db)
 	if err != nil {
@@ -70,7 +82,19 @@ func (h *handlers) policies(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusInternalServerError, "Failed to fetch policies")
 		return
 	}
-	kit.JSON(w, r, http.StatusOK, policies)
+	scope, err := h.scope(r)
+	if err != nil {
+		h.log.Error("GET /policies error:", err)
+		fail(w, r, http.StatusInternalServerError, "Failed to fetch policies")
+		return
+	}
+	mine := make([]row, 0, len(policies))
+	for _, p := range policies {
+		if cutPolicy(p, scope) {
+			mine = append(mine, p)
+		}
+	}
+	kit.JSON(w, r, http.StatusOK, mine)
 }
 
 // policy answers GET policies/{id}.
@@ -86,7 +110,13 @@ func (h *handlers) policy(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusInternalServerError, "Failed to fetch policy")
 		return
 	}
-	if policy == nil {
+	scope, err := h.scope(r)
+	if err != nil {
+		h.log.Error("GET /policies/:id error:", err)
+		fail(w, r, http.StatusInternalServerError, "Failed to fetch policy")
+		return
+	}
+	if policy == nil || !cutPolicy(*policy, scope) {
 		fail(w, r, http.StatusNotFound, "Policy not found")
 		return
 	}
@@ -339,7 +369,8 @@ func windowOf(text string, isEnd bool) (window, bool) {
 // events answers GET events?device_id=&event_source=&event_type=&limit=
 // &from=&to=: the reported events, newest first, 500 at most. limit,
 // when given, is a whole number from 1 to 500; from and to are times, a
-// date alone as to taking in that whole day. Anything else is 400.
+// date alone as to taking in that whole day. Anything else is 400. An
+// account with a device scope gets the events of its devices.
 func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
 	query := func(name string) string { return filterText(r.URL.RawQuery, name) }
 	filter := eventFilter{
@@ -362,6 +393,12 @@ func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var err error
+	if filter.Scope, err = h.scope(r); err != nil {
+		h.log.Error("GET /events error:", err)
+		fail(w, r, http.StatusInternalServerError, "Failed to fetch events")
+		return
+	}
 	events, err := listEvents(r.Context(), h.db, filter)
 	if err != nil {
 		h.log.Error("GET /events error:", err)
@@ -371,9 +408,15 @@ func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, events)
 }
 
-// stats answers GET stats.
+// stats answers GET stats, over the events events shows the account.
 func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
-	stats, err := countEvents(r.Context(), h.db)
+	scope, err := h.scope(r)
+	if err != nil {
+		h.log.Error("GET /stats error:", err)
+		fail(w, r, http.StatusInternalServerError, "Failed to fetch stats")
+		return
+	}
+	stats, err := countEvents(r.Context(), h.db, scope)
 	if err != nil {
 		h.log.Error("GET /stats error:", err)
 		fail(w, r, http.StatusInternalServerError, "Failed to fetch stats")

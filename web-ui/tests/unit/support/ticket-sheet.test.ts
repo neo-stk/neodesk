@@ -337,3 +337,57 @@ describe('your own comments', () => {
 		expect(calls.filter((c) => !c.startsWith('GET'))).toEqual(['DELETE /api/tickets/3/comments/1']);
 	});
 });
+
+describe('external ticket links and synced comments', () => {
+	test('renders safe https link, refuses javascript URL as anchor, and locks synced comment', async () => {
+		vi.stubGlobal('fetch', async () => {
+			const ticket = {
+				id: 9,
+				title: 'VPN',
+				status: 'open',
+				priority: 'medium',
+				comments: [
+					{
+						id: 11,
+						author: 'demo',
+						body: 'From Zammad',
+						from: 'sync',
+						created_at: '2026-12-28 10:00:00'
+					}
+				],
+				attachments: [],
+				external_links: [
+					{
+						connection_id: 'tsy_1',
+						connection_name: 'Zammad',
+						kind: 'zammad',
+						remote_id: '50',
+						remote_number: '90050',
+						remote_url: 'https://zammad.example/#ticket/zoom/50'
+					},
+					{
+						connection_id: 'tsy_2',
+						connection_name: 'Unsafe',
+						kind: 'zammad',
+						remote_id: '51',
+						remote_number: '90051',
+						remote_url: 'javascript:alert(1)'
+					}
+				]
+			};
+			return new Response(JSON.stringify(ticket), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		});
+		signIn('operator', ['device.view', 'device.edit']);
+		render(TicketSheet, { ...props, id: 9 });
+		await vi.waitFor(() => expect(screen.queryByText('From Zammad')).not.toBeNull());
+		const link = screen.getByRole('link', { name: 'Zammad #90050' });
+		expect(link.getAttribute('href')).toBe('https://zammad.example/#ticket/zoom/50');
+		expect(screen.queryByRole('link', { name: 'Unsafe #90051' })).toBeNull();
+		expect(screen.getByText('Unsafe #90051')).toBeTruthy();
+		expect(screen.getByText(/ticketsync\.comment_synced/)).toBeTruthy();
+		expect(screen.queryByRole('button', { name: 'tickets.comment_actions' })).toBeNull();
+	});
+});

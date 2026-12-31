@@ -79,6 +79,7 @@ type Service struct {
 	directory []DirectoryEntry
 	cached    bool
 	loadedAt  time.Time
+	changes   int64 // counts what forget dropped
 	pending   map[int64]*pendingSync
 	running   sync.WaitGroup
 }
@@ -116,6 +117,7 @@ type Result struct {
 
 func (s *Service) forget() {
 	s.mu.Lock()
+	s.changes++
 	s.cached = false
 	s.directory = nil
 	s.mu.Unlock()
@@ -124,22 +126,24 @@ func (s *Service) forget() {
 // ResetCache drops the cached list of who has a picture.
 func (s *Service) ResetCache() { s.forget() }
 
-// storePicture fetches or decodes a picture and stores it for the user.
+// storePicture fetches or decodes a picture, stores it for the user and
+// reports whether it did (setUserAvatar).
 // A picture of the profile, whose address every account sets, never comes
 // from a private network; one from single sign-on may come from the LAN,
 // where identity providers often run.
-func (s *Service) storePicture(ctx context.Context, userID int64, picture, source string) error {
+func (s *Service) storePicture(ctx context.Context, userID int64, picture, source string) (bool, error) {
 	opts := s.fetch
 	opts.RefusePrivate = source == "profile"
 	img, err := LoadPicture(ctx, picture, opts)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if err := setUserAvatar(ctx, s.db, userID, img, source); err != nil {
-		return err
+	stored, err := setUserAvatar(ctx, s.db, userID, img, source)
+	if err != nil {
+		return false, err
 	}
 	s.forget()
-	return nil
+	return stored, nil
 }
 
 func failed(err error) Result {
@@ -167,8 +171,8 @@ type Claims interface {
 //     single sign-on is removed, "cleared"
 //   - an address or a data URL: fetched or decoded and stored, "stored";
 //     when that fails the old picture stays and the result is "failed"
-//   - either of the last two while the user has a picture they uploaded:
-//     nothing changes, "skipped"
+//   - either of the last two while the user has a picture they uploaded,
+//     also when they do so during the fetch: nothing changes, "skipped"
 //
 // A failure is logged and never returned as an error: a picture must not
 // stop a sign-in.
@@ -188,8 +192,13 @@ func (s *Service) SyncOIDCPicture(ctx context.Context, userID int64, exchange Cl
 				s.forget()
 				return Result{Action: "cleared"}
 			}
-		} else if err = s.storePicture(ctx, userID, picture, SourceOIDC); err == nil {
-			return Result{Action: "stored"}
+		} else {
+			var stored bool
+			if stored, err = s.storePicture(ctx, userID, picture, SourceOIDC); stored {
+				return Result{Action: "stored"}
+			} else if err == nil {
+				return Result{Action: "skipped"}
+			}
 		}
 	}
 	result := failed(err)
@@ -270,7 +279,7 @@ func (s *Service) SyncProfileAvatarURL(ctx context.Context, userID int64, avatar
 	case !hasPrefixFold(value, "http://") && !hasPrefixFold(value, "https://"):
 		return Result{Action: "failed", Code: "invalid_url"}
 	default:
-		if err = s.storePicture(ctx, userID, value, "profile"); err == nil {
+		if _, err = s.storePicture(ctx, userID, value, "profile"); err == nil {
 			return Result{Action: "stored"}
 		}
 	}
@@ -308,7 +317,7 @@ func (s *Service) SetUploadedPicture(ctx context.Context, userID int64, declared
 		return Picture{}, refuse("type_mismatch", "Declared "+declared+" but the data is "+sniffed)
 	}
 	p := Picture{Image: Image{MimeType: sniffed, Data: data}, Version: ImageVersion(data)}
-	if err := setUserAvatar(ctx, s.db, userID, p, SourceUpload); err != nil {
+	if _, err := setUserAvatar(ctx, s.db, userID, p, SourceUpload); err != nil {
 		return Picture{}, err
 	}
 	s.forget()
@@ -346,7 +355,8 @@ func (v Versions) Fields(userID int64) (hasAvatar bool, version store.NullString
 }
 
 // loadDirectory returns the list of who has a picture, read from the
-// database when the kept one is older than 30 seconds or was dropped.
+// database when the kept one is older than 30 seconds or was dropped. A
+// list read while a picture changed is not kept: it may lack the change.
 func (s *Service) loadDirectory(ctx context.Context) ([]DirectoryEntry, error) {
 	s.mu.Lock()
 	if s.cached && s.now().Sub(s.loadedAt) <= directoryTTL {
@@ -354,13 +364,17 @@ func (s *Service) loadDirectory(ctx context.Context) ([]DirectoryEntry, error) {
 		s.mu.Unlock()
 		return entries, nil
 	}
+	changes := s.changes
 	s.mu.Unlock()
 	entries, err := listUserAvatarVersions(ctx, s.db)
 	if err != nil {
 		return nil, err
 	}
+	loadedAt := s.now()
 	s.mu.Lock()
-	s.directory, s.cached, s.loadedAt = entries, true, s.now()
+	if s.changes == changes {
+		s.directory, s.cached, s.loadedAt = entries, true, loadedAt
+	}
 	s.mu.Unlock()
 	return entries, nil
 }

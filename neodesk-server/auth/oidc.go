@@ -91,6 +91,12 @@ type OIDCResult struct {
 	// NameFromAddress: the provider gave no name, and Username is the part
 	// of Email before the @
 	NameFromAddress bool
+	// Provider and Subject are the person at the provider, for good: the
+	// name and the address can change. Provider is the protocol, the issuer
+	// and the client ID, as a client can get subjects of its own. Subject is
+	// the ID token's "sub"; "" without an ID token.
+	Provider string
+	Subject  string
 	// Account is the name of the NeoDesk account the sign-on is about, once
 	// it was looked up
 	Account string
@@ -772,6 +778,7 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 	// we trust the TLS connection to the IdP's token endpoint). Its nonce,
 	// issuer and audience must be the ones of this sign-in.
 	claims := make(map[string]interface{})
+	provider, subject := "", ""
 	if tokenResp.IDToken != "" {
 		parsed, err := parseJWTPayload(tokenResp.IDToken)
 		if err != nil {
@@ -780,6 +787,7 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 		if err := p.checkIDTokenClaims(parsed, stateEntry.Nonce, cfg); err != nil {
 			return nil, err
 		}
+		provider, subject = p.personOf(parsed, cfg)
 		claims = parsed
 	}
 
@@ -795,6 +803,8 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 	result := &OIDCResult{
 		Authenticated: true,
 		IDToken:       tokenResp.IDToken,
+		Provider:      provider,
+		Subject:       subject,
 	}
 
 	claimUsername := cfg.ClaimUsername
@@ -868,12 +878,7 @@ func (p *OIDCProvider) checkIDTokenClaims(claims map[string]interface{}, nonce s
 	if !audienceHas(claims["aud"], cfg.ClientID) {
 		return fmt.Errorf("ID token audience does not name the client")
 	}
-	p.mu.RLock()
-	issuer := cfg.IssuerURL
-	if p.discovery != nil && p.discovery.Issuer != "" {
-		issuer = p.discovery.Issuer
-	}
-	p.mu.RUnlock()
+	issuer := p.issuer(cfg)
 	if issuer == "" {
 		return nil
 	}
@@ -885,6 +890,33 @@ func (p *OIDCProvider) checkIDTokenClaims(claims map[string]interface{}, nonce s
 		return fmt.Errorf("ID token issuer %q is not %q", got, issuer)
 	}
 	return nil
+}
+
+// issuer is the provider's name for itself: the discovery document's, else
+// the configured issuer URL, "" when there is neither.
+func (p *OIDCProvider) issuer(cfg OIDCConfig) string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if p.discovery != nil && p.discovery.Issuer != "" {
+		return p.discovery.Issuer
+	}
+	return cfg.IssuerURL
+}
+
+// personOf returns the Provider and Subject of a checked ID token. Where
+// the provider's name is not the token's issuer (none is set, or one name
+// stands for many tenants), the subject counts only together with the
+// issuer.
+func (p *OIDCProvider) personOf(claims map[string]interface{}, cfg OIDCConfig) (provider, subject string) {
+	if subject, _ = claims["sub"].(string); subject == "" {
+		return "", ""
+	}
+	issuer := strings.TrimRight(p.issuer(cfg), "/")
+	got, _ := claims["iss"].(string)
+	if got = strings.TrimRight(got, "/"); got != issuer {
+		subject = got + " " + subject
+	}
+	return "oidc " + issuer + " " + cfg.ClientID, subject
 }
 
 // audienceHas reports whether an "aud" claim, a text or a list of texts,

@@ -65,22 +65,15 @@ func FuzzFilePaths(f *testing.F) {
 	})
 }
 
-// FuzzCommandOutput parses any output of df, wmic, /proc/meminfo,
-// systemctl and Get-Service without failing; df's disks are at least
-// 1 MiB, wmic's have a size, and listed services are on the allow list.
+// FuzzCommandOutput parses any output of df, /proc/meminfo, systemctl
+// and Get-Service without failing; the disks shown are at least 1 MiB, and
+// listed services are on the allow list.
 func FuzzCommandOutput(f *testing.F) {
-	f.Add("Mounted on Type 1B-blocks Used Avail\n/ ext4 100000000000 2 3\n")
+	f.Add("Filesystem Type 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 ext4 100000000 2 3 1% /\n")
 	f.Add("neodesk-server.service loaded active running x\n\"NeoDeskServer\",\"Running\",\"x\"")
 	f.Add("SwapTotal: 5 kB\nSwapFree: 9 kB\nMemTotal: 3 kB\n")
 	f.Fuzz(func(t *testing.T, text string) {
-		// wmic's sizes pass as long as they are numbers other than 0, a
-		// negative one too ("if (!size) return")
-		for _, d := range parseWMIC(text) {
-			if size := float64(d.Size); size == 0 || math.IsNaN(size) {
-				t.Fatalf("disk of size %v from %q", size, text)
-			}
-		}
-		for _, d := range parseDF(text) {
+		for _, d := range realDisks(parseDF(text)) {
 			if float64(d.Size) < 1024*1024 || pseudoFileSystems[d.FSType] {
 				t.Fatalf("disk %+v from %q", d, text)
 			}

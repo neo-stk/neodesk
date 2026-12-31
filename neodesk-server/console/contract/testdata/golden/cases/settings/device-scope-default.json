@@ -38,7 +38,8 @@
     "kind": "json",
     "json": {
      "data": {
-      "mode": "open"
+      "mode": "open",
+      "tickets_without_device": "all"
      },
      "success": true
     }

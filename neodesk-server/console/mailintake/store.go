@@ -416,6 +416,22 @@ func mailsFrom(ctx context.Context, q store.Querier, address string, since time.
 	return n, err
 }
 
+// openedSince counts the tickets a mailbox's mails opened since a time.
+func openedSince(ctx context.Context, q store.Querier, mailbox string, since time.Time) (int, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM mailintake_tickets WHERE mailbox_id = ? AND created_ms >= ?`, mailbox, since.UnixMilli()).Scan(&n)
+	return n, err
+}
+
+// placeInHour is which ticket within an hour a ticket was for its mailbox,
+// counted up to it: 1 for the first.
+func placeInHour(ctx context.Context, q store.Querier, ticket int64) (int, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM mailintake_tickets t JOIN mailintake_tickets o ON o.mailbox_id = t.mailbox_id
+		AND o.created_ms <= t.created_ms AND o.created_ms > t.created_ms - ? WHERE t.ticket_id = ?`, time.Hour.Milliseconds(), ticket).Scan(&n)
+	return n, err
+}
+
 // mailboxOfTicket is the mailbox that answers a ticket, "" for a ticket
 // no mail opened.
 func mailboxOfTicket(ctx context.Context, q store.Querier, ticket int64) (string, error) {

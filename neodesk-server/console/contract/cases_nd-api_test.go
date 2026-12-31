@@ -16,9 +16,7 @@ import (
 // own) and refuse a device token, the public identity and branding routes,
 // and the notification bell of the web app, which takes the session.
 //
-// Device requests carry no cookies and run signed out. The relay flows
-// with an agent on its signal socket are in ws-nd-relay; here are the
-// refusals and the answers without one. GET /api/nd/chat/history past its
+// Device requests carry no cookies and run signed out. GET /api/nd/chat/history past its
 // checks ended the old console's process (BUGS BD), so no case goes
 // there. Successes that would change what later groups read (a
 // registration of a demo device writes its address, an operator session
@@ -112,37 +110,6 @@ func init() {
 		dev(contract.Case{Name: "heartbeat", Method: "POST", Path: "/api/nd/heartbeat", Headers: device, Body: map[string]any{"device_id": "900100001"}}),
 		dev(contract.Case{Name: "heartbeat-without-claim", Method: "POST", Path: "/api/nd/heartbeat", Headers: other, Body: map[string]any{}}),
 		contract.Case{Name: "heartbeat-with-a-session", Method: "POST", Path: "/api/nd/heartbeat", Headers: device, NoCSRF: true, Body: map[string]any{"device_id": "900100001"}},
-
-		// Relay sessions without an agent online
-		dev(contract.Case{Name: "connect-without-token", Method: "POST", Path: "/api/nd/connect", Body: map[string]any{"target_id": "900100002"}}),
-		dev(contract.Case{Name: "connect-unknown-token", Method: "POST", Path: "/api/nd/connect", Headers: unknown, Body: map[string]any{"target_id": "900100002"}}),
-		dev(contract.Case{Name: "connect-without-target", Method: "POST", Path: "/api/nd/connect", Headers: device, Body: map[string]any{}}),
-		dev(contract.Case{
-			Name: "connect-initiator-mismatch", Method: "POST", Path: "/api/nd/connect", Headers: device,
-			Body: map[string]any{"target_id": "900100002", "initiator_id": "900100003"},
-		}),
-		dev(contract.Case{Name: "connect-unknown-target", Method: "POST", Path: "/api/nd/connect", Headers: device, Body: map[string]any{"target_id": "contract-none"}}),
-		dev(contract.Case{
-			Name: "connect-offline-target", Method: "POST", Path: "/api/nd/connect", Headers: device,
-			Body:          map[string]any{"target_id": "900100002", "initiator_id": "900100001", "public_key": "contract-pk"},
-			Capture:       map[string]string{"session": "session_id"},
-			CaptureSecret: map[string]string{"nd_initiator_token": "token"},
-		}),
-		dev(contract.Case{Name: "session-as-initiator", Path: "/api/nd/session/{session}", Headers: device}),
-		dev(contract.Case{Name: "session-as-target", Path: "/api/nd/session/{session}", Headers: other}),
-		dev(contract.Case{Name: "session-without-token", Path: "/api/nd/session/{session}"}),
-		dev(contract.Case{Name: "session-unknown", Path: "/api/nd/session/contract-none", Headers: device}),
-		dev(contract.Case{Name: "heartbeat-of-the-target", Method: "POST", Path: "/api/nd/heartbeat", Headers: other, Body: map[string]any{"device_id": "900100002"},
-			Volatile: []string{"pending_connections[0].created_at"}}),
-		dev(contract.Case{Name: "session-delete-unknown", Method: "DELETE", Path: "/api/nd/session/contract-none", Headers: device}),
-		dev(contract.Case{Name: "session-delete", Method: "DELETE", Path: "/api/nd/session/{session}", Headers: device}),
-		dev(contract.Case{Name: "session-after-delete", Path: "/api/nd/session/{session}", Headers: device}),
-		dev(contract.Case{Name: "peers", Path: "/api/nd/peers", Headers: device}),
-		dev(contract.Case{Name: "peers-without-token", Path: "/api/nd/peers"}),
-		dev(contract.Case{Name: "peer", Path: "/api/nd/peer/900100002", Headers: device}),
-		dev(contract.Case{Name: "peer-banned", Path: "/api/nd/peer/900100028", Headers: device}),
-		dev(contract.Case{Name: "peer-unknown", Path: "/api/nd/peer/contract-none", Headers: device}),
-		dev(contract.Case{Name: "peer-unknown-token", Path: "/api/nd/peer/900100002", Headers: unknown}),
 
 		// Help requests and chat of the agent
 		dev(contract.Case{Name: "help-request-without-token", Method: "POST", Path: "/api/nd/help-request", Body: map[string]any{"device_id": "900100001"}}),

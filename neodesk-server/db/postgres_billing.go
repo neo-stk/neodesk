@@ -1,8 +1,11 @@
 package db
 
 import (
+	"errors"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/money"
@@ -319,6 +322,23 @@ func (pg *PostgresDB) UpdateBillingSession(sess *BillingSession) error {
 	return err
 }
 
+func (pg *PostgresDB) KeepBillingSessions(ids []string, at time.Time) error {
+	_, err := pg.pool.Exec(pg.ctx, `UPDATE billing_sessions SET updated_at = $1 WHERE ended_at IS NULL AND id = ANY($2)`, at, ids)
+	return err
+}
+
+func (pg *PostgresDB) TakeLostBillingSession(before, now time.Time) (*BillingSession, error) {
+	sess, err := scanBillingSessionPG(pg.pool.QueryRow(pg.ctx,
+		`UPDATE billing_sessions SET ended_at = COALESCE(ended_at, updated_at), updated_at = $2
+		 WHERE id = (SELECT id FROM billing_sessions WHERE status = 'active' AND updated_at < $1
+		 	ORDER BY updated_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+		 RETURNING `+billingSessionCols, before, now))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return sess, err
+}
+
 func (pg *PostgresDB) ListBillingSessions(filter BillingSessionFilter) ([]*BillingSession, error) {
 	limit := filter.Limit
 	if limit <= 0 || limit > 500 {
@@ -347,6 +367,11 @@ func (pg *PostgresDB) ListBillingSessions(filter BillingSessionFilter) ([]*Billi
 	if filter.DeviceID != "" {
 		conds = append(conds, "device_id = $"+itoa(idx))
 		args = append(args, filter.DeviceID)
+		idx++
+	}
+	if filter.DeviceIDs != nil {
+		conds = append(conds, "device_id = ANY($"+itoa(idx)+")")
+		args = append(args, filter.DeviceIDs)
 		idx++
 	}
 
@@ -424,23 +449,29 @@ func (pg *PostgresDB) GetBillingWorkReportBySession(sessionID string) (*BillingW
 	return &r, nil
 }
 
-func (pg *PostgresDB) ListBillingWorkReports(orgID string, limit int) ([]*BillingWorkReport, error) {
+func (pg *PostgresDB) ListBillingWorkReports(filter BillingReportFilter) ([]*BillingWorkReport, error) {
+	limit := filter.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
 
 	query := `SELECT w.id, w.session_id, w.operator_id, w.summary, w.category, w.ticket_ref, w.created_at
 		FROM billing_work_reports w`
+	var conds []string
 	var args []any
-	if orgID != "" {
-		query += ` INNER JOIN billing_sessions s ON s.id = w.session_id WHERE s.org_id = $1`
-		args = append(args, orgID)
-		query += ` ORDER BY w.id DESC LIMIT $2`
-		args = append(args, limit)
-	} else {
-		query += ` ORDER BY w.id DESC LIMIT $1`
-		args = append(args, limit)
+	if filter.OrgID != "" {
+		args = append(args, filter.OrgID)
+		conds = append(conds, "s.org_id = $"+itoa(len(args)))
 	}
+	if filter.DeviceIDs != nil {
+		args = append(args, filter.DeviceIDs)
+		conds = append(conds, "s.device_id = ANY($"+itoa(len(args))+")")
+	}
+	if len(conds) > 0 {
+		query += ` INNER JOIN billing_sessions s ON s.id = w.session_id WHERE ` + strings.Join(conds, " AND ")
+	}
+	args = append(args, limit, max(filter.Offset, 0))
+	query += ` ORDER BY w.id DESC LIMIT $` + itoa(len(args)-1) + ` OFFSET $` + itoa(len(args))
 
 	rows, err := pg.pool.Query(pg.ctx, query, args...)
 	if err != nil {
@@ -477,9 +508,7 @@ func (pg *PostgresDB) UpsertBillingPeriodTotal(t *BillingPeriodTotal) error {
 	return err
 }
 
-func (pg *PostgresDB) AddBillingPeriodUsage(contractID, packageID, periodYM, timezone, currency string, includedUsed, overageMin int, amountOverageMinor int64, limitSnapshot int) error {
-	_, err := pg.pool.Exec(pg.ctx,
-		`INSERT INTO billing_period_totals (contract_id, package_id, period_ym, timezone, currency, included_minutes_used, overage_minutes, amount_overage_minor, included_limit_snapshot, updated_at)
+const postgresAddBillingPeriodUsage = `INSERT INTO billing_period_totals (contract_id, package_id, period_ym, timezone, currency, included_minutes_used, overage_minutes, amount_overage_minor, included_limit_snapshot, updated_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
 		 ON CONFLICT (contract_id, period_ym) DO UPDATE SET
 		   package_id = EXCLUDED.package_id,
@@ -487,11 +516,77 @@ func (pg *PostgresDB) AddBillingPeriodUsage(contractID, packageID, periodYM, tim
 		   included_minutes_used = billing_period_totals.included_minutes_used + EXCLUDED.included_minutes_used,
 		   overage_minutes = billing_period_totals.overage_minutes + EXCLUDED.overage_minutes,
 		   amount_overage_minor = billing_period_totals.amount_overage_minor + EXCLUDED.amount_overage_minor,
-		   included_limit_snapshot = CASE WHEN billing_period_totals.included_limit_snapshot > 0 THEN billing_period_totals.included_limit_snapshot ELSE EXCLUDED.included_limit_snapshot END,
-		   updated_at = NOW()`,
+		   updated_at = NOW()`
+
+func (pg *PostgresDB) AddBillingPeriodUsage(contractID, packageID, periodYM, timezone, currency string, includedUsed, overageMin int, amountOverageMinor int64, limitSnapshot int) error {
+	_, err := pg.pool.Exec(pg.ctx, postgresAddBillingPeriodUsage,
 		contractID, packageID, periodYM, timezone, currency, includedUsed, overageMin, amountOverageMinor, limitSnapshot,
 	)
 	return err
+}
+
+func (pg *PostgresDB) RollBillingPeriod(contractID, from, to, timezone string, included int) (bool, error) {
+	rolled := false
+	err := pgx.BeginFunc(pg.ctx, pg.pool, func(tx pgx.Tx) error {
+		var left int
+		var packageID string
+		err := tx.QueryRow(pg.ctx, `SELECT remaining_minutes, package_id FROM billing_contracts WHERE id = $1 AND COALESCE(current_period_ym, '') = $2 FOR UPDATE`,
+			contractID, from).Scan(&left, &packageID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if from != "" {
+			used, limit := monthWithoutTotal(left, included)
+			if _, err := tx.Exec(pg.ctx, `INSERT INTO billing_period_totals (contract_id, package_id, period_ym, timezone, currency, included_minutes_used, included_limit_snapshot, updated_at)
+				VALUES ($1, $2, $3, $4, COALESCE((SELECT currency FROM billing_packages WHERE id = $2), 'EUR'), $5, $6, NOW())
+				ON CONFLICT (contract_id, period_ym) DO UPDATE SET
+				  included_limit_snapshot = billing_period_totals.included_minutes_used + $7, updated_at = NOW()`,
+				contractID, packageID, from, timezone, used, limit, max(left, 0)); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(pg.ctx, `UPDATE billing_contracts SET current_period_ym = $1, remaining_minutes = $2, updated_at = NOW() WHERE id = $3`,
+			to, included, contractID)
+		rolled = err == nil
+		return err
+	})
+	return rolled && err == nil, err
+}
+
+func (pg *PostgresDB) TakeBillingIncluded(use BillingIncludedUse) (int, error) {
+	got := 0
+	err := pgx.BeginFunc(pg.ctx, pg.pool, func(tx pgx.Tx) error {
+		// The contract's row: the uses of one contract go one at a time
+		var period string
+		var left int
+		if err := tx.QueryRow(pg.ctx, `SELECT COALESCE(current_period_ym, ''), remaining_minutes FROM billing_contracts WHERE id = $1 FOR UPDATE`,
+			use.ContractID).Scan(&period, &left); err != nil {
+			return err
+		}
+		if period == use.PeriodYM {
+			if _, err := tx.Exec(pg.ctx, `UPDATE billing_contracts SET remaining_minutes = remaining_minutes - $1, updated_at = NOW() WHERE id = $2`,
+				use.got(left), use.ContractID); err != nil {
+				return err
+			}
+		} else {
+			left = use.Limit
+			err := tx.QueryRow(pg.ctx, `SELECT included_limit_snapshot - included_minutes_used
+				FROM billing_period_totals WHERE contract_id = $1 AND period_ym = $2`, use.ContractID, use.PeriodYM).Scan(&left)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
+		got = use.got(left)
+		_, err := tx.Exec(pg.ctx, postgresAddBillingPeriodUsage, use.ContractID, use.PackageID, use.PeriodYM, use.Timezone, use.Currency, got, 0, 0, use.Limit)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return got, nil
 }
 
 func (pg *PostgresDB) GetBillingPeriodTotal(contractID, periodYM string) (*BillingPeriodTotal, error) {

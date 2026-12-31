@@ -27,7 +27,6 @@ func TestOrganizationItemNotFound(t *testing.T) {
 		}
 	}
 	for _, u := range []*db.OrgUser{
-		{ID: "ou-caller", OrgID: "org-a", Username: "apikey:operator-key", Role: db.OrgRoleOwner, PasswordHash: "x", CreatedAt: now},
 		{ID: "ou-own", OrgID: "org-a", Username: "own", Role: db.OrgRoleUser, PasswordHash: "x", CreatedAt: now},
 		{ID: "ou-other", OrgID: "org-b", Username: "other", DisplayName: "Other", Email: "other@example.invalid", Role: db.OrgRoleUser, PasswordHash: "x", CreatedAt: now},
 	} {
@@ -62,9 +61,10 @@ func TestOrganizationItemNotFound(t *testing.T) {
 	}
 	before := state()
 
+	member := orgCaller(t, srv, database, "org-a", db.OrgRoleOwner)
 	callers := map[string]func(method, path, body string) (int, string){
 		"a member": func(method, path, body string) (int, string) {
-			return listenerCall(t, srv, method, path, body, map[string]string{"X-API-Key": testOperatorKey})
+			return listenerCall(t, srv, method, path, body, member)
 		},
 		"the console": func(method, path, body string) (int, string) { return asConsole(t, srv, method, path, body) },
 	}

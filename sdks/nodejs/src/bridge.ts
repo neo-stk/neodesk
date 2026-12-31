@@ -114,6 +114,8 @@ export class CDAPBridge extends EventEmitter {
   private _token: string | null = null;
   private _running = false;
   private _backoff: number;
+  /** Ends the wait to reconnect early */
+  private _wake: (() => void) | null = null;
 
   constructor(options: CDAPBridgeOptions) {
     super();
@@ -229,15 +231,15 @@ export class CDAPBridge extends EventEmitter {
     }
   }
 
-  /** Stop the bridge gracefully. */
+  /** Close the connection, or end the wait for the next one; run() then resolves. */
   stop(): void {
     this._running = false;
     this._registered = false;
     this._clearHeartbeat();
-    if (this._ws && this._ws.readyState === WebSocket.OPEN) {
-      this._ws.close(1000, 'bridge stopping');
-    }
+    // Also ends a connection that is still being made
+    this._ws?.close(1000, 'bridge stopping');
     this._ws = null;
+    this._wake?.();
   }
 
   // ── Internal ─────────────────────────────────────────────────────
@@ -248,12 +250,11 @@ export class CDAPBridge extends EventEmitter {
         headers: { 'User-Agent': `neodesk-cdap-nodejs/${this.bridgeVersion}` },
         handshakeTimeout: 10000,
       });
+      this._ws = ws;
 
       let authenticated = false;
 
       ws.on('open', () => {
-        this._ws = ws;
-        this._backoff = this.reconnectSeconds; // reset backoff on success
         this.emit('connected');
         this._authenticate();
       });
@@ -283,6 +284,7 @@ export class CDAPBridge extends EventEmitter {
 
           case 'registered':
             this._registered = true;
+            this._backoff = this.reconnectSeconds; // the connection works: the next wait starts short
             this.emit('registered', msg.payload);
             this._startHeartbeat();
             break;
@@ -434,7 +436,13 @@ export class CDAPBridge extends EventEmitter {
   }
 
   private _sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      this._wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
   }
 }
 

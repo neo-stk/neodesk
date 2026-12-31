@@ -9,7 +9,9 @@
 //     update to and where the files are;
 //   - which Companions run which version (Versions), from the heartbeats.
 //
-// The files themselves are served on the client API port (Files).
+// The files themselves are served on the client API port (Files), and with
+// them those of NeoDesk Headless (ServeHeadless), whose release
+// clientrelease keeps.
 //
 // Generic Companions take a release of the client fork, checked with the
 // Companion release key compiled into them (manifest.sig over the manifest
@@ -27,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/clientrelease"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/generator"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -44,6 +47,9 @@ const (
 	PathPrefix   = "/api/companion-update/"
 	GenericPath  = PathPrefix + KindGeneric + "/"
 	EmbeddedPath = PathPrefix + KindEmbedded + "/"
+	// HeadlessPath is where NeoDesk Headless looks for its own, by the tag
+	// of the release.
+	HeadlessPath = "/api/headless-update/"
 )
 
 const (
@@ -69,6 +75,9 @@ type Options struct {
 	Releases  *companionreleases.Service
 	Generator *generator.Service
 	Store     *store.DB
+	// Headless is the release NeoDesk Headless can update to
+	// (clientrelease.Service.Headless). Nil serves none.
+	Headless func() *clientrelease.HeadlessRelease
 	// DataDir holds seenFile.
 	DataDir string
 	// Lease says whether this instance runs the automatic import (one of

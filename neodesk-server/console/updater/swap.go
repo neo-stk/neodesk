@@ -177,13 +177,15 @@ type swapper struct {
 //
 //  1. copy staged into the binary's folder as .<name>.new.<pid> and
 //     check its SHA-256 again;
-//  2. remove an old .prev (or move it aside);
-//  3. keep the binary as .prev: a hard link, else a copy (renameAside:
-//     a rename);
-//  4. rename the copy over the binary (renameAside: to the binary's
+//  2. keep the binary as .prev: a hard link, else a copy, under another
+//     name first, which then takes the place of an old .prev
+//     (renameAside: remove the old .prev or move it aside, and rename the
+//     binary);
+//  3. rename the copy over the binary (renameAside: to the binary's
 //     name, and on failure the binary is renamed back).
 //
-// When it fails the binary is where it was and works.
+// When it fails the binary is where it was and works. A link or copy that
+// fails, as on a full disk, leaves the old .prev too.
 func (s *swapper) install(staged, sum string) error {
 	tmp := s.paths.staging(s.pid)
 	_ = s.ops.remove(tmp)
@@ -191,16 +193,19 @@ func (s *swapper) install(staged, sum string) error {
 		_ = s.ops.remove(tmp)
 		return fmt.Errorf("copy the new binary into %s: %w", s.paths.Dir, err)
 	}
-	if err := s.clearPrev(); err != nil {
-		_ = s.ops.remove(tmp)
-		return err
-	}
 	if !s.renameAside {
-		if err := s.ops.link(s.paths.Binary, s.paths.Prev); err != nil {
-			if err := s.ops.copy(s.paths.Binary, s.paths.Prev, ""); err != nil {
-				_ = s.ops.remove(tmp)
-				return fmt.Errorf("keep the running binary as %s: %w", filepath.Base(s.paths.Prev), err)
-			}
+		kept := s.paths.aside(s.pid, s.now().UnixNano())
+		err := s.ops.link(s.paths.Binary, kept)
+		if err != nil {
+			err = s.ops.copy(s.paths.Binary, kept, "")
+		}
+		if err == nil {
+			err = s.ops.rename(kept, s.paths.Prev)
+		}
+		if err != nil {
+			_ = s.ops.remove(kept)
+			_ = s.ops.remove(tmp)
+			return fmt.Errorf("keep the running binary as %s: %w", filepath.Base(s.paths.Prev), err)
 		}
 		if err := s.ops.rename(tmp, s.paths.Binary); err != nil {
 			_ = s.ops.remove(tmp)
@@ -208,6 +213,10 @@ func (s *swapper) install(staged, sum string) error {
 		}
 		_ = s.ops.syncDir(s.paths.Dir)
 		return nil
+	}
+	if err := s.clearPrev(); err != nil {
+		_ = s.ops.remove(tmp)
+		return err
 	}
 	if err := s.ops.rename(s.paths.Binary, s.paths.Prev); err != nil {
 		_ = s.ops.remove(tmp)
@@ -255,7 +264,9 @@ func (s *swapper) restorePrev(keep bool) error {
 	if !s.renameAside {
 		if keep {
 			if err := s.ops.link(s.paths.Binary, hold); err != nil {
-				return fmt.Errorf("keep the current binary: %w", err)
+				if err := s.ops.copy(s.paths.Binary, hold, ""); err != nil {
+					return fmt.Errorf("keep the current binary: %w", err)
+				}
 			}
 		}
 		if err := s.ops.rename(s.paths.Prev, s.paths.Binary); err != nil {

@@ -107,6 +107,10 @@ func TestACommandGoesOutAsAFleetTask(t *testing.T) {
 	}
 
 	finishRun(t, gdb, task, db.FleetRunSuccess, "CMDDESK1\n")
+	// Nobody read the command since it finished: the filter finds it all the same
+	if got := admin.get("/api/automation/commands?status=completed"); got.status != 200 || !strings.Contains(got.body, `"total":1`) {
+		t.Errorf("the finished commands: %d %s", got.status, got.body)
+	}
 	got := admin.get("/api/automation/commands/" + id)
 	if got.status != 200 || !strings.Contains(got.body, `"status":"completed"`) || !strings.Contains(got.body, `"result":"CMDDESK1\n"`) {
 		t.Errorf("after the device answered: %d %s", got.status, got.body)

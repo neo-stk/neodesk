@@ -71,7 +71,7 @@ func Register(d *kit.Deps) {
 
 	r.Get("/api/generator/module/status", h.moduleStatus, admin...)
 	r.Post("/api/generator/module/accept-terms", h.acceptTerms, admin...)
-	r.Post("/api/generator/module/install", h.install, admin...)
+	r.Post("/api/generator/module/install", h.install, d.RequireAuth, d.RequireAdmin, d.RequirePermission("server.config"))
 	r.Post("/api/generator/module/install-local", h.installLocal, admin...)
 
 	r.Get("/api/generator/bundles", h.listBundles, admin...)

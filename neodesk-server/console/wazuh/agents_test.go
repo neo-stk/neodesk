@@ -41,6 +41,8 @@ type fakeAgents struct {
 	info *Info
 	// reg is what the registration calls did (agent_rollout_test.go)
 	reg fakeRegistry
+	// hung are the agents that don't answer for their labels
+	hung map[string]bool
 	// up is the upgrade module (upgrades_test.go)
 	up fakeUpgrades
 }
@@ -126,6 +128,9 @@ func (f *fakeAgents) AgentLabels(ctx context.Context, id string) (map[string]str
 		if a.ID == id && a.Status != "active" {
 			return nil, ErrAgentNotActive
 		}
+	}
+	if f.hung[id] {
+		return nil, apiError(500, []byte(`{"title":"Wazuh Internal Error","error":3021}`))
 	}
 	return f.labels[id], nil
 }
@@ -569,6 +574,31 @@ func TestProofsLinkAndSayWhichLinkTheyReplaced(t *testing.T) {
 	})
 }
 
+// A run with very many notes keeps the first of them and says how many
+// more there were.
+func TestASyncWithVeryManyNotesKeepsTheFirst(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl := newFleet(t, db)
+		c, _ := fl.connection(ScopeServer, "")
+		c, err := loadConnection(t.Context(), db, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := fl.s.claimSyncFor(t.Context(), c.ID, SyncAgents, "t", time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		notes := make([]string, maxStoredNotes+10)
+		for i := range notes {
+			notes[i] = fmt.Sprintf("%d: %s", i, strings.Repeat("n", 200))
+		}
+		fl.s.storeSync(t.Context(), c, &syncRun{connID: c.ID, gen: c.InventoryGen, token: "t", kind: SyncAgents, db: db}, SyncAgents, fl.now, &SyncResult{Notes: notes})
+		st, err := fl.s.SyncStateOf(t.Context(), c.ID, SyncAgents)
+		if err != nil || len(st.Notes) != maxStoredNotes+1 || st.Notes[0] != notes[0] || st.Notes[maxStoredNotes] != "and 10 more" {
+			t.Errorf("%d stored notes: %q %v", len(st.Notes), st.Notes, err)
+		}
+	})
+}
+
 // An agent is its id together with its registration: a new registration
 // under the same id starts afresh, without the old link, proofs,
 // refusals, label or suggestions. Pointing the connection at another
@@ -991,6 +1021,72 @@ func TestLabelReadsStayWithinTheBudget(t *testing.T) {
 		fl.now = fl.now.Add(LabelRecheck)
 		if res := fl.sync(c); res.LabelsRead != 9 {
 			t.Errorf("after the recheck time: %+v", res)
+		}
+	})
+}
+
+// An agent that doesn't answer for its labels holds Wazuh's API up for a
+// minute. The sync names it and is complete, and the next one goes on with
+// the agents behind it and asks that agent last. From its second miss in a
+// row on it is asked after growing pauses, or at once when a person starts
+// the sync or when it was disconnected in between.
+func TestAnAgentThatHangsDoesNotStopTheOthers(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl := newFleet(t, db)
+		c, f := fl.connection(ScopeServer, "", active("001", "pc-01", ""), active("002", "pc-02", ""), active("003", "pc-03", ""))
+		f.pageSize = 500
+		f.hung = map[string]bool{"001": true}
+		f.labels["001"], f.labels["003"] = map[string]string{LabelDeviceID: "one"}, map[string]string{LabelDeviceID: "three"}
+		step := func(what string, after time.Duration, asked string, read int) *SyncResult {
+			t.Helper()
+			fl.now = fl.now.Add(after)
+			f.reset()
+			res := fl.sync(c)
+			if got := strings.Join(f.labelReads, " "); got != asked || res.LabelsRead != read || !res.Complete || res.Error != "" {
+				t.Errorf("%s: asked %q, want %q; %+v", what, got, asked, res)
+			}
+			return res
+		}
+		res := step("the first sync", 0, "001", 0)
+		named := func(res *SyncResult) bool {
+			return len(res.Notes) == 1 && strings.Contains(res.Notes[0], "no answer in time when it asked agent 001 (pc-01) for its labels")
+		}
+		if !named(res) || res.LabelsLeft != 3 {
+			t.Errorf("the agent isn't named: %+v", res)
+		}
+		if res := step("the next one", AgentSyncEvery, "002 003 001", 2); !named(res) || res.LabelsLeft != 1 {
+			t.Errorf("the agent that missed it twice isn't named: %+v", res)
+		}
+		if a := fl.agent(c, "003"); a.LabelDeviceID != "three" {
+			t.Errorf("agent 003 has the label %q", a.LabelDeviceID)
+		}
+		if res := step("while it waits", 30*time.Minute, "", 0); !named(res) || res.LabelsLeft != 1 {
+			t.Errorf("the agent that waits isn't named: %+v", res)
+		}
+		fl.exec(`UPDATE wazuh_agents SET label_read_ms = 0 WHERE agent_id = '002'`)
+		step("after an hour", time.Hour, "002 001", 1)
+		step("an hour later", time.Hour, "", 0)
+		step("after two hours", 2*time.Hour, "001", 0)
+		// Sync now asks it although it waits, and the next wait is an hour
+		fl.now = fl.now.Add(AgentSyncEvery)
+		f.reset()
+		if res, err := fl.s.SyncAgentsByHand(t.Context(), c.ID); err != nil || strings.Join(f.labelReads, " ") != "001" || !named(res) {
+			t.Errorf("started by a person: %v, asked %q, %+v", err, f.labelReads, res)
+		}
+		step("half an hour after it", 30*time.Minute, "", 0)
+		step("an hour after it", 30*time.Minute, "001", 0)
+		// Wazuh marks it disconnected, then it is back
+		gone := active("001", "pc-01", "")
+		gone.Status = "disconnected"
+		f.set(gone, active("002", "pc-02", ""), active("003", "pc-03", ""))
+		if res := step("disconnected", AgentSyncEvery, "", 0); len(res.Notes) != 0 {
+			t.Errorf("notes for an agent that is disconnected: %q", res.Notes)
+		}
+		f.set(active("001", "pc-01", ""), active("002", "pc-02", ""), active("003", "pc-03", ""))
+		f.hung = nil
+		step("back", AgentSyncEvery, "001", 1)
+		if a := fl.agent(c, "001"); a.LabelDeviceID != "one" {
+			t.Errorf("agent 001 has the label %q", a.LabelDeviceID)
 		}
 	})
 }

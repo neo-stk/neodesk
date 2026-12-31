@@ -100,7 +100,7 @@ describe('one save for the rest', () => {
 		await user.click(screen.getByRole('button', { name: 'Save changes' }));
 		await vi.waitFor(() => expect(server.sent('POST', AVAILABILITY)).toHaveLength(1));
 		expect(server.sent('PUT', ENROLLMENT)).toEqual([{ rich_approve: false, tag_picker: true }]);
-		expect(server.sent('POST', SCOPE)).toEqual([{ mode: 'restricted' }]);
+		expect(server.sent('POST', SCOPE)).toEqual([{ mode: 'restricted', tickets_without_device: 'all' }]);
 		expect(server.sent('POST', AVAILABILITY)).toEqual([{ enabled: true, retention_days: 30 }]);
 		expect(server.calls.some((c) => c.path === '/api/panel/enrollment/mode' && c.method !== 'GET')).toBe(
 			false
@@ -113,7 +113,10 @@ describe('one save for the rest', () => {
 		});
 		done.action!.onclick();
 		await vi.waitFor(() =>
-			expect(server.sent('POST', SCOPE)).toEqual([{ mode: 'restricted' }, { mode: 'open' }])
+			expect(server.sent('POST', SCOPE)).toEqual([
+				{ mode: 'restricted', tickets_without_device: 'all' },
+				{ mode: 'open', tickets_without_device: 'all' }
+			])
 		);
 		expect(server.sent('PUT', ENROLLMENT)[1]).toEqual({ rich_approve: true, tag_picker: true });
 	});

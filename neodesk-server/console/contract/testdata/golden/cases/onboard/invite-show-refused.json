@@ -198,6 +198,7 @@
       "at": "<volatile>",
       "device_id": "900400001",
       "key_request": false,
+      "new_key": null,
       "reason": "refused"
      },
      "success": true

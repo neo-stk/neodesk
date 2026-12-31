@@ -21,14 +21,14 @@ func TestBackupCarriesMaintenance(t *testing.T) {
 			mustExec(t, in.db, `INSERT INTO maintenance_snoozes (id, rule_id, device_id, until_ms) VALUES ('sz_1', 7, 'PC1', 99)`)
 			mustExec(t, in.db, `INSERT INTO maintenance_quiet_hours (rule_id, days, start_time, end_time, summary) VALUES (7, 'mon', '20:00', '07:00', 'drop')`)
 			mustExec(t, in.db, `INSERT INTO maintenance_alert_marks (alert_id, kind, window_id, window_name) VALUES (5, 'window', 'mw_1', 'Patch night')`)
-			raw, err := DumpAllTables(ctx, in.db)
+			dump, err := DumpAllTables(ctx, in.db)
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, table := range []string{"maintenance_windows", "maintenance_snoozes", "maintenance_quiet_hours", "maintenance_alert_marks"} {
 				mustExec(t, in.db, `DELETE FROM `+table)
 			}
-			if _, err := ImportAllTables(ctx, in.db, parsedJSON(t, string(raw))); err != nil {
+			if _, err := ImportAllTables(ctx, in.db, parsedJSON(t, string(dump.JSON))); err != nil {
 				t.Fatal(err)
 			}
 			for query, want := range map[string]string{

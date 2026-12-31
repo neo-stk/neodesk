@@ -226,6 +226,115 @@ const CODE_TO_LINUX_SCAN: Record<string, number> = {
 	Pause: 127
 };
 
+/**
+ * macOS virtual key codes (kVK_* in Carbon's Events.h) for Map mode on Mac peers,
+ * which take the number as it is. A key a Mac has no code for goes as a control key.
+ */
+const CODE_TO_MAC_KEYCODE: Record<string, number> = {
+	Escape: 53,
+	Digit1: 18,
+	Digit2: 19,
+	Digit3: 20,
+	Digit4: 21,
+	Digit5: 23,
+	Digit6: 22,
+	Digit7: 26,
+	Digit8: 28,
+	Digit9: 25,
+	Digit0: 29,
+	Minus: 27,
+	Equal: 24,
+	Backspace: 51,
+	Tab: 48,
+	KeyQ: 12,
+	KeyW: 13,
+	KeyE: 14,
+	KeyR: 15,
+	KeyT: 17,
+	KeyY: 16,
+	KeyU: 32,
+	KeyI: 34,
+	KeyO: 31,
+	KeyP: 35,
+	BracketLeft: 33,
+	BracketRight: 30,
+	Enter: 36,
+	ControlLeft: 59,
+	KeyA: 0,
+	KeyS: 1,
+	KeyD: 2,
+	KeyF: 3,
+	KeyG: 5,
+	KeyH: 4,
+	KeyJ: 38,
+	KeyK: 40,
+	KeyL: 37,
+	Semicolon: 41,
+	Quote: 39,
+	Backquote: 50,
+	ShiftLeft: 56,
+	Backslash: 42,
+	KeyZ: 6,
+	KeyX: 7,
+	KeyC: 8,
+	KeyV: 9,
+	KeyB: 11,
+	KeyN: 45,
+	KeyM: 46,
+	Comma: 43,
+	Period: 47,
+	Slash: 44,
+	ShiftRight: 60,
+	NumpadMultiply: 67,
+	AltLeft: 58,
+	Space: 49,
+	CapsLock: 57,
+	F1: 122,
+	F2: 120,
+	F3: 99,
+	F4: 118,
+	F5: 96,
+	F6: 97,
+	F7: 98,
+	F8: 100,
+	F9: 101,
+	F10: 109,
+	F11: 103,
+	F12: 111,
+	NumLock: 71,
+	Numpad7: 89,
+	Numpad8: 91,
+	Numpad9: 92,
+	NumpadSubtract: 78,
+	Numpad4: 86,
+	Numpad5: 87,
+	Numpad6: 88,
+	NumpadAdd: 69,
+	Numpad1: 83,
+	Numpad2: 84,
+	Numpad3: 85,
+	Numpad0: 82,
+	NumpadDecimal: 65,
+	ControlRight: 62,
+	AltRight: 61,
+	Home: 115,
+	ArrowUp: 126,
+	PageUp: 116,
+	ArrowLeft: 123,
+	ArrowRight: 124,
+	End: 119,
+	ArrowDown: 125,
+	PageDown: 121,
+	Insert: 114,
+	Delete: 117,
+	MetaLeft: 55,
+	MetaRight: 54,
+	ContextMenu: 110,
+	NumpadEnter: 76,
+	NumpadDivide: 75,
+	IntlBackslash: 10
+};
+
 /** Modifier DOM codes released on keyboard reset / blur */
 const MODIFIER_CODES: string[] = [
 	'ShiftLeft',
@@ -240,20 +349,23 @@ const MODIFIER_CODES: string[] = [
 
 /**
  * @param code - KeyboardEvent.code
- * @param peerPlatform - PeerInfo.platform (e.g. "Windows", "Linux")
+ * @param peerPlatform - PeerInfo.platform (e.g. "Windows", "Linux", "Mac OS")
  */
 function codeToScancode(code: string, peerPlatform?: string | null): number | null {
 	const platform = (peerPlatform || '').toLowerCase();
 	if (platform === 'linux') {
 		return CODE_TO_LINUX_SCAN[code] ?? null;
 	}
-	// Default / Windows / macOS remote on Windows host
+	if (platform === 'mac os') {
+		return CODE_TO_MAC_KEYCODE[code] ?? null;
+	}
 	return CODE_TO_WIN_SCAN[code] ?? null;
 }
 
 export const RDKeyboardScancode = {
 	CODE_TO_WIN_SCAN,
 	CODE_TO_LINUX_SCAN,
+	CODE_TO_MAC_KEYCODE,
 	MODIFIER_CODES,
 	codeToScancode
 };

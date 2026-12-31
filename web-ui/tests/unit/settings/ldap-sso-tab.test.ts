@@ -61,12 +61,14 @@ function ldapServer(raw: Record<string, unknown> = ldapRaw()) {
 
 beforeEach(() => {
 	session.permissions = ['server.config'];
+	session.isSuperAdmin = true;
 });
 
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
 	session.permissions = [];
+	session.isSuperAdmin = false;
 });
 
 describe('Directory (LDAP)', () => {
@@ -289,5 +291,24 @@ describe('Single sign-on', () => {
 		expect(document.getElementById('oidc-token-url-error')?.textContent).toBeTruthy();
 		await user.click(screen.getByRole('button', { name: 'Save changes' }));
 		expect(server.sent('PUT', OIDC)).toEqual([]);
+	});
+});
+
+describe('An administrator who is no super admin', () => {
+	test.each([
+		['LDAP', LdapTab, 'settings.ldap_host'],
+		['OIDC', SsoTab, 'settings.oidc_client_id']
+	])('%s: reads the settings, every control is off, and one line says why', async (_name, Tab, field) => {
+		session.isSuperAdmin = false;
+		serve({
+			...ROLES,
+			[`GET ${LDAP}`]: new Reply(ldapRaw()),
+			[`GET ${OIDC}`]: new Reply({ client_id: 'c' })
+		});
+		render(Tab);
+		const box = await screen.findByRole('textbox', { name: field });
+		expect(box).toBeDisabled();
+		for (const button of screen.queryAllByRole('checkbox')) expect(button).toBeDisabled();
+		expect(screen.getAllByText('api_errors.only_super_admin_change_settings')).toHaveLength(1);
 	});
 });

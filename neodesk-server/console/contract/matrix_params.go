@@ -56,6 +56,7 @@ var (
 			"node.heap_total_bytes", "node.heap_used_bytes", "node.rss_bytes", "node.uptime_seconds", "node.pid",
 		},
 		"GET /api/database/stats":  DatabaseStats,
+		"GET /api/logs/recent":     {"lines"},
 		"GET /api/panel/languages": LanguageOverview,
 		"GET /api/server-management/resources": {
 			"~snapshot.arch", "snapshot.cpu_count", "~snapshot.cpu_model", "~snapshot.release", "~snapshot.platform",

@@ -134,13 +134,18 @@ func (h *Hub) serveForward(tc *tls.Conn, c *wire.Conn, ip, key string, f wire.Fr
 }
 
 func (h *Hub) refuseForward(c *wire.Conn, ip, nodeID, reason, code, msg string) {
-	h.cfg.Logf("[nodes] Refused forward connection from %s: %s (%s)", ip, reason, msg)
 	fields := map[string]string{"remote": ip, "reason": reason}
+	noted := h.notesRefusal(ip, fields)
+	if noted {
+		h.cfg.Logf("[nodes] Refused forward connection from %s: %s (%s)", ip, reason, msg)
+	}
 	if nodeID != "" {
 		fields["node_id"] = nodeID
 		h.countForward(nodeID, func(fc *forwardCounts) { fc.refused(reason) })
 	}
-	h.audit("relay_node.forward_refused", fields)
+	if noted {
+		h.audit("relay_node.forward_refused", fields)
+	}
 	_ = c.Write(wire.Error{Code: code, Msg: msg}, closeTimeout)
 	c.Close()
 }

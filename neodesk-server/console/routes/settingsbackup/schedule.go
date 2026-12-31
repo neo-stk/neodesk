@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -79,13 +80,23 @@ func (h *handlers) saveSchedule(w http.ResponseWriter, r *http.Request) {
 // backup now, whatever the schedule says.
 func (h *handlers) runSchedule(w http.ResponseWriter, r *http.Request) {
 	result, err := h.scheduled.CreateScheduledBackup(r.Context())
-	if err == nil {
-		err = h.d.LogAction(r, "backup_created", "Scheduled full backup created ("+result.Filename+")")
+	// The archive is there, so a failed audit entry is logged
+	note := func(details string) {
+		if err := h.d.LogAction(r, "backup_created", details); err != nil {
+			h.log.Error("Backup audit error:", err)
+		}
+	}
+	var incomplete *backup.IncompleteError
+	if errors.As(err, &incomplete) {
+		note("Scheduled full backup: " + incomplete.Error())
+		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "backups_page.incomplete_kept", kit.Vars("missing", MissingText(r, incomplete.Missing), "file", incomplete.File)))
+		return
 	}
 	if err != nil {
 		kit.Fail(w, r, http.StatusBadRequest, errText(err))
 		return
 	}
+	note("Scheduled full backup created (" + result.Filename + ")")
 	data := branding.NewObject()
 	data.Set("filename", result.Filename)
 	data.Set("sha256", result.SHA256)

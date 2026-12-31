@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
 // withTwoFactor gives an account a second factor and two recovery codes
@@ -140,6 +143,49 @@ func TestResetTwoFactor(t *testing.T) {
 	}
 	expect(t, "own", admin.Do("POST", "/api/users/1/two-factor/reset", `{}`), 400, "")
 	expect(t, "viewer", w.As("viewer").Do("POST", "/api/users/"+id+"/recovery-codes/invalidate", `{}`), 403, "")
+}
+
+// An administrator clears the link of a single sign-on account to its
+// person: the account's page no longer has it, the sessions end and the
+// audit log says who did it, also when only the link was gone before.
+func TestClearSignOnLink(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := routetest.New(t, routetest.Options{DB: db})
+		admin, ctx := w.As("admin"), context.Background()
+		viewer := strconv.FormatInt(routetest.RoleIDs["viewer"], 10)
+		target := "/api/users/" + viewer
+		if _, err := db.Exec(ctx, `UPDATE users SET auth_provider = 'oidc', sso_issuer = 'idp', sso_subject = 's1' WHERE id = ?`, routetest.RoleIDs["viewer"]); err != nil {
+			t.Fatal(err)
+		}
+		person := w.As("viewer")
+		if got := admin.Do("GET", target, ""); !strings.Contains(got.Body, `"signon_linked":true`) || strings.Contains(got.Body, "s1") {
+			t.Errorf("the page before: %s", got.Body)
+		}
+		expect(t, "without the permission", w.As("operator").Do("DELETE", target+"/signon-link", ""), 403, "")
+		expect(t, "clear", admin.Do("DELETE", target+"/signon-link", ""), 200, `{"success":true}`)
+		if got := admin.Do("GET", target, ""); strings.Contains(got.Body, "signon_linked") {
+			t.Errorf("the page afterwards: %s", got.Body)
+		}
+		if got := person.Do("GET", "/api/auth/verify", ""); got.Status != 401 {
+			t.Errorf("the person's session: %d %s", got.Status, got.Body)
+		}
+		if _, err := db.Exec(ctx, `UPDATE panel_sessions SET is_active = `+db.Pick("1", "TRUE")+` WHERE user_id = ?`, routetest.RoleIDs["viewer"]); err != nil {
+			t.Fatal(err)
+		}
+		expect(t, "clear again", admin.Do("DELETE", target+"/signon-link", ""), 200, `{"success":true}`)
+		var active int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM panel_sessions WHERE user_id = ? AND is_active = `+db.Pick("1", "TRUE"), routetest.RoleIDs["viewer"]).Scan(&active); err != nil || active != 0 {
+			t.Errorf("%d sessions go on after the second time (%v)", active, err)
+		}
+		if rows := auditRowsAbout(t, w, viewer); strings.Count(strings.Join(rows, "\n"), "signon_link_cleared|Cleared the single sign-on link of user: ") != 2 {
+			t.Errorf("audit: %v", rows)
+		}
+		operator := strconv.FormatInt(routetest.RoleIDs["operator"], 10)
+		expect(t, "an account with a password", admin.Do("DELETE", "/api/users/"+operator+"/signon-link", ""), 200, `{"success":true}`)
+		if rows := auditRowsAbout(t, w, operator); strings.Contains(strings.Join(rows, "\n"), "signon_link_cleared") {
+			t.Errorf("audit about an account with a password: %v", rows)
+		}
+	})
 }
 
 // Turning off two-factor sign-in through the account change needs

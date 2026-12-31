@@ -184,7 +184,6 @@ func (s *Server) handleCreateOrg(w http.ResponseWriter, r *http.Request) {
 // GET /api/org
 func (s *Server) handleListOrgs(w http.ResponseWriter, r *http.Request) {
 	userRole := getRoleFromCtx(r)
-	username := getUsernameFromCtx(r)
 
 	orgs, err := s.db.ListOrganizations()
 	if err != nil {
@@ -199,15 +198,9 @@ func (s *Server) handleListOrgs(w http.ResponseWriter, r *http.Request) {
 	// Data scoping: users below the super admin roles only see orgs they
 	// belong to; a caller with an org scope belongs to that org.
 	if !auth.IsSuperAdminRole(userRole) {
-		scope := getOrgIDFromCtx(r)
 		var filtered []*db.Organization
 		for _, org := range orgs {
-			if scope != "" && org.ID == scope {
-				filtered = append(filtered, org)
-				continue
-			}
-			member, err := s.db.GetOrgUserByUsername(org.ID, username)
-			if err == nil && member != nil {
+			if s.inOrg(r, org.ID) {
 				filtered = append(filtered, org)
 			}
 		}
@@ -902,16 +895,26 @@ func (s *Server) handleOrgLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Failed sign-ins also count for the name in the organization, from any
+	// address, as on the server's sign-in
+	account := "org:" + orgID + ":" + strings.ToLower(body.Username)
+	if s.signInBlocked(account) {
+		http.Error(w, `{"error":"too many login attempts"}`, http.StatusTooManyRequests)
+		return
+	}
+
 	user, _ := s.db.GetOrgUserByUsername(orgID, body.Username)
 	if user == nil {
 		// The same work as for an account, so the answer's time does not
 		// tell which names exist
 		auth.VerifyPassword(orgLoginDummyHash(), body.Password)
+		s.countFailedSignIn(account)
 		http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
 		return
 	}
 
 	if !auth.VerifyPassword(user.PasswordHash, body.Password) {
+		s.countFailedSignIn(account)
 		http.Error(w, `{"error":"invalid credentials"}`, http.StatusUnauthorized)
 		return
 	}

@@ -60,9 +60,17 @@ type ClientAPIOptions struct {
 	InsecureAPI bool
 	// TrustProxy decides the client's address, as TRUST_PROXY did there.
 	TrustProxy httpx.TrustProxy
+	// TrustFor, when set, is the rule for one request, in place of
+	// TrustProxy: the port and the console's own port, which answers the
+	// client API too, stand behind different proxies.
+	TrustFor func(r *http.Request) httpx.TrustProxy
 	// ClientIP, when set, is the client's address for the rate limits and
 	// the address the API gets, in place of TrustProxy's rule.
 	ClientIP func(r *http.Request) string
+	// Console, when set, answers what the console itself has for the apps
+	// (a computer's chat and tickets) and returns true, before the path
+	// list. It gets the request as FromClient settles it.
+	Console func(w http.ResponseWriter, r *http.Request) bool
 	// Now is the clock of the rate limiters. nil means time.Now.
 	Now func() time.Time
 	// WriteStall is how long every 64 KB of an answer may take to reach
@@ -100,9 +108,13 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 		c.writeStall = clientWriteStall
 	}
 	d := *opts.Deps
+	trustFor := opts.TrustFor
+	if trustFor == nil {
+		trustFor = func(*http.Request) httpx.TrustProxy { return opts.TrustProxy }
+	}
 	clientIP := opts.ClientIP
 	if clientIP == nil {
-		clientIP = opts.TrustProxy.ClientIP
+		clientIP = func(r *http.Request) string { return trustFor(r).ClientIP(r) }
 	}
 	d.Early = c.router
 	d.Router = kit.NewRouter()
@@ -119,12 +131,11 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 		c.forward.api = opts.API
 	}
 	var bundle = d.I18n
-	trust := opts.TrustProxy
 	routes := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if bundle != nil {
-			r = kit.Begin(r, trust, bundle.Bundle)
+			r = kit.Begin(r, trustFor(r), bundle.Bundle)
 		} else {
-			r = kit.Begin(r, trust, nil)
+			r = kit.Begin(r, trustFor(r), nil)
 		}
 		if c.router.Serve(w, r) {
 			return
@@ -158,7 +169,7 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 		wan.LiveToken = d.LiveDeviceToken
 		wan.UploadToken = func(w http.ResponseWriter, r *http.Request) (device string, ok bool) {
 			d.RequireDeviceToken(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { device, ok = kit.Device(r).DeviceID, true })).
-				ServeHTTP(w, kit.Begin(r, trust, nil))
+				ServeHTTP(w, kit.Begin(r, trustFor(r), nil))
 			return device, ok
 		}
 	}
@@ -173,9 +184,33 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 			badRequest(w)
 			return
 		}
-		stack.ServeHTTP(w, withoutFragment(r))
+		r = withoutFragment(r)
+		if opts.Console != nil && opts.Console(w, FromClient(r, trustFor(r))) {
+			return
+		}
+		stack.ServeHTTP(w, r)
 	})
 	return c
+}
+
+// FromClient is the request as trust, the port's rule, settles it: RemoteAddr
+// is the client's address, TLS says whether the client came over https, Host is
+// the host it asked for, and no forwarded header is left. So whoever answers it
+// needs no rule of its own for the proxies in front of this port.
+func FromClient(r *http.Request, trust httpx.TrustProxy) *http.Request {
+	out := r.WithContext(r.Context())
+	if ip := trust.ClientIP(r); ip != "" && ip != httpx.SocketIP(r) {
+		out.RemoteAddr = net.JoinHostPort(ip, "0")
+	}
+	if r.TLS == nil && trust.Scheme(r) == "https" {
+		out.TLS = &tls.ConnectionState{}
+	}
+	out.Host = trust.Host(r)
+	out.Header = r.Header.Clone()
+	for _, name := range []string{"X-Forwarded-For", "X-Real-IP", "X-Forwarded-Proto", "X-Forwarded-Host"} {
+		out.Header.Del(name)
+	}
+	return out
 }
 
 // withoutFragment is the request with the path and query that come before

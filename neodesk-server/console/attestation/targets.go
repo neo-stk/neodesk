@@ -2,7 +2,9 @@ package attestation
 
 import (
 	"context"
+	"net"
 	"strconv"
+	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
@@ -69,8 +71,10 @@ func (n Network) candidates() candidates {
 	add("127.0.0.1")
 	add("localhost")
 	for _, h := range c.hosts {
-		c.signal = append(c.signal, c.scheme+"://"+h+":"+strconv.Itoa(c.signalPort))
-		c.relay = append(c.relay, c.scheme+"://"+h+":"+strconv.Itoa(c.relayPort))
+		// the host of a URL has its brackets already
+		h = strings.Trim(h, "[]")
+		c.signal = append(c.signal, c.scheme+"://"+net.JoinHostPort(h, strconv.Itoa(c.signalPort)))
+		c.relay = append(c.relay, c.scheme+"://"+net.JoinHostPort(h, strconv.Itoa(c.relayPort)))
 	}
 	return c
 }

@@ -214,6 +214,11 @@
 					'policies.help_allow_uninstall',
 					'Off: people at these computers cannot remove NeoDesk. Not set allows it.'
 				);
+			case 'security.share_idle_time':
+				return tf(
+					'policies.help_share_idle_time',
+					"On: the apps tell the server how long ago the keyboard or mouse was last used, for alert rules on idle time. The server keeps the time only in an alert it raises. Off: people can't turn it on. Not set leaves it to each device, where it starts off."
+				);
 			case 'security.allow_shell':
 				return tf(
 					'policies.help_allow_shell',
@@ -228,6 +233,11 @@
 				return tf(
 					'policies.help_shell_login',
 					'How a terminal or file session on a device without a desktop gets in: with the permission of the console account, or with the device password. Not set uses the console account.'
+				);
+			case 'security.auto_update_headless':
+				return tf(
+					'policies.help_auto_update_headless',
+					'On: servers with NeoDesk Headless install new versions by themselves once no session or task is open, on Windows and from the portable package on Linux. apt and dnf update their own packages. Not set leaves it to the server, where it is off.'
 				);
 			case 'network.block_direct_p2p':
 				return tf(

@@ -369,6 +369,10 @@ func checkAgainstNode(t *testing.T, db *store.DB, c oracleCase, before map[strin
 		bad := 0
 		for i, w := range want[table] {
 			for col, nv := range w {
+				// The running session's last tick is ahead (seedBillingSessions)
+				if table == "billing_sessions" && col == "updated_at" && w["status"] == "active" {
+					continue
+				}
 				if !sameAsNode(nv, got[i][col], types[col]) {
 					if bad < 5 {
 						t.Errorf("%s row %d %s: %v (%T), the Node seed wrote %v", table, i+1, col, got[i][col], got[i][col], nv)

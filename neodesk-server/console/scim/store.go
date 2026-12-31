@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -430,6 +431,59 @@ func (s *Store) ChangeGroup(ctx context.Context, id int64, c GroupChange) error 
 		_, err := tx.Exec(ctx, `UPDATE scim_groups SET updated_ms = ? WHERE group_id = ?`, now, id)
 		return err
 	})
+}
+
+// MembershipChange is whom a change adds to a group SCIM made and whom it
+// takes out: the accounts that aren't members yet, and of the members SCIM
+// sees the ones that go. Providers send whole lists, so most accounts of a
+// change stay as they are. Group 0 has no members.
+func (s *Store) MembershipChange(ctx context.Context, id int64, c GroupChange) (joined, left []int64, err error) {
+	rows, err := store.Select(ctx, s.db, `SELECT u.id FROM user_group_members m JOIN users u ON u.id = m.user_id
+		WHERE m.user_group_id = ? AND LOWER(COALESCE(u.auth_provider, 'local')) IN ('saml', 'oidc', 'scim') ORDER BY u.id`, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var before []int64
+	after := map[int64]bool{}
+	for rows.Next() {
+		var member int64
+		if err := rows.Scan(&member); err != nil {
+			return nil, nil, err
+		}
+		before = append(before, member)
+		after[member] = !c.SetMembers
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	// In the order ChangeGroup applies them
+	if c.SetMembers {
+		for _, member := range c.Members {
+			after[member] = true
+		}
+	}
+	for _, member := range c.Add {
+		after[member] = true
+	}
+	for _, member := range c.Remove {
+		if _, known := after[member]; known {
+			after[member] = false
+		}
+	}
+	for _, member := range before {
+		if !after[member] {
+			left = append(left, member)
+		}
+		delete(after, member)
+	}
+	for member, in := range after {
+		if in {
+			joined = append(joined, member)
+		}
+	}
+	slices.Sort(joined)
+	return joined, left, nil
 }
 
 // GroupGUID is the guid of a group SCIM made, ErrNotFound for none.

@@ -287,7 +287,8 @@ Asks for a page of older messages. The answer is `history`.
 A line the person at a computer wrote in a remote session's chat, which
 only the console user's viewer sees (the session is end to end). It goes
 into the computer's conversation as the computer's message; the same text
-from a second viewer within 5 s is dropped.
+from a second viewer within 5 s is dropped. The message's `client_id` is
+`session:<account id>`, the account whose viewer brought the line.
 
 ```json
 {"type": "session_line", "conversation_id": "900100001", "text": "thanks, it works"}

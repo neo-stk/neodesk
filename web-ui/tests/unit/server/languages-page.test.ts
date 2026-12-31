@@ -123,3 +123,23 @@ test('the coverage comes from coverage_percent (#793)', async () => {
 	const de = screen.getByText('Deutsch').closest('tr')!;
 	expect(de.querySelector('.col-coverage')!.textContent).toMatch(/100\s?%/);
 });
+
+test('while the server answers with an error, the list is asked for once', async () => {
+	const failing: ReturnType<typeof vi.fn> = vi.fn(async (input: string) => {
+		// No answer ends a loop of requests, so the test fails instead of hanging
+		if (failing.mock.calls.length > 3) await new Promise(() => {});
+		return {
+			ok: false,
+			status: 500,
+			redirected: false,
+			url: new URL(input, location.origin).href,
+			headers: new Headers({ 'content-type': 'application/json' }),
+			text: async () => '{"success":false,"error":"down"}'
+		};
+	});
+	vi.stubGlobal('fetch', failing);
+	render(Page);
+	await vi.waitFor(() => expect(failing).toHaveBeenCalled());
+	await new Promise((done) => setTimeout(done, 50));
+	expect(failing).toHaveBeenCalledTimes(1);
+});

@@ -32,9 +32,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/channelreach"
 	core "github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -297,17 +299,34 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, d)
 }
 
+// maxPicked is how many picked channels one request asks about.
+const maxPicked = 200
+
+// reach is which channels the request's account may send to.
+func (h *handlers) reach(r *http.Request) channels.Reach {
+	return channelreach.Of(r.Context(), h.d.Store, h.d.Access, kit.User(r), kit.RoleTrusted(r))
+}
+
 func (h *handlers) channelNames(w http.ResponseWriter, r *http.Request) {
 	s, ok := h.svc(w, r)
 	if !ok {
 		return
 	}
-	names, err := channels.Names(r.Context(), s)
+	names, err := channels.Names(r.Context(), s, h.reach(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	kit.OK(w, r, map[string]any{"channels": names})
+	out := map[string]any{"channels": names}
+	if picked := r.URL.Query().Get("picked"); picked != "" {
+		outside, err := channels.Outside(r.Context(), s, strings.SplitN(picked, ",", maxPicked), h.reach(r))
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		out["outside"] = append([]string{}, outside...)
+	}
+	kit.OK(w, r, out)
 }
 
 func (h *handlers) allRuleChannels(w http.ResponseWriter, r *http.Request) {
@@ -377,8 +396,24 @@ func (h *handlers) setRuleChannels(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.send_channels_list_their_ids_channels", nil), "invalid_channels")
 		return
 	}
+	// What is checked is what is saved: SetRuleChannels trims the ids too
+	want := make([]string, 0, len(*in.Channels))
+	for _, c := range *in.Channels {
+		want = append(want, strings.TrimSpace(c))
+	}
 	before, _ := channels.RuleChannels(r.Context(), s.DB(), id)
-	ids, err := channels.SetRuleChannels(r.Context(), s, id, *in.Channels)
+	// A channel the rule has already may stay
+	picked := slices.DeleteFunc(slices.Clone(want), func(c string) bool { return slices.Contains(before, c) })
+	outside, err := channels.Outside(r.Context(), s, picked, h.reach(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if len(outside) > 0 {
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.channel_out_of_reach", nil), "channel_out_of_reach")
+		return
+	}
+	ids, err := channels.SetRuleChannels(r.Context(), s, id, want)
 	if h.refused(w, r, err) {
 		return
 	}

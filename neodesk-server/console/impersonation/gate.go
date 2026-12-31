@@ -113,7 +113,6 @@ var deniedRoutes = map[string]string{
 	"/api/server-management/files/read":    "the server's files",
 	"/api/files/file-transfer/{id}":        "file transfers",
 	"/api/nd/file-transfer/{id}":           "file transfers",
-	"/api/nd/session/{id}":                 "remote sessions",
 	"/api/support/session":                 "remote sessions",
 	"/api/remote/login-info":               "remote sessions",
 	"/api/remote/guest-info":               "remote sessions",

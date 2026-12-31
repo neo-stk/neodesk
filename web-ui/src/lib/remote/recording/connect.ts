@@ -65,7 +65,12 @@ export function recordedConnect(inner: TerminalConnect, who: () => TapSession): 
 				session.status(state, message);
 			}
 		};
-		conn = await inner(tapped);
+		try {
+			conn = await inner(tapped);
+		} catch (err) {
+			end('error');
+			throw err;
+		}
 		const open = conn;
 		return {
 			input(data) {

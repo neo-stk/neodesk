@@ -76,6 +76,10 @@ var vectorFixes = []vectorFix{
 		"code with other charset":          "code latin1",
 	})},
 
+	// A file that holds no object is no language: Node saved it in place of
+	// the language, and answered 500 for null.
+	{"upload of a value", "upload.json", uploadedValuesRefused},
+
 	// The translations page reads a file with a byte order mark as it
 	// reads the same file without one.
 	{"L12", "panel-edge.json", markedFileRead},
@@ -127,6 +131,13 @@ var vectorFixes = []vectorFix{
 	{"#822", "defaults.json", coveragePercentForEveryDefault},
 	{"#822", "routes-edge.json", coveragePercentInRoutes},
 	{"#822", "routes-upload.json", coveragePercentInRoutes},
+
+	// A file that holds a text, a number or a list is not loaded, like one
+	// that holds null. Last, because it takes over the null file's answers
+	// as the fixes above leave them.
+	{"file of a value", "edge.json", valueFilesNotLoaded},
+	{"file of a value", "defaults.json", valueFilesNotLoadedForEveryDefault},
+	{"file of a value", "routes-edge.json", valueFilesNoLanguages},
 }
 
 // fixedVectors reads a file of vectors with every fix applied.
@@ -244,21 +255,142 @@ func nullFileNotInDefaultSnapshots(t testing.TB, file any) int {
 }
 
 func nullFileNoLanguage(t testing.TB, file any) int {
+	return noLanguageInRoutes(file, edgeNullLanguage)
+}
+
+func noLanguageInRoutes(file any, code string) int {
 	n := 0
 	for _, c := range list(file, "vectors") {
-		if slices.Contains(strs(c, "removeFiles"), edgeNullLanguage+".json") {
+		if slices.Contains(strs(c, "removeFiles"), code+".json") {
 			continue
 		}
 		switch method, path := str(c, "method"), str(c, "path"); {
-		case method == "GET" && path == "/api/i18n/translations/"+edgeNullLanguage:
+		case method == "GET" && path == "/api/i18n/validate/"+code:
+			if answerJSON(c, 200, `{"success":true,"data":`+notFoundReport+`}`) {
+				n++
+			}
+		case method == "GET" && path == "/api/i18n/translations/"+code:
 			if answerJSON(c, 404, `{"success":false,"error":"Language not found"}`) {
 				n++
 			}
-		case method == "POST" && path == "/api/i18n/set/"+edgeNullLanguage:
+		case method == "POST" && path == "/api/i18n/set/"+code:
 			changed := answerJSON(c, 400, `{"success":false,"error":"Language not supported"}`)
 			if setAll(c, "setCookie", []any{}, "persisted", []any{}, "sessionPreferred", nil) || changed {
 				n++
 			}
+		}
+	}
+	return n
+}
+
+// --- files that hold a value ---
+
+// edgeValueLanguages are the languages whose files in testdata/lang-edge
+// hold a list, a text and a number.
+var edgeValueLanguages = []string{"es", "it", "pt"}
+
+// withoutValueLanguages is a map or a list of languages without them.
+func withoutValueLanguages(v any) any {
+	if o, ok := v.(*Object); ok {
+		out := NewObject()
+		for _, code := range o.Keys() {
+			if !slices.Contains(edgeValueLanguages, code) {
+				out.Set(code, at(o, code))
+			}
+		}
+		return out
+	}
+	return slices.DeleteFunc(slices.Clone(v.([]any)), func(e any) bool {
+		return slices.Contains(edgeValueLanguages, str(e, "code"))
+	})
+}
+
+func parsedVector(t testing.TB, text string) any {
+	t.Helper()
+	v, err := parseJSON(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// valueFilesNotLoaded gives these languages the answers of the language
+// whose file holds null.
+func valueFilesNotLoaded(t testing.TB, file any) int {
+	n := 0
+	logs := []any{}
+	for _, line := range strs(file, "logs") {
+		logs = append(logs, strings.Replace(line, "Loaded languages 12", "Loaded languages 9", 1))
+		if strings.HasPrefix(line, "Failed to load language "+edgeNullLanguage) {
+			for _, code := range edgeValueLanguages {
+				logs = append(logs, "Failed to load language "+code+" the file holds no texts")
+			}
+		}
+	}
+	if setIf(file, "logs", logs) {
+		n++
+	}
+	for _, key := range []string{"available", "list"} {
+		if setIf(file, key, stringify(withoutValueLanguages(parsedVector(t, str(file, key))), "")) {
+			n++
+		}
+	}
+	b, _ := loaded(t, copyDir(t, "testdata/lang-edge"), "en")
+	sets := varSets(t)
+	for _, c := range list(file, "translate") {
+		if slices.Contains(edgeValueLanguages, str(c, "lang")) && !flag(c, "builtin") &&
+			setIf(c, "result", obj("type", "string", "value", defaultText(b, "en", c, sets))) {
+			n++
+		}
+	}
+	return n + valueFilesNotInSnapshot(file)
+}
+
+func valueFilesNotInSnapshot(file any) int {
+	n := 0
+	for _, code := range edgeValueLanguages {
+		if setIf(at(file, "snapshot"), code, at(file, "snapshot", edgeNullLanguage)) {
+			n++
+		}
+	}
+	return n
+}
+
+func valueFilesNotLoadedForEveryDefault(t testing.TB, file any) int {
+	n := 0
+	for _, def := range file.(*Object).Keys() {
+		if !slices.Contains(edgeValueLanguages, def) {
+			n += valueFilesNotInSnapshot(at(file, def))
+		}
+	}
+	for _, def := range edgeValueLanguages {
+		if _, recorded := file.(*Object).Get(def); recorded && setIf(file, def, at(file, edgeNullLanguage)) {
+			n++
+		}
+	}
+	return n
+}
+
+func valueFilesNoLanguages(t testing.TB, file any) int {
+	n := 0
+	for _, code := range edgeValueLanguages {
+		n += noLanguageInRoutes(file, code)
+	}
+	etags := map[string]string{}
+	for _, c := range list(file, "vectors") {
+		if str(c, "path") != "/api/i18n/languages" {
+			continue
+		}
+		old := str(c, "etag")
+		if str(c, "method") == "GET" {
+			answer := parsedVector(t, str(c, "body"))
+			setAll(answer, "data", withoutValueLanguages(at(answer, "data")), "list", withoutValueLanguages(at(answer, "list")))
+			body := stringify(answer, "")
+			etags[old] = httpx.ETag([]byte(body))
+			setIf(c, "body", body)
+		}
+		if etag, ok := etags[old]; ok && setIf(c, "etag", etag) {
+			n++
 		}
 	}
 	return n
@@ -486,27 +618,37 @@ func textOnlyIn(t testing.TB, vectors []any, dir, def string) int {
 		if kind == "string" || kind == "function" || kind == "throws" || flag(c, "builtin") {
 			continue
 		}
-		lang, key := str(c, "lang"), str(c, "key")
-		want := key
-		if text, isText := lookup(b.translations[def], key).(string); isText && lang != def {
-			want = text
-			if idx := int(num(c, "vars")); idx >= 0 {
-				// The placeholders in the order of a JavaScript object's keys
-				ordered := NewObject()
-				for _, v := range sets[idx] {
-					ordered.Set(v.Name, v.Value)
-				}
-				for _, name := range ordered.Keys() {
-					v, _ := ordered.Get(name)
-					want = strings.ReplaceAll(want, "{"+name+"}", varText(v))
-				}
-			}
+		want := str(c, "key")
+		if str(c, "lang") != def {
+			want = defaultText(b, def, c, sets)
 		}
 		if setIf(c, "result", obj("type", "string", "value", want)) {
 			n++
 		}
 	}
 	return n
+}
+
+// defaultText is the answer to a translate vector whose language lacks the
+// text: the default language's, else the key.
+func defaultText(b *Bundle, def string, c any, sets []Vars) string {
+	key := str(c, "key")
+	want, isText := lookup(b.translations[def], key).(string)
+	if !isText {
+		return key
+	}
+	if idx := int(num(c, "vars")); idx >= 0 {
+		// The placeholders in the order of a JavaScript object's keys
+		ordered := NewObject()
+		for _, v := range sets[idx] {
+			ordered.Set(v.Name, v.Value)
+		}
+		for _, name := range ordered.Keys() {
+			v, _ := ordered.Get(name)
+			want = strings.ReplaceAll(want, "{"+name+"}", varText(v))
+		}
+	}
+	return want
 }
 
 // --- uploads ---
@@ -532,6 +674,24 @@ func uploadsRefused(status int, message string, names ...string) func(t testing.
 		}
 		return n
 	}
+}
+
+// uploadedValuesRefused refuses the uploads of a file that holds no
+// object; the language they were for stays out of the list.
+func uploadedValuesRefused(t testing.TB, file any) int {
+	names := []string{"null", "number", "string", "array", "false"}
+	var before any
+	for _, c := range list(file) {
+		if str(c, "name") == "null" {
+			before = at(c, "available")
+		}
+	}
+	for _, c := range list(file) {
+		if slices.Contains(names, str(c, "name")) {
+			setIf(c, "available", before)
+		}
+	}
+	return uploadsRefused(400, "Invalid JSON file", names...)(t, file)
 }
 
 // uploadsAnswerAs rewrites each named vector of upload.json into the

@@ -715,7 +715,7 @@ func TestRolloutCountsEveryDeviceAndStoresWhyOnesWait(t *testing.T) {
 		if wait(dev(260)) != "offline" || wait(dev(258)) != "slots" || wait(dev(1)) != "" {
 			t.Errorf("waits %q %q %q", wait(dev(260)), wait(dev(258)), wait(dev(1)))
 		}
-		list, err := b.s.RolloutDevices(ctx, b.c.ID, "", 259, 1)
+		list, err := b.s.RolloutDevices(ctx, b.c.ID, "", 259, 1, nil)
 		if err != nil || len(list.Devices) != 1 || list.Devices[0].Wait != "offline" {
 			t.Errorf("list %+v %v", list, err)
 		}

@@ -102,18 +102,47 @@ export interface PickerEntry {
 	name: string;
 	kind: string;
 	enabled: boolean;
+	/** The organization or device group it is limited to; '' for no limit */
+	limitedTo: string;
 	/** Picked, but no channel has this id any more */
 	deleted: boolean;
+	/** Picked, but limited to devices the account doesn't reach */
+	outside: boolean;
 }
 
-/** The channels to offer, by name, then the picked ids no channel has any more */
-export function pickerEntries(channels: readonly ChannelName[], picked: readonly string[]): PickerEntry[] {
-	const known = new Set(channels.map((c) => c.id));
+/** The picked ids the list has no channel for */
+export function unnamed(channels: readonly ChannelName[], picked: readonly string[]): string[] {
+	return picked.filter((id) => !channels.some((c) => c.id === id));
+}
+
+/**
+ * The channels to offer, by name, then the picked ids the list has no
+ * channel for: `outside` names the ones that exist, the others are gone
+ */
+export function pickerEntries(
+	channels: readonly ChannelName[],
+	picked: readonly string[],
+	outside: readonly string[] = []
+): PickerEntry[] {
 	return [
-		...channels.map((c) => ({ id: c.id, name: c.name, kind: c.kind, enabled: c.enabled, deleted: false })),
-		...picked
-			.filter((id) => !known.has(id))
-			.map((id) => ({ id, name: '', kind: '', enabled: false, deleted: true }))
+		...channels.map((c) => ({
+			id: c.id,
+			name: c.name,
+			kind: c.kind,
+			enabled: c.enabled,
+			limitedTo: c.scope_name ?? '',
+			deleted: false,
+			outside: false
+		})),
+		...unnamed(channels, picked).map((id) => ({
+			id,
+			name: '',
+			kind: '',
+			enabled: false,
+			limitedTo: '',
+			deleted: !outside.includes(id),
+			outside: outside.includes(id)
+		}))
 	];
 }
 
@@ -153,14 +182,17 @@ export function recipientSummary(
 	notifyEmails: string,
 	channelIds: readonly string[],
 	channels: readonly ChannelName[],
-	words: { addresses: (count: number) => string; deleted: string }
+	words: { addresses: (count: number) => string; deleted: string; outside: string },
+	outside: readonly string[] = []
 ): string {
 	const parts: string[] = [];
 	const count = parseAddresses(notifyEmails).length;
 	if (count) parts.push(words.addresses(count));
 	for (const id of channelIds) {
 		const c = channels.find((x) => x.id === id);
-		parts.push(c ? `${c.name} (${serviceName(c.kind)})` : words.deleted);
+		parts.push(
+			c ? `${c.name} (${serviceName(c.kind)})` : outside.includes(id) ? words.outside : words.deleted
+		);
 	}
 	return parts.join(', ');
 }

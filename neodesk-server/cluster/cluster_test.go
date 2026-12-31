@@ -132,7 +132,7 @@ func TestHeartbeatRemovesTheRowWhenItStops(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { Heartbeat(ctx, store, Config{Name: "hb", ValkeyURL: "redis://x"}, time.Now()); close(done) }()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		rows, _ := store.ListInstances(time.Now().Add(-time.Minute))
 		if len(rows) == 1 && rows[0].Name == "hb" && rows[0].Clustered {

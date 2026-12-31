@@ -69,6 +69,7 @@
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
+	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Steps from '#lib/ui/Steps.svelte';
 	import Table from '#lib/ui/Table.svelte';
@@ -104,6 +105,9 @@
 	let rows = $state.raw<RequestRow[]>([]);
 	let loaded = $state(false);
 	let loadError = $state<string | null>(null);
+	/** A list of waiting devices, or the one of past decisions, is missing from the rows */
+	let waitingError = $state<string | null>(null);
+	let historyError = $state<string | null>(null);
 	let decided = $state.raw(new Map<string, Decided>());
 
 	let mode = $state<EnrollmentMode>('managed');
@@ -145,6 +149,7 @@
 			]);
 			if (lan.status === 'rejected' && pending.status === 'rejected') {
 				rows = [];
+				waitingError = historyError = null;
 				loadError = failure(lan.reason, 'registrations.load_failed').message;
 				return;
 			}
@@ -154,6 +159,12 @@
 			if (history.status === 'fulfilled') list.push(...history.value.map(fromHistory));
 			rows = mergeRows(list);
 			loadError = null;
+			const missing = [lan, pending].find((r) => r.status === 'rejected');
+			waitingError = missing ? failure(missing.reason, 'registrations.load_part_failed').message : null;
+			historyError =
+				history.status === 'rejected'
+					? failure(history.reason, 'registrations.load_part_failed').message
+					: null;
 			held.loaded(from);
 		} finally {
 			loaded = true;
@@ -233,6 +244,7 @@
 	}
 
 	const shown = $derived(visibleRows(rows, decided, filter, search));
+	const partError = $derived(waitingError ?? (filter !== 'pending' ? historyError : null));
 	const waiting = $derived(waitingRows(rows, decided));
 	const sources = $derived(bySource(waiting));
 	// The enrollment mode applies to RustDesk clients; mesh agents always wait for approval
@@ -240,7 +252,7 @@
 	const notice = $derived(modeNotice(mode, waitingRustdesk));
 
 	const countText = $derived.by(() => {
-		if (!loaded || loadError) return '';
+		if (!loaded || loadError || waitingError) return '';
 		let text: string;
 		if (!waiting.length) text = t('registrations.count_none');
 		else {
@@ -552,6 +564,9 @@
 					<p class="count-line" aria-live="polite">{countText}</p>
 
 					<NewEntries {held} focus={() => listEl} />
+					{#if partError && shown.length}
+						<States kind="error" message={partError} onretry={() => void load()} />
+					{/if}
 					<div class="registrations-table" bind:this={listEl}>
 						<Table
 							rows={shown}
@@ -562,7 +577,7 @@
 							rowClass={(r) => `is-${r.status}`}
 							loading={!loaded}
 							loadingText={t('registrations.loading')}
-							error={loadError}
+							error={loadError ?? (shown.length ? null : partError)}
 							onretry={() => void load()}
 							{emptyText}
 						/>
@@ -590,7 +605,7 @@
 						</section>
 					{/if}
 
-					{#if loaded && !loadError && waiting.length}
+					{#if loaded && !loadError && !waitingError && waiting.length}
 						<section class="section" aria-labelledby="reg-sources-title">
 							<div class="section-head">
 								<h2 id="reg-sources-title">{t('registrations.sources_title')}</h2>

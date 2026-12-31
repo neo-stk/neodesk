@@ -91,8 +91,22 @@ func TestLiveAgents(t *testing.T) {
 		}
 	}
 
-	conn := connect("Agents "+version.String(), "")
-	res := syncUntil(conn, func(r core.SyncResult) bool { return r.Complete && r.LabelsRead == 1 })
+	// The agent registered above makes the manager read its keys again, which
+	// can cut the live agent's connection for a moment. NeoDesk asks an agent
+	// that didn't answer in time again after an hour only, and a new
+	// connection asks at once
+	var conn string
+	var res core.SyncResult
+	for try := 1; ; try++ {
+		waitForAgentAnswer(t, env)
+		conn = connect("Agents "+version.String(), "")
+		res = syncUntil(conn, func(r core.SyncResult) bool { return r.Complete && r.LabelsRead+r.LabelsLeft == 1 })
+		if res.LabelsLeft == 0 || try == 3 {
+			break
+		}
+		t.Logf("connecting again: %v", res.Notes)
+		data(t, a.Do("DELETE", conn, "{}"), nil)
+	}
 	t.Logf("Wazuh %s: one sync read %d agents and %d labels with %d HTTP requests in %d ms", version, res.Agents, res.LabelsRead, res.Requests, res.DurationMS)
 	if res.Error != "" || !res.Complete || res.Agents != 3 || res.Total != 3 || res.LabelsRead != 1 || res.Hidden != 0 || res.Linked != 0 {
 		t.Fatalf("sync: %+v", res)

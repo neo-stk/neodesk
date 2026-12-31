@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -187,8 +188,13 @@ type SummaryItem struct {
 	Reading string `json:"reading,omitempty"`
 }
 
-// Summary is what a rule recorded in its quiet hours.
+// Summary is what a rule recorded in its quiet hours, or its alerts that
+// came after the ones mailed one by one (Collected).
 type Summary struct {
+	// Claim names the summary: the channels' event of a second try is the
+	// same one.
+	Claim       string
+	Collected   bool
 	RuleID      int64
 	RuleName    string
 	Description string
@@ -201,20 +207,13 @@ type Summary struct {
 // holds the marks it claimed.
 const claimStale = 15 * time.Minute
 
-// sendSummaries sends one summary per rule for the alerts its quiet hours
+// sendSummaries queues one summary per rule for the alerts its quiet hours
 // recorded, once the quiet hours are over (or gone), and drops them for a
 // rule that says so. Each rule's marks are claimed first, so two
 // instances that sweep at once send each summary once.
 func (s *Service) sendSummaries(ctx context.Context, now time.Time) {
 	db := s.o.DB
-	// Claims of an instance that stopped before it finished come free
-	stale := fmt.Sprintf("%013d", now.Add(-claimStale).UnixMilli())
-	// (asked on a read connection first: this runs every minute and almost
-	// never finds one, and the console's write connection is for work)
-	const staleClaims = ` WHERE kind = 'quiet' AND summarized_ms = 0 AND summary_claim <> '' AND summary_claim < ?`
-	if found, err := db.Exists(ctx, `SELECT 1 FROM maintenance_alert_marks`+staleClaims+` LIMIT 1`, stale); err == nil && found {
-		_, _ = db.Exec(ctx, `UPDATE maintenance_alert_marks SET summary_claim = ''`+staleClaims, stale)
-	}
+	s.freeClaims(ctx, MarkQuiet, now)
 	rows, err := db.Query(ctx, `SELECT DISTINCT rule_id FROM maintenance_alert_marks WHERE kind = 'quiet' AND summarized_ms = 0 AND summary_claim = ''`)
 	if err != nil {
 		s.logError("Quiet alerts not read:", err)
@@ -236,35 +235,92 @@ func (s *Service) sendSummaries(ctx context.Context, now time.Time) {
 		if qh != nil && s.quietFor(ctx, ruleID, "", now) {
 			continue // still quiet
 		}
-		claim := fmt.Sprintf("%013d-%s", now.UnixMilli(), NewID(""))
-		res, err := db.Exec(ctx, `UPDATE maintenance_alert_marks SET summary_claim = ? WHERE kind = 'quiet' AND rule_id = ?
-			AND summarized_ms = 0 AND summary_claim = ''`, claim, ruleID)
-		if err != nil {
-			s.logError("Quiet alerts not claimed:", err)
-			continue
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			continue
-		}
-		sum, err := s.summaryOf(ctx, ruleID, claim)
-		if err != nil {
-			s.logError("Quiet alerts not read:", err)
+		sum, claim, ok := s.claimMarks(ctx, MarkQuiet, ruleID, now)
+		if !ok {
 			continue
 		}
 		drop := qh != nil && qh.Summary == SummaryDrop
-		if !drop && len(sum.Items) > 0 && s.o.Summary != nil {
-			s.o.Summary(ctx, sum)
+		if !drop && len(sum.Items) > 0 && (s.o.Summary != nil || s.o.SummaryMail != nil) {
+			if err := s.queueSummary(ctx, claim, sum); err != nil {
+				s.logError("Summary of quiet hours not queued:", err)
+			}
+			continue
 		}
 		_, _ = db.Exec(ctx, `UPDATE maintenance_alert_marks SET summarized_ms = ? WHERE summary_claim = ?`, now.UnixMilli(), claim)
 	}
 }
 
+// freeClaims frees the claims of an instance that stopped before it
+// finished. (It asks on a read connection first: this runs every minute and
+// almost never finds one, and the console's write connection is for work.)
+func (s *Service) freeClaims(ctx context.Context, kind string, now time.Time) {
+	stale := fmt.Sprintf("%013d", now.Add(-claimStale).UnixMilli())
+	const claims = ` WHERE kind = ? AND summarized_ms = 0 AND summary_claim <> '' AND summary_claim < ?`
+	if found, err := s.o.DB.Exists(ctx, `SELECT 1 FROM maintenance_alert_marks`+claims+` LIMIT 1`, kind, stale); err == nil && found {
+		_, _ = s.o.DB.Exec(ctx, `UPDATE maintenance_alert_marks SET summary_claim = ''`+claims, kind, stale)
+	}
+}
+
+// claimMarks takes the marks of a rule that wait, for this instance, and
+// reads their alerts. ok is false when another instance has them or they
+// can't be read; a claim that isn't finished comes free again.
+func (s *Service) claimMarks(ctx context.Context, kind string, ruleID int64, now time.Time) (sum *Summary, claim string, ok bool) {
+	claim = fmt.Sprintf("%013d-%s", now.UnixMilli(), NewID(""))
+	res, err := s.o.DB.Exec(ctx, `UPDATE maintenance_alert_marks SET summary_claim = ? WHERE kind = ? AND rule_id = ?
+		AND summarized_ms = 0 AND summary_claim = ''`, claim, kind, ruleID)
+	if err != nil {
+		s.logError("Alerts of a summary not claimed:", err)
+		return nil, "", false
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, "", false
+	}
+	sum, err = s.summaryOf(ctx, ruleID, claim)
+	if err != nil {
+		s.logError("Alerts of a summary not read:", err)
+		return nil, "", false
+	}
+	return sum, claim, true
+}
+
+// sendCollected queues each rule's collected alerts (MarkMail) as one list,
+// once the first of them has waited integrations.CollectWindow.
+func (s *Service) sendCollected(ctx context.Context, now time.Time) {
+	db := s.o.DB
+	s.freeClaims(ctx, MarkMail, now)
+	rows, err := db.Query(ctx, `SELECT rule_id FROM maintenance_alert_marks WHERE kind = 'mail' AND summarized_ms = 0 AND summary_claim = ''
+		GROUP BY rule_id HAVING MIN(created_ms) <= ?`, now.Add(-integrations.CollectWindow).UnixMilli())
+	if err != nil {
+		s.logError("Collected alerts not read:", err)
+		return
+	}
+	var rules []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			rules = append(rules, id)
+		}
+	}
+	rows.Close()
+	for _, ruleID := range rules {
+		sum, claim, ok := s.claimMarks(ctx, MarkMail, ruleID, now)
+		if !ok {
+			continue
+		}
+		if err := s.queueSummary(ctx, claim, sum); err != nil {
+			s.logError("Collected alerts not queued:", err)
+		}
+	}
+}
+
 func (s *Service) summaryOf(ctx context.Context, ruleID int64, claim string) (*Summary, error) {
-	sum := &Summary{RuleID: ruleID}
-	_ = s.o.DB.QueryRow(ctx, `SELECT COALESCE(name, ''), COALESCE(description, ''), COALESCE(notify_emails, '') FROM alert_rules WHERE id = ?`, ruleID).
-		Scan(&sum.RuleName, &sum.Description, &sum.NotifyEmails)
+	sum := &Summary{RuleID: ruleID, Claim: claim}
+	if err := s.o.DB.QueryRow(ctx, `SELECT COALESCE(name, ''), COALESCE(description, ''), COALESCE(notify_emails, '') FROM alert_rules WHERE id = ?`, ruleID).
+		Scan(&sum.RuleName, &sum.Description, &sum.NotifyEmails); err != nil {
+		return nil, err
+	}
 	rows, err := s.o.DB.Query(ctx, `SELECT h.id, COALESCE(h.device_id, ''), COALESCE(h.severity, ''), COALESCE(h.message, ''), CAST(h.triggered_at AS TEXT),
-		COALESCE(h.reading, '')
+		COALESCE(h.reading, ''), m.kind
 		FROM maintenance_alert_marks m JOIN alert_history h ON h.id = m.alert_id WHERE m.summary_claim = ? ORDER BY h.id`, claim)
 	if err != nil {
 		return nil, err
@@ -272,9 +328,11 @@ func (s *Service) summaryOf(ctx context.Context, ruleID int64, claim string) (*S
 	defer rows.Close()
 	for rows.Next() {
 		var it SummaryItem
-		if err := rows.Scan(&it.AlertID, &it.DeviceID, &it.Severity, &it.Message, &it.TriggeredAt, &it.Reading); err != nil {
+		var kind string
+		if err := rows.Scan(&it.AlertID, &it.DeviceID, &it.Severity, &it.Message, &it.TriggeredAt, &it.Reading, &kind); err != nil {
 			return nil, err
 		}
+		sum.Collected = kind == MarkMail
 		sum.Items = append(sum.Items, it)
 	}
 	return sum, rows.Err()

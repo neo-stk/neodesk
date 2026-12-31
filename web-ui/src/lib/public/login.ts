@@ -122,21 +122,28 @@ export function autoStartsSso(status: OidcStatus, query: LoginQuery): boolean {
 /**
  * The sentence for ?error=: its own when the strings have one, the general
  * one otherwise. A name taken by another account has a sentence of its own
- * for single sign-on (the password sign-in's speaks of the local password).
+ * for single sign-on (the password sign-in's speaks of the local password),
+ * and one linked to another person needs the administrator like one without
+ * a confirmed address.
  */
 export function oidcErrorText(code: string): string {
-	const key = code === 'username_collision' ? 'auth.sso_username_collision' : `auth.${code}`;
+	const own: Record<string, string> = {
+		username_collision: 'auth.sso_username_collision',
+		sso_linked: 'auth.oidc_address'
+	};
+	const key = own[code] ?? `auth.${code}`;
 	return has(key) ? t(key) : t('auth.oidc_error');
 }
 
 /**
  * Why a sign-in request failed, in the page's language: too many attempts
  * and an unreachable server get their own sentence; otherwise the server's
- * (translated) message, or `fallbackKey`.
+ * (translated) message, or `fallbackKey`. After too many wrong codes the
+ * server's says when codes work again and what helps until then.
  */
 export function signInErrorText(err: unknown, fallbackKey: string): string {
 	if (err instanceof ApiError) {
-		if (err.status === 429) return t('auth.totp_rate_limited');
+		if (err.status === 429 && err.code !== 'too_many_codes') return t('auth.totp_rate_limited');
 		if (err.status === 0) return clientMessages.network;
 		if (err.status === 200) return t(fallbackKey);
 		return err.message || t(fallbackKey);

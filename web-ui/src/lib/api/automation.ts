@@ -72,6 +72,8 @@ export const AlertRule = v.looseObject({
 	/** Set while the rule is paused: when the pause ends, and who paused it */
 	pause_ends_at: v.optional(TimeMs),
 	paused_by: v.optional(Str),
+	/** The Wazuh connections the brake paused the rule for; absent when the whole rule is paused */
+	paused_for: v.optional(v.nullable(v.array(v.string()))),
 	/** How many devices the rule is muted for; absent or null for none */
 	muted_devices: v.optional(Num),
 	/** The rule's quiet hours; absent when it has none */
@@ -339,8 +341,10 @@ export async function sendCommand(body: CommandBody): Promise<void> {
 export const ResponseFence = v.looseObject({
 	auto_isolate: Bool,
 	per_hour_count: v.number(),
+	per_org_hour_count: v.number(),
 	per_source_hour_count: v.number(),
 	actions_per_hour_count: v.number(),
+	actions_per_org_hour_count: v.number(),
 	actions_per_source_hour_count: v.number(),
 	ban_failed_signins: Bool,
 	ban_minutes: v.number(),
@@ -383,8 +387,10 @@ export async function getAutoResponses(
 export interface FenceBody {
 	auto_isolate?: boolean;
 	per_hour_count?: number;
+	per_org_hour_count?: number;
 	per_source_hour_count?: number;
 	actions_per_hour_count?: number;
+	actions_per_org_hour_count?: number;
 	actions_per_source_hour_count?: number;
 	ban_failed_signins?: boolean;
 	ban_minutes?: number;

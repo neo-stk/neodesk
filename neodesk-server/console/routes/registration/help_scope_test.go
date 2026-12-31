@@ -4,7 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -48,15 +51,7 @@ func TestHelpRequestsKeepToTheScope(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		api := scopedHelpAPI()
 		w := routetest.New(t, routetest.Options{DB: db, API: api})
-		for _, q := range []string{
-			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-viewer', 'Viewer only', '', '', 'manual', '')`,
-			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 6 FROM device_groups WHERE guid = 'g-viewer'`,
-			`INSERT INTO device_group_members (device_group_id, peer_id) SELECT id, 'C' FROM device_groups WHERE guid = 'g-viewer'`,
-		} {
-			if _, err := db.Exec(context.Background(), q); err != nil {
-				t.Fatalf("%s: %v", q, err)
-			}
-		}
+		hideC(t, db)
 
 		operator := w.As("operator")
 		for _, path := range []string{"/api/help/requests", "/api/nd/notifications"} {
@@ -123,4 +118,53 @@ func TestHelpRequestsKeepToTheScope(t *testing.T) {
 			t.Errorf("the bell of a guest link issuer: %d %s", got.Status, got.Body)
 		}
 	})
+}
+
+// TestHelpRequestsBehindOthersAreListed: 200 newer help requests of a
+// device the operator doesn't see hide neither the operator's own request
+// in the list nor the one in the bell.
+func TestHelpRequestsBehindOthersAreListed(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		api := routetest.NewAPI()
+		api.Fallback = func(c routetest.Call) routetest.Reply {
+			target, err := url.Parse(c.Target)
+			if err != nil {
+				t.Error(err)
+			}
+			switch target.Path {
+			case "/api/peers":
+				return routetest.Reply{Status: 200, Body: `{"peers":[{"id":"A","hostname":"a"},{"id":"C","hostname":"c"}]}`}
+			case "/api/help/requests":
+				limit, _ := strconv.Atoi(target.Query().Get("limit"))
+				var rows []string
+				for id := 201; id > 1; id-- {
+					rows = append(rows, fmt.Sprintf(`{"id":%d,"device_id":"C","status":"pending","created_at":"2026-11-08T11:00:00Z"}`, id))
+				}
+				rows = append(rows, `{"id":1,"device_id":"A","message":"printer of A","status":"pending","created_at":"2026-11-08T10:00:00Z"}`)
+				return routetest.Reply{Status: 200, Body: `{"requests":[` + strings.Join(rows[:min(limit, len(rows))], ",") + `]}`}
+			}
+			return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
+		}
+		w := routetest.New(t, routetest.Options{DB: db, API: api})
+		hideC(t, db)
+		for _, path := range []string{"/api/help/requests", "/api/nd/notifications"} {
+			if got := w.As("operator").Do(http.MethodGet, path, ""); got.Status != http.StatusOK || !strings.Contains(got.Body, "printer of A") {
+				t.Errorf("GET %s as operator: %d %s, want the request of A", path, got.Status, got.Body)
+			}
+		}
+	})
+}
+
+// hideC puts C in a group only the viewer may see.
+func hideC(t *testing.T, db *store.DB) {
+	t.Helper()
+	for _, q := range []string{
+		`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-viewer', 'Viewer only', '', '', 'manual', '')`,
+		`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 6 FROM device_groups WHERE guid = 'g-viewer'`,
+		`INSERT INTO device_group_members (device_group_id, peer_id) SELECT id, 'C' FROM device_groups WHERE guid = 'g-viewer'`,
+	} {
+		if _, err := db.Exec(context.Background(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
 }

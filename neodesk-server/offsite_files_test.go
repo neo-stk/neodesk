@@ -1,14 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The off-site backup takes the key of the integrations' secrets into the
@@ -75,5 +79,36 @@ func TestOffsiteAddressWithoutPoolSettings(t *testing.T) {
 		if got := withoutPoolSettings(dsn); got != want {
 			t.Errorf("%s: %s, want %s", dsn, got, want)
 		}
+	}
+}
+
+// An off-site backup of a damaged SQLite file fails and names the table.
+func TestOffsiteNamesADamagedTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db.sqlite3")
+	db, err := store.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`CREATE TABLE sound (a TEXT)`, `CREATE TABLE damaged (a TEXT)`, `INSERT INTO damaged VALUES ('x')`} {
+		if _, err := db.Exec(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var page, size int64
+	err = db.QueryRow(t.Context(), `SELECT rootpage, (SELECT page_size FROM pragma_page_size) FROM sqlite_master WHERE name = 'damaged'`).Scan(&page, &size)
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteAt(bytes.Repeat([]byte{0xff}, int(size)), (page-1)*size)
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	err = snapshotRecoverySQLite(t.Context(), path, filepath.Join(t.TempDir(), "copy", "db.sqlite3"))
+	if err == nil || !strings.Contains(err.Error(), "it lacks damaged (") {
+		t.Errorf("error %v", err)
 	}
 }

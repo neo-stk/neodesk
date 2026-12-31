@@ -72,7 +72,7 @@ var invalidReports = map[string]string{"257 POST /api/nd/activity": "AI17"}
 // (the guard, then the route's own comparison), sessions in every form and
 // each of their members with values of every type, the total of the
 // durations as JavaScript's + makes it, the idle time and the time of the
-// report with values of every type, and the idle alerts.
+// report with values of every type.
 //
 // The alert rules are evaluated in the background, as in the old
 // console; each step waits for them before the next one reads the alerts.
@@ -85,7 +85,7 @@ func TestNodeDeviceAnswers(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := replay.NewWorld(t, db, nil)
 		engine := w.Server.Deps().Alerts
-		elsewhere := 0
+		elsewhere, oddIdle := 0, 0
 		refused, answered := map[string]bool{}, map[string]bool{}
 		rec := replay.Load(t, db, "node_device")
 		stored, differ := storedRows(&rec, w)
@@ -108,6 +108,12 @@ func TestNodeDeviceAnswers(t *testing.T) {
 				}
 				return true
 			}
+			// Node failed on an idle time that is no number. Nothing reads
+			// it any more.
+			if step.Status == 500 && got.Status == 200 && step.Body != nil && strings.Contains(*step.Body, `"sessions":[],"idle_seconds":`) {
+				oddIdle++
+				return true
+			}
 			if bug, ok := refusedSteps[step.Name]; ok {
 				refused[step.Name] = true
 				if got.Status != 403 || got.Body != `{"error":"Device ID mismatch"}` {
@@ -128,10 +134,13 @@ func TestNodeDeviceAnswers(t *testing.T) {
 			t.Errorf("%d answers were compared by status only, want the 1 of the body that is no JSON", elsewhere)
 		}
 		if want := map[bool]map[string]int{
-			false: {"alerts": 4, "sessions": 2, "summaries": 34},
-			true:  {"alerts": 5, "sessions": 2, "summaries": 28},
+			false: {"sessions": 2, "summaries": 34 + oddIdle},
+			true:  {"sessions": 2, "summaries": 28 + oddIdle},
 		}[db.IsPostgres()]; !maps.Equal(differ, want) {
 			t.Errorf("statements whose rows differ from Node's, by table: %v, want %v", differ, want)
+		}
+		if oddIdle == 0 {
+			t.Error("no report with an odd idle time was stored")
 		}
 		for name := range invalidReports {
 			if !answered[name] {

@@ -2,9 +2,10 @@
 // of who has one and the pictures themselves, and lets each account
 // upload or remove its own.
 //
-// Anyone signed in to the console may see any user's picture and the
-// list. That is the reach of the names people see next to chat messages
-// and in the audit log already.
+// An account with a role for the whole server sees everybody's picture and
+// name. Any other account sees its own, those of the members of its
+// organizations and those of the server's own staff: the accounts with a
+// role for the whole server or in no organization.
 package avatars
 
 import (
@@ -13,29 +14,33 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	avatarsvc "github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 type handlers struct {
 	avatars *avatarsvc.Service
+	db      *store.DB
 	log     *kit.Logger
 	audit   func(r *http.Request, action, details string) error
 }
 
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
-	h := &handlers{avatars: d.Avatars, log: d.Log.Child("Avatar"), audit: d.LogAction}
+	h := &handlers{avatars: d.Avatars, db: d.Store, log: d.Log.Child("Avatar"), audit: d.LogAction}
 	if d.Audit == nil {
 		h.audit = func(*http.Request, string, string) error { return nil }
 	}
 	r := d.Router
 	r.Get("/api/users/avatars", h.list, d.RequireAuth, d.Limits.PanelRead.Middleware)
-	// A picture is for every account, like the list: the users section,
+	// Every account asks for pictures, like the list: the users section,
 	// which the other routes below /api/users belong to, does not guard it
 	r.NoSection().Get("/api/users/{id}/avatar", h.picture, d.RequireAuth, d.Limits.PanelRead.Middleware)
 	// Everyone changes their own picture, like their profile
@@ -107,21 +112,79 @@ type directory struct {
 	Users []avatarsvc.DirectoryEntry `json:"users"`
 }
 
+// people are the accounts whose name and picture the request's account
+// sees, nil for all of them.
+func (h *handlers) people(r *http.Request) (map[int64]bool, error) {
+	ctx, user := r.Context(), kit.User(r)
+	if user != nil && auth.IsServerLevel(user.Role) {
+		return nil, nil
+	}
+	// A database without organizations (the console's own tests) has only
+	// the server's staff
+	var organizations int
+	if err := h.db.QueryRow(ctx, h.db.Pick(
+		`SELECT COUNT(*) FROM pragma_table_info('org_users') WHERE name = 'server_user_id'`,
+		`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'org_users' AND column_name = 'server_user_id'`)).
+		Scan(&organizations); err != nil || organizations == 0 {
+		return nil, err
+	}
+	rows, err := h.db.Query(ctx, `SELECT u.id, COALESCE(u.role, ''), COALESCE(o.org_id, '') FROM users u LEFT JOIN org_users o ON o.server_user_id = u.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	me := kit.UserID(r)
+	seen, mine, members := map[int64]bool{me: true}, map[string]bool{}, map[int64][]string{}
+	for rows.Next() {
+		var id int64
+		var role, org string
+		if err := rows.Scan(&id, &role, &org); err != nil {
+			return nil, err
+		}
+		switch {
+		case org == "" || auth.IsServerLevel(role):
+			seen[id] = true
+		case id == me:
+			mine[org] = true
+		default:
+			members[id] = append(members[id], org)
+		}
+	}
+	for id, orgs := range members {
+		seen[id] = seen[id] || slices.ContainsFunc(orgs, func(org string) bool { return mine[org] })
+	}
+	return seen, rows.Err()
+}
+
 // list answers GET /api/users/avatars: id, name and picture version of
-// every user with a picture.
+// every user with a picture that the account sees (people).
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
-	users, err := h.avatars.ListDirectory(r.Context())
+	seen, err := h.people(r)
+	var users []avatarsvc.DirectoryEntry
+	if err == nil {
+		users, err = h.avatars.ListDirectory(r.Context())
+	}
 	if err != nil {
 		h.log.Error("list error:", err)
 		kit.Fail(w, r, http.StatusInternalServerError, "server_error")
 		return
+	}
+	if seen != nil {
+		// The list is shared: the ones to answer go into a new one
+		all := users
+		users = make([]avatarsvc.DirectoryEntry, 0, len(all))
+		for _, u := range all {
+			if seen[u.ID] {
+				users = append(users, u)
+			}
+		}
 	}
 	w.Header().Set("Cache-Control", "private, no-cache")
 	kit.OK(w, r, directory{Users: users})
 }
 
 // picture answers GET /api/users/{id}/avatar with the stored bytes of a
-// user's picture.
+// user's picture, 404 for one the account doesn't see (people).
 //
 // The ETag is the picture's version. An address with the current version
 // as ?v= never changes, so the browser may keep its answer for a day; any
@@ -137,8 +200,11 @@ func (h *handlers) picture(w http.ResponseWriter, r *http.Request) {
 	// user; PostgreSQL would refuse it as a query argument
 	var row *avatarsvc.Avatar
 	if id <= math.MaxInt32 {
-		var err error
-		if row, err = h.avatars.GetAvatar(r.Context(), id); err != nil {
+		seen, err := h.people(r)
+		if err == nil && (seen == nil || seen[id]) {
+			row, err = h.avatars.GetAvatar(r.Context(), id)
+		}
+		if err != nil {
 			h.log.Error("read error:", err)
 			kit.Fail(w, r, http.StatusInternalServerError, "server_error")
 			return

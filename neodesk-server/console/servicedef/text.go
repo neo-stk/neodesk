@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// The text changes below work on a systemd unit or on the environment
-// block of a Windows service. Their line rules are those of JavaScript's
+// The text changes below work on the parameters and the environment block
+// of a Windows service. Their line rules are those of JavaScript's
 // multiline regular expressions: a line ends at \n, \r, U+2028 or
 // U+2029.
 
@@ -56,62 +56,6 @@ func EnsureMeshEnabledInServiceEnv(envText string) (string, bool) {
 	return trimmed + "\n" + line, true
 }
 
-// EnsureGoServerEnvironmentFile makes a systemd unit read the console's
-// .env file: an EnvironmentFile= line before the AUTH_DB_PATH line, else
-// right after [Service], else in front. A unit that has an
-// EnvironmentFile= line already stays as it is.
-func EnsureGoServerEnvironmentFile(unitText, envFilePath string) (string, bool) {
-	if unitText == "" || lineStarting(unitText, "EnvironmentFile=") >= 0 {
-		return unitText, false
-	}
-	envLine := "EnvironmentFile=-" + envFilePath
-	if start := lineStarting(unitText, "Environment=AUTH_DB_PATH="); start >= 0 {
-		end := lineEnd(unitText, start)
-		line := unitText[start:end]
-		return unitText[:start] + expandReplacement(envLine+"\n$1", unitText, start, end, true, line) + unitText[end:], true
-	}
-	if start := lineStarting(unitText, "[Service]"); start >= 0 {
-		end := start + len("[Service]")
-		return unitText[:start] + expandReplacement("[Service]\n"+envLine, unitText, start, end, false, "") + unitText[end:], true
-	}
-	return envLine + "\n" + unitText, true
-}
-
-// EnsureGoServerSignalRelayPorts adds SIGNAL_PORT=21116, RELAY_PORT=21117
-// and GO_API_PORT=21114 as Environment= lines to a systemd unit that does
-// not set them, each after the AUTH_DB_PATH line, else right after
-// [Service], else in front, so the console's .env cannot move the
-// server's ports.
-func EnsureGoServerSignalRelayPorts(unitText string) (string, bool) {
-	if unitText == "" {
-		return unitText, false
-	}
-	text, changed := unitText, false
-	for _, port := range [][2]string{{"SIGNAL_PORT", "21116"}, {"RELAY_PORT", "21117"}, {"GO_API_PORT", "21114"}} {
-		line := "Environment=" + port[0] + "=" + port[1]
-		if lineStarting(text, "Environment="+port[0]+"=") >= 0 {
-			continue
-		}
-		text = insertServiceLine(text, line)
-		changed = true
-	}
-	return text, changed
-}
-
-// insertServiceLine puts a line after the AUTH_DB_PATH line, else right
-// after [Service], else in front.
-func insertServiceLine(text, line string) string {
-	if start := lineStarting(text, "Environment=AUTH_DB_PATH="); start >= 0 {
-		end := lineEnd(text, start)
-		return text[:end] + "\n" + line + text[end:]
-	}
-	if start := lineStarting(text, "[Service]"); start >= 0 {
-		end := start + len("[Service]")
-		return text[:end] + "\n" + line + text[end:]
-	}
-	return line + "\n" + text
-}
-
 // lineStarting is the index of the first line that starts with prefix,
 // or -1.
 func lineStarting(text, prefix string) int {
@@ -150,44 +94,6 @@ func lineTerminatorLength(text string, i int) int {
 		return 3
 	}
 	return 0
-}
-
-// expandReplacement expands the $ patterns of a JavaScript replacement
-// text for a match from start to end: $$, $&, $` and $', and with one
-// group (hasGroup) $1 and $01. Anything else after a $ stays as it is.
-func expandReplacement(replacement, text string, start, end int, hasGroup bool, group string) string {
-	var b strings.Builder
-	for i := 0; i < len(replacement); i++ {
-		c := replacement[i]
-		if c != '$' || i+1 >= len(replacement) {
-			b.WriteByte(c)
-			continue
-		}
-		next := replacement[i+1]
-		switch {
-		case next == '$':
-			b.WriteByte('$')
-			i++
-		case next == '&':
-			b.WriteString(text[start:end])
-			i++
-		case next == '`':
-			b.WriteString(text[:start])
-			i++
-		case next == '\'':
-			b.WriteString(text[end:])
-			i++
-		case hasGroup && strings.HasPrefix(replacement[i+1:], "01"):
-			b.WriteString(group)
-			i += 2
-		case hasGroup && next == '1':
-			b.WriteString(group)
-			i++
-		default:
-			b.WriteByte(c)
-		}
-	}
-	return b.String()
 }
 
 // jsTrim is String.prototype.trim.

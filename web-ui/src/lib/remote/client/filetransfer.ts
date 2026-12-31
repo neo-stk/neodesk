@@ -398,6 +398,15 @@ function blobParts(parts: Uint8Array[]): Uint8Array<ArrayBuffer>[] {
 	return parts.map((part) => (isOnArrayBuffer(part) ? part : new Uint8Array(part)));
 }
 
+/**
+ * Whether a name of the device's listing is one entry of the folder at path:
+ * a name without a path. A backslash separates folders on Windows only.
+ */
+function isEntryName(name: string | null | undefined, path: string): boolean {
+	if (!name || name === '.' || name === '..' || /[/\0]/.test(name)) return false;
+	return !(name.includes('\\') && /^([A-Za-z]:|\\\\)/.test(path));
+}
+
 export class RDFileTransfer {
 	_proto: RDProtocol;
 	_sendMessage: (msg: MessageInit) => void;
@@ -1526,21 +1535,19 @@ export class RDFileTransfer {
 		const dirs: RDRemoteTreeDir[] = [];
 		const files: RDRemoteTreeFile[] = [];
 		let totalSize = 0;
-		const queue = [remoteFolderPath];
-		while (queue.length) {
-			const dirPath = queue.shift() ?? '';
+		// Each folder with its path below the first one, "" or ending in /
+		const queue = [{ path: remoteFolderPath, below: '' }];
+		for (let at = queue.shift(); at; at = queue.shift()) {
+			const { path: dirPath, below } = at;
 			const entries = await this.readDirAsync(dirPath);
 			for (const e of entries) {
 				const childPath = RDFileTransfer.buildRemoteFilePath(dirPath, e.name);
-				const rel = remoteFolderPath
-					? childPath
-							.slice(this._normalizeRemotePathKey(remoteFolderPath).length)
-							.replace(/^[\\/]+/, '')
-							.replace(/\\/g, '/')
-					: e.name;
+				// A backslash in a name of Linux or macOS separates no folders, but
+				// it would where the copy ends up on Windows
+				const rel = below + e.name.replaceAll('\\', '_');
 				if (e.isDir) {
 					dirs.push({ name: e.name, path: childPath, relativePath: rel });
-					queue.push(childPath);
+					queue.push({ path: childPath, below: rel + '/' });
 				} else {
 					files.push({
 						name: e.name,
@@ -1582,8 +1589,9 @@ export class RDFileTransfer {
 			job.pendingFiles = tree.files;
 			this._emitFolderProgress(job);
 
-			const entries: ZipEntry[] = [{ path: name + '/' }];
-			for (const dir of tree.dirs) entries.push({ path: `${name}/${dir.relativePath}/` });
+			const root = name.replaceAll('\\', '_');
+			const entries: ZipEntry[] = [{ path: root + '/' }];
+			for (const dir of tree.dirs) entries.push({ path: `${root}/${dir.relativePath}/` });
 			for (const [i, item] of tree.files.entries()) {
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				job.currentFile = item.relativePath;
@@ -1609,7 +1617,7 @@ export class RDFileTransfer {
 				job.childId = null;
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				if (!ok || !data) throw new Error('Failed to download ' + item.relativePath);
-				entries.push({ path: `${name}/${item.relativePath}`, data, modifiedTime: item.modifiedTime });
+				entries.push({ path: `${root}/${item.relativePath}`, data, modifiedTime: item.modifiedTime });
 				job.transferred += Number(item.size || 0);
 				this._emitFolderProgress(job);
 			}
@@ -1808,7 +1816,8 @@ export class RDFileTransfer {
 			dir.path || '(root)',
 			(dir.entries || []).length
 		);
-		const entries: RDRemoteFileEntry[] = (dir.entries || []).map((e) => ({
+		const listed = (dir.entries || []).filter((e) => isEntryName(e.name, dir.path || ''));
+		const entries: RDRemoteFileEntry[] = listed.map((e) => ({
 			name: e.name,
 			entryType: e.entryType != null ? e.entryType : 0,
 			isHidden: !!e.isHidden,

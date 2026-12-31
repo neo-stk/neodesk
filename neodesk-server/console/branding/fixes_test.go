@@ -356,6 +356,21 @@ func tmpAfterUploads(recorded any) (names []any, fixed bool) {
 // letter or digit, where the console finds no installed font (BR2).
 const noFontFolder = "throws Error: Invalid font family name"
 
+var reUploadedFontCount = regexp.MustCompile(`"weights":\[("400")?\]|"file_count":[0-9]+`)
+
+// uploadedFontCounts reports an answer about installed fonts that differs
+// from Node's only in counting an uploaded .ttf, .otf or .woff file, with
+// the weight 400, where Node counted .woff2 files alone.
+func uploadedFontCounts(step any, got, want string) bool {
+	switch property(step, "fn") {
+	case "isFontDownloaded":
+		return got == "true" && want == "false"
+	case "getLocalFont", "listLocalFonts":
+		return reUploadedFontCount.ReplaceAllString(got, "") == reUploadedFontCount.ReplaceAllString(want, "")
+	}
+	return false
+}
+
 // fixedFontStep checks a font step of TestOracleFiles whose answer a fix
 // changes on purpose, and returns the bug id when Go answered as the fix
 // says.
@@ -940,6 +955,12 @@ func TestFontsAreStoredByTheirBytes(t *testing.T) {
 		}
 		if got := Stringify(tree(t, s.opts.FontsDir)); !strings.Contains(got, `"face/`+tc.stored+` = `) || strings.Count(got, `"face/`) != 4 {
 			t.Errorf("%q as %s: the fonts folder %s", tc.content[:4], tc.name, got)
+		}
+		if downloaded, err := s.IsFontDownloaded("Face"); !downloaded || err != nil {
+			t.Errorf("%q as %s counts as not installed: %v", tc.content[:4], tc.name, err)
+		}
+		if local, _ := s.GetLocalFont("Face"); !strings.Contains(Stringify(local), `"weights":["400"],"file_count":1`) {
+			t.Errorf("%q as %s: the installed font %s", tc.content[:4], tc.name, Stringify(local))
 		}
 		css, _ := os.ReadFile(filepath.Join(s.opts.FontsDir, "face", "font.css"))
 		if want := "src: url('/fonts/face/" + tc.stored + "') format('" + tc.format + "');"; !strings.Contains(string(css), want) {

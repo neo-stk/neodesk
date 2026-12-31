@@ -36,7 +36,7 @@ func registerSockets(d *kit.Deps, signalProof func(userID int64, consoleSession 
 	})
 	d.GuestAccess.OnRevoke(webClient.InvalidateGuestGrant)
 	webClient.Register(d.Sockets)
-	d.Relay.Register(d.Sockets) // services/bdRelay.js: /ws/nd-relay, /ws/nd-signal
+	d.Relay.Register(d.Sockets) // services/bdRelay.js: /ws/nd-signal
 	// services/chatRelay.js: /ws/chat/<id>, /ws/chat-operator/<id>
 	// and the chat of version 2 at the same paths with v=2 (A242)
 	chat.NewRelay(chat.RelayOptions{API: d.GoAPI, VerifyDevice: d.Authn.VerifyDeviceWSAuth, Scope: chat.ScopeOf(d), FilesDir: chat.FilesDir(d.Config),

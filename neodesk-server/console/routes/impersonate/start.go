@@ -267,6 +267,8 @@ func (h *handlers) proven(w http.ResponseWriter, r *http.Request, admin *authn.A
 	case stepup.Locked:
 		w.Header().Set("Retry-After", strconv.FormatInt(res.RetryAfter, 10))
 		fail(w, r, http.StatusTooManyRequests, "account_locked", kit.T(r, "auth.too_many_attempts", nil))
+	case stepup.TooManyCodes:
+		stepup.Refuse(w, r, h.d.Authn, admin, res)
 	case stepup.WrongPassword:
 		// 400, not 401: the admin is still signed in
 		h.failKey(w, r, http.StatusBadRequest, "impersonation_wrong_password", "impersonation.wrong_password", "That is not your password.")

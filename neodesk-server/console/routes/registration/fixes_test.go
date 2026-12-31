@@ -2,11 +2,14 @@ package registration_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -208,12 +211,37 @@ func TestApprovalSaysWhenTheFolderFailed(t *testing.T) {
 	})
 }
 
+// deviceKey is a device that signs its requests (nd-enrollment-v1).
+type deviceKey struct {
+	private ed25519.PrivateKey
+	public  string
+	sent    int
+}
+
+func newDeviceKey(t *testing.T) *deviceKey {
+	t.Helper()
+	public, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &deviceKey{private: private, public: base64.StdEncoding.EncodeToString(public)}
+}
+
+// proof are the headers of a status request for the device id.
+func (k *deviceKey) proof(id string) []string {
+	k.sent++
+	at, nonce := time.Now().UTC().Format(time.RFC3339), strconv.Itoa(k.sent)
+	payload := strings.Join([]string{"nd-enrollment-v1", "GET", "/api/nd/register-status", id, k.public, at, nonce}, "\n")
+	return []string{"X-ND-Enrollment-Timestamp", at, "X-ND-Enrollment-Nonce", nonce,
+		"X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(k.private, []byte(payload)))}
+}
+
 // An approved registration gives its device a device token: the first
-// status request after the approval carries it, issued in device_tokens on
-// behalf of no account (L146) and kept only as its hash, and the device
-// routes take it;
-// later status requests carry "". A ban through the enrollment queue
-// revokes it (BUGS RV1).
+// status request with a proof of its key after the approval carries it, any
+// other leaves it due. It is issued in device_tokens on behalf of no account
+// (L146) and kept only as its hash, and the device routes take it; later
+// status requests carry "". A ban through the enrollment queue revokes it
+// (BUGS RV1).
 func TestApprovalGivesTheDeviceADeviceTokenOnce(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		storetest.GoServerMigrate(t, db)
@@ -226,7 +254,7 @@ func TestApprovalGivesTheDeviceADeviceTokenOnce(t *testing.T) {
 		}
 		w := routetest.New(t, routetest.Options{DB: db, API: api})
 		ctx := context.Background()
-		if _, err := db.Exec(ctx, "INSERT INTO pending_registrations (id, device_id, status) VALUES (1, '900100031', 'pending')"); err != nil {
+		if _, err := db.Exec(ctx, "INSERT INTO pending_registrations (id, device_id, status) VALUES (1, '900100031', 'pending'), (2, '900100032', 'pending')"); err != nil {
 			t.Fatal(err)
 		}
 		admin := w.As("admin")
@@ -240,10 +268,14 @@ func TestApprovalGivesTheDeviceADeviceTokenOnce(t *testing.T) {
 			t.Fatalf("approval: %d %s", got.Status, got.Body)
 		}
 
+		key, other := newDeviceKey(t), newDeviceKey(t)
+		if _, err := db.Exec(ctx, "UPDATE pending_registrations SET public_key = ? WHERE id = 1", key.public); err != nil {
+			t.Fatal(err)
+		}
 		device := w.SignedOut()
-		status := func() string {
+		status := func(headers ...string) string {
 			t.Helper()
-			got := device.Do(http.MethodGet, "/api/nd/register-status?device_id=900100031", "")
+			got := device.Do(http.MethodGet, "/api/nd/register-status?device_id=900100031", "", headers...)
 			var answer struct {
 				Status string `json:"status"`
 				Config struct {
@@ -255,11 +287,19 @@ func TestApprovalGivesTheDeviceADeviceTokenOnce(t *testing.T) {
 			}
 			return answer.Config.AccessToken
 		}
-		token := status()
-		if len(token) != 64 {
-			t.Fatalf("the first status carries %q, want a token", token)
+		for name, headers := range map[string][]string{"no proof": nil, "another key": other.proof("900100031"), "a proof for another device": key.proof("900100032")} {
+			if token := status(headers...); token != "" {
+				t.Errorf("a status with %s carries %q", name, token)
+			}
 		}
-		if again := status(); again != "" {
+		if got := device.Do(http.MethodGet, "/api/nd/register-status?device_id=900100031", ""); !strings.Contains(got.Body, "identity proof is required") {
+			t.Errorf("a status without a proof: %s, want it to say so", got.Body)
+		}
+		token := status(key.proof("900100031")...)
+		if len(token) != 64 {
+			t.Fatalf("the first status with a proof carries %q, want a token", token)
+		}
+		if again := status(key.proof("900100031")...); again != "" {
 			t.Errorf("the second status carries %q", again)
 		}
 		hash := store.HashAccessToken(token)
@@ -305,14 +345,15 @@ func TestDeletingTheApproverEndsNoDeviceToken(t *testing.T) {
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)
 		w := routetest.New(t, routetest.Options{DB: db})
 		ctx := context.Background()
-		if _, err := db.Exec(ctx, "INSERT INTO pending_registrations (id, device_id, status) VALUES (1, '900100041', 'pending')"); err != nil {
+		key := newDeviceKey(t)
+		if _, err := db.Exec(ctx, "INSERT INTO pending_registrations (id, device_id, status, public_key) VALUES (1, '900100041', 'pending', ?)", key.public); err != nil {
 			t.Fatal(err)
 		}
 		if got := w.As("admin").Do(http.MethodPut, "/api/registrations/1/approve", `{}`); got.Status != http.StatusOK {
 			t.Fatalf("approval: %d %s", got.Status, got.Body)
 		}
 		device := w.SignedOut()
-		got := device.Do(http.MethodGet, "/api/nd/register-status?device_id=900100041", "")
+		got := device.Do(http.MethodGet, "/api/nd/register-status?device_id=900100041", "", key.proof("900100041")...)
 		var answer struct {
 			Config struct {
 				AccessToken string `json:"access_token"`

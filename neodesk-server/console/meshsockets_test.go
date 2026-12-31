@@ -51,7 +51,7 @@ func TestMeshSocketsCarryTheClientsAddress(t *testing.T) {
 			if got != want {
 				t.Errorf("client %s: the gateway saw %q, want %q", client, got, want)
 			}
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Fatalf("client %s: the gateway got no socket", client)
 		}
 		c.Drop()

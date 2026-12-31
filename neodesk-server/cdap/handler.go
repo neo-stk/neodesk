@@ -3,11 +3,14 @@ package cdap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -97,24 +100,29 @@ func (g *Gateway) handleRegister(ctx context.Context, dc *DeviceConn) error {
 		return fmt.Errorf("device_id is registered by another principal")
 	}
 
-	// Upsert the peer in the database
-	tags := strings.Join(rp.Manifest.Device.Tags, ",")
+	// Upsert the peer in the database: an empty value leaves the column as it
+	// is. The manifest sets tags, type, linked device and owner of a new
+	// device; later they are kept as the server's people set them, and the
+	// stored manifest shows what the device says.
 	peer := &db.Peer{
-		ID:           dc.ID,
-		Hostname:     rp.Manifest.Device.Name,
-		Status:       "ONLINE",
-		IP:           dc.ClientIP,
-		DeviceType:   rp.Manifest.Device.Type,
-		LinkedPeerID: rp.Manifest.Device.LinkedPeerID,
-		Tags:         tags,
-		User:         dc.Username,
-		LastOnline:   httpx.TimeOf(time.Now()),
-		OS:           rp.Manifest.Bridge.Protocol,
-		Version:      rp.Manifest.Bridge.Version,
+		ID:         dc.ID,
+		Hostname:   rp.Manifest.Device.Name,
+		Status:     "ONLINE",
+		IP:         dc.ClientIP,
+		LastOnline: httpx.TimeOf(time.Now()),
+		OS:         rp.Manifest.Bridge.Protocol,
+		Version:    rp.Manifest.Bridge.Version,
 	}
-	// The upsert writes disabled as given: keep what an operator set.
-	if existing != nil {
+	if existing == nil {
+		peer.Tags, peer.User = strings.Join(rp.Manifest.Device.Tags, ","), dc.Username
+		peer.DeviceType, peer.LinkedPeerID = rp.Manifest.Device.Type, rp.Manifest.Device.LinkedPeerID
+	} else {
+		// The upsert writes disabled as given: keep what an operator set.
 		peer.Disabled = existing.Disabled
+		// An enrollment that names no type gives "neodesk"
+		if existing.DeviceType == "" || existing.DeviceType == "neodesk" {
+			peer.DeviceType = rp.Manifest.Device.Type
+		}
 	}
 	if err := g.db.UpsertPeer(peer); err != nil {
 		return fmt.Errorf("save peer: %w", err)
@@ -310,7 +318,12 @@ func (g *Gateway) handleCommandResponse(ctx context.Context, dc *DeviceConn, msg
 	}
 
 	// Resolve pending command tracking
-	if pc, ok := g.ResolvePendingCommand(payload.CommandID); ok {
+	pc, foreign := g.ResolvePendingCommand(payload.CommandID, dc.ID)
+	if foreign {
+		log.Printf("[cdap] %s: answered command %s, which another device was sent: dropped", dc.ID, payload.CommandID)
+		return
+	}
+	if pc != nil {
 		latency := time.Since(pc.SentAt)
 		if pc.ResultCh != nil {
 			select {
@@ -401,6 +414,11 @@ func (g *Gateway) handleHelpRequest(ctx context.Context, dc *DeviceConn, msg *Me
 		return
 	}
 
+	if ok, _ := g.helpRequests.Allow(dc.ID, time.Now()); !ok {
+		sendError(ctx, dc.conn, 4029, "too many help requests, try again in a minute")
+		return
+	}
+
 	message := strings.TrimSpace(payload.Message)
 	if len(message) > 2048 {
 		message = message[:2048]
@@ -466,6 +484,10 @@ func (g *Gateway) handleChatMessage(ctx context.Context, dc *DeviceConn, msg *Me
 	if len(text) > 4096 {
 		text = text[:4096]
 	}
+	if ok, _ := g.chatMessages.Allow(dc.ID, time.Now()); !ok {
+		sendError(ctx, dc.conn, 4029, "too many chat messages, try again in a minute")
+		return
+	}
 
 	fromName := dc.ID
 	if dc.Manifest != nil && dc.Manifest.Device.Name != "" {
@@ -476,7 +498,7 @@ func (g *Gateway) handleChatMessage(ctx context.Context, dc *DeviceConn, msg *Me
 		ConversationID: dc.ID, // device <-> operator conversation keyed by device ID
 		FromID:         dc.ID,
 		FromName:       fromName,
-		ToID:           payload.ToID,
+		ToID:           "", // the console: a device writes to nobody else
 		Text:           text,
 	}
 	id, err := g.db.SaveChatMessage(cm)
@@ -532,14 +554,27 @@ func (g *Gateway) handleTokenRefresh(ctx context.Context, dc *DeviceConn, msg *M
 	}
 
 	// Validate the existing token
-	claims, err := g.jwt.Validate(dc.Token)
+	claims, err := g.jwt.ValidateCDAP(dc.Token)
 	if err != nil {
 		sendError(ctx, dc.conn, 1003, "current token invalid")
 		return
 	}
+	// The credential it signed in with must still be good. One that isn't
+	// ends the connection; a failed lookup only refuses the refresh.
+	role, err := dc.signedIn()
+	if errors.Is(err, errSignedOut) || errors.Is(err, errNoEnroll) {
+		sendError(ctx, dc.conn, 1003, err.Error())
+		dc.Close(websocket.StatusPolicyViolation, "signed out")
+		return
+	}
+	if err != nil {
+		log.Printf("[cdap] Checking the sign-in of %s again failed: %v", dc.ID, err)
+		sendError(ctx, dc.conn, 5001, "failed to check the sign-in, try again")
+		return
+	}
 
 	// Generate new token
-	newToken, err := g.jwt.Generate(claims.Sub, dc.Role)
+	newToken, err := g.jwt.GenerateCDAP(claims.Sub, role)
 	if err != nil {
 		sendError(ctx, dc.conn, 5001, "failed to generate token")
 		return

@@ -3,7 +3,10 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -123,6 +126,89 @@ func TestFleetScheduleKeepsToTheAccountsScope(t *testing.T) {
 			t.Errorf("%s got %d commands, want still 1", device, len(got))
 		}
 	}
+}
+
+// A failed run goes again, by hand or by the task's retries, only on
+// devices the task's account and the caller may still reach.
+func TestFleetRetryKeepsToTheScope(t *testing.T) {
+	srv, database := fleetServer(t)
+	allowed := map[string]map[string]bool{
+		"alice": {"PEERAAA1": true, "PEERBBB2": true},
+		"bob":   {"PEERAAA1": true},
+	}
+	srv.SetFleetScope(func(_ context.Context, account string) (func(string) bool, error) {
+		devices, ok := allowed[account]
+		if !ok {
+			return nil, errors.New("the scope can't be read")
+		}
+		return func(id string) bool { return devices[id] }, nil
+	})
+	// start makes a task of alice's on both devices, which fail it
+	start := func(retries int) (path string, id int64) {
+		t.Helper()
+		status, out := createTask(t, srv, map[string]any{"name": "Fails", "type": "script", "script": "exit 1",
+			"targets": "PEERAAA1,PEERBBB2", "retries": retries, "created_by": "alice"})
+		if status != http.StatusCreated {
+			t.Fatalf("create: %d %v", status, out)
+		}
+		id = int64(out["id"].(float64))
+		return "/api/fleet/tasks/" + strconv.FormatInt(id, 10) + "/retry", id
+	}
+	fail := func(device string) {
+		t.Helper()
+		commands := commandsNamed(t, database, device, fleetRunCommand)
+		deviceAnswers(t, srv, device, map[string]any{"id": commands[len(commands)-1].ID, "status": "ok", "result": map[string]any{"exit_code": 1}})
+	}
+	retry := func(path, actor string) int {
+		t.Helper()
+		status, _ := callAs(t, srv, Identity{Username: consoleBridge.Username, Role: auth.RoleAdmin, Actor: actor}, http.MethodPost, path, "{}")
+		return status
+	}
+	// state is the runs of a task: device, status and attempt
+	state := func(id int64) string {
+		t.Helper()
+		runs, err := database.Fleet().ListFleetRuns(id, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, run := range runs {
+			out = append(out, fmt.Sprintf("%s %s %d", run.DeviceID, run.Status, run.Attempt))
+		}
+		sort.Strings(out)
+		return strings.Join(out, ", ")
+	}
+	want := func(what string, id int64, want string) {
+		t.Helper()
+		if got := state(id); got != want {
+			t.Errorf("%s: %s, want %s", what, got, want)
+		}
+	}
+
+	path, id := start(0)
+	fail("PEERAAA1")
+	fail("PEERBBB2")
+	if status := retry(path, "nobody"); status != http.StatusInternalServerError {
+		t.Errorf("a retry while the caller's scope can't be read: %d", status)
+	}
+	want("then", id, "PEERAAA1 failed 1, PEERBBB2 failed 1")
+	if status := retry(path, "bob"); status != http.StatusOK {
+		t.Errorf("bob's retry: %d", status)
+	}
+	want("bob's retry", id, "PEERAAA1 pending 2, PEERBBB2 failed 1")
+	allowed["alice"]["PEERBBB2"] = false
+	if status := retry(path, "alice"); status != http.StatusForbidden {
+		t.Errorf("alice's retry on a device that left the scope: %d, want 403", status)
+	}
+	want("alice's retry", id, "PEERAAA1 pending 2, PEERBBB2 failed 1")
+	fail("PEERAAA1")
+
+	allowed["alice"]["PEERBBB2"] = true
+	_, id = start(3)
+	allowed["alice"]["PEERBBB2"] = false
+	fail("PEERAAA1")
+	fail("PEERBBB2")
+	want("the task's own retries", id, "PEERAAA1 pending 2, PEERBBB2 failed 1")
 }
 
 // A workflow's schedule keeps to the device scope of its account too, and
@@ -449,5 +535,132 @@ func TestFleetResourceTexts(t *testing.T) {
 	}
 	if status, body := asConsole(t, srv, http.MethodPut, path, `{"address":"new printer"}`); status != http.StatusBadRequest {
 		t.Errorf("change its address: %d %s, want 400", status, body)
+	}
+}
+
+// At the API port a caller with a device scope has the workflows whose
+// triggers name its devices alone, and of those that name none the ones it
+// made. Its own steps name its devices, also in the workflows they start.
+func TestFleetWorkflowsKeepToTheCallersScope(t *testing.T) {
+	srv := scopedFixture(t)
+	if err := srv.db.SetRolePermission(auth.RoleOperator, auth.PermOrgManageDevices, true); err != nil {
+		t.Fatal(err)
+	}
+	const alert = `{"id":"n1","type":"trigger_event","config":{"min_severity":"info"}}`
+	manual := func(targets string) string {
+		return `{"id":"n1","type":"trigger_manual","config":{"targets":"` + targets + `"}}`
+	}
+	saved := func(nodes string) string {
+		t.Helper()
+		wf := &db.FleetWorkflow{Name: "saved", Nodes: "[" + nodes + "]", Connections: "[]", CreatedBy: "alice"}
+		if err := srv.db.Fleet().CreateFleetWorkflow(wf); err != nil {
+			t.Fatal(err)
+		}
+		return strconv.FormatInt(wf.ID, 10)
+	}
+	call := func(method, path, body string) (int, string) {
+		t.Helper()
+		return listenerCall(t, srv, method, path, body, map[string]string{"X-API-Key": testOperatorKey})
+	}
+	starts := func(id string) string {
+		return `,{"id":"n2","type":"result_chain","config":{"workflow_id":"` + id + `"}}`
+	}
+	onAlert, theirs, both := saved(alert), saved(manual("PEERAAA1")), saved(manual("tag:rv"))
+	mine := saved(manual("PEERBBB2"))
+	chained := saved(manual("PEERBBB2") + starts(onAlert))
+	status, body := call(http.MethodPost, "/api/fleet/workflows", `{"name":"own","nodes":[`+alert+`],"connections":[]}`)
+	if status != http.StatusCreated {
+		t.Fatalf("a workflow of the caller's own: %d %s", status, body)
+	}
+	own := strconv.FormatInt(int64(decode(t, body)["id"].(float64)), 10)
+
+	_, list := call(http.MethodGet, "/api/fleet/workflows", "")
+	for id, want := range map[string]bool{onAlert: false, theirs: false, both: false, chained: false, mine: true, own: true} {
+		if got := strings.Contains(list, `"id":`+id+`,`); got != want {
+			t.Errorf("the list holds %s: %v, want %v (%s)", id, got, want, list)
+		}
+		for _, c := range [][3]string{{http.MethodGet, "", ""}, {http.MethodGet, "/history", ""}, {http.MethodPost, "/execute", `{"dry_run":true}`},
+			{http.MethodPut, "", `{"name":"renamed"}`}, {http.MethodDelete, "", ""}} {
+			status, body := call(c[0], "/api/fleet/workflows/"+id+c[1], c[2])
+			if (status == http.StatusNotFound) == want {
+				t.Errorf("%s %s%s: %d %s, want it there %v", c[0], id, c[1], status, body, want)
+			}
+		}
+		if wf, err := srv.db.Fleet().GetFleetWorkflow(func() int64 { n, _ := strconv.ParseInt(id, 10, 64); return n }()); (err == nil) == want {
+			t.Errorf("after the calls %s is %+v (%v)", id, wf, err)
+		}
+	}
+	for steps, want := range map[string]int{manual("PEERBBB2"): http.StatusOK, manual("PEERAAA1"): http.StatusForbidden, manual("tag:rv"): http.StatusForbidden, manual("tag:none"): http.StatusForbidden,
+		alert + starts(onAlert): http.StatusForbidden} {
+		if status, body := call(http.MethodPost, "/api/fleet/workflows/draft/execute", `{"dry_run":true,"nodes":[`+steps+`],"connections":[]}`); status != want {
+			t.Errorf("run %s: %d %s, want %d", steps, status, body, want)
+		}
+		if want != http.StatusOK {
+			if status, body := call(http.MethodPost, "/api/fleet/workflows", `{"name":"x","nodes":[`+steps+`],"connections":[]}`); status != want {
+				t.Errorf("save %s: %d %s, want %d", steps, status, body, want)
+			}
+		}
+	}
+	if _, list := asConsole(t, srv, http.MethodGet, "/api/fleet/workflows", ""); strings.Count(list, `"saved"`) != 4 {
+		t.Errorf("the console's list: %s, want the four others", list)
+	}
+}
+
+// At the API port a caller with a device scope has the fleet tasks that go
+// to its devices alone, now and in their last run, and makes tasks for
+// those. One whose tag no device has goes to none of them.
+func TestFleetTasksKeepToTheCallersScope(t *testing.T) {
+	srv := scopedFixture(t)
+	if err := srv.db.SetRolePermission(auth.RoleOperator, auth.PermOrgManageDevices, true); err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, body string) (int, string) {
+		t.Helper()
+		return listenerCall(t, srv, method, path, body, map[string]string{"X-API-Key": testOperatorKey})
+	}
+	ids := map[string]string{}
+	for _, targets := range []string{"PEERAAA1", "PEERBBB2", "tag:rv", "PEERAAA1,PEERBBB2", "tag:none"} {
+		task := &db.FleetTask{Name: "Restart " + targets, Type: "script", Targets: targets, Script: "hostname", ScheduleType: "cron", ScheduleValue: "0 3 * * *", CreatedBy: "alice"}
+		if err := srv.db.Fleet().CreateFleetTask(task); err != nil {
+			t.Fatal(err)
+		}
+		ids[targets] = strconv.FormatInt(task.ID, 10)
+	}
+	_, list := call(http.MethodGet, "/api/fleet/tasks", "")
+	for targets, id := range ids {
+		want := targets == "PEERBBB2"
+		if got := strings.Contains(list, `"Restart `+targets+`"`); got != want {
+			t.Errorf("the list holds the task for %s: %v, want %v", targets, got, want)
+		}
+		for _, c := range [][2]string{{http.MethodGet, ""}, {http.MethodGet, "/output"}, {http.MethodPost, "/run"}, {http.MethodPost, "/cancel"}, {http.MethodDelete, ""}} {
+			if status, body := call(c[0], "/api/fleet/tasks/"+id+c[1], "{}"); (status == http.StatusNotFound) == want {
+				t.Errorf("%s of the task for %s%s: %d %s, want it there %v", c[0], targets, c[1], status, body, want)
+			}
+		}
+	}
+	// This one goes to the caller's device now and went to another one last
+	moved := &db.FleetTask{Name: "Moved", Type: "script", Targets: "PEERBBB2", Script: "hostname", ScheduleType: "cron", ScheduleValue: "0 3 * * *", CreatedBy: "alice"}
+	if err := srv.db.Fleet().CreateFleetTask(moved); err != nil {
+		t.Fatal(err)
+	}
+	for i, device := range []string{"PEERBBB2", "PEERAAA1"} {
+		if err := srv.db.Fleet().StartFleetRuns(moved.ID, i+1, "", []*db.FleetRun{{TaskID: moved.ID, Batch: i + 1, DeviceID: device, Attempt: 1, Status: db.FleetRunFailed}}, nil); err != nil {
+			t.Fatal(err)
+		}
+		want := http.StatusOK
+		if device != "PEERBBB2" {
+			want = http.StatusNotFound
+		}
+		if status, body := call(http.MethodGet, "/api/fleet/tasks/"+strconv.FormatInt(moved.ID, 10)+"/output", ""); status != want {
+			t.Errorf("the output of a run on %s: %d %s, want %d", device, status, body, want)
+		}
+	}
+	for targets, want := range map[string]int{"PEERBBB2": http.StatusCreated, "PEERAAA1": http.StatusBadRequest, "tag:rv": http.StatusForbidden} {
+		if status, body := call(http.MethodPost, "/api/fleet/tasks", `{"name":"x","type":"script","script":"hostname","schedule_type":"cron","schedule_value":"0 3 * * *","targets":"`+targets+`"}`); status != want {
+			t.Errorf("a task for %s: %d %s, want %d", targets, status, body, want)
+		}
+	}
+	if _, list := asConsole(t, srv, http.MethodGet, "/api/fleet/tasks", ""); strings.Count(list, `"Restart `) != 4 {
+		t.Errorf("the console's list: %s, want the four others", list)
 	}
 }

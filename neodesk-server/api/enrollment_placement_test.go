@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -169,6 +172,73 @@ func TestEnrollmentGroupNeedsATokenAndLosesToTheTokensFolder(t *testing.T) {
 		f.register(t, map[string]any{"device_id": "PLACE0006", "group": "Front office", "token": withFolder})
 		if got := f.folderOf(t, "PLACE0006"); got != f.lab {
 			t.Errorf("token folder against group: folder = %d, want the token's %d", got, f.lab)
+		}
+	})
+}
+
+// What a computer asks for itself counts as far as the maker of its token
+// may give it: a folder and a tag group with an access list only when they
+// are open to that account. Without a token it keeps only the tags of the
+// NeoDesk apps. The event of the enrollment names what did not count.
+func TestEnrollmentKeepsToWhatTheTokensMakerMayGive(t *testing.T) {
+	placementStores(t, config.EnrollmentModeOpen, func(t *testing.T, f *placementFixture) {
+		for _, u := range []db.User{{Username: "outside", Role: auth.RoleOperator}, {Username: "inside", Role: auth.RoleOperator}, {Username: "boss", Role: auth.RoleGlobalAdmin}} {
+			u.PasswordHash = "x"
+			if err := f.srv.db.CreateUser(&u); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.srv.SetPanelStore(&mockPanelACLStore{
+			folderUsers: map[int64][]string{f.lab: {"inside"}},
+			groups: []db.PanelDeviceGroup{
+				{GUID: "g-prod", SourceType: "tag", TagFilter: "prod", AllowedUsers: []string{"inside"}},
+				{GUID: "g-shop", SourceType: "tag", TagFilter: "shop"},
+			},
+		})
+		var events []map[string]string
+		logger := audit.NewLogger("")
+		t.Cleanup(func() { logger.Close() })
+		f.srv.SetAuditLogger(logger)
+		const tags = "neodesk-support,incoming-only,prod,shop,floor-2"
+		for i, c := range []struct {
+			maker, group string
+			folder       int64
+			tags         string
+		}{
+			{"outside", "Lab", 0, "neodesk-support,incoming-only,shop,floor-2"},
+			{"outside", "Front office", f.office, "neodesk-support,incoming-only,shop,floor-2"},
+			{"inside", "lab", f.lab, tags},
+			{"boss", "Lab", f.lab, tags},
+			{"", "Lab", 0, "neodesk-support,incoming-only"},
+		} {
+			id := fmt.Sprintf("MAKER000%d", i)
+			registration := map[string]any{"device_id": id, "group": c.group, "tags": tags}
+			if c.maker != "" {
+				token := f.token(t, 0, "")
+				if _, err := f.sdb.Exec(context.Background(), `UPDATE device_tokens SET created_by = ? WHERE token_hash = ?`, c.maker, hashToken(token)); err != nil {
+					t.Fatal(err)
+				}
+				registration["token"] = token
+			}
+			if resp := f.register(t, registration); resp.Status != "approved" {
+				t.Fatalf("%s: %+v", id, resp)
+			}
+			p, err := f.srv.db.GetPeer(id)
+			if err != nil || p == nil {
+				t.Fatalf("%s: %+v %v", id, p, err)
+			}
+			if got := f.folderOf(t, id); got != c.folder || p.Tags != c.tags {
+				t.Errorf("group %q with a token of %q: folder %d and tags %s, want %d and %s", c.group, c.maker, got, p.Tags, c.folder, c.tags)
+			}
+			for _, e := range logger.Recent(20) {
+				if e.Target == id && string(e.Action) == "device_enrolled" {
+					events = append(events, e.Details)
+				}
+			}
+		}
+		if len(events) != 5 || events[0]["group_ignored"] != "Lab" || events[0]["tags_ignored"] != "prod" || events[1]["group_ignored"] != "" ||
+			events[2]["tags_ignored"] != "" || events[4]["tags_ignored"] != "prod,shop,floor-2" {
+			t.Errorf("events: %v", events)
 		}
 	})
 }

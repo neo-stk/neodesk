@@ -19,7 +19,8 @@ import (
 // NeoDesk Companion applies (/api/nd/device-policy, A277) and its question
 // about an unattended caller (/api/nd/unattended/caller, A279), and the
 // same question of a device without a desktop (/api/nd/shell/caller,
-// A282), its recording rule and recording upload
+// A282) and about the caller of a session it asks the person about
+// (/api/nd/session/caller), its recording rule and recording upload
 // (/api/nd/recording-rule, /api/record), and its resource control rules,
 // the report on them and the drives it logs (/api/nd/resource-policy,
 // /api/nd/resource-policy/report, /api/nd/resource-policy/events). The API's
@@ -28,7 +29,8 @@ import (
 // refused them with 401. The console checks them as on its own port: the
 // device token, "Chat with computers", the socket and frame limits, the
 // rate limits and the origin rule. Nothing else of the console answers
-// here.
+// here. The console's client API, on its own port and under /client-api,
+// hands over the same requests (DeviceChatCall).
 //
 // The API port listens before the console is up (L536). Until the console
 // is there, and while it stops, these paths answer 503 with Retry-After of
@@ -77,6 +79,9 @@ const (
 	// deviceShellCaller is where a device without a desktop asks whether
 	// the server vouches for a shell or file caller (A282)
 	deviceShellCaller = "/api/nd/shell/caller"
+	// deviceSessionCaller is where the apps ask who the caller of a session
+	// is, for the name in the question to the person at the computer
+	deviceSessionCaller = "/api/nd/session/caller"
 	// deviceRecordingRule and deviceRecordUpload are where the apps read
 	// their recording rule and upload the recordings they make
 	deviceRecordingRule = "/api/nd/recording-rule"
@@ -88,8 +93,8 @@ const (
 	deviceResourceEvents = "/api/nd/resource-policy/events"
 )
 
-// deviceTicketUploadTime is how long reading a computer's new ticket or
-// reply may take: it carries up to 25 MB of files.
+// deviceTicketUploadTime is how long reading a computer's new ticket, reply
+// or chat file may take: it carries up to 25 MB of files.
 const deviceTicketUploadTime = 5 * time.Minute
 
 // digits reports whether s is a non-empty run of the digits 0 to 9.
@@ -144,7 +149,7 @@ func deviceChatRequest(r *http.Request) (chat, socket bool) {
 		return true, true
 	}
 	switch path {
-	case deviceChatFiles, deviceChatHelper, devicePolicy, deviceUnattended, deviceShellCaller, deviceRecordingRule, deviceRecordUpload,
+	case deviceChatFiles, deviceChatHelper, devicePolicy, deviceUnattended, deviceShellCaller, deviceSessionCaller, deviceRecordingRule, deviceRecordUpload,
 		deviceResourcePolicy, deviceResourceReport, deviceResourceEvents:
 		return true, false
 	}
@@ -157,19 +162,45 @@ func deviceChatRequest(r *http.Request) (chat, socket bool) {
 	return false, false
 }
 
+// DeviceChatCall says whether a request is a computer's chat, which the
+// console answers on every port the apps use, and whether that port takes
+// it: the socket only for version 3, and for version 2, which the console
+// refuses with a request to update the app. The chat of version 1 is on
+// the console's own path alone.
+func DeviceChatCall(r *http.Request) (chat, taken bool) {
+	chat, socket := deviceChatRequest(r)
+	if socket {
+		v := r.URL.Query().Get("v")
+		return true, v == "3" || v == "2"
+	}
+	return chat, chat
+}
+
+// DeviceChatDeadline moves the read deadline that the ReadTimeout of a
+// listener set for a computer's chat: a socket lives on after its request,
+// and files take longer than the listener's ten seconds.
+func DeviceChatDeadline(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Path
+	if _, socket := deviceChatRequest(r); socket {
+		_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
+	} else if r.Method == http.MethodPost && (strings.HasPrefix(path, deviceTickets) || path == deviceRecordUpload || path == deviceChatFiles) {
+		// A ticket, a reply or a message with its files, or a part of a
+		// recording
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(deviceTicketUploadTime))
+	}
+}
+
 // deviceChatGate hands a computer's chat to the console and everything
-// else to next. The socket answers only for version 3, and for version 2,
-// which the console refuses with a request to update the app: the chat
-// of version 1 never was on this port.
+// else to next.
 func (s *Server) deviceChatGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		chat, socket := deviceChatRequest(r)
+		chat, taken := DeviceChatCall(r)
 		if !chat {
 			next.ServeHTTP(w, r)
 			return
 		}
 		h := s.deviceChat.h.Load()
-		if v := r.URL.Query().Get("v"); socket && v != "3" && v != "2" || h == nil && s.deviceChat.none.Load() {
+		if !taken || h == nil && s.deviceChat.none.Load() {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 			return
 		}
@@ -179,15 +210,7 @@ func (s *Server) deviceChatGate(next http.Handler) http.Handler {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "starting", "code": "starting"})
 			return
 		}
-		if socket {
-			// The listener's ReadTimeout set a deadline for reading the
-			// request; a socket lives on after it
-			_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
-		} else if r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, deviceTickets) || r.URL.Path == deviceRecordUpload) {
-			// A ticket or a reply with its files, or a part of a
-			// recording, takes longer than the listener's ten seconds
-			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(deviceTicketUploadTime))
-		}
+		DeviceChatDeadline(w, r)
 		(*h).ServeHTTP(w, r)
 	})
 }

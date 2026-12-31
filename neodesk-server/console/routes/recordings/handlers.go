@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -96,6 +97,7 @@ type startBody struct {
 //
 //	no device_id                      400 recording_device_missing
 //	a kind or format it doesn't know  400 recording_bad_kind
+//	a kind the account can't open     403
 //	recording off for the device      409 recording_off
 //	storage full                      507 recording_storage_full
 //	storage can't be written          503 recording_storage_unreachable
@@ -110,6 +112,13 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "recordings.err_bad_kind", nil), "recording_bad_kind")
 		return
 	}
+	h.d.RequireAnyPermission(permissionsOf(body.Kind)...)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.begin(w, r, body, format)
+	})).ServeHTTP(w, r)
+}
+
+// begin is start for an account that may open sessions of the kind.
+func (h *handlers) begin(w http.ResponseWriter, r *http.Request, body startBody, format string) {
 	t, ok := h.reach(w, r, body.DeviceID)
 	if !ok {
 		return
@@ -497,9 +506,13 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, nil)
 }
 
-// rules answers GET /api/recordings/rules: every rule, and the defaults.
+// rules answers GET /api/recordings/rules: the rules the account may change
+// and the server's (ownRules), and the defaults.
 func (h *handlers) rules(w http.ResponseWriter, r *http.Request) {
 	list, err := h.rec.Rules(r.Context())
+	if err == nil {
+		list, err = h.ownRules(r, list)
+	}
 	if err != nil {
 		h.refuse(w, r, err)
 		return
@@ -521,12 +534,16 @@ type ruleBody struct {
 
 // setRule answers PUT /api/recordings/rules {scope, scope_id, mode,
 // watermark, retention_days}: a rule is saved; one with no mode, no
-// watermark and no retention is removed. Audit entry
+// watermark and no retention is removed. An account may change the rules of
+// what is its own only (ownsRule). Audit entry
 // "recording_rule_saved".
 func (h *handlers) setRule(w http.ResponseWriter, r *http.Request) {
 	var body ruleBody
 	if err := kit.Bind(r, &body); err != nil {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.scope_missing", nil), "recording_bad_setting")
+		return
+	}
+	if recordings.ValidScope(body.Scope) && !h.mayChangeRule(w, r, body.Scope, strings.TrimSpace(body.ScopeID)) {
 		return
 	}
 	who := ""
@@ -567,6 +584,9 @@ func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.scope_id_names_organization_group_device", nil), "recording_bad_setting")
 		return
 	}
+	if !h.mayChangeRule(w, r, scope, id) {
+		return
+	}
 	if err := h.rec.DeleteRule(r.Context(), scope, id); err != nil {
 		h.refuse(w, r, err)
 		return
@@ -583,7 +603,7 @@ func (h *handlers) storage(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, err)
 		return
 	}
-	usage, err := h.rec.Usage(r.Context(), true)
+	usage, err := h.usageFor(r, true)
 	if err != nil {
 		h.refuse(w, r, err)
 		return
@@ -629,10 +649,28 @@ func (h *handlers) checkStorage(w http.ResponseWriter, r *http.Request) {
 // usage answers GET /api/recordings/usage: what the recordings take, the
 // cap and its warning (the server status page shows it).
 func (h *handlers) usage(w http.ResponseWriter, r *http.Request) {
-	u, err := h.rec.Usage(r.Context(), false)
+	u, err := h.usageFor(r, false)
 	if err != nil {
 		h.refuse(w, r, err)
 		return
 	}
 	kit.OK(w, r, u)
+}
+
+// usageFor is the usage as the account of r sees it: full_for names only
+// computers it may see.
+func (h *handlers) usageFor(r *http.Request, probe bool) (recordings.Usage, error) {
+	ctx := r.Context()
+	u, err := h.rec.Usage(ctx, probe)
+	if err != nil || len(u.FullFor) == 0 {
+		return u, err
+	}
+	scope, err := h.d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {
+		return h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
+	})
+	if err != nil {
+		return u, err
+	}
+	u.FullFor = slices.DeleteFunc(u.FullFor, func(c recordings.Computer) bool { return !scope.Has(c.DeviceID) })
+	return u, nil
 }

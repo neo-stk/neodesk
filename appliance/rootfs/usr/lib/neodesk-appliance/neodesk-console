@@ -3,7 +3,8 @@
 # Interactive NeoDesk VM appliance console screen on tty1 (no shell).
 # Shows HTTPS URLs, first-run setup code, service state, time zone, host name,
 # SSH state, and opens a whiptail menu on Enter for Network, Time zone,
-# New password for an account, Switch SSH off, Restart, and Shut down.
+# New password for an account, Switch SSH off, Restart, and Shut down, and for
+# Allow an SSH key while a new one that the web console sent waits.
 
 set -u
 trap '' INT QUIT TSTP
@@ -61,6 +62,10 @@ screen() {
 		zone="$("$AGENT" timezone show 2>/dev/null)" host="$(hostname)")"
 	if [ "$("$AGENT" ssh show 2>/dev/null)" = on ]; then
 		printf '  %s\n' "$(t ssh_on "SSH is on for the account admin.")"
+	fi
+	if [ -n "$("$AGENT" ssh pending 2>/dev/null)" ]; then
+		printf '\n  %s\n' "$(t ssh_key_waits "An SSH key waits for your yes. Press Enter and choose \"{entry}\"." \
+			entry="$(t menu_ssh_allow "Allow an SSH key")")"
 	fi
 	printf '\n  %s\n' "$(t press_enter "Press Enter for the menu.")"
 }
@@ -127,6 +132,26 @@ password_menu() {
 	fi
 }
 
+# ssh_allow: the keys of the request that waits, for a yes or a no. The yes
+# names the request shown, so one that takes its place meanwhile is not meant.
+ssh_allow() {
+	local pending id keys out
+	pending=$("$AGENT" ssh pending 2>/dev/null)
+	id=${pending%%$'\n'*}
+	keys=${pending#*$'\n'}
+	[ -n "$id" ] || return
+	if ! box yesno "$TITLE: $(t menu_ssh_allow "Allow an SSH key")" "$(t ssh_allow_ask "Allow this key to sign in as admin over SSH? It gets full rights on this machine.\n\n{keys}\n\nCompare it with what ssh-keygen -lf shows for your own key file." keys="$keys")" \
+		$((13 + $(wc -l <<<"$keys"))) 74 --defaultno; then
+		"$AGENT" ssh refuse >/dev/null 2>&1
+		return
+	fi
+	if out=$("$AGENT" ssh confirm "$id" 2>&1); then
+		message "$(t ssh_on "SSH is on for the account admin.")"
+	else
+		message "$out"
+	fi
+}
+
 ssh_off() {
 	local out
 	box yesno "$TITLE" "$(t ssh_off_ask "Switch SSH off? Its open sessions end. The console switches it on again.")" 9 60 || return
@@ -147,12 +172,16 @@ menu() {
 		shutdown "$(t menu_shutdown "Shut down")"
 		back "$(t back "Back")"
 	)
+	if [ -n "$("$AGENT" ssh pending 2>/dev/null)" ]; then
+		entries=(sshkey "$(t menu_ssh_allow "Allow an SSH key")" "${entries[@]}")
+	fi
 	choice=$(box menu "$TITLE" "" 17 60 $((${#entries[@]} / 2)) "${entries[@]}" 3>&1 1>&4 2>&3) || return
 	case "$choice" in
 	network) network_menu ;;
 	timezone) timezone_menu ;;
 	password) password_menu ;;
 	ssh) ssh_off ;;
+	sshkey) ssh_allow ;;
 	restart) box yesno "$TITLE" "$(t restart_ask "Restart now? Active sessions end.")" 8 60 && systemctl reboot ;;
 	shutdown) box yesno "$TITLE" "$(t shutdown_ask "Shut down now? Active sessions end, and NeoDesk stays off until the VM is started.")" 9 60 && systemctl poweroff ;;
 	esac

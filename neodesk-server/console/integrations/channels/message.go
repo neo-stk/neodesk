@@ -63,6 +63,8 @@ var english = map[string]string{
 	"channels.msg.alert_summary":                 "Quiet hours over: {subject}",
 	"channels.msg.maintenance_started":           "Maintenance started: {subject}",
 	"channels.msg.maintenance_ended":             "Maintenance ended: {subject}",
+	"maintenance.collected.title":                "More alerts of {rule}: {count}",
+	"maintenance.summary_mail.more":              "And {count} more. The console lists them all.",
 	"maintenance.channel_held":                   "Alerts held",
 	"channels.msg.device_online":                 "{device} is online",
 	"channels.msg.device_offline":                "{device} is offline",
@@ -353,6 +355,13 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 		deviceFact()
 		severity()
 	case integrations.AlertSummary:
+		if collected, _ := data["collected"].(bool); collected {
+			// Many alerts of a rule at once (integrations/collect.go)
+			m.Title = oneLine(w.say("maintenance.collected.title", "rule", subject, "count", count(reader, data["count"])))
+			m.Text = strings.Join(collectedLines(data, w.say, reader), "\n")
+			severity()
+			return m
+		}
 		m.Text = str(data["text"])
 		if lines := summaryLines(data["alerts"], w.say, reader); len(lines) > 0 {
 			m.Text = strings.Join(lines, "\n")
@@ -463,10 +472,14 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 }
 
 // readingOf is what the rule of an alert.raised event saw, from the
-// event's metric, value, op and threshold; ok is false for an event
+// event's metric (measure, when that says more precisely what was
+// measured), value, op and threshold; ok is false for an event
 // without them (one queued before they were sent, a date field alert).
 func readingOf(data map[string]any) (alertreading.Reading, bool) {
 	metric, _ := data["metric"].(string)
+	if measure, _ := data["measure"].(string); measure != "" {
+		metric = measure
+	}
 	op, _ := data["op"].(string)
 	value, isNumber := data["value"].(float64)
 	threshold, isLimit := data["threshold"].(float64)
@@ -577,4 +590,54 @@ func dateReadingOf(data map[string]any) (alertreading.DateReading, bool) {
 		r.Date, r.Left = date, left
 	}
 	return r, true
+}
+
+// collectedLines are the alerts of a list, one line each with the device,
+// and how many more there are.
+func collectedLines(data map[string]any, say func(key string, pairs ...string) string, reader humanize.Reader) []string {
+	raw, err := json.Marshal(data["alerts"])
+	if err != nil {
+		return nil
+	}
+	var items []struct {
+		DeviceID   string         `json:"device_id"`
+		DeviceName string         `json:"device_name"`
+		Message    string         `json:"message"`
+		Data       map[string]any `json:"data"`
+	}
+	if json.Unmarshal(raw, &items) != nil {
+		return nil
+	}
+	lines := make([]string, 0, len(items)+1)
+	for _, it := range items {
+		line := it.Message
+		if r, ok := readingOf(it.Data); ok {
+			if text, ok := r.Text(say, func(v float64) string { return reader.Number(v, 2) }); ok {
+				line = text
+			}
+		} else if r, ok := dateReadingOf(it.Data); ok {
+			if text, ok := r.Text(say, reader); ok {
+				line = text
+			}
+		}
+		device := it.DeviceID
+		if it.DeviceName != "" && it.DeviceName != it.DeviceID {
+			device = it.DeviceName + " (" + it.DeviceID + ")"
+		}
+		if device != "" {
+			line = device + ": " + line
+		}
+		lines = append(lines, oneLine(line))
+	}
+	total := 0.0
+	switch n := data["count"].(type) {
+	case float64:
+		total = n
+	case int:
+		total = float64(n)
+	}
+	if more := total - float64(len(items)); more > 0 {
+		lines = append(lines, say("maintenance.summary_mail.more", "count", reader.Number(more, 0)))
+	}
+	return lines
 }

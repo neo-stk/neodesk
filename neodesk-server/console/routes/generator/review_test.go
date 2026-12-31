@@ -120,3 +120,35 @@ func TestWithoutEmbeddedModeNothingIsBuiltOrHandedOut(t *testing.T) {
 		}
 	})
 }
+
+// TestDownloadFromBelowAHiddenFolder: the artifact folder may lie below a
+// folder whose name starts with a dot; only a hidden part inside it is
+// refused, and a refused download is not counted.
+func TestDownloadFromBelowAHiddenFolder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		root := filepath.Join(t.TempDir(), ".local", "agent-builds")
+		w := embeddedWorld(t, db, func(cfg *config.Config) { cfg.CompanionArtifactDir = root })
+		for hash, file := range map[string]string{"open": "companion.tar.gz", "hidden": ".tmp/companion.tar.gz"} {
+			path := filepath.Join(root, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("installer"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			w.Exec(`INSERT INTO agent_bundles (bundle_id, slug, name, branding, branding_hash, active_generation_hash)
+				VALUES (?, ?, 'Acme', '{"server_host":"h.example"}', ?, ?)`, []any{hash, hash, hash, hash})
+			w.Exec(`INSERT INTO agent_bundle_builds (branding_hash, platform, arch, format, status, artifact_path, artifact_size)
+				VALUES (?, 'linux', 'x64', 'portable', 'ready', ?, 9)`, []any{hash, path})
+		}
+		if got := w.Do(replay.Request{Method: "GET", Path: "/api/d/open/download/linux/x64/portable"}); got.Status != 200 || got.Body != "installer" {
+			t.Errorf("download: %d %.200s", got.Status, got.Body)
+		}
+		if got := w.Do(replay.Request{Method: "GET", Path: "/api/d/hidden/download/linux/x64/portable"}); got.Status != 404 {
+			t.Errorf("a file in a hidden folder: %d %.200s", got.Status, got.Body)
+		}
+		if rows := w.Rows("SELECT bundle_id, download_count FROM agent_bundles ORDER BY bundle_id", nil); rows != `[{"bundle_id":"hidden","download_count":0},{"bundle_id":"open","download_count":1}]` {
+			t.Errorf("counted: %s", rows)
+		}
+	})
+}

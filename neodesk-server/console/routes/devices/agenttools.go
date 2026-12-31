@@ -26,6 +26,7 @@ type agentTool struct {
 var (
 	viewTool     = agentTool{auth.PermDeviceView, ""}
 	refreshTool  = agentTool{auth.PermDeviceEdit, ""}
+	editTool     = agentTool{auth.PermDeviceEdit, ""}
 	filesTool    = agentTool{auth.PermAgentFiles, "file_transfer"}
 	terminalTool = agentTool{auth.PermAgentTerminal, "terminal"}
 	controlTool  = agentTool{auth.PermDeviceConnect, "remote_control"}
@@ -56,8 +57,8 @@ var agentTools = map[string]agentTool{
 
 // telemetryTools are the commands the console queues for a device, with
 // what each needs: a collection is a refresh, the files and the control of
-// services and processes are the agent's tools. telemetryCommand queues no
-// command that is not here.
+// services and processes are the agent's tools, and update_now changes the
+// device. telemetryCommand queues no command that is not here.
 var telemetryTools = map[string]agentTool{
 	"collect.hardware":  refreshTool,
 	"collect.metrics":   refreshTool,
@@ -69,6 +70,7 @@ var telemetryTools = map[string]agentTool{
 	"files.read":        filesTool,
 	"service.control":   controlTool,
 	"process.terminate": controlTool,
+	"update_now":        editTool,
 }
 
 // featureRefusals are the answers of a tool whose client feature is off.

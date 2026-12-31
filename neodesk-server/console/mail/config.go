@@ -90,7 +90,7 @@ func configFromText(text string) *Config {
 // set, else the one of the environment when SMTP_HOST is set. A row that
 // cannot be read or is no such object counts as missing.
 func (s *Service) LoadSMTPConfig(ctx context.Context) *Config {
-	cfg, _ := s.loadSMTP(ctx)
+	cfg, _, _ := s.loadSMTP(ctx)
 	return cfg
 }
 
@@ -118,20 +118,22 @@ const (
 // SMTPSource says where the SMTP configuration in use comes from, as
 // LoadSMTPConfig picks it: the stored one wins over the environment.
 func (s *Service) SMTPSource(ctx context.Context) string {
-	_, source := s.loadSMTP(ctx)
+	_, source, _ := s.loadSMTP(ctx)
 	return source
 }
 
-// loadSMTP is LoadSMTPConfig with where the configuration came from.
-func (s *Service) loadSMTP(ctx context.Context) (*Config, string) {
-	if text, ok, err := getSetting(ctx, s.opts.DB, settingKey); err == nil && ok {
+// loadSMTP is LoadSMTPConfig with where the configuration came from, and
+// the error when the stored one could not be read.
+func (s *Service) loadSMTP(ctx context.Context) (*Config, string, error) {
+	text, ok, err := getSetting(ctx, s.opts.DB, settingKey)
+	if err == nil && ok {
 		if cfg := configFromText(text); cfg != nil {
-			return cfg, SMTPFromStore
+			return cfg, SMTPFromStore, nil
 		}
 	}
 	host := s.getenv(SMTPEnvVars["host"])
 	if host == "" {
-		return nil, SMTPNone
+		return nil, SMTPNone, err
 	}
 	orDefault := func(name, fallback string) string {
 		if v := s.getenv(name); v != "" {
@@ -148,7 +150,7 @@ func (s *Service) loadSMTP(ctx context.Context) (*Config, string) {
 		"from", stringValue(orDefault("SMTP_FROM", defaultFrom)),
 		"alert_email", stringValue(s.getenv("SMTP_ALERT_EMAIL")),
 		tlsVerifyMember, boolValue(s.opts.TLSVerify),
-	)}, SMTPFromEnv
+	)}, SMTPFromEnv, err
 }
 
 // GetAlertEmail returns the address alerts and warnings go to when nothing

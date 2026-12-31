@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -169,8 +170,8 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 			if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "companion exe" {
 				t.Errorf("invite package for Windows: %q, want the Companion's", got)
 			}
-			if got := openText(t, s, KindJoin, "linux", "x64", "tar.gz"); got != "companion tar" {
-				t.Errorf("invite package for Linux tar.gz: %q, want the Companion's", got)
+			if got := openText(t, s, KindJoin, "linux", "x64", "tar.gz"); got != "desktop tar" {
+				t.Errorf("invite package for Linux tar.gz: %q, want Desktop's", got)
 			}
 			if got := openText(t, s, KindJoin, "macos", "arm64", "dmg"); got != "desktop dmg" {
 				t.Errorf("invite package for macOS: %q, want Desktop's while the Companion has no dmg", got)
@@ -179,7 +180,7 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 				t.Errorf("invite package for Linux deb: %q, want Desktop's", got)
 			}
 			join, _ := s.Offers(context.Background(), KindJoin)
-			wantJoin := "windows/x64/exe@" + version + " macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@" + version
+			wantJoin := "windows/x64/exe@" + version + " macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@1.5.0"
 			if got := offerList(join); got != wantJoin {
 				t.Errorf("join offers %s, want %s", got, wantJoin)
 			}
@@ -366,15 +367,20 @@ func TestQuickSupportFromACompanionRelease(t *testing.T) {
 		if got := openText(t, s, KindSupport, c[0], c[1], c[2]); got != c[3] {
 			t.Errorf("%s/%s/%s: %q, want %q", c[0], c[1], c[2], got, c[3])
 		}
-		if got := openText(t, s, KindJoin, c[0], c[1], c[2]); got != c[3] {
-			t.Errorf("join %s/%s/%s: %q, want %q", c[0], c[1], c[2], got, c[3])
+		// An invite installs Desktop on Linux
+		want := c[3]
+		if c[0] == "linux" {
+			want = "desktop tar"
+		}
+		if got := openText(t, s, KindJoin, c[0], c[1], c[2]); got != want {
+			t.Errorf("join %s/%s/%s: %q, want %q", c[0], c[1], c[2], got, want)
 		}
 	}
 	join, err := s.Offers(context.Background(), KindJoin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := offerList(join), "windows/x64/exe@0.0.13 windows/arm64/exe@0.0.13 macos/arm64/dmg@0.0.13 linux/x64/deb@1.5.0 linux/x64/tar.gz@0.0.13"; got != want {
+	if got, want := offerList(join), "windows/x64/exe@0.0.13 windows/arm64/exe@0.0.13 macos/arm64/dmg@0.0.13 linux/x64/deb@1.5.0 linux/x64/tar.gz@1.5.0"; got != want {
 		t.Fatalf("join offers %s, want %s", got, want)
 	}
 	f, _, err := s.OpenForApp(context.Background(), KindJoin, AppDesktop, "macos", "arm64", "dmg")
@@ -413,6 +419,60 @@ func TestJoinFallsBackToDesktopInLocalFolder(t *testing.T) {
 	}
 }
 
+// A link where a package of Desktop or the Companion should be is not
+// followed: the cache fetches its own copy again and leaves the link's target
+// alone, and a folder doesn't offer it.
+func TestPackagesAreNotReadThroughLinks(t *testing.T) {
+	ctx := context.Background()
+	desktopPub, desktopKey := newKey(t)
+	companionPub, companionKey := newKey(t)
+	g := newCompanionGitHub(t, desktopFiles(desktopKey), "companion-v0.0.15", companionRelease(companionKey, "neodesk-companion", map[string][]byte{
+		"neodesk-companion-generic-windows-x86_64.exe": []byte("companion exe"),
+	}))
+	s := companionService(t, g, desktopPub, companionPub, nil)
+	for app, want := range map[string]string{AppDesktop: "desktop exe", AppCompanion: "companion exe"} {
+		open := func() (string, string) {
+			f, offer, err := s.OpenForApp(ctx, KindJoin, app, "windows", "x64", "exe")
+			if err != nil || offer.App != app {
+				t.Fatalf("%s: %+v %v", app, offer, err)
+			}
+			return readAll(t, f), f.Name()
+		}
+		_, path := open()
+		target := filepath.Join(t.TempDir(), "target")
+		if err := os.Rename(path, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+		if got, _ := open(); got != want {
+			t.Errorf("%s: %q", app, got)
+		}
+		if at, err := os.Lstat(path); err != nil || !at.Mode().IsRegular() {
+			t.Errorf("%s: the link was followed: %v", app, err)
+		}
+		if _, err := os.Stat(target); err != nil {
+			t.Errorf("%s: the link's target: %v", app, err)
+		}
+	}
+
+	dir, name := t.TempDir(), "neodesk-1.5.0-linux-x86_64.deb"
+	target := filepath.Join(t.TempDir(), name)
+	for path, text := range map[string]string{target: "elsewhere", filepath.Join(dir, "neodesk-1.5.0-windows-x86_64.exe"): "desktop exe"} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+		t.Fatal(err)
+	}
+	folder := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return map[string]string{EnvLocalDir: dir}[k] }})
+	if f, _, err := folder.OpenForApp(ctx, KindJoin, AppDesktop, "linux", "x64", "deb"); err == nil {
+		t.Errorf("the folder's link was followed: %q", readAll(t, f))
+	}
+}
+
 // The file names the Companion's releases have had map to the quick
 // support packages; the others are none.
 func TestCompanionFileNames(t *testing.T) {
@@ -438,5 +498,47 @@ func TestCompanionFileNames(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
+	}
+}
+
+// A folder with several versions gives each package's newest one, compared
+// as versions, and the Companion's files the version in their names.
+func TestFolderOffersTheNewestVersion(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{
+		"neodesk-1.9.0-linux-x86_64.deb",
+		"neodesk-1.10.0-linux-x86_64.deb",
+		"NeoDesk-Companion-1.9.0-x64.exe",
+		"NeoDesk-Companion-1.10.0-x64.exe",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := map[string]string{EnvLocalDir: dir}
+	s := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return env[k] }})
+	offers, err := s.OffersForApp(context.Background(), KindJoin, AppCompanion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := offerList(offers), "windows/x64/exe@1.10.0 linux/x64/deb@1.10.0"; got != want {
+		t.Fatalf("offers %s, want %s", got, want)
+	}
+	if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "NeoDesk-Companion-1.10.0-x64.exe" {
+		t.Errorf("the exe is %s", got)
+	}
+	if tag := s.Status(context.Background()).Tag; tag != "1.10.0" {
+		t.Errorf("release %s, want 1.10.0", tag)
+	}
+}
+
+// The key without its last "=" works here as in the import.
+func TestCompanionKeyWithoutPadding(t *testing.T) {
+	pub, priv := newKey(t)
+	files := companionRelease(priv, "neodesk-companion", map[string][]byte{"NeoDesk-Companion-1.0.0-x64.exe": []byte("exe")})
+	env := map[string]string{"NEODESK_COMPANION_RELEASE_PUBLIC_KEY": base64.RawStdEncoding.EncodeToString(pub)}
+	s := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return env[k] }})
+	if _, err := s.checkedCompanionRelease("companion-v1.0.0", files["manifest.json"], files["manifest.sig"]); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -112,6 +112,55 @@ func TestSAMLSignIn(t *testing.T) {
 	})
 }
 
+// With a persistent NameID the account a person signed in to stays theirs
+// when their name changes, and another person who gets the name is refused.
+// Any other NameID leaves it at the name.
+func TestSAMLFindsTheAccountOfItsPerson(t *testing.T) {
+	eachWorld(t, setup{}, func(t *testing.T, w *world) {
+		idp := samlWorld(t, w, true)
+		signsIn := func(format, nameID, name, where, account string) {
+			t.Helper()
+			idp.Session.NameIDFormat, idp.Session.NameID, idp.Session.UserName = "urn:oasis:names:tc:SAML:2.0:nameid-format:"+format, nameID, name
+			a := w.agent()
+			if got := samlSignIn(t, a, idp, "/api/auth/saml/login").header.Get("Location"); got != where {
+				t.Errorf("%s %s as %s: %s, want %s", format, nameID, name, got, where)
+			}
+			if got := a.get("/api/auth/verify"); account != "" && !strings.Contains(got.body, `"username":"`+account+`"`) {
+				t.Errorf("%s %s as %s: %s, want %s", format, nameID, name, got.body, account)
+			}
+		}
+		signsIn("transient", "t1", "ada", "/", "ada")
+		signsIn("persistent", "p1", "ada", "/", "ada")
+		signsIn("persistent", "p1", "ada.berg", "/", "ada")
+		signsIn("persistent", "p2", "ada", "/login?error=sso_linked", "")
+		if rows := w.audit(); !strings.HasPrefix(rows[len(rows)-1], "login_failed|Account linked to another id at the provider (SAML)") {
+			t.Errorf("audit: %v", rows)
+		}
+		signsIn("transient", "t2", "ada", "/", "ada")
+	})
+}
+
+// A console without a set address can be open at several. They are one
+// console: the link of a person made at one address counts at the others.
+func TestSAMLPersonAtTwoAddressesOfTheConsole(t *testing.T) {
+	eachWorld(t, setup{trustProxy: "1"}, func(t *testing.T, w *world) {
+		idp := samlWorld(t, w, true)
+		idp.Session.NameIDFormat = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+		for i, step := range []struct{ host, person, where string }{
+			{"one.example", "p1", "/"}, {"two.example", "p1", "/"}, {"two.example", "p2", "/login?error=sso_linked"}, {"one.example", "p2", "/login?error=sso_linked"},
+		} {
+			a := w.agent("X-Forwarded-Host", step.host)
+			if err := idp.Trust([]byte(a.get("/api/auth/saml/metadata").body)); err != nil {
+				t.Fatal(err)
+			}
+			idp.Session.NameID = step.person
+			if got := samlSignIn(t, a, idp, "/api/auth/saml/login").header.Get("Location"); got != step.where {
+				t.Errorf("%d: %s at %s: %s, want %s", i, step.person, step.host, got, step.where)
+			}
+		}
+	})
+}
+
 // A SAML sign-in the console refuses is a failed sign-in in the audit log,
 // the name masked.
 func TestSAMLRefusalsAreAudited(t *testing.T) {

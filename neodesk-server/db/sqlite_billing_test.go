@@ -91,7 +91,7 @@ func TestSQLiteBillingNullableColumns(t *testing.T) {
 	if r, err := db.GetBillingWorkReportBySession("s1"); err != nil || r.Category != "" || r.TicketRef != "" {
 		t.Fatalf("GetBillingWorkReportBySession = %+v, %v", r, err)
 	}
-	if rs, err := db.ListBillingWorkReports("org-1", 10); err != nil || len(rs) != 1 {
+	if rs, err := db.ListBillingWorkReports(BillingReportFilter{OrgID: "org-1", Limit: 10}); err != nil || len(rs) != 1 {
 		t.Fatalf("ListBillingWorkReports = %v, %v", rs, err)
 	}
 	if pt, err := db.GetBillingPeriodTotal("c1", "2026-11"); err != nil || pt == nil {
@@ -99,5 +99,26 @@ func TestSQLiteBillingNullableColumns(t *testing.T) {
 	}
 	if pts, err := db.ListBillingPeriodTotalsByContract("c1"); err != nil || len(pts) != 1 {
 		t.Fatalf("ListBillingPeriodTotalsByContract = %v, %v", pts, err)
+	}
+}
+
+// TestSQLiteLostSessionWithAnEmptyEnd: a running session with an empty text
+// in ended_at is kept and taken like one with NULL.
+func TestSQLiteLostSessionWithAnEmptyEnd(t *testing.T) {
+	db := newTestDB(t)
+	tick := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
+	if _, err := db.db.Exec(`INSERT INTO billing_sessions (id, org_id, device_id, status, started_at, ended_at)
+		VALUES ('s1', 'org-1', 'dev-1', 'active', '2026-03-10 08:00:00', '')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.KeepBillingSessions([]string{"s1"}, tick); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.TakeLostBillingSession(tick.Add(time.Minute), tick.Add(time.Hour))
+	if err != nil || got == nil || got.EndedAt == nil || !got.EndedAt.Equal(tick) {
+		t.Fatalf("the session: %+v %v", got, err)
+	}
+	if got, err := db.TakeLostBillingSession(tick.Add(time.Minute), tick.Add(time.Hour)); err != nil || got != nil {
+		t.Errorf("a second time: %+v %v", got, err)
 	}
 }

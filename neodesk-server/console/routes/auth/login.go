@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/stepup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -583,6 +584,9 @@ func (h *handlers) totpVerify(w http.ResponseWriter, r *http.Request) {
 		text, _ := code.Str()
 		verified, err = h.authn.VerifyTOTPCode(r.Context(), userID, text)
 	}
+	if h.refusedCodes(w, r, userID, err) {
+		return
+	}
 	if err != nil {
 		h.serverError(w, r, "TOTP verify error:", err)
 		return
@@ -604,6 +608,26 @@ func (h *handlers) totpVerify(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.finishSecondFactor(w, r, who, method+" (local)")
+}
+
+// refusedCodes answers 429 when err says that the account gave too many
+// wrong codes (authn.TooManyCodes), and reports whether it did. A waiting
+// sign-in stays: a passkey or a recovery code can still finish it.
+func (h *handlers) refusedCodes(w http.ResponseWriter, r *http.Request, userID int64, err error) bool {
+	limit := authn.TooManyCodes(err)
+	if !limit.Blocked {
+		return false
+	}
+	if err := h.audit(r, userID, "totp_failed", limit.Reason); err != nil {
+		h.log.Warn("Audit entry of a refused code failed:", err)
+	}
+	user, err := h.authn.UserByID(r.Context(), userID)
+	if err != nil || user == nil {
+		h.serverError(w, r, "TOTP verify error:", err)
+		return true
+	}
+	stepup.Refuse(w, r, h.authn, user, stepup.CodesRefused(limit))
+	return true
 }
 
 // verifyRecoveryCode checks a recovery code of any JSON type. A code that

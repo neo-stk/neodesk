@@ -3,7 +3,6 @@ package api
 import (
 	"net"
 	"net/http"
-	"strings"
 	"sync/atomic"
 )
 
@@ -120,10 +119,10 @@ func inNets(ip net.IP, nets []*net.IPNet) bool {
 // everyone else to next (the API's ListenerHandler).
 func (s *Server) outsideGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The files installed Companions update from, for every caller
-		// (companion_updates.go): the heartbeat answer names this port's
-		// address for them
-		if strings.HasPrefix(r.URL.Path, companionUpdatePrefix) {
+		// The files installed Companions and NeoDesk Headless update from,
+		// for every caller (companion_updates.go): the heartbeat answer
+		// names this port's address for a Companion's
+		if isUpdateFile(r.URL.Path) {
 			if h := s.companionFiles.Load(); h != nil {
 				(*h).ServeHTTP(w, r)
 				return

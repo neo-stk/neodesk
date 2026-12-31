@@ -14,6 +14,7 @@ const (
 	osStatusFile         = "os-status.json"
 	osRequestFile        = "os-request.json"
 	osRestartRequestFile = "os-restart-request.json"
+	osRestartKeptFile    = "os-restart-kept.json"
 	// MaxOSWaiting caps the pending package list stored in os-status.json.
 	MaxOSWaiting = 300
 	// MaxOSWindowHours is the longest nightly update window allowed.
@@ -121,10 +122,11 @@ func WriteOSRestartRequest(dataDir string, r OSRestartRequest) error {
 	return writeJSONAtomic(filepath.Join(ApplianceDir(dataDir), osRestartRequestFile), r, 0o640)
 }
 
-// OSRestartRequestWaits reports whether an immediate reboot request is waiting.
+// OSRestartRequestWaits reports whether an immediate reboot request is
+// waiting, for the root unit or for an update to end.
 func OSRestartRequestWaits(dataDir string) bool {
-	_, err := os.Lstat(filepath.Join(ApplianceDir(dataDir), osRestartRequestFile))
-	return err == nil
+	dir := ApplianceDir(dataDir)
+	return exists(filepath.Join(dir, osRestartRequestFile)) || exists(filepath.Join(dir, osRestartKeptFile))
 }
 
 // TakeOSRestartRequest atomically reads and unlinks os-restart-request.json.

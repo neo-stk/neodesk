@@ -36,7 +36,8 @@
 	let identity = $state<MailIdentity>({ ...EMPTY });
 	let defaultFrom = $state('NeoDesk');
 	let identityError = $state('');
-	let refusedField = $state<{ field: string; message: string } | null>(null);
+	/** The server's last refusal, shown while the field still holds the refused value */
+	let refusedField = $state<{ field: string; value?: string; message: string } | null>(null);
 	let saving = $state(false);
 	let saved = $state(false);
 
@@ -44,10 +45,12 @@
 		!raw.trim() || /^https?:\/\/[^\s"'<>]+$/i.test(raw.trim())
 			? ''
 			: tf('settings.email.err_identity_url', 'Enter a web address that starts with https:// or http://.');
-	const fieldError = (field: keyof MailIdentity) =>
-		(refusedField?.field === field ? refusedField.message : '') ||
+	const problem = (field: keyof MailIdentity) =>
 		(field === 'support_email' ? emailProblem(identity.support_email ?? '') : '') ||
 		(field === 'support_url' ? urlProblem(identity.support_url ?? '') : '');
+	const fieldError = (field: keyof MailIdentity) =>
+		(refusedField?.field === field && refusedField.value === identity[field] ? refusedField.message : '') ||
+		problem(field);
 
 	async function loadIdentity() {
 		try {
@@ -61,20 +64,22 @@
 	}
 
 	async function saveIdentity() {
-		if (saving || fieldError('support_email') || fieldError('support_url')) return;
+		if (saving || problem('support_email') || problem('support_url')) return;
 		saving = true;
 		saved = false;
 		refusedField = null;
+		const sent = $state.snapshot(identity);
 		try {
-			const a = await saveMailIdentity($state.snapshot(identity));
+			const a = await saveMailIdentity(sent);
 			identity = { ...EMPTY, ...a.identity };
 			defaultFrom = a.default_from_name || defaultFrom;
 			saved = true;
-			void loadPreview();
+			void refresh();
 		} catch (err) {
 			const field = err instanceof ApiError ? (err.data as { field?: unknown } | null)?.field : undefined;
 			refusedField = {
 				field: typeof field === 'string' ? field : '',
+				value: sent[field as keyof MailIdentity],
 				message: errorText(err, t('errors.server_error'))
 			};
 		} finally {
@@ -120,6 +125,9 @@
 			previewError = errorText(err, t('errors.server_error'));
 		}
 	}
+
+	/** The preview again, with the lists of mails and languages when they are missing */
+	const refresh = () => (kinds.length ? loadPreview() : loadKinds());
 
 	async function sendMe() {
 		sending = true;
@@ -267,11 +275,11 @@
 				{ value: 'dark', label: t('settings.email.preview_dark') }
 			]}
 			bind:value={scheme}
-			onchange={() => void loadPreview()}
+			onchange={() => void refresh()}
 		/>
 	</div>
 	{#if previewError}
-		<States kind="error" message={previewError} onretry={() => void loadPreview()} />
+		<States kind="error" message={previewError} onretry={() => void refresh()} />
 	{:else if !preview}
 		<States kind="loading" />
 	{:else}

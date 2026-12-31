@@ -117,6 +117,8 @@ describe('files', () => {
 		expect(upFrom('/opt')).toBe('/');
 		expect(upFrom('/')).toBe('/');
 		expect(upFrom('C:\\data\\logs')).toBe('C:\\data');
+		expect(upFrom('C:\\data')).toBe('C:\\');
+		expect(upFrom('C:\\')).toBe('C:\\');
 	});
 
 	test('folder and file counts', () => {

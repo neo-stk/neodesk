@@ -12,7 +12,7 @@ import { RDProtocol } from '../../../src/lib/remote/client/protocol.ts';
 import { buildZip, crc32 } from '../../../src/lib/remote/client/zip.ts';
 
 /** The device's files: folders map to their entries, files to their text */
-const TREE: Record<string, { name: string; dir?: boolean; text?: string }[]> = {
+const TREE: Record<string, { name: string; dir?: boolean; drive?: boolean; text?: string }[]> = {
 	'C:\\data': [{ name: 'docs', dir: true }],
 	'C:\\data\\docs': [
 		{ name: 'readme.txt', text: 'hello' },
@@ -20,11 +20,25 @@ const TREE: Record<string, { name: string; dir?: boolean; text?: string }[]> = {
 		{ name: 'empty', dir: true }
 	],
 	'C:\\data\\docs\\sub': [{ name: 'notes.md', text: '# notes\nline two' }],
-	'C:\\data\\docs\\empty': []
+	'C:\\data\\docs\\empty': [],
+	'C:\\odd': [{ name: 'box', dir: true }],
+	'C:\\odd\\box': [
+		{ name: '../out.txt', text: 'x' },
+		{ name: '..\\out.txt', text: 'x' },
+		{ name: '..', dir: true },
+		{ name: '../drive', dir: true, drive: true },
+		{ name: '.', dir: true },
+		{ name: '', text: 'x' },
+		{ name: 'in.txt', text: 'inside' }
+	],
+	'/srv': [{ name: 'box', dir: true }],
+	'/srv/box': [{ name: 'a\\b.txt', text: 'one name' }]
 };
 const FILES: Record<string, string> = {
 	'C:\\data\\docs\\readme.txt': 'hello',
-	'C:\\data\\docs\\sub\\notes.md': '# notes\nline two'
+	'C:\\data\\docs\\sub\\notes.md': '# notes\nline two',
+	'C:\\odd\\box\\in.txt': 'inside',
+	'/srv/box/a\\b.txt': 'one name'
 };
 
 const enc = (s: string) => new Uint8Array(new TextEncoder().encode(s));
@@ -45,7 +59,7 @@ function fakeDevice(ft: () => RDFileTransfer) {
 			const path = action.readDir.path || 'C:\\data';
 			const entries = (TREE[path] ?? []).map((e) => ({
 				name: e.name,
-				entryType: e.dir ? 0 : 4,
+				entryType: e.drive ? 3 : e.dir ? 0 : 4,
 				size: e.text ? enc(e.text).length : 0,
 				modifiedTime: 1_699_999_999
 			}));
@@ -138,6 +152,29 @@ describe('Download folder in the browser', () => {
 			).toBe(true)
 		);
 		sheet.close();
+	});
+});
+
+describe('names of the device', () => {
+	test.each([
+		['a Windows device', 'C:\\odd', { 'box/': '', 'box/in.txt': 'inside' }],
+		['another device', '/srv', { 'box/': '', 'box/a_b.txt': 'one name' }]
+	])("of %s are the archive's paths", async (_name, folder, files) => {
+		const proto = new RDProtocol();
+		await proto.load();
+		let device: (msg: MessageInit) => void = () => {};
+		const ft = new RDFileTransfer({
+			proto,
+			sendMessage: (msg) => device(msg),
+			emit: () => {},
+			ensureConnected: async () => {},
+			isConnected: () => true
+		});
+		device = fakeDevice(() => ft);
+		ft.enable();
+		ft.downloadFolderAsZip(folder, { name: 'box', isDir: true, size: 0, entryType: 0 } as never);
+		await vi.waitFor(() => expect(saved).toHaveLength(1), { timeout: 4000 });
+		expect(unzip(new Uint8Array(await saved[0]!.arrayBuffer()))).toEqual(files);
 	});
 });
 

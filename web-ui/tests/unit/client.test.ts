@@ -42,6 +42,23 @@ afterEach(() => {
 });
 
 describe('request', () => {
+	test("says in the console's language that a computer waits for its administrator", async () => {
+		setStrings('de', 'ltr', {
+			fleet: { waits_for_administrator: 'Es warten: {names}' },
+			devices: { waits_for_administrator: 'Wartet' }
+		});
+		const english = 'An administrator has to allow this server';
+		const refused = async (body: object) => {
+			replies.push(() => json({ code: 'support_agent_restricted', ...body }, 403));
+			return request('/api/panel/fleet/tasks', { method: 'POST' }).catch((err: ApiError) => err.message);
+		};
+		const waits = { waits_for_administrator: true };
+		expect(await refused({ error: english, names: ['1', '2'], ...waits })).toBe('Es warten: 1, 2');
+		expect(await refused({ error: 'support_agent_restricted', message: english, ...waits })).toBe('Wartet');
+		expect(await refused({ error: english, names: ['1', '2'] })).toBe(english);
+		setStrings('en', 'ltr', {});
+	});
+
 	test('sends the CSRF token on writes, never on reads', async () => {
 		replies.push(
 			() => json({ ok: 1 }),

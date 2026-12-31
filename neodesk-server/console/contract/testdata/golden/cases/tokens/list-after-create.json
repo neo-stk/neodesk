@@ -125,29 +125,17 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 4,
+      "count": 3,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 7,
+        "id": 4,
         "max_uses": 3,
         "name": "contract token",
         "note": "made by the contract cases",
         "status": "pending",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
         "token_prefix": "<volatile>",
         "use_count": 0
        },
@@ -227,29 +215,17 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 4,
+      "count": 3,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
         "expires_at": "<volatile>",
-        "id": 10,
+        "id": 7,
         "max_uses": 3,
         "name": "contract token",
         "note": "made by the contract cases",
         "status": "pending",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
         "token_prefix": "<volatile>",
         "use_count": 0
        },
@@ -329,29 +305,17 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 4,
+      "count": 3,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_super_admin",
         "expires_at": "<volatile>",
-        "id": 14,
+        "id": 11,
         "max_uses": 3,
         "name": "contract token",
         "note": "made by the contract cases",
         "status": "pending",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
         "token_prefix": "<volatile>",
         "use_count": 0
        },
@@ -431,29 +395,17 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 4,
+      "count": 3,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_admin",
         "expires_at": "<volatile>",
-        "id": 17,
+        "id": 14,
         "max_uses": 3,
         "name": "contract token",
         "note": "made by the contract cases",
         "status": "pending",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
         "token_prefix": "<volatile>",
         "use_count": 0
        },

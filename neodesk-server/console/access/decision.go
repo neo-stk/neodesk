@@ -151,10 +151,11 @@ func (c *Context) RequireRole(role, originalURL string) Decision {
 	if c.UserID == 0 {
 		return c.unauthorized(originalURL)
 	}
-	if (IsSuperAdminRole(c.Role) || c.Role == role) && c.tokenMayUseRole() {
+	mayUse := IsSuperAdminRole(c.Role) || c.Role == role
+	if mayUse && c.tokenMayUseRole() {
 		return pass()
 	}
-	if c.Token() {
+	if c.Token() && mayUse {
 		return c.refuseNotFull(originalURL)
 	}
 	if IsAPIRequest(originalURL) {

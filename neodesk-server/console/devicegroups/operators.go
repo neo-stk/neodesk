@@ -161,10 +161,10 @@ func (n *nameSet) add(name string) {
 // then the members of the user groups it names, each group's members by
 // name.
 func (s *Service) collectAccessList(ctx context.Context, group access.DeviceGroup, names *nameSet) error {
-	for _, name := range access.NormalizeUsernames(group.AllowedUsers) {
+	for _, name := range access.StoredUsernames(group.AllowedUsers) {
 		names.add(name)
 	}
-	for _, guid := range access.NormalizeGroupGUIDs(group.AllowedGroups) {
+	for _, guid := range access.StoredGroupGUIDs(group.AllowedGroups) {
 		members, err := readRows(ctx, s.db, `
 			SELECT u.username FROM users u
 			INNER JOIN user_group_members ugm ON ugm.user_id = u.id

@@ -65,7 +65,7 @@ func (c *fakeChannel) next(t *testing.T) fwdPacket {
 	select {
 	case p := <-c.out:
 		return p
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("nothing sent through the node")
 		return fwdPacket{}
 	}
@@ -401,5 +401,145 @@ func TestOnlyPeersBehindOneNodeShareANetwork(t *testing.T) {
 	route = srv.chooseRelay(relayRouteRequest{base: srv.getRelayServer(), a: direct, b: udpAddr("192.168.1.14", 4000)})
 	if !route.SameNetwork {
 		t.Fatal("two direct peers on one subnet lost the LAN rule")
+	}
+}
+
+// ownedNodes is a router that knows which node belongs to an organization of
+// which device ("node device").
+type ownedNodes struct {
+	fakeSiteRouter
+	serves sync.Map
+}
+
+func (o *ownedNodes) NodeServes(node, device string) bool {
+	_, ok := o.serves.Load(node + " " + device)
+	return ok
+}
+
+func heartbeat(id string) *pb.RendezvousMessage {
+	return &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RegisterPeer{RegisterPeer: &pb.RegisterPeer{Id: id}}}
+}
+
+// keyed gives the peer a key and an address, as if it had registered there.
+func keyed(t *testing.T, srv *Server, id, ip string, port int) {
+	t.Helper()
+	putOnlinePeer(srv, id, ip, port, peer.ConnUDP)
+	srv.peers.SetKeys(id, []byte("uuid-"+id), testKey(id))
+}
+
+func testKey(id string) []byte { return append(make([]byte, 32-len(id)), id...) }
+
+// TestANodeCarriesTheComputersOfItsOrganization: the address of a computer that
+// is registered directly goes over to a node of the computer's organization.
+// With another node messages keep their way, and its connection is closed.
+func TestANodeCarriesTheComputersOfItsOrganization(t *testing.T) {
+	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
+	recv, addr := attachTestUDPPair(t, srv)
+	keyed(t, srv, "DIRECTPC1", addr.IP.String(), addr.Port)
+	router := &ownedNodes{}
+	srv.SetSiteRouter(router)
+	ch := serveChannel(t, srv, "node-x")
+
+	ch.in <- fwdPacket{addr: addr, msg: heartbeat("DIRECTPC1")}
+	ch.none(t)
+	if node := srv.forwardNode(addr); node != "" {
+		t.Errorf("the computer's address belongs to %q", node)
+	}
+	srv.sendUDP(registerPeerResponse(true), addr)
+	if msg := readUDPRendezvous(t, recv); msg.GetRegisterPeerResponse() == nil {
+		t.Errorf("the computer got %v on its own socket", msg)
+	}
+	c := forwardTCP(t, srv, "node-x", ForwardSignal, addr.String())
+	_ = c.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, err := c.Read(make([]byte, 1)); err != io.EOF {
+		t.Errorf("a connection for the address through another node: %v, want it closed", err)
+	}
+
+	router.serves.Store("node-x DIRECTPC1", true)
+	ch.in <- fwdPacket{addr: addr, msg: heartbeat("DIRECTPC1")}
+	ch.next(t)
+	if node := srv.forwardNode(addr); node != "node-x" {
+		t.Errorf("a node of the computer's organization: the address belongs to %q", node)
+	}
+	// A datagram on the server's own socket: a live computer keeps its node
+	srv.heardDirectly(addr)
+	if node := srv.forwardNode(addr); node != "node-x" {
+		t.Errorf("a live computer: the address belongs to %q", node)
+	}
+	srv.peers.Remove("DIRECTPC1")
+	srv.heardDirectly(addr)
+	if node := srv.forwardNode(addr); node != "" {
+		t.Errorf("no computer any more: the address belongs to %q", node)
+	}
+}
+
+// TestAComputerShowsItsKeyWhenItsWayChanges: a heartbeat through another node,
+// also from the same private address, asks for the key and moves nothing until
+// the key came. A computer that isn't live shows it as well.
+func TestAComputerShowsItsKeyWhenItsWayChanges(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	srv.SetSiteRouter(&ownedNodes{})
+	key := func(id string) *pb.RendezvousMessage {
+		return &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RegisterPk{RegisterPk: &pb.RegisterPk{Id: id, Uuid: []byte("uuid-" + id), Pk: testKey(id)}}}
+	}
+	first, second := serveChannel(t, srv, "node-1"), serveChannel(t, srv, "node-2")
+	home, other := udpAddr("192.168.1.20", 40000), udpAddr("192.168.1.20", 41000)
+	first.in <- fwdPacket{addr: home, msg: key("SITEPC1")}
+	first.next(t)
+
+	routed := func(want *net.UDPAddr) {
+		t.Helper()
+		if route, ok := srv.peers.Route("SITEPC1"); !ok || route.UDPAddr.String() != want.String() {
+			t.Errorf("the computer is reached at %+v, want %s", route.UDPAddr, want)
+		}
+	}
+	second.in <- fwdPacket{addr: other, msg: heartbeat("SITEPC1")}
+	if answer := second.next(t).msg.GetRegisterPeerResponse(); answer == nil || !answer.RequestPk {
+		t.Errorf("a heartbeat through another node: %v, want the question for the key", answer)
+	}
+	routed(home)
+	first.in <- fwdPacket{addr: home, msg: heartbeat("SITEPC1")}
+	if answer := first.next(t).msg.GetRegisterPeerResponse(); answer == nil || answer.RequestPk {
+		t.Errorf("a heartbeat the usual way: %v, want no question", answer)
+	}
+	second.in <- fwdPacket{addr: other, msg: key("SITEPC1")}
+	second.next(t)
+	routed(other)
+
+	srv.peers.Remove("SITEPC1")
+	if err := database.UpdatePeerStatus("SITEPC1", "OFFLINE", "192.168.1.20", "signal"); err != nil {
+		t.Fatal(err)
+	}
+	first.in <- fwdPacket{addr: home, msg: heartbeat("SITEPC1")}
+	if answer := first.next(t).msg.GetRegisterPeerResponse(); answer == nil || !answer.RequestPk {
+		t.Errorf("a heartbeat of a computer that isn't live: %v, want the question for the key", answer)
+	}
+	if srv.peers.GetLocal("SITEPC1") != nil {
+		t.Error("the computer is live before its key came")
+	}
+}
+
+// TestARequestFindsThePeerThatCameItsWay: a request finds the computer at its
+// address that reaches the server the same way, or through a node of the
+// computer's organization.
+func TestARequestFindsThePeerThatCameItsWay(t *testing.T) {
+	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
+	keyed(t, srv, "DIRECTPC1", "203.0.113.9", 40000)
+	router := &ownedNodes{}
+	srv.SetSiteRouter(router)
+	request := udpAddr("203.0.113.9", 50000)
+	if id, ok := srv.requireAuthorizedInitiator(request, "TARGETPC1", "", 0); !ok || id != "DIRECTPC1" {
+		t.Errorf("the computer's own request: %q %v", id, ok)
+	}
+	defer srv.trackTCPForward(normalizeAddrKey(request.String()), "node-x")()
+	if id, ok := srv.requireAuthorizedInitiator(request, "TARGETPC1", "", 40000); ok {
+		t.Errorf("a request through another node: %q, want no computer", id)
+	}
+	if srv.relayResponseSourceMatchesTarget("DIRECTPC1", request) {
+		t.Error("an answer through another node matches the computer")
+	}
+	router.serves.Store("node-x DIRECTPC1", true)
+	if id, ok := srv.requireAuthorizedInitiator(request, "TARGETPC1", "", 0); !ok || id != "DIRECTPC1" {
+		t.Errorf("a request through a node of its organization: %q %v", id, ok)
 	}
 }

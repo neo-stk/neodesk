@@ -39,16 +39,30 @@ function setupPage(): LoginPage {
 	};
 }
 
+/** The sign-in after the setup fails */
+let loginFails = false;
+/** Somebody set the server up already */
+let alreadyDone = false;
+
 let sent: Array<{ path: string; body: Record<string, unknown> | null }> = [];
 
 beforeEach(() => {
 	sent = [];
+	loginFails = false;
+	alreadyDone = false;
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (input: string, init?: RequestInit) => {
 			const url = new URL(input, 'http://localhost');
 			const body = init?.body ? JSON.parse(String(init.body)) : null;
 			sent.push({ path: url.pathname, body });
+			if (url.pathname === '/api/setup' && alreadyDone) {
+				return new Response(JSON.stringify({ success: false, error: 'done', code: 'setup_already_done' }), {
+					status: 409,
+					headers: { 'Content-Type': 'application/json' }
+				});
+			}
+			if (url.pathname === '/api/auth/login' && loginFails) throw new TypeError('Failed to fetch');
 			if (url.pathname === '/api/setup') {
 				return new Response(
 					JSON.stringify({ success: true, user: { id: 1, username: 'admin', role: 'admin' } }),
@@ -94,5 +108,22 @@ describe('LoginView first-run VM setup', () => {
 			body: { username: 'admin', password: 'Setup-Pass-1!', setup_code: 'ABCD-EFGH-2345' }
 		});
 		expect(sent[1]?.path).toBe('/api/auth/login');
+	});
+
+	test.each([
+		['the sign-in after the setup fails', () => (loginFails = true)],
+		['the server says it is set up already', () => (alreadyDone = true)]
+	])('goes on to the sign-in form when %s', async (_name, arrange) => {
+		arrange();
+		render(LoginView, { page: setupPage(), query: readLoginQuery(''), go: vi.fn() });
+		await userEvent.type(screen.getByLabelText(label('setup.code')), 'ABCD-EFGH-2345');
+		await userEvent.type(screen.getByLabelText(label('auth.password')), 'Setup-Pass-1!');
+		await userEvent.type(screen.getByLabelText(label('setup.confirm_password')), 'Setup-Pass-1!');
+		await userEvent.click(screen.getByRole('button', { name: 'setup.save' }));
+
+		expect(await screen.findByRole('heading', { name: 'auth.login_title' })).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'setup.save' })).toBeNull();
+		expect(screen.getByLabelText(label('auth.username'))).toHaveValue('admin');
+		expect(screen.getByRole('alert')).toBeInTheDocument();
 	});
 });

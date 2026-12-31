@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -627,17 +628,25 @@ func (h *inboxRoutes) link(w http.ResponseWriter, r *http.Request) {
 
 // ticketReadable reports whether the ticket exists and the account may
 // read it, as the ticket routes decide: a viewer only the tickets assigned
-// to it, an account with a device scope only the tickets of no device or
-// of a device it sees.
+// to it, an account with a device scope only the tickets of a device it
+// sees and, as the setting says, of no device (access.TicketReach).
 func (h *inboxRoutes) ticketReadable(ctx context.Context, user *session.User, id int64) bool {
-	var device, assignee sql.NullString
-	if err := h.d.Store.QueryRow(ctx, `SELECT device_id, assigned_to FROM tickets WHERE id = ?`, id).Scan(&device, &assignee); err != nil {
+	var device, assignee, source, createdBy sql.NullString
+	if err := h.d.Store.QueryRow(ctx, `SELECT device_id, assigned_to, source, created_by FROM tickets WHERE id = ?`, id).Scan(&device, &assignee, &source, &createdBy); err != nil {
 		return false
 	}
 	if user == nil || user.Role == "viewer" && assignee.String != user.Username {
 		return false
 	}
-	return device.String == "" || !h.hub.opts.Scope.viewOf(ctx, user).hides(device.String)
+	if device.String != "" {
+		return !h.hub.opts.Scope.viewOf(ctx, user).hides(device.String)
+	}
+	if h.hub.opts.Scope.unlimited(ctx, user) {
+		return true
+	}
+	// A limited account, whatever its devices are
+	reach, err := h.d.Access.TicketReach(ctx, &access.DeviceScope{}, user.Username)
+	return err == nil && reach.Reads("", assignee.String, source.String, createdBy.String)
 }
 
 // summary answers GET /api/chat/summary: what the badges count. Support:

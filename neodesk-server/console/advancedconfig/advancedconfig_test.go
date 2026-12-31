@@ -79,6 +79,11 @@ func TestAuditLogPath(t *testing.T) {
 	if got := s.auditLogPath(); got != keysLog {
 		t.Errorf("in the keys folder: %s", got)
 	}
+	s.opts.KeysPath, s.opts.Platform = filepath.Join(root, "other"), "win32"
+	if got := s.auditLogPath(); got != filepath.Join(root, "other", "audit.jsonl") {
+		t.Errorf("windows, nothing there: %s", got)
+	}
+	s.opts.KeysPath, s.opts.Platform = filepath.Join(root, "keys"), "linux"
 	env["AUDIT_LOG_FILE"] = "relative/audit.jsonl"
 	if got := s.auditLogPath(); got != keysLog {
 		t.Errorf("relative AUDIT_LOG_FILE: %s", got)
@@ -494,6 +499,12 @@ func TestTheEnvEditorKeepsHostOnlyKeys(t *testing.T) {
 		"PORT=5000\nUPDATE_MANIFEST_PUBLIC_KEY=trusted,attackers-key\n",
 		"PORT=5000\n",
 		"PORT=5000\nUPDATE_MANIFEST_PUBLIC_KEY=trusted\nexport UPDATE_REQUIRE_SIGNED_MANIFEST=false\n",
+		before + "NEODESK_CLIENT_REPO=other/repo\n",
+		before + "NEODESK_CLIENT_ALLOWED_REPOS=other/repo\n",
+		before + "NEODESK_CLIENT_REF=other\n",
+		before + "NEODESK_BUILD_ENV_FILE=/srv/build.env\n",
+		before + "NEODESK_CLIENT_PYTHON=/srv/python3\n",
+		before + "NEODESK_COMPANION_RELEASE_PUBLIC_KEY=other-key\n",
 	} {
 		if _, err := s.WriteFile("console-env", content); !errors.Is(err, ErrHostOnlyKey) {
 			t.Errorf("%q: %v, want ErrHostOnlyKey", content, err)
@@ -526,6 +537,7 @@ func TestTheBuildSettingsKeepHostOnlyKeys(t *testing.T) {
 		"NEODESK_GITHUB_TOKEN = other-token\n" + before,
 		"NEODESK_CLIENT_REPO=neo-stk/neodesk-client\n",
 		before + "NEODESK_CUSTOM_CLIENT_SIGNING_SEED=chosen\n",
+		"NEODESK_CLIENT_REPO=other/repo\nNEODESK_GITHUB_TOKEN=host-token\n",
 	} {
 		if _, err := s.WriteFile("build-env", content); !errors.Is(err, ErrHostOnlyKey) {
 			t.Errorf("%q: %v, want ErrHostOnlyKey", content, err)
@@ -536,7 +548,7 @@ func TestTheBuildSettingsKeepHostOnlyKeys(t *testing.T) {
 	}
 	// A later line of a key the generator already took changes nothing it reads
 	for _, content := range []string{
-		"NEODESK_CLIENT_REPO=other/repo\nNEODESK_GITHUB_TOKEN=host-token\n",
+		before + "NEODESK_CLIENT_BUILD_TIMEOUT_MS=60000\n",
 		before + "NEODESK_GITHUB_TOKEN=ignored-second-line\n",
 	} {
 		if _, err := s.WriteFile("build-env", content); err != nil {
@@ -572,6 +584,43 @@ func TestTheAuditLogIsReadOnly(t *testing.T) {
 		if f.ID == "go-audit-log" && (f.Writable || f.CanCreate) {
 			t.Errorf("listed as writable %v, creatable %v", f.Writable, f.CanCreate)
 		}
+	}
+}
+
+// The files the host runs its programs by are shown, to super admins, and
+// changed on the host. A save an older version made still goes back.
+func TestTheHostsProgramFilesAreNotWritten(t *testing.T) {
+	s, root := testService(t, nil)
+	path := filepath.Join(root, "docker-compose.yml")
+	const text = "services: {}\n"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"systemd-console", "systemd-server", "docker-supervisord", "docker-compose"} {
+		if _, err := s.WriteFile(id, "other\n"); !errors.Is(err, ErrHostOnlyFile) {
+			t.Errorf("write %s: %v, want ErrHostOnlyFile", id, err)
+		}
+		if !s.HoldsSecrets(id) {
+			t.Errorf("%s opens for accounts that are no super admin", id)
+		}
+	}
+	for _, f := range s.ListFiles() {
+		if f.ID == "docker-compose" && (!f.Exists || f.Writable) {
+			t.Errorf("listed as existing %v, writable %v", f.Exists, f.Writable)
+		}
+	}
+	if content, err := s.ReadFile("docker-compose"); err != nil || string(content.Content) != text {
+		t.Errorf("read: %+v %v", content, err)
+	}
+	backup := resolve(path) + ".bak.2026-12-01T00-00-00-000Z"
+	if err := os.WriteFile(backup, []byte("services: {old: {}}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RestoreBackup("docker-compose", backup, false); err != nil {
+		t.Errorf("restore: %v", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "services: {old: {}}\n" {
+		t.Errorf("after the restore: %q", got)
 	}
 }
 

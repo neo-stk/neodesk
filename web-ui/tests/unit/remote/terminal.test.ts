@@ -109,6 +109,20 @@ describe('the terminal session of the viewer', () => {
 		setRecordingProvider(null);
 	});
 
+	test('a device that refuses the sign-in ends the recording at once', async () => {
+		const end = vi.fn();
+		setRecordingProvider({
+			tap: () => ({ output: () => {}, input: () => {}, resize: () => {}, end }),
+			require: async () => {}
+		});
+		const conn = fakeConnection('Wrong Password');
+		await expect(
+			viewerTerminal({ deviceId: 'x', makeConnection: () => conn as never })(fakeSession().s)
+		).rejects.toThrow();
+		expect(end).toHaveBeenCalledExactlyOnceWith('error');
+		setRecordingProvider(null);
+	});
+
 	test('a device that asks for its password is told apart from a refusal', async () => {
 		const asked: unknown[] = [];
 		const conn = fakeConnection('Empty Password');

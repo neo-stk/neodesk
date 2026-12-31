@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.3.5-dev.20
+#   NeoDesk Console Manager v4.3.7
 #   All-in-One Interactive Tool for Linux
 #
 #   Features:
@@ -39,7 +39,7 @@
 set -e
 
 # Version
-VERSION="4.3.5-dev.20"
+VERSION="4.3.7"
 # Bump when installer control-flow changes must apply mid-session after Update.
 NEODESK_SH_REVISION="20261125-console-port-3375-309"
 # Where people ask for help: the NeoDesk Discord
@@ -123,10 +123,10 @@ replace_file() {
 }
 
 # place_manager_commands SRC BIN: the installer SRC as neodesk-setup, the
-# command line neodesk as a copy of the server binary BIN, and the old
-# manager at /usr/local/sbin/neodesk gone, since it comes first in root's
-# PATH. Returns 0 for that, 1 when neodesk-setup could not be written, 2
-# when BIN does not hand the installer's options over yet and 3 when
+# command line neodesk as a copy of BIN, a server binary that was checked
+# (checked_server_binary), and the old manager at /usr/local/sbin/neodesk
+# gone, since it comes first in root's PATH. Returns 0 for that, 1 when
+# neodesk-setup could not be written, 2 when BIN does not hand the installer's options over yet and 3 when
 # another program has neodesk's place. With 2 and 3 an old manager stays,
 # as the newest installer, so sudo neodesk keeps working.
 place_manager_commands() {
@@ -149,25 +149,14 @@ place_manager_commands() {
     return "$rc"
 }
 
-# installed_server_binary: the binary the service runs (the ExecStart of
-# its unit), else the default place
-installed_server_binary() {
-    local unit="${SERVER_UNIT:-/etc/systemd/system/neodesk-server.service}" bin=""
-    [ ! -f "$unit" ] || bin=$(sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "$unit" | head -n 1)
-    printf '%s\n' "${bin:-/opt/neodesk/neodesk-server}"
-}
-
 # Run from the manager's old place: an update by an older copy (3.6.0-rc.4
 # or older) saved this installer as /usr/local/sbin/neodesk. As root, it
-# finishes the move before anything else and hands this call to neodesk,
-# which gives the installer's options back to neodesk-setup. The file it
-# runs from is unlinked, never written over.
+# goes on as neodesk-setup, whose next update removes the old place.
 if [ -n "$NEODESK_SELF" ] && [ "$EUID" -eq 0 ] \
-    && [ "$(readlink -f "$NEODESK_SELF" 2>/dev/null)" = "$(readlink -f "$OLD_MANAGER_COMMAND" 2>/dev/null)" ]; then
-    if place_manager_commands "$NEODESK_SELF" "$(installed_server_binary)"; then
-        echo "The installer's manager is neodesk-setup now, and neodesk is the command line (neodesk --help)." >&2
-        exec "$CLI_COMMAND" "$@"
-    fi
+    && [ "$(readlink -f "$NEODESK_SELF" 2>/dev/null)" = "$(readlink -f "$OLD_MANAGER_COMMAND" 2>/dev/null)" ] \
+    && replace_file "$NEODESK_SELF" "$MANAGER_COMMAND"; then
+    echo "The installer's manager is neodesk-setup now: sudo neodesk-setup --update brings the command line neodesk." >&2
+    exec "$MANAGER_COMMAND" "$@"
 fi
 
 # Auto mode flag
@@ -207,10 +196,15 @@ NODE_PUBLIC_ADDR="${NODE_PUBLIC_ADDR:-}"
 NODE_FORWARD=false
 # The release key (DECISIONS A152): the public half of the ed25519 key
 # that signs each release's manifest. A binary with verify-release carries
-# the same key; without one, openssl checks a download with this copy.
+# the same key; openssl checks a download with this copy.
 RELEASE_PUBLIC_KEY_PEM='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAiwissiXvSjeFFsG8SdKEZq11uAtRLWCrD7Ky1vfY2n4=
 -----END PUBLIC KEY-----'
+# The project's own releases, whatever repository .env names
+OWN_RELEASES="https://github.com/neo-stk/neodesk/releases/download"
+# The SHA-256 of each server binary this installer put in or found in a
+# release's signed list, one a line, root's own (compare_installed_binary)
+KNOWN_BINARIES="/var/lib/neodesk-setup/known-binaries"
 
 # Relay server selection mode:
 #   auto   - detect public IP (default, best for internet-facing servers)
@@ -412,7 +406,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --check-permissions  Report console/update/config/restart capabilities"
             echo "  --repair-permissions Repair NeoDesk ownership and service access"
             echo "  --set-config K=V Apply an allowlisted .env setting (repeatable)"
-            echo "  --skip-verify    Skip the SHA-256 and signature checks of a downloaded binary or one given with --binary"
+            echo "  --skip-verify    Take a downloaded binary by its SHA-256 alone, without the release's signature,"
+            echo "                   and one given with --binary without any check"
             echo "  --minimal        Install the server with its web console off"
             echo "  --postgresql     Use PostgreSQL instead of SQLite"
             echo "  --pg-uri URI     PostgreSQL connection URI (implies --postgresql)"
@@ -451,6 +446,9 @@ while [[ $# -gt 0 ]]; do
             echo "  SSL_DOMAIN=...          Host name for the self-signed certificate and the console's address"
             echo "  RUSTDESK_PATH=... / CONSOLE_PATH=... / BACKUP_DIR=...  Install folders"
             echo "                          (default /opt/neodesk, /opt/NeoDeskConsole, /opt/neodesk-backups)"
+            echo "  SKIP_ROOM_CHECK=1       Update also when the backup may not fit on the disk (sudo"
+            echo "                          SKIP_ROOM_CHECK=1 neodesk-setup --update); a backup that doesn't"
+            echo "                          fit stops the update"
             echo "  BACKUP_KEEP=5           How many of the installer's backups stay (0: all of them)"
             echo "  GO_API_PORT=21114 / CLIENT_API_PORT=21121  The server's own API port and the client API port"
             echo "  SIGNAL_RATE_LIMIT_PER_IP=20  Signal registrations per address and minute (0: no limit)"
@@ -673,19 +671,38 @@ print_header() {
     printf '\n'
 }
 
-print_success() { echo -e "${GREEN}✓${NC} $1"; log "SUCCESS: $1"; }
-print_error() { echo -e "${RED}✗${NC} $1"; log "ERROR: $1"; }
-print_warning() { echo -e "${YELLOW}!${NC} $1"; log "WARNING: $1"; }
-print_info() { echo -e "${CYAN}i${NC} $1"; log "INFO: $1"; }
-print_step() { echo -e "${BOLD}▶${NC} $1"; log "STEP: $1"; }
+# plain_text: standard input without control characters other than line ends
+# and tabs, so a terminal shows it and does nothing else.
+plain_text() { LC_ALL=C sed -e 's/[\x01-\x08\x0b-\x1f\x7f]//g' -e 's/\xc2[\x80-\x9f]//g'; }
+
+# say LEVEL MARK TEXT: TEXT behind MARK on the screen, and in the log.
+say() {
+    local text
+    text=$(printf '%s\n' "$3" | plain_text)
+    printf '%b %s\n' "$2" "$text"
+    log "$1: $text"
+}
+
+print_success() { say SUCCESS "${GREEN}✓${NC}" "$1"; }
+print_error() { say ERROR "${RED}✗${NC}" "$1"; }
+print_warning() { say WARNING "${YELLOW}!${NC}" "$1"; }
+print_info() { say INFO "${CYAN}i${NC}" "$1"; }
+print_step() { say STEP "${BOLD}▶${NC}" "$1"; }
 
 #===============================================================================
 # Management capabilities and allowlisted runtime configuration
 #===============================================================================
 
-# The server binary of this install.
+# The server binary of this install, or the one beside it that makes the
+# backup (SERVER_BINARY_AT).
 server_binary_path() {
-    printf '%s\n' "$RUSTDESK_PATH/neodesk-server"
+    printf '%s\n' "${SERVER_BINARY_AT:-$RUSTDESK_PATH/neodesk-server}"
+}
+
+# binary_says BIN TEXT: the program BIN has TEXT in it. What is no file, or
+# has no end, says nothing.
+binary_says() {
+    [ -f "$1" ] && timeout 60 grep -a -q -F -- "$2" "$1" 2>/dev/null
 }
 
 # True when the installed binary carries the commands of the release with
@@ -694,43 +711,164 @@ server_binary_path() {
 # command for its own arguments and start a server.
 binary_has_subcommands() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'upgrade-env --from FILE' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'upgrade-env --from FILE'
 }
 
 # run_as_service_user CMD...: runs a command as the service account, with the
-# rights the running server has.
+# rights the running server has, in a session of its own and away from this
+# terminal: its input is /dev/null there, its output goes through
+# plain_text. Of the environment it gets what the server's commands read.
 run_as_service_user() {
-    if [ "$(id -u)" -ne 0 ] || ! id "$SERVICE_USER" &>/dev/null; then
+    local name user="$SERVICE_USER"
+    local -a session=(setsid -w)
+    if [ "$(id -u)" -ne 0 ] || ! id "$user" &>/dev/null; then
         "$@"
-    elif command -v runuser &>/dev/null; then
-        runuser -u "$SERVICE_USER" -- "$@"
+    elif [ -t 0 ]; then
+        run_as_service_user "$@" < /dev/null
+    elif [ -t 1 ]; then
+        run_as_service_user "$@" 2>&1 | plain_text
+        return "${PIPESTATUS[0]}"
+    elif [ -t 2 ]; then
+        run_as_service_user "$@" 2> >(plain_text >&2)
     else
-        setpriv --reuid="$SERVICE_USER" --regid="$SERVICE_USER" --init-groups -- "$@"
+        (
+            # util-linux before 2.24 (CentOS 7) has no -w. This subshell leads
+            # no process group, so setsid runs in its place there and is waited for
+            setsid -w true 2>/dev/null || session=(setsid)
+            for name in $(compgen -e); do
+                case "$name" in
+                    PATH|LANG|LC_*|TZ|SSL_CERT_*|*_proxy|*_PROXY|NEODESK_*|ND_SUBST_*|UPDATE_GITHUB_*|SETTING|PGPASSWORD) ;;
+                    *) unset "$name" 2>/dev/null || true ;;
+                esac
+            done
+            command -v runuser &>/dev/null && exec "${session[@]}" runuser -u "$user" -- "$@"
+            HOME=$(getent passwd "$user" | cut -d: -f6) \
+                exec "${session[@]}" setpriv --reuid="$user" --regid="$user" --init-groups -- "$@"
+        )
     fi
 }
 
-# server_cmd [--as-service] COMMAND ARGS...: a command of the installed
-# binary with the console's env file. --as-service runs it as the service
+# on_appliance: this is the VM image. The server binary and the settings
+# file (/etc/neodesk/neodesk.env) are root's own there.
+on_appliance() {
+    [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]
+}
+
+# as_binary_owner CMD...: runs a command as the account the server binary
+# belongs to: root on the VM image and for a relay node, else the service
 # account.
-server_cmd() {
-    local as_service=false
-    if [ "${1:-}" = "--as-service" ]; then
-        as_service=true
-        shift
+as_binary_owner() {
+    if on_appliance || [ "$RUSTDESK_PATH" = "$NODE_INSTALL_DIR" ]; then
+        "$@"
+    else
+        run_as_service_user "$@"
     fi
+}
+
+# put_service_file FILE MODE [RUNNER]: standard input becomes FILE, in the
+# server's or the console's folder. The service account (or RUNNER) writes
+# it beside FILE and renames it, so what has the name is replaced, never
+# written to, a link too.
+put_service_file() {
+    "${3:-run_as_service_user}" sh -c 'umask 077
+        tmp=$(mktemp "$1.XXXXXX") || exit 1
+        cat > "$tmp" && chmod "$2" "$tmp" && mv -fT "$tmp" "$1" && exit 0
+        rm -f "$tmp"
+        exit 1' sh "$1" "$2"
+}
+
+# settings_run FILE SCRIPT [ARG]...: runs the shell SCRIPT on the settings
+# file FILE ($1; the ARGs follow) as the service account, which the
+# console's .env belongs to. The VM image's settings and a relay node's are
+# root's own, so root runs it there, on the file itself.
+settings_run() {
+    local file="$1" script="$2"
+    shift 2
+    if [ "$file" = "$CONSOLE_PATH/.env" ] && on_appliance; then
+        file=/etc/neodesk/neodesk.env
+    fi
+    case "$file" in
+        /etc/neodesk/neodesk.env|"$NODE_ENV_FILE") sh -c "$script" sh "$file" "$@" ;;
+        *) run_as_service_user sh -c "$script" sh "$file" "$@" ;;
+    esac
+}
+
+# read_settings FILE: what the settings file FILE holds. Where a link has its
+# name the service account reads it; the VM image's file is root's own.
+read_settings() {
+    local file="$1"
+    if [ "$file" = "$CONSOLE_PATH/.env" ] && on_appliance; then file=/etc/neodesk/neodesk.env; fi
+    if [ -L "$file" ]; then
+        run_as_service_user cat "$file" 2>/dev/null
+    else
+        dd if="$file" iflag=nofollow,nonblock bs=64k status=none 2>/dev/null
+    fi
+}
+
+# read_for_service FILE: FILE, a certificate or key that goes to the service
+# account, 1 MB of it at most. The account reads it itself when the path as
+# given or the folder it leads to is below the server's or the console's.
+read_for_service() {
+    local given dir own
+    given=$(realpath -ms -- "$1") && dir=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || return 1
+    for own in "$RUSTDESK_PATH" "${CONSOLE_PATH:-$RUSTDESK_PATH}"; do
+        case "$given" in "$(realpath -ms -- "$own")"/*) run_as_service_user head -c 1M "$1"; return ;; esac
+        case "$dir/" in "$(readlink -f "$own")"/*) run_as_service_user head -c 1M "$1"; return ;; esac
+    done
+    head -c 1M "$1"
+}
+
+# close_settings: only the service account reads the console's .env. The VM
+# image's settings are root's, and the service's group reads them.
+close_settings() {
+    if on_appliance; then
+        chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+        chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+    else
+        run_as_service_user chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+    fi
+}
+
+# save_admin_credentials FILE PASSWORD BY: the admin's sign-in in FILE, which
+# is root's own (0600), in the server's folder or the console's data folder.
+# A link in that folder's place gets nothing.
+save_admin_credentials() {
+    local tmp dir
+    dir=$(dirname "$1")
+    tmp=$(mktemp) || return 1
+    cat > "$tmp" << CREDEOF
+Admin Username: admin
+Admin Password: $2
+Generated by: $3
+Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+CREDEOF
+    if ! (cd -P "${dir%/data}" && top=$PWD && cd -P "$dir" && { [ "$PWD" = "$top" ] || [ "$PWD" = "$top/data" ]; } \
+        && mv -fT "$tmp" "./$(basename "$1")"); then
+        rm -f "$tmp"
+        print_warning "The admin's sign-in could not be saved in $1"
+    fi
+}
+
+# server_cmd COMMAND ARGS...: a command of the installed binary with the
+# console's env file, as the service account, which the binary belongs to.
+server_cmd() {
     local bin
     bin="$(server_binary_path)"
     if ! binary_has_subcommands "$bin"; then
         print_error "$bin is not a release with the console inside; update first"
         return 1
     fi
-    if [ "$as_service" = true ]; then
-        run_as_service_user env NEODESK_ENV_FILE="$CONSOLE_PATH/.env" NEODESK_CONSOLE_PATH="$CONSOLE_PATH" \
-            NEODESK_PATH="$RUSTDESK_PATH" "$bin" "$@"
-    else
-        NEODESK_ENV_FILE="$CONSOLE_PATH/.env" NEODESK_CONSOLE_PATH="$CONSOLE_PATH" \
-            NEODESK_PATH="$RUSTDESK_PATH" "$bin" "$@"
-    fi
+    run_as_service_user env NEODESK_ENV_FILE="$CONSOLE_PATH/.env" NEODESK_CONSOLE_PATH="$CONSOLE_PATH" \
+        NEODESK_PATH="$RUSTDESK_PATH" "$bin" "$@"
+}
+
+# installed_version: the line the installed binary answers to -version, and
+# its exit status.
+installed_version() {
+    local out rc=0
+    out=$(run_as_service_user timeout -k 5 10 "$(server_binary_path)" -version 2>/dev/null | tr -d '\000'; exit "${PIPESTATUS[0]}") || rc=$?
+    printf '%s\n' "$out" | head -n 1 | tr -dc '[:print:]'
+    return "$rc"
 }
 
 check_management_capabilities() {
@@ -739,7 +877,7 @@ check_management_capabilities() {
         return 1
     fi
     print_step "Checking NeoDesk management capabilities..."
-    server_cmd --as-service config check || {
+    server_cmd config check || {
         print_warning "One or more management capabilities are blocked; see the report above"
         return 1
     }
@@ -751,13 +889,8 @@ repair_management_permissions() {
     ensure_service_user || true
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
-        chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
-            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
-        else
-            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
-        fi
+        run_as_service_user chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
+        close_settings
     fi
     if [ -d "$RUSTDESK_PATH" ]; then
         set_server_folder_permissions
@@ -778,8 +911,8 @@ apply_managed_config() {
     fi
     local out changed env_before
     env_before=$(sha256sum "$CONSOLE_PATH/.env" 2>/dev/null | awk '{ print $1 }')
-    if ! out=$(server_cmd --as-service config set "${MANAGED_CONFIG_CHANGES[@]}" 2>&1); then
-        printf '%s\n' "$out"
+    if ! out=$(server_cmd config set "${MANAGED_CONFIG_CHANGES[@]}" 2>&1); then
+        printf '%s\n' "$out" | plain_text
         print_error "The settings were not changed"
         return 1
     fi
@@ -889,28 +1022,75 @@ installer_release_base() {
         printf '%s\n' "$releases/dev"
         return 0
     fi
-    version=$(timeout 10 "$(server_binary_path)" -version 2>/dev/null | awk 'NR == 1 { print $2 }')
+    version=$(installed_version | awk '{ print $2 }')
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || return 1
     printf '%s\n' "$releases/v$version"
 }
 
+# openssl_checks_releases: openssl here checks ed25519 signatures, as
+# OpenSSL 3 does; else RELEASE_CHECK_PROBLEM says why not.
+openssl_checks_releases() {
+    local work rc=0
+    if ! ensure_openssl; then
+        RELEASE_CHECK_PROBLEM="openssl is missing and could not be installed"
+    elif openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
+        # Where it only knows the option (FIPS mode), it refuses a good signature too
+        work=$(mktemp -d) || return 1
+        printf '%s\n' '-----BEGIN PUBLIC KEY-----' 'MCowBQYDK2VwAyEA6i32c+aPw1b8i8C4x0Qy6zcssKO+ebxUcgPKzf2SgGg=' '-----END PUBLIC KEY-----' > "$work/key.pem"
+        printf 'neodesk' > "$work/text"
+        printf '%s' 'HFangtsxyQODKbjL8c/UvpZ6d+OkrDjnV0pMg2ktNao5ijeFb2OD63/HzzjsFA91MJtb740TeFDCdg4agSlJDA==' | base64 -d > "$work/sig"
+        openssl pkeyutl -verify -pubin -inkey "$work/key.pem" -rawin -in "$work/text" -sigfile "$work/sig" >/dev/null 2>&1 || rc=1
+        rm -rf -- "${work:?}"
+        [ "$rc" != 0 ] || return 0
+        RELEASE_CHECK_PROBLEM="$(openssl version 2>/dev/null | cut -d' ' -f1-2) refuses ed25519 signatures here (FIPS mode?)"
+    else
+        RELEASE_CHECK_PROBLEM="$(openssl version 2>/dev/null | cut -d' ' -f1-2) checks no ed25519 signatures (OpenSSL 3 does)"
+    fi
+    return 1
+}
+
+# release_checker: a server binary that checks releases (verify-release) on
+# a machine without OpenSSL 3, one that only root may replace: a relay
+# node's, else the command line neodesk, when the release neodesk-setup is
+# of lists its SHA-256. Fails when there is none.
+release_checker() {
+    local bin version sums
+    bin=$(server_binary_path)
+    if [ -n "$(find "$bin" "$(dirname "$bin")" -maxdepth 0 \( ! -uid 0 -o -type l -o -perm /022 \) 2>&1)" ] \
+        || ! binary_says "$bin" 'verify-release --sums FILE'; then
+        bin="$CLI_COMMAND"
+        [ ! -L "$bin" ] && binary_says "$bin" 'verify-release --sums FILE' || return 1
+        version=$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' "$MANAGER_COMMAND" 2>/dev/null | head -n 1)
+        sums=$(mktemp) || return 1
+        fetch_release_file "$OWN_RELEASES/v$version" SHA256SUMS "$sums" >/dev/null
+        [ "$(listed_sum "$sums" "$(release_asset_name)")" = "$(file_sum "$bin")" ] || bin=""
+        rm -f "$sums"
+    fi
+    [ -n "$bin" ] && printf '%s\n' "$bin"
+}
+
+# listed_sum LIST NAME: the SHA-256 the SHA256SUMS file LIST has for NAME
+listed_sum() {
+    awk -v name="$2" '$2 == name || $2 == "*" name { print tolower($1); exit }' "$1" 2>/dev/null
+}
+
 # verify_release_list DIR NAME: DIR/NAME is the file of that name the
 # release's SHA256SUMS (DIR/SHA256SUMS) lists, and the list's signature
-# (DIR/SHA256SUMS.sig) verifies: by the installed neodesk-server when it
-# can (verify-release --sums), else by openssl with RELEASE_PUBLIC_KEY_PEM.
+# (DIR/SHA256SUMS.sig) verifies: by openssl with RELEASE_PUBLIC_KEY_PEM,
+# without OpenSSL 3 by release_checker (verify-release --sums).
 # Returns 0 when checked, 1 when refused, 2 when this machine cannot check
 # an ed25519 signature.
 verify_release_list() {
-    local dir="$1" name="$2" installed work rc=0
-    installed=$(server_binary_path)
-    if [ -x "$installed" ] && grep -a -q -F 'verify-release --sums FILE' "$installed" 2>/dev/null; then
-        "$installed" verify-release --sums "$dir/SHA256SUMS" --signature "$dir/SHA256SUMS.sig" \
-            --name "$name" "$dir/$name" >/dev/null 2>&1 || return 1
+    local dir="$1" name="$2" checker work rc=0
+    [ -s "$dir/SHA256SUMS.sig" ] || return 1
+    [ "$(file_sum "$dir/$name")" = "$(listed_sum "$dir/SHA256SUMS" "$name")" ] || return 1
+    if ! openssl_checks_releases; then
+        checker=$(release_checker) || return 2
+        # Called neodesk, the binary knows the command line only
+        (exec -a neodesk-server "$checker" verify-release --sums "$dir/SHA256SUMS" --signature "$dir/SHA256SUMS.sig" \
+            --name "$name" "$dir/$name") >/dev/null 2>&1 || return 1
         return 0
     fi
-    [ -s "$dir/SHA256SUMS.sig" ] || return 1
-    ensure_openssl || return 2
-    openssl pkeyutl -help 2>&1 | grep -q -- '-rawin' || return 2
     work=$(mktemp -d) || return 1
     printf '%s\n' "$RELEASE_PUBLIC_KEY_PEM" > "$work/key.pem"
     { printf 'neodesk-release-files-v1\n'; cat "$dir/SHA256SUMS"; } > "$work/payload"
@@ -922,14 +1102,65 @@ verify_release_list() {
     return "$rc"
 }
 
-# fetch_release_installer DEST: neodesk.sh of the release
-# (installer_release_base) into DEST, when the release's SHA256SUMS names
+# checked_server_binary DEST: the server binary for the command line neodesk
+# into DEST, a file of root's own, open to others once it is checked: the
+# installed one when this run put it in or the signed SHA256SUMS of its
+# release lists it, else that release's own. The release is one of the
+# project's: the installed one's when that is newer than this installer,
+# else this installer's.
+checked_server_binary() {
+    local dest="$1" version tag base asset work code rc
+    local -a tags=("v$VERSION")
+    # As the service account, no more than a server binary has, and not for ever
+    run_as_service_user timeout 60 head -c 400M "$(server_binary_path)" > "$dest" 2>/dev/null || true
+    version=$(printf '%s\n' "${STAGED_SERVER_VERSION:-}" | awk '{ print $2 }')
+    if [ "$(file_sum "$dest")" = "${CHECKED_SERVER_SUM:-none}" ] && ! version_newer "$VERSION" "$version"; then
+        chmod 755 "$dest"
+        return 0
+    fi
+    asset=$(release_asset_name) || return 1
+    [[ "$VERSION" != *-dev* ]] || tags=(dev)
+    version=$(installed_version | awk '{ print $2 }')
+    if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && version_newer "$version" "$VERSION"; then
+        if [[ "$version" == *-dev* ]]; then tags=(dev "${tags[@]}"); else tags=("v$version" "${tags[@]}"); fi
+    fi
+    for tag in "${tags[@]}"; do
+        base="$OWN_RELEASES/$tag"
+        work=$(mktemp -d) || return 1
+        rc=1
+        code=$(fetch_release_file "$base" SHA256SUMS "$work/SHA256SUMS")
+        if [ "$code" = 200 ] \
+            && [ "$(fetch_release_file "$base" SHA256SUMS.sig "$work/SHA256SUMS.sig")" = 200 ]; then
+            if [ "$(listed_sum "$work/SHA256SUMS" "$asset")" = "$(file_sum "$dest")" ]; then
+                cp "$dest" "$work/$asset"
+            else
+                fetch_release_file "$base" "$asset" "$work/$asset" >/dev/null
+            fi
+            rc=0
+            verify_release_list "$work" "$asset" || rc=$?
+            if [ "$rc" = 2 ] && [ "$tag" = "v$VERSION" ]; then
+                print_warning "The command line neodesk is checked by its SHA-256 over HTTPS only ($RELEASE_CHECK_PROBLEM)"
+                rc=0
+            fi
+            [ "$rc" != 0 ] || { cat "$work/$asset" > "$dest" && chmod 755 "$dest"; }
+        fi
+        rm -rf -- "${work:?}"
+        [ "$rc" != 0 ] || return 0
+        # GitHub can't be reached
+        [ "$code" != 000 ] || break
+    done
+    return 1
+}
+
+# fetch_release_installer DEST [BASE]: neodesk.sh of the release at BASE
+# (installer_release_base unless given) into DEST, when the release's SHA256SUMS names
 # it and the list's signature verifies (verify_release_list; with
 # --skip-verify its SHA-256 only). Returns 1 when the release has no
 # neodesk.sh (3.6.0-rc.4 and older), 2 when a check refused it.
 fetch_release_installer() {
     local dest="$1" base work code expected rc=0
-    base=$(installer_release_base) || return 1
+    base="${2:-}"
+    [ -n "$base" ] || base=$(installer_release_base) || return 1
     work=$(mktemp -d) || return 1
     code=$(fetch_release_file "$base" SHA256SUMS "$work/SHA256SUMS")
     expected=""
@@ -946,8 +1177,7 @@ fetch_release_installer() {
     else
         verify_release_list "$work" neodesk.sh || rc=$?
         if [ "$rc" = 2 ]; then
-            print_warning "The signature of the release's neodesk.sh cannot be checked here (no OpenSSL 3), only its SHA-256"
-            rc=0
+            print_warning "The signature of the release's neodesk.sh cannot be checked here (no OpenSSL 3)"
         elif [ "$rc" != 0 ]; then
             rc=2
         fi
@@ -963,16 +1193,22 @@ fetch_release_installer() {
 # copy (a download, a checkout), it takes itself. Run as neodesk-setup (an
 # update) or piped from curl, it takes neodesk.sh of the release it
 # installs (fetch_release_installer), and keeps itself when that release
-# has none or it does not pass the check.
+# has none, an older one, or one that does not pass the check.
 install_manager_command() {
-    local self="$NEODESK_SELF" tmp real rc=0 got=0
+    local self="$NEODESK_SELF" tmp bin base real rc=0 got=0
     tmp=$(mktemp) || return 0
     real=$(readlink -f "$self" 2>/dev/null || true)
     if [ -n "$self" ] && [ -f "$self" ] && [ "$real" != "$(readlink -f "$MANAGER_COMMAND" 2>/dev/null)" ] \
         && [ "$real" != "$(readlink -f "$OLD_MANAGER_COMMAND" 2>/dev/null)" ]; then
         cp "$self" "$tmp"
     else
-        fetch_release_installer "$tmp" || got=$?
+        # Never an installer older than this one: its own release's then
+        for base in "" "$OWN_RELEASES/v$VERSION"; do
+            got=0
+            fetch_release_installer "$tmp" "$base" || got=$?
+            if [ "$got" = 0 ] && version_newer "$VERSION" "$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' "$tmp" | head -n 1)"; then got=1; fi
+            [ "$got" != 0 ] || break
+        done
     fi
     if [ "$got" != 0 ]; then
         if [ "$got" = 2 ]; then
@@ -986,13 +1222,20 @@ install_manager_command() {
             return 0
         fi
     fi
-    place_manager_commands "$tmp" "$(server_binary_path)" || rc=$?
-    rm -f "$tmp"
+    # Beside the command line: a program can't run from every /tmp
+    mkdir -p "$(dirname "$CLI_COMMAND")"
+    bin=$(mktemp "$(dirname "$CLI_COMMAND")/.neodesk.XXXXXX") || return 0
+    checked_server_binary "$bin" || rm -f "$bin"
+    place_manager_commands "$tmp" "$bin" || rc=$?
+    [ -f "$bin" ] || rc=5
+    rm -f "$tmp" "$bin"
+    local cli="sudo runuser -u $SERVICE_USER -- $(server_binary_path) cli"
     case "$rc" in
         0) print_info "Manage this install with: sudo $(basename "$MANAGER_COMMAND"); the command line: neodesk --help" ;;
         2) print_info "Manage this install with: sudo $(basename "$MANAGER_COMMAND") (the command line neodesk comes with the next server update)" ;;
-        3) print_warning "$CLI_COMMAND is another program, so it stays; the command line is $(server_binary_path) cli" ;;
-        4) print_warning "Could not copy the server binary to $CLI_COMMAND; the command line is $(server_binary_path) cli (as root)" ;;
+        3) print_warning "$CLI_COMMAND is another program, so it stays; the command line: $cli" ;;
+        4) print_warning "Could not copy the server binary to $CLI_COMMAND; the command line: $cli" ;;
+        5) print_warning "$CLI_COMMAND stays as it is: no signed release could be read and checked for it. The next update tries again" ;;
         *) print_warning "Could not save the neodesk-setup command; run this installer again for updates" ;;
     esac
     return 0
@@ -1688,20 +1931,17 @@ set_panel_http_port() {
 }
 
 _upsert_env_line() {
-    local file="$1" key="$2" value="$3"
-    [ -L "$file" ] && file="$(readlink -f "$file")"
-    [ -f "$file" ] || touch "$file"
-    if grep -q "^${key}=" "$file" 2>/dev/null; then
-        sed -i "s|^${key}=.*|${key}=${value}|" "$file"
-    else
-        echo "${key}=${value}" >> "$file"
-    fi
+    # The value goes in the environment, not in the arguments
+    SETTING="$3" settings_run "$1" '
+        if grep -q "^$2=" "$1" 2>/dev/null; then
+            sed -i --follow-symlinks "s|^$2=.*|$2=$SETTING|" "$1"
+        else
+            printf "%s\n" "$2=$SETTING" >> "$1"
+        fi' "$2"
 }
 
 _remove_env_line() {
-    local file="$1" key="$2"
-    [ -L "$file" ] && file="$(readlink -f "$file")"
-    [ -f "$file" ] && sed -i "/^${key}=/d" "$file"
+    [ ! -f "$1" ] || settings_run "$1" 'sed -i --follow-symlinks "/^$2=/d" "$1"' "$2"
 }
 
 _upsert_systemd_env() {
@@ -1733,69 +1973,73 @@ infer_tls_mode_from_cert() {
     fi
 }
 
-# Resolve Let's Encrypt live/ dir from .env, paths, symlinks, LE_CERT_DOMAIN, or cert SAN.
+# certbot's hook and root's note beside it: the folders and, in
+# LE_CERT_LIVE_DIR, the certificate folder the administrator chose.
+LE_HOOK="/etc/letsencrypt/renewal-hooks/deploy/neodesk-reload.sh"
+LE_NOTE="${LE_HOOK%.sh}.conf"
+
+# resolve_le_cert_live_dir: the noted certificate folder; empty without one.
 resolve_le_cert_live_dir() {
-    local env_file="${1:-${CONSOLE_PATH}/.env}"
-    local cert_hint="${2:-$RUSTDESK_PATH/ssl/neodesk.crt}"
-    local ssl_key_env ssl_cert_env le_live_dir le_domain dns_name
-
-    le_live_dir=$(grep -m1 '^LE_CERT_LIVE_DIR=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-    ssl_cert_env=$(grep -m1 '^SSL_CERT_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-    ssl_key_env=$(grep -m1 '^SSL_KEY_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-
-    if [ -z "$le_live_dir" ] && [[ "$ssl_cert_env" == *"/etc/letsencrypt/"* ]]; then
-        le_live_dir=$(dirname "$(readlink -f "$ssl_cert_env" 2>/dev/null || echo "$ssl_cert_env")")
-    fi
-    if [ -z "$le_live_dir" ] && [[ "$ssl_key_env" == *"/etc/letsencrypt/"* ]]; then
-        le_live_dir=$(dirname "$(readlink -f "$ssl_key_env" 2>/dev/null || echo "$ssl_key_env")")
-    fi
-    if [ -z "$le_live_dir" ] && [ -L "$cert_hint" ]; then
-        le_live_dir=$(dirname "$(readlink -f "$cert_hint" 2>/dev/null || echo "")")
-    fi
-    if [ -z "$le_live_dir" ]; then
-        le_domain=$(grep -m1 '^LE_CERT_DOMAIN=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-        if [ -n "$le_domain" ] && [ -d "/etc/letsencrypt/live/$le_domain" ]; then
-            le_live_dir="/etc/letsencrypt/live/$le_domain"
-        fi
-    fi
-    if [ -z "$le_live_dir" ] && [ -f "$cert_hint" ] && command -v openssl &>/dev/null; then
-        dns_name=$(openssl x509 -in "$cert_hint" -noout -ext subjectAltName 2>/dev/null | \
-            grep -oE 'DNS:[^, ]+' | head -1 | cut -d: -f2- || true)
-        if [ -n "$dns_name" ] && [ -d "/etc/letsencrypt/live/$dns_name" ]; then
-            le_live_dir="/etc/letsencrypt/live/$dns_name"
-        fi
-    fi
-    echo "$le_live_dir"
+    [ -f "$LE_NOTE" ] || return 0
+    (LE_CERT_LIVE_DIR="" && . "$LE_NOTE" && printf '%s\n' "$LE_CERT_LIVE_DIR")
 }
 
-# Copy a TLS file to dest as a real file (not a symlink).
-# - If dest is already the same real file as src (self-signed generated in place),
-#   do nothing — deleting dest would remove src and break cp.
-# - If dest is a symlink that resolves to src (LE live dir), remove the symlink
-#   and copy content so the console user can read it.
-_safe_cp_tls_file() {
-    local src="$1"
-    local dest="$2"
-    local src_real dest_real tmp
+# only_root_writes FOLDER: FOLDER and those above it, also behind links, are
+# root's and nobody else may write them.
+only_root_writes() {
+    local dir
+    case "$1" in *..*|[!/]*) return 1 ;; esac
+    for dir in "$1" "$(readlink -f "$1")"; do
+        while :; do
+            [ -d "$dir" ] && [ -z "$(find -L "$dir" -maxdepth 0 \( ! -uid 0 -o -perm /022 \) 2>&1)" ] || return 1
+            [ "$dir" != / ] || break
+            dir=$(dirname "$dir")
+        done
+    done
+}
 
-    [ -f "$src" ] || return 1
-    src_real=$(readlink -f "$src" 2>/dev/null || echo "$src")
-    if [ -e "$dest" ]; then
-        dest_real=$(readlink -f "$dest" 2>/dev/null || echo "$dest")
-        if [ "$src_real" = "$dest_real" ]; then
-            if [ -L "$dest" ]; then
-                # Symlink to src → replace with a real copy
-                rm -f "$dest"
-            else
-                # Already a real file at dest (self-signed path) — no copy needed
-                return 0
-            fi
+# check_le_folder: certificates are taken from the noted folder only. An
+# install whose hook is from before the note gets the folder .env names
+# noted, once, when only root writes there. Another folder in .env gets a
+# warning that says what to do. Writes the hook again when there is one.
+check_le_folder() {
+    local named noted
+    named=$(env_file_value "$CONSOLE_PATH/.env" LE_CERT_LIVE_DIR)
+    noted=$(resolve_le_cert_live_dir)
+    if [ -f "$LE_HOOK" ]; then
+        if [ -n "$named" ] && ! grep -q '^LE_CERT_LIVE_DIR=' "$LE_NOTE" 2>/dev/null && only_root_writes "$named"; then
+            noted="$named"
+            print_warning "The certificate is renewed from $noted from now on, the folder in .env (noted in $LE_NOTE)"
+            print_info "  Is that not this server's certificate? Put the right folder into LE_CERT_LIVE_DIR= there,"
+            print_info "  or choose the certificate again in the menu: sudo $(basename "$MANAGER_COMMAND"), Configure SSL certificates"
         fi
+        install_le_certbot_renew_hook "$noted"
     fi
-    tmp="${dest}.neodesk.$$.tmp"
-    cp -L "$src" "$tmp" || return 1
-    mv -f "$tmp" "$dest" || { rm -f "$tmp"; return 1; }
+    if [ -n "$named" ] && [ "$named" != "$noted" ]; then
+        print_warning "No certificate is taken from $named, the folder in .env: it is not the noted one${noted:+ ($noted)}"
+        print_info "  To renew from it, put LE_CERT_LIVE_DIR=$named into $LE_NOTE and run this again,"
+        print_info "  or choose the certificate again in the menu: sudo $(basename "$MANAGER_COMMAND"), Configure SSL certificates"
+    fi
     return 0
+}
+
+# _safe_cp_tls_file SRC DEST: DEST in the server's folder becomes a copy of
+# SRC, a file and no link, the service account's. SRC and DEST may be the
+# same file: a link there becomes a copy of what the account may read.
+_safe_cp_tls_file() {
+    local tmp rc=0
+    [ -f "$1" ] || return 1
+    if [ "$1" = "$2" ]; then
+        run_as_service_user sh -c '[ ! -L "$1" ] || cp --remove-destination "$(readlink -f "$1")" "$1" 2>/dev/null
+            [ -f "$1" ] && [ -r "$1" ]' sh "$1" && return 0
+        print_error "The account $SERVICE_USER can't read $1. It is behind a link: remove that, then make the certificate again"
+        return 1
+    fi
+    tmp=$(mktemp) || return 1
+    # What fills the limit is no certificate
+    { read_for_service "$1" > "$tmp" && [ -s "$tmp" ] && [ "$(stat -c %s "$tmp")" -lt 1048576 ] && put_service_file "$2" 640 < "$tmp"; } || rc=1
+    rm -f "$tmp"
+    return "$rc"
 }
 
 # The server reads PORT as its signal port when SIGNAL_PORT is missing, and
@@ -1847,7 +2091,6 @@ deploy_ssl_material_to_rustdesk_dir() {
     local key_src="$2"
     local le_live_dir="${3:-}"
     local ssl_dir="$RUSTDESK_PATH/ssl"
-    local svc_user="neodesk"
     local env_file="${CONSOLE_PATH}/.env"
 
     if [ ! -f "$cert_src" ] || [ ! -f "$key_src" ]; then
@@ -1855,7 +2098,8 @@ deploy_ssl_material_to_rustdesk_dir() {
         return 1
     fi
 
-    mkdir -p "$ssl_dir"
+    # What stands in its place says the copy below
+    run_as_service_user mkdir -p "$ssl_dir" 2>/dev/null || true
     if ! _safe_cp_tls_file "$cert_src" "$ssl_dir/neodesk.crt"; then
         print_error "Failed to deploy certificate to $ssl_dir/neodesk.crt"
         return 1
@@ -1865,76 +2109,60 @@ deploy_ssl_material_to_rustdesk_dir() {
         return 1
     fi
 
-    if id "$svc_user" &>/dev/null; then
-        chown root:"$svc_user" "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" 2>/dev/null || true
-    fi
-    chmod 640 "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" 2>/dev/null || true
+    run_as_service_user chmod 640 "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" 2>/dev/null || true
 
     if [ -n "$le_live_dir" ]; then
         _upsert_env_line "$env_file" LE_CERT_LIVE_DIR "$le_live_dir"
         _upsert_env_line "$env_file" LE_CERT_DOMAIN "$(basename "$le_live_dir")"
-        install_le_certbot_renew_hook
+        install_le_certbot_renew_hook "$le_live_dir"
     fi
 
     return 0
 }
 
-# certbot deploy hook: re-copy renewed LE certs then restart NeoDesk services.
+# install_le_certbot_renew_hook FOLDER: certbot's deploy hook and root's note
+# with FOLDER, the certificate folder it copies from (empty: none).
 install_le_certbot_renew_hook() {
-    local hook_dir="/etc/letsencrypt/renewal-hooks/deploy"
-    local hook="$hook_dir/neodesk-reload.sh"
-    local conf="$hook_dir/neodesk-reload.conf"
-    mkdir -p "$hook_dir"
+    mkdir -p "$(dirname "$LE_HOOK")"
+    printf 'RUSTDESK_PATH=%q\nCONSOLE_PATH=%q\nLE_CERT_LIVE_DIR=%q\n' "$RUSTDESK_PATH" "$CONSOLE_PATH" "$1" > "$LE_NOTE"
+    chmod 640 "$LE_NOTE"
 
-    cat > "$conf" <<EOF
-RUSTDESK_PATH=${RUSTDESK_PATH}
-CONSOLE_PATH=${CONSOLE_PATH}
-EOF
-    chmod 640 "$conf"
-
-    cat > "$hook" <<'HOOK'
+    cat > "$LE_HOOK" <<'HOOK'
 #!/bin/bash
+# Copies a renewed certificate into the server's folder and restarts NeoDesk
 set -euo pipefail
-CONF="/etc/letsencrypt/renewal-hooks/deploy/neodesk-reload.conf"
-[ -f "$CONF" ] && . "$CONF"
-RUSTDESK_PATH="${RUSTDESK_PATH:-/opt/neodesk}"
-CONSOLE_PATH="${CONSOLE_PATH:-/opt/neodesk}"
-ENV_FILE="$CONSOLE_PATH/.env"
-SSL_DIR="$RUSTDESK_PATH/ssl"
+NOTE="${0%.sh}.conf"
+LE_CERT_LIVE_DIR=""
+[ -f "$NOTE" ] && . "$NOTE"
+SSL_DIR="${RUSTDESK_PATH:-/opt/neodesk}/ssl"
 SVC_USER="neodesk"
 
-le_live_dir=""
-if [ -f "$ENV_FILE" ]; then
-    le_live_dir=$(grep -m1 '^LE_CERT_LIVE_DIR=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
-fi
-if [ -z "$le_live_dir" ] || [ ! -d "$le_live_dir" ]; then
-    echo "neodesk-reload: LE_CERT_LIVE_DIR missing or invalid — skipping cert copy" >&2
-    systemctl restart neodesk-server 2>/dev/null || true
+as_service_user() {
+    if command -v runuser >/dev/null; then
+        setsid runuser -u "$SVC_USER" -- "$@"
+    else
+        setsid setpriv --reuid="$SVC_USER" --regid="$SVC_USER" --init-groups -- "$@"
+    fi
+}
+
+if [ -z "$LE_CERT_LIVE_DIR" ] || [ ! -d "$LE_CERT_LIVE_DIR" ]; then
+    named=$(as_service_user sed -n 's/^LE_CERT_LIVE_DIR=//p' "${CONSOLE_PATH:-/opt/NeoDeskConsole}/.env" 2>/dev/null | head -n 1 | tr -dc '[:print:]') || true
+    echo "neodesk-reload: no certificate copied for NeoDesk: ${LE_CERT_LIVE_DIR:-${named:-its folder}} is not there or not noted in $NOTE. Put LE_CERT_LIVE_DIR=FOLDER there, or choose the certificate again: sudo neodesk-setup, Configure SSL certificates" >&2
     exit 0
 fi
+# certbot runs this for each certificate of the machine and names its folder
+case "$LE_CERT_LIVE_DIR" in
+    /etc/letsencrypt/*) [ -z "${RENEWED_LINEAGE:-}" ] || [ "${RENEWED_LINEAGE%/}" = "${LE_CERT_LIVE_DIR%/}" ] || exit 0 ;;
+esac
 
-mkdir -p "$SSL_DIR"
+# The files belong to the service account, which writes them itself
 for pair in "fullchain.pem:neodesk.crt" "privkey.pem:neodesk.key"; do
-    src_name="${pair%%:*}"
-    dest_name="${pair##*:}"
-    src="$le_live_dir/$src_name"
-    dest="$SSL_DIR/$dest_name"
-    src_real=$(readlink -f "$src" 2>/dev/null || echo "$src")
-    if [ -e "$dest" ]; then
-        dest_real=$(readlink -f "$dest" 2>/dev/null || echo "$dest")
-        [ "$src_real" = "$dest_real" ] && rm -f "$dest"
-    fi
-    tmp="${dest}.neodesk.$$.tmp"
-    cp -L "$src" "$tmp"
-    mv -f "$tmp" "$dest"
+    as_service_user sh -c 'umask 077; mkdir -p "${1%/*}" && tmp=$(mktemp "$1.XXXXXX") \
+        && cat > "$tmp" && chmod 640 "$tmp" && mv -fT "$tmp" "$1"' sh "$SSL_DIR/${pair##*:}" < "$LE_CERT_LIVE_DIR/${pair%%:*}"
 done
-if id "$SVC_USER" &>/dev/null; then
-    chown root:"$SVC_USER" "$SSL_DIR/neodesk.crt" "$SSL_DIR/neodesk.key"
-fi
-chmod 640 "$SSL_DIR/neodesk.crt" "$SSL_DIR/neodesk.key"
 systemctl restart neodesk-server 2>/dev/null || true
 HOOK
-    chmod +x "$hook"
+    chmod +x "$LE_HOOK"
 }
 
 # Repair installs that symlinked LE certs into ssl/ (console user cannot read privkey).
@@ -1957,8 +2185,8 @@ maybe_repair_le_ssl_symlinks() {
         fi
     done
 
-    ssl_key_env=$(grep -m1 '^SSL_KEY_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-    ssl_cert_env=$(grep -m1 '^SSL_CERT_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
+    ssl_key_env=$(env_file_value "$env_file" SSL_KEY_PATH)
+    ssl_cert_env=$(env_file_value "$env_file" SSL_CERT_PATH)
     if [[ "$ssl_key_env" == *"/etc/letsencrypt/"* ]] || [[ "$ssl_cert_env" == *"/etc/letsencrypt/"* ]]; then
         needs_redeploy="yes"
     fi
@@ -1972,10 +2200,10 @@ maybe_repair_le_ssl_symlinks() {
     fi
 
     local le_live_dir
-    le_live_dir=$(resolve_le_cert_live_dir "$env_file" "$crt")
+    le_live_dir=$(resolve_le_cert_live_dir)
 
     if [ -z "$le_live_dir" ] || [ ! -f "$le_live_dir/fullchain.pem" ] || [ ! -f "$le_live_dir/privkey.pem" ]; then
-        print_warning "LE certificate symlinks detected but live dir not found — manual repair may be needed"
+        print_warning "The certificate can't be read by the server, and no folder to take it from is noted: choose it again under Configure SSL certificates"
         return 1
     fi
 
@@ -2060,7 +2288,7 @@ _sync_deployed_ssl_paths_to_env() {
 }
 
 # When HTTPS is enabled, ensure the console user can read the TLS private key.
-# Re-copies from LE_CERT_LIVE_DIR when symlinks, unreadable keys, or /etc/letsencrypt paths remain.
+# Re-copies from the noted certificate folder when symlinks, unreadable keys, or /etc/letsencrypt paths remain.
 ensure_console_tls_material_readable() {
     local https_enabled console_user="neodesk"
     local env_file="${CONSOLE_PATH}/.env"
@@ -2087,10 +2315,7 @@ ensure_console_tls_material_readable() {
     fi
 
     local le_live_dir
-    le_live_dir=$(resolve_le_cert_live_dir "$env_file" "$ssl_key_path")
-    if [ -z "$le_live_dir" ] && [ -n "$ssl_cert_path" ]; then
-        le_live_dir=$(resolve_le_cert_live_dir "$env_file" "$ssl_cert_path")
-    fi
+    le_live_dir=$(resolve_le_cert_live_dir)
 
     if [ -n "$le_live_dir" ] && [ -f "$le_live_dir/fullchain.pem" ] && [ -f "$le_live_dir/privkey.pem" ]; then
         print_info "Re-deploying Let's Encrypt certificate for console user"
@@ -2209,6 +2434,29 @@ clear_go_server_signal_relay_tls() {
     systemctl daemon-reload 2>/dev/null || true
 }
 
+# proxy_addresses TEXT: the reverse proxies' addresses as TRUSTED_PROXIES
+# takes them, IP addresses or networks (192.168.1.5, 10.0.0.0/24, fd00::5)
+# with commas between them; fails when TEXT holds anything else or nothing.
+proxy_addresses() {
+    local part bits list=()
+    IFS=', ' read -r -a list <<< "$1"
+    [ "${#list[@]}" -gt 0 ] || return 1
+    for part in "${list[@]}"; do
+        [ -n "$part" ] || return 1
+        bits=32
+        if [[ "${part%%/*}" == *:* ]]; then
+            [[ "${part%%/*}" =~ ^[0-9A-Fa-f:]{2,39}$ && "$part" != *:::* && "$part" != *::*::* ]] || return 1
+            bits=128
+        else
+            [[ "${part%%/*}" =~ ^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.|$)){4}$ && "${part%%/*}" != *. ]] || return 1
+        fi
+        if [[ "$part" == */* ]]; then
+            [[ "${part#*/}" =~ ^[1-9][0-9]{0,2}$ ]] && [ "${part#*/}" -le "$bits" ] || return 1
+        fi
+    done
+    (IFS=,; printf '%s\n' "${list[*]}")
+}
+
 # Enable or disable Go server reverse-proxy trust.
 # Optional 2nd arg: TRUSTED_PROXIES CIDR list. Omitted → loopback default.
 # Empty string → enable TRUST_PROXY but do not write TRUSTED_PROXIES (remote proxy).
@@ -2245,6 +2493,7 @@ apply_console_reverse_proxy_mode() {
     local server_id="${2:-}"
     local ws_origins="${3:-}"
     local panel_bind="${4:-127.0.0.1}"
+    local remote_proxies="${5:-}"
     local env_file="${CONSOLE_PATH}/.env"
     local go_port="${GO_API_PORT:-21114}"
 
@@ -2253,13 +2502,18 @@ apply_console_reverse_proxy_mode() {
 
     _upsert_env_line "$env_file" HOST "$panel_bind"
     _upsert_env_line "$env_file" TRUST_PROXY Y
-    # Same-host proxy: loopback. Remote proxy (HOST=0.0.0.0): operator must set the proxy CIDR.
-    local trusted_cidrs="127.0.0.1/32,::1/128"
+    # Same-host proxy: loopback. Remote proxy (HOST=0.0.0.0): the address given
+    # for it. Without one the setting stays as it is, but for the loopback
+    # addresses of a proxy that was on this machine before.
+    local loopback="127.0.0.1/32,::1/128" trusted_cidrs
+    trusted_cidrs="$loopback"
     if [ "$panel_bind" = "0.0.0.0" ]; then
-        trusted_cidrs=""
+        trusted_cidrs="$remote_proxies"
     fi
     if [ -n "$trusted_cidrs" ]; then
         _upsert_env_line "$env_file" TRUSTED_PROXIES "$trusted_cidrs"
+    elif [ "$(env_file_value "$env_file" TRUSTED_PROXIES)" = "$loopback" ]; then
+        _remove_env_line "$env_file" TRUSTED_PROXIES
     fi
     _upsert_env_line "$env_file" HTTP_REDIRECT_HTTPS false
     _upsert_env_line "$env_file" HBBS_API_URL "http://localhost:${go_port}/api"
@@ -2298,6 +2552,7 @@ generate_reverse_proxy_config() {
     local server_id="${4:-}"
     local panel_bind="${5:-}"
     local upstream_addr="${6:-}"
+    local trusted_proxies="" answer
 
     if [ -z "$panel_host" ]; then
         read -p "Public console hostname (e.g., console.example.com): " panel_host
@@ -2323,6 +2578,15 @@ generate_reverse_proxy_config() {
                 return 1
             fi
             print_warning "Console will listen on 0.0.0.0:$(resolve_panel_http_port) — restrict firewall to your proxy host"
+            echo ""
+            echo "NeoDesk takes a client's address only from the proxies it knows. Without your"
+            echo "proxy's address, all apps behind it count as one client."
+            while :; do
+                read -r -p "Address of the proxy, IP or network, several with commas (Enter: set it later): " answer || answer=""
+                [ -n "$answer" ] || break
+                if trusted_proxies=$(proxy_addresses "$answer"); then break; fi
+                print_error "$answer is no IP address or network, such as 192.168.1.5 or 10.0.0.0/24"
+            done
         fi
     fi
     [ -z "$upstream_addr" ] && upstream_addr="$panel_bind"
@@ -2356,8 +2620,9 @@ generate_reverse_proxy_config() {
     fi
     [ -z "$server_id" ] && server_id="$panel_host"
 
-    local out_dir="$RUSTDESK_PATH/reverse-proxy"
-    mkdir -p "$out_dir"
+    # Written in a folder of root's own, then handed to the server's folder
+    local out_dir snippet
+    out_dir=$(mktemp -d) || return 1
 
     local ws_origins="https://${panel_host}"
     [ "$panel_host" != "$server_id" ] && ws_origins="${ws_origins},https://${server_id}"
@@ -2368,7 +2633,9 @@ HOST=${panel_bind}
 HTTPS_ENABLED=false
 HTTP_REDIRECT_HTTPS=false
 TRUST_PROXY=Y
-TRUSTED_PROXIES=127.0.0.1/32,::1/128
+$(if [ "$panel_bind" != 0.0.0.0 ]; then echo "TRUSTED_PROXIES=127.0.0.1/32,::1/128"
+elif [ -n "$trusted_proxies" ]; then echo "TRUSTED_PROXIES=$trusted_proxies"
+else echo "# TRUSTED_PROXIES=<your proxy's address>"; fi)
 CONSOLE_PORT=$(resolve_panel_http_port)
 PORT=$(resolve_panel_http_port)
 PANEL_PUBLIC_HOST=${panel_host}
@@ -2554,7 +2821,12 @@ curl -i -N --max-time 8 \
   "https://${PANEL_HOST}/ws/nd-signal" 2>/dev/null | head -8 || true
 VERIFYEOF
     chmod +x "$out_dir/verify.sh"
-    # Inject hostname into verify script usage (already passed as arg)
+    run_as_service_user mkdir -p "$RUSTDESK_PATH/reverse-proxy"
+    for snippet in "$out_dir"/*; do
+        put_service_file "$RUSTDESK_PATH/reverse-proxy/${snippet##*/}" "$(stat -c %a "$snippet")" < "$snippet" || return 1
+    done
+    rm -rf -- "${out_dir:?}"
+    out_dir="$RUSTDESK_PATH/reverse-proxy"
 
     echo ""
     print_info "Reverse-proxy files written to: $out_dir"
@@ -2573,6 +2845,7 @@ VERIFYEOF
     REVERSE_PROXY_GENERATED_SERVER_ID="$server_id"
     REVERSE_PROXY_GENERATED_WS_ORIGINS="$ws_origins"
     REVERSE_PROXY_PANEL_BIND="$panel_bind"
+    REVERSE_PROXY_TRUSTED="$trusted_proxies"
     REVERSE_PROXY_UPSTREAM_ADDR="$upstream_addr"
 }
 
@@ -2599,7 +2872,7 @@ do_configure_reverse_proxy() {
     ws_origins="${REVERSE_PROXY_GENERATED_WS_ORIGINS:-https://${panel_host}}"
     panel_bind="${REVERSE_PROXY_PANEL_BIND:-127.0.0.1}"
 
-    apply_console_reverse_proxy_mode "$panel_host" "$server_id" "$ws_origins" "$panel_bind"
+    apply_console_reverse_proxy_mode "$panel_host" "$server_id" "$ws_origins" "$panel_bind" "${REVERSE_PROXY_TRUSTED:-}"
     # A proxy on another machine still needs the console's port
     [ "$panel_bind" = "0.0.0.0" ] || close_console_firewall_ports
 
@@ -2613,8 +2886,10 @@ do_configure_reverse_proxy() {
     fi
     print_info "  Console (public): https://${panel_host}/"
     print_info "  TRUST_PROXY:    Y (console + Go server)"
-    if [ "$panel_bind" = "0.0.0.0" ]; then
-        print_info "  TRUSTED_PROXIES: set to your reverse-proxy IP/CIDR in .env (required for Go WSS)"
+    if [ "$panel_bind" = "0.0.0.0" ] && [ -n "${REVERSE_PROXY_TRUSTED:-}" ]; then
+        print_info "  TRUSTED_PROXIES: $REVERSE_PROXY_TRUSTED"
+    elif [ "$panel_bind" = "0.0.0.0" ]; then
+        print_warning "  TRUSTED_PROXIES: set it to your proxy's address in $CONSOLE_PATH/.env, then: sudo systemctl restart neodesk-server"
     else
         print_info "  TRUSTED_PROXIES: 127.0.0.1/32,::1/128 (same-host)"
     fi
@@ -2919,7 +3194,7 @@ merge_console_env() {
         ND_SUBST_GUACD_ADDRESS="127.0.0.1:4822" \
         ND_SUBST_SSL_CERT_PATH="$ssl_dir/neodesk.crt" \
         ND_SUBST_SSL_KEY_PATH="$ssl_dir/neodesk.key" \
-        "$bin" "${merge_args[@]}" 2>&1) || ! printf '%s' "$merge_output" | grep -q '"success":true'; then
+        as_binary_owner "$bin" "${merge_args[@]}" 2>&1) || ! printf '%s' "$merge_output" | grep -q '"success":true'; then
         print_error "Failed to write .env (neodesk-server env merge)"
         [ -n "$merge_output" ] && print_info "$merge_output"
         return 1
@@ -2929,36 +3204,30 @@ merge_console_env() {
     # A file that names none gets it; an older binary reads DB_URL instead
     # (its template still writes DB_TYPE), which the old units passed as -db
     if ! binary_reads_database_url "$bin"; then
-        grep -q '^DB_URL=' "$env_file" || printf 'DB_URL=%s\n' "$database_url" >> "$env_file"
+        grep -q '^DB_URL=' "$env_file" || printf 'DB_URL=%s\n' "$database_url" | settings_run "$env_file" 'cat >> "$1"'
     elif [ -z "$(env_database_url "$env_file")" ]; then
         use_database_in_env "$db_type" "$database_url"
     fi
     # The server makes the first admin before the console starts, and the
     # console keeps an admin it did not make: both take the same password
     if [ "$fresh_install" = "true" ] && [ "$NO_SETUP" != true ] && ! grep -q '^INIT_ADMIN_PASS=' "$env_file"; then
-        printf 'INIT_ADMIN_PASS=%s\n' "$admin_password" >> "$env_file"
+        printf 'INIT_ADMIN_PASS=%s\n' "$admin_password" | settings_run "$env_file" 'cat >> "$1"'
     fi
     # A new install starts in Managed: new clients wait for approval. This
     # is only the first default; a mode saved in the console wins.
     if [ "$fresh_install" = "true" ] && ! grep -q '^ENROLLMENT_MODE=' "$env_file"; then
-        printf 'ENROLLMENT_MODE=managed\n' >> "$env_file"
+        _upsert_env_line "$env_file" ENROLLMENT_MODE managed
     fi
     # The update channel the installer was given, over the template's main
     save_given_update_channel
 
-    if ! NEODESK_ENV_FILE='' "$bin" upgrade-env --from "$env_file" --write --supervisor systemd >/dev/null; then
+    if ! NEODESK_ENV_FILE='' as_binary_owner "$bin" upgrade-env --from "$env_file" --write --supervisor systemd >/dev/null; then
         print_error "neodesk-server upgrade-env could not finish .env"
         return 1
     fi
     # A fresh file has no older version to keep
     [ "$fresh_install" = "true" ] && rm -f "$env_file.pre-go"
-
-    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-        chown root:"$SERVICE_USER" "$env_file" 2>/dev/null || true
-        chmod 640 "$env_file" 2>/dev/null || true
-    else
-        chmod 600 "$env_file" 2>/dev/null || true
-    fi
+    close_settings
     if [ "$fresh_install" = "true" ]; then
         print_info "Created .env configuration file (fresh install)"
     else
@@ -4238,12 +4507,14 @@ use_database_in_env() {
         _remove_env_line "$env_file" "$key"
     done
     [ "$current" = true ] && _remove_env_line "$env_file" DB_PATH
-    [ -z "$(tail -c1 "$env_file")" ] || echo >> "$env_file"
-    if [ "$current" = true ]; then
-        printf 'DATABASE_URL=%s\n' "$2" >> "$env_file"
-    else
-        printf 'DB_TYPE=%s\nDATABASE_URL=%s\nDB_URL=%s\n' "$1" "$url" "$2" >> "$env_file"
-    fi
+    {
+        [ -z "$(tail -c1 "$env_file")" ] || echo
+        if [ "$current" = true ]; then
+            printf 'DATABASE_URL=%s\n' "$2"
+        else
+            printf 'DB_TYPE=%s\nDATABASE_URL=%s\nDB_URL=%s\n' "$1" "$url" "$2"
+        fi
+    } | settings_run "$env_file" 'cat >> "$1"'
 }
 
 # keep_sqlite_install PATH: the install stays on its SQLite file after the
@@ -4381,13 +4652,15 @@ download_release_binary() {
     fi
     expected=$(awk -v name="$asset" '$2 == name || $2 == "*" name { print tolower($1); exit }' "$dir/SHA256SUMS")
     actual=$(sha256sum "$dir/$asset" | awk '{ print $1 }')
-    if [ "$SKIP_VERIFY" = true ]; then
+    if [ -n "$expected" ] && [ "$actual" != "$expected" ]; then
+        print_error "SHA-256 of $asset does not match the release's SHA256SUMS"
+        return 1
+    elif [ "$SKIP_VERIFY" = true ] && [ -n "$expected" ]; then
+        print_warning "The release's signature is not checked (--skip-verify), only the SHA-256 of $asset"
+    elif [ "$SKIP_VERIFY" = true ]; then
         print_warning "SHA-256 and signature checks skipped (--skip-verify)"
     elif [ -z "$expected" ]; then
         print_error "SHA256SUMS of the release does not list $asset"
-        return 1
-    elif [ "$actual" != "$expected" ]; then
-        print_error "SHA-256 of $asset does not match the release's SHA256SUMS"
         return 1
     else
         print_success "SHA-256 of $asset matches the release"
@@ -4406,9 +4679,10 @@ download_release_binary() {
         case "$rc" in
             0) ;;
             2)
-                print_warning "The release signature cannot be checked on this machine: $RELEASE_CHECK_PROBLEM."
-                print_warning "The binary is checked by its SHA-256 over HTTPS only. From the next update on,"
-                print_warning "the installed neodesk-server checks the signature itself."
+                print_error "The release signature cannot be checked on this machine: $RELEASE_CHECK_PROBLEM."
+                print_info "Nothing was installed. Run this again with --skip-verify to take the release by its SHA-256"
+                print_info "alone, or install OpenSSL 3. Later updates are checked by the command neodesk."
+                return 1
                 ;;
             *)
                 print_info "Nothing was installed. A release signed with another key (a fork's) installs with --skip-verify"
@@ -4425,7 +4699,7 @@ download_release_binary() {
 # signature itself, with the release key it carries (verify-release).
 binary_verifies_releases() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'verify-release --manifest FILE' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'verify-release --manifest FILE'
 }
 
 # manifest_field MANIFEST KEY CHARS: the value of the field KEY of
@@ -4479,44 +4753,33 @@ ensure_openssl() {
 
 # verify_release_files DIR ASSET BRANCH: DIR/ASSET is a binary the signed
 # manifest of the release (DIR/manifest.json and DIR/manifest.sig) names,
-# and the release is of the channel's BRANCH. The installed binary checks
-# it when it can (verify-release, with the release key it carries), else
-# openssl with RELEASE_PUBLIC_KEY_PEM. Returns 0 when checked, 1 when
+# and the release is of the channel's BRANCH. openssl checks it with
+# RELEASE_PUBLIC_KEY_PEM, without OpenSSL 3 release_checker (verify-release,
+# with the release key it carries). Returns 0 when checked, 1 when
 # refused, 2 when this machine cannot check an ed25519 signature
 # (RELEASE_CHECK_PROBLEM says why).
 verify_release_files() {
-    local dir="$1" asset="$2" branch="$3" installed out rc=0 work sum
+    local dir="$1" asset="$2" branch="$3" checker out rc=0 work sum
     RELEASE_CHECK_PROBLEM=""
-    installed=$(server_binary_path)
     if [ ! -s "$dir/manifest.json" ] || [ ! -s "$dir/manifest.sig" ]; then
         print_error "The release has no signed manifest (manifest.json and manifest.sig), so $asset is not installed"
         return 1
     fi
-    if binary_verifies_releases "$installed"; then
-        out=$("$installed" verify-release --manifest "$dir/manifest.json" --signature "$dir/manifest.sig" \
-            --name "$asset" "$dir/$asset" 2>&1) || rc=$?
-        case "$rc" in
-            0)
-                if [ "$(manifest_field "$dir/manifest.json" branch '[A-Za-z0-9_./-]+' || true)" != "$branch" ]; then
-                    print_error "The release is not one of the $branch channel, so $asset is not installed"
-                    return 1
-                fi
-                print_success "Release signature checked by the installed neodesk-server (${out#verified: })"
-                return 0
-                ;;
-            1)
-                print_error "The installed neodesk-server refused the release: ${out#neodesk-server verify-release: }"
-                return 1
-                ;;
-        esac
-    fi
-    if ! ensure_openssl; then
-        RELEASE_CHECK_PROBLEM="openssl is missing and could not be installed"
-        return 2
-    fi
-    if ! openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
-        RELEASE_CHECK_PROBLEM="$(openssl version 2>/dev/null | cut -d' ' -f1-2) checks no ed25519 signatures (OpenSSL 3 does)"
-        return 2
+    if ! openssl_checks_releases; then
+        if ! checker=$(release_checker); then
+            [ ! -e "$CLI_COMMAND" ] || RELEASE_CHECK_PROBLEM+=", and $CLI_COMMAND can't stand in, it is not the file of the release neodesk-setup is of"
+            return 2
+        fi
+        if ! out=$(exec -a neodesk-server "$checker" verify-release --manifest "$dir/manifest.json" --signature "$dir/manifest.sig" \
+            --name "$asset" "$dir/$asset" 2>&1); then
+            print_error "$checker refused the release: ${out#neodesk-server verify-release: }"
+            return 1
+        elif [ "$(manifest_field "$dir/manifest.json" branch '[A-Za-z0-9_./-]+' || true)" != "$branch" ]; then
+            print_error "The release is not one of the $branch channel, so $asset is not installed"
+            return 1
+        fi
+        print_success "Release signature checked by $checker (${out#verified: })"
+        return 0
     fi
     work=$(mktemp -d) || return 1
     printf '%s\n' "$RELEASE_PUBLIC_KEY_PEM" > "$work/key.pem"
@@ -4649,7 +4912,7 @@ binary_release_try() {
 # refuses the file or does not exist, 1 when no release looked at lists it
 # (BINARY_LOOKUP_NOTE says which were looked at and what failed).
 find_binary_release() {
-    local file="$1" sum releases tag base rc installed_version latest
+    local file="$1" sum releases tag base rc installed latest
     local -a tags=()
     BINARY_RELEASE_BASE="" BINARY_RELEASE_TAG="" BINARY_RELEASE_NAME="" BINARY_LOOKUP_NOTE=""
     [ -n "${UPDATE_GITHUB_OWNER_GIVEN:-}" ] || UPDATE_GITHUB_OWNER=$(env_file_value "${CONSOLE_PATH:-}/.env" UPDATE_GITHUB_OWNER | grep . || printf '%s\n' "$UPDATE_GITHUB_OWNER")
@@ -4691,8 +4954,8 @@ find_binary_release() {
     [[ "${NEODESK_BINARY_RELEASE_HINT:-}" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?|dev)$ ]] && tags+=("$NEODESK_BINARY_RELEASE_HINT")
     [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && tags+=("v$VERSION")
     if [ -x "$(server_binary_path)" ]; then
-        installed_version=$(timeout 10 "$(server_binary_path)" -version 2>/dev/null | awk 'NR == 1 { print $2 }' || true)
-        [[ "$installed_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && tags+=("v$installed_version")
+        installed=$(installed_version | awk '{ print $2 }')
+        [[ "$installed" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && tags+=("v$installed")
     fi
     latest=$(latest_release_tag)
     [ -z "$latest" ] || tags+=("$latest")
@@ -4734,8 +4997,8 @@ find_binary_release() {
 
 # check_binary_release FILE: FILE, found in the release
 # find_binary_release named, is the binary for this machine and the
-# release's SHA256SUMS carries a good signature (verify_release_list, by
-# the installed neodesk-server when it can). Nothing has run FILE yet.
+# release's SHA256SUMS carries a good signature (verify_release_list).
+# Nothing has run FILE yet.
 # Returns 1 when refused.
 check_binary_release() {
     local file="$1" asset rc=0
@@ -4763,8 +5026,8 @@ check_binary_release() {
 # verify_binary_file FILE VERSION: FILE, a binary given with --binary, is
 # checked the way a download is when VERSION names a release of
 # UPDATE_GITHUB_OWNER/UPDATE_GITHUB_REPO: its SHA-256 is one the release's
-# SHA256SUMS lists, and the list's signature verifies (verify_release_list,
-# by the installed neodesk-server when it can). A version without a
+# SHA256SUMS lists, and the list's signature verifies
+# (verify_release_list). A version without a
 # release (a build of main, a fork's) or no answer (offline) leaves the
 # file unchecked and says so (binary_not_checked); --skip-verify checks
 # nothing. Returns 1 when the release refuses the file.
@@ -4911,6 +5174,7 @@ obtain_server_binary() {
         verify_binary_file "$STAGED_SERVER_BINARY" "$(printf '%s\n' "$line" | awk 'NR == 1 { print $2 }')" || return 1
     fi
     STAGED_SERVER_VERSION="$line"
+    CHECKED_SERVER_SUM=$(file_sum "$STAGED_SERVER_BINARY")
     print_success "New binary: $line"
     note_server_version "$line"
 }
@@ -4928,29 +5192,260 @@ note_server_version() {
 
 # install_staged_binary [SUFFIX]: puts STAGED_SERVER_BINARY in place of the
 # installed binary and keeps the old one as neodesk-server<SUFFIX>
-# (.prev unless given). The service must be stopped.
+# (.prev unless given). The service must be stopped. Both files are written
+# under other names first and take theirs once they are whole, so a full
+# disk leaves the installed binary, an earlier copy and nothing else.
 install_staged_binary() {
     local suffix="${1:-.prev}" bin
     bin=$(server_binary_path)
     mkdir -p "$RUSTDESK_PATH"
-    if [ -f "$bin" ]; then
-        cp -p "$bin" "$bin$suffix"
+    if [ "$RUSTDESK_PATH" != "$NODE_INSTALL_DIR" ]; then
+        ensure_service_user || return 1
+        set_server_folder_permissions
     fi
-    if ! install -m 0755 "$STAGED_SERVER_BINARY" "$bin.new.$$" || ! mv -f "$bin.new.$$" "$bin"; then
-        rm -f "$bin.new.$$"
+    # shellcheck disable=SC2016
+    if ! as_binary_owner sh -c 'umask 077
+        whole() { chmod 755 "$1" && sync "$1" && [ "$(sha256sum < "$1")" = "$2  -" ]; }
+        old=""
+        new=$(mktemp "$1.XXXXXX") || exit 1
+        if cat > "$new" && whole "$new" "$3" && { [ ! -f "$1" ] || {
+                old=$(mktemp "$1.XXXXXX") && cat "$1" > "$old" && whole "$old" "$4" && mv -fT "$old" "$1$2"
+            }; } && mv -fT "$new" "$1"; then exit 0; fi
+        rm -f "$new" ${old:+"$old"}
+        exit 1' sh "$bin" "$suffix" "$(file_sum "$STAGED_SERVER_BINARY")" "$(file_sum "$bin")" < "$STAGED_SERVER_BINARY"; then
         print_error "Could not install $bin"
         return 1
     fi
+    remember_binary "$(file_sum "$STAGED_SERVER_BINARY")"
     print_success "Installed $bin"
 }
 
+# put_binary_back FILE: FILE, a copy install_staged_binary kept, is the
+# installed binary again. It is renamed, which a full disk doesn't stop.
+put_binary_back() {
+    as_binary_owner mv -fT "$1" "$(server_binary_path)"
+}
+
+#===============================================================================
+# Room for an update
+#===============================================================================
+
+# What stays free beside the files an update writes: the first start with a
+# new binary changes the database, and the logs go on.
+UPDATE_RESERVE_MB=100
+
+# files_mb FILE...: what the files that are there take together, in MB.
+files_mb() {
+    local f size total=0
+    for f in "$@"; do
+        size=$(stat -Lc %s "$f" 2>/dev/null) || size=0
+        total=$((total + ${size:-0}))
+    done
+    echo $(((total + 1048575) / 1048576))
+}
+
+# disk_of FOLDER: the free MB of the disk FOLDER is or will be on, and the
+# disk's name. Nothing when df doesn't say.
+disk_of() {
+    local dir="$1"
+    while [ ! -d "$dir" ] && [ "$dir" != / ] && [ "$dir" != . ]; do dir=$(dirname "$dir"); done
+    df -Pm "$dir" 2>/dev/null | awk 'NR == 2 { print $4, $1 ":" $6 }'
+}
+
+# backup_mb: what a backup holds before it is packed, in MB: the database
+# and the console's uploads, chat files and attachments. A PostgreSQL
+# database whose size psql doesn't tell counts as 0.
+backup_mb() {
+    local url db="" dir folders=0 size
+    if [ "$(env_database_type "$CONSOLE_PATH/.env")" = sqlite ]; then
+        db=$(files_mb "$DB_PATH" "$DB_PATH-wal")
+    elif command -v psql &>/dev/null; then
+        url=$(env_database_url "$CONSOLE_PATH/.env")
+        db=$(PGCONNECT_TIMEOUT=3 with_postgres "$url" psql {} -tAc \
+            "SELECT (pg_database_size(current_database()) + 1048575) / 1048576" 2>/dev/null) || db=""
+    fi
+    [[ "$db" =~ ^[0-9]+$ ]] || db=0
+    for dir in uploads chat-files attachments; do
+        [ -d "$CONSOLE_PATH/data/$dir" ] || continue
+        size=$(du -sm "$CONSOLE_PATH/data/$dir" 2>/dev/null | awk '{ print $1 }')
+        folders=$((folders + ${size:-0}))
+    done
+    echo $((db + folders))
+}
+
+# enough_room FOLDER NEED FREE: says what is missing when the FREE MB in
+# FOLDER are less than the NEED and the reserve. Without FREE nobody knows.
+enough_room() {
+    local need=$(($2 + UPDATE_RESERVE_MB))
+    [ -n "$3" ] && [ "$need" -gt "$3" ] || return 0
+    print_error "Not enough room in $1: up to $need MB are needed there and $3 MB are free, so $((need - $3)) MB are missing"
+    return 1
+}
+
+# room_for_binary FILE: the server's folder has room for the binary FILE and
+# the copy of the installed one.
+room_for_binary() {
+    local free _
+    read -r free _ < <(disk_of "$RUSTDESK_PATH") || true
+    enough_room "$RUSTDESK_PATH" "$(files_mb "$1" "$(server_binary_path)")" "${free:-}"
+}
+
+# room_for_update FILE [MIN]: there is room for an update to the binary FILE
+# with the backup before it, by the full size of what the backup holds: it
+# may not pack well. With MIN the server's own updater puts the binary in,
+# which wants that much free. Asked before anything is written or stopped.
+#
+# The backup takes its size twice in the server's folder (a copy of the
+# database and the archive), and when these are gone twice in the backup
+# folder (that archive and the one around it). On one disk these two follow
+# each other, so they count once; the binaries come on top. The server's
+# updater downloads into the console's folder and makes a backup there too,
+# with the running binary, while the first one is already packed.
+#
+# Most databases pack to a fraction, and a backup that doesn't fit stops the
+# update too: SKIP_ROOM_CHECK=1 leaves the backup out of the count. The
+# binaries and the reserve always count.
+room_for_update() {
+    local backup=0
+    skips_room_check || backup=$(backup_mb)
+    update_fits "$1" "${2:-}" "$backup" && return 0
+    print_info "Nothing was changed. Free some space there and start the update again."
+    if [ "$backup" != 0 ] && update_fits "$1" "${2:-}" 0 >/dev/null 2>&1; then
+        print_info "Most databases need much less. To try it anyway, start the update again with SKIP_ROOM_CHECK=1:"
+        print_info "  sudo SKIP_ROOM_CHECK=1 $(basename "$MANAGER_COMMAND") --update"
+    fi
+    return 1
+}
+
+# skips_room_check: SKIP_ROOM_CHECK=1 is in the environment.
+skips_room_check() {
+    [ "${SKIP_ROOM_CHECK:-}" = 1 ]
+}
+
+# update_fits FILE MIN BACKUP: room_for_update with BACKUP MB in the backup.
+update_fits() {
+    local binaries backup="$3" need disk free other other_free name ok=true min="$2"
+    local -a shared=("$RUSTDESK_PATH")
+    binaries=$(files_mb "$1" "$(server_binary_path)")
+    need=$((binaries + 2 * backup))
+    read -r free disk < <(disk_of "$RUSTDESK_PATH") || true
+    for name in "$BACKUP_DIR" ${min:+"$CONSOLE_PATH"}; do
+        read -r other_free other < <(disk_of "$name") || true
+        if [ "${other:-}" = "${disk:-}" ]; then
+            shared+=("$name")
+            [ "$name" = "$BACKUP_DIR" ] || need=$((need + binaries + backup))
+        elif [ "$name" = "$BACKUP_DIR" ]; then
+            [ "$backup" = 0 ] || enough_room "$name" $((2 * backup)) "${other_free:-}" || ok=false
+        else
+            enough_room "$name" $((binaries + 2 * backup > min ? binaries + 2 * backup : min)) "${other_free:-}" || ok=false
+        fi
+    done
+    [ "$need" -ge $((${min:-0} + backup)) ] || need=$((min + backup))
+    name=$(printf '%s, ' "${shared[@]}")
+    enough_room "${name%, }" "$need" "${free:-}" || ok=false
+    [ "$ok" = true ]
+}
+
+# updater_min_mb: the free space neodesk-server update asks for, in MB of
+# 1048576 bytes (UPDATE_MIN_FREE_MB counts in 1000000).
+updater_min_mb() {
+    local min
+    min="${UPDATE_MIN_FREE_MB:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_MIN_FREE_MB)}"
+    [[ "$min" =~ ^[0-9]{1,9}$ ]] && [ "$min" != 0 ] || min=512
+    echo $((min * 1000000 / 1048576 + 1))
+}
+
+# remember_binary SUM: SUM is a line of KNOWN_BINARIES from now on. The VM
+# image's binary and a relay node's are root's own and need none.
+remember_binary() {
+    if on_appliance || [ "$RUSTDESK_PATH" = "$NODE_INSTALL_DIR" ]; then return 0; fi
+    grep -qxF "$1" "$KNOWN_BINARIES" 2>/dev/null && return 0
+    { mkdir -p "$(dirname "$KNOWN_BINARIES")" && printf '%s\n' "$1" >> "$KNOWN_BINARIES"; } 2>/dev/null || true
+}
+
+# compare_installed_binary SUM: compares the installed server binary, whose
+# SHA-256 is SUM, with the signed SHA256SUMS of the release it names, unless
+# it is a known one (KNOWN_BINARIES). Returns 1 when it is another file;
+# RELEASE_BASE_URL is the release to put in then, the newest stable one or
+# the one it names when that is newer. Returns 0 when it is that file, and
+# with a warning when it can't be compared: it gives no version or an error,
+# was built from source, is of the development channel (that lists its
+# newest build only), or there is no such release or no answer.
+compare_installed_binary() {
+    local sum="$1" line version owner repo asset tag base work code rc listed file why=""
+    local -a tags
+    [ -n "$sum" ] && ! on_appliance && ! grep -qxF "$sum" "$KNOWN_BINARIES" 2>/dev/null || return 0
+    line=$(installed_version) || line=""
+    version=$(printf '%s\n' "$line" | awk '{ print $2 }')
+    asset=$(release_asset_name) || why="there are no releases for $(uname -m)"
+    read_update_github_branch_from_env
+    owner="${UPDATE_GITHUB_OWNER_GIVEN:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_OWNER)}"
+    repo="${UPDATE_GITHUB_REPO_GIVEN:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_REPO)}"
+    tags=("v$version")
+    [ "$UPDATE_GITHUB_BRANCH" != dev ] || tags+=(dev)
+    [[ "$version" != *-dev* ]] || tags=(dev)
+    if [ -z "$line" ]; then
+        why="it gives no version, or ends with an error"
+    elif [[ "$line" == *"(built unknown"* ]]; then
+        why="it says it was built from source"
+    elif ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+        why="it names no release"
+    fi
+    [ -z "$why" ] || tags=()
+    for tag in "${tags[@]}"; do
+        base="https://github.com/${owner:-$UPDATE_GITHUB_OWNER}/${repo:-$UPDATE_GITHUB_REPO}/releases/download/$tag"
+        work=$(mktemp -d) || return 0
+        rc=0 listed=""
+        code=$(fetch_release_file "$base" SHA256SUMS "$work/SHA256SUMS")
+        if [ "$code" = 200 ]; then
+            # The signature is checked with a small file of the list
+            for file in SHA256SUMS.sig manifest.sig; do fetch_release_file "$base" "$file" "$work/$file" >/dev/null; done
+            verify_release_list "$work" manifest.sig || rc=$?
+            listed=$(listed_sum "$work/SHA256SUMS" "$asset")
+        fi
+        rm -rf -- "${work:?}"
+        case "$code $rc" in
+            "200 0")
+                if [ "$listed" = "$sum" ]; then
+                    remember_binary "$sum"
+                    return 0
+                fi
+                [ -n "$listed" ] || why="the release $tag has no $asset"
+                [ "$tag" != dev ] || why="the development channel lists its newest build only"
+                ;;
+            "200 2") why="there is no OpenSSL 3 here to check the list of $tag" ;;
+            200*) why="the list of $tag is not signed with the release key" ;;
+            404*) why="there is no release $tag" ;;
+            *) why="GitHub gave no list of $tag (HTTP $code)" ;;
+        esac
+    done
+    if [ -n "$why" ]; then
+        print_warning "The installed neodesk-server can't be compared with the signed list of its release: $why"
+        print_info "  If that is not your doing, put the release in: sudo $(basename "$MANAGER_COMMAND"), Repair installation, Repair binaries"
+        return 0
+    fi
+    print_warning "The installed neodesk-server is not the file of the release it names ($version)"
+    # Its list has the project's signature, so the project's release it is
+    RELEASE_BASE_URL="${OWN_RELEASES%/download}/latest/download"
+    if version_newer "$version" "$(UPDATE_GITHUB_OWNER=neo-stk UPDATE_GITHUB_REPO=neodesk latest_release_tag)"; then
+        RELEASE_BASE_URL="$OWN_RELEASES/v$version"
+    fi
+    return 1
+}
+
 install_binaries() {
+    local ran=false
     print_step "Installing neodesk-server..."
-    obtain_server_binary || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
+    { obtain_server_binary && room_for_binary "$STAGED_SERVER_BINARY"; } || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
     if systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
+        ran=true
         graceful_stop_services
     fi
-    install_staged_binary || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    if ! install_staged_binary; then
+        rm -rf "$STAGED_SERVER_DIR"
+        [ "$ran" = false ] || systemctl start "$SERVER_SERVICE" || true
+        return 1
+    fi
     rm -rf "$STAGED_SERVER_DIR"
 }
 
@@ -4966,38 +5461,82 @@ ensure_service_user() {
     chown "$SERVICE_USER:$SERVICE_USER" /var/lib/neodesk 2>/dev/null || true
 }
 
+# prepare_service_account: the service account is there, this machine runs
+# programs as it, and the install's folders are its own. Where that can't
+# be it says why and returns 1, before anything has changed.
+prepare_service_account() {
+    local dir="$RUSTDESK_PATH" status=0
+    while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
+    if findmnt -no OPTIONS -T "$dir" 2>/dev/null | grep -qw noexec; then
+        print_error "$dir is mounted with noexec, so neodesk-server can't run there. Nothing was changed."
+        return 1
+    fi
+    if ! command -v setsid &>/dev/null || ! { command -v runuser || command -v setpriv; } &>/dev/null || ! ensure_service_user; then
+        print_error "This machine can't run programs as the account $SERVICE_USER. Nothing was changed."
+        print_info "That takes setsid and runuser or setpriv: install the package util-linux, then run this again"
+        return 1
+    fi
+    run_as_service_user sh -c 'exit 7' || status=$?
+    if [ "$status" != 7 ]; then
+        print_error "A program run as the account $SERVICE_USER does not give its exit status back (7 came as $status). Nothing was changed."
+        print_info "Try it: sudo runuser -u $SERVICE_USER -- sh -c 'exit 7'; echo \$?"
+        return 1
+    fi
+    [ ! -d "$CONSOLE_PATH" ] || own_by_service_user "$CONSOLE_PATH"
+    [ ! -d "$RUSTDESK_PATH" ] || set_server_folder_permissions
+}
+
 # own_by_service_user PATH...: hands files and folders below PATH to the
-# service account, touching only those another account owns.
+# service account, touching only those another account owns, and not the
+# admin's sign-in, which is root's. find changes each in its own folder
+# (-execdir, which takes no relative folder in PATH).
 own_by_service_user() {
-    find "$@" \( ! -user "$SERVICE_USER" -o ! -group "$SERVICE_USER" \) \
-        -exec chown -h "$SERVICE_USER:$SERVICE_USER" {} + 2>/dev/null || true
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin find "$@" \( ! -user "$SERVICE_USER" -o ! -group "$SERVICE_USER" \) \
+        ! -name .admin_credentials -execdir chown -h "$SERVICE_USER:$SERVICE_USER" {} + 2>/dev/null || true
 }
 
 # The server folder belongs to root with the service's group, which may
 # write it, and nobody else may list or read it (2770): the server makes
-# its database, keys and the binary's .prev there. Its files belong to the service account, except the copies
-# kept for a rollback, the admin credentials and a source checkout.
+# its database, keys and the binary's .prev there. Its files belong to the
+# service account, except the copies kept for a rollback, the admin
+# credentials and a source checkout. On the VM image the binary is root's
+# too, and in a sticky folder (3770) it stays that: updates come through
+# root there (appliance/apply.sh), and root's own units run the binary.
 set_server_folder_permissions() {
-    mkdir -p "$RUSTDESK_PATH/ssl"
+    local mode=2770 bin f
+    local -a entries keep=()
+    bin=$(server_binary_path)
+    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+        mode=3770
+        keep=(! -name "$(basename "$bin")" ! -name "$(basename "$bin").prev")
+    fi
+    mkdir -p "$RUSTDESK_PATH"
     chown root:"$SERVICE_USER" "$RUSTDESK_PATH" 2>/dev/null || true
-    chmod 2770 "$RUSTDESK_PATH" 2>/dev/null || true
-    local -a entries
-    mapfile -t entries < <(find "$RUSTDESK_PATH" -mindepth 1 -maxdepth 1 ! -name '.admin_credentials' \
-        ! -name '*.pre-go' ! -name 'source')
+    chmod "$mode" "$RUSTDESK_PATH" 2>/dev/null || true
+    run_as_service_user mkdir -p "$RUSTDESK_PATH/ssl"
+    if [ "$mode" = 3770 ]; then
+        for f in "$bin" "$bin.prev"; do
+            [ -f "$f" ] && [ ! -L "$f" ] || continue
+            chown -h root:root "$f" 2>/dev/null || true
+            # In the sticky folder root's entry stays what it is from here on
+            [ -L "$f" ] || chmod 755 "$f" 2>/dev/null || true
+        done
+    fi
+    # mapfile -d needs bash 4.4
+    while IFS= read -r -d '' f; do entries+=("$f"); done < <(find "$RUSTDESK_PATH" -mindepth 1 -maxdepth 1 \
+        ! -name '.admin_credentials' ! -name '*.pre-go' ! -name 'source' "${keep[@]}" -print0)
     [ "${#entries[@]}" -gt 0 ] && own_by_service_user "${entries[@]}"
-    chmod 750 "$RUSTDESK_PATH/ssl" 2>/dev/null || true
-    local f
-    for f in .api_key id_ed25519 ssl/neodesk.key; do
-        [ -f "$RUSTDESK_PATH/$f" ] && chmod 600 "$RUSTDESK_PATH/$f"
-    done
-    return 0
+    run_as_service_user sh -c 'cd "$1" && chmod 750 ssl
+        for f in .api_key id_ed25519 ssl/neodesk.key; do [ ! -f "$f" ] || chmod 600 "$f"; done' sh "$RUSTDESK_PATH" 2>/dev/null || true
 }
 
 # setup_console_home: the console's folder with its .env and data folder.
 setup_console_home() {
     print_step "Setting up the web console's folder $CONSOLE_PATH..."
     ensure_service_user || return 1
-    mkdir -p "$CONSOLE_PATH/data"
+    mkdir -p "$CONSOLE_PATH"
+    own_by_service_user "$CONSOLE_PATH"
+    run_as_service_user mkdir -p "$CONSOLE_PATH/data"
 
     local is_fresh=false
     if [ ! -f "$CONSOLE_PATH/.env" ]; then
@@ -5012,7 +5551,7 @@ setup_console_home() {
         else
             print_info "Using custom admin password from ADMIN_PASSWORD env var"
         fi
-        [ "$NO_SETUP" = true ] || touch "$CONSOLE_PATH/data/.force_password_update"
+        [ "$NO_SETUP" = true ] || run_as_service_user touch "$CONSOLE_PATH/data/.force_password_update"
     else
         print_info "Keeping the existing .env and accounts"
         ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
@@ -5035,9 +5574,8 @@ setup_console_home() {
         _upsert_env_line "$app_env" DEFAULT_ADMIN_PASSWORD ""
         _upsert_env_line "$app_env" SESSION_SECRET ""
         _upsert_env_line "$app_env" REMOTE_TARGET_VAULT_KEY ""
-        chown root:"$SERVICE_USER" "$app_env" 2>/dev/null || true
-        chmod 640 "$app_env" 2>/dev/null || true
-        ln -sf "$app_env" "$CONSOLE_PATH/.env"
+        close_settings
+        run_as_service_user ln -sfT "$app_env" "$CONSOLE_PATH/.env"
     fi
     if [ "$MINIMAL_MODE" = true ]; then
         _upsert_env_line "$CONSOLE_PATH/.env" CONSOLE_PORT 0
@@ -5045,34 +5583,19 @@ setup_console_home() {
     fi
 
     if [ -d "$REPO_DIR/remote-gateway" ]; then
-        mkdir -p "$CONSOLE_PATH/remote-gateway"
-        cp -a "$REPO_DIR/remote-gateway/." "$CONSOLE_PATH/remote-gateway/"
+        run_as_service_user mkdir -p "$CONSOLE_PATH/remote-gateway"
+        tar -C "$REPO_DIR/remote-gateway" -cf - . | run_as_service_user tar -C "$CONSOLE_PATH/remote-gateway" -xf -
     fi
     if [ -f "$REPO_DIR/VERSION" ]; then
-        cp -a "$REPO_DIR/VERSION" "$CONSOLE_PATH/VERSION" 2>/dev/null || true
-    fi
-
-    if [ "$STORE_ADMIN_CREDENTIALS" = "true" ] && [ "$is_fresh" = true ] && [ -n "$ADMIN_PASSWORD" ]; then
-        (umask 077 && cat > "$CONSOLE_PATH/data/.admin_credentials") << CREDEOF
-Admin Username: admin
-Admin Password: $ADMIN_PASSWORD
-Generated by: NeoDesk installer
-Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-CREDEOF
+        put_service_file "$CONSOLE_PATH/VERSION" 644 < "$REPO_DIR/VERSION" || true
     fi
 
     own_by_service_user "$CONSOLE_PATH"
     chmod 750 "$CONSOLE_PATH"
-    chmod 700 "$CONSOLE_PATH/data"
-    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-        chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
-        chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
-    else
-        chmod 600 "$CONSOLE_PATH/.env"
-    fi
-    if [ -f "$CONSOLE_PATH/data/.admin_credentials" ]; then
-        chown root:root "$CONSOLE_PATH/data/.admin_credentials"
-        chmod 600 "$CONSOLE_PATH/data/.admin_credentials"
+    run_as_service_user chmod 700 "$CONSOLE_PATH/data"
+    close_settings
+    if [ "$STORE_ADMIN_CREDENTIALS" = "true" ] && [ "$is_fresh" = true ] && [ -n "$ADMIN_PASSWORD" ]; then
+        save_admin_credentials "$CONSOLE_PATH/data/.admin_credentials" "$ADMIN_PASSWORD" "NeoDesk installer"
     fi
     CONSOLE_TYPE="go"
     print_success "Web console folder ready"
@@ -5112,7 +5635,7 @@ generate_ssl_certificates() {
         return 0
     fi
     
-    mkdir -p "$ssl_dir"
+    run_as_service_user mkdir -p "$ssl_dir"
     
     # Detect server IPs for SAN (Subject Alternative Name)
     local server_ip
@@ -5158,13 +5681,13 @@ generate_ssl_certificates() {
     # without the cert command leaves it to openssl
     local bin
     bin=$(server_binary_path)
-    if [ -x "$bin" ] && grep -q 'cert --out DIR' "$bin" 2>/dev/null; then
+    if [ -x "$bin" ] && binary_says "$bin" 'cert --out DIR'; then
         local -a cert_args=(cert --out "$ssl_dir" --force)
         [ -n "${SSL_DOMAIN:-}" ] && cert_args+=(--host "$SSL_DOMAIN")
         [ -n "$relay_host" ] && cert_args+=(--host "$relay_host")
         cert_args+=(--host "$server_ip")
         [ -n "$lan_ip" ] && [ "$lan_ip" != "$server_ip" ] && cert_args+=(--host "$lan_ip")
-        if ! "$bin" "${cert_args[@]}" >/dev/null; then
+        if ! run_as_service_user "$bin" "${cert_args[@]}" >/dev/null; then
             print_error "Failed to generate self-signed certificate"
             return 1
         fi
@@ -5175,7 +5698,7 @@ generate_ssl_certificates() {
             return 1
         fi
         # Generate certificate with SAN extension (valid for 10 years for self-signed)
-        openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+        run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
             -keyout "$ssl_dir/neodesk.key" \
             -out "$ssl_dir/neodesk.crt" \
             -subj "/CN=$cn/O=NeoDesk/C=PL" \
@@ -5183,7 +5706,7 @@ generate_ssl_certificates() {
             >/dev/null 2>&1 || {
             print_warning "Certificate generation failed (openssl too old for -addext?)"
             # Fallback without SAN for older openssl
-            openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk/C=PL" \
@@ -5204,11 +5727,9 @@ generate_ssl_certificates() {
         # HTTPS for the web console (5443, a redirect on its HTTP port) and
         # the client API port
         local env_file="$CONSOLE_PATH/.env"
-        [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
         if [ -f "$env_file" ]; then
-            sed -i "s|^HTTPS_ENABLED=.*|HTTPS_ENABLED=true|" "$env_file"
-            sed -i "s|^SSL_CERT_PATH=.*|SSL_CERT_PATH=$ssl_dir/neodesk.crt|" "$env_file"
-            sed -i "s|^SSL_KEY_PATH=.*|SSL_KEY_PATH=$ssl_dir/neodesk.key|" "$env_file"
+            _upsert_env_line "$env_file" HTTPS_ENABLED true
+            _sync_deployed_ssl_paths_to_env
             # RustDesk clients refuse a self-signed certificate: the client
             # API port stays on HTTP until a trusted certificate is set up
             _upsert_env_line "$env_file" RUSTDESK_API_TLS false
@@ -5217,13 +5738,8 @@ generate_ssl_certificates() {
             # Enterprise TLS compatibility: Go API must remain HTTP because
             # RustDesk desktop clients use plain HTTP on signal_port-2.
             if [ "${ENTERPRISE_TLS:-false}" = "true" ]; then
-                if grep -q '^ALLOW_SELF_SIGNED_CERTS=' "$env_file" 2>/dev/null; then
-                    sed -i "s|^ALLOW_SELF_SIGNED_CERTS=.*|ALLOW_SELF_SIGNED_CERTS=true|" "$env_file"
-                else
-                    echo "ALLOW_SELF_SIGNED_CERTS=true" >> "$env_file"
-                fi
-                sed -i "s|^HBBS_API_URL=https://localhost|HBBS_API_URL=http://localhost|" "$env_file"
-                sed -i "s|^NEODESK_API_URL=https://localhost|NEODESK_API_URL=http://localhost|" "$env_file"
+                _upsert_env_line "$env_file" ALLOW_SELF_SIGNED_CERTS true
+                settings_run "$env_file" 'sed -i --follow-symlinks -E "s,^(HBBS|NEODESK)_API_URL=https://localhost,\1_API_URL=http://localhost," "$1"'
                 print_info "Enterprise TLS: Go API stays HTTP for RustDesk client compatibility"
             fi
         fi
@@ -5244,7 +5760,7 @@ generate_ssl_certificates() {
 # env_file_value FILE KEY: the value the first line setting KEY has, trimmed.
 env_file_value() {
     [ -f "$1" ] || return 0
-    { grep -m1 "^$2=" "$1" 2>/dev/null || true; } | cut -d= -f2- | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+    { read_settings "$1" | grep -m1 "^$2=" || true; } | cut -d= -f2- | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
 # url_encode TEXT: TEXT with every byte other than letters, digits and
@@ -5498,7 +6014,7 @@ backup_migration_source() {
         print_info "Backup of $2: $made"
         print_info "It holds the database only, not the key files .device_vault_key, .integrations_key and recordings.key; those stay where they are"
     else
-        [ -z "$out" ] || printf '%s\n' "$out"
+        [ -z "$out" ] || printf '%s\n' "$out" | plain_text
         print_warning "No backup of $2 was made (output above)"
         return 1
     fi
@@ -5508,26 +6024,37 @@ backup_migration_source() {
 # (sqlite2pg, pg2sqlite, rust2go and backup of a SQLite file).
 binary_migrates() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'migrate -mode sqlite2pg' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'migrate -mode sqlite2pg'
 }
 
 # binary_backs_up [BIN]: true when the binary carries the backup command
 # (the console's full backup, also of PostgreSQL, while the server runs).
 binary_backs_up() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'backup [--out DIR]' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'backup [--out DIR]'
 }
 
-# server_migrate ARGS...: the installed binary's migrate command.
+# server_migrate ARGS...: the installed binary's migrate command, as the
+# service account.
 server_migrate() {
-    "$(server_binary_path)" migrate "$@"
+    run_as_service_user "$(server_binary_path)" migrate "$@"
+}
+
+# migration_can_use r|w PATH: the service account may read or write PATH;
+# says so when it may not.
+migration_can_use() {
+    run_as_service_user test "-$1" "$2" && return 0
+    print_error "The account $SERVICE_USER, which the migration runs as, has no access to $2. Nothing was changed."
+    print_info "Use a path in $RUSTDESK_PATH"
+    press_enter
+    return 1
 }
 
 # binary_reads_database_url [BIN]: true when the binary takes its database
 # from DATABASE_URL; older ones read DB_URL and DB_TYPE only.
 binary_reads_database_url() {
     local bin="${1:-$(server_binary_path)}"
-    [ -f "$bin" ] && grep -a -q -F 'Remove DB_TYPE to use DATABASE_URL' "$bin" 2>/dev/null
+    [ -f "$bin" ] && binary_says "$bin" 'Remove DB_TYPE to use DATABASE_URL'
 }
 
 # unit_environment UNIT: the KEY=VALUE pairs of a unit's Environment= lines,
@@ -5809,8 +6336,7 @@ setup_services() {
     fi
 
     if [ ! -s "$RUSTDESK_PATH/.api_key" ]; then
-        (umask 077 && openssl rand -hex 32 > "$RUSTDESK_PATH/.api_key")
-        chmod 600 "$RUSTDESK_PATH/.api_key"
+        openssl rand -hex 32 | put_service_file "$RUSTDESK_PATH/.api_key" 600
     fi
 
     write_server_unit "-mode all${relay_arg} -key-file $RUSTDESK_PATH/id_ed25519 -api-port ${GO_API_PORT:-21114} -signal-rate-limit-per-ip $signal_rate_limit$tls_arg" \
@@ -5977,7 +6503,8 @@ note_console_port_move() {
 
 # file_sum FILE: the SHA-256 of FILE, empty when there is none.
 file_sum() {
-    sha256sum "$1" 2>/dev/null | awk '{ print $1 }'
+    [ -f "$1" ] || return 0
+    timeout 120 sha256sum "$1" 2>/dev/null | awk '{ print $1 }'
 }
 
 # server_update_args: what update_go_install passes to neodesk-server
@@ -5986,17 +6513,33 @@ file_sum() {
 # itself).
 server_update_args() {
     printf '%s\n' --yes
-    grep -a -q -F -- '--no-restart-hint' "$(server_binary_path)" 2>/dev/null && printf '%s\n' --no-restart-hint
+    binary_says "$(server_binary_path)" '--no-restart-hint' && printf '%s\n' --no-restart-hint
     return 0
+}
+
+# say_not_updated COMPARED: the backup before the update failed. The repair
+# of the binaries asks whether to go on without one.
+say_not_updated() {
+    local how="sudo $(basename "$MANAGER_COMMAND"), Repair installation, Repair binaries"
+    print_error "Nothing was updated: the backup before the update failed"
+    if [ "$1" = 1 ]; then
+        print_info "  The other file is still in place. To put the release in: $how"
+    else
+        print_info "  To put the newest release in without a backup: $how"
+    fi
 }
 
 # The backup comes only before a new binary: an update that finds the
 # release installed already makes none, and when the unit and .env stay as
-# they were too, the running server is not restarted.
+# they were too, the running server is not restarted. A binary that is not
+# its release's file (compare_installed_binary) is asked nothing more: the
+# release makes the backup from beside it, and nothing puts the other back.
 update_go_install() {
-    local bin before after port_named=true env_before unit_before
+    local RELEASE_BASE_URL="${RELEASE_BASE_URL:-}" compared=0 given=false bin before after port_named=true env_before unit_before
     bin=$(server_binary_path)
     before=$(file_sum "$bin")
+    # An update without a complete backup stops, so it leaves none either
+    local BACKUP_NEEDS_ROOM=true
     # Before .env is merged: an install that names no port moves to the
     # new default port (note_console_port_move)
     console_port_named || port_named=false
@@ -6006,15 +6549,30 @@ update_go_install() {
     # An installed binary without verify-release is older than the release
     # key, and its updater would take a release without checking the
     # signature: this installer downloads and checks the release itself
-    if [ -n "$FROM_DIR" ] || [ -n "$SERVER_BINARY_FILE" ] || [ "$FROM_SOURCE" = true ] || [ -n "${RELEASE_BASE_URL:-}" ] \
-        || ! binary_verifies_releases "$bin"; then
+    if [ -n "$FROM_DIR" ] || [ -n "$SERVER_BINARY_FILE" ] || [ "$FROM_SOURCE" = true ] || [ -n "${RELEASE_BASE_URL:-}" ]; then
+        given=true
+    else
+        compare_installed_binary "$before" || compared=$?
+    fi
+    if [ "$given" = true ] || [ "$compared" != 0 ] || ! binary_verifies_releases "$bin"; then
+        local suffix=.prev
+        if [ "$compared" = 1 ]; then
+            suffix=.replaced
+            print_info "The newest release takes its place, and that file stays as neodesk-server.replaced"
+        fi
         obtain_server_binary || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
         if [ "$(file_sum "$STAGED_SERVER_BINARY")" != "$before" ]; then
+            room_for_update "$STAGED_SERVER_BINARY" || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
             print_info "Creating backup before update..."
-            do_backup_silent || { print_error "Nothing was updated: the backup before the update failed"; rm -rf "$STAGED_SERVER_DIR"; return 1; }
+            # Another file than the release's isn't run: the release makes the backup
+            if [ "$compared" = 1 ]; then backup_with_staged_binary; else do_backup_silent; fi || {
+                say_not_updated "$compared"
+                rm -rf "$STAGED_SERVER_DIR"
+                return 1
+            }
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
             wait_for_service_stop "$SERVER_SERVICE" 15 || true
-            install_staged_binary .prev || { rm -rf "$STAGED_SERVER_DIR"; systemctl start "$SERVER_SERVICE" || true; return 1; }
+            install_staged_binary "$suffix" || { rm -rf "$STAGED_SERVER_DIR"; systemctl start "$SERVER_SERVICE" || true; return 1; }
         fi
         rm -rf "$STAGED_SERVER_DIR"
     else
@@ -6029,22 +6587,24 @@ update_go_install() {
         repo="${UPDATE_GITHUB_REPO_GIVEN:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_REPO)}"
         owner="${owner:-$UPDATE_GITHUB_OWNER}"
         repo="${repo:-$UPDATE_GITHUB_REPO}"
-        check_out=$(UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" server_cmd --as-service update --check 2>&1) || check_rc=$?
+        check_out=$(UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" server_cmd update --check 2>&1) || check_rc=$?
         log "neodesk-server update --check: $check_out"
         if [ "$check_rc" -ne 0 ]; then
-            [ -n "$check_out" ] && printf '%s\n' "$check_out"
+            [ -n "$check_out" ] && printf '%s\n' "$check_out" | plain_text
             print_error "neodesk-server update failed"
             return 1
         fi
         case "$check_out" in
             *"Already up to date"*) ;;
             *)
+                # How large the new binary is shows with its download
+                room_for_update "$bin" "$(updater_min_mb)" || return 1
                 print_info "Creating backup before update..."
-                do_backup_silent || { print_error "Nothing was updated: the backup before the update failed"; return 1; }
+                do_backup_silent || { say_not_updated 0; return 1; }
                 local -a update_args
                 mapfile -t update_args < <(server_update_args)
                 if ! UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" \
-                    server_cmd --as-service update "${update_args[@]}"; then
+                    server_cmd update "${update_args[@]}"; then
                     print_error "neodesk-server update failed"
                     return 1
                 fi
@@ -6057,11 +6617,12 @@ update_go_install() {
     unit_before=$(file_sum "$SERVER_UNIT")
     merge_console_env false || print_warning ".env merge reported a problem"
     maybe_update_services
+    check_le_folder
     set_server_folder_permissions
     if [ "$before" = "$after" ] && [ "$env_before" = "$(file_sum "$CONSOLE_PATH/.env")" ] \
         && [ "$unit_before" = "$(file_sum "$SERVER_UNIT")" ] && systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
         forget_first_admin_password
-        print_success "neodesk-server is up to date: $(timeout 10 "$bin" -version 2>/dev/null); nothing changed, so it keeps running"
+        print_success "neodesk-server is up to date: $(installed_version); nothing changed, so it keeps running"
         install_manager_command
         note_console_port_move "$port_named"
         return 0
@@ -6071,10 +6632,10 @@ update_go_install() {
     if verify_go_install 90; then
         forget_first_admin_password
     else
-        if [ "$before" != "$after" ] && [ -f "$bin.prev" ]; then
+        if [ "$before" != "$after" ] && [ "$compared" != 1 ] && [ -f "$bin.prev" ]; then
             print_error "The new binary did not come up; putting the previous one back"
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
-            cp -a "$bin.prev" "$bin"
+            put_binary_back "$bin.prev"
             # systemd stops restarting a unit that failed too often in a
             # row (StartLimitBurst), as the new binary may have
             systemctl reset-failed "$SERVER_SERVICE" 2>/dev/null || true
@@ -6085,9 +6646,9 @@ update_go_install() {
     fi
 
     if [ "$before" = "$after" ]; then
-        print_success "neodesk-server is up to date: $(timeout 10 "$bin" -version 2>/dev/null)"
+        print_success "neodesk-server is up to date: $(installed_version)"
     else
-        print_success "Updated to $(timeout 10 "$bin" -version 2>/dev/null)"
+        print_success "Updated to $(installed_version)"
     fi
     install_manager_command
     note_console_port_move "$port_named"
@@ -6128,14 +6689,7 @@ create_admin_user() {
         echo ""
 
         if [ "$STORE_ADMIN_CREDENTIALS" = "true" ]; then
-            (umask 077 && cat > "$RUSTDESK_PATH/.admin_credentials") << CREDEOF
-Admin Username: admin
-Admin Password: $admin_password
-Generated by: NeoDesk installer
-Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-CREDEOF
-            chown root:root "$RUSTDESK_PATH/.admin_credentials" 2>/dev/null || true
-            chmod 600 "$RUSTDESK_PATH/.admin_credentials"
+            save_admin_credentials "$RUSTDESK_PATH/.admin_credentials" "$admin_password" "NeoDesk installer"
             print_info "Credentials saved in: $RUSTDESK_PATH/.admin_credentials (root-only, 0600)"
         fi
     else
@@ -6157,7 +6711,7 @@ print_install_summary() {
     cmd=$(basename "$MANAGER_COMMAND")
     host=$(env_file_value "$env_file" PANEL_PUBLIC_HOST)
     [ -n "$host" ] || host=$(get_public_ip)
-    key=$(cat "$RUSTDESK_PATH/id_ed25519.pub" 2>/dev/null || true)
+    key=$(run_as_service_user cat "$RUSTDESK_PATH/id_ed25519.pub" 2>/dev/null || true)
     http_port=$(resolve_panel_http_port)
     https_port=$(resolve_panel_https_port)
     if [ "$MINIMAL_MODE" = true ] || [ "$http_port" = 0 ]; then
@@ -6218,10 +6772,9 @@ print_install_summary() {
 forget_first_admin_password() {
     local f
     for f in "$CONSOLE_PATH/.env" "$CONSOLE_PATH"/.env.pre-go*; do
-        [ -L "$f" ] && f="$(readlink -f "$f")"
         [ -f "$f" ] || continue
         if grep -q '^DEFAULT_ADMIN_PASSWORD=.' "$f" || grep -q '^INIT_ADMIN_PASS=' "$f"; then
-            sed -i -e 's/^DEFAULT_ADMIN_PASSWORD=.*/DEFAULT_ADMIN_PASSWORD=/' -e '/^INIT_ADMIN_PASS=/d' "$f"
+            settings_run "$f" 'sed -i --follow-symlinks -e "s/^DEFAULT_ADMIN_PASSWORD=.*/DEFAULT_ADMIN_PASSWORD=/" -e "/^INIT_ADMIN_PASS=/d" "$1"'
         fi
     done
     return 0
@@ -6275,6 +6828,7 @@ do_install() {
         [ "$AUTO_MODE" = true ] || press_enter
         return 1
     fi
+    prepare_service_account || return 1
     # Before the install writes .env anew
     INSTALL_DATABASE_BEFORE=$(install_database)
 
@@ -6397,7 +6951,7 @@ read_update_github_branch_from_env() {
     [ -n "${UPDATE_GITHUB_BRANCH_GIVEN:-}" ] && return 0
     if [ -n "$CONSOLE_PATH" ] && [ -f "$env_file" ]; then
         local val
-        val=$(grep -E '^UPDATE_GITHUB_BRANCH=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r"')
+        val=$(read_settings "$env_file" | grep -E '^UPDATE_GITHUB_BRANCH=' | tail -1 | cut -d= -f2- | tr -d '\r"')
         if [ -n "$val" ]; then
             UPDATE_GITHUB_BRANCH="$val"
             export UPDATE_GITHUB_BRANCH
@@ -6407,20 +6961,11 @@ read_update_github_branch_from_env() {
 
 write_update_github_branch_to_env() {
     local branch="$1"
-    local env_file="${CONSOLE_PATH:-}/.env"
-    [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
     if [ -z "$CONSOLE_PATH" ]; then
         print_error "Console path unknown — cannot save update channel"
         return 1
     fi
-    if [ ! -f "$env_file" ]; then
-        touch "$env_file"
-    fi
-    if grep -qE '^UPDATE_GITHUB_BRANCH=' "$env_file" 2>/dev/null; then
-        sed -i "s/^UPDATE_GITHUB_BRANCH=.*/UPDATE_GITHUB_BRANCH=${branch}/" "$env_file"
-    else
-        printf '\nUPDATE_GITHUB_BRANCH=%s\n' "$branch" >> "$env_file"
-    fi
+    _upsert_env_line "$CONSOLE_PATH/.env" UPDATE_GITHUB_BRANCH "$branch"
     UPDATE_GITHUB_BRANCH="$branch"
     UPDATE_GITHUB_BRANCH_GIVEN="${UPDATE_GITHUB_BRANCH_GIVEN:+$branch}"
     export UPDATE_GITHUB_BRANCH
@@ -6519,7 +7064,7 @@ running_as_installed_manager() {
 # one (an older installer has fewer checks, never more). The release's
 # neodesk.sh must be the one
 # its SHA256SUMS lists and the list's signature must verify
-# (verify_release_list, by the installed neodesk-server when it can);
+# (verify_release_list);
 # then it runs with this run's options, and this run ends with its exit
 # status. Nothing is stopped, backed up or
 # installed before. Returns when this installer goes on itself: it is the
@@ -6663,6 +7208,8 @@ do_update() {
         fi
     fi
 
+    prepare_service_account || return 1
+
     # CRITICAL: Preserve database configuration before the .env is merged
     # This prevents PostgreSQL → SQLite switch during updates
     preserve_database_config
@@ -6690,6 +7237,8 @@ do_update() {
     local rc=0
     update_go_install || rc=$?
     if [ "$rc" -ne 0 ]; then
+        # The commands don't depend on what the installed binary answered
+        install_manager_command
         print_error "Update failed"
     fi
     [ "$AUTO_MODE" = true ] || [ "$UPDATE_MODE" = true ] || press_enter
@@ -6707,6 +7256,8 @@ do_repair() {
     echo ""
     
     detect_installation
+    prepare_service_account || { press_enter; return 1; }
+    check_le_folder
     check_management_capabilities || print_warning "Repair will report permission blockers before changing protected files"
     
     # CRITICAL: Preserve database configuration before any repair operation
@@ -6726,8 +7277,17 @@ do_repair() {
     )
     local _menu_returns=( 1 2 3 4 5 6 0 )
     menu_choose "Repair Installation" "Choose what to repair"
-    local repair_choice="$MENU_CHOICE"
-    
+    local repair_choice="$MENU_CHOICE" compared=0 RELEASE_BASE_URL="${RELEASE_BASE_URL:-}"
+    # 1 and 6 put the release in anyway
+    case "$repair_choice" in
+        [2-5]) compare_installed_binary "$(file_sum "$(server_binary_path)")" || compared=$? ;;
+    esac
+    if [ "$compared" = 1 ]; then
+        if ! has_terminal || confirm "Put the newest release in its place now? A backup is made first, and that file stays as neodesk-server.replaced."; then
+            repair_binaries .replaced || true
+        fi
+    fi
+
     case $repair_choice in
         1) repair_binaries ;;
         2) repair_database ;;
@@ -6748,19 +7308,47 @@ do_repair() {
     press_enter
 }
 
+# ask_release_repository: asks before a repair takes the release from a
+# repository of someone else that .env names; NeoDesk's own is the default.
+ask_release_repository() {
+    local name
+    [ -z "$FROM_DIR$SERVER_BINARY_FILE${RELEASE_BASE_URL:-}${UPDATE_GITHUB_OWNER_GIVEN:-}${UPDATE_GITHUB_REPO_GIVEN:-}" ] && [ "$FROM_SOURCE" != true ] || return 0
+    name=$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_OWNER | grep . || echo neo-stk)/$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_REPO | grep . || echo neodesk)
+    # neodeskapp is the organization's former name
+    case "$name" in neo-stk/neodesk|neodeskapp/neodesk) return 0 ;; esac
+    confirm "The settings name $(printf '%s' "$name" | tr -dc 'A-Za-z0-9._/-') for releases. Take the release from there and not from NeoDesk's own repository?" && return 0
+    read_update_github_branch_from_env
+    RELEASE_BASE_URL="${OWN_RELEASES%/download}/latest/download"
+    [ "$UPDATE_GITHUB_BRANCH" != dev ] || RELEASE_BASE_URL="$OWN_RELEASES/dev"
+}
+
+# repair_binaries [SUFFIX]: the release's server binary in place of the
+# installed one, which is kept as neodesk-server<SUFFIX> (.prev unless
+# given). The release makes a backup before it goes in.
 repair_binaries() {
+    local RELEASE_BASE_URL="${RELEASE_BASE_URL:-}"
     print_step "Repairing neodesk-server..."
     if is_node_era_install; then
         refuse_node_era_install
         return 1
     fi
+    ask_release_repository
     if ! obtain_server_binary; then
         rm -rf "${STAGED_SERVER_DIR:-}"
         print_error "Could not get a server binary"
         return 1
     fi
+    if ! room_for_binary "$STAGED_SERVER_BINARY"; then
+        rm -rf "$STAGED_SERVER_DIR"
+        return 1
+    fi
+    if ! backup_with_staged_binary && ! confirm "The backup failed. Go on without one?"; then
+        rm -rf "$STAGED_SERVER_DIR"
+        print_error "No backup, so the server binary stays as it was"
+        return 1
+    fi
     graceful_stop_services
-    install_staged_binary .prev || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    install_staged_binary "${1:-.prev}" || { rm -rf "$STAGED_SERVER_DIR"; systemctl start "$SERVER_SERVICE" || true; return 1; }
     rm -rf "$STAGED_SERVER_DIR"
     if ! start_services_with_verification; then
         print_error "neodesk-server failed to start after the binary repair"
@@ -6786,7 +7374,7 @@ repair_database() {
         return 0
     fi
     local result
-    result=$(sqlite3 "$DB_PATH" "PRAGMA integrity_check;" 2>&1 | head -5)
+    result=$(run_as_service_user sqlite3 "$DB_PATH" "PRAGMA integrity_check;" 2>&1 | head -5)
     if [ "$result" = "ok" ]; then
         print_success "Database integrity: ok (neodesk-server migrates its tables at start)"
     else
@@ -6836,13 +7424,8 @@ repair_permissions() {
     ensure_service_user || return 1
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
-        chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
-            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
-        else
-            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
-        fi
+        run_as_service_user chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
+        close_settings
     fi
     set_server_folder_permissions
     repair_https_stuck_state yes
@@ -6953,9 +7536,9 @@ do_validate() {
         
         # Check tables (Go uses 'peers', legacy uses 'peer')
         echo -n "    - Table peers: "
-        if sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" 2>/dev/null; then
             echo -e "${GREEN}✓${NC}"
-        elif sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" 2>/dev/null; then
+        elif run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" 2>/dev/null; then
             echo -e "${YELLOW}! Legacy schema (peer)${NC}"
             warnings=$((warnings + 1))
         else
@@ -6964,7 +7547,7 @@ do_validate() {
         fi
         
         echo -n "    - Table users: "
-        if sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" 2>/dev/null; then
             echo -e "${GREEN}✓${NC}"
         else
             echo -e "${YELLOW}! Empty or not found (will be created on first start)${NC}"
@@ -7124,6 +7707,7 @@ do_backup() {
     echo -e "${WHITE}${BOLD}══════════ BACKUP ══════════${NC}"
     echo ""
     
+    prepare_service_account || { press_enter; return 1; }
     if do_backup_silent; then
         print_success "Backup completed!"
     else
@@ -7181,19 +7765,85 @@ postgresql_left_behind() {
 }
 
 # prune_backups: the newest BACKUP_KEEP (5) of the installer's backups stay,
-# older ones are removed; BACKUP_KEEP=0 keeps them all. The names carry the
-# time, so they sort by age.
+# older ones are removed; BACKUP_KEEP=0 keeps them all. Incomplete ones
+# don't count, and only the newest of them stays. The names carry the time,
+# so they sort by age.
 prune_backups() {
     local keep="${BACKUP_KEEP:-5}" old
-    [[ "$keep" =~ ^[0-9]+$ ]] && [ "$keep" -gt 0 ] && [ -d "$BACKUP_DIR" ] || return 0
+    [ -d "$BACKUP_DIR" ] || return 0
     while IFS= read -r old; do
-        [ -n "$old" ] || continue
         rm -f -- "$old" && print_info "Removed the old backup $(basename "$old")"
-    done < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*.tar.gz' | sort | head -n -"$keep")
+    done < <(
+        find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*-incomplete.tar.gz' | sort | head -n -1
+        if [[ "$keep" =~ ^[0-9]+$ ]] && [ "$keep" -gt 0 ]; then
+            find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*.tar.gz' ! -name '*-incomplete.tar.gz' | sort | head -n -"$keep"
+        fi
+    )
+}
+
+# take_service_file FILE DIR: FILE of the server's folder, read as the
+# service account, into DIR, which is root's.
+take_service_file() {
+    run_as_service_user cat "$1" > "$2/${1##*/}"
+}
+
+# server_backup DIR: the server's own backup in DIR, which is root's. The
+# service account makes it in a folder of its own beside the database, and
+# its files come from there. Prints what the command prints, with DIR for
+# that folder, and returns its exit status.
+server_backup() {
+    local work out f rc=0
+    work=$(run_as_service_user sh -c 'rm -rf "$1"/.backup.*; mktemp -d "$1/.backup.XXXXXX"' sh "$RUSTDESK_PATH") || return 1
+    out=$(server_cmd backup --out "$work") || rc=$?
+    for f in "$work"/*; do
+        [ ! -f "$f" ] || take_service_file "$f" "$1" || rc=1
+    done
+    run_as_service_user rm -rf "$work"
+    [ -z "$out" ] || printf '%s\n' "${out//"$work"/$1}"
+    return "$rc"
+}
+
+# room_for_server_backup: the server's folder has room for what the server's
+# backup writes there, a copy of the database and the archive at the same
+# time; says what is missing when it has not. SKIP_ROOM_CHECK=1 lets it try.
+room_for_server_backup() {
+    local need free _
+    ! skips_room_check || return 0
+    need=$((2 * $(backup_mb)))
+    read -r free _ < <(disk_of "$RUSTDESK_PATH") || true
+    [ "$need" -gt "${free:-$need}" ] || return 0
+    print_warning "The server's own backup needs up to $need MB in $RUSTDESK_PATH and $free MB are free: $((need - free)) MB are missing"
+    return 1
+}
+
+# backup_with_staged_binary: the backup, made by the server binary that is
+# about to go in. It lies beside the installed one for that long.
+backup_with_staged_binary() {
+    local beside="$RUSTDESK_PATH/neodesk-server.release" rc=0
+    # Whatever has its name goes, a folder too; a link is not followed
+    as_binary_owner rm -rf -- "$beside"
+    { put_service_file "$beside" 755 as_binary_owner < "$STAGED_SERVER_BINARY" \
+        && SERVER_BINARY_AT="$beside" do_backup_silent; } || rc=1
+    as_binary_owner rm -rf -- "$beside"
+    return "$rc"
+}
+
+# backup_lacks LINE: what a backup lacks, by the last line of a
+# neodesk-server backup that failed ("... it lacks users (why), peers (why)"),
+# without the reasons.
+backup_lacks() {
+    local list="${1#*it lacks }"
+    if [ "$list" = "$1" ]; then
+        printf 'a complete copy of the database\n'
+        return
+    fi
+    printf '%s\n' "${list%. It is kept as *}" | sed -e ':a' -e 's/ *([^()]*)//g' -e 'ta'
 }
 
 # do_backup_silent: a backup of the install in BACKUP_DIR; not 0 when it
-# has no complete database or could not be written.
+# has no complete database, which its name says too (-incomplete), or could
+# not be written. Without room for the server's own backup it keeps a copy
+# of the database file, and with BACKUP_NEEDS_ROOM=true nothing.
 do_backup_silent() {
     local backup_name="neodesk_backup_$(date +%Y%m%d_%H%M%S)"
     local backup_path="$BACKUP_DIR/$backup_name"
@@ -7211,16 +7861,29 @@ do_backup_silent() {
     # PostgreSQL), the env file, the console's data and its certificates,
     # also while the server runs. An older binary has none: the SQLite file
     # is copied as it is
-    local archive="" complete=true
-    if binary_backs_up && archive=$(server_cmd backup --out "$backup_path" 2>>"$LOG_FILE"); then
+    local archive="" complete=true room=true lacks="a complete copy of the database" said
+    ! binary_backs_up || room_for_server_backup || room=false
+    if [ "$room" = false ] && [ "${BACKUP_NEEDS_ROOM:-}" = true ]; then
+        rm -rf "$backup_path"
+        umask "$old_umask"
+        return 1
+    fi
+    if [ "$room" = true ] && binary_backs_up && archive=$(server_backup "$backup_path" 2>>"$LOG_FILE"); then
         print_info "  - Database, settings and the console's data ($(basename "$archive"))"
     else
-        if binary_backs_up; then
-            print_warning "neodesk-server backup failed: $(tail -n 1 "$LOG_FILE" 2>/dev/null). This backup has no complete copy of the database"
+        if [ "$room" = false ]; then
+            print_warning "This backup has no complete copy of the database"
+            complete=false
+        elif binary_backs_up; then
+            said=$(tail -n 1 "$LOG_FILE" 2>/dev/null | plain_text) || true
+            lacks=$(backup_lacks "$said")
+            # Where the archive was: it goes into this backup
+            said="${said#neodesk-server backup: }"
+            print_warning "neodesk-server backup failed: ${said%. It is kept as *}"
             complete=false
         fi
         if [ -f "$DB_PATH" ]; then
-            cp "$DB_PATH" "$backup_path/" || complete=false
+            take_service_file "$DB_PATH" "$backup_path" || complete=false
             print_info "  - Database"
         elif [ "$complete" = true ]; then
             print_warning "This backup has no database: the installed neodesk-server can't back one up"
@@ -7229,36 +7892,43 @@ do_backup_silent() {
     
     # Backup keys
     if [ -f "$RUSTDESK_PATH/id_ed25519" ]; then
-        cp "$RUSTDESK_PATH/id_ed25519"* "$backup_path/"
+        local f
+        for f in "$RUSTDESK_PATH/id_ed25519"*; do take_service_file "$f" "$backup_path"; done
         print_info "  - Keys"
     fi
     
     # Backup API key
     if [ -f "$RUSTDESK_PATH/.api_key" ]; then
-        cp "$RUSTDESK_PATH/.api_key" "$backup_path/"
+        take_service_file "$RUSTDESK_PATH/.api_key" "$backup_path"
         print_info "  - API key"
     fi
     
     # Backup credentials
     if [ -f "$RUSTDESK_PATH/.admin_credentials" ]; then
-        cp "$RUSTDESK_PATH/.admin_credentials" "$backup_path/"
+        dd if="$RUSTDESK_PATH/.admin_credentials" iflag=nofollow of="$backup_path/.admin_credentials" status=none || true
         print_info "  - Login credentials"
     fi
     
     # Create archive
-    if ! tar -C "$BACKUP_DIR" -czf "$BACKUP_DIR/$backup_name.tar.gz" "$backup_name"; then
+    local archive_path="$backup_path.tar.gz"
+    [ "$complete" = true ] || archive_path="$backup_path-incomplete.tar.gz"
+    if ! tar -C "$BACKUP_DIR" -czf "$archive_path" "$backup_name"; then
         print_error "The backup could not be written to $BACKUP_DIR"
-        rm -rf "$backup_path" "$BACKUP_DIR/$backup_name.tar.gz"
+        rm -rf "$backup_path" "$archive_path"
         umask "$old_umask"
         return 1
     fi
-    chmod 600 "$BACKUP_DIR/$backup_name.tar.gz" 2>/dev/null || true
+    chmod 600 "$archive_path" 2>/dev/null || true
     rm -rf "$backup_path"
     umask "$old_umask"
 
-    print_success "Backup saved: $BACKUP_DIR/$backup_name.tar.gz (readable by root only)"
-    [ "$complete" = true ] || return 1
+    if [ "$complete" = true ]; then
+        print_success "Backup saved: $archive_path (readable by root only)"
+    else
+        print_warning "The backup is incomplete, it lacks: $lacks. Saved as $archive_path (readable by root only)"
+    fi
     prune_backups
+    [ "$complete" = true ]
 }
 
 #===============================================================================
@@ -7331,7 +8001,7 @@ do_reset_password() {
     # the password goes in on standard input, never in the arguments
     local -a reset_args=(reset-password)
     if [ "$RESET_TWO_FACTOR" = true ]; then
-        if ! grep -a -q -F -- '--reset-two-factor' "$(server_binary_path)" 2>/dev/null; then
+        if ! binary_says "$(server_binary_path)" '--reset-two-factor'; then
             print_error "This neodesk-server can't turn off two-factor sign-in; update it first: sudo $(basename "$MANAGER_COMMAND") --update"
             press_enter
             return 1
@@ -7341,11 +8011,11 @@ do_reset_password() {
     reset_args+=(admin)
 
     local success=false reset_out
-    if reset_out=$(printf '%s\n' "$new_password" | server_cmd --as-service "${reset_args[@]}" 2>&1); then
+    if reset_out=$(printf '%s\n' "$new_password" | server_cmd "${reset_args[@]}" 2>&1); then
         success=true
         log "neodesk-server reset-password: $reset_out"
     else
-        printf '%s\n' "$reset_out"
+        printf '%s\n' "$reset_out" | plain_text
     fi
 
     echo ""
@@ -7363,13 +8033,7 @@ do_reset_password() {
 
         # Persist credentials only when explicitly requested.
         if [ "$STORE_ADMIN_CREDENTIALS" = "true" ]; then
-            (umask 077 && cat > "$RUSTDESK_PATH/.admin_credentials") << CREDEOF
-Admin Username: admin
-Admin Password: $new_password
-Generated by: NeoDesk password reset
-Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-CREDEOF
-            chmod 600 "$RUSTDESK_PATH/.admin_credentials"
+            save_admin_credentials "$RUSTDESK_PATH/.admin_credentials" "$new_password" "NeoDesk password reset"
         fi
     else
         print_error "Failed to reset password!"
@@ -7510,9 +8174,12 @@ do_rebuild_go_server() {
     local installed_binary="$RUSTDESK_PATH/neodesk-server"
     local ts
     ts=$(date +%Y%m%d_%H%M%S)
+    if ! room_for_binary "$new_binary"; then
+        press_enter
+        return
+    fi
     if [ -f "$installed_binary" ]; then
-        cp "$installed_binary" "${installed_binary}.backup.${ts}"
-        print_info "Backup: ${installed_binary}.backup.${ts}"
+        print_info "It stays as ${installed_binary}.backup.${ts}"
     else
         print_info "No existing binary to backup"
     fi
@@ -7523,9 +8190,12 @@ do_rebuild_go_server() {
 
     # Step 4: Replace binary
     print_step "[4/5] Deploying new binary..."
-    mkdir -p "$RUSTDESK_PATH"
-    cp "$new_binary" "$installed_binary"
-    chmod +x "$installed_binary"
+    local STAGED_SERVER_BINARY="$new_binary"
+    if ! install_staged_binary ".backup.${ts}"; then
+        systemctl start "$SERVER_SERVICE" || true
+        press_enter
+        return
+    fi
     local size
     size=$(du -h "$installed_binary" | cut -f1)
     print_success "Deployed: $installed_binary ($size)"
@@ -7545,8 +8215,7 @@ do_rebuild_go_server() {
         echo ""
         echo -e "${YELLOW}Rolling back to previous binary...${NC}"
         if [ -f "${installed_binary}.backup.${ts}" ]; then
-            cp "${installed_binary}.backup.${ts}" "$installed_binary"
-            chmod +x "$installed_binary"
+            put_binary_back "${installed_binary}.backup.${ts}"
             systemctl start neodesk-server 2>/dev/null || true
             sleep 2
             if systemctl is-active --quiet neodesk-server 2>/dev/null; then
@@ -7847,13 +8516,13 @@ do_diagnostics() {
         fi
     elif [ -f "$DB_PATH" ]; then
         local device_count online_count user_count
-        device_count=$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE is_deleted = 0" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE is_deleted = 0" 2>/dev/null || echo "0")
-        online_count=$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0 AND status = 'ONLINE'" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE status = 1 AND is_deleted = 0" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE status = 1 AND is_deleted = 0" 2>/dev/null || echo "0")
-        user_count=$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM users" 2>/dev/null || echo "0")
+        device_count=$(run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE is_deleted = 0" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE is_deleted = 0" 2>/dev/null || echo "0")
+        online_count=$(run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0 AND status = 'ONLINE'" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE status = 1 AND is_deleted = 0" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE status = 1 AND is_deleted = 0" 2>/dev/null || echo "0")
+        user_count=$(run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM users" 2>/dev/null || echo "0")
         
         echo -e "  Database type:     ${CYAN}SQLite${NC}"
         echo -e "  File:              ${DIM}$DB_PATH${NC}"
@@ -8038,7 +8707,7 @@ do_diagnostics() {
         local console_api_url=""
         # Check what URL the console is configured to use
         if [ -f "$CONSOLE_PATH/.env" ]; then
-            console_api_url=$(grep -m1 '^NEODESK_API_URL=' "$CONSOLE_PATH/.env" 2>/dev/null | cut -d= -f2-)
+            console_api_url=$(env_file_value "$CONSOLE_PATH/.env" NEODESK_API_URL)
         fi
         
         if [ -n "$console_api_url" ] && echo "$console_api_url" | grep -q '^http://'; then
@@ -8174,6 +8843,7 @@ do_uninstall() {
     # this installer placed, and the manager at its old place
     if [ "$PURGE_MODE" = true ]; then
         rm -f "$MANAGER_COMMAND"
+        rm -rf -- "$(dirname "$KNOWN_BINARIES")"
         if is_our_cli "$CLI_COMMAND"; then rm -f "$CLI_COMMAND"; fi
         if is_old_manager "$OLD_MANAGER_COMMAND"; then rm -f "$OLD_MANAGER_COMMAND"; fi
     fi
@@ -8199,6 +8869,7 @@ do_uninstall() {
         left+=("$(postgresql_left_behind "$database_url")")
     fi
     left+=("the firewall rules for the NeoDesk ports")
+    [ -f "$KNOWN_BINARIES" ] && left+=("$KNOWN_BINARIES: the SHA-256 of the server binaries put in here")
     [ -x "$MANAGER_COMMAND" ] && left+=("the command $MANAGER_COMMAND, to install again")
     is_our_cli "$CLI_COMMAND" && left+=("the command line $CLI_COMMAND")
     is_old_manager "$OLD_MANAGER_COMMAND" && left+=("the installer's older copy $OLD_MANAGER_COMMAND")
@@ -8227,6 +8898,7 @@ do_configure_ssl() {
         press_enter
         return
     fi
+    prepare_service_account || { press_enter; return; }
 
     local ssl_dir="$RUSTDESK_PATH/ssl"
     local env_file="$CONSOLE_PATH/.env"
@@ -8317,7 +8989,7 @@ do_configure_ssl() {
             local deploy_crt="$cert_path" merged_crt=""
             if [ -n "$ca_path" ] && [ -f "$ca_path" ]; then
                 merged_crt=$(mktemp)
-                cat "$cert_path" "$ca_path" > "$merged_crt"
+                { read_for_service "$cert_path" && read_for_service "$ca_path"; } > "$merged_crt"
                 deploy_crt="$merged_crt"
             fi
             if ! deploy_ssl_material_to_rustdesk_dir "$deploy_crt" "$key_path"; then
@@ -8338,7 +9010,7 @@ do_configure_ssl() {
             print_success "Custom SSL certificate configured"
             ;;
         3)
-            mkdir -p "$ssl_dir"
+            run_as_service_user mkdir -p "$ssl_dir"
             echo ""
             read -p "Enter domain name (optional, press Enter to skip): " cert_domain
 
@@ -8353,12 +9025,12 @@ do_configure_ssl() {
 
             print_step "Generating self-signed certificate..."
             print_info "SANs: $san_list"
-            openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk/C=PL" \
                 -addext "subjectAltName=$san_list" 2>/dev/null || \
-            openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk/C=PL" 2>/dev/null
@@ -8388,7 +9060,7 @@ do_configure_ssl() {
             print_warning "IMPORTANT: Go API port ${GO_API_PORT:-21114} stays HTTP for RustDesk client compatibility."
             echo ""
 
-            mkdir -p "$ssl_dir"
+            run_as_service_user mkdir -p "$ssl_dir"
             read -p "Enter domain name (optional, press Enter to skip): " cert_domain
 
             local server_ip lan_ip san_list cn
@@ -8402,12 +9074,12 @@ do_configure_ssl() {
 
             print_step "Generating Enterprise certificate..."
             print_info "SANs: $san_list"
-            openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk Enterprise/C=PL" \
                 -addext "subjectAltName=$san_list" 2>/dev/null || \
-            openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk Enterprise/C=PL" 2>/dev/null
@@ -8775,6 +9447,7 @@ do_toggle_protocol() {
     local env_file="$CONSOLE_PATH/.env"
     local go_svc_file="$SERVER_UNIT"
     local ssl_dir="$RUSTDESK_PATH/ssl"
+    prepare_service_account || { press_enter; return; }
 
     # Detect current mode (effective runtime: systemd overrides .env)
     local current_mode="HTTP"
@@ -8848,7 +9521,7 @@ do_toggle_protocol() {
                     print_info "Using existing certificate at $ssl_dir/neodesk.crt"
                     ;;
                 2)
-                    mkdir -p "$ssl_dir"
+                    run_as_service_user mkdir -p "$ssl_dir"
                     local server_ip lan_ip san_list
                     server_ip=$(get_public_ip 2>/dev/null || echo "127.0.0.1")
                     lan_ip=$(ip route get 1 2>/dev/null | awk '{print $7; exit}')
@@ -8857,12 +9530,12 @@ do_toggle_protocol() {
                     read -p "Optional DNS domain for the certificate (blank to skip): " ss_domain
                     [ -n "$ss_domain" ] && san_list="$san_list,DNS:$ss_domain"
                     print_step "Generating self-signed certificate..."
-                    openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+                    run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                         -keyout "$ssl_dir/neodesk.key" \
                         -out "$ssl_dir/neodesk.crt" \
                         -subj "/CN=${ss_domain:-$server_ip}/O=NeoDesk/C=PL" \
                         -addext "subjectAltName=$san_list" 2>/dev/null || \
-                    openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+                    run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                         -keyout "$ssl_dir/neodesk.key" \
                         -out "$ssl_dir/neodesk.crt" \
                         -subj "/CN=${ss_domain:-$server_ip}/O=NeoDesk/C=PL" 2>/dev/null
@@ -8929,7 +9602,7 @@ do_toggle_protocol() {
                     local deploy_crt="$custom_crt" merged_crt=""
                     if [ -n "$custom_ca" ] && [ -f "$custom_ca" ]; then
                         merged_crt=$(mktemp)
-                        cat "$custom_crt" "$custom_ca" > "$merged_crt"
+                        { read_for_service "$custom_crt" && read_for_service "$custom_ca"; } > "$merged_crt"
                         deploy_crt="$merged_crt"
                     fi
                     if ! deploy_ssl_material_to_rustdesk_dir "$deploy_crt" "$custom_key"; then
@@ -9060,6 +9733,7 @@ do_migrate_database() {
         press_enter
         return
     fi
+    prepare_service_account || { press_enter; return; }
     print_info "Migration tool: $(server_binary_path) migrate"
     echo ""
     local _menu_items=(
@@ -9086,10 +9760,12 @@ do_migrate_database() {
                 press_enter
                 return
             fi
+            migration_can_use r "$src_db" || return
 
             read -p "Destination (SQLite path, or postgres:// URI without the password) [new file next to source]: " dst_db
             dst_db=$(add_postgres_password "$dst_db")
             dst_db="${dst_db:-$(dirname "$src_db")/neodesk.sqlite3}"
+            is_postgres_url "$dst_db" || migration_can_use w "$(dirname "$dst_db")" || return
             if same_database "$(install_database)" "$dst_db"; then
                 print_error "$(describe_database "$dst_db") is the live database of this install: Rust → Go writes into a new database"
                 say_install_database
@@ -9144,6 +9820,7 @@ do_migrate_database() {
                 press_enter
                 return
             fi
+            migration_can_use r "$src_db" || return
 
             pg_uri=$(read_postgres_address "PostgreSQL connection URI without the password (postgres://user@host:5432/dbname): ")
             if [ -z "$pg_uri" ]; then
@@ -9235,6 +9912,7 @@ do_migrate_database() {
                 read -p "Destination SQLite file [$default_dst]: " dst_db
                 dst_db="${dst_db:-$default_dst}"
             fi
+            migration_can_use w "$(dirname "$dst_db")" || return
 
             print_info "Every table of the server and the console moves: devices, users, settings, tickets, groups, audit log and the rest."
             # The database the install runs on is replaced only after the
@@ -9299,6 +9977,7 @@ do_migrate_database() {
                 press_enter
                 return
             fi
+            migration_can_use r "$src_db" && migration_can_use w "$(dirname "$src_db")" || return
 
             print_step "Creating backup..."
             "$migrate_bin" -mode backup -src "$src_db" 2>&1
@@ -9470,9 +10149,16 @@ do_node_install() {
         rm -rf "$STAGED_SERVER_DIR"
         return 1
     fi
+    local ran=false
+    room_for_binary "$STAGED_SERVER_BINARY" || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    ! systemctl is-active --quiet "$NODE_SERVICE" 2>/dev/null || ran=true
     systemctl stop "$NODE_SERVICE" 2>/dev/null || true
     install -d -m 0755 -o root -g root "$NODE_INSTALL_DIR"
-    install_staged_binary || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    if ! install_staged_binary; then
+        rm -rf "$STAGED_SERVER_DIR"
+        [ "$ran" = false ] || systemctl start "$NODE_SERVICE" || true
+        return 1
+    fi
     rm -rf "$STAGED_SERVER_DIR"
 
     install -d -m 0700 -o root -g root "$NODE_ENV_DIR"

@@ -16,7 +16,8 @@
 # they moved into install/ and keeps itself, and by the one manual step
 # its release notes give (the new neodesk.sh once, from neode.sk), an
 # update whose binary does not start (it goes back to the binary from
-# before), and the uninstall. neodesk-setup comes from the release each
+# before), who runs the server's program and reads the files in its folders,
+# and the uninstall. neodesk-setup comes from the release each
 # run installs, never from main's raw files. The backups go to
 # /opt/neodesk-backups, and the old manager's backups in
 # /opt/rustdesk-backups move there, with nothing left at the old place
@@ -189,6 +190,17 @@ make_token() {
     rm -f "$WORK/token.json" "$jar"
 }
 
+# backup_complete WHEN: the server's own account can read all that a backup
+# holds, so Back up now in the console is complete and stops no update
+backup_complete() {
+    local dir
+    dir=$(mktemp -d)
+    chown neodesk:neodesk "$dir"
+    runuser -u neodesk -- env NEODESK_ENV_FILE=/opt/NeoDeskConsole/.env "$BIN" backup --out "$dir" > "$WORK/own-backup.log" 2>&1 \
+        || fail "$1 the server can't make a complete backup: $(tail -n 5 "$WORK/own-backup.log")"
+    rm -rf "$dir"
+}
+
 # ran_cleanly NAME LOG: LOG has no sign of a script that broke while it ran
 ran_cleanly() {
     if grep -nE 'syntax error|unexpected end of file|command not found|line [0-9]+: .*: No such file' "$2"; then
@@ -223,6 +235,7 @@ done
 curl -ksf -o /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:3375/health \
     || curl -ksf -o /dev/null https://127.0.0.1:5443/health || fail "a fresh install's console answers on neither 3375 nor 5443"
 if curl -ksf -o /dev/null --max-time 3 http://127.0.0.1:5000/health; then fail "a fresh install answers on 5000"; fi
+backup_complete "after a fresh install"
 grep -qx 'CONSOLE_PORT=3375' /opt/NeoDeskConsole/.env || fail "a fresh install's .env does not name 3375: $(grep PORT /opt/NeoDeskConsole/.env 2>&1)"
 
 echo "== the command line for every user"
@@ -289,7 +302,113 @@ grep -qE 'neodesk-server is up to date|Updated to' "$WORK/update.log" || fail "t
 new_layout "after neodesk --update" "$WORK/newest.sh"
 cmp -s "$CLI" "$WORK/neodesk-server-next" || fail "the update did not copy the new binary to $CLI"
 ls "$BACKUPS"/neodesk_backup_*.tar.gz >/dev/null 2>&1 || fail "the update left no backup in $BACKUPS"
+backup_complete "after neodesk --update"
 [ ! -e "$OLD_BACKUPS" ] || fail "$OLD_BACKUPS is there after a fresh install and an update"
+
+echo "== files in the server's folders are read as its account"
+# in_installer CODE: CODE with the installer's functions, for this install
+in_installer() {
+    { printf 'set --\nsource %q\nRUSTDESK_PATH=/opt/neodesk CONSOLE_PATH=/opt/NeoDeskConsole\n' "$SCRIPT_ROOT/install/neodesk.sh"; printf '%s\n' "$1"; } > "$WORK/in-installer.sh"
+    bash "$WORK/in-installer.sh" < /dev/null 2>&1
+}
+SECRET=/root/nd-only-root-reads
+printf 'DATABASE_URL=only root reads this\n' > "$SECRET"
+chmod 600 "$SECRET"
+# not_shown WHAT: the text of $SECRET is in no file below the server's folders
+not_shown() {
+    if grep -rlsa 'only root reads this' /opt/neodesk /opt/NeoDeskConsole; then fail "$1 (files above)"; fi
+}
+as_account() { runuser -u neodesk -- "$@"; }
+as_account cp -p /opt/neodesk/ssl/neodesk.key /opt/neodesk/ssl/key.kept
+as_account ln -sfn "$SECRET" /opt/neodesk/ssl/neodesk.key
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/neodesk.key"') \
+    && fail "a key the account can't read was put in: $out"
+not_shown "the certificate made in place took a file the account can't read"
+as_account ln -sfn "$SECRET" /opt/neodesk/ssl/given.key
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/given.key"') \
+    && fail "a given key the account can't read was put in: $out"
+not_shown "a given key below the server's folder was not read as the service account"
+as_account rm -f /opt/neodesk/ssl/given.key
+# The same behind a link above it, and with the folder ssl as one
+mkdir -m 700 /root/nd-given
+cp "$SECRET" /root/nd-given/neodesk.crt
+cp "$SECRET" /root/nd-given/neodesk.key
+as_account ln -s /root/nd-given /opt/neodesk/given
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/given/neodesk.crt" "$RUSTDESK_PATH/given/neodesk.key"') \
+    && fail "a given certificate behind a link was put in: $out"
+not_shown "a given certificate behind a link was not read as the service account"
+as_account mv /opt/neodesk/ssl /opt/neodesk/ssl.kept
+as_account ln -s /root/nd-given /opt/neodesk/ssl
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/neodesk.key"') \
+    && fail "a certificate folder behind a link counts as put in: $out"
+case "$out" in *"can't read /opt/neodesk/ssl/neodesk.crt"*) ;; *) fail "the link is not said: $out" ;; esac
+as_account rm /opt/neodesk/ssl /opt/neodesk/given
+as_account mv /opt/neodesk/ssl.kept /opt/neodesk/ssl
+rm -rf /root/nd-given
+as_account mv -fT /opt/neodesk/ssl/key.kept /opt/neodesk/ssl/neodesk.key
+# The settings behind a link are what the account may read
+as_account mv /opt/NeoDeskConsole/.env /opt/NeoDeskConsole/env.kept
+as_account ln -s "$SECRET" /opt/NeoDeskConsole/.env
+out=$(in_installer 'env_database_url "$CONSOLE_PATH/.env"')
+case "$out" in *"only root reads this"*) fail "the settings were not read as the service account" ;; esac
+as_account mv -fT /opt/NeoDeskConsole/env.kept /opt/NeoDeskConsole/.env
+# Root's environment stays with root, the commands get their settings
+out=$(ND_ROOTS_TOKEN=token UPDATE_GITHUB_BRANCH=dev in_installer 'run_as_service_user env')
+case "$out" in *ND_ROOTS_TOKEN*) fail "root's environment went along: $out" ;; esac
+case "$out" in *UPDATE_GITHUB_BRANCH=dev*HOME=/*|*HOME=/*UPDATE_GITHUB_BRANCH=dev*) ;; *) fail "the settings of the commands did not go along: $out" ;; esac
+# The admin's sign-in goes into the data folder itself
+as_account mv /opt/NeoDeskConsole/data /opt/NeoDeskConsole/data.kept
+as_account ln -s /tmp /opt/NeoDeskConsole/data
+in_installer 'save_admin_credentials "$CONSOLE_PATH/data/.admin_credentials" secret test' > /dev/null || true
+[ ! -e /tmp/.admin_credentials ] || fail "the admin's sign-in went behind a link"
+as_account rm /opt/NeoDeskConsole/data
+as_account mv /opt/NeoDeskConsole/data.kept /opt/NeoDeskConsole/data
+in_installer 'save_admin_credentials "$CONSOLE_PATH/data/.admin_credentials" secret test' > /dev/null
+[ "$(stat -c '%U %a' /opt/NeoDeskConsole/data/.admin_credentials)" = "root 600" ] || fail "the admin's sign-in was not saved"
+rm -f /opt/NeoDeskConsole/data/.admin_credentials
+# Only a folder root alone may write counts as certbot's
+in_installer 'only_root_writes /etc/ssl && ! only_root_writes /opt/neodesk/ssl && ! only_root_writes /tmp && ! only_root_writes /etc/../tmp' \
+    || fail "the folders only root writes are told apart wrongly"
+
+echo "== the server's program runs as its own account"
+# One that notes who runs it, on which terminal, and goes on as the binary
+printf '#!/bin/sh\n# upgrade-env --from FILE, backup [--out DIR], verify-release --manifest FILE, neodesk-setup\necho "$(id -u) $(ps -o tty= -p $$)" >> /var/lib/neodesk/ran\nexec /opt/neodesk/real/neodesk-server "$@"\n' > "$WORK/noting-server"
+runuser -u neodesk -- sh -c 'cd /opt/neodesk && mkdir -p real && mv neodesk-server real/ && cat > neodesk-server && chmod 755 neodesk-server' < "$WORK/noting-server"
+script -qec 'neodesk --check-permissions' /dev/null > /dev/null 2>&1 < /dev/null || fail "neodesk --check-permissions on a terminal failed"
+RELEASE_BASE_URL="$NEXT" neodesk --update --binary "$WORK/neodesk-server-next" --skip-verify < /dev/null > "$WORK/noting-update.log" 2>&1 \
+    || fail "the update failed: $(tail -n 40 "$WORK/noting-update.log")"
+[ -s /var/lib/neodesk/ran ] || fail "the server's program did not run"
+if grep -v "^$(id -u neodesk) ?$" /var/lib/neodesk/ran; then fail "the server's program ran as another account or on the terminal (lines above)"; fi
+rm -rf /var/lib/neodesk/ran /opt/neodesk/real
+new_layout "after the update of that program" "$WORK/newest.sh"
+# The copy for the command line is read as the account, has an end, and is
+# readable by others once it is checked
+printf 'only root reads this\n' > "$SECRET"
+chmod 600 "$SECRET"
+as_account mv "$BIN" "$BIN.kept"
+for target in "$SECRET" /dev/zero; do
+    as_account ln -sfn "$target" "$BIN"
+    out=$(in_installer "copy=$WORK/copy; : > \$copy; chmod 600 \$copy
+        fetch_release_file() { stat -c 'mode %a' \$copy; head -c 100 \$copy | tr -d '\\0'; echo 404; }
+        installed_version() { :; }
+        fetch_release_file x y z
+        checked_server_binary \$copy && echo checked
+        stat -c 'size %s' \$copy") || true
+    case "$out" in *"only root reads this"*|*checked*) fail "the copy took $target: $out" ;; esac
+    case "$out" in *"mode 600"*) ;; *) fail "the copy was open before its check: $out" ;; esac
+    [ "$(stat -c %a "$WORK/copy")" = 600 ] || fail "the copy is open before it is checked"
+    [ "$(stat -c %s "$WORK/copy")" -le 419430400 ] || fail "the copy has no end"
+    rm -f "$WORK/copy"
+done
+# A pipe in the program's place says nothing and holds nothing up
+as_account rm -f "$BIN"
+as_account mkfifo -m 755 "$BIN"
+out=$(timeout 20 bash -c "$(declare -f in_installer); SCRIPT_ROOT='$SCRIPT_ROOT' WORK='$WORK'
+    in_installer 'binary_has_subcommands || binary_verifies_releases || echo \"no program\"; echo \"sum \$(file_sum \"\$(server_binary_path)\")\"'") || fail "a pipe in the program's place held the installer up: $out"
+case "$out" in *"no program"*"sum"*) ;; *) fail "a pipe in the program's place: $out" ;; esac
+as_account rm -f "$BIN"
+rm -f "$SECRET"
+as_account mv -fT "$BIN.kept" "$BIN"
 
 echo "== an update whose binary does not come up goes back"
 # A binary that answers -version and names the commands of a release, but
@@ -340,6 +459,7 @@ ran_cleanly "the manual step" "$WORK/manual-step.log"
 grep -qxF /releases/download/v9.9.10/neodesk.sh "$WORK/served" || fail "the manual step did not take neodesk-setup from the release"
 hash -r
 new_layout "after the manual step" "$WORK/newest.sh"
+backup_complete "after the update from 3.6.0-rc.4"
 out=$(neodesk --check-permissions < /dev/null 2>&1) || fail "neodesk --check-permissions after the manual step: $out"
 case "$out" in *"management capabilities are ready"*) ;; *) fail "the first call after the manual step: $out" ;; esac
 # The old manager's backups moved, and nothing is left at the old place

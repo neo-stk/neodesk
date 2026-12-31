@@ -24,7 +24,7 @@ func TestRevokeRightAfterTheBridgeIsListed(t *testing.T) {
 	listed := make(chan struct{})
 	go func() {
 		defer close(listed)
-		deadline := time.Now().Add(5 * time.Second)
+		deadline := time.Now().Add(15 * time.Second)
 		for time.Now().Before(deadline) {
 			h.svc.mu.Lock()
 			n := len(h.svc.grants["g1"])

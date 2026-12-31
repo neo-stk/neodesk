@@ -107,6 +107,26 @@ describe('a key held while the focus moves to a control of the page', () => {
 	});
 });
 
+describe('the wheel in a CDAP session', () => {
+	test('a touchpad gives a notch per 50 pixels, not per event', () => {
+		const canvas = document.createElement('canvas');
+		const session = new CDAPSession(canvas, { deviceId: 'cdap-1' });
+		const sent: unknown[] = [];
+		session._send = (m: unknown) => void sent.push(m);
+		session._connected = true;
+		session._bindInput();
+		for (let i = 0; i <= 10; i++) {
+			const e = new WheelEvent('wheel', { deltaY: 10, cancelable: true });
+			Object.defineProperty(e, 'timeStamp', { value: 1000 + i * 10 });
+			canvas.dispatchEvent(e);
+			expect(e.defaultPrevented).toBe(true);
+		}
+		expect(sent).toHaveLength(3);
+		expect(sent[0]).toMatchObject({ deltaX: 0, deltaY: -1 });
+		session._unbindInput();
+	});
+});
+
 describe('a mouse button held on a CDAP device', () => {
 	function pressed() {
 		const canvas = document.createElement('canvas');

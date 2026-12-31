@@ -65,7 +65,7 @@
  *   openMeshTerminal(d)          wide sheet with a shell (mesh.terminal)
  *   openMeshFiles(d)             file browser in the viewer (mesh.files and device.connect)
  *   runMeshCommand(d)            (mesh.terminal)     linkMeshPeer(d) (cdap.command)
- *   meshShareLink(d)             view-only desktop link (device.connect)
+ *   meshShareLink(d)             view-only desktop link (device.connect and guest.create)
  *   openPortRelay(d, udp)        TCP or UDP relay sheet (device.connect)
  *   meshPower(d, action)         wake, sleep, reset, off (mesh.power)
  *
@@ -713,26 +713,33 @@ export function toggleBan(d: DeviceLike): Promise<boolean> {
  * The new key a reinstalled or reset computer brought to an invite becomes
  * its key: it can rejoin with the invite, its old tokens and sessions end.
  */
-export async function approveNewKey(d: DeviceLike): Promise<boolean> {
+export async function approveNewKey(d: DeviceLike, key: { key_hash?: string | null }): Promise<boolean> {
 	if (!can('enrollment.approve')) return false;
+	const effect = tf(
+		'device_detail.approve_key_effect',
+		'{device} can then rejoin with its invite. Its old device tokens and sessions end. Approve only a key you expect, such as after a reinstall.',
+		{ device: deviceLabel(d) }
+	);
+	const signin = tf(
+		'device_detail.approve_key_signin',
+		'Sign-in details saved for the device are deleted and have to be entered again.'
+	);
 	const ok = await confirm({
 		title: tf('device_detail.approve_key_title', 'Approve new key?'),
-		message: tf(
-			'device_detail.approve_key_effect',
-			'{device} can then rejoin with its invite. Its old device tokens and sessions end. Approve only a key you expect, such as after a reinstall.',
-			{ device: deviceLabel(d) }
-		),
+		message: `${effect} ${signin}`,
 		confirmLabel: tf('device_detail.approve_key', 'Approve new key')
 	});
 	if (!ok) return false;
 	try {
-		await devicesApi.approveDeviceKey(d.id);
+		await devicesApi.approveDeviceKey(d.id, key.key_hash ?? '');
 		toast.success(
 			tf('device_detail.approve_key_done', 'New key approved. The computer can rejoin with its invite now.')
 		);
 		devicesChanged(d.id);
 		return true;
 	} catch (err) {
+		// Another key may wait by now: show that one
+		devicesChanged(d.id);
 		return fail(err, 'errors.server_error');
 	}
 }
@@ -1099,7 +1106,7 @@ export async function linkMeshPeer(d: DeviceLike): Promise<boolean> {
 }
 
 export async function meshShareLink(d: DeviceLike): Promise<boolean> {
-	if (!meshOnline(d) || !can('device.connect')) return false;
+	if (!meshOnline(d) || !can('device.connect') || !can('guest.create')) return false;
 	const done = await ask('mesh-share', {
 		device: d,
 		create: async (ttl) => {
@@ -1245,12 +1252,13 @@ export function deviceMenu(
 			);
 		if (can('cdap.command'))
 			mesh.push(item('mesh-link-peer', tf('mesh.link_peer', 'Link peer'), ICONS.link, () => linkMeshPeer(d)));
-		if (canConnect) {
+		if (canConnect && can('guest.create'))
 			mesh.push(
 				item('mesh-share', tf('mesh.share_link', 'Guest desktop link'), ICONS.guest_link, () =>
 					meshShareLink(d)
 				)
 			);
+		if (canConnect) {
 			mesh.push(
 				item('mesh-port-tcp', tf('mesh.port_tcp', 'TCP port relay'), ICONS.network_port, () =>
 					openPortRelay(d, false)

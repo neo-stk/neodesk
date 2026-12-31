@@ -241,8 +241,9 @@ func (h *Hub) waitMail(ctx context.Context, c chatstore.Conversation, server, la
 	}
 	if preview {
 		if msg, err := h.opts.Store.Get(ctx, c.LastMessageID); err == nil && msg.From.Kind == chatstore.KindDevice && !msg.Deleted() {
-			quote := cutChars(strings.Join(strings.Fields(msg.Text), " "), mailPreview)
-			if len([]rune(msg.Text)) > mailPreview {
+			text := strings.Join(strings.Fields(msg.Text), " ")
+			quote := cutChars(text, mailPreview)
+			if quote != text {
 				quote += "…"
 			}
 			if quote != "" {

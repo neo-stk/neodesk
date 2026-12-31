@@ -53,7 +53,6 @@
 		checkState,
 		componentRows,
 		goVersionNumber,
-		hasServerUpdate,
 		installBlocked,
 		isDockerHelper,
 		isDockerMode,
@@ -108,7 +107,6 @@
 	const docker = $derived(!dockerHelper && isDockerMode(check));
 	const remoteSha = $derived(phase === 'available' ? (check?.remote_sha ?? null) : null);
 	const availableVersion = $derived(phase === 'available' ? check?.latest_version || null : null);
-	const serverPart = $derived(hasServerUpdate(changes));
 	const notice = $derived(preflightNotice(preflight));
 	const blocked = $derived(installBlocked(preflight));
 
@@ -154,7 +152,7 @@
 				if (data.remote_sha) {
 					try {
 						changes = await getUpdateChanges(data.remote_sha);
-						if (hasServerUpdate(changes) && !isDockerMode(data)) void loadServerInfo();
+						if (!isDockerMode(data)) void loadServerInfo();
 					} catch {
 						changesFailed = true;
 					}
@@ -177,7 +175,7 @@
 			return;
 		}
 		try {
-			preflight = await getUpdatePreflight(serverPart ? { sha: remoteSha } : null);
+			preflight = await getUpdatePreflight({ sha: remoteSha });
 		} catch {
 			preflight = { ready: true, issues: [], warnings: [] };
 		}
@@ -326,7 +324,7 @@
 		}
 		let warnings: string[] = [];
 		try {
-			const pf = await getUpdatePreflight(serverPart ? { sha: remoteSha } : null);
+			const pf = await getUpdatePreflight({ sha: remoteSha });
 			if (pf.ready === false && pf.issues.length) {
 				toast.error(pf.issues.join('; '));
 				return;
@@ -356,7 +354,7 @@
 			clock: () => formatTime(Date.now(), { seconds: true })
 		});
 		run = r;
-		void r.run(remoteSha, create_backup, serverPart).then(() => {
+		void r.run(remoteSha, create_backup).then(() => {
 			void loadLastResult();
 			void loadBinaryStatus();
 		});
@@ -632,28 +630,26 @@
 									text={`${t('updates.total_files')}: {n}`}
 									values={{ n: changes.total_files ?? 0 }}
 								/>
-								{#if serverPart}
-									<div class="stack">
-										<p>
-											<strong>{t('updates.include_server')}</strong>
-											{#if docker}{:else if serverInfo}
-												{@const tools = buildTools(serverInfo)}
-												<Status tone={tools.tone} label={t(tools.key)} />
-											{:else if serverInfoFailed}
-												<Status tone="warning" label={t('updates.go_check_failed')} />
-											{:else}
-												<Status tone="waiting" label={t('updates.checking_go')} />
-											{/if}
-										</p>
-										{#if !docker}<p class="hint">{t('updates.auto_strategy_hint')}</p>{/if}
-										{#if serverInfo}
-											<Facts items={toolsFacts} />
-											{#if toolchainWillInstall(serverInfo)}<p class="hint">
-													{t('updates.toolchain_will_install')}
-												</p>{/if}
+								<div class="stack">
+									<p>
+										<strong>{t('updates.include_server')}</strong>
+										{#if docker}{:else if serverInfo}
+											{@const tools = buildTools(serverInfo)}
+											<Status tone={tools.tone} label={t(tools.key)} />
+										{:else if serverInfoFailed}
+											<Status tone="warning" label={t('updates.go_check_failed')} />
+										{:else}
+											<Status tone="waiting" label={t('updates.checking_go')} />
 										{/if}
-									</div>
-								{/if}
+									</p>
+									{#if !docker}<p class="hint">{t('updates.auto_strategy_hint')}</p>{/if}
+									{#if serverInfo}
+										<Facts items={toolsFacts} />
+										{#if toolchainWillInstall(serverInfo)}<p class="hint">
+												{t('updates.toolchain_will_install')}
+											</p>{/if}
+									{/if}
+								</div>
 							{/if}
 							<div class="form-column stack">
 								<!-- Docker installs without the host updater update on the host (BUGS L407) -->
@@ -748,7 +744,7 @@
 		<ul class="confirm-list">
 			<li>{create_backup ? t('updates.confirm_with_backup') : t('updates.confirm_no_backup')}</li>
 			{#each scopeItems as item, i (i)}<li>{item}</li>{/each}
-			{#if serverPart}<li>{t('updates.auto_strategy_hint')}</li>{/if}
+			<li>{t('updates.auto_strategy_hint')}</li>
 		</ul>
 		{#each confirmInstall.warnings as w, i (i)}
 			<p class="hint">{w}</p>

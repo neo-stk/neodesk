@@ -75,7 +75,7 @@ export function viewFromParams(params: Pick<URLSearchParams, 'get'>): UserListVi
 	const column = oneOf(SORT_COLUMNS, params.get('sort'));
 	return {
 		search: params.get('search')?.trim() ?? '',
-		role: /^[a-z_]{1,40}$/.test(role) ? role : '',
+		role: /^[a-z0-9_]{1,47}$/.test(role) ? role : '',
 		org: org.length <= 100 ? org : '',
 		state: oneOf(STATE_FILTERS, params.get('state')),
 		twoFactor: oneOf(TWO_FACTOR_FILTERS, params.get('2fa')),

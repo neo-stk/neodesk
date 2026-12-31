@@ -27,6 +27,7 @@
 	import User from '#lib/ui/User.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import Version from '#lib/ui/Version.svelte';
+	import KeyRequestLines from '../KeyRequestLines.svelte';
 	import { approveNewKey } from '../actions.svelte.ts';
 	import { typeLabel } from '../model.ts';
 	import {
@@ -72,6 +73,8 @@
 		Array.isArray(identity.capabilities) ? identity.capabilities.map(text).filter(Boolean).join(', ') : ''
 	);
 	const fleetTasks = $derived.by(() => {
+		// Unattended access below says it, with what helps
+		if (identity.waits_for_administrator === true) return '';
 		const restriction = fleetRestrictionOf(device);
 		if (restriction) return restriction;
 		if (identity.fleet_admin === false) return t('fleet.task_type_script');
@@ -252,21 +255,10 @@
 {#if device.key_request}
 	{@const req = device.key_request}
 	<Notice tone="warning" title={tf('device_detail.key_request_title', 'New key')} role="note">
-		<p>
-			{tf(
-				'device_detail.key_request_line',
-				'{hostname} tried to rejoin from {ip} on {date} with a new key ({fingerprint}). A reinstall or a reset makes a new key.',
-				{
-					hostname: req.hostname || device.id,
-					ip: req.ip ?? '',
-					date: req.requested_at ? formatDateTime(req.requested_at) : '',
-					fingerprint: req.fingerprint ?? ''
-				}
-			)}
-		</p>
+		<KeyRequestLines id={device.id} request={req} />
 		<p>{tf('device_detail.key_request_what', 'Delete the device or approve the new key.')}</p>
 		{#if can('enrollment.approve')}
-			<Button size="sm" onclick={() => void approveNewKey(device)}
+			<Button size="sm" onclick={() => void approveNewKey(device, req)}
 				>{tf('device_detail.approve_key', 'Approve new key')}</Button
 			>
 		{/if}

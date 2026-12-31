@@ -285,6 +285,8 @@
 	let rttState = $state<'loading' | 'ready' | 'error'>('loading');
 	let rttError = $state('');
 	let rttRequest = 0;
+	/** The target whose answer is shown: loading it again keeps what is there */
+	let rttKnown: string | null = null;
 
 	// Start with a target that has been checked, so there is something to draw
 	$effect(() => {
@@ -302,15 +304,17 @@
 		const id = rttId;
 		if (!id) return;
 		const req = ++rttRequest;
-		if (!rtt) rttState = 'loading';
+		if (rttKnown !== id) rttState = 'loading';
 		try {
 			const history = await targetHistory(id, 100);
 			if (req !== rttRequest) return;
 			rtt = rttPoints(history, parseDate);
 			rttState = 'ready';
+			rttKnown = id;
 		} catch (err) {
 			if (req !== rttRequest) return;
 			rtt = null;
+			rttKnown = null;
 			rttState = 'error';
 			rttError = errorText(err);
 		}
@@ -472,6 +476,7 @@
 										(v) => {
 											rttId = v;
 											rtt = null;
+											rttKnown = null;
 											void loadRtt();
 										}
 									}

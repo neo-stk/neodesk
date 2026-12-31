@@ -199,7 +199,9 @@ type commandList struct {
 // commands answers GET commands?device_id=&status=&limit=: the commands
 // of the devices in the account's device scope, the one created last
 // first, each without its result (see listCommands). The open ones of
-// the answer first take the state of their fleet runs. Each filter is one
+// the answer first take the state of their fleet runs, and with a status
+// filter all the open ones do, since any of them may have come to that
+// status meanwhile. Each filter is one
 // text, and an empty one does not filter; the limit is limitOf's.
 // Anything else is refused with 400.
 func (h *handlers) commands(w http.ResponseWriter, r *http.Request) {
@@ -222,10 +224,19 @@ func (h *handlers) commands(w http.ResponseWriter, r *http.Request) {
 		filter.Devices = scope.IDs()
 		filter.Limited = true
 	}
+	if filter.Status != "" {
+		open := filter
+		open.Status, open.Open, open.Limit = "", true, maxRows
+		waiting, err := listCommands(r.Context(), h.db, open)
+		if err != nil {
+			h.serverError(w, r, "Commands list error", err)
+			return
+		}
+		h.settle(r.Context(), waiting)
+	}
 	commands, err := listCommands(r.Context(), h.db, filter)
-	if err == nil && h.settle(r.Context(), commands) {
-		// What the answer shows took a new state: read it again, so a
-		// status filter still holds
+	if err == nil && filter.Status == "" && h.settle(r.Context(), commands) {
+		// What the answer shows took a new state: read it again
 		commands, err = listCommands(r.Context(), h.db, filter)
 	}
 	if err != nil {

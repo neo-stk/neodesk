@@ -7,7 +7,6 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -20,9 +19,7 @@
 {#if step}
 	<nav class="guide-return" aria-label={t('setup_guide.title')}>
 		<a href={link('/')}><Icon name="arrow_back" class="guide-back" />{t('setup_guide.back')}</a>
-		<span class="guide-return-step"
-			>{t('setup_guide.back_step', { step: formatNumber(t(stepTitleKey(step))) })}</span
-		>
+		<span class="guide-return-step">{t('setup_guide.back_step', { step: t(stepTitleKey(step)) })}</span>
 	</nav>
 {/if}
 

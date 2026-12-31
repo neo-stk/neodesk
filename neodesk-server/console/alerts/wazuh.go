@@ -11,7 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -467,7 +469,11 @@ func (e *Engine) raiseWazuhList(ctx context.Context, list []WazuhAlert, held map
 	}
 	scopes := map[string]map[string]bool{}
 	raised := 0
-	braked := map[string]bool{}
+	// The parts the brake paused, by rule and brakeKey
+	braked, err := brakedParts(ctx, e.opts.DB)
+	if err != nil {
+		return 0, err
+	}
 	for _, a := range list {
 		for _, rule := range rules {
 			if err := ctx.Err(); err != nil {
@@ -475,7 +481,7 @@ func (e *Engine) raiseWazuhList(ctx context.Context, list []WazuhAlert, held map
 			}
 			id := rule.ID.ToString()
 			wr := parts[id]
-			if wr == nil || braked[id] || !wr.Matches(a) {
+			if wr == nil || braked[id+" "+a.brakeKey()] || !wr.Matches(a) {
 				continue
 			}
 			if rule.ScopeDeviceID.Truthy() && rule.ScopeDeviceID.ToString() != a.DeviceID {
@@ -516,10 +522,10 @@ func (e *Engine) raiseWazuhList(ctx context.Context, list []WazuhAlert, held map
 				held[a.RowID] = h
 			}
 			raised++
-			if stop, err := e.brake(ctx, rule, wr); err != nil {
+			if stop, err := e.brake(ctx, rule, wr, a); err != nil {
 				return raised, err
 			} else if stop {
-				braked[id] = true
+				braked[id+" "+a.brakeKey()] = true
 			}
 		}
 	}
@@ -694,7 +700,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 		if a.DeviceID != "" {
 			device = jsbind.String(a.DeviceID)
 		}
-		e.mailAlert(
+		e.mailOrDrop(
 			mail.Alert{Severity: severity, DeviceID: device, Message: jsbind.String(message), TriggeredAt: jsbind.String(triggeredAt), WazuhReading: a.Reading()},
 			mail.AlertRule{
 				Name: rule.Name, Description: rule.Description, ConditionType: rule.ConditionType,
@@ -781,15 +787,113 @@ func clipText(s string, n int) string {
 	return s
 }
 
-// brake pauses a rule that raised more than its brake_per_hour_count
-// alerts within the last hour, in one transaction per rule that holds the
-// rule's row: the count, the pause (with no end, by "brake", until a
-// person resumes the rule), the notice (one NeoDesk alert about it,
-// NeoDesk's own, without the source wazuh) and its event and audit entry
-// queued as work. Two polls that brake at once pause and announce once;
-// a crash after the pause still sends the notice. stop is true when the
-// rule is paused by the brake.
-func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule) (stop bool, err error) {
+// brakeKey names the part of a rule the brake counts and pauses on its
+// own: the alerts of one connection about the devices of one organization,
+// or about its agents linked to no device. It stands in device_id of the
+// pause's row, where no device has it: a console that doesn't know it reads
+// a mute of an unknown device.
+func (a WazuhAlert) brakeKey() string {
+	if a.DeviceID == "" {
+		return brakePrefix + a.ConnectionID + "|" + brakeAgents + a.OrgID
+	}
+	return brakePrefix + a.ConnectionID + "|" + brakeDevices + a.OrgID
+}
+
+const (
+	brakePrefix  = "wazuh|"
+	brakeDevices = "devices|"
+	brakeAgents  = "agents|"
+)
+
+// BrakedPart reads the connection and the organization ("" for none) of a
+// pause's device_id. ok is false for a device or a pause of the whole rule.
+func BrakedPart(deviceID string) (connectionID, orgID string, ok bool) {
+	rest, ok := strings.CutPrefix(deviceID, brakePrefix)
+	if !ok {
+		return "", "", false
+	}
+	part := strings.SplitN(rest, "|", 3)
+	if len(part) != 3 {
+		return "", "", false
+	}
+	return part[0], part[2], true
+}
+
+// brakedParts are the parts of rules the brake paused, as "<rule> <key>".
+func brakedParts(ctx context.Context, db *store.DB) (map[string]bool, error) {
+	rows, err := db.Query(ctx, `SELECT rule_id, device_id FROM maintenance_snoozes WHERE until_ms = 0 AND device_id <> '' AND created_by = ?`, brakeBy)
+	if err != nil {
+		return nil, fmt.Errorf("read the paused parts of the rules: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var rule int64
+		var key string
+		if err := rows.Scan(&rule, &key); err != nil {
+			return nil, fmt.Errorf("read a paused part of a rule: %w", err)
+		}
+		out[strconv.FormatInt(rule, 10)+" "+key] = true
+	}
+	return out, rows.Err()
+}
+
+// resumedKey in settings holds when a person last resumed a rule: the brake
+// counts the alerts since.
+func resumedKey(ruleID int64) string { return "wazuh_brake_resumed_" + strconv.FormatInt(ruleID, 10) }
+
+// ResumeWazuhRule ends the brake's pauses of a rule's parts and has the
+// brake count from now on. It reports whether there was one.
+func ResumeWazuhRule(ctx context.Context, db *store.DB, ruleID int64) (bool, error) {
+	var ended int64
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE alert_rule_wazuh SET brake_per_hour = brake_per_hour WHERE rule_id = ?`, ruleID); err != nil {
+			return fmt.Errorf("hold the rule: %w", err)
+		}
+		res, err := tx.Exec(ctx, `DELETE FROM maintenance_snoozes WHERE rule_id = ? AND device_id <> '' AND until_ms = 0 AND created_by = ?`, ruleID, brakeBy)
+		if err != nil {
+			return fmt.Errorf("resume the rule: %w", err)
+		}
+		ended, _ = res.RowsAffected()
+		var now string
+		if err := tx.QueryRow(ctx, tx.Pick(`SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&now); err != nil {
+			return fmt.Errorf("read the database's time: %w", err)
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, resumedKey(ruleID), now)
+		return err
+	})
+	return ended > 0, err
+}
+
+// ForgetWazuhRule removes what the brake keeps of a rule that is gone.
+func ForgetWazuhRule(ctx context.Context, db *store.DB, ruleID int64) error {
+	_, err := db.Exec(ctx, `DELETE FROM settings WHERE key = ?`, resumedKey(ruleID))
+	return err
+}
+
+// brake pauses the part of a rule (brakeKey) that raised more than its
+// brake_per_hour_count alerts within the last hour, or since a person last
+// resumed the rule, in one transaction per rule that holds the rule's row:
+// the count, the pause (with no end, by "brake", until a person resumes the
+// rule), the notice (one NeoDesk alert about it, NeoDesk's own, without the
+// source wazuh) and its event and audit entry queued as work. The rule goes
+// on for the other connections and organizations. Two polls that brake at
+// once pause and announce once; a crash after the pause still sends the
+// notice. stop is true when that part is paused.
+func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule, a WazuhAlert) (stop bool, err error) {
+	key := a.brakeKey()
+	connection := brakePrefix + a.ConnectionID + "|"
+	part := a.ConnectionName
+	if part == "" {
+		part = a.ConnectionID
+	}
+	if a.ServerConnection && a.OrgID != "" {
+		part += ", organization " + a.OrgID
+	}
+	if a.DeviceID == "" {
+		part += ", agents without a device"
+	}
 	limit := wr.BrakePerHour
 	if limit < 1 {
 		limit = DefaultBrakePerHour
@@ -805,19 +909,28 @@ func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule) (stop bool
 			return fmt.Errorf("hold the rule: %w", err)
 		}
 		var braked int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM maintenance_snoozes WHERE rule_id = ? AND device_id = '' AND until_ms = 0 AND created_by = ?`,
-			ruleID, brakeBy).Scan(&braked); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM maintenance_snoozes WHERE rule_id = ? AND device_id = ? AND until_ms = 0 AND created_by = ?`,
+			ruleID, key, brakeBy).Scan(&braked); err != nil {
 			return fmt.Errorf("read the rule's pause: %w", err)
 		}
 		if braked > 0 {
 			stop = true
 			return nil
 		}
+		resumed := "1970-01-01T00:00:00.000Z"
+		if err := tx.QueryRow(ctx, `SELECT value FROM settings WHERE key = ?`, resumedKey(ruleID)).Scan(&resumed); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("read when the rule was resumed: %w", err)
+		}
+		linked := "IS NOT NULL"
+		if a.DeviceID == "" {
+			linked = "IS NULL"
+		}
 		var n int
-		if err := tx.QueryRow(ctx, tx.Pick(
-			`SELECT COUNT(*) FROM alert_history WHERE rule_id = ? AND source = 'wazuh' AND datetime(triggered_at) > datetime('now', '-1 hours')`,
-			`SELECT COUNT(*) FROM alert_history WHERE rule_id = ? AND source = 'wazuh' AND triggered_at > NOW() - INTERVAL '1 hour'`),
-			ruleID).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM alert_history WHERE rule_id = ? AND source = 'wazuh' AND device_id `+linked+`
+			AND substr(external_id, 1, ?) = ? AND COALESCE(org_id, '') = ? AND `+tx.Pick(
+			`datetime(triggered_at) > datetime('now', '-1 hours') AND julianday(triggered_at) > julianday(?)`,
+			`triggered_at > NOW() - INTERVAL '1 hour' AND triggered_at > CAST(CAST(? AS TEXT) AS TIMESTAMPTZ)`),
+			ruleID, len(connection), connection, a.OrgID, resumed).Scan(&n); err != nil {
 			return fmt.Errorf("count the rule's alerts: %w", err)
 		}
 		if n <= limit {
@@ -825,15 +938,15 @@ func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule) (stop bool
 		}
 		// The pause, with no end
 		now := time.Now().UnixMilli()
-		if _, err := tx.Exec(ctx, `DELETE FROM maintenance_snoozes WHERE rule_id = ? AND device_id = ''`, ruleID); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM maintenance_snoozes WHERE rule_id = ? AND device_id = ?`, ruleID, key); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO maintenance_snoozes (id, rule_id, device_id, until_ms, created_by, created_by_id, created_ms)
-			VALUES (?, ?, '', 0, ?, 0, ?)`, "sz_brake_"+strconv.FormatInt(ruleID, 10)+"_"+strconv.FormatInt(now, 10), ruleID, brakeBy, now); err != nil {
+			VALUES (?, ?, ?, 0, ?, 0, ?)`, "sz_brake_"+uuid.NewString(), ruleID, key, brakeBy, now); err != nil {
 			return fmt.Errorf("pause the rule: %w", err)
 		}
 		// The notice and what it sends
-		message = name + ": paused itself after " + strconv.Itoa(n) + " alerts from Wazuh within an hour (brake " + strconv.Itoa(limit) +
+		message = name + ": paused itself for " + part + " after " + strconv.Itoa(n) + " alerts from Wazuh within an hour (brake " + strconv.Itoa(limit) +
 			"). Resume it once the cause is found."
 		var triggeredAt string
 		if err := tx.QueryRow(ctx, tx.Pick(`SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
@@ -854,7 +967,7 @@ func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule) (stop bool
 		}
 		// The notice's number tells this pause's entry from an earlier one's
 		// (auditOnce)
-		details := "Rule #" + rule.ID.ToString() + ": " + name + ", paused by the brake: it raised " + strconv.Itoa(n) +
+		details := "Rule #" + rule.ID.ToString() + ": " + name + ", paused by the brake for " + part + ": it raised " + strconv.Itoa(n) +
 			" alerts from Wazuh within an hour, more than its brake of " + strconv.Itoa(limit) + " (alert #" + strconv.FormatInt(id, 10) + ")"
 		if err := enqueueWork(ctx, tx, id, wr.ConnectionID, workAudit, workAuditBody{Action: "alert_rule_paused", Details: details}); err != nil {
 			return err
@@ -870,7 +983,7 @@ func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule) (stop bool
 		e.opts.Paused(ctx, ruleID)
 	}
 	if rule.NotifyEmails.Truthy() && e.opts.Mail != nil {
-		e.mailAlert(mail.Alert{Severity: jsbind.String("critical"), DeviceID: jsbind.Null, Message: jsbind.String(message), TriggeredAt: jsbind.Null},
+		e.mailOrDrop(mail.Alert{Severity: jsbind.String("critical"), DeviceID: jsbind.Null, Message: jsbind.String(message), TriggeredAt: jsbind.Null},
 			mail.AlertRule{Name: rule.Name, Description: rule.Description, ConditionType: rule.ConditionType,
 				ConditionOp: rule.ConditionOp, ConditionValue: rule.ConditionValue, NotifyEmails: rule.NotifyEmails})
 	}

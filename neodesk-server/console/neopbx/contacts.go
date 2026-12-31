@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -35,8 +36,26 @@ func digits(s string) string {
 	return b.String()
 }
 
+// WithoutTrunkZero leaves out the "(0)" of a number written with its
+// country, "+49 (0) 30 23125700": that 0 is dialed only inside the
+// country. Italy's numbers keep their 0.
+func WithoutTrunkZero(number string) string {
+	number = strings.TrimSpace(number)
+	country, plus := strings.CutPrefix(number, "+")
+	if !plus {
+		var zeros bool
+		if country, zeros = strings.CutPrefix(number, "00"); !zeros {
+			return number
+		}
+	}
+	if strings.HasPrefix(strings.TrimSpace(country), "39") {
+		return number
+	}
+	return strings.Replace(number, "(0)", "", 1)
+}
+
 // SamePhone reports whether a phone number as an account holds it (any
-// spelling: "+49 30 23125700", "0049 30 23125700", "030 23125700")
+// spelling: "+49 30 23125700", "+49 (0) 30 23125700", "0049 30 23125700", "030 23125700")
 // belongs to a number in E.164. A number written without its country
 // ("030 ...") matches on the digits after its leading 0, at least six of
 // them.
@@ -45,7 +64,7 @@ func SamePhone(stored, e164 string) bool {
 	if want == "" || !strings.HasPrefix(strings.TrimSpace(e164), "+") {
 		return false
 	}
-	trimmed := strings.TrimSpace(stored)
+	trimmed := WithoutTrunkZero(stored)
 	have := digits(trimmed)
 	switch {
 	case have == "":
@@ -115,10 +134,10 @@ func PeopleByPhone(ctx context.Context, db *store.DB, e164 string) ([]Person, er
 // address holds q.
 func PeopleByText(ctx context.Context, db *store.DB, q string) ([]Person, error) {
 	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(q)) + "%"
-	holds := func(column string) string {
-		return store.FoldCaseSQL(db.Dialect(), `COALESCE(`+column+`, '')`) + ` LIKE ? ESCAPE '\'`
+	holds := func(expr string) string {
+		return store.FoldCaseSQL(db.Dialect(), `COALESCE(`+expr+`, '')`) + ` LIKE ? ESCAPE '\'`
 	}
-	all, err := scanPeople(ctx, db, "("+holds("username")+" OR "+holds("first_name")+" OR "+holds("last_name")+" OR "+holds("email")+")", like, like, like, like)
+	all, err := scanPeople(ctx, db, "("+holds("username")+" OR "+holds(people.FullNameSQL("users"))+" OR "+holds("email")+")", like, like, like)
 	if err != nil {
 		return nil, err
 	}

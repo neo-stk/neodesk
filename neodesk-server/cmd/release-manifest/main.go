@@ -18,10 +18,11 @@
 // folder (installerFiles) are release files too: SHA256SUMS lists them
 // with the binaries and the manifest, and SHA256SUMS.sig is the release
 // key's signature of that list (updater.SumsPayload), which the scripts
-// check before they update themselves from a release. So is the source
+// check before they update themselves from a release. So are the source
 // archive with the shared UI kit (scripts/source-archive.sh), for
-// packagers. The manifest names the binaries only, as installed updaters
-// read it.
+// packagers, and docker-images.txt, the digests of the release's Docker
+// images, by which neodesk-docker.sh pulls them. The manifest names the
+// binaries only, as installed updaters read it.
 //
 // With -check the command writes nothing: it checks an existing release
 // folder (the manifest's form, every binary's SHA-256 and size, the
@@ -176,11 +177,12 @@ func run(args []string, getenv func(string) string, out io.Writer) error {
 }
 
 // installerFiles are the files of install/ that the release workflow puts
-// next to the binaries, for the scripts to take from the release.
+// next to the binaries, for the scripts to take from the release, and the
+// list of the release's Docker images it writes there.
 var installerFiles = []string{
 	"install.sh", "neodesk.sh", "neodesk.ps1", "neodesk-docker.sh",
 	"docker-compose.single.yml", "docker-compose.quick.single.yml", "docker-compose.quick.single.macvlan.yml",
-	"docker-compose.relay-node.yml",
+	"docker-compose.relay-node.yml", "docker-images.txt",
 }
 
 // releaseFiles are the installer files and source archives in dir.

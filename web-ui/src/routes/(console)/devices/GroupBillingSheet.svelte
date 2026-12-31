@@ -27,6 +27,7 @@
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { wholeNumber } from '../billing/rules.ts';
 
 	let { group, onclose }: { group: DeviceGroup; onclose: () => void } = $props();
 
@@ -49,6 +50,10 @@
 		},
 		validate: (v) => ({
 			name: v.mode === 'new' && !v.name.trim() ? t('commercialization.packages.prompt_name') : undefined,
+			minutes:
+				v.mode === 'new' && (String(v.minutes ?? '').trim() === '' || Number.isNaN(wholeNumber(v.minutes)))
+					? t('commercialization.ui.amount_invalid', { example: '600' })
+					: undefined,
 			overage:
 				v.mode === 'new' && parseMoney(v.overage, v.currency) === null
 					? t('commercialization.ui.amount_invalid', { example: moneyExample(v.currency) })
@@ -62,7 +67,7 @@
 				const input = {
 					name: v.name.trim(),
 					description: v.description.trim(),
-					included_minutes: parseInt(v.minutes, 10) || 600,
+					included_minutes: wholeNumber(v.minutes),
 					overage_rate_minor: parseMoney(v.overage, v.currency) ?? 0,
 					currency: v.currency
 				};
@@ -156,13 +161,13 @@
 							<Textarea {...f} rows={2} maxlength={512} bind:value={form.values.description} />
 						{/snippet}
 					</Field>
-					<Field label={t('commercialization.packages.included_minutes')}>
+					<Field label={t('commercialization.packages.included_minutes')} error={form.errors.minutes}>
 						{#snippet children(f)}
 							<Input
 								{...f}
 								width="short"
 								type="number"
-								min={1}
+								min={0}
 								step={1}
 								inputmode="numeric"
 								bind:value={form.values.minutes}

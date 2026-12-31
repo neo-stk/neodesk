@@ -831,6 +831,31 @@ func TestFleetWorkflowExecute(t *testing.T) {
 	}
 }
 
+// Workflows of a chain use the same step IDs, and each runs its own script on
+// its own devices. Two paths to one step still make one task.
+func TestFleetWorkflowChainRunsEachScript(t *testing.T) {
+	srv, database := fleetServer(t)
+	second := &db.FleetWorkflow{Name: "Second", CreatedBy: "alice",
+		Nodes:       `[{"id":"n1","type":"trigger_manual","config":{"targets":"PEERBBB2"}},{"id":"n2","type":"action_script","config":{"script":"echo second"}}]`,
+		Connections: `[{"from":"n1","to":"n2"}]`}
+	if err := srv.db.Fleet().CreateFleetWorkflow(second); err != nil {
+		t.Fatal(err)
+	}
+	status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/workflows/draft/execute", `{"dry_run":false,
+		"nodes":[{"id":"n1","type":"trigger_manual","config":{"targets":"PEERAAA1"}},{"id":"n4","type":"trigger_manual","config":{"targets":"PEERAAA1"}},
+			{"id":"n2","type":"action_script","config":{"script":"echo first"}},
+			{"id":"n3","type":"result_chain","config":{"workflow_id":"`+strconv.FormatInt(second.ID, 10)+`"}}],
+		"connections":[{"from":"n1","to":"n2"},{"from":"n4","to":"n2"},{"from":"n1","to":"n3"}]}`)
+	if status != http.StatusOK || len(decode(t, body)["tasks"].([]any)) != 2 {
+		t.Fatalf("run: %d %s", status, body)
+	}
+	for device, script := range map[string]string{"PEERAAA1": "echo first", "PEERBBB2": "echo second"} {
+		if got := commandsNamed(t, database, device, fleetRunCommand); len(got) != 1 || !strings.Contains(got[0].Args, script) {
+			t.Errorf("%s: %+v, want one command with %q", device, got, script)
+		}
+	}
+}
+
 // The availability probe of the console finds the fleet routes.
 func TestFleetIsAvailable(t *testing.T) {
 	srv, _ := fleetServer(t)

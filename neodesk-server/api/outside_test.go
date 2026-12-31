@@ -147,6 +147,13 @@ func TestOutsideCallersWhileTheConsoleIsNotUp(t *testing.T) {
 		t.Fatalf("without a console: %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
 	}
 
+	// What the signal server answers its clients with goes through the gate too
+	rec = httptest.NewRecorder()
+	s.PortHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("the API port's handler without a console: %d, want 503", rec.Code)
+	}
+
 	if got := gateResult(t, s, "GET", "/api/keys", "127.0.0.1:40000", nil); got != "api" {
 		t.Errorf("this machine without a console answered by %q, want the whole API", got)
 	}
@@ -223,7 +230,16 @@ func TestMetricsTokenKeepsTheMetricsRoutes(t *testing.T) {
 // port in the process (Docker), where the API port is the client port.
 func TestCompanionUpdateFilesForEveryCaller(t *testing.T) {
 	files := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Header().Set("X-Answer", "files") })
-	target := "/api/companion-update/generic/companion-v0.0.15/manifest.json"
+	for _, target := range []string{
+		"/api/companion-update/generic/companion-v0.0.15/manifest.json",
+		"/api/headless-update/latest/neodesk-desktop-releases.json",
+	} {
+		updateFilesForEveryCaller(t, files, target)
+	}
+}
+
+func updateFilesForEveryCaller(t *testing.T, files http.Handler, target string) {
+	t.Helper()
 	limited := outsideServer(t, config.DefaultConfig())
 	plain := New(config.DefaultConfig(), nil, peer.NewMap(), nil, "1.0.0-test")
 	for _, s := range []*Server{limited, plain} {

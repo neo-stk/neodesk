@@ -5,7 +5,7 @@
   "path": "/api/panel/role-permissions",
   "body": {
    "granted": false,
-   "permission": "device.view",
+   "permission": "user.view",
    "role": "pro"
   }
  },

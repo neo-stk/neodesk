@@ -10,15 +10,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	consolemail "github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -113,9 +111,8 @@ type invitesAnswer struct {
 	Invites []invite `json:"invites"`
 }
 
-// listInvites answers GET /api/onboard/invites: the open invites of every
-// account, newest first, without those into a folder closed to the
-// account (inviteFolderOpen).
+// listInvites answers GET /api/onboard/invites: the invites that are open to
+// the account (inviteOpen), newest first.
 func (h *handlers) listInvites(w http.ResponseWriter, r *http.Request) {
 	codes, err := h.codes.List(r.Context(), onboard.KindJoin)
 	if err != nil {
@@ -123,18 +120,19 @@ func (h *handlers) listInvites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := invitesAnswer{Success: true, Invites: []invite{}}
-	open := map[int64]bool{}
+	// Which folders and makers' invites are open, each asked once
+	type kind struct{ folder, maker int64 }
+	open := map[kind]bool{}
 	for _, c := range codes {
-		if c.FolderID > 0 {
-			if _, seen := open[c.FolderID]; !seen {
-				if open[c.FolderID], err = h.inviteFolderOpen(r, c.FolderID); err != nil {
-					h.serverError(w, r, "List invites:", err)
-					return
-				}
+		k := kind{c.FolderID, c.CreatedByID}
+		if _, seen := open[k]; !seen {
+			if open[k], err = h.inviteOpen(r, c); err != nil {
+				h.serverError(w, r, "List invites:", err)
+				return
 			}
-			if !open[c.FolderID] {
-				continue
-			}
+		}
+		if !open[k] {
+			continue
 		}
 		out.Invites = append(out.Invites, h.inviteOf(r.Context(), c))
 	}
@@ -187,23 +185,9 @@ func validEmail(s string) bool {
 	return err == nil && addr.Name == "" && addr.Address == s && strings.Contains(s, "@")
 }
 
-// folderRights reads whether the folder is there and whether it is open
-// to the account for putting devices into it (access.GroupRightsForUser).
+// folderRights is placement.Folder for the signed-in account.
 func (h *handlers) folderRights(r *http.Request, folderID int64) (exists, open bool, err error) {
-	ctx := r.Context()
-	folder, err := h.d.DeviceGroups.FolderByID(ctx, jsbind.Number(float64(folderID)))
-	if err != nil || folder == nil {
-		return false, false, err
-	}
-	group, err := h.d.Access.DeviceGroupByGUID(ctx, access.FolderGroupGUID(folderID))
-	var rights access.GroupRights
-	if err == nil {
-		rights, err = h.d.Access.GroupRightsForUser(ctx, devicegroups.ScopeUser(kit.User(r)), group)
-	}
-	if err != nil {
-		return true, false, err
-	}
-	return true, rights.Change, nil
+	return placement.Folder(r.Context(), h.d, kit.User(r), folderID)
 }
 
 // mayUseFolder checks that the folder exists and is open to the account
@@ -228,15 +212,25 @@ func (h *handlers) mayUseFolder(w http.ResponseWriter, r *http.Request, folderID
 	return true
 }
 
-// inviteFolderOpen reports whether the account may see and revoke an
-// invite into the folder: one it could make itself (mayUseFolder). An
-// invite into a folder deleted since joins into none, so it is open.
-func (h *handlers) inviteFolderOpen(r *http.Request, folderID int64) (bool, error) {
-	if folderID <= 0 || h.d.DeviceGroups == nil || h.d.Access == nil {
+// inviteOpen reports whether the account may see and revoke an invite: one
+// into a folder it could make an invite for itself (mayUseFolder). An invite
+// into no folder, or into one deleted since, which joins into none, is its
+// maker's and open to the accounts that see every device.
+func (h *handlers) inviteOpen(r *http.Request, c onboard.Code) (bool, error) {
+	if h.d.DeviceGroups == nil || h.d.Access == nil {
 		return true, nil
 	}
-	exists, open, err := h.folderRights(r, folderID)
-	return !exists || open, err
+	if c.FolderID > 0 {
+		if exists, open, err := h.folderRights(r, c.FolderID); err != nil || exists {
+			return open, err
+		}
+	}
+	user := kit.User(r)
+	if user != nil && c.CreatedByID == user.ID {
+		return true, nil
+	}
+	scope, err := h.d.DeviceGroups.DeviceScopeForUser(r.Context(), user, nil)
+	return err == nil && scope == nil, err
 }
 
 // createdAnswer is the answer to a new invite or session. The code is in
@@ -249,8 +243,12 @@ type createdAnswer struct {
 	DisplayCode string          `json:"display_code"`
 	Link        string          `json:"link"`
 	DeepLink    string          `json:"deep_link"`
-	Mailed      bool            `json:"mailed"`
-	MailError   string          `json:"mail_error,omitempty"`
+	// Key and APIServer are the --key and --api of a join command with the
+	// link (Console.JoinServer)
+	Key       string `json:"key,omitempty"`
+	APIServer string `json:"api_server,omitempty"`
+	Mailed    bool   `json:"mailed"`
+	MailError string `json:"mail_error,omitempty"`
 }
 
 // createCodeFor makes a code of the kind for the signed-in account and
@@ -316,11 +314,12 @@ func (h *handlers) createInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "invite_created", details)
 
-	c := h.consoleOf(r)
+	c, server := h.consoleOf(r), h.joinServer(r)
 	inv := h.inviteOf(r.Context(), code)
 	out := createdAnswer{
 		Success: true, Invite: &inv, Code: onboard.Normalize(text), DisplayCode: onboard.Display(text),
 		Link: c.JoinLink(text), DeepLink: c.DeepLink(onboard.KindJoin, text),
+		Key: server.Key, APIServer: server.API,
 	}
 	if req.SendEmail {
 		out.Mailed, out.MailError = h.sendCodeMail(r, code, text, req.Email)
@@ -339,8 +338,8 @@ func (h *handlers) audit(r *http.Request, action, details string) {
 	}
 }
 
-// revokeInvite answers DELETE /api/onboard/invites/{id}. An invite into a
-// folder closed to the account is not found (inviteFolderOpen).
+// revokeInvite answers DELETE /api/onboard/invites/{id}. An invite that is
+// not open to the account is not found (inviteOpen).
 func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	if !codeID(id) {
@@ -357,7 +356,7 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	found := false
 	for _, c := range codes {
 		if c.ID == id {
-			if found, err = h.inviteFolderOpen(r, c.FolderID); err != nil {
+			if found, err = h.inviteOpen(r, c); err != nil {
 				h.serverError(w, r, "Revoke invite:", err)
 				return
 			}
@@ -499,19 +498,26 @@ func flatten(vars map[string]any) []any {
 // approveKey answers POST /api/onboard/devices/{id}/approve-key: the new
 // key an enrolled computer brought to an invite becomes its key (a
 // reinstall or reset makes a new key). The computer then rejoins with the
-// same invite; its old tokens and sessions end.
+// same invite; its old tokens and sessions end. The body names the key by
+// its key_hash ("key"), which the device and the invite have beside its
+// fingerprint.
 func (h *handlers) approveKey(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	if !authn.IsDeviceID(id) {
 		fail(w, r, http.StatusNotFound, onboard.ErrNoKeyRequest.Error())
 		return
 	}
-	serviceKey, _ := jsreq.Prop(jsreq.Body(r), "service_key").(string)
-	if err := h.codes.ApproveKey(r.Context(), id, strings.TrimSpace(serviceKey), actorOf(r)); errors.Is(err, onboard.ErrNoKeyRequest) {
+	body := jsreq.Body(r)
+	key, _ := jsreq.Prop(body, "key").(string)
+	serviceKey, _ := jsreq.Prop(body, "service_key").(string)
+	if err := h.codes.ApproveKey(r.Context(), id, strings.TrimSpace(key), strings.TrimSpace(serviceKey), actorOf(r)); errors.Is(err, onboard.ErrNoKeyRequest) {
 		fail(w, r, http.StatusNotFound, onboard.ErrNoKeyRequest.Error())
 		return
-	} else if errors.Is(err, onboard.ErrServiceKeyChanged) {
-		fail(w, r, http.StatusConflict, onboard.ErrServiceKeyChanged.Error())
+	} else if errors.Is(err, onboard.ErrKeyRequired) {
+		fail(w, r, http.StatusBadRequest, onboard.ErrKeyRequired.Error())
+		return
+	} else if errors.Is(err, onboard.ErrKeyReplaced) || errors.Is(err, onboard.ErrServiceKeyChanged) {
+		fail(w, r, http.StatusConflict, err.Error())
 		return
 	} else if err != nil {
 		h.serverError(w, r, "Approve device key:", err)

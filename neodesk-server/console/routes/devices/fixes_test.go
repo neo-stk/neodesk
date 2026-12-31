@@ -1231,3 +1231,21 @@ func auditOf(t *testing.T, db *store.DB, action string) string {
 	}
 	return strings.Join(out, "\n")
 }
+
+// TestRenameTellsTheServersRefusal: a rename the API server refuses is an
+// error and writes no audit entry about a new name.
+func TestRenameTellsTheServersRefusal(t *testing.T) {
+	w, api := world(t, storetest.Migrated(t), nil, nil)
+	for _, method := range []string{"PATCH", "PUT"} {
+		api.On(method+" /api/peers/A", http.StatusInternalServerError, `{"error":"database is locked"}`)
+	}
+	got := w.As("admin").Do("POST", "/api/devices/A/rename", `{"display_name":"Desk"}`)
+	if got.Status != http.StatusBadGateway || !strings.Contains(got.Body, "database is locked") {
+		t.Errorf("rename: %d %s, want 502 with the server's error", got.Status, got.Body)
+	}
+	for _, row := range w.AuditRows() {
+		if strings.HasPrefix(row, "device.rename") {
+			t.Errorf("audit entry of a refused rename: %s", row)
+		}
+	}
+}

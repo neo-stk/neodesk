@@ -125,11 +125,13 @@ func TestConsoleClientAPILimitsTheAPIPort(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
-		if got := consoleClientAPI(ccfg); got != c.want {
+		getenv := func(key string) string { return env[key] }
+		if got := consoleClientAPI(ccfg, getenv); got != c.want {
 			t.Errorf("%s: consoleClientAPI = %v, want %v", c.name, got, c.want)
 		}
-	}
-	if consoleClientAPI(nil) {
-		t.Errorf("a console configuration that does not load limits the API port")
+		// A configuration that does not load keeps to the port that is set
+		if got := consoleClientAPI(nil, getenv); got != c.want {
+			t.Errorf("%s, configuration does not load: consoleClientAPI = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

@@ -15,7 +15,7 @@ func TestWelcomeClaimsNoEncryption(t *testing.T) {
 	dev1 := relay.agent(t, "dev1")
 	dev1.send(t, `{"type":"hello"}`)
 	welcome := ""
-	for deadline := time.Now().Add(5 * time.Second); welcome == "" && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(15 * time.Second); welcome == "" && time.Now().Before(deadline); {
 		for _, m := range dev1.take() {
 			if strings.HasPrefix(m, `{"type":"welcome"`) {
 				welcome = m

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -321,6 +322,7 @@ func (s txStore) createAlert(ctx context.Context, alert NewAlert) (string, error
 type markStore interface {
 	recentHeld(ctx context.Context, ruleID, deviceID, cooldown jsbind.Value) (bool, error)
 	markAlert(ctx context.Context, ruleID, deviceID jsbind.Value, d Decision) error
+	collectMail(ctx context.Context, ruleID, deviceID jsbind.Value) (waits bool, err error)
 }
 
 func (s txStore) recentHeld(ctx context.Context, ruleID, deviceID, cooldown jsbind.Value) (bool, error) {
@@ -353,6 +355,9 @@ func (s txStore) markAlert(ctx context.Context, ruleID, deviceID jsbind.Value, d
 		return fmt.Errorf("find the alert to mark: %w", err)
 	}
 	kind, windowID, windowName := "quiet", "", ""
+	if d.Collect {
+		kind = "mail"
+	}
 	if d.Hold != nil {
 		kind, windowID, windowName = "window", d.Hold.WindowID, d.Hold.WindowName
 	}
@@ -363,4 +368,40 @@ func (s txStore) markAlert(ctx context.Context, ruleID, deviceID jsbind.Value, d
 		return fmt.Errorf("mark the alert: %w", err)
 	}
 	return nil
+}
+
+// collectMail decides whether the alert just written is mailed by itself or
+// waits for a list: integrations.CollectAfter alerts of a rule within
+// integrations.CollectWindow get their own mail. It marks one that waits;
+// the console's maintenance job sends the list. On PostgreSQL the count is
+// taken under a lock for the rule, so alerts of many devices that arrive
+// together count each other.
+func (s txStore) collectMail(ctx context.Context, ruleID, deviceID jsbind.Value) (waits bool, err error) {
+	if s.tx.Dialect() == store.Postgres {
+		if _, err := s.tx.Exec(ctx, "SELECT pg_advisory_xact_lock(?)", collectLockKey(ruleID)); err != nil {
+			return false, fmt.Errorf("lock the alerts of a rule: %w", err)
+		}
+	}
+	args, err := jsbind.Args(s.tx.Dialect(), 1, ruleID)
+	if err != nil {
+		return false, err
+	}
+	var n int
+	secs := int(integrations.CollectWindow / time.Second)
+	if err := s.tx.QueryRow(ctx, `SELECT COUNT(*) FROM alert_history WHERE rule_id = ? AND `+s.tx.Pick(
+		`datetime(triggered_at) > datetime('now', '-`+strconv.Itoa(secs)+` seconds')`,
+		`triggered_at > clock_timestamp() - INTERVAL '`+strconv.Itoa(secs)+` seconds'`)+`
+		AND id NOT IN (SELECT alert_id FROM maintenance_alert_marks WHERE kind IN ('window', 'quiet'))`, args...).Scan(&n); err != nil {
+		return false, fmt.Errorf("count the alerts of a rule: %w", err)
+	}
+	if n <= integrations.CollectAfter {
+		return false, nil
+	}
+	return true, s.markAlert(ctx, ruleID, deviceID, Decision{Collect: true})
+}
+
+func collectLockKey(ruleID jsbind.Value) int64 {
+	h := fnv.New64a()
+	h.Write([]byte("neodesk alert collect\x00" + ruleID.ToString()))
+	return int64(h.Sum64())
 }

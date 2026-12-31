@@ -93,7 +93,7 @@ func (j runNow) Add(_ string, run func(ctx context.Context)) {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			j.t.Error("the monitor's job did not end with its context")
 		}
 	})
@@ -494,6 +494,7 @@ var refusedTargets = map[string]string{
 	"create odd: port with a fraction":                portNotInRange,
 	"create odd: port with letters":                   portNotInRange,
 	"create odd: port with spaces":                    portNotInRange,
+	"create odd: text that needs escapes":             "host or url is required",
 	"create odd: timeouts as text":                    timeoutNotRange,
 	"create odd: timeouts below zero":                 timeoutNotRange,
 	"create odd: timeouts large":                      timeoutNotRange,

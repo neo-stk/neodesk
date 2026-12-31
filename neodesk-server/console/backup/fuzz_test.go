@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -107,15 +106,7 @@ func FuzzTarRoundTrip(f *testing.F) {
 		entries := []Entry{{Name: n1, Data: d1}, {Name: n2, Data: d2}}
 		archive, err := CreateTarGz(entries, 1700000000)
 		if err != nil {
-			if !strings.HasPrefix(err.Error(), "Archive entry name too long: ") {
-				t.Fatal(err)
-			}
-			return
-		}
-		for _, e := range entries {
-			if !prefixFits(strings.TrimLeft(strings.ReplaceAll(e.Name, `\`, "/"), "/")) {
-				return
-			}
+			t.Fatal(err)
 		}
 		files, err := ExtractTarGz(archive, Limits{MaxBytes: fuzzLimit * 4})
 		if err != nil {
@@ -149,19 +140,4 @@ func FuzzTarRoundTrip(f *testing.F) {
 // are: broken UTF-8, NUL and line breaks, which the reader cuts at.
 func validUTF8Name(s string) bool {
 	return utf8.ValidString(s) && !strings.ContainsAny(s, "\x00\n\r"+string(rune(0x2028))+string(rune(0x2029)))
-}
-
-// prefixFits reports whether a long name splits into a prefix that fits
-// its 155 bytes; a longer prefix is cut, as it always was.
-func prefixFits(name string) bool {
-	if len(name) <= 100 {
-		return true
-	}
-	units := utf16.Encode([]rune(name))
-	for i := min(155, len(units)-1); i > 0; i-- {
-		if units[i] == '/' {
-			return len(string(utf16.Decode(units[:i]))) <= 155
-		}
-	}
-	return true
 }

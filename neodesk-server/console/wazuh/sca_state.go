@@ -148,6 +148,10 @@ func (s *Service) syncSCAState(ctx context.Context, c *Connection, limit int) (*
 				if _, err := s.writeState(ctx, c, run, []stateTarget{t}, nil, started.UnixMilli(), true); err != nil {
 					return err
 				}
+				// Wazuh is busy: the next agents would fail like this one
+				if passing(failed) {
+					return failed
+				}
 				continue
 			}
 			// The kept score leaves out an earlier text's results of the

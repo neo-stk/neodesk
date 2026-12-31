@@ -307,7 +307,12 @@ func (s *Server) handleCDAPSendCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	commandID := fmt.Sprintf("cmd_%s_%d", id, commandCounter.Add(1))
+	nonce, err := auth.GenerateRandomString(8)
+	if err != nil {
+		writeInternalError(w, err, "command ID")
+		return
+	}
+	commandID := fmt.Sprintf("cmd_%s_%d_%s", id, commandCounter.Add(1), nonce)
 
 	// The command names the account the call acts for as its operator; the
 	// role and the delegations above go by the caller.

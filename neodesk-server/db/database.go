@@ -104,6 +104,9 @@ type User struct {
 	// the account and its history stay. UpdateUser leaves it as it is:
 	// SetUserDisabled changes it.
 	Disabled bool `json:"-"`
+	// Link is the person at the provider a single sign-on account belongs
+	// to. UpdateUser leaves it as it is: LinkSignOn changes it.
+	Link SignOnLink `json:"-"`
 }
 
 // RolePermission represents a custom permission override for a role.
@@ -751,6 +754,9 @@ type Database interface {
 	GetConfig(key string) (string, error)
 	SetConfig(key, value string) error
 	CompareAndSwapConfig(key, expected, replacement string) (bool, error)
+	// AddConfig stores a value for a key that isn't there yet, and reports
+	// whether it did.
+	AddConfig(key, value string) (bool, error)
 	DeleteConfig(key string) error
 	ListConfigByPrefix(prefix string) ([]ServerConfig, error)
 	// SetConfigContext is SetConfig that stops waiting when ctx ends.
@@ -804,6 +810,13 @@ type Database interface {
 	// says whether the provider vouched for the address, which only then
 	// becomes the one the account belongs to.
 	StoreSignOn(id int64, address string, verified bool, displayName string) error
+	// UserBySignOn returns the account of the person, nil when none is
+	// linked to them.
+	UserBySignOn(link SignOnLink) (*User, error)
+	// LinkSignOn gives the account the link (the zero one takes it away) in
+	// place of was, the one it was read with, and reports whether it still
+	// had that one.
+	LinkSignOn(id int64, was, link SignOnLink) (bool, error)
 	// UsersNamed returns the accounts whose name is username in any letter
 	// case, the one with exactly that name first.
 	UsersNamed(username string) ([]*User, error)
@@ -1147,6 +1160,17 @@ type Database interface {
 	GetActiveBillingContract(targetType, targetKey string) (*BillingContract, error)
 	ListBillingContracts(filter BillingContractFilter) ([]*BillingContract, error)
 	UpdateBillingContract(c *BillingContract) error
+	// RollBillingPeriod starts the billing month to of a contract with its
+	// included minutes, when the contract is still in the month from. It
+	// reports whether it did: of two callers one starts it. The total of the
+	// month from keeps what the month had: the minutes used so far and the
+	// ones left, as its limit.
+	RollBillingPeriod(contractID, from, to, timezone string, included int) (bool, error)
+	// TakeBillingIncluded takes up to use.Minutes included minutes of a
+	// contract for a billing month and adds them to the month's total: from
+	// the contract's remaining minutes while it is in that month, else from
+	// what that month's total left of its limit. It returns how many it got.
+	TakeBillingIncluded(use BillingIncludedUse) (int, error)
 	DeleteBillingContract(id string) error
 	CountBillingContractsByPackage(packageID string) (int, error)
 	CountBillingContractsExpiringWithin(days int) (int, error)
@@ -1155,6 +1179,13 @@ type Database interface {
 	GetBillingSession(id string) (*BillingSession, error)
 	GetBillingSessionByRelayUUID(relayUUID string) (*BillingSession, error)
 	UpdateBillingSession(s *BillingSession) error
+	// KeepBillingSessions notes at as the last tick of running sessions, in
+	// their updated_at.
+	KeepBillingSessions(ids []string, at time.Time) error
+	// TakeLostBillingSession takes a running session whose last tick was
+	// before the time before, nil when there is none. It ends at that tick,
+	// and of two callers one gets it.
+	TakeLostBillingSession(before, now time.Time) (*BillingSession, error)
 	ListBillingSessions(filter BillingSessionFilter) ([]*BillingSession, error)
 
 	InsertBillingLedgerEntry(e *BillingSessionLedger) error
@@ -1162,7 +1193,7 @@ type Database interface {
 
 	CreateBillingWorkReport(r *BillingWorkReport) error
 	GetBillingWorkReportBySession(sessionID string) (*BillingWorkReport, error)
-	ListBillingWorkReports(orgID string, limit int) ([]*BillingWorkReport, error)
+	ListBillingWorkReports(filter BillingReportFilter) ([]*BillingWorkReport, error)
 
 	// RustDesk client sessions (DB-backed opaque tokens with sliding expiry)
 	EnsureClientSessionsSchema() error

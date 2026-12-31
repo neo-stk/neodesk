@@ -15,8 +15,8 @@ import (
 // names an account, it mints a one-time secret, keeps only its SHA-256 on
 // the ticket, and hands the secret to the initiator alone, in the
 // RelayResponse, and only over a channel that is authenticated and
-// encrypted: NeoDesk Desktop's secure TCP (the handshake with the server
-// key) or the console's bridge of the browser viewer (in process or on
+// encrypted: NeoDesk Desktop's secure TCP or its WebSocket with the key
+// exchange (the handshake with the server key) or the console's bridge of the browser viewer (in process or on
 // loopback). The controller copies it into its LoginRequest, inside the
 // encrypted peer connection; the receiver sends it on to the caller check,
 // which compares its hash. A device's own RelayResponse never carries a
@@ -85,8 +85,8 @@ func setCallerSecret(rr *pb.RelayResponse, secret string) {
 }
 
 // stripCallerSecret clears the secret of a message about to go over a
-// channel that is not authenticated and encrypted (UDP, plain TCP of a
-// client, WebSocket).
+// channel that is not authenticated and encrypted (UDP, plain TCP or
+// WebSocket of a client).
 func stripCallerSecret(msg *pb.RendezvousMessage) {
 	if rr := msg.GetRelayResponse(); rr != nil {
 		clearCallerSecret(rr)
@@ -94,12 +94,12 @@ func stripCallerSecret(msg *pb.RendezvousMessage) {
 }
 
 // carriesSecret reports whether a caller secret may travel on pc: a TCP
-// connection that did the secure handshake, or the console's bridge of a
+// connection or WebSocket that did the secure handshake, or the console's bridge of a
 // browser whose upgrade came over HTTPS. Signal hands a secret only to the
 // connection the request came on (the answer to it, or the one the
 // pending entry recorded), never to a connection found by its address.
 func (pc *tcpPunchConn) carriesSecret() bool {
-	return pc != nil && (pc.secure != nil || pc.panel && pc.panelTLS)
+	return pc != nil && (pc.secure != nil || pc.ws != nil || pc.panel && pc.panelTLS)
 }
 
 // isPanel reports whether pc is the console's bridge of the browser viewer.

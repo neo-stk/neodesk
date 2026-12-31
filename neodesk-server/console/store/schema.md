@@ -196,6 +196,8 @@ after `create user_dashboards` in both orders (package
 - `maintenance_snoozes`: a rule paused until `until_ms` (`device_id`
   empty) or muted for one device.
 - `maintenance_quiet_hours`: a rule's quiet hours, one row per rule.
+- `maintenance_summary_queue`: the destinations a summary of alerts still has to
+  go to, each with the time of its next try.
 
 None of them has a foreign key, so a restore can fill them in any order;
 the alert rules' routes delete a rule's snoozes and quiet hours with it.
@@ -258,6 +260,12 @@ the alert, unique, so an alert and rule open one ticket. `alert_work` holds
 what an alert raised from Wazuh still has to send, one row per step (its
 event, its ticket, the ticket's event, an audit entry), with its tries and
 whether it gave up.
+
+`create alert_over` is the last step in both orders. It holds since when an
+alert rule's condition holds for a device without a break, by the readings
+of its heartbeats, so that one stretch over a limit raises one alert. The
+rows go with their rule, when the rule is turned off, and with the device
+when it is deleted.
 
 On PostgreSQL five groups of indexes are created apart from their tables, at
 the place Node created them, and on both databases the indexes of the
@@ -340,6 +348,9 @@ and does not have the column. Existing rows get the column's default.
 | `add audit_alarms.record_id` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the id the app gave its report, unique per computer, so a repeat is stored once however late it comes; NULL for a report without one (stock RustDesk). The signal server adds it too |
 | `add audit_alarms.received_at` | `TEXT DEFAULT NULL` | `TIMESTAMPTZ DEFAULT NULL` | last step | last step | not in Node: when a report came that the app held back, `created_at` is when it happened then; NULL for a report that came at once |
 | `add audit_connections.account` | `TEXT NOT NULL DEFAULT ''` | same | last step | last step | not in Node: the account that made the connection, as its session names it, so an account limited to some devices finds its own connections; '' when no session does. The signal server adds it too |
+| `add users.sso_issuer` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the provider of the person a single sign-on account belongs to (`db.SignOnLink`); NULL until the account's next single sign-on. The signal server adds it too |
+| `add users.sso_subject` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the provider's own id of that person; NULL with `sso_issuer`. The signal server adds it too |
+| `index users.sso_subject` | `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_sso ON users(sso_issuer, sso_subject)` | same | last step | last step | not in Node: one account per person. The signal server adds it too |
 
 `users.disabled` marks an account that may not sign in and whose tokens are
 refused; the row and its history stay. Every account that is there when the

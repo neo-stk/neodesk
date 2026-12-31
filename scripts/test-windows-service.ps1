@@ -2,9 +2,10 @@
 # run as administrator; it changes the machine, so never run it on yours):
 # install/neodesk.ps1 -Auto installs the binary given with -Binary as the
 # service NeoDeskServer, then the checks below run against the service
-# manager. Last, an install made the old way (a scheduled task under SYSTEM
-# with its launcher) is updated and becomes the service, and the uninstall
-# removes it.
+# manager. Then an install made the old way (a scheduled task under SYSTEM
+# with its launcher) is updated and becomes the service, folders that belong
+# to another account stop an install until they are taken over, an update
+# takes away rights somebody else has, and the uninstall removes it all.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-windows-service.ps1 -Binary <neodesk-server.exe>
 param([Parameter(Mandatory = $true)][string]$Binary)
@@ -16,6 +17,8 @@ $name = 'NeoDeskServer'
 $serverDir = 'C:\NeoDesk'
 $exe = Join-Path $serverDir 'neodesk-server.exe'
 $log = Join-Path $serverDir 'logs\server.log'
+$consoleDir = 'C:\NeoDeskConsole'
+$folders = @($serverDir, $consoleDir, 'C:\NeoDesk-Backups')
 $script:failures = 0
 function Fail([string]$Message) { Write-Host "FAIL: $Message" -ForegroundColor Red; $script:failures++ }
 function Step([string]$Message) { Write-Host ""; Write-Host "== $Message" -ForegroundColor Cyan }
@@ -48,7 +51,65 @@ function Get-ServerProcessId {
     return 0
 }
 
+# Back up now in the console, which runs under the service's own account:
+# complete, so that account can read all that a backup holds and no update
+# stops at it
+function Test-BackupNow([string]$When) {
+    $word = 'Aa1!' + [guid]::NewGuid().ToString('N')
+    # From a file: a pipe of PowerShell 5.1 starts with a byte order mark
+    # when the console is in UTF-8
+    $file = Join-Path $env:TEMP 'neodesk-password.txt'
+    [IO.File]::WriteAllText($file, "$word`n")
+    $env:NEODESK_ENV_FILE = 'C:\NeoDeskConsole\.env'
+    & cmd.exe /c "`"$exe`" reset-password --existing admin < `"$file`"" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "$When the password could not be set" }
+    $env:NEODESK_ENV_FILE = $null
+    Remove-Item $file
+    $console = @('https://127.0.0.1:5443', 'http://127.0.0.1:3375') | Where-Object { & curl.exe -ksf -o NUL --max-time 5 "$_/health"; $LASTEXITCODE -eq 0 } | Select-Object -First 1
+    $jar = Join-Path $env:TEMP 'neodesk-cookies.txt'
+    $body = Join-Path $env:TEMP 'neodesk-login.json'
+    Remove-Item $jar -ErrorAction SilentlyContinue
+    & curl.exe -ksf -c $jar -b $jar -o NUL "$console/api/auth/login-page"
+    $csrf = ''
+    if ((Get-Content $jar -Raw) -match "\t__csrf\S*\t(\S+)") { $csrf = ($Matches[1] -split '%7C|\|')[0] }
+    [IO.File]::WriteAllText($body, (@{ username = 'admin'; password = $word } | ConvertTo-Json -Compress))
+    $answer = (& curl.exe -ks -c $jar -b $jar -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data "@$body" "$console/api/auth/login") -join ''
+    if ($answer -notlike '*"success":true*') { Fail "$When the admin could not sign in at ${console}: $answer" }
+    [IO.File]::WriteAllText($body, '{}')
+    $answer = (& curl.exe -ks -c $jar -b $jar -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data "@$body" "$console/api/settings/backup/schedule/run") -join ''
+    Remove-Item $jar, $body -ErrorAction SilentlyContinue
+    if ($answer -notlike '*"success":true*') { Fail "$When the backup is not complete: $answer" }
+}
+
 function Get-LogText { if (Test-Path $log) { Get-Content $log -Raw } else { '' } }
+
+# What in the install's folders belongs to somebody other than
+# Administrators, SYSTEM and the service, or gives somebody else a right
+function Get-ExtraRights {
+    $sid = [Security.Principal.SecurityIdentifier]
+    $ours = @('S-1-5-32-544', 'S-1-5-18', [regex]::Match(((& sc.exe showsid $name) -join ' '), 'S-1-5-80-[\d-]+').Value)
+    foreach ($folder in $folders) {
+        if (-not (Test-Path $folder)) { "$folder is not there"; continue }
+        foreach ($item in @(Get-Item -LiteralPath $folder -Force) + @(Get-ChildItem -LiteralPath $folder -Recurse -Force)) {
+            $acl = Get-Acl -LiteralPath $item.FullName
+            foreach ($who in @($acl.GetOwner($sid).Value) + @($acl.GetAccessRules($true, $true, $sid) | ForEach-Object { $_.IdentityReference.Value })) {
+                if ($ours -notcontains $who) { "$($item.FullName): $who" }
+            }
+        }
+    }
+}
+
+# The settings and the key an install must not lose
+function Get-KeptData { return "$(@(Get-Content (Join-Path $consoleDir '.env') | Where-Object { $_ -like 'SESSION_SECRET=*' }) -join '') $((Get-FileHash (Join-Path $serverDir 'id_ed25519')).Hash)" }
+
+# A task of the server's name that runs as another account, with a folder of
+# something else: the install goes to its own folder and leaves that alone
+$elsewhere = 'C:\nd-elsewhere'
+New-Item -ItemType Directory -Path $elsewhere | Out-Null
+Set-Content -Path (Join-Path $elsewhere 'something.txt') -Value 'x'
+$elsewhereRights = (Get-Acl $elsewhere).Sddl
+$action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$elsewhere\start-neodesk-server.cmd`""
+Register-ScheduledTask -TaskName $name -Action $action -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date).AddDays(1)) | Out-Null
 
 Step 'Install with -Auto'
 # The binary is built from this checkout. On a release commit it carries the
@@ -56,6 +117,11 @@ Step 'Install with -Auto'
 # refuses unless -SkipVerify is given.
 $code = Invoke-Installer @('-Auto', '-Binary', $Binary, '-SkipVerify')
 if ($code -ne 0) { Fail "the install ended with $code" }
+if ((Get-Acl $elsewhere).Sddl -ne $elsewhereRights) { Fail "the install changed the rights of $elsewhere" }
+
+Step 'Only Administrators, SYSTEM and the service get into the folders'
+$extra = @(Get-ExtraRights)
+if ($extra.Count) { Fail "others have rights in the folders: $($extra[0..4] -join ' | ')" }
 
 Step 'The service as the service manager has it'
 $svc = Get-ServiceConfig
@@ -79,6 +145,7 @@ if ("$($owner.Domain)\$($owner.User)" -ne "NT SERVICE\$name") { Fail "the server
 if ((Get-LogText) -notmatch 'NeoDesk Server') { Fail "the server writes no log to $log" }
 $acl = (& icacls (Join-Path $serverDir '.api_key')) -join "`n"
 if ($acl -notmatch "NT SERVICE\\$name" -or $acl -match 'BUILTIN\\Users') { Fail "the API key's ACL: $acl" }
+Test-BackupNow 'after the install'
 
 Step 'A stop of the service stops the server cleanly and it stays stopped'
 $before = (Get-LogText).Length
@@ -121,6 +188,42 @@ if (-not $svc -or $svc.StartName -ne "NT SERVICE\$name") { Fail "after the updat
 elseif (($svc.PathName -replace '^"[^"]*"\s*', '') -ne $serverArgs) { Fail "the service lost the task's arguments: $($svc.PathName)" }
 if (-not (Wait-Until { (Get-Service $name).Status -eq 'Running' -and (Test-ServerAnswers) } 90)) { Fail 'the service does not answer after the update' }
 if (@(Get-Process -Name 'neodesk-server' -ErrorAction SilentlyContinue).Count -ne 1) { Fail 'more than one server runs after the update' }
+Test-BackupNow 'after the update'
+
+Step 'Kept data in folders of another account: the install stops, and goes on with -TakeOverFolders'
+$other = 'neodesk-test'
+New-LocalUser -Name $other -NoPassword | Out-Null
+$kept = Get-KeptData
+$code = Invoke-Installer @('-Uninstall', '-Auto')
+if (Get-Service -Name $name -ErrorAction SilentlyContinue) { Fail 'the service stays after the uninstall that keeps the data' }
+Copy-Item -Path "$env:windir\System32\whoami.exe" -Destination (Join-Path $serverDir 'helper.exe')
+foreach ($folder in $folders) {
+    & icacls.exe $folder /grant "${other}:(OI)(CI)F" /Q | Out-Null
+    & icacls.exe $folder /setowner $other /T /C /Q | Out-Null
+}
+$code = Invoke-Installer @('-Auto', '-Binary', $Binary, '-SkipVerify')
+if ($code -eq 0) { Fail 'the install went into folders of another account' }
+if (Get-Service -Name $name -ErrorAction SilentlyContinue) { Fail 'the install that stopped made the service' }
+if ((Get-Acl $serverDir).Owner -notlike "*\$other") { Fail "the install that stopped changed the folder's owner to $((Get-Acl $serverDir).Owner)" }
+$code = Invoke-Installer @('-Auto', '-Binary', $Binary, '-SkipVerify', '-TakeOverFolders')
+if ($code -ne 0) { Fail "the install with -TakeOverFolders ended with $code" }
+$extra = @(Get-ExtraRights)
+if ($extra.Count) { Fail "after -TakeOverFolders others have rights in the folders: $($extra[0..4] -join ' | ')" }
+if ((Get-KeptData) -ne $kept) { Fail 'the settings or the key are not the ones from before' }
+if (Test-Path (Join-Path $serverDir 'helper.exe')) { Fail 'a program of the other account stays under its name' }
+if (-not (Wait-Until { (Get-Service $name).Status -eq 'Running' -and (Test-ServerAnswers) } 90)) { Fail 'the service does not answer after -TakeOverFolders' }
+
+Step 'An update takes away the rights of others and keeps the data'
+foreach ($folder in $folders) { & icacls.exe $folder /grant "${other}:(OI)(CI)M" /Q | Out-Null }
+Copy-Item -Path "$env:windir\System32\whoami.exe" -Destination (Join-Path $serverDir 'helper.exe')
+$code = Invoke-Installer @('-Update', '-Binary', $Binary, '-SkipVerify')
+if ($code -ne 0) { Fail "the update of an install with extra rights ended with $code" }
+$extra = @(Get-ExtraRights)
+if ($extra.Count) { Fail "after the update others have rights in the folders: $($extra[0..4] -join ' | ')" }
+if ((Get-KeptData) -ne $kept) { Fail 'the update changed the settings or the key' }
+if (Test-Path (Join-Path $serverDir 'helper.exe')) { Fail 'the update left a program others could change under its name' }
+if (-not (Wait-Until { (Get-Service $name).Status -eq 'Running' -and (Test-ServerAnswers) } 90)) { Fail 'the service does not answer after the update' }
+Remove-LocalUser -Name $other
 
 Step 'The uninstall removes the service'
 $code = Invoke-Installer @('-Uninstall', '-Auto', '-Purge')

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -55,6 +56,27 @@ func TestShellUserThroughTheConsole(t *testing.T) {
 		}
 		if auditHas(rows, "shell_user_changed", "run_as=root") {
 			t.Errorf("the refused change is audited as a change: %v", rows)
+		}
+	})
+}
+
+// TestShellNeedsOnlyItsOwnPermission: Open a shell on devices is enough, as
+// for the browser bridge (#1514). Terminal on NeoDesk agents is another
+// permission and gives no shell. On SQLite and PostgreSQL.
+func TestShellNeedsOnlyItsOwnPermission(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w, gdb := signinWorld(t, sdb, routetest.Overrides{
+			"operator": {"device.shell": true, "agent.terminal": false},
+			"viewer":   {"device.shell": false, "agent.terminal": true},
+		})
+		if err := gdb.SaveTelemetrySnapshot(&db.TelemetrySnapshot{DeviceID: "SIGNC1", Kind: db.VerifiedIdentityKind, Status: "ok",
+			CollectedAt: httpx.TimeOf(time.Now()), Payload: `{"product_sku":"neodesk-headless","shell_user":"ops"}`}); err != nil {
+			t.Fatal(err)
+		}
+		for role, may := range map[string]string{"operator": `"may_shell":true`, "viewer": `"may_shell":false`} {
+			if got := w.As(role).Do(http.MethodGet, "/api/devices/SIGNC1/shell", ""); got.Status != http.StatusOK || !strings.Contains(got.Body, may) {
+				t.Errorf("%s reads: %d %s, want %s", role, got.Status, got.Body, may)
+			}
 		}
 	})
 }

@@ -101,6 +101,14 @@ func TestRequireRole(t *testing.T) {
 		wantJSON(t, label, d, 403, `{"success":false,"error":"Forbidden"}`)
 		wantForbiddenPage(t, label+" (page)", signedIn(c.role).RequireRole(c.required, "/admin"))
 	}
+	// A token hears that it is not full only when its account's role would do
+	for role, want := range map[string]string{"super_admin": MsgTokenNotFull, "server_admin": MsgForbidden} {
+		c := signedIn(role)
+		c.LimitToToken([]string{"device.view"}, false, nil)
+		if d := c.RequireRole("super_admin", "/api/admin"); d.Body == nil || d.Body.Error != want {
+			t.Errorf("a token of a %s: %+v, want %q", role, d.Body, want)
+		}
+	}
 	none := &Context{}
 	wantJSON(t, "no session", none.RequireRole("admin", "/api/admin"), 401, `{"success":false,"error":"Unauthorized"}`)
 	wantRedirect(t, "no session (page)", none.RequireRole("admin", "/admin"), "/login")

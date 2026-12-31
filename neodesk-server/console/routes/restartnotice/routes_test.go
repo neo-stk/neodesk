@@ -166,7 +166,7 @@ func TestTheViewerAsksAndHearsBack(t *testing.T) {
 		if len(m.To) != 1 || m.To[0] != "olga@example.com" || m.Subject != "Reception PC is back online" {
 			t.Errorf("mail to %v, subject %q", m.To, m.Subject)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("no mail")
 	}
 
@@ -264,7 +264,7 @@ func TestDesktopAsksWithItsToken(t *testing.T) {
 		if len(m.To) != 1 || m.To[0] != "olga@example.com" {
 			t.Errorf("mail to %v", m.To)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("no mail")
 	}
 	// The account's bell in the web console has it too

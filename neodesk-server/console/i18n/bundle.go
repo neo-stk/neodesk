@@ -739,7 +739,28 @@ func (b *Bundle) Delete(code string) Result {
 		if _, loaded := b.translations[code]; !loaded {
 			return Result{Error: "Language not found", NotFound: true}
 		}
+	default:
+		return Result{Error: nodeFSMessage(err, "stat", path)}
 	}
+	b.forgetLocked(code)
+	return Result{Success: true}
+}
+
+// ForgetDeleted forgets the language when its file is gone: another
+// console that shares Dir deleted it. English and Polish stay, as in
+// Delete.
+func (b *Bundle) ForgetDeleted(code string) {
+	if !ValidCode(code) || code == "en" || code == "pl" {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if path, err := b.root().file(code); err == nil && b.dirExists() && errors.Is(b.stat(path), fs.ErrNotExist) {
+		b.forgetLocked(code)
+	}
+}
+
+func (b *Bundle) forgetLocked(code string) {
 	delete(b.translations, code)
 	delete(b.files, code)
 	if _, listed := b.available[code]; listed {
@@ -751,7 +772,6 @@ func (b *Bundle) Delete(code string) Result {
 			}
 		}
 	}
-	return Result{Success: true}
 }
 
 // langRoot is the language folder as an absolute path, and with its

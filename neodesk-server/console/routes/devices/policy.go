@@ -40,7 +40,7 @@ func (h *handlers) saveAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	out := h.api.SaveAccessPolicy(r.Context(), id, body, goapi.As(api.Identity{Username: user.Username, Role: user.Role}))
 	if out.Get("success") == true {
-		if err := h.d.LogAction(kit.ForDevice(r, id), "access_policy_updated", "Access policy of device "+id+" saved; "+accessPolicySummary(body)); err != nil {
+		if err := h.d.LogAction(kit.ForDevice(r, id), "access_policy_updated", "Access policy of device "+id+" saved"+accessPolicySummary(body)); err != nil {
 			h.log.Warn("Audit entry access_policy_updated failed:", err)
 		}
 	}
@@ -69,24 +69,24 @@ func (h *handlers) deleteAccessPolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 // accessPolicySummary is what a save set, as key=value fields of an audit
-// entry; values lose ";" and "=", so no value reads as another field.
+// entry, each after "; ", without the members the body left out; values lose ";" and "=", so no value reads as another field.
 func accessPolicySummary(body any) string {
 	o, _ := body.(*goapi.Object)
-	field := func(name string) string {
-		if o == nil {
-			return ""
+	summary := ""
+	for _, f := range [][2]string{
+		{"unattended", "unattended_enabled"},
+		{"schedule", "schedule_enabled"},
+		{"days", "schedule_days"},
+		{"start", "schedule_start_time"},
+		{"end", "schedule_end_time"},
+		{"timezone", "schedule_timezone"},
+		{"operators", "allowed_operators"},
+	} {
+		if o != nil && o.Get(f[1]) != nil {
+			summary += "; " + f[0] + "=" + auditValue(fmt.Sprint(o.Get(f[1])))
 		}
-		return auditValue(fmt.Sprint(o.Get(name)))
 	}
-	return strings.Join([]string{
-		"unattended=" + field("unattended_enabled"),
-		"schedule=" + field("schedule_enabled"),
-		"days=" + field("schedule_days"),
-		"start=" + field("schedule_start_time"),
-		"end=" + field("schedule_end_time"),
-		"timezone=" + field("schedule_timezone"),
-		"operators=" + field("allowed_operators"),
-	}, "; ")
+	return summary
 }
 
 // auditValue is a value for a key=value field of an audit entry: ";" and

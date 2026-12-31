@@ -409,6 +409,12 @@ func (g *Glue) ForwardedNodeRoute(initiatorID string, initiatorIP net.IP, initia
 	return signal.NodeRelay{}, false
 }
 
+// NodeServes is signal.NodeOwner: the node belongs to an organization of the
+// device.
+func (g *Glue) NodeServes(nodeID, deviceID string) bool {
+	return g.Sites.NodeServes(nodeID, deviceID)
+}
+
 // ForwardClientAllowed is hub.ForwardClientChecker: a node speaks only
 // for computers at private addresses or in its site's networks.
 func (g *Glue) ForwardClientAllowed(nodeID string, ip net.IP) bool {

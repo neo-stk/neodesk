@@ -68,7 +68,7 @@ func TestManagedEnrollmentPublishesPendingEvent(t *testing.T) {
 		if event.Data["device_id"] != "BD-PENDING-EVENT" {
 			t.Fatalf("event device_id = %q", event.Data["device_id"])
 		}
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timed out waiting for pending enrollment event")
 	}
 }

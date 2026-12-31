@@ -102,8 +102,85 @@ run_case "bad-version-request-refused" '
     grep -q "\"outcome\":\"failed\"" "$NEODESK_DIR/updater/result.json"
 '
 
+# 6b. The answer files replace what has their name in the shared folder, are
+# made outside it, and say nothing of a request that was refused.
+run_case "answers-replace-what-is-there" '
+    server_version() { echo "neodesk-server 4.1.0"; }
+    kept="$NEODESK_DIR/kept.txt"
+    printf "kept\n" > "$kept"
+    ln -s "$kept" "$NEODESK_DIR/updater/result.json"
+    # The folder stays busy while the answers are written
+    busy() { ln -sfn "$kept" "$NEODESK_DIR/updater/.result.json.tmp.$$"; ln -sfn "$kept" "$NEODESK_DIR/updater/.progress.json.tmp.$$"; }
+    rm() { command rm "$@"; busy; }
+    chmod() { command chmod "$@"; busy; }
+    busy
+    printf "{\"action\":\"say /tmp/x here\"}\n" > "$NEODESK_DIR/updater/request.json"
+    if do_run_update_request 2>/dev/null; then
+        echo "expected failure on an unknown action" >&2
+        exit 1
+    fi
+    write_progress_json "install" "4.2.0" "download" "now"
+    [ "$(cat "$kept")" = kept ]
+    [ -f "$NEODESK_DIR/updater/result.json" ] && [ ! -L "$NEODESK_DIR/updater/result.json" ]
+    grep -q "\"outcome\":\"failed\"" "$NEODESK_DIR/updater/result.json"
+    grep -q "\"step\":\"download\"" "$NEODESK_DIR/updater/progress.json"
+    ! grep -q "/tmp/x" "$NEODESK_DIR/updater/result.json"
+    [ -z "$(find "$NEODESK_DIR" -maxdepth 1 -name ".updater*" -o -maxdepth 1 -name ".update-request*")" ]
+'
+
+# 6c. A request that is a folder is taken away, so it does not come up again.
+run_case "folder-request-refused" '
+    mkdir "$NEODESK_DIR/updater/request.json"
+    if ( do_run_update_request ) 2>/dev/null; then
+        echo "expected failure on a folder as request.json" >&2
+        exit 1
+    fi
+    [ ! -e "$NEODESK_DIR/updater/request.json" ]
+'
+
+# 6d. A host without python3 reads the request too, with any awk.
+run_case "request-without-python" '
+    command() { [ "$*" != "-v python3" ] && builtin command "$@"; }
+    if awk --posix "BEGIN { exit }" 2>/dev/null; then awk() { builtin command awk --posix "$@"; }; fi
+    f="$NEODESK_DIR/request"
+    printf "{\n  \"action\": \"install\",\n  \"version\": \"4.2.0\",\n  \"by\": \"admin\"\n}\n" > "$f"
+    [ "$(parse_request_field "$f" action)" = install ]
+    [ "$(parse_request_field "$f" version)" = 4.2.0 ]
+    [ "$(parse_request_field "$f" nothing)" = "" ]
+'
+
+# 6e. An update to a release older than this manager, or to a candidate of its
+# release, runs that image and leaves the manager as it is.
+run_case "older-release-keeps-the-manager" '
+    VERSION=4.2.0
+    CALLED="$NEODESK_DIR/manager.log"
+    server_version() { echo "neodesk-server 4.1.0"; }
+    keep_settings() { mkdir -p "$NEODESK_DIR/before"; echo "$NEODESK_DIR/before"; }
+    container_image_id() { echo "sha256:oldimg"; }
+    docker() { echo "ghcr.io/neo-stk/neodesk:4.1.0"; }
+    write_settings() { printf "NEODESK_IMAGE_TAG=%s\n" "$NEODESK_IMAGE_TAG_SET" > "$NEODESK_DIR/.env"; }
+    write_compose_file() { return 0; }
+    pull_image() { return 0; }
+    set_data_path() { return 0; }
+    image_id() { echo "sha256:newimg"; }
+    compose() { return 0; }
+    compose_quiet() { return 0; }
+    backup_volumes() { echo "$NEODESK_DIR/backups/pre.tar.gz"; }
+    wait_healthy() { return 0; }
+    remember_applied() { return 0; }
+    update_manager_copy() { echo "$NEODESK_IMAGE_TAG_SET" >> "$CALLED"; }
+    for ver in 4.1.9 4.2.0-rc.1 4.2.0 4.3.0-rc.1; do
+        printf "{\"action\":\"install\",\"version\":\"%s\"}\n" "$ver" > "$NEODESK_DIR/updater/request.json"
+        do_run_update_request
+        grep -qx "NEODESK_IMAGE_TAG=$ver" "$NEODESK_DIR/.env"
+        grep -q "\"to\":\"$ver\",\"outcome\":\"updated\"" "$NEODESK_DIR/updater/result.json"
+    done
+    [ "$(tr "\n" " " < "$CALLED")" = "4.2.0 4.3.0-rc.1 " ]
+'
+
 # 7. Successful install updates helper.json previous_version, writes result.json updated, cleans progress.json.
 run_case "install-success" '
+    VERSION=4.1.0
     STEPS_LOG="$NEODESK_DIR/steps.log"
     server_version() { echo "neodesk-server 4.1.0"; }
     keep_settings() { local d="$NEODESK_DIR/before"; mkdir -p "$d"; cp "$NEODESK_DIR/.env" "$d/"; cp "$NEODESK_DIR/docker-compose.yml" "$d/"; echo "$d"; }
@@ -119,14 +196,38 @@ run_case "install-success" '
     backup_volumes() { local b="$NEODESK_DIR/backups/pre.tar.gz"; mkdir -p "$(dirname "$b")"; touch "$b"; echo "$b"; }
     wait_healthy() { return 0; }
     remember_applied() { return 0; }
+    # The manager of the release comes with it, before the answer is there
+    update_manager_copy() { [ ! -f "$NEODESK_DIR/updater/result.json" ] && echo "manager:$NEODESK_IMAGE_TAG_SET" >> "$STEPS_LOG"; }
 
     printf "{\"action\":\"install\",\"version\":\"4.2.0\"}\n" > "$NEODESK_DIR/updater/request.json"
     do_run_update_request
+    grep -qx "manager:4.2.0" "$STEPS_LOG"
     [ ! -f "$NEODESK_DIR/updater/request.json" ]
     [ ! -f "$NEODESK_DIR/updater/progress.json" ]
     grep -q "pull:false:4.2.0" "$STEPS_LOG"
     grep -q "\"outcome\":\"updated\"" "$NEODESK_DIR/updater/result.json"
     grep -q "\"previous_version\":\"4.1.0\"" "$NEODESK_DIR/updater/helper.json"
+'
+
+# 7b. A release that is refused leaves the settings as they were, and the
+# answer says why.
+run_case "install-refused-says-why" '
+    server_version() { echo "neodesk-server 4.1.0"; }
+    container_image_id() { echo "sha256:oldimg"; }
+    docker() { echo "ghcr.io/neo-stk/neodesk:4.1.0"; }
+    write_settings() { printf "NEODESK_IMAGE_TAG=%s\n" "$NEODESK_IMAGE_TAG_SET" > "$NEODESK_DIR/.env"; }
+    write_compose_file() { return 0; }
+    pull_image() { die "The list of the images is \"wrong\"." "Try again."; }
+    printf "{\"action\":\"install\",\"version\":\"4.2.0\"}\n" > "$NEODESK_DIR/updater/request.json"
+    if do_run_update_request 2>/dev/null; then
+        echo "expected failure on a refused release" >&2
+        exit 1
+    fi
+    grep -qx "NEODESK_IMAGE_TAG=4.1.0" "$NEODESK_DIR/.env"
+    [ ! -f "$NEODESK_DIR/updater/progress.json" ]
+    grep -qF "\"outcome\":\"failed\"" "$NEODESK_DIR/updater/result.json"
+    grep -qF "Could not fetch or verify release 4.2.0. The list of the images is \\\"wrong\\\"." "$NEODESK_DIR/updater/result.json"
+    [ -z "$(find "$NEODESK_DIR" -maxdepth 1 -name ".updater*")" ]
 '
 
 # 8. Failed health check triggers automatic rollback and writes outcome rolled_back.

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -144,9 +145,16 @@ func parseWorkflow(nodesRaw, connsRaw json.RawMessage) (*wfGraph, error) {
 
 // ── Planning ───────────────────────────────────────────────────────────
 
+// wfActionKey is what makes one task of a run: the step itself, not its ID,
+// which another workflow of the chain may use too.
+type wfActionKey struct {
+	step    *wfNode
+	variant string
+	delay   int
+}
+
 // wfAction is a task a workflow run makes.
 type wfAction struct {
-	key      string
 	name     string
 	taskType string
 	script   string
@@ -178,7 +186,7 @@ type wfPlan struct {
 	notices  []wfNotice
 	// responses are the response steps the run reached
 	responses []wfResponse
-	byKey     map[string]*wfAction
+	byKey     map[wfActionKey]*wfAction
 	seen      map[int64]bool
 	orgID     string
 	// hold is the organization a run without a request is held to: the
@@ -523,7 +531,13 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 			return nil, delay, true
 		}
 		other, err := p.s.db.Fleet().GetFleetWorkflow(id)
-		if err != nil || (p.r != nil && !p.s.fleetWorkflowVisible(p.r, other)) {
+		if err == nil && p.r != nil {
+			var reach *fleetReach
+			if reach, err = p.s.fleetReachOf(p.r); err == nil && !reach.workflow(other) {
+				err = db.ErrFleetNotFound
+			}
+		}
+		if err != nil {
 			p.problem(depth, "%s: there is no workflow %d", label, id)
 			return nil, delay, true
 		}
@@ -612,7 +626,7 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 // addAction notes a task for the step, or adds devices to the one a
 // second path to the same step made.
 func (p *wfPlan) addAction(name string, n *wfNode, variant, taskType, script string, devices []string, delay, depth int) {
-	key := n.ID + "/" + variant + "/" + strconv.Itoa(delay)
+	key := wfActionKey{step: n, variant: variant, delay: delay}
 	a := p.byKey[key]
 	if a == nil {
 		if len(p.actions) >= fleetMaxActions {
@@ -623,7 +637,7 @@ func (p *wfPlan) addAction(name string, n *wfNode, variant, taskType, script str
 		if variant != "" {
 			taskName += " (" + variant + ")"
 		}
-		a = &wfAction{key: key, name: taskName, taskType: taskType, script: script, delay: delay, have: map[string]bool{}}
+		a = &wfAction{name: taskName, taskType: taskType, script: script, delay: delay, have: map[string]bool{}}
 		p.byKey[key] = a
 		p.actions = append(p.actions, a)
 	}
@@ -652,7 +666,7 @@ func (s *Server) runWorkflow(r *http.Request, actor string, wf *db.FleetWorkflow
 // onlyTrigger runs on the event's device.
 func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool, event *WorkflowEvent) (string, []int64, []string) {
 	now := s.now()
-	p := &wfPlan{s: s, r: r, now: now, byKey: map[string]*wfAction{}, seen: map[int64]bool{}, event: event}
+	p := &wfPlan{s: s, r: r, now: now, byKey: map[wfActionKey]*wfAction{}, seen: map[int64]bool{}, event: event}
 	allowed, outside, err := s.fleetOutsideScope(fleetAccount(actor, ""))
 	if err != nil {
 		p.problem(0, "%v", err)
@@ -679,6 +693,7 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 	if len(p.actions) == 0 && len(p.problems) == 0 && len(p.responses) == 0 {
 		p.say(0, "Nothing to run: no step after the trigger makes a task.")
 	}
+	s.keepReachedChannels(actor, p)
 	var ids []int64
 	if dry || len(p.problems) > 0 {
 		if dry {
@@ -732,6 +747,87 @@ func wfChannelIDs(raw string) []string {
 		}
 	}
 	return out
+}
+
+// keepReachedChannels leaves out the picked channels the run's account may
+// not send to, such as another organization's, and says so in the run's
+// lines. When that can't be read, no picked channel gets anything. It names
+// the channels whose limit doesn't take in the step as well: they would get
+// nothing.
+func (s *Server) keepReachedChannels(actor string, p *wfPlan) {
+	account := fleetAccount(actor, "")
+	for i := range p.notices {
+		n := &p.notices[i]
+		outside, err := s.fleetChannelsOutside(p.r, account, n.channels)
+		if err != nil {
+			log.Printf("[fleet] channels of the workflow step %q: %v", n.step, err)
+			p.say(0, "%s: not sent to the picked channels: the server can't tell which ones %s reaches", n.step, account)
+			n.channels = nil
+			continue
+		}
+		if len(outside) > 0 {
+			n.channels = without(n.channels, outside)
+			p.say(0, "%s: not sent to %d of the picked channels: they are limited to devices %s has no access to", n.step, len(outside), account)
+		}
+		unfit, err := s.fleetChannelsUnfit(p.orgID, n.devices, n.channels)
+		if err != nil {
+			// The delivery reads the limits again
+			log.Printf("[fleet] channels of the workflow step %q: %v", n.step, err)
+			continue
+		}
+		if len(unfit) > 0 {
+			n.channels = without(n.channels, unfit)
+			p.say(0, "%s: not sent to %d of the picked channels: they are limited to an organization or devices this step isn't about", n.step, len(unfit))
+		}
+	}
+}
+
+// without is ids without the ones in out.
+func without(ids, out []string) []string {
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(out, id) })
+}
+
+// refuseOutsideChannels refuses steps that name a channel the caller may
+// not send to, and reports whether it did. A channel the workflow had
+// already stays; a run leaves it out (keepReachedChannels).
+func (s *Server) refuseOutsideChannels(w http.ResponseWriter, r *http.Request, g *wfGraph, wf *db.FleetWorkflow) bool {
+	had := map[string]bool{}
+	if old, err := parseWorkflow(json.RawMessage(wf.Nodes), json.RawMessage(wf.Connections)); err == nil && wf.ID != 0 {
+		for _, n := range old.nodes {
+			for _, id := range stepChannels(n.Type, n.Config) {
+				had[id] = true
+			}
+		}
+	}
+	for i := range g.nodes {
+		n := &g.nodes[i]
+		var picked []string
+		for _, id := range stepChannels(n.Type, n.Config) {
+			if !had[id] {
+				picked = append(picked, id)
+			}
+		}
+		outside, err := s.fleetChannelsOutside(r, actorFromCtx(r), picked)
+		if err != nil {
+			writeInternalError(w, err, "workflow step channels")
+			return true
+		}
+		if len(outside) > 0 {
+			writeJSON(w, http.StatusForbidden, map[string]any{"success": false, "code": "step_channel",
+				"error": "The workflow cannot be saved: " + stepName(n) + ": a picked channel is limited to devices you have no access to"})
+			return true
+		}
+	}
+	return false
+}
+
+// stepChannels are the channels a step picks, none for a step that sends
+// nothing to channels.
+func stepChannels(kind string, config map[string]string) []string {
+	if kind != "result_alert" && kind != "action_message" {
+		return nil
+	}
+	return wfChannelIDs(config["channels"])
 }
 
 // sendWorkflowNotices publishes the "Send alert" and "Send message" steps
@@ -818,23 +914,17 @@ func (s *Server) showWorkflowMessages(actor string, wf *db.FleetWorkflow, name s
 
 // ── Routes ─────────────────────────────────────────────────────────────
 
-func (s *Server) fleetWorkflowVisible(r *http.Request, wf *db.FleetWorkflow) bool {
-	if wf == nil {
-		return false
-	}
-	if own := fleetOrgOf(r); own != "" {
-		return wf.OrgID == own
-	}
-	return wf.OrgID == "" || s.fleetOrgAllowed(r, wf.OrgID)
-}
-
 func (s *Server) fleetWorkflowFor(w http.ResponseWriter, r *http.Request) *db.FleetWorkflow {
 	id, ok := fleetPathID(w, r, "workflowId", "Workflow")
 	if !ok {
 		return nil
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return nil
+	}
 	wf, err := s.db.Fleet().GetFleetWorkflow(id)
-	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !s.fleetWorkflowVisible(r, wf)) {
+	if errors.Is(err, db.ErrFleetNotFound) || (err == nil && !reach.workflow(wf)) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Workflow not found"})
 		return nil
 	}
@@ -848,7 +938,7 @@ func (s *Server) fleetWorkflowFor(w http.ResponseWriter, r *http.Request) *db.Fl
 // fleetWorkflowJSON is a saved workflow with its steps as JSON.
 func fleetWorkflowJSON(wf *db.FleetWorkflow) map[string]any {
 	return map[string]any{
-		"id": wf.ID, "org_id": wf.OrgID, "name": wf.Name, "created_by": wf.CreatedBy,
+		"id": wf.ID, "org_id": wf.OrgID, "name": wf.Name, "created_by": wf.CreatedBy, "updated_by": wf.UpdatedBy,
 		"created_at": wf.CreatedAt, "updated_at": wf.UpdatedAt,
 		"nodes": json.RawMessage(wf.Nodes), "connections": json.RawMessage(wf.Connections),
 	}
@@ -860,14 +950,18 @@ func (s *Server) handleListFleetWorkflows(w http.ResponseWriter, r *http.Request
 		writeInternalError(w, err, "list fleet workflows")
 		return
 	}
+	reach, ok := s.fleetReachFor(w, r)
+	if !ok {
+		return
+	}
 	out := make([]map[string]any, 0, len(list))
 	for _, wf := range list {
-		if !s.fleetWorkflowVisible(r, wf) {
+		if !reach.workflow(wf) {
 			continue
 		}
 		var nodes []json.RawMessage
 		_ = json.Unmarshal([]byte(wf.Nodes), &nodes)
-		out = append(out, map[string]any{"id": wf.ID, "name": wf.Name, "created_by": wf.CreatedBy,
+		out = append(out, map[string]any{"id": wf.ID, "name": wf.Name, "created_by": wf.CreatedBy, "updated_by": wf.UpdatedBy,
 			"created_at": wf.CreatedAt, "updated_at": wf.UpdatedAt, "steps": len(nodes)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "workflows": out})
@@ -926,6 +1020,17 @@ func (s *Server) refuseResponseSteps(w http.ResponseWriter, r *http.Request, g *
 	return false
 }
 
+// refuseOutsideSteps refuses steps the caller sends when their triggers name
+// devices outside its device scope, and reports whether it did.
+func (s *Server) refuseOutsideSteps(w http.ResponseWriter, r *http.Request, g *wfGraph) bool {
+	reach, ok := s.fleetReachFor(w, r)
+	if ok && !reach.steps(g, true, map[int64]bool{}, fleetMaxChain) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Device is outside your device scope"})
+		return true
+	}
+	return !ok
+}
+
 func (s *Server) saveWorkflowFrom(w http.ResponseWriter, r *http.Request, body *workflowBody, wf *db.FleetWorkflow) bool {
 	if body.Name != nil || wf.ID == 0 {
 		name := ""
@@ -978,7 +1083,7 @@ func (s *Server) saveWorkflowFrom(w http.ResponseWriter, r *http.Request, body *
 		}
 		// The account that saves is the session's or the token's, never
 		// one the body names
-		if s.refuseResponseSteps(w, r, g, actorFromCtx(r), "save") {
+		if s.refuseResponseSteps(w, r, g, actorFromCtx(r), "save") || s.refuseOutsideSteps(w, r, g) || s.refuseOutsideChannels(w, r, g, wf) {
 			return false
 		}
 		wf.Nodes, wf.Connections = string(g.rawNodes), string(g.rawConns)
@@ -1075,7 +1180,7 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 	// (W78, W95). Each step checks them again as it runs, chained
 	// workflows' steps included
 	actor := actorFromCtx(r)
-	if !body.DryRun && s.refuseResponseSteps(w, r, g, actor, "run") {
+	if !body.DryRun && s.refuseResponseSteps(w, r, g, actor, "run") || body.Nodes != nil && s.refuseOutsideSteps(w, r, g) {
 		return
 	}
 	output, ids, problems := s.runWorkflow(r, actor, wf, g, "", body.DryRun)

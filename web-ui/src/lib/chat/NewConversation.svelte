@@ -49,13 +49,15 @@
 	$effect(() => {
 		const text = q.trim();
 		if (section !== 'support') return;
-		const timer = setTimeout(() => {
-			api.findDevices(text).then(
-				(d) => (devices = d),
-				() => (devices = [])
-			);
+		const ctl = new AbortController();
+		const timer = setTimeout(async () => {
+			const found = await api.findDevices(text, ctl.signal).catch(() => []);
+			if (!ctl.signal.aborted) devices = found;
 		}, 200);
-		return () => clearTimeout(timer);
+		return () => {
+			clearTimeout(timer);
+			ctl.abort();
+		};
 	});
 
 	$effect(() => {

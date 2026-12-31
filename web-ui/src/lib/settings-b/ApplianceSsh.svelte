@@ -42,7 +42,7 @@
 	let dialogError = $state('');
 
 	$effect(() => {
-		if (!ssh?.waiting) return;
+		if (!ssh?.waiting && !ssh?.confirm.length) return;
 		const timer = setInterval(() => {
 			getApplianceState()
 				.then(onupdated)
@@ -111,6 +111,8 @@
 
 		{#if ssh.waiting}
 			<Notice tone="info" message={t('updates.appliance.ssh_waiting')} />
+		{:else if ssh.confirm.length}
+			<Notice tone="info" message={t('updates.appliance.ssh_confirm')} />
 		{:else if ssh.error}
 			<Notice tone="danger" message={t('updates.appliance.ssh_failed', { error: ssh.error })} />
 		{/if}

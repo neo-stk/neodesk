@@ -13,6 +13,14 @@ const pageState = vi.hoisted(() => ({ url: new URL('http://localhost/users'), st
 vi.mock('$app/state', () => ({ page: pageState }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceState: vi.fn() }));
+const live = vi.hoisted(() => ({ reload: null as (() => Promise<unknown>) | null }));
+vi.mock('#lib/state/live.ts', async (orig) => ({
+	...(await orig<typeof import('../../../src/lib/state/live.ts')>()),
+	reloadWhileShown: (fn: () => Promise<unknown>) => {
+		live.reload = fn;
+		return () => {};
+	}
+}));
 
 import Page from '../../../src/routes/(console)/users/+page.svelte';
 import { session } from '../../../src/lib/state/session.svelte.ts';
@@ -23,7 +31,7 @@ const users = [
 	{ id: 3, username: 'jonas', role: 'operator', email: 'jonas@example.test' }
 ];
 
-/** The status of the request for a person's access, by the person's address */
+/** The status of a request about a person, by its address */
 let access: Record<string, number>;
 
 beforeEach(() => {
@@ -38,6 +46,8 @@ beforeEach(() => {
 			data = { success: true, data: { invites: [], mail_ready: false } };
 		if (url.pathname === '/api/panel/org') data = { organizations: [] };
 		const status = access[url.pathname] ?? 200;
+		// 0: no answer yet
+		if (status === 0) return new Promise(() => {});
 		return {
 			ok: status < 400,
 			status,
@@ -76,4 +86,20 @@ test('a person deleted meanwhile leaves the list, one whose access can not be re
 	await waitFor(() => expect(screen.queryByText('jonas')).toBeNull());
 	expect(screen.getAllByText('mira').length).toBeGreaterThan(0);
 	expect(screen.getAllByText('admin').length).toBeGreaterThan(0);
+});
+
+test('the rows of an organization stay while the list loads again', async () => {
+	pageState.url = new URL('http://localhost/users?org=none');
+	history.replaceState(null, '', '/users?org=none');
+	try {
+		render(Page);
+		await screen.findAllByText('mira');
+		// The second round of organizations never answers
+		access = { '/api/users/2/organizations': 0 };
+		await live.reload!();
+		expect(screen.getAllByText('mira').length).toBeGreaterThan(0);
+	} finally {
+		history.replaceState(null, '', '/users');
+		pageState.url = new URL('http://localhost/users');
+	}
 });

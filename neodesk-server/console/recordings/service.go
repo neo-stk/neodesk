@@ -37,6 +37,8 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
 )
 
 // MaxPiece is the largest piece an upload sends at once.
@@ -50,7 +52,8 @@ const maxStoredPiece = MaxPiece + 1024
 const MaxHead = 1024
 
 // headWait is how long after its last piece a recording the server ended
-// itself still takes the head the app closes its file with.
+// itself still goes on, or takes the head the app closes its file with
+// (takesMore).
 const headWait = 24 * time.Hour
 
 // The states of a recording.
@@ -166,6 +169,8 @@ var (
 		"This recording has ended and takes no more pieces."}
 	ErrPieceOrder = &Refusal{"recording_piece_order", http.StatusConflict,
 		"This piece doesn't follow the last piece the server has. Send the pieces from the size the server answers."}
+	ErrNotSealed = &Refusal{"recording_not_sealed", http.StatusConflict,
+		"This computer seals its recordings, so the server takes none of it that isn't sealed."}
 	ErrPieceSize = &Refusal{"recording_piece_too_large", http.StatusRequestEntityTooLarge,
 		"A piece can have at most " + humanize.System(time.UTC).Bytes(MaxPiece) + "."}
 	ErrNotYours = &Refusal{"recording_not_yours", http.StatusForbidden,
@@ -218,9 +223,13 @@ type Service struct {
 	httpClient    *http.Client
 	s3Factory     func(S3Config) Storage
 	warn          func(args ...any)
+	// disk is the room left on a folder's disk and its size (diskfree.Bytes)
+	disk func(dir string) (free, size int64, err error)
 
 	mu      sync.Mutex
-	probeOK time.Time // when the storage last took a probe
+	rooms   map[string]diskRoom // by folder (room)
+	over    overList            // the last answer of overShare
+	probeOK time.Time           // when the storage last took a probe
 	locks   map[string]*sync.Mutex
 
 	// afterHoldCheck, when a test sets it, runs in Delete and EraseAccount
@@ -240,6 +249,8 @@ func New(db *store.DB, o Options) *Service {
 		httpClient:    o.HTTPClient,
 		s3Factory:     o.S3,
 		warn:          o.Warn,
+		disk:          diskfree.Bytes,
+		rooms:         map[string]diskRoom{},
 		locks:         map[string]*sync.Mutex{},
 	}
 	if s.now == nil {
@@ -339,22 +350,81 @@ func (s *Service) ready(ctx context.Context) (Storage, string, Settings, error) 
 		s.warn("Recording storage check failed:", err.Error())
 		return nil, "", set, ErrStorageUnreachable
 	}
+	if s.diskFull(st) {
+		return nil, "", set, ErrStorageFull
+	}
 	return st, location, set, nil
 }
 
-// Ready says whether a recording could start now; the refusal when not.
-// The NeoDesk app asks it before a session that must be recorded.
-func (s *Service) Ready(ctx context.Context) error {
-	_, _, _, err := s.ready(ctx)
-	return err
+// Recordings leave room on the disk of their folder, which often holds the
+// server's database too: MinFree, or a twentieth of a smaller disk.
+const MinFree = 500 << 20
+
+// diskRoom is the room a disk has for recordings, below 0 when it is full.
+// known is false for a disk that doesn't say. It is asked again after
+// diskRoomFor, not for every piece: a network folder answers slowly.
+type diskRoom struct {
+	at    time.Time
+	bytes int64
+	known bool
+}
+
+const diskRoomFor = 5 * time.Second
+
+// room is the room for recordings on the disk of a folder. A bucket has none
+// that is known, nor a disk of size 0: some mounts answer that.
+func (s *Service) room(st Storage) (int64, bool) {
+	folder, ok := st.(*Folder)
+	if !ok {
+		return 0, false
+	}
+	now := s.now()
+	s.mu.Lock()
+	r, asked := s.rooms[folder.Root]
+	s.mu.Unlock()
+	if !asked || now.Sub(r.at) >= diskRoomFor {
+		free, size, err := s.disk(folder.Root)
+		r = diskRoom{now, free - min(MinFree, size/20), err == nil && size > 0}
+		s.mu.Lock()
+		s.rooms[folder.Root] = r
+		s.mu.Unlock()
+	}
+	return r.bytes, r.known
+}
+
+// diskFull reports whether the disk of a folder has no room for recordings.
+func (s *Service) diskFull(st Storage) bool {
+	left, known := s.room(st)
+	return known && left < 0
+}
+
+// Ready says whether the computer could upload a recording now; the refusal
+// when not. The NeoDesk app asks it before a session that must be recorded.
+func (s *Service) Ready(ctx context.Context, deviceID string) error {
+	st, location, set, err := s.ready(ctx)
+	if err != nil {
+		return err
+	}
+	return s.checkShare(ctx, st, location, set, deviceID)
 }
 
 // Begin makes a recording: it checks the size cap and that the storage
-// takes a write, and answers the new recording.
+// takes a write, and answers the new recording. A computer's upload also
+// needs room in its share of the storage (checkShare), unless it goes on with
+// one that runs (uploading).
 func (s *Service) Begin(ctx context.Context, in Start) (*Recording, error) {
 	st, location, set, err := s.ready(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if in.Source == "client" {
+		goesOn, err := s.uploading(ctx, in.DeviceID)
+		if err == nil && !goesOn {
+			err = s.checkShare(ctx, st, location, set, in.DeviceID)
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	now := s.now().UnixMilli()
 	r := &Recording{
@@ -429,11 +499,55 @@ func (s *Service) open(r *Recording, name string, stored []byte) ([]byte, error)
 	return s.key.Open(r.ID, name, stored)
 }
 
+// takesMore reports whether the server ended a computer's recording itself, for
+// lack of pieces (Sweep), so that the computer can still go on with it or close
+// it: within headWait of its last piece, without its head and without a legal
+// hold. One that ended in any other way stays as it is.
+func (s *Service) takesMore(r *Recording) bool {
+	return r.State == StateInterrupted && r.Source == "client" && r.headLen == 0 && !r.Held &&
+		s.now().Sub(time.UnixMilli(int64(r.LastMS))) <= headWait
+}
+
+// goOnSQL makes a recording one that runs, also again, with its length up to
+// now twice as arguments. The length of an earlier end counts no more: the
+// next one counts from the start again (Finish).
+const goOnSQL = `duration_ms = CASE WHEN state = '` + StateRecording + `' AND duration_ms > ? THEN duration_ms ELSE ? END,
+	state = '` + StateRecording + `', ended_ms = NULL, end_reason = ''`
+
+// mayGoOnSQL leaves out a recording that got a legal hold after its end.
+const mayGoOnSQL = `(state = '` + StateRecording + `' OR ` + notHeldSQL + `)`
+
+// signOfLife lets the recording of a computer go on that has nothing new to
+// send, as while the picture stands still: it counts as a piece for the sweep.
+// It does so as long as the session can still run, so an app that forgot to
+// close a recording doesn't hold it open: a session of the computer is open,
+// or the recording's own ended only because the server lost sight of the
+// computer.
+func (s *Service) signOfLife(ctx context.Context, r *Recording) (*Recording, error) {
+	res, err := s.db.Exec(ctx, `UPDATE recording_recordings SET last_ms = ?, `+goOnSQL+` WHERE id = ? AND state = ? AND source = 'client' AND `+mayGoOnSQL+` AND EXISTS (
+		SELECT 1 FROM peer_connection_sessions c WHERE c.host_id = recording_recordings.device_id
+			AND (c.ended_at IS NULL OR c.id = recording_recordings.session_id AND c.end_reason = ?))`,
+		s.now().UnixMilli(), 0, 0, r.ID, r.State, db.SessionEndHostOffline)
+	if err != nil && !missingTable(err) {
+		return nil, fmt.Errorf("recordings: sign of life: %w", err)
+	}
+	var n int64
+	if err == nil {
+		n, _ = res.RowsAffected()
+	}
+	if n == 0 && r.State != StateRecording {
+		return nil, ErrEnded
+	}
+	return s.Get(ctx, r.ID)
+}
+
 // AddPiece stores the piece of a recording that starts at pos, the size
 // the server has. mediaMS is the recording's length up to the piece's
 // end, 0 when the sender doesn't know it. A piece sent again (same place,
 // same length) is taken as stored. Any other place is refused with
-// ErrPieceOrder; Size of the recording says where to go on.
+// ErrPieceOrder; Size of the recording says where to go on. No data at that
+// place is a sign of life (signOfLife). A piece at the end of a recording that
+// takesMore lets it go on.
 func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []byte, mediaMS int64) (*Recording, error) {
 	if len(data) > MaxPiece {
 		return nil, ErrPieceSize
@@ -444,19 +558,19 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 	if err != nil {
 		return nil, err
 	}
-	var have int64
-	err = s.db.QueryRow(ctx, `SELECT length FROM recording_pieces WHERE recording_id = ? AND pos = ?`, r.ID, pos).Scan(&have)
-	if err == nil && have == int64(len(data)) {
+	if stored, err := s.hasPiece(ctx, r.ID, pos, len(data)); err != nil {
+		return nil, err
+	} else if stored {
 		return cur, nil
 	}
-	if cur.State != StateRecording {
+	if cur.State != StateRecording && !s.takesMore(cur) {
 		return nil, ErrEnded
 	}
 	if pos != cur.plain {
 		return nil, ErrPieceOrder
 	}
 	if len(data) == 0 {
-		return cur, nil
+		return s.signOfLife(ctx, cur)
 	}
 	set, err := s.Settings(ctx)
 	if err != nil {
@@ -475,6 +589,9 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 	if err != nil {
 		return nil, ErrStorageUnreachable
 	}
+	if s.diskFull(st) {
+		return nil, ErrStorageFull
+	}
 	name := pieceName(r.ID, pos)
 	sealed, err := s.seal(cur, name, data)
 	if err != nil {
@@ -487,10 +604,9 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 	}
 	now := s.now().UnixMilli()
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		res, err := tx.Exec(ctx, `UPDATE recording_recordings SET size = size + ?, stored = stored + ?, last_ms = ?,
-			duration_ms = CASE WHEN ? > duration_ms THEN ? ELSE duration_ms END
-			WHERE id = ? AND size = ? AND state = ?`,
-			len(data), len(sealed), now, mediaMS, mediaMS, r.ID, pos, StateRecording)
+		res, err := tx.Exec(ctx, `UPDATE recording_recordings SET size = size + ?, stored = stored + ?, last_ms = ?, `+goOnSQL+`
+			WHERE id = ? AND size = ? AND state = ? AND `+mayGoOnSQL,
+			len(data), len(sealed), now, mediaMS, mediaMS, r.ID, pos, cur.State)
 		if err != nil {
 			return err
 		}
@@ -501,13 +617,32 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 			r.ID, pos, len(data), len(sealed), mediaMS)
 		return err
 	})
-	if err != nil {
-		if IsRefusal(err) != nil {
+	if errors.Is(err, ErrPieceOrder) {
+		// Another server on this database may have stored the same piece since
+		if stored, err := s.hasPiece(ctx, r.ID, pos, len(data)); err != nil {
 			return nil, err
+		} else if stored {
+			return s.Get(ctx, r.ID)
 		}
+		return nil, ErrPieceOrder
+	}
+	if err != nil {
 		return nil, fmt.Errorf("recordings: add piece: %w", err)
 	}
 	return s.Get(ctx, r.ID)
+}
+
+// hasPiece reports whether the recording has a piece of this length at pos.
+func (s *Service) hasPiece(ctx context.Context, id string, pos int64, length int) (bool, error) {
+	var have int64
+	err := s.db.QueryRow(ctx, `SELECT length FROM recording_pieces WHERE recording_id = ? AND pos = ?`, id, pos).Scan(&have)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("recordings: read a piece: %w", err)
+	}
+	return have == int64(length), nil
 }
 
 // SetHead replaces the first `replaces` bytes of the recording with
@@ -515,9 +650,8 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 // recording ends (the RustDesk "tail"); data and replaces have the same
 // length there. A recording that has ended refuses it with ErrEnded, and
 // takes only the head it already has, sent again after a lost answer. One
-// the server ended itself because no piece came (StateInterrupted) takes
-// the head the app closes its file with once within headWait, unless it is
-// held.
+// the server ended itself for lack of pieces takes the head the app closes its
+// file with once (takesMore).
 func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replaces int64) error {
 	if len(data) > MaxHead || replaces < 0 {
 		return ErrPieceSize
@@ -528,9 +662,7 @@ func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replac
 	if err != nil {
 		return err
 	}
-	closes := cur.State == StateInterrupted && cur.Source == "client" && cur.headLen == 0 && !cur.Held &&
-		s.now().Sub(time.UnixMilli(int64(cur.LastMS))) <= headWait
-	if cur.State != StateRecording && !closes {
+	if cur.State != StateRecording && !s.takesMore(cur) {
 		if same, err := s.hasHead(ctx, cur, data, replaces); err != nil || same {
 			return err
 		}
@@ -946,6 +1078,21 @@ func (s *Service) Delete(ctx context.Context, r *Recording) error {
 	return s.deleteLocked(ctx, r)
 }
 
+// DeleteEmpty is Delete for a recording that holds nothing. It answers false
+// for one with something in it, which stays.
+func (s *Service) DeleteEmpty(ctx context.Context, r *Recording) (bool, error) {
+	unlock := s.lock(r.ID)
+	defer unlock()
+	cur, err := s.Get(ctx, r.ID)
+	if err != nil {
+		return false, err
+	}
+	if cur.Size > 0 {
+		return false, nil
+	}
+	return true, s.deleteLocked(ctx, cur)
+}
+
 // deleteLocked is Delete for a caller that holds the recording's lock.
 func (s *Service) deleteLocked(ctx context.Context, r *Recording) error {
 	cur, err := s.Get(ctx, r.ID)
@@ -1040,6 +1187,9 @@ type Usage struct {
 	// reason when it didn't. Only Usage with probe set fills them.
 	StorageOK    *bool  `json:"storage_ok,omitempty"`
 	StorageError string `json:"storage_error,omitempty"`
+	// FullFor are the computers that can't begin another upload while others
+	// still can (checkShare)
+	FullFor []Computer `json:"full_for,omitempty"`
 }
 
 // Usage answers the usage; with probe it also tries the storage.
@@ -1060,15 +1210,18 @@ func (s *Service) Usage(ctx context.Context, probe bool) (Usage, error) {
 		u.Full = u.Bytes >= u.CapBytes
 		u.Warning = !u.Full && u.Percent >= u.WarnPercent
 	}
+	st, location, _, stErr := s.current(ctx)
+	if u.FullFor, err = s.overShare(ctx, st, location, set); err != nil {
+		return u, err
+	}
 	if probe {
 		ok := true
-		st, _, _, err := s.current(ctx)
-		if err == nil {
-			err = st.Check(ctx)
+		if stErr == nil {
+			stErr = st.Check(ctx)
 		}
-		if err != nil {
+		if stErr != nil {
 			ok = false
-			u.StorageError = err.Error()
+			u.StorageError = stErr.Error()
 		}
 		u.StorageOK = &ok
 	}

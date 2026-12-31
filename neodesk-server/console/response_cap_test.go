@@ -15,6 +15,7 @@ func TestResponseCapHitNamesItsGroup(t *testing.T) {
 	w := newWorld(t, setup{db: sdb})
 	w.s.ResponseCapHit("Brute force", "rule:7", "D1", "source", "actions", 20)
 	w.s.ResponseCapHit("Brute force", "rule:7", "D1", "installation", "isolation", 10)
+	w.s.ResponseCapHit("Brute force", "rule:7", "D1", "organization", "isolation", 7)
 	rows, err := sdb.Query(context.Background(), `SELECT body FROM integration_events WHERE type = 'alert.raised' ORDER BY created_ms, id`)
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +28,7 @@ func TestResponseCapHitNamesItsGroup(t *testing.T) {
 		bodies = append(bodies, b)
 	}
 	joined := strings.Join(bodies, "\n")
-	if len(bodies) != 2 || !strings.Contains(joined, "Brute force reached its cap of 20 automatic actions an hour") ||
+	if len(bodies) != 3 || !strings.Contains(joined, "organization reached its cap of 7 automatic isolations") || !strings.Contains(joined, "Brute force reached its cap of 20 automatic actions an hour") ||
 		!strings.Contains(joined, "Automatic actions stopped") || !strings.Contains(joined, "cap of 10 automatic isolations an hour") {
 		t.Fatalf("events:\n%s", joined)
 	}

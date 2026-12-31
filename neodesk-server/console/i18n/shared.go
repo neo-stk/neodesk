@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"crypto/sha256"
+	"errors"
 	"runtime"
 	"strings"
 	"sync"
@@ -44,6 +45,9 @@ func parseFile(raw []byte) (*parsedFile, error) {
 	parsed := &parsedFile{data: data}
 	if data == nil {
 		return parsed, nil
+	}
+	if _, isObject := data.(*Object); !isObject {
+		return nil, errors.New("the file holds no texts")
 	}
 	parsed.data = withoutUnsafeKeys(data)
 

@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
@@ -23,11 +24,27 @@ import (
 
 // kxTestClient is an app on the signal server's secure channel that runs
 // the key exchange version it is given: 0 as apps from before versions
-// (no version, one key both ways), 1 as apps with one key per direction.
+// (no version, one key both ways), 1 as apps with one key per direction, 2
+// with the hybrid key.
 type kxTestClient struct {
-	conn       net.Conn
+	conn       net.Conn // nil on a WebSocket
+	frames     kxFrames
 	send, recv [32]byte
 	sent, got  uint64
+	plain      bool // no key exchange ran
+}
+
+// kxFrames is the app's connection, TCP or WebSocket (ws_kx_test.go).
+type kxFrames interface {
+	writeFrame([]byte) error
+	readFrame(timeout time.Duration) ([]byte, error)
+}
+
+type tcpFrames struct{ net.Conn }
+
+func (c tcpFrames) writeFrame(b []byte) error { return codec.WriteRawBytes(c.Conn, b) }
+func (c tcpFrames) readFrame(timeout time.Duration) ([]byte, error) {
+	return codec.ReadRawBytes(c.Conn, timeout)
 }
 
 func dialKx(t *testing.T, addr string, serverPub ed25519.PublicKey, version uint32) *kxTestClient {
@@ -37,7 +54,19 @@ func dialKx(t *testing.T, addr string, serverPub ed25519.PublicKey, version uint
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	first, err := codec.ReadRawProto(conn, 5*time.Second)
+	c := runKx(t, tcpFrames{conn}, serverPub, version)
+	c.conn = conn
+	return c
+}
+
+// runKx answers the server's KeyExchange, the first message on conn.
+func runKx(t *testing.T, conn kxFrames, serverPub ed25519.PublicKey, version uint32) *kxTestClient {
+	t.Helper()
+	first := &pb.RendezvousMessage{}
+	frame, err := conn.readFrame(5 * time.Second)
+	if err == nil {
+		err = proto.Unmarshal(frame, first)
+	}
 	if err != nil || first.GetKeyExchange() == nil {
 		t.Fatalf("server KeyExchange: %v %v", first, err)
 	}
@@ -48,6 +77,9 @@ func dialKx(t *testing.T, addr string, serverPub ed25519.PublicKey, version uint
 	}
 	var theirs [32]byte
 	copy(theirs[:], signed[64:])
+	if version == crypto.KxVersion2 {
+		return runKx2(t, conn, serverPub, ex.GetSignedParams())
+	}
 	ourPub, ourPriv, err := box.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -58,15 +90,46 @@ func dialKx(t *testing.T, addr string, serverPub ed25519.PublicKey, version uint
 	}
 	var zero [24]byte
 	sealed := box.Seal(nil, sym[:], &zero, &theirs, ourPriv)
-	if err := codec.WriteRawProto(conn, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_KeyExchange{
+	answer, err := proto.Marshal(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_KeyExchange{
 		KeyExchange: &pb.KeyExchange{Keys: [][]byte{ourPub[:], sealed}, Version: version},
-	}}); err != nil {
+	}})
+	if err == nil {
+		err = conn.writeFrame(answer)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
-	c := &kxTestClient{conn: conn}
+	c := &kxTestClient{frames: conn}
 	c.send, c.recv, err = crypto.SplitSessionKeys(sym, true, crypto.KxTranscript{
 		InitiatorPK: ourPub[:], ResponderPK: signed[64:], Advertised: ex.GetVersion(), Picked: version,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func runKx2(t *testing.T, conn kxFrames, serverPub ed25519.PublicKey, signed []byte) *kxTestClient {
+	t.Helper()
+	if len(signed) < 64 || !ed25519.Verify(serverPub, signed[64:], signed[:64]) {
+		t.Fatal("signed_params do not verify")
+	}
+	var params pb.KxParams
+	if err := proto.Unmarshal(signed[64+len(crypto.KxParamsDomain):], &params); err != nil {
+		t.Fatal(err)
+	}
+	ciphertext, secret, err := hybrid.Encapsulate(params.GetNdKemPk())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &kxTestClient{frames: conn}
+	if c.send, c.recv, err = crypto.Kx2SessionKeys(secret, true, signed[64:], ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := proto.Marshal(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_KeyExchange{KeyExchange: &pb.KeyExchange{NdKemCt: ciphertext}}})
+	if err == nil {
+		err = conn.writeFrame(answer)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +150,14 @@ func (c *kxTestClient) write(t *testing.T, msg *pb.RendezvousMessage) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if c.plain {
+		if err := c.frames.writeFrame(plain); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	c.sent++
-	if err := codec.WriteRawBytes(c.conn, secretbox.Seal(nil, plain, kxNonce(c.sent), &c.send)); err != nil {
+	if err := c.frames.writeFrame(secretbox.Seal(nil, plain, kxNonce(c.sent), &c.send)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -97,12 +166,15 @@ func (c *kxTestClient) write(t *testing.T, msg *pb.RendezvousMessage) {
 // the channel or said nothing within two seconds.
 func (c *kxTestClient) read(t *testing.T) *pb.RendezvousMessage {
 	t.Helper()
-	sealed, err := codec.ReadRawBytes(c.conn, 2*time.Second)
+	sealed, err := c.frames.readFrame(2 * time.Second)
 	if err != nil {
 		return nil
 	}
 	c.got++
 	plain, ok := secretbox.Open(nil, sealed, kxNonce(c.got), &c.recv)
+	if c.plain {
+		plain, ok = sealed, true
+	}
 	if !ok {
 		t.Fatal("the server's answer does not open under the client's key")
 	}
@@ -241,4 +313,3 @@ func seenVersion(t *testing.T, book *kxseen.Book, id string) int {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
-

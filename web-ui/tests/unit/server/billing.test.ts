@@ -145,6 +145,13 @@ describe('values', () => {
 		expect(sameDay('2026-11-07T10:00:00Z', '2026-11-09T09:00:00Z')).toBe(false);
 		expect(sameDay('2026-11-07T10:00:00Z', '')).toBe(false);
 	});
+	test("the day turns at midnight in the account's time zone", () => {
+		setFormatPrefs({ timeZone: 'Asia/Tokyo' });
+		expect(sameDay('2026-11-07T14:30:00Z', '2026-11-07T15:30:00Z')).toBe(false);
+		setFormatPrefs({ timeZone: 'America/New_York' });
+		expect(sameDay('2026-11-07T14:30:00Z', '2026-11-07T15:30:00Z')).toBe(true);
+		setFormatPrefs({ timeZone: '' });
+	});
 });
 
 describe('package sheet', () => {

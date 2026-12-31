@@ -88,8 +88,8 @@ export function ldapFromServer(d: Record<string, unknown>): LdapValues {
 }
 
 /**
- * What PUT /api/settings/ldap and the test take: trimmed text, numbers as
- * typed (the server refuses one out of range; an empty one is its default)
+ * What PUT /api/settings/ldap and the test take: trimmed text, the password
+ * and numbers as typed (the server refuses one out of range; an empty one is its default)
  */
 export function ldapPayload(v: LdapValues) {
 	return {
@@ -100,7 +100,7 @@ export function ldapPayload(v: LdapValues) {
 		start_tls: v.start_tls,
 		skip_tls_verify: v.skip_tls_verify,
 		bind_dn: v.bind_dn.trim(),
-		bind_password: v.bind_password.trim(),
+		bind_password: v.bind_password,
 		base_dn: v.base_dn.trim(),
 		user_filter: v.user_filter.trim(),
 		user_attr_id: v.user_attr_id.trim(),

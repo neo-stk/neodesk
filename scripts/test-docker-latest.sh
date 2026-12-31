@@ -143,4 +143,25 @@ decide v3.6.0-rc.1 test-token
 [ "$out" = true ] || fail "with a token: '$out', want true"
 grep -qx 'Authorization: Bearer test-token' "$TEST_DIR/auth" 2>/dev/null || fail "the token was not sent"
 
+# What docker-publish.yml may publish by hand and for a release
+# (docker-publish-tag.sh): publish YES|NO EVENT REF RELEASE TAG
+publish() {
+    local got=NO
+    GITHUB_EVENT_NAME="$2" GITHUB_REF="$3" RELEASE="$4" TAG="$5" \
+        bash "$(dirname "${BASH_SOURCE[0]}")/docker-publish-tag.sh" > /dev/null 2>&1 && got=YES
+    [ "$got" = "$1" ] || fail "a $2 on $3 (release: ${4:-no}, tag: ${5:-none}) gave $got, want $1"
+}
+publish YES push refs/heads/main "" ""
+publish YES push refs/tags/v4.4.0 true ""
+publish YES workflow_dispatch refs/tags/v4.4.0 true ""
+publish NO push refs/tags/v4.4.0 "" ""
+publish NO workflow_dispatch refs/heads/main true ""
+publish YES workflow_dispatch refs/heads/main "" dev
+publish YES workflow_dispatch refs/heads/feature "" dev-arm
+publish YES workflow_dispatch refs/heads/feature "" test-1
+for tag in "" latest dev 4.4.0 v4.4.0 4.4 sha-0123456 $'test-1\ntype=raw,value=4.4.0'; do
+    publish NO workflow_dispatch refs/heads/feature "" "$tag"
+done
+publish NO workflow_dispatch refs/tags/v4.4.0 "" latest
+
 echo "docker-latest: all checks passed"

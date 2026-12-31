@@ -112,8 +112,29 @@ function onSignInPage(): boolean {
 	return p.startsWith('/login') || p.startsWith('/remote/login');
 }
 
+let held = false;
+let heldCode: { code: string | null } | null = null;
+
+/**
+ * Keep this page open while its session ends: a restore signs everyone out
+ * and still has its result to show. The function it returns lets go again,
+ * and leaves for the sign-in page when something wanted to meanwhile.
+ */
+export function holdSignIn(): () => void {
+	held = true;
+	heldCode = null;
+	return () => {
+		held = false;
+		if (heldCode) goLogin(heldCode.code);
+	};
+}
+
 /** Leave for the sign-in page (once), telling the other tabs first */
 export function goLogin(code: string | null = 'session_expired'): void {
+	if (held) {
+		heldCode = { code };
+		return;
+	}
 	if (leaving || onSignInPage()) return;
 	leaving = true;
 	broadcastExpired(code ?? 'session_expired');

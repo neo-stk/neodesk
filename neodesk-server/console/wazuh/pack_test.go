@@ -1459,6 +1459,26 @@ func TestALeftSnapshotBlocksEveryConnection(t *testing.T) {
 	}
 }
 
+// A start another setup holds up is busy; one the database refuses says
+// what went wrong.
+func TestAPackStartTellsBusyFromADatabaseError(t *testing.T) {
+	_, _, s, c := packWorld(t, "4.14.11")
+	if err := claimSetup(t.Context(), s.o.DB, c.ID, "setup", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.StartPackInstall(t.Context(), c.ID, olga); !errors.Is(err, ErrBusy) {
+		t.Errorf("while a setup runs: %v", err)
+	}
+	releaseSetup(t.Context(), s.o.DB, c.ID, "setup")
+	if _, err := s.o.DB.Exec(t.Context(), `CREATE TRIGGER no_claim BEFORE UPDATE OF setup_claim_token ON wazuh_connections
+		BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.StartPackInstall(t.Context(), c.ID, olga); err == nil || !strings.Contains(err.Error(), "disk full") {
+		t.Errorf("a refused write: %v", err)
+	}
+}
+
 // An address change that read the row before a run left its snapshot is
 // refused by its own write; a setup and a deletion are refused by their
 // claim.
@@ -1498,6 +1518,9 @@ func TestAnOrphanedConnectionIsRecovered(t *testing.T) {
 	s.crashAt = ""
 	// A day later: the organization is gone, and the stopped run's claim
 	// ran out long ago
+	if _, err := s.o.DB.Exec(t.Context(), `CREATE TABLE IF NOT EXISTS organizations (id TEXT PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
 	long := s.o.Now().Add(-48 * time.Hour).UnixMilli()
 	if _, err := s.o.DB.Exec(t.Context(), `UPDATE wazuh_connections SET scope = ?, org_id = 'gone', org_missing_since_ms = ?, setup_claim_until_ms = 0 WHERE id = ?`,
 		ScopeOrganization, long, c.ID); err != nil {
@@ -1567,6 +1590,12 @@ func TestTheSnapshotGoesOnlyAfterAValidation(t *testing.T) {
 	s.RecoverPackRuns(t.Context())
 	if run := record(t, s, c.ID); !run.Restored || connOf(t, s, c.ID).PackSnapshot != "" {
 		t.Fatalf("after the manager answered:%s", dump(run))
+	}
+	// However often the job tried, it was one run
+	for name, n := range gather(t, s.Collector()) {
+		if strings.HasPrefix(name, "neodesk_wazuh_pack_runs_total") && (n != 1 || !strings.Contains(name, `result="restored"`)) {
+			t.Errorf("%s = %v", name, n)
+		}
 	}
 }
 

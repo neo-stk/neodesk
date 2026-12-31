@@ -2,7 +2,9 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,7 +16,41 @@ import (
 )
 
 func (s *Server) guestAccessStore() *guestaccess.Store {
-	return &guestaccess.Store{DB: s.db}
+	return &guestaccess.Store{DB: s.db, Maker: s.guestLinkDevices}
+}
+
+// guestLinkDevices returns which of the devices the account with the id may
+// still give a guest: it exists, isn't disabled, holds guest.create and sees
+// the device.
+func (s *Server) guestLinkDevices(makerID int64, peerIDs []string) ([]string, error) {
+	maker, err := s.db.GetUserByID(makerID)
+	if err != nil || maker == nil || maker.Disabled {
+		return nil, err
+	}
+	if may, err := s.RoleHasPermission(maker.Role, auth.PermGuestCreate); err != nil || !may {
+		return nil, err
+	}
+	visible, err := s.VisibleDevices(maker.Username, maker.Role, peerIDs)
+	if err != nil || visible == nil {
+		return peerIDs, err
+	}
+	var kept []string
+	for _, id := range peerIDs {
+		if visible[id] {
+			kept = append(kept, id)
+		}
+	}
+	return kept, nil
+}
+
+// guestLinkRefused answers a request with a guest link that is not good:
+// status and the reason, or 503 when the server couldn't check it.
+func guestLinkRefused(w http.ResponseWriter, status int, err error) {
+	if errors.Is(err, guestaccess.ErrUnread) {
+		log.Printf("[API] %v", err)
+		status, err = http.StatusServiceUnavailable, guestaccess.ErrUnread
+	}
+	writeJSON(w, status, map[string]string{"error": err.Error()})
 }
 
 func (s *Server) isGuestAdmin(role string) bool {
@@ -23,7 +59,6 @@ func (s *Server) isGuestAdmin(role string) bool {
 
 // POST /api/guest/access-links
 func (s *Server) handleGuestAccessCreate(w http.ResponseWriter, r *http.Request) {
-	username := actorFromCtx(r)
 	var body struct {
 		PeerIDs    []string `json:"peer_ids"`
 		TTLMinutes int      `json:"ttl_minutes"`
@@ -52,11 +87,7 @@ func (s *Server) handleGuestAccessCreate(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	var creatorID int64
-	if account, err := s.db.GetUser(username); err == nil && account != nil {
-		creatorID = account.ID
-	}
-	token, grant, err := s.guestAccessStore().Create(body.PeerIDs, username, creatorID, body.TTLMinutes, body.ViewOnly, body.Label, body.MaxUses, tokenOf(r))
+	token, grant, err := s.makeGuestLink(r, body.PeerIDs, body.TTLMinutes, body.ViewOnly, body.Label, body.MaxUses)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -68,17 +99,7 @@ func (s *Server) handleGuestAccessCreate(w http.ResponseWriter, r *http.Request)
 		}
 		grant.Record = true
 	}
-	entryPeer := grant.PeerIDs[0]
 	path := "/remote/guest?t=" + token
-	if s.auditLog != nil {
-		s.auditLog.Log(audit.ActionPeerUpdated, username, entryPeer, map[string]string{
-			"event":       "guest_access_created",
-			"grant_id":    grant.ID,
-			"peer_count":  strconv.Itoa(len(grant.PeerIDs)),
-			"ttl_minutes": strconv.Itoa(body.TTLMinutes),
-			"view_only":   strconv.FormatBool(body.ViewOnly),
-		})
-	}
 	writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"id":           grant.ID,
 		"token":        token,
@@ -89,6 +110,30 @@ func (s *Server) handleGuestAccessCreate(w http.ResponseWriter, r *http.Request)
 		"label":        grant.Label,
 		"token_prefix": grant.TokenPrefix,
 	})
+}
+
+// makeGuestLink makes a guest link for the account the request acts for and
+// writes it to the audit log.
+func (s *Server) makeGuestLink(r *http.Request, peerIDs []string, ttlMinutes int, viewOnly bool, label string, maxUses int) (string, *guestaccess.Grant, error) {
+	username := actorFromCtx(r)
+	var creatorID int64
+	if account, err := s.db.GetUser(username); err == nil && account != nil {
+		creatorID = account.ID
+	}
+	token, grant, err := s.guestAccessStore().Create(peerIDs, username, creatorID, ttlMinutes, viewOnly, label, maxUses, tokenOf(r))
+	if err != nil {
+		return "", nil, err
+	}
+	if s.auditLog != nil {
+		s.auditLog.Log(audit.ActionPeerUpdated, username, grant.PeerIDs[0], map[string]string{
+			"event":       "guest_access_created",
+			"grant_id":    grant.ID,
+			"peer_count":  strconv.Itoa(len(grant.PeerIDs)),
+			"ttl_minutes": strconv.Itoa(ttlMinutes),
+			"view_only":   strconv.FormatBool(viewOnly),
+		})
+	}
+	return token, grant, nil
 }
 
 // firstRustDeskDevice returns the first of ids that is a RustDesk device,
@@ -157,6 +202,10 @@ func (s *Server) handleGuestAccessValidate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	grant, err := s.guestAccessStore().Validate(token, peerID)
+	if errors.Is(err, guestaccess.ErrUnread) {
+		guestLinkRefused(w, http.StatusServiceUnavailable, err)
+		return
+	}
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"valid": false, "error": err.Error()})
 		return
@@ -178,15 +227,16 @@ func (s *Server) handleGuestAccessConsume(w http.ResponseWriter, r *http.Request
 	}
 	grant, err := s.guestAccessStore().Consume(body.Token, body.PeerID)
 	if err != nil {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+		guestLinkRefused(w, http.StatusForbidden, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, guestaccess.ToPublic(grant))
 }
 
 // POST /api/guest/access-links/events
-// Receives bridge lifecycle events from the authenticated panel proxy. Secrets
-// are deliberately not accepted or persisted here.
+// Receives bridge lifecycle events from the console in the same process, the
+// only one that knows a guest's sessions. Secrets are deliberately not accepted
+// or persisted here.
 func (s *Server) handleGuestAccessEvent(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Event      string `json:"event"`
@@ -296,7 +346,7 @@ func (s *Server) handleGuestAccessPeers(w http.ResponseWriter, r *http.Request) 
 	}
 	grant, err := s.guestAccessStore().Validate(token, "")
 	if err != nil {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+		guestLinkRefused(w, http.StatusForbidden, err)
 		return
 	}
 	onlineTimeout := 90 * time.Second

@@ -60,11 +60,22 @@ function shellFlags(user: string, system: HeadlessSystem): string[] {
 
 /**
  * The join with an invite link; without an account the shell runs as the
- * one that ran sudo, or on Windows the elevated prompt's
+ * one that ran sudo, or on Windows the elevated prompt's. With an http link
+ * the line has the server's key, and its API address when there is one to name.
  */
-export function joinCommand(link: string, user = '', system: HeadlessSystem = 'linux'): string {
+export function joinCommand(
+	link: string,
+	user = '',
+	system: HeadlessSystem = 'linux',
+	server = { key: '', api: '' }
+): string {
 	const { program, quote } = RUN[system];
-	return [...program, '--join', quote(link.trim()), ...shellFlags(user, system)].join(' ');
+	const parts = [...program, '--join', quote(link.trim())];
+	if (server.key && link.trim().startsWith('http:')) {
+		parts.push('--key', quote(server.key));
+		if (server.api) parts.push('--api', quote(server.api));
+	}
+	return [...parts, ...shellFlags(user, system)].join(' ');
 }
 
 export interface EnrollValues {

@@ -16,6 +16,7 @@ import {
 	type ImportState,
 	type LevelBands
 } from '#lib/api/wazuh-alerts.ts';
+import { wallClockInstant, wallClockText } from '#lib/i18n/format.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 
 export type Tone = 'info' | 'ok' | 'warning' | 'danger';
@@ -200,10 +201,11 @@ const ruleIdPattern = /^[0-9]{1,9}$/;
 const groupPattern = /^[A-Za-z0-9_.-]{1,128}$/;
 const devicePattern = /^[A-Za-z0-9_.:-]{1,100}$/;
 
-/** A datetime-local value (in the browser's zone) or an RFC 3339 time as RFC 3339; undefined when it isn't one */
+/** A datetime-local value (on the reader's clock) or an RFC 3339 time as RFC 3339; undefined when it isn't one */
 export function rfc3339(value: string | null | undefined): string | undefined {
 	if (!value) return undefined;
-	const d = new Date(value);
+	const local = /T[\d:.]+$/.test(value);
+	const d = new Date((local && wallClockInstant(value)) || value);
 	return Number.isNaN(d.getTime()) ? undefined : d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
@@ -251,13 +253,11 @@ export function alertsHref(filters: AlertFilters = {}): string {
 	return `/settings/wazuh/alerts${query.size ? `?${query}` : ''}`;
 }
 
-/** An RFC 3339 time as a datetime-local value in the browser's zone */
+/** An RFC 3339 time as a datetime-local value on the reader's clock */
 export function localInput(value: string | undefined): string {
 	if (!value) return '';
-	const d = new Date(value);
-	if (Number.isNaN(d.getTime())) return '';
-	const pad = (n: number) => String(n).padStart(2, '0');
-	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+	const at = new Date(value).getTime();
+	return Number.isNaN(at) ? '' : wallClockText(at);
 }
 
 /* ── The alert rule type "Wazuh alert" ── */

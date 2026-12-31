@@ -2,6 +2,7 @@ package system
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -13,14 +14,12 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 )
 
 // The commands of the widgets, as the old routes ran them.
 const (
-	psCommand      = "ps aux --sort=-%cpu | head -16"
-	dfCommand      = "df -B1 --output=target,size,used,avail 2>/dev/null | tail -n +2"
 	processCommand = `powershell -NoProfile -Command "Get-Process | Sort-Object CPU -Descending | Select-Object -First 15 | ForEach-Object { $_.ProcessName + '|' + $_.WorkingSet64 }"`
-	diskCommand    = `wmic logicaldisk where "DriveType=3" get DeviceID,FreeSpace,Size /format:csv`
 	dockerCommand  = `docker ps -a --format "{{.Names}}|{{.Image}}|{{.State}}|{{.Status}}|{{.Ports}}" 2>/dev/null`
 )
 
@@ -52,10 +51,14 @@ type disk struct {
 	FreeBytes  float64 `json:"free_bytes"`
 }
 
+// systemInfo is the answer of info. ProcessesError and DisksError say why
+// a list could not be read.
 type systemInfo struct {
-	Processes []process   `json:"processes"`
-	Disks     []disk      `json:"disks"`
-	Node      ProcessInfo `json:"node"`
+	Processes      []process   `json:"processes"`
+	ProcessesError string      `json:"processes_error,omitempty"`
+	Disks          []disk      `json:"disks"`
+	DisksError     string      `json:"disks_error,omitempty"`
+	Node           ProcessInfo `json:"node"`
 }
 
 // info answers GET /api/system/info: the processes that use the most CPU,
@@ -65,64 +68,56 @@ type systemInfo struct {
 func (h *handlers) info(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	result := systemInfo{Processes: []process{}, Disks: []disk{}}
-	processes := kit.HasPermission(r, "server.config")
-	switch {
-	case h.linux:
-		if processes {
-			result.Processes = parsePS(h.run(ctx, psCommand, shortTimeout), h.o.TotalMemory())
+	if h.linux || h.win {
+		if kit.HasPermission(r, "server.config") {
+			processes, err := h.processes(ctx)
+			if err != nil {
+				h.log.Error("read the processes:", err)
+				result.ProcessesError = err.Error()
+			} else {
+				result.Processes = processes
+			}
 		}
-		result.Disks = parseDF(h.run(ctx, dfCommand, shortTimeout))
-	case h.win:
-		if processes {
-			result.Processes = parseGetProcess(h.run(ctx, processCommand, longTimeout))
+		disks, err := h.o.Disks(ctx)
+		if err != nil {
+			h.log.Error("read the disks:", err)
+			result.DisksError = err.Error()
 		}
-		result.Disks = parseWMIC(h.run(ctx, diskCommand, longTimeout))
+		result.Disks = h.shownDisks(disks)
 	}
 	result.Node = h.o.Process()
 	kit.JSON(w, r, http.StatusOK, result)
 }
 
-// parsePS reads the output of ps aux: after the header line, every line
-// with at least eleven fields is a process. Field 3 is its CPU share,
-// field 4 its share of the memory, which becomes bytes; the command
-// line from field 11 on is its name, cut at 64 characters.
-func parsePS(raw string, totalMemory uint64) []process {
-	out := []process{}
-	lines := strings.Split(raw, "\n")
-	for _, line := range lines[1:] {
-		parts := fields(trim(line))
-		if len(parts) < 11 {
-			continue
-		}
-		cpu := parseFloat(parts[2])
-		out = append(out, process{
-			Name:        jsText(substring(strings.Join(parts[10:], " "), 64)),
-			CPUPercent:  &cpu,
-			MemoryBytes: math.Round(parseFloat(parts[3]) / 100 * float64(totalMemory)),
-		})
+// processes are the processes that use the most CPU.
+func (h *handlers) processes(ctx context.Context) ([]process, error) {
+	if h.linux {
+		return h.o.Processes()
 	}
-	return out
+	out, err := h.o.Run(ctx, processCommand, longTimeout)
+	if err != nil {
+		return nil, fmt.Errorf("powershell: %w", err)
+	}
+	return parseGetProcess(decodeUTF8([]byte(out))), nil
 }
 
-// parseDF reads the output of df: mount point, size and used bytes. File
-// systems of the kernel and ones under one megabyte are left out.
-func parseDF(raw string) []disk {
+// shownDisks leaves out the file systems of the kernel and ones under one
+// megabyte.
+func (h *handlers) shownDisks(all []servermgmt.Disk) []disk {
 	out := []disk{}
-	for _, line := range strings.Split(raw, "\n") {
-		parts := fields(trim(line))
-		if len(parts) < 4 {
+	for _, d := range all {
+		skip := d.Size < megabyte
+		for _, folder := range []string{"/dev", "/sys", "/proc", "/run", "/snap"} {
+			skip = skip || d.Mount == folder || strings.HasPrefix(d.Mount, folder+"/")
+		}
+		if skip {
 			continue
 		}
-		mount := parts[0]
-		skip := false
-		for _, prefix := range []string{"/dev", "/sys", "/proc", "/run", "/snap"} {
-			skip = skip || strings.HasPrefix(mount, prefix)
+		shown := disk{Mount: jsText(d.Mount), TotalBytes: float64(d.Size), UsedBytes: float64(d.Used), FreeBytes: float64(d.Size - d.Used)}
+		if h.win {
+			shown.Name = shown.Mount
 		}
-		total, used := parseIntOr(parts[1], 0), parseIntOr(parts[2], 0)
-		if skip || total < megabyte {
-			continue
-		}
-		out = append(out, disk{Mount: jsText(mount), TotalBytes: total, UsedBytes: used, FreeBytes: total - used})
+		out = append(out, shown)
 	}
 	return out
 }
@@ -139,39 +134,22 @@ func parseGetProcess(raw string) []process {
 	return out
 }
 
-// parseWMIC reads the CSV of wmic: node, drive, free bytes, size.
-func parseWMIC(raw string) []disk {
-	out := []disk{}
-	for _, line := range strings.Split(raw, "\n") {
-		parts := strings.Split(trim(line), ",")
-		if len(parts) < 4 || parts[1] == "" {
-			continue
-		}
-		free, total := parseIntOr(parts[2], 0), parseIntOr(parts[3], 0)
-		if total > 0 {
-			out = append(out, disk{Mount: jsText(parts[1]), Name: jsText(parts[1]), TotalBytes: total, UsedBytes: total - free, FreeBytes: free})
-		}
-	}
-	return out
-}
-
 type logAnswer struct {
 	Source any      `json:"source"`
 	Lines  []jsText `json:"lines"`
 }
 
-// logFiles are read when the journal has nothing.
-var logFiles = map[bool][]string{
-	true:  {"/opt/rustdesk/neodesk-server.log", "/opt/neodesk/server.log", "/var/log/neodesk-server.log"},
-	false: {"/opt/rustdesk/console.log", "/var/log/neodesk-console.log"},
-}
+// noJournal is what journalctl prints for a unit without entries.
+const noJournal = "-- No entries --"
 
 // logs answers GET /api/logs/recent?source=go|console&limit=50: the last
 // lines of the server's or the console's log, at most 200, from the
-// journal or else from the first log file that exists. A limit below 1 is
-// the default of 50. Any source but "go" is the console's log, and the
-// source goes back as it came. A limit that cannot be read as text
-// (limit[toString]=1) is answered with 500.
+// journal, on Windows from the service's log file, or else from what the
+// process logged since its start. The server and the console are one
+// process and share the last two. A limit below 1 is the default of 50.
+// Any source but "go" is the console's log, and the source goes back as it
+// came. A limit that cannot be read as text (limit[toString]=1) is
+// answered with 500.
 func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 	var source any = "console"
 	if given := queryValue(r.URL.RawQuery, "source"); given != nil && given != "" {
@@ -192,23 +170,20 @@ func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 		if server {
 			command = "journalctl -u neodesk-server --no-pager -n " + n + " --output=short-iso 2>/dev/null || journalctl -u neodesk-go --no-pager -n " + n + " --output=short-iso 2>/dev/null"
 		}
-		if raw := h.run(r.Context(), command, shortTimeout); raw != "" {
+		if raw := h.run(r.Context(), command, shortTimeout); raw != "" && raw != noJournal {
 			lines = strings.Split(raw, "\n")
 		}
 	}
-	if len(lines) == 0 {
-		for _, path := range logFiles[server] {
-			tail, err := h.tail(path, int(limit))
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				kit.JSON(w, r, http.StatusInternalServerError, plainError{"Failed to read logs"})
-				return
-			}
-			lines = lastLines(tail, limit)
-			break
+	if len(lines) == 0 && h.o.LogFile != "" {
+		tail, err := h.tail(h.o.LogFile, int(limit))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			kit.JSON(w, r, http.StatusInternalServerError, plainError{"Failed to read logs"})
+			return
 		}
+		lines = lastLines(tail, limit)
+	}
+	if len(lines) == 0 {
+		lines = h.o.RecentLog(int(limit))
 	}
 	answer := logAnswer{Source: source, Lines: []jsText{}}
 	if text, ok := source.(string); ok {

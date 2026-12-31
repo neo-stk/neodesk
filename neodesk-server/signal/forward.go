@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
@@ -103,6 +104,62 @@ func (s *Server) forwardNodeUDP(addr *net.UDPAddr) string {
 	return s.forwardNode(addr)
 }
 
+// carries reports whether the node brings the traffic of addr: an address no
+// computer is registered at, one that came through the node already, or that of
+// a computer of the node's organization.
+func (s *Server) carries(nodeID string, addr net.Addr) bool {
+	if s.forwardNode(addr) == nodeID {
+		return true
+	}
+	udp, err := net.ResolveUDPAddr("udp", addr.String())
+	if err != nil {
+		return false
+	}
+	if e := s.peers.FindByAddr(udp); e != nil && !e.IsExpired(config.RegTimeout) {
+		return s.nodeServes(nodeID, e.ID)
+	}
+	id := s.tcpSessionPeerID(udp)
+	return id == "" || s.nodeServes(nodeID, id)
+}
+
+// nodeServes reports whether the node belongs to an organization of the
+// device (NodeOwner); without a router that can tell, it doesn't.
+func (s *Server) nodeServes(nodeID, deviceID string) bool {
+	owner, ok := s.sites().(NodeOwner)
+	return ok && nodeID != "" && owner.NodeServes(nodeID, deviceID)
+}
+
+// sameWay reports whether addr reaches this server the way the peer does:
+// both directly, or through one node or a node of the peer's organization.
+// Two sites can have the same private network, so the way tells two computers
+// at one address apart.
+func (s *Server) sameWay(e *peer.Entry, addr *net.UDPAddr) bool {
+	node, own := s.forwardNodeUDP(addr), ""
+	if e.Owner == "" {
+		own = s.forwardNodeKey(normalizeAddrKey(e.IP))
+	}
+	return own == node || node != "" && s.nodeServes(node, e.ID)
+}
+
+// heardDirectly forgets the node addr came through when a datagram from there
+// reached this server's own socket and no live peer is registered at addr. One
+// that is keeps its node.
+func (s *Server) heardDirectly(addr *net.UDPAddr) {
+	f, key := &s.fwd, normalizeAddrKey(addr.String())
+	f.mu.Lock()
+	_, forwarded := f.udp[key]
+	f.mu.Unlock()
+	if !forwarded {
+		return
+	}
+	if e := s.peers.FindByAddr(addr); e != nil && !e.IsExpired(config.RegTimeout) {
+		return
+	}
+	f.mu.Lock()
+	delete(f.udp, key)
+	f.mu.Unlock()
+}
+
 // PeerForwardNode is the relay node the peer reaches this server
 // through, "" when it reaches it directly or is not here.
 func (s *Server) PeerForwardNode(id string) string {
@@ -157,6 +214,11 @@ func (s *Server) trackTCPForward(key, node string) func() {
 func (s *Server) ServeForwardedTCP(nodeID, service string, c net.Conn) {
 	remote := c.RemoteAddr().String()
 	key := normalizeAddrKey(remote)
+	if !s.carries(nodeID, c.RemoteAddr()) {
+		log.Printf("[signal] Refused a connection of %s through relay node %s: a computer of another organization is registered there", remote, nodeID)
+		c.Close()
+		return
+	}
 	defer s.trackTCPForward(key, nodeID)()
 	host := hostFromAddrString(remote)
 	switch service {
@@ -187,7 +249,8 @@ func (s *Server) ServeForwardedTCP(nodeID, service string, c net.Conn) {
 
 // ServeForwardedUDP serves a node's UDP forwarding connection until it
 // fails: each datagram is handled as if it came to the UDP port from the
-// computer's address, and answers to that address go back through ch.
+// computer's address, and answers to that address go back through ch. A
+// datagram of an address another way leads to is dropped (carries).
 func (s *Server) ServeForwardedUDP(nodeID string, ch PacketChannel) {
 	defer s.dropUDPForwards(ch)
 	for {
@@ -196,6 +259,9 @@ func (s *Server) ServeForwardedUDP(nodeID string, ch PacketChannel) {
 			return
 		}
 		if s.answerPortAsk(data, from, func(answer []byte) { ch.WritePacket(from, answer) }) {
+			continue
+		}
+		if !s.carries(nodeID, from) {
 			continue
 		}
 		key := normalizeAddrKey(from.String())

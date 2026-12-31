@@ -31,13 +31,18 @@ var allowedTelemetryCommands = map[string]bool{
 	"files.read":        true,
 	"service.control":   true,
 	"process.terminate": true,
+	updateNowCommand:    true,
 }
 
 type clientTelemetryEnvelope struct {
-	Schema      int                            `json:"telemetry_schema"`
-	SampleID    string                         `json:"sample_id"`
-	CollectedAt string                         `json:"collected_at"`
-	Metrics     json.RawMessage                `json:"metrics"`
+	Schema      int             `json:"telemetry_schema"`
+	SampleID    string          `json:"sample_id"`
+	CollectedAt string          `json:"collected_at"`
+	Metrics     json.RawMessage `json:"metrics"`
+	// IdleSeconds is the time without input, from an app that may tell it.
+	// It is beside the metrics because those are stored; Status says in
+	// idle whether the app shares it.
+	IdleSeconds *float64                       `json:"idle_seconds"`
 	Status      map[string]string              `json:"status"`
 	Snapshots   []clientTelemetrySnapshot      `json:"snapshots"`
 	Results     []clientTelemetryCommandResult `json:"results"`
@@ -121,7 +126,7 @@ func (s *Server) saveClientTelemetry(deviceID string, raw json.RawMessage) {
 	if len(envelope.Metrics) > 0 {
 		s.saveTelemetrySnapshot(deviceID, "metrics", envelope.SampleID, envelope.Status["metrics"],
 			envelope.CollectedAt, envelope.Metrics)
-		s.savePeerUsage(deviceID, envelope.Status["metrics"], envelope.Metrics)
+		s.savePeerUsage(deviceID, envelope)
 	}
 	for _, snapshot := range envelope.Snapshots {
 		s.saveDeviceSnapshot(deviceID, snapshot)
@@ -179,6 +184,9 @@ func (s *Server) saveCommandResults(deviceID string, results []clientTelemetryCo
 				map[string]string{"error": err.Error()})
 			continue
 		}
+		if command == updateNowCommand {
+			s.noteUpdateNowAnswer(deviceID, result.ID, status, result.Result)
+		}
 		s.fleetAnswer(deviceID, command, result.ID, status, result.Result)
 	}
 }
@@ -188,8 +196,13 @@ type telemetryMetrics struct {
 	CPU       *float64 `json:"cpu_percent"`
 	CPUWindow *float64 `json:"cpu_window_seconds"`
 	Memory    *float64 `json:"memory_percent"`
-	Disk      *float64 `json:"disk_percent"`
-	Network   *struct {
+	// Disk is the used part of all disks together
+	Disk *float64 `json:"disk_percent"`
+	// FullestDisk is the used part of the fullest disk, without removable
+	// disks and network mounts, which the alert rules on disk use watch.
+	// An app that knows the member sends it always, null when it can't tell
+	FullestDisk json.RawMessage `json:"fullest_disk_percent"`
+	Network     *struct {
 		// Bits per second
 		Received    *float64 `json:"received_bps"`
 		Transmitted *float64 `json:"transmitted_bps"`
@@ -205,8 +218,8 @@ func percent(v *float64) *float64 {
 	return &p
 }
 
-// rate is a non-negative rate in bits per second, as peer_metrics holds
-// it, or nil.
+// rate is a value from 0 up (a rate in bits per second, as peer_metrics
+// holds it, or a time), or nil.
 func rate(bitsPerSecond *float64) *float64 {
 	v := bitsPerSecond
 	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) || *v < 0 {
@@ -220,13 +233,13 @@ func rate(bitsPerSecond *float64) *float64 {
 // usage history (peer_metrics), which the device page draws. The CPU value
 // counts only with the time it covers: clients up to 1.5.0-rc.7 sent the
 // reading of a single refresh, 100 on Windows and 0 on Linux whatever the
-// load (L480).
-func (s *Server) savePeerUsage(deviceID, status string, raw json.RawMessage) {
-	if status != "" && status != "ok" {
+// load (L480). A reading that is current goes to the alert rules too.
+func (s *Server) savePeerUsage(deviceID string, envelope clientTelemetryEnvelope) {
+	if status := envelope.Status["metrics"]; status != "" && status != "ok" {
 		return
 	}
 	var m telemetryMetrics
-	if json.Unmarshal(raw, &m) != nil {
+	if json.Unmarshal(envelope.Metrics, &m) != nil {
 		return
 	}
 	usage := db.PeerUsage{Memory: percent(m.Memory), Disk: percent(m.Disk)}
@@ -236,6 +249,20 @@ func (s *Server) savePeerUsage(deviceID, status string, raw json.RawMessage) {
 	if m.Network != nil {
 		usage.NetRx, usage.NetTx = rate(m.Network.Received), rate(m.Network.Transmitted)
 	}
+	if current(envelope.CollectedAt, time.Now()) {
+		report := UsageReport{DeviceID: deviceID, CPU: usage.CPU, Memory: usage.Memory, IdleSeconds: rate(envelope.IdleSeconds)}
+		idle, told := envelope.Status["idle"]
+		report.IdleEnded = told && idle != "ok"
+		if len(m.FullestDisk) == 0 {
+			report.AllDisks = usage.Disk
+		} else {
+			var fullest *float64
+			if json.Unmarshal(m.FullestDisk, &fullest) == nil {
+				report.FullestDisk = percent(fullest)
+			}
+		}
+		s.reportUsage(report)
+	}
 	if usage.Empty() {
 		return
 	}
@@ -244,11 +271,55 @@ func (s *Server) savePeerUsage(deviceID, status string, raw json.RawMessage) {
 	}
 }
 
+// usageMaxAge is how far the time of a reading may be from the server's
+// clock for the alert rules to look at it.
+const usageMaxAge = 10 * time.Minute
+
+// current reports whether a reading was taken just now. One that waited on
+// the device, and one of a device whose clock is wrong, says nothing about
+// the device's load at this moment.
+func current(collectedAt string, now time.Time) bool {
+	at, err := time.Parse(time.RFC3339, collectedAt)
+	return err == nil && now.Sub(at).Abs() <= usageMaxAge
+}
+
+// UsageReport is the usage a device's verified heartbeat reports, for the
+// console's alert rules. A value the device didn't send is nil.
+type UsageReport struct {
+	DeviceID string
+	// CPU, Memory and FullestDisk are in percent
+	CPU, Memory, FullestDisk *float64
+	// AllDisks is the used part of all disks together, only from an app
+	// that doesn't know FullestDisk
+	AllDisks    *float64
+	IdleSeconds *float64
+	// IdleEnded says that the app has the switch for the idle time and
+	// tells none now
+	IdleEnded bool
+}
+
+// SetUsageReports names who gets the usage of each verified heartbeat (the
+// console's alert rules); nil for nobody. fn must not block.
+func (s *Server) SetUsageReports(fn func(UsageReport)) {
+	if fn == nil {
+		s.usageReports.Store(nil)
+		return
+	}
+	s.usageReports.Store(&fn)
+}
+
+func (s *Server) reportUsage(u UsageReport) {
+	if fn := s.usageReports.Load(); fn != nil {
+		(*fn)(u)
+	}
+}
+
 // saveDeviceSnapshot stores a snapshot a device sent about itself. The
-// verified identity is the server's record of a verified heartbeat, so a
-// device never writes it.
+// verified identity, the update of NeoDesk Headless and the request for one
+// are the server's own record, so a device never writes them.
 func (s *Server) saveDeviceSnapshot(deviceID string, snapshot clientTelemetrySnapshot) {
-	if snapshot.Kind == "identity" || snapshot.Kind == db.VerifiedIdentityKind {
+	switch snapshot.Kind {
+	case "identity", db.VerifiedIdentityKind, headlessUpdateKind, headlessUpdateNowKind:
 		return
 	}
 	s.saveTelemetrySnapshot(deviceID, snapshot.Kind, snapshot.SampleID,
@@ -350,6 +421,22 @@ func (s *Server) handleGetPeerTelemetry(w http.ResponseWriter, r *http.Request) 
 			out["reports_stalled"] = stalled
 		}
 	}
+	update, err := s.headlessUpdateStateOf(deviceID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "telemetry_read_failed"})
+		return
+	}
+	if update != nil {
+		out["headless_update"] = update
+	}
+	updateNow, err := s.updateNowViewOf(peer, update, time.Now())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "telemetry_read_failed"})
+		return
+	}
+	if updateNow != nil {
+		out["headless_update_now"] = updateNow
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -372,10 +459,12 @@ func (s *Server) handleQueuePeerTelemetryCommand(w http.ResponseWriter, r *http.
 }
 
 // telemetryCommandNeeds is the permission a queued command needs on top
-// of the route's: the files are the agent's file tool (L388).
+// of the route's: the files are the agent's file tool (L388), and an update
+// changes the device.
 var telemetryCommandNeeds = map[string]string{
-	"files.browse": auth.PermAgentFiles,
-	"files.read":   auth.PermAgentFiles,
+	"files.browse":   auth.PermAgentFiles,
+	"files.read":     auth.PermAgentFiles,
+	updateNowCommand: auth.PermDeviceEdit,
 }
 
 func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, command string, args json.RawMessage) {
@@ -404,7 +493,23 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 	if telemetryCommandNeeds[command] == auth.PermAgentFiles && s.refuseBlocked(w, deviceID) {
 		return
 	}
-	if len(args) == 0 {
+	if command == updateNowCommand && !s.DeviceCapable(deviceID, CapHeadlessUpdateNow) {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "capability_missing", "capability": CapHeadlessUpdateNow})
+		return
+	}
+	// One "Update now" at a time: while the last one still stands, the device
+	// is already looking or updating, so a second would make it look again.
+	if command == updateNowCommand {
+		if prior, _ := s.updateNowOf(deviceID); prior != nil {
+			update, _ := s.headlessUpdateStateOf(deviceID)
+			switch prior.standsAt(peer.Version, update, time.Now()) {
+			case updateNowQueued, updateNowStarted, updateNowWaiting, updateNowUpdating:
+				writeJSON(w, http.StatusConflict, map[string]any{"error": "update_in_progress"})
+				return
+			}
+		}
+	}
+	if len(args) == 0 || command == updateNowCommand {
 		args = json.RawMessage(`{}`)
 	}
 	argsJSON, err := telemetryJSON(args, 32_000)
@@ -425,6 +530,10 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 	if s.auditLog != nil {
 		s.auditLog.Log(audit.ActionTelemetryCommandQueued, s.eventActor(r), deviceID,
 			map[string]string{"command": command, "command_id": fmt.Sprint(commandID)})
+	}
+	if command == updateNowCommand {
+		s.saveUpdateNow(deviceID, updateNowRequest{CommandID: commandID, Version: peer.Version, RequestedAt: httpx.TimeOf(time.Now())})
+		s.nudgeForResponse(deviceID)
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{
 		"accepted":   true,

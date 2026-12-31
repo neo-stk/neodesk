@@ -215,7 +215,8 @@ export function needsReload(applied: readonly unknown[] | undefined): boolean {
 export function isRecoverableDisconnect(err: unknown): boolean {
 	if (!err || typeof err !== 'object') return false;
 	const e = err as { status?: number; message?: string };
-	if (e.status === 502 || e.status === 504 || e.status === 0) return true;
+	// 524 is Cloudflare's timeout
+	if (e.status === 502 || e.status === 504 || e.status === 524 || e.status === 0) return true;
 	const msg = String(e.message ?? '');
 	return /gateway\/proxy timeout/i.test(msg);
 }

@@ -16,7 +16,7 @@ var (
 	// placeholders are {name} and {{name}}.
 	placeholders = regexp.MustCompile(`\{\{?\w+\}?\}`)
 	// productNames are names that stay as they are in every language.
-	productNames = regexp.MustCompile(`NeoDesk(?: (?:Companion|Desktop|Viewer|Server|Console|Agent))?|Companion|RustDesk|MeshCentral|Mesh ?Agent|MeshID|Google Fonts|Wake-on-LAN|Wazuh|NeoPBX|Common Event Format|Assertion Consumer Service|Entity ID|NameID|Windows Server|Rocky Linux|SDK Studio|Print Screen`)
+	productNames = regexp.MustCompile(`NeoDesk(?: (?:Companion|Desktop|Viewer|Server|Console|Agent))?|Companion|RustDesk|MeshCentral|Mesh ?Agent|MeshID|Google Fonts|Wake-on-LAN|Wazuh|NeoPBX|Zammad|Common Event Format|Assertion Consumer Service|Entity ID|NameID|Windows Server|Rocky Linux|SDK Studio|Print Screen`)
 	// emailAddresses are example addresses such as operator@example.com.
 	emailAddresses = regexp.MustCompile(`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`)
 	// textWords are the words of a text, digits ("Base64"), apostrophes

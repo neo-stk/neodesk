@@ -15,7 +15,7 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 
 /** What the status column says about a rule's pause and mutes; null for each it lacks */
 export function snoozeStatus(
-	rule: Pick<AlertRule, 'pause_ends_at' | 'paused_by' | 'muted_devices'>,
+	rule: Pick<AlertRule, 'pause_ends_at' | 'paused_by' | 'paused_for' | 'muted_devices'>,
 	t: Translate,
 	formatTime: (ms: number) => string
 ): { paused: string | null; muted: string | null } {
@@ -25,6 +25,12 @@ export function snoozeStatus(
 		paused = rule.paused_by
 			? t('maintenance.rule_paused_until_by', { time, name: rule.paused_by })
 			: t('maintenance.rule_paused_until', { time });
+	} else if (rule.paused_by) {
+		// The brake's pause has no end: it lasts until someone resumes the rule
+		paused = [
+			t('network.status_paused'),
+			...(rule.paused_for?.length ? [rule.paused_for.join(', ')] : [])
+		].join(': ');
 	}
 	const count = rule.muted_devices ?? 0;
 	const muted =

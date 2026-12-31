@@ -72,6 +72,12 @@
 		};
 	});
 	const hasSavedPassword = untrack(() => device?.credential_mode === 'saved');
+	/** The server forgets the saved password when the address or the technology changes */
+	const keepsPassword = (v: typeof start) =>
+		hasSavedPassword &&
+		v.protocol === start.protocol &&
+		Number(v.port) === Number(start.port) &&
+		v.host.trim().toLowerCase() === start.host.trim().toLowerCase();
 
 	let ready = $state<RemoteTargetReadiness | null>(null);
 	untrack(() => readiness()).then(
@@ -111,7 +117,7 @@
 				: t('common.field_required', { field: tf('devices.remote_host', 'Host or IP') }),
 			port: portOk(v.port) ? undefined : t('mesh.port_invalid'),
 			password:
-				v.credential_mode === 'saved' && !v.password && !hasSavedPassword
+				v.credential_mode === 'saved' && !v.password && !keepsPassword(v)
 					? tf('devices.remote_password_required', 'Enter the password to save.')
 					: undefined
 		}),
@@ -317,7 +323,7 @@
 						'devices.remote_password_hint',
 						'Stored encrypted on this server and filled in at each connection.'
 					) +
-						(hasSavedPassword
+						(keepsPassword(form.values)
 							? ' ' + tf('devices.remote_password_keep_hint', 'Leave empty to keep the saved password.')
 							: '')}
 					error={form.errors.password}

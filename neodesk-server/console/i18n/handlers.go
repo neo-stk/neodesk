@@ -100,9 +100,10 @@ type Handlers struct {
 }
 
 // Reload reads the language files again and drops the strings of code:
-// another instance changed them.
+// another instance changed or deleted them.
 func (h *Handlers) Reload(code string) {
 	h.Bundle.Load()
+	h.Bundle.ForgetDeleted(code)
 	h.forgetStrings(code)
 }
 
@@ -230,17 +231,13 @@ func (h *Handlers) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	translations, err := parseJSON(decodeUTF8(form.data))
-	if err != nil {
+	if _, isObject := translations.(*Object); err != nil || !isObject {
 		fail(w, r, http.StatusBadRequest, "Invalid JSON file")
 		return
 	}
 	crash := func(reason string) {
 		h.logf("Upload language error: %s", reason)
 		fail(w, r, http.StatusInternalServerError, "Failed to upload language")
-	}
-	if translations == nil {
-		crash("TypeError: Cannot read properties of null (reading '_meta')")
-		return
 	}
 	var code any = undefined
 	if meta := property(translations, "_meta"); meta != nil && meta != undefined {

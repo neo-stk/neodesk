@@ -207,7 +207,7 @@ func bundleSlug(t *testing.T, got replay.Answer) (slug, id string) {
 
 // embeddedWorld is a console in embedded mode whose builder is ready,
 // with a provider for the portable Linux and Windows x64 targets.
-func embeddedWorld(t *testing.T, db *store.DB) *replay.World {
+func embeddedWorld(t *testing.T, db *store.DB, change ...func(*config.Config)) *replay.World {
 	t.Helper()
 	t.Setenv("NEODESK_CLIENT_BUILD_COMMAND", "/opt/provider")
 	t.Setenv("NEODESK_CLIENT_PROVIDER_TARGETS_JSON", `[{"platform":"linux","arch":"x64"},{"platform":"windows","arch":"x64"}]`)
@@ -216,6 +216,9 @@ func embeddedWorld(t *testing.T, db *store.DB) *replay.World {
 	w := replay.NewWorld(t, db, func(cfg *config.Config) {
 		cfg.GeneratorEmbedded = true
 		dataDir = cfg.DataDir
+		for _, f := range change {
+			f(cfg)
+		}
 	})
 	builder := filepath.Join(dataDir, "modules", "neodesk-client-builder")
 	if err := os.MkdirAll(filepath.Join(builder, "source"), 0o755); err != nil {

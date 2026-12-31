@@ -380,6 +380,49 @@ func TestAddressBookTagsAskForDeviceEdit(t *testing.T) {
 	}
 }
 
+// The device list goes by device.view with the role's overrides: with it an
+// account gets the devices of its scope, without it those of its address
+// books.
+func TestDeviceListAsksForDeviceView(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		roles routetest.Overrides
+		want  string
+	}{
+		{"operator", nil, "D1 D2"},
+		{"operator without device.view", routetest.Overrides{"operator": {"device.view": false}}, "D2"},
+	} {
+		api := routetest.NewAPI()
+		api.Fallback = func(call routetest.Call) routetest.Reply {
+			if strings.HasPrefix(call.Target, "/api/peers") {
+				return routetest.Reply{Status: http.StatusOK, Body: `[{"id":"D1"},{"id":"D2"}]`}
+			}
+			return routetest.Reply{Status: http.StatusOK, Body: `{"success":true}`}
+		}
+		w := routetest.New(t, routetest.Options{API: api, Roles: c.roles})
+		token := clientToken(t, w, "operator")
+		if got := w.SignedOut().Do("POST", "/api/ab", `{"data":"{\"peers\":[{\"id\":\"D2\"}]}"}`, token...); got.Status != 200 {
+			t.Fatalf("%s: save the address book: %d %s", c.name, got.Status, got.Body)
+		}
+		got := w.SignedOut().Do("GET", "/api/peers?current=1&pageSize=100", "", token...)
+		var list struct {
+			Data []struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(got.Body), &list); err != nil || got.Status != 200 {
+			t.Fatalf("%s: %d %s", c.name, got.Status, got.Body)
+		}
+		var ids []string
+		for _, d := range list.Data {
+			ids = append(ids, d.ID)
+		}
+		if have := strings.Join(ids, " "); have != c.want {
+			t.Errorf("%s: %s, want %s", c.name, have, c.want)
+		}
+	}
+}
+
 // The strategies are read with device.view, so never by a pro account,
 // and a strategy's devices are those of the account's scope (BUGS RV4).
 func TestStrategiesFollowTheScopeAndTheProRule(t *testing.T) {

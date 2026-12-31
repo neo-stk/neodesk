@@ -467,6 +467,22 @@ describe('remote viewer with a mesh session', () => {
 		expect(said).toEqual(['state disconnected', 'disconnected']);
 	});
 
+	test('a mesh session cancelled while its tunnel is asked for opens no socket', async () => {
+		FakeSocket.made = [];
+		vi.stubGlobal('WebSocket', FakeSocket);
+		let answer = (_r: unknown) => {};
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => new Promise((done) => (answer = done)))
+		);
+		const ms = new g.MeshSession(document.createElement('canvas'), { deviceId: 'mesh01' });
+		const connecting = ms.connect();
+		ms.disconnect();
+		answer({ ok: true, json: async () => ({ browser_url: '/ws/mesh/relay' }) });
+		await connecting;
+		expect(FakeSocket.made).toHaveLength(0);
+	});
+
 	test('a listener that throws does not stop the mesh client or the desktop viewer', () => {
 		const err = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const nv = new g.NeoViewer(document.createElement('canvas'), {});

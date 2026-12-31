@@ -6,7 +6,8 @@ import (
 
 // TestDeviceSigninKeepsRowsPerDevice: a saved sign-in is stored and read
 // back as it was written, replaced by a second save, and gone after a
-// delete, a permanent delete of its device and a change of its device's ID
+// delete, a permanent delete of its device, a new key of the device and a
+// change of its device's ID
 // (it is sealed for the ID, so it would not open under the new one), on
 // SQLite and PostgreSQL.
 func TestDeviceSigninKeepsRowsPerDevice(t *testing.T) {
@@ -50,6 +51,16 @@ func TestDeviceSigninKeepsRowsPerDevice(t *testing.T) {
 		}
 		if got, _ := database.GetDeviceSignin("SIGNDEV2"); got != nil {
 			t.Error("a permanently deleted device keeps its saved sign-in")
+		}
+
+		if err := database.SaveDeviceSignin(row("SIGNDEV3", "x")); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.SetPeerKey("SIGNDEV3", []byte("another key")); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := database.GetDeviceSignin("SIGNDEV3"); got != nil {
+			t.Error("a device with a new key keeps the sign-in saved for the old one")
 		}
 
 		if err := database.SaveDeviceSignin(row("SIGNDEV3", "x")); err != nil {

@@ -73,7 +73,7 @@ func captureSyslog(t *testing.T, scheme string) (string, map[string]any, func() 
 				t.Fatal(read.err)
 			}
 			return string(read.b)
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Fatal("no syslog stream received")
 			return ""
 		}

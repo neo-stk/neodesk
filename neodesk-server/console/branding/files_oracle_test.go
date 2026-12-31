@@ -369,7 +369,9 @@ func (r *filesReplay) fontSteps() {
 			r.fixed["BR16"]++
 		} else {
 			if got := fontNames.Replace(r.result(value, err) + extra); got != want {
-				if bug := fixedFontStep(step, want, value, err); bug != "" {
+				if uploadedFontCounts(step, got, want) {
+					r.fixed["uploaded"]++
+				} else if bug := fixedFontStep(step, want, value, err); bug != "" {
 					r.fixed[bug]++
 				} else {
 					t.Errorf("font step %d %s\n got  %s\n want %s", i, clip(Stringify(step)), clip(got), clip(want))
@@ -683,6 +685,9 @@ func TestOracleFiles(t *testing.T) {
 		r.fontSteps()
 		if r.fixed["BR2"] == 0 {
 			t.Error("no font step looks up a name without ASCII letters, the recording has some (BUGS BR2)")
+		}
+		if r.fixed["uploaded"] == 0 {
+			t.Error("no installed font is a TrueType file, the recording has some")
 		}
 		if r.fixed["BR16"] == 0 {
 			t.Error("no font download was sent away from Google Fonts, the recording has one (BUGS BR16)")

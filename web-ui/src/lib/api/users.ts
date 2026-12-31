@@ -128,6 +128,8 @@ export const UserDetail = v.looseObject({
 	team_chat: v.optional(v.boolean(), false),
 	/** No other super admin could sign in: it cannot be disabled, deleted or demoted */
 	last_super_admin: v.optional(v.boolean(), false),
+	/** The account belongs to one person at the single sign-on's provider */
+	signon_linked: v.optional(v.boolean(), false),
 	/** The API token the account was created with (users API or SCIM); state active, expired, revoked or deleted */
 	created_with_token: v.optional(
 		v.nullable(
@@ -438,6 +440,11 @@ export function invalidateRecoveryCodes(id: number | string) {
 		method: 'POST',
 		body: {}
 	});
+}
+
+/** The account no longer belongs to its person at the single sign-on's provider; its sessions end */
+export function clearSignOnLink(id: number | string) {
+	return api(Ok, `/api/users/${encodeURIComponent(String(id))}/signon-link`, { method: 'DELETE' });
 }
 
 /** A new invite link for an account that hasn't signed in yet; the old link stops working. Needs user.edit */

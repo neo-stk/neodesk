@@ -29,6 +29,13 @@ func TestSeveralServicesAreApprovedAtOnce(t *testing.T) {
 		if res := w.browser("operator").do(http.MethodPost, "/api/onboard/service-keys/approve", `{"keys":["289485451=`+one+`"]}`); res.status != http.StatusForbidden {
 			t.Fatalf("an operator approved: %d %s", res.status, res.body)
 		}
+		// A broken entry behind a good one: nothing is approved
+		if res := admin.do(http.MethodPost, "/api/onboard/service-keys/approve", `{"keys":["289485451=`+one+`","broken"]}`); res.status != http.StatusBadRequest {
+			t.Fatalf("a broken entry: %d %s", res.status, res.body)
+		}
+		if list := admin.do(http.MethodGet, "/api/onboard/service-keys", ""); !strings.Contains(list.body, one) {
+			t.Fatalf("a refused request approved a key: %s", list.body)
+		}
 		// The second one's fingerprint is another's: it goes on waiting
 		res := admin.do(http.MethodPost, "/api/onboard/service-keys/approve", `{"keys":["289485451=`+one+`","289485452=`+one+`"]}`)
 		if res.status != http.StatusOK || !strings.Contains(res.body, `"results":[{"device_id":"289485451"},{`) || !strings.Contains(res.body, `"error":"service_key_changed"`) {

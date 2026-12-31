@@ -198,11 +198,26 @@ describe('the guided first join', () => {
 			device_id: '289485454',
 			reason: 'key_changed',
 			at: '2026-11-25T12:05:00Z',
-			key_request: true
+			key_request: true,
+			new_key: {
+				hostname: 'LAB-1',
+				platform: 'windows',
+				ip: '198.51.100.7',
+				requested_at: '2026-11-25T12:05:00Z',
+				fingerprint: '1A:2B:3C:4D:5E:6F:70:81',
+				key_hash: 'ab'.repeat(32),
+				earlier_ip: '203.0.113.9',
+				earlier_at: '2026-11-25T12:01:00Z'
+			}
 		};
-		await user.click(
-			await screen.findByRole('button', { name: 'onboard.guide.approve_key' }, { timeout: 8000 })
+		const approve = await screen.findByRole(
+			'button',
+			{ name: 'onboard.guide.approve_key' },
+			{ timeout: 8000 }
 		);
+		expect(document.body).toHaveTextContent(/198\.51\.100\.7.*1A:2B:3C:4D:5E:6F:70:81/);
+		expect(document.body).toHaveTextContent(/Another key came before this one, from 203\.0\.113\.9/);
+		await user.click(approve);
 		// A new key ends the computer's tokens and sessions: the sheet asks
 		// first, as the device panel does (L522)
 		const ask = await screen.findByRole('dialog', { name: /approve_key_title|Approve new key/ });
@@ -210,9 +225,10 @@ describe('the guided first join', () => {
 		await user.click(
 			within(ask).getByRole('button', { name: /^(device_detail.approve_key|Approve new key)$/ })
 		);
-		expect(
-			calls.some((c) => c.method === 'POST' && c.path === '/api/onboard/devices/289485454/approve-key')
-		).toBe(true);
+		expect(calls.find((c) => c.path === '/api/onboard/devices/289485454/approve-key')).toMatchObject({
+			method: 'POST',
+			body: { key: 'ab'.repeat(32) }
+		});
 		expect(await screen.findByText('onboard.guide.key_approved')).toBeInTheDocument();
 	}, 20000);
 });

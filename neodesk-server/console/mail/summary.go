@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -19,6 +20,9 @@ type AlertSummary struct {
 	NotifyEmails string
 	// Items are the alerts, the first first.
 	Items []AlertSummaryItem
+	// Collected says that the alerts didn't come in quiet hours but as
+	// many at once, after the ones mailed one by one.
+	Collected bool
 }
 
 // AlertSummaryItem is one alert of a summary.
@@ -76,6 +80,10 @@ func alertSummaryMail(sum AlertSummary, w mailWords, f AlertFacts) brandmail.Mai
 		Why:       w.say("mail.alert.why", vars...),
 		TurnOff:   w.say("mail.alert.turn_off", vars...), TurnOffNoLink: w.say("mail.alert.turn_off_nolink", vars...),
 	}
+	if sum.Collected {
+		m.Heading, m.Lead = w.say("maintenance.collected.title", vars...), w.say("maintenance.collected.lead", vars...)
+		m.Subject, m.Preheader = f.Server+": "+m.Heading, m.Lead
+	}
 	if f.Base != "" {
 		m.Button, m.Link = w.say("mail.alert.button_alerts", vars...), f.Base+"/automation?tab=alerts"
 	}
@@ -84,7 +92,9 @@ func alertSummaryMail(sum AlertSummary, w mailWords, f AlertFacts) brandmail.Mai
 
 // SendAlertSummary mails the summary of a rule's quiet hours to its
 // recipients, each in their language and time zone. It reports whether a
-// mail went out.
+// mail went out. The error is a delivery that failed and is worth another
+// try: who turned these mails off gets none, and without a mail server or a
+// readable address there is nothing to try.
 func (s *Service) SendAlertSummary(ctx context.Context, sum AlertSummary) (bool, error) {
 	if strings.TrimSpace(sum.NotifyEmails) == "" || len(sum.Items) == 0 {
 		return false, nil
@@ -93,16 +103,24 @@ func (s *Service) SendAlertSummary(ctx context.Context, sum AlertSummary) (bool,
 	facts := AlertFacts{Server: brand.Name(), Base: s.GetPanelBaseURL(), Reader: brandmail.In(serverzone.Location())}
 	to, list, unreadable := recipients(jsbind.String(sum.NotifyEmails))
 	if unreadable != nil {
-		return s.sendBranded(ctx, Email{To: to, ToList: list, Mail: alertSummaryMail(sum, s.words(), facts)}, unreadable)
+		ok, _ := s.sendBranded(ctx, Email{To: to, ToList: list, Mail: alertSummaryMail(sum, s.words(), facts)}, unreadable)
+		return ok, nil
 	}
 	sent := false
+	var failed error
 	for _, addr := range splitRecipients(to, list) {
 		reader := s.ReaderOf(ctx, addr)
 		f := facts
 		f.Reader = reader.Mail()
 		if ok, _ := s.sendBranded(ctx, Email{To: []string{addr}, Mail: alertSummaryMail(sum, s.wordsIn(reader.Lang), f)}, nil); ok {
 			sent = true
+		} else if s.transporterFor(ctx) == nil {
+			return false, nil
+		} else if off, err := s.Unsubscribed(ctx, NotifyAlert, addr); err != nil {
+			failed = err
+		} else if !off {
+			failed = errors.New("the mail server did not take the mail")
 		}
 	}
-	return sent, nil
+	return sent, failed
 }

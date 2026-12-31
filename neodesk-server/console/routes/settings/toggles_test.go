@@ -30,7 +30,7 @@ func TestDeviceScope(t *testing.T) {
 		s := newSite(t, db, nil, nil)
 		admin := s.As("admin")
 		ctx := context.Background()
-		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"open"}}` {
+		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"open","tickets_without_device":"all"}}` {
 			t.Errorf("default: %s", res.Body)
 		}
 		// The default is read once and kept: a save must drop it
@@ -39,7 +39,7 @@ func TestDeviceScope(t *testing.T) {
 			t.Fatal("restricted before the save", err)
 		}
 		for _, c := range []struct{ body, want, stored string }{
-			{`{"mode":"RESTRICTED"}`, `200 {"success":true,"data":{"mode":"restricted"}}`, "restricted"},
+			{`{"mode":"RESTRICTED"}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}`, "restricted"},
 			{`{"mode":"closed"}`, `400 {"success":false,"error":"settings.device_scope_invalid"}`, "restricted"},
 			// JavaScript lowers a dotted capital I to an i and a dot
 			{`{"mode":"RESTRİCTED"}`, `400 {"success":false,"error":"settings.device_scope_invalid"}`, "restricted"},
@@ -47,9 +47,9 @@ func TestDeviceScope(t *testing.T) {
 			// a body without the mode is refused, not read as open (BUGS C6)
 			{`{}`, `400 {"success":false,"error":"No settings to save"}`, "restricted"},
 			{`["open"]`, `400 {"success":false,"error":"No settings to save"}`, "restricted"},
-			{`{"mode":["open"]}`, `200 {"success":true,"data":{"mode":"open"}}`, "open"},
-			{`{"mode":["restricted"]}`, `200 {"success":true,"data":{"mode":"restricted"}}`, "restricted"},
-			{`{"mode":""}`, `200 {"success":true,"data":{"mode":"open"}}`, "open"},
+			{`{"mode":["open"]}`, `200 {"success":true,"data":{"mode":"open","tickets_without_device":"all"}}`, "open"},
+			{`{"mode":["restricted"]}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}`, "restricted"},
+			{`{"mode":""}`, `200 {"success":true,"data":{"mode":"open","tickets_without_device":"all"}}`, "open"},
 		} {
 			res := admin.Do("POST", "/api/settings/device-scope", c.body)
 			if got := strconv.Itoa(res.Status) + " " + res.Body; got != c.want {
@@ -65,8 +65,25 @@ func TestDeviceScope(t *testing.T) {
 		if row := lastAudit(t, s.World); row != "device_scope_default_updated|Device scope default: open|127.0.0.1|1" {
 			t.Errorf("audit %s", row)
 		}
+		// Who reads the tickets that name no device: alone or with the mode,
+		// and neither is saved when one of them is wrong
+		for _, c := range []struct{ body, want string }{
+			{`{"tickets_without_device":"own"}`, `200 {"success":true,"data":{"mode":"open","tickets_without_device":"own"}}`},
+			{`{"mode":"restricted","tickets_without_device":"some"}`, `400 {"success":false,"error":"settings.device_scope_invalid"}`},
+			{`{"mode":"restricted","tickets_without_device":"all"}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}`},
+			{`{"tickets_without_device":"own"}`, `200 {"success":true,"data":{"mode":"restricted","tickets_without_device":"own"}}`},
+		} {
+			res := admin.Do("POST", "/api/settings/device-scope", c.body)
+			if got := strconv.Itoa(res.Status) + " " + res.Body; got != c.want {
+				t.Errorf("%s: %s, want %s", c.body, got, c.want)
+			}
+		}
+		if row := lastAudit(t, s.World); row != "device_scope_default_updated|Tickets without a device: own|127.0.0.1|1" {
+			t.Errorf("audit %s", row)
+		}
 		exec(t, db, "UPDATE settings SET value = 'Restricted' WHERE key = 'device_scope_default'")
-		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"restricted"}}` {
+		exec(t, db, "UPDATE settings SET value = 'all' WHERE key = 'tickets_without_device'")
+		if res := admin.Do("GET", "/api/settings/device-scope", ""); res.Body != `{"success":true,"data":{"mode":"restricted","tickets_without_device":"all"}}` {
 			t.Errorf("stored in capitals: %s", res.Body)
 		}
 	})
@@ -183,8 +200,8 @@ func TestEnrollment(t *testing.T) {
 			{`{"require_approval":true,"mode":"locked"}`, `200`, `{"mode":"managed"}`, "managed"},
 			{`{"require_approval":false}`, `200`, `{"mode":"open"}`, "open"},
 			{`{"require_approval":false,"mode":"locked"}`, `200`, `{"mode":"locked"}`, "locked"},
-			{`{"require_approval":"yes","mode":"managed"}`, `200`, `{"mode":"managed"}`, "managed"},
-			{`{"rich_approve":1,"tag_picker":null}`, `200`, ``, "unchanged"},
+			{`{"require_approval":"yes","mode":"managed"}`, `400 {"success":false,"error":"Invalid value for require_approval","code":"invalid_value"}`, ``, ""},
+			{`{"rich_approve":true,"tag_picker":false}`, `200`, ``, "unchanged"},
 			{`{"mode":"closed"}`, `400 {"success":false,"error":"Invalid enrollment mode"}`, ``, ""},
 			{`{"mode":null}`, `400 {"success":false,"error":"Invalid enrollment mode"}`, ``, ""},
 			{`{"mode":""}`, `400 {"success":false,"error":"Invalid enrollment mode"}`, ``, ""},
@@ -356,7 +373,7 @@ func TestClientSessions(t *testing.T) {
 		s.API.On("PUT /api/config/client_session_"+key, http.StatusOK, `{"status":"ok"}`)
 	}
 	envPath := filepath.Join(s.Console, ".env")
-	res := admin.Do("PUT", "/api/settings/client-sessions", `{"expiry_days":12,"sliding":"false","max_days":365}`)
+	res := admin.Do("PUT", "/api/settings/client-sessions", `{"expiry_days":12,"sliding":true,"max_days":365}`)
 	if res.Body != `{"success":true}` {
 		t.Errorf("save: %s", res.Body)
 	}
@@ -388,7 +405,7 @@ func TestClientSessions(t *testing.T) {
 	if res := admin.Do("PUT", "/api/settings/client-sessions", `{"expiry_days":9,"sliding":false}`); res.Body != `{"success":true}` {
 		t.Errorf("save: %s", res.Body)
 	}
-	if calls := s.API.Calls(); len(calls) != 6 || calls[4] != `PUT /api/config/client_session_sliding {"value":"false"}` {
+	if calls := s.API.Calls(); len(calls) != 9 || calls[7] != `PUT /api/config/client_session_sliding {"value":"false"}` {
 		t.Errorf("sliding false: %v", calls)
 	}
 	if content, _ := os.ReadFile(envPath); string(content) != "PORT=5000\nAPI_TOKEN_EXPIRY_DAYS=9\n" {
@@ -404,15 +421,15 @@ func TestClientSessions(t *testing.T) {
 	if res := admin.Do("PUT", "/api/settings/client-sessions", `{"sliding":true}`); res.Body != `{"success":true}` {
 		t.Errorf("save with a .env that is a folder: %s", res.Body)
 	}
-	if calls := s.API.Calls(); len(calls) != 6 || calls[4] != `PUT /api/config/client_session_sliding {"value":"true"}` {
-		t.Errorf("sliding missing: %v", calls)
+	if calls := s.API.Calls(); len(calls) != 9 || calls[7] != `PUT /api/config/client_session_sliding {"value":"true"}` {
+		t.Errorf("sliding true: %v", calls)
 	}
 	// a refused value stops the save and puts back the values the server
 	// took, as they were (BUGS SE6)
-	s.API.On("GET /api/config/client_session_expiry_days", http.StatusOK, `{"value":"30"}`)
+	s.API.On("GET /api/config/client_session_expiry_days", http.StatusOK, `{"value":"20"}`)
 	s.API.On("PUT /api/config/client_session_sliding", http.StatusInternalServerError, `{"error":"Go server down"}`)
 	s.API.Calls()
-	res = admin.Do("PUT", "/api/settings/client-sessions", `{"max_days":30}`)
+	res = admin.Do("PUT", "/api/settings/client-sessions", `{"expiry_days":7,"sliding":true,"max_days":30}`)
 	if res.Status != http.StatusInternalServerError || res.Body != `{"success":false,"error":"Go server down"}` {
 		t.Errorf("refused: %d %s", res.Status, res.Body)
 	}
@@ -422,7 +439,7 @@ func TestClientSessions(t *testing.T) {
 		`GET /api/config/client_session_max_days`,
 		`PUT /api/config/client_session_expiry_days {"value":"7"}`,
 		`PUT /api/config/client_session_sliding {"value":"true"}`,
-		`PUT /api/config/client_session_expiry_days {"value":"30"}`,
+		`PUT /api/config/client_session_expiry_days {"value":"20"}`,
 	}
 	if calls := s.API.Calls(); !reflect.DeepEqual(calls, want) {
 		t.Errorf("calls of a refused save: %v", calls)

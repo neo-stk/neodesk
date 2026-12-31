@@ -139,6 +139,7 @@ export const SECTION_LABEL_KEYS: Record<string, string> = {
 	cdap: 'nav.cdap',
 	fleet: 'nav.fleet',
 	chat: 'nav.chat',
+	'team-chat': 'users.access_section_team_chat',
 	activity: 'users.access_section_activity',
 	automation: 'nav.automation',
 	files: 'nav.file_transfer',

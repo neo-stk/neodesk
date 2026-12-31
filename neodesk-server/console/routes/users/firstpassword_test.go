@@ -18,6 +18,7 @@ func TestAResetInTheConsoleRemovesTheFirstPassword(t *testing.T) {
 	for _, c := range []struct{ name, method, path, body string }{
 		{"reset", "POST", "/api/users/%d/reset-password", `{"new_password":"Second-Pass-2!"}`},
 		{"edit", "PATCH", "/api/users/%d", `{"password":"Second-Pass-2!"}`},
+		{"edit with a new name", "PATCH", "/api/users/%d", `{"username":"owner","password":"Second-Pass-2!"}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := world(t, nil, routetest.Options{})

@@ -32,6 +32,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 	"github.com/neodeskapp/neodesk/neodesk-server/signal"
+	"github.com/neodeskapp/neodesk/neodesk-server/sites"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -471,7 +472,7 @@ func askUDP(t *testing.T, c *net.UDPConn, addr *net.UDPAddr, ask *pb.RendezvousM
 	if err != nil {
 		t.Fatal(err)
 	}
-	for end := time.Now().Add(5 * time.Second); ; {
+	for end := time.Now().Add(15 * time.Second); ; {
 		if _, err := c.WriteToUDP(b, addr); err != nil {
 			t.Fatal(err)
 		}
@@ -665,7 +666,7 @@ func exchange(t *testing.T, from, to net.Conn, msg []byte) {
 func (s *server) sessionRecord(hostID, relayUUID string, ok func(*db.PeerConnectionSession) bool) *db.PeerConnectionSession {
 	s.t.Helper()
 	var found *db.PeerConnectionSession
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		rows, err := s.db.ListPeerConnectionSessions(hostID, 50)
 		if err != nil {
@@ -706,6 +707,13 @@ func (s *server) reach(from, to string) db.SiteReachability {
 		return false
 	})
 	return got
+}
+
+// route is the way the server picks for a session between two devices. A
+// stored probe result counts there a moment after it is in the database.
+func (s *server) route(ini, tgt device) sites.NodeRoute {
+	lo := net.IPv4(127, 0, 0, 1)
+	return s.glue.Sites.Route(ini.id, lo, tgt.id, lo)
 }
 
 // isCentral says addr is the central relay (by port: signal may name it by

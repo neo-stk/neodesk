@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/silentinstall"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 )
 
 const msiBytes = "MSI of the generic support release"
@@ -183,6 +184,21 @@ func TestSilentInstallInstallerRefusesWhatCantWork(t *testing.T) {
 			got := w.As("admin").Do(http.MethodPost, "/api/panel/companion/installer", body)
 			if got.Status < 400 || !strings.Contains(got.Body, `"code":"`+code+`"`) {
 				t.Errorf("%s: %d %s, want %s", body, got.Status, got.Body, code)
+			}
+		}
+		// A folder with an access list the account isn't on
+		for _, q := range []string{
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_7', 'Front office', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'folder_7'`,
+		} {
+			if _, err := w.DB.Exec(context.Background(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rolegrant.Grant(t, "operator", "enrollment.manage")
+		for role, want := range map[string]int{"operator": http.StatusForbidden, "admin": http.StatusOK} {
+			if got := w.As(role).Do(http.MethodPost, "/api/panel/companion/installer", `{"token":"0123456789abcdef0123456789abcdef","group":7}`); got.Status != want {
+				t.Errorf("an installer of %s into a closed folder: %d, want %d", role, got.Status, want)
 			}
 		}
 		if got := w.As("viewer").Do(http.MethodPost, "/api/panel/companion/installer", `{"token":"0123456789abcdef0123456789abcdef"}`); got.Status != http.StatusForbidden {
