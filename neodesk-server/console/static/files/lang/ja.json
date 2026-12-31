@@ -13650,5 +13650,18 @@
     "switched_off": "{name} を無効にしました。",
     "import_scope": "この接続は Zammad からチケットを取り込みません。取り込んだチケットにはデバイスがないため、すべてのデバイスを対象とする接続だけが取り込みます。",
     "poll_off_hint": "Webhook のみ。Webhook が失われた変更は、後から取得されません。"
+  },
+  "combobox": {
+    "failed": "リストを読み込めませんでした。",
+    "found": "{count} 件見つかりました",
+    "none": "見つかりませんでした",
+    "options": "選択肢",
+    "shown": "{total} 件中 {shown} 件"
+  },
+  "file_picker": {
+    "choose": "ファイルを選択",
+    "choose_several": "ファイルを選択",
+    "none": "ファイルが選択されていません",
+    "several": "ファイル: {count}"
   }
 }

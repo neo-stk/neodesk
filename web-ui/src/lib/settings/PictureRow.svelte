@@ -52,6 +52,12 @@
 	let picker = $state<HTMLInputElement | null>(null);
 	let problem = $state('');
 
+	/** Empties the file field: the field doesn't notice a value set from here */
+	function clearFile() {
+		if (picker) picker.value = '';
+		files = null;
+	}
+
 	function onFile() {
 		const file = files?.[0];
 		problem = '';
@@ -68,7 +74,7 @@
 							types: types.map((x) => NAMES[x] ?? x).join(', ')
 						});
 			form.pickPicture(field, null);
-			if (picker) picker.value = '';
+			clearFile();
 			return;
 		}
 		form.pickPicture(field, file);
@@ -78,12 +84,12 @@
 		form.pickPicture(field, null);
 		(draft.values as Record<string, unknown>)[field] = '';
 		problem = '';
-		if (picker) picker.value = '';
+		clearFile();
 	}
 
 	// Discard or a save took the waiting file away: so does the picker
 	$effect(() => {
-		if (!form.pending(field) && picker) picker.value = '';
+		if (!form.pending(field)) clearFile();
 	});
 
 	let pendingUrl = $state('');

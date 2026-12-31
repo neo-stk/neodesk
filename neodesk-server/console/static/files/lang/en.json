@@ -13650,5 +13650,18 @@
         "switched_off": "{name} switched off.",
         "import_scope": "This connection imports no tickets from Zammad. Only one for all devices does, because an imported ticket has no device.",
         "poll_off_hint": "Webhooks only. Changes whose webhook gets lost are not fetched later."
+    },
+    "combobox": {
+        "failed": "The list could not be loaded.",
+        "found": "{count} found",
+        "none": "Nothing found",
+        "options": "Choices",
+        "shown": "{shown} of {total}"
+    },
+    "file_picker": {
+        "choose": "Choose file",
+        "choose_several": "Choose files",
+        "none": "No file chosen",
+        "several": "Files: {count}"
     }
 }

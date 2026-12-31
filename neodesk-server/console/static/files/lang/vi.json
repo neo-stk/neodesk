@@ -13656,5 +13656,18 @@
     "switched_off": "Đã tắt {name}.",
     "import_scope": "Kết nối này không nhập phiếu từ Zammad. Chỉ kết nối dành cho mọi thiết bị mới nhập, vì phiếu được nhập không có thiết bị.",
     "poll_off_hint": "Chỉ dùng webhook. Những thay đổi bị mất webhook sẽ không được lấy lại sau."
+  },
+  "combobox": {
+    "failed": "Không tải được danh sách.",
+    "found": "Tìm thấy {count}",
+    "none": "Không tìm thấy gì",
+    "options": "Lựa chọn",
+    "shown": "{shown} trên {total}"
+  },
+  "file_picker": {
+    "choose": "Chọn tệp",
+    "choose_several": "Chọn các tệp",
+    "none": "Chưa chọn tệp nào",
+    "several": "Tệp: {count}"
   }
 }

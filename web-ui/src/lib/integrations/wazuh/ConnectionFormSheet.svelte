@@ -23,7 +23,7 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
-	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
+	import { Cancelled, createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import LoginFields from './LoginFields.svelte';
 	import RoleDetails from './RoleDetails.svelte';
 	import SetupSteps from './SetupSteps.svelte';
@@ -110,11 +110,12 @@
 							danger: true
 						}))
 					)
-						return;
+						throw new Cancelled();
 					connection = await updateConnection(connection.id, body);
 				}
 				onchange();
 			} catch (error) {
+				if (error instanceof Cancelled) throw error;
 				clearAdmin();
 				throw refused(error, values);
 			}

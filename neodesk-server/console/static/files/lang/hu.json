@@ -13656,5 +13656,18 @@
     "switched_off": "{name} kikapcsolva.",
     "import_scope": "Ez a kapcsolat nem importál jegyeket a Zammadból. Csak a minden eszközre érvényes kapcsolat teszi ezt, mert az importált jegyhez nem tartozik eszköz.",
     "poll_off_hint": "Csak webhookok. Az elveszett webhookok változásait a rendszer később nem kéri le."
+  },
+  "combobox": {
+    "failed": "A listát nem sikerült betölteni.",
+    "found": "{count} találat",
+    "none": "Nincs találat",
+    "options": "Lehetőségek",
+    "shown": "{shown} / {total}"
+  },
+  "file_picker": {
+    "choose": "Fájl kiválasztása",
+    "choose_several": "Fájlok kiválasztása",
+    "none": "Nincs kiválasztva fájl",
+    "several": "Fájlok: {count}"
   }
 }

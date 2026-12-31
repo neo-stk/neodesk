@@ -13656,5 +13656,18 @@
     "switched_off": "{name} poistettu käytöstä.",
     "import_scope": "Tämä yhteys ei tuo tikettejä Zammadista. Vain kaikkien laitteiden yhteys tuo niitä, koska tuodulla tiketillä ei ole laitetta.",
     "poll_off_hint": "Vain webhookit. Muutoksia, joiden webhook katoaa, ei haeta myöhemmin."
+  },
+  "combobox": {
+    "failed": "Luetteloa ei voitu ladata.",
+    "found": "Löytyi {count}",
+    "none": "Mitään ei löytynyt",
+    "options": "Vaihtoehdot",
+    "shown": "{shown}/{total}"
+  },
+  "file_picker": {
+    "choose": "Valitse tiedosto",
+    "choose_several": "Valitse tiedostot",
+    "none": "Tiedostoa ei ole valittu",
+    "several": "Tiedostoja: {count}"
   }
 }

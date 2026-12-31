@@ -13724,5 +13724,18 @@
     "switched_off": "Připojení {name} vypnuto.",
     "import_scope": "Toto připojení neimportuje tikety ze Zammadu. Dělá to jen připojení pro všechna zařízení, protože importovaný tiket nemá zařízení.",
     "poll_off_hint": "Pouze webhooky. Změny, jejichž webhook se ztratí, se později nenačtou."
+  },
+  "combobox": {
+    "failed": "Seznam se nepodařilo načíst.",
+    "found": "Nalezeno: {count}",
+    "none": "Nic nenalezeno",
+    "options": "Možnosti",
+    "shown": "{shown} z {total}"
+  },
+  "file_picker": {
+    "choose": "Vybrat soubor",
+    "choose_several": "Vybrat soubory",
+    "none": "Není vybrán žádný soubor",
+    "several": "Soubory: {count}"
   }
 }

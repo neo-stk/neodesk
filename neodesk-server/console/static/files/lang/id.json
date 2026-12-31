@@ -13656,5 +13656,18 @@
     "switched_off": "{name} dinonaktifkan.",
     "import_scope": "Koneksi ini tidak mengimpor tiket dari Zammad. Hanya koneksi untuk semua perangkat yang melakukannya, karena tiket yang diimpor tidak punya perangkat.",
     "poll_off_hint": "Hanya webhook. Perubahan yang webhook-nya hilang tidak diambil lagi nanti."
+  },
+  "combobox": {
+    "failed": "Daftar tidak dapat dimuat.",
+    "found": "{count} ditemukan",
+    "none": "Tidak ada yang ditemukan",
+    "options": "Pilihan",
+    "shown": "{shown} dari {total}"
+  },
+  "file_picker": {
+    "choose": "Pilih file",
+    "choose_several": "Pilih beberapa file",
+    "none": "Tidak ada file yang dipilih",
+    "several": "File: {count}"
   }
 }

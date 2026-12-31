@@ -13650,5 +13650,18 @@
     "switched_off": "{name} uitgeschakeld.",
     "import_scope": "Deze verbinding importeert geen tickets uit Zammad. Alleen een verbinding voor alle apparaten doet dat, omdat een geïmporteerd ticket geen apparaat heeft.",
     "poll_off_hint": "Alleen webhooks. Wijzigingen waarvan de webhook verloren gaat, worden later niet opgehaald."
+  },
+  "combobox": {
+    "failed": "De lijst kon niet worden geladen.",
+    "found": "{count} gevonden",
+    "none": "Niets gevonden",
+    "options": "Keuzes",
+    "shown": "{shown} van {total}"
+  },
+  "file_picker": {
+    "choose": "Bestand kiezen",
+    "choose_several": "Bestanden kiezen",
+    "none": "Geen bestand gekozen",
+    "several": "Bestanden: {count}"
   }
 }

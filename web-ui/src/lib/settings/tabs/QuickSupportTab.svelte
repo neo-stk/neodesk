@@ -152,6 +152,11 @@
 		void focusRow(at < 0 ? v.questions.length - 1 : at);
 	}
 
+	/** What the server made of a sent value; one edited since it was sent stays */
+	function settle<K extends keyof Values>(field: K, sent: Values, saved: Values[K]) {
+		if (JSON.stringify(draft.values[field]) === JSON.stringify(sent[field])) draft.values[field] = saved;
+	}
+
 	async function save() {
 		if (draft.busy) return;
 		if (problem) {
@@ -169,13 +174,13 @@
 				(part) => partTitles[part],
 				async (part) => {
 					if (part === 'companion') {
-						draft.set('companion', await saveCompanionOffer(values.companion));
+						settle('companion', values, await saveCompanionOffer(values.companion));
 						return;
 					}
 					// New questions get their ids from the server
 					const saved = await saveFeedbackForm({ enabled: values.enabled, questions: values.questions });
-					draft.set('enabled', saved.enabled);
-					draft.set('questions', saved.questions);
+					settle('enabled', values, saved.enabled);
+					settle('questions', values, saved.questions);
 				}
 			)
 		);
