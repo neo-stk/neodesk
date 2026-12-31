@@ -18,17 +18,7 @@ interface Call {
 let calls: Call[] = [];
 let contractStatus = 200;
 
-function reply(status: number, data: unknown, href: string): Response {
-	return {
-		ok: status < 300,
-		status,
-		redirected: false,
-		url: href,
-		headers: new Headers({ 'content-type': 'application/json' }),
-		json: async () => data,
-		text: async () => JSON.stringify(data)
-	} as unknown as Response;
-}
+const reply = (status: number, data: unknown) => Response.json(data, { status });
 
 beforeEach(() => {
 	calls = [];
@@ -39,12 +29,12 @@ beforeEach(() => {
 		const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
 		calls.push({ method, path: url.pathname, body });
 		if (url.pathname === '/api/panel/billing/packages' && method === 'GET')
-			return reply(200, { packages: [{ id: 'old', name: 'Gold', included_minutes: 60 }] }, url.href);
+			return reply(200, { packages: [{ id: 'old', name: 'Gold', included_minutes: 60 }] });
 		if (url.pathname === '/api/panel/billing/packages')
-			return reply(201, { id: 'new', name: 'Gold', included_minutes: 600 }, url.href);
+			return reply(201, { id: 'new', name: 'Gold', included_minutes: 600 });
 		if (url.pathname === '/api/panel/billing/contracts')
-			return reply(contractStatus, contractStatus < 300 ? { id: 'c1' } : { error: 'boom' }, url.href);
-		return reply(404, {}, url.href);
+			return reply(contractStatus, contractStatus < 300 ? { id: 'c1' } : { error: 'boom' });
+		return reply(404, {});
 	});
 });
 

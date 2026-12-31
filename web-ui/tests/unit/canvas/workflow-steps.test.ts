@@ -8,6 +8,7 @@
 import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import './resize-observer.ts';
 import WorkflowsTab from '../../../src/routes/(console)/fleet/WorkflowsTab.svelte';
 import { WorkflowEditor } from '../../../src/lib/canvas/workflow-editor.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
@@ -20,14 +21,6 @@ beforeEach(() => {
 		{ id: 't2', name: 'Phone', kind: 'ntfy', enabled: true }
 	];
 	session.permissions = ['org.manage_devices', 'server.config'];
-	vi.stubGlobal(
-		'ResizeObserver',
-		class {
-			observe() {}
-			unobserve() {}
-			disconnect() {}
-		}
-	);
 	vi.stubGlobal('fetch', async (input: string) => {
 		const path = new URL(input, location.origin).pathname;
 		const body =

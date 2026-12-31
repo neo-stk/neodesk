@@ -22,13 +22,15 @@ function fakeProto(logins: Login[]): RDProtocol {
 	return { buildTerminalLoginRequest: keep, buildFileTransferLoginRequest: keep } as unknown as RDProtocol;
 }
 
+const CONNECTIONS = [
+	['terminal', (proto: RDProtocol) => new RDTerminalConnection({ deviceId: '245884134', proto })],
+	['file', (proto: RDProtocol) => new RDFileConnection({ deviceId: '245884134', proto })]
+] as const;
+
 afterEach(() => vi.useRealTimers());
 
 describe('the caller ID of a browser connection', () => {
-	test.each([
-		['terminal', (proto: RDProtocol) => new RDTerminalConnection({ deviceId: '245884134', proto })],
-		['file', (proto: RDProtocol) => new RDFileConnection({ deviceId: '245884134', proto })]
-	])('stays the same in every login of one %s connection', (_kind, make) => {
+	test.each(CONNECTIONS)('stays the same in every login of one %s connection', (_kind, make) => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2026-11-29T09:30:00Z'));
 		const logins: Login[] = [];
@@ -48,33 +50,30 @@ describe('the caller ID of a browser connection', () => {
 });
 
 describe('a login without a password', () => {
-	test.each([
-		['terminal', (proto: RDProtocol) => new RDTerminalConnection({ deviceId: '245884134', proto })],
-		['file', (proto: RDProtocol) => new RDFileConnection({ deviceId: '245884134', proto })]
-	])('sends no password bytes on a %s connection, and a typed one as its hash', async (_kind, make) => {
-		const hashes: Uint8Array[] = [];
-		const proto = {
-			buildTerminalLoginRequest: (hash: Uint8Array) => (hashes.push(hash), {}),
-			buildFileTransferLoginRequest: (hash: Uint8Array) => (hashes.push(hash), {})
-		} as unknown as RDProtocol;
-		const conn = make(proto);
-		conn._keyExchangeDone = true;
-		conn._sendPeerMessageRaw = () => {};
-		conn._loginSalt = 'salt';
-		conn._loginChallenge = 'challenge';
-		// The device asks the server to vouch for an empty login; the hash of '' is a wrong password to it
-		await conn._authenticate('');
-		expect(hashes[0]).toEqual(new Uint8Array(0));
-		await conn._authenticate('secret');
-		expect(hashes[1]).toHaveLength(32);
-	});
+	test.each(CONNECTIONS)(
+		'sends no password bytes on a %s connection, and a typed one as its hash',
+		async (_kind, make) => {
+			const hashes: Uint8Array[] = [];
+			const proto = {
+				buildTerminalLoginRequest: (hash: Uint8Array) => (hashes.push(hash), {}),
+				buildFileTransferLoginRequest: (hash: Uint8Array) => (hashes.push(hash), {})
+			} as unknown as RDProtocol;
+			const conn = make(proto);
+			conn._keyExchangeDone = true;
+			conn._sendPeerMessageRaw = () => {};
+			conn._loginSalt = 'salt';
+			conn._loginChallenge = 'challenge';
+			// The device asks the server to vouch for an empty login; the hash of '' is a wrong password to it
+			await conn._authenticate('');
+			expect(hashes[0]).toEqual(new Uint8Array(0));
+			await conn._authenticate('secret');
+			expect(hashes[1]).toHaveLength(32);
+		}
+	);
 });
 
 describe('an idle connection', () => {
-	test.each([
-		['terminal', (proto: RDProtocol) => new RDTerminalConnection({ deviceId: '245884134', proto })],
-		['file', (proto: RDProtocol) => new RDFileConnection({ deviceId: '245884134', proto })]
-	])("answers the device's TestDelay on a %s connection, as it came", (_kind, make) => {
+	test.each(CONNECTIONS)("answers the device's TestDelay on a %s connection, as it came", (_kind, make) => {
 		const conn = make({} as RDProtocol);
 		const sent: unknown[] = [];
 		conn._sendPeerMessageRaw = (m) => void sent.push(m);

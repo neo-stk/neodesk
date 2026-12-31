@@ -14,11 +14,8 @@ import { expect, test } from 'vitest';
 const UI = path.resolve(__dirname, '../../..');
 
 function files(dir: string): string[] {
-	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-		const full = path.join(dir, e.name);
-		if (e.isDirectory()) return e.name === 'node_modules' ? [] : files(full);
-		return /\.(svelte|css|ts|html)$/.test(e.name) ? [full] : [];
-	});
+	const all = fs.readdirSync(dir, { recursive: true, encoding: 'utf8' });
+	return all.filter((f) => /\.(svelte|css|ts|html)$/.test(f)).map((f) => path.join(dir, f));
 }
 
 const sources = [...files(path.join(UI, 'src')), ...files(path.join(UI, 'kit', 'src', 'lib'))].map((f) => ({

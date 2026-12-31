@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { LoginPage } from '../../../src/lib/api/signin.ts';
 import { logoAddress, logoPicture } from '../../../src/lib/shell/logo.ts';
 import { theme } from '#lib/state/theme.svelte.ts';
+import { loginBranding } from '../public/login-page.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 
@@ -38,22 +39,13 @@ describe('logoPicture', () => {
 	});
 });
 
-const branding = (over: Partial<LoginPage['branding']> = {}): LoginPage['branding'] => ({
-	logo_type: 'image',
-	logo_icon: '',
-	logo_svg: '',
-	logo_url: '/uploads/logo-light.png',
-	logo_dark_url: '/uploads/logo-dark.png',
-	logo_text: '',
-	logo_text_accent: '',
-	login_title: '',
-	login_subtitle: '',
-	login_promo_mode: 'classic',
-	login_slides: [],
-	footer_text: '',
-	show_powered_by: true,
-	...over
-});
+const branding = (over: Partial<LoginPage['branding']> = {}) =>
+	loginBranding({
+		logo_type: 'image',
+		logo_url: '/uploads/logo-light.png',
+		logo_dark_url: '/uploads/logo-dark.png',
+		...over
+	});
 
 describe('the pages show the logo for dark backgrounds while dark', () => {
 	test('sign-in page', async () => {

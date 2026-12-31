@@ -6,6 +6,7 @@
 import { cleanup, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { session, type User } from '../../../src/lib/state/session.svelte.ts';
+import { Reply, serve } from '../settings/serve.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 
@@ -15,18 +16,12 @@ let statusFails: boolean;
 beforeEach(() => {
 	statusFails = false;
 	session.user = { id: 7, username: 'hank', role: 'viewer' } as User;
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(async (input: string) => {
-			const url = new URL(input, 'http://localhost').pathname;
-			const body =
-				url === '/api/auth/totp/status'
-					? { success: true, enabled: false, disable_with: disableWith }
-					: { success: true };
-			if (statusFails) return new Response('{}', { status: 500 });
-			return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
-		})
-	);
+	serve({
+		'GET /api/auth/totp/status': () =>
+			statusFails
+				? new Reply({}, 500)
+				: new Reply({ success: true, enabled: false, disable_with: disableWith })
+	});
 });
 
 afterEach(() => {

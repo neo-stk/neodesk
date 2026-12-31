@@ -18,10 +18,7 @@ let status = 200;
 const fetchMock = vi.fn();
 
 function json(body: unknown, code = 200): Response {
-	return new Response(JSON.stringify(body), {
-		status: code,
-		headers: { 'Content-Type': 'application/json' }
-	});
+	return Response.json(body, { status: code });
 }
 
 const ITEMS = [

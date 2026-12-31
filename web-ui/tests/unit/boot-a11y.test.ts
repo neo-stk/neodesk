@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { applyToRoot, load } from '#lib/shell/a11y.svelte.ts';
 import { PREF, writePref } from '#lib/util/storage.ts';
+import { stubMatchMedia } from './match-media.ts';
 
 // The kit's key after NeoDesk's prefix (kit-host.ts, set up before each file), the one the boot script reads
 const storageKey = () => PREF.a11y;
@@ -51,15 +52,6 @@ const script = goString('bootScriptHead') + JSON.stringify(boot) + ');';
 const root = document.documentElement;
 const ATTRS = ['a11yReduceMotion', 'a11yMoreContrast', 'a11yUnderlineLinks', 'a11yReadableFont'] as const;
 
-function stubSystem(answers: Record<string, boolean>) {
-	vi.stubGlobal('matchMedia', (query: string) => ({
-		matches: answers[query] ?? false,
-		media: query,
-		addEventListener: () => {},
-		removeEventListener: () => {}
-	}));
-}
-
 function runBoot(): Record<string, string | undefined> {
 	for (const a of ATTRS) root.removeAttribute(`data-${a.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}`);
 	new Function(script)();
@@ -107,7 +99,7 @@ const cases: { name: string; v2?: unknown; system?: Record<string, boolean> }[] 
 
 for (const c of cases) {
 	test(`the boot script and the app agree: ${c.name}`, () => {
-		stubSystem(c.system ?? {});
+		stubMatchMedia(c.system ?? {});
 		const store = () => {
 			localStorage.clear();
 			writePref(storageKey(), null);
@@ -123,7 +115,7 @@ for (const c of cases) {
 }
 
 test('blocked storage: the defaults, no error', () => {
-	stubSystem({ '(prefers-contrast: more)': true });
+	stubMatchMedia({ '(prefers-contrast: more)': true });
 	const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
 		throw new Error('blocked');
 	});

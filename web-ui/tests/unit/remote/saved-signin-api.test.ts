@@ -8,15 +8,7 @@ function server(data: Record<string, unknown>): unknown[] {
 	const sent: unknown[] = [];
 	vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
 		if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)));
-		return {
-			ok: true,
-			status: 200,
-			redirected: false,
-			url: new URL(input, location.origin).href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data);
 	});
 	return sent;
 }

@@ -23,17 +23,7 @@ const rule = { guid: 'r1', name: 'Kiosk' } as Strategy;
 const devices = [{ id: '111' }, { id: '222' }, { id: '333' }] as Device[];
 const groups = [{ guid: 'g1', name: 'Front desk' }] as DeviceGroup[];
 
-function reply(status: number, data: unknown, href: string): Response {
-	return {
-		ok: status < 300,
-		status,
-		redirected: false,
-		url: href,
-		headers: new Headers({ 'content-type': 'application/json' }),
-		json: async () => data,
-		text: async () => JSON.stringify(data)
-	} as unknown as Response;
-}
+const reply = (status: number, data: unknown) => Response.json(data, { status });
 
 beforeEach(() => {
 	calls = [];
@@ -46,9 +36,9 @@ beforeEach(() => {
 		const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
 		calls.push({ method, path: url.pathname, body });
 		if (method === 'GET' && url.pathname === '/api/users')
-			return reply(200, { success: true, data: { users: [{ id: 1, username: 'anna' }] } }, url.href);
+			return reply(200, { success: true, data: { users: [{ id: 1, username: 'anna' }] } });
 		if (method === 'GET' && url.pathname === '/api/panel/strategies/r1') {
-			if (detailStatus !== 200) return reply(detailStatus, { success: false, error: 'boom' }, url.href);
+			if (detailStatus !== 200) return reply(detailStatus, { success: false, error: 'boom' });
 			const strategy = {
 				guid: 'r1',
 				name: 'Kiosk',
@@ -56,9 +46,9 @@ beforeEach(() => {
 				user_names: ['anna'],
 				group_guids: []
 			};
-			return reply(200, { success: true, data: { strategy } }, url.href);
+			return reply(200, { success: true, data: { strategy } });
 		}
-		return reply(200, { success: true }, url.href);
+		return reply(200, { success: true });
 	});
 });
 

@@ -60,15 +60,7 @@ beforeEach(() => {
 		if (url.pathname === '/api/server-management/files') listings.push(url.searchParams.get('path'));
 		if (method !== 'GET') writes.push(`${method} ${url.pathname}`);
 		const data = ANSWERS[url.pathname] ?? { success: false, error: 'not found' };
-		return {
-			ok: true,
-			status: 200,
-			redirected: false,
-			url: url.href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data);
 	});
 });
 

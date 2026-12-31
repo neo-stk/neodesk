@@ -114,15 +114,7 @@ describe('the sheet', () => {
 						? groupPolicy
 						: userPolicy;
 			const payload = { success: true, data };
-			return {
-				ok: true,
-				status: 200,
-				redirected: false,
-				url: url.href,
-				headers: new Headers({ 'content-type': 'application/json' }),
-				json: async () => payload,
-				text: async () => JSON.stringify(payload)
-			} as unknown as Response;
+			return Response.json(payload);
 		});
 	});
 

@@ -6,34 +6,7 @@
 import { render } from '@testing-library/svelte';
 import { describe, expect, test, vi } from 'vitest';
 import type { SigninOffer } from '../../../src/lib/remote/signin.ts';
-
-type Listener = (...args: unknown[]) => void;
-
-class FakeClient {
-	listeners = new Map<string, Listener[]>();
-	viewOnly = false;
-	renderer = { resize: vi.fn() };
-	_state = 'idle';
-	constructor(
-		public canvas: HTMLCanvasElement,
-		public opts: Record<string, unknown>
-	) {}
-	on(ev: string, fn: Listener) {
-		this.listeners.set(ev, [...(this.listeners.get(ev) ?? []), fn]);
-	}
-	emit(ev: string, ...args: unknown[]) {
-		for (const fn of this.listeners.get(ev) ?? []) fn(...args);
-	}
-	connect = vi.fn(async () => {});
-	disconnect = vi.fn();
-	setSessionActive = vi.fn();
-	setViewOnly = vi.fn();
-	setAudioMuted = vi.fn();
-	setQualityPreset = vi.fn();
-	setScaleMode = vi.fn();
-	setCodec = vi.fn();
-	getMonitors = () => [];
-}
+import { FakeClient } from './fake-client.ts';
 
 vi.mock('../../../src/lib/remote/viewer-client.ts', () => ({
 	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => new FakeClient(canvas, opts),

@@ -11,6 +11,7 @@ import { FileTransferModal } from '../../../src/lib/remote/client/file-modal.ts'
 import { MeshFileTransfer } from '../../../src/lib/remote/client/mesh-files.ts';
 import { MeshSession, type MeshSessionOptions } from '../../../src/lib/remote/client/mesh-adapter.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
+import { session } from './file-sheet-session.ts';
 
 const g = { NeoViewer, MeshSession };
 
@@ -665,33 +666,17 @@ describe('file sheet: a second factor for the file transfer session', () => {
 	const f = { FileTransferModal };
 
 	test('asks for the code inside the sheet and sends it to the file transfer session', () => {
-		const listeners = new Map<string, ((...a: never[]) => void)[]>();
-		const client = {
-			on(ev: string, fn: (...a: never[]) => void) {
-				listeners.set(ev, [...(listeners.get(ev) ?? []), fn]);
-			},
-			fileTransfer: {
-				browseDir: vi.fn(),
-				browseParent: vi.fn(),
-				uploadFile: vi.fn(),
-				downloadFile: vi.fn(),
-				cancelTransfer: vi.fn(),
-				enabled: true,
-				currentPath: ''
-			},
-			submitFile2FA: vi.fn()
-		};
-		const emit = (ev: string, ...a: unknown[]) =>
-			(listeners.get(ev) ?? []).forEach((fn) => fn(...(a as never[])));
+		const { client, emit } = session('900100012');
+		const submitFile2FA = vi.fn();
 		const modal = new f.FileTransferModal();
-		modal.open({ deviceId: '900100012', client });
+		modal.open({ deviceId: '900100012', client: { ...client, submitFile2FA } });
 		emit('file_2fa_required');
 		const list = modal._el?.querySelector('.ft-remote-list') as HTMLElement;
 		const input = list.querySelector('input') as HTMLInputElement;
 		expect(input).not.toBeNull();
 		input.value = '123 456';
 		(list.querySelector('form') as HTMLFormElement).requestSubmit();
-		expect(client.submitFile2FA).toHaveBeenCalledWith('123456');
+		expect(submitFile2FA).toHaveBeenCalledWith('123456');
 
 		emit('file_2fa_error', 'Wrong 2FA Code');
 		expect(list.textContent).toContain('Wrong 2FA Code');

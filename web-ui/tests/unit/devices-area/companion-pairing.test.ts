@@ -24,15 +24,7 @@ beforeEach(() => {
 	vi.stubGlobal('fetch', async (input: string) => {
 		const url = new URL(input, location.origin);
 		const data = url.pathname.includes('releases') ? { success: true, releases: [] } : { success: true };
-		return {
-			ok: true,
-			status: 200,
-			redirected: false,
-			url: url.href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data);
 	});
 });
 

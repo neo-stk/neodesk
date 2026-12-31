@@ -5,7 +5,7 @@
  * masked values, the sheet's checks and body, and the server's refusals.
  */
 import { describe, expect, test } from 'vitest';
-import { MASK, type Target } from '../../../src/lib/api/integrations.ts';
+import { MASK } from '../../../src/lib/api/integrations.ts';
 import {
 	durationText,
 	groupEvents,
@@ -27,35 +27,9 @@ import {
 	webhookProblems,
 	webhookValues
 } from '../../../src/lib/integrations/webhooks.ts';
+import { target } from './target.ts';
 
 const ALL = ['alert.raised', 'alert.acknowledged', 'device.online', 'device.offline', 'ticket.created'];
-
-function target(over: Partial<Target> = {}): Target {
-	return {
-		id: 'int_1',
-		kind: 'webhook',
-		name: 'Hook',
-		url: 'https://hooks.example.com:8443/neodesk',
-		events: ['alert.raised'],
-		scope_type: '',
-		scope_id: '',
-		headers: {},
-		secret: '',
-		secrets: {},
-		settings: {},
-		enabled: true,
-		disabled_reason: '',
-		notice: '',
-		failures: 0,
-		failing_since: null,
-		last_success_at: null,
-		last_failure_at: null,
-		created_by: 'admin',
-		created_at: null,
-		updated_at: null,
-		...over
-	} as Target;
-}
 
 describe('the state of a target', () => {
 	test('on, off by a person, or switched off by the server for failures or 410 Gone', () => {

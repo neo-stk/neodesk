@@ -7,6 +7,7 @@
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { stubMatchMedia } from './match-media.ts';
 
 const pageUrl = vi.hoisted(() => ({ url: new URL('http://localhost/app/help-requests') }));
 vi.mock('$app/state', () => ({ page: pageUrl }));
@@ -40,12 +41,7 @@ let accepts = 0;
 beforeEach(() => {
 	lists = 0;
 	accepts = 0;
-	vi.stubGlobal('matchMedia', (query: string) => ({
-		matches: false,
-		media: query,
-		addEventListener() {},
-		removeEventListener() {}
-	}));
+	stubMatchMedia();
 	vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
 		const url = new URL(input, location.origin);
 		const json = (status: number, data: unknown) =>

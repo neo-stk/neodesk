@@ -7,14 +7,8 @@ import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { createRawSnippet } from 'svelte';
 import { expect, test, vi } from 'vitest';
+import './resize-observer.ts';
 import NodeCanvas from '../../../src/lib/canvas/NodeCanvas.svelte';
-
-// jsdom has no layout; the canvas measures its box with bind:clientWidth
-globalThis.ResizeObserver ??= class {
-	observe() {}
-	unobserve() {}
-	disconnect() {}
-} as unknown as typeof ResizeObserver;
 
 const node = createRawSnippet(() => ({ render: () => '<g></g>' }));
 
