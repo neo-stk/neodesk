@@ -75,9 +75,7 @@
 
 	/** Which app variant a join link shows: NeoDesk Companion by default, or ?app=desktop */
 	let app = $state<'companion' | 'desktop'>(
-		typeof location !== 'undefined' && new URLSearchParams(location.search).get('app') === 'desktop'
-			? 'desktop'
-			: 'companion'
+		new URLSearchParams(location.search).get('app') === 'desktop' ? 'desktop' : 'companion'
 	);
 
 	async function load(selectedApp: 'companion' | 'desktop' = app) {
@@ -98,14 +96,10 @@
 
 	function switchApp(next: 'companion' | 'desktop') {
 		app = next;
-		try {
-			const url = new URL(location.href);
-			if (next === 'desktop') url.searchParams.set('app', 'desktop');
-			else url.searchParams.delete('app');
-			history.replaceState(history.state, '', url.toString());
-		} catch {
-			/* ignore */
-		}
+		const url = new URL(location.href);
+		if (next === 'desktop') url.searchParams.set('app', 'desktop');
+		else url.searchParams.delete('app');
+		history.replaceState(history.state, '', url.toString());
 		void load(next);
 	}
 
@@ -215,13 +209,19 @@
 	});
 	/** Stands in for the address so the sentence can be split around it */
 	const MARK = '\u0001';
-	const here = typeof location === 'undefined' ? '' : location.href;
+	const here = location.href;
 	/** The address the page was loaded from: the browser's, not one the server or its branding names */
-	const origin = typeof location === 'undefined' ? '' : location.host;
+	const origin = location.host;
 	/** "Link from {host}" around the address; a translation without {host} still gets it after its text */
 	const originText = $derived.by(() => {
 		const [before = '', ...rest] = t('onboard.public.link_from', { host: MARK }).split(MARK);
 		return rest.length ? { before, after: rest.join('') } : { before: before ? before + ' ' : '', after: '' };
+	});
+	const oneLineCommand = $derived.by(() => {
+		if (!data || data.kind !== 'join' || !mine) return '';
+		if (mine.platform === 'windows') return data.windows_install_command || '';
+		if (mine.platform === 'macos') return data.macos_install_command || data.install_command || '';
+		return '';
 	});
 	/**
 	 * Open NeoDesk with the join link: on a Mac right after the install
@@ -230,12 +230,6 @@
 	 * support link opens a Quick Support that was kept installed, or a
 	 * NeoDesk, in the box; the app asks before anyone connects.
 	 */
-	const oneLineCommand = $derived.by(() => {
-		if (!data || data.kind !== 'join' || !mine) return '';
-		if (mine.platform === 'windows') return data.windows_install_command || '';
-		if (mine.platform === 'macos') return data.macos_install_command || data.install_command || '';
-		return '';
-	});
 	const macOpen = $derived(
 		!!data &&
 			main.kind === 'download' &&

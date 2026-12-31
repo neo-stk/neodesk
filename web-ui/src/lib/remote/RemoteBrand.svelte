@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import BrandLogo from '#lib/shell/BrandLogo.svelte';
-	import { logoAddress, logoPicture } from '#lib/shell/logo.ts';
+	import { logoAddress, logoPicture, logoSvg } from '#lib/shell/logo.ts';
 	import { theme } from '#lib/state/theme.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { PublicBranding } from '#lib/api/remote.ts';
@@ -15,11 +15,7 @@
 
 	const OTHER = new Set(['text', 'svg', 'image', 'icon']);
 	const type = $derived(branding?.logo_type || 'default');
-	const svgSrc = $derived(
-		branding?.logo_svg && /^\s*<svg[\s>]/i.test(branding.logo_svg)
-			? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(branding.logo_svg)}`
-			: ''
-	);
+	const svgSrc = $derived(logoSvg(branding?.logo_svg));
 	const imgSrc = $derived(logoAddress(branding?.logo_url));
 	// The logo for dark backgrounds in place of a picture logo while the page is dark
 	const dark = $derived(theme.shown === 'dark');

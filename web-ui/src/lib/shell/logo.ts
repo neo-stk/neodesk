@@ -18,3 +18,10 @@ export function logoPicture(own: string, darkUrl: string | null | undefined, dar
 	const darkSrc = logoAddress(darkUrl);
 	return dark && darkSrc ? darkSrc : own;
 }
+
+/** An uploaded SVG as the address of a picture, where it can't run anything; '' for anything else */
+export function logoSvg(svg: string | null | undefined): string {
+	return svg && /^\s*<svg[\s>]/i.test(svg)
+		? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+		: '';
+}

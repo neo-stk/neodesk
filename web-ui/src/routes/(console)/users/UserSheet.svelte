@@ -39,12 +39,11 @@
 		type UserGroup
 	} from '#lib/api/users.ts';
 	import { EMAIL_NEEDS_MAIL, emailRefusal, type EmailRefusal } from '#lib/account/email-refusal.ts';
-	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
+	import { dayKey, formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import PasswordField from '#lib/people/PasswordField.svelte';
 	import {
 		deviceIdsOk,
 		expiryBody,
-		localDate,
 		passwordProblem,
 		providerOf,
 		roleChoices,
@@ -89,7 +88,7 @@
 	const editing = untrack(() => !!user);
 	/** The signed-in person's own account, which gets no end date */
 	const self = untrack(() => !!user && String(user.id) === String(session.user?.id ?? ''));
-	const today = localDate(new Date().toISOString());
+	const today = dayKey(new Date().toISOString());
 	const provider = untrack(() => (user ? providerOf(user) : 'local'));
 	const isLocal = provider === 'local';
 	/** The address is the console's to change, also for an account OpenID Connect signs in */
@@ -150,7 +149,7 @@
 			direct: [...(user?.peer_grants ?? [])] as string[],
 			strategy: user?.strategy_guid ?? '',
 			/** The end date as a day in this browser's time zone */
-			expires: localDate(user?.expires_at),
+			expires: dayKey(user?.expires_at),
 			exempt: !!user?.inactive_exempt
 		})),
 		validate: (v) => {

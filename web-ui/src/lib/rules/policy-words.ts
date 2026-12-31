@@ -174,24 +174,18 @@ export function clientWords(w: WhoApplies): string {
 	const applied = [...w.both, ...w.desktop, ...w.companion];
 	if (!applied.length) return '';
 	const out: string[] = [];
-	const late = applied.filter((f) => FIRST_APPLIED.has(f));
-	if (late.length)
-		out.push(
-			tf(
-				'policies.applied_since',
-				'NeoDesk Desktop applies {settings} from version {desktop} on, NeoDesk Companion from version {companion} on. Older versions ignore them.',
-				{ settings: fieldList(late), ...APPLIED_SINCE }
-			)
-		);
-	const blocked = applied.filter((f) => f === 'network.ip_blocklist');
-	if (blocked.length)
-		out.push(
-			tf(
-				'policies.applied_since',
-				'NeoDesk Desktop applies {settings} from version {desktop} on, NeoDesk Companion from version {companion} on. Older versions ignore them.',
-				{ settings: fieldList(blocked), ...BLOCKED_RANGES_SINCE }
-			)
-		);
+	for (const [settings, since] of [
+		[applied.filter((f) => FIRST_APPLIED.has(f)), APPLIED_SINCE],
+		[applied.filter((f) => f === 'network.ip_blocklist'), BLOCKED_RANGES_SINCE]
+	] as const)
+		if (settings.length)
+			out.push(
+				tf(
+					'policies.applied_since',
+					'NeoDesk Desktop applies {settings} from version {desktop} on, NeoDesk Companion from version {companion} on. Older versions ignore them.',
+					{ settings: fieldList(settings), ...since }
+				)
+			);
 	out.push(
 		tf(
 			'policies.stock_rustdesk',

@@ -10,18 +10,14 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import { brandingExtras } from './api.ts';
 	import BrandLogo from './BrandLogo.svelte';
-	import { logoAddress, logoPicture } from './logo.ts';
+	import { logoAddress, logoPicture, logoSvg } from './logo.ts';
 
 	let { dark }: { dark: boolean } = $props();
 
 	const OTHER_LOGOS = new Set(['text', 'svg', 'image', 'icon']);
 	const branding = $derived(session.raw ? brandingExtras(session.raw.branding) : null);
 	const logoType = $derived(branding?.logo_type || session.raw?.branding.logo_type || 'default');
-	const svgSrc = $derived(
-		branding?.logo_svg && /^\s*<svg[\s>]/i.test(branding.logo_svg)
-			? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(branding.logo_svg)}`
-			: ''
-	);
+	const svgSrc = $derived(logoSvg(branding?.logo_svg));
 	const imgSrc = $derived(logoAddress(branding?.logo_url));
 </script>
 

@@ -98,7 +98,6 @@ export function getServerStatus(signal?: AbortSignal) {
 export const FileEntry = v.looseObject({
 	name: Str,
 	path: Str,
-	type: v.optional(v.picklist(['dir', 'file', 'symlink'])),
 	is_directory: Bool,
 	is_symlink: Bool,
 	size_bytes: NumOrNull,

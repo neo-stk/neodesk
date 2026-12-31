@@ -8,18 +8,10 @@
  */
 
 import type { Compliance, RcDevice } from '#lib/api/resourceControl.ts';
+import { filterBy } from '#lib/util/lists.ts';
 
 export const RC_CATEGORIES = ['usb', 'optical', 'monitors', 'disks', 'quotas'] as const;
 export type RcCategory = (typeof RC_CATEGORIES)[number];
-
-/** Category name keys (resource_control.cat_<key>) and their save labels */
-export const SAVE_LABEL: Readonly<Record<RcCategory, string>> = {
-	usb: 'resource_control.save_usb',
-	optical: 'resource_control.save_optical',
-	monitors: 'resource_control.save_monitors',
-	disks: 'resource_control.save_disks',
-	quotas: 'resource_control.save_quotas'
-};
 
 export interface RcValues {
 	usb: { storage_policy: string; whitelist: string[]; audit_log: boolean };
@@ -172,9 +164,7 @@ export function isOnline(d: Pick<RcDevice, 'online' | 'status'>): boolean {
 }
 
 export function filterRcDevices(list: readonly RcDevice[], query: string): RcDevice[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return [...list];
-	return list.filter((d) => [d.id, d.hostname, d.platform].some((x) => x.toLowerCase().includes(q)));
+	return filterBy(list, query, (d) => `${d.id}\n${d.hostname}\n${d.platform}`);
 }
 
 /** What a device reports about a kind of rule: it follows it, in part, not, or it isn't supported on its system */

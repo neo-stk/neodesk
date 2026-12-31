@@ -22,13 +22,6 @@ export const FENCE_LIMITS = {
 /** The outcomes of the log: what the server writes */
 export const OUTCOMES = ['issued', 'dry_run', 'refused', 'skipped', 'capped', 'lifted', 'proposed'] as const;
 
-/** An outcome in the console's language; an outcome the console doesn't know shows as it is */
-export function outcomeLabel(t: (key: string) => string, outcome: string): string {
-	const key = `auto_response.outcome_${outcome}`;
-	const word = t(key);
-	return word === key ? outcome : word;
-}
-
 /** A status tone: refusals and caps are what a person has to look at */
 export function outcomeTone(outcome: string): string {
 	switch (outcome) {

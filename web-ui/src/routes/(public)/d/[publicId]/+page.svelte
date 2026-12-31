@@ -21,7 +21,6 @@
 	import { poll } from '#lib/state/live.ts';
 	import DownloadFrame from '#lib/public/DownloadFrame.svelte';
 	import ErrorPage from '#lib/public/ErrorPage.svelte';
-	import { bundleProductKey } from '#lib/public/bundle-product.ts';
 	import InstallerList, { type InstallerRow } from '#lib/public/InstallerList.svelte';
 	import { detectComputer, matchingIndex } from '#lib/public/detect.ts';
 	import { poweredByShown } from '#lib/public/powered-by.ts';
@@ -56,7 +55,7 @@
 	const product = $derived.by(() => {
 		if (!bundle || bundle.product.hidden) return '';
 		if (bundle.product.label) return bundle.product.label;
-		return t(bundleProductKey(bundle.product.type));
+		return t('download.product_companion');
 	});
 
 	const contact = $derived.by<Fact[]>(() => {

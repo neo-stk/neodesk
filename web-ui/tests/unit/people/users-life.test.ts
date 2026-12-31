@@ -5,7 +5,7 @@
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 import { ConsoleUser } from '../../../src/lib/api/users.ts';
-import { expiryBody, filterInactive, inactiveFilter, localDate } from '../../../src/lib/people/users.ts';
+import { expiryBody, filterInactive, inactiveFilter } from '../../../src/lib/people/users.ts';
 
 const user = (id: number, last_login: string | null) =>
 	v.parse(ConsoleUser, { id, username: `u${id}`, role: 'viewer', last_login });
@@ -13,7 +13,6 @@ const user = (id: number, last_login: string | null) =>
 describe('end date field', () => {
 	test('the day the account has sends nothing, another day its start, empty takes it away', () => {
 		const current = new Date('2026-12-31T00:00:00').toISOString();
-		expect(localDate(current)).toBe('2026-12-31');
 		expect(expiryBody('2026-12-31', current)).toEqual({});
 		expect(expiryBody('', current)).toEqual({ expires_at: null });
 		expect(expiryBody('', null)).toEqual({});

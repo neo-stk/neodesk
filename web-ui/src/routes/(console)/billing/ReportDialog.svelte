@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { writeReport, type BillingSession } from '#lib/api/billing.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { around } from '#lib/serverarea/text.ts';
+	import { around } from '#lib/clients/text.ts';
 	import { REPORT_CATEGORIES } from '#lib/serverarea/billing.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -47,7 +47,10 @@
 		...REPORT_CATEGORIES.map((c) => ({ value: c as string, label: t(`commercialization.ui.category_${c}`) }))
 	]);
 	const intro = $derived(
-		around('commercialization.ui.report_for', 'date', { device: session.device_name || session.device_id })
+		around(
+			t('commercialization.ui.report_for', { device: session.device_name || session.device_id }),
+			'{date}'
+		)
 	);
 </script>
 

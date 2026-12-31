@@ -270,11 +270,6 @@ export function fieldProblems(v: PolicyDraft): { field: string; entry: string }[
 	return out;
 }
 
-/** Groups the organization stored anything for */
-export function setCount(r: ResolvedPolicies | null): number {
-	return r ? SECTIONS.filter((s) => r[s]?.set).length : 0;
-}
-
 /** The group a change log line is about */
 export function auditSection(e: AuditEntry): string {
 	const fromDetails = e.details && typeof e.details.category === 'string' ? e.details.category : '';

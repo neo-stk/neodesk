@@ -19,7 +19,7 @@
 		type ResponseFence
 	} from '#lib/api/automation.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -31,7 +31,7 @@
 	import Time from '#lib/ui/Time.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
-	import { outcomeLabel, outcomeTone, serverWideOnly, FENCE_LIMITS, OUTCOMES } from '#lib/rules/responses.ts';
+	import { outcomeTone, serverWideOnly, FENCE_LIMITS, OUTCOMES } from '#lib/rules/responses.ts';
 	import Status from '#lib/ui/Status.svelte';
 	import { can } from '#lib/state/session.svelte.ts';
 
@@ -164,7 +164,7 @@
 		{ value: '', label: t('auto_response.outcome_all') },
 		...OUTCOMES.map((o) => ({
 			value: o,
-			label: outcomeLabel(t, o)
+			label: tf(`auto_response.outcome_${o}`, o)
 		}))
 	]);
 
@@ -187,7 +187,7 @@
 	>{/snippet}
 {#snippet outcomeCell(e: AutoResponseEntry)}<Status
 		tone={outcomeTone(e.outcome)}
-		label={outcomeLabel(t, e.outcome)}
+		label={tf(`auto_response.outcome_${e.outcome}`, e.outcome)}
 	/>{#if e.reason}<span class="cell-sub">{e.reason}</span>{/if}{/snippet}
 
 <div class="panel">

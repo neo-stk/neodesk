@@ -40,7 +40,7 @@
 		sortRules,
 		totals
 	} from '#lib/serverarea/scaling.ts';
-	import { around } from '#lib/serverarea/text.ts';
+	import { around } from '#lib/clients/text.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import BooleanStatus from '#lib/ui/BooleanStatus.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -142,7 +142,7 @@
 		relays === null ? [] : recommendations(relays, capacity).map((r) => t(r.key, r.params))
 	);
 	const used = $derived(totals(relays ?? []));
-	const description = $derived(around('scaling.page_description', 'link'));
+	const description = $derived(around(t('scaling.page_description'), '{link}'));
 	const endpointsLabel = $derived(
 		`${t('nav.settings')} › ${t('settings.tab_general')} › ${t('settings.public_endpoints_title')}`
 	);

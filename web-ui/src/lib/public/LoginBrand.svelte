@@ -6,18 +6,14 @@
 -->
 <script lang="ts">
 	import BrandLogo from '#lib/shell/BrandLogo.svelte';
-	import { logoAddress, logoPicture } from '#lib/shell/logo.ts';
+	import { logoAddress, logoPicture, logoSvg } from '#lib/shell/logo.ts';
 	import { theme } from '#lib/state/theme.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { LoginBranding } from '#lib/api/signin.ts';
 
 	let { branding, appName }: { branding: LoginBranding; appName: string } = $props();
 
-	const svgSrc = $derived(
-		/^\s*<svg[\s>]/i.test(branding.logo_svg)
-			? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(branding.logo_svg)}`
-			: ''
-	);
+	const svgSrc = $derived(logoSvg(branding.logo_svg));
 	const imgSrc = $derived(logoAddress(branding.logo_url));
 	// The logo for dark backgrounds in place of a picture logo while the page is dark
 	const dark = $derived(theme.shown === 'dark');

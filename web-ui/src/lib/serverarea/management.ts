@@ -8,8 +8,9 @@
  * the browser build.
  */
 
-import type { FileEntry, Sample, ServerPart, Service } from '#lib/api/serverManagement.ts';
+import type { FileEntry, Sample, Service } from '#lib/api/serverManagement.ts';
 import { percent } from '#lib/util/numbers.ts';
+import type { PartState } from '#lib/devices-area/dashboard.ts';
 
 /* ── Tabs ── */
 
@@ -36,18 +37,10 @@ export const TAB_TITLE: Record<Tab, string> = {
 
 /* ── Overview ── */
 
-export type ServerState = 'running' | 'stopped' | 'unknown';
-
-export function serverState(part: ServerPart | null | undefined): ServerState {
-	if (part && (part.status === 'running' || part.online === true)) return 'running';
-	if (part && (part.status === 'stopped' || part.online === false)) return 'stopped';
-	return 'unknown';
-}
-
 /** Tone and the sentence under it for the ID server (hbbs) or the relay (hbbr) */
 export function serverLine(
 	kind: 'hbbs' | 'hbbr',
-	state: ServerState
+	state: PartState
 ): { tone: string; label: string; meaning: string } {
 	if (state === 'running')
 		return {
@@ -132,8 +125,7 @@ export function historyChart(history: readonly Sample[]): HistoryChart | null {
 
 export type EntryType = 'dir' | 'file' | 'symlink';
 
-export function entryType(e: Pick<FileEntry, 'type' | 'is_symlink' | 'is_directory'>): EntryType {
-	if (e.type) return e.type;
+export function entryType(e: Pick<FileEntry, 'is_symlink' | 'is_directory'>): EntryType {
 	if (e.is_symlink) return 'symlink';
 	if (e.is_directory) return 'dir';
 	return 'file';
@@ -147,16 +139,6 @@ export function permsText(mode: number | null | undefined): string {
 
 const sepOf = (p: string) => (p.includes('\\') ? '\\' : '/');
 
-export function joinPath(dir: string, name: string): string {
-	const sep = sepOf(dir);
-	return dir.endsWith(sep) ? dir + name : dir + sep + name;
-}
-
-/** The folder an entry is in ("/" for top-level entries) */
-export function parentOf(path: string): string {
-	return path.replace(/[/\\][^/\\]*$/, '') || '/';
-}
-
 /** One level up from the open folder */
 export function upFrom(cwd: string): string {
 	const sep = sepOf(cwd);
@@ -166,7 +148,7 @@ export function upFrom(cwd: string): string {
 	return !up || /^[a-z]:$/i.test(up) ? up + sep : up;
 }
 
-export function countEntries(entries: readonly Pick<FileEntry, 'type' | 'is_symlink' | 'is_directory'>[]): {
+export function countEntries(entries: readonly Pick<FileEntry, 'is_symlink' | 'is_directory'>[]): {
 	folders: number;
 	files: number;
 } {

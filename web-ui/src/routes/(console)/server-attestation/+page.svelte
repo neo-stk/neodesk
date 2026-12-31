@@ -31,7 +31,7 @@
 		THRESHOLD_PERCENT,
 		tierName
 	} from '#lib/serverarea/attestation.ts';
-	import { around } from '#lib/serverarea/text.ts';
+	import { around } from '#lib/clients/text.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -225,11 +225,14 @@
 	const resultTier = $derived(tierName(result?.tier, saved, translate));
 	const sentence = $derived(
 		result
-			? around('server_attestation.result_sentence', 'date', {
-					count: formatNumber(result.max_connections || 0),
-					pct: formatPercent(THRESHOLD_PERCENT),
-					tier: resultTier
-				})
+			? around(
+					t('server_attestation.result_sentence', {
+						count: formatNumber(result.max_connections || 0),
+						pct: formatPercent(THRESHOLD_PERCENT),
+						tier: resultTier
+					}),
+					'{date}'
+				)
 			: ['', '']
 	);
 	const pct = $derived(progressPercent(progress));

@@ -34,15 +34,7 @@ export const ROLE_ORDER = [
 ] as const;
 
 /** The roles described in the side column, as the old page listed them */
-export const DESCRIBED_ROLES = [
-	'viewer',
-	'guest_issuer',
-	'operator',
-	'global_admin',
-	'server_admin',
-	'super_admin',
-	'pro'
-] as const;
+export const DESCRIBED_ROLES = ROLE_ORDER.filter((r) => r !== 'admin');
 
 /**
  * A role's label: a custom role's label as its maker named it, a built-in
@@ -350,18 +342,13 @@ export function twoFactorStatus(u: Pick<ConsoleUser, 'two_factor_state' | 'totp_
 
 /* ── End dates and inactive accounts ── */
 
-/** The day of a time in the reader's time zone, as a date field takes it ('' for none) */
-export function localDate(iso: string | null | undefined): string {
-	return dayKey(iso);
-}
-
 /**
  * What an edit sends for the End date field: nothing when the day is the
  * one the account has, null to take the date away, else the start of the
  * chosen day in the reader's time zone.
  */
 export function expiryBody(day: string, current: string | null | undefined): { expires_at?: string | null } {
-	if (day === localDate(current)) return {};
+	if (day === dayKey(current)) return {};
 	if (!day) return { expires_at: null };
 	const start = dayStart(day);
 	return start ? { expires_at: start.toISOString() } : {};

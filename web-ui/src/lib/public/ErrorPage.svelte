@@ -15,7 +15,7 @@
 	import { session, startSession } from '#lib/state/session.svelte.ts';
 	import { initTheme } from '#lib/state/theme.svelte.ts';
 	import { dropEarlySession, publicPage, startPublic } from './boot.svelte.ts';
-	import ErrorView from './ErrorView.svelte';
+	import ErrorView, { errorKind } from './ErrorView.svelte';
 	import { badgeState } from './badge.svelte.ts';
 
 	interface Props {
@@ -58,13 +58,7 @@
 	const errorTitle = $derived(
 		status === 0
 			? tf('errors.unreached_title', "The page didn't load")
-			: t(
-					status === 403
-						? 'errors.forbidden_title'
-						: status === 404
-							? 'errors.not_found_title'
-							: 'errors.server_error_title'
-				)
+			: t(`errors.${errorKind(status)}_title`)
 	);
 
 	// Inside the console the shell writes the document title: it names the error too
