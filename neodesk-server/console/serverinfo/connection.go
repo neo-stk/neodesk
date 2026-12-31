@@ -650,13 +650,6 @@ func (s *Service) isDockerRuntime() bool {
 	return s.fs.Exists(s.opts.DockerEnvFile) || s.env("DOCKER") == "true"
 }
 
-// IsDockerSplitDeployment reports whether the console and the server run
-// in two containers: the console is in a container and
-// NEODESK_DOCKER_LAYOUT is "split".
-func (s *Service) IsDockerSplitDeployment() bool {
-	return s.opts.IsDocker && lowerASCII(jsTrim(s.env("NEODESK_DOCKER_LAYOUT"))) == "split"
-}
-
 // SavesThroughServer reports whether the connection settings are read
 // from and saved through the server's API, which keeps them in its
 // database, applies them at once and restores them at its next start.

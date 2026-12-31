@@ -386,9 +386,6 @@ func TestConnectionServiceAgainstNode(t *testing.T) {
 		m := composeCases(unitCases(all, c.State.Unit.Text, c.State.DropIn.Text), c.State.Compose.Text)
 
 		st := stageConnection(t, root, c.State)
-		if got := st.service.IsDockerSplitDeployment(); got != c.SplitDeployment {
-			m.errorf("%s: IsDockerSplitDeployment = %v, Node answers %v", label, got, c.SplitDeployment)
-		}
 		if st.service.SavesThroughServer() != c.SplitDeployment {
 			// Node saved through the server only with two containers; the
 			// console saves there in any container and wherever it has no
@@ -637,9 +634,6 @@ func TestConnectionModeSplitDocker(t *testing.T) {
 	api.set("GET", api.answers["GET"])
 	s := New(Options{IsDocker: true, Getenv: envMap(map[string]string{"NEODESK_DOCKER_LAYOUT": "split"}), GoAPI: api.client(),
 		DockerEnvFile: filepath.Join(t.TempDir(), "none"), SystemdUnit: filepath.Join(t.TempDir(), "none")})
-	if !s.IsDockerSplitDeployment() {
-		t.Fatal("not a split deployment")
-	}
 	ctx := context.Background()
 	current, err := s.GetConnectionMode(ctx)
 	if err != nil || current.Source != ConnectionSourceGoAPI || !current.Writable || current.P2PFallbackMs != 2500 || !current.LoggedInOnlyInitiator {

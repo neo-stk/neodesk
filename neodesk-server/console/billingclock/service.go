@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -34,9 +35,6 @@ type Options struct {
 	// Docker says the console runs in a container (config.isDocker:
 	// DOCKER=true or /.dockerenv).
 	Docker bool
-	// Getenv reads NEODESK_DOCKER_LAYOUT; "split" with Docker is the
-	// layout with two containers. Nil means it is not set.
-	Getenv func(string) string
 	// Linux says the console runs on Linux (process.platform ===
 	// 'linux'), which makes trust_os_ntp default to true.
 	Linux bool
@@ -64,9 +62,6 @@ type Service struct {
 
 // New returns a Service.
 func New(opts Options) *Service {
-	if opts.Getenv == nil {
-		opts.Getenv = func(string) string { return "" }
-	}
 	if opts.HostZone == nil {
 		opts.HostZone = SystemHostZone
 	}
@@ -74,12 +69,6 @@ func New(opts Options) *Service {
 		opts.TZ = func() string { return os.Getenv("TZ") }
 	}
 	return &Service{opts: opts}
-}
-
-// IsDockerSplitDeployment reports the Docker layout with one container
-// for the console and one for the server.
-func (s *Service) IsDockerSplitDeployment() bool {
-	return s.opts.Docker && strings.ToLower(jsTrim(s.opts.Getenv("NEODESK_DOCKER_LAYOUT"))) == "split"
 }
 
 // SavesThroughServer reports whether the settings are read from and saved
@@ -295,7 +284,7 @@ func (s *Service) writeEnv(settings Settings) error {
 		return err
 	}
 	content = serverinfo.UpsertEnvKey(content, keyNTPServers, settings.NTPServers)
-	content = serverinfo.UpsertEnvKey(content, keyMaxSkewMS, numberText(settings.MaxSkewMS))
+	content = serverinfo.UpsertEnvKey(content, keyMaxSkewMS, goapipath.NumberText(settings.MaxSkewMS))
 	content = serverinfo.UpsertEnvKey(content, keyRequireSyncedClock, boolToEnv(settings.RequireSyncedClock))
 	content = serverinfo.UpsertEnvKey(content, keyTrustOSNTP, boolToEnv(settings.TrustOSNTP))
 	content = serverinfo.UpsertEnvKey(content, keyServerTimezone, settings.ServerTimezone)

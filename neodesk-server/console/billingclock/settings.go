@@ -27,6 +27,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -281,7 +282,7 @@ func toText(v any) (string, error) {
 		}
 		return "false", nil
 	case float64:
-		return numberText(t), nil
+		return goapipath.NumberText(t), nil
 	case []any:
 		parts := make([]string, len(t))
 		for i, element := range t {

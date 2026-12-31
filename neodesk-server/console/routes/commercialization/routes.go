@@ -81,14 +81,14 @@ func Register(d *kit.Deps) {
 // machine.
 func NewClock(d *kit.Deps) *billingclock.Service {
 	opts := billingclock.Options{GoAPI: d.GoAPI, Linux: runtime.GOOS == "linux"}
+	getenv := os.Getenv
 	if cfg := d.Config; cfg != nil {
-		opts.EnvPath, opts.Docker, opts.Getenv = cfg.EnvPath, cfg.Docker, cfg.Getenv
+		opts.EnvPath, opts.Docker = cfg.EnvPath, cfg.Docker
+		if cfg.Getenv != nil {
+			getenv = cfg.Getenv
+		}
 	}
 	windows := runtime.GOOS == "windows"
-	getenv := os.Getenv
-	if opts.Getenv != nil {
-		getenv = opts.Getenv
-	}
 	service := servicedef.New(servicedef.Options{
 		Windows:        windows,
 		ServerService:  serviceName(windows, "NeoDeskServer", "neodesk-server"),

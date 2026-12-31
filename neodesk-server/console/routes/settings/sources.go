@@ -324,7 +324,7 @@ func (g *general) smtpSources(ctx context.Context, out map[string]settingSource)
 func (g *general) clockSources(out map[string]settingSource) error {
 	opts := billingclock.Options{GoAPI: g.d.GoAPI, Linux: runtime.GOOS == "linux"}
 	if cfg := g.d.Config; cfg != nil {
-		opts.EnvPath, opts.Docker, opts.Getenv = cfg.EnvPath, cfg.Docker, cfg.Getenv
+		opts.EnvPath, opts.Docker = cfg.EnvPath, cfg.Docker
 	}
 	clock := billingclock.New(opts)
 	throughServer, set, err := clock.SetInFile()

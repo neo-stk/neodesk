@@ -4,8 +4,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 )
 
 // jsTrim is String.prototype.trim: without the white space and line ends
@@ -21,9 +19,6 @@ func isJSSpace(r rune) bool {
 	}
 	return r >= 0x2000 && r <= 0x200A
 }
-
-// numberText is String(n) for a JavaScript number.
-func numberText(n float64) string { return goapipath.NumberText(n) }
 
 // parseInt10 is parseInt(text, 10): white space in front is skipped, a
 // sign is read, and the decimal digits up to the first other character

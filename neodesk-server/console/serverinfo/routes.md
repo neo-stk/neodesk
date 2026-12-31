@@ -31,7 +31,6 @@ Names: the Node function on the left, the Go call on the right.
 | `serverConnectionConfig.detectDeploymentSource()` | `s.DetectDeploymentSource()` |
 | `serverConnectionConfig.setConnectionMode(body fields)` | `s.SetConnectionMode(ctx, ConnectionInput{...})`, fields through `Field(body, key)`; the answer is `write.Object()` |
 | `serverConnectionConfig.restartServer()` | `s.RestartServer(ctx)` |
-| `serverConnectionConfig.isDockerSplitDeployment()` | `s.IsDockerSplitDeployment()` |
 | `upsertEnvKey`, `parseEnvLines`, `mergeEnv`, `mergeEnvFile`, `buildEnvSubstitutions`, `applySubstitutions` | `UpsertEnvKey`, `ParseEnvLines`, `MergeEnv`, `MergeEnvFile`, `BuildEnvSubstitutions`, `ApplySubstitutions` |
 | `readProductVersion`, `readEmbeddedServerVersion`, `readPackageJsonVersion` | `ReadProductVersion`, `ReadEmbeddedServerVersion`, `ReadPackageJSONVersion` |
 
@@ -101,7 +100,7 @@ it gave none: a route can then wait for two requests of up to 5 seconds.
 | registration | `PUT /api/registrations/:id/approve` (295, also reached as `/api/nd/api/registrations/:id/approve`), through `buildServerConfig` (81) | `ResolvePublicKey` (`""` on any failure) |
 | remote | `GET /api/remote/viewer/:deviceId` (369), through `resolveViewer` | `ResolvePublicKey`; `GetConnectionMode` when the server's health has no `connection` |
 | rustdesk-api | `GET /api/server-key` (1624), `GET /api/server-key/fingerprint` (1639), on the console port and on the client API port in legacy mode | `ResolvePublicKey` |
-| commercialization | billing clock settings (`services/billingClockConfigService.js`) | `UpsertEnvKey` five times on the console's `.env`, `RestartServer`, `IsDockerSplitDeployment` |
+| commercialization | billing clock settings (`services/billingClockConfigService.js`) | `UpsertEnvKey` five times on the console's `.env`, `RestartServer` |
 | restart (`services/restartCoordinator.js`) | rollback and confirm | `SetConnectionMode(ctx, mode.Input())`, `RestartServer` |
 | updater (`services/updateService.js`) | channel, web app folder, env merge, build | `UpsertEnvKey`, `ParseEnvLines`, `MergeEnvFile`, `BuildEnvSubstitutions`, `ReadProductVersion`, `ReadEmbeddedServerVersion` |
 | generator worker (`services/clientTemplateWorker.js`) | Companion build | `ResolvePublicKey`; `services/customTxtBuilder.js`, which is not in this package |
