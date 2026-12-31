@@ -13,10 +13,11 @@
 	import { page } from '$app/state';
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
-	import { consoleSessions, standalonePath } from '#lib/remote/console-sessions.svelte.ts';
+	import { consoleSessions, sessionPath, standalonePath } from '#lib/remote/console-sessions.svelte.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { goLogin } from '#lib/shell/session-guard.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import { toast } from '#lib/ui/toasts.svelte.ts';
 
 	const cs = consoleSessions;
 	const deviceId = $derived(page.params.deviceId ?? '');
@@ -33,11 +34,20 @@
 		const result = await cs.open(id, location.search);
 		if (result === 'standalone') location.replace(link(standalonePath(id, location.search)));
 		else if (result === 'signin') goLogin();
+		else if (result === 'problem' && cs.viewer?.activeId) {
+			// The open sessions stay on screen, so the page has no room for the reason
+			if (cs.problem) toast.error(`${cs.problem.title} ${cs.problem.message}`);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- link() adds the base
+			void goto(link(sessionPath(cs.viewer.activeId)), { replaceState: true });
+		}
 	}
 
 	$effect(() => {
 		const id = deviceId;
-		untrack(() => void openHere(id));
+		untrack(() => {
+			// The viewer changed the address to its tab: that session is open, or was closed since
+			if (!cs.isFollowing(id)) void openHere(id);
+		});
 	});
 
 	$effect(() =>
@@ -62,7 +72,7 @@
 
 <h1 class="sr-only">{tf('remote.session_title', 'Remote session: {name}', { name: label })}</h1>
 
-{#if cs.problem && cs.problem.deviceId === deviceId}
+{#if cs.problem && cs.problem.deviceId === deviceId && !cs.count}
 	<div class="session-problem" role="alert">
 		<h2>{cs.problem.title}</h2>
 		<p>{cs.problem.message}</p>

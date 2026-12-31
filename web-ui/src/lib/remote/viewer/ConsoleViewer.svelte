@@ -3,11 +3,11 @@
   are open, on every page. On the session page (/remote/session/<id>) it
   fills the main area; elsewhere it is hidden and parked, with every
   session still connected (console-sessions.svelte.ts). The address
-  follows the tab picked in the viewer. When the shell goes (sign-out,
+  follows the tab picked in the viewer; such a change opens nothing. When the shell goes (sign-out,
   another part of the app) the sessions end.
 -->
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { appPath, link } from '#lib/nav.ts';
@@ -16,14 +16,20 @@
 
 	const cs = consoleSessions;
 
+	// Only another active tab moves the address. An address that changes by
+	// itself (a link, Back, a new connection) is the session page's to follow:
+	// it opens or picks the device, and that is the active tab then.
 	$effect(() => {
 		const id = cs.viewer?.activeId;
-		if (!cs.shown || !id) return;
-		const want = sessionPath(id);
-		if (appPath(page.url.pathname) !== want)
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- link() adds the base
-			void goto(link(want), { replaceState: true });
+		if (id) untrack(() => follow(id));
 	});
+
+	function follow(id: string) {
+		const want = sessionPath(id);
+		if (!cs.shown || appPath(page.url.pathname) === want) return;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- link() adds the base
+		void cs.following(id, goto(link(want), { replaceState: true }));
+	}
 
 	onDestroy(() => cs.teardown());
 

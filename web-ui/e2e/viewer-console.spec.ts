@@ -102,6 +102,60 @@ test('two sessions are tabs; a middle click closes one, the last close goes back
 	await expect(page).not.toHaveURL(/\/remote\/session\//);
 });
 
+test('a new connection keeps its address while it opens, and a tab closed at once stays closed (#1490)', async ({
+	page
+}) => {
+	await openSession(page, A);
+	const addresses: string[] = [];
+	page.on('framenavigated', () => addresses.push(new URL(page.url()).pathname));
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route(new RegExp(`/api/.*${B}`), async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.getByRole('button', { name: 'New connection' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Device ID', { exact: true }).fill(B);
+	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page).toHaveURL(new RegExp(`/remote/session/${B}`));
+	release();
+	await expect(page.locator(`#rd-panel-${B}`)).toBeVisible({ timeout: 60_000 });
+	// The open tab didn't pull the address back to itself on the way
+	expect(addresses.filter((path) => path.includes(A))).toEqual([]);
+
+	// Pick the first tab and close the second in the same moment
+	const tabs = page.getByRole('tablist', { name: 'Open sessions' }).getByRole('tab');
+	await expect(tabs).toHaveCount(2);
+	await page.evaluate(() => {
+		const all = document.querySelectorAll<HTMLElement>('.session-tab');
+		all[0]!.querySelector<HTMLElement>('[role=tab]')!.click();
+		all[1]!.querySelector<HTMLElement>('.tab-close')!.click();
+	});
+	await expect(page).toHaveURL(new RegExp(`/remote/session/${A}`));
+	await page.waitForTimeout(500);
+	await expect(tabs).toHaveCount(1);
+	await expect(page).toHaveURL(new RegExp(`/remote/session/${A}`));
+});
+
+test('a second connection the server refuses says why and leaves the open session on screen', async ({
+	page,
+	problems
+}) => {
+	problems.allow.push(/\b403\b/);
+	await openSession(page, A);
+	await page.route(new RegExp(`/api/remote/viewer/${B}`), (route) =>
+		route.fulfill({ status: 403, json: { error: 'no' } })
+	);
+	await page.getByRole('button', { name: 'New connection' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Device ID', { exact: true }).fill(B);
+	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.locator('.toast-message', { hasText: `You can't connect to ${B}.` })).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`/remote/session/${A}`));
+	await expect(page.locator('.session-panel.streaming')).toBeVisible();
+});
+
 test('one menu opens the sidebar over the session, and the screen keeps its size', async ({ page }) => {
 	await openSession(page, A);
 	// The viewer's bar has no sidebar switch of its own: the top bar's menu is the only one
