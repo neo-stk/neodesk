@@ -149,9 +149,6 @@ type Options struct {
 	// Lease reports whether this instance sweeps for the installation; a
 	// tick while it is false sweeps nothing. Nil always sweeps.
 	Lease func() bool
-	// SweepEvery is the time between two sweeps of Run. Zero means
-	// SweepInterval.
-	SweepEvery time.Duration
 	// Tell queues the integrations' security event of an item (Security)
 	// in tx, the transaction that marks the item told: a new device once
 	// it is noted, a join request once it has waited
@@ -180,9 +177,6 @@ func New(opts Options) *Service {
 	}
 	if s.log == nil {
 		s.log = nopLogger{}
-	}
-	if s.opts.SweepEvery <= 0 {
-		s.opts.SweepEvery = SweepInterval
 	}
 	return s
 }
@@ -431,10 +425,10 @@ func (s *Service) FailedSignIns(ctx context.Context, l authn.FailureLimit) {
 	}
 }
 
-// Run sweeps once every SweepEvery until ctx ends, the first after one
+// Run sweeps once every SweepInterval until ctx ends, the first after one
 // interval.
 func (s *Service) Run(ctx context.Context) {
-	ticker := time.NewTicker(s.opts.SweepEvery)
+	ticker := time.NewTicker(SweepInterval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -523,12 +517,9 @@ func (s *Service) scan(ctx context.Context, now time.Time) {
 			waiting[it.Key] = it.At
 			keys = append(keys, it.Key)
 		}
-		if err != nil {
-			keys = nil
-		}
 		s.tell(ctx, KindJoinRequest, now, keys, func(it Item, created time.Time) (bool, time.Duration) {
 			at, still := waiting[it.Key]
-			if !still || err != nil {
+			if !still {
 				return false, 0
 			}
 			if at.IsZero() || at.After(created) {
@@ -582,7 +573,6 @@ func (s *Service) noteNew(ctx context.Context, kind string, items []Item, since 
 type digest struct {
 	kind  string
 	items []Item
-	at    time.Time
 }
 
 // flush writes the digest of a kind when one is due: it marks the waiting
@@ -650,7 +640,7 @@ func (s *Service) flush(ctx context.Context, kind string, now time.Time) (*diges
 		if err := s.writeAlert(ctx, tx, kind, items, now); err != nil {
 			return err
 		}
-		out = &digest{kind: kind, items: items, at: now}
+		out = &digest{kind: kind, items: items}
 		return nil
 	})
 	return out, err
