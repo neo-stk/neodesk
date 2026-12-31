@@ -3,7 +3,7 @@ conditions, whatever the day and hour of the run. check.sh runs it in a
 test manager whose processes have test-clock.so preloaded, with the pack
 installed:
 
-    /var/ossec/framework/python/bin/python3 clock.py --pack /neodesk/pack
+    /var/ossec/framework/python/bin/python3 clock.py
 
 It moves the manager's clock (the offset file test-clock.so reads) to a
 Wednesday and a Saturday, at noon, at three in the night and on the
@@ -27,7 +27,6 @@ It writes the two lists for the run and puts them back. Exit status 0
 when every case raised the rule it should.
 """
 
-import argparse
 import calendar
 import json
 import os
@@ -89,11 +88,7 @@ def event():
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--base", type=int, default=117000)
-    p.add_argument("--pack", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "pack"))
-    args = p.parse_args()
-    b = args.base
+    b = 117000
     real_now = time.time() - current_offset()
     # The local time zone's offset, as the manager sees it (TZ of the
     # container): a target local time is turned into epoch seconds with it
@@ -133,7 +128,7 @@ def main():
         write(os.path.join(LISTS, "neodesk-work-hours"), DEVICE + ":Front desk\n")
         # the list as shipped: its placeholder alone
         write(os.path.join(LISTS, "neodesk-critical-devices"),
-              open(os.path.join(args.pack, "neodesk-critical-devices")).read())
+              open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pack", "neodesk-critical-devices")).read())
         for f in ("neodesk-work-hours.cdb", "neodesk-critical-devices.cdb"):
             if os.path.exists(os.path.join(LISTS, f)):
                 os.unlink(os.path.join(LISTS, f))

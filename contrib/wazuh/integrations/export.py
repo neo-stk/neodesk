@@ -548,9 +548,8 @@ def localfile_block():
     return "\n".join(lines)
 
 
-def export(out, pack_dir=None, dashboards=None):
-    pack_dir = pack_dir or os.path.join(WAZUH_DIR, "pack")
-    dashboards = dashboards or os.path.join(WAZUH_DIR, "dashboards", "neodesk-dashboards.ndjson")
+def export(out):
+    pack_dir = os.path.join(WAZUH_DIR, "pack")
     m = json.loads(read(os.path.join(pack_dir, "manifest.json")))
     base = m["base"]
     versions = versions_tested()
@@ -576,7 +575,8 @@ def export(out, pack_dir=None, dashboards=None):
         if len(ids) != len(set(ids)):
             raise Problem("a rule id is in the pack twice")
         os.makedirs(os.path.join(stage, "dashboards"))
-        shutil.copyfile(dashboards, os.path.join(stage, "dashboards", "neodesk-dashboards.ndjson"))
+        shutil.copyfile(os.path.join(WAZUH_DIR, "dashboards", "neodesk-dashboards.ndjson"),
+                        os.path.join(stage, "dashboards", "neodesk-dashboards.ndjson"))
 
         vectors = [json.loads(l) for l in read(os.path.join(pack_dir, "neodesk_vectors.jsonl")).splitlines() if l.strip()]
         sequences = [json.loads(l) for l in read(os.path.join(pack_dir, "neodesk_sequences.jsonl")).splitlines() if l.strip()]
@@ -639,11 +639,11 @@ def differences(want, got):
     return out
 
 
-def check(folder, **kw):
+def check(folder):
     tmp = tempfile.mkdtemp(prefix="neodesk-integrations-check-")
     try:
         want = os.path.join(tmp, NAME)
-        export(want, **kw)
+        export(want)
         return differences(want, folder)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -677,12 +677,8 @@ def run_logtest(folder, socket_path):
     sys.path.insert(0, WAZUH_DIR)
     import neodesk_pack as n  # noqa: E402  (Wazuh's Python on the manager)
 
-    m_first, m_last = None, None
-    for name in os.listdir(os.path.join(folder, "ruleset", "rules")):
-        for r in rules_of(os.path.join(folder, "ruleset", "rules", name)):
-            m_first = r["id"] if m_first is None else min(m_first, r["id"])
-            m_last = r["id"] if m_last is None else max(m_last, r["id"])
-    first, last = m_first - m_first % 1000, m_first - m_first % 1000 + 999
+    first = min(r["id"] for r in folder_rules(folder)) // 1000 * 1000
+    last = first + 999
 
     failed, total = 0, 0
     # The row cases in one session, as install.sh sends them: a case that

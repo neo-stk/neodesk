@@ -44,6 +44,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from alerts import Reader  # noqa: E402
 COMPLIANCE = ("pci_dss", "gdpr", "hipaa", "nist_800_53", "tsc")
+# The device audit file the manager reads with log_format json
+DEVICE_FILE = "/var/lib/neodesk-audit/device-audit.json"
+TIMEOUT = 120
+MAX_FAILURES = 40
 
 
 def flatten(obj, prefix=""):
@@ -108,7 +112,7 @@ def deliver_sequences(args):
                 else:
                     sock.sendall((FRAME + line + "\n").encode())
             want = {p[3] for p in by_step[n]}
-            deadline = time.monotonic() + args.timeout
+            deadline = time.monotonic() + TIMEOUT
             while want - got.keys() and time.monotonic() < deadline:
                 time.sleep(0.2)
                 for a in reader.read():
@@ -128,7 +132,7 @@ def deliver_sequences(args):
         if not alerts or len(alerts) != 1 or str(alerts[0]["rule"]["id"]) != str(want_id) \
                 or int(alerts[0]["rule"]["level"]) != st["level"] or list(alerts[0]["rule"].get("groups", [])) != st["groups"]:
             failed += 1
-            if failed <= args.max_failures:
+            if failed <= MAX_FAILURES:
                 got_rule = alerts[0]["rule"] if alerts else {}
                 print("FAIL [%s] %s, %s: want rule %d level %d; Wazuh wrote %d alert(s), the first rule %s level %s"
                       % (way, name, step, want_id, st["level"], len(alerts or []), got_rule.get("id"), got_rule.get("level")))
@@ -145,10 +149,6 @@ def main():
     p.add_argument("--base", type=int, default=117000)
     p.add_argument("--file", required=True, help="the file the manager reads with log_format json")
     p.add_argument("--syslog", required=True, help="host:port of the manager's TCP syslog receiver")
-    p.add_argument("--device-file", default="/var/lib/neodesk-audit/device-audit.json",
-                   help="the device audit file the manager reads with log_format json, for the vectors that name it")
-    p.add_argument("--timeout", type=float, default=120)
-    p.add_argument("--max-failures", type=int, default=40, help="print at most this many failures")
     args = p.parse_args()
     if args.sequences:
         if not args.rules:
@@ -171,7 +171,7 @@ def main():
     began = time.monotonic()
     # A line of the device audit file comes only from that file
     def file_of(v):
-        return args.device_file if v.get("location") else args.file
+        return DEVICE_FILE if v.get("location") else args.file
 
     def ways(v):
         modes = v.get("modes") or ["json", "syslog"]
@@ -189,14 +189,14 @@ def main():
 
     want = {(way, i) for i, v in by_id.items() for way in ways(v)}
     got = {}
-    deadline = time.monotonic() + args.timeout
+    deadline = time.monotonic() + TIMEOUT
     while want - got.keys() and time.monotonic() < deadline:
         time.sleep(1)
         for a in reader.read():
             event_id = a.get("data", {}).get("neodesk", {}).get("event", {}).get("id")
             if event_id not in by_id:
                 continue
-            way = "file" if a.get("location") in (args.file, args.device_file) else "syslog"
+            way = "file" if a.get("location") in (args.file, DEVICE_FILE) else "syslog"
             got.setdefault((way, event_id), []).append(a)
 
     failed = 0
@@ -241,10 +241,10 @@ def main():
             failed += 1
             diff = sorted(k for k in set(flatten(a)) | set(flatten(b)) if flatten(a).get(k) != flatten(b).get(k))
             lines_out.append("FAIL [file/syslog] %s: data.neodesk differs between the file and syslog at %s" % (v["name"], ", ".join(diff[:5])))
-    for line in lines_out[:args.max_failures]:
+    for line in lines_out[:MAX_FAILURES]:
         print(line)
-    if len(lines_out) > args.max_failures:
-        print("FAIL and %d more" % (len(lines_out) - args.max_failures))
+    if len(lines_out) > MAX_FAILURES:
+        print("FAIL and %d more" % (len(lines_out) - MAX_FAILURES))
     print("deliver: %d failures over %d events through the file and syslog (rule, level, groups, compliance, MITRE, "
           "decoder, the same data.neodesk both ways) in %.1fs" % (failed, len(want), time.monotonic() - began))
     return 1 if failed else 0
