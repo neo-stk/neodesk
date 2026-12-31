@@ -305,12 +305,6 @@
 	.link-head h1:focus {
 		outline: none;
 	}
-	.link-body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		max-width: var(--measure);
-	}
 	.link-body p {
 		margin: 0;
 	}

@@ -156,12 +156,6 @@
 {/if}
 
 <style>
-	.dl-head {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-2);
-	}
 	.dl-logo {
 		display: block;
 		width: auto;
@@ -170,13 +164,8 @@
 		margin-bottom: var(--space-2);
 		object-fit: contain;
 	}
-	.dl-description,
 	.dl-product {
 		max-width: var(--measure);
 		color: var(--text-muted);
-	}
-	.dl-footer {
-		color: var(--text-muted);
-		font-size: var(--text-sm);
 	}
 </style>

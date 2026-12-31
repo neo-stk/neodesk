@@ -98,6 +98,11 @@
 		...targets.map((n) => ({ value: n.id, label: name(n) }))
 	]);
 
+	const yesNo = $derived([
+		{ value: 'true', label: t('common.yes') },
+		{ value: 'false', label: t('common.no') }
+	]);
+
 	function wireText(w: { other: FlowNode | undefined; port: string }, dir: 'in' | 'out'): string {
 		const other = w.other ? name(w.other) : '';
 		if (dir === 'in') return tf('sdk_studio.wire_from', 'From {name}', { name: other });
@@ -128,10 +133,10 @@
 			<h3 class="section">{t('sdk_studio.configuration')}</h3>
 			{#each fields as field (field.key)}
 				{@const text = fieldText(field)}
-				{#if field.kind === 'json'}
+				{#if field.kind === 'json' || field.kind === 'code'}
 					<Field
 						label={configLabel(field.key)}
-						hint={t('sdk_studio.json_hint')}
+						hint={field.kind === 'json' ? t('sdk_studio.json_hint') : undefined}
 						error={invalid[field.key]
 							? t('sdk_studio.log_json_invalid', { field: configLabel(field.key) })
 							: undefined}
@@ -146,36 +151,14 @@
 								onchange={(e) => change(field.key, field.kind, e.currentTarget.value)}
 							/>{/snippet}
 					</Field>
-				{:else if field.kind === 'code'}
-					<Field label={configLabel(field.key)} class="settings-field">
-						{#snippet children(f)}<Textarea
-								{...f}
-								class="mono"
-								rows={4}
-								spellcheck="false"
-								value={text}
-								onchange={(e) => change(field.key, field.kind, e.currentTarget.value)}
-							/>{/snippet}
-					</Field>
-				{:else if field.kind === 'boolean'}
+				{:else if field.kind === 'boolean' || field.kind === 'select'}
 					<Field label={configLabel(field.key)} class="settings-field">
 						{#snippet children(f)}<Select
 								{...f}
 								small
-								options={[
-									{ value: 'true', label: t('common.yes') },
-									{ value: 'false', label: t('common.no') }
-								]}
-								value={text}
-								onchange={(e) => change(field.key, field.kind, e.currentTarget.value)}
-							/>{/snippet}
-					</Field>
-				{:else if field.kind === 'select'}
-					<Field label={configLabel(field.key)} class="settings-field">
-						{#snippet children(f)}<Select
-								{...f}
-								small
-								options={(field.options ?? []).map((o) => ({ value: o, label: o }))}
+								options={field.kind === 'boolean'
+									? yesNo
+									: (field.options ?? []).map((o) => ({ value: o, label: o }))}
 								value={text}
 								onchange={(e) => change(field.key, field.kind, e.currentTarget.value)}
 							/>{/snippet}

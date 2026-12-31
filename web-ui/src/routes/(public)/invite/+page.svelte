@@ -264,12 +264,6 @@
 	.invite-head h1:focus {
 		outline: none;
 	}
-	.invite-body {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		max-width: var(--measure);
-	}
 	.invite-body p {
 		margin: 0;
 	}

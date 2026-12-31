@@ -22,7 +22,7 @@
 	import { initPresence } from '#lib/state/presence.svelte.ts';
 	import { session, startSession } from '#lib/state/session.svelte.ts';
 	import { initTheme } from '#lib/state/theme.svelte.ts';
-	import Button from '#lib/ui/Button.svelte';
+	import StartError from '#lib/shell/StartError.svelte';
 	import DialogHost from '#lib/ui/DialogHost.svelte';
 	import SkipLink from '#lib/ui/SkipLink.svelte';
 	import ToastHost from '#lib/ui/ToastHost.svelte';
@@ -68,10 +68,7 @@
 	<DialogHost />
 	<ToastHost />
 {:else if session.error}
-	<div class="start-error" role="alert">
-		<p>{session.error}</p>
-		<Button onclick={() => void start()} busy={starting}>{tf('errors.try_again', 'Try again')}</Button>
-	</div>
+	<StartError message={session.error} busy={starting} onretry={() => void start()} />
 {:else}
 	<div class="start-frame" aria-busy="true"></div>
 {/if}
@@ -81,16 +78,5 @@
 		min-height: 100vh;
 		min-height: 100dvh;
 		background: var(--bg);
-	}
-	.start-error {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-3);
-		max-width: var(--measure);
-		padding: var(--space-7) var(--page-pad);
-	}
-	.start-error p {
-		color: var(--danger);
 	}
 </style>

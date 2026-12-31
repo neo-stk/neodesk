@@ -12,7 +12,7 @@
 	import { i18n, tf } from '#lib/i18n/i18n.svelte.ts';
 	import LoginView from '#lib/public/LoginView.svelte';
 	import { hasNotices, readLoginQuery, withoutNotices } from '#lib/public/login.ts';
-	import Button from '#lib/ui/Button.svelte';
+	import StartError from '#lib/shell/StartError.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -51,25 +51,13 @@
 {#if login}
 	<LoginView bind:page={login} {query} />
 {:else if failed}
-	<main class="login-failed" role="alert">
-		<p>
-			{tf('desktop_login.network_error', 'Could not reach the server. Check your connection and try again.')}
-		</p>
-		<Button onclick={() => void retry()} busy={retrying}>{tf('errors.try_again', 'Try again')}</Button>
-	</main>
+	<StartError
+		message={tf(
+			'desktop_login.network_error',
+			'Could not reach the server. Check your connection and try again.'
+		)}
+		busy={retrying}
+		onretry={() => void retry()}
+		width="340px"
+	/>
 {/if}
-
-<style>
-	.login-failed {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-3);
-		max-width: calc(340px + 2 * var(--space-4));
-		margin: 0 auto;
-		padding: 12vh var(--space-4) var(--space-6);
-	}
-	.login-failed p {
-		color: var(--danger);
-	}
-</style>

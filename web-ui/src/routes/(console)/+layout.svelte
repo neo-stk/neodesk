@@ -16,7 +16,7 @@
 	import { session, sectionDenied, startSession } from '#lib/state/session.svelte.ts';
 	import { initPresence } from '#lib/state/presence.svelte.ts';
 	import { startTheme } from '#lib/shell/theme-choice.ts';
-	import Button from '#lib/ui/Button.svelte';
+	import StartError from '#lib/shell/StartError.svelte';
 	import { announce } from '#lib/ui/announce.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import Console from '#lib/shell/Console.svelte';
@@ -75,10 +75,7 @@
 	>
 	<IncomingCalls />
 {:else if session.error}
-	<div class="start-error" role="alert">
-		<p>{session.error}</p>
-		<Button onclick={() => void start()} busy={starting}>{tf('errors.try_again', 'Try again')}</Button>
-	</div>
+	<StartError message={session.error} busy={starting} onretry={() => void start()} />
 {:else}
 	<div class="start-frame" aria-busy="true">
 		<p class="sr-only">{loadingText}</p>
@@ -118,16 +115,5 @@
 		.frame-nav {
 			display: none;
 		}
-	}
-	.start-error {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-3);
-		max-width: var(--measure);
-		padding: var(--space-7) var(--page-pad);
-	}
-	.start-error p {
-		color: var(--danger);
 	}
 </style>
