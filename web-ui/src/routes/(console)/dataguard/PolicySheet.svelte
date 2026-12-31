@@ -13,7 +13,6 @@
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		DLP_ACTIONS,
-		DLP_MIN_APP_VERSION,
 		DLP_TYPES,
 		parseRules,
 		rulesText,
@@ -28,7 +27,6 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
-	import Notice from '#lib/ui/Notice.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import ChoiceSegments from '#lib/ui/settings/ChoiceSegments.svelte';
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
@@ -229,8 +227,6 @@
 			</Disclosure>
 		</FormSection>
 		<FormSection title={t('dataguard.action')} id="{uid}-action">
-			<!-- Which apps apply the action, so the choices alone don't promise too much -->
-			<Notice tone="info" message={t('dataguard.client_note', { version: DLP_MIN_APP_VERSION })} />
 			<ChoiceList
 				labelledby="{uid}-action-title"
 				name="{uid}-action"
