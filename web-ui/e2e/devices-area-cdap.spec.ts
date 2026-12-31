@@ -1,7 +1,8 @@
 /**
  * IoT devices (CDAP): the list and a device page, once per role. The demo
- * data has no CDAP device, so the gateway's answers and the device's sockets
- * are mocked. A role without cdap.view (server_admin) gets the "no access"
+ * data has no connected CDAP device, so the gateway's answers and the device's
+ * sockets are mocked for one of its computers: like every device that
+ * registered, it is known to the server, which answers its recording rule. A role without cdap.view (server_admin) gets the "no access"
  * page. Each other role is offered exactly what its permissions let through
  * (the routes check cdap.command and server.config, the sockets cdap.terminal,
  * cdap.files and cdap.command), commands carry what the control says, the
@@ -13,7 +14,7 @@ import { test, expect, expectNoAxeViolations, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-const ID = 'CDAP-0A1B2C3D';
+const ID = '900100002';
 const PNG =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
@@ -160,7 +161,9 @@ for (const role of ROLES) {
 			}
 
 			if (can('cdap.terminal')) {
+				const rule = page.waitForResponse((r) => r.url().includes('/api/recordings/rule'));
 				await page.getByRole('button', { name: /connect desktop/i }).click();
+				expect((await rule).status()).toBe(200);
 				await expect(page.getByRole('application')).toBeFocused();
 				await expect(page.locator('.desktop-widget')).toContainText(/clipboard/i);
 				expect(await page.evaluate(() => (window as unknown as { __writes: number }).__writes)).toBe(0);

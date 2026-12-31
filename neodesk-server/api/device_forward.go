@@ -409,6 +409,14 @@ func (s *Server) DeviceCalls() map[string]func(ctx context.Context, body []byte)
 			}
 			return nil, s.cdapGw.SendRevoke(ctx, c.ID, c.Reason)
 		},
+		"api.cdap-disconnect": func(_ context.Context, body []byte) ([]byte, error) {
+			c, err := decode(body)
+			if err != nil || s.cdapGw == nil {
+				return nil, err
+			}
+			s.cdapGw.Disconnect(c.ID, c.Reason)
+			return nil, nil
+		},
 		"api.cdap-chat": func(ctx context.Context, body []byte) ([]byte, error) {
 			c, err := decode(body)
 			if err != nil || s.cdapGw == nil {
@@ -433,6 +441,24 @@ func (s *Server) cdapRevoke(ctx context.Context, id, reason string) error {
 		return err
 	}
 	return s.cdapGw.SendRevoke(ctx, id, reason)
+}
+
+// cdapGone closes the connection of CDAP device id, on whichever instance
+// holds it, after its row was deleted: a device that stays connected would
+// still be offered in the console, with no rules and no organization.
+func (s *Server) cdapGone(ctx context.Context, id string) {
+	const reason = "device deleted"
+	if s.cdapGw == nil || s.cdapGw.Disconnect(id, reason) || s.deviceRouting == nil {
+		return
+	}
+	pod := s.deviceRouting.Owner(ctx, "cdap", id)
+	if pod == "" {
+		return
+	}
+	body, _ := json.Marshal(deviceCall{ID: id, Reason: reason})
+	if _, err := s.deviceRouting.Call(ctx, pod, "api.cdap-disconnect", body); err != nil {
+		log.Printf("[API] DeletePeer: close the CDAP connection of %s: %v", id, err)
+	}
 }
 
 // cdapChat delivers a chat line to CDAP device id on whichever instance

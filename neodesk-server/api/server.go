@@ -1945,6 +1945,8 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			// Not an error — device may not be CDAP-connected
 			_ = err
 		}
+	} else if hard {
+		s.cdapGone(r.Context(), id)
 	}
 
 	// Cascade: revoke linked devices (e.g., paired mobile→desktop).
@@ -2037,6 +2039,8 @@ func (s *Server) deleteLinkedPeer(ctx context.Context, id string, hard, revoke b
 	}
 	if revoke && s.cdapGw != nil {
 		_ = s.cdapRevoke(ctx, id, "revoked via cascade") // it may have no connection there
+	} else if hard && err == nil {
+		s.cdapGone(ctx, id)
 	}
 	return err
 }

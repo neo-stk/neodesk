@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -230,5 +231,41 @@ func TestAPassedOnRequestKeepsTheClientsAddress(t *testing.T) {
 		if got := rec.Body.String(); rec.Code != http.StatusOK || got != c.want {
 			t.Errorf("%+v: %d %q", c, rec.Code, got)
 		}
+	}
+}
+
+// TestADeviceDeletedForGoodLosesItsConnection: an IoT device whose row is
+// deleted for good is disconnected, also when another pod holds its socket, so
+// the console doesn't go on offering a device it has no rules for.
+func TestADeviceDeletedForGoodLosesItsConnection(t *testing.T) {
+	for _, here := range []bool{true, false} {
+		t.Run(fmt.Sprintf("on this pod %v", here), func(t *testing.T) {
+			holder, database := newInternalServer(t, nil)
+			gw, device := connectCDAPDevice(t, database)
+			holder.SetCDAPGateway(gw)
+			asked := holder
+			if !here {
+				asked = secondServer(t, database)
+				asked.SetDeviceRouting(&pipeRouting{device: device.id, pod: holder, nonces: map[string]bool{}})
+			}
+			remove := func(query string) {
+				t.Helper()
+				req := httptest.NewRequest("DELETE", "/api/peers/"+device.id+query, nil)
+				rec := httptest.NewRecorder()
+				asked.InternalHandler().ServeHTTP(rec, req.WithContext(WithIdentity(req.Context(), Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin, Actor: "alice"})))
+				if rec.Code != http.StatusOK {
+					t.Fatalf("delete %s: %d %s", query, rec.Code, rec.Body)
+				}
+			}
+			// In the trash the device keeps its row, its rules and its connection
+			remove("")
+			if !gw.IsConnected(device.id) {
+				t.Fatal("moved to the trash: disconnected")
+			}
+			remove("?hard=true")
+			if gw.IsConnected(device.id) {
+				t.Error("deleted for good: still connected")
+			}
+		})
 	}
 }
