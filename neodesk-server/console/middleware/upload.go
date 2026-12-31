@@ -74,23 +74,17 @@ type UploadedFile struct {
 	// FieldName is the form field the file came in.
 	FieldName string
 	// OriginalName is the file's name on the client, without any folder.
-	// It comes from the client: never use it as a path. A name that is not
-	// ASCII arrives with each of its bytes as one Latin-1 letter, unless
-	// the client sent it as filename*.
+	// It comes from the client: never use it as a path.
 	OriginalName string
-	// Encoding is the part's Content-Transfer-Encoding, 7bit by default.
-	Encoding string
 	// MIMEType is the part's Content-Type as the client claims it.
 	MIMEType string
 	// Size is the file's length in bytes.
 	Size int64
 	// Buffer holds the file when it was kept in memory.
 	Buffer []byte
-	// Destination, Filename and Path say where the file was written when
-	// it went to disk.
-	Destination string
-	Filename    string
-	Path        string
+	// Filename and Path say where the file was written when it went to disk.
+	Filename string
+	Path     string
 }
 
 // Upload is a parsed upload request.
@@ -239,7 +233,7 @@ func ParseUpload(r *http.Request, opts UploadOptions) (*Upload, error) {
 		if !p.hasFilename {
 			continue
 		}
-		file := &UploadedFile{FieldName: p.name, OriginalName: p.filename, Encoding: p.encoding, MIMEType: p.mimeType}
+		file := &UploadedFile{FieldName: p.name, OriginalName: p.filename, MIMEType: p.mimeType}
 		if p.name != opts.Field || slots <= 0 {
 			return fail(uploadError(UploadUnexpectedFile, p.name, p.filename))
 		}
@@ -329,7 +323,7 @@ func storeUpload(part io.Reader, file *UploadedFile, opts UploadOptions) error {
 		_ = os.Remove(full)
 		return uploadError(UploadFileTooLarge, file.FieldName, file.OriginalName)
 	}
-	file.Destination, file.Filename, file.Path, file.Size = opts.Dir, name, full, written
+	file.Filename, file.Path, file.Size = name, full, written
 	return nil
 }
 
@@ -342,13 +336,12 @@ type partInfo struct {
 	isFile      bool
 	mimeType    string
 	charset     string
-	encoding    string
 }
 
 // describePart reads a part's headers. ok is false for a part that is not
 // form data; such a part is skipped.
 func describePart(part *multipart.Part) (partInfo, bool) {
-	info := partInfo{mimeType: "text/plain", charset: "utf8", encoding: "7bit"}
+	info := partInfo{mimeType: "text/plain", charset: "utf8"}
 	dispositions := part.Header["Content-Disposition"]
 	if len(dispositions) == 0 {
 		return info, false
@@ -375,9 +368,6 @@ func describePart(part *multipart.Part) (partInfo, bool) {
 				info.charset = strings.ToLower(cs)
 			}
 		}
-	}
-	if encodings := part.Header["Content-Transfer-Encoding"]; len(encodings) > 0 {
-		info.encoding = strings.ToLower(encodings[0])
 	}
 	// A part with a file name is a file, also when nothing is left of the
 	// name after its folders are cut off; such a file is skipped.
@@ -843,59 +833,4 @@ func (n *fieldNode) object() JSONObject {
 	}
 	obj.sortKeys()
 	return obj
-}
-
-var safeSegment = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-
-// ConfinedUploadPath checks a path before an upload's file is deleted: it
-// has to lie below the system's temporary folder or below dataDir, and
-// every part of it below that folder may only have letters, digits, dot,
-// underscore and dash. It returns the cleaned path.
-func ConfinedUploadPath(filePath, dataDir string) (string, bool) {
-	if filePath == "" || strings.ContainsRune(filePath, 0) {
-		return "", false
-	}
-	resolved, err := filepath.Abs(filePath)
-	if err != nil {
-		return "", false
-	}
-	roots := []string{os.TempDir()}
-	if dataDir != "" {
-		roots = append(roots, dataDir)
-	}
-	for _, root := range roots {
-		root, err := filepath.Abs(root)
-		if err != nil {
-			continue
-		}
-		rel, err := filepath.Rel(root, resolved)
-		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-			continue
-		}
-		safe := true
-		for _, segment := range strings.Split(rel, string(filepath.Separator)) {
-			if !safeSegment.MatchString(segment) {
-				safe = false
-				break
-			}
-		}
-		if safe {
-			return resolved, true
-		}
-	}
-	return "", false
-}
-
-// RemoveUploadedFile deletes the file of an upload that a route does not
-// keep after all. It only deletes below the temporary folder and dataDir
-// (see ConfinedUploadPath) and reports whether it did.
-func RemoveUploadedFile(file *UploadedFile, dataDir string) bool {
-	if file == nil || file.Path == "" {
-		return false
-	}
-	confined, ok := ConfinedUploadPath(file.Path, dataDir)
-	if !ok {
-		return false
-	}
-	return os.Remove(confined) == nil
 }

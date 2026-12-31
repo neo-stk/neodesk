@@ -8,15 +8,10 @@ import "strings"
 // quotes as they are, and so do the key and the API address of a JoinServer. app
 // is normalized to "desktop" or "companion".
 
-// InstallScript installs NeoDesk for an invite and joins the server with
-// --join <link>: on Linux NeoDesk Desktop from its package, on macOS NeoDesk
-// Companion (falling back to Desktop).
-func InstallScript(base, code string) string {
-	return InstallScriptForApp(base, code, "", JoinServer{})
-}
-
-// InstallScriptForApp is InstallScript for an app: "desktop" installs NeoDesk
-// Desktop on macOS too. server is what the join names beside the link.
+// InstallScriptForApp installs NeoDesk for an invite and joins the server
+// with --join <link>: on Linux NeoDesk Desktop from its package, on macOS
+// NeoDesk Companion (falling back to Desktop), or Desktop there too for the
+// app "desktop". server is what the join names beside the link.
 func InstallScriptForApp(base, code, app string, server JoinServer) string {
 	scriptApp := "companion"
 	appQuery := ""
@@ -65,11 +60,7 @@ func psQuote(s string) string {
 // the app's files below root/ as its Debian package installs them, or
 // Desktop's portable tar.gz with neodesk at the top.
 func RunScript(base, code string) string {
-	return fill(runScript, base, code)
-}
-
-func fill(script, base, code string) string {
-	return strings.NewReplacer("@BASE@", base, "@CODE@", code).Replace(script)
+	return strings.NewReplacer("@BASE@", base, "@CODE@", code).Replace(runScript)
 }
 
 const archCase = `case "$(uname -m)" in

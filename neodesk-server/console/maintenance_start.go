@@ -12,7 +12,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
 )
@@ -204,7 +203,3 @@ func fleetTaskDone(ctx context.Context, api *goapi.Client, taskID string) (time.
 	}
 	return last, true
 }
-
-// maintenanceLease is the lease name of the maintenance sweep: it runs
-// with the alert sweep, on the instance that holds that lease.
-const maintenanceLease = kit.LeaseAlertSweep

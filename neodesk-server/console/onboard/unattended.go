@@ -148,24 +148,17 @@ const vouchedMaxAge = 7 * 24 * time.Hour
 // after a restart, gets no end entry.
 type UnattendedBook struct {
 	mu    sync.Mutex
-	now   func() time.Time
 	pairs map[string]Vouched
 	onEnd func(v Vouched, ended time.Time)
 }
 
-// NewUnattendedBook returns an empty book; now nil is time.Now.
-func NewUnattendedBook(now func() time.Time) *UnattendedBook {
-	if now == nil {
-		now = time.Now
-	}
-	return &UnattendedBook{now: now, pairs: map[string]Vouched{}}
+// NewUnattendedBook returns an empty book.
+func NewUnattendedBook() *UnattendedBook {
+	return &UnattendedBook{pairs: map[string]Vouched{}}
 }
 
 // OnEnd names what End calls for a vouched session; nil for nothing.
 func (b *UnattendedBook) OnEnd(fn func(v Vouched, ended time.Time)) {
-	if b == nil {
-		return
-	}
 	b.mu.Lock()
 	b.onEnd = fn
 	b.mu.Unlock()
@@ -173,12 +166,12 @@ func (b *UnattendedBook) OnEnd(fn func(v Vouched, ended time.Time)) {
 
 // Add notes a vouched session.
 func (b *UnattendedBook) Add(v Vouched) {
-	if b == nil || v.Session == "" {
+	if v.Session == "" {
 		return
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	now := b.now()
+	now := time.Now()
 	for k, p := range b.pairs {
 		if now.Sub(p.Since) > vouchedMaxAge {
 			delete(b.pairs, k)
@@ -190,14 +183,14 @@ func (b *UnattendedBook) Add(v Vouched) {
 // End is the relay's end of the relay session uuid: a vouched session
 // leaves the book and goes to OnEnd. Other sessions are not noted.
 func (b *UnattendedBook) End(uuid string) {
-	if b == nil || uuid == "" {
+	if uuid == "" {
 		return
 	}
 	b.mu.Lock()
 	v, ok := b.pairs[uuid]
 	delete(b.pairs, uuid)
 	fn := b.onEnd
-	now := b.now()
+	now := time.Now()
 	b.mu.Unlock()
 	if ok && fn != nil {
 		fn(v, now)

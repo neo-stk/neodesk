@@ -130,10 +130,9 @@ func FuzzJSONBody(f *testing.F) {
 			}
 			_ = v.Truthy()
 			_ = v.Text("")
-			_ = v.Int(0)
+			_ = v.IntBetween(0, -maxSafeInteger, maxSafeInteger)
 			_ = v.Flag(false)
 			_, _ = v.Str()
-			_, _ = v.Number()
 			_, _ = v.Float()
 			if inner, ok := v.Object(); ok {
 				_ = inner.Keys()

@@ -460,7 +460,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Audit: audit,
 		// The unattended sessions the server vouched for, until the relay
 		// ends them (RelayEnded)
-		Unattended: onboard.NewUnattendedBook(nil),
+		Unattended: onboard.NewUnattendedBook(),
 		Log:        kit.NewLogger(cfg.LogLevel, cfg.Production),
 		Jobs:       s.jobs,
 
@@ -758,8 +758,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// Alert mails and evaluations beside a request end with the console:
 	// the job below cancels them and waits for them when the jobs stop.
 	alertWork, stopAlertWork := context.WithCancel(context.Background())
-	// Maintenance windows hold the alerts of their devices back
-	s.deps.Maintenance = s.newMaintenance(api, lease(maintenanceLease))
+	// Maintenance windows hold the alerts of their devices back. Their sweep
+	// runs on the instance that holds the alert sweep's lease
+	s.deps.Maintenance = s.newMaintenance(api, lease(kit.LeaseAlertSweep))
 	// The fields admins define for devices, and their values
 	s.deps.DeviceFields = devicefields.New(opts.Store)
 	s.deps.Alerts = alerts.New(alerts.Options{

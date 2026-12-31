@@ -221,13 +221,17 @@ func SaveFeedbackForm(ctx context.Context, q store.Querier, f FeedbackForm) erro
 	if err != nil {
 		return fmt.Errorf("store the feedback form: %w", err)
 	}
-	now := store.NowSQL(q.Dialect())
-	_, err = q.Exec(ctx, "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, "+now+") "+
-		"ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = "+now, feedbackFormKey, string(data))
-	if err != nil {
+	if err := saveSetting(ctx, q, feedbackFormKey, string(data)); err != nil {
 		return fmt.Errorf("store the feedback form: %w", err)
 	}
 	return nil
+}
+
+func saveSetting(ctx context.Context, q store.Querier, key, value string) error {
+	now := store.NowSQL(q.Dialect())
+	_, err := q.Exec(ctx, "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, "+now+") "+
+		"ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = "+now, key, value)
+	return err
 }
 
 // Answer is the answer to one question, with the question as it was

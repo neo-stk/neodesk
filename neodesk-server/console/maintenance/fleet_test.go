@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // The window of a fleet task holds its devices until the last one
@@ -115,10 +116,10 @@ func TestFleetTaskWindowHoldsMoreThan500DevicesWithoutResolving(t *testing.T) {
 		svc := New(Options{
 			DB: db,
 			Resolve: func(_ context.Context, scope string) ([]string, error) {
-				if len(SplitScope(scope)) > 500 {
+				if len(serverdb.SplitFleetTargets(scope)) > 500 {
 					return nil, fmt.Errorf("too many targets")
 				}
-				return SplitScope(scope), nil
+				return serverdb.SplitFleetTargets(scope), nil
 			},
 			Now: func() time.Time { return now },
 		})

@@ -78,7 +78,7 @@ func (s *Service) Capabilities() Capabilities {
 		pathCheck(paths.BackupPath, true, "backup-write"),
 		pathCheck(paths.EnvPath, true, "env-write"),
 		s.restartCheck(),
-		{ID: "config-schema", Ready: s.managed.HasSchema()},
+		{ID: "config-schema", Ready: true},
 		s.updateCheck(),
 	}
 	pick := func(ids ...string) Group {

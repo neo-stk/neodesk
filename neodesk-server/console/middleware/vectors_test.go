@@ -260,8 +260,11 @@ type described struct {
 	Bool1  bool   `json:"bool1"`
 }
 
+// maxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER.
+const maxSafeInteger = 1<<53 - 1
+
 func describeValue(v Value) described {
-	return described{T: kindNames[v.Kind()], Truthy: v.Truthy(), Str: v.Text("<fallback>"), Int: v.Int(-7), Bool0: v.Flag(false), Bool1: v.Flag(true)}
+	return described{T: kindNames[v.Kind()], Truthy: v.Truthy(), Str: v.Text("<fallback>"), Int: v.IntBetween(-7, -maxSafeInteger, maxSafeInteger), Bool0: v.Flag(false), Bool1: v.Flag(true)}
 }
 
 type echoed struct {

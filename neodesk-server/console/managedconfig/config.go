@@ -495,7 +495,3 @@ func (c *Config) RestoreBackup(backupPath string) error {
 	_ = os.Chmod(p.EnvPath, 0o600)
 	return nil
 }
-
-// HasSchema reports whether the allowlist has keys (the check
-// "config-schema").
-func (c *Config) HasSchema() bool { return len(c.allowed) > 0 }

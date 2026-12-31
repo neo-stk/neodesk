@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // countingMail counts the alert mails.
@@ -116,7 +117,7 @@ type rig struct {
 func newRig(t *testing.T, db *store.DB, c *clock, f *fleet) *rig {
 	r := &rig{db: db, clock: c, fleet: f, mail: &countingMail{}}
 	r.svc = New(Options{DB: db, Now: c.now, Logger: quiet{}, RefreshEvery: time.Nanosecond,
-		Resolve: func(_ context.Context, scope string) ([]string, error) { return SplitScope(scope), nil }})
+		Resolve: func(_ context.Context, scope string) ([]string, error) { return serverdb.SplitFleetTargets(scope), nil }})
 	r.engine = alerts.New(alerts.Options{DB: db, Mail: r.mail, Logger: quiet{}, Now: c.now, Devices: f.list, Gate: r.svc})
 	return r
 }

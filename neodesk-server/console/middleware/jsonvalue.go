@@ -104,15 +104,6 @@ func (v Value) Str() (string, bool) {
 	return s, true
 }
 
-// Number is the number when typeof v === 'number', with every digit the
-// client sent. JavaScript itself would have kept about 17 of them.
-func (v Value) Number() (json.Number, bool) {
-	if v.Kind() != KindNumber {
-		return "", false
-	}
-	return json.Number(v.raw), true
-}
-
 // Float is the number as JavaScript sees it when typeof v === 'number'. A
 // literal beyond the range of a float64 is infinite.
 func (v Value) Float() (float64, bool) {
@@ -186,15 +177,10 @@ func (v Value) Text(fallback string) string {
 	return fallback
 }
 
-// Int is bodyInt(v, fallback) of lib/bodyScalars.js: a finite number cut
-// to a whole number, a string that is not blank through parseInt(v, 10),
-// and the fallback for everything else. The result stays within
-// JavaScript's safe integers.
-func (v Value) Int(fallback int64) int64 {
-	return v.IntBetween(fallback, -maxSafeInteger, maxSafeInteger)
-}
-
-// IntBetween is bodyInt(v, fallback, { min, max }).
+// IntBetween is bodyInt(v, fallback, { min, max }) of lib/bodyScalars.js:
+// a finite number cut to a whole number, a string that is not blank
+// through parseInt(v, 10), and the fallback for everything else, held
+// between minimum and maximum.
 func (v Value) IntBetween(fallback, minimum, maximum int64) int64 {
 	n := float64(fallback)
 	switch v.Kind() {
@@ -340,12 +326,6 @@ func (o JSONObject) String(key string) (string, bool) { return o.values[key].Str
 
 // Truthy is !!body[key], the test behind `if (!body.name)`.
 func (o JSONObject) Truthy(key string) bool { return o.values[key].Truthy() }
-
-// Number is body[key] when typeof body[key] === 'number', digit for digit.
-func (o JSONObject) Number(key string) (json.Number, bool) { return o.values[key].Number() }
-
-// Int is bodyInt(body[key], fallback).
-func (o JSONObject) Int(key string, fallback int64) int64 { return o.values[key].Int(fallback) }
 
 // IntBetween is bodyInt(body[key], fallback, { min, max }).
 func (o JSONObject) IntBetween(key string, fallback, minimum, maximum int64) int64 {
