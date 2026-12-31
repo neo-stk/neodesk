@@ -7,6 +7,7 @@
  */
 
 import { base } from '#lib/nav.ts';
+import { CHAT_SOCKET } from './chat.ts';
 import { DemoResponder } from './responder.ts';
 import { DemoStore, type DemoData } from './store.ts';
 
@@ -60,8 +61,8 @@ async function demoFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
 	return toResponse(answer);
 }
 
-/** A socket that opens and stays quiet: live updates have nothing to say in the demo */
-class QuietSocket extends EventTarget {
+/** A socket that opens and stays quiet: live updates have nothing to say in the demo, except the chat's */
+class DemoSocket extends EventTarget {
 	static readonly CONNECTING = 0;
 	static readonly OPEN = 1;
 	static readonly CLOSING = 2;
@@ -89,14 +90,28 @@ class QuietSocket extends EventTarget {
 			const e = new Event('open');
 			this.onopen?.(e);
 			this.dispatchEvent(e);
+			if (this.isChat)
+				this.leaveChat = server.chat.join((frame) => {
+					const message = new MessageEvent('message', { data: JSON.stringify(frame) });
+					this.onmessage?.(message);
+					this.dispatchEvent(message);
+				});
 		}, 60);
 	}
-	send(): void {
-		/* nobody listens */
+	private get isChat(): boolean {
+		return new URL(this.url, location.href).pathname === base + CHAT_SOCKET;
+	}
+	private leaveChat: (() => void) | null = null;
+	send(data?: unknown): void {
+		if (!this.leaveChat || typeof data !== 'string') return;
+		// Answered a moment later, as over a line: the page shows a message as on its way first
+		setTimeout(() => server.chat.receive(JSON.parse(data)), 60);
 	}
 	close(code = 1000, reason = ''): void {
 		if (this.readyState >= 2) return;
 		this.readyState = 3;
+		this.leaveChat?.();
+		this.leaveChat = null;
 		const e = new CloseEvent('close', { code, reason, wasClean: true });
 		this.onclose?.(e);
 		this.dispatchEvent(e);
@@ -152,7 +167,7 @@ export async function installDemo(): Promise<void> {
 	w.fetch = demoFetch;
 	// Changes are written a moment later; a page that goes away writes them now
 	addEventListener('pagehide', () => demoStore.flush());
-	w.WebSocket = QuietSocket;
+	w.WebSocket = DemoSocket;
 	w.EventSource = QuietEventSource;
 	try {
 		navigator.sendBeacon = () => true;

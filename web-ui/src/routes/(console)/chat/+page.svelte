@@ -69,7 +69,7 @@
 	   own. The list and the conversation sit on the page under a rule, with a
 	   rule between them (ChatView, like the kit's Split). */
 	.chat-page {
-		height: calc(100dvh - var(--topbar-h) - var(--page-pad) - var(--space-5));
+		height: calc(100dvh - var(--viewing-banner-h, 0px) - var(--topbar-h) - var(--page-pad) - var(--space-5));
 		min-height: 480px;
 		gap: var(--space-3);
 	}
@@ -80,7 +80,10 @@
 	   like a messaging app; only the title keeps the page's margin */
 	@media (max-width: 767px) {
 		.chat-page {
-			height: calc(100dvh - var(--topbar-h) - var(--bottom-nav-h) - env(safe-area-inset-bottom, 0px));
+			height: calc(
+				100dvh - var(--viewing-banner-h, 0px) - var(--topbar-h) - var(--bottom-nav-h) -
+					env(safe-area-inset-bottom, 0px)
+			);
 			min-height: 420px;
 			margin: calc(-1 * var(--page-pad));
 			gap: var(--space-2);

@@ -18,6 +18,7 @@
 import { chromium, type Page, type Response } from '@playwright/test';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { CHAT_KEY, CHAT_SOCKET, type ChatRecording } from '../../src/lib/demo/chat.ts';
 
 const BASE = process.env.ND_URL ?? 'http://127.0.0.1:3375';
 const USER = process.env.ND_USER ?? 'admin';
@@ -305,6 +306,50 @@ for (const id of idsOf('/api/integrations/targets')) {
 	for (const d of idsIn(answers[log]?.body)) await probe(`/api/integrations/deliveries/${d}`);
 }
 console.log(`probe added ${found} answers`);
+
+/* ── The chat: its messages come over its socket ── */
+async function recordChat(page: Page): Promise<void> {
+	const lists = ['/api/chat/inbox?filter=open', '/api/chat/inbox?filter=closed', '/api/chat/team'];
+	const ids: string[] = [];
+	for (const path of lists) {
+		await probe(path);
+		const { conversations } = answers[path]?.body as { conversations: { id: string }[] };
+		ids.push(...conversations.map((c) => c.id));
+	}
+	const { welcome, histories } = await page.evaluate(
+		([path, wanted]) =>
+			new Promise<{ welcome: unknown; histories: Record<string, unknown> }>((done, fail) => {
+				const socket = new WebSocket(location.origin.replace(/^http/, 'ws') + path + '?v=3');
+				const out = { welcome: null as unknown, histories: {} as Record<string, unknown> };
+				const late = setTimeout(() => fail(new Error("the chat's socket did not answer")), 15_000);
+				socket.onmessage = (e) => {
+					const frame = JSON.parse(String(e.data)) as { type: string; conversation_id: string };
+					if (frame.type === 'welcome') {
+						out.welcome = frame;
+						for (const id of wanted)
+							socket.send(JSON.stringify({ type: 'history', conversation_id: id, before: '0', limit: 100 }));
+					}
+					if (frame.type === 'history') out.histories[frame.conversation_id] = frame;
+					if (!out.welcome || Object.keys(out.histories).length < wanted.length) return;
+					clearTimeout(late);
+					socket.close();
+					done(out);
+				};
+			}),
+		[CHAT_SOCKET, ids] as const
+	);
+	const rooms: ChatRecording['rooms'] = [];
+	for (const id of ids) {
+		const detail = await ctx.request.get(`/api/chat/conversations/${encodeURIComponent(id)}`);
+		const { conversation, device, people, assignable } =
+			(await detail.json()) as ChatRecording['rooms'][number];
+		const { messages, reads } = histories[id] as ChatRecording['rooms'][number];
+		rooms.push({ conversation, device, people, assignable, messages, reads });
+	}
+	keep(BASE + CHAT_KEY, 200, 'application/json', { welcome, rooms });
+	console.log(`${rooms.length} conversations`);
+}
+await recordChat(pagesOpen[0] as Page);
 
 /* ── The bootstrap in every language: its navigation comes translated ── */
 // This session's token

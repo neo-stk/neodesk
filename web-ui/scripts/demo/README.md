@@ -16,6 +16,9 @@ How it works:
   Writes are applied to the recorded answers by their shape (see the
   responder's header). In every other build the flag is false and none of
   this is in the bundle.
+- The chat works over its socket, so it has its own part
+  (`src/lib/demo/chat.ts`): it holds the recorded conversations and takes
+  what a visitor writes. Nobody answers there.
 - `demo/snapshot.json.gz` is the recording: every GET answer of a seeded
   test instance, made by `crawl.ts`. Dates in it move forward to today
   when the demo loads, so it doesn't age.

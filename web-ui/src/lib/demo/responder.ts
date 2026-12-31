@@ -10,9 +10,11 @@
  * - POST on a path with a recorded list: a new item, modelled on the first
  * - DELETE on <list>/<id>: the item leaves the list
  * - POST on <list>/<id>/<verb>: what the verb means (ban, approve, ...)
- * Everything else answers success and changes nothing.
+ * Everything else answers success and changes nothing. The chat has its own
+ * part (chat.ts), since its socket needs the conversations too.
  */
 
+import { DemoChat } from './chat.ts';
 import type { Answer, DemoStore } from './store.ts';
 
 type Obj = Record<string, unknown>;
@@ -76,10 +78,14 @@ export function matchesId(item: Obj, id: string): boolean {
 const SEARCH_PARAMS = ['q', 'search', 'query', 'filter_text'];
 
 export class DemoResponder {
-	constructor(private store: DemoStore) {}
+	readonly chat: DemoChat;
+
+	constructor(private store: DemoStore) {
+		this.chat = new DemoChat(store);
+	}
 
 	handle(req: DemoRequest): Answer {
-		const special = this.special(req);
+		const special = this.special(req) ?? this.chat.handle(req.method, req.path, req.search, req.body);
 		if (special) return special;
 		if (req.method === 'GET' || req.method === 'HEAD') return this.read(req.path, req.search);
 		return this.write(req);
@@ -542,11 +548,8 @@ export class DemoResponder {
 		return null;
 	}
 
-	/** One group of an organization's policy: stored, and in the answer that says what is in force */
+	/** One group of an organization's policy, in the answer that says what is in force */
 	private savePolicyGroup(org: string, group: string, saved: Obj): Answer {
-		const stored = this.store.get(org);
-		if (stored && isObj(stored.body))
-			this.store.set(org, { ...stored, body: { ...stored.body, [group]: saved } });
 		const resolved = clone(this.store.get(`${org}/resolved`));
 		const entry = isObj(resolved?.body) ? resolved.body[group] : null;
 		if (resolved && isObj(entry) && isObj(entry.fields)) {

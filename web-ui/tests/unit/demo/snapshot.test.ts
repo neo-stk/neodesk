@@ -25,7 +25,6 @@ test('the demo snapshot has the policies of every organization', () => {
 	expect(organizations).not.toEqual([]);
 	for (const { id } of organizations) {
 		const path = `/api/panel/policies/${id}`;
-		expect(answers[path]?.body, path).toBeDefined();
 		expect(v.safeParse(ResolvedPolicies, answers[`${path}/resolved`]?.body).success, path).toBe(true);
 		expect(answers[`${path}/audit`], path).toBeDefined();
 	}
