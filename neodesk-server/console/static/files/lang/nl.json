@@ -4162,7 +4162,9 @@
     "update_now_refused_not_elevated": "Het apparaat staat niet toe dat deze server het beheert en kan daarom niet worden gevraagd om bij te werken.",
     "update_now_refused_no_self_update": "Deze installatie werkt zichzelf niet bij. Werk haar bij op dezelfde manier als ze is geïnstalleerd.",
     "update_now_refused_command_not_supported": "Deze versie van NeoDesk kan niet worden gevraagd om bij te werken. Werk haar één keer met de hand bij.",
-    "update_now_newest": "Het apparaat heeft al de nieuwste versie."
+    "update_now_newest": "Het apparaat heeft al de nieuwste versie.",
+    "resources_left_title": "Nog op de computer",
+    "resources_left_line": "De computer kon deze bronnen niet verwijderen. De server vraagt het elk uur opnieuw."
   },
   "device_response": {
     "allow": "Nieuwe sessies toestaan",

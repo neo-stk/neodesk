@@ -106,6 +106,21 @@ type FleetDeviceResources struct {
 	Status    string     `json:"status"`
 	Items     string     `json:"items"` // the device's per-item answer, JSON
 	UpdatedAt httpx.Time `json:"updated_at"`
+	// Known are the resources the device may have in place, []FleetResourceItem
+	// as JSON: the ones sent, and earlier ones it hasn't removed yet. A
+	// resource that was deleted has its name only here.
+	Known string `json:"-"`
+	// Left are the ones it said it couldn't remove, []FleetResourceLeft as JSON.
+	Left string `json:"-"`
+}
+
+// FleetResourceLeft is a resource a device could not remove, with the reason
+// it gave.
+type FleetResourceLeft struct {
+	ID      int64  `json:"id"`
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	Message string `json:"message"`
 }
 
 // FleetTask is a job run on many devices, now, once at a time or on a
@@ -258,6 +273,7 @@ type FleetStore interface {
 	// (such as a user-scoped drive while nobody is signed in) so the next
 	// heartbeat sync tries the same revision again.
 	SaveFleetResourcesDeferred(deviceID string, commandID int64, items string) error
+	SaveFleetResourcesLeft(deviceID string, commandID int64, known, left string) error
 
 	CreateFleetTask(t *FleetTask) error
 	UpdateFleetTask(t *FleetTask) error
@@ -384,7 +400,9 @@ func fleetSchema(serial, bigint string) []string {
 			revision_applied TEXT NOT NULL DEFAULT '',
 			status TEXT NOT NULL DEFAULT '',
 			items TEXT NOT NULL DEFAULT '[]',
-			updated_at TEXT NOT NULL DEFAULT ''
+			updated_at TEXT NOT NULL DEFAULT '',
+			known_items TEXT NOT NULL DEFAULT '[]',
+			left_items TEXT NOT NULL DEFAULT '[]'
 		)`,
 		`CREATE TABLE IF NOT EXISTS fleet_tasks (
 			id ` + serial + `,
@@ -763,11 +781,11 @@ func (f *fleetStore) DeleteFleetResource(orgID string, id int64) error {
 	return err
 }
 
-const fleetDeviceColumns = `device_id, revision_sent, command_id, revision_applied, status, items, updated_at`
+const fleetDeviceColumns = `device_id, revision_sent, command_id, revision_applied, status, items, updated_at, known_items, left_items`
 
 func scanFleetDevice(scan func(dest ...any) error) (*FleetDeviceResources, error) {
 	d := &FleetDeviceResources{}
-	err := scan(&d.DeviceID, &d.Sent, &d.CommandID, &d.Applied, &d.Status, &d.Items, &d.UpdatedAt)
+	err := scan(&d.DeviceID, &d.Sent, &d.CommandID, &d.Applied, &d.Status, &d.Items, &d.UpdatedAt, &d.Known, &d.Left)
 	return d, err
 }
 
@@ -818,6 +836,13 @@ func (f *fleetStore) SaveFleetResourcesResult(deviceID string, commandID int64, 
 	}
 	_, err := f.b.exec(`UPDATE fleet_device_resources SET status = 'failed', items = ?, updated_at = ?
 		WHERE device_id = ? AND command_id = ?`, items, f.stamp(), deviceID, commandID)
+	return err
+}
+
+// SaveFleetResourcesLeft writes Known and Left beside the state of a command.
+func (f *fleetStore) SaveFleetResourcesLeft(deviceID string, commandID int64, known, left string) error {
+	_, err := f.b.exec(`UPDATE fleet_device_resources SET known_items = ?, left_items = ? WHERE device_id = ? AND command_id = ?`,
+		known, left, deviceID, commandID)
 	return err
 }
 

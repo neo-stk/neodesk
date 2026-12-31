@@ -69,6 +69,17 @@ export const Device = v.looseObject({
 	app_missing: v.optional(v.boolean()),
 	/** When app_missing was first seen */
 	app_missing_since: v.optional(v.string()),
+	/** Printers, drives and the like that were taken away and that the computer couldn't remove (#1453) */
+	resources_left: v.optional(
+		v.array(
+			v.looseObject({
+				id: v.optional(v.number(), 0),
+				type: v.optional(v.string(), ''),
+				name: v.optional(v.string(), ''),
+				message: v.optional(v.string(), '')
+			})
+		)
+	),
 	created_at: Str,
 	last_online: Str,
 	ban_reason: Str,

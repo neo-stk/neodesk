@@ -803,6 +803,10 @@ func (s *SQLiteDB) migrateSchema() error {
 		// fleet tasks: every run holds the alerts of its devices (#618)
 		{"fleet_tasks", "hold_alerts", `ALTER TABLE fleet_tasks ADD COLUMN hold_alerts INTEGER NOT NULL DEFAULT 0`},
 		{"fleet_tasks", "hold_grace_min", `ALTER TABLE fleet_tasks ADD COLUMN hold_grace_min INTEGER NOT NULL DEFAULT -1`},
+		// fleet resources: what a device may have in place, and what of it
+		// the device couldn't remove (#1453)
+		{"fleet_device_resources", "known_items", `ALTER TABLE fleet_device_resources ADD COLUMN known_items TEXT NOT NULL DEFAULT '[]'`},
+		{"fleet_device_resources", "left_items", `ALTER TABLE fleet_device_resources ADD COLUMN left_items TEXT NOT NULL DEFAULT '[]'`},
 		// fleet task runs: what each attempt sent, for its end's event
 		{"fleet_task_runs", "task_type", `ALTER TABLE fleet_task_runs ADD COLUMN task_type TEXT NOT NULL DEFAULT ''`},
 		{"fleet_task_runs", "script_sha256", `ALTER TABLE fleet_task_runs ADD COLUMN script_sha256 TEXT NOT NULL DEFAULT ''`},

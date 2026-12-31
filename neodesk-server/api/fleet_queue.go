@@ -714,6 +714,10 @@ func fleetScopeTakes(r *db.FleetResource, deviceID string, groups *fleetGroups) 
 // for someone to sign in on it. A variable for the tests.
 var fleetDeferredEvery = 15 * time.Minute
 
+// fleetLeftEvery is how often a device gets its list again because it couldn't
+// remove a resource: it tries again then.
+var fleetLeftEvery = time.Hour
+
 // fleetResourcesArgs are the arguments of fleet.resources.
 type fleetResourcesArgs struct {
 	Revision  string                 `json:"revision"`
@@ -723,7 +727,8 @@ type fleetResourcesArgs struct {
 // syncFleetResources queues the device's full resource list when the
 // device has not applied its current revision and is not already being
 // sent it. A list the device failed to apply goes again only once it
-// changes. It reports whether it queued one.
+// changes, or after fleetLeftEvery when the device could not remove a
+// resource. It reports whether it queued one.
 func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.FleetResource, groups *fleetGroups) bool {
 	fleet := s.db.Fleet()
 	items, err := fleetResourcesFor(deviceID, resources, groups)
@@ -745,7 +750,7 @@ func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.Flee
 		return false
 	}
 	if state != nil && state.Sent == want {
-		if state.Status == "failed" ||
+		if state.Status == "failed" && (len(fleetLeft(state)) == 0 || time.Since(state.UpdatedAt.Time) < fleetLeftEvery) ||
 			state.Status == "deferred" && time.Since(state.UpdatedAt.Time) < fleetDeferredEvery {
 			return false
 		}
@@ -765,6 +770,11 @@ func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.Flee
 		return false
 	}
 	_ = fleet.SaveFleetResourcesSent(deviceID, want, id)
+	known, left := items, []db.FleetResourceLeft{}
+	if state != nil {
+		known, left = mergeFleetItems(items, fleetKnown(state)), fleetLeft(state)
+	}
+	s.saveFleetLeft(deviceID, id, known, left)
 	return true
 }
 
@@ -885,6 +895,92 @@ func fleetResourcesDeferred(status string, itemsRaw, removedRaw json.RawMessage)
 	return deferred
 }
 
+// fleetKnown and fleetLeft read FleetDeviceResources.Known and Left.
+func fleetKnown(state *db.FleetDeviceResources) []db.FleetResourceItem {
+	var out []db.FleetResourceItem
+	_ = json.Unmarshal([]byte(state.Known), &out)
+	return out
+}
+
+func fleetLeft(state *db.FleetDeviceResources) []db.FleetResourceLeft {
+	var out []db.FleetResourceLeft
+	_ = json.Unmarshal([]byte(state.Left), &out)
+	return out
+}
+
+// mergeFleetItems are the items, and those of earlier whose id is not among
+// them.
+func mergeFleetItems(items, earlier []db.FleetResourceItem) []db.FleetResourceItem {
+	out := slices.Clone(items)
+	for _, item := range earlier {
+		if !slices.ContainsFunc(items, func(i db.FleetResourceItem) bool { return i.ID == item.ID }) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func (s *Server) saveFleetLeft(deviceID string, commandID int64, known []db.FleetResourceItem, left []db.FleetResourceLeft) {
+	k, err := json.Marshal(append([]db.FleetResourceItem{}, known...))
+	if err != nil {
+		return
+	}
+	l, err := json.Marshal(append([]db.FleetResourceLeft{}, left...))
+	if err != nil {
+		return
+	}
+	if err := s.db.Fleet().SaveFleetResourcesLeft(deviceID, commandID, string(k), string(l)); err != nil {
+		log.Printf("[fleet] resources %s could not remove: %v", deviceID, err)
+	}
+}
+
+// maxFleetReason cuts the reason a device gives for a resource it keeps.
+const maxFleetReason = 300
+
+// fleetLeftAfter is what a device still has after an answer: the resources it
+// may have in place, and those of them it couldn't remove. items and removed
+// are the answer's outcomes; a removal of the DNS servers has the id 0 and
+// stands for every DNS resource the list no longer has.
+func fleetLeftAfter(known []db.FleetResourceItem, items, removed []fleetResourceOutcome) ([]db.FleetResourceItem, []db.FleetResourceLeft) {
+	var kept []db.FleetResourceItem
+	var left []db.FleetResourceLeft
+	wanted := func(id int64) bool {
+		return slices.ContainsFunc(items, func(i fleetResourceOutcome) bool { return i.ID == id })
+	}
+	for _, item := range known {
+		if wanted(item.ID) {
+			kept = append(kept, item)
+		}
+	}
+	for _, r := range removed {
+		if r.Status == "ok" {
+			continue
+		}
+		message := []rune(strings.TrimSpace(r.Message))
+		if len(message) > maxFleetReason {
+			message = message[:maxFleetReason]
+		}
+		found := false
+		for _, item := range known {
+			if wanted(item.ID) || item.ID != r.ID && (r.ID != 0 || item.Type != "dns") {
+				continue
+			}
+			found = true
+			kept = append(kept, item)
+			left = append(left, db.FleetResourceLeft{ID: item.ID, Type: item.Type, Name: item.Name, Message: string(message)})
+		}
+		if !found {
+			// Sent before the server kept the names
+			kind := ""
+			if r.ID == 0 {
+				kind = "dns"
+			}
+			left = append(left, db.FleetResourceLeft{ID: r.ID, Type: kind, Message: string(message)})
+		}
+	}
+	return kept, left
+}
+
 // fleetResourcesAnswer stores a device's answer to fleet.resources.
 func (s *Server) fleetResourcesAnswer(deviceID string, commandID int64, status string, raw json.RawMessage) {
 	var result struct {
@@ -901,6 +997,15 @@ func (s *Server) fleetResourcesAnswer(deviceID string, commandID int64, status s
 	items := "[]"
 	if len(result.Items) > 0 && json.Valid(result.Items) && strings.HasPrefix(strings.TrimSpace(string(result.Items)), "[") {
 		items = string(result.Items)
+	}
+	var outcomes, removed []fleetResourceOutcome
+	_ = json.Unmarshal(result.Items, &outcomes)
+	_ = json.Unmarshal(result.Removed, &removed)
+	// An answer without a list (the command ran out, an error before the list
+	// was read) changes nothing on the device
+	if status == "ok" || len(outcomes) > 0 || len(removed) > 0 {
+		known, left := fleetLeftAfter(fleetKnown(state), outcomes, removed)
+		s.saveFleetLeft(deviceID, commandID, known, left)
 	}
 	if fleetResourcesDeferred(status, result.Items, result.Removed) {
 		if err := fleet.SaveFleetResourcesDeferred(deviceID, commandID, items); err != nil {

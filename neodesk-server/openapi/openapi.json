@@ -126289,6 +126289,31 @@
       "format": "date-time",
       "description": "When app_missing was first seen"
      },
+     "resources_left": {
+      "type": "array",
+      "description": "Only when there are any, and only for one device: the printers, drives, DNS servers, VPNs and proxies that were taken away and that the computer could not remove yet",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer",
+         "description": "The ID the resource had, 0 for DNS servers from before the server kept the names"
+        },
+        "type": {
+         "type": "string",
+         "description": "printer, network_drive, dns, vpn or proxy; empty when it isn't known"
+        },
+        "name": {
+         "type": "string",
+         "description": "The name it had in the console; empty when it isn't known"
+        },
+        "message": {
+         "type": "string",
+         "description": "The reason the computer gave"
+        }
+       }
+      }
+     },
      "blocked": {
       "type": "string",
       "description": "Only when set: device_revoked or device_blocked, the ID is on the blocklist"
@@ -130641,6 +130666,31 @@
       "type": "string",
       "format": "date-time",
       "description": "When app_missing was first seen"
+     },
+     "resources_left": {
+      "type": "array",
+      "description": "Only when there are any, and only for one device: the printers, drives, DNS servers, VPNs and proxies that were taken away and that the computer could not remove yet",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer",
+         "description": "The ID the resource had, 0 for DNS servers from before the server kept the names"
+        },
+        "type": {
+         "type": "string",
+         "description": "printer, network_drive, dns, vpn or proxy; empty when it isn't known"
+        },
+        "name": {
+         "type": "string",
+         "description": "The name it had in the console; empty when it isn't known"
+        },
+        "message": {
+         "type": "string",
+         "description": "The reason the computer gave"
+        }
+       }
+      }
      },
      "blocked": {
       "type": "string",

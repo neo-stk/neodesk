@@ -4162,7 +4162,9 @@
     "update_now_refused_not_elevated": "Das Gerät lässt sich von diesem Server nicht verwalten und kann deshalb nicht um ein Update gebeten werden.",
     "update_now_refused_no_self_update": "Diese Installation aktualisiert sich nicht selbst. Aktualisiere sie so, wie sie installiert wurde.",
     "update_now_refused_command_not_supported": "Diese Version von NeoDesk kann nicht um ein Update gebeten werden. Aktualisiere sie einmal von Hand.",
-    "update_now_newest": "Auf dem Gerät läuft schon die neueste Version."
+    "update_now_newest": "Auf dem Gerät läuft schon die neueste Version.",
+    "resources_left_title": "Noch auf dem Computer",
+    "resources_left_line": "Der Computer konnte diese Ressourcen nicht entfernen. Der Server fordert ihn jede Stunde erneut dazu auf."
   },
   "device_response": {
     "allow": "Neue Sitzungen zulassen",

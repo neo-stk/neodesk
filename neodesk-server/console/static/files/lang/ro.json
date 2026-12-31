@@ -4190,7 +4190,9 @@
     "update_now_refused_not_elevated": "Dispozitivul nu permite acestui server să îl administreze, așa că nu i se poate cere să se actualizeze.",
     "update_now_refused_no_self_update": "Această instalare nu se actualizează singură. Actualizeaz-o în același mod în care a fost instalată.",
     "update_now_refused_command_not_supported": "Acestei versiuni NeoDesk nu i se poate cere să se actualizeze. Actualizeaz-o o dată manual.",
-    "update_now_newest": "Pe dispozitiv rulează deja cea mai nouă versiune."
+    "update_now_newest": "Pe dispozitiv rulează deja cea mai nouă versiune.",
+    "resources_left_title": "Încă pe computer",
+    "resources_left_line": "Computerul nu a putut elimina aceste resurse. Serverul îi cere din nou în fiecare oră."
   },
   "device_response": {
     "allow": "Permite sesiunile noi",

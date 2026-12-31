@@ -162,6 +162,10 @@ func normalisePeer(peer any, now time.Time) *Object {
 			out.Set("app_missing_since", v)
 		}
 	}
+	// What the computer couldn't remove of its printers, drives and the like
+	if left, ok := p("resources_left").([]any); ok && len(left) > 0 {
+		out.Set("resources_left", left)
+	}
 	return out
 }
 

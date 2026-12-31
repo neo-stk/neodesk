@@ -4168,7 +4168,9 @@
     "update_now_refused_not_elevated": "Enheten lar ikke denne serveren administrere den, så den kan ikke bes om å oppdatere.",
     "update_now_refused_no_self_update": "Denne installasjonen oppdaterer ikke seg selv. Oppdater den på samme måte som den ble installert.",
     "update_now_refused_command_not_supported": "Denne versjonen av NeoDesk kan ikke bes om å oppdatere. Oppdater den én gang for hånd.",
-    "update_now_newest": "Enheten kjører allerede den nyeste versjonen."
+    "update_now_newest": "Enheten kjører allerede den nyeste versjonen.",
+    "resources_left_title": "Fortsatt på datamaskinen",
+    "resources_left_line": "Datamaskinen kunne ikke fjerne disse ressursene. Serveren ber den om det på nytt hver time."
   },
   "device_response": {
     "allow": "Tillat nye økter",
