@@ -251,12 +251,17 @@ func TestMetadata(t *testing.T) {
 	})
 }
 
-// A sign-in needs SAML on, except the administrator's test.
+// A sign-in needs SAML on, except the administrator's test. One that began
+// before SAML went off doesn't end after it.
 func TestOffAllowsOnlyTheTest(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		ti := newIdP(t, "idp.example.com")
 		s := setup(t, db, ti)
+		begun, early, err := s.Begin(ctx, base, "signin", "")
+		if err != nil {
+			t.Fatal(err)
+		}
 		c, _ := s.Load(ctx)
 		c.Enabled = false
 		if err := s.Save(ctx, c); err != nil {
@@ -264,6 +269,9 @@ func TestOffAllowsOnlyTheTest(t *testing.T) {
 		}
 		if _, _, err := s.Begin(ctx, base, "signin", ""); !errors.Is(err, ErrNotSetUp) {
 			t.Fatalf("sign-in while off: %v", err)
+		}
+		if _, err := s.Finish(ctx, base, form(ti.signIn(t, begun.String())), early); !errors.Is(err, ErrNotSetUp) {
+			t.Errorf("a sign-in from before SAML went off: %v", err)
 		}
 		to, req, err := s.Begin(ctx, base, "test", "")
 		if err != nil {
