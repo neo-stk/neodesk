@@ -136,7 +136,12 @@ type ClientOIDCPending struct {
 	Username   string
 	Role       string
 	Authed     bool
-	CreatedAt  time.Time
+	// Denied is set when the person declined the sign-in in the browser.
+	// The entry is kept (not dropped) so the app's next poll learns it was
+	// declined instead of waiting out its timeout. A denied code can never
+	// be completed afterwards.
+	Denied    bool
+	CreatedAt time.Time
 }
 
 // oidcAuthCode is a one-time-use code that the panel exchanges (over a
@@ -1052,6 +1057,10 @@ func (p *OIDCProvider) CompleteClientPending(code string, userID int64, username
 	if !p.readJSON(oidcClientKey+code, &entry, false) {
 		return false
 	}
+	// A sign-in declined in the browser can never be allowed afterwards.
+	if entry.Denied {
+		return false
+	}
 	age := p.now().Sub(entry.CreatedAt)
 	if age > 10*time.Minute {
 		p.FailClientPending(code)
@@ -1067,6 +1076,38 @@ func (p *OIDCProvider) CompleteClientPending(code string, userID int64, username
 	}
 	if err := p.putJSON(oidcClientKey+code, &entry, left); err != nil {
 		log.Printf("[OIDC] mark a client sign-in done: %v", err)
+		return false
+	}
+	return true
+}
+
+// DenyClientPending marks a RustDesk client OIDC poll code as declined by
+// the person in the browser, keeping the entry (with its device binding) so
+// the app's next poll learns the sign-in was declined instead of waiting out
+// its timeout. It returns false, and keeps nothing, when the code is unknown
+// or too old.
+func (p *OIDCProvider) DenyClientPending(code string) bool {
+	if code == "" {
+		return false
+	}
+	var entry ClientOIDCPending
+	if !p.readJSON(oidcClientKey+code, &entry, false) {
+		return false
+	}
+	age := p.now().Sub(entry.CreatedAt)
+	if age > oidcClientLifetime {
+		p.FailClientPending(code)
+		return false
+	}
+	entry.Authed = false
+	entry.Denied = true
+	left := oidcClientLifetime - age
+	if left < time.Second {
+		left = time.Second
+	}
+	if err := p.putJSON(oidcClientKey+code, &entry, left); err != nil {
+		log.Printf("[OIDC] mark a client sign-in declined: %v", err)
+		p.FailClientPending(code)
 		return false
 	}
 	return true

@@ -98,7 +98,9 @@ func (s *Server) answerClientSignIn(w http.ResponseWriter, r *http.Request) {
 	details := map[string]string{"method": "oidc_client_callback", "client_id": pending.ClientID, "asked_from": pending.IP}
 
 	if r.URL.Query().Get(clientAnswerParam) != clientAnswerAllow {
-		s.oidcProvider.FailClientPending(asked.Code)
+		// Keep the entry marked declined so the app's next poll gets the
+		// declined text and stops, instead of waiting out its timeout.
+		s.oidcProvider.DenyClientPending(asked.Code)
 		if s.auditLog != nil {
 			details["reason"] = "declined"
 			s.auditLog.Log(audit.ActionAuthLoginFailed, s.signInIP(r), asked.Username, details)

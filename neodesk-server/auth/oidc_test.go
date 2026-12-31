@@ -649,6 +649,39 @@ func TestClientPendingRejectsMismatchDevice(t *testing.T) {
 	}
 }
 
+func TestDenyClientPendingBlocksComplete(t *testing.T) {
+	p := newTestOIDCProvider(t, &OIDCConfig{
+		Enabled: true, ClientID: "c",
+		AuthorizationURL: "https://idp.example.com/a",
+		RedirectURL:      "http://localhost/cb",
+	})
+	_, code, err := p.BuildClientAuthURL("id-a", "uuid-a", ClientDeviceInfo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.DenyClientPending(code) {
+		t.Fatal("DenyClientPending failed")
+	}
+	// The entry is kept, marked declined, and keeps its device binding.
+	pending := p.PeekClientPending(code)
+	if pending == nil || !pending.Denied || pending.Authed {
+		t.Fatalf("expected a kept, declined, un-authed entry, got %+v", pending)
+	}
+	if pending.ClientID != "id-a" || pending.ClientUUID != "uuid-a" {
+		t.Fatalf("device binding lost after deny: %+v", pending)
+	}
+	// Nobody can allow a declined sign-in afterwards.
+	if p.CompleteClientPending(code, 1, "bob", "viewer") {
+		t.Fatal("a declined code must not complete")
+	}
+	if pending = p.PeekClientPending(code); pending == nil || pending.Authed {
+		t.Fatalf("a refused complete must not auth the entry: %+v", pending)
+	}
+	if p.DenyClientPending("no-such-code") {
+		t.Fatal("deny of an unknown code should report failure")
+	}
+}
+
 func TestExchangeCodePreservesClientFlow(t *testing.T) {
 	var idToken string
 
