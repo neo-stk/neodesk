@@ -1931,7 +1931,8 @@ export class Viewer {
 	}
 
 	async refreshBilling(deviceId: string): Promise<void> {
-		if (this.guest) return;
+		// Only the work report's button reads it
+		if (this.guest || !this.data.work_reports) return;
 		const check = await getBillingCheck(deviceId);
 		if (this.activeId === deviceId) this.billingCheck = check;
 	}
