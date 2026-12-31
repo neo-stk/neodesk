@@ -32,9 +32,14 @@ func (w *world) newHeadless(t *testing.T, device, shellUser string) *receiver {
 // askShell is POST /api/nd/shell/caller over HTTPS for a kind.
 func (rc *receiver) askShell(session, kind string) answer {
 	rc.w.t.Helper()
+	return rc.askShellOver("https", session, kind)
+}
+
+func (rc *receiver) askShellOver(scheme, session, kind string) answer {
+	rc.w.t.Helper()
 	body := `{"session":"` + session + `","secret":"` + callerSecret(session) + `","kind":"` + kind + `"}`
 	return rc.w.app().do(http.MethodPost, "/api/nd/shell/caller", body,
-		"Authorization", "Bearer "+rc.token, "X-Device-Id", rc.device, "X-Forwarded-Proto", "https")
+		"Authorization", "Bearer "+rc.token, "X-Device-Id", rc.device, "X-Forwarded-Proto", scheme)
 }
 
 // TestShellCallerVouchesUnderTheShellRules (A282): a device without a
@@ -110,7 +115,7 @@ func TestShellCallerVouchesUnderTheShellRules(t *testing.T) {
 	})
 }
 
-// TestShellCallerRefusals (A282): the organization's shell settings, a
+// TestShellCallerRefusals (A282): plain HTTP, the organization's shell settings, a
 // device without a shell user, a device with a desktop and the allowed
 // operators each refuse with their reason.
 func TestShellCallerRefusals(t *testing.T) {
@@ -141,6 +146,13 @@ func TestShellCallerRefusals(t *testing.T) {
 		ops := w.newHeadless(t, "823456784", "ops")
 		w.inOrg(t, ops.device, map[string]string{"security": `{"allowed_operators":["someone_else"]}`})
 		refusedWith(t, "not an allowed operator", ops.askShell(session("ops", ops.device), "terminal"), "operator_not_allowed")
+
+		plain := w.newHeadless(t, "823456786", "ops")
+		id := session("plain", plain.device)
+		refusedWith(t, "over plain HTTP", plain.askShellOver("http", id, "terminal"), "not_https")
+		if res := plain.askShell(id, "terminal"); res.status != http.StatusOK {
+			t.Errorf("the same session over HTTPS: %d %s", res.status, res.body)
+		}
 
 		desk := w.newReceiver(t, "823456785")
 		refusedWith(t, "a device with a desktop", desk.askShell(session("desk", desk.device), "terminal"), "not_headless")
