@@ -8480,6 +8480,7 @@
     "virtual_displays": "Віртуальні дисплеї",
     "windows_sessions": "Сеанси Windows",
     "zip_too_large": "Папка завелика для одного ZIP-архіву (щонайбільше {size}).",
+    "file_status_skipped": "Пропущено",
     "zip_too_many": "У папці забагато файлів для одного ZIP-архіву (щонайбільше {count})."
   },
   "remote_dashboard": {

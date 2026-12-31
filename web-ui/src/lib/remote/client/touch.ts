@@ -51,6 +51,7 @@ export class RDTouch {
 	_onTouchStart: (e: RDTouchEventLike) => void;
 	_onTouchMove: (e: RDTouchEventLike) => void;
 	_onTouchEnd: (e: RDTouchEventLike) => void;
+	private suppressTap = false;
 	_onTouchCancel: (e: RDTouchEventLike) => void;
 
 	constructor(canvas: HTMLCanvasElement, renderer: RDInputRenderer, sendMessage: (msg: MessageInit) => void) {
@@ -72,7 +73,10 @@ export class RDTouch {
 		this._onTouchStart = this._handleTouchStart.bind(this);
 		this._onTouchMove = this._handleTouchMove.bind(this);
 		this._onTouchEnd = this._handleTouchEnd.bind(this);
-		this._onTouchCancel = this._handleTouchEnd.bind(this);
+		this._onTouchCancel = (e) => {
+			this.suppressTap = true;
+			this._handleTouchEnd(e);
+		};
 	}
 
 	setMode(mode: string): void {
@@ -157,6 +161,11 @@ export class RDTouch {
 	_handleTouchStart(e: RDTouchEventLike): void {
 		if (!this.enabled) return;
 		e.preventDefault();
+		if (e.touches.length === e.changedTouches.length) this.suppressTap = false;
+		if (e.touches.length > 1) {
+			this.suppressTap = true;
+			clearTimeout(this._longPressTimer ?? undefined);
+		}
 
 		if (this.mode === 'touchpad') {
 			const first = e.touches[0];
@@ -245,6 +254,7 @@ export class RDTouch {
 		const active = this._activeTouches.get(touch.identifier);
 		if (
 			active &&
+			!this.suppressTap &&
 			!this._directPressed &&
 			!this._longPressTriggered &&
 			(Math.abs(touch.clientX - active.startX) > 8 || Math.abs(touch.clientY - active.startY) > 8)
@@ -272,7 +282,7 @@ export class RDTouch {
 					this._touchpadStart &&
 					(Math.abs(touch.clientX - this._touchpadStart.x) > 8 ||
 						Math.abs(touch.clientY - this._touchpadStart.y) > 8);
-				if (!moved && this._touchpadCursor) {
+				if (!this.suppressTap && !moved && this._touchpadCursor) {
 					const p = this._touchpadCursor;
 					this._sendButton(RDInput.MOUSE_TYPE_DOWN, RDInput.MOUSE_BUTTON_LEFT, p.x, p.y);
 					this._sendButton(RDInput.MOUSE_TYPE_UP, RDInput.MOUSE_BUTTON_LEFT, p.x, p.y);
@@ -296,7 +306,7 @@ export class RDTouch {
 				if (this._directPressed) {
 					this._sendButton(RDInput.MOUSE_TYPE_UP, RDInput.MOUSE_BUTTON_LEFT, pos.x, pos.y);
 					this._dragPos = null;
-				} else {
+				} else if (!this.suppressTap) {
 					this._sendButton(RDInput.MOUSE_TYPE_DOWN, RDInput.MOUSE_BUTTON_LEFT, pos.x, pos.y);
 					this._sendButton(RDInput.MOUSE_TYPE_UP, RDInput.MOUSE_BUTTON_LEFT, pos.x, pos.y);
 				}

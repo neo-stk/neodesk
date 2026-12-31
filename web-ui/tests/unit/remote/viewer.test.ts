@@ -14,7 +14,8 @@ class FakeClient {
 	listeners = new Map<string, Listener[]>();
 	disconnected = false;
 	viewOnly = false;
-	renderer = { resize: vi.fn() };
+	renderer = { resize: vi.fn(), canvasToRemote: vi.fn(() => ({ x: 0, y: 0 })) };
+	input = { sendMessage: vi.fn() };
 	sent: string[] = [];
 	_state = 'idle';
 	constructor(
@@ -61,10 +62,12 @@ vi.mock('../../../src/lib/remote/recording/provider.ts', () => ({
 	unavailable: (err: unknown) => err
 }));
 
+const touchHook = vi.hoisted(() => ({ ctor: null as (new (...args: unknown[]) => unknown) | null }));
+const fileSheetHook = vi.hoisted(() => ({ sheet: null as Record<string, unknown> | null }));
 vi.mock('../../../src/lib/remote/viewer-client.ts', () => ({
 	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => new FakeClient(canvas, opts),
-	fileSheet: () => null,
-	touchInput: () => null,
+	fileSheet: () => fileSheetHook.sheet,
+	touchInput: () => touchHook.ctor,
 	videoDecodingSupported: () => true
 }));
 vi.mock('../../../src/lib/api/devices.ts', () => ({ getDevice: vi.fn(async () => ({})) }));
@@ -586,6 +589,29 @@ describe('the clipboard of the active session', () => {
 		return t;
 	}
 
+	test('the same paste reaches a second tab, a reconnected client and a new tab after closing the last', async () => {
+		const { v } = live();
+		await v.clipboard.fromPaste(paste('hello'));
+		v.open('900100099');
+		const other = v.active!;
+		v.attach(other, document.createElement('canvas'));
+		for (const reconnect of [false, true]) {
+			if (reconnect) v.reconnect(other);
+			const client = FakeClient.made.at(-1)!;
+			client.emit('state', 'streaming');
+			await v.clipboard.fromPaste(paste('hello'));
+			expect(client.sendClipboard).toHaveBeenCalledWith({ text: 'hello' });
+		}
+		v.closeAll();
+		v.open('900100088');
+		const reopened = v.active!;
+		v.attach(reopened, document.createElement('canvas'));
+		const freshClient = FakeClient.made.at(-1)!;
+		freshClient.emit('state', 'streaming');
+		await v.clipboard.fromPaste(paste('hello'));
+		expect(freshClient.sendClipboard).toHaveBeenCalledWith({ text: 'hello' });
+	});
+
 	test('a paste goes to the active session only while it streams with the clipboard on', async () => {
 		const { v, s, c } = setup();
 		expect(v.clipboardOff()).toBe('not_streaming');
@@ -637,5 +663,110 @@ describe('a device that is accepted by click', () => {
 		expect(s.loginError).toBe('');
 		expect(remembered.get('900100012')).toBe('kept');
 		remembered.clear();
+	});
+});
+
+describe('touch input across reconnects', () => {
+	test('reconnecting stops the old touch handler and binds a new one to the new renderer', () => {
+		const instances: Array<{
+			renderer: unknown;
+			stop: ReturnType<typeof vi.fn>;
+			start: ReturnType<typeof vi.fn>;
+		}> = [];
+		class FakeTouch {
+			start = vi.fn();
+			stop = vi.fn();
+			setMode = vi.fn();
+			constructor(
+				public canvas: HTMLCanvasElement,
+				public renderer: unknown
+			) {
+				instances.push(this);
+			}
+		}
+		const prevMaxTouch = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints');
+		const prevWidth = window.innerWidth;
+		Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+		Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });
+		touchHook.ctor = FakeTouch as unknown as new (...args: unknown[]) => unknown;
+		try {
+			const { v, s, c } = setup();
+			c.emit('state', 'streaming');
+			expect(instances).toHaveLength(1);
+			expect(instances[0]!.renderer).toBe(c.renderer);
+
+			v.reconnect(s);
+			const nextClient = FakeClient.made.at(-1)!;
+			nextClient.emit('state', 'streaming');
+
+			expect(instances[0]!.stop).toHaveBeenCalled();
+			expect(instances).toHaveLength(2);
+			expect(instances[1]!.renderer).toBe(nextClient.renderer);
+			expect(instances[1]!.start).toHaveBeenCalled();
+		} finally {
+			touchHook.ctor = null;
+			if (prevMaxTouch) Object.defineProperty(navigator, 'maxTouchPoints', prevMaxTouch);
+			else Reflect.deleteProperty(navigator, 'maxTouchPoints');
+			Object.defineProperty(window, 'innerWidth', { value: prevWidth, configurable: true });
+		}
+	});
+});
+
+describe('opening files on connect', () => {
+	test('closing a connecting session opened with filesOnConnect does not open files on the next session', async () => {
+		const sheet = { open: vi.fn(), close: vi.fn(), isOpen: () => false, _session: null };
+		fileSheetHook.sheet = sheet;
+		try {
+			const v = new Viewer({ data: data(), onleave: vi.fn() });
+			v.open('900100012', 'first', 'Ubuntu 24.04', { filesOnConnect: true });
+			const first = v.sessions[0]!;
+			v.attach(first, document.createElement('canvas'));
+			v.close('900100012', { suppressLeave: true });
+
+			v.open('900100099', 'second', 'Ubuntu 24.04');
+			const second = v.sessions[0]!;
+			v.attach(second, document.createElement('canvas'));
+			const secondClient = FakeClient.made.at(-1)!;
+			(secondClient as unknown as { fileTransfer: object }).fileTransfer = {};
+			secondClient.emit('session_start');
+			await vi.runAllTimersAsync();
+
+			expect(sheet.open).not.toHaveBeenCalled();
+			expect(v.sheet).toBeNull();
+		} finally {
+			fileSheetHook.sheet = null;
+		}
+	});
+
+	test('filesOnConnect stays bound to its own session across concurrent opens and failures', async () => {
+		const sheet = { open: vi.fn(), close: vi.fn(), isOpen: () => false, _session: null };
+		fileSheetHook.sheet = sheet;
+		try {
+			const v = new Viewer({ data: data(), onleave: vi.fn() });
+			v.open('900100012', 'first', 'Ubuntu 24.04', { filesOnConnect: true });
+			const first = v.sessions[0]!;
+			v.attach(first, document.createElement('canvas'));
+			const firstClient = FakeClient.made.at(-1)!;
+			(firstClient as unknown as { fileTransfer: object }).fileTransfer = {};
+
+			// Opening another session without filesOnConnect neither opens files for it nor clears first's flag
+			v.open('900100099', 'second', 'Ubuntu 24.04');
+			const second = v.sessions[1]!;
+			v.attach(second, document.createElement('canvas'));
+			const secondClient = FakeClient.made.at(-1)!;
+			(secondClient as unknown as { fileTransfer: object }).fileTransfer = {};
+
+			secondClient.emit('session_start');
+			await vi.runAllTimersAsync();
+			expect(sheet.open).not.toHaveBeenCalled();
+
+			// Switching back to first while it connects still opens its file sheet on connect
+			v.switchTo('900100012');
+			firstClient.emit('session_start');
+			await vi.runAllTimersAsync();
+			expect(sheet.open).toHaveBeenCalledOnce();
+		} finally {
+			fileSheetHook.sheet = null;
+		}
 	});
 });

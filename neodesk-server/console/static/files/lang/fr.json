@@ -8389,6 +8389,7 @@
     "virtual_displays": "Écrans virtuels",
     "windows_sessions": "Sessions Windows",
     "zip_too_large": "Le dossier est trop volumineux pour une archive ZIP (au plus {size}).",
+    "file_status_skipped": "Ignoré",
     "zip_too_many": "Le dossier contient trop de fichiers pour une archive ZIP (au plus {count})."
   },
   "remote_dashboard": {

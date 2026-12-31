@@ -8385,6 +8385,7 @@
     "virtual_displays": "Schermi virtuali",
     "windows_sessions": "Sessioni Windows",
     "zip_too_large": "La cartella è troppo grande per un archivio ZIP (al massimo {size}).",
+    "file_status_skipped": "Saltato",
     "zip_too_many": "La cartella contiene troppi file per un archivio ZIP (al massimo {count})."
   },
   "remote_dashboard": {

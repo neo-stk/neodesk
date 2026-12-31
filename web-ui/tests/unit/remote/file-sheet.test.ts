@@ -6,6 +6,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { CDAPFileTransfer } from '../../../src/lib/remote/client/cdap-filetransfer.ts';
 import { FileTransferModal, type FileSheetTransfer } from '../../../src/lib/remote/client/file-modal.ts';
+import { RDFileTransfer } from '../../../src/lib/remote/client/filetransfer.ts';
 import { MeshFileTransfer } from '../../../src/lib/remote/client/mesh-files.ts';
 
 type Listener = (...a: never[]) => void;
@@ -165,6 +166,114 @@ describe('the actions the sheet offers', () => {
 			newFolder: true,
 			showHidden: false
 		});
+	});
+});
+
+describe('overwrite prompts', () => {
+	test('concurrent overwrite prompts queue in order and survive closing and reopening the sheet', () => {
+		const confirmOverwrite = vi.fn();
+		const s = session('900100001', { confirmOverwrite });
+		const sheet = new FileTransferModal();
+		sheet.open(s);
+
+		s.emit('file_transfer_overwrite_prompt', { id: 1, fileName: 'first.txt' });
+		s.emit('file_transfer_overwrite_prompt', { id: 2, fileName: 'second.txt' });
+
+		const dlg = sheet._el!.querySelector<HTMLElement>('.ft-overwrite-dialog')!;
+		const msg = () => sheet._el!.querySelector('.ft-overwrite-message')!.textContent;
+		expect(dlg.hidden).toBe(false);
+		expect(msg()).toContain('first.txt');
+
+		// Closing and reopening on the same session restores the waiting prompt
+		sheet.close();
+		expect(dlg.hidden).toBe(true);
+		sheet.open(s);
+		expect(dlg.hidden).toBe(false);
+		expect(msg()).toContain('first.txt');
+
+		sheet._el!.querySelector<HTMLButtonElement>('.ft-overwrite-confirm')!.click();
+		expect(confirmOverwrite).toHaveBeenCalledWith(1, false, false);
+		expect(dlg.hidden).toBe(false);
+		expect(msg()).toContain('second.txt');
+
+		sheet._el!.querySelector<HTMLButtonElement>('.ft-overwrite-skip')!.click();
+		expect(confirmOverwrite).toHaveBeenCalledWith(2, true, false);
+		expect(dlg.hidden).toBe(true);
+		sheet.close();
+	});
+
+	test('confirmOverwrite with applyToAll resolves every pending overwrite transfer', () => {
+		const ft = new RDFileTransfer({ proto: {} as never, sendMessage: vi.fn(), emit: () => {} });
+		const first = vi.fn();
+		const second = vi.fn();
+		ft._pendingOverwrite.set(1, { resolve: first });
+		ft._pendingOverwrite.set(2, { resolve: second });
+
+		ft.confirmOverwrite(1, false, true);
+		expect(first).toHaveBeenCalledWith(false);
+		expect(second).toHaveBeenCalledWith(false);
+		expect(ft._pendingOverwrite.size).toBe(0);
+	});
+
+	test('pending overwrite prompts survive switching the sheet to another session and back', () => {
+		const ft = new RDFileTransfer({ proto: {} as never, sendMessage: vi.fn(), emit: () => {} });
+		const first = vi.fn();
+		const second = vi.fn();
+		ft._pendingOverwrite.set(1, {
+			resolve: first,
+			prompt: { id: 1, fileName: 'alpha.txt', fileSize: 10, remotePath: '/alpha.txt' }
+		});
+		ft._pendingOverwrite.set(2, {
+			resolve: second,
+			prompt: { id: 2, fileName: 'beta.txt', fileSize: 20, remotePath: '/beta.txt' }
+		});
+		vi.spyOn(ft, 'browseDir').mockImplementation(() => {});
+
+		const a = session('900100001');
+		a.client.fileTransfer = ft;
+		const b = session('900100002');
+		const sheet = new FileTransferModal();
+
+		// Switch to another session while prompts wait on session A, then switch back to A
+		sheet.open(b);
+		sheet.open(a);
+
+		const dlg = sheet._el!.querySelector<HTMLElement>('.ft-overwrite-dialog')!;
+		const msg = () => sheet._el!.querySelector('.ft-overwrite-message')!.textContent;
+		expect(dlg.hidden).toBe(false);
+		expect(msg()).toContain('alpha.txt');
+
+		sheet._el!.querySelector<HTMLButtonElement>('.ft-overwrite-confirm')!.click();
+		expect(first).toHaveBeenCalledWith(false);
+		expect(dlg.hidden).toBe(false);
+		expect(msg()).toContain('beta.txt');
+
+		sheet._el!.querySelector<HTMLButtonElement>('.ft-overwrite-skip')!.click();
+		expect(second).toHaveBeenCalledWith(true);
+		expect(dlg.hidden).toBe(true);
+		sheet.close();
+	});
+
+	test('a skipped upload shows Skipped instead of Uploaded at 100%', () => {
+		const s = session('900100001');
+		const sheet = new FileTransferModal();
+		sheet.open(s);
+
+		s.emit('file_transfer_start', { id: 10, type: 'upload', fileName: 'dup.txt', fileSize: 1024 });
+		s.emit('file_transfer_complete', {
+			id: 10,
+			type: 'upload',
+			fileName: 'dup.txt',
+			fileSize: 1024,
+			skipped: true
+		});
+
+		const row = sheet._el!.querySelector<HTMLElement>('.ft-transfer-row[data-id="10"]')!;
+		expect(row.classList.contains('done')).toBe(false);
+		expect(row.classList.contains('skipped')).toBe(true);
+		expect(row.querySelector('.ft-transfer-status')!.textContent).toBe('Skipped');
+		expect(row.querySelector<HTMLElement>('.ft-transfer-fill')!.style.width).toBe('0%');
+		sheet.close();
 	});
 });
 

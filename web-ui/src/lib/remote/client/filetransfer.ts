@@ -345,6 +345,7 @@ export interface RDFileTransferStats {
 
 interface RDPendingOverwrite {
 	resolve: (skip: boolean) => void;
+	prompt?: RDFileOverwritePromptEvent;
 }
 
 interface RDPendingDirRead {
@@ -755,6 +756,17 @@ export class RDFileTransfer {
 	}
 
 	/**
+	 * Pending overwrite prompts waiting for an operator decision, in arrival order.
+	 */
+	pendingOverwrites(): RDFileOverwritePromptEvent[] {
+		const out: RDFileOverwritePromptEvent[] = [];
+		for (const entry of this._pendingOverwrite.values()) {
+			if (entry.prompt) out.push(entry.prompt);
+		}
+		return out;
+	}
+
+	/**
 	 * Respond to overwrite prompt from UI.
 	 */
 	confirmOverwrite(id: number, skip: boolean, applyToAll?: boolean): void {
@@ -763,6 +775,10 @@ export class RDFileTransfer {
 		this._pendingOverwrite.delete(id);
 		if (applyToAll) {
 			this._overwriteStrategy = skip ? 'skip' : 'overwrite';
+			for (const [otherId, other] of Array.from(this._pendingOverwrite.entries())) {
+				this._pendingOverwrite.delete(otherId);
+				other.resolve(!!skip);
+			}
 		}
 		pending.resolve(!!skip);
 	}
@@ -1149,6 +1165,7 @@ export class RDFileTransfer {
 			});
 			transfer.downloadHandle = null;
 		}
+		this._pendingOverwrite.delete(id);
 		this._transfers.delete(id);
 
 		this._emit('file_transfer_cancelled', {
@@ -1172,6 +1189,7 @@ export class RDFileTransfer {
 			this._cancelFolderJob(this._activeFolderJob.id);
 		}
 		this._folderJobQueue = [];
+		this._pendingOverwrite.clear();
 		for (const [id] of this._transfers) {
 			this.cancelTransfer(id);
 		}
@@ -1943,15 +1961,17 @@ export class RDFileTransfer {
 				return;
 			}
 
-			this._pendingOverwrite.set(id, {
-				resolve: proceedUpload
-			});
-			this._emit('file_transfer_overwrite_prompt', {
+			const prompt: RDFileOverwritePromptEvent = {
 				id: id,
 				fileName: transfer.fileName,
 				fileSize: transfer.fileSize,
 				remotePath: transfer.remotePath
-			} satisfies RDFileOverwritePromptEvent);
+			};
+			this._pendingOverwrite.set(id, {
+				resolve: proceedUpload,
+				prompt
+			});
+			this._emit('file_transfer_overwrite_prompt', prompt);
 			return;
 		}
 

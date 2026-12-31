@@ -8391,6 +8391,7 @@
     "virtual_displays": "Màn hình ảo",
     "windows_sessions": "Phiên Windows",
     "zip_too_large": "Thư mục quá lớn cho một tệp ZIP (tối đa {size}).",
+    "file_status_skipped": "Đã bỏ qua",
     "zip_too_many": "Thư mục có quá nhiều tệp cho một tệp ZIP (tối đa {count})."
   },
   "remote_dashboard": {

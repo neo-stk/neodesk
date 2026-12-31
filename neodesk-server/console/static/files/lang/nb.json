@@ -8391,6 +8391,7 @@
     "virtual_displays": "Virtuelle skjermer",
     "windows_sessions": "Windows-økter",
     "zip_too_large": "Mappen er for stor for ett ZIP-arkiv (høyst {size}).",
+    "file_status_skipped": "Hoppet over",
     "zip_too_many": "Mappen har for mange filer for ett ZIP-arkiv (høyst {count})."
   },
   "remote_dashboard": {

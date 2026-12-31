@@ -8391,6 +8391,7 @@
     "virtual_displays": "Sanal ekranlar",
     "windows_sessions": "Windows oturumları",
     "zip_too_large": "Klasör tek bir ZIP arşivi için fazla büyük (en fazla {size}).",
+    "file_status_skipped": "Atlandı",
     "zip_too_many": "Klasörde tek bir ZIP arşivi için fazla dosya var (en fazla {count})."
   },
   "remote_dashboard": {
