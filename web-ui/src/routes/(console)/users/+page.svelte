@@ -49,12 +49,12 @@
 		getEffectiveScope,
 		listConsoleUsers,
 		listInvites,
-		listUserGroupRows,
+		listUserGroups,
 		listUserOrgs,
 		type ConsoleUser,
 		type EffectiveScope,
 		type PendingInvite,
-		type UserGroupRow,
+		type UserGroup,
 		type UserOrg
 	} from '#lib/api/users.ts';
 	import type { AccessSubject } from '#lib/api/access.ts';
@@ -190,7 +190,7 @@
 	let users = $state.raw<ConsoleUser[]>([]);
 	let loaded = $state(false);
 	let loadError = $state<string | null>(null);
-	let groups = $state.raw<UserGroupRow[]>([]);
+	let groups = $state.raw<UserGroup[]>([]);
 	let groupsState = $state<'loading' | 'ok' | 'error'>('loading');
 	/** Per account id: its device count, or 'error' */
 	const scopes = new SvelteMap<string, EffectiveScope | 'error'>();
@@ -259,7 +259,7 @@
 
 	async function loadGroups() {
 		try {
-			groups = await listUserGroupRows();
+			groups = await listUserGroups();
 			groupsState = 'ok';
 		} catch {
 			groups = [];
@@ -489,7 +489,7 @@
 	let viewAsFor = $state.raw<ConsoleUser | null>(null);
 	/** Export personal data or Erase account, for this account */
 	let personalFor = $state.raw<{ user: ConsoleUser; mode: 'export' | 'erase' } | null>(null);
-	let groupDialog = $state<{ group: UserGroupRow | null } | null>(null);
+	let groupDialog = $state<{ group: UserGroup | null } | null>(null);
 	let accessFor = $state.raw<{ subject: AccessSubject; name: string; role?: string } | null>(null);
 
 	/** A click on a row: the user's page */
@@ -540,7 +540,7 @@
 		}
 	}
 
-	async function removeGroup(g: UserGroupRow) {
+	async function removeGroup(g: UserGroup) {
 		const name = g.name || g.guid;
 		const ok = await confirm({
 			title: t('users.delete_user_group'),

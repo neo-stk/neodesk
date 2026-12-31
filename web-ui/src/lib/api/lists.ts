@@ -36,6 +36,50 @@ export const Str = v.optional(
 	''
 );
 
+/** A list that may be null or missing, [] then */
+export const List = <S extends v.GenericSchema>(item: S) =>
+	v.pipe(
+		v.optional(v.nullable(v.array(item)), null),
+		v.transform((a) => a ?? [])
+	);
+
+/** A list of texts; anything else in it is dropped */
+export const Texts = v.pipe(
+	List(v.unknown()),
+	v.transform((a) => a.filter((x) => typeof x === 'string'))
+);
+
+/** A list of ids that come as texts or numbers, as texts */
+export const Ids = v.pipe(
+	List(v.union([v.string(), v.number()])),
+	v.transform((ids) => ids.map(String))
+);
+
+/** A number, also as text; null when it is missing or no number */
+export const NumOrNull = v.optional(
+	v.pipe(
+		v.nullable(v.union([v.number(), v.string()])),
+		v.transform((n) => {
+			if (n === null || n === '') return null;
+			const num = Number(n);
+			return Number.isFinite(num) ? num : null;
+		})
+	),
+	null
+);
+
+/** A number, also as text; 0 when it is missing or no number */
+export const Num = v.optional(
+	v.pipe(
+		v.nullable(v.union([v.number(), v.string()])),
+		v.transform((n) => {
+			const x = Number(n ?? 0);
+			return Number.isFinite(x) ? x : 0;
+		})
+	),
+	0
+);
+
 /** SQLite booleans (true/false, 1/0, "1"/"0"); missing is false */
 export const Bool = v.optional(
 	v.pipe(

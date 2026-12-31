@@ -18,7 +18,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { getEnrollmentMode, type EnrollmentMode } from '#lib/api/enrollment.ts';
+	import { getEnrollmentModeInfo, type EnrollmentMode } from '#lib/api/enrollment.ts';
 	import {
 		KEY_FILE_URL,
 		getClientConfig,
@@ -91,7 +91,7 @@
 
 	async function loadMode(): Promise<void> {
 		try {
-			if (canManage) mode = await getEnrollmentMode();
+			if (canManage) mode = (await getEnrollmentModeInfo()).mode;
 		} catch {
 			mode = null;
 		} finally {

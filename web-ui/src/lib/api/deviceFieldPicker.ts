@@ -7,6 +7,7 @@
 
 import * as v from 'valibot';
 import { api, wrapped, Text } from './client.ts';
+import { List } from './lists.ts';
 
 export const DeviceFieldChoice = v.looseObject({ id: v.number(), label: Text });
 
@@ -18,18 +19,12 @@ export const DeviceField = v.looseObject({
 	org_id: Text,
 	restricted: v.optional(v.boolean(), false),
 	multiple: v.optional(v.boolean(), false),
-	choices: v.pipe(
-		v.optional(v.nullable(v.array(DeviceFieldChoice)), null),
-		v.transform((list) => list ?? [])
-	)
+	choices: List(DeviceFieldChoice)
 });
 export type DeviceField = v.InferOutput<typeof DeviceField>;
 
 const FieldList = v.looseObject({
-	fields: v.pipe(
-		v.optional(v.nullable(v.array(DeviceField)), null),
-		v.transform((list) => list ?? [])
-	)
+	fields: List(DeviceField)
 });
 
 /** Needs device.view */

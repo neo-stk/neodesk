@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
+import { NumOrNull } from './lists.ts';
 
 const Str = v.optional(
 	v.pipe(
@@ -15,18 +16,6 @@ const Str = v.optional(
 		v.transform((s) => (s === null ? '' : String(s)))
 	),
 	''
-);
-
-const Num = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => {
-			if (n === null || n === '') return null;
-			const num = Number(n);
-			return Number.isFinite(num) ? num : null;
-		})
-	),
-	null
 );
 
 /** SQLite booleans (0/1) as well as true/false; missing counts as on, as the server stores it */
@@ -45,7 +34,7 @@ export const Target = v.looseObject({
 	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),
 	name: Str,
 	host: Str,
-	port: Num,
+	port: NumOrNull,
 	url: Str,
 	check_type: v.optional(
 		v.pipe(
@@ -54,11 +43,11 @@ export const Target = v.looseObject({
 		),
 		'ping'
 	),
-	interval_ms: Num,
+	interval_ms: NumOrNull,
 	enabled: OnOff,
 	/** 'up', 'down', or '' before the first check */
 	last_status: Str,
-	last_rtt_ms: Num,
+	last_rtt_ms: NumOrNull,
 	last_check_at: Str
 });
 export type Target = v.InferOutput<typeof Target>;
@@ -88,7 +77,7 @@ export async function deleteTarget(id: string): Promise<void> {
 	await request(`/api/network/targets/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export const CheckResult = v.looseObject({ status: Str, rtt_ms: Num, error: Str });
+export const CheckResult = v.looseObject({ status: Str, rtt_ms: NumOrNull, error: Str });
 export type CheckResult = v.InferOutput<typeof CheckResult>;
 
 /** Check now (device.connect): the result of this one check */
@@ -99,9 +88,9 @@ export function checkTarget(id: string): Promise<CheckResult> {
 export const HistoryEntry = v.looseObject({
 	checked_at: Str,
 	status: Str,
-	rtt_ms: Num,
+	rtt_ms: NumOrNull,
 	error_msg: Str,
-	status_code: Num
+	status_code: NumOrNull
 });
 export type HistoryEntry = v.InferOutput<typeof HistoryEntry>;
 

@@ -28,12 +28,12 @@
 		getUser,
 		listInvites,
 		listUserActivity,
-		listUserGroupRows,
+		listUserGroups,
 		listUserOrgs,
 		type ActivityEntry,
 		type EffectiveScope,
 		type UserDetail,
-		type UserGroupRow,
+		type UserGroup,
 		type UserOrg
 	} from '#lib/api/users.ts';
 	import type { AccessSubject } from '#lib/api/access.ts';
@@ -133,7 +133,7 @@
 	let loadError = $state<{ status: number; message: string } | null>(null);
 	let scope = $state.raw<EffectiveScope | 'error' | undefined>(undefined);
 	let orgs = $state.raw<UserOrg[] | 'error' | undefined>(undefined);
-	let groups = $state.raw<UserGroupRow[]>([]);
+	let groups = $state.raw<UserGroup[]>([]);
 	let mailReady = $state(false);
 	let tokens = $state.raw<ApiToken[] | null>(null);
 	let tokensError = $state(false);
@@ -215,7 +215,7 @@
 			(o) => (orgs = o),
 			() => (orgs = 'error')
 		);
-		void listUserGroupRows().then(
+		void listUserGroups().then(
 			(g) => (groups = g),
 			() => (groups = [])
 		);

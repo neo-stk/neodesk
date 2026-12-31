@@ -9,27 +9,7 @@
 
 import * as v from 'valibot';
 import { api, TimeMsOr0 } from './client.ts';
-
-/* Fields that are always there in the output, whatever the server leaves out */
-const Str = v.pipe(
-	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
-	v.transform((s) => (s === null ? '' : String(s)))
-);
-const Bool = v.pipe(
-	v.optional(v.nullable(v.union([v.boolean(), v.number(), v.string()])), false),
-	v.transform((b) => b === true || b === 1 || b === '1' || b === 'true')
-);
-
-const Num = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()])), null),
-	v.transform((n) => (n === null || n === undefined || n === '' ? null : Number(n))),
-	v.transform((n) => (n === null || Number.isFinite(n) ? n : null))
-);
-
-const Strings = v.pipe(
-	v.optional(v.nullable(v.array(v.unknown())), []),
-	v.transform((a) => (a ?? []).filter((x): x is string => typeof x === 'string'))
-);
+import { Bool, NumOrNull, Str, Texts } from './lists.ts';
 
 /* ── Info and resources ── */
 
@@ -37,14 +17,14 @@ export const ServerInfo = v.looseObject({
 	platform: Str,
 	arch: Str,
 	node_version: Str,
-	pid: Num,
-	file_roots: Strings,
+	pid: NumOrNull,
+	file_roots: Texts,
 	/** The NeoDesk (Go) server; null when it did not answer */
 	server: v.optional(
 		v.nullable(
 			v.looseObject({
 				running: Bool,
-				uptime_seconds: Num,
+				uptime_seconds: NumOrNull,
 				version: v.optional(v.nullable(v.string()), null)
 			})
 		),
@@ -57,19 +37,22 @@ export function getServerInfo(signal?: AbortSignal) {
 	return api(ServerInfo, '/api/server-management/info', { signal });
 }
 
-const Sample = v.looseObject({ at: TimeMsOr0, cpu_percent: Num, mem_percent: Num });
+const Sample = v.looseObject({ at: TimeMsOr0, cpu_percent: NumOrNull, mem_percent: NumOrNull });
 export type Sample = v.InferOutput<typeof Sample>;
 
-const Disk = v.looseObject({ mount: Str, fs: Str, size_bytes: Num, used_bytes: Num });
+const Disk = v.looseObject({ mount: Str, fs: Str, size_bytes: NumOrNull, used_bytes: NumOrNull });
 export type Disk = v.InferOutput<typeof Disk>;
 
 export const Snapshot = v.looseObject({
-	cpu_percent: Num,
-	mem: v.optional(v.looseObject({ total_bytes: Num, used_bytes: Num, used_percent: Num }), {}),
+	cpu_percent: NumOrNull,
+	mem: v.optional(
+		v.looseObject({ total_bytes: NumOrNull, used_bytes: NumOrNull, used_percent: NumOrNull }),
+		{}
+	),
 	load: v.optional(v.array(v.union([v.number(), v.string()])), []),
-	uptime_seconds: Num,
-	node_uptime_seconds: Num,
-	cpu_count: Num,
+	uptime_seconds: NumOrNull,
+	node_uptime_seconds: NumOrNull,
+	cpu_count: NumOrNull,
 	cpu_model: Str,
 	platform: Str,
 	arch: Str,
@@ -118,9 +101,9 @@ export const FileEntry = v.looseObject({
 	type: v.optional(v.picklist(['dir', 'file', 'symlink'])),
 	is_directory: Bool,
 	is_symlink: Bool,
-	size_bytes: Num,
+	size_bytes: NumOrNull,
 	mtime: v.optional(v.unknown()),
-	mode: Num
+	mode: NumOrNull
 });
 export type FileEntry = v.InferOutput<typeof FileEntry>;
 
@@ -143,7 +126,7 @@ export function listFiles(path: string, signal?: AbortSignal) {
 
 export const FileContent = v.looseObject({
 	path: Str,
-	size_bytes: Num,
+	size_bytes: NumOrNull,
 	is_binary: Bool,
 	binary: Bool,
 	truncated: Bool,

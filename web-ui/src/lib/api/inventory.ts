@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
+import { NumOrNull } from './lists.ts';
 
 const Str = v.optional(
 	v.pipe(
@@ -17,34 +18,21 @@ const Str = v.optional(
 	''
 );
 
-/** A number the server may leave out or send as text; null when unknown */
-const Num = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => {
-			if (n === null || n === '') return null;
-			const num = Number(n);
-			return Number.isFinite(num) ? num : null;
-		})
-	),
-	null
-);
-
 export const InventoryRow = v.looseObject({
 	device_id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),
 	hostname: Str,
 	os: Str,
 	os_name: Str,
 	cpu: Str,
-	cpu_cores: Num,
-	cpu_percent: Num,
-	memory_total_bytes: Num,
-	memory_used_bytes: Num,
-	disk_count: Num,
+	cpu_cores: NumOrNull,
+	cpu_percent: NumOrNull,
+	memory_total_bytes: NumOrNull,
+	memory_used_bytes: NumOrNull,
+	disk_count: NumOrNull,
 	/** The fullest disk: its use in percent, mount point and free bytes */
-	disk_max_used_percent: Num,
+	disk_max_used_percent: NumOrNull,
 	disk_max_mount: Str,
-	disk_max_free_bytes: Num,
+	disk_max_free_bytes: NumOrNull,
 	collected_at: Str,
 	last_seen: Str,
 	source: Str
@@ -53,8 +41,8 @@ export type InventoryRow = v.InferOutput<typeof InventoryRow>;
 
 const Page = v.looseObject({
 	devices: v.optional(v.nullable(v.array(InventoryRow)), null),
-	total: Num,
-	total_pages: Num
+	total: NumOrNull,
+	total_pages: NumOrNull
 });
 
 /** The most pages read in one batch (100 rows each), as the old page did */

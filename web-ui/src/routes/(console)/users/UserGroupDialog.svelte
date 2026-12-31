@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { saveUserGroup, type UserGroupRow } from '#lib/api/users.ts';
+	import { saveUserGroup, type UserGroup } from '#lib/api/users.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -18,7 +18,7 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
 	interface Props {
-		group: UserGroupRow | null;
+		group: UserGroup | null;
 		onclose: () => void;
 		onsaved: () => void;
 	}

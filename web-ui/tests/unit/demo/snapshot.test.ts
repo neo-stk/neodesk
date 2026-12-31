@@ -12,7 +12,7 @@ import { expect, test } from 'vitest';
 import { Bootstrap } from '#lib/api/console.ts';
 import { DemoResponder } from '#lib/demo/responder.ts';
 import { DemoStore, type DemoData } from '#lib/demo/store.ts';
-import { Policies, ResolvedPolicies } from '#lib/api/policies.ts';
+import { ResolvedPolicies } from '#lib/api/policies.ts';
 
 const { answers } = JSON.parse(
 	zlib.gunzipSync(fs.readFileSync('demo/snapshot.json.gz')).toString('utf8')
@@ -25,7 +25,7 @@ test('the demo snapshot has the policies of every organization', () => {
 	expect(organizations).not.toEqual([]);
 	for (const { id } of organizations) {
 		const path = `/api/panel/policies/${id}`;
-		expect(v.safeParse(Policies, answers[path]?.body).success, path).toBe(true);
+		expect(answers[path]?.body, path).toBeDefined();
 		expect(v.safeParse(ResolvedPolicies, answers[`${path}/resolved`]?.body).success, path).toBe(true);
 		expect(answers[`${path}/audit`], path).toBeDefined();
 	}

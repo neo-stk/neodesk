@@ -10,20 +10,12 @@
  */
 
 import * as v from 'valibot';
-import { api, ApiError, clientMessages, request } from './client.ts';
+import { api, ApiError, checked, clientMessages, request, wrapped } from './client.ts';
+import { List } from './lists.ts';
 import { WakeRoute } from '#lib/util/wake-route.ts';
 
 const OptNum = v.optional(v.nullable(v.number()));
 const OptStr = v.optional(v.nullable(v.string()));
-
-/** A toolkit answer's data, checked */
-function toolkit<S extends v.GenericSchema>(inner: S) {
-	return v.pipe(
-		v.looseObject({ success: v.optional(v.boolean()), data: v.optional(v.unknown()) }),
-		v.transform((o) => o.data),
-		inner
-	);
-}
 
 async function post<S extends v.GenericSchema>(
 	inner: S,
@@ -38,10 +30,7 @@ async function post<S extends v.GenericSchema>(
 			200
 		);
 	}
-	const parsed = v.safeParse(toolkit(inner), raw);
-	if (!parsed.success)
-		throw new ApiError(clientMessages.invalid, 200, { code: 'invalid_response', data: raw });
-	return parsed.output;
+	return checked(wrapped(inner), raw, path, 'POST');
 }
 
 /* ── Network checks ── */
@@ -80,13 +69,9 @@ export function http(url: string) {
 	return api(HttpResult, '/api/network/http', { method: 'POST', body: { url } });
 }
 
-const Addresses = v.optional(v.nullable(v.union([v.string(), v.array(v.string())])));
 export const ResolveResult = v.pipe(
-	v.looseObject({ host: OptStr, addresses: Addresses, address: Addresses, ip: Addresses }),
-	v.transform((o) => {
-		const a = o.addresses ?? o.address ?? o.ip ?? [];
-		return { host: o.host ?? '', addresses: (Array.isArray(a) ? a : [a]).filter(Boolean) };
-	})
+	v.looseObject({ host: OptStr, ip: OptStr }),
+	v.transform((o) => ({ host: o.host ?? '', addresses: o.ip ? [o.ip] : [] }))
 );
 export function resolve(host: string) {
 	return api(ResolveResult, '/api/network/resolve', { method: 'POST', body: { host } });
@@ -206,23 +191,14 @@ export const DbStats = v.pipe(
 		type: OptStr,
 		size_bytes: v.optional(v.nullable(v.number())),
 		last_backup: OptStr,
-		tables: v.optional(
-			v.nullable(
-				v.union([
-					v.array(v.looseObject({ name: v.string(), count: NumLikeOpt })),
-					v.record(v.string(), NumLikeOpt)
-				])
-			)
-		)
+		tables: List(v.looseObject({ name: v.string(), count: NumLikeOpt }))
 	}),
 	v.transform((o) => ({
 		type: o.type ?? '',
 		/** null when the server does not know it */
 		size_bytes: o.size_bytes ?? null,
 		last_backup: o.last_backup ?? '',
-		tables: Array.isArray(o.tables)
-			? o.tables.map((x) => ({ name: x.name, count: Number(x.count) || 0 }))
-			: Object.entries(o.tables ?? {}).map(([name, count]) => ({ name, count: Number(count) || 0 }))
+		tables: o.tables.map((x) => ({ name: x.name, count: Number(x.count) || 0 }))
 	}))
 );
 export function databaseStats() {

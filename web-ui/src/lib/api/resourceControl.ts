@@ -51,17 +51,8 @@ export const Compliance = v.looseObject({
 });
 export type Compliance = v.InferOutput<typeof Compliance>;
 
-const ComplianceAnswer = v.pipe(
-	v.unknown(),
-	v.transform((o) => {
-		const inner = o && typeof o === 'object' ? (o as Record<string, unknown>).data : undefined;
-		return inner && typeof inner === 'object' ? inner : o;
-	}),
-	Compliance
-);
-
 export async function getCompliance(signal?: AbortSignal): Promise<Compliance> {
-	return api(ComplianceAnswer, '/api/panel/resource-control/compliance', { signal });
+	return api(Compliance, '/api/panel/resource-control/compliance', { signal });
 }
 
 /** A rules answer: the rules by kind (null when there are none) and, for a device, where each kind comes from */

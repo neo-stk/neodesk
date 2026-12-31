@@ -33,7 +33,6 @@ vi.mock('../../../src/lib/api/devices.ts', () => ({ getDevice: vi.fn(async () =>
 vi.mock('../../../src/lib/api/remote.ts', () => ({
 	acceptCertificate: vi.fn(),
 	getBillingCheck: vi.fn(async () => null),
-	getConnectPassword: vi.fn(async () => ''),
 	getPendingBillingSession: vi.fn(async () => null),
 	submitWorkReport: vi.fn()
 }));

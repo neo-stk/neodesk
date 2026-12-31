@@ -14,8 +14,6 @@ import { api, BoolLike, NumLike, Ok, Text } from './client.ts';
 export const TICKET_STATUSES = ['open', 'in_progress', 'resolved', 'closed'] as const;
 export const TICKET_PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
 export const TICKET_CATEGORIES = ['general', 'hardware', 'software', 'network', 'access', 'other'] as const;
-export type TicketStatus = (typeof TICKET_STATUSES)[number];
-export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
 
 /** The largest attachment the server keeps (MAX_ATTACHMENT_SIZE) */
 export const MAX_ATTACHMENT_BYTES = LIMITS.ticketAttachmentBytes;

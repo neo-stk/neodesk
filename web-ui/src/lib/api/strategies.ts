@@ -6,6 +6,7 @@
 
 import * as v from 'valibot';
 import { api, wrapped, Text, Ok } from './client.ts';
+import { List } from './lists.ts';
 
 const enc = encodeURIComponent;
 
@@ -50,10 +51,7 @@ export const Strategy = v.looseObject({
 });
 export type Strategy = v.InferOutput<typeof Strategy>;
 
-const StrList = v.pipe(
-	v.optional(v.nullable(v.array(v.string())), null),
-	v.transform((a) => a ?? [])
-);
+const StrList = List(v.string());
 const Count = v.pipe(
 	v.optional(v.nullable(v.number()), null),
 	v.transform((n) => n ?? 0)

@@ -3,7 +3,7 @@
  * server's /api/org/{id}/policy): five groups per organization, each saved
  * on its own, and the change log the Go server keeps in memory.
  *
- * listOrgs and the two counts read /api/panel/org (routes/organizations.routes.js);
+ * listOrgs and countOrgDevices read /api/panel/org (routes/organizations.routes.js);
  * they are here only for the Policies page and can move to an
  * organizations API file when that page is ported.
  */
@@ -24,31 +24,6 @@ const OrgList = listIn(Org, 'organizations', 'data');
 
 export async function listOrgs(signal?: AbortSignal): Promise<Org[]> {
 	return api(OrgList, '/api/panel/org', { signal });
-}
-
-const Group = v.optional(v.nullable(v.record(v.string(), v.unknown())), null);
-
-/** One organization's policies by group; a group never saved is {} (or missing) */
-export const Policies = v.looseObject({
-	connection: Group,
-	features: Group,
-	security: Group,
-	network: Group,
-	update: Group
-});
-export type Policies = v.InferOutput<typeof Policies>;
-
-const PoliciesAnswer = v.pipe(
-	v.unknown(),
-	v.transform((o) => {
-		const inner = o && typeof o === 'object' ? (o as Record<string, unknown>).data : undefined;
-		return inner && typeof inner === 'object' && !Array.isArray(inner) ? inner : o;
-	}),
-	Policies
-);
-
-export async function getPolicies(orgId: string, signal?: AbortSignal): Promise<Policies> {
-	return api(PoliciesAnswer, `/api/panel/policies/${enc(orgId)}`, { signal });
 }
 
 /** PUT one group; the server stores the body as it is */
@@ -148,9 +123,4 @@ const Listed = (key: string) =>
 /** Devices in the organization (any signed-in user) */
 export async function countOrgDevices(orgId: string, signal?: AbortSignal): Promise<number> {
 	return api(Listed('devices'), `/api/panel/org/${enc(orgId)}/devices`, { signal });
-}
-
-/** People in the organization (needs user.view and org.manage_users) */
-export async function countOrgUsers(orgId: string, signal?: AbortSignal): Promise<number> {
-	return api(Listed('users'), `/api/panel/org/${enc(orgId)}/users`, { signal });
 }

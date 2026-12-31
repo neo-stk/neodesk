@@ -7,6 +7,7 @@
 
 import * as v from 'valibot';
 import { api, Text } from './client.ts';
+import { NumOrNull, Texts } from './lists.ts';
 
 export const Package = v.looseObject({
 	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),
@@ -75,20 +76,11 @@ const Str = v.pipe(
 	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
 	v.transform((s) => (s === null ? '' : String(s)))
 );
-const Num = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()])), null),
-	v.transform((n) => (n === null || n === '' ? null : Number(n))),
-	v.transform((n) => (n === null || Number.isFinite(n) ? n : null))
-);
 const Bool = v.pipe(
 	v.optional(v.nullable(v.union([v.boolean(), v.number(), v.string()])), false),
 	v.transform((b) => b === true || b === 1 || b === '1' || b === 'true')
 );
 const Id = v.pipe(v.union([v.string(), v.number()]), v.transform(String));
-const StrList = v.pipe(
-	v.optional(v.nullable(v.array(v.unknown())), []),
-	v.transform((a) => (a ?? []).filter((x): x is string => typeof x === 'string'))
-);
 const listOf = <S extends v.GenericSchema>(key: string, item: S) =>
 	v.pipe(
 		v.looseObject({ [key]: v.optional(v.nullable(v.array(item)), []) }),
@@ -111,10 +103,10 @@ export const BillingPackage = v.looseObject({
 	id: Id,
 	name: Str,
 	description: Str,
-	included_minutes: Num,
-	rounding_minutes: Num,
+	included_minutes: NumOrNull,
+	rounding_minutes: NumOrNull,
 	/** per hour, in minor units of currency */
-	overage_rate_minor: Num,
+	overage_rate_minor: NumOrNull,
 	currency: Str,
 	rules: v.optional(v.nullable(PackageRules), null)
 });
@@ -143,15 +135,18 @@ export function deletePackage(id: string) {
 
 export const Preview = v.looseObject({
 	period_ym: Str,
-	available_periods: StrList,
-	companies: StrList,
-	device_count: Num,
-	included_limit: Num,
-	included_minutes_used: Num,
-	remaining_minutes: Num,
-	overage_minutes: Num,
+	available_periods: Texts,
+	companies: Texts,
+	device_count: NumOrNull,
+	included_limit: NumOrNull,
+	included_minutes_used: NumOrNull,
+	remaining_minutes: NumOrNull,
+	overage_minutes: NumOrNull,
 	/** The month's overage amount, one entry per currency: never added across currencies */
-	overage_totals: v.optional(v.nullable(v.array(v.looseObject({ currency: Str, amount_minor: Num }))), []),
+	overage_totals: v.optional(
+		v.nullable(v.array(v.looseObject({ currency: Str, amount_minor: NumOrNull }))),
+		[]
+	),
 	timezone: Str
 });
 export type Preview = v.InferOutput<typeof Preview>;
@@ -172,11 +167,11 @@ export const Contract = v.looseObject({
 	package_id: Str,
 	package_name: Str,
 	status: Str,
-	remaining_minutes: Num,
+	remaining_minutes: NumOrNull,
 	/** per hour, in minor units of currency (the package's) */
-	hourly_rate_minor: Num,
+	hourly_rate_minor: NumOrNull,
 	/** null: the package's overage rate */
-	overage_rate_minor: Num,
+	overage_rate_minor: NumOrNull,
 	currency: Str,
 	valid_from: Str,
 	valid_until: Str,
@@ -226,15 +221,15 @@ export const BillingSession = v.looseObject({
 	billing_phase: Str,
 	started_at: Str,
 	ended_at: Str,
-	raw_seconds: Num,
-	billed_minutes: Num,
-	included_minutes_used: Num,
-	overage_minutes: Num,
+	raw_seconds: NumOrNull,
+	billed_minutes: NumOrNull,
+	included_minutes_used: NumOrNull,
+	overage_minutes: NumOrNull,
 	/** minor units of currency */
-	amount_included_minor: Num,
-	amount_overage_minor: Num,
+	amount_included_minor: NumOrNull,
+	amount_overage_minor: NumOrNull,
 	currency: Str,
-	clock_offset_ms_at_start: Num,
+	clock_offset_ms_at_start: NumOrNull,
 	clock_synced_at_start: Bool
 });
 export type BillingSession = v.InferOutput<typeof BillingSession>;
@@ -280,15 +275,15 @@ export function writeReport(
 export const SessionPause = v.looseObject({
 	from: Str,
 	to: Str,
-	seconds: Num,
-	unbilled_seconds: Num
+	seconds: NumOrNull,
+	unbilled_seconds: NumOrNull
 });
 export type SessionPause = v.InferOutput<typeof SessionPause>;
 
 export const Breakdown = v.looseObject({
 	pauses: v.optional(v.nullable(v.array(SessionPause)), []),
-	unbilled_seconds: Num,
-	rules: StrList
+	unbilled_seconds: NumOrNull,
+	rules: Texts
 });
 export type Breakdown = v.InferOutput<typeof Breakdown>;
 

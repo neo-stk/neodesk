@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
+import { NumOrNull } from './lists.ts';
 
 /* Every key comes out set (a default when the server leaves it out), so the page reads plain values */
 
@@ -84,13 +85,7 @@ const Port = v.optional(
 );
 
 /** Seconds the console has been running; null when missing */
-const Seconds = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => (n === null || n === '' || !Number.isFinite(Number(n)) ? null : Number(n)))
-	),
-	null
-);
+const Seconds = NumOrNull;
 
 export const ApplianceHealth = v.looseObject({
 	disk: v.optional(

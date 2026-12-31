@@ -215,22 +215,11 @@ export function changeRollout(body: RolloutChange): Promise<Rollout> {
 	return api(Rollout, rolloutPath, { method: 'PUT', body });
 }
 
-/**
- * Whether an ungrouped Companion needs the admin's approval before it
- * updates, and the release it updates to while approval is on ('' for none
- * yet). From the rollout state; needs an admin.
- */
+/** What a change of the approval answers, of the rollout state */
 const RolloutApproval = v.looseObject({
 	require_approval: v.optional(v.nullable(v.boolean()), false),
 	approved_tag: v.optional(v.nullable(v.string()), '')
 });
-
-export async function getRolloutApproval(
-	signal?: AbortSignal
-): Promise<{ requireApproval: boolean; approvedTag: string }> {
-	const out = await api(RolloutApproval, rolloutPath, { signal });
-	return { requireApproval: !!out.require_approval, approvedTag: out.approved_tag ?? '' };
-}
 
 /** Turn approval before rollout on or off. Needs an admin. */
 export async function setApproval(on: boolean): Promise<void> {

@@ -13,7 +13,6 @@ const flag = v.boolean();
 const texts = v.array(text);
 const scope = v.picklist(['server', 'organization']);
 export const eventModes = ['file', 'api', 'syslog'] as const;
-export type EventMode = (typeof eventModes)[number];
 const nullableList = <S extends v.GenericSchema>(item: S) =>
 	v.pipe(
 		v.nullable(v.array(item)),
@@ -553,7 +552,6 @@ const plannedJob = v.object({
 	wait: text,
 	code: text
 });
-export type PlannedJob = v.InferOutput<typeof plannedJob>;
 const rolloutPlan = v.object({
 	state: v.optional(text, ''),
 	stopped: v.optional(v.nullable(rolloutStop), null),

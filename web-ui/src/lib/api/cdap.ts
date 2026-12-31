@@ -14,7 +14,7 @@
  */
 
 import * as v from 'valibot';
-import { ApiError, BoolLike, Text, api, clientMessages, request } from './client.ts';
+import { ApiError, BoolLike, Text, api, checked, request } from './client.ts';
 
 const enc = encodeURIComponent;
 
@@ -45,15 +45,6 @@ async function get(path: string, opts: { signal?: AbortSignal; query?: Record<st
 	return unwrap(data);
 }
 
-function parse<S extends v.GenericSchema>(schema: S, data: unknown, path: string): v.InferOutput<S> {
-	const r = v.safeParse(schema, data);
-	if (!r.success) {
-		console.error('Unexpected response', path, r.issues[0] ? v.getDotPath(r.issues[0]) : '');
-		throw new ApiError(clientMessages.invalid, 200, { code: 'invalid_response', data });
-	}
-	return r.output;
-}
-
 const Num = v.pipe(
 	v.optional(v.nullable(v.union([v.number(), v.string()])), 0),
 	v.transform((n) => {
@@ -73,7 +64,7 @@ export const GatewayStatus = v.looseObject({
 export type GatewayStatus = v.InferOutput<typeof GatewayStatus>;
 
 export async function getGatewayStatus(signal?: AbortSignal): Promise<GatewayStatus> {
-	return parse(GatewayStatus, await get('/api/cdap/status', { signal }), '/api/cdap/status');
+	return checked(GatewayStatus, await get('/api/cdap/status', { signal }), '/api/cdap/status');
 }
 
 const Toggle = v.looseObject({
@@ -87,7 +78,7 @@ export async function toggleGateway(enabled: boolean) {
 	const data = await request('/api/cdap/toggle', { method: 'POST', body: { enabled } });
 	const err = failed(data);
 	if (err) throw err;
-	return parse(Toggle, data, '/api/cdap/toggle');
+	return checked(Toggle, data, '/api/cdap/toggle');
 }
 
 /* ── Devices ── */
@@ -113,7 +104,7 @@ export const CdapDevice = v.looseObject({
 export type CdapDevice = v.InferOutput<typeof CdapDevice>;
 
 export async function listCdapDevices(signal?: AbortSignal): Promise<CdapDevice[]> {
-	const out = parse(
+	const out = checked(
 		v.looseObject({ devices: v.optional(v.nullable(v.array(CdapDevice)), []) }),
 		await get('/api/cdap/devices', { signal }),
 		'/api/cdap/devices'
@@ -122,7 +113,7 @@ export async function listCdapDevices(signal?: AbortSignal): Promise<CdapDevice[
 }
 
 export async function getCdapDevice(id: string, signal?: AbortSignal): Promise<CdapDevice> {
-	return parse(CdapDevice, await get(`/api/cdap/devices/${enc(id)}`, { signal }), 'device');
+	return checked(CdapDevice, await get(`/api/cdap/devices/${enc(id)}`, { signal }), 'device');
 }
 
 /** The device's manifest as it sent it (loose; model.ts reads it), null when it has none */
@@ -186,7 +177,7 @@ export const CdapAlert = v.looseObject({
 export type CdapAlert = v.InferOutput<typeof CdapAlert>;
 
 export async function getAlerts(deviceId: string, signal?: AbortSignal): Promise<CdapAlert[]> {
-	const out = parse(
+	const out = checked(
 		v.looseObject({ alerts: v.optional(v.nullable(v.array(CdapAlert)), []) }),
 		await get('/api/cdap/alerts', { signal, query: { device_id: deviceId } }),
 		'/api/cdap/alerts'
@@ -206,7 +197,7 @@ export const LinkedPeer = v.looseObject({
 export type LinkedPeer = v.InferOutput<typeof LinkedPeer>;
 
 export async function getLinkedPeers(id: string, signal?: AbortSignal): Promise<LinkedPeer[]> {
-	const out = parse(
+	const out = checked(
 		v.looseObject({ linked: v.optional(v.nullable(v.array(LinkedPeer)), []) }),
 		await get(`/api/cdap/devices/${enc(id)}/linked`, { signal }),
 		'linked'

@@ -9,7 +9,7 @@
 
 import * as v from 'valibot';
 import { api, Ok, wrapped } from './client.ts';
-import { Bool, Str } from './lists.ts';
+import { Bool, List, Str } from './lists.ts';
 
 const Num = v.optional(
 	v.pipe(
@@ -21,15 +21,6 @@ const Num = v.optional(
 	),
 	0
 );
-
-const listOf = <S extends v.GenericSchema>(item: S) =>
-	v.optional(
-		v.pipe(
-			v.nullable(v.array(item)),
-			v.transform((x) => (x ?? []) as v.InferOutput<S>[])
-		),
-		[]
-	);
 
 /** The rules a member may have, as the apps number them */
 export const RULES = [1, 2, 3] as const;
@@ -48,7 +39,7 @@ export const SharedBook = v.looseObject({
 	/** null once the owner's account was deleted */
 	owner: v.optional(v.nullable(BookAccount), null),
 	entries: Num,
-	members: listOf(BookMember),
+	members: List(BookMember),
 	/** The account's own rule: 3 owner, 0 none (it manages every book) */
 	rule: Num,
 	/** Devices may add themselves with RustDesk's preset address book options */
@@ -61,7 +52,7 @@ export const SharedBook = v.looseObject({
 export type SharedBook = v.InferOutput<typeof SharedBook>;
 
 export const BookList = v.looseObject({
-	books: listOf(SharedBook),
+	books: List(SharedBook),
 	can_create: Bool,
 	manage_all: Bool
 });
@@ -75,7 +66,7 @@ export function listBooks(signal?: AbortSignal): Promise<BookList> {
 
 /** The accounts the signed-in account may add as members */
 export async function listBookAccounts(signal?: AbortSignal): Promise<BookAccount[]> {
-	return api(wrapped(listOf(BookAccount)), '/api/address-books/accounts', { signal });
+	return api(wrapped(List(BookAccount)), '/api/address-books/accounts', { signal });
 }
 
 export interface BookInput {

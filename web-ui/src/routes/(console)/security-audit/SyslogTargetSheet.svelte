@@ -12,12 +12,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import {
-		createSyslogTarget,
-		listEventTypes,
-		updateSyslogTarget,
-		type SyslogTarget
-	} from '#lib/api/forwarding.ts';
+	import { createSyslogTarget, updateSyslogTarget, type SyslogTarget } from '#lib/api/forwarding.ts';
+	import { listEventTypes } from '#lib/api/integrations.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		AUDIT_EVENT,

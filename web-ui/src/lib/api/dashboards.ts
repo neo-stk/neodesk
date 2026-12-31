@@ -16,17 +16,13 @@ import {
 	type SharedBoard
 } from '#lib/dashboard/model.ts';
 import { api, Ok, wrapped } from './client.ts';
-
-const Strings = v.pipe(
-	v.optional(v.nullable(v.array(v.unknown())), null),
-	v.transform((a) => (a ?? []).filter((x): x is string => typeof x === 'string'))
-);
+import { Texts } from './lists.ts';
 
 const Own = v.pipe(
 	v.looseObject({
 		boards: v.optional(v.nullable(v.array(v.unknown())), null),
 		active: v.optional(v.nullable(v.string()), ''),
-		hidden: Strings
+		hidden: Texts
 	}),
 	v.transform((o): OwnBoards => ({
 		boards: (o.boards ?? []).map(readBoard).filter((b): b is Board => !!b),

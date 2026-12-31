@@ -8,101 +8,77 @@
 
 import * as v from 'valibot';
 import { api, Ok, wrapped } from './client.ts';
-import { Bool, Str } from './lists.ts';
-
-/* Every member is there in the output, whatever the server leaves out */
-const Text = Str;
-const BoolLike = Bool;
-
-const Num = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => {
-			const x = Number(n ?? 0);
-			return Number.isFinite(x) ? x : 0;
-		})
-	),
-	0
-);
+import { Bool, List, Num, Str } from './lists.ts';
 
 export const RelayNode = v.looseObject({
-	id: Text,
-	name: Text,
-	site_id: Text,
-	online: BoolLike,
-	version: Text,
-	last_seen: Text,
-	created_at: Text,
-	lan_addr: Text,
-	public_addr: Text,
+	id: Str,
+	name: Str,
+	site_id: Str,
+	online: Bool,
+	version: Str,
+	last_seen: Str,
+	created_at: Str,
+	lan_addr: Str,
+	public_addr: Str,
 	active_sessions: Num,
 	up_bytes: Num,
 	down_bytes: Num,
 	/** How many devices reach the server through the node now (a site without internet access) */
 	forwarded_devices: Num,
-	revoked: BoolLike,
-	revoked_at: Text
+	revoked: Bool,
+	revoked_at: Str
 });
 export type RelayNode = v.InferOutput<typeof RelayNode>;
 
-export const SiteNetwork = v.looseObject({ cidr: Text, kind: Text });
+export const SiteNetwork = v.looseObject({ cidr: Str, kind: Str });
 export type SiteNetwork = v.InferOutput<typeof SiteNetwork>;
 
-const listOf = <S extends v.GenericSchema>(item: S) =>
-	v.optional(
-		v.pipe(
-			v.nullable(v.array(item)),
-			v.transform((x) => (x ?? []) as v.InferOutput<S>[])
-		),
-		[]
-	);
-
 export const Site = v.looseObject({
-	id: Text,
-	name: Text,
-	org_id: Text,
-	org_name: Text,
-	vpn_group: Text,
-	created_at: Text,
-	networks: listOf(SiteNetwork),
-	nodes: listOf(RelayNode),
+	id: Str,
+	name: Str,
+	org_id: Str,
+	org_name: Str,
+	vpn_group: Str,
+	created_at: Str,
+	networks: List(SiteNetwork),
+	nodes: List(RelayNode),
 	devices: Num
 });
 export type Site = v.InferOutput<typeof Site>;
 
-export const SiteOrg = v.looseObject({ id: Text, name: Text });
+export const SiteOrg = v.looseObject({ id: Str, name: Str });
 export type SiteOrg = v.InferOutput<typeof SiteOrg>;
 
 export const SiteList = v.looseObject({
-	sites: listOf(Site),
-	nodes_enabled: BoolLike,
-	organizations: listOf(SiteOrg),
-	unassigned: BoolLike
+	sites: List(Site),
+	nodes_enabled: Bool,
+	organizations: List(SiteOrg),
+	unassigned: Bool
 });
 export type SiteList = v.InferOutput<typeof SiteList>;
 
 export const EnrollmentToken = v.looseObject({
-	token: Text,
-	join: Text,
-	server: Text,
-	command: Text,
-	expires_at: Text,
-	commands: v.looseObject({ linux: Text, docker: Text, windows: Text })
+	token: Str,
+	join: Str,
+	server: Str,
+	command: Str,
+	expires_at: Str,
+	commands: v.looseObject({ linux: Str, docker: Str, windows: Str })
 });
 export type EnrollmentToken = v.InferOutput<typeof EnrollmentToken>;
 
 export const Reachability = v.looseObject({
-	from: Text,
-	to: Text,
-	via: Text,
-	ok: BoolLike,
+	from: Str,
+	to: Str,
+	via: Str,
+	ok: Bool,
 	rtt_ms: Num,
-	checked_at: Text
+	checked_at: Str
 });
 export type Reachability = v.InferOutput<typeof Reachability>;
 
 /** A site named in a device or folder answer */
-export const SiteRef = v.looseObject({ id: Text, name: Text });
+export const SiteRef = v.looseObject({ id: Str, name: Str });
 export type SiteRef = v.InferOutput<typeof SiteRef>;
 
 const enc = encodeURIComponent;
@@ -136,7 +112,7 @@ export async function saveNetworks(
 	networks: { cidr: string; kind: string }[]
 ): Promise<SiteNetwork[]> {
 	const out = await api(
-		wrapped(v.looseObject({ networks: listOf(SiteNetwork) })),
+		wrapped(v.looseObject({ networks: List(SiteNetwork) })),
 		`/api/sites/${enc(id)}/networks`,
 		{ method: 'PUT', body: { networks } }
 	);
@@ -159,13 +135,9 @@ export function renameNode(id: string, name: string): Promise<RelayNode> {
 }
 
 export async function listReachability(signal?: AbortSignal): Promise<Reachability[]> {
-	const out = await api(
-		wrapped(v.looseObject({ results: listOf(Reachability) })),
-		'/api/sites/reachability',
-		{
-			signal
-		}
-	);
+	const out = await api(wrapped(v.looseObject({ results: List(Reachability) })), '/api/sites/reachability', {
+		signal
+	});
 	return out.results;
 }
 

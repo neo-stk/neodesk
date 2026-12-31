@@ -133,8 +133,9 @@ describe('reading results', () => {
 			host: 'a',
 			addresses: ['1.1.1.1']
 		});
-		expect(v.parse(ResolveResult, { addresses: ['1', '2'] }).addresses).toEqual(['1', '2']);
-		expect(v.parse(DbStats, { type: 'SQLite', tables: { peers: '3' }, size_bytes: 1024 })).toEqual({
+		expect(
+			v.parse(DbStats, { type: 'SQLite', tables: [{ name: 'peers', count: 3 }], size_bytes: 1024 })
+		).toEqual({
 			type: 'SQLite',
 			size_bytes: 1024,
 			last_backup: '',

@@ -9,11 +9,9 @@
 import * as v from 'valibot';
 import { setCustomRoles } from '#lib/state/custom-roles.svelte.ts';
 import { api, ApiError, Ok, wrapped } from './client.ts';
+import { List } from './lists.ts';
 
-const Strings = v.pipe(
-	v.optional(v.nullable(v.array(v.string())), null),
-	v.transform((a) => a ?? [])
-);
+const Strings = List(v.string());
 
 export const RoleInfo = v.looseObject({
 	name: v.string(),
@@ -68,7 +66,7 @@ export async function listRoles(
 	const out = await api(
 		wrapped(
 			v.looseObject({
-				roles: v.optional(v.nullable(v.array(RoleInfo)), null),
+				roles: List(RoleInfo),
 				all_permissions: Strings,
 				requires: Requires
 			})
@@ -76,7 +74,7 @@ export async function listRoles(
 		'/api/panel/roles',
 		{ signal }
 	);
-	const roles = out.roles ?? [];
+	const roles = out.roles;
 	// Every role list of the console names custom roles by label
 	setCustomRoles(roles);
 	return { roles, all: out.all_permissions, requires: out.requires };
@@ -105,27 +103,11 @@ export type RoleOverride = v.InferOutput<typeof RoleOverride>;
 /** Needs server.config */
 export async function listOverrides(signal?: AbortSignal): Promise<RoleOverride[]> {
 	const out = await api(
-		wrapped(v.looseObject({ overrides: v.optional(v.nullable(v.array(RoleOverride)), null) })),
+		wrapped(v.looseObject({ overrides: List(RoleOverride) })),
 		'/api/panel/role-permissions',
 		{ signal }
 	);
-	return out.overrides ?? [];
-}
-
-/** Allow or deny one permission for a role. Needs a super admin */
-export function setOverride(role: string, permission: string, granted: boolean) {
-	return api(Ok, '/api/panel/role-permissions', { method: 'POST', body: { role, permission, granted } });
-}
-
-/** Back to the role's default for one permission. Needs a super admin */
-export function clearOverride(role: string, permission: string) {
-	return api(
-		Ok,
-		`/api/panel/role-permissions/${encodeURIComponent(role)}/${encodeURIComponent(permission)}`,
-		{
-			method: 'DELETE'
-		}
-	);
+	return out.overrides;
 }
 
 /** One change of a batch: allow (true), deny (false) or back to the role's default (null) */
@@ -151,14 +133,10 @@ export async function saveRoleChanges(
 	role: string,
 	changes: RoleChange[]
 ): Promise<{ previous: RoleChange[]; permissions: string[] }> {
-	const out = await api(wrapped(BatchAnswer), '/api/panel/role-permissions/batch', {
+	return api(wrapped(BatchAnswer), '/api/panel/role-permissions/batch', {
 		method: 'POST',
-		body: { role, changes: changes.map((c) => ({ permission: c.permission, granted: c.granted })) }
+		body: { role, changes }
 	});
-	return {
-		previous: out.previous.map((c) => ({ permission: c.permission, granted: c.granted })),
-		permissions: out.permissions
-	};
 }
 
 /* ── Custom roles ── */

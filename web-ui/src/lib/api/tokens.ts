@@ -5,6 +5,7 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
+import { Num } from './lists.ts';
 
 const Text = v.optional(
 	v.pipe(
@@ -13,14 +14,6 @@ const Text = v.optional(
 	),
 	''
 );
-const Num = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => (n === null || n === '' ? 0 : Number(n) || 0))
-	),
-	0
-);
-
 export const DeviceToken = v.object({
 	id: v.pipe(v.union([v.number(), v.string()]), v.transform(String)),
 	name: Text,

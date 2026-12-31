@@ -64,7 +64,6 @@ export async function fleetAvailability(signal?: AbortSignal): Promise<boolean |
 /* ── Resources ── */
 
 export const RESOURCE_TYPES = ['printer', 'network_drive', 'dns', 'vpn', 'proxy'] as const;
-export type ResourceType = (typeof RESOURCE_TYPES)[number];
 
 export const Resource = v.looseObject({
 	id: Id,
@@ -222,18 +221,6 @@ export function runTask(id: string) {
 /** Cancel the task's open run: devices that haven't started it skip it */
 export function cancelTask(id: string) {
 	return api(Ok, `/api/panel/fleet/tasks/${enc(id)}/cancel`, { method: 'POST' });
-}
-
-/** A task's output text ('' when it has none yet) */
-export async function taskOutput(id: string, signal?: AbortSignal): Promise<string> {
-	const out = await api(
-		v.looseObject({ output: Str, log: Str }),
-		`/api/panel/fleet/tasks/${enc(id)}/output`,
-		{
-			signal
-		}
-	);
-	return out.output || out.log;
 }
 
 /** A task's last run: each device's state and output, and all of it as one text */

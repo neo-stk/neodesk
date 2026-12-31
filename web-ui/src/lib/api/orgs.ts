@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
+import { List } from './lists.ts';
 
 const enc = (s: string) => encodeURIComponent(s);
 
@@ -199,10 +200,7 @@ export const OrgDeviceGroup = v.looseObject({
 	source_type: Str,
 	tag_filter: Str,
 	member_count: Num,
-	allowed_user_groups: v.pipe(
-		v.optional(v.nullable(v.array(v.looseObject({ guid: Str, name: Str }))), null),
-		v.transform((a) => a ?? [])
-	)
+	allowed_user_groups: List(v.looseObject({ guid: Str, name: Str }))
 });
 export type OrgDeviceGroup = v.InferOutput<typeof OrgDeviceGroup>;
 
@@ -216,13 +214,13 @@ export async function listOrgGroups(
 ): Promise<{ deviceGroups: OrgDeviceGroup[]; userGroups: OrgUserGroup[] }> {
 	const out = await api(
 		v.looseObject({
-			device_groups: v.optional(v.nullable(v.array(OrgDeviceGroup)), null),
-			user_groups: v.optional(v.nullable(v.array(OrgUserGroup)), null)
+			device_groups: List(OrgDeviceGroup),
+			user_groups: List(OrgUserGroup)
 		}),
 		`${base(id)}/device-groups`,
 		{ signal }
 	);
-	return { deviceGroups: out.device_groups ?? [], userGroups: out.user_groups ?? [] };
+	return { deviceGroups: out.device_groups, userGroups: out.user_groups };
 }
 
 /* ── Settings ── */

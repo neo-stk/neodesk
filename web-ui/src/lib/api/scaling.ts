@@ -11,12 +11,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
-
-/* Fields that are always there in the output, whatever the server leaves out */
-const Str = v.pipe(
-	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
-	v.transform((s) => (s === null ? '' : String(s)))
-);
+import { Str } from './lists.ts';
 
 const Num = v.pipe(
 	v.optional(v.nullable(v.union([v.number(), v.string()])), 0),
@@ -70,7 +65,7 @@ const list = <S extends v.GenericSchema>(item: S) =>
 		v.transform((o) => (Array.isArray(o) ? o : (o.data ?? [])) as v.InferOutput<S>[])
 	);
 
-const one = <S extends v.GenericSchema>(item: S) =>
+const one = <S extends v.GenericSchema>(item: S): v.GenericSchema<unknown, v.InferOutput<S>> =>
 	v.pipe(
 		v.looseObject({ data: item }),
 		v.transform((o) => o.data as v.InferOutput<S>)
@@ -102,13 +97,8 @@ export function deleteRelay(id: string) {
 	return api(Any, `/api/panel/scaling/relays/${enc(id)}`, { method: 'DELETE' });
 }
 
-const CapacityAnswer = v.pipe(
-	v.looseObject({ data: Capacity }),
-	v.transform((o) => o.data)
-);
-
 export function getCapacity(signal?: AbortSignal) {
-	return api(CapacityAnswer, '/api/panel/scaling/capacity', { signal });
+	return api(one(Capacity), '/api/panel/scaling/capacity', { signal });
 }
 
 export function listRules(signal?: AbortSignal) {

@@ -6,6 +6,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
+import { List } from './lists.ts';
 
 const Text = v.optional(
 	v.pipe(
@@ -13,13 +14,6 @@ const Text = v.optional(
 		v.transform((s) => s ?? '')
 	),
 	''
-);
-const List = v.optional(
-	v.pipe(
-		v.nullable(v.array(v.string())),
-		v.transform((l) => l ?? [])
-	),
-	[]
 );
 
 const Count = v.optional(v.number(), 0);
@@ -35,14 +29,7 @@ export const Made = v.object({
 });
 export type Made = v.InferOutput<typeof Made>;
 
-const NOTHING_MADE: Made = {
-	guest_links: 0,
-	device_tokens: 0,
-	support_sessions: 0,
-	invites: 0,
-	pairing_codes: 0,
-	organization_invitations: 0
-};
+const NOTHING_MADE = v.parse(Made, {});
 
 /** A computer a token let in: joined through its invite or pairing code, or approved with it */
 export const LetIn = v.object({
@@ -67,9 +54,9 @@ export const ApiToken = v.object({
 	hint: Text,
 	user_id: v.optional(v.number(), 0),
 	username: Text,
-	permissions: List,
+	permissions: List(v.string()),
 	read_only: v.optional(v.boolean(), true),
-	allow_list: List,
+	allow_list: List(v.string()),
 	/** "scim" for a SCIM provisioning token; servers before it send none */
 	scope: v.optional(v.string(), ''),
 	/** Full access: made with every permission of its account, it may do what the account may do, also later */
@@ -82,23 +69,11 @@ export const ApiToken = v.object({
 	revoked_at: Text,
 	revoked_by: Text,
 	/** What the token made that is still open and ends with it (the list only) */
-	ends_with_it: v.optional(Made, NOTHING_MADE),
+	ends_with_it: v.optional(Made, {}),
 	/** The computers the token let in, which its end leaves in (the list only) */
-	let_in: v.optional(
-		v.pipe(
-			v.nullable(v.array(LetIn)),
-			v.transform((l) => l ?? [])
-		),
-		[]
-	),
+	let_in: List(LetIn),
 	/** The accounts the token created, which its end leaves (the list only) */
-	accounts: v.optional(
-		v.pipe(
-			v.nullable(v.array(TokenAccount)),
-			v.transform((l) => l ?? [])
-		),
-		[]
-	)
+	accounts: List(TokenAccount)
 });
 export type ApiToken = v.InferOutput<typeof ApiToken>;
 
@@ -117,7 +92,7 @@ export async function listApiTokens(all = false, signal?: AbortSignal): Promise<
 export async function tokenPermissions(signal?: AbortSignal): Promise<{ held: string[]; all: string[] }> {
 	const out = await api(
 		v.object({
-			data: v.optional(v.nullable(v.object({ permissions: List, all: List })))
+			data: v.optional(v.nullable(v.object({ permissions: List(v.string()), all: List(v.string()) })))
 		}),
 		'/api/panel/api-tokens/permissions',
 		{ signal }
@@ -151,7 +126,7 @@ export async function createApiToken(body: ApiTokenInput): Promise<{ token: stri
 /** Revokes a token; the answer counts what ended with it */
 export async function revokeApiToken(id: string): Promise<Made> {
 	const out = await api(
-		v.object({ data: v.optional(v.nullable(v.object({ ended: v.optional(Made, NOTHING_MADE) }))) }),
+		v.object({ data: v.optional(v.nullable(v.object({ ended: v.optional(Made, {}) }))) }),
 		`/api/panel/api-tokens/${encodeURIComponent(id)}`,
 		{ method: 'DELETE' }
 	);
@@ -175,7 +150,7 @@ export async function listUserApiTokens(userId: number | string, signal?: AbortS
 /** Revokes one of the account's tokens. Needs user.security and an account the caller may change */
 export async function revokeUserApiToken(userId: number | string, id: string): Promise<Made> {
 	const out = await api(
-		v.object({ data: v.optional(v.nullable(v.object({ ended: v.optional(Made, NOTHING_MADE) }))) }),
+		v.object({ data: v.optional(v.nullable(v.object({ ended: v.optional(Made, {}) }))) }),
 		`/api/users/${encodeURIComponent(String(userId))}/api-tokens/${encodeURIComponent(id)}`,
 		{ method: 'DELETE' }
 	);

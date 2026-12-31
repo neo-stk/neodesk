@@ -7,6 +7,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
+import { List } from './lists.ts';
 
 const Str = v.pipe(
 	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
@@ -33,18 +34,11 @@ export const ActivitySummary = v.looseObject({
 export type ActivitySummary = v.InferOutput<typeof ActivitySummary>;
 
 export async function listActivity(range: Range, signal?: AbortSignal): Promise<ActivitySummary[]> {
-	const out = await api(
-		v.union([
-			v.array(ActivitySummary),
-			v.pipe(
-				v.looseObject({ summaries: v.optional(v.nullable(v.array(ActivitySummary)), null) }),
-				v.transform((o) => o.summaries ?? [])
-			)
-		]),
-		'/api/activity',
-		{ query: { from: range.from, to: range.to }, signal }
-	);
-	return out;
+	const out = await api(v.looseObject({ summaries: List(ActivitySummary) }), '/api/activity', {
+		query: { from: range.from, to: range.to },
+		signal
+	});
+	return out.summaries;
 }
 
 export const TopApp = v.looseObject({
@@ -65,17 +59,11 @@ export async function topApps(
 	signal?: AbortSignal
 ): Promise<TopApp[]> {
 	const out = await api(
-		v.union([
-			v.array(TopApp),
-			v.pipe(
-				v.looseObject({ top_apps: v.optional(v.nullable(v.array(TopApp)), null) }),
-				v.transform((o) => o.top_apps ?? [])
-			)
-		]),
+		v.looseObject({ top_apps: List(TopApp) }),
 		`/api/activity/${encodeURIComponent(id)}/top`,
 		{ query: { from: range.from, to: range.to, limit: range.limit }, signal }
 	);
-	return out;
+	return out.top_apps;
 }
 
 export const AppSession = v.looseObject({
@@ -90,15 +78,9 @@ export type AppSession = v.InferOutput<typeof AppSession>;
 
 export async function deviceSessions(id: string, range: Range, signal?: AbortSignal): Promise<AppSession[]> {
 	const out = await api(
-		v.union([
-			v.array(AppSession),
-			v.pipe(
-				v.looseObject({ sessions: v.optional(v.nullable(v.array(AppSession)), null) }),
-				v.transform((o) => o.sessions ?? [])
-			)
-		]),
+		v.looseObject({ sessions: List(AppSession) }),
 		`/api/activity/${encodeURIComponent(id)}`,
 		{ query: { from: range.from, to: range.to }, signal }
 	);
-	return out;
+	return out.sessions;
 }

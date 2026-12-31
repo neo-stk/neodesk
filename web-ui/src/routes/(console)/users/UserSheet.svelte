@@ -37,7 +37,7 @@
 		updateUser,
 		type ConsoleUser,
 		type PendingEmail,
-		type UserGroupRow
+		type UserGroup
 	} from '#lib/api/users.ts';
 	import { EMAIL_NEEDS_MAIL, emailRefusal, type EmailRefusal } from '#lib/account/email-refusal.ts';
 	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
@@ -74,7 +74,7 @@
 	interface Props {
 		/** null: a new account */
 		user: ConsoleUser | null;
-		groups: UserGroupRow[];
+		groups: UserGroup[];
 		roleLabel: (role: string) => string;
 		providerLabel: (provider: string) => string;
 		/** The console has email settings, so a new account can get an invite */
