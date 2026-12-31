@@ -59,11 +59,7 @@ func (a OSAccess) RestartIfDue(ctx context.Context, ownDir, dataDir string) (Res
 		}
 		return "a restart is needed, but automatic restart is turned off", nil
 	}
-	loc := a.Loc
-	if loc == nil {
-		loc = serverzone.Location()
-	}
-	if !s.InWindow(a.now().In(loc)) {
+	if !s.InWindow(a.now().In(serverzone.Location())) {
 		return "a restart is needed and waits for the update window", nil
 	}
 	prev := readOSRestartHold(ownDir)

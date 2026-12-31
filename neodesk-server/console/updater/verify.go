@@ -33,12 +33,7 @@ func VerifyFile(manifest, signature []byte, file, name string, keys Keys) (*Mani
 	if !VerifySignature(CanonicalPayload(m.Signed()), signature, keys) {
 		return nil, errors.New("the signature of the manifest does not verify against the release key")
 	}
-	var entry *ManifestFile
-	for i := range m.Files {
-		if m.Files[i].Path == name {
-			entry = &m.Files[i]
-		}
-	}
+	entry := m.File(name)
 	if entry == nil {
 		return nil, fmt.Errorf("the manifest names no file %s", name)
 	}

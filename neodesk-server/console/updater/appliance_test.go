@@ -126,8 +126,7 @@ func TestApplianceRunInstallRollbackAndSpace(t *testing.T) {
 	// Low disk space stops before changing anything and reports ReasonNoSpace.
 	lowRun := ApplianceRun{
 		DataDir: dataDir, WorkDir: workDir, Version: "4.1.0", Arch: "amd64", Keys: keys,
-		BundleSize: func(context.Context, string, string) int64 { return 10 << 20 },
-		Free:       func(string) (int64, uint64, error) { return 100 << 20, 1, nil },
+		Free: func(string) (int64, uint64, error) { return 100 << 20, 1, nil },
 	}
 	res, err := lowRun.Run(context.Background(), ApplianceRequest{Action: ActionInstall, Version: "4.2.0"})
 	if !errors.Is(err, ErrNoSpace) || res.Reason != ReasonNoSpace {

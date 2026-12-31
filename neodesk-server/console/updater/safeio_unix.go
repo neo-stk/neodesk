@@ -4,16 +4,12 @@ package updater
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
-
-const maxControlJSONBytes = 64 << 10
 
 // openFolder opens dir without following symlinks on the final component.
 func openFolder(dir string) (int, error) {
@@ -59,38 +55,7 @@ func takeRegularJSON(dir, name string, limit int64, v any) error {
 	if err != nil || !info.Mode().IsRegular() {
 		return fmt.Errorf("%s must be a regular file", name)
 	}
-	if info.Size() > limit {
-		return fmt.Errorf("%s is too large (%d bytes)", name, info.Size())
-	}
 	return decodeLimitedJSON(file, limit, v)
-}
-
-// readRegularJSON reads and decodes name in dir without following symlinks.
-func readRegularJSON(dir, name string, limit int64, v any) error {
-	file, err := openRegular(dir, name)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || info.Size() > limit {
-		if err != nil {
-			return err
-		}
-		return fmt.Errorf("%s is too large (%d bytes)", name, info.Size())
-	}
-	return decodeLimitedJSON(file, limit, v)
-}
-
-func decodeLimitedJSON(r io.Reader, limit int64, v any) error {
-	raw, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil {
-		return err
-	}
-	if int64(len(raw)) > limit {
-		return errors.New("JSON file exceeds maximum size")
-	}
-	return json.Unmarshal(raw, v)
 }
 
 // writeJSONAtomic writes v as indented JSON via a unique temporary file and rename.

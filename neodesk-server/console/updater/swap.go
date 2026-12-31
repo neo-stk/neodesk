@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // BinaryPaths are the files the updater writes beside the running
@@ -55,13 +57,7 @@ func ResolveBinaryPaths(executable func() (string, error)) (BinaryPaths, error) 
 	if base == "" || base == "." || strings.HasPrefix(base, ".") || strings.ContainsAny(base, `/\`) {
 		return BinaryPaths{}, fmt.Errorf("the running binary's name %q cannot be used", base)
 	}
-	p := BinaryPaths{Binary: exe, Dir: filepath.Dir(exe), Prev: exe + ".prev", Pending: exe + ".update-pending.json"}
-	for _, derived := range []string{p.Prev, p.Pending} {
-		if filepath.Dir(derived) != p.Dir {
-			return BinaryPaths{}, fmt.Errorf("derived path %s is outside %s", derived, p.Dir)
-		}
-	}
-	return p, nil
+	return BinaryPaths{Binary: exe, Dir: filepath.Dir(exe), Prev: exe + ".prev", Pending: exe + ".update-pending.json"}, nil
 }
 
 func (p BinaryPaths) base() string { return filepath.Base(p.Binary) }
@@ -105,7 +101,7 @@ type fileOps struct {
 }
 
 func osFileOps() fileOps {
-	return fileOps{rename: os.Rename, link: os.Link, remove: os.Remove, copy: copyVerified, syncDir: syncDir}
+	return fileOps{rename: os.Rename, link: os.Link, remove: os.Remove, copy: copyVerified, syncDir: files.SyncDir}
 }
 
 // copyVerified copies src to a new file dst with mode 0755, flushes it to

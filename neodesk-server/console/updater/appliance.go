@@ -279,8 +279,6 @@ type ApplianceRun struct {
 	Keys Keys
 	// Download fetches the appliance bundle for req.Version/req.Tag into dest.
 	Download func(ctx context.Context, version, tag, dest string) error
-	// BundleSize estimates the bundle download size (0 falls back to default estimate).
-	BundleSize func(ctx context.Context, version, tag string) int64
 	// Backup makes a pre-update backup and saves the rollback snapshot. A
 	// backup that lacks more than accept is a *BackupLacksError.
 	Backup func(ctx context.Context, fromVersion string, accept []string) error
@@ -295,15 +293,7 @@ type ApplianceRun struct {
 	DatabaseBytes func() int64
 	// Free returns free bytes and filesystem ID for dir; nil uses StatFree.
 	Free func(dir string) (free int64, fsID uint64, err error)
-	Now  func() time.Time
 	Logf func(string, ...any)
-}
-
-func (a ApplianceRun) now() time.Time {
-	if a.Now != nil {
-		return a.Now().UTC()
-	}
-	return time.Now().UTC()
 }
 
 func (a ApplianceRun) logf(format string, v ...any) {
@@ -314,14 +304,14 @@ func (a ApplianceRun) logf(format string, v ...any) {
 
 // Run carries out req, tracks progress, writes last-result.json, and removes progress.json.
 func (a ApplianceRun) Run(ctx context.Context, req ApplianceRequest) (ApplianceResult, error) {
-	started := a.now()
+	started := time.Now().UTC()
 	step := func(s, ver string) {
 		if err := WriteApplianceProgress(a.DataDir, ApplianceProgress{
 			Action:    req.Action,
 			Version:   ver,
 			Step:      s,
 			StartedAt: started,
-			At:        a.now(),
+			At:        time.Now().UTC(),
 		}); err != nil {
 			a.logf("WARN: write progress: %v", err)
 		}
@@ -344,7 +334,7 @@ func (a ApplianceRun) Run(ctx context.Context, req ApplianceRequest) (ApplianceR
 		err = fmt.Errorf("unknown appliance action %q", req.Action)
 		res = ApplianceResult{From: a.Version, To: req.Version, Outcome: OutcomeFailed}
 	}
-	res.At = a.now()
+	res.At = time.Now().UTC()
 	if err != nil {
 		res.Error = err.Error()
 	}
@@ -377,8 +367,6 @@ func (a ApplianceRun) install(ctx context.Context, req ApplianceRequest, step fu
 		if info, err := os.Lstat(uploadPath); err == nil {
 			size = info.Size()
 		}
-	} else if a.BundleSize != nil {
-		size = a.BundleSize(ctx, req.Version, req.Tag)
 	}
 	if size <= 0 {
 		// Default conservative bundle size estimate (150 MiB) when unknown.
@@ -398,9 +386,6 @@ func (a ApplianceRun) install(ctx context.Context, req ApplianceRequest, step fu
 			return failed, fmt.Errorf("uploaded bundle: %w", err)
 		}
 	} else {
-		if a.Download == nil {
-			return failed, errors.New("no bundle downloader configured")
-		}
 		if err := a.Download(ctx, req.Version, req.Tag, bundle); err != nil {
 			return failed, err
 		}
@@ -464,9 +449,6 @@ func (a ApplianceRun) install(ctx context.Context, req ApplianceRequest, step fu
 }
 
 func (a ApplianceRun) goBack(ctx context.Context) (ApplianceResult, error) {
-	if a.GoBack == nil {
-		return ApplianceResult{From: a.Version, Outcome: OutcomeFailed}, errors.New("go-back handler is not configured")
-	}
 	err := a.GoBack(ctx)
 	got := ""
 	if a.Installed != nil {

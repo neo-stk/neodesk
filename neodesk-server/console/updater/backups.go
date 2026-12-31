@@ -142,11 +142,12 @@ func (s *Service) listBackups() []BackupEntry {
 			}
 			return fallback
 		}
-		sha := jsText(goapi.Dig(m, "sha"))
+		sha, _ := goapi.Dig(m, "sha").(string)
 		if len(sha) > 7 {
 			sha = sha[:7]
 		}
 		timestamp := or("timestamp", "")
+		sortKey, _ := timestamp.(string)
 		files := or("filesBackedUp", 0.0)
 		data := ""
 		if name := jsText(goapi.Dig(m, "dataBackup")); reDataBackupName.MatchString(name) {
@@ -155,7 +156,7 @@ func (s *Service) listBackups() []BackupEntry {
 		list = append(list, BackupEntry{
 			data: data,
 			Name: name, Path: dir, Version: or("version", "unknown"), SHA: sha, Timestamp: timestamp,
-			FilesBackedUp: files, FileCount: files, SizeBytes: directorySize(dir), sortKey: jsText(timestamp),
+			FilesBackedUp: files, FileCount: files, SizeBytes: directorySize(dir), sortKey: sortKey,
 		})
 	}
 	sort.SliceStable(list, func(i, j int) bool { return list[i].sortKey > list[j].sortKey })

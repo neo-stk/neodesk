@@ -3,7 +3,6 @@
 package updater
 
 import (
-	"os"
 	"syscall"
 )
 
@@ -31,15 +30,4 @@ func writable(path string) error {
 // readable is access(path, R_OK).
 func readable(path string) error {
 	return syscall.Access(path, 4)
-}
-
-// syncDir flushes a folder's entries to disk, so a rename survives a
-// power cut.
-func syncDir(dir string) error {
-	f, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return f.Sync()
 }

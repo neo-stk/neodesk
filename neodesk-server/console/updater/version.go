@@ -2,8 +2,9 @@ package updater
 
 import (
 	"regexp"
-	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/versions"
 )
 
 // Channels and their branches. UPDATE_GITHUB_BRANCH holds the branch.
@@ -52,8 +53,7 @@ func ChannelLabel(channel string) string {
 // not of that form (a development build's "dev") comes before every
 // version that is.
 func CompareVersions(a, b string) int {
-	pa, okA := parseVersion(a)
-	pb, okB := parseVersion(b)
+	okA, okB := reVersion.MatchString(a), reVersion.MatchString(b)
 	switch {
 	case !okA && !okB:
 		return strings.Compare(a, b)
@@ -62,80 +62,7 @@ func CompareVersions(a, b string) int {
 	case !okB:
 		return 1
 	}
-	for i := 0; i < 3; i++ {
-		if pa.num[i] != pb.num[i] {
-			if pa.num[i] < pb.num[i] {
-				return -1
-			}
-			return 1
-		}
-	}
-	switch {
-	case pa.suffix == pb.suffix:
-		return 0
-	case pa.suffix == "":
-		return 1
-	case pb.suffix == "":
-		return -1
-	}
-	return comparePrerelease(pa.suffix, pb.suffix)
-}
-
-// comparePrerelease compares two pre-release suffixes (rc.1, beta.2) by
-// semver's rule: numeric identifiers as numbers and before text ones,
-// text ones as text, and a shorter list first when all else is equal.
-func comparePrerelease(a, b string) int {
-	as, bs := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < len(as) && i < len(bs); i++ {
-		na, errA := strconv.ParseUint(as[i], 10, 64)
-		nb, errB := strconv.ParseUint(bs[i], 10, 64)
-		switch {
-		case errA == nil && errB == nil:
-			if na != nb {
-				if na < nb {
-					return -1
-				}
-				return 1
-			}
-		case errA == nil:
-			return -1
-		case errB == nil:
-			return 1
-		default:
-			if c := strings.Compare(as[i], bs[i]); c != 0 {
-				return c
-			}
-		}
-	}
-	switch {
-	case len(as) < len(bs):
-		return -1
-	case len(as) > len(bs):
-		return 1
-	}
-	return 0
-}
-
-type version struct {
-	num    [3]int
-	suffix string
-}
-
-func parseVersion(v string) (version, bool) {
-	if !reVersion.MatchString(v) {
-		return version{}, false
-	}
-	var out version
-	main, suffix, _ := strings.Cut(v, "-")
-	out.suffix = suffix
-	for i, part := range strings.SplitN(main, ".", 3) {
-		n, err := strconv.Atoi(part)
-		if err != nil {
-			return version{}, false
-		}
-		out.num[i] = n
-	}
-	return out, true
+	return versions.Compare(a, b)
 }
 
 // reVersionLine reads what "neodesk-server -version" prints:

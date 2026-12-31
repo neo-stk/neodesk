@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 // Size is the key's length in bytes.
@@ -79,7 +81,7 @@ func create(path string) error {
 	if errors.Is(err, fs.ErrExist) {
 		err = nil
 	}
-	syncDir(filepath.Dir(path))
+	_ = files.SyncDir(filepath.Dir(path))
 	return err
 }
 
@@ -115,7 +117,7 @@ func fill(path string) error {
 			return nil
 		}
 		if renameErr = os.Rename(next, path); renameErr == nil {
-			syncDir(filepath.Dir(path))
+			_ = files.SyncDir(filepath.Dir(path))
 			return nil
 		}
 		// Another process was first, or on Windows one reads the file
@@ -145,12 +147,4 @@ func write(path string) (name string, err error) {
 		_ = os.Remove(f.Name())
 	}
 	return f.Name(), err
-}
-
-// syncDir makes the new name last a power cut. Windows can't sync a folder.
-func syncDir(dir string) {
-	if d, err := os.Open(dir); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
-	}
 }
