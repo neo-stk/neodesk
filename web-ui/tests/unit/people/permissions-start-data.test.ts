@@ -39,25 +39,16 @@ function sent(): Set<string> {
 function asked(known: Set<string>): Map<string, string[]> {
 	const out = new Map<string, string[]>();
 	const editor = path.join('lib', 'people', 'permissions.ts');
-	const walk = (dir: string) => {
-		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-			const full = path.join(dir, entry.name);
-			if (entry.isDirectory()) {
-				walk(full);
-				continue;
-			}
-			if (!/\.(ts|js|svelte)$/.test(entry.name)) continue;
-			const rel = path.relative(path.join(root, 'src'), full);
-			if (rel === editor) continue;
-			const source = fs.readFileSync(full, 'utf8');
-			for (const m of source.matchAll(/(\b(?:t|tf)\(\s*)?['"`]([a-z_]+\.[a-z_]+)['"`]/g)) {
-				const name = m[2];
-				if (m[1] || !name || !known.has(name)) continue;
-				out.set(name, [...new Set([...(out.get(name) ?? []), rel])]);
-			}
+	const src = path.join(root, 'src');
+	for (const file of fs.readdirSync(src, { recursive: true, encoding: 'utf8' })) {
+		if (!/\.(ts|js|svelte)$/.test(file) || file === editor) continue;
+		const source = fs.readFileSync(path.join(src, file), 'utf8');
+		for (const m of source.matchAll(/(\b(?:t|tf)\(\s*)?['"`]([a-z_]+\.[a-z_]+)['"`]/g)) {
+			const name = m[2];
+			if (m[1] || !name || !known.has(name)) continue;
+			out.set(name, [...new Set([...(out.get(name) ?? []), file])]);
 		}
-	};
-	walk(path.join(root, 'src'));
+	}
 	return out;
 }
 

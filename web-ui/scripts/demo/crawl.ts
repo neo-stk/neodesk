@@ -25,15 +25,7 @@ const PASSWORD = fs
 	.readFileSync(process.env.ND_PASSWORD_FILE ?? '/stack/secrets/admin_password', 'utf8')
 	.trim();
 const OUT = process.argv[2] ?? 'demo/snapshot.json.gz';
-/** ND_PROBE_ONLY=1: keep the recording in OUT and only ask the source's paths again */
-const PROBE_ONLY = process.env.ND_PROBE_ONLY === '1';
-const earlier = PROBE_ONLY
-	? (JSON.parse(zlib.gunzipSync(fs.readFileSync(OUT)).toString('utf8')) as {
-			capturedAt: number;
-			answers: Record<string, Answer>;
-		})
-	: null;
-const capturedAt = earlier?.capturedAt ?? Date.now();
+const capturedAt = Date.now();
 const ROUTES = JSON.parse(fs.readFileSync('build/routes.json', 'utf8')) as { id: string; pattern: string }[];
 
 interface Answer {
@@ -43,7 +35,7 @@ interface Answer {
 }
 
 /** Server answers the demo replays, by method-less "path?query" */
-const answers: Record<string, Answer> = earlier?.answers ?? {};
+const answers: Record<string, Answer> = {};
 /** Asset paths of the build itself, served by the static host */
 const isAsset = (p: string) => /^\/(_app|_ui|fonts|favicon|robots\.txt|routes\.json|redirects\.json)/.test(p);
 
@@ -57,15 +49,19 @@ function keep(url: string, status: number, type: string, body: unknown): void {
 	answers[key] = { status, type, body };
 }
 
+/** Keeps a body as JSON, text or base64, by its type */
+function keepBody(url: string, status: number, type: string, buf: Buffer): void {
+	if (/json/.test(type)) keep(url, status, type, JSON.parse(buf.toString('utf8') || 'null'));
+	else if (/^text\/|javascript|svg/.test(type)) keep(url, status, type, buf.toString('utf8'));
+	else keep(url, status, type, { base64: buf.toString('base64') });
+}
+
 async function record(res: Response): Promise<void> {
 	const req = res.request();
 	if (req.method() !== 'GET' || req.resourceType() === 'document') return;
 	const type = (res.headers()['content-type'] ?? '').split(';')[0] ?? '';
 	try {
-		const buf = await res.body();
-		if (/json/.test(type)) keep(res.url(), res.status(), type, JSON.parse(buf.toString('utf8') || 'null'));
-		else if (/^text\/|javascript|svg/.test(type)) keep(res.url(), res.status(), type, buf.toString('utf8'));
-		else keep(res.url(), res.status(), type, { base64: buf.toString('base64') });
+		keepBody(res.url(), res.status(), type, await res.body());
 	} catch {
 		/* a redirect or an aborted body */
 	}
@@ -193,34 +189,28 @@ async function crawlQueue(): Promise<void> {
 		})
 	);
 }
-if (!PROBE_ONLY) await crawlQueue();
+await crawlQueue();
 
 // Detail pages the lists lead to by a click, not a link: one of each record
 for (const id of idsOf('/api/panel/org')) add(`/organizations/${id}`);
 for (const id of idsOf('/api/users').slice(0, 6)) add(`/users/${id}`);
 for (const id of idsOf('/api/cdap/devices').slice(0, 4)) add(`/cdap/devices/${id}`);
 for (const id of idsOf('/api/panel/org')) add(`/policies/${id}`);
-if (!PROBE_ONLY) await crawlQueue();
+await crawlQueue();
 
 /* ── Probe: every GET path in the source, with the IDs the lists hold ── */
 const srcPaths = new Set<string>();
-const walk = (dir: string): void => {
-	for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-		const f = `${dir}/${e.name}`;
-		if (e.isDirectory()) walk(f);
-		else if (/\.(ts|svelte)$/.test(e.name) && !/\.test\./.test(e.name)) {
-			let text = fs.readFileSync(f, 'utf8');
-			// Paths built by a helper: const base = (id: string) => `/api/panel/org/${enc(id)}`;
-			for (const h of text.matchAll(/const (\w+) = \([^)]*\) => `(\/api\/[^`]+)`/g)) {
-				text = text.replaceAll(new RegExp(String.raw`\$\{${h[1]}\([^)]*\)\}`, 'g'), h[2] ?? '');
-			}
-			for (const m of text.matchAll(/['`](\/api\/[^'`?\s]+)/g)) {
-				srcPaths.add((m[1] ?? '').replace(/\$\{[^}]*\}/g, '{}'));
-			}
-		}
+for (const f of fs.readdirSync('src', { recursive: true, encoding: 'utf8' })) {
+	if (!/\.(ts|svelte)$/.test(f) || /\.test\./.test(f)) continue;
+	let text = fs.readFileSync(`src/${f}`, 'utf8');
+	// Paths built by a helper: const base = (id: string) => `/api/panel/org/${enc(id)}`;
+	for (const h of text.matchAll(/const (\w+) = \([^)]*\) => `(\/api\/[^`]+)`/g)) {
+		text = text.replaceAll(new RegExp(String.raw`\$\{${h[1]}\([^)]*\)\}`, 'g'), h[2] ?? '');
 	}
-};
-walk('src');
+	for (const m of text.matchAll(/['`](\/api\/[^'`?\s]+)/g)) {
+		srcPaths.add((m[1] ?? '').replace(/\$\{[^}]*\}/g, '{}'));
+	}
+}
 
 /** IDs in a list answer (objects with an id, a device id, a code or a name) */
 function idsIn(body: unknown, out = new Set<string>()): string[] {
@@ -254,7 +244,7 @@ function idsOf(listPath: string): string[] {
 const deviceIds = idsOf('/api/devices');
 /** The console's languages, for paths that take a language code */
 const bootAnswer = answers['/api/console/bootstrap']?.body as
-	{ lang?: { available?: { code: string }[] } } | undefined;
+	{ lang?: { code?: string; available?: { code: string }[] } } | undefined;
 const langCodes = (bootAnswer?.lang?.available ?? []).map((l) => l.code);
 const probes = new Set<string>();
 for (const p of srcPaths) {
@@ -284,9 +274,7 @@ for (const p of srcPaths) {
 		if (!path.includes('{}')) probes.add(path);
 	}
 }
-const boot = answers['/api/console/bootstrap']?.body as
-	{ lang?: { code?: string; available?: { code: string }[] } } | undefined;
-for (const l of boot?.lang?.available ?? []) probes.add(`/api/console/strings/${l.code}`);
+for (const code of langCodes) probes.add(`/api/console/strings/${code}`);
 console.log(`probing ${probes.size} paths`);
 let found = 0;
 async function probe(path: string): Promise<void> {
@@ -298,9 +286,7 @@ async function probe(path: string): Promise<void> {
 	const type = (r.headers()['content-type'] ?? '').split(';')[0] ?? '';
 	const buf = await r.body();
 	try {
-		if (/json/.test(type)) keep(BASE + path, r.status(), type, JSON.parse(buf.toString('utf8') || 'null'));
-		else if (/^text\/|javascript|svg/.test(type)) keep(BASE + path, r.status(), type, buf.toString('utf8'));
-		else keep(BASE + path, r.status(), type, { base64: buf.toString('base64') });
+		keepBody(BASE + path, r.status(), type, buf);
 		found++;
 	} catch {
 		/* not JSON after all */
@@ -321,15 +307,15 @@ for (const id of idsOf('/api/integrations/targets')) {
 console.log(`probe added ${found} answers`);
 
 /* ── The bootstrap in every language: its navigation comes translated ── */
-// This session's token (a recording loaded for ND_PROBE_ONLY holds an old one)
+// This session's token
 const live = (await (await ctx.request.get('/api/console/bootstrap')).json()) as { csrf_token?: string };
 const csrf = { 'X-CSRF-Token': live.csrf_token ?? '', Accept: 'application/json' };
-for (const l of boot?.lang?.available ?? []) {
-	await ctx.request.post(`/api/i18n/set/${l.code}`, { headers: csrf, data: {} });
+for (const code of langCodes) {
+	await ctx.request.post(`/api/i18n/set/${code}`, { headers: csrf, data: {} });
 	const r = await ctx.request.get('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-	if (r.ok()) keep(`${BASE}/api/console/bootstrap?lang=${l.code}`, 200, 'application/json', await r.json());
+	if (r.ok()) keep(`${BASE}/api/console/bootstrap?lang=${code}`, 200, 'application/json', await r.json());
 }
-await ctx.request.post(`/api/i18n/set/${boot?.lang?.code ?? 'en'}`, { headers: csrf, data: {} });
+await ctx.request.post(`/api/i18n/set/${bootAnswer?.lang?.code ?? 'en'}`, { headers: csrf, data: {} });
 
 /* ── The machine it ran on: an invented server instead ── */
 const GB = 1024 ** 3;

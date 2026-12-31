@@ -30,39 +30,37 @@ const englishKeys = keysOf(JSON.parse(fs.readFileSync(path.join(langDir, 'en.jso
 function usedKeys(): Map<string, string> {
 	const found = new Map<string, string>();
 	const walk = (dir: string) => {
-		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-			const full = path.join(dir, entry.name);
-			if (entry.isDirectory()) walk(full);
-			else if (/\.(ts|svelte)$/.test(entry.name)) {
-				const code = fs
-					.readFileSync(full, 'utf8')
-					.replace(/\/\*[\s\S]*?\*\//g, '')
-					.replace(/<!--[\s\S]*?-->/g, '')
-					.replace(/^\s*\/\/.*$/gm, '');
-				// A key the code completes ('x.status_' + s) is not a literal key
-				const where = path.relative(src, full).split(path.sep).join('/');
-				for (const m of code.matchAll(/\bt[f]?\(\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\1\s*[,)]/g)) {
-					const key = m[2] ?? '';
-					if (!found.has(key)) found.set(key, where);
-				}
-				// tn('a.b_one', 'a.b', n) and pluralKey('a.b_one', 'a.b', n) name both forms
-				for (const m of code.matchAll(
-					/\b(?:tn|pluralKey)\(\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\1\s*,\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\3\s*,/g
-				)) {
-					for (const key of [m[2] ?? '', m[4] ?? '']) if (!found.has(key)) found.set(key, where);
-					counted.add(m[4] ?? '');
-				}
-				// pluralKey(`a.made_${kind}_one`, `a.made_${kind}_many`, n): every English key the other form fits
-				for (const m of code.matchAll(/\b(?:tn|pluralKey)\(\s*`[^`]+`\s*,\s*`([a-z][\w.${}-]*)`\s*,/g)) {
-					const pattern = new RegExp(
-						`^${(m[1] ?? '').replace(/\./g, '[.]').replace(/\$\{\w+\}/g, '[a-z0-9_]+')}$`
-					);
-					for (const key of englishKeys) if (pattern.test(key)) counted.add(key);
-				}
-				// checksKey('network.x', n) counts with pluralKey('network.x_one', 'network.x', n)
-				for (const m of code.matchAll(/\bchecksKey\(\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\1\s*,/g))
-					counted.add(m[2] ?? '');
+		for (const file of fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+			if (!/\.(ts|svelte)$/.test(file)) continue;
+			const full = path.join(dir, file);
+			const code = fs
+				.readFileSync(full, 'utf8')
+				.replace(/\/\*[\s\S]*?\*\//g, '')
+				.replace(/<!--[\s\S]*?-->/g, '')
+				.replace(/^\s*\/\/.*$/gm, '');
+			// A key the code completes ('x.status_' + s) is not a literal key
+			const where = path.relative(src, full).split(path.sep).join('/');
+			for (const m of code.matchAll(/\bt[f]?\(\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\1\s*[,)]/g)) {
+				const key = m[2] ?? '';
+				if (!found.has(key)) found.set(key, where);
 			}
+			// tn('a.b_one', 'a.b', n) and pluralKey('a.b_one', 'a.b', n) name both forms
+			for (const m of code.matchAll(
+				/\b(?:tn|pluralKey)\(\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\1\s*,\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\3\s*,/g
+			)) {
+				for (const key of [m[2] ?? '', m[4] ?? '']) if (!found.has(key)) found.set(key, where);
+				counted.add(m[4] ?? '');
+			}
+			// pluralKey(`a.made_${kind}_one`, `a.made_${kind}_many`, n): every English key the other form fits
+			for (const m of code.matchAll(/\b(?:tn|pluralKey)\(\s*`[^`]+`\s*,\s*`([a-z][\w.${}-]*)`\s*,/g)) {
+				const pattern = new RegExp(
+					`^${(m[1] ?? '').replace(/\./g, '[.]').replace(/\$\{\w+\}/g, '[a-z0-9_]+')}$`
+				);
+				for (const key of englishKeys) if (pattern.test(key)) counted.add(key);
+			}
+			// checksKey('network.x', n) counts with pluralKey('network.x_one', 'network.x', n)
+			for (const m of code.matchAll(/\bchecksKey\(\s*(['"])([a-z][\w-]*(?:\.[\w-]+)+)\1\s*,/g))
+				counted.add(m[2] ?? '');
 		}
 	};
 	walk(src);
