@@ -373,46 +373,45 @@ func (h *Hub) authenticate(ip, key string, hello wire.Hello) (node *Node, site *
 	if existing.Revoked {
 		return nil, nil, wire.CodeRevoked, "this node was revoked"
 	}
-	site, err = st.GetSite(existing.SiteID)
+	return h.nodeSite(existing)
+}
+
+// nodeSite is authenticate's answer for a node that may connect when its
+// site is there.
+func (h *Hub) nodeSite(n *Node) (*Node, *Site, string, string) {
+	site, err := h.cfg.Store.GetSite(n.SiteID)
 	if err != nil {
-		h.cfg.Logf("[nodes] look up site %s: %v", existing.SiteID, err)
+		h.cfg.Logf("[nodes] look up site %s: %v", n.SiteID, err)
 		return nil, nil, wire.CodeInternal, "site lookup failed"
 	}
 	if site == nil {
 		return nil, nil, wire.CodeSiteGone, "the node's site was deleted"
 	}
-	return existing, site, "", ""
+	return n, site, "", ""
 }
 
 func (h *Hub) enrollNode(ip, key string, hello wire.Hello) (*Node, *Site, string, string) {
 	if !h.allowEnroll(ip) {
 		return nil, nil, wire.CodeRateLimited, "too many enrollment attempts, try again in a minute"
 	}
-	now := h.cfg.Now()
 	id := uuid.NewString()
-	siteID, err := h.cfg.Store.ConsumeEnrollmentToken(hello.Token, id, now)
-	if err != nil {
+	n := &Node{
+		ID: id, Name: "node-" + id[:8], PublicKey: key,
+		LanAddr: hello.LanAddr, PublicAddr: hello.PublicAddr, Version: hello.Version, CreatedAt: h.cfg.Now(),
+	}
+	err := h.cfg.Store.EnrollRelayNode(hello.Token, n)
+	if errors.Is(err, ErrBadToken) {
 		return nil, nil, wire.CodeBadToken, "the enrollment token is unknown, used or expired"
 	}
-	site, err := h.cfg.Store.GetSite(siteID)
 	if err != nil {
-		h.cfg.Logf("[nodes] look up site %s: %v", siteID, err)
-		return nil, nil, wire.CodeInternal, "site lookup failed"
-	}
-	if site == nil {
-		return nil, nil, wire.CodeSiteGone, "the token's site was deleted"
-	}
-	n := &Node{
-		ID: id, SiteID: siteID, Name: "node-" + id[:8], PublicKey: key,
-		LanAddr: hello.LanAddr, PublicAddr: hello.PublicAddr, Version: hello.Version, CreatedAt: now,
-	}
-	if err := h.cfg.Store.CreateRelayNode(n); err != nil {
-		h.cfg.Logf("[nodes] create node: %v", err)
+		// The token is unused: the node tries again with it
+		h.cfg.Logf("[nodes] enroll node: %v", err)
 		return nil, nil, wire.CodeInternal, "the node could not be saved"
 	}
-	h.audit("relay_node.enrolled", map[string]string{"node_id": id, "site_id": siteID, "remote": ip})
-	h.cfg.Logf("[nodes] Enrolled node %s for site %s from %s", id, siteID, ip)
-	return n, site, "", ""
+	h.audit("relay_node.enrolled", map[string]string{"node_id": id, "site_id": n.SiteID, "remote": ip})
+	h.cfg.Logf("[nodes] Enrolled node %s for site %s from %s", id, n.SiteID, ip)
+	// A failure from here on is no harm: the node is known by its key now
+	return h.nodeSite(n)
 }
 
 // allowEnroll counts an enrollment attempt of ip; false past the limit.

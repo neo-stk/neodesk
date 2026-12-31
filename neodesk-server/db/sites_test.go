@@ -272,19 +272,32 @@ func TestSiteEnrollmentTokenSingleUse(t *testing.T) {
 			t.Fatal(err)
 		}
 		now := created.Add(time.Hour)
-		got, err := store.ConsumeSiteEnrollmentToken("abc123", "node-1", now)
-		if err != nil || got == nil || got.SiteID != site.ID || got.UsedByNode != "node-1" ||
-			got.UsedAt == nil || !got.UsedAt.Equal(now) || got.CreatedBy != "admin" {
-			t.Fatalf("consume: %+v %v", got, err)
+		// A node that can't be stored leaves the token unused
+		if err := store.CreateRelayNode(&RelayNode{SiteID: site.ID, PublicKey: "taken"}); err != nil {
+			t.Fatal(err)
 		}
-		if got, err := store.ConsumeSiteEnrollmentToken("abc123", "node-2", now.Add(time.Minute)); !errors.Is(err, ErrSiteTokenInvalid) || got != nil {
-			t.Errorf("second use: %+v %v; want ErrSiteTokenInvalid", got, err)
+		if err := store.EnrollRelayNode("abc123", &RelayNode{ID: "node-0", PublicKey: "taken"}, now); err == nil || errors.Is(err, ErrSiteTokenInvalid) {
+			t.Fatalf("enroll with a taken key: %v; want the database's error", err)
 		}
-		if _, err := store.ConsumeSiteEnrollmentToken("nope", "node-2", now); !errors.Is(err, ErrSiteTokenInvalid) {
+		n := &RelayNode{ID: "node-1", PublicKey: "key-1", Name: "rack"}
+		if err := store.EnrollRelayNode("abc123", n, now); err != nil || n.SiteID != site.ID {
+			t.Fatalf("enroll: %+v %v", n, err)
+		}
+		if got, err := store.GetRelayNode("node-1"); err != nil || got == nil || got.SiteID != site.ID || got.PublicKey != "key-1" || got.Name != "rack" {
+			t.Fatalf("stored node: %+v %v", got, err)
+		}
+		if err := store.EnrollRelayNode("abc123", &RelayNode{ID: "node-2", PublicKey: "key-2"}, now.Add(time.Minute)); !errors.Is(err, ErrSiteTokenInvalid) {
+			t.Errorf("second use: %v; want ErrSiteTokenInvalid", err)
+		}
+		if err := store.EnrollRelayNode("nope", &RelayNode{ID: "node-2", PublicKey: "key-2"}, now); !errors.Is(err, ErrSiteTokenInvalid) {
 			t.Errorf("unknown token: %v", err)
 		}
+		if got, err := store.GetRelayNode("node-2"); err != nil || got != nil {
+			t.Errorf("a refused node was stored: %+v %v", got, err)
+		}
 		list, err := store.ListSiteEnrollmentTokens(site.ID)
-		if err != nil || len(list) != 1 || list[0].UsedByNode != "node-1" || !list[0].ExpiresAt.Equal(tok.ExpiresAt.Time) {
+		if err != nil || len(list) != 1 || list[0].UsedByNode != "node-1" || list[0].UsedAt == nil || !list[0].UsedAt.Equal(now) ||
+			list[0].CreatedBy != "admin" || !list[0].ExpiresAt.Equal(tok.ExpiresAt.Time) {
 			t.Errorf("tokens %+v %v; want the one used by node-1", list, err)
 		}
 	})
@@ -302,13 +315,13 @@ func TestSiteEnrollmentTokenExpiry(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := store.ConsumeSiteEnrollmentToken("late", "node-1", expires); !errors.Is(err, ErrSiteTokenInvalid) {
+		if err := store.EnrollRelayNode("late", &RelayNode{PublicKey: "key"}, expires); !errors.Is(err, ErrSiteTokenInvalid) {
 			t.Errorf("use at the expiry time: %v; want ErrSiteTokenInvalid", err)
 		}
-		if _, err := store.ConsumeSiteEnrollmentToken("late", "node-1", expires.Add(time.Hour)); !errors.Is(err, ErrSiteTokenInvalid) {
+		if err := store.EnrollRelayNode("late", &RelayNode{PublicKey: "key"}, expires.Add(time.Hour)); !errors.Is(err, ErrSiteTokenInvalid) {
 			t.Errorf("use after expiry: %v; want ErrSiteTokenInvalid", err)
 		}
-		if _, err := store.ConsumeSiteEnrollmentToken("early", "node-1", expires.Add(-time.Second)); err != nil {
+		if err := store.EnrollRelayNode("early", &RelayNode{PublicKey: "key"}, expires.Add(-time.Second)); err != nil {
 			t.Errorf("use a second before expiry: %v", err)
 		}
 	})
@@ -333,7 +346,7 @@ func TestSiteEnrollmentTokenConcurrentConsume(t *testing.T) {
 			go func(i int) {
 				defer wg.Done()
 				<-start
-				_, results[i] = store.ConsumeSiteEnrollmentToken("race", "node-"+string(rune('a'+i)), time.Now())
+				results[i] = store.EnrollRelayNode("race", &RelayNode{PublicKey: "key-" + string(rune('a'+i))}, time.Now())
 			}(i)
 		}
 		close(start)

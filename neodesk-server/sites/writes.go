@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -134,43 +133,6 @@ func (s *Service) CreateEnrollmentToken(siteID, createdBy string) (string, *db.S
 		return "", nil, err
 	}
 	return token, t, nil
-}
-
-// ConsumeEnrollmentToken uses an enrollment token for a new node and
-// stores the node at the token's site. node gives the public key (required)
-// and what the node reports (name, version, addresses); its ID, SiteID and
-// CreatedAt are set here. A key that is already enrolled fails before the
-// token is used; a token that can't be used gives ErrTokenInvalid.
-func (s *Service) ConsumeEnrollmentToken(token string, node *db.RelayNode) (*db.RelayNode, error) {
-	if node == nil || strings.TrimSpace(node.PublicKey) == "" {
-		return nil, fmt.Errorf("sites: enrollment without a public key")
-	}
-	if existing, err := s.db.GetRelayNodeByKey(node.PublicKey); err != nil {
-		return nil, err
-	} else if existing != nil {
-		return nil, ErrNodeKeyTaken
-	}
-	n := *node
-	n.ID = uuid.NewString()
-	n.RevokedAt = nil
-	now := s.now().UTC()
-	t, err := s.db.ConsumeSiteEnrollmentToken(HashToken(token), n.ID, now)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := s.site(t.SiteID); err != nil {
-		return nil, err
-	}
-	n.SiteID = t.SiteID
-	n.CreatedAt = httpx.TimeOf(now)
-	if n.Name, err = cleanName(n.Name); err != nil {
-		n.Name = "node-" + n.ID[:8]
-	}
-	if err := s.db.CreateRelayNode(&n); err != nil {
-		return nil, err
-	}
-	s.Invalidate()
-	return &n, nil
 }
 
 // SetPin pins a device (ref is its id) or a folder (ref is its id in

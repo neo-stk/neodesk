@@ -20,6 +20,7 @@ type Store struct {
 	used     map[string]bool
 	nodes    map[string]*hub.Node
 	consumed int
+	failing  int // the next enrollments that fail
 	// relayed are the session uuids NodeRelayedSession says yes to, for
 	// any node
 	relayed map[string]bool
@@ -109,16 +110,36 @@ func (s *Store) Nodes() int {
 	return len(s.nodes)
 }
 
-func (s *Store) ConsumeEnrollmentToken(token, nodeID string, now time.Time) (string, error) {
+// FailEnrollments makes the next n enrollments fail like a database that is
+// away.
+func (s *Store) FailEnrollments(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.failing = n
+}
+
+func (s *Store) EnrollRelayNode(token string, n *hub.Node) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failing > 0 {
+		s.failing--
+		return errors.New("database away")
+	}
 	site, ok := s.tokens[token]
 	if !ok || s.used[token] {
-		return "", errors.New("token unknown or used")
+		return hub.ErrBadToken
+	}
+	for _, o := range s.nodes {
+		if o.PublicKey == n.PublicKey {
+			return errors.New("public key in use")
+		}
 	}
 	s.used[token] = true
 	s.consumed++
-	return site, nil
+	n.SiteID = site
+	c := *n
+	s.nodes[n.ID] = &c
+	return nil
 }
 
 func (s *Store) GetRelayNodeByKey(key string) (*hub.Node, error) {
@@ -131,19 +152,6 @@ func (s *Store) GetRelayNodeByKey(key string) (*hub.Node, error) {
 		}
 	}
 	return nil, nil
-}
-
-func (s *Store) CreateRelayNode(n *hub.Node) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, o := range s.nodes {
-		if o.PublicKey == n.PublicKey {
-			return fmt.Errorf("public key in use")
-		}
-	}
-	c := *n
-	s.nodes[n.ID] = &c
-	return nil
 }
 
 func (s *Store) UpdateRelayNodeState(id, version, lan, public string, seen time.Time) error {

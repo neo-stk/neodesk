@@ -29,12 +29,6 @@ var (
 	ErrNotFound = db.ErrSiteNotFound
 	// ErrOtherOrg is a device pinned to a site of another organization.
 	ErrOtherOrg = errors.New("sites: the site belongs to another organization")
-	// ErrTokenInvalid is an enrollment token that is unknown, used or
-	// expired.
-	ErrTokenInvalid = db.ErrSiteTokenInvalid
-	// ErrNodeKeyTaken is an enrollment with a public key an enrolled node
-	// already has.
-	ErrNodeKeyTaken = errors.New("sites: a relay node with this key is already enrolled")
 )
 
 // privateRanges are the address ranges of kind "private": RFC 1918, the
