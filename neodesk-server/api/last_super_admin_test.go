@@ -39,8 +39,12 @@ func TestLastActiveSuperAdminStays(t *testing.T) {
 	if status, body := listenerCall(t, srv, http.MethodDelete, self, "", bearer(out.Token)); status != http.StatusConflict {
 		t.Errorf("deleting the last Super admin that can sign in: %d %s", status, body)
 	}
-	if u, _ := database.GetUserByID(ada.ID); u == nil {
-		t.Fatal("the last Super admin was deleted")
+	// Nobody demotes themselves, so this only comes from the console's own access
+	if status, body := asConsole(t, srv, http.MethodPut, self, `{"role":"operator"}`); status != http.StatusConflict {
+		t.Errorf("demoting the last Super admin that can sign in: %d %s", status, body)
+	}
+	if u, _ := database.GetUserByID(ada.ID); u == nil || u.Role != auth.RoleSuperAdmin {
+		t.Fatalf("the last Super admin is now %+v", u)
 	}
 
 	if err := database.SetUserDisabled(bob.ID, false); err != nil {
