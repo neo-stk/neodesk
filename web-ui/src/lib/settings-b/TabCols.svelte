@@ -3,33 +3,26 @@
   layout"): forms in the main column, what is in use now in a sticky side
   column beside them from 1200 px (under them before that).
 
-  formSide: a tab that is one form (Email, Time zones) keeps the form at
-  its measure and gives the rest of the width to the side column.
-
   Classes for the snippets' markup:
   - .settings-grid: independent sections side by side once the main column
     has room for two (880 px), one under the other before that
   - .settings-stack: one column of sections inside the grid
-  - .settings-side-grid: side sections in two columns once the side has
-    room (720 px, formSide only)
   - .settings-inline-controls: buttons and a status on one wrapping row
-  - .settings-subfields: fields that belong to the control above them
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		formSide?: boolean;
 		/** Accessible name of the side column */
 		sideLabel: string;
 		main: Snippet;
 		side?: Snippet;
 	}
 
-	let { formSide = false, sideLabel, main, side }: Props = $props();
+	let { sideLabel, main, side }: Props = $props();
 </script>
 
-<div class={['page-cols', 'settings-cols', formSide && 'is-form-side']}>
+<div class="page-cols settings-cols">
 	<div class="page-main">{@render main()}</div>
 	{#if side}
 		<aside class="page-side is-sticky settings-side" aria-label={sideLabel}>{@render side()}</aside>
@@ -58,29 +51,6 @@
 
 	@container settings-main (min-width: 880px) {
 		.settings-cols :global(.settings-grid) {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-
-	.settings-cols :global(.settings-side-grid) {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-6) var(--space-7);
-		align-items: start;
-	}
-
-	@media (min-width: 1200px) {
-		.settings-cols.is-form-side {
-			grid-template-columns: minmax(0, var(--measure)) minmax(280px, 1fr);
-		}
-
-		.settings-cols.is-form-side > .page-side {
-			container: settings-side / inline-size;
-		}
-	}
-
-	@container settings-side (min-width: 720px) {
-		.settings-cols :global(.settings-side-grid) {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
@@ -116,16 +86,6 @@
 
 	.settings-cols :global(.form-column > .check-field + .check-field) {
 		margin-top: calc(-1 * var(--space-1));
-	}
-
-	.settings-cols :global(.settings-subfields) {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-	}
-
-	.settings-cols :global(.settings-subfields .form-group) {
-		margin-bottom: 0;
 	}
 
 	.settings-cols :global(.settings-inline-controls) {

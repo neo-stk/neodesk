@@ -157,7 +157,7 @@ export function permRowId(perm: string): string {
 
 const keyPart = (perm: string) => perm.replace(/\./g, '_');
 
-function translated(t: T, key: string, fallback: string): string {
+export function translated(t: T, key: string, fallback: string): string {
 	const v = t(key);
 	return v === key ? fallback : v;
 }

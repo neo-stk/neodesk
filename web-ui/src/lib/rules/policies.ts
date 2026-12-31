@@ -12,6 +12,7 @@
  */
 
 import type { AuditEntry, ResolvedPolicies } from '#lib/api/policies.ts';
+import { ipv4, ipv6, isAddressRange } from '#lib/util/address.ts';
 
 export const SECTIONS = ['connection', 'features', 'security', 'network', 'update'] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -208,32 +209,8 @@ export function undoWrites(before: PolicyDraft, groups: readonly Section[]): Gro
 	return groups.map((group) => ({ group, body: groupBody(group, before) }));
 }
 
-function ipv4(text: string): boolean {
-	const parts = text.split('.');
-	return parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255);
-}
-
-function ipv6(text: string): boolean {
-	if (!/^[0-9a-fA-F:.]+$/.test(text) || !text.includes(':')) return false;
-	try {
-		return new URL(`http://[${text}]/`).hostname.length > 2;
-	} catch {
-		return false;
-	}
-}
-
 const HOST_NAME =
 	/^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
-
-/** An IP address, or a range in CIDR notation (192.168.1.0/24, 2001:db8::/32) */
-export function isAddressRange(text: string): boolean {
-	const [address = '', bits, ...rest] = text.split('/');
-	if (rest.length) return false;
-	const v4 = ipv4(address);
-	if (!v4 && !ipv6(address)) return false;
-	if (bits === undefined) return true;
-	return /^\d{1,3}$/.test(bits) && Number(bits) <= (v4 ? 32 : 128);
-}
 
 /** A relay server: a host name or an address, with a port of 1 to 65535 or none */
 export function isRelayAddress(text: string): boolean {
@@ -291,11 +268,6 @@ export function fieldProblems(v: PolicyDraft): { field: string; entry: string }[
 		}
 	}
 	return out;
-}
-
-/** Groups the organization stored anything for */
-export function setCount(r: ResolvedPolicies | null): number {
-	return r ? SECTIONS.filter((s) => r[s]?.set).length : 0;
 }
 
 /** The group a change log line is about */

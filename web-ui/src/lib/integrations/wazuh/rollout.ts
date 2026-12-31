@@ -6,6 +6,7 @@ import type {
 	RolloutInput,
 	RolloutPlan
 } from '#lib/api/wazuh.ts';
+import { splitCommas } from '#lib/util/lists.ts';
 
 /**
  * The actions that apply to a device's agent in its state on a
@@ -110,10 +111,7 @@ export function rolloutBody(
 		scope_group_id: form.scope === 'group' ? Number(form.group) : 0,
 		version: form.version.trim(),
 		org_groups: form.orgGroups,
-		groups: form.groups
-			.split(',')
-			.map((g) => g.trim())
-			.filter(Boolean),
+		groups: splitCommas(form.groups),
 		remove_on_delete: form.removeOnDelete,
 		manager_address: form.address.trim(),
 		manager_port: form.port.trim() ? Number(form.port) : 0

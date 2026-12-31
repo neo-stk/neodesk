@@ -36,7 +36,7 @@
 	import * as api from './api.ts';
 	import { goTo } from './nav.ts';
 	import { chat } from './client.svelte.ts';
-	import type { Conversation, Device, Person } from './types.ts';
+	import type { Conversation, Device } from './types.ts';
 
 	interface Props {
 		conv: string;
@@ -66,10 +66,6 @@
 		const timer = setTimeout(() => (slow = true), 400);
 		return () => clearTimeout(timer);
 	});
-
-	function status(p: Person): Person['status'] {
-		return (chat.presence[p.id] as Person['status']) || p.status;
-	}
 
 	async function assignTo(id: number) {
 		try {
@@ -215,7 +211,7 @@
 			<Avatar
 				user={{ id: other.id, username: other.username, name: other.name }}
 				size="md"
-				presence={status(other)}
+				presence={chat.presenceOf(other)}
 			/>
 		{:else}
 			<span class="conv-icon" aria-hidden="true"
@@ -231,7 +227,7 @@
 			</h2>
 			<p class="conv-sub">
 				{#if other}
-					<span>{t(`chat.presence_${status(other)}`)}</span>
+					<span>{t(`chat.presence_${chat.presenceOf(other)}`)}</span>
 					<span>{roleLabel(other.role, t)}</span>
 				{:else if c.kind === 'old'}
 					<span>{t('chat.old_messages_hint')}</span>

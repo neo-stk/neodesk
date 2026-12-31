@@ -46,7 +46,6 @@
 	const activation = lazy(() => import('#lib/devices-area/CompanionActivation.svelte'));
 	let pairOpen = $state(untrack(() => pair) && allowed);
 	let activationOpen = $state(false);
-	/** Clock time only: a code lives for minutes, so the date adds nothing */
 
 	/* ── Active codes ── */
 

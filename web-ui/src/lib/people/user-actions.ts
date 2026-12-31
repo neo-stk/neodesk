@@ -48,8 +48,8 @@ export interface UserAction {
 	/** The menu item's class, which tests and the e2e suite find it by */
 	cls: string;
 	icon: string;
-	/** A language key, or [key, fallback] for tf */
-	label: string | [string, string];
+	/** A language key */
+	label: string;
 	danger?: boolean;
 }
 
@@ -167,7 +167,7 @@ export function userActionGroups(
 
 	const access: UserAction[] = [
 		A('orgs', 'act-orgs', ICONS.organization, 'users.organizations_menu'),
-		A('access', 'act-access', ICONS.access_policy, ['users.access_menu', 'Panel access…'])
+		A('access', 'act-access', ICONS.access_policy, 'users.access_menu')
 	];
 	if (r.canViewAs && !self && !u.disabled)
 		access.push(A('sign_in_as', 'act-sign-in-as', ICONS.view, 'users.sign_in_as_menu'));
@@ -220,15 +220,6 @@ export function userActionGroups(
 		{ id: 'danger', cls: 'group-danger', label: 'users.menu_group_danger', actions: danger }
 	];
 	return groups.filter((g) => g.actions.length);
-}
-
-/** The text of an action's label */
-export function actionLabel(
-	a: UserAction,
-	t: (key: string) => string,
-	tf: (key: string, fallback: string) => string
-): string {
-	return Array.isArray(a.label) ? tf(a.label[0], a.label[1]) : t(a.label);
 }
 
 /**

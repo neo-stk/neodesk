@@ -26,6 +26,8 @@
 	import * as api from './api.ts';
 	import { chat } from './client.svelte.ts';
 	import type { Device, Person, Section } from './types.ts';
+	import MarkBox from './MarkBox.svelte';
+	import { matchesPerson } from './logic.ts';
 
 	interface Props {
 		section: Section;
@@ -68,14 +70,7 @@
 		);
 	});
 
-	const shownPeople = $derived(
-		(people ?? []).filter(
-			(p) =>
-				!q.trim() ||
-				p.name.toLowerCase().includes(q.trim().toLowerCase()) ||
-				p.username.toLowerCase().includes(q.trim().toLowerCase())
-		)
-	);
+	const shownPeople = $derived((people ?? []).filter((p) => matchesPerson(p, q.trim().toLowerCase())));
 
 	function toggle(id: number, on: boolean) {
 		picked = on ? [...picked, id] : picked.filter((x) => x !== id);
@@ -132,10 +127,10 @@
 							}}
 						>
 							{#snippet start()}
-								<span class="nc-icon" aria-hidden="true"
+								<MarkBox
 									>{#if platformId(d.platform)}<OsIcon platform={d.platform} />{:else}<Icon
 											name="computer"
-										/>{/if}</span
+										/>{/if}</MarkBox
 								>
 							{/snippet}
 							{#snippet sub()}
@@ -211,20 +206,6 @@
 		margin: var(--space-3) calc(-1 * var(--row-pad-x)) 0;
 		padding-inline: var(--row-pad-x);
 		overflow-y: auto;
-	}
-	.nc-icon {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		border-radius: var(--radius);
-		background: var(--tag-bg);
-		color: var(--text-muted);
-	}
-	.nc-icon > :global(.material-icons) {
-		font-size: 20px;
 	}
 	.nc-meta {
 		display: flex;

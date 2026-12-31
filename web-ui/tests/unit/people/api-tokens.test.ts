@@ -15,7 +15,6 @@ import {
 	latestExpiry,
 	madeList,
 	mayMakeTokens,
-	parseAllowList,
 	revokeMessage
 } from '../../../src/lib/people/apiTokens.ts';
 
@@ -130,15 +129,6 @@ describe('expiry', () => {
 });
 
 describe('allow list', () => {
-	test('entries by line, comma or space', () => {
-		expect(parseAllowList(' 192.0.2.10\n198.51.100.0/24, 2001:db8::/32  ;10.0.0.1 ')).toEqual([
-			'192.0.2.10',
-			'198.51.100.0/24',
-			'2001:db8::/32',
-			'10.0.0.1'
-		]);
-		expect(parseAllowList('   ')).toEqual([]);
-	});
 	test('what the server will refuse', () => {
 		expect(badAllowEntries(['192.0.2.10', '198.51.100.0/24', '2001:db8::/32', '::1'])).toEqual([]);
 		expect(

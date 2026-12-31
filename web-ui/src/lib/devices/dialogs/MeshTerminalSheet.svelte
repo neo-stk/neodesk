@@ -28,10 +28,7 @@
 <Sheet
 	wide
 	title={tf('mesh.terminal_title_named', 'Remote terminal on {id}', { id: device.id })}
-	subtitle={tf(
-		'mesh.terminal_sheet_desc',
-		'A shell on the device through its MeshAgent. Escape goes to the shell, Shift+Escape closes the terminal.'
-	)}
+	subtitle={t('mesh.terminal_sheet_desc')}
 	onclose={() => settle(true)}
 >
 	<div class="mesh-term">

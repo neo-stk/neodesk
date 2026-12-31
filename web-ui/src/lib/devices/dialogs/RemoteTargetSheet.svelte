@@ -29,6 +29,7 @@
 	import ShowWhen from '#lib/ui/ShowWhen.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import type { DeviceLike } from '../model.ts';
+	import { pick } from '#lib/util/lists.ts';
 
 	let {
 		device,
@@ -49,10 +50,6 @@
 
 	const uid = $props.id();
 	const PORTS: Record<RemoteProtocol, number> = { rdp: 3389, vnc: 5900 };
-
-	function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-		return allowed.includes(value as T) ? (value as T) : fallback;
-	}
 
 	const start = untrack(() => {
 		const d = device;

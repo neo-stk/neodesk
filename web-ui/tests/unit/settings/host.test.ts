@@ -3,10 +3,9 @@
  * The settings page host without a DOM: tabs in the URL, old links, the
  * search across tabs (lib/settings/tabs.ts, search.ts, search-index.ts).
  */
-import { SEARCH_INDEX, TAB_IDS, type IndexRow } from '#lib/settings/search-index.ts';
+import { SEARCH_INDEX, type IndexRow } from '#lib/settings/search-index.ts';
 import { MAX_HITS, searchSettings, visibleRows } from '#lib/settings/search.ts';
 import {
-	ADMIN_TABS,
 	TABS,
 	decodeHash,
 	hashTab,
@@ -30,18 +29,6 @@ describe('settings tabs in the URL', () => {
 	});
 
 	test('the server-wide tabs need server.config; General, Appearance and Branding are for everyone', () => {
-		// Sign-in keeps only what applies to everyone: your own part is on Your account
-		expect([...ADMIN_TABS].sort()).toEqual([
-			'auth',
-			'email',
-			'integrations',
-			'joining',
-			'ldap',
-			'meshcentral',
-			'quicksupport',
-			'sso',
-			'time'
-		]);
 		const only =
 			(...permissions: string[]) =>
 			(p: string) =>
@@ -156,9 +143,9 @@ describe('old links into settings', () => {
 		expect(placeHref('general')).toBe('/settings');
 	});
 
-	test('every index row points at an id of its own tab', () => {
+	test('the id of every index row leads to its own tab', () => {
 		for (const [tab, id] of SEARCH_INDEX) {
-			expect(TAB_IDS[tab]?.split(' ')).toContain(id);
+			expect(placeOfId(id), id).toBe(tab);
 		}
 	});
 });

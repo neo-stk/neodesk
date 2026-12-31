@@ -15,7 +15,7 @@
  */
 
 import type { FieldDef } from '#lib/api/deviceFieldList.ts';
-import { formatValue, type Value, type ValueWords } from '#lib/devicefields/model.ts';
+import { formatValue, parseDay, type Value, type ValueWords } from '#lib/devicefields/model.ts';
 import type { SortState, SortValue } from '#lib/ui/table.ts';
 
 export type FieldOp = 'eq' | 'contains' | 'min' | 'max' | 'empty' | 'notempty';
@@ -78,7 +78,7 @@ export function parseCondition(text: string): FieldCondition | null {
 	return { key, op: op as FieldOp, value };
 }
 
-export function conditionText(c: FieldCondition): string {
+export function conditionText(c: { key: string; op: string; value: string }): string {
 	return c.op === 'empty' || c.op === 'notempty' ? `${c.key}:${c.op}` : `${c.key}:${c.op}:${c.value}`;
 }
 
@@ -90,20 +90,6 @@ export function parseNumber(text: string): number | null {
 	if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)) return null;
 	const n = Number(s);
 	return Number.isFinite(n) ? n : null;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** A date written 2026-12-31 as its days since 1970; null for anything else (2026-02-30 too) */
-export function parseDay(text: string): number | null {
-	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text.trim());
-	if (!m) return null;
-	const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-	// setUTCFullYear, not Date.UTC: that reads years 0 to 99 as 1900 to 1999
-	const t = new Date(0);
-	t.setUTCFullYear(y, mo - 1, d);
-	if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
-	return Math.round(t.getTime() / DAY_MS);
 }
 
 /** yes or no as the server reads it; null for neither */

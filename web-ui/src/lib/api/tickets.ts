@@ -10,12 +10,11 @@
 import { LIMITS } from '#lib/limits.ts';
 import * as v from 'valibot';
 import { api, BoolLike, NumLike, Ok, Text } from './client.ts';
+import { readDataUrl } from '#lib/util/file.ts';
 
 export const TICKET_STATUSES = ['open', 'in_progress', 'resolved', 'closed'] as const;
 export const TICKET_PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
 export const TICKET_CATEGORIES = ['general', 'hardware', 'software', 'network', 'access', 'other'] as const;
-export type TicketStatus = (typeof TICKET_STATUSES)[number];
-export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
 
 /** The largest attachment the server keeps (MAX_ATTACHMENT_SIZE) */
 export const MAX_ATTACHMENT_BYTES = LIMITS.ticketAttachmentBytes;
@@ -280,16 +279,9 @@ export async function deleteComment(id: number, commentId: number): Promise<void
 }
 
 /** Read a file as base64 (without the data: prefix), as the attachment API takes it */
-export function fileToBase64(file: Blob): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onload = () => {
-			const url = String(reader.result ?? '');
-			resolve(url.slice(url.indexOf(',') + 1));
-		};
-		reader.onerror = () => reject(reader.error ?? new Error('read failed'));
-		reader.readAsDataURL(file);
-	});
+export async function fileToBase64(file: Blob): Promise<string> {
+	const url = await readDataUrl(file);
+	return url.slice(url.indexOf(',') + 1);
 }
 
 export async function uploadAttachment(id: number, file: File): Promise<void> {

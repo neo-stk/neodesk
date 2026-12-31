@@ -31,7 +31,6 @@
 		/** What is wrong with each row, '' for a fine one */
 		problems?: readonly string[];
 		describedby?: string;
-		disabled?: boolean;
 	}
 
 	let {
@@ -43,8 +42,7 @@
 		roleLabel,
 		addLabel,
 		problems = [],
-		describedby,
-		disabled = false
+		describedby
 	}: Props = $props();
 
 	// A stored role the list doesn't have stays choosable, so nothing changes unseen
@@ -91,7 +89,6 @@
 							id={`${id}-${i}-group`}
 							class="mono"
 							value={row.group}
-							{disabled}
 							spellcheck={false}
 							autocomplete="off"
 							aria-label={groupLabel(i + 1)}
@@ -103,7 +100,6 @@
 							id={`${id}-${i}-role`}
 							{options}
 							value={row.role}
-							{disabled}
 							aria-label={roleLabel(i + 1)}
 							invalid={!!problem}
 							describedby={problem ? `${id}-${i}-error` : undefined}
@@ -112,7 +108,6 @@
 						<IconButton
 							icon={ICONS.delete}
 							label={`${tf('settings_ui.remove', 'Remove')}: ${groupLabel(i + 1)}`}
-							{disabled}
 							onclick={() => void remove(i)}
 						/>
 					</div>
@@ -124,9 +119,7 @@
 		<p class="map-empty">{tf('settings_ui.list_empty', 'No entries.')}</p>
 	{/if}
 	<div>
-		<Button flush id={`${id}-add`} icon="add" size="sm" {disabled} onclick={() => void add()}
-			>{addLabel}</Button
-		>
+		<Button flush id={`${id}-add`} icon="add" size="sm" onclick={() => void add()}>{addLabel}</Button>
 	</div>
 </div>
 

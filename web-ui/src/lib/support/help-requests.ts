@@ -6,7 +6,7 @@
  */
 
 import type { HelpRequest } from '#lib/api/helpRequests.ts';
-import { dayKey, dayStart, shiftDay } from '#lib/i18n/format.ts';
+import { countPerDay, coversDays, lastDays } from '#lib/people/dates.ts';
 
 /** '' is All; 'open' is waiting or accepted */
 export type HelpFilter = 'open' | 'pending' | 'accepted' | 'resolved' | '';
@@ -18,10 +18,6 @@ export const TREND_DAYS = 14;
 
 /** A request changed here, waiting for the server to report the same */
 export type LocalRequest = HelpRequest & { local?: boolean };
-
-export function isHelpFilter(v: unknown): v is HelpFilter {
-	return v === 'open' || v === 'pending' || v === 'accepted' || v === 'resolved' || v === '';
-}
 
 export function matchesFilter(r: HelpRequest, filter: HelpFilter): boolean {
 	if (!filter) return true;
@@ -118,30 +114,17 @@ export function trend(
 	now = new Date(),
 	days = TREND_DAYS
 ): Trend {
-	// Days start at midnight in the reader's time zone
-	const today = dayKey(now);
-	const dayList: Date[] = [];
-	for (let i = days - 1; i >= 0; i--) {
-		const d = dayStart(shiftDay(today, -i));
-		if (d) dayList.push(d);
-	}
-	const index = new Map(dayList.map((d, i) => [dayKey(d), i]));
-	const opened = dayList.map(() => 0);
-	const resolved = dayList.map(() => 0);
-	const hasUpdated = list.some((r) => r.updated_at !== undefined);
-	let oldest = Infinity;
-	for (const r of list) {
-		if (r.created_at !== null) {
-			oldest = Math.min(oldest, r.created_at);
-			const i = index.get(dayKey(r.created_at));
-			if (i !== undefined) opened[i] = (opened[i] ?? 0) + 1;
-		}
-		if (r.status === 'resolved' && r.updated_at) {
-			const i = index.get(dayKey(r.updated_at));
-			if (i !== undefined) resolved[i] = (resolved[i] ?? 0) + 1;
-		}
-	}
-	const first = dayList[0]?.getTime() ?? 0;
-	const capped = list.length >= limit && oldest > first;
-	return { days: dayList, opened, resolved, hasUpdated, capped };
+	const dayList = lastDays(days, now);
+	const came = list.flatMap((r) => (r.created_at === null ? [] : [r.created_at]));
+	const done = list.filter((r) => r.status === 'resolved');
+	return {
+		days: dayList,
+		opened: countPerDay(came, dayList),
+		resolved: countPerDay(
+			done.map((r) => r.updated_at || null),
+			dayList
+		),
+		hasUpdated: list.some((r) => r.updated_at !== undefined),
+		capped: list.length >= limit && !coversDays(new Date(Math.min(...came)), dayList)
+	};
 }

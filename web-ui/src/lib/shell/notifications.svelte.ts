@@ -140,12 +140,10 @@ export type NotificationKind = 'help_request' | 'registration' | 'ticket' | 'tic
 
 export interface NotificationView {
 	kind: NotificationKind;
-	isRegistration: boolean;
 	/** Old URL the row opens */
 	link: string;
 	name: string;
 	deviceId: string;
-	platform: string;
 	detail: string;
 	/** A ticket a mail opened, or a reply that came by mail */
 	byMail: boolean;
@@ -175,11 +173,9 @@ export function describe(item: Notification): NotificationView {
 		const byMail = item.source === 'mail';
 		return {
 			kind: item.kind,
-			isRegistration: false,
 			link: safeLink(item.link, '/tickets'),
 			name: item.reporter,
 			deviceId: byMail ? '' : deviceId,
-			platform: '',
 			detail: item.kind === 'ticket' ? title : item.message,
 			byMail
 		};
@@ -188,11 +184,9 @@ export function describe(item: Notification): NotificationView {
 		// A device the account restarted is back: the device, and the row opens it
 		return {
 			kind: 'restart_back',
-			isRegistration: false,
 			link: safeLink(item.link, '/devices'),
 			name,
 			deviceId,
-			platform: item.platform,
 			detail: '',
 			byMail: false
 		};
@@ -207,22 +201,18 @@ export function describe(item: Notification): NotificationView {
 		const ip = item.ip || parts.find(looksLikeAddress) || '';
 		return {
 			kind: 'registration',
-			isRegistration,
 			link: safeLink(item.link, '/registrations'),
 			name,
 			deviceId,
-			platform,
 			detail: [platform, ip].filter(Boolean).join(', '),
 			byMail: false
 		};
 	}
 	return {
 		kind: 'help_request',
-		isRegistration,
 		link: safeLink(item.link, '/help-requests'),
 		name: name || (deviceId ? '' : title),
 		deviceId,
-		platform: item.platform,
 		detail: item.message,
 		byMail: false
 	};

@@ -80,19 +80,17 @@
 		boards: Boards
 	};
 
-	const shown = $derived(
-		editing
-			? board.widgets
-			: board.widgets.filter((w) =>
-					visibleTo(
-						w,
-						can,
-						!!data.status?.wazuh_agent_sync,
-						!!data.status?.wazuh_vulnerability_sync,
-						!!data.status?.wazuh_alert_import
-					)
-				)
-	);
+	const shown = $derived(editing ? board.widgets : board.widgets.filter(mayShow));
+
+	function mayShow(w: Widget): boolean {
+		return visibleTo(
+			w,
+			can,
+			!!data.status?.wazuh_agent_sync,
+			!!data.status?.wazuh_vulnerability_sync,
+			!!data.status?.wazuh_alert_import
+		);
+	}
 
 	function nameOf(w: Widget): string {
 		const kind = kindOf(w.type);
@@ -179,13 +177,7 @@
 		{#each shown as w, i (w.id)}
 			{@const kind = kindOf(w.type)}
 			{@const View = COMPONENTS[w.type]}
-			{@const allowed = visibleTo(
-				w,
-				can,
-				!!data.status?.wazuh_agent_sync,
-				!!data.status?.wazuh_vulnerability_sync,
-				!!data.status?.wazuh_alert_import
-			)}
+			{@const allowed = mayShow(w)}
 			<div
 				class={[
 					'board-item',

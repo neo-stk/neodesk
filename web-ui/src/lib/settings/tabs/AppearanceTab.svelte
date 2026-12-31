@@ -94,6 +94,7 @@
 	import ThemePreview from '../ThemePreview.svelte';
 	import { readabilityText } from '../readability.ts';
 	import '../side-rows.css';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canEdit = can('branding.edit');
 	const form = new AppearanceForm();
@@ -102,8 +103,7 @@
 	const filter = new SettingsFilter();
 
 	const v = $derived(form.values);
-	const errText = (err: unknown, fallback = t('errors.server_error')) =>
-		err instanceof Error && err.message ? err.message : fallback;
+	const errText = (err: unknown, fallback = t('errors.server_error')) => errorText(err, fallback);
 	type Line = { message: string; tone: 'neutral' | 'ok' | 'error' };
 	const NO_LINE: Line = { message: '', tone: 'neutral' };
 	const undo = $derived(tf('settings.appearance.undo_change', 'Undo change'));
@@ -909,7 +909,6 @@
 						{#snippet control(f)}
 							<FontPicker
 								slot="heading"
-								bare
 								inputId={f.id}
 								describedby={f.describedby}
 								bind:value={() => String(values.font_heading ?? ''), (font) => setValue('font_heading', font)}
@@ -930,7 +929,6 @@
 						{#snippet control(f)}
 							<FontPicker
 								slot="body"
-								bare
 								inputId={f.id}
 								describedby={f.describedby}
 								bind:value={() => String(values.font_body ?? ''), (font) => setValue('font_body', font)}

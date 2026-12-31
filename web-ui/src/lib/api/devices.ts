@@ -7,27 +7,17 @@
 import * as v from 'valibot';
 import { collatorFor } from '#lib/i18n/format.ts';
 import { api, request, wrapped, BoolLike, Text, Ok, ApiError, clientMessages } from './client.ts';
+import { List, NumOrNull } from './lists.ts';
 import { KeyRequest } from './key-request.ts';
 import { DeviceServiceKey } from './service-keys.ts';
 import { SiteRef } from './sites.ts';
+import { splitCommas } from '#lib/util/lists.ts';
 
 const Str = Text;
 const Tags = v.pipe(
 	v.optional(v.nullable(v.union([v.array(v.string()), v.string()]))),
-	v.transform((t) =>
-		Array.isArray(t)
-			? t
-			: String(t ?? '')
-					.split(',')
-					.map((s) => s.trim())
-					.filter(Boolean)
-	)
+	v.transform((t) => (Array.isArray(t) ? t : splitCommas(t)))
 );
-const NullableNum = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()]))),
-	v.transform((n) => (n === null || n === undefined || n === '' ? null : Number(n)))
-);
-
 export const DeviceGroupRow = v.looseObject({
 	id: v.optional(v.union([v.number(), v.string()])),
 	guid: Str,
@@ -84,7 +74,7 @@ export const Device = v.looseObject({
 	last_online: Str,
 	ban_reason: Str,
 	banned_at: Str,
-	folder_id: NullableNum,
+	folder_id: NumOrNull,
 	tags: Tags,
 	status_tier: Str,
 	soft_deleted: BoolLike,
@@ -104,10 +94,7 @@ export const Device = v.looseObject({
 	cert_fingerprint: v.optional(v.nullable(v.string())),
 	enabled: v.optional(v.nullable(v.boolean())),
 	name: v.optional(v.nullable(v.string())),
-	groups: v.pipe(
-		v.optional(v.nullable(v.array(DeviceGroupRow))),
-		v.transform((g) => g ?? [])
-	),
+	groups: List(DeviceGroupRow),
 	/** An RDP or VNC target that is switched off (see listedDevice) */
 	disabled: v.optional(v.boolean(), false),
 	/** The site the device is at; only on a server that has sites (undefined otherwise) */
@@ -255,10 +242,6 @@ export function unblockDevice(id: string) {
 
 export function restoreDevice(id: string) {
 	return api(Ok, `/api/devices/${encodeURIComponent(id)}/restore`, { method: 'POST' });
-}
-
-export function bulkDeleteDevices(ids: string[]) {
-	return api(Ok, '/api/devices/bulk-delete', { method: 'POST', body: { ids } });
 }
 
 export function changeDeviceId(id: string, newId: string) {

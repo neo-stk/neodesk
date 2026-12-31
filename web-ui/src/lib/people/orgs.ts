@@ -6,6 +6,7 @@
 
 import type { Contract, OrgInvitation } from '#lib/api/orgs.ts';
 import { parseDate } from '#lib/i18n/format.ts';
+import { isHttpUrl } from '#lib/util/address.ts';
 
 /** "Harbor Logistics GmbH" → "harbor-logistics-gmbh" (at most 64 characters) */
 export function slugify(name: string): string {
@@ -20,14 +21,7 @@ export function slugify(name: string): string {
 
 /** A logo address: empty, or an http:// or https:// address with a host */
 export function logoUrlOk(text: string): boolean {
-	if (!text) return true;
-	if (/\s/.test(text)) return false;
-	try {
-		const u = new URL(text);
-		return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname;
-	} catch {
-		return false;
-	}
+	return !text || (!/\s/.test(text) && isHttpUrl(text));
 }
 
 /** An organization account's username: 3 to 64 letters, numbers and . _ @ - */
@@ -119,14 +113,6 @@ function others(obj: Record<string, unknown>, known: readonly string[]): Record<
 	const rest = Object.fromEntries(Object.entries(obj).filter(([k]) => !known.includes(k)));
 	return Object.keys(rest).length ? rest : undefined;
 }
-
-const splitTags = (text: string) =>
-	text
-		.split(',')
-		.map((s) => s.trim())
-		.filter(Boolean);
-
-export { splitTags };
 
 /** The stored book (JSON text, an object or nothing) as rows; throws on text that is not JSON */
 export function parseBook(raw: unknown): Book {

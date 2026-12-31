@@ -11,6 +11,7 @@
 
 import * as v from 'valibot';
 import { api, wrapped } from './client.ts';
+import { List } from './lists.ts';
 
 export const ACCESS_LEVELS = ['none', 'read', 'write'] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
@@ -29,16 +30,11 @@ const Flag = v.pipe(
 	v.optional(v.nullable(v.union([v.boolean(), v.number(), v.string()])), false),
 	v.transform((b) => b === true || b === 1 || b === '1' || b === 'true')
 );
-const list = <S extends v.GenericSchema>(item: S) =>
-	v.pipe(
-		v.optional(v.nullable(v.array(item)), null),
-		v.transform((a) => a ?? [])
-	);
 
 export const AccessCatalog = v.looseObject({
-	groups: list(v.looseObject({ key: v.string(), label: Str })),
-	sections: list(v.looseObject({ key: v.string(), label: Str, group: Str })),
-	features: list(v.looseObject({ key: v.string(), label: Str, hard_lock: Flag }))
+	groups: List(v.looseObject({ key: v.string(), label: Str })),
+	sections: List(v.looseObject({ key: v.string(), label: Str, group: Str })),
+	features: List(v.looseObject({ key: v.string(), label: Str, hard_lock: Flag }))
 });
 export type AccessCatalog = v.InferOutput<typeof AccessCatalog>;
 
@@ -65,15 +61,15 @@ const EffectiveFeature = v.looseObject({
 });
 
 export const AccessPolicy = v.looseObject({
-	sections: list(SectionRow),
-	features: list(FeatureRow),
+	sections: List(SectionRow),
+	features: List(FeatureRow),
 	effective: v.pipe(
 		v.optional(
 			v.nullable(
 				v.looseObject({
 					sections: v.optional(v.nullable(v.record(v.string(), EffectiveSection)), null),
 					features: v.optional(v.nullable(v.record(v.string(), EffectiveFeature)), null),
-					groups: list(v.looseObject({ guid: Str, name: Str }))
+					groups: List(v.looseObject({ guid: Str, name: Str }))
 				})
 			),
 			null

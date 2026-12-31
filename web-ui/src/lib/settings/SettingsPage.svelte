@@ -4,7 +4,6 @@
 
     title and one-line purpose
     the scope picker (role, organization) and its facts, before anything it changes
-    the summary (side column from 1200 px; under the scope before that)
     the filter and section links in one row (pages with many settings)
     the groups
     the ChangesBar
@@ -16,7 +15,6 @@
 
     <SettingsPage id="permissions" title=... description=... saveModel="draft" filter={f} sections={...}>
         {#snippet scope()}<RolePicker .../>{/snippet}
-        {#snippet summary()}...{/snippet}
         <SettingsGroup ...>...</SettingsGroup>
         {#snippet bar()}<ChangesBar {draft} onsave={save} />{/snippet}
     </SettingsPage>
@@ -45,10 +43,6 @@
 		filterLabel?: string;
 		sections?: readonly { id: string; label: string }[];
 		scope?: Snippet;
-		summary?: Snippet;
-		summaryLabel?: string;
-		/** Below 1200 px the summary follows the groups instead of leading them */
-		summaryLast?: boolean;
 		bar?: Snippet;
 		children: Snippet;
 	}
@@ -65,26 +59,13 @@
 		filterLabel,
 		sections = [],
 		scope,
-		summary,
-		summaryLabel,
-		summaryLast = false,
 		bar,
 		children
 	}: Props = $props();
 </script>
 
 <SettingsPageFrame {id} {title} {description} {need} {allowed} {wide}>
-	<SettingsBody
-		{saveModel}
-		{filter}
-		{filterLabel}
-		{sections}
-		{scope}
-		{summary}
-		{summaryLabel}
-		{summaryLast}
-		{bar}
-	>
+	<SettingsBody {saveModel} {filter} {filterLabel} {sections} {scope} {bar}>
 		{@render children()}
 	</SettingsBody>
 </SettingsPageFrame>

@@ -33,8 +33,8 @@ const ANSWERS: Record<string, unknown> = {
 		path: '/opt/rustdesk',
 		cwd: '/opt/rustdesk',
 		items: [
-			{ name: 'logs', path: '/opt/rustdesk/logs', type: 'dir', size_bytes: 0, mode: 0o40755 },
-			{ name: 'note.txt', path: '/opt/rustdesk/note.txt', type: 'file', size_bytes: 6, mode: 0o100644 }
+			{ name: 'logs', path: '/opt/rustdesk/logs', is_directory: true, size_bytes: 0, mode: 0o40755 },
+			{ name: 'note.txt', path: '/opt/rustdesk/note.txt', is_directory: false, size_bytes: 6, mode: 0o100644 }
 		]
 	},
 	'/api/server-management/files/read': {

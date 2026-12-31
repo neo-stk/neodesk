@@ -116,6 +116,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import DevicePasswordPolicy from '#lib/devices/DevicePasswordPolicy.svelte';
 	import DevicePasswordsSheet from '#lib/devices/DevicePasswordsSheet.svelte';
+	import { numberFrom } from '#lib/util/numbers.ts';
 
 	const allowed = $derived(isAdminRole(session.user?.role));
 	/** The device passwords sheet of the organization is open */
@@ -738,10 +739,7 @@
 				invalid={bad}
 				disabled={!canEdit}
 				value={unset ? '' : (value as number)}
-				oninput={(e) => {
-					const raw = (e.currentTarget as HTMLInputElement).value;
-					draft.set(field, raw === '' ? null : Number(raw));
-				}}
+				oninput={(e) => draft.set(field, numberFrom(e))}
 			/>
 			{#if unset}<span class="unset-hint" id={`${f.id}-unset`}>{notSetOption}</span>{/if}
 		</div>

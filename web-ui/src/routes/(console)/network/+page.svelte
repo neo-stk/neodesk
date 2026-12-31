@@ -75,13 +75,13 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import HistorySheet from './HistorySheet.svelte';
 	import TargetSheet from './TargetSheet.svelte';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const allowed = can('metrics.view');
 	const canManage = can('server.config');
 	const canCheck = can('device.connect');
 
-	const errorText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('network.request_failed');
+	const reasonOf = (err: unknown) => errorText(err, t('network.request_failed'));
 
 	/* ── Targets ── */
 
@@ -97,7 +97,7 @@
 			loadError = null;
 		} catch (err) {
 			targets = [];
-			loadError = errorText(err);
+			loadError = reasonOf(err);
 		} finally {
 			loading = false;
 			loaded = true;
@@ -118,7 +118,7 @@
 			running = await monitorRunning();
 			monitorError = null;
 		} catch (err) {
-			monitorError = errorText(err);
+			monitorError = reasonOf(err);
 		}
 	}
 
@@ -138,7 +138,7 @@
 			if (start) reloadTimer = setTimeout(() => void loadTargets(), 4000);
 		} catch (err) {
 			monitorTone = 'error';
-			monitorMessage = t('network.monitor_failed', { reason: errorText(err) });
+			monitorMessage = t('network.monitor_failed', { reason: reasonOf(err) });
 		} finally {
 			toggling = false;
 		}
@@ -194,7 +194,7 @@
 				toast.success(t('network.check_up', { name: x.name, ms: Math.round(r.rtt_ms ?? 0) }));
 			else toast.error(t('network.check_down', { name: x.name, reason: r.error || t('network.no_answer') }));
 		} catch (err) {
-			toast.error(t('network.check_failed', { reason: errorText(err) }));
+			toast.error(t('network.check_failed', { reason: reasonOf(err) }));
 		} finally {
 			checking = null;
 		}
@@ -213,7 +213,7 @@
 			await deleteTarget(x.id);
 			toast.success(t('network.deleted_target', { name: x.name }));
 		} catch (err) {
-			toast.error(t('network.delete_failed', { reason: errorText(err) }));
+			toast.error(t('network.delete_failed', { reason: reasonOf(err) }));
 		}
 		await loadTargets();
 	}
@@ -316,7 +316,7 @@
 			rtt = null;
 			rttKnown = null;
 			rttState = 'error';
-			rttError = errorText(err);
+			rttError = reasonOf(err);
 		}
 	}
 

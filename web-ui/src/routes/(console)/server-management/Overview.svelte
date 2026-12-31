@@ -24,12 +24,10 @@
 		diskShare,
 		historyChart,
 		serverLine,
-		serverState,
 		share,
-		type HistoryChart,
-		type ServerState
+		type HistoryChart
 	} from '#lib/serverarea/management.ts';
-	import { around } from '#lib/serverarea/text.ts';
+	import { around } from '#lib/clients/text.ts';
 	import Chart from '#lib/ui/Chart.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -41,6 +39,7 @@
 	import LiveStatus from '#lib/ui/LiveStatus.svelte';
 	import { getUsage, type Usage } from '#lib/api/recordings.ts';
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
+	import { partState, type PartState } from '#lib/devices-area/dashboard.ts';
 
 	/* What the session recordings take on their storage (Settings, Recordings) */
 	let recUsage = $state.raw<Usage | null>(null);
@@ -56,8 +55,8 @@
 
 	let snap = $state.raw<Snapshot | null>(null);
 	let info = $state.raw<ServerInfo | null>(null);
-	let hbbs = $state<ServerState | null>(null);
-	let hbbr = $state<ServerState | null>(null);
+	let hbbs = $state<PartState | null>(null);
+	let hbbr = $state<PartState | null>(null);
 	let failed = $state(false);
 	let run = $state(0);
 	let infoSettled = $state(false);
@@ -69,8 +68,8 @@
 	function checkServers() {
 		getServerStatus().then(
 			(s) => {
-				hbbs = serverState(s.hbbs);
-				hbbr = serverState(s.hbbr);
+				hbbs = partState(s.hbbs);
+				hbbr = partState(s.hbbr);
 			},
 			() => {
 				hbbs = 'unknown';
@@ -167,10 +166,10 @@
 	   don't grow and move one after the other */
 	const sideReady = $derived(hbbs !== null && infoSettled);
 	const nodeVersion = $derived(info?.node_version || snap?.node_version || '');
-	const restarts = $derived(around('server_mgmt.history_restarts', 'link'));
+	const restarts = $derived(around(t('server_mgmt.history_restarts'), '{link}'));
 </script>
 
-{#snippet server(kind: 'hbbs' | 'hbbr', state: ServerState | null)}
+{#snippet server(kind: 'hbbs' | 'hbbr', state: PartState | null)}
 	{#if state === null}
 		<Status tone="waiting" label={t('status.checking')} />
 	{:else}
@@ -252,7 +251,7 @@
 							{@const total = Number(d.size_bytes) || 0}
 							<dt>{t('server_mgmt.disk_label', { mount: d.mount || d.fs || '?' })}</dt>
 							<dd>
-								<span class="meter-box"><Meter value={share(diskShare(d))} high={80} /></span>
+								<span class="meter-box"><Meter value={diskShare(d)} high={80} /></span>
 								<span class="sub"
 									>{t('server_mgmt.disk_meta', {
 										used: formatBytes(Number(d.used_bytes) || 0),

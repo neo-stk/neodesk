@@ -359,14 +359,6 @@ export function stateSince(x: SyslogTarget): number {
 	return 0;
 }
 
-export const DELIVERY_TONE: Readonly<Record<string, 'good' | 'waiting' | 'neutral' | 'danger'>> = {
-	succeeded: 'good',
-	pending: 'waiting',
-	failed: 'danger',
-	cancelled: 'neutral',
-	skipped: 'neutral'
-};
-
 /* ── Hash chain ── */
 
 export const CHAIN_REASONS = ['changed', 'missing_before', 'account_changed', 'out_of_order'] as const;

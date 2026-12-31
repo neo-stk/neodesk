@@ -7,6 +7,13 @@
   replaced by the translated one. Signed in, a 403 says who you are.
   `standalone`: outside the console shell, with the console's name above.
 -->
+<script lang="ts" module>
+	export function errorKind(status: number): 'unreached' | 'forbidden' | 'not_found' | 'server_error' {
+		if (status === 0) return 'unreached';
+		return status === 403 ? 'forbidden' : status === 404 ? 'not_found' : 'server_error';
+	}
+</script>
+
 <script lang="ts">
 	import { clientMessages } from '#lib/api/client.ts';
 	import { has, t, tf } from '#lib/i18n/i18n.svelte.ts';
@@ -40,9 +47,7 @@
 	}: Props = $props();
 
 	const GENERIC = new Set(['You do not have permission to access this resource']);
-	const kind = $derived(
-		status === 0 ? 'unreached' : status === 403 ? 'forbidden' : status === 404 ? 'not_found' : 'server_error'
-	);
+	const kind = $derived(errorKind(status));
 	const canRetry = $derived(kind === 'server_error' || kind === 'unreached');
 	const routeMessage = $derived(kind === 'forbidden' && message && !GENERIC.has(message) ? message : '');
 	const routeTitle = $derived(routeMessage && title && title !== 'Forbidden' ? title : '');

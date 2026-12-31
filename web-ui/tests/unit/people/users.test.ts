@@ -1,7 +1,7 @@
 // @vitest-environment node
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
-import { ConsoleUser, EffectiveScope, UserOrg, UserGroupRow } from '../../../src/lib/api/users.ts';
+import { ConsoleUser, EffectiveScope, UserOrg, UserGroup } from '../../../src/lib/api/users.ts';
 import {
 	assignableRoles,
 	availableOrgs,
@@ -167,18 +167,19 @@ describe('users API schemas', () => {
 		expect(v.parse(ConsoleUser, { id: 1, username: 'x', role: 'viewer' }).totp_enabled).toBeUndefined();
 	});
 
-	test('organizations of a user read either name the Go server sends', () => {
-		expect(v.parse(UserOrg, { org_id: 'o1', org_name: 'Clinic', role: 'admin' })).toEqual({
+	test('organizations of a user', () => {
+		const org = { id: 'o1', org_id: 'o1', name: 'Clinic', org_name: 'Clinic' };
+		expect(v.parse(UserOrg, { ...org, role: 'admin' })).toMatchObject({
 			id: 'o1',
 			name: 'Clinic',
 			role: 'admin'
 		});
-		expect(v.parse(UserOrg, { id: 'o2', name: 'Lab' })).toEqual({ id: 'o2', name: 'Lab', role: '' });
+		expect(v.parse(UserOrg, org).role).toBe('');
 	});
 
 	test('scope and group rows default missing numbers', () => {
 		expect(v.parse(EffectiveScope, {})).toEqual({ count: 0, restricted: false });
-		expect(v.parse(UserGroupRow, { guid: 'g', name: null }).member_count).toBe(0);
-		expect(v.parse(UserGroupRow, { guid: 'g', name: null }).name).toBe('');
+		expect(v.parse(UserGroup, { guid: 'g', name: null }).member_count).toBe(0);
+		expect(v.parse(UserGroup, { guid: 'g', name: null }).name).toBe('');
 	});
 });

@@ -47,14 +47,16 @@
 		parseRoleMap,
 		roleMapProblems,
 		type LdapValues,
-		type RoleMapRow
+		type RoleMapRow,
+		roleMapWords,
+		secretWords
 	} from '../signin.ts';
 	import { roleChoices, signInRoles } from '../signin-roles.ts';
 	import { storedSource } from '../sources.ts';
+	import { errorText } from '#lib/util/error-text.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
 
 	const canConfig = can('server.config');
-	const errText = (err: unknown, fallback = t('errors.server_error')) =>
-		err instanceof Error && err.message ? err.message : fallback;
 
 	type Form = Omit<LdapValues, 'group_role_map'> & { group_role_map: RoleMapRow[]; [key: string]: unknown };
 	type Field = keyof Form & string;
@@ -63,12 +65,6 @@
 	const toLdap = (f: Form): LdapValues => ({ ...f, group_role_map: formatRoleMap(f.group_role_map, '|') });
 
 	const onOff = (v: unknown) => (v ? t('settings.side.on') : t('settings.side.off'));
-	const secret = (v: unknown) => (v ? '••••••' : tf('settings_ui.empty', 'empty'));
-	const mapWords = (v: unknown) =>
-		(v as RoleMapRow[])
-			.filter((r) => r.group.trim())
-			.map((r) => `${r.group} → ${r.role}`)
-			.join(', ') || tf('settings_ui.none', 'none');
 
 	/** The settings in the order of the page, with their names */
 	const LABELS: [Field, string, ((v: unknown) => string)?][] = [
@@ -81,7 +77,7 @@
 		['conn_timeout_seconds', 'settings.ldap_timeout'],
 		['direct_bind', 'settings.ldap_direct_bind', onOff],
 		['bind_dn', 'settings.ldap_bind_dn'],
-		['bind_password', 'settings.ldap_bind_password', secret],
+		['bind_password', 'settings.ldap_bind_password', secretWords],
 		['base_dn', 'settings.ldap_base_dn'],
 		['user_filter', 'settings.ldap_user_filter'],
 		['direct_bind_dn', 'settings.ldap_direct_bind_dn'],
@@ -93,7 +89,7 @@
 		['group_attr_name', 'settings.ldap_group_attr_name'],
 		['allow_signup', 'settings.ldap_allow_signup', onOff],
 		['default_role', 'settings.ldap_default_role'],
-		['group_role_map', 'settings.ldap_group_role_map', mapWords]
+		['group_role_map', 'settings.ldap_group_role_map', roleMapWords]
 	];
 
 	const draft = new SettingsDraft<Form>(
@@ -129,7 +125,7 @@
 			loadError = '';
 			loaded = true;
 		} catch (err) {
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -196,7 +192,8 @@
 					await saveLdap(body);
 				} catch (err) {
 					const field = err instanceof ApiError ? (err.data as { field?: unknown } | null)?.field : undefined;
-					if (typeof field === 'string' && field in ROW_IDS) refused = { [field]: errText(err) };
+					if (typeof field === 'string' && field in ROW_IDS)
+						refused = { [field]: errorText(err, t('errors.server_error')) };
 					throw err;
 				}
 			},
@@ -215,7 +212,7 @@
 					? { message: t('settings.ldap_test_success'), tone: 'ok' }
 					: { message: r.error || t('settings.ldap_test_failed'), tone: 'error' };
 		} catch (err) {
-			test = { message: errText(err, t('settings.ldap_test_failed')), tone: 'error' };
+			test = { message: errorText(err, t('settings.ldap_test_failed')), tone: 'error' };
 		} finally {
 			testing = false;
 		}
@@ -262,11 +259,6 @@
 		roleChoices('ldap-default-role', roles, v.default_role).map((c) => ({ value: c.value, label: c.title }))
 	);
 	const roleHint = $derived(roles.find((r) => r.value === v.default_role)?.hint ?? '');
-
-	function numberFrom(e: Event): number | null {
-		const raw = (e.currentTarget as HTMLInputElement).value;
-		return raw === '' ? null : Number(raw);
-	}
 </script>
 
 {#snippet text(field: Field, label: string, help: string, opts: { mono?: boolean; password?: boolean } = {})}

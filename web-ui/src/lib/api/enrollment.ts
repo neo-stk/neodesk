@@ -36,11 +36,6 @@ export async function getEnrollmentModeInfo(
 	return { mode: isEnrollmentMode(mode) ? mode : null, envOverride: out.data?.env_override === true };
 }
 
-/** The current mode; null when the server sends something else */
-export async function getEnrollmentMode(signal?: AbortSignal): Promise<EnrollmentMode | null> {
-	return (await getEnrollmentModeInfo(signal)).mode;
-}
-
 export async function setEnrollmentMode(mode: EnrollmentMode): Promise<void> {
 	const out = await request('/api/panel/enrollment/mode', { method: 'PUT', body: { mode } });
 	// The Go server answers a refused mode with text, which the console turns into success: false at 200

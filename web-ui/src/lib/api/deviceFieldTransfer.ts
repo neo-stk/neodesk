@@ -10,6 +10,7 @@
 
 import * as v from 'valibot';
 import { ApiError, api, clientMessages, wrapped } from './client.ts';
+import { List } from './lists.ts';
 
 const Text = v.optional(
 	v.pipe(
@@ -25,16 +26,6 @@ const Flag = v.optional(
 	),
 	false
 );
-/** A list that may come as null or be missing: [] then */
-function list<S extends v.GenericSchema>(item: S) {
-	return v.optional(
-		v.pipe(
-			v.nullable(v.array(item)),
-			v.transform((a) => a ?? [])
-		),
-		[]
-	);
-}
 
 export const FieldChoice = v.looseObject({ id: v.number(), label: Text });
 
@@ -48,12 +39,12 @@ export const FieldDef = v.looseObject({
 	required: Flag,
 	restricted: Flag,
 	multiple: Flag,
-	choices: list(FieldChoice)
+	choices: List(FieldChoice)
 });
 export type FieldDef = v.InferOutput<typeof FieldDef>;
 
 const FieldList = v.looseObject({
-	fields: list(FieldDef),
+	fields: List(FieldDef),
 	can_edit: Flag
 });
 
@@ -92,24 +83,22 @@ export async function exportValues(sep: Separator): Promise<{ blob: Blob; filena
 }
 
 const Problem = v.looseObject({ key: Text, code: Text, error: Text, value: Text });
-export type ImportProblem = v.InferOutput<typeof Problem>;
 
 const Change = v.looseObject({ key: Text, old: Text, new: Text });
-export type ImportChange = v.InferOutput<typeof Change>;
 
 const Row = v.looseObject({
 	line: v.number(),
 	device_id: Text,
-	changes: list(Change),
-	problems: list(Problem),
-	warnings: list(Problem)
+	changes: List(Change),
+	problems: List(Problem),
+	warnings: List(Problem)
 });
 export type ImportRow = v.InferOutput<typeof Row>;
 
 export const ImportPlan = v.looseObject({
-	columns: list(v.string()),
-	unknown_columns: list(v.string()),
-	rows: list(Row),
+	columns: List(v.string()),
+	unknown_columns: List(v.string()),
+	rows: List(Row),
 	lines: v.optional(v.number(), 0),
 	changes: v.optional(v.number(), 0),
 	bad_rows: v.optional(v.number(), 0),

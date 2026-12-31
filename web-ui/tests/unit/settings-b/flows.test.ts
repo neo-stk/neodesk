@@ -54,9 +54,6 @@ function result(over: Partial<InstallResult> = {}): InstallResult {
 		console_restart_blocked: null,
 		server_build: null,
 		server_deploy: null,
-		agentRebuildQueued: false,
-		agentRebuildDeferred: false,
-		agentRebuildRemoteSHA: '',
 		...over
 	};
 }
@@ -99,7 +96,6 @@ describe('update install', () => {
 		});
 		expect(run.state).toBe('success_no_reload');
 		expect(run.percent).toBe(100);
-		expect(run.offersReload).toBe(true); // a .js file changed
 		expect(run.log[0]).toBe('[12:00:00] Starting update to eb84fef…');
 	});
 

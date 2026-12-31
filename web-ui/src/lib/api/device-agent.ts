@@ -14,18 +14,9 @@
 
 import * as v from 'valibot';
 import { ApiError, api, request, wrapped, BoolLike, Text, Ok } from './client.ts';
+import { List, NumOrNull } from './lists.ts';
 
 const enc = encodeURIComponent;
-const NullableNum = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()]))),
-	v.transform((n) => (n === null || n === undefined || n === '' ? null : Number(n)))
-);
-const list = <S extends v.GenericSchema>(item: S) =>
-	v.pipe(
-		v.optional(v.nullable(v.array(item))),
-		v.transform((a) => a ?? [])
-	);
-
 /* ── Availability history and connection sessions ── */
 
 export const AvailabilityEvent = v.looseObject({
@@ -39,8 +30,8 @@ export type AvailabilityEvent = v.InferOutput<typeof AvailabilityEvent>;
 export const Availability = v.looseObject({
 	enabled: BoolLike,
 	day: Text,
-	retention_days: NullableNum,
-	events: list(AvailabilityEvent)
+	retention_days: NumOrNull,
+	events: List(AvailabilityEvent)
 });
 export type Availability = v.InferOutput<typeof Availability>;
 
@@ -66,7 +57,7 @@ export function getAvailability(
 export const ConnectionSession = v.looseObject({
 	started_at: Text,
 	ended_at: Text,
-	duration_seconds: NullableNum,
+	duration_seconds: NumOrNull,
 	username: Text,
 	peer_name: Text,
 	peer_id: Text,
@@ -87,11 +78,11 @@ export type ConnectionSession = v.InferOutput<typeof ConnectionSession>;
 
 export async function getConnectionSessions(id: string, signal?: AbortSignal): Promise<ConnectionSession[]> {
 	const out = await api(
-		wrapped(v.looseObject({ sessions: list(ConnectionSession) })),
+		wrapped(v.looseObject({ sessions: List(ConnectionSession) })),
 		`/api/devices/${enc(id)}/connection-sessions`,
 		{ signal, query: { limit: 50 } }
 	);
-	return out.sessions ?? [];
+	return out.sessions;
 }
 
 /* ── The agent's inventory report ── */
@@ -108,11 +99,7 @@ export async function getInventoryReport(
 	try {
 		const data = await request(`/api/inventory/${enc(id)}`, { signal });
 		if (data && typeof data === 'object' && !Array.isArray(data)) {
-			const o = data as Record<string, unknown>;
-			// Some proxies wrap it
-			if (o.success === true && o.data && typeof o.data === 'object')
-				return o.data as Record<string, unknown>;
-			return o;
+			return data as Record<string, unknown>;
 		}
 		return {};
 	} catch (err) {
@@ -196,36 +183,4 @@ export async function sendAgentCommand(id: string, cmd: AgentCommand): Promise<b
 		body: cmd
 	});
 	return agentResult(reply).pending;
-}
-
-/* ── Agent calls the panel doesn't offer yet (kept with their routes) ── */
-
-/** Whether the device's organisation stored a connect password (never the password) */
-export const ConnectPassword = v.looseObject({
-	password_set: BoolLike,
-	org_id: v.optional(v.nullable(v.string()))
-});
-
-export function getConnectPassword(id: string, signal?: AbortSignal) {
-	return api(ConnectPassword, `/api/devices/${enc(id)}/connect-password`, { signal });
-}
-
-export async function getClipboard(id: string): Promise<AgentResult> {
-	return agentResult(await api(AgentReply, `/api/devices/${enc(id)}/clipboard`));
-}
-
-export function setClipboard(id: string, text: string) {
-	return api(Ok, `/api/devices/${enc(id)}/clipboard`, { method: 'POST', body: { text } });
-}
-
-/** A JPEG of the screen, base64 */
-export async function takeScreenshot(id: string): Promise<AgentResult> {
-	return agentResult(await api(AgentReply, `/api/devices/${enc(id)}/screenshot`, { method: 'POST' }));
-}
-
-/** One command without a terminal (30 s), as the server's audit log records it */
-export async function executeCommand(id: string, command: string): Promise<AgentResult> {
-	return agentResult(
-		await api(AgentReply, `/api/devices/${enc(id)}/terminal/execute`, { method: 'POST', body: { command } })
-	);
 }

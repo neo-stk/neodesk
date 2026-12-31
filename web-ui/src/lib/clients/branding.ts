@@ -5,6 +5,7 @@
  */
 
 import type { BrandingIcon, BrandingInput, BrandingLogo } from '#lib/api/clientBranding.ts';
+import { fileProblem, textOn } from '#lib/settings/appearance.ts';
 
 export const DEFAULT_ACCENT = '#4f6ef7';
 export const MAX_LOGO = 512 * 1024;
@@ -24,37 +25,20 @@ export function expandHex(value: string): string {
 	return c.length === 4 ? `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}` : c;
 }
 
-/** Relative luminance of a #rrggbb colour (WCAG) */
-export function luminance(hex: string): number {
-	const n = parseInt(hex.slice(1), 16);
-	const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-		const c = v / 255;
-		return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-	});
-	return 0.2126 * (ch[0] ?? 0) + 0.7152 * (ch[1] ?? 0) + 0.0722 * (ch[2] ?? 0);
-}
-
 /** The preview button: the accent (or the default while the field is not a colour) and black or white text, whichever reads better */
 export function buttonColors(accent: string): { background: string; text: string } {
 	const background = isHex(accent) ? expandHex(accent) : DEFAULT_ACCENT;
-	const l = luminance(background);
-	const onWhite = 1.05 / (l + 0.05);
-	const onBlack = (l + 0.05) / 0.05;
-	return { background, text: onBlack >= onWhite ? '#000000' : '#ffffff' };
+	return { background, text: textOn(background) };
 }
 
-export type LogoProblem = 'too_large' | 'invalid' | null;
-
-/** A picked logo file: 512 KiB at most, PNG, JPEG or WebP */
-export function checkLogo(file: { size: number; type: string }): LogoProblem {
-	if (file.size <= 0 || file.size > MAX_LOGO) return 'too_large';
-	if (!LOGO_TYPES.includes(file.type.toLowerCase())) return 'invalid';
-	return null;
+/** What keeps a picked file from being the client app's logo: 512 KiB at most, PNG, JPEG or WebP; null when nothing does */
+export function checkLogo(file: { size: number; type: string }): 'size' | 'type' | null {
+	return file.size <= 0 ? 'size' : fileProblem(file, LOGO_TYPES, MAX_LOGO);
 }
 
 /** Whether a picked icon file can be the client app's icon: a PNG of at most 512 KiB */
 export function fitsClientIcon(file: { size: number; type: string }): boolean {
-	return file.size > 0 && file.size <= MAX_ICON && file.type.toLowerCase() === 'image/png';
+	return file.size > 0 && fileProblem(file, ['image/png'], MAX_ICON) === null;
 }
 
 /** A data: URL from FileReader into what the server stores */

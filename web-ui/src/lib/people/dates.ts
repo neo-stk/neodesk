@@ -42,5 +42,8 @@ export function coversDays(oldest: Date, days: readonly Date[]): boolean {
 	return !!first && oldest.getTime() <= first.getTime();
 }
 
-/** A date field's value for a day ("2026-11-09") */
-export const isoDay = (d: Date) => dayKey(d);
+/** Whether two times are on the same calendar day in the reader's zone; never without a time */
+export function sameDay(a: unknown, b: unknown): boolean {
+	const day = dayKey(a);
+	return day !== '' && day === dayKey(b);
+}

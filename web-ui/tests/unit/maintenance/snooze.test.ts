@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test } from 'vitest';
 import { snoozeUntil } from '../../../src/lib/maintenance/snooze.ts';
-import { localInputValue } from '../../../src/lib/maintenance/rule-snooze.ts';
+import { wallClockText } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 
 describe('pause a rule until a time', () => {
@@ -31,6 +31,6 @@ describe("ends in the reader's zone, not the browser's", () => {
 		expect(new Date(snoozeUntil('custom', now, '2026-12-24T09:00')!).toISOString()).toBe(
 			'2026-12-24T00:00:00.000Z'
 		);
-		expect(localInputValue(now.getTime())).toBe('2026-11-30T22:15');
+		expect(wallClockText(now.getTime())).toBe('2026-11-30T22:15');
 	});
 });

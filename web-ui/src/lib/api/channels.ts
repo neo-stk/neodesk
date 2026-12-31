@@ -9,7 +9,7 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
-import { Bool, listIn, Str } from './lists.ts';
+import { Bool, Ids, listIn, Str } from './lists.ts';
 
 const enc = encodeURIComponent;
 
@@ -22,11 +22,6 @@ const Data = <S extends v.GenericSchema>(inner: S) =>
 		v.transform((o) => (o && typeof o === 'object' && 'data' in o ? (o as { data: unknown }).data : o)),
 		inner
 	);
-
-const Ids = v.pipe(
-	v.optional(v.nullable(v.array(v.union([v.string(), v.number()]))), []),
-	v.transform((ids) => (ids ?? []).map(String))
-);
 
 export const ChannelName = v.looseObject({
 	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),

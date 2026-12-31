@@ -36,13 +36,12 @@
 		filterByDevice,
 		formatMinutes,
 		mergeEnded,
-		sameDay,
 		STATUS_TONE,
 		serverMonth,
 		usageRows,
 		type UsageRow
 	} from '#lib/serverarea/billing.ts';
-	import { around } from '#lib/serverarea/text.ts';
+	import { around } from '#lib/clients/text.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -65,6 +64,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import ReportDialog from './ReportDialog.svelte';
 	import SessionSheet from './SessionSheet.svelte';
+	import { sameDay } from '#lib/people/dates.ts';
 
 	interface Props {
 		canManage: boolean;
@@ -342,9 +342,12 @@
 			{:else}
 				<RowList label={t('commercialization.ui.pending_title')}>
 					{#each pending as s (s.id)}
-						{@const parts = around('commercialization.ui.pending_row_sub', 'date', {
-							operator: s.operator_name || s.operator_id
-						})}
+						{@const parts = around(
+							t('commercialization.ui.pending_row_sub', {
+								operator: s.operator_name || s.operator_id
+							}),
+							'{date}'
+						)}
 						<ListRow title={s.device_name || s.device_id} chevron onclick={() => openPending(s)}>
 							{#snippet sub()}{parts[0]}<Time value={s.started_at} />{parts[1]}{/snippet}
 						</ListRow>

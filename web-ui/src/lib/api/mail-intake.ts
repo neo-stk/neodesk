@@ -126,10 +126,6 @@ export function listMailboxes(signal?: AbortSignal): Promise<Mailbox[]> {
 	}).then((o) => o.mailboxes);
 }
 
-export function getMailbox(id: string, signal?: AbortSignal): Promise<Mailbox> {
-	return api(wrapped(MailboxSchema), `${BASE}/${encodeURIComponent(id)}`, { signal });
-}
-
 export function createMailbox(input: MailboxInput): Promise<Mailbox> {
 	return api(wrapped(MailboxSchema), BASE, { method: 'POST', body: input });
 }
@@ -223,7 +219,6 @@ export async function runMailbox(id: string): Promise<MailboxRun> {
 }
 
 export type MailDirection = 'in' | 'out';
-export type MailOutcome = 'ticket' | 'comment' | 'ignored' | 'failed' | 'sent';
 
 /** One mail of the log: read (in) or sent (out) */
 export interface MailLogEntry {

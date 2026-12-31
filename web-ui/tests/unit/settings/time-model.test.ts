@@ -5,12 +5,7 @@
  * a save sends.
  */
 import { describe, expect, test } from 'vitest';
-import {
-	clockPayload,
-	ntpServerProblem,
-	splitServers,
-	timeProblems
-} from '../../../src/lib/settings-b/time.ts';
+import { clockPayload, ntpServerProblem, timeProblems } from '../../../src/lib/settings-b/time.ts';
 
 const ok = {
 	zone: 'Europe/Berlin',
@@ -22,12 +17,7 @@ const ok = {
 };
 
 describe('the time servers', () => {
-	test('a stored list becomes rows; the rows go back separated by commas', () => {
-		expect(splitServers('pool.ntp.org, time.google.com,,time.cloudflare.com')).toEqual([
-			'pool.ntp.org',
-			'time.google.com',
-			'time.cloudflare.com'
-		]);
+	test('the rows go back separated by commas', () => {
 		expect(clockPayload(ok).ntp_servers).toBe('pool.ntp.org,192.0.2.1');
 	});
 

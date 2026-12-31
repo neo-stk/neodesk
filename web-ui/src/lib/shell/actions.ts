@@ -115,5 +115,3 @@ export function searchActions(ctx: ActionContext): SearchAction[] {
 		icon: a.icon
 	}));
 }
-
-export const ACTION_IDS: readonly ActionId[] = ACTIONS.map((a) => a.id);

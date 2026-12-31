@@ -19,7 +19,6 @@ import {
 	modeNotice,
 	oldest,
 	rowActions,
-	splitTags,
 	tagsValue,
 	visibleRows,
 	waitingRows,
@@ -244,8 +243,7 @@ describe('mode', () => {
 });
 
 describe('tags', () => {
-	test('picked tags and typed tags become one comma list', () => {
+	test('picked tags become one comma list', () => {
 		expect(tagsValue([' a ', '', 'b'])).toBe('a, b');
-		expect(splitTags('a, b ,,c ')).toEqual(['a', 'b', 'c']);
 	});
 });

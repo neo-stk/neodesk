@@ -32,7 +32,7 @@
 		type ImportSourceKind
 	} from '#lib/api/companion.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { importResult, isAdminRole, releaseError } from '#lib/clients/companion.ts';
+	import { importResult, releaseError } from '#lib/clients/companion.ts';
 	import { externalLinks } from '#lib/clients/links.ts';
 	import { around, pieces } from '#lib/clients/text.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
@@ -57,6 +57,7 @@
 	import ValueField from '#lib/ui/ValueField.svelte';
 	import Version from '#lib/ui/Version.svelte';
 	import CompanionRollout from './CompanionRollout.svelte';
+	import { isAdminRole } from '#lib/rules/access.ts';
 
 	const GITHUB_RELEASES = 'https://github.com/neo-stk/neodesk-client/releases';
 	/** The scheme a mirror address starts with, shown as the field's hint */

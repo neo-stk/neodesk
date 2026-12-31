@@ -10,11 +10,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
-
-const Str = v.pipe(
-	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
-	v.transform((s) => (s === null || s === undefined ? '' : String(s)))
-);
+import { Str } from './lists.ts';
 
 const InvitationOrg = v.object({ name: Str, slug: Str });
 

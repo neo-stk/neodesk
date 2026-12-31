@@ -7,6 +7,7 @@
 
 import * as v from 'valibot';
 import { api, wrapped } from './client.ts';
+import { List } from './lists.ts';
 
 export const FIELD_TYPES = ['text', 'longtext', 'number', 'date', 'yesno', 'link', 'choice'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -25,10 +26,7 @@ export const FieldDef = v.looseObject({
 	required: v.optional(v.boolean(), false),
 	restricted: v.optional(v.boolean(), false),
 	multiple: v.optional(v.boolean(), false),
-	choices: v.pipe(
-		v.optional(v.nullable(v.array(FieldChoice)), []),
-		v.transform((c) => c ?? [])
-	),
+	choices: List(FieldChoice),
 	position: v.optional(v.number(), 0),
 	/** The integration that keeps the field's values ("wazuh:<connection>"); absent or '' for none */
 	kept_by: v.optional(v.string())
@@ -57,10 +55,7 @@ export const BulkResult = wrapped(
 		changed: v.number(),
 		unchanged: v.optional(v.number(), 0),
 		/** Devices outside the field's organization */
-		skipped: v.pipe(
-			v.optional(v.nullable(v.array(v.string())), []),
-			v.transform((s) => s ?? [])
-		)
+		skipped: List(v.string())
 	})
 );
 export type BulkResult = v.InferOutput<typeof BulkResult>;

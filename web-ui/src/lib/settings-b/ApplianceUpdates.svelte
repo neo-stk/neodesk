@@ -7,7 +7,6 @@
 -->
 <script lang="ts">
 	import {
-		errorText,
 		getApplianceState,
 		goBackAppliance,
 		installApplianceUpdate,
@@ -15,11 +14,12 @@
 		type ApplianceView,
 		type StepUpProof
 	} from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
-	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
+	import Facts from '#lib/ui/Facts.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
@@ -93,8 +93,6 @@
 				return t('updates.appliance.step_check', { version: v });
 			case 'backup':
 				return t('updates.appliance.step_backup', { version: v });
-			case 'install':
-				return t('updates.appliance.step_install', { version: v });
 			case 'go_back':
 				return t('updates.appliance.step_go_back');
 			default:
@@ -120,17 +118,6 @@
 				return null;
 		}
 	});
-
-	const diskFacts = $derived<Fact[]>(
-		appliance.disk
-			? [
-					{
-						label: t('updates.appliance.disk_space'),
-						value: diskValue
-					}
-				]
-			: []
-	);
 
 	function openDialog(
 		action:
@@ -207,8 +194,8 @@
 			<p class="hint">{t('updates.appliance.docker_helper_hint')}</p>
 		{/if}
 
-		{#if diskFacts.length}
-			<Facts items={diskFacts} />
+		{#if appliance.disk}
+			<Facts items={[{ label: t('updates.appliance.disk_space'), value: diskValue }]} />
 		{/if}
 
 		{#if inProgress && stepMessage}

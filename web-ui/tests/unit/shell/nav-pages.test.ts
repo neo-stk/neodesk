@@ -106,7 +106,7 @@ describe('pageKey (all current routes and redirecting old addresses)', () => {
 		['/cdap-studio', '', 'cdap-studio'],
 		['/api-tokens', '', 'account']
 	])('%s%s -> %s', (path, search, key) => {
-		expect(pageKey(path, search)).toBe(key);
+		expect(pageKey(path, new URLSearchParams(search))).toBe(key);
 	});
 });
 
@@ -243,6 +243,5 @@ describe('pageHeadingOf', () => {
 		expect(pageHeadingOf(main)).toBe('Log forwarding');
 		main.innerHTML = '<div class="shell-entry-head"><h1>Server</h1></div>';
 		expect(pageHeadingOf(main)).toBe('');
-		expect(pageHeadingOf(null)).toBe('');
 	});
 });

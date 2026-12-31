@@ -37,9 +37,6 @@ export function portFor(security: MailSecurity, port: string | number | null, ty
 	return !now || ports.includes(now) ? String(IMAP_PORTS[security]) : now;
 }
 
-/** Keys are made from server values: keep only letters and underscores */
-const safe = (value: string) => value.replace(/[^a-z_]/g, '');
-
 const SENT_KINDS = ['confirm', 'comment', 'status'] as const;
 const IGNORED = [
 	'auto_submitted',
@@ -81,7 +78,7 @@ export function reasonText(m: Pick<MailLogEntry, 'direction' | 'outcome' | 'reas
 	if (reason === 'unreadable') return t('mailintake.reason_unreadable');
 	if (reason === 'too_large')
 		return t('mailintake.reason_too_large', { size: formatBytes(LIMITS.mailIntakeMailBytes) });
-	if ((IGNORED as readonly string[]).includes(reason)) return t(`mailintake.reason_${safe(reason)}`);
+	if ((IGNORED as readonly string[]).includes(reason)) return t(`mailintake.reason_${reason}`);
 	return reason;
 }
 

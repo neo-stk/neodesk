@@ -60,14 +60,13 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { SettingsDraft, saveAndConfirm, type Change } from '#lib/ui/settings/draft.svelte.ts';
 	import { partsWithChanges, saveInParts } from '../general.ts';
-	import { wholeInRange } from '../numbers.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
+	import { errorText } from '#lib/util/error-text.ts';
+	import { numberFrom, wholeInRange } from '#lib/util/numbers.ts';
 
 	const canConfig = can('server.config');
 	/** The join mode is changed on Device tokens, under the permission that page asks */
 	const canChangeMode = can('enrollment.manage');
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
 
 	interface Values {
 		join_mode: EnrollmentMode;
@@ -100,7 +99,6 @@
 	};
 
 	const onOff = (v: unknown) => (v ? t('settings.side.on') : t('settings.side.off'));
-	const modeName = (v: unknown) => t(`tokens.mode_${String(v)}`);
 	const kxName = (v: unknown) =>
 		String(v) === '0'
 			? tf('settings.key_exchange.v0_title', 'Version 0, every app')
@@ -121,7 +119,6 @@
 			min_kx: '0'
 		},
 		{
-			join_mode: { label: t('tokens.enrollment_mode'), format: modeName },
 			rich_approve: { label: t('settings.enrollment_rich_approve'), format: onOff },
 			tag_picker: { label: t('settings.enrollment_tag_picker'), format: onOff },
 			scope: { label: t('settings.device_scope_title'), format: scopeName },
@@ -180,7 +177,7 @@
 			loaded = true;
 		} catch (err) {
 			// Without the saved values the form would overwrite them with defaults
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -243,7 +240,7 @@
 			draft.commit(['key_check']);
 			toast.success(tf('settings.server_key.turned_on', 'Devices now need the server key to connect.'));
 		} catch (err) {
-			toast.error(errText(err));
+			toast.error(errorText(err, t('errors.server_error')));
 		} finally {
 			turningOn = false;
 		}
@@ -620,10 +617,7 @@
 								max="3650"
 								width="short"
 								value={v.availability_days}
-								oninput={(e) => {
-									const raw = (e.currentTarget as HTMLInputElement).value;
-									draft.set('availability_days', raw === '' ? null : Number(raw));
-								}}
+								oninput={(e) => draft.set('availability_days', numberFrom(e))}
 							/>
 						{/snippet}
 					</SettingRow>

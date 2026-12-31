@@ -34,11 +34,6 @@ export class DeviceFieldValues {
 		}
 	}
 
-	/** Whether any device has a value */
-	get any(): boolean {
-		return this.values.size > 0;
-	}
-
 	/** A device's values to read, in the order of the fields */
 	of(deviceId: string): ShownValue[] {
 		return shownValues(this.fields, this.values.get(deviceId), yesNoWords());

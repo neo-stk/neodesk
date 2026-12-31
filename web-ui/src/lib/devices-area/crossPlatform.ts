@@ -4,12 +4,14 @@
  * counts per system, version, architecture, codec and feature.
  */
 
+import { pick } from '#lib/util/lists.ts';
+
 export const TABS = ['matrix', 'distribution', 'protocols', 'limitations'] as const;
 export type CpTab = (typeof TABS)[number];
 
 /** ?tab= as a tab; anything else is the feature matrix */
 export function tabFrom(value: string | null | undefined): CpTab {
-	return TABS.includes(value as CpTab) ? (value as CpTab) : 'matrix';
+	return pick(value, TABS, 'matrix');
 }
 
 export const PLATFORMS = [

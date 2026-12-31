@@ -20,7 +20,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
-	import { roleLabel } from '#lib/settings/pickers.ts';
+	import { roleLabel } from '#lib/people/users.ts';
 
 	interface Props {
 		mode: 'create' | 'rename';

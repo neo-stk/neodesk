@@ -15,7 +15,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import { Copier } from '#lib/ui/clipboard.svelte.ts';
 	import type { InstallRun } from './install.svelte.ts';
-	import { PHASES, hasUpdateFailures, needsReload, type PhaseState } from './updates.ts';
+	import { PHASES, hasUpdateFailures, type PhaseState } from './updates.ts';
 
 	interface Props {
 		run: InstallRun;
@@ -198,7 +198,6 @@
 					{:else if o.server_build?.success}
 						<p>{t('updates.server_built')}</p>
 					{/if}
-					{#if needsReload(o.applied) && !o.restartTimeout}<p>{t('updates.refresh_recommended')}</p>{/if}
 				{/if}
 				{#if countdown !== null && run.state === 'success_reload'}
 					<p class="countdown" role="status">
@@ -218,7 +217,7 @@
 				{/if}
 				<Button icon="copy" onclick={() => copier.copy(logText)}>{t('updates.log_copy')}</Button>
 				<Button variant="primary" icon="retry" onclick={onretry}>{t('updates.retry_update')}</Button>
-			{:else if run.offersReload}
+			{:else if run.state === 'success_reload'}
 				<Button variant="primary" icon="refresh" onclick={reload}>{t('updates.modal_reload_now')}</Button>
 			{/if}
 		{/if}

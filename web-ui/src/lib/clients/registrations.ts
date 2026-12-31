@@ -276,11 +276,3 @@ export function tagsValue(picked: readonly string[]): string {
 		.filter(Boolean)
 		.join(', ');
 }
-
-/** Free-text tags ("a, b ,,c") into a list */
-export function splitTags(text: string): string[] {
-	return text
-		.split(',')
-		.map((t) => t.trim())
-		.filter(Boolean);
-}

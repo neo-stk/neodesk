@@ -19,13 +19,6 @@ export type DeviceLike = Pick<Device, 'id'> &
 /** Show deleted devices in the list (same storage key as the old page) */
 export const PREF_SHOW_DELETED = 'nd_devices_show_deleted';
 
-/**
- * Whether the device menu and the panel offer the Access policy sheet. The
- * server's unattended caller check applies the policy (A279), so both
- * offer it to accounts with device.edit.
- */
-export const OFFER_ACCESS_POLICY = true;
-
 /* ── Status, name, type ── */
 
 export type DeviceState = 'deleted' | 'disabled' | 'banned' | 'online' | 'paused' | 'no_signal' | 'offline';

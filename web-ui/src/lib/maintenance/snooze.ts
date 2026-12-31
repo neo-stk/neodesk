@@ -48,15 +48,9 @@ export interface RuleState {
 	pause_ends_at?: number | null;
 }
 
-/** The server's time text as a moment; SQLite writes "2026-11-30 10:00:00" in UTC */
-function moment(text: string): number {
-	const iso = /^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(text) ? text.replace(' ', 'T') + 'Z' : text;
-	return new Date(iso).getTime();
-}
-
 /** Whether a rule has been turned off, not paused, for more than 30 days */
 export function longOff(rule: RuleState, now: Date): boolean {
 	if (rule.enabled || rule.pause_ends_at || !rule.updated_at) return false;
-	const at = moment(rule.updated_at);
+	const at = new Date(rule.updated_at).getTime();
 	return Number.isFinite(at) && now.getTime() - at > LONG_OFF_MS;
 }

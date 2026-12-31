@@ -1,25 +1,19 @@
 /**
- * Security and audit (routes/security-audit.routes.js, the console audit
- * log in routes/settings (search and export) and the person's own sessions in
- * routes/auth.routes.js). Everything here needs audit.view, except the own
- * sessions (any signed-in person).
+ * Security and audit (routes/security-audit.routes.js and the console audit
+ * log in routes/settings, search and export). Everything here needs
+ * audit.view.
  */
 
 import * as v from 'valibot';
 import { ApiError, api, clientMessages, wrapped } from './client.ts';
+import { List } from './lists.ts';
 
 const Str = v.pipe(
 	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
 	v.transform((s) => (s === null || s === undefined ? '' : String(s)))
 );
-const Num = v.pipe(
-	v.optional(v.nullable(v.number()), null),
-	v.transform((n) => n ?? null)
-);
-const Flag = v.pipe(
-	v.optional(v.nullable(v.boolean()), null),
-	v.transform((b) => b ?? null)
-);
+const Num = v.optional(v.nullable(v.number()), null);
+const Flag = v.optional(v.nullable(v.boolean()), null);
 
 /* ── Console audit log ── */
 
@@ -218,64 +212,11 @@ export type HardeningItem = v.InferOutput<typeof HardeningItem>;
 
 export async function listHardening(signal?: AbortSignal): Promise<HardeningItem[]> {
 	const out = await api(
-		v.looseObject({
-			priorities: v.optional(v.nullable(v.array(HardeningItem)), null),
-			items: v.optional(v.nullable(v.array(HardeningItem)), null)
-		}),
+		v.looseObject({ priorities: List(HardeningItem) }),
 		'/api/panel/security-audit/hardening',
 		{ signal }
 	);
-	return out.priorities ?? out.items ?? [];
-}
-
-/* ── Own sessions ── */
-
-const Time = v.optional(v.nullable(v.union([v.number(), v.string()])), null);
-
-export const PanelSession = v.looseObject({
-	id: Str,
-	current: v.pipe(
-		v.optional(v.nullable(v.boolean()), false),
-		v.transform((b) => !!b)
-	),
-	active: v.pipe(
-		v.optional(v.nullable(v.boolean()), false),
-		v.transform((b) => !!b)
-	),
-	ip_address: Str,
-	user_agent: Str,
-	created_at: Time,
-	last_activity_at: Time,
-	ended_at: Time,
-	end_reason: Str
-});
-export type PanelSession = v.InferOutput<typeof PanelSession>;
-
-export async function listMySessions(
-	signal?: AbortSignal
-): Promise<{ sessions: PanelSession[]; idleTimeoutMs: number; maxAgeMs: number }> {
-	const out = await api(
-		wrapped(
-			v.looseObject({
-				sessions: v.optional(v.nullable(v.array(PanelSession)), null),
-				policy: v.optional(
-					v.nullable(
-						v.looseObject({
-							idle_timeout_ms: v.optional(v.nullable(v.number())),
-							max_age_ms: v.optional(v.nullable(v.number()))
-						})
-					)
-				)
-			})
-		),
-		'/api/auth/sessions',
-		{ signal }
-	);
-	return {
-		sessions: out.sessions ?? [],
-		idleTimeoutMs: out.policy?.idle_timeout_ms ?? 0,
-		maxAgeMs: out.policy?.max_age_ms ?? 0
-	};
+	return out.priorities;
 }
 
 /* ── Profile pictures for the "who" column ── */

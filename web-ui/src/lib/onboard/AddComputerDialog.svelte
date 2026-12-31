@@ -57,8 +57,7 @@
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
-	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
-	import Select, { type SelectOption } from '#lib/ui/Select.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import States from '#lib/ui/States.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -66,8 +65,17 @@
 	import { poll } from '#lib/state/live.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import { deviceLabel, FOLLOW_MS, nextDevice } from './guide.ts';
-	import { inviteBody, keepInvite, keptInvite, LIFETIMES, UNLIMITED_USES, USES } from './invite.ts';
+	import {
+		folderOptions,
+		inviteBody,
+		lifetimeOptions,
+		usesOptions,
+		keepInvite,
+		keptInvite,
+		UNLIMITED_USES
+	} from './invite.ts';
 	import JoinGuide from './JoinGuide.svelte';
+	import InstallCommands from './InstallCommands.svelte';
 
 	interface Props {
 		folders: readonly Folder[];
@@ -139,25 +147,6 @@
 			approving = false;
 		}
 	}
-
-	const folderOptions = $derived<SelectOption<number>[]>([
-		{ value: 0, label: t('onboard.invite.no_folder') },
-		...folders.map((f) => ({ value: f.id, label: f.name }))
-	]);
-	const lifetimeOptions = $derived<SelectOption<number>[]>(
-		LIFETIMES.map((h) => ({ value: h, label: t(`onboard.invite.lifetime_${h}`) }))
-	);
-	const usesOptions = $derived<SelectOption<number>[]>(
-		USES.map((n) => ({
-			value: n,
-			label:
-				n === 1
-					? t('onboard.invite.uses_once')
-					: n === UNLIMITED_USES
-						? t('onboard.invite.uses_unlimited')
-						: t('onboard.invite.uses_n', { count: formatNumber(n) })
-		}))
-	);
 
 	async function refreshInvites() {
 		try {
@@ -309,13 +298,6 @@
 					})
 				: main.download.file
 	);
-	const command = $derived(
-		cmdOs === 'windows' ? (offer?.windows_install_command ?? '') : (offer?.install_command ?? '')
-	);
-	const cmdOptions = $derived([
-		{ value: 'windows' as const, label: t('onboard.result.cmd_windows') },
-		{ value: 'unix' as const, label: t('onboard.result.cmd_unix') }
-	]);
 	const insecure = $derived(!!made && !(status?.console.https ?? made.link.startsWith('https:')));
 	const usesLine = (inv: Invite) =>
 		inv.max_uses > 1 && inv.max_uses < UNLIMITED_USES
@@ -416,7 +398,7 @@
 					{#snippet children(f)}
 						<Select
 							{...f}
-							options={folderOptions}
+							options={folderOptions(folders)}
 							disabled={creating}
 							bind:value={folder}
 							onchange={() => void create()}
@@ -434,26 +416,18 @@
 				</Disclosure>
 			{/if}
 			{#if offer?.downloads.length && (offer.windows_install_command || offer.install_command)}
-				<Disclosure title={t('onboard.result.commands_title')} level={3}>
-					<div class="commands">
-						<SegmentedFilter
-							label={t('onboard.result.commands_title')}
-							options={cmdOptions}
-							bind:value={cmdOs}
-						/>
-						<CodeBlock
-							code={command}
-							title={t(cmdOs === 'windows' ? 'onboard.result.cmd_windows' : 'onboard.result.cmd_unix')}
-						/>
-					</div>
-				</Disclosure>
+				<InstallCommands
+					windows={offer.windows_install_command ?? ''}
+					unix={offer.install_command ?? ''}
+					bind:os={cmdOs}
+				/>
 			{/if}
 			<Disclosure title={t('toolkit.options')} level={3}>
 				<Field label={t('onboard.invite.lifetime')}>
 					{#snippet children(f)}
 						<Select
 							{...f}
-							options={lifetimeOptions}
+							options={lifetimeOptions()}
 							disabled={creating}
 							bind:value={hours}
 							onchange={() => void create()}
@@ -464,7 +438,7 @@
 					{#snippet children(f)}
 						<Select
 							{...f}
-							options={usesOptions}
+							options={usesOptions()}
 							disabled={creating}
 							bind:value={uses}
 							onchange={() => void create()}
@@ -541,8 +515,7 @@
 		gap: var(--space-4);
 	}
 	.main-action,
-	.block,
-	.commands {
+	.block {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
@@ -567,10 +540,6 @@
 	.add-computer :global(.os-icon) {
 		width: 20px;
 		height: 20px;
-	}
-	.commands :global(.code-block) {
-		white-space: pre-wrap;
-		word-break: break-all;
 	}
 	/* The address field takes the row; Send sits at its end */
 	.mail-form {

@@ -9,6 +9,7 @@ import { parseDate } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import type { Tone } from '#lib/util/display.ts';
 import { DEVICE_ID } from './access.ts';
+import { splitCommas } from '#lib/util/lists.ts';
 
 export interface BookDevice {
 	id: string;
@@ -58,10 +59,7 @@ export function normalizeTags(value: unknown): string[] {
 		} catch {
 			/* a comma list */
 		}
-		return value
-			.split(',')
-			.map((x) => x.trim())
-			.filter(Boolean);
+		return splitCommas(value);
 	}
 	return [];
 }

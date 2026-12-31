@@ -55,7 +55,6 @@
 	import TokenDialog from './TokenDialog.svelte';
 
 	const allowed = can('enrollment.manage');
-	/** Dates without the clock time; the full date and time are in the tooltip */
 
 	/* ── Tokens ── */
 
@@ -314,7 +313,7 @@
 								/>{/snippet}
 							<SegmentedFilter label={t('tokens.status')} options={filterOptions} bind:value={filter} />
 						</Toolbar>
-						{#if loaded && !loadError && tokens.length}
+						{#if !loadError && tokens.length}
 							<p class="count-line" aria-live="polite">
 								<strong>{formatNumber(tokens.length)}</strong>
 								{t('tokens.count_total')}: {countText}
@@ -326,8 +325,6 @@
 								{columns}
 								key={(tok) => tok.id}
 								label={t('tokens.list_title')}
-								loading={!loaded}
-								loadingText={t('tokens.loading')}
 								error={loadError}
 								onretry={() => void load()}
 								emptyText={tokens.length ? t('tokens.no_match') : t('tokens.no_tokens')}

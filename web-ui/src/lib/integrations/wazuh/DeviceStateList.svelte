@@ -296,10 +296,6 @@
 	form {
 		align-items: end;
 	}
-	form > :global(.form-field) {
-		flex: 1 1 8rem;
-		min-width: 0;
-	}
 	dl > div {
 		min-width: 0;
 	}

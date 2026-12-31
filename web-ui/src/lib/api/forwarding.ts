@@ -9,6 +9,7 @@
 
 import * as v from 'valibot';
 import { ApiError, api, request, TimeMsOr0, wrapped } from './client.ts';
+import { List } from './lists.ts';
 
 const Str = v.pipe(
 	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
@@ -99,10 +100,7 @@ export const SyslogTarget = v.looseObject({
 	kind: Str,
 	name: Str,
 	url: Str,
-	events: v.pipe(
-		v.optional(v.nullable(v.array(v.string())), []),
-		v.transform((e) => e ?? [])
-	),
+	events: List(v.string()),
 	settings: v.pipe(
 		v.optional(v.nullable(v.record(v.string(), v.unknown())), {}),
 		v.transform((s) => s ?? {})
@@ -118,21 +116,11 @@ export type SyslogTarget = v.InferOutput<typeof SyslogTarget>;
 
 export async function listSyslogTargets(signal?: AbortSignal): Promise<SyslogTarget[]> {
 	const out = await api(
-		wrapped(v.looseObject({ targets: v.optional(v.nullable(v.array(SyslogTarget)), []) })),
+		wrapped(v.looseObject({ targets: List(SyslogTarget) })),
 		'/api/integrations/targets',
 		{ query: { kind: 'syslog' }, signal }
 	);
-	return out.targets ?? [];
-}
-
-/** The event types a target can subscribe to, in the server's order */
-export async function listEventTypes(signal?: AbortSignal): Promise<string[]> {
-	const out = await api(
-		wrapped(v.looseObject({ events: v.optional(v.nullable(v.array(v.string())), []) })),
-		'/api/integrations/events',
-		{ signal }
-	);
-	return out.events ?? [];
+	return out.targets;
 }
 
 const path = (id: string) => `/api/integrations/targets/${encodeURIComponent(id)}`;
@@ -170,10 +158,9 @@ export function testSyslogTarget(id: string): Promise<Delivery> {
 
 /** The last `limit` deliveries of a target, newest first */
 export async function listDeliveries(id: string, limit = 50, signal?: AbortSignal): Promise<Delivery[]> {
-	const out = await api(
-		wrapped(v.looseObject({ deliveries: v.optional(v.nullable(v.array(Delivery)), []) })),
-		`${path(id)}/deliveries`,
-		{ query: { limit }, signal }
-	);
-	return out.deliveries ?? [];
+	const out = await api(wrapped(v.looseObject({ deliveries: List(Delivery) })), `${path(id)}/deliveries`, {
+		query: { limit },
+		signal
+	});
+	return out.deliveries;
 }

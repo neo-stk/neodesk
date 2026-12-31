@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
 	import { listMailboxes, type Mailbox } from '#lib/api/mail-intake.ts';
-	import { errorText } from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';

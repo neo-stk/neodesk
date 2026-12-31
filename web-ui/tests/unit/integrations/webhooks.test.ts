@@ -13,7 +13,6 @@ import {
 	headerProblem,
 	headerRows,
 	headersBody,
-	isHttpUrl,
 	keepsStored,
 	mayRedeliver,
 	prettyJson,
@@ -145,8 +144,6 @@ describe('the webhook sheet', () => {
 				scope_type: 'organization'
 			})
 		).toEqual({ name: 'name_long', url: 'url_invalid', scope_id: 'scope_missing' });
-		expect(isHttpUrl('http://10.0.0.5:8080/hook')).toBe(true);
-		expect(isHttpUrl('https://')).toBe(false);
 	});
 
 	test('stored header values are needed again for another server, not for another path', () => {

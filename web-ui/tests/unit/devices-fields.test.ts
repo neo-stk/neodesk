@@ -5,6 +5,7 @@
  * (console/routes/devices/fields_test.go), so both sides keep the same
  * devices for the same filter and order them the same way.
  */
+import { parseDay } from '#lib/devicefields/model.ts';
 import { describe, expect, test } from 'vitest';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import type { FieldDef } from '../../src/lib/api/deviceFieldList.ts';
@@ -16,7 +17,6 @@ import {
 	filterByFields,
 	knownFieldState,
 	parseCondition,
-	parseDay,
 	parseNumber,
 	readFieldUrl,
 	seenFields,

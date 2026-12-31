@@ -29,7 +29,6 @@
 		SOURCE_ENROLLMENT,
 		canDeleteRecord,
 		rowActions,
-		splitTags,
 		tagsValue,
 		type RequestRow
 	} from '#lib/clients/registrations.ts';
@@ -63,6 +62,7 @@
 		statusLabel,
 		statusToneOf
 	} from './labels.ts';
+	import { splitCommas } from '#lib/util/lists.ts';
 
 	interface Props {
 		row: RequestRow;
@@ -126,7 +126,7 @@
 		submit: async (v) => {
 			const body: ApproveInput = {
 				display_name: v.display_name.trim(),
-				tags: tagPicker ? tagsValue(v.picked) : tagsValue(splitTags(v.tagText)),
+				tags: tagPicker ? tagsValue(v.picked) : tagsValue(splitCommas(v.tagText)),
 				folder_id: Number(v.folder_id) || 0,
 				group_guids: v.groups
 			};

@@ -16,7 +16,6 @@ import {
 	inputOf,
 	isDate,
 	keyFromLabel,
-	moved,
 	newChoiceKey,
 	shownValues,
 	takenKeys,
@@ -272,14 +271,7 @@ describe('the field editor', () => {
 	});
 });
 
-describe('order and keys', () => {
-	test('moving a field up and down, never past the ends', () => {
-		expect(moved([1, 2, 3], 1, -1)).toEqual([2, 1, 3]);
-		expect(moved([1, 2, 3], 1, 1)).toEqual([1, 3, 2]);
-		expect(moved([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
-		expect(moved([1, 2, 3], 2, 1)).toEqual([1, 2, 3]);
-	});
-
+describe('keys', () => {
 	test('a server field meets every key; an organization field its own and the server keys', () => {
 		const fields = [
 			{ key: 'customer', org_id: '' },

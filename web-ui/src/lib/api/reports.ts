@@ -8,11 +8,7 @@
 
 import * as v from 'valibot';
 import { api, request, TimeMs, TimeMsOr0, wrapped } from './client.ts';
-
-const Str = v.pipe(
-	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
-	v.transform((s) => (s === null || s === undefined ? '' : String(s)))
-);
+import { List, Str } from './lists.ts';
 
 export interface ReportFilters {
 	from?: string | undefined;
@@ -124,15 +120,9 @@ export type ReportField = v.InferOutput<typeof ReportField>;
 
 export const ReportFields = v.looseObject({
 	/** The fields the account sees; fields of different organizations can share a key */
-	fields: v.pipe(
-		v.optional(v.nullable(v.array(ReportField)), null),
-		v.transform((list) => list ?? [])
-	),
+	fields: List(ReportField),
 	/** The report types that show device fields */
-	types: v.pipe(
-		v.optional(v.nullable(v.array(v.string())), null),
-		v.transform((list) => list ?? [])
-	),
+	types: List(v.string()),
 	max_columns: v.optional(v.number(), 20)
 });
 export type ReportFields = v.InferOutput<typeof ReportFields>;
@@ -164,18 +154,12 @@ export const ReportSchedule = v.looseObject({
 	day: v.optional(v.number(), 1),
 	/** "HH:MM" in the server's time zone */
 	time_of_day: Str,
-	recipients: v.pipe(
-		v.optional(v.nullable(v.array(ScheduleRecipient)), null),
-		v.transform((list) => list ?? [])
-	),
+	recipients: List(ScheduleRecipient),
 	format: Str,
 	/** The account the schedule runs as: recipients get what it may see */
 	owner: Str,
 	/** Device field columns and grouping, for a report that lists devices */
-	fields: v.pipe(
-		v.optional(v.nullable(v.array(v.string())), null),
-		v.transform((list) => list ?? [])
-	),
+	fields: List(v.string()),
 	group_by: Str
 });
 export type ReportSchedule = v.InferOutput<typeof ReportSchedule>;
@@ -273,14 +257,8 @@ const TrendHelp = v.pipe(
 
 export const Trends = v.looseObject({
 	days: v.optional(v.number()),
-	sessions: v.pipe(
-		v.optional(v.nullable(v.array(TrendSession)), null),
-		v.transform((a) => a ?? [])
-	),
-	help: v.pipe(
-		v.optional(v.nullable(v.array(TrendHelp)), null),
-		v.transform((a) => a ?? [])
-	),
+	sessions: List(TrendSession),
+	help: List(TrendHelp),
 	devices_checked: v.pipe(
 		v.optional(v.nullable(v.number()), 0),
 		v.transform((n) => n ?? 0)

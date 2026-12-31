@@ -27,6 +27,7 @@ import { ApiError } from '#lib/api/client.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { link } from '#lib/nav.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
+import { errorText } from '#lib/util/error-text.ts';
 
 export type RestartView = 'hidden' | 'pending' | 'restarting' | 'ready' | 'failed';
 
@@ -142,7 +143,6 @@ function showFailed(code: string | null | undefined, why = ''): void {
 	const item = restartFlow.item;
 	if (restartFlow.rolledBack && item) {
 		for (const fn of canceledListeners) fn(item);
-		window.dispatchEvent(new CustomEvent('neodesk:restart-canceled', { detail: item }));
 	}
 }
 
@@ -165,10 +165,6 @@ async function showFailedFromServer(code: string | null | undefined): Promise<vo
 	showFailed(code, why);
 }
 
-function message(err: unknown, fallback: string): string {
-	return err instanceof Error && err.message ? err.message : fallback;
-}
-
 /** Cancel: the server puts the previous values back */
 export async function cancelPendingRestart(): Promise<void> {
 	const item = restartFlow.item;
@@ -182,10 +178,9 @@ export async function cancelPendingRestart(): Promise<void> {
 			tf('settings.restart_prompt.canceled', 'The changes were cancelled and the previous values are back.')
 		);
 		for (const fn of canceledListeners) fn(item);
-		window.dispatchEvent(new CustomEvent('neodesk:restart-canceled', { detail: item }));
 	} catch (err) {
 		toast.error(
-			message(err, tf('settings.restart_prompt.rollback_failed', 'Could not put the previous values back.'))
+			errorText(err, tf('settings.restart_prompt.rollback_failed', 'Could not put the previous values back.'))
 		);
 	} finally {
 		restartFlow.busy = false;
@@ -209,7 +204,7 @@ export async function confirmPendingRestart(): Promise<void> {
 		restartFlow.view = 'restarting';
 		startPolling(item.id, result.token ?? '');
 	} catch (err) {
-		await showFailedFromServer(message(err, ''));
+		await showFailedFromServer(errorText(err, ''));
 	} finally {
 		restartFlow.busy = false;
 	}
@@ -287,7 +282,7 @@ export async function finishAndSignIn(
 		if (!gone) {
 			finishing = false;
 			restartFlow.busy = false;
-			toast.error(message(err, tf('settings.restart_prompt.failed_status', 'The restart failed.')));
+			toast.error(errorText(err, tf('settings.restart_prompt.failed_status', 'The restart failed.')));
 			return;
 		}
 	} finally {
@@ -313,7 +308,7 @@ export async function dismissFailedRestart(): Promise<void> {
 			)
 		);
 	} catch (err) {
-		toast.error(message(err, tf('settings.restart_prompt.failed_status', 'The restart failed.')));
+		toast.error(errorText(err, tf('settings.restart_prompt.failed_status', 'The restart failed.')));
 	} finally {
 		restartFlow.busy = false;
 	}

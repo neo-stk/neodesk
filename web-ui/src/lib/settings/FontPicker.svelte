@@ -14,9 +14,8 @@
   not Tab stops, so Tab goes on to the next control). Only one list is
   open at a time (openPopup).
 
-  In a setting row (`bare`) the row names and describes it: the picker
-  draws no label or hint, its field takes the row's id (`inputId`) and
-  description (`describedby`).
+  The setting row around it names and describes it: the field takes the
+  row's id (`inputId`) and description (`describedby`).
 -->
 <script lang="ts">
 	import { searchFonts, downloadFont, listLocalFonts, type FontInfo } from '#lib/api/settings.ts';
@@ -35,8 +34,6 @@
 		disabled?: boolean;
 		/** A font was downloaded to the server */
 		ondownload?: () => void;
-		/** In a setting row: no label or hint of its own */
-		bare?: boolean;
 		inputId?: string;
 		describedby?: string | undefined;
 	}
@@ -49,7 +46,6 @@
 		canEdit,
 		disabled = false,
 		ondownload,
-		bare = false,
 		inputId,
 		describedby: outer
 	}: Props = $props();
@@ -65,8 +61,7 @@
 	/** Why the font picked last is not used */
 	let pickProblem = $state('');
 	const described = $derived(
-		[bare ? outer : `${id}-hint`, pickProblem && `font-${slot}-problem`].filter(Boolean).join(' ') ||
-			undefined
+		[outer, pickProblem && `font-${slot}-problem`].filter(Boolean).join(' ') || undefined
 	);
 	let root = $state<HTMLElement | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
@@ -228,10 +223,6 @@
 </script>
 
 <div class="form-group font-slot" id="font-{slot}-slot" bind:this={root} {onfocusout}>
-	{#if !bare}
-		<label class="form-label" for={id}>{t(`branding.font_${slot}`)}</label>
-		<p class="form-hint" id="{id}-hint">{t(`branding.font_${slot}_hint`)}</p>
-	{/if}
 	<p class="font-current-line">
 		{t('settings.appearance.font_current')}
 		<strong id="font-{slot}-current">{value || t('branding.font_system_default')}</strong>
@@ -301,9 +292,6 @@
 		flex-direction: column;
 		gap: var(--space-1);
 		min-width: 0;
-	}
-	.form-label {
-		font-weight: var(--strong);
 	}
 	.form-hint {
 		margin: 0;

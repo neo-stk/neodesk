@@ -24,7 +24,6 @@ vi.mock('../../../src/lib/api/remote.ts', () => {
 		getViewerData: api.viewerData,
 		acceptCertificate: vi.fn(),
 		getBillingCheck: vi.fn(async () => null),
-		getConnectPassword: vi.fn(async () => ''),
 		getPendingBillingSession: vi.fn(async () => null),
 		submitWorkReport: vi.fn()
 	};

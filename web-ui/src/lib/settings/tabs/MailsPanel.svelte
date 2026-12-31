@@ -8,7 +8,6 @@
 <script lang="ts">
 	import { ApiError } from '#lib/api/client.ts';
 	import {
-		errorText,
 		getMailIdentity,
 		getMailKinds,
 		getMailPreview,
@@ -19,6 +18,7 @@
 		type MailIdentity,
 		type MailPreview
 	} from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';

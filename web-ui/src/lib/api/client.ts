@@ -270,18 +270,23 @@ export async function api<S extends v.GenericSchema>(
 	path: string,
 	opts: RequestOptions = {}
 ): Promise<v.InferOutput<S>> {
-	const data = await request(path, opts);
+	return checked(schema, await request(path, opts), path, opts.method);
+}
+
+/** An answer checked against its schema; one that doesn't fit is an invalid_response error */
+export function checked<S extends v.GenericSchema>(
+	schema: S,
+	data: unknown,
+	path: string,
+	method = 'GET'
+): v.InferOutput<S> {
 	const parsed = v.safeParse(schema, data);
 	if (!parsed.success) {
 		const where = parsed.issues[0] ? v.getDotPath(parsed.issues[0]) : '';
-		console.error('Unexpected response', method(opts), path, where, parsed.issues[0]?.message);
+		console.error('Unexpected response', method, path, where, parsed.issues[0]?.message);
 		throw new ApiError(clientMessages.invalid, 200, { code: 'invalid_response', data });
 	}
 	return parsed.output;
-}
-
-function method(opts: RequestOptions): string {
-	return opts.method ?? 'GET';
 }
 
 /** `{ success: true, ... }` responses that carry nothing else the UI reads */

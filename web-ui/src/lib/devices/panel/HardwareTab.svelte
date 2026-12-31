@@ -17,15 +17,11 @@
 	import States from '#lib/ui/States.svelte';
 	import { refreshHardware, updateNow } from '../panel-actions.svelte.ts';
 	import type { PanelData } from '../panel-data.svelte.ts';
-	import { canUpdateNow, sysinfoOf, updateLines, type PanelDevice } from '../panel-logic.ts';
+	import { canUpdateNow, sysinfoOf, updateLines, type PanelDevice, keep } from '../panel-logic.ts';
 	import InventoryReport from './InventoryReport.svelte';
 	import PanelSection from './PanelSection.svelte';
 
 	let { device, data }: { device: PanelDevice; data: PanelData } = $props();
-
-	/** Facts without the empty ones */
-	const keep = (...items: (Fact | false | '' | 0 | null | undefined)[]): Fact[] =>
-		items.filter((f): f is Fact => !!f);
 
 	const sys = $derived(sysinfoOf(device));
 	const updates = $derived(updateLines(device));

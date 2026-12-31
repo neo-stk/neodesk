@@ -4,9 +4,8 @@
  * - /ws/panel-events (the server checks enrollment.approve on upgrade):
  *   registration_pending, registration_changed and help_request. Each
  *   message goes to the notification list, updates the registration count,
- *   and is passed on as the old window events (neodesk:panel-event,
- *   registrations:pending-changed, and app:refresh after an approval) for
- *   pages that listen to them.
+ *   and goes to the pages that listen (onPanelEvents, and the window event
+ *   app:refresh after an approval).
  * - The number of devices waiting for approval next to "Enrollment
  *   requests" in the sidebar: GET /api/registrations/count at start, every
  *   15 s while the tab is visible, and after each registration event.
@@ -53,12 +52,10 @@ function dispatch(payload: Record<string, unknown>): void {
 	const type = payload.type;
 	if (type === 'registration_pending' || type === 'registration_changed') {
 		void loadRegistrationCount().catch(() => {});
-		window.dispatchEvent(new CustomEvent('registrations:pending-changed', { detail: payload }));
 	}
 	// An approval creates the device at once; the devices page reloads
 	if (type === 'registration_changed')
 		window.dispatchEvent(new CustomEvent('app:refresh', { detail: payload }));
-	window.dispatchEvent(new CustomEvent('neodesk:panel-event', { detail: payload }));
 	for (const fn of listeners) fn(payload);
 }
 
@@ -79,10 +76,4 @@ export function stopLiveEvents(): void {
 	stopCount = null;
 	sock?.close();
 	sock = null;
-}
-
-export function resetLiveEvents(): void {
-	stopLiveEvents();
-	live.registrations = null;
-	listeners.clear();
 }

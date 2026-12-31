@@ -39,19 +39,17 @@
 		canAdd,
 		defaultQuestions,
 		firstProblem,
-		moveQuestion,
 		newQuestion,
 		removeQuestion,
 		replaceQuestion,
-		switchedOn,
 		type FeedbackQuestion
 	} from '#lib/support/feedback-form.ts';
 	import { problemText, questionLine } from '#lib/support/feedback-words.ts';
 	import { tick } from 'svelte';
+	import { errorText } from '#lib/util/error-text.ts';
+	import { moved } from '#lib/util/lists.ts';
 
 	const canConfig = can('server.config');
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
 
 	interface Values {
 		enabled: boolean;
@@ -97,7 +95,7 @@
 			loadError = '';
 			loaded = true;
 		} catch (err) {
-			loadError = errText(err);
+			loadError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -114,7 +112,7 @@
 	function toggle(on: boolean) {
 		draft.set('enabled', on);
 		if (on && !v.questions.length) {
-			draft.set('questions', switchedOn(v.questions, defaults));
+			draft.set('questions', defaults());
 			announce(tf('quick_support_feedback.defaults_added', 'Two questions to start with were added.'));
 		}
 	}
@@ -131,7 +129,7 @@
 	}
 
 	async function move(i: number, delta: number) {
-		setQuestions(moveQuestion(v.questions, i, delta));
+		setQuestions(moved(v.questions, i, delta));
 		await tick();
 		// The focus follows the question, on the same button when it is still there
 		const rows = document.querySelectorAll<HTMLElement>('#qs-feedback-questions .question');

@@ -7,6 +7,7 @@
 
 import type { BillingPackage, BillingSession, Contract, ContractBody } from '#lib/api/billing.ts';
 import { dayKey, formatDuration, formatNumber, moneyInput, parseMoney } from '#lib/i18n/format.ts';
+import { filterBy, pick } from '#lib/util/lists.ts';
 
 /* ── URL ── */
 
@@ -15,8 +16,7 @@ export type BillingTab = (typeof BILLING_TABS)[number];
 
 /** ?tab= as a tab: packages, sessions and reports; anything else (the old overview and settings) is packages */
 export function billingTab(raw: string | null | undefined): BillingTab {
-	const v = String(raw ?? '');
-	return (BILLING_TABS as readonly string[]).includes(v) ? (v as BillingTab) : 'packages';
+	return pick(raw, BILLING_TABS, 'packages');
 }
 
 /** ?tab=settings or ?settings=1 opens the billing settings (on the packages view) */
@@ -70,21 +70,13 @@ export const STATUS_TONE: Record<string, string> = {
 	suspended: 'neutral'
 };
 
-/** A session ended on the day it started, in the reader's time zone: its end shows only the time */
-export function sameDay(a: unknown, b: unknown): boolean {
-	const day = dayKey(a);
-	return day !== '' && day === dayKey(b);
-}
-
 /* ── Packages ── */
 
 export function filterPackages<T extends Pick<BillingPackage, 'name' | 'description'>>(
 	list: readonly T[],
 	q: string
 ): T[] {
-	const s = q.trim().toLowerCase();
-	if (!s) return [...list];
-	return list.filter((p) => `${p.name} ${p.description}`.toLowerCase().includes(s));
+	return filterBy(list, q, (p) => `${p.name} ${p.description}`);
 }
 
 /** Included time as a number and a unit for the package sheet: hours when it divides evenly */
@@ -121,9 +113,7 @@ export function filterContracts<T extends Pick<Contract, 'target_name' | 'target
 	list: readonly T[],
 	q: string
 ): T[] {
-	const s = q.trim().toLowerCase();
-	if (!s) return [...list];
-	return list.filter((c) => `${c.target_name} ${c.target_key} ${c.package_name}`.toLowerCase().includes(s));
+	return filterBy(list, q, (c) => `${c.target_name} ${c.target_key} ${c.package_name}`);
 }
 
 export interface AssignValues {
@@ -254,9 +244,7 @@ export function filterByDevice<T extends Pick<BillingSession, 'device_id' | 'dev
 	list: readonly T[],
 	q: string
 ): T[] {
-	const s = q.trim().toLowerCase();
-	if (!s) return [...list];
-	return list.filter((x) => `${x.device_id} ${x.device_name}`.toLowerCase().includes(s));
+	return filterBy(list, q, (x) => `${x.device_id} ${x.device_name}`);
 }
 
 /** Ended sessions read by status (when the full list fails), newest first */

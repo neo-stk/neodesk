@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingsPage from '#lib/settings/SettingsPage.svelte';
+	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 
 	let { withScope = false }: { withScope?: boolean } = $props();
@@ -9,13 +9,7 @@
 		><option>A</option></select
 	>{/snippet}
 
-<SettingsPage
-	id="fx-summary"
-	allowed
-	title="Backups"
-	description="Copies of the server."
-	scope={withScope ? scopeSnippet : undefined}
->
+<SettingsBody scope={withScope ? scopeSnippet : undefined}>
 	{#snippet summary()}<p>What a backup holds</p>{/snippet}
 	<SettingsGroup id="g-sched" title="Scheduled backups"><p>rows</p></SettingsGroup>
-</SettingsPage>
+</SettingsBody>

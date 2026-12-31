@@ -13,6 +13,7 @@
  */
 
 import { formatWords, formatTime, knownZone as zoneKnown, readerTimeZone } from '#lib/i18n/format.ts';
+import { splitCommas } from '#lib/util/lists.ts';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -63,14 +64,6 @@ export function isCompanionDevice(d: { device_type?: unknown; remote_target?: un
 	return !d.remote_target && COMPANION_TYPES.includes(String(d.device_type ?? ''));
 }
 
-/** A comma list as the server keeps it, without blanks */
-export function listOf(text: unknown): string[] {
-	return String(text ?? '')
-		.split(',')
-		.map((s) => s.trim())
-		.filter(Boolean);
-}
-
 /** The access policy GET /api/devices/:id/access-policy answers, as lists */
 export function accessFromAnswer(p: {
 	unattended_enabled?: boolean | null;
@@ -84,11 +77,11 @@ export function accessFromAnswer(p: {
 	return {
 		unattended_enabled: !!p.unattended_enabled,
 		schedule_enabled: !!p.schedule_enabled,
-		schedule_days: listOf(p.schedule_days).map((d) => d.toLowerCase()),
+		schedule_days: splitCommas(p.schedule_days).map((d) => d.toLowerCase()),
 		schedule_start: p.schedule_start_time ?? '',
 		schedule_end: p.schedule_end_time ?? '',
 		schedule_timezone: p.schedule_timezone ?? '',
-		allowed_operators: listOf(p.allowed_operators)
+		allowed_operators: splitCommas(p.allowed_operators)
 	};
 }
 
@@ -108,9 +101,6 @@ export function unattendedClosed(
 	return access?.unattended_enabled ? null : 'not_enabled';
 }
 
-/** A username as the rule compares it: trimmed, the case as it is (no folding) */
-const name = (s: string) => s.trim();
-
 /** A day name as schedules list them, in any case */
 const day = (s: string) => s.trim().toLowerCase();
 
@@ -128,8 +118,8 @@ export function allowedOperators(
 	if (!org.length && !dev.length) return null;
 	if (!org.length) return dev;
 	if (!dev.length) return org;
-	const inOrg = new Set(org.map(name));
-	return dev.filter((d) => inOrg.has(name(d)));
+	const inOrg = new Set(org);
+	return dev.filter((d) => inOrg.has(d));
 }
 
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;

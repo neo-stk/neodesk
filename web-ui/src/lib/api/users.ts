@@ -5,35 +5,8 @@
 
 import { LIMITS } from '#lib/limits.ts';
 import * as v from 'valibot';
-import { api, request, wrapped, Ok, Text } from './client.ts';
-
-export const UserGroup = v.looseObject({
-	guid: v.string(),
-	name: Text,
-	note: Text
-});
-export type UserGroup = v.InferOutput<typeof UserGroup>;
-
-/** Needs user.view or device.edit */
-export async function listUserGroups(signal?: AbortSignal): Promise<UserGroup[]> {
-	const out = await api(wrapped(v.looseObject({ groups: v.array(UserGroup) })), '/api/panel/user-groups', {
-		signal
-	});
-	return out.groups;
-}
-
-export const UserRow = v.looseObject({
-	id: v.union([v.number(), v.string()]),
-	username: Text,
-	role: Text
-});
-export type UserRow = v.InferOutput<typeof UserRow>;
-
-/** Needs user.view */
-export async function listUsers(signal?: AbortSignal): Promise<UserRow[]> {
-	const out = await api(wrapped(v.looseObject({ users: v.array(UserRow) })), '/api/users', { signal });
-	return out.users;
-}
+import { api, request, wrapped, Ok } from './client.ts';
+import { Ids } from './lists.ts';
 
 /* ── The users page (routes/users.routes.js) ── */
 
@@ -41,11 +14,6 @@ export async function listUsers(signal?: AbortSignal): Promise<UserRow[]> {
 const Str = v.pipe(
 	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
 	v.transform((s) => (s === null || s === undefined ? '' : String(s)))
-);
-
-const StrArray = v.pipe(
-	v.optional(v.nullable(v.array(v.union([v.string(), v.number()]))), null),
-	v.transform((a) => (a ?? []).map(String))
 );
 
 /** An email address that waits for its confirmation link to be used */
@@ -67,9 +35,9 @@ export const ConsoleUser = v.looseObject({
 	auth_provider: Str,
 	created_at: v.optional(v.nullable(v.string())),
 	last_login: v.optional(v.nullable(v.string())),
-	user_groups: StrArray,
-	folder_ids: StrArray,
-	peer_grants: StrArray,
+	user_groups: Ids,
+	folder_ids: Ids,
+	peer_grants: Ids,
 	strategy_guid: Str,
 	has_avatar: v.optional(v.nullable(v.boolean())),
 	avatar_version: v.optional(v.nullable(v.union([v.string(), v.number()]))),
@@ -123,7 +91,7 @@ export const UserDetail = v.looseObject({
 		null
 	),
 	/** The role's permissions in effect, overrides included */
-	permissions: StrArray,
+	permissions: Ids,
 	/** The account may use Team chat and is not disabled */
 	team_chat: v.optional(v.boolean(), false),
 	/** No other super admin could sign in: it cannot be disabled, deleted or demoted */
@@ -558,21 +526,7 @@ export function getEffectiveScope(id: number | string, signal?: AbortSignal): Pr
 }
 
 /** An organization the account belongs to, with its role there */
-export const UserOrg = v.pipe(
-	v.looseObject({
-		id: Str,
-		org_id: Str,
-		organization_id: Str,
-		name: Str,
-		org_name: Str,
-		role: Str
-	}),
-	v.transform((o) => {
-		const id = o.org_id || o.id || o.organization_id;
-		const name = o.org_name || o.name;
-		return { id, name, role: o.role };
-	})
-);
+export const UserOrg = v.looseObject({ id: Str, name: Str, role: Str });
 export type UserOrg = v.InferOutput<typeof UserOrg>;
 
 /** Needs user.view (Go answers without `success`) */
@@ -603,8 +557,8 @@ export function removeUserFromOrg(orgId: string, userId: number | string) {
 
 /* ── User groups ── */
 
-export const UserGroupRow = v.looseObject({
-	...UserGroup.entries,
+export const UserGroup = v.looseObject({
+	guid: v.string(),
 	name: Str,
 	note: Str,
 	team_id: Str,
@@ -613,11 +567,11 @@ export const UserGroupRow = v.looseObject({
 		v.transform((n) => n ?? 0)
 	)
 });
-export type UserGroupRow = v.InferOutput<typeof UserGroupRow>;
+export type UserGroup = v.InferOutput<typeof UserGroup>;
 
 /** With member counts. Needs user.view or device.edit */
-export async function listUserGroupRows(signal?: AbortSignal): Promise<UserGroupRow[]> {
-	const out = await api(wrapped(v.looseObject({ groups: v.array(UserGroupRow) })), '/api/panel/user-groups', {
+export async function listUserGroups(signal?: AbortSignal): Promise<UserGroup[]> {
+	const out = await api(wrapped(v.looseObject({ groups: v.array(UserGroup) })), '/api/panel/user-groups', {
 		signal
 	});
 	return out.groups;
@@ -740,17 +694,6 @@ export interface OwnPrefs {
 	time_zone: string;
 	formats: string;
 	clock: string;
-}
-
-export async function getOwnPrefs(signal?: AbortSignal): Promise<OwnPrefs> {
-	const out = await api(
-		v.looseObject({
-			profile: v.looseObject({ time_zone: Str, formats: Str, clock: Str })
-		}),
-		'/api/users/me/profile',
-		{ signal }
-	);
-	return out.profile;
 }
 
 /**

@@ -8,7 +8,7 @@
 
 import * as v from 'valibot';
 import { api, Ok, TimeMsOr0, wrapped } from './client.ts';
-import { Str } from './lists.ts';
+import { List, Str } from './lists.ts';
 
 const enc = encodeURIComponent;
 
@@ -29,21 +29,13 @@ const StrMap = v.optional(
 	),
 	{}
 );
-const listOf = <S extends v.GenericSchema>(item: S) =>
-	v.optional(
-		v.pipe(
-			v.nullable(v.array(item)),
-			v.transform((x) => (x ?? []) as v.InferOutput<S>[])
-		),
-		[]
-	);
 
 export const Target = v.looseObject({
 	id: v.string(),
 	kind: v.string(),
 	name: Str,
 	url: Str,
-	events: listOf(v.string()),
+	events: List(v.string()),
 	scope_type: Str,
 	scope_id: Str,
 	headers: StrMap,
@@ -112,7 +104,7 @@ export async function listEventTypes(signal?: AbortSignal): Promise<string[]> {
 
 /** Every target, or those of the kinds given */
 export async function listTargets(kinds: string[] = [], signal?: AbortSignal): Promise<Target[]> {
-	const out = await api(wrapped(v.looseObject({ targets: listOf(Target) })), '/api/integrations/targets', {
+	const out = await api(wrapped(v.looseObject({ targets: List(Target) })), '/api/integrations/targets', {
 		signal,
 		query: kinds.length ? { kind: kinds.join(',') } : undefined
 	});
@@ -149,7 +141,7 @@ export async function rotateSecret(id: string): Promise<string> {
 
 export async function listDeliveries(id: string, limit = 50, signal?: AbortSignal): Promise<Delivery[]> {
 	const out = await api(
-		wrapped(v.looseObject({ deliveries: listOf(Delivery) })),
+		wrapped(v.looseObject({ deliveries: List(Delivery) })),
 		`/api/integrations/targets/${enc(id)}/deliveries`,
 		{ signal, query: { limit: String(limit) } }
 	);

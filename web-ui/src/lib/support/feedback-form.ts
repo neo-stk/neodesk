@@ -104,20 +104,6 @@ export function replaceQuestion(
 	return list.map((old, j) => (j === i ? q : old));
 }
 
-/** The list with question i moved by delta places (-1 up, 1 down); the list as it is at an end */
-export function moveQuestion(
-	list: readonly FeedbackQuestion[],
-	i: number,
-	delta: number
-): FeedbackQuestion[] {
-	const to = i + delta;
-	if (i < 0 || i >= list.length || to < 0 || to >= list.length) return [...list];
-	const out = [...list];
-	const [q] = out.splice(i, 1);
-	if (q) out.splice(to, 0, q);
-	return out;
-}
-
 export function removeQuestion(list: readonly FeedbackQuestion[], i: number): FeedbackQuestion[] {
 	return list.filter((_, j) => j !== i);
 }
@@ -131,12 +117,4 @@ export function firstProblem(
 		if (problem) return { index, problem };
 	}
 	return null;
-}
-
-/** The form switched on: with the default questions when it has none */
-export function switchedOn(
-	list: readonly FeedbackQuestion[],
-	defaults: () => FeedbackQuestion[]
-): FeedbackQuestion[] {
-	return list.length ? [...list] : defaults();
 }

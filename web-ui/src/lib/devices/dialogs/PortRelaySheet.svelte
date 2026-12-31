@@ -89,14 +89,7 @@
 					log('[text] ' + ev.data);
 					return;
 				}
-				const buf = new Uint8Array(ev.data as ArrayBuffer);
-				let decoded: string;
-				try {
-					decoded = new TextDecoder().decode(buf);
-				} catch {
-					decoded = `[${buf.length} bytes]`;
-				}
-				log('[rx] ' + decoded);
+				log('[rx] ' + new TextDecoder().decode(ev.data as ArrayBuffer));
 			};
 			s.onerror = () => {
 				const msg = t('mesh.port_error');
@@ -140,10 +133,7 @@
 	title={udp
 		? tf('mesh.port_udp_title_named', 'UDP port relay through {id}', { id: device.id })
 		: tf('mesh.port_tcp_title_named', 'TCP port relay through {id}', { id: device.id })}
-	subtitle={tf(
-		'mesh.port_sheet_desc',
-		"Opens a connection from the device's MeshAgent to a host and port and shows what comes back."
-	)}
+	subtitle={t('mesh.port_sheet_desc')}
 	{status}
 	statusTone={tone}
 	onclose={() => settle(true)}

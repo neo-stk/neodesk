@@ -8,6 +8,7 @@
 
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import type { ChannelField, ChannelKind, ChannelProblem, QuickPickId } from './channels.ts';
+import { problemText } from './words.ts';
 
 export function serviceBlurb(kind: ChannelKind): string {
 	switch (kind) {
@@ -130,16 +131,8 @@ export function channelProblemText(p: ChannelProblem): string {
 			return tf('channels.ui.problem_kind', 'Pick a service.');
 		case 'name_missing':
 			return tf('channels.ui.problem_name_missing', 'Give the channel a name.');
-		case 'name_long':
-			return tf('webhooks.problem_name_long', 'Use at most 80 characters.');
-		case 'events_missing':
-			return tf('webhooks.problem_events_missing', 'Pick at least one event.');
-		case 'scope_missing':
-			return tf('webhooks.problem_scope_missing', 'Pick one, or send the events of all devices.');
 		case 'value_missing':
 			return tf('channels.ui.problem_value_missing', 'This service needs this value.');
-		case 'url_invalid':
-			return tf('webhooks.problem_url_invalid', 'Enter an address that starts with https:// or http://.');
 		case 'topic_invalid':
 			return tf(
 				'channels.ui.problem_topic',
@@ -147,5 +140,7 @@ export function channelProblemText(p: ChannelProblem): string {
 			);
 		case 'priority_invalid':
 			return tf('channels.ui.problem_priority', 'Pick a priority from the list.');
+		default:
+			return problemText(p);
 	}
 }

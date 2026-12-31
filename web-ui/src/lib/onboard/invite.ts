@@ -4,6 +4,9 @@
 
 import * as v from 'valibot';
 import { NewInvite, type InviteRequest } from '#lib/api/onboard.ts';
+import { formatNumber } from '#lib/i18n/format.ts';
+import { t } from '#lib/i18n/i18n.svelte.ts';
+import type { SelectOption } from '#lib/ui/Select.svelte';
 
 /** How long an invite works, in hours: 1 day, 7 days (default), 30 days */
 export const LIFETIMES = [24, 168, 720] as const;
@@ -13,6 +16,30 @@ export const USES = [1, 5, 25, 1000] as const;
 
 /** The uses that stand for "until it expires" */
 export const UNLIMITED_USES = 1000;
+
+/** The folders as a select's options, "no folder" first */
+export function folderOptions(folders: readonly { id: number; name: string }[]): SelectOption<number>[] {
+	return [
+		{ value: 0, label: t('onboard.invite.no_folder') },
+		...folders.map((f) => ({ value: f.id, label: f.name }))
+	];
+}
+
+export function lifetimeOptions(): SelectOption<number>[] {
+	return LIFETIMES.map((h) => ({ value: h, label: t(`onboard.invite.lifetime_${h}`) }));
+}
+
+export function usesOptions(): SelectOption<number>[] {
+	return USES.map((n) => ({
+		value: n,
+		label:
+			n === 1
+				? t('onboard.invite.uses_once')
+				: n === UNLIMITED_USES
+					? t('onboard.invite.uses_unlimited')
+					: t('onboard.invite.uses_n', { count: formatNumber(n) })
+	}));
+}
 
 export interface InviteForm {
 	name: string;

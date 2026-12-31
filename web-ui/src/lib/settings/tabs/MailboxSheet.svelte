@@ -31,7 +31,7 @@
 		type MailboxInput,
 		type MailSecurity
 	} from '#lib/api/mail-intake.ts';
-	import { errorText } from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { TICKET_CATEGORIES, TICKET_PRIORITIES } from '#lib/api/tickets.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';

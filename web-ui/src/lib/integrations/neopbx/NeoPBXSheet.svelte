@@ -8,7 +8,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import { listUsers, type UserRow } from '#lib/api/users.ts';
+	import { listConsoleUsers, type ConsoleUser } from '#lib/api/users.ts';
 	import { saveNeoPBXLink, type NeoPBXLink, type NeoPBXLinkInput } from '#lib/api/neopbx.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -34,10 +34,10 @@
 	};
 
 	/** The console's accounts, null until known and for who may not list them */
-	let accounts = $state.raw<UserRow[] | null>(null);
+	let accounts = $state.raw<ConsoleUser[] | null>(null);
 	$effect(() => {
 		const ctrl = new AbortController();
-		listUsers(ctrl.signal).then(
+		listConsoleUsers(ctrl.signal).then(
 			(list) => (accounts = list),
 			() => {}
 		);

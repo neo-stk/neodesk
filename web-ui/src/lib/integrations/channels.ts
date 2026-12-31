@@ -11,7 +11,8 @@
  */
 
 import { MASK, type Target, type TargetInput } from '#lib/api/integrations.ts';
-import { isHttpUrl, MAX_NAME, type ScopeType } from './webhooks.ts';
+import { MAX_NAME, type ScopeType } from './webhooks.ts';
+import { isHttpUrl } from '#lib/util/address.ts';
 
 export const CHANNEL_KINDS = ['slack', 'teams', 'discord', 'ntfy', 'gotify', 'pushover'] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];

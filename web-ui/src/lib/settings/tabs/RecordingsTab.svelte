@@ -52,11 +52,11 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import { DOCS_URL } from '#lib/util/links.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canManage = can('recording.manage');
 	const canConfig = can('server.config');
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const errText = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	/* ── Rules ── */
 

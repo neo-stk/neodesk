@@ -143,10 +143,6 @@ export function onlyTerminals(): boolean {
 	);
 }
 
-export function canAny(...permissions: string[]): boolean {
-	return permissions.some(can);
-}
-
 /** Apply a bootstrap response (also used by tests). */
 export function applyBootstrap(boot: Bootstrap): void {
 	session.raw = boot;

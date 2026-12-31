@@ -6,18 +6,6 @@
 
 import type { EnrollmentMode } from '#lib/api/enrollment.ts';
 
-/** Same key as the overview: its client address override, per browser tab */
-export const CLIENT_HOST_KEY = 'nd_client_config_host';
-
-/** The overview's override for this tab, or '' */
-export function storedClientHost(): string {
-	try {
-		return (sessionStorage.getItem(CLIENT_HOST_KEY) ?? '').trim();
-	} catch {
-		return '';
-	}
-}
-
 /** localhost, loopback or "any": other computers and phones can't reach it */
 export function isLocalHost(host: string | null | undefined): boolean {
 	const h = String(host ?? '')
@@ -25,17 +13,6 @@ export function isLocalHost(host: string | null | undefined): boolean {
 		.toLowerCase()
 		.replace(/^\[|\]$/g, '');
 	return h === 'localhost' || h === '::1' || h.startsWith('127.') || h === '0.0.0.0';
-}
-
-/** "host:port" or "[v6]:port" into its parts; a bare host keeps the default port */
-export function splitHostPort(
-	value: string | null | undefined,
-	defaultPort: number
-): { host: string; port: number } {
-	const v = String(value ?? '').trim();
-	const m = /^\[([^\]]+)\](?::(\d+))?$/.exec(v) ?? /^([^:]+):(\d+)$/.exec(v);
-	if (m) return { host: m[1] ?? '', port: m[2] ? Number(m[2]) : defaultPort };
-	return { host: v, port: defaultPort };
 }
 
 /**

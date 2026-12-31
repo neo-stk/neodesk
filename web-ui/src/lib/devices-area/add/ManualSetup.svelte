@@ -18,7 +18,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { getEnrollmentMode, type EnrollmentMode } from '#lib/api/enrollment.ts';
+	import { getEnrollmentModeInfo, type EnrollmentMode } from '#lib/api/enrollment.ts';
 	import {
 		KEY_FILE_URL,
 		getClientConfig,
@@ -28,7 +28,8 @@
 		NO_API_KEY,
 		type ClientConfig
 	} from '#lib/api/keys.ts';
-	import { nextSteps, splitHostPort, storedClientHost, warnings, type NextStep } from '#lib/clients/keys.ts';
+	import { nextSteps, warnings, type NextStep } from '#lib/clients/keys.ts';
+	import { readClientHost } from '#lib/devices-area/dashboard.ts';
 	import { externalLinks } from '#lib/clients/links.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -47,6 +48,7 @@
 	import ValueField from '#lib/ui/ValueField.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { splitHostPort } from '#lib/util/address.ts';
 
 	const RUSTDESK_RELEASES = 'https://github.com/rustdesk/rustdesk/releases/latest';
 
@@ -58,7 +60,7 @@
 
 	async function loadConfig(): Promise<void> {
 		try {
-			config = await getClientConfig(storedClientHost());
+			config = await getClientConfig(readClientHost().trim());
 			failed = false;
 		} catch {
 			config = null;
@@ -91,7 +93,7 @@
 
 	async function loadMode(): Promise<void> {
 		try {
-			if (canManage) mode = await getEnrollmentMode();
+			if (canManage) mode = (await getEnrollmentModeInfo()).mode;
 		} catch {
 			mode = null;
 		} finally {

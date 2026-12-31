@@ -12,6 +12,7 @@
  * The panel reloads the device on every status push and every 15 s.
  */
 
+import { dayKey } from '#lib/i18n/format.ts';
 import { ApiError } from '#lib/api/client.ts';
 import * as agentApi from '#lib/api/device-agent.ts';
 import type { AgentResult, AgentView, Availability, ConnectionSession } from '#lib/api/device-agent.ts';
@@ -20,7 +21,6 @@ import { listFolders, listTags, type Folder } from '#lib/api/devices.ts';
 import {
 	dayDate,
 	inventoryView,
-	localDay,
 	shiftDay,
 	waitMark,
 	type InventoryView,
@@ -68,7 +68,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 export class PanelData {
 	readonly id: string;
 	inventory = $state<Loadable<InventoryView | null>>(idle());
-	availabilityDay = $state(localDay());
+	availabilityDay = $state(dayKey(Date.now()));
 	availability = $state<Loadable<Availability>>(idle());
 	sessions = $state<Loadable<ConnectionSession[]>>(idle());
 	views = $state<Record<LiveView, AgentState>>({

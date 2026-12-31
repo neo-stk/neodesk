@@ -12,7 +12,6 @@ import {
 	permsText,
 	recentRun,
 	serverLine,
-	serverState,
 	serviceState,
 	share,
 	tabFrom,
@@ -30,15 +29,6 @@ describe('server management tabs', () => {
 });
 
 describe('server states', () => {
-	test('status words and online flags', () => {
-		expect(serverState({ status: 'running' })).toBe('running');
-		expect(serverState({ online: true })).toBe('running');
-		expect(serverState({ status: 'stopped' })).toBe('stopped');
-		expect(serverState({ online: false })).toBe('stopped');
-		expect(serverState(null)).toBe('unknown');
-		expect(serverState({})).toBe('unknown');
-	});
-
 	test('running is good, stopped is danger, no answer is a warning, each with its sentence', () => {
 		expect(serverLine('hbbs', 'running')).toEqual({
 			tone: 'good',
@@ -93,7 +83,6 @@ describe('history chart', () => {
 
 describe('files', () => {
 	test('entry types', () => {
-		expect(entryType({ type: 'dir', is_symlink: false, is_directory: false })).toBe('dir');
 		expect(entryType({ is_symlink: true, is_directory: true })).toBe('symlink');
 		expect(entryType({ is_symlink: false, is_directory: true })).toBe('dir');
 		expect(entryType({ is_symlink: false, is_directory: false })).toBe('file');
@@ -175,17 +164,5 @@ describe('services', () => {
 		expect(confirmFor('enable')).toBe('none');
 		expect(menuActions('linux')).toEqual(['reload', 'enable', 'disable']);
 		expect(menuActions('win32')).toEqual([]);
-	});
-});
-
-describe('a sentence around a link or a time', () => {
-	test('split at the marker, words kept in the translation order', async () => {
-		const { around } = await import('../../../src/lib/serverarea/text.ts');
-		expect(around('x.not_loaded', 'link', {}, 'Restarts are listed in {link}.')).toEqual([
-			'Restarts are listed in ',
-			'.'
-		]);
-		expect(around('x.not_loaded', 'date', { n: 3 }, '{date}: {n} done')).toEqual(['', ': 3 done']);
-		expect(around('x.not_loaded', 'date', {}, 'No marker')).toEqual(['No marker', '']);
 	});
 });

@@ -9,7 +9,6 @@
 import type { AlertRule, Snooze } from '#lib/api/automation.ts';
 import { longOff, SNOOZE_CHOICES, snoozeUntil, type SnoozeChoice } from './snooze.ts';
 import { pluralKey } from '#lib/i18n/i18n.svelte.ts';
-import { wallClockText } from '#lib/i18n/format.ts';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -107,6 +106,3 @@ export function longOffRules(rules: AlertRule[], now: Date): AlertRule[] {
 export function deviceMutes(snoozes: Snooze[]): Snooze[] {
 	return snoozes.filter((s) => s.device_id !== '');
 }
-
-/** The value for a datetime-local input: the moment in the reader's zone, to the minute */
-export const localInputValue = (ms: number): string => wallClockText(ms);

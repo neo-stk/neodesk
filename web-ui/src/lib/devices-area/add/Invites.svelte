@@ -44,7 +44,13 @@
 	import { link } from '#lib/nav.ts';
 	import CodeResult from '#lib/onboard/CodeResult.svelte';
 	import { FOLLOW_MS, nextDevice } from '#lib/onboard/guide.ts';
-	import { inviteBody, LIFETIMES, UNLIMITED_USES, USES } from '#lib/onboard/invite.ts';
+	import {
+		folderOptions,
+		inviteBody,
+		lifetimeOptions,
+		usesOptions,
+		UNLIMITED_USES
+	} from '#lib/onboard/invite.ts';
 	import JoinGuide from '#lib/onboard/JoinGuide.svelte';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import { poll } from '#lib/state/live.ts';
@@ -58,7 +64,7 @@
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
-	import Select, { type SelectOption } from '#lib/ui/Select.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
 	import ValueField from '#lib/ui/ValueField.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -116,25 +122,6 @@
 	const guiding = $derived(nextDevice(detail, walked));
 	const refused = $derived(detail?.refused ?? null);
 	const usesLeft = $derived(detail ? detail.invite.uses_left : (made?.invite.uses_left ?? 0));
-
-	const folderOptions = $derived<SelectOption<number>[]>([
-		{ value: 0, label: t('onboard.invite.no_folder') },
-		...folders.map((f) => ({ value: f.id, label: f.name }))
-	]);
-	const lifetimeOptions = $derived<SelectOption<number>[]>(
-		LIFETIMES.map((h) => ({ value: h, label: t(`onboard.invite.lifetime_${h}`) }))
-	);
-	const usesOptions = $derived<SelectOption<number>[]>(
-		USES.map((n) => ({
-			value: n,
-			label:
-				n === 1
-					? t('onboard.invite.uses_once')
-					: n === UNLIMITED_USES
-						? t('onboard.invite.uses_unlimited')
-						: t('onboard.invite.uses_n', { count: formatNumber(n) })
-		}))
-	);
 
 	function why(err: unknown): string {
 		if (err instanceof ApiError && err.code) return t(`onboard.errors.${err.code}`);
@@ -447,7 +434,11 @@
 						</Field>
 						{#if folders.length}
 							<Field label={t('onboard.invite.folder')}>
-								{#snippet children(f)}<Select {...f} options={folderOptions} bind:value={folder} />{/snippet}
+								{#snippet children(f)}<Select
+										{...f}
+										options={folderOptions(folders)}
+										bind:value={folder}
+									/>{/snippet}
 							</Field>
 						{/if}
 						<Button type="submit" variant="primary" icon={ICONS.add} busy={creating}>
@@ -464,10 +455,14 @@
 								</Field>
 							{/if}
 							<Field label={t('onboard.invite.lifetime')}>
-								{#snippet children(f)}<Select {...f} options={lifetimeOptions} bind:value={hours} />{/snippet}
+								{#snippet children(f)}<Select
+										{...f}
+										options={lifetimeOptions()}
+										bind:value={hours}
+									/>{/snippet}
 							</Field>
 							<Field label={t('onboard.invite.uses')}>
-								{#snippet children(f)}<Select {...f} options={usesOptions} bind:value={uses} />{/snippet}
+								{#snippet children(f)}<Select {...f} options={usesOptions()} bind:value={uses} />{/snippet}
 							</Field>
 						</div>
 					</Disclosure>

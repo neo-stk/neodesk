@@ -68,6 +68,7 @@
 		statusTone,
 		type StatusAction
 	} from '#lib/support/tickets.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	interface Props {
 		id: number;
@@ -114,7 +115,7 @@
 	}
 
 	function message(err: unknown): string {
-		return err instanceof Error && err.message ? err.message : t('tickets.load_detail_failed');
+		return errorText(err, t('tickets.load_detail_failed'));
 	}
 
 	let seq = 0;

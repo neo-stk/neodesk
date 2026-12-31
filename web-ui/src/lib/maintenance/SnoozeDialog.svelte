@@ -7,6 +7,7 @@
   closes the dialog and does the call.
 -->
 <script lang="ts">
+	import { wallClockText } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -14,7 +15,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import ShowWhen from '#lib/ui/ShowWhen.svelte';
-	import { localInputValue, snoozeAnswer, type SnoozeAnswer, type SnoozeQuestion } from './rule-snooze.ts';
+	import { snoozeAnswer, type SnoozeAnswer, type SnoozeQuestion } from './rule-snooze.ts';
 	import type { SnoozeChoice } from './snooze.ts';
 
 	let {
@@ -32,7 +33,7 @@
 	let choice = $state<SnoozeChoice>('1h');
 	let custom = $state('');
 	let error = $state('');
-	const min = localInputValue(Date.now());
+	const min = wallClockText(Date.now());
 
 	const choices = $derived(
 		question.choices.map((c) => (c.value === 'custom' ? { ...c, controls: customId } : c))

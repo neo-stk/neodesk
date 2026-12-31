@@ -4,24 +4,12 @@
  * console's language, organizations, relay servers.
  */
 
-import { roleLabel as nameOfRole } from '#lib/people/users.ts';
+import { translated } from '#lib/people/permissions.ts';
+import { roleLabel } from '#lib/people/users.ts';
 import { customRole } from '#lib/state/custom-roles.svelte.ts';
 import type { PickOption } from '#lib/ui/settings/RecordPicker.svelte';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
-
-function translated(t: T, key: string, fallback: string): string {
-	const v = t(key);
-	return v === key ? fallback : v;
-}
-
-/**
- * A role's name in the console's language (users.role_<name>), a custom
- * role's label, the stored name when there is none
- */
-export function roleLabel(name: string, t: T): string {
-	return nameOfRole(name, (key) => t(key));
-}
 
 /**
  * Roles as picker options, with the role's sentence as the hint where the

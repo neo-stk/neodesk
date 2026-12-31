@@ -187,10 +187,6 @@
 		}
 	}
 
-	async function switchOn() {
-		await save({ ...input(), enabled: true });
-	}
-
 	async function resume() {
 		busy = true;
 		error = '';
@@ -354,7 +350,9 @@
 			{#if canChange}
 				<div class="buttons">
 					{#if rollout.state === 'off'}
-						<Button variant="primary" onclick={switchOn} {busy}>{t('wazuh_rollout.switch_on')}</Button>
+						<Button variant="primary" onclick={() => save({ ...input(), enabled: true })} {busy}
+							>{t('wazuh_rollout.switch_on')}</Button
+						>
 						<Button type="submit" {busy}>{t('actions.save')}</Button>
 					{:else}
 						<Button type="submit" variant="primary" {busy}>{t('actions.save')}</Button>

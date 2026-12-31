@@ -15,7 +15,7 @@
 		type Resource
 	} from '#lib/api/fleet.ts';
 	import type { Organization } from '#lib/api/orgs.ts';
-	import { filterResources, resourceActive, resourceTypeKey, scopeKey } from '#lib/canvas/fleet.ts';
+	import { filterResources, resourceTypeKey, scopeKey } from '#lib/canvas/fleet.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
@@ -170,7 +170,7 @@
 		{ id: 'type', label: t('fleet.col_type'), cell: typeCell, sortValue: (r) => r.type },
 		{ id: 'address', label: t('fleet.address'), cell: addressCell },
 		{ id: 'scope', label: t('fleet.col_scope'), cell: scopeCell, sortValue: (r) => r.scope },
-		{ id: 'status', label: t('fleet.col_status'), cell: statusCell, sortValue: (r) => resourceActive(r) },
+		{ id: 'status', label: t('fleet.col_status'), cell: statusCell, sortValue: (r) => r.active },
 		{ id: 'actions', label: t('fleet.col_actions'), labelHidden: true, cell: actionsCell, align: 'actions' }
 	]);
 </script>
@@ -188,9 +188,9 @@
 		: r.scope}{#if r.scope_value}<span class="cell-sub">{r.scope_value}</span>{/if}{/snippet}
 
 {#snippet statusCell(r: Resource)}<Status
-		tone={resourceActive(r) ? 'good' : 'neutral'}
-		label={resourceActive(r) ? t('fleet.active') : t('fleet.inactive')}
-	/>{#if resourceActive(r) && Number(r.devices ?? 0) > 0}<span class="cell-sub"
+		tone={r.active ? 'good' : 'neutral'}
+		label={r.active ? t('fleet.active') : t('fleet.inactive')}
+	/>{#if r.active && Number(r.devices ?? 0) > 0}<span class="cell-sub"
 			>{t('fleet.applied_count', { applied: Number(r.applied ?? 0), devices: Number(r.devices) })}</span
 		>{#if Number(r.unsupported ?? 0) > 0}<span class="cell-sub"
 				>{t('fleet.unsupported_count', { count: formatNumber(Number(r.unsupported)) })}</span

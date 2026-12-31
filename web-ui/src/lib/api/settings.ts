@@ -331,10 +331,6 @@ export async function getTotpStatus(signal?: AbortSignal): Promise<TotpStatus> {
 	return { enabled: out.enabled === true, disableWith: out.disable_with === 'code' ? 'code' : 'password' };
 }
 
-export async function getTotpEnabled(signal?: AbortSignal): Promise<boolean> {
-	return (await getTotpStatus(signal)).enabled;
-}
-
 export const TotpSetup = v.looseObject({ qr_code: Text, secret: Text });
 
 export function setupTotp() {

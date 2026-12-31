@@ -23,6 +23,7 @@
 	import User from '#lib/ui/User.svelte';
 	import { createForm, type Form } from '#lib/ui/form.svelte.ts';
 	import type { DeviceLike } from '../model.ts';
+	import { splitCommas } from '#lib/util/lists.ts';
 
 	let {
 		device,
@@ -59,10 +60,7 @@
 		return {
 			unattended: p.unattended_enabled ?? false,
 			schedule: p.schedule_enabled ?? false,
-			days: (p.schedule_days ?? '')
-				.split(',')
-				.map((d) => d.trim().toLowerCase())
-				.filter(Boolean),
+			days: splitCommas(p.schedule_days).map((d) => d.toLowerCase()),
 			start: p.schedule_start_time || '08:00',
 			end: p.schedule_end_time || '18:00',
 			timezone: p.schedule_timezone || readerTimeZone(),
@@ -167,13 +165,7 @@
 							{/snippet}
 						</Field>
 					</div>
-					<Field
-						label={t('devices.timezone')}
-						hint={tf(
-							'devices.timezone_hint',
-							'The days and times count in this time zone, for example Europe/Berlin.'
-						)}
-					>
+					<Field label={t('devices.timezone')} hint={t('devices.timezone_hint')}>
 						{#snippet children(f)}
 							<Input
 								{...f}

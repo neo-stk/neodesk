@@ -8,7 +8,6 @@ import {
 	fieldProblems,
 	groupBody,
 	groupFields,
-	isAddressRange,
 	isRelayAddress,
 	undoWrites,
 	valuesFromResolved,
@@ -16,6 +15,7 @@ import {
 	writesFor
 } from '../../../src/lib/rules/policies.ts';
 import { appliesWords, clientWords } from '../../../src/lib/rules/policy-words.ts';
+import { isAddressRange } from '#lib/util/address.ts';
 
 /** A resolved answer as the server gives it: every group, every field, nothing stored */
 function resolved(stored: Record<string, Record<string, unknown>> = {}): ResolvedPolicies {

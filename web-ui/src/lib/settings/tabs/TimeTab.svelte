@@ -13,16 +13,16 @@
 	import {
 		checkTimeSync,
 		detectTimezone,
-		errorText,
 		getClockSettings,
 		getTimeSync,
 		saveClockSettings,
 		type ClockSettings,
 		type TimeSync
 	} from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { getSettingSources, type SettingSources } from '#lib/api/settings.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, timeZones } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { onRestartCanceled, showRestartPrompt } from '#lib/settings/restart.svelte.ts';
@@ -31,10 +31,8 @@
 		chosenZone,
 		clockPayload,
 		ntpServerProblem,
-		splitServers,
 		timeProblems,
 		zoneChoices,
-		zoneLabel,
 		zoneNow,
 		type TimeValues
 	} from '#lib/settings-b/time.ts';
@@ -62,6 +60,8 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
 	import '../side-rows.css';
+	import { splitCommas } from '#lib/util/lists.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
 
 	const allowed = can('server.config');
 
@@ -109,17 +109,17 @@
 	const v = $derived(draft.values);
 	const problems = $derived<Partial<Record<string, string>>>(timeProblems(v));
 
-	function toValues(s: ClockSettings | null | undefined): TimeValues {
-		const zone = s?.server_timezone || 'UTC';
+	function toValues(s: ClockSettings): TimeValues {
+		const zone = s.server_timezone || 'UTC';
 		const inList = zones.includes(zone);
 		return {
 			zone: inList ? zone : 'UTC',
 			// A saved zone the list doesn't have goes in the custom field
 			custom: inList ? '' : zone,
-			ntp_servers: splitServers(s?.ntp_servers ?? ''),
-			max_skew_ms: Number(s?.max_skew_ms) || 2000,
-			require_synced_clock: s?.require_synced_clock !== false,
-			trust_os_ntp: s?.trust_os_ntp !== false
+			ntp_servers: splitCommas(s.ntp_servers ?? ''),
+			max_skew_ms: Number(s.max_skew_ms) || 2000,
+			require_synced_clock: s.require_synced_clock !== false,
+			trust_os_ntp: s.trust_os_ntp !== false
 		};
 	}
 
@@ -275,10 +275,7 @@
 
 	const zone = $derived(chosenZone(v.custom, v.zone));
 	const now = $derived(zoneNow(zone, new Date(minuteNow())));
-	const zoneOptions = $derived.by(() => {
-		const at = new Date(minuteNow());
-		return zones.map((z) => ({ value: z, label: zoneLabel(z, at) }));
-	});
+	const zoneOptions = $derived(timeZones({ extra: zones, offsets: true, at: new Date(minuteNow()) }));
 	const zoneHint = $derived(
 		now
 			? t('settings.time.zone_now', { offset: now.offset, time: now.time })
@@ -457,7 +454,7 @@
 					error={(draft.isChanged('ntp_servers') && !v.ntp_servers.length ? problems.ntp_servers : '') ||
 						(refused.ntp_servers ?? '')}
 					keyName={sources['clock.ntp_servers']?.env_var}
-					{...sourceRow(draft, 'ntp_servers', src('ntp_servers'), splitServers)}
+					{...sourceRow(draft, 'ntp_servers', src('ntp_servers'), splitCommas)}
 				>
 					{#snippet control(f)}
 						<ListEditor
@@ -501,10 +498,7 @@
 									step="100"
 									width="short"
 									value={v.max_skew_ms}
-									oninput={(e) => {
-										const raw = (e.currentTarget as HTMLInputElement).value;
-										draft.set('max_skew_ms', raw === '' ? null : Number(raw));
-									}}
+									oninput={(e) => draft.set('max_skew_ms', numberFrom(e))}
 								/>
 							{/snippet}
 						</SettingRow>

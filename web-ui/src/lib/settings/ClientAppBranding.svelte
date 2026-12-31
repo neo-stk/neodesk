@@ -55,16 +55,16 @@
 	const setValue = (field: keyof ClientValues, value: unknown) =>
 		((form.draft.values as Record<string, unknown>)[field] = value);
 
-	function valuesOf(b: ClientBranding | null): ClientValues {
+	function valuesOf(b: ClientBranding): ClientValues {
 		return {
-			'client.company_name': b?.company_name ?? '',
-			'client.support_contact': b?.support_contact ?? '',
-			'client.phone': b?.phone ?? '',
-			'client.email': b?.email ?? '',
-			'client.website': b?.website ?? '',
-			'client.accent_color': b?.accent_color || DEFAULT_ACCENT,
-			'client.logo': b?.logo && (b.logo.data_base64 || b.logo.url) ? { ...b.logo } : null,
-			'client.icon': b?.icon?.data_base64 ? { ...b.icon } : null
+			'client.company_name': b.company_name,
+			'client.support_contact': b.support_contact,
+			'client.phone': b.phone,
+			'client.email': b.email,
+			'client.website': b.website,
+			'client.accent_color': b.accent_color || DEFAULT_ACCENT,
+			'client.logo': b.logo && (b.logo.data_base64 || b.logo.url) ? { ...b.logo } : null,
+			'client.icon': b.icon?.data_base64 ? { ...b.icon } : null
 		};
 	}
 
@@ -86,7 +86,7 @@
 			: (logo.url ?? inWords(null));
 	};
 
-	function register(b: ClientBranding | null) {
+	function register(b: ClientBranding) {
 		form.addPart(
 			{
 				prefix: CLIENT,

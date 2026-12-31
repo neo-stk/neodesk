@@ -15,23 +15,22 @@
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import Version from '#lib/ui/Version.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
-	import { filterApps, type InventoryApp, type InventoryDisk, type InventoryView } from '../panel-logic.ts';
+	import {
+		filterApps,
+		type InventoryApp,
+		type InventoryDisk,
+		type InventoryView,
+		keep
+	} from '../panel-logic.ts';
 	import PanelSection from './PanelSection.svelte';
+	import { percent } from '#lib/util/numbers.ts';
 
 	let { report }: { report: InventoryView } = $props();
-
-	/** Facts without the empty ones */
-	const keep = (...items: (Fact | false | '' | 0 | null | undefined)[]): Fact[] =>
-		items.filter((f): f is Fact => !!f);
 
 	type Nic = InventoryView['nics'][number];
 
 	const bytes = (n: number) => (n > 0 ? formatBytes(n) : '');
-	const pct = (used: number | null, total: number) =>
-		!total || total <= 0 || used === null
-			? null
-			: Math.max(0, Math.min(100, Math.round((used / total) * 100)));
-	const memPct = $derived(pct(report.memoryUsed, report.memoryTotal));
+	const memPct = $derived(percent(report.memoryUsed, report.memoryTotal));
 	const coresText = $derived(
 		!report.cores
 			? ''
@@ -82,7 +81,7 @@
 			label: t('inventory.used'),
 			cell: usedCell,
 			minWidth: '9rem',
-			sortValue: (d) => pct(d.used, d.total)
+			sortValue: (d) => percent(d.used, d.total)
 		}
 	]);
 	const nicColumns = $derived<Column<Nic>[]>([
@@ -139,7 +138,7 @@
 {/snippet}
 {#snippet fsCell(d: InventoryDisk)}{#if d.fs}{d.fs}{:else}<Empty />{/if}{/snippet}
 {#snippet usedCell(d: InventoryDisk)}
-	{@const p = pct(d.used, d.total)}
+	{@const p = percent(d.used, d.total)}
 	{#if p === null}
 		{#if d.total}{bytes(d.total)}{:else}<Empty />{/if}
 	{:else}

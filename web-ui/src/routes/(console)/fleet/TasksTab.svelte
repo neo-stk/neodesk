@@ -30,8 +30,6 @@
 		filterTasks,
 		taskForFrom,
 		taskSchedule,
-		taskTargets,
-		taskType,
 		withoutTaskFor
 	} from '#lib/canvas/fleet.ts';
 	import { formatDateTime } from '#lib/i18n/format.ts';
@@ -214,7 +212,7 @@
 			primary: true,
 			sortValue: (x) => x.name.toLowerCase()
 		},
-		{ id: 'type', label: t('fleet.col_task_type'), cell: typeCell, sortValue: (x) => taskType(x) },
+		{ id: 'type', label: t('fleet.col_task_type'), cell: typeCell, sortValue: (x) => x.type },
 		{ id: 'targets', label: t('fleet.target_devices'), cell: targetsCell },
 		{ id: 'schedule', label: t('fleet.col_schedule'), cell: scheduleCell, sortValue: (x) => x.schedule_type },
 		{ id: 'status', label: t('fleet.col_status'), cell: statusCell, sortValue: (x) => x.status || 'pending' },
@@ -225,11 +223,11 @@
 
 {#snippet nameCell(x: Task)}{x.name || x.id}{/snippet}
 
-{#snippet typeCell(x: Task)}{@const key = typeKey(taskType(x))}<Tag
-		label={key ? t(key) : taskType(x) || '–'}
+{#snippet typeCell(x: Task)}{@const key = typeKey(x.type)}<Tag
+		label={key ? t(key) : x.type || '–'}
 	/>{/snippet}
 
-{#snippet targetsCell(x: Task)}<ValueCopy value={taskTargets(x)} />{/snippet}
+{#snippet targetsCell(x: Task)}<ValueCopy value={x.targets} />{/snippet}
 
 {#snippet scheduleCell(x: Task)}{@const s = taskSchedule(x)}{#if s.kind === 'cron'}{t('fleet.schedule_cron')}:
 		<span class="mono">{s.value}</span>{:else if s.kind === 'once'}{s.date

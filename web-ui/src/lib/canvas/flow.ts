@@ -8,6 +8,8 @@
  * server, `flow` in a .bdflow file); the shapes stay as they were.
  */
 
+import type { CanvasPort } from './NodeCanvas.svelte';
+
 export type NodeCategory = 'sources' | 'processing' | 'outputs';
 
 export const CATEGORIES: readonly NodeCategory[] = ['sources', 'processing', 'outputs'];
@@ -228,25 +230,17 @@ export function parseField(kind: FieldKind, text: string): { ok: true; value: un
 
 export const NODE_W = 180;
 export const NODE_H = 52;
-export const PORT_R = 6;
 export const GRID = 20;
 const PORT_GAP = 18;
-
-export interface Port {
-	name: string;
-	dir: 'in' | 'out';
-	x: number;
-	y: number;
-}
 
 /**
  * A node's ports, relative to the node: inputs on the left edge, outputs
  * (out, then pass for Filter and Switch) on the right edge, spread 18 px
  * apart around the middle. Unknown types get one input and one output.
  */
-export function nodePorts(type: string): Port[] {
+export function nodePorts(type: string): CanvasPort[] {
 	const ports = NODE_DEFS[type]?.ports ?? { in: 1, out: 1 };
-	const list: Port[] = [];
+	const list: CanvasPort[] = [];
 	for (let i = 0; i < ports.in; i++) {
 		list.push({ name: 'in', dir: 'in', x: 0, y: NODE_H / 2 + (i - (ports.in - 1) / 2) * PORT_GAP });
 	}

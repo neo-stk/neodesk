@@ -49,6 +49,7 @@
 	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import { meshGroupIdValid } from '../general.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	const canConfig = can('server.config');
 
@@ -95,8 +96,7 @@
 		toast.success(okMessage);
 	}
 
-	const saveFailed = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('mesh.groups_save_error');
+	const saveFailed = (err: unknown) => errorText(err, t('mesh.groups_save_error'));
 
 	// The install part downloads the picked group's file: the default group's (or the first one's) at first
 	let installId = $state('');

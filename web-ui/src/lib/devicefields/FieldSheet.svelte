@@ -25,7 +25,6 @@
 	import ChoiceEditor from './ChoiceEditor.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import {
-		changesSomething,
 		draftBody,
 		draftChoices,
 		draftDefault,
@@ -92,7 +91,7 @@
 		},
 		submit: async (v) => {
 			const body = draftBody(v, before);
-			if (before && !changesSomething(body)) {
+			if (before && !Object.keys(body).length) {
 				onclose();
 				return;
 			}

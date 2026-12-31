@@ -8,6 +8,7 @@
 
 import { formatDate, formatNumber } from '#lib/i18n/format.ts';
 import { fieldChoiceLabel, fieldLabel } from './words.ts';
+import { isHttpUrl } from '#lib/util/address.ts';
 
 export type FieldType = 'text' | 'longtext' | 'number' | 'date' | 'yesno' | 'link' | 'choice';
 
@@ -118,25 +119,26 @@ function normalNumber(s: string): string {
 	return t.replace(',', '.');
 }
 
-const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A date written 2026-12-31 as its days since 1970; null for anything else (2026-02-30 too) */
+export function parseDay(text: string): number | null {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text.trim());
+	if (!m) return null;
+	const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+	// setUTCFullYear, not Date.UTC: that reads years 0 to 99 as 1900 to 1999
+	const t = new Date(0);
+	t.setUTCFullYear(y, mo - 1, d);
+	if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
+	return Math.round(t.getTime() / DAY_MS);
+}
 
 /** Whether text is a real day written 2026-12-31 */
-export function isDate(s: string): boolean {
-	const m = DATE.exec(s.trim());
-	if (!m) return false;
-	const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-	const day = new Date(Date.UTC(y, mo - 1, d));
-	return day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d;
-}
+export const isDate = (s: string): boolean => parseDay(s) !== null;
 
 /** Whether text is a link the server takes: http:// or https:// with a host */
 export function isLink(s: string): boolean {
-	try {
-		const u = new URL(s.trim());
-		return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname;
-	} catch {
-		return false;
-	}
+	return isHttpUrl(s.trim());
 }
 
 export type ValueProblem =
@@ -489,19 +491,6 @@ export function draftBody(d: FieldDraft, before: FieldDefLike | null): FieldBody
 	const beforeChoices = before.choices.map((c) => ({ id: c.id, label: c.label }));
 	if (d.type === 'choice' && !same(choices, beforeChoices)) out.choices = choices;
 	if (!same(def, before.default ?? null)) out.default = def;
-	return out;
-}
-
-/** Whether a body changes anything */
-export const changesSomething = (b: FieldBody): boolean => Object.keys(b).length > 0;
-
-/** The ids of a scope's fields after moving the one at index by delta (-1 up, 1 down) */
-export function moved(ids: readonly number[], index: number, delta: number): number[] {
-	const to = index + delta;
-	if (index < 0 || index >= ids.length || to < 0 || to >= ids.length) return [...ids];
-	const out = [...ids];
-	const [one] = out.splice(index, 1);
-	out.splice(to, 0, one as number);
 	return out;
 }
 

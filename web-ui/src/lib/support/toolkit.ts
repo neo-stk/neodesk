@@ -5,6 +5,7 @@
  */
 
 import type { DnsRecords } from '#lib/api/toolkit.ts';
+import { percent } from '#lib/util/numbers.ts';
 
 export type GroupId = 'network' | 'crypto' | 'encoding' | 'system';
 export const GROUPS: readonly GroupId[] = ['network', 'crypto', 'encoding', 'system'];
@@ -76,16 +77,6 @@ export function groupFromHash(hash: string, groups: readonly GroupId[]): GroupId
 	return (groups as readonly string[]).includes(wanted) ? (wanted as GroupId) : (groups[0] ?? null);
 }
 
-export function validPort(value: unknown): boolean {
-	const n = Number(value);
-	return Number.isInteger(n) && n >= 1 && n <= 65535;
-}
-
-export function inRange(value: unknown, min: number, max: number): boolean {
-	const n = Number(value);
-	return Number.isInteger(n) && n >= min && n <= max;
-}
-
 /** The HTTP check takes a URL; a bare host gets https:// */
 export function withScheme(url: string): string {
 	const u = url.trim();
@@ -124,8 +115,7 @@ export function dnsRows(
 
 /** Disk use in percent (0 when the size is unknown) */
 export function diskPercent(used: unknown, total: unknown): number {
-	const t = Number(total) || 0;
-	return t ? Math.round(((Number(used) || 0) / t) * 100) : 0;
+	return percent(Number(used) || 0, Number(total)) ?? 0;
 }
 
 /** A container is running when Docker says so or its status starts with "Up" */

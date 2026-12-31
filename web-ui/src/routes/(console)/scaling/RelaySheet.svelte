@@ -8,7 +8,7 @@
 	import { saveRelay, type Relay } from '#lib/api/scaling.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
-	import { wholeInRange } from '#lib/settings/numbers.ts';
+	import { wholeInRange } from '#lib/util/numbers.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';

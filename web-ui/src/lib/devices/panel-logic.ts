@@ -8,15 +8,9 @@
 
 import type { DeviceDetail } from '#lib/api/devices.ts';
 import type { AvailabilityEvent } from '#lib/api/device-agent.ts';
-import { dayKey, dayStart, parseDate, shiftDay } from '#lib/i18n/format.ts';
-import {
-	OFFER_ACCESS_POLICY,
-	deviceState,
-	isHeadless,
-	isMesh,
-	opensSignedOutShell,
-	type DeviceLike
-} from './model.ts';
+import { dayStart, parseDate, shiftDay } from '#lib/i18n/format.ts';
+import { deviceState, isHeadless, isMesh, opensSignedOutShell, type DeviceLike } from './model.ts';
+import type { Fact } from '#lib/ui/Facts.svelte';
 
 type Can = (permission: string) => boolean;
 type Obj = Record<string, unknown>;
@@ -344,7 +338,7 @@ export function panelActions(d: PanelDevice, can: Can): PanelActions {
 
 	if (isCompanion(identityOf(d))) {
 		out.support = true;
-		if (can('org.edit') && OFFER_ACCESS_POLICY) out.manage.push('access-policy');
+		if (can('org.edit')) out.manage.push('access-policy');
 		if (canRunManagedFleetTask(d, can)) out.manage.push('run-task');
 		return out;
 	}
@@ -366,7 +360,7 @@ export function panelActions(d: PanelDevice, can: Can): PanelActions {
 	if (isHeadless(d) && can('device.edit') && can('device.shell')) out.manage.push('shell-user');
 	if (canUpdateNow(d, can)) out.manage.push('update-now');
 	// The organization policy's kind of right: admins with org.edit (A279)
-	if (can('org.edit') && OFFER_ACCESS_POLICY && !d.remote_target) out.manage.push('access-policy');
+	if (can('org.edit') && !d.remote_target) out.manage.push('access-policy');
 	if (can('device.signin_manage') && !d.remote_target) out.manage.push('signin');
 	if (
 		!d.remote_target &&
@@ -836,11 +830,6 @@ export function baseName(path: string): string {
 
 /* ── Availability history ── */
 
-/** Today, YYYY-MM-DD in the reader's time zone */
-export function localDay(date: Date = new Date()): string {
-	return dayKey(date);
-}
-
 /** When hour of the day starts in the reader's time zone */
 export function dayDate(day: string, hour = 0): Date {
 	return dayStart(day, { hour }) ?? new Date(NaN);
@@ -1172,3 +1161,7 @@ export function effectiveMode(d: PanelDevice): string {
 	const policy = obj(d.connection_mode);
 	return str(policy.effective_mode) || str(policy.desired_mode) || str(obj(policy.policy).effective_mode);
 }
+
+/** Facts without the empty ones */
+export const keep = (...items: (Fact | false | '' | 0 | null | undefined)[]): Fact[] =>
+	items.filter((f): f is Fact => !!f);

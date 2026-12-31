@@ -28,17 +28,13 @@ export const OWN_ICONS = {
 	power_off: 'power_off',
 	billing: 'payments',
 	check_now: 'network_ping',
-	connect_terminal: 'terminal',
 	compliance_scan: 'fact_check',
 	remediate: 'build',
 	update: 'system_update',
 	encode: 'code',
 	decode: 'text_fields',
-	generate: 'summarize',
 	help_request: 'support_agent',
 	enrollment_request: 'how_to_reg'
 } as const;
 
 export const ICONS = { ...KIT_ICONS, ...OWN_ICONS } as const;
-
-export type IconMeaning = keyof typeof ICONS;

@@ -43,15 +43,7 @@ export const BackupStats = v.looseObject({
 	strategies: Num,
 	backend: Text,
 	db_type: Text,
-	components: v.optional(
-		v.looseObject({
-			env: BoolLike,
-			go_priv_key: BoolLike,
-			go_api_key: BoolLike,
-			uploads: Num
-		}),
-		{}
-	),
+	components: v.optional(v.looseObject({ uploads: Num }), {}),
 	parts: v.optional(v.array(BackupPart), [])
 });
 export type BackupStats = v.InferOutput<typeof BackupStats>;
@@ -366,12 +358,6 @@ export const InstallResult = v.looseObject({
 	console_restart_blocked: NullableText,
 	server_build: BuildStep,
 	server_deploy: BuildStep,
-	agentRebuildQueued: BoolLike,
-	agentRebuildDeferred: BoolLike,
-	agentRebuildBundles: v.optional(v.unknown()),
-	agentSourcesStaged: v.optional(v.unknown()),
-	agentSourcePaths: v.optional(v.unknown()),
-	agentRebuildRemoteSHA: Text,
 	host_updater_requested: BoolLike
 });
 export type InstallResult = v.InferOutput<typeof InstallResult>;
@@ -424,15 +410,8 @@ export const UpdateBackup = v.looseObject({
 });
 export type UpdateBackup = v.InferOutput<typeof UpdateBackup>;
 
-const UpdateBackupList = wrapped(
-	v.pipe(
-		v.union([v.array(UpdateBackup), v.looseObject({ backups: v.optional(v.array(UpdateBackup), []) })]),
-		v.transform((d) => (Array.isArray(d) ? d : d.backups))
-	)
-);
-
 export function listUpdateBackups(signal?: AbortSignal) {
-	return api(UpdateBackupList, '/api/settings/updates/backups', { signal });
+	return api(wrapped(v.array(UpdateBackup)), '/api/settings/updates/backups', { signal });
 }
 
 export function restoreUpdateBackup(name: string) {
@@ -690,11 +669,6 @@ export function saveConfigFile(id: string, content: string) {
 		`/api/settings/advanced/files/${encodeURIComponent(id)}`,
 		{ method: 'PUT', body: { content } }
 	);
-}
-
-/** Request text for a failure; a 403 already reads as a sentence */
-export function errorText(err: unknown, fallback: string): string {
-	return err instanceof Error && err.message ? err.message : fallback;
 }
 
 // ── VM Appliance & Docker host updater ──

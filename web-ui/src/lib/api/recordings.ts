@@ -12,7 +12,7 @@
 
 import * as v from 'valibot';
 import { api, Ok, TimeMs, TimeMsOr0, wrapped } from './client.ts';
-import { Bool, Str } from './lists.ts';
+import { Bool, List, NumOrNull, Str } from './lists.ts';
 
 const Num = v.optional(
 	v.pipe(
@@ -24,22 +24,6 @@ const Num = v.optional(
 	),
 	0
 );
-const MaybeNum = v.optional(
-	v.pipe(
-		v.nullable(v.number()),
-		v.transform((n) => n ?? null)
-	),
-	null
-);
-const listOf = <S extends v.GenericSchema>(item: S) =>
-	v.optional(
-		v.pipe(
-			v.nullable(v.array(item)),
-			v.transform((x) => (x ?? []) as v.InferOutput<S>[])
-		),
-		[]
-	);
-
 export type RecordingMode = 'off' | 'on_request' | 'always';
 export type WatermarkSetting = 'on' | 'off' | '';
 export type RecordingKind = 'screen' | 'rdp' | 'vnc' | 'mesh' | 'terminal' | 'client';
@@ -49,12 +33,12 @@ export const Recording = v.looseObject({
 	org_id: Str,
 	device_id: Str,
 	device_name: Str,
-	session_id: MaybeNum,
+	session_id: NumOrNull,
 	kind: Str,
 	source: Str,
 	format: Str,
 	mime: Str,
-	user_id: MaybeNum,
+	user_id: NumOrNull,
 	username: Str,
 	mode: Str,
 	state: Str,
@@ -97,14 +81,14 @@ export const RuleRow = v.looseObject({
 	mode: Str,
 	/** on, off, or '' for the wider rule's */
 	watermark: Str,
-	retention_days: MaybeNum,
+	retention_days: NumOrNull,
 	updated_at: TimeMsOr0,
 	updated_by: Str
 });
 export type RuleRow = v.InferOutput<typeof RuleRow>;
 
 export const Rules = v.looseObject({
-	rules: listOf(RuleRow),
+	rules: List(RuleRow),
 	default_mode: Str,
 	default_retention_days: Num
 });
@@ -267,7 +251,7 @@ export function listRecordings(
 	q: ListQuery = {},
 	signal?: AbortSignal
 ): Promise<{ recordings: Recording[]; total: number }> {
-	return api(wrapped(v.looseObject({ recordings: listOf(Recording), total: Num })), '/api/recordings', {
+	return api(wrapped(v.looseObject({ recordings: List(Recording), total: Num })), '/api/recordings', {
 		query: { ...q },
 		signal
 	});

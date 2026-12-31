@@ -8,35 +8,25 @@
 <script lang="ts">
 	import { session } from '#lib/state/session.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { brandingExtras } from './api.ts';
 	import BrandLogo from './BrandLogo.svelte';
-	import { logoAddress, logoPicture } from './logo.ts';
+	import { logoImage } from './logo.ts';
 
 	let { dark }: { dark: boolean } = $props();
 
 	const OTHER_LOGOS = new Set(['text', 'svg', 'image', 'icon']);
-	const branding = $derived(session.raw ? brandingExtras(session.raw.branding) : null);
-	const logoType = $derived(branding?.logo_type || session.raw?.branding.logo_type || 'default');
-	const svgSrc = $derived(
-		branding?.logo_svg && /^\s*<svg[\s>]/i.test(branding.logo_svg)
-			? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(branding.logo_svg)}`
-			: ''
-	);
-	const imgSrc = $derived(logoAddress(branding?.logo_url));
+	const branding = $derived(session.raw?.branding);
+	const logoType = $derived(branding?.logo_type || 'default');
+	const picture = $derived(logoImage(branding, dark));
 </script>
 
 {#if !OTHER_LOGOS.has(logoType)}
 	<BrandLogo mark name={session.appName} />
 {:else if logoType === 'text' && branding?.logo_text}
 	<span class="logo-monogram" aria-hidden="true">{branding.logo_text.trim().slice(0, 2).toUpperCase()}</span>
-{:else if logoType === 'svg' && svgSrc}
-	<img class="logo-img" src={logoPicture(svgSrc, branding?.logo_dark_url, dark)} alt="" />
-{:else if logoType === 'image' && imgSrc}
-	<img class="logo-img" src={logoPicture(imgSrc, branding?.logo_dark_url, dark)} alt="" />
-{:else if logoType === 'icon' || branding}
-	<Icon name={branding?.logo_icon || 'dns'} class="logo-icon" />
+{:else if picture}
+	<img class="logo-img" src={picture} alt="" />
 {:else}
-	<BrandLogo mark name={session.appName} />
+	<Icon name={branding?.logo_icon || 'dns'} class="logo-icon" />
 {/if}
 
 <style>

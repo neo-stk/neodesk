@@ -28,12 +28,12 @@
 		getUser,
 		listInvites,
 		listUserActivity,
-		listUserGroupRows,
+		listUserGroups,
 		listUserOrgs,
 		type ActivityEntry,
 		type EffectiveScope,
 		type UserDetail,
-		type UserGroupRow,
+		type UserGroup,
 		type UserOrg
 	} from '#lib/api/users.ts';
 	import type { AccessSubject } from '#lib/api/access.ts';
@@ -50,7 +50,6 @@
 	import { runUserAction } from '#lib/people/run-user-action.ts';
 	import { SessionsList } from '#lib/people/sessions-list.svelte.ts';
 	import {
-		actionLabel,
 		mayErase,
 		mayExportData,
 		mayViewAs,
@@ -133,7 +132,7 @@
 	let loadError = $state<{ status: number; message: string } | null>(null);
 	let scope = $state.raw<EffectiveScope | 'error' | undefined>(undefined);
 	let orgs = $state.raw<UserOrg[] | 'error' | undefined>(undefined);
-	let groups = $state.raw<UserGroupRow[]>([]);
+	let groups = $state.raw<UserGroup[]>([]);
 	let mailReady = $state(false);
 	let tokens = $state.raw<ApiToken[] | null>(null);
 	let tokensError = $state(false);
@@ -215,7 +214,7 @@
 			(o) => (orgs = o),
 			() => (orgs = 'error')
 		);
-		void listUserGroupRows().then(
+		void listUserGroups().then(
 			(g) => (groups = g),
 			() => (groups = [])
 		);
@@ -329,9 +328,9 @@
 	};
 	const dangerRows = $derived<DangerRow[]>(
 		(dangerGroup?.actions ?? []).map((a) => ({
-			title: actionLabel(a, t, (k) => t(k)).replace(/…$/, ''),
+			title: t(a.label).replace(/…$/, ''),
 			consequence: t(CONSEQUENCE[a.id] ?? '', { username: name }),
-			action: actionLabel(a, t, (k) => t(k)),
+			action: t(a.label),
 			onclick: () => void act(a.id)
 		}))
 	);
@@ -694,7 +693,7 @@
 									<div class="action-list">
 										{#each g.actions as a (a.id)}
 											<Button flush class={a.cls} icon={a.icon} onclick={() => void act(a.id)}
-												>{actionLabel(a, t, (k) => t(k))}</Button
+												>{t(a.label)}</Button
 											>
 										{/each}
 									</div>

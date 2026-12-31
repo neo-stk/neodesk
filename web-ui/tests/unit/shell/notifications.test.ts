@@ -260,7 +260,6 @@ describe('rows', () => {
 		});
 		expect(ticket).toMatchObject({
 			kind: 'ticket',
-			isRegistration: false,
 			name: 'Erika Muster',
 			deviceId: '900100001',
 			detail: 'The printer is jammed',
@@ -287,9 +286,7 @@ describe('rows', () => {
 			message: '9001 · Windows · 10.0.0.5'
 		});
 		expect(v).toMatchObject({
-			isRegistration: true,
 			name: 'pc',
-			platform: 'Windows',
 			detail: 'Windows, 10.0.0.5'
 		});
 		expect(v.link).toBe('/registrations');
@@ -308,7 +305,6 @@ describe('rows', () => {
 		});
 		expect(v).toMatchObject({
 			kind: 'restart_back',
-			isRegistration: false,
 			name: 'Reception PC',
 			deviceId: '900100012',
 			detail: '',

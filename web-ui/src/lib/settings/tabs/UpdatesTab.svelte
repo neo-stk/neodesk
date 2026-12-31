@@ -4,8 +4,7 @@
   beside it (the backups made before updates are on Server › Backups); the
   installed and newest version
   in the side column. Docker image installs show the host commands
-  instead of Install. Old page: views/settings.ejs "Updates", settings.js
-  "Self-Update".
+  instead of Install.
   The channel is the page's one setting (PATTERN.md rule 1): picking one
   changes a draft, the save bar names the change and Switch channel saves
   it; under the choice a line says which channel is in force and what it
@@ -14,7 +13,6 @@
 <script lang="ts">
 	import {
 		checkForUpdates,
-		errorText,
 		getApplianceState,
 		getConsoleStatus,
 		getInstallStatus,
@@ -33,6 +31,7 @@
 		type Preflight,
 		type UpdateCheck
 	} from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { formatBytes, formatNumber, formatTime } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import ApplianceOs from '#lib/settings-b/ApplianceOs.svelte';
@@ -190,12 +189,7 @@
 	const channelSource = $derived.by(() => {
 		if (!channel) return '';
 		const repo = channelRepo(channel);
-		const installs =
-			channelSourceKey(channel) === 'settings.updates_tab.channel_source_development'
-				? tf('settings.updates_tab.channel_source_development', 'Development builds of {repo} on GitHub', {
-						repo
-					})
-				: tf('settings.updates_tab.channel_source_stable', 'Releases of {repo} on GitHub', { repo });
+		const installs = t(channelSourceKey(channel), { repo });
 		return tf('settings.updates_tab.channel_now', 'Now: {channel}. {installs}.', {
 			channel: channelName(channel.channel),
 			installs
@@ -333,7 +327,7 @@
 			install: (sha, backup) => installUpdate(sha, backup, tryAnyway),
 			status: getInstallStatus,
 			consoleVersion: async () => (await getConsoleStatus()).cache_version ?? '',
-			sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
+			sleep: sleepMs,
 			now: () => Date.now(),
 			clock: () => formatTime(Date.now(), { seconds: true })
 		});
@@ -358,16 +352,14 @@
 
 	$effect(() => {
 		if (!allowed) return;
-		void loadChannel();
-		void loadBinaryStatus();
-		void loadLastResult();
-		void loadAppliance();
-		return onRefresh(() => {
+		const load = () => {
 			void loadChannel();
 			void loadBinaryStatus();
 			void loadLastResult();
 			void loadAppliance();
-		});
+		};
+		load();
+		return onRefresh(load);
 	});
 
 	// ── Side column ──
@@ -731,9 +723,6 @@
 	.hint {
 		color: var(--text-muted);
 		font-size: var(--text-sm);
-	}
-	.mono {
-		font-family: var(--mono);
 	}
 	.notice-title {
 		font-weight: 600;

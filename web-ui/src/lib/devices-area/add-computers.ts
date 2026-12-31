@@ -10,7 +10,7 @@
  * Tested in tests/unit/devices-area/devices-add.test.ts.
  */
 
-import { isAdminRole } from '#lib/clients/companion.ts';
+import { isAdminRole } from '#lib/rules/access.ts';
 
 export const ADD_TABS = ['invites', 'tokens', 'companion', 'server', 'manual'] as const;
 export type AddTab = (typeof ADD_TABS)[number];

@@ -61,6 +61,7 @@
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
 
 	/** device null: the server's default rules */
 	let { device, onclose }: { device: RcDevice | null; onclose: () => void } = $props();
@@ -297,17 +298,7 @@
 	<Field {label} hint={tf('resource_control.empty_no_limit', 'Leave empty for no limit.')} width="short">
 		{#snippet children(f)}
 			<span class="value-row">
-				<Input
-					{...f}
-					type="number"
-					min={0}
-					{max}
-					value={get() ?? ''}
-					oninput={(e) => {
-						const raw = e.currentTarget.value;
-						set(raw === '' ? null : Number(raw));
-					}}
-				/>
+				<Input {...f} type="number" min={0} {max} value={get() ?? ''} oninput={(e) => set(numberFrom(e))} />
 				{#if get() === null || get() === 0}<span class="value-note">{noLimit}</span>{/if}
 			</span>
 		{/snippet}

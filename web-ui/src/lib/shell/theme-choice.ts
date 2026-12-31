@@ -24,32 +24,8 @@ export const THEME_KEY = 'nd-theme-choice';
 
 type Palette = Record<string, string> | null;
 
-/** The palette members and the custom properties they set, as the boot script has them */
-const VARS: Record<string, string> = {
-	bg_primary: '--bg-primary',
-	bg_secondary: '--bg-secondary',
-	bg_tertiary: '--bg-tertiary',
-	bg_elevated: '--bg-elevated',
-	text_primary: '--text-primary',
-	text_secondary: '--text-secondary',
-	accent_blue: '--accent-blue',
-	accent_blue_hover: '--accent-blue-hover',
-	accent_blue_muted: '--accent-blue-muted',
-	accent_green: '--accent-green',
-	accent_green_hover: '--accent-green-hover',
-	accent_green_muted: '--accent-green-muted',
-	accent_red: '--accent-red',
-	accent_red_hover: '--accent-red-hover',
-	accent_red_muted: '--accent-red-muted',
-	accent_yellow: '--accent-yellow',
-	accent_yellow_hover: '--accent-yellow-hover',
-	accent_yellow_muted: '--accent-yellow-muted',
-	accent_purple: '--accent-purple',
-	accent_purple_hover: '--accent-purple-hover',
-	accent_purple_muted: '--accent-purple-muted',
-	border_primary: '--border-primary',
-	border_secondary: '--border-secondary'
-};
+/** The custom property a palette member sets, as the boot script names them */
+const cssVar = (key: string) => `--${key.replaceAll('_', '-')}`;
 
 /** This browser's choice; anything else follows the console */
 export function storedTheme(): ThemeChoice {
@@ -62,15 +38,15 @@ export function storedTheme(): ThemeChoice {
  */
 export function applyPalette(): void {
 	const root = document.documentElement;
-	for (const name of Object.values(VARS)) root.style.removeProperty(name);
+	for (const p of [theme.palettes.light, theme.palettes.dark])
+		for (const key of Object.keys(p ?? {})) root.style.removeProperty(cssVar(key));
 	if (theme.choice === 'default') {
 		root.removeAttribute('data-theme-default');
 		return;
 	}
 	root.setAttribute('data-theme-default', theme.consoleMode);
-	const palette = (theme.palettes as Record<string, Palette>)[theme.shown];
-	if (palette)
-		for (const [k, name] of Object.entries(VARS)) if (palette[k]) root.style.setProperty(name, palette[k]);
+	for (const [key, value] of Object.entries(theme.palettes[theme.shown] ?? {}))
+		if (value) root.style.setProperty(cssVar(key), value);
 }
 
 /** Show a choice and keep it in this browser; the account menu calls it through setupKit */

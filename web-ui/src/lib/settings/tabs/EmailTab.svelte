@@ -13,7 +13,8 @@
 -->
 <script lang="ts">
 	import { ApiError } from '#lib/api/client.ts';
-	import { errorText, getSmtp, saveSmtp, testSmtp, type SmtpConfig } from '#lib/api/settings-system.ts';
+	import { getSmtp, saveSmtp, testSmtp, type SmtpConfig } from '#lib/api/settings-system.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 	import { getSettingSources, type SettingSources } from '#lib/api/settings.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
@@ -35,12 +36,15 @@
 	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
-	import { emailProblem, smtpProblems, splitEmails, type SmtpValues } from '../email.ts';
+	import { emailProblem, smtpProblems, type SmtpValues } from '../email.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
 	import SuperAdminOnly from '../SuperAdminOnly.svelte';
 	import '../side-rows.css';
 	import MailIntakePanel from './MailIntakePanel.svelte';
 	import MailsPanel from './MailsPanel.svelte';
+	import { splitList } from '#lib/util/lists.ts';
+	import { numberFrom } from '#lib/util/numbers.ts';
+	import { secretWords } from '../signin.ts';
 
 	const allowed = can('server.config');
 
@@ -60,7 +64,7 @@
 			user: configured ? (c?.user ?? '') : '',
 			pass: configured ? (c?.pass ?? '') : '',
 			from: configured ? (c?.from ?? '') : '',
-			alert_email: configured ? splitEmails(c?.alert_email ?? '') : []
+			alert_email: configured ? splitList(c?.alert_email ?? '') : []
 		};
 	}
 
@@ -71,7 +75,7 @@
 		secure: { label: t('settings.email.secure_label'), format: onOff },
 		auth: { label: t('settings.email.auth_label'), format: onOff },
 		user: { label: t('settings.email.smtp_user') },
-		pass: { label: t('settings.email.smtp_pass'), format: (v) => (v ? '••••••' : t('settings_ui.empty')) },
+		pass: { label: t('settings.email.smtp_pass'), format: secretWords },
 		from: { label: t('settings.email.smtp_from') },
 		alert_email: { label: t('settings.email.alert_email') }
 	});
@@ -350,10 +354,7 @@
 								max="65535"
 								width="short"
 								value={v.port}
-								oninput={(e) => {
-									const raw = (e.currentTarget as HTMLInputElement).value;
-									set('port', raw === '' ? null : Number(raw));
-								}}
+								oninput={(e) => set('port', numberFrom(e))}
 							/>
 						{/snippet}
 					</SettingRow>
@@ -410,7 +411,7 @@
 						group
 						error={refused.alert_email ?? ''}
 						keyName={sources['smtp.alert_email']?.env_var}
-						{...sourceRow(draft, 'alert_email', src('alert_email'), splitEmails)}
+						{...sourceRow(draft, 'alert_email', src('alert_email'), splitList)}
 					>
 						{#snippet control(f)}
 							<ListEditor

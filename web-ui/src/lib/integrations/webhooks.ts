@@ -11,6 +11,7 @@
 
 import { formatMilliseconds, formatNumber } from '#lib/i18n/format.ts';
 import { MASK, type Delivery, type Target, type TargetInput } from '#lib/api/integrations.ts';
+import { isHttpUrl } from '#lib/util/address.ts';
 
 export const KIND_WEBHOOK = 'webhook';
 export const MAX_HEADERS = 20;
@@ -74,15 +75,6 @@ export function groupEvents(types: readonly string[]): EventGroup[] {
 		g.events.push(type);
 	}
 	return out;
-}
-
-/** The key of an event's name: "device.id_changed" → "webhooks.event_device_id_changed" */
-export function eventKey(type: string): string {
-	return `webhooks.event_${type.replace(/[^a-z0-9]+/gi, '_')}`;
-}
-
-export function eventGroupKey(id: string): string {
-	return `webhooks.group_${id.replace(/[^a-z0-9]+/gi, '_')}`;
 }
 
 /** Ticks or unticks every event of a group, keeping the server's order */
@@ -284,15 +276,6 @@ export function webhookProblems(
 	const h = headerProblem(v.headers, hasMoved(v, storedUrl));
 	if (h) out.headers = h.problem;
 	return out;
-}
-
-export function isHttpUrl(raw: string): boolean {
-	try {
-		const u = new URL(raw);
-		return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname;
-	} catch {
-		return false;
-	}
 }
 
 /** The body of POST (new) or PATCH (a change) */

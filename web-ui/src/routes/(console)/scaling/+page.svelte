@@ -33,14 +33,12 @@
 		filterRelays,
 		recommendations,
 		relayName,
-		relayStatus,
-		reportingCount,
 		sectionFor,
 		SIZING,
 		sortRules,
 		totals
 	} from '#lib/serverarea/scaling.ts';
-	import { around } from '#lib/serverarea/text.ts';
+	import { around } from '#lib/clients/text.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import BooleanStatus from '#lib/ui/BooleanStatus.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -138,11 +136,9 @@
 	const shownRelays = $derived(filterRelays(relays ?? [], query));
 	const sortedRules = $derived(sortRules(rules ?? []));
 	const tiers = $derived(capacityTiers(relays ?? [], capacity));
-	const advice = $derived(
-		relays === null ? [] : recommendations(relays, capacity).map((r) => t(r.key, r.params))
-	);
+	const advice = $derived(relays === null ? [] : recommendations(relays).map((key) => t(key)));
 	const used = $derived(totals(relays ?? []));
-	const description = $derived(around('scaling.page_description', 'link'));
+	const description = $derived(around(t('scaling.page_description'), '{link}'));
 	const endpointsLabel = $derived(
 		`${t('nav.settings')} › ${t('settings.tab_general')} › ${t('settings.public_endpoints_title')}`
 	);
@@ -247,18 +243,7 @@
 	})}
 {/snippet}
 
-{#snippet relayStatusCell(r: Relay)}
-	{@const st = relayStatus(r)}
-	<Status tone={st.tone} label={t(st.label)} />{#if st.reports}<span class="cell-sub"
-			>{t('scaling.relay_usage', {
-				devices: formatNumber(r.connected_devices || 0),
-				sessions: formatNumber(r.active_sessions || 0),
-				bandwidth: formatBitRate(r.bandwidth_bps || 0),
-				cpu: formatPercent(r.cpu_percent || 0),
-				memory: formatPercent(r.memory_percent || 0)
-			})}</span
-		>{/if}
-{/snippet}
+{#snippet relayStatusCell()}<Status tone="neutral" label={t('scaling.status_unknown')} />{/snippet}
 
 {#snippet relayActions(r: Relay)}
 	{#if canEdit}
@@ -369,7 +354,7 @@
 								values={{
 									relays: relays?.length ?? 0,
 									rules: rules?.length ?? 0,
-									reporting: reportingCount(relays ?? [])
+									reporting: 0
 								}}
 							/>
 						{/if}

@@ -64,7 +64,7 @@
 </script>
 
 {#if importing === false}<Notice tone="warning" message={t('wazuh_alerts.rule_import_off')} />{/if}
-<p class="cooldown">{t('wazuh_alerts.rule_cooldown', { duration: formatDuration(cooldownSeconds) })}</p>
+<p class="hint">{t('wazuh_alerts.rule_cooldown', { duration: formatDuration(cooldownSeconds) })}</p>
 <Field
 	label={t('wazuh_alerts.min_level')}
 	hint={t('wazuh_alerts.rule_level_hint')}
@@ -163,27 +163,15 @@
 					{@const field = name === 'isolate' ? 'isolate_hours' : 'block_hours'}
 					<Field label={t('auto_response.ends_after_hours')} error={errorOf(field)} width="short">
 						{#snippet children(f)}
-							{#if field === 'isolate_hours'}
-								<Input
-									{...f}
-									type="number"
-									min={1}
-									max={ISOLATE_HOURS_MAX}
-									step={1}
-									disabled={!may}
-									bind:value={values.isolate_hours}
-								/>
-							{:else}
-								<Input
-									{...f}
-									type="number"
-									min={1}
-									max={ISOLATE_HOURS_MAX}
-									step={1}
-									disabled={!may}
-									bind:value={values.block_hours}
-								/>
-							{/if}
+							<Input
+								{...f}
+								type="number"
+								min={1}
+								max={ISOLATE_HOURS_MAX}
+								step={1}
+								disabled={!may}
+								bind:value={values[field]}
+							/>
 						{/snippet}
 					</Field>
 				{/if}
@@ -213,10 +201,6 @@
 		margin-inline-start: 24px;
 	}
 	.hint {
-		margin: 0;
-		color: var(--text-secondary);
-	}
-	.cooldown {
 		margin: 0;
 		color: var(--text-secondary);
 	}

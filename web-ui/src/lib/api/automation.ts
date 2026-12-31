@@ -8,21 +8,12 @@
 
 import * as v from 'valibot';
 import { api, request, TimeMs, TimeMsOr0, wrapped } from './client.ts';
-import { listIn, Str, Bool } from './lists.ts';
+import { Bool, List, listIn, NumOrNull, Str } from './lists.ts';
 import type { WazuhRulePart } from '#lib/integrations/wazuh/alerts.ts';
 
 const enc = encodeURIComponent;
 
 const Id = v.pipe(v.union([v.number(), v.string()]), v.transform(String));
-/** A number the database sends as a number, a numeric string or null */
-const Num = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()])), null),
-	v.transform((n) => {
-		if (n === null || n === '') return null;
-		const x = Number(n);
-		return Number.isFinite(x) ? x : null;
-	})
-);
 const NullableText = v.pipe(
 	v.optional(v.nullable(v.union([v.string(), v.number()])), null),
 	v.transform((s) => (s === null || s === '' ? null : String(s)))
@@ -31,13 +22,7 @@ const NullableText = v.pipe(
 /** A rule's quiet hours (routes/automation/quiet.go): alerts recorded, not sent, on those days and hours */
 export const QuietHours = v.looseObject({
 	/** mon, tue, ... sun: the days the quiet hours start on */
-	days: v.optional(
-		v.pipe(
-			v.nullable(v.array(v.string())),
-			v.transform((d) => d ?? [])
-		),
-		[]
-	),
+	days: List(v.string()),
 	/** HH:MM; an end at or before the start is on the next day */
 	start_time: Str,
 	end_time: Str,
@@ -57,10 +42,10 @@ export const AlertRule = v.looseObject({
 	enabled: Bool,
 	condition_type: Str,
 	condition_op: Str,
-	condition_value: Num,
+	condition_value: NumOrNull,
 	severity: Str,
 	scope_device_id: NullableText,
-	cooldown_seconds: Num,
+	cooldown_seconds: NumOrNull,
 	/** Mail addresses separated by commas; '' for none */
 	notify_emails: Str,
 	/** The key of the date field a date_field_within rule watches; null for other rules */
@@ -75,7 +60,7 @@ export const AlertRule = v.looseObject({
 	/** The Wazuh connections the brake paused the rule for; absent when the whole rule is paused */
 	paused_for: v.optional(v.nullable(v.array(v.string()))),
 	/** How many devices the rule is muted for; absent or null for none */
-	muted_devices: v.optional(Num),
+	muted_devices: v.optional(NumOrNull),
 	/** The rule's quiet hours; absent when it has none */
 	quiet_hours: v.optional(v.nullable(QuietHours)),
 	/** What a wazuh_alert rule matches (routes/automation/wazuh.go); absent for other types */
@@ -253,7 +238,7 @@ export const Alert = v.looseObject({
 	device_name: Str,
 	severity: Str,
 	message: Str,
-	measured_value: Num,
+	measured_value: NumOrNull,
 	triggered_at: Str,
 	acknowledged: Bool,
 	acknowledged_by: Str,
@@ -377,11 +362,7 @@ export async function getAutoResponses(
 	query: { source?: string; outcome?: string; limit?: number } = {},
 	signal?: AbortSignal
 ): Promise<v.InferOutput<typeof ResponseAnswer>> {
-	const q: Record<string, string> = {};
-	if (query.source) q.source = query.source;
-	if (query.outcome) q.outcome = query.outcome;
-	if (query.limit) q.limit = String(query.limit);
-	return api(ResponseAnswer, '/api/automation/response', { query: q, signal });
+	return api(ResponseAnswer, '/api/automation/response', { query, signal });
 }
 
 export interface FenceBody {

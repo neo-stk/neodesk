@@ -38,12 +38,12 @@
 	import type { IntegrationTargets } from './targets.svelte.ts';
 	import { stateTone, targetState } from './webhooks.ts';
 	import { eventLabel, stateHelp, stateLabel } from './words.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
 	let { targets }: { targets: IntegrationTargets } = $props();
 
 	const channels = $derived(targets.ofKind(...CHANNEL_KINDS));
-	const errText = (err: unknown) =>
-		err instanceof Error && err.message ? err.message : t('errors.server_error');
+	const errText = (err: unknown) => errorText(err, t('errors.server_error'));
 
 	/** The sheet: a channel to change, or null for a new one */
 	let editing = $state<{ target: Target | null } | null>(null);

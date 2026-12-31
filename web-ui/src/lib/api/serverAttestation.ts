@@ -6,16 +6,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
-
-/* Fields that are always there in the output, whatever the server leaves out */
-const Str = v.pipe(
-	v.optional(v.nullable(v.union([v.string(), v.number()])), ''),
-	v.transform((s) => (s === null ? '' : String(s)))
-);
-const Bool = v.pipe(
-	v.optional(v.nullable(v.union([v.boolean(), v.number(), v.string()])), false),
-	v.transform((b) => b === true || b === 1 || b === '1' || b === 'true')
-);
+import { Bool, Str } from './lists.ts';
 
 export const TIERS = ['bronze', 'iron', 'platinum', 'titanium', 'obsidian'] as const;
 export type Tier = (typeof TIERS)[number];

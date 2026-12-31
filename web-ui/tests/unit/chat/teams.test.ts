@@ -55,6 +55,7 @@ vi.mock('../../../src/lib/chat/client.svelte.ts', () => ({
 		may: { support: true, team: true, assign: true, delete_any: false },
 		listVersion: 0,
 		presence: {},
+		presenceOf: (p: { status: string }) => p.status,
 		supportUnread: 0,
 		teamUnread: 0,
 		me: { id: 1, name: 'Admin', username: 'admin' },

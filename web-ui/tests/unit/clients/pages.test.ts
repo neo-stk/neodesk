@@ -4,9 +4,9 @@
  * status and filters, the pairing countdown, release errors, the branding
  * colours, logo checks and save body, and the links that leave the console.
  */
-import { afterEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { DeviceToken } from '#lib/api/tokens.ts';
-import { fill, isAdminRole, releaseError } from '#lib/clients/companion.ts';
+import { fill, releaseError } from '#lib/clients/companion.ts';
 import {
 	brandingPayload,
 	buttonColors,
@@ -18,14 +18,7 @@ import {
 	savedAt,
 	type BrandingValues
 } from '#lib/clients/branding.ts';
-import {
-	CLIENT_HOST_KEY,
-	isLocalHost,
-	nextSteps,
-	splitHostPort,
-	storedClientHost,
-	warnings
-} from '#lib/clients/keys.ts';
+import { isLocalHost, nextSteps, warnings } from '#lib/clients/keys.ts';
 import { externalLinks, isOutside } from '#lib/clients/links.ts';
 import { codeExpired, endsAt, remaining } from '#lib/clients/pairing.ts';
 import { around } from '#lib/clients/text.ts';
@@ -45,8 +38,6 @@ import {
 } from '#lib/clients/tokens.ts';
 
 describe('client setup', () => {
-	afterEach(() => sessionStorage.clear());
-
 	test('local addresses are the ones others cannot reach', () => {
 		for (const h of ['localhost', '127.0.0.1', '127.1.2.3', '::1', '[::1]', '0.0.0.0', ' LocalHost '])
 			expect(isLocalHost(h), h).toBe(true);
@@ -57,19 +48,6 @@ describe('client setup', () => {
 		expect(warnings('127.0.0.1', true)).toEqual({ local: true, qr: false });
 		expect(warnings('host.local', true)).toEqual({ local: false, qr: true });
 		expect(warnings('rd.example.org', false)).toEqual({ local: false, qr: false });
-	});
-
-	test('host and port for the diagram', () => {
-		expect(splitHostPort('rd.example.org:21116', 1)).toEqual({ host: 'rd.example.org', port: 21116 });
-		expect(splitHostPort('[fe80::1]:9000', 1)).toEqual({ host: 'fe80::1', port: 9000 });
-		expect(splitHostPort('[fe80::1]', 21117)).toEqual({ host: 'fe80::1', port: 21117 });
-		expect(splitHostPort('rd.example.org', 21117)).toEqual({ host: 'rd.example.org', port: 21117 });
-	});
-
-	test('the overview override for this tab goes to the server as ?host=', () => {
-		expect(storedClientHost()).toBe('');
-		sessionStorage.setItem(CLIENT_HOST_KEY, ' 10.0.0.2 ');
-		expect(storedClientHost()).toBe('10.0.0.2');
 	});
 
 	test('next steps follow the mode and the permissions', () => {
@@ -251,12 +229,6 @@ describe('support agents', () => {
 		expect(releaseError('', lookup, 'F')).toBe('F');
 	});
 
-	test('the page is for the four admin roles', () => {
-		for (const r of ['super_admin', 'admin', 'global_admin', 'server_admin'])
-			expect(isAdminRole(r)).toBe(true);
-		for (const r of ['operator', 'viewer', 'guest_issuer', '', null]) expect(isAdminRole(r)).toBe(false);
-	});
-
 	test('{{name}} placeholders', () => {
 		expect(fill('Imported {{tag}}.', { tag: 'support-v1.2' })).toBe('Imported support-v1.2.');
 		expect(fill('{{count}} installers, {{x}}', { count: '4' })).toBe('4 installers, {{x}}');
@@ -284,9 +256,9 @@ describe('client app branding', () => {
 	test('logo files: 512 KiB at most, PNG, JPEG or WebP', () => {
 		expect(checkLogo({ size: 1000, type: 'image/png' })).toBeNull();
 		expect(checkLogo({ size: 512 * 1024, type: 'image/webp' })).toBeNull();
-		expect(checkLogo({ size: 512 * 1024 + 1, type: 'image/png' })).toBe('too_large');
-		expect(checkLogo({ size: 0, type: 'image/png' })).toBe('too_large');
-		expect(checkLogo({ size: 10, type: 'image/svg+xml' })).toBe('invalid');
+		expect(checkLogo({ size: 512 * 1024 + 1, type: 'image/png' })).toBe('size');
+		expect(checkLogo({ size: 0, type: 'image/png' })).toBe('size');
+		expect(checkLogo({ size: 10, type: 'image/svg+xml' })).toBe('type');
 		expect(logoFromDataUrl('data:image/jpg;base64,AAAA', 'image/jpg')).toEqual({
 			mime: 'image/jpeg',
 			data_base64: 'AAAA'

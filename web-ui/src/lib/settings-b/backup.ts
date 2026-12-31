@@ -13,6 +13,7 @@ import type {
 	ScheduleInput,
 	ScheduleStatus
 } from '#lib/api/settings-system.ts';
+import { wholeInRange } from '#lib/util/numbers.ts';
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -23,9 +24,6 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
  * read the same list. A fixed list in the text named the environment
  * file on Docker, where there is none (BUGS L557).
  */
-
-/** A list in the console language: "a, b and c" */
-const listText = (items: readonly string[]) => formatWords(items);
 
 /** A label of a part; a part this console has no words for keeps its id */
 function label(t: Translate, kind: 'part' | 'secret', id: string): string {
@@ -38,21 +36,12 @@ function included(stats: BackupStats | null | undefined): BackupPart[] {
 	return (stats?.parts ?? []).filter((p) => p.included);
 }
 
-/** "Create a backup": what the file holds, as the server counts it now */
-export function createNote(stats: BackupStats | null | undefined, t: Translate): string {
-	const parts = included(stats);
-	if (!parts.length) return t('settings.backup_tab.create_note_plain');
-	return t('settings.backup_tab.create_note_parts', {
-		parts: listText(parts.map((p) => label(t, 'part', p.id)))
-	});
-}
-
 /** The warning over "Create a backup": the secrets a backup made now holds */
 export function securityWarning(stats: BackupStats | null | undefined, t: Translate): string {
 	const secrets = included(stats).filter((p) => p.secret);
 	if (!secrets.length) return t('settings.backup_tab.warning_plain');
 	return t('settings.backup_tab.warning_parts', {
-		parts: listText(secrets.map((p) => label(t, 'secret', p.id)))
+		parts: formatWords(secrets.map((p) => label(t, 'secret', p.id)))
 	});
 }
 
@@ -406,19 +395,16 @@ export function scheduleBody(v: BackupValues): ScheduleInput {
 
 type Say = (key: string, fallback: string, params?: Record<string, string | number>) => string;
 
-const whole = (n: unknown, min: number, max: number): boolean =>
-	typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max;
-
 export type BackupErrors = Partial<Record<'retention_count' | 'destination_path' | 'updateKeep', string>>;
 
 /** Why a value is refused, by field; a schedule that is off is not checked */
 export function backupErrors(v: BackupValues, say: Say): BackupErrors {
 	const out: BackupErrors = {};
-	if (v.enabled && !whole(v.retention_count, 1, 365))
+	if (v.enabled && wholeInRange(v.retention_count, 1, 365) === null)
 		out.retention_count = say('settings.backup_tab.retention_error', 'Enter a whole number from 1 to 365.');
 	if (v.enabled && v.destination_type === 'path' && !v.destination_path.trim())
 		out.destination_path = say('backups_page.path_required', 'Enter the folder on the server.');
-	if (!v.updateKeep.all && !whole(v.updateKeep.count, 1, 1000))
+	if (!v.updateKeep.all && wholeInRange(v.updateKeep.count, 1, 1000) === null)
 		out.updateKeep = say('backups_page.update_keep_error', 'Enter a whole number from 1 to 1000.');
 	return out;
 }

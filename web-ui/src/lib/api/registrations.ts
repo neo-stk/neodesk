@@ -13,6 +13,7 @@
 
 import * as v from 'valibot';
 import { ApiError, api, clientMessages, request } from './client.ts';
+import { Bool } from './lists.ts';
 
 /** Text the server may leave out, send as null or as a number; always a string here */
 const Text = v.optional(
@@ -22,14 +23,6 @@ const Text = v.optional(
 	),
 	''
 );
-const Bool = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.boolean(), v.number(), v.string()])),
-		v.transform((b) => b === true || b === 1 || b === '1' || b === 'true')
-	),
-	false
-);
-
 /**
  * The device a waiting LAN request's ID already names, also a deleted one:
  * approving the request moves and renames it. Outside the approver's

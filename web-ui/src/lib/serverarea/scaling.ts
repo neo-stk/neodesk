@@ -4,9 +4,10 @@
  * Tests: tests/unit/server/scaling.test.ts.
  */
 
-import { formatBitRate, formatWords, formatNumber, formatPercent } from '#lib/i18n/format.ts';
+import { formatBitRate, formatNumber } from '#lib/i18n/format.ts';
 import type { Capacity, Relay, Rule } from '#lib/api/scaling.ts';
-import { splitHostPort } from '#lib/settings/general.ts';
+import { splitCommas } from '#lib/util/lists.ts';
+import { splitHostPort } from '#lib/util/address.ts';
 
 /** ?tab= names the section to scroll to (old links used tabs) */
 export const SECTIONS: Record<string, string> = {
@@ -42,18 +43,6 @@ export function filterRelays<T extends Pick<Relay, 'name' | 'address' | 'locatio
 	const q = query.trim().toLowerCase();
 	if (!q) return [...list];
 	return list.filter((r) => `${r.name} ${r.address} ${r.location}`.toLowerCase().includes(q));
-}
-
-/** Status tone and label key; usage only for relay servers that report */
-export function relayStatus(r: Pick<Relay, 'status'>): { tone: string; label: string; reports: boolean } {
-	const status = r.status || 'unknown';
-	if (status === 'unknown') return { tone: 'neutral', label: 'scaling.status_unknown', reports: false };
-	const tone = status === 'online' ? 'good' : status === 'degraded' ? 'warning' : 'neutral';
-	return { tone, label: 'scaling.status_' + status, reports: true };
-}
-
-export function reportingCount(relays: readonly Pick<Relay, 'status'>[]): number {
-	return relays.filter((r) => r.status && r.status !== 'unknown').length;
 }
 
 export function sortRules<T extends Pick<Rule, 'priority'>>(rules: readonly T[]): T[] {
@@ -116,26 +105,9 @@ export function capacityTiers(relays: readonly Relay[], cap: Capacity | null): T
 	];
 }
 
-/** Use in percent above which the page advises more relay capacity */
-export const HIGH_PERCENT = 80;
-
-/** Advice as keys and their values, in the old order */
-export function recommendations(
-	relays: readonly Relay[],
-	cap: Capacity | null
-): { key: string; params?: Record<string, string> }[] {
-	const tot = totals(relays);
-	const lim = limits(cap);
-	const out: { key: string; params?: Record<string, string> }[] = [];
-	if (!relays.length) out.push({ key: 'scaling.rec_no_relays' });
-	const pct = formatPercent(HIGH_PERCENT);
-	if ((tot.devices / lim.devices) * 100 > HIGH_PERCENT)
-		out.push({ key: 'scaling.rec_devices_high', params: { pct } });
-	if ((tot.sessions / lim.sessions) * 100 > HIGH_PERCENT)
-		out.push({ key: 'scaling.rec_sessions_high', params: { pct } });
-	const hot = relays.filter((r) => (r.cpu_percent || 0) > HIGH_PERCENT).map((r) => r.name || r.id);
-	if (hot.length) out.push({ key: 'scaling.rec_cpu_high_named', params: { names: formatWords(hot), pct } });
-	return out;
+/** Advice under the capacity, as keys */
+export function recommendations(relays: readonly Relay[]): string[] {
+	return relays.length ? [] : ['scaling.rec_no_relays'];
 }
 
 /** The sizing guide: rough numbers for common setups */
@@ -161,11 +133,7 @@ export function diagramProps(
 	mode: 'direct-first' | 'relay-only';
 } {
 	const runtime = mode?.runtime ?? {};
-	const relayRaw =
-		String(runtime.relay_servers || '')
-			.split(',')
-			.map((x) => x.trim())
-			.filter(Boolean)[0] || cfg.relay_server;
+	const relayRaw = splitCommas(runtime.relay_servers)[0] || cfg.relay_server;
 	const id = splitHostPort(cfg.server_id, 21116);
 	const relay = splitHostPort(relayRaw || cfg.server_id, 21117);
 	const relayOnly = mode?.mode === 'relay_only' || runtime.always_use_relay === true;

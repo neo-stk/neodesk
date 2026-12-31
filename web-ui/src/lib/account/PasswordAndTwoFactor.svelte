@@ -36,9 +36,8 @@
 	import ValueField from '#lib/ui/ValueField.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { ownPasskeys } from './own-passkeys.svelte.ts';
+	import { errorText } from '#lib/util/error-text.ts';
 
-	const errText = (err: unknown, fallback = t('errors.server_error')) =>
-		err instanceof Error && err.message ? err.message : fallback;
 	type Line = { message: string; tone: 'neutral' | 'ok' | 'error' };
 	const NO_LINE: Line = { message: '', tone: 'neutral' };
 
@@ -67,9 +66,6 @@
 		savedMessage: t('settings.password_changed')
 	});
 	const rules = $derived(passwordRules(password.values.next));
-	const RULE_LABEL: Record<string, string> = {
-		length: 'settings.req_length'
-	};
 
 	/* ── Two-factor sign-in ── */
 
@@ -105,7 +101,7 @@
 			disableWithCode = status.disableWith === 'code';
 			totpView = totpOn ? 'on' : 'off';
 		} catch (err) {
-			totpError = errText(err);
+			totpError = errorText(err, t('errors.server_error'));
 			totpView = 'error';
 		}
 	}
@@ -127,7 +123,7 @@
 			await Promise.resolve();
 			queueMicrotask(() => codeEl?.focus());
 		} catch (err) {
-			totpNote = { message: errText(err), tone: 'error' };
+			totpNote = { message: errorText(err, t('errors.server_error')), tone: 'error' };
 		} finally {
 			totpBusy = false;
 		}
@@ -149,7 +145,7 @@
 			codesRenewed = false;
 			totpView = 'codes';
 		} catch (err) {
-			codeStatus = { message: errText(err, t('auth.totp_invalid_code')), tone: 'error' };
+			codeStatus = { message: errorText(err, t('auth.totp_invalid_code')), tone: 'error' };
 		} finally {
 			totpBusy = false;
 		}
@@ -178,7 +174,7 @@
 			codesRenewed = true;
 			totpView = 'codes';
 		} catch (err) {
-			codeStatus = { message: errText(err, t('auth.totp_invalid_code')), tone: 'error' };
+			codeStatus = { message: errorText(err, t('auth.totp_invalid_code')), tone: 'error' };
 		} finally {
 			totpBusy = false;
 		}
@@ -207,7 +203,7 @@
 			await loadTotp();
 			totpNote = { message: t('settings.totp_disabled_success'), tone: 'ok' };
 		} catch (err) {
-			disableStatus = { message: errText(err), tone: 'error' };
+			disableStatus = { message: errorText(err, t('errors.server_error')), tone: 'error' };
 		} finally {
 			totpBusy = false;
 		}
@@ -266,7 +262,7 @@
 						<p class="form-hint">{t('settings.password_requirements')}:</p>
 						<ul>
 							{#each rules as rule (rule.id)}
-								<li id="req-{rule.id}" class={{ valid: rule.met }}>{t(RULE_LABEL[rule.id] ?? '')}</li>
+								<li id="req-{rule.id}" class={{ valid: rule.met }}>{t('settings.req_length')}</li>
 							{/each}
 						</ul>
 					</div>
