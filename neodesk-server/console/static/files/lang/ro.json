@@ -3961,7 +3961,8 @@
     "load_reports_failed": "Computerele nu au putut fi încărcate",
     "search_devices": "Căutați computere",
     "loading_devices": "Se încarcă computerele…",
-    "type_not_applied": "Nicio aplicație nu aplică încă acest tip."
+    "type_not_applied": "Nicio aplicație nu aplică încă acest tip.",
+    "transfer_not_covered": "Fișierele copiate prin clipboard și fișierele distribuite de un administrator nu sunt acoperite de o regulă de transfer de fișiere."
   },
   "days": {
     "fri": "vin",

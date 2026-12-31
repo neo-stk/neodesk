@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Không tải được máy tính",
     "search_devices": "Tìm máy tính",
     "loading_devices": "Đang tải máy tính…",
-    "type_not_applied": "Chưa có ứng dụng nào áp dụng loại này."
+    "type_not_applied": "Chưa có ứng dụng nào áp dụng loại này.",
+    "transfer_not_covered": "Các tệp được sao chép qua bảng tạm và các tệp do quản trị viên triển khai không thuộc phạm vi của quy tắc truyền tệp."
   },
   "days": {
     "fri": "T6",

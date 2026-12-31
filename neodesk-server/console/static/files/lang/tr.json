@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Bilgisayarlar yüklenemedi",
     "search_devices": "Bilgisayarlarda ara",
     "loading_devices": "Bilgisayarlar yükleniyor…",
-    "type_not_applied": "Bu türü henüz hiçbir uygulama uygulamıyor."
+    "type_not_applied": "Bu türü henüz hiçbir uygulama uygulamıyor.",
+    "transfer_not_covered": "Pano aracılığıyla kopyalanan dosyalar ve bir yöneticinin dağıttığı dosyalar, dosya aktarımı kuralı kapsamında değildir."
   },
   "days": {
     "fri": "Cum",

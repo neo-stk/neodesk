@@ -3934,7 +3934,8 @@
     "load_reports_failed": "컴퓨터를 불러오지 못했습니다",
     "search_devices": "컴퓨터 검색",
     "loading_devices": "컴퓨터를 불러오는 중…",
-    "type_not_applied": "아직 이 유형을 적용하는 앱이 없습니다."
+    "type_not_applied": "아직 이 유형을 적용하는 앱이 없습니다.",
+    "transfer_not_covered": "클립보드로 복사한 파일과 관리자가 배포하는 파일은 파일 전송 규칙의 적용을 받지 않습니다."
   },
   "days": {
     "fri": "금",

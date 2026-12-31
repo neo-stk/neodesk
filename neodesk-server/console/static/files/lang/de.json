@@ -3934,7 +3934,8 @@
     "load_reports_failed": "Die Computer konnten nicht geladen werden",
     "search_devices": "Computer durchsuchen",
     "loading_devices": "Computer werden geladen…",
-    "type_not_applied": "Noch keine App wendet diesen Typ an."
+    "type_not_applied": "Noch keine App wendet diesen Typ an.",
+    "transfer_not_covered": "Dateien, die über die Zwischenablage kopiert werden, und Dateien, die ein Administrator verteilt, fallen nicht unter eine Regel für Dateiübertragung."
   },
   "days": {
     "fri": "Fr",

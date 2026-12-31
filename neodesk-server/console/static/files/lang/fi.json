@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Tietokoneita ei voitu ladata",
     "search_devices": "Hae tietokoneita",
     "loading_devices": "Ladataan tietokoneita…",
-    "type_not_applied": "Mikään sovellus ei vielä sovella tätä tyyppiä."
+    "type_not_applied": "Mikään sovellus ei vielä sovella tätä tyyppiä.",
+    "transfer_not_covered": "Leikepöydän kautta kopioidut tiedostot ja järjestelmänvalvojan jakamat tiedostot eivät kuulu tiedostonsiirtosäännön piiriin."
   },
   "days": {
     "fri": "pe",

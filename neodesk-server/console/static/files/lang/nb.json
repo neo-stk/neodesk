@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Kunne ikke laste inn datamaskinene",
     "search_devices": "Søk i datamaskiner",
     "loading_devices": "Laster inn datamaskiner…",
-    "type_not_applied": "Ingen app bruker denne typen ennå."
+    "type_not_applied": "Ingen app bruker denne typen ennå.",
+    "transfer_not_covered": "Filer som kopieres via utklippstavlen, og filer som en administrator ruller ut, dekkes ikke av en regel for filoverføring."
   },
   "days": {
     "fri": "fre",

@@ -3934,7 +3934,8 @@
     "load_reports_failed": "Não foi possível carregar os computadores",
     "search_devices": "Pesquisar computadores",
     "loading_devices": "A carregar computadores…",
-    "type_not_applied": "Ainda nenhuma aplicação aplica este tipo."
+    "type_not_applied": "Ainda nenhuma aplicação aplica este tipo.",
+    "transfer_not_covered": "Os ficheiros copiados através da área de transferência e os ficheiros que um administrador distribui não são abrangidos por uma regra de transferência de ficheiros."
   },
   "days": {
     "fri": "sex",

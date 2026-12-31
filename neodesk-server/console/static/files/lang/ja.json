@@ -3934,7 +3934,8 @@
     "load_reports_failed": "コンピューターを読み込めませんでした",
     "search_devices": "コンピューターを検索",
     "loading_devices": "コンピューターを読み込み中…",
-    "type_not_applied": "この種類を適用するアプリはまだありません。"
+    "type_not_applied": "この種類を適用するアプリはまだありません。",
+    "transfer_not_covered": "クリップボード経由でコピーされたファイルや、管理者が配布するファイルは、ファイル転送ルールの対象外です。"
   },
   "days": {
     "fri": "金",

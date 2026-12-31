@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Computerne kunne ikke indlæses",
     "search_devices": "Søg i computere",
     "loading_devices": "Indlæser computere…",
-    "type_not_applied": "Ingen app anvender denne type endnu."
+    "type_not_applied": "Ingen app anvender denne type endnu.",
+    "transfer_not_covered": "Filer kopieret via udklipsholderen og filer, som en administrator udruller, er ikke omfattet af en regel for filoverførsel."
   },
   "days": {
     "fri": "fre",

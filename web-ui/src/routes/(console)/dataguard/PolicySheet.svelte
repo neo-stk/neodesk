@@ -179,6 +179,8 @@
 			<!-- The apps apply file transfer and file types; USB, clipboard and screen sharing have no app yet -->
 			{#if !isFileType(form.values.policy_type)}
 				<Notice tone="warning" message={t('dataguard.type_not_applied')} />
+			{:else if form.values.policy_type === 'file_transfer'}
+				<Notice tone="info" message={t('dataguard.transfer_not_covered')} />
 			{/if}
 			<div class="scope">
 				<p class="scope-label" id="{uid}-scope-label">{t('dataguard.scope')}</p>

@@ -3934,7 +3934,8 @@
     "load_reports_failed": "無法載入電腦",
     "search_devices": "搜尋電腦",
     "loading_devices": "正在載入電腦…",
-    "type_not_applied": "尚無應用程式會套用此類型。"
+    "type_not_applied": "尚無應用程式會套用此類型。",
+    "transfer_not_covered": "透過剪貼簿複製的檔案，以及管理員派送的檔案，不受檔案傳輸規則的規範。"
   },
   "days": {
     "fri": "週五",

@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Tidak dapat memuat komputer",
     "search_devices": "Cari komputer",
     "loading_devices": "Memuat komputer…",
-    "type_not_applied": "Belum ada aplikasi yang menerapkan jenis ini."
+    "type_not_applied": "Belum ada aplikasi yang menerapkan jenis ini.",
+    "transfer_not_covered": "File yang disalin melalui papan klip dan file yang digulirkan oleh administrator tidak dicakup oleh aturan transfer file."
   },
   "days": {
     "fri": "Jum",

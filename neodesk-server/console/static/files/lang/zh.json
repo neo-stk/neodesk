@@ -3934,7 +3934,8 @@
     "load_reports_failed": "无法加载计算机",
     "search_devices": "搜索计算机",
     "loading_devices": "正在加载计算机…",
-    "type_not_applied": "暂无应用会应用此类型。"
+    "type_not_applied": "暂无应用会应用此类型。",
+    "transfer_not_covered": "通过剪贴板复制的文件以及管理员下发的文件，不受文件传输规则的约束。"
   },
   "days": {
     "fri": "周五",

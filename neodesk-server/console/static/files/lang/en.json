@@ -3934,7 +3934,8 @@
         "load_reports_failed": "Could not load the computers",
         "search_devices": "Search computers",
         "loading_devices": "Loading computers…",
-        "type_not_applied": "No app applies this type yet."
+        "type_not_applied": "No app applies this type yet.",
+        "transfer_not_covered": "Files copied through the clipboard, and files an administrator rolls out, are not covered by a file transfer rule."
     },
     "days": {
         "fri": "Fri",

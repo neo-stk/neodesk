@@ -3934,7 +3934,8 @@
     "load_reports_failed": "Impossibile caricare i computer",
     "search_devices": "Cerca computer",
     "loading_devices": "Caricamento dei computer…",
-    "type_not_applied": "Nessuna app applica ancora questo tipo."
+    "type_not_applied": "Nessuna app applica ancora questo tipo.",
+    "transfer_not_covered": "I file copiati tramite gli appunti e i file distribuiti da un amministratore non sono coperti da una regola di trasferimento file."
   },
   "days": {
     "fri": "ven",

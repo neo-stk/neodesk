@@ -3934,7 +3934,8 @@
     "load_reports_failed": "No se pudieron cargar los equipos",
     "search_devices": "Buscar equipos",
     "loading_devices": "Cargando equipos…",
-    "type_not_applied": "Ninguna aplicación aplica este tipo todavía."
+    "type_not_applied": "Ninguna aplicación aplica este tipo todavía.",
+    "transfer_not_covered": "Los archivos copiados a través del portapapeles y los archivos que implementa un administrador no están cubiertos por una regla de transferencia de archivos."
   },
   "days": {
     "fri": "vie",

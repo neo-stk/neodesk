@@ -3955,7 +3955,8 @@
     "load_reports_failed": "Počítače se nepodařilo načíst",
     "search_devices": "Hledat počítače",
     "loading_devices": "Načítání počítačů…",
-    "type_not_applied": "Tento typ zatím nepoužívá žádná aplikace."
+    "type_not_applied": "Tento typ zatím nepoužívá žádná aplikace.",
+    "transfer_not_covered": "Pravidlo pro přenos souborů se nevztahuje na soubory zkopírované přes schránku ani na soubory, které rozešle správce."
   },
   "days": {
     "fri": "Pá",

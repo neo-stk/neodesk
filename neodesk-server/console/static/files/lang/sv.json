@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Det gick inte att läsa in datorerna",
     "search_devices": "Sök datorer",
     "loading_devices": "Läser in datorer…",
-    "type_not_applied": "Ingen app tillämpar den här typen ännu."
+    "type_not_applied": "Ingen app tillämpar den här typen ännu.",
+    "transfer_not_covered": "Filer som kopieras via urklipp och filer som en administratör distribuerar omfattas inte av en regel för filöverföring."
   },
   "days": {
     "fri": "fre",

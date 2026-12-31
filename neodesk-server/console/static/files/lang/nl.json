@@ -3934,7 +3934,8 @@
     "load_reports_failed": "Kan de computers niet laden",
     "search_devices": "Computers zoeken",
     "loading_devices": "Computers laden…",
-    "type_not_applied": "Nog geen app past dit type toe."
+    "type_not_applied": "Nog geen app past dit type toe.",
+    "transfer_not_covered": "Bestanden die via het klembord worden gekopieerd en bestanden die een beheerder uitrolt, vallen niet onder een regel voor bestandsoverdracht."
   },
   "days": {
     "fri": "vr",

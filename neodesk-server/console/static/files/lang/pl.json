@@ -3976,7 +3976,8 @@
     "load_reports_failed": "Nie udało się wczytać komputerów",
     "search_devices": "Szukaj komputerów",
     "loading_devices": "Wczytywanie komputerów…",
-    "type_not_applied": "Żadna aplikacja jeszcze nie stosuje tego typu."
+    "type_not_applied": "Żadna aplikacja jeszcze nie stosuje tego typu.",
+    "transfer_not_covered": "Reguła przesyłania plików nie obejmuje plików skopiowanych przez schowek ani plików wdrażanych przez administratora."
   },
   "days": {
     "fri": "Pt",

@@ -3934,7 +3934,8 @@
     "load_reports_failed": "Impossible de charger les ordinateurs",
     "search_devices": "Rechercher des ordinateurs",
     "loading_devices": "Chargement des ordinateurs…",
-    "type_not_applied": "Aucune application n'applique encore ce type."
+    "type_not_applied": "Aucune application n'applique encore ce type.",
+    "transfer_not_covered": "Les fichiers copiés via le presse-papiers et les fichiers déployés par un administrateur ne sont pas couverts par une règle de transfert de fichiers."
   },
   "days": {
     "fri": "ven",

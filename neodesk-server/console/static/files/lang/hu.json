@@ -3940,7 +3940,8 @@
     "load_reports_failed": "Nem sikerült betölteni a számítógépeket",
     "search_devices": "Számítógépek keresése",
     "loading_devices": "Számítógépek betöltése…",
-    "type_not_applied": "Ezt a típust még egyetlen alkalmazás sem alkalmazza."
+    "type_not_applied": "Ezt a típust még egyetlen alkalmazás sem alkalmazza.",
+    "transfer_not_covered": "A vágólapon keresztül másolt fájlokra és a rendszergazda által kiosztott fájlokra nem vonatkozik a fájlátviteli szabály."
   },
   "days": {
     "fri": "P",
