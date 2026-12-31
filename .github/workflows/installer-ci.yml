@@ -45,6 +45,7 @@ on:
       - 'neodesk-server/console/session/secret*.go'
       - 'neodesk-server/console/authn/admin.go'
       - 'neodesk-server/firstpassword_windows_test.go'
+      - 'neodesk-server/crypto/keys.go'
       - '.dockerignore'
       - 'docker/**'
       - '.github/workflows/installer-ci.yml'
@@ -92,6 +93,7 @@ on:
       - 'neodesk-server/console/session/secret*.go'
       - 'neodesk-server/console/authn/admin.go'
       - 'neodesk-server/firstpassword_windows_test.go'
+      - 'neodesk-server/crypto/keys.go'
       - '.dockerignore'
       - 'docker/**'
       - '.github/workflows/installer-ci.yml'
@@ -258,7 +260,7 @@ jobs:
         run: |
           go test -count=1 ./internal/private/...
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          go test -count=1 -run 'TestANewSecretIsPrivate|TestTheFirstPasswordsFileIsPrivate|TestCredentialDirs' . ./console/session ./console/authn
+          go test -count=1 -run 'TestANewSecretIsPrivate|TestTheFirstPasswordsFileIsPrivate|TestNewKeysArePrivate|TestCredentialDirs' . ./console/session ./console/authn
       - name: The server's log
         if: always()
         shell: pwsh

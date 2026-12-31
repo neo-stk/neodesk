@@ -26,6 +26,20 @@ func Write(path string, data []byte) error {
 	return fill(f, data)
 }
 
+// New puts data into a new private file at path. One that is there is an
+// error, and one that can't be written whole is removed.
+func New(path string, data []byte) error {
+	f, err := Create(path)
+	if err != nil {
+		return err
+	}
+	if err := fill(f, data); err != nil {
+		_ = os.Remove(path)
+		return err
+	}
+	return nil
+}
+
 // fill writes data into the new file f and closes it.
 func fill(f *os.File, data []byte) error {
 	_, err := f.Write(data)

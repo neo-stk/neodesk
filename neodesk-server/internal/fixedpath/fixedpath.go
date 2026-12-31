@@ -76,6 +76,29 @@ func WarnSecret(path string) {
 	}
 }
 
+// WarnKey names a key file of the server in the log, in whatever folder it
+// is, that others may read or change, or whose folder lets them put another
+// in its place. The key stays in use: the apps know the server by it.
+func WarnKey(path string) {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return
+	}
+	if _, err := os.Lstat(path); err != nil {
+		return
+	}
+	err = check(path, filepath.Dir(filepath.Dir(path)), trusted())
+	if err == nil {
+		err = lookReaders(path)
+	}
+	if err != nil {
+		say(path, "WARN: %s holds a key of this server, but %v. Let only administrators and the server open the file and its folder", path, err)
+	}
+}
+
 // defaults are the folders on Windows the server makes without a setting that
 // names them. Tests replace them.
 var defaults = []string{`C:\NeoDeskConsole`, `C:\NeoDesk`}
