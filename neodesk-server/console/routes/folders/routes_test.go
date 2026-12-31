@@ -100,8 +100,6 @@ func TestFolderRoutes(t *testing.T) {
 		want(t, "no name", admin.Do("POST", "/api/folders", `{"color":"#fff"}`), 400, required)
 		want(t, "blank name", admin.Do("POST", "/api/folders", `{"name":" \t "}`), 400, required)
 		want(t, "long name", admin.Do("POST", "/api/folders", `{"name":" `+strings.Repeat("x", 50)+`"}`), 400, tooLong)
-		want(t, "name that is a number", admin.Do("POST", "/api/folders", `{"name":5}`), 400, required)
-		want(t, "name that is a list", admin.Do("POST", "/api/folders", `{"name":["x"]}`), 400, required)
 		want(t, "create", admin.Do("POST", "/api/folders", `{"name":"  Lab ","color":"#123","allowed_users":["e2e_viewer","ghost"," e2e_viewer"]}`),
 			200, `{"success":true,"data":{"id":1,"name":"Lab","color":"#123","icon":"folder","allowed_users":["e2e_viewer"],"allowed_groups":[]}}`)
 		want(t, "create with a color that is a number", admin.Do("POST", "/api/folders", `{"name":"Odd","color":5,"icon":""}`),

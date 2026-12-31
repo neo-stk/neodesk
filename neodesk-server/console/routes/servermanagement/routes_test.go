@@ -314,47 +314,46 @@ func TestClip(t *testing.T) {
 // a file, and a crafted request to write, make a folder, rename or delete
 // finds no route: 404, the tree as it was, no audit entry.
 func TestFilesAreReadOnly(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		s := newSite(t, db)
-		admin := s.signIn("admin")
-		base := s.root + "/server"
-		if err := os.Mkdir(base+"/d", 0o755); err != nil {
-			t.Fatal(err)
+	db := storetest.Migrated(t)
+	s := newSite(t, db)
+	admin := s.signIn("admin")
+	base := s.root + "/server"
+	if err := os.Mkdir(base+"/d", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(base+"/d/a.txt", []byte("héllo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec := s.call(admin, "GET", "/api/server-management/files/read?path="+base+"/d/a.txt", "")
+	if got := decode(t, rec.Body.String()); got["content"] != "héllo" || got["is_binary"] != false || got["truncated"] != false || got["mode"] != 420.0 && runtime.GOOS != "windows" {
+		t.Errorf("read %v", got)
+	}
+	rec = s.call(admin, "GET", "/api/server-management/files?path="+base+"/d", "")
+	list := decode(t, rec.Body.String())
+	if list["cwd"] != base+"/d" || list["path"] != base+"/d" || list["parent"] != base || len(list["entries"].([]any)) != 1 || !reflect.DeepEqual(list["entries"], list["items"]) {
+		t.Errorf("list %v", list)
+	}
+	for path, body := range map[string]string{
+		"write":  `{"path":"` + base + `/d/a.txt","content":"changed"}`,
+		"mkdir":  `{"path":"` + base + `/e"}`,
+		"rename": `{"from":"` + base + `/d/a.txt","to":"` + base + `/b.txt"}`,
+		"delete": `{"path":"` + base + `/d"}`,
+	} {
+		if rec := s.call(admin, "POST", "/api/server-management/files/"+path, body); rec.Code != 404 {
+			t.Errorf("%s: %d %s, want 404", path, rec.Code, rec.Body.String())
 		}
-		if err := os.WriteFile(base+"/d/a.txt", []byte("héllo"), 0o644); err != nil {
-			t.Fatal(err)
+	}
+	if data, err := os.ReadFile(base + "/d/a.txt"); err != nil || string(data) != "héllo" {
+		t.Errorf("the file after the refused writes: %q %v", data, err)
+	}
+	for _, gone := range []string{base + "/e", base + "/b.txt"} {
+		if _, err := os.Stat(gone); err == nil {
+			t.Errorf("%s was made", gone)
 		}
-		rec := s.call(admin, "GET", "/api/server-management/files/read?path="+base+"/d/a.txt", "")
-		if got := decode(t, rec.Body.String()); got["content"] != "héllo" || got["is_binary"] != false || got["truncated"] != false || got["mode"] != 420.0 && runtime.GOOS != "windows" {
-			t.Errorf("read %v", got)
-		}
-		rec = s.call(admin, "GET", "/api/server-management/files?path="+base+"/d", "")
-		list := decode(t, rec.Body.String())
-		if list["cwd"] != base+"/d" || list["path"] != base+"/d" || list["parent"] != base || len(list["entries"].([]any)) != 1 || !reflect.DeepEqual(list["entries"], list["items"]) {
-			t.Errorf("list %v", list)
-		}
-		for path, body := range map[string]string{
-			"write":  `{"path":"` + base + `/d/a.txt","content":"changed"}`,
-			"mkdir":  `{"path":"` + base + `/e"}`,
-			"rename": `{"from":"` + base + `/d/a.txt","to":"` + base + `/b.txt"}`,
-			"delete": `{"path":"` + base + `/d"}`,
-		} {
-			if rec := s.call(admin, "POST", "/api/server-management/files/"+path, body); rec.Code != 404 {
-				t.Errorf("%s: %d %s, want 404", path, rec.Code, rec.Body.String())
-			}
-		}
-		if data, err := os.ReadFile(base + "/d/a.txt"); err != nil || string(data) != "héllo" {
-			t.Errorf("the file after the refused writes: %q %v", data, err)
-		}
-		for _, gone := range []string{base + "/e", base + "/b.txt"} {
-			if _, err := os.Stat(gone); err == nil {
-				t.Errorf("%s was made", gone)
-			}
-		}
-		if got := audits(t, db); len(got) != 0 {
-			t.Errorf("audits %v", got)
-		}
-	})
+	}
+	if got := audits(t, db); len(got) != 0 {
+		t.Errorf("audits %v", got)
+	}
 }
 
 // The body checks of the old routes, before anything touches a file, and

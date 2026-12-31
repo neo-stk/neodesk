@@ -318,6 +318,9 @@ func TestPasswordGoesOnceToTheSupporterWhoMadeTheSession(t *testing.T) {
 	if pw, err := s.TakePasswordForDevice(ctx, "123456789", 5); err != nil || pw != "next-pw" {
 		t.Fatalf("take by device: %q %v", pw, err)
 	}
+	if _, err := s.TakePasswordForDevice(ctx, "123456789", 5); !errors.Is(err, ErrNoPassword) {
+		t.Fatalf("taken twice by device: %v", err)
+	}
 	_ = s.SetPassword(ctx, sess.ID, "last-pw")
 	if _, err := s.End(ctx, sess.ID, EndedBySupporter); err != nil {
 		t.Fatal(err)

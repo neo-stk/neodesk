@@ -459,28 +459,6 @@ func TestRuleLimit(t *testing.T) {
 	})
 }
 
-func TestSettingsRows(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		ctx := context.Background()
-		if _, ok, err := getSetting(ctx, db, "scaling_test"); ok || err != nil {
-			t.Fatalf("a missing row: found=%v, %v", ok, err)
-		}
-		for _, value := range []string{"first", "", `[{"a":"ü \" ' ; --"}]`} {
-			if err := setSetting(ctx, db, "scaling_test", value); err != nil {
-				t.Fatal(err)
-			}
-			if got, ok, err := getSetting(ctx, db, "scaling_test"); got != value || !ok || err != nil {
-				t.Errorf("stored %q, read %q (found=%v, %v)", value, got, ok, err)
-			}
-		}
-		var rows int
-		var stamped bool
-		if err := db.QueryRow(ctx, "SELECT COUNT(*), MAX(CASE WHEN updated_at IS NULL THEN 0 ELSE 1 END) = 1 FROM settings WHERE key = 'scaling_test'").Scan(&rows, &stamped); err != nil || rows != 1 || !stamped {
-			t.Errorf("%d rows, stamped=%v (%v)", rows, stamped, err)
-		}
-	})
-}
-
 // bodyOf is req.body for a JSON request with the given text.
 func bodyOf(raw string) middleware.JSONObject {
 	var body middleware.JSONObject

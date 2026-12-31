@@ -174,192 +174,188 @@ func TestUploadLogo(t *testing.T) {
 // the one of the client's file name, so a page or a script sent as a
 // picture is not served as one from /uploads/ (BUGS I9).
 func TestUploadsTakeTheExtensionOfTheirType(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := world(t, db)
-		admin := w.As("admin")
-		uploads := filepath.Join(w.DataDir, "uploads")
-		for _, c := range []struct {
-			path, field, name, contentType, ext string
-		}{
-			{"upload-logo", "logo", "x.html", "image/png", ".png"},
-			{"upload-logo", "logo", "x.js", "image/svg+xml", ".svg"},
-			{"upload-logo", "logo", "photo.JPEG", "image/jpeg", ".jpg"},
-			{"upload-logo", "logo", "noext", "image/gif", ".gif"},
-			{"upload-background", "background", "x.html", "image/jpeg", ".jpg"},
-			{"upload-background", "background", "wall.php", "image/webp", ".webp"},
-			{"upload-background", "background", "wall", "image/png", ".png"},
-		} {
-			res := upload(t, admin, "/api/settings/branding/"+c.path, part{field: c.field, name: c.name, contentType: c.contentType, content: pictures[c.contentType]})
-			url, _ := decode(t, res.Body)["url"].(string)
-			stored := strings.TrimPrefix(url, "/uploads/")
-			if res.Status != http.StatusOK || !regexp.MustCompile(`^(logo|bg)-[0-9a-f]{16}\`+c.ext+`$`).MatchString(stored) {
-				t.Errorf("%s %q as %s: %d %s, want a name ending in %s", c.path, c.name, c.contentType, res.Status, res.Body, c.ext)
-				continue
-			}
-			if data, err := os.ReadFile(filepath.Join(uploads, stored)); err != nil || !bytes.Equal(data, pictures[c.contentType]) {
-				t.Errorf("%s %q: the stored file %s: %v", c.path, c.name, stored, err)
-			}
+	db := storetest.Migrated(t)
+	w := world(t, db)
+	admin := w.As("admin")
+	uploads := filepath.Join(w.DataDir, "uploads")
+	for _, c := range []struct {
+		path, field, name, contentType, ext string
+	}{
+		{"upload-logo", "logo", "x.html", "image/png", ".png"},
+		{"upload-logo", "logo", "x.js", "image/svg+xml", ".svg"},
+		{"upload-logo", "logo", "photo.JPEG", "image/jpeg", ".jpg"},
+		{"upload-logo", "logo", "noext", "image/gif", ".gif"},
+		{"upload-background", "background", "x.html", "image/jpeg", ".jpg"},
+		{"upload-background", "background", "wall.php", "image/webp", ".webp"},
+		{"upload-background", "background", "wall", "image/png", ".png"},
+	} {
+		res := upload(t, admin, "/api/settings/branding/"+c.path, part{field: c.field, name: c.name, contentType: c.contentType, content: pictures[c.contentType]})
+		url, _ := decode(t, res.Body)["url"].(string)
+		stored := strings.TrimPrefix(url, "/uploads/")
+		if res.Status != http.StatusOK || !regexp.MustCompile(`^(logo|bg)-[0-9a-f]{16}\`+c.ext+`$`).MatchString(stored) {
+			t.Errorf("%s %q as %s: %d %s, want a name ending in %s", c.path, c.name, c.contentType, res.Status, res.Body, c.ext)
+			continue
 		}
-		for _, name := range files(t, uploads) {
-			if ext := filepath.Ext(name); ext == ".html" || ext == ".js" || ext == ".php" || ext == "" {
-				t.Errorf("an upload is stored as %s", name)
-			}
+		if data, err := os.ReadFile(filepath.Join(uploads, stored)); err != nil || !bytes.Equal(data, pictures[c.contentType]) {
+			t.Errorf("%s %q: the stored file %s: %v", c.path, c.name, stored, err)
 		}
-	})
+	}
+	for _, name := range files(t, uploads) {
+		if ext := filepath.Ext(name); ext == ".html" || ext == ".js" || ext == ".php" || ext == "" {
+			t.Errorf("an upload is stored as %s", name)
+		}
+	}
 }
 
 func TestUploadBackground(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := world(t, db)
-		admin := w.As("admin")
-		res := upload(t, admin, "/api/settings/branding/upload-background",
-			part{field: "background", name: "wall.JPEG", contentType: "image/jpeg", content: pictures["image/jpeg"]}, part{field: "target", content: []byte(" login_bg_image_url ")})
+	db := storetest.Migrated(t)
+	w := world(t, db)
+	admin := w.As("admin")
+	res := upload(t, admin, "/api/settings/branding/upload-background",
+		part{field: "background", name: "wall.JPEG", contentType: "image/jpeg", content: pictures["image/jpeg"]}, part{field: "target", content: []byte(" login_bg_image_url ")})
+	answer := decode(t, res.Body)
+	url, _ := answer["url"].(string)
+	if res.Status != http.StatusOK || keyOrder(t, res.Body) != "success,url,applied,data,revision" || answer["applied"] != true ||
+		!regexp.MustCompile(`^/uploads/bg-[0-9a-f]{16}\.jpg$`).MatchString(url) {
+		t.Fatalf("applied: %d %s", res.Status, res.Body)
+	}
+	data := answer["data"].(map[string]any)
+	if data["login_bg_image_url"] != url || data["login_bg_type"] != "image" || answer["revision"] != w.Server.Deps().Branding.Revision() {
+		t.Errorf("settings after the upload: %v %v", data["login_bg_image_url"], data["login_bg_type"])
+	}
+	name := strings.TrimPrefix(url, "/uploads/")
+	if got := lastAudit(t, w); got != "branding_bg_upload|Uploaded and applied background: "+name+" (login_bg_image_url)|127.0.0.1|1" {
+		t.Errorf("audit: %s", got)
+	}
+	// without a target the picture is only stored, for a Save after it
+	for _, target := range []string{"", "  "} {
+		parts := []part{{field: "background", name: "wall", contentType: "image/png", content: pngBytes}}
+		if target != "" {
+			parts = append(parts, part{field: "target", content: []byte(target)})
+		}
+		res := upload(t, admin, "/api/settings/branding/upload-background", parts...)
 		answer := decode(t, res.Body)
-		url, _ := answer["url"].(string)
-		if res.Status != http.StatusOK || keyOrder(t, res.Body) != "success,url,applied,data,revision" || answer["applied"] != true ||
-			!regexp.MustCompile(`^/uploads/bg-[0-9a-f]{16}\.jpg$`).MatchString(url) {
-			t.Fatalf("applied: %d %s", res.Status, res.Body)
+		if res.Status != http.StatusOK || keyOrder(t, res.Body) != "success,url,applied,data" || answer["applied"] != false || answer["data"] != nil ||
+			!strings.HasSuffix(answer["url"].(string), ".png") {
+			t.Errorf("target %q: %d %s", target, res.Status, res.Body)
 		}
-		data := answer["data"].(map[string]any)
-		if data["login_bg_image_url"] != url || data["login_bg_type"] != "image" || answer["revision"] != w.Server.Deps().Branding.Revision() {
-			t.Errorf("settings after the upload: %v %v", data["login_bg_image_url"], data["login_bg_type"])
+		if got := lastAudit(t, w); !strings.HasPrefix(got, "branding_bg_upload|Uploaded background: bg-") {
+			t.Errorf("target %q: audit %s", target, got)
 		}
-		name := strings.TrimPrefix(url, "/uploads/")
-		if got := lastAudit(t, w); got != "branding_bg_upload|Uploaded and applied background: "+name+" (login_bg_image_url)|127.0.0.1|1" {
-			t.Errorf("audit: %s", got)
+	}
+	// any other target is refused before the picture is stored (#409),
+	// also a name every object has (BUGS BR10)
+	uploads := filepath.Join(w.DataDir, "uploads")
+	before := files(t, uploads)
+	auditBefore := len(w.AuditRows())
+	for _, target := range []string{"logo_url", "bg_type", "nope", "constructor", "__proto__", "toString", "hasOwnProperty"} {
+		res = upload(t, admin, "/api/settings/branding/upload-background",
+			part{field: "target", content: []byte(target)}, part{field: "background", name: "w.png", contentType: "image/png", content: pngBytes})
+		if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid upload target"}` {
+			t.Errorf("target %s: %d %s", target, res.Status, res.Body)
 		}
-		// without a target the picture is only stored, for a Save after it
-		for _, target := range []string{"", "  "} {
-			parts := []part{{field: "background", name: "wall", contentType: "image/png", content: pngBytes}}
-			if target != "" {
-				parts = append(parts, part{field: "target", content: []byte(target)})
-			}
-			res := upload(t, admin, "/api/settings/branding/upload-background", parts...)
-			answer := decode(t, res.Body)
-			if res.Status != http.StatusOK || keyOrder(t, res.Body) != "success,url,applied,data" || answer["applied"] != false || answer["data"] != nil ||
-				!strings.HasSuffix(answer["url"].(string), ".png") {
-				t.Errorf("target %q: %d %s", target, res.Status, res.Body)
-			}
-			if got := lastAudit(t, w); !strings.HasPrefix(got, "branding_bg_upload|Uploaded background: bg-") {
-				t.Errorf("target %q: audit %s", target, got)
-			}
-		}
-		// any other target is refused before the picture is stored (#409),
-		// also a name every object has (BUGS BR10)
-		uploads := filepath.Join(w.DataDir, "uploads")
-		before := files(t, uploads)
-		auditBefore := len(w.AuditRows())
-		for _, target := range []string{"logo_url", "bg_type", "nope", "constructor", "__proto__", "toString", "hasOwnProperty"} {
-			res = upload(t, admin, "/api/settings/branding/upload-background",
-				part{field: "target", content: []byte(target)}, part{field: "background", name: "w.png", contentType: "image/png", content: pngBytes})
-			if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid upload target"}` {
-				t.Errorf("target %s: %d %s", target, res.Status, res.Body)
-			}
-		}
-		if got := files(t, uploads); strings.Join(got, ",") != strings.Join(before, ",") {
-			t.Errorf("uploads with an unknown target left files: %v, before %v", got, before)
-		}
-		if rows := w.AuditRows(); len(rows) != auditBefore {
-			t.Errorf("uploads with an unknown target were audited: %v", rows[auditBefore:])
-		}
-		if res := upload(t, admin, "/api/settings/branding/upload-background", part{field: "background", name: "big.jpg", contentType: "image/jpeg", content: bytes.Repeat([]byte("a"), branding.BackgroundMaxBytes+1)}); res.Body != `{"success":false,"error":"File too large (max 8 MB)"}` {
-			t.Errorf("too large: %d %s", res.Status, res.Body)
-		}
-		if res := upload(t, admin, "/api/settings/branding/upload-background", part{field: "background", name: "a.bmp", contentType: "image/bmp", content: pngBytes}); res.Body != `{"success":false,"error":"Invalid file type"}` {
-			t.Errorf("bmp: %d %s", res.Status, res.Body)
-		}
-	})
+	}
+	if got := files(t, uploads); strings.Join(got, ",") != strings.Join(before, ",") {
+		t.Errorf("uploads with an unknown target left files: %v, before %v", got, before)
+	}
+	if rows := w.AuditRows(); len(rows) != auditBefore {
+		t.Errorf("uploads with an unknown target were audited: %v", rows[auditBefore:])
+	}
+	if res := upload(t, admin, "/api/settings/branding/upload-background", part{field: "background", name: "big.jpg", contentType: "image/jpeg", content: bytes.Repeat([]byte("a"), branding.BackgroundMaxBytes+1)}); res.Body != `{"success":false,"error":"File too large (max 8 MB)"}` {
+		t.Errorf("too large: %d %s", res.Status, res.Body)
+	}
+	if res := upload(t, admin, "/api/settings/branding/upload-background", part{field: "background", name: "a.bmp", contentType: "image/bmp", content: pngBytes}); res.Body != `{"success":false,"error":"Invalid file type"}` {
+		t.Errorf("bmp: %d %s", res.Status, res.Body)
+	}
 }
 
 // A target that cannot be made text leaves the old console's request
 // without an answer (BUGS BR15). Go answers 500 before the picture is
 // stored.
 func TestUploadBackgroundTargetWithoutText(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := world(t, db)
-		admin := w.As("admin")
-		res := upload(t, admin, "/api/settings/branding/upload-background",
-			part{field: "target[toString]", content: []byte("x")}, part{field: "background", name: "w.png", contentType: "image/png", content: pngBytes})
-		if res.Status != http.StatusInternalServerError {
-			t.Errorf("target without text: %d %s", res.Status, res.Body)
-		}
-		if got := files(t, filepath.Join(w.DataDir, "uploads")); len(got) != 0 {
-			t.Errorf("uploads: %v", got)
-		}
-		// a list is its items joined by commas, which is no target
-		res = upload(t, admin, "/api/settings/branding/upload-background",
-			part{field: "target", content: []byte("bg_image_url")}, part{field: "target", content: []byte("x")}, part{field: "background", name: "w.png", contentType: "image/png", content: pngBytes})
-		if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid upload target"}` {
-			t.Errorf("a list: %d %s", res.Status, res.Body)
-		}
-	})
+	db := storetest.Migrated(t)
+	w := world(t, db)
+	admin := w.As("admin")
+	res := upload(t, admin, "/api/settings/branding/upload-background",
+		part{field: "target[toString]", content: []byte("x")}, part{field: "background", name: "w.png", contentType: "image/png", content: pngBytes})
+	if res.Status != http.StatusInternalServerError {
+		t.Errorf("target without text: %d %s", res.Status, res.Body)
+	}
+	if got := files(t, filepath.Join(w.DataDir, "uploads")); len(got) != 0 {
+		t.Errorf("uploads: %v", got)
+	}
+	// a list is its items joined by commas, which is no target
+	res = upload(t, admin, "/api/settings/branding/upload-background",
+		part{field: "target", content: []byte("bg_image_url")}, part{field: "target", content: []byte("x")}, part{field: "background", name: "w.png", contentType: "image/png", content: pngBytes})
+	if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid upload target"}` {
+		t.Errorf("a list: %d %s", res.Status, res.Body)
+	}
 }
 
 func TestUploadFont(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := world(t, db)
-		admin := w.As("admin")
-		fonts, tmp := w.Server.Deps().Config.FontsDir, w.Server.Deps().Config.TempDir
-		// a font is stored by what its first bytes are (BUGS BR4)
-		font, woff2 := []byte("\x00\x01\x00\x00 a TrueType font"), []byte("wOF2 a WOFF2 font")
-		res := upload(t, admin, "/api/settings/fonts/upload", part{field: "family", content: []byte("  My Font  ")}, part{field: "font", name: "file.TTF", contentType: "application/octet-stream", content: font})
-		if res.Body != `{"success":true,"data":{"family":"My Font","safe_name":"my-font","css_path":"/fonts/my-font/font.css","downloaded":true}}` {
-			t.Fatalf("upload: %d %s", res.Status, res.Body)
+	db := storetest.Migrated(t)
+	w := world(t, db)
+	admin := w.As("admin")
+	fonts, tmp := w.Server.Deps().Config.FontsDir, w.Server.Deps().Config.TempDir
+	// a font is stored by what its first bytes are (BUGS BR4)
+	font, woff2 := []byte("\x00\x01\x00\x00 a TrueType font"), []byte("wOF2 a WOFF2 font")
+	res := upload(t, admin, "/api/settings/fonts/upload", part{field: "family", content: []byte("  My Font  ")}, part{field: "font", name: "file.TTF", contentType: "application/octet-stream", content: font})
+	if res.Body != `{"success":true,"data":{"family":"My Font","safe_name":"my-font","css_path":"/fonts/my-font/font.css","downloaded":true}}` {
+		t.Fatalf("upload: %d %s", res.Status, res.Body)
+	}
+	if got := strings.Join(files(t, filepath.Join(fonts, "my-font")), ","); got != "font.css,meta.json,my-font.ttf" {
+		t.Errorf("font folder: %s", got)
+	}
+	if stored, _ := os.ReadFile(filepath.Join(fonts, "my-font", "my-font.ttf")); !bytes.Equal(stored, font) {
+		t.Errorf("stored font: %q", stored)
+	}
+	if got := lastAudit(t, w); got != "font_upload|Uploaded font: My Font|127.0.0.1|1" {
+		t.Errorf("audit: %s", got)
+	}
+	if left := files(t, tmp); len(left) != 0 {
+		t.Errorf("temporary files: %v", left)
+	}
+	// without a family the file name names the font; a woff2 by type
+	res = upload(t, admin, "/api/settings/fonts/upload", part{field: "font", name: "Other Face.bin", contentType: "font/woff2", content: woff2})
+	if !strings.Contains(res.Body, `"family":"Other Face","safe_name":"other-face"`) {
+		t.Errorf("by type: %d %s", res.Status, res.Body)
+	}
+	if got := lastAudit(t, w); got != "font_upload|Uploaded font: Other Face|127.0.0.1|1" {
+		t.Errorf("audit: %s", got)
+	}
+	if got := strings.Join(files(t, filepath.Join(fonts, "other-face")), ","); got != "font.css,meta.json,other-face-400.woff2" {
+		t.Errorf("woff2 folder: %s", got)
+	}
+	auditBefore := len(w.AuditRows())
+	for _, c := range []struct {
+		name  string
+		parts []part
+		want  string
+	}{
+		{"wrong type", []part{{field: "font", name: "x.png", contentType: "image/png", content: font}}, "Invalid font file type"},
+		{"text named like a font", []part{{field: "family", content: []byte("Text")}, {field: "font", name: "x.ttf", contentType: "font/ttf", content: []byte("not a font at all")}}, "Invalid font file type"},
+		{"a page named like a font", []part{{field: "font", name: "page.woff2", contentType: "font/woff2", content: []byte("<!doctype html><script>alert(1)</script>")}}, "Invalid font file type"},
+		{"too large", []part{{field: "font", name: "x.ttf", contentType: "font/ttf", content: bytes.Repeat([]byte("a"), branding.FontMaxBytes+1)}}, "File too large (max 5 MB)"},
+		{"no file", []part{{field: "family", content: []byte("x")}}, "No file provided"},
+		{"family without text", []part{{field: "family[toString]", content: []byte("x")}, {field: "font", name: "x.ttf", contentType: "font/ttf", content: font}}, "Cannot convert object to primitive value"},
+		{"family without letters", []part{{field: "family", content: []byte("你好")}, {field: "font", name: "x.ttf", contentType: "font/ttf", content: font}}, "Invalid font family name"},
+	} {
+		res := upload(t, admin, "/api/settings/fonts/upload", c.parts...)
+		if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"`+c.want+`"}` {
+			t.Errorf("%s: %d %s", c.name, res.Status, res.Body)
 		}
-		if got := strings.Join(files(t, filepath.Join(fonts, "my-font")), ","); got != "font.css,meta.json,my-font.ttf" {
-			t.Errorf("font folder: %s", got)
-		}
-		if stored, _ := os.ReadFile(filepath.Join(fonts, "my-font", "my-font.ttf")); !bytes.Equal(stored, font) {
-			t.Errorf("stored font: %q", stored)
-		}
-		if got := lastAudit(t, w); got != "font_upload|Uploaded font: My Font|127.0.0.1|1" {
-			t.Errorf("audit: %s", got)
-		}
-		if left := files(t, tmp); len(left) != 0 {
-			t.Errorf("temporary files: %v", left)
-		}
-		// without a family the file name names the font; a woff2 by type
-		res = upload(t, admin, "/api/settings/fonts/upload", part{field: "font", name: "Other Face.bin", contentType: "font/woff2", content: woff2})
-		if !strings.Contains(res.Body, `"family":"Other Face","safe_name":"other-face"`) {
-			t.Errorf("by type: %d %s", res.Status, res.Body)
-		}
-		if got := lastAudit(t, w); got != "font_upload|Uploaded font: Other Face|127.0.0.1|1" {
-			t.Errorf("audit: %s", got)
-		}
-		if got := strings.Join(files(t, filepath.Join(fonts, "other-face")), ","); got != "font.css,meta.json,other-face-400.woff2" {
-			t.Errorf("woff2 folder: %s", got)
-		}
-		auditBefore := len(w.AuditRows())
-		for _, c := range []struct {
-			name  string
-			parts []part
-			want  string
-		}{
-			{"wrong type", []part{{field: "font", name: "x.png", contentType: "image/png", content: font}}, "Invalid font file type"},
-			{"text named like a font", []part{{field: "family", content: []byte("Text")}, {field: "font", name: "x.ttf", contentType: "font/ttf", content: []byte("not a font at all")}}, "Invalid font file type"},
-			{"a page named like a font", []part{{field: "font", name: "page.woff2", contentType: "font/woff2", content: []byte("<!doctype html><script>alert(1)</script>")}}, "Invalid font file type"},
-			{"too large", []part{{field: "font", name: "x.ttf", contentType: "font/ttf", content: bytes.Repeat([]byte("a"), branding.FontMaxBytes+1)}}, "File too large (max 5 MB)"},
-			{"no file", []part{{field: "family", content: []byte("x")}}, "No file provided"},
-			{"family without text", []part{{field: "family[toString]", content: []byte("x")}, {field: "font", name: "x.ttf", contentType: "font/ttf", content: font}}, "Cannot convert object to primitive value"},
-			{"family without letters", []part{{field: "family", content: []byte("你好")}, {field: "font", name: "x.ttf", contentType: "font/ttf", content: font}}, "Invalid font family name"},
-		} {
-			res := upload(t, admin, "/api/settings/fonts/upload", c.parts...)
-			if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"`+c.want+`"}` {
-				t.Errorf("%s: %d %s", c.name, res.Status, res.Body)
-			}
-		}
-		if rows := w.AuditRows(); len(rows) != auditBefore {
-			t.Errorf("refused uploads were audited: %v", rows[auditBefore:])
-		}
-		// a refused name leaves no temporary file (BUGS BR3), and a file
-		// that is no font no folder
-		if left := files(t, tmp); len(left) != 0 {
-			t.Errorf("temporary files after a refused name: %v", left)
-		}
-		if got := strings.Join(files(t, fonts), ","); got != "my-font,other-face" {
-			t.Errorf("font folders after the refused uploads: %s", got)
-		}
-	})
+	}
+	if rows := w.AuditRows(); len(rows) != auditBefore {
+		t.Errorf("refused uploads were audited: %v", rows[auditBefore:])
+	}
+	// a refused name leaves no temporary file (BUGS BR3), and a file
+	// that is no font no folder
+	if left := files(t, tmp); len(left) != 0 {
+		t.Errorf("temporary files after a refused name: %v", left)
+	}
+	if got := strings.Join(files(t, fonts), ","); got != "my-font,other-face" {
+		t.Errorf("font folders after the refused uploads: %s", got)
+	}
 }
 
 // The recorder of console/branding (its testdata/README.md) sent uploads

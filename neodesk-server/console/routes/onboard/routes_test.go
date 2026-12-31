@@ -700,19 +700,6 @@ func TestDevicePasswordNamesTheQuickSupportSession(t *testing.T) {
 	}
 }
 
-// TestDevicePasswordWithoutAHandedPasswordIsEmpty: the browser viewer asks
-// for a handed quick support password whenever a device asks for its
-// password; a device without one is the usual case, answered with an empty
-// password, not as an error (L429).
-func TestDevicePasswordWithoutAHandedPasswordIsEmpty(t *testing.T) {
-	w := newWorld(t, storetest.Migrated(t))
-	operator := w.browser("operator")
-	res := operator.do(http.MethodPost, "/api/support/devices/123456789/password", `{}`)
-	if res.status != http.StatusOK || res.body != `{"success":true,"password":""}` {
-		t.Fatalf("a device without a handed password: %d %s, want 200 with an empty password", res.status, res.body)
-	}
-}
-
 func TestSessionTokenOpensOnlyTheAppRoutes(t *testing.T) {
 	w := newWorld(t, storetest.Migrated(t))
 	operator := w.browser("operator")

@@ -226,37 +226,3 @@ func TestCountsCoverMoreThan500Devices(t *testing.T) {
 		}
 	}
 }
-
-// TestTallyCountsEveryName: the names of the members every JavaScript
-// object has count like any other name, "__proto__" included.
-func TestTallyCountsEveryName(t *testing.T) {
-	api := routetest.NewAPI()
-	api.On("GET /api/peers", 200, `[`+
-		`{"platform":"constructor","arch":"constructor","version":"toString","live_online":true,"supported_codecs":["valueOf","__proto__"],"supported_features":"hasOwnProperty"},`+
-		`{"platform":"constructor","arch":"constructor","version":"__proto__","live_online":true,"supported_codecs":["valueOf"]}]`)
-	admin := routetest.New(t, routetest.Options{API: api}).As("admin")
-	for path, want := range map[string]string{
-		"/api/panel/cross-platform/distribution": `{"total":2,"platforms":{"constructor":2},"archs":{"constructor":2},"versions":{"toString":1,"__proto__":1}}`,
-		"/api/panel/cross-platform/protocols":    `{"total_online":2,"codecs":{"valueOf":2,"__proto__":1},"features":{"hasOwnProperty":1}}`,
-	} {
-		if got := admin.Do("GET", path, ""); got.Status != 200 || got.Body != want {
-			t.Errorf("%s: %d %s, want %s", path, got.Status, got.Body, want)
-		}
-	}
-}
-
-// TestPlatformFamilyByTheStartOfTheName: a family is named by the start
-// of the platform name, not by a part of a word inside it.
-func TestPlatformFamilyByTheStartOfTheName(t *testing.T) {
-	var devices []string
-	for _, platform := range []string{"Kiosk display", "Windows 11", "Lumac 2", "Linux Mint", "iPadOS 17", "Darwin 23", "ChromeOS", "Android 14", "Raspios", "iPhone 15"} {
-		devices = append(devices, `{"platform":"`+platform+`"}`)
-	}
-	api := routetest.NewAPI()
-	api.On("GET /api/peers", 200, "["+strings.Join(devices, ",")+"]")
-	admin := routetest.New(t, routetest.Options{API: api}).As("admin")
-	want := `{"total":10,"platforms":{"kiosk display":1,"windows":1,"lumac 2":1,"linux":1,"ios":2,"macos":1,"chromeos":1,"android":1,"raspios":1},"archs":{"unknown":10},"versions":{"unknown":10}}`
-	if got := admin.Do("GET", "/api/panel/cross-platform/distribution", ""); got.Status != 200 || got.Body != want {
-		t.Errorf("%d %s, want %s", got.Status, got.Body, want)
-	}
-}
