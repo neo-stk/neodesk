@@ -38,6 +38,7 @@ import {
 	isRollout,
 	rolloutLeft,
 	rolloutLimitOk,
+	tokenMenu,
 	tokenStatus,
 	usesOk,
 	usesValue
@@ -172,6 +173,11 @@ describe('device tokens', () => {
 		expect(rolloutLimitOk('1')).toBe(true);
 		expect(rolloutLimitOk('100000')).toBe(true);
 		for (const bad of ['0', '100001', '', '2.5', '-1']) expect(rolloutLimitOk(bad)).toBe(false);
+	});
+
+	test('revoked tokens have no row menu', () => {
+		expect(tokenMenu(token())).toBe(true);
+		expect(tokenMenu(token({ status: 'revoked' }))).toBe(false);
 	});
 
 	test('uses allowed: a whole number, 0 is no limit; bulk needs 1 or more; anything else is refused (BUGS L380)', () => {

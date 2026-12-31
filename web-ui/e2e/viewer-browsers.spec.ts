@@ -9,7 +9,6 @@
  */
 import { test, expect } from './local-origin.ts';
 import { streaming } from './mock-device.ts';
-import { UI } from './roles.ts';
 
 test('full screen: a browser without Keyboard Lock says which shortcuts stay with it', async ({
 	page,
