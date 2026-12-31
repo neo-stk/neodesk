@@ -3,8 +3,7 @@
 This directory contains the deployment contract for the optional Guacamole
 daemon used by NeoDesk's RDP/VNC session broker. The pinned source version
 is verified by `.github/workflows/remote-gateway-supply-chain.yml`; the
-workflow reports upstream changes but never changes the manifest or deploys
-code automatically. `.github/workflows/remote-gateway-update.yml` may prepare
+workflow never changes the manifest or deploys code automatically. `.github/workflows/remote-gateway-update.yml` may prepare
 an update PR against `main`, but merging that PR remains a reviewed decision.
 
 The broker in `neodesk-server/api/remote_target_gateway.go` only connects
@@ -39,5 +38,5 @@ separate licensing decision is required before VNC can be enabled.
 - guacd listens on `127.0.0.1:4822` only;
 - `REMOTE_TARGET_VAULT_KEY` is a dedicated AES-GCM key and must not be
   replaced by `JWT_SECRET`;
-- systemd/NSSM must run guacd as a separate unprivileged service account;
+- systemd must run guacd as a separate unprivileged service account;
 - no public firewall rule may expose port 4822.
