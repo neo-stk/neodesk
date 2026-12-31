@@ -1538,12 +1538,12 @@ export class FileTransferModal {
 		if (errMsg === 'Remote did not start transfer') {
 			errMsg = t('remote.file_transfer_stalled', 'Remote did not start transfer');
 		}
-		// Data protection (#1464): the controlled side sends a key, localised here.
-		if (errMsg === 'blocked-by-data-protection') {
-			errMsg = t(
-				'remote.file_blocked_by_data_protection',
-				"This file is blocked by your organisation's data protection policy."
-			);
+		// Data protection (#1464): the controlled side sends a whole English
+		// sentence (so an older viewer shows it in words), which is this key's
+		// own text. Translate it when this viewer knows the language; otherwise
+		// the English sentence stands.
+		if (errMsg === "This file is blocked by your organisation's data protection policy.") {
+			errMsg = t('remote.file_blocked_by_data_protection', errMsg);
 		}
 		meta.error = errMsg;
 		meta.phase = 'error';
