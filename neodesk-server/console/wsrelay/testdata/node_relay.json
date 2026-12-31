@@ -208,7 +208,6 @@
  "scenarios": [
   {
    "name": "checks",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -867,7 +866,6 @@
   },
   {
    "name": "signal bridge",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -1178,7 +1176,6 @@
   },
   {
    "name": "relay messages",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -1499,7 +1496,6 @@
   },
   {
    "name": "relay frame limits",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -1652,7 +1648,6 @@
   },
   {
    "name": "per-address limit",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -2016,7 +2011,6 @@
   },
   {
    "name": "idle",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -2159,7 +2153,6 @@
   },
   {
    "name": "guest signal",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -2952,7 +2945,6 @@
   },
   {
    "name": "guest relay",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -3605,7 +3597,6 @@
   },
   {
    "name": "guest uses",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -4493,7 +4484,6 @@
   },
   {
    "name": "guest use expires",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -4843,7 +4833,6 @@
   },
   {
    "name": "guest revalidation",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -5400,7 +5389,6 @@
   },
   {
    "name": "guest revoked",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {
@@ -5960,7 +5948,6 @@
   },
   {
    "name": "signal refused",
-   "differs": false,
    "signalClosed": true,
    "steps": [
     {
@@ -6031,126 +6018,7 @@
    ]
   },
   {
-   "name": "guest ordering",
-   "differs": true,
-   "signalClosed": false,
-   "steps": [
-    {
-     "step": {
-      "open": "a",
-      "path": "/ws/rendezvous?guest=tok-hold&peer_id=TARGET01&guest_session=s1"
-     },
-     "events": [
-      {
-       "api": "GET /guest/access-links/validate",
-       "params": "{\"token\":\"tok-hold\",\"peer_id\":\"TARGET01\"}",
-       "answer": {
-        "status": 200,
-        "data": {
-         "valid": true,
-         "id": "g8",
-         "token_prefix": "tok-",
-         "peer_ids": [
-          "TARGET01"
-         ],
-         "view_only": false,
-         "label": "oracle",
-         "expires_at": "2023-11-14T22:23:20.000Z"
-        }
-       }
-      },
-      {
-       "socket": "a",
-       "head": "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n"
-      },
-      {
-       "tcp": "hbbs#1",
-       "accept": true
-      },
-      {
-       "api": "GET /guest/access-links/validate",
-       "params": "{\"token\":\"tok-hold\",\"peer_id\":\"TARGET01\"}",
-       "answer": {
-        "status": 200,
-        "data": {
-         "valid": true,
-         "id": "g8",
-         "token_prefix": "tok-",
-         "peer_ids": [
-          "TARGET01"
-         ],
-         "view_only": false,
-         "label": "oracle",
-         "expires_at": "2023-11-14T22:23:20.000Z"
-        }
-       }
-      }
-     ]
-    },
-    {
-     "step": {
-      "send": "a",
-      "hex": "30420a0a085441524745543031"
-     },
-     "events": [
-      {
-       "api": "POST /guest/access-links/consume",
-       "body": "{\"token\":\"tok-hold\",\"peer_id\":\"TARGET01\"}",
-       "answer": {
-        "status": 200,
-        "data": {
-         "valid": true,
-         "id": "g8",
-         "token_prefix": "tok-",
-         "peer_ids": [
-          "TARGET01"
-         ],
-         "view_only": false,
-         "label": "oracle",
-         "expires_at": "2023-11-14T22:23:20.000Z"
-        }
-       }
-      }
-     ]
-    },
-    {
-     "step": {
-      "send": "a",
-      "hex": "2cd201080a066f7261636c65"
-     },
-     "events": [
-      {
-       "tcp": "hbbs#1",
-       "data": "LNIBCAoGb3JhY2xl"
-      }
-     ]
-    },
-    {
-     "step": {
-      "release": true
-     },
-     "events": [
-      {
-       "tcp": "hbbs#1",
-       "data": "MEIKCghUQVJHRVQwMQ=="
-      },
-      {
-       "api": "POST /guest/access-links/events",
-       "body": "{\"event\":\"opened\",\"grant_id\":\"g8\",\"peer_id\":\"TARGET01\",\"session_id\":\"s1\",\"transport\":\"rendezvous\",\"source_ip\":\"127.0.0.1\",\"duration_ms\":0,\"reason\":\"\"}",
-       "answer": {
-        "status": 200,
-        "data": {
-         "success": true
-        }
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
    "name": "frames around the length marks",
-   "differs": false,
    "signalClosed": false,
    "steps": [
     {

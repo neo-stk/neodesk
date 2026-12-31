@@ -9,7 +9,7 @@ them: when a fix changes a step on purpose, the step goes into `fixes` in
 | File | What it holds | Replayed by |
 |---|---|---|
 | `node_codec.json` | frame headers, the frame decoder, the guest check's decoding and the schema protobufjs read | `TestNodeFrameHeaders`, `TestNodeFrameDecoder`, `TestNodeRendezvousDecoding`, `TestSchemaIsNodes` (`codec_test.go`) |
-| `node_relay.json` | 15 scenarios with 221 steps on a real HTTP server, and the relay address for 12 configurations | `TestNodeScenarios`, `TestNodeRelayHost` (`node_test.go`) |
+| `node_relay.json` | 14 scenarios with 217 steps on a real HTTP server, and the relay address for 12 configurations | `TestNodeScenarios`, `TestNodeRelayHost` (`node_test.go`) |
 
 ## What is recorded
 
@@ -51,7 +51,3 @@ accepted, received (per step) and saw closed, the API calls, and what
 
 `TestNodeScenarios` replays every scenario on the Go service with the
 recorded API answers and the same clock, with a proxy on loopback trusted.
-The scenario `guest ordering` is recorded but not replayed: Node let a
-later frame reach the server while an earlier one waited for the use of
-the link to be counted, and the Go bridge keeps the order
-(`TestGuestFramesKeepTheirOrder`).

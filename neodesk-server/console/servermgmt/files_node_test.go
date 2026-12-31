@@ -33,7 +33,6 @@ type nodeFiles struct {
 			Args   []any  `json:"args"`
 			Result any    `json:"result"`
 			Error  string `json:"error"`
-			Tree   any    `json:"tree"`
 		} `json:"steps"`
 	} `json:"scenarios"`
 }
@@ -58,11 +57,7 @@ func buildTree(t *testing.T, base string, tree [][]any) {
 				data, err = hex.DecodeString(extra["hex"].(string))
 			default:
 				rep := extra["repeat"].([]any)
-				n := int64(rep[1].(float64))
-				data = []byte(strings.Repeat(rep[0].(string), int(decimalSize(n))))
-				if decimalSize(n) != n {
-					movedFiles["{B}/"+rel] = true
-				}
+				data = []byte(strings.Repeat(rep[0].(string), int(rep[1].(float64))))
 				if tail, ok := extra["tail"].(string); ok {
 					more, _ := hex.DecodeString(tail)
 					data = append(data, more...)
@@ -78,10 +73,7 @@ func buildTree(t *testing.T, base string, tree [][]any) {
 			err = os.Symlink(entry[2].(string), full)
 		case "sparse":
 			if err = os.WriteFile(full, nil, 0o666); err == nil {
-				err = os.Truncate(full, decimalSize(int64(entry[2].(float64))))
-				if n := int64(entry[2].(float64)); decimalSize(n) != n {
-					movedFiles["{B}/"+rel] = true
-				}
+				err = os.Truncate(full, int64(entry[2].(float64)))
 			}
 		case "fifo":
 			err = syscall.Mkfifo(full, 0o666)
@@ -242,16 +234,13 @@ var fileChanges = map[string]map[int]fileChange{
 	},
 	"roots by default": {
 		0: {bug: "SM13", result: serverDefault},
-		3: {bug: "SM13", err: "Path outside allowed directory roots"},
+		2: {bug: "SM13", err: "Path outside allowed directory roots"},
 	},
 	"roots, empty values":          {0: {bug: "SM13", result: serverDefault}},
 	"roots, temp folder from TMP":  {0: {bug: "SM13", result: serverDefault}},
 	"roots, temp folder from TEMP": {0: {bug: "SM13", result: serverDefault}},
 	"roots, temp folder /":         {0: {bug: "SM13", result: serverDefault}},
 }
-
-// answer is a change's answer that does not depend on the recorded one.
-func answer(v any) func(any) any { return func(any) any { return v } }
 
 // withoutDanglingOut is a recorded folder without its link dangling-out.
 func withoutDanglingOut(recorded any) any {
@@ -279,21 +268,11 @@ func serverDefault(recorded any) any {
 	return out
 }
 
-// changeOps are the calls of the recording that changed files. The file
-// browser only lists and reads (A194), so they are not replayed, and the
-// folder lists hold only the folders it may read. The scenarios in
-// changeScenarios were about changes, and their lists and reads look at
-// what the changes made, so none of their steps is replayed.
-var (
-	changeOps       = map[string]bool{"write": true, "mkdir": true, "rename": true, "delete": true}
-	changeScenarios = map[string]bool{"writes": true, "folders": true, "renames": true, "deletes": true, "the filesystem root writable": true}
-)
-
-// TestNodeFileVectors replays every call the oracle made of the old
-// serverManagement.js on the same tree and the same environment but the
-// changes (changeOps): folder lists, list and read must answer the same
-// values and errors and leave the tree as it was, except where fileChanges
-// says otherwise.
+// TestNodeFileVectors replays the recorded folder lists, lists and reads of
+// the old serverManagement.js on the same tree and the same environment:
+// they must answer the same values and errors and leave the tree as it was,
+// except where fileChanges says otherwise. The file browser only lists and
+// reads (A194), so the folder lists hold only the folders it may read.
 func TestNodeFileVectors(t *testing.T) {
 	raw, err := os.ReadFile("testdata/node_files.json")
 	if err != nil {
@@ -306,9 +285,6 @@ func TestNodeFileVectors(t *testing.T) {
 	uid, gid := float64(os.Getuid()), float64(os.Getgid())
 	steps := 0
 	for _, sc := range rec.Scenarios {
-		if changeScenarios[sc.Name] {
-			continue
-		}
 		t.Run(sc.Name, func(t *testing.T) {
 			// The tree in b, the folders every install may read in sys. The
 			// folder's name must not hold a comma, which separates folders
@@ -328,13 +304,7 @@ func TestNodeFileVectors(t *testing.T) {
 				}
 			}
 			buildTree(t, base, rec.Tree)
-			real := func(a any) string {
-				if m, ok := a.(map[string]any); ok {
-					rep := m["repeat"].([]any)
-					return strings.Repeat(rep[0].(string), int(decimalSize(int64(rep[1].(float64)))))
-				}
-				return strings.ReplaceAll(a.(string), "{B}", base)
-			}
+			real := func(a any) string { return strings.ReplaceAll(a.(string), "{B}", base) }
 			env := map[string]string{}
 			for k, v := range sc.Env {
 				env[k] = real(v)
@@ -345,9 +315,6 @@ func TestNodeFileVectors(t *testing.T) {
 			})
 			start := normalize(treeSnapshot(t, base), base, sys, uid, gid)
 			for i, step := range sc.Steps {
-				if changeOps[step.Op] {
-					continue
-				}
 				steps++
 				change, changed := fileChanges[sc.Name][i]
 				wantErr, wantResult := step.Error, step.Result
@@ -395,7 +362,7 @@ func TestNodeFileVectors(t *testing.T) {
 					var got any
 					_ = json.Unmarshal(b, &got)
 					got = normalize(got, base, sys, uid, gid)
-					want := withMovedFiles(normalize(wantResult, "\x00", "\x01", -1, -1), got)
+					want := normalize(wantResult, "\x00", "\x01", -1, -1)
 					if !reflect.DeepEqual(got, want) {
 						gb, _ := json.Marshal(got)
 						wb, _ := json.Marshal(want)
@@ -413,74 +380,4 @@ func TestNodeFileVectors(t *testing.T) {
 	if steps < 140 {
 		t.Errorf("only %d steps replayed", steps)
 	}
-}
-
-// decimalSize moves a recorded file size next to one of Node's binary
-// limits (8 MiB to edit a file, 256 KiB of a preview) to the same
-// distance from the decimal limit of today (FileMaxBytes, 8 MB;
-// ReadPreviewBytes, 256 kB), so the steps at a limit keep testing it.
-func decimalSize(n int64) int64 {
-	for _, l := range [][2]int64{{8 << 20, FileMaxBytes}, {256 << 10, ReadPreviewBytes}} {
-		if n >= l[0]-16 && n <= l[0]+16 {
-			return n - l[0] + l[1]
-		}
-	}
-	return n
-}
-
-// movedFiles are the files decimalSize moved to a decimal limit, by their
-// path as the results write it.
-var movedFiles = map[string]bool{}
-
-// withMovedFiles is Node's result with what it says of a file decimalSize
-// moved taken from this run's result: its size in a listing, its content
-// in a read. Node's numbers are of the file at the binary limit, which
-// this run does not hold.
-func withMovedFiles(want, got any) any {
-	gotOf := map[string]map[string]any{}
-	var collect func(v any)
-	collect = func(v any) {
-		switch x := v.(type) {
-		case map[string]any:
-			if path, ok := x["path"].(string); ok && movedFiles[path] {
-				gotOf[path] = x
-			}
-			for _, item := range x {
-				collect(item)
-			}
-		case []any:
-			for _, item := range x {
-				collect(item)
-			}
-		}
-	}
-	collect(got)
-	var fix func(v any) any
-	fix = func(v any) any {
-		switch x := v.(type) {
-		case map[string]any:
-			out := map[string]any{}
-			for k, item := range x {
-				out[k] = fix(item)
-			}
-			if path, ok := x["path"].(string); ok && movedFiles[path] {
-				if g, ok := gotOf[path]; ok {
-					for _, k := range []string{"size_bytes", "size", "content", "truncated"} {
-						if _, has := x[k]; has {
-							out[k] = g[k]
-						}
-					}
-				}
-			}
-			return out
-		case []any:
-			out := make([]any, len(x))
-			for i, item := range x {
-				out[i] = fix(item)
-			}
-			return out
-		}
-		return v
-	}
-	return fix(want)
 }
