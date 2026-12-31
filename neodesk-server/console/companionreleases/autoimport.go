@@ -44,6 +44,9 @@ type AutoImportState struct {
 	// LastError is the error of the last failed look, cleared by the next
 	// one that works.
 	LastError string `json:"last_error,omitempty"`
+	// Keep is how many of the newest releases stay (KeepReleases), nil while
+	// nobody chose.
+	Keep *int `json:"keep_releases,omitempty"`
 }
 
 // The results of a look.

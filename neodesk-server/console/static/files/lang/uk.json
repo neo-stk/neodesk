@@ -1398,7 +1398,8 @@
     "action_ticket_sync_enabled": "З’єднання синхронізації тікетів увімкнено",
     "action_ticket_sync_run": "Синхронізацію тікетів запущено",
     "action_ticket_sync_secret_rotated": "Секрет вебхука синхронізації тікетів оновлено",
-    "action_ticket_sync_tested": "З’єднання синхронізації тікетів перевірено"
+    "action_ticket_sync_tested": "З’єднання синхронізації тікетів перевірено",
+    "action_generic_agent_release_removed": "Старі релізи NeoDesk Companion видалено"
   },
   "auditforward": {
     "action_failed": "Не вдалося: {reason}",
@@ -3213,7 +3214,11 @@
     "approved_is": "Затверджено: {version}",
     "approved_none": "Затверджено: поки що жодної",
     "approval_waiting": "{version} очікує затвердження.",
-    "approval_where": "Затвердьте її в групах оновлення нижче."
+    "approval_where": "Затвердьте її в групах оновлення нижче.",
+    "keep_label": "Зберігати найновіші релізи",
+    "keep_all": "Усі",
+    "keep_saved": "Збережено.",
+    "keep_hint": "Старіші імпортовані релізи видаляються, крім того, на який налаштовано групу, та імпортованих за останні 7 днів. Поки імпорт призупинено, нічого не видаляється."
   },
   "cross_platform": {
     "arch_breakdown": "Архітектури процесорів",

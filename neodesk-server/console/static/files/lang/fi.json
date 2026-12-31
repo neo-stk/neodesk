@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "Tikettisynkronoinnin yhteys kytketty päälle",
     "action_ticket_sync_run": "Tikettisynkronointi käynnistetty",
     "action_ticket_sync_secret_rotated": "Tikettisynkronoinnin webhook-salaisuus uusittu",
-    "action_ticket_sync_tested": "Tikettisynkronoinnin yhteys testattu"
+    "action_ticket_sync_tested": "Tikettisynkronoinnin yhteys testattu",
+    "action_generic_agent_release_removed": "Vanhat NeoDesk Companion -julkaisut poistettu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "Hyväksytty: {version}",
     "approved_none": "Hyväksytty: ei vielä mitään",
     "approval_waiting": "{version} odottaa hyväksyntää.",
-    "approval_where": "Hyväksy se alla olevissa päivitysryhmissä."
+    "approval_where": "Hyväksy se alla olevissa päivitysryhmissä.",
+    "keep_label": "Säilytä uusimmat julkaisut",
+    "keep_all": "Kaikki",
+    "keep_saved": "Tallennettu.",
+    "keep_hint": "Vanhemmat tuodut julkaisut poistetaan, paitsi ryhmälle asetettu julkaisu ja viimeisten 7 päivän aikana tuodut. Mitään ei poisteta, kun tuonti on keskeytetty."
   },
   "cross_platform": {
     "arch_breakdown": "Suoritinarkkitehtuurit",

@@ -24,6 +24,7 @@
 		setApproval,
 		setAutoImportPaused,
 		setImportSource,
+		setKeepReleases,
 		type AutoImport,
 		type CompanionAvailable,
 		type CompanionRelease,
@@ -180,6 +181,7 @@
 	function showAuto(state: AutoImport) {
 		auto = state;
 		autoOn = !state.paused && !state.off;
+		keep = String(state.keep_releases ?? '');
 		autoError = null;
 	}
 
@@ -209,6 +211,33 @@
 			autoStatus = { message: why(err), tone: 'error' };
 		} finally {
 			pausing = false;
+		}
+	}
+
+	/** The newest releases that stay, as the select has it; '0' is all */
+	let keep = $state('');
+	let keeping = $state(false);
+	const KEEP_CHOICES = [1, 2, 3, 5, 10];
+	const keepOptions = $derived(
+		[...new Set([...KEEP_CHOICES, auto?.keep_releases ?? 0])]
+			.filter((n) => n > 0)
+			.sort((a, b) => a - b)
+			.map((n) => ({ value: String(n), label: formatNumber(n) }))
+			.concat({ value: '0', label: t('companion.keep_all') })
+	);
+
+	async function changeKeep(value: string) {
+		if (keeping) return;
+		keeping = true;
+		autoStatus = { message: '', tone: 'neutral' };
+		try {
+			showAuto(await setKeepReleases(Number(value)));
+			autoStatus = { message: t('companion.keep_saved'), tone: 'ok' };
+		} catch (err) {
+			keep = String(auto?.keep_releases ?? '');
+			autoStatus = { message: why(err), tone: 'error' };
+		} finally {
+			keeping = false;
 		}
 	}
 
@@ -687,6 +716,23 @@
 								/>
 								<FormStatus message={autoStatus.message} tone={autoStatus.tone} />
 							</div>
+							{#if auto.keep_releases != null}
+								<div class="companion-keep">
+									<label class="option-label" for="companion-keep">{t('companion.keep_label')}</label>
+									<span class="option-field"
+										><Select
+											id="companion-keep"
+											width="short"
+											options={keepOptions}
+											bind:value={keep}
+											disabled={keeping}
+											aria-describedby="companion-keep-hint"
+											onchange={(e) => void changeKeep(e.currentTarget.value)}
+										/></span
+									>
+									<p id="companion-keep-hint" class="text-muted">{t('companion.keep_hint')}</p>
+								</div>
+							{/if}
 
 							<dl class="facts companion-auto-facts" aria-live="polite">
 								<dt>{t('companion.auto_state_label')}</dt>
@@ -850,13 +896,14 @@
 		gap: var(--space-4);
 		max-width: 880px;
 	}
-	.companion-options .option {
+	.companion-options .option,
+	.companion-keep {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
 		min-width: 0;
 	}
-	.companion-options .option-label {
+	.option-label {
 		font-weight: var(--strong);
 	}
 	.companion-options .choices {
@@ -868,11 +915,12 @@
 		border: 0;
 		min-width: 0;
 	}
-	.companion-options .option-field {
+	.option-field {
 		display: flex;
 		min-width: 0;
 	}
-	.companion-options p {
+	.companion-options p,
+	.companion-keep p {
 		margin: 0;
 	}
 	.companion-waiting {

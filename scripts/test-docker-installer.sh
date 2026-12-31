@@ -609,6 +609,13 @@ test_old_backup_restores() (
     mgr 'backup_volumes' > /dev/null 2>&1 || fail "the backup failed"
     grep -q '^run .*-v neodesk-data:/backup/neodesk:ro .*czf /out/neodesk-[0-9-]*\.tar\.gz -C /backup neodesk console' "$CALLS" \
         || fail "a backup does not hold the folders neodesk and console: $(grep '^run' "$CALLS")"
+    if grep -q -- '--exclude' "$CALLS"; then fail "a backup made by hand leaves something out: $(grep '^run' "$CALLS")"; fi
+    # An update's backup leaves the imported Companion releases out, and the
+    # restore keeps them
+    : > "$CALLS"
+    mgr "backup_volumes '$NEODESK_DIR'" > /dev/null 2>&1 || fail "the update's backup failed"
+    grep -q '^run .*--exclude=console/modules/neodesk-companion-releases .*-C /backup neodesk console' "$CALLS" \
+        || fail "an update's backup holds the Companion releases: $(grep '^run' "$CALLS")"
     : > "$CALLS"
     tar czf "$NEODESK_DIR/backups/neodesk-20260101-000000.tar.gz" -C "$NEODESK_DIR" .env
     mgr "restore_volumes '$NEODESK_DIR/backups/neodesk-20260101-000000.tar.gz'" > /dev/null 2>&1 || fail "the restore failed"

@@ -1384,7 +1384,8 @@
     "action_ticket_sync_enabled": "Připojení synchronizace tiketů zapnuto",
     "action_ticket_sync_run": "Synchronizace tiketů spuštěna ručně",
     "action_ticket_sync_secret_rotated": "Tajný klíč webhooku synchronizace tiketů obnoven",
-    "action_ticket_sync_tested": "Připojení synchronizace tiketů otestováno"
+    "action_ticket_sync_tested": "Připojení synchronizace tiketů otestováno",
+    "action_generic_agent_release_removed": "Stará vydání NeoDesk Companion odebrána"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",
@@ -3194,7 +3195,11 @@
     "approved_is": "Schváleno: {version}",
     "approved_none": "Schváleno: zatím žádné",
     "approval_waiting": "{version} čeká na schválení.",
-    "approval_where": "Schvalte je v níže uvedených skupinách aktualizací."
+    "approval_where": "Schvalte je v níže uvedených skupinách aktualizací.",
+    "keep_label": "Ponechat nejnovější vydání",
+    "keep_all": "Všechna",
+    "keep_saved": "Uloženo.",
+    "keep_hint": "Starší importovaná vydání se odeberou, kromě vydání nastaveného pro skupinu a vydání importovaných v posledních 7 dnech. Dokud je import pozastaven, nic se neodebírá."
   },
   "cross_platform": {
     "arch_breakdown": "Architektury procesorů",

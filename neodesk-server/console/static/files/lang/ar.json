@@ -1407,7 +1407,8 @@
     "action_ticket_sync_enabled": "تم تشغيل اتصال مزامنة التذاكر",
     "action_ticket_sync_run": "تم طلب تشغيل مزامنة التذاكر",
     "action_ticket_sync_secret_rotated": "تم تدوير سر ويب هوك مزامنة التذاكر",
-    "action_ticket_sync_tested": "تم اختبار اتصال مزامنة التذاكر"
+    "action_ticket_sync_tested": "تم اختبار اتصال مزامنة التذاكر",
+    "action_generic_agent_release_removed": "تمت إزالة إصدارات NeoDesk Companion القديمة"
   },
   "auditforward": {
     "action_failed": "لم تنجح العملية: {reason}",
@@ -3227,7 +3228,11 @@
     "approved_is": "تمت الموافقة: {version}",
     "approved_none": "تمت الموافقة: لا شيء بعد",
     "approval_waiting": "{version} بانتظار الموافقة.",
-    "approval_where": "وافق عليه في مجموعات التحديث أدناه."
+    "approval_where": "وافق عليه في مجموعات التحديث أدناه.",
+    "keep_label": "الاحتفاظ بأحدث الإصدارات",
+    "keep_all": "الكل",
+    "keep_saved": "تم الحفظ.",
+    "keep_hint": "تُزال الإصدارات المستوردة الأقدم، ما عدا إصدارًا ضُبطت عليه مجموعة والإصدارات المستوردة في آخر 7 أيام. لا يُزال شيء أثناء إيقاف الاستيراد مؤقتًا."
   },
   "cross_platform": {
     "arch_breakdown": "معماريات المعالج",

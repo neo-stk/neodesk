@@ -576,5 +576,6 @@ var auditRows = []def{
 	row(765, "ticket_sync_run", Admin, 3, tNone, "Ticket sync run requested"),
 	row(766, "ticket_sync_secret_rotated", Admin, 7, tConfig, "Ticket sync webhook secret rotated"),
 	row(767, "ticket_sync_tested", Admin, 3, tNone, "Ticket sync connection tested"),
+	row(769, "generic_agent_release_removed", Fleet, 3, tNone, "Old NeoDesk Companion releases removed").anonymous(),
 	row(768, "signon_link_cleared", SignIn, 5, tAuthChange, "Single sign-on link of an account cleared by an admin").about(),
 }

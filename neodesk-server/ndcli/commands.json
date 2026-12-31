@@ -365,7 +365,7 @@
   },
   {
    "name": "companion auto-import-set",
-   "summary": "Pause or resume the automatic import of NeoDesk Companion releases.",
+   "summary": "Pause or resume the automatic import of NeoDesk Companion releases, or choose how many stay (keep_releases, 0 for all).",
    "route": "PUT /api/companion-releases/auto-import",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
    "permission": "enrollment.manage"

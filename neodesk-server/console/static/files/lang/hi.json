@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "टिकट सिंक कनेक्शन चालू किया गया",
     "action_ticket_sync_run": "टिकट सिंक चलाने का अनुरोध",
     "action_ticket_sync_secret_rotated": "टिकट सिंक वेबहुक सीक्रेट बदला गया",
-    "action_ticket_sync_tested": "टिकट सिंक कनेक्शन का परीक्षण किया गया"
+    "action_ticket_sync_tested": "टिकट सिंक कनेक्शन का परीक्षण किया गया",
+    "action_generic_agent_release_removed": "पुरानी NeoDesk Companion रिलीज़ हटाई गईं"
   },
   "auditforward": {
     "action_failed": "यह नहीं हो सका: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "स्वीकृत: {version}",
     "approved_none": "स्वीकृत: अभी कोई नहीं",
     "approval_waiting": "{version} स्वीकृति की प्रतीक्षा कर रही है।",
-    "approval_where": "इसे नीचे दिए गए अपडेट समूहों में स्वीकृत करें।"
+    "approval_where": "इसे नीचे दिए गए अपडेट समूहों में स्वीकृत करें।",
+    "keep_label": "सबसे नई रिलीज़ रखें",
+    "keep_all": "सभी",
+    "keep_saved": "सहेजा गया।",
+    "keep_hint": "पुरानी आयात की गई रिलीज़ हटा दी जाती हैं, सिवाय उसके जिस पर कोई समूह सेट है और उनके जो पिछले 7 दिनों में आयात हुईं। आयात रुका होने पर कुछ नहीं हटाया जाता।"
   },
   "cross_platform": {
     "arch_breakdown": "प्रोसेसर आर्किटेक्चर",

@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "เปิดการเชื่อมต่อการซิงค์ตั๋วแล้ว",
     "action_ticket_sync_run": "สั่งซิงค์ตั๋วแล้ว",
     "action_ticket_sync_secret_rotated": "เปลี่ยนความลับเว็บฮุคการซิงค์ตั๋วแล้ว",
-    "action_ticket_sync_tested": "ทดสอบการเชื่อมต่อการซิงค์ตั๋วแล้ว"
+    "action_ticket_sync_tested": "ทดสอบการเชื่อมต่อการซิงค์ตั๋วแล้ว",
+    "action_generic_agent_release_removed": "นำรุ่นเก่าของ NeoDesk Companion ออกแล้ว"
   },
   "auditforward": {
     "action_failed": "ดำเนินการไม่สำเร็จ: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "อนุมัติแล้ว: {version}",
     "approved_none": "อนุมัติแล้ว: ยังไม่มี",
     "approval_waiting": "{version} กำลังรอการอนุมัติ",
-    "approval_where": "อนุมัติในกลุ่มอัปเดตด้านล่าง"
+    "approval_where": "อนุมัติในกลุ่มอัปเดตด้านล่าง",
+    "keep_label": "เก็บรุ่นล่าสุดไว้",
+    "keep_all": "ทั้งหมด",
+    "keep_saved": "บันทึกแล้ว",
+    "keep_hint": "รุ่นเก่าที่นำเข้าจะถูกลบ ยกเว้นรุ่นที่กำหนดให้กลุ่มและรุ่นที่นำเข้าใน 7 วันที่ผ่านมา จะไม่มีการลบระหว่างที่หยุดนำเข้าชั่วคราว"
   },
   "cross_platform": {
     "arch_breakdown": "สถาปัตยกรรมโปรเซสเซอร์",

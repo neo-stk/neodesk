@@ -1376,7 +1376,8 @@
     "action_ticket_sync_enabled": "チケット同期接続を有効化",
     "action_ticket_sync_run": "チケット同期を手動実行",
     "action_ticket_sync_secret_rotated": "チケット同期Webhookシークレットを更新",
-    "action_ticket_sync_tested": "チケット同期接続をテスト"
+    "action_ticket_sync_tested": "チケット同期接続をテスト",
+    "action_generic_agent_release_removed": "古い NeoDesk Companion リリースを削除"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",
@@ -3181,7 +3182,11 @@
     "approved_is": "承認済み: {version}",
     "approved_none": "承認済み: まだなし",
     "approval_waiting": "{version} は承認待ちです。",
-    "approval_where": "下の更新グループで承認してください。"
+    "approval_where": "下の更新グループで承認してください。",
+    "keep_label": "最新のリリースを残す数",
+    "keep_all": "すべて",
+    "keep_saved": "保存しました。",
+    "keep_hint": "インポート済みの古いリリースは削除されます。グループに設定されているリリースと、過去7日以内にインポートしたリリースは残ります。インポートの一時停止中は何も削除されません。"
   },
   "cross_platform": {
     "arch_breakdown": "プロセッサアーキテクチャ",

@@ -104,6 +104,8 @@ export const AutoImport = v.looseObject({
 	last_import: v.optional(v.nullable(v.string()), ''),
 	last_import_at: v.optional(v.nullable(v.string()), ''),
 	last_error: v.optional(v.nullable(v.string()), ''),
+	/** How many of the newest releases stay, 0 for all (null from an older server) */
+	keep_releases: v.optional(v.nullable(v.number()), null),
 	interval_hours: v.optional(v.nullable(v.number()), 6),
 	/** An import runs, by hand or the automatic one */
 	importing: v.optional(v.nullable(v.boolean()), false),
@@ -122,6 +124,11 @@ export async function getAutoImport(signal?: AbortSignal): Promise<AutoImport> {
 /** Pause or resume the automatic import; importing by hand works either way */
 export async function setAutoImportPaused(paused: boolean): Promise<AutoImport> {
 	return api(AutoImport, '/api/companion-releases/auto-import', { method: 'PUT', body: { paused } });
+}
+
+/** How many of the newest imported releases stay; 0 keeps all */
+export async function setKeepReleases(keep_releases: number): Promise<AutoImport> {
+	return api(AutoImport, '/api/companion-releases/auto-import', { method: 'PUT', body: { keep_releases } });
 }
 
 /** Where releases are imported from: GitHub, a server folder or an HTTPS mirror */

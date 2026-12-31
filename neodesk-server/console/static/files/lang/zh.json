@@ -1376,7 +1376,8 @@
     "action_ticket_sync_enabled": "工单同步连接已启用",
     "action_ticket_sync_run": "已请求执行工单同步",
     "action_ticket_sync_secret_rotated": "工单同步 Webhook 密钥已轮换",
-    "action_ticket_sync_tested": "工单同步连接已测试"
+    "action_ticket_sync_tested": "工单同步连接已测试",
+    "action_generic_agent_release_removed": "已移除旧的 NeoDesk Companion 发行版"
   },
   "auditforward": {
     "action_failed": "操作失败：{reason}",
@@ -3181,7 +3182,11 @@
     "approved_is": "已批准：{version}",
     "approved_none": "已批准：尚无",
     "approval_waiting": "{version} 正在等待批准。",
-    "approval_where": "请在下方的更新组中批准。"
+    "approval_where": "请在下方的更新组中批准。",
+    "keep_label": "保留最新发行版",
+    "keep_all": "全部",
+    "keep_saved": "已保存。",
+    "keep_hint": "较旧的已导入发行版会被移除，但分组所设定的发行版和最近 7 天内导入的发行版会保留。导入暂停期间不会移除任何发行版。"
   },
   "cross_platform": {
     "arch_breakdown": "处理器架构",

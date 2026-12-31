@@ -1382,7 +1382,8 @@
     "action_ticket_sync_enabled": "Jegy-szinkronizációs kapcsolat bekapcsolva",
     "action_ticket_sync_run": "Jegy-szinkronizáció elindítva",
     "action_ticket_sync_secret_rotated": "Jegy-szinkronizációs webhook titkos kulcs megújítva",
-    "action_ticket_sync_tested": "Jegy-szinkronizációs kapcsolat tesztelve"
+    "action_ticket_sync_tested": "Jegy-szinkronizációs kapcsolat tesztelve",
+    "action_generic_agent_release_removed": "Régi NeoDesk Companion-kiadások eltávolítva"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",
@@ -3187,7 +3188,11 @@
     "approved_is": "Jóváhagyva: {version}",
     "approved_none": "Jóváhagyva: még egyik sem",
     "approval_waiting": "A(z) {version} jóváhagyásra vár.",
-    "approval_where": "Hagyd jóvá az alábbi frissítési csoportokban."
+    "approval_where": "Hagyd jóvá az alábbi frissítési csoportokban.",
+    "keep_label": "A legújabb kiadások megtartása",
+    "keep_all": "Mind",
+    "keep_saved": "Mentve.",
+    "keep_hint": "A régebbi importált kiadások törlődnek, kivéve azt, amelyre egy csoport be van állítva, és az elmúlt 7 napban importáltakat. Amíg az importálás szünetel, semmi sem törlődik."
   },
   "cross_platform": {
     "arch_breakdown": "Processzor-architektúrák",
