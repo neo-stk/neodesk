@@ -146,9 +146,9 @@ echo "Checking the pack and dashboard scripts with shellcheck"
 shellcheck_image=koalaman/shellcheck:v0.10.0
 shellcheck_digest=sha256:2097951f02e735b613f4a34de20c40f937a6c8f18ecb170612c88c34517221fb
 docker run --rm --name "$run-shellcheck" --network none --mount "type=bind,source=$repo,target=/mnt,readonly" \
-    "$shellcheck_image@$shellcheck_digest" /mnt/contrib/wazuh/{install,check,agent-check}.sh \
+    "$shellcheck_image@$shellcheck_digest" /mnt/contrib/wazuh/{install,check,ready,agent-check}.sh \
     /mnt/contrib/wazuh/dashboards/{import,check}.sh /mnt/contrib/wazuh/integrations/check.sh \
-    /mnt/.github/test-wazuh/up.sh || fail "shellcheck"
+    /mnt/.github/test-wazuh/{up,lib}.sh || fail "shellcheck"
 
 echo "Running the installer's own tests"
 python3 "$here/neodesk_pack.py" selftest || fail "neodesk_pack.py selftest"
@@ -247,32 +247,8 @@ else
     clock_env=()
 fi
 
-# ready <container> <seconds>: analysisd, remoted and logcollector run and
-# the logtest socket answers
-ready() {
-    local c="$1" end=$((SECONDS + $2))
-    # wazuh-control status exits 1 while any daemon is off, also the ones
-    # this setup never starts. The logtest socket can exist while analysisd
-    # still refuses connections (seen on 4.10.5 right after a restart), so
-    # the last test is a real logtest request
-    until docker exec "$c" sh -c 'test -S /var/ossec/queue/sockets/logtest || exit 1
-            st="$(/var/ossec/bin/wazuh-control status || true)"
-            for d in analysisd remoted logcollector; do echo "$st" | grep -q "wazuh-$d is running" || exit 1; done' \
-            >/dev/null 2>&1 &&
-        docker exec "$c" "$py" -c 'import sys
-sys.path.insert(0, "/neodesk")
-import neodesk_pack as n
-s = n.Session("/var/ossec/queue/sockets/logtest")
-s.process("Dec  5 10:15:00 desk-01 check: ready", "syslog", "check")
-s.close()' >/dev/null 2>&1; do
-        if [ "$SECONDS" -ge "$end" ]; then
-            docker logs --tail 80 "$c" 2>&1 || true
-            echo "  the manager's logtest didn't answer within $2 s"
-            return 1
-        fi
-        sleep 3
-    done
-}
+# shellcheck disable=SC1091
+. "$here/ready.sh"
 
 rules=/var/ossec/etc/rules
 decoders=/var/ossec/etc/decoders
