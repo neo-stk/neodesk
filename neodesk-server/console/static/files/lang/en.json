@@ -2068,7 +2068,8 @@
         "restored_unknown": "This server does not know what was revoked or disabled after the backup was made. Check the API tokens, accounts, invites and device tokens.",
         "restored_org_accounts": "These accounts of organizations had been deleted on this server. They are back without a password. To let one sign in, set a new one with neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
         "restored_no_way_in": "If no account from the backup can sign in, set a new password on the server itself: neodesk-server reset-password",
-        "restored_accounts_enabled": "These accounts had been deleted on this server. They are back and can sign in: {names}"
+        "restored_accounts_enabled": "These accounts had been deleted on this server. They are back and can sign in: {names}",
+        "table_chat": "Chat messages"
     },
     "branding": {
         "app_name": "Application name",
@@ -11648,6 +11649,11 @@
             "go_back_message": "The update service puts {version} back with the database as it was before the last update. Changes made since that update are lost.",
             "go_back_title": "Go back to NeoDesk {version}?",
             "install_message": "The update service verifies the release, makes a backup, installs it and restarts the server. If the new version does not answer, the old one comes back with its database.",
+            "lacks_changed": "What the backup can't read has changed. Load the page again.",
+            "lacks_confirm": "The backup for this update won't have this: {missing}.",
+            "lacks_hint": "If the update fails, the old version comes back. If you have to restore the backup after that, this is lost: {missing}. Take a snapshot of the VM first if you can. The switch is off again after this update.",
+            "lacks_note": "Nothing was changed. The backup before the update could not read this:",
+            "lacks_switch": "Update once without a complete backup",
             "os_checked": "Checked",
             "os_clock": "Clock",
             "os_clock_not_synced": "Not synced",

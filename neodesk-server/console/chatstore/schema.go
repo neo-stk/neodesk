@@ -229,6 +229,15 @@ func Ensure(ctx context.Context, db *store.DB) error {
 			return fmt.Errorf("chat: index: %w", err)
 		}
 	}
+	// Only the first run reads the messages: a damaged table doesn't keep the
+	// console, where it can be dealt with, from starting
+	var noted int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM chat_settings WHERE key = ?`, keyReadBaseline).Scan(&noted); err != nil {
+		return fmt.Errorf("chat: read baseline: %w", err)
+	}
+	if noted > 0 {
+		return nil
+	}
 	var newest int64
 	if err := db.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM chat_messages`).Scan(&newest); err != nil {
 		return fmt.Errorf("chat: newest message: %w", err)

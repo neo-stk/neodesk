@@ -2068,7 +2068,8 @@
     "restored_unknown": "Questo server non sa che cosa è stato revocato o disattivato dopo il backup. Controlla token API, account, inviti e token dei dispositivi.",
     "restored_org_accounts": "Questi account di organizzazioni erano stati eliminati su questo server. Sono tornati senza password. Per consentire l'accesso a uno di essi, impostane una nuova con neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Se nessun account del backup riesce ad accedere, imposta una nuova password sul server stesso: neodesk-server reset-password",
-    "restored_accounts_enabled": "Questi account erano stati eliminati su questo server. Sono tornati e possono accedere: {names}"
+    "restored_accounts_enabled": "Questi account erano stati eliminati su questo server. Sono tornati e possono accedere: {names}",
+    "table_chat": "Messaggi della chat"
   },
   "branding": {
     "app_name": "Nome applicazione",
@@ -11648,6 +11649,11 @@
       "go_back_message": "Il servizio di aggiornamento ripristina {version} con il database com'era prima dell'ultimo aggiornamento. Le modifiche successive andranno perse.",
       "go_back_title": "Tornare a NeoDesk {version}?",
       "install_message": "Il servizio di aggiornamento verifica la versione, crea un backup, la installa e riavvia il server. Se la nuova versione non risponde, viene ripristinata quella precedente con il suo database.",
+      "lacks_changed": "Ciò che il backup non può leggere è cambiato. Ricarica la pagina.",
+      "lacks_confirm": "Nel backup per questo aggiornamento mancherà: {missing}.",
+      "lacks_hint": "Se l'aggiornamento non riesce, torna la versione precedente. Se poi devi ripristinare il backup, questo va perso: {missing}. Se puoi, crea prima uno snapshot della macchina virtuale. Dopo questo aggiornamento l'interruttore è di nuovo spento.",
+      "lacks_note": "Non è stato modificato nulla. Il backup prima dell'aggiornamento non ha potuto leggere questo:",
+      "lacks_switch": "Aggiorna una volta senza un backup completo",
       "os_checked": "Controllato",
       "os_clock": "Orologio",
       "os_clock_not_synced": "Non sincronizzato",

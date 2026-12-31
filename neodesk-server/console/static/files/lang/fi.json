@@ -2074,7 +2074,8 @@
     "restored_unknown": "Tämä palvelin ei tiedä, mitä on peruttu tai poistettu käytöstä varmuuskopion tekemisen jälkeen. Tarkista API-tunnukset, tilit, kutsut ja laitetunnukset.",
     "restored_org_accounts": "Nämä organisaatioiden tilit oli poistettu tältä palvelimelta. Ne ovat palanneet ilman salasanaa. Aseta uusi komennolla neodesk organizations user-set ORG-ID USER-ID -f password=..., jotta tilillä voi kirjautua: {names}",
     "restored_no_way_in": "Jos millään varmuuskopion tilillä ei voi kirjautua, aseta uusi salasana itse palvelimella: neodesk-server reset-password",
-    "restored_accounts_enabled": "Nämä tilit oli poistettu tältä palvelimelta. Ne ovat palanneet, ja niillä voi kirjautua: {names}"
+    "restored_accounts_enabled": "Nämä tilit oli poistettu tältä palvelimelta. Ne ovat palanneet, ja niillä voi kirjautua: {names}",
+    "table_chat": "Keskusteluviestit"
   },
   "branding": {
     "app_name": "Sovelluksen nimi",
@@ -11654,6 +11655,11 @@
       "go_back_message": "Päivityspalvelu palauttaa version {version} ja tietokannan viimeistä päivitystä edeltäneeseen tilaan. Sen jälkeen tehdyt muutokset menetetään.",
       "go_back_title": "Palataanko NeoDesk-versioon {version}?",
       "install_message": "Päivityspalvelu tarkistaa julkaisun, tekee varmuuskopion, asentaa sen ja käynnistää palvelimen uudelleen. Jos uusi versio ei vastaa, vanha palautetaan tietokantoineen.",
+      "lacks_changed": "Se, mitä varmuuskopio ei voi lukea, on muuttunut. Lataa sivu uudelleen.",
+      "lacks_confirm": "Tämän päivityksen varmuuskopiosta puuttuu: {missing}.",
+      "lacks_hint": "Jos päivitys epäonnistuu, vanha versio palaa. Jos sen jälkeen joudut palauttamaan varmuuskopion, tämä menetetään: {missing}. Ota ensin tilannevedos virtuaalikoneesta, jos voit. Kytkin on taas pois päältä tämän päivityksen jälkeen.",
+      "lacks_note": "Mitään ei muutettu. Päivitystä edeltävä varmuuskopio ei voinut lukea tätä:",
+      "lacks_switch": "Päivitä kerran ilman täydellistä varmuuskopiota",
       "os_checked": "Tarkistettu",
       "os_clock": "Kello",
       "os_clock_not_synced": "Ei synkronoitu",

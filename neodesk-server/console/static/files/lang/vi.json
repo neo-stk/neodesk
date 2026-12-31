@@ -2074,7 +2074,8 @@
     "restored_unknown": "Máy chủ này không biết những gì đã bị thu hồi hoặc tắt sau khi tạo bản sao lưu. Hãy kiểm tra token API, tài khoản, lời mời và token thiết bị.",
     "restored_org_accounts": "Các tài khoản tổ chức này đã bị xóa trên máy chủ này. Chúng đã trở lại nhưng không có mật khẩu. Để một tài khoản có thể đăng nhập, hãy đặt mật khẩu mới bằng neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Nếu không tài khoản nào trong bản sao lưu đăng nhập được, hãy đặt mật khẩu mới ngay trên máy chủ: neodesk-server reset-password",
-    "restored_accounts_enabled": "Các tài khoản này đã bị xóa trên máy chủ này. Chúng đã trở lại và có thể đăng nhập: {names}"
+    "restored_accounts_enabled": "Các tài khoản này đã bị xóa trên máy chủ này. Chúng đã trở lại và có thể đăng nhập: {names}",
+    "table_chat": "Tin nhắn trò chuyện"
   },
   "branding": {
     "app_name": "Tên ứng dụng",
@@ -11654,6 +11655,11 @@
       "go_back_message": "Dịch vụ cập nhật sẽ khôi phục {version} cùng cơ sở dữ liệu trước lần cập nhật cuối. Mọi thay đổi sau đó sẽ bị mất.",
       "go_back_title": "Quay lại NeoDesk {version}?",
       "install_message": "Dịch vụ cập nhật xác minh bản phát hành, tạo bản sao lưu, cài đặt và khởi động lại máy chủ. Nếu phiên bản mới không phản hồi, bản cũ cùng cơ sở dữ liệu sẽ được khôi phục.",
+      "lacks_changed": "Những gì bản sao lưu không đọc được đã thay đổi. Hãy tải lại trang.",
+      "lacks_confirm": "Bản sao lưu cho lần cập nhật này sẽ không có: {missing}.",
+      "lacks_hint": "Nếu cập nhật thất bại, phiên bản cũ sẽ trở lại. Nếu sau đó bạn phải khôi phục bản sao lưu, mục này sẽ mất: {missing}. Nếu có thể, hãy tạo snapshot của máy ảo trước. Công tắc sẽ tắt lại sau lần cập nhật này.",
+      "lacks_note": "Chưa thay đổi gì. Bản sao lưu trước khi cập nhật không đọc được mục này:",
+      "lacks_switch": "Cập nhật một lần khi không có bản sao lưu đầy đủ",
       "os_checked": "Đã kiểm tra",
       "os_clock": "Đồng hồ",
       "os_clock_not_synced": "Chưa đồng bộ",

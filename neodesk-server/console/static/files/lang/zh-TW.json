@@ -2068,7 +2068,8 @@
     "restored_unknown": "此伺服器不知道建立備份後有哪些項目被撤銷或停用。請檢查 API 權杖、帳戶、邀請和裝置權杖。",
     "restored_org_accounts": "這些組織帳號先前已在此伺服器上刪除。它們已復原但沒有密碼。若要讓某個帳號登入，請使用 neodesk organizations user-set ORG-ID USER-ID -f password=... 設定新密碼：{names}",
     "restored_no_way_in": "如果備份中沒有任何帳號可以登入，請直接在伺服器上設定新密碼：neodesk-server reset-password",
-    "restored_accounts_enabled": "這些帳號先前已在此伺服器上刪除。它們已復原並且可以登入：{names}"
+    "restored_accounts_enabled": "這些帳號先前已在此伺服器上刪除。它們已復原並且可以登入：{names}",
+    "table_chat": "聊天訊息"
   },
   "branding": {
     "app_name": "應用名稱",
@@ -11652,6 +11653,11 @@
       "go_back_message": "更新服務將還原 {version} 以及上次更新前的資料庫。之後所做的變更將會遺失。",
       "go_back_title": "要回到 NeoDesk {version} 嗎？",
       "install_message": "更新服務將驗證發行版、建立備份、安裝並重新啟動伺服器。若新版本無回應，將連同資料庫還原為舊版本。",
+      "lacks_changed": "備份無法讀取的內容已變更。請重新載入頁面。",
+      "lacks_confirm": "此次更新的備份將不包含：{missing}。",
+      "lacks_hint": "如果更新失敗，舊版本會恢復。如果之後需要還原備份，以下內容將遺失：{missing}。如果可以，請先為虛擬機器建立快照。此次更新後，開關會再次關閉。",
+      "lacks_note": "未變更任何內容。更新前的備份無法讀取以下內容：",
+      "lacks_switch": "僅此一次在沒有完整備份的情況下更新",
       "os_checked": "檢查時間",
       "os_clock": "時鐘",
       "os_clock_not_synced": "未同步",

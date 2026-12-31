@@ -170,6 +170,28 @@ func TestApplianceGuardsAndFlows(t *testing.T) {
 		}
 	}
 
+	// Without a complete backup only for what the last update stopped for
+	accept := func() routetest.Answer {
+		return admin.Do("POST", "/api/settings/updates/appliance/install", `{"version":"4.2.0","accept_missing":["chat_messages"],"password":"`+applianceTestPassword+`"}`)
+	}
+	if res := accept(); res.Status != http.StatusConflict || !strings.Contains(res.Body, `"code":"missing_changed"`) || updater.ApplianceRequestWaits(w.DataDir) {
+		t.Errorf("accepted what no update stopped for: %d %s, want 409 and no request", res.Status, res.Body)
+	}
+	if err := updater.WriteApplianceResult(w.DataDir, updater.ApplianceResult{Outcome: updater.OutcomeFailed, Reason: updater.ReasonBackupLacks,
+		Missing: []updater.MissingPart{{Name: "chat_messages", Reason: "damaged"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if res := accept(); res.Status != http.StatusAccepted {
+		t.Fatalf("accept what the last update stopped for: %d %s, want 202", res.Status, res.Body)
+	}
+	if req, err := updater.TakeApplianceRequest(w.DataDir); err != nil || len(req.AcceptMissing) != 1 || req.AcceptMissing[0] != "chat_messages" {
+		t.Fatalf("request %+v %v doesn't name what is accepted", req, err)
+	}
+	var entry string
+	if err := w.DB.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'system_update' ORDER BY id DESC LIMIT 1`).Scan(&entry); err != nil || !strings.Contains(entry, "without a complete backup") || !strings.Contains(entry, "chat_messages") {
+		t.Errorf("audit entry %q (%v) doesn't say what the backup lacks", entry, err)
+	}
+
 	goodTar := admin.Do("POST", "/api/settings/updates/appliance/upload", bundle("4.2.0"),
 		"Content-Type", "application/x-tar", "X-Confirm-Password", applianceTestPassword)
 	if goodTar.Status != http.StatusAccepted {

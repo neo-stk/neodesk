@@ -66795,7 +66795,7 @@
    "post": {
     "operationId": "updatesApplianceInstall",
     "summary": "Install an online update on the VM appliance",
-    "description": "Queues a signed appliance bundle update for the host update service. Requires password or second-factor confirmation in a browser session.",
+    "description": "Queues a signed appliance bundle update for the host update service. Requires password or second-factor confirmation in a browser session. When the backup before the last update could not read everything, last_result.missing of the appliance view names it; accept_missing with those names lets this one update go on without them in its backup.",
     "tags": [
      "updates"
     ],
@@ -66946,7 +66946,7 @@
    "post": {
     "operationId": "updatesApplianceUpload",
     "summary": "Upload a signed offline VM appliance update bundle",
-    "description": "Verifies and stages an uploaded neodesk-appliance-VERSION-linux-amd64.tar bundle for installation by the host update service. Requires password or second-factor confirmation headers in a browser session.",
+    "description": "Verifies and stages an uploaded neodesk-appliance-VERSION-linux-amd64.tar bundle for installation by the host update service. Requires password or second-factor confirmation headers in a browser session. The X-Accept-Missing header takes the same names as accept_missing of the online update, separated by commas.",
     "tags": [
      "updates"
     ],

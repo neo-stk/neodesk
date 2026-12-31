@@ -2074,7 +2074,8 @@
     "restored_unknown": "Den här servern vet inte vad som återkallades eller inaktiverades efter att säkerhetskopian gjordes. Kontrollera API-token, konton, inbjudningar och enhetstoken.",
     "restored_org_accounts": "De här organisationskontona hade tagits bort på den här servern. De är tillbaka utan lösenord. Ange ett nytt med neodesk organizations user-set ORG-ID USER-ID -f password=... för att ett konto ska kunna logga in: {names}",
     "restored_no_way_in": "Om inget konto från säkerhetskopian kan logga in anger du ett nytt lösenord på själva servern: neodesk-server reset-password",
-    "restored_accounts_enabled": "De här kontona hade tagits bort på den här servern. De är tillbaka och kan logga in: {names}"
+    "restored_accounts_enabled": "De här kontona hade tagits bort på den här servern. De är tillbaka och kan logga in: {names}",
+    "table_chat": "Chattmeddelanden"
   },
   "branding": {
     "app_name": "Applikationsnamn",
@@ -11654,6 +11655,11 @@
       "go_back_message": "Uppdateringstjänsten återställer {version} med databasen som den var före senaste uppdateringen. Ändringar sedan dess går förlorade.",
       "go_back_title": "Gå tillbaka till NeoDesk {version}?",
       "install_message": "Uppdateringstjänsten verifierar utgåvan, skapar en säkerhetskopia, installerar den och startar om servern. Om den nya versionen inte svarar återställs den gamla med sin databas.",
+      "lacks_changed": "Det som säkerhetskopian inte kan läsa har ändrats. Läs in sidan igen.",
+      "lacks_confirm": "Säkerhetskopian för den här uppdateringen kommer att sakna detta: {missing}.",
+      "lacks_hint": "Om uppdateringen misslyckas kommer den gamla versionen tillbaka. Om du sedan måste återställa säkerhetskopian går detta förlorat: {missing}. Ta först en ögonblicksbild av den virtuella maskinen om du kan. Reglaget är av igen efter den här uppdateringen.",
+      "lacks_note": "Ingenting ändrades. Säkerhetskopian före uppdateringen kunde inte läsa detta:",
+      "lacks_switch": "Uppdatera en gång utan fullständig säkerhetskopia",
       "os_checked": "Kontrollerad",
       "os_clock": "Klocka",
       "os_clock_not_synced": "Inte synkroniserad",

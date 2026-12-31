@@ -2084,7 +2084,8 @@
     "restored_unknown": "Acest server nu știe ce a fost revocat sau dezactivat după crearea backupului. Verifică tokenurile API, conturile, invitațiile și tokenurile de dispozitiv.",
     "restored_org_accounts": "Aceste conturi ale organizațiilor fuseseră șterse pe acest server. Au revenit fără parolă. Pentru ca un cont să se poată conecta, setați una nouă cu neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Dacă niciun cont din copia de rezervă nu se poate conecta, setați o parolă nouă chiar pe server: neodesk-server reset-password",
-    "restored_accounts_enabled": "Aceste conturi fuseseră șterse pe acest server. Au revenit și se pot conecta: {names}"
+    "restored_accounts_enabled": "Aceste conturi fuseseră șterse pe acest server. Au revenit și se pot conecta: {names}",
+    "table_chat": "Mesaje din chat"
   },
   "branding": {
     "app_name": "Numele aplicației",
@@ -11698,6 +11699,11 @@
       "go_back_message": "Serviciul de actualizare readuce versiunea {version} cu baza de date dinaintea ultimei actualizări. Modificările făcute de atunci se pierd.",
       "go_back_title": "Revii la NeoDesk {version}?",
       "install_message": "Serviciul de actualizare verifică versiunea, face o copie de rezervă, o instalează și repornește serverul. Dacă noua versiune nu răspunde, revine cea veche cu baza de date.",
+      "lacks_changed": "Ceea ce copia de rezervă nu poate citi s-a schimbat. Reîncărcați pagina.",
+      "lacks_confirm": "Din copia de rezervă pentru această actualizare va lipsi: {missing}.",
+      "lacks_hint": "Dacă actualizarea eșuează, revine versiunea veche. Dacă apoi trebuie să restaurați copia de rezervă, se pierde: {missing}. Dacă puteți, faceți mai întâi un instantaneu al mașinii virtuale. Comutatorul este din nou oprit după această actualizare.",
+      "lacks_note": "Nu s-a modificat nimic. Copia de rezervă dinaintea actualizării nu a putut citi:",
+      "lacks_switch": "Actualizați o dată fără o copie de rezervă completă",
       "os_checked": "Verificat",
       "os_clock": "Ceas",
       "os_clock_not_synced": "Nesincronizat",

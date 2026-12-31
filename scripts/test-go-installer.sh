@@ -1228,6 +1228,9 @@ FAKE
     case "$out" in *"The backup is incomplete, it lacks: users, audit_log. Saved as $BACKUP_DIR/neodesk_backup_"*-incomplete.tar.gz*) ;; *) fail "the backup does not say what it lacks: $out" ;; esac
     case "$out" in *"Backup saved"*) fail "an incomplete backup is reported as saved: $out" ;; esac
     rm -f "$BACKUP_DIR"/*.tar.gz
+    out=$(NEODESK_INCOMPLETE_BACKUP=accepted do_backup_silent 2>&1) || fail "an accepted incomplete backup stops the update: $out"
+    case "$out" in *"it lacks: users, audit_log."*) ;; *) fail "an accepted backup does not say what it lacks: $out" ;; esac
+    rm -f "$BACKUP_DIR"/*.tar.gz
     echo "open PostgreSQL: refused" > "$TEST_DIR/backup-fails"
     out=$(do_backup_silent 2>&1) && fail "a backup without the server's backup counts as complete: $out"
     case "$out" in *"neodesk-server backup failed: open PostgreSQL: refused"*"it lacks: a complete copy of the database. Saved as "*) ;; *) fail "the failed server backup is not said: $out" ;; esac

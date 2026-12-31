@@ -2068,7 +2068,8 @@
     "restored_unknown": "Este servidor no sabe qué se revocó o desactivó después de hacer la copia de seguridad. Revisa los tokens de API, las cuentas, las invitaciones y los tokens de dispositivos.",
     "restored_org_accounts": "Estas cuentas de organizaciones se habían eliminado en este servidor. Vuelven a estar, pero sin contraseña. Para que una pueda iniciar sesión, define una nueva con neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Si ninguna cuenta de la copia de seguridad puede iniciar sesión, define una contraseña nueva en el propio servidor: neodesk-server reset-password",
-    "restored_accounts_enabled": "Estas cuentas se habían eliminado en este servidor. Vuelven a estar y pueden iniciar sesión: {names}"
+    "restored_accounts_enabled": "Estas cuentas se habían eliminado en este servidor. Vuelven a estar y pueden iniciar sesión: {names}",
+    "table_chat": "Mensajes de chat"
   },
   "branding": {
     "app_name": "Nombre de la aplicación",
@@ -11648,6 +11649,11 @@
       "go_back_message": "El servicio de actualización restaura {version} con la base de datos tal como estaba antes de la última actualización. Los cambios posteriores se perderán.",
       "go_back_title": "¿Volver a NeoDesk {version}?",
       "install_message": "El servicio de actualización verifica la versión, crea una copia de seguridad, la instala y reinicia el servidor. Si la nueva versión no responde, se restaura la anterior con su base de datos.",
+      "lacks_changed": "Ha cambiado lo que la copia de seguridad no puede leer. Vuelva a cargar la página.",
+      "lacks_confirm": "A la copia de seguridad de esta actualización le faltará esto: {missing}.",
+      "lacks_hint": "Si la actualización falla, vuelve la versión anterior. Si después tiene que restaurar la copia de seguridad, se pierde esto: {missing}. Si puede, haga antes una instantánea de la máquina virtual. El interruptor se desactiva de nuevo después de esta actualización.",
+      "lacks_note": "No se cambió nada. La copia de seguridad previa a la actualización no pudo leer esto:",
+      "lacks_switch": "Actualizar una vez sin una copia de seguridad completa",
       "os_checked": "Comprobado",
       "os_clock": "Reloj",
       "os_clock_not_synced": "No sincronizado",

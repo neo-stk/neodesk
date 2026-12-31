@@ -2068,7 +2068,8 @@
     "restored_unknown": "Dieser Server weiß nicht, was nach der Sicherung widerrufen oder deaktiviert wurde. Prüfe API-Tokens, Konten, Einladungen und Gerätetokens.",
     "restored_org_accounts": "Diese Konten von Organisationen waren auf diesem Server gelöscht und sind ohne Passwort wieder da. Setze mit neodesk organizations user-set ORG-ID USER-ID -f password=... ein neues, damit sich eines anmelden kann: {names}",
     "restored_no_way_in": "Kommst du mit keinem Konto aus der Sicherung hinein, setze auf dem Server selbst ein neues Passwort: neodesk-server reset-password",
-    "restored_accounts_enabled": "Diese Konten waren auf diesem Server gelöscht und sind jetzt wieder da. Anmelden ist mit ihnen möglich: {names}"
+    "restored_accounts_enabled": "Diese Konten waren auf diesem Server gelöscht und sind jetzt wieder da. Anmelden ist mit ihnen möglich: {names}",
+    "table_chat": "Chatnachrichten"
   },
   "branding": {
     "app_name": "Anwendungsname",
@@ -11648,6 +11649,11 @@
       "go_back_message": "Der Update-Dienst holt {version} mit der Datenbank wie vor dem letzten Update zurück. Änderungen seit diesem Update gehen verloren.",
       "go_back_title": "Zurück zu NeoDesk {version}?",
       "install_message": "Der Update-Dienst prüft das Release, legt eine Sicherung an, installiert es und startet den Server neu. Antwortet die neue Version nicht, kommt die alte mit ihrer Datenbank zurück.",
+      "lacks_changed": "Was die Sicherung nicht lesen kann, hat sich geändert. Lade die Seite neu.",
+      "lacks_confirm": "In der Sicherung für dieses Update fehlt: {missing}.",
+      "lacks_hint": "Wenn das Update scheitert, kommt die alte Version zurück. Musst du danach die Sicherung einspielen, ist das verloren: {missing}. Mach vorher einen Snapshot der VM, wenn du kannst. Nach diesem Update ist der Schalter wieder aus.",
+      "lacks_note": "Es wurde nichts geändert. Die Sicherung vor dem Update konnte das nicht lesen:",
+      "lacks_switch": "Einmal ohne vollständige Sicherung aktualisieren",
       "os_checked": "Geprüft",
       "os_clock": "Uhr",
       "os_clock_not_synced": "Nicht synchron",

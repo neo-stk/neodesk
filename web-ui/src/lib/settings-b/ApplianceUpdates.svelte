@@ -24,6 +24,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Status from '#lib/ui/Status.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import { session } from '#lib/state/session.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -47,6 +48,17 @@
 	let confirmPassword = $state('');
 	let confirmCode = $state('');
 	let dialogError = $state('');
+
+	/** What the last update's backup could not read: it stopped for that */
+	const missing = $derived(
+		appliance.appliance && appliance.last_result?.outcome === 'failed'
+			? (appliance.last_result.missing ?? [])
+			: []
+	);
+	const missingNames = $derived(missing.map((m) => (m.label ? `${m.label} (${m.name})` : m.name)).join(', '));
+	/** For one update only: off again once it is asked for */
+	let withoutBackup = $state(false);
+	const accept = $derived(withoutBackup ? missing.map((m) => m.name) : []);
 
 	const needsPassword = $derived(appliance.step_up?.password !== false);
 	const needsCode = $derived(!!appliance.step_up?.code);
@@ -164,14 +176,15 @@
 		try {
 			let next: ApplianceView;
 			if (action.kind === 'install') {
-				next = await installApplianceUpdate(action.version, proof);
+				next = await installApplianceUpdate(action.version, proof, accept);
 			} else if (action.kind === 'go_back') {
 				next = await goBackAppliance(proof);
 			} else {
-				next = await uploadApplianceBundle(action.file, proof);
+				next = await uploadApplianceBundle(action.file, proof, accept);
 				toast.success(t('updates.appliance.uploaded', { version: next.progress?.version || '' }));
 			}
 			pendingAction = null;
+			withoutBackup = false;
 			onupdated(next);
 		} catch (err) {
 			const fallback =
@@ -218,15 +231,28 @@
 		{#if outcomeInfo && appliance.last_result}
 			<Notice tone={outcomeInfo.tone === 'good' ? 'info' : outcomeInfo.tone}>
 				<p>
-					{outcomeInfo.text}
-					{#if appliance.last_result.at}
-						— <Time value={appliance.last_result.at} />
-					{/if}
+					{outcomeInfo.text}{#if appliance.last_result.at}, <Time value={appliance.last_result.at} />{/if}
 				</p>
-				{#if appliance.last_result.error}
+				{#if missing.length}
+					<p>{t('updates.appliance.lacks_note')}</p>
+					<ul class="missing">
+						{#each missing as m (m.name)}
+							<li><strong>{m.label ? `${m.label} (${m.name})` : m.name}</strong>: {m.reason}</li>
+						{/each}
+					</ul>
+				{:else if appliance.last_result.error}
 					<p class="hint">{appliance.last_result.error}</p>
 				{/if}
 			</Notice>
+		{/if}
+
+		{#if missing.length && !inProgress}
+			<Switch
+				label={t('updates.appliance.lacks_switch')}
+				hint={t('updates.appliance.lacks_hint', { missing: missingNames })}
+				disabled={busy}
+				bind:checked={withoutBackup}
+			/>
 		{/if}
 
 		<div class="appliance-actions">
@@ -289,6 +315,9 @@
 	<Dialog {title} onclose={() => !busy && (pendingAction = null)}>
 		<form id="appliance-confirm-form" class="dialog-form" onsubmit={submitDialog}>
 			<p>{message}</p>
+			{#if accept.length && pendingAction.kind !== 'go_back'}
+				<Notice tone="warning" message={t('updates.appliance.lacks_confirm', { missing: missingNames })} />
+			{/if}
 			{#if dialogError}
 				<Notice tone="danger" role="alert" message={dialogError} />
 			{/if}
@@ -338,6 +367,11 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		align-items: center;
+	}
+	.missing {
+		margin: 0;
+		padding-inline-start: var(--space-5);
+		overflow-wrap: anywhere;
 	}
 	.dialog-form {
 		display: flex;

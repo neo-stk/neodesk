@@ -2068,7 +2068,8 @@
     "restored_unknown": "Este servidor não sabe o que foi revogado ou desativado depois de o backup ser feito. Verifique os tokens de API, as contas, os convites e os tokens de dispositivos.",
     "restored_org_accounts": "Estas contas de organizações tinham sido excluídas neste servidor. Estão de volta sem senha. Para que uma possa iniciar sessão, defina uma nova com neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
     "restored_no_way_in": "Se nenhuma conta da cópia de segurança conseguir iniciar sessão, defina uma nova senha no próprio servidor: neodesk-server reset-password",
-    "restored_accounts_enabled": "Estas contas tinham sido excluídas neste servidor. Estão de volta e podem iniciar sessão: {names}"
+    "restored_accounts_enabled": "Estas contas tinham sido excluídas neste servidor. Estão de volta e podem iniciar sessão: {names}",
+    "table_chat": "Mensagens do chat"
   },
   "branding": {
     "app_name": "Nome da aplicação",
@@ -11648,6 +11649,11 @@
       "go_back_message": "O serviço de atualização restaura {version} com o banco de dados como estava antes da última atualização. Alterações feitas desde então serão perdidas.",
       "go_back_title": "Voltar ao NeoDesk {version}?",
       "install_message": "O serviço de atualização verifica a versão, cria um backup, instala e reinicia o servidor. Se a nova versão não responder, a anterior volta com seu banco de dados.",
+      "lacks_changed": "O que a cópia de segurança não consegue ler mudou. Recarregue a página.",
+      "lacks_confirm": "À cópia de segurança desta atualização vai faltar isto: {missing}.",
+      "lacks_hint": "Se a atualização falhar, a versão antiga volta. Se depois tiver de restaurar a cópia de segurança, perde-se isto: {missing}. Se puder, crie primeiro um snapshot da máquina virtual. O interruptor fica novamente desligado após esta atualização.",
+      "lacks_note": "Nada foi alterado. A cópia de segurança antes da atualização não conseguiu ler isto:",
+      "lacks_switch": "Atualizar uma vez sem uma cópia de segurança completa",
       "os_checked": "Verificado",
       "os_clock": "Relógio",
       "os_clock_not_synced": "Não sincronizado",

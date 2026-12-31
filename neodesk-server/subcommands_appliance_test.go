@@ -1,11 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -49,6 +53,80 @@ func TestApplianceDatabaseSnapshotWhileTheServerWrites(t *testing.T) {
 	}
 	if devices != "committed" || private != "kept" {
 		t.Errorf("snapshot holds devices %q and private rows %q", devices, private)
+	}
+}
+
+// A database with a damaged table can't be copied by SQLite. Accepted, its
+// files are copied as they are: Go back restores everything else.
+func TestApplianceSnapshotOfADamagedDatabase(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	path, dest := filepath.Join(dir, "db.sqlite3"), filepath.Join(dir, "snapshot.sqlite3")
+	server, err := store.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`CREATE TABLE devices (id TEXT)`, `INSERT INTO devices VALUES ('kept')`,
+		`CREATE TABLE chat (t TEXT)`, `INSERT INTO chat VALUES ('lost')`,
+	} {
+		if _, err := server.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var root, size int64
+	if err := server.QueryRow(ctx, `SELECT rootpage, (SELECT page_size FROM pragma_page_size) FROM sqlite_master WHERE name = 'chat'`).Scan(&root, &size); err != nil {
+		t.Fatal(err)
+	}
+	server.Close()
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteAt(bytes.Repeat([]byte{0xff}, int(size)), (root-1)*size); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	// The server runs on and has a change in its write-ahead log
+	server, err = store.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	if _, err := server.Exec(ctx, `INSERT INTO devices VALUES ('new')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := snapshotApplianceDB(ctx, path, dest); err == nil {
+		t.Fatal("SQLite copied a damaged database; the copy of the files isn't needed any more")
+	}
+	if err := copyApplianceDBFiles(ctx, path, dest); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := store.OpenSQLite(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer snapshot.Close()
+	var devices string
+	if err := snapshot.QueryRow(ctx, `SELECT group_concat(id) FROM devices`).Scan(&devices); err != nil || devices != "kept,new" {
+		t.Errorf("snapshot holds devices %q (%v), want both", devices, err)
+	}
+}
+
+func TestAcceptMissing(t *testing.T) {
+	whole := &backup.IncompleteError{Missing: []backup.Missing{{Table: "chat", Reason: "damaged"}, {Part: "certs/", Reason: "denied"},
+		{Part: "goserver/db_v2.sqlite3", Reason: "damaged"}}}
+	missing := whole.Lost()
+	if whole.Missing = whole.Missing[2:]; len(missing) != 2 || len(whole.Lost()) != 1 {
+		t.Errorf("lost with a damaged table %v, without one %v; want the file named only without", missing, whole.Lost())
+	}
+	if err := acceptMissing(missing, []string{"certs/", "chat"}); err != nil {
+		t.Errorf("both accepted: %v", err)
+	}
+	var lacks *updater.BackupLacksError
+	if err := acceptMissing(missing, []string{"chat"}); !errors.As(err, &lacks) || len(lacks.Missing) != 2 {
+		t.Errorf("one accepted: %v, want an error that names both", err)
 	}
 }
 
