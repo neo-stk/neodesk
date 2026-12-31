@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
 )
@@ -70,7 +71,8 @@ func GenerateKeyPair() (*KeyPair, error) {
 }
 
 // LoadOrGenerateKeyPair loads an existing key pair from files, or generates a new one.
-// Files: <basePath> (private key, base64) and <basePath>.pub (public key, base64)
+// Files: <basePath> (private key, base64) and <basePath>.pub (public key, base64).
+// A new private key is for administrators and the server only (package private).
 func LoadOrGenerateKeyPair(basePath string) (*KeyPair, error) {
 	privPath := basePath
 	pubPath := basePath + ".pub"
@@ -136,7 +138,7 @@ func loadKeyPairFromFiles(privPath, pubPath string) (*KeyPair, error) {
 
 func saveKeyPairToFiles(kp *KeyPair, privPath, pubPath string) error {
 	privB64 := kp.PrivateKeyBase64()
-	if err := os.WriteFile(privPath, []byte(privB64), 0600); err != nil {
+	if err := private.New(privPath, []byte(privB64)); err != nil {
 		return fmt.Errorf("keys: failed to write private key: %w", err)
 	}
 

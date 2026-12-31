@@ -327,3 +327,35 @@ func TestWarnSecret(t *testing.T) {
 		}
 	}
 }
+
+// A key others may read or change is named in the log in any folder, and the
+// log doesn't say to delete it.
+func TestWarnKey(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	dir := t.TempDir()
+	for name, c := range map[string]struct {
+		grants []grant
+		want   string
+	}{
+		"own":  {nil, ""},
+		"read": {[]grant{{windows.WinBuiltinUsersSid, windows.GENERIC_READ, both}}, "may be read by"},
+		"open": {[]grant{{windows.WinAuthenticatedUserSid, windows.GENERIC_ALL, both}}, "may be changed by"},
+	} {
+		folder := filepath.Join(dir, name)
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		setRights(t, folder, c.grants...)
+		key := filepath.Join(folder, "id_ed25519")
+		if err := os.WriteFile(key, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out.Reset()
+		WarnKey(key)
+		if got := out.String(); c.want == "" && got != "" || !strings.Contains(got, c.want) || strings.Contains(got, "delete") {
+			t.Errorf("%s: the log says %q, want %q", name, got, c.want)
+		}
+	}
+}

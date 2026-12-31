@@ -471,6 +471,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	if err != nil {
 		logging.Fatalf("Failed to initialize keypair: %v", err)
 	}
+	fixedpath.WarnKey(cfg.KeyFile)
 	log.Printf("Server public key: %s", kp.PublicKeyBase64())
 	applyPersistedTimeSyncConfig(cfg, database)
 	if err := applyServerZone(cfg); err != nil {
@@ -1568,6 +1569,7 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 			apiKey = strings.TrimSpace(string(data))
 			if apiKey != "" {
 				source = ".api_key file (key directory)"
+				fixedpath.WarnKey(apiKeyFile)
 			}
 		}
 	}
@@ -1579,6 +1581,7 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 			apiKey = strings.TrimSpace(string(data))
 			if apiKey != "" {
 				source = ".api_key file (database directory)"
+				fixedpath.WarnKey(apiKeyFile)
 			}
 		}
 	}
@@ -1607,7 +1610,7 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 			keyDir = "."
 		}
 		apiKeyFile := filepath.Join(keyDir, ".api_key")
-		if err := os.WriteFile(apiKeyFile, []byte(apiKey+"\n"), 0600); err != nil {
+		if err := private.Replace(apiKeyFile, []byte(apiKey+"\n")); err != nil {
 			log.Printf("WARN: Auto-generated API key but failed to write .api_key file in key directory: %v", err)
 			// Still try to store in DB even if file write fails
 		} else {

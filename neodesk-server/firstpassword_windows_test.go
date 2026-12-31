@@ -9,7 +9,9 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 )
 
 // openFolder is a folder like one below C:\: every signed-in account may
@@ -62,4 +64,20 @@ func TestTheFirstPasswordsFileIsPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectPrivate(t, path)
+}
+
+// A new key pair and a new API key are the server's and administrators' only,
+// also in an open folder.
+func TestNewKeysArePrivate(t *testing.T) {
+	t.Setenv("API_KEY", "")
+	cfg := config.DefaultConfig()
+	cfg.KeyFile = filepath.Join(openFolder(t), "id_ed25519")
+	cfg.DBPath = filepath.Join(filepath.Dir(cfg.KeyFile), "db.sqlite3")
+	if _, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile); err != nil {
+		t.Fatal(err)
+	}
+	expectPrivate(t, cfg.KeyFile)
+
+	loadAPIKey(cfg, openMainTestDB(t))
+	expectPrivate(t, filepath.Join(filepath.Dir(cfg.KeyFile), ".api_key"))
 }
