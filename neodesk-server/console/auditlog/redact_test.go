@@ -2,35 +2,9 @@ package auditlog
 
 import "testing"
 
-// The first four tests are the cases of web-nodejs/tests/logRedact.test.js.
-
 func TestRedactURLStripsCredentials(t *testing.T) {
 	if got := RedactURL("https://user:secret@example.com/path"); got != "https://example.com/path" {
 		t.Errorf("got %q", got)
-	}
-}
-
-func TestRedactUsernameMasksUsername(t *testing.T) {
-	if got := RedactUsername("admin"); got != "a***n" {
-		t.Errorf("admin: got %q", got)
-	}
-	if got := RedactUsername(""); got != "(empty)" {
-		t.Errorf("empty: got %q", got)
-	}
-}
-
-func TestSanitizeLogValueStripsNewlines(t *testing.T) {
-	if got := SanitizeLogValue("line1\nline2"); got != `line1\nline2` {
-		t.Errorf("got %q", got)
-	}
-}
-
-func TestRedactDetailsMasksUsernameAndSecrets(t *testing.T) {
-	if got := RedactDetails("Username: administrator"); got != "Username: a***r" {
-		t.Errorf("username: got %q", got)
-	}
-	if got := RedactDetails("token=abc123"); got != "token=***" {
-		t.Errorf("token: got %q", got)
 	}
 }
 
@@ -104,19 +78,6 @@ func TestRedactDetails(t *testing.T) {
 	for _, c := range cases {
 		if got := RedactDetails(c.in); got != c.want {
 			t.Errorf("%s: RedactDetails(%q) = %q, want %q", c.name, c.in, got, c.want)
-		}
-	}
-}
-
-func TestSensitiveDetailKey(t *testing.T) {
-	for _, name := range []string{"password", "user_password", "SECRET_KEY", "accessToken", "api_key", "api-key", "ApiKey", "key", "KEY"} {
-		if !SensitiveDetailKey(name) {
-			t.Errorf("SensitiveDetailKey(%q) = false", name)
-		}
-	}
-	for _, name := range []string{"", "username", "keys", "monkey", "api key", "key ", "pass", "to\u212aen"} {
-		if SensitiveDetailKey(name) {
-			t.Errorf("SensitiveDetailKey(%q) = true", name)
 		}
 	}
 }

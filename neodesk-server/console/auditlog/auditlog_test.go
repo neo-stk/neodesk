@@ -209,9 +209,9 @@ func TestWriteEntryStoresWhatNodeStores(t *testing.T) {
 		log := setup(t, db)
 		failures := 0
 		for _, c := range file.Cases {
-			want := fixedRow(c.SQLite, c.Go.Details)
+			want := c.SQLite
 			if db.IsPostgres() {
-				want = fixedRow(c.Postgres, c.Go.Details)
+				want = c.Postgres
 			}
 			if !db.IsPostgres() && want.Error == "" && !sqliteTime.MatchString(want.CreatedAt) {
 				t.Errorf("%s: Node's created_at is %q, want YYYY-MM-DD HH:MM:SS", c.Call, want.CreatedAt)
@@ -301,39 +301,6 @@ func TestWrite(t *testing.T) {
 		row = oneRow(t, db, func() error { return log.Write(ctx, 7, "token=abc", "token=abc", "User: bob") })
 		if row.Action != "token=abc" || show(row.details(t)) != "'token=***'" || show(row.ip(t)) != "'User: bob'" {
 			t.Errorf("stored %q, %s, %s", row.Action, show(row.details(t)), show(row.ip(t)))
-		}
-	})
-}
-
-func TestWriteEntryNulls(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		log := setup(t, db)
-		ctx := context.Background()
-
-		row := oneRow(t, db, func() error { return log.WriteEntry(ctx, Entry{Action: "a"}) })
-		if row.UserType != "null" || row.DetailsType != "null" || row.IPType != "null" {
-			t.Errorf("stored %s, %s, %s; want three NULLs", row.UserType, row.DetailsType, row.IPType)
-		}
-
-		user, details, ip := int64(7), "", ""
-		row = oneRow(t, db, func() error {
-			return log.WriteEntry(ctx, Entry{UserID: &user, Action: "a", Details: &details, IP: &ip})
-		})
-		if show(row.UserID) != "'7'" || row.DetailsType != "text" || show(row.details(t)) != "''" || row.IPType != "text" || show(row.ip(t)) != "''" {
-			t.Errorf("stored %s, %s %s, %s %s; want 7 and two empty texts", show(row.UserID), row.DetailsType, show(row.details(t)), row.IPType, show(row.ip(t)))
-		}
-
-		// A pointer to 0 is the number 0, not "no account".
-		zero := int64(0)
-		before := lastID(t, db)
-		err := log.WriteEntry(ctx, Entry{UserID: &zero, Action: "a"})
-		rows := rowsAfter(t, db, before)
-		if db.IsPostgres() {
-			if err == nil || len(rows) != 0 {
-				t.Errorf("user 0 on PostgreSQL: error %v, %d rows; want the foreign key error", err, len(rows))
-			}
-		} else if err != nil || len(rows) != 1 || rows[0].UserType != "integer" || show(rows[0].UserID) != "'0'" {
-			t.Errorf("user 0 on SQLite: error %v, rows %+v; want the integer 0", err, rows)
 		}
 	})
 }

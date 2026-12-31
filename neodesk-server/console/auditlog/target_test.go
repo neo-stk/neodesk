@@ -3,6 +3,7 @@ package auditlog
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -43,26 +44,14 @@ func TestEntryAboutAnAccount(t *testing.T) {
 		}
 		row := action
 		if user.Valid {
-			row += " by " + itoa(user.Int64)
+			row += " by " + strconv.FormatInt(user.Int64, 10)
 		}
 		if target.Valid {
-			row += " about " + itoa(target.Int64)
+			row += " about " + strconv.FormatInt(target.Int64, 10)
 		}
 		got = append(got, row)
 	}
 	if len(got) != 2 || got[0] != "user_unlocked by 5 about 7" || got[1] != "login by 5" {
 		t.Fatalf("rows %q", got)
 	}
-}
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	s := ""
-	for n > 0 {
-		s = string(rune('0'+n%10)) + s
-		n /= 10
-	}
-	return s
 }

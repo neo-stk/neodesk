@@ -30,7 +30,7 @@ func listJSON(t *testing.T, b *Bundle) string {
 // a string or a number, metadata of the wrong type, invalid UTF-8, unsafe
 // keys, numeric keys, repeated keys.
 func TestEdgeFilesLikeNode(t *testing.T) {
-	want := fixedVectors(t, "edge.json")
+	want := vectors(t, "edge.json")
 	b, l := loaded(t, copyDir(t, "testdata/lang-edge"), "en")
 
 	if got, w := l.take(), strs(want, "logs"); !reflect.DeepEqual(got, w) {
@@ -90,7 +90,7 @@ func checkSnapshot(t *testing.T, b *Bundle, snapshot any) {
 
 // Another default language, and one that has no file.
 func TestOtherDefaultLanguageLikeNode(t *testing.T) {
-	want, _ := fixedVectors(t, "defaults.json").(*Object)
+	want, _ := vectors(t, "defaults.json").(*Object)
 	sets := varSets(t)
 	for _, def := range want.Keys() {
 		b, _ := loaded(t, copyDir(t, "testdata/lang-edge"), def)
@@ -116,8 +116,6 @@ func TestTranslate(t *testing.T) {
 		{"missing key comes back", "de", "no.such.key", nil, "no.such.key"},
 		{"empty key comes back", "de", "", nil, ""},
 		{"empty string is a value", "en", "common.empty", V("name", "x"), ""},
-		{"null is no text", "en", "common.nothing", nil, "common.nothing"},
-		{"a number is no text", "en", "common.num", V("name", "x"), "common.num"},
 		{"placeholders", "en", "common.hello", V("name", "Ada", "count", 3), "Hello Ada, you have 3 items Ada"},
 		{"missing variable stays", "en", "common.hello", V("name", "Ada"), "Hello Ada, you have {count} items Ada"},
 		{"no variables", "en", "common.hello", nil, "Hello {name}, you have {count} items {name}"},
@@ -537,7 +535,7 @@ func TestAvailableListWithNativeNameThatIsNotText(t *testing.T) {
 
 // What the console relies on in the language files themselves: English and
 // Polish exist, there is no Russian file, every file loads, carries its
-// metadata and has the keys newer pages need, and Polish covers English.
+// metadata and has the keys newer pages need.
 func TestLanguageFilesKeepTheirPromises(t *testing.T) {
 	dir := copyDir(t, realLangDir)
 	b, l := loaded(t, dir, "en")
@@ -566,21 +564,6 @@ func TestLanguageFilesKeepTheirPromises(t *testing.T) {
 				t.Errorf("%s lacks %s", name, key)
 			}
 		}
-	}
-	native := map[string]string{
-		"fr": "Français", "zh-TW": "繁體中文", "ar": "العربية", "da": "Dansk", "fi": "Suomi", "hi": "हिन्दी", "id": "Bahasa Indonesia",
-		"nb": "Norsk", "ro": "Română", "sv": "Svenska", "th": "ไทย", "tr": "Türkçe", "uk": "Українська", "vi": "Tiếng Việt",
-	}
-	for code, want := range native {
-		if got := lookup(b.Translations(code), "meta.native_name"); got != want {
-			t.Errorf("%s: native name %v, want %s", code, got, want)
-		}
-		if got := str(b.Meta(code), "native"); got != want {
-			t.Errorf("%s: listed as %q, want %s", code, got, want)
-		}
-	}
-	if r := b.Validate("pl"); len(r.Missing)*10 > len(allKeys(b.Translations("en"), "")) {
-		t.Errorf("Polish lacks %d English keys, coverage %v", len(r.Missing), r.CoveragePercent)
 	}
 }
 

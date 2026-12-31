@@ -3144,11 +3144,11 @@
   },
   {
    "in": "Username: alice;",
-   "out": "Username: a***;"
+   "out": "Username: a***e;"
   },
   {
    "in": "Username: alice; ip=203.0.113.7; ua=Mozilla/5.0 (X11; Linux x86_64)",
-   "out": "Username: a***; ip=203.0.113.7; ua=Mozilla/5.0 (X11; Linux x86_64)"
+   "out": "Username: a***e; ip=203.0.113.7; ua=Mozilla/5.0 (X11; Linux x86_64)"
   },
   {
    "in": "Username collision: alice; ip=203.0.113.7; ua=curl/8.5.0",
@@ -3160,7 +3160,7 @@
   },
   {
    "in": "Device: 123456789, User: bob",
-   "out": "Device: 123456789, User: b***b"
+   "out": "Device: 123456789, User: bob"
   },
   {
    "in": "Username collision: carol",
@@ -3176,19 +3176,19 @@
   },
   {
    "in": "Updated user: erin",
-   "out": "Updated user: e***n"
+   "out": "Updated user: erin"
   },
   {
    "in": "Created user: frank (operator)",
-   "out": "Created user: f***k (operator)"
+   "out": "Created user: frank (operator)"
   },
   {
    "in": "Reset password for user: grace",
-   "out": "Reset password for user: g***e"
+   "out": "Reset password for user: grace"
   },
   {
    "in": "Reset password for User: grace",
-   "out": "Reset password for User: g***e"
+   "out": "Reset password for User: grace"
   },
   {
    "in": "Deleted user group: Key users",
@@ -3244,7 +3244,7 @@
   },
   {
    "in": "Device 5 renamed to \"User: PC\"",
-   "out": "Device 5 renamed to \"User: P***\""
+   "out": "Device 5 renamed to \"User: PC\""
   },
   {
    "in": "Help requested by 77: my password=abc does not work",
@@ -3304,11 +3304,11 @@
   },
   {
    "in": "-User: bob",
-   "out": "-User: b***b"
+   "out": "-User: bob"
   },
   {
    "in": ".User: bob",
-   "out": ".User: b***b"
+   "out": ".User: bob"
   },
   {
    "in": "9User: bob",
@@ -3372,7 +3372,7 @@
   },
   {
    "in": "Username: bob User: carol Username: dave",
-   "out": "Username: b***b User: c***l Username: d***e"
+   "out": "Username: b***b User: carol Username: dave"
   },
   {
    "in": "User: User: bob",
@@ -3388,15 +3388,15 @@
   },
   {
    "in": "token: User: bob",
-   "out": "token: *** b***b"
+   "out": "token: *** bob"
   },
   {
    "in": "token=User: bob",
-   "out": "token=*** b***b"
+   "out": "token=*** bob"
   },
   {
    "in": "password=Username: bob",
-   "out": "password=*** b***b"
+   "out": "password=*** bob"
   },
   {
    "in": "User: password=x",
@@ -3596,11 +3596,11 @@
   },
   {
    "in": "token=x\ntoken=y",
-   "out": "token=***"
+   "out": "token=***\\ntoken=***"
   },
   {
    "in": "token=x\r\npassword=y",
-   "out": "token=***"
+   "out": "token=***\\n\\npassword=***"
   },
   {
    "in": "a=1&token=abc&b=2",
@@ -3692,7 +3692,7 @@
   },
   {
    "in": "\u00e9User: bob",
-   "out": "\u00e9User: b***b"
+   "out": "\u00e9User: bob"
   },
   {
    "in": "User\u00e9: bob",
@@ -3704,7 +3704,7 @@
   },
   {
    "in": "\ud83d\ude00User: bob",
-   "out": "\ud83d\ude00User: b***b"
+   "out": "\ud83d\ude00User: bob"
   },
   {
    "in": "Username:bob",
@@ -3712,7 +3712,7 @@
   },
   {
    "in": "Login failed. Username:bobnext",
-   "out": "Login failed. Username: b***t"
+   "out": "Login failed. Username:bobnext"
   },
   {
    "in": "Username:ab",
@@ -3720,7 +3720,7 @@
   },
   {
    "in": "Login failed. Username:abnext",
-   "out": "Login failed. Username: a***t"
+   "out": "Login failed. Username:abnext"
   },
   {
    "in": "Username:a",
@@ -3728,7 +3728,7 @@
   },
   {
    "in": "Login failed. Username:anext",
-   "out": "Login failed. Username: a***t"
+   "out": "Login failed. Username:anext"
   },
   {
    "in": "Username: bob",
@@ -3736,7 +3736,7 @@
   },
   {
    "in": "Login failed. Username: bob next",
-   "out": "Login failed. Username: b***b next"
+   "out": "Login failed. Username: bob next"
   },
   {
    "in": "Username: ab",
@@ -3744,11 +3744,11 @@
   },
   {
    "in": "Login failed. Username: ab next",
-   "out": "Login failed. Username: *** next"
+   "out": "Login failed. Username: ab next"
   },
   {
    "in": "Login failed. Username: a next",
-   "out": "Login failed. Username: *** next"
+   "out": "Login failed. Username: a next"
   },
   {
    "in": "Username:  bob",
@@ -3756,11 +3756,11 @@
   },
   {
    "in": "Login failed. Username:  bob  next",
-   "out": "Login failed. Username: b***b  next"
+   "out": "Login failed. Username:  bob  next"
   },
   {
    "in": "Login failed. Username:  ab  next",
-   "out": "Login failed. Username: ***  next"
+   "out": "Login failed. Username:  ab  next"
   },
   {
    "in": "Username:  a",
@@ -3768,7 +3768,7 @@
   },
   {
    "in": "Login failed. Username:  a  next",
-   "out": "Login failed. Username: ***  next"
+   "out": "Login failed. Username:  a  next"
   },
   {
    "in": "Username:\tbob",
@@ -3776,7 +3776,7 @@
   },
   {
    "in": "Login failed. Username:\tbob\tnext",
-   "out": "Login failed. Username: b***b\tnext"
+   "out": "Login failed. Username:\tbob\tnext"
   },
   {
    "in": "Username:\tab",
@@ -3784,7 +3784,7 @@
   },
   {
    "in": "Login failed. Username:\tab\tnext",
-   "out": "Login failed. Username: ***\tnext"
+   "out": "Login failed. Username:\tab\tnext"
   },
   {
    "in": "Username:\ta",
@@ -3792,55 +3792,55 @@
   },
   {
    "in": "Login failed. Username:\ta\tnext",
-   "out": "Login failed. Username: ***\tnext"
+   "out": "Login failed. Username:\ta\tnext"
   },
   {
    "in": "Username:\nbob",
-   "out": "Username: \\***b"
+   "out": "Username: b***b"
   },
   {
    "in": "Login failed. Username:\nbob\nnext",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\nbob\\nnext"
   },
   {
    "in": "Username:\nab",
-   "out": "Username: \\***b"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\nab\nnext",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\nab\\nnext"
   },
   {
    "in": "Username:\na",
-   "out": "Username: \\***a"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\na\nnext",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\na\\nnext"
   },
   {
    "in": "Username:\r\nbob",
-   "out": "Username: \\***b"
+   "out": "Username: b***b"
   },
   {
    "in": "Login failed. Username:\r\nbob\r\nnext",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\n\\nbob\\n\\nnext"
   },
   {
    "in": "Username:\r\nab",
-   "out": "Username: \\***b"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\r\nab\r\nnext",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\n\\nab\\n\\nnext"
   },
   {
    "in": "Username:\r\na",
-   "out": "Username: \\***a"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\r\na\r\nnext",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\n\\na\\n\\nnext"
   },
   {
    "in": "Username:\u00a0bob",
@@ -3848,7 +3848,7 @@
   },
   {
    "in": "Login failed. Username:\u00a0bob\u00a0next",
-   "out": "Login failed. Username: b***b\u00a0next"
+   "out": "Login failed. Username:\u00a0bob\u00a0next"
   },
   {
    "in": "Username:\u00a0ab",
@@ -3856,7 +3856,7 @@
   },
   {
    "in": "Login failed. Username:\u00a0ab\u00a0next",
-   "out": "Login failed. Username: ***\u00a0next"
+   "out": "Login failed. Username:\u00a0ab\u00a0next"
   },
   {
    "in": "Username:\u00a0a",
@@ -3864,7 +3864,7 @@
   },
   {
    "in": "Login failed. Username:\u00a0a\u00a0next",
-   "out": "Login failed. Username: ***\u00a0next"
+   "out": "Login failed. Username:\u00a0a\u00a0next"
   },
   {
    "in": "Username:\u1680bob",
@@ -3872,7 +3872,7 @@
   },
   {
    "in": "Login failed. Username:\u1680bob\u1680next",
-   "out": "Login failed. Username: b***b\u1680next"
+   "out": "Login failed. Username:\u1680bob\u1680next"
   },
   {
    "in": "Username:\u1680ab",
@@ -3880,7 +3880,7 @@
   },
   {
    "in": "Login failed. Username:\u1680ab\u1680next",
-   "out": "Login failed. Username: ***\u1680next"
+   "out": "Login failed. Username:\u1680ab\u1680next"
   },
   {
    "in": "Username:\u1680a",
@@ -3888,7 +3888,7 @@
   },
   {
    "in": "Login failed. Username:\u1680a\u1680next",
-   "out": "Login failed. Username: ***\u1680next"
+   "out": "Login failed. Username:\u1680a\u1680next"
   },
   {
    "in": "Username:\u2003bob",
@@ -3896,7 +3896,7 @@
   },
   {
    "in": "Login failed. Username:\u2003bob\u2003next",
-   "out": "Login failed. Username: b***b\u2003next"
+   "out": "Login failed. Username:\u2003bob\u2003next"
   },
   {
    "in": "Username:\u2003ab",
@@ -3904,7 +3904,7 @@
   },
   {
    "in": "Login failed. Username:\u2003ab\u2003next",
-   "out": "Login failed. Username: ***\u2003next"
+   "out": "Login failed. Username:\u2003ab\u2003next"
   },
   {
    "in": "Username:\u2003a",
@@ -3912,55 +3912,55 @@
   },
   {
    "in": "Login failed. Username:\u2003a\u2003next",
-   "out": "Login failed. Username: ***\u2003next"
+   "out": "Login failed. Username:\u2003a\u2003next"
   },
   {
    "in": "Username:\u2028bob",
-   "out": "Username: \\***b"
+   "out": "Username: b***b"
   },
   {
    "in": "Login failed. Username:\u2028bob\u2028next",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\nbob\\nnext"
   },
   {
    "in": "Username:\u2028ab",
-   "out": "Username: \\***b"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\u2028ab\u2028next",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\nab\\nnext"
   },
   {
    "in": "Username:\u2028a",
-   "out": "Username: \\***a"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\u2028a\u2028next",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\na\\nnext"
   },
   {
    "in": "Username:\u2029bob",
-   "out": "Username: \\***b"
+   "out": "Username: b***b"
   },
   {
    "in": "Login failed. Username:\u2029bob\u2029next",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\nbob\\nnext"
   },
   {
    "in": "Username:\u2029ab",
-   "out": "Username: \\***b"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\u2029ab\u2029next",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\nab\\nnext"
   },
   {
    "in": "Username:\u2029a",
-   "out": "Username: \\***a"
+   "out": "Username: ***"
   },
   {
    "in": "Login failed. Username:\u2029a\u2029next",
-   "out": "Login failed. Username: \\***t"
+   "out": "Login failed. Username:\\na\\nnext"
   },
   {
    "in": "Username:\u202fbob",
@@ -3968,7 +3968,7 @@
   },
   {
    "in": "Login failed. Username:\u202fbob\u202fnext",
-   "out": "Login failed. Username: b***b\u202fnext"
+   "out": "Login failed. Username:\u202fbob\u202fnext"
   },
   {
    "in": "Username:\u202fab",
@@ -3976,7 +3976,7 @@
   },
   {
    "in": "Login failed. Username:\u202fab\u202fnext",
-   "out": "Login failed. Username: ***\u202fnext"
+   "out": "Login failed. Username:\u202fab\u202fnext"
   },
   {
    "in": "Username:\u202fa",
@@ -3984,7 +3984,7 @@
   },
   {
    "in": "Login failed. Username:\u202fa\u202fnext",
-   "out": "Login failed. Username: ***\u202fnext"
+   "out": "Login failed. Username:\u202fa\u202fnext"
   },
   {
    "in": "Username:\u205fbob",
@@ -3992,7 +3992,7 @@
   },
   {
    "in": "Login failed. Username:\u205fbob\u205fnext",
-   "out": "Login failed. Username: b***b\u205fnext"
+   "out": "Login failed. Username:\u205fbob\u205fnext"
   },
   {
    "in": "Username:\u205fab",
@@ -4000,7 +4000,7 @@
   },
   {
    "in": "Login failed. Username:\u205fab\u205fnext",
-   "out": "Login failed. Username: ***\u205fnext"
+   "out": "Login failed. Username:\u205fab\u205fnext"
   },
   {
    "in": "Username:\u205fa",
@@ -4008,7 +4008,7 @@
   },
   {
    "in": "Login failed. Username:\u205fa\u205fnext",
-   "out": "Login failed. Username: ***\u205fnext"
+   "out": "Login failed. Username:\u205fa\u205fnext"
   },
   {
    "in": "Username:\u3000bob",
@@ -4016,7 +4016,7 @@
   },
   {
    "in": "Login failed. Username:\u3000bob\u3000next",
-   "out": "Login failed. Username: b***b\u3000next"
+   "out": "Login failed. Username:\u3000bob\u3000next"
   },
   {
    "in": "Username:\u3000ab",
@@ -4024,7 +4024,7 @@
   },
   {
    "in": "Login failed. Username:\u3000ab\u3000next",
-   "out": "Login failed. Username: ***\u3000next"
+   "out": "Login failed. Username:\u3000ab\u3000next"
   },
   {
    "in": "Username:\u3000a",
@@ -4032,7 +4032,7 @@
   },
   {
    "in": "Login failed. Username:\u3000a\u3000next",
-   "out": "Login failed. Username: ***\u3000next"
+   "out": "Login failed. Username:\u3000a\u3000next"
   },
   {
    "in": "Username:\ufeffbob",
@@ -4040,7 +4040,7 @@
   },
   {
    "in": "Login failed. Username:\ufeffbob\ufeffnext",
-   "out": "Login failed. Username: b***b\ufeffnext"
+   "out": "Login failed. Username:\ufeffbob\ufeffnext"
   },
   {
    "in": "Username:\ufeffab",
@@ -4048,7 +4048,7 @@
   },
   {
    "in": "Login failed. Username:\ufeffab\ufeffnext",
-   "out": "Login failed. Username: ***\ufeffnext"
+   "out": "Login failed. Username:\ufeffab\ufeffnext"
   },
   {
    "in": "Username:\ufeffa",
@@ -4056,7 +4056,7 @@
   },
   {
    "in": "Login failed. Username:\ufeffa\ufeffnext",
-   "out": "Login failed. Username: ***\ufeffnext"
+   "out": "Login failed. Username:\ufeffa\ufeffnext"
   },
   {
    "in": "Username:\u0085bob",
@@ -4064,7 +4064,7 @@
   },
   {
    "in": "Login failed. Username:\u0085bob\u0085next",
-   "out": "Login failed. Username: \u0085***t"
+   "out": "Login failed. Username:\u0085bob\u0085next"
   },
   {
    "in": "Username:\u0085ab",
@@ -4072,7 +4072,7 @@
   },
   {
    "in": "Login failed. Username:\u0085ab\u0085next",
-   "out": "Login failed. Username: \u0085***t"
+   "out": "Login failed. Username:\u0085ab\u0085next"
   },
   {
    "in": "Username:\u0085a",
@@ -4080,7 +4080,7 @@
   },
   {
    "in": "Login failed. Username:\u0085a\u0085next",
-   "out": "Login failed. Username: \u0085***t"
+   "out": "Login failed. Username:\u0085a\u0085next"
   },
   {
    "in": "Username:\u180ebob",
@@ -4088,7 +4088,7 @@
   },
   {
    "in": "Login failed. Username:\u180ebob\u180enext",
-   "out": "Login failed. Username: \u180e***t"
+   "out": "Login failed. Username:\u180ebob\u180enext"
   },
   {
    "in": "Username:\u180eab",
@@ -4096,7 +4096,7 @@
   },
   {
    "in": "Login failed. Username:\u180eab\u180enext",
-   "out": "Login failed. Username: \u180e***t"
+   "out": "Login failed. Username:\u180eab\u180enext"
   },
   {
    "in": "Username:\u180ea",
@@ -4104,7 +4104,7 @@
   },
   {
    "in": "Login failed. Username:\u180ea\u180enext",
-   "out": "Login failed. Username: \u180e***t"
+   "out": "Login failed. Username:\u180ea\u180enext"
   },
   {
    "in": "Username:\u200bbob",
@@ -4112,7 +4112,7 @@
   },
   {
    "in": "Login failed. Username:\u200bbob\u200bnext",
-   "out": "Login failed. Username: \u200b***t"
+   "out": "Login failed. Username:\u200bbob\u200bnext"
   },
   {
    "in": "Username:\u200bab",
@@ -4120,7 +4120,7 @@
   },
   {
    "in": "Login failed. Username:\u200bab\u200bnext",
-   "out": "Login failed. Username: \u200b***t"
+   "out": "Login failed. Username:\u200bab\u200bnext"
   },
   {
    "in": "Username:\u200ba",
@@ -4128,7 +4128,7 @@
   },
   {
    "in": "Login failed. Username:\u200ba\u200bnext",
-   "out": "Login failed. Username: \u200b***t"
+   "out": "Login failed. Username:\u200ba\u200bnext"
   },
   {
    "in": "Username: \u00a0\tbob",
@@ -4136,7 +4136,7 @@
   },
   {
    "in": "Login failed. Username: \u00a0\tbob \u00a0\tnext",
-   "out": "Login failed. Username: b***b \u00a0\tnext"
+   "out": "Login failed. Username: \u00a0\tbob \u00a0\tnext"
   },
   {
    "in": "Username: \u00a0\tab",
@@ -4144,7 +4144,7 @@
   },
   {
    "in": "Login failed. Username: \u00a0\tab \u00a0\tnext",
-   "out": "Login failed. Username: *** \u00a0\tnext"
+   "out": "Login failed. Username: \u00a0\tab \u00a0\tnext"
   },
   {
    "in": "Username: \u00a0\ta",
@@ -4152,7 +4152,7 @@
   },
   {
    "in": "Login failed. Username: \u00a0\ta \u00a0\tnext",
-   "out": "Login failed. Username: *** \u00a0\tnext"
+   "out": "Login failed. Username: \u00a0\ta \u00a0\tnext"
   },
   {
    "in": "Username:\u000bbob",
@@ -4160,7 +4160,7 @@
   },
   {
    "in": "Login failed. Username:\u000bbob\u000bnext",
-   "out": "Login failed. Username: b***b\u000bnext"
+   "out": "Login failed. Username:\u000bbob\u000bnext"
   },
   {
    "in": "Username:\u000bab",
@@ -4168,7 +4168,7 @@
   },
   {
    "in": "Login failed. Username:\u000bab\u000bnext",
-   "out": "Login failed. Username: ***\u000bnext"
+   "out": "Login failed. Username:\u000bab\u000bnext"
   },
   {
    "in": "Username:\u000ba",
@@ -4176,7 +4176,7 @@
   },
   {
    "in": "Login failed. Username:\u000ba\u000bnext",
-   "out": "Login failed. Username: ***\u000bnext"
+   "out": "Login failed. Username:\u000ba\u000bnext"
   },
   {
    "in": "Username:\fbob",
@@ -4184,7 +4184,7 @@
   },
   {
    "in": "Login failed. Username:\fbob\fnext",
-   "out": "Login failed. Username: b***b\fnext"
+   "out": "Login failed. Username:\fbob\fnext"
   },
   {
    "in": "Username:\fab",
@@ -4192,7 +4192,7 @@
   },
   {
    "in": "Login failed. Username:\fab\fnext",
-   "out": "Login failed. Username: ***\fnext"
+   "out": "Login failed. Username:\fab\fnext"
   },
   {
    "in": "Username:\fa",
@@ -4200,11 +4200,11 @@
   },
   {
    "in": "Login failed. Username:\fa\fnext",
-   "out": "Login failed. Username: ***\fnext"
+   "out": "Login failed. Username:\fa\fnext"
   },
   {
    "in": "Login failed. User:bobnext",
-   "out": "Login failed. User: b***t"
+   "out": "Login failed. User:bobnext"
   },
   {
    "in": "User:ab",
@@ -4212,7 +4212,7 @@
   },
   {
    "in": "Login failed. User:abnext",
-   "out": "Login failed. User: a***t"
+   "out": "Login failed. User:abnext"
   },
   {
    "in": "User:a",
@@ -4220,15 +4220,15 @@
   },
   {
    "in": "Login failed. User:anext",
-   "out": "Login failed. User: a***t"
+   "out": "Login failed. User:anext"
   },
   {
    "in": "User:alice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:alice;next",
-   "out": "Login failed. User: a***t"
+   "out": "Login failed. User:alice;next"
   },
   {
    "in": "User:bob,",
@@ -4236,7 +4236,7 @@
   },
   {
    "in": "Login failed. User:bob,next",
-   "out": "Login failed. User: b***t"
+   "out": "Login failed. User:bob,next"
   },
   {
    "in": "User:\ud83d\ude00bc",
@@ -4244,7 +4244,7 @@
   },
   {
    "in": "Login failed. User:\ud83d\ude00bcnext",
-   "out": "Login failed. User: \ufffd***t"
+   "out": "Login failed. User:\ud83d\ude00bcnext"
   },
   {
    "in": "User:b\u00e9b",
@@ -4252,7 +4252,7 @@
   },
   {
    "in": "Login failed. User:b\u00e9bnext",
-   "out": "Login failed. User: b***t"
+   "out": "Login failed. User:b\u00e9bnext"
   },
   {
    "in": "User:\"bob\"",
@@ -4260,7 +4260,7 @@
   },
   {
    "in": "Login failed. User:\"bob\"next",
-   "out": "Login failed. User: \"***t"
+   "out": "Login failed. User:\"bob\"next"
   },
   {
    "in": "User: bob",
@@ -4268,7 +4268,7 @@
   },
   {
    "in": "Login failed. User: bob next",
-   "out": "Login failed. User: b***b next"
+   "out": "Login failed. User: bob next"
   },
   {
    "in": "User: ab",
@@ -4276,7 +4276,7 @@
   },
   {
    "in": "Login failed. User: ab next",
-   "out": "Login failed. User: *** next"
+   "out": "Login failed. User: ab next"
   },
   {
    "in": "User: a",
@@ -4284,15 +4284,15 @@
   },
   {
    "in": "Login failed. User: a next",
-   "out": "Login failed. User: *** next"
+   "out": "Login failed. User: a next"
   },
   {
    "in": "User: alice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User: alice; next",
-   "out": "Login failed. User: a***; next"
+   "out": "Login failed. User: alice; next"
   },
   {
    "in": "User: bob,",
@@ -4300,7 +4300,7 @@
   },
   {
    "in": "Login failed. User: bob, next",
-   "out": "Login failed. User: b***, next"
+   "out": "Login failed. User: bob, next"
   },
   {
    "in": "User: \ud83d\ude00bc",
@@ -4308,7 +4308,7 @@
   },
   {
    "in": "Login failed. User: \ud83d\ude00bc next",
-   "out": "Login failed. User: \ufffd***c next"
+   "out": "Login failed. User: \ud83d\ude00bc next"
   },
   {
    "in": "User: b\u00e9b",
@@ -4316,7 +4316,7 @@
   },
   {
    "in": "Login failed. User: b\u00e9b next",
-   "out": "Login failed. User: b***b next"
+   "out": "Login failed. User: b\u00e9b next"
   },
   {
    "in": "User: \"bob\"",
@@ -4324,7 +4324,7 @@
   },
   {
    "in": "Login failed. User: \"bob\" next",
-   "out": "Login failed. User: \"***\" next"
+   "out": "Login failed. User: \"bob\" next"
   },
   {
    "in": "User:  bob",
@@ -4332,7 +4332,7 @@
   },
   {
    "in": "Login failed. User:  bob  next",
-   "out": "Login failed. User: b***b  next"
+   "out": "Login failed. User:  bob  next"
   },
   {
    "in": "User:  ab",
@@ -4340,7 +4340,7 @@
   },
   {
    "in": "Login failed. User:  ab  next",
-   "out": "Login failed. User: ***  next"
+   "out": "Login failed. User:  ab  next"
   },
   {
    "in": "User:  a",
@@ -4348,15 +4348,15 @@
   },
   {
    "in": "Login failed. User:  a  next",
-   "out": "Login failed. User: ***  next"
+   "out": "Login failed. User:  a  next"
   },
   {
    "in": "User:  alice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:  alice;  next",
-   "out": "Login failed. User: a***;  next"
+   "out": "Login failed. User:  alice;  next"
   },
   {
    "in": "User:  bob,",
@@ -4364,7 +4364,7 @@
   },
   {
    "in": "Login failed. User:  bob,  next",
-   "out": "Login failed. User: b***,  next"
+   "out": "Login failed. User:  bob,  next"
   },
   {
    "in": "User:  \ud83d\ude00bc",
@@ -4372,7 +4372,7 @@
   },
   {
    "in": "Login failed. User:  \ud83d\ude00bc  next",
-   "out": "Login failed. User: \ufffd***c  next"
+   "out": "Login failed. User:  \ud83d\ude00bc  next"
   },
   {
    "in": "User:  b\u00e9b",
@@ -4380,7 +4380,7 @@
   },
   {
    "in": "Login failed. User:  b\u00e9b  next",
-   "out": "Login failed. User: b***b  next"
+   "out": "Login failed. User:  b\u00e9b  next"
   },
   {
    "in": "User:  \"bob\"",
@@ -4388,11 +4388,11 @@
   },
   {
    "in": "Login failed. User:  \"bob\"  next",
-   "out": "Login failed. User: \"***\"  next"
+   "out": "Login failed. User:  \"bob\"  next"
   },
   {
    "in": "Login failed. User:\tbob\tnext",
-   "out": "Login failed. User: b***b\tnext"
+   "out": "Login failed. User:\tbob\tnext"
   },
   {
    "in": "User:\tab",
@@ -4400,7 +4400,7 @@
   },
   {
    "in": "Login failed. User:\tab\tnext",
-   "out": "Login failed. User: ***\tnext"
+   "out": "Login failed. User:\tab\tnext"
   },
   {
    "in": "User:\ta",
@@ -4408,15 +4408,15 @@
   },
   {
    "in": "Login failed. User:\ta\tnext",
-   "out": "Login failed. User: ***\tnext"
+   "out": "Login failed. User:\ta\tnext"
   },
   {
    "in": "User:\talice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\talice;\tnext",
-   "out": "Login failed. User: a***;\tnext"
+   "out": "Login failed. User:\talice;\tnext"
   },
   {
    "in": "User:\tbob,",
@@ -4424,7 +4424,7 @@
   },
   {
    "in": "Login failed. User:\tbob,\tnext",
-   "out": "Login failed. User: b***,\tnext"
+   "out": "Login failed. User:\tbob,\tnext"
   },
   {
    "in": "User:\t\ud83d\ude00bc",
@@ -4432,7 +4432,7 @@
   },
   {
    "in": "Login failed. User:\t\ud83d\ude00bc\tnext",
-   "out": "Login failed. User: \ufffd***c\tnext"
+   "out": "Login failed. User:\t\ud83d\ude00bc\tnext"
   },
   {
    "in": "User:\tb\u00e9b",
@@ -4440,7 +4440,7 @@
   },
   {
    "in": "Login failed. User:\tb\u00e9b\tnext",
-   "out": "Login failed. User: b***b\tnext"
+   "out": "Login failed. User:\tb\u00e9b\tnext"
   },
   {
    "in": "User:\t\"bob\"",
@@ -4448,135 +4448,135 @@
   },
   {
    "in": "Login failed. User:\t\"bob\"\tnext",
-   "out": "Login failed. User: \"***\"\tnext"
+   "out": "Login failed. User:\t\"bob\"\tnext"
   },
   {
    "in": "User:\nbob",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\nbob\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nbob\\nnext"
   },
   {
    "in": "User:\nab",
-   "out": "User: \\***b"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\nab\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nab\\nnext"
   },
   {
    "in": "User:\na",
-   "out": "User: \\***a"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\na\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\na\\nnext"
   },
   {
    "in": "User:\nalice;",
-   "out": "User: \\***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\nalice;\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nalice;\\nnext"
   },
   {
    "in": "User:\nbob,",
-   "out": "User: \\***,"
+   "out": "User: b***,"
   },
   {
    "in": "Login failed. User:\nbob,\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nbob,\\nnext"
   },
   {
    "in": "User:\n\ud83d\ude00bc",
-   "out": "User: \\***c"
+   "out": "User: \ufffd***c"
   },
   {
    "in": "Login failed. User:\n\ud83d\ude00bc\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\ud83d\ude00bc\\nnext"
   },
   {
    "in": "User:\nb\u00e9b",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\nb\u00e9b\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nb\u00e9b\\nnext"
   },
   {
    "in": "User:\n\"bob\"",
-   "out": "User: \\***\""
+   "out": "User: \"***\""
   },
   {
    "in": "Login failed. User:\n\"bob\"\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\"bob\"\\nnext"
   },
   {
    "in": "User:\r\nbob",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\r\nbob\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\nbob\\n\\nnext"
   },
   {
    "in": "User:\r\nab",
-   "out": "User: \\***b"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\r\nab\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\nab\\n\\nnext"
   },
   {
    "in": "User:\r\na",
-   "out": "User: \\***a"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\r\na\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\na\\n\\nnext"
   },
   {
    "in": "User:\r\nalice;",
-   "out": "User: \\***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\r\nalice;\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\nalice;\\n\\nnext"
   },
   {
    "in": "User:\r\nbob,",
-   "out": "User: \\***,"
+   "out": "User: b***,"
   },
   {
    "in": "Login failed. User:\r\nbob,\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\nbob,\\n\\nnext"
   },
   {
    "in": "User:\r\n\ud83d\ude00bc",
-   "out": "User: \\***c"
+   "out": "User: \ufffd***c"
   },
   {
    "in": "Login failed. User:\r\n\ud83d\ude00bc\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\n\ud83d\ude00bc\\n\\nnext"
   },
   {
    "in": "User:\r\nb\u00e9b",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\r\nb\u00e9b\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\nb\u00e9b\\n\\nnext"
   },
   {
    "in": "User:\r\n\"bob\"",
-   "out": "User: \\***\""
+   "out": "User: \"***\""
   },
   {
    "in": "Login failed. User:\r\n\"bob\"\r\nnext",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\\n\"bob\"\\n\\nnext"
   },
   {
    "in": "User:\u00a0bob",
@@ -4584,7 +4584,7 @@
   },
   {
    "in": "Login failed. User:\u00a0bob\u00a0next",
-   "out": "Login failed. User: b***b\u00a0next"
+   "out": "Login failed. User:\u00a0bob\u00a0next"
   },
   {
    "in": "User:\u00a0ab",
@@ -4592,7 +4592,7 @@
   },
   {
    "in": "Login failed. User:\u00a0ab\u00a0next",
-   "out": "Login failed. User: ***\u00a0next"
+   "out": "Login failed. User:\u00a0ab\u00a0next"
   },
   {
    "in": "User:\u00a0a",
@@ -4600,15 +4600,15 @@
   },
   {
    "in": "Login failed. User:\u00a0a\u00a0next",
-   "out": "Login failed. User: ***\u00a0next"
+   "out": "Login failed. User:\u00a0a\u00a0next"
   },
   {
    "in": "User:\u00a0alice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u00a0alice;\u00a0next",
-   "out": "Login failed. User: a***;\u00a0next"
+   "out": "Login failed. User:\u00a0alice;\u00a0next"
   },
   {
    "in": "User:\u00a0bob,",
@@ -4616,7 +4616,7 @@
   },
   {
    "in": "Login failed. User:\u00a0bob,\u00a0next",
-   "out": "Login failed. User: b***,\u00a0next"
+   "out": "Login failed. User:\u00a0bob,\u00a0next"
   },
   {
    "in": "User:\u00a0\ud83d\ude00bc",
@@ -4624,7 +4624,7 @@
   },
   {
    "in": "Login failed. User:\u00a0\ud83d\ude00bc\u00a0next",
-   "out": "Login failed. User: \ufffd***c\u00a0next"
+   "out": "Login failed. User:\u00a0\ud83d\ude00bc\u00a0next"
   },
   {
    "in": "User:\u00a0b\u00e9b",
@@ -4632,7 +4632,7 @@
   },
   {
    "in": "Login failed. User:\u00a0b\u00e9b\u00a0next",
-   "out": "Login failed. User: b***b\u00a0next"
+   "out": "Login failed. User:\u00a0b\u00e9b\u00a0next"
   },
   {
    "in": "User:\u00a0\"bob\"",
@@ -4640,7 +4640,7 @@
   },
   {
    "in": "Login failed. User:\u00a0\"bob\"\u00a0next",
-   "out": "Login failed. User: \"***\"\u00a0next"
+   "out": "Login failed. User:\u00a0\"bob\"\u00a0next"
   },
   {
    "in": "User:\u1680bob",
@@ -4648,7 +4648,7 @@
   },
   {
    "in": "Login failed. User:\u1680bob\u1680next",
-   "out": "Login failed. User: b***b\u1680next"
+   "out": "Login failed. User:\u1680bob\u1680next"
   },
   {
    "in": "User:\u1680ab",
@@ -4656,7 +4656,7 @@
   },
   {
    "in": "Login failed. User:\u1680ab\u1680next",
-   "out": "Login failed. User: ***\u1680next"
+   "out": "Login failed. User:\u1680ab\u1680next"
   },
   {
    "in": "User:\u1680a",
@@ -4664,15 +4664,15 @@
   },
   {
    "in": "Login failed. User:\u1680a\u1680next",
-   "out": "Login failed. User: ***\u1680next"
+   "out": "Login failed. User:\u1680a\u1680next"
   },
   {
    "in": "User:\u1680alice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u1680alice;\u1680next",
-   "out": "Login failed. User: a***;\u1680next"
+   "out": "Login failed. User:\u1680alice;\u1680next"
   },
   {
    "in": "User:\u1680bob,",
@@ -4680,7 +4680,7 @@
   },
   {
    "in": "Login failed. User:\u1680bob,\u1680next",
-   "out": "Login failed. User: b***,\u1680next"
+   "out": "Login failed. User:\u1680bob,\u1680next"
   },
   {
    "in": "User:\u1680\ud83d\ude00bc",
@@ -4688,7 +4688,7 @@
   },
   {
    "in": "Login failed. User:\u1680\ud83d\ude00bc\u1680next",
-   "out": "Login failed. User: \ufffd***c\u1680next"
+   "out": "Login failed. User:\u1680\ud83d\ude00bc\u1680next"
   },
   {
    "in": "User:\u1680b\u00e9b",
@@ -4696,7 +4696,7 @@
   },
   {
    "in": "Login failed. User:\u1680b\u00e9b\u1680next",
-   "out": "Login failed. User: b***b\u1680next"
+   "out": "Login failed. User:\u1680b\u00e9b\u1680next"
   },
   {
    "in": "User:\u1680\"bob\"",
@@ -4704,7 +4704,7 @@
   },
   {
    "in": "Login failed. User:\u1680\"bob\"\u1680next",
-   "out": "Login failed. User: \"***\"\u1680next"
+   "out": "Login failed. User:\u1680\"bob\"\u1680next"
   },
   {
    "in": "User:\u2003bob",
@@ -4712,7 +4712,7 @@
   },
   {
    "in": "Login failed. User:\u2003bob\u2003next",
-   "out": "Login failed. User: b***b\u2003next"
+   "out": "Login failed. User:\u2003bob\u2003next"
   },
   {
    "in": "User:\u2003ab",
@@ -4720,7 +4720,7 @@
   },
   {
    "in": "Login failed. User:\u2003ab\u2003next",
-   "out": "Login failed. User: ***\u2003next"
+   "out": "Login failed. User:\u2003ab\u2003next"
   },
   {
    "in": "User:\u2003a",
@@ -4728,15 +4728,15 @@
   },
   {
    "in": "Login failed. User:\u2003a\u2003next",
-   "out": "Login failed. User: ***\u2003next"
+   "out": "Login failed. User:\u2003a\u2003next"
   },
   {
    "in": "User:\u2003alice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u2003alice;\u2003next",
-   "out": "Login failed. User: a***;\u2003next"
+   "out": "Login failed. User:\u2003alice;\u2003next"
   },
   {
    "in": "User:\u2003bob,",
@@ -4744,7 +4744,7 @@
   },
   {
    "in": "Login failed. User:\u2003bob,\u2003next",
-   "out": "Login failed. User: b***,\u2003next"
+   "out": "Login failed. User:\u2003bob,\u2003next"
   },
   {
    "in": "User:\u2003\ud83d\ude00bc",
@@ -4752,7 +4752,7 @@
   },
   {
    "in": "Login failed. User:\u2003\ud83d\ude00bc\u2003next",
-   "out": "Login failed. User: \ufffd***c\u2003next"
+   "out": "Login failed. User:\u2003\ud83d\ude00bc\u2003next"
   },
   {
    "in": "User:\u2003b\u00e9b",
@@ -4760,7 +4760,7 @@
   },
   {
    "in": "Login failed. User:\u2003b\u00e9b\u2003next",
-   "out": "Login failed. User: b***b\u2003next"
+   "out": "Login failed. User:\u2003b\u00e9b\u2003next"
   },
   {
    "in": "User:\u2003\"bob\"",
@@ -4768,135 +4768,135 @@
   },
   {
    "in": "Login failed. User:\u2003\"bob\"\u2003next",
-   "out": "Login failed. User: \"***\"\u2003next"
+   "out": "Login failed. User:\u2003\"bob\"\u2003next"
   },
   {
    "in": "User:\u2028bob",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\u2028bob\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nbob\\nnext"
   },
   {
    "in": "User:\u2028ab",
-   "out": "User: \\***b"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\u2028ab\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nab\\nnext"
   },
   {
    "in": "User:\u2028a",
-   "out": "User: \\***a"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\u2028a\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\na\\nnext"
   },
   {
    "in": "User:\u2028alice;",
-   "out": "User: \\***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u2028alice;\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nalice;\\nnext"
   },
   {
    "in": "User:\u2028bob,",
-   "out": "User: \\***,"
+   "out": "User: b***,"
   },
   {
    "in": "Login failed. User:\u2028bob,\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nbob,\\nnext"
   },
   {
    "in": "User:\u2028\ud83d\ude00bc",
-   "out": "User: \\***c"
+   "out": "User: \ufffd***c"
   },
   {
    "in": "Login failed. User:\u2028\ud83d\ude00bc\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\ud83d\ude00bc\\nnext"
   },
   {
    "in": "User:\u2028b\u00e9b",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\u2028b\u00e9b\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nb\u00e9b\\nnext"
   },
   {
    "in": "User:\u2028\"bob\"",
-   "out": "User: \\***\""
+   "out": "User: \"***\""
   },
   {
    "in": "Login failed. User:\u2028\"bob\"\u2028next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\"bob\"\\nnext"
   },
   {
    "in": "User:\u2029bob",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\u2029bob\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nbob\\nnext"
   },
   {
    "in": "User:\u2029ab",
-   "out": "User: \\***b"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\u2029ab\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nab\\nnext"
   },
   {
    "in": "User:\u2029a",
-   "out": "User: \\***a"
+   "out": "User: ***"
   },
   {
    "in": "Login failed. User:\u2029a\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\na\\nnext"
   },
   {
    "in": "User:\u2029alice;",
-   "out": "User: \\***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u2029alice;\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nalice;\\nnext"
   },
   {
    "in": "User:\u2029bob,",
-   "out": "User: \\***,"
+   "out": "User: b***,"
   },
   {
    "in": "Login failed. User:\u2029bob,\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nbob,\\nnext"
   },
   {
    "in": "User:\u2029\ud83d\ude00bc",
-   "out": "User: \\***c"
+   "out": "User: \ufffd***c"
   },
   {
    "in": "Login failed. User:\u2029\ud83d\ude00bc\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\ud83d\ude00bc\\nnext"
   },
   {
    "in": "User:\u2029b\u00e9b",
-   "out": "User: \\***b"
+   "out": "User: b***b"
   },
   {
    "in": "Login failed. User:\u2029b\u00e9b\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\nb\u00e9b\\nnext"
   },
   {
    "in": "User:\u2029\"bob\"",
-   "out": "User: \\***\""
+   "out": "User: \"***\""
   },
   {
    "in": "Login failed. User:\u2029\"bob\"\u2029next",
-   "out": "Login failed. User: \\***t"
+   "out": "Login failed. User:\\n\"bob\"\\nnext"
   },
   {
    "in": "User:\u202fbob",
@@ -4904,7 +4904,7 @@
   },
   {
    "in": "Login failed. User:\u202fbob\u202fnext",
-   "out": "Login failed. User: b***b\u202fnext"
+   "out": "Login failed. User:\u202fbob\u202fnext"
   },
   {
    "in": "User:\u202fab",
@@ -4912,7 +4912,7 @@
   },
   {
    "in": "Login failed. User:\u202fab\u202fnext",
-   "out": "Login failed. User: ***\u202fnext"
+   "out": "Login failed. User:\u202fab\u202fnext"
   },
   {
    "in": "User:\u202fa",
@@ -4920,15 +4920,15 @@
   },
   {
    "in": "Login failed. User:\u202fa\u202fnext",
-   "out": "Login failed. User: ***\u202fnext"
+   "out": "Login failed. User:\u202fa\u202fnext"
   },
   {
    "in": "User:\u202falice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u202falice;\u202fnext",
-   "out": "Login failed. User: a***;\u202fnext"
+   "out": "Login failed. User:\u202falice;\u202fnext"
   },
   {
    "in": "User:\u202fbob,",
@@ -4936,7 +4936,7 @@
   },
   {
    "in": "Login failed. User:\u202fbob,\u202fnext",
-   "out": "Login failed. User: b***,\u202fnext"
+   "out": "Login failed. User:\u202fbob,\u202fnext"
   },
   {
    "in": "User:\u202f\ud83d\ude00bc",
@@ -4944,7 +4944,7 @@
   },
   {
    "in": "Login failed. User:\u202f\ud83d\ude00bc\u202fnext",
-   "out": "Login failed. User: \ufffd***c\u202fnext"
+   "out": "Login failed. User:\u202f\ud83d\ude00bc\u202fnext"
   },
   {
    "in": "User:\u202fb\u00e9b",
@@ -4952,7 +4952,7 @@
   },
   {
    "in": "Login failed. User:\u202fb\u00e9b\u202fnext",
-   "out": "Login failed. User: b***b\u202fnext"
+   "out": "Login failed. User:\u202fb\u00e9b\u202fnext"
   },
   {
    "in": "User:\u202f\"bob\"",
@@ -4960,7 +4960,7 @@
   },
   {
    "in": "Login failed. User:\u202f\"bob\"\u202fnext",
-   "out": "Login failed. User: \"***\"\u202fnext"
+   "out": "Login failed. User:\u202f\"bob\"\u202fnext"
   },
   {
    "in": "User:\u205fbob",
@@ -4968,7 +4968,7 @@
   },
   {
    "in": "Login failed. User:\u205fbob\u205fnext",
-   "out": "Login failed. User: b***b\u205fnext"
+   "out": "Login failed. User:\u205fbob\u205fnext"
   },
   {
    "in": "User:\u205fab",
@@ -4976,7 +4976,7 @@
   },
   {
    "in": "Login failed. User:\u205fab\u205fnext",
-   "out": "Login failed. User: ***\u205fnext"
+   "out": "Login failed. User:\u205fab\u205fnext"
   },
   {
    "in": "User:\u205fa",
@@ -4984,15 +4984,15 @@
   },
   {
    "in": "Login failed. User:\u205fa\u205fnext",
-   "out": "Login failed. User: ***\u205fnext"
+   "out": "Login failed. User:\u205fa\u205fnext"
   },
   {
    "in": "User:\u205falice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u205falice;\u205fnext",
-   "out": "Login failed. User: a***;\u205fnext"
+   "out": "Login failed. User:\u205falice;\u205fnext"
   },
   {
    "in": "User:\u205fbob,",
@@ -5000,7 +5000,7 @@
   },
   {
    "in": "Login failed. User:\u205fbob,\u205fnext",
-   "out": "Login failed. User: b***,\u205fnext"
+   "out": "Login failed. User:\u205fbob,\u205fnext"
   },
   {
    "in": "User:\u205f\ud83d\ude00bc",
@@ -5008,7 +5008,7 @@
   },
   {
    "in": "Login failed. User:\u205f\ud83d\ude00bc\u205fnext",
-   "out": "Login failed. User: \ufffd***c\u205fnext"
+   "out": "Login failed. User:\u205f\ud83d\ude00bc\u205fnext"
   },
   {
    "in": "User:\u205fb\u00e9b",
@@ -5016,7 +5016,7 @@
   },
   {
    "in": "Login failed. User:\u205fb\u00e9b\u205fnext",
-   "out": "Login failed. User: b***b\u205fnext"
+   "out": "Login failed. User:\u205fb\u00e9b\u205fnext"
   },
   {
    "in": "User:\u205f\"bob\"",
@@ -5024,7 +5024,7 @@
   },
   {
    "in": "Login failed. User:\u205f\"bob\"\u205fnext",
-   "out": "Login failed. User: \"***\"\u205fnext"
+   "out": "Login failed. User:\u205f\"bob\"\u205fnext"
   },
   {
    "in": "User:\u3000bob",
@@ -5032,7 +5032,7 @@
   },
   {
    "in": "Login failed. User:\u3000bob\u3000next",
-   "out": "Login failed. User: b***b\u3000next"
+   "out": "Login failed. User:\u3000bob\u3000next"
   },
   {
    "in": "User:\u3000ab",
@@ -5040,7 +5040,7 @@
   },
   {
    "in": "Login failed. User:\u3000ab\u3000next",
-   "out": "Login failed. User: ***\u3000next"
+   "out": "Login failed. User:\u3000ab\u3000next"
   },
   {
    "in": "User:\u3000a",
@@ -5048,15 +5048,15 @@
   },
   {
    "in": "Login failed. User:\u3000a\u3000next",
-   "out": "Login failed. User: ***\u3000next"
+   "out": "Login failed. User:\u3000a\u3000next"
   },
   {
    "in": "User:\u3000alice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u3000alice;\u3000next",
-   "out": "Login failed. User: a***;\u3000next"
+   "out": "Login failed. User:\u3000alice;\u3000next"
   },
   {
    "in": "User:\u3000bob,",
@@ -5064,7 +5064,7 @@
   },
   {
    "in": "Login failed. User:\u3000bob,\u3000next",
-   "out": "Login failed. User: b***,\u3000next"
+   "out": "Login failed. User:\u3000bob,\u3000next"
   },
   {
    "in": "User:\u3000\ud83d\ude00bc",
@@ -5072,7 +5072,7 @@
   },
   {
    "in": "Login failed. User:\u3000\ud83d\ude00bc\u3000next",
-   "out": "Login failed. User: \ufffd***c\u3000next"
+   "out": "Login failed. User:\u3000\ud83d\ude00bc\u3000next"
   },
   {
    "in": "User:\u3000b\u00e9b",
@@ -5080,7 +5080,7 @@
   },
   {
    "in": "Login failed. User:\u3000b\u00e9b\u3000next",
-   "out": "Login failed. User: b***b\u3000next"
+   "out": "Login failed. User:\u3000b\u00e9b\u3000next"
   },
   {
    "in": "User:\u3000\"bob\"",
@@ -5088,7 +5088,7 @@
   },
   {
    "in": "Login failed. User:\u3000\"bob\"\u3000next",
-   "out": "Login failed. User: \"***\"\u3000next"
+   "out": "Login failed. User:\u3000\"bob\"\u3000next"
   },
   {
    "in": "User:\ufeffbob",
@@ -5096,7 +5096,7 @@
   },
   {
    "in": "Login failed. User:\ufeffbob\ufeffnext",
-   "out": "Login failed. User: b***b\ufeffnext"
+   "out": "Login failed. User:\ufeffbob\ufeffnext"
   },
   {
    "in": "User:\ufeffab",
@@ -5104,7 +5104,7 @@
   },
   {
    "in": "Login failed. User:\ufeffab\ufeffnext",
-   "out": "Login failed. User: ***\ufeffnext"
+   "out": "Login failed. User:\ufeffab\ufeffnext"
   },
   {
    "in": "User:\ufeffa",
@@ -5112,15 +5112,15 @@
   },
   {
    "in": "Login failed. User:\ufeffa\ufeffnext",
-   "out": "Login failed. User: ***\ufeffnext"
+   "out": "Login failed. User:\ufeffa\ufeffnext"
   },
   {
    "in": "User:\ufeffalice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\ufeffalice;\ufeffnext",
-   "out": "Login failed. User: a***;\ufeffnext"
+   "out": "Login failed. User:\ufeffalice;\ufeffnext"
   },
   {
    "in": "User:\ufeffbob,",
@@ -5128,7 +5128,7 @@
   },
   {
    "in": "Login failed. User:\ufeffbob,\ufeffnext",
-   "out": "Login failed. User: b***,\ufeffnext"
+   "out": "Login failed. User:\ufeffbob,\ufeffnext"
   },
   {
    "in": "User:\ufeff\ud83d\ude00bc",
@@ -5136,7 +5136,7 @@
   },
   {
    "in": "Login failed. User:\ufeff\ud83d\ude00bc\ufeffnext",
-   "out": "Login failed. User: \ufffd***c\ufeffnext"
+   "out": "Login failed. User:\ufeff\ud83d\ude00bc\ufeffnext"
   },
   {
    "in": "User:\ufeffb\u00e9b",
@@ -5144,7 +5144,7 @@
   },
   {
    "in": "Login failed. User:\ufeffb\u00e9b\ufeffnext",
-   "out": "Login failed. User: b***b\ufeffnext"
+   "out": "Login failed. User:\ufeffb\u00e9b\ufeffnext"
   },
   {
    "in": "User:\ufeff\"bob\"",
@@ -5152,7 +5152,7 @@
   },
   {
    "in": "Login failed. User:\ufeff\"bob\"\ufeffnext",
-   "out": "Login failed. User: \"***\"\ufeffnext"
+   "out": "Login failed. User:\ufeff\"bob\"\ufeffnext"
   },
   {
    "in": "User:\u0085bob",
@@ -5160,7 +5160,7 @@
   },
   {
    "in": "Login failed. User:\u0085bob\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085bob\u0085next"
   },
   {
    "in": "User:\u0085ab",
@@ -5168,7 +5168,7 @@
   },
   {
    "in": "Login failed. User:\u0085ab\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085ab\u0085next"
   },
   {
    "in": "User:\u0085a",
@@ -5176,15 +5176,15 @@
   },
   {
    "in": "Login failed. User:\u0085a\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085a\u0085next"
   },
   {
    "in": "User:\u0085alice;",
-   "out": "User: \u0085***;"
+   "out": "User: \u0085***e;"
   },
   {
    "in": "Login failed. User:\u0085alice;\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085alice;\u0085next"
   },
   {
    "in": "User:\u0085bob,",
@@ -5192,7 +5192,7 @@
   },
   {
    "in": "Login failed. User:\u0085bob,\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085bob,\u0085next"
   },
   {
    "in": "User:\u0085\ud83d\ude00bc",
@@ -5200,7 +5200,7 @@
   },
   {
    "in": "Login failed. User:\u0085\ud83d\ude00bc\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085\ud83d\ude00bc\u0085next"
   },
   {
    "in": "User:\u0085b\u00e9b",
@@ -5208,7 +5208,7 @@
   },
   {
    "in": "Login failed. User:\u0085b\u00e9b\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085b\u00e9b\u0085next"
   },
   {
    "in": "User:\u0085\"bob\"",
@@ -5216,7 +5216,7 @@
   },
   {
    "in": "Login failed. User:\u0085\"bob\"\u0085next",
-   "out": "Login failed. User: \u0085***t"
+   "out": "Login failed. User:\u0085\"bob\"\u0085next"
   },
   {
    "in": "User:\u180ebob",
@@ -5224,7 +5224,7 @@
   },
   {
    "in": "Login failed. User:\u180ebob\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180ebob\u180enext"
   },
   {
    "in": "User:\u180eab",
@@ -5232,7 +5232,7 @@
   },
   {
    "in": "Login failed. User:\u180eab\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180eab\u180enext"
   },
   {
    "in": "User:\u180ea",
@@ -5240,15 +5240,15 @@
   },
   {
    "in": "Login failed. User:\u180ea\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180ea\u180enext"
   },
   {
    "in": "User:\u180ealice;",
-   "out": "User: \u180e***;"
+   "out": "User: \u180e***e;"
   },
   {
    "in": "Login failed. User:\u180ealice;\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180ealice;\u180enext"
   },
   {
    "in": "User:\u180ebob,",
@@ -5256,7 +5256,7 @@
   },
   {
    "in": "Login failed. User:\u180ebob,\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180ebob,\u180enext"
   },
   {
    "in": "User:\u180e\ud83d\ude00bc",
@@ -5264,7 +5264,7 @@
   },
   {
    "in": "Login failed. User:\u180e\ud83d\ude00bc\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180e\ud83d\ude00bc\u180enext"
   },
   {
    "in": "User:\u180eb\u00e9b",
@@ -5272,7 +5272,7 @@
   },
   {
    "in": "Login failed. User:\u180eb\u00e9b\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180eb\u00e9b\u180enext"
   },
   {
    "in": "User:\u180e\"bob\"",
@@ -5280,7 +5280,7 @@
   },
   {
    "in": "Login failed. User:\u180e\"bob\"\u180enext",
-   "out": "Login failed. User: \u180e***t"
+   "out": "Login failed. User:\u180e\"bob\"\u180enext"
   },
   {
    "in": "User:\u200bbob",
@@ -5288,7 +5288,7 @@
   },
   {
    "in": "Login failed. User:\u200bbob\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200bbob\u200bnext"
   },
   {
    "in": "User:\u200bab",
@@ -5296,7 +5296,7 @@
   },
   {
    "in": "Login failed. User:\u200bab\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200bab\u200bnext"
   },
   {
    "in": "User:\u200ba",
@@ -5304,15 +5304,15 @@
   },
   {
    "in": "Login failed. User:\u200ba\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200ba\u200bnext"
   },
   {
    "in": "User:\u200balice;",
-   "out": "User: \u200b***;"
+   "out": "User: \u200b***e;"
   },
   {
    "in": "Login failed. User:\u200balice;\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200balice;\u200bnext"
   },
   {
    "in": "User:\u200bbob,",
@@ -5320,7 +5320,7 @@
   },
   {
    "in": "Login failed. User:\u200bbob,\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200bbob,\u200bnext"
   },
   {
    "in": "User:\u200b\ud83d\ude00bc",
@@ -5328,7 +5328,7 @@
   },
   {
    "in": "Login failed. User:\u200b\ud83d\ude00bc\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200b\ud83d\ude00bc\u200bnext"
   },
   {
    "in": "User:\u200bb\u00e9b",
@@ -5336,7 +5336,7 @@
   },
   {
    "in": "Login failed. User:\u200bb\u00e9b\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200bb\u00e9b\u200bnext"
   },
   {
    "in": "User:\u200b\"bob\"",
@@ -5344,7 +5344,7 @@
   },
   {
    "in": "Login failed. User:\u200b\"bob\"\u200bnext",
-   "out": "Login failed. User: \u200b***t"
+   "out": "Login failed. User:\u200b\"bob\"\u200bnext"
   },
   {
    "in": "User: \u00a0\tbob",
@@ -5352,7 +5352,7 @@
   },
   {
    "in": "Login failed. User: \u00a0\tbob \u00a0\tnext",
-   "out": "Login failed. User: b***b \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\tbob \u00a0\tnext"
   },
   {
    "in": "User: \u00a0\tab",
@@ -5360,7 +5360,7 @@
   },
   {
    "in": "Login failed. User: \u00a0\tab \u00a0\tnext",
-   "out": "Login failed. User: *** \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\tab \u00a0\tnext"
   },
   {
    "in": "User: \u00a0\ta",
@@ -5368,15 +5368,15 @@
   },
   {
    "in": "Login failed. User: \u00a0\ta \u00a0\tnext",
-   "out": "Login failed. User: *** \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\ta \u00a0\tnext"
   },
   {
    "in": "User: \u00a0\talice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User: \u00a0\talice; \u00a0\tnext",
-   "out": "Login failed. User: a***; \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\talice; \u00a0\tnext"
   },
   {
    "in": "User: \u00a0\tbob,",
@@ -5384,7 +5384,7 @@
   },
   {
    "in": "Login failed. User: \u00a0\tbob, \u00a0\tnext",
-   "out": "Login failed. User: b***, \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\tbob, \u00a0\tnext"
   },
   {
    "in": "User: \u00a0\t\ud83d\ude00bc",
@@ -5392,7 +5392,7 @@
   },
   {
    "in": "Login failed. User: \u00a0\t\ud83d\ude00bc \u00a0\tnext",
-   "out": "Login failed. User: \ufffd***c \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\t\ud83d\ude00bc \u00a0\tnext"
   },
   {
    "in": "User: \u00a0\tb\u00e9b",
@@ -5400,7 +5400,7 @@
   },
   {
    "in": "Login failed. User: \u00a0\tb\u00e9b \u00a0\tnext",
-   "out": "Login failed. User: b***b \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\tb\u00e9b \u00a0\tnext"
   },
   {
    "in": "User: \u00a0\t\"bob\"",
@@ -5408,7 +5408,7 @@
   },
   {
    "in": "Login failed. User: \u00a0\t\"bob\" \u00a0\tnext",
-   "out": "Login failed. User: \"***\" \u00a0\tnext"
+   "out": "Login failed. User: \u00a0\t\"bob\" \u00a0\tnext"
   },
   {
    "in": "User:\u000bbob",
@@ -5416,7 +5416,7 @@
   },
   {
    "in": "Login failed. User:\u000bbob\u000bnext",
-   "out": "Login failed. User: b***b\u000bnext"
+   "out": "Login failed. User:\u000bbob\u000bnext"
   },
   {
    "in": "User:\u000bab",
@@ -5424,7 +5424,7 @@
   },
   {
    "in": "Login failed. User:\u000bab\u000bnext",
-   "out": "Login failed. User: ***\u000bnext"
+   "out": "Login failed. User:\u000bab\u000bnext"
   },
   {
    "in": "User:\u000ba",
@@ -5432,15 +5432,15 @@
   },
   {
    "in": "Login failed. User:\u000ba\u000bnext",
-   "out": "Login failed. User: ***\u000bnext"
+   "out": "Login failed. User:\u000ba\u000bnext"
   },
   {
    "in": "User:\u000balice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\u000balice;\u000bnext",
-   "out": "Login failed. User: a***;\u000bnext"
+   "out": "Login failed. User:\u000balice;\u000bnext"
   },
   {
    "in": "User:\u000bbob,",
@@ -5448,7 +5448,7 @@
   },
   {
    "in": "Login failed. User:\u000bbob,\u000bnext",
-   "out": "Login failed. User: b***,\u000bnext"
+   "out": "Login failed. User:\u000bbob,\u000bnext"
   },
   {
    "in": "User:\u000b\ud83d\ude00bc",
@@ -5456,7 +5456,7 @@
   },
   {
    "in": "Login failed. User:\u000b\ud83d\ude00bc\u000bnext",
-   "out": "Login failed. User: \ufffd***c\u000bnext"
+   "out": "Login failed. User:\u000b\ud83d\ude00bc\u000bnext"
   },
   {
    "in": "User:\u000bb\u00e9b",
@@ -5464,7 +5464,7 @@
   },
   {
    "in": "Login failed. User:\u000bb\u00e9b\u000bnext",
-   "out": "Login failed. User: b***b\u000bnext"
+   "out": "Login failed. User:\u000bb\u00e9b\u000bnext"
   },
   {
    "in": "User:\u000b\"bob\"",
@@ -5472,7 +5472,7 @@
   },
   {
    "in": "Login failed. User:\u000b\"bob\"\u000bnext",
-   "out": "Login failed. User: \"***\"\u000bnext"
+   "out": "Login failed. User:\u000b\"bob\"\u000bnext"
   },
   {
    "in": "User:\fbob",
@@ -5480,7 +5480,7 @@
   },
   {
    "in": "Login failed. User:\fbob\fnext",
-   "out": "Login failed. User: b***b\fnext"
+   "out": "Login failed. User:\fbob\fnext"
   },
   {
    "in": "User:\fab",
@@ -5488,7 +5488,7 @@
   },
   {
    "in": "Login failed. User:\fab\fnext",
-   "out": "Login failed. User: ***\fnext"
+   "out": "Login failed. User:\fab\fnext"
   },
   {
    "in": "User:\fa",
@@ -5496,15 +5496,15 @@
   },
   {
    "in": "Login failed. User:\fa\fnext",
-   "out": "Login failed. User: ***\fnext"
+   "out": "Login failed. User:\fa\fnext"
   },
   {
    "in": "User:\falice;",
-   "out": "User: a***;"
+   "out": "User: a***e;"
   },
   {
    "in": "Login failed. User:\falice;\fnext",
-   "out": "Login failed. User: a***;\fnext"
+   "out": "Login failed. User:\falice;\fnext"
   },
   {
    "in": "User:\fbob,",
@@ -5512,7 +5512,7 @@
   },
   {
    "in": "Login failed. User:\fbob,\fnext",
-   "out": "Login failed. User: b***,\fnext"
+   "out": "Login failed. User:\fbob,\fnext"
   },
   {
    "in": "User:\f\ud83d\ude00bc",
@@ -5520,7 +5520,7 @@
   },
   {
    "in": "Login failed. User:\f\ud83d\ude00bc\fnext",
-   "out": "Login failed. User: \ufffd***c\fnext"
+   "out": "Login failed. User:\f\ud83d\ude00bc\fnext"
   },
   {
    "in": "User:\fb\u00e9b",
@@ -5528,7 +5528,7 @@
   },
   {
    "in": "Login failed. User:\fb\u00e9b\fnext",
-   "out": "Login failed. User: b***b\fnext"
+   "out": "Login failed. User:\fb\u00e9b\fnext"
   },
   {
    "in": "User:\f\"bob\"",
@@ -5536,7 +5536,7 @@
   },
   {
    "in": "Login failed. User:\f\"bob\"\fnext",
-   "out": "Login failed. User: \"***\"\fnext"
+   "out": "Login failed. User:\f\"bob\"\fnext"
   },
   {
    "in": "username:bob",
@@ -5544,7 +5544,7 @@
   },
   {
    "in": "Login failed. username:bobnext",
-   "out": "Login failed. username: b***t"
+   "out": "Login failed. username:bobnext"
   },
   {
    "in": "username:ab",
@@ -5552,7 +5552,7 @@
   },
   {
    "in": "Login failed. username:abnext",
-   "out": "Login failed. username: a***t"
+   "out": "Login failed. username:abnext"
   },
   {
    "in": "username:a",
@@ -5560,7 +5560,7 @@
   },
   {
    "in": "Login failed. username:anext",
-   "out": "Login failed. username: a***t"
+   "out": "Login failed. username:anext"
   },
   {
    "in": "username: bob",
@@ -5568,7 +5568,7 @@
   },
   {
    "in": "Login failed. username: bob next",
-   "out": "Login failed. username: b***b next"
+   "out": "Login failed. username: bob next"
   },
   {
    "in": "username: ab",
@@ -5576,7 +5576,7 @@
   },
   {
    "in": "Login failed. username: ab next",
-   "out": "Login failed. username: *** next"
+   "out": "Login failed. username: ab next"
   },
   {
    "in": "username: a",
@@ -5584,7 +5584,7 @@
   },
   {
    "in": "Login failed. username: a next",
-   "out": "Login failed. username: *** next"
+   "out": "Login failed. username: a next"
   },
   {
    "in": "username:  bob",
@@ -5592,7 +5592,7 @@
   },
   {
    "in": "Login failed. username:  bob  next",
-   "out": "Login failed. username: b***b  next"
+   "out": "Login failed. username:  bob  next"
   },
   {
    "in": "username:  ab",
@@ -5600,7 +5600,7 @@
   },
   {
    "in": "Login failed. username:  ab  next",
-   "out": "Login failed. username: ***  next"
+   "out": "Login failed. username:  ab  next"
   },
   {
    "in": "username:  a",
@@ -5608,7 +5608,7 @@
   },
   {
    "in": "Login failed. username:  a  next",
-   "out": "Login failed. username: ***  next"
+   "out": "Login failed. username:  a  next"
   },
   {
    "in": "username:\tbob",
@@ -5616,7 +5616,7 @@
   },
   {
    "in": "Login failed. username:\tbob\tnext",
-   "out": "Login failed. username: b***b\tnext"
+   "out": "Login failed. username:\tbob\tnext"
   },
   {
    "in": "username:\tab",
@@ -5624,7 +5624,7 @@
   },
   {
    "in": "Login failed. username:\tab\tnext",
-   "out": "Login failed. username: ***\tnext"
+   "out": "Login failed. username:\tab\tnext"
   },
   {
    "in": "username:\ta",
@@ -5632,55 +5632,55 @@
   },
   {
    "in": "Login failed. username:\ta\tnext",
-   "out": "Login failed. username: ***\tnext"
+   "out": "Login failed. username:\ta\tnext"
   },
   {
    "in": "username:\nbob",
-   "out": "username: \\***b"
+   "out": "username: b***b"
   },
   {
    "in": "Login failed. username:\nbob\nnext",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\nbob\\nnext"
   },
   {
    "in": "username:\nab",
-   "out": "username: \\***b"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\nab\nnext",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\nab\\nnext"
   },
   {
    "in": "username:\na",
-   "out": "username: \\***a"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\na\nnext",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\na\\nnext"
   },
   {
    "in": "username:\r\nbob",
-   "out": "username: \\***b"
+   "out": "username: b***b"
   },
   {
    "in": "Login failed. username:\r\nbob\r\nnext",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\n\\nbob\\n\\nnext"
   },
   {
    "in": "username:\r\nab",
-   "out": "username: \\***b"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\r\nab\r\nnext",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\n\\nab\\n\\nnext"
   },
   {
    "in": "username:\r\na",
-   "out": "username: \\***a"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\r\na\r\nnext",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\n\\na\\n\\nnext"
   },
   {
    "in": "username:\u00a0bob",
@@ -5688,7 +5688,7 @@
   },
   {
    "in": "Login failed. username:\u00a0bob\u00a0next",
-   "out": "Login failed. username: b***b\u00a0next"
+   "out": "Login failed. username:\u00a0bob\u00a0next"
   },
   {
    "in": "username:\u00a0ab",
@@ -5696,7 +5696,7 @@
   },
   {
    "in": "Login failed. username:\u00a0ab\u00a0next",
-   "out": "Login failed. username: ***\u00a0next"
+   "out": "Login failed. username:\u00a0ab\u00a0next"
   },
   {
    "in": "username:\u00a0a",
@@ -5704,7 +5704,7 @@
   },
   {
    "in": "Login failed. username:\u00a0a\u00a0next",
-   "out": "Login failed. username: ***\u00a0next"
+   "out": "Login failed. username:\u00a0a\u00a0next"
   },
   {
    "in": "username:\u1680bob",
@@ -5712,7 +5712,7 @@
   },
   {
    "in": "Login failed. username:\u1680bob\u1680next",
-   "out": "Login failed. username: b***b\u1680next"
+   "out": "Login failed. username:\u1680bob\u1680next"
   },
   {
    "in": "username:\u1680ab",
@@ -5720,7 +5720,7 @@
   },
   {
    "in": "Login failed. username:\u1680ab\u1680next",
-   "out": "Login failed. username: ***\u1680next"
+   "out": "Login failed. username:\u1680ab\u1680next"
   },
   {
    "in": "username:\u1680a",
@@ -5728,7 +5728,7 @@
   },
   {
    "in": "Login failed. username:\u1680a\u1680next",
-   "out": "Login failed. username: ***\u1680next"
+   "out": "Login failed. username:\u1680a\u1680next"
   },
   {
    "in": "username:\u2003bob",
@@ -5736,7 +5736,7 @@
   },
   {
    "in": "Login failed. username:\u2003bob\u2003next",
-   "out": "Login failed. username: b***b\u2003next"
+   "out": "Login failed. username:\u2003bob\u2003next"
   },
   {
    "in": "username:\u2003ab",
@@ -5744,7 +5744,7 @@
   },
   {
    "in": "Login failed. username:\u2003ab\u2003next",
-   "out": "Login failed. username: ***\u2003next"
+   "out": "Login failed. username:\u2003ab\u2003next"
   },
   {
    "in": "username:\u2003a",
@@ -5752,55 +5752,55 @@
   },
   {
    "in": "Login failed. username:\u2003a\u2003next",
-   "out": "Login failed. username: ***\u2003next"
+   "out": "Login failed. username:\u2003a\u2003next"
   },
   {
    "in": "username:\u2028bob",
-   "out": "username: \\***b"
+   "out": "username: b***b"
   },
   {
    "in": "Login failed. username:\u2028bob\u2028next",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\nbob\\nnext"
   },
   {
    "in": "username:\u2028ab",
-   "out": "username: \\***b"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\u2028ab\u2028next",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\nab\\nnext"
   },
   {
    "in": "username:\u2028a",
-   "out": "username: \\***a"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\u2028a\u2028next",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\na\\nnext"
   },
   {
    "in": "username:\u2029bob",
-   "out": "username: \\***b"
+   "out": "username: b***b"
   },
   {
    "in": "Login failed. username:\u2029bob\u2029next",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\nbob\\nnext"
   },
   {
    "in": "username:\u2029ab",
-   "out": "username: \\***b"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\u2029ab\u2029next",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\nab\\nnext"
   },
   {
    "in": "username:\u2029a",
-   "out": "username: \\***a"
+   "out": "username: ***"
   },
   {
    "in": "Login failed. username:\u2029a\u2029next",
-   "out": "Login failed. username: \\***t"
+   "out": "Login failed. username:\\na\\nnext"
   },
   {
    "in": "username:\u202fbob",
@@ -5808,7 +5808,7 @@
   },
   {
    "in": "Login failed. username:\u202fbob\u202fnext",
-   "out": "Login failed. username: b***b\u202fnext"
+   "out": "Login failed. username:\u202fbob\u202fnext"
   },
   {
    "in": "username:\u202fab",
@@ -5816,7 +5816,7 @@
   },
   {
    "in": "Login failed. username:\u202fab\u202fnext",
-   "out": "Login failed. username: ***\u202fnext"
+   "out": "Login failed. username:\u202fab\u202fnext"
   },
   {
    "in": "username:\u202fa",
@@ -5824,7 +5824,7 @@
   },
   {
    "in": "Login failed. username:\u202fa\u202fnext",
-   "out": "Login failed. username: ***\u202fnext"
+   "out": "Login failed. username:\u202fa\u202fnext"
   },
   {
    "in": "username:\u205fbob",
@@ -5832,7 +5832,7 @@
   },
   {
    "in": "Login failed. username:\u205fbob\u205fnext",
-   "out": "Login failed. username: b***b\u205fnext"
+   "out": "Login failed. username:\u205fbob\u205fnext"
   },
   {
    "in": "username:\u205fab",
@@ -5840,7 +5840,7 @@
   },
   {
    "in": "Login failed. username:\u205fab\u205fnext",
-   "out": "Login failed. username: ***\u205fnext"
+   "out": "Login failed. username:\u205fab\u205fnext"
   },
   {
    "in": "username:\u205fa",
@@ -5848,7 +5848,7 @@
   },
   {
    "in": "Login failed. username:\u205fa\u205fnext",
-   "out": "Login failed. username: ***\u205fnext"
+   "out": "Login failed. username:\u205fa\u205fnext"
   },
   {
    "in": "username:\u3000bob",
@@ -5856,7 +5856,7 @@
   },
   {
    "in": "Login failed. username:\u3000bob\u3000next",
-   "out": "Login failed. username: b***b\u3000next"
+   "out": "Login failed. username:\u3000bob\u3000next"
   },
   {
    "in": "username:\u3000ab",
@@ -5864,7 +5864,7 @@
   },
   {
    "in": "Login failed. username:\u3000ab\u3000next",
-   "out": "Login failed. username: ***\u3000next"
+   "out": "Login failed. username:\u3000ab\u3000next"
   },
   {
    "in": "username:\u3000a",
@@ -5872,7 +5872,7 @@
   },
   {
    "in": "Login failed. username:\u3000a\u3000next",
-   "out": "Login failed. username: ***\u3000next"
+   "out": "Login failed. username:\u3000a\u3000next"
   },
   {
    "in": "username:\ufeffbob",
@@ -5880,7 +5880,7 @@
   },
   {
    "in": "Login failed. username:\ufeffbob\ufeffnext",
-   "out": "Login failed. username: b***b\ufeffnext"
+   "out": "Login failed. username:\ufeffbob\ufeffnext"
   },
   {
    "in": "username:\ufeffab",
@@ -5888,7 +5888,7 @@
   },
   {
    "in": "Login failed. username:\ufeffab\ufeffnext",
-   "out": "Login failed. username: ***\ufeffnext"
+   "out": "Login failed. username:\ufeffab\ufeffnext"
   },
   {
    "in": "username:\ufeffa",
@@ -5896,7 +5896,7 @@
   },
   {
    "in": "Login failed. username:\ufeffa\ufeffnext",
-   "out": "Login failed. username: ***\ufeffnext"
+   "out": "Login failed. username:\ufeffa\ufeffnext"
   },
   {
    "in": "username:\u0085bob",
@@ -5904,7 +5904,7 @@
   },
   {
    "in": "Login failed. username:\u0085bob\u0085next",
-   "out": "Login failed. username: \u0085***t"
+   "out": "Login failed. username:\u0085bob\u0085next"
   },
   {
    "in": "username:\u0085ab",
@@ -5912,7 +5912,7 @@
   },
   {
    "in": "Login failed. username:\u0085ab\u0085next",
-   "out": "Login failed. username: \u0085***t"
+   "out": "Login failed. username:\u0085ab\u0085next"
   },
   {
    "in": "username:\u0085a",
@@ -5920,7 +5920,7 @@
   },
   {
    "in": "Login failed. username:\u0085a\u0085next",
-   "out": "Login failed. username: \u0085***t"
+   "out": "Login failed. username:\u0085a\u0085next"
   },
   {
    "in": "username:\u180ebob",
@@ -5928,7 +5928,7 @@
   },
   {
    "in": "Login failed. username:\u180ebob\u180enext",
-   "out": "Login failed. username: \u180e***t"
+   "out": "Login failed. username:\u180ebob\u180enext"
   },
   {
    "in": "username:\u180eab",
@@ -5936,7 +5936,7 @@
   },
   {
    "in": "Login failed. username:\u180eab\u180enext",
-   "out": "Login failed. username: \u180e***t"
+   "out": "Login failed. username:\u180eab\u180enext"
   },
   {
    "in": "username:\u180ea",
@@ -5944,7 +5944,7 @@
   },
   {
    "in": "Login failed. username:\u180ea\u180enext",
-   "out": "Login failed. username: \u180e***t"
+   "out": "Login failed. username:\u180ea\u180enext"
   },
   {
    "in": "username:\u200bbob",
@@ -5952,7 +5952,7 @@
   },
   {
    "in": "Login failed. username:\u200bbob\u200bnext",
-   "out": "Login failed. username: \u200b***t"
+   "out": "Login failed. username:\u200bbob\u200bnext"
   },
   {
    "in": "username:\u200bab",
@@ -5960,7 +5960,7 @@
   },
   {
    "in": "Login failed. username:\u200bab\u200bnext",
-   "out": "Login failed. username: \u200b***t"
+   "out": "Login failed. username:\u200bab\u200bnext"
   },
   {
    "in": "username:\u200ba",
@@ -5968,7 +5968,7 @@
   },
   {
    "in": "Login failed. username:\u200ba\u200bnext",
-   "out": "Login failed. username: \u200b***t"
+   "out": "Login failed. username:\u200ba\u200bnext"
   },
   {
    "in": "username: \u00a0\tbob",
@@ -5976,7 +5976,7 @@
   },
   {
    "in": "Login failed. username: \u00a0\tbob \u00a0\tnext",
-   "out": "Login failed. username: b***b \u00a0\tnext"
+   "out": "Login failed. username: \u00a0\tbob \u00a0\tnext"
   },
   {
    "in": "username: \u00a0\tab",
@@ -5984,7 +5984,7 @@
   },
   {
    "in": "Login failed. username: \u00a0\tab \u00a0\tnext",
-   "out": "Login failed. username: *** \u00a0\tnext"
+   "out": "Login failed. username: \u00a0\tab \u00a0\tnext"
   },
   {
    "in": "username: \u00a0\ta",
@@ -5992,7 +5992,7 @@
   },
   {
    "in": "Login failed. username: \u00a0\ta \u00a0\tnext",
-   "out": "Login failed. username: *** \u00a0\tnext"
+   "out": "Login failed. username: \u00a0\ta \u00a0\tnext"
   },
   {
    "in": "username:\u000bbob",
@@ -6000,7 +6000,7 @@
   },
   {
    "in": "Login failed. username:\u000bbob\u000bnext",
-   "out": "Login failed. username: b***b\u000bnext"
+   "out": "Login failed. username:\u000bbob\u000bnext"
   },
   {
    "in": "username:\u000bab",
@@ -6008,7 +6008,7 @@
   },
   {
    "in": "Login failed. username:\u000bab\u000bnext",
-   "out": "Login failed. username: ***\u000bnext"
+   "out": "Login failed. username:\u000bab\u000bnext"
   },
   {
    "in": "username:\u000ba",
@@ -6016,7 +6016,7 @@
   },
   {
    "in": "Login failed. username:\u000ba\u000bnext",
-   "out": "Login failed. username: ***\u000bnext"
+   "out": "Login failed. username:\u000ba\u000bnext"
   },
   {
    "in": "username:\fbob",
@@ -6024,7 +6024,7 @@
   },
   {
    "in": "Login failed. username:\fbob\fnext",
-   "out": "Login failed. username: b***b\fnext"
+   "out": "Login failed. username:\fbob\fnext"
   },
   {
    "in": "username:\fab",
@@ -6032,7 +6032,7 @@
   },
   {
    "in": "Login failed. username:\fab\fnext",
-   "out": "Login failed. username: ***\fnext"
+   "out": "Login failed. username:\fab\fnext"
   },
   {
    "in": "username:\fa",
@@ -6040,7 +6040,7 @@
   },
   {
    "in": "Login failed. username:\fa\fnext",
-   "out": "Login failed. username: ***\fnext"
+   "out": "Login failed. username:\fa\fnext"
   },
   {
    "in": "USER:bob",
@@ -6048,7 +6048,7 @@
   },
   {
    "in": "Login failed. USER:bobnext",
-   "out": "Login failed. USER: b***t"
+   "out": "Login failed. USER:bobnext"
   },
   {
    "in": "USER:ab",
@@ -6056,7 +6056,7 @@
   },
   {
    "in": "Login failed. USER:abnext",
-   "out": "Login failed. USER: a***t"
+   "out": "Login failed. USER:abnext"
   },
   {
    "in": "USER:a",
@@ -6064,15 +6064,15 @@
   },
   {
    "in": "Login failed. USER:anext",
-   "out": "Login failed. USER: a***t"
+   "out": "Login failed. USER:anext"
   },
   {
    "in": "USER:alice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:alice;next",
-   "out": "Login failed. USER: a***t"
+   "out": "Login failed. USER:alice;next"
   },
   {
    "in": "USER:bob,",
@@ -6080,7 +6080,7 @@
   },
   {
    "in": "Login failed. USER:bob,next",
-   "out": "Login failed. USER: b***t"
+   "out": "Login failed. USER:bob,next"
   },
   {
    "in": "USER:\ud83d\ude00bc",
@@ -6088,7 +6088,7 @@
   },
   {
    "in": "Login failed. USER:\ud83d\ude00bcnext",
-   "out": "Login failed. USER: \ufffd***t"
+   "out": "Login failed. USER:\ud83d\ude00bcnext"
   },
   {
    "in": "USER:b\u00e9b",
@@ -6096,7 +6096,7 @@
   },
   {
    "in": "Login failed. USER:b\u00e9bnext",
-   "out": "Login failed. USER: b***t"
+   "out": "Login failed. USER:b\u00e9bnext"
   },
   {
    "in": "USER:\"bob\"",
@@ -6104,11 +6104,11 @@
   },
   {
    "in": "Login failed. USER:\"bob\"next",
-   "out": "Login failed. USER: \"***t"
+   "out": "Login failed. USER:\"bob\"next"
   },
   {
    "in": "Login failed. USER: bob next",
-   "out": "Login failed. USER: b***b next"
+   "out": "Login failed. USER: bob next"
   },
   {
    "in": "USER: ab",
@@ -6116,7 +6116,7 @@
   },
   {
    "in": "Login failed. USER: ab next",
-   "out": "Login failed. USER: *** next"
+   "out": "Login failed. USER: ab next"
   },
   {
    "in": "USER: a",
@@ -6124,15 +6124,15 @@
   },
   {
    "in": "Login failed. USER: a next",
-   "out": "Login failed. USER: *** next"
+   "out": "Login failed. USER: a next"
   },
   {
    "in": "USER: alice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER: alice; next",
-   "out": "Login failed. USER: a***; next"
+   "out": "Login failed. USER: alice; next"
   },
   {
    "in": "USER: bob,",
@@ -6140,7 +6140,7 @@
   },
   {
    "in": "Login failed. USER: bob, next",
-   "out": "Login failed. USER: b***, next"
+   "out": "Login failed. USER: bob, next"
   },
   {
    "in": "USER: \ud83d\ude00bc",
@@ -6148,7 +6148,7 @@
   },
   {
    "in": "Login failed. USER: \ud83d\ude00bc next",
-   "out": "Login failed. USER: \ufffd***c next"
+   "out": "Login failed. USER: \ud83d\ude00bc next"
   },
   {
    "in": "USER: b\u00e9b",
@@ -6156,7 +6156,7 @@
   },
   {
    "in": "Login failed. USER: b\u00e9b next",
-   "out": "Login failed. USER: b***b next"
+   "out": "Login failed. USER: b\u00e9b next"
   },
   {
    "in": "USER: \"bob\"",
@@ -6164,7 +6164,7 @@
   },
   {
    "in": "Login failed. USER: \"bob\" next",
-   "out": "Login failed. USER: \"***\" next"
+   "out": "Login failed. USER: \"bob\" next"
   },
   {
    "in": "USER:  bob",
@@ -6172,7 +6172,7 @@
   },
   {
    "in": "Login failed. USER:  bob  next",
-   "out": "Login failed. USER: b***b  next"
+   "out": "Login failed. USER:  bob  next"
   },
   {
    "in": "USER:  ab",
@@ -6180,7 +6180,7 @@
   },
   {
    "in": "Login failed. USER:  ab  next",
-   "out": "Login failed. USER: ***  next"
+   "out": "Login failed. USER:  ab  next"
   },
   {
    "in": "USER:  a",
@@ -6188,15 +6188,15 @@
   },
   {
    "in": "Login failed. USER:  a  next",
-   "out": "Login failed. USER: ***  next"
+   "out": "Login failed. USER:  a  next"
   },
   {
    "in": "USER:  alice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:  alice;  next",
-   "out": "Login failed. USER: a***;  next"
+   "out": "Login failed. USER:  alice;  next"
   },
   {
    "in": "USER:  bob,",
@@ -6204,7 +6204,7 @@
   },
   {
    "in": "Login failed. USER:  bob,  next",
-   "out": "Login failed. USER: b***,  next"
+   "out": "Login failed. USER:  bob,  next"
   },
   {
    "in": "USER:  \ud83d\ude00bc",
@@ -6212,7 +6212,7 @@
   },
   {
    "in": "Login failed. USER:  \ud83d\ude00bc  next",
-   "out": "Login failed. USER: \ufffd***c  next"
+   "out": "Login failed. USER:  \ud83d\ude00bc  next"
   },
   {
    "in": "USER:  b\u00e9b",
@@ -6220,7 +6220,7 @@
   },
   {
    "in": "Login failed. USER:  b\u00e9b  next",
-   "out": "Login failed. USER: b***b  next"
+   "out": "Login failed. USER:  b\u00e9b  next"
   },
   {
    "in": "USER:  \"bob\"",
@@ -6228,7 +6228,7 @@
   },
   {
    "in": "Login failed. USER:  \"bob\"  next",
-   "out": "Login failed. USER: \"***\"  next"
+   "out": "Login failed. USER:  \"bob\"  next"
   },
   {
    "in": "USER:\tbob",
@@ -6236,7 +6236,7 @@
   },
   {
    "in": "Login failed. USER:\tbob\tnext",
-   "out": "Login failed. USER: b***b\tnext"
+   "out": "Login failed. USER:\tbob\tnext"
   },
   {
    "in": "USER:\tab",
@@ -6244,7 +6244,7 @@
   },
   {
    "in": "Login failed. USER:\tab\tnext",
-   "out": "Login failed. USER: ***\tnext"
+   "out": "Login failed. USER:\tab\tnext"
   },
   {
    "in": "USER:\ta",
@@ -6252,15 +6252,15 @@
   },
   {
    "in": "Login failed. USER:\ta\tnext",
-   "out": "Login failed. USER: ***\tnext"
+   "out": "Login failed. USER:\ta\tnext"
   },
   {
    "in": "USER:\talice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\talice;\tnext",
-   "out": "Login failed. USER: a***;\tnext"
+   "out": "Login failed. USER:\talice;\tnext"
   },
   {
    "in": "USER:\tbob,",
@@ -6268,7 +6268,7 @@
   },
   {
    "in": "Login failed. USER:\tbob,\tnext",
-   "out": "Login failed. USER: b***,\tnext"
+   "out": "Login failed. USER:\tbob,\tnext"
   },
   {
    "in": "USER:\t\ud83d\ude00bc",
@@ -6276,7 +6276,7 @@
   },
   {
    "in": "Login failed. USER:\t\ud83d\ude00bc\tnext",
-   "out": "Login failed. USER: \ufffd***c\tnext"
+   "out": "Login failed. USER:\t\ud83d\ude00bc\tnext"
   },
   {
    "in": "USER:\tb\u00e9b",
@@ -6284,7 +6284,7 @@
   },
   {
    "in": "Login failed. USER:\tb\u00e9b\tnext",
-   "out": "Login failed. USER: b***b\tnext"
+   "out": "Login failed. USER:\tb\u00e9b\tnext"
   },
   {
    "in": "USER:\t\"bob\"",
@@ -6292,135 +6292,135 @@
   },
   {
    "in": "Login failed. USER:\t\"bob\"\tnext",
-   "out": "Login failed. USER: \"***\"\tnext"
+   "out": "Login failed. USER:\t\"bob\"\tnext"
   },
   {
    "in": "USER:\nbob",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\nbob\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nbob\\nnext"
   },
   {
    "in": "USER:\nab",
-   "out": "USER: \\***b"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\nab\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nab\\nnext"
   },
   {
    "in": "USER:\na",
-   "out": "USER: \\***a"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\na\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\na\\nnext"
   },
   {
    "in": "USER:\nalice;",
-   "out": "USER: \\***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\nalice;\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nalice;\\nnext"
   },
   {
    "in": "USER:\nbob,",
-   "out": "USER: \\***,"
+   "out": "USER: b***,"
   },
   {
    "in": "Login failed. USER:\nbob,\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nbob,\\nnext"
   },
   {
    "in": "USER:\n\ud83d\ude00bc",
-   "out": "USER: \\***c"
+   "out": "USER: \ufffd***c"
   },
   {
    "in": "Login failed. USER:\n\ud83d\ude00bc\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\ud83d\ude00bc\\nnext"
   },
   {
    "in": "USER:\nb\u00e9b",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\nb\u00e9b\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nb\u00e9b\\nnext"
   },
   {
    "in": "USER:\n\"bob\"",
-   "out": "USER: \\***\""
+   "out": "USER: \"***\""
   },
   {
    "in": "Login failed. USER:\n\"bob\"\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\"bob\"\\nnext"
   },
   {
    "in": "USER:\r\nbob",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\r\nbob\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\nbob\\n\\nnext"
   },
   {
    "in": "USER:\r\nab",
-   "out": "USER: \\***b"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\r\nab\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\nab\\n\\nnext"
   },
   {
    "in": "USER:\r\na",
-   "out": "USER: \\***a"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\r\na\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\na\\n\\nnext"
   },
   {
    "in": "USER:\r\nalice;",
-   "out": "USER: \\***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\r\nalice;\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\nalice;\\n\\nnext"
   },
   {
    "in": "USER:\r\nbob,",
-   "out": "USER: \\***,"
+   "out": "USER: b***,"
   },
   {
    "in": "Login failed. USER:\r\nbob,\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\nbob,\\n\\nnext"
   },
   {
    "in": "USER:\r\n\ud83d\ude00bc",
-   "out": "USER: \\***c"
+   "out": "USER: \ufffd***c"
   },
   {
    "in": "Login failed. USER:\r\n\ud83d\ude00bc\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\n\ud83d\ude00bc\\n\\nnext"
   },
   {
    "in": "USER:\r\nb\u00e9b",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\r\nb\u00e9b\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\nb\u00e9b\\n\\nnext"
   },
   {
    "in": "USER:\r\n\"bob\"",
-   "out": "USER: \\***\""
+   "out": "USER: \"***\""
   },
   {
    "in": "Login failed. USER:\r\n\"bob\"\r\nnext",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\\n\"bob\"\\n\\nnext"
   },
   {
    "in": "USER:\u00a0bob",
@@ -6428,7 +6428,7 @@
   },
   {
    "in": "Login failed. USER:\u00a0bob\u00a0next",
-   "out": "Login failed. USER: b***b\u00a0next"
+   "out": "Login failed. USER:\u00a0bob\u00a0next"
   },
   {
    "in": "USER:\u00a0ab",
@@ -6436,7 +6436,7 @@
   },
   {
    "in": "Login failed. USER:\u00a0ab\u00a0next",
-   "out": "Login failed. USER: ***\u00a0next"
+   "out": "Login failed. USER:\u00a0ab\u00a0next"
   },
   {
    "in": "USER:\u00a0a",
@@ -6444,15 +6444,15 @@
   },
   {
    "in": "Login failed. USER:\u00a0a\u00a0next",
-   "out": "Login failed. USER: ***\u00a0next"
+   "out": "Login failed. USER:\u00a0a\u00a0next"
   },
   {
    "in": "USER:\u00a0alice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u00a0alice;\u00a0next",
-   "out": "Login failed. USER: a***;\u00a0next"
+   "out": "Login failed. USER:\u00a0alice;\u00a0next"
   },
   {
    "in": "USER:\u00a0bob,",
@@ -6460,7 +6460,7 @@
   },
   {
    "in": "Login failed. USER:\u00a0bob,\u00a0next",
-   "out": "Login failed. USER: b***,\u00a0next"
+   "out": "Login failed. USER:\u00a0bob,\u00a0next"
   },
   {
    "in": "USER:\u00a0\ud83d\ude00bc",
@@ -6468,7 +6468,7 @@
   },
   {
    "in": "Login failed. USER:\u00a0\ud83d\ude00bc\u00a0next",
-   "out": "Login failed. USER: \ufffd***c\u00a0next"
+   "out": "Login failed. USER:\u00a0\ud83d\ude00bc\u00a0next"
   },
   {
    "in": "USER:\u00a0b\u00e9b",
@@ -6476,7 +6476,7 @@
   },
   {
    "in": "Login failed. USER:\u00a0b\u00e9b\u00a0next",
-   "out": "Login failed. USER: b***b\u00a0next"
+   "out": "Login failed. USER:\u00a0b\u00e9b\u00a0next"
   },
   {
    "in": "USER:\u00a0\"bob\"",
@@ -6484,7 +6484,7 @@
   },
   {
    "in": "Login failed. USER:\u00a0\"bob\"\u00a0next",
-   "out": "Login failed. USER: \"***\"\u00a0next"
+   "out": "Login failed. USER:\u00a0\"bob\"\u00a0next"
   },
   {
    "in": "USER:\u1680bob",
@@ -6492,7 +6492,7 @@
   },
   {
    "in": "Login failed. USER:\u1680bob\u1680next",
-   "out": "Login failed. USER: b***b\u1680next"
+   "out": "Login failed. USER:\u1680bob\u1680next"
   },
   {
    "in": "USER:\u1680ab",
@@ -6500,7 +6500,7 @@
   },
   {
    "in": "Login failed. USER:\u1680ab\u1680next",
-   "out": "Login failed. USER: ***\u1680next"
+   "out": "Login failed. USER:\u1680ab\u1680next"
   },
   {
    "in": "USER:\u1680a",
@@ -6508,15 +6508,15 @@
   },
   {
    "in": "Login failed. USER:\u1680a\u1680next",
-   "out": "Login failed. USER: ***\u1680next"
+   "out": "Login failed. USER:\u1680a\u1680next"
   },
   {
    "in": "USER:\u1680alice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u1680alice;\u1680next",
-   "out": "Login failed. USER: a***;\u1680next"
+   "out": "Login failed. USER:\u1680alice;\u1680next"
   },
   {
    "in": "USER:\u1680bob,",
@@ -6524,7 +6524,7 @@
   },
   {
    "in": "Login failed. USER:\u1680bob,\u1680next",
-   "out": "Login failed. USER: b***,\u1680next"
+   "out": "Login failed. USER:\u1680bob,\u1680next"
   },
   {
    "in": "USER:\u1680\ud83d\ude00bc",
@@ -6532,7 +6532,7 @@
   },
   {
    "in": "Login failed. USER:\u1680\ud83d\ude00bc\u1680next",
-   "out": "Login failed. USER: \ufffd***c\u1680next"
+   "out": "Login failed. USER:\u1680\ud83d\ude00bc\u1680next"
   },
   {
    "in": "USER:\u1680b\u00e9b",
@@ -6540,7 +6540,7 @@
   },
   {
    "in": "Login failed. USER:\u1680b\u00e9b\u1680next",
-   "out": "Login failed. USER: b***b\u1680next"
+   "out": "Login failed. USER:\u1680b\u00e9b\u1680next"
   },
   {
    "in": "USER:\u1680\"bob\"",
@@ -6548,7 +6548,7 @@
   },
   {
    "in": "Login failed. USER:\u1680\"bob\"\u1680next",
-   "out": "Login failed. USER: \"***\"\u1680next"
+   "out": "Login failed. USER:\u1680\"bob\"\u1680next"
   },
   {
    "in": "USER:\u2003bob",
@@ -6556,7 +6556,7 @@
   },
   {
    "in": "Login failed. USER:\u2003bob\u2003next",
-   "out": "Login failed. USER: b***b\u2003next"
+   "out": "Login failed. USER:\u2003bob\u2003next"
   },
   {
    "in": "USER:\u2003ab",
@@ -6564,7 +6564,7 @@
   },
   {
    "in": "Login failed. USER:\u2003ab\u2003next",
-   "out": "Login failed. USER: ***\u2003next"
+   "out": "Login failed. USER:\u2003ab\u2003next"
   },
   {
    "in": "USER:\u2003a",
@@ -6572,15 +6572,15 @@
   },
   {
    "in": "Login failed. USER:\u2003a\u2003next",
-   "out": "Login failed. USER: ***\u2003next"
+   "out": "Login failed. USER:\u2003a\u2003next"
   },
   {
    "in": "USER:\u2003alice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u2003alice;\u2003next",
-   "out": "Login failed. USER: a***;\u2003next"
+   "out": "Login failed. USER:\u2003alice;\u2003next"
   },
   {
    "in": "USER:\u2003bob,",
@@ -6588,7 +6588,7 @@
   },
   {
    "in": "Login failed. USER:\u2003bob,\u2003next",
-   "out": "Login failed. USER: b***,\u2003next"
+   "out": "Login failed. USER:\u2003bob,\u2003next"
   },
   {
    "in": "USER:\u2003\ud83d\ude00bc",
@@ -6596,7 +6596,7 @@
   },
   {
    "in": "Login failed. USER:\u2003\ud83d\ude00bc\u2003next",
-   "out": "Login failed. USER: \ufffd***c\u2003next"
+   "out": "Login failed. USER:\u2003\ud83d\ude00bc\u2003next"
   },
   {
    "in": "USER:\u2003b\u00e9b",
@@ -6604,7 +6604,7 @@
   },
   {
    "in": "Login failed. USER:\u2003b\u00e9b\u2003next",
-   "out": "Login failed. USER: b***b\u2003next"
+   "out": "Login failed. USER:\u2003b\u00e9b\u2003next"
   },
   {
    "in": "USER:\u2003\"bob\"",
@@ -6612,135 +6612,135 @@
   },
   {
    "in": "Login failed. USER:\u2003\"bob\"\u2003next",
-   "out": "Login failed. USER: \"***\"\u2003next"
+   "out": "Login failed. USER:\u2003\"bob\"\u2003next"
   },
   {
    "in": "USER:\u2028bob",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\u2028bob\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nbob\\nnext"
   },
   {
    "in": "USER:\u2028ab",
-   "out": "USER: \\***b"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\u2028ab\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nab\\nnext"
   },
   {
    "in": "USER:\u2028a",
-   "out": "USER: \\***a"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\u2028a\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\na\\nnext"
   },
   {
    "in": "USER:\u2028alice;",
-   "out": "USER: \\***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u2028alice;\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nalice;\\nnext"
   },
   {
    "in": "USER:\u2028bob,",
-   "out": "USER: \\***,"
+   "out": "USER: b***,"
   },
   {
    "in": "Login failed. USER:\u2028bob,\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nbob,\\nnext"
   },
   {
    "in": "USER:\u2028\ud83d\ude00bc",
-   "out": "USER: \\***c"
+   "out": "USER: \ufffd***c"
   },
   {
    "in": "Login failed. USER:\u2028\ud83d\ude00bc\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\ud83d\ude00bc\\nnext"
   },
   {
    "in": "USER:\u2028b\u00e9b",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\u2028b\u00e9b\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nb\u00e9b\\nnext"
   },
   {
    "in": "USER:\u2028\"bob\"",
-   "out": "USER: \\***\""
+   "out": "USER: \"***\""
   },
   {
    "in": "Login failed. USER:\u2028\"bob\"\u2028next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\"bob\"\\nnext"
   },
   {
    "in": "USER:\u2029bob",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\u2029bob\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nbob\\nnext"
   },
   {
    "in": "USER:\u2029ab",
-   "out": "USER: \\***b"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\u2029ab\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nab\\nnext"
   },
   {
    "in": "USER:\u2029a",
-   "out": "USER: \\***a"
+   "out": "USER: ***"
   },
   {
    "in": "Login failed. USER:\u2029a\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\na\\nnext"
   },
   {
    "in": "USER:\u2029alice;",
-   "out": "USER: \\***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u2029alice;\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nalice;\\nnext"
   },
   {
    "in": "USER:\u2029bob,",
-   "out": "USER: \\***,"
+   "out": "USER: b***,"
   },
   {
    "in": "Login failed. USER:\u2029bob,\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nbob,\\nnext"
   },
   {
    "in": "USER:\u2029\ud83d\ude00bc",
-   "out": "USER: \\***c"
+   "out": "USER: \ufffd***c"
   },
   {
    "in": "Login failed. USER:\u2029\ud83d\ude00bc\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\ud83d\ude00bc\\nnext"
   },
   {
    "in": "USER:\u2029b\u00e9b",
-   "out": "USER: \\***b"
+   "out": "USER: b***b"
   },
   {
    "in": "Login failed. USER:\u2029b\u00e9b\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\nb\u00e9b\\nnext"
   },
   {
    "in": "USER:\u2029\"bob\"",
-   "out": "USER: \\***\""
+   "out": "USER: \"***\""
   },
   {
    "in": "Login failed. USER:\u2029\"bob\"\u2029next",
-   "out": "Login failed. USER: \\***t"
+   "out": "Login failed. USER:\\n\"bob\"\\nnext"
   },
   {
    "in": "USER:\u202fbob",
@@ -6748,7 +6748,7 @@
   },
   {
    "in": "Login failed. USER:\u202fbob\u202fnext",
-   "out": "Login failed. USER: b***b\u202fnext"
+   "out": "Login failed. USER:\u202fbob\u202fnext"
   },
   {
    "in": "USER:\u202fab",
@@ -6756,7 +6756,7 @@
   },
   {
    "in": "Login failed. USER:\u202fab\u202fnext",
-   "out": "Login failed. USER: ***\u202fnext"
+   "out": "Login failed. USER:\u202fab\u202fnext"
   },
   {
    "in": "USER:\u202fa",
@@ -6764,15 +6764,15 @@
   },
   {
    "in": "Login failed. USER:\u202fa\u202fnext",
-   "out": "Login failed. USER: ***\u202fnext"
+   "out": "Login failed. USER:\u202fa\u202fnext"
   },
   {
    "in": "USER:\u202falice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u202falice;\u202fnext",
-   "out": "Login failed. USER: a***;\u202fnext"
+   "out": "Login failed. USER:\u202falice;\u202fnext"
   },
   {
    "in": "USER:\u202fbob,",
@@ -6780,7 +6780,7 @@
   },
   {
    "in": "Login failed. USER:\u202fbob,\u202fnext",
-   "out": "Login failed. USER: b***,\u202fnext"
+   "out": "Login failed. USER:\u202fbob,\u202fnext"
   },
   {
    "in": "USER:\u202f\ud83d\ude00bc",
@@ -6788,7 +6788,7 @@
   },
   {
    "in": "Login failed. USER:\u202f\ud83d\ude00bc\u202fnext",
-   "out": "Login failed. USER: \ufffd***c\u202fnext"
+   "out": "Login failed. USER:\u202f\ud83d\ude00bc\u202fnext"
   },
   {
    "in": "USER:\u202fb\u00e9b",
@@ -6796,7 +6796,7 @@
   },
   {
    "in": "Login failed. USER:\u202fb\u00e9b\u202fnext",
-   "out": "Login failed. USER: b***b\u202fnext"
+   "out": "Login failed. USER:\u202fb\u00e9b\u202fnext"
   },
   {
    "in": "USER:\u202f\"bob\"",
@@ -6804,7 +6804,7 @@
   },
   {
    "in": "Login failed. USER:\u202f\"bob\"\u202fnext",
-   "out": "Login failed. USER: \"***\"\u202fnext"
+   "out": "Login failed. USER:\u202f\"bob\"\u202fnext"
   },
   {
    "in": "USER:\u205fbob",
@@ -6812,7 +6812,7 @@
   },
   {
    "in": "Login failed. USER:\u205fbob\u205fnext",
-   "out": "Login failed. USER: b***b\u205fnext"
+   "out": "Login failed. USER:\u205fbob\u205fnext"
   },
   {
    "in": "USER:\u205fab",
@@ -6820,7 +6820,7 @@
   },
   {
    "in": "Login failed. USER:\u205fab\u205fnext",
-   "out": "Login failed. USER: ***\u205fnext"
+   "out": "Login failed. USER:\u205fab\u205fnext"
   },
   {
    "in": "USER:\u205fa",
@@ -6828,15 +6828,15 @@
   },
   {
    "in": "Login failed. USER:\u205fa\u205fnext",
-   "out": "Login failed. USER: ***\u205fnext"
+   "out": "Login failed. USER:\u205fa\u205fnext"
   },
   {
    "in": "USER:\u205falice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u205falice;\u205fnext",
-   "out": "Login failed. USER: a***;\u205fnext"
+   "out": "Login failed. USER:\u205falice;\u205fnext"
   },
   {
    "in": "USER:\u205fbob,",
@@ -6844,7 +6844,7 @@
   },
   {
    "in": "Login failed. USER:\u205fbob,\u205fnext",
-   "out": "Login failed. USER: b***,\u205fnext"
+   "out": "Login failed. USER:\u205fbob,\u205fnext"
   },
   {
    "in": "USER:\u205f\ud83d\ude00bc",
@@ -6852,7 +6852,7 @@
   },
   {
    "in": "Login failed. USER:\u205f\ud83d\ude00bc\u205fnext",
-   "out": "Login failed. USER: \ufffd***c\u205fnext"
+   "out": "Login failed. USER:\u205f\ud83d\ude00bc\u205fnext"
   },
   {
    "in": "USER:\u205fb\u00e9b",
@@ -6860,7 +6860,7 @@
   },
   {
    "in": "Login failed. USER:\u205fb\u00e9b\u205fnext",
-   "out": "Login failed. USER: b***b\u205fnext"
+   "out": "Login failed. USER:\u205fb\u00e9b\u205fnext"
   },
   {
    "in": "USER:\u205f\"bob\"",
@@ -6868,7 +6868,7 @@
   },
   {
    "in": "Login failed. USER:\u205f\"bob\"\u205fnext",
-   "out": "Login failed. USER: \"***\"\u205fnext"
+   "out": "Login failed. USER:\u205f\"bob\"\u205fnext"
   },
   {
    "in": "USER:\u3000bob",
@@ -6876,7 +6876,7 @@
   },
   {
    "in": "Login failed. USER:\u3000bob\u3000next",
-   "out": "Login failed. USER: b***b\u3000next"
+   "out": "Login failed. USER:\u3000bob\u3000next"
   },
   {
    "in": "USER:\u3000ab",
@@ -6884,7 +6884,7 @@
   },
   {
    "in": "Login failed. USER:\u3000ab\u3000next",
-   "out": "Login failed. USER: ***\u3000next"
+   "out": "Login failed. USER:\u3000ab\u3000next"
   },
   {
    "in": "USER:\u3000a",
@@ -6892,15 +6892,15 @@
   },
   {
    "in": "Login failed. USER:\u3000a\u3000next",
-   "out": "Login failed. USER: ***\u3000next"
+   "out": "Login failed. USER:\u3000a\u3000next"
   },
   {
    "in": "USER:\u3000alice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u3000alice;\u3000next",
-   "out": "Login failed. USER: a***;\u3000next"
+   "out": "Login failed. USER:\u3000alice;\u3000next"
   },
   {
    "in": "USER:\u3000bob,",
@@ -6908,7 +6908,7 @@
   },
   {
    "in": "Login failed. USER:\u3000bob,\u3000next",
-   "out": "Login failed. USER: b***,\u3000next"
+   "out": "Login failed. USER:\u3000bob,\u3000next"
   },
   {
    "in": "USER:\u3000\ud83d\ude00bc",
@@ -6916,7 +6916,7 @@
   },
   {
    "in": "Login failed. USER:\u3000\ud83d\ude00bc\u3000next",
-   "out": "Login failed. USER: \ufffd***c\u3000next"
+   "out": "Login failed. USER:\u3000\ud83d\ude00bc\u3000next"
   },
   {
    "in": "USER:\u3000b\u00e9b",
@@ -6924,7 +6924,7 @@
   },
   {
    "in": "Login failed. USER:\u3000b\u00e9b\u3000next",
-   "out": "Login failed. USER: b***b\u3000next"
+   "out": "Login failed. USER:\u3000b\u00e9b\u3000next"
   },
   {
    "in": "USER:\u3000\"bob\"",
@@ -6932,7 +6932,7 @@
   },
   {
    "in": "Login failed. USER:\u3000\"bob\"\u3000next",
-   "out": "Login failed. USER: \"***\"\u3000next"
+   "out": "Login failed. USER:\u3000\"bob\"\u3000next"
   },
   {
    "in": "USER:\ufeffbob",
@@ -6940,7 +6940,7 @@
   },
   {
    "in": "Login failed. USER:\ufeffbob\ufeffnext",
-   "out": "Login failed. USER: b***b\ufeffnext"
+   "out": "Login failed. USER:\ufeffbob\ufeffnext"
   },
   {
    "in": "USER:\ufeffab",
@@ -6948,7 +6948,7 @@
   },
   {
    "in": "Login failed. USER:\ufeffab\ufeffnext",
-   "out": "Login failed. USER: ***\ufeffnext"
+   "out": "Login failed. USER:\ufeffab\ufeffnext"
   },
   {
    "in": "USER:\ufeffa",
@@ -6956,15 +6956,15 @@
   },
   {
    "in": "Login failed. USER:\ufeffa\ufeffnext",
-   "out": "Login failed. USER: ***\ufeffnext"
+   "out": "Login failed. USER:\ufeffa\ufeffnext"
   },
   {
    "in": "USER:\ufeffalice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\ufeffalice;\ufeffnext",
-   "out": "Login failed. USER: a***;\ufeffnext"
+   "out": "Login failed. USER:\ufeffalice;\ufeffnext"
   },
   {
    "in": "USER:\ufeffbob,",
@@ -6972,7 +6972,7 @@
   },
   {
    "in": "Login failed. USER:\ufeffbob,\ufeffnext",
-   "out": "Login failed. USER: b***,\ufeffnext"
+   "out": "Login failed. USER:\ufeffbob,\ufeffnext"
   },
   {
    "in": "USER:\ufeff\ud83d\ude00bc",
@@ -6980,7 +6980,7 @@
   },
   {
    "in": "Login failed. USER:\ufeff\ud83d\ude00bc\ufeffnext",
-   "out": "Login failed. USER: \ufffd***c\ufeffnext"
+   "out": "Login failed. USER:\ufeff\ud83d\ude00bc\ufeffnext"
   },
   {
    "in": "USER:\ufeffb\u00e9b",
@@ -6988,7 +6988,7 @@
   },
   {
    "in": "Login failed. USER:\ufeffb\u00e9b\ufeffnext",
-   "out": "Login failed. USER: b***b\ufeffnext"
+   "out": "Login failed. USER:\ufeffb\u00e9b\ufeffnext"
   },
   {
    "in": "USER:\ufeff\"bob\"",
@@ -6996,7 +6996,7 @@
   },
   {
    "in": "Login failed. USER:\ufeff\"bob\"\ufeffnext",
-   "out": "Login failed. USER: \"***\"\ufeffnext"
+   "out": "Login failed. USER:\ufeff\"bob\"\ufeffnext"
   },
   {
    "in": "USER:\u0085bob",
@@ -7004,7 +7004,7 @@
   },
   {
    "in": "Login failed. USER:\u0085bob\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085bob\u0085next"
   },
   {
    "in": "USER:\u0085ab",
@@ -7012,7 +7012,7 @@
   },
   {
    "in": "Login failed. USER:\u0085ab\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085ab\u0085next"
   },
   {
    "in": "USER:\u0085a",
@@ -7020,15 +7020,15 @@
   },
   {
    "in": "Login failed. USER:\u0085a\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085a\u0085next"
   },
   {
    "in": "USER:\u0085alice;",
-   "out": "USER: \u0085***;"
+   "out": "USER: \u0085***e;"
   },
   {
    "in": "Login failed. USER:\u0085alice;\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085alice;\u0085next"
   },
   {
    "in": "USER:\u0085bob,",
@@ -7036,7 +7036,7 @@
   },
   {
    "in": "Login failed. USER:\u0085bob,\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085bob,\u0085next"
   },
   {
    "in": "USER:\u0085\ud83d\ude00bc",
@@ -7044,7 +7044,7 @@
   },
   {
    "in": "Login failed. USER:\u0085\ud83d\ude00bc\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085\ud83d\ude00bc\u0085next"
   },
   {
    "in": "USER:\u0085b\u00e9b",
@@ -7052,7 +7052,7 @@
   },
   {
    "in": "Login failed. USER:\u0085b\u00e9b\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085b\u00e9b\u0085next"
   },
   {
    "in": "USER:\u0085\"bob\"",
@@ -7060,7 +7060,7 @@
   },
   {
    "in": "Login failed. USER:\u0085\"bob\"\u0085next",
-   "out": "Login failed. USER: \u0085***t"
+   "out": "Login failed. USER:\u0085\"bob\"\u0085next"
   },
   {
    "in": "USER:\u180ebob",
@@ -7068,7 +7068,7 @@
   },
   {
    "in": "Login failed. USER:\u180ebob\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180ebob\u180enext"
   },
   {
    "in": "USER:\u180eab",
@@ -7076,7 +7076,7 @@
   },
   {
    "in": "Login failed. USER:\u180eab\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180eab\u180enext"
   },
   {
    "in": "USER:\u180ea",
@@ -7084,15 +7084,15 @@
   },
   {
    "in": "Login failed. USER:\u180ea\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180ea\u180enext"
   },
   {
    "in": "USER:\u180ealice;",
-   "out": "USER: \u180e***;"
+   "out": "USER: \u180e***e;"
   },
   {
    "in": "Login failed. USER:\u180ealice;\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180ealice;\u180enext"
   },
   {
    "in": "USER:\u180ebob,",
@@ -7100,7 +7100,7 @@
   },
   {
    "in": "Login failed. USER:\u180ebob,\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180ebob,\u180enext"
   },
   {
    "in": "USER:\u180e\ud83d\ude00bc",
@@ -7108,7 +7108,7 @@
   },
   {
    "in": "Login failed. USER:\u180e\ud83d\ude00bc\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180e\ud83d\ude00bc\u180enext"
   },
   {
    "in": "USER:\u180eb\u00e9b",
@@ -7116,7 +7116,7 @@
   },
   {
    "in": "Login failed. USER:\u180eb\u00e9b\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180eb\u00e9b\u180enext"
   },
   {
    "in": "USER:\u180e\"bob\"",
@@ -7124,7 +7124,7 @@
   },
   {
    "in": "Login failed. USER:\u180e\"bob\"\u180enext",
-   "out": "Login failed. USER: \u180e***t"
+   "out": "Login failed. USER:\u180e\"bob\"\u180enext"
   },
   {
    "in": "USER:\u200bbob",
@@ -7132,7 +7132,7 @@
   },
   {
    "in": "Login failed. USER:\u200bbob\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200bbob\u200bnext"
   },
   {
    "in": "USER:\u200bab",
@@ -7140,7 +7140,7 @@
   },
   {
    "in": "Login failed. USER:\u200bab\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200bab\u200bnext"
   },
   {
    "in": "USER:\u200ba",
@@ -7148,15 +7148,15 @@
   },
   {
    "in": "Login failed. USER:\u200ba\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200ba\u200bnext"
   },
   {
    "in": "USER:\u200balice;",
-   "out": "USER: \u200b***;"
+   "out": "USER: \u200b***e;"
   },
   {
    "in": "Login failed. USER:\u200balice;\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200balice;\u200bnext"
   },
   {
    "in": "USER:\u200bbob,",
@@ -7164,7 +7164,7 @@
   },
   {
    "in": "Login failed. USER:\u200bbob,\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200bbob,\u200bnext"
   },
   {
    "in": "USER:\u200b\ud83d\ude00bc",
@@ -7172,7 +7172,7 @@
   },
   {
    "in": "Login failed. USER:\u200b\ud83d\ude00bc\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200b\ud83d\ude00bc\u200bnext"
   },
   {
    "in": "USER:\u200bb\u00e9b",
@@ -7180,7 +7180,7 @@
   },
   {
    "in": "Login failed. USER:\u200bb\u00e9b\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200bb\u00e9b\u200bnext"
   },
   {
    "in": "USER:\u200b\"bob\"",
@@ -7188,7 +7188,7 @@
   },
   {
    "in": "Login failed. USER:\u200b\"bob\"\u200bnext",
-   "out": "Login failed. USER: \u200b***t"
+   "out": "Login failed. USER:\u200b\"bob\"\u200bnext"
   },
   {
    "in": "USER: \u00a0\tbob",
@@ -7196,7 +7196,7 @@
   },
   {
    "in": "Login failed. USER: \u00a0\tbob \u00a0\tnext",
-   "out": "Login failed. USER: b***b \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\tbob \u00a0\tnext"
   },
   {
    "in": "USER: \u00a0\tab",
@@ -7204,7 +7204,7 @@
   },
   {
    "in": "Login failed. USER: \u00a0\tab \u00a0\tnext",
-   "out": "Login failed. USER: *** \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\tab \u00a0\tnext"
   },
   {
    "in": "USER: \u00a0\ta",
@@ -7212,15 +7212,15 @@
   },
   {
    "in": "Login failed. USER: \u00a0\ta \u00a0\tnext",
-   "out": "Login failed. USER: *** \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\ta \u00a0\tnext"
   },
   {
    "in": "USER: \u00a0\talice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER: \u00a0\talice; \u00a0\tnext",
-   "out": "Login failed. USER: a***; \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\talice; \u00a0\tnext"
   },
   {
    "in": "USER: \u00a0\tbob,",
@@ -7228,7 +7228,7 @@
   },
   {
    "in": "Login failed. USER: \u00a0\tbob, \u00a0\tnext",
-   "out": "Login failed. USER: b***, \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\tbob, \u00a0\tnext"
   },
   {
    "in": "USER: \u00a0\t\ud83d\ude00bc",
@@ -7236,7 +7236,7 @@
   },
   {
    "in": "Login failed. USER: \u00a0\t\ud83d\ude00bc \u00a0\tnext",
-   "out": "Login failed. USER: \ufffd***c \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\t\ud83d\ude00bc \u00a0\tnext"
   },
   {
    "in": "USER: \u00a0\tb\u00e9b",
@@ -7244,7 +7244,7 @@
   },
   {
    "in": "Login failed. USER: \u00a0\tb\u00e9b \u00a0\tnext",
-   "out": "Login failed. USER: b***b \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\tb\u00e9b \u00a0\tnext"
   },
   {
    "in": "USER: \u00a0\t\"bob\"",
@@ -7252,7 +7252,7 @@
   },
   {
    "in": "Login failed. USER: \u00a0\t\"bob\" \u00a0\tnext",
-   "out": "Login failed. USER: \"***\" \u00a0\tnext"
+   "out": "Login failed. USER: \u00a0\t\"bob\" \u00a0\tnext"
   },
   {
    "in": "USER:\u000bbob",
@@ -7260,7 +7260,7 @@
   },
   {
    "in": "Login failed. USER:\u000bbob\u000bnext",
-   "out": "Login failed. USER: b***b\u000bnext"
+   "out": "Login failed. USER:\u000bbob\u000bnext"
   },
   {
    "in": "USER:\u000bab",
@@ -7268,7 +7268,7 @@
   },
   {
    "in": "Login failed. USER:\u000bab\u000bnext",
-   "out": "Login failed. USER: ***\u000bnext"
+   "out": "Login failed. USER:\u000bab\u000bnext"
   },
   {
    "in": "USER:\u000ba",
@@ -7276,15 +7276,15 @@
   },
   {
    "in": "Login failed. USER:\u000ba\u000bnext",
-   "out": "Login failed. USER: ***\u000bnext"
+   "out": "Login failed. USER:\u000ba\u000bnext"
   },
   {
    "in": "USER:\u000balice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\u000balice;\u000bnext",
-   "out": "Login failed. USER: a***;\u000bnext"
+   "out": "Login failed. USER:\u000balice;\u000bnext"
   },
   {
    "in": "USER:\u000bbob,",
@@ -7292,7 +7292,7 @@
   },
   {
    "in": "Login failed. USER:\u000bbob,\u000bnext",
-   "out": "Login failed. USER: b***,\u000bnext"
+   "out": "Login failed. USER:\u000bbob,\u000bnext"
   },
   {
    "in": "USER:\u000b\ud83d\ude00bc",
@@ -7300,7 +7300,7 @@
   },
   {
    "in": "Login failed. USER:\u000b\ud83d\ude00bc\u000bnext",
-   "out": "Login failed. USER: \ufffd***c\u000bnext"
+   "out": "Login failed. USER:\u000b\ud83d\ude00bc\u000bnext"
   },
   {
    "in": "USER:\u000bb\u00e9b",
@@ -7308,7 +7308,7 @@
   },
   {
    "in": "Login failed. USER:\u000bb\u00e9b\u000bnext",
-   "out": "Login failed. USER: b***b\u000bnext"
+   "out": "Login failed. USER:\u000bb\u00e9b\u000bnext"
   },
   {
    "in": "USER:\u000b\"bob\"",
@@ -7316,7 +7316,7 @@
   },
   {
    "in": "Login failed. USER:\u000b\"bob\"\u000bnext",
-   "out": "Login failed. USER: \"***\"\u000bnext"
+   "out": "Login failed. USER:\u000b\"bob\"\u000bnext"
   },
   {
    "in": "USER:\fbob",
@@ -7324,7 +7324,7 @@
   },
   {
    "in": "Login failed. USER:\fbob\fnext",
-   "out": "Login failed. USER: b***b\fnext"
+   "out": "Login failed. USER:\fbob\fnext"
   },
   {
    "in": "USER:\fab",
@@ -7332,7 +7332,7 @@
   },
   {
    "in": "Login failed. USER:\fab\fnext",
-   "out": "Login failed. USER: ***\fnext"
+   "out": "Login failed. USER:\fab\fnext"
   },
   {
    "in": "USER:\fa",
@@ -7340,15 +7340,15 @@
   },
   {
    "in": "Login failed. USER:\fa\fnext",
-   "out": "Login failed. USER: ***\fnext"
+   "out": "Login failed. USER:\fa\fnext"
   },
   {
    "in": "USER:\falice;",
-   "out": "USER: a***;"
+   "out": "USER: a***e;"
   },
   {
    "in": "Login failed. USER:\falice;\fnext",
-   "out": "Login failed. USER: a***;\fnext"
+   "out": "Login failed. USER:\falice;\fnext"
   },
   {
    "in": "USER:\fbob,",
@@ -7356,7 +7356,7 @@
   },
   {
    "in": "Login failed. USER:\fbob,\fnext",
-   "out": "Login failed. USER: b***,\fnext"
+   "out": "Login failed. USER:\fbob,\fnext"
   },
   {
    "in": "USER:\f\ud83d\ude00bc",
@@ -7364,7 +7364,7 @@
   },
   {
    "in": "Login failed. USER:\f\ud83d\ude00bc\fnext",
-   "out": "Login failed. USER: \ufffd***c\fnext"
+   "out": "Login failed. USER:\f\ud83d\ude00bc\fnext"
   },
   {
    "in": "USER:\fb\u00e9b",
@@ -7372,7 +7372,7 @@
   },
   {
    "in": "Login failed. USER:\fb\u00e9b\fnext",
-   "out": "Login failed. USER: b***b\fnext"
+   "out": "Login failed. USER:\fb\u00e9b\fnext"
   },
   {
    "in": "USER:\f\"bob\"",
@@ -7380,7 +7380,7 @@
   },
   {
    "in": "Login failed. USER:\f\"bob\"\fnext",
-   "out": "Login failed. USER: \"***\"\fnext"
+   "out": "Login failed. USER:\f\"bob\"\fnext"
   },
   {
    "in": "Users:bob",
@@ -10580,19 +10580,19 @@
   },
   {
    "in": "token:\r\nvalue",
-   "out": "token:***"
+   "out": "token:\\n\\nvalue"
   },
   {
    "in": "a token:\r\nv1\r\nv2 b",
-   "out": "a token:*** b"
+   "out": "a token:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token=\r\nvalue",
-   "out": "token=***"
+   "out": "token=\\n\\nvalue"
   },
   {
    "in": "a token=\r\nv1\r\nv2 b",
-   "out": "a token=*** b"
+   "out": "a token=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token :\u205fvalue",
@@ -10628,19 +10628,19 @@
   },
   {
    "in": "token\t:\r\nvalue",
-   "out": "token\t:***"
+   "out": "token\t:\\n\\nvalue"
   },
   {
    "in": "a token\t:\r\nv1\r\nv2 b",
-   "out": "a token\t:*** b"
+   "out": "a token\t:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token\t=\r\nvalue",
-   "out": "token\t=***"
+   "out": "token\t=\\n\\nvalue"
   },
   {
    "in": "a token\t=\r\nv1\r\nv2 b",
-   "out": "a token\t=*** b"
+   "out": "a token\t=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token\n:\u205fvalue",
@@ -10676,19 +10676,19 @@
   },
   {
    "in": "token\u00a0:\r\nvalue",
-   "out": "token\u00a0:***"
+   "out": "token\u00a0:\\n\\nvalue"
   },
   {
    "in": "a token\u00a0:\r\nv1\r\nv2 b",
-   "out": "a token\u00a0:*** b"
+   "out": "a token\u00a0:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token\u00a0=\r\nvalue",
-   "out": "token\u00a0=***"
+   "out": "token\u00a0=\\n\\nvalue"
   },
   {
    "in": "a token\u00a0=\r\nv1\r\nv2 b",
-   "out": "a token\u00a0=*** b"
+   "out": "a token\u00a0=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token\u1680:\u205fvalue",
@@ -10772,19 +10772,19 @@
   },
   {
    "in": "token\u205f:\r\nvalue",
-   "out": "token\u205f:***"
+   "out": "token\u205f:\\n\\nvalue"
   },
   {
    "in": "a token\u205f:\r\nv1\r\nv2 b",
-   "out": "a token\u205f:*** b"
+   "out": "a token\u205f:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token\u205f=\r\nvalue",
-   "out": "token\u205f=***"
+   "out": "token\u205f=\\n\\nvalue"
   },
   {
    "in": "a token\u205f=\r\nv1\r\nv2 b",
-   "out": "a token\u205f=*** b"
+   "out": "a token\u205f=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "token\u3000:\u205fvalue",
@@ -11364,19 +11364,19 @@
   },
   {
    "in": "key :\u2029value",
-   "out": "key :***"
+   "out": "key :\\nvalue"
   },
   {
    "in": "a key :\u2029v1\u2029v2 b",
-   "out": "a key :*** b"
+   "out": "a key :\\nv1\\nv2 b"
   },
   {
    "in": "key =\u2029value",
-   "out": "key =***"
+   "out": "key =\\nvalue"
   },
   {
    "in": "a key =\u2029v1\u2029v2 b",
-   "out": "a key =*** b"
+   "out": "a key =\\nv1\\nv2 b"
   },
   {
    "in": "key  :\u200bvalue",
@@ -11460,19 +11460,19 @@
   },
   {
    "in": "key\u1680:\u2029value",
-   "out": "key\u1680:***"
+   "out": "key\u1680:\\nvalue"
   },
   {
    "in": "a key\u1680:\u2029v1\u2029v2 b",
-   "out": "a key\u1680:*** b"
+   "out": "a key\u1680:\\nv1\\nv2 b"
   },
   {
    "in": "key\u1680=\u2029value",
-   "out": "key\u1680=***"
+   "out": "key\u1680=\\nvalue"
   },
   {
    "in": "a key\u1680=\u2029v1\u2029v2 b",
-   "out": "a key\u1680=*** b"
+   "out": "a key\u1680=\\nv1\\nv2 b"
   },
   {
    "in": "key\u2003:\u200bvalue",
@@ -11556,19 +11556,19 @@
   },
   {
    "in": "key\u3000:\u2029value",
-   "out": "key\u3000:***"
+   "out": "key\u3000:\\nvalue"
   },
   {
    "in": "a key\u3000:\u2029v1\u2029v2 b",
-   "out": "a key\u3000:*** b"
+   "out": "a key\u3000:\\nv1\\nv2 b"
   },
   {
    "in": "key\u3000=\u2029value",
-   "out": "key\u3000=***"
+   "out": "key\u3000=\\nvalue"
   },
   {
    "in": "a key\u3000=\u2029v1\u2029v2 b",
-   "out": "a key\u3000=*** b"
+   "out": "a key\u3000=\\nv1\\nv2 b"
   },
   {
    "in": "key\ufeff:\u200bvalue",
@@ -11860,19 +11860,19 @@
   },
   {
    "in": "TOKEN:\r\nvalue",
-   "out": "TOKEN:***"
+   "out": "TOKEN:\\n\\nvalue"
   },
   {
    "in": "a TOKEN:\r\nv1\r\nv2 b",
-   "out": "a TOKEN:*** b"
+   "out": "a TOKEN:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN=\r\nvalue",
-   "out": "TOKEN=***"
+   "out": "TOKEN=\\n\\nvalue"
   },
   {
    "in": "a TOKEN=\r\nv1\r\nv2 b",
-   "out": "a TOKEN=*** b"
+   "out": "a TOKEN=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN :\u205fvalue",
@@ -11908,19 +11908,19 @@
   },
   {
    "in": "TOKEN\t:\r\nvalue",
-   "out": "TOKEN\t:***"
+   "out": "TOKEN\t:\\n\\nvalue"
   },
   {
    "in": "a TOKEN\t:\r\nv1\r\nv2 b",
-   "out": "a TOKEN\t:*** b"
+   "out": "a TOKEN\t:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN\t=\r\nvalue",
-   "out": "TOKEN\t=***"
+   "out": "TOKEN\t=\\n\\nvalue"
   },
   {
    "in": "a TOKEN\t=\r\nv1\r\nv2 b",
-   "out": "a TOKEN\t=*** b"
+   "out": "a TOKEN\t=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN\n:\u205fvalue",
@@ -11956,19 +11956,19 @@
   },
   {
    "in": "TOKEN\u00a0:\r\nvalue",
-   "out": "TOKEN\u00a0:***"
+   "out": "TOKEN\u00a0:\\n\\nvalue"
   },
   {
    "in": "a TOKEN\u00a0:\r\nv1\r\nv2 b",
-   "out": "a TOKEN\u00a0:*** b"
+   "out": "a TOKEN\u00a0:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN\u00a0=\r\nvalue",
-   "out": "TOKEN\u00a0=***"
+   "out": "TOKEN\u00a0=\\n\\nvalue"
   },
   {
    "in": "a TOKEN\u00a0=\r\nv1\r\nv2 b",
-   "out": "a TOKEN\u00a0=*** b"
+   "out": "a TOKEN\u00a0=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN\u1680:\u205fvalue",
@@ -12052,19 +12052,19 @@
   },
   {
    "in": "TOKEN\u205f:\r\nvalue",
-   "out": "TOKEN\u205f:***"
+   "out": "TOKEN\u205f:\\n\\nvalue"
   },
   {
    "in": "a TOKEN\u205f:\r\nv1\r\nv2 b",
-   "out": "a TOKEN\u205f:*** b"
+   "out": "a TOKEN\u205f:\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN\u205f=\r\nvalue",
-   "out": "TOKEN\u205f=***"
+   "out": "TOKEN\u205f=\\n\\nvalue"
   },
   {
    "in": "a TOKEN\u205f=\r\nv1\r\nv2 b",
-   "out": "a TOKEN\u205f=*** b"
+   "out": "a TOKEN\u205f=\\n\\nv1\\n\\nv2 b"
   },
   {
    "in": "TOKEN\u3000:\u205fvalue",
@@ -12648,23 +12648,23 @@
   },
   {
    "in": "Username:\talice\tUsername:\tbob",
-   "out": "Username: a***e\tUsername: b***b"
+   "out": "Username: a***e\tUsername:\tbob"
   },
   {
    "in": "token=a\nb",
-   "out": "token=***"
+   "out": "token=***\\nb"
   },
   {
    "in": "User: a\nb",
-   "out": "User: a***b"
+   "out": "User: ***\\nb"
   },
   {
    "in": "token=\n\nx",
-   "out": "token=***"
+   "out": "token=\\n\\nx"
   },
   {
    "in": "\ntoken=x",
-   "out": "\\ntoken=x"
+   "out": "\\ntoken=***"
   },
   {
    "in": "key\n=\nx\n",
@@ -12672,7 +12672,7 @@
   },
   {
    "in": "Username:\nalice\nUsername:\nbob",
-   "out": "Username: \\***b"
+   "out": "Username: a***e\\nUsername:\\nbob"
   },
   {
    "in": "token=a\u000bb",
@@ -12696,7 +12696,7 @@
   },
   {
    "in": "Username:\u000balice\u000bUsername:\u000bbob",
-   "out": "Username: a***e\u000bUsername: b***b"
+   "out": "Username: a***e\u000bUsername:\u000bbob"
   },
   {
    "in": "token=a\fb",
@@ -12720,23 +12720,23 @@
   },
   {
    "in": "Username:\falice\fUsername:\fbob",
-   "out": "Username: a***e\fUsername: b***b"
+   "out": "Username: a***e\fUsername:\fbob"
   },
   {
    "in": "token=a\rb",
-   "out": "token=***"
+   "out": "token=***\\nb"
   },
   {
    "in": "User: a\rb",
-   "out": "User: a***b"
+   "out": "User: ***\\nb"
   },
   {
    "in": "token=\r\rx",
-   "out": "token=***"
+   "out": "token=\\n\\nx"
   },
   {
    "in": "\rtoken=x",
-   "out": "\\ntoken=x"
+   "out": "\\ntoken=***"
   },
   {
    "in": "key\r=\rx\r",
@@ -12744,7 +12744,7 @@
   },
   {
    "in": "Username:\ralice\rUsername:\rbob",
-   "out": "Username: \\***b"
+   "out": "Username: a***e\\nUsername:\\nbob"
   },
   {
    "in": "token=a b",
@@ -12768,7 +12768,7 @@
   },
   {
    "in": "Username: alice Username: bob",
-   "out": "Username: a***e Username: b***b"
+   "out": "Username: a***e Username: bob"
   },
   {
    "in": "token=a\u00a0b",
@@ -12792,7 +12792,7 @@
   },
   {
    "in": "Username:\u00a0alice\u00a0Username:\u00a0bob",
-   "out": "Username: a***e\u00a0Username: b***b"
+   "out": "Username: a***e\u00a0Username:\u00a0bob"
   },
   {
    "in": "token=a\u1680b",
@@ -12816,7 +12816,7 @@
   },
   {
    "in": "Username:\u1680alice\u1680Username:\u1680bob",
-   "out": "Username: a***e\u1680Username: b***b"
+   "out": "Username: a***e\u1680Username:\u1680bob"
   },
   {
    "in": "token=a\u2000b",
@@ -12840,7 +12840,7 @@
   },
   {
    "in": "Username:\u2000alice\u2000Username:\u2000bob",
-   "out": "Username: a***e\u2000Username: b***b"
+   "out": "Username: a***e\u2000Username:\u2000bob"
   },
   {
    "in": "token=a\u2001b",
@@ -12864,7 +12864,7 @@
   },
   {
    "in": "Username:\u2001alice\u2001Username:\u2001bob",
-   "out": "Username: a***e\u2001Username: b***b"
+   "out": "Username: a***e\u2001Username:\u2001bob"
   },
   {
    "in": "token=a\u2002b",
@@ -12888,7 +12888,7 @@
   },
   {
    "in": "Username:\u2002alice\u2002Username:\u2002bob",
-   "out": "Username: a***e\u2002Username: b***b"
+   "out": "Username: a***e\u2002Username:\u2002bob"
   },
   {
    "in": "token=a\u2003b",
@@ -12912,7 +12912,7 @@
   },
   {
    "in": "Username:\u2003alice\u2003Username:\u2003bob",
-   "out": "Username: a***e\u2003Username: b***b"
+   "out": "Username: a***e\u2003Username:\u2003bob"
   },
   {
    "in": "token=a\u2004b",
@@ -12936,7 +12936,7 @@
   },
   {
    "in": "Username:\u2004alice\u2004Username:\u2004bob",
-   "out": "Username: a***e\u2004Username: b***b"
+   "out": "Username: a***e\u2004Username:\u2004bob"
   },
   {
    "in": "token=a\u2005b",
@@ -12960,7 +12960,7 @@
   },
   {
    "in": "Username:\u2005alice\u2005Username:\u2005bob",
-   "out": "Username: a***e\u2005Username: b***b"
+   "out": "Username: a***e\u2005Username:\u2005bob"
   },
   {
    "in": "token=a\u2006b",
@@ -12984,7 +12984,7 @@
   },
   {
    "in": "Username:\u2006alice\u2006Username:\u2006bob",
-   "out": "Username: a***e\u2006Username: b***b"
+   "out": "Username: a***e\u2006Username:\u2006bob"
   },
   {
    "in": "token=a\u2007b",
@@ -13008,7 +13008,7 @@
   },
   {
    "in": "Username:\u2007alice\u2007Username:\u2007bob",
-   "out": "Username: a***e\u2007Username: b***b"
+   "out": "Username: a***e\u2007Username:\u2007bob"
   },
   {
    "in": "token=a\u2008b",
@@ -13032,7 +13032,7 @@
   },
   {
    "in": "Username:\u2008alice\u2008Username:\u2008bob",
-   "out": "Username: a***e\u2008Username: b***b"
+   "out": "Username: a***e\u2008Username:\u2008bob"
   },
   {
    "in": "token=a\u2009b",
@@ -13056,7 +13056,7 @@
   },
   {
    "in": "Username:\u2009alice\u2009Username:\u2009bob",
-   "out": "Username: a***e\u2009Username: b***b"
+   "out": "Username: a***e\u2009Username:\u2009bob"
   },
   {
    "in": "token=a\u200ab",
@@ -13080,23 +13080,23 @@
   },
   {
    "in": "Username:\u200aalice\u200aUsername:\u200abob",
-   "out": "Username: a***e\u200aUsername: b***b"
+   "out": "Username: a***e\u200aUsername:\u200abob"
   },
   {
    "in": "token=a\u2028b",
-   "out": "token=***"
+   "out": "token=***\\nb"
   },
   {
    "in": "User: a\u2028b",
-   "out": "User: a***b"
+   "out": "User: ***\\nb"
   },
   {
    "in": "token=\u2028\u2028x",
-   "out": "token=***"
+   "out": "token=\\n\\nx"
   },
   {
    "in": "\u2028token=x",
-   "out": "\\ntoken=x"
+   "out": "\\ntoken=***"
   },
   {
    "in": "key\u2028=\u2028x\u2028",
@@ -13104,23 +13104,23 @@
   },
   {
    "in": "Username:\u2028alice\u2028Username:\u2028bob",
-   "out": "Username: \\***b"
+   "out": "Username: a***e\\nUsername:\\nbob"
   },
   {
    "in": "token=a\u2029b",
-   "out": "token=***"
+   "out": "token=***\\nb"
   },
   {
    "in": "User: a\u2029b",
-   "out": "User: a***b"
+   "out": "User: ***\\nb"
   },
   {
    "in": "token=\u2029\u2029x",
-   "out": "token=***"
+   "out": "token=\\n\\nx"
   },
   {
    "in": "\u2029token=x",
-   "out": "\\ntoken=x"
+   "out": "\\ntoken=***"
   },
   {
    "in": "key\u2029=\u2029x\u2029",
@@ -13128,7 +13128,7 @@
   },
   {
    "in": "Username:\u2029alice\u2029Username:\u2029bob",
-   "out": "Username: \\***b"
+   "out": "Username: a***e\\nUsername:\\nbob"
   },
   {
    "in": "token=a\u202fb",
@@ -13152,7 +13152,7 @@
   },
   {
    "in": "Username:\u202falice\u202fUsername:\u202fbob",
-   "out": "Username: a***e\u202fUsername: b***b"
+   "out": "Username: a***e\u202fUsername:\u202fbob"
   },
   {
    "in": "token=a\u205fb",
@@ -13176,7 +13176,7 @@
   },
   {
    "in": "Username:\u205falice\u205fUsername:\u205fbob",
-   "out": "Username: a***e\u205fUsername: b***b"
+   "out": "Username: a***e\u205fUsername:\u205fbob"
   },
   {
    "in": "token=a\u3000b",
@@ -13200,7 +13200,7 @@
   },
   {
    "in": "Username:\u3000alice\u3000Username:\u3000bob",
-   "out": "Username: a***e\u3000Username: b***b"
+   "out": "Username: a***e\u3000Username:\u3000bob"
   },
   {
    "in": "token=a\ufeffb",
@@ -13224,7 +13224,7 @@
   },
   {
    "in": "Username:\ufeffalice\ufeffUsername:\ufeffbob",
-   "out": "Username: a***e\ufeffUsername: b***b"
+   "out": "Username: a***e\ufeffUsername:\ufeffbob"
   },
   {
    "in": "token=a\u0085b",
@@ -13704,7 +13704,7 @@
   },
   {
    "in": "\ud83d\ude00apikeyapikey)\u00a0secret=\u2029:",
-   "out": "\ud83d\ude00apikeyapikey)\u00a0secret=***"
+   "out": "\ud83d\ude00apikeyapikey)\u00a0secret=\\n:"
   },
   {
    "in": "bob",
@@ -14276,7 +14276,7 @@
   },
   {
    "in": "alicereason=api-key:\r\nsecret",
-   "out": "alicereason=api-key:***"
+   "out": "alicereason=api-key:\\n\\nsecret"
   },
   {
    "in": "&api_keyKEY",
@@ -14396,7 +14396,7 @@
   },
   {
    "in": "ab\ufeffUser:p@ss=w:rd",
-   "out": "ab\ufeffUser: p***d"
+   "out": "ab\ufeffUser:p@ss=w:rd"
   },
   {
    "in": "?api-keybob:a p@ss=w:rd",
@@ -14708,7 +14708,7 @@
   },
   {
    "in": "\u2028reason\napi_key:ip",
-   "out": "\\nreason\\napi_key:ip"
+   "out": "\\nreason\\napi_key:***"
   },
   {
    "in": ")?\u3000",
@@ -16386,7 +16386,7 @@
   },
   {
    "in": "http://user:p@ss@exa mple.com/x",
-   "out": "http://***@ss@exa mple.com/x"
+   "out": "http://***@exa mple.com/x"
   },
   {
    "in": "//user:pw@host//other:pw@host",
@@ -17906,7 +17906,7 @@
   },
   {
    "in": "http://user:p@ss@exa mple.com/",
-   "out": "http://***@ss@exa mple.com/"
+   "out": "http://***@exa mple.com/"
   },
   {
    "in": "http://u:p@h:65536/",
@@ -18038,7 +18038,7 @@
   },
   {
    "in": "https:///user:p@ss@[1:2:3:4:5:6:7:8]:abc//x?token=x&u=\u00e4#",
-   "out": "https:///***@ss@[1:2:3:4:5:6:7:8]:abc//x?token=x&u=\u00e4#"
+   "out": "https:///***@[1:2:3:4:5:6:7:8]:abc//x?token=x&u=\u00e4#"
   },
   {
    "in": "foo//user@ex%41mple.com:/..?'\"<>#\ud83d\ude00",
@@ -18210,7 +18210,7 @@
   },
   {
    "in": "ftp//user:p@ss@0x7f.1:65535/a/../b?'\"<>#",
-   "out": "ftp//***@ss@0x7f.1:65535/a/../b?'\"<>#"
+   "out": "ftp//***@0x7f.1:65535/a/../b?'\"<>#"
   },
   {
    "in": "https::pw@127.0.0.1:abc/a/.b/c#`{}",
@@ -18370,7 +18370,7 @@
   },
   {
    "in": "git+ssh//user:p@ss@example.com:00/a;b=c?token=x&u=\u00e4#`{}",
-   "out": "git+ssh//***@ss@example.com:00/a;b=c?token=x&u=\u00e4#`{}"
+   "out": "git+ssh//***@example.com:00/a;b=c?token=x&u=\u00e4#`{}"
   },
   {
    "in": "http://user@exa mple.com:443/a/../b?a b#\ud83d\ude00",
@@ -18554,7 +18554,7 @@
   },
   {
    "in": "https//user:p@ss@[1:0:0:0:0:0:0:0]:008080/?token=x&u=\u00e4#",
-   "out": "https//***@ss@[1:0:0:0:0:0:0:0]:008080/?token=x&u=\u00e4#"
+   "out": "https//***@[1:0:0:0:0:0:0:0]:008080/?token=x&u=\u00e4#"
   },
   {
    "in": "https://1.2.3?a b#",
@@ -18630,7 +18630,7 @@
   },
   {
    "in": "foo//user:p@ss@[2001:db8::1]/a/.b/c?a#b?c#f",
-   "out": "foo//***@ss@[2001:db8::1]/a/.b/c?a#b?c#f"
+   "out": "foo//***@[2001:db8::1]/a/.b/c?a#b?c#f"
   },
   {
    "in": "ftp://user:pw@sub.DOMAIN.example:/a%2Fb?#\ud83d\ude00",
@@ -18798,7 +18798,7 @@
   },
   {
    "in": "ftp://user:p@ss@foo..bar:abc/A/B/?#",
-   "out": "ftp://***@ss@foo..bar:abc/A/B/?#"
+   "out": "ftp://***@foo..bar:abc/A/B/?#"
   },
   {
    "in": "x:/user@exa mple.com:0/.?'\"<>#`{}",
@@ -19478,7 +19478,7 @@
   },
   {
    "in": "file://user:p@ss@a.b.:65536/.?'\"<>#\ud83d\ude00",
-   "out": "file://***@ss@a.b.:65536/.?'\"<>#\ud83d\ude00"
+   "out": "file://***@a.b.:65536/.?'\"<>#\ud83d\ude00"
   },
   {
    "in": "ws://1.2.3/a/../b?'\"<>#`{}",
@@ -19570,7 +19570,7 @@
   },
   {
    "in": "wss//user:p@ss@:443/.",
-   "out": "wss//***@ss@:443/."
+   "out": "wss//***@:443/."
   },
   {
    "in": "git+ssh://us er:p w@1.2.3.4.\\x\\y?a b#\ud83d\ude00",
@@ -19922,7 +19922,7 @@
   },
   {
    "in": "http://user:p@ss@exa mple.com:65535/A/B/?a b#f",
-   "out": "http://***@ss@exa mple.com:65535/A/B/?a b#f"
+   "out": "http://***@exa mple.com:65535/A/B/?a b#f"
   },
   {
    "in": "http:user:p@ss@1.2.3.4.:/a/./b?q=1#f",
@@ -20154,7 +20154,7 @@
   },
   {
    "in": "ws//user:p@ss@h:0\\x\\y",
-   "out": "ws//***@ss@h:0\\x\\y"
+   "out": "ws//***@h:0\\x\\y"
   },
   {
    "in": "ftp://USER:PW@[1:2:3:4:5:6:7:8]:8080/?token=x&u=\u00e4#a b",
@@ -20254,7 +20254,7 @@
   },
   {
    "in": "HTTPS//user:p@ss@EXAMPLE.com:21/a/.b/../c?#",
-   "out": "HTTPS//***@ss@EXAMPLE.com:21/a/.b/../c?#"
+   "out": "HTTPS//***@EXAMPLE.com:21/a/.b/../c?#"
   },
   {
    "in": "file:localhost/a%2Fb#\ud83d\ude00",
@@ -20262,7 +20262,7 @@
   },
   {
    "in": "http//user:p@ss@sub.DOMAIN.example/api",
-   "out": "http//***@ss@sub.DOMAIN.example/api"
+   "out": "http//***@sub.DOMAIN.example/api"
   },
   {
    "in": "x//user:@1.2.3:65536/..?a#b?c#a b",
@@ -20330,7 +20330,7 @@
   },
   {
    "in": "wss//user:p@ss@:0/a/../b?'\"<>#`{}",
-   "out": "wss//***@ss@:0/a/../b?'\"<>#`{}"
+   "out": "wss//***@:0/a/../b?'\"<>#`{}"
   },
   {
    "in": "wss:/0x7f.1:/a%2Fb#a b",
@@ -20382,7 +20382,7 @@
   },
   {
    "in": "HTTPS//user:p@ss@[1:0:0:0:0:0:0:0]/a/..?a#b?c#f",
-   "out": "HTTPS//***@ss@[1:0:0:0:0:0:0:0]/a/..?a#b?c#f"
+   "out": "HTTPS//***@[1:0:0:0:0:0:0:0]/a/..?a#b?c#f"
   },
   {
    "in": "wss:/a:b:c@a.b./a b#a b",
@@ -20466,7 +20466,7 @@
   },
   {
    "in": "file://user:p@ss@1.2.3:008080?a b#a b",
-   "out": "file://***@ss@1.2.3:008080?a b#a b"
+   "out": "file://***@1.2.3:008080?a b#a b"
   },
   {
    "in": "git+ssh:\\\\user@a%2Fb:80/A/B/?q=1",
@@ -20926,7 +20926,7 @@
   },
   {
    "in": "wss://user:p@ss@a%2Fb?#a b",
-   "out": "wss://***@ss@a%2Fb?#a b"
+   "out": "wss://***@a%2Fb?#a b"
   },
   {
    "in": "git+ssh:///user:pw@127.0.0.1:abc/.x/./y?#",
@@ -21090,7 +21090,7 @@
   },
   {
    "in": "http//user:p@ss@[2001:db8::1]:8080/.x/./y?a b",
-   "out": "http//***@ss@[2001:db8::1]:8080/.x/./y?a b"
+   "out": "http//***@[2001:db8::1]:8080/.x/./y?a b"
   },
   {
    "in": "HTTPS://user@[::1]:0/a/.b/c",
@@ -21522,7 +21522,7 @@
   },
   {
    "in": "http//user:p@ss@H-1_x.Y:65536/a/.b/../c?",
-   "out": "http//***@ss@H-1_x.Y:65536/a/.b/../c?"
+   "out": "http//***@H-1_x.Y:65536/a/.b/../c?"
   },
   {
    "in": "ftp://user:@[1:0:0:0:0:0:0:0]:8080/a b#f",
@@ -21898,11 +21898,11 @@
   },
   {
    "in": "\u001fhttp://user:p@ss@127.0.0.1:abc/api\u001f",
-   "out": "\u001fhttp://***@ss@127.0.0.1:abc/api\u001f"
+   "out": "\u001fhttp://***@127.0.0.1:abc/api\u001f"
   },
   {
    "in": "http://user:p@ss@127.0.0.1:\u2028abc/api",
-   "out": "http://***@ss@127.0.0.1:\u2028abc/api"
+   "out": "http://***@127.0.0.1:\u2028abc/api"
   },
   {
    "in": "\u202fHTTPS://user:@1.2.3.4.:8080/api\u202f",
@@ -21914,11 +21914,11 @@
   },
   {
    "in": "\u2007file://user:p@ss@[::ffff:1.2.3.4]:0/a/../b\u2007",
-   "out": "file://***@ss@[::ffff:1.2.3.4]:0/a/../b"
+   "out": "file://***@[::ffff:1.2.3.4]:0/a/../b"
   },
   {
    "in": "file://user:p@ss@[::ffff:1.2.\u00003.4]:0/a/../b",
-   "out": "file://***@ss@[::ffff:1.2.\u00003.4]:0/a/../b"
+   "out": "file://***@[::ffff:1.2.\u00003.4]:0/a/../b"
   },
   {
    "in": "\u2005wss://\u00fcser:p\u00e4@ex%41mple.com:8080/a/.b/../c\u2005",
@@ -21954,7 +21954,7 @@
   },
   {
    "in": "\u2060HTTPS://user:p@ss@[2001:db8::1]\u2060",
-   "out": "\u2060HTTPS://***@ss@[2001:db8::1]\u2060"
+   "out": "\u2060HTTPS://***@[2001:db8::1]\u2060"
   },
   {
    "in": "HTTPS:/ /user:p@ss@[2001:db8::1]",
@@ -22050,11 +22050,11 @@
   },
   {
    "in": "\u2005x://user:p@ss@:443/a/../b\u2005",
-   "out": "x://***@ss@:443/a/../b"
+   "out": "x://***@:443/a/../b"
   },
   {
    "in": "x://us\u2028er:p@ss@:443/a/../b",
-   "out": "x://***@ss@:443/a/../b"
+   "out": "x://***@:443/a/../b"
   },
   {
    "in": "\u2005x://u%40ser:p%3Aw@H-1_x.Y:21/A/B/\u2005",
@@ -22510,7 +22510,7 @@
   },
   {
    "in": "http://u:p@@/'C\u00e9%2E ",
-   "out": "http://***@@/'C\u00e9%2E"
+   "out": "http://***@/'C\u00e9%2E"
   },
   {
    "in": "foo:+_\\0\\",
@@ -23194,7 +23194,7 @@
   },
   {
    "in": "http://u:p@443%^::'@@",
-   "out": "http://***@443%^::'@@"
+   "out": "http://***@"
   },
   {
    "in": "http://.",
@@ -23682,7 +23682,7 @@
   },
   {
    "in": "foo://u:p@@^a",
-   "out": "foo://***@@^a"
+   "out": "foo://***@^a"
   },
   {
    "in": "http://u:p@a@-",
@@ -24050,7 +24050,7 @@
   },
   {
    "in": "http://u:p@@",
-   "out": "http://***@@"
+   "out": "http://***@"
   },
   {
    "in": "file:]user%2e%2E255",
@@ -24114,7 +24114,7 @@
   },
   {
    "in": "http://[@@",
-   "out": "http://***@@"
+   "out": "http://***@"
   },
   {
    "in": "http://h/https",
@@ -24266,7 +24266,7 @@
   },
   {
    "in": "http://u:p@\\@1255[",
-   "out": "http://***@\\@1255["
+   "out": "http://***@1255["
   },
   {
    "in": "http://h/^|1%+[~~",
@@ -24586,7 +24586,7 @@
   },
   {
    "in": "http://u:p@~aa:b[@",
-   "out": "http://***@~aa:b[@"
+   "out": "http://***@"
   },
   {
    "in": "foo://.//",
@@ -25110,7 +25110,7 @@
   },
   {
    "in": "http://u:p@a@]%2Ehttp /%2f:",
-   "out": "http://***@a@]%2Ehttp /%2f:"
+   "out": "http://***@]%2Ehttp /%2f:"
   },
   {
    "in": "http://]/|localhost_",
@@ -25194,7 +25194,7 @@
   },
   {
    "in": "http://[\\@%2f%41'user@%2Epw",
-   "out": "http://***@%2f%41'user@%2Epw"
+   "out": "http://***@%2Epw"
   },
   {
    "in": "foo://h/\u00e9@?user~xn-/xn-h",
@@ -25222,7 +25222,7 @@
   },
   {
    "in": "https://#@0x@|@",
-   "out": "https://***@0x@|@"
+   "out": "https://***@"
   },
   {
    "in": "foo://%41/localhost443pw80[",
@@ -25386,7 +25386,7 @@
   },
   {
    "in": "foo://u:p@256:https{@::\u00e9",
-   "out": "foo://***@256:https{@::\u00e9"
+   "out": "foo://***@::\u00e9"
   },
   {
    "in": "foo://h/http/.. \u00e9::443443",

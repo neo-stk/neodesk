@@ -11,7 +11,8 @@ import (
 
 // The vectors in testdata are a fixed recording of the Node console's own
 // lib/logRedact.js on Node 22, made before the Node console was removed.
-// Each holds an input and what the Node function answered for it.
+// Each holds an input and what the Node function answered for it, or what
+// the console answers since a fix in BUGS.md changed it.
 
 type vector struct {
 	In  string `json:"in"`
@@ -53,8 +54,8 @@ func replay(t *testing.T, name string, vectors []vector, atLeast int, fn func(st
 		t.Fatalf("%s: %d vectors, want at least %d", name, len(vectors), atLeast)
 	}
 	for _, v := range vectors {
-		if got, want := fn(v.In), nodeOrFixed(name, v); got != want {
-			t.Errorf("%s(%q) = %q, want %q (Node answers %q)", name, v.In, got, want, v.Out)
+		if got := fn(v.In); got != v.Out {
+			t.Errorf("%s(%q) = %q, want %q", name, v.In, got, v.Out)
 		}
 	}
 }
@@ -96,8 +97,8 @@ func TestRedactURLAgainstNode(t *testing.T) {
 	for _, v := range vectors {
 		got, internationalHost := redactURL(v.In)
 		if !internationalHost {
-			if want := nodeOrFixed("RedactURL", v); got != want {
-				t.Errorf("RedactURL(%q) = %q, want %q (Node answers %q)", v.In, got, want, v.Out)
+			if got != v.Out {
+				t.Errorf("RedactURL(%q) = %q, want %q", v.In, got, v.Out)
 			}
 			continue
 		}
