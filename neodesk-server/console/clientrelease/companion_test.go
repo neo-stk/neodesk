@@ -119,7 +119,7 @@ func offerList(offers []Offer) string {
 
 func openText(t *testing.T, s *Service, kind, osName, arch, format string) string {
 	t.Helper()
-	f, _, err := s.Open(context.Background(), kind, osName, arch, format)
+	f, _, err := s.OpenForApp(context.Background(), kind, "", osName, arch, format)
 	if err != nil {
 		t.Fatalf("open %s %s/%s/%s: %v", kind, osName, arch, format, err)
 	}
@@ -150,7 +150,7 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 			g := newCompanionGitHub(t, desktopFiles(dKey), c.tag, companion)
 			s := companionService(t, g, dPub, cPub, nil)
 			version := strings.TrimPrefix(strings.TrimPrefix(c.tag, "companion-v"), "support-v")
-			support, err := s.Offers(context.Background(), KindSupport)
+			support, err := s.OffersForApp(context.Background(), KindSupport, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -179,7 +179,7 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 			if got := openText(t, s, KindJoin, "linux", "x64", "deb"); got != "desktop deb" {
 				t.Errorf("invite package for Linux deb: %q, want Desktop's", got)
 			}
-			join, _ := s.Offers(context.Background(), KindJoin)
+			join, _ := s.OffersForApp(context.Background(), KindJoin, "")
 			wantJoin := "windows/x64/exe@" + version + " macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@1.5.0"
 			if got := offerList(join); got != wantJoin {
 				t.Errorf("join offers %s, want %s", got, wantJoin)
@@ -224,7 +224,7 @@ func TestQuickSupportWithoutAUsableCompanionRelease(t *testing.T) {
 	})
 	g := newCompanionGitHub(t, desktopFiles(dKey), "companion-v0.0.13", companion)
 	s := companionService(t, g, dPub, cPub, nil)
-	support, err := s.Offers(context.Background(), KindSupport)
+	support, err := s.OffersForApp(context.Background(), KindSupport, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func TestQuickSupportFromThePublishedSupportRelease(t *testing.T) {
 	g := newCompanionGitHub(t, desktopFiles(dKey), "support-v0.0.12", files)
 	// no key set: the console's built-in Companion key checks the release
 	s := companionService(t, g, dPub, nil, nil)
-	support, err := s.Offers(context.Background(), KindSupport)
+	support, err := s.OffersForApp(context.Background(), KindSupport, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestQuickSupportFromACompanionRelease(t *testing.T) {
 	release["manifest.sig"] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(cKey, manifest)))
 	g := newCompanionGitHub(t, desktopFiles(dKey), "companion-v0.0.13", release)
 	s := companionService(t, g, dPub, cPub, nil)
-	support, err := s.Offers(context.Background(), KindSupport)
+	support, err := s.OffersForApp(context.Background(), KindSupport, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestQuickSupportFromACompanionRelease(t *testing.T) {
 			t.Errorf("join %s/%s/%s: %q, want %q", c[0], c[1], c[2], got, want)
 		}
 	}
-	join, err := s.Offers(context.Background(), KindJoin)
+	join, err := s.OffersForApp(context.Background(), KindJoin, "")
 	if err != nil {
 		t.Fatal(err)
 	}

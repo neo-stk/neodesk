@@ -389,7 +389,7 @@ func TestRequestsToGitHub(t *testing.T) {
 		{"list fails", reply(http.StatusForbidden, []byte("rate limited")), nil, "generic_agent_release_list_failed:403"},
 		{"no support release", reply(http.StatusOK, []byte(`[{"tag_name":"v1"}]`)), nil, "generic_agent_release_not_found"},
 		{"no list", reply(http.StatusOK, []byte(`{"message":"x"}`)), nil, "releases.find is not a function"},
-		{"null", reply(http.StatusOK, []byte(`null`)), nil, "Cannot read properties of null (reading 'find')"},
+		{"null", reply(http.StatusOK, []byte(`null`)), nil, "releases.find is not a function"},
 		{"redirect elsewhere", reply(http.StatusMovedPermanently, nil, "Location", "https://evil.example/x"), nil, "generic_agent_release_redirect_host_invalid"},
 		{"redirect to constructor", reply(http.StatusFound, nil, "Location", "https://constructor/x"), nil, "generic_agent_release_redirect_host_invalid"},
 		{"redirect to http", reply(http.StatusTemporaryRedirect, nil, "Location", "http://github.com/x"), nil, `Protocol "http:" not supported. Expected "https:"`},

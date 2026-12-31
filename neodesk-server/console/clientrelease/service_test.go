@@ -186,7 +186,7 @@ func TestSignedReleaseIsOfferedAndEachPackageDownloadedOnce(t *testing.T) {
 	s := newService(t, gh, pub, nil)
 	ctx := context.Background()
 
-	join, err := s.Offers(ctx, KindJoin)
+	join, err := s.OffersForApp(ctx, KindJoin, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,13 +198,13 @@ func TestSignedReleaseIsOfferedAndEachPackageDownloadedOnce(t *testing.T) {
 	if strings.Join(got, " ") != want {
 		t.Fatalf("join offers %v, want %s", got, want)
 	}
-	support, _ := s.Offers(ctx, KindSupport)
+	support, _ := s.OffersForApp(ctx, KindSupport, "")
 	if len(support) != 3 || support[2].Format != "tar.gz" {
 		t.Fatalf("support offers %+v", support)
 	}
 
 	for i := 0; i < 3; i++ {
-		f, offer, err := s.Open(ctx, KindJoin, "windows", "x64", "exe")
+		f, offer, err := s.OpenForApp(ctx, KindJoin, "", "windows", "x64", "exe")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -215,7 +215,7 @@ func TestSignedReleaseIsOfferedAndEachPackageDownloadedOnce(t *testing.T) {
 	if n := gh.hitsOf("/download/neodesk-1.4.6-dev.3-windows-x86_64.exe"); n != 1 {
 		t.Fatalf("the package was downloaded %d times", n)
 	}
-	f, tarOffer, err := s.Open(ctx, KindJoin, "linux", "x64", "tar.gz")
+	f, tarOffer, err := s.OpenForApp(ctx, KindJoin, "", "linux", "x64", "tar.gz")
 	if err != nil {
 		t.Fatalf("linux tar.gz for a join code: %v", err)
 	}
@@ -242,7 +242,7 @@ func TestNewestPrereleaseServesWhileThereIsNoStableRelease(t *testing.T) {
 	s := newService(t, gh, pub, nil)
 	ctx := context.Background()
 
-	f, offer, err := s.Open(ctx, KindSupport, "linux", "x64", "tar.gz")
+	f, offer, err := s.OpenForApp(ctx, KindSupport, "", "linux", "x64", "tar.gz")
 	if err != nil {
 		t.Fatalf("no package from the newest pre-release: %v (status %+v)", err, s.Status(ctx))
 	}
@@ -257,7 +257,7 @@ func TestNewestPrereleaseServesWhileThereIsNoStableRelease(t *testing.T) {
 	empty := newFakeGitHub(t, signedRelease(priv, packages()))
 	empty.prereleases = []map[string]any{}
 	s = newService(t, empty, pub, nil)
-	if _, err := s.Offers(ctx, KindJoin); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.OffersForApp(ctx, KindJoin, ""); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("offers without any release: %v", err)
 	}
 	if st := s.Status(ctx); !strings.Contains(st.Error, "no published release") {
@@ -292,7 +292,7 @@ func TestCompanionReleaseAsLatestIsPassedOver(t *testing.T) {
 		gh := newFakeGitHub(t, signedRelease(priv, packages()))
 		gh.latestTag, gh.filesTag, gh.prereleases = tc.latest, tc.want, tc.list
 		s := newService(t, gh, pub, nil)
-		f, _, err := s.Open(ctx, KindJoin, "windows", "x64", "exe")
+		f, _, err := s.OpenForApp(ctx, KindJoin, "", "windows", "x64", "exe")
 		if err != nil {
 			t.Fatalf("latest %s: no package: %v (status %+v)", tc.latest, err, s.Status(ctx))
 		}
@@ -310,7 +310,7 @@ func TestReleaseSignedByAnotherKeyIsNotUsed(t *testing.T) {
 	_, other := newKey(t)
 	gh := newFakeGitHub(t, signedRelease(other, packages()))
 	s := newService(t, gh, pub, nil)
-	if _, err := s.Offers(context.Background(), KindJoin); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.OffersForApp(context.Background(), KindJoin, ""); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("offers of a release signed by another key: %v", err)
 	}
 	if st := s.Status(context.Background()); !strings.Contains(st.Error, "signature") {
@@ -327,7 +327,7 @@ func TestReleaseWithoutSignatureIsNotUsed(t *testing.T) {
 	delete(files, SignatureFile)
 	gh := newFakeGitHub(t, files)
 	s := newService(t, gh, pub, nil)
-	if _, err := s.Offers(context.Background(), KindJoin); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.OffersForApp(context.Background(), KindJoin, ""); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("offers without a signature: %v", err)
 	}
 }
@@ -338,7 +338,7 @@ func TestPackageThatDoesNotMatchItsChecksumIsRefused(t *testing.T) {
 	files["neodesk-1.4.6-dev.3-windows-x86_64.exe"] = []byte("tampered exe")
 	gh := newFakeGitHub(t, files)
 	s := newService(t, gh, pub, nil)
-	if _, _, err := s.Open(context.Background(), KindJoin, "windows", "x64", "exe"); !errors.Is(err, ErrUnavailable) {
+	if _, _, err := s.OpenForApp(context.Background(), KindJoin, "", "windows", "x64", "exe"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("a tampered package: %v", err)
 	}
 	matches, _ := filepath.Glob(filepath.Join(s.cacheDir(), "*", "*.exe"))
@@ -352,7 +352,7 @@ func TestDownloadsStayOnAllowedHosts(t *testing.T) {
 	gh := newFakeGitHub(t, signedRelease(priv, packages()))
 	gh.redirect = "https://evil.example/x.exe"
 	s := newService(t, gh, pub, nil)
-	if _, _, err := s.Open(context.Background(), KindJoin, "windows", "x64", "exe"); !errors.Is(err, ErrUnavailable) {
+	if _, _, err := s.OpenForApp(context.Background(), KindJoin, "", "windows", "x64", "exe"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("a redirect to another host: %v", err)
 	}
 }
@@ -362,7 +362,7 @@ func TestStoredReleaseServesWithoutGitHub(t *testing.T) {
 	gh := newFakeGitHub(t, signedRelease(priv, packages()))
 	s := newService(t, gh, pub, nil)
 	ctx := context.Background()
-	f, _, err := s.Open(ctx, KindJoin, "windows", "x64", "exe")
+	f, _, err := s.OpenForApp(ctx, KindJoin, "", "windows", "x64", "exe")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -370,7 +370,7 @@ func TestStoredReleaseServesWithoutGitHub(t *testing.T) {
 
 	// A restart while GitHub is gone
 	again := New(Options{DataDir: s.opts.DataDir, Getenv: s.opts.Getenv, HTTP: gh.srv.Client(), APIBase: "https://127.0.0.1:1", AllowedHosts: s.opts.AllowedHosts})
-	f, offer, err := again.Open(ctx, KindJoin, "windows", "x64", "exe")
+	f, offer, err := again.OpenForApp(ctx, KindJoin, "", "windows", "x64", "exe")
 	if err != nil {
 		t.Fatalf("after a restart: %v", err)
 	}
@@ -397,7 +397,7 @@ func TestFolderSource(t *testing.T) {
 	t.Run("plain files", func(t *testing.T) {
 		dir := t.TempDir()
 		write(dir, packages())
-		f, offer, err := open(dir, pub).Open(ctx, KindSupport, "linux", "x64", "tar.gz")
+		f, offer, err := open(dir, pub).OpenForApp(ctx, KindSupport, "", "linux", "x64", "tar.gz")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -413,7 +413,7 @@ func TestFolderSource(t *testing.T) {
 			t.Fatalf("status %+v", st)
 		}
 		write(dir, map[string][]byte{"neodesk-1.4.6-dev.3-linux-x86_64.deb": []byte("changed")})
-		if _, _, err := s.Open(ctx, KindJoin, "linux", "x64", "deb"); err == nil {
+		if _, _, err := s.OpenForApp(ctx, KindJoin, "", "linux", "x64", "deb"); err == nil {
 			t.Fatal("a changed file was served")
 		}
 	})
@@ -421,7 +421,7 @@ func TestFolderSource(t *testing.T) {
 		dir := t.TempDir()
 		_, other := newKey(t)
 		write(dir, signedRelease(other, packages()))
-		if _, err := open(dir, pub).Offers(ctx, KindJoin); !errors.Is(err, ErrUnavailable) {
+		if _, err := open(dir, pub).OffersForApp(ctx, KindJoin, ""); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("offers: %v", err)
 		}
 	})

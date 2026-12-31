@@ -237,9 +237,6 @@ func (g *githubSource) list(ctx context.Context) ([]Available, error) {
 	}
 	items, ok := releases.([]any)
 	if !ok {
-		if releases == nil {
-			return nil, errors.New("Cannot read properties of null (reading 'find')")
-		}
 		return nil, errors.New("releases.find is not a function")
 	}
 	out := []Available{}

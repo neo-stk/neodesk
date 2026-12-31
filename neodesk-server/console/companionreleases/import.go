@@ -82,12 +82,6 @@ type Pending struct {
 // Tag is the release the import takes.
 func (p *Pending) Tag() string { return p.tag }
 
-// BeginLatest starts an import of the newest release; it is Begin with an
-// empty tag.
-func (s *Service) BeginLatest(ctx context.Context) (*Pending, error) {
-	return s.Begin(ctx, "")
-}
-
 // Begin starts an import: it takes the cache's import (none other runs
 // until Finish), chooses the source, resolves the tag (the newest release
 // when tag is empty) and checks it. The quick refusals come back here:
@@ -200,9 +194,6 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 	if err != nil {
 		return Imported{}, err
 	}
-	if manifest == nil {
-		return Imported{}, errors.New("Cannot read properties of null (reading 'schema_version')")
-	}
 	manifestAssets, _ := goapi.Dig(manifest, "assets").([]any)
 	if goapi.Dig(manifest, "schema_version") != float64(1) || !IsSKU(goapi.Dig(manifest, "sku")) ||
 		goapi.Dig(manifest, "generic") != true || goapi.Dig(manifest, "external_config") != false ||
@@ -248,9 +239,6 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 		return Imported{}, fsError(err, "mkdir", staging, "")
 	}
 	for _, asset := range manifestAssets {
-		if asset == nil {
-			return Imported{}, errors.New("Cannot read properties of null (reading 'name')")
-		}
 		name := safeName(goapi.Dig(asset, "name"))
 		sha := jsString(goapi.Dig(asset, "sha256"), "")
 		if name == "" || !reSHA256.MatchString(sha) || reservedNames[name] {

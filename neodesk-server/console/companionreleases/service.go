@@ -30,9 +30,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 )
@@ -136,7 +133,7 @@ type Service struct {
 	officialOnce sync.Once
 	official     *Service
 	// importing is held by the one import of this cache that runs
-	// (BeginLatest to Pending.Finish)
+	// (Begin to Pending.Finish)
 	importing atomic.Bool
 }
 
@@ -344,8 +341,6 @@ func (s *Service) ListCached() []Release {
 		}
 		releases = append(releases, Release{Tag: entry.Name(), ImportedAt: importedAt, Manifest: manifest})
 	}
-	// String.prototype.localeCompare: the default collation of the root locale
-	collator := collate.New(language.Und)
 	sort.SliceStable(releases, func(i, j int) bool {
 		a, b := releases[i].Tag, releases[j].Tag
 		switch ta, tb := isReleaseTag(a), isReleaseTag(b); {
@@ -356,7 +351,7 @@ func (s *Service) ListCached() []Release {
 		case ta != tb:
 			return ta
 		}
-		return collator.CompareString(b, a) < 0
+		return strings.Compare(b, a) < 0
 	})
 	return releases
 }

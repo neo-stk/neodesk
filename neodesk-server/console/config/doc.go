@@ -36,7 +36,8 @@
 //	HTTPS_PORT               5443                  Port of the TLS listener in HTTPS mode. Below 1024 without the right
 //	                                               to bind it: 5443 (CONSOLE_PORT likewise becomes 3375).
 //	HTTP_REDIRECT_HTTPS      on                    On: in HTTPS mode CONSOLE_PORT answers every
-//	                                               request with 307 to the same target on HTTPS_PORT.
+//	                                               request with 307 to the same target on HTTPS_PORT, and
+//	                                               the link to the console in a mail starts with https.
 //	SSL_CERT_PATH            (none)                Certificate (PEM) of the console and the client API port.
 //	SSL_KEY_PATH             (none)                Its private key. Both or neither.
 //	SSL_CA_PATH              (none)                Optional bundle of the certificates that issued it, for the chain.
@@ -47,8 +48,6 @@
 //	                                               when the saved SMTP settings have no tlsVerify of their own.
 //	SMTP_REQUIRE_TLS         on                    Off: the SMTP login may go out without TLS, for
 //	                                               a mail server on a trusted network that offers no STARTTLS.
-//	HTTP_REDIRECT_HTTPS      on                    On: the link to the console in a mail
-//	                                               starts with https, else with http. Nothing is redirected by it.
 //	DEFAULT_LANGUAGE         en                    Language of a request that names none.
 //	DEVICE_SCOPE_DEFAULT     open                  "restricted" hides devices nobody was given from non-admin roles.
 //	LOG_LEVEL                warn in production,   error, warn, info or debug.
@@ -75,7 +74,7 @@
 //	                                               and C:\RustDesk on Windows), else the first of the two.
 //	PUB_KEY_PATH             KEYS_PATH/id_ed25519.pub  The server's public key file.
 //	API_KEY_PATH             KEYS_PATH/.api_key    The API key file.
-//	DB_PATH                  KEYS_PATH/db_v2.sqlite3  The database file as the old console named it. Only reported.
+//	DB_PATH                  KEYS_PATH/db_v2.sqlite3  The database file as the old console named it.
 //	WS_HBBS_HOST             localhost             Where the console reaches the signal server. The server status
 //	WS_HBBS_PORT             21116                 reports the port and the ports next to it (NAT test, websockets).
 //	WS_HBBR_HOST             localhost             Where the console reaches the relay.

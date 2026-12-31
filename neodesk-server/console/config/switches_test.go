@@ -22,6 +22,7 @@ func consoleSwitches() []consoleSwitch {
 		{"CONSOLE_DEBUG_ROUTING", func(c *Config) bool { return c.DebugRouting }, false},
 		{"DOCKER", func(c *Config) bool { return c.Docker }, false},
 		{"AGENT_BUILD_WORKER", func(c *Config) bool { return c.CompanionBuildWorker }, true},
+		{"NEODESK_APPLIANCE", func(c *Config) bool { return c.Appliance }, false},
 	}
 }
 
@@ -108,29 +109,16 @@ func TestTLSModeSwitches(t *testing.T) {
 
 // TRUST_PROXY takes every on/off value: on trusts one hop, off nobody.
 func TestTrustProxyTakesEveryOnOffValue(t *testing.T) {
-	for _, value := range append(append([]string{}, onValues...), offValues...) {
-		cfg, err := load(env(map[string]string{"TRUST_PROXY": value}), machine())
-		if err != nil {
-			t.Errorf("TRUST_PROXY=%q: %v", value, err)
-			continue
-		}
-		on, _ := switchOf(value)
-		if cfg.TrustProxy.Enabled() != on {
-			t.Errorf("TRUST_PROXY=%q: trust %v, want %v", value, cfg.TrustProxy.Enabled(), on)
-		}
-	}
-}
-
-func switchOf(value string) (bool, bool) {
-	for _, v := range onValues {
-		if v == value {
-			return true, true
+	for on, values := range map[bool][]string{true: onValues, false: offValues} {
+		for _, value := range values {
+			cfg, err := load(env(map[string]string{"TRUST_PROXY": value}), machine())
+			if err != nil {
+				t.Errorf("TRUST_PROXY=%q: %v", value, err)
+				continue
+			}
+			if cfg.TrustProxy.Enabled() != on {
+				t.Errorf("TRUST_PROXY=%q: trust %v, want %v", value, cfg.TrustProxy.Enabled(), on)
+			}
 		}
 	}
-	for _, v := range offValues {
-		if v == value {
-			return false, true
-		}
-	}
-	return false, false
 }

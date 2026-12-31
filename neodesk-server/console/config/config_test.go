@@ -132,8 +132,8 @@ func TestLoadValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Addr() != "127.0.0.1:5100" {
-		t.Errorf("Addr = %q", cfg.Addr())
+	if cfg.Host != "127.0.0.1" || cfg.Port != 5100 {
+		t.Errorf("listens on %s:%d", cfg.Host, cfg.Port)
 	}
 	if !cfg.TrustProxy.Enabled() {
 		t.Error("TrustProxy is off")

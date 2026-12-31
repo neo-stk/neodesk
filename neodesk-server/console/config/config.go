@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
-	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -179,7 +178,7 @@ type Config struct {
 	// RUSTDESK_DIR, RUSTDESK_PATH, else the first usual place).
 	KeysPath string
 	// DBPath is the database file as the old console named it (DB_PATH,
-	// else db_v2.sqlite3 in KeysPath). It is only reported.
+	// else db_v2.sqlite3 in KeysPath).
 	DBPath string
 	// PubKeyPath and APIKeyPath are the server's public key file and the
 	// API key file (PUB_KEY_PATH, API_KEY_PATH, else id_ed25519.pub and
@@ -291,7 +290,7 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 		cfg.Host = "127.0.0.1"
 	}
 
-	cfg.Port = defaultConsolePort
+	cfg.Port = DefaultConsolePort
 	cfg.PortUnset = strings.TrimSpace(getenv("CONSOLE_PORT")) == ""
 	if raw := strings.TrimSpace(getenv("CONSOLE_PORT")); raw != "" {
 		port, err := strconv.Atoi(raw)
@@ -439,11 +438,6 @@ func timerDelay(s string) time.Duration {
 	return time.Duration(ms) * time.Millisecond
 }
 
-// Addr is the listen address.
-func (c *Config) Addr() string {
-	return net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
-}
-
 func orDefault(value, fallback string) string {
 	if value == "" {
 		return fallback
@@ -528,8 +522,6 @@ func apiHost(getenv func(string) string) string {
 // (DECISIONS A250). Up to 3.6.0-rc.4 it was 5000, the old console's port,
 // which Synology DSM, macOS AirPlay and Flask take as well.
 const DefaultConsolePort = 3375
-
-const defaultConsolePort = DefaultConsolePort
 
 // The API address and port of an install that sets neither.
 const (
@@ -649,11 +641,8 @@ func jsTrim(s string) string {
 const applianceMarkerPath = "/etc/neodesk/appliance"
 
 func resolveAppliance(getenv func(string) string, p probe) bool {
-	switch strings.ToLower(strings.TrimSpace(getenv("NEODESK_APPLIANCE"))) {
-	case "true", "1", "yes", "on":
-		return true
-	case "false", "0", "no", "off":
-		return false
+	if on, ok := envvar.Switch(getenv("NEODESK_APPLIANCE")); ok {
+		return on
 	}
 	if strings.EqualFold(strings.TrimSpace(getenv("NEODESK_INSTALL_KIND")), "appliance") {
 		return true
