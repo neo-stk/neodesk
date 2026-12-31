@@ -59526,9 +59526,6 @@
     },
     "security": [
      {
-      "apiToken": []
-     },
-     {
       "consoleSession": [],
       "csrfToken": []
      }
