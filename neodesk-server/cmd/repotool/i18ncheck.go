@@ -8,9 +8,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
-	"unicode/utf8"
+	"text/tabwriter"
 )
 
 // i18nCheck is "i18n-check": it audits the translation files against the
@@ -23,71 +22,38 @@ import (
 func i18nCheck(root string, args []string, stdout, stderr io.Writer) int {
 	jsonMode := slices.Contains(args, "--json")
 	verbose := slices.Contains(args, "--verbose")
-	requested := ""
-	if i := slices.Index(args, "--system"); i >= 0 && i+1 < len(args) {
-		requested = args[i+1]
-	}
-	if slices.Contains(args, "--fix") {
-		fmt.Fprintln(stderr, "Automatic i18n --fix is disabled. Missing keys must be translated in the target language, not filled with English fallback text.")
-		return 2
-	}
 	if slices.Contains(args, "--help") || slices.Contains(args, "-h") {
 		fmt.Fprint(stdout, i18nHelp)
 		return 0
 	}
 
-	systems := i18nSystems
-	if requested != "" {
-		systems = nil
-		for _, s := range i18nSystems {
-			if s.ID == requested {
-				systems = append(systems, s)
-			}
-		}
-		if len(systems) == 0 {
-			ids := make([]string, len(i18nSystems))
-			for i, s := range i18nSystems {
-				ids[i] = s.ID
-			}
-			fmt.Fprintf(stderr, "Unknown i18n system: %s\n", requested)
-			fmt.Fprintf(stderr, "Known systems: %s\n", strings.Join(ids, ", "))
-			return 2
-		}
-	}
-
-	results := make([]i18nResult, 0, len(systems))
-	for _, s := range systems {
-		r, err := auditSystem(root, s)
-		if err != nil {
-			fmt.Fprintf(stderr, "i18n audit failed: %v\n", err)
-			return 1
-		}
-		results = append(results, r)
+	r, err := auditSystem(root, i18nConsole)
+	if err != nil {
+		fmt.Fprintf(stderr, "i18n audit failed: %v\n", err)
+		return 1
 	}
 
 	if jsonMode {
 		enc := json.NewEncoder(stdout)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(i18nJSON(results)); err != nil {
+		if err := enc.Encode(i18nJSON(r)); err != nil {
 			fmt.Fprintf(stderr, "i18n audit failed: %v\n", err)
 			return 1
 		}
 	} else {
-		printI18nHuman(stdout, results, verbose)
+		printI18nHuman(stdout, r, verbose)
 	}
 
-	if hasBlockingFailures(results) {
+	if hasBlockingFailures(r) {
 		if !jsonMode {
 			fmt.Fprintln(stdout, "i18n audit failed: every active locale must match the EN+PL key baseline, parse cleanly, and contain no empty values.")
 		}
 		return 1
 	}
 	soft := 0
-	for _, r := range results {
-		for _, row := range r.Rows {
-			soft += len(row.EnglishFallback)
-		}
+	for _, row := range r.Rows {
+		soft += len(row.EnglishFallback)
 	}
 	if jsonMode {
 		return 0
@@ -104,7 +70,7 @@ func i18nCheck(root string, args []string, stdout, stderr io.Writer) int {
 const i18nHelp = `NeoDesk i18n audit
 
 Usage:
-  go run ./cmd/repotool i18n-check [--system console|agent-client|mgmt] [--json] [--verbose]
+  go run ./cmd/repotool i18n-check [--json] [--verbose]
 
 Checks:
   - EN and PL key parity
@@ -122,20 +88,13 @@ type i18nSystem struct {
 	Dir   string `json:"dir"`
 }
 
-var i18nSystems = []i18nSystem{
-	{ID: "console", Label: "Web Console", Dir: "neodesk-server/console/static/files/lang"},
-	{ID: "agent-client", Label: "Agent Client", Dir: "neodesk-agent-client/src/locales"},
-	{ID: "mgmt", Label: "MGMT Client", Dir: "neodesk-mgmt/src/locales"},
-}
+var i18nConsole = i18nSystem{ID: "console", Label: "Web Console", Dir: "neodesk-server/console/static/files/lang"}
 
 var i18nReferenceFiles = []string{"en.json", "pl.json"}
 
-// i18nResult is the audit of one system. A system whose folder is
-// missing is skipped.
+// i18nResult is the audit of a set of translation files.
 type i18nResult struct {
 	i18nSystem
-	Skipped       bool
-	Reason        string
 	Files         int
 	BaselineCount int
 	EnCount       int
@@ -157,14 +116,9 @@ type i18nRow struct {
 	EnglishFallback []string
 }
 
-// i18nJSON is what --json writes for the results: the fields in the
-// order of the report, empty lists as [].
-func i18nJSON(results []i18nResult) []any {
-	type skipped struct {
-		i18nSystem
-		Skipped bool   `json:"skipped"`
-		Reason  string `json:"reason"`
-	}
+// i18nJSON is what --json writes: a list with the one audit, the fields in
+// the order of the report, empty lists as [].
+func i18nJSON(r i18nResult) any {
 	type row struct {
 		File            string   `json:"file"`
 		ParseError      string   `json:"parseError,omitempty"`
@@ -185,21 +139,13 @@ func i18nJSON(results []i18nResult) []any {
 		PlMissingVsEN []string `json:"plMissingVsEN"`
 		Rows          []row    `json:"rows"`
 	}
-	out := make([]any, 0, len(results))
-	for _, r := range results {
-		if r.Skipped {
-			out = append(out, skipped{r.i18nSystem, true, r.Reason})
-			continue
-		}
-		rows := make([]row, 0, len(r.Rows))
-		for _, x := range r.Rows {
-			rows = append(rows, row{x.File, x.ParseError, x.Keys, nonNil(x.Missing), nonNil(x.Extra),
-				nonNil(x.IgnoredExtra), nonNil(x.Empty), nonNil(x.EnglishFallback)})
-		}
-		out = append(out, audited{r.i18nSystem, r.Files, r.BaselineCount, r.EnCount, r.PlCount,
-			nonNil(r.EnMissingVsPL), nonNil(r.PlMissingVsEN), rows})
+	rows := make([]row, 0, len(r.Rows))
+	for _, x := range r.Rows {
+		rows = append(rows, row{x.File, x.ParseError, x.Keys, nonNil(x.Missing), nonNil(x.Extra),
+			nonNil(x.IgnoredExtra), nonNil(x.Empty), nonNil(x.EnglishFallback)})
 	}
-	return out
+	return []audited{{r.i18nSystem, r.Files, r.BaselineCount, r.EnCount, r.PlCount,
+		nonNil(r.EnMissingVsPL), nonNil(r.PlMissingVsEN), rows}}
 }
 
 func nonNil(s []string) []string {
@@ -238,18 +184,11 @@ func pluralForm(k string) bool {
 // flattenKeys turns nested objects into dotted keys, without plural forms;
 // arrays and other values are leaves, as their text.
 func flattenKeys(value any, prefix string, out *flatKeys) {
-	var keys []string
-	var get func(string) any
-	switch t := value.(type) {
-	case *jsObject:
-		keys, get = t.keys, func(k string) any { return t.values[k] }
-	case []any:
-		keys = jsKeys(t)
-		get = func(k string) any { i, _ := strconv.Atoi(k); return t[i] }
-	default:
+	t, ok := value.(*jsObject)
+	if !ok {
 		return
 	}
-	for _, k := range keys {
+	for _, k := range t.keys {
 		if pluralForm(k) {
 			continue
 		}
@@ -257,21 +196,21 @@ func flattenKeys(value any, prefix string, out *flatKeys) {
 		if prefix != "" {
 			full = prefix + "." + k
 		}
-		if obj, ok := get(k).(*jsObject); ok {
+		if obj, ok := t.values[k].(*jsObject); ok {
 			flattenKeys(obj, full, out)
 			continue
 		}
 		if _, ok := out.values[full]; !ok {
 			out.keys = append(out.keys, full)
 		}
-		out.values[full] = jsString(get(k))
+		out.values[full] = jsString(t.values[k])
 	}
 }
 
 func readFlatKeys(path string) (*flatKeys, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("%s", readError(path, err))
+		return nil, err
 	}
 	text := strings.TrimPrefix(string(data), string(rune(0xFEFF)))
 	value, err := parseJSON([]byte(text))
@@ -285,9 +224,6 @@ func readFlatKeys(path string) (*flatKeys, error) {
 
 func auditSystem(root string, s i18nSystem) (i18nResult, error) {
 	dir := filepath.Join(root, filepath.FromSlash(s.Dir))
-	if _, err := os.Stat(dir); err != nil {
-		return i18nResult{i18nSystem: s, Skipped: true, Reason: "Directory not found: " + s.Dir}, nil
-	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return i18nResult{}, err
@@ -461,21 +397,10 @@ func looksLikeEnglishFallback(key, value string) bool {
 	return reSentenceStop.MatchString(v) && jsLen(v) >= 8
 }
 
-func hasBlockingFailures(results []i18nResult) bool {
-	for _, r := range results {
-		if r.Skipped {
-			continue
-		}
-		if len(r.EnMissingVsPL) > 0 || len(r.PlMissingVsEN) > 0 {
-			return true
-		}
-		for _, row := range r.Rows {
-			if row.ParseError != "" || len(row.Missing) > 0 || len(row.Empty) > 0 {
-				return true
-			}
-		}
-	}
-	return false
+func hasBlockingFailures(r i18nResult) bool {
+	return len(r.EnMissingVsPL) > 0 || len(r.PlMissingVsEN) > 0 || slices.ContainsFunc(r.Rows, func(row i18nRow) bool {
+		return row.ParseError != "" || len(row.Missing) > 0 || len(row.Empty) > 0
+	})
 }
 
 // listed is up to n keys joined, with " ..." when there are more.
@@ -486,132 +411,52 @@ func listed(keys []string, n int) string {
 	return strings.Join(keys, ", ")
 }
 
-func printI18nHuman(w io.Writer, results []i18nResult, verbose bool) {
+func printI18nHuman(w io.Writer, r i18nResult, verbose bool) {
 	fmt.Fprintln(w, "\nNeoDesk i18n audit")
 	fmt.Fprintln(w, "Reference baseline: union of en.json and pl.json keys")
 	fmt.Fprint(w, "English fallback check: exact EN values filtered through a technical-term allowlist\n\n")
 
-	for _, r := range results {
-		if r.Skipped {
-			fmt.Fprintf(w, "=== %s (%s) ===\n", r.Label, r.ID)
-			fmt.Fprintf(w, "Skipped: %s\n\n", r.Reason)
+	fmt.Fprintf(w, "=== %s (%s) ===\n", r.Label, r.Dir)
+	fmt.Fprintf(w, "files=%d baseline=%d en=%d pl=%d en_missing_vs_pl=%d pl_missing_vs_en=%d\n",
+		r.Files, r.BaselineCount, r.EnCount, r.PlCount, len(r.EnMissingVsPL), len(r.PlMissingVsEN))
+	if len(r.EnMissingVsPL) > 0 {
+		fmt.Fprintf(w, "  EN missing keys present in PL: %s\n", listed(r.EnMissingVsPL, 20))
+	}
+	if len(r.PlMissingVsEN) > 0 {
+		fmt.Fprintf(w, "  PL missing keys present in EN: %s\n", listed(r.PlMissingVsEN, 20))
+	}
+
+	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(table, "file\tkeys\tmissing\textra\tignored extra\tempty\tenglish fallback\tstatus")
+	for _, row := range r.Rows {
+		fmt.Fprintf(table, "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\n", row.File, row.Keys, len(row.Missing), len(row.Extra),
+			len(row.IgnoredExtra), len(row.Empty), len(row.EnglishFallback), row.status())
+	}
+	_ = table.Flush()
+
+	for _, row := range r.Rows {
+		if row.status() == "OK" && !verbose {
 			continue
 		}
-		fmt.Fprintf(w, "=== %s (%s) ===\n", r.Label, r.Dir)
-		fmt.Fprintf(w, "files=%d baseline=%d en=%d pl=%d en_missing_vs_pl=%d pl_missing_vs_en=%d\n",
-			r.Files, r.BaselineCount, r.EnCount, r.PlCount, len(r.EnMissingVsPL), len(r.PlMissingVsEN))
-		if len(r.EnMissingVsPL) > 0 {
-			fmt.Fprintf(w, "  EN missing keys present in PL: %s\n", listed(r.EnMissingVsPL, 20))
+		fmt.Fprintf(w, "-- %s\n", row.File)
+		if row.ParseError != "" {
+			fmt.Fprintf(w, "  parse-error: %s\n", row.ParseError)
 		}
-		if len(r.PlMissingVsEN) > 0 {
-			fmt.Fprintf(w, "  PL missing keys present in EN: %s\n", listed(r.PlMissingVsEN, 20))
+		if len(row.Missing) > 0 {
+			fmt.Fprintf(w, "  missing(%d): %s\n", len(row.Missing), listed(row.Missing, 30))
 		}
-
-		table := [][]tableCell{}
-		for i, row := range r.Rows {
-			table = append(table, []tableCell{
-				{text: strconv.Itoa(i)},
-				{text: row.File, quoted: true},
-				{text: strconv.Itoa(row.Keys)},
-				{text: strconv.Itoa(len(row.Missing))},
-				{text: strconv.Itoa(len(row.Extra))},
-				{text: strconv.Itoa(len(row.IgnoredExtra))},
-				{text: strconv.Itoa(len(row.Empty))},
-				{text: strconv.Itoa(len(row.EnglishFallback))},
-				{text: row.status(), quoted: true},
-			})
+		if len(row.Extra) > 0 {
+			fmt.Fprintf(w, "  extra(%d): %s\n", len(row.Extra), listed(row.Extra, 30))
 		}
-		consoleTable(w, []string{"(index)", "file", "keys", "missing", "extra", "ignoredExtra", "empty", "englishFallback", "status"}, table)
-
-		for _, row := range r.Rows {
-			if row.status() == "OK" && !verbose {
-				continue
-			}
-			fmt.Fprintf(w, "-- %s\n", row.File)
-			if row.ParseError != "" {
-				fmt.Fprintf(w, "  parse-error: %s\n", row.ParseError)
-			}
-			if len(row.Missing) > 0 {
-				fmt.Fprintf(w, "  missing(%d): %s\n", len(row.Missing), listed(row.Missing, 30))
-			}
-			if len(row.Extra) > 0 {
-				fmt.Fprintf(w, "  extra(%d): %s\n", len(row.Extra), listed(row.Extra, 30))
-			}
-			if len(row.IgnoredExtra) > 0 && verbose {
-				fmt.Fprintf(w, "  ignored-extra(%d): %s\n", len(row.IgnoredExtra), strings.Join(row.IgnoredExtra, ", "))
-			}
-			if len(row.Empty) > 0 {
-				fmt.Fprintf(w, "  empty(%d): %s\n", len(row.Empty), listed(row.Empty, 30))
-			}
-			if len(row.EnglishFallback) > 0 {
-				fmt.Fprintf(w, "  english-fallback(%d): %s\n", len(row.EnglishFallback), listed(row.EnglishFallback, 40))
-			}
+		if len(row.IgnoredExtra) > 0 && verbose {
+			fmt.Fprintf(w, "  ignored-extra(%d): %s\n", len(row.IgnoredExtra), strings.Join(row.IgnoredExtra, ", "))
 		}
-		fmt.Fprintln(w)
-	}
-}
-
-// tableCell is a value of console.table: numbers as they are, strings
-// quoted as util.inspect quotes them.
-type tableCell struct {
-	text   string
-	quoted bool
-}
-
-func (c tableCell) String() string {
-	if !c.quoted {
-		return c.text
-	}
-	quote := "'"
-	switch {
-	case !strings.Contains(c.text, "'"):
-	case !strings.Contains(c.text, `"`):
-		quote = `"`
-	case !strings.Contains(c.text, "`"):
-		quote = "`"
-	}
-	s := strings.NewReplacer("\\", `\`, "\n", `\n`, "\t", `\t`, "\r", `\r`, quote, `\`+quote).Replace(c.text)
-	return quote + s + quote
-}
-
-// consoleTable writes rows the way Node's console.table draws them. The
-// audit always has rows: en.json and pl.json are files of the folder.
-func consoleTable(w io.Writer, head []string, rows [][]tableCell) {
-	widths := make([]int, len(head))
-	for i, h := range head {
-		widths[i] = utf8.RuneCountInString(h)
-	}
-	cells := make([][]string, len(rows))
-	for r, row := range rows {
-		cells[r] = make([]string, len(head))
-		for i := range head {
-			if i < len(row) {
-				cells[r][i] = row[i].String()
-			}
-			widths[i] = max(widths[i], utf8.RuneCountInString(cells[r][i]))
+		if len(row.Empty) > 0 {
+			fmt.Fprintf(w, "  empty(%d): %s\n", len(row.Empty), listed(row.Empty, 30))
+		}
+		if len(row.EnglishFallback) > 0 {
+			fmt.Fprintf(w, "  english-fallback(%d): %s\n", len(row.EnglishFallback), listed(row.EnglishFallback, 40))
 		}
 	}
-	line := func(left, mid, right string) string {
-		parts := make([]string, len(widths))
-		for i, n := range widths {
-			parts[i] = strings.Repeat("─", n+2)
-		}
-		return left + strings.Join(parts, mid) + right + "\n"
-	}
-	render := func(row []string) string {
-		parts := make([]string, len(row))
-		for i, c := range row {
-			parts[i] = c + strings.Repeat(" ", widths[i]-utf8.RuneCountInString(c))
-		}
-		return "│ " + strings.Join(parts, " │ ") + " │\n"
-	}
-	var b strings.Builder
-	b.WriteString(line("┌", "┬", "┐"))
-	b.WriteString(render(head))
-	b.WriteString(line("├", "┼", "┤"))
-	for _, row := range cells {
-		b.WriteString(render(row))
-	}
-	b.WriteString(strings.TrimSuffix(line("└", "┴", "┘"), "\n"))
-	fmt.Fprintln(w, b.String())
+	fmt.Fprintln(w)
 }

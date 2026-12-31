@@ -25,12 +25,12 @@ func checkProvenance(root string, args []string, stdout, stderr io.Writer) int {
 	if _, err := os.Stat(notices); err != nil {
 		failures = append(failures, "Missing provenance policy file: "+notices)
 	} else {
-		text, err := readText(notices)
+		text, err := os.ReadFile(notices)
 		if err != nil {
-			fmt.Fprintf(stderr, "Clean-room provenance check failed: %s\n", readError(notices, err))
+			fmt.Fprintf(stderr, "Clean-room provenance check failed: %v\n", err)
 			return 1
 		}
-		failures = provenanceFindings(text)
+		failures = provenanceFindings(string(text))
 	}
 	if len(failures) > 0 {
 		fmt.Fprintf(stderr, "Clean-room provenance check failed:\n- %s\n", strings.Join(failures, "\n- "))

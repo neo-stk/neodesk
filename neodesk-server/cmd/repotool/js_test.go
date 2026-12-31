@@ -1,32 +1,9 @@
 package main
 
 import (
-	"math"
 	"reflect"
 	"testing"
 )
-
-func TestJSNumber(t *testing.T) {
-	for f, want := range map[float64]string{
-		0:           "0",
-		5:           "5",
-		-1.5:        "-1.5",
-		1000000:     "1000000",
-		1e20:        "100000000000000000000",
-		1e21:        "1e+21",
-		1.5e300:     "1.5e+300",
-		0.1:         "0.1",
-		0.000001:    "0.000001",
-		1e-7:        "1e-7",
-		-1.5e-7:     "-1.5e-7",
-		123.456:     "123.456",
-		math.Inf(1): "Infinity",
-	} {
-		if got := jsNumber(f); got != want {
-			t.Errorf("jsNumber(%v) = %q, want %q", f, got, want)
-		}
-	}
-}
 
 func TestJSTrimAndLen(t *testing.T) {
 	bom, nbsp, nel := string(rune(0xFEFF)), string(rune(0xA0)), string(rune(0x85))
@@ -48,9 +25,9 @@ func TestParseJSONOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	obj := v.(*jsObject)
-	// Array indexes ascending first, then the rest as they came; a key
-	// given twice keeps its first place and its last value
-	if want := []string{"2", "10", "4294967294", "b", "a", "01", "4294967295"}; !reflect.DeepEqual(obj.keys, want) {
+	// The keys as they came; a key given twice keeps its first place and
+	// its last value
+	if want := []string{"b", "10", "2", "a", "01", "4294967295", "4294967294"}; !reflect.DeepEqual(obj.keys, want) {
 		t.Errorf("keys %v, want %v", obj.keys, want)
 	}
 	if b, _ := obj.get("b"); b != float64(4) {

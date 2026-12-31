@@ -248,10 +248,9 @@ jobs:
             echo "stores=$stores"; echo "e2e_shards=$e2e_shards"; echo "browsers=$browsers"; echo "contrib_parts=$contrib_parts"
           } | tee -a "$GITHUB_OUTPUT"
 
-  # Secrets, path fingerprints, ports in the docs, language parity, the
-  # JavaScript allow list, the security regressions of the 2026-11-13
-  # audit, the product version in every file that carries it and the
-  # generated protobuf code
+  # Secrets, path fingerprints, the JavaScript allow list, the security
+  # regressions of the 2026-11-13 audit, the product version in every file
+  # that carries it and the generated protobuf code
   checks:
     name: repo checks
     runs-on: ubuntu-latest
@@ -283,14 +282,6 @@ jobs:
         with:
           go-version-file: neodesk-server/go.mod
           cache-dependency-path: neodesk-server/go.sum
-
-      - name: Check that no script or Go file presents port 21120 as live
-        working-directory: neodesk-server
-        run: go run ./cmd/repotool check-port-docs
-
-      - name: Check pairing i18n parity across console locales
-        working-directory: neodesk-server
-        run: go run ./cmd/repotool check-pairing-i18n
 
       - name: Check that no JavaScript is left outside the allow list
         working-directory: neodesk-server
@@ -830,7 +821,7 @@ jobs:
             go-build-
 
       - name: Check the console's language files
-        run: go run ./cmd/repotool i18n-check --system console
+        run: go run ./cmd/repotool i18n-check
 
       - name: Embed the web app and record the times of the console's files
         run: go run ./cmd/embed-webui

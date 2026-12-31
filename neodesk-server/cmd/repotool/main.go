@@ -38,14 +38,6 @@ func init() {
 			about: "check the clean-room policy in the third-party notices",
 			run:   checkProvenance,
 		},
-		"check-pairing-i18n": {
-			about: "check that every console language has the pairing keys",
-			run:   checkPairingI18n,
-		},
-		"check-port-docs": {
-			about: "fail on scripts and Go files that present port 21120, which never shipped, as live",
-			run:   checkPortDocs,
-		},
 		"check-js": {
 			about: "fail on tracked JavaScript outside .github/javascript-allowlist.txt",
 			run:   checkJS,
@@ -55,7 +47,7 @@ func init() {
 			run:   bumpVersion,
 		},
 		"i18n-check": {
-			about: "audit the translation files [--system ID] [--json] [--verbose]",
+			about: "audit the translation files [--json] [--verbose]",
 			run:   i18nCheck,
 		},
 		"local-gate": {

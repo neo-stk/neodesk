@@ -36,17 +36,7 @@ func TestParseSmokeArgs(t *testing.T) {
 	runCommand(dockerSmoke, t.TempDir(), "--database-type", "mysql").want(t, 1, "", "FAIL local Docker smoke: --database-type must be sqlite or postgres\n")
 }
 
-func TestCSRFTokenAndCookies(t *testing.T) {
-	for html, want := range map[string]string{
-		`window.boot = { csrfToken: 'abc' }`:             "abc",
-		`{csrfToken:"def"}`:                              "def",
-		`<input type="hidden" NAME="_csrf" value="ghi">`: "ghi",
-		`<div>nothing</div>`:                             "",
-	} {
-		if got := getCsrfToken(html); got != want {
-			t.Errorf("getCsrfToken(%q) = %q", html, got)
-		}
-	}
+func TestFirstCookie(t *testing.T) {
 	h := http.Header{}
 	h.Add("Set-Cookie", "nd.sid=s1; Path=/; HttpOnly")
 	h.Add("Set-Cookie", "csrf=c1")

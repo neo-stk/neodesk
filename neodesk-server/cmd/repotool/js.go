@@ -5,13 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"math"
-	"os"
-	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"unicode/utf16"
 )
 
@@ -44,36 +40,8 @@ func jsLen(s string) int {
 	return n
 }
 
-// readError words a failed read the way Node does ("ENOENT: no such file
-// or directory, open '/x'"), for the errors Node names.
-func readError(path string, err error) string {
-	var errno syscall.Errno
-	if errors.As(err, &errno) {
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			return fmt.Sprintf("ENOENT: no such file or directory, open '%s'", path)
-		case errors.Is(err, fs.ErrPermission):
-			return fmt.Sprintf("EACCES: permission denied, open '%s'", path)
-		case errno == syscall.EISDIR:
-			return "EISDIR: illegal operation on a directory, read"
-		}
-	}
-	return err.Error()
-}
-
-// readText reads a file; a folder is an error, as for Node.
-func readText(path string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
-}
-
-// jsObject is a JSON object with its keys in JavaScript's property order:
-// keys that are array indexes first, ascending, then the others in the
-// order they came. A key given twice keeps its first place and its last
-// value.
+// jsObject is a JSON object with its keys in the order they came. A key
+// given twice keeps its first place and its last value.
 type jsObject struct {
 	keys   []string
 	values map[string]any
@@ -94,45 +62,6 @@ func (o *jsObject) set(key string, value any) {
 		o.keys = append(o.keys, key)
 	}
 	o.values[key] = value
-}
-
-// order puts the keys into JavaScript's order once the object is read.
-func (o *jsObject) order() {
-	var index, named []string
-	for _, k := range o.keys {
-		if isArrayIndex(k) {
-			index = append(index, k)
-		} else {
-			named = append(named, k)
-		}
-	}
-	slices.SortStableFunc(index, func(a, b string) int {
-		x, _ := strconv.ParseUint(a, 10, 64)
-		y, _ := strconv.ParseUint(b, 10, 64)
-		switch {
-		case x < y:
-			return -1
-		case x > y:
-			return 1
-		}
-		return 0
-	})
-	o.keys = append(index, named...)
-}
-
-// isArrayIndex reports whether a property key is an array index, which
-// JavaScript lists before all other keys.
-func isArrayIndex(k string) bool {
-	if k == "" || (len(k) > 1 && k[0] == '0') {
-		return false
-	}
-	for i := 0; i < len(k); i++ {
-		if k[i] < '0' || k[i] > '9' {
-			return false
-		}
-	}
-	n, err := strconv.ParseUint(k, 10, 64)
-	return err == nil && n < math.MaxUint32
 }
 
 // parseJSON is JSON.parse: objects become *jsObject, arrays []any,
@@ -181,7 +110,6 @@ func decodeValue(dec *json.Decoder) (any, error) {
 			if _, err := dec.Token(); err != nil {
 				return nil, err
 			}
-			obj.order()
 			return obj, nil
 		case '[':
 			arr := []any{}
@@ -218,7 +146,7 @@ func jsString(v any) string {
 	case bool:
 		return strconv.FormatBool(t)
 	case float64:
-		return jsNumber(t)
+		return strconv.FormatFloat(t, 'g', -1, 64)
 	case []any:
 		parts := make([]string, len(t))
 		for i, e := range t {
@@ -246,54 +174,4 @@ func jsTruthy(v any) bool {
 		return t != 0 && !math.IsNaN(t)
 	}
 	return true
-}
-
-// jsNumber is Number.prototype.toString for a finite number.
-func jsNumber(f float64) string {
-	switch {
-	case f == 0:
-		return "0"
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	}
-	sign := ""
-	if f < 0 {
-		sign, f = "-", -f
-	}
-	// The shortest digits that read back as f, and the exponent n with
-	// f = 0.digits * 10^n
-	e := strconv.FormatFloat(f, 'e', -1, 64)
-	mant, exp, _ := strings.Cut(e, "e")
-	digits := strings.Replace(mant, ".", "", 1)
-	x, _ := strconv.Atoi(exp)
-	n := x + 1
-	k := len(digits)
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	expSign := "+"
-	if n-1 < 0 {
-		expSign = "-"
-	}
-	m := digits[:1]
-	if k > 1 {
-		m += "." + digits[1:]
-	}
-	return sign + m + "e" + expSign + strconv.Itoa(abs(n-1))
-}
-
-func abs(n int) int {
-	if n < 0 {
-		return -n
-	}
-	return n
 }

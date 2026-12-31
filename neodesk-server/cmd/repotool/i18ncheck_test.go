@@ -37,11 +37,6 @@ func i18nTree() map[string]string {
 	}
 }
 
-const i18nTableHead = "" +
-	"┌─────────┬───────────┬──────┬─────────┬───────┬──────────────┬───────┬─────────────────┬────────┐\n" +
-	"│ (index) │ file      │ keys │ missing │ extra │ ignoredExtra │ empty │ englishFallback │ status │\n" +
-	"├─────────┼───────────┼──────┼─────────┼───────┼──────────────┼───────┼─────────────────┼────────┤\n"
-
 const i18nConsoleReport = `
 NeoDesk i18n audit
 Reference baseline: union of en.json and pl.json keys
@@ -51,13 +46,12 @@ English fallback check: exact EN values filtered through a technical-term allowl
 files=4 baseline=25 en=24 pl=24 en_missing_vs_pl=1 pl_missing_vs_en=1
   EN missing keys present in PL: plonly
   PL missing keys present in EN: _meta.lang
-` + i18nTableHead +
-	"│ 0       │ 'de.json' │ 25   │ 2       │ 1     │ 1            │ 3     │ 5               │ 'FAIL' │\n" +
-	"│ 1       │ 'en.json' │ 24   │ 1       │ 0     │ 0            │ 1     │ 0               │ 'FAIL' │\n" +
-	"│ 2       │ 'fr.json' │ 0    │ 25      │ 0     │ 0            │ 0     │ 0               │ 'FAIL' │\n" +
-	"│ 3       │ 'pl.json' │ 24   │ 1       │ 0     │ 0            │ 1     │ 0               │ 'FAIL' │\n" +
-	"└─────────┴───────────┴──────┴─────────┴───────┴──────────────┴───────┴─────────────────┴────────┘\n" +
-	`-- de.json
+file     keys  missing  extra  ignored extra  empty  english fallback  status
+de.json  25    2        1      1              3      5                 FAIL
+en.json  24    1        0      0              1      0                 FAIL
+fr.json  0     25       0      0              0      0                 FAIL
+pl.json  24    1        0      0              1      0                 FAIL
+-- de.json
   missing(2): nav.pairing, _meta.lang
   extra(1): extra.k
   empty(3): common.nil, b, plonly
@@ -66,7 +60,7 @@ files=4 baseline=25 en=24 pl=24 en_missing_vs_pl=1 pl_missing_vs_en=1
   missing(1): plonly
   empty(1): common.nil
 -- fr.json
-  missing(25): 2, 10, nav.home, nav.devices, nav.pairing, common.ok, common.code, common.url, common.ph, common.file, common.num, common.flag, common.nil, common.list, common.tech, common.dotted, common.save, common.long, common.stop, common.id, common.short, common.nbsp, b, _meta.lang, plonly
+  missing(25): nav.home, nav.devices, nav.pairing, common.ok, common.code, common.url, common.ph, common.file, common.num, common.flag, common.nil, common.list, common.tech, common.dotted, common.save, common.long, common.stop, common.id, common.short, common.nbsp, b, 10, 2, _meta.lang, plonly
 -- pl.json
   missing(1): _meta.lang
   empty(1): common.nil
@@ -78,40 +72,31 @@ const i18nFailed = "i18n audit failed: every active locale must match the EN+PL 
 func TestI18nCheckReport(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, i18nTree())
-	runCommand(i18nCheck, root, "--system", "console").want(t, 1, i18nConsoleReport+i18nFailed, "")
+	runCommand(i18nCheck, root).want(t, 1, i18nConsoleReport+i18nFailed, "")
 
-	// Without --system every system is audited; the missing ones are skipped
-	runCommand(i18nCheck, root).want(t, 1, i18nConsoleReport+`=== Agent Client (agent-client) ===
-Skipped: Directory not found: neodesk-agent-client/src/locales
-
-=== MGMT Client (mgmt) ===
-Skipped: Directory not found: neodesk-mgmt/src/locales
-
-`+i18nFailed, "")
-	// --system without a name is all systems too
-	if r := runCommand(i18nCheck, root, "--system"); r.code != 1 || !strings.Contains(r.stdout, "MGMT Client") {
-		t.Errorf("--system alone: %+v", r)
+	if r := runCommand(i18nCheck, t.TempDir()); r.code != 1 || !strings.HasPrefix(r.stderr, "i18n audit failed: ") {
+		t.Errorf("without the folder: %+v", r)
 	}
 }
 
 func TestI18nCheckVerbose(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, i18nTree())
-	r := runCommand(i18nCheck, root, "--verbose", "--system", "console")
+	r := runCommand(i18nCheck, root, "--verbose")
 	if !strings.Contains(r.stdout, "  ignored-extra(1): _meta.x\n") {
 		t.Errorf("verbose report lacks the ignored keys:\n%s", r.stdout)
 	}
-	if strings.Contains(runCommand(i18nCheck, root, "--system", "console").stdout, "ignored-extra") {
+	if strings.Contains(runCommand(i18nCheck, root).stdout, "ignored-extra") {
 		t.Error("ignored-extra without --verbose")
 	}
 
 	// A file without findings is listed only with --verbose
 	clean := `{"a": "Ja"}`
 	writeTree(t, root, map[string]string{consoleLang + "en.json": clean, consoleLang + "pl.json": clean, consoleLang + "de.json": clean, consoleLang + "fr.json": clean})
-	if r := runCommand(i18nCheck, root, "--system", "console"); strings.Contains(r.stdout, "-- de.json") {
+	if r := runCommand(i18nCheck, root); strings.Contains(r.stdout, "-- de.json") {
 		t.Errorf("a clean file is listed:\n%s", r.stdout)
 	}
-	if r := runCommand(i18nCheck, root, "--system", "console", "--verbose"); !strings.Contains(r.stdout, "-- de.json\n-- en.json\n-- fr.json\n-- pl.json\n") {
+	if r := runCommand(i18nCheck, root, "--verbose"); !strings.Contains(r.stdout, "-- de.json\n-- en.json\n-- fr.json\n-- pl.json\n") {
 		t.Errorf("--verbose does not list the clean files:\n%s", r.stdout)
 	}
 }
@@ -127,7 +112,7 @@ func TestI18nCheckJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &results); err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 3 || results[1]["skipped"] != true || results[1]["reason"] != "Directory not found: neodesk-agent-client/src/locales" {
+	if len(results) != 1 {
 		t.Fatalf("results: %v", results)
 	}
 	de := results[0]["rows"].([]any)[0].(map[string]any)
@@ -152,25 +137,24 @@ func TestI18nCheckJSON(t *testing.T) {
 
 func TestI18nCheckClean(t *testing.T) {
 	root := t.TempDir()
-	// Numbers are leaves as JavaScript writes them
+	// Numbers are leaves
 	clean := `{"a": {"x": "Ja", "y": "Nein"}, "n": 1e+21, "m": 1e-06, "big": 1000000, "neg": -1.5e-07}`
 	writeTree(t, root, map[string]string{consoleLang + "en.json": clean, consoleLang + "pl.json": clean, consoleLang + "de.json": clean})
-	ok := "│ %d       │ '%s.json' │ 6    │ 0       │ 0     │ 0            │ 0     │ 0               │ 'OK'   │\n"
-	runCommand(i18nCheck, root, "--system", "console").want(t, 0, `
+	runCommand(i18nCheck, root).want(t, 0, `
 NeoDesk i18n audit
 Reference baseline: union of en.json and pl.json keys
 English fallback check: exact EN values filtered through a technical-term allowlist
 
 === Web Console (neodesk-server/console/static/files/lang) ===
 files=3 baseline=6 en=6 pl=6 en_missing_vs_pl=0 pl_missing_vs_en=0
-`+i18nTableHead+
-		strings.NewReplacer("%d", "0", "%s", "de").Replace(ok)+
-		strings.NewReplacer("%d", "1", "%s", "en").Replace(ok)+
-		strings.NewReplacer("%d", "2", "%s", "pl").Replace(ok)+
-		"└─────────┴───────────┴──────┴─────────┴───────┴──────────────┴───────┴─────────────────┴────────┘\n"+
+file     keys  missing  extra  ignored extra  empty  english fallback  status
+de.json  6     0        0      0              0      0                 OK
+en.json  6     0        0      0              0      0                 OK
+pl.json  6     0        0      0              0      0                 OK
+`+
 		"\ni18n audit passed: no parity, empty, or fallback findings.\n", "")
 
-	r := runCommand(i18nCheck, root, "--system", "console", "--json")
+	r := runCommand(i18nCheck, root, "--json")
 	want := `[
   {
     "id": "console",
@@ -209,9 +193,9 @@ func TestI18nCheckParseError(t *testing.T) {
 	tree[consoleLang+"de.json"] = `{"nav": `
 	delete(tree, consoleLang+"fr.json")
 	writeTree(t, root, tree)
-	r := runCommand(i18nCheck, root, "--system", "console")
+	r := runCommand(i18nCheck, root)
 	for _, want := range []string{
-		"│ 0       │ 'de.json' │ 0    │ 0       │ 0     │ 0            │ 0     │ 0               │ 'PARSE_ERROR' │\n",
+		"\nde.json  0     0        0      0              0      0                 PARSE_ERROR\n",
 		"-- de.json\n  parse-error: ",
 	} {
 		if !strings.Contains(r.stdout, want) {
@@ -221,7 +205,7 @@ func TestI18nCheckParseError(t *testing.T) {
 	if r.code != 1 {
 		t.Errorf("exit %d", r.code)
 	}
-	r = runCommand(i18nCheck, root, "--system", "console", "--json")
+	r = runCommand(i18nCheck, root, "--json")
 	if !strings.Contains(r.stdout, `"file": "de.json",
         "parseError": "`) || !strings.Contains(r.stdout, `"keys": 0,`) {
 		t.Errorf("JSON:\n%s", r.stdout)
@@ -230,14 +214,12 @@ func TestI18nCheckParseError(t *testing.T) {
 
 func TestI18nCheckArguments(t *testing.T) {
 	root := t.TempDir()
-	runCommand(i18nCheck, root, "--fix", "--help").want(t, 2, "", "Automatic i18n --fix is disabled. Missing keys must be translated in the target language, not filled with English fallback text.\n")
 	runCommand(i18nCheck, root, "-h").want(t, 0, i18nHelp, "")
-	runCommand(i18nCheck, root, "--system", "nope").want(t, 2, "", "Unknown i18n system: nope\nKnown systems: console, agent-client, mgmt\n")
 
 	tree := i18nTree()
 	delete(tree, consoleLang+"pl.json")
 	writeTree(t, root, tree)
-	runCommand(i18nCheck, root, "--system", "console").want(t, 1, "", "i18n audit failed: console: missing reference file pl.json\n")
+	runCommand(i18nCheck, root).want(t, 1, "", "i18n audit failed: console: missing reference file pl.json\n")
 }
 
 func TestLooksLikeEnglishFallback(t *testing.T) {
@@ -281,7 +263,7 @@ func TestI18nCheckLeavesOutPluralForms(t *testing.T) {
 		consoleLang + "pl.json": `{"a": {"x": "{count} wierszy", "x#few": "{count} wiersze", "x#many": "{count} wierszy"}}`,
 		consoleLang + "ar.json": `{"a": {"x": "{count} صف", "x#two": "صفان", "x#plenty": "?"}}`,
 	})
-	r := runCommand(i18nCheck, root, "--system", "console", "--json")
+	r := runCommand(i18nCheck, root, "--json")
 	if r.code != 0 {
 		t.Errorf("exit %d, want 0: plural forms are no missing keys", r.code)
 	}
