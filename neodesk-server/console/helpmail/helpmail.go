@@ -169,20 +169,13 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	s.opts.Logger.Info("Help request email service initialized")
 	for frame := range frames {
-		if kind, _ := frame.Get("type").(string); kind != eventType {
-			continue
-		}
 		if s.opts.Lease != nil && !s.opts.Lease() {
 			continue
-		}
-		data := frame.Get("data")
-		if !goapi.Truthy(data) {
-			data = goapi.NewObject()
 		}
 		s.running.Add(1)
 		go func() {
 			defer s.running.Done()
-			if err := s.HandleEvent(ctx, data); err != nil {
+			if err := s.HandleEvent(ctx, frame.Get("data")); err != nil {
 				s.opts.Logger.Error("Failed to process help request event: " + sanitizeLogMessage(jsbind.Message(err)))
 			}
 		}()

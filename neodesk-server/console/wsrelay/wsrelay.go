@@ -31,16 +31,12 @@
 // relay address on loopback is replaced by the machine's first other IPv4
 // address: the relay treats loopback connections as its admin interface.
 //
-// Differences from the old service, on purpose: Node handled a guest's
-// messages in asynchronous callbacks, so a later frame could reach the
-// server while an earlier one still waited for the use of the link to be
-// counted (and was sent even when that failed); here a bridge handles its
-// messages one after the other. The old service answered 503 when it was
-// set up without the session middleware; the Go console always has
-// sessions, so that answer does not exist here.
+// A bridge handles its messages one after the other, so a guest's later
+// frame waits until the use of the link is counted.
 package wsrelay
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"strconv"
@@ -179,10 +175,10 @@ func New(opts Options) *Service {
 	if opts.SessionCheck <= 0 {
 		opts.SessionCheck = SessionCheck
 	}
-	signalHost := orText(opts.SignalHost, "localhost")
-	signalPort := orPort(opts.SignalPort, 21116)
-	relayHost := orText(opts.RelayHost, "localhost")
-	relayPort := orPort(opts.RelayPort, 21117)
+	signalHost := cmp.Or(opts.SignalHost, "localhost")
+	signalPort := cmp.Or(opts.SignalPort, 21116)
+	relayHost := cmp.Or(opts.RelayHost, "localhost")
+	relayPort := cmp.Or(opts.RelayPort, 21117)
 	if isLoopbackHost(relayHost) {
 		if other := nonLoopbackIPv4(opts.Interfaces()); other != "" {
 			logf("  DEBUG: WebSocket proxy: hbbr host changed from '%s' to '%s' (avoiding loopback command mode)", relayHost, other)
@@ -203,20 +199,6 @@ func New(opts Options) *Service {
 		consumes:   map[string]*consumeState{},
 		counted:    map[string]countedUse{},
 	}
-}
-
-func orText(s, fallback string) string {
-	if s == "" {
-		return fallback
-	}
-	return s
-}
-
-func orPort(p, fallback int) int {
-	if p == 0 {
-		return fallback
-	}
-	return p
 }
 
 // isLoopbackHost reports a host name the relay would see as loopback.

@@ -279,10 +279,7 @@ func Streams(events []Event) map[string][]string {
 		if head, ok := e2["head"].(string); ok && strings.HasPrefix(head, "HTTP/1.1 101") {
 			e2["head"] = HeadKey(head)
 		}
-		text, err := json.Marshal(e2)
-		if err != nil {
-			text = []byte(fmt.Sprint(e2))
-		}
+		text, _ := json.Marshal(e2) // strings, numbers and lists of them
 		out[stream] = append(out[stream], string(text))
 	}
 	return out

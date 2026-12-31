@@ -55,7 +55,6 @@ type Conn struct {
 	cancel     context.CancelFunc
 	out        chan outgoing
 	maxPayload int64
-	protocol   string
 
 	mu      sync.Mutex
 	closing bool
@@ -77,7 +76,7 @@ type outgoing struct {
 	reason  string
 }
 
-func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protocol string) *Conn {
+func newConn(parent context.Context, c *websocket.Conn, maxPayload int64) *Conn {
 	if maxPayload <= 0 {
 		maxPayload = DefaultMaxPayload
 	}
@@ -85,7 +84,7 @@ func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protoc
 	ctx, cancel := context.WithCancel(parent)
 	conn := &Conn{
 		ws: c, ctx: ctx, cancel: cancel, out: make(chan outgoing, sendQueue),
-		maxPayload: maxPayload, protocol: protocol, ended: make(chan struct{}),
+		maxPayload: maxPayload, ended: make(chan struct{}),
 		room: make(chan struct{}, 1),
 	}
 	conn.wg.Add(1)
@@ -95,9 +94,6 @@ func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protoc
 
 // Context ends when the socket ends or the console stops.
 func (c *Conn) Context() context.Context { return c.ctx }
-
-// Subprotocol is the subprotocol the handshake named, "" for none.
-func (c *Conn) Subprotocol() string { return c.protocol }
 
 // writer sends what the queue holds until a close goes out, the socket
 // fails, or the console stops.
@@ -240,8 +236,8 @@ func (c *Conn) CloseNow() {
 // message over the socket's limit is ErrTooBig and a text message that is
 // not UTF-8 is ErrInvalidText; the socket is then closed (1009, 1007). Any
 // other error means the socket has ended: the client closed it
-// (CloseStatus tells the code), the connection broke, or the console
-// stops.
+// (websocket.CloseStatus tells the code), the connection broke, or the
+// console stops.
 func (c *Conn) Read() (binary bool, data []byte, err error) {
 	typ, r, err := c.ws.Reader(c.ctx)
 	if err != nil {
@@ -331,12 +327,6 @@ func (c *Conn) Wait() {
 	}
 	c.cancel()
 	c.wg.Wait()
-}
-
-// CloseStatus is the code of the close frame the client sent, or -1 when
-// err is not one.
-func CloseStatus(err error) int {
-	return int(websocket.CloseStatus(err))
 }
 
 // ProtocolError reports whether a socket ended by err broke the protocol

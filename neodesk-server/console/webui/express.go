@@ -158,10 +158,6 @@ func extname(path string) string {
 	return path[startDot:end]
 }
 
-func isAlphanumeric(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-}
-
 // jsSpaceChars is what JavaScript's \s matches, for use inside a character
 // class; jsSpace is that class.
 const (

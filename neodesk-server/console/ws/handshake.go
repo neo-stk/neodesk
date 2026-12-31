@@ -7,6 +7,7 @@ import (
 	"regexp"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
 // refusal is an answer to an upgrade that is not taken: the bytes that go
@@ -96,18 +97,6 @@ func asciiLower(s string) string {
 	return string(b)
 }
 
-// tokenChar reports the characters of an HTTP token (RFC 7230).
-func tokenChar(c byte) bool {
-	if c <= 0x20 || c >= 0x7f {
-		return false
-	}
-	switch c {
-	case '"', '(', ')', ',', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '{', '}':
-		return false
-	}
-	return true
-}
-
 var errSubprotocols = errors.New("invalid subprotocol list")
 
 // parseSubprotocols reads Sec-WebSocket-Protocol as the library did:
@@ -129,7 +118,7 @@ func parseSubprotocols(header string) ([]string, error) {
 	for ; i < len(header); i++ {
 		c := header[i]
 		switch {
-		case end == -1 && tokenChar(c):
+		case end == -1 && middleware.IsTokenByte(c):
 			if start == -1 {
 				start = i
 			}
