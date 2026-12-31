@@ -322,6 +322,57 @@ func TestARootServiceGovernsIsolateAndLock(t *testing.T) {
 	}
 }
 
+// A managed Linux desktop whose service can't isolate (so it never reports
+// state) still locks its own signed-in session: the lock is offered from the
+// device's own capability and its command reaches the app's channel, while
+// isolation stays the service's and is refused (neo-stk/neodesk#1475). A Mac's
+// app does not lock on its own: see TestARootServiceGovernsIsolateAndLock.
+func TestALinuxDesktopLocksWithoutAServiceReport(t *testing.T) {
+	d := newResponseDevice(t, CapRootChannel, CapResponseIsolate, CapResponseLockScreen)
+	// The server knows this computer as Linux.
+	peer, err := d.srv.db.GetPeer(d.id)
+	if err != nil || peer == nil {
+		t.Fatalf("peer: %v", err)
+	}
+	peer.OS = "Linux"
+	if err := d.srv.db.UpsertPeer(peer); err != nil {
+		t.Fatal(err)
+	}
+
+	// A service that is approved but never reports a state (it cannot isolate).
+	service := newRootService(t, d.srv, d.id, d.priv)
+	postHeartbeat(t, d.srv, d.id, d.uuid, service.seal(1, nil, d.rpub))
+	if err := service.decide("approve", service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if d.srv.serviceTakesState(d.id) {
+		t.Fatal("the service was set up to report no state")
+	}
+
+	// The console offers the lock but not isolation.
+	if caps := d.srv.responseCapabilities(d.id); caps["lock_screen"] != true || caps["isolate"] != false {
+		t.Fatalf("the console shows %v", caps)
+	}
+	var missing *ResponseCapabilityError
+	if _, err := d.srv.IssueResponse(ResponseRequest{DeviceID: d.id, Kind: db.ResponseIsolate, By: "admin"}); !errors.As(err, &missing) {
+		t.Fatalf("isolate should be refused without a service state: %v", err)
+	}
+	if _, err := d.srv.IssueResponse(ResponseRequest{DeviceID: d.id, Kind: db.ResponseLockScreen, By: "admin"}); err != nil {
+		t.Fatalf("issuing the lock: %v", err)
+	}
+
+	// The lock reaches the app: the app's heartbeat is signed by the device's
+	// pinned key, and the command comes back on it.
+	queued, err := d.srv.db.GetPendingTelemetryCommands(d.id, 10)
+	if err != nil || len(queued) != 1 {
+		t.Fatalf("queued %v (%v)", queued, err)
+	}
+	in := []queuedTelemetryCommand{{ID: queued[0].ID, Command: queued[0].Command, Args: json.RawMessage(queued[0].Args)}}
+	if out := d.srv.responseCommands(d.id, in, peer.PK); len(out) != 1 {
+		t.Fatalf("the lock did not reach the app's channel: %v", out)
+	}
+}
+
 // A stale request of a service key replaced since does not flip the new key's
 // state, and only a valid report sets it.
 func TestServiceStateBindsToTheApprovedKey(t *testing.T) {
