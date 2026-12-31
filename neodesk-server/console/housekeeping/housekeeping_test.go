@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -556,7 +557,9 @@ func TestStalePeersAgainstNode(t *testing.T) {
 // device whose last contact reads as a time on SQLite (timeRows) set
 // offline or left as the time comparison with the cut-off,
 // datetime('now', '-<threshold> seconds'), decides now, where Node
-// compared text (BUGS JB11). Call it after the seed and before the sweep.
+// compared text (BUGS JB11). A device with an empty last contact stays
+// online: it counts from when its row was made, which is the seed, where
+// Node set it offline at once. Call it after the seed and before the sweep.
 func staleAtThisHour(t *testing.T, db *store.DB, want []string, changes *int64, threshold float64) ([]string, *int64) {
 	t.Helper()
 	bound := timeRows(t, db, "SELECT id, status_online, last_online FROM peer")
@@ -571,6 +574,13 @@ func staleAtThisHour(t *testing.T, db *store.DB, want []string, changes *int64, 
 	var n int64
 	if changes != nil {
 		n = *changes
+	}
+	if !db.IsPostgres() {
+		for _, line := range rows(t, db, "SELECT id, status_online FROM peer WHERE last_online = '' AND status_online = 1") {
+			if i := slices.Index(out, strings.TrimSuffix(line, "1")+"0"); i >= 0 {
+				out[i], n = line, n-1
+			}
+		}
 	}
 	for _, r := range bound {
 		id := r.first

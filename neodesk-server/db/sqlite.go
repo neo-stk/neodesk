@@ -1272,7 +1272,7 @@ func (s *SQLiteDB) UpsertPeer(p *Peer) error {
 			version = COALESCE(NULLIF(excluded.version, ''), peers.version),
 			status = excluded.status,
 			nat_type = excluded.nat_type,
-			last_online = excluded.last_online,
+			last_online = COALESCE(NULLIF(excluded.last_online, ''), peers.last_online),
 			disabled = excluded.disabled,
 			note = COALESCE(NULLIF(excluded.note, ''), peers.note),
 			tags = COALESCE(NULLIF(excluded.tags, ''), peers.tags),
