@@ -17,6 +17,7 @@ import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { link } from '#lib/nav.ts';
 import { onlyTerminals } from '#lib/state/session.svelte.ts';
 import { isGuestMode, isRemoteTarget, transportOf } from './access.ts';
+import { describeFailure } from './failures.ts';
 import { loadViewerClient } from './viewer-client.ts';
 import { Viewer } from './viewer.svelte.ts';
 
@@ -56,6 +57,24 @@ export class ConsoleSessions {
 	returnTo = '/devices';
 	/** Leaves the session page (the shell sets it: a client-side navigation) */
 	navigate: (path: string) => void = (path) => location.assign(link(path));
+
+	/** The devices whose address the viewer itself is going to (ConsoleViewer.svelte) */
+	private moves: string[] = [];
+
+	/** The viewer changes the address to its active tab: until that is done, the page opens nothing for it */
+	async following(deviceId: string, move: Promise<void>): Promise<void> {
+		this.moves.push(deviceId);
+		try {
+			await move;
+		} finally {
+			this.moves.splice(this.moves.indexOf(deviceId), 1);
+		}
+	}
+
+	/** The address of this device comes from the viewer, not from a person */
+	isFollowing(deviceId: string): boolean {
+		return this.moves.includes(deviceId);
+	}
 
 	get count(): number {
 		return this.viewer?.sessions.length ?? 0;
@@ -98,7 +117,7 @@ export class ConsoleSessions {
 			return 'opened';
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) return 'signin';
-			this.problem = { deviceId, ...problemOf(err) };
+			this.problem = { deviceId, ...problemOf(err, deviceId) };
 			return 'problem';
 		} finally {
 			if (this.opening === deviceId) this.opening = null;
@@ -140,17 +159,12 @@ export class ConsoleSessions {
 	}
 }
 
-function problemOf(err: unknown): { title: string; message: string } {
-	if (err instanceof ApiError && err.status === 403)
-		return {
-			title: tf('errors.forbidden_title', 'Access denied'),
-			message: tf('errors.forbidden_message', 'You do not have permission to access this page.')
-		};
-	if (err instanceof ApiError && (err.status === 404 || err.status === 400))
-		return {
-			title: tf('errors.not_found_title', 'Page not found'),
-			message: tf('errors.not_found_message', 'The page you are looking for does not exist.')
-		};
+function problemOf(err: unknown, deviceId: string): { title: string; message: string } {
+	const status = err instanceof ApiError ? err.status : 0;
+	if (status === 403 || status === 404 || status === 400) {
+		const f = describeFailure(status === 403 ? 'not_authorized' : 'device_unknown', { name: deviceId });
+		return { title: f.what, message: f.todo };
+	}
 	return {
 		title: tf('remote_viewer.title_failed', 'Could not connect'),
 		message:
