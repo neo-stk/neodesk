@@ -232,7 +232,7 @@ func TestSQLite2PGFailsWhenTheDestinationDropsRows(t *testing.T) {
 
 func TestMoverPrunesOrphanedMaintenanceAlertMarks(t *testing.T) {
 	src := serverSQLite(t, "admin")
-	rawSQLite(t, src,
+	execSQLite(t, src,
 		`INSERT INTO alert_rules (id, name, condition_type) VALUES (7, 'offline', 'offline')`,
 		`INSERT INTO alert_history (id, rule_id, message, triggered_at) VALUES (2, 7, 'kept', '2026-01-01 00:00:00')`,
 		`INSERT INTO alert_history (id, rule_id, message, triggered_at) VALUES (3, 99, 'missing rule', '2026-01-01 00:00:00')`,
