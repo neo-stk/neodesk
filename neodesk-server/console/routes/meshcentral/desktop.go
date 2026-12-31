@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
@@ -101,7 +102,7 @@ func trimmedText(v any) (text string, ok bool) {
 		return "", true
 	}
 	text, ok = toText(v)
-	return strings.TrimFunc(text, isSpace), ok
+	return strings.TrimFunc(text, httpx.IsJSSpace), ok
 }
 
 // orValue is a || b.
@@ -110,17 +111,4 @@ func orValue(a, b any) any {
 		return a
 	}
 	return b
-}
-
-// isSpace reports the white space JavaScript's trim removes.
-func isSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
 }

@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
@@ -73,7 +74,7 @@ func cleanTarget(text string) string {
 		text = rest
 	}
 	text, _, _ = strings.Cut(text, "/")
-	text = strings.TrimFunc(text, isJSSpace)
+	text = strings.TrimFunc(text, httpx.IsJSSpace)
 	if rest, ok := strings.CutPrefix(text, "["); ok {
 		if address, _, closed := strings.Cut(rest, "]"); closed {
 			return address
@@ -83,7 +84,7 @@ func cleanTarget(text string) string {
 		return text
 	}
 	text, _, _ = strings.Cut(text, ":")
-	return strings.TrimFunc(text, isJSSpace)
+	return strings.TrimFunc(text, httpx.IsJSSpace)
 }
 
 // ssl answers POST /api/toolkit/ssl with the body {"host":"example.com",
@@ -103,7 +104,7 @@ func (h *handlers) ssl(w http.ResponseWriter, r *http.Request) {
 	}
 	target := cleanTarget(host)
 	if target == "" || utf16Len(target) > 253 || strings.ContainsFunc(target, func(c rune) bool {
-		return isJSSpace(c) || strings.ContainsRune("<>{}|\\^`", c)
+		return httpx.IsJSSpace(c) || strings.ContainsRune("<>{}|\\^`", c)
 	}) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_hostname", nil))
 		return

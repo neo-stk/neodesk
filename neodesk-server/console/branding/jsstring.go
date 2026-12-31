@@ -6,30 +6,22 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // jsSpaceClass lists, for a regular expression character class, what \s
 // matches in JavaScript: more than Go's \s, which stops at ASCII.
 const jsSpaceClass = `\t\n\x0B\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}`
 
-// isJSSpace reports whether r is white space or a line end in JavaScript:
-// what trim removes and \s matches.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
 // trim is String.prototype.trim.
 func trim(s string) string {
-	return strings.TrimFunc(s, isJSSpace)
+	return strings.TrimFunc(s, httpx.IsJSSpace)
 }
 
 // trimStart removes leading JavaScript white space.
 func trimStart(s string) string {
-	return strings.TrimLeftFunc(s, isJSSpace)
+	return strings.TrimLeftFunc(s, httpx.IsJSSpace)
 }
 
 // toLower is String.prototype.toLowerCase: Unicode's lower case without a

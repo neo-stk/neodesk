@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The connection mode says whether clients try a direct connection first
@@ -507,7 +508,7 @@ func composeScan(lines []string, stopAfterBlock bool, entry func(line string, ma
 		case (first || block.mapping) && leadingJSSpace(line) > envIndent && composeMapEntry.MatchString(line):
 			if first {
 				block.mapping = true
-				block.lead = line[:len(line)-len(strings.TrimLeftFunc(line, isJSSpace))]
+				block.lead = line[:len(line)-len(strings.TrimLeftFunc(line, httpx.IsJSSpace))]
 			}
 		default:
 			if stopAfterBlock {
@@ -584,7 +585,7 @@ func PatchDockerComposeEnvironment(content string, vars EnvVars) (string, error)
 		case block.mapping:
 			out = append(out, block.lead+key+`: "`+value+`"`)
 		case block.lead != "":
-			out = append(out, strings.TrimRightFunc(block.lead, isJSSpace)+" "+key+"="+value)
+			out = append(out, strings.TrimRightFunc(block.lead, httpx.IsJSSpace)+" "+key+"="+value)
 		default:
 			out = append(out, "      - "+key+"="+value)
 		}

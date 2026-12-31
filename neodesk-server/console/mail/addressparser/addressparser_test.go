@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func TestResultShape(t *testing.T) {
@@ -137,8 +139,8 @@ func TestIsSpace(t *testing.T) {
 		0x205f: true, 0x3000: true, 0xfeff: true,
 	}
 	for c := rune(0); c <= 0x10ffff; c++ {
-		if isSpace(c) != spaces[c] {
-			t.Errorf("isSpace(U+%04X) = %v, want %v", c, isSpace(c), spaces[c])
+		if httpx.IsJSSpace(c) != spaces[c] {
+			t.Errorf("IsJSSpace(U+%04X) = %v, want %v", c, httpx.IsJSSpace(c), spaces[c])
 		}
 	}
 }

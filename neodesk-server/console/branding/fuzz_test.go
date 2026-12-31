@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -522,7 +523,7 @@ func FuzzSanitizers(f *testing.F) {
 			t.Fatalf("colour of %d characters", utf16Len(colour))
 		}
 		for _, r := range colour {
-			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("#%.,()/-", r) || isJSSpace(r)) {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("#%.,()/-", r) || httpx.IsJSSpace(r)) {
 				t.Fatalf("sanitizeCSSColorValue(%q) = %q has %q", input, colour, r)
 			}
 		}

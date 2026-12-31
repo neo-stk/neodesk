@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -152,7 +153,7 @@ func orValue(v any, fallback any) any {
 // parseIntOf is Number.parseInt(v, 10): the whole number at the start of
 // String(v) after white space; ok is false for NaN.
 func parseIntOf(v any) (float64, bool) {
-	s := strings.TrimLeftFunc(jsText(v), isJSSpace)
+	s := strings.TrimLeftFunc(jsText(v), httpx.IsJSSpace)
 	negative := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		negative = s[0] == '-'

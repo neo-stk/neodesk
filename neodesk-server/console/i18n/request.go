@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // CookieName is the cookie that remembers the console language.
@@ -281,15 +283,7 @@ type acceptEntry struct {
 	q         float64
 }
 
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
+func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // acceptedLanguage returns the first language of an Accept-Language header
 // that has knows, or "".
@@ -363,7 +357,7 @@ func regionalLanguage(tag string) string {
 // parseFloat is JavaScript's parseFloat: the longest prefix that reads as
 // a decimal number after leading white space, NaN when there is none.
 func parseFloat(s string) float64 {
-	s = strings.TrimLeftFunc(s, isJSSpace)
+	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
 	i := 0
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
 		i++
@@ -813,7 +807,7 @@ func qsMerge(target, source any) any {
 
 // parseIntPrefix is parseInt(s, 10).
 func parseIntPrefix(s string) (float64, bool) {
-	s = strings.TrimLeftFunc(s, isJSSpace)
+	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
 	i := 0
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
 		i++

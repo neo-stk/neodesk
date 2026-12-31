@@ -18,6 +18,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // GroupPayload is a submitted device group after normalising.
@@ -270,15 +271,7 @@ func jsNumberString(f float64) string {
 }
 
 // jsTrim removes what JavaScript's trim removes.
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
-
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
+func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // cut returns s cut to at most n UTF-16 code units, the length JavaScript
 // counts. It stops before a character outside the Basic Multilingual

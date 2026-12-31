@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -68,7 +69,7 @@ func nodeCustomCSS(text string) string {
 func nodeColor(text string) string {
 	var kept []rune
 	for _, r := range trim(text) {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("#%.,()/-", r) || isJSSpace(r) {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("#%.,()/-", r) || httpx.IsJSSpace(r) {
 			kept = append(kept, r)
 		}
 	}

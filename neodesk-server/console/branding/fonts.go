@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 const (
@@ -65,7 +67,7 @@ func sanitizeFontName(family any) string {
 func fontFolderName(family any) (string, bool) {
 	var kept strings.Builder
 	for _, r := range toString(or(family, "")) {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || isJSSpace(r) {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || httpx.IsJSSpace(r) {
 			kept.WriteRune(r)
 		}
 	}

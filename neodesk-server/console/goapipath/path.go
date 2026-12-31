@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // maxSegmentLength is the longest value that may become a path segment.
@@ -20,7 +21,7 @@ const maxSegmentLength = 256
 // the parameter to the client ("orgId", "deviceId"); "id" is the usual
 // one for a route that names nothing.
 func AssertSafeAPIID(value, label string) (string, error) {
-	v := strings.TrimFunc(value, isJSSpace)
+	v := strings.TrimFunc(value, httpx.IsJSSpace)
 	if v == "" || v == "." || strings.Contains(v, "..") || len(v) > maxSegmentLength || strings.IndexFunc(v, unsafeIDRune) >= 0 {
 		return "", errors.New("Invalid " + label)
 	}
@@ -51,14 +52,4 @@ func SafeSegment(value, label string) (string, error) {
 // errors of AssertSafeAPIID and SafeSegment.
 func IsInvalid(err error) bool {
 	return err != nil && strings.HasPrefix(err.Error(), "Invalid ")
-}
-
-// isJSSpace reports the white space and line ends JavaScript's trim and
-// parseInt skip.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
 }

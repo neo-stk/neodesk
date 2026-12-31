@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -112,17 +113,7 @@ func stripBrackets(s string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(s, "["), "]")
 }
 
-// isJSSpace reports the white space and line ends JavaScript's trim
-// removes.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
-
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
+func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // jsLower is toLowerCase as far as the host checks see it: they take
 // ASCII only, and the one letter Go lowers to ASCII where JavaScript does

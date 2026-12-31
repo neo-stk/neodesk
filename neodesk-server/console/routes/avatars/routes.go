@@ -273,20 +273,11 @@ func matchesETag(header, etag string) bool {
 		return false
 	}
 	for _, entry := range strings.Split(httpx.Latin1(header), ",") {
-		if strings.TrimPrefix(strings.TrimFunc(entry, isJSSpace), "W/") == etag {
+		if strings.TrimPrefix(strings.TrimFunc(entry, httpx.IsJSSpace), "W/") == etag {
 			return true
 		}
 	}
 	return false
-}
-
-// isJSSpace reports what JavaScript's trim removes.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
 }
 
 func lowerASCII(s string) string {

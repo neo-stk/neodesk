@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -351,23 +352,10 @@ var (
 	radixLiteral   = regexp.MustCompile(`^0(?:[xX][0-9a-fA-F]+|[oO][0-7]+|[bB][01]+)$`)
 )
 
-// isJSSpace reports the white space and line ends JavaScript trims.
-func isJSSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
-}
-
 // stringToNumber is Number(text): the empty text is 0, a decimal, hex,
 // octal or binary literal is its value, anything else is NaN.
 func stringToNumber(s string) float64 {
-	s = strings.TrimFunc(s, isJSSpace)
+	s = strings.TrimFunc(s, httpx.IsJSSpace)
 	switch {
 	case s == "":
 		return 0
@@ -430,7 +418,7 @@ func parseInt(v middleware.Value) float64 {
 			return math.NaN()
 		}
 	}
-	text = strings.TrimLeftFunc(text, isJSSpace)
+	text = strings.TrimLeftFunc(text, httpx.IsJSSpace)
 	sign := 1.0
 	if text != "" && (text[0] == '+' || text[0] == '-') {
 		if text[0] == '-' {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The module folder, DataDir/modules/neodesk-companion-generator, holds
@@ -259,7 +260,7 @@ func (s *Service) CopySigningSeedIfPresent() (bool, error) {
 // removeJSSpace is text.replace(/\s+/g, ”).
 func removeJSSpace(text string) string {
 	return strings.Map(func(r rune) rune {
-		if isJSSpace(r) {
+		if httpx.IsJSSpace(r) {
 			return -1
 		}
 		return r

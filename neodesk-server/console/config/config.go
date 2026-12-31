@@ -629,13 +629,7 @@ var schemePorts = map[string]int{"ftp": 21, "http": 80, "https": 443, "ws": 80, 
 // jsTrim is String.prototype.trim: it removes JavaScript's white space and
 // line terminators from both ends.
 func jsTrim(s string) string {
-	return strings.TrimFunc(s, func(r rune) bool {
-		switch r {
-		case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-			return true
-		}
-		return r >= 0x2000 && r <= 0x200A
-	})
+	return strings.TrimFunc(s, httpx.IsJSSpace)
 }
 
 const applianceMarkerPath = "/etc/neodesk/appliance"

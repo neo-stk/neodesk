@@ -3,6 +3,8 @@ package message
 import (
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The message is built by rules that were written for JavaScript strings,
@@ -45,19 +47,9 @@ func unitsString(units []uint16) string {
 	return out.String()
 }
 
-// isJSSpace reports whether a character is white space for JavaScript: what
-// \s matches in a regular expression and what String.prototype.trim removes.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
-
 // jsTrim removes white space from both ends, as String.prototype.trim does.
 func jsTrim(s string) string {
-	return strings.TrimFunc(s, isJSSpace)
+	return strings.TrimFunc(s, httpx.IsJSSpace)
 }
 
 // jsToLower lowers a string as String.prototype.toLowerCase does: by the

@@ -7,6 +7,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -55,7 +56,7 @@ func logRank(level string) int {
 // NewLogger returns a logger for the raw value of LOG_LEVEL. White space
 // around the value and the case of its letters do not count.
 func NewLogger(level string, production bool) *Logger {
-	name := strings.TrimFunc(level, isLogSpace)
+	name := strings.TrimFunc(level, httpx.IsJSSpace)
 	name = strings.Map(func(r rune) rune {
 		if r >= 'A' && r <= 'Z' {
 			return r + 'a' - 'A'
@@ -135,18 +136,6 @@ func (l *Logger) component() string {
 // JavaScript knows (its trim and \s): the ASCII ones, the Unicode space
 // separators, the two line separators and U+FEFF, but not U+0085.
 const logSpaceClass = `\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
-
-func isLogSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
-}
 
 // logNameAfterWord finds a quoted name after one of the words sign-in
 // messages use: "for 'alice'", "local user 'alice'". The words match in any

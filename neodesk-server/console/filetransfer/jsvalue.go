@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The old service took whatever JSON a device or a request sent and let
@@ -93,7 +94,7 @@ func number(v any) float64 {
 }
 
 func textToNumber(text string) float64 {
-	s := strings.TrimFunc(text, isJSSpace)
+	s := strings.TrimFunc(text, httpx.IsJSSpace)
 	switch s {
 	case "":
 		return 0
@@ -144,7 +145,7 @@ func ParseSize(size any) (float64, error) {
 		return 0, ErrNotText
 	}
 	// With a radix of 10, "0x10" is the 0 in front of the x
-	digits := strings.TrimLeft(strings.TrimLeftFunc(text, isJSSpace), "+-")
+	digits := strings.TrimLeft(strings.TrimLeftFunc(text, httpx.IsJSSpace), "+-")
 	if len(digits) >= 2 && digits[0] == '0' && (digits[1] == 'x' || digits[1] == 'X') {
 		return 0, nil
 	}
@@ -153,15 +154,6 @@ func ParseSize(size any) (float64, error) {
 		return 0, nil
 	}
 	return n, nil
-}
-
-// isJSSpace reports the white space JavaScript skips around a number.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
 }
 
 // errChunkTooLarge refuses a chunk of more than MaxChunkSize bytes.

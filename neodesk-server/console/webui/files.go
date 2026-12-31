@@ -499,7 +499,7 @@ var intPrefix = regexp.MustCompile(`^[+-]?[0-9]+`)
 // parseInt reads the whole number a string starts with, as JavaScript's
 // parseInt does; NaN when it starts with none.
 func parseInt(s string) float64 {
-	m := intPrefix.FindString(strings.TrimLeftFunc(s, isJSSpace))
+	m := intPrefix.FindString(strings.TrimLeftFunc(s, httpx.IsJSSpace))
 	if m == "" {
 		return math.NaN()
 	}

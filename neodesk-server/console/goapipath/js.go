@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // ParseInt is JavaScript's parseInt(text) without a radix: white space in
@@ -19,7 +21,7 @@ func ParseInt(text string) float64 { return parseInt(text, true) }
 // parseInt is parseInt(text) when hex is true and parseInt(text, 10)
 // otherwise, which reads "0x10" as 0.
 func parseInt(text string, hex bool) float64 {
-	s := strings.TrimLeftFunc(text, isJSSpace)
+	s := strings.TrimLeftFunc(text, httpx.IsJSSpace)
 	negative := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		negative = s[0] == '-'

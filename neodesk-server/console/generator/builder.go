@@ -722,7 +722,7 @@ func buildTimeoutOf(raw string) time.Duration {
 
 // jsParseInt is parseInt(text, 10) for the cases a setting meets.
 func jsParseInt(text string) (int64, bool) {
-	t := strings.TrimLeftFunc(text, isJSSpace)
+	t := strings.TrimLeftFunc(text, httpx.IsJSSpace)
 	sign := int64(1)
 	if strings.HasPrefix(t, "-") || strings.HasPrefix(t, "+") {
 		if t[0] == '-' {

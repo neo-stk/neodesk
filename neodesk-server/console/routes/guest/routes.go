@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
@@ -359,13 +360,7 @@ func (h *handlers) failed(w http.ResponseWriter, r *http.Request, err error) {
 
 // trim is text.trim(): without the white space JavaScript removes.
 func trim(text string) string {
-	return strings.TrimFunc(text, func(r rune) bool {
-		switch r {
-		case 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-			return true
-		}
-		return r >= 0x2000 && r <= 0x200A
-	})
+	return strings.TrimFunc(text, httpx.IsJSSpace)
 }
 
 // search is the request's query written out again

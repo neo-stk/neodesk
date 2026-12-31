@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The files under testdata are fixed recordings of the Node console's own
@@ -55,7 +57,7 @@ func TestPathVectors(t *testing.T) {
 		default:
 			t.Fatalf("unknown function %q", v.Fn)
 		}
-		if v.OK != nil && strings.Contains(strings.TrimFunc(v.Value, isJSSpace), "..") {
+		if v.OK != nil && strings.Contains(strings.TrimFunc(v.Value, httpx.IsJSSpace), "..") {
 			counts["two dots refused"]++
 			if err == nil || err.Error() != "Invalid "+v.Label {
 				t.Errorf("%s(%q, %q) = %q, %v; want Invalid %s (FL4), Node returns %q", v.Fn, v.Value, v.Label, got, err, v.Label, *v.OK)

@@ -1,5 +1,9 @@
 package addressparser
 
+import (
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+)
+
 // none stands for "no character" where a character is remembered.
 const none rune = -1
 
@@ -54,11 +58,11 @@ func joinAtSpacing(value []rune, at int) []rune {
 		return value
 	}
 	start := at
-	for start > 0 && isSpace(value[start-1]) {
+	for start > 0 && httpx.IsJSSpace(value[start-1]) {
 		start--
 	}
 	end := at + 1
-	for end < len(value) && isSpace(value[end]) {
+	for end < len(value) && httpx.IsJSSpace(value[end]) {
 		end++
 	}
 	if start == at && end == at+1 {
@@ -77,7 +81,7 @@ func joinAtSpacing(value []rune, at int) []rune {
 // the value stays as it is.
 func collapseAtSpacing(value []rune) []rune {
 	if at := quotedPrefix(value); at >= 0 {
-		for at < len(value) && isSpace(value[at]) {
+		for at < len(value) && httpx.IsJSSpace(value[at]) {
 			at++
 		}
 		if at < len(value) && value[at] == '@' && indexFrom(value, '@', at+1) < 0 {
@@ -97,12 +101,12 @@ func splitSpace(text []rune) [][]rune {
 	var parts [][]rune
 	start := 0
 	for i := 0; i < len(text); {
-		if !isSpace(text[i]) {
+		if !httpx.IsJSSpace(text[i]) {
 			i++
 			continue
 		}
 		parts = append(parts, text[start:i:i])
-		for i < len(text) && isSpace(text[i]) {
+		for i < len(text) && httpx.IsJSSpace(text[i]) {
 			i++
 		}
 		start = i
@@ -230,7 +234,7 @@ func stripAddressComments(address []rune) (stripped []rune, comments [][]rune) {
 		}
 		if pendingSpace && chr != '(' {
 			pendingSpace = false
-			if chr != '@' && chr != '<' && !isSpace(chr) {
+			if chr != '@' && chr != '<' && !httpx.IsJSSpace(chr) {
 				result = append(result, ' ')
 				lastChar = ' '
 			}
@@ -267,7 +271,7 @@ func stripAddressComments(address []rune) (stripped []rune, comments [][]rune) {
 		}
 		result = append(result, chr)
 		lastChar = chr
-		if firstChar == none && !isSpace(chr) {
+		if firstChar == none && !httpx.IsJSSpace(chr) {
 			firstChar = chr
 		}
 	}

@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The CSS cleaning rules are regular expressions written for JavaScript.
@@ -151,7 +153,7 @@ func sanitizeCSSColorValue(value any) string {
 		switch {
 		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
 		case r == '#', r == '%', r == '.', r == ',', r == '(', r == ')', r == '/', r == '-':
-		case isJSSpace(r):
+		case httpx.IsJSSpace(r):
 		default:
 			continue
 		}

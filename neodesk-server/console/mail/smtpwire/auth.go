@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The three login mechanisms and what each sends.
@@ -33,7 +35,7 @@ func cramChallenge(reply string) (string, bool) {
 	blanks, lastBlank := 0, 0
 	for blanks < len(rest) {
 		r, size := utf8.DecodeRuneInString(rest[blanks:])
-		if !isJSSpace(r) {
+		if !httpx.IsJSSpace(r) {
 			break
 		}
 		lastBlank = size

@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // decodeUTF8 is Buffer.toString('utf8'): each broken sequence becomes one
@@ -68,18 +70,8 @@ func decodeUTF8(b []byte) string {
 	return out.String()
 }
 
-// isJSSpace is JavaScript's white space and line terminators, what
-// String.prototype.trim removes.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200a
-}
-
 // jsTrim is String.prototype.trim.
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
+func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 // appendJSONString appends s as JSON.stringify writes a string: quotes,
 // backslashes and control characters escaped, everything else as it is.
@@ -165,7 +157,7 @@ func numberString(f float64) string {
 // character are the number, rounded like every JavaScript number. No
 // digits, or a value of zero, give the fallback.
 func parseIntOr(text string, fallback float64) float64 {
-	s := strings.TrimLeftFunc(text, isJSSpace)
+	s := strings.TrimLeftFunc(text, httpx.IsJSSpace)
 	negative := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		negative = s[0] == '-'

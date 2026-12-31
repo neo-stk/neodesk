@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // client is one connection and the session on it.
@@ -738,7 +740,7 @@ func isCramSuccess(reply string) bool {
 		return false
 	}
 	for _, r := range reply[3:] {
-		return isJSSpace(r)
+		return httpx.IsJSSpace(r)
 	}
 	return false
 }
