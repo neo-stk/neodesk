@@ -191,8 +191,6 @@ type recordingLogger struct {
 
 func (l *recordingLogger) Warn(args ...any) { l.add("warn", args) }
 
-func (l *recordingLogger) Error(args ...any) { l.add("error", args) }
-
 func (l *recordingLogger) add(level string, args []any) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

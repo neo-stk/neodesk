@@ -181,7 +181,7 @@ func TestReadPublicEndpointsAgainstNode(t *testing.T) {
 		if got := s.ReadPanelPublicHostValue(); got != c.Panel {
 			m.errorf("%s: panel host %q, Node answers %q", label, got, c.Panel)
 		}
-		if got := s.GetPublicEndpointSettings(); got != c.Settings {
+		if got := s.ReadPublicEndpointEnv(); got != c.Settings {
 			m.errorf("%s: settings again %+v, Node answers %+v", label, got, c.Settings)
 		}
 		// Node copied the environment into the public endpoints file at

@@ -105,8 +105,8 @@ func TestExitAfterAConfirmedRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if confirmed.Phase() != PhaseRestarting || len(confirmed.Token()) != 48 {
-		t.Errorf("confirmed: phase %q, token of %d characters", confirmed.Phase(), len(confirmed.Token()))
+	if confirmed.Phase() != PhaseRestarting || len(confirmed.text("token")) != 48 {
+		t.Errorf("confirmed: phase %q, token of %d characters", confirmed.Phase(), len(confirmed.text("token")))
 	}
 	if scheduled == nil || delay != 1500*time.Millisecond {
 		t.Fatalf("exit scheduled: %v after %v, want after 1.5s", scheduled != nil, delay)
@@ -354,13 +354,10 @@ func TestConnectionModeRollback(t *testing.T) {
 	rollback := ConnectionModeRollback(info)
 	ctx := context.Background()
 
-	err := rollback(ctx, goapi.NewObject("type", "connection-mode"))
-	var typeErr *TypeError
-	if !errors.As(err, &typeErr) || err.Error() != "Cannot read properties of undefined (reading 'mode')" {
-		t.Errorf("a descriptor without settings: %v", err)
-	}
-	if err := rollback(ctx, goapi.NewObject("settings", nil)); err == nil || err.Error() != "Cannot read properties of null (reading 'mode')" {
-		t.Errorf("a descriptor with null settings: %v", err)
+	for _, descriptor := range []*goapi.Object{goapi.NewObject("type", "connection-mode"), goapi.NewObject("settings", "x")} {
+		if err := rollback(ctx, descriptor); err == nil || errors.Is(err, serverinfo.ErrNotConfigurable) {
+			t.Errorf("a descriptor without settings: %v", err)
+		}
 	}
 	// Neither a unit nor a compose file: nowhere to store the mode
 	if err := rollback(ctx, goapi.NewObject("settings", goapi.NewObject("mode", "relay_only"))); !errors.Is(err, serverinfo.ErrNotConfigurable) {
@@ -395,15 +392,15 @@ func TestPublicStatusNeedsTheAPIAfterAReboot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The process that confirmed keeps saying "restarting" and asks nobody
-	status, err := first.GetPublicStatus(context.Background(), confirmed.ID(), confirmed.Token())
+	status, err := first.GetPublicStatus(context.Background(), confirmed.ID(), confirmed.text("token"))
 	if err != nil || status.Phase() != PhaseRestarting {
 		t.Fatalf("same boot: %v, %v", status.Phase(), err)
 	}
 	second := newService(t, Options{DataDir: dir})
-	if second.BootID() == first.BootID() || len(second.BootID()) != 32 {
-		t.Fatalf("boot ids %q and %q", first.BootID(), second.BootID())
+	if second.bootID == first.bootID || len(second.bootID) != 32 {
+		t.Fatalf("boot ids %q and %q", first.bootID, second.bootID)
 	}
-	if _, err := second.GetPublicStatus(context.Background(), confirmed.ID(), confirmed.Token()); err == nil {
+	if _, err := second.GetPublicStatus(context.Background(), confirmed.ID(), confirmed.text("token")); err == nil {
 		t.Error("a new process without an API client answered a restarting transaction")
 	}
 	unknown, err := second.GetPublicStatus(context.Background(), confirmed.ID(), "wrong")
@@ -505,9 +502,8 @@ func FuzzStateFile(f *testing.F) {
 			if err := os.WriteFile(path, content, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			s := New(Options{DataDir: dir, GoAPI: api, RestartServer: okRestart, Logger: quiet{}, Rollbacks: map[string]Rollback{
-				"connection-mode": func(context.Context, *goapi.Object) error { return errors.New("no") },
-			}})
+			s := New(Options{DataDir: dir, GoAPI: api, RestartServer: okRestart, Logger: quiet{}})
+			s.SetRollback("connection-mode", func(context.Context, *goapi.Object) error { return errors.New("no") })
 			call(s)
 			after, err := os.ReadFile(path)
 			if err != nil || string(after) == string(content) {

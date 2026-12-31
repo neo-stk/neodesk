@@ -1,7 +1,6 @@
 package serverinfo
 
 import (
-	"encoding/json"
 	"math"
 	"math/big"
 	"regexp"
@@ -76,9 +75,9 @@ func jsString(v any) string {
 	case bool:
 		return strconv.FormatBool(t)
 	case float64:
-		return numberString(t)
+		return jsbind.NumberString(t)
 	case Number:
-		return numberString(float64(t))
+		return jsbind.NumberString(float64(t))
 	case int:
 		return strconv.Itoa(t)
 	case int64:
@@ -93,26 +92,6 @@ func jsString(v any) string {
 		return strings.Join(parts, ",")
 	}
 	return "[object Object]"
-}
-
-// numberString is JavaScript's String(f) for a number.
-func numberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	// encoding/json writes a float the way JavaScript does.
-	b, err := json.Marshal(f)
-	if err != nil {
-		return strconv.FormatFloat(f, 'g', -1, 64)
-	}
-	return string(b)
 }
 
 var (
@@ -206,7 +185,7 @@ func (n Number) MarshalJSON() ([]byte, error) {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return []byte("null"), nil
 	}
-	return []byte(numberString(f)), nil
+	return []byte(jsbind.NumberString(f)), nil
 }
 
 // IsFinite reports whether n is neither NaN nor an infinity.

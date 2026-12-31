@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // The relay address a client is given always carries a port. RustDesk
@@ -31,7 +33,7 @@ func DefaultRelayPortOf(getenv func(string) string) string {
 		raw = getenv("HBBR_PORT")
 	}
 	if n := jsParseInt(raw); !math.IsNaN(n) && n > 0 {
-		return numberString(n)
+		return jsbind.NumberString(n)
 	}
 	return "21117"
 }
@@ -39,9 +41,6 @@ func DefaultRelayPortOf(getenv func(string) string) string {
 var (
 	relayHostPort = regexp.MustCompile(`^([^:/\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+):([0-9]+)$`)
 	relayIPv6     = regexp.MustCompile(`^\[([0-9a-fA-F:]+)\](?::([0-9]+))?$`)
-	// The scheme matches in any case, but only ASCII letters, as a
-	// JavaScript pattern with the i flag and without u does
-	httpScheme = regexp.MustCompile(`^[hH][tT][tT][pP][sS]?://`)
 )
 
 // RelayEndpointForHost is RelayEndpoint with the service's DefaultRelayPort.
@@ -65,8 +64,8 @@ func RelayEndpoint(hostPort, port string, defaultPort func() string) string {
 	if relayPort == "" {
 		relayPort = defaultPort()
 	}
-	if httpScheme.MatchString(raw) {
-		raw, _, _ = strings.Cut(httpScheme.ReplaceAllString(raw, ""), "/")
+	if address := trimHTTPScheme(raw); address != raw {
+		raw, _, _ = strings.Cut(address, "/")
 	}
 
 	if m := relayHostPort.FindStringSubmatch(raw); m != nil {

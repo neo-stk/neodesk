@@ -348,12 +348,6 @@ func (s *Service) ReadPanelPublicHostValue() string {
 	return s.readPublicEnv().panelHost()
 }
 
-// GetPublicEndpointSettings is ReadPublicEndpointEnv under the name the
-// settings route calls.
-func (s *Service) GetPublicEndpointSettings() PublicEndpoints {
-	return s.ReadPublicEndpointEnv()
-}
-
 // SyncProcessEnv makes the settings the values the service reads as the
 // process environment from now on: a setting with a value replaces the
 // variable, an empty one removes it.

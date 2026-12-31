@@ -1,7 +1,6 @@
 package serverinfo
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"os"
@@ -73,13 +72,6 @@ type envMergeVectors struct {
 		Subs pairs   `json:"subs"`
 		Err  *string `json:"err"`
 	} `json:"assert_resolved"`
-	BuildSubstitutions []struct {
-		ExistingContent string            `json:"existingContent"`
-		UseMap          bool              `json:"useMap"`
-		Config          map[string]string `json:"config"`
-		RandomByte      byte              `json:"randomByte"`
-		Out             pairs             `json:"out"`
-	} `json:"build_substitutions"`
 	MergeFile []struct {
 		Template     *string         `json:"template"`
 		Target       *string         `json:"target"`
@@ -293,55 +285,6 @@ func TestSubstitutionsAgainstNode(t *testing.T) {
 	}
 }
 
-func TestBuildEnvSubstitutionsAgainstNode(t *testing.T) {
-	var v envMergeVectors
-	loadVectors(t, "envmerge", &v)
-	atLeast(t, "build_substitutions", len(v.BuildSubstitutions), 400)
-	m := &mismatches{t: t}
-	compared := 0
-	for _, c := range v.BuildSubstitutions {
-		// Values of the existing file are taken as the file reads them,
-		// trimmed and with quotes and comments read (BUGS L86)
-		if !plainEnvText(c.ExistingContent) {
-			continue
-		}
-		compared++
-		in := EnvSubstitutionInput{
-			ExistingContent: c.ExistingContent,
-			Config: EnvConfig{
-				RustdeskDir:          c.Config["rustdeskDir"],
-				KeysPath:             c.Config["keysPath"],
-				GoAPIPort:            c.Config["goApiPort"],
-				APIPort:              c.Config["apiPort"],
-				DBType:               c.Config["dbType"],
-				SSLCertPath:          c.Config["sslCertPath"],
-				SSLKeyPath:           c.Config["sslKeyPath"],
-				RemoteTargetVaultKey: c.Config["remoteTargetVaultKey"],
-				PubKeyPath:           c.Config["pubKeyPath"],
-				APIKeyPath:           c.Config["apiKeyPath"],
-				DBPath:               c.Config["dbPath"],
-				DatabaseURL:          c.Config["databaseUrl"],
-				DataDir:              c.Config["dataDir"],
-				SessionSecret:        c.Config["sessionSecret"],
-			},
-			Random: bytes.NewReader(bytes.Repeat([]byte{c.RandomByte}, 32)),
-		}
-		if c.UseMap {
-			in.EnvMap, in.ExistingContent = ParseEnvLines(c.ExistingContent), "IGNORED=1\nRUSTDESK_DIR=/ignored\n"
-		}
-		got, err := BuildEnvSubstitutions(in)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !reflect.DeepEqual(pairs(got), c.Out) {
-			m.errorf("BuildEnvSubstitutions(%q, %+v) =\n%q\nNode answers\n%q", c.ExistingContent, c.Config, got, c.Out)
-		}
-	}
-	if compared < len(v.BuildSubstitutions)/2 {
-		t.Errorf("only %d of %d cases compared", compared, len(v.BuildSubstitutions))
-	}
-}
-
 // plainSubstitutions reports whether every value of subs goes into a
 // template as it is (plainEnvValue).
 func plainSubstitutions(subs []Substitution) bool {
@@ -351,23 +294,6 @@ func plainSubstitutions(subs []Substitution) bool {
 		}
 	}
 	return true
-}
-
-// The source of random bytes is read on every call and its failure is an
-// error, not a weak key.
-func TestBuildEnvSubstitutionsRandomFailure(t *testing.T) {
-	if _, err := BuildEnvSubstitutions(EnvSubstitutionInput{Random: bytes.NewReader(make([]byte, 31))}); err == nil {
-		t.Fatal("31 random bytes were enough")
-	}
-	subs, err := BuildEnvSubstitutions(EnvSubstitutionInput{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range subs {
-		if s.Key == "REMOTE_TARGET_VAULT_KEY" && len(s.Value) != 43 {
-			t.Fatalf("vault key %q is not 32 bytes in base64url", s.Value)
-		}
-	}
 }
 
 func TestMergeEnvFileAgainstNode(t *testing.T) {
@@ -559,43 +485,6 @@ func TestMergeEnvDropsCommentsOfKeysTheFileHas(t *testing.T) {
 	}
 	if !reflect.DeepEqual(added, []string{"B", "D"}) {
 		t.Errorf("added %q", added)
-	}
-}
-
-// The placeholders from the Jest test of buildEnvSubstitutions: values come
-// from the existing file first, then from the settings.
-func TestBuildEnvSubstitutionsFromExistingAndConfig(t *testing.T) {
-	existing := "PORT=5000\nRUSTDESK_DIR=/opt/custom\nSESSION_SECRET=keep-me\n"
-	subs, err := BuildEnvSubstitutions(EnvSubstitutionInput{
-		ExistingContent: existing,
-		Config:          EnvConfig{GoAPIPort: "21114", APIPort: "21121", DataDir: "/app/data"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	value := map[string]string{}
-	for _, s := range subs {
-		value[s.Key] = s.Value
-	}
-	for key, want := range map[string]string{
-		"RUSTDESK_DIR":   "/opt/custom",
-		"SESSION_SECRET": "keep-me",
-		"GO_API_PORT":    "21114",
-		"HBBS_API_URL":   "http://localhost:21114/api",
-		"PUB_KEY_PATH":   "/opt/custom/id_ed25519.pub",
-		"DATA_DIR":       "/app/data",
-	} {
-		if value[key] != want {
-			t.Errorf("%s = %q, want %q", key, value[key], want)
-		}
-	}
-	if err := AssertResolvedSubstitutions(subs); err != nil {
-		t.Errorf("unresolved: %v", err)
-	}
-	template := ApplySubstitutions("TRUST_PROXY=false\nHOST=0.0.0.0\nSESSION_SECRET=__SESSION_SECRET__\n", subs)
-	content, added := MergeEnv(existing, template)
-	if content != existing+"TRUST_PROXY=false\nHOST=0.0.0.0\n" || !reflect.DeepEqual(added, []string{"TRUST_PROXY", "HOST"}) {
-		t.Errorf("content %q, added %q", content, added)
 	}
 }
 

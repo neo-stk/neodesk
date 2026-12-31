@@ -407,7 +407,7 @@ func (h *handlers) serverConfig(r *http.Request) registrations.ServerConfig {
 	var key, publicID string
 	if h.d.ServerInfo != nil {
 		key = string(h.d.ServerInfo.ResolvePublicKey(r.Context()))
-		publicID = h.d.ServerInfo.GetPublicEndpointSettings().PublicServerID
+		publicID = h.d.ServerInfo.ReadPublicEndpointEnv().PublicServerID
 	}
 	consoleURL, serverAddress := approvalAddresses(protocol, port, r.Host, publicID)
 	return registrations.ServerConfig{

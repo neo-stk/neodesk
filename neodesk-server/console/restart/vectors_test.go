@@ -173,16 +173,6 @@ func (w *oracleWorld) api(rw http.ResponseWriter, r *http.Request) {
 }
 
 func (w *oracleWorld) boot() {
-	rollbacks := map[string]Rollback{}
-	for _, kind := range []string{"connection-mode", "advanced-file", "billing-clock", "env-config"} {
-		rollbacks[kind] = func(context.Context, *goapi.Object) error {
-			w.call(kind)
-			if message := w.script.RollbackErrors[kind]; message != "" {
-				return errors.New(message)
-			}
-			return nil
-		}
-	}
 	w.svc = New(Options{
 		DataDir: w.dir,
 		GoAPI:   goapi.New(http.HandlerFunc(w.api)),
@@ -197,8 +187,7 @@ func (w *oracleWorld) boot() {
 			}
 			return result, nil
 		},
-		Rollbacks: rollbacks,
-		Exit:      func() {},
+		Exit: func() {},
 		After: func(d time.Duration, _ func()) {
 			if d != ExitDelay {
 				w.t.Errorf("exit scheduled after %v, want %v", d, ExitDelay)
@@ -210,6 +199,15 @@ func (w *oracleWorld) boot() {
 		PID:    4242,
 		Logger: quiet{},
 	})
+	for _, kind := range []string{"connection-mode", "advanced-file", "billing-clock", "env-config"} {
+		w.svc.SetRollback(kind, func(context.Context, *goapi.Object) error {
+			w.call(kind)
+			if message := w.script.RollbackErrors[kind]; message != "" {
+				return errors.New(message)
+			}
+			return nil
+		})
+	}
 }
 
 type quiet struct{}

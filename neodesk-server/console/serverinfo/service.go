@@ -23,10 +23,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
-// Logger takes the warnings and errors of the service. *kit.Logger is one.
+// Logger takes the warnings of the service. *kit.Logger is one.
 type Logger interface {
 	Warn(args ...any)
-	Error(args ...any)
 }
 
 // Options are the settings of a Service. Each field names the setting of
@@ -38,9 +37,6 @@ type Options struct {
 	// APIKeyPath is the API key file (config.apiKeyPath): API_KEY_PATH,
 	// else .api_key in the keys folder.
 	APIKeyPath string
-	// DBPath is the database file (config.dbPath): DB_PATH, else
-	// db_v2.sqlite3 in the keys folder. It is only reported.
-	DBPath string
 	// APIURL is the address of the server's API as configured
 	// (config.hbbsApiUrl): NEODESK_API_URL, else HBBS_API_URL, else
 	// "http://127.0.0.1:21114/api". Its host is the client-facing host of
@@ -219,8 +215,4 @@ type packageLogger struct{}
 
 func (packageLogger) Warn(args ...any) {
 	logging.Logf("console", "WARN: %s", strings.TrimSuffix(fmt.Sprintln(args...), "\n"))
-}
-
-func (packageLogger) Error(args ...any) {
-	logging.Logf("console", "ERROR: %s", strings.TrimSuffix(fmt.Sprintln(args...), "\n"))
 }

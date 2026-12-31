@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
 )
@@ -96,10 +95,6 @@ func (s *Server) newDeviceAPI() {
 		return
 	}
 	cfg := s.cfg
-	clientIP := s.apiClientIP
-	if clientIP == nil {
-		clientIP = httpx.SocketIP
-	}
 	origin := &url.URL{Scheme: "http", Host: cfg.APIHost}
 	if u, err := url.Parse(cfg.APIURL); err == nil && strings.EqualFold(u.Scheme, "https") {
 		origin.Scheme = "https"
@@ -111,7 +106,7 @@ func (s *Server) newDeviceAPI() {
 		API:         s.apiListener,
 		InsecureAPI: cfg.AllowSelfSignedCerts,
 		TrustProxy:  cfg.TrustProxy,
-		ClientIP:    clientIP,
+		ClientIP:    s.apiClientIP,
 	})
 }
 

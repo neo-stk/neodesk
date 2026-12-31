@@ -288,7 +288,7 @@ func EnvVarsFromSettings(m ConnectionMode) EnvVars {
 	vars := EnvVars{
 		P2PFirst:                "Y",
 		AlwaysUseRelay:          "N",
-		P2PFallbackMs:           numberString(float64(fallback)),
+		P2PFallbackMs:           jsbind.NumberString(float64(fallback)),
 		SameNATRelay:            yn(m.SameNATRelay),
 		AllowSharedNATInitiator: yn(m.AllowSharedNATInitiator),
 		LoggedInOnlyInitiator:   yn(m.LoggedInOnlyInitiator),
@@ -706,14 +706,6 @@ func (s *Service) DetectDeploymentSource() string {
 	return ConnectionSourceDefaults
 }
 
-func (s *Service) readSystemdSettings() (ConnectionSettings, error) {
-	env, err := s.readSystemdEnv()
-	if err != nil {
-		return ConnectionSettings{}, err
-	}
-	return SettingsFromEnv(env, ConnectionSourceSystemd), nil
-}
-
 // readSystemdEnv is the environment of the unit with its drop-in.
 func (s *Service) readSystemdEnv() (map[string]string, error) {
 	content, err := readText(s.fs, s.opts.SystemdUnit)
@@ -731,14 +723,6 @@ func (s *Service) readSystemdEnv() (map[string]string, error) {
 		return nil, nodeReadError(err, s.opts.SystemdDropIn)
 	}
 	return env, nil
-}
-
-func (s *Service) readDockerSettings() (ConnectionSettings, error) {
-	env, err := s.readDockerEnv()
-	if err != nil {
-		return ConnectionSettings{}, err
-	}
-	return SettingsFromEnv(env, ConnectionSourceDocker), nil
 }
 
 // readDockerEnv is the environment of the compose file.
@@ -825,21 +809,22 @@ func (s *Service) GetConnectionMode(ctx context.Context) (ConnectionSettings, er
 	}
 
 	defaults := ConnectionSettings{ConnectionMode: DefaultConnectionMode(), Source: ConnectionSourceDefaults}
-	var settings ConnectionSettings
+	var env map[string]string
 	var err error
 	s.fileMu.RLock()
 	defer s.fileMu.RUnlock()
-	switch s.DetectDeploymentSource() {
+	source := s.DetectDeploymentSource()
+	switch source {
 	case ConnectionSourceSystemd:
-		settings, err = s.readSystemdSettings()
+		env, err = s.readSystemdEnv()
 	case ConnectionSourceDocker:
-		settings, err = s.readDockerSettings()
+		env, err = s.readDockerEnv()
 	default:
 		return defaults, nil
 	}
 	switch {
 	case err == nil:
-		return settings, nil
+		return SettingsFromEnv(env, source), nil
 	case errors.Is(err, fs.ErrNotExist):
 		// The file went away between the look and the read.
 		return defaults, nil

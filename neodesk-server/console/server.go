@@ -15,6 +15,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mailintake"
@@ -236,7 +237,7 @@ type Server struct {
 	apiListener http.Handler
 	// sealed is Options.Sealed, for step 3 of the pipeline
 	sealed func(next http.Handler) http.Handler
-	// apiClientIP is Options.ClientIP
+	// apiClientIP is Options.ClientIP, or the address of the socket
 	apiClientIP func(r *http.Request) string
 	// clientSockets is Options.ClientSockets
 	clientSockets ClientSockets
@@ -286,7 +287,11 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	if getenv == nil {
 		getenv = func(string) string { return "" }
 	}
-	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, sealed: opts.Sealed, apiClientIP: opts.ClientIP, clientSockets: opts.ClientSockets}
+	apiClientIP := opts.ClientIP
+	if apiClientIP == nil {
+		apiClientIP = httpx.SocketIP
+	}
+	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, sealed: opts.Sealed, apiClientIP: apiClientIP, clientSockets: opts.ClientSockets}
 	// lease is the Held check of one job, for the services that take one
 	lease := func(name string) func() bool {
 		return func() bool { return opts.Leases == nil || opts.Leases.Held(name) }
@@ -483,7 +488,6 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	s.deps.ServerInfo = serverinfo.New(serverinfo.Options{
 		PubKeyPath: cfg.PubKeyPath,
 		APIKeyPath: cfg.APIKeyPath,
-		DBPath:     cfg.DBPath,
 		APIURL:     cfg.APIURL,
 		GoAPIPort:  cfg.GoAPIPort,
 		APIPort:    cfg.APIPort,
@@ -569,10 +573,10 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		DataDir:       cfg.DataDir,
 		GoAPI:         api,
 		RestartServer: restartServer,
-		Rollbacks:     map[string]restart.Rollback{"connection-mode": restart.ConnectionModeRollback(s.deps.ServerInfo)},
 		Exit:          exit,
 		Logger:        s.deps.Log,
 	})
+	s.deps.Restart.SetRollback("connection-mode", restart.ConnectionModeRollback(s.deps.ServerInfo))
 	s.deps.Generator = generator.New(generator.Options{
 		DB: opts.Store, ServerInfo: s.deps.ServerInfo, DataDir: cfg.DataDir, ConsoleDir: cfg.ConsoleDir,
 		ArtifactDir: cfg.CompanionArtifactDir, Embedded: cfg.GeneratorEmbedded, WorkerEnabled: cfg.CompanionBuildWorker,
@@ -592,11 +596,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		DataDir:   cfg.DataDir,
 		Lease:     lease(kit.LeaseCompanionImport),
 		Log:       s.deps.Log.Child("COMPANION"),
-		Audit: func(ctx context.Context, action, details string) {
-			if s.deps.Audit != nil {
-				_ = s.deps.Audit.Write(ctx, 0, action, details, "")
-			}
-		},
+		Audit:     s.noteAudit,
 		// DeviceGroups is made further down; the rollout runs later
 		SyncPeers: func(ctx context.Context) {
 			if s.deps.DeviceGroups != nil {
@@ -654,12 +654,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		ServesHTTPS: func() bool { return s.net.cert != nil },
 		Logger:      s.deps.Log.Child("Email"),
 		// The alert and help request mails: the default language and the branding
-		Texts: func() *i18n.Bundle {
-			if s.deps.I18n == nil {
-				return nil
-			}
-			return s.deps.I18n.Bundle
-		},
+		Texts:    s.deps.Bundle,
 		Branding: func() brandmail.Branding { return brandmail.Of(s.deps.Branding) },
 	})
 	// The outgoing integrations: the event queue, webhooks and what later
@@ -675,11 +670,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	}
 	s.deps.Integrations = integrations.New(integrations.Options{
 		DB: opts.Store, Box: box, BaseURL: s.deps.Mail.GetPanelBaseURL, Version: func() string { return cfg.Version },
-		Audit: func(ctx context.Context, action, details string) {
-			if s.deps.Audit != nil {
-				_ = s.deps.Audit.Write(ctx, 0, action, details, "")
-			}
-		},
+		Audit:  s.noteAudit,
 		Logger: s.deps.Log.Child("INTEGRATIONS"),
 		// the name people gave the console (Branding), as the mails say it
 		ServerName: func() string { return brandmail.Of(s.deps.Branding).Name() },
@@ -722,12 +713,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		func(limiter string) { s.metrics.Auth().RateLimited(limiter) })
 	// The notification channels: Slack, Teams, Discord, ntfy, Gotify, Pushover
 	channels.Register(channels.Options{
-		Texts: func() *i18n.Bundle {
-			if s.deps.I18n == nil {
-				return nil
-			}
-			return s.deps.I18n.Bundle
-		},
+		Texts: s.deps.Bundle,
 		Guard: s.deps.Integrations.Guard,
 	})
 	// An alert also goes to the channels its rule names, a workflow's
@@ -887,11 +873,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 			}
 			return wazuh.ClientServers{IDServer: ep.Host, Relay: ep.Relay, Key: string(s.deps.ServerInfo.ResolvePublicKey(ctx))}
 		},
-		Audit: func(ctx context.Context, action, details string) {
-			if s.deps.Audit != nil {
-				_ = s.deps.Audit.Write(ctx, 0, action, details, "")
-			}
-		},
+		Audit: s.noteAudit,
 		// A content pack run writes its entry when it ends, as the person
 		// who started it, also long after the request
 		AuditAs: func(ctx context.Context, who wazuh.RunActor, action, details string) error {
@@ -1223,9 +1205,6 @@ func (s *Server) ApplyEnrollmentPresets(tokenID int64, tokenName, deviceID, orgI
 		logging.Logf("console", "WARN: device field presets of enrollment token %d for device %s: %v", tokenID, deviceID, err)
 		return
 	}
-	if s.deps.Audit == nil {
-		return
-	}
 	for _, c := range changed {
 		f := c.Field
 		var details string
@@ -1368,9 +1347,6 @@ func (s *Server) Stop() {
 // row.
 func readSetting(db *store.DB) func(ctx context.Context, key string) (string, bool, error) {
 	return func(ctx context.Context, key string) (string, bool, error) {
-		if db == nil {
-			return "", false, nil
-		}
 		rows, err := db.Query(ctx, "SELECT value FROM settings WHERE key = ?", key)
 		if err != nil {
 			return "", false, fmt.Errorf("read setting %s: %w", key, err)

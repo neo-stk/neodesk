@@ -139,7 +139,7 @@ type publicEndpointsData struct {
 // getPublicEndpoints answers GET /api/settings/public-endpoints: the ID
 // server, relay and API address clients are given, where set.
 func (g *general) getPublicEndpoints(w http.ResponseWriter, r *http.Request) {
-	settings := g.d.ServerInfo.GetPublicEndpointSettings()
+	settings := g.d.ServerInfo.ReadPublicEndpointEnv()
 	kit.OK(w, r, publicEndpointsData{PublicEndpoints: settings, EnvOverrideActive: serverinfo.IsEnvOverrideActive(settings),
 		EnvLocked: g.d.ServerInfo.EnvLockedEndpoints()})
 }

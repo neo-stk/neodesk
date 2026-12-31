@@ -22,16 +22,16 @@ Names: the Node function on the left, the Go call on the right.
 | `keyService.apiUrlForHost(host, https)`, `normalizeHostInput(h)`, `isValidRustDeskPublicKey(k)` | `s.APIURLForHost(host, https)`, `NormalizeHostInput(h)`, `IsValidRustDeskPublicKey(k)` |
 | `clientConfigHost.resolveRustDeskEndpoints(req, queryHost)` | `s.ResolveRustDeskEndpoints(RequestHostOf(r), queryHost)` |
 | `clientConfigHost.resolveClientFacingHost(req, queryHost)` | `s.ResolveClientFacingHost(RequestHostOf(r), queryHost)`; `nil` where Node passed no request |
-| `clientConfigHost.isPhoneUnreachableHost(h)`, `stripRequestHost(h)`, `readPanelPublicHost()` | `IsPhoneUnreachableHost(h)`, `StripRequestHost(h)`, `s.ReadPanelPublicHost()` |
+| `clientConfigHost.isPhoneUnreachableHost(h)`, `stripRequestHost(h)`, `readPanelPublicHost()` | `IsPhoneUnreachableHost(h)`, `StripRequestHost(h)`, `s.ReadPanelPublicHostValue()` |
 | `conn.normalizeServerHost(h)`, `defaultServerHost()`, `defaultUseHttps()`, `defaultApiPort()` | `NormalizeServerHost(h)`, `s.DefaultServerHost()`, `s.DefaultUseHTTPS()`, `s.DefaultAPIPort()` |
-| `rustDeskPublicEndpoints.getPublicEndpointSettings()` | `s.GetPublicEndpointSettings()` |
+| `rustDeskPublicEndpoints.getPublicEndpointSettings()` | `s.ReadPublicEndpointEnv()` |
 | `rustDeskPublicEndpoints.isEnvOverrideActive(settings)` | `IsEnvOverrideActive(settings)` |
 | `rustDeskPublicEndpoints.savePublicEndpointSettings(body fields)` | `s.SavePublicEndpointSettings(PublicEndpointsInput{...})`, fields through `Field(body, key)` |
 | `serverConnectionConfig.getConnectionMode()` | `s.GetConnectionMode(ctx)` |
 | `serverConnectionConfig.detectDeploymentSource()` | `s.DetectDeploymentSource()` |
 | `serverConnectionConfig.setConnectionMode(body fields)` | `s.SetConnectionMode(ctx, ConnectionInput{...})`, fields through `Field(body, key)`; the answer is `write.Object()` |
 | `serverConnectionConfig.restartServer()` | `s.RestartServer(ctx)` |
-| `upsertEnvKey`, `parseEnvLines`, `mergeEnv`, `mergeEnvFile`, `buildEnvSubstitutions`, `applySubstitutions` | `UpsertEnvKey`, `ParseEnvLines`, `MergeEnv`, `MergeEnvFile`, `BuildEnvSubstitutions`, `ApplySubstitutions` |
+| `upsertEnvKey`, `parseEnvLines`, `mergeEnv`, `mergeEnvFile`, `applySubstitutions` | `UpsertEnvKey`, `ParseEnvLines`, `MergeEnv`, `MergeEnvFile`, `ApplySubstitutions` |
 | `readProductVersion`, `readEmbeddedServerVersion`, `readPackageJsonVersion` | `ReadProductVersion`, `ReadEmbeddedServerVersion`, `ReadPackageJSONVersion` |
 
 A query parameter counts only when it is a string: `typeof req.query.host
@@ -74,7 +74,7 @@ it gave none: a route can then wait for two requests of up to 5 seconds.
 
 | Route | Calls |
 |---|---|
-| `GET /api/panel/pairing/host` (43) | none. Node asks `rustDeskPublicEndpointsService.getPublicEndpoints`, which does not exist, so the answer is always `{success: true, host: ""}` (BUGS SI1). Keep `""` until the bug is fixed; the fix is `s.GetPublicEndpointSettings()` and `PublicServerID` or `PublicAPIURL` |
+| `GET /api/panel/pairing/host` (43) | none. Node asks `rustDeskPublicEndpointsService.getPublicEndpoints`, which does not exist, so the answer is always `{success: true, host: ""}` (BUGS SI1). Keep `""` until the bug is fixed; the fix is `s.ReadPublicEndpointEnv()` and `PublicServerID` or `PublicAPIURL` |
 | `GET /api/panel/pairing/codes` (48), `POST` (62), `DELETE /api/panel/pairing/codes/:id` (97) | none of this package (`goapi` and the audit log) |
 
 ## settings (`routes/settings.routes.js`)
@@ -87,7 +87,7 @@ it gave none: a route can then wait for two requests of up to 5 seconds.
 | `GET /api/settings/connection-mode` (2275) | `GetConnectionMode`, then `GET /health` on the server (5 s) for `runtime: health.connection or null`, `DetectDeploymentSource`. `data` is the settings' eight fields, then `deployment`, `runtime`. An error of `GetConnectionMode` is a 500 with its message |
 | `PUT /api/settings/connection-mode` (2302) | `GetConnectionMode` (for the rollback), `SetConnectionMode`. `data` is `write.Object()` with `Set("restartRequired", pending)`; `pending` comes from the restart coordinator unless `write.Source` is `go-api`. Rollback descriptor: `previous.ConnectionMode`, later replayed with `SetConnectionMode(ctx, mode.Input())`. Audit text: `Connection mode set to <mode>, logged_in_only_initiator=<Y or N>, operator_only_outbound=<Y or N> (<source>)` from `write.Settings`. Errors: `ErrNotConfigurable` is 400 `settings.connection_mode_not_configurable`, `ErrComposeServerNotFound` is 400 `settings.connection_mode_compose_error`, anything else 500 with the error's message |
 | `POST /api/settings/connection-mode/restart` (2367) | through the restart coordinator: `RestartServer` |
-| `GET /api/settings/public-endpoints` (2388) | `GetPublicEndpointSettings`, `IsEnvOverrideActive`; `data` is the three settings, then `env_override_active` |
+| `GET /api/settings/public-endpoints` (2388) | `ReadPublicEndpointEnv`, `IsEnvOverrideActive`; `data` is the three settings, then `env_override_active` |
 | `PUT /api/settings/public-endpoints` (2407) | `SavePublicEndpointSettings`, `IsEnvOverrideActive`. Audit text: `RustDesk public endpoints updated (ID=<id or ->, relay=<relay or ->, api=<api or ->)`. `ErrInvalidPublicHost` is 400 `settings.public_endpoints_invalid_host`, `ErrInvalidPublicAPIURL` is 400 `settings.public_endpoints_invalid_api_url`, anything else 500 with the error's message |
 
 ## Other groups
@@ -102,7 +102,7 @@ it gave none: a route can then wait for two requests of up to 5 seconds.
 | rustdesk-api | `GET /api/server-key` (1624), `GET /api/server-key/fingerprint` (1639), on the console port and on the client API port in legacy mode | `ResolvePublicKey` |
 | commercialization | billing clock settings (`services/billingClockConfigService.js`) | `UpsertEnvKey` five times on the console's `.env`, `RestartServer` |
 | restart (`services/restartCoordinator.js`) | rollback and confirm | `SetConnectionMode(ctx, mode.Input())`, `RestartServer` |
-| updater (`services/updateService.js`) | channel, web app folder, env merge, build | `UpsertEnvKey`, `ParseEnvLines`, `MergeEnvFile`, `BuildEnvSubstitutions`, `ReadProductVersion`, `ReadEmbeddedServerVersion` |
+| updater (`services/updateService.js`) | channel, web app folder, env merge, build | `UpsertEnvKey`, `ParseEnvLines`, `MergeEnvFile`, `ReadProductVersion`, `ReadEmbeddedServerVersion` |
 | generator worker (`services/clientTemplateWorker.js`) | Companion build | `ResolvePublicKey`; `services/customTxtBuilder.js`, which is not in this package |
 | installers | `scripts/merge-env.js`, called by `neodesk.sh` | `MergeEnvFile`; needs a command of the server binary when Node goes |
 | config (`config/config.js`) | start | `ReadProductVersion(fs, projectRoot, consoleDir, "0.0.0")` for the app version |
