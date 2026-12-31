@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -92,7 +93,7 @@ func registerDevice(t *testing.T, database db.Database) (string, ed25519.PublicK
 	if err != nil {
 		t.Fatalf("device key: %v", err)
 	}
-	deviceID := "attestdev" + itoa(attestDeviceSeq.Add(1))
+	deviceID := "attestdev" + strconv.FormatUint(attestDeviceSeq.Add(1), 10)
 	if err := database.UpsertPeer(&db.Peer{ID: deviceID, UUID: "u-" + deviceID, PK: pub, Hostname: "office-pc"}); err != nil {
 		t.Fatalf("UpsertPeer: %v", err)
 	}
