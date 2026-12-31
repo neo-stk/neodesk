@@ -49,6 +49,9 @@ var fixedWhere = []struct {
 	match func(v vector) bool
 	fix   func(v *vector)
 }{
+	// Share links are gone: the refusal names the guest token only.
+	{"mesh-share", func(v vector) bool { return v.Body == `{"error":"guest token or mesh_share required"}` },
+		func(v *vector) { v.Body = `{"error":"guest token required"}` }},
 	// RV111: an account whose role is no guest admin takes back a link
 	// only after the list showed the link is not another account's. The
 	// lists of the vectors hold no link, so the delete goes on as before

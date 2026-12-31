@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} kuruluş daveti",
     "made_pairing_codes_many": "{count} eşleştirme kodu",
     "made_pairing_codes_one": "{count} eşleştirme kodu",
-    "made_share_links_many": "{count} misafir masaüstü bağlantısı",
-    "made_share_links_one": "{count} misafir masaüstü bağlantısı",
     "made_support_sessions_many": "{count} destek oturumu",
     "made_support_sessions_one": "{count} destek oturumu",
     "made_title": "Belirteç oluşturuldu",

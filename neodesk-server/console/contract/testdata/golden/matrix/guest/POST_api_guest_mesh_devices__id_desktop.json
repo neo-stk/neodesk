@@ -35,7 +35,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "guest token or mesh_share required"
+     "error": "guest token required"
     }
    }
   },
@@ -73,7 +73,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "guest token or mesh_share required"
+     "error": "guest token required"
     }
    }
   }

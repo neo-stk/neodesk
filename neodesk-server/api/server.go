@@ -64,7 +64,7 @@ var configKeyRegexp = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
 // configKeyIsSecret reports whether a server_config key holds a secret or a
 // credential: the token signing secret, private keys, passwords, device
 // keys and second-factor secrets, pairing codes, quick support sessions
-// and share links. The generic config routes neither answer nor write such
+// and the desktop links of earlier versions. The generic config routes neither answer nor write such
 // a key; the routes that own them do.
 func configKeyIsSecret(key string) bool {
 	k := strings.ToLower(key)
@@ -1015,7 +1015,6 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/mesh/devices/{id}/terminal", s.requirePermission(auth.PermMeshTerminal, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshTerminalTunnel, "mesh")))))
 	mux.HandleFunc("POST /api/mesh/devices/{id}/files", s.requirePermission(auth.PermMeshFiles, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshFilesTunnel, "mesh")))))
 	mux.HandleFunc("POST /api/mesh/devices/{id}/share", s.requirePermission(auth.PermDeviceConnect, s.requirePermission(auth.PermGuestCreate, s.scopedDevice(s.unblocked("id", s.atDevice(s.handleMeshShareCreate, "mesh"))))))
-	mux.HandleFunc("GET /api/mesh/share/validate", s.handleMeshShareValidate)
 
 	// Guest Access Links (temporary NeoDesk Viewer allowlist links)
 	mux.HandleFunc("POST /api/guest/access-links", s.requirePermission(auth.PermGuestCreate, s.handleGuestAccessCreate))

@@ -15,17 +15,16 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
-// refusedTokens are the requests of testdata/crashes.json whose guest or
-// share token is no text: the Go console refuses them with 400 (MC1), as
+// refusedTokens are the requests of testdata/crashes.json whose guest
+// token is no text: the Go console refuses them with 400 (MC1), as
 // the guest and MeshCentral routes refuse such a token; and a transport
 // that is no text, refused with 400 as well (RM13).
 var refusedTokens = map[string]string{
-	"/api/remote/viewer/dev-1?guest[toString]=1":      `{"error":"Invalid guest token"}`,
-	"/api/remote/viewer/dev-1?t[toString]=1":          `{"error":"Invalid guest token"}`,
-	"/api/remote/viewer/dev-1?mesh_share[toString]=1": `{"error":"Invalid share token"}`,
-	"/api/remote/guest-info?t[toString]=1":            `{"error":"Invalid guest token"}`,
-	"/api/remote/guest-info?guest[toString]=1":        `{"error":"Invalid guest token"}`,
-	"/api/remote/viewer/dev-1?transport[toString]=1":  `{"success":false,"code":"invalid_query","error":"Invalid transport"}`,
+	"/api/remote/viewer/dev-1?guest[toString]=1":     `{"error":"Invalid guest token"}`,
+	"/api/remote/viewer/dev-1?t[toString]=1":         `{"error":"Invalid guest token"}`,
+	"/api/remote/guest-info?t[toString]=1":           `{"error":"Invalid guest token"}`,
+	"/api/remote/guest-info?guest[toString]=1":       `{"error":"Invalid guest token"}`,
+	"/api/remote/viewer/dev-1?transport[toString]=1": `{"success":false,"code":"invalid_query","error":"Invalid transport"}`,
 }
 
 // TestRequestsThatEndedNode sends the requests that ended the Node

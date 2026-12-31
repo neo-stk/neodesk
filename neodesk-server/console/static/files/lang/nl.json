@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "{count} uitnodiging voor een organisatie",
     "made_pairing_codes_many": "{count} koppelcodes",
     "made_pairing_codes_one": "{count} koppelcode",
-    "made_share_links_many": "{count} gast-desktoplinks",
-    "made_share_links_one": "{count} gast-desktoplink",
     "made_support_sessions_many": "{count} supportsessies",
     "made_support_sessions_one": "{count} supportsessie",
     "made_title": "Token gemaakt",

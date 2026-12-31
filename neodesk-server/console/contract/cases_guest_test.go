@@ -174,22 +174,6 @@ func init() {
 			Query: url.Values{"guest": {"abc"}}, Body: empty,
 		},
 		contract.Case{
-			Name: "desktop-unknown-share", Method: "POST", Path: desktop,
-			Query: url.Values{"mesh_share": {"abc"}}, Body: empty,
-		},
-		contract.Case{
-			Name: "desktop-guest-before-share", Method: "POST", Path: desktop,
-			Query: url.Values{"mesh_share": {"abc"}, "t": {"abc"}}, Body: empty, Roles: ends,
-		},
-		contract.Case{
-			Name: "desktop-blank-tokens", Method: "POST", Path: desktop,
-			Query: url.Values{"mesh_share": {" "}, "guest": {" "}}, Body: empty, Roles: ends,
-		},
-		contract.Case{
-			Name: "desktop-share-as-list", Method: "POST", Path: desktop,
-			Query: url.Values{"mesh_share[]": {"abc"}}, Body: empty, Roles: ends,
-		},
-		contract.Case{
 			Name: "desktop-without-csrf-token", Method: "POST", Path: desktop, NoCSRF: true,
 			Query: url.Values{"guest": {"abc"}}, Body: empty, Roles: few,
 		},

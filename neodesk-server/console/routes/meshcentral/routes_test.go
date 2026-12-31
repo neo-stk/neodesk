@@ -305,7 +305,7 @@ func TestDeviceIDIsOneEscapedSegment(t *testing.T) {
 	}
 	for _, id := range []string{"%2e", "%2e%2e"} {
 		expect(t, "desktop "+id, w.do("admin", "POST", "/api/mesh/devices/"+id+"/desktop", "{}"), 400, `{"error":"Invalid device id"}`)
-		expect(t, "desktop by link "+id, w.do("", "POST", "/api/mesh/devices/"+id+"/desktop?mesh_share=abc", "{}"), 400, `{"error":"Invalid device id"}`)
+		expect(t, "desktop by link "+id, w.do("", "POST", "/api/mesh/devices/"+id+"/desktop?guest=abc", "{}"), 400, `{"error":"Invalid device id"}`)
 		if got := w.sent(); got != "" {
 			t.Errorf("desktop %s: the API server got %q", id, got)
 		}
@@ -459,34 +459,14 @@ func TestTheMSHFileNamesTheConsolesPublicAddress(t *testing.T) {
 	}
 }
 
-func TestValidateShare(t *testing.T) {
-	w := newWorld(t, func(string, string) answer {
-		return jsonAnswer(403, `{"error":"invalid or expired share link","valid":"false"}`)
-	})
-	const refused = `{"error":"invalid or expired share link","valid":"false"}`
-	cases := []struct{ query, sent string }{
-		{"", "GET /mesh/share/validate"},
-		{"?token=abc&peer_id=900100001", "GET /mesh/share/validate?token=abc&peer_id=900100001"},
-		{"?peer_id=1&x=y&token=a", "GET /mesh/share/validate?peer_id=1&token=a"},
-	}
-	for _, role := range []string{"", "viewer"} {
-		for _, c := range cases {
-			expect(t, "validate "+c.query, w.do(role, "GET", "/api/mesh/share/validate"+c.query, ""), 403, refused)
-			if got := w.sent(); got != c.sent {
-				t.Errorf("validate %q: the API server got %q, want %q", c.query, got, c.sent)
-			}
-		}
-	}
-}
-
-// TestOnlyKnownParametersGoOn: the agent file, the share link check and
-// the desktop route with a link hand on only the parameters the API
+// TestOnlyKnownParametersGoOn: the agent file and the desktop
+// route with a guest link hand on only the parameters the API
 // server reads, each as one text, and refuse a list or an object among
 // them with 400, where the old console wrote "a,b" or "[object Object]"
 // or failed with 500 (BUGS.md MC2).
 func TestOnlyKnownParametersGoOn(t *testing.T) {
 	w := newWorld(t, func(_, path string) answer {
-		if path == "/mesh/share/validate" {
+		if path == "/guest/access-links/validate" {
 			return jsonAnswer(200, `{"valid":true}`)
 		}
 		return jsonAnswer(200, `{"relay_id":"r1"}`)
@@ -499,17 +479,10 @@ func TestOnlyKnownParametersGoOn(t *testing.T) {
 		{"GET /api/mesh/download.msh?mesh_id[x]=1", "400 mesh_id", ""},
 		{"GET /api/mesh/download.msh?mesh_server[toString]=x", "200", "GET /mesh/download.msh?mesh_server=wss%3A%2F%2Fexample.com%2Fagent.ashx"},
 		{"GET /api/mesh/download.msh?other[]=1&name=n", "200", "GET /mesh/download.msh?name=n&mesh_server=wss%3A%2F%2Fexample.com%2Fagent.ashx"},
-		{"GET /api/mesh/share/validate?token=t&peer_id=p&relay_base=x", "200", "GET /mesh/share/validate?token=t&peer_id=p"},
-		{"GET /api/mesh/share/validate?token[]=abc", "400 token", ""},
-		{"GET /api/mesh/share/validate?peer_id=1&peer_id=2", "400 peer_id", ""},
-		{"GET /api/mesh/share/validate?token[toString]=x", "400 token", ""},
-		{"POST /api/mesh/devices/d1/desktop?mesh_share=s&record=1&evil=1&relay_base=x", "200",
-			"GET /mesh/share/validate?token=s&peer_id=d1\nPOST /mesh/devices/d1/desktop?mesh_share=s&record=1&relay_base=x"},
-		{"POST /api/mesh/devices/d1/desktop?mesh_share=a&mesh_share=b", "400 mesh_share", ""},
-		{"POST /api/mesh/devices/d1/desktop?mesh_share=s&record[]=1", "400 record", ""},
-		{"POST /api/mesh/devices/d1/desktop?mesh_share=s&view_only[x]=1", "400 view_only", ""},
-		{"POST /api/mesh/devices/d1/desktop?mesh_share=s&x[toString]=1", "200",
-			"GET /mesh/share/validate?token=s&peer_id=d1\nPOST /mesh/devices/d1/desktop?mesh_share=s"},
+		{"POST /api/mesh/devices/d1/desktop?guest=s&record=1&evil=1&relay_base=x", "200",
+			"GET /guest/access-links/validate?token=s&peer_id=d1\nPOST /mesh/devices/d1/desktop?guest=s&record=1&relay_base=x"},
+		{"POST /api/mesh/devices/d1/desktop?guest=s&record[]=1", "400 record", ""},
+		{"POST /api/mesh/devices/d1/desktop?guest=s&view_only[x]=1", "400 view_only", ""},
 	} {
 		method, target, _ := strings.Cut(c.target, " ")
 		rec := w.do("admin", method, target, "")
@@ -526,78 +499,57 @@ func TestOnlyKnownParametersGoOn(t *testing.T) {
 }
 
 func TestDesktopWithALink(t *testing.T) {
-	share := jsonAnswer(403, `{"error":"invalid or expired share link","valid":"false"}`)
 	guest := jsonAnswer(200, `{"valid":false,"error":"expired"}`)
 	w := newWorld(t, func(method, path string) answer {
-		switch path {
-		case "/mesh/share/validate":
-			return share
-		case "/guest/access-links/validate":
+		if path == "/guest/access-links/validate" {
 			return guest
 		}
 		return jsonAnswer(200, `{"relay_id":"r1","browser_url":"/meshrelay.ashx?id=r1"}`)
 	})
 	const (
-		badShare = `{"error":"Invalid or expired share link"}`
 		badGuest = `{"error":"Invalid or expired guest link"}`
 		tunnel   = `{"relay_id":"r1","browser_url":"/meshrelay.ashx?id=r1"}`
 		device   = "/api/mesh/devices/d%201/desktop"
 	)
 	steps := []struct {
-		name         string
-		share, guest string
-		query        string
-		status       int
-		body         string
-		sent         string
+		name   string
+		guest  string
+		query  string
+		status int
+		body   string
+		sent   string
 	}{
-		{"an unknown share link", "", "", "?mesh_share=abc", 403, badShare,
-			"GET /mesh/share/validate?token=abc&peer_id=d+1"},
-		{"a share link the API server knows", `{"valid":true,"peer_id":"d 1","view_only":true}`, "", "?mesh_share=%20abc%20&record=1", 200, tunnel,
-			"GET /mesh/share/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?mesh_share=+abc+&record=1"},
-		{"valid has to be true-like", `{"valid":0}`, "", "?mesh_share=abc", 403, badShare,
-			"GET /mesh/share/validate?token=abc&peer_id=d+1"},
-		{"an answer that is no object", `"yes"`, "", "?mesh_share=abc", 403, badShare,
-			"GET /mesh/share/validate?token=abc&peer_id=d+1"},
-		{"a share token given twice", `{"valid":true}`, "", "?mesh_share=a&mesh_share=b", 400, `{"error":"Invalid query parameter: mesh_share"}`, ""},
-		{"the share link goes first", `{"valid":true}`, `{"valid":false}`, "?guest=g&mesh_share=s", 200, tunnel,
-			"GET /mesh/share/validate?token=s&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=g&mesh_share=s"},
-
-		{"an unknown guest link", "", `{"valid":false,"error":"expired"}`, "?guest=abc", 403, badGuest,
+		{"an unknown guest link", `{"valid":false,"error":"expired"}`, "?guest=abc", 403, badGuest,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1"},
-		{"a guest link", "", `{"valid":true,"view_only":false}`, "?guest=abc", 200, tunnel,
+		{"a guest link", `{"valid":true,"view_only":false}`, "?guest=abc", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=abc"},
 		// The API server checks a guest link and writes the tunnel to its
 		// creator only when the token comes as guest (BUGS.md MC3)
-		{"a guest link as t goes on as guest", "", `{"valid":true}`, "?t=abc&relay_base=/x", 200, tunnel,
+		{"a guest link as t goes on as guest", `{"valid":true}`, "?t=abc&relay_base=/x", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?relay_base=%2Fx&guest=abc"},
-		{"guest goes before t", "", `{"valid":true}`, "?t=tt&guest=gg", 200, tunnel,
+		{"guest goes before t", `{"valid":true}`, "?t=tt&guest=gg", 200, tunnel,
 			"GET /guest/access-links/validate?token=gg&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=gg"},
-		{"an empty guest takes the token of t", "", `{"valid":true}`, "?guest=&t=tt", 200, tunnel,
+		{"an empty guest takes the token of t", `{"valid":true}`, "?guest=&t=tt", 200, tunnel,
 			"GET /guest/access-links/validate?token=tt&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=tt"},
-		{"guest goes on as the token that was checked", "", `{"valid":true}`, "?guest=%20abc%20", 200, tunnel,
+		{"guest goes on as the token that was checked", `{"valid":true}`, "?guest=%20abc%20", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=abc"},
-		{"a link for watching adds view_only", "", `{"valid":true,"view_only":true}`, "?guest=abc", 200, tunnel,
+		{"a link for watching adds view_only", `{"valid":true,"view_only":true}`, "?guest=abc", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=abc&view_only=1"},
-		{"an empty view_only is replaced where it stands", "", `{"valid":true,"view_only":true}`, "?view_only=&guest=abc", 200, tunnel,
+		{"an empty view_only is replaced where it stands", `{"valid":true,"view_only":true}`, "?view_only=&guest=abc", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?view_only=1&guest=abc"},
-		{"a link for watching overrides the caller's view_only", "", `{"valid":true,"view_only":true}`, "?guest=abc&view_only=0", 200, tunnel,
+		{"a link for watching overrides the caller's view_only", `{"valid":true,"view_only":true}`, "?guest=abc&view_only=0", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=abc&view_only=1"},
-		{"a link for watching as t with view_only=0", "", `{"valid":true,"view_only":true}`, "?t=abc&view_only=0", 200, tunnel,
+		{"a link for watching as t with view_only=0", `{"valid":true,"view_only":true}`, "?t=abc&view_only=0", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?view_only=1&guest=abc"},
-		{"a link that allows control keeps the caller's view_only", "", `{"valid":true,"view_only":false}`, "?t=abc&view_only=0", 200, tunnel,
+		{"a link that allows control keeps the caller's view_only", `{"valid":true,"view_only":false}`, "?t=abc&view_only=0", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?view_only=0&guest=abc"},
-		{"a guest link the API server refuses outright", "", `!403`, "?guest=abc", 403, badGuest,
+		{"a guest link the API server refuses outright", `!403`, "?guest=abc", 403, badGuest,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1"},
-		{"another parameter that has no text is left out", "", `{"valid":true}`, "?guest=abc&x[toString]=1", 200, tunnel,
+		{"another parameter that has no text is left out", `{"valid":true}`, "?guest=abc&x[toString]=1", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=abc"},
 	}
 	for _, role := range []string{"", "viewer", "admin"} {
 		for _, s := range steps {
-			share = jsonAnswer(403, `{"error":"invalid or expired share link","valid":"false"}`)
-			if s.share != "" {
-				share = jsonAnswer(200, s.share)
-			}
 			guest = jsonAnswer(200, s.guest)
 			if s.guest == "!403" {
 				guest = jsonAnswer(403, `{"error":"forbidden"}`)
@@ -612,7 +564,7 @@ func TestDesktopWithALink(t *testing.T) {
 
 func TestDesktopWithoutALinkNeedsTheSession(t *testing.T) {
 	w := newWorld(t, func(string, string) answer { return jsonAnswer(200, `{"relay_id":"r1"}`) })
-	for _, query := range []string{"", "?mesh_share=&guest=", "?mesh_share=%20&t=%09", "?mesh_share[]=&guest[]=%20", "?record=1&view_only=1"} {
+	for _, query := range []string{"", "?guest=", "?t=%09", "?guest[]=%20", "?record=1&view_only=1", "?mesh_share=abc"} {
 		target := "/api/mesh/devices/d1/desktop" + query
 		expect(t, "signed out "+query, w.do("", "POST", target, "{}"), 401, `{"success":false,"error":"Unauthorized. Please log in.","code":"session_required"}`)
 		expect(t, "viewer "+query, w.do("viewer", "POST", target, "{}"), 403, `{"success":false,"error":"Permission denied: device.connect"}`)
@@ -663,14 +615,11 @@ func TestDesktopForASessionPassesTheTunnelFlags(t *testing.T) {
 // for anyone: the same answer the guest routes give.
 func TestDesktopTokenWithoutATextIsRefused(t *testing.T) {
 	w := newWorld(t, notConnected)
-	const badShare, badGuest = `{"error":"Invalid share token"}`, `{"error":"Invalid guest token"}`
+	const badGuest = `{"error":"Invalid guest token"}`
 	cases := []struct{ query, body string }{
-		{"mesh_share[toString]=x", badShare},
 		{"guest[toString]=x", badGuest},
 		{"t[toString]=x", badGuest},
 		{"guest[]=a&guest[][toString]=x", badGuest},
-		{"mesh_share=abc&t[toString]=x", badGuest},
-		{"mesh_share[toString]=x&guest[toString]=x", badShare},
 	}
 	for _, role := range []string{"", "operator"} {
 		for _, c := range cases {
@@ -690,17 +639,15 @@ func TestDesktopTokenWithoutATextIsRefused(t *testing.T) {
 func TestLinkRoutesAreRateLimitedBeforeAnythingElse(t *testing.T) {
 	w := newLimitedWorld(t, notConnected, "2")
 	for i := 0; i < 2; i++ {
-		if rec := w.do("", "GET", "/api/mesh/share/validate", ""); rec.Code != 400 || rec.Header().Get("RateLimit-Limit") != "2" {
+		if rec := w.do("", "POST", "/api/mesh/devices/d1/desktop", "{}"); rec.Code != 401 || rec.Header().Get("RateLimit-Limit") != "2" {
 			t.Fatalf("request %d: %d %v", i+1, rec.Code, rec.Header())
 		}
 	}
 	w.sent()
 	const tooMany = `{"success":false,"error":"Too many remote page requests. Please slow down."}`
-	expect(t, "third validate", w.do("", "GET", "/api/mesh/share/validate", ""), 429, tooMany)
-	// The desktop route shares the budget, and the limit answers before
-	// the session is looked at
+	// The limit answers before the session is looked at
 	expect(t, "desktop signed out", w.do("", "POST", "/api/mesh/devices/d1/desktop", "{}"), 429, tooMany)
-	expect(t, "desktop with a link", w.do("", "POST", "/api/mesh/devices/d1/desktop?mesh_share=abc", "{}"), 429, tooMany)
+	expect(t, "desktop with a link", w.do("", "POST", "/api/mesh/devices/d1/desktop?guest=abc", "{}"), 429, tooMany)
 	if got := w.sent(); got != "" {
 		t.Errorf("a limited request reached the API server: %s", got)
 	}

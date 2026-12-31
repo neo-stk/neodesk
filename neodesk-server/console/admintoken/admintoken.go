@@ -44,7 +44,7 @@
 //   - an optional allow list of addresses and networks;
 //   - an expiry of at most a year, and revocation;
 //   - what it made that outlives a request (guest links, device tokens,
-//     support sessions, codes, share links, organization invitations)
+//     support sessions, codes, organization invitations)
 //     ends with it: at a revoke, an expiry or the deletion of its row
 //     (ends.go).
 //

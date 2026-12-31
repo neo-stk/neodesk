@@ -576,8 +576,6 @@
     "made_organization_invitations_one": "{count} invitación a una organización",
     "made_pairing_codes_many": "{count} códigos de emparejamiento",
     "made_pairing_codes_one": "{count} código de emparejamiento",
-    "made_share_links_many": "{count} enlaces de escritorio para invitado",
-    "made_share_links_one": "{count} enlace de escritorio para invitado",
     "made_support_sessions_many": "{count} sesiones de soporte",
     "made_support_sessions_one": "{count} sesión de soporte",
     "made_title": "Token creado",

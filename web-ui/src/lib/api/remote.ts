@@ -15,8 +15,6 @@ const Caps = v.looseObject({
 	cdap_connected: v.optional(v.boolean()),
 	mesh_connected: v.optional(v.boolean()),
 	device_type: v.optional(v.string()),
-	mesh_share: v.optional(v.boolean()),
-	mesh_view_only: v.optional(v.boolean()),
 	remote_target: v.optional(v.boolean()),
 	remote_protocol: v.optional(v.string()),
 	remote_target_config: v.optional(v.nullable(v.record(v.string(), v.unknown()))),
@@ -42,7 +40,7 @@ export const ViewerData = v.object({
 export type ViewerData = v.InferOutput<typeof ViewerData>;
 
 /** The page's query parameters the server reads (guest link, mesh share, transport, dev mock) */
-export const VIEWER_QUERY = ['guest', 't', 'mesh_share', 'transport', 'mock', 'scenario'] as const;
+export const VIEWER_QUERY = ['guest', 't', 'transport', 'mock', 'scenario'] as const;
 
 /** GET /api/remote/viewer/:id; 401 and 403 come back as ApiError (no sign-in redirect here) */
 export function getViewerData(deviceId: string, search: string, signal?: AbortSignal): Promise<ViewerData> {

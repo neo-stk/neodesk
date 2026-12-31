@@ -582,8 +582,6 @@
     "made_organization_invitations_one": "{count} inbjudan till en organisation",
     "made_pairing_codes_many": "{count} parkopplingskoder",
     "made_pairing_codes_one": "{count} parkopplingskod",
-    "made_share_links_many": "{count} gäst-skrivbordslänkar",
-    "made_share_links_one": "{count} gäst-skrivbordslänk",
     "made_support_sessions_many": "{count} supportsessioner",
     "made_support_sessions_one": "{count} supportsession",
     "made_title": "Token skapat",

@@ -353,7 +353,6 @@
   {"id":"GET /api/mesh/recordings","method":"GET","path":"/api/mesh/recordings","app":"console","group":"meshcentral","csrf":"gate","file":"routes/meshcentral.routes.js"},
   {"id":"GET /api/mesh/recordings/:id","method":"GET","path":"/api/mesh/recordings/:id","app":"console","group":"meshcentral","csrf":"gate","file":"routes/meshcentral.routes.js"},
   {"id":"GET /api/mesh/server-id","method":"GET","path":"/api/mesh/server-id","app":"console","group":"meshcentral","csrf":"gate","file":"routes/meshcentral.routes.js"},
-  {"id":"GET /api/mesh/share/validate","method":"GET","path":"/api/mesh/share/validate","app":"console","group":"meshcentral","csrf":"gate","file":"routes/meshcentral.routes.js"},
   {"id":"GET /api/mesh/status","method":"GET","path":"/api/mesh/status","app":"console","group":"meshcentral","csrf":"gate","file":"routes/meshcentral.routes.js"},
   {"id":"GET /api/session/recordings","method":"GET","path":"/api/session/recordings","app":"console","group":"meshcentral","csrf":"gate","file":"routes/meshcentral.routes.js"},
   {"id":"POST /api/network/http","method":"POST","path":"/api/network/http","app":"console","group":"network","csrf":"gate","file":"routes/network.routes.js"},

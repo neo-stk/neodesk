@@ -211,7 +211,6 @@ var noCheckHere = map[string]string{
 	"POST /api/auth/oidc/exchange":                  "public: sign-in",
 	"GET /api/auth/sso/status":                      "public: sign-in page",
 	"GET /api/panel/catalog":                        "every signed-in account reads its own navigation",
-	"GET /api/mesh/share/validate":                  "public: a share link's token",
 	"GET /api/guest/access-links/validate":          "public: a guest link's token",
 	"GET /api/guest/access-links/peers":             "public: a guest link's token",
 	"GET /ws/nd-mgmt/{device_id}":                   "device: the device's own token",

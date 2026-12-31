@@ -14999,10 +14999,6 @@
    "reason": "The RustDesk client API: desktop clients call it with their own sign-in."
   },
   {
-   "route": "GET /api/mesh/share/validate",
-   "reason": "Used by the person who got a link or the device that joins with it, not by an admin."
-  },
-  {
    "route": "GET /api/nd",
    "reason": "Called by NeoDesk agents and clients with a device token, not by people."
   },

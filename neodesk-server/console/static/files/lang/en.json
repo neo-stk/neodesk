@@ -576,8 +576,6 @@
         "made_organization_invitations_one": "{count} organization invitation",
         "made_pairing_codes_many": "{count} pairing codes",
         "made_pairing_codes_one": "{count} pairing code",
-        "made_share_links_many": "{count} guest desktop links",
-        "made_share_links_one": "{count} guest desktop link",
         "made_support_sessions_many": "{count} support sessions",
         "made_support_sessions_one": "{count} support session",
         "made_title": "Token made",

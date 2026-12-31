@@ -7,18 +7,13 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
 )
 
 // grants are what the access check of the viewer found besides a session:
-// a guest link (req.guestGrant, req.guestToken) and a share link of a
-// mesh device (req.meshShareGrant).
+// a guest link (req.guestGrant, req.guestToken).
 type grants struct {
 	guest      *guestaccess.Grant
-	meshShare  any
-	hasShare   bool
 	guestToken string
 	// session says the account's session let the request through, so the
 	// account's device scope decides too.
@@ -52,7 +47,6 @@ type tokenFailure struct {
 
 var (
 	badGuestToken = tokenFailure{Error: "Invalid guest token"}
-	badShareToken = tokenFailure{Error: "Invalid share token"}
 )
 
 // guestDenied is the answer to an explicit guest link that does not
@@ -73,14 +67,12 @@ type guestDenied struct {
 //     device; it is stored in the guest cookie. A link from the query
 //     that is not good answers 403 guest_denied, one from the cookie only
 //     is ignored;
-//   - a share link of a mesh device (?mesh_share=) the API server finds
-//     good for this device;
 //   - else the remote client's guard with device.connect.
 //
 // An id that starts with rt_ is a remote target when the API server has
 // a target of that id, else a device: the signal server takes such ids
-// for devices too. A guest token (query or cookie) or share token that
-// cannot be turned into text is refused with 400. Where a session lets
+// for devices too. A guest token (query or cookie) that cannot be turned
+// into text is refused with 400. Where a session lets
 // the request through, the viewer checks the account's device scope as
 // well.
 func (h *handlers) requireRemoteAccess(next http.Handler) http.Handler {
@@ -143,25 +135,6 @@ func (h *handlers) requireRemoteAccess(next http.Handler) http.Handler {
 			h.log.Debug("Stale guest cookie ignored; falling through to console sign-in")
 		}
 
-		share, ok := queryText(reqquery.Of(r), "mesh_share", "")
-		if !ok {
-			kit.JSON(w, r, http.StatusBadRequest, badShareToken)
-			return
-		}
-		if share = jsbind.Trim(share); share != "" && deviceID != "" {
-			resp, err := h.d.GoAPI.Get(r.Context(), "/mesh/share/validate", goapi.Query("token", share), goapi.Query("peer_id", deviceID))
-			if err == nil {
-				data := resp.Data()
-				if !goapi.Truthy(data) {
-					data = goapi.NewObject()
-				}
-				if goapi.Truthy(goapi.Dig(data, "valid")) {
-					g.meshShare, g.hasShare = data, true
-					next.ServeHTTP(w, r)
-					return
-				}
-			}
-		}
 		g.session = true
 		h.d.RequireViewerAuth("device.connect")(next).ServeHTTP(w, r)
 	})

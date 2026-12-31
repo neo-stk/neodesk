@@ -31,7 +31,6 @@ export const Made = v.object({
 	support_sessions: Count,
 	invites: Count,
 	pairing_codes: Count,
-	share_links: Count,
 	organization_invitations: Count
 });
 export type Made = v.InferOutput<typeof Made>;
@@ -42,7 +41,6 @@ const NOTHING_MADE: Made = {
 	support_sessions: 0,
 	invites: 0,
 	pairing_codes: 0,
-	share_links: 0,
 	organization_invitations: 0
 };
 

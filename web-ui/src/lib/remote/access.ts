@@ -1,7 +1,7 @@
 /**
  * Who may open which session in the viewer, and over which transport.
  * The server decides (GET /api/remote/viewer/:id); this only keeps the
- * page from offering what a guest link or a mesh share does not allow.
+ * page from offering what a guest link does not allow.
  */
 
 import type { Transport } from './states.ts';
@@ -12,8 +12,6 @@ export interface ViewerCapabilities {
 	cdap_connected?: boolean;
 	mesh_connected?: boolean;
 	device_type?: string;
-	mesh_share?: boolean;
-	mesh_view_only?: boolean;
 	remote_target?: boolean;
 	remote_protocol?: string;
 	remote_target_config?: Record<string, unknown> | null;
@@ -35,30 +33,25 @@ export function transportOf(caps: ViewerCapabilities | null | undefined): Transp
 	return 'rd';
 }
 
-/** A guest link or a mesh share: no console session behind the viewer */
+/** A guest link: no console session behind the viewer */
 export function isGuestMode(caps: ViewerCapabilities | null | undefined): boolean {
-	return !!(caps?.guest_access || caps?.mesh_share);
+	return !!caps?.guest_access;
 }
 
 export function isViewOnlyGuest(caps: ViewerCapabilities | null | undefined): boolean {
-	return !!(caps?.guest_view_only || caps?.mesh_view_only);
+	return !!caps?.guest_view_only;
 }
 
-export function guestAllowedIds(caps: ViewerCapabilities | null | undefined, initialId: string): string[] {
+export function guestAllowedIds(caps: ViewerCapabilities | null | undefined): string[] {
 	if (Array.isArray(caps?.guest_peer_ids) && caps.guest_peer_ids.length)
 		return caps.guest_peer_ids.map(String);
-	if (caps?.mesh_share && initialId) return [initialId];
 	return [];
 }
 
 /** Outside guest mode every ID may be tried (the server checks); a guest only the link's devices */
-export function peerAllowed(
-	caps: ViewerCapabilities | null | undefined,
-	initialId: string,
-	id: string
-): boolean {
+export function peerAllowed(caps: ViewerCapabilities | null | undefined, id: string): boolean {
 	if (!isGuestMode(caps)) return true;
-	return guestAllowedIds(caps, initialId).includes(String(id));
+	return guestAllowedIds(caps).includes(String(id));
 }
 
 /** `#add=<id>`: open a second session tab from the link */

@@ -71,10 +71,9 @@ type accessRule struct {
 }
 
 // credentialRows are the rows of server_config that let somebody in:
-// invites and pairing codes, guest links, quick support sessions and
-// shared sessions.
+// invites and pairing codes, guest links and quick support sessions.
 const credentialRows = `(substr(key, 1, 13) = 'pairing_code_' OR substr(key, 1, 4) = 'gal_'
-	OR substr(key, 1, 16) = 'support_session_' OR substr(key, 1, 11) = 'mesh_share_')`
+	OR substr(key, 1, 16) = 'support_session_')`
 
 var accessRules = map[string]*accessRule{}
 

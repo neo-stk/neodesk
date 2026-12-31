@@ -52,8 +52,6 @@ type capabilities struct {
 	CDAPConnected      bool          `json:"cdap_connected"`
 	MeshConnected      bool          `json:"mesh_connected"`
 	DeviceType         string        `json:"device_type"`
-	MeshShare          bool          `json:"mesh_share"`
-	MeshViewOnly       bool          `json:"mesh_view_only"`
 	RemoteTarget       bool          `json:"remote_target"`
 	RemoteProtocol     string        `json:"remote_protocol"`
 	RemoteTargetConfig *goapi.Object `json:"remote_target_config"`
@@ -152,8 +150,6 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 		}
 		caps.DeviceType = text
 	}
-	caps.MeshShare = g.hasShare
-	caps.MeshViewOnly = goapi.Truthy(goapi.Dig(g.meshShare, "view_only"))
 	caps.RemoteTarget = target
 	if target {
 		caps.RemoteProtocol = caps.Transport
