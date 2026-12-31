@@ -4862,7 +4862,8 @@
     "audit_devices_unknown": "Enhetene dine kunne ikke leses, så ingen oppføringer vises. Prøv igjen.",
     "audit_verify_limited": "Bare en konto som ser alle enheter, kan kontrollere hele loggen.",
     "unauthorized": "Logg inn for å fortsette.",
-    "unreached_title": "Siden ble ikke lastet inn"
+    "unreached_title": "Siden ble ikke lastet inn",
+    "table_damaged": "Databasetabellen {table} er skadet, så dette virker ikke. En administrator må reparere databasen."
   },
   "failure": {
     "billing_blocked": {

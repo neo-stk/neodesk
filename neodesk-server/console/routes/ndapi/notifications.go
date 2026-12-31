@@ -197,8 +197,9 @@ func (h *handlers) notifications(w http.ResponseWriter, r *http.Request) {
 		at, _ := jsreq.ParseDate(jsreq.String(item.Get("created_at")), time.UTC)
 		all = append(all, entry{obj: item, at: float64(at)})
 	}
+	// A damaged tickets table leaves the other notifications
 	ticketNotices, err := tickets.Notices(r, h.d)
-	if err != nil {
+	if err := h.d.Store.SkipDamaged("tickets", err); err != nil {
 		h.serverError(w, r, "List notifications error:", err, "Failed to list notifications")
 		return
 	}
@@ -256,8 +257,9 @@ func (h *handlers) markAllRead(w http.ResponseWriter, r *http.Request) {
 	for _, item := range h.registrationNotifications(r, map[string]bool{}) {
 		ids = append(ids, jsreq.String(item.Get("id")))
 	}
+	// A damaged tickets table leaves the other notifications
 	ticketNotices, err := tickets.Notices(r, h.d)
-	if err != nil {
+	if err := h.d.Store.SkipDamaged("tickets", err); err != nil {
 		h.serverError(w, r, "Mark all read error:", err, "Failed to mark all notifications read")
 		return
 	}

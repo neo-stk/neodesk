@@ -4862,7 +4862,8 @@
     "audit_devices_unknown": "Không đọc được các thiết bị của bạn nên không hiển thị mục nào. Hãy thử lại.",
     "audit_verify_limited": "Chỉ tài khoản xem được mọi thiết bị mới có thể kiểm tra toàn bộ nhật ký.",
     "unauthorized": "Đăng nhập để tiếp tục.",
-    "unreached_title": "Trang chưa được tải"
+    "unreached_title": "Trang chưa được tải",
+    "table_damaged": "Bảng cơ sở dữ liệu {table} bị hỏng nên chức năng này không hoạt động. Quản trị viên phải sửa cơ sở dữ liệu."
   },
   "failure": {
     "billing_blocked": {

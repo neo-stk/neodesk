@@ -128,6 +128,15 @@ func Fresh(r *http.Request, etag string, lastModified time.Time) bool {
 	return true
 }
 
+type failureKey struct{}
+
+// WithServerFailure gives a request an answer for its failures: known is
+// asked at a 500 and returns the body that says what is wrong, or nil for
+// the route's own.
+func WithServerFailure(r *http.Request, known func() any) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), failureKey{}, known))
+}
+
 // WriteJSON answers with v as JSON and the given status.
 //
 // The answer carries a weak ETag, and a GET or HEAD whose If-None-Match
@@ -139,7 +148,16 @@ func Fresh(r *http.Request, etag string, lastModified time.Time) bool {
 // Vary: Accept-Encoding and, to a write, carries no ETag. The body goes out
 // gzip-compressed when gzip is offered, and plain otherwise: a client that
 // offers brotli alone gets the plain body.
+//
+// An answer of 500 is the one of WithServerFailure when the request has it.
 func WriteJSON(w http.ResponseWriter, r *http.Request, status int, v any) {
+	if status == http.StatusInternalServerError {
+		if known, ok := r.Context().Value(failureKey{}).(func() any); ok {
+			if answer := known(); answer != nil {
+				v = answer
+			}
+		}
+	}
 	body, err := Marshal(v)
 	if err != nil {
 		http.Error(w, `{"success":false,"error":"Internal Server Error"}`, http.StatusInternalServerError)

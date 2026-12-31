@@ -41,10 +41,10 @@ func Ensure(ctx context.Context, db *store.DB) error {
 			return err
 		}
 	}
-	if _, err := db.Exec(ctx, `UPDATE tickets SET source = 'device' WHERE source = 'staff' AND created_by LIKE 'agent:%'`); err != nil {
+	if _, err := db.Exec(ctx, `UPDATE tickets SET source = 'device' WHERE source = 'staff' AND created_by LIKE 'agent:%'`); db.SkipDamaged("tickets", err) != nil {
 		return fmt.Errorf("tickets: mark the computers' tickets: %w", err)
 	}
-	if _, err := db.Exec(ctx, `CREATE INDEX IF NOT EXISTS idx_tickets_device_source ON tickets(device_id, source)`); err != nil {
+	if _, err := db.Exec(ctx, `CREATE INDEX IF NOT EXISTS idx_tickets_device_source ON tickets(device_id, source)`); db.SkipDamaged("tickets", err) != nil {
 		return fmt.Errorf("tickets: index: %w", err)
 	}
 	return nil

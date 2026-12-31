@@ -438,7 +438,7 @@ func ensureAgents(ctx context.Context, db *store.DB) error {
 	_, err := db.Exec(ctx, db.Pick(
 		`UPDATE wazuh_link_suggestions SET review_key = lower(hex(randomblob(16))) WHERE review_key = '' AND state = 'open'`,
 		`UPDATE wazuh_link_suggestions SET review_key = md5(random()::text || clock_timestamp()::text) WHERE review_key = '' AND state = 'open'`))
-	return err
+	return db.SkipDamaged(table, err)
 }
 
 // forgetAgents removes what was read of a connection's agents, their

@@ -4856,7 +4856,8 @@
     "audit_devices_unknown": "无法读取你的设备，因此未显示任何条目。请重试。",
     "audit_verify_limited": "只有可以看到所有设备的帐户才能检查整个日志。",
     "unauthorized": "请登录以继续。",
-    "unreached_title": "页面未能加载"
+    "unreached_title": "页面未能加载",
+    "table_damaged": "数据库表 {table} 已损坏，因此无法执行此操作。需要管理员修复数据库。"
   },
   "failure": {
     "billing_blocked": {

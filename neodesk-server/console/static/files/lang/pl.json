@@ -4902,7 +4902,8 @@
     "audit_devices_unknown": "Nie udało się odczytać Twoich urządzeń, dlatego nie są wyświetlane żadne wpisy. Spróbuj ponownie.",
     "audit_verify_limited": "Tylko konto, które widzi wszystkie urządzenia, może sprawdzić cały dziennik.",
     "unauthorized": "Zaloguj się, aby kontynuować.",
-    "unreached_title": "Strona się nie załadowała"
+    "unreached_title": "Strona się nie załadowała",
+    "table_damaged": "Tabela {table} w bazie danych jest uszkodzona, dlatego to nie działa. Administrator musi naprawić bazę danych."
   },
   "failure": {
     "billing_blocked": {

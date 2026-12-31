@@ -188,7 +188,7 @@ func (s *Server) buildPipeline() http.Handler {
 func (s *Server) begin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.proxyHint.note(r, s.cfg.TrustProxy)
-		next.ServeHTTP(w, kit.Begin(r, s.cfg.TrustProxy, s.deps.I18n.Bundle))
+		next.ServeHTTP(w, kit.NameDamagedTable(kit.Begin(r, s.cfg.TrustProxy, s.deps.I18n.Bundle), s.deps.Store))
 	})
 }
 

@@ -4856,7 +4856,8 @@
     "audit_devices_unknown": "デバイスを読み込めなかったため、記録は表示されません。もう一度お試しください。",
     "audit_verify_limited": "ログ全体を確認できるのは、すべてのデバイスを表示できるアカウントだけです。",
     "unauthorized": "続行するにはログインしてください。",
-    "unreached_title": "ページを読み込めませんでした"
+    "unreached_title": "ページを読み込めませんでした",
+    "table_damaged": "データベースのテーブル {table} が破損しているため、この操作はできません。管理者がデータベースを修復する必要があります。"
   },
   "failure": {
     "billing_blocked": {
