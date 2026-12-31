@@ -727,6 +727,7 @@
     "mark_verified": "Markér som bekræftet",
     "page_description": "Viser, om hver enhed har bevist sin identitet med en sikkerhedschip (TPM eller Secure Enclave), så du kan opdage et enheds-id, der dukker op på anden hardware.",
     "pending": "Afventer",
+    "proof_limits": "Dette beviser, at en enheds nøgle stadig findes i en sikkerhedschip på den samme computer. Det beviser ikke, at computeren ikke på anden måde er blevet manipuleret, eller at chippen var der, da enheden blev set første gang. En virtuel maskine, der kopieres sammen med sin virtuelle chip, ser ens ud.",
     "recheck_failed": "Enheden kunne ikke spørges.",
     "recheck_success": "Enheden er bedt om at bevise sin chip igen",
     "revoke": "Tilbagekald…",

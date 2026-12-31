@@ -727,6 +727,7 @@
     "mark_verified": "Merk som bekreftet",
     "page_description": "Viser om hver enhet har bevist identiteten sin med en sikkerhetsbrikke (TPM eller Secure Enclave), slik at du kan oppdage en enhets-ID som dukker opp på annen maskinvare.",
     "pending": "Venter",
+    "proof_limits": "Dette beviser at enhetens nøkkel fortsatt finnes i en sikkerhetsbrikke på den samme datamaskinen. Det beviser ikke at datamaskinen ellers ikke er tuklet med, eller at brikken var der da enheten ble sett første gang. En virtuell maskin som kopieres sammen med den virtuelle brikken, ser lik ut.",
     "recheck_failed": "Kunne ikke spørre enheten.",
     "recheck_success": "Enheten er bedt om å bevise brikken sin på nytt",
     "revoke": "Tilbakekall…",

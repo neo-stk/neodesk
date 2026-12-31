@@ -721,6 +721,7 @@
     "mark_verified": "Marquer comme vérifié",
     "page_description": "Indique si chaque appareil a prouvé son identité avec une puce de sécurité (TPM ou Secure Enclave), pour repérer un ID d'appareil qui apparaît sur un autre matériel.",
     "pending": "En attente",
+    "proof_limits": "Cela prouve que la clé d'un appareil se trouve toujours dans une puce de sécurité sur le même ordinateur. Cela ne prouve pas que l'ordinateur n'a pas été altéré par ailleurs, ni que la puce était là quand l'appareil a été vu pour la première fois. Une machine virtuelle copiée avec sa puce virtuelle a la même apparence.",
     "recheck_failed": "Impossible d'interroger l'appareil.",
     "recheck_success": "Il a été demandé à l'appareil de prouver à nouveau sa puce",
     "revoke": "Révoquer…",

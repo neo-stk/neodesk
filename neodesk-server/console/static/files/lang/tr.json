@@ -727,6 +727,7 @@
     "mark_verified": "Doğrulandı olarak işaretle",
     "page_description": "Her cihazın kimliğini bir güvenlik çipiyle (TPM veya Secure Enclave) kanıtlayıp kanıtlamadığını gösterir; böylece farklı bir donanımda ortaya çıkan bir cihaz kimliğini fark edebilirsiniz.",
     "pending": "Bekliyor",
+    "proof_limits": "Bu, cihazın anahtarının hâlâ aynı bilgisayardaki bir güvenlik çipinde bulunduğunu kanıtlar. Bilgisayarın başka bir şekilde kurcalanmadığını ya da cihaz ilk görüldüğünde çipin orada olduğunu kanıtlamaz. Sanal çipiyle birlikte kopyalanan bir sanal makine aynı görünür.",
     "recheck_failed": "Cihaza sorulamadı.",
     "recheck_success": "Cihazdan çipini yeniden kanıtlaması istendi",
     "revoke": "İptal et…",

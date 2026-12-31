@@ -721,6 +721,7 @@
     "mark_verified": "Markeren als geverifieerd",
     "page_description": "Toont of elk apparaat zijn identiteit heeft bewezen met een beveiligingschip (TPM of Secure Enclave), zodat u een apparaat-ID kunt opmerken die op andere hardware opduikt.",
     "pending": "In afwachting",
+    "proof_limits": "Dit bewijst dat de sleutel van een apparaat nog in een beveiligingschip op dezelfde computer staat. Het bewijst niet dat er verder niet met de computer is geknoeid, of dat de chip er al was toen het apparaat voor het eerst werd gezien. Een virtuele machine die samen met haar virtuele chip is gekopieerd, ziet er hetzelfde uit.",
     "recheck_failed": "Het apparaat kon niet worden bevraagd.",
     "recheck_success": "Het apparaat is gevraagd zijn chip opnieuw te bewijzen",
     "revoke": "Intrekken…",

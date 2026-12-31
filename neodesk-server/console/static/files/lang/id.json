@@ -727,6 +727,7 @@
     "mark_verified": "Tandai terverifikasi",
     "page_description": "Menunjukkan apakah setiap perangkat telah membuktikan identitasnya dengan chip keamanan (TPM atau Secure Enclave), sehingga Anda bisa mengenali ID perangkat yang muncul di perangkat keras lain.",
     "pending": "Menunggu",
+    "proof_limits": "Ini membuktikan bahwa kunci perangkat masih ada di chip keamanan pada komputer yang sama. Ini tidak membuktikan bahwa komputer tidak diutak-atik dengan cara lain, atau bahwa chip itu sudah ada saat perangkat pertama kali terlihat. Mesin virtual yang disalin beserta chip virtualnya terlihat sama.",
     "recheck_failed": "Perangkat tidak dapat ditanyai.",
     "recheck_success": "Perangkat diminta membuktikan chipnya lagi",
     "revoke": "Cabut…",

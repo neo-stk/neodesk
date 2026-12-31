@@ -721,6 +721,7 @@
     "mark_verified": "Marcar como verificado",
     "page_description": "Muestra si cada dispositivo ha demostrado su identidad con un chip de seguridad (TPM o Secure Enclave), para que pueda detectar un ID de dispositivo que aparece en un hardware distinto.",
     "pending": "Pendiente",
+    "proof_limits": "Esto demuestra que la clave de un dispositivo sigue estando en un chip de seguridad del mismo equipo. No demuestra que el equipo no haya sido manipulado de otra forma, ni que el chip estuviera ahí cuando se vio el dispositivo por primera vez. Una máquina virtual que se copia junto con su chip virtual se ve igual.",
     "recheck_failed": "No se pudo consultar al dispositivo.",
     "recheck_success": "Se pidió al dispositivo que demuestre su chip de nuevo",
     "revoke": "Revocar…",

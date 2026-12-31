@@ -721,6 +721,7 @@
     "mark_verified": "標記為已驗證",
     "page_description": "顯示每台裝置是否已用安全晶片（TPM 或 Secure Enclave）證明其身分，讓您能發現出現在不同硬體上的裝置 ID。",
     "pending": "待處理",
+    "proof_limits": "這能證明裝置的金鑰仍存放在同一台電腦的安全晶片中，但無法證明電腦未遭其他方式竄改，也無法證明首次發現該裝置時晶片就已存在。連同虛擬晶片一起複製的虛擬機器，看起來會完全相同。",
     "recheck_failed": "無法詢問裝置。",
     "recheck_success": "已要求裝置再次證明其晶片",
     "revoke": "撤銷…",

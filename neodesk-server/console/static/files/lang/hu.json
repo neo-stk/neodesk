@@ -727,6 +727,7 @@
     "mark_verified": "Megjelölés ellenőrzöttként",
     "page_description": "Megmutatja, hogy az egyes eszközök igazolták-e a személyazonosságukat biztonsági chippel (TPM vagy Secure Enclave), így észreveheti, ha egy eszközazonosító más hardveren bukkan fel.",
     "pending": "Függőben",
+    "proof_limits": "Ez azt igazolja, hogy az eszköz kulcsa továbbra is ugyanannak a számítógépnek a biztonsági chipjében van. Azt nem igazolja, hogy a számítógépet más módon nem manipulálták, sem azt, hogy a chip már ott volt, amikor az eszközt először látták. A virtuális chipjével együtt lemásolt virtuális gép ugyanúgy néz ki.",
     "recheck_failed": "Az eszközt nem sikerült megkérdezni.",
     "recheck_success": "Az eszközt megkértük, hogy igazolja újra a chipjét",
     "revoke": "Visszavonás…",

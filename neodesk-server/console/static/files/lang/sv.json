@@ -727,6 +727,7 @@
     "mark_verified": "Markera som verifierad",
     "page_description": "Visar om varje enhet har styrkt sin identitet med ett säkerhetschipp (TPM eller Secure Enclave), så att du kan upptäcka ett enhets-ID som dyker upp på annan maskinvara.",
     "pending": "Väntar",
+    "proof_limits": "Detta styrker att en enhets nyckel fortfarande finns i ett säkerhetschipp på samma dator. Det styrker inte att datorn inte har manipulerats på annat sätt, eller att chippet fanns där när enheten sågs första gången. En virtuell maskin som kopieras tillsammans med sitt virtuella chipp ser likadan ut.",
     "recheck_failed": "Det gick inte att fråga enheten.",
     "recheck_success": "Enheten har ombetts att styrka sitt chipp igen",
     "revoke": "Återkalla…",
