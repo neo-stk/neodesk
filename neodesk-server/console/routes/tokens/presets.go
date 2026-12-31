@@ -136,6 +136,9 @@ func (h *handlers) presets(w http.ResponseWriter, r *http.Request) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_tokenid", nil))
 		return
 	}
+	if !h.tokenOpen(w, r, id) {
+		return
+	}
 	values := map[string]any{}
 	if h.d.DeviceFields != nil {
 		values, err = h.d.DeviceFields.PresetValues(r.Context(), fieldroutes.ViewerOf(h.d, r), n)

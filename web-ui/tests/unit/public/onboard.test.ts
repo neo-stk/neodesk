@@ -127,14 +127,12 @@ describe('the main action for this computer', () => {
 				dl('windows', 'x64', 'exe'),
 				dl('macos', 'arm64', 'dmg', 'desktop'),
 				dl('linux', 'x64', 'deb', 'desktop'),
-				dl('linux', 'x64', 'tar.gz')
+				dl('linux', 'x64', 'tar.gz', 'desktop')
 			]
 		});
 		expect(named(mixed, WIN)).toBe('companion');
 		expect(named(mixed, MAC)).toBe('desktop');
-		// The install script takes the Companion's tar.gz before the deb
-		expect(named(mixed, LINUX)).toBe('companion');
-		expect(named(code({ downloads: [dl('linux', 'x64', 'deb', 'desktop')] }), LINUX)).toBe('desktop');
+		expect(named(mixed, LINUX)).toBe('desktop');
 		expect(named(mixed, PHONE)).toBe('companion');
 		expect(named(code({ app: 'desktop', downloads: [] }), WIN)).toBe('desktop');
 	});

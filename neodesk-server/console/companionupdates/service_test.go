@@ -149,6 +149,17 @@ func TestAnswerEmbedded(t *testing.T) {
 				t.Errorf("%s: %d", path, code)
 			}
 		}
+		// A link in the package's place is not followed
+		name := "neodesk-companion-" + strings.Repeat("e", 12) + "-windows-x64.zip"
+		if err := os.Remove(filepath.Join(artifacts, name)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(artifacts, "other.zip"), filepath.Join(artifacts, name)); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+		if code, body := get(EmbeddedPath + "prof1/" + name); code != http.StatusNotFound {
+			t.Errorf("through a link: %d %q", code, body)
+		}
 	})
 }
 
@@ -185,6 +196,18 @@ func TestServeGeneric(t *testing.T) {
 		if code, _, _ := get(c[0], c[1]); code != http.StatusNotFound {
 			t.Errorf("%s/%s: %d", c[0], c[1], code)
 		}
+	}
+	// A link in the package's place is not followed
+	path := filepath.Join(s.Releases().Root(), "companion-v0.0.15", "NeoDesk-Companion-x64.msi")
+	target := filepath.Join(t.TempDir(), "target.msi")
+	if err := os.Rename(path, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	if code, body, _ := get("companion-v0.0.15", "NeoDesk-Companion-x64.msi"); code != http.StatusNotFound {
+		t.Errorf("through a link: %d %q", code, body)
 	}
 }
 

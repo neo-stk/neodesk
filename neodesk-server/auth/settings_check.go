@@ -272,8 +272,8 @@ func invalidPrivateNetwork(raw string) (string, bool) {
 }
 
 // checkIssuerHost refuses an issuer the server would refuse to fetch:
-// localhost, or an address on a private network outside the allowed
-// ones. A name is looked up; when the lookup fails the save goes through
+// localhost, or a name with an address on a private network outside the
+// allowed ones. A name is looked up; when the lookup fails the save goes through
 // and the sign-in says what is wrong.
 func checkIssuerHost(ctx context.Context, issuer, allowed string) *SettingError {
 	u, err := validateOIDCFetchURL(issuer)
@@ -302,18 +302,22 @@ func checkIssuerHost(ctx context.Context, issuer, allowed string) *SettingError 
 			ips = append(ips, a.IP)
 		}
 	}
-	if len(ips) == 0 {
-		return nil
-	}
+	return checkIssuerAddresses(ips, policy)
+}
+
+// checkIssuerAddresses refuses an issuer when one of its addresses is not
+// allowed, as a sign-in does.
+func checkIssuerAddresses(ips []net.IP, policy oidcFetchPolicy) *SettingError {
 	for _, ip := range ips {
 		if validateOIDCFetchIPWithPolicy(ip, policy) == nil {
-			return nil
+			continue
 		}
+		if addr, ok := netip.AddrFromSlice(ip); ok && addr.Unmap().IsPrivate() {
+			return refused("issuer_url", "issuer_private")
+		}
+		return refused("issuer_url", "issuer_not_allowed")
 	}
-	if addr, ok := netip.AddrFromSlice(ips[0]); ok && addr.Unmap().IsPrivate() {
-		return refused("issuer_url", "issuer_private")
-	}
-	return refused("issuer_url", "issuer_not_allowed")
+	return nil
 }
 
 // HiddenSecret stands in an answer for a stored password or secret. A save

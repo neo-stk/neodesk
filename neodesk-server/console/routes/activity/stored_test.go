@@ -24,8 +24,9 @@ import (
 //     those of reportModel, and its other columns Node's.
 //   - A report Node refused or failed and the Go console stores (a null
 //     session, a duration that is no number in a session that is not
-//     stored) adds its summary, its sessions and its idle alert to Node's
-//     rows.
+//     stored) adds its summary and its sessions to Node's rows.
+//   - The idle time of a report is neither stored nor checked against the
+//     alert rules: a summary has 0, and Node's idle alerts are not raised.
 
 // storedTables are the statements storedRows checks, by name.
 var storedTables = []string{"the sessions", "the summaries", "the alerts raised"}
@@ -132,8 +133,11 @@ func storedRows(rec *replay.Recording, w *replay.World) (replay.Check, map[strin
 			return true
 		}
 		table := strings.Fields(strings.Split(step.Name, " (")[0])[1]
-		differ[table]++
-		if problem := fixedRows(table, block, decodedRows(original.Rows), decodedRows(have)); problem != "" {
+		problem, idleOnly := fixedRows(table, block, decodedRows(original.Rows), decodedRows(have))
+		if !idleOnly {
+			differ[table]++
+		}
+		if problem != "" {
 			t.Errorf("%s: %s\n   node: %s\n     go: %s", step.Name, problem, original.Rows, have)
 		}
 		return true
@@ -150,23 +154,55 @@ func decodedRows(text string) []map[string]any {
 }
 
 // fixedRows compares the Go console's rows of a table with Node's after
-// the reports of block, and says what is wrong ("" for nothing).
-func fixedRows(table string, block []report, node, have []map[string]any) string {
+// the reports of block, and says what is wrong ("" for nothing). idleOnly
+// is whether they differ by the idle time alone.
+func fixedRows(table string, block []report, node, have []map[string]any) (problem string, idleOnly bool) {
 	key := func(row map[string]any) string {
 		b, _ := json.Marshal(row)
 		return string(b)
+	}
+	// PostgreSQL's rows write the time without the Z, and a day as its
+	// midnight
+	written := func(at string) string {
+		if len(at) == len("2011-03-04") {
+			at += "T00:00:00.000"
+		}
+		return strings.TrimSuffix(at, "Z")
 	}
 	// The report a summary row is of
 	reportOf := func(row map[string]any) *report {
 		for i := len(block) - 1; i >= 0; i-- {
 			r := &block[i]
-			// PostgreSQL's rows write the time without the Z
 			at, _ := row["reported_at"].(string)
-			if r.goStored && row["device_id"] == r.device && (r.reportedAt == "" || strings.TrimSuffix(at, "Z") == strings.TrimSuffix(r.reportedAt, "Z")) {
+			if r.goStored && row["device_id"] == r.device && (r.reportedAt == "" || written(at) == written(r.reportedAt)) {
 				return r
 			}
 		}
 		return nil
+	}
+	if table == "alerts" {
+		node = slices.DeleteFunc(node, func(row map[string]any) bool {
+			message, _ := row["message"].(string)
+			return strings.Contains(message, "idle_duration")
+		})
+	}
+	if table == "summaries" {
+		for _, row := range have {
+			if fmt.Sprint(row["idle_seconds"]) != "0" && reportOf(row) != nil {
+				return fmt.Sprintf("the summary of %v has the idle time %v", row["device_id"], row["idle_seconds"]), false
+			}
+		}
+		for _, rows := range [][]map[string]any{node, have} {
+			for _, row := range rows {
+				if reportOf(row) != nil {
+					delete(row, "idle_seconds")
+					delete(row, "idle_seconds_type")
+				}
+			}
+		}
+	}
+	if fmt.Sprint(node) == fmt.Sprint(have) {
+		return "", true
 	}
 	if table == "summaries" {
 		for _, row := range have {
@@ -175,11 +211,11 @@ func fixedRows(table string, block []report, node, have []map[string]any) string
 				continue
 			}
 			if fmt.Sprint(row["session_count"]) != strconv.Itoa(r.sessions) || fmt.Sprint(row["total_active_secs"]) != strconv.FormatFloat(r.total, 'f', -1, 64) {
-				return fmt.Sprintf("the summary of %s counts %v sessions and %v seconds, want %d and %v", r.device, row["session_count"], row["total_active_secs"], r.sessions, r.total)
+				return fmt.Sprintf("the summary of %s counts %v sessions and %v seconds, want %d and %v", r.device, row["session_count"], row["total_active_secs"], r.sessions, r.total), false
 			}
 			for _, column := range []string{"session_count_type", "total_active_secs_type"} {
 				if kind, typed := row[column]; typed && kind != "integer" {
-					return fmt.Sprintf("%s is %v, want integer", column, kind)
+					return fmt.Sprintf("%s is %v, want integer", column, kind), false
 				}
 			}
 		}
@@ -201,7 +237,7 @@ func fixedRows(table string, block []report, node, have []map[string]any) string
 	}
 	for _, row := range node {
 		if left[key(row)] == 0 {
-			return "Node's row " + key(row) + " is missing"
+			return "Node's row " + key(row) + " is missing", false
 		}
 		left[key(row)]--
 	}
@@ -223,14 +259,14 @@ func fixedRows(table string, block []report, node, have []map[string]any) string
 		_ = json.Unmarshal([]byte(row), &decoded)
 		device, _ := decoded["device_id"].(string)
 		if !onlyGo[device] {
-			return "the row " + row + " is of no report only the Go console stored"
+			return "the row " + row + " is of no report only the Go console stored", false
 		}
-		if message, _ := decoded["message"].(string); table == "alerts" && !strings.Contains(message, "idle_duration") {
-			return "the alert " + row + " is no idle alert"
+		if table == "alerts" {
+			return "the alert " + row + " is not Node's", false
 		}
 	}
 	if table == "sessions" && len(have) != sessions {
-		return fmt.Sprintf("%d sessions, want the %d the reports store", len(have), sessions)
+		return fmt.Sprintf("%d sessions, want the %d the reports store", len(have), sessions), false
 	}
-	return ""
+	return "", false
 }

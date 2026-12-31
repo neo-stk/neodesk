@@ -514,8 +514,14 @@ func (d *demo) seedBillingSessions(ctx context.Context, w *writer, orgIDs map[st
 			// session list scans ended_at into a string there, NULL in a
 			// PostgreSQL timestamp column.
 			var ended any = r.EndedAt
-			if s, ok := ended.(string); ok && s == "" && w.db.IsPostgres() {
-				ended = nil
+			updated := r.UpdatedAt
+			if s, ok := ended.(string); ok && s == "" {
+				if w.db.IsPostgres() {
+					ended = nil
+				}
+				// No server keeps the running session, so its last tick is
+				// a year ahead: the server ends sessions nobody keeps
+				updated = stamp{d.now + 365*24*60*minute, sqlSeconds}
 			}
 			if err := w.insert(ctx, tx, "billing_sessions", []col{
 				{"id", r.ID}, {"org_id", r.OrgID}, {"contract_id", r.ContractID}, {"operator_id", r.Operator},
@@ -524,7 +530,7 @@ func (d *demo) seedBillingSessions(ctx context.Context, w *writer, orgIDs map[st
 				{"started_at", r.StartedAt}, {"ended_at", ended}, {"raw_seconds", r.RawSeconds},
 				{"billed_minutes", r.Billed}, {"included_minutes_used", r.Included}, {"overage_minutes", r.Overage},
 				{"amount_included_minor", 0.0}, {"amount_overage_minor", float64(r.AmountMinor)}, {"currency", r.Currency},
-				{"created_at", r.CreatedAt}, {"updated_at", r.UpdatedAt},
+				{"created_at", r.CreatedAt}, {"updated_at", updated},
 			}, ""); err != nil {
 				return err
 			}

@@ -6,12 +6,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/users"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -192,6 +194,144 @@ func TestEndDateNotice(t *testing.T) {
 	}
 }
 
+// A notice no mail server took is tried again at the next run.
+func TestEndDateNoticeIsTriedAgain(t *testing.T) {
+	w, box := mailWorld(t, true)
+	setColumn(t, w, routetest.RoleIDs["admin"], "email", "admin@example.test")
+	end := time.Now().Add(3 * 24 * time.Hour).UTC().Truncate(time.Second)
+	expect(t, "set", w.As("admin").Do("PATCH", "/api/users/5", `{"expires_at":"`+end.Format(time.RFC3339)+`"}`), 200, "")
+	for _, run := range []struct {
+		down bool
+		want int
+	}{{true, 0}, {false, 1}, {false, 1}} {
+		box.mu.Lock()
+		box.fail = run.down
+		box.mu.Unlock()
+		if err := users.Sweep(context.Background(), w.Server.Deps(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(box.mailTo("admin@example.test")); n != run.want {
+			t.Fatalf("mail server down %v: %d notices, want %d", run.down, n, run.want)
+		}
+	}
+}
+
+// A mail server that is down holds up nothing: the accounts past their end
+// date are disabled first, and the run tries one notice only. An address
+// the server refuses does not keep the notice from the other admins.
+func TestEndDateNoticeWithoutAMailServer(t *testing.T) {
+	w, box := mailWorld(t, true)
+	ctx := context.Background()
+	setColumn(t, w, routetest.RoleIDs["admin"], "email", "admin@example.test")
+	setColumn(t, w, routetest.RoleIDs["global_admin"], "email", "global@example.test")
+	life := lifecycle.New(w.DB, nil)
+	past := routetest.RoleIDs["viewer"]
+	for id, end := range map[int64]time.Duration{5: 48 * time.Hour, 7: 72 * time.Hour, past: -time.Minute} {
+		if err := life.SetExpiry(ctx, id, time.Now().Add(end)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tried := 0
+	box.onSend = func(string) error {
+		tried++
+		if !disabled(t, w, past) {
+			t.Error("a notice was tried before the account past its end date was disabled")
+		}
+		return errMailDown
+	}
+	if err := users.Sweep(ctx, w.Server.Deps(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if tried != 1 || !disabled(t, w, past) {
+		t.Errorf("%d notices tried, want 1; past its end date and disabled: %v", tried, disabled(t, w, past))
+	}
+
+	box.onSend = func(to string) error {
+		if to == "admin@example.test" {
+			return &smtpwire.Error{Message: "no such mailbox", Code: "EENVELOPE", ResponseCode: 550}
+		}
+		return nil
+	}
+	if err := users.Sweep(ctx, w.Server.Deps(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(box.mailTo("global@example.test")); n != 2 {
+		t.Errorf("%d notices to the other admin, want 2", n)
+	}
+}
+
+// The console session of an account past its end date is over while the mail
+// server still keeps the job waiting with a notice about another account.
+func TestSessionEndsOnTheEndDateWhileTheMailServerHangs(t *testing.T) {
+	w, box := mailWorld(t, true)
+	ctx := context.Background()
+	setColumn(t, w, routetest.RoleIDs["admin"], "email", "admin@example.test")
+	viewer := w.As("viewer")
+	const open = "/api/auth/totp/status"
+	expect(t, "before the end date", viewer.Do("GET", open, ""), 200, "")
+	life := lifecycle.New(w.DB, nil)
+	for id, end := range map[int64]time.Duration{5: 48 * time.Hour, routetest.RoleIDs["viewer"]: -time.Minute} {
+		if err := life.SetExpiry(ctx, id, time.Now().Add(end)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hangs, goOn, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	waits := sync.OnceFunc(func() { close(hangs) })
+	box.onSend = func(string) error {
+		waits()
+		<-goOn
+		return errMailDown
+	}
+	go func() { done <- users.Sweep(ctx, w.Server.Deps(), time.Now()) }()
+	select {
+	case <-hangs:
+	case <-time.After(30 * time.Second):
+		t.Error("no notice was tried")
+	}
+	expect(t, "while the mail server hangs", viewer.Do("GET", open, ""), 401, "")
+	close(goOn)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An open console session is over when the account's end date passes, before
+// the job disables the account. Other sessions go on, and a request whose
+// account can't be read ends nothing.
+func TestOpenSessionEndsWithTheEndDate(t *testing.T) {
+	w := routetest.New(t, routetest.Options{})
+	viewer, operator := w.As("viewer"), w.As("operator")
+	const open = "/api/auth/totp/status"
+	life := lifecycle.New(w.DB, nil)
+	end := func(at time.Time) {
+		t.Helper()
+		if err := life.SetExpiry(context.Background(), routetest.RoleIDs["viewer"], at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	end(time.Now().Add(time.Hour))
+	expect(t, "before the end date", viewer.Do("GET", open, ""), 200, "")
+
+	end(time.Now().Add(-time.Second))
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := w.DB.Exec(context.Background(), `ALTER TABLE account_lifecycle RENAME COLUMN `+from+` TO `+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("expires_ms", "away")
+	expect(t, "while the end date can't be read", viewer.Do("GET", open, ""), 500, "")
+	rename("away", "expires_ms")
+
+	expect(t, "after the end date", viewer.Do("GET", open, ""), 401, "")
+	expect(t, "another account", operator.Do("GET", open, ""), 200, "")
+	if disabled(t, w, routetest.RoleIDs["viewer"]) {
+		t.Error("the job ran, so this shows nothing")
+	}
+	end(time.Now().Add(time.Hour))
+	expect(t, "with a new end date", viewer.Do("GET", open, ""), 401, "")
+}
+
 // The last Super admin that can sign in is never deleted, disabled,
 // demoted or given an end date, and the job never disables it: a disabled
 // Super admin does not count.
@@ -222,8 +362,12 @@ func lastSuperAdmin(t *testing.T, w *routetest.World) {
 	if disabled(t, w, 2) {
 		t.Error("the job disabled the last Super admin")
 	}
+	// So does its open session, until another can sign in again
+	super := w.As("super_admin")
+	expect(t, "the last Super admin's session", super.Do("GET", "/api/auth/totp/status", ""), 200, "")
 	// With the other enabled again, both can be changed
 	setColumn(t, w, routetest.RoleIDs["admin"], "disabled", w.DB.Pick("0", "false"))
+	expect(t, "its session beside another Super admin", super.Do("GET", "/api/auth/totp/status", ""), 401, "")
 	if err := users.Sweep(context.Background(), w.Server.Deps(), time.Now()); err != nil {
 		t.Fatal(err)
 	}

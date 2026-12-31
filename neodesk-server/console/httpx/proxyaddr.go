@@ -20,9 +20,35 @@ import (
 //	a number n                   trust n hops
 //	loopback, linklocal, uniquelocal, addresses or CIDR ranges, comma separated
 //	                             trust hops whose address is in the list
+//
+// A hop count alone says nothing about who the first hop is: whoever
+// connects may speak for the client. TRUSTED_PROXIES names the proxies'
+// addresses (From, OnlyFrom).
 type TrustProxy struct {
 	hops int
 	nets []*net.IPNet
+	// from are the addresses a connection must come from for a hop count
+	// to count; empty takes every one
+	from []*net.IPNet
+}
+
+// From is tp with a hop count that counts only for connections from one of
+// proxies (TRUSTED_PROXIES). Without any it stays as it is, and so does a
+// list of addresses.
+func (tp TrustProxy) From(proxies []*net.IPNet) TrustProxy {
+	if tp.hops > 0 {
+		tp.from = proxies
+	}
+	return tp
+}
+
+// OnlyFrom is tp for a port anybody may reach: a hop count without the
+// proxies' addresses trusts nobody there, as on the server's API port.
+func (tp TrustProxy) OnlyFrom() TrustProxy {
+	if tp.hops > 0 && len(tp.from) == 0 {
+		return TrustProxy{}
+	}
+	return tp
 }
 
 var namedRanges = map[string][]string{
@@ -102,8 +128,12 @@ func (tp TrustProxy) Enabled() bool { return tp.hops > 0 || len(tp.nets) > 0 }
 // console (0 is the socket), may speak for the hop before it.
 func (tp TrustProxy) trusts(addr string, i int) bool {
 	if tp.hops > 0 {
-		return i < tp.hops
+		return i < tp.hops && (i > 0 || len(tp.from) == 0 || inRanges(addr, tp.from))
 	}
+	return inRanges(addr, tp.nets)
+}
+
+func inRanges(addr string, nets []*net.IPNet) bool {
 	ip := net.ParseIP(addr)
 	if ip == nil {
 		return false
@@ -111,7 +141,7 @@ func (tp TrustProxy) trusts(addr string, i int) bool {
 	if v4 := ip.To4(); v4 != nil {
 		ip = v4
 	}
-	for _, n := range tp.nets {
+	for _, n := range nets {
 		if n.Contains(ip) {
 			return true
 		}

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 )
@@ -93,6 +94,10 @@ func (s *Server) enrollmentNonceKeys() *onceKeys {
 // port is dropped too.
 func (s *Server) AuditNonces() *clientaudit.Nonces { return s.auditNonces }
 
+// WrongCodes is the cap on wrong two-factor codes per account; the
+// console's sign-ins count in the same one.
+func (s *Server) WrongCodes() *auth.WrongCodes { return &s.wrongCodes }
+
 // SetSharedKV makes the short-lived stores of the server use kv, which
 // the instances of an installation share: the pending second steps of
 // the client sign-in, the single sign-on starts and codes, the desktop
@@ -107,6 +112,7 @@ func (s *Server) SetSharedKV(kv cluster.KV) {
 		return
 	}
 	s.sharedKV = kv
+	s.wrongCodes.Share(kv)
 	s.nonceInit.Do(s.initNonces)
 	if s.clientTFASessions != nil {
 		s.clientTFASessions.setKV(kv)

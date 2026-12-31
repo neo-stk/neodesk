@@ -95,4 +95,36 @@ describe('remote target sheet', () => {
 		await vi.waitFor(() => expect(save).toHaveBeenCalled());
 		expect(save.mock.calls[0]?.[0]).toMatchObject({ host: '10.0.0.9', port: 8080 });
 	});
+
+	test('a target with a saved password asks for it again once its address changes', async () => {
+		const user = userEvent.setup();
+		const save = vi.fn(async (_target: unknown, _password: string) => {});
+		render(RemoteTargetSheet, {
+			device: {
+				id: 'rt_1',
+				remote_target: true,
+				name: 'Till',
+				remote_protocol: 'rdp',
+				host: '10.0.0.9',
+				port: 3389,
+				credential_mode: 'saved'
+			},
+			save,
+			test: async () => '',
+			canTest: false,
+			readiness: async () => ({ vault: true, guacd: true }),
+			settle: () => {}
+		});
+		const saveButton = screen.getByRole('button', { name: 'actions.save' });
+		await user.click(saveButton);
+		await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+		const host = screen.getByRole('textbox', { name: /devices.remote_host|Host or IP/ });
+		await user.clear(host);
+		await user.type(host, '10.0.0.10');
+		await user.click(saveButton);
+		expect(
+			await screen.findByText(/devices.remote_password_required|Enter the password to save/)
+		).toBeTruthy();
+		expect(save).toHaveBeenCalledTimes(1);
+	});
 });

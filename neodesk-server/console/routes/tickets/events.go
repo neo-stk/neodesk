@@ -6,6 +6,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 )
 
 // Origins of a ticket change in the integrations' events. Ticket sync
@@ -53,6 +54,22 @@ func (h *handlers) ticketEvent(ctx context.Context, ty integrations.Type, id jsb
 		ev.Device = &integrations.Device{ID: t.DeviceID.String}
 	}
 	return ev, true, nil
+}
+
+// emitFile tells the ticket sync of a file on a ticket; nobody else hears of
+// files.
+func (h *handlers) emitFile(ctx context.Context, ticket jsbind.Value, origin string, file jsbind.Cell, name, mimetype string, size int, by string) {
+	if h.d.Integrations == nil || h.d.TicketSync == nil {
+		return
+	}
+	ev, ok, err := h.ticketEvent(ctx, integrations.TicketChanged, ticket, origin, map[string]any{
+		"changed":    []string{"attachments"},
+		"attachment": map[string]any{"id": number(file), "filename": name, "mimetype": mimetype, "size_bytes": size, "uploaded_by": by},
+	})
+	if err == nil && ok {
+		ev.Only = ticketsync.SinkName
+		h.d.Integrations.Emit(ctx, ev)
+	}
 }
 
 // statusEvent is the event of a change: ticket.closed when the status

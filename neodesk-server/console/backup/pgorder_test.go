@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"bytes"
 	"context"
 	"net/url"
 	"os"
@@ -135,7 +136,7 @@ func TestRestoreMovesSequences(t *testing.T) {
 
 // A table of another role in the schema is in the backup when the server
 // may read it, and costs the backup nothing when it may not. A table of
-// the server itself that it may no longer read fails the backup.
+// the server itself that it may no longer read makes it incomplete.
 func TestBackupBesideTablesOfAnotherRole(t *testing.T) {
 	needPostgres(t)
 	in := newInstall(t, "postgres")
@@ -161,7 +162,7 @@ func TestBackupBesideTablesOfAnotherRole(t *testing.T) {
 			t.Fatal(err)
 		}
 		dump, _ := files.Get("console/data.json")
-		names, err := DumpTables(dump)
+		names, err := DumpTables(bytes.NewReader(dump))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -179,7 +180,7 @@ func TestBackupBesideTablesOfAnotherRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustExec(t, admin, `REVOKE SELECT ON peers FROM `+role)
-	if _, _, err := in.service(t, "x").CreateFullBackup(t.Context()); err == nil || !strings.Contains(err.Error(), "read table peers: ") {
+	if _, _, err := in.service(t, "x").CreateFullBackup(t.Context()); err == nil || !strings.Contains(err.Error(), "lacks peers (") {
 		t.Errorf("without the right on its own table: %v", err)
 	}
 }

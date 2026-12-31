@@ -253,6 +253,12 @@ func unbilledSeconds(pauses []Pause, from, to, asOf time.Time, r Rules) int {
 	return int(total.Seconds())
 }
 
+// billableSeconds is how long [from, to) is without the idle time the
+// pauses leave out under r.
+func billableSeconds(pauses []Pause, from, to, asOf time.Time, r Rules) int {
+	return max(int(to.Sub(from).Seconds())-unbilledSeconds(pauses, from, to, asOf, r), 0)
+}
+
 // billedMinutes applies the rules to one stretch of a session.
 // billableSecs is the stretch's time less idle time; priorBilled the
 // minutes earlier stretches of the session billed (a session split at a

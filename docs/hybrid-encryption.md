@@ -55,7 +55,8 @@ The minimum an admin sets (**Oldest key exchange**, `min_kx_version`) is compare
 | Session without encryption: direct IP access, or a controller that has no key for the device | refused, it runs 0. An installed NeoDesk app refuses it at minimum 0 too | refused |
 | Session of the web viewer | the viewer refuses a device that offers 0 | refuses 0 and 1 |
 | App to ID server over TCP, with the exchange | the server refuses requests over version 0, the app refuses nothing | the server refuses 0 and 1, the app refuses nothing |
-| App to ID server without the exchange: plain TCP, WebSocket, UDP | let in | let in |
+| App to ID server over WebSocket, with the exchange | let in, it runs 2 | let in |
+| App to ID server without the exchange: plain TCP or WebSocket, UDP | let in | let in |
 | The console's own connection to the ID server for the viewer | let in | let in |
 | Heartbeats and API requests | nothing changes | the app takes format 2 only, the server still opens format 1, which old apps need to get their update |
 | RDP, VNC, MeshCentral and CDAP devices | nothing changes | nothing changes |
@@ -86,8 +87,25 @@ The initiator seals with the first key and the responder with the second. Frames
 **What this doesn't cover:**
 
 - On the signal channel a server's signed offer from before its update has no `nd_kem_pk` and carries no time. Someone who sits in between now can present such an offer, and the app runs version 1. With a quantum computer they could later read what went over that connection: who connected to whom, and tokens that have long expired. No setting stops that in the app, because reaching the server counts more. Sessions have no such gap as long as the device's old connection keys are gone.
-- WebSocket signal connections run no key exchange of their own. Over `wss://` TLS protects them, over `ws://` nothing does. The apps use `ws://` when the server is given as an IP address or its API address is not HTTPS.
+- A WebSocket connection to the ID server without the exchange (next section). Over `wss://` TLS protects it, over `ws://` nothing does. The apps use `ws://` when the server is given as an IP address or its API address is not HTTPS.
 - Messages over UDP and direct IP sessions are not encrypted.
+
+### On the ID server's WebSocket
+
+The ID server runs the exchange of its TCP port on its WebSocket too, for an app that asks, on its own port and at `/ws/id` of the console:
+
+1. The app asks for the subprotocol `neodesk-kx` in `Sec-WebSocket-Protocol`.
+2. The server's answer to the upgrade names `neodesk-kx`, and its first message is its `KeyExchange`. An answer without the subprotocol, from an older server or through a proxy that drops the header, means no exchange: messages go as they are.
+3. The app answers with its `KeyExchange`, version 2 only. The server gives all of this 30 seconds. Anything else, an empty message or a key that doesn't fit ends the connection without a message.
+4. Every binary message after that is one sealed `RendezvousMessage`, without the length TCP puts in front. One that doesn't open ends the connection. From here on empty messages keep it open; they are never sealed and don't count.
+
+What the server hands out only over a secure channel, it hands out here as well: the caller secret in a `RelayResponse` that vouches for the signed-in account.
+
+The server says that it can do this with `"ws_kx": true` in the sealed answer to a heartbeat, never in a plain one, and in its key answer, signed ([below](#the-servers-key)).
+
+A reverse proxy has to pass `Sec-WebSocket-Protocol` on, both ways. nginx, Caddy and Traefik do that by themselves. In nginx, leave out a `proxy_set_header` line that empties it.
+
+Between two computers, the relay's WebSocket carries what the session itself encrypts, as the relay's TCP port does.
 
 ## Heartbeats and API requests: format 2
 
@@ -99,8 +117,10 @@ The initiator seals with the first key and the responder with the second. Frames
 |---|---|
 | `kem_public_key` | base64, 1216 bytes |
 | `kem_signature` | base64, the server key's signature over the frame `neodesk telemetry2 key`, nonce, X25519 key (32 bytes, as in `public_key`), hybrid key (1216 bytes) |
+| `ws_kx` | `true`: the ID server's WebSocket runs the key exchange |
+| `ws_kx_signature` | base64, the server key's signature over the frame `neodesk telemetry2 key ws_kx`, nonce. `ws_kx` counts only with it |
 
-Without a valid nonce in the request both are left out. A server that has a hybrid key sets bit 255 of the X25519 key in `public_key`, always. X25519 ignores the bit and the signature of format 1 covers it. `key_id` stays what it is in format 1: the first 16 hex digits of SHA-256 of the X25519 key without that bit.
+Without a valid nonce in the request all four are left out. A server that has a hybrid key sets bit 255 of the X25519 key in `public_key`, always. X25519 ignores the bit and the signature of format 1 covers it. `key_id` stays what it is in format 1: the first 16 hex digits of SHA-256 of the X25519 key without that bit.
 
 The server keeps its hybrid keys like the ones of format 1, sealed with `.device_vault_key` and in no backup, but in a row of their own that an older version doesn't touch. They are renewed on the same schedule.
 
@@ -167,6 +187,7 @@ An empty request of format 2 has 3.5 kB, its answer 1.7 kB. The body limits of t
 | Request | Limit |
 |---|---|
 | Heartbeat with an envelope | 700,000 bytes, enough for 512,000 bytes of telemetry in either format |
+| A recording upload with an envelope | 5,337,430 bytes, enough for 4,000,000 bytes of the recording |
 | Any other request with `X-NeoDesk-Envelope: 1` | the path's own limit, times 4/3, plus 4096 bytes, rounded up |
 | Requests without an envelope | as before |
 
@@ -208,6 +229,24 @@ The channel is no proof that root sent the request. The heartbeat process holds 
 
 A server that takes the channel says so two ways. The signed rule answers carry `"seals_rule_reads": true` in their body, so the word is inside what the server's signature covers ([signed-answers.md](signed-answers.md)); an older app ignores the unknown field. The answer of `GET /api/telemetry/key` carries the same word beside its hybrid key, but there it is unsigned, so whoever can read inside the TLS connection — the very reader this sealing is against — could strip it; it is only an early hint. The app remembers the capability for the server, as it remembers the hybrid key, for 24 hours after the last signed one. It learns it from a signed rule answer at the latest, and from then seals these calls or holds them, never sending them unsealed, even if the key answer later lacks the word. An older server leaves both out and the calls go signed over HTTPS as before; a server put back to an older version is still reached, because the app keeps expecting the seal for a day at most and then falls back, as the heartbeat does.
 
+### Recordings
+
+The calls that upload a session's recording, `POST /api/record?type=...`, can go in an envelope. The answer to `GET /api/nd/recording-rule` says so with `"takes_sealed_recordings": true` and `"sealed_piece_max_bytes": 4000000`. The app counts the two only from a signed or sealed answer. When the server can't read the computer, its organizations, its groups or its policy, the answer is 503 with `Retry-After`, and the app keeps the rule it has.
+
+- **Envelope:** format 2 only, with `"channel": "recording"`. The label is `neodesk telemetry2 recording request`, and `neodesk telemetry2 recording request signed` for the signature. The path in both has the whole query, so a piece opens only as the file, offset and length it was sealed for. The request keeps its device token, and its media type doesn't matter.
+- **Content:** the bytes of the piece as they are, no JSON, at most 4,000,000. Nothing for `new`, `remove`, `refused` and `unrecorded`. No other call may carry anything but JSON.
+- **Number:** the server keeps one more sequence per device for this channel, because a heartbeat can overtake a large piece on a slow line. A computer sends its uploads one after another, also when it records two screens.
+- **A sealed answer** is the server's word. 200 means done, 503 means the same call again after `Retry-After`, and any other answer with `error` ends the upload, except the two below.
+- **An unsealed answer** means later, whatever it says: 429 and 503 with the code `recording_busy` and `Retry-After`, 503 `starting` while the server starts, 401 (fetch the server's key and look at the token first), or none at all. An unsealed 413 comes from a reverse proxy that takes no request of this size, nginx's default is 1 MB: smaller pieces get through.
+- **Again** means the same call with the same content under a new number. The server counts a piece it has at that offset with that length as done, also after a restart. A piece that is cut differently gets 409 `recording_piece_order` with `size_bytes`, how much of the file the server has, and the app goes on from there. An older server names no size. `new` sent again for a file nothing has come of answers with the recording it made.
+- **Time:** a piece may take five minutes to arrive. When nothing comes for 30 minutes, the server ends the recording.
+- **Going on:** within 24 hours of the last piece, the next one at the end of such a recording opens it again, and it stays one recording with its start and its whole length. So after a pause the app just sends on. Its `tail` closes the recording as well. A recording that ended in any other way, one on legal hold and one that has its `tail` answer 409 `recording_ended`. So does an older server after its 30 minutes, which takes the `tail` only.
+- **Sign of life:** while the picture stands still, the app sends `type=part` with `length=0` and the end of what it has sent as `offset`, every ten minutes. The recording goes on then, also after its end, as long as the server knows of an open session at the computer. Without one an ended recording answers 409 `recording_ended`, which is final only as the answer to a piece with something in it. That works without an envelope too. An older server answers it with 200 and ends the recording all the same.
+- **Closed or deleted while the file is still being written:** on 409 `recording_ended` to a piece with something in it, and on 404 `recording_not_found` to any, the app sends the whole file once more as a new recording under the next name (`..._2.webm`). When the server takes no piece of that either, or after three such copies, the upload ends as with any other refusal: under "always" the session ends too. Once the file is complete, both answers are final and nothing is sent again.
+- **Only sealed from then on:** once a computer has sealed an upload, the server refuses those with its device token that it didn't seal, all of them, with 409 `recording_not_sealed`, and writes that to the activity log at most once an hour. An app that seals takes this answer for later and reads the recording rule again. It says that it seals with the capability `sealed_recordings_v1` in its sealed heartbeats. When an older app is installed again, its first sealed heartbeat comes without the capability after one that had it, and the server takes its uploads. Without one that had it, nothing changes. A new key of the computer ends it too, as does deleting the device for good. A server without a hybrid key asks for nothing.
+
+What stands in front of the opening, in this order: the limit for recording uploads, the device token, room for the request in memory, and a turn to be opened ([limits.md](../neodesk-server/console/limits/limits.md)). A smaller piece holds its room for a shorter time, so an app sends what it has about once a second or a megabyte, and up to 4 MB when it has to catch up.
+
 ### What stays open
 
 - An app that has not had an answer of this server for 24 hours can be given one from before the server's update.
@@ -217,7 +256,7 @@ A server that takes the channel says so two ways. The signed rule answers carry 
   - signing in, enrollment, pairing, joining and assigning a computer (`--assign`)
   - system information, the address book, the branding and the update check
   - the chat with its files, tickets and support sessions
-  - the recordings a session uploads, and the note that the recording rule refused a session
+  - the recordings a session uploads, and the note that the recording rule refused a session, from an app that doesn't seal them yet
   - the time without input in a billed session
   - the question for the answer to a device's password check, and the mail after a restart
 

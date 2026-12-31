@@ -60,6 +60,7 @@ func rawCount(t *testing.T, store Database, query string) int64 {
 // created it (token_account_<token>_<user id>), as the console's own
 // deletion does, and leaves the notes of other accounts. Before, the API
 // server's DELETE /api/users/{id} left them in server_config (#677).
+// So do the times of its wrong two-factor codes.
 func TestDeleteUserForgetsTokenNotes(t *testing.T) {
 	freshStores(t, func(t *testing.T, store Database) {
 		var ids []int64
@@ -77,6 +78,8 @@ func TestDeleteUserForgetsTokenNotes(t *testing.T) {
 			fmt.Sprintf("token_account_ab12_%d", kept):  true,
 			fmt.Sprintf("token_account_ab12_%d1", gone): true,
 			"token_accountX_ab12_" + fmt.Sprint(gone):   true,
+			WrongCodesKey(gone):                         false,
+			WrongCodesKey(kept):                         true,
 		}
 		for key := range keys {
 			if err := store.SetConfig(key, "1"); err != nil {

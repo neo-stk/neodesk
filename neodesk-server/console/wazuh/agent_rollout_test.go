@@ -204,8 +204,12 @@ func (f *fakeRollout) Withdraw(taskID, runID int64, note string) bool {
 type fakeRegistry struct {
 	registers []string
 	keys      map[string]string
-	groups    []string
-	removed   []string
+	// late has Wazuh give up on that many registrations and do them all
+	// the same; lost loses the last of them
+	late    int
+	lost    bool
+	groups  []string
+	removed []string
 	// ungrouped are the agents taken out of a group again
 	ungrouped []string
 	// beforeConnect refuses a group for an agent that never connected, as
@@ -227,11 +231,9 @@ type fakeRegistry struct {
 	made  []string
 }
 
-var testKeys = map[int]string{1: strings.Repeat("a1", 32), 2: strings.Repeat("b2", 32), 3: strings.Repeat("c3", 32), 4: strings.Repeat("d4", 32)}
-
 func (f *fakeAgents) Supported(v Version) string { return "" }
 
-func (f *fakeAgents) RegisterAgent(ctx context.Context, name string) (*Registration, error) {
+func (f *fakeAgents) RegisterAgent(ctx context.Context, name, key string) (*Registration, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, a := range f.agents {
@@ -241,15 +243,18 @@ func (f *fakeAgents) RegisterAgent(ctx context.Context, name string) (*Registrat
 	}
 	f.reg.registers = append(f.reg.registers, name)
 	id := fmt.Sprintf("%03d", 100+len(f.reg.registers))
-	key := testKeys[len(f.reg.registers)]
-	if key == "" {
-		key = fmt.Sprintf("%064x", len(f.reg.registers))
-	}
 	if f.reg.keys == nil {
 		f.reg.keys = map[string]string{}
 	}
 	f.reg.keys[id] = key
 	f.agents = append(f.agents, Agent{ID: id, Name: name, Status: "never_connected", RegisterIP: "any", IP: "any", DateAdd: "2027-01-01T00:00:00+00:00"})
+	if f.reg.late > 0 {
+		f.reg.late--
+		if f.reg.lost {
+			f.agents = f.agents[:len(f.agents)-1]
+		}
+		return nil, &RequestError{Target: TargetAPI, Kind: KindFailed, Status: 500, Code: 3021, Message: "timeout"}
+	}
 	line := base64.StdEncoding.EncodeToString([]byte(id + " " + name + " any " + key))
 	return registrationOf(id, name, line)
 }
@@ -368,7 +373,7 @@ func TestInstallAgentRegistersSealsAndConfirms(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		key := testKeys[1]
+		key := f.reg.keys["101"]
 		if len(f.reg.registers) != 1 || f.reg.registers[0] != "PC-01-100000001" {
 			t.Fatalf("registered %q", f.reg.registers)
 		}
@@ -559,6 +564,38 @@ func TestEnrolmentEndsWithWhatItIsBoundTo(t *testing.T) {
 	}
 }
 
+// While the organization or the device can't be read, an install stays
+// open and its key is not handed out; it goes on once they can.
+func TestAnInstallStaysOpenWhileTheDatabaseCantBeRead(t *testing.T) {
+	for _, table := range []string{"organizations", "peers"} {
+		t.Run(table, func(t *testing.T) {
+			eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+				fl, c, f, ro := rolloutFleet(t, db)
+				ctx := t.Context()
+				if _, err := fl.s.InstallAgent(ctx, InstallRequest{ConnectionID: c.ID, DeviceID: "100000001"}); err != nil {
+					t.Fatal(err)
+				}
+				fl.exec(`UPDATE wazuh_connections SET scope = ?, org_id = 'acme', whole_manager = 1 WHERE id = ?`, ScopeOrganization, c.ID)
+				enrol := func() EnrolmentDecision {
+					_, d := fl.s.Enrolment(ctx, "100000001", 101, ro.jobs[0], ro.DeviceKey("100000001"))
+					return d
+				}
+				fl.exec(`ALTER TABLE ` + table + ` RENAME TO away`)
+				held := enrol()
+				fl.s.sweepJobs(ctx)
+				fl.s.RunAnswered(ctx, "100000001", 101, "success", success("101", f.reg.keys["101"]))
+				fl.exec(`ALTER TABLE away RENAME TO ` + table)
+				if held != EnrolmentHold || fl.enrolmentCount(t) != 1 || len(f.removed()) != 0 {
+					t.Fatalf("decision %v, %d keys, removed %q", held, fl.enrolmentCount(t), f.removed())
+				}
+				if d := enrol(); d != EnrolmentSend {
+					t.Errorf("once it can be read: %v", d)
+				}
+			})
+		})
+	}
+}
+
 // The sweep ends what nothing else ended: a job stuck while it was being
 // queued, a key nobody took, a binding that changed while the device was
 // away; and removes what Wazuh couldn't take before.
@@ -633,7 +670,7 @@ func TestRegistrationReuseNeedsTheSameRegistration(t *testing.T) {
 		if _, err := fl.s.InstallAgent(ctx, InstallRequest{ConnectionID: c.ID, DeviceID: "100000002"}); err != nil {
 			t.Fatal(err)
 		}
-		fl.s.RunAnswered(ctx, "100000002", 101, "success", success("101", testKeys[1]))
+		fl.s.RunAnswered(ctx, "100000002", 101, "success", success("101", f.reg.keys["101"]))
 		// Wazuh saw the agent connected: then the device installs again
 		f.set(Agent{ID: "101", Name: "srv-100000002", Status: "active", Version: "Wazuh v4.14.11", DateAdd: "2027-01-01T00:00:00+00:00"})
 		fl.next()
@@ -649,7 +686,7 @@ func TestRegistrationReuseNeedsTheSameRegistration(t *testing.T) {
 			t.Errorf("reuse: %s %v", e, d)
 		}
 		fl.next()
-		fl.s.RunAnswered(ctx, "100000002", 102, "success", success("101", testKeys[1]))
+		fl.s.RunAnswered(ctx, "100000002", 102, "success", success("101", f.reg.keys["101"]))
 		// What Wazuh said before this install doesn't make it connected
 		if states, _ := fl.s.DeviceAgentStates(ctx, "100000002"); len(states) != 1 || states[0].State != AgentInstalled {
 			t.Errorf("an old sync counted: %+v", states)
@@ -681,7 +718,7 @@ func TestRegistrationReuseNeedsTheSameRegistration(t *testing.T) {
 		if len(f.reg.registers) != 2 {
 			t.Errorf("the new registration was taken as NeoDesk's: %q", f.reg.registers)
 		}
-		fl.s.RunAnswered(ctx, "100000002", 104, "success", success("102", testKeys[2]))
+		fl.s.RunAnswered(ctx, "100000002", 104, "success", success("102", f.reg.keys["102"]))
 		// Wazuh can't be read: nothing is reused or registered
 		f.mu.Lock()
 		f.reg.failIDs = true
@@ -966,7 +1003,7 @@ func TestAnInstallEndsWithWhatEndsIt(t *testing.T) {
 		ro.mu.Lock()
 		ro.keys["100000002"] = []byte("another key")
 		ro.mu.Unlock()
-		fl.s.RunAnswered(ctx, "100000002", v.RunID, "success", success(v.AgentID, testKeys[1]))
+		fl.s.RunAnswered(ctx, "100000002", v.RunID, "success", success(v.AgentID, f.reg.keys["101"]))
 		if st, code := state("100000002"); st != AgentFailed || code != "device_rekeyed" {
 			t.Errorf("a late success after a re-key: %s %s", st, code)
 		}

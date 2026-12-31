@@ -9,9 +9,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
-// public is the condition of a public comment c, for each database.
+// public is the condition of a public comment c the computer gets, for
+// each database.
 func public(db *store.DB) string {
-	return db.Pick("COALESCE(c.is_internal, 0) = 0", "COALESCE(c.is_internal, FALSE) = FALSE")
+	return db.Pick("COALESCE(c.is_internal, 0) = 0", "COALESCE(c.is_internal, FALSE) = FALSE") + " AND c.from_kind <> '" + sourceSyncOther + "'"
 }
 
 // deviceTickets lists the tickets the device opened, newest first and

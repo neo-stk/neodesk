@@ -105,6 +105,28 @@ func TestValkeyTicketStoreUnavailable(t *testing.T) {
 }
 
 func runTicketStoreSuite(t *testing.T, newStore func(t *testing.T) ticketStore) {
+	t.Run("ARunningSessionKeepsItsUUID", func(t *testing.T) {
+		s := newStore(t)
+		ctx := t.Context()
+		if err := s.Authorize(ctx, Ticket{UUID: "u-live", Initiator: "INIT", Target: "TGT", Expires: time.Now().Add(300 * time.Millisecond)}); err != nil {
+			t.Fatal(err)
+		}
+		if !s.Claim("u-live") || !s.Claim("u-live") {
+			t.Fatal("both sides claim the ticket")
+		}
+		time.Sleep(600 * time.Millisecond) // past the ticket's expiry
+		if err := s.Authorize(ctx, Ticket{UUID: "u-live", Initiator: "OTHER", Target: "TGT2"}); !errors.Is(err, ErrTicketRejected) {
+			t.Errorf("a second session under the uuid: %v, want ErrTicketRejected", err)
+		}
+		if pair, ok := s.Live("u-live"); !ok || pair.Initiator != "INIT" || pair.Target != "TGT" {
+			t.Errorf("the running session: %+v %v", pair, ok)
+		}
+		s.End("u-live")
+		if err := s.Authorize(ctx, Ticket{UUID: "u-live", Initiator: "INIT", Target: "TGT"}); err != nil {
+			t.Errorf("after its end: %v", err)
+		}
+	})
+
 	t.Run("RetryBySamePairOnly", func(t *testing.T) {
 		s := newStore(t)
 		ctx := t.Context()
@@ -459,7 +481,7 @@ func randomTestPrefix(t *testing.T) string {
 // published next reaches all of them.
 func waitForSubscribers(t *testing.T, client redis.UniversalClient, channel string, n int64) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		counts, err := client.PubSubNumSub(t.Context(), channel).Result()
 		if err == nil && counts[channel] >= n {

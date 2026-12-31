@@ -42,3 +42,6 @@ bytes, the lengths where the frame header changes.
 
 Long runs of one piece of text are stored as run markers; the test expands
 them with `wstest.Expand`.
+
+The scenarios whose name starts with `relay ` are of the relay between two
+agents, which the console no longer has. The test leaves them out.

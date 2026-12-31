@@ -175,9 +175,42 @@ type BillingWorkReport struct {
 type BillingSessionFilter struct {
 	OrgID    string
 	DeviceID string
-	Status   string
-	Limit    int
-	Offset   int
+	// DeviceIDs keeps the sessions of these devices: nil is every device,
+	// an empty list none.
+	DeviceIDs []string
+	Status    string
+	Limit     int
+	Offset    int
+}
+
+// BillingIncludedUse is a session's stretch in a billing month that asks for
+// included minutes. Limit is the month's included minutes, for a total that
+// doesn't hold them yet.
+type BillingIncludedUse struct {
+	ContractID, PackageID, PeriodYM, Timezone, Currency string
+	Minutes, Limit                                      int
+}
+
+// monthWithoutTotal are the used minutes and the limit of a month that ends
+// before anything wrote its total: what is missing of the included minutes
+// counts as used.
+func monthWithoutTotal(left, included int) (used, limit int) {
+	left = max(left, 0)
+	used = max(included-left, 0)
+	return used, used + left
+}
+
+// got is how many included minutes a use gets of the ones left.
+func (u BillingIncludedUse) got(left int) int { return max(min(u.Minutes, left), 0) }
+
+// BillingReportFilter filters work report listings.
+type BillingReportFilter struct {
+	OrgID string
+	// DeviceIDs keeps the reports of these devices' sessions, as in
+	// BillingSessionFilter.
+	DeviceIDs []string
+	Limit     int
+	Offset    int
 }
 
 // BillingContractFilter filters billing contracts.

@@ -18,7 +18,9 @@ import (
 	"net"
 	"net/http"
 	"runtime"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -68,12 +70,14 @@ type Options struct {
 // Logger is where the monitor writes its log lines. *kit.Logger is one.
 type Logger interface {
 	Info(args ...any)
+	Warn(args ...any)
 	Error(args ...any)
 }
 
 type noLog struct{}
 
 func (noLog) Info(...any)  {}
+func (noLog) Warn(...any)  {}
 func (noLog) Error(...any) {}
 
 // Monitor runs checks and the polling loop (the NetworkMonitor class and
@@ -383,7 +387,7 @@ func (m *Monitor) CheckTarget(ctx context.Context, target *Target) CheckResult {
 			if checkType == "https" {
 				defaultPort = 443
 			}
-			rawURL = checkType + "://" + host + ":" + port.Or(defaultPort).String()
+			rawURL = checkType + "://" + net.JoinHostPort(strings.Trim(host, "[]"), port.Or(defaultPort).String())
 		}
 		result = m.probe.checkHTTP(checkCtx, rawURL, timeout)
 	default:
@@ -475,7 +479,8 @@ func jsDate(text string) (time.Time, bool) {
 }
 
 // CheckAll checks every enabled target that is due, one after the other,
-// at most 500 in one call.
+// at most 500 in one call. With more due, those whose last check is longest
+// ago come first and the others wait for a later call.
 func (m *Monitor) CheckAll(ctx context.Context) []CheckResult {
 	enabled := true
 	targets, err := ListTargets(ctx, m.db, TargetFilter{Enabled: &enabled})
@@ -486,9 +491,18 @@ func (m *Monitor) CheckAll(ctx context.Context) []CheckResult {
 	now := m.now()
 	var due []*Target
 	for i := range targets {
-		if m.IsDue(&targets[i], now) && len(due) < maxTargetsPerPoll {
+		if m.IsDue(&targets[i], now) {
 			due = append(due, &targets[i])
 		}
+	}
+	if len(due) > maxTargetsPerPoll {
+		slices.SortStableFunc(due, func(a, b *Target) int {
+			lastA, _ := jsDate(a.LastCheckAt.Text())
+			lastB, _ := jsDate(b.LastCheckAt.Text())
+			return lastA.Compare(lastB)
+		})
+		m.log.Warn("[NetworkMonitor] " + strconv.Itoa(len(due)) + " targets are due, checking " + strconv.Itoa(maxTargetsPerPoll) + " now and the others at the next poll")
+		due = due[:maxTargetsPerPoll]
 	}
 	results := []CheckResult{}
 	for _, target := range due {

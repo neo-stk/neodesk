@@ -18,12 +18,13 @@ const testServerAdminKey = "srvadmin-api-key-12345"
 // of a write names the key without its value (RV169).
 func TestConfigRoutesKeepSecrets(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
-	addTestAPIKey(t, database, testServerAdminKey, "srvadmin-key", auth.RoleServerAdmin)
-	key := map[string]string{"X-API-Key": testServerAdminKey}
+	const adminKey = "admin-api-key-1234567890"
+	addTestAPIKey(t, database, adminKey, "admin-key", auth.RoleAdmin)
+	key := map[string]string{"X-API-Key": adminKey}
 	secrets := []string{
 		"jwt_secret", "api_key", "telemetry_x25519_private", "ldap.bind_password",
 		"oidc.client_secret", "device_totp_secret_PEERAAA1", "device_public_key_PEERAAA1",
-		"pairing_code_abc", "mesh_share_abc", "custom.private_pem", "smtp.Password",
+		"pairing_code_abc", "mesh_share_abc", "custom.private_pem", "smtp.Password", "saml.sp_key",
 	}
 	for _, k := range secrets {
 		if err := database.SetConfig(k, "stored-"+k); err != nil {
@@ -58,15 +59,15 @@ func TestConfigRoutesKeepSecrets(t *testing.T) {
 		t.Errorf("console GET jwt_secret: %d %s, want 403", status, body)
 	}
 
-	if status, body := listenerCall(t, srv, http.MethodPut, "/api/config/sample_key", `{"value":"the-written-value"}`, key); status != http.StatusOK {
-		t.Fatalf("PUT sample_key: %d %s", status, body)
+	if status, body := listenerCall(t, srv, http.MethodPut, "/api/config/availability_history_retention_days", `{"value":"3649"}`, key); status != http.StatusOK {
+		t.Fatalf("PUT availability_history_retention_days: %d %s", status, body)
 	}
 	events := srv.auditLog.RecentByAction(audit.ActionConfigChanged, 10)
 	if len(events) == 0 {
 		t.Fatal("no audit entry for the config write")
 	}
 	for _, e := range events {
-		if strings.Contains(fmt.Sprint(e), "the-written-value") {
+		if strings.Contains(fmt.Sprint(e), "3649") {
 			t.Errorf("the audit entry holds the value: %+v", e)
 		}
 	}

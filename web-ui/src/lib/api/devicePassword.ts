@@ -40,6 +40,8 @@ export const DevicePasswordStatus = v.looseObject({
 	changed_at: Text,
 	/** capable, needs_update (an older NeoDesk) or stock (a RustDesk client) */
 	client: v.optional(v.string(), ''),
+	/** The computer gets the password once an administrator there allowed this server */
+	waits_for_administrator: v.optional(v.boolean(), false),
 	policy: v.optional(v.nullable(PasswordPolicy), null),
 	may_set: v.optional(v.boolean(), false),
 	may_use: v.optional(v.boolean(), false),

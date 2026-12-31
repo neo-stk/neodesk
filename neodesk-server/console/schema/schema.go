@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securityalerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
 )
 
@@ -55,6 +56,8 @@ var steps = []step{
 	// what the tickets of NeoDesk Companion add to the tickets tables (A277)
 	{"tickets", tickets.Ensure},
 	{"mail intake", mailintake.Ensure},
+	// external ticket system synchronization (e.g. Zammad)
+	{"ticket sync", ticketsync.Ensure},
 	// the connections to Wazuh servers
 	{"wazuh", wazuh.Ensure},
 	{"password links", passwordlinks.Ensure},

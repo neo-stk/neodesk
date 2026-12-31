@@ -14,6 +14,9 @@ import (
 const (
 	jwtIssuer   = "neodesk-server"
 	jwtAudience = "neodesk-api"
+	// cdapAudience names the tokens of CDAP connections: the CDAP port
+	// takes them, the API doesn't.
+	cdapAudience = "neodesk-cdap"
 	// Allow small clock skew between issuer and verifier.
 	jwtNbfSkewSeconds = 60
 )
@@ -70,6 +73,16 @@ func (m *JWTManager) GenerateWithTTL(subject, role string, ttl time.Duration) (s
 // GenerateOrgToken creates a signed JWT token with an organization context.
 // If orgID is empty, the token is a global/server-level token.
 func (m *JWTManager) GenerateOrgToken(subject, role, orgID string, ttl time.Duration) (string, error) {
+	return m.generate(jwtAudience, subject, role, orgID, ttl)
+}
+
+// GenerateCDAP creates the token of a CDAP connection, which signs nobody
+// in anywhere else (Validate refuses it).
+func (m *JWTManager) GenerateCDAP(subject, role string) (string, error) {
+	return m.generate(cdapAudience, subject, role, "", m.expiry)
+}
+
+func (m *JWTManager) generate(audience, subject, role, orgID string, ttl time.Duration) (string, error) {
 	jti, err := GenerateRandomString(16)
 	if err != nil {
 		return "", fmt.Errorf("auth: generate jti: %w", err)
@@ -79,7 +92,7 @@ func (m *JWTManager) GenerateOrgToken(subject, role, orgID string, ttl time.Dura
 		Sub:   subject,
 		Role:  role,
 		OrgID: orgID,
-		Aud:   jwtAudience,
+		Aud:   audience,
 		Iss:   jwtIssuer,
 		Iat:   now,
 		Nbf:   now,
@@ -96,6 +109,15 @@ func (m *JWTManager) GenerateOrgToken(subject, role, orgID string, ttl time.Dura
 
 // Validate parses and verifies a JWT token. Returns claims if valid.
 func (m *JWTManager) Validate(token string) (*Claims, error) {
+	return m.validate(jwtAudience, token)
+}
+
+// ValidateCDAP is Validate for the token of a CDAP connection.
+func (m *JWTManager) ValidateCDAP(token string) (*Claims, error) {
+	return m.validate(cdapAudience, token)
+}
+
+func (m *JWTManager) validate(audience, token string) (*Claims, error) {
 	parts := strings.SplitN(token, ".", 3)
 	if len(parts) != 3 {
 		return nil, ErrInvalidToken
@@ -129,7 +151,7 @@ func (m *JWTManager) Validate(token string) (*Claims, error) {
 		return nil, fmt.Errorf("auth: parse claims: %w", err)
 	}
 
-	if claims.Iss != jwtIssuer || claims.Aud != jwtAudience {
+	if claims.Iss != jwtIssuer || claims.Aud != audience {
 		return nil, ErrInvalidToken
 	}
 

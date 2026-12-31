@@ -8,7 +8,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { getLoginPage } from '#lib/api/signin.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import Console from '#lib/shell/Console.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
@@ -19,6 +19,7 @@
 	import { badgeState } from './badge.svelte.ts';
 
 	interface Props {
+		/** 403, 404, 500, or 0 for a server out of reach */
 		status: number;
 		title?: string;
 		message?: string;
@@ -55,13 +56,15 @@
 
 	const user = $derived(session.user ? { username: session.user.username, role: session.user.role } : null);
 	const errorTitle = $derived(
-		t(
-			status === 403
-				? 'errors.forbidden_title'
-				: status === 404
-					? 'errors.not_found_title'
-					: 'errors.server_error_title'
-		)
+		status === 0
+			? tf('errors.unreached_title', "The page didn't load")
+			: t(
+					status === 403
+						? 'errors.forbidden_title'
+						: status === 404
+							? 'errors.not_found_title'
+							: 'errors.server_error_title'
+				)
 	);
 
 	// Inside the console the shell writes the document title: it names the error too

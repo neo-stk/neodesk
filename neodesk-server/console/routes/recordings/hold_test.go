@@ -2,6 +2,7 @@ package recordings_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -138,7 +139,8 @@ func TestLegalHold(t *testing.T) {
 }
 
 // TestTheAppCantRemoveAHeldRecording: the app's remove of a recording
-// under a legal hold is refused, and the recording stays.
+// under a legal hold leaves the recording there. The answer has no
+// error.
 func TestTheAppCantRemoveAHeldRecording(t *testing.T) {
 	w := newWorld(t, nil)
 	addDeviceToken(t, w, "tok-pc1", "PC1")
@@ -154,10 +156,46 @@ func TestTheAppCantRemoveAHeldRecording(t *testing.T) {
 	if got := admin.Do("PUT", "/api/recordings/"+ids[0]+"/hold", `{"reason":"Case 2026-17"}`); got.Status != 200 {
 		t.Fatalf("hold: %d %s", got.Status, got.Body)
 	}
-	if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+file, nil); status != 409 || !strings.Contains(body, `"recording_held"`) {
+	if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+file, nil); status != 200 || strings.Contains(body, `"error"`) {
 		t.Fatalf("remove of a held recording: %d %s", status, body)
 	}
 	if got := admin.Do("GET", "/api/recordings/"+ids[0], ""); got.Status != 200 {
-		t.Fatalf("after the refused remove: %d", got.Status)
+		t.Fatalf("after the remove: %d", got.Status)
+	}
+}
+
+// TestTheAppDropsAnEmptyRecording: the app drops the recording
+// of a session that was too short before it sent anything of it, which is in
+// the audit log. One it sent something of stays, while it runs too, and the app
+// hears no error.
+func TestTheAppDropsAnEmptyRecording(t *testing.T) {
+	w := newWorld(t, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	admin := w.As("super_admin")
+	for _, c := range []struct {
+		file  string
+		sent  string
+		stays bool
+	}{
+		{"incoming_PC1_20261129090000123_display0_vp9.webm", "", false},
+		{"incoming_PC1_20261129100000123_display0_vp9.webm", "header", true},
+	} {
+		if status, body := clientPost(t, w, "tok-pc1", "type=new&file="+c.file, nil); status != 200 {
+			t.Fatalf("new: %d %s", status, body)
+		}
+		if c.sent != "" {
+			if status, body := clientPost(t, w, "tok-pc1", fmt.Sprintf("type=part&file=%s&offset=0&length=%d", c.file, len(c.sent)), []byte(c.sent)); status != 200 {
+				t.Fatalf("part: %d %s", status, body)
+			}
+		}
+		if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+c.file, nil); status != 200 || strings.Contains(body, `"error"`) {
+			t.Errorf("remove after %q: %d %s", c.sent, status, body)
+		}
+		if ids := listIDs(t, admin, "?device_id=PC1"); (len(ids) == 1) != c.stays {
+			t.Errorf("recordings after the remove with %q in it: %v, want it there: %v", c.sent, ids, c.stays)
+		}
+		if entries := audit(w, "recording_deleted"); len(entries) != 1 {
+			t.Errorf("audit after the remove with %q in it: %v, want the one of the empty recording", c.sent, entries)
+		}
 	}
 }

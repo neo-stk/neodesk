@@ -74,16 +74,17 @@ func (s *Server) rolloutRefusal(tokenHash string) string {
 // device token. A join that fails after the claim gives the place back.
 // The result is that of admitByEnrollmentToken.
 func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken, clientIP, mode string) (bool, string, string) {
-	if waits, err := s.anotherComputerWaits(req, tok); err != nil {
+	if waits, err := s.anotherComputerWaits(req, tokenName(tok)); err != nil {
 		return false, "", enrollmentUncheckedCode
 	} else if waits {
 		return false, "", enrollmentIDTaken
 	}
-	folder, err := s.enrollmentFolder(tok, req.Group)
+	place, err := s.enrollmentPlaceOf(tok, req)
 	if err != nil {
-		log.Printf("[API] Folder %q for %s: %v", req.Group, req.DeviceID, err)
+		log.Printf("[API] Folder %q and tags %q for %s: %v", req.Group, req.Tags, req.DeviceID, err)
 		return false, "", enrollmentUncheckedCode
 	}
+	req.Tags = place.tags
 	claimed, err := s.db.ClaimRolloutJoin(tok.ID)
 	if err != nil {
 		log.Printf("[API] Rollout token %d for %s: %v", tok.ID, req.DeviceID, err)
@@ -103,7 +104,7 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 		}
 		return false, "", notCreatedCode(err)
 	}
-	s.placeEnrolledDevice(tok, req.DeviceID, folder)
+	s.placeEnrolledDevice(tok, req.DeviceID, place.folder)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
 	if err != nil {
@@ -113,9 +114,9 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 		deviceToken = ""
 	}
 	if s.auditLog != nil {
-		s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, map[string]string{
+		s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, place.note(map[string]string{
 			"mode": mode, "method": "rollout_token", "token_id": strconv.FormatInt(tok.ID, 10), "hostname": req.Hostname,
-		})
+		}))
 	}
 	return true, deviceToken, ""
 }
@@ -153,22 +154,25 @@ func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentReq
 	}
 }
 
+// tokenName names a token for the log.
+func tokenName(tok *db.DeviceToken) string { return "token " + strconv.FormatInt(tok.ID, 10) }
+
 // anotherComputerWaits reports whether another computer waits in Join
 // requests under req's id (A280): its request names a uuid or a key that
-// is not the registration's (requestQueuedFor). The token then admits
-// nothing, so a token in other hands, such as a rollout token taken out of
-// an installer, can't take the id of a computer an admin has yet to decide
-// on, and the request stays for the admin. The computer whose own request
-// waits gets in, and so does one whose request names no uuid or key.
-func (s *Server) anotherComputerWaits(req *EnrollmentRequest, tok *db.DeviceToken) (bool, error) {
+// is not the registration's (requestQueuedFor). What admits the
+// registration, a token or a quick support admission (by), then admits
+// nothing: the id stays with the computer that waits, and its request stays
+// for the admin. The computer whose own request waits gets in, and so does
+// one whose request names no uuid or key.
+func (s *Server) anotherComputerWaits(req *EnrollmentRequest, by string) (bool, error) {
 	_, whose, err := s.waitingRequest(req)
 	if err != nil {
-		log.Printf("[API] Registration of %s with token %d could not be checked: %v", req.DeviceID, tok.ID, err)
+		log.Printf("[API] Registration of %s with %s could not be checked: %v", req.DeviceID, by, err)
 		return false, err
 	}
 	if whose != queuedForAnotherComputer {
 		return false, nil
 	}
-	log.Printf("[API] Registration of %s with token %d refused: another computer waits in Join requests under this id", req.DeviceID, tok.ID)
+	log.Printf("[API] Registration of %s with %s refused: another computer waits in Join requests under this id", req.DeviceID, by)
 	return true, nil
 }

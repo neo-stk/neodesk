@@ -30,6 +30,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -199,8 +200,8 @@ func (h *handlers) readable(r *http.Request, id jsbind.Value) (*ticket, error) {
 	if err != nil || t == nil {
 		return nil, err
 	}
-	scope, err := h.deviceScope(r)
-	if err != nil || !mayRead(r, scope, t) {
+	reach, err := h.reach(r)
+	if err != nil || !mayRead(r, reach, t) {
 		return nil, err
 	}
 	return t, nil
@@ -217,20 +218,30 @@ func (h *handlers) deviceScope(r *http.Request) (*access.DeviceScope, error) {
 	})
 }
 
+// reach is which tickets the request's account reads by their device.
+func (h *handlers) reach(r *http.Request) (access.TicketReach, error) {
+	scope, err := h.deviceScope(r)
+	if err != nil {
+		return access.TicketReach{}, err
+	}
+	return h.d.Access.TicketReach(r.Context(), scope, kit.User(r).Username)
+}
+
 // mayRead reports whether the account may read the ticket, its comments
 // and its attachments, and change it: a viewer only the tickets assigned
 // to it, an account whose device scope is limited only the tickets of a
-// device in its scope and those of no device.
-func mayRead(r *http.Request, scope *access.DeviceScope, t *ticket) bool {
+// device in its scope and, as the setting says, those of no device
+// (access.TicketReach).
+func mayRead(r *http.Request, reach access.TicketReach, t *ticket) bool {
 	user := kit.User(r)
 	if user.Role == "viewer" && (!t.AssignedTo.Valid || t.AssignedTo.String != user.Username) {
 		return false
 	}
-	return deviceInScope(scope, t.DeviceID.String)
+	return reach.Reads(t.DeviceID.String, t.AssignedTo.String, t.Source, t.CreatedBy)
 }
 
-// deviceInScope reports whether a ticket's device is in the scope: no
-// device ("" or null) always is.
+// deviceInScope reports whether the device a ticket is written for is in
+// the scope: no device ("" or null) always is.
 func deviceInScope(scope *access.DeviceScope, device string) bool {
 	return device == "" || scope.Has(device)
 }
@@ -256,8 +267,8 @@ var filterKeys = []string{"status", "priority", "category", "assigned_to", "devi
 // list answers GET /api/tickets?status=&priority=&category=&assigned_to=
 // &device_id=&source=&search=. source=device lists the tickets the
 // computers opened. A viewer gets the tickets assigned to it, whatever
-// assigned_to says, and an account whose device scope is limited those of
-// its devices and of no device. A filter is one text: given twice, in
+// assigned_to says, and an account whose device scope is limited those it
+// may read (mayRead). A filter is one text: given twice, in
 // brackets or as an object it is refused.
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	user := kit.User(r)
@@ -279,12 +290,12 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if !search.Truthy() {
 		search = jsbind.Undefined
 	}
-	scope, err := h.deviceScope(r)
+	reach, err := h.reach(r)
 	if err != nil {
 		h.serverError(w, r, "List error", err)
 		return
 	}
-	tickets, err := listTickets(r.Context(), h.db, filters, search, scope)
+	tickets, err := listTickets(r.Context(), h.db, filters, search, reach)
 	if err != nil {
 		h.serverError(w, r, "List error", err)
 		return
@@ -298,19 +309,18 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 }
 
 // stats answers GET /api/tickets/stats over the tickets the account may
-// read: a viewer's counts take the tickets assigned to it, a limited
-// account's those of its devices and of no device.
+// read (mayRead).
 func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 	assignee := jsbind.Undefined
 	if user := kit.User(r); user.Role == "viewer" {
 		assignee = jsbind.String(user.Username)
 	}
-	scope, err := h.deviceScope(r)
+	reach, err := h.reach(r)
 	if err != nil {
 		h.serverError(w, r, "Stats error", err)
 		return
 	}
-	stats, err := countTickets(r.Context(), h.db, assignee, scope)
+	stats, err := countTickets(r.Context(), h.db, assignee, reach)
 	if err != nil {
 		h.serverError(w, r, "Stats error", err)
 		return
@@ -485,8 +495,9 @@ func dueTime(v jsbind.Value) (string, bool) {
 
 type ticketDetail struct {
 	ticket
-	Comments    []comment    `json:"comments"`
-	Attachments []attachment `json:"attachments"`
+	Comments      []comment                 `json:"comments"`
+	Attachments   []attachment              `json:"attachments"`
+	ExternalLinks []ticketsync.ExternalLink `json:"external_links,omitempty"`
 }
 
 // visible drops the internal comments for an account without
@@ -525,7 +536,13 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nameDevices(r.Context(), h.db, t)
-	kit.JSON(w, r, http.StatusOK, ticketDetail{ticket: *t, Comments: visible(r, comments), Attachments: attachments})
+	var links []ticketsync.ExternalLink
+	if h.d.TicketSync != nil {
+		if got, lerr := h.d.TicketSync.LinksForTicket(r.Context(), idOf(t.ID)); lerr == nil && len(got) > 0 {
+			links = got
+		}
+	}
+	kit.JSON(w, r, http.StatusOK, ticketDetail{ticket: *t, Comments: visible(r, comments), Attachments: attachments, ExternalLinks: links})
 }
 
 // update answers PATCH /api/tickets/{id}: every member of the body that
@@ -723,6 +740,9 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, a := range attachments {
 		h.removeFile(a.StoragePath)
+	}
+	if h.d.TicketSync != nil {
+		h.d.TicketSync.ForgetTicket(r.Context(), idOf(t.ID))
 	}
 	h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_deleted", "Ticket #"+number(t.ID)+": "+t.Title)
 	h.log.Info("#" + number(t.ID) + " deleted by " + kit.User(r).Username)

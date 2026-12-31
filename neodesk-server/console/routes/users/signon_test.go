@@ -76,6 +76,9 @@ type signOnServer struct {
 	idp *identityProvider
 	// account is the one signsIn and refused expect
 	account string
+	// person is the provider's id of who signs in, "" for a provider that
+	// gives none
+	person string
 }
 
 func newSignOnServer(t *testing.T, database db.Database) *signOnServer {
@@ -113,7 +116,10 @@ func (s *signOnServer) get(target string) *url.URL {
 func (s *signOnServer) signOn(address string) (errCode, account string) {
 	s.t.Helper()
 	start := s.get("/api/auth/oidc/authorize").Query()
-	s.idp.next = map[string]any{"iss": s.idp.base, "aud": "console", "sub": "7", "nonce": start.Get("nonce"), "email": address, "email_verified": true}
+	s.idp.next = map[string]any{"iss": s.idp.base, "aud": "console", "nonce": start.Get("nonce"), "email": address, "email_verified": true}
+	if s.person != "" {
+		s.idp.next["sub"] = s.person
+	}
 	end := s.get("/api/auth/oidc/callback?code=x&state=" + url.QueryEscape(start.Get("state")))
 	errCode = end.Query().Get("error")
 	action := audit.ActionAuthLogin
@@ -159,6 +165,7 @@ func TestSignOnAfterTheServersCommand(t *testing.T) {
 			}
 		}
 		s := newSignOnServer(t, database)
+		s.person = "a"
 		s.refused("before the command", "anna@one.example")
 		command := func(args ...string) {
 			t.Helper()
@@ -170,18 +177,28 @@ func TestSignOnAfterTheServersCommand(t *testing.T) {
 		command("anna", "Anna@one.example")
 		s.signsIn("after the command", "anna@one.example")
 		s.signsIn("once more", "anna@one.example")
-		s.refused("with another address", "anna@two.example")
+		s.person = "x"
+		s.refused("somebody with another address", "anna@two.example")
 
-		s.account = "bert"
+		s.account, s.person = "bert", "b"
 		s.refused("before the command for a domain", "bert@one.example")
 		command("cora", "cora@two.example")
 		command("--domain", "one.example", "--dry-run")
 		command("--domain", "one.example")
 		s.signsIn("after the command for a domain", "bert@one.example")
-		s.refused("with an address of another domain", "bert@two.example")
-		s.account = "cora"
+		s.signsIn("after the address changed at the provider", "berg@two.example")
+		command("bert", "owner@one.example")
+		if errCode, _ := s.signOn("berg@two.example"); errCode == "" {
+			t.Error("the person before signs in after the address of another was entered")
+		}
+		s.person = "o"
+		s.signsIn("the one whose address was entered", "owner@one.example")
+		s.person = "x"
+		s.refused("somebody with an address of another domain", "bert@two.example")
+		s.account, s.person = "cora", "c"
 		s.signsIn("the account of another domain", "cora@two.example")
-		s.refused("with an address of this domain", "cora@one.example")
+		s.person = "x"
+		s.refused("somebody with an address of this domain", "cora@one.example")
 	}
 	t.Run("SQLite", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "db_v2.sqlite3")
@@ -205,7 +222,8 @@ func TestSignOnAfterTheServersCommand(t *testing.T) {
 
 // An account of single sign-on without a confirmed address is refused, and
 // the refusal is in the audit log. Once an admin gave the address on the
-// Users page, the person is back in the same account.
+// Users page, the person is back in the same account. The provider gives no
+// id of the person here, so every sign-on goes by the address.
 func TestSignOnAfterAnAdminGaveTheAddress(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
 		ctx := context.Background()

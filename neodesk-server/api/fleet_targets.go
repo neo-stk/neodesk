@@ -23,6 +23,7 @@ const (
 	fleetRestrictedCode = "support_agent_restricted"
 	fleetIncomingOnly   = "Incoming-only builds cannot run fleet tasks or telemetry commands"
 	fleetUpdateNeeded   = "Update NeoDesk Companion to run fleet tasks or telemetry commands"
+	fleetWaits          = "An administrator has to allow this server on the computer first: open NeoDesk Companion there and choose Allow. After that it takes a few seconds"
 )
 
 func isCompanionSKU(sku string) bool { return sku == companionSKU || sku == oldCompanionSKU }
@@ -52,10 +53,13 @@ func restrictionOf(identity verifiedDeviceIdentity, reported func() *db.Telemetr
 		if err := json.Unmarshal([]byte(snapshot.Payload), &identity); err != nil {
 			return ""
 		}
-		identity.Companion = nil
+		identity.Companion, identity.WaitsForAdministrator = nil, false
 	}
 	if !isCompanionSKU(identity.ProductSKU) {
 		return ""
+	}
+	if identity.WaitsForAdministrator {
+		return fleetWaits
 	}
 	if identity.Companion == nil {
 		return fleetUpdateNeeded
@@ -67,7 +71,11 @@ func restrictionOf(identity verifiedDeviceIdentity, reported func() *db.Telemetr
 }
 
 func writeFleetRestriction(w http.ResponseWriter, message string) {
-	writeJSON(w, http.StatusForbidden, map[string]string{"error": fleetRestrictedCode, "message": message})
+	body := map[string]any{"error": fleetRestrictedCode, "message": message}
+	if message == fleetWaits {
+		body["waits_for_administrator"] = true
+	}
+	writeJSON(w, http.StatusForbidden, body)
 }
 
 // fleetTargetError is a target text that names something unknown or a
@@ -77,6 +85,9 @@ type fleetTargetError struct {
 	message string
 	code    string
 	names   []string
+	// waits: every device named waits for the word of an administrator there,
+	// which the console says in its language
+	waits bool
 }
 
 func (e *fleetTargetError) write(w http.ResponseWriter) {
@@ -86,6 +97,9 @@ func (e *fleetTargetError) write(w http.ResponseWriter) {
 	}
 	if len(e.names) > 0 {
 		body["names"] = e.names
+	}
+	if e.waits {
+		body["waits_for_administrator"] = true
 	}
 	writeJSON(w, e.status, body)
 }
@@ -425,7 +439,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 	}
 	if len(restricted) > 0 {
 		var messages []string
-		for _, reason := range []string{fleetIncomingOnly, fleetUpdateNeeded} {
+		for _, reason := range []string{fleetIncomingOnly, fleetUpdateNeeded, fleetWaits} {
 			if ids := reasons[reason]; len(ids) > 0 {
 				messages = append(messages, reason+": "+strings.Join(ids, ", "))
 			}
@@ -435,7 +449,8 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 			status, code = http.StatusBadRequest, "no_devices"
 		}
 		return nil, &fleetTargetError{status: status,
-			message: strings.Join(messages, ". "), code: code, names: restricted}
+			message: strings.Join(messages, ". "), code: code, names: restricted,
+			waits: len(reasons[fleetWaits]) == len(restricted)}
 	}
 	if len(out.Devices) == 0 && !opt.allowEmpty {
 		return nil, &fleetTargetError{status: http.StatusBadRequest, message: "The devices and groups named have no devices", code: "no_devices"}
@@ -478,15 +493,7 @@ func (s *Server) fleetOrgAllowed(r *http.Request, orgID string) bool {
 	if auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin {
 		return true
 	}
-	if own := getOrgIDFromCtx(r); own != "" {
-		return own == orgID
-	}
-	if username := getUsernameFromCtx(r); username != "" {
-		if u, err := s.db.GetOrgUserByUsername(orgID, username); err == nil && u != nil {
-			return true
-		}
-	}
-	return false
+	return s.inOrg(r, orgID)
 }
 
 // fleetOrgDevices are the device ids of the organizations: one, or every

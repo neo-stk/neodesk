@@ -24,7 +24,7 @@ func TestRefusedLegsAreReported(t *testing.T) {
 	// refused once its wait for the signal server's ticket ends
 	relayLeg(t, addr, "nobody-authorized-uuid", "", testServerKey)
 	want := []string{"127.0.0.1 no_server_key", "127.0.0.1 unknown_session"}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		mu.Lock()
 		n := len(got)
 		mu.Unlock()

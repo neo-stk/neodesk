@@ -87,9 +87,6 @@ func (h *handlers) operatorLogin(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusForbidden, failure{Error: "Insufficient permissions. Admin or operator role required."})
 		return
 	}
-	if err := h.d.Authn.RecordAttempt(ctx, username, ip, true); err != nil {
-		h.log.Warn("Operator login attempt not recorded:", err.Error())
-	}
 	if user.TOTPRequired {
 		kit.JSON(w, r, http.StatusForbidden, goapi.NewObject(
 			"error", "Two-factor authentication is required for this account", "code", "totp_required"))
@@ -106,6 +103,11 @@ func (h *handlers) operatorLogin(w http.ResponseWriter, r *http.Request) {
 	if user.PasswordChangeRequired {
 		kit.JSON(w, r, http.StatusForbidden, goapi.NewObject("error", authn.PasswordChangeDueMessage, "code", authn.PasswordChangeDueCode))
 		return
+	}
+	// A right password alone clears no failed attempts: wrong codes of the
+	// account count among them
+	if err := h.d.Authn.RecordAttempt(ctx, username, ip, true); err != nil {
+		h.log.Warn("Operator login attempt not recorded:", err.Error())
 	}
 	device, err := textOr(jsreq.Prop(body, "device_id"), "")
 	if err != nil {

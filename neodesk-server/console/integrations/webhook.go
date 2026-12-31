@@ -193,9 +193,8 @@ func (e *endpoints) Targets(ctx context.Context, ev Event) ([]string, error) {
 		all = append(all, t)
 	}
 	rows.Close()
-	// targets an event names (Router) get it without subscribing, and
-	// whatever their scope: someone picked them for exactly this. Audit
-	// entries and sign-ins are the exception: they name accounts and
+	// targets an event names (Router) get it without subscribing, within
+	// their limit (part). Audit entries and sign-ins name accounts and
 	// actions of the whole console, so they go to a target of the whole
 	// console only, named or not.
 	named := map[string]bool{}
@@ -218,7 +217,23 @@ func (e *endpoints) Targets(ctx context.Context, ev Event) ([]string, error) {
 		if named[t.ID] && ev.Source != "" && !e.s.InScope(ctx, t.ScopeType, t.ScopeID, ev) {
 			continue
 		}
-		if named[t.ID] || t.Wants(ev.Type) && e.s.InScope(ctx, t.ScopeType, t.ScopeID, ev) {
+		if !named[t.ID] && !t.Wants(ev.Type) {
+			continue
+		}
+		fits := e.s.InScope(ctx, t.ScopeType, t.ScopeID, ev)
+		if limited(ev.Type) {
+			// what names no organization, a summary, can still have a part
+			// for the target. What was raised from Wazuh keeps to its own
+			// organization as well, and a summary of it names none
+			if ev.Source == "" || fits {
+				if _, fits, err = e.s.part(ctx, t, ev); err != nil {
+					// The others don't wait for it. Deliver reads the limit
+					// again and sends nothing it can't check
+					fits = true
+				}
+			}
+		}
+		if fits {
 			out = append(out, t.ID)
 		}
 	}
@@ -235,7 +250,7 @@ func (e *endpoints) Deliver(ctx context.Context, d *Delivery, ev Event) Attempt 
 		return Attempt{Err: "the integration was deleted", Final: true}
 	}
 	if err != nil {
-		return Attempt{Err: "the integration can't be read"}
+		return Attempt{Err: "the integration can't be read", NotAsked: true}
 	}
 	if !t.Enabled && ev.Type != WebhookTest {
 		return Attempt{Err: "the integration is switched off", Final: true}
@@ -244,6 +259,13 @@ func (e *endpoints) Deliver(ctx context.Context, d *Delivery, ev Event) Attempt 
 		return Attempt{Err: errAuditOutOfScope, Final: true}
 	}
 	if e.s.sourcedOutOfScope(ctx, t, ev) {
+		return Attempt{Err: errSourcedOutOfScope, Final: true}
+	}
+	ev, fits, err := e.s.part(ctx, t, ev)
+	if err != nil {
+		return Attempt{Err: err.Error(), NotAsked: true}
+	}
+	if !fits {
 		return Attempt{Err: errSourcedOutOfScope, Final: true}
 	}
 	return e.s.send(ctx, t, d.ID, t.copyOf(ev))

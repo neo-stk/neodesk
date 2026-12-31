@@ -9,11 +9,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
@@ -68,6 +70,11 @@ func newWorld(t *testing.T, roles routetest.Overrides) *routetest.World {
 		}
 		return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
 	}
+	return worldOf(t, api, roles)
+}
+
+func worldOf(t *testing.T, api *routetest.API, roles routetest.Overrides) *routetest.World {
+	t.Helper()
 	return routetest.New(t, routetest.Options{
 		API:    api,
 		Roles:  roles,
@@ -137,7 +144,7 @@ func audit(w *routetest.World, action string) []string {
 // pieces arrive in order, a piece out of order gets the size to go on
 // from, the end finishes it, and the console plays it back with ranges.
 func TestBrowserRecordingUploadsInPieces(t *testing.T) {
-	w := newWorld(t, nil)
+	w := newWorld(t, routetest.Overrides{"operator": {"device.shell": true}})
 	op := w.As("operator")
 	rec := startRecording(t, op, "PC1", "terminal")
 	if rec.State != "recording" || rec.Username != "e2e_operator" || !rec.Encrypted || rec.Kind != "terminal" {
@@ -225,6 +232,116 @@ func TestPermissionsOfTheConsole(t *testing.T) {
 	}
 	if len(audit(w, "recording_downloaded")) != 1 || len(audit(w, "recording_deleted")) != 1 {
 		t.Fatalf("audit: %v", w.AuditRows())
+	}
+}
+
+// opens is what each permission opens in the browser, as the kinds of its
+// recordings. The gates are requireRemoteAccess (routes/remote), the browser
+// bridge (wsrelay), the sockets of remoterelay, cdapproxy and meshcentral, and
+// the shell of Headless (routes/onboard).
+var opens = map[string][]string{
+	"device.connect":        {"screen", "mesh"},
+	"remote_target.connect": {"rdp", "vnc"},
+	"device.shell":          {"terminal"},
+	"agent.terminal":        {"terminal"},
+	"cdap.terminal":         {"terminal"},
+	"mesh.terminal":         {"terminal"},
+}
+
+// opensNothing are the permissions that open no session the browser records.
+// cdap.command, cdap.files, mesh.files and agent.files send commands and files.
+const opensNothing = `
+	device.view guest.create device.edit device.delete device.ban device.change_id device.connection_mode
+	device.signin_use device.signin_manage device.password_set device.password_use device.password_view
+	device.fields_edit device.fields_restricted device.security_view device.respond device.isolate
+	remote_target.view remote_target.edit remote_target.delete remote_target.test
+	user.view user.create user.edit user.delete user.security user.impersonate user.personal_data
+	server.config server.keys server.attestation
+	org.create org.edit org.delete org.manage_users org.manage_devices
+	audit.view audit.verify metrics.view blocklist.edit
+	cdap.view cdap.command cdap.files mesh.files mesh.power agent.files
+	enrollment.manage enrollment.approve
+	chat.support chat.team chat.assign chat.canned_manage chat.teams_manage
+	branding.edit billing.view billing.manage billing.reports billing.export
+	recording.view recording.download recording.delete recording.manage recording.hold
+	wazuh.manage`
+
+// TestEveryPermissionThatOpensASessionReadsTheRule: an account with only one
+// permission reads the rule of a device when that permission opens a session,
+// and records the kinds it opens and no other. A new permission has to be
+// named above.
+func TestEveryPermissionThatOpensASessionReadsTheRule(t *testing.T) {
+	nothing := strings.Fields(opensNothing)
+	for _, p := range auth.AllPermissions {
+		if _, ok := opens[p]; ok == slices.Contains(nothing, p) {
+			t.Errorf("%s: name it either in opens, with the kinds of its sessions, or in opensNothing", p)
+		}
+	}
+	for p, kinds := range opens {
+		t.Run(p, func(t *testing.T) {
+			only := map[string]bool{}
+			for _, other := range auth.AllPermissions {
+				only[other] = other == p
+			}
+			account := newWorld(t, routetest.Overrides{"operator": only}).As("operator")
+			if got := account.Do("GET", "/api/recordings/rule?device_id=PC1", ""); got.Status != 200 {
+				t.Errorf("the rule: %d %s", got.Status, got.Body)
+			}
+			for _, kind := range []string{"screen", "rdp", "vnc", "mesh", "terminal"} {
+				want := 403
+				if slices.Contains(kinds, kind) {
+					want = 200
+				}
+				if got := account.Do("POST", "/api/recordings", `{"device_id":"PC1","kind":"`+kind+`"}`); got.Status != want {
+					t.Errorf("a recording of kind %s: %d, want %d: %s", kind, got.Status, want, got.Body)
+				}
+			}
+		})
+	}
+}
+
+// TestShellAccountRecordsItsTerminals: an account with only Open a shell on
+// devices gets the rule, starts the recording of a terminal, uploads it and
+// ends it. It reads no recording, and without the permission there is no rule.
+// A role without See devices opens a terminal by its address, so the same goes
+// for it.
+func TestShellAccountRecordsItsTerminals(t *testing.T) {
+	t.Run("with See devices", func(t *testing.T) { shellAccountRecords(t, true) })
+	t.Run("without See devices", func(t *testing.T) { shellAccountRecords(t, false) })
+}
+
+func shellAccountRecords(t *testing.T, view bool) {
+	only := map[string]bool{}
+	for _, p := range auth.AllPermissions {
+		only[p] = p == "device.shell" || view && p == "device.view"
+	}
+	w := newWorld(t, routetest.Overrides{"operator": only})
+	if got := w.As("super_admin").Do("PUT", "/api/recordings/rules", `{"scope":"org","scope_id":"acme","mode":"always","retention_days":30}`); got.Status != 200 {
+		t.Fatalf("rule: %d %s", got.Status, got.Body)
+	}
+	shell := w.As("operator")
+	if got := shell.Do("GET", "/api/recordings/rule?device_id=PC1", ""); got.Status != 200 || !strings.Contains(got.Body, `"must_record":true`) {
+		t.Fatalf("the rule of a device: %d %s", got.Status, got.Body)
+	}
+	rec := startRecording(t, shell, "PC1", "terminal")
+	const cast = `{"version":2,"width":80,"height":24}` + "\n"
+	if got := upload(shell, rec.ID, 0, cast, 10); got.Status != 200 {
+		t.Errorf("a piece of its recording: %d %s", got.Status, got.Body)
+	}
+	if got := shell.Do("POST", "/api/recordings/"+rec.ID+"/end", `{"duration_ms":10}`); got.Status != 200 {
+		t.Errorf("the end of its recording: %d %s", got.Status, got.Body)
+	}
+	if got := w.As("super_admin").Do("GET", "/api/recordings/"+rec.ID+"/media", ""); got.Status != 200 || got.Body != cast {
+		t.Errorf("the recording: %d %q", got.Status, got.Body)
+	}
+	for _, path := range []string{"/api/recordings", "/api/recordings/rules", "/api/recordings/" + rec.ID, "/api/recordings/" + rec.ID + "/media"} {
+		if got := shell.Do("GET", path, ""); got.Status != 403 {
+			t.Errorf("GET %s: %d", path, got.Status)
+		}
+	}
+	only["device.shell"] = false
+	if got := newWorld(t, routetest.Overrides{"operator": only}).As("operator").Do("GET", "/api/recordings/rule?device_id=PC1", ""); got.Status != 403 {
+		t.Errorf("without Open a shell on devices: %d", got.Status)
 	}
 }
 
@@ -373,6 +490,12 @@ func TestAlwaysWithStorageUnreachable(t *testing.T) {
 	if len(audit(w, "recording_unavailable")) != 1 {
 		t.Fatalf("audit: %v", w.AuditRows())
 	}
+	// The app is told when to send its call again
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	app := w.SignedOut().Do("POST", "/api/record?type=new&file=incoming_PC1_1_display0_vp9.webm", "", "Authorization", "Bearer tok-pc1")
+	if app.Status != 503 || app.Header.Get("Retry-After") != "30" {
+		t.Errorf("the app's start: %d %s, Retry-After %q", app.Status, app.Body, app.Header.Get("Retry-After"))
+	}
 	check := admin.Do("POST", "/api/recordings/storage/check", "{}")
 	if !strings.Contains(check.Body, `"ok":false`) {
 		t.Fatalf("check: %s", check.Body)
@@ -461,7 +584,7 @@ func TestClientUploadIsTheRustDeskRecordUpload(t *testing.T) {
 	if status, body := clientPost(t, w, "tok-pc1", "type=tail&file="+file+"&offset=0&length=10", []byte("ANOTHERONE")); status != 409 || !strings.Contains(body, `"recording_ended"`) {
 		t.Fatalf("another tail: %d %s", status, body)
 	}
-	if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+file, nil); status != 409 || !strings.Contains(body, `"recording_ended"`) {
+	if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+file, nil); status != 200 || strings.Contains(body, `"error"`) {
 		t.Fatalf("remove after the end: %d %s", status, body)
 	}
 	list := w.As("super_admin").Do("GET", "/api/recordings?device_id=PC1", "")
@@ -520,6 +643,85 @@ func TestClientUploadNeedsRoom(t *testing.T) {
 	}
 }
 
+// TestOnlyItsComputerGoesOnWithARecording: a recording the server ended for lack
+// of pieces goes on with the next piece of its computer, with an audit entry,
+// and with nobody else's.
+func TestOnlyItsComputerGoesOnWithARecording(t *testing.T) {
+	w := newWorld(t, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	addDeviceToken(t, w, "tok-pc2", "PC2")
+	const file = "incoming_PC1_1_display0_vp9.webm"
+	const next = "type=part&file=" + file + "&offset=4&length=4"
+	for _, call := range []string{"type=new&file=" + file, "type=part&file=" + file + "&offset=0&length=4"} {
+		if status, body := clientPost(t, w, "tok-pc1", call, []byte("part")[:4*strings.Count(call, "type=part")]); status != 200 {
+			t.Fatalf("%s: %d %s", call, status, body)
+		}
+	}
+	list := func() string { return w.As("super_admin").Do("GET", "/api/recordings?device_id=PC1", "").Body }
+	started := list()[strings.Index(list(), `"started_at"`):][:40]
+	if _, err := w.DB.Exec(context.Background(), `UPDATE recording_recordings SET state = 'interrupted', ended_ms = last_ms, duration_ms = 9, end_reason = 'no_pieces'`); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := clientPost(t, w, "tok-pc2", next, []byte("more")); status != 404 || !strings.Contains(list(), `"state":"interrupted"`) {
+		t.Errorf("another computer: %d %s, list %s", status, body, list())
+	}
+	for range 2 {
+		if status, body := clientPost(t, w, "tok-pc1", next, []byte("more")); status != 200 {
+			t.Errorf("its computer: %d %s", status, body)
+		}
+	}
+	if now := list(); !strings.Contains(now, `"state":"recording"`) || !strings.Contains(now, `"ended_at":null`) || !strings.Contains(now, `"size_bytes":8`) || !strings.Contains(now, started) {
+		t.Errorf("the list: %s, want it as before the end, %s", now, started)
+	}
+	// Cut differently, it hears where to go on
+	if status, body := clientPost(t, w, "tok-pc1", "type=part&file="+file+"&offset=4&length=2", []byte("mo")); status != 409 || !strings.Contains(body, `"code":"recording_piece_order","size_bytes":8`) {
+		t.Errorf("a piece cut differently: %d %s", status, body)
+	}
+	if rows := audit(w, "recording_started"); len(rows) != 2 || !strings.Contains(rows[0]+rows[1], "goes on") {
+		t.Errorf("audit entries: %v", rows)
+	}
+}
+
+// TestAnUploadComesAgainWhenTheServerCantTell: a database that fails for a
+// moment and a policy that can't be read are no refusal: the computer is told to
+// come again, and the same call goes through then.
+func TestAnUploadComesAgainWhenTheServerCantTell(t *testing.T) {
+	w := newWorld(t, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	addDeviceToken(t, w, "tok-pc5", "PC5")
+	again := func(tok, query string, body []byte) {
+		t.Helper()
+		req, _ := http.NewRequest("POST", "http://"+w.Addr()+"/api/record?"+query, bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if raw, _ := io.ReadAll(res.Body); res.StatusCode != 503 || res.Header.Get("Retry-After") == "" || !strings.Contains(string(raw), `"error"`) {
+			t.Errorf("%s: %d %s, Retry-After %q", query, res.StatusCode, raw, res.Header.Get("Retry-After"))
+		}
+	}
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := w.DB.Exec(context.Background(), `ALTER TABLE `+from+` RENAME TO `+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const file = "incoming_PC1_1_display0_vp9.webm"
+	const piece = "type=part&file=" + file + "&offset=0&length=4"
+	if status, body := clientPost(t, w, "tok-pc1", "type=new&file="+file, nil); status != 200 {
+		t.Fatalf("new: %d %s", status, body)
+	}
+	rename("recording_pieces", "away")
+	again("tok-pc1", piece, []byte("webm"))
+	rename("away", "recording_pieces")
+	if status, body := clientPost(t, w, "tok-pc1", piece, []byte("webm")); status != 200 {
+		t.Errorf("the same piece: %d %s", status, body)
+	}
+	again("tok-pc5", "type=new&file="+file, nil)
+}
+
 // TestDeviceRule: the app reads its own rule with its token.
 func TestDeviceRule(t *testing.T) {
 	w := newWorld(t, nil)
@@ -551,6 +753,76 @@ func TestDeviceRule(t *testing.T) {
 	}
 	if got := w.SignedOut().Do("GET", "/api/nd/recording-rule", ""); got.Status != 401 {
 		t.Fatalf("no token: %d", got.Status)
+	}
+}
+
+// TestTheRuleReadComesAgainWhenTheServerCantTell: while the server can't read
+// the computer, its policy, its organizations or its groups, the app gets no
+// rule but 503, and a new recording waits as well. After that the rule is the
+// one of before.
+func TestTheRuleReadComesAgainWhenTheServerCantTell(t *testing.T) {
+	api := routetest.NewAPI()
+	broken := ""
+	api.Fallback = func(c routetest.Call) routetest.Reply {
+		switch {
+		case broken != "" && c.Target == broken:
+			return routetest.Reply{Status: 500, Body: `{"error":"internal"}`}
+		case c.Target == "/api/peers/PC1/policy":
+			return routetest.Reply{Status: 200, Body: `{}`}
+		case strings.HasPrefix(c.Target, "/api/peers/PC1"):
+			return routetest.Reply{Status: 200, Body: `{"id":"PC1","hostname":"pc-one"}`}
+		}
+		return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
+	}
+	w := worldOf(t, api, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	if got := w.As("super_admin").Do("PUT", "/api/recordings/rules", `{"scope":"server","mode":"always"}`); got.Status != 200 {
+		t.Fatalf("rule: %d %s", got.Status, got.Body)
+	}
+	exec := func(query string) {
+		t.Helper()
+		if _, err := w.DB.Exec(context.Background(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TABLE IF NOT EXISTS org_devices (org_id TEXT NOT NULL, device_id TEXT NOT NULL)`)
+	read := func() (int, string, string) {
+		req, _ := http.NewRequest("GET", "http://"+w.Addr()+"/api/nd/recording-rule", nil)
+		req.Header.Set("Authorization", "Bearer tok-pc1")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		return res.StatusCode, res.Header.Get("Retry-After"), string(raw)
+	}
+	for _, c := range []struct{ name, api, stop, restart string }{
+		{"the computer", "/api/peers/PC1", "", ""},
+		{"its policy", "/api/peers/PC1/policy", "", ""},
+		{"its organizations", "", `ALTER TABLE org_devices RENAME COLUMN org_id TO away`, `ALTER TABLE org_devices RENAME COLUMN away TO org_id`},
+		{"its groups", "", `ALTER TABLE device_group_members RENAME COLUMN peer_id TO away`, `ALTER TABLE device_group_members RENAME COLUMN away TO peer_id`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			broken = c.api
+			if c.stop != "" {
+				exec(c.stop)
+			}
+			status, wait, body := read()
+			if status != 503 || wait == "" || strings.Contains(body, `"mode"`) {
+				t.Errorf("the rule: %d %s, Retry-After %q", status, body, wait)
+			}
+			if status, body := clientPost(t, w, "tok-pc1", "type=new&file=a.webm", nil); status != 503 {
+				t.Errorf("a new recording: %d %s", status, body)
+			}
+			broken = ""
+			if c.restart != "" {
+				exec(c.restart)
+			}
+			if status, _, body := read(); status != 200 || !strings.Contains(body, `"must_record":true`) {
+				t.Errorf("the rule after that: %d %s", status, body)
+			}
+		})
 	}
 }
 

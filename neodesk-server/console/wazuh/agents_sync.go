@@ -27,6 +27,9 @@ const (
 	// LabelRecheck is how often the labels of a connected agent are read
 	// again when nothing about it changed.
 	LabelRecheck = 24 * time.Hour
+	// labelRetry is how long an agent waits that didn't answer for its
+	// labels twice in a row. After the first time the next sync asks it.
+	labelRetry = time.Hour
 	// agentSyncDeadline bounds one sync; agentSyncClaim is how long its
 	// claim lasts.
 	agentSyncDeadline = 4 * time.Minute
@@ -221,6 +224,21 @@ const MaxAgentsPerConnection = 50_000
 // maxAgentsPerConnection is MaxAgentsPerConnection; tests lower it.
 var maxAgentsPerConnection = MaxAgentsPerConnection
 
+// SyncAgentsByHand is the sync a person starts (Sync now). It asks the
+// agents that didn't answer for their labels too, however long they still
+// wait, after the others.
+func (s *Service) SyncAgentsByHand(ctx context.Context, connID string) (*SyncResult, error) {
+	s.mu.Lock()
+	for key, w := range s.labelWaits {
+		if strings.HasPrefix(key, connID+"/") {
+			w.until, w.pause = 0, 0
+			s.labelWaits[key] = w
+		}
+	}
+	s.mu.Unlock()
+	return s.SyncAgentsNow(ctx, connID)
+}
+
 // SyncAgentsNow runs the agent sync of one connection unless one is
 // running already (ErrSyncRunning), and stores its outcome.
 func (s *Service) SyncAgentsNow(ctx context.Context, connID string) (*SyncResult, error) {
@@ -231,15 +249,15 @@ func (s *Service) SyncAgentsNow(ctx context.Context, connID string) (*SyncResult
 	if !c.Enabled || !c.Sync.Agents {
 		return nil, ErrSyncOff
 	}
-	if s.orgMissing(ctx, c) {
-		return nil, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return nil, err
 	}
 	token, err := newToken()
 	if err != nil {
 		return nil, err
 	}
-	if !s.claimSync(ctx, connID, SyncAgents, token) {
-		return nil, ErrSyncRunning
+	if err := s.claimSyncFor(ctx, connID, SyncAgents, token, agentSyncClaim); err != nil {
+		return nil, err
 	}
 	// Wazuh gets the sync's time but a reserve; the database work after
 	// it has a context of its own
@@ -356,6 +374,11 @@ func (s *Service) syncAgents(wazuhCtx, dbCtx context.Context, c *Connection, run
 			res.Error = err.Error()
 		}
 		return res
+	}
+	for id, a := range seen {
+		if a.Status != "active" {
+			s.labelsAnswered(c.ID, id)
+		}
 	}
 	left := labelCap(c) - int(atomic.LoadInt64(requests))
 	if stop(s.readLabels(wazuhCtx, dbCtx, c, run, cl, left, now, res)) {
@@ -619,6 +642,13 @@ func labelCap(c *Connection) int {
 // read, read before their name changed, or read longer ago than
 // LabelRecheck. Wazuh answers only for connected agents, so an agent that
 // is not keeps the label last read. At most limit reads, oldest first.
+//
+// An agent that hangs keeps Wazuh's API busy for a minute, and nobody else
+// gets an answer meanwhile (timedOut). So the reading ends there for this
+// sync, which is no error. That agent then comes after all others, so the
+// next sync goes on with them, and waits when it doesn't answer that one
+// either (labelWait). The notes name it until it answers or loses its
+// connection.
 func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run *syncRun, cl Client, limit int, now int64, res *SyncResult) error {
 	due, err := loadAgents(dbCtx, s.o.DB, `connection_id = ? AND gone_ms = 0 AND status = 'active' AND agent_id <> ?
 		AND (label_read_ms = 0 OR label_read_ms < ?) ORDER BY label_read_ms, agent_id`,
@@ -626,6 +656,9 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 	if err != nil {
 		return err
 	}
+	due, silent := s.labelsDue(due, now)
+	waiting := len(silent)
+	res.LabelsLeft = waiting
 	type read struct {
 		a  *AgentRow
 		id string
@@ -634,7 +667,7 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 	var readErr error
 	for i, a := range due {
 		if i >= limit {
-			res.LabelsLeft = len(due) - i
+			res.LabelsLeft = waiting + len(due) - i
 			break
 		}
 		labels, err := cl.AgentLabels(wazuhCtx, a.AgentID)
@@ -642,16 +675,25 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 			continue
 		}
 		if err != nil {
-			res.LabelsLeft = len(due) - i
-			readErr = err
+			res.LabelsLeft = waiting + len(due) - i
+			if timedOut(err) && wazuhCtx.Err() == nil {
+				s.labelsWait(a, now)
+				silent = append(silent, a)
+			} else {
+				readErr = err
+			}
 			break
 		}
+		s.labelsAnswered(c.ID, a.AgentID)
 		id := strings.TrimSpace(labels[LabelDeviceID])
 		if id != "" && !DeviceIDPattern.MatchString(id) {
 			id = ""
 			res.Hidden++
 		}
 		reads = append(reads, read{a, id})
+	}
+	if len(silent) > 0 {
+		res.Notes = append(res.Notes, silentAgentsNote(silent))
 	}
 	if len(reads) > 0 {
 		// The labels read go in together, each onto the row it was read
@@ -679,6 +721,85 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 	return readErr
 }
 
+// labelWait is an agent that didn't answer for its labels: its
+// registration, when it is asked again, and the pause that led there. It is
+// kept in memory only: after a restart each such agent is asked once more.
+type labelWait struct {
+	rowKey string
+	until  int64
+	pause  time.Duration
+}
+
+func labelWaitKey(connID, agentID string) string { return connID + "/" + agentID }
+
+// labelsDue are the agents of due that can be asked now, the ones that
+// didn't answer the last time at the end, and those that still wait.
+func (s *Service) labelsDue(due []*AgentRow, now int64) (ask, silent []*AgentRow) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var last []*AgentRow
+	for _, a := range due {
+		switch w, ok := s.labelWaits[labelWaitKey(a.ConnectionID, a.AgentID)]; {
+		case !ok || w.rowKey != a.RowKey:
+			ask = append(ask, a)
+		case w.until <= now:
+			last = append(last, a)
+		default:
+			silent = append(silent, a)
+		}
+	}
+	return append(ask, last...), silent
+}
+
+// labelsWait notes that an agent didn't answer. The next sync asks it
+// again: Wazuh is slow with the first requests after a start. From the
+// second time in a row on it waits labelRetry, doubled each time up to
+// LabelRecheck.
+func (s *Service) labelsWait(a *AgentRow, now int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.labelWaits == nil {
+		s.labelWaits = map[string]labelWait{}
+	}
+	key := labelWaitKey(a.ConnectionID, a.AgentID)
+	var pause time.Duration
+	if w, ok := s.labelWaits[key]; ok && w.rowKey == a.RowKey {
+		pause = min(max(2*w.pause, labelRetry), LabelRecheck)
+	}
+	s.labelWaits[key] = labelWait{rowKey: a.RowKey, until: now + pause.Milliseconds(), pause: pause}
+}
+
+// labelsAnswered ends an agent's wait: it answered, or it lost its
+// connection, so it is asked as soon as it is back.
+func (s *Service) labelsAnswered(connID, agentID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.labelWaits, labelWaitKey(connID, agentID))
+}
+
+// silentAgentsNote names the agents that didn't answer for their labels,
+// the first few of many. It puts it as what Wazuh got: Wazuh gives up in the
+// same way when somebody else keeps its API busy at that moment.
+func silentAgentsNote(silent []*AgentRow) string {
+	const most = 5
+	names := make([]string, 0, most)
+	for _, a := range silent[:min(len(silent), most)] {
+		name := a.AgentID
+		if a.Name != "" {
+			name += " (" + a.Name + ")"
+		}
+		names = append(names, name)
+	}
+	if len(silent) == 1 {
+		return "Wazuh got no answer in time when it asked agent " + names[0] + " for its labels. The other agents were synced. NeoDesk asks again by itself, after a while and when the agent reconnects."
+	}
+	list := strings.Join(names, ", ")
+	if n := len(silent) - most; n > 0 {
+		list += fmt.Sprintf(" and %d more", n)
+	}
+	return fmt.Sprintf("Wazuh got no answer in time when it asked %d agents for their labels: %s. The other agents were synced. NeoDesk asks again by itself, after a while and when they reconnect.", len(silent), list)
+}
+
 // ---- the record of each sync
 
 // SyncState is what wazuh_syncs holds of one kind of sync.
@@ -701,24 +822,40 @@ func (s *Service) ensureSyncRow(ctx context.Context, connID, kind string) {
 	_, _ = s.o.DB.Exec(ctx, `INSERT INTO wazuh_syncs (connection_id, kind) VALUES (?, ?) ON CONFLICT DO NOTHING`, connID, kind)
 }
 
-func (s *Service) claimSync(ctx context.Context, connID, kind, token string) bool {
-	return s.claimSyncFor(ctx, connID, kind, token, agentSyncClaim)
-}
-
 // claimSyncFor takes the claim of a connection's sync of a kind for d by
-// the database's clock, unless another run holds it.
-func (s *Service) claimSyncFor(ctx context.Context, connID, kind, token string, d time.Duration) bool {
+// the database's clock; ErrSyncRunning when another run holds it.
+func (s *Service) claimSyncFor(ctx context.Context, connID, kind, token string, d time.Duration) error {
 	s.ensureSyncRow(ctx, connID, kind)
 	db := s.o.DB
 	err := affected(db.Exec(ctx, `UPDATE wazuh_syncs SET claim_token = ?, claim_until_ms = `+dbNow(db)+` + ?
 		WHERE connection_id = ? AND kind = ? AND (claim_token = '' OR claim_until_ms < `+dbNow(db)+`)`,
 		token, d.Milliseconds(), connID, kind))
-	return err == nil
+	if errors.Is(err, ErrChanged) {
+		return ErrSyncRunning
+	}
+	return err
 }
 
 func (s *Service) releaseSync(ctx context.Context, connID, kind, token string) {
 	_, _ = s.o.DB.Exec(ctx, `UPDATE wazuh_syncs SET claim_token = '', claim_until_ms = 0 WHERE connection_id = ? AND kind = ? AND claim_token = ?`,
 		connID, kind, token)
+}
+
+// maxStoredNotes is how many notes of a run its record keeps.
+const maxStoredNotes = 50
+
+// notesJSON is the notes as the record keeps them: the first ones, each
+// clipped, and how many more there were.
+func notesJSON(notes []string) string {
+	kept := []string{}
+	for _, n := range notes[:min(len(notes), maxStoredNotes)] {
+		kept = append(kept, clip(n, 1000))
+	}
+	if more := len(notes) - len(kept); more > 0 {
+		kept = append(kept, fmt.Sprintf("and %d more", more))
+	}
+	raw, _ := json.Marshal(kept)
+	return string(raw)
 }
 
 // storeSync writes the run's record, only while the run still holds its
@@ -734,12 +871,8 @@ func (s *Service) storeSync(ctx context.Context, c *Connection, run *syncRun, ki
 	if ok {
 		okMS = "?"
 	}
-	notes, _ := json.Marshal(res.Notes)
-	if len(res.Notes) == 0 {
-		notes = []byte("[]")
-	}
 	args := []any{nullable(c.OrgID), started.UnixMilli(), res.DurationMS, res.Requests, boolInt(res.Complete), boolInt(res.Capped),
-		res.Hidden, res.Agents, boolInt(res.Error != ""), res.PageSize, clip(res.Error, 500), clip(string(notes), 8000)}
+		res.Hidden, res.Agents, boolInt(res.Error != ""), res.PageSize, clip(res.Error, 500), notesJSON(res.Notes)}
 	if ok {
 		args = append([]any{s.o.Now().UnixMilli()}, args...)
 	}

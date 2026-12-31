@@ -139,6 +139,8 @@ var ownBodyRoutes = []struct {
 	// A computer's ticket and its reply, with their files
 	{http.MethodPost, regexp.MustCompile(`(?i)^/api/tickets/nd/?$`)},
 	{http.MethodPost, regexp.MustCompile(`(?i)^/api/tickets/nd/[0-9]+/comments/?$`)},
+	// Incoming ticket sync webhooks: exact wire bytes needed for HMAC verification
+	{http.MethodPost, regexp.MustCompile(`(?i)^/api/integrations/ticket-sync/webhook/[^/]+/?$`)},
 }
 
 // readsItsOwnBody reports whether r goes to a route of ownBodyRoutes.

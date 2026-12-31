@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -214,5 +215,21 @@ func TestABadSecretFileDoesNotStopTheConsole(t *testing.T) {
 	}
 	if content, _ := os.ReadFile(path); string(content) != got {
 		t.Errorf("the file holds %q, want the new secret", content)
+	}
+}
+
+// The notice says when the new secret could not be written to the file.
+func TestTheNoticeSaysTheNewSecretWasNotSaved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), secretFile)
+	if err := os.WriteFile(path, nil, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		t.Skip("this account may write a read-only file")
+	}
+	_, notice, err := LoadSecretNotice(env(), filepath.Dir(path))
+	if err != nil || !strings.Contains(notice, "failed") {
+		t.Errorf("notice %q, %v; want it to say that the file was not written", notice, err)
 	}
 }

@@ -17,8 +17,8 @@
 //
 // # What the wiring passes in
 //
-//   - Options.ClientIP: the client's address under TRUST_PROXY, which is
-//     httpx.TrustProxy.ClientIP (req.ip in the Node console). The
+//   - Options.ClientIP: the client's address under the proxy rule of the
+//     port, which is kit.ClientIP (req.ip in the Node console). The
 //     fallbacks for an empty address are built in: the X-Forwarded-For
 //     header as sent, then "unknown". On a dual-stack socket the Node
 //     console sees an IPv4 client as ::ffff:1.2.3.4 where Go sees

@@ -35,7 +35,7 @@ vi.mock('#lib/ui/toasts.svelte.ts', async (orig) => ({
 	toast: toastMock
 }));
 
-import { getBadge } from '#lib/api/serverAttestation.ts';
+import { getBadge, stopTest } from '#lib/api/serverAttestation.ts';
 import Page from '../../../src/routes/(console)/server-attestation/+page.svelte';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 
@@ -61,6 +61,16 @@ describe('capacity test page', () => {
 			'Capacity test stopped. The result shown is from the test before.'
 		);
 	}, 15_000);
+
+	test('a stop that failed is said and can be tried again', async () => {
+		vi.mocked(stopTest).mockRejectedValueOnce(new Error('No connection'));
+		const user = userEvent.setup();
+		render(Page);
+		await user.click(await screen.findByRole('button', { name: 'server_attestation.abort' }));
+		await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('No connection'));
+		await user.click(await screen.findByRole('button', { name: 'server_attestation.abort' }));
+		await vi.waitFor(() => expect(state.running).toBe(false));
+	});
 
 	test('the badge form waits for the stored names, so a save cannot empty them', async () => {
 		vi.mocked(getBadge)

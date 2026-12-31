@@ -1,6 +1,8 @@
 package onboard
 
 import (
+	"crypto/ed25519"
+	"encoding/base64"
 	"net"
 	"net/url"
 	"regexp"
@@ -69,6 +71,30 @@ func (c Console) hostPort() string {
 
 // JoinLink is the link of a join code: <base>/join/<code>.
 func (c Console) JoinLink(code string) string { return c.Base() + "/join/" + Normalize(code) }
+
+// JoinServer is what a command that joins with a link names beside it: the
+// server's key for --key and its API address for --api, each "" for none.
+type JoinServer struct {
+	Key string
+	API string
+}
+
+// JoinServer is what the commands with a link of this console name: with an http
+// link the server's key, and the API address when it is on another host than the
+// link. With an https link, or a text that is no key, they name nothing. An API
+// address with more than a host and a port is left out.
+func (c Console) JoinServer(key, api string) JoinServer {
+	raw, err := base64.StdEncoding.DecodeString(key)
+	if c.HTTPS || err != nil || len(raw) != ed25519.PublicKeySize || len(key) != base64.StdEncoding.EncodedLen(len(raw)) {
+		return JoinServer{}
+	}
+	at, ok := ParseConsole(api)
+	if u, err := url.Parse(strings.TrimSpace(api)); !ok || err != nil || at.Host == c.Host ||
+		u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return JoinServer{Key: key}
+	}
+	return JoinServer{Key: key, API: at.Base()}
+}
 
 // SupportLink is the link of a support code: <base>/s/<code>.
 func (c Console) SupportLink(code string) string { return c.Base() + "/s/" + Normalize(code) }

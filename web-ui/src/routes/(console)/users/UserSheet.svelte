@@ -126,7 +126,7 @@
 		if (!can('server.config')) return;
 		const ctrl = new AbortController();
 		getDeviceScope(ctrl.signal).then(
-			(m) => (scope = m),
+			(s) => (scope = s.mode),
 			() => undefined
 		);
 		return () => ctrl.abort();

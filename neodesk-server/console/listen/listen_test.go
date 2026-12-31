@@ -572,3 +572,27 @@ func TestForwardQuery(t *testing.T) {
 		}
 	}
 }
+
+// TestTheConsoleGetsTheClientsAddress: what the console answers on the client
+// API port comes to it with the client's address as RemoteAddr: the one a
+// trusted proxy names, else the connection's, whatever the client wrote.
+func TestTheConsoleGetsTheClientsAddress(t *testing.T) {
+	for _, c := range []struct{ trust, want string }{{"", "192.0.2.1"}, {"1", "203.0.113.9"}, {"192.0.2.1", "203.0.113.9"}, {"192.0.2.7", "192.0.2.1"}} {
+		trust, err := httpx.ParseTrustProxy(c.trust)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		port := NewClientAPI(ClientAPIOptions{Deps: &kit.Deps{}, TrustProxy: trust, Console: func(_ http.ResponseWriter, r *http.Request) bool {
+			got = trust.ClientIP(r) + r.Header.Get("X-Forwarded-For") + r.Header.Get("X-Real-IP")
+			return true
+		}})
+		r := httptest.NewRequest("GET", "/api/tickets/nd", nil)
+		r.Header.Set("X-Forwarded-For", "198.51.100.4, 203.0.113.9")
+		r.Header.Set("X-Real-IP", "198.51.100.4")
+		port.Handler().ServeHTTP(httptest.NewRecorder(), r)
+		if got != c.want {
+			t.Errorf("TRUST_PROXY=%q: %q, want %q", c.trust, got, c.want)
+		}
+	}
+}

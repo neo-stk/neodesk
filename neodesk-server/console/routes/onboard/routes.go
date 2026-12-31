@@ -289,11 +289,32 @@ func (h *handlers) serverOf(r *http.Request) serverAnswer {
 	if h.d.ServerInfo == nil {
 		return serverAnswer{}
 	}
-	ep := h.d.ServerInfo.ResolveRustDeskEndpoints(serverinfo.RequestHostOf(r), "")
+	ep := h.endpoints(r)
 	return serverAnswer{
 		IDServer: ep.Host, RelayServer: ep.Relay, APIServer: ep.API,
 		Key: string(h.d.ServerInfo.ResolvePublicKey(r.Context())),
 	}
+}
+
+// endpoints are the addresses a join with this request answers.
+func (h *handlers) endpoints(r *http.Request) serverinfo.ResolvedEndpoints {
+	return h.d.ServerInfo.ResolveRustDeskEndpoints(serverinfo.RequestHostOf(r), "")
+}
+
+// joinServer is what the commands that join with a link of the request's console
+// name (Console.JoinServer): the key the running server names as its own, and the
+// API address a join with the link answers. One that follows the host of each
+// request is on the link's host there, so it isn't named.
+func (h *handlers) joinServer(r *http.Request) onboard.JoinServer {
+	c := h.consoleOf(r)
+	if c.HTTPS || h.d.ServerInfo == nil {
+		return onboard.JoinServer{}
+	}
+	ep := h.endpoints(r)
+	if ep.Sources.API == serverinfo.SourceRequest {
+		ep.API = ""
+	}
+	return c.JoinServer(string(h.d.ServerInfo.RunningPublicKey(r.Context())), ep.API)
 }
 
 // serverName is the console's name as people see it.

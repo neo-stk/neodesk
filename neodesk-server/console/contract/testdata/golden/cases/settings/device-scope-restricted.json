@@ -103,7 +103,8 @@
     "kind": "json",
     "json": {
      "data": {
-      "mode": "restricted"
+      "mode": "restricted",
+      "tickets_without_device": "all"
      },
      "success": true
     }

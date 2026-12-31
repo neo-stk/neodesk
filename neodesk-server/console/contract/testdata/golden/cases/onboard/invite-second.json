@@ -50,6 +50,10 @@
     {
      "path": "invite.id",
      "pattern": "^[9aA+/_=-]{16}$"
+    },
+    {
+     "path": "key",
+     "pattern": "^[9aA+/_=-]{44}$"
     }
    ],
    "body": {
@@ -70,6 +74,7 @@
       "name": "Second desk",
       "uses_left": 1
      },
+     "key": "<volatile>",
      "link": "<base>/join/{secret:second_code}",
      "mailed": false,
      "success": true
@@ -117,6 +122,10 @@
     {
      "path": "invite.id",
      "pattern": "^[9aA+/_=-]{16}$"
+    },
+    {
+     "path": "key",
+     "pattern": "^[9aA+/_=-]{44}$"
     }
    ],
    "body": {
@@ -137,6 +146,7 @@
       "name": "Second desk",
       "uses_left": 1
      },
+     "key": "<volatile>",
      "link": "<base>/join/{secret:second_code}",
      "mailed": false,
      "success": true
@@ -184,6 +194,10 @@
     {
      "path": "invite.id",
      "pattern": "^[9aA+/_=-]{16}$"
+    },
+    {
+     "path": "key",
+     "pattern": "^[9aA+/_=-]{44}$"
     }
    ],
    "body": {
@@ -204,6 +218,7 @@
       "name": "Second desk",
       "uses_left": 1
      },
+     "key": "<volatile>",
      "link": "<base>/join/{secret:second_code}",
      "mailed": false,
      "success": true

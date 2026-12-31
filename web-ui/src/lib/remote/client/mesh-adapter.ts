@@ -32,6 +32,8 @@ export class MeshSession {
 	_active: boolean;
 	/** disconnect() is closing the desktop viewer: its own close events are not passed on */
 	_closing: boolean;
+	/** Counts the tries: disconnect() ends the one that still waits for its tunnel */
+	_connectRun: number;
 	/** Made by connect() */
 	declare fileTransfer?: MeshFileTransfer;
 
@@ -45,6 +47,7 @@ export class MeshSession {
 		this._deviceId = opts.deviceId || '';
 		this._active = true;
 		this._closing = false;
+		this._connectRun = 0;
 	}
 
 	on(event: string, fn: MeshSessionListener): void {
@@ -98,6 +101,8 @@ export class MeshSession {
 	}
 
 	async connect(): Promise<void> {
+		const run = ++this._connectRun;
+		const cancelled = () => run !== this._connectRun;
 		this._state = 'connecting';
 		this._emit('state', 'connecting');
 		this._emit('log', 'Mesh: requesting desktop tunnel…');
@@ -138,11 +143,13 @@ export class MeshSession {
 				headers
 			}
 		);
+		if (cancelled()) return;
 		if (!resp.ok) {
 			const err: unknown = await resp.json().catch(() => ({}));
 			throw new Error(String(field(err, 'error') || 'Mesh tunnel request failed'));
 		}
 		const data: unknown = await resp.json();
+		if (cancelled()) return;
 		const url = field(data, 'browser_url') || field(field(data, 'data'), 'browser_url');
 		if (!url || typeof url !== 'string') throw new Error('No mesh relay URL');
 
@@ -174,6 +181,7 @@ export class MeshSession {
 
 	/** End the session; it says so once, also when the desktop viewer or the socket's close said it first */
 	disconnect(): void {
+		this._connectRun++;
 		const announced = this._state === 'disconnected';
 		if (this.fileTransfer && typeof this.fileTransfer.disable === 'function') {
 			this.fileTransfer.disable();

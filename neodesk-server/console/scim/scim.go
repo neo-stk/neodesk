@@ -231,6 +231,20 @@ type UserChange struct {
 	DisplayName *string
 	Email       *string
 	Active      *bool
+
+	// The parts of a name given one by one (name.givenName,
+	// name.familyName)
+	given, family *string
+}
+
+// joinName makes the name from its parts when both are given and nothing
+// else names the account.
+func (c *UserChange) joinName() {
+	if c.given == nil || c.family == nil || c.DisplayName != nil && *c.DisplayName != "" {
+		return
+	}
+	name := strings.TrimSpace(*c.given + " " + *c.family)
+	c.DisplayName = &name
 }
 
 // GroupChange is what a request sets on a group. Members nil leaves them;
@@ -265,15 +279,15 @@ func textOf(v any) (string, bool) {
 	return strings.TrimSpace(s), ok
 }
 
-// emailOf takes the primary (or the first work, or the first) address of
-// an emails list.
+// emailOf takes the primary (else the first work, else the first) address
+// of an emails list.
 func emailOf(v any) (string, bool) {
 	list, ok := v.([]any)
 	if !ok {
 		return "", false
 	}
-	pick := ""
-	for i, item := range list {
+	first, work := "", ""
+	for _, item := range list {
 		m, ok := item.(map[string]any)
 		if !ok {
 			continue
@@ -281,14 +295,20 @@ func emailOf(v any) (string, bool) {
 		value, _ := textOf(m["value"])
 		primary, _ := boolOf(m["primary"])
 		typ, _ := textOf(m["type"])
-		if primary || (pick == "" && (typ == "work" || i == 0)) {
-			pick = value
-		}
 		if primary {
-			break
+			return value, true
+		}
+		if first == "" {
+			first = value
+		}
+		if work == "" && strings.EqualFold(typ, "work") {
+			work = value
 		}
 	}
-	return pick, true
+	if work != "" {
+		return work, true
+	}
+	return first, true
 }
 
 // nameOf takes name.formatted, else givenName and familyName.
@@ -338,13 +358,18 @@ func setUserAttr(c *UserChange, key, sub string, v any) error {
 			c.DisplayName = &s
 		}
 	case "name":
-		if strings.EqualFold(sub, "formatted") || sub == "" {
-			if sub != "" {
-				s, _ := textOf(v)
-				c.DisplayName = &s
-			} else if s, ok := nameOf(v); ok && s != "" && c.DisplayName == nil {
+		s, _ := textOf(v)
+		switch strings.ToLower(sub) {
+		case "":
+			if s, ok := nameOf(v); ok && s != "" && (c.DisplayName == nil || *c.DisplayName == "") {
 				c.DisplayName = &s
 			}
+		case "formatted":
+			c.DisplayName = &s
+		case "givenname":
+			c.given = &s
+		case "familyname":
+			c.family = &s
 		}
 	case "emails":
 		if sub != "" {
@@ -404,6 +429,38 @@ func ParsePatch(raw []byte) (*Patch, error) {
 // and value; name.formatted gives name and formatted.
 var attrPath = regexp.MustCompile(`^([A-Za-z:.0-9]*?:)?([A-Za-z]+)(\[[^\]]*\])?(?:\.([A-Za-z]+))?$`)
 
+// workEmail is a filter that means the address the account keeps.
+var workEmail = regexp.MustCompile(`(?i)\btype\s+eq\s+"work"|\bprimary\s+eq\s+"?true\b`)
+
+// otherEmail reports whether a path names something else than the work or
+// primary address: another address (emails[type eq "home"].value) or
+// another part of one (emails[type eq "work"].type). The account keeps one
+// address, so such a change is taken and ignored.
+func otherEmail(key, filter, sub string) bool {
+	return strings.EqualFold(key, "emails") &&
+		(filter != "" && !workEmail.MatchString(filter) || sub != "" && !strings.EqualFold(sub, "value"))
+}
+
+// otherEmails reports whether every entry of an emails list names another
+// type than work and none is the primary address.
+func otherEmails(v any) bool {
+	list, _ := v.([]any)
+	for _, item := range list {
+		m, _ := item.(map[string]any)
+		typ, _ := textOf(m["type"])
+		if primary, _ := boolOf(m["primary"]); primary || typ == "" || strings.EqualFold(typ, "work") {
+			return false
+		}
+	}
+	return len(list) > 0
+}
+
+// addsOtherEmail reports whether an operation adds only other addresses to an
+// account's (otherEmails): the account keeps its own one.
+func addsOtherEmail(op, key, filter string, v any) bool {
+	return op == "add" && filter == "" && strings.EqualFold(key, "emails") && otherEmails(v)
+}
+
 // UserPatch turns a PATCH into a user change.
 func UserPatch(p *Patch) (UserChange, error) {
 	var c UserChange
@@ -418,7 +475,19 @@ func UserPatch(p *Patch) (UserChange, error) {
 				return c, bad("noTarget", "remove needs a path")
 			}
 			for key, v := range m {
-				if err := setUserAttr(&c, key, "", v); err != nil {
+				// A key can be a path too: "name.givenName" (Entra ID)
+				sub := ""
+				if parts := attrPath.FindStringSubmatch(key); parts != nil {
+					key, sub = parts[2], parts[4]
+					if otherEmail(key, parts[3], sub) || addsOtherEmail(op.Op, key, parts[3], v) {
+						continue
+					}
+				}
+				if strings.EqualFold(sub, "formatted") {
+					// As in the name object, so a display name beside it counts first
+					sub, v = "", map[string]any{"formatted": v}
+				}
+				if err := setUserAttr(&c, key, sub, v); err != nil {
 					return c, err
 				}
 			}
@@ -429,14 +498,26 @@ func UserPatch(p *Patch) (UserChange, error) {
 			return c, bad("invalidPath", "The path %q is not understood", op.Path)
 		}
 		key, sub := parts[2], parts[4]
+		if otherEmail(key, parts[3], sub) || addsOtherEmail(op.Op, key, parts[3], op.Value) {
+			continue
+		}
 		if op.Op == "remove" {
 			// Only what can be emptied: the address, the name, the id
 			empty := ""
 			switch strings.ToLower(key) {
 			case "emails":
-				c.Email = &empty
-			case "displayname", "name":
+				if !otherEmails(op.Value) {
+					c.Email = &empty
+				}
+			case "displayname":
 				c.DisplayName = &empty
+			case "name":
+				switch strings.ToLower(sub) {
+				case "", "formatted":
+					c.DisplayName = &empty
+				default:
+					_ = setUserAttr(&c, key, sub, "")
+				}
 			case "externalid":
 				c.ExternalID = &empty
 			}
@@ -446,6 +527,7 @@ func UserPatch(p *Patch) (UserChange, error) {
 			return c, err
 		}
 	}
+	c.joinName()
 	return c, nil
 }
 

@@ -7,8 +7,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/events"
 )
 
 // Run now starts a scheduled task once, on its devices, and leaves its
@@ -105,6 +107,24 @@ func TestRunNowAtOnceStartsOneRun(t *testing.T) {
 	}
 	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 1 {
 		t.Errorf("the device got %d commands, want 1", len(got))
+	}
+}
+
+// A task whose start the scheduler takes over, a workflow's step with a
+// delay, names its schedule once, also when a schedule made it.
+func TestADelayedStepOfAScheduleNamesItOnce(t *testing.T) {
+	srv, _ := fleetServer(t)
+	bus := events.NewBus()
+	srv.eventBus = bus
+	started := bus.Subscribe(events.EventFleetTaskStarted)
+	task := &db.FleetTask{Name: "Later", Type: "script", Script: "id", Targets: "PEERAAA1", ScheduleType: "once",
+		NextRun: "2026-01-01T00:00:00Z", Timeout: 60, CreatedBy: "schedule:alice"}
+	if err := srv.db.Fleet().CreateFleetTask(task); err != nil {
+		t.Fatal(err)
+	}
+	srv.runDueFleetTasks(time.Now())
+	if got := (<-started.Ch).Data["started_by"]; got != "schedule:alice" {
+		t.Errorf("started by %q, want schedule:alice", got)
 	}
 }
 

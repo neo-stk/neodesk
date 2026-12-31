@@ -15,6 +15,7 @@ package stepup
 
 import (
 	"context"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 )
@@ -52,14 +53,25 @@ const (
 	WrongPassword    = "wrong_password"
 	WrongCode        = "wrong_code"
 	Locked           = "account_locked"
+	// TooManyCodes: the account gave too many wrong codes, and no other is
+	// checked for now. A passkey still counts
+	TooManyCodes = "too_many_codes"
 )
 
 // Result is the outcome of a check: OK, or Reason with RetryAfter in
-// seconds for Locked.
+// seconds for Locked and TooManyCodes, and Until, when codes are checked
+// again, for TooManyCodes.
 type Result struct {
 	OK         bool
 	Reason     string
 	RetryAfter int64
+	Until      time.Time
+}
+
+// CodesRefused is the Result for an account with too many wrong codes
+// (authn.TooManyCodes).
+func CodesRefused(limit authn.BruteForce) Result {
+	return Result{Reason: TooManyCodes, RetryAfter: limit.RetryAfter, Until: limit.Until}
 }
 
 // Check checks password and code for the account at the client's address ip.
@@ -93,6 +105,9 @@ func Check(ctx context.Context, svc *authn.Service, a *authn.Account, ip, passwo
 	}
 	if needs.Code {
 		valid, err := svc.VerifyTOTPCode(ctx, a.ID.V, code)
+		if limit := authn.TooManyCodes(err); limit.Blocked {
+			return CodesRefused(limit), nil
+		}
 		if err != nil {
 			return Result{}, err
 		}
@@ -125,6 +140,9 @@ func Reconfirm(ctx context.Context, svc *authn.Service, a *authn.Account, ip, pa
 	}
 	if code != "" {
 		valid, err := svc.VerifyTOTPCode(ctx, a.ID.V, code)
+		if limit := authn.TooManyCodes(err); limit.Blocked {
+			return CodesRefused(limit), nil
+		}
 		if err != nil {
 			return Result{}, err
 		}

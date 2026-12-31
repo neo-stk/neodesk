@@ -162,7 +162,9 @@ export function parentOf(path: string): string {
 export function upFrom(cwd: string): string {
 	const sep = sepOf(cwd);
 	const trimmed = cwd.replace(/[\\/]+$/, '');
-	return trimmed.replace(/[/\\][^/\\]*$/, '') || sep;
+	const up = trimmed.replace(/[/\\][^/\\]*$/, '');
+	// "C:" alone is the drive's current folder on Windows, "C:\" its top
+	return !up || /^[a-z]:$/i.test(up) ? up + sep : up;
 }
 
 export function countEntries(entries: readonly Pick<FileEntry, 'type' | 'is_symlink' | 'is_directory'>[]): {

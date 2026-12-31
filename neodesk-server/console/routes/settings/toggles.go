@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -20,20 +21,28 @@ import (
 
 type scopeData struct {
 	Mode string `json:"mode"`
+	// TicketsWithoutDevice is access.TicketsAll or access.TicketsOwn
+	TicketsWithoutDevice string `json:"tickets_without_device"`
 }
 
 // getDeviceScope answers GET /api/settings/device-scope: whether devices
 // nobody was given are hidden from accounts that are not administrators
 // ("restricted") or not ("open"), as the access rules apply it: the saved
 // setting, else DEVICE_SCOPE_DEFAULT. Without a saved setting the page
-// said "open" while DEVICE_SCOPE_DEFAULT=restricted hid the devices.
+// said "open" while DEVICE_SCOPE_DEFAULT=restricted hid the devices. With
+// it goes who reads the tickets that name no device.
 func (g *general) getDeviceScope(w http.ResponseWriter, r *http.Request) {
 	restricted, _, err := g.d.Access.DeviceScopeDefault(r.Context())
 	if err != nil {
 		g.serverError(w, r, "Get device scope setting error", err)
 		return
 	}
-	kit.OK(w, r, scopeData{Mode: scopeMode(restricted)})
+	tickets, err := g.d.Access.TicketsWithoutDevice(r.Context())
+	if err != nil {
+		g.serverError(w, r, "Get device scope setting error", err)
+		return
+	}
+	kit.OK(w, r, scopeData{Mode: scopeMode(restricted), TicketsWithoutDevice: tickets})
 }
 
 // scopeMode is the device scope as the routes name it.
@@ -44,28 +53,46 @@ func scopeMode(restricted bool) string {
 	return "open"
 }
 
-// setDeviceScope answers POST /api/settings/device-scope with {mode}: the
-// mode in any letter case, "open" when it is empty. A body without mode
-// is refused.
+// setDeviceScope answers POST /api/settings/device-scope with {mode,
+// tickets_without_device}, one of them or both: the mode in any letter case,
+// "open" when it is empty; "all" or "own" for the tickets. A body without
+// either is refused.
 func (g *general) setDeviceScope(w http.ResponseWriter, r *http.Request) {
-	if refuseNothingToSave(w, r, jsreq.Body(r), "mode") {
+	body := jsreq.Body(r)
+	if refuseNothingToSave(w, r, body, "mode", "tickets_without_device") {
 		return
 	}
-	mode := jsbind.ToLower(jsreq.StringOr(jsreq.Prop(jsreq.Body(r), "mode"), "open"))
-	if mode != "open" && mode != "restricted" {
-		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.device_scope_invalid", nil))
-		return
+	obj, _ := body.(*goapi.Object)
+	type change struct{ key, value, details string }
+	var changes []change
+	if obj.Has("mode") {
+		mode := jsbind.ToLower(jsreq.StringOr(jsreq.Prop(body, "mode"), "open"))
+		if mode != "open" && mode != "restricted" {
+			kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.device_scope_invalid", nil))
+			return
+		}
+		changes = append(changes, change{"device_scope_default", mode, "Device scope default: " + mode})
 	}
-	if err := setSetting(r.Context(), g.d.Store, "device_scope_default", mode); err != nil {
-		g.serverError(w, r, "Set device scope setting error", err)
-		return
+	if obj.Has("tickets_without_device") {
+		rule := jsreq.StringOr(jsreq.Prop(body, "tickets_without_device"), "")
+		if rule != access.TicketsAll && rule != access.TicketsOwn {
+			kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.device_scope_invalid", nil))
+			return
+		}
+		changes = append(changes, change{access.TicketsWithoutDeviceSetting, rule, "Tickets without a device: " + rule})
 	}
-	g.d.Access.InvalidateDeviceScopeDefault()
-	if err := g.d.LogAction(r, "device_scope_default_updated", "Device scope default: "+mode); err != nil {
-		g.serverError(w, r, "Set device scope setting error", err)
-		return
+	for _, c := range changes {
+		if err := setSetting(r.Context(), g.d.Store, c.key, c.value); err != nil {
+			g.serverError(w, r, "Set device scope setting error", err)
+			return
+		}
+		g.d.Access.InvalidateDeviceScopeDefault()
+		if err := g.d.LogAction(r, "device_scope_default_updated", c.details); err != nil {
+			g.serverError(w, r, "Set device scope setting error", err)
+			return
+		}
 	}
-	kit.OK(w, r, scopeData{Mode: mode})
+	g.getDeviceScope(w, r)
 }
 
 const (
@@ -344,9 +371,15 @@ func orAny(value, fallback any) any {
 // require_approval, rich_approve, tag_picker}, each optional:
 // require_approval true means "managed", false means "open" unless another
 // mode than "managed" is given. A save without a mode reads the mode first,
-// for its answer: when it can't be read, nothing is saved.
+// for its answer: when it can't be read, nothing is saved. A switch that is
+// no boolean is refused.
 func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 	body, _ := jsreq.Body(r).(*goapi.Object)
+	for _, field := range []string{"require_approval", "rich_approve", "tag_picker"} {
+		if _, ok := switchOr(w, r, body, field, false); !ok {
+			return
+		}
+	}
 	mode, hasMode := body.Get("mode"), body.Has("mode")
 	switch approval := body.Get("require_approval"); {
 	case approval == true:
@@ -375,7 +408,7 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 		if !body.Has(toggle.field) {
 			continue
 		}
-		if err := setSetting(r.Context(), g.d.Store, toggle.key, strconv.FormatBool(goapi.Truthy(body.Get(toggle.field)))); err != nil {
+		if err := setSetting(r.Context(), g.d.Store, toggle.key, strconv.FormatBool(body.Get(toggle.field) == true)); err != nil {
 			g.serverError(w, r, "Set enrollment settings error", err)
 			return
 		}
@@ -427,10 +460,8 @@ const (
 )
 
 // checkSessionDays refuses client session days a save would otherwise
-// replace: each given one must be a whole number from 1 to 365, and with
-// renewal on the maximum can't be shorter than the duration.
+// replace: each given one must be a whole number from 1 to 365.
 func checkSessionDays(body any) (field, code string) {
-	days := map[string]float64{}
 	for _, name := range []string{"expiry_days", "max_days"} {
 		if !hasField(body, name) {
 			continue
@@ -439,12 +470,6 @@ func checkSessionDays(body any) (field, code string) {
 		if !ok || n != math.Trunc(n) || n < 1 || n > 365 {
 			return name, "days_range"
 		}
-		days[name] = n
-	}
-	expiry, hasExpiry := days["expiry_days"]
-	max, hasMax := days["max_days"]
-	if hasExpiry && hasMax && max < expiry && parseSessionBool(jsreq.Prop(body, "sliding"), true) {
-		return "max_days", "max_below_duration"
 	}
 	return "", ""
 }
@@ -498,24 +523,51 @@ func (g *general) getClientSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 // setClientSessions answers PUT /api/settings/client-sessions with
-// {expiry_days, sliding, max_days}. The server keeps the values; the
-// expiry is also written into the console's .env when that file exists
+// {expiry_days, sliding, max_days}. One the body leaves out stays as it is;
+// with renewal on, the maximum can't be shorter than the duration. The
+// server keeps the values; the expiry is also written into the console's .env when that file exists
 // (a .env that cannot be written is only logged), and the next client
 // token lasts that long. When the server refuses a value, those it took
 // are put back as they were, so a failed save changes nothing. A body with
-// none of the values is refused.
+// none of the values, or with a sliding that is no boolean, is refused.
 func (g *general) setClientSessions(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if refuseNothingToSave(w, r, body, "expiry_days", "sliding", "max_days") {
 		return
 	}
-	if field, code := checkSessionDays(body); field != "" {
+	refuse := func(field, code string) {
 		kit.JSON(w, r, http.StatusBadRequest, fieldFailure{Error: kit.T(r, "settings.signin.check_"+code, nil), Field: field})
+	}
+	if field, code := checkSessionDays(body); field != "" {
+		refuse(field, code)
 		return
 	}
-	expiryDays := clampSessionDays(jsreq.Prop(body, "expiry_days"), 7)
-	maxDays := clampSessionDays(jsreq.Prop(body, "max_days"), 30)
-	sliding := jsreq.Prop(body, "sliding") != false
+	sliding, ok := switchOr(w, r, body, "sliding", defaultSessionSliding)
+	if !ok {
+		return
+	}
+	expiry, longest := jsreq.Prop(body, "expiry_days"), jsreq.Prop(body, "max_days")
+	if !hasField(body, "expiry_days") || !hasField(body, "sliding") || !hasField(body, "max_days") {
+		saved, ok := g.savedConfig(w, r, "client_session_expiry_days", "client_session_sliding", "client_session_max_days")
+		if !ok {
+			return
+		}
+		if !hasField(body, "expiry_days") {
+			expiry = saved[0]
+		}
+		if !hasField(body, "sliding") {
+			sliding = parseSessionBool(saved[1], defaultSessionSliding)
+		}
+		if !hasField(body, "max_days") {
+			longest = saved[2]
+		}
+	}
+	expiryDays := clampSessionDays(expiry, defaultSessionExpiryDays)
+	maxDays := clampSessionDays(longest, defaultSessionMaxDays)
+	if sliding && maxDays < expiryDays {
+		refuse("max_days", "max_below_duration")
+		return
+	}
 	if result, ok := g.setConfigs(r, []configPair{
 		{"client_session_expiry_days", jsreq.String(expiryDays)},
 		{"client_session_sliding", strconv.FormatBool(sliding)},

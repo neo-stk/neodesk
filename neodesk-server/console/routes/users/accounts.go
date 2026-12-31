@@ -711,6 +711,7 @@ func (h *handlers) updateAccount(r *http.Request, userID float64) (*listedAccoun
 	id := user.ID.V
 	// The account's name in the entries below: the new one after a rename
 	name := user.username()
+	before := name
 	if renaming {
 		if err := h.rename(r, user, next); err != nil {
 			return nil, err
@@ -733,7 +734,8 @@ func (h *handlers) updateAccount(r *http.Request, userID float64) (*listedAccoun
 		if err := updatePasswordHash(ctx, h.d.Store, id, hash); err != nil {
 			return nil, err
 		}
-		h.d.Authn.FirstPasswordReset(user.username())
+		// The file with the first password names the account as it was
+		h.d.Authn.FirstPasswordReset(before)
 		// The action of POST /api/users/{id}/reset-password
 		if err := h.d.LogAccountAction(r, id, "password_reset", "Set a new password for user: "+name); err != nil {
 			return nil, err

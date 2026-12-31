@@ -15,9 +15,8 @@ import (
 // deviceIDPattern is a device id the signal socket takes.
 var deviceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
 
-// Register adds /ws/nd-relay and /ws/nd-signal.
+// Register adds /ws/nd-signal.
 func (s *Service) Register(reg *ws.Registry) {
-	reg.Handle("/ws/nd-relay", s.serveRelay)
 	reg.Handle("/ws/nd-signal", s.serveSignal)
 }
 
@@ -58,7 +57,7 @@ func (s *Service) serveSignal(u *ws.Upgrade) {
 			if !attached.Load() {
 				continue
 			}
-			if reply := s.signalMessage(deviceID, binary, data); reply != "" {
+			if reply := s.signalMessage(binary, data); reply != "" {
 				conn.SendText(reply)
 			}
 		}
@@ -119,11 +118,10 @@ func (s *Service) serveSignal(u *ws.Upgrade) {
 	s.offlineLocked(conn)
 }
 
-// signalMessage handles one message of an agent: a heartbeat, the answer
-// to a relay request, the answer to RequestFromDevice. It returns what
-// goes back to the agent, "" for nothing. Anything that is not a JSON
-// object of a known type is ignored.
-func (s *Service) signalMessage(deviceID string, binary bool, data []byte) string {
+// signalMessage handles one message of an agent: a heartbeat or the answer
+// to RequestFromDevice. It returns what goes back to the agent, "" for
+// nothing. Anything that is not a JSON object of a known type is ignored.
+func (s *Service) signalMessage(binary bool, data []byte) string {
 	text := string(data)
 	if binary && !utf8.Valid(data) {
 		text = decodeBuffer(data)
@@ -141,33 +139,6 @@ func (s *Service) signalMessage(deviceID string, binary bool, data []byte) strin
 	case "heartbeat":
 		reply, _ := stringify(goapi.NewObject("type", "heartbeat_ack", "at", httpx.ISOTime(time.UnixMilli(s.nowMillis()))))
 		return reply
-	case "relay_accept":
-		id, ok := msg.Get("session_id").(string)
-		if !ok {
-			return ""
-		}
-		s.mu.Lock()
-		sess, found := s.sessions.get(id)
-		var token string
-		ready := found && sess.targetID == deviceID && sess.status == "pending"
-		if ready {
-			token = sess.targetToken
-		}
-		s.mu.Unlock()
-		if ready {
-			reply, _ := stringify(goapi.NewObject("type", "relay_ready", "session_id", id, "token", token))
-			return reply
-		}
-	case "relay_reject":
-		id, ok := msg.Get("session_id").(string)
-		if !ok {
-			return ""
-		}
-		s.mu.Lock()
-		if sess, found := s.sessions.get(id); found && sess.targetID == deviceID {
-			s.teardownLocked(id, 4403, "Connection rejected by target")
-		}
-		s.mu.Unlock()
 	case "command_response":
 		id, ok := msg.Get("request_id").(string)
 		if !ok {

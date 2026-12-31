@@ -274,6 +274,10 @@ const (
 	// "on" or "off". The first start of a new install stores "on", the
 	// first start of this version on an existing install "off".
 	ServerKeyCheckKey = "server_key_check"
+	// TicketsWithoutDeviceKey is the server_config row in which the first
+	// start of a new install leaves the console its ticket rule: "own"
+	// (console/access, TicketReach). An install from before has none.
+	TicketsWithoutDeviceKey = "tickets_without_device"
 	// MinKxVersionKey is the server_config row of the minimum key exchange
 	// version, as a decimal number. No row is 0.
 	MinKxVersionKey = "min_kx_version"

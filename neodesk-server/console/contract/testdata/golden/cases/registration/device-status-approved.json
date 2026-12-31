@@ -232,12 +232,13 @@
     "kind": "json",
     "json": {
      "config": {
-      "access_token": "{secret:lan_device_token}",
+      "access_token": "",
       "console_url": "<volatile>",
       "server_address": "<hostname>:21116",
       "server_key": "<volatile>"
      },
      "id": 29,
+     "message": "This registration has no public key, so it gets no device token. Ask an administrator to delete it, then register again with a public_key",
      "status": "approved",
      "success": true
     }
@@ -316,12 +317,13 @@
     "kind": "json",
     "json": {
      "config": {
-      "access_token": "{secret:lan_device_token}",
+      "access_token": "",
       "console_url": "<volatile>",
       "server_address": "<hostname>:21116",
       "server_key": "<volatile>"
      },
      "id": 39,
+     "message": "This registration has no public key, so it gets no device token. Ask an administrator to delete it, then register again with a public_key",
      "status": "approved",
      "success": true
     }
@@ -363,12 +365,13 @@
     "kind": "json",
     "json": {
      "config": {
-      "access_token": "{secret:lan_device_token}",
+      "access_token": "",
       "console_url": "<volatile>",
       "server_address": "<hostname>:21116",
       "server_key": "<volatile>"
      },
      "id": 44,
+     "message": "This registration has no public key, so it gets no device token. Ask an administrator to delete it, then register again with a public_key",
      "status": "approved",
      "success": true
     }

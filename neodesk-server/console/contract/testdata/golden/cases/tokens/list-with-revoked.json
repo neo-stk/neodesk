@@ -130,17 +130,9 @@
      "path": "data.tokens[0].revoked_at",
      "format": "9999-99-99A99:99:99.999A"
     },
+    "data.tokens[1].note",
     {
-     "path": "data.tokens[2].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
-    },
-    {
-     "path": "data.tokens[3].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
-    },
-    "data.tokens[4].note",
-    {
-     "path": "data.tokens[4].revoked_at",
+     "path": "data.tokens[1].revoked_at",
      "format": "9999-99-99A99:99:99.999A"
     }
    ],
@@ -148,56 +140,18 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 7,
+      "count": 4,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 7,
+        "id": 4,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
         "note": "changed",
         "peer_id": "900100001",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 5,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 4,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
         "revoked_at": "<volatile>",
         "status": "revoked",
         "token_prefix": "<volatile>",
@@ -330,16 +284,11 @@
      "format": "9999-99-99A99:99:99.999A"
     },
     {
-     "path": "data.tokens[6].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
+     "path": "data.tokens[5].note",
+     "pattern": "^[9aA+/_=-]{6} [9aA+/_=-]{2} [9aA+/_=-]{1} [9aA+/_=-]{4} [9aA+/_=-]{4} [9aA+/_=-]{6} [9aA+/_=-]{16}$"
     },
     {
-     "path": "data.tokens[7].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
-    },
-    "data.tokens[8].note",
-    {
-     "path": "data.tokens[8].revoked_at",
+     "path": "data.tokens[5].revoked_at",
      "format": "9999-99-99A99:99:99.999A"
     }
    ],
@@ -347,12 +296,12 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 11,
+      "count": 8,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
-        "id": 11,
+        "id": 8,
         "max_uses": 2,
         "name": "contract fraction twice",
         "revoked_at": "<volatile>",
@@ -364,7 +313,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
         "expires_at": "<volatile>",
-        "id": 10,
+        "id": 7,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
@@ -379,7 +328,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 9,
+        "id": 6,
         "max_uses": 1,
         "name": "contract-bulk-2",
         "revoked_at": "<volatile>",
@@ -391,7 +340,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 8,
+        "id": 5,
         "max_uses": 1,
         "name": "contract-bulk-1",
         "revoked_at": "<volatile>",
@@ -403,50 +352,12 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 7,
+        "id": 4,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
         "note": "changed",
         "peer_id": "900100001",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 5,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 4,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
         "revoked_at": "<volatile>",
         "status": "revoked",
         "token_prefix": "<volatile>",
@@ -547,15 +458,6 @@
      "format": "9999-99-99A99:99:99.999A"
     },
     {
-     "path": "data.tokens[10].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
-    },
-    "data.tokens[11].note",
-    {
-     "path": "data.tokens[11].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
-    },
-    {
      "path": "data.tokens[1].expires_at",
      "format": "9999-99-99A99:99:99.999A"
     },
@@ -615,8 +517,9 @@
      "path": "data.tokens[7].revoked_at",
      "format": "9999-99-99A99:99:99.999A"
     },
+    "data.tokens[8].note",
     {
-     "path": "data.tokens[9].revoked_at",
+     "path": "data.tokens[8].revoked_at",
      "format": "9999-99-99A99:99:99.999A"
     }
    ],
@@ -624,13 +527,13 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 14,
+      "count": 11,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_super_admin",
         "expires_at": "<volatile>",
-        "id": 14,
+        "id": 11,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
@@ -645,7 +548,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
         "expires_at": "<volatile>",
-        "id": 13,
+        "id": 10,
         "max_uses": 1,
         "name": "contract-bulk-2",
         "revoked_at": "<volatile>",
@@ -657,7 +560,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
         "expires_at": "<volatile>",
-        "id": 12,
+        "id": 9,
         "max_uses": 1,
         "name": "contract-bulk-1",
         "revoked_at": "<volatile>",
@@ -668,7 +571,7 @@
        {
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
-        "id": 11,
+        "id": 8,
         "max_uses": 2,
         "name": "contract fraction twice",
         "revoked_at": "<volatile>",
@@ -680,7 +583,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
         "expires_at": "<volatile>",
-        "id": 10,
+        "id": 7,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
@@ -695,7 +598,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 9,
+        "id": 6,
         "max_uses": 1,
         "name": "contract-bulk-2",
         "revoked_at": "<volatile>",
@@ -707,7 +610,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 8,
+        "id": 5,
         "max_uses": 1,
         "name": "contract-bulk-1",
         "revoked_at": "<volatile>",
@@ -719,50 +622,12 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 7,
+        "id": 4,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
         "note": "changed",
         "peer_id": "900100001",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 5,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 4,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
         "revoked_at": "<volatile>",
         "status": "revoked",
         "token_prefix": "<volatile>",
@@ -875,19 +740,11 @@
      "format": "9999-99-99A99:99:99.999A"
     },
     {
-     "path": "data.tokens[13].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
-    },
-    {
-     "path": "data.tokens[14].revoked_at",
-     "format": "9999-99-99A99:99:99.999A"
-    },
-    {
-     "path": "data.tokens[15].note",
+     "path": "data.tokens[12].note",
      "pattern": "^[9aA+/_=-]{6} [9aA+/_=-]{2} [9aA+/_=-]{1} [9aA+/_=-]{4} [9aA+/_=-]{4} [9aA+/_=-]{6} [9aA+/_=-]{16}$"
     },
     {
-     "path": "data.tokens[15].revoked_at",
+     "path": "data.tokens[12].revoked_at",
      "format": "9999-99-99A99:99:99.999A"
     },
     {
@@ -975,12 +832,12 @@
     "kind": "json",
     "json": {
      "data": {
-      "count": 18,
+      "count": 15,
       "tokens": [
        {
         "created_at": "<volatile>",
         "created_by": "e2e_admin",
-        "id": 18,
+        "id": 15,
         "max_uses": 2,
         "name": "contract fraction twice",
         "revoked_at": "<volatile>",
@@ -992,7 +849,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_admin",
         "expires_at": "<volatile>",
-        "id": 17,
+        "id": 14,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
@@ -1006,45 +863,6 @@
        {
         "created_at": "<volatile>",
         "created_by": "e2e_super_admin",
-        "expires_at": "<volatile>",
-        "id": 16,
-        "max_uses": 1,
-        "name": "contract-bulk-2",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "e2e_super_admin",
-        "expires_at": "<volatile>",
-        "id": 15,
-        "max_uses": 1,
-        "name": "contract-bulk-1",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "e2e_super_admin",
-        "expires_at": "<volatile>",
-        "id": 14,
-        "last_used_at": "<volatile>",
-        "max_uses": 5,
-        "name": "contract token renamed",
-        "note": "changed",
-        "peer_id": "900100001",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "e2e_server_admin",
         "expires_at": "<volatile>",
         "id": 13,
         "max_uses": 1,
@@ -1056,7 +874,7 @@
        },
        {
         "created_at": "<volatile>",
-        "created_by": "e2e_server_admin",
+        "created_by": "e2e_super_admin",
         "expires_at": "<volatile>",
         "id": 12,
         "max_uses": 1,
@@ -1068,8 +886,47 @@
        },
        {
         "created_at": "<volatile>",
-        "created_by": "e2e_server_admin",
+        "created_by": "e2e_super_admin",
+        "expires_at": "<volatile>",
         "id": 11,
+        "last_used_at": "<volatile>",
+        "max_uses": 5,
+        "name": "contract token renamed",
+        "note": "changed",
+        "peer_id": "900100001",
+        "revoked_at": "<volatile>",
+        "status": "revoked",
+        "token_prefix": "<volatile>",
+        "use_count": 0
+       },
+       {
+        "created_at": "<volatile>",
+        "created_by": "e2e_server_admin",
+        "expires_at": "<volatile>",
+        "id": 10,
+        "max_uses": 1,
+        "name": "contract-bulk-2",
+        "revoked_at": "<volatile>",
+        "status": "revoked",
+        "token_prefix": "<volatile>",
+        "use_count": 0
+       },
+       {
+        "created_at": "<volatile>",
+        "created_by": "e2e_server_admin",
+        "expires_at": "<volatile>",
+        "id": 9,
+        "max_uses": 1,
+        "name": "contract-bulk-1",
+        "revoked_at": "<volatile>",
+        "status": "revoked",
+        "token_prefix": "<volatile>",
+        "use_count": 0
+       },
+       {
+        "created_at": "<volatile>",
+        "created_by": "e2e_server_admin",
+        "id": 8,
         "max_uses": 2,
         "name": "contract fraction twice",
         "revoked_at": "<volatile>",
@@ -1081,7 +938,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_server_admin",
         "expires_at": "<volatile>",
-        "id": 10,
+        "id": 7,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
@@ -1096,7 +953,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 9,
+        "id": 6,
         "max_uses": 1,
         "name": "contract-bulk-2",
         "revoked_at": "<volatile>",
@@ -1108,7 +965,7 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 8,
+        "id": 5,
         "max_uses": 1,
         "name": "contract-bulk-1",
         "revoked_at": "<volatile>",
@@ -1120,50 +977,12 @@
         "created_at": "<volatile>",
         "created_by": "e2e_global_admin",
         "expires_at": "<volatile>",
-        "id": 7,
+        "id": 4,
         "last_used_at": "<volatile>",
         "max_uses": 5,
         "name": "contract token renamed",
         "note": "changed",
         "peer_id": "900100001",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 6,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "status": "active",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 5,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
-        "revoked_at": "<volatile>",
-        "status": "revoked",
-        "token_prefix": "<volatile>",
-        "use_count": 0
-       },
-       {
-        "created_at": "<volatile>",
-        "created_by": "system",
-        "id": 4,
-        "max_uses": 0,
-        "name": "Auto-900100021",
-        "note": "Issued at the approval of its registration",
-        "peer_id": "900100021",
         "revoked_at": "<volatile>",
         "status": "revoked",
         "token_prefix": "<volatile>",

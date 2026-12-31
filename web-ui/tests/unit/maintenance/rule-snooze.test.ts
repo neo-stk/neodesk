@@ -23,6 +23,13 @@ describe('status of a paused or muted rule', () => {
 			'maintenance.rule_paused_until {"time":"@5000"}'
 		);
 	});
+	test('a pause of the brake has no end and names the connections it is for', () => {
+		const rule = { pause_ends_at: null, paused_by: 'brake', muted_devices: null };
+		expect(snoozeStatus(rule, t, at).paused).toBe('network.status_paused');
+		expect(snoozeStatus({ ...rule, paused_for: ['Fernhill', 'Acme'] }, t, at).paused).toBe(
+			'network.status_paused: Fernhill, Acme'
+		);
+	});
 	test('muted counts the devices, one and many apart', () => {
 		expect(snoozeStatus({ pause_ends_at: null, paused_by: '', muted_devices: 1 }, t, at)).toEqual({
 			paused: null,

@@ -89,32 +89,23 @@ func (pg *PostgresDB) SetDeviceManualGroup(peerID string, groupGUIDs []string, c
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	groupID := func(guid string) (id int64, found bool, err error) {
-		err = tx.QueryRow(ctx, `SELECT id FROM device_groups WHERE guid = $1`, guid).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, false, nil
-		}
-		return id, err == nil, err
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('device_group_members:' || $1, 0))`, peerID); err != nil {
+		return err
 	}
-	for _, guid := range dedupeStrings(append(groupGUIDs[:len(groupGUIDs):len(groupGUIDs)], chosen)) {
-		id, found, err := groupID(guid)
-		if err != nil {
-			return err
-		}
-		if !found {
-			continue
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM device_group_members WHERE device_group_id = $1 AND peer_id = $2`, id, peerID); err != nil {
+	allGUIDs := dedupeStrings(append(groupGUIDs[:len(groupGUIDs):len(groupGUIDs)], chosen))
+	if len(allGUIDs) > 0 {
+		if _, err := tx.Exec(ctx, `DELETE FROM device_group_members WHERE peer_id = $1 AND device_group_id IN (SELECT id FROM device_groups WHERE guid = ANY($2))`, peerID, allGUIDs); err != nil {
 			return err
 		}
 	}
 	if chosen != "" {
-		id, found, err := groupID(chosen)
+		var id int64
+		err = tx.QueryRow(ctx, `SELECT id FROM device_groups WHERE guid = $1`, chosen).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrDeviceGroupNotFound
+		}
 		if err != nil {
 			return err
-		}
-		if !found {
-			return ErrDeviceGroupNotFound
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO device_group_members (device_group_id, peer_id) VALUES ($1, $2)`, id, peerID); err != nil {
 			return err

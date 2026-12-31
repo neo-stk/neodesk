@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -116,12 +117,18 @@ type world struct {
 }
 
 // newWorld is a console whose updater talks to the fake GitHub and swaps
-// a fake binary in a folder of the test.
-func newWorld(t *testing.T, docker bool) *world {
+// a fake binary in a folder of the test. With a change of the updater's
+// options it has the real texts.
+func newWorld(t *testing.T, docker bool, change ...func(*updater.Options)) *world {
 	t.Helper()
 	consoleDir := t.TempDir()
 	w := &world{gh: &github{}, env: map[string]string{}, console: consoleDir, exits: new(int)}
-	w.World = routetest.New(t, routetest.Options{Config: func(cfg *config.Config) { cfg.ConsoleDir = consoleDir }})
+	w.World = routetest.New(t, routetest.Options{Config: func(cfg *config.Config) {
+		cfg.ConsoleDir = consoleDir
+		if len(change) > 0 {
+			cfg.LangDir = filepath.Join("..", "..", "static", "files", "lang")
+		}
+	}})
 	bin := t.TempDir()
 	w.binary = filepath.Join(bin, "neodesk-server")
 	if err := os.WriteFile(w.binary, binaryFor("3.5.0", oldCommit), 0o755); err != nil {
@@ -129,12 +136,16 @@ func newWorld(t *testing.T, docker bool) *world {
 	}
 	aside := false
 	d := w.Server.Deps()
-	d.Updater = updater.New(updater.Options{
+	o := updater.Options{
 		DataDir: w.DataDir, ConsoleDir: consoleDir, Version: "3.5.0", Commit: oldCommit, Docker: docker,
 		Getenv: func(k string) string { return w.env[k] }, Keys: updater.Keys{}, Transport: w.gh,
 		Executable: func() (string, error) { return w.binary, nil }, GOOS: "linux", GOARCH: "amd64", RenameAside: &aside,
 		RunVersion: fakeVersion, FreeSpace: func(string) (int64, error) { return 1 << 40, nil },
-	})
+	}
+	for _, c := range change {
+		c(&o)
+	}
+	d.Updater = updater.New(o)
 	return w
 }
 
@@ -332,6 +343,26 @@ func TestInstallRoute(t *testing.T) {
 	}
 }
 
+type incompleteBackup struct{}
+
+func (incompleteBackup) CreateFullBackup(context.Context) ([]byte, string, error) {
+	return []byte("archive"), "neodesk-backup-1-incomplete.tar.gz", &backup.IncompleteError{Missing: []backup.Missing{{Table: "peers", Reason: "malformed"}}}
+}
+
+// An update stops when the backup before it lacks a table. The answer names
+// it and the option that makes a backup.
+func TestInstallStopsForAnIncompleteBackup(t *testing.T) {
+	w := newWorld(t, false, func(o *updater.Options) { o.DataBackup = incompleteBackup{} })
+	w.gh.release = true
+	res := w.As("admin").Do("POST", "/api/settings/updates/install", `{"remote_sha":"`+newCommit+`"}`)
+	if res.Status != 500 || !strings.Contains(res.Body, "Devices (peers): malformed") || !strings.Contains(res.Body, `turn off \"Create backup before updating\"`) {
+		t.Errorf("%d %s", res.Status, res.Body)
+	}
+	if text, _ := os.ReadFile(w.binary); string(text) != string(binaryFor("3.5.0", oldCommit)) {
+		t.Error("the update was installed")
+	}
+}
+
 // An install goes on when the browser goes away in the middle of it, and is
 // logged like any other.
 func TestInstallGoesOnWithoutTheBrowser(t *testing.T) {
@@ -376,6 +407,15 @@ func TestInstallEndsTheProcessUnderASupervisor(t *testing.T) {
 		t.Fatalf("backups %v", backups)
 	}
 	name := backups[0].(map[string]any)["name"].(string)
+
+	// server.config lists the backups, a super admin puts one back
+	server := w.As("server_admin")
+	if list := server.Do("GET", "/api/settings/updates/backups", ""); list.Status != 200 || !strings.Contains(list.Body, name) {
+		t.Errorf("list as server_admin: %d %s", list.Status, list.Body)
+	}
+	if res := server.Do("POST", "/api/settings/updates/restore", `{"backup_name":"`+name+`"}`); res.Status != 403 || *w.exits != 1 {
+		t.Errorf("restore as server_admin: %d %s exits %d, want 403", res.Status, res.Body, *w.exits)
+	}
 
 	// The restore of that backup puts 3.5.0 back and ends the process.
 	res = admin.Do("POST", "/api/settings/updates/restore", `{"backup_name":"`+name+`"}`)
@@ -488,6 +528,17 @@ func TestManagementConfig(t *testing.T) {
 	}
 	if text, _ := os.ReadFile(env); !strings.Contains(string(text), "PORT=5000") {
 		t.Error("a dry run wrote")
+	}
+	// server.config reads the settings, a super admin changes them
+	server := w.As("server_admin")
+	if res := server.Do("GET", "/api/settings/management/config", ""); res.Status != 200 {
+		t.Errorf("read as server_admin: %d %s", res.Status, res.Body)
+	}
+	if res := server.Do("PUT", "/api/settings/management/config", `{"changes":{"API_ALLOW_FROM":"192.0.2.1"}}`); res.Status != 403 {
+		t.Errorf("save as server_admin: %d %s, want 403", res.Status, res.Body)
+	}
+	if text, _ := os.ReadFile(env); strings.Contains(string(text), "API_ALLOW_FROM") {
+		t.Error("a refused save wrote")
 	}
 	// dryRun, the name before 4.0.0, is refused: it would write for real
 	old := admin.Do("PUT", "/api/settings/management/config", `{"changes":{"PORT":5001},"dryRun":true}`)

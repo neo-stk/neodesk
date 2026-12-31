@@ -83,4 +83,8 @@ func TestAccessPolicyChangesNeedTheOrgPolicyRight(t *testing.T) {
 	if strings.Count(details, "unattended=") != 1 || strings.Contains(details, "eve; ") {
 		t.Errorf("a value forged a field: %q", details)
 	}
+	// and the members the save left out are not in it
+	if !strings.HasSuffix(details, " saved; unattended=true; operators=eve, unattended:false") {
+		t.Errorf("the entry of the save: %q", details)
+	}
 }

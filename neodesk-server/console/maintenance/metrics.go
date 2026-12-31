@@ -55,8 +55,8 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	}
 	ch <- prometheus.MustNewConstMetric(runningDesc, prometheus.GaugeValue, float64(running))
 	var paused, muted int
-	_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM maintenance_snoozes WHERE device_id = '' AND (until_ms = 0 OR until_ms > ?)`, now.UnixMilli()).Scan(&paused)
-	_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM maintenance_snoozes WHERE device_id <> '' AND (until_ms = 0 OR until_ms > ?)`, now.UnixMilli()).Scan(&muted)
+	_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM maintenance_snoozes WHERE (device_id = '' OR created_by = 'brake') AND (until_ms = 0 OR until_ms > ?)`, now.UnixMilli()).Scan(&paused)
+	_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM maintenance_snoozes WHERE device_id <> '' AND created_by <> 'brake' AND (until_ms = 0 OR until_ms > ?)`, now.UnixMilli()).Scan(&muted)
 	ch <- prometheus.MustNewConstMetric(pausedDesc, prometheus.GaugeValue, float64(paused))
 	ch <- prometheus.MustNewConstMetric(mutedDesc, prometheus.GaugeValue, float64(muted))
 }

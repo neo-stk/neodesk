@@ -7,6 +7,14 @@
 import { expect, test } from 'vitest';
 import { ldapFromServer, ldapPayload } from '../../../src/lib/settings/signin.ts';
 
+test('the bind password goes to the server as typed, with its spaces', () => {
+	const base = ldapFromServer({ enabled: true, host: ' ldap.example.org ' });
+	expect(ldapPayload({ ...base, bind_password: ' secret ' })).toMatchObject({
+		host: 'ldap.example.org',
+		bind_password: ' secret '
+	});
+});
+
 test('LDAP numbers go to the server as typed, an empty one as no value', () => {
 	const base = ldapFromServer({ enabled: true, host: 'ldap.example.org' });
 	expect(ldapPayload({ ...base, port: 2.6, conn_timeout_seconds: 0 })).toMatchObject({

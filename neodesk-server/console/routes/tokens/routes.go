@@ -72,16 +72,28 @@ func safeID(w http.ResponseWriter, r *http.Request, value, label string) (string
 
 // list answers GET /api/panel/tokens. Revoked tokens are in the list only
 // for ?include_revoked=true, written once.
+// The list leaves out the tokens closed to the account (scope.go).
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	includeRevoked := jsreq.Query(r, "include_revoked") == "true"
-	answer(w, r, h.api.ListDeviceTokens(r.Context(), includeRevoked))
+	result := h.api.ListDeviceTokens(r.Context(), includeRevoked)
+	if worked(result) {
+		if err := h.onlyOpen(r, result); err != nil {
+			h.serverError(w, r, "List enrollment tokens:", err)
+			return
+		}
+	}
+	answer(w, r, result)
 }
 
 // create answers POST /api/panel/tokens. The body goes to the API server
 // as it is: name, max_uses, expires_in_seconds, note, folder_id, org_id, kind.
+// The folder and the organization have to be open to the account (scope.go).
 // field_presets are checked before and stored after (presets.go).
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
-	body := jsreq.Body(r)
+	body := placedBody(r)
+	if !h.mayPlace(w, r, body) {
+		return
+	}
 	org := strings.TrimSpace(jsreq.StringOr(jsreq.Prop(body, "org_id"), ""))
 	values, given, err := h.presetsOf(r)
 	if err != nil {
@@ -105,9 +117,13 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 }
 
 // generateBulk answers POST /api/panel/tokens/generate-bulk with the body
-// count, name_prefix, max_uses, expires_in_seconds.
+// count, name_prefix, max_uses, expires_in_seconds, folder_id, org_id.
 func (h *handlers) generateBulk(w http.ResponseWriter, r *http.Request) {
-	answer(w, r, h.api.BulkGenerateTokens(r.Context(), jsreq.Body(r)))
+	body := placedBody(r)
+	if !h.mayPlace(w, r, body) {
+		return
+	}
+	answer(w, r, h.api.BulkGenerateTokens(r.Context(), body))
 }
 
 // update answers PUT /api/panel/tokens/{id} with the body name, max_uses,
@@ -120,7 +136,10 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body := jsreq.Body(r)
+	body := placedBody(r)
+	if !h.tokenOpen(w, r, id) || !h.mayPlace(w, r, body) {
+		return
+	}
 	values, given, err := h.presetsOf(r)
 	if err != nil {
 		fieldroutes.Refuse(h.d, w, r, err)
@@ -166,7 +185,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 // revoke answers DELETE /api/panel/tokens/{id}.
 func (h *handlers) revoke(w http.ResponseWriter, r *http.Request) {
 	id, ok := safeID(w, r, r.PathValue("id"), "tokenId")
-	if !ok {
+	if !ok || !h.tokenOpen(w, r, id) {
 		return
 	}
 	answer(w, r, h.api.RevokeDeviceToken(r.Context(), id))
@@ -180,7 +199,7 @@ func (h *handlers) bind(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	peerID, ok := safeID(w, r, jsreq.StringOr(jsreq.Prop(jsreq.Body(r), "peer_id"), ""), "peerId")
-	if !ok {
+	if !ok || !h.tokenOpen(w, r, id) || !h.deviceOpen(w, r, peerID) {
 		return
 	}
 	answer(w, r, h.api.BindTokenToPeer(r.Context(), id, peerID))

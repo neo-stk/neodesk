@@ -324,6 +324,9 @@ func sqliteSteps() []step {
 	// counts from then
 	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TEXT DEFAULT NULL")...)
 	s = append(s, auditRecordColumns("TEXT DEFAULT NULL")...)
+	s = append(s, signOnLink()...)
+	// Since when an alert rule's condition holds for a device
+	s = append(s, createTable("alert_over"))
 	return s
 }
 
@@ -449,6 +452,9 @@ func postgresSteps() []step {
 	// counts from then
 	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TIMESTAMPTZ DEFAULT NULL")...)
 	s = append(s, auditRecordColumns("TIMESTAMPTZ DEFAULT NULL")...)
+	s = append(s, signOnLink()...)
+	// Since when an alert rule's condition holds for a device
+	s = append(s, createTable("alert_over"))
 	return s
 }
 
@@ -463,6 +469,24 @@ func auditRecordColumns(received string) []step {
 	// The account that made the connection (db.ConnectionAccountSQL)
 	s = append(s, addColumns(strict, "audit_connections", "account", "TEXT NOT NULL DEFAULT ''")...)
 	return append(s, runScript("indexes_audit_records"))
+}
+
+// signOnLink adds the person at the provider a single sign-on account belongs
+// to (db.SignOnLink), and the index that keeps one account per person. An
+// account gets it with its next single sign-on. The signal server adds them
+// as well.
+func signOnLink() []step {
+	return []step{
+		addColumn(strict, "users", "sso_issuer", "TEXT DEFAULT NULL"),
+		addColumn(strict, "users", "sso_subject", "TEXT DEFAULT NULL"),
+		{
+			name: "index users.sso_subject",
+			run: func(ctx context.Context, tx *Tx, _ *migration) error {
+				_, err := tx.Exec(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_sso ON users(sso_issuer, sso_subject)`)
+				return err
+			},
+		},
+	}
 }
 
 // commandsThroughFleet adds remote_commands.fleet_task_id: the fleet task
@@ -680,7 +704,7 @@ func createTable(table string) step {
 // console/maintenance). Node had none of them.
 var maintenanceTables = []string{
 	"maintenance_windows", "maintenance_occurrences", "maintenance_alert_marks",
-	"maintenance_snoozes", "maintenance_quiet_hours",
+	"maintenance_snoozes", "maintenance_quiet_hours", "maintenance_summary_queue",
 }
 
 func createTables(tables ...string) []step {

@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// The routes of billing clock-set and mail-settings-set take a setting
-// left out as its default (#623): the command reads the current settings
-// and sends them with the ones given over them, so a change of one
-// setting leaves the others as they were.
+// Some routes take a setting left out as its default (#623), or did in an
+// older version: the command reads the current settings and sends them with
+// the ones given over them, so a change of one setting leaves the others as
+// they were.
 func TestPartialSetsKeepTheOtherSettings(t *testing.T) {
 	f := newFake(t)
 	f.answer = func(r *http.Request) (int, string) {
@@ -20,6 +20,10 @@ func TestPartialSetsKeepTheOtherSettings(t *testing.T) {
 			return 200, `{"success":true,"dockerMode":false,"settings":{"ntp_servers":"ntp.example.com","max_skew_ms":750,"require_synced_clock":false,"trust_os_ntp":false,"server_timezone":"Europe/Berlin"}}`
 		case "GET /api/panel/commercialization/email-config":
 			return 200, `{"success":true,"config":{"help_requests_enabled":false,"notify_assigned_operators":false,"fallback_alert_email":true,"include_folder_in_subject":false}}`
+		case "GET /api/settings/connection-mode":
+			return 200, `{"success":true,"data":{"mode":"relay_only","p2p_fallback_ms":5000,"same_nat_relay":false,"allow_shared_nat_initiator":false,"logged_in_only_initiator":false,"operator_only_outbound":true,"source":"systemd","writable":true}}`
+		case "GET /api/settings/client-sessions":
+			return 200, `{"success":true,"data":{"expiry_days":20,"sliding":true,"max_days":90}}`
 		}
 		return 200, `{"success":true}`
 	}
@@ -53,6 +57,18 @@ func TestPartialSetsKeepTheOtherSettings(t *testing.T) {
 	want = map[string]any{"help_requests_enabled": true, "notify_assigned_operators": false, "fallback_alert_email": true, "include_folder_in_subject": false}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("mail-settings-set --help-requests-enabled sent %v, want %v", got, want)
+	}
+	// Servers up to 4.3.6 put back the defaults of these two (relay_only back to p2p_first)
+	got = sent("settings", "connection-mode-set", "--logged-in-only-initiator")
+	want = map[string]any{"mode": "relay_only", "p2p_fallback_ms": float64(5000), "same_nat_relay": false, "allow_shared_nat_initiator": false,
+		"logged_in_only_initiator": true, "operator_only_outbound": true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("connection-mode-set --logged-in-only-initiator sent %v, want %v", got, want)
+	}
+	got = sent("settings", "client-sessions-set", "--sliding=false")
+	want = map[string]any{"expiry_days": float64(20), "sliding": false, "max_days": float64(90)}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("client-sessions-set --sliding=false sent %v, want %v", got, want)
 	}
 
 	// The MCP server's tool does the same

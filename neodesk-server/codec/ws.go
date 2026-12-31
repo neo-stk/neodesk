@@ -25,6 +25,7 @@ type WSConn struct {
 	writeMu          sync.Mutex
 	keepAliveHandler func()
 	readTimeout      time.Duration
+	cipher           Cipher
 	connectedAt      time.Time
 	// The counts are read from other goroutines than the one that reads
 	// or writes: the signal server's keepalive loop asks FramesRead while
@@ -34,6 +35,12 @@ type WSConn struct {
 	framesWrite atomic.Int64
 	gotRead     atomic.Bool
 	gotWrite    atomic.Bool
+}
+
+// Cipher seals and opens the messages of a connection after its key exchange.
+type Cipher interface {
+	Seal(plain []byte) []byte
+	Open(sealed []byte) ([]byte, error)
 }
 
 // NewWSConn creates a WSConn from an accepted WebSocket connection.
@@ -51,6 +58,58 @@ func (c *WSConn) SetKeepAliveHandler(handler func()) {
 // arrive in time closes the connection.
 func (c *WSConn) SetReadTimeout(d time.Duration) {
 	c.readTimeout = d
+}
+
+// SetCipher seals every message from now on. Empty keepalive frames stay
+// empty, as on TCP. It is set before anyone else reads or writes.
+func (c *WSConn) SetCipher(cipher Cipher) {
+	c.cipher = cipher
+}
+
+// WSOpening is a connection during its key exchange (Opening).
+type WSOpening struct {
+	*WSConn
+	ctx context.Context
+}
+
+// Opening is c until its key exchange is done, within limit for all of it.
+// done ends that time.
+func (c *WSConn) Opening(limit time.Duration) (opening WSOpening, done context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(c.Ctx, limit)
+	return WSOpening{c, ctx}, cancel
+}
+
+// WriteMessage is WSConn's, within the limit.
+func (o WSOpening) WriteMessage(msg *pb.RendezvousMessage) error {
+	data, err := proto.Marshal(msg)
+	if err != nil {
+		return fmt.Errorf("ws marshal: %w", err)
+	}
+	o.framesWrite.Add(1)
+	o.logFirstWriteFrame(data)
+	return o.WS.Write(o.ctx, websocket.MessageBinary, data)
+}
+
+// ReadMessage reads the next frame. An empty one is an error: nothing keeps
+// a connection open whose key exchange isn't done.
+func (o WSOpening) ReadMessage() (*pb.RendezvousMessage, error) {
+	typ, data, err := o.WS.Read(o.ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ws read: %w", err)
+	}
+	if typ != websocket.MessageBinary {
+		return nil, fmt.Errorf("ws: expected binary frame, got %v", typ)
+	}
+	o.framesRead.Add(1)
+	o.logFirstReadFrame(typ, data)
+	if len(data) == 0 {
+		return nil, ErrEmptyFrame
+	}
+	msg := &pb.RendezvousMessage{}
+	if err := proto.Unmarshal(data, msg); err != nil {
+		return nil, fmt.Errorf("ws unmarshal: %w", err)
+	}
+	return msg, nil
 }
 
 func (c *WSConn) readFrame() (websocket.MessageType, []byte, error) {
@@ -80,6 +139,11 @@ func (c *WSConn) ReadMessage() (*pb.RendezvousMessage, error) {
 			}
 			continue
 		}
+		if c.cipher != nil {
+			if data, err = c.cipher.Open(data); err != nil {
+				return nil, fmt.Errorf("ws read: %w", err)
+			}
+		}
 
 		msg := &pb.RendezvousMessage{}
 		if err := proto.Unmarshal(data, msg); err != nil {
@@ -103,6 +167,9 @@ func (c *WSConn) WriteRaw(data []byte) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	c.framesWrite.Add(1)
+	if c.cipher != nil && len(data) > 0 {
+		data = c.cipher.Seal(data)
+	}
 	c.logFirstWriteFrame(data)
 	return c.WS.Write(c.Ctx, websocket.MessageBinary, data)
 }

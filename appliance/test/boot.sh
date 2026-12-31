@@ -5,7 +5,7 @@
 #   - port 80 redirects to HTTPS, plain port 3375 is closed, HTTPS /api/health answers
 #   - first-run setup refuses wrong code, accepts valid code, signs in
 #   - /api/server/status includes appliance_health
-#   - SSH closed -> enable with test key -> admin SSH + passwordless sudo + root/wrong-key refused -> disable
+#   - SSH closed -> enable with test key -> yes on the VM's screen -> admin SSH + passwordless sudo + root/wrong-key refused -> disable
 #   - root filesystem grew to the bigger overlay disk
 #   - OS update settings update systemd timer drop-in
 #   - clean ACPI shutdown and reboot: admin still signs in, setup code gone
@@ -88,6 +88,29 @@ wait_for() {
 		sleep 1
 	done
 	fail "$what (waited $seconds s)"
+}
+
+# screen_keys NAME...: keys pressed on the VM's screen, by QEMU's names
+screen_keys() {
+	local k
+	for k in "$@"; do
+		exec 3<>"/dev/tcp/127.0.0.1/$P_MON"
+		printf 'sendkey %s\n' "$k" >&3
+		sleep 1
+		exec 3>&-
+		sleep 3
+	done
+}
+
+# wait_quietly SECONDS COMMAND...: whether the command succeeds in time
+wait_quietly() {
+	local seconds=$1 i
+	shift
+	for ((i = 0; i < seconds; i++)); do
+		"$@" >/dev/null 2>&1 && return 0
+		sleep 1
+	done
+	return 1
 }
 
 health() { curl -fsSk --max-time 5 "$HTTPS/api/health"; }
@@ -179,7 +202,16 @@ good_pub=$(cat "$work/good_key.pub")
 
 c=$(req_json PUT /api/settings/updates/appliance/ssh "{\"enabled\":true,\"keys\":\"$good_pub\",\"password\":\"$password\"}")
 [ "$c" = 202 ] || fail "SSH enable answered $c: $(cat "$work/answer")"
-wait_for "SSH opens on port 22" 60 ssh_open
+ssh_waits() { curl -fsSk --max-time 10 -b "$work/jar" "$HTTPS/api/settings/updates/appliance" | grep -q '"confirm":\[{'; }
+wait_for "the new key waits for the VM's screen" 60 ssh_waits
+ssh_closed || fail "SSH opened before the key was confirmed on the VM's screen"
+pass "a new SSH key waits for the VM's screen"
+# The menu, its first entry (Allow an SSH key), then Yes and OK
+for _ in 1 2 3; do
+	screen_keys esc esc ret ret tab ret ret
+	wait_quietly 20 ssh_open && break
+done
+wait_for "SSH opens on port 22" 10 ssh_open
 wait_for "SSH accepts good key as admin" 30 run_ssh "$work/good_key" admin true
 pass "SSH enabled with authorized key for admin"
 
@@ -194,6 +226,15 @@ if run_ssh "$work/good_key" root true 2>/dev/null; then
 	fail "SSH allowed root login"
 fi
 pass "SSH refuses unauthorized keys and root"
+
+# Root's units run the server's binary: the server's account can't replace it
+if run_ssh "$work/good_key" admin "sudo runuser -u neodesk -- sh -c 'cp /bin/true /opt/neodesk/other && mv -f /opt/neodesk/other /opt/neodesk/neodesk-server'" 2>/dev/null; then
+	fail "the account neodesk replaced the server's binary"
+fi
+run_ssh "$work/good_key" admin "sudo runuser -u neodesk -- rm /opt/neodesk/other" || fail "the account neodesk can't write its folder"
+owner=$(run_ssh "$work/good_key" admin "sudo stat -c '%U %a' /opt/neodesk/neodesk-server")
+[ "$owner" = "root 755" ] || fail "the server's binary is $owner, want root 755"
+pass "the server's binary is root's own"
 
 # Check root filesystem grew past 34 GiB (32G base + 8G overlay)
 root_gb=$(run_ssh "$work/good_key" admin "df -BG --output=size / | tail -n 1 | tr -dc '0-9'")

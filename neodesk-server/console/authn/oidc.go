@@ -7,6 +7,8 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // Single sign-on. The signal server speaks the protocol with the identity
@@ -156,10 +158,20 @@ func (s *Service) OIDCUser(ctx context.Context, username, role string) (*Account
 // role for an existing one. A row of another provider is never taken over
 // (ErrUsernameCollision); a disabled or ended account is refused
 // (ErrAccountDisabled).
-func (s *Service) SAMLUser(ctx context.Context, username, role string, roleFromMap, allowSignup bool) (*Account, error) {
-	user, err := getUserByUsername(ctx, s.db, username)
+//
+// The account linked to the person is theirs, whatever name comes with the
+// sign-in. The name finds one that is not linked yet; it is linked then.
+// One of somebody else is refused (ErrLinkedToAnother).
+func (s *Service) SAMLUser(ctx context.Context, username, role string, roleFromMap, allowSignup bool, link db.SignOnLink) (*Account, error) {
+	user, err := linkedAccount(ctx, s.db, link)
+	if err == nil && user == nil {
+		user, err = getUserByUsername(ctx, s.db, username)
+	}
 	if err != nil {
 		return nil, err
+	}
+	if user != nil {
+		username = user.Username
 	}
 	if user != nil && !ownProvider(user, providerSAML) {
 		s.log.Info(fmt.Sprintf("[SAML] Login blocked: username collision for '%s' (provider=%s)",
@@ -183,7 +195,13 @@ func (s *Service) SAMLUser(ctx context.Context, username, role string, roleFromM
 		if err := createUser(ctx, s.db, username, hash, role, providerSAML); err != nil {
 			return nil, fmt.Errorf("make the SAML account: %w", err)
 		}
-		return getUserByUsername(ctx, s.db, username)
+		if user, err = getUserByUsername(ctx, s.db, username); err != nil || user == nil {
+			return nil, err
+		}
+		return user, s.linkSAML(ctx, user, link)
+	}
+	if err := s.linkSAML(ctx, user, link); err != nil {
+		return nil, err
 	}
 	if roleFromMap && role != "" && (!user.Role.Valid || user.Role.String != role) {
 		if err := syncUserFromGo(ctx, s.db, user.ID.V, userSync{role: &role}); err != nil {

@@ -184,6 +184,11 @@ func (h *handlers) alerts(w http.ResponseWriter, r *http.Request) {
 	if f.Connections, ok = h.usableConnections(w, r, Permission); !ok {
 		return
 	}
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return
+	}
+	f.Devices = devicesOf(scope)
 	list, err := s.Alerts(r.Context(), f)
 	if h.refused(w, r, err) {
 		return

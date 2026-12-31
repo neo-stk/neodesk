@@ -118,6 +118,28 @@ func TestQuickSupportAdmissionClosesTheQueuedRequest(t *testing.T) {
 	})
 }
 
+// An admission doesn't take the ID of another computer that waits for
+// approval. That one goes on waiting, and the admission stays good for a free
+// ID.
+func TestQuickSupportAdmissionLeavesAnotherComputersRequestAlone(t *testing.T) {
+	placementStores(t, config.EnrollmentModeManaged, func(t *testing.T, f *placementFixture) {
+		secret := admission(t, f.srv)
+		queueLikeTheIDServer(t, f.srv, "ADMITW001", "another-machine")
+		if got := f.register(t, map[string]any{"device_id": "ADMITW001", "admission": secret}); got.Status != "rejected" || got.Error != enrollmentIDTaken {
+			t.Fatalf("under the ID of a computer that waits: %+v", got)
+		}
+		if waiting, err := f.srv.db.GetConfig(pendingDevicePrefix + "ADMITW001"); err != nil || waiting == "" {
+			t.Errorf("the request of the other computer: %s %v", waiting, err)
+		}
+		if p, err := f.srv.db.GetPeer("ADMITW001"); err != nil || p != nil {
+			t.Errorf("the device is there: %+v %v", p, err)
+		}
+		if got := f.register(t, map[string]any{"device_id": "ADMITW002", "admission": secret}); got.Status != "approved" {
+			t.Errorf("under a free ID: %+v, want approved", got)
+		}
+	})
+}
+
 // An admission a server made before the rename, kept under
 // receiver_admission_<hash>, still admits its one device, and the prune
 // drops old ones whose time is up.

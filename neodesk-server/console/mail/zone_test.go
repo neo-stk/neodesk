@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -87,5 +88,28 @@ func TestAlertMailsFollowTheReadersFormats(t *testing.T) {
 		if text := sent.mail.Text; text == nil || !strings.Contains(*text, want) {
 			t.Errorf("%q does not say %q:\n%s", sent.mail.Subject, want, *text)
 		}
+	}
+}
+
+// A refused summary mail is worth another try. One to somebody who turned
+// these mails off isn't, and neither is one without a mail server.
+func TestAlertSummaryDistinguishesDeliveryFailureAndOptOut(t *testing.T) {
+	db := storetest.Migrated(t)
+	storeConfig(t, db, fullConfig)
+	s, transport, _ := newTestService(db, nil, Options{})
+	sum := AlertSummary{RuleName: "Offline", NotifyEmails: "ops@example.org", Items: []AlertSummaryItem{{Message: "Offline"}}}
+	transport.sendErr = errors.New("SMTP offline")
+	if ok, err := s.SendAlertSummary(t.Context(), sum); ok || err == nil {
+		t.Fatalf("SMTP failure: %v %v", ok, err)
+	}
+	if err := s.SetUnsubscribed(t.Context(), NotifyAlert, sum.NotifyEmails, true); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SendAlertSummary(t.Context(), sum); ok || err != nil {
+		t.Fatalf("opt-out: %v %v", ok, err)
+	}
+	none, _, _ := newTestService(storetest.Migrated(t), nil, Options{})
+	if ok, err := none.SendAlertSummary(t.Context(), sum); ok || err != nil {
+		t.Fatalf("no mail server: %v %v", ok, err)
 	}
 }

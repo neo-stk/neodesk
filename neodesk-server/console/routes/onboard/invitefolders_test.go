@@ -10,9 +10,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
-// An account with Approve devices sees, opens and revokes only the open
-// invites it could make itself: none into a folder closed to it. The
-// admin, whose scope is the whole server, still has them all.
+// An account with Approve devices and a device limit sees, opens and revokes
+// the invites it could make itself: those into the folders open to it, and of
+// those without a folder its own. The admin, whose scope is the whole
+// server, still has them all.
 func TestInvitesKeepToTheAccountsFolders(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
@@ -31,9 +32,9 @@ func TestInvitesKeepToTheAccountsFolders(t *testing.T) {
 			}
 		}
 		admin, operator := w.browser("admin"), w.browser("operator")
-		create := func(body string) string {
+		createAs := func(who *browser, body string) string {
 			t.Helper()
-			res := admin.do(http.MethodPost, "/api/onboard/invites", body)
+			res := who.do(http.MethodPost, "/api/onboard/invites", body)
 			var out struct {
 				Invite struct{ ID string } `json:"invite"`
 			}
@@ -42,9 +43,11 @@ func TestInvitesKeepToTheAccountsFolders(t *testing.T) {
 			}
 			return out.Invite.ID
 		}
+		create := func(body string) string { t.Helper(); return createAs(admin, body) }
 		closed := create(`{"name":"Closed invite","folder_id":1}`)
 		open := create(`{"name":"Open invite","folder_id":2}`)
 		none := create(`{"name":"No folder"}`)
+		own := createAs(operator, `{"name":"No folder, the operator's"}`)
 		if res := operator.do(http.MethodPost, "/api/onboard/invites", `{"folder_id":1}`); res.status != http.StatusForbidden {
 			t.Fatalf("the operator made an invite into the closed folder: %d %s", res.status, res.body)
 		}
@@ -64,22 +67,24 @@ func TestInvitesKeepToTheAccountsFolders(t *testing.T) {
 			}
 			return got
 		}
-		if got := ids(operator); got[closed] || !got[open] || !got[none] || len(got) != 2 {
-			t.Errorf("the operator's list: %v, want %s and %s", got, open, none)
+		if got := ids(operator); !got[own] || !got[open] || len(got) != 2 {
+			t.Errorf("the operator's list: %v, want %s and %s", got, open, own)
 		}
-		if got := ids(admin); len(got) != 3 {
-			t.Errorf("the admin's list: %v, want all three", got)
+		if got := ids(admin); len(got) != 4 {
+			t.Errorf("the admin's list: %v, want all four", got)
 		}
-		if res := operator.do(http.MethodGet, "/api/onboard/invites/"+closed, ""); res.status != http.StatusNotFound {
-			t.Errorf("the operator opened the closed invite: %d %s", res.status, res.body)
+		for what, id := range map[string]string{"closed": closed, "admin's": none} {
+			if res := operator.do(http.MethodGet, "/api/onboard/invites/"+id, ""); res.status != http.StatusNotFound {
+				t.Errorf("the operator opens the %s invite: %d %s, want 404", what, res.status, res.body)
+			}
+			if res := operator.do(http.MethodDelete, "/api/onboard/invites/"+id, ""); res.status != http.StatusNotFound {
+				t.Errorf("the operator revokes the %s invite: %d %s, want 404", what, res.status, res.body)
+			}
+			if got := ids(admin); !got[id] {
+				t.Errorf("the admin's list without the %s invite: %v", what, got)
+			}
 		}
-		if res := operator.do(http.MethodDelete, "/api/onboard/invites/"+closed, ""); res.status != http.StatusNotFound {
-			t.Errorf("the operator revoked the closed invite: %d %s", res.status, res.body)
-		}
-		if got := ids(admin); !got[closed] {
-			t.Errorf("the closed invite is gone after the operator's refused revoke: %v", got)
-		}
-		for _, id := range []string{open, none} {
+		for _, id := range []string{open, own} {
 			if res := operator.do(http.MethodGet, "/api/onboard/invites/"+id, ""); res.status != http.StatusOK {
 				t.Errorf("the operator's invite %s: %d %s", id, res.status, res.body)
 			}

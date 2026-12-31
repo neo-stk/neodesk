@@ -586,6 +586,19 @@ export function tabsFor(own: OwnBoards | null, shared: SharedBoard[], builtIn: B
 	];
 }
 
+/**
+ * The shared boards with the one named id opening first for everyone it is
+ * for: it goes before the other homes, and a home whose accounts all see it
+ * stops being one. A home for other roles stays.
+ */
+export function makeHome(boards: SharedBoard[], id: string): SharedBoard[] {
+	const home = boards.find((b) => b.id === id);
+	if (!home) return boards;
+	const covered = (b: SharedBoard) =>
+		!home.roles.length || (b.roles.length > 0 && b.roles.every((r) => home.roles.includes(r)));
+	return [home, ...boards.filter((b) => b !== home).map((b) => (covered(b) ? { ...b, home: false } : b))];
+}
+
 /** The tab that opens: the one asked for (URL), else the account's choice, else the first */
 export function openTab(tabs: Tab[], asked: string | null, active: string): Tab | undefined {
 	return (

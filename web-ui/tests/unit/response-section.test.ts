@@ -152,6 +152,18 @@ describe('the Response section', () => {
 		expect(screen.getByText('The session service did not answer')).toBeTruthy();
 	});
 
+	test('a lock the device cannot confirm is not known, one that failed is failed', async () => {
+		i18n.strings = enStrings;
+		open(RESPONSE_VIEWS.lockNotKnown);
+		const [unconfirmed, failed] = (await screen.findAllByText('Lock screen', { selector: 'li span' })).map(
+			(el) => el.closest('li') as HTMLElement
+		);
+		expect(unconfirmed?.querySelector('.rs-status')?.textContent).toBe('not known');
+		expect(unconfirmed?.textContent).toContain("this desktop doesn't say whether it did");
+		expect(unconfirmed?.textContent).not.toContain('failed');
+		expect(failed?.querySelector('.rs-status')?.textContent).toBe('failed');
+	});
+
 	test('the message form asks before it sends', async () => {
 		open(responseView());
 		await fireEvent.click(await screen.findByRole('button', { name: 'device_response.message' }));

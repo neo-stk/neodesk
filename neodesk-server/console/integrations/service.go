@@ -52,6 +52,10 @@ type Attempt struct {
 	Err string
 	// Final says not to try again (a refusal that will not change).
 	Final bool
+	// NotAsked says that the server couldn't read what it needs to know
+	// before it sends. The delivery is tried again, and the target's run of
+	// failures doesn't grow: its receiver did nothing wrong.
+	NotAsked bool
 	// Disable says the target is gone (410): switch it off.
 	Disable bool
 	// RetryAfter is the wait the answer asked for, 0 for none.
@@ -451,6 +455,16 @@ func (s *Service) InScope(ctx context.Context, scopeType, scopeID string, ev Eve
 	return false
 }
 
+// TicketInScope is InScope for the events of a ticket about the device, ""
+// for a ticket without one.
+func (s *Service) TicketInScope(ctx context.Context, scopeType, scopeID, deviceID string) bool {
+	ev := Event{Type: TicketChanged}
+	if deviceID != "" {
+		ev.Device = &Device{ID: deviceID}
+	}
+	return s.InScope(ctx, scopeType, scopeID, s.prepare(ctx, s.o.DB, ev))
+}
+
 // Run hands out and delivers events until ctx ends. Every instance of a
 // cluster runs it: rows are claimed in the database, so each event is
 // handed out once and each attempt made once.
@@ -556,16 +570,28 @@ func (s *Service) FanOut(ctx context.Context) (int, error) {
 			if ev.Type == WebhookTest || ev.Type == IntegrationHeartbeat {
 				break // a test is queued for its own target
 			}
+			if ev.Only != "" && ev.Only != k.Name() {
+				continue
+			}
 			ids, err := k.Targets(ctx, ev)
 			if err != nil {
 				return handled, err
 			}
 			targets += len(ids)
 			for _, t := range ids {
+				delivery, due := "dlv_"+orderedID(), now
+				if rule := collectRule(ev); rule != "" && k.Name() == endpointsSink {
+					// An alert that can't be counted goes out by itself
+					if at, err := s.collect(ctx, s.o.DB, delivery, t, rule, now); err != nil {
+						s.logError("Counting the alerts of a channel:", err)
+					} else {
+						due = at
+					}
+				}
 				if _, err := s.o.DB.Exec(ctx, `INSERT INTO integration_deliveries
 					(id, sink, target_id, event_id, event_type, status, attempts, next_ms, created_ms, updated_ms)
 					VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?) ON CONFLICT DO NOTHING`,
-					"dlv_"+orderedID(), k.Name(), t, ev.ID, string(ev.Type), now, now, now); err != nil {
+					delivery, k.Name(), t, ev.ID, string(ev.Type), due, now, now); err != nil {
 					return handled, err
 				}
 			}
@@ -645,6 +671,17 @@ func (s *Service) attempt(ctx context.Context, d *Delivery) {
 	case err != nil:
 		a = Attempt{Err: "the event is gone", Final: true}
 	default:
+		list, ok, taken, err := s.collected(ctx, d, ev)
+		if taken {
+			return // its alert is in another delivery's list
+		}
+		if ok {
+			ev = list
+		}
+		if err != nil {
+			a = Attempt{Err: "the collected alerts can't be read", NotAsked: true}
+			break
+		}
 		a = k.Deliver(ctx, d, ev)
 	}
 	if ctx.Err() != nil && !a.OK {
@@ -685,6 +722,9 @@ func (s *Service) record(ctx context.Context, d *Delivery, a Attempt, k Sink) {
 		if !a.OK && a.Disable && k != nil {
 			k.Gone(ctx, d.TargetID, "gone")
 		}
+		return
+	}
+	if a.NotAsked {
 		return
 	}
 	s.countOutcome(ctx, d.TargetID, a, now)
@@ -770,6 +810,9 @@ func (s *Service) Redeliver(ctx context.Context, id string) (*Delivery, error) {
 		d.Next = httpx.MilliTime(now)
 		return d, err
 	}
+	if err := s.uncollect(ctx, id); err != nil {
+		return nil, err
+	}
 	now := ms(s.o.Now())
 	_, err = s.o.DB.Exec(ctx, `UPDATE integration_deliveries SET status = 'pending', attempts = 0, next_ms = ?, locked_until_ms = 0,
 		locked_by = '', updated_ms = ? WHERE id = ?`, now, now, id)
@@ -826,6 +869,13 @@ func (s *Service) Delivery(ctx context.Context, id string) (*Delivery, Event, er
 	if err != nil {
 		return d, Event{}, err
 	}
+	ev, fits, err := s.part(ctx, t, ev)
+	if err != nil {
+		return d, Event{}, err
+	}
+	if !fits {
+		return d, Event{ID: ev.ID, Type: ev.Type, OccurredAt: ev.OccurredAt}, nil
+	}
 	return d, fileNamesFor(t, t.copyOf(ev)), nil
 }
 
@@ -836,6 +886,10 @@ func (s *Service) Prune(ctx context.Context) {
 	if err := s.deleteSome(ctx, `integration_deliveries WHERE status <> 'pending' AND updated_ms < ?`, cut); err != nil {
 		s.logError("Pruning deliveries:", err)
 		return
+	}
+	if err := s.deleteSome(ctx, `integration_collected WHERE created_ms < ?
+		AND NOT EXISTS (SELECT 1 FROM integration_deliveries d WHERE d.id = integration_collected.delivery_id)`, cut); err != nil {
+		s.logError("Pruning collected alerts:", err)
 	}
 	if err := s.deleteSome(ctx, `integration_events WHERE state = 2 AND created_ms < ?
 		AND NOT EXISTS (SELECT 1 FROM integration_deliveries d WHERE d.event_id = integration_events.id)`, cut); err != nil {

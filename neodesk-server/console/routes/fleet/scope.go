@@ -16,8 +16,10 @@ import (
 // these routes hold an account to its device scope (folders, device
 // groups with an access list, per-account grants) here: a task, a
 // workflow or a compliance row is the account's only when every device
-// it names is in its scope. An account without a limit, and every admin,
-// goes straight on.
+// it names is in its scope. A saved workflow with a trigger that names no
+// devices, as one that starts on an alert, is the account's only when the
+// account made it or changed it last. An account without a limit, and every
+// admin, goes straight on.
 
 const outOfScope = "Device is outside your device scope"
 
@@ -34,6 +36,15 @@ func (h *handlers) scope(r *http.Request) (*access.DeviceScope, error) {
 		}
 		return h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
 	})
+}
+
+// accountOf is the name of the request's account, as the API server writes
+// it into what the account makes or changes.
+func accountOf(r *http.Request) string {
+	if user := kit.User(r); user != nil {
+		return user.Username
+	}
+	return ""
 }
 
 // covers reports whether every device a target text names now is in the
@@ -58,6 +69,19 @@ func (h *handlers) covers(ctx context.Context, scope *access.DeviceScope, target
 	for _, device := range devices {
 		id, _ := device.(string)
 		if !scope.Has(id) {
+			return false
+		}
+	}
+	return len(devices) > 0
+}
+
+// coversRuns reports whether every device of a task's last run is in the
+// scope: the runs keep the devices the task named when it started.
+func coversRuns(scope *access.DeviceScope, runs any) bool {
+	list, _ := runs.([]any)
+	for _, item := range list {
+		run, _ := item.(*goapi.Object)
+		if run == nil || !scope.Has(run.Str("device_id")) {
 			return false
 		}
 	}
@@ -111,18 +135,40 @@ func chained(nodes any) []string {
 	return out
 }
 
-// coversWorkflow reports whether every trigger of a workflow's steps
-// names only devices in the scope, and every workflow its steps start
-// does too: a started workflow runs on its own triggers' devices. A
-// started workflow that cannot be read counts as outside. A workflow
-// without triggers names no device.
-func (h *handlers) coversWorkflow(ctx context.Context, scope *access.DeviceScope, nodes any) bool {
-	return h.coversChain(ctx, scope, nodes, map[string]bool{}, chainDepth)
+// workflowOf reports whether account made a saved workflow or changed it
+// last.
+func workflowOf(wf *goapi.Object, account string) bool {
+	return account != "" && (wf.Str("created_by") == account || wf.Str("updated_by") == account)
 }
 
-func (h *handlers) coversChain(ctx context.Context, scope *access.DeviceScope, nodes any, seen map[string]bool, depth int) bool {
-	for _, targets := range triggerTargets(nodes) {
-		if targets != "" && !h.covers(ctx, scope, targets) {
+// coversSaved reports whether a saved workflow is account's: its triggers
+// name devices, all in the scope, or it is the account's own work
+// (workflowOf) and the devices they do name are in the scope. The same
+// holds for every workflow its steps start.
+func (h *handlers) coversSaved(ctx context.Context, scope *access.DeviceScope, account string, wf *goapi.Object) bool {
+	return h.coversChain(ctx, scope, account, wf.Get("nodes"), workflowOf(wf, account), map[string]bool{}, chainDepth)
+}
+
+// coversSteps is coversSaved for the steps an account sends itself.
+func (h *handlers) coversSteps(ctx context.Context, scope *access.DeviceScope, account string, nodes any) bool {
+	return h.coversChain(ctx, scope, account, nodes, true, map[string]bool{}, chainDepth)
+}
+
+// coversChain reports whether every trigger of a workflow's steps names
+// only devices in the scope, and every workflow its steps start does too: a
+// started workflow runs on its own triggers' devices. A started workflow
+// that cannot be read counts as outside. mine says that the steps are the
+// account's own, whose triggers may name no device.
+func (h *handlers) coversChain(ctx context.Context, scope *access.DeviceScope, account string, nodes any, mine bool, seen map[string]bool, depth int) bool {
+	triggers := triggerTargets(nodes)
+	if !mine && len(triggers) == 0 {
+		return false
+	}
+	for _, targets := range triggers {
+		if mine && targets == "" {
+			continue
+		}
+		if !h.covers(ctx, scope, targets) {
 			return false
 		}
 	}
@@ -138,7 +184,8 @@ func (h *handlers) coversChain(ctx context.Context, scope *access.DeviceScope, n
 		if obj == nil || obj.Object("data") == nil {
 			return false
 		}
-		if !h.coversChain(ctx, scope, obj.Object("data").Get("nodes"), seen, depth-1) {
+		next := obj.Object("data")
+		if !h.coversChain(ctx, scope, account, next.Get("nodes"), workflowOf(next, account), seen, depth-1) {
 			return false
 		}
 	}
@@ -178,17 +225,19 @@ func (h *handlers) load(ctx context.Context, path string) *goapi.Object {
 }
 
 // ownTask lets a route of one task on when the task names only devices
-// in the scope, else answers 404 as for a task that is not there.
+// in the scope, now and in its last run, whose output the routes show and
+// run again. Else it answers 404 as for a task that is not there.
 func (h *handlers) ownTask(next http.HandlerFunc) http.HandlerFunc {
 	return h.limited(next, func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) bool {
 		path, err := goapipath.PathOf(r, "/fleet/tasks/{taskId}")()
 		var task *goapi.Object
+		var runs any
 		if err == nil {
 			if obj := h.load(r.Context(), path); obj != nil {
-				task = obj.Object("task")
+				task, runs = obj.Object("task"), obj.Get("runs")
 			}
 		}
-		if task == nil || !h.covers(r.Context(), scope, task.Str("targets")) {
+		if task == nil || !coversRuns(scope, runs) || !h.covers(r.Context(), scope, task.Str("targets")) {
 			fail(w, r, http.StatusNotFound, "Task not found")
 			return false
 		}
@@ -217,9 +266,9 @@ func (h *handlers) bodyTargets(next http.HandlerFunc) http.HandlerFunc {
 	})
 }
 
-// ownWorkflow lets a route of one saved workflow on when its triggers
-// name only devices in the scope, else answers 404. The draft of the
-// workflow editor is no saved workflow.
+// ownWorkflow lets a route of one saved workflow on when it is the
+// account's (coversSaved), else answers 404. The draft of the workflow
+// editor is no saved workflow.
 func (h *handlers) ownWorkflow(next http.HandlerFunc) http.HandlerFunc {
 	return h.limited(next, func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) bool {
 		if r.PathValue("workflowId") == "draft" {
@@ -232,7 +281,7 @@ func (h *handlers) ownWorkflow(next http.HandlerFunc) http.HandlerFunc {
 				wf = obj.Object("data")
 			}
 		}
-		if wf == nil || !h.coversWorkflow(r.Context(), scope, wf.Get("nodes")) {
+		if wf == nil || !h.coversSaved(r.Context(), scope, accountOf(r), wf) {
 			fail(w, r, http.StatusNotFound, "Workflow not found")
 			return false
 		}
@@ -245,7 +294,7 @@ func (h *handlers) ownWorkflow(next http.HandlerFunc) http.HandlerFunc {
 func (h *handlers) bodyWorkflow(next http.HandlerFunc) http.HandlerFunc {
 	return h.limited(next, func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) bool {
 		body, _ := goapipath.RequestBody(r).(*goapi.Object)
-		if body != nil && !h.coversWorkflow(r.Context(), scope, body.Get("nodes")) {
+		if body != nil && !h.coversSteps(r.Context(), scope, accountOf(r), body.Get("nodes")) {
 			fail(w, r, http.StatusForbidden, outOfScope)
 			return false
 		}
@@ -268,7 +317,7 @@ func (h *handlers) ownDevice(next http.HandlerFunc) http.HandlerFunc {
 // scoped is a list route (list, with path and filters): for an account
 // with a device scope it answers the API server's list under key with
 // only the entries keep says are the account's.
-func (h *handlers) scoped(key string, keep func(ctx context.Context, scope *access.DeviceScope, entry *goapi.Object) bool, path string, filters ...filter) http.HandlerFunc {
+func (h *handlers) scoped(key string, keep func(r *http.Request, scope *access.DeviceScope, entry *goapi.Object) bool, path string, filters ...filter) http.HandlerFunc {
 	plain := h.list(path, filters...)
 	return func(w http.ResponseWriter, r *http.Request) {
 		scope, err := h.scope(r)
@@ -295,7 +344,7 @@ func (h *handlers) scoped(key string, keep func(ctx context.Context, scope *acce
 		list, _ := obj.Get(key).([]any)
 		kept := make([]any, 0, len(list))
 		for _, entry := range list {
-			if e, ok := entry.(*goapi.Object); ok && keep(r.Context(), scope, e) {
+			if e, ok := entry.(*goapi.Object); ok && keep(r, scope, e) {
 				kept = append(kept, e)
 			}
 		}
@@ -309,13 +358,14 @@ func (h *handlers) scoped(key string, keep func(ctx context.Context, scope *acce
 }
 
 // keepTask keeps a task of the list whose devices are in the scope.
-func (h *handlers) keepTask(ctx context.Context, scope *access.DeviceScope, task *goapi.Object) bool {
-	return h.covers(ctx, scope, task.Str("targets"))
+func (h *handlers) keepTask(r *http.Request, scope *access.DeviceScope, task *goapi.Object) bool {
+	return h.covers(r.Context(), scope, task.Str("targets"))
 }
 
-// keepWorkflow keeps a workflow of the list whose triggers name devices
-// in the scope only; the list has no steps, so each is read.
-func (h *handlers) keepWorkflow(ctx context.Context, scope *access.DeviceScope, wf *goapi.Object) bool {
+// keepWorkflow keeps a workflow of the list that is the account's
+// (coversSaved); the list has no steps, so each is read.
+func (h *handlers) keepWorkflow(r *http.Request, scope *access.DeviceScope, wf *goapi.Object) bool {
+	ctx := r.Context()
 	id := wf.Str("id")
 	if n, ok := wf.Number("id"); ok {
 		id = strconv.FormatInt(int64(n), 10)
@@ -327,11 +377,11 @@ func (h *handlers) keepWorkflow(ctx context.Context, scope *access.DeviceScope, 
 	if obj == nil || obj.Object("data") == nil {
 		return false
 	}
-	return h.coversWorkflow(ctx, scope, obj.Object("data").Get("nodes"))
+	return h.coversSaved(ctx, scope, accountOf(r), obj.Object("data"))
 }
 
 // keepDevice keeps a compliance row of a device in the scope.
-func keepDevice(_ context.Context, scope *access.DeviceScope, row *goapi.Object) bool {
+func keepDevice(_ *http.Request, scope *access.DeviceScope, row *goapi.Object) bool {
 	id := row.Str("device_id")
 	if id == "" {
 		id = row.Str("id")

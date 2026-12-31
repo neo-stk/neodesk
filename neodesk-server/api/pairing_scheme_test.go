@@ -25,3 +25,21 @@ func TestPairingAnswersGiveTheAPIWithTheRequestsScheme(t *testing.T) {
 		t.Errorf("request over TLS: api %s, want https://bd.example.org:...", got)
 	}
 }
+
+// TestPairingNamesAnIPv6ServerInBrackets: an address written without
+// brackets keeps its last group and gets the ports behind brackets.
+func TestPairingNamesAnIPv6ServerInBrackets(t *testing.T) {
+	srv := newPairingTestServer(t)
+	for server, want := range map[string]string{
+		"2001:db8::1":           "[2001:db8::1]",
+		"2001:db8::a":           "[2001:db8::a]",
+		"[2001:db8::1]:21116":   "[2001:db8::1]",
+		"desk.example.org:2222": "desk.example.org",
+	} {
+		srv.cfg.RendezvousServers = server
+		got := srv.connectionEndpoints(nil)
+		if got["host"] != want || got["signal"] != hostPort(want, srv.cfg.SignalPort) {
+			t.Errorf("%s: host %v, signal %v, want %s", server, got["host"], got["signal"], want)
+		}
+	}
+}

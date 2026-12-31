@@ -130,7 +130,10 @@ func openServerDatabase(ctx context.Context, getenv func(string) string, opts re
 		}
 		return withServerSettings(ctx, stdlib.OpenDB(*cfg), "postgres", "the one DATABASE_URL names")
 	}
-	dsn := sqlitePath(database.DSN, getenv, opts)
+	dsn, err := sqlitePath(database.DSN, getenv, opts)
+	if err != nil {
+		return nil, "", err
+	}
 	if !opts.exists(dsn) {
 		return nil, "", fmt.Errorf("found no database at %s. Set DB_PATH to the server's database, and run the command as a user who may open it", dsn)
 	}

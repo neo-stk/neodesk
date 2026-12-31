@@ -88,6 +88,8 @@ vi.mock('../../../src/lib/remote/secure-store.ts', () => ({
 }));
 
 const { Viewer } = await import('../../../src/lib/remote/viewer.svelte.ts');
+const { dialogRequests } = await import('#lib/ui/dialogs.svelte.ts');
+const { prepare, takePrepared } = await import('../../../src/lib/remote/recording/provider.ts');
 const devicesApi = await import('../../../src/lib/api/devices.ts');
 const onboardApi = await import('../../../src/lib/api/onboard.ts');
 type ViewerData = ConstructorParameters<typeof Viewer>[0]['data'];
@@ -399,6 +401,82 @@ describe('remote viewer sessions', () => {
 		v.setToggle('blockInput', true);
 		expect(c.setBlockInput).toHaveBeenCalledWith(true);
 		expect(s.toggles.blockInput).toBe(true);
+	});
+});
+
+describe('a session that must be recorded', () => {
+	test('one that ends before its picture ends the recording the server started', async () => {
+		const upload = { finish: vi.fn(async () => {}) };
+		const { v, s } = setup();
+		await vi.advanceTimersByTimeAsync(0);
+		vi.mocked(takePrepared).mockReturnValueOnce(upload as never);
+		v.cancel(s);
+		expect(upload.finish).toHaveBeenCalledExactlyOnceWith('closed', 0);
+	});
+
+	test('an RDP try refused for its certificate ends its recording; the one after Trust gets its own', async () => {
+		const { v, c } = setup(data({ capabilities: { transport: 'rdp', remote_target: true } }));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(c.connect).toHaveBeenCalledOnce();
+		const upload = { finish: vi.fn(async () => {}) };
+		vi.mocked(takePrepared).mockReturnValueOnce(upload as never);
+		vi.mocked(prepare).mockClear();
+		c.emit('certificate_required', { fingerprint: 'ab' });
+		c.emit('error', 'The certificate is not trusted.');
+		c.emit('state', 'error');
+		expect(upload.finish).toHaveBeenCalledOnce();
+		expect(prepare).not.toHaveBeenCalled();
+		const ask = dialogRequests.items.at(-1);
+		if (ask?.kind === 'confirm') ask.settle(true);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(prepare).toHaveBeenCalledOnce();
+		expect(c.connect).toHaveBeenCalledTimes(2);
+		v.closeAll();
+	});
+
+	test('a connect that throws ends the recording the server started', async () => {
+		const { v, s, c } = setup();
+		c.connect.mockRejectedValueOnce(new Error('mesh agent not connected'));
+		const upload = { finish: vi.fn(async () => {}) };
+		vi.mocked(takePrepared).mockReturnValueOnce(upload as never);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(s.view).toBe('failed');
+		expect(upload.finish).toHaveBeenCalledExactlyOnceWith('closed', 0);
+		v.closeAll();
+	});
+
+	test('no picture follows once its recording was ended; a reconnect may show one', async () => {
+		const { v, s, c } = setup();
+		await vi.advanceTimersByTimeAsync(0);
+		vi.mocked(takePrepared).mockReturnValueOnce({ finish: vi.fn(async () => {}) } as never);
+		c.emit('state', 'disconnected');
+		await vi.advanceTimersByTimeAsync(400);
+		// The CDAP client connects again by itself after a codec failed
+		c.emit('state', 'connecting');
+		c.emit('state', 'streaming');
+		c.emit('session_start');
+		expect(c.disconnect).toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(s.view).toBe('failed');
+		expect(s.outcomeKind).toBe('recording_required');
+		v.reconnect(s);
+		await vi.advanceTimersByTimeAsync(0);
+		FakeClient.made.at(-1)!.emit('state', 'streaming');
+		expect(s.view).toBe('streaming');
+		v.closeAll();
+	});
+
+	test('one cancelled while the server starts the recording does not connect, and the recording ends', async () => {
+		let answer = () => {};
+		vi.mocked(prepare).mockReturnValueOnce(new Promise((done) => (answer = () => done(null))));
+		const { v, s, c } = setup();
+		v.cancel(s);
+		const upload = { finish: vi.fn(async () => {}) };
+		vi.mocked(takePrepared).mockReturnValueOnce(upload as never);
+		answer();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(c.connect).not.toHaveBeenCalled();
+		expect(upload.finish).toHaveBeenCalledExactlyOnceWith('closed', 0);
 	});
 });
 

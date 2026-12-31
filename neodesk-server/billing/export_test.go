@@ -21,7 +21,7 @@ func TestWriteReportsCSV(t *testing.T) {
 		AmountMinor: 123450, Currency: "EUR", CreatedAt: time.Date(2026, 12, 2, 14, 3, 5, 123456789, time.FixedZone("CET", 3600)),
 	}, {
 		SessionID: "s2", AmountMinor: 1235, Currency: "JPY", CreatedAt: time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
-	}})
+	}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestReportsCSVKeepsFormulasAsText(t *testing.T) {
 	}, {
 		SessionID: "s2", Summary: "\tcalc", Category: "\rx", TicketRef: "T-1 = done",
 		CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-	}})
+	}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestSessionsCSVKeepsFormulasAsText(t *testing.T) {
 		ID: "=1+1", OrgID: "+org", DeviceID: "-dev", OperatorID: "@op", Status: "ended",
 		BillingPhase: "overage", BilledMinutes: 3, AmountOverageMinor: -150, Currency: "EUR",
 		StartedAt: time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC), EndedAt: &ended,
-	}})
+	}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,11 +113,11 @@ func TestReadReportsCSVReadsWhatWriteWrites(t *testing.T) {
 		SessionID: "s1", DeviceID: "dev", OrgID: "=org", OperatorID: "'=op", Summary: "two\nlines, \"quoted\"", Category: "software",
 		TicketRef: "T-1", BilledMin: 75, AmountMinor: 123450, Currency: "EUR", CreatedAt: time.Date(2026, 12, 2, 14, 3, 5, 123e6, time.UTC),
 	}, {SessionID: "s2", AmountMinor: 1235, Currency: "JPY", CreatedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)}}
-	data, err := WriteReportsCSV(in)
+	data, err := WriteReportsCSV(in, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := ReadReportsCSV(data)
+	out, more, err := ReadReportsCSV(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +128,42 @@ func TestReadReportsCSVReadsWhatWriteWrites(t *testing.T) {
 		if fmt.Sprint(out[i]) != fmt.Sprint(in[i]) {
 			t.Errorf("row %d back as %+v, want %+v", i, out[i], in[i])
 		}
+	}
+	if more {
+		t.Error("a file with every report says that it leaves some out")
+	}
+}
+
+// An export without the older rows says so in its last line, the CSV and
+// the PDF made from it.
+func TestAnExportSaysWhenOlderRowsAreMissing(t *testing.T) {
+	in := []ReportExportRow{{SessionID: "s1", Currency: "EUR", CreatedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)}}
+	data, err := WriteReportsCSV(in, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := readCSV(t, data); len(lines) != 3 || lines[2][0] != "Only the newest rows are in this file: 1" {
+		t.Errorf("the reports' CSV: %q", lines)
+	}
+	rows, more, err := ReadReportsCSV(data)
+	if err != nil || !more || len(rows) != 1 {
+		t.Fatalf("read back: %d rows, more %v, %v", len(rows), more, err)
+	}
+	labels := germanLabels()
+	labels.Cut = "Aufgeführt ist nur der neueste."
+	pdf, err := WriteReportsPDF(rows, more, labels, humanize.New(humanize.Prefs{Language: "de"}), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if texts, _ := pdfTexts(t, pdf); !strings.Contains(strings.Join(texts, "\n"), labels.Cut) {
+		t.Errorf("the PDF: %q", texts)
+	}
+	data, err = WriteSessionsCSV([]SessionExportRow{{ID: "s1", Currency: "EUR"}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := readCSV(t, data); len(lines) != 3 || lines[2][0] != "Only the newest rows are in this file: 1" {
+		t.Errorf("the sessions' CSV: %q", lines)
 	}
 }
 
@@ -177,7 +213,7 @@ func TestReportsPDFEmbedsItsFontAndShowsEveryLabel(t *testing.T) {
 		{japaneseLabels(), humanize.New(humanize.Prefs{Language: "ja", Zone: berlin}),
 			[]string{"作業レポート", "デバイス", "作業内容", "2026/12/02 14:03", "1.234,50 €"}},
 	} {
-		pdf, err := WriteReportsPDF(rows, c.labels, c.reader, now)
+		pdf, err := WriteReportsPDF(rows, false, c.labels, c.reader, now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -215,7 +251,7 @@ func TestReportsPDFPaper(t *testing.T) {
 		if lang == "de" {
 			reader = humanize.New(humanize.Prefs{Language: "de"})
 		}
-		pdf, err := WriteReportsPDF(nil, germanLabels(), reader, time.Now())
+		pdf, err := WriteReportsPDF(nil, false, germanLabels(), reader, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -236,7 +272,7 @@ func TestReportsPDFHoldsEveryReport(t *testing.T) {
 			CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 		})
 	}
-	pdf, err := WriteReportsPDF(rows, germanLabels(), humanize.New(humanize.Prefs{Language: "de"}), time.Now())
+	pdf, err := WriteReportsPDF(rows, false, germanLabels(), humanize.New(humanize.Prefs{Language: "de"}), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +291,7 @@ func TestReportsPDFHoldsEveryReport(t *testing.T) {
 func TestReportsPDFRightToLeft(t *testing.T) {
 	labels := germanLabels()
 	labels.Language, labels.RTL, labels.Title = "ar", true, "تقارير العمل"
-	pdf, err := WriteReportsPDF(nil, labels, humanize.New(humanize.Prefs{Language: "ar"}), time.Now())
+	pdf, err := WriteReportsPDF(nil, false, labels, humanize.New(humanize.Prefs{Language: "ar"}), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +315,7 @@ func TestArabicAmountsKeepTheirSymbol(t *testing.T) {
 	labels.Language, labels.RTL = "ar", true
 	reader := humanize.New(humanize.Prefs{Language: "ar", AcceptLanguage: "ar-EG"})
 	rows := []ReportExportRow{{SessionID: "s1", AmountMinor: 1500, Currency: "JPY", CreatedAt: time.Date(2026, 12, 2, 13, 3, 0, 0, time.UTC)}}
-	pdf, err := WriteReportsPDF(rows, labels, reader, time.Now())
+	pdf, err := WriteReportsPDF(rows, false, labels, reader, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

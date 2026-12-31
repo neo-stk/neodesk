@@ -234,7 +234,7 @@ var accountChanges = regexp.MustCompile(`^(/api/nd)?/api/(users(/.*)?|panel/(use
 // .env, and the backup schedule picks where a full backup is written. A
 // token reaches them only when it is full and may write, also to read:
 // what they hand out is worth more than any write.
-var secretRoutes = regexp.MustCompile(`^/api/(settings/(backup|restore)|settings/backup/(schedule|schedule/run|destination/test)|server-management/files(/.*)?|settings/advanced/files(/.*)?)$`)
+var secretRoutes = regexp.MustCompile(`^/api/(settings/(backup|restore|restore/check)|settings/backup/(schedule|schedule/run|destination/test)|server-management/files(/.*)?|settings/advanced/files(/.*)?)$`)
 
 // secretRequest reports whether secretRoutes guard the request: every
 // method, but for the backup schedule only the writes.

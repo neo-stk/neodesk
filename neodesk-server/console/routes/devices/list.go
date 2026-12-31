@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	fieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
@@ -180,6 +181,23 @@ func markHeadlessOutdated(device *goapi.Object, newest string) {
 	v := strings.TrimSpace(device.Str("version"))
 	if v != "" && updater.CompareVersions(v, newest) < 0 {
 		device.Set("headless_outdated", true).Set("headless_latest", newest)
+	}
+}
+
+// dropDoneUpdate takes out of a NeoDesk Headless device's telemetry the word
+// of an update that did not go through, once the device runs that version or a
+// newer one: somebody installed it by hand, and the device keeps its last word.
+func dropDoneUpdate(device *goapi.Object) {
+	telemetry, _ := device.Get("telemetry").(*goapi.Object)
+	update, _ := telemetry.Get("headless_update").(*goapi.Object)
+	switch update.Str("state") {
+	case "failed", "rolled_back", "cannot_update":
+	default:
+		return
+	}
+	about, runs := update.Str("version"), strings.TrimSpace(device.Str("version"))
+	if about != "" && runs != "" && updater.CompareVersions(runs, about) >= 0 {
+		telemetry.Delete("headless_update")
 	}
 }
 
@@ -488,6 +506,7 @@ func (h *handlers) device(w http.ResponseWriter, r *http.Request) {
 
 	if telemetry := h.api.GetPeerTelemetry(ctx, id); telemetry.Bool("success") && telemetry.Bool("data") {
 		device.Set("telemetry", telemetry.Get("data"))
+		dropDoneUpdate(device)
 	}
 	if mode := h.api.GetConnectionMode(ctx, id); mode.Bool("success") && mode.Bool("data") {
 		device.Set("connection_mode", spread(mode.Get("data")).Set("can_change", kit.HasPermission(r, "device.connection_mode")))
@@ -550,10 +569,11 @@ func viaAPI(w http.ResponseWriter, r *http.Request, result *goapi.Object) {
 	answer(w, r, http.StatusOK, withData{Success: true, Data: or(result.Get("data"), result)})
 }
 
-// availability answers GET /api/devices/{id}/availability?day=&tz_offset=:
-// the online and offline changes the server saw on one day. Without
-// tz_offset the offset of the server's time zone from UTC is sent, as
-// Date.getTimezoneOffset gives it.
+// availability answers GET /api/devices/{id}/availability?day=&from=&to=
+// or ?day=&tz_offset_minutes=: the online and offline changes the server
+// saw on one day. from and to are the day's start and end. Without them
+// and without tz_offset_minutes it is a day in the server's time zone, and
+// its offset from UTC is sent as Date.getTimezoneOffset gives it.
 func (h *handlers) availability(w http.ResponseWriter, r *http.Request) {
 	if refused := renamedfields.InQuery(renamedfields.Availability, r.URL.Query()); refused != "" {
 		kit.Fail(w, r, http.StatusBadRequest, refused)
@@ -566,12 +586,30 @@ func (h *handlers) availability(w http.ResponseWriter, r *http.Request) {
 	if s, ok := jsreq.Query(r, "day").(string); ok && s != "" {
 		day = s
 	}
+	var opts []goapi.CallOption
+	bounds := func(from, to string) {
+		opts = append(opts, goapi.Query("from", from), goapi.Query("to", to))
+	}
+	from, _ := jsreq.Query(r, "from").(string)
+	to, _ := jsreq.Query(r, "to").(string)
+	if from != "" || to != "" {
+		bounds(from, to)
+	}
 	tzOffset := jsreq.Query(r, "tz_offset_minutes")
 	if tzOffset == nil {
-		_, seconds := time.Now().In(serverzone.Location()).Zone()
+		start := time.Now().In(serverzone.Location())
+		text, _ := day.(string)
+		if at, err := time.ParseInLocation(time.DateOnly, text, serverzone.Location()); err == nil {
+			start = at
+			// A day the clocks change on
+			if end := at.AddDate(0, 0, 1); opts == nil && end.Sub(at) != 24*time.Hour {
+				bounds(httpx.ISOTime(at), httpx.ISOTime(end))
+			}
+		}
+		_, seconds := start.Zone()
 		tzOffset = float64(-seconds / 60)
 	}
-	viaAPI(w, r, h.api.GetPeerAvailability(r.Context(), r.PathValue("id"), day, tzOffset))
+	viaAPI(w, r, h.api.GetPeerAvailability(r.Context(), r.PathValue("id"), day, tzOffset, opts...))
 }
 
 // connectionSessions answers GET /api/devices/{id}/connection-sessions?limit=:

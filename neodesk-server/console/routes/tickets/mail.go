@@ -166,6 +166,10 @@ func (m *Mail) Attach(ctx context.Context, ticket, comment int64, by string, f m
 	if comment > 0 {
 		commentID = idValue(comment)
 	}
-	_, err = m.h.keepFile(ctx, t, safeName(f.Name), f.Type, f.Data, by, commentID)
+	name := safeName(f.Name)
+	cell, err := m.h.keepFile(ctx, t, name, f.Type, f.Data, by, commentID)
+	if err == nil {
+		m.h.emitFile(ctx, t.id(), "mail", cell, name, f.Type, len(f.Data), by)
+	}
 	return err
 }

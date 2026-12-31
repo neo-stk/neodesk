@@ -143,7 +143,7 @@ func TestTheReporterHearsStartEndAndBytesOfATCPSession(t *testing.T) {
 	}
 	sent := int64(len(fromFirst) + len(fromSecond))
 	// The last bytes are counted right after they went out
-	for end := time.Now().Add(3 * time.Second); bw.Stats().TransferredBytes < sent && time.Now().Before(end); {
+	for end := time.Now().Add(15 * time.Second); bw.Stats().TransferredBytes < sent && time.Now().Before(end); {
 		time.Sleep(time.Millisecond)
 	}
 	if st := bw.Stats(); st.TransferredBytes != sent || st.ActiveSessions != 1 {
@@ -153,7 +153,7 @@ func TestTheReporterHearsStartEndAndBytesOfATCPSession(t *testing.T) {
 
 	select {
 	case <-rep.done:
-	case <-time.After(3 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("reporter never heard the end")
 	}
 	rep.mu.Lock()

@@ -6,10 +6,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 )
 
 const secureHTTPEnvelopeHeader = "X-NeoDesk-Envelope"
@@ -58,6 +61,46 @@ func (s *Server) SealedRequests(next http.Handler) http.Handler {
 	return s.secureEnvelopeMiddleware(next)
 }
 
+// openCall opens the envelope of an API call with JSON or nothing in it.
+func (s *Server) openCall(deviceID string, raw []byte, call sealedCall) (*openedTelemetryEnvelope, error) {
+	envelopeRaw := json.RawMessage(raw)
+	var wrapped secureHTTPEnvelopeRequest
+	if json.Unmarshal(raw, &wrapped) == nil && len(wrapped.NeoDeskEnvelope) > 0 {
+		// NeoDesk Desktop wraps secure HTTP requests in the same
+		// neodesk_envelope object used by heartbeat responses.
+		envelopeRaw = wrapped.NeoDeskEnvelope
+	}
+	// The background service seals a rule read or report with the device's
+	// key but a count of its own, marked by the service channel. It may do
+	// so only for those calls; anything else on this channel is refused
+	// before a number is taken.
+	if channelOf(envelopeRaw) == envelopeChannelService {
+		if !serviceChannelAllows(call.method, call.path) {
+			return nil, errServiceChannelPath
+		}
+		call.channel = envelopeChannelService
+	}
+	return s.openTelemetryEnvelope(deviceID, envelopeRaw, call)
+}
+
+// openUpload opens the envelope of a recording upload, its box decoded
+// straight from the request.
+func (s *Server) openUpload(deviceID string, raw []byte, call sealedCall) (*openedTelemetryEnvelope, error) {
+	var wrapped struct {
+		Envelope struct {
+			telemetryEnvelope
+			Ciphertext []byte `json:"ciphertext"`
+		} `json:"neodesk_envelope"`
+	}
+	if err := json.Unmarshal(raw, &wrapped); err != nil {
+		return nil, fmt.Errorf("invalid envelope of a recording upload: %w", err)
+	}
+	envelope := wrapped.Envelope.telemetryEnvelope
+	envelope.box = wrapped.Envelope.Ciphertext
+	call.channel = envelopeChannelRecording
+	return s.openEnvelope(deviceID, envelope, call)
+}
+
 func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(secureHTTPEnvelopeHeader) != "1" {
@@ -70,32 +113,24 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "secure_device_required"})
 			return
 		}
-		raw, err := io.ReadAll(io.LimitReader(r.Body, telemetryMaxPayloadBytes+1))
-		if err != nil || len(raw) > telemetryMaxPayloadBytes {
+		upload, most := limits.IsRecordUpload(r), int64(telemetryMaxPayloadBytes)
+		if upload {
+			most = limits.SealedBody(deviceRecordUpload)
+		}
+		raw, err := httpx.ReadHeld(r.Body, 0, most+1)
+		if err != nil || int64(len(raw)) > most {
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "secure_payload_too_large"})
 			return
 		}
-		envelopeRaw := raw
-		var wrapped secureHTTPEnvelopeRequest
-		if json.Unmarshal(raw, &wrapped) == nil && len(wrapped.NeoDeskEnvelope) > 0 {
-			// NeoDesk Desktop wraps secure HTTP requests in the same
-			// neodesk_envelope object used by heartbeat responses.
-			envelopeRaw = wrapped.NeoDeskEnvelope
-		}
 		call := callOf(r)
-		// The background service seals a rule read or report with the device's
-		// key but a count of its own, marked by the service channel. It may do
-		// so only for those calls; anything else on this channel is refused
-		// before a number is taken.
-		if channelOf(envelopeRaw) == envelopeChannelService {
-			if !serviceChannelAllows(call.method, call.path) {
-				sealedRejections.rejected("secure HTTP", deviceID, errServiceChannelPath)
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "secure_envelope_rejected"})
-				return
-			}
-			call.channel = envelopeChannelService
+		var opened *openedTelemetryEnvelope
+		if upload {
+			opened, err = s.openUpload(deviceID, raw, call)
+			// What the envelope came as says nothing about the piece
+			r.Header.Set("Content-Type", "application/octet-stream")
+		} else {
+			opened, err = s.openCall(deviceID, raw, call)
 		}
-		opened, err := s.openTelemetryEnvelope(deviceID, envelopeRaw, call)
 		if err != nil {
 			sealedRejections.rejected("secure HTTP", deviceID, err)
 			answer := map[string]any{"error": "secure_envelope_rejected"}
@@ -111,9 +146,10 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		sealedRejections.opened("secure HTTP", deviceID)
-		r.Body = io.NopCloser(bytes.NewReader(opened.Payload))
+		r.Body = httpx.Held(opened.Payload)
 		r.ContentLength = int64(len(opened.Payload))
 		r.Header.Set("Content-Length", strconv.Itoa(len(opened.Payload)))
+		opened.Payload = nil // opened stays for its reply
 
 		capture := &secureHTTPResponseWriter{header: make(http.Header)}
 		next.ServeHTTP(capture, r.WithContext(context.WithValue(r.Context(), sealedDeviceKey{}, deviceID)))
@@ -134,6 +170,9 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set(secureHTTPEnvelopeHeader, "1")
+		if wait := capture.header.Get("Retry-After"); wait != "" {
+			w.Header().Set("Retry-After", wait)
+		}
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(map[string]any{"neodesk_envelope": envelope})
 	})

@@ -30,12 +30,27 @@ type inviteDevice struct {
 }
 
 // inviteRefusal is the last computer an invite's join refused. KeyRequest
-// says its new key waits for an administrator (Approve new key).
+// says its new key waits for an administrator (Approve new key), and NewKey
+// is that key.
 type inviteRefusal struct {
 	DeviceID   string     `json:"device_id"`
 	Reason     string     `json:"reason"`
 	At         httpx.Time `json:"at"`
 	KeyRequest bool       `json:"key_request"`
+	NewKey     *newKey    `json:"new_key"`
+}
+
+// newKey is a key that waits for approval: what an administrator compares
+// with the computer, and key_hash, which the approval names.
+type newKey struct {
+	Hostname    string     `json:"hostname"`
+	Platform    string     `json:"platform"`
+	IP          string     `json:"ip"`
+	RequestedAt httpx.Time `json:"requested_at"`
+	Fingerprint string     `json:"fingerprint"`
+	KeyHash     string     `json:"key_hash"`
+	EarlierIP   string     `json:"earlier_ip"`
+	EarlierAt   httpx.Time `json:"earlier_at"`
 }
 
 // inviteDetail is GET /api/onboard/invites/{id}.
@@ -49,8 +64,8 @@ type inviteDetail struct {
 // getInvite answers GET /api/onboard/invites/{id}: the invite and the
 // computers that joined with it, also once the joins used it up, until it
 // would have expired. The invite sheet polls it to follow the join (there
-// is no push of a join to the console). An invite into a folder closed to
-// the account is not found (inviteFolderOpen).
+// is no push of a join to the console). An invite that is not open to the
+// account is not found (inviteOpen).
 func (h *handlers) getInvite(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	if !codeID(id) {
@@ -67,7 +82,7 @@ func (h *handlers) getInvite(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Read invite:", err)
 		return
 	}
-	if open, err := h.inviteFolderOpen(r, state.Code.FolderID); err != nil {
+	if open, err := h.inviteOpen(r, state.Code); err != nil {
 		h.serverError(w, r, "Read invite:", err)
 		return
 	} else if !open {
@@ -88,9 +103,15 @@ func (h *handlers) getInvite(w http.ResponseWriter, r *http.Request) {
 	if state.Refused != nil {
 		refused := &inviteRefusal{DeviceID: state.Refused.DeviceID, Reason: state.Refused.Reason, At: httpx.StoredTime(state.Refused.At)}
 		if refused.Reason == "key_changed" {
-			if refused.KeyRequest, err = h.codes.HasKeyRequest(ctx, refused.DeviceID); err != nil {
+			key, err := h.codes.KeyRequestOf(ctx, refused.DeviceID)
+			if err != nil {
 				h.serverError(w, r, "Read key request:", err)
 				return
+			}
+			if key != nil {
+				refused.KeyRequest = true
+				refused.NewKey = &newKey{Hostname: key.Hostname, Platform: key.Platform, IP: key.IP, Fingerprint: key.Fingerprint, KeyHash: key.KeyHash,
+					RequestedAt: httpx.StoredTime(key.RequestedAt), EarlierIP: key.EarlierIP, EarlierAt: httpx.StoredTime(key.EarlierAt)}
 			}
 		}
 		out.Refused = refused

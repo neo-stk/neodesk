@@ -18,8 +18,10 @@ import type { AgentResult, AgentView, Availability, ConnectionSession } from '#l
 import { getDeviceFields, type DeviceField } from '#lib/api/deviceFields.ts';
 import { listFolders, listTags, type Folder } from '#lib/api/devices.ts';
 import {
+	dayDate,
 	inventoryView,
 	localDay,
+	shiftDay,
 	waitMark,
 	type InventoryView,
 	type LiveView,
@@ -115,7 +117,7 @@ export class PanelData {
 		this.availabilityDay = day;
 		this.availability = { state: 'loading', value: null, error: '' };
 		try {
-			const value = await agentApi.getAvailability(this.id, day);
+			const value = await agentApi.getAvailability(this.id, day, dayDate(day), dayDate(shiftDay(day, 1)));
 			if (current()) this.availability = { state: 'ready', value, error: '' };
 		} catch (err) {
 			if (current()) this.availability = { state: 'error', value: null, error: message(err) };

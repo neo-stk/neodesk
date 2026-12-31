@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/cdap"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
 )
@@ -48,6 +49,44 @@ func TestCreateHelpRequestIsStored(t *testing.T) {
 	issuer := Identity{Username: "issuer", Role: auth.RoleGuestIssuer}
 	if status, body := callAs(t, srv, issuer, http.MethodPost, "/api/help/requests", `{"device_id":"PEERAAA1"}`); status != http.StatusForbidden {
 		t.Errorf("create without chat.support: %d %s", status, body)
+	}
+}
+
+// TestHelpRequestsOfADeviceHaveALimit: a device's requests count together,
+// from the console and from the device itself. Past the limit the answer is
+// 429 and nothing is stored; another device's requests count for themselves.
+func TestHelpRequestsOfADeviceHaveALimit(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	if err := database.UpsertPeer(&db.Peer{ID: "PEERLIM1", UUID: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.CreateDeviceToken(&db.DeviceToken{Token: "limit-token", TokenHash: hashToken("limit-token"), PeerID: "PEERLIM1", Status: db.TokenStatusActive, CreatedBy: "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	self := func() int {
+		status, _ := asConsole(t, srv, http.MethodPost, "/api/devices/self/help-request", `{"device_id":"PEERLIM1","device_token":"limit-token","message":"help"}`)
+		return status
+	}
+	console := func(id string) int {
+		status, _ := asConsole(t, srv, http.MethodPost, "/api/help/requests", `{"device_id":"`+id+`","message":"help"}`)
+		return status
+	}
+	if status := self(); status != http.StatusOK {
+		t.Fatalf("the device's first request: %d", status)
+	}
+	for i := 1; i < cdap.MaxHelpRequests; i++ {
+		if status := console("PEERLIM1"); status != http.StatusOK {
+			t.Fatalf("request %d: %d", i+1, status)
+		}
+	}
+	if a, b := self(), console("PEERLIM1"); a != http.StatusTooManyRequests || b != http.StatusTooManyRequests {
+		t.Errorf("past the limit: %d from the device, %d from the console, want 429", a, b)
+	}
+	if requests, err := database.ListHelpRequests(db.HelpRequestFilter{Limit: 100}); err != nil || len(requests) != cdap.MaxHelpRequests {
+		t.Errorf("%d requests stored, want %d (%v)", len(requests), cdap.MaxHelpRequests, err)
+	}
+	if status := console("PEERLIM2"); status != http.StatusOK {
+		t.Errorf("another device's request: %d", status)
 	}
 }
 

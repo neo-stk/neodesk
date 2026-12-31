@@ -20,7 +20,9 @@ type fakeUpgrades struct {
 	refuse   map[string]int
 	state    map[string]string
 	task     int64
-	tasks    map[string]int64
+	// down is the error Wazuh answers a read of the results with
+	down  error
+	tasks map[string]int64
 }
 
 func (f *fakeAgents) UpgradeAgents(ctx context.Context, ids []string, version Version) ([]UpgradeTask, error) {
@@ -48,6 +50,9 @@ func (f *fakeAgents) UpgradeAgents(ctx context.Context, ids []string, version Ve
 func (f *fakeAgents) UpgradeResults(ctx context.Context, ids []string) ([]UpgradeResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.up.down != nil {
+		return nil, f.up.down
+	}
 	var out []UpgradeResult
 	for _, id := range ids {
 		if t, ok := f.up.tasks[id]; ok {
@@ -228,6 +233,37 @@ func TestUpgradeAgentByHand(t *testing.T) {
 		b.exec(`UPDATE wazuh_agents SET status = 'disconnected' WHERE connection_id = ? AND device_id = ?`, b.c.ID, dev(2))
 		if _, err := b.s.UpgradeAgent(ctx, UpgradeRequest{ConnectionID: b.c.ID, DeviceID: dev(2)}); !errors.Is(err, ErrAgentNotActive) {
 			t.Errorf("disconnected: %v", err)
+		}
+	})
+}
+
+// An upgrade ends as timed out after its limit also when Wazuh's results
+// can't be read, for example because the role lost the right to.
+func TestAnUpgradeTimesOutWhenItsResultsCantBeRead(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		b := newRolloutBench(t, db, 1)
+		b.on(RolloutInput{})
+		b.installAll("4.14.10")
+		if _, err := b.s.UpgradeAgent(t.Context(), UpgradeRequest{ConnectionID: b.c.ID, DeviceID: dev(1), Account: "admin"}); err != nil {
+			t.Fatal(err)
+		}
+		b.f.mu.Lock()
+		b.f.up.down = errors.New("403")
+		b.f.mu.Unlock()
+		state := func() (state, code string) {
+			b.s.FollowUpgrades(t.Context())
+			if err := db.QueryRow(t.Context(), `SELECT state, code FROM wazuh_upgrades`).Scan(&state, &code); err != nil {
+				t.Fatal(err)
+			}
+			return state, code
+		}
+		b.now = b.now.Add(upgradeLimit - time.Minute)
+		if got, _ := state(); got != UpgradeQueued {
+			t.Errorf("before the limit: %s", got)
+		}
+		b.now = b.now.Add(time.Minute)
+		if got, code := state(); got != UpgradeTimedOut || code != "upgrade_timeout" {
+			t.Errorf("after the limit: %s %s", got, code)
 		}
 	})
 }

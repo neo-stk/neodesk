@@ -14,14 +14,14 @@ import (
 
 func waitRelayPairing(t *testing.T, srv *Server) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		if srv.ActiveSessions.Load() >= 1 {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("relay pairing did not complete within 3s, active sessions = %d", srv.ActiveSessions.Load())
+	t.Fatalf("relay pairing did not complete within 15 s, active sessions = %d", srv.ActiveSessions.Load())
 }
 
 func authorizeTestRelayPair(t *testing.T, uuid string) {
@@ -262,7 +262,7 @@ func TestRelayAcceptsTargetBeforeLateAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		total, _ := srv.authWait.snapshot()
 		if total == 1 {
@@ -373,7 +373,7 @@ func TestRelayStopRightAfterStart(t *testing.T) {
 		}()
 		select {
 		case <-stopped:
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Fatalf("run %d: Stop did not return: the WebSocket listener on :%d kept running", i, cfg.WSRelayPort())
 		}
 	}

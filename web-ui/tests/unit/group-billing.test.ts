@@ -79,4 +79,24 @@ describe('support package for a device group', () => {
 			['/api/panel/billing/contracts', 'new']
 		]);
 	});
+
+	test('the included minutes are sent as entered, and an empty field is refused', async () => {
+		const user = userEvent.setup();
+		const onclose = vi.fn();
+		render(GroupBillingSheet, { group: { guid: 'g1', name: 'Front desk' } as DeviceGroup, onclose });
+		await user.click(
+			await screen.findByRole('radio', { name: /devices.group_commercialization_create_new/ })
+		);
+		await user.type(screen.getByLabelText('commercialization.packages.name'), 'Gold');
+		const minutes = screen.getByLabelText('commercialization.packages.included_minutes');
+		await user.clear(minutes);
+		await user.click(screen.getByRole('button', { name: 'actions.save' }));
+		await vi.waitFor(() => expect(minutes).toBeInvalid());
+		expect(writes()).toEqual([]);
+
+		await user.type(minutes, '0');
+		await user.click(screen.getByRole('button', { name: 'actions.save' }));
+		await vi.waitFor(() => expect(onclose).toHaveBeenCalled());
+		expect(writes()[0]?.body).toMatchObject({ included_minutes: 0 });
+	});
 });

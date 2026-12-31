@@ -36,7 +36,7 @@
 		type Command,
 		type Snooze
 	} from '#lib/api/automation.ts';
-	import { allRuleChannels, listChannels, type ChannelName } from '#lib/api/channels.ts';
+	import { allRuleChannels, channelsOutside, listChannels, type ChannelName } from '#lib/api/channels.ts';
 	import { getServerStatus } from '#lib/api/dashboard.ts';
 	import {
 		deleteWindow,
@@ -59,7 +59,7 @@
 		stateKey,
 		stateTone
 	} from '#lib/maintenance/model.ts';
-	import { recipientSummary } from '#lib/channels/model.ts';
+	import { recipientSummary, unnamed } from '#lib/channels/model.ts';
 	import { builtInRuleName, readingText } from '#lib/automation/reading.ts';
 	import { ruleDescriptionText, ruleNameText } from '#lib/integrations/wazuh/alerts.ts';
 	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
@@ -69,6 +69,7 @@
 		DATE_FIELD_TYPE,
 		isAcknowledged,
 		labelFor,
+		runsForApps,
 		severityTone,
 		tabFrom,
 		truncate,
@@ -183,6 +184,8 @@
 	/** The channels by name and each rule's channels, for the recipients column; empty when they fail */
 	let channelNames = $state.raw<ChannelName[]>([]);
 	let ruleChannels = $state.raw<Record<string, string[]>>({});
+	/** The rules' channels the account can't pick */
+	let outsideIds = $state.raw<string[]>([]);
 	let namesLoaded = false;
 
 	async function loadRecipients() {
@@ -194,16 +197,25 @@
 			channelNames = names;
 			ruleChannels = map;
 			namesLoaded = true;
+			const missing = unnamed(names, [...new Set(Object.values(map).flat())]);
+			outsideIds = missing.length ? await channelsOutside(missing) : [];
 		} catch {
 			// The column then shows the mail addresses only
 		}
 	}
 
 	const recipientsOf = (r: AlertRule) =>
-		recipientSummary(r.notify_emails, ruleChannels[r.id] ?? [], channelNames, {
-			addresses: (count) => tn('channels.rules.addresses_one', 'channels.rules.addresses_many', count),
-			deleted: t('channels.pick.deleted')
-		});
+		recipientSummary(
+			r.notify_emails,
+			ruleChannels[r.id] ?? [],
+			channelNames,
+			{
+				addresses: (count) => tn('channels.rules.addresses_one', 'channels.rules.addresses_many', count),
+				deleted: t('channels.pick.deleted'),
+				outside: t('channels.pick.outside')
+			},
+			outsideIds
+		);
 
 	async function loadRules() {
 		void loadRecipients();
@@ -225,13 +237,15 @@
 		const enable = !r.enabled;
 		// Turning a rule off asks first whether a pause would do
 		if (!enable) {
-			snoozeAsk = { question: snoozeQuestion('turn_off', t, { rule: r.name }), rule: r };
+			snoozeAsk = { question: snoozeQuestion('turn_off', t, { rule: ruleNameText(r.name) }), rule: r };
 			return;
 		}
 		try {
 			await updateRule(r.id, { enabled: enable });
 			toast.success(
-				t(enable ? 'automation.rule_enabled_toast' : 'automation.rule_disabled_toast', { name: r.name })
+				t(enable ? 'automation.rule_enabled_toast' : 'automation.rule_disabled_toast', {
+					name: ruleNameText(r.name)
+				})
 			);
 			void loadRules();
 		} catch (err) {
@@ -296,7 +310,7 @@
 	async function resume(r: AlertRule) {
 		try {
 			await resumeRule(r.id);
-			toast.success(t('maintenance.rule_resumed_toast', { name: r.name }));
+			toast.success(t('maintenance.rule_resumed_toast', { name: ruleNameText(r.name) }));
 		} catch (err) {
 			toast.error(`${t('automation.rule_save_failed')} ${message(err)}`.trim());
 		}
@@ -319,7 +333,7 @@
 	async function removeRule(r: AlertRule) {
 		const ok = await confirm({
 			title: t('automation.delete_rule'),
-			message: t('automation.delete_rule_confirm', { name: r.name }),
+			message: t('automation.delete_rule_confirm', { name: ruleNameText(r.name) }),
 			confirmLabel: t('automation.delete_rule_menu'),
 			confirmIcon: ICONS.delete,
 			danger: true
@@ -327,7 +341,7 @@
 		if (!ok) return;
 		try {
 			await deleteRule(r.id);
-			toast.success(t('automation.rule_deleted', { name: r.name }));
+			toast.success(t('automation.rule_deleted', { name: ruleNameText(r.name) }));
 			void loadRules();
 		} catch (err) {
 			toast.error(`${t('automation.rule_delete_failed')} ${message(err)}`.trim());
@@ -702,6 +716,7 @@
 		r.condition_type
 	)}{#if r.condition_type === DATE_FIELD_TYPE}<span class="cell-sub mono">{r.condition_field ?? ''}</span
 		>{:else if r.condition_type !== 'custom'}<span class="cell-sub">{labelFor(t, 'op', r.condition_op)}</span
+		>{/if}{#if !runsForApps(r)}<span class="cell-sub">{t('automation.idle_not_run_short')}</span
 		>{/if}{/snippet}
 {#snippet valueCell(r: AlertRule)}{#if r.condition_type === 'custom' || r.condition_value === null}<Empty
 		/>{:else}{formatNumber(r.condition_value)}{/if}{/snippet}
@@ -730,7 +745,7 @@
 			onclick={() => (ruleSheet = { rule: r })}>{t('actions.edit')}</Button
 		><MenuButton
 			kebab
-			label={t('automation.rule_actions', { name: r.name })}
+			label={t('automation.rule_actions', { name: ruleNameText(r.name) })}
 			bind:open={
 				() => ruleMenuFor === r.id,
 				(v) => (ruleMenuFor = v ? r.id : ruleMenuFor === r.id ? null : ruleMenuFor)
@@ -740,10 +755,11 @@
 				<MenuItem
 					icon="pause"
 					haspopup="dialog"
-					onselect={() => (snoozeAsk = { question: snoozeQuestion('pause', t, { rule: r.name }), rule: r })}
+					onselect={() =>
+						(snoozeAsk = { question: snoozeQuestion('pause', t, { rule: ruleNameText(r.name) }), rule: r })}
 					>{t('maintenance.rule_pause_menu')}…</MenuItem
 				>
-				{#if r.pause_ends_at}
+				{#if r.pause_ends_at || r.paused_by}
 					<MenuItem icon={ICONS.run} onselect={() => void resume(r)}
 						>{t('maintenance.rule_resume_menu')}</MenuItem
 					>

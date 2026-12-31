@@ -44,5 +44,7 @@ status=0
 bash "$dir/install/neodesk.sh" --update --from "$dir/dist" --appliance || status=$?
 if [ "$status" = 0 ]; then
 	install_files
+	# The screen runs on with the script it started with
+	systemctl try-restart neodesk-console.service 2>/dev/null || true
 fi
 exit "$status"

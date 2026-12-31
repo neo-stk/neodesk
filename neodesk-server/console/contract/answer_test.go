@@ -208,6 +208,28 @@ func TestBodyHashIsTakenAfterTheAddressIsReplaced(t *testing.T) {
 	}
 }
 
+// The key in an install script is another one on every instance; every other
+// line counts, an empty key too.
+func TestTheKeyOfAnInstallScriptIsAWord(t *testing.T) {
+	const script = "#!/bin/sh\nKEY='AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='\nAPI=''\n"
+	hash := func(script string) string {
+		header := http.Header{"Content-Type": {"text/x-shellscript; charset=utf-8"}}
+		return NewAnswer(200, header, []byte(script), false, nil).Body.SHA256
+	}
+	if hash(script) != hash(strings.Replace(script, "AAEC", "BBEC", 1)) {
+		t.Error("another key is another script")
+	}
+	for _, other := range []string{
+		strings.Replace(script, "API=''", "API='a'", 1),
+		strings.Replace(script, "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "", 1),
+		strings.Replace(script, "8='", "8=' ", 1),
+	} {
+		if hash(other) == hash(script) {
+			t.Errorf("%q counts as the same script", other)
+		}
+	}
+}
+
 // The product version of the tree is written as <version>, so the
 // goldens stay the same from one release to the next.
 func TestNormalizerWritesTheProductVersionAsAWord(t *testing.T) {

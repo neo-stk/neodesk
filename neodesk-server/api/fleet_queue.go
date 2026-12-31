@@ -54,6 +54,9 @@ const (
 type fleetState struct {
 	// permission answers an account's permissions (SetFleetPermission)
 	permission atomic.Pointer[FleetPermission]
+	// channels knows which channels an account may send to (SetFleetChannels)
+	channels atomic.Pointer[FleetChannels]
+	unfit    atomic.Pointer[FleetChannelsUnfit]
 	// limitedPruned is when the rows of limited event runs were last pruned
 	limitedPruned atomic.Int64
 	// eventsPruned is the same for the stored events nobody took
@@ -372,7 +375,23 @@ func fleetFinishedEvent(task *db.FleetTask, run *db.FleetRun) *db.FleetEvent {
 	return &db.FleetEvent{Type: string(eventsModule.EventFleetRunFinished), Data: data}
 }
 
-// retryFleetRun queues a failed run again as its next attempt.
+// autoRetryFleetRun queues a failed run again when its task has retries
+// left. It keeps to the device scope of the task's account, as a run does:
+// a device that left the scope meanwhile keeps its failed run.
+func (s *Server) autoRetryFleetRun(task *db.FleetTask, run *db.FleetRun) {
+	allowed, reason, err := s.fleetOutsideScope(fleetAccount(task.CreatedBy, task.UpdatedBy))
+	switch {
+	case err != nil:
+		log.Printf("[fleet] run %d of %s is not tried again: %v", run.ID, run.DeviceID, err)
+	case allowed != nil && !allowed(run.DeviceID):
+		log.Printf("[fleet] run %d of %s is not tried again: %s", run.ID, run.DeviceID, reason)
+	default:
+		_ = s.retryFleetRun("fleet-retry", task, run)
+	}
+}
+
+// retryFleetRun queues a failed run again as its next attempt. The caller
+// checks the device scope.
 func (s *Server) retryFleetRun(actor string, task *db.FleetTask, run *db.FleetRun) error {
 	run.Attempt++
 	err := s.queueFleetRun(actor, task, run)
@@ -474,7 +493,7 @@ func (s *Server) fleetRunAnswer(deviceID string, commandID int64, status string,
 	}
 	answered = run
 	if (run.Status == db.FleetRunFailed || run.Status == db.FleetRunTimeout) && run.Attempt <= task.Retries && run.Batch == task.Batch {
-		_ = s.retryFleetRun("fleet-retry", task, run)
+		s.autoRetryFleetRun(task, run)
 	}
 	_, _ = fleet.RefreshFleetTaskStatus(task.ID)
 	return 0
@@ -509,7 +528,7 @@ func (s *Server) sweepStaleFleetRuns() {
 		}
 		s.wazuhRunAnswered(run.DeviceID, run, "", nil)
 		if task != nil && run.Attempt <= task.Retries && run.Batch == task.Batch && !wasPending {
-			_ = s.retryFleetRun("fleet-retry", task, run)
+			s.autoRetryFleetRun(task, run)
 		}
 	}
 	for id := range tasks {
@@ -924,7 +943,7 @@ func (s *Server) runDueFleetTasks(now time.Time) {
 		if task.ScheduleType == "cron" {
 			next, _ = fleetNextRun("cron", task.ScheduleValue, now)
 		}
-		if _, _, err := s.runFleetTask(fmt.Sprintf("schedule:%s", task.CreatedBy), task, next, nil); err != nil {
+		if _, _, err := s.runFleetTask(fleetSchedulePrefix+fleetAccount(task.CreatedBy, ""), task, next, nil); err != nil {
 			log.Printf("[fleet] scheduled task %d: %v", task.ID, err)
 		}
 	}

@@ -16,13 +16,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
 const (
-	applianceUsage       = "appliance update|ssh|ssh-off|os-apply|os-status|os-restart   run root appliance maintenance tasks"
+	applianceUsage       = "appliance update|ssh|ssh-off|ssh-pending|ssh-confirm|ssh-refuse|os-apply|os-status|os-restart   run root appliance maintenance tasks"
 	applianceWorkDir     = "/var/lib/neodesk-appliance/update"
 	applianceOSDir       = "/var/lib/neodesk-appliance/os"
 	applianceRollbackDir = "/var/lib/neodesk-appliance/rollback"
@@ -51,6 +52,12 @@ func runAppliance(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 			return 2
 		}
 		return runApplianceSSH(sub == "ssh-off", stdout, stderr)
+	case "ssh-pending", "ssh-confirm", "ssh-refuse":
+		if want := map[string]int{"ssh-confirm": 2}[sub]; len(args) != max(want, 1) {
+			fmt.Fprintln(stderr, "neodesk-server: usage: neodesk-server appliance ssh-pending|ssh-confirm ID|ssh-refuse")
+			return 2
+		}
+		return runApplianceSSHAnswer(args, stdout, stderr)
 	case "os-apply", "os-status":
 		if len(args) != 1 {
 			fmt.Fprintln(stderr, "neodesk-server: usage: neodesk-server appliance os-apply|os-status")
@@ -117,10 +124,14 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 			if err := os.MkdirAll(applianceBackupDir, 0o700); err != nil {
 				return err
 			}
-			if _, err := writeBackup(ctx, os.Getenv, "", applianceBackupDir); err != nil {
+			_, err := writeBackup(ctx, os.Getenv, "", applianceBackupDir, applianceKeepBackups)
+			var incomplete *backup.IncompleteError
+			if errors.As(err, &incomplete) {
+				return fmt.Errorf("%w. Repair what it lacks, or restore a complete backup, before you update", err)
+			}
+			if err != nil {
 				return err
 			}
-			pruneApplianceBackups(applianceBackupDir, applianceKeepBackups)
 			return saveApplianceRollbackSnapshot(ctx, fromVersion, applianceBinary, dbPath)
 		},
 		Install: func(ctx context.Context, dir string) error {
@@ -299,7 +310,7 @@ func restoreApplianceRollbackSnapshot(ctx context.Context, cfg *consoleconfig.Co
 			for _, suffix := range []string{"", "-wal", "-shm"} {
 				p := meta.DBPath + suffix
 				if _, err := os.Stat(p); err == nil {
-					_ = exec.CommandContext(ctx, "chown", "neodesk:neodesk", p).Run()
+					_ = exec.CommandContext(ctx, "chown", "-h", "neodesk:neodesk", p).Run()
 				}
 			}
 		}
@@ -372,27 +383,33 @@ func waitForApplianceHealth(ctx context.Context, cfg *consoleconfig.Config, want
 	return lastErr
 }
 
+// copyFileExact copies src to dst with mode. The copy is a new file that takes
+// dst's place whole: some of these folders are the server account's too, and
+// what has the name dst there is replaced, not written to.
 func copyFileExact(src, dst string, mode os.FileMode) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	out, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*")
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		_ = os.Remove(dst)
-		return err
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Chmod(mode)
 	}
-	if err := out.Chmod(mode); err != nil {
-		out.Close()
-		_ = os.Remove(dst)
-		return err
+	if cerr := out.Close(); err == nil {
+		err = cerr
 	}
-	return out.Close()
+	if err == nil {
+		err = os.Rename(out.Name(), dst)
+	}
+	if err != nil {
+		_ = os.Remove(out.Name())
+	}
+	return err
 }
 
 func resolveApplianceDBPath(cfg *consoleconfig.Config) string {
@@ -417,39 +434,6 @@ func applianceSQLiteBytes(path string) int64 {
 		}
 	}
 	return n
-}
-
-func pruneApplianceBackups(dir string, keep int) {
-	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) <= keep {
-		return
-	}
-	type item struct {
-		name string
-		mod  time.Time
-	}
-	var list []item
-	for _, e := range entries {
-		if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".tar.gz") {
-			continue
-		}
-		if info, err := e.Info(); err == nil {
-			list = append(list, item{name: e.Name(), mod: info.ModTime()})
-		}
-	}
-	if len(list) <= keep {
-		return
-	}
-	for i := 0; i < len(list); i++ {
-		for j := i + 1; j < len(list); j++ {
-			if list[j].mod.After(list[i].mod) {
-				list[i], list[j] = list[j], list[i]
-			}
-		}
-	}
-	for _, old := range list[keep:] {
-		_ = os.Remove(filepath.Join(dir, old.name))
-	}
 }
 
 func binaryVersion(ctx context.Context, bin string) string {
@@ -488,7 +472,51 @@ func runApplianceSSH(off bool, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	access := updater.SSHAccess{
+	return recordSSH(cfg.DataDir, applianceSSHAccess().Submit(ctx, req), stdout, stderr)
+}
+
+// runApplianceSSHAnswer is the VM's screen: ssh-pending prints the ID of the
+// request that waits and its keys' fingerprints, ssh-confirm ID carries that one
+// out and ssh-refuse drops it.
+func runApplianceSSHAnswer(args []string, stdout, stderr io.Writer) int {
+	access := applianceSSHAccess()
+	if args[0] == "ssh-pending" {
+		id, keys, _, err := access.Pending()
+		if errors.Is(err, fs.ErrNotExist) {
+			return 0
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "neodesk-server: SSH request: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, id)
+		for _, k := range keys {
+			fmt.Fprintln(stdout, k.Type, k.Fingerprint)
+		}
+		return 0
+	}
+	cfg, err := consoleconfig.Load(os.Getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "neodesk-server: configuration: %v\n", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var st updater.SSHStatus
+	if args[0] == "ssh-confirm" {
+		st, err = access.Confirm(ctx, args[1])
+	} else {
+		st, err = access.Refuse("VM console")
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "neodesk-server: SSH request: %v\n", err)
+		return 1
+	}
+	return recordSSH(cfg.DataDir, st, stdout, stderr)
+}
+
+func applianceSSHAccess() updater.SSHAccess {
+	return updater.SSHAccess{
 		Run: func(ctx context.Context, name string, args ...string) (string, error) {
 			out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 			if err != nil {
@@ -497,14 +525,19 @@ func runApplianceSSH(off bool, stdout, stderr io.Writer) int {
 			return string(out), nil
 		},
 	}
-	st := access.Apply(ctx, req)
-	if err := updater.WriteSSHStatus(cfg.DataDir, st); err != nil {
+}
+
+// recordSSH writes st for the console and says it.
+func recordSSH(dataDir string, st updater.SSHStatus, stdout, stderr io.Writer) int {
+	if err := updater.WriteSSHStatus(dataDir, st); err != nil {
 		fmt.Fprintf(stderr, "neodesk-server: record SSH status: %v\n", err)
 	}
 	switch {
 	case st.Error != "":
 		fmt.Fprintf(stderr, "neodesk-server: SSH: %s\n", st.Error)
 		return 1
+	case len(st.Confirm) > 0:
+		fmt.Fprintf(stdout, "%d SSH key(s) wait for a confirmation on the VM's screen.\n", len(st.Confirm))
 	case st.Enabled:
 		fmt.Fprintf(stdout, "SSH enabled for %s with %d key(s).\n", st.User, len(st.Keys))
 	default:

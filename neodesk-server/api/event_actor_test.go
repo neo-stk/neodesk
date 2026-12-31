@@ -36,7 +36,7 @@ func TestServerEventsNameTheAccount(t *testing.T) {
 	}
 	bridge := Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin, Actor: "alice"}
 	call(http.MethodPost, "/api/peers/PEERAAA1/ban", `{"reason":"spam"}`, bridge)
-	call(http.MethodPut, "/api/config/some_key", `{"value":"1"}`, bridge)
+	call(http.MethodPut, "/api/config/cdap_enabled", `{"value":"Y"}`, bridge)
 	call(http.MethodPost, "/api/peers/PEERBBB2/ban", `{"reason":"spam"}`, Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin})
 
 	events := log.Recent(3)

@@ -624,3 +624,12 @@
 | 117757 | 5 | `audit.entry` | `device_service_key_withdrawn` | `neodesk`, `neodesk_device`, `neodesk_audit_chain` | `nist_800_53_CM.8`, `tsc_CC6.1` | – |
 | 117758 | 7 | `audit.entry` | `audit_records_missing` | `neodesk`, `neodesk_device` | `pci_dss_10.2.3`, `hipaa_164.312.b`, `nist_800_53_AU.9`, `tsc_CC7.2` | – |
 | 117759 | 3 | `audit.entry` | `strategy_unassigned` | `neodesk`, `neodesk_device`, `neodesk_audit_chain` | – | – |
+| 117760 | 5 | `audit.entry` | `ticket_sync_changed` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117761 | 5 | `audit.entry` | `ticket_sync_created` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117762 | 3 | `audit.entry` | `ticket_sync_deleted` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | – | – |
+| 117763 | 3 | `audit.entry` | `ticket_sync_disabled` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | – | – |
+| 117764 | 3 | `audit.entry` | `ticket_sync_enabled` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | – | – |
+| 117765 | 3 | `audit.entry` | `ticket_sync_run` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | – | – |
+| 117766 | 7 | `audit.entry` | `ticket_sync_secret_rotated` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117767 | 3 | `audit.entry` | `ticket_sync_tested` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | – | – |
+| 117768 | 5 | `audit.entry` | `signon_link_cleared` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_IA.5`, `tsc_CC6.1` | – |

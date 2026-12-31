@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -344,6 +345,14 @@ type PlannedJob struct {
 	Reason     string `json:"reason"`
 	Wait       string `json:"wait"`
 	Code       string `json:"code"`
+}
+
+// NameOnly keeps the devices of a plan's lists that seen reports. The
+// numbers stay those of the whole run.
+func (p *RolloutPlan) NameOnly(seen func(deviceID string) bool) {
+	hidden := func(j PlannedJob) bool { return !seen(j.DeviceID) }
+	p.Queue, p.Waiting = slices.DeleteFunc(p.Queue, hidden), slices.DeleteFunc(p.Waiting, hidden)
+	p.Ended = slices.DeleteFunc(p.Ended, func(id string) bool { return !seen(id) })
 }
 
 // maxPlanList bounds the lists of a plan.

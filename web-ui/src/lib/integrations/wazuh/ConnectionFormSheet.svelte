@@ -302,6 +302,7 @@
 							{...field}
 							type="url"
 							required={side === 'api'}
+							disabled={!indexerOpen && !!connection?.indexer_url}
 							maxlength={500}
 							autocomplete="off"
 							spellcheck={false}

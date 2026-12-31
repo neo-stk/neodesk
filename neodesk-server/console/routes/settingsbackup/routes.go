@@ -84,6 +84,9 @@ func NewBackups(d *kit.Deps, serverDB string) *backup.Service {
 			d.ResetAttestationCache()
 		}
 	}
+	if d.Sessions != nil {
+		o.SessionsEnded = d.Sessions.Ended
+	}
 	o.Limits = archiveLimits(cfg.Getenv, d.Log.Child("SETTINGS").Warn)
 	return backup.New(o)
 }
@@ -110,6 +113,7 @@ func FileOptions(cfg *config.Config, serverDB string) backup.Options {
 		CertFile:       cfg.CertFile,
 		KeyFile:        cfg.KeyFile,
 		CAFile:         cfg.CAFile,
+		HTTPS:          cfg.HTTPS,
 		EndpointsFile:  filepath.Join(cfg.DataDir, serverinfo.DurableBasename),
 		AppVersion:     cfg.Version,
 		Docker:         cfg.Docker,
@@ -168,6 +172,7 @@ func register(d *kit.Deps, backups *backup.Service, scheduled *scheduledbackup.S
 	r.Post("/api/settings/backup/schedule/run", h.runSchedule, auth, config, onlySuperAdmins)
 	r.Post("/api/settings/backup/destination/test", h.testDestination, auth, config, onlySuperAdmins)
 	r.Post("/api/settings/restore", h.restore, auth, config, onlySuperAdmins)
+	r.Post("/api/settings/restore/check", h.checkRestore, auth, config, onlySuperAdmins)
 	r.Get("/api/settings/backup/retention", h.retention, auth, config)
 	r.Put("/api/settings/backup/retention", h.saveRetention, auth, config)
 }

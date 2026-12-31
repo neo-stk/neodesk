@@ -8,7 +8,65 @@
  "answers": [
   {
    "roles": [
-    "server_admin",
+    "server_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "set-cookie": [
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
+    ],
+    "x-content-type-options": "nosniff",
+    "x-dns-prefetch-control": "off",
+    "x-download-options": "noopen",
+    "x-frame-options": "DENY",
+    "x-permitted-cross-domain-policies": "none",
+    "x-xss-protection": "0"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "allow_signup": false,
+      "attr_email": "email",
+      "attr_groups": "groups",
+      "attr_name": "displayName",
+      "attr_username": "",
+      "button_icon": "",
+      "console": {
+       "acs_url": "<base>/api/auth/saml/acs",
+       "entity_id": "<base>/api/auth/saml/metadata",
+       "metadata_url": "<base>/api/auth/saml/metadata"
+      },
+      "console_from": "request",
+      "console_url": "<base>",
+      "default_role": "viewer",
+      "display_name": "",
+      "enabled": false,
+      "group_role_map": "",
+      "https": false,
+      "idp": null,
+      "metadata_url": "",
+      "public_from": "",
+      "public_url": ""
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
     "super_admin",
     "admin"
    ],

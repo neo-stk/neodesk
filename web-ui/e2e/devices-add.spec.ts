@@ -49,7 +49,9 @@ test.describe('as a super admin', () => {
 		await page.getByLabel('Account').fill('ops');
 		await page.getByRole('button', { name: 'Make an invite link' }).click();
 		const join = page.locator('pre, code').filter({ hasText: 'neodesk --join' }).first();
-		await expect(join).toContainText(/sudo neodesk --join \S+\/join\/\S+ --shell-user ops/);
+		await expect(join).toContainText(
+			/sudo neodesk --join \S+\/join\/\S+ (--key \S{44} (--api \S+ )?)?--shell-user ops/
+		);
 		await expect(page.locator('pre, code').filter({ hasText: 'neodesk --enroll' }).first()).toContainText(
 			'--shell-user ops'
 		);

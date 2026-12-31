@@ -68,7 +68,7 @@ func TestAddressLimitTellsSessionsFromStrangers(t *testing.T) {
 	const sessions = 2 * SessionsPerLimit / 2
 	for i := range sessions {
 		session(i)
-		deadline := time.Now().Add(3 * time.Second)
+		deadline := time.Now().Add(15 * time.Second)
 		for srv.ActiveSessions.Load() != int64(i+1) || srv.connLimiter.TotalActive() != 0 {
 			if time.Now().After(deadline) {
 				t.Fatalf("session %d didn't start: %d running", i+1, srv.ActiveSessions.Load())

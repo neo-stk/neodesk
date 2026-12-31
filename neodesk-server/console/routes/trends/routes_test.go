@@ -82,7 +82,7 @@ func TestTrends(t *testing.T) {
 
 	api := routetest.NewAPI()
 	api.On("GET /api/peers", 200, `[{"id":"a"},{"id":"b"}]`)
-	api.On("GET /api/help/requests?limit=5000", 200, `{"requests":[{"id":1,"status":"pending","created_at":"`+stamp(started)+`","updated_at":"`+stamp(ended)+`"}]}`)
+	api.On("GET /api/help/requests?limit=500", 200, `{"requests":[{"id":1,"status":"pending","created_at":"`+stamp(started)+`","updated_at":"`+stamp(ended)+`"}]}`)
 	w := routetest.New(t, routetest.Options{API: api})
 	sessionsTable(t, w, [3]string{"a", stored(started), stored(ended)}, [3]string{"a", stored(old), ""},
 		[3]string{"b", stored(ended), ""}, [3]string{"gone", stored(ended), ""})
@@ -126,7 +126,7 @@ func TestTrends(t *testing.T) {
 	calls := api.Calls()
 	sort.Strings(calls)
 	want := []string{
-		"GET /api/help/requests?limit=5000",
+		"GET /api/help/requests?limit=500",
 		"GET /api/peers",
 	}
 	if !reflect.DeepEqual(calls, want) {
@@ -206,7 +206,7 @@ func TestTrendsCountOnlyDevicesInScope(t *testing.T) {
 	for status, device := range map[string]string{"pending": "a", "accepted": "b", "resolved": "c"} {
 		requests = append(requests, `{"id":1,"device_id":"`+device+`","status":"`+status+`","created_at":"`+stamp(started)+`"}`)
 	}
-	api.On("GET /api/help/requests?limit=5000", 200, `{"requests":[`+strings.Join(requests, ",")+`]}`)
+	api.On("GET /api/help/requests?limit=500", 200, `{"requests":[`+strings.Join(requests, ",")+`]}`)
 	w := routetest.New(t, routetest.Options{API: api})
 	sessionsTable(t, w, session(1, "a"), session(2, "b"), session(3, "c"))
 	ctx := context.Background()

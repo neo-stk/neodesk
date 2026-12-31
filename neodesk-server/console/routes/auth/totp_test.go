@@ -163,17 +163,38 @@ func TestWrongCodesCountAgainstTheAccount(t *testing.T) {
 		}
 		want(t, "the wait ended", b.post("/api/auth/totp/verify", fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret))), http.StatusBadRequest, noPendingSignIn)
 
-		// A finished sign-in is the success
+		// A finished sign-in is the success. Another account: alice has
+		// given as many wrong codes as an account may
 		w.exec(`DELETE FROM login_attempts`)
+		w.addUser(user{name: "carol", totpEnabled: true, totpSecret: totpSecret})
 		c := w.agent()
-		c.post("/api/auth/login", login("alice", password))
+		c.post("/api/auth/login", login("carol", password))
 		if got := w.attempts(); len(got) != 0 {
 			t.Errorf("attempts after the password step: %v", got)
 		}
 		if res := c.post("/api/auth/totp/verify", fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret))); res.status != http.StatusOK {
 			t.Fatalf("right code: %d %s", res.status, res.body)
 		}
-		equal(t, "attempts after the code", w.attempts(), []string{"alice|127.0.0.1|1"})
+		equal(t, "attempts after the code", w.attempts(), []string{"carol|127.0.0.1|1"})
+	})
+}
+
+// The set-up's last step is for an account that is setting two-factor
+// sign-in up. With it on, the step gives no new recovery codes and ends no
+// other session.
+func TestEnableWithTwoFactorOnChangesNothing(t *testing.T) {
+	eachWorld(t, setup{}, func(t *testing.T, w *world) {
+		alice := w.addUser(user{name: "alice", totpEnabled: true, totpSecret: totpSecret, recoveryCodes: recoveryCodes})
+		a := w.agent()
+		a.signInWithRecoveryCode("AAAA-BBBB")
+		codes := w.text(`SELECT totp_recovery_codes FROM users WHERE id = ?`, alice)
+		for what, code := range map[string]string{"a wrong code": wrongCode(t, totpSecret), "the current code": currentCode(t, totpSecret)} {
+			want(t, what, a.post("/api/auth/totp/enable", fmt.Sprintf(`{"code":%q}`, code)), http.StatusBadRequest,
+				`{"success":false,"error":"Two-factor sign-in is already on"}`)
+		}
+		if now := w.text(`SELECT totp_recovery_codes FROM users WHERE id = ?`, alice); now != codes {
+			t.Error("the recovery codes changed")
+		}
 	})
 }
 

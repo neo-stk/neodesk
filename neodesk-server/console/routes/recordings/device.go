@@ -2,22 +2,25 @@ package recordings
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
 )
 
 // deviceRule answers GET /api/nd/recording-rule for the device of the
 // token: whether its sessions are recorded. The NeoDesk app records the
 // sessions of a computer whose rule is "always" itself, uploads them with
-// POST /api/record, and refuses a session it can't record.
+// POST /api/record, and refuses a session it can't record. 503 means that the
+// server can't tell now: every app keeps the rule it has then.
 func (h *handlers) deviceRule(w http.ResponseWriter, r *http.Request) {
 	device := kit.Device(r)
 	if device == nil {
@@ -25,15 +28,19 @@ func (h *handlers) deviceRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	t := h.targetOf(ctx, device.DeviceID, h.d.Backend.GetDeviceByID(ctx, device.DeviceID, false))
-	res, forbids, err := h.ruleFor(ctx, t)
+	t, res, forbids, err := h.computerRule(ctx, device.DeviceID)
 	if err != nil {
-		h.refuse(w, r, err)
+		h.log.Error("Recording rule of", device.DeviceID, "not read:", err.Error())
+		w.Header().Set("Retry-After", "30")
+		httpx.WriteJSON(w, r, http.StatusServiceUnavailable, clientError{Error: "The server could not read the recording rule.", Code: "recording_failed"})
 		return
 	}
 	answer := deviceAnswer{ruleAnswer: answerOf(t.id, res, forbids), CanRecord: true}
+	if h.d.SealsRuleReads != nil && h.d.SealsRuleReads() {
+		answer.TakesSealed, answer.SealedPiece = true, limits.SealedPiece
+	}
 	if answer.MayRecord {
-		if err := h.rec.Ready(ctx); err != nil {
+		if err := h.rec.Ready(ctx, t.id); err != nil {
 			answer.CanRecord = false
 			if ref := recordings.IsRefusal(err); ref != nil {
 				answer.Reason, answer.ReasonText = ref.Code, ref.English
@@ -53,6 +60,11 @@ type deviceAnswer struct {
 	CanRecord  bool   `json:"can_record"`
 	Reason     string `json:"reason,omitempty"`
 	ReasonText string `json:"reason_text,omitempty"`
+	// TakesSealed says that POST /api/record takes a piece in an envelope
+	// (docs/hybrid-encryption.md, Recordings), of SealedPiece bytes at most.
+	// The app counts it only from a signed or sealed answer.
+	TakesSealed bool  `json:"takes_sealed_recordings,omitempty"`
+	SealedPiece int64 `json:"sealed_piece_max_bytes,omitempty"`
 }
 
 // clientError is what the RustDesk record upload reads: any answer with
@@ -60,6 +72,24 @@ type deviceAnswer struct {
 type clientError struct {
 	Error string `json:"error"`
 	Code  string `json:"code,omitempty"`
+	// Size is how much of the file the server has, with
+	// recording_piece_order: the app goes on from there.
+	Size *int64 `json:"size_bytes,omitempty"`
+}
+
+// uploadDevice is RequireDeviceToken for an upload. One that came sealed has
+// shown its token already (sealedUpload in package console) and is not looked
+// up again: a lookup that fails now would be a sealed refusal, which ends the
+// upload.
+func (h *handlers) uploadDevice(next http.Handler) http.Handler {
+	guarded := h.d.RequireDeviceToken(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if kit.Device(r) != nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		guarded.ServeHTTP(w, r)
+	})
 }
 
 // clientFile is a file name the app may upload under: a base name of
@@ -84,11 +114,20 @@ func clientFile(name string) (string, bool) {
 
 func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err error) {
 	if ref := recordings.IsRefusal(err); ref != nil {
+		if ref.Status == http.StatusServiceUnavailable {
+			w.Header().Set("Retry-After", "30")
+		}
 		httpx.WriteJSON(w, r, ref.Status, clientError{Error: ref.English, Code: ref.Code})
 		return
 	}
 	h.log.Error("Recording upload error:", err.Error())
-	httpx.WriteJSON(w, r, http.StatusInternalServerError, clientError{Error: "The server could not store the recording."})
+	status := http.StatusServiceUnavailable
+	if errors.Is(err, recordings.ErrWrongKey) {
+		status = http.StatusInternalServerError // no later try finds another key
+	} else {
+		w.Header().Set("Retry-After", "30")
+	}
+	httpx.WriteJSON(w, r, status, clientError{Error: "The server could not store the recording.", Code: "recording_failed"})
 }
 
 // clientUpload answers POST /api/record?type=&file=, the record upload
@@ -96,9 +135,9 @@ func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err erro
 // computer uploads the recording it makes of a session there.
 //
 //	type=new&file=<name>                        a new recording
-//	type=part&file=&offset=&length= <bytes>     the next bytes of the file
+//	type=part&file=&offset=&length= <bytes>     the next bytes of the file; none, at its end, say that the session goes on
 //	type=tail&file=&offset=0&length= <bytes>    the file's rewritten header; the recording ends
-//	type=remove&file=                           the app dropped the file (too short) of a recording that still runs
+//	type=remove&file=                           the app dropped the file (too short); a recording with something in it stays
 //	type=unrecorded                             a session ran unrecorded: the computer doesn't allow recording
 //
 // Every answer is JSON; a refusal has "error", which stops the app's
@@ -113,6 +152,17 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 	if device == nil {
 		httpx.WriteJSON(w, r, http.StatusUnauthorized, clientError{Error: "Bearer access token required"})
 		return
+	}
+	if h.d.TakesRecordingUpload != nil {
+		takes, err := h.d.TakesRecordingUpload(r, device.DeviceID)
+		if err == nil && !takes {
+			h.noteNotSealed(r, device.DeviceID)
+			err = recordings.ErrNotSealed
+		}
+		if err != nil {
+			h.clientRefuse(w, r, err)
+			return
+		}
 	}
 	q := r.URL.Query()
 	if q.Get("type") == "unrecorded" {
@@ -132,14 +182,18 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	switch q.Get("type") {
 	case "new":
-		t := h.targetOf(ctx, device.DeviceID, h.d.Backend.GetDeviceByID(ctx, device.DeviceID, false))
-		res, _, err := h.ruleFor(ctx, t)
+		t, res, _, err := h.computerRule(ctx, device.DeviceID)
 		if err != nil {
 			h.clientRefuse(w, r, err)
 			return
 		}
 		if res.Mode == recordings.ModeOff {
 			h.clientRefuse(w, r, recordings.ErrOff)
+			return
+		}
+		// "new" sent again after a lost answer: nothing came of the file yet
+		if rec, err := h.rec.ByClientFile(ctx, device.DeviceID, file); err == nil && rec.State == recordings.StateRecording && rec.Size == 0 {
+			httpx.WriteJSON(w, r, http.StatusOK, map[string]any{"id": rec.ID})
 			return
 		}
 		session := h.sessionOf(ctx, t.id)
@@ -202,11 +256,11 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		_, done, ok := h.d.Limits.Uploads.Hold(r, kit.ClientIP(r), device.DeviceID, limit)
 		if !ok {
 			w.Header().Set("Connection", "close")
-			httpx.WriteJSON(w, r, http.StatusServiceUnavailable, clientError{Error: "Too many large requests"})
+			limits.RefuseBusy(w, r)
 			return
 		}
 		defer done()
-		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit+1))
+		data, err := httpx.ReadHeld(r.Body, r.ContentLength, limit+1)
 		if err != nil || int64(len(data)) > limit {
 			h.clientRefuse(w, r, recordings.ErrPieceSize)
 			return
@@ -216,9 +270,20 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if q.Get("type") == "part" {
-			if _, err := h.rec.AddPiece(ctx, rec, offset, data, 0); err != nil {
+			now, err := h.rec.AddPiece(ctx, rec, offset, data, 0)
+			if errors.Is(err, recordings.ErrPieceOrder) {
+				if now, err = h.rec.Get(ctx, rec.ID); err == nil {
+					ref := recordings.ErrPieceOrder
+					httpx.WriteJSON(w, r, ref.Status, clientError{Error: ref.English, Code: ref.Code, Size: &now.Size})
+					return
+				}
+			}
+			if err != nil {
 				h.clientRefuse(w, r, err)
 				return
+			}
+			if rec.State != recordings.StateRecording && now.State == recordings.StateRecording {
+				_ = h.d.Audit.ForDevice(rec.DeviceID).Write(ctx, 0, "recording_started", fmt.Sprintf("Recording %s of device %s goes on: the computer sent more (client)", rec.ID, rec.DeviceID), kit.ClientIP(r))
 			}
 			httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 			return
@@ -237,22 +302,44 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 	case "remove":
+		// The app drops the file of a session that was too short, and has
+		// sent nothing of it then. A recording with something in it and one
+		// under a legal hold stay, with the same answer
 		rec, err := h.rec.ByClientFile(ctx, device.DeviceID, file)
 		if err == nil {
-			// The app drops the file of a recording that still runs. One
-			// that has ended with something in it is the server's to keep
-			if rec.State != recordings.StateRecording && rec.Size > 0 {
-				h.clientRefuse(w, r, recordings.ErrEnded)
-				return
+			var gone bool
+			if gone, err = h.rec.DeleteEmpty(ctx, rec); err == nil && gone {
+				_ = h.d.Audit.ForDevice(rec.DeviceID).Write(ctx, 0, "recording_deleted", fmt.Sprintf("Recording %s of device %s deleted: the computer sent nothing", rec.ID, rec.DeviceID), kit.ClientIP(r))
 			}
-			if err := h.rec.Delete(ctx, rec); err != nil {
-				h.clientRefuse(w, r, err)
-				return
+			if err == nil && !gone || errors.Is(err, recordings.ErrHeld) {
+				h.log.Warn("Recording", rec.ID, "of device", rec.DeviceID, "stays: the computer asked to remove it")
+				err = nil
 			}
+		}
+		if err != nil && !errors.Is(err, recordings.ErrNotFound) {
+			h.clientRefuse(w, r, err)
+			return
 		}
 		httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 	default:
 		httpx.WriteJSON(w, r, http.StatusBadRequest, clientError{Error: "type must be new, part, tail, remove, unrecorded or refused", Code: "recording_bad_type"})
+	}
+}
+
+// noteNotSealed writes to the audit log that an upload of the computer was
+// refused because it wasn't sealed, and what ends that, once an hour.
+func (h *handlers) noteNotSealed(r *http.Request, deviceID string) {
+	now := h.now()
+	h.mu.Lock()
+	last, noted := h.unsealed[deviceID]
+	fresh := !noted || now.Sub(last) >= time.Hour
+	if fresh {
+		h.unsealed[deviceID] = now
+	}
+	h.mu.Unlock()
+	if fresh {
+		_ = h.d.Audit.ForDevice(deviceID).Write(r.Context(), 0, "recording_unavailable",
+			fmt.Sprintf("Recording upload of device %s refused: the computer seals its recordings and this upload isn't sealed (%s). If an older app was installed there and this stays, install the current one again; to keep the older one, leave the current one online for two minutes before going back", deviceID, recordings.ErrNotSealed.Code), kit.ClientIP(r))
 	}
 }
 
@@ -276,7 +363,7 @@ func (h *handlers) clientRefused(w http.ResponseWriter, r *http.Request, deviceI
 		return
 	}
 	code := "recording_failed"
-	if ref := recordings.IsRefusal(h.rec.Ready(ctx)); ref != nil {
+	if ref := recordings.IsRefusal(h.rec.Ready(ctx, t.id)); ref != nil {
 		code = ref.Code
 	} else if given := r.URL.Query().Get("reason"); refusalCode(given) {
 		code = given

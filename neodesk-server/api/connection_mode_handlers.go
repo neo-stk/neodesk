@@ -32,6 +32,10 @@ type verifiedDeviceIdentity struct {
 	Schema       int      `json:"schema"`
 	Companion    *bool    `json:"companion,omitempty"`
 	FleetAdmin   *bool    `json:"fleet_admin,omitempty"`
+	// WaitsForAdministrator: a managed Companion that takes no unattended
+	// access, password or task until an administrator of the computer allows
+	// this server there. It reports companion false as long
+	WaitsForAdministrator bool `json:"waits_for_administrator,omitempty"`
 	// ShellUser and ShellRoot of a device without a desktop (A283)
 	ShellUser string `json:"shell_user,omitempty"`
 	ShellRoot bool   `json:"shell_root,omitempty"`
@@ -198,6 +202,8 @@ func (s *Server) rememberVerifiedIdentity(device *db.Peer, body clientHeartbeatR
 		Schema:       body.TelemetrySchema,
 		Companion:    body.Companion,
 		FleetAdmin:   body.FleetAdmin,
+
+		WaitsForAdministrator: body.WaitsForAdministrator,
 	}
 	if body.ProductSKU == headlessSKU {
 		identity.ShellUser, identity.ShellRoot = shellUserOf(body.ShellUser), body.ShellRoot
@@ -342,6 +348,9 @@ func (s *Server) writeHeartbeatResponse(w http.ResponseWriter, deviceID string, 
 	// peers below it in both roles. Only the signed answer carries it, so
 	// nobody in between can lower it (kx_minimum.go)
 	payload["min_kx_version"] = s.cfg.MinKxVersion()
+	// The ID server's WebSocket runs the key exchange for an app that asks
+	// for it (signal/ws.go), so an app that knows it can insist on it
+	payload["ws_kx"] = true
 	// How old an audit record may be for its own time to count: the app drops
 	// an older one, and one of a server that says nothing sooner
 	payload["audit_max_age_seconds"] = int64(clientaudit.MaxHeld.Seconds())

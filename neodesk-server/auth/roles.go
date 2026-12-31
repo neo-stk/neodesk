@@ -118,3 +118,13 @@ func ValidRole(r string) bool {
 	}
 	return IsCustomRole(r)
 }
+
+// PasskeyRoleChoice reports whether a role can be one of those that must sign
+// in with a passkey (Settings, Sign-in).
+func PasskeyRoleChoice(role string) bool {
+	switch role {
+	case RoleSuperAdmin, RoleServerAdmin, RoleGlobalAdmin, RoleOperator, RoleViewer, RoleGuestIssuer:
+		return true
+	}
+	return IsCustomRole(role)
+}

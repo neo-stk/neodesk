@@ -90,10 +90,12 @@ type Filters struct {
 	From, To jsbind.Value
 	// Scope holds the devices the account may see; nil sees every device.
 	// The devices outside it, and their activity, data guard events,
-	// inventories, alerts and tickets, are left out of the reports; the
-	// tickets of no device stay. The alert rules and the network targets
-	// are read whole.
+	// inventories, alerts and tickets, are left out of the reports. The
+	// alert rules and the network targets are read whole.
 	Scope *access.DeviceScope
+	// Tickets is which tickets the account reads, for the tickets report;
+	// its scope is Scope.
+	Tickets access.TicketReach
 	// Audit is what the account may read of the audit log, for the
 	// security report; nil keeps every entry.
 	Audit *auditlog.View
@@ -382,6 +384,8 @@ func (e *Engine) activity(ctx context.Context, f Filters) (*goapi.Object, error)
 	}
 	usage := goapi.NewObject()
 	for _, id := range devices {
+		// PostgreSQL gives an app a row per category
+		counted := map[string]bool{}
 		for _, app := range appsOf[e.clock.String(id)] {
 			name := or(app.Get("app_name"), true, "Unknown")
 			key := e.clock.String(name)
@@ -394,7 +398,10 @@ func (e *Engine) activity(ctx context.Context, f Filters) (*goapi.Object, error)
 			entry.totalSecs += e.numberOrZero(v, found)
 			v, found = prop(app, "session_count")
 			entry.sessions += e.numberOrZero(v, found)
-			entry.devices++
+			if !counted[key] {
+				counted[key] = true
+				entry.devices++
+			}
 		}
 	}
 	keys := usage.Keys()
@@ -460,15 +467,16 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 
 	audit, err := e.auditLogs(ctx, 100, 0, f)
 	if err != nil {
-		audit = nil
+		return nil, err
 	}
-	if len(audit) > 100 {
-		audit = audit[:100]
+	total, err := e.auditCount(ctx, f)
+	if err != nil {
+		return nil, err
 	}
 	data := goapi.NewObject(
 		"dlp", goapi.NewObject("stats", stats, "recent_events", objects(recent, 20)),
 		"banned_devices", banned,
-		"audit_log_count", float64(len(audit)),
+		"audit_log_count", total,
 		"recent_audit", objects(audit, 20),
 	)
 	if f.Fields.active() {

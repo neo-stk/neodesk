@@ -96,7 +96,7 @@ func TestAlertMailsGoThroughASmallPool(t *testing.T) {
 		defer engine.mailMu.Unlock()
 		return engine.mailWorkers == 0
 	})
-	engine.mailAlert(mail.Alert{}, mail.AlertRule{})
+	engine.mailOrDrop(mail.Alert{}, mail.AlertRule{})
 	engine.Wait()
 	if got := mailer.sent.Load(); int(got) != sent+1 {
 		t.Fatalf("%d mails after one more alert, want %d", got, sent+1)

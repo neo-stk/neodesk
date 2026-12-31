@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -24,8 +25,11 @@ type HostFS struct {
 
 const localtime = "/etc/localtime"
 
-// SystemHostZone is HostZone on this machine.
+// SystemHostZone is HostZone on this machine. On Windows only TZ counts.
 func SystemHostZone() string {
+	if runtime.GOOS == "windows" {
+		return HostZone(HostFS{LookupEnv: os.LookupEnv, Realpath: func(string) (string, error) { return "", fs.ErrNotExist }})
+	}
 	return HostZone(HostFS{
 		LookupEnv: os.LookupEnv,
 		Realpath:  filepath.EvalSymlinks,

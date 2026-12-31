@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.3.5-dev.20 (Docker)
+#   NeoDesk Console Manager v4.3.7 (Docker)
 #
 #   Installs, updates and removes NeoDesk on Docker: one container that
 #   runs the published image ghcr.io/neo-stk/neodesk (signal,
@@ -20,7 +20,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="4.3.5-dev.20"
+VERSION="4.3.7"
 # Where people ask for help: the NeoDesk Discord
 NEODESK_HELP_URL="https://discord.gg/nwERSawufr"
 # The console's host port when .env names none: 3375 since 3.6.0-rc.5
@@ -139,8 +139,20 @@ say() { printf '%s\n' "$*"; }
 step() { printf '%s==>%s %s\n' "$CYAN" "$NC" "$*"; }
 ok() { printf '%sOK%s  %s\n' "$GREEN" "$NC" "$*"; }
 warn() { printf '%sWARNING:%s %s\n' "$YELLOW" "$NC" "$*" >&2; }
-# die MESSAGE [WHAT TO DO...]: the error and, one line each, what to do
+# die MESSAGE [WHAT TO DO...]: the error and, one line each, what to do.
+# While SETTINGS_BEFORE names the settings from before an update
+# (keep_settings), they go back, so a refused release changes nothing; the
+# message also goes into the file DIE_MESSAGE names.
+SETTINGS_BEFORE=""
+DIE_MESSAGE=""
 die() {
+    local before="$SETTINGS_BEFORE"
+    SETTINGS_BEFORE=""
+    if [ -n "$before" ] && [ -d "$before" ]; then
+        put_settings_back "$before"
+        rm -rf -- "$before"
+    fi
+    [ -z "$DIE_MESSAGE" ] || printf '%s\n' "$1" > "$DIE_MESSAGE" || true
     printf '%sERROR:%s %s\n' "$RED" "$NC" "$1" >&2
     shift
     local line
@@ -312,15 +324,17 @@ Repair and checks:
 Files: <folder>/docker-compose.yml (replaced on update; put your own changes
 into docker-compose.override.yml next to it), <folder>/.env (the settings,
 every KEY=value reaches the server), <folder>/backups.
-The compose file and this script come from the release the image tag names
-(the newest for latest), checked against the release's SHA256SUMS and
-its signature (SHA256SUMS.sig, the release key); an update replaces
-<folder>/neodesk-docker.sh with the release's. --skip-verify takes a
+The compose file, this script and the image's digest come from the release
+the image tag names (the newest for latest), checked against the release's
+SHA256SUMS and its signature (SHA256SUMS.sig, the release key); an update
+replaces <folder>/neodesk-docker.sh with the release's. "docker compose pull"
+by hand takes the image by its tag, unchecked. --skip-verify takes a
 release signed with another key (its SHA-256 is still checked).
 RELEASE_BASE_URL names another release folder.
 HTTPS for the console: --domain and --email (Traefik with Let's Encrypt), a
-reverse proxy of your own with TLS in front (TRUST_PROXY=1 in .env), or
-HTTPS_ENABLED=true with SSL_CERT_PATH and SSL_KEY_PATH naming
+reverse proxy of your own with TLS in front (TRUST_PROXY=1 in .env, and in
+TRUSTED_PROXIES the proxy's address, or its Docker network when it is a
+container), or HTTPS_ENABLED=true with SSL_CERT_PATH and SSL_KEY_PATH naming
 files in the data volume (/opt/neodesk/data/...); the console then answers on
 port 5443.
 Logs: cd <folder> && docker compose logs -f neodesk
@@ -773,14 +787,39 @@ verify_sums_signature() {
     return "$rc"
 }
 
+# verify_in_image DIR NAME: the server in the image the install's container
+# runs checks DIR/NAME against DIR/SHA256SUMS and its signature, with the
+# release key it carries (verify-release): for machines without OpenSSL 3. An
+# image from before that command may start a server instead: it gets a minute.
+# Returns 0 when it verifies, 1 when it does not, 2 when there is no image
+# that can check it.
+verify_in_image() {
+    local image rc=0
+    image=$(container_image_id)
+    [ -n "$image" ] || return 2
+    # The files go in through a pipe: not every Docker sees this machine's /tmp.
+    # No exec: as the container's first process the server could ignore the
+    # signal that ends it after the minute
+    # shellcheck disable=SC2016
+    tar -C "$1" -cf - SHA256SUMS SHA256SUMS.sig "$2" \
+        | docker run --rm -i --network none --user 0 --entrypoint sh "$image" -c '
+            cd "$(mktemp -d)" && tar xf - || exit 2
+            timeout 60 /usr/local/bin/neodesk-server verify-release --sums SHA256SUMS --signature SHA256SUMS.sig --name "$1" "$1"
+            exit $?' \
+            sh "$2" >/dev/null 2>&1 || rc=$?
+    [ "$rc" -le 1 ] || rc=2
+    return "$rc"
+}
+
 # fetch_from_release NAME DEST: the release's file NAME into DEST, checked
 # against the release's SHA256SUMS, whose signature (SHA256SUMS.sig) must
-# verify against the release key. Returns 1 when the release has no such
+# verify against the release key: by openssl, or without OpenSSL 3 by the
+# installed image (verify_in_image). Returns 1 when the release has no such
 # file or cannot be reached, 2 when the file does not match, 3 when the
-# list's signature is missing or does not verify. A machine without
-# OpenSSL 3 checks the SHA-256 only, and says so.
+# list's signature is missing or does not verify, 4 when nothing here can
+# check it.
 fetch_from_release() {
-    local name="$1" dest="$2" base work expected rc=0
+    local name="$1" dest="$2" base work expected rc=0 signed=0
     base=$(release_base) || return 1
     work=$(mktemp -d) || return 1
     if ! curl -fsSL --connect-timeout 15 --max-time 60 -o "$work/SHA256SUMS" "$base/SHA256SUMS" 2>/dev/null; then
@@ -795,30 +834,35 @@ fetch_from_release() {
     curl -fsSL --connect-timeout 15 --max-time 60 -o "$work/SHA256SUMS.sig" "$base/SHA256SUMS.sig" 2>/dev/null \
         || rm -f -- "$work/SHA256SUMS.sig"
     if [ "$SKIP_VERIFY" = true ]; then
-        rc=4
+        [ -n "${RELEASE_SIGNATURE_WARNED:-}" ] \
+            || warn "The signature of the release's files is not checked (--skip-verify), only their SHA-256"
+        RELEASE_SIGNATURE_WARNED=1
     else
-        verify_sums_signature "$work/SHA256SUMS" "$work/SHA256SUMS.sig" || rc=$?
+        verify_sums_signature "$work/SHA256SUMS" "$work/SHA256SUMS.sig" || signed=$?
     fi
+    if [ "$signed" = 1 ]; then
+        rc=3
+    elif ! curl -fsSL --connect-timeout 15 --max-time 120 -o "$work/$name" "$base/$name" 2>/dev/null; then
+        rc=1
+    elif [ "$(sha_of "$work/$name")" != "$expected" ]; then
+        rc=2
+    elif [ "$signed" = 2 ]; then
+        signed=0
+        verify_in_image "$work" "$name" || signed=$?
+        case "$signed" in 0) ;; 1) rc=3 ;; *) rc=4 ;; esac
+    fi
+    if [ "$rc" = 0 ]; then cp "$work/$name" "$dest" || rc=1; fi
     rm -rf -- "${work:?}"
-    case "$rc" in
-        0) ;;
-        4)
-            [ -n "${RELEASE_SIGNATURE_WARNED:-}" ] \
-                || warn "The signature of the release's files is not checked (--skip-verify), only their SHA-256"
-            RELEASE_SIGNATURE_WARNED=1
-            ;;
-        2)
-            [ -n "${RELEASE_SIGNATURE_WARNED:-}" ] \
-                || warn "The signature of the release's files cannot be checked here (no OpenSSL 3), only their SHA-256"
-            RELEASE_SIGNATURE_WARNED=1
-            ;;
-        *) return 3 ;;
-    esac
-    curl -fsSL --connect-timeout 15 --max-time 120 -o "$dest" "$base/$name" 2>/dev/null || return 1
-    if [ "$(sha_of "$dest")" != "$expected" ]; then
-        rm -f "$dest"
-        return 2
-    fi
+    return "$rc"
+}
+
+# no_signature_check: ends the run where nothing can check a release's
+# signature (fetch_from_release's 4)
+no_signature_check() {
+    die "This machine cannot check the signature of NeoDesk's releases (that takes OpenSSL 3), so nothing was changed." \
+        "Take the release's files by their SHA-256 alone:" \
+        "  $(manager_cmd) ${COMMAND:-install} --skip-verify" \
+        "or install OpenSSL 3. Once NeoDesk runs here, its image checks the updates and the option is not needed any more."
 }
 
 # fetch_compose_file DEST: the compose file of the release the image tag
@@ -852,6 +896,7 @@ fetch_compose_file() {
             0) ;;
             2) die "The compose file of $from does not match the release's SHA256SUMS." "Try again later; nothing was changed." ;;
             3) die "The SHA256SUMS of $from is not signed with the release key, so its compose file is not used." "Nothing was changed." ;;
+            4) no_signature_check ;;
             *) die "Could not download the compose file of $from" \
                 "Check the internet connection, or run the script from a checkout of the repository." ;;
         esac
@@ -907,6 +952,10 @@ update_manager_copy() {
         3)
             rm -f "$new"
             warn "The release's SHA256SUMS is not signed with the release key, so $dest stays as it is"
+            ;;
+        4)
+            rm -f "$new"
+            warn "The signature of the release cannot be checked here (no OpenSSL 3), so $dest stays as it is"
             ;;
         *) rm -f "$new" ;;
     esac
@@ -1036,6 +1085,12 @@ version_at_least() {
     [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n 1)" = "$2" ]
 }
 
+# release_at_least A B: the release A is B or newer; a release candidate is
+# older than its release
+release_at_least() {
+    version_at_least "$(printf '%s' "$1" | tr - '~')" "$(printf '%s' "$2" | tr - '~')"
+}
+
 # port_user PROTO PORT: what listens on the port, empty when it is free
 port_user() {
     local flag=-Htln line name
@@ -1087,7 +1142,8 @@ check_traefik_ports() {
     done
     [ "${#taken[@]}" -eq 0 ] && return 0
     die "Traefik needs ports 80 and 443, but they are in use; nothing was changed:" "${taken[@]}" \
-        "Stop the web server that has them, or run without --domain and put NeoDesk behind it (TRUST_PROXY=1)."
+        "Stop the web server that has them, or run without --domain and put NeoDesk behind it: TRUST_PROXY=1 and" \
+        "TRUSTED_PROXIES=<its address> in $(env_file)."
 }
 
 check_internet() {
@@ -1214,6 +1270,8 @@ sync_firewall() {
         firewalld) hint=("sudo firewall-cmd --permanent --add-port=$(console_port)/tcp" "sudo firewall-cmd --reload") ;;
     esac
     say "$fw keeps the console's port $(console_port) closed, as a reverse proxy is in front of it (TRUST_PROXY in $(env_file))."
+    [ -n "$(env_get TRUSTED_PROXIES)" ] \
+        || say "Set TRUSTED_PROXIES there to the proxy's address, or its Docker network: without it all apps behind it count as one client."
     say "To reach the console directly, open it by hand: $(printf '%s; ' "${hint[@]}" | sed 's/; $//')"
 }
 
@@ -1265,6 +1323,65 @@ foreign_install_error() {
         "Or manage it in its own folder: $(NEODESK_DIR=$NEODESK_DEFAULT_DIR manager_cmd) --dir <that folder>"
 }
 
+# find_release_image: RELEASE_IMAGE becomes the image of the release the
+# image tag names, for this machine and by its digest, from the release's
+# docker-images.txt, which its signed SHA256SUMS lists. It stays empty, and
+# the image goes by its tag, for an image no release has (dev, a tag of
+# one's own, a branch's files) and for a release from before such lists: one
+# older than this manager, whose own release has one. Any other release
+# without a list, or without this machine's image in it, is refused.
+RELEASE_IMAGE=""
+find_release_image() {
+    local tag list rc=0 platform
+    RELEASE_IMAGE=""
+    [ -z "$NEODESK_RAW_BASE" ] || return 0
+    case "$(image_tag)" in
+        latest|v[0-9]*|[0-9]*.[0-9]*.[0-9]*) ;;
+        *) return 0 ;;
+    esac
+    # Without any release only a checkout gets here (fetch_compose_file)
+    release_base >/dev/null 2>&1 || return 0
+    list=$(mktemp)
+    fetch_from_release docker-images.txt "$list" || rc=$?
+    case "$rc" in
+        0) ;;
+        1)
+            rm -f "$list"
+            tag=$(release_tag 2>/dev/null || true)
+            if [ "$SKIP_VERIFY" = true ] || { [ -n "$tag" ] && ! release_at_least "${tag#v}" "$VERSION"; }; then
+                warn "The release ${tag:-$(image_tag)} has no signed list of its images, so the image is taken by its tag"
+                return 0
+            fi
+            die "The release ${tag:-$(image_tag)} has no list of its images (docker-images.txt), or it could not be downloaded." \
+                "Nothing was changed. Check the internet connection and run this again."
+            ;;
+        2) rm -f "$list"; die "The list of the release's images does not match its SHA256SUMS." "Try again later; nothing was changed." ;;
+        3) rm -f "$list"; die "The release's SHA256SUMS is not signed with the release key, so its image is not used." "Nothing was changed." ;;
+        *) rm -f "$list"; no_signature_check ;;
+    esac
+    platform=$(docker version -f '{{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null || true)
+    RELEASE_IMAGE=$(awk -v n="$NEODESK_IMAGE" -v p="$platform" \
+        '$1 == n && $2 == p && $3 ~ /^sha256:[0-9a-f]+$/ && length($3) == 71 { print n "@" $3; exit }' "$list")
+    rm -f "$list"
+    [ -n "$RELEASE_IMAGE" ] || [ "$SKIP_VERIFY" = true ] \
+        || die "The release has no image of NeoDesk for this machine (${platform:-unknown})." "Nothing was changed."
+}
+
+# pull_server_image: the image of the service neodesk. A release's comes by
+# its digest and gets its tag here, where Compose finds it. Another image
+# (a mirror in docker-compose.override.yml) comes as Compose names it.
+pull_server_image() {
+    local images
+    if [ -n "$RELEASE_IMAGE" ]; then
+        images=$(compose config --images neodesk 2>/dev/null) || images=$(image_ref)
+        if printf '%s\n' "$images" | grep -qxF "$(image_ref)"; then
+            docker pull --quiet "$RELEASE_IMAGE" && docker tag "$RELEASE_IMAGE" "$(image_ref)"
+            return
+        fi
+    fi
+    compose pull --quiet neodesk
+}
+
 pull_image() {
     if [ "$BUILD_LOCAL" = true ]; then
         build_image
@@ -1275,9 +1392,10 @@ pull_image() {
             || die "--no-pull, but the image $(image_ref) is not on this machine." "Load it first: docker load -i <file>"
         return 0
     fi
+    find_release_image
     step "Pulling $(image_ref)"
     local out ok=true
-    out=$(compose pull --quiet neodesk 2>&1) || ok=false
+    out=$(pull_server_image 2>&1) || ok=false
     # Before the first release there is no latest image: without a tag given
     # or saved, the install runs the development image, as the native
     # installers take the development build then
@@ -1523,6 +1641,8 @@ keep_settings() {
 # that no later update clears.
 put_settings_back() {
     local f failed="" kept
+    # Without the folder they are back already (die, start_again)
+    [ -d "$1" ] || return 0
     for f in .env docker-compose.yml .compose.sha256 docker-compose.override.yml; do
         if [ -f "$1/$f" ]; then
             cp -p "$1/$f" "$NEODESK_DIR/$f" || failed=1
@@ -2039,9 +2159,11 @@ do_update() {
     old_ref=$(docker container inspect -f '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || true)
     local old_version
     old_version=$(server_version_number)
+    SETTINGS_BEFORE="$before"
     write_settings
     write_compose_file
     pull_image
+    SETTINGS_BEFORE=""
     set_data_path
     new_image=$(image_id "$(image_ref)")
     applied=$(cat "$NEODESK_DIR/.applied.sha256" 2>/dev/null || true)
@@ -2217,7 +2339,7 @@ print_summary() {
         say "                 Docker publishes the ports past ufw and firewalld on IPv6 as on IPv4: closing one there does not block it."
     fi
     say "Logs:            cd $NEODESK_DIR && docker compose logs -f neodesk"
-    say "Update:          $(manager_cmd)   (or: cd $NEODESK_DIR && docker compose pull && docker compose up -d)"
+    say "Update:          $(manager_cmd)"
     say "Settings:        $(env_file)   (then: cd $NEODESK_DIR && docker compose up -d)"
     say "Help:            $NEODESK_HELP_URL"
 }
@@ -2652,21 +2774,20 @@ json_escape() {
     printf '%s' "$s"
 }
 
-# write_updater_json NAME CONTENT: atomically writes CONTENT to <updater_dir>/NAME
-# (mode 0644, symlink-safe).
+# write_updater_json NAME CONTENT: CONTENT as <updater_dir>/NAME, mode 0644.
+# The server's account writes in that folder too, so the file is made next to
+# it, in the install folder, and moved in whole: the move replaces whatever has
+# the name there (-T: a folder or a link of that name is not followed).
 write_updater_json() {
-    local name="$1" content="$2" dir target tmp
+    local name="$1" content="$2" dir tmp
     dir=$(updater_dir)
-    refuse_symlink "$dir" || return 1
-    [ -d "$dir" ] || return 1
-    target="$dir/$name"
-    refuse_symlink "$target" || return 1
-    tmp="$dir/.${name}.tmp.$$"
+    refuse_symlink "$dir" && [ -d "$dir" ] || return 1
+    tmp=$(mktemp "$NEODESK_DIR/.updater.XXXXXX") || return 1
+    if printf '%s\n' "$content" > "$tmp" && chmod 0644 "$tmp" && mv -fT "$tmp" "$dir/$name"; then
+        return 0
+    fi
     rm -f "$tmp"
-    (umask 022 && printf '%s\n' "$content" > "$tmp") || { rm -f "$tmp"; return 1; }
-    refuse_symlink "$target" || { rm -f "$tmp"; return 1; }
-    chmod 0644 "$tmp" 2>/dev/null || true
-    mv -f "$tmp" "$target"
+    return 1
 }
 
 read_previous_version() {
@@ -2820,17 +2941,17 @@ except Exception:
 PY
         return $?
     fi
-    # Fallback pure awk extractor for flat JSON strings when python3 is unavailable.
-    awk -v k="$key" '
-    BEGIN { RS="\0" }
+    # Without python3: the field out of flat JSON, with what every awk knows
+    # (mawk has no third argument of match)
+    tr '\r\n' '  ' < "$file" | awk -v k="$key" '
     {
-        pat = "\"" k "\"[[:space:]]*:[[:space:]]*\"([^\"]*)\""
-        if (match($0, pat, m)) {
-            printf "%s", m[1]
-            exit 0
+        if (match($0, "\"" k "\"[ \t]*:[ \t]*\"[^\"]*\"")) {
+            v = substr($0, RSTART, RLENGTH - 1)
+            sub(/^"[^"]*"[ \t]*:[ \t]*"/, "", v)
+            printf "%s", v
         }
-        exit 0
-    }' "$file"
+        exit
+    }'
 }
 
 do_rollback() {
@@ -2888,30 +3009,32 @@ do_rollback() {
 }
 
 do_run_update_request() {
-    local dir req size action ver started_at cur_v
+    local dir req work size action ver started_at cur_v note
     dir=$(updater_dir)
     if ! refuse_symlink "$dir" || [ ! -d "$dir" ]; then
         die "Host updater folder $dir is missing or a symlink."
     fi
     req="$dir/request.json"
-    if [ -L "$req" ]; then
-        rm -f "$req" 2>/dev/null || true
-        die "Refusing symlink $req."
-    fi
-    if [ ! -f "$req" ]; then
+    if [ ! -e "$req" ] && [ ! -L "$req" ]; then
         return 0
     fi
-    size=$(wc -c < "$req" 2>/dev/null || printf '99999')
+    # The request leaves the shared folder first, so a crash or a restart does
+    # not run it again, and is read from a copy that nobody else has open
+    work=$(mktemp -d "$NEODESK_DIR/.update-request.XXXXXX") || die "Could not make a folder in $NEODESK_DIR."
+    if ! mv -fT "$req" "$work/taken" || [ -L "$work/taken" ] || [ ! -f "$work/taken" ]; then
+        rm -rf -- "${work:?}"
+        die "Refusing $req: it is not a regular file."
+    fi
+    head -c 4097 "$work/taken" > "$work/request.json"
+    size=$(wc -c < "$work/request.json")
     if [ "$size" -gt 4096 ]; then
-        rm -f "$req"
+        rm -rf -- "${work:?}"
         write_result_json "" "" "failed" "Update request exceeded 4096 bytes." || true
         die "Update request $req exceeded 4096 bytes."
     fi
-
-    action=$(parse_request_field "$req" "action" || true)
-    ver=$(parse_request_field "$req" "version" || true)
-    # Remove request immediately so a crash or restart cannot trigger a loop.
-    rm -f "$req"
+    action=$(parse_request_field "$work/request.json" "action" || true)
+    ver=$(parse_request_field "$work/request.json" "version" || true)
+    rm -rf -- "${work:?}"
 
     started_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     cur_v=$(server_version_number)
@@ -2919,7 +3042,7 @@ do_run_update_request() {
     case "$action" in
         install)
             if ! validate_update_version "$ver"; then
-                write_result_json "$cur_v" "$ver" "failed" "Refused invalid update version: $ver" || true
+                write_result_json "$cur_v" "" "failed" "The update request names no valid version." || true
                 return 1
             fi
             # Enforce release signature verification for browser-triggered updates.
@@ -2934,13 +3057,18 @@ do_run_update_request() {
             }
             old_image=$(container_image_id)
             old_ref=$(docker container inspect -f '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || true)
-            if ! write_settings || ! write_compose_file || ! pull_image; then
+            note=$(mktemp "$NEODESK_DIR/.updater.XXXXXX")
+            # In a shell of its own, so that one that ends there (die) still
+            # gets its answer, with the reason
+            if ! ( DIE_MESSAGE="$note"; write_settings && write_compose_file && pull_image ); then
                 put_settings_back "$before"
                 rm -rf "$before"
                 rm -f "$dir/progress.json"
-                write_result_json "$cur_v" "$ver" "failed" "Could not fetch or verify release $ver." || true
+                write_result_json "$cur_v" "$ver" "failed" "Could not fetch or verify release $ver. $(head -c 400 "$note")" || true
+                rm -f "$note"
                 return 1
             fi
+            rm -f "$note"
             set_data_path
             new_image=$(image_id "$(image_ref)")
             write_progress_json "install" "$ver" "backup" "$started_at" || true
@@ -2959,6 +3087,8 @@ do_run_update_request() {
                 save_rollback_state "$cur_v" "$old_image" "$old_ref" "$backup" "$before"
                 rm -rf "$before"
                 remember_applied
+                # A request may name an older release: the newer manager stays then
+                if [ "$ver" = dev ] || release_at_least "$ver" "$VERSION"; then update_manager_copy; fi
                 write_helper_json || true
                 rm -f "$dir/progress.json"
                 write_result_json "$cur_v" "$ver" "updated" "" || true
@@ -2994,7 +3124,7 @@ do_run_update_request() {
             fi
             ;;
         *)
-            write_result_json "$cur_v" "" "failed" "Unknown update action: $action" || true
+            write_result_json "$cur_v" "" "failed" "The update request names no known action." || true
             return 1
             ;;
     esac

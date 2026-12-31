@@ -291,6 +291,10 @@ func (m *Manager) ended(list []Device) {
 	m.endedIDs(sids)
 }
 
+// Ended tells the OnEnd functions about sessions somebody else ended in the
+// table: a restore (package backup).
+func (m *Manager) Ended(sids []string) { m.endedIDs(sids) }
+
 func (m *Manager) endedIDs(sids []string) {
 	if len(sids) == 0 {
 		return

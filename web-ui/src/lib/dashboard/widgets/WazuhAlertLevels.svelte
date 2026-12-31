@@ -8,11 +8,11 @@
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { bandCount, bands } from '#lib/integrations/wazuh/alerts.ts';
+	import { poll } from '#lib/state/live.ts';
 	import States from '#lib/ui/States.svelte';
 	import type { WidgetProps } from './types.ts';
 
 	let { widget }: WidgetProps = $props();
-	const REFRESH_MS = 60_000;
 	const uid = $props.id();
 
 	let levels = $state.raw<AlertLevels>();
@@ -22,22 +22,25 @@
 		void retry;
 		const request = new AbortController();
 		failed = false;
-		void getAlertLevels(request.signal).then(
-			(answer) => {
-				if (!request.signal.aborted) levels = answer;
+		const stop = poll(
+			async () => {
+				try {
+					const answer = await getAlertLevels(request.signal);
+					if (request.signal.aborted) return;
+					levels = answer;
+					failed = false;
+				} catch (error) {
+					if (request.signal.aborted) return;
+					failed = true;
+					throw error;
+				}
 			},
-			() => {
-				if (!request.signal.aborted) failed = true;
-			}
+			{ every: 60_000 }
 		);
-		return () => request.abort();
-	});
-	// Read again every minute while the page is in view, as new alerts come in
-	$effect(() => {
-		const timer = setInterval(() => {
-			if (document.visibilityState === 'visible') retry++;
-		}, REFRESH_MS);
-		return () => clearInterval(timer);
+		return () => {
+			request.abort();
+			stop();
+		};
 	});
 	const empty = $derived(
 		!!levels && bands.every((band) => levels && bandCount(levels.last_week, band) === 0)

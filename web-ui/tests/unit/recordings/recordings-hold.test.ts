@@ -73,6 +73,8 @@ const freeOne = {
 };
 
 let requests: { method: string; url: URL; body: unknown }[] = [];
+/** Answers the list instead of the two recordings */
+let paged: ((url: URL) => { recordings: object[]; total: number }) | null = null;
 let deleteAnswer: { status: number; body: object } = { status: 200, body: { success: true } };
 
 const json = (status: number, body: unknown) =>
@@ -80,6 +82,7 @@ const json = (status: number, body: unknown) =>
 
 beforeEach(() => {
 	requests = [];
+	paged = null;
 	dialogs.reason = 'Case 2026-18';
 	dialogs.asked = [];
 	deleteAnswer = { status: 200, body: { success: true } };
@@ -90,6 +93,7 @@ beforeEach(() => {
 		requests.push({ method, url, body });
 		const path = url.pathname;
 		if (path === '/api/recordings' && method === 'GET') {
+			if (paged) return json(200, { success: true, data: paged(url) });
 			const held = url.searchParams.get('held');
 			const list = [heldOne, freeOne].filter((r) => held === null || String(r.held) === held);
 			return json(200, { success: true, data: { recordings: list, total: list.length } });
@@ -249,5 +253,21 @@ describe('legal hold on the Recordings page', () => {
 		expect(await within(sheet).findByText('Case 2026-17')).toBeInTheDocument();
 		expect(within(sheet).queryByRole('button', { name: 'Delete' })).toBeNull();
 		expect(within(sheet).getByRole('button', { name: 'Lift hold' })).toBeInTheDocument();
+	});
+
+	test('the last recording of page 2 deleted: page 1 shows', async () => {
+		let left = 51;
+		paged = (url) => {
+			const second = url.searchParams.get('offset') === '50' || url.searchParams.get('page') === '2';
+			const rows = second ? (left > 50 ? [freeOne] : []) : [heldOne];
+			return { recordings: rows, total: left };
+		};
+		render(Page);
+		await rowOf('Reception');
+		await userEvent.click(screen.getByRole('button', { name: /next/i }));
+		const sheet = await openSheet('Lab');
+		left = 50;
+		await userEvent.click(within(sheet).getByRole('button', { name: 'Delete' }));
+		expect(await screen.findByText('Reception')).toBeInTheDocument();
 	});
 });

@@ -150,9 +150,9 @@ func TestOperatorLoginTakesOnlyADeviceID(t *testing.T) {
 
 // Only a token the console issued for a device proves that device. The
 // operator sign-in stores the device id it names, and its token keeps
-// working on the operator routes, but the device routes refuse it, it
-// names no device at the registration and starts no relay session. A
-// device token passes them and is no operator's sign-in (BUGS RV1).
+// working on the operator routes, but the device routes refuse it, and it
+// names no device at the registration. A device token passes them and is no
+// operator's sign-in (BUGS RV1).
 func TestOnlyADeviceTokenProvesADevice(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		storetest.GoServerMigrate(t, db)
@@ -191,14 +191,10 @@ func TestOnlyADeviceTokenProvesADevice(t *testing.T) {
 				401, `{"error":"Invalid or unbound access token"}`},
 			{"chat with the operator's token", "POST", "/api/nd/chat/send", `{"device_id":"900100001","message":"hi"}`, operator,
 				401, `{"error":"Invalid or unbound access token"}`},
-			{"relay session with the operator's token", "POST", "/api/nd/connect", `{"target_id":"900100002"}`, operator,
-				403, `{"error":"A device-bound access token is required"}`},
 			{"registration with the operator's token", "POST", "/api/nd/register", `{}`, operator,
 				401, `{"error":"Missing device identification"}`},
 			{"operator devices with the device token", "GET", "/api/nd/operator/devices", "", bound,
 				403, `{"error":"Insufficient permissions"}`},
-			{"relay session with the device token", "POST", "/api/nd/connect", `{"target_id":"900100002"}`, bound,
-				404, `{"error":"Target device not found"}`},
 		} {
 			got := agent.Do(c.method, c.target, c.body, c.auth...)
 			if got.Status != c.status || got.Body != c.answer {

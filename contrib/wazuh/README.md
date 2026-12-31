@@ -425,10 +425,10 @@ The recent tables show console links as text, because the dashboard opens
 no link from a Vega panel unless `vis_type_vega.enableExternalUrls: true` is
 set in `opensearch_dashboards.yml`. To make console links clickable in
 Discover, edit `data.neodesk.link` on `wazuh-alerts-*`. Set the format to
-**Url** and type to **Link**, use `{{rawValue}}` as the URL template and
-**Open in NeoDesk** as the label, then save. The optional `--link-format`
-import flag applies those settings to that field in the selected tenant and
-preserves the other field formats. Wazuh's health check keeps field formats
+**Url** and type to **Link**, use `{{rawValue}}` as the URL template and as
+the label template, so the link shows its address, then save. The optional
+`--link-format` import flag applies those settings to that field in the
+selected tenant and preserves the other field formats. Wazuh's health check keeps field formats
 when it refreshes the field list of a pattern the Wazuh app created.
 
 ### Remove

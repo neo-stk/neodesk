@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    NeoDesk Console Manager v4.3.5-dev.20 - All-in-One Interactive Tool for Windows
+    NeoDesk Console Manager v4.3.7 - All-in-One Interactive Tool for Windows
 
 .DESCRIPTION
     Features:
@@ -101,6 +101,13 @@
 .PARAMETER RepairPermissions
     Repair NeoDesk ACLs and recheck management capabilities.
 
+.PARAMETER TakeOverFolders
+    With -Update (a server that is installed), -Auto or -Node: go on
+    although an account that is no member of this computer's Administrators
+    made the install's folders or something in them, and keep the settings,
+    keys and database there. Look at them first. The programs in the
+    folders are not kept.
+
 .PARAMETER SetConfig
     Apply one or more allowlisted .env settings as KEY=VALUE.
 
@@ -139,7 +146,10 @@
     POSTGRESQL_DB, UPDATE_GITHUB_BRANCH, UPDATE_GITHUB_OWNER,
     UPDATE_GITHUB_REPO, RELEASE_BASE_URL, SSL_DOMAIN, RUSTDESK_PATH,
     CONSOLE_PATH, BACKUP_DIR, GO_API_PORT, CLIENT_API_PORT,
-    STORE_ADMIN_CREDENTIALS and NEODESK_RUN_AS_ROOT.
+    STORE_ADMIN_CREDENTIALS and NEODESK_RUN_AS_ROOT. RUSTDESK_PATH and
+    CONSOLE_PATH are the folders of a first install; an install that is
+    there keeps its own. SKIP_ROOM_CHECK=1 updates also when the backup
+    may not fit on the disk; one that doesn't fit stops the update.
 
 .EXAMPLE
     .\neodesk.ps1
@@ -215,6 +225,7 @@ param(
     [switch]$RunAsRoot,
     [switch]$CheckPermissions,
     [switch]$RepairPermissions,
+    [switch]$TakeOverFolders,
     [string[]]$SetConfig = @(),
     [switch]$Flask,  # No longer needed: the web console is part of the server
     [switch]$Node,
@@ -237,7 +248,7 @@ $script:BOUND_PARAMETERS = @{} + $PSBoundParameters
 # Configuration
 #===============================================================================
 
-$script:VERSION = "4.3.5-dev.20"
+$script:VERSION = "4.3.7"
 # Where people ask for help: the NeoDesk Discord
 $script:HELP_URL = "https://discord.gg/nwERSawufr"
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -263,6 +274,15 @@ $script:SKIP_VERIFY = $SkipVerify
 $script:MINIMAL_MODE = $Minimal
 $script:CHECK_PERMISSIONS = $CheckPermissions
 $script:REPAIR_PERMISSIONS = $RepairPermissions
+$script:TAKE_OVER_FOLDERS = $TakeOverFolders
+# The menu asks where a run without questions needs -TakeOverFolders
+$script:ASK_ABOUT_FOLDERS = $false
+# Folders held open during this run (Lock-FolderPlace)
+$script:FOLDER_PINS = @{}
+# The folders this run went through already (Protect-FolderTree)
+$script:FOLDERS_PROTECTED = @{}
+# The program Install-StagedBinary put aside, others could change it
+$script:OLD_PROGRAM = ""
 $script:MANAGED_CONFIG_CHANGES = @($SetConfig)
 $script:UPDATE_MODE = $Update
 # -ResetTwoFactor is a reset of the password that also turns two-factor
@@ -997,7 +1017,7 @@ function Get-EnvDatabaseType {
 # read DB_URL and DB_TYPE only.
 function Test-BinaryReadsDatabaseUrl {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'Remove DB_TYPE to use DATABASE_URL' -SimpleMatch -Quiet)
 }
 
@@ -1105,6 +1125,20 @@ function Get-NssmEnvironment {
     return @(@(Get-NssmSetting -Name AppEnvironmentExtra) | ForEach-Object { "$_".Trim([char]0, ' ') } | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' })
 }
 
+# The scheduled task of an older install, which ran as SYSTEM. A task of
+# the same name that runs as another account is not the server's.
+function Get-ServerTask {
+    foreach ($task in @(Get-ScheduledTask -TaskName $script:SERVER_SERVICE -ErrorAction SilentlyContinue)) {
+        if (-not $task) { continue }
+        $account = "$($task.Principal.UserId)"
+        if ($account -ne "S-1-5-18" -and $account -ne "SYSTEM") {
+            try { $account = (New-Object Security.Principal.NTAccount $account).Translate([Security.Principal.SecurityIdentifier]).Value } catch { continue }
+            if ($account -ne "S-1-5-18") { continue }
+        }
+        return $task
+    }
+}
+
 # What runs the server: "service" (the Windows service), "nssm" (an older
 # install's NSSM service), "task" (an older install's scheduled task), or
 # "" when nothing does.
@@ -1114,7 +1148,7 @@ function Get-ServerSupervisor {
         if ($info.PathName -match '(?i)(^|[\\"])nssm(\.exe)?("|\s|$)') { return "nssm" }
         return "service"
     }
-    if (Get-ScheduledTask -TaskName $script:SERVER_SERVICE -ErrorAction SilentlyContinue) { return "task" }
+    if (Get-ServerTask) { return "task" }
     return ""
 }
 
@@ -1196,7 +1230,7 @@ function Set-ServerTls {
 # NSSM or the scheduled task. Read from the file, as the other checks.
 function Test-BinaryRunsAsService {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'Service stop requested, shutting down' -SimpleMatch -Quiet)
 }
 
@@ -1237,27 +1271,673 @@ function Get-ServerAccountText {
     return "Windows service $($script:SERVER_SERVICE), as $account"
 }
 
+#===============================================================================
+# The install's folders: whose they are and who gets in
+#===============================================================================
+# The server's folder, the console's and the backups hold the keys, the API
+# key, the database, .env and the certificate's key, and the server runs from
+# there. They belong to Administrators, and only Administrators, SYSTEM and
+# the server's own account have rights in them. Confirm-InstallFolders sees
+# to that before anything in them is run or read, Protect-InstallFolders
+# again once the service and its account are there. Accounts are compared by
+# SID, which is the same in every language of Windows.
+
+# The calls Windows PowerShell has no command for: owner and rights of one
+# entry in one step, always of the entry itself and never of what a link
+# names, and a new folder that has its rights from its first moment.
+function Initialize-FolderCalls {
+    if ("NeoDeskFile" -as [type]) { return }
+    Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+public static class NeoDeskFile
+{
+    public sealed class Entry
+    {
+        public string Path, Owner = "", Rules = "", Problem = "";
+        public bool Folder, Link, Protected;
+        public uint Names = 1;
+    }
+
+    // Entries that have everything but their name in common
+    public sealed class Kind
+    {
+        public Entry First;
+        public List<Entry> Entries = new List<Entry>();
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct FileInfo { public uint Attributes; public long Created, Accessed, Written; public uint Volume, SizeHigh, SizeLow, Names, IndexHigh, IndexLow; }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4, CharSet = CharSet.Unicode)]
+    struct FindData
+    {
+        public uint Attributes; public long Created, Accessed, Written; public uint SizeHigh, SizeLow, Tag, Reserved;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string ShortName;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SecurityAttributes { public int Length; public IntPtr Descriptor; public int Inherit; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct TagInfo { public uint Attributes, Tag; }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct Privilege { public uint Count; public long Id; public uint Attributes; }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern SafeFileHandle CreateFileW(string path, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandle(SafeFileHandle handle, out FileInfo info);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int what, out TagInfo info, uint size);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool GetVolumeInformationByHandleW(SafeFileHandle handle, IntPtr name, uint size, out uint serial, out uint longest, out uint flags, IntPtr system, uint systemSize);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, StringBuilder path, uint size, uint flags);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool GetKernelObjectSecurity(SafeFileHandle handle, uint what, byte[] descriptor, uint size, out uint needed);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool SetKernelObjectSecurity(SafeFileHandle handle, uint what, byte[] descriptor);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr FindFirstFileW(string pattern, out FindData data);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool FindNextFileW(IntPtr find, out FindData data);
+    [DllImport("kernel32.dll")]
+    static extern bool FindClose(IntPtr find);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateDirectoryW(string path, ref SecurityAttributes security);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool MoveFileExW(string from, string to, uint flags);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CopyFileW(string from, string to, bool failIfExists);
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GetCurrentProcess();
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool OpenProcessToken(IntPtr process, uint access, out SafeFileHandle token);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool LookupPrivilegeValueW(string system, string name, out long id);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool AdjustTokenPrivileges(SafeFileHandle token, bool none, ref Privilege change, uint size, IntPtr before, IntPtr needed);
+
+    static readonly byte[] room = new byte[65536];
+    static readonly Dictionary<string, Entry> known = new Dictionary<string, Entry>();
+
+    // An administrator may read and set the rights of every file, also of
+    // one whose rights name only SYSTEM or the server's account. Windows
+    // wants that switched on.
+    static NeoDeskFile()
+    {
+        SafeFileHandle token;
+        if (!OpenProcessToken(GetCurrentProcess(), 0x28, out token)) return;
+        using (token)
+        {
+            foreach (string name in new string[] { "SeBackupPrivilege", "SeRestorePrivilege" })
+            {
+                Privilege change = new Privilege();
+                change.Count = 1;
+                change.Attributes = 2;
+                if (LookupPrivilegeValueW(null, name, out change.Id)) AdjustTokenPrivileges(token, false, ref change, 0, IntPtr.Zero, IntPtr.Zero);
+            }
+        }
+    }
+
+    static Exception Failed() { return new Win32Exception(Marshal.GetLastWin32Error()); }
+
+    // The name as it is on the disk, of any length
+    static string Raw(string path)
+    {
+        if (path.StartsWith(@"\\?\")) return path;
+        return path.StartsWith(@"\\") ? @"\\?\UNC\" + path.Substring(2) : @"\\?\" + path;
+    }
+
+    static SafeFileHandle Open(string path, uint access, bool follow)
+    {
+        SafeFileHandle handle = CreateFileW(Raw(path), access, 7, IntPtr.Zero, 3, follow ? 0x02000000u : 0x02200000u, IntPtr.Zero);
+        if (handle.IsInvalid) throw Failed();
+        return handle;
+    }
+
+    static string PathOf(SafeFileHandle handle)
+    {
+        StringBuilder text = new StringBuilder(32768);
+        if (GetFinalPathNameByHandleW(handle, text, 32768, 0) == 0) throw Failed();
+        string path = text.ToString();
+        if (path.StartsWith(@"\\?\UNC\")) return @"\\" + path.Substring(8);
+        return path.StartsWith(@"\\?\") ? path.Substring(4) : path;
+    }
+
+    static byte[] Descriptor(string sddl)
+    {
+        RawSecurityDescriptor descriptor = new RawSecurityDescriptor(sddl);
+        byte[] bytes = new byte[descriptor.BinaryLength];
+        descriptor.GetBinaryForm(bytes, 0);
+        return bytes;
+    }
+
+    // Where the path leads once every link in it is followed
+    public static string RealPath(string path) { using (SafeFileHandle handle = Open(path, 0x80, true)) return PathOf(handle); }
+
+    // The drive behind the path keeps owners and rights (NTFS, ReFS)
+    public static bool KeepsRights(string path)
+    {
+        uint serial, longest, flags;
+        using (SafeFileHandle handle = Open(path, 0x80, true))
+        {
+            if (!GetVolumeInformationByHandleW(handle, IntPtr.Zero, 0, out serial, out longest, out flags, IntPtr.Zero, 0)) throw Failed();
+        }
+        return (flags & 8) != 0;
+    }
+
+    // While this handle is open nobody renames or deletes the entry, or
+    // renames a folder above it; a link also can't be written to
+    public static SafeFileHandle Hold(string path, bool link)
+    {
+        SafeFileHandle handle = CreateFileW(Raw(path), 1, link ? 1u : 3u, IntPtr.Zero, 3, 0x02200000u, IntPtr.Zero);
+        if (handle.IsInvalid) throw Failed();
+        return handle;
+    }
+
+    static void Fill(Entry entry, SafeFileHandle handle)
+    {
+        FileInfo info;
+        if (!GetFileInformationByHandle(handle, out info)) throw Failed();
+        entry.Folder = (info.Attributes & 0x10) != 0;
+        // A junction or a symbolic link, not what else Windows marks with
+        // the same attribute (a deduplicated or compressed file)
+        TagInfo tag;
+        entry.Link = (info.Attributes & 0x400) != 0 && (!GetFileInformationByHandleEx(handle, 9, out tag, 8) || (tag.Tag & 0x20000000) != 0);
+        entry.Names = info.Names;
+        uint size;
+        if (!GetKernelObjectSecurity(handle, 5, room, (uint)room.Length, out size)) throw Failed();
+        // Most entries of a folder have the same ones
+        string bytes = Convert.ToBase64String(room, 0, (int)size);
+        Entry same;
+        if (!known.TryGetValue(bytes, out same)) known[bytes] = same = Parse();
+        entry.Owner = same.Owner;
+        entry.Rules = same.Rules;
+        entry.Protected = same.Protected;
+    }
+
+    static Entry Parse()
+    {
+        Entry entry = new Entry();
+        RawSecurityDescriptor descriptor = new RawSecurityDescriptor(room, 0);
+        if (descriptor.Owner != null) entry.Owner = descriptor.Owner.Value;
+        entry.Protected = (descriptor.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0;
+        // Without a list everybody has every right
+        if (descriptor.DiscretionaryAcl == null) { entry.Rules = "A,3,2032127,S-1-1-0"; return entry; }
+        StringBuilder rules = new StringBuilder();
+        foreach (GenericAce ace in descriptor.DiscretionaryAcl)
+        {
+            KnownAce rule = ace as KnownAce;
+            if (rules.Length > 0) rules.Append(';');
+            rules.Append(ace.AceType == AceType.AccessAllowed ? "A," : "D,").Append((int)ace.AceFlags).Append(',');
+            rules.Append(rule == null ? 0 : (uint)rule.AccessMask).Append(',').Append(rule == null ? "" : rule.SecurityIdentifier.Value);
+        }
+        entry.Rules = rules.ToString();
+        return entry;
+    }
+
+    // One entry: its owner and its rules as kind,flags,rights,SID;...
+    // null when it is not there. With follow of what a link or a mounted
+    // drive leads to.
+    public static Entry Read(string path) { return Read(path, false); }
+    public static Entry Read(string path, bool follow)
+    {
+        Entry entry = new Entry();
+        entry.Path = path;
+        try { using (SafeFileHandle handle = Open(path, 0x20080, follow)) Fill(entry, handle); }
+        catch (Win32Exception e)
+        {
+            if (e.NativeErrorCode == 2 || e.NativeErrorCode == 3) return null;
+            entry.Problem = e.Message;
+        }
+        return entry;
+    }
+
+    // The folder and all it holds, each folder before what is in it; links
+    // are listed and not followed
+    public static List<Entry> Tree(string root)
+    {
+        List<Entry> all = new List<Entry>();
+        Entry first = Read(root);
+        if (first != null) all.Add(first);
+        int waits = 0;
+        for (int i = 0; i < all.Count; i++)
+        {
+            Entry at = all[i];
+            if (at.Link || !at.Folder) continue;
+            FindData data;
+            IntPtr find = FindFirstFileW(Raw(at.Path).TrimEnd('\\') + @"\*", out data);
+            if (find == new IntPtr(-1)) { if (Marshal.GetLastWin32Error() != 3) at.Problem = Failed().Message; continue; }
+            do
+            {
+                if (data.Name == "." || data.Name == "..") continue;
+                Entry entry = Read(at.Path.TrimEnd('\\') + @"\" + data.Name);
+                if (entry == null) continue;
+                // A file that is just being deleted can't be opened either
+                if (entry.Problem != "" && waits++ < 20) { Thread.Sleep(100); entry = Read(entry.Path); if (entry == null) continue; }
+                if (entry.Problem != "") { entry.Folder = (data.Attributes & 0x10) != 0; entry.Link = (data.Attributes & 0x400) != 0 && (data.Tag & 0x20000000) != 0; }
+                all.Add(entry);
+            } while (FindNextFileW(find, out data));
+            FindClose(find);
+        }
+        return all;
+    }
+
+    // The same as groups, the folder itself first, without what is in one of
+    // the other folders
+    public static List<Kind> Kinds(string root, string[] except)
+    {
+        List<Kind> all = new List<Kind>();
+        Dictionary<string, Kind> found = new Dictionary<string, Kind>();
+        foreach (Entry entry in Tree(root))
+        {
+            bool elsewhere = false;
+            foreach (string other in except ?? new string[0])
+                if (entry.Path.Equals(other, StringComparison.OrdinalIgnoreCase) || entry.Path.StartsWith(other + @"\", StringComparison.OrdinalIgnoreCase)) elsewhere = true;
+            if (elsewhere) continue;
+            string key = (entry.Path == root) + "|" + entry.Folder + entry.Link + entry.Protected + "|" + entry.Owner + "|" + entry.Problem + "|" + entry.Rules;
+            Kind kind;
+            if (!found.TryGetValue(key, out kind)) { found[key] = kind = new Kind(); kind.First = entry; all.Add(kind); }
+            kind.Entries.Add(entry);
+        }
+        return all;
+    }
+
+    // Owner and rights of this one entry. It has to be where its path says,
+    // and a file must have no second name, whose rights these are too. One
+    // that was deleted meanwhile needs none.
+    public static void Secure(string path, string sddl)
+    {
+        byte[] bytes = Descriptor(sddl);
+        SafeFileHandle handle;
+        try { handle = Open(path, 0xE0080, false); }
+        catch (Win32Exception e) { if (e.NativeErrorCode == 2 || e.NativeErrorCode == 3) return; throw; }
+        using (handle)
+        {
+            FileInfo info;
+            if (!GetFileInformationByHandle(handle, out info)) throw Failed();
+            if ((info.Attributes & 0x10) == 0 && info.Names > 1) throw new InvalidOperationException("the file has a second name");
+            string real = PathOf(handle);
+            if (!String.Equals(real.TrimEnd('\\'), path.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("it is " + real);
+            if (!SetKernelObjectSecurity(handle, 5, bytes)) throw Failed();
+        }
+    }
+
+    // A new folder; fails when something is there already
+    public static void MakeFolder(string path, string sddl)
+    {
+        GCHandle pinned = GCHandle.Alloc(Descriptor(sddl), GCHandleType.Pinned);
+        try
+        {
+            SecurityAttributes security = new SecurityAttributes();
+            security.Length = Marshal.SizeOf(typeof(SecurityAttributes));
+            security.Descriptor = pinned.AddrOfPinnedObject();
+            if (!CreateDirectoryW(Raw(path), ref security)) throw Failed();
+        }
+        finally { pinned.Free(); }
+    }
+
+    public static void Rename(string from, string to, bool replace) { if (!MoveFileExW(Raw(from), Raw(to), replace ? 1u : 0u)) throw Failed(); }
+    public static void Copy(string from, string to) { if (!CopyFileW(Raw(from), Raw(to), true)) throw Failed(); }
+}
+'@
+}
+
+function Read-FolderEntry([string]$Path, [switch]$Follow) { Initialize-FolderCalls; return [NeoDeskFile]::Read($Path, [bool]$Follow) }
+function Read-FolderTree([string]$Path) { Initialize-FolderCalls; return [NeoDeskFile]::Tree($Path) }
+function Read-FolderKinds([string]$Path, [string[]]$Except = @()) { Initialize-FolderCalls; return [NeoDeskFile]::Kinds($Path, $Except) }
+function Open-FolderHold([string]$Path, [switch]$Link) { Initialize-FolderCalls; return [NeoDeskFile]::Hold($Path, [bool]$Link) }
+function Get-RealPath([string]$Path) { Initialize-FolderCalls; return [NeoDeskFile]::RealPath($Path) }
+function New-ProtectedFolder([string]$Path, [string]$Rights) { Initialize-FolderCalls; [NeoDeskFile]::MakeFolder($Path, $Rights) }
+function Rename-FolderEntry([string]$Path, [string]$To, [switch]$Replace) { Initialize-FolderCalls; [NeoDeskFile]::Rename($Path, $To, [bool]$Replace) }
+
+# Owner and rights of one entry of a folder. A file that has a second name
+# elsewhere becomes a file of its own first, so the other one keeps its
+# rights.
+function Set-EntryRights {
+    param($Entry, [string]$Rights)
+    Initialize-FolderCalls
+    if (-not $Entry.Folder -and $Entry.Names -gt 1) {
+        $copy = "$($Entry.Path).$([Guid]::NewGuid().ToString('N'))"
+        [NeoDeskFile]::Copy($Entry.Path, $copy)
+        [NeoDeskFile]::Rename($copy, $Entry.Path, $true)
+    }
+    [NeoDeskFile]::Secure($Entry.Path, $Rights)
+}
+
+# True when Path lies inside Folder.
+function Test-PathInside([string]$Path, [string]$Folder) {
+    return $Path.StartsWith($Folder.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+}
+
+# The text of an error, without what PowerShell puts around it.
+function Get-ErrorText($Record) {
+    if ($Record.Exception.InnerException) { return $Record.Exception.InnerException.Message }
+    return $Record.Exception.Message
+}
+
+# The SID of the account NT SERVICE\<service>, also before the service is
+# there: Windows makes it from the service's name.
+function Get-ServiceSid {
+    param([string]$Name = $script:SERVER_SERVICE)
+    $hash = [Security.Cryptography.SHA1]::Create().ComputeHash([Text.Encoding]::Unicode.GetBytes($Name.ToUpperInvariant()))
+    return "S-1-5-80-" + ((0..4 | ForEach-Object { [BitConverter]::ToUInt32($hash, $_ * 4) }) -join '-')
+}
+
+# The accounts that may make and change what an administrator runs, as the
+# keys of a table: Administrators with its members, SYSTEM, Windows' own
+# installer, the account this runs as, and the server's and the relay
+# node's service. The last three stand for an entry's owner.
+function Get-AdminSids {
+    if ($script:ADMIN_SIDS) { return $script:ADMIN_SIDS }
+    $sids = @{}
+    foreach ($sid in @("S-1-5-32-544", "S-1-5-18", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",
+            [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
+            (Get-ServiceSid "NeoDeskServer"), (Get-ServiceSid "NeoDeskRelayNode"), "S-1-3-0", "S-1-3-1", "S-1-3-4")) { $sids[$sid] = $true }
+    try {
+        $name = (New-Object Security.Principal.SecurityIdentifier "S-1-5-32-544").Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
+        foreach ($member in @(([ADSI]"WinNT://$env:COMPUTERNAME/$name,group").psbase.Invoke("Members"))) {
+            $bytes = $member.GetType().InvokeMember("objectSid", "GetProperty", $null, $member, $null)
+            $sids[(New-Object Security.Principal.SecurityIdentifier ($bytes, 0)).Value] = $true
+        }
+    } catch {
+        Print-Warning "The members of the Administrators group could not be read ($(Get-ErrorText $_)). Only the account this runs as counts as one now, so the lines below can call an administrator a stranger"
+    }
+    $script:ADMIN_SIDS = $sids
+    return $sids
+}
+
+# An account's name, or its SID when Windows knows no name for it.
+function Get-AccountName([string]$Sid) {
+    if (-not $Sid) { return "an unknown account" }
+    try { return (New-Object Security.Principal.SecurityIdentifier $Sid).Translate([Security.Principal.NTAccount]).Value } catch { return $Sid }
+}
+
+# The owner of the entry is no administrator.
+function Test-ForeignOwner($Entry) { return -not (Get-AdminSids).ContainsKey("$($Entry.Owner)") }
+
+# The accounts that are no administrators and have one of these rights on
+# the entry; -Here leaves out what only counts for the entries in it.
+function Get-ForeignAccounts {
+    param($Entry, [long]$Rights = 0xFFFFFFFFL, [switch]$Here)
+    $admins = Get-AdminSids
+    foreach ($rule in "$($Entry.Rules)" -split ';') {
+        $kind, $flags, $mask, $sid = $rule -split ','
+        if ($kind -ne 'A' -or $admins.ContainsKey("$sid") -or -not ([long]$mask -band $Rights)) { continue }
+        if ($Here -and ([int]$flags -band 8)) { continue }
+        $sid
+    }
+}
+
+# An account that is no administrator owns the entry or may change it:
+# write, append, delete, change its attributes, its rights or its owner.
+function Test-ForeignControl($Entry) {
+    return (Test-ForeignOwner $Entry) -or @(Get-ForeignAccounts $Entry -Rights 0x500D0156L).Count -gt 0
+}
+
+# Owner and rights of an install folder (-Top) or of a file or folder in it,
+# which has the same by inheritance.
+function Get-FolderRights {
+    param([switch]$Top, [switch]$Folder, [switch]$ServiceAccount)
+    $flags = if ($Top) { "OICI" } elseif ($Folder) { "OICIID" } else { "ID" }
+    $rights = "O:BAD:$(if ($Top) { 'PAI' } else { 'ARAI' })(A;$flags;FA;;;BA)(A;$flags;FA;;;SY)"
+    if ($ServiceAccount) { $rights += "(A;$flags;0x1301bf;;;$(Get-ServiceSid))" }
+    return $rights
+}
+
+# True when nobody but Administrators, SYSTEM and the server's account owns
+# the entry or has rights on it. The folder itself (-Top) belongs to
+# Administrators and hands its rights down; tighter rights on a file in it
+# stay.
+function Test-EntryProtected {
+    param($Entry, [switch]$Top, [switch]$ServiceAccount)
+    $service = Get-ServiceSid
+    $ours = @("S-1-5-32-544", "S-1-5-18", $service)
+    if ($Entry.Problem -or $ours -notcontains $Entry.Owner) { return $false }
+    $down = @{}
+    foreach ($rule in "$($Entry.Rules)" -split ';') {
+        $kind, $flags, $mask, $sid = $rule -split ','
+        if ($kind -ne 'A' -or $ours -notcontains $sid) { return $false }
+        $down[$sid] = ([int]$flags -band 11) -eq 3 -and ([long]$mask -eq 2032127 -or $sid -eq $service)
+    }
+    if ($ServiceAccount -and -not $down.ContainsKey($service)) { return $false }
+    if (-not $Top) { return $down.ContainsKey("S-1-5-32-544") -or $down.ContainsKey("S-1-5-18") }
+    return $Entry.Protected -and $Entry.Owner -eq "S-1-5-32-544" -and $down["S-1-5-32-544"] -and $down["S-1-5-18"] -and
+        (-not $ServiceAccount -or $down[$service])
+}
+
+# The server folders whose programs other accounts could change, kept in the
+# registry where only administrators write: no program in them is run until
+# Install-StagedBinary has put a new one there, also not by a later run when
+# this one is interrupted.
+function Get-UncheckedFolders {
+    $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+    $key = $machine.OpenSubKey('SOFTWARE\NeoDesk Server')
+    if (-not $key) { return @() }
+    try { return @($key.GetValue('UncheckedPrograms', [string[]]@())) } finally { $key.Close() }
+}
+function Set-UncheckedFolders([string[]]$Folders) {
+    $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+    $key = $machine.CreateSubKey('SOFTWARE\NeoDesk Server')
+    try { $key.SetValue('UncheckedPrograms', [string[]]@($Folders | Where-Object { $_ }), 'MultiString') } finally { $key.Close() }
+}
+
+# The first names in a folder that holds something and nothing of NeoDesk.
+# Empty for a folder with a file of NeoDesk, and for one with no more than
+# the folders an install makes first.
+function Get-OtherContent([string]$Path) {
+    $names = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction Stop | ForEach-Object { $_.Name })
+    if (@($names | Where-Object { $_ -match '^(neodesk|start-neodesk|hbb[sr]|db_v2\.sqlite3|id_ed25519|\.api_key|\.env($|\.)|server\.js$)' }).Count) { return }
+    $names | Where-Object { @("data", "logs", "ssl", "bin", "remote-gateway", "desktop.ini", "Thumbs.db") -notcontains $_ } | Select-Object -First 5
+}
+
+# Where a folder is once the links in its path are followed (Path), its
+# entry ($null when it is not there), the links and mounted drives on the
+# way (Last: the folder itself is the link), the folders around it (a drive
+# ends with \), and in Outside why Windows keeps no rights of this computer
+# for it (a network share, a drive without NTFS). Throws when it can't be an
+# install folder.
+function Resolve-InstallFolder {
+    param([string]$Path)
+    Initialize-FolderCalls
+    $place = [pscustomobject]@{ Path = ""; Entry = $null; Links = @(); Above = @(); Outside = "" }
+    $todo = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    for ($hop = 0; $hop -lt 20; $hop++) {
+        $drive = [IO.Path]::GetPathRoot($todo)
+        $names = @($todo.Substring($drive.Length) -split '\\' | Where-Object { $_ })
+        $place.Path = $drive.TrimEnd('\') + '\' + ($names -join '\')
+        if ($drive -like '\\*' -or ([IO.DriveInfo]$drive).DriveType -eq 'Network') { $place.Outside = "is on the network"; return $place }
+        if (-not [NeoDeskFile]::KeepsRights($drive)) { $place.Outside = "is on a drive without NTFS"; return $place }
+        if (-not $names.Count) { throw "$Path is a whole drive; it needs a folder of its own" }
+        $at = $drive
+        $place.Above += Read-FolderEntry $drive
+        $place.Entry = $null
+        $next = ""
+        for ($i = 0; $i -lt $names.Count; $i++) {
+            $at = Join-Path $at $names[$i]
+            $entry = Read-FolderEntry $at
+            if (-not $entry) { break }
+            $last = $i -eq $names.Count - 1
+            if ($entry.Link) {
+                $target = "$(@((Get-Item -LiteralPath $at -Force -ErrorAction Stop).Target)[0])" -replace '^\\\\\?\\(?=[A-Za-z]:)', ''
+                if (-not $target) { throw "$at is a link that can't be read; $Path needs a folder of its own" }
+                $place.Links += $entry | Add-Member -NotePropertyMembers @{ Target = $target; Last = $last } -PassThru
+                if ($target -match 'Volume\{') {
+                    # A drive that is mounted here: the way goes on inside it
+                    if ($last) { throw "$at is a whole drive; $Path needs a folder of its own" }
+                    if (-not [NeoDeskFile]::KeepsRights($at)) { $place.Outside = "is on a drive without NTFS"; return $place }
+                    $root = Read-FolderEntry $at -Follow
+                    $root.Path = "$at\"
+                    $place.Above += $root
+                    continue
+                }
+                if (-not [IO.Path]::IsPathRooted($target)) { $target = Join-Path (Split-Path -Parent $at) $target }
+                $next = [IO.Path]::GetFullPath((@($target.TrimEnd('\')) + @($names | Select-Object -Skip ($i + 1))) -join '\')
+                break
+            }
+            if (-not $entry.Folder) { throw "$at is a file, not a folder" }
+            if ($last) { $place.Entry = $entry } else { $place.Above += $entry }
+        }
+        # The same folder under another name (a short name, a subst drive)
+        if (-not $next -and $place.Entry) {
+            $real = (Get-RealPath $at).TrimEnd('\')
+            if ($real -ne $at) { $next = $real }
+        }
+        if (-not $next) {
+            $shared = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432, $env:ProgramData | Where-Object { $_ })
+            foreach ($known in @($env:SystemRoot, $env:PUBLIC, $env:USERPROFILE) + $shared) {
+                if ($known -and ($known.TrimEnd('\') -eq $place.Path -or (Test-PathInside $known $place.Path))) { throw "$Path belongs to Windows; NeoDesk needs a folder of its own" }
+            }
+            if ($env:SystemRoot -and (Test-PathInside $place.Path $env:SystemRoot)) { throw "$Path belongs to Windows; NeoDesk needs a folder of its own" }
+            # Next to other programs only a folder of its own will do
+            if ($place.Entry -and @($shared | Where-Object { $_.TrimEnd('\') -eq (Split-Path -Parent $place.Path) }).Count -and @(Get-OtherContent $place.Path).Count) {
+                throw "$Path is in use for something else; NeoDesk needs a folder of its own"
+            }
+            return $place
+        }
+        $todo = $next
+    }
+    throw "the links in $Path lead to each other"
+}
+
+# Makes the folder at Path (Resolve-InstallFolder's) with its final rights,
+# and the ones missing on the way, which everybody may look into.
+function New-InstallFolder {
+    param([string]$Path, [switch]$ServiceAccount)
+    $names = @($Path.Substring(3) -split '\\')
+    $at = $Path.Substring(0, 2)
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $at += "\$($names[$i])"
+        if (Read-FolderEntry $at) { continue }
+        $rights = if ($i -eq $names.Count - 1) { Get-FolderRights -Top -ServiceAccount:$ServiceAccount } else { "O:BAD:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)" }
+        New-ProtectedFolder -Path $at -Rights $rights
+    }
+}
+
+# Gives the folder at Path (Resolve-InstallFolder's) and all it holds to
+# Administrators and takes the rights of everybody else. It goes on until
+# nothing is left to change, so a run that was interrupted is finished by
+# the next, and ends with a Problem when a change is refused, does not hold
+# or ten passes are not enough, and before the first change when something
+# in it belongs to Windows. What belongs to an account that is no administrator stays as it is
+# without -TakeOver and comes back in Foreign, a link always; a folder that
+# is itself Foreign stands for what is in it. With -Program a folder whose
+# content others could change is noted first (Set-UncheckedFolders). Accounts
+# has who lost rights: SID = could change.
+function Protect-FolderTree {
+    param([string]$Path, [switch]$ServiceAccount, [switch]$TakeOver, [switch]$Program, [string[]]$Except = @())
+    $result = [pscustomobject]@{ Ok = $false; Foreign = @(); Links = @(); Accounts = @{}; Problem = "" }
+    $before = ""
+    $strangers = $false
+    $topRights = Get-FolderRights -Top -ServiceAccount:$ServiceAccount
+    $folderRights = Get-FolderRights -Folder -ServiceAccount:$ServiceAccount
+    $fileRights = Get-FolderRights -ServiceAccount:$ServiceAccount
+    foreach ($pass in 1..10) {
+        $change = New-Object Collections.ArrayList
+        $foreign = New-Object Collections.ArrayList
+        $links = New-Object Collections.ArrayList
+        foreach ($kind in @(Read-FolderKinds $Path $Except)) {
+            $entry = $kind.First
+            # Windows' own installer
+            if ($entry.Owner -eq "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464") {
+                $result.Problem = "$($entry.Path) belongs to Windows"
+                return $result
+            }
+            $isForeign = Test-ForeignOwner $entry
+            if ($isForeign) { $strangers = $true }
+            foreach ($sid in @(Get-ForeignAccounts $entry)) { if (-not $result.Accounts.ContainsKey($sid)) { $result.Accounts[$sid] = $false } }
+            foreach ($sid in @(Get-ForeignAccounts $entry -Rights 0x500D0156L)) { $result.Accounts[$sid] = $true }
+            if ($entry.Link) { $links.AddRange($kind.Entries) }
+            if ($isForeign -and ($entry.Link -or -not $TakeOver)) { $foreign.AddRange($kind.Entries) }
+            elseif (-not (Test-EntryProtected -Entry $entry -Top:($entry.Path -eq $Path) -ServiceAccount:$ServiceAccount)) { $change.AddRange($kind.Entries) }
+        }
+        $result.Links = @($links)
+        $result.Foreign = @($foreign)
+        if ($Program -and ($strangers -or $result.Accounts.ContainsValue($true)) -and (Get-UncheckedFolders) -notcontains $Path) {
+            Set-UncheckedFolders (@(Get-UncheckedFolders) + $Path)
+        }
+        # Nothing in a folder somebody else made is touched before it is theirs no more
+        if ($foreign.Count -and $foreign[0].Path -eq $Path) {
+            $result.Foreign = @($foreign[0]) + @($foreign | Where-Object { $_.Link })
+            return $result
+        }
+        if (-not $change.Count) {
+            $result.Ok = $true
+            $result.Problem = ""
+            # Nobody else had anything to do with it: it needs no second look
+            if (-not $script:FOLDERS_PROTECTED) { $script:FOLDERS_PROTECTED = @{} }
+            if (-not $strangers -and -not $result.Accounts.Count) { $script:FOLDERS_PROTECTED["$Path|$ServiceAccount"] = $true }
+            return $result
+        }
+        if ($change[0].Path -eq $before) {
+            if (-not $result.Problem) { $result.Problem = "$before does not keep the rights it is given" }
+            return $result
+        }
+        $before = $change[0].Path
+        $done = 0
+        $refused = 0
+        foreach ($entry in $change) {
+            try {
+                Set-EntryRights $entry $(if ($entry.Path -eq $Path) { $topRights } elseif ($entry.Folder) { $folderRights } else { $fileRights })
+                $done++
+            } catch {
+                if (-not $refused -or -not $result.Problem) { $result.Problem = "$($entry.Path): $(Get-ErrorText $_)" }
+                $refused++
+                # Not one worked: the others won't either
+                if ($refused -ge 50 -and -not $done) { break }
+            }
+        }
+        if (-not $done) {
+            if ($refused -gt 1) { $result.Problem += " (and more like it)" }
+            return $result
+        }
+    }
+    if (-not $result.Problem) { $result.Problem = "its content keeps changing" }
+    return $result
+}
+
+# The install folders that lie inside another one have their own rights.
+function Get-FoldersInside([string]$Path) {
+    return @(@($script:RUSTDESK_PATH, $script:CONSOLE_PATH, $script:BACKUP_DIR) | Where-Object { $_ -and (Test-PathInside $_ $Path) } | ForEach-Object { $_.TrimEnd('\') })
+}
+
 # Protect-Folder PATH [-ServiceAccount]: only Administrators and SYSTEM
-# (and with -ServiceAccount the server's NT SERVICE account, while the
-# service exists) get into PATH and what it holds. A folder at the drive
-# root inherits C:\'s ACL otherwise, which lets every user read it on
-# Windows Server and change it on Windows 10 and 11. The SIDs work in
-# every Windows language. Returns $false when icacls refused.
+# (and with -ServiceAccount the server's NT SERVICE account) get into PATH
+# and what it holds. A folder at the drive root inherits C:\'s ACL
+# otherwise, which lets every user read it on Windows Server and change it
+# on Windows 10 and 11. A folder this run went through already without
+# finding anybody else is not walked again: new files take the folder's
+# rights. Returns $false when it could not be done.
 function Protect-Folder {
     param([string]$Path, [switch]$ServiceAccount)
     if (-not $Path -or -not (Test-Path $Path -PathType Container)) { return $true }
-    & icacls $Path /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" /C /Q 2>$null | Out-Null
-    $ok = ($LASTEXITCODE -eq 0)
-    if ($ServiceAccount -and (Test-ServerIsService)) {
-        & icacls $Path /grant "NT SERVICE\$($script:SERVER_SERVICE):(OI)(CI)M" /C /Q 2>$null | Out-Null
-    }
-    if (-not $ok) { Print-Warning "Could not limit who can read $Path (icacls failed); check its permissions" }
-    return $ok
+    $problem = ""
+    try {
+        $place = Resolve-InstallFolder $Path
+        if ($place.Outside) { return $true }
+        if ($script:FOLDERS_PROTECTED -and $script:FOLDERS_PROTECTED["$($place.Path)|$ServiceAccount"] -and
+            (Test-EntryProtected -Entry $place.Entry -Top -ServiceAccount:$ServiceAccount)) { return $true }
+        $lock = Protect-FolderTree -Path $place.Path -ServiceAccount:$ServiceAccount -Except (Get-FoldersInside $place.Path)
+        if ($lock.Ok -and -not $lock.Foreign.Count) { return $true }
+        $problem = if ($lock.Foreign.Count) { "$($lock.Foreign[0].Path) belongs to $(Get-AccountName $lock.Foreign[0].Owner)" } else { $lock.Problem }
+    } catch { $problem = Get-ErrorText $_ }
+    Print-Warning "Could not limit who can read ${Path}: $problem. Check its permissions"
+    return $false
 }
 
-# The install's folders hold the server's keys, the API key, the database,
-# .env and the certificate's key, and the backups hold copies of them:
-# only Administrators, SYSTEM and the server's service account get in.
+# The server's folder, the console's and the backups. The account of the
+# service is known by its SID before the service is there.
 function Protect-InstallFolders {
     $ok = $true
     foreach ($path in @($script:RUSTDESK_PATH, $script:CONSOLE_PATH)) {
@@ -1267,13 +1947,292 @@ function Protect-InstallFolders {
     return $ok
 }
 
+# Keeps a folder or a link where it is until this run ends.
+function Lock-FolderPlace([string]$Path, [switch]$Link) {
+    if (-not $script:FOLDER_PINS.ContainsKey($Path)) { $script:FOLDER_PINS[$Path] = Open-FolderHold $Path -Link:$Link }
+}
+function Unlock-FolderPlaces {
+    foreach ($hold in @($script:FOLDER_PINS.Values)) { if ($hold) { $hold.Dispose() } }
+    $script:FOLDER_PINS = @{}
+}
+
+# The accounts that are no administrators and can put another folder in
+# the place of one in this folder, or of the folder itself.
+function Get-ForeignAbove($Above) {
+    $rights = if ($Above.Path.EndsWith('\')) { 0x100C0040L } else { 0x100D0040L }
+    return @(@(if (Test-ForeignOwner $Above) { $Above.Owner }) + @(Get-ForeignAccounts $Above -Rights $rights -Here) | Select-Object -Unique)
+}
+
+# The installed neodesk-server.exe may be run: neither it nor its folder is,
+# or was before this run, one that an account that is no administrator can
+# change. What others could move on the way to it is held in place first.
+# $false when that can't be found out.
+function Test-ProgramChecked {
+    try {
+        $place = Resolve-InstallFolder $script:RUSTDESK_PATH
+        if ((Get-UncheckedFolders) -contains $place.Path) { return $false }
+        $entries = @($place.Links | Where-Object { $_.Last }) + @($place.Entry, (Read-FolderEntry (Join-Path $place.Path "neodesk-server.exe")))
+        foreach ($entry in $entries) { if ($entry -and (Test-ForeignControl $entry)) { return $false } }
+        $moves = @()
+        foreach ($link in @($place.Links | Where-Object { -not $_.Last })) {
+            # Holding a link open does not help against who may write its attributes
+            if ((Test-ForeignOwner $link) -or @(Get-ForeignAccounts $link -Rights 0x500C0100L -Here).Count) { return $false }
+            if (@(Get-ForeignAccounts $link -Rights 0x500D0156L -Here).Count) { $moves += $link }
+        }
+        $loose = $moves.Count -or @($place.Above | Where-Object { @(Get-ForeignAbove $_).Count }).Count
+        if ($loose -and $place.Entry -and -not $script:FOLDER_PINS.ContainsKey($place.Path)) {
+            foreach ($link in $moves) { Lock-FolderPlace $link.Path -Link }
+            Lock-FolderPlace $place.Path
+            # Looked at again now that it stays where it is
+            return (Test-ProgramChecked)
+        }
+        return $true
+    } catch {
+        Print-Error "Could not check who can change $($script:RUSTDESK_PATH): $(Get-ErrorText $_)"
+        return $false
+    }
+}
+
+# True when Path is a program this script may run or ask: it is there, and
+# the installed one passes Test-ProgramChecked.
+function Test-ProgramFile {
+    param([string]$Path)
+    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    return ($Path -ne (Get-ServerBinaryPath)) -or (Test-ProgramChecked)
+}
+
+# Renames the programs in the server's folder that others could change to
+# <name>.unchecked-<time>, so nothing finds them under their name. What is
+# in a data folder is content, not a program of the server, and stays, and
+# so does the launcher of an older install's task, which its update reads.
+# neodesk-server.exe goes last, with -Installed.
+function Set-ProgramsAside {
+    param([switch]$Installed)
+    $place = Resolve-InstallFolder $script:RUSTDESK_PATH
+    $exe = Join-Path $place.Path "neodesk-server.exe"
+    $stamp = "unchecked-$(Get-Date -Format 'yyyyMMdd_HHmmss')"
+    $names = @()
+    $entries = @(if ($Installed) { Read-FolderEntry $exe } else { Read-FolderTree $place.Path })
+    # What is in a folder before the folder itself
+    [array]::Reverse($entries)
+    foreach ($entry in $entries) {
+        if (-not $entry) { continue }
+        $name = Split-Path -Leaf $entry.Path
+        if (-not $Installed) {
+            if ($entry.Folder -and $name -notmatch '^neodesk-server\.exe') { continue }
+            if ($entry.Path -eq $exe -or $name -match '\.unchecked-\d+_\d+$' -or $name -eq "start-neodesk-server.cmd") { continue }
+            if ($entry.Path.Substring($place.Path.Length) -match '[\\/]data[\\/]') { continue }
+            if ($name -notmatch '^neodesk-server\.exe' -and $name -notmatch '\.(exe|com|dll|sys|ocx|cpl|scr|msi|msp|bat|cmd|ps1|psm1|psd1|ps1xml|vbs|vbe|wsf|wsh|hta|lnk|pif)\W*$') { continue }
+        }
+        Rename-FolderEntry -Path $entry.Path -To "$($entry.Path).$stamp"
+        Write-Log "Renamed $($entry.Path) to $name.$stamp"
+        if ($Installed) { $script:OLD_PROGRAM = "$($entry.Path).$stamp" }
+        $names += $entry.Path.Substring($place.Path.Length + 1)
+    }
+    if ($names.Count -and -not $Installed) {
+        $more = if ($names.Count -gt 5) { " and $($names.Count - 5) more (all of them in $($script:LOG_FILE))" }
+        Print-Warning "Others could change these programs in $($script:RUSTDESK_PATH), so they end with .$stamp now: $(@($names | Select-Object -First 5) -join ', ')$more"
+        Print-Info "One of your own, a script for a scheduled task for example: look at it, then give it its old name back. Delete the others"
+    }
+}
+
+# Where the program is that Install-StagedBinary put aside, for the case
+# that the new one does not start. Whether to run it is for the
+# administrator to say.
+function Write-OldProgramHint {
+    if (-not $script:OLD_PROGRAM -or -not (Test-Path $script:OLD_PROGRAM)) { return }
+    Print-Warning "The program from before is $($script:OLD_PROGRAM). It was not put back, because other accounts could change it"
+    Print-Info "To use it all the same: Stop-Service $($script:SERVER_SERVICE); Move-Item -Force '$($script:OLD_PROGRAM)' '$(Get-ServerBinaryPath)'; Start-Service $($script:SERVER_SERVICE)"
+}
+
+# The command that runs this installer again with these options. The copy in
+# the server's folder is not the one to run while that folder is in doubt.
+function Get-AgainCommand([string]$Arguments) {
+    if ($env:NEODESK_HANDED_OVER -ne "1" -and $script:SELF_PATH -and -not (Test-PathInside $script:SELF_PATH $script:RUSTDESK_PATH)) {
+        return "powershell -NoProfile -ExecutionPolicy Bypass -File `"$($script:SELF_PATH)`" $Arguments"
+    }
+    return "Invoke-WebRequest https://neode.sk/neodesk.ps1 -OutFile `"`$env:TEMP\neodesk.ps1`" -UseBasicParsing; powershell -NoProfile -ExecutionPolicy Bypass -File `"`$env:TEMP\neodesk.ps1`" $Arguments"
+}
+
+# How to name other folders for a first install, below this one.
+function Get-FolderExample([string]$In) {
+    if ($script:SERVER_SERVICE -eq "NeoDeskRelayNode") { return "`$env:NEODESK_NODE_PATH = '${In}NeoDeskRelayNode'" }
+    return "`$env:RUSTDESK_PATH = '${In}NeoDesk'; `$env:CONSOLE_PATH = '${In}NeoDeskConsole'; `$env:BACKUP_DIR = '${In}NeoDesk-Backups'"
+}
+
+# Confirm-InstallFolders: the install's folders are the administrators'
+# before anything in them is run or read. A missing folder is made with its
+# final rights, one that holds something else and nothing of NeoDesk stops
+# the run. A folder of an administrator gets them, whatever rights others
+# had there. When an account that is no administrator made a folder,
+# or something in it, the run stops and says so; -TakeOverFolders, or the
+# answer to the question in the menu, goes on with the data in it. Programs
+# others could change are never run: Test-ProgramChecked says no until the
+# next Install-StagedBinary. While it is in doubt it may still run as the
+# service and own files here, so the folders are walked again once it is
+# stopped. $false stops the run.
+function Confirm-InstallFolders {
+    param([string[]]$Folders = @($script:RUSTDESK_PATH, $script:CONSOLE_PATH, $script:BACKUP_DIR))
+    $places = @()
+    $foreign = @()
+    $changed = $false
+    $isNode = $script:SERVER_SERVICE -eq "NeoDeskRelayNode"
+    $settings = if ($isNode) { Join-Path $script:RUSTDESK_PATH "data" } else { "$(Join-Path $script:CONSOLE_PATH '.env') (NEODESK_CLIENT_BUILD_COMMAND names a program, UPDATE_GITHUB_OWNER and UPDATE_GITHUB_REPO where updates come from)" }
+    # An older install's task: its settings move into the service
+    $launcher = Join-Path $script:RUSTDESK_PATH "start-neodesk-server.cmd"
+    if (-not $isNode -and (Test-Path $launcher)) { $settings += " and at $launcher, whose settings the server keeps" }
+    try {
+        foreach ($folder in @($Folders | Where-Object { $_ } | Select-Object -Unique)) {
+            $isBackup = $folder -eq $script:BACKUP_DIR
+            $place = Resolve-InstallFolder $folder
+            if ($place.Outside) {
+                if (-not $isBackup) { Print-Error "$folder $($place.Outside), where Windows can't limit who changes it. NeoDesk needs a folder on a drive of this computer with NTFS"; return $false }
+                Print-Warning "The backups in $folder hold the keys and the database. It $($place.Outside): limit there who can read them"
+                continue
+            }
+            $empty = -not $place.Entry -or -not (Get-ChildItem -LiteralPath $place.Path -Force -ErrorAction Stop | Select-Object -First 1)
+            $other = @(if (-not $empty) { Get-OtherContent $place.Path })
+            if ($other.Count) {
+                Print-Error "$folder holds something else ($($other -join ', ')) and nothing of NeoDesk. Everybody but administrators would lose their rights on it"
+                if (-not $script:ASK_ABOUT_FOLDERS -or -not (Confirm-Action "Use $folder all the same?")) {
+                    Print-Info "Nothing was changed there. Name a new or an empty folder and start again in the same window, for example: $(Get-FolderExample "$env:ProgramFiles\")"
+                    return $false
+                }
+            }
+            $around = @()
+            $holds = @()
+            foreach ($link in $place.Links) {
+                if (Test-ForeignOwner $link) {
+                    Print-Error "$($link.Path) leads to $($link.Target) and belongs to $(Get-AccountName $link.Owner), who is not a member of this computer's Administrators group. Nothing in $folder was run or read"
+                    Print-Info "Look at what is in $($link.Target). Move what the server needs to a folder of its own, delete the link (cmd /c rmdir `"$($link.Path)`") and start again"
+                    return $false
+                }
+                if ($link.Last) {
+                    # The folder itself is the link, so its rights are the folder's
+                    if (Test-EntryProtected -Entry $link -Top) { continue }
+                    Set-EntryRights -Entry $link -Rights (Get-FolderRights -Top)
+                    # It leads where it did until now, or the folder there is looked at instead
+                    $place = Resolve-InstallFolder $folder
+                    continue
+                }
+                # One further up belongs to somebody's setup and keeps its
+                # rights. Who may write its attributes can send it elsewhere
+                # even while it is held open.
+                $who = @(Get-ForeignAccounts $link -Rights 0x500D0156L -Here)
+                if (-not $who.Count) { continue }
+                if ($empty -or @(Get-ForeignAccounts $link -Rights 0x500C0100L -Here).Count) {
+                    Print-Error "$($link.Path) on the way to $folder leads to $($link.Target), and $((@($who | Select-Object -Unique) | ForEach-Object { Get-AccountName $_ }) -join ', ') can make it lead somewhere else. Nothing in $folder was run or read"
+                    $remove = @($who | Select-Object -Unique | Where-Object { $_ -ne "S-1-5-32-545" } | ForEach-Object { "`"*$_`"" }) -join ' '
+                    if ($remove) { $remove = "/remove:g $remove " }
+                    Print-Info "Take that right away and start again. This changes only the link, not what is behind it: icacls `"$($link.Path)`" /inheritance:r /grant:r `"*S-1-5-32-544:(OI)(CI)F`" `"*S-1-5-18:(OI)(CI)F`" `"*S-1-5-32-545:(OI)(CI)RX`" $remove/L"
+                    return $false
+                }
+                $around += "$($link.Path) ($((@($who | Select-Object -Unique) | ForEach-Object { Get-AccountName $_ }) -join ', '))"
+                $holds += $link
+            }
+            # The folders around it have to stay where they are too
+            $drives = $false
+            foreach ($above in $place.Above) {
+                $isDrive = $above.Path.EndsWith('\')
+                $who = @(Get-ForeignAbove $above)
+                if (-not $who.Count) { continue }
+                if ($isDrive) { $drives = $true }
+                $around += "$($above.Path) ($(($who | ForEach-Object { Get-AccountName $_ }) -join ', '))"
+            }
+            $around = @($around | Select-Object -Unique)
+            if ($around.Count -and $empty -and -not ($isBackup -and (Get-ServerSupervisor))) {
+                Print-Error "$folder can't be kept safe: accounts that are no administrators can replace a folder around it: $($around -join '; ')"
+                $names = Get-FolderExample $(if ($drives) { "D:\" } else { "$env:ProgramFiles\" })
+                Print-Info "Take that right away there (icacls), or name folders $(if ($drives) { 'on another drive' } else { 'somewhere else' }) and start again in the same window, for example: $names"
+                return $false
+            }
+            if (-not $place.Entry) {
+                New-InstallFolder $place.Path -ServiceAccount:(-not $isBackup)
+            } elseif ($around.Count) {
+                Print-Warning "Accounts that are no administrators can replace a folder around ${folder}: $($around -join '; '). Take that right away there (icacls), or they can put other files in place of the server's"
+                # Held open, the folder and those above it stay where they are during this run
+                foreach ($link in $holds) { Lock-FolderPlace $link.Path -Link }
+                Lock-FolderPlace $place.Path
+            }
+            $options = @{
+                Path = $place.Path; Except = (Get-FoldersInside $place.Path)
+                ServiceAccount = (-not $isBackup); Program = ($folder -eq $script:RUSTDESK_PATH)
+            }
+            $lock = Protect-FolderTree @options
+            $links = @($lock.Foreign | Where-Object { $_.Link })
+            if ($links.Count) {
+                Print-Error "$($links[0].Path) is a link and belongs to $(Get-AccountName $links[0].Owner), who is not a member of this computer's Administrators group. Nothing in $folder was run or read"
+                Print-Info "Look at where it leads (Get-Item, Target). Copy what the server needs out of there, delete the link (cmd /c rmdir or del) and start again"
+                return $false
+            }
+            if (-not $lock.Foreign.Count -and -not $lock.Ok) { Print-Error "Could not limit who gets into ${folder}: $($lock.Problem)"; return $false }
+            $foreign += $lock.Foreign
+            $places += @{ Folder = $folder; Options = $options; Lock = $lock; Empty = $empty }
+        }
+        if ($foreign.Count) {
+            # A folder stands for what is in it
+            $named = @()
+            foreach ($entry in $foreign) {
+                if ($named | Where-Object { Test-PathInside $entry.Path $_.Path }) { continue }
+                $named += $entry
+                if ($named.Count -gt 5) { break }
+            }
+            foreach ($entry in @($named | Select-Object -First 5)) { Print-Error "$($entry.Path) belongs to $(Get-AccountName $entry.Owner), who is not a member of this computer's Administrators group (members through a domain group are not recognised)" }
+            if ($named.Count -gt 5) { Print-Error "There are more of them" }
+            Print-Info "Nothing in $(@($places | ForEach-Object { $_.Folder }) -join ', ') was run or read: settings, keys or programs in there can come from that account"
+            $go = [bool]$script:TAKE_OVER_FOLDERS
+            if (-not $go -and $script:ASK_ABOUT_FOLDERS) {
+                Print-Info "To keep the data of your server, look at $settings first. The programs in the folders are not kept"
+                $go = Confirm-Action "Take the folders over with the settings, keys and database in them?"
+            }
+            if (-not $go) {
+                $how = if ($isNode) { "-Node" } elseif (Get-ServerSupervisor) { "-Update" } else { "-Auto" }
+                Print-Info "For a new server: move the folders away (Rename-Item) and start again"
+                Print-Info "If it is one of your administrators, or an account of an earlier Windows on this drive, take the folders over. That keeps the data of your server, not the programs. Look at $settings first, then: $(Get-AgainCommand "$how -TakeOverFolders")"
+                return $false
+            }
+            foreach ($item in $places) {
+                if (-not $item.Lock.Foreign.Count) { continue }
+                $options = $item.Options
+                $taken = Protect-FolderTree @options -TakeOver
+                if (-not $taken.Ok -or $taken.Foreign.Count) { Print-Error "Could not take over $($item.Folder): $(if ($taken.Problem) { $taken.Problem } else { $taken.Foreign[0].Path })"; return $false }
+                foreach ($sid in @($taken.Accounts.Keys)) { $item.Lock.Accounts[$sid] = $item.Lock.Accounts[$sid] -or $taken.Accounts[$sid] }
+                $changed = $true
+            }
+            Print-Success "The folders belong to Administrators now, with the data in them"
+        }
+        foreach ($item in $places) {
+            # A folder below another drive or folder that an administrator linked in
+            foreach ($link in @($item.Lock.Links | Where-Object { $_.Folder })) {
+                $target = ""
+                try { $target = Get-RealPath $link.Path } catch { continue }
+                $entry = Read-FolderEntry $target
+                if (-not (Test-ForeignOwner $entry) -and -not @(Get-ForeignAccounts $entry).Count) { continue }
+                Print-Warning "$($link.Path) leads to $target. The rights there stay as they are: only Administrators, SYSTEM and NT SERVICE\$($script:SERVER_SERVICE) should have any"
+            }
+            if ($item.Empty -or -not $item.Lock.Accounts.Count) { continue }
+            $names = @($item.Lock.Accounts.Keys | ForEach-Object { "$(Get-AccountName $_)$(if ($item.Lock.Accounts[$_]) { ' (could change files)' })" } | Sort-Object)
+            Print-Warning "Rights taken away in $($item.Folder): $($names -join ', '). Only Administrators, SYSTEM and the server's own account have rights there"
+            if ($item.Lock.Accounts.ContainsValue($true)) { $changed = $true }
+        }
+        if ($changed) {
+            Print-Warning "Other accounts could change files of the server. Look at $settings,$(if (-not $isNode) { ' change the admin password' }) and restart Windows once: a program that still has a file open keeps its access until then"
+        }
+        if ((Get-UncheckedFolders) -contains (Resolve-InstallFolder $script:RUSTDESK_PATH).Path) { $script:FOLDERS_PROTECTED = @{} }
+        return $true
+    } catch {
+        Print-Error "Could not check who can change the server's folders: $(Get-ErrorText $_)"
+        return $false
+    }
+}
+
 # True when the binary carries the commands of the release with the console
 # inside (upgrade-env, env merge, config, reset-password, check, update).
 # Read from the file: an older binary would take an unknown command for its
 # own arguments and start a server.
 function Test-BinaryHasSubcommands {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'upgrade-env --from FILE' -SimpleMatch -Quiet)
 }
 
@@ -1282,13 +2241,13 @@ function Test-BinaryHasSubcommands {
 # two-factor sign-in (--reset-two-factor).
 function Test-BinaryResetsTwoFactor {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'reset-password [--reset-two-factor]' -SimpleMatch -Quiet)
 }
 
 function Test-BinaryHasCertCommand {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'cert --out DIR' -SimpleMatch -Quiet)
 }
 
@@ -1320,13 +2279,20 @@ function Test-NodeEraInstall {
 }
 
 # Runs a command of the installed binary with the console's env file; the
-# text of -InputText goes to its standard input. Returns the exit code.
+# text of -InputText goes to its standard input. Returns the exit code. With
+# -KeepOutput all it writes is also in $script:SERVER_OUTPUT, as lines.
 function Invoke-ServerCommand {
     param(
         [string[]]$Arguments,
         [string]$InputText = $null,
-        [string]$Binary = (Get-ServerBinaryPath)
+        [string]$Binary = (Get-ServerBinaryPath),
+        [switch]$KeepOutput
     )
+    if ($KeepOutput) { $script:SERVER_OUTPUT = @() }
+    if ((Test-Path $Binary) -and -not (Test-ProgramFile $Binary)) {
+        Print-Error "Other accounts could change $Binary, so it is not run. Put a new one in its place with: $(Get-AgainCommand '-Update')"
+        return 1
+    }
     if (-not (Test-BinaryHasSubcommands -Path $Binary)) {
         Print-Error "$Binary is not a release with the web console inside; update first"
         return 1
@@ -1342,7 +2308,9 @@ function Invoke-ServerCommand {
         [Environment]::SetEnvironmentVariable($k, $vars[$k], "Process")
     }
     try {
-        if ($null -ne $InputText) {
+        if ($KeepOutput) {
+            & $Binary @Arguments 2>&1 | ForEach-Object { $script:SERVER_OUTPUT += "$_"; Write-Host "$_" }
+        } elseif ($null -ne $InputText) {
             $InputText | & $Binary @Arguments | ForEach-Object { Write-Host $_ }
         } else {
             & $Binary @Arguments | ForEach-Object { Write-Host $_ }
@@ -1407,6 +2375,17 @@ function Get-ReleaseBinary {
         return $null
     }
     Read-UpdateGitHubBranchFromEnv
+    # While the installed binary can't check the signature because others
+    # could change it, .env does not choose the repository either
+    if (-not $env:RELEASE_BASE_URL -and -not (Test-ProgramChecked)) {
+        foreach ($pair in @(@("UPDATE_GITHUB_OWNER", "neo-stk", $script:UPDATE_GITHUB_OWNER_GIVEN), @("UPDATE_GITHUB_REPO", "neodesk", $script:UPDATE_GITHUB_REPO_GIVEN))) {
+            $named = Get-ConsoleEnvValue -Key $pair[0]
+            if (-not $named -or $pair[2] -or $named -eq $pair[1]) { continue }
+            Print-Error "The settings take releases from another repository ($($pair[0])=$named), and other accounts could change them. Nothing was downloaded"
+            Print-Info "When that is your repository, name it yourself: `$env:$($pair[0]) = '$named', then start again"
+            return $null
+        }
+    }
     # The repository given to the installer, else the one .env names
     if (-not $script:UPDATE_GITHUB_OWNER_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER")) { $script:UPDATE_GITHUB_OWNER = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_OWNER" }
     if (-not $script:UPDATE_GITHUB_REPO_GIVEN -and (Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO")) { $script:UPDATE_GITHUB_REPO = Get-ConsoleEnvValue -Key "UPDATE_GITHUB_REPO" }
@@ -1527,7 +2506,7 @@ function Get-ReleaseBinary {
 # release key it carries (verify-release).
 function Test-BinaryVerifiesReleases {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'verify-release --manifest FILE' -SimpleMatch -Quiet)
 }
 
@@ -1740,7 +2719,7 @@ function Find-BinaryRelease {
     if ("$env:NEODESK_BINARY_RELEASE_HINT" -match '^(v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?|dev)$') { $tags += $env:NEODESK_BINARY_RELEASE_HINT }
     if ($script:VERSION -match '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { $tags += "v$($script:VERSION)" }
     $installed = Get-ServerBinaryPath
-    if ($installed -and (Test-Path $installed)) {
+    if (Test-ProgramFile $installed) {
         $line = ""
         try { $line = "$(& $installed -version 2>$null | Select-Object -First 1)" } catch { $line = "" }
         if ($line -match '^neodesk-server (\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?) ') { $tags += "v$($Matches[1])" }
@@ -1837,7 +2816,7 @@ function Test-BinaryFileOfRelease {
     $repo = "$($script:UPDATE_GITHUB_OWNER)/$($script:UPDATE_GITHUB_REPO)"
     $base = "https://github.com/$repo/releases/download/v$Version"
     $dir = Join-Path ([IO.Path]::GetTempPath()) ("neodesk-check-" + [Guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    New-ProtectedFolder -Path $dir -Rights (Get-FolderRights -Top)
     try {
         $sums = Join-Path $dir "SHA256SUMS"
         try {
@@ -1894,9 +2873,10 @@ function Test-BinaryFileOfRelease {
 # release, in a temporary folder. Sets $script:STAGED_SERVER_BINARY and
 # $script:STAGED_SERVER_VERSION; returns $true on success.
 function Get-StagedServerBinary {
-    $dir = Join-Path $env:TEMP "neodesk-server-$PID"
-    Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    # Got already for the backup, while the installed one is not to be run
+    if ($script:STAGED_SERVER_BINARY -and (Test-Path $script:STAGED_SERVER_BINARY) -and -not (Test-ProgramChecked)) { return $true }
+    $dir = Join-Path $env:TEMP ("neodesk-server-" + [Guid]::NewGuid().ToString("N"))
+    New-ProtectedFolder -Path $dir -Rights (Get-FolderRights -Top)
     $script:STAGED_SERVER_DIR = $dir
     $staged = Join-Path $dir "neodesk-server.exe"
     if ($script:BINARY_FILE) {
@@ -1959,18 +2939,132 @@ function Write-ServerVersionNote {
     Print-Info "Installing NeoDesk $version (this installer is the one of $($script:VERSION))"
 }
 
+# What stays free beside the files an update writes: the first start with a
+# new binary changes the database, and the logs go on.
+$script:UPDATE_RESERVE_MB = 100
+
+# The size of the files and folders that are there, together, in MB.
+function Get-SizeMB([string[]]$Path) {
+    $total = 0
+    foreach ($item in $Path) {
+        if (Test-Path -LiteralPath $item) { $total += (Get-ChildItem -LiteralPath $item -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum }
+    }
+    return [long][math]::Ceiling($total / 1MB)
+}
+
+# The drive a folder is on and its free MB; $null when it doesn't say.
+function Get-DriveRoom([string]$Path) {
+    try {
+        $drive = New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($Path)))
+        return @{ Name = $drive.Name; Free = [long][math]::Floor($drive.AvailableFreeSpace / 1MB) }
+    } catch { return $null }
+}
+
+# True when the update to the staged binary (or one as large as the
+# installed one) fits, and with -Backup the backup before it: by the full
+# size of what the backup holds, as it may not pack well. Says what is
+# missing. Asked before anything is written or stopped.
+#
+# The backup takes its size twice in the backup folder: a copy of the
+# database and the archive, then that archive and the zip around it. The
+# server's own updater (-Updater) keeps a backup in the console's folder too.
+# The size of a PostgreSQL database isn't known here.
+#
+# Most databases pack to a fraction, and a backup that doesn't fit stops the
+# update too: SKIP_ROOM_CHECK=1 in the environment leaves the backup out of
+# the count. The binaries and the reserve always count.
+function Test-UpdateRoom([switch]$Backup, [switch]$Updater) {
+    $content = 0
+    if ($Backup -and $env:SKIP_ROOM_CHECK -ne '1') {
+        $data = Join-Path $script:CONSOLE_PATH "data"
+        $content = Get-SizeMB @("$($script:DB_PATH)", "$($script:DB_PATH)-wal", (Join-Path $data "uploads"), (Join-Path $data "chat-files"), (Join-Path $data "attachments"))
+    }
+    $missing = @(Get-MissingRoom -Content $content -Updater:$Updater)
+    if (-not $missing) { return $true }
+    foreach ($line in $missing) { Print-Error $line }
+    Print-Info "Nothing was changed. Free some space there and start again."
+    if ($content -gt 0 -and -not (Get-MissingRoom -Content 0 -Updater:$Updater)) {
+        Print-Info "Most databases need much less. To try it anyway, start the update again with SKIP_ROOM_CHECK=1:"
+        Print-Info "  `$env:SKIP_ROOM_CHECK = '1'; $(Get-ManagerCommand '-Update')"
+    }
+    return $false
+}
+
+# A line for each drive without room for the binaries and a backup of
+# Content MB.
+function Get-MissingRoom([long]$Content, [switch]$Updater) {
+    $target = Get-ServerBinaryPath
+    $new = if ($script:STAGED_SERVER_BINARY -and (Test-Path $script:STAGED_SERVER_BINARY)) { $script:STAGED_SERVER_BINARY } else { $target }
+    $program = Get-SizeMB $new
+    $needs = @(@($script:RUSTDESK_PATH, ($program + (Get-SizeMB $target))), @($script:BACKUP_DIR, (2 * $Content)))
+    if ($Updater) { $needs += , @($script:CONSOLE_PATH, ([math]::Max(2 * $program + 2 * $Content, 489))) }
+    $drives = @{}
+    foreach ($need in $needs) {
+        $room = Get-DriveRoom $need[0]
+        if (-not $room -or $need[1] -eq 0) { continue }
+        if (-not $drives[$room.Name]) { $drives[$room.Name] = @{ Free = $room.Free; Need = $script:UPDATE_RESERVE_MB; Folders = @() } }
+        $drives[$room.Name].Need += $need[1]
+        $drives[$room.Name].Folders += $need[0]
+    }
+    foreach ($name in $drives.Keys) {
+        $drive = $drives[$name]
+        if ($drive.Need -le $drive.Free) { continue }
+        "Not enough room on $name ($($drive.Folders -join ', ')): up to $($drive.Need) MB are needed there and $($drive.Free) MB are free, so $($drive.Need - $drive.Free) MB are missing"
+    }
+}
+
+# A whole copy of a file, or none: what a full disk cut off is removed.
+function Copy-WholeFile([string]$Path, [string]$Destination) {
+    try {
+        Copy-Item -Path $Path -Destination $Destination -Force -ErrorAction Stop
+        if ((Get-FileHash $Path -Algorithm SHA256).Hash -ne (Get-FileHash $Destination -Algorithm SHA256).Hash) { throw "the copy of $Path is not whole" }
+    } catch {
+        Remove-Item -Path $Destination -Force -ErrorAction SilentlyContinue
+        throw
+    }
+}
+
+# Renames a file to a name that may be taken.
+function Move-OverFile([string]$Path, [string]$Destination) {
+    if (Test-Path $Destination) { [System.IO.File]::Replace($Path, $Destination, [NullString]::Value) }
+    else { [System.IO.File]::Move($Path, $Destination) }
+}
+
 # Puts the staged binary in place of the installed one and keeps the old
-# one as neodesk-server.exe<Suffix>. The service must be stopped.
+# one as neodesk-server.exe<Suffix>. Both files are written under other
+# names first and take theirs once they are whole, so a full disk leaves the
+# installed binary, an earlier copy and nothing else. The service must be
+# stopped. A binary
+# that others could change is not kept as one to go back to: it and the
+# other programs in the folder are renamed (Set-ProgramsAside), and the new
+# one is a new file.
 function Install-StagedBinary {
     param([string]$Suffix = ".prev")
     $target = Get-ServerBinaryPath
+    $script:OLD_PROGRAM = ""
     New-Item -ItemType Directory -Path $script:RUSTDESK_PATH -Force | Out-Null
     try {
-        if (Test-Path $target) {
-            Copy-Item -Path $target -Destination "$target$Suffix" -Force -ErrorAction Stop
+        if (-not (Test-ProgramChecked)) {
+            # The program that was in doubt is stopped now
+            foreach ($path in @($script:RUSTDESK_PATH, $script:CONSOLE_PATH | Select-Object -Unique)) {
+                if (-not (Protect-Folder -Path $path -ServiceAccount)) { return $false }
+            }
+            Set-ProgramsAside
+            Copy-WholeFile -Path $script:STAGED_SERVER_BINARY -Destination "$target.new"
+            Set-ProgramsAside -Installed
+            Rename-FolderEntry -Path "$target.new" -To $target
+            $folder = (Resolve-InstallFolder $script:RUSTDESK_PATH).Path
+            Set-UncheckedFolders @(Get-UncheckedFolders | Where-Object { $_ -ne $folder })
+        } else {
+            Copy-WholeFile -Path $script:STAGED_SERVER_BINARY -Destination "$target.new"
+            if (Test-Path $target) {
+                Copy-WholeFile -Path $target -Destination "$target$Suffix.new"
+                Move-OverFile -Path "$target$Suffix.new" -Destination "$target$Suffix"
+            }
+            Move-OverFile -Path "$target.new" -Destination $target
         }
-        Copy-Item -Path $script:STAGED_SERVER_BINARY -Destination $target -Force -ErrorAction Stop
     } catch {
+        Remove-Item -Path "$target.new", "$target$Suffix.new" -Force -ErrorAction SilentlyContinue
         Print-Error "Could not install ${target}: $_"
         return $false
     }
@@ -1980,10 +3074,11 @@ function Install-StagedBinary {
 
 function Install-Binaries {
     Print-Step "Installing neodesk-server..."
-    $ok = Get-StagedServerBinary
+    $ok = (Get-StagedServerBinary) -and (Test-UpdateRoom)
     if ($ok) {
         Stop-AllServices
         $ok = Install-StagedBinary
+        if (-not $ok -and (Get-ServerSupervisor) -and (Test-Path (Get-ServerBinaryPath))) { Start-ServerService }
     }
     Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
     return $ok
@@ -2173,9 +3268,10 @@ function Sync-SupervisorInEnv {
 function Get-LauncherEnvironment {
     $launcher = Join-Path $script:RUSTDESK_PATH "start-neodesk-server.cmd"
     if (-not (Test-Path $launcher)) { return @() }
+    # Settings of the server; where Windows finds programs is none
     return @(Get-Content $launcher | ForEach-Object {
         if ($_ -match '^set "([A-Za-z_][A-Za-z0-9_]*=.*)"$') { $Matches[1] }
-    })
+    } | Where-Object { $_ -notmatch '^(PATH|PATHEXT|COMSPEC|SYSTEMROOT|SYSTEMDRIVE|WINDIR|TEMP|TMP|PSMODULEPATH)=' })
 }
 
 # The arguments of an older install's task launcher's server line, without
@@ -2293,15 +3389,32 @@ function Update-GoInstall {
     $portNamed = Test-ConsolePortNamed
     $serverExe = Get-ServerBinaryPath
     $before = if (Test-Path $serverExe) { (Get-FileHash $serverExe -Algorithm SHA256).Hash } else { "" }
+    # The new binary makes the backup when the installed one is not to be run
+    if (-not (Test-ProgramChecked) -and -not (Get-StagedServerBinary)) {
+        Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
+        return $false
+    }
+    $byInstaller = $script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe) -or (Test-BinaryHurriesNewProgram -Path $serverExe)
+    if (-not (Test-UpdateRoom -Backup -Updater:(-not $byInstaller))) {
+        if ($script:STAGED_SERVER_DIR) { Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue }
+        return $false
+    }
     Print-Info "Creating backup before update..."
-    if ((Do-BackupSilent) -eq $false) { return $false }
+    if ((Do-BackupSilent) -eq $false) {
+        if ($script:STAGED_SERVER_DIR) { Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue }
+        # A binary that doesn't check the release signature has no way around
+        if (Test-BinaryVerifiesReleases -Path $serverExe) {
+            Print-Info "To update without a backup: `$env:NEODESK_ENV_FILE = '$(Join-Path $script:CONSOLE_PATH '.env')'; & '$serverExe' update --no-backup"
+        }
+        return $false
+    }
 
     # An installed binary without verify-release is older than the release
     # key, and its updater would take a release without checking the
     # signature: this installer downloads the release itself and says what
     # it checked. It does so too, with the signature checked by the installed
     # binary, for one whose updater stops a slow first start
-    if ($script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe) -or (Test-BinaryHurriesNewProgram -Path $serverExe)) {
+    if ($byInstaller) {
         if (-not (Get-StagedServerBinary)) {
             Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
             return $false
@@ -2345,7 +3458,7 @@ function Update-GoInstall {
         if ($before -ne $after -and (Test-Path "$serverExe.prev")) {
             Print-Error "The new binary did not come up; putting the previous one back"
             Stop-ServerService
-            Copy-Item -Path "$serverExe.prev" -Destination $serverExe -Force
+            Move-OverFile -Path "$serverExe.prev" -Destination $serverExe
             if ((Get-ServerSupervisor) -eq "service" -and -not (Test-BinaryRunsAsService)) {
                 # A release from before the service cannot answer the
                 # service manager, which ends it after 30 seconds
@@ -2354,6 +3467,7 @@ function Update-GoInstall {
             Start-ServerService
             Test-GoInstall -TimeoutSeconds 60 | Out-Null
         }
+        Write-OldProgramHint
         return $false
     }
 
@@ -2399,7 +3513,9 @@ function Invoke-ManagementCli {
         [Parameter(Mandatory = $true)][string]$Action,
         [string[]]$Arguments = @()
     )
-    if (-not (Test-BinaryHasSubcommands)) {
+    $exe = Get-ServerBinaryPath
+    # Invoke-ServerCommand says why it doesn't run one that others could change
+    if (-not (Test-BinaryHasSubcommands) -and (-not (Test-Path $exe) -or (Test-ProgramFile $exe))) {
         Print-Error "The management check needs an installed neodesk-server.exe"
         return $false
     }
@@ -2409,9 +3525,7 @@ function Invoke-ManagementCli {
 
 function Repair-ManagementPermissions {
     Print-Step "Repairing NeoDesk management permissions..."
-    foreach ($path in @($script:RUSTDESK_PATH, $script:CONSOLE_PATH)) {
-        if (-not (Test-Path $path)) { New-Item -ItemType Directory -Path $path -Force | Out-Null }
-    }
+    if (-not (Confirm-InstallFolders)) { return }
     # The folders: Administrators, SYSTEM and the server's account, which
     # writes both (its data and keys, the console's .env and data)
     Protect-InstallFolders | Out-Null
@@ -2697,6 +3811,8 @@ function Do-Update {
         return $true
     }
 
+    if (-not (Confirm-InstallFolders)) { Press-Enter; return $false }
+
     # CRITICAL: Preserve database configuration before the .env is merged
     Preserve-DatabaseConfig
     Read-UpdateGitHubBranchFromEnv
@@ -2739,12 +3855,17 @@ function Repair-Binaries {
         Print-Error "Could not get a server binary"
         return
     }
+    if (-not (Test-UpdateRoom)) {
+        Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
+        return
+    }
     Stop-ServerService
     $installed = Install-StagedBinary -Suffix ".prev"
     Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
     if (-not $installed) { Start-ServerService; return }
     if (-not (Start-ServicesWithVerification)) {
         Print-Error "neodesk-server failed to start after the binary repair"
+        Write-OldProgramHint
         return
     }
     Print-Success "Server binary repaired and verified!"
@@ -2923,6 +4044,7 @@ function Get-InstallerReleaseBase {
     Read-UpdateGitHubBranchFromEnv
     if ($script:UPDATE_GITHUB_BRANCH -eq "dev") { return "$releases/dev" }
     $line = ""
+    if (-not (Test-ProgramChecked)) { return $null }
     try { $line = "$(& (Get-ServerBinaryPath) -version 2>$null | Select-Object -First 1)" } catch { return $null }
     if ($line -match '^neodesk-server (\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?) ') { return "$releases/v$($Matches[1])" }
     return $null
@@ -2932,7 +4054,7 @@ function Get-InstallerReleaseBase {
 # signed SHA256SUMS (verify-release --sums).
 function Test-BinaryChecksFileLists {
     param([string]$Path)
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'verify-release --sums FILE' -SimpleMatch -Quiet)
 }
 
@@ -2946,7 +4068,7 @@ function Get-ReleaseInstaller {
     $base = Get-InstallerReleaseBase
     if (-not $base) { return "none" }
     $dir = Join-Path ([IO.Path]::GetTempPath()) ("neodesk-installer-" + [Guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    New-ProtectedFolder -Path $dir -Rights (Get-FolderRights -Top)
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $sums = Join-Path $dir "SHA256SUMS"
@@ -3028,12 +4150,14 @@ function Test-VersionNewer {
 # check signatures), else the exit code of the release's installer, or 1
 # when the release refuses the file or its neodesk.ps1.
 function Invoke-UpdateHandOver {
+    # The installed binary checks the release's installer
+    if (-not (Test-ProgramChecked)) { return $null }
     if ($env:NEODESK_HANDED_OVER -eq "1" -or $script:FROM_SOURCE -or $script:SKIP_VERIFY -or -not $script:SELF_PATH) { return $null }
     $installedCopy = Join-Path $script:RUSTDESK_PATH "neodesk.ps1"
     if (-not (Test-Path $installedCopy) -or -not (Test-Path $script:SELF_PATH)) { return $null }
     if ((Resolve-Path $script:SELF_PATH).Path -ne (Resolve-Path $installedCopy).Path) { return $null }
     $dir = Join-Path ([IO.Path]::GetTempPath()) ("neodesk-setup-" + [Guid]::NewGuid().ToString("N"))
-    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    New-ProtectedFolder -Path $dir -Rights (Get-FolderRights -Top)
     $savedHanded, $savedHint = $env:NEODESK_HANDED_OVER, $env:NEODESK_BINARY_RELEASE_HINT
     try {
         $hint = ""
@@ -3400,64 +4524,65 @@ function Preserve-DatabaseConfig {
     }
 }
 
+# The server's folder and the console's of the install that Windows runs,
+# from its service (the binary's folder, the folder of NEODESK_ENV_FILE) or
+# an older install's NSSM service or task; "" for what they don't name.
+function Get-RegisteredFolders {
+    $found = @{ Server = ""; Console = "" }
+    $program = ""
+    switch (Get-ServerSupervisor) {
+        "service" { $program = (Get-ServerServiceInfo).PathName -replace '^\s*"([^"]+)".*$', '$1' -replace '^([^"]+?\.exe)(\s.*)?$', '$1' }
+        "nssm" { $program = "$(Get-NssmSetting -Name Application)".Trim([char]0, ' ', '"') }
+        "task" {
+            $action = @((Get-ServerTask).Actions)[0]
+            if ("$($action.Arguments)" -match '"([^"]+start-neodesk-server\.cmd)"') { $program = $Matches[1] }
+        }
+    }
+    if ($program -and (Split-Path -Leaf $program) -in "neodesk-server.exe", "start-neodesk-server.cmd") { $found.Server = Split-Path -Parent $program }
+    $settings = switch (Get-ServerSupervisor) { "service" { Get-ServerServiceEnvironment } "nssm" { Get-NssmEnvironment } }
+    foreach ($line in @($settings)) { if ($line -match '^NEODESK_ENV_FILE=(.+)$') { $found.Console = Split-Path -Parent $Matches[1] } }
+    return $found
+}
+
+# Finds the install: the folders its service names, else the configured
+# ones (RUSTDESK_PATH and CONSOLE_PATH, the menu), else the usual places. A
+# first install goes into the configured ones.
 function Auto-DetectPaths {
-    $found = $false
-    
-    # Check configured path first - Go server or legacy Rust
-    if ($script:RUSTDESK_PATH -and (Test-Path $script:RUSTDESK_PATH)) {
-        if ((Test-Path "$script:RUSTDESK_PATH\neodesk-server.exe") -or 
-            (Test-Path "$script:RUSTDESK_PATH\hbbs.exe") -or 
-            (Test-Path "$script:RUSTDESK_PATH\hbbs-v8-api.exe")) {
-            Print-Info "Using configured RustDesk path: $script:RUSTDESK_PATH"
-            $found = $true
-        }
-    }
-    
-    # Auto-detect if not found
-    if (-not $found) {
-        foreach ($path in $script:COMMON_RUSTDESK_PATHS) {
-            if ((Test-Path $path) -and 
-                ((Test-Path "$path\neodesk-server.exe") -or 
-                 (Test-Path "$path\hbbs.exe") -or 
-                 (Test-Path "$path\hbbs-v8-api.exe"))) {
-                $script:RUSTDESK_PATH = $path
-                Print-Success "Detected RustDesk installation: $script:RUSTDESK_PATH"
-                $found = $true
-                break
-            }
-        }
-    }
-    
-    # Default path for new installations
-    if (-not $found) {
-        $script:RUSTDESK_PATH = "C:\NeoDesk"
-        Print-Info "No installation detected. Default path: $script:RUSTDESK_PATH"
-    }
-    
-    # Auto-detect Console path and type
-    $consoleFound = $false
-    $script:CONSOLE_TYPE = "none"
-    
-    # The console's folder holds its .env and data (and, before the upgrade,
-    # the Node.js console's code)
-    foreach ($path in $script:COMMON_CONSOLE_PATHS) {
-        if ((Test-Path $path) -and ((Test-Path "$path\.env") -or (Test-Path "$path\server.js"))) {
-            $script:CONSOLE_PATH = $path
-            Print-Success "Detected the console folder: $script:CONSOLE_PATH"
-            $consoleFound = $true
+    $registered = Get-RegisteredFolders
+    $wanted = if ($script:RUSTDESK_PATH) { $script:RUSTDESK_PATH } elseif ($env:RUSTDESK_PATH) { $env:RUSTDESK_PATH } else { "C:\NeoDesk" }
+    $script:RUSTDESK_PATH = ""
+    foreach ($path in @($registered.Server, $wanted) + $script:COMMON_RUSTDESK_PATHS) {
+        if ($path -and ((Test-Path "$path\neodesk-server.exe") -or (Test-Path "$path\hbbs.exe") -or (Test-Path "$path\hbbs-v8-api.exe"))) {
+            $script:RUSTDESK_PATH = $path
+            if ($path -eq $wanted) { Print-Info "Using configured RustDesk path: $path" } else { Print-Success "Detected RustDesk installation: $path" }
             break
         }
     }
-
-    if (-not $consoleFound) {
-        $script:CONSOLE_PATH = "C:\NeoDeskConsole"
+    if (-not $script:RUSTDESK_PATH) {
+        # Without its program the folder of the service is still the install's
+        $script:RUSTDESK_PATH = if ($registered.Server -and (Test-Path $registered.Server)) { $registered.Server } else { $wanted }
+        Print-Info "No installation detected. A new one goes to $($script:RUSTDESK_PATH)"
     }
+
+    # The console's folder holds its .env and data (and, before the upgrade,
+    # the Node.js console's code)
+    $script:CONSOLE_TYPE = "none"
+    $wanted = if ($script:CONSOLE_PATH) { $script:CONSOLE_PATH } elseif ($env:CONSOLE_PATH) { $env:CONSOLE_PATH } else { "C:\NeoDeskConsole" }
+    $script:CONSOLE_PATH = ""
+    foreach ($path in @($registered.Console, $wanted) + $script:COMMON_CONSOLE_PATHS) {
+        if ($path -and ((Test-Path "$path\.env") -or (Test-Path "$path\server.js"))) {
+            $script:CONSOLE_PATH = $path
+            Print-Success "Detected the console folder: $path"
+            break
+        }
+    }
+    if (-not $script:CONSOLE_PATH) { $script:CONSOLE_PATH = if ($registered.Console -and (Test-Path $registered.Console)) { $registered.Console } else { $wanted } }
     if (Test-GoOnlyInstall) {
         $script:CONSOLE_TYPE = "go"
     } elseif (Test-Path "$script:CONSOLE_PATH\server.js") {
         $script:CONSOLE_TYPE = "nodejs"
     }
-    
+
     # Update DB_PATH
     $script:DB_PATH = "$script:RUSTDESK_PATH\db_v2.sqlite3"
 }
@@ -3996,12 +5121,7 @@ function Set-ServiceLeastPrivilege {
     )
     if ($script:RUN_AS_ROOT) { return }
     $account = "NT SERVICE\$ServiceName"
-    foreach ($p in $Paths) {
-        if ($p -and (Test-Path $p)) {
-            & icacls "$p" /grant "${account}:(OI)(CI)M" /T /C /Q 2>$null | Out-Null
-            if ($LASTEXITCODE -ne 0) { Print-Warning "Could not grant $account access to $p" }
-        }
-    }
+    foreach ($p in $Paths) { Protect-Folder -Path $p -ServiceAccount | Out-Null }
     Print-Info "Service $ServiceName runs under least-privilege account ($account)"
 }
 
@@ -4077,7 +5197,19 @@ function Do-Install {
                 return
             }
         }
-        if ((Do-BackupSilent) -eq $false) { Press-Enter; return $false }
+    }
+
+    # Before the first look at what the folders hold
+    if (-not (Confirm-InstallFolders)) { return $false }
+
+    if ($script:INSTALL_STATUS -eq "complete") {
+        # The new binary makes the backup when the installed one is not to be run
+        if (-not (Test-ProgramChecked) -and -not (Get-StagedServerBinary)) { Print-Error "Binary installation failed"; return $false }
+        if ((Do-BackupSilent) -eq $false) {
+            if ($script:STAGED_SERVER_DIR) { Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue }
+            Press-Enter
+            return $false
+        }
     }
 
     Write-Host ""
@@ -4128,6 +5260,7 @@ function Do-Install {
         Print-Success "Installation completed successfully!"
     } else {
         Print-Warning "Installation finished but neodesk-server does not answer; see $script:RUSTDESK_PATH\logs"
+        Write-OldProgramHint
     }
     Write-Host ""
     
@@ -4255,6 +5388,9 @@ function Do-Repair {
     Write-Host ""
     
     Detect-Installation
+    if (-not (Confirm-InstallFolders)) { Press-Enter; return }
+    # A server binary others could change is replaced before anything else
+    if ((Test-Path (Get-ServerBinaryPath)) -and -not (Test-ProgramChecked)) { Repair-Binaries }
     Test-ManagementCapabilities | Out-Null
     
     # CRITICAL: Preserve database configuration before any repair operation
@@ -4482,30 +5618,58 @@ function Do-Backup {
 }
 
 # Makes a backup and returns $false when it is not whole, and then the caller
-# must not go on. What was copied stays, as the zip or as its folder.
+# must not go on. What was copied stays, as the zip or as its folder, with
+# -incomplete in the name; only the newest of these stays.
 function Do-BackupSilent {
     $backupName = "neodesk_backup_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
     $backupPath = Join-Path $script:BACKUP_DIR $backupName
     try {
         $whole = [bool](New-Backup | Select-Object -Last 1)
         if (-not $whole) { Print-Error "The backup is not complete, so nothing else was done" }
+        Remove-OldIncompleteBackups
         return $whole
     } catch {
         Print-Error "The backup failed, so nothing else was done: $($_.Exception.Message)"
-        Remove-Item -Path "$backupPath.zip" -Force -ErrorAction SilentlyContinue
-        if (Test-Path $backupPath) { Print-Info "What was copied is in $backupPath" }
+        Remove-Item -Path "$backupPath.zip", "$backupPath-incomplete.zip" -Force -ErrorAction SilentlyContinue
+        if (Get-ChildItem -Path $backupPath -Force -ErrorAction SilentlyContinue) {
+            Rename-Item -Path $backupPath -NewName "$backupName-incomplete" -ErrorAction SilentlyContinue
+            if (-not (Test-Path $backupPath)) { $backupPath = "$backupPath-incomplete" }
+            Print-Info "What was copied is in $backupPath"
+        } else {
+            Remove-Item -Path $backupPath -Force -ErrorAction SilentlyContinue
+        }
+        Remove-OldIncompleteBackups
         return $false
     }
 }
 
+# The names carry the time, so they sort by age.
+function Remove-OldIncompleteBackups {
+    Get-ChildItem -Path $script:BACKUP_DIR -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^neodesk_backup_.*-incomplete(\.zip)?$' } |
+        Sort-Object Name -Descending | Select-Object -Skip 1 |
+        ForEach-Object {
+            Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            if (-not (Test-Path $_.FullName)) { Print-Info "Removed the old backup $($_.Name)" }
+        }
+}
+
+# What a backup lacks, by the output of a neodesk-server backup that failed
+# ("... it lacks users (why), peers (why)"), without the reasons.
+function Get-BackupLacks([string[]]$Output) {
+    $line = @($Output | Where-Object { $_ -like '*it lacks *' }) | Select-Object -Last 1
+    if (-not $line) { return 'a complete copy of the database' }
+    $list = $line.Substring($line.IndexOf('it lacks ') + 9) -replace '\. It is kept as .*$', ''
+    while ($list -match '\([^()]*\)') { $list = $list -replace ' *\([^()]*\)', '' }
+    return $list
+}
+
 # Do-BackupSilent's work: copies into $backupPath, then the zip. Returns
-# $false when the server's own backup failed and the zip has the bare file.
+# $false when the server's own backup failed; the zip then has the bare file
+# and what the server could read.
 function New-Backup {
-    if (-not (Test-Path $script:BACKUP_DIR)) {
-        New-Item -ItemType Directory -Path $script:BACKUP_DIR -Force | Out-Null
-    }
     # The backups hold the database, the keys and .env
-    Protect-Folder -Path $script:BACKUP_DIR | Out-Null
+    if (-not (Confirm-InstallFolders $script:BACKUP_DIR)) { Print-Error "No backup was made"; return $false }
 
     New-Item -ItemType Directory -Path $backupPath -Force -ErrorAction Stop | Out-Null
     
@@ -4516,11 +5680,16 @@ function New-Backup {
     # also while the server runs. An older binary has none: the SQLite file
     # is copied as it is
     $serverBackup = $false
-    $backsUp = Test-BinaryBacksUp
+    $binary = Get-ServerBinaryPath
+    if ($script:STAGED_SERVER_BINARY -and (Test-Path $script:STAGED_SERVER_BINARY) -and -not (Test-ProgramChecked)) { $binary = $script:STAGED_SERVER_BINARY }
+    $backsUp = Test-BinaryBacksUp -Path $binary
     if ($backsUp) {
-        $serverBackup = ((Invoke-ServerCommand -Arguments @("backup", "--out", $backupPath)) -eq 0)
+        $serverBackup = ((Invoke-ServerCommand -Arguments @("backup", "--out", $backupPath) -Binary $binary -KeepOutput) -eq 0)
         if ($serverBackup) { Print-Info "  - Database, settings and the console's data" }
-        elseif (Test-PostgresUrl (Get-InstallDatabase)) { throw "neodesk-server backup failed (output above)" }
+        elseif (Test-PostgresUrl (Get-InstallDatabase)) {
+            if (-not (Get-ChildItem -Path $backupPath)) { throw "neodesk-server backup failed (output above)" }
+            Print-Warning "neodesk-server backup failed (output above); the backup holds what it could read"
+        }
         else { Print-Warning "neodesk-server backup failed (output above); the backup holds a copy of the database file instead, which can miss the last changes" }
     }
     if (-not $serverBackup -and (Test-Path $script:DB_PATH)) {
@@ -4555,14 +5724,16 @@ function New-Backup {
     }
     
     # Create zip archive
-    $zipPath = "$backupPath.zip"
+    $whole = $serverBackup -or -not $backsUp
+    $zipPath = if ($whole) { "$backupPath.zip" } else { "$backupPath-incomplete.zip" }
     # Compress-Archive takes no file over 2 GB
     Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
     [System.IO.Compression.ZipFile]::CreateFromDirectory((Get-Item $backupPath).FullName, $zipPath, 'Optimal', $true)
     Remove-Item -Path $backupPath -Recurse -Force
     
-    Print-Success "Backup saved: $zipPath"
-    return ($serverBackup -or -not $backsUp)
+    if ($whole) { Print-Success "Backup saved: $zipPath" }
+    else { Print-Warning "The backup is incomplete, it lacks: $(Get-BackupLacks $script:SERVER_OUTPUT). Saved as $zipPath" }
+    return $whole
 }
 
 #===============================================================================
@@ -5005,6 +6176,7 @@ function Do-Uninstall {
     
     if ($script:AUTO_MODE -or (Confirm-Action "Create backup before uninstall?")) {
         if ((Do-BackupSilent) -eq $false) {
+            Print-Error "Nothing was removed"
             Press-Enter
             if ($script:AUTO_MODE -or $script:UNINSTALL_MODE) { exit 1 }
             return
@@ -5050,9 +6222,13 @@ function Do-Uninstall {
     Remove-CommandLine
 
     $kept = @()
+    $folder = ""
+    try { $folder = (Resolve-InstallFolder $script:RUSTDESK_PATH).Path } catch { }
+    Unlock-FolderPlaces
     if ($script:PURGE_MODE -or (-not $script:AUTO_MODE -and (Confirm-Action "Remove installation files ($script:RUSTDESK_PATH)?"))) {
         Remove-Item -Path $script:RUSTDESK_PATH -Recurse -Force -ErrorAction SilentlyContinue
         Print-Info "Removed: $script:RUSTDESK_PATH"
+        if ($folder -and -not (Test-Path $script:RUSTDESK_PATH) -and (Get-UncheckedFolders) -contains $folder) { Set-UncheckedFolders @(Get-UncheckedFolders | Where-Object { $_ -ne $folder }) }
     } elseif (Test-Path $script:RUSTDESK_PATH) {
         $kept += "$($script:RUSTDESK_PATH) (keys, database)"
     }
@@ -5212,6 +6388,8 @@ function Do-RebuildGoServer {
         return
     }
 
+    if (-not (Confirm-InstallFolders)) { Press-Enter; return }
+
     # Step 1: Compile
     Print-Step "[1/5] Compiling Go server from source..."
     if (-not (Compile-GoServer)) {
@@ -5232,7 +6410,7 @@ function Do-RebuildGoServer {
     $installedBinary = Join-Path $script:RUSTDESK_PATH "neodesk-server.exe"
     $ts = Get-Date -Format "yyyyMMdd_HHmmss"
     $backupPath = "${installedBinary}.backup.${ts}"
-    if (Test-Path $installedBinary) {
+    if (Test-ProgramFile $installedBinary) {
         Copy-Item -Path $installedBinary -Destination $backupPath -Force -ErrorVariable copyFailed
         if ($copyFailed) {
             Print-Error "The current binary could not be copied, so it stays installed."
@@ -5241,7 +6419,7 @@ function Do-RebuildGoServer {
         }
         Print-Info "Backup: $backupPath"
     } else {
-        Print-Info "No existing binary to backup"
+        Print-Info "No existing binary to go back to"
     }
 
     # Step 3: Stop services
@@ -5250,10 +6428,6 @@ function Do-RebuildGoServer {
 
     # Step 4: Replace binary
     Print-Step "[4/5] Deploying new binary..."
-    if (-not (Test-Path $script:RUSTDESK_PATH)) {
-        New-Item -ItemType Directory -Path $script:RUSTDESK_PATH -Force | Out-Null
-    }
-
     # Verify file is not locked
     if (Test-Path $installedBinary) {
         try {
@@ -5267,7 +6441,10 @@ function Do-RebuildGoServer {
         }
     }
 
-    Copy-Item -Path $newBinary -Destination $installedBinary -Force
+    $script:STAGED_SERVER_BINARY = $newBinary
+    $deployed = Install-StagedBinary -Suffix ".backup.${ts}"
+    $script:STAGED_SERVER_BINARY = ""
+    if (-not $deployed) { Start-Services; Press-Enter; return }
     $size = [math]::Round((Get-Item $installedBinary).Length / 1MB, 2)
     Print-Success "Deployed: $installedBinary ($size MB)"
 
@@ -5289,7 +6466,7 @@ function Do-RebuildGoServer {
             # Stop again
             Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
-            Copy-Item -Path $backupPath -Destination $installedBinary -Force
+            Move-OverFile -Path $backupPath -Destination $installedBinary
             Start-Services
             Start-Sleep -Seconds 3
             $rollbackProcess = Get-Process -Name "neodesk-server" -ErrorAction SilentlyContinue
@@ -5962,7 +7139,7 @@ function Do-ToggleProtocol {
 # rust2go and backup of a SQLite file).
 function Test-BinaryMigrates {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'migrate -mode sqlite2pg' -SimpleMatch -Quiet)
 }
 
@@ -5970,7 +7147,7 @@ function Test-BinaryMigrates {
 # backup, also of PostgreSQL, while the server runs).
 function Test-BinaryBacksUp {
     param([string]$Path = (Get-ServerBinaryPath))
-    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    if (-not (Test-ProgramFile $Path)) { return $false }
     return [bool](Select-String -Path $Path -Pattern 'backup [--out DIR]' -SimpleMatch -Quiet)
 }
 
@@ -6462,6 +7639,7 @@ function Do-RelayNode {
         else { Print-Success "Relay node removed; its key stays in $data (-Purge removes it)" }
         return $true
     }
+    if (-not (Confirm-InstallFolders $script:NODE_PATH)) { return $false }
     $enrolled = Test-Path (Join-Path $data "node.json")
     $old = @{}
     foreach ($line in (Get-ServerServiceEnvironment)) { $pair = $line -split '=', 2; $old[$pair[0]] = $pair[1] }
@@ -6477,7 +7655,12 @@ function Do-RelayNode {
     if (-not (Get-StagedServerBinary)) { return $false }
     $ok = [bool](Select-String -Path $script:STAGED_SERVER_BINARY -Pattern 'NODE_JOIN' -SimpleMatch -Quiet)
     if (-not $ok) { Print-Error "This neodesk-server has no relay node mode yet ($($script:STAGED_SERVER_VERSION))" }
-    if ($ok) { Stop-Service -Name $script:SERVER_SERVICE -Force -ErrorAction SilentlyContinue; $ok = Install-StagedBinary }
+    if ($ok) { $ok = Test-UpdateRoom }
+    if ($ok) {
+        Stop-Service -Name $script:SERVER_SERVICE -Force -ErrorAction SilentlyContinue
+        $ok = Install-StagedBinary
+        if (-not $ok -and $enrolled) { Start-Service -Name $script:SERVER_SERVICE -ErrorAction SilentlyContinue }
+    }
     Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
     if (-not $ok) { return $false }
     New-Item -ItemType Directory -Path $data -Force | Out-Null
@@ -6510,7 +7693,7 @@ function Do-RelayNode {
     # The join string is good for one enrollment: it goes once the node has its node.json
     for ($i = 0; $i -lt 30 -and -not $enrolled; $i++) { Start-Sleep -Seconds 1; $enrolled = Test-Path (Join-Path $data "node.json") }
     if ($enrolled) { Set-ServerServiceEnvironment -Environment @($environment | Where-Object { $_ -notlike "NODE_JOIN=*" }) }
-    if ((Get-Service -Name $script:SERVER_SERVICE).Status -ne 'Running') { Print-Error "The service $($script:SERVER_SERVICE) did not start; its log: $(Get-ServerLogPath)"; return $false }
+    if ((Get-Service -Name $script:SERVER_SERVICE).Status -ne 'Running') { Print-Error "The service $($script:SERVER_SERVICE) did not start; its log: $(Get-ServerLogPath)"; Write-OldProgramHint; return $false }
     if ($enrolled) { Print-Success "Relay node running (LAN $lan, public $(if ($public) { $public } else { 'none' }))" }
     else { Print-Warning "The relay node runs but has not joined its site yet; its log: $(Get-ServerLogPath)" }
     if ($forwarding) { Print-Info "The site's devices: ID server $($lan -replace ':\d+$', ''), Key the central server's key, relay and API empty" }
@@ -6568,6 +7751,7 @@ function Main {
         exit ([int](-not $ok))
     }
 
+    $script:ASK_ABOUT_FOLDERS = $true
     while ($true) {
         $menuLabels = @(
             "Fresh installation`tFull install from scratch",

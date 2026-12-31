@@ -93,6 +93,53 @@ func TestScriptsCarryTheirLinkAndCode(t *testing.T) {
 	}
 }
 
+// TestWhatAJoinCommandNames: with an http link the server's key, and its API
+// address on another host. Nothing with an https link or a text that is no key.
+func TestWhatAJoinCommandNames(t *testing.T) {
+	const (
+		key  = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+		same = "http://desk.lan:21121"
+		api  = "http://192.168.1.5:21121"
+	)
+	plain, _ := ParseConsole("http://desk.lan:5000")
+	secure, _ := ParseConsole("https://desk.example.com")
+	for _, c := range []struct {
+		console  Console
+		key, api string
+		want     JoinServer
+	}{
+		{plain, key, same, JoinServer{Key: key}},
+		{plain, key, "https://DESK.lan/client-api", JoinServer{Key: key}},
+		{plain, key, api, JoinServer{Key: key, API: api}},
+		{plain, key, "HTTP://192.168.1.5:21121/", JoinServer{Key: key, API: api}},
+		{plain, key, "https://api.example.com:443", JoinServer{Key: key, API: "https://api.example.com"}},
+		{plain, key, "https://api.example.com/client-api", JoinServer{Key: key}},
+		{plain, key, "https://api.example.com?a", JoinServer{Key: key}},
+		{plain, key, "https://desk@api.example.com", JoinServer{Key: key}},
+		{plain, key, "192.168.1.5:21121", JoinServer{Key: key}},
+		{plain, key, "", JoinServer{Key: key}},
+		{secure, key, api, JoinServer{}},
+		{plain, "", api, JoinServer{}},
+		{plain, strings.TrimSuffix(key, "="), api, JoinServer{}},
+		{plain, key + "\n", api, JoinServer{}},
+		{plain, "a' b", api, JoinServer{}},
+	} {
+		if got := c.console.JoinServer(c.key, c.api); got != c.want {
+			t.Errorf("%s with key %q and API %q: %+v, want %+v", c.console.Base(), c.key, c.api, got, c.want)
+		}
+	}
+	for _, app := range []string{"", "desktop"} {
+		script := InstallScriptForApp(plain.Base(), "ABCD2345", app, JoinServer{Key: key, API: api})
+		joins := strings.Count(script, `neodesk --join "$BASE/join/$CODE"`)
+		if named := strings.Count(script, `neodesk --join "$BASE/join/$CODE" ${KEY:+--key "$KEY"} ${API:+--api "$API"} </dev/null`+"\n"); joins != 3 || named != joins {
+			t.Errorf("%d of %d joins on Linux name the server", named, joins)
+		}
+		if !strings.Contains(script, "\nKEY='"+key+"'\nAPI='"+api+"'\n") {
+			t.Errorf("the script lacks the key or the API address:\n%s", script)
+		}
+	}
+}
+
 func TestMailEscapesAndCarriesTheLink(t *testing.T) {
 	tr := func(key string, vars map[string]any) string {
 		out := key

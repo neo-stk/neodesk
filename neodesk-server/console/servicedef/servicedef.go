@@ -1,21 +1,17 @@
 // Package servicedef keeps the service definition of the NeoDesk
-// server in shape for the console's settings (the part of
+// server on Windows in shape for the console's settings (the part of
 // services/updateService.js that sanitizeGoServerServiceConfig was): the
-// server's API stays on plain HTTP, the mesh is on, the server reads the
-// console's .env file and keeps its own ports.
+// server's API stays on plain HTTP, the mesh is on, and the billing clock
+// keys of the console's .env are copied into the server's environment.
 //
-// On Linux that is the systemd unit of neodesk-server, rewritten in
-// place and followed by a reload of the units through the privileged
-// helper. On Windows, for a server that NSSM runs, it is the NSSM
-// service's parameters and environment, and the billing clock keys of the
-// console's .env are copied into the server's environment there. The
-// native Windows service (NEODESK_SUPERVISOR=windows-service) and the
-// scheduled task have no NSSM settings, so the check leaves them alone.
+// That is for a server that NSSM runs. The native Windows service
+// (NEODESK_SUPERVISOR=windows-service) and the scheduled task have no NSSM
+// settings, and on Linux the installer writes the systemd unit and the
+// server reads the .env file itself, so the check leaves them alone.
 package servicedef
 
 import (
 	"context"
-	"errors"
 	"os"
 	"strings"
 
@@ -54,29 +50,9 @@ type Options struct {
 	// Exec runs a program without a shell (execFileSync, five seconds).
 	// Nil means RunFile.
 	Exec func(ctx context.Context, name string, args ...string) error
-	// DaemonReload reloads systemd's units through the privileged helper
-	// (lib/privilegedUpdateHelper.js). Nil fails with
-	// ErrNoPrivilegedHelper.
-	DaemonReload func(ctx context.Context) error
-	// Stat, ReadFile and WriteFile reach the files. Nil means the os
-	// package.
-	Stat      func(string) (os.FileInfo, error)
-	ReadFile  func(string) ([]byte, error)
-	WriteFile func(string, []byte) error
-}
-
-// ErrNoPrivilegedHelper is the failure of a units reload without a
-// privileged helper.
-var ErrNoPrivilegedHelper = errors.New("Privileged update failed")
-
-// unitHint is what a refused read or write of the unit adds to its
-// message: the installer's update writes the unit as it should be.
-const unitHint = "Run once as root: sudo neodesk-setup --update"
-
-// allowedUnits are the unit files the privileged helper may touch.
-var allowedUnits = map[string]bool{
-	"/etc/systemd/system/neodesk-server.service":  true,
-	"/etc/systemd/system/neodesk-console.service": true,
+	// Stat and ReadFile reach the files. Nil means the os package.
+	Stat     func(string) (os.FileInfo, error)
+	ReadFile func(string) ([]byte, error)
 }
 
 // Service checks the server's service definition.
@@ -92,17 +68,11 @@ func New(opts Options) *Service {
 	if opts.Exec == nil {
 		opts.Exec = RunFile
 	}
-	if opts.DaemonReload == nil {
-		opts.DaemonReload = func(context.Context) error { return ErrNoPrivilegedHelper }
-	}
 	if opts.Stat == nil {
 		opts.Stat = os.Stat
 	}
 	if opts.ReadFile == nil {
 		opts.ReadFile = os.ReadFile
-	}
-	if opts.WriteFile == nil {
-		opts.WriteFile = func(name string, data []byte) error { return os.WriteFile(name, data, 0o666) }
 	}
 	return &Service{opts: opts}
 }
@@ -111,103 +81,14 @@ func New(opts Options) *Service {
 // changed. It does not fail: what stops it is the result's error.
 func (s *Service) Check(ctx context.Context) Result {
 	result := Result{Changes: []string{}}
-	var err error
-	if s.opts.Windows {
-		err = s.checkWindows(ctx, &result)
-	} else {
-		err = s.checkSystemd(ctx, &result)
+	if !s.opts.Windows {
+		return result
 	}
-	if err != nil {
+	if err := s.checkWindows(ctx, &result); err != nil {
 		message := err.Error()
 		result.Error = &message
 	}
 	return result
-}
-
-// checkSystemd is the Linux side: the unit of the server service.
-func (s *Service) checkSystemd(ctx context.Context, result *Result) error {
-	name := s.opts.ServerService
-	out, err := s.opts.Shell(ctx, "systemctl show "+shellQuote(name)+" --property=FragmentPath --value 2>/dev/null || true")
-	if err != nil {
-		return err
-	}
-	fragment := jsTrim(out)
-	if fragment == "" {
-		fragment = "/etc/systemd/system/" + name + ".service"
-	}
-	if _, err := s.opts.Stat(fragment); err != nil {
-		return nil
-	}
-	data, err := s.opts.ReadFile(fragment)
-	if err != nil {
-		return s.privilegedError(err, fragment, "Run the update preparation step as root.")
-	}
-	original := advancedconfig.DecodeUTF8(data)
-	clean := StripIncompatibleGoAPITLSArgs(original, false)
-	clean = strings.ReplaceAll(clean, "Environment=HBBS_API_URL=https://localhost", "Environment=HBBS_API_URL=http://localhost")
-	clean = strings.ReplaceAll(clean, "Environment=NEODESK_API_URL=https://localhost", "Environment=NEODESK_API_URL=http://localhost")
-
-	if lineStarting(clean, "Environment=MESH_ENABLED=") < 0 {
-		clean = insertServiceLine(clean, "Environment=MESH_ENABLED=Y")
-		result.NeedsRestart = true
-		result.Changes = append(result.Changes, "set MESH_ENABLED=Y in neodesk-server systemd unit")
-	}
-	if text, changed := EnsureGoServerEnvironmentFile(clean, s.opts.ConsoleEnvPath); changed {
-		clean = text
-		result.NeedsRestart = true
-		result.Changes = append(result.Changes, "set EnvironmentFile for console .env on neodesk-server systemd unit")
-	}
-	if text, changed := EnsureGoServerSignalRelayPorts(clean); changed {
-		clean = text
-		result.NeedsRestart = true
-		result.Changes = append(result.Changes, "set SIGNAL_PORT=21116 / RELAY_PORT=21117 / GO_API_PORT=21114 on neodesk-server systemd unit")
-	}
-
-	if clean == original {
-		return nil
-	}
-	if err := s.opts.WriteFile(fragment, []byte(clean)); err != nil {
-		return s.privilegedError(err, fragment, "")
-	}
-	if err := s.opts.DaemonReload(ctx); err != nil {
-		return err
-	}
-	result.Changed = true
-	mesh := false
-	for _, change := range result.Changes {
-		if strings.Contains(change, "MESH_ENABLED") {
-			mesh = true
-		}
-	}
-	if !mesh {
-		result.Changes = append(result.Changes, "patched neodesk-server systemd unit")
-	}
-	return nil
-}
-
-// privilegedError adds the hint to a refused read or write of the unit.
-// otherHint is what a refused read of a file the helper may not touch
-// gets; a write always gets the unit hint.
-func (s *Service) privilegedError(err error, path, otherHint string) error {
-	err = fileError(err, path)
-	if !errors.Is(err, os.ErrPermission) && !isEPERM(err) {
-		return err
-	}
-	hint := unitHint
-	if otherHint != "" && !s.isAllowedUnit(path) {
-		hint = otherHint
-	}
-	return errors.New(err.Error() + ". " + hint)
-}
-
-// isAllowedUnit is isAllowedSystemdUnitPath: an absolute path that is,
-// after its links, one of the two unit files.
-func (s *Service) isAllowedUnit(path string) bool {
-	trimmed := jsTrim(path)
-	if !strings.HasPrefix(trimmed, "/") {
-		return false
-	}
-	return allowedUnits[cleanPath(trimmed)]
 }
 
 // checkWindows is the Windows side: the NSSM services. A server that
@@ -371,9 +252,4 @@ func splitCRLF(text string) []string {
 		lines[i] = strings.TrimSuffix(lines[i], "\r")
 	}
 	return lines
-}
-
-// shellQuote quotes a value for a POSIX shell.
-func shellQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }

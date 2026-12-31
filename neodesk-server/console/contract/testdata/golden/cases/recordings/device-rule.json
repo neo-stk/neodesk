@@ -46,7 +46,9 @@
      "must_record": false,
      "policy_forbids": false,
      "retention_days": 90,
+     "sealed_piece_max_bytes": 4000000,
      "source": "default",
+     "takes_sealed_recordings": true,
      "watermark": false
     }
    }

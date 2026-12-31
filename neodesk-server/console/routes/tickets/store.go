@@ -78,6 +78,12 @@ const (
 	sourceDevice = "device"
 	// sourceMail: a mail to a mailbox of the mail intake
 	sourceMail = "mail"
+	// sourceSync: an external ticket system synced via console/ticketsync
+	sourceSync = "sync"
+	// sourceSyncOther is from_kind of a synced comment no agent of that
+	// system wrote: the console shows it, the app on the computer doesn't.
+	// Read back, it is "sync" with consoleOnly.
+	sourceSyncOther = "sync_other"
 )
 
 // id is the ticket's id as a statement parameter.
@@ -113,9 +119,8 @@ const maxListed = 500
 // listTickets returns the tickets that pass every filter and whose title
 // or description holds the search text, newest first and maxListed at
 // most; tickets of the same second by their id. search is undefined for a
-// list without a search. A limited scope keeps the tickets of its devices
-// and those of no device.
-func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsbind.Value, scope *access.DeviceScope) ([]ticket, error) {
+// list without a search. reach keeps the tickets the account reads.
+func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsbind.Value, reach access.TicketReach) ([]ticket, error) {
 	where := "WHERE 1=1"
 	var values []jsbind.Value
 	placeholders := 0
@@ -124,10 +129,10 @@ func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsb
 		values = append(values, f.value)
 		placeholders++
 	}
-	scoped, ids := inScope(scope)
+	scoped, scopeValues := inReach(reach)
 	where += scoped
-	values = append(values, ids...)
-	placeholders += len(ids)
+	values = append(values, scopeValues...)
+	placeholders += len(scopeValues)
 	if !search.IsUndefined() {
 		// Only a text is searched for; any other value matches everything
 		pattern := jsbind.String("%" + store.EscapeLike(search.Str()) + "%")
@@ -171,7 +176,7 @@ type ticketStats struct {
 
 // countTickets counts every ticket, or with assignee set the tickets
 // assigned to it.
-func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, scope *access.DeviceScope) (ticketStats, error) {
+func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, reach access.TicketReach) (ticketStats, error) {
 	var s ticketStats
 	query := `SELECT COUNT(*),
 		COUNT(CASE WHEN status = 'open' THEN 1 END),
@@ -184,9 +189,9 @@ func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, scop
 		query += " AND assigned_to = ?"
 		values = append(values, assignee)
 	}
-	scoped, ids := inScope(scope)
+	scoped, scopeValues := inReach(reach)
 	query += scoped
-	values = append(values, ids...)
+	values = append(values, scopeValues...)
 	args, err := jsbind.Args(db.Dialect(), len(values), values...)
 	if err != nil {
 		return s, fmt.Errorf("count tickets: %w", err)
@@ -198,23 +203,25 @@ func countTickets(ctx context.Context, db *store.DB, assignee jsbind.Value, scop
 	return s, nil
 }
 
-// inScope is the condition that keeps the tickets of a limited scope's
-// devices and those of no device, with its values; "" for no limit.
-func inScope(scope *access.DeviceScope) (string, []jsbind.Value) {
-	if scope.Unlimited() {
+// inReach is the condition that keeps the tickets an account reads, with
+// its values; "" for an account that reads all.
+func inReach(reach access.TicketReach) (string, []jsbind.Value) {
+	devices, args := "", []any{}
+	if ids := reach.Scope.IDs(); len(ids) > 0 {
+		devices = "device_id IN (?" + strings.Repeat(", ?", len(ids)-1) + ")"
+		for _, id := range ids {
+			args = append(args, id)
+		}
+	}
+	condition, args := reach.Where(devices, args)
+	if condition == "" {
 		return "", nil
 	}
-	ids := scope.IDs()
-	values := make([]jsbind.Value, len(ids))
-	marks := make([]string, len(ids))
-	for i, id := range ids {
-		values[i], marks[i] = jsbind.String(id), "?"
+	values := make([]jsbind.Value, len(args))
+	for i, arg := range args {
+		values[i] = jsbind.String(arg.(string))
 	}
-	condition := " AND (device_id IS NULL OR device_id = ''"
-	if len(ids) > 0 {
-		condition += " OR device_id IN (" + strings.Join(marks, ", ") + ")"
-	}
-	return condition + ")", values
+	return " AND " + condition, values
 }
 
 // newTicket is what a ticket is made from. Empty values have been
@@ -266,6 +273,12 @@ func createTicket(ctx context.Context, db *store.DB, data newTicket) (jsbind.Cel
 			"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at, source, reporter, requester_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
 			jsbind.String(sourceMail), data.Reporter.Or(jsbind.Null), data.RequesterEmail.Or(jsbind.Null))
+	}
+	if data.Source == sourceSync {
+		return insertRow(ctx, db, "create ticket",
+			"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at, source, reporter, requester_email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			data.Title, data.Description, data.Priority, data.Category, data.DeviceID, data.CreatedBy, data.AssignedTo, data.SLADueAt,
+			jsbind.String(sourceSync), data.Reporter.Or(jsbind.Null), data.RequesterEmail.Or(jsbind.Null))
 	}
 	return insertRow(ctx, db, "create ticket",
 		"INSERT INTO tickets (title, description, priority, category, device_id, created_by, assigned_to, sla_due_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -379,7 +392,12 @@ type comment struct {
 	// EditedAt is when its author last changed the text, null while it
 	// was never edited
 	EditedAt store.Time `json:"edited_at"`
+	// consoleOnly keeps a public comment from the ticket's computer
+	consoleOnly bool
 }
+
+// forComputer reports whether the app on the ticket's computer gets it.
+func (c comment) forComputer() bool { return !c.IsInternal.True() && !c.consoleOnly }
 
 // ticketComments lists a ticket's comments, oldest first.
 func ticketComments(ctx context.Context, db *store.DB, ticketID jsbind.Value) ([]comment, error) {
@@ -399,6 +417,9 @@ func ticketComments(ctx context.Context, db *store.DB, ticketID jsbind.Value) ([
 		if err := rows.Scan(&c.ID, &c.TicketID, &c.Author, &c.Body, &c.IsInternal, &c.CreatedAt, &c.From, &c.EditedAt); err != nil {
 			return nil, fmt.Errorf("%s: %w", doing, err)
 		}
+		if c.From == sourceSyncOther {
+			c.From, c.consoleOnly = sourceSync, true
+		}
 		comments = append(comments, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -408,8 +429,8 @@ func ticketComments(ctx context.Context, db *store.DB, ticketID jsbind.Value) ([
 }
 
 // addComment inserts a comment, moves the ticket's time of change and
-// returns the comment's id. from is sourceStaff, sourceDevice or
-// sourceMail.
+// returns the comment's id. from is sourceStaff, sourceDevice, sourceMail,
+// sourceSync or sourceSyncOther.
 func addComment(ctx context.Context, db *store.DB, ticketID jsbind.Value, author, body string, internal bool, from string) (jsbind.Cell, error) {
 	flag := jsbind.Bool(internal)
 	if !db.IsPostgres() {
@@ -420,7 +441,7 @@ func addComment(ctx context.Context, db *store.DB, ticketID jsbind.Value, author
 	}
 	insert := "INSERT INTO ticket_comments (ticket_id, author, body, is_internal) VALUES (?, ?, ?, ?)"
 	values := []jsbind.Value{ticketID, jsbind.String(author), jsbind.String(body), flag}
-	if from == sourceDevice || from == sourceMail {
+	if from != sourceStaff {
 		insert = "INSERT INTO ticket_comments (ticket_id, author, body, is_internal, from_kind) VALUES (?, ?, ?, ?, ?)"
 		values = append(values, jsbind.String(from))
 	}
@@ -482,6 +503,15 @@ func editComment(ctx context.Context, db *store.DB, id, ticketID jsbind.Value, b
 		return fmt.Errorf("edit comment %s: %w", id.ToString(), err)
 	}
 	return touchTicket(ctx, db, ticketID)
+}
+
+// deleteAttachment removes the row of an attachment, not its file.
+func deleteAttachment(ctx context.Context, db *store.DB, id jsbind.Value) error {
+	args, err := jsbind.Args(db.Dialect(), 1, id)
+	if err == nil {
+		_, err = db.Exec(ctx, "DELETE FROM ticket_attachments WHERE id = ?", args...)
+	}
+	return err
 }
 
 // deleteComment removes a comment and moves its ticket's time of change.

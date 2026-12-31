@@ -229,6 +229,11 @@ var fixedSteps = []fixedStep{
 	{"node", "201 POST /api/device-groups {} as admin", "sweep group name"},
 	{"node", `202 POST /api/device-groups {"name":"  "} as admin`, "sweep group name"},
 	{"node", "209 POST /api/device-groups [1] as admin", "sweep group name"},
+	// The test of a remote target is part of adding and changing one and
+	// asks remote_target.edit, which an operator has not.
+	{"node", `98 POST /api/remote-targets/test {"host":"h.example.invalid"} as operator`, "remote target test"},
+	// A rename the server refuses is an error without an audit entry.
+	{"node", `254 POST /api/devices/C1003/rename {"display_name":"x"} as admin`, "refused rename"},
 }
 
 // fixedStep is a step of a recording that the fix of a bug changed. The

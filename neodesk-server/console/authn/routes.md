@@ -279,12 +279,12 @@ value is text, or a list or an object when the address has `device_id[]=`
 or `device_id[x]=` (Express parsed those): build that claim with
 `ClaimFromJSON` from the parsed query.
 
-The 41 routes with `requireDeviceToken`, 19 of them also with
+The 37 routes with `requireDeviceToken`, 19 of them also with
 `requireTokenDeviceMatch` (marked `+match`), mounts as in the inventory:
 
 | File | Routes |
 |---|---|
-| `bd-api.routes.js` | `POST /api/nd/heartbeat` +match, `POST /api/nd/remote-agent-token` +match, `GET` and `DELETE /api/nd/session/:id`, `GET /api/nd/peers`, `GET /api/nd/peer/:id`, `POST /api/nd/help-request` +match, `POST /api/nd/chat/send` +match, `GET /api/nd/chat/history` +match |
+| `bd-api.routes.js` | `POST /api/nd/heartbeat` +match, `POST /api/nd/remote-agent-token` +match, `POST /api/nd/help-request` +match, `POST /api/nd/chat/send` +match, `GET /api/nd/chat/history` +match |
 | `activity.routes.js` | `POST /api/nd/activity` +match, `POST /api/activity/activity` +match |
 | `automation.routes.js` | `GET /api/nd/commands`, `POST /api/nd/commands/:id/result`, `POST /api/automation/commands/:id/result` (`GET /api/automation/commands` is shadowed); the Go console has none of them since #856, where commands go out as fleet tasks |
 | `dataguard.routes.js` | `GET /api/nd/dlp-policies`, `POST /api/nd/dlp-events`, and both under `/api/dataguard` |

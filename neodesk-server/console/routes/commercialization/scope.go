@@ -24,6 +24,8 @@ import (
 //	the contracts list                the contracts of a device in the scope, of a
 //	                                  device group or folder open to the account, and
 //	                                  of an organization with a device in the scope
+//	a package's month                 worked out over those contracts: the API server
+//	                                  gets them as contract_ids
 //	check, sessions/pending           403 for a device_id outside it, no call
 //	a session's work report           403 unless the API server knows the session
 //	                                  (GET /api/billing/sessions/{id}) and its device
@@ -149,9 +151,17 @@ func sessionInScope(scope *access.DeviceScope, session *goapi.Object) bool {
 // account with a limit: the contracts whose target is in its scope
 // (contractTargets).
 func (h *handlers) contractsInScope(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) {
-	resp := h.call(w, r, withSearch(goapipath.Fixed("/billing/contracts"), search(r)))
+	if resp, data := h.keptContracts(w, r, scope, search(r)); resp != nil {
+		goapipath.WriteJSON(w, r, resp.Status, data)
+	}
+}
+
+// keptContracts asks the API server for the contracts and keeps the ones in
+// the scope. It answers a failure itself and returns nil.
+func (h *handlers) keptContracts(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope, query string) (*goapi.Response, any) {
+	resp := h.call(w, r, withSearch(goapipath.Fixed("/billing/contracts"), query))
 	if resp == nil {
-		return
+		return nil, nil
 	}
 	data := resp.Data()
 	targets := contractTargets{h: h, r: r, scope: scope, orgs: map[string]bool{}}
@@ -159,9 +169,31 @@ func (h *handlers) contractsInScope(w http.ResponseWriter, r *http.Request, scop
 	if targets.err != nil {
 		h.log.Error("Billing contract scope error:", targets.err)
 		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
-		return
+		return nil, nil
 	}
-	goapipath.WriteJSON(w, r, resp.Status, data)
+	return resp, data
+}
+
+// previewInScope answers the month of a package for an account with a
+// limit, worked out over the contracts in its scope, which the API server
+// gets as contract_ids.
+func (h *handlers) previewInScope(pattern string) http.HandlerFunc {
+	return h.scoped(h.withQuery(pattern), func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) {
+		resp, data := h.keptContracts(w, r, scope, "")
+		if resp == nil {
+			return
+		}
+		ids := []string{}
+		keepMember(data, "contracts", func(contract *goapi.Object) bool {
+			ids = append(ids, text(contract, "id"))
+			return true
+		})
+		query := url.Values{"contract_ids": {strings.Join(ids, ",")}}.Encode()
+		if own := withoutParameter(search(r), "contract_ids"); own != "" {
+			query = own + "&" + query
+		}
+		goapipath.ProxyToGo(h.api, w, r, http.MethodGet, withSearch(goapipath.PathOf(r, pattern), "?"+query))
+	})
 }
 
 // contractTargets decides which contracts an account with a limit sees:

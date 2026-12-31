@@ -18,20 +18,22 @@ let rule: { must_record: boolean; may_record: boolean; mode: string; watermark?:
 let ruleError: unknown = null;
 let startError: unknown = null;
 const started: unknown[] = [];
+const answerRule = async () => {
+	if (ruleError) throw ruleError;
+	return {
+		device_id: '1',
+		source: 'org',
+		source_id: 'acme',
+		policy_forbids: false,
+		retention_days: 90,
+		...rule
+	};
+};
 
 vi.mock('../../../src/lib/api/recordings.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/recordings.ts')>()),
-	getRule: vi.fn(async () => {
-		if (ruleError) throw ruleError;
-		return {
-			device_id: '1',
-			source: 'org',
-			source_id: 'acme',
-			policy_forbids: false,
-			retention_days: 90,
-			...rule
-		};
-	}),
+	getRule: vi.fn(answerRule),
+	getGuestRule: vi.fn(answerRule),
 	startRecording: vi.fn(async (body: unknown) => {
 		if (startError) throw startError;
 		started.push(body);
@@ -44,6 +46,7 @@ vi.mock('../../../src/lib/api/recordings.ts', async (orig) => ({
 const words = await import('../../../src/lib/recordings/words.ts');
 const provider = await import('../../../src/lib/remote/recording/provider.ts');
 const tap = await import('../../../src/lib/remote/recording/tap.ts');
+const { recordedConnect } = await import('../../../src/lib/remote/recording/connect.ts');
 
 afterEach(() => {
 	rule = { must_record: false, may_record: true, mode: 'on_request' };
@@ -150,5 +153,28 @@ describe('the rule before a session opens', () => {
 		provider.forgetRules();
 		ruleError = new ApiError('not found', 404);
 		await expect(tap.requireRecording(session)).resolves.toBeUndefined();
+	});
+
+	test('a terminal whose rule the account may not read never connects', async () => {
+		ruleError = new ApiError('You are not allowed to do this.', 403);
+		const inner = vi.fn();
+		const status = vi.fn();
+		const connect = recordedConnect(inner, () => session);
+		await connect({ status } as unknown as Parameters<typeof connect>[0]);
+		expect(inner).not.toHaveBeenCalled();
+		expect(status).toHaveBeenCalledExactlyOnceWith('error', 'You are not allowed to do this.');
+	});
+
+	test('a rule the account may not read refuses the session and says why', async () => {
+		ruleError = new ApiError('You are not allowed to do this.', 403);
+		for (const opts of [{}, { guest: true }]) {
+			const err = await provider
+				.prepare({ kind: 'screen', deviceId: '1', sessionId: '' }, opts)
+				.catch((e: unknown) => e);
+			expect(err).toBeInstanceOf(tap.RecordingUnavailable);
+			expect((err as Error).message).toBe('You are not allowed to do this.');
+		}
+		await expect(tap.requireRecording(session)).rejects.toBeInstanceOf(tap.RecordingUnavailable);
+		expect(started).toEqual([]);
 	});
 });

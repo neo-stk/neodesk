@@ -1,7 +1,7 @@
 <!--
   Server › Backups › Before updates: the copies of the files each update
   replaced (old settings.js loadUpdateBackups), each with Restore these
-  files and Delete. How many to keep and "Delete older update backups now"
+  files (for super admins) and Delete. How many to keep and "Delete older update backups now"
   are the page's (BackupTab: the setting in its draft, the action in its
   danger zone); the page hears the list through `onlist` and asks for it
   again by changing `reload`.
@@ -23,6 +23,7 @@
 	import RowList from '#lib/ui/RowList.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Time from '#lib/ui/Time.svelte';
+	import { session } from '#lib/state/session.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { awaitRestart, consoleVersionNow, restartBlocked, sleepMs } from './updates.ts';
@@ -141,9 +142,11 @@
 						{t('updates.files')}, {formatBytes(b.size_bytes ?? 0)}
 					{/snippet}
 					{#snippet end()}
-						<Button size="sm" busy={busy === b.name} onclick={() => void restore(b.name)}
-							>{t('settings.updates_tab.restore_files')}</Button
-						>
+						{#if session.isSuperAdmin}<Button
+								size="sm"
+								busy={busy === b.name}
+								onclick={() => void restore(b.name)}>{t('settings.updates_tab.restore_files')}</Button
+							>{/if}
 						<Button
 							size="sm"
 							variant="danger-quiet"

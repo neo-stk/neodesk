@@ -95,6 +95,21 @@ func (r record) number(column string) jsbind.Value {
 	return jsbind.Undefined
 }
 
+// limit returns the threshold of a rule, which PostgreSQL has as a decimal
+// number (row reads that one in its own type).
+func (r record) limit() jsbind.Value {
+	for i, name := range r.columns {
+		if name != "condition_value" {
+			continue
+		}
+		var n float64
+		if text, err := r.values[i].(json.Marshaler).MarshalJSON(); err == nil && json.Unmarshal(text, &n) == nil {
+			return jsbind.Number(n)
+		}
+	}
+	return jsbind.Undefined
+}
+
 // text returns a column as JavaScript prints it inside a text.
 func (r record) text(column string) string { return r.number(column).ToString() }
 
@@ -305,14 +320,17 @@ func deleteRule(ctx context.Context, db *store.DB, id jsbind.Value) error {
 	if err := q.exec(ctx, db, "delete alert rule "+id.ToString()); err != nil {
 		return err
 	}
-	for _, table := range []string{"maintenance_snoozes", "maintenance_quiet_hours", "maintenance_alert_marks"} {
+	for _, table := range []string{"maintenance_snoozes", "maintenance_quiet_hours", "maintenance_alert_marks", "maintenance_summary_queue"} {
 		var del query
 		del.add("DELETE FROM "+table+" WHERE rule_id = ?", jsbind.Number(id.ToNumber()))
 		if err := del.exec(ctx, db, "delete the maintenance rows of alert rule "+id.ToString()); err != nil {
 			return err
 		}
 	}
-	return nil
+	if err := alerts.ForgetStretches(ctx, db, int64(id.ToNumber())); err != nil {
+		return err
+	}
+	return alerts.ForgetWazuhRule(ctx, db, int64(id.ToNumber()))
 }
 
 // alertFilter narrows the alert history. A text that is
@@ -446,7 +464,7 @@ func listAlertRows(ctx context.Context, db *store.DB, filter alertFilter) ([]rec
 // withMarks adds what maintenance_alert_marks says about the alerts.
 func withMarks(ctx context.Context, db *store.DB, alerts []record) ([]record, error) {
 	var q query
-	q.add("SELECT alert_id, kind, window_id, window_name FROM maintenance_alert_marks WHERE alert_id IN (0")
+	q.add("SELECT alert_id, kind, window_id, window_name FROM maintenance_alert_marks WHERE kind <> 'mail' AND alert_id IN (0")
 	for _, a := range alerts {
 		q.add(", ?", a.number("id"))
 	}
@@ -560,6 +578,8 @@ func deleteCommand(ctx context.Context, db *store.DB, id jsbind.Value) error {
 // "" does not filter.
 type commandFilter struct {
 	DeviceID, Status string
+	// Open keeps the list to the commands that have not ended
+	Open bool
 	// Limited keeps the list to the commands of Devices, the device scope
 	// of an account that has a limit
 	Limited bool
@@ -582,6 +602,9 @@ func listCommands(ctx context.Context, db *store.DB, filter commandFilter) ([]re
 	}
 	if filter.Status != "" {
 		q.add(" AND status = ?", jsbind.String(filter.Status))
+	}
+	if filter.Open {
+		q.add(" AND status IN ('pending', 'running')")
 	}
 	if filter.Limited {
 		q.add(" AND device_id IN (''")

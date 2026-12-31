@@ -22,6 +22,7 @@ vi.mock('#lib/api/settings.ts', async (orig) => ({
 	downloadFont: vi.fn(async () => true)
 }));
 
+import { searchFonts, type FontInfo } from '../../../src/lib/api/settings.ts';
 import FontPicker from '../../../src/lib/settings/FontPicker.svelte';
 
 afterEach(cleanup);
@@ -74,6 +75,26 @@ describe('font picker with the keyboard', () => {
 		await vi.waitFor(() => expect(field).toHaveAttribute('aria-expanded', 'true'));
 		await user.keyboard('{Escape}');
 		expect(field).toHaveAttribute('aria-expanded', 'false');
+	});
+});
+
+describe('fonts that come late', () => {
+	test.each([
+		['Tab', '{Tab}'],
+		['Escape', '{Escape}']
+	])('%s before the fonts are there keeps the list closed', async (_, key) => {
+		let answer: (fonts: FontInfo[]) => void = () => {};
+		vi.mocked(searchFonts).mockImplementationOnce(() => new Promise((done) => (answer = done)));
+		const user = userEvent.setup();
+		const after = document.createElement('button');
+		render(FontPicker, { slot: 'heading', value: '', source: 'google', category: '', canEdit: true });
+		document.body.appendChild(after);
+		await user.tab();
+		await user.keyboard(key);
+		answer([{ family: 'Late', category: 'serif', downloaded: false }]);
+		await new Promise((done) => setTimeout(done));
+		expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+		after.remove();
 	});
 });
 

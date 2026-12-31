@@ -74,6 +74,7 @@
 		rich_approve: boolean;
 		tag_picker: boolean;
 		scope: 'open' | 'restricted';
+		tickets_for_all: boolean;
 		availability_enabled: boolean;
 		availability_days: number | null;
 		key_check: boolean;
@@ -87,7 +88,7 @@
 		approvals: ['rich_approve', 'tag_picker'],
 		keycheck: ['key_check'],
 		kx: ['min_kx'],
-		scope: ['scope'],
+		scope: ['scope', 'tickets_for_all'],
 		availability: ['availability_enabled', 'availability_days']
 	};
 	const TITLES: Record<Part, [string, string]> = {
@@ -113,6 +114,7 @@
 			rich_approve: true,
 			tag_picker: true,
 			scope: 'open',
+			tickets_for_all: true,
 			availability_enabled: false,
 			availability_days: 30,
 			key_check: false,
@@ -123,6 +125,7 @@
 			rich_approve: { label: t('settings.enrollment_rich_approve'), format: onOff },
 			tag_picker: { label: t('settings.enrollment_tag_picker'), format: onOff },
 			scope: { label: t('settings.device_scope_title'), format: scopeName },
+			tickets_for_all: { label: t('settings.general.tickets_for_all'), format: onOff },
 			availability_enabled: { label: t('settings.availability_history_enable'), format: onOff },
 			availability_days: { label: t('settings.general.retention_label') },
 			key_check: { label: tf('settings.server_key.require_label', 'Require the server key'), format: onOff },
@@ -164,7 +167,8 @@
 				join_mode: mode === 'managed' || mode === 'locked' ? mode : 'open',
 				rich_approve: enrollment.rich_approve !== false,
 				tag_picker: enrollment.tag_picker !== false,
-				scope,
+				scope: scope.mode,
+				tickets_for_all: scope.tickets_without_device === 'all',
 				availability_enabled: availability.enabled === true,
 				availability_days: Number(availability.retention_days) || 30,
 				key_check: check.enforced,
@@ -185,7 +189,11 @@
 			await saveEnrollment({ rich_approve: values.rich_approve, tag_picker: values.tag_picker });
 		else if (part === 'keycheck') keyCheck = await saveServerKeyCheck(values.key_check);
 		else if (part === 'kx') kx = await saveKeyExchange(Number(values.min_kx));
-		else if (part === 'scope') await saveDeviceScope(values.scope);
+		else if (part === 'scope')
+			await saveDeviceScope({
+				mode: values.scope,
+				tickets_without_device: values.tickets_for_all ? 'all' : 'own'
+			});
 		else await saveAvailabilityHistory(values.availability_enabled, Number(values.availability_days));
 	}
 
@@ -563,6 +571,14 @@
 							/>{/if}
 					{/snippet}
 				</SettingRow>
+				<SettingRow
+					id="tickets-for-all"
+					label={t('settings.general.tickets_for_all')}
+					help={t('settings.general.tickets_for_all_help')}
+					checked={v.tickets_for_all}
+					onchange={(on) => draft.set('tickets_for_all', on)}
+					changed={draft.isChanged('tickets_for_all')}
+				/>
 			</SettingsGroup>
 
 			<SettingsGroup

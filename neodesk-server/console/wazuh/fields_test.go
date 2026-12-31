@@ -239,6 +239,15 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 		if got := keptValuesText(t, df, acme.ID); len(got) == 0 {
 			t.Fatal("no values before the organization went")
 		}
+		// An organizations table that can't be read for a moment releases
+		// nothing and lets nobody change the fields
+		fl.exec(`ALTER TABLE organizations RENAME TO organizations_away`)
+		fl.s.PruneOrganizations(ctx)
+		keeps := fl.s.Keeps(ctx, db, keeperOf(acme.ID))
+		fl.exec(`ALTER TABLE organizations_away RENAME TO organizations`)
+		if got := keptValuesText(t, df, acme.ID); len(got) == 0 || !keeps {
+			t.Fatalf("after a failed read of the organization: values %v, kept %v", got, keeps)
+		}
 		fl.exec(`DELETE FROM org_devices WHERE org_id = 'acme'`)
 		fl.exec(`DELETE FROM organizations WHERE id = 'acme'`)
 		if !fl.s.Keeps(context.Background(), db, keeperOf(other.ID)) || fl.s.Keeps(ctx, db, keeperOf(acme.ID)) {

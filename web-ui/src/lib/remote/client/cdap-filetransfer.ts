@@ -72,23 +72,26 @@ interface CDAPFileListItem {
 
 interface CDAPFileList {
 	type: 'file_list';
-	path: string;
+	data: { path: string };
 }
 
 interface CDAPFileRead {
 	type: 'file_read';
-	path: string;
-	request_id: string;
+	data: { path: string; request_id: string };
 }
 
 interface CDAPFileWrite {
 	type: 'file_write';
-	path: string;
-	/** The file's bytes as base64 */
-	data: string;
+	data: {
+		path: string;
+		request_id: string;
+		/** The file's bytes as base64 */
+		data: string;
+		done: true;
+	};
 }
 
-/** What the client asks on the files socket */
+/** What the client asks on the files socket: the server hands `data` to the device */
 export type CDAPFileRequest = CDAPFileList | CDAPFileRead | CDAPFileWrite;
 
 /** The parsed value's fields; a value that is not an object has none */
@@ -113,7 +116,7 @@ export class CDAPFileTransfer {
 	_connected: boolean;
 	_currentPath: string;
 	_entries: CDAPFileEntry[];
-	/** Download callbacks by request_id, until the file_read_response */
+	/** The transfers whose answer is still out, by request_id: called with it, or with an error */
 	_pending: Record<string, (msg: CDAPFileMessage) => void>;
 	_nextId: number;
 	_enabled: boolean;
@@ -142,6 +145,9 @@ export class CDAPFileTransfer {
 	}
 	get enabled(): boolean {
 		return this._enabled;
+	}
+	get showHidden(): boolean {
+		return this._showHidden;
 	}
 
 	_needsFileConnection(): boolean {
@@ -198,10 +204,13 @@ export class CDAPFileTransfer {
 			};
 			ws.onclose = () => {
 				clearTimeout(timer);
+				reject(new Error('File transfer connection closed'));
+				// close() let go of this socket already, and a newer one may be in use
+				if (this._ws !== ws) return;
 				this._connected = false;
 				this._ws = null;
 				this._connectPromise = null;
-				reject(new Error('File transfer connection closed'));
+				this._failPending('File transfer connection closed');
 			};
 		});
 		return this._connectPromise;
@@ -215,6 +224,22 @@ export class CDAPFileTransfer {
 		return false;
 	}
 
+	/** Hands an answer to its transfer; false when it belongs to none */
+	_answer(requestId: string | undefined, msg: CDAPFileMessage): boolean {
+		if (!requestId || !Object.prototype.hasOwnProperty.call(this._pending, requestId)) return false;
+		const cb = this._pending[requestId];
+		Reflect.deleteProperty(this._pending, requestId);
+		cb?.(msg);
+		return true;
+	}
+
+	/** Ends every transfer that waits for an answer; false when none did */
+	_failPending(error: unknown): boolean {
+		const ids = Object.keys(this._pending);
+		for (const id of ids) this._answer(id, { error });
+		return ids.length > 0;
+	}
+
 	_handleMessage(msg: CDAPFileMessage): void {
 		switch (msg.type) {
 			case 'ready':
@@ -222,31 +247,28 @@ export class CDAPFileTransfer {
 			case 'file_list_response':
 				this._onList(msg);
 				break;
-			case 'file_read_response': {
-				const requestId = msg.request_id;
-				if (requestId && typeof requestId === 'string' && /^[\w-]{1,64}$/.test(requestId)) {
-					const cb = Object.prototype.hasOwnProperty.call(this._pending, requestId)
-						? this._pending[requestId]
-						: null;
-					if (typeof cb === 'function') {
-						cb(msg);
-						Reflect.deleteProperty(this._pending, requestId);
-					}
-				}
+			case 'file_read_response':
+				this._answer(text(msg.request_id), msg);
 				break;
-			}
 			case 'file_write_response':
-			case 'file_delete_response':
-				if (msg.error) {
+			case 'file_delete_response': {
+				// A device that leaves out the request_id answers the uploads in their order
+				const requestId =
+					text(msg.request_id) || Object.keys(this._pending).find((id) => id.startsWith('up_'));
+				if (!this._answer(requestId, msg) && msg.error) {
 					this._emit('file_transfer_error', { id: 0, error: msg.error });
-				} else {
+				}
+				if (!msg.error) {
 					this._emit('file_action');
 					this.browseDir(this._currentPath);
 				}
 				break;
-			case 'error':
-				this._emit('file_transfer_error', { id: 0, error: msg.error || 'Unknown error' });
+			}
+			case 'error': {
+				const error = msg.error || 'Unknown error';
+				if (!this._failPending(error)) this._emit('file_transfer_error', { id: 0, error });
 				break;
+			}
 			default:
 				break;
 		}
@@ -279,7 +301,7 @@ export class CDAPFileTransfer {
 		this.ensureConnected()
 			.then(() => {
 				this._currentPath = dir;
-				this._send({ type: 'file_list', path: dir });
+				this._send({ type: 'file_list', data: { path: dir } });
 			})
 			.catch((err: unknown) => {
 				this._emit('file_connect_error', { error: errorMessage(err) || String(err) });
@@ -351,7 +373,7 @@ export class CDAPFileTransfer {
 						this._emit('file_transfer_error', { id, error: errorMessage(err) || String(err) });
 					}
 				};
-				this._send({ type: 'file_read', path: full, request_id: requestId });
+				this._send({ type: 'file_read', data: { path: full, request_id: requestId } });
 			})
 			.catch((err: unknown) => {
 				this._emit('file_transfer_error', { id, error: errorMessage(err) || String(err) });
@@ -363,6 +385,7 @@ export class CDAPFileTransfer {
 		const id = this._nextId++;
 		const base = remotePath || this._currentPath || '/';
 		const full = (base.replace(/\/$/, '') + '/' + file.name).replace(/\/+/g, '/');
+		const requestId = 'up_' + id + '_' + Date.now();
 
 		this._emit('file_transfer_start', {
 			id,
@@ -381,13 +404,18 @@ export class CDAPFileTransfer {
 						transferred: file.size || 0,
 						total: file.size || 0
 					});
-					const ok = this._send({ type: 'file_write', path: full, data: base64 });
+					const ok = this._send({
+						type: 'file_write',
+						data: { path: full, request_id: requestId, data: base64, done: true }
+					});
 					if (!ok) {
 						this._emit('file_transfer_error', { id, error: 'not connected' });
 						return;
 					}
-					this._emit('file_transfer_complete', { id, type: 'upload', fileName: file.name });
-					setTimeout(() => this.browseDir(this._currentPath), 400);
+					this._pending[requestId] = (msg) => {
+						if (msg.error) this._emit('file_transfer_error', { id, error: msg.error });
+						else this._emit('file_transfer_complete', { id, type: 'upload', fileName: file.name });
+					};
 				};
 				reader.onerror = () => {
 					this._emit('file_transfer_error', { id, error: 'read failed' });
@@ -417,6 +445,7 @@ export class CDAPFileTransfer {
 		}
 		this._ws = null;
 		this._connected = false;
-		this._pending = {};
+		this._connectPromise = null;
+		this._failPending('File transfer connection closed');
 	}
 }

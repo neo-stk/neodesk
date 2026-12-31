@@ -198,11 +198,12 @@ func stateOf(sess onboard.Session) string {
 
 // contentTypes are the types the packages are served with.
 var contentTypes = map[string]string{
-	"exe":    "application/vnd.microsoft.portable-executable",
-	"dmg":    "application/x-apple-diskimage",
-	"deb":    "application/vnd.debian.binary-package",
-	"rpm":    "application/x-rpm",
-	"tar.gz": "application/gzip",
+	"exe":      "application/vnd.microsoft.portable-executable",
+	"dmg":      "application/x-apple-diskimage",
+	"deb":      "application/vnd.debian.binary-package",
+	"rpm":      "application/x-rpm",
+	"suse.rpm": "application/x-rpm",
+	"tar.gz":   "application/gzip",
 }
 
 // download answers GET /api/onboard/public/{code}/download?os=&arch=&format=:
@@ -293,7 +294,7 @@ func (h *handlers) installScript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.script(w, r, onboard.KindJoin, func(base, code string) string {
-		return onboard.InstallScriptForApp(base, code, app)
+		return onboard.InstallScriptForApp(base, code, app, h.joinServer(r))
 	})
 }
 

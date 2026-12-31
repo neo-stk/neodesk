@@ -65,6 +65,9 @@ func (h *handlers) emailChangeConfirm(w http.ResponseWriter, r *http.Request) {
 		err = h.d.Audit.WriteAbout(ctx, c.UserID, c.UserID, "email_changed",
 			"Confirmed the new email address of user "+c.Username+": "+c.Email+" (was "+before+")", kit.ClientIP(r))
 	}
+	if err == nil && c.Unlinked {
+		err = h.d.Audit.WriteAbout(ctx, c.UserID, c.UserID, lifecycle.LinkCleared, lifecycle.LinkClearedByAddress(c.Username), kit.ClientIP(r))
+	}
 	if err != nil {
 		h.serverError(w, r, "Email change error:", err)
 		return

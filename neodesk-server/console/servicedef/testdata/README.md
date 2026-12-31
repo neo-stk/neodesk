@@ -3,9 +3,8 @@
 The file below is a fixed record of what the Node console's
 `sanitizeGoServerServiceConfig` and the helpers it calls
 (`services/updateService.js`) did, made while the console still existed.
-It can't be recorded again. The Go tests replay it and need no Node. Don't
-edit it: when a fix changes a result on purpose, the change goes into
-`fixes_test.go` with the row id.
+It can't be recorded again. The Go tests replay its Windows part and need no
+Node; the console no longer touches the systemd unit. Don't edit it.
 
 | File | What it holds | Replayed by |
 |---|---|---|

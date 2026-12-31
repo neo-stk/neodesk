@@ -211,6 +211,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'joining',
+		'tickets-for-all',
+		'settings.general.tickets_for_all',
+		'settings.device_scope_title',
+		['settings.general.tickets_for_all_help'],
+		'server.config'
+	],
+	[
+		'joining',
 		'availability-history-settings-panel',
 		'settings.availability_history_title',
 		'',
@@ -1757,6 +1765,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'policies',
+		'pol-security-share-idle-time',
+		'policies.share_idle_time',
+		'policies.security_title',
+		['policies.help_share_idle_time'],
+		''
+	],
+	[
+		'policies',
 		'pol-security-allow-shell',
 		'policies.allow_shell',
 		'policies.security_title',
@@ -1777,6 +1793,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'policies.shell_login',
 		'policies.security_title',
 		['policies.help_shell_login'],
+		''
+	],
+	[
+		'policies',
+		'pol-security-auto-update-headless',
+		'policies.auto_update_headless',
+		'policies.security_title',
+		['policies.help_auto_update_headless'],
 		''
 	],
 	[
@@ -2081,6 +2105,15 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'server.config'
 	],
 	['integrations', 'channels-section', 'channels.ui.title', '', ['channels.ui.description'], 'server.config'],
+	['integrations', 'ticketsync-section', 'ticketsync.title', '', ['ticketsync.description'], 'server.config'],
+	[
+		'integrations',
+		'ticketsync-add',
+		'ticketsync.add',
+		'ticketsync.title',
+		['ticketsync.description'],
+		'server.config'
+	],
 	[
 		'integrations',
 		'wazuh-section',
@@ -2174,7 +2207,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	ldap: 'auth-panel-ldap ldap-advanced ldap-allow-signup ldap-attrs ldap-base-dn ldap-bind ldap-bind-dn ldap-bind-password ldap-bind-search-fields ldap-config-fields ldap-conn-timeout ldap-connection ldap-default-role ldap-direct-bind ldap-direct-bind-dn ldap-direct-bind-fields ldap-enabled ldap-form ldap-group-attr-name ldap-group-base-dn ldap-group-filter ldap-group-role-map ldap-groups ldap-host ldap-port ldap-skip-tls-verify ldap-start-tls ldap-test-btn ldap-test-result ldap-use-tls ldap-user-attr-email ldap-user-attr-id ldap-user-attr-name ldap-user-filter',
 	sso: 'auth-panel-oidc oidc-accounts oidc-advanced oidc-allow-signup oidc-allowed-private-cidrs oidc-authorization-url oidc-auto-discovery oidc-button-icon oidc-claim-email oidc-claim-groups oidc-claim-name oidc-claim-username oidc-claims oidc-client-id oidc-client-secret oidc-config-fields oidc-default-role oidc-display-name oidc-enabled oidc-form oidc-group-role-map oidc-issuer-url oidc-manual-endpoints oidc-panel-url oidc-prefer-sso oidc-provider oidc-redirect-url oidc-redirect-url-warning oidc-roles oidc-scopes oidc-test-btn oidc-test-result oidc-token-url oidc-use-pkce oidc-userinfo-url password-signin saml-allow-signup saml-attr-email saml-attr-groups saml-attr-name saml-attr-username saml-attributes saml-button-icon saml-console saml-default-role saml-display-name saml-enabled saml-form saml-group-role-map saml-metadata saml-roles saml-test',
 	joining:
-		'availability-history-enabled availability-history-form availability-history-retention availability-history-settings-panel availability-retention-group availability-title device-scope device-scope-form device-scope-open device-scope-restricted device-scope-settings-panel device-scope-title device-scope-warning enrollment-mode enrollment-pending-hint enrollment-rich-approve enrollment-settings-section enrollment-tag-picker joining-mode-section joining-mode-title key-exchange-devices key-exchange-min key-exchange-section key-exchange-shut-out key-exchange-unseen key-exchange-v0 key-exchange-v1 server-key-check server-key-check-hint server-key-check-section',
+		'availability-history-enabled availability-history-form availability-history-retention availability-history-settings-panel availability-retention-group availability-title device-scope device-scope-form device-scope-open device-scope-restricted device-scope-settings-panel device-scope-title device-scope-warning enrollment-mode enrollment-pending-hint enrollment-rich-approve enrollment-settings-section enrollment-tag-picker joining-mode-section joining-mode-title key-exchange-devices key-exchange-min key-exchange-section key-exchange-shut-out key-exchange-unseen key-exchange-v0 key-exchange-v1 server-key-check server-key-check-hint server-key-check-section tickets-for-all',
 	branding:
 		'bg-blur bg-blur-value bg-color bg-color-panel bg-color-picker bg-effects-group bg-file-name bg-gradient bg-gradient-panel bg-image-file bg-image-library bg-image-panel bg-image-url bg-overlay bg-overlay-group bg-overlay-value bg-size bg-upload-status branding-background branding-background-title branding-builtin-themes branding-colors-title branding-css branding-css-title branding-custom-colors branding-danger-title branding-export-btn branding-fonts branding-fonts-title branding-form branding-ie-status branding-ie-title branding-import-export branding-import-input branding-profile-apply-btn branding-profile-delete-btn branding-profile-duplicate-btn branding-profile-menu branding-profile-new-btn branding-profile-save-btn branding-profile-select branding-profile-status branding-profiles branding-profiles-title branding-readability-alert branding-readability-text branding-reset-btn branding-revert-btn branding-save-btn branding-theme branding-theme-apply branding-theme-gallery branding-theme-select branding-theme-title branding-toc color-accent_blue color-accent_green color-accent_purple color-accent_red color-accent_yellow color-bg_elevated color-bg_primary color-bg_secondary color-bg_tertiary color-border_primary color-border_secondary color-text_primary color-text_secondary custom-css font-body-clear font-body-current font-body-dropdown font-body-search font-body-slot font-body-value font-heading-clear font-heading-current font-heading-dropdown font-heading-search font-heading-slot font-heading-value font-local-count font-local-info font-local-list font-source-google font-source-label font-source-local font-source-upload font-upload-file font-upload-name theme-mode-selector',
 	brand:
@@ -2187,7 +2220,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	quicksupport:
 		'qs-companion-offer qs-companion-section qs-feedback-add qs-feedback-enabled qs-feedback-questions qs-feedback-section',
 	policies:
-		'pol-connection-idle-lock-timeout-minutes pol-connection-max-session-duration-minutes pol-connection-mode pol-connection-wallpaper pol-device-password-after-session pol-device-password-generate pol-device-password-rotate-days pol-features-allow-audio pol-features-allow-clipboard pol-features-allow-file-transfer pol-features-allow-printing pol-features-allow-recording pol-network-allowed-relay-servers pol-network-block-direct-p2p pol-network-ip-allowlist pol-network-ip-blocklist pol-security-allow-shell pol-security-allow-shell-signed-out pol-security-allow-uninstall pol-security-allowed-operators pol-security-password-max-age-days pol-security-password-min-length pol-security-password-require-special pol-security-require-2fa pol-security-shell-login pol-update-auto-update pol-update-channel',
+		'pol-connection-idle-lock-timeout-minutes pol-connection-max-session-duration-minutes pol-connection-mode pol-connection-wallpaper pol-device-password-after-session pol-device-password-generate pol-device-password-rotate-days pol-features-allow-audio pol-features-allow-clipboard pol-features-allow-file-transfer pol-features-allow-printing pol-features-allow-recording pol-network-allowed-relay-servers pol-network-block-direct-p2p pol-network-ip-allowlist pol-network-ip-blocklist pol-security-allow-shell pol-security-allow-shell-signed-out pol-security-allow-uninstall pol-security-allowed-operators pol-security-password-max-age-days pol-security-password-min-length pol-security-password-require-special pol-security-require-2fa pol-security-share-idle-time pol-security-shell-login pol-security-auto-update-headless pol-update-auto-update pol-update-channel',
 	'server-backups':
 		'backup-contents-title backup-create backup-create-title backup-danger backup-download-btn backup-download-status backup-part-env backup-part-server_keys backup-prune-now backup-restore backup-restore-title backup-retention-all backup-retention-count backup-retention-input backup-retention-save backup-side-title backup-smb-domain backup-smb-host backup-smb-mount-path backup-smb-password backup-smb-share backup-smb-status backup-smb-test-btn backup-smb-username backup-stat-backend backup-stat-database backup-stat-env backup-stat-folders backup-stat-groups backup-stat-keys backup-stat-settings backup-stat-strategies backup-stat-uploads backup-stat-users backup-stats backup-summary restore-actions restore-database restore-env restore-file-hint restore-file-input restore-godb restore-json-note restore-options restore-options-hint restore-result restore-secrets restore-start-btn restore-status restore-uploads scheduled-backup-destination-type scheduled-backup-details scheduled-backup-enabled scheduled-backup-form scheduled-backup-interval scheduled-backup-panel scheduled-backup-path scheduled-backup-path-group scheduled-backup-retention scheduled-backup-run-btn scheduled-backup-smb-form scheduled-backup-smb-panel scheduled-backup-status scheduled-backup-test-btn scheduled-backup-time scheduled-backup-title smb-title update-backups-list update-backups-panel',
 	'server-updates':
@@ -2195,7 +2228,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	recordings:
 		'rec-cap rec-check rec-encrypt rec-folder rec-rule-add rec-rules-list rec-rules-section rec-s3 rec-s3-access-key rec-s3-bucket rec-s3-endpoint rec-s3-path-style rec-s3-prefix rec-s3-region rec-s3-secret rec-storage-kind rec-storage-section rec-usage rec-warn',
 	integrations:
-		'channels-add channels-section integrations-notice neopbx-change neopbx-section neopbx-test wazuh-add wazuh-section webhooks-add webhooks-section',
+		'channels-add channels-section integrations-notice neopbx-change neopbx-section neopbx-test ticketsync-add ticketsync-section wazuh-add wazuh-section webhooks-add webhooks-section',
 	'device-fields': 'device-fields-server device-fields-server-add device-fields-tags',
 	permissions: PERMISSION_ROWS.map((r) => r[1]).join(' '),
 	'server-config-files':

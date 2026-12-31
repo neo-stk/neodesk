@@ -27,6 +27,12 @@ func TestAlertSummaryMailListsTheAlerts(t *testing.T) {
 	if m.Link != "https://desk.example.org/automation?tab=alerts" {
 		t.Errorf("link %q", m.Link)
 	}
+	// Many alerts at once come in the same mail with words of its own
+	sum.Collected = true
+	m = alertSummaryMail(sum, w, AlertFacts{Server: "Fernhill", Reader: brandmail.In(time.UTC)})
+	if m.Subject != "Fernhill: More alerts of Offline: 52" || strings.Contains(m.Heading+m.Lead+m.Preheader, "uiet hours") || len(m.Details) != 51 {
+		t.Errorf("subject %q, heading %q, lead %q, %d details", m.Subject, m.Heading, m.Lead, len(m.Details))
+	}
 }
 
 // The counts of a summary are written as the reader's language writes

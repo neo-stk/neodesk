@@ -16,6 +16,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import ShowWhen from '#lib/ui/ShowWhen.svelte';
 	import Time from '#lib/ui/Time.svelte';
@@ -120,6 +121,9 @@
 	{#if form && policy}
 		{@const fm = form}
 		<form id={form.id} onsubmit={form.onsubmit} novalidate>
+			{#if policy.waits_for_administrator}
+				<Notice tone="warning" message={t('devices.waits_for_administrator')} />
+			{/if}
 			<FormSection title={t('devices.unattended_access')}>
 				<Checkbox
 					label={t('devices.enable_unattended')}

@@ -14,6 +14,7 @@ package recordings
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -40,9 +41,37 @@ const (
 	PermManage = auth.PermRecordingManage
 )
 
-// connectPermissions are the permissions of the sessions the browser
-// records: remote control, remote targets, and the terminals.
-var connectPermissions = []string{"device.connect", "remote_target.connect", "agent.terminal", "cdap.terminal", "mesh.terminal"}
+// sessionPermission is a permission that opens sessions the browser records,
+// with the kinds of recordings those sessions make.
+type sessionPermission struct {
+	name  string
+	kinds []string
+}
+
+// sessionPermissions are all of them. An account needs one of them to read the
+// rule of a device, and the one of its session's kind to start a recording. A
+// permission that opens a session and is missing here leaves its sessions
+// without a rule, and the viewer doesn't start them.
+var sessionPermissions = []sessionPermission{
+	{auth.PermDeviceConnect, []string{recordings.KindScreen, recordings.KindMesh}},
+	{auth.PermRemoteTargetConnect, []string{recordings.KindRDP, recordings.KindVNC}},
+	{auth.PermAgentTerminal, []string{recordings.KindTerminal}},
+	{auth.PermCDAPTerminal, []string{recordings.KindTerminal}},
+	{auth.PermMeshTerminal, []string{recordings.KindTerminal}},
+	{auth.PermDeviceShell, []string{recordings.KindTerminal}},
+}
+
+// permissionsOf are the permissions that open sessions of a kind, of every
+// kind for "".
+func permissionsOf(kind string) []string {
+	var out []string
+	for _, p := range sessionPermissions {
+		if kind == "" || slices.Contains(p.kinds, kind) {
+			out = append(out, p.name)
+		}
+	}
+	return out
+}
 
 type handlers struct {
 	d   *kit.Deps
@@ -54,6 +83,9 @@ type handlers struct {
 	// (many range requests) writes one audit entry, not one per request
 	mu      sync.Mutex
 	watched map[string]time.Time
+	// unsealed is when an upload of a computer was refused for not being
+	// sealed: one audit entry an hour
+	unsealed map[string]time.Time
 }
 
 // Register adds the group's routes. Without a recordings service (a
@@ -62,9 +94,9 @@ func Register(d *kit.Deps) {
 	if d.Recordings == nil {
 		return
 	}
-	h := &handlers{d: d, rec: d.Recordings, log: d.Log.Child("RECORDINGS"), now: time.Now, watched: map[string]time.Time{}}
+	h := &handlers{d: d, rec: d.Recordings, log: d.Log.Child("RECORDINGS"), now: time.Now, watched: map[string]time.Time{}, unsealed: map[string]time.Time{}}
 	r := d.Router
-	connect := d.RequireAnyPermission(connectPermissions...)
+	connect := d.RequireAnyPermission(permissionsOf("")...)
 
 	// The browser viewer
 	r.Get("/api/recordings/rule", h.rule, d.RequireAuth, connect)
@@ -97,7 +129,7 @@ func Register(d *kit.Deps) {
 	// The NeoDesk app on a computer, with its device token
 	device := []kit.Middleware{d.RequireDeviceToken, d.RequireTokenDeviceMatch}
 	r.Get("/api/nd/recording-rule", h.deviceRule, append(device, d.SignedAnswer("recording-rule"))...)
-	d.Early.Post("/api/record", h.clientUpload, d.RequireDeviceToken)
+	d.Early.Post("/api/record", h.clientUpload, h.uploadDevice)
 
 	if d.Jobs != nil {
 		d.Jobs.Add("recordings sweep", func(ctx context.Context) {
@@ -210,15 +242,25 @@ func (h *handlers) reach(w http.ResponseWriter, r *http.Request, id string) (*ta
 }
 
 func (h *handlers) targetOf(ctx context.Context, id string, device *goapi.Object) *target {
+	t, _ := h.readTarget(ctx, id, device)
+	return t
+}
+
+// readTarget is targetOf that says when the organizations or the groups of the
+// device couldn't be read; the target lacks those.
+func (h *handlers) readTarget(ctx context.Context, id string, device *goapi.Object) (*target, error) {
 	t := &target{id: id, object: device}
+	var unread error
 	if device != nil {
 		t.org = device.Str("org_id")
 		if t.org == "" && !strings.HasPrefix(id, "rt_") {
-			t.org = h.orgOf(ctx, id)
+			t.org, unread = h.orgOf(ctx, id)
 		}
 		// Its recordings are filed under the first; the rules of the
 		// others count too
-		for org := range devicefields.DeviceOrgs(ctx, h.d.Store, []string{id})[id] {
+		orgs, err := devicefields.ReadDeviceOrgs(ctx, h.d.Store, []string{id})
+		unread = errors.Join(unread, err)
+		for org := range orgs[id] {
 			t.orgs = append(t.orgs, org)
 		}
 		slices.Sort(t.orgs)
@@ -233,44 +275,79 @@ func (h *handlers) targetOf(ctx context.Context, id string, device *goapi.Object
 		}
 	}
 	if !strings.HasPrefix(id, "rt_") && h.d.DeviceGroups != nil {
-		if groups, err := h.d.DeviceGroups.DeviceGroupsForPeer(ctx, id); err == nil {
-			for _, g := range groups {
-				if guid := g.Str("guid"); guid != "" {
-					t.groups = append(t.groups, guid)
-				}
+		groups, err := h.d.DeviceGroups.DeviceGroupsForPeer(ctx, id)
+		unread = errors.Join(unread, err)
+		for _, g := range groups {
+			if guid := g.Str("guid"); guid != "" {
+				t.groups = append(t.groups, guid)
 			}
 		}
 	}
-	return t
+	return t, unread
+}
+
+// computerRule is the target and the rule of the computer whose token a request
+// brings. When the server can't read the computer, its organizations, its
+// groups or its policy, that is an error and no rule: the app would take a
+// weaker one for the computer's own.
+func (h *handlers) computerRule(ctx context.Context, id string) (*target, recordings.Resolved, bool, error) {
+	device, err := h.d.Backend.FindDevice(ctx, id)
+	if err != nil {
+		return nil, recordings.Resolved{}, false, err
+	}
+	t, err := h.readTarget(ctx, id, device)
+	if err != nil {
+		return nil, recordings.Resolved{}, false, err
+	}
+	res, forbids, err := h.readRule(ctx, t)
+	return t, res, forbids, err
 }
 
 // orgOf is the organization of a device as the API server has it (the
 // console's device object leaves it out), "" for none.
-func (h *handlers) orgOf(ctx context.Context, id string) string {
+func (h *handlers) orgOf(ctx context.Context, id string) (string, error) {
 	if h.d.GoAPI == nil {
-		return ""
+		return "", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	resp, err := h.d.GoAPI.Get(ctx, "/peers/"+goapi.EncodeURIComponent(id))
+	if goapi.AsError(err).Status() == http.StatusNotFound {
+		return "", nil
+	}
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("read the organization of device %s: %w", id, err)
 	}
 	org, _ := goapi.Dig(resp.Data(), "org_id").(string)
-	return org
+	return org, nil
 }
 
 // ruleFor is the rule in force for a device. The organization's policy
 // switch "Allow session recording" (features.allow_recording) off wins:
 // the device's sessions are not recorded, whatever the rules say.
 func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved, bool, error) {
+	res, forbids, err := h.readRule(ctx, t)
+	var unread *policyUnread
+	if errors.As(err, &unread) {
+		err = nil
+	}
+	return res, forbids, err
+}
+
+// policyUnread is an organization policy that couldn't be read.
+type policyUnread struct{ error }
+
+// readRule is ruleFor that says as an error when the policy couldn't be read,
+// a *policyUnread beside the rule that counts then.
+func (h *handlers) readRule(ctx context.Context, t *target) (recordings.Resolved, bool, error) {
 	res, err := h.rec.Resolve(ctx, recordings.Target{DeviceID: t.id, OrgIDs: t.orgs, Groups: t.groups})
 	if err != nil {
 		return res, false, err
 	}
-	if h.policyForbids(ctx, t.id) {
+	forbids, err := h.policyForbids(ctx, t.id)
+	if forbids {
 		// The watermark stays: it is about the picture, not the recording
-		return recordings.Resolved{Mode: recordings.ModeOff, Source: "policy", RetentionDays: res.RetentionDays, Watermark: res.Watermark}, true, nil
+		return recordings.Resolved{Mode: recordings.ModeOff, Source: "policy", RetentionDays: res.RetentionDays, Watermark: res.Watermark}, true, err
 	}
 	return res, false, nil
 }
@@ -279,26 +356,27 @@ func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved,
 // recording" off. GET /api/peers/{id}/policy has the groups under
 // "policies" ({device_id, org_id, policies: {features: {...}}, shell}). A
 // device the API server doesn't know has no policy. When the policy can't be
-// read, or only in part (policies_incomplete), it counts as forbidding.
-func (h *handlers) policyForbids(ctx context.Context, deviceID string) bool {
+// read, or only in part (policies_incomplete), it counts as forbidding, and
+// the error is a *policyUnread.
+func (h *handlers) policyForbids(ctx context.Context, deviceID string) (bool, error) {
 	if h.d.GoAPI == nil || strings.HasPrefix(deviceID, "rt_") {
-		return false
+		return false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	resp, err := h.d.GoAPI.Get(ctx, "/peers/"+goapi.EncodeURIComponent(deviceID)+"/policy")
 	if goapi.AsError(err).Status() == http.StatusNotFound {
-		return false
+		return false, nil
 	}
 	if err == nil && goapi.Truthy(goapi.Dig(resp.Data(), "policies_incomplete")) {
 		err = errors.New("the API server could not read all of it")
 	}
 	if err != nil {
 		h.log.Warn("The session of device "+deviceID+" is not recorded, its organization's policy could not be read:", err.Error())
-		return true
+		return true, &policyUnread{err}
 	}
 	allowed, isBool := goapi.Dig(resp.Data(), "policies", "features", "allow_recording").(bool)
-	return isBool && !allowed
+	return isBool && !allowed, nil
 }
 
 // sessionOf is the open connection session of a device, the newest; nil

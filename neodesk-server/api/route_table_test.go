@@ -261,13 +261,15 @@ var agentClasses = []struct {
 		if strings.HasPrefix(p, "/api/cdap/devices/") && (strings.HasSuffix(p, "/video") || strings.HasSuffix(p, "/audio")) {
 			return false
 		}
-		for _, s := range []string{"/desktop", "/tcp", "/udp", "/video", "/audio", "/share", "/telemetry/command", "/session-grant", "/wol"} {
+		for _, s := range []string{"/desktop", "/tcp", "/udp", "/video", "/audio", "/telemetry/command", "/session-grant", "/wol"} {
 			if strings.HasSuffix(p, s) {
 				return true
 			}
 		}
 		return false
 	}, "remote control", []string{"device.connect"}},
+	{func(p string) bool { return strings.HasSuffix(p, "/share") },
+		"remote control by a guest", []string{"device.connect", "guest.create"}},
 	{func(p string) bool { return strings.HasSuffix(p, "/cdap/devices/{id}/command") },
 		"a CDAP command", []string{"cdap.command"}},
 }

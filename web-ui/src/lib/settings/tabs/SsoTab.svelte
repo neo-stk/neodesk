@@ -45,6 +45,7 @@
 	import PasswordSignInPanel from '../PasswordSignInPanel.svelte';
 	import RoleMapEditor from '../RoleMapEditor.svelte';
 	import SamlPanel from '../SamlPanel.svelte';
+	import SuperAdminOnly from '../SuperAdminOnly.svelte';
 	import {
 		formatRoleMap,
 		oidcFromServer,
@@ -383,314 +384,320 @@
 		{:else if !loaded}
 			<States kind="loading" />
 		{:else}
-			<SettingsGroup
-				id="oidc-form"
-				title={tf('settings.sso.signin_title', 'Single sign-on')}
-				consequence={t('settings.signin.oidc_effect')}
-			>
-				{@render toggle(
-					'enabled',
-					t('settings.oidc_enabled'),
-					tf(
-						'settings.sso.enabled_help',
-						'The sign-in page gets a button for the provider. Turning it on fills in the redirect URL and the console address when they are empty.'
-					),
-					setEnabled
-				)}
-				{#if !v.enabled}<div class="row-note">
-						<Notice
-							id="oidc-off-note"
-							message={tf(
-								'settings.sso.off_note_page',
-								'Single sign-on is off, so the settings on this page do nothing yet. You can fill them in and test discovery first.'
-							)}
-						/>
-					</div>{/if}
-			</SettingsGroup>
+			<SuperAdminOnly>
+				<SettingsGroup
+					id="oidc-form"
+					title={tf('settings.sso.signin_title', 'Single sign-on')}
+					consequence={t('settings.signin.oidc_effect')}
+				>
+					{@render toggle(
+						'enabled',
+						t('settings.oidc_enabled'),
+						tf(
+							'settings.sso.enabled_help',
+							'The sign-in page gets a button for the provider. Turning it on fills in the redirect URL and the console address when they are empty.'
+						),
+						setEnabled
+					)}
+					{#if !v.enabled}<div class="row-note">
+							<Notice
+								id="oidc-off-note"
+								message={tf(
+									'settings.sso.off_note_page',
+									'Single sign-on is off, so the settings on this page do nothing yet. You can fill them in and test discovery first.'
+								)}
+							/>
+						</div>{/if}
+				</SettingsGroup>
 
-			<SettingsGroup
-				id="oidc-provider"
-				title={t('settings.oidc_provider')}
-				description={tf(
-					'settings.sso.provider_note',
-					'What the provider gave you when you registered the console with it.'
-				)}
-			>
-				{#snippet actions()}
-					<Button id="oidc-test-btn" size="sm" busy={testing} onclick={() => void runTest()}
-						>{testing ? t('settings.oidc_testing') : t('settings.oidc_test_discovery')}</Button
+				<SettingsGroup
+					id="oidc-provider"
+					title={t('settings.oidc_provider')}
+					description={tf(
+						'settings.sso.provider_note',
+						'What the provider gave you when you registered the console with it.'
+					)}
+				>
+					{#snippet actions()}
+						<Button id="oidc-test-btn" size="sm" busy={testing} onclick={() => void runTest()}
+							>{testing ? t('settings.oidc_testing') : t('settings.oidc_test_discovery')}</Button
+						>
+					{/snippet}
+					<div class="test-line"><FormStatus message={test.message} tone={test.tone} /></div>
+					{@render text(
+						'display_name',
+						t('settings.oidc_display_name'),
+						tf(
+							'settings.sso.display_name_help',
+							'The text on the sign-in button. For example Microsoft or Okta.'
+						)
+					)}
+					<SettingRow
+						id="oidc-button-icon"
+						label={t('settings.sso.button_icon')}
+						help={tf(
+							'settings.sso.button_icon_help',
+							'An icon before the text on the sign-in button: SVG, PNG or WebP, at most {size}. Without one the button shows only its text.',
+							{ size: formatBytes(BUTTON_ICON_MAX) }
+						)}
+						changed={draft.isChanged('button_icon')}
+						error={iconProblem || errorOf('button_icon')}
 					>
-				{/snippet}
-				<div class="test-line"><FormStatus message={test.message} tone={test.tone} /></div>
-				{@render text(
-					'display_name',
-					t('settings.oidc_display_name'),
-					tf(
-						'settings.sso.display_name_help',
-						'The text on the sign-in button. For example Microsoft or Okta.'
-					)
-				)}
-				<SettingRow
-					id="oidc-button-icon"
-					label={t('settings.sso.button_icon')}
-					help={tf(
-						'settings.sso.button_icon_help',
-						'An icon before the text on the sign-in button: SVG, PNG or WebP, at most {size}. Without one the button shows only its text.',
-						{ size: formatBytes(BUTTON_ICON_MAX) }
-					)}
-					changed={draft.isChanged('button_icon')}
-					error={iconProblem || errorOf('button_icon')}
-				>
-					{#snippet control(f)}
-						<ButtonIconPicker
-							id={f.id}
-							describedby={f.describedby}
-							invalid={f.invalid}
-							value={v.button_icon}
-							label={v.display_name.trim()
-								? t('auth.login_sso_with', { provider: v.display_name.trim() })
-								: t('auth.login_sso')}
-							onchange={(icon) => set('button_icon', icon)}
-							onproblem={(message) => (iconProblem = message)}
-						/>
-					{/snippet}
-				</SettingRow>
-				{@render text(
-					'issuer_url',
-					t('settings.oidc_issuer_url'),
-					tf(
-						'settings.sso.issuer_help',
-						'The provider address that hands out its settings. For example https://login.microsoftonline.com/your-tenant/v2.0.'
-					),
-					{ mono: true, url: true }
-				)}
-				{@render text(
-					'client_id',
-					t('settings.oidc_client_id'),
-					tf('settings.sso.client_id_help', 'The ID the provider gave the console.'),
-					{ mono: true }
-				)}
-				{@render text(
-					'client_secret',
-					t('settings.oidc_client_secret'),
-					tf('settings.sso.client_secret_help', 'The secret the provider gave the console.'),
-					{ password: true }
-				)}
-				{@render text(
-					'redirect_url',
-					t('settings.oidc_redirect_url'),
-					tf(
-						'settings.sso.redirect_help',
-						'Where the provider sends people back. Enter the same address at the provider. It ends in /api/auth/oidc/callback, for example {url}.',
-						{ url: suggestedRedirect(origin) }
-					),
-					{ mono: true, url: true }
-				)}
-				{@render text(
-					'panel_url',
-					t('settings.oidc_panel_url'),
-					tf(
-						'settings.sso.panel_help',
-						'The address people open the console at, after a reverse proxy if there is one. For example {url}.',
-						{ url: origin }
-					),
-					{ mono: true, url: true }
-				)}
-				{@render text(
-					'scopes',
-					t('settings.oidc_scopes'),
-					tf(
-						'settings.sso.scopes_help',
-						'What the console asks the provider for, separated by spaces. Usually openid profile email.'
-					),
-					{ mono: true }
-				)}
-				{@render toggle(
-					'use_pkce',
-					t('settings.oidc_use_pkce'),
-					tf(
-						'settings.sso.pkce_help',
-						'Protects the sign-in against a stolen code. Turn it off only if the provider refuses it.'
-					)
-				)}
-				<div class="rows-subhead" id="oidc-advanced">
-					<h3>{t('settings.connection_mode_advanced')}</h3>
-					<p class="subhead-note">{t('settings.signin.oidc_advanced_note')}</p>
-				</div>
-				{@render toggle(
-					'auto_discovery',
-					t('settings.oidc_auto_discovery'),
-					tf(
-						'settings.sso.discovery_help',
-						'The console reads the endpoints from the issuer. Off: enter them below.'
-					),
-					undefined,
-					'oidc-manual-endpoints'
-				)}
-				<!-- Used only without auto-discovery (and shown while the filter looks) -->
-				<ShowWhen
-					id="oidc-manual-endpoints"
-					class="when-off setting-rows-when"
-					when={!v.auto_discovery || hasManual || filter.active}
-				>
+						{#snippet control(f)}
+							<ButtonIconPicker
+								id={f.id}
+								describedby={f.describedby}
+								invalid={f.invalid}
+								value={v.button_icon}
+								label={v.display_name.trim()
+									? t('auth.login_sso_with', { provider: v.display_name.trim() })
+									: t('auth.login_sso')}
+								onchange={(icon) => set('button_icon', icon)}
+								onproblem={(message) => (iconProblem = message)}
+							/>
+						{/snippet}
+					</SettingRow>
 					{@render text(
-						'authorization_url',
-						t('settings.oidc_authorization_url'),
-						tf('settings.sso.auth_url_help', 'For example https://idp.example.com/authorize.'),
+						'issuer_url',
+						t('settings.oidc_issuer_url'),
+						tf(
+							'settings.sso.issuer_help',
+							'The provider address that hands out its settings. For example https://login.microsoftonline.com/your-tenant/v2.0.'
+						),
 						{ mono: true, url: true }
 					)}
 					{@render text(
-						'token_url',
-						t('settings.oidc_token_url'),
-						tf('settings.sso.token_url_help', 'For example https://idp.example.com/token.'),
+						'client_id',
+						t('settings.oidc_client_id'),
+						tf('settings.sso.client_id_help', 'The ID the provider gave the console.'),
+						{ mono: true }
+					)}
+					{@render text(
+						'client_secret',
+						t('settings.oidc_client_secret'),
+						tf('settings.sso.client_secret_help', 'The secret the provider gave the console.'),
+						{ password: true }
+					)}
+					{@render text(
+						'redirect_url',
+						t('settings.oidc_redirect_url'),
+						tf(
+							'settings.sso.redirect_help',
+							'Where the provider sends people back. Enter the same address at the provider. It ends in /api/auth/oidc/callback, for example {url}.',
+							{ url: suggestedRedirect(origin) }
+						),
 						{ mono: true, url: true }
 					)}
 					{@render text(
-						'userinfo_url',
-						t('settings.oidc_userinfo_url'),
-						tf('settings.sso.userinfo_url_help', 'For example https://idp.example.com/userinfo.'),
+						'panel_url',
+						t('settings.oidc_panel_url'),
+						tf(
+							'settings.sso.panel_help',
+							'The address people open the console at, after a reverse proxy if there is one. For example {url}.',
+							{ url: origin }
+						),
 						{ mono: true, url: true }
 					)}
-				</ShowWhen>
-				<SettingRow
-					id="oidc-allowed-private-cidrs"
-					label={t('settings.oidc_allowed_private_cidrs')}
-					help={tf(
-						'settings.sso.cidrs_help',
-						'For a provider on your own network: one address or range per row. For example 10.20.0.0/16 or 192.168.50.10. Empty: the console reaches no private address.'
+					{@render text(
+						'scopes',
+						t('settings.oidc_scopes'),
+						tf(
+							'settings.sso.scopes_help',
+							'What the console asks the provider for, separated by spaces. Usually openid profile email.'
+						),
+						{ mono: true }
 					)}
-					group
-					changed={draft.isChanged('allowed_private_cidrs')}
-					source={stored('allowed_private_cidrs')}
-					error={errorOf('allowed_private_cidrs')}
-				>
-					{#snippet control(f)}
-						<ListEditor
-							id={f.id}
-							describedby={f.describedby}
-							items={v.allowed_private_cidrs}
-							onchange={(list) => set('allowed_private_cidrs', list)}
-							itemLabel={(n) => tf('settings.sso.network_n', 'Private network {n}', { n: formatNumber(n) })}
-							check={privateNetworkProblem}
-							addLabel={tf('settings.sso.network_add', 'Add a network')}
-						/>
-					{/snippet}
-				</SettingRow>
-			</SettingsGroup>
+					{@render toggle(
+						'use_pkce',
+						t('settings.oidc_use_pkce'),
+						tf(
+							'settings.sso.pkce_help',
+							'Protects the sign-in against a stolen code. Turn it off only if the provider refuses it.'
+						)
+					)}
+					<div class="rows-subhead" id="oidc-advanced">
+						<h3>{t('settings.connection_mode_advanced')}</h3>
+						<p class="subhead-note">{t('settings.signin.oidc_advanced_note')}</p>
+					</div>
+					{@render toggle(
+						'auto_discovery',
+						t('settings.oidc_auto_discovery'),
+						tf(
+							'settings.sso.discovery_help',
+							'The console reads the endpoints from the issuer. Off: enter them below.'
+						),
+						undefined,
+						'oidc-manual-endpoints'
+					)}
+					<!-- Used only without auto-discovery (and shown while the filter looks) -->
+					<ShowWhen
+						id="oidc-manual-endpoints"
+						class="when-off setting-rows-when"
+						when={!v.auto_discovery || hasManual || filter.active}
+					>
+						{@render text(
+							'authorization_url',
+							t('settings.oidc_authorization_url'),
+							tf('settings.sso.auth_url_help', 'For example https://idp.example.com/authorize.'),
+							{ mono: true, url: true }
+						)}
+						{@render text(
+							'token_url',
+							t('settings.oidc_token_url'),
+							tf('settings.sso.token_url_help', 'For example https://idp.example.com/token.'),
+							{ mono: true, url: true }
+						)}
+						{@render text(
+							'userinfo_url',
+							t('settings.oidc_userinfo_url'),
+							tf('settings.sso.userinfo_url_help', 'For example https://idp.example.com/userinfo.'),
+							{ mono: true, url: true }
+						)}
+					</ShowWhen>
+					<SettingRow
+						id="oidc-allowed-private-cidrs"
+						label={t('settings.oidc_allowed_private_cidrs')}
+						help={tf(
+							'settings.sso.cidrs_help',
+							'For a provider on your own network: one address or range per row. For example 10.20.0.0/16 or 192.168.50.10. Empty: the console reaches no private address.'
+						)}
+						group
+						changed={draft.isChanged('allowed_private_cidrs')}
+						source={stored('allowed_private_cidrs')}
+						error={errorOf('allowed_private_cidrs')}
+					>
+						{#snippet control(f)}
+							<ListEditor
+								id={f.id}
+								describedby={f.describedby}
+								items={v.allowed_private_cidrs}
+								onchange={(list) => set('allowed_private_cidrs', list)}
+								itemLabel={(n) => tf('settings.sso.network_n', 'Private network {n}', { n: formatNumber(n) })}
+								check={privateNetworkProblem}
+								addLabel={tf('settings.sso.network_add', 'Add a network')}
+							/>
+						{/snippet}
+					</SettingRow>
+				</SettingsGroup>
 
-			<SettingsGroup
-				id="oidc-accounts"
-				title={tf('settings.sso.accounts_title', 'Accounts')}
-				description={tf('settings.sso.accounts_note', 'Who gets an account and how the sign-in page starts.')}
-			>
-				{@render toggle(
-					'allow_signup',
-					t('settings.oidc_allow_signup'),
-					tf(
-						'settings.sso.signup_help',
-						'A person the provider accepts gets an account at their first sign-in. Off: only people who already have an account can sign in this way.'
-					)
-				)}
-				{@render toggle(
-					'prefer_sso',
-					t('settings.oidc_prefer_sso'),
-					tf(
-						'settings.sso.prefer_help',
-						'The sign-in page goes to the provider at once. To sign in with a password instead, open /login?autoLaunch=0.'
-					)
-				)}
-				<div class="rows-subhead" id="oidc-claims">
-					<h3>{t('settings.oidc_claim_mapping')}</h3>
-					<p class="subhead-note">{t('settings.signin.attrs_note')}</p>
-				</div>
-				{@render text(
-					'claim_username',
-					t('settings.oidc_claim_username'),
-					tf('settings.sso.claim_user_help', 'For example preferred_username.')
-				)}
-				{@render text(
-					'claim_email',
-					t('settings.oidc_claim_email'),
-					tf('settings.sso.claim_email_help', 'For example email.')
-				)}
-				{@render text(
-					'claim_name',
-					t('settings.oidc_claim_name'),
-					tf('settings.sso.claim_name_help', 'For example name.')
-				)}
-				{@render text(
-					'claim_groups',
-					t('settings.oidc_claim_groups'),
-					tf(
-						'settings.sso.claim_groups_help',
-						'The claim with the groups for the role map below. For example groups.'
-					)
-				)}
-			</SettingsGroup>
+				<SettingsGroup
+					id="oidc-accounts"
+					title={tf('settings.sso.accounts_title', 'Accounts')}
+					description={tf(
+						'settings.sso.accounts_note',
+						'Who gets an account and how the sign-in page starts.'
+					)}
+				>
+					{@render toggle(
+						'allow_signup',
+						t('settings.oidc_allow_signup'),
+						tf(
+							'settings.sso.signup_help',
+							'A person the provider accepts gets an account at their first sign-in. Off: only people who already have an account can sign in this way.'
+						)
+					)}
+					{@render toggle(
+						'prefer_sso',
+						t('settings.oidc_prefer_sso'),
+						tf(
+							'settings.sso.prefer_help',
+							'The sign-in page goes to the provider at once. To sign in with a password instead, open /login?autoLaunch=0.'
+						)
+					)}
+					<div class="rows-subhead" id="oidc-claims">
+						<h3>{t('settings.oidc_claim_mapping')}</h3>
+						<p class="subhead-note">{t('settings.signin.attrs_note')}</p>
+					</div>
+					{@render text(
+						'claim_username',
+						t('settings.oidc_claim_username'),
+						tf('settings.sso.claim_user_help', 'For example preferred_username.')
+					)}
+					{@render text(
+						'claim_email',
+						t('settings.oidc_claim_email'),
+						tf('settings.sso.claim_email_help', 'For example email.')
+					)}
+					{@render text(
+						'claim_name',
+						t('settings.oidc_claim_name'),
+						tf('settings.sso.claim_name_help', 'For example name.')
+					)}
+					{@render text(
+						'claim_groups',
+						t('settings.oidc_claim_groups'),
+						tf(
+							'settings.sso.claim_groups_help',
+							'The claim with the groups for the role map below. For example groups.'
+						)
+					)}
+				</SettingsGroup>
 
-			<SettingsGroup
-				id="oidc-roles"
-				title={t('settings.oidc_role_mapping')}
-				description={tf(
-					'settings.sso.roles_note',
-					'Which role people get, from their groups at the provider.'
-				)}
-				consequence={tf(
-					'settings.sso.roles_effect',
-					'A person gets the role at each sign-in through the provider.'
-				)}
-			>
-				<SettingRow
-					id="oidc-default-role"
-					label={t('settings.oidc_default_role')}
-					help={tf(
-						'settings.sso.default_role_help',
-						'The role of people whose groups match no entry of the map below.'
+				<SettingsGroup
+					id="oidc-roles"
+					title={t('settings.oidc_role_mapping')}
+					description={tf(
+						'settings.sso.roles_note',
+						'Which role people get, from their groups at the provider.'
 					)}
-					changed={draft.isChanged('default_role')}
-					source={stored('default_role')}
-					error={errorOf('default_role')}
-				>
-					{#snippet control(f)}
-						<Select
-							id={f.id}
-							describedby={[f.describedby, roleHint && 'oidc-default-role-hint'].filter(Boolean).join(' ') ||
-								undefined}
-							invalid={f.invalid}
-							options={roleOptions}
-							bind:value={() => v.default_role, (r) => set('default_role', r)}
-						/>
-						{#if roleHint}<p class="field-now" id="oidc-default-role-hint">{roleHint}</p>{/if}
-					{/snippet}
-				</SettingRow>
-				<SettingRow
-					id="oidc-group-role-map"
-					label={t('settings.oidc_group_role_map')}
-					help={tf(
-						'settings.sso.role_map_help',
-						'One entry per group: the group as the provider names it, and the role its people get. For example neodesk-admins with Administrator.'
+					consequence={tf(
+						'settings.sso.roles_effect',
+						'A person gets the role at each sign-in through the provider.'
 					)}
-					group
-					changed={draft.isChanged('group_role_map')}
-					source={stored('group_role_map')}
-					error={refused.group_role_map ?? ''}
 				>
-					{#snippet control(f)}
-						<RoleMapEditor
-							id={f.id}
-							describedby={f.describedby}
-							rows={v.group_role_map}
-							{roles}
-							problems={mapRowProblems}
-							onchange={(rows) => set('group_role_map', rows)}
-							groupLabel={(n) => tf('settings.signin.map_group_n', 'Group {n}', { n: formatNumber(n) })}
-							roleLabel={(n) =>
-								tf('settings.signin.map_role_n', 'Role for group {n}', { n: formatNumber(n) })}
-							addLabel={tf('settings.signin.map_add', 'Add a group')}
-						/>
-					{/snippet}
-				</SettingRow>
-			</SettingsGroup>
+					<SettingRow
+						id="oidc-default-role"
+						label={t('settings.oidc_default_role')}
+						help={tf(
+							'settings.sso.default_role_help',
+							'The role of people whose groups match no entry of the map below.'
+						)}
+						changed={draft.isChanged('default_role')}
+						source={stored('default_role')}
+						error={errorOf('default_role')}
+					>
+						{#snippet control(f)}
+							<Select
+								id={f.id}
+								describedby={[f.describedby, roleHint && 'oidc-default-role-hint']
+									.filter(Boolean)
+									.join(' ') || undefined}
+								invalid={f.invalid}
+								options={roleOptions}
+								bind:value={() => v.default_role, (r) => set('default_role', r)}
+							/>
+							{#if roleHint}<p class="field-now" id="oidc-default-role-hint">{roleHint}</p>{/if}
+						{/snippet}
+					</SettingRow>
+					<SettingRow
+						id="oidc-group-role-map"
+						label={t('settings.oidc_group_role_map')}
+						help={tf(
+							'settings.sso.role_map_help',
+							'One entry per group: the group as the provider names it, and the role its people get. For example neodesk-admins with Administrator.'
+						)}
+						group
+						changed={draft.isChanged('group_role_map')}
+						source={stored('group_role_map')}
+						error={refused.group_role_map ?? ''}
+					>
+						{#snippet control(f)}
+							<RoleMapEditor
+								id={f.id}
+								describedby={f.describedby}
+								rows={v.group_role_map}
+								{roles}
+								problems={mapRowProblems}
+								onchange={(rows) => set('group_role_map', rows)}
+								groupLabel={(n) => tf('settings.signin.map_group_n', 'Group {n}', { n: formatNumber(n) })}
+								roleLabel={(n) =>
+									tf('settings.signin.map_role_n', 'Role for group {n}', { n: formatNumber(n) })}
+								addLabel={tf('settings.signin.map_add', 'Add a group')}
+							/>
+						{/snippet}
+					</SettingRow>
+				</SettingsGroup>
+			</SuperAdminOnly>
 			<SamlPanel roles={roleOptions} />
 			<PasswordSignInPanel />
 		{/if}

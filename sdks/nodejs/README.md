@@ -8,9 +8,14 @@ that expose widgets and handle commands through the NeoDesk web panel.
 
 ```bash
 npm install neodesk-cdap
-# or from local path: build it first
-(cd sdks/nodejs && npm ci && npm run build)
-npm install ./sdks/nodejs
+```
+
+To work on the SDK itself, build it from the repository:
+
+```bash
+git clone https://github.com/neo-stk/neodesk.git
+(cd neodesk/sdks/nodejs && npm ci && npm run build)
+npm install ./neodesk/sdks/nodejs
 ```
 
 The SDK is written in TypeScript (`src/`) and ships the compiled JavaScript

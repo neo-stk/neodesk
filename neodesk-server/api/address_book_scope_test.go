@@ -115,13 +115,13 @@ func TestAddressBookPasswordsNeedConnect(t *testing.T) {
 	if err := database.SaveOrgAddressBook("org-a", "legacy", `{"tags":[],"peers":[{"id":"PEERBBB2","alias":"B"}]}`, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if status, body := asConsole(t, srv, http.MethodPut, "/api/org/org-a/peer-credentials/PEERBBB2", `{"password":"stored-connect-pw"}`); status != http.StatusOK {
+	if status, body := asConsole(t, srv, http.MethodPut, "/api/org/org-a/peer-credentials/PEERBBB2", `{"password":" stored-connect-pw "}`); status != http.StatusOK {
 		t.Fatalf("store the connect password: %d %s", status, body)
 	}
 
 	_, body := callAs(t, srv, Identity{Username: "rv_op", Role: auth.RoleOperator}, http.MethodGet, "/api/ab", "")
-	if !strings.Contains(body, "stored-connect-pw") {
-		t.Errorf("GET /api/ab of an operator: %s, want the stored password", body)
+	if !strings.Contains(body, " stored-connect-pw ") {
+		t.Errorf("GET /api/ab of an operator: %s, want the stored password with its spaces", body)
 	}
 	_, body = callAs(t, srv, Identity{Username: "rv_view", Role: auth.RoleViewer}, http.MethodGet, "/api/ab", "")
 	if strings.Contains(body, "stored-connect-pw") || !strings.Contains(body, "PEERBBB2") {

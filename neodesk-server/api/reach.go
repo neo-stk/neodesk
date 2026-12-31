@@ -57,28 +57,43 @@ func (s *Server) peerReach(id string) (reason, lastOnline string) {
 
 // handlePeerReach answers why a session to the device can or cannot start:
 // {reason, last_online}. A device that is not there is device_unknown, not
-// 404, so a revoked and deleted ID still says it is revoked.
+// 404, so a revoked and deleted ID still says it is revoked; to a caller
+// that doesn't see every device it is only unknown.
 // GET /api/peers/{id}/reach
 func (s *Server) handlePeerReach(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !s.deviceInScope(w, r, id) {
 		return
 	}
-	reason, lastOnline := s.peerReach(id)
+	known, err := s.knownTo(r, id)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	reason, lastOnline := reachUnknown, ""
+	if known {
+		reason, lastOnline = s.peerReach(id)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"reason": reason, "last_online": httpx.StoredTime(lastOnline)})
 }
 
 // handleUnblockPeer takes a device ID off the blocklist, which a revoke put
 // there, so the device can register again. 404 not_blocked when it is not
-// blocked.
+// blocked, and for an ID no device has when the caller doesn't see every
+// device: nobody can tell whose it was.
 // POST /api/peers/{id}/unblock
 func (s *Server) handleUnblockPeer(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if !s.deviceInScope(w, r, id) {
 		return
 	}
+	known, err := s.knownTo(r, id)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
 	reason := s.blockedReason(id)
-	if reason == "" || !s.blocklist.UnblockID(id) {
+	if !known || reason == "" || !s.blocklist.UnblockID(id) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_blocked"})
 		return
 	}
@@ -86,4 +101,19 @@ func (s *Server) handleUnblockPeer(w http.ResponseWriter, r *http.Request) {
 		s.auditLog.Log(audit.ActionBlocklistRemove, s.eventActor(r), id, map[string]string{"type": "id", "was": reason})
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "unblocked", "id": id})
+}
+
+// knownTo reports whether the caller may know about an ID that passed its
+// device scope (deviceInScope): a device has it, a removed one included, or
+// the caller sees every device.
+func (s *Server) knownTo(r *http.Request, id string) (bool, error) {
+	p, err := s.db.GetPeer(id)
+	if err != nil || p != nil {
+		return p != nil, err
+	}
+	if removed, err := s.db.IsPeerSoftDeleted(id); err != nil || removed {
+		return removed, err
+	}
+	limit, err := s.visiblePeerSet(r, nil)
+	return limit == nil, err
 }

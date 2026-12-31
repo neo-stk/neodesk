@@ -6,11 +6,15 @@ package api
 // organization), and preset device field values, which the console keeps
 // and writes (SetEnrollmentPresets). The registration may name a group of its own (the
 // Companion MSI's GROUP property); it counts only next to a token that
-// admitted the device, and the token's own folder wins over it.
+// admitted the device, the token's own folder wins over it, and a folder with
+// an access list counts only when it is open to the token's maker. The tags a
+// device gives itself follow the same rule (enrollmentTags).
 
 import (
+	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -51,17 +55,123 @@ func (s *Server) folderNamed(group string) (int64, error) {
 	return 0, nil
 }
 
-// enrollmentFolder is the folder a device the token admits goes into: the
-// token's, else the one the registration's group names; 0 for none.
-func (s *Server) enrollmentFolder(tok *db.DeviceToken, group string) (int64, error) {
-	if tok.FolderID > 0 {
-		return tok.FolderID, nil
+// enrollmentPlace is where a device goes that registers itself, and what of
+// its own wishes did not count.
+type enrollmentPlace struct {
+	folder int64  // 0 for none
+	tags   string // the tags it keeps
+	// ignored names the group and the tags that did not count, for the
+	// server event of the enrollment
+	ignored map[string]string
+}
+
+// note adds what did not count to the details of the enrollment's event.
+func (p enrollmentPlace) note(details map[string]string) map[string]string {
+	for k, v := range p.ignored {
+		details[k] = v
 	}
-	return s.folderNamed(group)
+	return details
+}
+
+// enrollmentPlaceOf decides where the device goes: into the folder of the
+// token, else the one the registration's group names when it is open to the
+// token's maker. tok is nil for a device without a token (open mode, a quick
+// support admission).
+func (s *Server) enrollmentPlaceOf(tok *db.DeviceToken, req *EnrollmentRequest) (enrollmentPlace, error) {
+	place := enrollmentPlace{ignored: map[string]string{}}
+	maker, err := s.tokenMaker(tok)
+	if err != nil {
+		return place, err
+	}
+	if tok != nil && tok.FolderID > 0 {
+		place.folder = tok.FolderID
+	} else if tok != nil {
+		folder, err := s.folderNamed(req.Group)
+		if err != nil {
+			return place, err
+		}
+		if folder > 0 && s.panelStore != nil {
+			users, groups, err := s.panelStore.FolderGroupAccess(folder)
+			if err != nil {
+				return place, err
+			}
+			if !maker(users, groups) {
+				log.Printf("[API] %s asked for folder %d, which is not open to the maker of its enrollment token: it goes into none", req.DeviceID, folder)
+				place.ignored["group_ignored"], folder = strings.TrimSpace(req.Group), 0
+			}
+		}
+		place.folder = folder
+	}
+	var dropped []string
+	if place.tags, dropped, err = s.enrollmentTags(tok, maker, req.Tags); err != nil {
+		return place, err
+	}
+	if len(dropped) > 0 {
+		log.Printf("[API] %s asked for the tags %s, which it may not give itself", req.DeviceID, strings.Join(dropped, ", "))
+		place.ignored["tags_ignored"] = strings.Join(dropped, ",")
+	}
+	return place, nil
+}
+
+// tokenMaker answers for an access list whether it lets in the account that
+// made the token. A list without entries lets everybody in; for a token no
+// account made, such as an API key's, only such lists do.
+func (s *Server) tokenMaker(tok *db.DeviceToken) (func(users, groups []string) bool, error) {
+	if tok == nil || strings.TrimSpace(tok.CreatedBy) == "" {
+		return func(users, groups []string) bool { return len(users) == 0 && len(groups) == 0 }, nil
+	}
+	user, err := s.db.GetUser(tok.CreatedBy)
+	if err != nil {
+		return nil, fmt.Errorf("read the maker of token %d: %w", tok.ID, err)
+	}
+	if user == nil {
+		return s.tokenMaker(nil)
+	}
+	mine := s.consoleUserGroupGUIDs(user.ID)
+	return func(users, groups []string) bool {
+		return panelAccessAllowed(user, user.Role, mine, users, groups)
+	}, nil
+}
+
+// appTags are the tags the NeoDesk apps describe themselves with. A device
+// always keeps them.
+var appTags = map[string]bool{
+	"neodesk-desktop": true, "neodesk-support": true, "incoming-only": true,
+	"support-agent": true, "support_agent": true, "companion": true, "neodesk-companion": true,
+}
+
+// enrollmentTags parts the tags a device gives itself into those it keeps
+// and those it does not. A device without a token keeps appTags, one with a
+// token all but those of a tag group closed to the token's maker.
+func (s *Server) enrollmentTags(tok *db.DeviceToken, maker func(users, groups []string) bool, raw string) (kept string, dropped []string, err error) {
+	var groups []db.PanelDeviceGroup
+	if tok != nil && s.panelStore != nil && raw != "" {
+		if groups, err = s.panelStore.ListPanelDeviceGroups(); err != nil {
+			return "", nil, fmt.Errorf("read the device groups: %w", err)
+		}
+	}
+	var keep []string
+	for _, tag := range strings.Split(normalizeEnrollmentTags(raw), ",") {
+		if tag = strings.TrimSpace(tag); tag == "" {
+			continue
+		}
+		ok := appTags[strings.ToLower(tag)]
+		if !ok && tok != nil {
+			ok = !slices.ContainsFunc(groups, func(g db.PanelDeviceGroup) bool {
+				return g.SourceType == "tag" && db.HasTag(tag, g.TagFilter) && !maker(g.AllowedUsers, g.AllowedGroupGUIDs)
+			})
+		}
+		if ok {
+			keep = append(keep, tag)
+		} else {
+			dropped = append(dropped, tag)
+		}
+	}
+	return strings.Join(keep, ","), dropped, nil
 }
 
 // placeEnrolledDevice puts a device the token admitted into the folder
-// (enrollmentFolder) and into the token's organization. What fails is
+// (enrollmentPlaceOf) and into the token's organization. What fails is
 // logged; the device stays enrolled.
 func (s *Server) placeEnrolledDevice(tok *db.DeviceToken, deviceID string, folder int64) {
 	if tok == nil {

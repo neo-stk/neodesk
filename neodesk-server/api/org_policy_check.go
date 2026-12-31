@@ -133,6 +133,9 @@ var policySettings = map[string]map[string]policyRule{
 		// allow_uninstall false: people on the device can't remove the
 		// NeoDesk app (the Companion blocks its uninstall); unset allows it
 		"allow_uninstall": policySwitch,
+		// share_idle_time: whether the apps report how long nobody used
+		// the device (policyOptions). Unset: the device's own switch
+		"share_idle_time": policySwitch,
 		// Devices without a desktop (A281): allow_shell false turns
 		// their shell off; shell_login device_password makes them ask
 		// the device password instead of the server's vouch. Unset:
@@ -143,6 +146,9 @@ var policySettings = map[string]map[string]policyRule{
 		// Unset: off
 		"allow_shell_signed_out": policySwitch,
 		"shell_login":            policyChoice("account", "device_password"),
+		// auto_update_headless true: NeoDesk Headless updates itself
+		// (#1340). Unset: off. update.auto_update never counts for it
+		"auto_update_headless": policySwitch,
 	},
 	"network": {
 		"block_direct_p2p":      policySwitch,

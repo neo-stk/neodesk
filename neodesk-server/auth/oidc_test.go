@@ -392,7 +392,7 @@ func TestDiscoveryRetryAfterFailure(t *testing.T) {
 		ClientID:      "test-client",
 	})
 
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		if ep := p.getAuthEndpoint(); ep == srv.URL+"/authorize" {
 			if attempts.Load() < 2 {

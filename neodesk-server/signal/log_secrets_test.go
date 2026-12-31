@@ -55,6 +55,7 @@ func TestLogLinesLeaveOutSessionSecrets(t *testing.T) {
 
 		srv.handleRequestRelay(&pb.RequestRelay{Id: "LOGTGT1", Uuid: udpUUID}, from)
 		srv.handleRequestRelayTCP(&pb.RequestRelay{Id: "LOGTGT1", Uuid: ticketUUID}, from, peer.ConnTCP)
+		srv.storePendingUUID("", udpAddr("203.0.113.9", 41000), orphanUUID, "")
 		srv.handleRelayResponseForward(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{
 			RelayResponse: &pb.RelayResponse{SocketAddr: cryptopkg.EncodeAddr(udpAddr("203.0.113.9", 41000)), Uuid: orphanUUID}}}, from)
 

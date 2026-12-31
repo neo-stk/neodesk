@@ -2,7 +2,7 @@
  "id": "system/logs-go",
  "request": {
   "method": "GET",
-  "path": "/api/logs/recent?limit=5&source=go"
+  "path": "/api/logs/recent?limit=1&source=go"
  },
  "recordings": 2,
  "answers": [
@@ -32,6 +32,9 @@
     "x-permitted-cross-domain-policies": "none",
     "x-xss-protection": "0"
    },
+   "volatile": [
+    "lines"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -72,6 +75,9 @@
     "x-permitted-cross-domain-policies": "none",
     "x-xss-protection": "0"
    },
+   "volatile": [
+    "lines"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -110,6 +116,9 @@
     "x-permitted-cross-domain-policies": "none",
     "x-xss-protection": "0"
    },
+   "volatile": [
+    "lines"
+   ],
    "body": {
     "kind": "json",
     "json": {

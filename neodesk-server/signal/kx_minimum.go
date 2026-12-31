@@ -47,10 +47,14 @@ func (s *Server) kxBelowMinimum(sc *crypto.SecureTCPConn) bool {
 // channels (old clients, the console's bridge) run no key exchange and
 // note nothing.
 func (s *Server) noteKx(from *tcpPunchConn, id string) {
-	if from == nil || from.secure == nil || from.panel || id == "" || id == sharedNATInitiatorID || id == panelWebRemoteInitiatorID {
+	if from == nil || from.secure == nil && from.ws == nil || from.panel || id == "" || id == sharedNATInitiatorID || id == panelWebRemoteInitiatorID {
 		return
 	}
-	s.kxBook.Note(id, from.secure.KxVersion(), kxseen.SourceSignal)
+	version := crypto.KxVersion2 // the only one on a WebSocket
+	if from.secure != nil {
+		version = from.secure.KxVersion()
+	}
+	s.kxBook.Note(id, version, kxseen.SourceSignal)
 }
 
 // kxRefusal is the answer to msg on a secure channel below the minimum:

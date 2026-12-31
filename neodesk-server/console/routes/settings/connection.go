@@ -45,11 +45,13 @@ func (g *general) getConnectionMode(w http.ResponseWriter, r *http.Request) {
 
 // setConnectionMode answers PUT /api/settings/connection-mode. Where the
 // server takes the settings at once (serverinfo SavesThroughServer: in a
-// container, or without a unit or compose file) they go to it. Otherwise the change goes into the caller's restart transaction
-// with the settings before it as the way back, and the compose file or
-// the systemd unit is written only once the transaction takes the change:
-// while another operator's change waits the answer is 409 and nothing is
-// written.
+// container, or without a unit or compose file) they go to it. Otherwise
+// the change goes into the caller's restart transaction with the settings
+// before it as the way back, and the compose file or the systemd unit is
+// written only once the transaction takes the change: while another
+// operator's change waits the answer is 409 and nothing is written. A field
+// the body leaves out stays as it is; a mode there is none of and a switch
+// that is no boolean are refused.
 func (g *general) setConnectionMode(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if !serverinfo.FallbackGiven(serverinfo.Field(body, "p2p_fallback_ms")) {
@@ -64,11 +66,16 @@ func (g *general) setConnectionMode(w http.ResponseWriter, r *http.Request) {
 		LoggedInOnlyInitiator:   serverinfo.Field(body, "logged_in_only_initiator"),
 		OperatorOnlyOutbound:    serverinfo.Field(body, "operator_only_outbound"),
 	}
+	if field := input.WrongField(); field != "" {
+		refuseValue(w, r, field)
+		return
+	}
 	var write *serverinfo.ConnectionWrite
 	var pending *restart.Public
 	previous, err := g.d.ServerInfo.GetConnectionMode(r.Context())
 	var settings any
 	if err == nil {
+		input = input.Over(previous.ConnectionMode)
 		settings, err = goapi.FromGo(previous.ConnectionMode)
 	}
 	switch {

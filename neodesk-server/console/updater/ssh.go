@@ -25,12 +25,12 @@ const (
 )
 
 var sshKeyTypes = map[string]bool{
-	ssh.KeyAlgoED25519:   true,
-	ssh.KeyAlgoSKED25519: true,
-	ssh.KeyAlgoRSA:       true,
-	ssh.KeyAlgoECDSA256:  true,
-	ssh.KeyAlgoECDSA384:  true,
-	ssh.KeyAlgoECDSA521:  true,
+	ssh.KeyAlgoED25519:    true,
+	ssh.KeyAlgoSKED25519:  true,
+	ssh.KeyAlgoRSA:        true,
+	ssh.KeyAlgoECDSA256:   true,
+	ssh.KeyAlgoECDSA384:   true,
+	ssh.KeyAlgoECDSA521:   true,
 	ssh.KeyAlgoSKECDSA256: true,
 }
 
@@ -54,10 +54,12 @@ type SSHKey struct {
 }
 
 // SSHStatus records the applied SSH configuration written by the root unit.
+// Confirm are the keys that wait for a yes on the VM's screen.
 type SSHStatus struct {
 	Enabled bool      `json:"enabled"`
 	User    string    `json:"user,omitempty"`
 	Keys    []SSHKey  `json:"keys,omitempty"`
+	Confirm []SSHKey  `json:"confirm,omitempty"`
 	By      string    `json:"by,omitempty"`
 	At      time.Time `json:"at"`
 	Error   string    `json:"error,omitempty"`

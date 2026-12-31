@@ -15,10 +15,13 @@ package api
 // replaces the key the server knows for the ID, for the signal server and
 // for the device's signed requests, and ends what the old key had: the
 // device's tokens, its management socket and the state of its signed
-// telemetry.
+// telemetry. A sign-in saved for the device goes too: it would be sealed to
+// the new key.
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -49,20 +52,53 @@ type deviceKeyRequest struct {
 	// (signal requestKey), which takes it back once the device registers
 	// with the key the server has; "" for one a join brought.
 	Source string `json:"source,omitempty"`
+	// Earlier is the address and the time of the key this one took the
+	// place of, "" when it was the first
+	EarlierIP string `json:"earlier_ip,omitempty"`
+	EarlierAt string `json:"earlier_at,omitempty"`
+}
+
+// fingerprint is the fingerprint of the key.
+func (req *deviceKeyRequest) fingerprint() string {
+	raw, err := base64.StdEncoding.DecodeString(req.PublicKey)
+	if err != nil {
+		return ""
+	}
+	return keyFingerprint(raw)
+}
+
+// hash is the SHA-256 of the whole key in hex: an approval names the key by
+// it, while people compare the short fingerprint.
+func (req *deviceKeyRequest) hash() string {
+	raw, err := base64.StdEncoding.DecodeString(req.PublicKey)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // storeDeviceKeyRequest keeps the key of a computer an invite redeem
 // refused for its key, with the address it came from. A later request
-// replaces an earlier one.
+// replaces an earlier one and says where that one came from. An approval
+// names the key it is for.
 func (s *Server) storeDeviceKeyRequest(req *EnrollmentRequest, ip string) {
 	key, err := canonicalizeDevicePublicKey(req.PublicKey)
 	if err != nil {
 		return
 	}
-	data, err := json.Marshal(deviceKeyRequest{
+	request := deviceKeyRequest{
 		PublicKey: key, Hostname: req.Hostname, Platform: req.Platform, Version: req.Version,
 		IP: ip, RequestedAt: httpx.ISOTime(s.now()),
-	})
+	}
+	if before := s.loadDeviceKeyRequest(req.DeviceID); before != nil {
+		if before.PublicKey != key {
+			request.EarlierIP, request.EarlierAt = before.IP, before.RequestedAt
+		} else {
+			request.EarlierIP, request.EarlierAt = before.EarlierIP, before.EarlierAt
+		}
+	}
+	data, err := json.Marshal(request)
 	if err != nil {
 		return
 	}
@@ -95,13 +131,10 @@ func (s *Server) keyRequestOf(deviceID string) map[string]any {
 // keyRequestView is a key request as the console shows it: the key's
 // fingerprint instead of the key.
 func keyRequestView(req *deviceKeyRequest) map[string]any {
-	fingerprint := ""
-	if raw, err := base64.StdEncoding.DecodeString(req.PublicKey); err == nil {
-		fingerprint = keyFingerprint(raw)
-	}
 	return map[string]any{
 		"hostname": req.Hostname, "platform": req.Platform, "version": req.Version,
-		"ip": req.IP, "requested_at": req.RequestedAt, "fingerprint": fingerprint,
+		"ip": req.IP, "requested_at": req.RequestedAt, "fingerprint": req.fingerprint(), "key_hash": req.hash(),
+		"earlier_ip": req.EarlierIP, "earlier_at": req.EarlierAt,
 	}
 }
 
@@ -130,11 +163,14 @@ func (s *Server) handleDeviceKeyRequest(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "request": view})
 }
 
-// handleApproveDeviceKey makes the requested key the device's key.
-// POST /api/onboard/devices/{id}/key-request/approve {actor}
+// handleApproveDeviceKey makes the requested key the device's key. key is
+// the key_hash of the key the administrator saw: another one that waits by
+// now is not approved.
+// POST /api/onboard/devices/{id}/key-request/approve {key, actor}
 func (s *Server) handleApproveDeviceKey(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	var body struct {
+		Key   string `json:"key"`
 		Actor string `json:"actor"`
 		// ServiceKey is the fingerprint of the background service's key
 		// that is approved with it
@@ -148,10 +184,19 @@ func (s *Server) handleApproveDeviceKey(w http.ResponseWriter, r *http.Request) 
 		onboardFail(w, http.StatusNotFound, "no_key_request")
 		return
 	}
+	switch key := strings.TrimSpace(body.Key); {
+	case len(key) != hex.EncodedLen(sha256.Size):
+		onboardFail(w, http.StatusBadRequest, "key_required")
+		return
+	case !strings.EqualFold(key, req.hash()):
+		onboardFail(w, http.StatusConflict, "key_replaced")
+		return
+	}
 	if err := s.serviceKeyWithDevice(id, body.ServiceKey, req.PublicKey); err != nil {
 		onboardFail(w, http.StatusConflict, err.Error())
 		return
 	}
+	signin, _ := s.db.GetDeviceSignin(id)
 	if err := s.replaceDeviceKey(id, req.PublicKey); err != nil {
 		onboardFail(w, http.StatusInternalServerError, "replace_failed")
 		return
@@ -168,10 +213,13 @@ func (s *Server) handleApproveDeviceKey(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if s.auditLog != nil {
-		raw, _ := base64.StdEncoding.DecodeString(req.PublicKey)
-		s.auditLog.Log("device_key_replaced", actor, id, map[string]string{
-			"device_id": id, "hostname": req.Hostname, "from_ip": req.IP, "fingerprint": keyFingerprint(raw), "ip": s.remoteIP(r),
-		})
+		details := map[string]string{
+			"device_id": id, "hostname": req.Hostname, "from_ip": req.IP, "fingerprint": req.fingerprint(), "ip": s.remoteIP(r),
+		}
+		if signin != nil {
+			details["signin_removed"] = "true"
+		}
+		s.auditLog.Log("device_key_replaced", actor, id, details)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true})
 }
@@ -194,7 +242,7 @@ func (s *Server) replaceDeviceKey(deviceID, key string) error {
 		return fmt.Errorf("no device %s", deviceID)
 	}
 	// The key and what was bound to the old one (a Wazuh agent install
-	// waiting for the device) change in one transaction
+	// waiting for the device, the saved sign-in) change in one transaction
 	if err := s.db.SetPeerKey(deviceID, pk); err != nil {
 		return err
 	}

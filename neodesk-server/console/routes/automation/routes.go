@@ -79,7 +79,7 @@ func Register(d *kit.Deps) {
 	r.Get("/commands/{id}", h.command, append([]kit.Middleware{id}, commands...)...)
 
 	r.Get("/smtp", h.smtp, d.RequireAuth, canConfigure)
-	r.Put("/smtp", h.saveSMTP, d.RequireAuth, canConfigure)
+	r.Put("/smtp", h.saveSMTP, d.RequireAuth, canConfigure, kit.RequireSuperAdmin)
 	r.Post("/smtp/test", h.testSMTP, d.RequireAuth, canConfigure)
 }
 
@@ -127,7 +127,8 @@ type ruleList struct {
 }
 
 // rules answers GET rules: every alert rule, the newest first. A paused
-// rule carries pause_ends_at and paused_by, a rule muted for devices
+// rule carries pause_ends_at and paused_by, and paused_for when it is
+// paused for some Wazuh connections only, a rule muted for devices
 // muted_devices, a rule with quiet hours quiet_hours.
 func (h *handlers) rules(w http.ResponseWriter, r *http.Request) {
 	rules, err := listRules(r.Context(), h.db)
@@ -243,6 +244,10 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 	}
 	if wazuhRule {
 		value = jsbind.Number(float64(wazuhPart.MinLevel))
+	}
+	if conditionType.Str() == alerts.RuleTypeIdle && !alerts.IdleRuleRuns(op.Or(jsbind.String("gt")), value) {
+		fail(w, r, http.StatusBadRequest, idleLimits)
+		return
 	}
 	rule, err := createRule(r.Context(), h.db, newRule{
 		Name:           jsbind.String(jsbind.Trim(name.Str())),
@@ -430,10 +435,17 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			changes = append(changes, change{column, value})
 		}
 	}
+	if refusesIdle(rule, changes) {
+		fail(w, r, http.StatusBadRequest, idleLimits)
+		return
+	}
 	if body.Has("enabled") {
 		changes = append(changes, change{"enabled", flag(h.db, !turnedOff(jsbind.Of(body.Get("enabled"))))})
 	}
 	err = updateRule(r.Context(), h.db, rule.number("id"), changes)
+	if err == nil && body.Has("enabled") && turnedOff(jsbind.Of(body.Get("enabled"))) {
+		err = alerts.ForgetStretches(r.Context(), h.db, int64(rule.number("id").ToNumber()))
+	}
 	if err == nil {
 		err = date.store(r.Context(), h)
 	}
@@ -450,6 +462,33 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	h.auditChange(r, rule, changes, date.key != date.storedKey, wz.changed && wz.wasWazuh)
 	h.log.Info("Rule #" + rule.text("id") + " updated")
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
+}
+
+// idleLimits is the answer to a rule on idle time that would not run.
+const idleLimits = "A rule on idle time (idle_duration) takes condition_op gt and a condition_value of 600 seconds or more"
+
+// refusesIdle reports whether changes make the condition of a rule on idle
+// time one that doesn't run. A rule that has such a condition already keeps
+// it while something else is changed.
+func refusesIdle(rule *record, changes []change) bool {
+	condition := map[string]jsbind.Value{"condition_type": rule.number("condition_type"),
+		"condition_op": rule.number("condition_op"), "condition_value": rule.limit()}
+	changed := false
+	for _, c := range changes {
+		was, part := condition[c.column]
+		if !part {
+			continue
+		}
+		same := was.ToString() == c.value.ToString()
+		if c.column == "condition_value" {
+			same = was.ToNumber() == c.value.ToNumber()
+		}
+		if !same {
+			condition[c.column], changed = c.value, true
+		}
+	}
+	return changed && condition["condition_type"].ToString() == alerts.RuleTypeIdle &&
+		!alerts.IdleRuleRuns(condition["condition_op"], condition["condition_value"])
 }
 
 // auditChange writes the audit entry of a rule's change: its id, its name

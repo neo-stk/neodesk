@@ -41,6 +41,7 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 	resubscribe: vi.fn(async () => ({ unsubscribed: { alert: [], chat: [], help: [] } }))
 }));
 
+import { ApiError } from '../../../src/lib/api/client.ts';
 import * as api from '../../../src/lib/api/settings-system.ts';
 import MailsPanel from '../../../src/lib/settings/tabs/MailsPanel.svelte';
 
@@ -72,6 +73,37 @@ describe('mails', () => {
 		await user.type(await screen.findByLabelText('settings.email.support_email'), 'nope');
 		await user.click(screen.getByRole('button', { name: 'settings.email.identity_save' }));
 		expect(api.saveMailIdentity).not.toHaveBeenCalled();
+	});
+
+	test('a value the server refused is saved after a correction', async () => {
+		const user = userEvent.setup();
+		vi.mocked(api.saveMailIdentity).mockRejectedValueOnce(
+			new ApiError('No web address', 400, { data: { error: 'No web address', field: 'support_url' } })
+		);
+		render(MailsPanel);
+		const url = await screen.findByLabelText('settings.email.support_url');
+		const save = screen.getByRole('button', { name: 'settings.email.identity_save' });
+		await user.type(url, 'https://a@b.com');
+		await user.click(save);
+		await screen.findByText('No web address');
+		await user.clear(url);
+		await user.type(url, 'https://b.com');
+		expect(screen.queryByText('No web address')).toBeNull();
+		await user.click(save);
+		await vi.waitFor(() =>
+			expect(api.saveMailIdentity).toHaveBeenLastCalledWith(
+				expect.objectContaining({ support_url: 'https://b.com' })
+			)
+		);
+	});
+
+	test('Retry loads the lists of mails and languages that failed', async () => {
+		const user = userEvent.setup();
+		vi.mocked(api.getMailKinds).mockRejectedValueOnce(new Error('down'));
+		render(MailsPanel);
+		await user.click(await screen.findByRole('button', { name: /retry/i }));
+		await screen.findByRole('option', { name: 'Deutsch' });
+		expect(screen.getByRole('option', { name: 'Alert' })).toBeInTheDocument();
 	});
 
 	test('the preview is a sandboxed frame, dark on request, and the mail goes to the admin', async () => {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 )
 
@@ -74,6 +75,8 @@ type Hub struct {
 	nodes    map[string]*nodeState
 	sessions map[string]string // ticket uuid -> node id
 	enroll   map[string]*window
+	// Which refusals are written down (notesRefusal)
+	refusals, lastRefusals, allRefusals *ratelimit.WindowCounter
 
 	fwd *forwardLimits
 }
@@ -172,7 +175,11 @@ func New(cfg Config) (*Hub, error) {
 		nodes:    make(map[string]*nodeState),
 		sessions: make(map[string]string),
 		enroll:   make(map[string]*window),
-		fwd:      newForwardLimits(cfg),
+
+		refusals:     ratelimit.NewWindowCounter(refusalsPerAddress-1, time.Minute),
+		lastRefusals: ratelimit.NewWindowCounter(1, time.Minute),
+		allRefusals:  ratelimit.NewWindowCounter(refusalsInAll, time.Minute),
+		fwd:          newForwardLimits(cfg),
 	}, nil
 }
 
@@ -306,10 +313,34 @@ func (h *Hub) serve(raw net.Conn) {
 	h.cfg.Logf("[nodes] Node %s disconnected", node.ID)
 }
 
+// How many refused connections of one address, and of all together, are
+// written to the log and the audit log in a minute.
+const (
+	refusalsPerAddress = 5
+	refusalsInAll      = 60
+)
+
+// notesRefusal reports whether a refused connection of ip is written down.
+// The last one of an address in a minute says that more are left out.
+func (h *Hub) notesRefusal(ip string, fields map[string]string) bool {
+	now, key := h.cfg.Now(), ratelimit.AddressKey(ip)
+	if ok, _ := h.refusals.Allow(key, now); !ok {
+		if ok, _ := h.lastRefusals.Allow(key, now); !ok {
+			return false
+		}
+		fields["more"] = "further refusals of this address are left out for a minute"
+	}
+	ok, _ := h.allRefusals.Allow("", now)
+	return ok
+}
+
 func (h *Hub) refuse(c *wire.Conn, ip, nodeID, code, msg string) {
-	h.cfg.Logf("[nodes] Refused node connection from %s: %s (%s)", ip, code, msg)
-	if code != wire.CodeBadHello && code != wire.CodeInternal {
-		fields := map[string]string{"remote": ip, "code": code}
+	fields := map[string]string{"remote": ip, "code": code}
+	noted := h.notesRefusal(ip, fields)
+	if noted {
+		h.cfg.Logf("[nodes] Refused node connection from %s: %s (%s)", ip, code, msg)
+	}
+	if noted && code != wire.CodeBadHello && code != wire.CodeInternal {
 		if nodeID != "" {
 			fields["node_id"] = nodeID
 		}

@@ -101,8 +101,9 @@ func (h *handlers) pauseRule(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "snooze": sz})
 }
 
-// resumeRule answers DELETE rules/{id}/pause: the pause ends now. A rule
-// that is not paused is 409. Audit entry "alert_rule_resumed".
+// resumeRule answers DELETE rules/{id}/pause: the pause ends now, also the
+// brake's pauses for single Wazuh connections. A rule that is not paused is
+// 409. Audit entry "alert_rule_resumed".
 func (h *handlers) resumeRule(w http.ResponseWriter, r *http.Request) {
 	rule, id, ok := h.snoozeRule(w, r)
 	if !ok {
@@ -122,6 +123,11 @@ func (h *handlers) resumeRule(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	was, err := maintenance.ClearSnooze(r.Context(), h.db, id, "", h.now())
+	if err == nil && parts[strconv.FormatInt(id, 10)] != nil {
+		var braked bool
+		braked, err = alerts.ResumeWazuhRule(r.Context(), h.db, id)
+		was = was || braked
+	}
 	if err != nil {
 		h.serverError(w, r, "Rule resume error", err)
 		return
@@ -156,8 +162,7 @@ func (h *handlers) muteRule(w http.ResponseWriter, r *http.Request) {
 	}
 	// A mute for a device the server doesn't know would count in "Muted
 	// for N devices" and hold nothing (#635)
-	if h.d.GoAPI.GetPeer(r.Context(), device) == nil {
-		fail(w, r, http.StatusBadRequest, "Unknown device")
+	if !h.deviceKnown(w, r, device) {
 		return
 	}
 	scope, err := h.deviceScope(r)
@@ -236,7 +241,8 @@ func (h *handlers) snoozes(w http.ResponseWriter, r *http.Request) {
 }
 
 // activeSnoozes are the pauses that last, and the mutes of the devices in
-// the account's scope.
+// the account's scope. An account without a limit also gets the brake's
+// pauses for single Wazuh connections, which name them in paused_for.
 func (h *handlers) activeSnoozes(r *http.Request) ([]*maintenance.Snooze, error) {
 	list, err := maintenance.ActiveSnoozes(r.Context(), h.db, h.now())
 	if err != nil || !slices.ContainsFunc(list, func(sz *maintenance.Snooze) bool { return sz.DeviceID != "" }) {
@@ -246,7 +252,25 @@ func (h *handlers) activeSnoozes(r *http.Request) ([]*maintenance.Snooze, error)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(list, func(sz *maintenance.Snooze) bool { return sz.DeviceID != "" && !scope.Has(sz.DeviceID) }), nil
+	list = slices.DeleteFunc(list, func(sz *maintenance.Snooze) bool { return sz.DeviceID != "" && !scope.Has(sz.DeviceID) })
+	for _, sz := range list {
+		if connection, org, ok := alerts.BrakedPart(sz.DeviceID); ok {
+			sz.DeviceID, sz.PausedFor = "", h.brakedName(r, connection, org)
+		}
+	}
+	return list, nil
+}
+
+// brakedName names a connection, and with a connection of the server the
+// organization, by their names; one that is gone by its id.
+func (h *handlers) brakedName(r *http.Request, connection, org string) string {
+	name, scope := connection, ""
+	_ = h.db.QueryRow(r.Context(), `SELECT name, scope FROM wazuh_connections WHERE id = ?`, connection).Scan(&name, &scope)
+	if org == "" || scope == "organization" {
+		return name
+	}
+	_ = h.db.QueryRow(r.Context(), `SELECT name FROM organizations WHERE id = ?`, org).Scan(&org)
+	return name + " (" + org + ")"
 }
 
 func (h *handlers) invalidate() {
@@ -256,8 +280,9 @@ func (h *handlers) invalidate() {
 }
 
 // withSnoozes adds to each rule that is paused pause_ends_at and
-// paused_by, and to each rule muted for devices muted_devices (how many
-// the account sees).
+// paused_by, with paused_for when it is paused for some Wazuh connections
+// only, and to each rule muted for devices muted_devices (how many the
+// account sees).
 func (h *handlers) withSnoozes(r *http.Request, rules []record) ([]record, error) {
 	list, err := h.activeSnoozes(r)
 	if err != nil || len(list) == 0 {
@@ -265,10 +290,19 @@ func (h *handlers) withSnoozes(r *http.Request, rules []record) ([]record, error
 	}
 	paused := map[int64]*maintenance.Snooze{}
 	muted := map[int64]int{}
+	parts := map[int64][]string{}
 	for _, sz := range list {
-		if sz.DeviceID == "" {
+		switch {
+		case sz.PausedFor != "":
+			if !slices.Contains(parts[sz.RuleID], sz.PausedFor) {
+				parts[sz.RuleID] = append(parts[sz.RuleID], sz.PausedFor)
+			}
+			if paused[sz.RuleID] == nil {
+				paused[sz.RuleID] = sz
+			}
+		case sz.DeviceID == "":
 			paused[sz.RuleID] = sz
-		} else {
+		default:
 			muted[sz.RuleID]++
 		}
 	}
@@ -290,6 +324,13 @@ func (h *handlers) withSnoozes(r *http.Request, rules []record) ([]record, error
 			}
 			columns = append(columns, "pause_ends_at", "paused_by")
 			values = append(values, ends, jsonText(sz.CreatedBy))
+			if sz.PausedFor != "" {
+				names, err := json.Marshal(parts[id])
+				if err != nil {
+					return nil, err
+				}
+				columns, values = append(columns, "paused_for"), append(values, json.RawMessage(names))
+			}
 		}
 		if n > 0 {
 			columns = append(columns, "muted_devices")

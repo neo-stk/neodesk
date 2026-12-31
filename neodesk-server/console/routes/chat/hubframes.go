@@ -174,7 +174,8 @@ func (h *Hub) send(ctx context.Context, m *member, f map[string]json.RawMessage)
 // (session-bridge.ts): the session is end to end, so only the viewer sees
 // it. It goes into the device's conversation, from the device. When two
 // viewers have a session with the device, both pass the same line on; the
-// second within a few seconds is dropped.
+// second within a few seconds is dropped. The
+// message's client_id names the account whose viewer brought the line.
 func (h *Hub) sessionLine(ctx context.Context, m *member, f map[string]json.RawMessage) {
 	conv := conversationOf(m, f)
 	text := strings.TrimSpace(str(f, "text"))
@@ -192,7 +193,7 @@ func (h *Hub) sessionLine(ctx context.Context, m *member, f map[string]json.RawM
 			}
 		}
 	}
-	msg, err := posted(conv)(h.opts.Store.Post(ctx, chatstore.Message{ConversationID: conv, From: chatstore.Device(conv, name), Text: text, ClientID: "session"}, nil))
+	msg, err := posted(conv)(h.opts.Store.Post(ctx, chatstore.Message{ConversationID: conv, From: chatstore.Device(conv, name), Text: text, ClientID: "session:" + strconv.FormatInt(m.user.ID, 10)}, nil))
 	if err != nil {
 		fail(m, "failed", f)
 		return

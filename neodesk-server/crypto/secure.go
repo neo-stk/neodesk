@@ -27,6 +27,9 @@
 //
 // Backward compatible: if client sends a non-KeyExchange message (old client),
 // the server processes it directly without encryption.
+//
+// The ID server's WebSocket runs the same exchange with an app that asks for
+// it (NegotiateSecureWS).
 package crypto
 
 import (
@@ -50,10 +53,9 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// SecureTCPConn wraps a net.Conn with NaCl secretbox encryption/decryption.
-// After the key exchange, all reads and writes go through this wrapper.
-type SecureTCPConn struct {
-	conn net.Conn
+// Cipher seals and opens the messages of one connection after its key
+// exchange, on the server's side.
+type Cipher struct {
 	// sendKey seals what the server sends and recvKey opens what the client
 	// sends. At key exchange version 0 both are the exchanged key; at
 	// version 1 they are the responder's and the initiator's derived key.
@@ -64,6 +66,42 @@ type SecureTCPConn struct {
 	recvNonce uint64
 	sendMu    sync.Mutex
 	recvMu    sync.Mutex
+}
+
+// KxVersion is the key exchange version the connection runs.
+func (c *Cipher) KxVersion() uint32 {
+	return c.version
+}
+
+// Seal encrypts the next message the server sends.
+func (c *Cipher) Seal(plain []byte) []byte {
+	// RustDesk uses pre-increment: first message uses nonce=1
+	c.sendMu.Lock()
+	c.sendNonce++
+	nonce := makeNonce(c.sendNonce)
+	c.sendMu.Unlock()
+	return secretbox.Seal(nil, plain, &nonce, &c.sendKey)
+}
+
+// Open decrypts the next message of the client.
+func (c *Cipher) Open(sealed []byte) ([]byte, error) {
+	c.recvMu.Lock()
+	c.recvNonce++
+	n := c.recvNonce
+	c.recvMu.Unlock()
+	nonce := makeNonce(n)
+	plain, ok := secretbox.Open(nil, sealed, &nonce, &c.recvKey)
+	if !ok {
+		return nil, fmt.Errorf("secure: decryption failed (nonce=%d)", n)
+	}
+	return plain, nil
+}
+
+// SecureTCPConn wraps a net.Conn with NaCl secretbox encryption/decryption.
+// After the key exchange, all reads and writes go through this wrapper.
+type SecureTCPConn struct {
+	conn net.Conn
+	*Cipher
 }
 
 // makeNonce builds a 24-byte NaCl nonce from a sequential counter.
@@ -116,11 +154,6 @@ func (sc *SecureTCPConn) SetWriteDeadline(t time.Time) error {
 	return sc.conn.SetWriteDeadline(t)
 }
 
-// KxVersion is the key exchange version the connection runs.
-func (sc *SecureTCPConn) KxVersion() uint32 {
-	return sc.version
-}
-
 // ReadMessage reads a framed message, decrypts it, and unmarshals the protobuf.
 func (sc *SecureTCPConn) ReadMessage(timeout time.Duration) (*pb.RendezvousMessage, error) {
 	if timeout > 0 {
@@ -141,15 +174,9 @@ func (sc *SecureTCPConn) ReadMessage(timeout time.Duration) (*pb.RendezvousMessa
 		return nil, codec.ErrEmptyFrame
 	}
 
-	// Decrypt — RustDesk uses pre-increment: first message uses nonce=1
-	sc.recvMu.Lock()
-	sc.recvNonce++
-	nonce := makeNonce(sc.recvNonce)
-	sc.recvMu.Unlock()
-
-	plaintext, ok := secretbox.Open(nil, ciphertext, &nonce, &sc.recvKey)
-	if !ok {
-		return nil, fmt.Errorf("secure: decryption failed (nonce=%d)", sc.recvNonce)
+	plaintext, err := sc.Open(ciphertext)
+	if err != nil {
+		return nil, err
 	}
 
 	// Unmarshal protobuf
@@ -167,14 +194,7 @@ func (sc *SecureTCPConn) WriteMessage(msg *pb.RendezvousMessage) error {
 		return fmt.Errorf("secure: marshal: %w", err)
 	}
 
-	// RustDesk uses pre-increment: first message uses nonce=1
-	sc.sendMu.Lock()
-	sc.sendNonce++
-	nonce := makeNonce(sc.sendNonce)
-	sc.sendMu.Unlock()
-
-	ciphertext := secretbox.Seal(nil, data, &nonce, &sc.sendKey)
-	return codec.WriteRawBytes(sc.conn, ciphertext)
+	return codec.WriteRawBytes(sc.conn, sc.Seal(data))
 }
 
 // ReadRawDecrypted reads a framed encrypted message and decrypts it to raw bytes.
@@ -192,29 +212,13 @@ func (sc *SecureTCPConn) ReadRawDecrypted(timeout time.Duration) ([]byte, error)
 		return nil, err
 	}
 
-	sc.recvMu.Lock()
-	sc.recvNonce++
-	nonce := makeNonce(sc.recvNonce)
-	sc.recvMu.Unlock()
-
-	plaintext, ok := secretbox.Open(nil, ciphertext, &nonce, &sc.recvKey)
-	if !ok {
-		return nil, fmt.Errorf("secure: decryption failed (nonce=%d)", sc.recvNonce)
-	}
-
-	return plaintext, nil
+	return sc.Open(ciphertext)
 }
 
 // WriteRawEncrypted encrypts raw bytes and writes a framed message.
 // Useful for relay scenarios where we received decrypted data from another connection.
 func (sc *SecureTCPConn) WriteRawEncrypted(data []byte) error {
-	sc.sendMu.Lock()
-	sc.sendNonce++
-	nonce := makeNonce(sc.sendNonce)
-	sc.sendMu.Unlock()
-
-	ciphertext := secretbox.Seal(nil, data, &nonce, &sc.sendKey)
-	return codec.WriteRawBytes(sc.conn, ciphertext)
+	return codec.WriteRawBytes(sc.conn, sc.Seal(data))
 }
 
 // HandshakeResult holds the outcome of the TCP security handshake.
@@ -242,15 +246,65 @@ type HandshakeResult struct {
 // The edPriv parameter is the server's Ed25519 private key (64 bytes); it
 // signs a Curve25519 key made for this connection.
 func NegotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey) (*HandshakeResult, error) {
-	curvePub, curvePriv, err := GenerateEphemeralX25519()
+	curvePub, curvePriv, kem, err := connectionKeys()
 	if err != nil {
-		return nil, fmt.Errorf("secure: generate connection key: %w", err)
-	}
-	kem, err := hybrid.GenerateKey()
-	if err != nil {
-		return nil, fmt.Errorf("secure: generate connection key: %w", err)
+		return nil, err
 	}
 	return negotiateSecureTCP(conn, edPriv, curvePub, curvePriv, kxWireLatest, kem)
+}
+
+// NegotiateSecureWS runs the exchange of NegotiateSecureTCP on a WebSocket
+// whose app asked for it, and seals the connection from then on. It has to be
+// done within limit. The app asked, so its first message has to be its
+// KeyExchange, of version 2: every app that asks knows it.
+func NegotiateSecureWS(ws *codec.WSConn, edPriv ed25519.PrivateKey, limit time.Duration) error {
+	curvePub, curvePriv, kem, err := connectionKeys()
+	if err != nil {
+		return err
+	}
+	opening, done := ws.Opening(limit)
+	defer done()
+	cipher, first, err := exchangeKeys(opening, ws.RemoteAddr(), edPriv, curvePub, curvePriv, kxWireLatest, kem)
+	if err != nil {
+		return err
+	}
+	if cipher == nil {
+		return fmt.Errorf("secure: the client asked for the key exchange and sent %T", first.GetUnion())
+	}
+	if cipher.version != KxVersion2 {
+		return fmt.Errorf("secure: key exchange version %d on a WebSocket, which takes %d", cipher.version, KxVersion2)
+	}
+	ws.SetCipher(cipher)
+	log.Printf("[signal] Secure WebSocket established with %s (key exchange version %d)", ws.RemoteAddr(), cipher.version)
+	return nil
+}
+
+// connectionKeys makes the key pairs of one connection.
+func connectionKeys() (curvePub, curvePriv [32]byte, kem *hybrid.PrivateKey, err error) {
+	if curvePub, curvePriv, err = GenerateEphemeralX25519(); err == nil {
+		kem, err = hybrid.GenerateKey()
+	}
+	if err != nil {
+		err = fmt.Errorf("secure: generate connection key: %w", err)
+	}
+	return curvePub, curvePriv, kem, err
+}
+
+// messages is a connection before its key exchange: whole messages, in the
+// frames of TCP or of a WebSocket.
+type messages interface {
+	ReadMessage() (*pb.RendezvousMessage, error)
+	WriteMessage(*pb.RendezvousMessage) error
+}
+
+type tcpMessages struct{ net.Conn }
+
+func (c tcpMessages) ReadMessage() (*pb.RendezvousMessage, error) {
+	return codec.ReadRawProto(c.Conn, 30*time.Second)
+}
+
+func (c tcpMessages) WriteMessage(msg *pb.RendezvousMessage) error {
+	return codec.WriteRawProto(c.Conn, msg)
 }
 
 // negotiateSecureTCP is NegotiateSecureTCP with the connection's ephemeral
@@ -258,26 +312,41 @@ func NegotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey) (*HandshakeRes
 // handshakes and play a server from before versions. Without kem it doesn't
 // offer version 2.
 func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curvePriv [32]byte, advertised uint32, kem *hybrid.PrivateKey) (*HandshakeResult, error) {
+	cipher, first, err := exchangeKeys(tcpMessages{conn}, conn.RemoteAddr().String(), edPriv, curvePub, curvePriv, advertised, kem)
+	if err != nil {
+		return nil, err
+	}
+	if cipher == nil {
+		// Step 4: Not a KeyExchange — old client, return the message for direct handling
+		log.Printf("[signal] Non-secure TCP from %s (old client, no KeyExchange; got %T)", conn.RemoteAddr(), first.GetUnion())
+		return &HandshakeResult{FirstMsg: first}, nil
+	}
+	log.Printf("[signal] Secure TCP established with %s (key exchange version %d)", conn.RemoteAddr(), cipher.version)
+	return &HandshakeResult{Secure: true, SecureConn: &SecureTCPConn{conn: conn, Cipher: cipher}}, nil
+}
 
+// exchangeKeys sends the server's KeyExchange and reads the client's answer.
+// It returns the keys, or the client's message when that is no KeyExchange.
+func exchangeKeys(conn messages, remote string, edPriv ed25519.PrivateKey, curvePub, curvePriv [32]byte, advertised uint32, kem *hybrid.PrivateKey) (*Cipher, *pb.RendezvousMessage, error) {
 	// Step 1: Send Ed25519-signed Curve25519 public key as KeyExchange.
 	// RustDesk clients expect libsodium crypto_sign combined format:
 	// [64-byte Ed25519 signature][32-byte Curve25519 pubkey] = 96 bytes.
 	keMsg, sentPub, err := serverKeyExchange(edPriv, curvePub, advertised, kem)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if err := codec.WriteRawProto(conn, keMsg); err != nil {
-		return nil, fmt.Errorf("secure: send KeyExchange: %w", err)
+	if err := conn.WriteMessage(keMsg); err != nil {
+		return nil, nil, fmt.Errorf("secure: send KeyExchange: %w", err)
 	}
-	log.Printf("[signal] Sent signed KeyExchange to %s (version %d)", conn.RemoteAddr(), advertised)
+	log.Printf("[signal] Sent signed KeyExchange to %s (version %d)", remote, advertised)
 
 	// Step 2: Read client's first response (30s timeout)
-	resp, err := codec.ReadRawProto(conn, 30*time.Second)
+	resp, err := conn.ReadMessage()
 	if err != nil {
 		// A silent peer here means it never completed our KeyExchange. Log the
 		// transport detail so a systematic handshake failure (every new client,
 		// zero "secure established") is distinguishable from ordinary churn.
-		return nil, fmt.Errorf("secure: read client response: %w", err)
+		return nil, nil, fmt.Errorf("secure: read client response: %w", err)
 	}
 
 	// Step 3: Check if it's a KeyExchange
@@ -285,27 +354,23 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 		// New client completing secure handshake
 		keys := ke.GetKeys()
 		log.Printf("[signal] client KeyExchange from %s: keys=%d version=%d signedParams=%d kem=%d bytes",
-			conn.RemoteAddr(), len(keys), ke.GetVersion(), len(ke.GetSignedParams()), len(ke.GetNdKemCt()))
+			remote, len(keys), ke.GetVersion(), len(ke.GetSignedParams()), len(ke.GetNdKemCt()))
 		if ct := ke.GetNdKemCt(); len(ct) > 0 {
 			if kem == nil || len(keys) > 0 || ke.GetVersion() != 0 || len(ke.GetSignedParams()) > 0 {
-				return nil, fmt.Errorf("secure: client mixes key exchange version 2 with another, or it was not offered")
+				return nil, nil, fmt.Errorf("secure: client mixes key exchange version 2 with another, or it was not offered")
 			}
 			secret, err := kem.Decapsulate(ct)
 			if err != nil {
-				return nil, fmt.Errorf("secure: %w", err)
+				return nil, nil, fmt.Errorf("secure: %w", err)
 			}
 			sendKey, recvKey, err := Kx2SessionKeys(secret, false, signedBytes(keMsg.GetKeyExchange().GetSignedParams()), ct)
 			if err != nil {
-				return nil, fmt.Errorf("secure: %w", err)
+				return nil, nil, fmt.Errorf("secure: %w", err)
 			}
-			log.Printf("[signal] Secure TCP established with %s (key exchange version %d)", conn.RemoteAddr(), KxVersion2)
-			return &HandshakeResult{
-				Secure:     true,
-				SecureConn: &SecureTCPConn{conn: conn, sendKey: sendKey, recvKey: recvKey, version: KxVersion2},
-			}, nil
+			return &Cipher{sendKey: sendKey, recvKey: recvKey, version: KxVersion2}, nil, nil
 		}
 		if len(keys) < 2 {
-			return nil, fmt.Errorf("secure: KeyExchange from client has %d keys (expected ≥2)", len(keys))
+			return nil, nil, fmt.Errorf("secure: KeyExchange from client has %d keys (expected ≥2)", len(keys))
 		}
 
 		// Client sends: keys[0] = ephemeral Curve25519 public key (32 bytes)
@@ -314,7 +379,7 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 		encryptedSymKey := keys[1]
 
 		if len(clientPubKeyBytes) != 32 {
-			return nil, fmt.Errorf("secure: client public key is %d bytes (expected 32)", len(clientPubKeyBytes))
+			return nil, nil, fmt.Errorf("secure: client public key is %d bytes (expected 32)", len(clientPubKeyBytes))
 		}
 		if len(encryptedSymKey) != 48 {
 			log.Printf("[signal] Warning: encrypted sym key is %d bytes (expected 48)", len(encryptedSymKey))
@@ -329,7 +394,7 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 		// client derives its keys from the version it put on the wire.
 		picked := ke.GetVersion()
 		if picked > advertised {
-			return nil, fmt.Errorf("secure: client picked key exchange version %d, %d was offered", picked, advertised)
+			return nil, nil, fmt.Errorf("secure: client picked key exchange version %d, %d was offered", picked, advertised)
 		}
 
 		// Decrypt the symmetric key using NaCl box
@@ -337,10 +402,10 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 		var zeroNonce [24]byte
 		symKeyBytes, ok := box.Open(nil, encryptedSymKey, &zeroNonce, &clientPub, &curvePriv)
 		if !ok {
-			return nil, fmt.Errorf("secure: failed to decrypt symmetric key from client")
+			return nil, nil, fmt.Errorf("secure: failed to decrypt symmetric key from client")
 		}
 		if len(symKeyBytes) != 32 {
-			return nil, fmt.Errorf("secure: symmetric key is %d bytes (expected 32)", len(symKeyBytes))
+			return nil, nil, fmt.Errorf("secure: symmetric key is %d bytes (expected 32)", len(symKeyBytes))
 		}
 
 		var symKey [32]byte
@@ -353,28 +418,12 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 			Picked:      picked,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("secure: %w", err)
+			return nil, nil, fmt.Errorf("secure: %w", err)
 		}
 
-		log.Printf("[signal] Secure TCP established with %s (key exchange version %d)", conn.RemoteAddr(), picked)
-
-		return &HandshakeResult{
-			Secure: true,
-			SecureConn: &SecureTCPConn{
-				conn:    conn,
-				sendKey: sendKey,
-				recvKey: recvKey,
-				version: picked,
-			},
-		}, nil
+		return &Cipher{sendKey: sendKey, recvKey: recvKey, version: picked}, nil, nil
 	}
-
-	// Step 4: Not a KeyExchange — old client, return the message for direct handling
-	log.Printf("[signal] Non-secure TCP from %s (old client, no KeyExchange; got %T)", conn.RemoteAddr(), resp.GetUnion())
-	return &HandshakeResult{
-		Secure:   false,
-		FirstMsg: resp,
-	}, nil
+	return nil, resp, nil
 }
 
 // serverKeyExchange is the server's first message: its ephemeral key with the

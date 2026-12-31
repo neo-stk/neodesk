@@ -8,7 +8,7 @@
  * refused.
  */
 
-import { formatBytes } from '#lib/i18n/format.ts';
+import { formatBytes, formatNumber } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 
 export interface ZipEntry {
@@ -72,7 +72,12 @@ async function blobCrc(blob: Blob): Promise<number> {
 
 /** The archive of the entries, in their order */
 export async function buildZip(entries: ZipEntry[]): Promise<Blob> {
-	if (entries.length > MAX_ENTRIES) throw new Error('Too many files for one ZIP archive');
+	if (entries.length > MAX_ENTRIES)
+		throw new Error(
+			tf('remote.zip_too_many', 'The folder has too many files for one ZIP archive (at most {count}).', {
+				count: formatNumber(MAX_ENTRIES)
+			})
+		);
 	const enc = new TextEncoder();
 	const parts: BlobPart[] = [];
 	const central: Uint8Array<ArrayBuffer>[] = [];

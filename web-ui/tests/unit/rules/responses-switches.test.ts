@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const fence = {
@@ -12,9 +13,10 @@ const fence = {
 	ban_minutes: 30
 };
 const setResponseFence = vi.fn();
+const getAutoResponses = vi.fn(async (_query: { outcome?: string }) => ({ fence, entries: [] }));
 vi.mock('#lib/api/automation.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/automation.ts')>()),
-	getAutoResponses: vi.fn(async () => ({ fence, entries: [] })),
+	getAutoResponses,
 	setResponseFence
 }));
 vi.mock('#lib/state/session.svelte.ts', async (orig) => ({
@@ -48,4 +50,26 @@ test.each([
 	await waitFor(() => expect(setResponseFence).toHaveBeenCalledTimes(2));
 	await waitFor(() => expect(box.disabled).toBe(false));
 	expect(box.checked).toBe(!stored);
+});
+
+test('a typed limit stays when the log is filtered and another block is saved', async () => {
+	const ResponsesTab = (await import('../../../src/routes/(console)/automation/ResponsesTab.svelte')).default;
+	render(ResponsesTab, { canEdit: true });
+	const typed = await screen.findByLabelText<HTMLInputElement>('auto_response.per_hour');
+	const minutes = screen.getByLabelText<HTMLInputElement>('auto_response.ban_minutes');
+	await fireEvent.input(typed, { target: { value: '7' } });
+
+	getAutoResponses.mockClear();
+	await fireEvent.click(screen.getByText('dry_run'));
+	await waitFor(() => expect(getAutoResponses).toHaveBeenCalledOnce());
+	await getAutoResponses.mock.results[0]!.value;
+	await tick();
+	expect(typed.value).toBe('7');
+
+	setResponseFence.mockResolvedValue({ ...fence, ban_minutes: 60 });
+	await fireEvent.input(minutes, { target: { value: '61' } });
+	await fireEvent.click(screen.getByText('auto_response.save_ban'));
+	// The saved field shows what the server stored
+	await waitFor(() => expect(minutes.value).toBe('60'));
+	expect(typed.value).toBe('7');
 });

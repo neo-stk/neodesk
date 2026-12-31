@@ -35,6 +35,7 @@ export type UserActionId =
 	| 'reset_2fa'
 	| 'totp_off'
 	| 'invalidate_codes'
+	| 'clear_link'
 	| 'sessions'
 	| 'withdraw_invite'
 	| 'disable'
@@ -88,6 +89,8 @@ export interface ActionFacts {
 	invited: boolean;
 	/** The account can use Team chat; the list doesn't know, the page does (undefined: not offered) */
 	teamChat?: boolean;
+	/** The account belongs to one person at the single sign-on's provider; only the page knows */
+	signOnLinked?: boolean;
 	/** The row menu leads to the user's page */
 	withOpen?: boolean;
 }
@@ -197,6 +200,8 @@ export function userActionGroups(
 			A('invalidate_codes', 'act-codes-invalidate', ICONS.password, 'users.invalidate_codes_menu')
 		);
 	}
+	if (secure && f.signOnLinked)
+		security.push(A('clear_link', 'act-clear-link', ICONS.link, 'users.clear_link_menu'));
 	if (edit) security.push(A('sessions', 'act-sessions', 'devices', 'sessions.user_menu'));
 
 	const danger: UserAction[] = [];

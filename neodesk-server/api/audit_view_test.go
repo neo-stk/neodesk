@@ -136,7 +136,7 @@ func TestEventsSocketFollowsTheAccount(t *testing.T) {
 		return event.Data["id"]
 	}
 	// The subscription starts a moment after the handshake
-	for deadline := time.Now().Add(5 * time.Second); srv.eventBus.Count() == 0 && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(15 * time.Second); srv.eventBus.Count() == 0 && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
 	}
 

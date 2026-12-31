@@ -27,7 +27,8 @@ type Package struct {
 	// OS is windows, macos or linux; Arch x64 or arm64.
 	OS   string `json:"os"`
 	Arch string `json:"arch"`
-	// Format is what the visitor gets: exe, dmg, deb, rpm or tar.gz.
+	// Format is what the visitor gets: exe, dmg, deb, rpm, suse.rpm
+	// (openSUSE's) or tar.gz.
 	Format string `json:"format"`
 	// Kinds are the codes it is for.
 	Kinds []string `json:"-"`
@@ -53,12 +54,12 @@ func (p Package) Ext() string { return "." + p.Format }
 // (scripts/collect_desktop_dist.sh in neo-stk/neodesk-client),
 // in the order the public pages offer them. Both invites and quick
 // support hand out NeoDesk Companion where its release has the package
-// (companion.go), Desktop's otherwise; callers can also ask for Desktop
+// (companion.go), Desktop's otherwise and for invites on Linux; callers can also ask for Desktop
 // explicitly (AppDesktop). The Windows exe runs without an install and
 // installs itself; the app tells quick support from an install by its
-// file name. The Linux deb/rpm packages install; tar.gz is Companion's
-// dpkg-deb tree under root/ (or Desktop's portable folder for quick
-// support).
+// file name. The Linux deb/rpm packages install; tar.gz is
+// Companion's dpkg-deb tree under root/ for quick support, or Desktop's
+// portable folder.
 var Packages = []Package{
 	{OS: "windows", Arch: "x64", Format: "exe", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("windows-x86_64", "exe")},
 	{OS: "windows", Arch: "arm64", Format: "exe", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("windows-aarch64", "exe")},
@@ -66,9 +67,11 @@ var Packages = []Package{
 	{OS: "macos", Arch: "x64", Format: "dmg", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("macos-x86_64", "dmg")},
 	{OS: "linux", Arch: "x64", Format: "deb", Kinds: []string{KindJoin}, asset: assetPattern("linux-x86_64", "deb")},
 	{OS: "linux", Arch: "x64", Format: "rpm", Kinds: []string{KindJoin}, asset: assetPattern("linux-x86_64", "rpm")},
+	{OS: "linux", Arch: "x64", Format: "suse.rpm", Kinds: []string{KindJoin}, asset: assetPattern("linux-x86_64-suse", "rpm")},
 	{OS: "linux", Arch: "x64", Format: "tar.gz", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("linux-x86_64-portable", "tar.gz")},
 	{OS: "linux", Arch: "arm64", Format: "deb", Kinds: []string{KindJoin}, asset: assetPattern("linux-aarch64", "deb")},
 	{OS: "linux", Arch: "arm64", Format: "rpm", Kinds: []string{KindJoin}, asset: assetPattern("linux-aarch64", "rpm")},
+	{OS: "linux", Arch: "arm64", Format: "suse.rpm", Kinds: []string{KindJoin}, asset: assetPattern("linux-aarch64-suse", "rpm")},
 	{OS: "linux", Arch: "arm64", Format: "tar.gz", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("linux-aarch64-portable", "tar.gz")},
 }
 

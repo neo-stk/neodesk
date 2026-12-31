@@ -188,7 +188,9 @@ func (pg *PostgresDB) Migrate() error {
 			created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 			last_login           TIMESTAMPTZ,
 			credentials_changed_at BIGINT,
-			disabled             BOOLEAN NOT NULL DEFAULT FALSE
+			disabled             BOOLEAN NOT NULL DEFAULT FALSE,
+			sso_issuer           TEXT DEFAULT NULL,
+			sso_subject          TEXT DEFAULT NULL
 		)`,
 
 		`CREATE TABLE IF NOT EXISTS api_keys (
@@ -917,6 +919,11 @@ func (pg *PostgresDB) Migrate() error {
 		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS device TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS account TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS by_account TEXT NOT NULL DEFAULT ''`,
+		// users: the person at the provider a single sign-on account belongs
+		// to (SignOnLink; the console adds them too)
+		`ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_issuer TEXT DEFAULT NULL`,
+		`ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_subject TEXT DEFAULT NULL`,
+		signOnLinkIndex,
 		`ALTER TABLE peer_metrics ALTER COLUMN cpu_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN memory_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN disk_usage DROP NOT NULL`,
@@ -1215,6 +1222,9 @@ func (pg *PostgresDB) SetPeerKey(id string, pk []byte) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("no device %s", id)
+	}
+	if _, err := tx.Exec(pg.ctx, `DELETE FROM device_signin WHERE device_id = $1`, id); err != nil {
+		return err
 	}
 	if err := pgWazuh(pg.ctx, tx, wazuhDeviceRekeyed, id); err != nil {
 		return err
@@ -2191,6 +2201,15 @@ func (pg *PostgresDB) CompareAndSwapConfig(key, expected, replacement string) (b
 	return result.RowsAffected() == 1, nil
 }
 
+// AddConfig stores a configuration value for a key that isn't there yet.
+func (pg *PostgresDB) AddConfig(key, value string) (bool, error) {
+	result, err := pg.pool.Exec(pg.ctx, `INSERT INTO server_config (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, key, value)
+	if err != nil {
+		return false, err
+	}
+	return result.RowsAffected() == 1, nil
+}
+
 // DeleteConfig removes a configuration key.
 func (pg *PostgresDB) DeleteConfig(key string) error {
 	_, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key = $1`, key)
@@ -2304,7 +2323,7 @@ func scanUser(row pgx.Row) (*User, error) {
 
 	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role,
 		&u.TOTPSecret, &u.TOTPEnabled, &createdAt, &lastLogin, &u.IsServerAdmin, &recoveryCodes, &authProvider,
-		&u.CredentialsChangedAt, &u.Disabled)
+		&u.CredentialsChangedAt, &u.Disabled, &u.Link.Provider, &u.Link.Subject)
 	if err != nil {
 		return nil, err
 	}
@@ -2333,7 +2352,8 @@ func scanUser(row pgx.Row) (*User, error) {
 // GET /api/users, which in turn triggered mirrorCreate retry loops.
 const userSelectColsPG = `id, username, password_hash, role, COALESCE(totp_secret, ''), totp_enabled,
 		        created_at, last_login, COALESCE(is_server_admin, FALSE), totp_recovery_codes, COALESCE(auth_provider, 'local'),
-		        COALESCE(credentials_changed_at, 0), COALESCE(disabled, FALSE)`
+		        COALESCE(credentials_changed_at, 0), COALESCE(disabled, FALSE),
+		        COALESCE(sso_issuer, ''), COALESCE(sso_subject, '')`
 
 // GetUser returns a user by username, or nil if not found.
 func (pg *PostgresDB) GetUser(username string) (*User, error) {
@@ -2514,6 +2534,9 @@ func (pg *PostgresDB) DeleteUser(id int64) error {
 	// The console's notes of the API token that created the account
 	if _, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key LIKE $1 ESCAPE '\'`, tokenAccountNotes(id)); err != nil && !noRulesTable(err) {
 		return fmt.Errorf("db: DeleteUser token notes: %w", err)
+	}
+	if _, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key = $1`, WrongCodesKey(id)); err != nil && !noRulesTable(err) {
+		return fmt.Errorf("db: DeleteUser wrong codes: %w", err)
 	}
 	// The account and the note on its address go together
 	tx, err := pg.pool.Begin(pg.ctx)

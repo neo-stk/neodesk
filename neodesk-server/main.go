@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster/peerdir"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authimport"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
@@ -38,6 +39,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/productversion"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -562,6 +565,9 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		log.Printf("WARN: Failed to read the server key check: %v (devices without the server's key are accepted)", err)
 	case source == "new install":
 		log.Printf("Server key check: on (new install). Devices need the server's key to connect")
+		if err := startTicketRule(database); err != nil {
+			log.Printf("WARN: Failed to save the rule for tickets without a device: %v (every account that reads tickets sees them)", err)
+		}
 	case source == "existing install":
 		log.Printf("Server key check: off (existing install). Devices without the server's key keep connecting; Manage > Install > Joining rules turns the check on")
 	case cfg.ServerKeyCheck():
@@ -1026,7 +1032,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 
 		// HttpProxyRequest from clients without an API server setting: the
 		// API port's handler, the console's client API when it runs
-		sig.SetAPIProxy(apiSrv.ListenerHandler())
+		sig.SetAPIProxy(apiSrv.PortHandler())
 		unlockStart()
 		stopConsole := withoutConsoleOnError(startConsole(ctx, cfg, database, apiSrv, sig.EventBus(), sig.PanelProofForBrowser, sig.SetControllerFeatures, sig.SetAPIProxy,
 			console.ClientSockets{Signal: sig.WSHandler(), Relay: relaySrv.WSHandler()}, requestRestart, clusterRT))
@@ -1212,6 +1218,14 @@ func applyServerKeyCheck(cfg *config.Config, database db.Database, keyExisted bo
 		return source, err
 	}
 	return source, nil
+}
+
+// startTicketRule notes for the console how a new install starts: a ticket
+// without a device is open to accounts limited to some devices only as
+// their own (access.TicketReach). The console takes it over at its start
+// (takeTicketRule).
+func startTicketRule(database db.Database) error {
+	return database.SetConfig(config.TicketsWithoutDeviceKey, access.TicketsOwn)
 }
 
 // openAuditLog is the server's event log: it keeps the events in the
@@ -1448,7 +1462,7 @@ func writeBootstrapAdminCredentials(dbDir, adminUser, adminPass string) (path st
 		"Admin Username: %s\nAdmin Password: %s\n\nChange this password immediately and delete this file!\n",
 		adminUser, adminPass,
 	)
-	file, err := os.OpenFile(credsFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	file, err := private.Create(credsFile)
 	if err != nil {
 		if !os.IsExist(err) {
 			return "", false, err
@@ -1613,37 +1627,46 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 	}
 }
 
-// resolveAuthDBPath finds legacy console auth.db (SQLite-only deployments).
+// usable is fixedpath.Usable. Tests replace it.
+var usable = fixedpath.Usable
+
+// resolveAuthDBPath finds legacy console auth.db (SQLite-only deployments):
+// the one a setting names, the one beside the database, or one in a usual
+// folder that may be used (fixedpath).
 // PostgreSQL deployments use PanelSyncStore on the primary database instead.
 func resolveAuthDBPath(explicit, dbPath string) string {
 	if strings.TrimSpace(explicit) != "" {
 		return explicit
 	}
-	candidates := []string{
-		"/opt/NeoDeskConsole/data/auth.db",
-		"/opt/rustdesk/../NeoDeskConsole/data/auth.db",
+	type place struct {
+		path  string
+		fixed bool
+	}
+	places := []place{
+		{"/opt/NeoDeskConsole/data/auth.db", true},
+		{"/opt/rustdesk/../NeoDeskConsole/data/auth.db", true},
 	}
 	if v := os.Getenv("CONSOLE_DATA_DIR"); v != "" {
-		candidates = append(candidates, filepath.Join(v, "auth.db"))
+		places = append(places, place{filepath.Join(v, "auth.db"), false})
 	}
 	if v := os.Getenv("DATA_DIR"); v != "" {
-		candidates = append(candidates, filepath.Join(v, "auth.db"))
+		places = append(places, place{filepath.Join(v, "auth.db"), false})
 	}
 	if v := os.Getenv("NEODESK_AUTH_DB_PATH"); v != "" {
-		candidates = append(candidates, v)
+		places = append(places, place{v, false})
 	}
 	if dbPath != "" && !strings.HasPrefix(dbPath, "postgres") {
 		dir := filepath.Dir(dbPath)
-		candidates = append(candidates,
-			filepath.Join(dir, "auth.db"),
-			filepath.Join(dir, "../data/auth.db"),
-			filepath.Join(dir, "../../NeoDeskConsole/data/auth.db"),
-			filepath.Join(dir, "../NeoDeskConsole/data/auth.db"),
+		places = append(places,
+			place{filepath.Join(dir, "auth.db"), false},
+			place{filepath.Join(dir, "../data/auth.db"), true},
+			place{filepath.Join(dir, "../../NeoDeskConsole/data/auth.db"), true},
+			place{filepath.Join(dir, "../NeoDeskConsole/data/auth.db"), true},
 		)
 	}
-	for _, p := range candidates {
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return p
+	for _, p := range places {
+		if isFile(p.path) && (!p.fixed || usable(p.path, "AUTH_DB_PATH")) {
+			return p.path
 		}
 	}
 	return explicit

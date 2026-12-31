@@ -39,9 +39,12 @@ type Options struct {
 	// Lease reports whether this instance runs the sweep of Run; nil
 	// always does.
 	Lease func() bool
-	// Summary sends the summary of a rule's quiet hours (mail and
-	// channels); nil sends none.
-	Summary func(ctx context.Context, s *Summary)
+	// Summary hands the summary of a rule's quiet hours to its channels;
+	// SummaryMail mails it, or a rule's collected alerts, to one recipient.
+	// One that fails is tried again, the others are not (summary_queue.go).
+	// nil sends none.
+	Summary     func(ctx context.Context, s *Summary) error
+	SummaryMail func(ctx context.Context, s *Summary, addr string) error
 	// FleetDone reports whether the fleet task of a window is done (its
 	// last device reported, or the task is gone) and when; nil never.
 	FleetDone func(ctx context.Context, taskID string) (at time.Time, done bool)
@@ -288,6 +291,10 @@ func (s *Service) Sweep(ctx context.Context) {
 	now := s.o.Now()
 	s.resumeSnoozes(ctx, now)
 	s.sendSummaries(ctx, now)
+	s.sendCollected(ctx, now)
+	if err := s.deliverSummaries(ctx, now); err != nil {
+		s.logError("Summaries not delivered:", err)
+	}
 	s.closeFleetWindows(ctx, now)
 	windows, err := ListWindows(ctx, s.o.DB)
 	if err != nil {

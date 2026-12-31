@@ -91,6 +91,9 @@ func TestProfileChain(t *testing.T) {
 		if res := admin.Do("PUT", "/api/settings/branding/profiles/"+first, `{"name":{"toString":1}}`); res.Body != `{"success":false,"error":"Invalid profile name"}` {
 			t.Errorf("update with a name that is no text: %s", res.Body)
 		}
+		if res := admin.Do("PUT", "/api/settings/branding/profiles/"+first, `{"name":"  "}`); res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Profile name is required"}` {
+			t.Errorf("update to a blank name: %d %s", res.Status, res.Body)
+		}
 		if res := admin.Do("PUT", "/api/settings/branding/profiles/"+first, `{"name":"Second"}`); res.Status != http.StatusConflict || res.Body != `{"success":false,"error":"Profile name already exists"}` {
 			t.Errorf("update to a taken name: %d %s", res.Status, res.Body)
 		}

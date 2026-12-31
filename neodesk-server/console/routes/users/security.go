@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,7 +15,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // The sign-in security of other accounts (permission user.security): a
@@ -444,6 +447,31 @@ func (h *handlers) invalidateRecoveryCodes(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	h.notices.TwoFactorChanged(r.Context(), user.ID.V, securitymail.RecoveryCodesInvalidate)
+	answer(w, r, http.StatusOK, done{Success: true})
+}
+
+// clearSignOnLink answers DELETE /api/users/{id}/signon-link: a single
+// sign-on account no longer belongs to its person at the provider
+// (db.SignOnLink), for one the provider made anew. The next single sign-on
+// its name or address fits gets the account, so its sessions end and its
+// access tokens are revoked, also when the link is gone already: a request
+// before may have stopped halfway. An account that never signs in with
+// single sign-on stays as it is.
+func (h *handlers) clearSignOnLink(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.securityTarget(w, r, false)
+	if !ok {
+		return
+	}
+	cleared, err := lifecycle.ClearSignOnLink(r.Context(), h.d.Store, user.ID.V)
+	if signsOn := slices.Contains([]string{db.AuthProviderOIDC, db.AuthProviderSCIM, db.AuthProviderSAML}, user.AuthProvider.Value().Str()); err == nil && (cleared || signsOn) {
+		if err = h.endSessions(r, user.ID.V, false); err == nil {
+			err = h.d.LogAccountAction(r, user.ID.V, lifecycle.LinkCleared, "Cleared the single sign-on link of user: "+user.username())
+		}
+	}
+	if err != nil {
+		h.serverError(w, r, "Single sign-on link error:", err)
+		return
+	}
 	answer(w, r, http.StatusOK, done{Success: true})
 }
 

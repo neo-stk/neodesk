@@ -144,6 +144,9 @@ func (h *handlers) totpDisable(w http.ResponseWriter, r *http.Request) {
 	} else if text, isText := password.Str(); isText {
 		valid, err = h.authn.VerifyPassword(r.Context(), text, user.PasswordHash.String)
 	}
+	if h.refusedCodes(w, r, userID, err) {
+		return
+	}
 	if err != nil {
 		h.serverError(w, r, "TOTP disable error:", err)
 		return
@@ -213,6 +216,9 @@ func (h *handlers) totpRecoveryCodes(w http.ResponseWriter, r *http.Request) {
 	// A code that is not text is never the right one
 	text, _ := code.Str()
 	codes, err := h.authn.RenewRecoveryCodes(r.Context(), userID, text)
+	if h.refusedCodes(w, r, userID, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, authn.ErrInvalidTOTPCode):
 		if err := h.authn.RecordAttempt(r.Context(), user.Username, ip, false); err != nil {

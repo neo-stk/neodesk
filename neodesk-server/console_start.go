@@ -19,10 +19,12 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/fleet"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -84,6 +86,10 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		_ = sdb.Close()
 		return nil, fmt.Errorf("console schema: %w", err)
 	}
+	if err := takeTicketRule(ctx, database, sdb); err != nil {
+		_ = sdb.Close()
+		return nil, err
+	}
 	var sharedKV cluster.KV
 	if rt != nil && rt.kv != nil {
 		sharedKV = rt.kv
@@ -92,30 +98,34 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		Config:         ccfg,
 		Store:          sdb,
 		API:            apiSrv.InternalHandler(),
-		APIListener:    apiSrv.ListenerHandler(),
+		APIListener:    apiSrv.ClientPortHandler(),
 		Sealed:         apiSrv.SealedRequests,
 		SignAnswer:     apiSrv.SignAnswer,
 		SealsRuleReads: apiSrv.SealsRuleReads,
-		Events:         bus,
-		Roles:          database,
-		Version:        Version,
-		Commit:         Commit,
-		Exit:           requestRestart,
-		ServerDB:       cfg.DBPath,
-		SignalProof:    signalProof,
-		ClientSockets:  clientSockets,
-		PublicRelay:    cfg.SetPublicRelayServer,
-		Leases:         rt.consoleLeases(),
-		Clustered:      rt != nil && rt.cfg.Enabled(),
-		Settings:       rt.settingsBus(),
-		KV:             sharedKV,
-		AuditNonces:    apiSrv.AuditNonces(),
-		Data:           database,
-		DeviceVault:    apiSrv.DeviceVault(),
-		ClientSession:  apiSrv.ClientSessionUser,
-		ClientIP:       cfg.ClientIP,
-		Metrics:        newConsoleMetrics(cfg),
-		MetricsAccess:  metricsAccess(cfg),
+
+		TakesRecordingUpload: apiSrv.TakesRecordingUpload,
+
+		Events:        bus,
+		Roles:         database,
+		Version:       Version,
+		Commit:        Commit,
+		Exit:          requestRestart,
+		ServerDB:      cfg.DBPath,
+		SignalProof:   signalProof,
+		ClientSockets: clientSockets,
+		PublicRelay:   cfg.SetPublicRelayServer,
+		Leases:        rt.consoleLeases(),
+		Clustered:     rt != nil && rt.cfg.Enabled(),
+		Settings:      rt.settingsBus(),
+		KV:            sharedKV,
+		AuditNonces:   apiSrv.AuditNonces(),
+		WrongCodes:    apiSrv.WrongCodes(),
+		Data:          database,
+		DeviceVault:   apiSrv.DeviceVault(),
+		ClientSession: apiSrv.ClientSessionUser,
+		ClientIP:      cfg.ClientIP,
+		Metrics:       newConsoleMetrics(cfg),
+		MetricsAccess: metricsAccess(cfg),
 		// The settings page shows them (GET /api/settings/metrics)
 		MetricsSettings: consoleMetricsSettings(cfg, os.Getenv),
 	})
@@ -149,7 +159,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	}
 	// Computers reach their support chat at the API port, where they send
 	// everything else (L526): the API hands it to the console
-	apiSrv.SetDeviceChat(srv)
+	apiSrv.SetDeviceChat(srv.DeviceChatHandler())
 	// Who is in a group, team or direct conversation (api/chat_scope.go)
 	apiSrv.SetChatMembers(srv.Deps().Chat.People)
 	// The end of an unattended session the console vouched for goes to
@@ -158,6 +168,11 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	apiSrv.SetDevicePasswordEvents(func(e api.DevicePasswordEvent) {
 		srv.DevicePasswordEvent(e.Actor, e.DeviceID, e.Action, e.Details, e.IP)
 	})
+	// The alert rules on CPU, memory, disk and idle time watch what the
+	// heartbeats report (#1491)
+	if engine := srv.Deps().Alerts; engine != nil {
+		apiSrv.SetUsageReports(usageToAlerts(engine))
+	}
 	// An isolated device keeps reaching the server at the endpoints
 	// devices are configured with
 	if info := srv.Deps().ServerInfo; info != nil {
@@ -182,7 +197,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	// for it: the releases it imported and the embedded builds it made
 	if updates := srv.Deps().CompanionUpdates; updates != nil {
 		apiSrv.SetCompanionUpdates(companionUpdateAnswer(updates))
-		apiSrv.SetCompanionUpdateFiles(updates.Handler())
+		apiSrv.SetCompanionUpdateFiles(listen.UpdateFiles(updates.Handler(), cfg.ClientIP))
 	}
 	// The desktop sign-in through the console sends the app to the
 	// console's page (DECISIONS A276)
@@ -190,6 +205,9 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetConsoleAddress(mail.PanelBaseURLFor)
 	}
 	apiSrv.SetConsoleSignIn(srv.SignInWithoutPassword)
+	// A workflow's steps send only to channels its account reaches; before
+	// the scheduler starts
+	apiSrv.SetFleetChannels(srv.FleetChannels, srv.FleetChannelsUnfit)
 	// Fleet tasks and workflows run within the device scope of their
 	// account (#382); the scheduler waited for this
 	apiSrv.SetFleetScope(srv.FleetScope)
@@ -206,8 +224,8 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	// actions through the API server like workflows do
 	apiSrv.SetResponseFence(func() api.ResponseFence {
 		f := srv.ResponseFence()
-		return api.ResponseFence{AutoIsolate: f.AutoIsolate, PerHour: f.PerHour, PerSourceHour: f.PerSourceHour,
-			ActionsPerHour: f.ActionsPerHour, ActionsPerSourceHour: f.ActionsPerSourceHour}
+		return api.ResponseFence{AutoIsolate: f.AutoIsolate, PerHour: f.PerHour, PerOrgHour: f.PerOrgHour, PerSourceHour: f.PerSourceHour,
+			ActionsPerHour: f.ActionsPerHour, ActionsPerOrgHour: f.ActionsPerOrgHour, ActionsPerSourceHour: f.ActionsPerSourceHour}
 	})
 	apiSrv.SetResponseCapAlert(func(a api.ResponseCapAlert) {
 		srv.ResponseCapHit(a.SourceName, a.Source, a.DeviceID, a.Scope, a.Group, a.Limit)
@@ -262,10 +280,12 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetConsoleSignIn(nil)
 		apiSrv.SetRelayEnded(nil)
 		apiSrv.SetDevicePasswordEvents(nil)
+		apiSrv.SetUsageReports(nil)
 		apiSrv.SetResponseAudit(nil)
 		apiSrv.SetResponseEndAudit(nil)
 		apiSrv.SetResponseEndpoints(nil)
 		apiSrv.SetFleetPermission(nil)
+		apiSrv.SetFleetChannels(nil, nil)
 		apiSrv.SetResponseFence(nil)
 		apiSrv.SetResponseCapAlert(nil)
 		srv.SetRuleResponder(nil)
@@ -275,7 +295,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetCompanionUpdateFiles(nil)
 		apiSrv.SetDeviceChat(nil)
 		apiSrv.SetOutsideHandler(nil)
-		setAPIProxy(apiSrv.ListenerHandler())
+		setAPIProxy(apiSrv.PortHandler())
 		setFeatures(nil)
 		srv.Stop()
 		_ = sdb.Close()
@@ -323,6 +343,20 @@ func linkConsoleToServer(ccfg *consoleconfig.Config, cfg *config.Config, getenv 
 	if strings.TrimSpace(getenv("WS_HBBR_PORT")) == "" && cfg.RelayPort > 0 {
 		ccfg.RelayPort = cfg.RelayPort
 	}
+}
+
+// takeTicketRule puts what the first start of a new install decided
+// (startTicketRule) into the console's settings, unless somebody set it
+// there already.
+func takeTicketRule(ctx context.Context, database db.Database, sdb *store.DB) error {
+	rule, err := database.GetConfig(config.TicketsWithoutDeviceKey)
+	if err == nil && rule != "" {
+		_, err = sdb.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`, access.TicketsWithoutDeviceSetting, rule)
+	}
+	if err != nil {
+		return fmt.Errorf("rule for tickets without a device: %w", err)
+	}
+	return nil
 }
 
 // openConsoleStore opens the console's access to the server's database.
@@ -471,4 +505,15 @@ func responseEndpointsOf(ep serverinfo.ResolvedEndpoints) (api.ResponseEndpoints
 	hostByAdmin := byAdmin(ep.Sources.Host)
 	apiByAdmin := byAdmin(ep.Sources.API) || (ep.Sources.API == serverinfo.SourceDerived && hostByAdmin)
 	return api.ResponseEndpoints{API: ep.API, IDServer: ep.Host, Relay: ep.Relay, SetByAdmin: hostByAdmin, APISetByAdmin: apiByAdmin}, true
+}
+
+// usageToAlerts hands the usage of a heartbeat to the alert rules, beside
+// the device's request.
+func usageToAlerts(engine *alerts.Engine) func(api.UsageReport) {
+	return func(u api.UsageReport) {
+		engine.EvaluateInBackground(func(ctx context.Context) error {
+			return engine.EvaluateUsage(ctx, u.DeviceID, alerts.Usage{CPU: u.CPU, Memory: u.Memory,
+				FullestDisk: u.FullestDisk, AllDisks: u.AllDisks, IdleSeconds: u.IdleSeconds, IdleEnded: u.IdleEnded})
+		})
+	}
 }

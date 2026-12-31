@@ -37,6 +37,7 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { emailProblem, smtpProblems, splitEmails, type SmtpValues } from '../email.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
+	import SuperAdminOnly from '../SuperAdminOnly.svelte';
 	import '../side-rows.css';
 	import MailIntakePanel from './MailIntakePanel.svelte';
 	import MailsPanel from './MailsPanel.svelte';
@@ -316,111 +317,116 @@
 		{:else if !loaded}
 			<States kind="loading" />
 		{:else}
-			<SettingsGroup
-				id="email-smtp-form"
-				title={t('settings.email.server_title')}
-				description={t('settings.email.server_note')}
-				consequence={t('settings.email.save_effect')}
-			>
-				{@render textRow(
-					'host',
-					t('settings.email.host_label'),
-					tf(
-						'settings.email.host_help',
-						'Host name or IP address of the mail server, without a port. For example smtp.example.com.'
-					)
-				)}
-				<SettingRow
-					id="email-smtp-port"
-					label={t('settings.email.smtp_port')}
-					help={t('settings.email.port_hint')}
-					error={errorOf('port')}
-					keyName={sources['smtp.port']?.env_var}
-					{...sourceRow(draft, 'port', src('port'))}
+			<SuperAdminOnly>
+				<SettingsGroup
+					id="email-smtp-form"
+					title={t('settings.email.server_title')}
+					description={t('settings.email.server_note')}
+					consequence={t('settings.email.save_effect')}
 				>
-					{#snippet control(f)}
-						<Input
-							id={f.id}
-							describedby={f.describedby}
-							invalid={f.invalid}
-							type="number"
-							min="1"
-							max="65535"
-							width="short"
-							value={v.port}
-							oninput={(e) => {
-								const raw = (e.currentTarget as HTMLInputElement).value;
-								set('port', raw === '' ? null : Number(raw));
-							}}
-						/>
-					{/snippet}
-				</SettingRow>
-				<SettingRow
-					id="email-smtp-secure"
-					label={t('settings.email.secure_label')}
-					help={t('settings.email.secure_hint')}
-					checked={v.secure}
-					onchange={setSecure}
-					keyName={sources['smtp.secure']?.env_var}
-					{...sourceRow(draft, 'secure', src('secure'))}
-				/>
-				<SettingRow
-					id="email-smtp-auth"
-					label={t('settings.email.auth_label')}
-					help={t('settings.email.auth_hint')}
-					checked={v.auth}
-					onchange={(on) => set('auth', on)}
-					controls="email-smtp-auth-fields"
-					changed={draft.isChanged('auth')}
-				/>
-				<ShowWhen id="email-smtp-auth-fields" when={v.auth}>
 					{@render textRow(
-						'user',
-						t('settings.email.smtp_user'),
-						tf('settings.email.user_help', 'The user name for the mail server, often the full email address.')
+						'host',
+						t('settings.email.host_label'),
+						tf(
+							'settings.email.host_help',
+							'Host name or IP address of the mail server, without a port. For example smtp.example.com.'
+						)
 					)}
+					<SettingRow
+						id="email-smtp-port"
+						label={t('settings.email.smtp_port')}
+						help={t('settings.email.port_hint')}
+						error={errorOf('port')}
+						keyName={sources['smtp.port']?.env_var}
+						{...sourceRow(draft, 'port', src('port'))}
+					>
+						{#snippet control(f)}
+							<Input
+								id={f.id}
+								describedby={f.describedby}
+								invalid={f.invalid}
+								type="number"
+								min="1"
+								max="65535"
+								width="short"
+								value={v.port}
+								oninput={(e) => {
+									const raw = (e.currentTarget as HTMLInputElement).value;
+									set('port', raw === '' ? null : Number(raw));
+								}}
+							/>
+						{/snippet}
+					</SettingRow>
+					<SettingRow
+						id="email-smtp-secure"
+						label={t('settings.email.secure_label')}
+						help={t('settings.email.secure_hint')}
+						checked={v.secure}
+						onchange={setSecure}
+						keyName={sources['smtp.secure']?.env_var}
+						{...sourceRow(draft, 'secure', src('secure'))}
+					/>
+					<SettingRow
+						id="email-smtp-auth"
+						label={t('settings.email.auth_label')}
+						help={t('settings.email.auth_hint')}
+						checked={v.auth}
+						onchange={(on) => set('auth', on)}
+						controls="email-smtp-auth-fields"
+						changed={draft.isChanged('auth')}
+					/>
+					<ShowWhen id="email-smtp-auth-fields" when={v.auth}>
+						{@render textRow(
+							'user',
+							t('settings.email.smtp_user'),
+							tf(
+								'settings.email.user_help',
+								'The user name for the mail server, often the full email address.'
+							)
+						)}
+						{@render textRow(
+							'pass',
+							t('settings.email.smtp_pass'),
+							t('settings.email.pass_hint_masked'),
+							'password'
+						)}
+					</ShowWhen>
 					{@render textRow(
-						'pass',
-						t('settings.email.smtp_pass'),
-						t('settings.email.pass_hint_masked'),
-						'password'
+						'from',
+						t('settings.email.smtp_from'),
+						tf(
+							'settings.email.from_help',
+							'The sender people see. Many mail servers only accept their own addresses here. For example neodesk@example.com or NeoDesk <neodesk@example.com>.'
+						),
+						'email'
 					)}
-				</ShowWhen>
-				{@render textRow(
-					'from',
-					t('settings.email.smtp_from'),
-					tf(
-						'settings.email.from_help',
-						'The sender people see. Many mail servers only accept their own addresses here. For example neodesk@example.com or NeoDesk <neodesk@example.com>.'
-					),
-					'email'
-				)}
-				<SettingRow
-					id="email-smtp-alert"
-					label={t('settings.email.alert_email')}
-					help={tf(
-						'settings.email.alert_help',
-						'Who gets system warnings, and alerts when no operator email is known. One address per row, for example ops@example.com.'
-					)}
-					group
-					error={refused.alert_email ?? ''}
-					keyName={sources['smtp.alert_email']?.env_var}
-					{...sourceRow(draft, 'alert_email', src('alert_email'), splitEmails)}
-				>
-					{#snippet control(f)}
-						<ListEditor
-							id={f.id}
-							describedby={f.describedby}
-							items={v.alert_email}
-							inputmode="email"
-							onchange={(list) => set('alert_email', list)}
-							itemLabel={(n) => tf('settings.email.alert_n', 'Alert email {n}', { n: formatNumber(n) })}
-							check={emailProblem}
-							addLabel={tf('settings.email.alert_add', 'Add an address')}
-						/>
-					{/snippet}
-				</SettingRow>
-			</SettingsGroup>
+					<SettingRow
+						id="email-smtp-alert"
+						label={t('settings.email.alert_email')}
+						help={tf(
+							'settings.email.alert_help',
+							'Who gets system warnings, and alerts when no operator email is known. One address per row, for example ops@example.com.'
+						)}
+						group
+						error={refused.alert_email ?? ''}
+						keyName={sources['smtp.alert_email']?.env_var}
+						{...sourceRow(draft, 'alert_email', src('alert_email'), splitEmails)}
+					>
+						{#snippet control(f)}
+							<ListEditor
+								id={f.id}
+								describedby={f.describedby}
+								items={v.alert_email}
+								inputmode="email"
+								onchange={(list) => set('alert_email', list)}
+								itemLabel={(n) => tf('settings.email.alert_n', 'Alert email {n}', { n: formatNumber(n) })}
+								check={emailProblem}
+								addLabel={tf('settings.email.alert_add', 'Add an address')}
+							/>
+						{/snippet}
+					</SettingRow>
+				</SettingsGroup>
+			</SuperAdminOnly>
 			<MailIntakePanel smtpReady={configured} />
 			<MailsPanel />
 		{/if}

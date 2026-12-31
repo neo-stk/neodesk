@@ -1,12 +1,9 @@
 // Package ndrelay is the agent's connection to the console
 // (services/bdRelay.js of the old console): the signal socket
 // /ws/nd-signal each NeoDesk agent keeps open, through which the
-// console pushes connection requests and asks the agent for things
-// (RequestFromDevice), and the relay socket /ws/nd-relay that pairs two
-// devices and passes their end-to-end encrypted frames on.
+// console asks the agent for things (RequestFromDevice).
 //
-// Relay sessions and the open signal sockets live in this process only,
-// as they did in Node.
+// The open signal sockets live in this process only, as they did in Node.
 package ndrelay
 
 import (
@@ -25,21 +22,13 @@ import (
 
 // The limits of the old relay.
 const (
-	// MaxRelayPerIP is how many relay and signal sockets one address may
-	// hold together. The address is the client's as the console's
-	// TRUST_PROXY setting gives it (ws.Upgrade.ClientIP).
+	// MaxRelayPerIP is how many signal sockets one address may hold. The
+	// address is the client's as the console's TRUST_PROXY setting gives it
+	// (ws.Upgrade.ClientIP).
 	MaxRelayPerIP = 10
-	// MaxFrameBytes is the largest message on a relay socket.
-	MaxFrameBytes = 2 << 20
 	// SignalMaxPayload is the largest message on a signal socket.
 	SignalMaxPayload = 64 << 10
-	// SessionTTL is how long a relay session's tokens are good for, and
-	// how long one side waits for the other.
-	SessionTTL = 60 * time.Second
-	// IdleTimeout ends a paired relay that passed no message for this long.
-	IdleTimeout = 120 * time.Second
-	// CleanupInterval is how often old sessions and dead sockets are
-	// dropped.
+	// CleanupInterval is how often dead sockets are dropped.
 	CleanupInterval = 30 * time.Second
 	// RequestTimeout is how long RequestFromDevice waits by default.
 	RequestTimeout = 15 * time.Second
@@ -75,25 +64,24 @@ type Options struct {
 	VerifyDevice func(ctx context.Context, deviceID, token string) (bool, error)
 	// Clock is real time when nil.
 	Clock Clock
-	// Random is crypto/rand when nil: session ids and tokens.
+	// Random is crypto/rand when nil: request ids.
 	Random io.Reader
 	// PingInterval overrides PingInterval (tests).
 	PingInterval time.Duration
 }
 
-// Service holds the relay sessions and the agents' signal sockets.
+// Service holds the agents' signal sockets.
 type Service struct {
 	opts  Options
 	clock Clock
 	perIP *ws.AddrCounter
 
-	mu       sync.Mutex
-	sessions orderedMap[*session]
-	online   orderedMap[*ws.Conn]
-	pending  map[string]*pendingRequest
+	mu      sync.Mutex
+	online  orderedMap[*ws.Conn]
+	pending map[string]*pendingRequest
 }
 
-// New returns the service. Register adds its sockets, Run its sweep.
+// New returns the service. Register adds its socket, Run its sweep.
 func New(opts Options) *Service {
 	if opts.Clock == nil {
 		opts.Clock = realClock{}
@@ -106,50 +94,11 @@ func New(opts Options) *Service {
 	}
 	return &Service{
 		opts: opts, clock: opts.Clock, perIP: ws.NewAddrCounter(),
-		sessions: newOrderedMap[*session](), online: newOrderedMap[*ws.Conn](),
-		pending: map[string]*pendingRequest{},
+		online: newOrderedMap[*ws.Conn](), pending: map[string]*pendingRequest{},
 	}
-}
-
-// session is a relay session: two devices, a token each, and their
-// sockets once they join.
-type session struct {
-	id                          string
-	initiatorID, targetID       string
-	initiatorToken, targetToken string
-	initiator, target           *ws.Conn
-	createdAt                   int64
-	// status is pending, active or closed.
-	status string
-	// idle is the timer of a paired relay.
-	idle Timer
-}
-
-// SessionInfo is a session without its tokens, as the device API shows it.
-type SessionInfo struct {
-	SessionID   string          `json:"session_id"`
-	InitiatorID string          `json:"initiator_id"`
-	TargetID    string          `json:"target_id"`
-	Status      string          `json:"status"`
-	CreatedAt   httpx.MilliTime `json:"created_at"`
-}
-
-// Pending is a session waiting for a device, as the heartbeat lists it.
-type Pending struct {
-	SessionID   string          `json:"session_id"`
-	InitiatorID string          `json:"initiator_id"`
-	CreatedAt   httpx.MilliTime `json:"created_at"`
 }
 
 func (s *Service) nowMillis() int64 { return s.clock.Now().UnixMilli() }
-
-func (s *Service) randomHex(n int) string {
-	b := make([]byte, n)
-	if _, err := io.ReadFull(s.opts.Random, b); err != nil {
-		panic(fmt.Sprintf("ndrelay: random source failed: %v", err))
-	}
-	return hex.EncodeToString(b)
-}
 
 // randomUUID is crypto.randomUUID(): a version 4 UUID in lower case.
 func (s *Service) randomUUID() string {
@@ -163,125 +112,8 @@ func (s *Service) randomUUID() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
 }
 
-// CreateRelaySession starts a session between two devices and returns
-// its id and the token of each side (createRelaySession).
-func (s *Service) CreateRelaySession(initiatorID, targetID string) (id, initiatorToken, targetToken string) {
-	id = s.randomUUID()
-	initiatorToken = s.randomHex(32)
-	targetToken = s.randomHex(32)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.sessions.set(id, &session{
-		id: id, initiatorID: initiatorID, targetID: targetID,
-		initiatorToken: initiatorToken, targetToken: targetToken,
-		createdAt: s.nowMillis(), status: "pending",
-	})
-	return id, initiatorToken, targetToken
-}
-
-// GetRelaySession returns a session without its tokens, nil when there is
-// none (getRelaySession).
-func (s *Service) GetRelaySession(id string) *SessionInfo {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sess, ok := s.sessions.get(id)
-	if !ok {
-		return nil
-	}
-	return &SessionInfo{SessionID: id, InitiatorID: sess.initiatorID, TargetID: sess.targetID, Status: sess.status, CreatedAt: httpx.MilliTime(sess.createdAt)}
-}
-
-// DeleteSession ends a session for the device API's DELETE: the sides
-// that joined are closed with 1000 "Session deleted". It reports whether
-// there was one.
-func (s *Service) DeleteSession(id string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sess, ok := s.sessions.get(id)
-	if !ok {
-		return false
-	}
-	s.stopIdleLocked(sess)
-	s.teardownLocked(id, 1000, "Session deleted")
-	return true
-}
-
-// PendingFor lists the sessions that wait for a device to join as target,
-// in the order they were made.
-func (s *Service) PendingFor(targetID string) []Pending {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := []Pending{}
-	s.sessions.each(func(id string, sess *session) {
-		if sess.targetID == targetID && sess.status == "pending" {
-			out = append(out, Pending{SessionID: id, InitiatorID: sess.initiatorID, CreatedAt: httpx.MilliTime(sess.createdAt)})
-		}
-	})
-	return out
-}
-
-// NotifyTarget sends payload as JSON to a device's signal socket and
-// reports whether the device had one open (notifyTarget).
-func (s *Service) NotifyTarget(targetID string, payload any) bool {
-	s.mu.Lock()
-	conn, ok := s.online.get(targetID)
-	s.mu.Unlock()
-	if !ok || !conn.Open() {
-		return false
-	}
-	text, err := stringify(payload)
-	if err != nil {
-		return false
-	}
-	conn.SendText(text)
-	return true
-}
-
-// IsDeviceOnline is isDeviceOnline: known is false when the device never
-// had a signal socket that is still listed (the old function returned
-// undefined then), online whether that socket is open.
-func (s *Service) IsDeviceOnline(id string) (online, known bool) {
-	s.mu.Lock()
-	conn, ok := s.online.get(id)
-	s.mu.Unlock()
-	if !ok {
-		return false, false
-	}
-	return conn.Open(), true
-}
-
-// OnlineDeviceIDs lists the devices with an open signal socket, in the
-// order they first connected (getOnlineDeviceIds).
-func (s *Service) OnlineDeviceIDs() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ids := []string{}
-	s.online.each(func(id string, c *ws.Conn) {
-		if c.Open() {
-			ids = append(ids, id)
-		}
-	})
-	return ids
-}
-
-// teardownLocked ends a session: it is forgotten, and the sockets that are
-// still open are closed with code and reason.
-func (s *Service) teardownLocked(id string, code int, reason string) {
-	sess, ok := s.sessions.get(id)
-	if !ok {
-		return
-	}
-	sess.status = "closed"
-	s.sessions.delete(id)
-	for _, c := range []*ws.Conn{sess.initiator, sess.target} {
-		if c != nil {
-			c.Close(code, reason)
-		}
-	}
-}
-
-// Run drops old sessions and dead sockets every CleanupInterval until ctx
-// ends (the "nd-relay session cleanup" job).
+// Run drops dead sockets every CleanupInterval until ctx ends (the
+// "nd-relay session cleanup" job).
 func (s *Service) Run(ctx context.Context) {
 	var mu sync.Mutex
 	var timer Timer
@@ -309,22 +141,11 @@ func (s *Service) Run(ctx context.Context) {
 	mu.Unlock()
 }
 
-// Cleanup is one sweep: pending sessions older than twice SessionTTL are
-// ended with 4408 "Session expired", and devices whose signal socket is
-// no longer open are forgotten.
+// Cleanup is one sweep: devices whose signal socket is no longer open are
+// forgotten.
 func (s *Service) Cleanup() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := s.nowMillis()
-	var expired []string
-	s.sessions.each(func(id string, sess *session) {
-		if sess.status == "pending" && now-sess.createdAt > 2*SessionTTL.Milliseconds() {
-			expired = append(expired, id)
-		}
-	})
-	for _, id := range expired {
-		s.teardownLocked(id, 4408, "Session expired")
-	}
 	var dead []string
 	s.online.each(func(id string, c *ws.Conn) {
 		if !c.Open() {
@@ -336,12 +157,12 @@ func (s *Service) Cleanup() {
 	}
 }
 
-// Counts are the numbers of sessions, listed signal sockets and pending
-// requests, for tests and the status page.
-func (s *Service) Counts() (sessions, online, requests int) {
+// Counts are the numbers of listed signal sockets and pending requests,
+// for tests.
+func (s *Service) Counts() (online, requests int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.sessions.len(), s.online.len(), len(s.pending)
+	return s.online.len(), len(s.pending)
 }
 
 // stringify is JSON.stringify for the messages the relay sends.

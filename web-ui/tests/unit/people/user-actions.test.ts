@@ -96,6 +96,15 @@ describe('the actions on an account', () => {
 		expect(ldap).toContain('security: reset_password sessions');
 	});
 
+	test('an account linked to a person at the provider: the link can be cleared', () => {
+		const linked = { ...FACTS, signOnLinked: true };
+		const sso = account({ auth_provider: 'oidc' });
+		expect(shape(userActionGroups(sso, ADMIN, linked))).toContain(
+			'security: reset_password clear_link sessions'
+		);
+		expect(shape(userActionGroups(sso, VIEWER, linked)).join()).not.toContain('clear_link');
+	});
+
 	test('the states turn actions around: locked, a new password due, two-factor on', () => {
 		const u = account({
 			locked: true,

@@ -26,16 +26,16 @@ func TestRolePermissionOverridesNeedSuperAdmin(t *testing.T) {
 		return req.WithContext(ctx)
 	}
 	set := func(role string) int {
-		body := `{"role":"server_admin","permission":"user.delete","granted":true}`
+		body := `{"role":"server_admin","permission":"user.edit","granted":true}`
 		req := withRole(httptest.NewRequest(http.MethodPost, "/api/role-permissions", strings.NewReader(body)), role)
 		rec := httptest.NewRecorder()
 		srv.handleSetRolePermission(rec, req)
 		return rec.Code
 	}
 	del := func(role string) int {
-		req := withRole(httptest.NewRequest(http.MethodDelete, "/api/role-permissions/server_admin/user.delete", nil), role)
+		req := withRole(httptest.NewRequest(http.MethodDelete, "/api/role-permissions/server_admin/user.edit", nil), role)
 		req.SetPathValue("role", "server_admin")
-		req.SetPathValue("permission", "user.delete")
+		req.SetPathValue("permission", "user.edit")
 		rec := httptest.NewRecorder()
 		srv.handleDeleteRolePermission(rec, req)
 		return rec.Code
@@ -50,8 +50,8 @@ func TestRolePermissionOverridesNeedSuperAdmin(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, o := range overrides {
-			if o.Permission == "user.delete" {
-				t.Fatalf("%s managed to set an override on server_admin user.delete", role)
+			if o.Permission == "user.edit" {
+				t.Fatalf("%s managed to set an override on server_admin user.edit", role)
 			}
 		}
 	}
@@ -65,6 +65,18 @@ func TestRolePermissionOverridesNeedSuperAdmin(t *testing.T) {
 	// The console's own API key has the admin role
 	if code := del(auth.RoleAdmin); code != http.StatusOK {
 		t.Fatalf("admin delete override: status %d, want 200", code)
+	}
+}
+
+// A permission the code fixes for a role can't be set: the override would
+// have no effect.
+func TestAFixedPermissionTakesNoOverride(t *testing.T) {
+	srv := New(config.DefaultConfig(), testSetupDB(t), peer.NewMap(), nil, "test")
+	req := httptest.NewRequest(http.MethodPost, "/api/role-permissions", strings.NewReader(`{"role":"operator","permission":"user.create","granted":true}`))
+	rec := httptest.NewRecorder()
+	srv.handleSetRolePermission(rec, req.WithContext(context.WithValue(req.Context(), ctxKeyRole, auth.RoleSuperAdmin)))
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "fixed for the role") {
+		t.Errorf("%d %s, want 400", rec.Code, rec.Body)
 	}
 }
 
@@ -89,6 +101,19 @@ func TestRolePermissionsFailWhenOverridesCannotBeRead(t *testing.T) {
 	database.Close()
 	if code, body := get(); code != http.StatusInternalServerError || strings.Contains(body, `"`+auth.PermDeviceConnect+`"`) {
 		t.Errorf("overrides unreadable: %d %s, want 500", code, body)
+	}
+}
+
+// The list of overrides is an error too when a role's can't be read: without
+// them the role would seem to have its default permissions.
+func TestOverrideListFailsWhenItCannotBeRead(t *testing.T) {
+	database := testSetupDB(t)
+	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+	database.Close()
+	rec := httptest.NewRecorder()
+	srv.handleListRolePermissionOverrides(rec, httptest.NewRequest(http.MethodGet, "/api/role-permissions", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("%d %s, want 500", rec.Code, rec.Body)
 	}
 }
 

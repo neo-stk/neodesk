@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // The local build provider (services/localClientBuilder.js): it compiles
@@ -65,36 +66,58 @@ func (b *localBuilder) executableNames(name string) []string {
 	return []string{name + ".exe", name + ".bat", name + ".cmd", name}
 }
 
+// usable is fixedpath.Usable and warn fixedpath.WarnDefault. Tests replace
+// them.
+var (
+	usable = fixedpath.Usable
+	warn   = fixedpath.WarnDefault
+)
+
+// The folders on Windows that are looked into without a setting, where
+// only administrators and the server may change them (fixedpath). That is
+// asked about the tool that is started and the folders above it, not about
+// the rest of its folder, such as the other files of Flutter's.
+const (
+	flutterBin = `C:\tools\flutter-3.24.5\bin`
+	llvmFolder = `C:\tools\LLVM-15.0.6`
+)
+
 // toolPath finds a tool: the configured path, then the toolchain folders,
-// then PATH. "" when it is nowhere.
+// then PATH. "" when it is nowhere. On Windows the log names a tool from
+// PATH that others may change.
 func (b *localBuilder) toolPath(name, configured string) string {
 	var candidates []string
 	if configured != "" {
 		candidates = append(candidates, configured)
 	}
-	roots := []string{b.get("NEODESK_CLIENT_TOOLCHAIN_BIN")}
-	if b.windows {
-		root := ""
-		if r := b.get("NEODESK_CLIENT_TOOLCHAIN_ROOT"); r != "" {
-			root = filepath.Join(r, "bin")
-		}
-		roots = append(roots, root, `C:\tools\flutter-3.24.5\bin`, `C:\tools\LLVM-15.0.6\bin`)
-	} else {
-		roots = append(roots, "/opt/neodesk-toolchain/bin", "/opt/neodesk-toolchain/cargo/bin", "/opt/flutter-3.24.5/bin")
-	}
-	for _, p := range strings.Split(b.get("PATH"), b.delimiter()) {
-		roots = append(roots, p)
-	}
-	for _, root := range roots {
-		if root == "" {
-			continue
-		}
+	add := func(root string, fixed bool) {
 		for _, exe := range b.executableNames(name) {
-			candidates = append(candidates, filepath.Join(root, exe))
+			if tool := filepath.Join(root, exe); root != "" && (!fixed || exists(tool) && usable(tool, "NEODESK_CLIENT_TOOLCHAIN_ROOT")) {
+				candidates = append(candidates, tool)
+			}
 		}
 	}
-	for _, c := range candidates {
+	add(b.get("NEODESK_CLIENT_TOOLCHAIN_BIN"), false)
+	if b.windows {
+		if r := b.get("NEODESK_CLIENT_TOOLCHAIN_ROOT"); r != "" {
+			add(filepath.Join(r, "bin"), false)
+		}
+		add(flutterBin, true)
+		add(filepath.Join(llvmFolder, "bin"), true)
+	} else {
+		add("/opt/neodesk-toolchain/bin", false)
+		add("/opt/neodesk-toolchain/cargo/bin", false)
+		add("/opt/flutter-3.24.5/bin", false)
+	}
+	named := len(candidates)
+	for _, p := range strings.Split(b.get("PATH"), b.delimiter()) {
+		add(p, false)
+	}
+	for i, c := range candidates {
 		if exists(c) {
+			if i >= named && b.windows {
+				warn(c, "PATH")
+			}
 			return c
 		}
 	}
@@ -121,10 +144,23 @@ func (b *localBuilder) resolveVcpkgRoot() string {
 	if b.windows {
 		conventional = `C:\vcpkg`
 	}
-	if exists(filepath.Join(conventional, b.vcpkgName())) {
+	if tool := filepath.Join(conventional, b.vcpkgName()); exists(tool) && usable(tool, "VCPKG_ROOT") {
 		return conventional
 	}
 	return ""
+}
+
+// llvmBin is LLVM's folder of programs on Windows: the configured one,
+// else the usual one where it may be used, else "".
+func (b *localBuilder) llvmBin() string {
+	if root := b.get("NEODESK_CLIENT_LLVM_ROOT"); root != "" {
+		return filepath.Join(root, "bin")
+	}
+	bin := filepath.Join(llvmFolder, "bin")
+	if library := filepath.Join(bin, "libclang.dll"); !exists(library) || !usable(library, "NEODESK_CLIENT_LLVM_ROOT") {
+		return ""
+	}
+	return bin
 }
 
 func (b *localBuilder) pythonName() string {
@@ -139,7 +175,7 @@ func (b *localBuilder) toolchainRoot() string {
 		return r
 	}
 	if b.windows {
-		return `C:\ProgramData\NeoDesk\toolchain`
+		return filepath.Join(b.s.opts.DataDir, "toolchain")
 	}
 	return "/opt/neodesk-toolchain"
 }
@@ -175,16 +211,12 @@ func (b *localBuilder) buildEnvironment() (map[string]string, error) {
 	configuredLibclang := jsTrim(b.get("LIBCLANG_PATH"))
 	defaultLibclang := ""
 	if b.windows {
-		root := b.get("NEODESK_CLIENT_LLVM_ROOT")
-		if root == "" {
-			root = `C:\tools\LLVM-15.0.6`
-		}
-		defaultLibclang = filepath.Join(root, "bin")
+		defaultLibclang = b.llvmBin()
 	} else if exists("/usr/lib/llvm-18/lib") {
 		defaultLibclang = "/usr/lib/llvm-18/lib"
 	}
 	ready := func(p string) bool {
-		if b.windows {
+		if b.windows && p != "" {
 			return exists(filepath.Join(p, "libclang.dll"))
 		}
 		return p != "" && exists(p)
@@ -341,7 +373,9 @@ func (b *localBuilder) toolchainStatus() *goapi.Object {
 		if llvmRoot != "" {
 			bins = append(bins, filepath.Join(llvmRoot, "bin"))
 		}
-		bins = append(bins, filepath.Join(`C:\tools\LLVM-15.0.6`, "bin"))
+		if p := b.llvmBin(); p != "" {
+			bins = append(bins, p)
+		}
 		llvm := false
 		for _, bin := range bins {
 			if exists(filepath.Join(bin, "clang.exe")) && exists(filepath.Join(bin, "libclang.dll")) {

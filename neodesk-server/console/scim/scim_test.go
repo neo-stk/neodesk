@@ -98,6 +98,99 @@ func TestUserPatches(t *testing.T) {
 	}
 }
 
+// userPatch is the change a PATCH with these operations makes.
+func userPatch(t *testing.T, operations string) UserChange {
+	t.Helper()
+	p, err := ParsePatch([]byte(`{"Operations":[` + operations + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := UserPatch(p)
+	if err != nil {
+		t.Fatalf("%s: %v", operations, err)
+	}
+	return c
+}
+
+// Without a primary address the work one counts, wherever it stands.
+func TestWorkAddressFirst(t *testing.T) {
+	home := map[string]any{"type": "home", "value": "h@example.test"}
+	work := map[string]any{"type": "work", "value": "w@example.test"}
+	primary := map[string]any{"type": "other", "value": "p@example.test", "primary": true}
+	for want, list := range map[string][]any{
+		"w@example.test": {home, work},
+		"h@example.test": {home},
+		"p@example.test": {home, work, primary},
+	} {
+		if got, ok := emailOf(list); !ok || got != want {
+			t.Errorf("%v: %q, want %q", list, got, want)
+		}
+	}
+}
+
+// An empty display name leaves the name to the name object, in whatever
+// order the attributes are read.
+func TestEmptyDisplayName(t *testing.T) {
+	var c UserChange
+	for _, attr := range []struct {
+		key string
+		v   any
+	}{{"displayName", ""}, {"name", map[string]any{"formatted": "Ada"}}, {"displayName", ""}} {
+		if err := setUserAttr(&c, attr.key, "", attr.v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if str(c.DisplayName) != "Ada" {
+		t.Errorf("name: %q", str(c.DisplayName))
+	}
+}
+
+// A first and a last name given one by one make the name, unless a
+// display name comes with them; one part alone never replaces the whole.
+func TestPatchedNameParts(t *testing.T) {
+	const both = `{"op":"replace","path":"name.givenName","value":"Ada"},{"op":"replace","path":"name.familyName","value":"Lovelace"}`
+	for ops, want := range map[string]string{
+		both: "Ada Lovelace",
+		`{"op":"replace","value":{"name.familyName":"Lovelace","name.givenName":"Ada"}}`:              "Ada Lovelace",
+		both + `,{"op":"replace","path":"displayName","value":"Countess"}`:                            "Countess",
+		`{"op":"replace","value":{"name.formatted":"Ada L.","displayName":"Countess"}}`:               "Countess",
+		`{"op":"remove","path":"name.familyName"}`:                                                    "<nil>",
+		`{"op":"remove","path":"name.familyName"},{"op":"add","path":"name.givenName","value":"Ada"}`: "Ada",
+	} {
+		if c := userPatch(t, ops); str(c.DisplayName) != want {
+			t.Errorf("%s: %s, want %s", ops, str(c.DisplayName), want)
+		}
+	}
+}
+
+// A change of another address than the work or primary one leaves the
+// account's address alone.
+func TestPatchedOtherAddress(t *testing.T) {
+	for ops, want := range map[string]string{
+		`{"op":"replace","path":"emails[type eq \"home\"].value","value":"h@example.test"}`:   "<nil>",
+		`{"op":"remove","path":"emails[type eq \"home\"]"}`:                                   "<nil>",
+		`{"op":"replace","path":"emails[type eq \"work\"].primary","value":true}`:             "<nil>",
+		`{"op":"replace","value":{"emails[type eq \"home\"].value":"h@example.test"}}`:        "<nil>",
+		`{"op":"replace","path":"emails[type eq \"work\"].value","value":"w@example.test"}`:   "w@example.test",
+		`{"op":"replace","path":"emails[primary eq true].value","value":"p@example.test"}`:    "p@example.test",
+		`{"op":"remove","path":"emails[type eq \"work\"]"}`:                                   "",
+		`{"op":"remove","path":"emails","value":[{"type":"home","value":"h@example.test"}]}`:  "<nil>",
+		`{"op":"remove","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`:  "",
+		`{"op":"replace","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`: "w@example.test",
+		`{"op":"add","path":"emails","value":[{"type":"home","value":"h@example.test"}]}`:     "<nil>",
+		`{"op":"add","value":{"emails":[{"type":"home","value":"h@example.test"}]}}`:          "<nil>",
+		`{"op":"add","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`:     "w@example.test",
+		`{"op":"add","value":{"emails":[{"value":"w@example.test"}]}}`:                        "w@example.test",
+		`{"op":"add","path":"emails","value":[{"type":"home","value":"h@example.test"},` +
+			`{"type":"home","primary":true,"value":"p@example.test"}]}`: "p@example.test",
+		`{"op":"replace","path":"emails","value":[{"type":"home","value":"h@example.test"}]}`: "h@example.test",
+	} {
+		if c := userPatch(t, ops); str(c.Email) != want {
+			t.Errorf("%s: %q, want %q", ops, str(c.Email), want)
+		}
+	}
+}
+
 // Group changes: Entra ID adds and removes members with a value list,
 // Okta removes by a member filter and renames without a path.
 func TestGroupChanges(t *testing.T) {

@@ -310,9 +310,10 @@ func ValidateManifest(m *Manifest) error {
 		m.HeartbeatInterval = 300
 	}
 
-	// Capabilities validation
-	for _, cap := range m.Capabilities {
-		if !allowedCapabilities[strings.ToLower(cap)] {
+	// Capabilities validation; the sessions look for them in lower case
+	for i, cap := range m.Capabilities {
+		m.Capabilities[i] = strings.ToLower(cap)
+		if !allowedCapabilities[m.Capabilities[i]] {
 			return fmt.Errorf("unknown capability: %s", cap)
 		}
 	}

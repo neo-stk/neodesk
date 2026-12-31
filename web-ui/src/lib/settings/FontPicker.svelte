@@ -84,6 +84,12 @@
 	}
 
 	function hide() {
+		// A search under way would open the list again: the next focus starts it anew
+		if (timer !== undefined || ctrl) fonts = null;
+		clearTimeout(timer);
+		timer = undefined;
+		ctrl?.abort();
+		ctrl = null;
 		open = false;
 		active = -1;
 		closePopup?.();
@@ -103,11 +109,13 @@
 							.map((f) => ({ family: f.family, category: '', downloaded: true }))
 					: await searchFonts(query.trim(), category, true, c.signal);
 			if (ctrl !== c) return;
+			ctrl = null;
 			fonts = out;
 			problem = '';
 			active = -1;
 		} catch (err) {
-			if (err instanceof DOMException && err.name === 'AbortError') return;
+			if (ctrl !== c) return;
+			ctrl = null;
 			fonts = [];
 			problem = err instanceof Error && err.message ? err.message : t('errors.server_error');
 		}
@@ -116,7 +124,10 @@
 
 	function oninput() {
 		clearTimeout(timer);
-		timer = setTimeout(() => void search(), 300);
+		timer = setTimeout(() => {
+			timer = undefined;
+			void search();
+		}, 300);
 	}
 
 	function onfocus() {
@@ -138,9 +149,11 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		const n = fonts?.length ?? 0;
-		if (e.key === 'Escape' && open) {
-			e.preventDefault();
-			e.stopPropagation();
+		if (e.key === 'Escape') {
+			if (open) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
 			hide();
 		} else if (e.key === 'ArrowDown') {
 			e.preventDefault();
@@ -198,12 +211,13 @@
 
 	/**
 	 * Focus went to a control outside the picker: the list must not cover
-	 * it. (No next element is a click, which the click handler above checks:
-	 * Safari does not focus a font button when it is clicked.)
+	 * it, nor open once the fonts are there. (No next element with the list
+	 * open is a click, which the click handler above checks: Safari does not
+	 * focus a font button when it is clicked.)
 	 */
 	function onfocusout(e: FocusEvent) {
 		const next = e.relatedTarget;
-		if (open && root && next instanceof Node && !root.contains(next)) hide();
+		if (next instanceof Node ? !root?.contains(next) : !open) hide();
 	}
 
 	$effect(() => () => {

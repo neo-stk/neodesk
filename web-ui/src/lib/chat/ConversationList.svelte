@@ -128,6 +128,9 @@
 	async function load() {
 		failed = false;
 		const text = q.trim();
+		const [forSection, forFilter] = [section, filter];
+		// An answer for an earlier tab, filter or search text is dropped
+		const current = () => section === forSection && filter === forFilter && q.trim() === text;
 		void findMessages(text);
 		void findComputers(text);
 		try {
@@ -142,17 +145,19 @@
 					text && filter !== 'closed' && !r.conversations.length
 						? (await loadInbox('closed', text)).conversations
 						: [];
+				if (!current()) return;
 				support = r.conversations;
 				counts = r.counts;
 				closedFound = closed;
 			} else if (section === 'team' && chat.may.team) {
 				const r = await loadTeam();
+				if (!current()) return;
 				team = r.conversations;
 				people = r.people;
 				old = r.old;
 			}
 		} catch {
-			failed = true;
+			if (current()) failed = true;
 		}
 	}
 

@@ -47,7 +47,7 @@ func TestQuickSupportNoteFollowsTheDevice(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
 	put := func(status string) {
 		t.Helper()
-		body := fmt.Sprintf(`{"id":"0123456789abcdef","status":%q,"device_id":"QUICKONE","grants":["clipboard"]}`, status)
+		body := fmt.Sprintf(`{"id":"0123456789abcdef","status":%q,"device_id":"QUICKONE","created_by_id":5,"grants":["clipboard"]}`, status)
 		if code, answer := asConsole(t, srv, http.MethodPut, "/api/onboard/sessions/0123456789abcdef", body); code != http.StatusOK {
 			t.Fatalf("store the session: %d %s", code, answer)
 		}
@@ -80,4 +80,44 @@ func TestQuickSupportNoteFollowsTheDevice(t *testing.T) {
 	}
 	put("ended")
 	noted("")
+}
+
+// TestQuickSupportNoteHoldsForTheSupporter: on a computer that is enrolled the
+// note names the supporter's account, on a device the session made it holds
+// for everybody. When one of two sessions of a device ends, the other's note
+// holds.
+func TestQuickSupportNoteHoldsForTheSupporter(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	device := func(deviceType string) {
+		t.Helper()
+		if err := database.UpsertPeer(&db.Peer{ID: "QUICKONE", DeviceType: deviceType, Status: "ONLINE"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put := func(session, status string, supporter int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"id":%q,"status":%q,"device_id":"QUICKONE","created_by_id":%d}`, session, status, supporter)
+		if code, answer := asConsole(t, srv, http.MethodPut, "/api/onboard/sessions/"+session, body); code != http.StatusOK {
+			t.Fatalf("store the session: %d %s", code, answer)
+		}
+	}
+	noted := func(want string) {
+		t.Helper()
+		if v, err := database.GetConfig(quickSupportDevicePrefix + "QUICKONE"); err != nil || v != want {
+			t.Errorf("note %q, %v; want %q", v, err, want)
+		}
+	}
+	const first, second = "0123456789abcdef", "fedcba9876543210"
+	device("neodesk")
+	put(first, "allowed", 5)
+	noted(`{"account":5,"grants":[],"session":"` + first + `"}`)
+	put(second, "allowed", 6)
+	noted(`{"account":6,"grants":[],"session":"` + second + `"}`)
+	put(second, "ended", 6)
+	noted(`{"account":5,"grants":[],"session":"` + first + `"}`)
+	put(first, "ended", 5)
+	noted("")
+	device(onboardDeviceType)
+	put("00000000000000aa", "asking", 5)
+	noted(`{"grants":[],"session":"00000000000000aa"}`)
 }

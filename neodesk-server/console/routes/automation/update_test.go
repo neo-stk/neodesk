@@ -1,6 +1,7 @@
 package automation_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
@@ -99,6 +100,80 @@ func TestCooldownZeroIsTheDefault(t *testing.T) {
 			}
 			if stored := cooldown("1"); stored != `[{"cooldown_secs":`+tt.stored+`}]` {
 				t.Errorf("after %s: %s, want %s", tt.body, stored, tt.stored)
+			}
+		}
+	})
+}
+
+// Turning a rule off, and deleting it, forgets for which devices its
+// condition held, so it checks each device anew when it is on again. A
+// change that keeps it on, as the rule sheet sends for a new name, doesn't.
+func TestTurningARuleOffForgetsWhereItHeld(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		seedOne(t, db)
+		w := replay.NewWorld(t, db, nil)
+		w.Exec("INSERT INTO alert_over (rule_id, device_id, condition, since_ms) VALUES (1, 'D1', 'c', 1), (2, 'D1', 'c', 1)", nil)
+		left := func(want string) {
+			t.Helper()
+			if got := w.Rows("SELECT rule_id FROM alert_over ORDER BY rule_id", nil); got != want {
+				t.Errorf("left %s, want %s", got, want)
+			}
+		}
+		for _, step := range []struct{ method, path, body, want string }{
+			{"PATCH", "/api/automation/rules/1", `{"name":"Other","enabled":true}`, `[{"rule_id":1},{"rule_id":2}]`},
+			{"PATCH", "/api/automation/rules/1", `{"enabled":false}`, `[{"rule_id":2}]`},
+			{"DELETE", "/api/automation/rules/2", ``, `[]`},
+		} {
+			req := replay.Request{Role: "admin", Method: step.method, Path: step.path}
+			if step.body != "" {
+				req.Body = replay.Text(step.body)
+			}
+			if got := w.Do(req); got.Status != 200 {
+				t.Fatalf("%s %s: %d %s", step.method, step.path, got.Status, got.Body)
+			}
+			left(step.want)
+		}
+	})
+}
+
+// A rule on idle time takes "greater than" and ten minutes or more. One
+// stored with another condition keeps it while the rest of it is changed.
+func TestIdleRulesTakeTenMinutesOrMore(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := replay.NewWorld(t, db, nil)
+		do := func(method, path, body string) (int, string) {
+			got := w.Do(replay.Request{Role: "admin", Method: method, Path: "/api/automation/rules" + path, Body: replay.Text(body)})
+			return got.Status, got.Body
+		}
+		for condition, want := range map[string]int{
+			`,"condition_value":600`:                      201,
+			`,"condition_op":"gt","condition_value":7200`: 201,
+			`,"condition_op":"gt","condition_value":599`:  400,
+			`,"condition_op":"gte","condition_value":600`: 400,
+			`,"condition_op":"lt","condition_value":7200`: 400,
+			``: 400,
+		} {
+			if got, body := do("POST", "", `{"name":"Idle","condition_type":"idle_duration"`+condition+`}`); got != want {
+				t.Errorf("a new rule with %q: %d %s, want %d", condition, got, body, want)
+			}
+		}
+		if _, err := db.Exec(context.Background(), `INSERT INTO alert_rules (id, name, condition_type, condition_op, condition_value) VALUES (71, 'Back', 'idle_duration', 'lt', 120), (72, 'CPU', 'cpu_usage', 'lt', 120)`); err != nil {
+			t.Fatal(err)
+		}
+		for _, tt := range []struct {
+			id, body string
+			want     int
+		}{
+			{"71", `{"name":"Back again"}`, 200},
+			{"71", `{"name":"Back","condition_type":"idle_duration","condition_op":"lt","condition_value":120}`, 200},
+			{"71", `{"condition_value":60}`, 400},
+			{"71", `{"condition_op":"gt"}`, 400},
+			{"72", `{"condition_type":"idle_duration"}`, 400},
+			{"71", `{"condition_op":"gt","condition_value":900}`, 200},
+			{"71", `{"condition_op":"lt"}`, 400},
+		} {
+			if got, body := do("PATCH", "/"+tt.id, tt.body); got != tt.want {
+				t.Errorf("rule %s with %s: %d %s, want %d", tt.id, tt.body, got, body, tt.want)
 			}
 		}
 	})

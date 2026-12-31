@@ -88,15 +88,18 @@ func (c *Client) telemetryCommand(ctx context.Context, path string, opts ...Call
 	if out.Str("error") == "support_agent_restricted" && err.Response != nil {
 		if body, ok := err.Response.Data().(*Object); ok && body.Str("message") != "" {
 			out.Set("message", body.Str("message"))
+			if body.Get("waits_for_administrator") == true {
+				out.Set("waits_for_administrator", true)
+			}
 		}
 	}
 	return out
 }
 
 // GetPeerAvailability calls GET /api/peers/{id}/availability with day when
-// it is given and tz_offset when it is neither nil nor "". W or F2.
-func (c *Client) GetPeerAvailability(ctx context.Context, id string, day, tzOffset any) *Object {
-	var opts []CallOption
+// it is given and tz_offset when it is neither nil nor "", and with opts.
+// W or F2.
+func (c *Client) GetPeerAvailability(ctx context.Context, id string, day, tzOffset any, opts ...CallOption) *Object {
 	if Truthy(day) {
 		opts = append(opts, Query("day", day))
 	}

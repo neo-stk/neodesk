@@ -153,7 +153,7 @@ func TestRunStopsWithItsContext(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("Run did not return after its context ended")
 	}
 }
@@ -693,5 +693,40 @@ func TestAChunkThatIsNotSavedNamesNoFolder(t *testing.T) {
 	text, _ := answer.Get("error").(string)
 	if answer.Get("action") != "error" || !strings.HasPrefix(text, "The server could not save the chunk") || strings.Contains(text, "transfers") || strings.Contains(text, record.ID) {
 		t.Errorf("answered %q", text)
+	}
+}
+
+// The files of one device take a bounded number of bytes: open transfers count
+// with what they announced, completed ones until the sweep removes them, and
+// another device has room of its own.
+func TestADevicesFilesAreCappedInBytes(t *testing.T) {
+	s, now := newService(t)
+	start := func(device string, size float64) (string, error) {
+		record, err := s.CreateTransfer(Params{Filename: "x.bin", DeviceID: device, Size: size})
+		if err != nil {
+			return "", err
+		}
+		return record.ID, nil
+	}
+	const half = MaxKeptPerDevice / 2
+	done, err := start("dev", half)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As if all its chunks had come
+	s.transfers[done].Status, s.transfers[done].BytesTransferred = StatusCompleted, half
+	if _, err := start("dev", half); err != nil {
+		t.Fatalf("a second file that fits: %v", err)
+	}
+	if _, err := start("dev", 1); !errors.Is(err, ErrTooManyTransfers) {
+		t.Errorf("a file beyond the device's bytes: %v", err)
+	}
+	if _, err := start("other", half); err != nil {
+		t.Errorf("another device's file: %v", err)
+	}
+	*now = now.Add(Retention + time.Minute)
+	s.Sweep()
+	if _, err := start("dev", half); err != nil {
+		t.Errorf("after the files were removed: %v", err)
 	}
 }

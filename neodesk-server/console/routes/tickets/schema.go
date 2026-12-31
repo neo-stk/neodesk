@@ -17,7 +17,7 @@ import (
 //     has not read (a public comment, a change of status).
 //     requester_email: the address of the person who wrote in, for a
 //     ticket a mail opened (source "mail", package mailintake).
-//   - ticket_comments.from_kind: "staff", "device" or "mail"; edited_at:
+//   - ticket_comments.from_kind: "staff", "device", "mail", "sync" or "sync_other"; edited_at:
 //     when its author last changed its text, NULL while it was never
 //     edited. The old text is not kept.
 //   - ticket_attachments.comment_id: the comment a file came with, NULL

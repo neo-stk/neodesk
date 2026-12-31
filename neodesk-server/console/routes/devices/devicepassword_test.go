@@ -131,6 +131,13 @@ func TestDevicePasswordThroughTheConsole(t *testing.T) {
 		if cc := got.Header.Get("Cache-Control"); cc != "no-store" {
 			t.Errorf("show answer Cache-Control %q", cc)
 		}
+		for range auth.MaxWrongCodes {
+			_, _ = w.Server.Deps().Authn.VerifyTOTPCode(ctx, routetest.RoleIDs["super_admin"], "000000")
+		}
+		if got = admin.Do(http.MethodPost, "/api/devices/SIGNC1/password/reveal", `{"password":"`+accountPassword+`","code":"`+stepupCode(t)+`"}`); got.Status != http.StatusTooManyRequests ||
+			!strings.Contains(got.Body, "Codes work again on ") || !strings.Contains(got.Body, `"code":"too_many_codes"`) {
+			t.Fatalf("show after too many wrong codes: %d %s", got.Status, got.Body)
+		}
 
 		if got = admin.Do(http.MethodPut, "/api/devices/SIGNC1/password", `{"generate":true}`); got.Status != http.StatusOK || strings.Contains(got.Body, `"password"`) {
 			t.Fatalf("generate: %d %s", got.Status, got.Body)

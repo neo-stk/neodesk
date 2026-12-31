@@ -68,9 +68,19 @@ export interface TicketAttachment {
 	created_at: string;
 }
 
+export interface ExternalTicketLink {
+	connection_id: string;
+	connection_name: string;
+	kind: string;
+	remote_id: string;
+	remote_number: string;
+	remote_url: string;
+}
+
 export interface TicketDetail extends Ticket {
 	comments: TicketComment[];
 	attachments: TicketAttachment[];
+	external_links: ExternalTicketLink[];
 }
 
 const s = (x: string | undefined): string => x ?? '';
@@ -168,16 +178,37 @@ const List = v.pipe(
 	v.transform((o) => o.tickets)
 );
 
+const ExternalLinkSchema = v.pipe(
+	v.looseObject({
+		connection_id: Text,
+		connection_name: Text,
+		kind: Text,
+		remote_id: Text,
+		remote_number: Text,
+		remote_url: Text
+	}),
+	v.transform((l): ExternalTicketLink => ({
+		connection_id: s(l.connection_id),
+		connection_name: s(l.connection_name),
+		kind: s(l.kind),
+		remote_id: s(l.remote_id),
+		remote_number: s(l.remote_number),
+		remote_url: s(l.remote_url)
+	}))
+);
+
 export const DetailSchema = v.pipe(
 	v.looseObject({
 		...TicketEntries,
 		comments: v.optional(v.array(CommentSchema)),
-		attachments: v.optional(v.array(AttachmentSchema))
+		attachments: v.optional(v.array(AttachmentSchema)),
+		external_links: v.optional(v.array(ExternalLinkSchema))
 	}),
 	v.transform((o): TicketDetail => ({
 		...clean(o),
 		comments: o.comments ?? [],
-		attachments: o.attachments ?? []
+		attachments: o.attachments ?? [],
+		external_links: o.external_links ?? []
 	}))
 );
 

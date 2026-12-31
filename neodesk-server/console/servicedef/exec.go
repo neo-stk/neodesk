@@ -7,10 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/advancedconfig"
@@ -70,50 +68,4 @@ func run(ctx context.Context, name string, args []string, shown string) (string,
 		return "", errors.New("spawnSync " + name + " ENOENT")
 	}
 	return "", err
-}
-
-// fileError gives a failed read or write of path Node's message:
-// "EACCES: permission denied, open '<path>'".
-func fileError(err error, path string) error {
-	code, text := "", ""
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		code, text = "ENOENT", "no such file or directory"
-	case isEPERM(err):
-		code, text = "EPERM", "operation not permitted"
-	case errors.Is(err, fs.ErrPermission):
-		code, text = "EACCES", "permission denied"
-	case errors.Is(err, syscall.EISDIR):
-		code, text = "EISDIR", "illegal operation on a directory"
-	case errors.Is(err, syscall.EROFS):
-		code, text = "EROFS", "read-only file system"
-	default:
-		return err
-	}
-	return &nodeFileError{msg: code + ": " + text + ", open '" + path + "'", err: err}
-}
-
-type nodeFileError struct {
-	msg string
-	err error
-}
-
-func (e *nodeFileError) Error() string { return e.msg }
-func (e *nodeFileError) Unwrap() error { return e.err }
-
-func isEPERM(err error) bool {
-	var errno syscall.Errno
-	return errors.As(err, &errno) && errno == syscall.EPERM
-}
-
-// cleanPath is path.resolve of an absolute path, through its links when
-// it exists.
-func cleanPath(path string) string {
-	clean := filepath.Clean(path)
-	if _, err := os.Stat(clean); err == nil {
-		if real, err := filepath.EvalSymlinks(clean); err == nil {
-			return real
-		}
-	}
-	return clean
 }

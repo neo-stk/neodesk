@@ -14,7 +14,8 @@
  *     (the page only listens; the microphone is never asked for)
  *   files  /api/cdap/devices/:id/files  cdap-filebrowser
  *     out: file_list { path }, file_read { path, request_id },
- *          file_write { path, data (base64) }, file_delete { path }, close
+ *          file_write { path, data (base64) }, file_delete { path }, each in
+ *          the message's data, which the server hands to the device; close
  *     in:  ready, file_list_response { entries }, file_read_response
  *          { request_id, data, error }, file_write_response and
  *          file_delete_response { error }, error, end
@@ -392,7 +393,7 @@ export class FileSession extends Channel {
 			return;
 		}
 		this.#asked = wanted;
-		this.send({ type: 'file_list', path: wanted });
+		this.send({ type: 'file_list', data: { path: wanted } });
 	}
 
 	/** The listing that was out is answered or failed: send the one asked for meanwhile */
@@ -417,15 +418,15 @@ export class FileSession extends Channel {
 	download(name: string): void {
 		const id = `dl_${Date.now()}_${++this.#seq}`;
 		this.#pending.set(id, name);
-		this.send({ type: 'file_read', path: joinPath(this.path, name), request_id: id });
+		this.send({ type: 'file_read', data: { path: joinPath(this.path, name), request_id: id } });
 	}
 
 	upload(name: string, base64: string): void {
-		this.send({ type: 'file_write', path: joinPath(this.path, name), data: base64 });
+		this.send({ type: 'file_write', data: { path: joinPath(this.path, name), data: base64, done: true } });
 	}
 
 	remove(name: string): void {
-		this.send({ type: 'file_delete', path: joinPath(this.path, name) });
+		this.send({ type: 'file_delete', data: { path: joinPath(this.path, name) } });
 	}
 
 	protected message(m: Record<string, unknown>): void {

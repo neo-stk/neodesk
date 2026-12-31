@@ -18,6 +18,9 @@ type FS interface {
 	MkdirAll(path string, perm fs.FileMode) error
 	Rename(oldPath, newPath string) error
 	Chmod(path string, mode fs.FileMode) error
+	// Writable reports whether the file at path can be opened for
+	// writing. It changes nothing in it.
+	Writable(path string) bool
 }
 
 // OSFS is FS on the machine's file system.
@@ -54,4 +57,13 @@ func readText(fsys FS, path string) (string, error) {
 		return "", err
 	}
 	return decodeUTF8(raw), nil
+}
+
+// Writable implements FS.
+func (OSFS) Writable(path string) bool {
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		return false
+	}
+	return f.Close() == nil
 }

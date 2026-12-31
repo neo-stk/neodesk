@@ -8,15 +8,19 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // The logical dump of the database (console/data.json of a full backup):
@@ -36,8 +40,7 @@ import (
 //	json, jsonb     the stored text           the parsed value
 //	boolean         -                         true, false
 //
-// A table whose name is no plain identifier is left out. One that cannot
-// be read fails the dump.
+// A table whose name is no plain identifier is left out.
 
 // safeIdent is lib/safeSqlIdent.js: letters, digits and underscores, not
 // starting with a digit.
@@ -48,11 +51,21 @@ func isSafeIdent(name string) bool { return safeIdent.MatchString(name) }
 // quoteIdent quotes a name for SQL.
 func quoteIdent(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 
-// DumpAllTables returns the dump as JSON text. Every table is read in one
-// snapshot (store.DB.InSnapshot), so the dump of a running server is one
-// state of it.
-func DumpAllTables(ctx context.Context, db *store.DB) ([]byte, error) {
-	var dump []byte
+// Dump is the logical dump of the database.
+type Dump struct {
+	JSON []byte
+	// Tables are the tables in it, Missing those that could not be read.
+	Tables  []string
+	Missing []Missing
+}
+
+// DumpAllTables dumps the database. Every table is read in one snapshot
+// (store.DB.InSnapshot), so the dump of a running server is one state of
+// it. A table that can't be read while the others can is left out and
+// listed in Missing. The dump fails when it can't go on: ctx has ended, the
+// connection or the snapshot is gone, or no table can be read.
+func DumpAllTables(ctx context.Context, db *store.DB) (Dump, error) {
+	var dump Dump
 	err := db.InSnapshot(ctx, func(tx *store.Tx) error {
 		if err := tx.NoTimeLimits(ctx); err != nil {
 			return err
@@ -61,91 +74,106 @@ func DumpAllTables(ctx context.Context, db *store.DB) ([]byte, error) {
 		dump, err = dumpAllTables(ctx, tx)
 		return err
 	})
-	return dump, err
+	if err != nil {
+		return Dump{}, err
+	}
+	return dump, nil
 }
 
-// DumpTables returns the names of the tables in a dump. It reads over the
-// rows without keeping them, since a dump can be large, and fails when the
-// text breaks off.
-func DumpTables(dump []byte) ([]string, error) {
-	var names []string
-	depth, inTables, next := 0, false, false
-	for i := 0; i < len(dump); i++ {
-		switch dump[i] {
-		case '{', '[':
-			depth++
-			inTables = inTables || next && depth == 2
-			next = false
-		case '}', ']':
-			depth--
-			inTables = inTables && depth >= 2
-		case '"':
-			start := i + 1
-			for i++; i < len(dump) && dump[i] != '"'; i++ {
-				if dump[i] == '\\' {
-					i++
-				}
-			}
-			if i >= len(dump) {
-				return nil, errDumpBrokenOff
-			}
-			if i+1 < len(dump) && dump[i+1] == ':' {
-				key := dump[start:i]
-				switch {
-				case depth == 1:
-					next = string(key) == "tables"
-				case depth == 2 && inTables:
-					names = append(names, string(key))
-				}
-			}
-		}
-	}
-	if depth != 0 || len(dump) == 0 {
-		return nil, errDumpBrokenOff
-	}
-	return names, nil
-}
+// serversTable is the condition for a table of pg_class that a dump covers.
+// One somebody else put into the schema and the server may not read is none
+// of the backup's. One with the owner of the server's tables is, so losing
+// the right on it is noticed.
+const serversTable = `(has_table_privilege(oid, 'SELECT') OR relowner = (SELECT relowner FROM pg_class WHERE oid = to_regclass('users')))`
 
-var errDumpBrokenOff = errors.New("the dump of the database breaks off")
-
-func dumpAllTables(ctx context.Context, db store.Querier) ([]byte, error) {
-	engine := "sqlite"
-	query := `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`
-	if db.Dialect() == store.Postgres {
-		engine = "postgres"
-		// A table somebody else put into the schema and the server may not
-		// read is none of the backup's. One with the owner of the server's
-		// tables stays in the list, so losing the right on it is noticed.
-		query = `SELECT relname::text FROM pg_class
-			WHERE relkind IN ('r', 'p') AND relnamespace = current_schema()::regnamespace
-				AND (has_table_privilege(oid, 'SELECT') OR relowner = (SELECT relowner FROM pg_class WHERE oid = to_regclass('users')))
-			ORDER BY relname`
-	}
-	names, err := readStrings(ctx, db, query)
+// tableNames lists the tables a dump covers.
+func tableNames(ctx context.Context, db store.Querier) ([]string, error) {
+	names, err := readStrings(ctx, db, db.Pick(
+		`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+		`SELECT relname::text FROM pg_class WHERE relkind IN ('r', 'p') AND relnamespace = current_schema()::regnamespace
+			AND `+serversTable+` ORDER BY relname`))
 	if err != nil {
 		return nil, fmt.Errorf("list tables: %w", err)
 	}
+	return slices.DeleteFunc(names, func(name string) bool {
+		return !isSafeIdent(name) || name == gosrvdb.PrivateTable
+	}), nil
+}
+
+func dumpAllTables(ctx context.Context, db store.Querier) (Dump, error) {
+	names, err := tableNames(ctx, db)
+	if err != nil {
+		return Dump{}, err
+	}
+	if db.Dialect() == store.Postgres {
+		others, err := readStrings(ctx, db, `SELECT relname::text FROM pg_class WHERE relkind IN ('r', 'p') AND relnamespace = current_schema()::regnamespace
+			AND `+serversTable+` IS NOT TRUE ORDER BY relname`)
+		if err != nil {
+			return Dump{}, fmt.Errorf("list tables: %w", err)
+		}
+		if len(others) > 0 {
+			logging.Logf("backup", "Not in the backup, another PostgreSQL role owns these tables and the server may not read them: %s", strings.Join(others, ", "))
+		}
+	}
+	dump := Dump{Tables: []string{}}
 	var out bytes.Buffer
-	out.WriteString(`{"_engine":"` + engine + `","tables":{`)
-	first := true
+	out.WriteString(`{"_engine":"` + db.Pick("sqlite", "postgres") + `","tables":{`)
 	for _, name := range names {
-		if !isSafeIdent(name) || name == gosrvdb.PrivateTable {
+		rows, unread, err := dumpTableAlone(ctx, db, name)
+		if err != nil {
+			return Dump{}, fmt.Errorf("read table %s: %w", name, err)
+		}
+		if unread != nil {
+			dump.Missing = append(dump.Missing, Missing{Table: name, Reason: oneLine(unread)})
 			continue
 		}
-		rows, err := dumpTable(ctx, db, name)
-		if err != nil {
-			return nil, fmt.Errorf("read table %s: %w", name, err)
-		}
-		if !first {
+		if len(dump.Tables) > 0 {
 			out.WriteByte(',')
 		}
-		first = false
+		dump.Tables = append(dump.Tables, name)
 		out.Write(jsQuote(nil, name))
 		out.WriteByte(':')
 		out.Write(rows)
 	}
+	if len(dump.Tables) == 0 && len(dump.Missing) > 0 {
+		return Dump{}, fmt.Errorf("no table can be read, %s: %s", dump.Missing[0].Table, dump.Missing[0].Reason)
+	}
+	slices.SortStableFunc(dump.Missing, func(a, b Missing) int { return coreFirst(a.Table, b.Table) })
 	out.WriteString("}}")
-	return out.Bytes(), nil
+	dump.JSON = out.Bytes()
+	return dump, nil
+}
+
+// snapshotTooOld is the SQLSTATE of a snapshot PostgreSQL gave up.
+const snapshotTooOld = "72000"
+
+// dumpTableAlone is dumpTable behind a savepoint, so that a table that
+// can't be read leaves the transaction good for the next one. unread is why
+// this table can't be read, err why the dump can't go on.
+func dumpTableAlone(ctx context.Context, db store.Querier, table string) (rows []byte, unread, err error) {
+	if _, err := db.Exec(ctx, `SAVEPOINT dump_table`); err != nil {
+		return nil, nil, err
+	}
+	rows, unread = dumpTable(ctx, db, table)
+	if unread == nil {
+		_, err := db.Exec(ctx, `RELEASE SAVEPOINT dump_table`)
+		return rows, nil, err
+	}
+	var pg *pgconn.PgError
+	if ctx.Err() != nil || errors.As(unread, &pg) && pg.Code == snapshotTooOld {
+		return nil, nil, unread
+	}
+	if _, err := db.Exec(ctx, `ROLLBACK TO SAVEPOINT dump_table`); err != nil {
+		if db.Dialect() == store.Postgres {
+			return nil, nil, unread
+		}
+		// SQLite ends the transaction itself when the disk fails to read:
+		// the tables after this one come from a new snapshot
+		if _, err := db.Exec(ctx, `BEGIN`); err != nil {
+			return nil, nil, unread
+		}
+	}
+	return nil, unread, nil
 }
 
 func readStrings(ctx context.Context, q store.Querier, query string, args ...any) ([]string, error) {

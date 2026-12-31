@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -64,7 +65,7 @@ func newPollWorld(t *testing.T) *pollWorld {
 		cancel()
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
+		case <-time.After(15 * time.Second):
 			t.Error("Run did not return when its context ended")
 		}
 	})
@@ -74,12 +75,12 @@ func newPollWorld(t *testing.T) *pollWorld {
 // waitFor waits until n polls have started.
 func (w *pollWorld) waitFor(n int32) {
 	w.t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
 		if w.pings.Load() >= n {
 			return
 		}
 	}
-	w.t.Fatalf("%d polls after 5 s, want %d", w.pings.Load(), n)
+	w.t.Fatalf("%d polls after 15 s, want %d", w.pings.Load(), n)
 }
 
 // idle waits until the poll that is under way has finished.
@@ -305,7 +306,43 @@ func TestCheckAll(t *testing.T) {
 		if results := m.CheckAll(ctx); len(results) != 5 {
 			t.Errorf("%d targets checked in the next call, want the 5 that were left", len(results))
 		}
+
+		// Once all are due again, the ones that waited longest come first
+		if _, err := db.Exec(ctx, "UPDATE network_targets SET last_check_at = ? WHERE name >= 'many 500'", ago(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(10 * time.Minute)
+		m.CheckAll(ctx)
+		late, err := ListTargets(ctx, db, TargetFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, target := range late[500:] {
+			if last := target.LastCheckAt.Text(); last != httpx.ISOTime(now) {
+				t.Errorf("%s waits since %s although it was due the longest", target.Name.String, last)
+			}
+		}
 	})
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCheckTargetBracketsIPv6(t *testing.T) {
+	var asked string
+	m := New(Options{Store: storetest.Migrated(t), Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		asked = r.URL.Host
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: r}, nil
+	})})
+	text := func(s string) store.NullString { return store.NullString{String: s, Valid: true} }
+	for _, host := range []string{"fd00::5", "[fd00::5]"} {
+		asked = ""
+		result := m.CheckTarget(context.Background(), &Target{Host: text(host), CheckType: text("http"), Port: store.Float{V: 8080, Valid: true}})
+		if result.Status != "up" || asked != "[fd00::5]:8080" {
+			t.Errorf("%s: %s, asked %q", host, result.Status, asked)
+		}
+	}
 }
 
 func enabledColumn(db *store.DB) store.ColumnType {

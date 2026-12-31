@@ -51,6 +51,9 @@ type Gateway struct {
 	// relayWait is how long a relay waits for its peers (relayWaitDefault
 	// when 0).
 	relayWait time.Duration
+	// linkCheck is how often a desktop opened with a guest link asks for
+	// the link again (linkCheckDefault when 0).
+	linkCheck time.Duration
 
 	ctx    context.Context
 	cancel context.CancelFunc

@@ -33,6 +33,7 @@
 	let system = $state<HeadlessSystem>('linux');
 	let user = $state('');
 	let link = $state('');
+	let named = $state.raw({ key: '', api: '' });
 	let making = $state(false);
 	let problem = $state('');
 	let server = $state.raw<SilentInstallServer | null>(null);
@@ -59,6 +60,7 @@
 				lifetime_hours: 24
 			});
 			link = made.link;
+			named = { key: made.key, api: made.api_server };
 		} catch (err) {
 			problem = err instanceof Error && err.message ? err.message : tf('errors.server_error', 'Server error');
 		} finally {
@@ -150,7 +152,7 @@
 
 	<h3>{tf('headless.add_one_server', 'One server: an invite link')}</h3>
 	{#if link}
-		<CodeBlock code={joinCommand(link, userOk ? user : '', system)} />
+		<CodeBlock code={joinCommand(link, userOk ? user : '', system, named)} />
 		<p class="hint">{tf('headless.add_link_hint', 'The link works once, for 24 hours.')}</p>
 	{:else}
 		<Button flush busy={making} onclick={makeLink}

@@ -8,10 +8,19 @@ import (
 
 // VerifySigned checks a cached manifest with the same key as the importer.
 func (s *Service) VerifySigned(release Signed) bool {
-	key := decodeBase64(s.publicKey())
-	signature := decodeBase64(jsTrim(string(release.Signature)))
+	return VerifyManifest(s.opts.PublicKey, release.Manifest, release.Signature)
+}
+
+// VerifyManifest checks a release's manifest against its manifest.sig with
+// publicKey, NEODESK_COMPANION_RELEASE_PUBLIC_KEY as set ("" for the
+// built-in key), read the way the import reads it.
+func VerifyManifest(publicKey string, manifest, sig []byte) bool {
+	if publicKey == "" {
+		publicKey = DefaultPublicKey
+	}
+	key, signature := decodeBase64(jsTrim(publicKey)), decodeBase64(jsTrim(string(sig)))
 	return len(key) == ed25519.PublicKeySize && len(signature) == ed25519.SignatureSize &&
-		ed25519.Verify(ed25519.PublicKey(key), release.Manifest, signature)
+		ed25519.Verify(ed25519.PublicKey(key), manifest, signature)
 }
 
 // The files the import writes next to a release's packages: the manifest

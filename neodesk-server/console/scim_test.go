@@ -250,3 +250,53 @@ func TestSCIMGroups(t *testing.T) {
 func urlEscape(s string) string {
 	return strings.NewReplacer(" ", "%20", `"`, "%22").Replace(s)
 }
+
+// Who joins or leaves a user group through SCIM is held to the rule of the
+// user groups page: the token's account may change only accounts whose role
+// it could give. Accounts of a whole list that stay as they are aren't
+// asked about, and the audit log names who joined and left.
+func TestSCIMGroupMembersNeedTheRightsOfTheUserGroupsPage(t *testing.T) {
+	w := tokenWorld(t)
+	add := func(name, role string) string {
+		if _, err := w.db.Exec(context.Background(), `INSERT INTO users (username, password_hash, role, auth_provider) VALUES (?, 'x', ?, 'saml')`, name, role); err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(w.number(`SELECT id FROM users WHERE username = ?`, name))
+	}
+	anna, boss := add("anna", "operator"), add("boss", "global_admin")
+	global, _ := w.makeToken("global_admin", `{"name":"Global","scope":"scim","expires_in_days":30}`)
+	super, _ := w.makeToken("super_admin", `{"name":"Super","scope":"scim","expires_in_days":30}`)
+	members := func(ids ...string) string {
+		var list []string
+		for _, id := range ids {
+			list = append(list, `{"value":"`+id+`"}`)
+		}
+		return `{"displayName":"Support","members":[` + strings.Join(list, ",") + `]}`
+	}
+	inGroup := func(gid string) int64 {
+		return w.number(`SELECT COUNT(*) FROM user_group_members WHERE user_group_id = ?`, gid)
+	}
+	g, s := w.bearer(global), w.bearer(super)
+
+	wantStatus(t, "a group with an admin", scimSend(g, "POST", "/scim/v2/Groups", members(anna, boss)), 403)
+	gid := fmt.Sprint(wantStatus(t, "a group with a technician", scimSend(g, "POST", "/scim/v2/Groups", members(anna)), 201).json(t)["id"])
+	wantStatus(t, "add an admin", scimSend(g, "PATCH", "/scim/v2/Groups/"+gid, `{"Operations":[{"op":"add","path":"members","value":[{"value":"`+boss+`"}]}]}`), 403)
+	if n := inGroup(gid); n != 1 {
+		t.Errorf("%d members after the refused change, want 1", n)
+	}
+	wantStatus(t, "a super admin's token adds an admin", scimSend(s, "PUT", "/scim/v2/Groups/"+gid, members(anna, boss)), 200)
+	wantStatus(t, "the same list again", scimSend(g, "PUT", "/scim/v2/Groups/"+gid, members(anna, boss)), 200)
+	wantStatus(t, "take the technician out", scimSend(g, "PUT", "/scim/v2/Groups/"+gid, members(boss)), 200)
+	wantStatus(t, "take the admin out", scimSend(g, "PUT", "/scim/v2/Groups/"+gid, members()), 403)
+	wantStatus(t, "delete the group", g.do("DELETE", "/scim/v2/Groups/"+gid, ""), 403)
+	if n := inGroup(gid); n != 1 {
+		t.Errorf("%d members after the refused changes, want 1", n)
+	}
+	if n := w.number(`SELECT COUNT(*) FROM audit_log WHERE action = 'scim_group_updated' AND details LIKE '%; joined: boss'`); n != 1 {
+		t.Errorf("%d audit entries name the account that joined, want 1", n)
+	}
+	if n := w.number(`SELECT COUNT(*) FROM audit_log WHERE action = 'scim_group_updated' AND details LIKE '%; left: anna'`); n != 1 {
+		t.Errorf("%d audit entries name the account that left, want 1", n)
+	}
+	wantStatus(t, "a super admin's token deletes the group", s.do("DELETE", "/scim/v2/Groups/"+gid, ""), 204)
+}

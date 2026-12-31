@@ -163,6 +163,7 @@ func Setup(format string, level string) func() {
 // setupTo is Setup with the log written to w. The level filter reads each
 // line as the server wrote it, also in JSON, before it becomes JSON.
 func setupTo(w io.Writer, format string, level string) {
+	w = recentWriter{w}
 	minLevel := ParseLevel(level)
 	switch Format(strings.ToLower(format)) {
 	case FormatJSON:

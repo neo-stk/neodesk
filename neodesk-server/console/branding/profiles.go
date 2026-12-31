@@ -61,7 +61,8 @@ type ProfileUpdate struct {
 func isNullish(v any) bool { return v == nil || v == Undefined }
 
 // UpdateProfile changes the name, the description or the settings of a
-// profile. It fails with "Profile not found", with ErrUnreadableProfile
+// profile. It fails with "Profile not found", with "Profile name is
+// required" for a blank name, with ErrUnreadableProfile
 // when the stored settings are kept and are not JSON, with
 // ErrInvalidProfileName or ErrInvalidProfileDescription for one that
 // cannot be turned into text, and with ErrProfileNameTaken.
@@ -80,7 +81,9 @@ func (s *Service) UpdateProfile(ctx context.Context, id int64, updates ProfileUp
 		if err != nil {
 			return err
 		}
-		name = substring(trim(text), 80)
+		if name = substring(trim(text), 80); name == "" {
+			throw("Profile name is required")
+		}
 	}
 	description := profile.Description.String
 	if !isNullish(updates.Description) {

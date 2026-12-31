@@ -625,7 +625,7 @@ def main():
     updated_formats = json.loads(pattern["attributes"]["fieldFormatMap"])
     link_format = updated_formats.pop("data.neodesk.link")
     require(updated_formats == checked_formats and link_format["id"] == "url"
-            and link_format["params"]["urlTemplate"] == "{{rawValue}}", "the optional link format changed another format")
+            and link_format["params"]["urlTemplate"] == link_format["params"]["labelTemplate"] == "{{rawValue}}", "the optional link format changed another format")
     require(json.loads(pattern["attributes"]["fields"]) == refreshed, "the optional link format changed the field list")
     print("  the health check found the NeoDesk fields; setting the link format preserved the site's other format")
 

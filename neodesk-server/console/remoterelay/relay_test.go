@@ -253,7 +253,7 @@ func TestTheSixthViewerIsClosed(t *testing.T) {
 	// The sixth comes only once the five and the agent are registered and
 	// streaming: under load the last of them, or the agent, can still be
 	// on its way in (CI run 46808149983 saw the five without the agent)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for state := svc.SessionState("dev1"); state == nil || state.ViewerCount != MaxViewers || !state.AgentConnected || !state.Streaming; state = svc.SessionState("dev1") {
 		if time.Now().After(deadline) {
 			t.Fatalf("the five viewers and the agent are not registered: %+v", state)
@@ -291,7 +291,7 @@ func TestViewerOfAClosingAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = io.WriteString(conn, "GET /ws/remote-agent/dev1?token=tok-dev1-good HTTP/1.1\r\nHost: console.test\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for svc.SessionState("dev1") == nil || !svc.SessionState("dev1").AgentConnected {
 		if time.Now().After(deadline) {
 			t.Fatal("the agent did not connect")

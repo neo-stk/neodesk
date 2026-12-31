@@ -72,7 +72,13 @@ docker() {
     done
     case "$1" in
         info) return 0 ;;
-        version) cat "$TEST_DIR/engine" 2>/dev/null || printf '29.1.0\n'; return 0 ;;
+        version)
+            case "$format" in
+                *Server.Arch*) printf 'linux/amd64\n' ;;
+                *) cat "$TEST_DIR/engine" 2>/dev/null || printf '29.1.0\n' ;;
+            esac
+            return 0 ;;
+        pull) [ ! -f "$TEST_DIR/pull-fails" ] || { printf 'manifest unknown\n' >&2; return 1; }; return 0 ;;
         network)
             if [ "$2" = create ] && [ -f "$TEST_DIR/no-ipv6" ]; then
                 printf 'Error response from daemon: could not find an available, non-overlapping IPv6 address pool\n' >&2
@@ -94,7 +100,12 @@ docker() {
                     cp "$TEST_DIR/pulled" "$TEST_DIR/current-image" ;;
                 stop|down) rm -f "$TEST_DIR/running" ;;
                 start) touch "$TEST_DIR/running" ;;
-                config) [ "${3:-}" = --hash ] && printf 'neodesk newhash\n' ;;
+                config)
+                    # own-image: the image docker-compose.override.yml names
+                    case "${3:-}" in
+                        --hash) printf 'neodesk newhash\n' ;;
+                        --images) cat "$TEST_DIR/own-image" 2>/dev/null || printf 'ghcr.io/neo-stk/neodesk:%s\n' "$(grep -E '^NEODESK_IMAGE_TAG=' "$NEODESK_DIR/.env" | cut -d= -f2 | grep . || echo latest)" ;;
+                    esac ;;
                 run)
                     printf '%s %s\n' "${DATABASE_URL:-}" "${PGPASSWORD:-}" > "$TEST_DIR/run-env"
                     if [ -f "$TEST_DIR/move-fails" ]; then printf 'ERROR: the move broke\n' >&2; return 1; fi
@@ -135,6 +146,7 @@ docker() {
             esac
             return 0 ;;
         run)
+            [ ! -f "$TEST_DIR/backup-fails" ] || [[ "$*" != *" czf "* ]] || return 1
             [ -z "$out" ] || [ -z "$file" ] || : > "$out/$file"
             return 0 ;;
         tag) cut -d' ' -f1 <<< "$2" > "$TEST_DIR/pulled"; return 0 ;;
@@ -227,7 +239,7 @@ test_fresh_install() (
     # DOCKER-QUICK-8: the hints name the manager by its full path, and the
     # install folder has the copy they name
     [ -x "$NEODESK_DIR/neodesk-docker.sh" ] || fail "the install folder has no copy of the manager"
-    printf '%s' "$out" | grep -qF "Update:          sudo bash $NEODESK_DIR/neodesk-docker.sh --dir $NEODESK_DIR " \
+    printf '%s\n' "$out" | grep -qxF "Update:          sudo bash $NEODESK_DIR/neodesk-docker.sh --dir $NEODESK_DIR" \
         || fail "the update hint does not name the manager by its full path: $out"
     printf '%s' "$out" | grep -q 'Key: *PUBKEYbase64=' || fail "no key in: $out"
     printf '%s' "$out" | grep -q 'docker compose logs -f neodesk' || fail "no logs hint in: $out"
@@ -273,6 +285,85 @@ test_refused_login_is_said() (
         COMMAND=install; do_install' 2>&1); then fail "an install with a refused download went on"; fi
     printf '%s' "$out" | grep -q 'docker logout ghcr.io' || fail "a refused login is not said: $out"
     if printf '%s' "$out" | grep -q 'was not found'; then fail "a refused login is called a missing image: $out"; fi
+    rm -rf "$TEST_DIR"
+)
+
+# The image of a release comes by the digest its signed list
+# (docker-images.txt) names for this machine, whatever the tag at ghcr.io
+# points at, and gets the tag here for Compose. A release without the list
+# goes by its tag only when it is older than this manager. When the list
+# does not check out or has no image for this machine, the update stops and
+# .env, the compose file and the container stay as they were.
+test_the_image_comes_by_its_digest() (
+    load
+    has_ed25519_openssl || fail "the test needs OpenSSL 3 to sign a release"
+    local rel="$TEST_DIR/release" out before
+    local amd="sha256:$(printf 'a%.0s' {1..64})" arm="sha256:$(printf 'b%.0s' {1..64})"
+    mkdir -p "$rel"
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/key.pem" 2>/dev/null
+    openssl pkey -in "$TEST_DIR/key.pem" -pubout -out "$TEST_DIR/pub.pem" 2>/dev/null
+    # release IMAGES...: the release's files, with that list of images
+    release() {
+        rm -f "$rel"/*
+        cp "$SCRIPT_ROOT/install/docker-compose.quick.single.yml" "$rel/"
+        [ $# = 0 ] || printf '%s\n' "$@" > "$rel/docker-images.txt"
+        (cd "$rel" && sha256sum -- * > "$TEST_DIR/sums" && mv "$TEST_DIR/sums" SHA256SUMS)
+        sign_release_list "$rel" "$TEST_DIR/key.pem"
+    }
+    # update TAG: an update to TAG of a manager of version 4.4.0
+    update() {
+        : > "$CALLS"
+        out=$(mgr 'VERSION=4.4.0
+            RELEASE_PUBLIC_KEY_PEM=$(cat "$TEST_DIR/pub.pem")
+            curl() {
+                local a prev="" dest="" url="${!#}"
+                for a in "$@"; do [ "$prev" = -o ] && dest="$a"; prev="$a"; done
+                case "$url" in
+                    https://github.com/neo-stk/neodesk/releases/download/*)
+                        [ -f "$TEST_DIR/release/${url##*/}" ] || return 22
+                        cp "$TEST_DIR/release/${url##*/}" "$dest" ;;
+                    *ghcr.io/v2/*) return 0 ;;
+                    *health*) [ -f "$TEST_DIR/running" ] ;;
+                    *) return 1 ;;
+                esac
+            }
+            NEODESK_IMAGE_TAG_SET='"$1"' COMMAND=update; do_update' 2>&1)
+    }
+    mgr 'COMMAND=install; do_install' > /dev/null 2>&1 || fail "the install failed"
+
+    release "ghcr.io/neo-stk/neodesk linux/arm64 $arm" "ghcr.io/neo-stk/neodesk-server linux/amd64 $arm" "ghcr.io/neo-stk/neodesk linux/amd64 $amd"
+    update 4.4.1 || fail "an update to a release with a signed list failed: $out"
+    grep -qx "pull --quiet ghcr.io/neo-stk/neodesk@$amd" "$CALLS" || fail "the image was not pulled by its digest: $(cat "$CALLS")"
+    grep -qx "tag ghcr.io/neo-stk/neodesk@$amd ghcr.io/neo-stk/neodesk:4.4.1" "$CALLS" || fail "the image did not get its tag: $(cat "$CALLS")"
+    if grep -q '^compose pull --quiet neodesk' "$CALLS"; then fail "the image was pulled by its tag as well"; fi
+
+    # An image of one's own comes as the override names it
+    printf 'registry.example.com/neodesk:4.4.1\n' > "$TEST_DIR/own-image"
+    update 4.4.1 || fail "an update with an image of one's own failed: $out"
+    grep -q '^compose pull --quiet neodesk' "$CALLS" || fail "an image of one's own was not pulled: $(cat "$CALLS")"
+    rm -f "$TEST_DIR/own-image"
+
+    # refused WHAT TEXT: an update to 4.4.2 stops, says TEXT and changes nothing
+    refused() {
+        before=$(cat "$NEODESK_DIR/.env" "$NEODESK_DIR/docker-compose.yml")
+        if update 4.4.2; then fail "$1 was installed: $out"; fi
+        printf '%s' "$out" | grep -qF -- "$2" || fail "$1 says: $out"
+        if grep -qE '^(pull|compose (pull|stop|up))' "$CALLS"; then fail "$1 was pulled or stopped NeoDesk: $(cat "$CALLS")"; fi
+        [ "$(cat "$NEODESK_DIR/.env" "$NEODESK_DIR/docker-compose.yml")" = "$before" ] || fail "$1 changed the settings"
+    }
+    release "ghcr.io/neo-stk/neodesk linux/arm64 $arm"
+    refused "a release without an image for this machine" "no image of NeoDesk for this machine (linux/amd64)"
+    release
+    refused "a newer release without a list" "has no list of its images"
+    release "ghcr.io/neo-stk/neodesk linux/amd64 $amd"
+    printf 'ghcr.io/neo-stk/neodesk linux/amd64 %s\n' "$arm" > "$rel/docker-images.txt"
+    refused "a list that is not the signed one" "does not match its SHA256SUMS"
+
+    # A release from before the lists goes by its tag, and that is said
+    release
+    update 4.3.1 || fail "an update to a release from before the lists failed: $out"
+    printf '%s' "$out" | grep -q 'taken by its tag' || fail "an image taken by its tag is not said: $out"
+    grep -q '^compose pull --quiet neodesk' "$CALLS" || fail "the older release's image was not pulled: $(cat "$CALLS")"
     rm -rf "$TEST_DIR"
 )
 
@@ -486,6 +577,25 @@ test_update_from_the_old_data_path() (
     printf 'sha256:new\n' > "$TEST_DIR/good-image"
     out=$(mgr "$pull; NEODESK_IMAGE_TAG_SET=latest; COMMAND=update; do_update" 2>&1) || fail "the update back to this release failed: $out"
     if grep -q '^NEODESK_DATA_PATH=' "$NEODESK_DIR/.env"; then fail "NEODESK_DATA_PATH stayed with an image of this release"; fi
+    rm -rf "$TEST_DIR"
+)
+
+# An update whose backup fails leaves the settings as they were and starts
+# the container again.
+test_failed_backup_keeps_settings() (
+    load
+    mgr 'COMMAND=install; do_install' > /dev/null 2>&1 || fail "the install failed"
+    cp "$NEODESK_DIR/.env" "$TEST_DIR/env-before"
+    cp "$NEODESK_DIR/docker-compose.yml" "$TEST_DIR/compose-before"
+    printf 'sha256:two\n' > "$TEST_DIR/pulled"
+    touch "$TEST_DIR/backup-fails"
+    : > "$CALLS"
+    local out
+    if out=$(mgr 'NEODESK_IMAGE_TAG_SET=latest; COMMAND=update; do_update' 2>&1); then fail "an update without its backup reported success: $out"; fi
+    [[ "$out" == *"The backup of the volumes failed"* ]] || fail "the update does not name the backup: $out"
+    cmp -s "$NEODESK_DIR/.env" "$TEST_DIR/env-before" || fail "the update without its backup changed .env: $out"
+    cmp -s "$NEODESK_DIR/docker-compose.yml" "$TEST_DIR/compose-before" || fail "the update without its backup changed docker-compose.yml: $out"
+    grep -qx 'start neodesk' "$CALLS" || fail "the container was not started again: $(cat "$CALLS")"
     rm -rf "$TEST_DIR"
 )
 
@@ -1312,6 +1422,19 @@ source "$DIR/install/neodesk-docker.sh"
 NEODESK_DIR="$DIR/install"
 RELEASE_PUBLIC_KEY_PEM=$(cat "$DIR/pub.pem")
 [ -z "${SKIP:-}" ] || SKIP_VERIFY=true
+# OLD_OPENSSL: this machine's openssl knows no -rawin
+[ -z "${OLD_OPENSSL:-}" ] || openssl() { echo "Usage: pkeyutl [options] -in file -inkey file"; }
+# IMAGE: what the server in the installed image answers, without it there is none
+docker() {
+    case "$1 $2" in
+        "container inspect") [ -n "${IMAGE:-}" ] && echo sha256:installed ;;
+        "run --rm")
+            [[ " $* " == *" sha256:installed "* ]] || return 125
+            tar tf - | LC_ALL=C sort | tr '\n' ' ' > "$DIR/asked"
+            printf '%s' "${!#}" >> "$DIR/asked"
+            return "$IMAGE" ;;
+    esac
+}
 curl() {
     local a prev="" dest="" url=""
     for a in "$@"; do [ "$prev" = -o ] && dest="$a"; prev="$a"; url="$a"; done
@@ -1390,6 +1513,26 @@ RUN
     SKIP=1 run 3.6.0-rc.5 'fetch_compose_file "$DIR/compose.yml"' || fail "--skip-verify refused the compose file: $(cat "$dir/out")"
     cmp -s "$dir/compose.yml" "$rel/docker-compose.quick.single.yml" || fail "--skip-verify did not take the release's compose file"
     grep -q "not checked (--skip-verify)" "$dir/out" || fail "--skip-verify does not say the signature was not checked: $(cat "$dir/out")"
+
+    # Without OpenSSL 3 the server of the installed image checks the file and
+    # the list; without an install nothing is taken, and it says what to do
+    export OLD_OPENSSL=1
+    rm -f "$dir/compose.yml"
+    IMAGE=0 run 3.6.0-rc.5 'fetch_compose_file "$DIR/compose.yml"' || fail "the installed image's check was not used: $(cat "$dir/out")"
+    cmp -s "$dir/compose.yml" "$rel/docker-compose.quick.single.yml" || fail "the compose file the image checked is not the release's"
+    [ "$(cat "$dir/asked")" = "SHA256SUMS SHA256SUMS.sig docker-compose.quick.single.yml docker-compose.quick.single.yml" ] \
+        || fail "the image was asked about: $(cat "$dir/asked")"
+    rm -f "$dir/compose.yml"
+    if IMAGE=1 run 3.6.0-rc.5 'fetch_compose_file "$DIR/compose.yml"'; then fail "a compose file the installed image refused was taken"; fi
+    grep -q "is not signed with the release key" "$dir/out" || fail "a compose file the image refused says: $(cat "$dir/out")"
+    for why in "" 2; do
+        if IMAGE="$why" run 3.6.0-rc.5 'fetch_compose_file "$DIR/compose.yml"'; then fail "a compose file nothing could check was taken"; fi
+        grep -q -- "--skip-verify" "$dir/out" || fail "a machine without OpenSSL 3 says: $(cat "$dir/out")"
+        [ ! -e "$dir/compose.yml" ] || fail "a compose file nothing could check was left in place"
+        IMAGE="$why" run 3.6.0-rc.5 update_manager_copy || fail "a manager nothing could check ended the update: $(cat "$dir/out")"
+        cmp -s "$dir/install/neodesk-docker.sh" "$SCRIPT_ROOT/install/neodesk-docker.sh" || fail "a manager nothing could check replaced the install's copy"
+    done
+    SKIP=1 run 3.6.0-rc.5 'fetch_compose_file "$DIR/compose.yml"' || fail "--skip-verify without OpenSSL 3: $(cat "$dir/out")"
     rm -rf "$dir"
 )
 
@@ -1428,6 +1571,7 @@ test_install_sh_takes_the_release_files() (
             [ -z "${OWN:-}" ] || NEODESK_VERSION="$OWN"
             # As piped from curl: no files next to it
             INSTALLER_FOLDER=""
+            [ -z "${OLD_OPENSSL:-}" ] || openssl() { echo "Usage: pkeyutl [options] -in file -inkey file"; }
             curl() {
                 local a prev="" dest="" url=""
                 for a in "$@"; do [ "$prev" = -o ] && dest="$a"; prev="$a"; url="$a"; done
@@ -1455,6 +1599,10 @@ test_install_sh_takes_the_release_files() (
     cmp -s "$dir/manager.sh" "$rel/neodesk-docker.sh" || fail "without its own release out, install.sh did not take the newest release's manager"
     grep -q 'There is no release 9.9.9 yet: taking the files of the newest release, v3.6.0-rc.5' "$dir/out" \
         || fail "install.sh does not say it takes the newest release: $(cat "$dir/out")"
+    if OLD_OPENSSL=1 fetch --version 3.6.0-rc.5; then fail "without OpenSSL 3 a manager was taken unchecked"; fi
+    grep -qxF "    curl -fsSL https://neode.sk/install.sh | sudo bash -s -- --skip-verify" "$dir/out" || fail "without OpenSSL 3 install.sh says: $(cat "$dir/out")"
+    [ ! -e "$dir/manager.sh" ] || fail "without OpenSSL 3 a manager was left in place"
+    OLD_OPENSSL=1 fetch --version 3.6.0-rc.5 --skip-verify || fail "--skip-verify without OpenSSL 3: $(cat "$dir/out")"
     if fetch --version 3.6.0-rc.9; then fail "a version without a release installed a manager"; fi
     [ ! -e "$dir/manager.sh" ] || fail "a version without a release left a manager"
     printf '# changed\n' >> "$rel/neodesk-docker.sh"
@@ -1746,11 +1894,13 @@ test_fresh_install
 test_build_brings_the_kit
 test_no_release_image_runs_dev
 test_refused_login_is_said
+test_the_image_comes_by_its_digest
 test_old_image_name_moves
 test_update_goes_back_when_unhealthy
 test_update_backs_up_the_files_from_before
 test_data_volume_at_the_neodesk_path
 test_update_from_the_old_data_path
+test_failed_backup_keeps_settings
 test_old_backup_restores
 test_update_keeps_compose_edits
 test_fresh_install_on_postgres

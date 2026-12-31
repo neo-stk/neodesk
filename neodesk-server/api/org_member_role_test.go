@@ -15,9 +15,10 @@ import (
 )
 
 // orgMembers sets up two organizations: Acme with the server account
-// "linked", a client sign-in and the caller testOperatorKey, and Globex
-// with "stranger". It returns the ids of linked and stranger.
-func orgMembers(t *testing.T, database db.Database, callerRole string) (linked, stranger int64) {
+// "linked", a client sign-in and the caller, a signed-in technician, and
+// Globex with "stranger". It returns the ids of linked and stranger and the
+// caller's request header.
+func orgMembers(t *testing.T, srv *Server, database db.Database, callerRole string) (linked, stranger int64, caller map[string]string) {
 	t.Helper()
 	now := httpx.TimeOf(time.Now().UTC())
 	for _, o := range []*db.Organization{{ID: "org-a", Name: "Acme", Slug: "acme", CreatedAt: now}, {ID: "org-b", Name: "Globex", Slug: "globex", CreatedAt: now}} {
@@ -40,15 +41,10 @@ func orgMembers(t *testing.T, database db.Database, callerRole string) (linked, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, u := range []*db.OrgUser{
-		{ID: "ou-client", OrgID: "org-a", Username: "client", Role: db.OrgRoleUser, PasswordHash: hash, CreatedAt: now},
-		{ID: "ou-caller", OrgID: "org-a", Username: "apikey:operator-key", Role: callerRole, PasswordHash: "x", CreatedAt: now},
-	} {
-		if err := database.CreateOrgUser(u); err != nil {
-			t.Fatal(err)
-		}
+	if err := database.CreateOrgUser(&db.OrgUser{ID: "ou-client", OrgID: "org-a", Username: "client", Role: db.OrgRoleUser, PasswordHash: hash, CreatedAt: now}); err != nil {
+		t.Fatal(err)
 	}
-	return ids["linked"], ids["stranger"]
+	return ids["linked"], ids["stranger"], orgCaller(t, srv, database, "org-a", callerRole)
 }
 
 // Making a member an organization's admin needs org.manage_users and an
@@ -56,15 +52,15 @@ func orgMembers(t *testing.T, database db.Database, callerRole string) (linked, 
 // account gets the role, and every change is a server event (#983).
 func TestSetOrganizationMemberRole(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
-	linked, stranger := orgMembers(t, database, db.OrgRoleUser)
+	linked, stranger, caller := orgMembers(t, srv, database, db.OrgRoleUser)
 	path := func(org string, id any) string {
 		if n, ok := id.(int64); ok {
 			id = strconv.FormatInt(n, 10)
 		}
 		return "/api/org/" + org + "/members/" + id.(string) + "/role"
 	}
-	put := func(key, path, role string) (int, string) {
-		return listenerCall(t, srv, http.MethodPut, path, `{"role":"`+role+`"}`, map[string]string{"X-API-Key": key})
+	put := func(path, role string) (int, string) {
+		return listenerCall(t, srv, http.MethodPut, path, `{"role":"`+role+`"}`, caller)
 	}
 	stored := func(org string, id int64) string {
 		u, err := database.GetOrgUserByServerUserID(org, id)
@@ -75,17 +71,17 @@ func TestSetOrganizationMemberRole(t *testing.T) {
 	}
 
 	// Without the permission
-	if status, body := put(testOperatorKey, path("org-a", linked), "admin"); status != http.StatusForbidden || stored("org-a", linked) != "user" {
+	if status, body := put(path("org-a", linked), "admin"); status != http.StatusForbidden || stored("org-a", linked) != "user" {
 		t.Fatalf("without org.manage_users: %d %s, stored %s", status, body, stored("org-a", linked))
 	}
 	rolegrant.Grant(t, auth.RoleOperator, auth.PermOrgManageUsers)
 	// In another organization
-	if status, body := put(testOperatorKey, path("org-b", stranger), "admin"); status != http.StatusForbidden || stored("org-b", stranger) != "user" {
+	if status, body := put(path("org-b", stranger), "admin"); status != http.StatusForbidden || stored("org-b", stranger) != "user" {
 		t.Fatalf("in another organization: %d %s, stored %s", status, body, stored("org-b", stranger))
 	}
 	// Its own: made an admin, once, and back
 	for _, step := range []struct{ role, changed string }{{"admin", "true"}, {"admin", "false"}, {"user", "true"}, {"admin", "true"}} {
-		status, body := put(testOperatorKey, path("org-a", linked), step.role)
+		status, body := put(path("org-a", linked), step.role)
 		if status != http.StatusOK || !strings.Contains(body, `"role":"`+step.role+`"`) || !strings.Contains(body, `"changed":`+step.changed) || stored("org-a", linked) != step.role {
 			t.Fatalf("to %s: %d %s, stored %s", step.role, status, body, stored("org-a", linked))
 		}
@@ -96,7 +92,7 @@ func TestSetOrganizationMemberRole(t *testing.T) {
 		role   string
 		status int
 	}{{stranger, "admin", 404}, {"0", "admin", 400}, {"ou-client", "admin", 400}, {linked, "owner", 400}, {linked, "operator", 400}, {linked, "", 400}} {
-		if status, body := put(testOperatorKey, path("org-a", c.id), c.role); status != c.status {
+		if status, body := put(path("org-a", c.id), c.role); status != c.status {
 			t.Errorf("member %v to %q: %d %s, want %d", c.id, c.role, status, body, c.status)
 		}
 	}
@@ -131,20 +127,19 @@ func TestOrganizationRoleGivesNoMemberManagement(t *testing.T) {
 	for _, role := range []string{db.OrgRoleOwner, db.OrgRoleAdmin, db.OrgRoleOperator, db.OrgRoleUser} {
 		t.Run(role, func(t *testing.T) {
 			srv, database := newInternalServer(t, nil)
-			linked, _ := orgMembers(t, database, role)
+			linked, _, caller := orgMembers(t, srv, database, role)
 			rolegrant.Grant(t, auth.RoleOperator, auth.PermUserView, auth.PermOrgManageUsers)
-			key := map[string]string{"X-API-Key": testOperatorKey}
-			if status, body := listenerCall(t, srv, http.MethodGet, "/api/org/org-a/users", "", key); status != http.StatusOK || strings.Contains(body, "linked") || !strings.Contains(body, "apikey:operator-key") {
+			if status, body := listenerCall(t, srv, http.MethodGet, "/api/org/org-a/users", "", caller); status != http.StatusOK || strings.Contains(body, "linked") || !strings.Contains(body, "person_"+auth.RoleOperator) {
 				t.Errorf("the member list: %d %s, want only the caller", status, body)
 			}
-			if status, body := listenerCall(t, srv, http.MethodDelete, "/api/org/org-a/members/"+strconv.FormatInt(linked, 10), "", key); status != http.StatusForbidden {
+			if status, body := listenerCall(t, srv, http.MethodDelete, "/api/org/org-a/members/"+strconv.FormatInt(linked, 10), "", caller); status != http.StatusForbidden {
 				t.Errorf("removing a member: %d %s, want 403", status, body)
 			}
 			want := http.StatusForbidden
 			if slices.Contains([]string{db.OrgRoleOwner, db.OrgRoleAdmin}, role) {
 				want = http.StatusOK
 			}
-			if status, body := listenerCall(t, srv, http.MethodGet, "/api/org/org-a/invitations", "", key); status != want {
+			if status, body := listenerCall(t, srv, http.MethodGet, "/api/org/org-a/invitations", "", caller); status != want {
 				t.Errorf("the invitations: %d %s, want %d", status, body, want)
 			}
 		})

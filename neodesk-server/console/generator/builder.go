@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -379,6 +380,11 @@ func (r SyncResult) Object() *goapi.Object {
 func (s *Service) runCommand(ctx context.Context, name string, args []string, dir string, env []string) (Result, error) {
 	if env == nil {
 		env = s.childEnv(nil)
+	}
+	if s.opts.GOOS == "windows" {
+		if found, err := exec.LookPath(name); err == nil {
+			warn(found, "PATH")
+		}
 	}
 	res, err := s.opts.Run.Run(ctx, Command{Name: name, Args: args, Dir: dir, Env: env})
 	if err != nil {
@@ -792,7 +798,19 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgres
 	}
 
 	external := s.externalProviderCommand()
-	if external == "" && s.githubActionsEnabled() && s.githubTokenPresent() {
+	remote := external == "" && s.githubActionsEnabled() && s.githubTokenPresent()
+	// A build on this host takes the source as it is on disk. A workflow
+	// checks the request's commit out itself.
+	if commit := jsString(or(request.Get("clientCommit"), "")); commit != "" && !remote {
+		state, err := s.BuilderState()
+		if err != nil {
+			return BuildResult{}, err
+		}
+		if !strings.EqualFold(commit, jsString(or(prop(state, "installed_commit"), ""))) {
+			return BuildResult{}, codeError("neodesk_client_source_commit_mismatch")
+		}
+	}
+	if remote {
 		progress(10, "queued_remote_build")
 		result, err := s.runGithubActionsBuild(ctx, request, requestPath, outputDir)
 		if err != nil {

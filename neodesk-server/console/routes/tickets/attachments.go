@@ -141,6 +141,10 @@ func (h *handlers) attach(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, "Filename and data (base64) are required")
 		return
 	}
+	if !filename.IsString() {
+		fail(w, r, http.StatusBadRequest, "Invalid filename")
+		return
+	}
 	file, err := fileBytes(data)
 	if err != nil {
 		fail(w, r, http.StatusBadRequest, "Filename and data (base64) are required")
@@ -155,19 +159,14 @@ func (h *handlers) attach(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusRequestEntityTooLarge, "Attachment too large. Max "+humanize.System(time.UTC).Bytes(maxAttachmentSize))
 		return
 	}
-	if err == nil && !filename.IsString() {
-		err = errors.New("filename.replace is not a function")
-	}
 	name := safeName(filename.Str())
-	var id jsbind.Cell
-	if err == nil {
-		id, err = h.storeFile(r, t, name, mimetype.Str(), file, kit.User(r).Username, jsbind.Undefined)
-	}
+	id, err := h.storeFile(r, t, name, mimetype.Str(), file, kit.User(r).Username, jsbind.Undefined)
 	if err != nil {
 		h.serverError(w, r, "Attachment upload error", err)
 		return
 	}
 	h.log.Info("Attachment " + name + " uploaded to ticket #" + number(t.ID))
+	h.emitFile(r.Context(), t.id(), originConsole, id, name, mimetype.Str(), len(file), kit.User(r).Username)
 	kit.JSON(w, r, http.StatusCreated, attached{Success: true, Attachment: attachedDetail{ID: id, Filename: name, SizeBytes: len(file)}})
 }
 
@@ -205,6 +204,19 @@ func (h *handlers) keepFile(ctx context.Context, t *ticket, name, mimetype strin
 		_ = os.Remove(storagePath)
 	}
 	return id, err
+}
+
+// takeBackFile removes an attachment nobody was told of yet.
+func (h *handlers) takeBackFile(ctx context.Context, id jsbind.Value) {
+	a, err := attachmentByID(ctx, h.db, id)
+	if err == nil && a != nil {
+		if err = deleteAttachment(ctx, h.db, id); err == nil {
+			h.removeFile(a.StoragePath)
+		}
+	}
+	if err != nil {
+		h.log.Error("Take back the file "+id.ToString()+":", err)
+	}
 }
 
 type attachmentList struct {

@@ -2,6 +2,8 @@ package mailintake
 
 import (
 	"net/mail"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -74,6 +76,15 @@ func Automatic(p *Parsed) string {
 		return ReasonBounce
 	}
 	return ""
+}
+
+// dmarcFail is a mail server's verdict on a mail's sender (RFC 8601).
+var dmarcFail = regexp.MustCompile(`(?i)(^|[;\s])dmarc\s*=\s*fail\b`)
+
+// FalseSender reports whether a mail server on the mail's way gave it the
+// verdict dmarc=fail.
+func FalseSender(p *Parsed) bool {
+	return slices.ContainsFunc(p.Header["Authentication-Results"], dmarcFail.MatchString)
 }
 
 func precedence(h mail.Header) string {

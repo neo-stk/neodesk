@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import random
 import re
@@ -57,6 +58,19 @@ logger = logging.getLogger("neodesk_cdap")
 DEVICE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 SEVERITIES = (SEVERITY_CRITICAL, SEVERITY_WARNING, SEVERITY_INFO)
+
+
+def _sendable(name: str, value: Any) -> bool:
+    """Refuses a value JSON has no form for, such as a datetime. NaN and
+    Infinity, which a sensor may give for a moment, are only left out."""
+    try:
+        json.dumps(value, allow_nan=False)
+    except TypeError as exc:
+        raise TypeError(f"{name}: the value cannot be sent: {exc}") from exc
+    except ValueError as exc:
+        logger.warning("%s: the value is left out: %s", name, exc)
+        return False
+    return True
 
 
 class CDAPBridge:
@@ -127,11 +141,15 @@ class CDAPBridge:
         self._role: str = ""
         self._running = False
         self._connected = False
+        self._task: asyncio.Task[None] | None = None
+        self._reconnect_delay: float = self.reconnect_seconds
 
     # ── Widget Registration ───────────────────────────────────────────
 
     def add_widget(self, widget: Widget) -> Widget:
         """Register a widget for the device manifest."""
+        if not _sendable(widget.id, widget.value):
+            widget.value = None
         self._widgets.append(widget)
         if widget.value is not None:
             self._widget_values[widget.id] = widget.value
@@ -184,6 +202,8 @@ class CDAPBridge:
 
     async def update_state(self, widget_id: str, value: Any) -> None:
         """Push a single widget state update to the server."""
+        if not _sendable(widget_id, value):
+            return
         self._widget_values[widget_id] = value
         if not self._connected:
             return
@@ -195,9 +215,9 @@ class CDAPBridge:
 
     async def bulk_update(self, updates: dict[str, Any]) -> None:
         """Push multiple widget state updates."""
-        for wid, val in updates.items():
-            self._widget_values[wid] = val
-        if not self._connected:
+        updates = {wid: val for wid, val in updates.items() if _sendable(wid, val)}
+        self._widget_values.update(updates)
+        if not self._connected or not updates:
             return
         await self._send("bulk_update", {
             "updates": [
@@ -216,7 +236,7 @@ class CDAPBridge:
         if not self._connected:
             return
         payload: dict[str, Any] = {"level": level, "message": message}
-        if context is not None:
+        if context is not None and _sendable("log context", context):
             payload["context"] = context
         await self._send("log", payload)
 
@@ -233,23 +253,30 @@ class CDAPBridge:
 
     async def _run_forever(self) -> None:
         self._running = True
-        delay = self.reconnect_seconds
+        self._task = asyncio.create_task(self._reconnect_loop())
+        try:
+            await self._task
+        except asyncio.CancelledError:
+            # stop() cancels the task; any other cancellation goes on
+            if self._running:
+                raise
+        finally:
+            self._task = None
 
-        while self._running:
+    async def _reconnect_loop(self) -> None:
+        self._reconnect_delay = self.reconnect_seconds
+
+        while True:
             try:
                 await self._connect_once()
-                delay = self.reconnect_seconds  # reset on success
             except Exception as exc:
                 logger.warning("Connection lost: %s", exc)
 
-            if not self._running:
-                break
-
-            jitter = random.uniform(0, delay * 0.25)
-            wait = delay + jitter
+            delay = self._reconnect_delay
+            wait = delay + random.uniform(0, delay * 0.25)
             logger.info("Reconnecting in %.1fs...", wait)
+            self._reconnect_delay = min(delay * 2, self.max_reconnect_seconds)
             await asyncio.sleep(wait)
-            delay = min(delay * 2, self.max_reconnect_seconds)
 
     async def _connect_once(self) -> None:
         logger.info("Connecting to %s...", self.server)
@@ -263,6 +290,7 @@ class CDAPBridge:
             await self._authenticate()
             await self._register()
             self._connected = True
+            self._reconnect_delay = self.reconnect_seconds
             logger.info(
                 "Connected as %r (device_id=%s, role=%s)",
                 self.device_name,
@@ -279,8 +307,12 @@ class CDAPBridge:
                 self._ws = None
 
     def stop(self) -> None:
-        """Signal the bridge to stop."""
+        """Closes the connection, or ends the wait for the next one, and lets
+        run() return. May be called from any thread."""
         self._running = False
+        task = self._task
+        if task is not None:
+            task.get_loop().call_soon_threadsafe(task.cancel)
 
     # ── Authentication ────────────────────────────────────────────────
 
@@ -364,8 +396,8 @@ class CDAPBridge:
                 if self._widget_values:
                     payload["widget_values"] = dict(self._widget_values)
                 await self._send("heartbeat", payload)
-            except Exception:
-                return
+            except Exception as exc:
+                logger.error("Heartbeat not sent: %s", exc)
             await asyncio.sleep(self.heartbeat_seconds)
 
     # ── Message Loop ──────────────────────────────────────────────────
@@ -414,6 +446,7 @@ class CDAPBridge:
                 )
                 if inspect.isawaitable(result):
                     result = await result
+                json.dumps(result, allow_nan=False)
                 resp["status"] = "ok"
                 resp["result"] = result
             except Exception as exc:

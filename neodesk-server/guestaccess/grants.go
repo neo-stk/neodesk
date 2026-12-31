@@ -33,6 +33,10 @@ const MaxLabelLength = 120
 // UseLimitReached is the error of a link whose uses are all counted.
 const UseLimitReached = "guest link use limit reached"
 
+// ErrUnread is the error of a link the server could not check, because the
+// database failed. It says nothing about the link.
+var ErrUnread = errors.New("guest link could not be checked")
+
 // Grant is the persisted grant payload (JSON in server_config).
 type Grant struct {
 	ID        string   `json:"id"`
@@ -74,6 +78,11 @@ type PublicGrant struct {
 // Store persists grants via the server config KV.
 type Store struct {
 	DB db.Database
+	// Maker returns which of the devices the account with the id may still
+	// give a guest, none for one that is gone or may make no links any more.
+	// A link ends with what its maker may do; nil asks nothing, and nothing
+	// is asked for a link without a maker's account.
+	Maker func(makerID int64, peerIDs []string) ([]string, error)
 }
 
 func hashToken(token string) string {
@@ -187,7 +196,10 @@ func (s *Store) Create(peerIDs []string, createdBy string, createdByID int64, tt
 
 func (s *Store) loadByHash(tokenHash string) (*Grant, error) {
 	raw, err := s.DB.GetConfig(s.configKey(tokenHash))
-	if err != nil || raw == "" {
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUnread, err)
+	}
+	if raw == "" {
 		return nil, fmt.Errorf("invalid or expired guest link")
 	}
 	var g Grant
@@ -207,13 +219,43 @@ func (g *Grant) allowsPeer(peerID string) bool {
 	return false
 }
 
-func (g *Grant) isActive() error {
+// holds checks everything of a link but its uses: that it was not taken back,
+// has not expired, reaches the device (peerID, "" for any) and that its maker
+// may still give it out. For any device the link keeps only those its maker
+// still may give.
+func (s *Store) holds(g *Grant, peerID string) error {
 	if g.RevokedAt != nil {
 		return fmt.Errorf("guest link revoked")
 	}
 	if time.Now().UTC().After(g.ExpiresAt.Time) {
 		return fmt.Errorf("guest link expired")
 	}
+	devices := g.PeerIDs
+	if peerID != "" {
+		if !g.allowsPeer(peerID) {
+			return fmt.Errorf("guest link does not allow this device")
+		}
+		devices = []string{strings.TrimSpace(peerID)}
+	}
+	if s.Maker == nil || g.CreatedByID <= 0 {
+		return nil
+	}
+	devices, err := s.Maker(g.CreatedByID, devices)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrUnread, err)
+	}
+	if len(devices) == 0 {
+		return fmt.Errorf("the account that made this guest link may not give it out any more")
+	}
+	if peerID == "" {
+		g.PeerIDs = devices
+	}
+	return nil
+}
+
+// usedUp is the error of a link whose uses are all counted. It comes after
+// holds: a session that was counted goes on with a link that is used up.
+func (g *Grant) usedUp() error {
 	if g.MaxUses > 0 && g.UseCount >= g.MaxUses {
 		return errors.New(UseLimitReached)
 	}
@@ -234,16 +276,26 @@ func (s *Store) Validate(token, peerID string) (*Grant, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := g.isActive(); err != nil {
+	if err := s.holds(g, peerID); err != nil {
 		if strings.Contains(err.Error(), "expired") {
 			_ = s.DB.DeleteConfig(s.configKey(tokenHash))
 		}
 		return nil, err
 	}
-	if peerID != "" && !g.allowsPeer(peerID) {
-		return nil, fmt.Errorf("guest link does not allow this device")
+	if err := g.usedUp(); err != nil {
+		return nil, err
 	}
 	return g, nil
+}
+
+// StillHolds reports whether a session on the link for the device may go on:
+// the link holds, whatever its uses, or it could not be checked right now.
+func (s *Store) StillHolds(token, peerID string) bool {
+	g, err := s.loadByHash(hashToken(strings.TrimSpace(token)))
+	if err == nil {
+		err = s.holds(g, peerID)
+	}
+	return err == nil || errors.Is(err, ErrUnread)
 }
 
 // Consume atomically reserves one successful session opening for a peer.
@@ -268,18 +320,22 @@ func (s *Store) consume(token, peerID string, enforcePeer bool) (*Grant, error) 
 	key := s.configKey(tokenHash)
 	for attempt := 0; attempt < 8; attempt++ {
 		raw, err := s.DB.GetConfig(key)
-		if err != nil || raw == "" {
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrUnread, err)
+		}
+		if raw == "" {
 			return nil, fmt.Errorf("invalid or expired guest link")
 		}
 		var g Grant
 		if err := json.Unmarshal([]byte(raw), &g); err != nil {
 			return nil, fmt.Errorf("invalid guest grant")
 		}
-		if err := g.isActive(); err != nil {
+		checked := g
+		if err := s.holds(&checked, peerID); err != nil {
 			return nil, err
 		}
-		if enforcePeer && !g.allowsPeer(peerID) {
-			return nil, fmt.Errorf("guest link does not allow this device")
+		if err := g.usedUp(); err != nil {
+			return nil, err
 		}
 		g.UseCount++
 		replacement, err := json.Marshal(&g)

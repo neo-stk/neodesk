@@ -91,9 +91,10 @@ export async function prepare(session: TapSession, opts: PrepareOptions = {}): P
 	try {
 		rule = opts.guest ? await getGuestRule(session.deviceId) : await ruleOf(session.deviceId);
 	} catch (err) {
-		// Without the rule nothing is known to require a recording: a server
-		// from before recordings answers 404, and the session starts
-		if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return null;
+		// A server from before recordings, or one that doesn't know the device,
+		// answers 404: nothing requires a recording, and the session starts.
+		// Every other refusal leaves the rule unknown, and the session doesn't
+		if (err instanceof ApiError && err.status === 404) return null;
 		throw unavailable(err);
 	}
 	if (!rule.must_record) return rule;

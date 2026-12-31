@@ -12,8 +12,8 @@ import (
 
 // Options are what the limiters need from the rest of the console.
 type Options struct {
-	// ClientIP is the client's address: req.ip of the Node console, which
-	// is httpx.TrustProxy.ClientIP with the console's TRUST_PROXY.
+	// ClientIP is the client's address (kit.ClientIP): req.ip of the Node
+	// console, under the rule of the port the request came to.
 	ClientIP func(r *http.Request) string
 	// UserKey is the id of the signed-in user as text (session.userId,
 	// else session.user.id), "" when nobody is signed in.
@@ -183,6 +183,8 @@ type Set struct {
 	// Uploads is the room for recording uploads (POST /api/record), one for
 	// every port that takes them.
 	Uploads *Uploads
+	// Openings is the turns to open a sealed recording upload.
+	Openings *Uploads
 
 	recordings *recordingBudget
 
@@ -225,7 +227,7 @@ func NewSet(opts Options) *Set {
 	window := env("RATE_LIMIT_WINDOW_MS", minute)
 	panelReads := env("PANEL_READ_RATE_LIMIT_MAX", 600)
 
-	s := &Set{opts: opts, Uploads: NewUploads()}
+	s := &Set{opts: opts, Uploads: NewUploads(), Openings: newOpenings()}
 	signedInRead := func(r *http.Request) bool { return isRead(r) && opts.UserKey(r) != "" }
 	limiter := func(name string, windowMs, maximum int64, text string, key func(*http.Request) string, skip func(*http.Request, string) bool) *Limiter {
 		return New(Config{Name: name, WindowMs: windowMs, Max: maximum, Message: message{Error: text}, Key: key, Skip: skip, Now: opts.Now,
@@ -261,7 +263,7 @@ func NewSet(opts Options) *Set {
 	s.FileAccess = limiter("fileAccessLimiter", minute, env("FILE_ACCESS_RATE_LIMIT_MAX", 120), "Too many file requests. Please try again later.", s.addressKey, nil)
 	s.Register = limiter("registerLimiter", minute, env("ND_REGISTER_RATE_LIMIT_MAX", 20), "Too many registration requests. Please slow down.", s.addressKey, nil)
 	s.Invitation = limiter("invitationLimiter", 15*minute, 20, "Too many invitation requests. Please try again later.", s.addressKey, nil)
-	s.recordings = newRecordingBudget(Config{Name: "recordingLimiter", Message: message{Error: "Too many requests. Please try again later."}, Key: s.addressKey, Now: opts.Now, Refused: opts.Refused}, opts.MayRecord)
+	s.recordings = newRecordingBudget(Config{Name: "recordingLimiter", Message: recordingBusy{Error: "Too many requests. Please try again later.", Code: recordingBusyCode}, Key: s.addressKey, Now: opts.Now, Refused: opts.Refused}, opts.MayRecord)
 	s.PasswordLink = limiter("passwordLinkLimiter", 15*minute, 20, "Too many requests. Please try again later.", s.addressKey, nil)
 	return s
 }
@@ -288,6 +290,12 @@ func (s *Set) userOrAddressKey(prefix string, r *http.Request) string {
 // All lists the limiters.
 func (s *Set) All() []*Limiter {
 	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation, s.recordings.limiters[0], s.recordings.limiters[1]}
+}
+
+// TakeRecording counts a recording upload that is opened later on in front of
+// AppLevel (recordingBudget.take).
+func (s *Set) TakeRecording(w http.ResponseWriter, r *http.Request) (counted *http.Request, own, ok bool) {
+	return s.recordings.take(w, r)
 }
 
 // telemetryKeyPath is the server's key the apps seal their requests to.

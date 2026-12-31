@@ -384,7 +384,8 @@ func (s *Service) Changes(ctx context.Context, sha string) (*Changes, error) {
 		out.Grouped.add("webui", GroupedFile{Path: prev, Status: "removed", Component: "webui", LocalPath: strings.TrimPrefix(prev, "web-ui/")})
 	}
 	out.TotalFiles = len(out.Files)
-	out.CompareTruncated = out.TotalFiles >= 300
+	// GitHub lists at most 300 files, the ones left out above included
+	out.CompareTruncated = len(cmp.Files) >= 300
 	out.CommitsBehind = cmp.commitsBehind()
 	commits := cmp.Commits
 	if len(commits) > 30 {

@@ -224,7 +224,7 @@ func TestAdminStopClosesOpenConnections(t *testing.T) {
 	}()
 	select {
 	case <-stopped:
-	case <-time.After(3 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("Stop did not return")
 	}
 

@@ -249,6 +249,10 @@
    "summary": "Tenants with their devices and users"
   },
   {
+   "name": "ticket-sync",
+   "summary": "Two-way ticket synchronization with external systems such as Zammad"
+  },
+  {
    "name": "tickets",
    "summary": "Tickets with comments and attachments"
   },
@@ -397,7 +401,7 @@
    "name": "companion rollout-set",
    "summary": "Assign a Companion, pin a signed release, promote Pilot, authorize a rollback, or require approval before updates.",
    "route": "PUT /api/companion-releases/rollout",
-   "description": "Requires an administrator. Supply the action and its parameters as a JSON body. The approval action takes on (true or false): turning it on makes ungrouped Companions follow the Production pin and pins Production to the newest imported release.",
+   "description": "Requires an administrator. Supply the action and its parameters as a JSON body. The approval action takes on (true or false): turning it on makes ungrouped Companions follow the Production pin and pins Production to the newest imported release when it has none yet.",
    "permission": "enrollment.manage"
   },
   {
@@ -998,6 +1002,7 @@
   {
    "name": "automation smtp-set",
    "summary": "Set the mail settings for alerts.",
+   "description": "Only a super admin may save these settings.",
    "route": "PUT /api/automation/smtp",
    "flags": [
     {
@@ -1051,6 +1056,16 @@
    "permission": "server.config"
   },
   {
+   "name": "backups check",
+   "summary": "Show which tables a backup file lacks, before a restore. Changes nothing.",
+   "route": "POST /api/settings/restore/check",
+   "permission": "server.config",
+   "examples": [
+    "neodesk backups check --file neodesk-backup.tar.gz"
+   ],
+   "upload": "backup"
+  },
+  {
    "name": "backups destination-test",
    "summary": "Check that the backup destination can be written.",
    "route": "POST /api/settings/backup/destination/test",
@@ -1070,11 +1085,21 @@
   },
   {
    "name": "backups restore",
-   "summary": "Restore a backup file. Replaces the current data.",
+   "summary": "Restore a backup file. Replaces the current data. Run backups check first: it shows which tables the file lacks.",
    "route": "POST /api/settings/restore",
    "permission": "server.config",
    "destructive": true,
+   "flags": [
+    {
+     "name": "allow-missing-accounts",
+     "in": "body",
+     "type": "bool",
+     "help": "restore the database also when the backup holds no accounts",
+     "field": "allow_missing_accounts"
+    }
+   ],
    "examples": [
+    "neodesk backups check --file neodesk-backup.tar.gz",
     "neodesk backups restore --file neodesk-backup.tar.gz --yes"
    ],
    "upload": "backup"
@@ -2043,7 +2068,8 @@
      "help": "The reply's ID"
     }
    ],
-   "permission": "chat.support or chat.team"
+   "permission": "chat.support or chat.team",
+   "destructive": true
   },
   {
    "name": "chat canned-set",
@@ -2221,7 +2247,8 @@
      "help": "The team's conversation id, team:<id>"
     }
    ],
-   "permission": "chat.team and chat.teams_manage"
+   "permission": "chat.team and chat.teams_manage",
+   "destructive": true
   },
   {
    "name": "chat team-set",
@@ -4059,6 +4086,7 @@
    ],
    "description": "The device needs a NeoDesk client that lists wazuh_agent_v1, runs on Linux or Windows with full rights and takes fleet tasks, and the connection's agents sync must be on (agents_sync_off otherwise). With the connection's sca_policy on, the task carries NeoDesk's policy for the NeoDesk client. The task waits a day for the device; devices wazuh shows its state under agent_states.",
    "permission": "device.security_view and org.manage_devices",
+   "exec": true,
    "examples": [
     "neodesk devices wazuh-install 123456789 --connection wzc_0f6c…"
    ]
@@ -4084,7 +4112,8 @@
     }
    ],
    "description": "The agent must be linked to the device and the device must report it. The device adds NeoDesk's block (the labels neodesk.device_id, neodesk.url and neodesk.org, enrolment through port 1515 off, the device audit file) to the agent's configuration and restarts it; its key and registration stay. Upgrades and removal then apply to it.",
-   "permission": "device.security_view and org.manage_devices"
+   "permission": "device.security_view and org.manage_devices",
+   "exec": true
   },
   {
    "name": "devices wazuh-remove",
@@ -4107,7 +4136,8 @@
     }
    ],
    "description": "Only for an agent NeoDesk installed, registered or manages, on a device whose NeoDesk client lists wazuh_agent_v2. The agent rollout leaves the device alone afterwards until someone installs the agent again.",
-   "permission": "device.security_view and org.manage_devices"
+   "permission": "device.security_view and org.manage_devices",
+   "exec": true
   },
   {
    "name": "devices wazuh-upgrade",
@@ -4130,7 +4160,8 @@
     }
    ],
    "description": "Wazuh's upgrade module sends the agent its package; the agent must be connected and NeoDesk must manage it. devices wazuh shows the upgrade under agent_states.",
-   "permission": "device.security_view and org.manage_devices"
+   "permission": "device.security_view and org.manage_devices",
+   "exec": true
   },
   {
    "name": "devices wazuh-inventory",
@@ -4290,6 +4321,7 @@
     }
    ],
    "permission": "device.isolate and device.security_view",
+   "exec": true,
    "examples": [
     "neodesk devices wazuh-active-response-run 123456789 --command firewall-drop --fields '{\"srcip\":\"198.51.100.7\"}' --confirm"
    ]
@@ -4572,7 +4604,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet resource-create",
@@ -4663,7 +4696,8 @@
    "summary": "Make a fleet task.",
    "route": "POST /api/panel/fleet/tasks",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet task-delete",
@@ -4701,7 +4735,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet task-run",
@@ -4714,7 +4749,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet task-cancel",
@@ -4740,7 +4776,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet tasks",
@@ -4765,7 +4802,8 @@
    "summary": "Make a workflow.",
    "route": "POST /api/panel/fleet/workflows",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet workflow-delete",
@@ -4817,7 +4855,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet workflows",
@@ -5032,7 +5071,8 @@
    "name": "generator install",
    "summary": "Install the generator module.",
    "route": "POST /api/generator/module/install",
-   "description": "In embedded mode it syncs the client source (repo, ref or tag); without embedded mode it answers 409 embedded_builds_required. Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "In embedded mode it syncs the client source, whose repository and ref are set on the server's host. Then rebuild the bundles that were prepared for another commit (generator rebuild). Without embedded mode it answers 409 embedded_builds_required.",
+   "permission": "server.config"
   },
   {
    "name": "generator install-local",
@@ -5398,7 +5438,7 @@
    "name": "invites approve-key",
    "summary": "Accept the new key of a computer that joined with an invite and was reinstalled.",
    "route": "POST /api/onboard/devices/{id}/approve-key",
-   "description": "The computer then rejoins with the same invite. Its old tokens and sessions end.",
+   "description": "Name the key by its key_hash: devices show has it under key_request, invites show under refused.new_key. Compare its address and time with the computer first. The computer then rejoins with the same invite. Its old tokens and sessions end.",
    "args": [
     {
      "name": "id",
@@ -5407,9 +5447,16 @@
    ],
    "permission": "enrollment.approve",
    "examples": [
-    "neodesk invites approve-key 123456789"
+    "neodesk invites approve-key 123456789 --key 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
    ],
    "flags": [
+    {
+     "name": "key",
+     "in": "body",
+     "type": "string",
+     "required": true,
+     "help": "the key_hash of the new key"
+    },
     {
      "name": "service-key",
      "in": "body",
@@ -5915,7 +5962,7 @@
      "help": "The ID"
     }
    ],
-   "permission": "device.connect",
+   "permission": "device.connect and guest.create",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
    "secrets": true
   },
@@ -7121,7 +7168,7 @@
      "required": true
     }
    ],
-   "permission": "device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal"
+   "permission": "device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell"
   },
   {
    "name": "recordings rules",
@@ -7517,7 +7564,7 @@
    "name": "remote-targets test",
    "summary": "Check that an address answers, before adding it as a target.",
    "route": "POST /api/remote-targets/test",
-   "permission": "remote_target.test",
+   "permission": "remote_target.test and remote_target.edit",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
   },
   {
@@ -8712,6 +8759,7 @@
    "name": "settings client-sessions-set",
    "summary": "Set how long client sign-ins last.",
    "route": "PUT /api/settings/client-sessions",
+   "merge": "data",
    "flags": [
     {
      "name": "expiry-days",
@@ -8765,8 +8813,56 @@
    "name": "settings connection-mode-set",
    "summary": "Set how clients connect (may need a restart).",
    "route": "PUT /api/settings/connection-mode",
+   "merge": "data",
+   "flags": [
+    {
+     "name": "mode",
+     "in": "body",
+     "type": "string",
+     "help": "p2p_first tries a direct connection first, relay_only always uses the relay",
+     "enum": [
+      "p2p_first",
+      "relay_only"
+     ]
+    },
+    {
+     "name": "p2p-fallback-ms",
+     "in": "body",
+     "type": "int",
+     "help": "milliseconds until a client takes the relay, 0 to 30000",
+     "field": "p2p_fallback_ms"
+    },
+    {
+     "name": "same-nat-relay",
+     "in": "body",
+     "type": "bool",
+     "help": "use the relay when both computers have the same public address",
+     "field": "same_nat_relay"
+    },
+    {
+     "name": "allow-shared-nat-initiator",
+     "in": "body",
+     "type": "bool",
+     "help": "let devices that share a public address start sessions without signing in",
+     "field": "allow_shared_nat_initiator"
+    },
+    {
+     "name": "logged-in-only-initiator",
+     "in": "body",
+     "type": "bool",
+     "help": "only apps signed in to an account can start sessions",
+     "field": "logged_in_only_initiator"
+    },
+    {
+     "name": "operator-only-outbound",
+     "in": "body",
+     "type": "bool",
+     "help": "only accounts that may connect to devices can start sessions",
+     "field": "operator_only_outbound"
+    }
+   ],
    "permission": "server.config",
-   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "A setting you leave out stays as it is."
   },
   {
    "name": "settings console-sessions",
@@ -8835,10 +8931,20 @@
      "in": "body",
      "type": "string",
      "help": "open (every device) or restricted (only given ones)",
-     "required": true,
      "enum": [
       "open",
       "restricted"
+     ]
+    },
+    {
+     "name": "tickets-without-device",
+     "field": "tickets_without_device",
+     "in": "body",
+     "type": "string",
+     "help": "who reads tickets that name no device: all, or of the accounts limited to some devices only the assignee and who opened it (own)",
+     "enum": [
+      "all",
+      "own"
      ]
     }
    ],
@@ -8865,6 +8971,27 @@
       "managed",
       "locked"
      ]
+    },
+    {
+     "name": "require-approval",
+     "in": "body",
+     "type": "bool",
+     "help": "true sets managed, false open",
+     "field": "require_approval"
+    },
+    {
+     "name": "rich-approve",
+     "in": "body",
+     "type": "bool",
+     "help": "full approval form with name, folder, groups and tags",
+     "field": "rich_approve"
+    },
+    {
+     "name": "tag-picker",
+     "in": "body",
+     "type": "bool",
+     "help": "pick tags from the list when a device is approved",
+     "field": "tag_picker"
     }
    ],
    "permission": "server.config and enrollment.manage"
@@ -9026,7 +9153,7 @@
    "examples": [
     "neodesk settings ldap-set --data @ldap.json"
    ],
-   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing. Only a super admin may save these settings."
   },
   {
    "name": "settings ldap-test",
@@ -9046,7 +9173,7 @@
    "summary": "Set the single sign-on (OIDC) settings (give them as --data JSON).",
    "route": "PUT /api/settings/oidc",
    "permission": "server.config",
-   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing. Only a super admin may save these settings."
   },
   {
    "name": "settings oidc-test",
@@ -9106,6 +9233,7 @@
   {
    "name": "settings server-config-set",
    "summary": "Change server settings from the allowed list (some need a restart).",
+   "description": "Only a super admin may save these settings.",
    "route": "PUT /api/settings/management/config",
    "flags": [
     {
@@ -9134,6 +9262,7 @@
   {
    "name": "settings smtp-set",
    "summary": "Set the mail server the console sends mail with.",
+   "description": "Only a super admin may save these settings.",
    "route": "PUT /api/settings/email/smtp",
    "flags": [
     {
@@ -10133,6 +10262,173 @@
    ]
   },
   {
+   "name": "ticket-sync connections",
+   "summary": "List configured ticket sync connections, with secrets masked.",
+   "route": "GET /api/integrations/ticket-sync/connections",
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync connectors",
+   "summary": "List supported external ticket sync connectors and their default mappings.",
+   "route": "GET /api/integrations/ticket-sync/connectors",
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync create",
+   "summary": "Create a ticket sync connection. The answer includes the webhook signing secret once.",
+   "route": "POST /api/integrations/ticket-sync/connections",
+   "examples": [
+    "neodesk ticket-sync create -f kind=zammad -f name=Zammad -f url=https://zammad.example.com -F 'settings={\"group\":\"Users\"}' -F 'secrets={\"api_token\":\"...\"}'"
+   ],
+   "description": "Give the request body with -f key=value (text), -F key=json (objects, numbers, true or false) or --data JSON. Fields: kind (zammad), name, url, scope_type (empty, organization or device_group), scope_id, settings (group, default_customer, link_field, sync_attachments, import_new, poll_interval_seconds, tls_verify), mapping (status_to_remote, status_from_remote, priority_to_remote, priority_from_remote, assignee_map, match_assignee_by_email, internal_notes), secrets (api_token, optional webhook_secret) and enabled.",
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync delete",
+   "summary": "Delete a ticket sync connection and its link records. Tickets on both sides stay.",
+   "route": "DELETE /api/integrations/ticket-sync/connections/{id}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config",
+   "destructive": true
+  },
+  {
+   "name": "ticket-sync deliveries",
+   "summary": "List outgoing delivery attempts for a ticket sync connection.",
+   "route": "GET /api/integrations/ticket-sync/connections/{id}/deliveries",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "flags": [
+    {
+     "name": "limit",
+     "in": "query",
+     "type": "int",
+     "help": "how many, at most 200 (default 50)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync discover",
+   "summary": "Load groups, states, priorities and agents from the connected ticket system.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/discover",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync log",
+   "summary": "List incoming, outgoing and skipped sync log entries for a connection.",
+   "route": "GET /api/integrations/ticket-sync/connections/{id}/log",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "flags": [
+    {
+     "name": "limit",
+     "in": "query",
+     "type": "int",
+     "help": "how many, at most 500 (default 100)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync push",
+   "summary": "Create or push one NeoDesk ticket to a ticket sync connection now.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/sync-ticket/{ticketId}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    },
+    {
+     "name": "ticketId",
+     "help": "The NeoDesk ticket number"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync rotate-secret",
+   "summary": "Generate a new incoming webhook signing secret for a connection, shown once.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/webhook-secret",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync run",
+   "summary": "Poll a ticket sync connection for external changes right now.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/run",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync show",
+   "summary": "Show one ticket sync connection, with secrets masked.",
+   "route": "GET /api/integrations/ticket-sync/connections/{id}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync test",
+   "summary": "Test a ticket sync connection's credentials and target group.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/test",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync update",
+   "summary": "Change a ticket sync connection. A secret sent as ******** stays as it is.",
+   "route": "PATCH /api/integrations/ticket-sync/connections/{id}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "examples": [
+    "neodesk ticket-sync update <id> -F enabled=false"
+   ],
+   "description": "Give the request body with -f key=value (text), -F key=json (objects, numbers, true or false) or --data JSON. Changing url origin or turning off tls_verify requires entering api_token again.",
+   "permission": "server.config"
+  },
+  {
    "name": "tickets attach",
    "summary": "Attach a file to a ticket.",
    "route": "POST /api/tickets/{id}/attachments",
@@ -10857,6 +11153,7 @@
   {
    "name": "updates rollback",
    "summary": "Go back to the version before an update, from its backup.",
+   "description": "Only a super admin may do this.",
    "route": "POST /api/settings/updates/restore",
    "flags": [
     {
@@ -11739,6 +12036,20 @@
    ]
   },
   {
+   "name": "users clear-signon-link",
+   "summary": "Clear the link between a single sign-on account and its person at the provider.",
+   "description": "For a person the identity provider made anew and single sign-on has refused since. The next one the account's name or email address fits gets the account. The account's sessions end.",
+   "route": "DELETE /api/users/{id}/signon-link",
+   "args": [
+    {
+     "name": "id",
+     "help": "The account ID"
+    }
+   ],
+   "permission": "user.security",
+   "destructive": true
+  },
+  {
    "name": "users reset-two-factor",
    "summary": "Clear an account's two-factor sign-in; where it is required, the person sets it up again at the next sign-in.",
    "route": "POST /api/users/{id}/two-factor/reset",
@@ -11921,7 +12232,7 @@
     "neodesk users update 7 --disabled true",
     "neodesk users update 7 --expires-at 2026-12-31"
    ],
-   "description": "A new email address waits for its confirmation: see users resend-email-change and users cancel-email-change. Accounts from LDAP or SAML keep the address their provider gives. For an account OpenID Connect or SCIM made, give the address the person signs in with; giving the one it has confirms it."
+   "description": "A new email address waits for its confirmation: see users resend-email-change and users cancel-email-change. Accounts from LDAP or SAML keep the address their provider gives. For an account OpenID Connect or SCIM made, give the address the person signs in with: whoever has it at the provider gets the account, also when somebody else signed in to it before. Giving the one it has confirms it."
   },
   {
    "name": "users show",
@@ -12128,7 +12439,7 @@
   {
    "name": "settings saml-set",
    "summary": "Set the SAML single sign-on settings and import the identity provider's metadata.",
-   "description": "--metadata-url fetches the metadata now; for a metadata file, give --data '{\"metadata_xml\": \"...\"}' or --data @body.json. Assertions must be signed by the identity provider. Groups map to roles as for OIDC: Group=role|Group=role. Needs a full token.",
+   "description": "--metadata-url fetches the metadata now; for a metadata file, give --data '{\"metadata_xml\": \"...\"}' or --data @body.json. Assertions must be signed by the identity provider. Groups map to roles as for OIDC: Group=role|Group=role. Needs a full token. Only a super admin may save these settings.",
    "route": "PUT /api/settings/saml",
    "flags": [
     {
@@ -14060,6 +14371,7 @@
    ],
    "description": "A rollout needs the connection's agent sync. Every 15 minutes it queues the agent job for the devices in scope that differ, at most 50 at a time and only for devices that are online; it stops when more than a tenth of the devices' first installs failed, or when the account it runs as can no longer manage devices. Writes wazuh_rollout_changed to the audit log.",
    "permission": "server.config or wazuh.manage, and org.manage_devices",
+   "exec": true,
    "examples": [
     "neodesk wazuh rollout-set wzc_0f6c… --enabled --scope organization --org-id acme"
    ]
@@ -14075,7 +14387,8 @@
     }
    ],
    "description": "Clears the stop; the next run, within a minute, judges its installs afresh and tries the devices that waited after a failure. Writes wazuh_rollout_resumed to the audit log.",
-   "permission": "server.config or wazuh.manage, and org.manage_devices"
+   "permission": "server.config or wazuh.manage, and org.manage_devices",
+   "exec": true
   },
   {
    "name": "wazuh rollout-dry-run",
@@ -14550,10 +14863,6 @@
    "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
   },
   {
-   "route": "DELETE /api/nd/session/{id}",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
    "route": "DELETE /api/strategies/{guid}",
    "reason": "The RustDesk client API: desktop clients call it with their own sign-in."
   },
@@ -14886,14 +15195,6 @@
    "reason": "Called by NeoDesk agents and clients with a device token, not by people."
   },
   {
-   "route": "GET /api/nd/peer/{id}",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
-   "route": "GET /api/nd/peers",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
    "route": "GET /api/nd/policies",
    "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
   },
@@ -14915,10 +15216,6 @@
   },
   {
    "route": "GET /api/nd/server-info",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
-   "route": "GET /api/nd/session/{id}",
    "reason": "Called by NeoDesk agents and clients with a device token, not by people."
   },
   {
@@ -14956,6 +15253,10 @@
   {
    "route": "GET /api/peers",
    "reason": "The RustDesk client API: desktop clients call it with their own sign-in."
+  },
+  {
+   "route": "GET /api/peers/{id}",
+   "reason": "The client API: the apps call it with their own sign-in."
   },
   {
    "route": "GET /api/public/server-attestation",
@@ -15463,10 +15764,6 @@
   },
   {
    "route": "POST /api/nd/chat/send",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
-   "route": "POST /api/nd/connect",
    "reason": "Called by NeoDesk agents and clients with a device token, not by people."
   },
   {
@@ -16028,6 +16325,10 @@
   {
    "route": "PUT /api/settings/updates/appliance/ssh",
    "reason": "Switches VM appliance SSH access on or off in a browser session after confirming the signed-in admin's password."
+  },
+  {
+   "route": "POST /api/integrations/ticket-sync/webhook/{id}",
+   "reason": "Public webhook receiver called by external ticket systems (e.g. Zammad) and authenticated by HMAC signature over the raw body."
   },
   {
    "route": "POST /api/settings/updates/appliance/os/restart",

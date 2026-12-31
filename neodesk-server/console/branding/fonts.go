@@ -8,6 +8,7 @@ import (
 	neturl "net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -142,24 +143,31 @@ func readDirNames(dir string) []string {
 	return names
 }
 
-// woff2Files lists the .woff2 files of a font folder and the weights their
-// names carry ("-400.woff2").
-func woff2Files(dir string) (files []string, weights []any) {
+// fontFiles lists the font files of a font folder and their weights: the
+// one a .woff2 file's name carries ("-400.woff2"), and 400 for an uploaded
+// file of another type (RegisterUploadedFont).
+func fontFiles(dir string) (files []string, weights []any) {
 	weights = []any{}
 	for _, name := range readDirNames(dir) {
-		if !strings.HasSuffix(name, ".woff2") {
+		switch posixExtname(name) {
+		case ".woff2":
+			if m := reWeightFile.FindStringSubmatch(name); m != nil {
+				weights = append(weights, m[1])
+			}
+		case ".ttf", ".otf", ".woff":
+			if !slices.Contains(weights, any("400")) {
+				weights = append(weights, "400")
+			}
+		default:
 			continue
 		}
 		files = append(files, name)
-		if m := reWeightFile.FindStringSubmatch(name); m != nil {
-			weights = append(weights, m[1])
-		}
 	}
 	return files, weights
 }
 
 // IsFontDownloaded reports whether a font family has a folder with at
-// least one .woff2 file.
+// least one font file.
 func (s *Service) IsFontDownloaded(family any) (downloaded bool, err error) {
 	defer catch(&err)
 	return s.isFontDownloaded(family), nil
@@ -170,7 +178,7 @@ func (s *Service) isFontDownloaded(family any) bool {
 	if !exists(dir) {
 		return false
 	}
-	files, _ := woff2Files(dir)
+	files, _ := fontFiles(dir)
 	return len(files) > 0
 }
 
@@ -300,7 +308,7 @@ func (s *Service) SearchGoogleFonts(query, category string) (fonts []any, err er
 }
 
 // GetLocalFont describes an installed font: its stylesheet, the weights
-// of its .woff2 files and their number. It answers nil when the font has
+// of its font files and their number. It answers nil when the font has
 // no font.css, and for a name that gives no folder name (no ASCII letter
 // or digit), which no installed font can have.
 func (s *Service) GetLocalFont(family any) (font *Object, err error) {
@@ -317,7 +325,7 @@ func (s *Service) getLocalFont(family any) *Object {
 	if !exists(s.fontFile(safeName, "font.css")) {
 		return nil
 	}
-	files, weights := woff2Files(dir)
+	files, weights := fontFiles(dir)
 	return object(
 		"available", true,
 		"css_path", "/fonts/"+safeName+"/font.css",
@@ -349,7 +357,7 @@ func (s *Service) ListLocalFonts() (fonts []any, err error) {
 		if !exists(s.fontFile(name, "font.css")) {
 			continue
 		}
-		files, weights := woff2Files(dir)
+		files, weights := fontFiles(dir)
 		var family any = name
 		var category any = "sans-serif"
 		if metaFile := s.fontFile(name, "meta.json"); exists(metaFile) {

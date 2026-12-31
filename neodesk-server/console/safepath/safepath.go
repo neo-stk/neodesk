@@ -14,6 +14,8 @@
 //	IsInsideRoot(path, root)            isPathInsideRoot          the check behind all of them
 //
 // Relative paths are taken from the working directory of the process.
+//
+// OpenRegular opens a file that has to be one itself, not a link to one.
 package safepath
 
 import (

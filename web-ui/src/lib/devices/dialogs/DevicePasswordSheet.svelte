@@ -74,7 +74,8 @@
 			code_required: t('devices.device_password_error_proof'),
 			wrong_password: t('devices.device_password_error_proof'),
 			wrong_code: t('devices.device_password_error_proof'),
-			account_locked: t('auth.too_many_attempts')
+			account_locked: t('auth.too_many_attempts'),
+			too_many_codes: err instanceof Error ? err.message : ''
 		};
 		return known[c] ?? (c || t('devices.device_password_save_failed'));
 	}
@@ -214,6 +215,8 @@
 				<p class="note" role="alert">{t('devices.device_password_client_stock')}</p>
 			{:else if status.client === 'needs_update'}
 				<p class="note" role="alert">{t('devices.device_password_client_update')}</p>
+			{:else if status.waits_for_administrator}
+				<p class="note" role="alert">{t('devices.waits_for_administrator')}</p>
 			{/if}
 			<p class="state-line"><Status tone={stateLine.tone} label={stateLine.label} /></p>
 			{#if status.set && status.set_at}

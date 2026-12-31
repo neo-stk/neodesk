@@ -13,6 +13,7 @@ import (
 	consolemail "github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/message"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 )
 
 // SinkName is the sink's name in the integrations' deliveries.
@@ -57,6 +58,12 @@ func text(v any) string {
 	return s
 }
 
+// synced reports whether an external ticket system made the change.
+func synced(ev integrations.Event) bool {
+	_, yes := ticketsync.SyncOrigin(text(ev.Data["origin"]))
+	return yes
+}
+
 // kindOf is the mail an event asks for, "" for none. A change a mail
 // made itself is never mailed back: the person's own reply, and the
 // reopening that comes with it.
@@ -71,6 +78,13 @@ func kindOf(ev integrations.Event) string {
 	case integrations.TicketCommented:
 		comment, _ := ev.Data["comment"].(map[string]any)
 		if internal, _ := comment["internal"].(bool); byMail || comment == nil || internal || origin == "device" {
+			return ""
+		}
+		// From an external ticket system only what is meant for the person
+		// who asked, an agent's reply, and that only once (ticketsync)
+		forRequester, _ := comment["for_requester"].(bool)
+		mailed, _ := comment["already_mailed"].(bool)
+		if synced(ev) && (!forRequester || mailed) {
 			return ""
 		}
 		return KindComment
@@ -107,8 +121,13 @@ func (k *sink) Targets(ctx context.Context, ev integrations.Event) ([]string, er
 	if err != nil {
 		return nil, err
 	}
-	if kind == KindConfirm && !m.Confirm {
-		return nil, nil
+	if kind == KindConfirm {
+		if !m.Confirm {
+			return nil, nil
+		}
+		if place, err := placeInHour(ctx, k.s.o.DB, ticket); err != nil || place > k.s.o.PerHour.Confirmations {
+			return nil, err
+		}
 	}
 	return []string{m.ID}, nil
 }
@@ -204,9 +223,14 @@ func (s *Service) mailOf(ctx context.Context, kind string, m *Mailbox, t *Ticket
 	if s.o.Mail != nil {
 		translate, lang = s.o.Mail.Translator("")
 	}
+	author := text(mapOf(ev.Data["comment"])["author"])
+	if !synced(ev) {
+		// The name an external ticket system gave is no user name here
+		author = s.staffName(ctx, author)
+	}
 	return TicketMail(kind, translate, lang, MailFacts{
 		Number: t.ID, Title: t.Title, Address: m.Address, Status: text(ev.Data["status"]),
-		Author: s.staffName(ctx, text(mapOf(ev.Data["comment"])["author"])), Comment: text(mapOf(ev.Data["comment"])["body"]),
+		Author: author, Comment: text(mapOf(ev.Data["comment"])["body"]),
 	})
 }
 
@@ -246,7 +270,7 @@ type MailFacts struct {
 // english are the mails' texts without language files.
 var english = map[string]string{
 	"mailintake.mail.confirm_heading":   "We got your message",
-	"mailintake.mail.confirm_lead":      "Your request is ticket #{number}: {title}. We will get back to you.",
+	"mailintake.mail.confirm_lead":      "Your request is ticket #{number}. We will get back to you.",
 	"mailintake.mail.comment_heading":   "{name} answered your ticket",
 	"mailintake.mail.comment_lead":      "Ticket #{number}: {title}",
 	"mailintake.mail.comment_quote":     "{name} wrote:",
@@ -264,7 +288,8 @@ var english = map[string]string{
 }
 
 // TicketMail is the mail of a kind. t gives the texts of lang; a key it
-// lacks is written in English.
+// lacks is written in English. The confirmation names the ticket's number
+// and nothing from the mail it answers.
 func TicketMail(kind string, t brandmail.Translate, lang string, f MailFacts) brandmail.Mail {
 	say := func(key string, vars map[string]any) string {
 		if t != nil {
@@ -277,6 +302,9 @@ func TicketMail(kind string, t brandmail.Translate, lang string, f MailFacts) br
 			out = strings.ReplaceAll(out, "{"+name+"}", text(value))
 		}
 		return out
+	}
+	if kind == KindConfirm {
+		f.Title = say("mailintake.mail.confirm_heading", nil)
 	}
 	vars := map[string]any{"number": itoa(f.Number), "title": f.Title, "address": f.Address, "name": f.Author}
 	mail := brandmail.Mail{

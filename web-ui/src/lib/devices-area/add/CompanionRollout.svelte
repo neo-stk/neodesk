@@ -98,7 +98,7 @@
 </script>
 
 <details
-	class="section rollout"
+	class="section"
 	ontoggle={(event) => {
 		opened = event.currentTarget.open;
 		if (opened && !data && !busy) void load();
@@ -244,9 +244,6 @@
 </details>
 
 <style>
-	.rollout {
-		grid-column: 1 / -1;
-	}
 	summary {
 		font-weight: var(--strong);
 		cursor: pointer;

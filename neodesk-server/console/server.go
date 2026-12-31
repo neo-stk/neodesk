@@ -19,15 +19,19 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mailintake"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync/zammad"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
 	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -88,6 +92,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 )
@@ -103,7 +108,7 @@ type Options struct {
 	// (api.Server.InternalHandler).
 	API http.Handler
 	// APIListener is what the API server's listener serves
-	// (api.Server.ListenerHandler). The client API port in proxy mode
+	// (api.Server.ClientPortHandler). The client API port in proxy mode
 	// passes its clients' requests to it, each with the client's address.
 	// nil sends them to the API's address over a connection.
 	APIListener http.Handler
@@ -117,6 +122,10 @@ type Options struct {
 	// SealsRuleReads reports whether the server takes the service channel
 	// (api.Server.SealsRuleReads). nil or false announces nothing.
 	SealsRuleReads func() bool
+	// TakesRecordingUpload reports whether an upload of a recording with the
+	// token of a device may count as the device's
+	// (api.Server.TakesRecordingUpload). nil takes every one.
+	TakesRecordingUpload func(r *http.Request, deviceID string) (bool, error)
 	// Events is the server's event bus. nil turns the event stream of
 	// GoAPI off.
 	Events *events.Bus
@@ -173,6 +182,9 @@ type Options struct {
 	// API server's own (api.Server.AuditNonces), so a retry that reaches
 	// the other listener isn't stored twice. nil keeps one of its own.
 	AuditNonces *clientaudit.Nonces
+	// WrongCodes caps the wrong two-factor codes of an account on both
+	// ports together, the API server's own (api.Server.WrongCodes)
+	WrongCodes *auth.WrongCodes
 	// Data is the server's database, for what the console reads and writes
 	// there without a store of its own: sites and relay nodes
 	// (kit.Deps.Sites). nil leaves those routes without data.
@@ -236,6 +248,8 @@ type Server struct {
 	impersonation *impersonation.Service
 	// proxyHint logs once that a proxy TRUST_PROXY ignores is in front
 	proxyHint untrustedProxyHint
+	// clientAPIHint says so for the client API's port
+	clientAPIHint untrustedProxyHint
 	// metrics and metricsAccess are Options.Metrics and
 	// Options.MetricsAccess (metrics.go)
 	metrics       *metrics.Collector
@@ -260,6 +274,9 @@ func clientAPIPort(cfg *config.Config) int {
 	return cfg.APIPort
 }
 
+// makeDefault is fixedpath.MakeDefault. Tests replace it.
+var makeDefault = fixedpath.MakeDefault
+
 // New builds the console server: its services, the pipeline and the
 // routes of every group. Nothing runs before Start.
 func New(ctx context.Context, opts Options) (*Server, error) {
@@ -282,6 +299,14 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	}
 	defer unlock()
 
+	// Before anything is made in it, also when DATA_DIR names another folder.
+	// An account that may not make it runs without: what needs the folder
+	// fails on its own, and the session secret stays in memory
+	if err := makeDefault(cfg.ConsoleDir); errors.Is(err, fs.ErrPermission) {
+		logging.Logf("console", "WARN: this account may not make the console's folder, name one it may change in CONSOLE_DIR: %v", err)
+	} else if err != nil {
+		return nil, fmt.Errorf("the console's folder: %w", err)
+	}
 	if err := os.MkdirAll(cfg.UploadsDir, 0o755); err != nil {
 		logging.Logf("console", "WARN: cannot create the uploads folder %s: %v", cfg.UploadsDir, err)
 	}
@@ -418,13 +443,15 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Access:      access.New(opts.Store, access.NewDBRoleSource(opts.Roles), access.Options{DeviceScopeDefault: cfg.DeviceScopeDefault}),
 		CustomRoles: customRoleStore(opts.Roles),
 		Limits: limits.NewSet(limits.Options{
-			ClientIP: cfg.TrustProxy.ClientIP,
+			// The address the request was begun with: the client API's port
+			// has a rule of its own (clientAPITrust)
+			ClientIP: kit.ClientIP,
 			UserKey:  userKey,
 			Getenv:   getenv,
 			// s.deps is made by now when a request comes
 			MayRecord: func(r *http.Request) bool { return s.deps.MayRecord(r) },
 			Refused: func(r *http.Request, limiter string) {
-				s.deps.RateRefusals.Note(cfg.TrustProxy.ClientIP(r), limiter)
+				s.deps.RateRefusals.Note(kit.ClientIP(r), limiter)
 			},
 		}),
 		I18n:  languages,
@@ -444,8 +471,11 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		ClientSession:  opts.ClientSession,
 		SignAnswer:     opts.SignAnswer,
 		SealsRuleReads: opts.SealsRuleReads,
-		Sites:          sitedata.New(opts.Data),
-		AddressBooks:   addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
+
+		TakesRecordingUpload: opts.TakesRecordingUpload,
+
+		Sites:        sitedata.New(opts.Data),
+		AddressBooks: addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
 	}
 	if opts.Data != nil {
 		s.deps.SignOnWaiting = func() ([]*db.User, error) { return db.SignOnWaiting(opts.Data) }
@@ -516,6 +546,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// (test instances and offline installs set NEODESK_COMPANION_AUTO_IMPORT=off).
 	if s.deps.Releases.UsesLocalDir() || envvar.SwitchOr(getenv("NEODESK_COMPANION_AUTO_IMPORT"), true) {
 		s.jobs.Add("client release refresh", s.deps.Releases.Run)
+		s.jobs.Add("headless release files", func(ctx context.Context) {
+			s.deps.Releases.RunHeadless(ctx, func(ctx context.Context) bool { return hasHeadless(api.GetAllPeers(ctx, false)) })
+		})
 	}
 	s.deps.FileTransfer = filetransfer.New(filetransfer.Options{Dir: cfg.TransfersDir, Logger: s.deps.Log})
 	s.jobs.Add("file transfer cleanup", s.deps.FileTransfer.Run)
@@ -554,6 +587,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	s.deps.CompanionUpdates = companionupdates.New(companionupdates.Options{
 		Releases:  companionreleases.New(companionReleaseOpts),
 		Generator: s.deps.Generator,
+		Headless:  s.deps.Releases.Headless,
 		Store:     opts.Store,
 		DataDir:   cfg.DataDir,
 		Lease:     lease(kit.LeaseCompanionImport),
@@ -780,8 +814,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		QR: func(text string) (string, error) {
 			return qr.PNGDataURL(text, qr.Options{Width: 256, Margin: 2})
 		},
-		Log: s.deps.Log.Child("AUTH"),
-		KV:  opts.KV,
+		Log:        s.deps.Log.Child("AUTH"),
+		KV:         opts.KV,
+		WrongCodes: opts.WrongCodes,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sign-in service: %w", err)
@@ -814,6 +849,21 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	})
 	s.deps.Integrations.AddSink(s.deps.MailIntake.Sink())
 	s.jobs.Add("mail intake", s.deps.MailIntake.Run)
+	// Two-way ticket sync with external ticket systems (Zammad, etc.)
+	zammad.Register()
+	s.deps.TicketSync = ticketsync.New(ticketsync.Options{
+		DB:      opts.Store,
+		Box:     s.deps.Integrations.Box(),
+		Guard:   s.deps.Integrations.Guard,
+		Tickets: tickets.NewSync(s.deps, chat.HubOf(s.deps).ToDevice),
+		Queue:   s.deps.Integrations,
+		BaseURL: s.deps.Mail.GetPanelBaseURL,
+		Lease:   lease(kit.LeaseTicketSync),
+		Audit:   func(ctx context.Context, action, details string) { _ = s.serverAudit(ctx, action, details) },
+		Logger:  s.deps.Log.Child("TICKETSYNC"),
+	})
+	s.deps.Integrations.AddSink(s.deps.TicketSync.Sink())
+	s.jobs.Add("ticket sync", s.deps.TicketSync.Run)
 	// The connections to Wazuh servers, through the integrations' Box and
 	// Guard
 	s.deps.Wazuh = wazuh.New(wazuh.Options{DB: opts.Store, Box: s.deps.Integrations.Box(), Guard: s.deps.Integrations.Guard,
@@ -1347,4 +1397,9 @@ func customRoleStore(roles access.OverrideStore) db.CustomRoleStore {
 		return store
 	}
 	return nil
+}
+
+// hasHeadless reports whether one of the devices runs NeoDesk Headless.
+func hasHeadless(devices []*goapi.Object) bool {
+	return slices.ContainsFunc(devices, func(device *goapi.Object) bool { return device.Str("device_type") == "neodesk-headless" })
 }

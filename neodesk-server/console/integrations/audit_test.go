@@ -512,11 +512,11 @@ func TestEventsFromWazuhDataKeepTheirSource(t *testing.T) {
 	})
 }
 
-// A rule names its channels (a Router), and a named target gets an event
-// whatever its scope; an event of another system's data (a Wazuh alert)
-// reaches a named target only within its scope, so one organization's
-// alert never reaches another's channel.
-func TestNamedTargetsGetSourcedEventsOnlyInTheirScope(t *testing.T) {
+// A rule names its channels (a Router), and a named target gets an alert
+// only within its scope, NeoDesk's own as well as one from another system's
+// data (a Wazuh alert), so one organization's alert never reaches another's
+// channel. An alert about no device goes by the organization it names.
+func TestNamedTargetsGetAlertsOnlyInTheirScope(t *testing.T) {
 	eachWithServer(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s := newService(t, db, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
@@ -542,7 +542,9 @@ func TestNamedTargetsGetSourcedEventsOnlyInTheirScope(t *testing.T) {
 			{"from Wazuh, the target's organization", Event{Type: AlertRaised, OrganizationID: "org1", Source: SourceWazuh}, whole + "," + scoped},
 			{"from Wazuh, another organization", Event{Type: AlertRaised, OrganizationID: "org2", Source: SourceWazuh}, whole},
 			{"from Wazuh, no organization", Event{Type: AlertRaised, Source: SourceWazuh}, whole},
-			{"NeoDesk's own, another organization", Event{Type: AlertRaised, OrganizationID: "org2"}, whole + "," + scoped},
+			{"NeoDesk's own, the target's organization", Event{Type: AlertRaised, OrganizationID: "org1"}, whole + "," + scoped},
+			{"NeoDesk's own, another organization", Event{Type: AlertRaised, OrganizationID: "org2"}, whole},
+			{"NeoDesk's own, no organization", Event{Type: AlertRaised}, whole},
 		} {
 			got, err := sink.Targets(ctx, tc.ev)
 			if err != nil {
@@ -558,12 +560,12 @@ func TestNamedTargetsGetSourcedEventsOnlyInTheirScope(t *testing.T) {
 	})
 }
 
-// An event from another system's data (a Wazuh alert) is checked against
-// the target's scope again as its delivery goes out, with the device's
-// organization read again: a device that moved to another organization
-// after the event was queued takes it out of an organization's target.
-// NeoDesk's own events and targets of the whole console go on as before.
-func TestSourcedEventsAreScopedAsTheyGoOut(t *testing.T) {
+// An alert, NeoDesk's own or from another system's data (a Wazuh alert), is
+// checked against the target's scope again as its delivery goes out, with
+// the device's organization read again: a device that moved to another
+// organization after the event was queued takes it out of an organization's
+// target. Targets of the whole console go on as before.
+func TestAlertsAreScopedAsTheyGoOut(t *testing.T) {
 	eachWithServer(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s := newService(t, db, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
@@ -599,7 +601,7 @@ func TestSourcedEventsAreScopedAsTheyGoOut(t *testing.T) {
 			sort.Strings(out)
 			return out
 		}
-		if got := subjects(scoped); strings.Join(got, ",") != "own" {
+		if got := subjects(scoped); len(got) != 0 {
 			t.Errorf("the organization's target got %v", got)
 		}
 		if got := subjects(whole); strings.Join(got, ",") != "from wazuh,own" {

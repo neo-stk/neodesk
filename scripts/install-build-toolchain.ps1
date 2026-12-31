@@ -31,6 +31,71 @@ function Require-Administrator {
     }
 }
 
+# The rights of what this script makes: Administrators and SYSTEM change it,
+# everybody else reads it.
+function Get-LockedRights([switch]$File) {
+    $flags = if ($File) { '' } else { 'OICI' }
+    return "O:BAD:PAI(A;$flags;FA;;;BA)(A;$flags;FA;;;SY)(A;$flags;0x1200a9;;;BU)"
+}
+
+# SYSTEM, Administrators, Windows' installer, whoever owns a file, and the
+# account this runs as.
+function Get-TrustedSids {
+    return @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-4',
+        [Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+}
+
+function Get-AccountName([Security.Principal.SecurityIdentifier]$Sid) {
+    try { return $Sid.Translate([Security.Principal.NTAccount]).Value } catch { return $Sid.Value }
+}
+
+# Stops unless Path belongs to a trusted account and only such accounts have
+# one of the Rights on it, and may replace the folders it lies in.
+function Assert-Protected([string]$Path, [int]$Rights) {
+    $trusted = Get-TrustedSids
+    $asSid = [Security.Principal.SecurityIdentifier]
+    $problem = ''
+    for ($at = $Path; $at -and ($at -eq $Path -or (Split-Path -Parent $at)); $at = Split-Path -Parent $at) {
+        $acl = Get-Acl -LiteralPath $at
+        $owner = $acl.GetOwner($asSid)
+        $others = @($acl.GetAccessRules($true, $true, $asSid) | Where-Object {
+                "$($_.AccessControlType)" -eq 'Allow' -and -not ([int]$_.PropagationFlags -band 2) -and
+                ([int]$_.FileSystemRights -band $Rights) -and $trusted -notcontains $_.IdentityReference.Value })
+        if ((Get-Item -LiteralPath $at -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { $problem = 'is a link' }
+        elseif ($trusted -notcontains $owner.Value) { $problem = "belongs to $(Get-AccountName $owner)" }
+        elseif ($others.Count) { $problem = "may be changed by $(Get-AccountName $others[0].IdentityReference)" }
+        if ($problem) {
+            throw "$at $problem, and only administrators may change the build tools. Delete it if nobody needs it, or name another place with -ToolchainRoot and -BuildEnvFile, and start again."
+        }
+        $Rights = 0x100D0040 # delete, delete what is in it, change its rights or owner
+    }
+}
+
+# Makes a folder, and the missing ones above it, with their rights from the
+# start. One that is there stays as it is.
+function New-LockedFolder([string]$Path) {
+    $rights = New-Object Security.AccessControl.DirectorySecurity
+    $rights.SetSecurityDescriptorSddlForm((Get-LockedRights))
+    if ($PSVersionTable.PSVersion.Major -ge 6) {
+        [void][IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($Path), $rights)
+    } else {
+        [void][IO.Directory]::CreateDirectory($Path, $rights)
+    }
+}
+
+# Writes a file in the toolchain's folder and moves it to Path, in place of
+# one that is there. Its rights are its own: they stay when those of the
+# folder it lies in change.
+function Write-LockedFile([string]$Path, [string[]]$Lines) {
+    $new = Join-Path $ToolchainRoot "$([Guid]::NewGuid().ToString('N')).new"
+    Set-Content -LiteralPath $new -Value $Lines -Encoding UTF8
+    $rights = New-Object Security.AccessControl.FileSecurity
+    $rights.SetSecurityDescriptorSddlForm((Get-LockedRights -File))
+    Set-Acl -LiteralPath $new -AclObject $rights
+    Move-Item -LiteralPath $new -Destination $Path -Force
+    Assert-Protected $Path 0x500D0156
+}
+
 function Test-Command([string]$Name) {
     return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
 }
@@ -86,7 +151,7 @@ function Install-Flutter {
         return $flutterRoot
     }
 
-    $archive = Join-Path $env:TEMP "flutter_windows_$FlutterVersion-stable.zip"
+    $archive = Join-Path $ToolchainRoot "flutter_windows_$FlutterVersion-stable.zip"
     $url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$FlutterVersion-stable.zip"
     $checksumUrl = "$url.sha256"
     Write-Info "Downloading Flutter $FlutterVersion"
@@ -102,8 +167,8 @@ function Install-Flutter {
     } finally {
         Remove-Item -LiteralPath $checksumFile -Force -ErrorAction SilentlyContinue
     }
-    New-Item -ItemType Directory -Path $ToolchainRoot -Force | Out-Null
-    $extractRoot = Join-Path $env:TEMP "neodesk-flutter-$([Guid]::NewGuid().ToString('N'))"
+    # Unpacked in the toolchain's folder, the files get its rights
+    $extractRoot = Join-Path $ToolchainRoot "$([Guid]::NewGuid().ToString('N')).new"
     Expand-Archive -LiteralPath $archive -DestinationPath $extractRoot
     try {
         if (Test-Path -LiteralPath $flutterRoot) {
@@ -193,8 +258,7 @@ function Write-BuildEnvironment(
         "VCPKG_ROOT=$VcpkgRoot",
         "PATH=$(Join-Path $FlutterRoot 'bin');$(Split-Path $cargo -Parent);$(Split-Path $python -Parent);$env:Path"
     )
-    New-Item -ItemType Directory -Path (Split-Path $BuildEnvFile -Parent) -Force | Out-Null
-    Set-Content -LiteralPath $BuildEnvFile -Value $lines -Encoding UTF8
+    Write-LockedFile $BuildEnvFile $lines
     Write-Info "Wrote $BuildEnvFile"
 }
 
@@ -242,6 +306,12 @@ if (-not $Install -and -not $VerifyOnly) {
 
 if ($Install) {
     Require-Administrator
+    $ToolchainRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolchainRoot)
+    $BuildEnvFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BuildEnvFile)
+    New-LockedFolder $ToolchainRoot
+    Assert-Protected $ToolchainRoot 0x500D0156 # write, add, delete, change its attributes, rights or owner
+    New-LockedFolder (Split-Path -Parent $BuildEnvFile)
+    Assert-Protected (Split-Path -Parent $BuildEnvFile) 0x100D0040
     if (-not (Test-Command 'git')) {
         Invoke-WingetInstall 'Git.Git'
     }

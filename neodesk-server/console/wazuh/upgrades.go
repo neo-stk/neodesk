@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // Upgrades through Wazuh's own upgrade module (plan part C4). When the
@@ -371,22 +372,22 @@ func (s *Service) FollowUpgrades(ctx context.Context) {
 			return
 		}
 		if c, err := s.usableConnection(ctx, id); err == nil && c.Enabled {
-			_ = s.followUpgrades(ctx, c)
+			if err := s.followUpgrades(ctx, c); err != nil && ctx.Err() == nil {
+				logging.Logf("Wazuh", "%s: the agent upgrades could not be followed: %v", Label(c), err)
+			}
 		}
 	}
 }
 
 // followUpgrades reads the open upgrades of a connection from Wazuh and
 // writes how they ended; an updated agent's connection is synced soon.
+// An upgrade older than upgradeLimit ends also when Wazuh can't be read.
 func (s *Service) followUpgrades(ctx context.Context, c *Connection) error {
 	open, err := loadUpgrades(ctx, s.o.DB, `connection_id = ? AND state IN (?, ?) ORDER BY agent_id`, c.ID, UpgradeQueued, UpgradeRunning)
 	if err != nil || len(open) == 0 {
 		return err
 	}
-	cl, err := s.clientFor(c)
-	if err != nil {
-		return err
-	}
+	cl, failed := s.clientFor(c)
 	now := s.o.Now().UnixMilli()
 	updated := false
 	for start := 0; start < len(open); start += MaxUpgradeBatch {
@@ -395,9 +396,9 @@ func (s *Service) followUpgrades(ctx context.Context, c *Connection) error {
 		for i, u := range batch {
 			ids[i] = u.AgentID
 		}
-		results, err := cl.UpgradeResults(ctx, ids)
-		if err != nil {
-			return err
+		var results []UpgradeResult
+		if failed == nil {
+			results, failed = cl.UpgradeResults(ctx, ids)
 		}
 		byAgent := map[string]UpgradeResult{}
 		for _, r := range results {
@@ -446,7 +447,7 @@ func (s *Service) followUpgrades(ctx context.Context, c *Connection) error {
 	if updated {
 		s.syncSoon(c.ID)
 	}
-	return nil
+	return failed
 }
 
 // auditUpgrade writes the end of an agent's upgrade.

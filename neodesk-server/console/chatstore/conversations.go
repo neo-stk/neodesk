@@ -168,6 +168,11 @@ func (s *Store) SetSettings(ctx context.Context, values map[string]string) error
 	})
 }
 
+// catchUpOverlap is how many ids below the newest one applied the
+// catch-up reads again. PostgreSQL gives an id before the row is
+// committed, so a message can appear below one that was applied already.
+const catchUpOverlap = 100
+
 // CatchUp brings the conversations up to the newest message: messages the
 // relay stored and the ones the API server stored for agents (CDAP, the
 // device chat route) alike. For a support conversation a message from the
@@ -187,7 +192,10 @@ func (s *Store) CatchUp(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		rows, err := s.db.Query(ctx, messageSelect+` WHERE id > ? ORDER BY id LIMIT 500`, done)
+		// Of the overlap only what its conversation has not had yet
+		rows, err := s.db.Query(ctx, messageSelect+` WHERE id > ? AND (id > ? OR id > COALESCE(
+			(SELECT c.last_message_id FROM chat_conversations c WHERE c.id = chat_messages.conversation_id), 0)) ORDER BY id LIMIT 500`,
+			done-catchUpOverlap, done)
 		if err != nil {
 			return fmt.Errorf("chat: catch up: %w", err)
 		}
@@ -201,13 +209,16 @@ func (s *Store) CatchUp(ctx context.Context) error {
 			batch = append(batch, m)
 		}
 		rows.Close()
-		if len(batch) == 0 {
-			return nil
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("chat: catch up: %w", err)
 		}
 		for _, m := range batch {
 			if err := s.apply(ctx, m, m.ID <= baseline); err != nil {
 				return err
 			}
+		}
+		if len(batch) == 0 || batch[len(batch)-1].ID <= done {
+			return nil
 		}
 		if err := s.SetSetting(ctx, keyCaughtUp, strconv.FormatInt(batch[len(batch)-1].ID, 10)); err != nil {
 			return err

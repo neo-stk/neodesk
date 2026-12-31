@@ -14,7 +14,8 @@
 //	go-audit-log             AUDIT_LOG_FILE when absolute, else the    may be created
 //	                         first of /var/log/neodesk/audit.jsonl
 //	                         and <keys>/audit.jsonl that exists, else
-//	                         /var/log/neodesk/audit.jsonl
+//	                         /var/log/neodesk/audit.jsonl. On Windows
+//	                         <keys>/audit.jsonl
 //	systemd-console          /etc/systemd/system/neodesk-console.service   Linux only
 //	systemd-server           /etc/systemd/system/neodesk-server.service    Linux only
 //	build-env                NEODESK_BUILD_ENV_FILE, else           may be created, Linux only
@@ -26,7 +27,9 @@
 // (SESSION_SECRET, PANEL_TRUST_SECRET, the vault keys, the GitHub tokens,
 // the database address), the session secret, and the build settings
 // (NEODESK_GITHUB_TOKEN, NEODESK_CUSTOM_CLIENT_SIGNING_SEED). Only a super
-// admin reads or writes them (HoldsSecrets).
+// admin reads or writes them (HoldsSecrets). The units, supervisord's and
+// Docker Compose's file say which programs the host runs: only a super
+// admin reads them, and they are changed on the host.
 //
 // Files are read and written up to 512 KiB. A write of a file that exists
 // first copies it to "<path>.bak.<time>", and RestoreBackup copies such a
@@ -50,6 +53,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // MaxBytes is the largest file the editor reads or writes.
@@ -69,6 +73,7 @@ var (
 	ErrWeakSecret     = errors.New("weak_secret")
 	ErrHostOnlyKey    = errors.New("host_only_key")
 	ErrReadOnly       = errors.New("read_only")
+	ErrHostOnlyFile   = errors.New("host_only_file")
 )
 
 // Options are the settings of a Service.
@@ -136,6 +141,12 @@ type definition struct {
 	// readOnly is a file the editor shows but never writes: the server's
 	// audit log, which a web admin could otherwise rewrite (L404).
 	readOnly bool
+	// hostOnly is a file that says which programs the host runs, and as
+	// whom: a service unit, supervisord's and Docker Compose's file. The
+	// console shows it to super admins, as it can hold secrets too, and
+	// never writes it, like the keys in managedconfig.HostOnlyKeys. A
+	// backup of an earlier version's save still goes back (RestoreBackup).
+	hostOnly bool
 	// secret is a file that holds the server's secrets, the kind a full
 	// backup counts as secret (backup.PartEnv, backup.PartSessionSecret)
 	// and the build's token and signing seed
@@ -154,9 +165,9 @@ var catalog = []definition{
 		path: (*Service).blocklistPath},
 	{id: "go-audit-log", category: "goserver", requiresRestart: "goserver", canCreate: true, readOnly: true,
 		path: (*Service).auditLogPath},
-	{id: "systemd-console", category: "system", requiresRestart: "systemd", linuxOnly: true,
+	{id: "systemd-console", category: "system", requiresRestart: "systemd", linuxOnly: true, hostOnly: true,
 		path: func(*Service) string { return "/etc/systemd/system/neodesk-console.service" }},
-	{id: "systemd-server", category: "system", requiresRestart: "systemd", linuxOnly: true,
+	{id: "systemd-server", category: "system", requiresRestart: "systemd", linuxOnly: true, hostOnly: true,
 		path: func(*Service) string { return "/etc/systemd/system/neodesk-server.service" }},
 	{id: "build-env", category: "system", requiresRestart: "none", canCreate: true, linuxOnly: true, secret: true,
 		path: func(s *Service) string {
@@ -165,9 +176,9 @@ var catalog = []definition{
 			}
 			return "/etc/neodesk/build.env"
 		}},
-	{id: "docker-supervisord", category: "console", requiresRestart: "console",
+	{id: "docker-supervisord", category: "console", requiresRestart: "console", hostOnly: true,
 		path: func(s *Service) string { return filepath.Join(s.opts.ConsoleDir, "..", "docker", "supervisord.conf") }},
-	{id: "docker-compose", category: "console", requiresRestart: "console",
+	{id: "docker-compose", category: "console", requiresRestart: "console", hostOnly: true,
 		path: func(s *Service) string { return filepath.Join(s.opts.ConsoleDir, "..", "docker-compose.yml") }},
 }
 
@@ -265,15 +276,15 @@ func (s *Service) blocklistPath() string {
 const defaultAuditLog = "/var/log/neodesk/audit.jsonl"
 
 // auditLogPath is AUDIT_LOG_FILE when it is absolute, else the first of
-// the usual places that exists, else the first usual place.
+// the usual places that exists, else the first usual place. On Windows
+// that is the keys folder alone.
 func (s *Service) auditLogPath() string {
 	if p := s.opts.Getenv("AUDIT_LOG_FILE"); p != "" && isAbsolute(p) {
 		return p
 	}
-	for _, p := range []string{defaultAuditLog, filepath.Join(s.opts.KeysPath, "audit.jsonl")} {
-		if exists(p) {
-			return p
-		}
+	keysLog := filepath.Join(s.opts.KeysPath, "audit.jsonl")
+	if s.opts.Platform == "win32" || !exists(defaultAuditLog) && exists(keysLog) {
+		return keysLog
 	}
 	return defaultAuditLog
 }
@@ -303,11 +314,12 @@ func (s *Service) RequiresRestart(id string) (string, bool) {
 }
 
 // HoldsSecrets reports whether the file with id holds the server's
-// secrets, so that only a super admin may read or write it. It is false
-// for an id the editor does not offer here.
+// secrets or can hold some, as the files the host runs programs by, so
+// that only a super admin may read or write it. It is false for an id the
+// editor does not offer here.
 func (s *Service) HoldsSecrets(id string) bool {
 	def, ok := s.lookup(id)
-	return ok && def.secret
+	return ok && (def.secret || def.hostOnly && !s.noContentChecks)
 }
 
 func (s *Service) lookup(id any) (definition, bool) {
@@ -355,7 +367,7 @@ type fileState struct {
 }
 
 func (s *Service) state(def definition, path string) fileState {
-	readOnly := def.readOnly && !s.noContentChecks
+	readOnly := (def.readOnly || def.hostOnly) && !s.noContentChecks
 	info, err := os.Stat(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -511,6 +523,9 @@ func (s *Service) WriteFile(id string, content any) (*Written, error) {
 	if def.readOnly && !s.noContentChecks {
 		return nil, ErrReadOnly
 	}
+	if def.hostOnly && !s.noContentChecks {
+		return nil, ErrHostOnlyFile
+	}
 	// The keys set on the host only stay as the env file has them (L410)
 	if !s.noContentChecks && (def.id == "console-env" || def.id == "console-env-local") {
 		if changesHostOnlyKeys(def.path(s), text) {
@@ -550,7 +565,7 @@ func (s *Service) WriteFile(id string, content any) (*Written, error) {
 	if existed {
 		backup = s.writeBackup(path)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
+	if err := fixedpath.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return nil, nodeError(err, "mkdir", filepath.Dir(path))
 	}
 	if err := os.WriteFile(path, data, 0o600); err != nil {

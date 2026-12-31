@@ -296,6 +296,21 @@ func TestServerPublishesItsHybridKey(t *testing.T) {
 	}
 }
 
+// The key answer says, signed over the app's nonce, that the ID server's
+// WebSocket runs the key exchange: an app that sends no heartbeat has no
+// sealed answer that says it.
+func TestTheKeyAnswerNamesTheWebSocketsKeyExchange(t *testing.T) {
+	srv, _, _, _, _, _ := newConnectionModeFixture(t)
+	nonce := bytes.Repeat([]byte{9}, 32)
+	a := keyAnswer(t, srv, "?nonce="+base64.RawURLEncoding.EncodeToString(nonce))
+	if a["ws_kx"] != true || !ed25519.Verify(srv.keyPair.PublicKey, hybrid.Frame("neodesk telemetry2 key ws_kx", nonce), bytesOf(t, a, "ws_kx_signature")) {
+		t.Errorf("ws_kx %v, signed %v", a["ws_kx"], a["ws_kx_signature"])
+	}
+	if a := keyAnswer(t, srv, ""); a["ws_kx"] != nil || a["ws_kx_signature"] != nil {
+		t.Error("ws_kx without a nonce")
+	}
+}
+
 // The whole messages of the vector file, which the app's tests read too.
 func TestHybridMessageVectors(t *testing.T) {
 	var v struct {

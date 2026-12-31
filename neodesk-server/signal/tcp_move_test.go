@@ -11,8 +11,9 @@ import (
 
 // A device that registers over TCP after UDP is reached on its connection, and
 // for a moment on its UDP address too. An ID change comes on a connection of
-// its own and leaves the device on UDP, and a heartbeat over UDP brings a
-// device back there, whatever its connection answers.
+// its own and leaves the device on UDP, and a heartbeat over UDP, answered with
+// the question for the key, brings a device back there, whatever its connection
+// answers.
 func TestADeviceIsReachedWhereItRegisteredLast(t *testing.T) {
 	defer setWSSignalKeepAliveInterval(setWSSignalKeepAliveInterval(0))
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
@@ -56,6 +57,10 @@ func TestADeviceIsReachedWhereItRegisteredLast(t *testing.T) {
 		}
 
 		srv.handleRegisterPeer(&pb.RegisterPeer{Id: "SWITCH002", Serial: 1}, udp)
+		if !registerPeerAsksForKey(t, readUDPRendezvous(t, recv)) {
+			t.Fatal("the heartbeat over UDP doesn't ask for the key")
+		}
+		srv.handleRegisterPk(msg.GetRegisterPk(), udp)
 		readUDPRendezvous(t, recv)
 		srv.peers.TouchHeartbeat("SWITCH002")
 		overUDP("SWITCH002")

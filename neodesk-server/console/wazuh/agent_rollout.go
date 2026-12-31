@@ -16,6 +16,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // Installing the Wazuh agent on a device (plan part C1, W70; the wire
@@ -976,7 +977,7 @@ func (s *Service) registerFor(ctx context.Context, c *Connection, cl Client, d d
 	}
 	name := AgentNameFor(d.Host, d.ID)
 	asked := s.o.Now().UnixMilli()
-	reg, err := cl.RegisterAgent(ctx, name)
+	reg, err := s.registerNamed(ctx, c, cl, name)
 	if errors.Is(err, ErrAgentNameTaken) {
 		// The name may be NeoDesk's own earlier registration for this
 		// device that waits for its removal (a registration whose group
@@ -988,9 +989,9 @@ func (s *Service) registerFor(ctx context.Context, c *Connection, cl Client, d d
 			return nil, err
 		}
 		if !own {
-			return nil, ErrAgentNameTaken
+			return nil, &NameTakenError{Name: name}
 		}
-		reg, err = cl.RegisterAgent(ctx, name)
+		reg, err = s.registerNamed(ctx, c, cl, name)
 		if errors.Is(err, ErrAgentNameTaken) {
 			return nil, ErrRegistrationPending
 		}
@@ -1323,7 +1324,11 @@ func (s *Service) Enrolment(ctx context.Context, deviceID string, runID int64, r
 	if j.RunID != runID || !j.running() {
 		return nil, EnrolmentWithdraw
 	}
-	if problem := s.bindingProblem(ctx, j, deviceKey); problem != "" {
+	problem, err := s.bindingProblem(ctx, j, deviceKey)
+	if err != nil {
+		return nil, EnrolmentHold
+	}
+	if problem != "" {
 		s.endJob(ctx, j.ConnectionID, deviceID, j.Ref, problem, "")
 		return nil, EnrolmentWithdraw
 	}
@@ -1358,33 +1363,43 @@ func (s *Service) Enrolment(ctx context.Context, deviceID string, runID int64, r
 
 // bindingProblem is the code of what changed since the job was made, ""
 // when nothing did. deviceKey is the device's signing key now (nil: ask
-// the fleet).
-func (s *Service) bindingProblem(ctx context.Context, j *jobRow, deviceKey []byte) string {
+// the fleet). An error means it can't be told now, which ends no job.
+func (s *Service) bindingProblem(ctx context.Context, j *jobRow, deviceKey []byte) (string, error) {
 	c, err := loadConnection(ctx, s.o.DB, j.ConnectionID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return "connection_deleted"
+		return "connection_deleted", nil
 	case err != nil:
-		return ""
-	case !c.Enabled || s.showsNothing(ctx, c):
-		return "connection_off"
+		return "", err
+	case !c.Enabled || groupMissing(c):
+		return "connection_off", nil
 	case c.InventoryGen != j.ConnGen:
-		return "connection_changed"
+		return "connection_changed", nil
+	}
+	err = orgGone(ctx, s.o.DB, c)
+	if errors.Is(err, errOrgGone) {
+		return "connection_off", nil
+	}
+	if err != nil {
+		return "", err
 	}
 	d, err := s.visibleDevice(ctx, c, j.DeviceID)
+	if err != nil && !errors.Is(err, ErrDeviceNotVisible) {
+		return "", err
+	}
 	if err != nil || d.Key != j.DeviceKey {
-		return "device_changed"
+		return "device_changed", nil
 	}
 	if d.OrgID != j.OrgID {
-		return "device_moved"
+		return "device_moved", nil
 	}
 	if deviceKey == nil && s.fleet != nil {
 		deviceKey = s.fleet.DeviceKey(j.DeviceID)
 	}
 	if signingFingerprint(deviceKey) != j.SigningFP {
-		return "device_rekeyed"
+		return "device_rekeyed", nil
 	}
-	return ""
+	return "", nil
 }
 
 // endJob ends a device's job that still waits or runs (ref names it; ""
@@ -1683,8 +1698,17 @@ func (s *Service) RunAnswered(ctx context.Context, deviceID string, runID int64,
 		return
 	}
 	// A late success for an install whose binding changed confirms
-	// nothing: the install ends as it would have before delivery (W74)
-	if problem := s.bindingProblem(ctx, j, nil); problem != "" {
+	// nothing: the install ends as it would have before delivery (W74).
+	// The answer comes only once, so a failed read is tried again
+	problem, err := s.bindingProblem(ctx, j, nil)
+	if err != nil {
+		problem, err = s.bindingProblem(ctx, j, nil)
+	}
+	if err != nil {
+		logging.Logf("Wazuh", "the answer of device %s to its agent task could not be taken: %v", deviceID, err)
+		return
+	}
+	if problem != "" {
 		s.endJob(ctx, j.ConnectionID, deviceID, j.Ref, problem, "")
 		return
 	}
@@ -1811,7 +1835,7 @@ func (s *Service) sweepJobs(ctx context.Context) {
 		case j.State == AgentInstalling && expires != 0 && expires <= now:
 			s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, RunNotPickedUp, notPickedUpText)
 		default:
-			if problem := s.bindingProblem(ctx, j, nil); problem != "" {
+			if problem, err := s.bindingProblem(ctx, j, nil); err == nil && problem != "" {
 				s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, problem, "")
 			}
 		}

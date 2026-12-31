@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/mail"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -96,7 +97,28 @@ type Options struct {
 	Now    func() time.Time
 	// Every is the time between two polls (default one minute).
 	Every time.Duration
+	// PerHour is what one mailbox takes in within an hour; a zero member
+	// has its default (DefaultPerHour).
+	PerHour PerHour
 }
+
+// PerHour is what one mailbox takes in within an hour, from all senders
+// together.
+type PerHour struct {
+	// Confirmations is up to how many new tickets are confirmed by mail.
+	Confirmations int
+	// Tickets and Bytes are how many tickets its mails open and how large
+	// the mails it reads are together. What comes after stays unread in the
+	// mailbox and is taken when there is room again.
+	Tickets int
+	Bytes   int64
+}
+
+// DefaultPerHour are the limits of a mailbox.
+var DefaultPerHour = PerHour{Confirmations: 50, Tickets: 200, Bytes: 1_000_000_000}
+
+// errFull ends a poll whose mailbox took in what it takes within an hour.
+var errFull = errors.New("the mailbox took in as much as it takes within an hour; the other mails wait there and are read later")
 
 // The limits of the intake.
 const (
@@ -121,6 +143,38 @@ type Service struct {
 	polling map[string]bool
 	// last is the time of the newest row of the log this instance wrote
 	last int64
+	// read is the size of the mails read within the last hour, by mailbox
+	read map[string][]readMail
+}
+
+// readMail is a mail that was read, for PerHour.Bytes.
+type readMail struct {
+	at   time.Time
+	size int64
+}
+
+// full reports whether a mailbox took in what it takes within an hour.
+func (s *Service) full(ctx context.Context, mailbox string) (bool, error) {
+	since := s.o.Now().Add(-time.Hour)
+	opened, err := openedSince(ctx, s.o.DB, mailbox, since)
+	if err != nil || opened >= s.o.PerHour.Tickets {
+		return err == nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var sum int64
+	s.read[mailbox] = slices.DeleteFunc(s.read[mailbox], func(r readMail) bool { return r.at.Before(since) })
+	for _, r := range s.read[mailbox] {
+		sum += r.size
+	}
+	return sum >= s.o.PerHour.Bytes, nil
+}
+
+// noteRead counts a mail that was read.
+func (s *Service) noteRead(mailbox string, size int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.read[mailbox] = append(s.read[mailbox], readMail{at: s.o.Now(), size: size})
 }
 
 // tick is the time for a row of the log: never the same twice, so the
@@ -147,7 +201,16 @@ func New(o Options) *Service {
 	if o.Dial == nil {
 		o.Dial = DialIMAP(nil)
 	}
-	return &Service{o: o, polling: map[string]bool{}}
+	if o.PerHour.Confirmations <= 0 {
+		o.PerHour.Confirmations = DefaultPerHour.Confirmations
+	}
+	if o.PerHour.Tickets <= 0 {
+		o.PerHour.Tickets = DefaultPerHour.Tickets
+	}
+	if o.PerHour.Bytes <= 0 {
+		o.PerHour.Bytes = DefaultPerHour.Bytes
+	}
+	return &Service{o: o, polling: map[string]bool{}, read: map[string][]readMail{}}
 }
 
 func (s *Service) logError(args ...any) {
@@ -675,11 +738,17 @@ func (s *Service) poll(ctx context.Context, m *Mailbox) (Result, error) {
 			_ = record(ctx, s.o.DB, row, s.tick())
 			res.Ignored++
 		} else {
+			if full, err := s.full(ctx, m.ID); err != nil {
+				return res, err
+			} else if full {
+				return res, errFull
+			}
 			raw, err := sess.Fetch(l.UID)
 			if err != nil && !errors.Is(err, errGone) {
 				return res, err
 			}
 			if err == nil {
+				s.noteRead(m.ID, int64(len(raw)))
 				err := s.take(ctx, m, l.UID, raw, &res)
 				if errors.Is(err, errInWork) {
 					s.logInfo("Mailbox " + m.Name + ": a mail is still being worked on, reading on at the next poll")
@@ -762,7 +831,7 @@ func (s *Service) take(ctx context.Context, m *Mailbox, uid uint32, raw []byte, 
 		name = p.FromAddr
 	}
 	name = clip(name, 200)
-	t, err := s.ticketFor(ctx, p)
+	t, bySubject, err := s.ticketFor(ctx, p)
 	if err != nil {
 		release(ctx, s.o.DB, row)
 		return err
@@ -773,6 +842,9 @@ func (s *Service) take(ctx context.Context, m *Mailbox, uid uint32, raw []byte, 
 			body = s.say("mailintake.no_text", "(no text)", nil)
 		}
 		body = s.withDropped(body, p)
+		if bySubject {
+			body = s.say("mailintake.by_subject_only", "Added by the ticket number in the subject. The sender's address was not checked.", nil) + "\n\n" + body
+		}
 		comment, _, err := s.o.Tickets.Reply(ctx, Reply{TicketID: t.ID, Author: name, Email: p.FromAddr, Body: body, Origin: Origin(m.ID),
 			Linked: func(ctx context.Context, id int64) error {
 				row.Outcome, row.TicketID, row.CommentID = OutcomeComment, t.ID, id
@@ -837,30 +909,32 @@ func (s *Service) own(ctx context.Context, m *Mailbox, from string) bool {
 // ticketFor is the ticket a mail answers, nil for a mail that opens one.
 // The mails it names in In-Reply-To and References count first: a mail
 // that answers a mail of a ticket belongs to it, whoever sends it. A
-// number in the subject ("[#12]") counts only from the person the ticket
-// is from, so nobody can write into a ticket by guessing its number.
-func (s *Service) ticketFor(ctx context.Context, p *Parsed) (*Ticket, error) {
+// number in the subject ("[#12]") counts from the address the ticket is
+// from, while the ticket is open and unless a mail server's verdict on the
+// sender is dmarc=fail; bySubject says that the number alone ties the mail
+// to the ticket. Any other mail opens a ticket of its own.
+func (s *Service) ticketFor(ctx context.Context, p *Parsed) (t *Ticket, bySubject bool, err error) {
 	named := append(append([]string{}, p.References...), p.InReplyTo...)
 	id, err := ticketOfMessages(ctx, s.o.DB, named)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if id > 0 {
 		t, err := s.o.Tickets.Find(ctx, id)
 		if err != nil || t != nil {
-			return t, err
+			return t, false, err
 		}
 	}
-	if n := SubjectTicket(p.Subject); n > 0 {
+	if n := SubjectTicket(p.Subject); n > 0 && !FalseSender(p) {
 		t, err := s.o.Tickets.Find(ctx, n)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		if t != nil && t.Email != "" && strings.EqualFold(t.Email, p.FromAddr) {
-			return t, nil
+		if t != nil && t.Email != "" && strings.EqualFold(t.Email, p.FromAddr) && t.Status != "resolved" && t.Status != "closed" {
+			return t, true, nil
 		}
 	}
-	return nil, nil
+	return nil, false, nil
 }
 
 // withDropped adds a line that names the files of the mail that were not

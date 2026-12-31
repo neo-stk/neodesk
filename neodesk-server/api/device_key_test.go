@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -67,7 +69,7 @@ func TestAResetComputerRejoinsOnceTheNewKeyIsApproved(t *testing.T) {
 			t.Fatalf("key request: %d %s", status, raw)
 		}
 
-		if status, raw := asConsole(t, srv, http.MethodPost, "/api/onboard/devices/289485454/key-request/approve", `{"actor":"admin"}`); status != http.StatusOK {
+		if status, raw := asConsole(t, srv, http.MethodPost, "/api/onboard/devices/289485454/key-request/approve", `{"key":"`+keyHash(newPK)+`","actor":"admin"}`); status != http.StatusOK {
 			t.Fatalf("approve: %d %s", status, raw)
 		}
 		if bound, err := srv.loadNdMgmtPublicKey("289485454"); err != nil || !bytes.Equal(bound, newPK) {
@@ -90,6 +92,50 @@ func TestAResetComputerRejoinsOnceTheNewKeyIsApproved(t *testing.T) {
 				"public_key": newKey, "proof": proofOf(newJoin, "289485454", joinPath, "rejoin", time.Now())},
 		}); status != http.StatusOK || !out.Success {
 			t.Fatalf("rejoin after the approval: %d %+v", status, out)
+		}
+	})
+}
+
+// keyHash is what an approval names a key by.
+func keyHash(key []byte) string { return fmt.Sprintf("%x", sha256.Sum256(key)) }
+
+// TestAnApprovalIsForTheKeyTheAdministratorSaw: the approval names the key
+// by the hash of all of it. When another one waits by now, the old key stays, and
+// the request says where the earlier one came from.
+func TestAnApprovalIsForTheKeyTheAdministratorSaw(t *testing.T) {
+	onboardStores(t, func(t *testing.T, srv *Server) {
+		const request = "/api/onboard/devices/289485454/key-request"
+		oldKey, oldPK := deviceKey(t)
+		seenKey, seenPK := deviceKey(t)
+		laterKey, laterPK := deviceKey(t)
+		if status, out := rejoinWithKey(t, srv, makeOnboardCode(t, srv, map[string]any{"kind": "join"}).Code, oldKey); status != http.StatusOK {
+			t.Fatalf("first join: %d %+v", status, out)
+		}
+		code := makeOnboardCode(t, srv, map[string]any{"kind": "join"}).Code
+		rejoinWithKey(t, srv, code, seenKey)
+		if _, raw := asConsole(t, srv, http.MethodGet, request, ""); !strings.Contains(raw, keyFingerprint(seenPK)) || !strings.Contains(raw, keyHash(seenPK)) || !strings.Contains(raw, `"earlier_ip":""`) {
+			t.Errorf("the first request: %s", raw)
+		}
+		rejoinWithKey(t, srv, code, laterKey)
+		rejoinWithKey(t, srv, code, laterKey)
+		if _, raw := asConsole(t, srv, http.MethodGet, request, ""); !strings.Contains(raw, keyFingerprint(laterPK)) || strings.Contains(raw, `"earlier_ip":""`) {
+			t.Errorf("the request that took its place: %s", raw)
+		}
+		for body, want := range map[string]int{
+			`{}`: http.StatusBadRequest, `{"key":"` + keyFingerprint(laterPK) + `"}`: http.StatusBadRequest, `{"key":"` + keyHash(seenPK) + `"}`: http.StatusConflict,
+		} {
+			if status, raw := asConsole(t, srv, http.MethodPost, request+"/approve", body); status != want {
+				t.Errorf("approve with %s: %d %s, want %d", body, status, raw, want)
+			}
+		}
+		if p, _ := srv.db.GetPeer("289485454"); p == nil || !bytes.Equal(p.PK, oldPK) && len(p.PK) > 0 {
+			t.Errorf("the device's key changed: %+v", p)
+		}
+		if bound, err := srv.loadNdMgmtPublicKey("289485454"); err != nil || !bytes.Equal(bound, oldPK) {
+			t.Errorf("the bound key changed: %v", err)
+		}
+		if status, raw := asConsole(t, srv, http.MethodPost, request+"/approve", `{"key":"`+strings.ToUpper(keyHash(laterPK))+`"}`); status != http.StatusOK {
+			t.Errorf("approve the key that waits: %d %s", status, raw)
 		}
 	})
 }
@@ -165,11 +211,11 @@ func TestEntriesOfCodesAndKeysNameTheAccountAndTheDevice(t *testing.T) {
 	entry("device_enrolled", "127.0.0.1", device)
 	entry("onboard_code_redeemed", "127.0.0.1", device)
 
-	newKey, _ := deviceKey(t)
+	newKey, newPK := deviceKey(t)
 	if status, out := rejoinWithKey(t, srv, makeOnboardCode(t, srv, map[string]any{"kind": "join"}).Code, newKey); status != http.StatusForbidden {
 		t.Fatalf("join with a new key: %d %+v", status, out)
 	}
-	as(http.MethodPost, "/api/onboard/devices/"+device+"/key-request/approve", `{}`)
+	as(http.MethodPost, "/api/onboard/devices/"+device+"/key-request/approve", `{"key":"`+keyHash(newPK)+`"}`)
 	entry("device_key_replaced", "alice", device)
 
 	service := &serviceKey{Key: newKey, DeviceKey: srv.deviceKeyOf(device)}

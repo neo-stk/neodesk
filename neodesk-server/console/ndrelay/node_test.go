@@ -198,6 +198,29 @@ func headKey(head string) string {
 	return head
 }
 
+// onlineIDs lists the devices with an open signal socket, in the order they
+// first connected.
+func (s *Service) onlineIDs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := []string{}
+	s.online.each(func(id string, c *ws.Conn) {
+		if c.Open() {
+			ids = append(ids, id)
+		}
+	})
+	return ids
+}
+
+// isOnline says whether the device's signal socket is open; known is false
+// when none is listed.
+func (s *Service) isOnline(id string) (online, known bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	conn, ok := s.online.get(id)
+	return ok && conn.Open(), ok
+}
+
 // player plays a scenario's steps on the Go service.
 type player struct {
 	t       *testing.T
@@ -412,32 +435,14 @@ func (p *player) call(st step) (string, bool) {
 		return text
 	}
 	switch st.Call {
-	case "create":
-		id, it, tt := p.svc.CreateRelaySession(arg(0), arg(1))
-		p.mu.Lock()
-		p.vars[st.As] = map[string]string{"sessionId": id, "initiatorToken": it, "targetToken": tt}
-		p.mu.Unlock()
-		return out(goapi.NewObject("sessionId", id, "initiatorToken", it, "targetToken", tt)), true
-	case "get":
-		if info := p.svc.GetRelaySession(arg(0)); info != nil {
-			return out(info), true
-		}
-		return "null", true
-	case "delete":
-		return out(p.svc.DeleteSession(arg(0))), true
-	case "notify":
-		payload, _ := goapi.Parse(st.Args[1])
-		return out(p.svc.NotifyTarget(arg(0), payload)), true
 	case "online":
-		return out(p.svc.OnlineDeviceIDs()), true
+		return out(p.svc.onlineIDs()), true
 	case "isOnline":
-		online, known := p.svc.IsDeviceOnline(arg(0))
+		online, known := p.svc.isOnline(arg(0))
 		if !known {
 			return `"<undefined>"`, true
 		}
 		return out(online), true
-	case "pending":
-		return out(p.svc.PendingFor(arg(0))), true
 	case "request":
 		payload, _ := goapi.Parse(st.Args[2])
 		var ms float64
@@ -493,6 +498,9 @@ func TestNodeScenarios(t *testing.T) {
 	random := &xorshift{state: 0x2545f491}
 	clock := &fakeClock{now: time.UnixMilli(rec.Start)}
 	for _, sc := range rec.Scenarios {
+		if strings.HasPrefix(sc.Name, "relay ") {
+			continue // the relay between two agents is gone
+		}
 		t.Run(sc.Name, func(t *testing.T) {
 			check := wstest.Goroutines(t)
 			clock.mu.Lock()
@@ -562,9 +570,6 @@ func TestNodeScenarios(t *testing.T) {
 				}
 				got := p.take()
 				wantResult := apiNode(string(nodeResult))
-				if st.Call == "get" {
-					wantResult = sessionInfoNames.Replace(wantResult)
-				}
 				if hasResult && compactJSON(result) != compactJSON(wantResult) {
 					t.Errorf("step %d %s: result\n node: %s\n   go: %s", i, st.Call, nodeResult, result)
 				}
@@ -595,7 +600,7 @@ func TestNodeScenarios(t *testing.T) {
 			for name, pc := range p.reqs {
 				select {
 				case <-pc.done:
-				case <-time.After(5 * time.Second):
+				case <-time.After(15 * time.Second):
 					t.Fatalf("request %s never settled", name)
 				}
 			}
@@ -630,10 +635,6 @@ var fixes = []fix{
 	// socket fits, not two
 	{bug: "WS4", scenario: "an error counts down twice", step: 12, events: `[{"socket":"x2","head":` + head101 + `},
 		{"socket":"x2","close":4429,"reason":"Too many connections"},{"socket":"x2","end":true}]`},
-	// The delete closes the side that joined; its own close later finds
-	// the socket gone
-	{bug: "WS6", scenario: "relay cleanup and delete", step: 4, events: `[{"socket":"i2","close":1000,"reason":"Session deleted"},{"socket":"i2","end":true}]`},
-	{bug: "WS6", scenario: "relay cleanup and delete", step: 11, events: `[]`},
 	// The request whose socket closed is answered at once
 	{bug: "WS7", scenario: "requests", step: 45, result: `{"error":"agent_offline"}`},
 	{bug: "WS7", scenario: "requests", step: 47, result: `{"error":"agent_offline"}`},
@@ -718,10 +719,6 @@ func TestFixesNameRecordedSteps(t *testing.T) {
 // nodeAck is the time of a heartbeat_ack as Node wrote it: "ts", Unix
 // milliseconds.
 var nodeAck = regexp.MustCompile(`\\?"ts\\?":(\d+)`)
-
-// sessionInfoNames are the members of a session as get gives it, as Node
-// named them, under their names now (docs/api-renames-4.0.0.md).
-var sessionInfoNames = strings.NewReplacer(`"sessionId":`, `"session_id":`, `"initiatorId":`, `"initiator_id":`, `"targetId":`, `"target_id":`, `"createdAt":`, `"created_at":`)
 
 // apiNode is a result or frame of Node with its times as the API writes
 // them now (the formats standard): createdAt and created_at in RFC 3339

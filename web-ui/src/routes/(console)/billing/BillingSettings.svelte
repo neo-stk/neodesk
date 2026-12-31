@@ -118,7 +118,7 @@
 		loaded = true;
 		smtpConfigured().then(
 			(on) => (smtp = on),
-			() => (smtp = false)
+			() => (smtp = null)
 		);
 		loadError = false;
 		try {

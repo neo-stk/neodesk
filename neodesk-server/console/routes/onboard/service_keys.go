@@ -80,7 +80,8 @@ func (h *handlers) approveServiceKeys(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Read which devices the account may see:", err)
 		return
 	}
-	results, approved := make([]serviceKeyResult, 0, len(keys)), 0
+	type shownKey struct{ id, fingerprint string }
+	shown := make([]shownKey, 0, len(keys))
 	for _, key := range keys {
 		entry, _ := key.(string)
 		id, fingerprint, ok := strings.Cut(strings.TrimSpace(entry), "=")
@@ -88,6 +89,11 @@ func (h *handlers) approveServiceKeys(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, http.StatusBadRequest, "keys_required")
 			return
 		}
+		shown = append(shown, shownKey{id, fingerprint})
+	}
+	results, approved := make([]serviceKeyResult, 0, len(shown)), 0
+	for _, key := range shown {
+		id, fingerprint := key.id, key.fingerprint
 		result := serviceKeyResult{DeviceID: id}
 		if !maySee(id) {
 			result.Error = onboard.ErrNoServiceKey.Error()

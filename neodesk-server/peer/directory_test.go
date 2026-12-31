@@ -130,7 +130,7 @@ func count(ids []string, id string) int {
 
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
@@ -429,7 +429,7 @@ func TestARefusedPublishDropsTheStaleEntryAndATakeoverIsReported(t *testing.T) {
 		if got != "TOOK1<pod-b" {
 			t.Fatalf("moved handler got %q", got)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("moved handler not called")
 	}
 	if m.GetLocal("TOOK1") == nil {

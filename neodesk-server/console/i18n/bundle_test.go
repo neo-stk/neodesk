@@ -265,6 +265,21 @@ func TestValidCode(t *testing.T) {
 	}
 }
 
+// Two consoles share the folder: a language one of them deleted goes from
+// the other when it hears of it.
+func TestReloadForgetsADeletedLanguage(t *testing.T) {
+	dir := copyDir(t, "testdata/lang-upload")
+	h, _, _ := handlersFor(t, dir, time.Now())
+	other, _, _ := handlersFor(t, dir, time.Now())
+	if r := h.Bundle.Delete("de"); !r.Success {
+		t.Fatalf("Delete = %+v", r)
+	}
+	other.Reload("de")
+	if other.Bundle.Has("de") || other.Bundle.Meta("de") != nil || !other.Bundle.Has("en") {
+		t.Errorf("after the reload: %v", other.Bundle.Available().Keys())
+	}
+}
+
 func TestSaveWritesIndentedJSONAndReloads(t *testing.T) {
 	dir := copyDir(t, "testdata/lang-upload")
 	b, l := loaded(t, dir, "en")
@@ -465,6 +480,26 @@ func TestDelete(t *testing.T) {
 	}
 	if got := strings.Join(b.Available().Keys(), " "); got != "en pl de" {
 		t.Errorf("available after saving again: %q", got)
+	}
+}
+
+// A file the console may not look at is not deleted, and the language
+// stays.
+func TestDeleteSaysWhenTheFolderCannotBeRead(t *testing.T) {
+	dir := copyDir(t, "testdata/lang-upload")
+	b, _ := loaded(t, dir, "en")
+	if err := os.Chmod(dir, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if _, err := os.Stat(filepath.Join(dir, "de.json")); err == nil {
+		t.Skip("the folder's rights don't hold for this account")
+	}
+	if r := b.Delete("de"); r.Success || r.NotFound || r.Error == "" {
+		t.Errorf("Delete(de) = %+v", r)
+	}
+	if !b.Has("de") {
+		t.Error("de is gone from the list although its file stays")
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -72,6 +73,14 @@ func natReadTimeout() time.Duration {
 	return time.Duration(atomic.LoadInt64(&natReadNs))
 }
 
+// wsKeyExchange is the WebSocket subprotocol an app asks for to run the key
+// exchange of the TCP port on its WebSocket (docs/hybrid-encryption.md). An
+// answer that names it is followed by the server's KeyExchange. It takes
+// version 2 only, so every minimum an admin sets holds. Without the name,
+// from an app that doesn't ask or behind a proxy that drops the header, the
+// messages go as they are.
+const wsKeyExchange = "neodesk-kx"
+
 // newWSServer is the WebSocket signal listener (e.g., port 21118), WSS with
 // tlsCfg. RustDesk web clients connect there for the same signal protocol,
 // using raw protobuf in binary WS frames (no 2-byte TCP header).
@@ -117,7 +126,7 @@ func (s *Server) WSHandler() http.Handler { return http.HandlerFunc(s.handleWSUp
 // handleWSUpgrade upgrades an HTTP request to a WebSocket connection
 // and enters the signal message loop.
 func (s *Server) handleWSUpgrade(w http.ResponseWriter, r *http.Request) {
-	opts := &websocket.AcceptOptions{}
+	opts := &websocket.AcceptOptions{Subprotocols: []string{wsKeyExchange}}
 
 	// Secure-by-default origin validation:
 	// - if WS_ALLOWED_ORIGINS is set, use the explicit allowlist
@@ -156,8 +165,20 @@ func (s *Server) handleWSUpgrade(w http.ResponseWriter, r *http.Request) {
 
 	wsc := codec.NewWSConn(ws, s.ctx, remoteAddr)
 
+	var secure *tcpPunchConn
+	if ws.Subprotocol() == wsKeyExchange {
+		if err := crypto.NegotiateSecureWS(wsc, s.kp.PrivateKey, wsSignalFirstReadTimeout()); err != nil {
+			if !isNormalClose(err) {
+				log.Printf("[signal] WS handshake with %s failed: %v", remoteAddr, err)
+			}
+			wsc.Close()
+			return
+		}
+		secure = &tcpPunchConn{ws: wsc, createdAt: time.Now()}
+	}
+
 	// Persistent connection — read messages in a loop until close or error.
-	s.wsSignalLoop(wsc)
+	s.wsSignalLoop(wsc, secure)
 }
 
 // wsEffectiveRemoteAddr returns the client address for WS signal registration.
@@ -224,8 +245,9 @@ func isLoopbackOrigin(origin string) bool {
 
 // wsSignalLoop reads protobuf messages from a WS connection and dispatches them.
 // Unlike TCP (single request-response), WS connections stay open for streaming
-// heartbeats and bi-directional signaling.
-func (s *Server) wsSignalLoop(wsc *codec.WSConn) {
+// heartbeats and bi-directional signaling. secure is the connection as the
+// one a request came on when it ran the key exchange, else nil.
+func (s *Server) wsSignalLoop(wsc *codec.WSConn, secure *tcpPunchConn) {
 	defer wsc.Close()
 	defer s.unregisterWSPunchConn(wsc.RemoteAddr(), wsc)
 
@@ -297,7 +319,7 @@ func (s *Server) wsSignalLoop(wsc *codec.WSConn) {
 			}
 			s.registerWSPunchConn(remoteAddr, wsc)
 			done := s.observeRendezvous(msg, "ws")
-			resp := s.handlePunchHoleRequestTCPWithHint(msg.GetPunchHoleRequest(), fakeAddr, peer.ConnWS)
+			resp := s.punchHoleRequestTCP(msg.GetPunchHoleRequest(), fakeAddr, peer.ConnWS, secure)
 			done(resp)
 			if resp != nil {
 				wsc.WriteMessage(resp)
@@ -332,7 +354,7 @@ func (s *Server) wsSignalLoop(wsc *codec.WSConn) {
 			}
 			s.registerWSPunchConn(remoteAddr, wsc)
 			done := s.observeRendezvous(msg, "ws")
-			resp := s.handleRequestRelayTCP(msg.GetRequestRelay(), fakeAddr, peer.ConnWS)
+			resp := s.requestRelayTCP(msg.GetRequestRelay(), fakeAddr, peer.ConnWS, secure)
 			done(resp)
 			if resp != nil {
 				wsc.WriteMessage(resp)
@@ -559,7 +581,7 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 			return nil, false
 		}
 
-		if s.keyedPeerMoves(id, existing, net.ParseIP(clientHost), peer.ConnWS) {
+		if s.keyedPeerMoves(id, existing, remoteAddr, peer.ConnWS) {
 			log.Printf("[signal] WS heartbeat for %s from new address %s: asking for its key before moving it", id, remoteAddr)
 			return registerPeerResponse(true), false
 		}
@@ -613,7 +635,7 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 		return nil, false
 	}
 
-	if storedPeerMoves(dbPeer, net.ParseIP(clientHost)) {
+	if s.storedPeerMoves(dbPeer, remoteAddr) || s.movesFromAnotherPod(id, remoteAddr, peer.ConnWS) {
 		log.Printf("[signal] WS heartbeat for stored peer %s from new address %s: asking for its key before registering it", id, remoteAddr)
 		return registerPeerResponse(true), false
 	}

@@ -2,6 +2,7 @@ package ndapi
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -140,7 +141,8 @@ func (h *handlers) helpList(ctx context.Context, filter *goapi.Object) (items []
 // helpRequest answers POST /api/nd/help-request {device_id, hostname,
 // message} from a device: the request goes to the API server, and the
 // console writes it into its audit log. The answer's request_id is the
-// API server's id, or a random UUID when the API server gave none.
+// API server's id, or a random UUID when the API server gave none. Past the
+// device's limit (cdap.MaxHelpRequests a minute) the answer is 429.
 func (h *handlers) helpRequest(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	deviceID, ok := jsreq.Prop(body, "device_id").(string)
@@ -163,6 +165,12 @@ func (h *handlers) helpRequest(w http.ResponseWriter, r *http.Request) {
 	res, err := h.d.GoAPI.Post(r.Context(), "/help/requests", goapi.Body(goapi.NewObject(
 		"device_id", device, "hostname", hostname, "message", message,
 	)))
+	var refused *goapi.Error
+	if errors.As(err, &refused) && refused.Status() == http.StatusTooManyRequests {
+		w.Header().Set("Retry-After", "60")
+		fail(w, r, http.StatusTooManyRequests, "Too many help requests from this device. Try again in a minute.")
+		return
+	}
 	if err != nil {
 		h.log.Warn("Help request Go proxy failed:", err)
 	} else if data := res.Data(); goapi.Truthy(data) {

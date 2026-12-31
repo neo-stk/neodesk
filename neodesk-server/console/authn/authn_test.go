@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -379,9 +380,38 @@ func TestReadAdminCredentialsFile(t *testing.T) {
 	if got := s.credentialDirs(); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("folders %v, want %v", got, want)
 	}
-	s.windows = true
-	if got := s.credentialDirs(); len(got) != len(want)+4 || got[len(got)-4] != `C:\NeoDesk` || got[len(got)-1] != `C:\RustDesk\data` {
-		t.Errorf("folders on Windows: %v", got)
+}
+
+// On Windows a folder below C:\ is read when it has the file and may be
+// used. The Linux names, /opt and /.dockerenv, are not looked at.
+func TestCredentialDirsOnWindows(t *testing.T) {
+	files := newMemFS()
+	for _, path := range []string{"/.dockerenv", "/opt/neodesk/.admin_credentials",
+		filepath.Join(`C:\NeoDesk\data`, ".admin_credentials"), filepath.Join(`C:\RustDesk`, ".admin_credentials")} {
+		files.place(fileVector{Path: path, Content: "Admin Password: x\n"})
+	}
+	defer func(f func(string, string) bool) { usable = f }(usable)
+	usable = func(path, setting string) bool {
+		return setting == "" && path != filepath.Join(`C:\RustDesk`, ".admin_credentials")
+	}
+	want := []string{"/keys", filepath.Join("/keys", "data"), "/data", `C:\NeoDesk\data`}
+	if got := credentialDirsFor(files, Settings{KeysPath: "/keys", DataDir: "/data"}, true); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("folders %v, want %v", got, want)
+	}
+}
+
+// A folder the settings name is not asked about once more by its fixed name.
+func TestCredentialDirsNamedBySettings(t *testing.T) {
+	files := newMemFS()
+	files.place(fileVector{Path: filepath.Join(`C:\RustDesk`, ".admin_credentials"), Content: "Admin Password: x\n"})
+	defer func(f func(string, string) bool) { usable = f }(usable)
+	usable = func(path, _ string) bool {
+		t.Errorf("asked about %s", path)
+		return false
+	}
+	want := []string{`c:\rustdesk`, filepath.Join(`c:\rustdesk`, "data")}
+	if got := credentialDirsFor(files, Settings{KeysPath: `c:\rustdesk`}, true); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("folders %v, want %v", got, want)
 	}
 }
 

@@ -349,3 +349,23 @@ func TestWaitMailFollowsTheRecipientsFormats(t *testing.T) {
 		t.Fatalf("no mail to the admin: %d mails", len(sent.list))
 	})
 }
+
+// TestAWholeQuoteHasNoEllipsis: a short message with many line breaks is
+// quoted whole, so nothing follows it.
+func TestAWholeQuoteHasNoEllipsis(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	if err := chatstore.Ensure(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	st := chatstore.New(db, time.Now)
+	msg, err := st.Post(ctx, chatstore.Message{ConversationID: "dev1", From: chatstore.Device("dev1", ""), Text: "Hello" + strings.Repeat("\n", mailPreview) + "there"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := func(key string, _ map[string]any) string { return key }
+	m := NewHub(HubOptions{Store: st}).waitMail(ctx, chatstore.Conversation{ID: "dev1", LastMessageID: msg.ID}, "NeoDesk", "en", "", true, key, brandmail.In(time.UTC))
+	if m.Quote != "Hello there" {
+		t.Errorf("quote %q", m.Quote)
+	}
+}

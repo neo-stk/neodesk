@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 )
 
@@ -47,6 +48,9 @@ type FS interface {
 	// WriteFile replaces the file's content. A file it creates gets perm
 	// (less the process's umask); an existing file keeps its mode.
 	WriteFile(name string, data []byte, perm fs.FileMode) error
+	// WritePrivate is WriteFile with the mode 0600, and on Windows with an
+	// access list of its own for a file it creates (package private).
+	WritePrivate(name string, data []byte) error
 	// Chmod sets the file's mode, whatever the umask.
 	Chmod(name string, mode fs.FileMode) error
 	Remove(name string) error
@@ -64,6 +68,9 @@ func (osFS) Exists(name string) bool {
 func (osFS) ReadFile(name string) ([]byte, error) { return os.ReadFile(name) }
 func (osFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	return os.WriteFile(name, data, perm)
+}
+func (osFS) WritePrivate(name string, data []byte) error {
+	return private.Write(name, data)
 }
 func (osFS) Chmod(name string, mode fs.FileMode) error { return os.Chmod(name, mode) }
 func (osFS) Remove(name string) error                  { return os.Remove(name) }
@@ -234,6 +241,10 @@ type Options struct {
 	// instances of an installation share, so a code works once on all of
 	// them. Nil keeps them in memory.
 	KV cluster.KV
+	// WrongCodes caps the wrong two-factor codes of an account, together
+	// with the API server's sign-ins (api.Server.WrongCodes). Nil counts
+	// the console's alone.
+	WrongCodes *auth.WrongCodes
 }
 
 // Service is the console's sign-in service. It is safe for concurrent use.
@@ -280,7 +291,8 @@ type Service struct {
 	forceUsed bool
 	// kv holds per account the steps of the codes that signed it in
 	// (useTOTPStep)
-	kv cluster.KV
+	kv         cluster.KV
+	wrongCodes *auth.WrongCodes
 }
 
 // New returns a service. DB and GoAPI are required.
@@ -310,6 +322,10 @@ func New(opts Options) (*Service, error) {
 	}
 	if s.kv == nil {
 		s.kv = cluster.NewMemKV()
+	}
+	if s.wrongCodes = opts.WrongCodes; s.wrongCodes == nil {
+		s.wrongCodes = new(auth.WrongCodes)
+		s.wrongCodes.Share(s.kv)
 	}
 	s.tokenDays.Store(int64(s.set.TokenExpiryDays))
 	if s.log == nil {

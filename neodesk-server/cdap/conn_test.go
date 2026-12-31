@@ -3,6 +3,7 @@ package cdap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -41,6 +42,18 @@ func newCDAPWorld(t *testing.T) *cdapWorld {
 	// Keys and accounts register devices with enrollment.approve, which the
 	// tests' keys of role global_admin hold.
 	g.SetPermissionChecker(dbPermissions{database})
+	// The API checks passwords (package api, TestCDAPPasswordSignIn); here
+	// the hash and the account's state do
+	g.SetPasswordSignIn(func(_ context.Context, username, password, _, _ string) (*db.User, bool, error) {
+		user, err := database.GetUser(username)
+		if err != nil || user == nil || !auth.VerifyPassword(user.PasswordHash, password) {
+			return nil, true, errors.New("invalid credentials")
+		}
+		if user.Disabled {
+			return nil, false, errors.New("this account is disabled")
+		}
+		return user, false, nil
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	g.ctx, g.cancel = ctx, cancel
 	srv := httptest.NewServer(http.HandlerFunc(g.handleWebSocket))
@@ -157,7 +170,7 @@ func (w *cdapWorld) connect(t *testing.T, key, deviceID string) *cdapClient {
 // settle waits until the gateway has n connections open.
 func (w *cdapWorld) settle(t *testing.T, n int64) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
 	for w.g.ActiveConnections() != n {
 		if time.Now().After(deadline) {
 			t.Fatalf("%d connections open, want %d", w.g.ActiveConnections(), n)

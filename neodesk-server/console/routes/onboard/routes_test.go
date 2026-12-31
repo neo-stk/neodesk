@@ -2,6 +2,7 @@ package onboard_test
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -23,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
@@ -33,6 +35,17 @@ var roleIDs = map[string]int64{
 	"admin": 1, "super_admin": 2, "server_admin": 3, "global_admin": 4,
 	"operator": 5, "viewer": 6, "guest_issuer": 7,
 }
+
+// serverKeys are the key pair of a server, and serverKey is the public one,
+// which the key file of every world has. A world's running server has none
+// until a test sets it.
+var (
+	serverKeys = func() *crypto.KeyPair {
+		private := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
+		return &crypto.KeyPair{PrivateKey: private, PublicKey: private.Public().(ed25519.PublicKey)}
+	}()
+	serverKey = serverKeys.PublicKeyBase64()
+)
 
 // world is a console with its API server on one database, the client
 // packages in a folder, and a browser per role.
@@ -50,7 +63,9 @@ type world struct {
 	apiSrv *api.Server
 }
 
-func newWorld(t *testing.T, sdb *store.DB) *world {
+// newWorld starts a console on sdb. more is environment of the console, name
+// and value in turn.
+func newWorld(t *testing.T, sdb *store.DB, more ...string) *world {
 	t.Helper()
 	ctx := context.Background()
 	for role, id := range roleIDs {
@@ -81,9 +96,15 @@ func newWorld(t *testing.T, sdb *store.DB) *world {
 		}
 	}
 	data := t.TempDir()
+	if err := os.WriteFile(filepath.Join(data, "id_ed25519.pub"), []byte(serverKey+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	env := map[string]string{
 		"SESSION_SECRET":             "onboard-secret-0123456789abcdef0123456789abcdef",
 		"NEODESK_CLIENT_RELEASE_DIR": packages,
+	}
+	for i := 0; i+1 < len(more); i += 2 {
+		env[more[i]] = more[i+1]
 	}
 	// The app's requests come through a proxy on loopback, which names the
 	// scheme (X-Forwarded-Proto), as on a console behind a reverse proxy
@@ -95,6 +116,7 @@ func newWorld(t *testing.T, sdb *store.DB) *world {
 		Host: "127.0.0.1", NodeEnv: "development", DataDir: data,
 		UploadsDir: filepath.Join(data, "uploads"), LangDir: filepath.Join("..", "..", "static", "files", "lang"),
 		WebUIDir: filepath.Join(data, "no-build"), DefaultLanguage: "en",
+		PubKeyPath: filepath.Join(data, "id_ed25519.pub"),
 		Getenv:     func(key string) string { return env[key] },
 		TrustProxy: trust,
 	}
@@ -232,6 +254,89 @@ func TestInvitesNeedEnrollmentApprove(t *testing.T) {
 		res := w.browser(role).do(http.MethodPost, "/api/support/sessions", `{}`)
 		if res.status != want {
 			t.Errorf("support %q: %d %s, want %d", role, res.status, res.body, want)
+		}
+	}
+}
+
+// TestTheKeyOfAnInvite: an invite with an http link and its install script name
+// the key that the join answers, one with an https link names none.
+func TestTheKeyOfAnInvite(t *testing.T) {
+	w := newWorld(t, storetest.Migrated(t))
+	w.apiSrv.SetKeyPair(serverKeys)
+	admin := w.browser("admin")
+	for proto, want := range map[string]string{"http": serverKey, "https": ""} {
+		made := admin.do(http.MethodPost, "/api/onboard/invites", `{}`, "X-Forwarded-Proto", proto).json(t)
+		if link := str(made, "link"); !strings.HasPrefix(link, proto+"://") || str(made, "key") != want {
+			t.Errorf("%s: key %q, want %q (link %s)", proto, str(made, "key"), want, link)
+		}
+		script := w.app().do(http.MethodGet, "/join/"+str(made, "code")+"/install.sh", "", "X-Forwarded-Proto", proto)
+		if !strings.Contains(script.body, "\nKEY='"+want+"'\nAPI=''\n") || str(made, "api_server") != "" {
+			t.Errorf("%s: the script has another key than %q, or an API address on the link's host is named: %d %s", proto, want, script.status, script.body)
+		}
+		if proto == "https" {
+			continue
+		}
+		joined := w.app().do(http.MethodPost, "/api/onboard/join", `{"code":"`+str(made, "code")+`","device_id":"123456789","uuid":"u-1"}`)
+		if str(joined.json(t), "server", "key") != want {
+			t.Errorf("the join answers another key: %s", joined.body)
+		}
+	}
+}
+
+// TestAnInviteNamesOnlyTheRunningServersKey: the key file has a key, and the
+// running server names none or another one.
+func TestAnInviteNamesOnlyTheRunningServersKey(t *testing.T) {
+	other, err := crypto.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for what, keys := range map[string]*crypto.KeyPair{"no key": nil, "another key": other} {
+		w := newWorld(t, storetest.Migrated(t))
+		w.apiSrv.SetKeyPair(keys)
+		made := w.browser("admin").do(http.MethodPost, "/api/onboard/invites", `{}`).json(t)
+		if str(made, "key") != "" {
+			t.Errorf("%s: the invite names %q", what, str(made, "key"))
+		}
+		script := w.app().do(http.MethodGet, "/join/"+str(made, "code")+"/install.sh", "")
+		if !strings.Contains(script.body, "\nKEY=''\n") {
+			t.Errorf("%s: the script names a key: %s", what, script.body)
+		}
+	}
+}
+
+// TestTheAPIAddressOfAnInvite: an invite and its install script name the API
+// address that a join with the link answers, whatever host the console is open at,
+// and the key alone when that address is on the link's host.
+func TestTheAPIAddressOfAnInvite(t *testing.T) {
+	const link = "desk.lan:3375"
+	for _, c := range []struct {
+		name string
+		env  []string
+		// at is the host the console is open at
+		at       string
+		key, api bool
+	}{
+		{"an address of its own", []string{"RELAY_SERVERS", "192.168.1.5"}, "10.0.0.9:3375", true, true},
+		{"the host of the request, which is the link's", nil, link, true, false},
+		{"the host of the request, another one", nil, "10.0.0.9:3375", true, false},
+	} {
+		w := newWorld(t, storetest.Migrated(t), append(c.env, "PANEL_PUBLIC_URL", "http://"+link)...)
+		w.apiSrv.SetKeyPair(serverKeys)
+		made := w.browser("admin").do(http.MethodPost, "/api/onboard/invites", `{}`, "X-Forwarded-Host", c.at).json(t)
+		code, key, api := str(made, "code"), str(made, "key"), str(made, "api_server")
+		script := w.app().do(http.MethodGet, "/join/"+code+"/install.sh", "", "X-Forwarded-Host", c.at)
+		joined := w.app().do(http.MethodPost, "/api/onboard/join", `{"code":"`+code+`","device_id":"123456789","uuid":"u-1"}`, "X-Forwarded-Host", link).json(t)
+		if !strings.HasPrefix(str(made, "link"), "http://"+link+"/") {
+			t.Fatalf("%s: link %q", c.name, str(made, "link"))
+		}
+		if (key != "") != c.key || (api != "") != c.api {
+			t.Errorf("%s: the invite names key %q and API %q", c.name, key, api)
+		}
+		if answered := str(joined, "server", "api_server"); api != "" && api != answered || api == "" && !strings.HasPrefix(answered, "http://desk.lan:") {
+			t.Errorf("%s: the invite names the API %q, the join answers %q", c.name, api, answered)
+		}
+		if !strings.Contains(script.body, "\nKEY='"+key+"'\nAPI='"+api+"'\n") {
+			t.Errorf("%s: the script names something else than the invite: %d %s", c.name, script.status, script.body)
 		}
 	}
 }

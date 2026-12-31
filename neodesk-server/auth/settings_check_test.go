@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -62,4 +63,32 @@ func TestCheckGroupRoleMap(t *testing.T) {
 func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)
+}
+
+// Every address of an issuer must be allowed, as at a sign-in.
+func TestCheckIssuerAddresses(t *testing.T) {
+	public, private := net.ParseIP("203.0.113.7"), net.ParseIP("10.1.2.3")
+	allowed, err := newOIDCFetchPolicy("10.0.0.0/8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name   string
+		ips    []net.IP
+		policy oidcFetchPolicy
+		want   string
+	}{
+		{"public", []net.IP{public}, oidcFetchPolicy{}, ""},
+		{"public and private", []net.IP{public, private}, oidcFetchPolicy{}, "issuer_private"},
+		{"public and an allowed private one", []net.IP{public, private}, allowed, ""},
+		{"public and link-local", []net.IP{public, net.ParseIP("169.254.1.1")}, allowed, "issuer_not_allowed"},
+	} {
+		got := ""
+		if err := checkIssuerAddresses(c.ips, c.policy); err != nil {
+			got = err.Code
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
 }

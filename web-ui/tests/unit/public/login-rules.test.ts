@@ -152,10 +152,12 @@ describe('messages', () => {
 			auth: {
 				oidc_error: 'SSO failed.',
 				username_collision: 'Use your local password.',
-				sso_username_collision: 'The name belongs to another account.'
+				sso_username_collision: 'The name belongs to another account.',
+				oidc_address: 'An administrator has to confirm it.'
 			}
 		});
 		expect(oidcErrorText('username_collision')).toBe('The name belongs to another account.');
+		expect(oidcErrorText('sso_linked')).toBe('An administrator has to confirm it.');
 	});
 
 	test('too many attempts, no server, and the server message', () => {
@@ -163,6 +165,12 @@ describe('messages', () => {
 		expect(signInErrorText(new ApiError('Too many login attempts', 429), 'auth.login_failed')).toBe(
 			'Too many.'
 		);
+		expect(
+			signInErrorText(
+				new ApiError('Codes work again on Friday.', 429, { code: 'too_many_codes' }),
+				'auth.totp_invalid_code'
+			)
+		).toBe('Codes work again on Friday.');
 		expect(signInErrorText(new ApiError('x', 0), 'auth.login_failed')).toBe(clientMessages.network);
 		expect(signInErrorText(new ApiError('Invalid username or password.', 401), 'auth.login_failed')).toBe(
 			'Invalid username or password.'

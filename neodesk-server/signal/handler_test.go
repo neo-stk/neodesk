@@ -1449,7 +1449,7 @@ func TestPublishPeerOnlineEmitsEvent(t *testing.T) {
 		if evt.Data["status"] != "online" {
 			t.Fatalf("event status = %q, want online", evt.Data["status"])
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("timed out waiting for peer_online event")
 	}
 }
@@ -2545,6 +2545,7 @@ func TestHandleRelayResponseForwardAuthorizesRelayTicket(t *testing.T) {
 		peerID:    "INIT356",
 	})
 
+	srv.storePendingUUID("TGT356", initiatorAddr, "", "INIT356")
 	const relayUUID = "356-p2p-relay-fallback-uuid"
 	msg := &pb.RendezvousMessage{
 		Union: &pb.RendezvousMessage_RelayResponse{

@@ -151,12 +151,20 @@ func (s *Server) handleMeshDesktopTunnel(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	guestToken := strings.TrimSpace(r.URL.Query().Get("guest"))
+	var holds func() bool
 	if guestToken != "" {
-		grant, err := s.guestAccessStore().Validate(guestToken, peerID)
+		links := s.guestAccessStore()
+		// Every desktop uses the link once, but not one that can't open
+		take := links.Consume
+		if !s.meshGw.IsConnected(peerID) {
+			take = links.Validate
+		}
+		grant, err := take(guestToken, peerID)
 		if err != nil {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+			guestLinkRefused(w, http.StatusForbidden, err)
 			return
 		}
+		holds = func() bool { return links.StillHolds(guestToken, peerID) }
 		viewOnly = viewOnly || grant.ViewOnly
 		if grant.CreatedBy != "" {
 			username = grant.CreatedBy
@@ -173,7 +181,7 @@ func (s *Server) handleMeshDesktopTunnel(w http.ResponseWriter, r *http.Request)
 	if !strings.HasSuffix(relayBase, "/") {
 		relayBase += "/"
 	}
-	relayID, browserURL, err := s.meshGw.CreateDesktopTunnel(r.Context(), peerID, username, relayBase, record, viewOnly)
+	relayID, browserURL, err := s.meshGw.CreateDesktopTunnel(r.Context(), peerID, username, relayBase, record, viewOnly, holds)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -184,13 +192,15 @@ func (s *Server) handleMeshDesktopTunnel(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+// handleMeshShareCreate makes a guest link to the desktop of one mesh agent:
+// it is listed with the others, can be taken back and ends as they do.
+// POST /api/mesh/devices/{id}/share
 func (s *Server) handleMeshShareCreate(w http.ResponseWriter, r *http.Request) {
 	if s.meshGw == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
 		return
 	}
 	peerID := r.PathValue("id")
-	username := usernameFromRequest(r)
 	var body struct {
 		TTLMinutes int  `json:"ttl_minutes"`
 		ViewOnly   bool `json:"view_only"`
@@ -199,12 +209,16 @@ func (s *Server) handleMeshShareCreate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	token, err := s.meshGw.CreateShareGrant(peerID, username, body.TTLMinutes, body.ViewOnly, tokenOf(r))
+	if !s.meshGw.IsConnected(peerID) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "mesh agent not connected"})
+		return
+	}
+	token, _, err := s.makeGuestLink(r, []string{peerID}, body.TTLMinutes, body.ViewOnly, "", 0)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	path := "/remote/" + peerID + "?transport=mesh&mesh_share=" + token
+	path := "/remote/" + peerID + "?transport=mesh&guest=" + token
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"token":       token,
 		"path":        path,

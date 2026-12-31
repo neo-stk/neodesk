@@ -99,6 +99,15 @@ describe('devices, people, settings and things to do', () => {
 		expect(listDevices).toHaveBeenCalledTimes(1);
 	});
 
+	test('a list that failed to load is asked for again at the next search, the other one is kept', async () => {
+		const { findRecords } = await import('#lib/shell/frame-sources.ts');
+		listUsersForSearch.mockClear();
+		listDevices.mockRejectedValueOnce(new Error('offline'));
+		expect((await findRecords('office', 8)).items).toEqual([]);
+		expect((await findRecords('office', 8)).items.map((r) => r.code)).toEqual(['900100001']);
+		expect(listUsersForSearch).toHaveBeenCalledTimes(1);
+	});
+
 	test('people match name, email and role', async () => {
 		const { findRecords } = await import('#lib/shell/frame-sources.ts');
 		expect((await findRecords('example viewer', 8)).items).toEqual([

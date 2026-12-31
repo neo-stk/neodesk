@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -194,6 +195,11 @@ func appBody(id string, pk []byte) string {
 
 var ownKey, otherKey = bytes.Repeat([]byte{0x42}, 32), bytes.Repeat([]byte{0x43}, 32)
 
+// approvalOf is the body that approves the new key of a device.
+func approvalOf(key []byte) string {
+	return fmt.Sprintf(`{"key":"%x"}`, sha256.Sum256(key))
+}
+
 // A computer comes online with the key it waited with, a stock RustDesk
 // client that sends nothing but its key registration as well as a NeoDesk app
 // that registers with the API too. A device without a key comes online once an
@@ -213,7 +219,7 @@ func TestApprovedComputersRegisterTheirKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	in.register("NOKEYPC1", ownKey, pb.RegisterPkResponse_NOT_SUPPORT)
-	in.post("/api/onboard/devices/NOKEYPC1/key-request/approve", `{}`, http.StatusOK)
+	in.post("/api/onboard/devices/NOKEYPC1/key-request/approve", approvalOf(ownKey), http.StatusOK)
 
 	for _, id := range []string{"STOCKPC1", "NEODESK1", "NOKEYPC1"} {
 		in.register(id, otherKey, pb.RegisterPkResponse_NOT_SUPPORT)
@@ -238,7 +244,7 @@ func TestComputerWithANewKeyIsInAfterItsApproval(t *testing.T) {
 	}
 	in.register("RESETPC1", ownKey, pb.RegisterPkResponse_NOT_SUPPORT)
 	in.register("RESETPC1", bytes.Repeat([]byte{0x44}, 32), pb.RegisterPkResponse_NOT_SUPPORT)
-	in.post("/api/onboard/devices/RESETPC1/key-request/approve", `{}`, http.StatusOK)
+	in.post("/api/onboard/devices/RESETPC1/key-request/approve", approvalOf(ownKey), http.StatusOK)
 	in.register("RESETPC1", ownKey, pb.RegisterPkResponse_OK)
 }
 

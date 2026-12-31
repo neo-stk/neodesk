@@ -44,6 +44,7 @@ import (
 type tcpPunchConn struct {
 	conn      net.Conn              // underlying connection (plain mode)
 	secure    *crypto.SecureTCPConn // set when connection uses NaCl encryption
+	ws        *codec.WSConn         // a WebSocket that ran the key exchange, in place of the two
 	writeMu   sync.Mutex
 	createdAt time.Time // M2: track creation time for TTL eviction
 	peerID    string    // set after RegisterPk on this TCP session
@@ -104,6 +105,9 @@ type pendingPunch struct {
 
 // writeProto sends a protobuf message, using encryption if the connection is secure.
 func (pc *tcpPunchConn) writeProto(msg *pb.RendezvousMessage) error {
+	if pc.ws != nil {
+		return pc.ws.WriteMessage(msg)
+	}
 	pc.writeMu.Lock()
 	defer pc.writeMu.Unlock()
 	if pc.secure != nil {
@@ -658,6 +662,7 @@ func (s *Server) serveUDP() {
 			continue
 		}
 
+		s.heardDirectly(raddr)
 		s.noteUDPSource(raddr)
 		s.recoverMessagePanic("UDP", raddr.String(), func() { s.handleUDPMessage(msg, raddr) })
 	}
@@ -1101,8 +1106,8 @@ func (s *Server) unregisterWSPunchConn(addr string, wsc *codec.WSConn) {
 // ip:port key first. Falls back to FindWSByIP only when exactly one WS peer
 // shares that IP (legacy register-only sessions).
 func (s *Server) forwardToWSInitiator(initiatorAddr string, msg *pb.RendezvousMessage) bool {
-	// A caller secret goes only over a secure TCP connection or the
-	// console's bridge, never over a client's WebSocket
+	// A caller secret goes only to the connection its request came on
+	// (carriesSecret), never to one found by its address
 	stripCallerSecret(msg)
 	normAddr := normalizeAddrKey(initiatorAddr)
 	if val, ok := s.wsPunchConns.Load(normAddr); ok {
@@ -1445,7 +1450,7 @@ func (s *Server) storePendingRelay(targetID string, correlationAddr, advertisedA
 
 // storePendingRelayFor is storePendingRelay for a punch request with the
 // console account behind it, the console session its proof named and the
-// connection it came on (nil for UDP or WebSocket).
+// connection it came on (nil for UDP or a WebSocket without the key exchange).
 func (s *Server) storePendingRelayFor(targetID string, correlationAddr, advertisedAddr *net.UDPAddr, uuid, initiatorID string, account int64, consoleSession string, from *tcpPunchConn) {
 	if targetID == "" && uuid == "" {
 		return

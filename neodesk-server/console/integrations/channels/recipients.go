@@ -2,6 +2,7 @@ package channels
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
@@ -177,18 +178,115 @@ type Name struct {
 	Name    string `json:"name"`
 	Kind    string `json:"kind"`
 	Enabled bool   `json:"enabled"`
+	// ScopeType and ScopeID are the organization or device group the
+	// channel is limited to, ScopeName its name; "" for no limit.
+	ScopeType string `json:"scope_type"`
+	ScopeID   string `json:"scope_id"`
+	ScopeName string `json:"scope_name"`
 }
 
-// Names are the notification channels, by name.
-func Names(ctx context.Context, s *integrations.Service) ([]Name, error) {
+// Reach reports whether an account may send to a channel; nil lets every
+// channel through.
+type Reach func(t *integrations.Target) (bool, error)
+
+// Names are the notification channels within reach, by name.
+func Names(ctx context.Context, s *integrations.Service, reach Reach) ([]Name, error) {
 	ts, err := s.Targets(ctx, Kinds...)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Name, 0, len(ts))
 	for _, t := range ts {
-		out = append(out, Name{ID: t.ID, Name: t.Name, Kind: t.Kind, Enabled: t.Enabled})
+		if reach != nil {
+			ok, err := reach(t)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+		}
+		n := Name{ID: t.ID, Name: t.Name, Kind: t.Kind, Enabled: t.Enabled, ScopeType: t.ScopeType, ScopeID: t.ScopeID}
+		if t.ScopeType != integrations.ScopeAll {
+			if n.ScopeName, err = scopeName(ctx, s.DB(), t); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, n)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out, nil
+}
+
+// scopeName is the name of a channel's organization or device group, its
+// id when it is gone.
+func scopeName(ctx context.Context, db *store.DB, t *integrations.Target) (string, error) {
+	query := `SELECT COALESCE(name, '') FROM organizations WHERE id = ?`
+	if t.ScopeType == integrations.ScopeDeviceGroup {
+		query = `SELECT COALESCE(name, '') FROM device_groups WHERE CAST(id AS TEXT) = ?`
+	}
+	var name string
+	err := db.QueryRow(ctx, query, t.ScopeID).Scan(&name)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	if name == "" {
+		name = t.ScopeID
+	}
+	return name, nil
+}
+
+// Unfit are the ids whose channel gets nothing from a workflow step of the
+// organization (empty for none) about the devices, because of what the
+// channel is limited to.
+func Unfit(ctx context.Context, s *integrations.Service, ids []string, org string, devices []string) ([]string, error) {
+	ev := integrations.Event{Type: integrations.WorkflowMessage, OrganizationID: org,
+		Data: map[string]any{"devices": strings.Join(devices, ", ")}}
+	var out []string
+	for _, id := range ids {
+		t, err := s.Target(ctx, id)
+		if errors.Is(err, integrations.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		takes, err := s.Takes(ctx, t, ev)
+		if err != nil {
+			return nil, err
+		}
+		if !takes {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+// Outside are the ids that name a channel out of reach, or an integration
+// that is no channel. An id that names nothing is none: nothing is sent to
+// it.
+func Outside(ctx context.Context, s *integrations.Service, ids []string, reach Reach) ([]string, error) {
+	if reach == nil {
+		return nil, nil
+	}
+	var out []string
+	for _, id := range ids {
+		t, err := s.Target(ctx, id)
+		if errors.Is(err, integrations.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		ok := IsKind(t.Kind)
+		if ok {
+			if ok, err = reach(t); err != nil {
+				return nil, err
+			}
+		}
+		if !ok {
+			out = append(out, id)
+		}
+	}
 	return out, nil
 }

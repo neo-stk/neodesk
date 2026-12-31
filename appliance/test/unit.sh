@@ -100,7 +100,16 @@ else
 fi
 
 codes=$work/root/etc/neodesk/setup-code
+# The API key takes the place of whatever has its name
+key=$work/root/opt/neodesk/.api_key
+mkdir -p "${key%/*}"
+ln -s "$work/elsewhere" "$key"
 run boot
+if [ -f "$key" ] && [ ! -L "$key" ] && [ ! -e "$work/elsewhere" ] && grep -qE '^[0-9a-f]{64}$' "$key"; then
+	pass "boot makes the API key as a file of its own"
+else
+	fail "the API key after boot: $(ls -l "$key" 2>&1)"
+fi
 code=$(cat "$codes")
 if [[ $code =~ ^[ACDEFGHJKMNPQRTUVWXY34679]{4}-[ACDEFGHJKMNPQRTUVWXY34679]{4}$ ]]; then
 	pass "boot creates setup code with unambiguous alphabet"

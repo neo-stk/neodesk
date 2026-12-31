@@ -306,3 +306,33 @@ func TestSameAddress(t *testing.T) {
 		}
 	}
 }
+
+// The person of a sign-on is the ID token's subject at this provider, for
+// this client. An issuer the provider's name does not say counts with the
+// subject.
+func TestExchangeCodeNamesThePerson(t *testing.T) {
+	const provider = "oidc " + oidcIssuer + " console"
+	for name, tc := range map[string]struct {
+		claims            map[string]any
+		userinfo          string
+		provider, subject string
+	}{
+		"the ID token's":   {map[string]any{"sub": "s1", "preferred_username": "anna"}, `{"sub":"s1","name":"Anna"}`, provider, "s1"},
+		"not userinfo's":   {map[string]any{"preferred_username": "anna"}, `{"sub":"s2"}`, "", ""},
+		"a trailing slash": {map[string]any{"sub": "s1", "iss": oidcIssuer + "/", "preferred_username": "anna"}, "", provider, "s1"},
+	} {
+		result, err := exchangeClaimsWithUserInfo(t, tc.claims, tc.userinfo)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		} else if result.Provider != tc.provider || result.Subject != tc.subject {
+			t.Errorf("%s: %q %q, want %q %q", name, result.Provider, result.Subject, tc.provider, tc.subject)
+		}
+	}
+	p := &OIDCProvider{discovery: &oidcDiscovery{Issuer: "https://login.example/{tenantid}/v2.0"}}
+	for tenant, want := range map[string]string{"t1": "https://login.example/t1/v2.0 s1", "t2": "https://login.example/t2/v2.0 s1"} {
+		provider, subject := p.personOf(map[string]any{"iss": "https://login.example/" + tenant + "/v2.0", "sub": "s1"}, OIDCConfig{ClientID: "console"})
+		if provider != "oidc https://login.example/{tenantid}/v2.0 console" || subject != want {
+			t.Errorf("tenant %s: %q %q", tenant, provider, subject)
+		}
+	}
+}

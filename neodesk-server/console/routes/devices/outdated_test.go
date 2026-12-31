@@ -36,3 +36,25 @@ func TestMarkHeadlessOutdated(t *testing.T) {
 		})
 	}
 }
+
+func TestDropDoneUpdate(t *testing.T) {
+	for _, c := range []struct {
+		name, state, about, runs string
+		kept                     bool
+	}{
+		{"the version before still runs", "failed", "1.7.3", "1.7.2", true},
+		{"installed by hand", "failed", "1.7.3", "1.7.3", false},
+		{"a newer one was installed", "rolled_back", "1.7.3", "27.1.0", false},
+		{"about no version", "cannot_update", "", "1.7.2", true},
+		{"still on trial", "updating", "1.7.3", "1.7.3", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			telemetry := goapi.NewObject("headless_update", goapi.NewObject("state", c.state, "version", c.about))
+			dropDoneUpdate(goapi.NewObject("version", c.runs, "telemetry", telemetry))
+			if telemetry.Has("headless_update") != c.kept {
+				t.Errorf("kept = %v, want %v", !c.kept, c.kept)
+			}
+		})
+	}
+	dropDoneUpdate(goapi.NewObject("version", "1.7.3"))
+}

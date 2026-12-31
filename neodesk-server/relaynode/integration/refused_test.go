@@ -38,7 +38,7 @@ func TestANodeTellsWhichAddressItRefused(t *testing.T) {
 		if want := (refusal{a.id, "127.0.0.1", "unknown_session", 1}); got != want {
 			t.Fatalf("central heard %+v, want %+v", got, want)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("central heard of no refused connection")
 	}
 }

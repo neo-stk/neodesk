@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // Deploy is how the binary was put in place (serverDeploy of the answer).
@@ -92,7 +94,7 @@ type InstallOptions struct {
 //
 // The answer is *InstallResult, or *NoChange when the release is what
 // runs. Every failure before the swap leaves the install as it was.
-func (s *Service) Install(ctx context.Context, o InstallOptions) (any, error) {
+func (s *Service) Install(ctx context.Context, o InstallOptions) (outcome any, err error) {
 	if s.opts.Kubernetes {
 		return nil, errors.New("In-app updates are off when several instances share the installation. Upgrade the release instead: " + s.DockerHint())
 	}
@@ -126,6 +128,8 @@ func (s *Service) Install(ctx context.Context, o InstallOptions) (any, error) {
 		return nil, ErrBusy
 	}
 	defer s.busy.Store(false)
+	s.failed.Store(nil)
+	defer func() { s.keepOutcome(o.SHA, err) }()
 	defer s.files.clearInProgress()
 	if s.opts.Commit == "" {
 		return nil, errNoBaseline
@@ -145,6 +149,22 @@ func (s *Service) Install(ctx context.Context, o InstallOptions) (any, error) {
 		return nil, fmt.Errorf("release %s is older than the running version %s", rel.Manifest.Version, s.opts.Version)
 	}
 	return s.installRelease(ctx, rel, "update", o.Backup)
+}
+
+// keepOutcome keeps why an install failed for InstallStatus: a proxy may
+// have cut off the request that would answer it. It stays in memory, so it
+// is there on a full disk too. An install that worked removes the stored
+// result before busy goes off: a rollback of the same release left one, and
+// the page would take it for this install's.
+func (s *Service) keepOutcome(sha string, err error) {
+	if err == nil {
+		s.files.clearResult()
+		return
+	}
+	s.failed.Store(&LastResult{
+		SavedAt: s.isoNow(), SHA: sha, Failed: []Failure{{File: "neodesk-server-update", Error: err.Error()}},
+		ServicesFailed: []ServiceFailure{}, ServicesRestarted: []string{},
+	})
 }
 
 // Repair installs the release of the running version again (the rebuild
@@ -283,7 +303,7 @@ func (s *Service) fetchBinary(ctx context.Context, rel *Release) (string, error)
 	if filepath.Dir(dir) != root || filepath.Dir(target) != dir {
 		return "", fmt.Errorf("the download path for %s is outside %s", rel.Asset.Path, root)
 	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := fixedpath.MkdirAll(dir, 0o750); err != nil {
 		return "", fmt.Errorf("create %s: %w", dir, err)
 	}
 	part := target + ".part"

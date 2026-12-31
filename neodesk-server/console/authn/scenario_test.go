@@ -209,6 +209,8 @@ func (m *memFS) WriteFile(name string, data []byte, perm fs.FileMode) error {
 	return nil
 }
 
+func (m *memFS) WritePrivate(name string, data []byte) error { return m.WriteFile(name, data, 0o600) }
+
 func (m *memFS) Chmod(name string, mode fs.FileMode) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -889,7 +891,17 @@ func (r *scenarioRun) call(step *stepVector) (any, error) {
 		}
 		return refusalOr(err, map[string]any{"secret": setup.Secret, "qrCode": setup.QRCode, "otpauthUrl": setup.OtpauthURL})
 	case "verifyAndEnableTotp":
-		codes, err := s.VerifyAndEnableTOTP(ctx, argInt(t, args[0]), argString(t, args[1]))
+		id, code := argInt(t, args[0]), argString(t, args[1])
+		codes, err := s.VerifyAndEnableTOTP(ctx, id, code)
+		if errors.Is(err, ErrTOTPAlreadyOn) {
+			// The recorded steps turn it on for an account that has it on.
+			// The step runs with it off, so the codes compare with the
+			// recording
+			on, off := r.db.Pick("1", "TRUE"), r.db.Pick("0", "FALSE")
+			mustExec(t, r.db, `UPDATE users SET totp_enabled = `+off+` WHERE id = ?`, id)
+			codes, err = s.VerifyAndEnableTOTP(ctx, id, code)
+			mustExec(t, r.db, `UPDATE users SET totp_enabled = `+on+` WHERE id = ?`, id)
+		}
 		return refusalOr(err, map[string]any{"recoveryCodes": codes})
 	case "verifyTotpCode":
 		return s.VerifyTOTPCode(ctx, argInt(t, args[0]), argString(t, args[1]))

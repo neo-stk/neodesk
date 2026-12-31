@@ -59,22 +59,15 @@ func (s *Service) hasLimit(ctx context.Context, user *session.User) bool {
 	return err != nil || !unlimited
 }
 
-// reads reports whether the bridge reads the account's frames.
-func (a *account) reads() bool {
-	if a == nil {
-		return false
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.readsLocked()
-}
-
+// readsLocked reports whether the bridge knows what the account opened on
+// either socket: its device scope or its role limits it.
 func (a *account) readsLocked() bool { return a.limited || !a.connect || !a.shell }
 
 // readsOn reports whether the bridge reads the account's frames on the
-// socket label: on /ws/relay only for a device scope. The kind of a
-// session is decided at the signal server's request on /ws/rendezvous,
-// which reaches the device; the relay pairs what signal announced.
+// socket label: on /ws/relay only for a device scope. On /ws/rendezvous it
+// reads those of every account and passes what the web client sends. The kind
+// of a session is decided at the signal server's request there, which reaches the
+// device; the relay pairs what signal announced.
 func (a *account) readsOn(label string) bool {
 	if a == nil {
 		return false
@@ -82,7 +75,7 @@ func (a *account) readsOn(label string) bool {
 	if label != "rendezvous" {
 		return a.limited
 	}
-	return a.reads()
+	return true
 }
 
 // mayOpen reports whether the account may send a request of this kind.

@@ -26,14 +26,17 @@ func (g *general) getTwoFactor(w http.ResponseWriter, r *http.Request) {
 // setTwoFactor answers PUT /api/settings/two-factor with {required}: true
 // makes two-factor sign-in mandatory for local accounts, which set it up
 // right after their next password sign-in; directory and single sign-on
-// accounts are left to their provider. A body without the value is
-// refused.
+// accounts are left to their provider. A body without the value, or
+// with one that is no boolean, is refused.
 func (g *general) setTwoFactor(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if refuseNothingToSave(w, r, body, "required") {
 		return
 	}
-	required := jsreq.Prop(body, "required") == true
+	required, ok := switchOf(w, r, body, "required")
+	if !ok {
+		return
+	}
 	if result, ok := g.setConfigs(r, []configPair{{authn.RequireTwoFactorKey, strconv.FormatBool(required)}}); !ok {
 		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), "Failed to save two-factor settings")})
 		return

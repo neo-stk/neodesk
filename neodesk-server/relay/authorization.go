@@ -152,6 +152,10 @@ func (r *AuthorizationRegistry) authorize(t Ticket) bool {
 	if _, used := r.used[uuid]; used {
 		return false
 	}
+	// A session that runs keeps its uuid
+	if _, live := r.live[uuid]; live {
+		return false
+	}
 	if ticket, exists := r.tickets[uuid]; exists {
 		same := ticket.initiatorID == initiatorID && ticket.targetID == targetID && ticket.account == account && ticket.session == session
 		if same && t.CallerSecretHash != "" {

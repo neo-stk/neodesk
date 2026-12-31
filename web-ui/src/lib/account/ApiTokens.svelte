@@ -55,17 +55,24 @@
 	let loadError = $state<string | null>(null);
 	let everyone = $state(false);
 
+	/** The list on its way; a newer one stops it */
+	let request: AbortController | null = null;
+
 	async function load(): Promise<void> {
 		if (!allowed) return;
+		request?.abort();
+		const { signal } = (request = new AbortController());
 		try {
-			tokens = await listApiTokens(everyone);
+			const list = await listApiTokens(everyone, signal);
+			if (signal.aborted) return;
+			tokens = list;
 			loadError = null;
 		} catch (err) {
+			if (signal.aborted) return;
 			tokens = [];
 			loadError = `${t('api_tokens.load_failed')} ${err instanceof Error ? err.message : ''}`.trim();
-		} finally {
-			loaded = true;
 		}
+		loaded = true;
 	}
 
 	$effect(() => {

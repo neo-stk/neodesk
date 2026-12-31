@@ -8,11 +8,18 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/scim"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -261,6 +268,71 @@ func TestAdminEntersTheAddressOfASignOnAccount(t *testing.T) {
 	}
 	setColumn(t, w, viewerID, "auth_provider", "saml")
 	expectHas(t, "saml by admin", w.As("admin").Do("PATCH", "/api/users/6", `{"email":"x@example.test"}`), 400, "single sign-on")
+}
+
+// The address an admin enters on a single sign-on account says whose it is:
+// the link to the person who had it goes, at once or once the address is
+// confirmed, and the audit log says so. Another spelling, an address taken
+// away and one SCIM sends leave the link.
+func TestTheAddressAnAdminEntersClearsTheLink(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		storetest.GoServerMigrate(t, sdb)
+		w, ctx := routetest.New(t, routetest.Options{DB: sdb}), context.Background()
+		admin, id := w.As("admin"), routetest.RoleIDs["viewer"]
+		about := strconv.FormatInt(id, 10)
+		setColumn(t, w, id, "auth_provider", "oidc")
+		entries := 0
+		check := func(what string, cleared bool, change func()) {
+			t.Helper()
+			if _, err := sdb.Exec(ctx, `UPDATE users SET sso_issuer = 'idp', sso_subject = 's1' WHERE id = ?`, id); err != nil {
+				t.Fatal(err)
+			}
+			change()
+			link, err := authn.SignOnLinkOf(ctx, sdb, id)
+			if err != nil || (link == db.SignOnLink{}) != cleared {
+				t.Errorf("%s: the link is %+v, %v", what, link, err)
+			}
+			if cleared {
+				entries++
+			}
+			if rows := strings.Join(auditRowsAbout(t, w, about), "\n"); strings.Count(rows, "signon_link_cleared|Cleared the single sign-on link of user: ") != entries {
+				t.Errorf("%s: want %d entries in\n%s", what, entries, rows)
+			}
+		}
+		give := func(address string) func() {
+			return func() {
+				t.Helper()
+				if got := admin.Do("PATCH", "/api/users/"+about, `{"email":"`+address+`"}`); got.Status != http.StatusOK {
+					t.Fatalf("giving %q: %d %s", address, got.Status, got.Body)
+				}
+			}
+		}
+		check("another address", true, give("anna@one.example"))
+		check("the same address", false, give("anna@one.example"))
+		check("another spelling", false, give("Anna@one.example"))
+		check("the unconfirmed address given again", true, func() {
+			if _, err := sdb.Exec(ctx, `INSERT INTO server_config (key, value) VALUES (?, 'x')`, db.SignOnAddressKey(id)); err != nil {
+				t.Fatal(err)
+			}
+			give("Anna@one.example")()
+		})
+		check("no address", false, give(""))
+		check("one SCIM sent", false, func() {
+			address := "anna@two.example"
+			if err := scim.NewStore(sdb, time.Now).SetProfile(ctx, id, &address, nil); err != nil {
+				t.Fatal(err)
+			}
+		})
+		check("one that was confirmed", true, func() {
+			token, _, err := lifecycle.New(sdb, nil).IssueEmailChange(ctx, id, "anna@three.example", "admin")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := w.SignedOut().Do("POST", "/api/auth/email-change/confirm", `{"token":"`+token+`"}`); got.Status != http.StatusOK {
+				t.Fatalf("confirming: %d %s", got.Status, got.Body)
+			}
+		})
+	})
 }
 
 // A272: without mail settings nothing can confirm a new address, so a

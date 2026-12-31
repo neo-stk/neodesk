@@ -40,6 +40,7 @@ var listed = map[string]string{
 
 var listedPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^/api/peer-key/[a-zA-Z0-9_-]{1,32}$`),
+	regexp.MustCompile(`^/api/peers/[a-zA-Z0-9_-]{6,16}$`),
 }
 
 var listedWritePatterns = map[*regexp.Regexp]string{

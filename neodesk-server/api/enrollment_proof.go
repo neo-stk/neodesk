@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -89,8 +90,15 @@ func (s *Server) verifyEnrollmentDeviceProof(r *http.Request, deviceID, incoming
 		return fmt.Errorf("invalid enrollment proof signature length")
 	}
 
-	payload := enrollmentProofPayload(r.Method, r.URL.Path, deviceID, canonicalKey, timestamp, nonce)
-	if !ed25519.Verify(ed25519.PublicKey(publicKey), payload, decodedSignature) {
+	signed := false
+	for _, path := range httpx.SignedPaths(r, r.URL.Path) {
+		payload := enrollmentProofPayload(r.Method, path, deviceID, canonicalKey, timestamp, nonce)
+		if ed25519.Verify(ed25519.PublicKey(publicKey), payload, decodedSignature) {
+			signed = true
+			break
+		}
+	}
+	if !signed {
 		return fmt.Errorf("invalid enrollment proof signature")
 	}
 	if !s.enrollmentNonceKeys().use(deviceID+":"+nonce, now) {

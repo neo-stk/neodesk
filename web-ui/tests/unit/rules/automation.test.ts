@@ -8,6 +8,7 @@ import {
 	labelFor,
 	ruleBody,
 	ruleValues,
+	runsForApps,
 	severityTone,
 	tabFrom,
 	truncate,
@@ -192,5 +193,27 @@ describe('date field rules', () => {
 	test('count in days and are checked once a day', () => {
 		expect(unitKey('date_field_within')).toBe('customfields.alert_days_unit');
 		expect(checkedWhenKey('date_field_within')?.key).toBe('customfields.alert_checked');
+	});
+});
+
+describe('rules on idle time', () => {
+	const idle = { ...ruleValues(null), name: 'Idle', condition_type: 'idle_duration' };
+
+	test('take "greater than" and ten minutes or more', () => {
+		expect(ruleBody({ ...idle, condition_value: 600 }).ok).toBe(true);
+		for (const v of [
+			{ condition_value: 599 },
+			{ condition_value: 7200, condition_op: 'lt' },
+			{ condition_value: 600, condition_op: 'gte' }
+		])
+			expect(ruleBody({ ...idle, ...v })).toEqual({ ok: false, field: 'condition_value' });
+	});
+
+	test('one stored with another condition keeps it while the rest changes', () => {
+		const v = { ...idle, condition_op: 'lt', condition_value: 120 };
+		const stored = { ...v, description: '' };
+		expect(runsForApps(v)).toBe(false);
+		expect(ruleBody({ ...v, name: 'Renamed' }, stored).ok).toBe(true);
+		expect(ruleBody({ ...v, condition_value: 60 }, stored).ok).toBe(false);
 	});
 });

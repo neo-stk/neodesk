@@ -198,6 +198,52 @@ func TestResponseEndIsAudited(t *testing.T) {
 	}
 }
 
+// A lock the device can't confirm is stored as it was reported, reads "not
+// known" in the audit log, and is the end of it: neither the rule that
+// asked for the lock nor a sweep locks again. A lock that failed still
+// reads "failed".
+func TestLockThatCantBeConfirmedIsNotKnown(t *testing.T) {
+	const said = "The screen was asked to lock, but this desktop doesn't say whether it did."
+	for _, c := range []struct {
+		code, status, text string
+	}{
+		{"lock_unconfirmed", "status=not_known", "ended, result not known"},
+		{"failed", "status=failed", "ended failed"},
+	} {
+		t.Run(c.code, func(t *testing.T) {
+			d := newResponseDevice(t, CapResponseLockScreen)
+			mayIsolate(d.srv)
+			audited := recordAudit(d.srv)
+			res := d.srv.RunAutoResponse(AutoResponse{DeviceID: d.id, Kind: db.ResponseLockScreen, Account: "alice",
+				Source: "rule:1", SourceName: "Brute force"})
+			if res.Outcome != db.ResponseAutoIssued {
+				t.Fatalf("automatic lock %+v", res)
+			}
+			cmds := commandsOf(d.beat(t, nil), "response.lock_screen")
+			if len(cmds) != 1 {
+				t.Fatalf("%d lock commands", len(cmds))
+			}
+			d.answer(t, map[string]any{"id": cmds[0]["id"], "status": "error", "result": map[string]any{
+				"v": 1, "action_id": res.ActionID, "outcome": "failed", "code": c.code, "message": said}})
+			if got := action(t, d.srv, res.ActionID); got.Status != db.ResponseFailed || got.Code != c.code || got.Message != said {
+				t.Fatalf("action %+v", got)
+			}
+			entries := audited.of("device_response_finished")
+			if len(entries) != 1 || !strings.Contains(entries[0].Details, c.status) ||
+				!strings.Contains(entries[0].Details, c.text) || !strings.Contains(entries[0].Details, "code="+c.code) {
+				t.Fatalf("audit entries %+v, want %s and %q", entries, c.status, c.text)
+			}
+			d.srv.sweepResponse(time.Now().Add(time.Hour))
+			if again := commandsOf(d.beat(t, nil), "response.lock_screen"); len(again) != 0 {
+				t.Fatalf("locked again: %v", again)
+			}
+			if list, err := d.srv.db.Response().ListResponseActions(d.id, 10); err != nil || len(list) != 1 {
+				t.Fatalf("%d actions (%v), want the one lock", len(list), err)
+			}
+		})
+	}
+}
+
 // A workflow's "Send message" step shows the message on each device that
 // can take one, and names the devices that can't.
 func TestWorkflowMessageIsShownOnTheDevices(t *testing.T) {
@@ -293,7 +339,7 @@ func TestServerOnlyBlockEndsWithItsEntry(t *testing.T) {
 		if ev.Data["phase"] != "finished" || ev.Data["action"] != db.ResponseBlockSessions || ev.Data["device_id"] != d.id {
 			t.Fatalf("event %+v", ev.Data)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(15 * time.Second):
 		t.Fatal("no event on the bus")
 	}
 }

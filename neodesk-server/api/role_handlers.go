@@ -16,6 +16,7 @@ import (
 	"sort"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 )
 
 // roleInfo describes a single role for the /api/roles response.
@@ -174,7 +175,8 @@ func (s *Server) handleListRolePermissionOverrides(w http.ResponseWriter, r *htt
 		}
 		overrides, err := s.db.ListRolePermissions(role)
 		if err != nil {
-			continue
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to read role permissions"})
+			return
 		}
 		for _, o := range overrides {
 			result = append(result, override{
@@ -239,6 +241,12 @@ func (s *Server) handleSetRolePermission(w http.ResponseWriter, r *http.Request)
 	if auth.IsSuperAdminRole(body.Role) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Cannot override super admin permissions"})
 		return
+	}
+	for _, f := range access.FixedPermissions(body.Role) {
+		if f.Permission == body.Permission {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": body.Permission + " is fixed for the role " + body.Role + " and cannot be changed"})
+			return
+		}
 	}
 
 	if err := s.db.SetRolePermission(body.Role, body.Permission, body.Granted); err != nil {

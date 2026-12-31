@@ -116,19 +116,12 @@ func (h *handlers) telemetryKey(w http.ResponseWriter, r *http.Request) {
 	for _, name := range hopByHop {
 		forward.Header.Del(name)
 	}
-	client := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0])
-	if client == "" {
-		client = r.Header.Get("X-Real-Ip")
-	}
-	if client == "" {
-		client = kit.ClientIP(r)
-	}
-	if client != "" {
-		if prior := r.Header.Get("X-Forwarded-For"); prior != "" {
-			forward.Header.Set("X-Forwarded-For", prior+", "+client)
-		} else {
-			forward.Header.Set("X-Forwarded-For", client)
-		}
+	// The API learns the client's address from the console alone, as in
+	// listen/forward.go
+	forward.Header.Del("X-Forwarded-For")
+	forward.Header.Del("X-Real-Ip")
+	if client := kit.ClientIP(r); client != "" {
+		forward.Header.Set("X-Forwarded-For", client)
 		forward.Header.Set("X-Real-Ip", client)
 	}
 	forward.Body = http.NoBody

@@ -115,20 +115,35 @@ func (s *Service) ResolvePublicKey(ctx context.Context) NullString {
 	if fromFile := s.GetPublicKey(); fromFile != "" {
 		return fromFile
 	}
+	return NullString(s.runningPublicKey(ctx))
+}
 
+// RunningPublicKey returns the key ResolvePublicKey gives out when the running
+// server names it as its own, else "".
+func (s *Service) RunningPublicKey(ctx context.Context) NullString {
+	key := s.ResolvePublicKey(ctx)
+	if string(key) != s.runningPublicKey(ctx) {
+		return ""
+	}
+	return key
+}
+
+// runningPublicKey is the key the server reports, "" without one. The answer
+// is kept for 30 seconds; a failed request is not.
+func (s *Service) runningPublicKey(ctx context.Context) string {
 	now := s.now().UnixMilli()
 	s.keyMu.Lock()
 	cached, at := s.goKey, s.goKeyAt
 	s.keyMu.Unlock()
 	if cached != "" && now-at < goKeyCacheTTL.Milliseconds() {
-		return NullString(cached)
+		return cached
 	}
 
 	fromGo := s.fetchPublicKeyFromGo(ctx)
 	s.keyMu.Lock()
 	s.goKey, s.goKeyAt = fromGo, now
 	s.keyMu.Unlock()
-	return NullString(fromGo)
+	return fromGo
 }
 
 // GetAPIKey reads the API key file. With masked set, a key shows "****"

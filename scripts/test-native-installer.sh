@@ -456,6 +456,7 @@ FAKE_SERVER
     press_enter() { :; }
     menu_choose() { MENU_CHOICE="$TEST_MENU_CHOICE"; printf '%s\n' "${_menu_items[@]}" > "$temp_dir/items"; }
     own_by_service_user() { printf '%s\n' "$*" >> "$owned"; }
+    prepare_service_account() { :; }
 
     local src="$RUSTDESK_PATH/db_v2.sqlite3" dst="$RUSTDESK_PATH/neodesk.sqlite3"
     printf 'db' > "$src"
@@ -576,6 +577,7 @@ FAKE_SERVER
     press_enter() { :; }
     menu_choose() { MENU_CHOICE="$TEST_MENU_CHOICE"; }
     own_by_service_user() { :; }
+    prepare_service_account() { :; }
     systemctl() { printf 'systemctl %s\n' "$*" >> "$calls"; }
     do_backup_silent() { printf 'full backup\n' >> "$calls"; }
 
@@ -869,6 +871,7 @@ FAKE_SERVER
     press_enter() { :; }
     menu_choose() { MENU_CHOICE="$TEST_MENU_CHOICE"; }
     own_by_service_user() { :; }
+    prepare_service_account() { :; }
     systemctl() { :; }
     psql() { printf 'psql %s|%s\n' "$*" "${PGPASSWORD-unset}" >> "$calls"; }
     # no_password WHERE: no call has the password s3/cr@t in its arguments,

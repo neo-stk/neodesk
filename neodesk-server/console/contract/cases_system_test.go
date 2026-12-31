@@ -17,6 +17,10 @@ func init() {
 	get := func(name, path string, query url.Values, roles ...contract.Role) contract.Case {
 		return contract.Case{Name: name, Path: path, Query: query, Roles: roles}
 	}
+	// The lines are the log of the instance
+	logs := func(name string, query url.Values, roles ...contract.Role) contract.Case {
+		return contract.Case{Name: name, Path: "/api/logs/recent", Query: query, Volatile: []string{"lines"}, Roles: roles}
+	}
 	exec := func(name string, body any, roles ...contract.Role) contract.Case {
 		return contract.Case{Name: name, Method: "POST", Path: "/api/system/exec", Body: body, Roles: roles}
 	}
@@ -28,15 +32,15 @@ func init() {
 		contract.Case{Name: "info", Path: "/api/system/info", Volatile: process},
 		contract.Case{Name: "info-other-spelling", Path: "/API/System/Info/", Volatile: process, Roles: few},
 
-		get("logs", "/api/logs/recent", nil),
-		get("logs-go", "/api/logs/recent", url.Values{"source": {"go"}, "limit": {"5"}}),
-		get("logs-other-source", "/api/logs/recent", url.Values{"source": {"kernel"}, "limit": {"100000"}}, few...),
-		get("logs-limit-not-a-number", "/api/logs/recent", url.Values{"limit": {"many"}}, few...),
-		get("logs-limit-negative", "/api/logs/recent", url.Values{"limit": {"-3"}, "source": {"go"}}, few...),
-		get("logs-source-twice", "/api/logs/recent", url.Values{"source": {"go", "console"}}, few...),
-		get("logs-source-as-list", "/api/logs/recent", url.Values{"source[]": {"go"}}, few...),
-		get("logs-source-as-object", "/api/logs/recent", url.Values{"source[name]": {"go"}}, few...),
-		get("logs-source-empty", "/api/logs/recent", url.Values{"source": {""}}, few...),
+		logs("logs", nil),
+		logs("logs-go", url.Values{"source": {"go"}, "limit": {"1"}}),
+		logs("logs-other-source", url.Values{"source": {"kernel"}, "limit": {"100000"}}, few...),
+		logs("logs-limit-not-a-number", url.Values{"limit": {"many"}}, few...),
+		logs("logs-limit-negative", url.Values{"limit": {"-3"}, "source": {"go"}}, few...),
+		logs("logs-source-twice", url.Values{"source": {"go", "console"}}, few...),
+		logs("logs-source-as-list", url.Values{"source[]": {"go"}}, few...),
+		logs("logs-source-as-object", url.Values{"source[name]": {"go"}}, few...),
+		logs("logs-source-empty", url.Values{"source": {""}}, few...),
 
 		// The rows of a table and the size of the file grow with what the
 		// suite did before

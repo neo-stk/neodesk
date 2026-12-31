@@ -475,6 +475,84 @@ func TestANewSessionForgetsTheKeyOfALeftoverTemporaryDevice(t *testing.T) {
 	})
 }
 
+// A quick support session runs only on the computer its app names with the
+// uuid the server has for the ID: the device's, or that of the computer that
+// waits for approval. What waits for another computer stays.
+func TestQuickSupportRunsOnTheComputerOfItsUUID(t *testing.T) {
+	onboardStores(t, func(t *testing.T, srv *Server) {
+		admit := func(id, uuid string) (int, onboardAnswer) {
+			t.Helper()
+			return onboardCall(t, srv, http.MethodPost, "/api/onboard/devices", map[string]any{
+				"device_id": id, "uuid": uuid, "hostname": "laptop", "temporary": true,
+			})
+		}
+		refused := func(what, id, uuid string) {
+			t.Helper()
+			if status, _ := admit(id, uuid); status != http.StatusForbidden {
+				t.Errorf("%s: %d, want 403", what, status)
+			}
+		}
+		set := func(key, value string) {
+			t.Helper()
+			if err := srv.db.SetConfig(key, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+		holds := func(what, key string, want bool) {
+			t.Helper()
+			if v, err := srv.db.GetConfig(key); err != nil || (v != "") != want {
+				t.Errorf("%s: %q %v, want it there: %v", what, v, err, want)
+			}
+		}
+
+		// The temporary device of another session
+		if status, out := admit("700000001", "uuid-1"); status != http.StatusOK || !out.Created {
+			t.Fatalf("first session: %d %+v", status, out)
+		}
+		if err := srv.db.UpdatePeerFields("700000001", map[string]string{"note": "first"}); err != nil {
+			t.Fatal(err)
+		}
+		refused("another session's device without a uuid", "700000001", "")
+		refused("another session's device with another uuid", "700000001", "uuid-2")
+		if p, _ := srv.db.GetPeer("700000001"); p == nil || p.Note != "first" {
+			t.Errorf("the first session's device changed: %+v", p)
+		}
+		if status, out := admit("700000001", "uuid-1"); status != http.StatusOK || !out.Created {
+			t.Errorf("the app starts again: %d %+v", status, out)
+		}
+		// One without a uuid is its session's while that runs
+		if status, _ := admit("700000002", ""); status != http.StatusOK {
+			t.Fatalf("session without a uuid: %d", status)
+		}
+		set(quickSupportDevicePrefix+"700000002", `{"session":"0123456789abcdef","grants":[]}`)
+		refused("a running session's device without a uuid", "700000002", "")
+
+		// A computer that waits for approval
+		set(pendingDevicePrefix+"700000003", `{"device_id":"700000003","uuid":"uuid-3","public_key":"`+newJoinKey(t).b64+`"}`)
+		refused("a waiting computer's ID", "700000003", "uuid-4")
+		refused("a waiting computer's ID without a uuid", "700000003", "")
+		holds("the waiting request", pendingDevicePrefix+"700000003", true)
+		if p, _ := srv.db.GetPeer("700000003"); p != nil {
+			t.Errorf("a device was made under the waiting computer's ID: %+v", p)
+		}
+		if status, out := admit("700000003", "uuid-3"); status != http.StatusOK || !out.Created {
+			t.Errorf("the waiting computer itself: %d %+v", status, out)
+		}
+		holds("its own request", pendingDevicePrefix+"700000003", false)
+
+		// An enrolled computer keeps the key that waits for approval
+		if err := srv.db.UpsertPeer(&db.Peer{ID: "700000005", UUID: "uuid-5", DeviceType: "neodesk"}); err != nil {
+			t.Fatal(err)
+		}
+		set(deviceKeyRequestPrefix+"700000005", `{"public_key":"x"}`)
+		refused("an enrolled computer's ID without a uuid", "700000005", "")
+		if status, out := admit("700000005", "uuid-5"); status != http.StatusOK || out.Created {
+			t.Errorf("quick support on an enrolled computer: %d %+v", status, out)
+		}
+		holds("the new key of the enrolled computer", deviceKeyRequestPrefix+"700000005", true)
+	})
+}
+
 // A revoked or blocked ID is refused at the join with a reason the console
 // and the client show, and no device is made for it (L550): the signal
 // server would refuse its registration for ever.
