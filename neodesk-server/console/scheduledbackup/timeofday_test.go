@@ -123,6 +123,31 @@ func TestWeeklyAtATimeOfDay(t *testing.T) {
 	wantSkip(t, s, "not_due")
 }
 
+func TestWeeklyAcrossClockChanges(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _, clk := newClockedService(t, berlin)
+	// Autumn clock change (2026-10-25): Monday 19 Oct 03:30 CEST -> Monday 26 Oct 03:30 CET
+	setClock(clk, at(t, berlin, "2026-10-18 10:00"))
+	mustSave(t, s, `{"enabled":true,"interval_hours":168,"time_of_day":"03:30"}`)
+	wantNext(t, s, at(t, berlin, "2026-10-19 03:30"))
+	setClock(clk, at(t, berlin, "2026-10-19 03:30"))
+	wantRun(t, s)
+	wantNext(t, s, at(t, berlin, "2026-10-26 03:30"))
+	setClock(clk, at(t, berlin, "2026-10-25 03:30"))
+	wantSkip(t, s, "not_due")
+
+	// Spring clock change (2026-03-29): Monday 23 Mar 03:30 CET -> Monday 30 Mar 03:30 CEST
+	s2, _, clk2 := newClockedService(t, berlin)
+	setClock(clk2, at(t, berlin, "2026-03-22 10:00"))
+	mustSave(t, s2, `{"enabled":true,"interval_hours":168,"time_of_day":"03:30"}`)
+	setClock(clk2, at(t, berlin, "2026-03-23 03:30"))
+	wantRun(t, s2)
+	wantNext(t, s2, at(t, berlin, "2026-03-30 03:30"))
+}
+
 func TestSavingOtherSettingsKeepsTheTime(t *testing.T) {
 	loc := time.UTC
 	s, _, clk := newClockedService(t, loc)

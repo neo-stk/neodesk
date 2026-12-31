@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
@@ -103,9 +104,10 @@ func backupOffsite(ctx context.Context, options offsiteConfig, dsn string) (stri
 	if err := stageRecoveryFiles(ctx, data, keys, options, cfg, panel, base, dsn, postgres); err != nil {
 		return "", fmt.Errorf("stage configuration and keys: %w", err)
 	}
-	hasRecordings, err := copyRecoveryDatabase(ctx, dsn, data, keys, postgres)
+	paths := settingsbackup.FileOptions(panel, dsn)
+	hasRecordings, err := copyRecoveryDatabase(ctx, dsn, data, keys, postgres, paths.ChatFilesDir, paths.AttachmentsDir)
 	if err != nil {
-		return "", fmt.Errorf("stage database and recordings: %w", err)
+		return "", fmt.Errorf("stage database and files: %w", err)
 	}
 	keyID, err := keyRepo.backup(ctx, keyDir)
 	if err != nil {

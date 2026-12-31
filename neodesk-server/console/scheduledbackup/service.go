@@ -802,8 +802,8 @@ func (s *Service) nextRun(c Config, status any) time.Time {
 		next = s.slotAfter(s.o.Now(), c.TimeOfDay)
 	}
 	if attempted {
-		gap := time.Duration(c.IntervalHours-24) * time.Hour
-		if after := s.slotAfter(time.UnixMilli(last).Add(gap), c.TimeOfDay); after.After(next) {
+		days := max(int(c.IntervalHours)/24-1, 0)
+		if after := s.slotAfter(time.UnixMilli(last).In(s.location()).AddDate(0, 0, days), c.TimeOfDay); after.After(next) {
 			next = after
 		}
 	}

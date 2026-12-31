@@ -112,3 +112,81 @@ func TestOffsiteNamesADamagedTable(t *testing.T) {
 		t.Errorf("error %v", err)
 	}
 }
+
+// Ticket and chat files are copied after the database: an upload writes its
+// file first, so whatever the copied database names was there.
+func TestOffsiteCopiesFilesAfterTheDatabase(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	server := filepath.Join(root, "server")
+	consoleDir := filepath.Join(root, "console")
+	consoleData := filepath.Join(root, "console-data")
+	attachments := filepath.Join(consoleDir, "data", "attachments")
+	chatFiles := filepath.Join(consoleDir, "data", "chat-files")
+	for _, dir := range []string{server, consoleData, attachments, chatFiles} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("NEODESK_ENV_FILE", "")
+	if err := os.WriteFile(filepath.Join(server, "id_ed25519"), []byte("server-key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dsn := filepath.Join(server, "db.sqlite3")
+	db, err := store.OpenSQLite(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(ctx, "CREATE TABLE ticket_attachments (storage_path TEXT NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{KeyFile: filepath.Join(server, "id_ed25519")}
+	panel := &consoleconfig.Config{ConsoleDir: consoleDir, DataDir: consoleData, EnvPath: filepath.Join(root, "absent.env")}
+
+	// 1. An attachment and chat file uploaded after stageRecoveryFiles but
+	// before copyRecoveryDatabase must still be present in the staged backup.
+	data, keys := filepath.Join(t.TempDir(), "data"), filepath.Join(t.TempDir(), "keys")
+	if err := stageRecoveryFiles(ctx, data, keys, offsiteConfig{}, cfg, panel, server, dsn, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(attachments, "receipt.pdf"), []byte("receipt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(chatFiles, "note.txt"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "INSERT INTO ticket_attachments VALUES ('/old/receipt.pdf')"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := copyRecoveryDatabase(ctx, dsn, data, keys, false, chatFiles, attachments); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(filepath.Join(data, "console/data/attachments/receipt.pdf")); err != nil || string(raw) != "receipt" {
+		t.Fatalf("staged attachment: %q %v", raw, err)
+	}
+	if raw, err := os.ReadFile(filepath.Join(data, "console/data/chat-files/note.txt")); err != nil || string(raw) != "hello" {
+		t.Fatalf("staged chat file: %q %v", raw, err)
+	}
+
+	// 2. A file that is gone doesn't keep the rest from being backed up.
+	if err := os.Remove(filepath.Join(attachments, "receipt.pdf")); err != nil {
+		t.Fatal(err)
+	}
+	data2, keys2 := filepath.Join(t.TempDir(), "data"), filepath.Join(t.TempDir(), "keys")
+	if err := stageRecoveryFiles(ctx, data2, keys2, offsiteConfig{}, cfg, panel, server, dsn, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := copyRecoveryDatabase(ctx, dsn, data2, keys2, false, chatFiles, attachments); err != nil {
+		t.Fatalf("a missing attachment stops the backup: %v", err)
+	}
+	copied, err := store.OpenSQLite(filepath.Join(data2, recoverySQLite))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer copied.Close()
+	if gone, err := missingRecoveryAttachments(ctx, copied, filepath.Join(data2, "console/data/attachments")); err != nil || len(gone) != 1 || gone[0] != "receipt.pdf" {
+		t.Errorf("missing attachments: %v (%v), want receipt.pdf", gone, err)
+	}
+}
