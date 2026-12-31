@@ -290,6 +290,70 @@ run_case "go-back-success" '
     grep -q "\"previous_version\":\"\"" "$NEODESK_DIR/updater/helper.json"
 '
 
+# 9b. After going back, the next update replaces a docker-compose.yml nobody
+# changed, and leaves one changed by hand (#1501). A snapshot of an older
+# manager has no record of the file.
+COMPOSE_BACK='
+    require_install() { return 0; }
+    server_version() { echo "neodesk-server 4.2.0"; }
+    compose() { return 0; }
+    compose_quiet() { return 0; }
+    docker() { return 0; }
+    restore_volumes() { return 0; }
+    wait_healthy() { return 0; }
+    remember_applied() { return 0; }
+    setup_host_updater() { return 0; }
+    fetch_compose_file() { cp "$NEODESK_DIR/release.yml" "$1"; }
+    release() { printf "services:\n  neodesk:\n    image: ghcr.io/neo-stk/neodesk:%s\n" "$1" > "$NEODESK_DIR/release.yml"; }
+    file="$NEODESK_DIR/docker-compose.yml"
+    ASSUME_YES=true
+    update() {
+        before=$(keep_settings)
+        release "$1"
+        write_compose_file 2>/dev/null
+        save_rollback_state "4.1.0" "sha256:oldimg" "ghcr.io/neo-stk/neodesk:4.1.0" "" "$before"
+        rm -rf "$before"
+    }
+    sha_of "$file" > "$NEODESK_DIR/.compose.sha256"
+'
+run_case "update-after-rollback-replaces-compose" "$COMPOSE_BACK"'
+    update 4.2.0
+    do_rollback >/dev/null 2>&1
+    grep -q "neodesk:4.1.0" "$file"
+    update 4.2.0
+    cmp "$file" "$NEODESK_DIR/release.yml"
+    [ ! -e "$file.new" ]
+'
+run_case "update-after-rollback-old-snapshot" "$COMPOSE_BACK"'
+    update 4.2.0
+    rm "$NEODESK_DIR/.rollback/.compose.sha256"
+    do_rollback >/dev/null 2>&1
+    update 4.2.0
+    cmp "$file" "$NEODESK_DIR/release.yml"
+'
+run_case "update-after-rollback-keeps-changes" "$COMPOSE_BACK"'
+    printf "# mine\n" >> "$file"
+    update 4.2.0
+    do_rollback >/dev/null 2>&1
+    update 4.2.0
+    grep -q "# mine" "$file"
+    cmp "$file.new" "$NEODESK_DIR/release.yml"
+    rm "$NEODESK_DIR/.rollback/.compose.sha256"
+    do_rollback >/dev/null 2>&1
+    update 4.2.0
+    grep -q "# mine" "$file"
+'
+# The release's file put in place by hand: later updates replace it again
+run_case "release-compose-by-hand-is-replaced-later" "$COMPOSE_BACK"'
+    printf "# old\n" >> "$file"
+    update 4.2.0
+    mv "$file.new" "$file"
+    update 4.2.0
+    update 4.3.0
+    grep -q "neodesk:4.3.0" "$file"
+    [ ! -e "$file.new" ]
+'
+
 # 10. Going back on PostgreSQL puts the database and the files back together:
 # both from a whole dump, neither without one or when the database refuses it (#1320).
 PG_BACK='

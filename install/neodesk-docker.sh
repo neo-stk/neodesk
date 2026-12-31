@@ -985,6 +985,7 @@ write_compose_file() {
         if [ -f "$record" ] && [ "$(sha_of "$dest")" != "$(cat "$record")" ]; then
             if cmp -s "$dest" "$new"; then
                 rm -f "$new"
+                sha_of "$dest" > "$record"
             else
                 mv "$new" "$dest.new"
                 warn "docker-compose.yml was changed by hand, so it stays. The release's file is $dest.new."
@@ -1423,7 +1424,9 @@ pull_image() {
                 "Or build it from a checkout of the repository: sudo bash <checkout>/install/neodesk-docker.sh --build"
         fi
         printf '%s\n' "$out" >&2
-        die "Pulling the image failed (output above)." "Check the internet connection and run this again."
+        # Its last line without the checksums, short enough for the console
+        out=$(printf '%s\n' "$out" | grep . | tail -n 1 | sed -E 's/@?sha256:[0-9a-f]{64}//g' | head -c 300 || true)
+        die "Pulling the image failed: $out" "Check the internet connection and run this again."
     fi
     if on_postgres; then
         compose pull --quiet postgres >/dev/null 2>&1 || true
@@ -2901,6 +2904,7 @@ save_rollback_state() {
     printf '%s\n' "$backup_file" > "$rdir/backup_file"
     [ -f "$before_dir/.env" ] && cp -a "$before_dir/.env" "$rdir/.env" || rm -f "$rdir/.env"
     [ -f "$before_dir/docker-compose.yml" ] && cp -a "$before_dir/docker-compose.yml" "$rdir/docker-compose.yml" || rm -f "$rdir/docker-compose.yml"
+    [ -f "$before_dir/.compose.sha256" ] && cp -a "$before_dir/.compose.sha256" "$rdir/.compose.sha256" || rm -f "$rdir/.compose.sha256"
 }
 
 clear_rollback_state() {
@@ -2989,7 +2993,19 @@ do_rollback() {
     compose stop -t 30 neodesk >/dev/null 2>&1 || true
 
     [ -f "$rdir/.env" ] && refuse_symlink "$rdir/.env" && cp -a "$rdir/.env" "$(env_file)"
-    [ -f "$rdir/docker-compose.yml" ] && refuse_symlink "$rdir/docker-compose.yml" && cp -a "$rdir/docker-compose.yml" "$(compose_file)"
+    if [ -f "$rdir/docker-compose.yml" ] && refuse_symlink "$rdir/docker-compose.yml"; then
+        # The record of docker-compose.yml goes back with it, or the next update
+        # takes the file for one changed by hand. A snapshot without the record:
+        # the update replaced the file, so nobody had changed it.
+        local record="$NEODESK_DIR/.compose.sha256" replaced=false
+        if [ -f "$record" ] && [ "$(sha_of "$(compose_file)")" = "$(cat "$record")" ]; then replaced=true; fi
+        cp -a "$rdir/docker-compose.yml" "$(compose_file)"
+        if [ -f "$rdir/.compose.sha256" ] && refuse_symlink "$rdir/.compose.sha256"; then
+            cp -a "$rdir/.compose.sha256" "$record"
+        elif [ "$replaced" = true ]; then
+            sha_of "$(compose_file)" > "$record"
+        fi
+    fi
 
     if [ -n "$prev_img" ] && [ -n "$prev_ref" ] && [ "${prev_ref#sha256:}" = "$prev_ref" ]; then
         docker tag "$prev_img" "$prev_ref" 2>/dev/null || true
