@@ -2901,6 +2901,45 @@ test_command_line_is_a_checked_binary() (
     place
     is_from v4.3.4 "an older one this run put in"
 
+    # The installer of a pre-release: the full release it put in, and that one
+    # again in a later run. An older binary somebody else put there is none
+    CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
+    mkdir -p "$TEST_DIR/releases/v4.4.0-rc.1" "$TEST_DIR/releases/v4.3.0"
+    server "$TEST_DIR/releases/v4.4.0-rc.1/neodesk-server-linux-amd64" 4.4.0-rc.1 "the candidate's"
+    server "$TEST_DIR/releases/v4.3.0/neodesk-server-linux-amd64" 4.3.0 "an old one's"
+    sign v4.4.0-rc.1 "$TEST_DIR/key.pem"
+    sign v4.3.0 "$TEST_DIR/key.pem"
+    VERSION=4.4.0-rc.1
+    cp -p "$rel/neodesk-server-linux-amd64" "$bin"
+    place
+    is_from v4.4.0-rc.1 "a pre-release's installer beside a binary it did not put in"
+    CHECKED_SERVER_SUM=$(file_sum "$bin") STAGED_SERVER_VERSION="neodesk-server 4.3.4"
+    place
+    is_from v4.3.4 "the full release a pre-release's installer put in"
+    CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
+    out=$(install_manager_command 2>&1)
+    is_from v4.3.4 "a later run of that installer"
+    cp -p "$TEST_DIR/releases/v4.3.0/neodesk-server-linux-amd64" "$bin"
+    out=$(install_manager_command 2>&1)
+    is_from v4.4.0-rc.1 "an old release somebody else put in the server's place"
+    # The same file that says it is an older release
+    cp -p "$rel/neodesk-server-linux-amd64" "$bin"
+    cp -p "$bin" "$CLI_COMMAND"
+    out=$(installed_version() { echo "neodesk-server 4.3.0"; }; install_manager_command 2>&1)
+    is_from v4.4.0-rc.1 "a file whose version is another release's"
+    # Put in without a release behind it, or with a list signed by another key
+    server "$bin" 4.3.4 "in no list"
+    CHECKED_SERVER_SUM=$(file_sum "$bin") STAGED_SERVER_VERSION="neodesk-server 4.3.4"
+    place
+    is_from v4.4.0-rc.1 "a full release's version on a binary in no list"
+    cp -p "$rel/neodesk-server-linux-amd64" "$bin"
+    sign v4.3.4 "$TEST_DIR/other.pem"
+    CHECKED_SERVER_SUM=$(file_sum "$bin")
+    place
+    is_from v4.4.0-rc.1 "a full release signed with another key"
+    sign v4.3.4 "$TEST_DIR/key.pem"
+    VERSION=4.3.4 CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
+
     server "$bin" 4.3.4 "in no list"
     CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
     place
