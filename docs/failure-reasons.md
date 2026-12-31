@@ -226,9 +226,9 @@ code and the language files say the same.
 
 | Part | English | German |
 | --- | --- | --- |
-| what | {name} is not verified. | |
-| why | Its organization refuses sessions until the computer has proven its security chip. | |
-| todo | Ask an administrator to check the computer on the Device verification page. | |
+| what | {name} is not verified. | {name} ist nicht verifiziert. |
+| why | Its organization refuses sessions until the computer has proven its security chip. | Die Organisation des Computers lehnt Sitzungen ab, bis er seinen Sicherheitschip nachgewiesen hat. |
+| todo | Ask an administrator to check the computer on the Device verification page. | Bitte einen Administrator, den Computer auf der Seite Geräteprüfung zu kontrollieren. |
 
 ## `client_too_old`
 
