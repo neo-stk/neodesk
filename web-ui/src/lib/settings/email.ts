@@ -5,7 +5,7 @@
  */
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { hostProblem } from './general.ts';
-import { wholeInRange } from './numbers.ts';
+import { wholeInRange } from '#lib/util/numbers.ts';
 
 export interface SmtpValues {
 	host: string;
@@ -64,12 +64,4 @@ export function smtpProblems(v: SmtpValues): Partial<Record<keyof SmtpValues & s
 	if (v.alert_email.some((a) => emailProblem(a)))
 		out.alert_email = tf('settings.email.err_alert_email', 'Enter email addresses separated by commas.');
 	return out;
-}
-
-/** The stored alert addresses as a list */
-export function splitEmails(raw: unknown): string[] {
-	return String(raw ?? '')
-		.split(/[\s,;]+/)
-		.map((e) => e.trim())
-		.filter(Boolean);
 }

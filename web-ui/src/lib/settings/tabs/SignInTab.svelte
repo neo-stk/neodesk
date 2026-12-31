@@ -61,7 +61,7 @@
 	import { SettingsDraft, saveAndConfirm, type Change } from '#lib/ui/settings/draft.svelte.ts';
 	import { DOCS_URL } from '#lib/util/links.ts';
 	import { partsWithChanges, saveInParts } from '../general.ts';
-	import { sessionProblems } from '../signin.ts';
+	import { sessionProblems, splitNetworks } from '../signin.ts';
 	import { passkeyRoles } from '../signin-roles.ts';
 	import { sourceInfo, sourceRow, type SourceInfo } from '../sources.ts';
 	import { errorText } from '#lib/util/error-text.ts';
@@ -138,11 +138,6 @@
 		String(v ?? '')
 			.split(',')
 			.filter(Boolean);
-	/** The entries of the allowed networks as the field holds them: one per line */
-	const entriesOf = (v: unknown) =>
-		String(v ?? '')
-			.split(/[\s,]+/)
-			.filter(Boolean);
 	const roleList = (v: unknown) =>
 		rolesOf(v)
 			.map((r) => roleLabel(r, t))
@@ -175,7 +170,7 @@
 			single_session: { label: t('settings.signin.single_session'), format: onOff },
 			allow_from: {
 				label: t('settings.signin.allow_from_title'),
-				format: (v) => entriesOf(v).join(', ') || tf('settings_ui.empty', 'empty')
+				format: (v) => splitNetworks(v).join(', ') || tf('settings_ui.empty', 'empty')
 			},
 			impersonation_mail: { label: t('settings.signin.impersonation_mail'), format: onOff },
 			inactive_on: { label: t('settings.inactive_label'), format: onOff },
@@ -284,7 +279,7 @@
 				required_roles: rolesOf(values.passkey_roles)
 			});
 		else if (part === 'single_session') await saveConsoleSessions(values.single_session);
-		else if (part === 'allow_from') await saveConsoleAllowFrom(entriesOf(values.allow_from).join('\n'));
+		else if (part === 'allow_from') await saveConsoleAllowFrom(splitNetworks(values.allow_from).join('\n'));
 		else if (part === 'impersonation') await saveImpersonationSettings(values.impersonation_mail);
 		else if (part === 'inactive')
 			await saveInactiveAccounts(values.inactive_on ? Number(values.inactive_days) : 0);

@@ -31,7 +31,6 @@
 		chosenZone,
 		clockPayload,
 		ntpServerProblem,
-		splitServers,
 		timeProblems,
 		zoneChoices,
 		zoneLabel,
@@ -62,6 +61,7 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
 	import '../side-rows.css';
+	import { splitCommas } from '#lib/util/lists.ts';
 
 	const allowed = can('server.config');
 
@@ -116,7 +116,7 @@
 			zone: inList ? zone : 'UTC',
 			// A saved zone the list doesn't have goes in the custom field
 			custom: inList ? '' : zone,
-			ntp_servers: splitServers(s?.ntp_servers ?? ''),
+			ntp_servers: splitCommas(s?.ntp_servers ?? ''),
 			max_skew_ms: Number(s?.max_skew_ms) || 2000,
 			require_synced_clock: s?.require_synced_clock !== false,
 			trust_os_ntp: s?.trust_os_ntp !== false
@@ -457,7 +457,7 @@
 					error={(draft.isChanged('ntp_servers') && !v.ntp_servers.length ? problems.ntp_servers : '') ||
 						(refused.ntp_servers ?? '')}
 					keyName={sources['clock.ntp_servers']?.env_var}
-					{...sourceRow(draft, 'ntp_servers', src('ntp_servers'), splitServers)}
+					{...sourceRow(draft, 'ntp_servers', src('ntp_servers'), splitCommas)}
 				>
 					{#snippet control(f)}
 						<ListEditor

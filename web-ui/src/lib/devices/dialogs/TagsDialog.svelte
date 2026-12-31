@@ -15,6 +15,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
 	import type { DeviceLike } from '../model.ts';
+	import { splitCommas } from '#lib/util/lists.ts';
 
 	type State = 'all' | 'some' | 'none';
 	interface Row {
@@ -57,10 +58,7 @@
 
 	/** Adds what is typed (commas split it); false when a tag is too long */
 	function addTyped(): boolean {
-		const parts = input
-			.split(',')
-			.map((s) => s.trim())
-			.filter(Boolean);
+		const parts = splitCommas(input);
 		if (!parts.length) return true;
 		for (const tag of parts) {
 			if (tag.length > 50) {

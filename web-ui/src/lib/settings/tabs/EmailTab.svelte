@@ -36,12 +36,13 @@
 	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
-	import { emailProblem, smtpProblems, splitEmails, type SmtpValues } from '../email.ts';
+	import { emailProblem, smtpProblems, type SmtpValues } from '../email.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
 	import SuperAdminOnly from '../SuperAdminOnly.svelte';
 	import '../side-rows.css';
 	import MailIntakePanel from './MailIntakePanel.svelte';
 	import MailsPanel from './MailsPanel.svelte';
+	import { splitList } from '#lib/util/lists.ts';
 
 	const allowed = can('server.config');
 
@@ -61,7 +62,7 @@
 			user: configured ? (c?.user ?? '') : '',
 			pass: configured ? (c?.pass ?? '') : '',
 			from: configured ? (c?.from ?? '') : '',
-			alert_email: configured ? splitEmails(c?.alert_email ?? '') : []
+			alert_email: configured ? splitList(c?.alert_email ?? '') : []
 		};
 	}
 
@@ -411,7 +412,7 @@
 						group
 						error={refused.alert_email ?? ''}
 						keyName={sources['smtp.alert_email']?.env_var}
-						{...sourceRow(draft, 'alert_email', src('alert_email'), splitEmails)}
+						{...sourceRow(draft, 'alert_email', src('alert_email'), splitList)}
 					>
 						{#snippet control(f)}
 							<ListEditor

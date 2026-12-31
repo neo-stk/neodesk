@@ -57,7 +57,6 @@
 		MAX_SLIDES,
 		fileProblem,
 		isHex,
-		moveSlide,
 		readableAccent,
 		type BrandingMode,
 		type LogoType,
@@ -71,6 +70,7 @@
 	import ThemePreview from '../ThemePreview.svelte';
 	import { readabilityText } from '../readability.ts';
 	import '../side-rows.css';
+	import { moved } from '#lib/util/lists.ts';
 
 	const canEdit = can('branding.edit');
 	const form = new AppearanceForm();
@@ -197,7 +197,7 @@
 	}
 
 	function move(i: number, by: -1 | 1) {
-		draft.values.login_slides = moveSlide($state.snapshot(draft.values.login_slides), i, by);
+		draft.values.login_slides = moved($state.snapshot(draft.values.login_slides), i, by);
 		const to = i + by;
 		queueMicrotask(() => {
 			const btn = document.getElementById(

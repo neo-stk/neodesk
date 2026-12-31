@@ -13,6 +13,7 @@ import type {
 	ScheduleInput,
 	ScheduleStatus
 } from '#lib/api/settings-system.ts';
+import { wholeInRange } from '#lib/util/numbers.ts';
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -406,19 +407,16 @@ export function scheduleBody(v: BackupValues): ScheduleInput {
 
 type Say = (key: string, fallback: string, params?: Record<string, string | number>) => string;
 
-const whole = (n: unknown, min: number, max: number): boolean =>
-	typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max;
-
 export type BackupErrors = Partial<Record<'retention_count' | 'destination_path' | 'updateKeep', string>>;
 
 /** Why a value is refused, by field; a schedule that is off is not checked */
 export function backupErrors(v: BackupValues, say: Say): BackupErrors {
 	const out: BackupErrors = {};
-	if (v.enabled && !whole(v.retention_count, 1, 365))
+	if (v.enabled && wholeInRange(v.retention_count, 1, 365) === null)
 		out.retention_count = say('settings.backup_tab.retention_error', 'Enter a whole number from 1 to 365.');
 	if (v.enabled && v.destination_type === 'path' && !v.destination_path.trim())
 		out.destination_path = say('backups_page.path_required', 'Enter the folder on the server.');
-	if (!v.updateKeep.all && !whole(v.updateKeep.count, 1, 1000))
+	if (!v.updateKeep.all && wholeInRange(v.updateKeep.count, 1, 1000) === null)
 		out.updateKeep = say('backups_page.update_keep_error', 'Enter a whole number from 1 to 1000.');
 	return out;
 }

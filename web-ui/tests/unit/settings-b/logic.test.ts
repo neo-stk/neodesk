@@ -35,14 +35,7 @@ import {
 	missingAreas,
 	showsReviewNote
 } from '../../../src/lib/settings-b/languages.ts';
-import {
-	chosenZone,
-	serversGiven,
-	skewValid,
-	zoneChoices,
-	zoneLabel,
-	zoneNow
-} from '../../../src/lib/settings-b/time.ts';
+import { chosenZone, skewValid, zoneChoices, zoneLabel, zoneNow } from '../../../src/lib/settings-b/time.ts';
 import { zoneOffset } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import {
@@ -122,8 +115,6 @@ describe('time zones', () => {
 		expect(skewValid(600001)).toBe(false);
 		expect(skewValid(0)).toBe(false);
 		expect(skewValid(Number.NaN)).toBe(false);
-		expect(serversGiven(' , pool.ntp.org')).toBe(true);
-		expect(serversGiven(' , ')).toBe(false);
 	});
 });
 

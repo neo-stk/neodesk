@@ -6,6 +6,7 @@
 
 import type { ComplianceRow, Resource, Task } from '#lib/api/fleet.ts';
 import { parseDate, wallClockInstant, wallClockText } from '#lib/i18n/format.ts';
+import { pick } from '#lib/util/lists.ts';
 
 export const FLEET_TABS = ['resources', 'tasks', 'builder', 'compliance'] as const;
 export type FleetTab = (typeof FLEET_TABS)[number];
@@ -31,7 +32,7 @@ export function withoutTaskFor(url: URL): URL {
 }
 
 export function tabFrom(param: string | null): FleetTab {
-	return (FLEET_TABS as readonly string[]).includes(param ?? '') ? (param as FleetTab) : 'resources';
+	return pick(param, FLEET_TABS, 'resources');
 }
 
 /** The URL for a tab, keeping other parameters (the old page always wrote ?tab=) */

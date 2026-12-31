@@ -9,6 +9,7 @@
  */
 
 import type { FileEntry, Sample, ServerPart, Service } from '#lib/api/serverManagement.ts';
+import { percent } from '#lib/util/numbers.ts';
 
 /* ── Tabs ── */
 
@@ -72,9 +73,7 @@ export function share(value: unknown): number {
 
 /** A disk's used share in percent (0 when the size is unknown) */
 export function diskShare(d: { size_bytes?: number | null; used_bytes?: number | null }): number {
-	const total = Number(d.size_bytes) || 0;
-	const used = Number(d.used_bytes) || 0;
-	return total > 0 ? (used / total) * 100 : 0;
+	return percent(Number(d.used_bytes) || 0, Number(d.size_bytes)) ?? 0;
 }
 
 /**

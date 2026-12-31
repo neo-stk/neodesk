@@ -5,6 +5,7 @@
  * helpers.
  */
 import { LIMITS } from '#lib/limits.ts';
+import { pick } from '#lib/util/lists.ts';
 
 export const COLOR_GROUPS = [
 	{
@@ -125,9 +126,6 @@ const n = (v: unknown, fallback: number): number => {
 	const x = Number(v);
 	return v === '' || v === null || v === undefined || !Number.isFinite(x) ? fallback : x;
 };
-const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
-	allowed.includes(v as T) ? (v as T) : fallback;
-
 const BG4: readonly BgType[] = ['none', 'color', 'gradient', 'image'];
 const BG_LOGIN: readonly BgType[] = ['inherit', 'none', 'color', 'gradient', 'image'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -438,19 +436,6 @@ export function paletteColors(
 		const c = palette?.[k];
 		if (c) out[k] = c;
 	}
-	return out;
-}
-
-/** Move a slide one place up (-1) or down (+1) */
-export function moveSlide(slides: readonly Slide[], index: number, by: -1 | 1): Slide[] {
-	const to = index + by;
-	if (to < 0 || to >= slides.length) return [...slides];
-	const out = [...slides];
-	const a = out[index];
-	const b = out[to];
-	if (!a || !b) return out;
-	out[index] = b;
-	out[to] = a;
 	return out;
 }
 

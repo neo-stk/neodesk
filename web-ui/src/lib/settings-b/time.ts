@@ -14,6 +14,7 @@ import {
 	zoneOffset
 } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { ipv4, ipv6 } from '#lib/util/address.ts';
 
 /**
  * The picker's zones: what the browser knows, the server's list, the saved
@@ -82,11 +83,6 @@ export function skewValid(ms: number): boolean {
 	return Number.isFinite(ms) && ms > 0 && ms <= 600000;
 }
 
-/** At least one time server; the server checks each name */
-export function serversGiven(list: string): boolean {
-	return list.split(',').some((s) => s.trim() !== '');
-}
-
 /* ── The draft of Settings › Time ── */
 
 export interface TimeValues {
@@ -100,32 +96,13 @@ export interface TimeValues {
 	[key: string]: unknown;
 }
 
-/** The stored time servers as a list (the server splits at commas) */
-export function splitServers(raw: unknown): string[] {
-	return String(raw ?? '')
-		.split(',')
-		.map((s) => s.trim())
-		.filter(Boolean);
-}
-
 const NTP_HOST = /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/;
-
-function isIP(text: string): boolean {
-	if (/^\d{1,3}(\.\d{1,3}){3}$/.test(text)) return text.split('.').every((n) => Number(n) <= 255);
-	if (!text.includes(':')) return false;
-	try {
-		new URL(`http://[${text}]/`);
-		return true;
-	} catch {
-		return false;
-	}
-}
 
 /** What is wrong with one time server ('' when nothing): a host name or an IP address (IsValidNTPServerEntry) */
 export function ntpServerProblem(entry: string): string {
 	const s = entry.trim();
 	if (!s) return '';
-	return s.length <= 253 && (isIP(s) || NTP_HOST.test(s))
+	return s.length <= 253 && (ipv4(s) || ipv6(s) || NTP_HOST.test(s))
 		? ''
 		: tf(
 				'settings.time.server_invalid',

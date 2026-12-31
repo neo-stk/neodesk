@@ -11,18 +11,12 @@ import { List, NumOrNull } from './lists.ts';
 import { KeyRequest } from './key-request.ts';
 import { DeviceServiceKey } from './service-keys.ts';
 import { SiteRef } from './sites.ts';
+import { splitCommas } from '#lib/util/lists.ts';
 
 const Str = Text;
 const Tags = v.pipe(
 	v.optional(v.nullable(v.union([v.array(v.string()), v.string()]))),
-	v.transform((t) =>
-		Array.isArray(t)
-			? t
-			: String(t ?? '')
-					.split(',')
-					.map((s) => s.trim())
-					.filter(Boolean)
-	)
+	v.transform((t) => (Array.isArray(t) ? t : splitCommas(t)))
 );
 export const DeviceGroupRow = v.looseObject({
 	id: v.optional(v.union([v.number(), v.string()])),

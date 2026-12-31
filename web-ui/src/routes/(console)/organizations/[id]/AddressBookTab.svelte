@@ -23,7 +23,6 @@
 		checkBookJson,
 		importDevices,
 		parseBook,
-		splitTags,
 		type Book
 	} from '#lib/people/orgs.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -46,6 +45,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { splitCommas } from '#lib/util/lists.ts';
 
 	let { orgId }: { orgId: string } = $props();
 
@@ -84,10 +84,10 @@
 		peers: v.peers.map((r) => ({
 			id: r.id.trim(),
 			alias: r.alias.trim(),
-			tags: splitTags(r.tags),
+			tags: splitCommas(r.tags),
 			extra: r.extra
 		})),
-		tags: splitTags(v.tags),
+		tags: splitCommas(v.tags),
 		extra: bookExtra
 	});
 
@@ -302,7 +302,7 @@
 	/>{/snippet}
 {#snippet idRead(row: Row)}<span class="mono">{row.id}</span>{/snippet}
 {#snippet aliasRead(row: Row)}{#if row.alias}{row.alias}{:else}<Empty />{/if}{/snippet}
-{#snippet tagsRead(row: Row)}{#if row.tags}<TagSet tags={splitTags(row.tags)} />{:else}<Empty
+{#snippet tagsRead(row: Row)}{#if row.tags}<TagSet tags={splitCommas(row.tags)} />{:else}<Empty
 		/>{/if}{/snippet}
 {#snippet passwordCell(row: Row)}{#if passwords}<BooleanStatus
 			value={!!row.id.trim() && passwords.has(row.id.trim())}
@@ -350,7 +350,7 @@
 			<States message={t('organizations.address_book_no_peers')} />
 		{/if}
 		<h3>{t('organizations.address_book_tags_label')}</h3>
-		{#if form.values.tags}<TagSet tags={splitTags(form.values.tags)} />{:else}<Empty />{/if}
+		{#if form.values.tags}<TagSet tags={splitCommas(form.values.tags)} />{:else}<Empty />{/if}
 	</section>
 {:else}
 	<form id={form.id} class="book" onsubmit={form.onsubmit} novalidate>

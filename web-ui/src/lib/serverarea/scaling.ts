@@ -6,7 +6,8 @@
 
 import { formatBitRate, formatWords, formatNumber, formatPercent } from '#lib/i18n/format.ts';
 import type { Capacity, Relay, Rule } from '#lib/api/scaling.ts';
-import { splitHostPort } from '#lib/settings/general.ts';
+import { splitCommas } from '#lib/util/lists.ts';
+import { splitHostPort } from '#lib/util/address.ts';
 
 /** ?tab= names the section to scroll to (old links used tabs) */
 export const SECTIONS: Record<string, string> = {
@@ -161,11 +162,7 @@ export function diagramProps(
 	mode: 'direct-first' | 'relay-only';
 } {
 	const runtime = mode?.runtime ?? {};
-	const relayRaw =
-		String(runtime.relay_servers || '')
-			.split(',')
-			.map((x) => x.trim())
-			.filter(Boolean)[0] || cfg.relay_server;
+	const relayRaw = splitCommas(runtime.relay_servers)[0] || cfg.relay_server;
 	const id = splitHostPort(cfg.server_id, 21116);
 	const relay = splitHostPort(relayRaw || cfg.server_id, 21117);
 	const relayOnly = mode?.mode === 'relay_only' || runtime.always_use_relay === true;

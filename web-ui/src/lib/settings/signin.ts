@@ -6,6 +6,8 @@
  */
 
 import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { isHttpUrl } from '#lib/util/address.ts';
+import { wholeInRange } from '#lib/util/numbers.ts';
 
 export interface PasswordRule {
 	id: 'length';
@@ -29,9 +31,7 @@ const typed = (v: unknown): number | null =>
 
 /** A whole number from min to max, or empty when empty may be */
 export function wholeIn(v: unknown, min: number, max: number, emptyOk = false): boolean {
-	const n = typed(v);
-	if (n === null) return emptyOk;
-	return Number.isInteger(n) && n >= min && n <= max;
+	return typed(v) === null ? emptyOk : wholeInRange(v, min, max) !== null;
 }
 
 export interface LdapValues {
@@ -437,10 +437,9 @@ export function privateNetworkProblem(entry: string): string {
 }
 
 /** The stored private networks as a list (the server splits at commas and spaces) */
-export function splitNetworks(raw: string): string[] {
+export function splitNetworks(raw: unknown): string[] {
 	return String(raw || '')
 		.split(/[\s,]+/)
-		.map((e) => e.trim())
 		.filter(Boolean);
 }
 
@@ -448,12 +447,7 @@ function urlProblem(raw: string): string | undefined {
 	const v = raw.trim();
 	if (!v) return undefined;
 	const wrong = check('url_invalid', 'Enter a full address that starts with https:// or http://.');
-	if (!/^https?:\/\//i.test(v) || /\s/.test(v)) return wrong;
-	try {
-		return new URL(v).hostname ? undefined : wrong;
-	} catch {
-		return wrong;
-	}
+	return /^https?:\/\//i.test(v) && !/\s/.test(v) && isHttpUrl(v) ? undefined : wrong;
 }
 
 /** What is wrong with single sign-on settings, by field; the networks are checked also while it is off */

@@ -9,17 +9,12 @@ import { collatorFor, formatPercent, parseDate } from '#lib/i18n/format.ts';
 import { platformId } from '#lib/devices/platform.ts';
 import type { Sentence } from './sentences.ts';
 import { pluralKey } from '#lib/i18n/i18n.svelte.ts';
+import { percent } from '#lib/util/numbers.ts';
 
 /** Disks and memory above this share count as almost full */
 export const FULL_PERCENT = 90;
 /** Rows in the side column's list of systems */
 export const OS_ROWS = 6;
-
-/** 0 to 100, or null without both numbers */
-export function percent(used: number | null, total: number | null): number | null {
-	if (!total || total <= 0 || used === null) return null;
-	return Math.max(0, Math.min(100, Math.round((used / total) * 100)));
-}
 
 export const memoryPercent = (r: InventoryRow) => percent(r.memory_used_bytes, r.memory_total_bytes);
 

@@ -252,7 +252,7 @@
 							{@const total = Number(d.size_bytes) || 0}
 							<dt>{t('server_mgmt.disk_label', { mount: d.mount || d.fs || '?' })}</dt>
 							<dd>
-								<span class="meter-box"><Meter value={share(diskShare(d))} high={80} /></span>
+								<span class="meter-box"><Meter value={diskShare(d)} high={80} /></span>
 								<span class="sub"
 									>{t('server_mgmt.disk_meta', {
 										used: formatBytes(Number(d.used_bytes) || 0),

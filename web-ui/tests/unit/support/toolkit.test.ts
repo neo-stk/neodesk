@@ -7,10 +7,8 @@ import {
 	diskPercent,
 	dnsRows,
 	groupFromHash,
-	inRange,
 	strength,
 	urlWithGroup,
-	validPort,
 	visibleGroups,
 	visibleTools,
 	withScheme
@@ -62,18 +60,6 @@ describe('tools per role', () => {
 });
 
 describe('input checks', () => {
-	test('ports and ranges', () => {
-		expect([
-			validPort(443),
-			validPort('22'),
-			validPort(0),
-			validPort(65536),
-			validPort('1.5'),
-			validPort('')
-		]).toEqual([true, true, false, false, false, false]);
-		expect([inRange(4, 4, 128), inRange(129, 4, 128), inRange('50', 10, 200)]).toEqual([true, false, true]);
-	});
-
 	test('a bare host gets https://', () => {
 		expect(withScheme('example.com')).toBe('https://example.com');
 		expect(withScheme(' http://a.b ')).toBe('http://a.b');

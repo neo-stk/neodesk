@@ -63,6 +63,7 @@ import {
 	type PictureField
 } from './appearance.ts';
 import { errorText } from '#lib/util/error-text.ts';
+import { readDataUrl } from '#lib/util/file.ts';
 
 /**
  * The draft: the appearance, the names of picture files waiting for Save,
@@ -92,20 +93,6 @@ export interface MergedClient {
 	clear_logo?: true;
 	icon?: { mime: string; data_base64: string };
 	clear_icon?: true;
-}
-
-/** Whether a logo file can be the client app's logo too (the client branding's own limits) */
-export function fitsClient(file: { size: number; type: string }): boolean {
-	return checkLogo(file) === null;
-}
-
-function readDataUrl(file: File): Promise<string> {
-	return new Promise((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onload = () => resolve(String(reader.result ?? ''));
-		reader.onerror = () => reject(reader.error ?? new Error('read'));
-		reader.readAsDataURL(file);
-	});
 }
 
 const BG_KIND: Record<string, string> = {
@@ -388,7 +375,7 @@ export class AppearanceForm {
 	/** A logo file waits for Save that the client app cannot take: it keeps its own logo */
 	get logoUnfitForClient(): boolean {
 		const logo = this.pendingLogo;
-		return !!logo && !!this.#extra && !fitsClient(logo);
+		return !!logo && !!this.#extra && checkLogo(logo) !== null;
 	}
 
 	/** An icon file waits for Save that the client app cannot take: it keeps its own icon */
@@ -464,7 +451,7 @@ export class AppearanceForm {
 		if (changed('colors.accent_blue')) out.accent_color = String(values['colors.accent_blue'] ?? '').trim();
 		const logo = this.pendingLogo;
 		// A file picked before the logo became a text, an icon or SVG code is no logo of the brand
-		if (logo && fitsClient(logo) && values.logo_type === 'image')
+		if (logo && checkLogo(logo) === null && values.logo_type === 'image')
 			out.logo = logoFromDataUrl(await readDataUrl(logo), logo.type);
 		// The logo was a picture and is none any more (NeoDesk's own, a text, an
 		// icon or SVG code again): the client app loses its logo too, when it has

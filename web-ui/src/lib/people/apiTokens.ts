@@ -7,6 +7,7 @@
 import type { ApiToken, Made } from '#lib/api/apiTokens.ts';
 import { dayKey, formatNumber, shiftDay } from '#lib/i18n/format.ts';
 import { pluralKey } from '#lib/i18n/i18n.svelte.ts';
+import { isAddressRange } from '#lib/util/address.ts';
 
 /** The roles that make and revoke API tokens (the server's admin roles) */
 export const TOKEN_ROLES: readonly string[] = ['super_admin', 'admin', 'global_admin', 'server_admin'];
@@ -31,33 +32,12 @@ export function latestExpiry(now: Date = new Date()): string {
 	return expiryDate(365, now);
 }
 
-/** Entries of the allow list as typed: one per line or separated by commas or spaces */
-export function parseAllowList(text: string): string[] {
-	return text
-		.split(/[\s,;]+/)
-		.map((s) => s.trim())
-		.filter(Boolean);
-}
-
-const IPV4 = /^(\d{1,3})(\.\d{1,3}){3}$/;
-
 /**
  * Entries the server will refuse, so the form can say so before sending:
  * not an IPv4 or IPv6 address, with or without a network size.
  */
 export function badAllowEntries(entries: readonly string[]): string[] {
-	return entries.filter((e) => {
-		const [addr = '', bits, extra] = e.split('/');
-		if (extra !== undefined) return true;
-		if (IPV4.test(addr)) {
-			const ok = addr.split('.').every((n) => Number(n) <= 255);
-			return !ok || (bits !== undefined && !(/^\d{1,2}$/.test(bits) && Number(bits) <= 32));
-		}
-		if (addr.includes(':') && /^[0-9a-fA-F:.]+$/.test(addr)) {
-			return bits !== undefined && !(/^\d{1,3}$/.test(bits) && Number(bits) <= 128);
-		}
-		return true;
-	});
+	return entries.filter((e) => !isAddressRange(e));
 }
 
 export type ApiTokenFilter = 'active' | 'all';

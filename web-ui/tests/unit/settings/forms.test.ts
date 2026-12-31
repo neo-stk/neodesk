@@ -16,12 +16,11 @@ import {
 	brandingPayload,
 	fileProblem,
 	fontStack,
-	moveSlide,
 	paletteColors,
 	textOn
 } from '#lib/settings/appearance.ts';
-import { connectionFacts, meshGroupIdValid, splitHostPort } from '#lib/settings/general.ts';
-import { wholeInRange } from '#lib/settings/numbers.ts';
+import { connectionFacts, meshGroupIdValid } from '#lib/settings/general.ts';
+import { wholeInRange } from '#lib/util/numbers.ts';
 import {
 	ldapFromServer,
 	ldapPayload,
@@ -84,21 +83,6 @@ describe('General', () => {
 		});
 		expect(conn({ mode: 'p2p_first', runtime: {} }).runtime).toEqual({ relayOnly: false, ms: '-' });
 		expect(conn({ mode: 'p2p_first' }).runtime).toBeNull();
-	});
-
-	test('addresses for the diagram', () => {
-		expect(splitHostPort('remote.example.com', 21116)).toEqual({ host: 'remote.example.com', port: 21116 });
-		expect(splitHostPort('remote.example.com:3000', 21116)).toEqual({
-			host: 'remote.example.com',
-			port: 3000
-		});
-		expect(splitHostPort('https://api.example.com:21114/x', 1)).toEqual({
-			host: 'api.example.com',
-			port: 21114
-		});
-		expect(splitHostPort('[2001:db8::1]:21117', 1)).toEqual({ host: '2001:db8::1', port: 21117 });
-		expect(splitHostPort('2001:db8::1', 9)).toEqual({ host: '2001:db8::1', port: 9 });
-		expect(splitHostPort('  ', 21117)).toEqual({ host: '', port: 21117 });
 	});
 });
 
@@ -222,13 +206,6 @@ describe('Appearance', () => {
 		const many = Array.from({ length: 12 }, (_x, i) => ({ ...DEFAULT_SLIDES[0]!, id: `s${i}` }));
 		const out = brandingPayload({ ...brandingFromServer({}), login_slides: many });
 		expect((out.login_slides as unknown[]).length).toBe(MAX_SLIDES);
-	});
-
-	test('moving slides', () => {
-		const s = DEFAULT_SLIDES.map((x) => ({ ...x }));
-		expect(moveSlide(s, 0, 1).map((x) => x.id)).toEqual(['remote', 'free', 'secure', 'platforms']);
-		expect(moveSlide(s, 0, -1).map((x) => x.id)).toEqual(['free', 'remote', 'secure', 'platforms']);
-		expect(moveSlide(s, 3, 1).map((x) => x.id)).toEqual(['free', 'remote', 'secure', 'platforms']);
 	});
 
 	test('palette colours for the custom fields, only the ones it has', () => {

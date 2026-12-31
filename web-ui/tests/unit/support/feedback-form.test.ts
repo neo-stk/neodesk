@@ -13,12 +13,10 @@ import {
 	cleanQuestion,
 	defaultQuestions,
 	firstProblem,
-	moveQuestion,
 	newQuestion,
 	questionProblem,
 	removeQuestion,
 	replaceQuestion,
-	switchedOn,
 	withKind,
 	type FeedbackQuestion
 } from '#lib/support/feedback-form.ts';
@@ -33,16 +31,6 @@ const labels = (list: readonly FeedbackQuestion[]) => list.map((x) => x.label);
 
 describe('the questions of the form', () => {
 	const list = [q('A', { id: 'q1' }), q('B', { id: 'q2' }), q('C', { id: 'q3' })];
-
-	test('a question moves by one place and keeps its id; at an end nothing moves', () => {
-		const up = moveQuestion(list, 2, -1);
-		expect(labels(up)).toEqual(['A', 'C', 'B']);
-		expect(up.map((x) => x.id)).toEqual(['q1', 'q3', 'q2']);
-		expect(labels(moveQuestion(list, 0, 1))).toEqual(['B', 'A', 'C']);
-		expect(labels(moveQuestion(list, 0, -1))).toEqual(['A', 'B', 'C']);
-		expect(labels(moveQuestion(list, 2, 1))).toEqual(['A', 'B', 'C']);
-		expect(labels(list)).toEqual(['A', 'B', 'C']);
-	});
 
 	test('remove and replace touch only their question', () => {
 		expect(labels(removeQuestion(list, 1))).toEqual(['A', 'C']);
@@ -61,14 +49,10 @@ describe('the questions of the form', () => {
 	});
 
 	test('switched on without questions, the form starts with a required rating and an optional long text', () => {
-		const defaults = () => defaultQuestions('How was the help?', 'Anything else?');
-		const started = switchedOn([], defaults);
-		expect(started).toEqual([
+		expect(defaultQuestions('How was the help?', 'Anything else?')).toEqual([
 			{ id: '', kind: 'rating', label: 'How was the help?', required: true, long: false, options: [] },
 			{ id: '', kind: 'text', label: 'Anything else?', required: false, long: true, options: [] }
 		]);
-		// Questions it has stay as they are
-		expect(labels(switchedOn(list, defaults))).toEqual(['A', 'B', 'C']);
 	});
 });
 

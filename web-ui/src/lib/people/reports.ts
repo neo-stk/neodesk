@@ -15,6 +15,7 @@ import {
 } from '#lib/i18n/format.ts';
 import { fieldLabel as keptFieldLabel } from '#lib/devicefields/words.ts';
 import { countPerDay } from './dates.ts';
+import { pick } from '#lib/util/lists.ts';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -681,7 +682,7 @@ interface StoredSchedule {
 }
 
 function knownFrequency(frequency: string): string {
-	return (SCHEDULE_FREQUENCIES as readonly string[]).includes(frequency) ? frequency : 'monthly';
+	return pick(frequency, SCHEDULE_FREQUENCIES, 'monthly');
 }
 
 /**

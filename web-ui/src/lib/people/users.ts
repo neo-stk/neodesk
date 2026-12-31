@@ -16,6 +16,7 @@ import {
 } from '#lib/state/custom-roles.svelte.ts';
 import { session } from '#lib/state/session.svelte.ts';
 import { pluralKey } from '#lib/i18n/i18n.svelte.ts';
+import { pick } from '#lib/util/lists.ts';
 
 /**
  * Roles in the order the picker shows them. "admin" is the older name of
@@ -231,14 +232,6 @@ export function usernameFromEmail(email: string): string {
 	return name;
 }
 
-/** "a, b; c d" → ['a', 'b', 'c', 'd'] (device IDs for direct access) */
-export function splitIds(text: string): string[] {
-	return text
-		.split(/[,;\s]+/)
-		.map((s) => s.trim())
-		.filter(Boolean);
-}
-
 /** Every ID is a device ID as the server takes it: letters, numbers and . _ - : @ */
 export function deviceIdsOk(ids: readonly string[]): boolean {
 	return ids.every((id) => /^[A-Za-z0-9._:@-]{1,64}$/.test(id));
@@ -379,7 +372,7 @@ export const INACTIVE_FILTERS = ['30', '60', '90', 'never'] as const;
 export type InactiveFilter = (typeof INACTIVE_FILTERS)[number];
 
 export function inactiveFilter(value: string | null | undefined): InactiveFilter | '' {
-	return (INACTIVE_FILTERS as readonly string[]).includes(value ?? '') ? (value as InactiveFilter) : '';
+	return pick(value, INACTIVE_FILTERS, '');
 }
 
 /**

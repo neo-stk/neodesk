@@ -11,6 +11,7 @@
 
 import type { AuditQuery, AuditRow } from '#lib/api/audit.ts';
 import { dayStart, shiftDay } from '#lib/i18n/format.ts';
+import { pick } from '#lib/util/lists.ts';
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -24,8 +25,7 @@ export type AuditTab = (typeof AUDIT_TABS)[number];
 
 /** ?tab= as a tab, anything else the audit log. The checks moved to /security-checks (lib/redirects.ts) */
 export function auditTab(value: string | null | undefined): AuditTab {
-	const v = value ?? '';
-	return (AUDIT_TABS as readonly string[]).includes(v) ? (v as AuditTab) : 'audit';
+	return pick(value, AUDIT_TABS, 'audit');
 }
 
 /** The security checks page (/security-checks): the checks and the hardening settings */

@@ -42,11 +42,9 @@
 		diskPercent,
 		dnsRows,
 		groupFromHash,
-		inRange,
 		strength,
 		TOOLS,
 		urlWithGroup,
-		validPort,
 		visibleGroups,
 		visibleTools,
 		withScheme,
@@ -54,6 +52,7 @@
 		type ToolId
 	} from '#lib/support/toolkit.ts';
 	import Tool from './Tool.svelte';
+	import { wholeInRange } from '#lib/util/numbers.ts';
 
 	// Every tool that posts is a write: with Toolkit at read only the reading ones stay
 	const tools = $derived(visibleTools(can, sectionWritable()));
@@ -134,7 +133,7 @@
 		clear('tcp-host', 'tcp-port');
 		const host = tcpHost.trim();
 		if (!host) return need('tcp-host', 'toolkit.need_host');
-		if (!validPort(tcpPort)) return need('tcp-port', 'toolkit.need_port');
+		if (wholeInRange(tcpPort, 1, 65535) === null) return need('tcp-port', 'toolkit.need_port');
 		const port = Number(tcpPort);
 		void run(tcpRun, async () => ({ ...(await tk.tcp(host, port)), address: `${host}:${port}` }));
 	}
@@ -146,7 +145,7 @@
 		clear('ssl-host', 'ssl-port');
 		const host = sslHost.trim();
 		if (!host) return need('ssl-host', 'toolkit.need_host');
-		if (!validPort(sslPort)) return need('ssl-port', 'toolkit.need_port');
+		if (wholeInRange(sslPort, 1, 65535) === null) return need('ssl-port', 'toolkit.need_port');
 		const port = Number(sslPort);
 		void run(sslRun, async () => ({ ...(await tk.ssl(host, port)), address: `${host}:${port}` }));
 	}
@@ -230,7 +229,7 @@
 	const pwdRun = $state(idle<tk.Password>());
 	function doPassword() {
 		clear('pwd-length');
-		if (!inRange(pwdLength, 4, 128)) return need('pwd-length', 'toolkit.need_length');
+		if (wholeInRange(pwdLength, 4, 128) === null) return need('pwd-length', 'toolkit.need_length');
 		void run(pwdRun, () =>
 			tk.password({
 				length: Number(pwdLength),
@@ -283,7 +282,7 @@
 	const logRun = $state(idle<{ source: tk.LogSource; lines: string[] }>());
 	function doLogs() {
 		clear('log-lines');
-		if (!inRange(logLines, 10, 200)) return need('log-lines', 'toolkit.need_lines');
+		if (wholeInRange(logLines, 10, 200) === null) return need('log-lines', 'toolkit.need_lines');
 		const source = logSource;
 		void run(logRun, async () => ({
 			source,

@@ -9,7 +9,8 @@
 import type { ConnectionMode, ConnectionModeSettings } from '#lib/api/settings.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { PartlySaved, type Change } from '#lib/ui/settings/draft.svelte.ts';
-import { wholeInRange } from './numbers.ts';
+import { ipv6, isHttpUrl } from '#lib/util/address.ts';
+import { wholeInRange } from '#lib/util/numbers.ts';
 
 export type GeneralPart = 'endpoints' | 'connection' | 'scope' | 'availability';
 
@@ -110,14 +111,6 @@ export const GENERAL_DEFAULTS: GeneralValues = {
 const LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 const DOTTED = /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/;
 
-function validIPv6(text: string): boolean {
-	try {
-		return new URL(`http://[${text}]/`).hostname.length > 2;
-	} catch {
-		return false;
-	}
-}
-
 /**
  * What is wrong with an ID or relay server address ('' when nothing): a
  * host name or an IP address alone, as the server stores it (serverinfo
@@ -133,7 +126,7 @@ export function hostProblem(raw: string): string {
 	);
 	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v) || v.includes('/')) return extra;
 	const bare = v.replace(/^\[(.*)\]$/, '$1');
-	if (bare.includes(':')) return validIPv6(bare) ? '' : v.startsWith('[') ? invalidHost() : extra;
+	if (bare.includes(':')) return ipv6(bare) ? '' : v.startsWith('[') ? invalidHost() : extra;
 	if (DOTTED.test(v)) return v.split('.').every((n) => Number(n) <= 255) ? '' : invalidHost();
 	const name = v.replace(/\.$/, '');
 	return name.length <= 253 && name.split('.').every((l) => LABEL.test(l)) ? '' : invalidHost();
@@ -154,13 +147,7 @@ export function apiUrlProblem(raw: string): string {
 		'settings.general.api_url_invalid',
 		'Use a full address that starts with https:// or http://, like https://api.example.com.'
 	);
-	if (!/^https?:\/\//i.test(v) || /\s/.test(v)) return wrong;
-	try {
-		const u = new URL(v);
-		return u.hostname ? '' : wrong;
-	} catch {
-		return wrong;
-	}
+	return /^https?:\/\//i.test(v) && !/\s/.test(v) && isHttpUrl(v) ? '' : wrong;
 }
 
 /** The problems of Settings › General by field; the wait counts only while direct connections are tried */
@@ -248,21 +235,6 @@ export function connectionFacts(d: ConnectionMode): ConnectionFacts {
 /** A mesh group ID as the hint asks for it: a short name without spaces (BUGS L384) */
 export function meshGroupIdValid(id: string): boolean {
 	return /^[A-Za-z0-9._-]{1,64}$/.test(id);
-}
-
-/** "host:port", "[v6]:port" or a URL to { host, port } */
-export function splitHostPort(value: string, fallbackPort: number): { host: string; port: number } {
-	const v = String(value || '')
-		.trim()
-		.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
-		.replace(/\/.*$/, '');
-	if (!v) return { host: '', port: fallbackPort };
-	const v6 = /^\[([^\]]+)\](?::(\d+))?$/.exec(v);
-	if (v6) return { host: v6[1] ?? '', port: v6[2] ? Number(v6[2]) : fallbackPort };
-	const parts = v.split(':');
-	if (parts.length === 2 && /^\d+$/.test(parts[1] ?? ''))
-		return { host: parts[0] ?? '', port: Number(parts[1]) };
-	return { host: v, port: fallbackPort };
 }
 
 /** "Saved: A, B." or '' when nothing was saved */

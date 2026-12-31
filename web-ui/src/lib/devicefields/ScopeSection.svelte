@@ -27,9 +27,10 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import FieldSheet from './FieldSheet.svelte';
-	import { moved, takenKeys } from './model.ts';
+	import { takenKeys } from './model.ts';
 	import { fieldLabel, typeName } from './words.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import { moved } from '#lib/util/lists.ts';
 
 	interface Props {
 		/** The section's element id (the settings search jumps to it) */

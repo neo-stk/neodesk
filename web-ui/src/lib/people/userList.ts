@@ -12,6 +12,7 @@
 import type { BulkResult, ConsoleUser, PendingInvite, UserOrg } from '#lib/api/users.ts';
 import type { SortState } from '#lib/ui/table.ts';
 import { filterInactive, filterUsers, inactiveFilter, providerOf, type InactiveFilter } from './users.ts';
+import { pick } from '#lib/util/lists.ts';
 
 /** The states of the state filter */
 export const STATE_FILTERS = [
@@ -64,22 +65,18 @@ export const EMPTY_VIEW: UserListView = {
 
 const PARAMS = ['search', 'role', 'org', 'state', '2fa', 'method', 'inactive', 'sort', 'dir'] as const;
 
-function oneOf<T extends string>(list: readonly T[], value: string | null): T | '' {
-	return (list as readonly string[]).includes(value ?? '') ? (value as T) : '';
-}
-
 /** The view a URL's query names */
 export function viewFromParams(params: Pick<URLSearchParams, 'get'>): UserListView {
 	const role = params.get('role')?.trim() ?? '';
 	const org = params.get('org')?.trim() ?? '';
-	const column = oneOf(SORT_COLUMNS, params.get('sort'));
+	const column = pick(params.get('sort'), SORT_COLUMNS, '');
 	return {
 		search: params.get('search')?.trim() ?? '',
 		role: /^[a-z0-9_]{1,47}$/.test(role) ? role : '',
 		org: org.length <= 100 ? org : '',
-		state: oneOf(STATE_FILTERS, params.get('state')),
-		twoFactor: oneOf(TWO_FACTOR_FILTERS, params.get('2fa')),
-		method: oneOf(METHOD_FILTERS, params.get('method')),
+		state: pick(params.get('state'), STATE_FILTERS, ''),
+		twoFactor: pick(params.get('2fa'), TWO_FACTOR_FILTERS, ''),
+		method: pick(params.get('method'), METHOD_FILTERS, ''),
 		inactive: inactiveFilter(params.get('inactive')),
 		sort: column ? { column, dir: params.get('dir') === 'desc' ? 'desc' : 'asc' } : null
 	};

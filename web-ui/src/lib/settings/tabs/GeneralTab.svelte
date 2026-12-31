@@ -63,7 +63,6 @@
 		generalProblems,
 		partFields,
 		saveInParts,
-		splitHostPort,
 		type GeneralPart,
 		type GeneralValues
 	} from '../general.ts';
@@ -71,6 +70,7 @@
 	import { onRestartCanceled, showRestartPrompt } from '../restart.svelte.ts';
 	import { sourceInfo, sourceRow, type SourceInfo } from '../sources.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import { splitHostPort } from '#lib/util/address.ts';
 
 	const canConfig = can('server.config');
 	const errText = (err: unknown) => errorText(err, t('errors.server_error'));

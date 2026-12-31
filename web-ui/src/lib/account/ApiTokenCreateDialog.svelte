@@ -16,13 +16,7 @@
 	import { createApiToken, tokenPermissions } from '#lib/api/apiTokens.ts';
 	import { dayKey, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import {
-		EXPIRY_DAYS,
-		badAllowEntries,
-		expiryDate,
-		latestExpiry,
-		parseAllowList
-	} from '#lib/people/apiTokens.ts';
+	import { EXPIRY_DAYS, badAllowEntries, expiryDate, latestExpiry } from '#lib/people/apiTokens.ts';
 	import { groupTitle, permLabel, permissionGroups } from '#lib/people/permissions.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -35,6 +29,7 @@
 	import States from '#lib/ui/States.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { FormError, createForm } from '#lib/ui/form.svelte.ts';
+	import { splitList } from '#lib/util/lists.ts';
 
 	let { onclose, oncreated }: { onclose: () => void; oncreated: (token: string, name: string) => void } =
 		$props();
@@ -72,7 +67,7 @@
 			allow: ''
 		},
 		validate: (v) => {
-			const bad = badAllowEntries(parseAllowList(v.allow));
+			const bad = badAllowEntries(splitList(v.allow));
 			return {
 				name: v.name.trim() ? undefined : t('common.name_required'),
 				date: v.expiry === 'date' && !v.date ? t('api_tokens.date_required') : undefined,
@@ -91,7 +86,7 @@
 					read_only: !scim && v.access === 'read',
 					...(scim ? { scope: 'scim' as const } : {}),
 					expires_at: v.expiry === 'date' ? v.date : expiryDate(Number(v.expiry)),
-					allow_list: parseAllowList(v.allow)
+					allow_list: splitList(v.allow)
 				});
 				oncreated(made.token, made.info.name);
 			} catch (err) {

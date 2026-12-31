@@ -4,7 +4,7 @@
  * status and filters, the pairing countdown, release errors, the branding
  * colours, logo checks and save body, and the links that leave the console.
  */
-import { afterEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { DeviceToken } from '#lib/api/tokens.ts';
 import { fill, isAdminRole, releaseError } from '#lib/clients/companion.ts';
 import {
@@ -18,14 +18,7 @@ import {
 	savedAt,
 	type BrandingValues
 } from '#lib/clients/branding.ts';
-import {
-	CLIENT_HOST_KEY,
-	isLocalHost,
-	nextSteps,
-	splitHostPort,
-	storedClientHost,
-	warnings
-} from '#lib/clients/keys.ts';
+import { isLocalHost, nextSteps, warnings } from '#lib/clients/keys.ts';
 import { externalLinks, isOutside } from '#lib/clients/links.ts';
 import { codeExpired, endsAt, remaining } from '#lib/clients/pairing.ts';
 import { around } from '#lib/clients/text.ts';
@@ -45,8 +38,6 @@ import {
 } from '#lib/clients/tokens.ts';
 
 describe('client setup', () => {
-	afterEach(() => sessionStorage.clear());
-
 	test('local addresses are the ones others cannot reach', () => {
 		for (const h of ['localhost', '127.0.0.1', '127.1.2.3', '::1', '[::1]', '0.0.0.0', ' LocalHost '])
 			expect(isLocalHost(h), h).toBe(true);
@@ -57,19 +48,6 @@ describe('client setup', () => {
 		expect(warnings('127.0.0.1', true)).toEqual({ local: true, qr: false });
 		expect(warnings('host.local', true)).toEqual({ local: false, qr: true });
 		expect(warnings('rd.example.org', false)).toEqual({ local: false, qr: false });
-	});
-
-	test('host and port for the diagram', () => {
-		expect(splitHostPort('rd.example.org:21116', 1)).toEqual({ host: 'rd.example.org', port: 21116 });
-		expect(splitHostPort('[fe80::1]:9000', 1)).toEqual({ host: 'fe80::1', port: 9000 });
-		expect(splitHostPort('[fe80::1]', 21117)).toEqual({ host: 'fe80::1', port: 21117 });
-		expect(splitHostPort('rd.example.org', 21117)).toEqual({ host: 'rd.example.org', port: 21117 });
-	});
-
-	test('the overview override for this tab goes to the server as ?host=', () => {
-		expect(storedClientHost()).toBe('');
-		sessionStorage.setItem(CLIENT_HOST_KEY, ' 10.0.0.2 ');
-		expect(storedClientHost()).toBe('10.0.0.2');
 	});
 
 	test('next steps follow the mode and the permissions', () => {

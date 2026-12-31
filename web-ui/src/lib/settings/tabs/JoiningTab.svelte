@@ -60,9 +60,9 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { SettingsDraft, saveAndConfirm, type Change } from '#lib/ui/settings/draft.svelte.ts';
 	import { partsWithChanges, saveInParts } from '../general.ts';
-	import { wholeInRange } from '../numbers.ts';
 	import { sourceInfo, sourceRow } from '../sources.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import { wholeInRange } from '#lib/util/numbers.ts';
 
 	const canConfig = can('server.config');
 	/** The join mode is changed on Device tokens, under the permission that page asks */

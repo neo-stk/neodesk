@@ -4,7 +4,7 @@
  * field before anything is sent, and the alert addresses as a list.
  */
 import { describe, expect, test } from 'vitest';
-import { emailProblem, smtpProblems, splitEmails } from '../../../src/lib/settings/email.ts';
+import { emailProblem, smtpProblems } from '../../../src/lib/settings/email.ts';
 
 const ok = {
 	host: 'smtp.example.com',
@@ -40,17 +40,5 @@ describe('the mail server, checked per field', () => {
 		expect(emailProblem('ops@example.com')).toBe('');
 		expect(emailProblem('ops@')).toBeTruthy();
 		expect(smtpProblems({ ...ok, alert_email: ['ops@example.com', 'x'] }).alert_email).toBeTruthy();
-	});
-});
-
-describe('the alert addresses', () => {
-	test('the stored text becomes a list, at commas, semicolons and spaces', () => {
-		expect(splitEmails('a@x.com, b@x.com;c@x.com  d@x.com')).toEqual([
-			'a@x.com',
-			'b@x.com',
-			'c@x.com',
-			'd@x.com'
-		]);
-		expect(splitEmails('')).toEqual([]);
 	});
 });
