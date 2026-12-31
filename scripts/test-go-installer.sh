@@ -1427,6 +1427,7 @@ test_release_workflow_takes_the_notes_file() (
         export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@localhost GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@localhost
         git init -q .
         git commit -q --allow-empty -m 'chore: release 3.6.0-rc.1' && git tag v3.6.0-rc.1
+        git commit -q --allow-empty -m 'chore: bump version to 3.6.0-dev.2 [version-bump]'
         git commit -q --allow-empty -m 'fix: keep the console signed in' && git tag v3.6.0-rc.2
         printf 'What this release is.\n' > release-notes/v3.6.0-rc.2.md
         touch dist/neodesk-server-linux-amd64 dist/manifest.json dist/SHA256SUMS dist/neodesk-3.6.0-rc.2-source.tar.gz
@@ -1450,6 +1451,18 @@ test_release_workflow_takes_the_notes_file() (
     grep -q '^- fix: keep the console signed in (' "$dir/gh.notes" || fail "the notes lack the commits since v3.6.0-rc.1: $(cat "$dir/gh.notes")"
     if grep -q 'chore: release 3.6.0-rc.1' "$dir/gh.notes"; then fail "the notes list a commit of the release before: $(cat "$dir/gh.notes")"; fi
     grep -q '^<summary>All changes since v3.6.0-rc.1</summary>$' "$dir/gh.notes" || fail "the commits are not folded: $(cat "$dir/gh.notes")"
+    if grep -q 'version-bump' "$dir/gh.notes"; then fail "the notes list a commit that only bumps the version: $(cat "$dir/gh.notes")"; fi
+    # A full release counts from the full release before it
+    (
+        cd "$dir/repo"
+        export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@localhost GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@localhost
+        git tag v3.5.9 v3.6.0-rc.1
+        git commit -q --allow-empty -m 'chore: release 3.6.0' && git tag v3.6.0
+        printf 'The full one.\n' > release-notes/v3.6.0.md
+        bash release-notes/body.sh v3.6.0 > "$dir/full"
+    ) || fail "the notes of a full release failed"
+    grep -q '^<summary>All changes since v3.5.9</summary>$' "$dir/full" && grep -q '^- fix: keep the console signed in (' "$dir/full" \
+        || fail "a full release counts from its own pre-release: $(cat "$dir/full")"
     # #765: every release's notes say how to check its downloads, the signature too
     grep -qF '`sha256sum -c --ignore-missing SHA256SUMS`' "$dir/gh.notes" && grep -qF 'https://neode.sk/docs/getting-started/linux#check-a-download' "$dir/gh.notes" \
         || fail "the notes do not say how to check the downloads: $(cat "$dir/gh.notes")"
