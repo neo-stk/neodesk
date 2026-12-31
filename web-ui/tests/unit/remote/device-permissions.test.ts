@@ -83,6 +83,7 @@ const notice = vi.hoisted(() => ({
 vi.mock('../../../src/lib/remote/restart-notice.svelte.ts', () => notice);
 
 const { Viewer } = await import('../../../src/lib/remote/viewer.svelte.ts');
+const { toast } = await import('#lib/ui/toasts.svelte.ts');
 type ViewerData = ConstructorParameters<typeof Viewer>[0]['data'];
 
 function streaming(capabilities: Record<string, unknown> = {}) {
@@ -227,5 +228,34 @@ describe('restarting the device', () => {
 		expect(c.sendRestartRemoteDevice).toHaveBeenCalledOnce();
 		expect(notice.tellWhenBack).not.toHaveBeenCalled();
 		expect(notice.rememberMailChoice).not.toHaveBeenCalled();
+	});
+});
+
+describe('Block user input', () => {
+	test('the switch shows what the computer did, and a refusal says why', () => {
+		const { v, s, c } = streaming();
+		const error = vi.spyOn(toast, 'error');
+		v.setToggle('blockInput', true);
+		// No answer yet, or none at all from an older app: as clicked
+		expect(s.toggles.blockInput).toBe(true);
+		c.emit('block_input', { on: true, done: false, details: 'NeoDesk needs administrator rights.' });
+		expect(s.toggles.blockInput).toBe(false);
+		expect(error).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining('NeoDesk needs administrator rights.')
+		);
+		c.emit('block_input', { on: true, done: true, details: '' });
+		expect(s.toggles.blockInput).toBe(true);
+		c.emit('block_input', { on: false, done: false, details: '' });
+		expect(s.toggles.blockInput).toBe(true);
+		expect(error).toHaveBeenCalledTimes(2);
+		c.emit('block_input', { on: false, done: true, details: '' });
+		expect(s.toggles.blockInput).toBe(false);
+	});
+
+	test('a new connection starts with the input free', () => {
+		const { v, s } = streaming();
+		v.setToggle('blockInput', true);
+		v.reconnect(s);
+		expect(s.toggles.blockInput).toBe(false);
 	});
 });

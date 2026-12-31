@@ -8398,7 +8398,9 @@
     "windows_sessions": "Sesi Windows",
     "zip_too_large": "Folder terlalu besar untuk satu arsip ZIP (paling banyak {size}).",
     "file_status_skipped": "Dilewati",
-    "zip_too_many": "Folder berisi terlalu banyak file untuk satu arsip ZIP (paling banyak {count})."
+    "zip_too_many": "Folder berisi terlalu banyak file untuk satu arsip ZIP (paling banyak {count}).",
+    "block_input_failed": "Input di {name} tidak dapat diblokir.",
+    "unblock_input_failed": "Blokir input di {name} tidak dapat dibuka."
   },
   "remote_dashboard": {
     "all_devices": "Semua perangkat",

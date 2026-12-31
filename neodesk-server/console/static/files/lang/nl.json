@@ -8392,7 +8392,9 @@
     "windows_sessions": "Windows-sessies",
     "zip_too_large": "De map is te groot voor één ZIP-archief (hoogstens {size}).",
     "file_status_skipped": "Overgeslagen",
-    "zip_too_many": "De map bevat te veel bestanden voor één ZIP-archief (hoogstens {count})."
+    "zip_too_many": "De map bevat te veel bestanden voor één ZIP-archief (hoogstens {count}).",
+    "block_input_failed": "De invoer op {name} kon niet worden geblokkeerd.",
+    "unblock_input_failed": "De invoer op {name} kon niet worden gedeblokkeerd."
   },
   "remote_dashboard": {
     "all_devices": "Alle apparaten",

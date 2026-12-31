@@ -8392,7 +8392,9 @@
     "windows_sessions": "Sessioni Windows",
     "zip_too_large": "La cartella è troppo grande per un archivio ZIP (al massimo {size}).",
     "file_status_skipped": "Saltato",
-    "zip_too_many": "La cartella contiene troppi file per un archivio ZIP (al massimo {count})."
+    "zip_too_many": "La cartella contiene troppi file per un archivio ZIP (al massimo {count}).",
+    "block_input_failed": "Non è stato possibile bloccare l'input su {name}.",
+    "unblock_input_failed": "Non è stato possibile sbloccare l'input su {name}."
   },
   "remote_dashboard": {
     "all_devices": "Tutti i dispositivi",

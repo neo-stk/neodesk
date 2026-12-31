@@ -39,6 +39,7 @@ export interface Monitor {
 	current?: boolean;
 }
 
+export type { BlockInputAnswer } from './client/client.ts';
 export type { DisplayLayout, DisplayZoom } from './client/display-layout.ts';
 export type { BackgroundMode, RDDisplayTraffic } from './client/display-streams.ts';
 export type { RDDisplay } from './client/displays.ts';

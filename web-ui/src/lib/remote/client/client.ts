@@ -65,6 +65,21 @@ export type { LoginAnswer };
  */
 export const HTTPS_REQUIRED = 'HTTPS required';
 
+/** A computer's answer to Block user input: what was asked, and whether it was done */
+export interface BlockInputAnswer {
+	on: boolean;
+	done: boolean;
+	/** The reason the computer gives for a refusal, '' without one */
+	details: string;
+}
+/** BackNotification.BlockInputState of the protocol */
+const BLOCK_INPUT_ANSWERS: Record<number, Omit<BlockInputAnswer, 'details'> | undefined> = {
+	2: { on: true, done: true },
+	3: { on: true, done: false },
+	4: { on: false, done: true },
+	5: { on: false, done: false }
+};
+
 export type RDSessionState =
 	| 'idle'
 	| 'connecting'
@@ -1712,6 +1727,11 @@ export class RDSession {
 		}
 		if (misc.permissionInfo) {
 			this._emit('permission', misc.permissionInfo);
+			return;
+		}
+		const block = BLOCK_INPUT_ANSWERS[misc.backNotification?.blockInputState ?? 0];
+		if (block) {
+			this._emit('block_input', { ...block, details: misc.backNotification?.details || '' });
 			return;
 		}
 		if (misc.switchDisplay) {

@@ -8398,7 +8398,9 @@
     "windows_sessions": "Windows munkamenetek",
     "zip_too_large": "A mappa túl nagy egy ZIP-archívumhoz (legfeljebb {size}).",
     "file_status_skipped": "Kihagyva",
-    "zip_too_many": "A mappában túl sok fájl van egy ZIP-archívumhoz (legfeljebb {count})."
+    "zip_too_many": "A mappában túl sok fájl van egy ZIP-archívumhoz (legfeljebb {count}).",
+    "block_input_failed": "A(z) {name} bevitelét nem sikerült letiltani.",
+    "unblock_input_failed": "A(z) {name} bevitelének tiltását nem sikerült feloldani."
   },
   "remote_dashboard": {
     "all_devices": "Összes eszköz",

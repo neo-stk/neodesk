@@ -8398,7 +8398,9 @@
     "windows_sessions": "Windows सत्र",
     "zip_too_large": "फ़ोल्डर एक ZIP संग्रह के लिए बहुत बड़ा है (अधिकतम {size})।",
     "file_status_skipped": "छोड़ दिया गया",
-    "zip_too_many": "फ़ोल्डर में एक ZIP संग्रह के लिए बहुत अधिक फ़ाइलें हैं (अधिकतम {count})।"
+    "zip_too_many": "फ़ोल्डर में एक ZIP संग्रह के लिए बहुत अधिक फ़ाइलें हैं (अधिकतम {count})।",
+    "block_input_failed": "{name} पर इनपुट ब्लॉक नहीं किया जा सका।",
+    "unblock_input_failed": "{name} पर इनपुट अनब्लॉक नहीं किया जा सका।"
   },
   "remote_dashboard": {
     "all_devices": "सभी डिवाइस",

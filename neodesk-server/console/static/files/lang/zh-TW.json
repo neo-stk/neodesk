@@ -8396,7 +8396,9 @@
     "windows_sessions": "Windows 工作階段",
     "zip_too_large": "資料夾太大，無法放入一個 ZIP 壓縮檔（最多 {size}）。",
     "file_status_skipped": "已略過",
-    "zip_too_many": "資料夾內的檔案太多，無法放入一個 ZIP 壓縮檔（最多 {count} 個）。"
+    "zip_too_many": "資料夾內的檔案太多，無法放入一個 ZIP 壓縮檔（最多 {count} 個）。",
+    "block_input_failed": "無法阻止 {name} 上的輸入。",
+    "unblock_input_failed": "無法解除對 {name} 上輸入的阻止。"
   },
   "remote_dashboard": {
     "all_devices": "所有裝置",

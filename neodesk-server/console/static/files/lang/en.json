@@ -8392,7 +8392,9 @@
         "windows_sessions": "Windows sessions",
         "zip_too_large": "The folder is too large for one ZIP archive (at most {size}).",
         "file_status_skipped": "Skipped",
-        "zip_too_many": "The folder has too many files for one ZIP archive (at most {count})."
+        "zip_too_many": "The folder has too many files for one ZIP archive (at most {count}).",
+        "block_input_failed": "The input on {name} couldn't be blocked.",
+        "unblock_input_failed": "The input on {name} couldn't be unblocked."
     },
     "remote_dashboard": {
         "all_devices": "All devices",

@@ -8396,7 +8396,9 @@
     "windows_sessions": "Sessions Windows",
     "zip_too_large": "Le dossier est trop volumineux pour une archive ZIP (au plus {size}).",
     "file_status_skipped": "Ignoré",
-    "zip_too_many": "Le dossier contient trop de fichiers pour une archive ZIP (au plus {count})."
+    "zip_too_many": "Le dossier contient trop de fichiers pour une archive ZIP (au plus {count}).",
+    "block_input_failed": "La saisie sur {name} n'a pas pu être bloquée.",
+    "unblock_input_failed": "La saisie sur {name} n'a pas pu être débloquée."
   },
   "remote_dashboard": {
     "all_devices": "Tous les appareils",

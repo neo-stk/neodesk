@@ -8472,7 +8472,9 @@
     "windows_sessions": "Sesje Windows",
     "zip_too_large": "Folder jest za duży na jedno archiwum ZIP (najwyżej {size}).",
     "file_status_skipped": "Pominięto",
-    "zip_too_many": "Folder zawiera za dużo plików na jedno archiwum ZIP (najwyżej {count})."
+    "zip_too_many": "Folder zawiera za dużo plików na jedno archiwum ZIP (najwyżej {count}).",
+    "block_input_failed": "Nie udało się zablokować wprowadzania na {name}.",
+    "unblock_input_failed": "Nie udało się odblokować wprowadzania na {name}."
   },
   "remote_dashboard": {
     "all_devices": "Wszystkie urządzenia",

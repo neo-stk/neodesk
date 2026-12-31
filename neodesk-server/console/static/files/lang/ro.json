@@ -8438,7 +8438,9 @@
     "windows_sessions": "Sesiuni Windows",
     "zip_too_large": "Folderul este prea mare pentru o singură arhivă ZIP (cel mult {size}).",
     "file_status_skipped": "Omis",
-    "zip_too_many": "Folderul are prea multe fișiere pentru o singură arhivă ZIP (cel mult {count})."
+    "zip_too_many": "Folderul are prea multe fișiere pentru o singură arhivă ZIP (cel mult {count}).",
+    "block_input_failed": "Introducerea pe {name} nu a putut fi blocată.",
+    "unblock_input_failed": "Introducerea pe {name} nu a putut fi deblocată."
   },
   "remote_dashboard": {
     "all_devices": "Toate dispozitivele",

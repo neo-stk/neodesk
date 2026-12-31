@@ -8398,7 +8398,9 @@
     "windows_sessions": "เซสชัน Windows",
     "zip_too_large": "โฟลเดอร์ใหญ่เกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {size})",
     "file_status_skipped": "ข้ามแล้ว",
-    "zip_too_many": "โฟลเดอร์มีไฟล์มากเกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {count} ไฟล์)"
+    "zip_too_many": "โฟลเดอร์มีไฟล์มากเกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {count} ไฟล์)",
+    "block_input_failed": "บล็อกการป้อนข้อมูลบน {name} ไม่ได้",
+    "unblock_input_failed": "ปลดบล็อกการป้อนข้อมูลบน {name} ไม่ได้"
   },
   "remote_dashboard": {
     "all_devices": "อุปกรณ์ทั้งหมด",

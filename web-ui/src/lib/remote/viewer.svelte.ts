@@ -62,6 +62,7 @@ import {
 	fileSheet,
 	touchInput,
 	videoDecodingSupported,
+	type BlockInputAnswer,
 	type ClientOptions,
 	type Monitor,
 	type RemoteClient,
@@ -1015,6 +1016,8 @@ export class Viewer {
 		// The device of the new session says again what it turns off
 		s.allowed = { ...ALL_ALLOWED };
 		s.viewOnlyBeforeKeyboardOff = null;
+		// The computer lets its own input in again when a session ends
+		s.toggles = { ...s.toggles, blockInput: false };
 		// A new connection: its own password question and its own one sign-in attempt
 		s.orgAnswerTried = false;
 		s.usingOrgAnswer = false;
@@ -1252,6 +1255,7 @@ export class Viewer {
 			s.chatBridge?.received(String(text ?? ''));
 		});
 		on('permission', (info: unknown) => this.applyPermission(s, c, info));
+		on('block_input', (answer: unknown) => this.blockInputAnswered(s, answer as BlockInputAnswer));
 		// CDAP: the agent lists its monitors; RustDesk: peer_info after sign-in
 		on('monitors', () => this.refreshMonitors(s));
 		on(
@@ -2063,6 +2067,16 @@ export class Viewer {
 		}
 		toast.success(tf('remote.type_text_done', 'Text sent to remote keyboard'));
 		return true;
+	}
+
+	/** The computer blocked or unblocked its input, or couldn't: the switch shows how it is there */
+	private blockInputAnswered(s: ViewerSession, { on, done, details }: BlockInputAnswer): void {
+		s.toggles = { ...s.toggles, blockInput: on === done };
+		if (done) return;
+		const what = on
+			? tf('remote.block_input_failed', "The input on {name} couldn't be blocked.", { name: s.label })
+			: tf('remote.unblock_input_failed', "The input on {name} couldn't be unblocked.", { name: s.label });
+		toast.error(`${what} ${details}`.trim());
 	}
 
 	setToggle(key: keyof Toggles, on: boolean): void {
