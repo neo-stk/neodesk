@@ -675,3 +675,46 @@ func mustExec(t *testing.T, db *store.DB, q string, args ...any) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestWebhookRetriesEventReadErrors(t *testing.T) {
+	each(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		c := &clock{t: time.Unix(1_800_000_000, 0)}
+		s := newService(t, db, c, &audit{})
+		rcv := newReceiver(t, 200)
+		target, _ := webhook(t, s, rcv.srv.URL, AlertRaised)
+		s.Emit(ctx, Event{Type: AlertRaised, Subject: "CPU"})
+		// Interrupt just the body read. Claiming and recording still work.
+		body := func(from, to string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, "ALTER TABLE integration_events RENAME COLUMN "+from+" TO "+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		body("body", "unavailable")
+		if _, err := s.FanOut(ctx); err != nil {
+			t.Fatal(err)
+		}
+		body("unavailable", "body")
+		c.add(claimStale + time.Second)
+		if n, err := s.FanOut(ctx); err != nil || n != 1 {
+			t.Fatalf("reclaim: %d %v", n, err)
+		}
+		body("body", "unavailable")
+		step(s)
+		body("unavailable", "body")
+		// A local database read failure must not blame the webhook target.
+		got, err := loadTarget(ctx, db, target.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Failures != 0 {
+			t.Fatalf("target failures after local event read error = %d, want 0", got.Failures)
+		}
+		c.add(time.Minute)
+		step(s)
+		if rcv.count() != 1 {
+			t.Fatalf("deliveries after recovery: %d", rcv.count())
+		}
+	})
+}

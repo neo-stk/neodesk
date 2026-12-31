@@ -2,6 +2,7 @@ package maintenance
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -94,6 +95,39 @@ func TestAFleetTaskWindowEndsWhenItsLastDeviceReported(t *testing.T) {
 		}
 		if audit := strings.Join(audits, "\n"); !strings.Contains(audit, "maintenance_window_started Window mw_task: Fleet task Updates, until its fleet task is done") {
 			t.Errorf("audit of the start: %s", audit)
+		}
+	})
+}
+
+func TestFleetTaskWindowHoldsMoreThan500DevicesWithoutResolving(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ids := make([]string, 501)
+		for i := range ids {
+			ids[i] = fmt.Sprintf("PC%06d", i+1)
+		}
+		now := time.Now().Truncate(time.Second)
+		w := &Window{
+			ID: "mw_big", Name: "Fleet task Big", Scope: strings.Join(ids, "\n"),
+			Schedule: Once, Source: SourceFleetTask, FleetTaskID: "99",
+			StartMS: httpx.MilliTime(now.Add(-time.Minute).UnixMilli()), GraceMin: 15, CreatedMS: 1,
+		}
+		addWindow(t, db, w)
+		svc := New(Options{
+			DB: db,
+			Resolve: func(_ context.Context, scope string) ([]string, error) {
+				if len(SplitScope(scope)) > 500 {
+					return nil, fmt.Errorf("too many targets")
+				}
+				return SplitScope(scope), nil
+			},
+			Now: func() time.Time { return now },
+		})
+		all, got, err := svc.Devices(context.Background(), w)
+		if err != nil || all || len(got) != 501 {
+			t.Fatalf("Devices() = all:%v len:%d err:%v, want false, 501, nil", all, len(got), err)
+		}
+		if holder := svc.HoldFor(context.Background(), ids[500], now); holder == nil || holder.ID != "mw_big" {
+			t.Fatalf("HoldFor(%s) = %+v, want mw_big", ids[500], holder)
 		}
 	})
 }

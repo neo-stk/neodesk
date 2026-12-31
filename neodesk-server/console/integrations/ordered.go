@@ -227,7 +227,7 @@ func (s *Service) sendOrdered(ctx context.Context, k OrderedSink, target string)
 	for i, d := range ds {
 		ev, err := loadEvent(ctx, s.o.DB, d.EventID)
 		if err != nil {
-			if i == 0 && errors.Is(err, ErrNotFound) {
+			if i == 0 && (errors.Is(err, ErrNotFound) || errors.Is(err, errEventInvalid)) {
 				s.finishOrdered(ctx, k.Name(), []*Delivery{d}, []Attempt{{Err: "the event is gone", Final: true}}, lock, false)
 				s.poke()
 			}

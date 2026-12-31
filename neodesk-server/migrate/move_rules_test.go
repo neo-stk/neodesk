@@ -244,3 +244,70 @@ func TestSQLite2PGFailsWhenTheDestinationDropsRows(t *testing.T) {
 		t.Fatalf("a user that was read and not written: %v, want a failure with the counts", err)
 	}
 }
+
+func TestMoverPrunesOrphanedMaintenanceAlertMarks(t *testing.T) {
+	src := serverSQLite(t, "admin")
+	rawSQLite(t, src,
+		`INSERT INTO alert_rules (id, name, condition_type) VALUES (7, 'offline', 'offline')`,
+		`INSERT INTO alert_history (id, rule_id, message, triggered_at) VALUES (2, 7, 'kept', '2026-01-01 00:00:00')`,
+		`INSERT INTO alert_history (id, rule_id, message, triggered_at) VALUES (3, 99, 'missing rule', '2026-01-01 00:00:00')`,
+		`INSERT INTO maintenance_alert_marks (alert_id, kind, rule_id, device_id, window_id, window_name) VALUES
+			(1, 'window', 7, 'D1', 'mw_1', 'Expired'),
+			(2, 'window', 7, 'D1', 'mw_2', 'Active'),
+			(3, 'window', 99, 'D1', 'mw_3', 'Orphaned by missing rule')`)
+
+	dstDB, dstPath := sqliteFile(t, "dst.sqlite3")
+	prepareOrigin(t, dstDB, goServerFirst)
+	_ = dstDB.Close()
+
+	srcHandle, err := sql.Open("sqlite", "file:"+src+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srcHandle.Close()
+	srcTx, err := srcHandle.BeginTx(testCtx(t), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srcTx.Rollback()
+	srcCat, err := readCatalog(testCtx(t), srcTx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dstHandle, err := sql.Open("sqlite", "file:"+dstPath+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dstHandle.Close()
+	dstTx, err := dstHandle.BeginTx(testCtx(t), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dstTx.Rollback()
+	dstCat, err := readCatalog(testCtx(t), dstTx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m := &mover{src: srcTx, dst: dstTx, srcCat: srcCat, dstCat: dstCat}
+	if err := m.run(testCtx(t)); err != nil {
+		t.Fatalf("mover.run: %v", err)
+	}
+	var ids []int
+	rows, err := dstTx.QueryContext(testCtx(t), `SELECT alert_id FROM maintenance_alert_marks ORDER BY alert_id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) != 1 || ids[0] != 2 {
+		t.Fatalf("migrated maintenance_alert_marks alert_ids = %v, want [2]", ids)
+	}
+}

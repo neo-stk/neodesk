@@ -278,6 +278,8 @@ func scanTarget(row scanner) (*Target, error) {
 	return &t, nil
 }
 
+var errEventInvalid = errors.New("invalid event body")
+
 // ErrNotFound is the error for a target or delivery that isn't there.
 var ErrNotFound = errors.New("integrations: not found")
 
@@ -397,7 +399,11 @@ func loadEvent(ctx context.Context, q store.Querier, id string) (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
-	return unmarshalEvent([]byte(body))
+	ev, err := unmarshalEvent([]byte(body))
+	if err != nil {
+		return Event{}, errors.Join(errEventInvalid, err)
+	}
+	return ev, nil
 }
 
 func ms(t time.Time) int64 { return t.UnixMilli() }
