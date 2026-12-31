@@ -79,6 +79,7 @@
 		tokenLooksRight
 	} from './silent-install-command.ts';
 	import TokenDialog from './TokenDialog.svelte';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	let { focusSilent = false }: { focusSilent?: boolean } = $props();
 
@@ -340,12 +341,7 @@
 				group: msiValues.group,
 				arch: silentArch
 			});
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = filename;
-			a.click();
-			setTimeout(() => URL.revokeObjectURL(url), 0);
+			saveFile(blob, filename);
 			silentStatus = { message: t('silent_install.downloaded'), tone: 'ok' };
 		} catch (err) {
 			silentStatus = {

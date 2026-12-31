@@ -62,6 +62,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import Filter from './Filter.svelte';
 	import OutputSheet from './OutputSheet.svelte';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	interface Props {
 		ready: boolean;
@@ -173,14 +174,7 @@
 
 	function exportFile() {
 		const file = workflowFile(editor.name || untitled(), $state.snapshot(editor.doc));
-		const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = file.fileName;
-		document.body.append(a);
-		a.click();
-		a.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		saveFile(new Blob([file.text], { type: 'application/json' }), file.fileName);
 	}
 
 	let result = $state<{ dryRun: boolean; text: string } | null>(null);

@@ -37,6 +37,7 @@ import {
 	type PanelDevice,
 	type Process
 } from './panel-logic.ts';
+import { saveFile } from '#lib/util/save-file.ts';
 
 function failed(err: unknown, fallbackKey = 'errors.server_error'): false {
 	say(err instanceof Error && err.message ? err.message : t(fallbackKey), 'error');
@@ -151,12 +152,7 @@ export async function downloadFile(d: PanelDevice, path: string): Promise<boolea
 			reply.data && typeof reply.data === 'object' ? (reply.data as { data?: unknown }).data : null;
 		if (typeof data !== 'string' || !data) throw new Error(t('device_detail.file_empty'));
 		const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-		const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-		const link = document.createElement('a');
-		link.href = url;
-		link.download = baseName(path);
-		link.click();
-		setTimeout(() => URL.revokeObjectURL(url), 0);
+		saveFile(new Blob([bytes], { type: 'application/octet-stream' }), baseName(path));
 		say(tf('device_detail.file_downloaded', 'Downloaded {name}.', { name: baseName(path) }));
 		return true;
 	} catch (err) {

@@ -93,6 +93,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import { readPref, writePref } from '#lib/util/storage.ts';
 	import NodeSettings from './NodeSettings.svelte';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	const allowed = $derived(can('cdap.command'));
 	const tr = (key: string, fallback: string) => tf(key, fallback);
@@ -449,14 +450,10 @@
 			snapshot(),
 			session.user?.username ?? ''
 		);
-		const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = bdflowFileName(flowName);
-		document.body.append(a);
-		a.click();
-		a.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		saveFile(
+			new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }),
+			bdflowFileName(flowName)
+		);
 		log(t('sdk_studio.log_exported'), 'success');
 	}
 

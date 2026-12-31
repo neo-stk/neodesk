@@ -26,6 +26,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import { policyWarningKeys, productLabels, systemLabels } from './client-policy.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	let { connection, onchange }: { connection: Connection; onchange: () => void } = $props();
 	let saved = $state.raw(untrack(() => connection));
@@ -77,14 +78,7 @@
 		downloadError = '';
 		try {
 			const { blob, filename } = await downloadClientPolicy(saved.id, system, product);
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = filename;
-			document.body.append(a);
-			a.click();
-			a.remove();
-			setTimeout(() => URL.revokeObjectURL(url), 1000);
+			saveFile(blob, filename);
 		} catch (err) {
 			downloadError = messageOf(err);
 		} finally {

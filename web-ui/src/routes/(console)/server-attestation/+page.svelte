@@ -48,6 +48,7 @@
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	const allowed = $derived(can('server.attestation'));
 	/** Running and stopping the test and the badge settings need Server attestation at write */
@@ -164,12 +165,7 @@
 	function download() {
 		if (!result) return;
 		const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = reportFileName(result);
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
+		saveFile(blob, reportFileName(result));
 	}
 
 	/* ── Badge ── */

@@ -38,6 +38,7 @@
 	import Time from '#lib/ui/Time.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	interface Props {
 		user: Pick<ConsoleUser, 'id' | 'username'>;
@@ -116,7 +117,7 @@
 			try {
 				if (mode === 'export') {
 					const { blob, filename } = await exportPersonalData(user.id, proof);
-					save(blob, filename);
+					saveFile(blob, filename);
 					toast.success(t('personal_data.exported_named', { username: user.username }));
 					onclose();
 				} else {
@@ -138,17 +139,6 @@
 			}
 		}
 	});
-
-	function save(blob: Blob, filename: string) {
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = filename;
-		document.body.append(a);
-		a.click();
-		a.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
-	}
 
 	type Line = { key: string; count?: number };
 	const goes = $derived.by<Line[]>(() => {

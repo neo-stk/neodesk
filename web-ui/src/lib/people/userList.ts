@@ -13,6 +13,7 @@ import type { BulkResult, ConsoleUser, PendingInvite, UserOrg } from '#lib/api/u
 import type { SortState } from '#lib/ui/table.ts';
 import { filterInactive, filterUsers, inactiveFilter, providerOf, type InactiveFilter } from './users.ts';
 import { pick } from '#lib/util/lists.ts';
+import { saveFile } from '#lib/util/save-file.ts';
 
 /** The states of the state filter */
 export const STATE_FILTERS = [
@@ -271,12 +272,5 @@ export function summarize(results: readonly BulkResult[]): BulkSummary {
 
 /** Saves a CSV file in the browser's downloads */
 export function saveCsv(filename: string, text: string): void {
-	const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-	const a = document.createElement('a');
-	a.href = url;
-	a.download = filename;
-	document.body.append(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 1000);
+	saveFile(new Blob([text], { type: 'text/csv;charset=utf-8' }), filename);
 }

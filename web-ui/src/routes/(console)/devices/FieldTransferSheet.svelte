@@ -38,6 +38,7 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import { errorText } from '#lib/util/error-text.ts';
+	import { saveFile } from '#lib/util/save-file.ts';
 
 	interface Props {
 		onclose: () => void;
@@ -71,12 +72,7 @@
 		exporting = true;
 		try {
 			const { blob, filename } = await exportValues(sep);
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = filename;
-			a.click();
-			setTimeout(() => URL.revokeObjectURL(url), 1000);
+			saveFile(blob, filename);
 		} catch (err) {
 			toast.error(`${t('customfields.export_failed')} ${message(err)}`);
 		} finally {
