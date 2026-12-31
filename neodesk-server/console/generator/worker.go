@@ -245,9 +245,6 @@ func (s *Service) EnqueueBuildsForHash(ctx context.Context, brandingHash string,
 	if !selection.Valid {
 		return buildError(selection.Error, selection.Details)
 	}
-	if len(selection.Selected) == 0 {
-		return buildError("local_builder_no_supported_targets", []string{})
-	}
 	for _, p := range selection.Selected {
 		existing, err := s.GetBuild(ctx, brandingHash, p.Platform, p.Arch, p.Format)
 		if err != nil {
@@ -256,7 +253,7 @@ func (s *Service) EnqueueBuildsForHash(ctx context.Context, brandingHash string,
 		if !force && existing != nil && (existing.Status == "ready" || existing.Status == "building") {
 			continue
 		}
-		u := BuildUpdate{BrandingHash: brandingHash, Platform: p.Platform, Arch: p.Arch, Format: p.Format, Status: "queued", ArtifactSize: int64(0)}
+		u := BuildUpdate{BrandingHash: brandingHash, Platform: p.Platform, Arch: p.Arch, Format: p.Format, Status: "queued"}
 		if existing != nil {
 			u.ArtifactPath, u.ArtifactSHA256 = existing.ArtifactPath, existing.ArtifactSHA256
 			u.ArtifactSize = sizeArg(existing)
@@ -269,10 +266,10 @@ func (s *Service) EnqueueBuildsForHash(ctx context.Context, brandingHash string,
 }
 
 // sizeArg is existing.artifact_size || 0 as the old code bound it.
-func sizeArg(b *Build) any {
+func sizeArg(b *Build) int64 {
 	v := b.ArtifactSize.Value()
 	if !v.Truthy() {
-		return int64(0)
+		return 0
 	}
 	return int64(v.ToNumber())
 }
@@ -406,15 +403,7 @@ func (s *Service) RequeuePlatformBuild(ctx context.Context, brandingHash, platfo
 	if !s.opts.Embedded {
 		return EmbeddedBuildsRequired, nil
 	}
-	known, available := false, false
-	for _, p := range Platforms {
-		if p.Platform == platform && p.Arch == arch && p.Format == format {
-			known = true
-		}
-	}
-	if !known {
-		return "unsupported_platform", nil
-	}
+	available := false
 	for _, p := range s.AvailablePlatforms() {
 		if p.Platform == platform && p.Arch == arch && p.Format == format {
 			available = true
@@ -423,7 +412,7 @@ func (s *Service) RequeuePlatformBuild(ctx context.Context, brandingHash, platfo
 	if !available {
 		return "unsupported_platform", nil
 	}
-	return "", s.UpsertBuild(ctx, BuildUpdate{BrandingHash: brandingHash, Platform: platform, Arch: arch, Format: format, Status: "queued", ArtifactSize: int64(0)})
+	return "", s.UpsertBuild(ctx, BuildUpdate{BrandingHash: brandingHash, Platform: platform, Arch: arch, Format: format, Status: "queued"})
 }
 
 // WorkerStatus answers GET /api/generator/build-status.
@@ -530,7 +519,7 @@ func (s *Service) recoverInterruptedBuilds(ctx context.Context) error {
 			}
 			if err := s.UpsertBuild(ctx, BuildUpdate{
 				BrandingHash: build.BrandingHash, Platform: build.Platform, Arch: build.Arch, Format: build.Format,
-				Status: "queued", ArtifactSize: int64(0), ErrorMessage: "requeued_after_worker_restart",
+				Status: "queued", ErrorMessage: "requeued_after_worker_restart",
 				ClientCommit: commit, GenerationID: build.GenerationID, ConfigFingerprint: fingerprint,
 				ProgressPhase: "requeued_after_restart",
 			}); err != nil {
@@ -619,7 +608,7 @@ func (s *Service) Tick(ctx context.Context) {
 		w.lastFinished = s.opts.Now()
 		w.mu.Unlock()
 	}()
-	if err := s.runOne(ctx, claimed); err != nil {
+	if err := s.runEmbeddedOne(ctx, claimed); err != nil {
 		s.opts.Logger.Error("[clientTemplateWorker] build crashed:", err.Error())
 	}
 }
@@ -792,13 +781,8 @@ func brandingAppName(branding any) any {
 	return or(or(or(prop(branding, "app_name"), prop(branding, "company_name")), prop(branding, "product_name")), DefaultAppName)
 }
 
-// BuildCustomTxtContent signs the custom.txt of a bundle's profile with
-// the install's seed.
-func (s *Service) BuildCustomTxtContent(ctx context.Context, branding any) (Signed, error) {
-	return s.buildCustomTxt(ctx, branding, nil)
-}
-
-// buildCustomTxt is BuildCustomTxtContent with more top-level keys.
+// buildCustomTxt signs the custom.txt of a bundle's profile, with extras as
+// more top-level keys, with the install's seed.
 func (s *Service) buildCustomTxt(ctx context.Context, branding any, extras [][2]string) (Signed, error) {
 	if branding == nil {
 		return Signed{}, typeError("Cannot read properties of null (reading 'server_host')")
@@ -809,21 +793,16 @@ func (s *Service) buildCustomTxt(ctx context.Context, branding any, extras [][2]
 		key = or(string(s.opts.ServerInfo.ResolvePublicKey(ctx)), "")
 	}
 	signed, _, err := BuildAndSignCompanionCustomTxt(CustomTxtOptions{
-		AppName:            brandingAppName(branding),
-		Host:               host,
-		Relay:              or(or(prop(branding, "relay_host"), prop(branding, "relay_server")), host),
-		API:                s.buildAPIServer(branding),
-		Key:                key,
-		DisableSettings:    prop(branding, "disable_settings") != false,
-		DisableSettingsSet: true,
-		RelayPort:          s.relayPort,
-		Extras:             extras,
+		AppName:         brandingAppName(branding),
+		Host:            host,
+		Relay:           or(or(prop(branding, "relay_host"), prop(branding, "relay_server")), host),
+		API:             s.buildAPIServer(branding),
+		Key:             key,
+		DisableSettings: prop(branding, "disable_settings") != false,
+		RelayPort:       s.relayPort,
+		Extras:          extras,
 	}, s.SigningSeed())
 	return signed, err
-}
-
-func (s *Service) runOne(ctx context.Context, c *claim) error {
-	return s.runEmbeddedOne(ctx, c)
 }
 
 // failPendingBuilds marks the builds still queued without embedded mode,
@@ -835,7 +814,7 @@ func (s *Service) failPendingBuilds(ctx context.Context) error {
 	}
 	for _, row := range pending {
 		if err := s.UpsertBuild(ctx, BuildUpdate{BrandingHash: row.BrandingHash, Platform: row.Platform, Arch: row.Arch, Format: row.Format,
-			Status: "failed", ArtifactSize: int64(0), ErrorMessage: EmbeddedBuildsRequired}); err != nil {
+			Status: "failed", ErrorMessage: EmbeddedBuildsRequired}); err != nil {
 			return err
 		}
 	}
@@ -1041,14 +1020,14 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 	generationID := jsSlice(row.BrandingHash, 48)
 	commit := c.bundle.ClientCommit.String
 	fingerprint := c.bundle.ConfigFingerprint
-	update := func(p Platform, status, path string, size any, sum, message string, percent float64, phase string) error {
+	update := func(p Platform, status, path string, size int64, sum, message string, percent float64, phase string) error {
 		return s.UpsertBuild(ctx, BuildUpdate{BrandingHash: row.BrandingHash, Platform: p.Platform, Arch: p.Arch, Format: p.Format,
 			Status: status, ArtifactPath: path, ArtifactSize: size, ArtifactSHA256: sum, ErrorMessage: message,
 			ClientCommit: commit, GenerationID: generationID, ConfigFingerprint: fingerprint, ProgressPercent: percent, ProgressPhase: phase})
 	}
 	claimed := Platform{Platform: row.Platform, Arch: row.Arch, Format: row.Format}
 	err := func() error {
-		if err := update(claimed, "building", "", int64(0), "", "", 0, "preparing"); err != nil {
+		if err := update(claimed, "building", "", 0, "", "", 0, "preparing"); err != nil {
 			return err
 		}
 		signed, err := s.buildCustomTxt(ctx, parseRowBranding(c.bundle.Branding), s.embeddedConfigExtras(c.bundle))
@@ -1067,13 +1046,13 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 			"schema_version", float64(1),
 			"product_sku", ProductCompanion,
 			"generationId", generationID,
-			"clientCommit", nullable(commit),
-			"configFingerprint", nullable(fingerprint),
+			"clientCommit", or(commit, nil),
+			"configFingerprint", or(fingerprint, nil),
 			"targets", targets,
 			"signed_config_b64", signed.Content,
 		)
 		result, err := s.RunBuild(ctx, request, func(percent float64, phase string) {
-			_ = update(claimed, "building", "", int64(0), "", "", percent, phase)
+			_ = update(claimed, "building", "", 0, "", "", percent, phase)
 		})
 		if err != nil {
 			return err
@@ -1140,7 +1119,7 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 		return nil
 	}()
 	if err != nil {
-		msg := errorMessage(err)
+		msg := err.Error()
 		s.opts.Logger.Error("[clientTemplateWorker] embedded build FAILED " + key + ": " + msg)
 		var first error
 		for _, p := range s.failedPlatformsForError(msg, row) {
@@ -1151,13 +1130,6 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 		return first
 	}
 	return nil
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // promoteIfComplete makes a generation live once every available target

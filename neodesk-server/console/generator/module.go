@@ -105,8 +105,6 @@ func (s *Service) SigningSeedPath() string { return filepath.Join(s.ModuleDir(),
 
 var driveLetter = regexp.MustCompile(`^[a-zA-Z]:`)
 
-var errSymlink = codeError("generator_archive_symlink")
-
 // tmpl is `${value}` of a property: "undefined" when it is missing.
 func tmpl(v any, name string) string {
 	o, _ := v.(*goapi.Object)
@@ -164,11 +162,6 @@ func (s *Service) SigningSeedValid() bool {
 }
 
 var strictBase64 = regexp.MustCompile(`^[A-Za-z0-9+/]+={0,2}$`)
-
-// errorMessage is err.message || String(err).
-func errorMessage(err error) string {
-	return err.Error()
-}
 
 // CodedError is an error with err.code set, which the routes answer
 // differently.

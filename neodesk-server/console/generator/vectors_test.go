@@ -209,12 +209,7 @@ func TestBuildTypesMatchNode(t *testing.T) {
 	}
 	load(t, "build_types", &cases)
 	for _, c := range cases {
-		input, _ := goapi.FromGo(c.Input)
 		switch c.Kind {
-		case "product":
-			if got := NormalizeProductType(input); got != c.Out {
-				t.Errorf("product %#v: node %v, go %v", c.Input, c.Out, got)
-			}
 		case "status":
 			text := c.Input.(string)
 			if got := normalizeBuildStatus(text); got != c.Out || isQueuedBuildStatus(text) != c.Queued {
@@ -251,10 +246,14 @@ func TestCustomTxtMatchesNode(t *testing.T) {
 			t.Fatal(err)
 		}
 		opt := func(name string) any { return undefinedToNil(prop(raw, name)) }
-		o := CustomTxtOptions{AppName: opt("appName"), Host: opt("host"), Relay: opt("relay"), API: opt("api"), Key: opt("key")}
-		if o2, _ := raw.(*goapi.Object); o2.Has("disableSettings") && prop(raw, "disableSettings") != "__undefined__" {
-			o.DisableSettings, o.DisableSettingsSet = prop(raw, "disableSettings"), true
+		// The console asks with a yes or a no; Node also took "Y" and "y", and
+		// a missing one as yes
+		disable := true
+		if given, _ := raw.(*goapi.Object); given.Has("disableSettings") && prop(raw, "disableSettings") != "__undefined__" {
+			v := prop(raw, "disableSettings")
+			disable = v == true || v == "Y" || v == "y"
 		}
+		o := CustomTxtOptions{AppName: opt("appName"), Host: opt("host"), Relay: opt("relay"), API: opt("api"), Key: opt("key"), DisableSettings: disable}
 		json := BuildCompanionCustomTxt(o)
 		if fixed, changed := withFixedRelay(c.JSON, "relay-server"); changed {
 			// The texts made from it are checked by every other case

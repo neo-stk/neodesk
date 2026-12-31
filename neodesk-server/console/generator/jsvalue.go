@@ -332,22 +332,11 @@ func jsNumber(v any) float64 {
 }
 
 // spread is {...dst, ...src}: the own keys of src set on dst in order. A
-// string spreads its code units under their indexes, a list its items.
+// src that is no object adds nothing.
 func spread(dst *goapi.Object, src any) *goapi.Object {
-	switch t := src.(type) {
-	case *goapi.Object:
-		if t != nil {
-			for _, k := range t.Keys() {
-				dst.Set(k, t.Get(k))
-			}
-		}
-	case []any:
-		for i, el := range t {
-			dst.Set(strconv.Itoa(i), el)
-		}
-	case string:
-		for i, u := range units(t) {
-			dst.Set(strconv.Itoa(i), fromUnits([]uint16{u}))
+	if t, ok := src.(*goapi.Object); ok && t != nil {
+		for _, k := range t.Keys() {
+			dst.Set(k, t.Get(k))
 		}
 	}
 	return dst
@@ -668,5 +657,3 @@ func (p *jsonParser) str() (string, error) {
 
 // byteOrderMark is U+FEFF in UTF-8.
 const byteOrderMark = "\xef\xbb\xbf"
-
-func mathNaN() float64 { return math.NaN() }

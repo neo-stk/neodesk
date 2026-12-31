@@ -15,7 +15,7 @@ import (
 
 // runLocalBuilder runs one build request with the local provider and
 // answers as its process did: exit code 0, or 1 with the error on
-// stderr; the progress lines on stdout.
+// stderr.
 func (s *Service) runLocalBuilder(ctx context.Context, requestPath, sourceDir, outputDir string, env []string, progress Progress) Result {
 	envMap := map[string]string{}
 	for _, kv := range env {
@@ -27,13 +27,8 @@ func (s *Service) runLocalBuilder(ctx context.Context, requestPath, sourceDir, o
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	b := s.newLocalBuilder(envMap)
-	var stdout strings.Builder
-	report := func(percent float64, phase string) {
-		stdout.WriteString("NEODESK_BUILD_PROGRESS|" + jsString(percent) + "|" + phase + "\n")
-		progress(percent, phase)
-	}
-	err := b.main(ctx, s.absPath(requestPath), s.absPath(sourceDir), s.absPath(outputDir), report)
-	res := Result{Stdout: stdout.String()}
+	err := b.main(ctx, s.absPath(requestPath), s.absPath(sourceDir), s.absPath(outputDir), progress)
+	var res Result
 	if ctx.Err() == context.DeadlineExceeded {
 		res.TimedOut = true
 	}
@@ -106,7 +101,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 	if err := os.MkdirAll(outputDir, 0o777); err != nil {
 		return nodeFSError(err, "mkdir", outputDir)
 	}
-	if err := b.ensureBuildCapacity(ctx, outputDir); err != nil {
+	if err := b.ensureBuildCapacity(outputDir); err != nil {
 		return err
 	}
 	toolchain, err := b.buildEnvironment()
@@ -129,13 +124,9 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 		args = append(args, "--skip-portable-pack")
 	}
 	progress(10, "compiling")
-	compileEnv := map[string]string{}
-	for k, v := range toolchain {
-		compileEnv[k] = v
-	}
-	compileEnv["NEODESK_SUPPORT_CONFIG_B64"] = jsString(prop(request, "signed_config_b64"))
-	compileEnv["NEODESK_FORCE_LOCAL_CARGO_TARGET"] = "1"
-	build, err := b.run(ctx, python, args, sourceDir, compileEnv)
+	toolchain["NEODESK_SUPPORT_CONFIG_B64"] = jsString(prop(request, "signed_config_b64"))
+	toolchain["NEODESK_FORCE_LOCAL_CARGO_TARGET"] = "1"
+	build, err := b.run(ctx, python, args, sourceDir, toolchain)
 	if err != nil {
 		return err
 	}
@@ -197,16 +188,10 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 
 // ensureBuildCapacity needs NEODESK_CLIENT_BUILD_MIN_FREE_MB
 // (minFreeMB) free below the output folder.
-func (b *localBuilder) ensureBuildCapacity(ctx context.Context, outputDir string) error {
+func (b *localBuilder) ensureBuildCapacity(outputDir string) error {
 	free, _, err := diskfree.Bytes(outputDir)
 	if err != nil {
-		if !b.windows {
-			return nodeFSError(err, "statfs", outputDir)
-		}
-		// The fallback asks PowerShell, which is not on the list of tools
-		if _, err := b.run(ctx, "powershell.exe", nil, outputDir, nil); err != nil {
-			return err
-		}
+		return nodeFSError(err, "statfs", outputDir)
 	}
 	minimum := minFreeMB(b.get("NEODESK_CLIENT_BUILD_MIN_FREE_MB"))
 	// MB as people type them: 1 MB is 1,000,000 bytes
@@ -442,7 +427,7 @@ func (b *localBuilder) packageLinuxDeb(ctx context.Context, request any, target 
 	return artifact, nil
 }
 
-func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, target *goapi.Object, bundle linuxBundle, outputDir string) (string, error) {
+func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, bundle linuxBundle, outputDir string) (string, error) {
 	top := filepath.Join(outputDir, "packages", bundle.targetName+"-rpm")
 	specDir, sources := filepath.Join(top, "SPECS"), filepath.Join(top, "SOURCES")
 	_ = os.RemoveAll(top)
@@ -455,17 +440,13 @@ func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, target 
 		return "", err
 	}
 	version := packageVersion(request)
-	rpmArch := "x86_64"
-	if target.Get("arch") == "arm64" {
-		rpmArch = "aarch64"
-	}
 	spec := strings.Join([]string{
 		"Name: " + linuxPackage,
 		"Version: " + version,
 		"Release: 1",
 		"Summary: NeoDesk Companion",
 		"License: AGPL-3.0",
-		"BuildArch: " + rpmArch,
+		"BuildArch: " + bundle.arch,
 		"Obsoletes: " + oldLinuxPackage,
 		"Provides: " + oldLinuxPackage,
 		"%description",
@@ -497,7 +478,7 @@ func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, target 
 		return "", codeError("local_builder_rpm_failed:" + lastChars(res.Stderr, 2000))
 	}
 	artifact := filepath.Join(outputDir, linuxPackage+"-"+generationOf(request)+"-linux-"+bundle.arch+".rpm")
-	built := filepath.Join(top, "RPMS", rpmArch, linuxPackage+"-"+version+"-1."+rpmArch+".rpm")
+	built := filepath.Join(top, "RPMS", bundle.arch, linuxPackage+"-"+version+"-1."+bundle.arch+".rpm")
 	if !exists(built) {
 		return "", codeError("local_builder_rpm_output_missing:" + built)
 	}
@@ -507,7 +488,7 @@ func (b *localBuilder) packageLinuxRpm(ctx context.Context, request any, target 
 	return artifact, nil
 }
 
-func (b *localBuilder) packageLinuxArch(ctx context.Context, request any, target *goapi.Object, bundle linuxBundle, outputDir string) (string, error) {
+func (b *localBuilder) packageLinuxArch(ctx context.Context, request any, bundle linuxBundle, outputDir string) (string, error) {
 	root := filepath.Join(outputDir, "packages", bundle.targetName+"-arch")
 	_ = os.RemoveAll(root)
 	if err := os.MkdirAll(filepath.Join(root, "opt", linuxPackage), 0o777); err != nil {
@@ -522,10 +503,6 @@ func (b *localBuilder) packageLinuxArch(ctx context.Context, request any, target
 	if err := os.Symlink("/opt/"+linuxPackage+"/neodesk", filepath.Join(root, "usr", "bin", "neodesk")); err != nil {
 		return "", nodeFSError(err, "symlink", "/opt/"+linuxPackage+"/neodesk")
 	}
-	arch := "x86_64"
-	if target.Get("arch") == "arm64" {
-		arch = "aarch64"
-	}
 	info := strings.Join([]string{
 		"pkgname = " + linuxPackage,
 		"pkgbase = " + linuxPackage,
@@ -537,7 +514,7 @@ func (b *localBuilder) packageLinuxArch(ctx context.Context, request any, target
 		"url = https://neodesk.eu",
 		"builddate = 1791158400",
 		"packager = NeoDesk",
-		"arch = " + arch,
+		"arch = " + bundle.arch,
 		"",
 	}, "\n")
 	if err := os.WriteFile(filepath.Join(root, ".PKGINFO"), []byte(info), 0o666); err != nil {
@@ -619,9 +596,9 @@ func (b *localBuilder) packageTarget(ctx context.Context, request any, target *g
 		case "deb":
 			return b.packageLinuxDeb(ctx, request, target, bundle, outputDir)
 		case "rpm":
-			return b.packageLinuxRpm(ctx, request, target, bundle, outputDir)
+			return b.packageLinuxRpm(ctx, request, bundle, outputDir)
 		case "arch":
-			return b.packageLinuxArch(ctx, request, target, bundle, outputDir)
+			return b.packageLinuxArch(ctx, request, bundle, outputDir)
 		}
 		return "", codeError("local_builder_format_unsupported:" + format)
 	}

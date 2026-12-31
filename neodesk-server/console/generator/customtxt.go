@@ -21,11 +21,8 @@ type CustomTxtOptions struct {
 	Relay   any
 	API     any
 	Key     any
-	// DisableSettings is true, "Y" or "y" for "Y", anything else "N".
-	// Unset means true.
-	DisableSettings any
-	// DisableSettingsSet says DisableSettings was given.
-	DisableSettingsSet bool
+	// DisableSettings hides the app's settings.
+	DisableSettings bool
 	// RelayPort gives the port of a relay address without one
 	// (serverinfo DefaultRelayPort). Nil means 21117.
 	RelayPort func() string
@@ -65,9 +62,7 @@ func BuildCompanionCustomTxt(o CustomTxtOptions) *goapi.Object {
 		return jsTrim(jsString(v))
 	}
 	disable := "N"
-	if !o.DisableSettingsSet {
-		disable = "Y"
-	} else if o.DisableSettings == true || o.DisableSettings == "Y" || o.DisableSettings == "y" {
+	if o.DisableSettings {
 		disable = "Y"
 	}
 	config := goapi.NewObject(

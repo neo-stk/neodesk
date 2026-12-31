@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -377,16 +378,13 @@ func (r SyncResult) Object() *goapi.Object {
 
 // runCommand runs a tool and keeps the last 16,000 characters of its
 // output.
-func (s *Service) runCommand(ctx context.Context, name string, args []string, dir string, env []string) (Result, error) {
-	if env == nil {
-		env = s.childEnv(nil)
-	}
+func (s *Service) runCommand(ctx context.Context, name string, args []string, dir string) (Result, error) {
 	if s.opts.GOOS == "windows" {
 		if found, err := exec.LookPath(name); err == nil {
 			warn(found, "PATH")
 		}
 	}
-	res, err := s.opts.Run.Run(ctx, Command{Name: name, Args: args, Dir: dir, Env: env})
+	res, err := s.opts.Run.Run(ctx, Command{Name: name, Args: args, Dir: dir, Env: s.childEnv(nil)})
 	if err != nil {
 		return res, err
 	}
@@ -426,7 +424,7 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		if err := os.MkdirAll(temporary, 0o777); err != nil {
 			return SyncResult{}, nodeFSError(err, "mkdir", temporary)
 		}
-		clone, err := s.runCommand(ctx, "git", []string{"clone", "--filter=blob:none", "--no-tags", "--no-checkout", "https://github.com/" + remote.Repo + ".git", staged}, "", nil)
+		clone, err := s.runCommand(ctx, "git", []string{"clone", "--filter=blob:none", "--no-tags", "--no-checkout", "https://github.com/" + remote.Repo + ".git", staged}, "")
 		if err != nil {
 			return SyncResult{}, err
 		}
@@ -436,17 +434,17 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		if _, err := s.writeBuilderState(goapi.NewObject("phase", "syncing_submodules")); err != nil {
 			return SyncResult{}, err
 		}
-		checkout, err := s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, "", nil)
+		checkout, err := s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, "")
 		if err != nil {
 			return SyncResult{}, err
 		}
 		if checkout.Code != 0 {
-			fetch, err := s.runCommand(ctx, "git", []string{"-C", staged, "fetch", "--depth", "1", "origin", remote.SHA}, "", nil)
+			fetch, err := s.runCommand(ctx, "git", []string{"-C", staged, "fetch", "--depth", "1", "origin", remote.SHA}, "")
 			if err != nil {
 				return SyncResult{}, err
 			}
 			if fetch.Code == 0 {
-				if checkout, err = s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, "", nil); err != nil {
+				if checkout, err = s.runCommand(ctx, "git", []string{"-C", staged, "checkout", "--detach", remote.SHA}, ""); err != nil {
 					return SyncResult{}, err
 				}
 			}
@@ -454,7 +452,7 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		if checkout.Code != 0 {
 			return SyncResult{}, codeError("neodesk_client_git_checkout_failed:" + checkout.Stderr)
 		}
-		submodules, err := s.runCommand(ctx, "git", []string{"-C", staged, "submodule", "update", "--init", "--recursive"}, "", nil)
+		submodules, err := s.runCommand(ctx, "git", []string{"-C", staged, "submodule", "update", "--init", "--recursive"}, "")
 		if err != nil {
 			return SyncResult{}, err
 		}
@@ -492,7 +490,7 @@ func (s *Service) SyncSource(ctx context.Context, repo, ref any, force bool) (Sy
 		return SyncResult{Changed: installed != remote.SHA, Remote: remote, SourceDir: s.SourceDir()}, nil
 	}()
 	if err != nil {
-		_, _ = s.writeBuilderState(goapi.NewObject("status", "error", "phase", "error", "error", errorMessage(err)))
+		_, _ = s.writeBuilderState(goapi.NewObject("status", "error", "phase", "error", "error", err.Error()))
 		return SyncResult{}, err
 	}
 	return result, nil
@@ -748,8 +746,6 @@ func jsParseInt(text string) (int64, bool) {
 // BuildResult is where a provider left its output.
 type BuildResult struct {
 	OutputDir string
-	Stdout    string
-	Stderr    string
 }
 
 // Progress takes a build's progress.
@@ -758,7 +754,7 @@ type Progress func(percent float64, phase string)
 // RunBuild hands one build request to the provider: the request file
 // with the install's public key below requests/, the output folder below
 // outputs/, both named by the generation.
-func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgress Progress) (BuildResult, error) {
+func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress Progress) (BuildResult, error) {
 	readiness := s.BuildReadiness()
 	if !truthy(readiness.Get("source_ready")) {
 		return BuildResult{}, codeError("neodesk_client_builder_not_ready")
@@ -790,11 +786,6 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgres
 	}
 	if err := writeFileMode(requestPath, []byte(dbText(stringifyIndent(request)+"\n")), 0o600); err != nil {
 		return BuildResult{}, err
-	}
-	progress := func(percent float64, phase string) {
-		if onProgress != nil {
-			onProgress(percent, phase)
-		}
 	}
 
 	external := s.externalProviderCommand()
@@ -842,7 +833,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, onProgres
 	if res.Code != 0 {
 		return BuildResult{}, codeError("neodesk_client_build_failed:" + codeText(res.Code) + ":" + lastChars(res.Stderr, 4000))
 	}
-	return BuildResult{OutputDir: outputDir, Stdout: lastChars(res.Stdout, 4000), Stderr: lastChars(res.Stderr, 4000)}, nil
+	return BuildResult{OutputDir: outputDir}, nil
 }
 
 // progressWriter reads NEODESK_BUILD_PROGRESS|<percent>|<phase> lines
@@ -1068,7 +1059,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 		return BuildResult{}, err
 	}
 	_ = os.Remove(archivePath)
-	return BuildResult{OutputDir: outputDir, Stdout: "GitHub Actions run " + runID}, nil
+	return BuildResult{OutputDir: outputDir}, nil
 }
 
 // newBuildRequestID is the ID a GitHub Actions build passes as the input
@@ -1126,12 +1117,11 @@ func jsDateMillis(v any) float64 {
 	if !ok {
 		return jsNumber(v)
 	}
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05Z07:00"} {
-		if t, err := time.Parse(layout, text); err == nil {
-			return float64(t.UnixMilli())
-		}
+	t, err := time.Parse(time.RFC3339Nano, text)
+	if err != nil {
+		return math.NaN()
 	}
-	return mathNaN()
+	return float64(t.UnixMilli())
 }
 
 // extractWorkflowArtifact unpacks the workflow's zip: an entry with an
@@ -1198,7 +1188,7 @@ func (s *Service) BuilderStatus(ctx context.Context) (*goapi.Object, error) {
 	var updateError any
 	remote, rerr := s.GetRemoteRevision(ctx, prop(state, "repo"), prop(state, "ref"))
 	if rerr != nil {
-		updateError = errorMessage(rerr)
+		updateError = rerr.Error()
 	} else {
 		remoteSHA = remote.SHA
 	}
@@ -1230,10 +1220,7 @@ func GenerationKey(configFingerprint, clientCommit string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func isoNow(s *Service) string { return isoTimeOf(s.opts.Now()) }
-
-// isoTimeOf is Date.toISOString.
-func isoTimeOf(t time.Time) string { return httpx.ISOTime(t) }
+func isoNow(s *Service) string { return httpx.ISOTime(s.opts.Now()) }
 
 // pollFailures is how many polls of GitHub in a row may fail before a
 // build gives up: a run takes half an hour, and a moment without network

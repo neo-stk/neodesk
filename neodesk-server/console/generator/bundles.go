@@ -313,14 +313,6 @@ func ValidateSlug(slug string) string {
 	return ""
 }
 
-// PublicBundleID is the address part of a bundle: its slug, else its id.
-func PublicBundleID(slug, bundleID string) string {
-	if slug != "" {
-		return slug
-	}
-	return bundleID
-}
-
 // DefaultBranding is the profile the editor starts from, and what a row
 // whose branding column cannot be read shows.
 func DefaultBranding() *goapi.Object {

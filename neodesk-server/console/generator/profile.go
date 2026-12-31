@@ -2,7 +2,6 @@ package generator
 
 import (
 	"context"
-	"io"
 	"math"
 	"regexp"
 	"strconv"
@@ -179,8 +178,3 @@ func Truthy(v any) bool { return truthy(v) }
 
 // ArtifactDir is the folder of the finished installers.
 func (s *Service) ArtifactDir() string { return s.opts.ArtifactDir }
-
-// UseRandom replaces the source of bundle ids and new signing seeds. The
-// tests that replay what the old routes answered use it to get the ids
-// the recording has; nothing else calls it.
-func (s *Service) UseRandom(r io.Reader) { s.opts.Rand = r }
