@@ -580,10 +580,13 @@ var fixtureTables = map[string]map[string][]string{
 		"audit_log": {`1|50|'login'|'tab\there'|'127.0.0.1'|'2026-11-18 14:58:36'|NULL`},
 		// when the restore ended the organizations' sign-ins
 		"server_config": {`'sign_ins_ended_at'|'1795000000'`},
+		// dlp_policies.show_file_names, added after the Node console, comes
+		// back off (0) for every policy a Node archive holds (#1464)
+		"dlp_policies": {`1|'p1'|''|''|'log'|''|1|'[{"a":1}]'|'2026-11-10T01:05:50.930Z'|'2026-11-18 14:58:36'|0`},
 	},
 	"postgres": {
-		// BK8: Node's restore refused dlp_policies
-		"dlp_policies": {`(1,p1,"","",log,"",t,"[{""a"": 1}]","2026-11-10 01:05:50.93+00","2026-11-18 14:58:46.584+00")`},
+		// BK8: Node's restore refused dlp_policies; show_file_names (#1464) off
+		"dlp_policies": {`(1,p1,"","",log,"",t,"[{""a"": 1}]","2026-11-10 01:05:50.93+00","2026-11-18 14:58:46.584+00",f)`},
 		// RV181 and L107, as on SQLite
 		"users": {
 			`(50,seed_admin,$2b$10$abcdefghijklmnopqrstuv,admin,local,JBSWY3DPEHPK3PXP,t,"[""AAAA-BBBB"",""CCCC-DDDD""]","2026-11-10 01:05:50.694+00",,1795000000,f,,,f,"",,"","",säd😀@example.org,"","","")`,
