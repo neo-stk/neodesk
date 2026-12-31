@@ -11761,7 +11761,9 @@
     "toolchain_will_install": "Go 工具鏈將自動安裝或更新",
     "total_files": "總文件數",
     "up_to_date": "已是最新",
-    "update_available": "有可用更新"
+    "update_available": "有可用更新",
+    "backup_may_not_fit": "備份可能放不下：最多需要 {need}，可用空間為 {free}。大多數資料庫需要的空間少得多。如果備份放不下，更新會停止。",
+    "try_anyway": "仍然嘗試"
   },
   "user_menu": {
     "label": "帳戶",

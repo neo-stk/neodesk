@@ -183,14 +183,18 @@ type Disk struct {
 	Sufficient       *bool  `json:"sufficient"`
 }
 
-// disk checks the free space at path against max(64 MiB,
+// short says that the space is known and too little.
+func (d Disk) short() bool { return d.Sufficient != nil && !*d.Sufficient }
+
+// disk checks the free space at path against the files an update writes
+// there with roomReserve on top, and at least max(64 MB,
 // UPDATE_MIN_FREE_MB or 512 MB, decimal: 1 MB is 1,000,000 bytes).
-func (s *Service) disk(path string) Disk {
+func (s *Service) disk(path string, files int64) Disk {
 	mb := 512
 	if n, ok := parseLeadingInt(s.getenv("UPDATE_MIN_FREE_MB")); ok && n != 0 {
 		mb = n
 	}
-	minimum := max(int64(64_000_000), int64(mb)*1_000_000)
+	minimum := max(int64(64_000_000), int64(mb)*1_000_000, files+roomReserve)
 	d := Disk{MinimumFreeBytes: minimum, Path: path}
 	free, err := s.opts.FreeSpace(path)
 	if err != nil {
@@ -215,14 +219,17 @@ type GoFacts struct {
 
 // Preflight is the answer of the preflight route.
 type Preflight struct {
-	Ready           bool          `json:"ready"`
-	Issues          []string      `json:"issues"`
-	Warnings        []string      `json:"warnings"`
-	Capabilities    *Capabilities `json:"capabilities"`
-	Go              GoFacts       `json:"go"`
-	CanBuildServer  bool          `json:"canBuildServer"`
-	Disk            *Disk         `json:"disk,omitempty"`
-	BinaryDisk      *Disk         `json:"binaryDisk,omitempty"`
+	Ready          bool          `json:"ready"`
+	Issues         []string      `json:"issues"`
+	Warnings       []string      `json:"warnings"`
+	Capabilities   *Capabilities `json:"capabilities"`
+	Go             GoFacts       `json:"go"`
+	CanBuildServer bool          `json:"canBuildServer"`
+	Disk           *Disk         `json:"disk,omitempty"`
+	BinaryDisk     *Disk         `json:"binaryDisk,omitempty"`
+	// BackupDisk is Disk with the backup counted too. Too little there is
+	// no issue: the operator may leave the backup out or try it anyway.
+	BackupDisk      *Disk         `json:"backupDisk,omitempty"`
 	RemoteSHA       *string       `json:"remoteSHA"`
 	Release         *ReleaseFacts `json:"release,omitempty"`
 	Supervisor      *string       `json:"supervisor"`
@@ -294,11 +301,19 @@ func (s *Service) Preflight(ctx context.Context, remoteSHA string) Preflight {
 	if err := fixedpath.MkdirAll(s.opts.DataDir, 0o755); err != nil || writable(s.opts.DataDir) != nil {
 		out.Issues = append(out.Issues, "Console data directory is not writable: "+s.opts.DataDir)
 	}
-	disk := s.disk(s.opts.DataDir)
-	out.Disk = &disk
-	s.diskIssue(&out, disk)
-
+	rel, relErr := s.lookupRelease(ctx, "", false)
 	paths, err := ResolveBinaryPaths(s.opts.Executable)
+	var known *BinaryPaths
+	if err == nil {
+		known = &paths
+	}
+	var size int64
+	if relErr == nil && rel.Asset != nil {
+		size = rel.Asset.Size
+	}
+	disk, binaryDisk, backupDisk := s.room(ctx, known, size)
+	out.Disk, out.BinaryDisk, out.BackupDisk = &disk, binaryDisk, backupDisk
+	s.diskIssue(&out, disk)
 	if err != nil {
 		out.Issues = append(out.Issues, "The server binary cannot be found: "+err.Error())
 	} else {
@@ -306,19 +321,16 @@ func (s *Service) Preflight(ctx context.Context, remoteSHA string) Preflight {
 			out.Issues = append(out.Issues, "The folder of the server binary is not writable: "+paths.Dir+
 				" — run `neodesk-server update` as its owner, or let the service account write there")
 		}
-		if paths.Dir != s.opts.DataDir {
-			bd := s.disk(paths.Dir)
-			out.BinaryDisk = &bd
-			s.diskIssue(&out, bd)
+		if binaryDisk != nil {
+			s.diskIssue(&out, *binaryDisk)
 		}
 	}
 	if !s.Supervised() {
 		out.Warnings = append(out.Warnings, "No supervisor is configured (NEODESK_SUPERVISOR): after the update the server has to be started again by hand")
 	}
 
-	rel, err := s.lookupRelease(ctx, "", false)
-	if err != nil {
-		out.Issues = append(out.Issues, "Cannot reach GitHub API: "+err.Error())
+	if relErr != nil {
+		out.Issues = append(out.Issues, "Cannot reach GitHub API: "+relErr.Error())
 	} else {
 		facts := &ReleaseFacts{Tag: rel.Tag, Version: rel.Manifest.Version, SHA: rel.Manifest.SHA, Signature: rel.Trust}
 		if rel.Asset != nil {
@@ -349,11 +361,15 @@ func (s *Service) Preflight(ctx context.Context, remoteSHA string) Preflight {
 
 func (s *Service) diskIssue(out *Preflight, d Disk) {
 	switch {
-	case d.Sufficient != nil && !*d.Sufficient:
-		system := humanize.System(time.UTC)
-		out.Issues = append(out.Issues, "Insufficient free disk space under "+d.Path+": "+
-			system.Bytes(*d.AvailableBytes)+" available, "+system.Bytes(d.MinimumFreeBytes)+" required")
+	case d.short():
+		out.Issues = append(out.Issues, diskText(d))
 	case !d.Supported:
 		out.Warnings = append(out.Warnings, "Free disk-space check is unavailable on this platform")
 	}
+}
+
+func diskText(d Disk) string {
+	system := humanize.System(time.UTC)
+	return "Insufficient free disk space under " + d.Path + ": " +
+		system.Bytes(*d.AvailableBytes) + " available, " + system.Bytes(d.MinimumFreeBytes) + " required"
 }

@@ -11897,7 +11897,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "إجمالي الملفات",
     "up_to_date": "حتى الآن",
-    "update_available": "التحديث متاح"
+    "update_available": "التحديث متاح",
+    "backup_may_not_fit": "قد لا تتسع المساحة للنسخة الاحتياطية: تحتاج إلى ما يصل إلى {need} والمتاح {free}. تحتاج معظم قواعد البيانات إلى أقل من ذلك بكثير. إذا لم تتسع المساحة للنسخة، يتوقف التحديث.",
+    "try_anyway": "المحاولة على أي حال"
   },
   "user_menu": {
     "label": "الحساب",

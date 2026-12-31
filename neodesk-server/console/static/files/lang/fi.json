@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Tiedostot yhteensä",
     "up_to_date": "Ajantasainen",
-    "update_available": "Päivitys saatavilla"
+    "update_available": "Päivitys saatavilla",
+    "backup_may_not_fit": "Varmuuskopio ei ehkä mahdu: se tarvitsee enintään {need}, ja vapaana on {free}. Useimmat tietokannat tarvitsevat paljon vähemmän. Jos varmuuskopio ei mahdu, päivitys keskeytyy.",
+    "try_anyway": "Yritä silti"
   },
   "user_menu": {
     "label": "Tili",

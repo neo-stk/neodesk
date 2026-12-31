@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -24,6 +25,11 @@ func freeSpace(path string) (int64, error) {
 		return 0, callErr
 	}
 	return int64(available), nil
+}
+
+// sameDisk reports whether two folders are on one drive.
+func sameDisk(a, b string) bool {
+	return strings.EqualFold(filepath.VolumeName(a), filepath.VolumeName(b))
 }
 
 // writable checks write access the way Windows allows it: a folder by

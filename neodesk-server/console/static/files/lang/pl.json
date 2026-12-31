@@ -11845,7 +11845,9 @@
     "toolchain_will_install": "Zestaw Go zostanie zainstalowany lub zaktualizowany automatycznie",
     "total_files": "Łączna liczba plików",
     "up_to_date": "Aktualna wersja",
-    "update_available": "Dostępna aktualizacja"
+    "update_available": "Dostępna aktualizacja",
+    "backup_may_not_fit": "Kopia zapasowa może się nie zmieścić: potrzebuje do {need}, a wolne jest {free}. Większość baz danych potrzebuje znacznie mniej. Jeśli kopia się nie zmieści, aktualizacja zostanie przerwana.",
+    "try_anyway": "Spróbuj mimo to"
   },
   "user_menu": {
     "label": "Konto",

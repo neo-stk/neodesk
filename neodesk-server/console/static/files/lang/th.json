@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "รวมไฟล์",
     "up_to_date": "ถึงวันที่",
-    "update_available": "อัปเดตพร้อมใช้งาน"
+    "update_available": "อัปเดตพร้อมใช้งาน",
+    "backup_may_not_fit": "ข้อมูลสำรองอาจใส่ไม่พอ: ต้องใช้สูงสุด {need} และว่างอยู่ {free} ฐานข้อมูลส่วนใหญ่ใช้น้อยกว่านี้มาก หากพื้นที่ไม่พอสำหรับข้อมูลสำรอง การอัปเดตจะหยุด",
+    "try_anyway": "ลองต่อไป"
   },
   "user_menu": {
     "label": "บัญชี",

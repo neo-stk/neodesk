@@ -118,6 +118,26 @@ func TestFullBackupStats(t *testing.T) {
 	})
 }
 
+// What a backup holds before it is packed grows with the database and with
+// the files people uploaded.
+func TestFullBackupSizeCountsDatabaseAndUploads(t *testing.T) {
+	dialects(t, func(t *testing.T, dialect string) {
+		in := newInstall(t, dialect)
+		in.seed(t)
+		s := in.service(t, "x")
+		before := s.FullBackupSize(context.Background())
+		if before < 100_000 {
+			t.Errorf("%d bytes, the database doesn't count", before)
+		}
+		if err := os.WriteFile(filepath.Join(s.o.DataDir, "uploads", "large.bin"), make([]byte, 3<<20), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if grown := s.FullBackupSize(context.Background()) - before; grown < 3<<20 || grown > 4<<20 {
+			t.Errorf("3 MiB more in uploads count as %d bytes", grown)
+		}
+	})
+}
+
 // An archive that breaks half way is refused before anything is written:
 // the database and the files stay as they were.
 func TestBrokenArchiveChangesNothing(t *testing.T) {

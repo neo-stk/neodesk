@@ -11801,7 +11801,9 @@
     "toolchain_will_install": "Go toolchain bude nainstalován automaticky",
     "total_files": "Celkem souborů",
     "up_to_date": "Aktuální",
-    "update_available": "Aktualizace je k dispozici"
+    "update_available": "Aktualizace je k dispozici",
+    "backup_may_not_fit": "Záloha se možná nevejde: potřebuje až {need} a volných je {free}. Většina databází potřebuje mnohem méně. Pokud se záloha nevejde, aktualizace se zastaví.",
+    "try_anyway": "Přesto zkusit"
   },
   "user_menu": {
     "label": "Účet",

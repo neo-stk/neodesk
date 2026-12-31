@@ -177,10 +177,16 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 			backup = false
 		}
 	}
+	skip, _ := body.Get("skip_room_check").Bool()
 	r, done := detached(r)
 	defer done()
-	outcome, err := u.Install(r.Context(), updater.InstallOptions{SHA: sha, Backup: backup})
+	outcome, err := u.Install(r.Context(), updater.InstallOptions{SHA: sha, Backup: backup, SkipRoomCheck: skip})
 	if err != nil {
+		var noRoom *updater.ErrNoRoomForBackup
+		if errors.As(err, &noRoom) {
+			send(w, r, http.StatusConflict, failureCode{Error: noRoom.Error(), Code: "no_room_for_backup"})
+			return
+		}
 		var refused *updater.RequestError
 		if errors.As(err, &refused) {
 			send(w, r, refused.Status, failure{Error: refused.Message})

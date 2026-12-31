@@ -11757,7 +11757,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Total de arquivos",
     "up_to_date": "Atualizado",
-    "update_available": "Atualização disponível"
+    "update_available": "Atualização disponível",
+    "backup_may_not_fit": "A cópia de segurança pode não caber: precisa de até {need} e há {free} livres. A maioria das bases de dados precisa de muito menos. Se a cópia não couber, a atualização para.",
+    "try_anyway": "Tentar mesmo assim"
   },
   "user_menu": {
     "label": "Conta",

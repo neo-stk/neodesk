@@ -17,6 +17,12 @@ func freeSpace(path string) (int64, error) {
 	return int64(st.Bavail) * int64(st.Bsize), nil
 }
 
+// sameDisk reports whether two folders are on one file system.
+func sameDisk(a, b string) bool {
+	var x, y syscall.Stat_t
+	return syscall.Stat(a, &x) == nil && syscall.Stat(b, &y) == nil && x.Dev == y.Dev
+}
+
 // writable is access(path, W_OK).
 func writable(path string) error {
 	return syscall.Access(path, 2)

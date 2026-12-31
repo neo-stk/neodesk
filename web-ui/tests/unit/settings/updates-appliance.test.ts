@@ -2,7 +2,7 @@
  * Server > Updates in Docker Compose host-updater mode vs raw Docker mode
  * vs VM appliance mode.
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ApplianceView, UpdateCheck } from '../../../src/lib/api/settings-system.ts';
@@ -10,7 +10,8 @@ import type { ApplianceView, UpdateCheck } from '../../../src/lib/api/settings-s
 const mocks = vi.hoisted(() => ({
 	appliance: null as ApplianceView | null,
 	check: null as UpdateCheck | null,
-	installCalled: [] as Array<[string, boolean]>
+	backupDisk: null as null | { available_bytes: number; minimum_free_bytes: number; sufficient: boolean },
+	installCalled: [] as Array<[string, boolean, boolean]>
 }));
 
 vi.mock('#lib/api/settings-system.ts', async (orig) => ({
@@ -34,10 +35,11 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 		ready: true,
 		docker_helper: !!mocks.check?.docker_helper,
 		issues: [],
-		warnings: []
+		warnings: [],
+		backup_disk: mocks.backupDisk
 	})),
-	installUpdate: vi.fn(async (sha: string, backup: boolean) => {
-		mocks.installCalled.push([sha, backup]);
+	installUpdate: vi.fn(async (sha: string, backup: boolean, anyway: boolean) => {
+		mocks.installCalled.push([sha, backup, anyway]);
 		return {
 			applied: [],
 			failed: [],
@@ -82,6 +84,7 @@ beforeEach(() => {
 	session.isSuperAdmin = true;
 	mocks.appliance = null;
 	mocks.check = null;
+	mocks.backupDisk = null;
 	mocks.installCalled = [];
 	vi.stubGlobal(
 		'fetch',
@@ -143,6 +146,30 @@ describe('UpdatesTab in Docker helper, raw Docker, and VM appliance modes', () =
 		await userEvent.click(screen.getByRole('button', { name: 'updates.check_now' }));
 		await waitFor(() => expect(screen.getByRole('button', { name: 'updates.install' })).toBeInTheDocument());
 		expect(screen.queryByText('settings.updates_tab.docker_title')).toBeNull();
+	});
+
+	test('a backup that may not fit holds the install until it is left out or tried anyway', async () => {
+		mocks.check = baseCheck({ docker_image_mode: false, docker_update: null, deployment_mode: 'native' });
+		mocks.backupDisk = { available_bytes: 5e9, minimum_free_bytes: 12e9, sufficient: false };
+		render(UpdatesTab);
+		await userEvent.click(screen.getByRole('button', { name: 'updates.check_now' }));
+
+		await screen.findByRole('checkbox', { name: 'updates.try_anyway' });
+		const install = () => screen.getByRole('button', { name: 'updates.install' });
+		expect(install()).toBeDisabled();
+		const backup = screen.getByRole('checkbox', { name: 'updates.create_backup' });
+		await userEvent.click(backup);
+		expect(install()).toBeEnabled();
+		expect(screen.queryByRole('checkbox', { name: 'updates.try_anyway' })).toBeNull();
+		await userEvent.click(backup);
+		expect(install()).toBeDisabled();
+
+		await userEvent.click(await screen.findByRole('checkbox', { name: 'updates.try_anyway' }));
+		await userEvent.click(install());
+		const dialog = await screen.findByRole('dialog');
+		await userEvent.click(within(dialog).getByRole('button', { name: 'updates.install' }));
+		await waitFor(() => expect(mocks.installCalled).toHaveLength(1));
+		expect(mocks.installCalled[0]?.slice(1)).toEqual([true, true]);
 	});
 
 	test('VM appliance shows upload, SSH, and OS security update sections', async () => {

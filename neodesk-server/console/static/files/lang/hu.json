@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Összes fájl",
     "up_to_date": "Naprakész",
-    "update_available": "Frissítés elérhető"
+    "update_available": "Frissítés elérhető",
+    "backup_may_not_fit": "Lehet, hogy a biztonsági mentés nem fér el: legfeljebb {need} kell hozzá, és {free} szabad. A legtöbb adatbázisnak ennél jóval kevesebb kell. Ha a mentés nem fér el, a frissítés leáll.",
+    "try_anyway": "Próbálja meg így is"
   },
   "user_menu": {
     "label": "Fiók",

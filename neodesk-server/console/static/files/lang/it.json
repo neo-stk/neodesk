@@ -11757,7 +11757,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "File totali",
     "up_to_date": "Tutto aggiornato",
-    "update_available": "Aggiornamento disponibile"
+    "update_available": "Aggiornamento disponibile",
+    "backup_may_not_fit": "Il backup potrebbe non entrare: richiede fino a {need} e sono liberi {free}. La maggior parte dei database richiede molto meno. Se il backup non entra, l'aggiornamento si interrompe.",
+    "try_anyway": "Prova comunque"
   },
   "user_menu": {
     "label": "Account",

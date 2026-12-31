@@ -67916,6 +67916,11 @@
          "create_backup": {
           "type": "boolean",
           "default": true
+         },
+         "skip_room_check": {
+          "type": "boolean",
+          "default": false,
+          "description": "Try the backup also when it may not fit on the disk (backup_disk of the preflight). A backup that doesn't fit stops the update"
          }
         },
         "required": [
@@ -68374,6 +68379,33 @@
             },
             "binary_disk": {
              "type": "object"
+            },
+            "backup_disk": {
+             "type": "object",
+             "description": "The free space with the backup counted too, by its full size. Too little here is no issue and leaves ready true: an install then needs skip_room_check or create_backup false",
+             "properties": {
+              "available_bytes": {
+               "type": [
+                "integer",
+                "null"
+               ]
+              },
+              "minimum_free_bytes": {
+               "type": "integer"
+              },
+              "path": {
+               "type": "string"
+              },
+              "supported": {
+               "type": "boolean"
+              },
+              "sufficient": {
+               "type": [
+                "boolean",
+                "null"
+               ]
+              }
+             }
             },
             "remote_sha": {
              "type": [

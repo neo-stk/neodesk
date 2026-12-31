@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Jumlah file",
     "up_to_date": "Terkini",
-    "update_available": "Pembaruan tersedia"
+    "update_available": "Pembaruan tersedia",
+    "backup_may_not_fit": "Cadangan mungkin tidak muat: perlu hingga {need}, dan yang kosong {free}. Sebagian besar basis data perlu jauh lebih sedikit. Jika cadangan tidak muat, pembaruan berhenti.",
+    "try_anyway": "Tetap coba"
   },
   "user_menu": {
     "label": "Akun",

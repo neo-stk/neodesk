@@ -11763,7 +11763,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "कुल फ़ाइलें",
     "up_to_date": "अप टू डेट",
-    "update_available": "उपलब्ध अद्यतन"
+    "update_available": "उपलब्ध अद्यतन",
+    "backup_may_not_fit": "हो सकता है बैकअप के लिए जगह कम पड़े: इसे {need} तक चाहिए और {free} खाली है। ज़्यादातर डेटाबेस को इससे बहुत कम चाहिए। बैकअप के लिए जगह न हो तो अपडेट रुक जाता है।",
+    "try_anyway": "फिर भी कोशिश करें"
   },
   "user_menu": {
     "label": "खाता",

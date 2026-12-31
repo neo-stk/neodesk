@@ -11757,7 +11757,9 @@
     "toolchain_will_install": "Go toolchain will be installed automatically",
     "total_files": "Totaal bestanden",
     "up_to_date": "Alles is actueel",
-    "update_available": "Update beschikbaar"
+    "update_available": "Update beschikbaar",
+    "backup_may_not_fit": "De back-up past misschien niet: er is tot {need} nodig en {free} is vrij. De meeste databases hebben veel minder nodig. Als de back-up niet past, stopt de update.",
+    "try_anyway": "Toch proberen"
   },
   "user_menu": {
     "label": "Account",

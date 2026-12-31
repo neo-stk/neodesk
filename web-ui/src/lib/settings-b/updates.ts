@@ -123,6 +123,13 @@ export function installBlocked(pf: Preflight | null): boolean {
 	return !!pf && pf.ready === false;
 }
 
+/** What the backup needs and what is free, when it may not fit; else null */
+export function backupShort(pf: Preflight | null): { need: number; free: number } | null {
+	const disk = pf?.backup_disk;
+	if (!disk || disk.sufficient !== false) return null;
+	return { need: disk.minimum_free_bytes, free: disk.available_bytes ?? 0 };
+}
+
 export type ToolsState = { tone: 'good' | 'waiting' | 'warning'; key: string };
 
 /** Can the server part be built on this server? (old checkServerBuildInfo) */

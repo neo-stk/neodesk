@@ -80,6 +80,9 @@ type InstallOptions struct {
 	SHA string
 	// Backup makes a backup first.
 	Backup bool
+	// SkipRoomCheck tries the backup also when it may not fit. The
+	// binaries have to fit all the same.
+	SkipRoomCheck bool
 }
 
 // Install installs the newest release of the channel (spec 4.4): it
@@ -147,6 +150,9 @@ func (s *Service) Install(ctx context.Context, o InstallOptions) (outcome any, e
 	}
 	if CompareVersions(rel.Manifest.Version, s.opts.Version) < 0 {
 		return nil, fmt.Errorf("release %s is older than the running version %s", rel.Manifest.Version, s.opts.Version)
+	}
+	if err := s.checkRoom(ctx, rel, o); err != nil {
+		return nil, err
 	}
 	return s.installRelease(ctx, rel, "update", o.Backup)
 }
