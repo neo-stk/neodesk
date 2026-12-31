@@ -15,12 +15,12 @@ trap 'rm -rf "$TEST_ROOT"' EXIT
 # instead of deleting an assumed final line.
 cp "$INSTALLER" "$FUNCTIONS_FILE"
 
-cat > "$FAKE_BIN/sudo" <<'EOF'
+cat > "$FAKE_BIN/runuser" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ "${1:-}" = "-u" ] && [ "${2:-}" = "postgres" ]; then
-    shift 2
+if [ "${1:-}" = "-u" ] && [ "${2:-}" = "postgres" ] && [ "${3:-}" = "--" ]; then
+    shift 3
 fi
 exec "$@"
 EOF
