@@ -42,6 +42,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -183,16 +184,7 @@ var catalog = []definition{
 // empty.
 func changesHostOnlyKeys(path, text string) bool {
 	old, _ := os.ReadFile(resolve(path))
-	before, after := managedconfig.HostOnlyValues(string(old)), managedconfig.HostOnlyValues(text)
-	if len(before) != len(after) {
-		return true
-	}
-	for key, value := range before {
-		if got, ok := after[key]; !ok || got != value {
-			return true
-		}
-	}
-	return false
+	return !maps.Equal(managedconfig.HostOnlyValues(string(old)), managedconfig.HostOnlyValues(text))
 }
 
 // buildEnvLine is a line of the build settings file as the client
@@ -227,16 +219,7 @@ func buildHostOnlyValues(text string) map[string]string {
 // that file, and those are set on the host only (L410).
 func changesBuildHostOnlyKeys(path, text string) bool {
 	old, _ := os.ReadFile(resolve(path))
-	before, after := buildHostOnlyValues(string(old)), buildHostOnlyValues(text)
-	if len(before) != len(after) {
-		return true
-	}
-	for key, value := range before {
-		if got, ok := after[key]; !ok || got != value {
-			return true
-		}
-	}
-	return false
+	return !maps.Equal(buildHostOnlyValues(string(old)), buildHostOnlyValues(text))
 }
 
 // MinSecretLength is the shortest session secret the editor saves.
@@ -298,8 +281,6 @@ func exists(p string) bool {
 	return err == nil
 }
 
-// lookup finds the catalog entry of an id that is allowed on this
-// platform: getDefinition and isPlatformAllowed.
 // RequiresRestart names what has to restart before a change of the file
 // with id takes effect ("console", "goserver", "systemd" or "none"). ok
 // is false for an id the editor does not offer here.
@@ -317,6 +298,8 @@ func (s *Service) HoldsSecrets(id string) bool {
 	return ok && (def.secret || def.hostOnly)
 }
 
+// lookup finds the catalog entry of an id that is allowed on this
+// platform: getDefinition and isPlatformAllowed.
 func (s *Service) lookup(id any) (definition, bool) {
 	text, ok := id.(string)
 	if !ok || text == "" {
@@ -577,9 +560,6 @@ func (s *Service) WriteFile(id string, content any) (*Written, error) {
 // file's backups but the managedconfig.KeptBackups newest. A failed copy
 // gives no backup and no error.
 func (s *Service) writeBackup(path string) *string {
-	if !exists(path) {
-		return nil
-	}
 	stamp := strings.NewReplacer(":", "-", ".", "-").Replace(httpx.ISOTime(s.opts.Now()))
 	backup := path + ".bak." + stamp
 	if err := copyFile(path, backup); err != nil {

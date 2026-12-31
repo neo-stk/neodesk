@@ -19,13 +19,10 @@ import (
 
 const admissionPrefix = "token_admission_"
 
-// The ways a computer is let in with a token.
-const (
-	AdmittedByInvite      = "invite"
-	AdmittedByPairingCode = "pairing_code"
-	AdmittedByApproval    = "approval"
-	AdmittedByKeyApproval = "key_approval"
-)
+// AdmittedByApproval is how a computer was let in with a token when the
+// token approved it. The API server notes the other ways: "invite",
+// "pairing_code" and "key_approval".
+const AdmittedByApproval = "approval"
 
 // Admission is a computer a token let in.
 type Admission struct {
