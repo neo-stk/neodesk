@@ -66,15 +66,8 @@ export interface WindowsSessions {
 }
 
 export interface ClientStats {
-	/** RDSession */
 	video?: { codec?: string | null; currentCodec?: string | null };
 	renderer?: { fps?: number; remoteWidth?: number; remoteHeight?: number };
-	/** CDAPSession */
-	frames?: number;
-	bytes?: number;
-	fps?: number;
-	kbps?: number;
-	transport?: string;
 }
 
 export interface RemoteClient {

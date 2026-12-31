@@ -83,20 +83,11 @@ export class MeshSession {
 			if (this._closing) return;
 			this._emit('disconnected', reason);
 		});
-		desktop.on('videoFrame', (f: unknown) => {
-			this._emit('videoFrame', f);
-		});
 		desktop.on('stats', (s: unknown) => {
 			this._emit('stats', s);
 		});
-		desktop.on('inputLock', (locked: boolean) => {
-			this._emit('cursorUpdate', { locked: locked });
-		});
 		desktop.on('recording_failed', () => {
 			this._emit('recording_failed');
-		});
-		desktop.on('keyboardState', (state: unknown) => {
-			this._emit('keyboardState', state);
 		});
 	}
 
@@ -170,9 +161,7 @@ export class MeshSession {
 	}
 
 	_onStreaming(): void {
-		if (this.fileTransfer && typeof this.fileTransfer.enable === 'function') {
-			this.fileTransfer.enable();
-		}
+		this.fileTransfer?.enable();
 	}
 
 	/** End the session; it says so once, also when the desktop viewer or the socket's close said it first */

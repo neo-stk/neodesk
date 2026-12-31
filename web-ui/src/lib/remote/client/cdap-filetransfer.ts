@@ -113,7 +113,6 @@ export class CDAPFileTransfer {
 	_deviceId: string;
 	_emit: CDAPFileEmit;
 	_ws: WebSocket | null;
-	_connected: boolean;
 	_currentPath: string;
 	_entries: CDAPFileEntry[];
 	/** The transfers whose answer is still out, by request_id: called with it, or with an error */
@@ -129,7 +128,6 @@ export class CDAPFileTransfer {
 		this._deviceId = opts.deviceId;
 		this._emit = opts.emit;
 		this._ws = null;
-		this._connected = false;
 		this._currentPath = '/';
 		this._entries = [];
 		this._pending = {};
@@ -184,7 +182,6 @@ export class CDAPFileTransfer {
 
 			ws.onopen = () => {
 				clearTimeout(timer);
-				this._connected = true;
 				this._connectPromise = null;
 				resolve();
 			};
@@ -207,7 +204,6 @@ export class CDAPFileTransfer {
 				reject(new Error('File transfer connection closed'));
 				// close() let go of this socket already, and a newer one may be in use
 				if (this._ws !== ws) return;
-				this._connected = false;
 				this._ws = null;
 				this._connectPromise = null;
 				this._failPending('File transfer connection closed');
@@ -444,7 +440,6 @@ export class CDAPFileTransfer {
 			}
 		}
 		this._ws = null;
-		this._connected = false;
 		this._connectPromise = null;
 		this._failPending('File transfer connection closed');
 	}
