@@ -31,6 +31,7 @@ import type {
 	Conversation,
 	Message,
 	Party,
+	Person,
 	ReadMark,
 	ReplyQuote,
 	Summary
@@ -289,18 +290,20 @@ class ChatClient {
 		return () => set?.delete(sink);
 	}
 
-	refreshSummary(now = false): void {
+	/** A colleague's presence: as it is now, else as the list was loaded with */
+	presenceOf(p: Person): Person['status'] {
+		return (this.presence[p.id] as Person['status']) || p.status;
+	}
+
+	refreshSummary(): void {
 		if (this.summaryTimer) clearTimeout(this.summaryTimer);
-		this.summaryTimer = setTimeout(
-			() => {
-				this.summaryTimer = null;
-				api.loadSummary().then(
-					(s) => (this.summary = s),
-					() => undefined
-				);
-			},
-			now ? 0 : 600
-		);
+		this.summaryTimer = setTimeout(() => {
+			this.summaryTimer = null;
+			api.loadSummary().then(
+				(s) => (this.summary = s),
+				() => undefined
+			);
+		}, 600);
 	}
 
 	private handle(data: unknown): void {
@@ -396,7 +399,7 @@ class ChatClient {
 			}
 			case 'conversation.updated': {
 				const c = f.conversation as Conversation | undefined;
-				if (c) this.conversationChanged(c);
+				if (c) for (const fn of this.convListeners) fn(c);
 				this.listVersion++;
 				this.refreshSummary();
 				return;
@@ -458,10 +461,6 @@ class ChatClient {
 		this.convListeners.add(fn);
 		return () => this.convListeners.delete(fn);
 	}
-	private conversationChanged(c: Conversation) {
-		for (const fn of this.convListeners) fn(c);
-	}
-
 	/** Listeners for a conversation that is gone for this account (a deleted team) */
 	private removeListeners = new Set<(id: string) => void>();
 	onRemoved(fn: (id: string) => void): () => void {

@@ -32,7 +32,7 @@
 	import { platformId } from '#lib/devices/platform.ts';
 	import { findDevices, loadInbox, loadServerSettings, loadTeam, searchMessages } from './api.ts';
 	import { chat } from './client.svelte.ts';
-	import { lastLine, snippet } from './logic.ts';
+	import { lastLine, snippet, matchesPerson } from './logic.ts';
 	import type {
 		Device,
 		FoundConversation,
@@ -44,6 +44,7 @@
 		Section,
 		TeamItem
 	} from './types.ts';
+	import MarkBox from './MarkBox.svelte';
 
 	interface Props {
 		section: Section;
@@ -176,10 +177,7 @@
 	const tq = $derived(q.trim().toLowerCase());
 	const matching = $derived(
 		(team ?? []).filter(
-			(c) =>
-				!tq ||
-				(c.title ?? '').toLowerCase().includes(tq) ||
-				c.people.some((p) => p.name.toLowerCase().includes(tq) || p.username.toLowerCase().includes(tq))
+			(c) => !tq || (c.title ?? '').toLowerCase().includes(tq) || c.people.some((p) => matchesPerson(p, tq))
 		)
 	);
 	const teamsShown = $derived(matching.filter((c) => c.kind === 'team'));
@@ -190,16 +188,9 @@
 		const withDirect = new Set(
 			(team ?? []).filter((c) => c.kind === 'dm' && started(c)).flatMap((c) => c.people.map((p) => p.id))
 		);
-		return people
-			.filter((p) => !withDirect.has(p.id))
-			.filter((p) => !tq || p.name.toLowerCase().includes(tq) || p.username.toLowerCase().includes(tq));
+		return people.filter((p) => !withDirect.has(p.id)).filter((p) => matchesPerson(p, tq));
 	});
 	const oldShown = $derived(old.filter((c) => !tq || (c.title ?? '').toLowerCase().includes(tq)));
-
-	function status(p: Person): Person['status'] {
-		const live = chat.presence[p.id];
-		return (live as Person['status']) || p.status;
-	}
 
 	function teamName(c: TeamItem): string {
 		if (c.kind === 'group') return c.title || t('chat.group');
@@ -258,12 +249,11 @@
 </script>
 
 {#snippet iconBox(name: string)}
-	<span class="row-icon" aria-hidden="true"><Icon {name} /></span>
+	<MarkBox><Icon {name} /></MarkBox>
 {/snippet}
 
 {#snippet deviceBox(platform: string)}
-	{#if platformId(platform)}<span class="row-icon" aria-hidden="true"><OsIcon {platform} /></span
-		>{:else}{@render iconBox('computer')}{/if}
+	{#if platformId(platform)}<MarkBox><OsIcon {platform} /></MarkBox>{:else}{@render iconBox('computer')}{/if}
 {/snippet}
 
 {#snippet unreadCount(unread: number)}
@@ -460,7 +450,7 @@
 									<Avatar
 										user={{ id: person.id, username: person.username, name: person.name }}
 										size="md"
-										presence={status(person)}
+										presence={chat.presenceOf(person)}
 									/>
 								{:else}
 									{@render iconBox(c.kind === 'team' ? 'workspaces' : 'group')}
@@ -475,7 +465,7 @@
 										{@render unreadCount(unread)}
 									</span>
 									<span class="row-meta">
-										{#if person}<span>{t(`chat.presence_${status(person)}`)}</span><span
+										{#if person}<span>{t(`chat.presence_${chat.presenceOf(person)}`)}</span><span
 												>{roleLabel(person.role, t)}</span
 											>{:else}<span>{t('chat.member_count', { count: formatNumber(c.people.length) })}</span
 											>{/if}
@@ -503,12 +493,13 @@
 								<Avatar
 									user={{ id: p.id, username: p.username, name: p.name }}
 									size="md"
-									presence={status(p)}
+									presence={chat.presenceOf(p)}
 								/>
 								<span class="row-main">
 									<span class="row-top"><span class="row-name">{p.name}</span></span>
 									<span class="row-meta"
-										><span>{t(`chat.presence_${status(p)}`)}</span><span>{roleLabel(p.role, t)}</span></span
+										><span>{t(`chat.presence_${chat.presenceOf(p)}`)}</span><span>{roleLabel(p.role, t)}</span
+										></span
 									>
 								</span>
 							</button>
@@ -633,21 +624,6 @@
 	.row:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: calc(-1 * var(--focus-offset) - 2px);
-	}
-	/* A square box for a computer's system mark, a group or a found message, the size of a md avatar */
-	.row-icon {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		border-radius: var(--radius);
-		background: var(--tag-bg);
-		color: var(--text-muted);
-	}
-	.row-icon > :global(.material-icons) {
-		font-size: 20px;
 	}
 	.row-main {
 		display: flex;

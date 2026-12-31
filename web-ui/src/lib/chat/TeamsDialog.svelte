@@ -15,6 +15,7 @@
 	import * as api from './api.ts';
 	import { chat } from './client.svelte.ts';
 	import TeamDialog from './TeamDialog.svelte';
+	import MarkBox from './MarkBox.svelte';
 	import type { TeamSetup, UserGroupOption } from './types.ts';
 
 	let { onclose }: { onclose: () => void } = $props();
@@ -68,7 +69,7 @@
 					{@const names = groupNames(team)}
 					<ListRow title={team.title} onclick={() => (editing = team.id)}>
 						{#snippet start()}
-							<span class="ts-icon" aria-hidden="true"><Icon name="workspaces" /></span>
+							<MarkBox><Icon name="workspaces" /></MarkBox>
 						{/snippet}
 						{#snippet sub()}
 							<span class="ts-meta">
@@ -94,20 +95,6 @@
 	.ts-intro {
 		margin: 0 0 var(--space-3);
 		color: var(--text-muted);
-	}
-	.ts-icon {
-		display: inline-flex;
-		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		border-radius: var(--radius);
-		background: var(--tag-bg);
-		color: var(--text-muted);
-	}
-	.ts-icon > :global(.material-icons) {
-		font-size: 20px;
 	}
 	.ts-meta {
 		display: flex;

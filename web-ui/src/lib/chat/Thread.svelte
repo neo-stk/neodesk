@@ -32,7 +32,7 @@
 	import ChatEmoji from './ChatEmoji.svelte';
 	import { chat } from './client.svelte.ts';
 	import Composer from './Composer.svelte';
-	import { EMOJI_GROUPS, QUICK } from './emoji.ts';
+	import { ALL_EMOJI } from './emoji.ts';
 	import { eventText, isMine, mayEdit, msOf, relativeDay, seen, startsRun, unreadIn } from './logic.ts';
 	import MessageBubble from './MessageBubble.svelte';
 	import type { Message } from './types.ts';
@@ -417,7 +417,7 @@
 			if (back) a?.focus();
 		}}
 	>
-		{#each [...QUICK, ...EMOJI_GROUPS.flatMap((g) => g.emoji).filter((e) => !(QUICK as readonly string[]).includes(e))] as e (e)}
+		{#each [...ALL_EMOJI] as e (e)}
 			<MenuItem
 				onselect={() => {
 					const p = picker;
@@ -560,10 +560,5 @@
 		margin: var(--space-1) 0 var(--space-3);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
-	}
-	@media (max-width: 767px) {
-		.thread-scroll {
-			padding-inline: var(--space-4);
-		}
 	}
 </style>

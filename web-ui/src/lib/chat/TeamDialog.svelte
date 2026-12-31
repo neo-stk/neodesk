@@ -20,6 +20,7 @@
 	import * as api from './api.ts';
 	import { chat } from './client.svelte.ts';
 	import type { Person, UserGroupOption } from './types.ts';
+	import { matchesPerson } from './logic.ts';
 
 	interface Props {
 		/** The team to change; null makes a new one */
@@ -68,9 +69,7 @@
 	});
 
 	const tq = $derived(q.trim().toLowerCase());
-	const shownPeople = $derived(
-		people.filter((p) => !tq || p.name.toLowerCase().includes(tq) || p.username.toLowerCase().includes(tq))
-	);
+	const shownPeople = $derived(people.filter((p) => matchesPerson(p, tq)));
 
 	/** Everyone in the team: picked by hand or in one of its user groups, with Team chat */
 	const total = $derived.by(() => {

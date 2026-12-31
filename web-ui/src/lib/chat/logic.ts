@@ -139,15 +139,6 @@ export function unreadIn(thread: Thread, me: { id: number } | null): number {
 	).length;
 }
 
-/** The newest message id of a thread that the server has stored */
-export function newestId(thread: Thread): string | null {
-	for (let i = thread.messages.length - 1; i >= 0; i--) {
-		const m = thread.messages[i];
-		if (m && !m.pending) return m.id;
-	}
-	return null;
-}
-
 /** How long messages of one sender stay one run (ms) */
 export const RUN_GAP = 5 * 60 * 1000;
 
@@ -300,4 +291,9 @@ export function snippet(
 		match: text.slice(at, end),
 		after: text.slice(end, to) + (to < text.length ? '…' : '')
 	};
+}
+
+/** Whether a colleague's name or username contains the lower-cased search text */
+export function matchesPerson(p: { name: string; username: string }, q: string): boolean {
+	return p.name.toLowerCase().includes(q) || p.username.toLowerCase().includes(q);
 }
