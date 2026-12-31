@@ -18,17 +18,22 @@
 		getDlpStats,
 		listDlpEvents,
 		listDlpPolicies,
+		listDlpReports,
 		type DlpEvent,
 		type DlpPolicy,
-		type DlpStats
+		type DlpStats,
+		type DlpDeviceReport
 	} from '#lib/api/dataguard.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf, pluralKey } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		actionLabel,
+		appliesSince,
+		appliesState,
 		detailText,
 		dgTabFrom,
 		filterEvents,
+		filterReports,
 		mergeOlderEvents,
 		filterPolicies,
 		typeLabel,
@@ -59,28 +64,37 @@
 
 	const allowed = $derived(can('server.config'));
 	const canEvents = $derived(can('audit.view'));
+	const canDevices = $derived(can('device.view'));
 	const message = (err: unknown) => (err instanceof Error ? err.message : '');
 
-	/* ── Tabs (?tab=events) ── */
+	/* ── Tabs (?tab=events|devices) ── */
 
 	let tab = $state<DataguardTab>(untrack(() => dgTabFrom(page.url.searchParams.get('tab'))));
-	const shownTab = $derived(tab === 'events' && !canEvents ? 'policies' : tab);
+	const shownTab = $derived(
+		(tab === 'events' && !canEvents) || (tab === 'devices' && !canDevices) ? 'policies' : tab
+	);
 
 	function selectTab(id: string) {
 		tab = dgTabFrom(id);
 		const url = new URL(location.href);
-		if (tab === 'events') url.searchParams.set('tab', 'events');
+		if (tab === 'events' || tab === 'devices') url.searchParams.set('tab', tab);
 		else url.searchParams.delete('tab');
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL with ?tab=
 		replaceState(url, page.state);
 	}
 
+	function loadTab(which: DataguardTab) {
+		if (which === 'policies') void loadPolicies();
+		else if (which === 'events') void loadEvents();
+		else void loadReports();
+	}
+
 	$effect(() => {
 		if (!allowed) return;
 		const current = shownTab;
-		untrack(() => (current === 'policies' ? void loadPolicies() : void loadEvents()));
+		untrack(() => loadTab(current));
 	});
-	$effect(() => onRefresh(() => (shownTab === 'policies' ? void loadPolicies() : void loadEvents())));
+	$effect(() => onRefresh(() => loadTab(shownTab)));
 
 	/* ── Policies ── */
 
@@ -226,9 +240,75 @@
 		{ id: 'detail', label: t('dataguard.detail'), cell: eventDetailCell, class: 'col-detail' }
 	]);
 
+	/* ── Devices (what each computer applies) ── */
+
+	let reports = $state.raw<DlpDeviceReport[]>([]);
+	let reportsLoaded = $state(false);
+	let reportsError = $state<string | null>(null);
+	let reportQuery = $state('');
+
+	async function loadReports() {
+		try {
+			reports = await listDlpReports();
+			reportsError = null;
+		} catch (err) {
+			reportsError =
+				`${tf('dataguard.load_reports_failed', 'Could not load the computers')} ${message(err)}`.trim();
+		} finally {
+			reportsLoaded = true;
+		}
+	}
+
+	const shownReports = $derived(filterReports(reports, reportQuery));
+	const appliesLabel = (s: 'all' | 'part' | 'none') =>
+		s === 'all'
+			? tf('dataguard.applies_all', 'Applies all')
+			: s === 'part'
+				? tf('dataguard.applies_part', 'Applies part')
+				: tf('dataguard.applies_none', 'Not applied');
+	/** The types a device doesn't apply fully, with why, for the row's detail */
+	const reasons = (d: DlpDeviceReport) =>
+		d.types
+			.filter((ty) => !ty.supported || ty.partial)
+			.map((ty) => {
+				const name = typeLabel(t, ty.policy_type);
+				return ty.reason ? `${name}: ${ty.reason}` : name;
+			});
+
+	const reportColumns = $derived<Column<DlpDeviceReport>[]>([
+		{
+			id: 'device',
+			label: t('dataguard.device'),
+			cell: reportDeviceCell,
+			primary: true,
+			sortValue: (d) => (d.hostname || String(d.device_id)).toLowerCase(),
+			class: 'col-name'
+		},
+		{
+			id: 'applies',
+			label: tf('dataguard.applies', 'Applies'),
+			cell: reportAppliesCell,
+			sortValue: (d) => appliesState(d.types)
+		},
+		{
+			id: 'since',
+			label: tf('dataguard.applies_since', 'Since'),
+			cell: reportSinceCell,
+			sortValue: (d) => appliesSince(d.types),
+			class: 'col-time'
+		},
+		{
+			id: 'detail',
+			label: tf('dataguard.applies_detail', 'What it leaves out'),
+			cell: reportDetailCell,
+			class: 'col-detail'
+		}
+	]);
+
 	const tabs = $derived([
 		{ id: 'policies', label: t('dataguard.tab_policies') },
-		...(canEvents ? [{ id: 'events', label: t('dataguard.tab_events') }] : [])
+		...(canEvents ? [{ id: 'events', label: t('dataguard.tab_events') }] : []),
+		...(canDevices ? [{ id: 'devices', label: tf('dataguard.tab_devices', 'Devices') }] : [])
 	]);
 	const eventKey = (e: DlpEvent, i?: number) => e.id ?? `${e.created_at}-${e.device_id}-${i ?? 0}`;
 	const keyedEvents = $derived(shownEvents.map((e, i) => ({ ...e, id: eventKey(e, i) })));
@@ -262,6 +342,18 @@
 {#snippet eventActionCell(e: DlpEvent)}{#if e.action}{actionLabel(t, e.action)}{:else}<Empty />{/if}{/snippet}
 {#snippet eventDetailCell(e: DlpEvent)}{@const d = detailText(e)}{#if d}{d}{:else}<Empty />{/if}{/snippet}
 
+{#snippet reportDeviceCell(d: DlpDeviceReport)}<span class="strong">{d.hostname || d.device_id}</span
+	>{#if d.hostname}<span class="cell-sub"><ValueCopy value={String(d.device_id)} /></span>{/if}{/snippet}
+{#snippet reportAppliesCell(d: DlpDeviceReport)}{@const s = appliesState(d.types)}<span
+		class="applies applies-{s}">{appliesLabel(s)}</span
+	>{/snippet}
+{#snippet reportSinceCell(d: DlpDeviceReport)}{@const since = appliesSince(d.types)}{#if since}<Time
+			value={since}
+		/>{:else}<Empty />{/if}{/snippet}
+{#snippet reportDetailCell(d: DlpDeviceReport)}{@const rs = reasons(d)}{#if rs.length}<ul class="reasons">
+			{#each rs as r}<li>{r}</li>{/each}
+		</ul>{:else}<Empty />{/if}{/snippet}
+
 {#if !allowed}
 	<NoAccess />
 {:else}
@@ -270,9 +362,10 @@
 			<h1>{t('nav.dataguard')}</h1>
 			<p class="page-description">{t('dataguard.page_description')}</p>
 		</div>
-		<!-- No app fetches the policies: true for the whole page, said once at the top -->
+		<!-- From which app version the rules count, and that MeshAgent computers
+		     don't apply them. Said once at the top for the whole page. -->
 		<div class="client-note">
-			<Notice id="dg-client-note" tone="warning" message={t('dataguard.client_note')} />
+			<Notice id="dg-client-note" tone="info" message={t('dataguard.client_note')} />
 		</div>
 
 		<Tabs {tabs} value={shownTab} label={t('dataguard.views_label')} onchange={selectTab}>
@@ -315,7 +408,7 @@
 								: t('dataguard.empty_policies')}
 						/>
 					</div>
-				{:else}
+				{:else if id === 'events'}
 					<div class="panel">
 						<Toolbar>
 							{#snippet search()}<SearchField
@@ -357,6 +450,31 @@
 									>{tf('dataguard.older_events', 'Older events')}</Button
 								>
 							</div>
+						{/if}
+					</div>
+				{:else}
+					<div class="panel">
+						<Toolbar>
+							{#snippet search()}<SearchField
+									label={tf('dataguard.search_devices', 'Search computers')}
+									bind:value={reportQuery}
+								/>{/snippet}
+						</Toolbar>
+						<Table
+							rows={shownReports}
+							columns={reportColumns}
+							key={(d) => String(d.device_id)}
+							label={tf('dataguard.tab_devices', 'Devices')}
+							loading={!reportsLoaded}
+							loadingText={tf('dataguard.loading_devices', 'Loading computers…')}
+							error={reportsError && !reports.length ? reportsError : null}
+							onretry={() => void loadReports()}
+							emptyText={reportQuery.trim()
+								? tf('dataguard.empty_devices_filtered', 'No computer matches your search.')
+								: tf('dataguard.empty_devices', 'No computer has reported on these rules yet.')}
+						/>
+						{#if reportsError && reports.length}
+							<Notice tone="danger" role="alert" message={reportsError} />
 						{/if}
 					</div>
 				{/if}
@@ -407,6 +525,25 @@
 	}
 	.client-note {
 		max-width: var(--measure);
+	}
+	/* Plain coloured words, not a pill (design: no text pills) */
+	.applies {
+		font-weight: var(--strong);
+	}
+	.applies-all {
+		color: var(--success);
+	}
+	.applies-part {
+		color: var(--warning);
+	}
+	.applies-none {
+		color: var(--text-muted);
+	}
+	.dg-page :global(ul.reasons) {
+		margin: 0;
+		padding-left: 1.1em;
+		color: var(--text-muted);
+		font-size: var(--text-sm);
 	}
 	.dg-page :global(td.col-scope) {
 		max-width: 24ch;

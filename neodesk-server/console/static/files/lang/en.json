@@ -3836,7 +3836,7 @@
         "actions_for": "More actions for {name}",
         "add_device": "Add a device",
         "advanced": "Advanced options",
-        "client_note": "NeoDesk doesn't apply these policies on devices yet. Devices don't block or log any transfer because of them.",
+        "client_note": "NeoDesk apps from version 4.4 on apply these rules and report what they apply under Devices. Computers added with MeshAgent do not apply them.",
         "create_policy": "Create policy",
         "delete_confirm_message": "Delete the policy {name}? Devices stop applying it the next time they fetch policies. Its past events stay in the list.",
         "delete_failed": "Could not delete the policy.",

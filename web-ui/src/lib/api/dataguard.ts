@@ -33,6 +33,30 @@ export async function listDlpPolicies(signal?: AbortSignal): Promise<DlpPolicy[]
 	return api(listIn(DlpPolicy, 'policies', 'data'), '/api/dataguard/policies', { signal });
 }
 
+/** What one device says per rule type: whether it applies it, and if so whether
+ *  fully (from a service) or only in part (an app not installed as a service,
+ *  which a local administrator could change), else why not, and since when. */
+export const DlpReportType = v.looseObject({
+	policy_type: Str,
+	supported: Bool,
+	partial: v.optional(Bool, false),
+	reason: Str,
+	since: Str
+});
+export type DlpReportType = v.InferOutput<typeof DlpReportType>;
+
+export const DlpDeviceReport = v.looseObject({
+	device_id: Id,
+	hostname: Str,
+	types: v.array(DlpReportType),
+	updated_at: Str
+});
+export type DlpDeviceReport = v.InferOutput<typeof DlpDeviceReport>;
+
+export async function listDlpReports(signal?: AbortSignal): Promise<DlpDeviceReport[]> {
+	return api(listIn(DlpDeviceReport, 'devices', 'data'), '/api/dataguard/reports', { signal });
+}
+
 export async function getDlpPolicy(id: string, signal?: AbortSignal): Promise<DlpPolicy> {
 	return api(DlpPolicy, `/api/dataguard/policies/${enc(id)}`, { signal });
 }

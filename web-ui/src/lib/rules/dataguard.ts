@@ -4,15 +4,49 @@
  * numbers above them.
  */
 
-import type { DlpEvent, DlpPolicy } from '#lib/api/dataguard.ts';
+import type { DlpDeviceReport, DlpEvent, DlpPolicy } from '#lib/api/dataguard.ts';
 
 export const DLP_TYPES = ['usb', 'file_type', 'clipboard', 'screen_share', 'file_transfer'] as const;
 export const DLP_ACTIONS = ['block', 'log', 'allow'] as const;
 
-export const DG_TABS = ['policies', 'events'] as const;
+export const DG_TABS = ['policies', 'events', 'devices'] as const;
 export type DataguardTab = (typeof DG_TABS)[number];
 export function dgTabFrom(param: string | null): DataguardTab {
-	return param === 'events' ? 'events' : 'policies';
+	return param === 'events' || param === 'devices' ? param : 'policies';
+}
+
+/** How far a device applies the rules it reported: all of them fully, only in
+ *  part (something it knows but can't hold out of the person's reach, or a type
+ *  it doesn't apply), or — reported nothing supported — not at all. */
+export type AppliesState = 'all' | 'part' | 'none';
+
+export function appliesState(types: DlpDeviceReport['types']): AppliesState {
+	const supported = types.filter((t) => t.supported);
+	if (supported.length === 0) return 'none';
+	if (supported.length === types.length && supported.every((t) => !t.partial)) return 'all';
+	return 'part';
+}
+
+/** The report's newest "since", so the row can say how long its state has held */
+export function appliesSince(types: DlpDeviceReport['types']): string {
+	return (
+		types
+			.map((t) => t.since)
+			.filter(Boolean)
+			.sort()
+			.at(-1) ?? ''
+	);
+}
+
+export function filterReports(list: readonly DlpDeviceReport[], query: string): DlpDeviceReport[] {
+	const q = query.trim().toLowerCase();
+	if (!q) return [...list];
+	return list.filter(
+		(d) =>
+			d.hostname.toLowerCase().includes(q) ||
+			String(d.device_id).toLowerCase().includes(q) ||
+			d.types.some((t) => t.policy_type.toLowerCase().includes(q) || t.reason.toLowerCase().includes(q))
+	);
 }
 
 /** The policy's transfer type (newer rows: policy_type, older: type) */
