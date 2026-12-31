@@ -59,11 +59,16 @@ func (h *handlers) report(w http.ResponseWriter, r *http.Request) {
 // challenge answers GET /api/nd/attestation-challenge: a fresh nonce for the
 // token's device to chip-sign. The answer is signed by the server
 // (SignedAnswer), so the device trusts it is its server's.
+// With ?check=1 the answer has no nonce, only whether a fresh proof is
+// wanted, and an open challenge stays as it is.
 //
 //	no answer from the API server   500 {"error":"Attestation challenge failed"}
 //	any other failure               its status and body
 func (h *handlers) challenge(w http.ResponseWriter, r *http.Request) {
 	path := "/peers/" + goapi.EncodeURIComponent(kit.Device(r).DeviceID) + "/attestation/challenge"
+	if r.URL.Query().Get("check") == "1" {
+		path += "?check=1"
+	}
 	resp, err := h.api.Get(r.Context(), path)
 	if err != nil {
 		status, data := goapipath.FailureOf(err, "Attestation challenge failed")

@@ -81,3 +81,23 @@ func withToken(headers map[string]string, token string) map[string]string {
 	}
 	return out
 }
+
+// TestChallengeCheckOnly: the check-only read reaches the API server as one,
+// and nothing else of the request's query does.
+func TestChallengeCheckOnly(t *testing.T) {
+	w := proxytest.NewWorld(t, withDevices(t))
+	const challenge = "/api/peers/device-a/attestation/challenge"
+	for query, want := range map[string]string{
+		"":                  challenge,
+		"?nonce=abc":        challenge,
+		"?check=0":          challenge,
+		"?check=1":          challenge + "?check=1",
+		"?check=1&nonce=ab": challenge + "?check=1",
+	} {
+		rec, calls := w.Do(proxytest.Request{Path: "/api/nd/attestation-challenge" + query, Headers: withToken(nil, "tok-device-a")},
+			&proxytest.Answer{Status: 200, Type: "application/json", Body: `{"recheck":true}`})
+		if rec.Code != 200 || len(calls) != 1 || calls[0].URL != want {
+			t.Errorf("GET %q: %d after %+v, want %s", query, rec.Code, calls, want)
+		}
+	}
+}

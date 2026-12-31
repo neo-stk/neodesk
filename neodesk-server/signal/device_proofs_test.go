@@ -38,7 +38,7 @@ func proofWanted(t *testing.T, database db.Database, id string) bool {
 	return rec["recheck_requested"] != nil
 }
 
-// With Refuse sessions on, an unverified device gets neither a punch hole
+// With Refuse sessions to unverified devices on, an unverified device gets neither a punch hole
 // nor a relay, over TCP and WebSocket, and the caller learns why; with it
 // off, or once the device is verified, the session goes on.
 func TestUnverifiedDeviceGetsNoSessionWhileRefused(t *testing.T) {

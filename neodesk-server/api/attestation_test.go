@@ -985,3 +985,55 @@ func TestAttestationRemembersTheLastRejectedChips(t *testing.T) {
 		t.Errorf("the oldest one remembered = %q, want two_computers", s)
 	}
 }
+
+// TestAttestationCheckOnlyRead: the apps' frequent question whether a fresh
+// proof is wanted (?check=1) writes nothing, so a proof under way still
+// counts; a normal read replaces the open challenge (#1465).
+func TestAttestationCheckOnlyRead(t *testing.T) {
+	srv, id, identity := newAttestFixture(t)
+	chip := newSoftChip(t)
+	attReport(t, srv, id, identity, chip)
+	stored := func() string {
+		value, err := srv.db.GetConfig(attestPendingPrefix + id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	check := func() map[string]any {
+		req := httptest.NewRequest(http.MethodGet, "/api/peers/"+id+"/attestation/challenge?check=1", nil)
+		req.SetPathValue("id", id)
+		rec := httptest.NewRecorder()
+		srv.handleGetAttestationChallenge(rec, req)
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("check: %d %s", rec.Code, rec.Body.String())
+		}
+		return out
+	}
+
+	if got := check(); len(got) != 2 || got["device_id"] != id || got["recheck"] != false || stored() != "" {
+		t.Errorf("check without an open challenge = %v, stored %q", got, stored())
+	}
+	first, _ := attGetChallenge(t, srv, id)
+	open := stored()
+	if check(); stored() != open {
+		t.Error("the check changed the open challenge")
+	}
+	if verified, _, stale := attAnswer(t, srv, id, identity, chip, first); !verified || stale {
+		t.Errorf("the proof under way after a check: verified %v, stale %v", verified, stale)
+	}
+
+	replaced, _ := attGetChallenge(t, srv, id)
+	current, _ := attGetChallenge(t, srv, id)
+	if _, _, stale := attAnswer(t, srv, id, identity, chip, replaced); current == replaced || !stale {
+		t.Error("a normal read must replace the open challenge")
+	}
+
+	if _, err := srv.updateAttestRecord(id, func(rec *attestRecord) { rec.Recheck = "2026-12-31T10:00:00Z" }); err != nil {
+		t.Fatal(err)
+	}
+	if got := check(); got["recheck"] != true {
+		t.Errorf("check after Check now = %v, want recheck", got)
+	}
+}

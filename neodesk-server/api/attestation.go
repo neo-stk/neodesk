@@ -764,27 +764,32 @@ func (s *Server) currentStatus(deviceID string) (string, error) {
 // a fresh, single-use nonce for the device's chip to sign, and whether an
 // administrator asked for a fresh proof. The console serves it as a signed
 // answer.
+//
+// With ?check=1 it only says whether a fresh proof is wanted: no nonce, and
+// the open challenge of a proof under way stays valid. The apps ask this way
+// every few minutes, so it writes nothing.
 func (s *Server) handleGetAttestationChallenge(w http.ResponseWriter, r *http.Request) {
 	deviceID := strings.TrimSpace(r.PathValue("id"))
 	if deviceID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device id required"})
 		return
 	}
-	nonce, err := s.issueAttestationChallenge(deviceID)
-	if err != nil {
-		writeInternalError(w, err, "issue attestation challenge")
-		return
+	answer := map[string]any{"device_id": deviceID}
+	if r.URL.Query().Get("check") != "1" {
+		nonce, err := s.issueAttestationChallenge(deviceID)
+		if err != nil {
+			writeInternalError(w, err, "issue attestation challenge")
+			return
+		}
+		answer["nonce"] = nonce
 	}
 	rec, err := s.loadAttestRecord(deviceID)
 	if err != nil {
 		writeInternalError(w, err, "load attestation record")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"device_id": deviceID,
-		"nonce":     nonce,
-		"recheck":   rec.Recheck != "",
-	})
+	answer["recheck"] = rec.Recheck != ""
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // handlePostAttestationChallenge answers POST /api/peers/{id}/attestation/challenge

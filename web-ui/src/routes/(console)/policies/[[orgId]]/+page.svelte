@@ -242,12 +242,12 @@
 			case 'security.require_security_chip':
 				return tf(
 					'policies.help_require_security_chip',
-					'On: the Device verification page marks every device without a proven security chip (TPM or Secure Enclave). Sessions to them stay allowed unless Refuse sessions is on. Not set keeps it off.'
+					'On: the Device verification page marks every device without a proven security chip (TPM or Secure Enclave). Sessions to them stay allowed unless Refuse sessions to unverified devices is on. Not set keeps it off.'
 				);
 			case 'security.refuse_unverified_sessions':
 				return tf(
 					'policies.help_refuse_unverified_sessions',
-					"On: the server opens no remote session to a device that isn't verified by its security chip, which includes devices without one. After a restart or from a new address, a device has to prove its chip again first, which can take about 10 minutes. Not set keeps it off."
+					"On: the server opens no remote session to a device that isn't verified by its security chip, which includes devices without one. After the device or the server restarts, or from a new address, a device has to prove its chip again first, which takes about 20 seconds. Not set keeps it off."
 				);
 			case 'network.block_direct_p2p':
 				return tf(
