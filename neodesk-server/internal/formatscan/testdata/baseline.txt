@@ -1,3 +1,0 @@
-# Files that broke the formats rules before the scan existed, with the
-# rule they break ("path<TAB>rule"). Part 5b of the formats work moves them
-# onto package humanize and deletes their lines; nothing is added here.

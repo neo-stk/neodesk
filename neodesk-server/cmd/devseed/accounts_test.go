@@ -51,7 +51,7 @@ func TestAccountsMakesOneAccountPerRoleAndTheDeviceTokens(t *testing.T) {
 		// Seeded now: the operator token runs out a week after --now, and a
 		// fixed day would make it expired once that week is over
 		seeded := time.UnixMilli(time.Now().UnixMilli())
-		args := []string{"accounts", "--go-db", testDSN(t, db), "--now", strconv.FormatInt(seeded.UnixMilli(), 10), passwordFile}
+		args := []string{"accounts", "--go-db", storetest.DSN(t, db), "--now", strconv.FormatInt(seeded.UnixMilli(), 10), passwordFile}
 		if err := run(ctx, args, func(string) string { return "" }, &out, io.Discard); err != nil {
 			t.Fatal(err)
 		}
@@ -181,7 +181,7 @@ func TestAccountsNeedTheTokenOwner(t *testing.T) {
 	if err := os.WriteFile(passwordFile, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := run(context.Background(), []string{"accounts", "--device-tokens-only", "--go-db", testDSN(t, db), passwordFile},
+	err := run(context.Background(), []string{"accounts", "--device-tokens-only", "--go-db", storetest.DSN(t, db), passwordFile},
 		func(k string) string { return map[string]string{"DEFAULT_ADMIN_USERNAME": "boss"}[k] }, io.Discard, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "no account boss") {
 		t.Fatalf("tokens without an owner: %v", err)

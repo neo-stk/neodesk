@@ -4,7 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"net/url"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -12,7 +12,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
@@ -22,33 +21,8 @@ func TestWSSignalRustDeskKeepAlive(t *testing.T) {
 	oldInterval := setWSSignalKeepAliveInterval(50 * time.Millisecond)
 	defer setWSSignalKeepAliveInterval(oldInterval)
 
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29140
-	cfg.RelayPort = 29141
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
+	srv := startTestSignalServer(t, 29140, nil)
 	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
 
 	ws, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29142/ws/id", nil)
 	if err != nil {
@@ -143,33 +117,8 @@ func readWSProtoSkippingKeepAlive(t *testing.T, ctx context.Context, ws *websock
 }
 
 func TestWSSignalRegisterPeer(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29200
-	cfg.RelayPort = 29201
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
+	srv := startTestSignalServer(t, 29200, nil)
 	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
 
 	// Connect WS
 	ws, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29202/", nil)
@@ -219,35 +168,9 @@ func TestWSSignalRegisterPeer(t *testing.T) {
 }
 
 func TestWSSignalOnlineRequest(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29300
-	cfg.RelayPort = 29301
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
+	startTestSignalServer(t, 29300, nil)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
 
 	// First register a peer via one WS connection
 	ws1, _, _ := websocket.Dial(ctx, "ws://127.0.0.1:29302/", nil)
@@ -414,7 +337,8 @@ func TestWSEffectiveRemoteAddr(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			req := httptestNewRequest("GET", "/ws/id", tc.remoteAddr)
+			req := httptest.NewRequest("GET", "/ws/id", nil)
+			req.RemoteAddr = tc.remoteAddr
 			if tc.xri != "" {
 				req.Header.Set("X-Real-IP", tc.xri)
 			}
@@ -442,47 +366,12 @@ func mustCIDR(t *testing.T, cidr string) *net.IPNet {
 	return n
 }
 
-func httptestNewRequest(method, target, remoteAddr string) *http.Request {
-	r := &http.Request{
-		Method: method,
-		URL:    &url.URL{Path: target},
-		Header: make(http.Header),
-	}
-	r.RemoteAddr = remoteAddr
-	return r
-}
-
 func TestWSSignalImmediateKeepAlive(t *testing.T) {
 	oldDelay := setWSSignalIdleKeepAliveDelay(80 * time.Millisecond)
 	defer setWSSignalIdleKeepAliveDelay(oldDelay)
 
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29150
-	cfg.RelayPort = 29151
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
+	startTestSignalServer(t, 29150, nil)
 	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
 
 	ws, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29152/ws/id", nil)
 	if err != nil {
@@ -512,33 +401,8 @@ func TestWSRequestRelayFirstFrameIsRelayResponse(t *testing.T) {
 	oldDelay := setWSSignalIdleKeepAliveDelay(2 * time.Second)
 	defer setWSSignalIdleKeepAliveDelay(oldDelay)
 
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29190
-	cfg.RelayPort = 29191
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
+	srv := startTestSignalServer(t, 29190, nil)
 	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
 
 	targetWS, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29192/ws/id", nil)
 	if err != nil {
@@ -643,33 +507,8 @@ func TestWSRequestRelayFirstFrameIsRelayResponse(t *testing.T) {
 }
 
 func TestWSSignalDesktopRegisterPkDelayed(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29160
-	cfg.RelayPort = 29161
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
+	srv := startTestSignalServer(t, 29160, nil)
 	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
 
 	ws, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29162/ws/id", nil)
 	if err != nil {
@@ -716,36 +555,12 @@ func TestWSSignalDesktopRegisterPkDelayed(t *testing.T) {
 }
 
 func TestWSPunchHoleSentExactPortNotSiblingNAT(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29190
-	cfg.RelayPort = 29191
-	cfg.TrustProxy = true
-	cfg.TrustedProxies = []*net.IPNet{mustCIDR(t, "127.0.0.1/32")}
-	cfg.P2PFirst = true
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
+	srv := startTestSignalServer(t, 29190, func(s *Server) {
+		s.cfg.TrustProxy = true
+		s.cfg.TrustedProxies = []*net.IPNet{mustCIDR(t, "127.0.0.1/32")}
+		s.cfg.P2PFirst = true
+	})
 	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
 
 	dialWS := func(id string) *websocket.Conn {
 		t.Helper()

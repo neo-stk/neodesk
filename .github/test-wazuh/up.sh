@@ -242,17 +242,13 @@ answers_requests() {
     done
 }
 
-# agent_connected, add_label and start_agent run a Wazuh agent of the
-# manager's version that enrols with the manager and carries the label
-# neodesk.device_id, for the agent sync's live test. Wazuh publishes agent
+# add_label and start_agent run a Wazuh agent of the manager's version that
+# enrols with the manager and carries the label neodesk.device_id, for the
+# agent sync's live test. Wazuh publishes agent
 # images from 4.13 on; for an older version the agent package from
 # Wazuh's apt repository goes into a plain Ubuntu container. The label is
 # in the agent's own ossec.conf, as NeoDesk's rollout writes it: the API
 # can't set labels.
-agent_connected() {
-    docker exec "$agent" grep -q "status='connected'" /var/ossec/var/run/wazuh-agentd.state
-}
-
 add_label() {
     docker exec "$agent" sed -i "0,/<\/client>/s|</client>|</client>\n  <labels>\n    <label key=\"neodesk.device_id\">$agent_device</label>\n  </labels>|" \
         /var/ossec/etc/ossec.conf
@@ -265,7 +261,7 @@ start_agent() {
         # The image starts the agent itself: the label comes with a restart
         docker run -d --name "$agent" --hostname "$agent_name" --network "$network" --ip "$agent_ip" \
             -e WAZUH_MANAGER_SERVER="$manager_ip" -e WAZUH_AGENT_NAME="$agent_name" "wazuh/wazuh-agent:$version" >/dev/null
-        wait_for "agent $agent_name" 300 agent_connected
+        wait_for "agent $agent_name" 300 device_connected "$agent"
         add_label
         # wazuh-control exits 1 while any daemon is still coming up: the state
         # file is what tells
@@ -288,7 +284,7 @@ start_agent() {
         add_label
         docker exec "$agent" /var/ossec/bin/wazuh-control start >/dev/null 2>&1 || true
     fi
-    wait_for "agent $agent_name with its label" 300 agent_connected
+    wait_for "agent $agent_name with its label" 300 device_connected "$agent"
 }
 
 state_sca_ready() {

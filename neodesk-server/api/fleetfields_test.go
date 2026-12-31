@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -64,16 +65,16 @@ func TestFleetTargetsByDeviceFields(t *testing.T) {
 	}
 	id := int64(out["id"].(float64))
 	_, list := callAs(t, srv, fieldOperator, http.MethodGet, "/api/fleet/tasks", "")
-	_, one := callAs(t, srv, fieldOperator, http.MethodGet, "/api/fleet/tasks/"+jsonID(id), "")
+	_, one := callAs(t, srv, fieldOperator, http.MethodGet, "/api/fleet/tasks/"+strconv.FormatInt(id, 10), "")
 	for _, body := range []string{list, one} {
 		if strings.Contains(body, "price") || !strings.Contains(body, "PEERCCC3, field:(hidden)") {
 			t.Errorf("the operator reads the task's targets: %s", body)
 		}
 	}
-	if _, one := callAs(t, srv, fieldAdmin, http.MethodGet, "/api/fleet/tasks/"+jsonID(id), ""); !strings.Contains(one, "field:price:min:100") {
+	if _, one := callAs(t, srv, fieldAdmin, http.MethodGet, "/api/fleet/tasks/"+strconv.FormatInt(id, 10), ""); !strings.Contains(one, "field:price:min:100") {
 		t.Errorf("the admin reads the task's targets: %s", one)
 	}
-	if status, body := callAs(t, srv, fieldOperator, http.MethodPut, "/api/fleet/tasks/"+jsonID(id), `{"name":"Renamed"}`); status != http.StatusForbidden || decode(t, body)["code"] != "device_field_targets_locked" {
+	if status, body := callAs(t, srv, fieldOperator, http.MethodPut, "/api/fleet/tasks/"+strconv.FormatInt(id, 10), `{"name":"Renamed"}`); status != http.StatusForbidden || decode(t, body)["code"] != "device_field_targets_locked" {
 		t.Errorf("the operator changes the task: %d %s", status, body)
 	}
 	for _, e := range srv.auditLog.RecentByAction(audit.ActionFleetTaskCreated, 10) {
@@ -96,7 +97,7 @@ func TestFleetTargetsHideFieldsThatCannotBeRead(t *testing.T) {
 	if status != http.StatusCreated {
 		t.Fatalf("create: %d %s", status, body)
 	}
-	path := "/api/fleet/tasks/" + jsonID(int64(decode(t, body)["id"].(float64)))
+	path := "/api/fleet/tasks/" + strconv.FormatInt(int64(decode(t, body)["id"].(float64)), 10)
 	if err := srv.fields().DB().Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -113,9 +114,4 @@ func TestFleetTargetsHideFieldsThatCannotBeRead(t *testing.T) {
 	if got := srv.fleetTaskMasked(nil, task).Targets; got != hiddenFieldTarget {
 		t.Errorf("the targets for the audit log: %q", got)
 	}
-}
-
-func jsonID(id int64) string {
-	raw, _ := json.Marshal(id)
-	return string(raw)
 }

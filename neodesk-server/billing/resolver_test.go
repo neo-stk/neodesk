@@ -13,9 +13,6 @@ type mockResolver struct {
 }
 
 func (m *mockResolver) GetActiveBillingContract(targetType, targetKey string) (*db.BillingContract, error) {
-	if m.byTarget == nil {
-		return nil, nil
-	}
 	return m.byTarget[targetType+":"+targetKey], nil
 }
 

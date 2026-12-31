@@ -9,9 +9,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/sessiongrant"
 )
 
-// Connection security suite — local loopback only.
-// Covers unauthorized relay access, ticket consumption, and server-key impersonation guards.
-
 func TestConnectionSecurity_SessionGrantRejectsWrongKeyAndDevice(t *testing.T) {
 	now := time.Now().UTC()
 	_, priv, err := ed25519.GenerateKey(rand.Reader)

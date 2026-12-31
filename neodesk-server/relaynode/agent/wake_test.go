@@ -6,7 +6,6 @@ import (
 	"net"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
@@ -41,19 +40,11 @@ func (e *env) wakeNode(site, token string, mod func(*Config)) (*Agent, *sentPack
 	e.store.AddSite(site, "org-1")
 	e.store.AddToken(token, site)
 	sent := &sentPackets{}
-	cfg := Config{
-		Join:    wire.Join{Server: e.hub.Addr().String(), Pin: e.pin, Token: token}.Encode(),
-		DataDir: e.t.TempDir(), PublicAddr: "203.0.113.5:21117", Version: "test", Logf: e.logs.Logf,
-		BackoffMin: 20 * time.Millisecond, BackoffMax: 100 * time.Millisecond,
-		SendWake: sent.send,
-	}
+	mods := []func(*Config){func(cfg *Config) { cfg.SendWake = sent.send }}
 	if mod != nil {
-		mod(&cfg)
+		mods = append(mods, mod)
 	}
-	a, err := New(cfg)
-	if err != nil {
-		e.t.Fatal(err)
-	}
+	a := e.agent(e.t.TempDir(), wire.Join{Server: e.hub.Addr().String(), Pin: e.pin, Token: token}.Encode(), mods...)
 	e.run(a)
 	waitFor(e.t, "node online", func() bool { return a.NodeID() != "" && e.hub.Online(a.NodeID()) })
 	return a, sent

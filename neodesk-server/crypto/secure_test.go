@@ -10,61 +10,9 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
 	"google.golang.org/protobuf/proto"
 )
-
-// secureHandshakeAsClient runs the client side of RustDesk's secure_tcp:
-// verify the server's signed key, seal a symmetric key to it, then send one
-// encrypted message. It returns the server key the client saw.
-func secureHandshakeAsClient(t *testing.T, conn net.Conn, serverPub ed25519.PublicKey, msg *pb.RendezvousMessage) []byte {
-	t.Helper()
-	first, err := codec.ReadRawProto(conn, 5*time.Second)
-	if err != nil {
-		t.Errorf("client read KeyExchange: %v", err)
-		return nil
-	}
-	keys := first.GetKeyExchange().GetKeys()
-	if len(keys) != 1 || len(keys[0]) != ed25519.SignatureSize+32 {
-		t.Errorf("server KeyExchange keys = %d", len(keys))
-		return nil
-	}
-	signed := keys[0]
-	if !ed25519.Verify(serverPub, signed[ed25519.SignatureSize:], signed[:ed25519.SignatureSize]) {
-		t.Error("server key signature does not verify")
-		return nil
-	}
-	var theirPub [32]byte
-	copy(theirPub[:], signed[ed25519.SignatureSize:])
-
-	ourPub, ourPriv, err := box.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Error(err)
-		return nil
-	}
-	var symKey [32]byte
-	rand.Read(symKey[:])
-	var zeroNonce [24]byte
-	sealed := box.Seal(nil, symKey[:], &zeroNonce, &theirPub, ourPriv)
-	if err := codec.WriteRawProto(conn, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_KeyExchange{
-		KeyExchange: &pb.KeyExchange{Keys: [][]byte{ourPub[:], sealed}},
-	}}); err != nil {
-		t.Errorf("client send KeyExchange: %v", err)
-		return nil
-	}
-
-	plain, err := proto.Marshal(msg)
-	if err != nil {
-		t.Error(err)
-		return nil
-	}
-	nonce := makeNonce(1)
-	if err := codec.WriteRawBytes(conn, secretbox.Seal(nil, plain, &nonce, &symKey)); err != nil {
-		t.Errorf("client send encrypted: %v", err)
-	}
-	return theirPub[:]
-}
 
 func TestSecureTCPUsesAFreshServerKeyPerConnection(t *testing.T) {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -72,14 +20,23 @@ func TestSecureTCPUsesAFreshServerKeyPerConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	hello, err := proto.Marshal(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_Hc{Hc: &pb.HealthCheck{Token: "hello"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	version0 := uint32(0)
 	var seen [][]byte
 	for i := 0; i < 2; i++ {
 		server, client := net.Pipe()
-		got := make(chan []byte, 1)
+		c := &kxClient{force: &version0}
+		sent := make(chan error, 1)
 		go func() {
-			got <- secureHandshakeAsClient(t, client, pub, &pb.RendezvousMessage{
-				Union: &pb.RendezvousMessage_Hc{Hc: &pb.HealthCheck{Token: "hello"}},
-			})
+			err := c.handshake(t, client, pub)
+			if err == nil {
+				nonce := makeNonce(1)
+				err = codec.WriteRawBytes(client, secretbox.Seal(nil, hello, &nonce, &c.sendKey))
+			}
+			sent <- err
 		}()
 
 		result, err := NegotiateSecureTCP(server, priv)
@@ -96,7 +53,10 @@ func TestSecureTCPUsesAFreshServerKeyPerConnection(t *testing.T) {
 		if msg.GetHc().GetToken() != "hello" {
 			t.Fatalf("handshake %d: decrypted %+v", i+1, msg)
 		}
-		seen = append(seen, <-got)
+		if err := <-sent; err != nil {
+			t.Fatalf("handshake %d: the client: %v", i+1, err)
+		}
+		seen = append(seen, c.serverKey)
 		server.Close()
 		client.Close()
 	}

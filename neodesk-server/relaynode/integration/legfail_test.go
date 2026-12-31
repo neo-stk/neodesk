@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/sites"
 )
@@ -118,18 +117,11 @@ func TestALegThatFailsMovesTheNextSessionToTheOtherDirection(t *testing.T) {
 	tgtUDP := s.registerTargetAt(tgt, s.signalAddr)
 	sig := s.dialInitiatorAt(ini, s.signalAddr)
 	id := uuid.NewString()
-	licence := s.kp.PublicKeyBase64()
-	if err := codec.WriteRawProto(sig, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RequestRelay{RequestRelay: &pb.RequestRelay{
-		Id: tgt.id, Uuid: id, LicenceKey: licence,
-	}}}); err != nil {
-		t.Fatal(err)
-	}
-	m, err := codec.ReadRawProto(sig, 5*time.Second)
-	if err != nil || m.GetRelayResponse().GetRelayServer() != a.relayAddr {
-		t.Fatalf("RelayResponse %v (%v), want node A %s", m, err, a.relayAddr)
+	if rr := s.askRelay(sig, tgt, id); rr.GetRelayServer() != a.relayAddr {
+		t.Fatalf("RelayResponse %v, want node A %s", rr, a.relayAddr)
 	}
 	readUDP(t, tgtUDP, func(m *pb.RendezvousMessage) bool { return m.GetRequestRelay() != nil })
-	iniRelay := dialRelay(t, a.relayAddr, id, licence)
+	iniRelay := dialRelay(t, a.relayAddr, id, s.kp.PublicKeyBase64())
 	defer iniRelay.Close()
 	// The gate cuts the connection at once; the wait is longer than node
 	// A's own dial timeout (5 s), so a slow machine still sees the failure

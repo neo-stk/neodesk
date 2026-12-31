@@ -378,23 +378,10 @@ func TestLeaveWithdrawsEveryLocalPeer(t *testing.T) {
 	m.Put(&Entry{ID: "LEAVE2", LastReg: time.Now()})
 	m.Leave()
 	for _, id := range []string{"LEAVE1", "LEAVE2"} {
-		if !dir.wasWithdrawn(id) {
+		if count(dir.withdrawnIDs(), id) == 0 {
 			t.Fatalf("%s not withdrawn on Leave", id)
 		}
 	}
-}
-
-func (f *fakeDir) wasWithdrawn(id string) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, batch := range f.withdrawn {
-		for _, w := range batch {
-			if w == id {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // TestARefusedPublishDropsTheStaleEntryAndATakeoverIsReported: a peer
@@ -412,13 +399,7 @@ func TestARefusedPublishDropsTheStaleEntryAndATakeoverIsReported(t *testing.T) {
 	dir.result = PublishResult{Refused: []string{"STALE1"}}
 	dir.mu.Unlock()
 	m.Put(&Entry{ID: "STALE1", LastReg: time.Now()})
-	deadline := time.Now().Add(time.Second)
-	for m.GetLocal("STALE1") != nil {
-		if time.Now().After(deadline) {
-			t.Fatal("refused entry kept")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitFor(t, "the refused entry to go", func() bool { return m.GetLocal("STALE1") == nil })
 
 	dir.mu.Lock()
 	dir.result = PublishResult{Took: map[string]string{"TOOK1": "pod-b"}}

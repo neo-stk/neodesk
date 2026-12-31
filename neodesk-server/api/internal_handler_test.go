@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +23,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
@@ -58,12 +58,7 @@ func addTestAPIKey(t *testing.T, database db.Database, key, name, role string) {
 
 func freePort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port
+	return testports.Block(t, []int{0}, nil)
 }
 
 // newInternalServer builds a server the way the tests of this package do,

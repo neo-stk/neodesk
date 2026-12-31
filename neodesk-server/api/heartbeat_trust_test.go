@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -56,20 +57,31 @@ func pendingIDs(t *testing.T, srv *Server, deviceID string) map[int64]bool {
 // and never writes the verified identity snapshot itself (RV168).
 func TestHeartbeatWithoutEnvelopeIsMetricsOnly(t *testing.T) {
 	srv, deviceID, deviceUUID, devicePriv, responsePub, responsePriv := newConnectionModeFixture(t)
-	if err := srv.db.UpsertPeer(&db.Peer{ID: "PEERBBB2", Hostname: "host-b"}); err != nil {
+	const otherUUID = "dXVpZC1ob3N0LWI"
+	if err := srv.db.UpsertPeer(&db.Peer{ID: "PEERBBB2", UUID: otherUUID, Hostname: "host-b"}); err != nil {
 		t.Fatal(err)
 	}
 	own := queueCommand(t, srv, deviceID)
 	other := queueCommand(t, srv, "PEERBBB2")
 
-	if body := postPlainHeartbeat(t, srv, `{"id":"`+deviceID+`"}`); strings.Contains(body, "telemetry_commands") || strings.Contains(body, "secret.txt") {
+	// Both name the uuid the computer registered with: without it the
+	// server takes nothing from them at all
+	if body := postPlainHeartbeat(t, srv, `{"id":"`+deviceID+`","uuid":"`+deviceUUID+`"}`); strings.Contains(body, "telemetry_commands") || strings.Contains(body, "secret.txt") {
 		t.Errorf("a heartbeat without credential got the device's commands: %s", body)
 	}
-	forged := `{"id":"PEERBBB2","cpu":12.5,"telemetry":{"results":[{"id":` + itoa(uint64(own)) + `,"status":"ok","result":{"forged":true}}],` +
+	forged := `{"id":"PEERBBB2","uuid":"` + otherUUID + `","cpu":12.5,"telemetry":{"results":[` +
+		`{"id":` + strconv.FormatInt(own, 10) + `,"status":"ok","result":{"forged":true}},` +
+		`{"id":` + strconv.FormatInt(other, 10) + `,"status":"ok","result":{"forged":true}}],` +
 		`"snapshots":[{"kind":"identity_verified","status":"ok","data":{"forged":true}},{"kind":"hardware","status":"ok","data":{"cpu":"forged"}}]}}`
 	postPlainHeartbeat(t, srv, forged)
 	if !pendingIDs(t, srv, deviceID)[own] {
 		t.Errorf("a heartbeat without credential completed another device's command")
+	}
+	if !pendingIDs(t, srv, "PEERBBB2")[other] {
+		t.Errorf("a heartbeat without credential completed the command of the device it names")
+	}
+	if rows, err := srv.db.GetPeerMetrics("PEERBBB2", 10); err != nil || len(rows) != 1 || rows[0].CPU == nil || *rows[0].CPU != 12.5 {
+		t.Errorf("the cpu of a heartbeat without credential: %+v %v, want it stored", rows, err)
 	}
 	for _, kind := range []string{"hardware", db.VerifiedIdentityKind} {
 		if snap, _ := srv.db.GetTelemetrySnapshot("PEERBBB2", kind); snap != nil {

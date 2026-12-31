@@ -2,7 +2,6 @@ package signal
 
 import (
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
@@ -10,34 +9,13 @@ import (
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
 
-// refusals collects the session_refused events of a server's bus.
-func refusals(t *testing.T, srv *Server) func() []map[string]string {
-	t.Helper()
-	sub := srv.EventBus().SubscribeBuffered("", 64)
-	t.Cleanup(func() { srv.EventBus().Unsubscribe(sub) })
-	return func() []map[string]string {
-		var out []map[string]string
-		deadline := time.After(300 * time.Millisecond)
-		for {
-			select {
-			case ev := <-sub.Ch:
-				if ev.Type == events.EventSessionRefused {
-					out = append(out, ev.Data)
-				}
-			case <-deadline:
-				return out
-			}
-		}
-	}
-}
-
 // TestRefusedSessionsReachTheBus: a session the server refuses, because
 // the initiator isn't known or the relay isn't granted, goes to the bus
 // with the controller's address and the reason, once per address and
 // reason in a window.
 func TestRefusedSessionsReachTheBus(t *testing.T) {
 	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
-	got := refusals(t, srv)
+	got := collectEvents(t, srv, events.EventSessionRefused)
 	addDeviceContract(t, database, "BILLTGT01")
 	srv.SetBillingService(refusingBilling(database))
 	putOnlinePeer(srv, "BILLTGT01", "198.51.100.61", 52000, peer.ConnUDP)
@@ -78,7 +56,7 @@ func TestRefusedSessionsReachTheBus(t *testing.T) {
 // apart.
 func TestRefusalsOfTheWebClientNameTheBrowser(t *testing.T) {
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
-	got := refusals(t, srv)
+	got := collectEvents(t, srv, events.EventSessionRefused)
 	first, second := udpAddr("127.0.0.1", 51861), udpAddr("127.0.0.1", 51862)
 	srv.panelConns.Store(normalizeAddrKey(first.String()), &panelConn{userID: 7, clientIP: "198.51.100.8"})
 	srv.panelConns.Store(normalizeAddrKey(second.String()), &panelConn{userID: 8, clientIP: "198.51.100.9"})

@@ -131,8 +131,7 @@ func TestDevicePasswordReachesTheDeviceAsItsHashOnly(t *testing.T) {
 	if len(row.Salt) != devicePasswordSaltLen || packet.NotAfter <= time.Now().Unix() {
 		t.Fatalf("salt %q, not_after %d", row.Salt, packet.NotAfter)
 	}
-	other, otherPriv, _ := ed25519.GenerateKey(nil)
-	_ = other
+	_, otherPriv, _ := ed25519.GenerateKey(nil)
 	oPub, oSec := deviceBoxKeys(t, otherPriv)
 	if _, ok := box.OpenAnonymous(nil, sealed, &oPub, &oSec); ok {
 		t.Fatal("another key opens the packet")

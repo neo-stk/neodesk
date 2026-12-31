@@ -133,7 +133,7 @@ func resetPasswordOf(argv []string) (string, bool) {
 	return p, ok
 }
 
-func compareReset(t *testing.T, c resetCase, status int, stdout, stderr string, got resetState, oldHash string) {
+func compareReset(t *testing.T, c resetCase, status int, stdout, stderr string, got resetState) {
 	t.Helper()
 	if status != c.Status {
 		t.Errorf("%s: exit %d, Node %d (stderr %q)", c.Name, status, c.Status, stderr)
@@ -503,7 +503,7 @@ func replaySQLiteReset(t *testing.T, c resetCase, consoleUsers, oldHash string) 
 		}
 		_ = db.Close()
 	}
-	compareReset(t, c, status, strings.ReplaceAll(stdout, root, "{ROOT}"), strings.ReplaceAll(stderr, root, "{ROOT}"), state, oldHash)
+	compareReset(t, c, status, strings.ReplaceAll(stdout, root, "{ROOT}"), strings.ReplaceAll(stderr, root, "{ROOT}"), state)
 }
 
 func setupResetSQLite(t *testing.T, file, kind, consoleUsers, oldHash string) {
@@ -549,57 +549,35 @@ func setupResetSQLite(t *testing.T, file, kind, consoleUsers, oldHash string) {
 
 func replayPostgresReset(t *testing.T, c resetCase, dsn, pgUsers, oldHash string) {
 	ctx := context.Background()
-	cfg, err := pgx.ParseConfig(dsn)
+	pgDSN, schema, drop := freshSchema(t, dsn, "nd_reset_go")
+	defer drop()
+	cfg, err := pgx.ParseConfig(pgDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin := stdlib.OpenDB(*cfg)
-	defer admin.Close()
-	schema := fmt.Sprintf("nd_reset_go_%d", os.Getpid())
-	if _, err := admin.ExecContext(ctx, "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatal(err)
-	}
-	defer admin.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+	conn := stdlib.OpenDB(*cfg)
+	defer conn.Close()
 	if c.Setup == "console" {
-		for _, statement := range []string{"SET search_path TO " + schema, pgUsers,
+		for _, statement := range []string{pgUsers,
 			fmt.Sprintf("INSERT INTO users (username, password_hash, role) VALUES ('admin', '%s', 'admin'), ('operator1', '%s', 'operator')", oldHash, oldHash),
 		} {
-			if _, err := admin.ExecContext(ctx, statement); err != nil {
+			if _, err := conn.ExecContext(ctx, statement); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	u, err := url.Parse(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := u.Query()
-	q.Set("search_path", schema)
-	u.RawQuery = q.Encode()
 	work := t.TempDir()
-	status, stdout, stderr := resetRun(t, c.Argv, map[string]string{"DB_TYPE": "postgres", "DATABASE_URL": u.String(), "CONSOLE_DIR": work}, work, work)
+	status, stdout, stderr := resetRun(t, c.Argv, map[string]string{"DB_TYPE": "postgres", "DATABASE_URL": pgDSN, "CONSOLE_DIR": work}, work, work)
 	password, hasPassword := resetPasswordOf(c.Argv)
 	state := resetState{}
 	var exists *string
-	if err := admin.QueryRowContext(ctx, "SELECT to_regclass($1)::text", schema+".users").Scan(&exists); err != nil {
+	if err := conn.QueryRowContext(ctx, "SELECT to_regclass($1)::text", schema+".users").Scan(&exists); err != nil {
 		t.Fatal(err)
 	}
 	if exists != nil {
 		state.Exists = true
-		rows, err := admin.QueryContext(ctx, "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'users' ORDER BY ordinal_position", schema)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for rows.Next() {
-			var name string
-			_ = rows.Scan(&name)
-			state.Columns = append(state.Columns, name)
-		}
-		_ = rows.Close()
-		rows, err = admin.QueryContext(ctx, "SELECT username, role, password_hash FROM "+schema+".users ORDER BY id")
+		state.Columns = postgresColumns(t, dsn, schema)
+		rows, err := conn.QueryContext(ctx, "SELECT username, role, password_hash FROM "+schema+".users ORDER BY id")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -611,16 +589,22 @@ func replayPostgresReset(t *testing.T, c resetCase, dsn, pgUsers, oldHash string
 		}
 		_ = rows.Close()
 	}
-	compareReset(t, c, status, stdout, stderr, state, oldHash)
+	compareReset(t, c, status, stdout, stderr, state)
 }
 
 // runReset runs reset-password for the account admin with a password on
 // a database the environment names.
 func runReset(t *testing.T, env map[string]string, cwd string) (int, string) {
 	t.Helper()
+	return callReset(env, cwd, []string{"--verbose", "admin"}, "Neu-Passw0rd\n", false)
+}
+
+// callReset runs reset-password with args and stdin as its standard input,
+// on a terminal or not, and returns its exit status and output.
+func callReset(env map[string]string, cwd string, args []string, stdin string, terminal bool) (int, string) {
 	var out bytes.Buffer
-	e := Env{Stdin: strings.NewReader("Neu-Passw0rd\n"), Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}
-	status := resetPassword([]string{"--verbose", "admin"}, e, resetOptions{random: rand.Reader, terminal: func(io.Reader) bool { return false },
+	e := Env{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}
+	status := resetPassword(args, e, resetOptions{random: rand.Reader, terminal: func(io.Reader) bool { return terminal },
 		exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: cwd})
 	return status, out.String()
 }
@@ -632,11 +616,7 @@ func TestResetPasswordOfAnExistingAccountOnly(t *testing.T) {
 	file := filepath.Join(root, "db_v2.sqlite3")
 	run := func(args ...string) (int, string, int) {
 		t.Helper()
-		var out bytes.Buffer
-		env := map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}
-		e := Env{Stdin: strings.NewReader("Neu-Passw0rd\n"), Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}
-		status := resetPassword(args, e, resetOptions{random: rand.Reader, terminal: func(io.Reader) bool { return false },
-			exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: root})
+		status, out := callReset(map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}, root, args, "Neu-Passw0rd\n", false)
 		db, err := sql.Open("sqlite", "file:"+file)
 		if err != nil {
 			t.Fatal(err)
@@ -646,7 +626,7 @@ func TestResetPasswordOfAnExistingAccountOnly(t *testing.T) {
 		if err := db.QueryRow(`SELECT COUNT(*) FROM users WHERE username = 'rescue'`).Scan(&accounts); err != nil {
 			t.Fatal(err)
 		}
-		return status, out.String(), accounts
+		return status, out, accounts
 	}
 	if status, out, n := run("--existing", "rescue"); status != 4 || n != 0 || !strings.Contains(out, "There is no account rescue.") {
 		t.Errorf("an unknown name: %d %q, %d accounts", status, out, n)
@@ -805,13 +785,6 @@ func TestResetPasswordTakesThePasswordFromStandardInputOnly(t *testing.T) {
 	root := t.TempDir()
 	file := filepath.Join(root, "db.sqlite3")
 	env := map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}
-	run := func(args []string, stdin string, terminal bool) (int, string) {
-		var out bytes.Buffer
-		e := Env{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}
-		status := resetPassword(args, e, resetOptions{random: rand.Reader, terminal: func(io.Reader) bool { return terminal },
-			exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: root})
-		return status, out.String()
-	}
 	for _, c := range []struct {
 		args     []string
 		stdin    string
@@ -822,7 +795,7 @@ func TestResetPasswordTakesThePasswordFromStandardInputOnly(t *testing.T) {
 		{[]string{"admin"}, "Secret-123\n", true},
 		{nil, "", false},
 	} {
-		status, out := run(c.args, c.stdin, c.terminal)
+		status, out := callReset(env, root, c.args, c.stdin, c.terminal)
 		if status != 1 || !strings.Contains(out, "Usage: neodesk-server reset-password") {
 			t.Errorf("%v (terminal %v): %d %q", c.args, c.terminal, status, out)
 		}
@@ -831,7 +804,7 @@ func TestResetPasswordTakesThePasswordFromStandardInputOnly(t *testing.T) {
 		}
 	}
 	// as Windows PowerShell pipes it with its console in UTF-8
-	status, out := run([]string{"admin"}, "\uFEFFSecret-123\r\nsecond line\n", false)
+	status, out := callReset(env, root, []string{"admin"}, "\uFEFFSecret-123\r\nsecond line\n", false)
 	if status != 0 || strings.Contains(out, "Secret-123") {
 		t.Fatalf("%d %q", status, out)
 	}

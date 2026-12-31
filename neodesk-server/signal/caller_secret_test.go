@@ -161,14 +161,7 @@ func TestTheDevicesRelayResponseCarriesNoSecretOfItsOwn(t *testing.T) {
 		putOnlinePeer(srv, "SECRTGT03", targetAddr.IP.String(), targetAddr.Port, peer.ConnTCP)
 		client, server := net.Pipe()
 		t.Cleanup(func() { client.Close(); server.Close() })
-		got := make(chan *pb.RendezvousMessage, 1)
-		go func() {
-			msg, err := codec.ReadRawProto(client, 5*time.Second)
-			if err != nil {
-				return
-			}
-			got <- msg
-		}()
+		got := readForwarded(client)
 		pc := &tcpPunchConn{conn: server, panel: true, panelTLS: secure, createdAt: time.Now()}
 		srv.tcpPunchConns.Store(normalizeAddrKey(initiatorAddr.String()), pc)
 		srv.storePendingRelayFor("SECRTGT03", initiatorAddr, initiatorAddr, "", panelWebRemoteInitiatorID, 42, "console-42", pc)

@@ -307,6 +307,8 @@ type kxClient struct {
 	recvKey   [32]byte
 	picked    uint32
 	sealedKey []byte
+	// serverKey is the ephemeral key the server sent
+	serverKey []byte
 }
 
 func (c *kxClient) handshake(t *testing.T, conn net.Conn, serverPub ed25519.PublicKey) error {
@@ -321,6 +323,7 @@ func (c *kxClient) handshake(t *testing.T, conn net.Conn, serverPub ed25519.Publ
 		t.Fatal("server key signature does not verify")
 	}
 	theirPK := signed[64:]
+	c.serverKey = theirPK
 	if theirPK[31]&kxMarkerBit != 0 || len(ex.GetSignedParams()) > 0 {
 		sp := ex.GetSignedParams()
 		if len(sp) < 64 || !ed25519.Verify(serverPub, sp[64:], sp[:64]) || !bytes.HasPrefix(sp[64:], KxParamsDomain) {

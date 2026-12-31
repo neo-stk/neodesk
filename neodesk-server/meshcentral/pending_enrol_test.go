@@ -3,7 +3,6 @@ package meshcentral
 import (
 	"context"
 	"crypto/rsa"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"net/http"
@@ -43,51 +42,7 @@ func (q *recordedQueue) taken() []MeshEnrollment {
 // (pending) agent can be tested.
 func agentHandshakeHold(t *testing.T, ctx context.Context, url string, agentKey *rsa.PrivateKey, agentCert, meshRaw []byte, hostname string) (*websocket.Conn, func(d time.Duration) bool) {
 	t.Helper()
-	conn, _, err := websocket.Dial(ctx, url, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	conn.SetReadLimit(-1)
-	t.Cleanup(func() { conn.CloseNow() })
-	read := func(want uint16) ([]byte, bool) {
-		for {
-			typ, data, err := conn.Read(ctx)
-			if err != nil {
-				return nil, false
-			}
-			if typ == websocket.MessageBinary && len(data) >= 2 && readU16(data, 0) == want {
-				return data, true
-			}
-		}
-	}
-	webHash := make([]byte, sha384Size)
-	agentNonce := random48()
-	authReq := make([]byte, 98)
-	binary.BigEndian.PutUint16(authReq[0:2], cmdAuthRequest)
-	copy(authReq[50:98], agentNonce)
-	if err := conn.Write(ctx, websocket.MessageBinary, authReq); err != nil {
-		t.Fatal(err)
-	}
-	resp, ok := read(cmdAuthRequest)
-	if !ok {
-		t.Fatal("no auth request answer")
-	}
-	serverNonce := append([]byte(nil), resp[50:98]...)
-	if _, ok := read(cmdAuthVerify); !ok {
-		t.Fatal("no auth verify")
-	}
-	sig := signAgent(agentKey, webHash, serverNonce, agentNonce)
-	verify := make([]byte, 4+len(agentCert)+len(sig))
-	binary.BigEndian.PutUint16(verify[0:2], cmdAuthVerify)
-	binary.BigEndian.PutUint16(verify[2:4], uint16(len(agentCert)))
-	copy(verify[4:], agentCert)
-	copy(verify[4+len(agentCert):], sig)
-	if err := conn.Write(ctx, websocket.MessageBinary, verify); err != nil {
-		t.Fatal(err)
-	}
-	if err := conn.Write(ctx, websocket.MessageBinary, buildAuthInfoPacket(meshRaw, hostname)); err != nil {
-		t.Fatal(err)
-	}
+	conn, _ := sendAgentHandshake(t, ctx, url, agentKey, agentCert, meshRaw, hostname)
 	// Read in the background and never cancel a Read with a per-call
 	// timeout: cancelling a coder/websocket Read tears the connection down,
 	// which would hide whether the server held it. confirmCh fires on the

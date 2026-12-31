@@ -33,24 +33,9 @@ func authorizeTestRelayPair(t *testing.T, uuid string) {
 
 func TestRelayPairing(t *testing.T) {
 	cfg := config.DefaultConfig()
-	cfg.RelayPort = 0 // let OS pick a free port
-
-	// We need to manually listen to get the actual port
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
-	cfg.RelayPort = port
+	cfg.RelayPort = relayPort(t)
 	srv := New(cfg)
-
-	ctx, cancel := t.Context(), func() {} // Go 1.21+ t.Context()
-	_ = cancel
-
-	// We can't use t.Context() on older Go — use context.Background
-	if err := srv.Start(ctx); err != nil {
+	if err := srv.Start(t.Context()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	defer srv.Stop()
@@ -58,45 +43,9 @@ func TestRelayPairing(t *testing.T) {
 	uuid := "test-session-uuid-123"
 	authorizeTestRelayPair(t, uuid)
 
-	// Connect side A
-	connA, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 5*time.Second)
-	if err != nil {
-		t.Fatalf("dial A: %v", err)
-	}
-	defer connA.Close()
-
-	// Connect side B
-	connB, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 5*time.Second)
-	if err != nil {
-		t.Fatalf("dial B: %v", err)
-	}
-	defer connB.Close()
-
-	// Send RequestRelay from side A
-	reqA := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RequestRelay{
-			RequestRelay: &pb.RequestRelay{
-				Uuid: uuid,
-				Id:   "PEER_B",
-			},
-		},
-	}
-	if err := codec.WriteRawProto(connA, reqA); err != nil {
-		t.Fatalf("write A: %v", err)
-	}
-
-	// Send RequestRelay from side B with same UUID
-	reqB := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RequestRelay{
-			RequestRelay: &pb.RequestRelay{
-				Uuid: uuid,
-				Id:   "PEER_A",
-			},
-		},
-	}
-	if err := codec.WriteRawProto(connB, reqB); err != nil {
-		t.Fatalf("write B: %v", err)
-	}
+	addr := fmt.Sprintf("127.0.0.1:%d", cfg.RelayPort)
+	connA := relayLeg(t, addr, uuid, "PEER_B", "")
+	connB := relayLeg(t, addr, uuid, "PEER_A", "")
 
 	// Wait for pairing to complete. The relay server does NOT send
 	// RelayResponse confirmation — it immediately starts transparent
@@ -107,8 +56,7 @@ func TestRelayPairing(t *testing.T) {
 	// Test bidirectional data relay (no confirmation message expected)
 	testData := []byte("Hello from A to B!")
 	connA.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	_, err = connA.Write(testData)
-	if err != nil {
+	if _, err := connA.Write(testData); err != nil {
 		t.Fatalf("write data A->B: %v", err)
 	}
 
@@ -147,14 +95,7 @@ func TestRelayPairing(t *testing.T) {
 
 func TestRelaySimultaneousPairing(t *testing.T) {
 	cfg := config.DefaultConfig()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
-	cfg.RelayPort = port
+	cfg.RelayPort = relayPort(t)
 	srv := New(cfg)
 	if err := srv.Start(t.Context()); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -163,44 +104,23 @@ func TestRelaySimultaneousPairing(t *testing.T) {
 
 	uuid := "simul-pair-uuid-789"
 	authorizeTestRelayPair(t, uuid)
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	dialAndRequest := func(id string) net.Conn {
-		conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
-		if err != nil {
-			t.Fatalf("dial %s: %v", id, err)
-		}
-		req := &pb.RendezvousMessage{
-			Union: &pb.RendezvousMessage_RequestRelay{
-				RequestRelay: &pb.RequestRelay{Uuid: uuid, Id: id},
-			},
-		}
-		if err := codec.WriteRawProto(conn, req); err != nil {
-			t.Fatalf("write %s: %v", id, err)
-		}
-		return conn
+	addr := fmt.Sprintf("127.0.0.1:%d", cfg.RelayPort)
+	done := make(chan struct{}, 2)
+	for _, id := range []string{"PEER_A", "PEER_B"} {
+		go func() {
+			relayLeg(t, addr, uuid, id, "")
+			done <- struct{}{}
+		}()
 	}
-
-	done := make(chan net.Conn, 2)
-	go func() { done <- dialAndRequest("PEER_A") }()
-	go func() { done <- dialAndRequest("PEER_B") }()
-
-	connA := <-done
-	connB := <-done
-	defer connA.Close()
-	defer connB.Close()
+	<-done
+	<-done
 
 	waitRelayPairing(t, srv)
 }
 
 func TestRelayAcceptsTargetBeforeLateAuthorization(t *testing.T) {
 	cfg := config.DefaultConfig()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-	cfg.RelayPort = port
+	cfg.RelayPort = relayPort(t)
 
 	registry := NewAuthorizationRegistry()
 	srv := New(cfg)
@@ -211,20 +131,8 @@ func TestRelayAcceptsTargetBeforeLateAuthorization(t *testing.T) {
 	defer srv.Stop()
 
 	const relayUUID = "late-signal-authorization-uuid"
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	targetConn, err := net.DialTimeout("tcp", addr, 5*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer targetConn.Close()
-	request := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RequestRelay{
-			RequestRelay: &pb.RequestRelay{Uuid: relayUUID},
-		},
-	}
-	if err := codec.WriteRawProto(targetConn, request); err != nil {
-		t.Fatal(err)
-	}
+	addr := fmt.Sprintf("127.0.0.1:%d", cfg.RelayPort)
+	relayLeg(t, addr, relayUUID, "", "")
 
 	deadline := time.Now().Add(15 * time.Second)
 	for {
@@ -242,14 +150,7 @@ func TestRelayAcceptsTargetBeforeLateAuthorization(t *testing.T) {
 		t.Fatal("late signal authorization failed")
 	}
 
-	initiatorConn, err := net.DialTimeout("tcp", addr, 5*time.Second)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer initiatorConn.Close()
-	if err := codec.WriteRawProto(initiatorConn, request); err != nil {
-		t.Fatal(err)
-	}
+	relayLeg(t, addr, relayUUID, "", "")
 
 	waitRelayPairing(t, srv)
 }
@@ -274,21 +175,14 @@ func TestRelayAuthWaitTimesOutAndReleasesCapacity(t *testing.T) {
 
 func TestRelayHealthCheck(t *testing.T) {
 	cfg := config.DefaultConfig()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-
-	cfg.RelayPort = port
+	cfg.RelayPort = relayPort(t)
 	srv := New(cfg)
 	if err := srv.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	defer srv.Stop()
 
-	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 5*time.Second)
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", cfg.RelayPort), 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,15 +211,8 @@ func TestRelayHealthCheck(t *testing.T) {
 // for a listener nobody closes.
 func TestRelayStopRightAfterStart(t *testing.T) {
 	for i := 0; i < 20; i++ {
-		ln, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatalf("listen: %v", err)
-		}
-		port := ln.Addr().(*net.TCPAddr).Port
-		ln.Close()
-
 		cfg := config.DefaultConfig()
-		cfg.RelayPort = port
+		cfg.RelayPort = relayPort(t)
 		srv := New(cfg)
 		if err := srv.Start(context.Background()); err != nil {
 			t.Fatalf("Start: %v", err)

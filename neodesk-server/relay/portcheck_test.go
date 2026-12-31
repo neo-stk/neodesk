@@ -41,19 +41,13 @@ func TestAPortCheckLeavesNoLogLine(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 
 	cfg := config.DefaultConfig()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-	cfg.RelayPort = port
+	cfg.RelayPort = relayPort(t)
 	srv := New(cfg)
 	if err := srv.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	defer srv.Stop()
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	addr := fmt.Sprintf("127.0.0.1:%d", cfg.RelayPort)
 
 	for i := 0; i < 3; i++ {
 		c, err := net.DialTimeout("tcp", addr, 5*time.Second)

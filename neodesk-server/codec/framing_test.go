@@ -124,12 +124,7 @@ func TestUDPRoundTrip(t *testing.T) {
 func TestFrameTooLarge(t *testing.T) {
 	conn := newTestConn()
 
-	// MaxFrameSize is 64KB which fits in uint16 (65535).
-	// Use MaxFrameSize itself as the "large but valid" edge — the raw frame
-	// reader checks > MaxFrameSize. Since MaxFrameSize == 64*1024 == 65536
-	// and uint16 max is 65535, we cannot encode a value > MaxFrameSize in 2 bytes.
-	// Instead, test with exactly MaxFrameSize (which equals 65536 and overflows uint16).
-	// So we test WriteRawFrame with a payload that exceeds MaxFrameSize.
+	// One byte over MaxFrameSize is refused
 	bigPayload := make([]byte, MaxFrameSize+1)
 	err := WriteRawFrame(conn, bigPayload)
 	if err == nil {

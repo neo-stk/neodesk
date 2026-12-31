@@ -21,29 +21,8 @@ import (
 // WebSocket of a peer registered with it, so the peer's next heartbeat
 // goes to another pod. Stop still returns.
 func TestADrainingPodSendsItsPeersElsewhere(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29240
-	cfg.RelayPort = 29241
-	cfg.EnrollmentMode = config.EnrollmentModeOpen
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := New(cfg, kp, database)
-	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(200 * time.Millisecond)
+	srv := startTestSignalServer(t, 29240, func(s *Server) { s.cfg.EnrollmentMode = config.EnrollmentModeOpen })
+	cfg, ctx := srv.cfg, t.Context()
 
 	register := func() (*pb.RendezvousMessage, error) {
 		conn, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: cfg.SignalPort})

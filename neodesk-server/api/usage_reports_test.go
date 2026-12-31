@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func TestHeartbeatUsageGoesToTheAlertRules(t *testing.T) {
 		if tt.shared != "" {
 			status["idle"] = tt.shared
 		}
-		payload["telemetry"] = map[string]any{"telemetry_schema": 1, "sample_id": "s" + itoa(seq), "collected_at": tt.taken,
+		payload["telemetry"] = map[string]any{"telemetry_schema": 1, "sample_id": "s" + strconv.FormatUint(seq, 10), "collected_at": tt.taken,
 			"metrics": tt.metrics, "idle_seconds": tt.idle, "status": status}
 		postHeartbeat(t, srv, deviceID, deviceUUID, sealClientHeartbeat(t, srv, deviceID, devicePriv, seq, payload, responsePub))
 		if joined := strings.Join(got, "|"); joined != tt.want {

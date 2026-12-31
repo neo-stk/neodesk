@@ -13,6 +13,19 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
+// consoleSignIn posts a sign-in to path as the web console does for the
+// browser at address, and returns the status.
+func consoleSignIn(t *testing.T, srv *Server, path, user, password, address string) int {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"username":"`+user+`","password":"`+password+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "127.0.0.1:0"
+	bridge := Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin}
+	rec := httptest.NewRecorder()
+	srv.InternalHandler().ServeHTTP(rec, req.WithContext(WithSignInAddress(WithIdentity(req.Context(), bridge), address)))
+	return rec.Code
+}
+
 // TestConsoleSignInsCountPerBrowser: the web console's in-process sign-ins
 // name the browser's address (WithSignInAddress), and the login and
 // directory checks count that address, not the console's own: six
@@ -21,20 +34,9 @@ import (
 // cannot name an address.
 func TestConsoleSignInsCountPerBrowser(t *testing.T) {
 	srv, _ := newInternalServer(t, nil)
-	h := srv.InternalHandler()
-	bridge := Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin}
 	call := func(path, user, ip string) int {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"username":"`+user+`","password":"wrong"}`))
-		req.Header.Set("Content-Type", "application/json")
-		req.RemoteAddr = "127.0.0.1:0"
-		ctx := WithIdentity(req.Context(), bridge)
-		if ip != "" {
-			ctx = WithSignInAddress(ctx, ip)
-		}
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req.WithContext(ctx))
-		return rec.Code
+		return consoleSignIn(t, srv, path, user, "wrong", ip)
 	}
 	for n, path := range []string{"/api/auth/login", "/api/auth/ldap/verify"} {
 		for i := 0; i < 6; i++ {
@@ -106,17 +108,9 @@ func TestSuccessfulSignInsDoNotCountAgainstTheAddress(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := srv.InternalHandler()
-	bridge := Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin}
 	call := func(user, password string) int {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"username":"`+user+`","password":"`+password+`"}`))
-		req.Header.Set("Content-Type", "application/json")
-		req.RemoteAddr = "127.0.0.1:0"
-		ctx := WithSignInAddress(WithIdentity(req.Context(), bridge), "203.0.113.50")
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req.WithContext(ctx))
-		return rec.Code
+		return consoleSignIn(t, srv, "/api/auth/login", user, password, "203.0.113.50")
 	}
 	for i := 0; i < 7; i++ {
 		if status := call(fmt.Sprintf("office-%d", i), "office-pass-1"); status != http.StatusOK {

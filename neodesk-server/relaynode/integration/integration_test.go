@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/hub"
 	"github.com/neodeskapp/neodesk/neodesk-server/sites"
@@ -220,8 +221,8 @@ func TestSitesWhoseNodesCantReachEachOtherUseOneNode(t *testing.T) {
 	s := newServer(t)
 	siteA := s.site("Site A", "10.1.0.0/16")
 	siteB := s.site("Site B", "10.2.0.0/16")
-	deadA := fmt.Sprintf("127.0.0.1:%d", freePorts(t, []int{0}, nil))
-	deadB := fmt.Sprintf("127.0.0.1:%d", freePorts(t, []int{0}, nil))
+	deadA := fmt.Sprintf("127.0.0.1:%d", testports.Block(t, []int{0}, nil))
+	deadB := fmt.Sprintf("127.0.0.1:%d", testports.Block(t, []int{0}, nil))
 	a := s.startNode(siteA, &nodeOpts{legPublic: deadA})
 	b := s.startNode(siteB, &nodeOpts{legPublic: deadB})
 	ini, tgt := newDevice("INI"), newDevice("TGT")

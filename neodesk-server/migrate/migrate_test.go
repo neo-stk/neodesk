@@ -2,11 +2,7 @@ package migrate
 
 import (
 	"bytes"
-	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,8 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
@@ -381,53 +376,24 @@ func TestOverwriteDropsTheOldDatabasesWAL(t *testing.T) {
 	}
 }
 
-// pgDSN returns the DSN of a fresh schema on the server named by
-// NEODESK_TEST_POSTGRES_DSN, with the tool's PostgreSQL schema in it
-// plus the statements given, or skips the test when no server is set.
-func pgDSN(t *testing.T, stmts ...string) string {
+// pgSchema returns a fresh schema of the test PostgreSQL with the tool's
+// PostgreSQL schema in it plus the statements given, or skips the test when
+// there is no server.
+func pgSchema(t *testing.T, stmts ...string) *store.DB {
 	t.Helper()
-	base := os.Getenv(storetest.PostgresEnv)
-	if base == "" {
-		t.Skipf("%s is not set", storetest.PostgresEnv)
-	}
-	ctx := context.Background()
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	schema := "t_" + hex.EncodeToString(suffix)
-	admin, err := pgxpool.New(ctx, base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		admin.Close()
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		admin.Close()
-	})
-	u, err := url.Parse(base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := u.Query()
-	q.Set("search_path", schema)
-	u.RawQuery = q.Encode()
-	dsn := u.String()
-
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
+	sdb := storetest.Postgres(t)
 	for _, stmt := range append(pgSchemaStatements(), stmts...) {
-		if _, err := pool.Exec(ctx, stmt); err != nil {
+		if _, err := sdb.Exec(testCtx(t), stmt); err != nil {
 			t.Fatalf("%s: %v", stmt, err)
 		}
 	}
-	return dsn
+	return sdb
+}
+
+// pgDSN is the address of a pgSchema.
+func pgDSN(t *testing.T, stmts ...string) string {
+	t.Helper()
+	return storetest.DSN(t, pgSchema(t, stmts...))
 }
 
 func TestPG2SQLiteReplacesAnExistingDestinationOnlyWhenTheCopySucceeds(t *testing.T) {
@@ -491,29 +457,14 @@ func TestPathsWithURICharacters(t *testing.T) {
 		if n := countRows(t, file, "peers"); n != 1 {
 			t.Errorf("%d peers in the SQLite file, want 1", n)
 		}
-		back := pgDSN(t)
-		if err := runSQLite2PG(file, back, moveOptions{}); err != nil {
+		back := pgSchema(t)
+		if err := runSQLite2PG(file, storetest.DSN(t, back), moveOptions{}); err != nil {
 			t.Fatal(err)
 		}
-		if n := countPG(t, back, "peers"); n != 1 {
+		if n := pgCount(t, back, "SELECT COUNT(*) FROM peers"); n != 1 {
 			t.Errorf("%d peers back in PostgreSQL, want 1", n)
 		}
 	})
-}
-
-// countPG counts the rows of table in the PostgreSQL schema dsn names.
-func countPG(t *testing.T, dsn, table string) int {
-	t.Helper()
-	pool, err := pgxpool.New(context.Background(), dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	var n int
-	if err := pool.QueryRow(context.Background(), "SELECT COUNT(*) FROM "+table).Scan(&n); err != nil {
-		t.Fatalf("count %s: %v", table, err)
-	}
-	return n
 }
 
 func TestRust2GoFailsOnAPeerItCannotRead(t *testing.T) {
@@ -532,7 +483,7 @@ func TestRust2GoFailsOnAPeerItCannotRead(t *testing.T) {
 }
 
 func TestSQLite2PGCopiesRowsWithNulls(t *testing.T) {
-	dsn := pgDSN(t)
+	dst := pgSchema(t)
 	src := filepath.Join(t.TempDir(), "db_v2.sqlite3")
 	execSQLite(t, src, sqliteSchemaStatements()...)
 	execSQLite(t, src,
@@ -548,11 +499,11 @@ func TestSQLite2PGCopiesRowsWithNulls(t *testing.T) {
 		`INSERT INTO api_keys (key_hash, key_prefix, name, role, created_at, expires_at, last_used)
 		 VALUES ('kh', 'p', 'n', 'viewer', NULL, NULL, NULL)`)
 
-	if err := runSQLite2PG(src, dsn, moveOptions{}); err != nil {
+	if err := runSQLite2PG(src, storetest.DSN(t, dst), moveOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, table := range []string{"peers", "server_config", "id_change_history", "users", "api_keys"} {
-		if n := countPG(t, dsn, table); n != 1 {
+		if n := pgCount(t, dst, "SELECT COUNT(*) FROM "+table); n != 1 {
 			t.Errorf("%s: %d rows in PostgreSQL, want 1", table, n)
 		}
 	}
@@ -716,14 +667,14 @@ func TestRust2GoReadsASourceInRollbackJournalMode(t *testing.T) {
 }
 
 func TestSQLite2PGReadsASourceInRollbackJournalMode(t *testing.T) {
-	dsn := pgDSN(t)
+	dst := pgSchema(t)
 	src := filepath.Join(t.TempDir(), "db_v2.sqlite3")
 	rollbackJournal(t, src, append(sqliteSchemaStatements(),
 		`INSERT INTO peers (id) VALUES ('123456789')`)...)
-	if err := runSQLite2PG(src, dsn, moveOptions{}); err != nil {
+	if err := runSQLite2PG(src, storetest.DSN(t, dst), moveOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if n := countPG(t, dsn, "peers"); n != 1 {
+	if n := pgCount(t, dst, "SELECT COUNT(*) FROM peers"); n != 1 {
 		t.Errorf("PostgreSQL has %d peers, want 1", n)
 	}
 }

@@ -116,14 +116,6 @@ func waitFor(t *testing.T, what string, within time.Duration, cond func() bool) 
 	}
 }
 
-// freePorts finds a base port where base+each tcp offset (and base+each
-// udp offset) can be listened on, so a server that derives its other
-// ports from one setting (signal: -1, +2; relay: +2) can start.
-func freePorts(t *testing.T, tcp, udp []int) int {
-	t.Helper()
-	return testports.Block(t, tcp, udp)
-}
-
 // ---- central server ----
 
 // server is a central server: SQLite, signal on real UDP/TCP sockets, the
@@ -173,8 +165,8 @@ func newServer(t *testing.T) *server {
 	cfg.EnrollmentMode = config.EnrollmentModeOpen
 	cfg.KeyFile = filepath.Join(dir, "id_ed25519")
 	cfg.DBPath = filepath.Join(dir, "neodesk.db")
-	cfg.SignalPort = freePorts(t, []int{-1, 0, 2}, []int{0})
-	cfg.RelayPort = freePorts(t, []int{0, 2}, nil)
+	cfg.SignalPort = testports.Block(t, []int{-1, 0, 2}, []int{0})
+	cfg.RelayPort = testports.Block(t, []int{0, 2}, nil)
 	cfg.RelayServers = fmt.Sprintf("127.0.0.1:%d", cfg.RelayPort)
 
 	s := &server{
@@ -338,7 +330,7 @@ func (s *server) startNode(siteID string, o *nodeOpts) *node {
 		o.control.start(t, s, key)
 		controlAddr = o.control.addr()
 	}
-	relayPort := freePorts(t, []int{0, 2}, nil)
+	relayPort := testports.Block(t, []int{0, 2}, nil)
 	relayAddr := fmt.Sprintf("127.0.0.1:%d", relayPort)
 	if o.relayFront {
 		o.relayProxy = startRelayProxy(t, relayAddr)
@@ -348,7 +340,7 @@ func (s *server) startNode(siteID string, o *nodeOpts) *node {
 	if o.publicAddr != "" {
 		publicAddr = o.publicAddr
 	}
-	legPort := freePorts(t, []int{0}, nil)
+	legPort := testports.Block(t, []int{0}, nil)
 	rcfg := config.DefaultConfig()
 	rcfg.RelayPort = relayPort
 	rcfg.KeyFile = filepath.Join(dataDir, "id_ed25519")
@@ -362,8 +354,8 @@ func (s *server) startNode(siteID string, o *nodeOpts) *node {
 	}
 	if o.forward {
 		acfg.Forward = true
-		acfg.ForwardSignalPort = freePorts(t, []int{-1, 0, 2}, []int{0})
-		acfg.ForwardAPIPort = freePorts(t, []int{0}, nil)
+		acfg.ForwardSignalPort = testports.Block(t, []int{-1, 0, 2}, []int{0})
+		acfg.ForwardAPIPort = testports.Block(t, []int{0}, nil)
 		acfg.ForwardListen = "127.0.0.1"
 		acfg.ClientAddr = o.claim
 	}
@@ -423,16 +415,10 @@ func (d device) registerPk() *pb.RegisterPk {
 	return &pb.RegisterPk{Id: d.id, Uuid: []byte("machine-" + d.id), Pk: d.pk}
 }
 
-// registerTarget registers d over UDP as a controlled client does
-// (RegisterPeer, then RegisterPk) and returns its UDP socket, where the
+// registerTargetAt registers d over UDP as a controlled client does
+// (RegisterPeer, then RegisterPk) with the ID server at sigAddr (a node's
+// forward port, or central) and returns its UDP socket, where the
 // forwarded RequestRelay arrives.
-func (s *server) registerTarget(d device) *net.UDPConn {
-	s.t.Helper()
-	return s.registerTargetAt(d, s.signalAddr)
-}
-
-// registerTargetAt is registerTarget with the ID server at sigAddr (a
-// node's forward port, or central).
 func (s *server) registerTargetAt(d device, sigAddr string) *net.UDPConn {
 	t := s.t
 	t.Helper()
@@ -529,6 +515,22 @@ func (s *server) dialInitiatorAt(d device, sigAddr string) net.Conn {
 	return c
 }
 
+// askRelay sends RequestRelay for tgt with the session's id on the
+// initiator's signal connection and returns the answer.
+func (s *server) askRelay(sig net.Conn, tgt device, id string) *pb.RelayResponse {
+	s.t.Helper()
+	if err := codec.WriteRawProto(sig, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RequestRelay{RequestRelay: &pb.RequestRelay{
+		Id: tgt.id, Uuid: id, LicenceKey: s.kp.PublicKeyBase64(),
+	}}}); err != nil {
+		s.t.Fatal(err)
+	}
+	m, err := codec.ReadRawProto(sig, 5*time.Second)
+	if err != nil {
+		s.t.Fatalf("RelayResponse: %v", err)
+	}
+	return m.GetRelayResponse()
+}
+
 // session is one relayed connection between two fake peers.
 type session struct {
 	uuid           string
@@ -560,18 +562,9 @@ func (s *server) connectAt(ini device, iniSig string, tgt device, tgtSig string)
 	licence := s.kp.PublicKeyBase64()
 
 	start := time.Now()
-	if err := codec.WriteRawProto(sig, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RequestRelay{RequestRelay: &pb.RequestRelay{
-		Id: tgt.id, Uuid: id, LicenceKey: licence,
-	}}}); err != nil {
-		t.Fatal(err)
-	}
-	m, err := codec.ReadRawProto(sig, 5*time.Second)
-	if err != nil {
-		t.Fatalf("RelayResponse: %v", err)
-	}
-	rr := m.GetRelayResponse()
+	rr := s.askRelay(sig, tgt, id)
 	if rr == nil || rr.GetRefuseReason() != "" || rr.GetUuid() != id {
-		t.Fatalf("RelayResponse %v, want uuid %s and no refusal", m, id)
+		t.Fatalf("RelayResponse %v, want uuid %s and no refusal", rr, id)
 	}
 	fwd := readUDP(t, tgtUDP, func(m *pb.RendezvousMessage) bool { return m.GetRequestRelay() != nil }).GetRequestRelay()
 	if fwd.GetUuid() != id {

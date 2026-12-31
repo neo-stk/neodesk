@@ -2,23 +2,18 @@ package api
 
 import (
 	"fmt"
-	"net"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 func freeTCPPort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port
+	return testports.Block(t, []int{0}, nil)
 }
 
 // A stock RustDesk client with an empty API server setting sends its

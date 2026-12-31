@@ -16,9 +16,13 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
 )
 
-func testValkey(t *testing.T) *Valkey {
+// valkeyURL is the address of the test Valkey; the test is skipped without
+// one.
+func valkeyURL(t *testing.T) string {
 	t.Helper()
 	url := os.Getenv("NEODESK_TEST_VALKEY_URL")
 	if url == "" {
@@ -27,7 +31,12 @@ func testValkey(t *testing.T) *Valkey {
 		}
 		t.Skip("NEODESK_TEST_VALKEY_URL not set")
 	}
-	opts, err := redis.ParseURL(url)
+	return url
+}
+
+func testValkey(t *testing.T) *Valkey {
+	t.Helper()
+	opts, err := redis.ParseURL(valkeyURL(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,12 +49,7 @@ func testValkey(t *testing.T) *Valkey {
 
 func freePort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port
+	return testports.Block(t, []int{0}, nil)
 }
 
 func startMesh(t *testing.T, v *Valkey, name, secret string) *Mesh {

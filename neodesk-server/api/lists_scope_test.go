@@ -127,11 +127,9 @@ func TestListsAndDecisionsKeepToTheScope(t *testing.T) {
 				if name == "admin" {
 					want = http.StatusOK
 				}
-				if verb == "approve" {
-					seedPendingEnrollment(t, srv.db, id)
-				} else {
-					seedPendingEnrollment(t, srv.db, id)
-					if err := srv.db.SetConfig(rejectedDevicePrefix+id, `{"rejected":true,"audit_peer":false}`); verb == "clear-rejection" && err != nil {
+				seedPendingEnrollment(t, srv.db, id)
+				if verb != "approve" {
+					if err := srv.db.SetConfig(rejectedDevicePrefix+id, `{"rejected":true,"audit_peer":false}`); err != nil {
 						t.Fatal(err)
 					}
 				}

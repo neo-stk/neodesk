@@ -10,22 +10,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
-// rawSQLite runs statements on a SQLite file without foreign keys, as the
-// signal server's connection writes.
-func rawSQLite(t *testing.T, path string, stmts ...string) {
-	t.Helper()
-	handle, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer handle.Close()
-	for _, stmt := range stmts {
-		if _, err := handle.Exec(stmt); err != nil {
-			t.Fatalf("%s: %v", stmt, err)
-		}
-	}
-}
-
 // pgCount runs a COUNT query in the schema sdb works in.
 func pgCount(t *testing.T, sdb *store.DB, query string, args ...any) int {
 	t.Helper()
@@ -50,12 +34,13 @@ func serverSQLite(t *testing.T, username string) string {
 func TestSQLite2PGStopsOnLeftoversUnlessTold(t *testing.T) {
 	requirePostgres(t)
 	src := serverSQLite(t, "admin")
-	rawSQLite(t, src,
+	// execSQLite leaves foreign keys off, as the signal server's connection
+	execSQLite(t, src,
 		`CREATE TABLE old_stuff (x TEXT)`, `INSERT INTO old_stuff VALUES ('kept by an old version')`,
 		`ALTER TABLE users ADD COLUMN legacy_flag TEXT`, `UPDATE users SET legacy_flag = 'x'`)
 	dst := storetest.Postgres(t)
 
-	err := runSQLite2PG(src, pgAddress(t, dst), moveOptions{})
+	err := runSQLite2PG(src, storetest.DSN(t, dst), moveOptions{})
 	if err == nil || !strings.Contains(err.Error(), "-skip-leftovers") {
 		t.Fatalf("a source with a table and a column the server does not have: %v, want a refusal naming -skip-leftovers", err)
 	}
@@ -67,7 +52,7 @@ func TestSQLite2PGStopsOnLeftoversUnlessTold(t *testing.T) {
 	}
 
 	// Without -overwrite: the failed run left the database empty.
-	if err := runSQLite2PG(src, pgAddress(t, dst), moveOptions{skipLeftovers: true}); err != nil {
+	if err := runSQLite2PG(src, storetest.DSN(t, dst), moveOptions{skipLeftovers: true}); err != nil {
 		t.Fatalf("with -skip-leftovers: %v", err)
 	}
 	if n := pgCount(t, dst, `SELECT COUNT(*) FROM users WHERE id = 7 AND username = 'admin'`); n != 1 {
@@ -86,13 +71,13 @@ func TestPG2SQLiteStopsOnLeftoversUnlessTold(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(t.TempDir(), "db_v2.sqlite3")
-	if err := runPG2SQLite(pgAddress(t, src), dst, moveOptions{}); err == nil || !strings.Contains(err.Error(), "-skip-leftovers") {
+	if err := runPG2SQLite(storetest.DSN(t, src), dst, moveOptions{}); err == nil || !strings.Contains(err.Error(), "-skip-leftovers") {
 		t.Fatalf("a source with a table the server does not have: %v, want a refusal naming -skip-leftovers", err)
 	}
 	if exists(dst) {
 		t.Error("the refused run left a destination")
 	}
-	if err := runPG2SQLite(pgAddress(t, src), dst, moveOptions{skipLeftovers: true}); err != nil {
+	if err := runPG2SQLite(storetest.DSN(t, src), dst, moveOptions{skipLeftovers: true}); err != nil {
 		t.Fatalf("with -skip-leftovers: %v", err)
 	}
 	if tableExistsIn(t, dst, "old_stuff") {
@@ -104,17 +89,17 @@ func TestSQLite2PGReplacesAPostgresInstallOnlyWithOverwrite(t *testing.T) {
 	requirePostgres(t)
 	first, second := serverSQLite(t, "first"), serverSQLite(t, "second")
 	dst := storetest.Postgres(t)
-	if err := runSQLite2PG(first, pgAddress(t, dst), moveOptions{}); err != nil {
+	if err := runSQLite2PG(first, storetest.DSN(t, dst), moveOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	err := runSQLite2PG(second, pgAddress(t, dst), moveOptions{})
+	err := runSQLite2PG(second, storetest.DSN(t, dst), moveOptions{})
 	if err == nil || !strings.Contains(err.Error(), "-overwrite") {
 		t.Fatalf("a PostgreSQL database with an install in it was written without -overwrite: %v", err)
 	}
 	if n := pgCount(t, dst, `SELECT COUNT(*) FROM users WHERE username = 'first'`); n != 1 {
 		t.Fatal("the refused run changed the install in PostgreSQL")
 	}
-	if err := runSQLite2PG(second, pgAddress(t, dst), moveOptions{overwrite: true}); err != nil {
+	if err := runSQLite2PG(second, storetest.DSN(t, dst), moveOptions{overwrite: true}); err != nil {
 		t.Fatalf("with -overwrite: %v", err)
 	}
 	if n := pgCount(t, dst, `SELECT COUNT(*) FROM users`); n != 1 {
@@ -130,12 +115,12 @@ func TestSQLite2PGAppliesPostgresForeignKeysToRowsThatPointAtNothing(t *testing.
 	src := serverSQLite(t, "admin")
 	// The signal server's SQLite connection does not enforce foreign keys,
 	// and the console's audit_log has none on SQLite.
-	rawSQLite(t, src,
+	execSQLite(t, src,
 		`INSERT INTO audit_log (id, user_id, action) VALUES (1, 7, 'kept'), (2, 99, 'deleted user')`,
 		`INSERT INTO tickets (id, title, created_by) VALUES (5, 'open', 'admin')`,
 		`INSERT INTO ticket_comments (id, ticket_id, author, body) VALUES (1, 5, 'admin', 'kept'), (2, 99, 'admin', 'of a deleted ticket')`)
 	dst := storetest.Postgres(t)
-	if err := runSQLite2PG(src, pgAddress(t, dst), moveOptions{}); err != nil {
+	if err := runSQLite2PG(src, storetest.DSN(t, dst), moveOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if n := pgCount(t, dst, `SELECT COUNT(*) FROM audit_log WHERE id = 2 AND user_id IS NULL`); n != 1 {
@@ -151,7 +136,7 @@ func TestSQLite2PGAppliesPostgresForeignKeysToRowsThatPointAtNothing(t *testing.
 	// A key of several columns: a role assignment points at a membership by
 	// organization and principal, and goes when that pair has no membership
 	keyed := serverSQLite(t, "admin")
-	rawSQLite(t, keyed,
+	execSQLite(t, keyed,
 		`INSERT INTO organizations (id, name, slug) VALUES ('org-a', 'A', 'a'), ('org-b', 'B', 'b')`,
 		`INSERT INTO tenant_organizations (org_id) VALUES ('org-a'), ('org-b')`,
 		`INSERT INTO tenant_principals (id) VALUES ('p1')`,
@@ -160,7 +145,7 @@ func TestSQLite2PGAppliesPostgresForeignKeysToRowsThatPointAtNothing(t *testing.
 		`INSERT INTO tenant_role_assignments (org_id, principal_id, role_id, grant_source, grant_id) VALUES
 			('org-a', 'p1', 'r', 'users', '1'), ('org-b', 'p1', 'r', 'users', '2')`)
 	keyedDst := storetest.Postgres(t)
-	if err := runSQLite2PG(keyed, pgAddress(t, keyedDst), moveOptions{}); err != nil {
+	if err := runSQLite2PG(keyed, storetest.DSN(t, keyedDst), moveOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if n := pgCount(t, keyedDst, `SELECT COUNT(*) FROM tenant_role_assignments WHERE org_id = 'org-a' AND grant_id = '1'`); n != 1 {
@@ -172,9 +157,9 @@ func TestSQLite2PGAppliesPostgresForeignKeysToRowsThatPointAtNothing(t *testing.
 
 	// A key without such a rule fails the run.
 	broken := serverSQLite(t, "admin")
-	rawSQLite(t, broken,
+	execSQLite(t, broken,
 		`INSERT INTO org_users (id, org_id, username, password_hash) VALUES ('u1', 'no-such-org', 'x', 'hash')`)
-	err := runSQLite2PG(broken, pgAddress(t, storetest.Postgres(t)), moveOptions{})
+	err := runSQLite2PG(broken, storetest.DSN(t, storetest.Postgres(t)), moveOptions{})
 	if err == nil || !strings.Contains(err.Error(), "organizations") {
 		t.Errorf("an organization user of a missing organization: %v, want a failure naming organizations", err)
 	}
@@ -185,9 +170,9 @@ func TestSQLite2PGWritesTheDefaultWherePostgresTakesNoNULL(t *testing.T) {
 	src := serverSQLite(t, "admin")
 	// SQLite's users.totp_secret takes NULL; the server's PostgreSQL one
 	// does not and has the default ''.
-	rawSQLite(t, src, `UPDATE users SET totp_secret = NULL`)
+	execSQLite(t, src, `UPDATE users SET totp_secret = NULL`)
 	dst := storetest.Postgres(t)
-	if err := runSQLite2PG(src, pgAddress(t, dst), moveOptions{}); err != nil {
+	if err := runSQLite2PG(src, storetest.DSN(t, dst), moveOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if n := pgCount(t, dst, `SELECT COUNT(*) FROM users WHERE username = 'admin' AND totp_secret = ''`); n != 1 {
@@ -205,7 +190,7 @@ func TestPG2SQLiteWritesTheEmptyTextWhereTheServerDoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(t.TempDir(), "db_v2.sqlite3")
-	if err := runPG2SQLite(pgAddress(t, src), dst, moveOptions{}); err != nil {
+	if err := runPG2SQLite(storetest.DSN(t, src), dst, moveOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	handle, err := sql.Open("sqlite", "file:"+dst+"?mode=ro")
@@ -226,7 +211,7 @@ func TestSQLite2PGFailsWhenTheDestinationDropsRows(t *testing.T) {
 	requirePostgres(t)
 	src := serverSQLite(t, "admin")
 	dst := storetest.Postgres(t)
-	if err := createSchema(testCtx(t), pgAddress(t, dst), false); err != nil {
+	if err := createSchema(testCtx(t), storetest.DSN(t, dst), false); err != nil {
 		t.Fatal(err)
 	}
 	// A trigger that swallows every new user: the insert succeeds and
@@ -239,7 +224,7 @@ func TestSQLite2PGFailsWhenTheDestinationDropsRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	err := runSQLite2PG(src, pgAddress(t, dst), moveOptions{overwrite: true})
+	err := runSQLite2PG(src, storetest.DSN(t, dst), moveOptions{overwrite: true})
 	if err == nil || !strings.Contains(err.Error(), "1 rows read, 0 written") {
 		t.Fatalf("a user that was read and not written: %v, want a failure with the counts", err)
 	}
@@ -247,7 +232,7 @@ func TestSQLite2PGFailsWhenTheDestinationDropsRows(t *testing.T) {
 
 func TestMoverPrunesOrphanedMaintenanceAlertMarks(t *testing.T) {
 	src := serverSQLite(t, "admin")
-	rawSQLite(t, src,
+	execSQLite(t, src,
 		`INSERT INTO alert_rules (id, name, condition_type) VALUES (7, 'offline', 'offline')`,
 		`INSERT INTO alert_history (id, rule_id, message, triggered_at) VALUES (2, 7, 'kept', '2026-01-01 00:00:00')`,
 		`INSERT INTO alert_history (id, rule_id, message, triggered_at) VALUES (3, 99, 'missing rule', '2026-01-01 00:00:00')`,

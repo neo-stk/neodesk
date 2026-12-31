@@ -175,7 +175,7 @@ func TestOldNamesAreGone(t *testing.T) {
 		}
 	}
 	check("neodesk-server/openapi/openapi.json", jsonMember)
-	problems = append(problems, proseProblems(t, filepath.Join(root, "neodesk-server/openapi/openapi.json"), names)...)
+	problems = append(problems, proseProblems(t, filepath.Join(root, "neodesk-server/openapi/openapi.json"), list)...)
 	check("neodesk-server/ndcli/commands.json", jsonMember)
 	walk("neodesk-server/console/contract/testdata/golden", []string{".json"}, jsonMember)
 	walk("web-ui/src", []string{".ts", ".svelte"}, codeMember)
@@ -201,8 +201,9 @@ func TestOldNamesAreGone(t *testing.T) {
 
 // proseProblems lists the old names and texts in the descriptions,
 // summaries and examples of openapi.json: what a reader of the API is
-// told, besides the names of its members.
-func proseProblems(t *testing.T, path string, names map[string]bool) []string {
+// told, besides the names of its members. list holds the old names as
+// alternatives of a regular expression.
+func proseProblems(t *testing.T, path, list string) []string {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -212,12 +213,7 @@ func proseProblems(t *testing.T, path string, names map[string]bool) []string {
 	if err := json.Unmarshal(raw, &spec); err != nil {
 		t.Fatal(err)
 	}
-	alternatives := make([]string, 0, len(names))
-	for n := range names {
-		alternatives = append(alternatives, regexp.QuoteMeta(n))
-	}
-	sort.Strings(alternatives)
-	word := regexp.MustCompile(`(?:^|[^A-Za-z0-9_])(` + strings.Join(alternatives, "|") + `)(?:[^A-Za-z0-9_]|$)`)
+	word := regexp.MustCompile(`(?:^|[^A-Za-z0-9_])(` + list + `)(?:[^A-Za-z0-9_]|$)`)
 	var problems []string
 	var text func(v any, where string)
 	text = func(v any, where string) {
