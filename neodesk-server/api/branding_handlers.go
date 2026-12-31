@@ -980,7 +980,8 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		}
 		// Each Companion installation registers without a shared bundle token.
 		// Operator approval issues a unique device_token per device.
-		if err := s.storePendingDevice(&req, clientIP); errors.Is(err, errWaitingFull) {
+		news, err := s.storePendingDevice(&req, clientIP)
+		if errors.Is(err, errWaitingFull) {
 			// Not "rejected": the computer asks again by itself
 			w.Header().Set("Retry-After", "300")
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
@@ -1016,23 +1017,8 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		json.NewEncoder(w).Encode(resp)
 
-		if s.auditLog != nil {
-			s.auditLog.Log("device_pending", clientIP, req.DeviceID, map[string]string{
-				"hostname": req.Hostname, "platform": req.Platform,
-			})
-		}
-
-		// Emit event for web panel real-time update
-		if s.eventBus != nil {
-			s.eventBus.Publish(events.Event{
-				Type: events.EventEnrollmentPending,
-				Data: map[string]string{
-					"device_id": req.DeviceID,
-					"hostname":  req.Hostname,
-					"platform":  req.Platform,
-					"ip":        clientIP,
-				},
-			})
+		if news {
+			s.announceWaiting(&req, clientIP)
 		}
 
 	case "locked":
@@ -2285,31 +2271,71 @@ var errWaitingUnread = errors.New("the waiting computers could not be read")
 // a later unauthenticated retry could replace the public key used to recover a
 // token after operator approval. Empty display metadata from an earlier signal
 // queue may be enriched when a later HTTP enrollment supplies hostname/os/version
-// (changePendingDevice).
-func (s *Server) storePendingDevice(req *EnrollmentRequest, clientIP string) error {
+// (changePendingDevice). news says that the request is new, or that its name,
+// platform or address is another one now: a waiting computer asks again every
+// few seconds, and only that is worth telling (announceWaiting).
+func (s *Server) storePendingDevice(req *EnrollmentRequest, clientIP string) (news bool, err error) {
 	// Written only over the request that was read: the ID server changes it
 	// too. The computer asks again when that fails.
 	for range 3 {
 		raw, err := s.db.GetConfig(pendingDevicePrefix + req.DeviceID)
 		if err != nil {
-			return fmt.Errorf("%w: %w", errWaitingUnread, err)
+			return false, fmt.Errorf("%w: %w", errWaitingUnread, err)
 		}
 		if raw == "" {
-			return s.queuePendingDevice(req, clientIP)
+			err := s.queuePendingDevice(req, clientIP)
+			return err == nil, err
 		}
 		data, changed, err := changePendingDevice(raw, req, clientIP)
 		if err != nil || !changed {
-			return err
+			return false, err
 		}
 		written, err := s.db.CompareAndSwapConfig(pendingDevicePrefix+req.DeviceID, raw, data)
 		if err != nil {
-			return fmt.Errorf("%w: %w", errWaitingUnread, err)
+			return false, fmt.Errorf("%w: %w", errWaitingUnread, err)
 		}
 		if written {
-			return nil
+			return shownDiffers(raw, data), nil
 		}
 	}
-	return errWaitingUnread
+	return false, errWaitingUnread
+}
+
+// shownDiffers reports whether two states of a waiting request differ in what
+// tells people which computer it is.
+func shownDiffers(before, after string) bool {
+	type shown struct{ Hostname, Platform, IP string }
+	var a, b shown
+	_ = json.Unmarshal([]byte(before), &a)
+	_ = json.Unmarshal([]byte(after), &b)
+	return a != b
+}
+
+// announceWaiting writes a waiting computer into the server events and
+// publishes it.
+func (s *Server) announceWaiting(req *EnrollmentRequest, clientIP string) {
+	if s.auditLog != nil {
+		s.auditLog.Log("device_pending", clientIP, req.DeviceID, map[string]string{
+			"hostname": req.Hostname, "platform": req.Platform,
+		})
+	}
+	s.publishWaiting(req, clientIP)
+}
+
+// publishWaiting tells the console, which lists the computer and shows a
+// message, and the integrations.
+func (s *Server) publishWaiting(req *EnrollmentRequest, clientIP string) {
+	if s.eventBus != nil {
+		s.eventBus.Publish(events.Event{
+			Type: events.EventEnrollmentPending,
+			Data: map[string]string{
+				"device_id": req.DeviceID,
+				"hostname":  req.Hostname,
+				"platform":  req.Platform,
+				"ip":        clientIP,
+			},
+		})
+	}
 }
 
 // queuePendingDevice makes the join request of a computer that doesn't wait

@@ -15,7 +15,8 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceSt
 
 type Listener = (p: { type: string }) => void;
 const events = vi.hoisted(() => ({ listeners: new Set<(p: { type: string }) => void>() }));
-vi.mock('#lib/shell/live-events.svelte.ts', () => ({
+vi.mock('#lib/shell/live-events.svelte.ts', async (orig) => ({
+	...(await orig<object>()),
 	onPanelEvents: (fn: Listener) => {
 		events.listeners.add(fn);
 		return () => events.listeners.delete(fn);
@@ -27,6 +28,7 @@ vi.mock('#lib/shell/live-events.svelte.ts', () => ({
 
 import HelpRequests from '../../src/routes/(console)/help-requests/+page.svelte';
 import Registrations from '../../src/routes/(console)/registrations/+page.svelte';
+import { live } from '#lib/shell/live-events.svelte.ts';
 import { session } from '../../src/lib/state/session.svelte.ts';
 import { setLivePaused } from '#lib/state/live-updates.svelte.ts';
 import { dismissAll } from '#lib/ui/toasts.svelte.ts';
@@ -68,6 +70,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	session.permissions = [];
 	setLivePaused(false);
+	live.registrations = null;
 });
 
 const push = (type: string) => {
@@ -107,6 +110,18 @@ describe.each(pages)('$name', ({ Page, path, event }) => {
 		await vi.waitFor(() => expect(loads()).toBe(2));
 		expect(screen.queryByRole('button', { name: 'live.new_entries' })).toBeNull();
 	});
+});
+
+test('Registrations loads the list when the count rises without a push', async () => {
+	live.registrations = 1;
+	render(Registrations, {});
+	const loads = () => requests.filter((r) => r === 'GET /api/enrollment/pending').length;
+	await vi.waitFor(() => expect(loads()).toBe(1));
+	live.registrations = 2;
+	await vi.waitFor(() => expect(loads()).toBe(2));
+	live.registrations = 1; // decided on this page, which loads by itself
+	await pause();
+	expect(loads()).toBe(2);
 });
 
 test('Registrations says that a list is missing beside the rows that did load', async () => {
