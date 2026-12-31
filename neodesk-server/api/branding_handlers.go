@@ -1946,10 +1946,13 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 		if err := s.db.BanPeer(deviceID, enrollmentRejectBanReason); err != nil {
 			log.Printf("[API] handleRejectDevice: failed to ban %s: %v", deviceID, err)
 		} else {
-			if s.peers != nil {
+			// As in handleBanPeer: only a connected computer was last seen now
+			if s.peers != nil && s.peers.Get(deviceID) != nil {
 				s.peers.Remove(deviceID)
+				_ = s.db.UpdatePeerStatus(deviceID, "OFFLINE", "", "admin")
+			} else {
+				_ = s.db.BatchUpdatePeerStatus([]string{deviceID}, "OFFLINE", "admin")
 			}
-			_ = s.db.UpdatePeerStatus(deviceID, "OFFLINE", "", "admin")
 		}
 	}
 
