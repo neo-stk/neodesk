@@ -234,19 +234,14 @@
 	let ruleMenuFor = $state<string | null>(null);
 
 	async function toggleRule(r: AlertRule) {
-		const enable = !r.enabled;
 		// Turning a rule off asks first whether a pause would do
-		if (!enable) {
+		if (r.enabled) {
 			snoozeAsk = { question: snoozeQuestion('turn_off', t, { rule: ruleNameText(r.name) }), rule: r };
 			return;
 		}
 		try {
-			await updateRule(r.id, { enabled: enable });
-			toast.success(
-				t(enable ? 'automation.rule_enabled_toast' : 'automation.rule_disabled_toast', {
-					name: ruleNameText(r.name)
-				})
-			);
+			await updateRule(r.id, { enabled: true });
+			toast.success(t('automation.rule_enabled_toast', { name: ruleNameText(r.name) }));
 			void loadRules();
 		} catch (err) {
 			toast.error(`${t('automation.rule_save_failed')} ${message(err)}`.trim());

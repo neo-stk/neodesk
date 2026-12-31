@@ -142,8 +142,3 @@ export function packageRulesBody(form: PackageRuleForm): Partial<BillingRules> |
 	}
 	return Object.keys(out).length ? (out as Partial<BillingRules>) : null;
 }
-
-/** The rules a session of the package is billed by: the server's with the package's own */
-export function effectiveRules(server: BillingRules, own: Partial<BillingRules> | null): BillingRules {
-	return { ...server, ...(own ?? {}) };
-}

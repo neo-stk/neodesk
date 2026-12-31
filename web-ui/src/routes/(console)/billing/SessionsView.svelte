@@ -165,9 +165,7 @@
 	async function loadPending() {
 		pendingError = false;
 		try {
-			pending = (await listSessions({ status: 'pending_report' })).filter(
-				(s) => s.status === 'pending_report'
-			);
+			pending = await listSessions({ status: 'pending_report' });
 		} catch {
 			pendingError = true;
 		}
@@ -185,8 +183,10 @@
 
 	$effect(() => {
 		untrack(() => {
-			void loadPending();
-			void loadUsage();
+			if (part === 'reports') {
+				void loadPending();
+				void loadUsage();
+			}
 			listOrgs().then(
 				(list) => (orgs = list),
 				() => {
@@ -195,12 +195,6 @@
 			);
 		});
 	});
-
-	function refreshAll() {
-		void loadSessions();
-		void loadUsage();
-		void loadPending();
-	}
 
 	/* ── Dialogs ── */
 
@@ -426,8 +420,11 @@
 					/>{/snippet}
 			</Field>
 			<div class="filters-end">
-				<Button class="sessions-refresh" icon={ICONS.refresh} busy={loading} onclick={refreshAll}
-					>{t('commercialization.actions.refresh')}</Button
+				<Button
+					class="sessions-refresh"
+					icon={ICONS.refresh}
+					busy={loading}
+					onclick={() => void loadSessions()}>{t('commercialization.actions.refresh')}</Button
 				>
 				{#if canExport}
 					<MenuButton label={t('commercialization.ui.export')} icon={ICONS.export} align="end">
@@ -505,7 +502,7 @@
 		onsaved={() => {
 			reportFor = null;
 			void loadSessions();
-			void loadPending();
+			if (part === 'reports') void loadPending();
 		}}
 	/>
 {/if}

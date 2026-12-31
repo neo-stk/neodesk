@@ -84,10 +84,7 @@
 
 <Sheet
 	title={pkg.name || tf('commercialization.preview.title', 'Package preview')}
-	subtitle={tf(
-		'commercialization.ui.preview_sheet_desc',
-		'How much of the included time the package used in a month, and the time billed beyond it.'
-	)}
+	subtitle={t('commercialization.ui.preview_sheet_desc')}
 	{onclose}
 >
 	<div class="period">

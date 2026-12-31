@@ -176,13 +176,9 @@
 		{ value: 'whole', label: tf('commercialization.rules.idle_whole_option', 'Leave out the whole stretch') },
 		{
 			value: 'past',
-			label: tf(
-				'commercialization.rules.idle_past_option',
-				'Bill the first {count} min, leave out the rest',
-				{
-					count: draft.values.idle_threshold_minutes
-				}
-			)
+			label: t('commercialization.rules.idle_past_option', {
+				count: draft.values.idle_threshold_minutes
+			})
 		}
 	]);
 
@@ -277,19 +273,13 @@
 					id="billing-rules"
 					level={3}
 					title={tf('commercialization.rules.title', 'Billed time')}
-					description={tf(
-						'commercialization.rules.desc',
-						'How the time of a session becomes billed minutes. A package can set its own rules in its sheet.'
-					)}
+					description={t('commercialization.rules.desc')}
 					consequence={tf('commercialization.rules.applies', 'Applies to sessions that end after the save.')}
 				>
 					<SettingRow
 						id="billing-rule-idle-exclude"
 						label={ruleLabel('idle_exclude')}
-						help={tf(
-							'commercialization.rules.idle_exclude_hint',
-							'Stretches without mouse, keyboard or clipboard input on the device are not billed. The device reports them; devices on older NeoDesk clients are billed in full.'
-						)}
+						help={t('commercialization.rules.idle_exclude_hint')}
 						checked={draft.values.idle_exclude}
 						disabled={!canManage}
 						changed={draft.isChanged('idle_exclude')}
@@ -297,20 +287,11 @@
 						controls="billing-rule-idle-more"
 					/>
 					<div id="billing-rule-idle-more" hidden={!draft.values.idle_exclude}>
-						{@render numberRow(
-							'idle_threshold_minutes',
-							tf(
-								'commercialization.rules.idle_threshold_hint',
-								'A stretch without input counts as idle once it is this many minutes long.'
-							)
-						)}
+						{@render numberRow('idle_threshold_minutes', t('commercialization.rules.idle_threshold_hint'))}
 						<SettingRow
 							id="billing-rule-idle-bill-threshold"
 							label={ruleLabel('idle_bill_threshold')}
-							help={tf(
-								'commercialization.rules.idle_bill_threshold_hint',
-								'What an idle stretch takes off the bill: all of it, or only the time past the threshold.'
-							)}
+							help={t('commercialization.rules.idle_bill_threshold_hint')}
 							disabled={!canManage}
 							changed={draft.isChanged('idle_bill_threshold')}
 						>
@@ -326,46 +307,19 @@
 							{/snippet}
 						</SettingRow>
 					</div>
-					{@render numberRow(
-						'free_seconds',
-						tf(
-							'commercialization.rules.free_seconds_hint',
-							'Sessions shorter than this many seconds are not billed, such as a wrong device or a quick check. 0 is off.'
-						)
-					)}
-					{@render numberRow(
-						'minimum_minutes',
-						tf(
-							'commercialization.rules.minimum_hint',
-							'Every billed session counts at least this many minutes. 0 is off.'
-						)
-					)}
-					{@render numberRow(
-						'cap_minutes',
-						tf(
-							'commercialization.rules.cap_hint',
-							'A session never bills more than this many minutes, for one left open by mistake. 0 is off.'
-						)
-					)}
+					{@render numberRow('free_seconds', t('commercialization.rules.free_seconds_hint'))}
+					{@render numberRow('minimum_minutes', t('commercialization.rules.minimum_hint'))}
+					{@render numberRow('cap_minutes', t('commercialization.rules.cap_hint'))}
 					<SettingRow
 						id="billing-rule-require-report"
 						label={ruleLabel('require_work_report')}
-						help={tf(
-							'commercialization.rules.require_report_hint',
-							'A finished session waits for the technician’s work report before it counts as closed.'
-						)}
+						help={t('commercialization.rules.require_report_hint')}
 						checked={draft.values.require_work_report}
 						disabled={!canManage}
 						changed={draft.isChanged('require_work_report')}
 						onchange={(on) => draft.set('require_work_report', on)}
 					/>
-					{@render numberRow(
-						'default_rounding_minutes',
-						tf(
-							'commercialization.rules.default_rounding_hint',
-							'The rounding step a new package starts with. Each package keeps its own.'
-						)
-					)}
+					{@render numberRow('default_rounding_minutes', t('commercialization.rules.default_rounding_hint'))}
 					<SettingRow
 						id="billing-rule-default-currency"
 						label={ruleLabel('default_currency')}

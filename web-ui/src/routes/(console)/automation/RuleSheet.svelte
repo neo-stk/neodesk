@@ -251,12 +251,16 @@
 			.catch((err: unknown) => {
 				dateFields = [];
 				dateFieldsError =
-					`${tf('customfields.alert_fields_failed', "The date fields couldn't be loaded.")} ${err instanceof Error ? err.message : ''}`.trim();
+					`${t('customfields.alert_fields_failed')} ${err instanceof Error ? err.message : ''}`.trim();
 			});
 	});
 
 	/** What a rule on idle time takes, in words */
 	const idleLimits = () => t('automation.idle_limits', { seconds: formatNumber(MIN_IDLE_SECONDS) });
+
+	/** A step of the save that failed, with the server's reason */
+	const failed = (key: string, err: unknown) =>
+		new FormError(`${t(key)} ${err instanceof Error ? err.message : ''}`.trim());
 
 	const form = createForm({
 		initial: untrack(() => ruleValues(rule)),
@@ -270,30 +274,25 @@
 				notify_emails?: string;
 				wazuh?: string;
 			} = {};
-			wazuhError = !check.ok && check.field === 'wazuh' ? { field: check.wazuh, value: check.value } : null;
+			wazuhError = null;
 			if (!check.ok && check.field === 'wazuh') {
 				// The Wazuh part shows its own error
-			} else if (!check.ok) {
+				wazuhError = { field: check.wazuh, value: check.value };
+				return { wazuh: t('wazuh_alerts.rule_fix') };
+			}
+			if (!check.ok) {
 				if (check.field === 'name') errors.name = t('automation.name_required');
 				else if (check.field === 'notify_emails')
 					errors.notify_emails = t('channels.rules.email_invalid', { address: check.address });
 				else if (check.field === 'condition_field')
 					errors.condition_field = tf('customfields.err_alert_field', 'Pick a date field for the rule.');
 				else if (v.condition_type === DATE_FIELD_TYPE)
-					errors.condition_value = tf(
-						'customfields.err_alert_days',
-						'Enter a whole number of days from 0 to {max}.',
-						{ max: MAX_DATE_FIELD_DAYS }
-					);
+					errors.condition_value = t('customfields.err_alert_days', { max: MAX_DATE_FIELD_DAYS });
 				else if (v.condition_type === IDLE_TYPE) errors.condition_value = idleLimits();
 				else errors.condition_value = t('automation.threshold_required');
 			}
-			if (!check.ok && check.field === 'wazuh') return { wazuh: t('wazuh_alerts.rule_fix') };
 			if (oneDevice && v.condition_type !== WAZUH_RULE_TYPE && !v.scope_device_id.trim())
-				errors.scope_device_id = tf(
-					'automation.device_required',
-					'Enter the device ID, or choose All devices.'
-				);
+				errors.scope_device_id = t('automation.device_required');
 			return Object.keys(errors).length ? errors : null;
 		},
 		submit: async (v) => {
@@ -313,9 +312,7 @@
 				if (id) await updateRule(id, check.body);
 				else id = madeId = await createRule(check.body);
 			} catch (err) {
-				throw new FormError(
-					`${t('automation.rule_save_failed')} ${err instanceof Error ? err.message : ''}`.trim()
-				);
+				throw failed('automation.rule_save_failed', err);
 			}
 			// Channels only once known, and only when the pick changed
 			if (storedIds && !sameIds(storedIds, pickedIds)) {
@@ -324,9 +321,7 @@
 					storedIds = await setRuleChannels(id, [...pickedIds]);
 				} catch (err) {
 					onchanged?.();
-					throw new FormError(
-						`${t('channels.rules.channels_failed')} ${err instanceof Error ? err.message : ''}`.trim()
-					);
+					throw failed('channels.rules.channels_failed', err);
 				}
 			}
 			// Quiet hours only when they changed
@@ -337,9 +332,7 @@
 					storedQuiet = wantQuiet;
 				} catch (err) {
 					onchanged?.();
-					throw new FormError(
-						`${t('maintenance.rule_quiet_failed')} ${err instanceof Error ? err.message : ''}`.trim()
-					);
+					throw failed('maintenance.rule_quiet_failed', err);
 				}
 			}
 			if (pauseUntil !== null && id && form.values.enabled) {
@@ -348,9 +341,7 @@
 					pauseUntil = null;
 				} catch (err) {
 					onchanged?.();
-					throw new FormError(
-						`${t('maintenance.rule_pause_failed')} ${err instanceof Error ? err.message : ''}`.trim()
-					);
+					throw failed('maintenance.rule_pause_failed', err);
 				}
 			}
 			toast.success(t('automation.rule_saved', { name: ruleNameText(check.body.name) }));
@@ -445,14 +436,8 @@
 				<Field
 					label={tf('customfields.alert_field', 'Date field')}
 					hint={pickedRestricted
-						? tf(
-								'customfields.alert_restricted_hint',
-								'A restricted field: its alerts say that the date is near and leave the date out.'
-							)
-						: tf(
-								'customfields.alert_field_hint',
-								'Each device alerts once when its date comes within the days below. A date already past alerts once too.'
-							)}
+						? t('customfields.alert_restricted_hint')
+						: t('customfields.alert_field_hint')}
 					error={form.errors.condition_field || dateFieldsError || undefined}
 					width="host"
 				>
