@@ -7787,7 +7787,7 @@
     "help_password_special": "Enhetspassord må inneholde et tegn som ! eller #.",
     "help_printing": "Om operatøren kan skrive ut fra enheten på en skriver ved sin egen datamaskin. Bare Windows-enheter tilbyr dette. Å slå av filoverføring slår det ikke av.",
     "help_recording": "Om en økt kan tas opp.",
-    "help_refuse_unverified_sessions": "På: serveren åpner ingen fjernøkt til en enhet som ikke er verifisert av sikkerhetsbrikken sin, heller ikke til enheter uten brikke. Etter en omstart av enheten eller serveren, eller fra en ny adresse, må en enhet først bevise brikken sin på nytt, noe som tar omtrent 20 sekunder. Ikke angitt holder det av.",
+    "help_refuse_unverified_sessions": "På: serveren åpner ingen fjernøkt til en enhet som ikke er verifisert av sikkerhetsbrikken sin, heller ikke til enheter uten brikke. Etter en omstart av enheten eller serveren, eller fra en ny adresse, må en enhet først bevise brikken sin på nytt, noe som kan ta opptil ett minutt. Ikke angitt holder det av.",
     "help_relays": "Tilkoblinger til disse enhetene bruker serverens relé når det står i denne listen, ellers det første her. For eksempel relay1.example.com:21117.",
     "help_require_security_chip": "På: siden Enhetsverifisering merker alle enheter uten en bevist sikkerhetsbrikke (TPM eller Secure Enclave). Økter til dem er fortsatt tillatt med mindre «Avvis økter til uverifiserte enheter» er på. Ikke angitt holder det av.",
     "help_shell_login": "Hvordan en terminal- eller filøkt på en enhet uten skrivebord slipper inn: med konsollkontoens tillatelse eller med enhetens passord. Ikke angitt bruker konsollkontoen.",

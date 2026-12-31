@@ -7818,7 +7818,7 @@
     "help_password_special": "Hesla zařízení musí obsahovat znak jako ! nebo #.",
     "help_printing": "Zda operátor smí tisknout ze zařízení na tiskárně u svého počítače. Nabízejí to jen zařízení s Windows. Vypnutí přenosu souborů to nevypne.",
     "help_recording": "Zda se relace smí nahrávat.",
-    "help_refuse_unverified_sessions": "Zapnuto: server neotevře vzdálenou relaci k zařízení, které není ověřené svým bezpečnostním čipem, tedy ani k zařízením bez čipu. Po restartu zařízení nebo serveru nebo z nové adresy musí zařízení nejprve znovu prokázat svůj čip, což trvá asi 20 sekund. Nenastaveno to nechává vypnuté.",
+    "help_refuse_unverified_sessions": "Zapnuto: server neotevře vzdálenou relaci k zařízení, které není ověřené svým bezpečnostním čipem, tedy ani k zařízením bez čipu. Po restartu zařízení nebo serveru nebo z nové adresy musí zařízení nejprve znovu prokázat svůj čip, což může trvat až minutu. Nenastaveno to nechává vypnuté.",
     "help_relays": "Spojení s těmito zařízeními používají přenos serveru, pokud je v tomto seznamu, jinak první zde. Například relay1.example.com:21117.",
     "help_require_security_chip": "Zapnuto: stránka Ověření zařízení označí každé zařízení bez prokázaného bezpečnostního čipu (TPM nebo Secure Enclave). Relace k nim zůstávají povolené, pokud není zapnuté „Odmítat relace k neověřeným zařízením“. Nenastaveno to nechává vypnuté.",
     "help_shell_login": "Jak se relace terminálu nebo souborů na zařízení bez plochy dostane dovnitř: s oprávněním účtu konzole, nebo s heslem zařízení. Nenastaveno používá účet konzole.",

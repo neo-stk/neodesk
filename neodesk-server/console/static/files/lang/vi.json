@@ -7787,7 +7787,7 @@
     "help_password_special": "Mật khẩu thiết bị phải có một ký tự như ! hoặc #.",
     "help_printing": "Người điều hành có được in từ thiết bị ra máy in ở máy tính của mình hay không. Chỉ thiết bị Windows có tính năng này. Tắt truyền tệp không tắt tính năng này.",
     "help_recording": "Phiên có được ghi lại không.",
-    "help_refuse_unverified_sessions": "Bật: máy chủ không mở phiên từ xa đến thiết bị chưa được xác minh bằng chip bảo mật của nó, kể cả thiết bị không có chip. Sau khi thiết bị hoặc máy chủ khởi động lại, hoặc từ địa chỉ mới, thiết bị phải chứng minh lại chip trước, việc này mất khoảng 20 giây. Không đặt thì vẫn tắt.",
+    "help_refuse_unverified_sessions": "Bật: máy chủ không mở phiên từ xa đến thiết bị chưa được xác minh bằng chip bảo mật của nó, kể cả thiết bị không có chip. Sau khi thiết bị hoặc máy chủ khởi động lại, hoặc từ địa chỉ mới, thiết bị phải chứng minh lại chip trước, việc này có thể mất tới một phút. Không đặt thì vẫn tắt.",
     "help_relays": "Kết nối tới các thiết bị này dùng máy chủ chuyển tiếp của máy chủ nếu nó có trong danh sách này, nếu không thì dùng cái đầu tiên ở đây. Ví dụ relay1.example.com:21117.",
     "help_require_security_chip": "Bật: trang Xác minh thiết bị đánh dấu mọi thiết bị không có chip bảo mật đã được chứng minh (TPM hoặc Secure Enclave). Các phiên đến những thiết bị đó vẫn được phép, trừ khi “Từ chối phiên đến thiết bị chưa xác minh” đang bật. Không đặt thì vẫn tắt.",
     "help_shell_login": "Cách một phiên terminal hoặc tệp trên thiết bị không có màn hình nền được vào: bằng quyền của tài khoản bảng điều khiển hoặc bằng mật khẩu thiết bị. Không đặt thì dùng tài khoản bảng điều khiển.",

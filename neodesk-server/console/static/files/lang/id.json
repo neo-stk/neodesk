@@ -7787,7 +7787,7 @@
     "help_password_special": "Kata sandi perangkat harus berisi karakter seperti ! atau #.",
     "help_printing": "Apakah operator boleh mencetak dari perangkat ke printer di komputernya sendiri. Hanya perangkat Windows yang menawarkannya. Mematikan transfer file tidak mematikannya.",
     "help_recording": "Apakah sesi boleh direkam.",
-    "help_refuse_unverified_sessions": "Nyala: server tidak membuka sesi jarak jauh ke perangkat yang tidak diverifikasi oleh chip keamanannya, termasuk perangkat tanpa chip. Setelah perangkat atau server dimulai ulang, atau dari alamat baru, perangkat harus membuktikan chipnya lagi lebih dulu, yang memakan waktu sekitar 20 detik. Tidak diatur berarti tetap mati.",
+    "help_refuse_unverified_sessions": "Nyala: server tidak membuka sesi jarak jauh ke perangkat yang tidak diverifikasi oleh chip keamanannya, termasuk perangkat tanpa chip. Setelah perangkat atau server dimulai ulang, atau dari alamat baru, perangkat harus membuktikan chipnya lagi lebih dulu, yang bisa memakan waktu hingga satu menit. Tidak diatur berarti tetap mati.",
     "help_relays": "Koneksi ke perangkat ini memakai relai server jika ada di daftar ini, jika tidak yang pertama di sini. Misalnya relay1.example.com:21117.",
     "help_require_security_chip": "Nyala: halaman Verifikasi perangkat menandai setiap perangkat tanpa chip keamanan yang terbukti (TPM atau Secure Enclave). Sesi ke perangkat itu tetap diizinkan kecuali “Tolak sesi ke perangkat yang belum diverifikasi” menyala. Tidak diatur berarti tetap mati.",
     "help_shell_login": "Cara sesi terminal atau file di perangkat tanpa desktop masuk: dengan izin akun konsol, atau dengan kata sandi perangkat. Tidak diatur memakai akun konsol.",

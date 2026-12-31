@@ -247,7 +247,7 @@
 			case 'security.refuse_unverified_sessions':
 				return tf(
 					'policies.help_refuse_unverified_sessions',
-					"On: the server opens no remote session to a device that isn't verified by its security chip, which includes devices without one. After the device or the server restarts, or from a new address, a device has to prove its chip again first, which takes about 20 seconds. Not set keeps it off."
+					"On: the server opens no remote session to a device that isn't verified by its security chip, which includes devices without one. After the device or the server restarts, or from a new address, a device has to prove its chip again first, which can take up to a minute. Not set keeps it off."
 				);
 			case 'network.block_direct_p2p':
 				return tf(
