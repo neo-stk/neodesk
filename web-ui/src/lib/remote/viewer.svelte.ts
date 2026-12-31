@@ -674,6 +674,7 @@ export class Viewer {
 		}
 		const client = s.client;
 		s.recordingEnded = false;
+		const wanted = () => s.client === client && !s.closed && s.view !== 'ended';
 		try {
 			// A guest is told before the session starts that it is recorded (A297)
 			const rule = await prepare(
@@ -681,6 +682,7 @@ export class Viewer {
 				this.guest
 					? {
 							guest: true,
+							wanted,
 							confirm: () =>
 								confirm({
 									title: tf('recordings.guest_title', 'This session is recorded'),
@@ -692,7 +694,7 @@ export class Viewer {
 									confirmLabel: tf('recordings.guest_continue', 'Continue')
 								})
 						}
-					: {}
+					: { wanted }
 			);
 			s.watermark = rule?.watermark
 				? { name: this.watermarkName(rule.guest_name), deviceId: s.deviceId }
@@ -704,7 +706,7 @@ export class Viewer {
 			}
 			return s.client === client;
 		} catch (err) {
-			if (s.client !== client || s.closed) return false;
+			if (!wanted()) return false;
 			if (err instanceof RecordingUnavailable && err.reason === 'recording_declined') {
 				this.cancel(s);
 				return false;
@@ -714,12 +716,12 @@ export class Viewer {
 		}
 	}
 
-	/** The session must be recorded and can't be */
+	/** The session must be recorded and can't be, or nobody knows whether it must */
 	private refuseUnrecorded(s: ViewerSession, err: unknown): void {
 		const why = unavailable(err);
 		s.lastError = why.message;
 		s.endInfo = { reason: why.message, meta: null, at: Date.now(), step: s.stepId };
-		this.showFailure(s, 'recording_required');
+		this.showFailure(s, why.reason === 'recording_rule_unread' ? why.reason : 'recording_required');
 	}
 
 	/** The name the watermark shows: the signed-in operator, or a guest link's guest */

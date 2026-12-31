@@ -5046,6 +5046,11 @@
       "what": "{name} için güncel bir NeoDesk uygulaması gerekiyor.",
       "why": "Bu sunucu yalnızca kuantum bilgisayarlara karşı da korunan oturumlara izin veriyor. Eski NeoDesk uygulamaları ve RustDesk bunu yapamaz.",
       "todo": "{name} üzerine güncel NeoDesk uygulamasını kur, sonra yeniden bağlan."
+    },
+    "recording_rule_unread": {
+      "what": "{name} oturumu başlamadı.",
+      "why": "Sunucu, oturumun kaydedilmesi gerekip gerekmediğini belirleyemedi.",
+      "todo": "Birazdan tekrar dene. Tekrarlanırsa bir yöneticiden sunucunun günlüğüne bakmasını iste."
     }
   },
   "file_transfer": {
@@ -8075,7 +8080,8 @@
     "watermark_inherit": "Filigran daha geniş kuraldan",
     "watermark_off": "Filigran kapalı",
     "watermark_on": "Filigran açık",
-    "rules_docs": "Kayıt kuralları nasıl çalışır?"
+    "rules_docs": "Kayıt kuralları nasıl çalışır?",
+    "err_rule_unread": "Sunucu şu anda oturumun kaydedilmesi gerekip gerekmediğini belirleyemiyor. Birazdan tekrar dene."
   },
   "service_key": {
     "title": "Arka plan hizmeti",

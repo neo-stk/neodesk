@@ -5064,6 +5064,11 @@
       "what": "{name} potřebuje aktuální aplikaci NeoDesk.",
       "why": "Tento server povoluje jen relace chráněné i před kvantovými počítači. Starší aplikace NeoDesk a RustDesk to neumějí.",
       "todo": "Nainstalujte na {name} aktuální aplikaci NeoDesk a pak se znovu připojte."
+    },
+    "recording_rule_unread": {
+      "what": "Relace s {name} se nespustila.",
+      "why": "Server nedokázal zjistit, zda se relace musí nahrávat.",
+      "todo": "Zkuste to za chvíli znovu. Pokud se to opakuje, požádejte správce, aby se podíval do protokolu serveru."
     }
   },
   "file_transfer": {
@@ -8108,7 +8113,8 @@
     "watermark_inherit": "Vodoznak podle širšího pravidla",
     "watermark_off": "Vodoznak vypnutý",
     "watermark_on": "Vodoznak zapnutý",
-    "rules_docs": "Jak fungují pravidla nahrávání"
+    "rules_docs": "Jak fungují pravidla nahrávání",
+    "err_rule_unread": "Server teď nedokáže zjistit, zda se relace musí nahrávat. Zkuste to za chvíli znovu."
   },
   "service_key": {
     "title": "Služba na pozadí",

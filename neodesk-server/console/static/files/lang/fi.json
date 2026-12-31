@@ -5046,6 +5046,11 @@
       "what": "{name} tarvitsee ajantasaisen NeoDesk-sovelluksen.",
       "why": "Tämä palvelin sallii vain istunnot, jotka on suojattu myös kvanttitietokoneilta. Vanhemmat NeoDesk-sovellukset ja RustDesk eivät pysty siihen.",
       "todo": "Asenna nykyinen NeoDesk-sovellus laitteeseen {name} ja muodosta sitten yhteys uudelleen."
+    },
+    "recording_rule_unread": {
+      "what": "Istunto kohteeseen {name} ei alkanut.",
+      "why": "Palvelin ei saanut selville, pitääkö istunto tallentaa.",
+      "todo": "Yritä hetken kuluttua uudelleen. Jos tämä toistuu, pyydä ylläpitäjää katsomaan palvelimen lokia."
     }
   },
   "file_transfer": {
@@ -8075,7 +8080,8 @@
     "watermark_inherit": "Vesileima laajemmasta säännöstä",
     "watermark_off": "Vesileima pois",
     "watermark_on": "Vesileima päällä",
-    "rules_docs": "Näin tallennussäännöt toimivat"
+    "rules_docs": "Näin tallennussäännöt toimivat",
+    "err_rule_unread": "Palvelin ei juuri nyt saa selville, pitääkö istunto tallentaa. Yritä hetken kuluttua uudelleen."
   },
   "service_key": {
     "title": "Taustapalvelu",

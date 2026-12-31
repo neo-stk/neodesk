@@ -238,6 +238,11 @@ export const FAILURE_TEXTS = {
 		why: 'Every session to {name} is recorded. The server could not start the recording, so the session did not open. Details shows the reason.',
 		todo: 'Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect.'
 	},
+	recording_rule_unread: {
+		what: 'The session to {name} did not start.',
+		why: 'The server could not tell whether the session must be recorded.',
+		todo: "Try again in a moment. If it keeps happening, ask an administrator to look at the server's log."
+	},
 	recording_failed: {
 		what: 'The session to {name} ended because its recording stopped.',
 		why: 'Every session to {name} is recorded, and the server stopped taking the recording.',

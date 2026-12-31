@@ -34,7 +34,8 @@ Where the codes come from:
   is too old to accept by click.
 - The recordings (`POST /api/recordings` and the upload of its pieces):
   a session that is always recorded doesn't open when its recording can't
-  start (`recording_required`) and ends when the server stops taking it
+  start (`recording_required`), or when the server can't read the rule for
+  about 10 seconds (`recording_rule_unread`), and ends when the server stops taking it
   (`recording_failed`); the server's reason goes under Details.
 
 The texts are the `failure.<reason>.what`, `.why`, `.todo` keys of the
@@ -412,6 +413,14 @@ code and the language files say the same.
 | what | {name} is recorded, and the recording could not start. | {name} wird aufgezeichnet, und die Aufzeichnung konnte nicht starten. |
 | why | Every session to {name} is recorded. The server could not start the recording, so the session did not open. Details shows the reason. | Jede Sitzung zu {name} wird aufgezeichnet. Der Server konnte die Aufzeichnung nicht starten, deshalb wurde die Sitzung nicht geöffnet. Die Details nennen den Grund. |
 | todo | Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect. | Bitte einen Administrator, den Speicher für Aufzeichnungen unter Einstellungen, Gerätestandards, Aufzeichnung zu prüfen, und verbinde dich dann neu. |
+
+## `recording_rule_unread`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | The session to {name} did not start. | Die Sitzung zu {name} wurde nicht gestartet. |
+| why | The server could not tell whether the session must be recorded. | Der Server konnte nicht feststellen, ob die Sitzung aufgezeichnet werden muss. |
+| todo | Try again in a moment. If it keeps happening, ask an administrator to look at the server's log. | Versuch es gleich noch einmal. Wenn es wieder passiert, bitte einen Administrator, in das Protokoll des Servers zu sehen. |
 
 ## `recording_failed`
 

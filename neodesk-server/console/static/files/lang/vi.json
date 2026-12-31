@@ -5046,6 +5046,11 @@
       "what": "{name} cần ứng dụng NeoDesk hiện tại.",
       "why": "Máy chủ này chỉ cho phép các phiên cũng được bảo vệ trước máy tính lượng tử. Ứng dụng NeoDesk cũ và RustDesk không làm được điều đó.",
       "todo": "Cài ứng dụng NeoDesk hiện tại trên {name}, rồi kết nối lại."
+    },
+    "recording_rule_unread": {
+      "what": "Phiên đến {name} chưa bắt đầu.",
+      "why": "Máy chủ không xác định được phiên có phải được ghi lại hay không.",
+      "todo": "Hãy thử lại sau giây lát. Nếu vẫn xảy ra, hãy nhờ quản trị viên xem nhật ký của máy chủ."
     }
   },
   "file_transfer": {
@@ -8075,7 +8080,8 @@
     "watermark_inherit": "Hình mờ theo quy tắc rộng hơn",
     "watermark_off": "Tắt hình mờ",
     "watermark_on": "Bật hình mờ",
-    "rules_docs": "Cách hoạt động của quy tắc ghi"
+    "rules_docs": "Cách hoạt động của quy tắc ghi",
+    "err_rule_unread": "Hiện máy chủ không xác định được phiên có phải được ghi lại hay không. Hãy thử lại sau giây lát."
   },
   "service_key": {
     "title": "Dịch vụ nền",

@@ -5046,6 +5046,11 @@
       "what": "{name} behöver en aktuell NeoDesk-app.",
       "why": "Den här servern tillåter bara sessioner som även är skyddade mot kvantdatorer. Äldre NeoDesk-appar och RustDesk klarar inte det.",
       "todo": "Installera den aktuella NeoDesk-appen på {name} och anslut sedan igen."
+    },
+    "recording_rule_unread": {
+      "what": "Sessionen till {name} startade inte.",
+      "why": "Servern kunde inte avgöra om sessionen måste spelas in.",
+      "todo": "Försök igen om en stund. Om det fortsätter hända, be en administratör titta i serverns logg."
     }
   },
   "file_transfer": {
@@ -8075,7 +8080,8 @@
     "watermark_inherit": "Vattenstämpel från den bredare regeln",
     "watermark_off": "Vattenstämpel av",
     "watermark_on": "Vattenstämpel på",
-    "rules_docs": "Så fungerar inspelningsregler"
+    "rules_docs": "Så fungerar inspelningsregler",
+    "err_rule_unread": "Servern kan inte avgöra just nu om sessionen måste spelas in. Försök igen om en stund."
   },
   "service_key": {
     "title": "Bakgrundstjänst",

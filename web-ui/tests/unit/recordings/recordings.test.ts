@@ -6,7 +6,7 @@
  * history, the recording an audit entry names, and the rule check before a
  * session opens.
  */
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ApiError } from '../../../src/lib/api/client.ts';
 import type { Recording } from '../../../src/lib/api/recordings.ts';
 
@@ -38,6 +38,16 @@ vi.mock('../../../src/lib/api/recordings.ts', async (orig) => ({
 		if (startError) throw startError;
 		started.push(body);
 		return { recording: { id: '0123456789abcdef' }, mode: 'always', piece_max_bytes: 1 };
+	}),
+	startGuestRecording: vi.fn(async (body: unknown) => {
+		if (startError) throw startError;
+		started.push(body);
+		return {
+			recording: { id: 'fedcba9876543210' },
+			mode: 'always',
+			piece_max_bytes: 1,
+			upload_token: 'tok'
+		};
 	}),
 	uploadPiece: vi.fn(async (_id: string, pos: number, blob: Blob) => ({ size_bytes: pos + blob.size })),
 	endRecording: vi.fn(async () => ({ success: true }))
@@ -143,16 +153,83 @@ describe('the rule before a session opens', () => {
 		const got = await provider.prepare({ kind: 'screen', deviceId: '1', sessionId: '' });
 		expect(got?.watermark).toBe(true);
 		provider.forgetRules();
-		ruleError = new ApiError('not found', 404);
+		ruleError = new ApiError('not found', 404, { code: 'recording_device_not_found' });
 		expect(await provider.prepare({ kind: 'screen', deviceId: '1', sessionId: '' })).toBeNull();
 	});
 
-	test('a rule the server cannot answer refuses the session, a device it does not know does not', async () => {
-		ruleError = new ApiError('down', 503);
-		await expect(tap.requireRecording(session)).rejects.toBeInstanceOf(tap.RecordingUnavailable);
-		provider.forgetRules();
-		ruleError = new ApiError('not found', 404);
+	describe('while the server cannot read the rule', () => {
+		const unread = () => new ApiError('not now', 503, { code: 'recording_rule_unread' });
+		const always = { must_record: true, may_record: true, mode: 'always' };
+		beforeEach(() => void vi.useFakeTimers());
+		afterEach(() => void vi.useRealTimers());
+
+		test.each([{}, { guest: true }])(
+			'it is asked again and the session starts under the rule: %o',
+			async (o) => {
+				ruleError = unread();
+				const got = provider.prepare({ kind: 'screen', deviceId: '1', sessionId: '' }, o);
+				await vi.advanceTimersByTimeAsync(4_000);
+				expect(started).toEqual([]);
+				ruleError = null;
+				rule = always;
+				await vi.advanceTimersByTimeAsync(2_000);
+				expect((await got)?.mode).toBe('always');
+				expect(started).toHaveLength(1);
+			}
+		);
+
+		test.each([{}, { guest: true }])('for 10 seconds, then the session is refused: %o', async (o) => {
+			ruleError = unread();
+			const refused = vi.fn();
+			void provider.prepare({ kind: 'screen', deviceId: '1', sessionId: '' }, o).catch(refused);
+			await vi.advanceTimersByTimeAsync(7_000);
+			expect(refused).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(3_000);
+			expect(refused).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ name: 'RecordingUnavailable', reason: 'recording_rule_unread' })
+			);
+			expect(started).toEqual([]);
+		});
+
+		test('a new recording is asked for again, one the storage refuses is not', async () => {
+			rule = always;
+			startError = unread();
+			const got = tap.requireRecording(session);
+			await vi.advanceTimersByTimeAsync(2_000);
+			startError = null;
+			await vi.advanceTimersByTimeAsync(2_000);
+			await got;
+			expect(started).toHaveLength(1);
+			startError = new ApiError('no storage', 503, { code: 'recording_storage_unreachable' });
+			await expect(tap.requireRecording(session)).rejects.toMatchObject({
+				reason: 'recording_storage_unreachable'
+			});
+		});
+
+		test('a cancelled session stops asking and starts no recording', async () => {
+			ruleError = unread();
+			let wanted = true;
+			const refused = vi.fn();
+			void provider
+				.prepare({ kind: 'screen', deviceId: '1', sessionId: '' }, { wanted: () => wanted })
+				.catch(refused);
+			await vi.advanceTimersByTimeAsync(1_000);
+			wanted = false;
+			ruleError = null;
+			rule = always;
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(refused).toHaveBeenCalledOnce();
+			expect(started).toEqual([]);
+		});
+	});
+
+	test('only the answer that the device does not exist lets a session start without a rule', async () => {
+		ruleError = new ApiError('not found', 404, { code: 'recording_device_not_found' });
 		await expect(tap.requireRecording(session)).resolves.toBeUndefined();
+		// Any other 404 (a proxy, another address) says nothing about the rule
+		provider.forgetRules();
+		ruleError = new ApiError('Not Found', 404);
+		await expect(tap.requireRecording(session)).rejects.toBeInstanceOf(tap.RecordingUnavailable);
 	});
 
 	test('a terminal whose rule the account may not read never connects', async () => {

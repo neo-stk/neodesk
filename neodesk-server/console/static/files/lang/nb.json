@@ -5046,6 +5046,11 @@
       "what": "{name} trenger en oppdatert NeoDesk-app.",
       "why": "Denne serveren tillater bare økter som også er beskyttet mot kvantedatamaskiner. Eldre NeoDesk-apper og RustDesk kan ikke det.",
       "todo": "Installer den nyeste NeoDesk-appen på {name}, og koble til på nytt."
+    },
+    "recording_rule_unread": {
+      "what": "Økten til {name} startet ikke.",
+      "why": "Serveren kunne ikke avgjøre om økten må tas opp.",
+      "todo": "Prøv igjen om et øyeblikk. Hvis det fortsetter, be en administrator se i serverens logg."
     }
   },
   "file_transfer": {
@@ -8075,7 +8080,8 @@
     "watermark_inherit": "Vannmerke fra den bredere regelen",
     "watermark_off": "Vannmerke av",
     "watermark_on": "Vannmerke på",
-    "rules_docs": "Slik virker opptaksregler"
+    "rules_docs": "Slik virker opptaksregler",
+    "err_rule_unread": "Serveren kan ikke avgjøre akkurat nå om økten må tas opp. Prøv igjen om et øyeblikk."
   },
   "service_key": {
     "title": "Bakgrunnstjeneste",

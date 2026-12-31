@@ -214,7 +214,8 @@ type target struct {
 }
 
 // reach finds the device and checks the account sees it: 404 for a device
-// that doesn't exist, 403 for one outside the account's scope.
+// that doesn't exist, 403 for one outside the account's scope, 503 when the
+// server can't tell.
 func (h *handlers) reach(w http.ResponseWriter, r *http.Request, id string) (*target, bool) {
 	ctx := r.Context()
 	id = strings.TrimSpace(id)
@@ -222,7 +223,11 @@ func (h *handlers) reach(w http.ResponseWriter, r *http.Request, id string) (*ta
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "recordings.err_device_missing", nil), "recording_device_missing")
 		return nil, false
 	}
-	device := h.d.Backend.GetDeviceByID(ctx, id, false)
+	device, err := h.d.Backend.FindDevice(ctx, id)
+	if err != nil {
+		h.unread(w, r, id, err)
+		return nil, false
+	}
 	if device == nil {
 		kit.FailCode(w, r, http.StatusNotFound, kit.T(r, "recordings.err_device_not_found", nil), "recording_device_not_found")
 		return nil, false
@@ -230,7 +235,7 @@ func (h *handlers) reach(w http.ResponseWriter, r *http.Request, id string) (*ta
 	if user := kit.User(r); user != nil {
 		allowed, err := h.d.DeviceGroups.UserCanAccessDevice(ctx, user, device)
 		if err != nil {
-			h.refuse(w, r, err)
+			h.unread(w, r, id, err)
 			return nil, false
 		}
 		if !allowed {
@@ -238,7 +243,36 @@ func (h *handlers) reach(w http.ResponseWriter, r *http.Request, id string) (*ta
 			return nil, false
 		}
 	}
-	return h.targetOf(ctx, id, device), true
+	t, err := h.readTarget(ctx, id, device)
+	if err != nil {
+		h.unread(w, r, id, err)
+		return nil, false
+	}
+	return t, true
+}
+
+// guestTarget is the device of a guest link's session with what the rules
+// need; ok false when it answered already.
+func (h *handlers) guestTarget(w http.ResponseWriter, r *http.Request, id string) (*target, bool) {
+	ctx := r.Context()
+	device, err := h.d.Backend.FindDevice(ctx, id)
+	if err == nil {
+		var t *target
+		if t, err = h.readTarget(ctx, id, device); err == nil {
+			return t, true
+		}
+	}
+	h.unread(w, r, id, err)
+	return nil, false
+}
+
+// unread answers that the device, its organizations, its groups, its policy or
+// the rules can't be read now: 503 recording_rule_unread, never a rule. The
+// viewer asks again for a few seconds and starts no session until it knows.
+func (h *handlers) unread(w http.ResponseWriter, r *http.Request, id string, err error) {
+	h.log.Error("Recording rule of", id, "not read:", err.Error())
+	w.Header().Set("Retry-After", "2")
+	kit.FailCode(w, r, http.StatusServiceUnavailable, kit.T(r, "recordings.err_rule_unread", nil), "recording_rule_unread")
 }
 
 func (h *handlers) targetOf(ctx context.Context, id string, device *goapi.Object) *target {
@@ -299,7 +333,7 @@ func (h *handlers) computerRule(ctx context.Context, id string) (*target, record
 	if err != nil {
 		return nil, recordings.Resolved{}, false, err
 	}
-	res, forbids, err := h.readRule(ctx, t)
+	res, forbids, err := h.ruleFor(ctx, t)
 	return t, res, forbids, err
 }
 
@@ -324,22 +358,9 @@ func (h *handlers) orgOf(ctx context.Context, id string) (string, error) {
 
 // ruleFor is the rule in force for a device. The organization's policy
 // switch "Allow session recording" (features.allow_recording) off wins:
-// the device's sessions are not recorded, whatever the rules say.
+// the device's sessions are not recorded, whatever the rules say. A policy
+// that couldn't be read is an error, a *policyUnread.
 func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved, bool, error) {
-	res, forbids, err := h.readRule(ctx, t)
-	var unread *policyUnread
-	if errors.As(err, &unread) {
-		err = nil
-	}
-	return res, forbids, err
-}
-
-// policyUnread is an organization policy that couldn't be read.
-type policyUnread struct{ error }
-
-// readRule is ruleFor that says as an error when the policy couldn't be read,
-// a *policyUnread beside the rule that counts then.
-func (h *handlers) readRule(ctx context.Context, t *target) (recordings.Resolved, bool, error) {
 	res, err := h.rec.Resolve(ctx, recordings.Target{DeviceID: t.id, OrgIDs: t.orgs, Groups: t.groups})
 	if err != nil {
 		return res, false, err
@@ -352,12 +373,28 @@ func (h *handlers) readRule(ctx context.Context, t *target) (recordings.Resolved
 	return res, false, nil
 }
 
+// reportedRule is the rule for a report about a session that is over or was
+// refused. A policy that couldn't be read counts as forbidding there, so the
+// report is still taken.
+func (h *handlers) reportedRule(ctx context.Context, t *target) (recordings.Resolved, error) {
+	res, _, err := h.ruleFor(ctx, t)
+	var unread *policyUnread
+	if errors.As(err, &unread) {
+		h.log.Warn("Recording report of device "+t.id+": its organization's policy could not be read:", err.Error())
+		err = nil
+	}
+	return res, err
+}
+
+// policyUnread is an organization policy that couldn't be read.
+type policyUnread struct{ error }
+
 // policyForbids says the device's organization policy has "Allow session
 // recording" off. GET /api/peers/{id}/policy has the groups under
 // "policies" ({device_id, org_id, policies: {features: {...}}, shell}). A
 // device the API server doesn't know has no policy. When the policy can't be
-// read, or only in part (policies_incomplete), it counts as forbidding, and
-// the error is a *policyUnread.
+// read, or only in part (policies_incomplete), it answers true with a
+// *policyUnread.
 func (h *handlers) policyForbids(ctx context.Context, deviceID string) (bool, error) {
 	if h.d.GoAPI == nil || strings.HasPrefix(deviceID, "rt_") {
 		return false, nil
@@ -372,7 +409,6 @@ func (h *handlers) policyForbids(ctx context.Context, deviceID string) (bool, er
 		err = errors.New("the API server could not read all of it")
 	}
 	if err != nil {
-		h.log.Warn("The session of device "+deviceID+" is not recorded, its organization's policy could not be read:", err.Error())
 		return true, &policyUnread{err}
 	}
 	allowed, isBool := goapi.Dig(resp.Data(), "policies", "features", "allow_recording").(bool)

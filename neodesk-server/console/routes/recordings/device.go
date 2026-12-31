@@ -353,7 +353,7 @@ func (h *handlers) noteNotSealed(r *http.Request, deviceID string) {
 func (h *handlers) clientRefused(w http.ResponseWriter, r *http.Request, deviceID string) {
 	ctx := r.Context()
 	t := h.targetOf(ctx, deviceID, h.d.Backend.GetDeviceByID(ctx, deviceID, false))
-	res, _, err := h.ruleFor(ctx, t)
+	res, err := h.reportedRule(ctx, t)
 	if err != nil {
 		h.clientRefuse(w, r, err)
 		return
@@ -394,7 +394,7 @@ func refusalCode(s string) bool {
 func (h *handlers) clientUnrecorded(w http.ResponseWriter, r *http.Request, deviceID string) {
 	ctx := r.Context()
 	t := h.targetOf(ctx, deviceID, h.d.Backend.GetDeviceByID(ctx, deviceID, false))
-	res, _, err := h.ruleFor(ctx, t)
+	res, err := h.reportedRule(ctx, t)
 	if err != nil {
 		h.clientRefuse(w, r, err)
 		return

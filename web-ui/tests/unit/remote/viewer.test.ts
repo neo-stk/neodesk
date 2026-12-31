@@ -91,6 +91,7 @@ vi.mock('../../../src/lib/remote/secure-store.ts', () => ({
 }));
 
 const { Viewer } = await import('../../../src/lib/remote/viewer.svelte.ts');
+const { ReasonError } = await import('../../../src/lib/remote/failures.ts');
 const { dialogRequests } = await import('#lib/ui/dialogs.svelte.ts');
 const { prepare, takePrepared } = await import('../../../src/lib/remote/recording/provider.ts');
 const devicesApi = await import('../../../src/lib/api/devices.ts');
@@ -466,6 +467,16 @@ describe('a session that must be recorded', () => {
 		await vi.advanceTimersByTimeAsync(0);
 		FakeClient.made.at(-1)!.emit('state', 'streaming');
 		expect(s.view).toBe('streaming');
+		v.closeAll();
+	});
+
+	test('a rule the server cannot read is its own failure, and nothing connects', async () => {
+		vi.mocked(prepare).mockRejectedValueOnce(new ReasonError('recording_rule_unread', 'Not now.'));
+		const { v, s, c } = setup();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(c.connect).not.toHaveBeenCalled();
+		expect(s.view).toBe('failed');
+		expect(s.outcomeKind).toBe('recording_rule_unread');
 		v.closeAll();
 	});
 

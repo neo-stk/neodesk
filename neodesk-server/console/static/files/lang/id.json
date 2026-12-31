@@ -5046,6 +5046,11 @@
       "what": "{name} memerlukan aplikasi NeoDesk terkini.",
       "why": "Server ini hanya mengizinkan sesi yang juga terlindungi dari komputer kuantum. Aplikasi NeoDesk lama dan RustDesk tidak bisa melakukannya.",
       "todo": "Pasang aplikasi NeoDesk terkini di {name}, lalu hubungkan lagi."
+    },
+    "recording_rule_unread": {
+      "what": "Sesi ke {name} tidak dimulai.",
+      "why": "Server tidak dapat memastikan apakah sesi harus direkam.",
+      "todo": "Coba lagi sebentar lagi. Jika terus terjadi, minta administrator memeriksa log server."
     }
   },
   "file_transfer": {
@@ -8075,7 +8080,8 @@
     "watermark_inherit": "Tanda air dari aturan yang lebih luas",
     "watermark_off": "Tanda air nonaktif",
     "watermark_on": "Tanda air aktif",
-    "rules_docs": "Cara kerja aturan perekaman"
+    "rules_docs": "Cara kerja aturan perekaman",
+    "err_rule_unread": "Server saat ini tidak dapat memastikan apakah sesi harus direkam. Coba lagi sebentar lagi."
   },
   "service_key": {
     "title": "Layanan latar belakang",

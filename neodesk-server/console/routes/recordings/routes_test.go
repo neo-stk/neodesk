@@ -372,10 +372,11 @@ func TestRulesDecide(t *testing.T) {
 	if r := rule("PC3"); r["mode"] != "off" || r["policy_forbids"] != true || r["must_record"] != false {
 		t.Fatalf("PC3: %v", r)
 	}
-	// A policy that can't be read, or not all of it, may forbid it too
+	// A policy that can't be read, or not all of it, leaves the rule unknown
 	for _, device := range []string{"PC4", "PC5"} {
-		if r := rule(device); r["mode"] != "off" || r["policy_forbids"] != true {
-			t.Errorf("%s, whose policy can't be read: %v", device, r)
+		got := op.Do("GET", "/api/recordings/rule?device_id="+device, "")
+		if e := read(t, got); got.Status != 503 || e.Code != "recording_rule_unread" || got.Header.Get("Retry-After") == "" {
+			t.Errorf("%s, whose policy can't be read: %d %s", device, got.Status, got.Body)
 		}
 	}
 	if r := rule("PC6"); r["mode"] != "always" || r["policy_forbids"] == true {

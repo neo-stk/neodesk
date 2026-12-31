@@ -50577,6 +50577,16 @@
         }
        }
       }
+     },
+     "503": {
+      "description": "The server can't read the device, its organizations, its groups, its policy or the rules now (code recording_rule_unread); ask again after Retry-After seconds",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "device.connect or remote_target.connect or agent.terminal or cdap.terminal or mesh.terminal or device.shell",
