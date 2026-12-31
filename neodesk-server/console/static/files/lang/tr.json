@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Konsolu yeniden yükle",
     "modal_title": "Güncelleme yükleniyor",
     "no_changelog": "Sürüm notu mevcut değil",
+    "no_method": "Güncelleme yöntemi yok",
     "no_restart_needed": "Yeniden başlatmaya gerek yok",
     "no_version": "Güncelleme sürümü seçilmedi. Önce güncellemeleri kontrol edin.",
     "phase_backup": "Yedekleme",

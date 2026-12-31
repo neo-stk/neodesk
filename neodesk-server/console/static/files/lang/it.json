@@ -11763,6 +11763,7 @@
     "modal_reload_now": "Ricarica ora",
     "modal_title": "Installa aggiornamento",
     "no_changelog": "Nessun changelog disponibile",
+    "no_method": "Nessun metodo di aggiornamento disponibile",
     "no_restart_needed": "Nessun riavvio necessario",
     "no_version": "Informazioni versione non disponibili",
     "phase_backup": "Backup",

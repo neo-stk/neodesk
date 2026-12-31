@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Genindlæs konsollen",
     "modal_title": "Installerer opdatering",
     "no_changelog": "Ingen tilgængelige release notes",
+    "no_method": "Ingen opdateringsmetode",
     "no_restart_needed": "Ingen genstart nødvendig",
     "no_version": "Der er ikke valgt nogen opdateringsversion. Tjek først for opdateringer.",
     "phase_backup": "Sikkerhedskopi",

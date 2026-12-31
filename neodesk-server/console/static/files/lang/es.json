@@ -11763,6 +11763,7 @@
     "modal_reload_now": "Recargar consola",
     "modal_title": "Instalando actualización",
     "no_changelog": "No hay notas de versión disponibles",
+    "no_method": "Sin método de actualización",
     "no_restart_needed": "No se requiere reinicio",
     "no_version": "No se seleccionó versión de actualización. Busca actualizaciones primero.",
     "phase_backup": "Copia de seguridad",

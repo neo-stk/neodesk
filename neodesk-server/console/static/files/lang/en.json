@@ -11763,6 +11763,7 @@
         "modal_reload_now": "Reload console",
         "modal_title": "Installing update",
         "no_changelog": "No release notes available",
+        "no_method": "No update method",
         "no_restart_needed": "No restart required",
         "no_version": "No update version selected. Check for updates first.",
         "phase_backup": "Backup",

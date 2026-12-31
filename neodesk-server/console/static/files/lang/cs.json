@@ -11806,6 +11806,7 @@
     "modal_reload_now": "Znovu načíst konzoli",
     "modal_title": "Instalace aktualizace",
     "no_changelog": "Poznámky k vydání nejsou k dispozici",
+    "no_method": "Žádná metoda aktualizace",
     "no_restart_needed": "Restart není vyžadován",
     "no_version": "Nebyla vybrána žádná verze. Nejprve zkontrolujte aktualizace.",
     "phase_backup": "Záloha",

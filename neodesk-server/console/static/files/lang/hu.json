@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Töltsd újra a konzolt",
     "modal_title": "Frissítés telepítése",
     "no_changelog": "Nem állnak rendelkezésre kiadási megjegyzések",
+    "no_method": "Nincs frissítési módszer",
     "no_restart_needed": "Nincs szükség újraindításra",
     "no_version": "Nincs kiválasztva frissítési verzió. Először ellenőrizze a frissítéseket.",
     "phase_backup": "Biztonsági mentés",

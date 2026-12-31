@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Tải lại bảng điều khiển",
     "modal_title": "Đang cài đặt bản cập nhật",
     "no_changelog": "Không có ghi chú phát hành nào",
+    "no_method": "Không có phương pháp cập nhật",
     "no_restart_needed": "Không cần khởi động lại",
     "no_version": "Không có phiên bản cập nhật nào được chọn. Kiểm tra cập nhật đầu tiên.",
     "phase_backup": "Sao lưu",

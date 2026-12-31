@@ -11767,6 +11767,7 @@
     "modal_reload_now": "重新加載控制檯",
     "modal_title": "正在安裝更新",
     "no_changelog": "沒有可用的發佈說明",
+    "no_method": "無可用更新方式",
     "no_restart_needed": "無需重啓",
     "no_version": "未選擇更新版本。請先檢查更新。",
     "phase_backup": "備份",

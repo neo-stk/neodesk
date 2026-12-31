@@ -11763,6 +11763,7 @@
     "modal_reload_now": "Konsole neu laden",
     "modal_title": "Update wird installiert",
     "no_changelog": "Keine Versionshinweise verfügbar",
+    "no_method": "Keine Update-Methode",
     "no_restart_needed": "Kein Neustart erforderlich",
     "no_version": "Keine Update-Version ausgewählt. Suche zuerst nach Updates.",
     "phase_backup": "Backup",

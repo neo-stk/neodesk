@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Last inn konsollen på nytt",
     "modal_title": "Installerer oppdatering",
     "no_changelog": "Ingen versjonsnotater tilgjengelig",
+    "no_method": "Ingen oppdateringsmetode",
     "no_restart_needed": "Ingen omstart nødvendig",
     "no_version": "Ingen oppdateringsversjon er valgt. Se etter oppdateringer først.",
     "phase_backup": "Sikkerhetskopi",

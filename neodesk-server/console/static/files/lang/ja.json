@@ -11763,6 +11763,7 @@
     "modal_reload_now": "コンソールをリロードする",
     "modal_title": "アップデートをインストールしています",
     "no_changelog": "リリースノートはありません",
+    "no_method": "更新方法がありません",
     "no_restart_needed": "再起動は必要ありません",
     "no_version": "更新バージョンが選択されていません。まず更新を確認してください。",
     "phase_backup": "バックアップ",

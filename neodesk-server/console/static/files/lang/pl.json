@@ -11849,6 +11849,7 @@
     "modal_reload_now": "Odśwież konsolę",
     "modal_title": "Instalowanie aktualizacji",
     "no_changelog": "Brak informacji o wydaniu",
+    "no_method": "Brak metody aktualizacji",
     "no_restart_needed": "Restart nie jest wymagany",
     "no_version": "Nie wybrano wersji aktualizacji. Najpierw sprawdź dostępne aktualizacje.",
     "phase_backup": "Kopia zapasowa",

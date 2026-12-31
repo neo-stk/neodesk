@@ -11763,6 +11763,7 @@
     "modal_reload_now": "Nu herladen",
     "modal_title": "Update installeren",
     "no_changelog": "Geen changelog beschikbaar",
+    "no_method": "Geen updatemethode beschikbaar",
     "no_restart_needed": "Geen herstart nodig",
     "no_version": "Versie-informatie niet beschikbaar",
     "phase_backup": "Back-up",

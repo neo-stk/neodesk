@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Lataa konsoli uudelleen",
     "modal_title": "Asennetaan päivitystä",
     "no_changelog": "Julkaisutietoja ei ole saatavilla",
+    "no_method": "Ei päivitystapaa",
     "no_restart_needed": "Uudelleenkäynnistystä ei tarvita",
     "no_version": "Päivitysversiota ei ole valittu. Tarkista ensin päivitykset.",
     "phase_backup": "Varmuuskopio",

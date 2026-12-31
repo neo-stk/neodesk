@@ -11813,6 +11813,7 @@
     "modal_reload_now": "Reîncărcați consola",
     "modal_title": "Instalarea actualizării",
     "no_changelog": "Nu sunt disponibile note de lansare",
+    "no_method": "Nicio metodă de actualizare",
     "no_restart_needed": "Nu este necesară repornirea",
     "no_version": "Nicio versiune de actualizare selectată. Verificați mai întâi actualizările.",
     "phase_backup": "Copie de rezervă",

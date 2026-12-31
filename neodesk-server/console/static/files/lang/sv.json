@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Ladda om konsolen",
     "modal_title": "Installerar uppdatering",
     "no_changelog": "Inga release notes tillgängliga",
+    "no_method": "Ingen uppdateringsmetod",
     "no_restart_needed": "Ingen omstart krävs",
     "no_version": "Ingen uppdateringsversion har valts. Sök efter uppdateringar först.",
     "phase_backup": "Säkerhetskopia",

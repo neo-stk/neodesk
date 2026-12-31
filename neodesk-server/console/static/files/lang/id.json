@@ -11769,6 +11769,7 @@
     "modal_reload_now": "Muat ulang konsol",
     "modal_title": "Menginstal pembaruan",
     "no_changelog": "Tidak ada catatan rilis yang tersedia",
+    "no_method": "Tidak ada metode pembaruan",
     "no_restart_needed": "Tidak perlu memulai ulang",
     "no_version": "Tidak ada versi pembaruan yang dipilih. Periksa pembaruan terlebih dahulu.",
     "phase_backup": "Cadangan",

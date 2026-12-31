@@ -11763,6 +11763,7 @@
     "modal_reload_now": "重新加载控制台",
     "modal_title": "正在安装更新",
     "no_changelog": "没有可用的发布说明",
+    "no_method": "无可用更新方式",
     "no_restart_needed": "无需重启",
     "no_version": "未选择更新版本。请先检查更新。",
     "phase_backup": "备份",

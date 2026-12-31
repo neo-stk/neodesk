@@ -11767,6 +11767,7 @@
     "modal_reload_now": "Recharger la console",
     "modal_title": "Installation de la mise à jour",
     "no_changelog": "Aucune note de version disponible",
+    "no_method": "Aucune méthode de mise à jour",
     "no_restart_needed": "Aucun redémarrage nécessaire",
     "no_version": "Aucune version de mise à jour sélectionnée. Recherchez d'abord les mises à jour.",
     "phase_backup": "Sauvegarde",
