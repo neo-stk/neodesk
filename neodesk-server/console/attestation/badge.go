@@ -260,23 +260,13 @@ func tierOf(result any) any {
 	return branding.Field(result, "tier")
 }
 
-// unavailable is the public badge when it could not be made.
-func unavailable() *branding.Object {
-	o := branding.NewObject()
-	o.Set("tier", nil)
-	o.Set("max_connections", float64(0))
-	o.Set("tested_at", nil)
-	o.Set("valid", false)
-	return o
-}
-
 // publicBadge is what GET /api/public/server-attestation answers for a
 // result and badge texts: the summary, or the badge without a tier when
 // the presentation failed.
 func publicBadge(result any, config BadgeConfig, t Translate, brandName any) *branding.Object {
 	p, err := ResolveBadgePresentation(config, tierOf(result), t, brandName)
 	if err != nil {
-		return unavailable()
+		return BuildPublicSummary(nil, nil)
 	}
 	return BuildPublicSummary(result, p)
 }
@@ -288,11 +278,7 @@ func publicBadge(result any, config BadgeConfig, t Translate, brandName any) *br
 // missing. brandName is the console's name from the branding.
 func SignInBadge(ctx context.Context, settings Settings, brandName string, t Translate) *branding.Object {
 	config, _ := readBadgeConfig(ctx, settings)
-	return signInBadge(LastResult(ctx, settings), config, brandName, t)
-}
-
-// signInBadge picks the sign-in page's fields from the public badge.
-func signInBadge(result any, config BadgeConfig, brandName string, t Translate) *branding.Object {
+	result := LastResult(ctx, settings)
 	p, err := ResolveBadgePresentation(config, tierOf(result), t, brandName)
 	if err != nil {
 		return nil
@@ -316,9 +302,6 @@ func signInBadge(result any, config BadgeConfig, brandName string, t Translate) 
 	return badge
 }
 
-// defaultBadgeConfig is the texts of an install that saved none.
-func defaultBadgeConfig() BadgeConfig { return BadgeConfig{} }
-
 // readBadgeConfig reads the stored badge texts (getBadgeConfig without
 // its cache). A row that cannot be read, or texts that cannot be made
 // text, give the default texts; read is false when the row could not be
@@ -326,7 +309,7 @@ func defaultBadgeConfig() BadgeConfig { return BadgeConfig{} }
 func readBadgeConfig(ctx context.Context, settings Settings) (c BadgeConfig, read bool) {
 	raw, found, err := settings.Get(ctx, BadgeConfigKey)
 	if err != nil {
-		return defaultBadgeConfig(), false
+		return BadgeConfig{}, false
 	}
 	var input any
 	if found {
@@ -334,7 +317,7 @@ func readBadgeConfig(ctx context.Context, settings Settings) (c BadgeConfig, rea
 	}
 	c, err = NormalizeBadgeConfig(input)
 	if err != nil {
-		return defaultBadgeConfig(), true
+		return BadgeConfig{}, true
 	}
 	return c, true
 }

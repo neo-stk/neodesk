@@ -3,6 +3,7 @@ package attestation
 import (
 	"context"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,25 +43,13 @@ type candidates struct {
 }
 
 func (n Network) candidates() candidates {
-	signalPort, relayPort := n.SignalPort, n.RelayPort
-	if signalPort == 0 {
-		signalPort = 21116
-	}
-	if relayPort == 0 {
-		relayPort = 21117
-	}
-	c := candidates{signalPort: signalPort + 2, relayPort: relayPort + 2, scheme: "ws"}
+	c := candidates{signalPort: n.SignalPort + 2, relayPort: n.RelayPort + 2, scheme: "ws"}
 	if n.TLS {
 		c.scheme = "wss"
 	}
 	add := func(h string) {
-		if h == "" {
+		if h == "" || slices.Contains(c.hosts, h) {
 			return
-		}
-		for _, have := range c.hosts {
-			if have == h {
-				return
-			}
 		}
 		c.hosts = append(c.hosts, h)
 	}
@@ -168,15 +157,10 @@ func (r *run) resolveTargets(ctx context.Context) (*targets, error) {
 			break
 		}
 	}
-	switch {
-	case t.signal != "":
-		if u, ok := ssrfguard.ParseURL(t.signal); ok {
-			t.host = u.Hostname
-		}
-	case len(c.hosts) > 0:
+	if t.signal == "" {
 		t.host = c.hosts[0]
-	default:
-		t.host = "127.0.0.1"
+	} else if u, ok := ssrfguard.ParseURL(t.signal); ok {
+		t.host = u.Hostname
 	}
 	t.resolved = t.signal != "" || t.relay != ""
 	return t, nil

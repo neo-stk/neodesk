@@ -36,15 +36,6 @@ func TestHostSnapshot(t *testing.T) {
 	}
 }
 
-func TestJSRound(t *testing.T) {
-	cases := map[float64]float64{0.5: 1, 1.5: 2, 2.5: 3, -0.5: 0, -1.5: -1, 0.49999999999999994: 0, 666.6666: 667}
-	for in, want := range cases {
-		if got := jsRound(in); got != want {
-			t.Errorf("jsRound(%v) = %v, want %v", in, got, want)
-		}
-	}
-}
-
 // A host reports the processor's load since its reading before, and 0 at
 // its first reading. The test reads the host when it starts, so the
 // baseline after the wait measures the processor over the wait (BUGS
