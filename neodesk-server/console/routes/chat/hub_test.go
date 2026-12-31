@@ -78,6 +78,33 @@ func textOf(f map[string]any) string {
 	return s
 }
 
+// TestTheWelcomeSaysThatNoMessageIsMissed: a console and a device get their
+// welcome together with their place among the members, so a message sent
+// after it always reaches them.
+func TestTheWelcomeSaysThatNoMessageIsMissed(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		hub, _ := scopedHub(t, db, nil)
+		relay := startRelay(t, RelayOptions{Scope: hub.opts.Scope, Hub: hub})
+		for account, path := range map[string]string{"admin": "/ws/chat-operator/panel?v=3", "": "/ws/chat/dev1?token=tok-dev1&v=3"} {
+			hub.mu.Lock() // nobody can become a member now
+			s, status := relay.dial(t, account, path)
+			if s == nil {
+				hub.mu.Unlock()
+				t.Fatalf("%s: refused with %d", path, status)
+			}
+			early := s.take()
+			hub.mu.Unlock()
+			if len(early) != 0 {
+				t.Errorf("%s: %q before it was a member", path, early)
+				continue
+			}
+			if got := s.takeAtLeast(1); !strings.Contains(got[0], `"type":"welcome"`) {
+				t.Errorf("%s: the first frame is %s", path, got[0])
+			}
+		}
+	})
+}
+
 // TestSupportMessagesReachTheDeviceAndWhoSeesIt: a device's message
 // reaches the console users who see the device and nobody else; an answer
 // reaches the device; the device learns what the console read.

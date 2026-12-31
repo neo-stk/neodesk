@@ -194,6 +194,9 @@ func TestComputersChatOnTheAPIPort(t *testing.T) {
 	if inbox == nil {
 		t.Fatalf("the console's socket: %d", status)
 	}
+	if !waitText(inbox, `"type":"welcome"`) {
+		t.Fatalf("the console got no welcome: %v", inbox.Frames())
+	}
 	computer, status := dialChat(t, apiAddr, "/ws/chat/"+chatDevice+"?v=3&token="+chatDeviceToken, nil)
 	if computer == nil {
 		t.Fatalf("the computer's socket on the API port: %d, want 101", status)
