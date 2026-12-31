@@ -76,10 +76,14 @@ export function isVideoCodec(fmt: string): boolean {
 
 export const MOUSE = { move: 0, down: 1, up: 2, wheel: 3 } as const;
 
+/** RustDesk's bit of a MouseEvent.button: left 1, right 2, middle 4, any other 0 */
+export function mouseButton(button: number): number {
+	return button === 0 ? 1 : button === 2 ? 2 : button === 1 ? 4 : 0;
+}
+
 /** RustDesk's mask: the event type in the low 3 bits, the button above them */
 export function mouseMask(type: number, button: number): number {
-	const bits = button === 0 ? 1 : button === 2 ? 2 : button === 1 ? 4 : 0;
-	return type | (bits << 3);
+	return type | (mouseButton(button) << 3);
 }
 
 export interface Rect {
@@ -219,14 +223,19 @@ let mseLoad: Promise<boolean> | null = null;
 /** RDVideo once loadMseH264 loaded it */
 let mseVideo: typeof RDVideo | null = null;
 
+/** Whether H.264 decodes through Media Source Extensions, which work over plain HTTP too */
+export function hasMseH264(): boolean {
+	return (
+		typeof window.MediaSource !== 'undefined' &&
+		typeof MediaSource.isTypeSupported === 'function' &&
+		MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')
+	);
+}
+
 /** Whether this browser can only decode H.264 through MSE, and the helpers loaded */
 export function loadMseH264(): Promise<boolean> {
 	if (mseLoad) return mseLoad;
-	const supported =
-		typeof window.MediaSource !== 'undefined' &&
-		typeof MediaSource.isTypeSupported === 'function' &&
-		MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"');
-	if (!supported) return (mseLoad = Promise.resolve(false));
+	if (!hasMseH264()) return (mseLoad = Promise.resolve(false));
 	mseLoad = import('#lib/remote/client/video.ts')
 		.then((m) => {
 			mseVideo = m.RDVideo;

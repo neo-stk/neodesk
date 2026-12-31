@@ -12,6 +12,24 @@ function blobOf(canvas: HTMLCanvasElement, type: string, quality?: number): Prom
 	return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
+/** What draw puts on a canvas of this size, as a PNG; null without a 2D canvas */
+export async function drawnPng(
+	width: number,
+	height: number,
+	draw: (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => void
+): Promise<Blob | null> {
+	const canvas =
+		typeof OffscreenCanvas !== 'undefined'
+			? new OffscreenCanvas(width, height)
+			: Object.assign(document.createElement('canvas'), { width, height });
+	const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+	if (!ctx) return null;
+	draw(ctx);
+	return 'convertToBlob' in canvas
+		? canvas.convertToBlob({ type: 'image/png' })
+		: blobOf(canvas, 'image/png');
+}
+
 export async function shrinkPicture(file: File, maxBytes: number): Promise<Blob> {
 	if (file.type === 'image/gif' && file.size <= maxBytes) return file;
 	if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file;

@@ -1,7 +1,9 @@
 /**
  * MeshCentral remote files protocol (relay p=5) for NeoDesk mesh transport.
  */
+import { asRecord } from './cdap-filetransfer.ts';
 import { RDFileTransfer } from './filetransfer.ts';
+import { foldersFirst } from './local-files.ts';
 import { page } from './page.ts';
 
 const CTRL = '102938';
@@ -129,11 +131,6 @@ interface MeshTransferStep {
 /** What the client sends on the files relay as JSON */
 export type MeshFileRequest =
 	MeshLs | MeshMkdir | MeshRm | MeshDownloadRequest | MeshUploadRequest | MeshUploadDone | MeshTransferStep;
-
-/** The parsed value's fields; a value that is not an object has none */
-function asRecord<T extends object>(value: unknown): Partial<T> {
-	return typeof value === 'object' && value !== null ? (value as Partial<T>) : {};
-}
 
 /** A field of a parsed value, as the JS read it (no throw on a value that is not an object) */
 function field(value: unknown, key: string): unknown {
@@ -395,10 +392,7 @@ export class MeshFileTransfer {
 					isDir: e.t === 1 || e.t === 2
 				};
 			});
-			entries.sort((a, b) => {
-				if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-				return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-			});
+			entries.sort(foldersFirst);
 			this._emit('file_dir', { path: this._currentPath, entries: entries });
 			return;
 		}

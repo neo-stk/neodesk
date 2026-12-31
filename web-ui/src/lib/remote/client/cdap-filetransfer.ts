@@ -2,6 +2,7 @@
  * CDAP file transfer adapter — RDFileTransfer-compatible surface over the
  * existing /api/cdap/devices/:id/files WebSocket (same protocol as cdap-filebrowser.js).
  */
+import { foldersFirst } from './local-files.ts';
 
 /** A directory entry as the file sheet lists it */
 export interface CDAPFileEntry {
@@ -95,7 +96,7 @@ interface CDAPFileWrite {
 export type CDAPFileRequest = CDAPFileList | CDAPFileRead | CDAPFileWrite;
 
 /** The parsed value's fields; a value that is not an object has none */
-function asRecord<T extends object>(value: unknown): Partial<T> {
+export function asRecord<T extends object>(value: unknown): Partial<T> {
 	return typeof value === 'object' && value !== null ? (value as Partial<T>) : {};
 }
 
@@ -284,10 +285,7 @@ export class CDAPFileTransfer {
 				entryType: e.is_dir ? 0 : 4,
 				isDir: !!e.is_dir
 			}))
-			.sort((a, b) => {
-				if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-				return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-			});
+			.sort(foldersFirst);
 		this._emit('file_dir', { path: this._currentPath, entries: this._entries });
 	}
 

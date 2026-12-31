@@ -26,6 +26,8 @@
  * with the copy command inside a gesture, images can't be written there.
  */
 
+import { drawnPng } from '#lib/util/picture.ts';
+
 /** Size caps in bytes, decimal (1 MB = 1,000,000 bytes): text and images sent from here, and what the remote may send */
 export const CLIPBOARD_LIMITS = Object.freeze({
 	text: 4_000_000,
@@ -140,17 +142,10 @@ async function asPng(blob: Blob): Promise<Blob | null> {
 	if (typeof createImageBitmap !== 'function') return null;
 	try {
 		const bitmap = await createImageBitmap(blob);
-		const canvas =
-			typeof OffscreenCanvas !== 'undefined'
-				? new OffscreenCanvas(bitmap.width, bitmap.height)
-				: Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
-		const ctx = canvas.getContext('2d') as
-			CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-		if (!ctx) return null;
-		ctx.drawImage(bitmap, 0, 0);
-		bitmap.close();
-		if ('convertToBlob' in canvas) return await canvas.convertToBlob({ type: 'image/png' });
-		return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+		return await drawnPng(bitmap.width, bitmap.height, (ctx) => {
+			ctx.drawImage(bitmap, 0, 0);
+			bitmap.close();
+		});
 	} catch {
 		return null;
 	}

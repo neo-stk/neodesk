@@ -2,6 +2,7 @@
  * NeoDesk Viewer - Input Manager
  * Captures keyboard and mouse events and converts them to RustDesk protocol messages
  */
+import { mouseButton } from '#lib/devices-area/cdap/desktop.ts';
 import type { MessageInit } from './generated/protos.ts';
 import { RDKeyboardEncoder, type RDKeyboardMode } from './keyboard-encoder.ts';
 import { pageControlFocused } from './page-focus.ts';
@@ -28,6 +29,18 @@ export function toDesktop(renderer: RDInputRenderer, pos: { x: number; y: number
 		x: (renderer.origin?.x ?? 0) + (units === 1 ? pos.x : Math.round(pos.x * units)),
 		y: (renderer.origin?.y ?? 0) + (units === 1 ? pos.y : Math.round(pos.y * units))
 	};
+}
+
+/** The picture pixel under a pointer or a finger, null beside the picture */
+export function pictureAt(
+	canvas: HTMLCanvasElement,
+	renderer: RDInputRenderer,
+	e: { clientX: number; clientY: number }
+): RDRemotePoint | null {
+	const rect = canvas.getBoundingClientRect();
+	const pos = renderer.canvasToRemote(e.clientX - rect.left, e.clientY - rect.top);
+	if (pos.x < 0 || pos.y < 0 || pos.x > renderer.remoteWidth || pos.y > renderer.remoteHeight) return null;
+	return pos;
 }
 
 export interface RDInputOptions {
@@ -209,7 +222,6 @@ export class RDInput {
 
 	static MOUSE_BUTTON_LEFT = 1;
 	static MOUSE_BUTTON_RIGHT = 2;
-	static MOUSE_BUTTON_MIDDLE = 4;
 
 	_handleMouseMove(e: MouseEvent): void {
 		if (!this.enabled || this._mouseSuppressed) return;
@@ -239,18 +251,7 @@ export class RDInput {
 		const pos = this._getRemotePosition(e);
 		if (!pos) return;
 
-		let button = 0;
-		switch (e.button) {
-			case 0:
-				button = RDInput.MOUSE_BUTTON_LEFT;
-				break;
-			case 1:
-				button = RDInput.MOUSE_BUTTON_MIDDLE;
-				break;
-			case 2:
-				button = RDInput.MOUSE_BUTTON_RIGHT;
-				break;
-		}
+		const button = mouseButton(e.button);
 
 		if (button) {
 			this._buttonsDown.set(button, { x: pos.x, y: pos.y });
@@ -270,18 +271,7 @@ export class RDInput {
 	_handleMouseUp(e: MouseEvent): void {
 		if (!this.enabled) return;
 
-		let button = 0;
-		switch (e.button) {
-			case 0:
-				button = RDInput.MOUSE_BUTTON_LEFT;
-				break;
-			case 1:
-				button = RDInput.MOUSE_BUTTON_MIDDLE;
-				break;
-			case 2:
-				button = RDInput.MOUSE_BUTTON_RIGHT;
-				break;
-		}
+		const button = mouseButton(e.button);
 		if (!button || !this._buttonsDown.has(button)) return;
 		this._buttonsDown.delete(button);
 		if (e.target === this.canvas) e.preventDefault();
@@ -521,17 +511,8 @@ export class RDInput {
 	}
 
 	_getRemotePosition(e: { clientX: number; clientY: number }): RDRemotePoint | null {
-		const rect = this.canvas.getBoundingClientRect();
-		const canvasX = e.clientX - rect.left;
-		const canvasY = e.clientY - rect.top;
-
-		const pos = this.renderer.canvasToRemote(canvasX, canvasY);
-
-		if (pos.x < 0 || pos.y < 0 || pos.x > this.renderer.remoteWidth || pos.y > this.renderer.remoteHeight) {
-			return null;
-		}
-
-		return toDesktop(this.renderer, pos);
+		const pos = pictureAt(this.canvas, this.renderer, e);
+		return pos && toDesktop(this.renderer, pos);
 	}
 
 	/** The remote position of a pointer event, moved onto the screen's edge when it is outside */

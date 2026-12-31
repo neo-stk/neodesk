@@ -2,7 +2,8 @@
  * NeoDesk Viewer - inbound clipboard decode/apply
  * Handles RustDesk Clipboard / MultiClipboards (zstd, text/html/image).
  */
-import { RDCompress } from './compress.ts';
+import { drawnPng } from '#lib/util/picture.ts';
+import { RDCompress, bufferBytes } from './compress.ts';
 import type { IClipboard } from './generated/protos.ts';
 
 /** A clipboard entry from the device, decoded (decodeEntry) */
@@ -12,18 +13,6 @@ export interface RDClipboardDecoded {
 	html?: string;
 	pngBlob?: Blob;
 	svgText?: string;
-}
-
-/**
- * The bytes as Blob takes them: on an ArrayBuffer.
- * Decoded and inflated bytes always are; bytes on other memory go as a copy.
- */
-function blobBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
-	return isOnArrayBuffer(data) ? data : new Uint8Array(data);
-}
-
-function isOnArrayBuffer(data: Uint8Array): data is Uint8Array<ArrayBuffer> {
-	return data.buffer instanceof ArrayBuffer;
 }
 
 /** err.message as the JS read it (undefined when there is none) */
@@ -124,36 +113,9 @@ export const RDClipboard = {
 			return Promise.resolve(null);
 		}
 
-		return new Promise((resolve) => {
-			try {
-				const canvas =
-					typeof OffscreenCanvas !== 'undefined'
-						? new OffscreenCanvas(w, h)
-						: document.createElement('canvas');
-				canvas.width = w;
-				canvas.height = h;
-				// The two canvas kinds' getContext overloads do not combine: one call per kind
-				const ctx = 'convertToBlob' in canvas ? canvas.getContext('2d') : canvas.getContext('2d');
-				if (!ctx) {
-					resolve(null);
-					return;
-				}
-				const slice = rgbaBytes.subarray(0, expected);
-				const imgData = new ImageData(new Uint8ClampedArray(slice), w, h);
-				ctx.putImageData(imgData, 0, 0);
-
-				if ('convertToBlob' in canvas) {
-					canvas
-						.convertToBlob({ type: 'image/png' })
-						.then(resolve)
-						.catch(() => resolve(null));
-					return;
-				}
-				canvas.toBlob((blob) => resolve(blob), 'image/png');
-			} catch {
-				resolve(null);
-			}
-		});
+		return drawnPng(w, h, (ctx) =>
+			ctx.putImageData(new ImageData(new Uint8ClampedArray(rgbaBytes.subarray(0, expected)), w, h), 0, 0)
+		).catch(() => null);
 	},
 
 	/**
@@ -200,7 +162,7 @@ export const RDClipboard = {
 				return { format: 'rtf', text: RDClipboard.extractRtfPlain(rtf) };
 			}
 			case RDClipboard.FORMAT.ImagePng:
-				return { format: 'image/png', pngBlob: new Blob([blobBytes(bytes)], { type: 'image/png' }) };
+				return { format: 'image/png', pngBlob: new Blob([bufferBytes(bytes)], { type: 'image/png' }) };
 			case RDClipboard.FORMAT.ImageRgba: {
 				const blob = await RDClipboard.rgbaToPngBlob(clipboard.width, clipboard.height, bytes);
 				if (!blob) return null;

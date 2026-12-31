@@ -3,20 +3,9 @@
  * Handles WebSocket connections to hbbs (rendezvous) and hbbr (relay)
  * via the Node.js WS proxy endpoints.
  */
+import { bufferBytes } from './compress.ts';
 import { page } from './page.ts';
 import { ReasonError } from '../failures.ts';
-
-/**
- * The bytes as WebSocket.send's type takes them: on an ArrayBuffer. Protobuf
- * and tweetnacl bytes always are; bytes on other memory go as a copy.
- */
-function sendableBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
-	return isOnArrayBuffer(data) ? data : new Uint8Array(data);
-}
-
-function isOnArrayBuffer(data: Uint8Array): data is Uint8Array<ArrayBuffer> {
-	return data.buffer instanceof ArrayBuffer;
-}
 
 export interface RDConnectionOptions {
 	deviceId?: string | number;
@@ -188,7 +177,7 @@ export class RDConnection {
 	 */
 	sendRendezvous(data: Uint8Array): void {
 		if (this.rendezvousWs && this.rendezvousWs.readyState === WebSocket.OPEN) {
-			this.rendezvousWs.send(sendableBytes(data));
+			this.rendezvousWs.send(bufferBytes(data));
 		}
 	}
 
@@ -250,7 +239,7 @@ export class RDConnection {
 	 */
 	sendRelay(data: Uint8Array): void {
 		if (this.relayWs && this.relayWs.readyState === WebSocket.OPEN) {
-			this.relayWs.send(sendableBytes(data));
+			this.relayWs.send(bufferBytes(data));
 		}
 	}
 

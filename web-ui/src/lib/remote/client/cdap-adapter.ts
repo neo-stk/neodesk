@@ -16,9 +16,9 @@
  * operator session), so we transition straight from `connecting` →
  * `streaming` on `ready`.
  */
-import JMuxer from 'jmuxer';
+import { MOUSE, hasMseH264, hasVideoDecoder, mouseButton } from '#lib/devices-area/cdap/desktop.ts';
 import { CDAPAudio } from './cdap-audio.ts';
-import { CDAPFileTransfer } from './cdap-filetransfer.ts';
+import { CDAPFileTransfer, asRecord } from './cdap-filetransfer.ts';
 import * as log from './log.ts';
 import { page } from './page.ts';
 import { pageControlFocused } from './page-focus.ts';
@@ -31,45 +31,12 @@ function debugLog(...args: unknown[]): void {
 	}
 }
 
-// Mouse encoding (MUST match cdap server expectations + cdap-desktop.js)
-const MOUSE_TYPE_MOVE = 0;
-const MOUSE_TYPE_DOWN = 1;
-const MOUSE_TYPE_UP = 2;
-const MOUSE_TYPE_WHEEL = 3;
-const MOUSE_BUTTON_LEFT = 1;
-const MOUSE_BUTTON_RIGHT = 2;
-const MOUSE_BUTTON_MIDDLE = 4;
-
 const PRESENCE_PING_MS = 15000;
 
 // Video codecs that can be hardware-decoded in the browser image formats
 // (webp/jpeg) are always handled by createImageBitmap.
 const VIDEO_CODECS = ['av1', 'vp9', 'h264'];
 const isVideoCodec = (fmt: string): boolean => VIDEO_CODECS.indexOf(fmt) !== -1;
-
-/**
- * Probe whether the H.264 elementary stream can be decoded through Media
- * Source Extensions (JMuxer). MSE, unlike WebCodecs, does NOT require a
- * secure context, so this path enables GPU-accelerated H.264 over plain
- * HTTP (no HTTPS / domain / certificate needed).
- */
-function hasMseH264(): boolean {
-	return (
-		typeof JMuxer === 'function' &&
-		typeof window.MediaSource !== 'undefined' &&
-		typeof window.MediaSource.isTypeSupported === 'function' &&
-		window.MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E"')
-	);
-}
-
-/**
- * Whether the full WebCodecs `VideoDecoder` pipeline is usable. Requires a
- * secure context (HTTPS or localhost). When available it unlocks AV1/VP9/
- * H.264 hardware decode.
- */
-function hasWebCodecs(): boolean {
-	return window.isSecureContext === true && typeof window.VideoDecoder !== 'undefined';
-}
 
 let _decodableCodecsPromise: Promise<string[]> | null = null;
 /** Codecs confirmed broken at runtime (e.g. AV1 on WebKit HW). */
@@ -80,7 +47,7 @@ const _blockedWireCodecs = new Set<string>();
  */
 function decodableCodecsSync(): string[] {
 	const list: string[] = [];
-	if (hasWebCodecs()) {
+	if (hasVideoDecoder()) {
 		const allowAv1 = RDVideo.av1ReliableOnRuntime();
 		if (allowAv1 && !_blockedWireCodecs.has('av1')) list.push('av1');
 		list.push('vp9', 'h264');
@@ -113,11 +80,6 @@ function blockWireCodec(codec: string): void {
 	if (!codec) return;
 	_blockedWireCodecs.add(String(codec).toLowerCase());
 	_decodableCodecsPromise = null;
-}
-
-/** The parsed value's fields; a value that is not an object has none */
-function asRecord<T extends object>(value: unknown): Partial<T> {
-	return typeof value === 'object' && value !== null ? (value as Partial<T>) : {};
 }
 
 /** A text field; a field of another type reads as absent */
@@ -242,7 +204,7 @@ interface CDAPMouseInput {
 	/** Wheel only: ±1 */
 	deltaX?: number;
 	deltaY?: number;
-	/** MOUSE_TYPE_* | (MOUSE_BUTTON_* << 3) */
+	/** MOUSE.* | (mouseButton << 3) */
 	button: number;
 }
 
@@ -1380,35 +1342,28 @@ export class CDAPSession {
 		};
 	}
 
-	_mouseButton(e: MouseEvent): number {
-		if (e.button === 0) return MOUSE_BUTTON_LEFT;
-		if (e.button === 2) return MOUSE_BUTTON_RIGHT;
-		if (e.button === 1) return MOUSE_BUTTON_MIDDLE;
-		return 0;
-	}
-
 	_handleMouseDown(e: MouseEvent): void {
 		if (!this._connected) return;
 		const { x, y } = this._coords(e);
-		const btn = this._mouseButton(e);
+		const btn = mouseButton(e.button);
 		this._buttonsDown.set(btn, { x, y });
-		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE_TYPE_DOWN | (btn << 3) });
+		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE.down | (btn << 3) });
 		e.preventDefault();
 		this.canvas.focus();
 	}
 	_handleMouseUp(e: MouseEvent): void {
-		const btn = this._mouseButton(e);
+		const btn = mouseButton(e.button);
 		if (!this._buttonsDown.delete(btn) || !this._connected) return;
 		this._sendMouseUp(btn, this._coords(e));
 		if (e.target === this.canvas) e.preventDefault();
 	}
 	_sendMouseUp(btn: number, at: { x: number; y: number }): void {
-		this._send({ type: 'input', input_type: 'mouse', x: at.x, y: at.y, button: MOUSE_TYPE_UP | (btn << 3) });
+		this._send({ type: 'input', input_type: 'mouse', x: at.x, y: at.y, button: MOUSE.up | (btn << 3) });
 	}
 	_handleMouseMove(e: MouseEvent): void {
 		if (!this._connected) return;
 		const { x, y } = this._coords(e);
-		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE_TYPE_MOVE });
+		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE.move });
 	}
 	_handleWheel(e: WheelEvent): void {
 		if (!this._connected) return;
@@ -1427,7 +1382,7 @@ export class CDAPSession {
 			y,
 			deltaX: delta.dx,
 			deltaY: delta.dy,
-			button: MOUSE_TYPE_WHEEL
+			button: MOUSE.wheel
 		});
 	}
 
