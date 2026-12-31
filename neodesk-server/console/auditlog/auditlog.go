@@ -46,11 +46,6 @@ type Entry struct {
 	// TargetUserID is the account the entry is about, when it is about
 	// one: whose password was reset, who was disabled. nil stores NULL.
 	TargetUserID *int64
-	// DeviceID and OrgID are the device and organization the entry is
-	// about (refs.go); empty takes those of the context (WithRefs), and
-	// a device alone its organization. They are kept beside the chain.
-	DeviceID string
-	OrgID    string
 }
 
 // Write stores an entry for the common call: userID 0 stands for no account
@@ -83,17 +78,17 @@ func (l *Log) WriteEntry(ctx context.Context, e Entry) error {
 		details = RedactDetails(*e.Details)
 	}
 	if e.IP != nil {
-		ip = toUTF8(*e.IP)
+		ip = string([]rune(*e.IP))
 	}
 	query := `INSERT INTO audit_log (user_id, action, details, ip_address) VALUES (?, ?, ?, ?)`
-	args := []any{userID, toUTF8(e.Action), details, ip}
+	args := []any{userID, string([]rune(e.Action)), details, ip}
 	if target != nil {
 		query = `INSERT INTO audit_log (user_id, action, details, ip_address, target_user_id) VALUES (?, ?, ?, ?, ?)`
 		args = append(args, target)
 	}
 	var err error
 	if isChained(ctx, l.db) {
-		_, err = writeChained(ctx, l.db, query, args, refsOf(ctx, l.db, e))
+		err = writeChained(ctx, l.db, query, args, refsOf(ctx, l.db))
 	} else {
 		_, err = l.db.Exec(ctx, query, args...)
 	}

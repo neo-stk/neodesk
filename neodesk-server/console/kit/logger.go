@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -199,7 +200,7 @@ func maskQuotedNames(s string) string {
 		}
 		closing := open + 1 + length
 		inner := s[open+1 : closing]
-		if units := logUTF16Length(inner); units < 2 || units > 64 {
+		if units := len(utf16.Encode([]rune(inner))); units < 2 || units > 64 {
 			b.WriteString(s[open:closing])
 			open = closing
 			continue
@@ -253,15 +254,4 @@ func maskQuotedName(inner string) string {
 		}
 	}
 	return auditlog.RedactUsername(inner)
-}
-
-func logUTF16Length(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r >= 0x10000 {
-			n++
-		}
-	}
-	return n
 }
