@@ -108,8 +108,10 @@ func TestSignedAnswerCarriesSealsRuleReads(t *testing.T) {
 	if got := run("resource-policy", false, object); strings.Contains(string(got.Body), "seals_rule_reads") {
 		t.Errorf("a server that can't seal still carried the word: %s", got.Body)
 	}
-	if got := run("some-rule", true, object); strings.Contains(string(got.Body), "seals_rule_reads") {
-		t.Errorf("a kind that isn't a rule read carried the word: %s", got.Body)
+	for _, kind := range []string{"some-rule", "attestation-challenge"} {
+		if got := run(kind, true, object); got.Kind != kind || strings.Contains(string(got.Body), "seals_rule_reads") {
+			t.Errorf("%s isn't a rule read, but was signed as %s with %s", kind, got.Kind, got.Body)
+		}
 	}
 	array := func(w http.ResponseWriter, r *http.Request) { JSON(w, r, http.StatusOK, []int{1, 2}) }
 	if got := run("recording-rule", true, array); strings.Contains(string(got.Body), "seals_rule_reads") {
