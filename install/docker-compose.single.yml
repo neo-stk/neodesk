@@ -87,8 +87,6 @@ services:
       # address in API_ALLOW_FROM in .env (IPs and CIDRs, comma-separated).
       # Never the Docker network's own address: every caller can come from it.
       - API_ENABLED=false
-      - ENCRYPTED_ONLY=1
-      - SERVER_BACKEND=neodesk
       - HBBS_API_URL=http://127.0.0.1:21121/api
       - NEODESK_API_URL=http://127.0.0.1:21121/api
       - RUSTDESK_PATH=/opt/neodesk/data

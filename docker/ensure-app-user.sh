@@ -29,22 +29,12 @@ ensure_neodesk_user() {
         exit 1
     fi
 
-    if ! id neodesk >/dev/null 2>&1; then
-        echo "ERROR: neodesk user not found in image" >&2
-        exit 1
-    fi
-
     current_uid=$(id -u neodesk)
     current_gid=$(id -g neodesk)
 
     if [ "$current_uid" = "$PUID" ] && [ "$current_gid" = "$PGID" ]; then
         echo "App user: neodesk (uid=${PUID} gid=${PGID})"
         return 0
-    fi
-
-    if ! command -v groupmod >/dev/null 2>&1 || ! command -v usermod >/dev/null 2>&1; then
-        echo "ERROR: usermod/groupmod not found (shadow package required for PUID/PGID)" >&2
-        exit 1
     fi
 
     # A PGID or PUID the image already has (Unraid's 100, the group
