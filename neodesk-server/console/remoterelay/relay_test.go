@@ -315,7 +315,7 @@ type lateTimer struct{}
 
 func (lateTimer) Stop() bool { return false }
 
-func (c lateClock) AfterFunc(d time.Duration, f func()) Timer {
+func (c lateClock) AfterFunc(d time.Duration, f func()) ws.Timer {
 	c.fakeClock.AfterFunc(d, f)
 	return lateTimer{}
 }

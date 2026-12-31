@@ -28,7 +28,7 @@ func (c *Client) ListHelpRequests(ctx context.Context, filter any) *Object {
 	if e != nil {
 		return fail(f2, e)
 	}
-	return NewObject("success", true, "data", or(requests, []any{}))
+	return NewObject("success", true, "data", Or(requests, []any{}))
 }
 
 // AcknowledgeHelpRequest calls POST /api/help/requests/{id}/acknowledge. W

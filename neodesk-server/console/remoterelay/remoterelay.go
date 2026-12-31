@@ -58,26 +58,6 @@ const (
 	MaxAgentText = 1 << 20
 )
 
-// Clock is the time the relay sees: the old code's Date.now and
-// setTimeout.
-type Clock interface {
-	Now() time.Time
-	// AfterFunc calls f once after d in its own goroutine, unless the
-	// timer is stopped first.
-	AfterFunc(d time.Duration, f func()) Timer
-}
-
-// Timer is a pending AfterFunc.
-type Timer interface {
-	// Stop prevents the call; it reports whether it did.
-	Stop() bool
-}
-
-type realClock struct{}
-
-func (realClock) Now() time.Time                            { return time.Now() }
-func (realClock) AfterFunc(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) }
-
 // Options configure the service.
 type Options struct {
 	// VerifyDevice checks a device token the agent presents instead of a
@@ -104,7 +84,7 @@ type Options struct {
 	// use remote_control watches without input. nil turns no feature off.
 	FeaturesOff func(ctx context.Context, userID int64) ([]string, error)
 	// Clock is real time when nil.
-	Clock Clock
+	Clock ws.Clock
 	// Random is crypto/rand when nil: the agent tokens.
 	Random io.Reader
 	// PingInterval overrides PingInterval (tests).
@@ -116,7 +96,7 @@ type Options struct {
 // Service holds the remote sessions and the agents' pending tokens.
 type Service struct {
 	opts  Options
-	clock Clock
+	clock ws.Clock
 
 	mu       sync.Mutex
 	sessions map[string]*remoteSession
@@ -134,7 +114,7 @@ type remoteSession struct {
 	viewers   []*ws.Conn
 	streaming bool
 	paused    map[*ws.Conn]bool
-	idle      Timer
+	idle      ws.Timer
 }
 
 type agentToken struct {
@@ -145,7 +125,7 @@ type agentToken struct {
 // New returns the service. Register adds its sockets.
 func New(opts Options) *Service {
 	if opts.Clock == nil {
-		opts.Clock = realClock{}
+		opts.Clock = ws.RealClock{}
 	}
 	if opts.Random == nil {
 		opts.Random = rand.Reader

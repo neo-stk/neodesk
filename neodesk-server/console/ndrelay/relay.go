@@ -17,7 +17,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
-	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 // The limits of the old relay.
@@ -37,25 +36,6 @@ const (
 	PingInterval = 30 * time.Second
 )
 
-// Clock is the time the relay sees: the old code's Date.now and setTimeout.
-type Clock interface {
-	Now() time.Time
-	// AfterFunc calls f once after d in its own goroutine, unless the
-	// timer is stopped first.
-	AfterFunc(d time.Duration, f func()) Timer
-}
-
-// Timer is a pending AfterFunc.
-type Timer interface {
-	// Stop prevents the call; it reports whether it did.
-	Stop() bool
-}
-
-type realClock struct{}
-
-func (realClock) Now() time.Time                            { return time.Now() }
-func (realClock) AfterFunc(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) }
-
 // Options configure the service.
 type Options struct {
 	// VerifyDevice checks the token a device presents on the signal
@@ -63,7 +43,7 @@ type Options struct {
 	// error closes the socket with 4500 "Auth error".
 	VerifyDevice func(ctx context.Context, deviceID, token string) (bool, error)
 	// Clock is real time when nil.
-	Clock Clock
+	Clock ws.Clock
 	// Random is crypto/rand when nil: request ids.
 	Random io.Reader
 	// PingInterval overrides PingInterval (tests).
@@ -73,7 +53,7 @@ type Options struct {
 // Service holds the agents' signal sockets.
 type Service struct {
 	opts  Options
-	clock Clock
+	clock ws.Clock
 	perIP *ws.AddrCounter
 
 	mu      sync.Mutex
@@ -84,7 +64,7 @@ type Service struct {
 // New returns the service. Register adds its socket, Run its sweep.
 func New(opts Options) *Service {
 	if opts.Clock == nil {
-		opts.Clock = realClock{}
+		opts.Clock = ws.RealClock{}
 	}
 	if opts.Random == nil {
 		opts.Random = rand.Reader
@@ -116,7 +96,7 @@ func (s *Service) randomUUID() string {
 // "nd-relay session cleanup" job).
 func (s *Service) Run(ctx context.Context) {
 	var mu sync.Mutex
-	var timer Timer
+	var timer ws.Timer
 	var arm func()
 	arm = func() {
 		mu.Lock()
@@ -157,21 +137,11 @@ func (s *Service) Cleanup() {
 	}
 }
 
-// Counts are the numbers of listed signal sockets and pending requests,
-// for tests.
-func (s *Service) Counts() (online, requests int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.online.len(), len(s.pending)
-}
-
 // stringify is JSON.stringify for the messages the relay sends.
 func stringify(v any) (string, error) {
 	b, err := httpx.Marshal(v)
 	return string(b), err
 }
-
-func logf(format string, args ...any) { logging.Logf("console", format, args...) }
 
 // orderedMap is a JavaScript Map: keys keep the order they were first
 // set in; setting a key again keeps its place.
@@ -206,8 +176,6 @@ func (m *orderedMap[V]) delete(k string) {
 		}
 	}
 }
-
-func (m *orderedMap[V]) len() int { return len(m.keys) }
 
 // each calls f for every entry in order; f must not change the map.
 func (m *orderedMap[V]) each(f func(k string, v V)) {

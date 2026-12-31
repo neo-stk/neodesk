@@ -110,7 +110,9 @@ func vectorService(t *testing.T, v notificationVectors) *Service {
 		t.Fatal(err)
 	}
 	fixed := time.UnixMilli(v.Fixed)
-	return New(nil, nil).WithClock(func() time.Time { return fixed }, loc)
+	s := New(nil, nil)
+	s.now, s.loc = func() time.Time { return fixed }, loc
+	return s
 }
 
 // TestLANNotificationVectors replays lanRegistrationToNotification for

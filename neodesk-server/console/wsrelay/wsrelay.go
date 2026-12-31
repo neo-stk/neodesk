@@ -75,25 +75,6 @@ const (
 	SessionCheck = 10 * time.Second
 )
 
-// Clock is the time the bridges see: Date.now and setTimeout.
-type Clock interface {
-	Now() time.Time
-	// AfterFunc calls f once after d in its own goroutine, unless the
-	// timer is stopped first.
-	AfterFunc(d time.Duration, f func()) Timer
-}
-
-// Timer is a pending AfterFunc.
-type Timer interface {
-	// Stop prevents the call; it reports whether it did.
-	Stop() bool
-}
-
-type realClock struct{}
-
-func (realClock) Now() time.Time                            { return time.Now() }
-func (realClock) AfterFunc(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) }
-
 // InterfaceAddr is one address of a network interface, as
 // os.networkInterfaces() listed it.
 type InterfaceAddr struct {
@@ -142,7 +123,7 @@ type Options struct {
 	// dial ends when the bridge does.
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
 	// Clock is real time when nil.
-	Clock Clock
+	Clock ws.Clock
 	// Interfaces lists the machine's addresses in the order the old
 	// console saw them. nil: the interfaces of the net package.
 	Interfaces func() []InterfaceAddr
@@ -165,7 +146,7 @@ type Options struct {
 // Service holds the bridges of the two sockets.
 type Service struct {
 	opts       Options
-	clock      Clock
+	clock      ws.Clock
 	signalAddr string
 	relayAddr  string
 	// relayHost is the relay's host after the loopback replacement.
@@ -183,7 +164,7 @@ type Service struct {
 // New returns the service; Register adds its sockets.
 func New(opts Options) *Service {
 	if opts.Clock == nil {
-		opts.Clock = realClock{}
+		opts.Clock = ws.RealClock{}
 	}
 	if opts.Dial == nil {
 		var d net.Dialer

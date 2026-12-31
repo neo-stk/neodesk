@@ -53,7 +53,7 @@ func (c *fakeClock) Now() time.Time {
 	return c.now
 }
 
-func (c *fakeClock) AfterFunc(d time.Duration, f func()) Timer {
+func (c *fakeClock) AfterFunc(d time.Duration, f func()) ws.Timer {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if d < time.Millisecond {
@@ -145,7 +145,7 @@ func (w *oracleWorld) take() []string {
 	return out
 }
 
-func (w *oracleWorld) options(clock Clock, random io.Reader) Options {
+func (w *oracleWorld) options(clock ws.Clock, random io.Reader) Options {
 	return Options{
 		VerifyDevice: func(_ context.Context, deviceID, token string) (bool, error) {
 			w.note("verify %q %q", deviceID, token)

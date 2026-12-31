@@ -2,8 +2,6 @@ package registrations
 
 import (
 	"math"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -12,14 +10,6 @@ import (
 // What the notification view model did with values in JavaScript, for
 // the values package goapi reads JSON into: nil, bool, float64, string,
 // []any and *goapi.Object.
-
-// orValue is a || b.
-func orValue(a, b any) any {
-	if goapi.Truthy(a) {
-		return a
-	}
-	return b
-}
 
 // maxTime is the largest distance from 1970 a JavaScript date can have,
 // in milliseconds.
@@ -49,32 +39,6 @@ func dateValue(v any, loc *time.Location) (ms float64, ok bool) {
 		return parseDate(goapi.String(t), loc)
 	}
 	return 0, false
-}
-
-// isoString is Date.prototype.toISOString for a valid time in
-// milliseconds: six digits and a sign for a year outside 0 to 9999.
-func isoString(ms float64) string {
-	t := time.UnixMilli(int64(ms)).UTC()
-	year := t.Year()
-	var b strings.Builder
-	switch {
-	case year < 0:
-		b.WriteString("-" + pad(-year, 6))
-	case year > 9999:
-		b.WriteString("+" + pad(year, 6))
-	default:
-		b.WriteString(pad(year, 4))
-	}
-	b.WriteString(t.Format("-01-02T15:04:05.000Z"))
-	return b.String()
-}
-
-func pad(n, width int) string {
-	s := strconv.Itoa(n)
-	for len(s) < width {
-		s = "0" + s
-	}
-	return s
 }
 
 // parseDate is Date.parse(text) for the forms the API server and the

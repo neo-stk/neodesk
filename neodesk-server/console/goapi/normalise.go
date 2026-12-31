@@ -31,7 +31,7 @@ func normalisePeer(peer any, now time.Time) *Object {
 		return nil
 	}
 	p := func(key string) any { return prop(peer, key) }
-	text := func(key string) any { return or(p(key), "") }
+	text := func(key string) any { return Or(p(key), "") }
 
 	liveOnline := Truthy(p("live_online"))
 	banned := Truthy(p("banned"))
@@ -97,18 +97,18 @@ func normalisePeer(peer any, now time.Time) *Object {
 		"signal_ready", p("signal_ready") != false && liveOnline,
 		"banned", banned,
 		"no_signal", !liveOnline && !banned && blocked == "" && !paused && seenRecently(lastOnline, now) && !agentConnected,
-		"created_at", or(p("created_at"), nil),
-		"last_online", or(lastOnline, nil),
+		"created_at", Or(p("created_at"), nil),
+		"last_online", Or(lastOnline, nil),
 		"ban_reason", text("ban_reason"),
-		"banned_at", or(p("banned_at"), nil),
-		"folder_id", or(p("folder_id"), nil),
+		"banned_at", Or(p("banned_at"), nil),
+		"folder_id", Or(p("folder_id"), nil),
 		"tags", tags,
 		"status_tier", statusTier,
 		"uuid", text("uuid"),
-		"nat_type", or(p("nat_type"), float64(0)),
+		"nat_type", Or(p("nat_type"), float64(0)),
 		"disabled", Truthy(p("disabled")) || Truthy(p("soft_deleted")),
 		"soft_deleted", Truthy(p("soft_deleted")),
-		"deleted_at", or(p("deleted_at"), nil),
+		"deleted_at", Or(p("deleted_at"), nil),
 		"device_type", deviceType,
 		"client_type", deviceType,
 		"cdap_connected", Truthy(p("cdap_connected")),
@@ -245,8 +245,8 @@ func jsDate(v any) (float64, bool) {
 // ("host:port").
 func normaliseRemoteTarget(target any) *Object {
 	p := func(key string) any { return prop(target, key) }
-	protocol := strings.ToLower(String(or(p("protocol"), "")))
-	name := or(p("name"), or(p("host"), ""))
+	protocol := strings.ToLower(String(Or(p("protocol"), "")))
+	name := Or(p("name"), Or(p("host"), ""))
 	disabled := p("enabled") == false
 	status := "OFFLINE"
 	if disabled {
@@ -254,23 +254,23 @@ func normaliseRemoteTarget(target any) *Object {
 	}
 	note := ""
 	if Truthy(p("host")) {
-		note = String(p("host")) + ":" + String(or(p("port"), ""))
+		note = String(p("host")) + ":" + String(Or(p("port"), ""))
 	}
 
 	parsed, _ := target.(*Object)
 	o := parsed.Clone()
-	o.Set("id", String(or(p("id"), "")))
+	o.Set("id", String(Or(p("id"), "")))
 	o.Set("hostname", name)
 	o.Set("display_name", name)
-	o.Set("platform", or(p("platform"), ""))
-	o.Set("os", or(p("platform"), ""))
+	o.Set("platform", Or(p("platform"), ""))
+	o.Set("os", Or(p("platform"), ""))
 	o.Set("device_type", protocol)
 	o.Set("remote_target", true)
 	o.Set("remote_protocol", protocol)
 	o.Set("soft_deleted", disabled)
 	o.Set("online", false)
 	o.Set("status", status)
-	o.Set("last_online", or(p("last_test_at"), nil))
+	o.Set("last_online", Or(p("last_test_at"), nil))
 	o.Set("note", note)
 	return o
 }

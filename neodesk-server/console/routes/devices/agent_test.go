@@ -149,7 +149,7 @@ func TestNodeAgentAnswers(t *testing.T) {
 				if json.Unmarshal(step.Agent, &s) == nil && s == "silent" {
 					silent = true
 				} else {
-					answer = fakeagent.JSON(string(step.Agent))
+					answer = json.RawMessage(string(step.Agent))
 				}
 			}
 			agent.Answer(func(fakeagent.Request) any {

@@ -67,7 +67,7 @@ func (c *Client) enrollmentList(ctx context.Context, path string, opts ...CallOp
 	if e != nil {
 		return NewObject("success", false, "error", e.Message, "data", []any{}, "count", float64(0))
 	}
-	return NewObject("success", true, "data", or(devices, []any{}), "count", or(count, float64(0)))
+	return NewObject("success", true, "data", Or(devices, []any{}), "count", Or(count, float64(0)))
 }
 
 // ApproveEnrollment calls POST /api/enrollment/approve/{deviceID} with
@@ -81,9 +81,9 @@ func (c *Client) ApproveEnrollment(ctx context.Context, deviceID string, display
 // along with it: the one with the fingerprint serviceKey, none for "".
 func (c *Client) ApproveEnrollmentWith(ctx context.Context, deviceID string, displayName, syncMode, tags any, serviceKey string) *Object {
 	body := NewObject(
-		"display_name", or(displayName, ""),
-		"sync_mode", or(syncMode, "standard"),
-		"tags", or(tags, ""),
+		"display_name", Or(displayName, ""),
+		"sync_mode", Or(syncMode, "standard"),
+		"tags", Or(tags, ""),
 	)
 	if serviceKey != "" {
 		body.Set("service_key", serviceKey)

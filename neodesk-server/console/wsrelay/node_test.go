@@ -54,7 +54,7 @@ func (c *fakeClock) Now() time.Time {
 	return c.now
 }
 
-func (c *fakeClock) AfterFunc(d time.Duration, f func()) Timer {
+func (c *fakeClock) AfterFunc(d time.Duration, f func()) ws.Timer {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if d < time.Millisecond {
