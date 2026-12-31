@@ -130,10 +130,6 @@ var tables = []struct{ name, sqlite, postgres string }{
 		)`},
 }
 
-// Tables are the names of the recordings' tables. A backup keeps their
-// rows; the recordings' pieces and the recordings key stay out of it.
-var Tables = []string{"recording_recordings", "recording_pieces", "recording_rules"}
-
 var indexes = []string{
 	`CREATE INDEX IF NOT EXISTS idx_recording_recordings_started ON recording_recordings(started_ms)`,
 	`CREATE INDEX IF NOT EXISTS idx_recording_recordings_device ON recording_recordings(device_id, started_ms)`,

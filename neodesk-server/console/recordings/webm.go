@@ -3,6 +3,7 @@ package recordings
 import (
 	"encoding/binary"
 	"math"
+	"math/bits"
 )
 
 // EBML element IDs (Matroska, WebM) the length patch needs.
@@ -21,14 +22,7 @@ func readID(b []byte, p int) (id uint64, next int, ok bool) {
 	if p >= len(b) {
 		return 0, 0, false
 	}
-	n := 0
-	for mask := byte(0x80); n < 4; n++ {
-		if b[p]&mask != 0 {
-			break
-		}
-		mask >>= 1
-	}
-	n++
+	n := bits.LeadingZeros8(b[p]) + 1
 	if n > 4 || p+n > len(b) {
 		return 0, 0, false
 	}
@@ -44,14 +38,7 @@ func readSize(b []byte, p int) (size uint64, unknown bool, next int, ok bool) {
 	if p >= len(b) {
 		return 0, false, 0, false
 	}
-	n := 0
-	for mask := byte(0x80); n < 8; n++ {
-		if b[p]&mask != 0 {
-			break
-		}
-		mask >>= 1
-	}
-	n++
+	n := bits.LeadingZeros8(b[p]) + 1
 	if n > 8 || p+n > len(b) {
 		return 0, false, 0, false
 	}

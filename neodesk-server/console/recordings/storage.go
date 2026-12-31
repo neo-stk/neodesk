@@ -45,15 +45,7 @@ func validName(name string) bool {
 }
 
 func validID(id string) bool {
-	if len(id) < 8 || len(id) > 64 {
-		return false
-	}
-	for _, r := range id {
-		if !(r >= 'a' && r <= 'f' || r >= '0' && r <= '9') {
-			return false
-		}
-	}
-	return true
+	return len(id) >= 8 && len(id) <= 64 && strings.Trim(id, "0123456789abcdef") == ""
 }
 
 // Folder keeps the recordings in a folder on the server: one folder per

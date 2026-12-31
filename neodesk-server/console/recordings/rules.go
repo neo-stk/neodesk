@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -100,13 +101,7 @@ func (s *Service) Rules(ctx context.Context) ([]Rule, error) {
 		if d := order[a.Scope] - order[b.Scope]; d != 0 {
 			return d
 		}
-		switch {
-		case a.ScopeID < b.ScopeID:
-			return -1
-		case a.ScopeID > b.ScopeID:
-			return 1
-		}
-		return 0
+		return strings.Compare(a.ScopeID, b.ScopeID)
 	})
 	return out, rows.Err()
 }

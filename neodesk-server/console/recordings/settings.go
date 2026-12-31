@@ -149,12 +149,12 @@ func (s *Service) SaveSettings(ctx context.Context, c SettingsChange) error {
 	if c.WarnPercent != nil && (*c.WarnPercent < 1 || *c.WarnPercent > 99) {
 		return &SettingsProblem{"warn_percent", "must be from 1 to 99"}
 	}
-	if c.S3SecretSet() && s.key == nil {
+	if c.S3Secret != nil && s.key == nil {
 		return &SettingsProblem{"s3_secret", "the recordings key can't be read, so the secret can't be saved"}
 	}
 	// The bucket is checked when the change picks S3, and when it changes
 	// the bucket or its secret while S3 is the storage in use
-	if c.Storage != nil || c.S3 != nil || c.S3SecretSet() {
+	if c.Storage != nil || c.S3 != nil || c.S3Secret != nil {
 		cur, err := s.Settings(ctx)
 		if err != nil {
 			return err
@@ -169,7 +169,7 @@ func (s *Service) SaveSettings(ctx context.Context, c SettingsChange) error {
 				cfg = *c.S3
 			}
 			cfg.SecretKey = ""
-			if c.S3SecretSet() && *c.S3Secret != "" || !c.S3SecretSet() && cur.S3SecretSet {
+			if c.S3Secret != nil && *c.S3Secret != "" || c.S3Secret == nil && cur.S3SecretSet {
 				cfg.SecretKey = "set"
 			}
 			if missing := cfg.Check(); missing != "" {
@@ -190,7 +190,7 @@ func (s *Service) SaveSettings(ctx context.Context, c SettingsChange) error {
 			raw, err := json.Marshal(cfg)
 			return string(raw), err
 		}},
-		{c.S3SecretSet(), keyS3Secret, func() (string, error) {
+		{c.S3Secret != nil, keyS3Secret, func() (string, error) {
 			if *c.S3Secret == "" {
 				return "", nil
 			}
@@ -215,9 +215,6 @@ func (s *Service) SaveSettings(ctx context.Context, c SettingsChange) error {
 	s.forgetProbe()
 	return nil
 }
-
-// S3SecretSet says the change sets or clears the secret key.
-func (c SettingsChange) S3SecretSet() bool { return c.S3Secret != nil }
 
 func absolutePath(p string) bool {
 	return strings.HasPrefix(p, "/") || len(p) > 2 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') || strings.HasPrefix(p, `\\`)
@@ -277,7 +274,7 @@ func (s *Service) s3For(ctx context.Context, set Settings, location string) (Sto
 	if s.s3Factory != nil {
 		return s.s3Factory(cfg), nil
 	}
-	return NewS3(cfg, s.httpClient), nil
+	return NewS3(cfg), nil
 }
 
 // storageOf is the storage a recording's pieces are on.

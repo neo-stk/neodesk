@@ -61,15 +61,12 @@ type S3 struct {
 }
 
 // NewS3 returns the storage of a bucket.
-func NewS3(cfg S3Config, client *http.Client) *S3 {
+func NewS3(cfg S3Config) *S3 {
 	if cfg.Region == "" {
 		cfg.Region = "us-east-1"
 	}
 	cfg.Prefix = strings.Trim(cfg.Prefix, "/")
-	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Minute}
-	}
-	return &S3{cfg: cfg, client: client, now: time.Now}
+	return &S3{cfg: cfg, client: &http.Client{Timeout: 2 * time.Minute}, now: time.Now}
 }
 
 // Kind is "s3".

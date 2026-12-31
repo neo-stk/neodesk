@@ -204,10 +204,6 @@ type Options struct {
 	DefaultFolder string
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
-	// HTTPClient talks to S3; nil is a client with a two minute timeout.
-	HTTPClient *http.Client
-	// S3 makes the S3 storage of a configuration (tests); nil is NewS3.
-	S3 func(S3Config) Storage
 	// Warn logs a problem.
 	Warn func(args ...any)
 }
@@ -220,8 +216,7 @@ type Service struct {
 	keyPath       string
 	defaultFolder string
 	now           func() time.Time
-	httpClient    *http.Client
-	s3Factory     func(S3Config) Storage
+	s3Factory     func(S3Config) Storage // makes the S3 storage in tests; nil is NewS3
 	warn          func(args ...any)
 	// disk is the room left on a folder's disk and its size (diskfree.Bytes)
 	disk func(dir string) (free, size int64, err error)
@@ -246,8 +241,6 @@ func New(db *store.DB, o Options) *Service {
 		keyPath:       o.KeyPath,
 		defaultFolder: o.DefaultFolder,
 		now:           o.Now,
-		httpClient:    o.HTTPClient,
-		s3Factory:     o.S3,
 		warn:          o.Warn,
 		disk:          diskfree.Bytes,
 		rooms:         map[string]diskRoom{},
@@ -766,20 +759,24 @@ func (s *Service) Finish(ctx context.Context, r *Recording, state, reason string
 	return s.Get(ctx, r.ID)
 }
 
+// read is an object of the recording, opened.
+func (s *Service) read(ctx context.Context, r *Recording, name string) ([]byte, error) {
+	st, err := s.storageOf(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := st.Get(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	return s.open(r, name, stored)
+}
+
 // writeWebMDuration adds the length to the header of a WebM file that
 // has none (MediaRecorder writes none). Without it a browser can't seek.
 // A file the patch doesn't understand stays as it is.
 func (s *Service) writeWebMDuration(ctx context.Context, r *Recording, durationMS int64) {
-	st, err := s.storageOf(ctx, r)
-	if err != nil {
-		return
-	}
-	name := pieceName(r.ID, 0)
-	stored, err := st.Get(ctx, name)
-	if err != nil {
-		return
-	}
-	first, err := s.open(r, name, stored)
+	first, err := s.read(ctx, r, pieceName(r.ID, 0))
 	if err != nil {
 		return
 	}
@@ -797,16 +794,7 @@ func (s *Service) writeWebMDuration(ctx context.Context, r *Recording, durationM
 // (webmStretchedDuration). A header the patch doesn't understand stays as
 // it is.
 func (s *Service) stretchWebMDuration(ctx context.Context, r *Recording, durationMS int64) {
-	st, err := s.storageOf(ctx, r)
-	if err != nil {
-		return
-	}
-	name := headName(r.ID)
-	stored, err := st.Get(ctx, name)
-	if err != nil {
-		return
-	}
-	head, err := s.open(r, name, stored)
+	head, err := s.read(ctx, r, headName(r.ID))
 	if err != nil {
 		return
 	}
@@ -827,35 +815,16 @@ const ReasonDeviceRefused = "device_refused"
 // because the computer doesn't allow recording: a row in the state
 // StateUnrecorded, with no pieces and no storage check.
 func (s *Service) Unrecorded(ctx context.Context, in Start) (*Recording, error) {
-	now := s.now().UnixMilli()
-	r := &Recording{
-		ID:         randomHex(16),
-		OrgID:      in.OrgID,
-		DeviceID:   in.DeviceID,
-		DeviceName: in.DeviceName,
-		SessionID:  in.SessionID,
-		Kind:       in.Kind,
-		Source:     in.Source,
-		Format:     in.Format,
-		UserID:     in.UserID,
-		Username:   in.Username,
-		Mode:       in.Mode,
-		State:      StateUnrecorded,
-		StartedMS:  httpx.MilliTime(now),
-		LastMS:     httpx.MilliTime(now),
-		Storage:    "none",
-		EndReason:  ReasonDeviceRefused,
-		GuestLink:  in.GuestLink,
-	}
+	id, now := randomHex(16), s.now().UnixMilli()
 	_, err := s.db.Exec(ctx, `INSERT INTO recording_recordings (id, org_id, device_id, device_name, session_id, kind, source,
 		format, user_id, username, mode, state, started_ms, ended_ms, last_ms, storage, end_reason, guest_link)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.ID, r.OrgID, r.DeviceID, r.DeviceName, nullable(r.SessionID), r.Kind, r.Source, r.Format,
-		nullable(r.UserID), r.Username, r.Mode, r.State, now, now, now, r.Storage, r.EndReason, r.GuestLink)
+		id, in.OrgID, in.DeviceID, in.DeviceName, nullable(in.SessionID), in.Kind, in.Source, in.Format,
+		nullable(in.UserID), in.Username, in.Mode, StateUnrecorded, now, now, now, "none", ReasonDeviceRefused, in.GuestLink)
 	if err != nil {
 		return nil, fmt.Errorf("recordings: unrecorded: %w", err)
 	}
-	return s.Get(ctx, r.ID)
+	return s.Get(ctx, id)
 }
 
 // NewUploadToken makes the upload credential of a guest link's recording:
@@ -943,26 +912,23 @@ func (s *Service) Get(ctx context.Context, id string) (*Recording, error) {
 	if !validID(id) {
 		return nil, ErrNotFound
 	}
-	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings WHERE id = ? AND `+notDeletingSQL, id).Scan)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("recordings: get: %w", err)
-	}
-	return r, nil
+	return s.one(ctx, "get", `id = ? AND `+notDeletingSQL, id)
 }
 
 // ByClientFile is the newest recording the app uploaded under a file name,
 // for its device, also one that has ended; ErrNotFound when there is none.
 func (s *Service) ByClientFile(ctx context.Context, deviceID, file string) (*Recording, error) {
-	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings
-		WHERE device_id = ? AND client_file = ? AND source = 'client' AND `+notDeletingSQL+` ORDER BY started_ms DESC LIMIT 1`, deviceID, file).Scan)
+	return s.one(ctx, "by file", `device_id = ? AND client_file = ? AND source = 'client' AND `+notDeletingSQL+` ORDER BY started_ms DESC LIMIT 1`, deviceID, file)
+}
+
+// one reads the recording the condition finds; what names it in an error.
+func (s *Service) one(ctx context.Context, what, where string, args ...any) (*Recording, error) {
+	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings WHERE `+where, args...).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("recordings: by file: %w", err)
+		return nil, fmt.Errorf("recordings: %s: %w", what, err)
 	}
 	return r, nil
 }
@@ -1001,13 +967,13 @@ func (s *Service) List(ctx context.Context, f Filter) ([]*Recording, int, error)
 		}
 	}
 	if f.Device != "" {
-		where = append(where, `(LOWER(device_id) LIKE ? OR LOWER(device_name) LIKE ?)`)
-		like := "%" + escapeLike(strings.ToLower(f.Device)) + "%"
+		where = append(where, `(LOWER(device_id) LIKE ? ESCAPE '\' OR LOWER(device_name) LIKE ? ESCAPE '\')`)
+		like := "%" + store.EscapeLike(strings.ToLower(f.Device)) + "%"
 		args = append(args, like, like)
 	}
 	if f.Person != "" {
-		where = append(where, `LOWER(username) LIKE ?`)
-		args = append(args, "%"+escapeLike(strings.ToLower(f.Person))+"%")
+		where = append(where, `LOWER(username) LIKE ? ESCAPE '\'`)
+		args = append(args, "%"+store.EscapeLike(strings.ToLower(f.Person))+"%")
 	}
 	if f.SessionID != nil {
 		where = append(where, `session_id = ?`)
@@ -1029,9 +995,6 @@ func (s *Service) List(ctx context.Context, f Filter) ([]*Recording, int, error)
 		args = append(args, f.ToMS)
 	}
 	clause := ` WHERE ` + strings.Join(where, " AND ")
-	if f.Device != "" || f.Person != "" {
-		clause = strings.ReplaceAll(clause, "LIKE ?", `LIKE ? ESCAPE '\'`)
-	}
 	var total int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM recording_recordings`+clause, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("recordings: count: %w", err)
@@ -1059,11 +1022,6 @@ func (s *Service) List(ctx context.Context, f Filter) ([]*Recording, int, error)
 		out = append(out, r)
 	}
 	return out, total, rows.Err()
-}
-
-func escapeLike(s string) string {
-	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return r.Replace(s)
 }
 
 // Delete removes a recording and its pieces. The recording is marked as
@@ -1242,6 +1200,3 @@ func (s *Service) Check(ctx context.Context) error {
 	}
 	return err
 }
-
-// KeyReadable says the recordings key is there.
-func (s *Service) KeyReadable() bool { return s.key != nil }
