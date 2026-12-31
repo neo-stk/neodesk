@@ -9159,6 +9159,19 @@
           ],
           "description": "Without it a new policy is on"
          },
+         "show_file_names": {
+          "type": [
+           "boolean",
+           "integer"
+          ],
+          "enum": [
+           true,
+           false,
+           1,
+           0
+          ],
+          "description": "Whether a file policy's block or log events carry the first file names; off without it (#1464)"
+         },
          "rules": {
           "type": "array",
           "items": {
@@ -9399,6 +9412,19 @@
            1,
            0
           ]
+         },
+         "show_file_names": {
+          "type": [
+           "boolean",
+           "integer"
+          ],
+          "enum": [
+           true,
+           false,
+           1,
+           0
+          ],
+          "description": "Whether a file policy's block or log events carry the first file names (#1464)"
          },
          "rules": {
           "type": "array",
@@ -126467,6 +126493,13 @@
        "boolean"
       ],
       "description": "1 or 0 on SQLite, true or false on PostgreSQL"
+     },
+     "show_file_names": {
+      "type": [
+       "integer",
+       "boolean"
+      ],
+      "description": "Whether a file policy's block or log events carry the first file names: 1 or 0 on SQLite, true or false on PostgreSQL (#1464)"
      },
      "rules": {
       "type": "array",
