@@ -10,22 +10,11 @@
  * on. Without it they are skipped.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, boot } from './fixtures.ts';
+import { MOCK_DEVICE, mockOn } from './mock-device.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-const MOCK_DEVICE = '900100012';
-
-async function canConnect(page: Page): Promise<boolean> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const b = await r.json();
-		return !!b.is_super_admin || (b.permissions as string[]).includes('device.connect');
-	});
-}
 
 /**
  * /devices, until its modules and styles have loaded: the viewer tests go on
@@ -35,13 +24,6 @@ async function canConnect(page: Page): Promise<boolean> {
 async function devicesPage(page: Page): Promise<void> {
 	await page.goto(`${UI}/devices`);
 	await page.waitForLoadState('networkidle');
-}
-
-/** The server has the dev mock on: the viewer's data of the mock device names it */
-async function mockOn(page: Page): Promise<boolean> {
-	const r = await page.request.get(`/api/remote/viewer/${MOCK_DEVICE}?mock=1`);
-	if (!r.ok()) return false;
-	return !!(await r.json()).mock_remote;
 }
 
 for (const role of ROLES) {
@@ -58,7 +40,7 @@ for (const role of ROLES) {
 		test('dashboard: the device list and Connect need device.connect', async ({ page }) => {
 			await page.goto(`${UI}/remote`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			if (!(await canConnect(page))) {
+			if (!(await boot(page)).can('device.connect')) {
 				// No request the server would refuse: the page says so at once
 				await expect(page.locator('.desk-quick')).toHaveCount(0);
 				await expectNoAxeViolations(page);
@@ -87,7 +69,7 @@ for (const role of ROLES) {
 			// An axe scan of every menu and sheet, and a session that may take up to a minute to stream
 			test.slow();
 			await devicesPage(page);
-			if (!(await canConnect(page))) {
+			if (!(await boot(page)).can('device.connect')) {
 				await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1`);
 				await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 				await expect(page.locator('.session-panel')).toHaveCount(0);
@@ -141,7 +123,7 @@ for (const role of ROLES) {
 		test('viewer: a failed connection says why, with details', async ({ page }) => {
 			test.skip(!(await mockOn(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 			await devicesPage(page);
-			test.skip(!(await canConnect(page)), 'needs device.connect');
+			test.skip(!(await boot(page)).can('device.connect'), 'needs device.connect');
 			await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1&scenario=fail-relay`);
 			await expect(page.locator('.overlay-status')).toHaveText(/closed before/, { timeout: 60_000 });
 			await expect(page.getByRole('button', { name: 'Reconnect' })).toBeFocused();
@@ -162,7 +144,7 @@ for (const role of ROLES) {
 		test('viewer: password prompt of the mock device', async ({ page }) => {
 			test.skip(!(await mockOn(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 			await devicesPage(page);
-			test.skip(!(await canConnect(page)), 'needs device.connect');
+			test.skip(!(await boot(page)).can('device.connect'), 'needs device.connect');
 			await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1&scenario=password`);
 			const pw = page.getByLabel('Device password', { exact: true });
 			await expect(pw).toBeFocused({ timeout: 60_000 });

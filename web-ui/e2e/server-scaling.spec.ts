@@ -7,19 +7,10 @@
  * capacity test is not run (it loads the server for minutes); its badge
  * settings open and their preview follows the fields.
  */
-import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-
-async function allowed(page: Page, permission: string): Promise<boolean> {
-	return page.evaluate(async (p) => {
-		const r = await fetch('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-		const boot = (await r.json()) as { permissions: string[]; is_super_admin: boolean };
-		return boot.is_super_admin || boot.permissions.includes(p);
-	}, permission);
-}
 
 for (const role of ROLES) {
 	test.describe(`relay servers and capacity test as ${role}`, () => {
@@ -32,7 +23,7 @@ for (const role of ROLES) {
 			});
 			await page.goto(`${UI}/scaling`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			if (!(await allowed(page, 'server.config'))) {
+			if (!(await boot(page)).can('server.config')) {
 				await expect(page.locator('.relay-add')).toHaveCount(0);
 				expect(calls).toEqual([]);
 				await expectNoAxeViolations(page);
@@ -85,7 +76,7 @@ for (const role of ROLES) {
 			});
 			await page.goto(`${UI}/server-attestation`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			if (!(await allowed(page, 'server.attestation'))) {
+			if (!(await boot(page)).can('server.attestation')) {
 				await expect(page.locator('.sa-run')).toHaveCount(0);
 				expect(calls).toEqual([]);
 				return;

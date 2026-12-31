@@ -12,9 +12,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { pasteIntoField } from './clipboard.ts';
-import { UI } from './roles.ts';
-
-const MOCK_DEVICE = '900100012';
+import { streaming } from './mock-device.ts';
 
 interface MockDevice {
 	clipboard?: { text: string; image: number };
@@ -30,15 +28,9 @@ function device(page: Page): Promise<Omit<MockDevice, 'copy'>> {
 	});
 }
 
-async function streaming(page: Page): Promise<boolean> {
-	const r = await page.request.get(`/api/remote/viewer/${MOCK_DEVICE}?mock=1`);
-	if (!r.ok() || !(await r.json()).mock_remote) return false;
-	await page.goto(`${UI}/devices`);
-	await page.waitForLoadState('networkidle');
-	await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1`);
-	await expect(page.locator('.session-panel.streaming')).toBeVisible({ timeout: 60_000 });
-	return !(await page.evaluate(() => isSecureContext));
-}
+/** The viewer streams from the mock device, on a page without a secure context */
+const streamingOnHttp = async (page: Page): Promise<boolean> =>
+	(await streaming(page)) && !(await page.evaluate(() => isSecureContext));
 
 /** Puts text on this computer's clipboard the way a person would: select and Ctrl+C in a field */
 async function copyFromField(page: Page, text: string): Promise<void> {
@@ -56,7 +48,7 @@ async function copyFromField(page: Page, text: string): Promise<void> {
 }
 
 test('plain HTTP: the note says once that the page has no clipboard access', async ({ page }) => {
-	test.skip(!(await streaming(page)), 'needs the mock device on a plain HTTP page');
+	test.skip(!(await streamingOnHttp(page)), 'needs the mock device on a plain HTTP page');
 	await page.evaluate(() => localStorage.removeItem('nd_viewer_clipboard_http_seen'));
 	await page.reload();
 	await expect(page.locator('.session-panel.streaming')).toBeVisible({ timeout: 60_000 });
@@ -70,7 +62,7 @@ test('plain HTTP: the note says once that the page has no clipboard access', asy
 });
 
 test('plain HTTP: Ctrl+V sends the text and then pastes it on the device', async ({ page }) => {
-	test.skip(!(await streaming(page)), 'needs the mock device on a plain HTTP page');
+	test.skip(!(await streamingOnHttp(page)), 'needs the mock device on a plain HTTP page');
 	await copyFromField(page, 'sent over http');
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('Control+KeyV');
@@ -80,7 +72,7 @@ test('plain HTTP: Ctrl+V sends the text and then pastes it on the device', async
 test('plain HTTP: what the device copies after Ctrl+C here lands on this computer at once', async ({
 	page
 }) => {
-	test.skip(!(await streaming(page)), 'needs the mock device on a plain HTTP page');
+	test.skip(!(await streamingOnHttp(page)), 'needs the mock device on a plain HTTP page');
 	await page.evaluate(() => {
 		(Reflect.get(window, '__ndMockDevice') as MockDevice).copyText = 'copied on the device over http';
 	});
@@ -95,7 +87,7 @@ test('plain HTTP: what the device copies after Ctrl+C here lands on this compute
 test('plain HTTP: a copy on the device the browser refuses to write waits, and Copy here takes it', async ({
 	page
 }) => {
-	test.skip(!(await streaming(page)), 'needs the mock device on a plain HTTP page');
+	test.skip(!(await streamingOnHttp(page)), 'needs the mock device on a plain HTTP page');
 	await copyFromField(page, 'before');
 	// Headless browsers allow the copy command without a gesture; a real one refuses it after
 	// about 5 s without a key press or click. The page refuses until the test allows it again

@@ -5,14 +5,8 @@
  * word and pushed the rest out of view.
  */
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { test, expect, csrfHeaders } from './fixtures.ts';
 import { UI } from './roles.ts';
-
-async function csrf(page: Page): Promise<Record<string, string>> {
-	const r = await page.request.get('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-	const { csrf_token: csrfToken } = (await r.json()) as { csrf_token: string };
-	return { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-}
 
 /** How far the tab's table reaches past its scroll box, in pixels */
 async function overflow(page: Page): Promise<number> {
@@ -26,7 +20,7 @@ test.describe('long names on Fleet tasks', () => {
 	test.use({ role: 'admin', viewport: { width: 1280, height: 900 } });
 
 	test('the task and resource lists keep their columns on the screen', async ({ page }) => {
-		const headers = await csrf(page);
+		const headers = await csrfHeaders(page);
 		const word = 'Lagerhalle'.repeat(12);
 		const task = await page.request.post('/api/panel/fleet/tasks', {
 			headers,

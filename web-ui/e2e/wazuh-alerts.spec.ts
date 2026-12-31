@@ -7,25 +7,12 @@
  * account without device.security_view that sees nothing and asks for
  * nothing.
  */
-import type { APIResponse, Page, Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { expect, expectNoAxeViolations, test } from './fixtures.ts';
 import { authFile, UI } from './roles.ts';
+import { api, data } from './wazuh-api.ts';
 
 const base = '/api/integrations/wazuh/connections';
-
-async function api(page: Page) {
-	const boot = await page.request.fetch('/api/console/bootstrap', {
-		headers: { Accept: 'application/json' }
-	});
-	const { csrf_token: csrfToken } = (await boot.json()) as { csrf_token: string };
-	const headers = { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-	return (method: string, url: string, data?: object) => page.request.fetch(url, { method, headers, data });
-}
-
-async function data<T>(response: APIResponse): Promise<T> {
-	expect(response.ok(), `${response.status()} ${await response.text()}`).toBe(true);
-	return ((await response.json()) as { data: T }).data;
-}
 
 const reply = (route: Route, result: object) => route.fulfill({ json: { success: true, data: result } });
 

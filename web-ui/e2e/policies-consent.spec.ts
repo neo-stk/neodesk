@@ -9,8 +9,8 @@
  * mouse, once by keyboard alone. Each test makes its own organization and
  * deletes it, so the browsers never share one.
  */
-import type { Locator, Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { test, expect, expectNoAxeViolations, tabTo, csrfHeaders } from './fixtures.ts';
 import { UI } from './roles.ts';
 
 test.use({ role: 'super_admin' });
@@ -22,11 +22,6 @@ const WHO_APPLIES =
 	"NeoDesk Desktop and NeoDesk Companion apply Session approval, NeoDesk Desktop only when it's enrolled and the console is on HTTPS. The other settings here aren't applied by any app yet.";
 const ATTENDED = 'Attended: the person at the device must accept';
 
-async function csrf(page: Page): Promise<string> {
-	const r = await page.request.get('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-	return ((await r.json()) as { csrf_token: string }).csrf_token;
-}
-
 /** A new organization with no policies, named for this test and browser */
 async function makeOrg(page: Page, label: string): Promise<{ id: string; name: string }> {
 	await page.goto(`${UI}/policies`);
@@ -34,7 +29,7 @@ async function makeOrg(page: Page, label: string): Promise<{ id: string; name: s
 	const name = `E2E consent ${stamp}`;
 	const r = await page.request.post('/api/panel/org', {
 		data: { name, slug: `e2e-consent-${stamp}`.toLowerCase(), logo_url: '' },
-		headers: { Accept: 'application/json', 'X-CSRF-Token': await csrf(page) }
+		headers: await csrfHeaders(page)
 	});
 	expect(r.status(), await r.text()).toBeLessThan(300);
 	const body = (await r.json()) as { id?: string; organization?: { id: string }; data?: { id: string } };
@@ -45,7 +40,7 @@ async function makeOrg(page: Page, label: string): Promise<{ id: string; name: s
 
 async function dropOrg(page: Page, id: string): Promise<void> {
 	await page.request.delete(`/api/panel/org/${encodeURIComponent(id)}`, {
-		headers: { Accept: 'application/json', 'X-CSRF-Token': await csrf(page) }
+		headers: await csrfHeaders(page)
 	});
 }
 
@@ -56,16 +51,6 @@ async function storedMode(page: Page, id: string): Promise<{ value: unknown; sou
 	});
 	const body = (await r.json()) as { connection: { fields: { mode: { value: unknown; source: string } } } };
 	return body.connection.fields.mode;
-}
-
-/** Press Tab until the element has the focus; fails when it is not reachable */
-async function tabTo(page: Page, target: Locator, max = 250): Promise<void> {
-	const handle = await target.elementHandle();
-	for (let i = 0; i < max; i++) {
-		await page.keyboard.press('Tab');
-		if (await handle?.evaluate((el) => el === document.activeElement)) return;
-	}
-	throw new Error('not reachable with Tab');
 }
 
 const group = (page: Page, name: string) => page.locator(`#pol-${name}`);
@@ -154,14 +139,14 @@ test('the same by keyboard alone', async ({ page }, info) => {
 		await page.goto(`${UI}/policies`);
 		const row = page.locator('.org-list a', { hasText: org.name });
 		await expect(row).toBeVisible(LOAD);
-		await tabTo(page, row);
+		await tabTo(page, row, { max: 250 });
 		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL(new RegExp(`${UI}/policies/${org.id}$`));
 		await expectNoRuleYet(page);
 
 		// The control is reached with Tab; an arrow key picks the first choice after "Not set"
 		const mode = page.getByLabel('Session approval', { exact: true });
-		await tabTo(page, mode);
+		await tabTo(page, mode, { max: 250 });
 		await page.keyboard.press('ArrowDown');
 		await expect(mode).toHaveValue('attended');
 		await expect(page.locator('.changes-bar')).toContainText('1 unsaved change');

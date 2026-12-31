@@ -1,8 +1,16 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import { keepHeadersPrivate } from './private-requests.ts';
 import { authFile, type Role } from './roles.ts';
+
+/** Skips the test when the e2e run has no saved session for the role */
+export function skipWithoutSession(role: Role, info: TestInfo): void {
+	const available: string[] = fs.existsSync('e2e/.auth/available.json')
+		? JSON.parse(fs.readFileSync('e2e/.auth/available.json', 'utf8'))
+		: [];
+	info.skip(!available.includes(role), `no e2e session for ${role}`);
+}
 
 /**
  * Every test fails on a console error, an uncaught exception, a CSP
@@ -15,10 +23,7 @@ export const test = base.extend<{ problems: Problems; role: Role; allowProblems:
 	role: ['admin', { option: true }],
 	allowProblems: [[], { option: true }],
 	storageState: async ({ role }, use, info) => {
-		const available: string[] = fs.existsSync('e2e/.auth/available.json')
-			? JSON.parse(fs.readFileSync('e2e/.auth/available.json', 'utf8'))
-			: [];
-		info.skip(!available.includes(role), `no e2e session for ${role}`);
+		skipWithoutSession(role, info);
 		await use(authFile(role));
 	},
 	problems: [
@@ -66,6 +71,57 @@ export const test = base.extend<{ problems: Problems; role: Role; allowProblems:
 });
 
 export { expect };
+
+/** An area of the account's menu, as the server sends it */
+export interface Area {
+	id: string;
+	text: string;
+	entries: { text: string; tabs: { page: string }[] }[];
+}
+
+/** What the specs read of the answer the console starts with */
+interface Boot {
+	user: { username: string; role: string };
+	permissions: string[];
+	is_super_admin: boolean;
+	nav: Area[];
+	csrf_token: string;
+	branding: { mode?: string };
+	session_policy?: { max_sessions_per_user?: number };
+}
+
+/** The signed-in account: its role, menu and CSRF token, and can(permission) */
+export async function boot(page: Page) {
+	const r = await page.request.get('/api/console/bootstrap', {
+		headers: { Accept: 'application/json' },
+		// A keep-alive connection the console closed after 5 s of quiet: send again (ECONNRESET)
+		maxRetries: 1
+	});
+	const b = (await r.json()) as Boot;
+	return { ...b, can: (p: string) => b.is_super_admin || b.permissions.includes(p) };
+}
+
+/** The CSRF token of the page's session */
+export const csrf = async (page: Page): Promise<string> => (await boot(page)).csrf_token;
+
+/** The headers of a write with the page's session */
+export const csrfHeaders = async (page: Page): Promise<Record<string, string>> => ({
+	Accept: 'application/json',
+	'X-CSRF-Token': await csrf(page)
+});
+
+/** Press Tab (or Shift+Tab) until the target has focus; fails when it never gets it */
+export async function tabTo(page: Page, target: Locator, { max = 120, back = false } = {}): Promise<void> {
+	await expect(target).toBeVisible({ timeout: 15_000 });
+	for (let i = 0; i < max; i++) {
+		if (await target.evaluate((el) => el === document.activeElement)) return;
+		await page.keyboard.press(back ? 'Shift+Tab' : 'Tab');
+	}
+	expect(
+		await target.evaluate((el) => el === document.activeElement),
+		`${target} reached with the keyboard`
+	).toBe(true);
+}
 
 /** The shell's row of tabs under the entry's title */
 export const entryTabs = (page: Page) => page.locator('.page-tabs').getByRole('link');

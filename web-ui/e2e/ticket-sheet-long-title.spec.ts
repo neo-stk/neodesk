@@ -6,21 +6,14 @@
  * titles at 200 characters; older tickets can have longer ones, so the
  * page's answer is changed here to give the ticket one.
  */
-import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { test, expect, csrfHeaders } from './fixtures.ts';
 import { UI } from './roles.ts';
-
-async function csrf(page: Page): Promise<Record<string, string>> {
-	const r = await page.request.get('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-	const { csrf_token: csrfToken } = (await r.json()) as { csrf_token: string };
-	return { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-}
 
 test.describe('ticket sheet with a long title', () => {
 	test.use({ role: 'admin', viewport: { width: 390, height: 844 } });
 
 	test('the facts and the buttons stay on the screen', async ({ page }) => {
-		const headers = await csrf(page);
+		const headers = await csrfHeaders(page);
 		const made = await page.request.post('/api/tickets', {
 			headers,
 			data: { title: 'e2e long title ticket' }

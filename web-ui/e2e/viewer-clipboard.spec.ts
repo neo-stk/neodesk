@@ -14,9 +14,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './local-origin.ts';
 import { pasteIntoField } from './clipboard.ts';
-import { UI } from './roles.ts';
-
-const MOCK_DEVICE = '900100012';
+import { streaming } from './mock-device.ts';
 
 test.use({
 	launchOptions: { firefoxUserPrefs: { 'dom.events.testing.asyncClipboard': true } }
@@ -32,13 +30,9 @@ function device(page: Page): Promise<MockDevice> {
 	return page.evaluate(() => Reflect.get(window, '__ndMockDevice') as MockDevice);
 }
 
-async function streaming(page: Page): Promise<boolean> {
-	const r = await page.request.get(`/api/remote/viewer/${MOCK_DEVICE}?mock=1`);
-	if (!r.ok() || !(await r.json()).mock_remote) return false;
-	await page.goto(`${UI}/devices`);
-	await page.waitForLoadState('networkidle');
-	await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1`);
-	await expect(page.locator('.session-panel.streaming')).toBeVisible({ timeout: 60_000 });
+/** The viewer streams from the mock device, on a page with a secure context */
+async function streamingSecure(page: Page): Promise<boolean> {
+	if (!(await streaming(page))) return false;
 	expect(await page.evaluate(() => isSecureContext)).toBe(true);
 	return true;
 }
@@ -54,7 +48,7 @@ test.beforeEach(async ({ context, browserName }) => {
 test('Ctrl+V in the remote screen sends this computer clipboard, then the device pastes it', async ({
 	page
 }) => {
-	test.skip(!(await streaming(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
+	test.skip(!(await streamingSecure(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 	await writeLocal(page, 'typed on this computer');
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('Control+KeyV');
@@ -71,7 +65,7 @@ test('an image copied here reaches the device as PNG with Ctrl+V, and one copied
 }) => {
 	// Headless Firefox keeps only text on its clipboard (write() of a PNG succeeds, read() gives nothing back)
 	test.skip(browserName === 'firefox', 'headless Firefox has no image clipboard');
-	test.skip(!(await streaming(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
+	test.skip(!(await streamingSecure(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 	await page.evaluate(async () => {
 		const c = document.createElement('canvas');
 		c.width = 40;
@@ -103,7 +97,7 @@ test('an image copied here reaches the device as PNG with Ctrl+V, and one copied
 });
 
 test('Ctrl+C on the device puts its text on this computer clipboard', async ({ page }) => {
-	test.skip(!(await streaming(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
+	test.skip(!(await streamingSecure(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 	await writeLocal(page, 'old content');
 	await page.evaluate(() => {
 		(Reflect.get(window, '__ndMockDevice') as MockDevice).copyText = 'copied on the device';
@@ -119,7 +113,7 @@ test('Ctrl+C on the device puts its text on this computer clipboard', async ({ p
 test('Settings turns the clipboard off: nothing goes over then, and the bar turns it on again', async ({
 	page
 }) => {
-	test.skip(!(await streaming(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
+	test.skip(!(await streamingSecure(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 	const button = page.locator('[data-clipboard]');
 	await expect(button).toHaveCount(0);
 	const controls = page.getByRole('group', { name: 'Session controls' });

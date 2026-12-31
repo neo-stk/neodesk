@@ -7,19 +7,10 @@
  * services and overview render; the old terminal address is not found
  * (A194); axe finds nothing in each view or the file sheet.
  */
-import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations, expectPlace } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, expectPlace, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-
-async function allowed(page: Page, permission: string): Promise<boolean> {
-	return page.evaluate(async (p) => {
-		const r = await fetch('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-		const boot = (await r.json()) as { permissions: string[]; is_super_admin: boolean };
-		return boot.is_super_admin || boot.permissions.includes(p);
-	}, permission);
-}
 
 for (const role of ROLES) {
 	test.describe(`server management as ${role}`, () => {
@@ -32,7 +23,7 @@ for (const role of ROLES) {
 			});
 			await page.goto(`${UI}/server-management?tab=overview`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			const may = await allowed(page, 'server.config');
+			const may = (await boot(page)).can('server.config');
 			if (role === 'operator' || role === 'viewer' || role === 'global_admin') expect(may).toBe(false);
 			if (!may) {
 				await expect(page.locator('.no-access')).toBeVisible();
@@ -60,10 +51,7 @@ for (const role of ROLES) {
 			await expectNoAxeViolations(page);
 			const file = page.locator('.files-table tbody tr.type-file').first();
 			// Only a super admin opens files; the others are told so and the page asks for none
-			const superAdmin = await page.evaluate(async () => {
-				const r = await fetch('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-				return ((await r.json()) as { is_super_admin: boolean }).is_super_admin;
-			});
+			const superAdmin = (await boot(page)).is_super_admin;
 			if (!superAdmin) {
 				await expect(page.locator('.super-admin-only')).toBeVisible();
 				if (await file.count()) {

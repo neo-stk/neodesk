@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, tabTo, csrfHeaders } from './fixtures.ts';
 import { UI } from './roles.ts';
+import { parseColor, ratio } from '../tests/contrast.ts';
 
 /**
  * Roles and permissions, the first-time admin's task "let helpdesk staff
@@ -17,17 +18,9 @@ test.describe.configure({ mode: 'serial' });
 
 const ROLE = 'guest_issuer';
 
-async function csrf(page: Page): Promise<string> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-		return (await r.json()).csrf_token as string;
-	});
-}
-
 async function batch(page: Page, changes: { permission: string; granted: boolean | null }[]) {
-	const token = await csrf(page);
 	const r = await page.request.post('/api/panel/role-permissions/batch', {
-		headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+		headers: { ...(await csrfHeaders(page)), 'Content-Type': 'application/json' },
 		data: JSON.stringify({ role: ROLE, changes }),
 		// A keep-alive connection the console closed after 5 s of quiet: send again (ECONNRESET)
 		maxRetries: 1
@@ -107,41 +100,22 @@ test('let helpdesk staff connect but not delete, with the mouse', async ({ page 
 	await expectSavedThenUndo(page, () => toast(page).getByRole('button', { name: 'Undo' }).click());
 });
 
-interface Focused {
-	id: string;
-	name: string | null;
-	text: string;
-}
-
-/** Press Tab until the focused element matches, at most `max` times */
-async function tabTo(page: Page, match: (el: Focused) => boolean, max = 400) {
-	for (let i = 0; i < max; i++) {
-		await page.keyboard.press('Tab');
-		const el = await page.evaluate((): Focused | null => {
-			const a = document.activeElement;
-			return a ? { id: a.id, name: a.getAttribute('name'), text: a.textContent?.trim() ?? '' } : null;
-		});
-		if (el && match(el)) return;
-	}
-	throw new Error('focus never got there');
-}
-
 test('let helpdesk staff connect but not delete, with the keyboard alone', async ({ page }) => {
 	await page.goto(`${UI}/permissions`);
 	await expect(page.getByRole('radiogroup', { name: 'Role to change' })).toBeVisible();
 	await page.locator('body').focus();
 
 	// Into the role picker, then the arrow keys to Guest link issuer
-	await tabTo(page, (el) => el.name === 'perm-role');
+	await tabTo(page, page.locator('[name="perm-role"]:checked'), { max: 400 });
 	const issuer = page.getByRole('radio', { name: 'Guest link issuer' });
 	for (let i = 0; i < 12 && !(await issuer.isChecked()); i++) await page.keyboard.press('ArrowDown');
 	await expect(issuer).toBeChecked();
 	await expect(page).toHaveURL(/[?&]role=guest_issuer/);
 	await expect(issuer).toBeFocused();
 
-	await tabTo(page, (el) => el.id === 'perm-device-connect-control');
+	await tabTo(page, page.locator('#perm-device-connect-control'), { max: 400 });
 	await page.keyboard.press('Space');
-	await tabTo(page, (el) => el.id === 'perm-device-delete-control');
+	await tabTo(page, page.locator('#perm-device-delete-control'), { max: 400 });
 	await page.keyboard.press('Space');
 	await expect(page.getByRole('region', { name: 'Unsaved changes' })).toContainText('2 unsaved changes');
 
@@ -185,18 +159,6 @@ test('a setting that cannot be changed is still a readable box in light mode', a
 	const box = page.locator('#perm-user-create').getByRole('checkbox');
 	await expect(box).toBeDisabled();
 	const seen = await box.evaluate((input) => {
-		const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
-		const lum = (c: string) => {
-			const [r, g, b] = rgb(c).map((v) => {
-				const s = v / 255;
-				return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-			});
-			return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-		};
-		const ratio = (a: string, b: string) => {
-			const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-			return (x! + 0.05) / (y! + 0.05);
-		};
 		let el: Element | null = input.parentElement;
 		let bg = 'rgb(255, 255, 255)';
 		while (el) {
@@ -211,13 +173,15 @@ test('a setting that cannot be changed is still a readable box in light mode', a
 		const label = input.closest('label')!.querySelector('.check-label')!;
 		return {
 			appearance: style.appearance,
-			border: ratio(style.borderTopColor, bg),
-			label: ratio(getComputedStyle(label).color, bg)
+			border: style.borderTopColor,
+			label: getComputedStyle(label).color,
+			bg
 		};
 	});
 	// Drawn by the console, not the browser's pale disabled box: its edge stands
 	// out like any control (3:1) and its name reads as text (4.5:1)
 	expect(seen.appearance).toBe('none');
-	expect(seen.border).toBeGreaterThanOrEqual(3);
-	expect(seen.label).toBeGreaterThanOrEqual(4.5);
+	const against = (colour: string) => ratio(parseColor(colour)!, parseColor(seen.bg)!);
+	expect(against(seen.border)).toBeGreaterThanOrEqual(3);
+	expect(against(seen.label)).toBeGreaterThanOrEqual(4.5);
 });

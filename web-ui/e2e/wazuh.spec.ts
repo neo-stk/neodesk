@@ -1,24 +1,11 @@
-import type { APIResponse, Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, expectNoAxeViolations, test } from './fixtures.ts';
 import { authFile, UI } from './roles.ts';
 import { ownAddresses } from './sinks.ts';
+import { api, data } from './wazuh-api.ts';
 import { wazuhFixture } from './wazuh-fixture.ts';
 
 const base = '/api/integrations/wazuh/connections';
-
-async function api(page: Page) {
-	const boot = await page.request.fetch('/api/console/bootstrap', {
-		headers: { Accept: 'application/json' }
-	});
-	const { csrf_token: csrfToken } = (await boot.json()) as { csrf_token: string };
-	const headers = { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-	return (method: string, url: string, data?: object) => page.request.fetch(url, { method, headers, data });
-}
-
-async function data<T>(response: APIResponse): Promise<T> {
-	expect(response.ok(), `${response.status()} ${await response.text()}`).toBe(true);
-	return ((await response.json()) as { data: T }).data;
-}
 
 test('creates a Wazuh connection, reports failed and repeated tests, and enables file delivery', async ({
 	page,

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { test, expect, boot, type Area } from './fixtures.ts';
 import { UI } from './roles.ts';
 
 /**
@@ -10,23 +10,11 @@ import { UI } from './roles.ts';
  * with the entry list of the open area complete.
  */
 
-interface Area {
-	id: string;
-	text: string;
-	entries: { text: string }[];
-}
-
 /** The areas the server sends this account; n is how many it must have */
 async function areas(page: Page, n: number): Promise<Area[]> {
 	await page.goto(`${UI}/`);
 	await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toBeVisible();
-	const kept = await page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		return ((await r.json()) as { nav: Area[] }).nav;
-	});
+	const kept = (await boot(page)).nav;
 	expect(kept).toHaveLength(n);
 	return kept;
 }

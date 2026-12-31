@@ -9,7 +9,7 @@
  * Manage: no Settings area, no IoT devices, no Install.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, boot, type Area } from './fixtures.ts';
 import { UI } from './roles.ts';
 
 /** Support: Home; Devices; Requests; Chat; Sessions with Network tools last */
@@ -61,20 +61,7 @@ const LOST_PAGES = [
 	'/settings?tab=recordings'
 ];
 
-interface Area {
-	id: string;
-	entries: { text: string; tabs: { page: string }[] }[];
-}
-
-async function areas(page: Page): Promise<Area[]> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		return ((await r.json()) as { nav: Area[] }).nav;
-	});
-}
+const areas = async (page: Page): Promise<Area[]> => (await boot(page)).nav;
 
 /** The tabs of the account's menu, in order */
 async function menu(page: Page): Promise<string[]> {
