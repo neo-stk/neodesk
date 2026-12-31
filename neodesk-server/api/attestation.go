@@ -40,7 +40,9 @@ package api
 //	chip_changed      a different chip_pub reported (TPM cleared, new board) —
 //	                  an administrator accepts the new chip before it verifies
 //	two_computers     both the known chip and a different one report, in turns
-//	                  — a copy and the original: sticky, red, until an admin acts
+//	                  — a copy and the original: sticky, red, until an admin
+//	                  names the real one. The chip not chosen is remembered:
+//	                  when it reports again, the device is back in this state
 //	reported_no_chip  a device whose chip was known reported none (BIOS toggle
 //	                  or a chip-less copy): visible, not red, until an admin
 //	                  confirms it
@@ -49,20 +51,28 @@ package api
 //
 // revoked, two_computers and reported_no_chip are sticky: no device report
 // or challenge answer clears them, only an administrator does.
+//
+// On Linux and macOS the chip belongs to the app's root service, which gets
+// the device token only for a server with HTTPS. A device there that never
+// answered is listed with needs_https while the server has none.
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -128,8 +138,12 @@ type attestRecord struct {
 	KnownSince      string `json:"known_since,omitempty"`    // first bound (trust on first sight)
 	OtherChipPub    string `json:"other_chip_pub,omitempty"` // a different chip that reported
 	OtherSince      string `json:"other_since,omitempty"`    // when the other chip first reported
-	LastVerified    string `json:"last_verified,omitempty"`  // last successful challenge
-	LastCheck       string `json:"last_check,omitempty"`     // last challenge attempt
+	ChipAnswered    string `json:"chip_answered,omitempty"`  // when the known chip last answered a challenge
+	ChipAddress     string `json:"chip_address,omitempty"`   // the address it last reported or answered from
+	OtherAnswered   string `json:"other_answered,omitempty"` // the same two of the other chip
+	OtherAddress    string `json:"other_address,omitempty"`
+	LastVerified    string `json:"last_verified,omitempty"` // last successful challenge
+	LastCheck       string `json:"last_check,omitempty"`    // last challenge attempt
 	Recheck         string `json:"recheck_requested,omitempty"`
 	NoChipSince     string `json:"no_chip_since,omitempty"`     // when it reported no chip
 	Revoked         bool   `json:"revoked,omitempty"`           // sticky; only an admin lift clears
@@ -137,6 +151,93 @@ type attestRecord struct {
 	ReportedNoChip  bool   `json:"reported_no_chip,omitempty"`  // sticky; only an admin clears
 	NewChipAnswered bool   `json:"new_chip_answered,omitempty"` // while chip_changed, the new chip answered
 	NewRegistration bool   `json:"new_registration,omitempty"`  // Recheck came from a new registration, not an admin
+	// RejectedChips are the chips an administrator did not choose while two
+	// computers answered.
+	RejectedChips []attestChip `json:"rejected_chips,omitempty"`
+}
+
+// attestChip is one chip that reported as a device.
+type attestChip struct {
+	Pub      string `json:"pub"` // base64 SEC1
+	Since    string `json:"since,omitempty"`
+	Answered string `json:"answered,omitempty"`
+	Address  string `json:"address,omitempty"`
+}
+
+func (rec *attestRecord) knownChip() attestChip {
+	return attestChip{Pub: rec.ChipPub, Since: rec.KnownSince, Answered: rec.ChipAnswered, Address: rec.ChipAddress}
+}
+
+func (rec *attestRecord) otherChip() attestChip {
+	return attestChip{Pub: rec.OtherChipPub, Since: rec.OtherSince, Answered: rec.OtherAnswered, Address: rec.OtherAddress}
+}
+
+func (rec *attestRecord) setKnownChip(c attestChip) {
+	rec.ChipPub, rec.KnownSince, rec.ChipAnswered, rec.ChipAddress = c.Pub, c.Since, c.Answered, c.Address
+}
+
+func (rec *attestRecord) setOtherChip(c attestChip) {
+	rec.OtherChipPub, rec.OtherSince, rec.OtherAnswered, rec.OtherAddress = c.Pub, c.Since, c.Answered, c.Address
+}
+
+// rejected returns the chip with this key if an administrator rejected it.
+func (rec *attestRecord) rejected(pub string) (attestChip, bool) {
+	i := slices.IndexFunc(rec.RejectedChips, func(c attestChip) bool { return c.Pub == pub })
+	if i < 0 {
+		return attestChip{}, false
+	}
+	return rec.RejectedChips[i], true
+}
+
+// forgetRejected takes the chip with this key off the rejected ones.
+func (rec *attestRecord) forgetRejected(pub string) {
+	rec.RejectedChips = slices.DeleteFunc(rec.RejectedChips, func(c attestChip) bool { return c.Pub == pub })
+}
+
+// Why an accept is refused.
+var (
+	errAttestUnchanged  = errors.New("the device's chip has not changed")
+	errAttestChooseChip = errors.New("two computers answer as this device: chip_hash must name the chip of the real one")
+	errAttestOtherChip  = errors.New("that chip is not one the device reports now")
+)
+
+// accept binds the device to the chip with this short hash, one of the two on
+// record; the device is pending until that chip answers a fresh challenge.
+// While two computers answer, the chip left over is remembered as rejected.
+// The record stays as it is when it returns an error.
+func (rec *attestRecord) accept(hash string, now time.Time) error {
+	if rec.Status != attestStateChipChanged && !rec.TwoComputers {
+		return errAttestUnchanged
+	}
+	if hash == "" && rec.TwoComputers {
+		return errAttestChooseChip
+	}
+	var chosen, left attestChip
+	switch hash {
+	case "":
+		return errAttestOtherChip
+	case attestChipHash(rec.ChipPub):
+		chosen, left = rec.knownChip(), rec.otherChip()
+	case attestChipHash(rec.OtherChipPub):
+		chosen, left = rec.otherChip(), rec.knownChip()
+	default:
+		return errAttestOtherChip
+	}
+	if rec.TwoComputers && left.Pub != "" {
+		rec.forgetRejected(left.Pub)
+		rec.RejectedChips = append(rec.RejectedChips, left)
+	}
+	rec.forgetRejected(chosen.Pub)
+	rec.setKnownChip(chosen)
+	rec.setOtherChip(attestChip{})
+	rec.TwoComputers = false
+	rec.ReportedNoChip = false
+	rec.NoChipSince = ""
+	rec.NewChipAnswered = false
+	rec.LastVerified = ""
+	rec.Recheck = now.Format(time.RFC3339)
+	rec.Status = attestStatePending
+	return nil
 }
 
 // attestPending is an open, single-use challenge for a device.
@@ -204,7 +305,8 @@ func parseChip(chipPubB64 string) (*ecdsa.PublicKey, error) {
 
 // attestChipHash is the short hash of a chip key the console shows and the
 // accept action carries, so an administrator accepts exactly the chip they
-// saw. Empty for an empty key.
+// saw. 64 bits, so that nobody can make a key for a copy that shows the same
+// hash as the original's. Empty for an empty key.
 func attestChipHash(chipPubB64 string) string {
 	if chipPubB64 == "" {
 		return ""
@@ -214,7 +316,7 @@ func attestChipHash(chipPubB64 string) string {
 		return ""
 	}
 	h := sha256.Sum256(raw)
-	return hex.EncodeToString(h[:4])
+	return hex.EncodeToString(h[:8])
 }
 
 // deviceIdentityKey is the Ed25519 key the device is registered with — the
@@ -414,16 +516,30 @@ func (s *Server) attestationStateOf(deviceID string) (map[string]any, error) {
 }
 
 // attestResponse is the record as the console reads it: the display status
-// and the chip short-hashes, never the raw chip keys.
+// and the chip short-hashes, never the raw chip keys. While two chips are on
+// record first_chip_hash names the one seen first.
 func attestResponse(rec *attestRecord, now time.Time) map[string]any {
 	out := map[string]any{"device_id": rec.DeviceID, "status": attestDisplayStatus(rec, now)}
+	first := ""
+	if rec.ChipPub != "" && rec.OtherChipPub != "" {
+		first = rec.ChipPub
+		// RFC 3339 in UTC sorts as text
+		if rec.OtherSince < rec.KnownSince {
+			first = rec.OtherChipPub
+		}
+	}
 	for key, val := range map[string]string{
 		"hostname":        rec.Hostname,
 		"chip_kind":       rec.ChipKind,
 		"chip_hash":       attestChipHash(rec.ChipPub),
 		"other_chip_hash": attestChipHash(rec.OtherChipPub),
+		"first_chip_hash": attestChipHash(first),
 		"known_since":     rec.KnownSince,
 		"other_since":     rec.OtherSince,
+		"chip_answered":   rec.ChipAnswered,
+		"chip_address":    rec.ChipAddress,
+		"other_answered":  rec.OtherAnswered,
+		"other_address":   rec.OtherAddress,
 		"last_verified":   rec.LastVerified,
 		"last_check":      rec.LastCheck,
 		"no_chip_since":   rec.NoChipSince,
@@ -545,6 +661,9 @@ func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
 	// tuple. Only a wrong/other-key binding is a failed binding.
 	bindingOK := idErr == nil && bytes.Equal(reportedIdentity, identity) &&
 		verifyP256(chipKey, attestBindingMessage(deviceID, identity, chipPub, att.BindingNonce), bindingSig)
+	// One spelling per key: base64 has more than one text for the same bytes
+	reported := base64.StdEncoding.EncodeToString(chipPub)
+	address := s.remoteIP(r)
 
 	s.applyReport(w, r, deviceID, func(rec *attestRecord) {
 		if hostname != "" {
@@ -561,10 +680,10 @@ func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
 		rec.ChipKind = att.ChipKind
 		switch {
 		case rec.ChipPub == "":
-			rec.ChipPub = att.ChipPub
-			rec.KnownSince = now.Format(time.RFC3339)
+			rec.setKnownChip(attestChip{Pub: reported, Since: now.Format(time.RFC3339), Address: address})
 			rec.Status = attestStatePending
-		case att.ChipPub == rec.ChipPub:
+		case reported == rec.ChipPub:
+			rec.ChipAddress = address
 			// The known chip reported. If a different chip is also on record,
 			// the original and a copy both answer as this device.
 			if rec.OtherChipPub != "" {
@@ -575,10 +694,20 @@ func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
 		default:
 			// A different chip: chip_changed until an administrator accepts
 			// it; a later report from the known chip turns this into
-			// two_computers (above).
-			rec.OtherChipPub = att.ChipPub
-			rec.OtherSince = now.Format(time.RFC3339)
-			rec.NewChipAnswered = false
+			// two_computers (above). A chip an administrator rejected is the
+			// second computer again, not a new mainboard.
+			if reported != rec.OtherChipPub {
+				other, wasRejected := rec.rejected(reported)
+				if !wasRejected {
+					other = attestChip{Pub: reported, Since: now.Format(time.RFC3339)}
+				}
+				rec.setOtherChip(other)
+				rec.NewChipAnswered = false
+				if wasRejected {
+					rec.TwoComputers = true
+				}
+			}
+			rec.OtherAddress = address
 			if !rec.TwoComputers {
 				rec.Status = attestStateChipChanged
 			}
@@ -689,8 +818,22 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 		writeInternalError(w, err, "load attestation record")
 		return
 	}
+	signedBy := func(chipPub string) bool {
+		key, err := parseChip(chipPub)
+		return err == nil && verifyP256(key, message, sig)
+	}
+	address := s.remoteIP(r)
 	verified, registered := false, false
 	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
+		verified, registered = false, false
+		// The answers of a rejected chip don't count: they neither fail the
+		// chosen one nor answer for it. Its next report brings the finding
+		// back.
+		for _, c := range rec.RejectedChips {
+			if c.Pub != rec.OtherChipPub && signedBy(c.Pub) {
+				return
+			}
+		}
 		rec.LastCheck = now.Format(time.RFC3339)
 		// The device answered a live challenge, whatever the outcome; clear any
 		// standing "Check now" so it does not keep opening the chip every poll.
@@ -700,25 +843,26 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 		if rec.Revoked {
 			return
 		}
+		// While chip_changed the app keeps proving. Nothing it answers
+		// verifies the device or fails it, only the administrator's accept
+		// ends that state.
+		changed := rec.Status == attestStateChipChanged && rec.OtherChipPub != "" && !rec.TwoComputers
 		switch {
-		case rec.Status == attestStateChipChanged && rec.OtherChipPub != "" && !rec.TwoComputers:
-			// While chip_changed the app keeps proving; check against the NEW
-			// reported key and note that the new chip answers — do not verify,
-			// only the administrator's accept does.
-			if key, perr := parseChip(rec.OtherChipPub); perr == nil && verifyP256(key, message, sig) {
-				rec.NewChipAnswered = true
-			}
-		case rec.ChipPub == "":
-			// Nothing bound to verify against.
-		default:
-			if key, perr := parseChip(rec.ChipPub); perr == nil && verifyP256(key, message, sig) {
+		case signedBy(rec.ChipPub):
+			rec.ChipAnswered, rec.ChipAddress = now.Format(time.RFC3339), address
+			if !changed {
 				verified = true
 				rec.LastVerified = now.Format(time.RFC3339)
 				rec.Status = attestStateVerified
-			} else {
-				// A valid nonce with a wrong signature is a failed proof.
-				rec.Status = attestStateFailed
 			}
+		case signedBy(rec.OtherChipPub):
+			rec.OtherAnswered, rec.OtherAddress = now.Format(time.RFC3339), address
+			rec.NewChipAnswered = changed
+		case changed, rec.ChipPub == "":
+			// Nothing bound to verify against.
+		default:
+			// A valid nonce with a wrong signature is a failed proof.
+			rec.Status = attestStateFailed
 		}
 	})
 	if err != nil {
@@ -739,7 +883,8 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 // handleListAttestations answers GET /api/attestation?limit=&offset=: the
 // attestation records of devices the caller may see, newest binding first.
 // chip_required marks a device without a proven chip whose organization
-// requires one.
+// requires one. While the server has no HTTPS the Linux and macOS devices that
+// never answered follow, with needs_https.
 func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) {
 	visible, err := s.visibleDeviceIDs(r)
 	if err != nil {
@@ -761,9 +906,11 @@ func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) 
 		knownSince string
 		answer     map[string]any
 	}
+	reported := make(map[string]bool, len(configs))
 	rows := make([]listed, 0, len(configs))
 	for _, c := range configs {
 		deviceID := strings.TrimPrefix(c.Key, attestConfigPrefix)
+		reported[deviceID] = true
 		if visible != nil && !visible[deviceID] {
 			continue
 		}
@@ -777,6 +924,23 @@ func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) 
 			answer["chip_required"] = true
 		}
 		rows = append(rows, listed{knownSince: rec.KnownSince, answer: answer})
+	}
+	if s.lacksHTTPS(r) {
+		peers, err := s.db.ListPeers(false)
+		if err != nil {
+			writeInternalError(w, err, "list devices")
+			return
+		}
+		for _, p := range peers {
+			if reported[p.ID] || visible != nil && !visible[p.ID] || !provesOverHTTPSOnly(p) {
+				continue
+			}
+			answer := needsHTTPSResponse(p)
+			if required[p.ID] {
+				answer["chip_required"] = true
+			}
+			rows = append(rows, listed{answer: answer})
+		}
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].knownSince > rows[j].knownSince })
 
@@ -797,7 +961,8 @@ func (s *Server) handleListAttestations(w http.ResponseWriter, r *http.Request) 
 }
 
 // handleGetAttestation answers GET /api/attestation/{id}: one device's
-// record, or {status:"unknown"} when it has none.
+// record, or {status:"unknown"} when it has none, with needs_https when it
+// can't answer because the server has no HTTPS.
 func (s *Server) handleGetAttestation(w http.ResponseWriter, r *http.Request) {
 	deviceID := strings.TrimSpace(r.PathValue("id"))
 	value, err := s.db.GetConfig(attestConfigPrefix + deviceID)
@@ -806,6 +971,17 @@ func (s *Server) handleGetAttestation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if value == "" {
+		if s.lacksHTTPS(r) {
+			p, err := s.db.GetPeer(deviceID)
+			if err != nil {
+				writeInternalError(w, err, "load device")
+				return
+			}
+			if p != nil && provesOverHTTPSOnly(p) {
+				writeJSON(w, http.StatusOK, needsHTTPSResponse(p))
+				return
+			}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"device_id": deviceID, "status": "unknown"})
 		return
 	}
@@ -817,6 +993,38 @@ func (s *Server) handleGetAttestation(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, attestResponse(rec, time.Now().UTC()))
 }
 
+// serverHTTPSKey holds what WithServerHTTPS says.
+type serverHTTPSKey struct{}
+
+// WithServerHTTPS tells the attestation answers of an in-process call whether
+// the apps reach this server over HTTPS, which the console knows.
+func WithServerHTTPS(ctx context.Context, on bool) context.Context {
+	return context.WithValue(ctx, serverHTTPSKey{}, on)
+}
+
+// lacksHTTPS reports whether the caller said that this server has no HTTPS and
+// the API port has none of its own.
+func (s *Server) lacksHTTPS(r *http.Request) bool {
+	on, told := r.Context().Value(serverHTTPSKey{}).(bool)
+	return told && !on && !s.cfg.APITLSEnabled()
+}
+
+// provesOverHTTPSOnly reports whether the device's app proves its chip only to
+// a server with HTTPS: on Linux and macOS. A device without a registered key,
+// such as an agent that is no NeoDesk app, proves none.
+func provesOverHTTPSOnly(p *db.Peer) bool {
+	family := osFamily(p)
+	return len(p.PK) == ed25519.PublicKeySize && (family == "linux" || family == "macos")
+}
+
+func needsHTTPSResponse(p *db.Peer) map[string]any {
+	out := map[string]any{"device_id": p.ID, "status": "unknown", "needs_https": true}
+	if p.Hostname != "" {
+		out["hostname"] = p.Hostname
+	}
+	return out
+}
+
 // handleSetAttestation answers PUT /api/attestation/{id} with
 // {action, chip_hash?}: an administrator's hand action, recorded in the audit
 // log on a change. Nobody but the chip can make a device "verified":
@@ -824,7 +1032,10 @@ func (s *Server) handleGetAttestation(w http.ResponseWriter, r *http.Request) {
 //	accept  accept the chip whose short hash is chip_hash — re-bind to it and
 //	        set pending; it verifies only once that chip answers a fresh
 //	        challenge. Valid only while chip_changed or two_computers, and
-//	        only for a chip the device actually reported (else 409).
+//	        only for a chip the device actually reported (else 409). While
+//	        two_computers it chooses the real computer: the answers of the
+//	        other chip no longer count, and its next report brings the
+//	        finding back.
 //	revoke  block the device; sticky.
 //	lift    lift a revoke; the device re-proves before it is green.
 //	clear   confirm a "reported without its security chip" finding, clearing
@@ -847,27 +1058,17 @@ func (s *Server) handleSetAttestation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Guard the actions whose precondition the admin must meet before the
-	// record is changed, reading the current record once.
-	guard, err := s.loadAttestRecord(deviceID)
-	if err != nil {
-		writeInternalError(w, err, "load attestation record")
-		return
-	}
-	var acceptTarget string
 	switch body.Action {
 	case "accept":
-		if !(guard.Status == attestStateChipChanged || guard.TwoComputers) {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "the device's chip has not changed"})
+		// Refused before the change, which would write a record for a
+		// device that has none
+		rec, err := s.loadAttestRecord(deviceID)
+		if err != nil {
+			writeInternalError(w, err, "load attestation record")
 			return
 		}
-		switch body.ChipHash {
-		case attestChipHash(guard.OtherChipPub):
-			acceptTarget = guard.OtherChipPub
-		case attestChipHash(guard.ChipPub):
-			acceptTarget = guard.ChipPub
-		default:
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "that chip is not the one the device reports now"})
+		if err := rec.accept(body.ChipHash, now); err != nil {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 			return
 		}
 	case "revoke", "lift", "clear":
@@ -876,7 +1077,9 @@ func (s *Server) handleSetAttestation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var refused error
 	rec, err := s.updateAttestRecord(deviceID, func(rec *attestRecord) {
+		refused = nil
 		switch body.Action {
 		case "revoke":
 			rec.Revoked = true
@@ -889,23 +1092,16 @@ func (s *Server) handleSetAttestation(w http.ResponseWriter, r *http.Request) {
 			rec.ReportedNoChip = false
 			rec.NoChipSince = ""
 		case "accept":
-			if acceptTarget != rec.ChipPub {
-				rec.ChipPub = acceptTarget
-				rec.KnownSince = now.Format(time.RFC3339)
-			}
-			rec.OtherChipPub = ""
-			rec.OtherSince = ""
-			rec.TwoComputers = false
-			rec.ReportedNoChip = false
-			rec.NoChipSince = ""
-			rec.NewChipAnswered = false
-			rec.LastVerified = ""
-			rec.Recheck = now.Format(time.RFC3339)
-			rec.Status = attestStatePending
+			// A report may have changed the record since the check above
+			refused = rec.accept(body.ChipHash, now)
 		}
 	})
 	if err != nil {
 		writeInternalError(w, err, "save attestation record")
+		return
+	}
+	if refused != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": refused.Error()})
 		return
 	}
 	after := displayNow(rec)

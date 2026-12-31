@@ -30,7 +30,8 @@ func (h *handlers) devicePolicy(w http.ResponseWriter, r *http.Request) {
 // the device's security-chip binding goes to the API server as
 // {platform_data}. The match guard in front made the text of device_id the
 // token's device id, which is always an id the API path takes. A device
-// with no chip reports too, with no attestation block (#5).
+// with no chip reports too, with no attestation block (#5). The device's own
+// address goes along, for the chip's record.
 //
 //	device_id missing or empty      400 {"error":"device_id required"}
 //	no answer from the API server   500 {"error":"Attestation report failed"}
@@ -46,7 +47,7 @@ func (h *handlers) report(w http.ResponseWriter, r *http.Request) {
 		data.Set("platform_data", parsed(body.Raw("platform_data")))
 	}
 	path := "/peers/" + goapi.EncodeURIComponent(kit.Device(r).DeviceID) + "/attestation"
-	resp, err := h.api.Request(r.Context(), http.MethodPost, path, goapipath.Body(data))
+	resp, err := h.api.Request(r.Context(), http.MethodPost, path, goapipath.Body(data), goapi.From(kit.ClientIP(r)))
 	if err != nil {
 		status, data := goapipath.FailureOf(err, "Attestation report failed")
 		goapipath.WriteJSON(w, r, status, data)
@@ -74,7 +75,7 @@ func (h *handlers) challenge(w http.ResponseWriter, r *http.Request) {
 
 // challengeAnswer answers POST /api/nd/attestation-challenge with
 // {nonce, signature}: the token's device's chip signature over the
-// challenge, passed on to the API server.
+// challenge, passed on to the API server with the device's own address.
 //
 //	no answer from the API server   500 {"error":"Attestation challenge failed"}
 //	any other failure               its status and body
@@ -85,7 +86,7 @@ func (h *handlers) challengeAnswer(w http.ResponseWriter, r *http.Request) {
 		"signature", parsed(body.Raw("signature")),
 	)
 	path := "/peers/" + goapi.EncodeURIComponent(kit.Device(r).DeviceID) + "/attestation/challenge"
-	resp, err := h.api.Request(r.Context(), http.MethodPost, path, goapipath.Body(data))
+	resp, err := h.api.Request(r.Context(), http.MethodPost, path, goapipath.Body(data), goapi.From(kit.ClientIP(r)))
 	if err != nil {
 		status, data := goapipath.FailureOf(err, "Attestation challenge failed")
 		goapipath.WriteJSON(w, r, status, data)

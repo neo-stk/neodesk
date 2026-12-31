@@ -14,7 +14,8 @@ import {
 	canRecheck,
 	canRevoke,
 	countParts,
-	sortRecords
+	sortRecords,
+	twoChips
 } from '../../../src/lib/rules/attestation.ts';
 import {
 	detailText,
@@ -281,6 +282,11 @@ describe('device identity', () => {
 		other_chip_hash: 'ef567890',
 		known_since: '',
 		other_since: '',
+		first_chip_hash: '',
+		chip_answered: '',
+		chip_address: '',
+		other_answered: '',
+		other_address: '',
 		no_chip_since: '',
 		last_verified: '',
 		last_check: ''
@@ -330,9 +336,53 @@ describe('device identity', () => {
 		expect(countParts(list)).toEqual({ danger: 3, warning: 4, pending: 1, none: 1, verified: 1 });
 	});
 
-	test('accept on a chip change or two computers (carrying the new chip hash); lift only a revoke', () => {
+	test('two computers: both chips, the one seen first in front', () => {
+		const r = {
+			...rec('two_computers'),
+			known_since: '2026-12-30T08:00:00Z',
+			chip_address: '192.0.2.10',
+			other_since: '2026-12-01T08:00:00Z',
+			other_answered: '2026-12-31T09:00:00Z',
+			other_address: '198.51.100.20',
+			first_chip_hash: 'ef567890'
+		};
+		expect(twoChips(r)).toEqual([
+			{
+				hash: 'ef567890',
+				firstSeen: '2026-12-01T08:00:00Z',
+				lastAnswered: '2026-12-31T09:00:00Z',
+				lastAddress: '198.51.100.20',
+				seenFirst: true
+			},
+			{
+				hash: 'abcd1234',
+				firstSeen: '2026-12-30T08:00:00Z',
+				lastAnswered: '',
+				lastAddress: '192.0.2.10',
+				seenFirst: false
+			}
+		]);
+		expect(twoChips({ ...r, first_chip_hash: 'abcd1234' })?.map((c) => c.hash)).toEqual([
+			'abcd1234',
+			'ef567890'
+		]);
+		expect(twoChips({ ...r, status: 'chip_changed' })).toBeNull();
+	});
+
+	test('no answer for want of HTTPS is not verified yet, and has nothing to check', () => {
+		const r = { ...rec('unknown'), needs_https: true };
+		expect(attStatus(r.status, false, true)).toEqual({
+			group: 'pending',
+			tone: 'neutral',
+			labelKey: 'attestation.needs_https'
+		});
+		expect(countParts([r, { ...r, chip_required: true }])).toMatchObject({ pending: 1, warning: 1, none: 0 });
+		expect(canRecheck(r)).toBe(false);
+	});
+
+	test('accept on a chip change (carrying the new chip hash), not between two computers; lift only a revoke', () => {
 		expect(canAccept(rec('chip_changed'))).toBe(true);
-		expect(canAccept(rec('two_computers'))).toBe(true);
+		expect(canAccept(rec('two_computers'))).toBe(false);
 		expect(canAccept(rec('verified'))).toBe(false);
 		expect(canAccept(rec('pending'))).toBe(false);
 		expect(acceptChipHash(rec('chip_changed'))).toBe('ef567890');

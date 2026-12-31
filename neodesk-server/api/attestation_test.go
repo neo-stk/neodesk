@@ -10,9 +10,11 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -689,4 +691,237 @@ func TestAttestationTwoInstancesOnePostgres(t *testing.T) {
 		t.Fatalf("Migrate: %v", err)
 	}
 	crossInstanceSequence(t, database)
+}
+
+// attCall posts body to a device handler as if the device called from address.
+func attCall(t *testing.T, srv *Server, deviceID, address string, h http.HandlerFunc, path string, body any) map[string]any {
+	t.Helper()
+	raw, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(raw))
+	req.SetPathValue("id", deviceID)
+	req.RemoteAddr = address + ":40000"
+	rec := httptest.NewRecorder()
+	h(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+	}
+	var out map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	return out
+}
+
+// attProveFrom is attProve from an address.
+func attProveFrom(t *testing.T, srv *Server, deviceID string, identity []byte, chip *softChip, address string) string {
+	t.Helper()
+	sig := chip.sign(t, attestBindingMessage(deviceID, identity, chip.pubSEC1(), "bind"))
+	attCall(t, srv, deviceID, address, srv.handlePostAttestation, "/api/peers/"+deviceID+"/attestation",
+		map[string]any{"platform_data": map[string]any{"attestation": map[string]any{
+			"chip_kind": "tpm", "chip_pub": chip.pubB64(), "ed25519_pub": base64.StdEncoding.EncodeToString(identity),
+			"binding_nonce": "bind", "binding_sig": base64.StdEncoding.EncodeToString(sig),
+		}}})
+	nonce, _ := attGetChallenge(t, srv, deviceID)
+	answer := chip.sign(t, attestChallengeMessage(deviceID, identity, nonce))
+	out := attCall(t, srv, deviceID, address, srv.handlePostAttestationChallenge, "/api/peers/"+deviceID+"/attestation/challenge",
+		map[string]string{"nonce": nonce, "signature": base64.StdEncoding.EncodeToString(answer)})
+	return out["status"].(string)
+}
+
+// attGet is one device's record as the console reads it.
+func attGet(t *testing.T, srv *Server, deviceID string, ctx context.Context) map[string]any {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/attestation/"+deviceID, nil).WithContext(ctx)
+	req.SetPathValue("id", deviceID)
+	rec := httptest.NewRecorder()
+	srv.handleGetAttestation(rec, req)
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	return out
+}
+
+// backdate moves the chips' first-seen times apart, since they count seconds.
+func backdate(t *testing.T, srv *Server, deviceID, known, other string) {
+	t.Helper()
+	if _, err := srv.updateAttestRecord(deviceID, func(rec *attestRecord) { rec.KnownSince, rec.OtherSince = known, other }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAttestationChooseTheRealComputer: while two computers answer, the
+// record tells them apart, an accept has to name one of the two, and whichever
+// is chosen verifies. The other one's answers no longer count, and its next
+// report brings the finding back, not a changed chip (#1465).
+func TestAttestationChooseTheRealComputer(t *testing.T) {
+	const early, late = "2026-12-01T08:00:00Z", "2026-12-30T08:00:00Z"
+	const atOriginal, atCopy = "192.0.2.10", "198.51.100.20"
+	for _, pickCopy := range []bool{false, true} {
+		t.Run(map[bool]string{false: "the known chip", true: "the other chip"}[pickCopy], func(t *testing.T) {
+			srv, id, identity := newAttestFixture(t)
+			original, clone := newSoftChip(t), newSoftChip(t)
+			attProveFrom(t, srv, id, identity, original, atOriginal)
+			attProveFrom(t, srv, id, identity, clone, atCopy)
+			if s := attProveFrom(t, srv, id, identity, original, atOriginal); s != attestStateTwoComputers {
+				t.Fatalf("both answered = %q, want two_computers", s)
+			}
+			backdate(t, srv, id, early, late)
+			// Another report doesn't make the copy look newer
+			if s := attProveFrom(t, srv, id, identity, clone, atCopy); s != attestStateTwoComputers {
+				t.Fatalf("the copy again = %q, want two_computers", s)
+			}
+
+			got := attGet(t, srv, id, context.Background())
+			originalHash, cloneHash := attestChipHash(original.pubB64()), attestChipHash(clone.pubB64())
+			for key, want := range map[string]any{
+				"chip_hash": originalHash, "known_since": early, "chip_address": atOriginal,
+				"other_chip_hash": cloneHash, "other_since": late, "other_address": atCopy,
+				"first_chip_hash": originalHash,
+			} {
+				if got[key] != want {
+					t.Errorf("%s = %v, want %v", key, got[key], want)
+				}
+			}
+			for _, key := range []string{"chip_answered", "other_answered"} {
+				if at, err := time.Parse(time.RFC3339, fmt.Sprint(got[key])); err != nil || time.Since(at) > time.Minute {
+					t.Errorf("%s = %v, want now", key, got[key])
+				}
+			}
+
+			for _, hash := range []string{"", attestChipHash(newSoftChip(t).pubB64())} {
+				if code, _ := attSetAction(t, srv, id, "accept", hash); code != http.StatusConflict {
+					t.Errorf("accept with the chip %q: %d, want 409", hash, code)
+				}
+			}
+			if s := attStatusOf(t, srv, id); s != attestStateTwoComputers {
+				t.Fatalf("after the refused accepts = %q, want two_computers", s)
+			}
+
+			chosen, rejected, chosenHash, rejectedHash, rejectedSince := original, clone, originalHash, cloneHash, late
+			if pickCopy {
+				chosen, rejected, chosenHash, rejectedHash, rejectedSince = clone, original, cloneHash, originalHash, early
+			}
+			if code, s := attSetAction(t, srv, id, "accept", chosenHash); code != http.StatusOK || s != attestStatePending {
+				t.Fatalf("choose: %d %q, want pending", code, s)
+			}
+			// An answer the rejected chip still had under way
+			nonce, _ := attGetChallenge(t, srv, id)
+			if v, s, _ := attAnswer(t, srv, id, identity, rejected, nonce); v || s != attestStatePending {
+				t.Errorf("an answer of the rejected chip: %v %q, want pending", v, s)
+			}
+			if _, recheck := attGetChallenge(t, srv, id); !recheck {
+				t.Error("an answer of the rejected chip must not count as the chosen one's")
+			}
+			if s := attProve(t, srv, id, identity, chosen); s != attestStateVerified {
+				t.Fatalf("the chosen chip proves itself = %q, want verified", s)
+			}
+
+			if s := attReport(t, srv, id, identity, rejected); s != attestStateTwoComputers {
+				t.Fatalf("the rejected chip reports again = %q, want two_computers", s)
+			}
+			got = attGet(t, srv, id, context.Background())
+			if got["chip_hash"] != chosenHash || got["other_chip_hash"] != rejectedHash || got["other_since"] != rejectedSince || got["first_chip_hash"] != originalHash {
+				t.Errorf("the finding is back with %v", got)
+			}
+
+			// Changing one's mind: the chip rejected before becomes the bound one
+			if code, _ := attSetAction(t, srv, id, "accept", rejectedHash); code != http.StatusOK {
+				t.Fatalf("choose the other one now: %d", code)
+			}
+			if s := attProve(t, srv, id, identity, rejected); s != attestStateVerified {
+				t.Errorf("the chip chosen in the end = %q, want verified", s)
+			}
+			if s := attReport(t, srv, id, identity, chosen); s != attestStateTwoComputers {
+				t.Errorf("the chip chosen before = %q, want two_computers", s)
+			}
+		})
+	}
+}
+
+// TestAttestationNewMainboardAfterAChoice: a chip nobody has seen is still a
+// changed chip after a choice, and accepting it works as before.
+func TestAttestationNewMainboardAfterAChoice(t *testing.T) {
+	srv, id, identity := newAttestFixture(t)
+	original, clone, mainboard := newSoftChip(t), newSoftChip(t), newSoftChip(t)
+	attProve(t, srv, id, identity, original)
+	attReport(t, srv, id, identity, clone)
+	attReport(t, srv, id, identity, original)
+	attSetAction(t, srv, id, "accept", attestChipHash(original.pubB64()))
+	attProve(t, srv, id, identity, original)
+	if s := attProve(t, srv, id, identity, mainboard); s != attestStateChipChanged {
+		t.Fatalf("a new chip = %q, want chip_changed", s)
+	}
+	if code, _ := attSetAction(t, srv, id, "accept", ""); code != http.StatusConflict {
+		t.Errorf("accept without a chip: %d, want 409", code)
+	}
+	if code, s := attSetAction(t, srv, id, "accept", attestChipHash(mainboard.pubB64())); code != http.StatusOK || s != attestStatePending {
+		t.Fatalf("accept the new chip: %d %q", code, s)
+	}
+	if s := attProve(t, srv, id, identity, mainboard); s != attestStateVerified {
+		t.Errorf("the new chip = %q, want verified", s)
+	}
+	if s := attReport(t, srv, id, identity, clone); s != attestStateTwoComputers {
+		t.Errorf("the copy rejected before = %q, want two_computers", s)
+	}
+}
+
+// TestAttestationSaysWhenItNeedsHTTPS: on a server without HTTPS the Linux
+// and macOS devices that never answered are listed with the reason. With
+// HTTPS, and for a caller that doesn't say, nothing changes.
+func TestAttestationSaysWhenItNeedsHTTPS(t *testing.T) {
+	database := testSetupDB(t)
+	srv := attestServer(t, database)
+	pub, _, err := ed25519.GenerateKey(cryptoRand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, p := range map[string]db.Peer{
+		"linuxbox":  {OS: "linux / Ubuntu 24.04", PK: pub, Hostname: "build"},
+		"macbook":   {OS: "Mac OS / 15.2", PK: pub},
+		"winbox":    {OS: "windows / 11", PK: pub},
+		"agentonly": {OS: "linux / Debian 12"},
+		"answered":  {OS: "linux / Debian 12", PK: pub},
+	} {
+		p.ID, p.UUID = id, "u-"+id
+		if err := database.UpsertPeer(&p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	attReport(t, srv, "answered", pub, nil)
+
+	admin := context.WithValue(context.Background(), ctxKeyRole, auth.RoleGlobalAdmin)
+	needing := func(ctx context.Context) (list []string, total int) {
+		rec := httptest.NewRecorder()
+		srv.handleListAttestations(rec, httptest.NewRequest(http.MethodGet, "/api/attestation", nil).WithContext(ctx))
+		var out struct {
+			Records []struct {
+				DeviceID   string `json:"device_id"`
+				Status     string `json:"status"`
+				NeedsHTTPS bool   `json:"needs_https"`
+			} `json:"records"`
+			Total int `json:"total"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range out.Records {
+			if r.NeedsHTTPS && r.Status == "unknown" {
+				list = append(list, r.DeviceID)
+			}
+		}
+		slices.Sort(list)
+		return list, out.Total
+	}
+	if got, total := needing(WithServerHTTPS(admin, false)); !slices.Equal(got, []string{"linuxbox", "macbook"}) || total != 3 {
+		t.Errorf("without HTTPS: %v of %d, want linuxbox and macbook of 3", got, total)
+	}
+	for name, ctx := range map[string]context.Context{"with HTTPS": WithServerHTTPS(admin, true), "not told": admin} {
+		if got, total := needing(ctx); len(got) != 0 || total != 1 {
+			t.Errorf("%s: %v of %d, want none of 1", name, got, total)
+		}
+	}
+	for id, want := range map[string]bool{"linuxbox": true, "winbox": false, "answered": false, "nobody": false} {
+		if got := attGet(t, srv, id, WithServerHTTPS(admin, false))["needs_https"] == true; got != want {
+			t.Errorf("%s needs HTTPS: %v, want %v", id, got, want)
+		}
+	}
 }

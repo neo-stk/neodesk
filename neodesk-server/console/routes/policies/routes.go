@@ -6,9 +6,11 @@
 package policies
 
 import (
+	"context"
 	"math"
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -19,6 +21,18 @@ type handlers struct {
 	api  *goapi.Client
 	log  *kit.Logger
 	info *serverinfo.Service
+	// https reports whether the apps can reach this server over HTTPS
+	https func() bool
+}
+
+// withHTTPS is the request's context with whether this server has HTTPS, for
+// the devices that prove their chip only over it. An administrator who came
+// over HTTPS shows that it has, also behind a proxy nobody set up here.
+func (h *handlers) withHTTPS(r *http.Request) context.Context {
+	if h.https == nil {
+		return r.Context()
+	}
+	return api.WithServerHTTPS(r.Context(), kit.Secure(r) || h.https())
 }
 
 // categories are the policies an organization has, each with its own
@@ -30,7 +44,7 @@ var categories = []string{"connection", "features", "security", "network", "upda
 // needs org.edit, as the API server asks for the same write. Clearing a
 // group (DELETE) is that write with an empty group.
 func Register(d *kit.Deps) {
-	h := &handlers{api: d.GoAPI, log: d.Log.Child("Policies"), info: d.ServerInfo}
+	h := &handlers{api: d.GoAPI, log: d.Log.Child("Policies"), info: d.ServerInfo, https: d.ServesHTTPS}
 	r := d.Router
 
 	r.Get("/api/panel/policies/{orgId}", h.read(""), d.RequireAuth, d.RequireAdmin)
@@ -174,7 +188,7 @@ func (h *handlers) attestations(w http.ResponseWriter, r *http.Request) {
 	}
 	offset = math.Max(0, math.Min(offset, maxOffset))
 	path := "/attestation?limit=" + goapipath.NumberText(limit) + "&offset=" + goapipath.NumberText(offset)
-	resp, err := h.api.Get(r.Context(), path)
+	resp, err := h.api.Get(h.withHTTPS(r), path)
 	if err == nil {
 		goapipath.WriteJSON(w, r, http.StatusOK, resp.Data())
 		return
@@ -228,7 +242,7 @@ func (h *handlers) attestation(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusBadRequest, goapipath.ErrorBody{Error: err.Error()})
 		return
 	}
-	resp, err := h.api.Get(r.Context(), "/attestation/"+goapi.EncodeURIComponent(device))
+	resp, err := h.api.Get(h.withHTTPS(r), "/attestation/"+goapi.EncodeURIComponent(device))
 	if err == nil {
 		goapipath.WriteJSON(w, r, http.StatusOK, resp.Data())
 		return
@@ -242,8 +256,9 @@ func (h *handlers) attestation(w http.ResponseWriter, r *http.Request) {
 }
 
 // setAttestation answers PUT /api/panel/attestation/{deviceId} with
-// {action}: an administrator accepts a device's new chip or revokes it. It
-// passes the body on to the API server's PUT /attestation.
+// {action, chip_hash?}: an administrator accepts a device's new chip, chooses
+// the real one of two computers or revokes the device. It passes the body on
+// to the API server's PUT /attestation.
 func (h *handlers) setAttestation(w http.ResponseWriter, r *http.Request) {
 	device, err := goapipath.AssertSafeAPIID(r.PathValue("deviceId"), "deviceId")
 	if err != nil {

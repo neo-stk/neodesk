@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
@@ -636,6 +637,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		opts.updaterOptions(&updates)
 	}
 	s.deps.Updater = updater.New(updates)
+	s.deps.ServesHTTPS = func() bool {
+		return s.net.cert != nil || strings.HasPrefix(strings.ToLower(s.deps.Mail.GetPanelBaseURL()), "https://")
+	}
 	s.deps.Mail = mail.New(mail.Options{
 		DB:          opts.Store,
 		Transport:   &mail.SMTP{},

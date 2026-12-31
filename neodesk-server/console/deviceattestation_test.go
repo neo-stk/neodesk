@@ -1,7 +1,12 @@
 package console
 
 import (
+	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"io"
@@ -70,6 +75,64 @@ func TestAttestationOnTheComputersPorts(t *testing.T) {
 				t.Errorf("the challenge isn't signed by the server: %d %s %v", res.StatusCode, body, res.Header)
 			}
 		})
+	}
+}
+
+// TestTheRecordSaysWhereAChipReportedFrom: the console asks the API server in
+// this process, and the record still has the computer's own address, by which
+// an administrator tells two computers apart. A Linux computer that never
+// answered says why, on this console without HTTPS (#1465).
+func TestTheRecordSaysWhereAChipReportedFrom(t *testing.T) {
+	const from, silent = "192.0.2.10", "900100003"
+	w, _, apiSrv := computerChatWorld(t)
+	db, ctx := w.s.Deps().Store, context.Background()
+	identity, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE peers SET pk = ? WHERE id = ?`, []byte(identity), chatDevice); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO peers (id, pk, os) VALUES (?, ?, 'linux / Debian 12')`, silent, []byte(identity)); err != nil {
+		t.Fatal(err)
+	}
+	chip, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := chip.PublicKey.ECDH()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := base64.StdEncoding.EncodeToString
+	digest := sha256.Sum256([]byte(strings.Join([]string{"nd-attest-bind-v1", chatDevice, text(identity), text(public.Bytes()), "bind"}, "\n")))
+	r, s, err := ecdsa.Sign(rand.Reader, chip, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature := append(r.FillBytes(make([]byte, 32)), s.FillBytes(make([]byte, 32))...)
+	req := httptest.NewRequest("POST", "/api/nd/attestation", strings.NewReader(`{"device_id":"`+chatDevice+`","platform_data":{"attestation":{"chip_kind":"tpm","chip_pub":"`+
+		text(public.Bytes())+`","ed25519_pub":"`+text(identity)+`","binding_nonce":"bind","binding_sig":"`+text(signature)+`"}}}`))
+	req.RemoteAddr = from + ":40000"
+	req.Header.Set("Authorization", "Bearer "+chatDeviceToken)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	apiSrv.ListenerHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"pending"`) {
+		t.Fatalf("the report: %d %s", rec.Code, rec.Body.String())
+	}
+
+	admin := w.agent().signIn("admin")
+	if res := admin.get("/api/panel/attestation/" + chatDevice); !strings.Contains(res.body, `"chip_address":"`+from+`"`) {
+		t.Errorf("the record: %d %s, want the address %s", res.status, res.body, from)
+	}
+	for _, path := range []string{"/api/panel/attestation", "/api/panel/attestation/" + silent} {
+		if res := admin.get(path); !strings.Contains(res.body, `"needs_https":true`) || !strings.Contains(res.body, silent) {
+			t.Errorf("%s: %d %s, want that %s needs HTTPS", path, res.status, res.body, silent)
+		}
+	}
+	if res := admin.do("PUT", "/api/panel/attestation/"+chatDevice, `{"action":"accept"}`, "Content-Type", "application/json", "X-CSRF-Token", admin.csrf()); res.status != http.StatusConflict {
+		t.Errorf("accept while nothing changed: %d %s, want 409", res.status, res.body)
 	}
 }
 

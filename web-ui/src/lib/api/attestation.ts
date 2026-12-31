@@ -4,7 +4,8 @@
  *
  * Verified belongs to the chip, not to an administrator: the only hand
  * actions are accepting a device's new chip (after a chip change, carrying
- * the short hash the admin saw), revoking a device, and lifting a revoke.
+ * the short hash the admin saw), choosing the real one of two computers (the
+ * same call with its chip's hash), revoking a device, and lifting a revoke.
  * "Check now" asks a device to prove its chip before its next daily proof.
  */
 
@@ -25,16 +26,38 @@ export const AttestationRecord = v.looseObject({
 	other_chip_hash: Str,
 	known_since: Str,
 	other_since: Str,
+	/** Which of the two chips was seen first */
+	first_chip_hash: Str,
+	/** When the known chip last answered a challenge, and from where it last called */
+	chip_answered: Str,
+	chip_address: Str,
+	other_answered: Str,
+	other_address: Str,
 	no_chip_since: Str,
 	last_verified: Str,
 	last_check: Str,
 	/** Without a proven chip while its organization requires one */
-	chip_required: v.optional(v.boolean())
+	chip_required: v.optional(v.boolean()),
+	/** Never answered: its app needs HTTPS for this, which the server doesn't have */
+	needs_https: v.optional(v.boolean())
 });
 export type AttestationRecord = v.InferOutput<typeof AttestationRecord>;
 
+/** The most records the server gives at once */
+const PAGE = 200;
+
+/** Every record: a finding must not hide behind the first page */
 export async function listAttestation(signal?: AbortSignal): Promise<AttestationRecord[]> {
-	return api(listIn(AttestationRecord, 'records', 'data'), '/api/panel/attestation', { signal });
+	const all: AttestationRecord[] = [];
+	for (;;) {
+		const page = await api(
+			listIn(AttestationRecord, 'records', 'data'),
+			`/api/panel/attestation?limit=${PAGE}&offset=${all.length}`,
+			{ signal }
+		);
+		all.push(...page);
+		if (page.length < PAGE) return all;
+	}
 }
 
 /**

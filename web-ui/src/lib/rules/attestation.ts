@@ -20,8 +20,14 @@ export interface AttStatus {
 
 const norm = (raw: string) => (raw || 'pending').toLowerCase().replace(/-/g, '_');
 
-export function attStatus(raw: string, chipRequired = false): AttStatus {
+export function attStatus(raw: string, chipRequired = false, needsHttps = false): AttStatus {
 	const s = norm(raw);
+	if (needsHttps)
+		return {
+			group: 'pending',
+			tone: chipRequired ? 'warning' : 'neutral',
+			labelKey: 'attestation.needs_https'
+		};
 	if (s === 'verified' || s === 'trusted')
 		return { group: 'verified', tone: 'good', labelKey: 'attestation.verified' };
 	if (s === 'two_computers')
@@ -42,12 +48,40 @@ export function attStatus(raw: string, chipRequired = false): AttStatus {
 }
 
 /**
- * "Accept the new chip" is offered while a chip changed or two computers
- * answer; nobody can hand a device verified. It carries the new chip's
- * short hash.
+ * "Accept the new chip" is offered while a chip changed; nobody can hand a
+ * device verified. It carries the new chip's short hash. While two computers
+ * answer, the administrator chooses between them instead (twoChips).
  */
-export const canAccept = (r: AttestationRecord) =>
-	!!r.device_id && (norm(r.status) === 'chip_changed' || norm(r.status) === 'two_computers');
+export const canAccept = (r: AttestationRecord) => !!r.device_id && norm(r.status) === 'chip_changed';
+
+/** One of the two chips that answer as a device */
+export interface ReportedChip {
+	hash: string;
+	firstSeen: string;
+	lastAnswered: string;
+	lastAddress: string;
+	seenFirst: boolean;
+}
+
+/** The two chips of a device two computers answer as, the one seen first in front; null for any other */
+export function twoChips(r: AttestationRecord): [ReportedChip, ReportedChip] | null {
+	if (!r.device_id || norm(r.status) !== 'two_computers' || !r.chip_hash || !r.other_chip_hash) return null;
+	const known: ReportedChip = {
+		hash: r.chip_hash,
+		firstSeen: r.known_since,
+		lastAnswered: r.chip_answered,
+		lastAddress: r.chip_address,
+		seenFirst: r.first_chip_hash === r.chip_hash
+	};
+	const other: ReportedChip = {
+		hash: r.other_chip_hash,
+		firstSeen: r.other_since,
+		lastAnswered: r.other_answered,
+		lastAddress: r.other_address,
+		seenFirst: r.first_chip_hash === r.other_chip_hash
+	};
+	return other.seenFirst ? [other, known] : [known, other];
+}
 
 /** The chip the accept action names: the new (other) chip the device reports. */
 export const acceptChipHash = (r: AttestationRecord) => r.other_chip_hash || '';
@@ -60,7 +94,7 @@ export const canClear = (r: AttestationRecord) => !!r.device_id && norm(r.status
 
 /** "Check now" needs a chip to prove; a no-chip device has none. */
 export const canRecheck = (r: AttestationRecord) =>
-	!!r.device_id && attStatus(r.status).group !== 'none' && norm(r.status) !== 'revoked';
+	!!r.device_id && !r.needs_https && attStatus(r.status).group !== 'none' && norm(r.status) !== 'revoked';
 
 const ORDER: Record<AttGroup, number> = { failed: 0, pending: 1, none: 2, verified: 3 };
 
@@ -78,7 +112,7 @@ export type AttPart = 'danger' | 'warning' | 'pending' | 'none' | 'verified';
 export function countParts(list: readonly AttestationRecord[]): Record<AttPart, number> {
 	const n = { danger: 0, warning: 0, pending: 0, none: 0, verified: 0 };
 	for (const r of list) {
-		const { group, tone } = attStatus(r.status, r.chip_required);
+		const { group, tone } = attStatus(r.status, r.chip_required, r.needs_https);
 		if (tone === 'danger' || tone === 'warning') n[tone]++;
 		else if (group !== 'failed') n[group]++;
 	}
