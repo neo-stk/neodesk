@@ -80,6 +80,7 @@ var guardPaths = []struct {
 	// (DG6); the device routes beside them have no rule
 	{"/api/nd/policies", "dataguard"}, {"/api/nd/policies/7", "dataguard"}, {"/api/nd/events", "dataguard"},
 	{"/api/nd/stats", "dataguard"}, {"/api/nd/dlp-policies", ""}, {"/api/nd/dlp-events", ""}, {"/api/nd/policiesx", ""},
+	{"/api/nd/dlp-policies/report", ""}, {"/api/dataguard/reports", "dataguard"},
 	{"/api/nd/statistics", ""},
 
 	// the second mount below /api/nd of the registration routes (PA15); the

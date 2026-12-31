@@ -1,10 +1,12 @@
 // Package dataguard holds the data loss prevention routes: the policies
 // that say what devices watch (USB sticks, file operations) and the
 // events devices reported. The group is mounted twice, at
-// /api/dataguard and at /api/nd, and every route answers at both.
+// /api/dataguard and at /api/nd, and every route of Register answers at
+// both. What the devices say about the rules is in reports.go.
 //
 // The two routes for devices, GET dlp-policies and POST dlp-events, take
-// a device token instead of a session (device.go).
+// a device token instead of a session (device.go). The apps call them at
+// the server's API port, which hands them here (api/device_chat.go).
 package dataguard
 
 import (
@@ -23,21 +25,27 @@ import (
 
 type handlers struct {
 	db  *store.DB
+	api *goapi.Client
 	log *kit.Logger
 	// scope is the device scope of the account of a request, nil when it
 	// sees every device
 	scope func(r *http.Request) (*access.DeviceScope, error)
 }
 
-// Register adds the group's routes below the mount.
-func Register(d *kit.Deps) {
-	h := &handlers{db: d.Store, log: d.Log.Child("DataGuard")}
+func newHandlers(d *kit.Deps) *handlers {
+	h := &handlers{db: d.Store, api: d.GoAPI, log: d.Log.Child("DataGuard")}
 	h.scope = func(r *http.Request) (*access.DeviceScope, error) {
 		ctx := r.Context()
 		return d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {
 			return d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
 		})
 	}
+	return h
+}
+
+// Register adds the group's routes below the mount.
+func Register(d *kit.Deps) {
+	h := newHandlers(d)
 	r := d.Router
 	r.Get("/policies", h.policies, d.RequireAuth, d.RequirePermission("device.view"))
 	r.Get("/policies/{id}", h.policy, d.RequireAuth, d.RequirePermission("device.view"))
@@ -46,8 +54,8 @@ func Register(d *kit.Deps) {
 	r.Delete("/policies/{id}", h.remove, d.RequireAuth, d.RequirePermission("server.config"))
 	r.Get("/events", h.events, d.RequireAuth, d.RequirePermission("audit.view"))
 	r.Get("/stats", h.stats, d.RequireAuth, d.RequirePermission("audit.view"))
-	r.Get("/dlp-policies", h.activePolicies, d.RequireDeviceToken)
-	r.Post("/dlp-events", h.report, d.RequireDeviceToken)
+	r.Get("/dlp-policies", h.activePolicies, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("dlp-policies"))
+	r.Post("/dlp-events", h.report, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 }
 
 // failure is the group's error answer: {"error":"..."}.
@@ -175,13 +183,21 @@ func checkMembers(w http.ResponseWriter, r *http.Request, texts []string, nullab
 			return false
 		}
 	}
+	if show := jsbind.Of(body.Get("show_file_names")); !show.IsUndefined() {
+		if _, ok := flag(show); !ok {
+			fail(w, r, http.StatusBadRequest, "Invalid show_file_names")
+			return false
+		}
+	}
 	return true
 }
 
 // create answers POST policies with the body
-// {name, description?, policy_type?, action?, scope?, enabled?, rules?}:
-// a name that is text, the other texts text or null (null takes the
-// default), enabled a flag (without it a policy is on) and rules a list.
+// {name, description?, policy_type?, action?, scope?, show_file_names?,
+// enabled?, rules?}: a name that is text, the other texts text or null
+// (null takes the default), show_file_names and enabled flags (without
+// enabled a policy is on, without show_file_names it is off) and rules a
+// list.
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	name, isText := body.String("name")
@@ -204,15 +220,20 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		on, _ = flag(enabled)
 	}
 	enabled := h.enabledFlag(on)
+	showNames := false
+	if show := jsbind.Of(body.Get("show_file_names")); !show.IsUndefined() {
+		showNames, _ = flag(show)
+	}
 	empty := jsbind.String("")
 	policy, err := createPolicy(r.Context(), h.db, newPolicy{
-		Name:        jsbind.String(name),
-		Description: jsbind.Of(body.Get("description")).Or(empty),
-		PolicyType:  jsbind.Of(body.Get("policy_type")).Or(empty),
-		Action:      jsbind.Of(body.Get("action")).Or(jsbind.String("log")),
-		Scope:       jsbind.Of(body.Get("scope")).Or(empty),
-		Enabled:     enabled,
-		Rules:       rulesText(rules),
+		Name:          jsbind.String(name),
+		Description:   jsbind.Of(body.Get("description")).Or(empty),
+		PolicyType:    jsbind.Of(body.Get("policy_type")).Or(empty),
+		Action:        jsbind.Of(body.Get("action")).Or(jsbind.String("log")),
+		Scope:         jsbind.Of(body.Get("scope")).Or(empty),
+		ShowFileNames: h.enabledFlag(showNames),
+		Enabled:       enabled,
+		Rules:         rulesText(rules),
 	})
 	if err != nil {
 		h.log.Error("POST /policies error:", err)
@@ -224,8 +245,8 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 
 // update answers PATCH policies/{id}: every member of the body that names
 // a column is written: a name that is text, the other texts text (scope
-// also null), enabled a flag and rules a list. A body that names none
-// answers the policy as it is.
+// also null), show_file_names and enabled flags and rules a list. A body
+// that names none answers the policy as it is.
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	id, ok := policyID(r)
 	if !ok {
@@ -268,6 +289,10 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if body.Has("enabled") {
 		on, _ := flag(jsbind.Of(body.Get("enabled")))
 		changes = append(changes, change{"enabled", h.enabledFlag(on)})
+	}
+	if body.Has("show_file_names") {
+		on, _ := flag(jsbind.Of(body.Get("show_file_names")))
+		changes = append(changes, change{"show_file_names", h.enabledFlag(on)})
 	}
 	if !rules.IsUndefined() {
 		changes = append(changes, change{"rules", rulesText(rules)})

@@ -983,6 +983,7 @@ func (s *Server) routes() *http.ServeMux {
 	s.fleetRoutes(mux)
 	// What devices may use (resource_control.go)
 	s.resourceControlRoutes(mux)
+	s.dlpReportRoutes(mux)
 
 	s.consoleLoginRoutes(mux)
 

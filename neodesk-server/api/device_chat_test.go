@@ -112,6 +112,15 @@ func TestTheDevicePolicyGoesToTheConsole(t *testing.T) {
 		"/api/nd/resource-policy/report": true,
 		"/api/nd/resource-policy/events": true,
 		"/api/nd/resource-policy/x":      false,
+		"/api/nd/dlp-policies":           true,
+		"/api/nd/dlp-policies/1":         false,
+		"/api/nd/dlp-policies/report":    true,
+		"/api/dataguard/reports":         false,
+		"/api/nd/dlp-events":             true,
+		"/api/nd/dlp-events/":            false,
+		"/api/nd/policies":               false,
+		"/api/nd/events":                 false,
+		"/api/dataguard/dlp-policies":    false,
 	} {
 		chat, socket := deviceChatRequest(httptest.NewRequest("GET", path, nil))
 		if chat != want || socket {

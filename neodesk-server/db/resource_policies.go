@@ -13,12 +13,15 @@ import (
 // (scope_id "") are the server's default, which a device follows for
 // every kind it has no rule of its own for. Scope "report" rows are what
 // a device last reported about the rules it follows, one per kind
-// (scope_id is its ID); they follow the device like its own rules.
+// (scope_id is its ID); they follow the device like its own rules. So do
+// the scope "dlp_report" rows, what a device last reported about the Data
+// protection rules (#1464), one per type of rule.
 
 const (
-	ResourceScopeDevice  = "device"
-	ResourceScopeDefault = "default"
-	ResourceScopeReport  = "report"
+	ResourceScopeDevice    = "device"
+	ResourceScopeDefault   = "default"
+	ResourceScopeReport    = "report"
+	ResourceScopeDLPReport = "dlp_report"
 )
 
 // ResourcePolicy is one kind of rule of a device or of the default.
@@ -259,7 +262,7 @@ func migrateResourcePolicyUnits(store resourcePolicyStore) error {
 		return fmt.Errorf("db: read resource policies: %w", err)
 	}
 	for _, p := range list {
-		if p.Scope == ResourceScopeReport {
+		if p.Scope == ResourceScopeReport || p.Scope == ResourceScopeDLPReport {
 			continue
 		}
 		settings, changed := resourceSettingsWithUnits(p.Kind, p.Settings)

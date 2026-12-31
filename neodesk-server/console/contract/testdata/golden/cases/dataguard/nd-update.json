@@ -127,6 +127,7 @@
      "policy_type": "usb",
      "rules": [],
      "scope": "all",
+     "show_file_names": 0,
      "updated_at": "<volatile>"
     }
    }
@@ -178,6 +179,7 @@
      "policy_type": "usb",
      "rules": [],
      "scope": "all",
+     "show_file_names": 0,
      "updated_at": "<volatile>"
     }
    }
@@ -229,6 +231,7 @@
      "policy_type": "usb",
      "rules": [],
      "scope": "all",
+     "show_file_names": 0,
      "updated_at": "<volatile>"
     }
    }

@@ -308,6 +308,8 @@ var laterColumns = []laterColumn{
 		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
 	{"users", "sso_subject", "type=TEXT notnull=0 default=NULL pk=0", "sso_subject TEXT DEFAULT NULL",
 		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"dlp_policies", "show_file_names", "type=INTEGER notnull=0 default=0 pk=0", "show_file_names INTEGER DEFAULT 0",
+		`type=boolean notnull=false default=false identity="" generated=""`, "0", "false", ""},
 }
 
 // withLaterRows is a snapshot's rows as Migrate leaves them: every row of

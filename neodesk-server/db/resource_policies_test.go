@@ -125,42 +125,44 @@ func TestResourcePolicyDeleteOneKind(t *testing.T) {
 	})
 }
 
-// TestResourceReportsFollowTheDevice (#481): what a device reported about
-// its rules goes with a permanent delete and moves with an ID change,
+// TestResourceReportsFollowTheDevice (#481, #1464): what a device reported
+// about its resource rules and the Data protection rules goes with a permanent delete and moves with an ID change,
 // replacing what the new ID had, on SQLite and PostgreSQL.
 func TestResourceReportsFollowTheDevice(t *testing.T) {
-	freshStores(t, func(t *testing.T, database Database) {
-		for _, id := range []string{"RULES001", "RULES002", "RULES003"} {
-			if err := database.UpsertPeer(&Peer{ID: id, UUID: "u-" + id}); err != nil {
+	for _, scope := range []string{ResourceScopeReport, ResourceScopeDLPReport} {
+		freshStores(t, func(t *testing.T, database Database) {
+			for _, id := range []string{"RULES001", "RULES002", "RULES003"} {
+				if err := database.UpsertPeer(&Peer{ID: id, UUID: "u-" + id}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for id, state := range map[string]string{"RULES001": "a", "RULES002": "b", "RULES003": "c", "RULES009": "left over"} {
+				if err := database.ReplaceResourcePolicies(scope, id, []*ResourcePolicy{
+					{Kind: "usb", Settings: `{"state":"` + state + `"}`},
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := database.HardDeletePeer("RULES001"); err != nil {
 				t.Fatal(err)
 			}
-		}
-		for id, state := range map[string]string{"RULES001": "a", "RULES002": "b", "RULES003": "c", "RULES009": "left over"} {
-			if err := database.ReplaceResourcePolicies(ResourceScopeReport, id, []*ResourcePolicy{
-				{Kind: "usb", Settings: `{"state":"` + state + `"}`},
-			}); err != nil {
+			if got := resourceKinds(t, database, scope, "RULES001"); got != "" {
+				t.Errorf("a permanently deleted device keeps its report %q", got)
+			}
+			if err := database.ChangePeerID("RULES002", "RULES009", "test"); err != nil {
 				t.Fatal(err)
 			}
-		}
-		if err := database.HardDeletePeer("RULES001"); err != nil {
-			t.Fatal(err)
-		}
-		if got := resourceKinds(t, database, ResourceScopeReport, "RULES001"); got != "" {
-			t.Errorf("a permanently deleted device keeps its report %q", got)
-		}
-		if err := database.ChangePeerID("RULES002", "RULES009", "test"); err != nil {
-			t.Fatal(err)
-		}
-		if got, want := resourceKinds(t, database, ResourceScopeReport, "RULES009"), `usb={"state":"b"} by `; got != want {
-			t.Errorf("after an ID change the new ID has %q, want %q", got, want)
-		}
-		if got := resourceKinds(t, database, ResourceScopeReport, "RULES002"); got != "" {
-			t.Errorf("after an ID change the old ID keeps %q", got)
-		}
-		if got, want := resourceKinds(t, database, ResourceScopeReport, "RULES003"), `usb={"state":"c"} by `; got != want {
-			t.Errorf("another device's report is %q, want %q", got, want)
-		}
-	})
+			if got, want := resourceKinds(t, database, scope, "RULES009"), `usb={"state":"b"} by `; got != want {
+				t.Errorf("after an ID change the new ID has %q, want %q", got, want)
+			}
+			if got := resourceKinds(t, database, scope, "RULES002"); got != "" {
+				t.Errorf("after an ID change the old ID keeps %q", got)
+			}
+			if got, want := resourceKinds(t, database, scope, "RULES003"), `usb={"state":"c"} by `; got != want {
+				t.Errorf("another device's report is %q, want %q", got, want)
+			}
+		})
+	}
 }
 
 // TestResourcePolicyUnitsAreRenamed: rules stored before the field names

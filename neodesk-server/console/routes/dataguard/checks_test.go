@@ -200,8 +200,8 @@ func TestActivePoliciesSkipABadRow(t *testing.T) {
 		}
 		got := w.Do(replay.Request{Path: "/api/nd/dlp-policies", Headers: map[string]string{"Authorization": "Bearer tok-device-a"}})
 		// Each with its transfer type, action and scope (L413); none set is
-		// "", "log" and every device
-		want := `[{"id":1,"name":"list","policy_type":"","action":"log","scope":"","rules":[1]},{"id":2,"name":"broken","policy_type":"","action":"log","scope":"","rules":[]},{"id":3,"name":"object","policy_type":"","action":"log","scope":"","rules":[]}]`
+		// "", "log" and every device, and show_file_names off (#1464)
+		want := `[{"id":1,"name":"list","policy_type":"","action":"log","scope":"","show_file_names":false,"rules":[1]},{"id":2,"name":"broken","policy_type":"","action":"log","scope":"","show_file_names":false,"rules":[]},{"id":3,"name":"object","policy_type":"","action":"log","scope":"","show_file_names":false,"rules":[]}]`
 		if got.Status != 200 || got.Body != want {
 			t.Errorf("the policies of a device: %d %s, want %s", got.Status, got.Body, want)
 		}
@@ -301,6 +301,42 @@ func TestEventFiltersAreChecked(t *testing.T) {
 			if got.Status != 200 || strings.Join(ids, " ") != want {
 				t.Errorf("events?%s: %d %q, want 200 %q: %s", query, got.Status, strings.Join(ids, " "), want, got.Body)
 			}
+		}
+	})
+}
+
+// show_file_names is off by default, a flag on create and in a change, and
+// a device gets it with its policies (#1464).
+func TestShowFileNames(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := replay.NewWorld(t, db, nil)
+		off, on := db.Pick("0", "false"), db.Pick("1", "true")
+		post := func(body string) replay.Answer {
+			return w.Do(replay.Request{Role: "admin", Method: "POST", Path: "/api/dataguard/policies", Body: replay.Text(body)})
+		}
+		if got := post(`{"name":"files"}`); got.Status != 201 || !strings.Contains(got.Body, `"scope":"","show_file_names":`+off+`,`) {
+			t.Fatalf("off by default: %d %s", got.Status, got.Body)
+		}
+		if got := post(`{"name":"named","show_file_names":true}`); got.Status != 201 || !strings.Contains(got.Body, `"show_file_names":`+on+`,`) {
+			t.Fatalf("on when asked: %d %s", got.Status, got.Body)
+		}
+		for _, bad := range []string{`"yes"`, `2`, `null`, `[]`, `{}`, `1.5`} {
+			if got := post(`{"name":"bad","show_file_names":` + bad + `}`); got.Status != 400 || got.Body != `{"error":"Invalid show_file_names"}` {
+				t.Errorf("show_file_names %s: %d %s, want 400", bad, got.Status, got.Body)
+			}
+		}
+		patch := w.Do(replay.Request{Role: "admin", Method: "PATCH", Path: "/api/nd/policies/2", Body: replay.Text(`{"show_file_names":false}`)})
+		if patch.Status != 200 || !strings.Contains(patch.Body, `"show_file_names":`+off+`,`) {
+			t.Errorf("a change turns it off: %d %s", patch.Status, patch.Body)
+		}
+		w.Exec("INSERT INTO access_tokens (token, token_hash, user_id, client_id, expires_at, token_kind) VALUES (?, ?, 5, 'device-a', '2999-01-01 00:00:00', 'device')",
+			[]any{"tok-device-a", "a70dc32ded6e642ec955672a88edb7cc9d6d9e2abb6bf78146a63491adb24155"})
+		w.Exec("UPDATE dlp_policies SET show_file_names = ? WHERE id = 1", []any{db.Pick("1", "true")})
+		got := w.Do(replay.Request{Path: "/api/nd/dlp-policies", Headers: map[string]string{"Authorization": "Bearer tok-device-a"}})
+		want := `[{"id":1,"name":"files","policy_type":"","action":"log","scope":"","show_file_names":true,"rules":[]},` +
+			`{"id":2,"name":"named","policy_type":"","action":"log","scope":"","show_file_names":false,"rules":[]}]`
+		if got.Status != 200 || got.Body != want {
+			t.Errorf("the device's policies: %d %s, want %s", got.Status, got.Body, want)
 		}
 	})
 }

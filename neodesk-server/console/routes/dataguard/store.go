@@ -23,7 +23,7 @@ import (
 // table.
 
 // policyColumns are the columns of a policy in the order they go out.
-const policyColumns = "id, name, description, policy_type, action, scope, enabled, rules, created_at, updated_at"
+const policyColumns = "id, name, description, policy_type, action, scope, show_file_names, enabled, rules, created_at, updated_at"
 
 // row is a row with its columns in order, each as it goes into JSON.
 type row struct {
@@ -80,8 +80,8 @@ const (
 
 var columnKinds = map[string]columnKind{
 	"created_at": timeColumn, "updated_at": timeColumn,
-	"enabled": flagColumn,
-	"rules":   documentColumn, "details": documentColumn,
+	"enabled": flagColumn, "show_file_names": flagColumn,
+	"rules": documentColumn, "details": documentColumn,
 }
 
 // document is a JSON column as the driver handed it over: NULL, the text
@@ -280,13 +280,13 @@ func onePolicy(ctx context.Context, db *store.DB, doing, query string, args ...a
 // replaced by their defaults already; Enabled is the flag as the database
 // takes it.
 type newPolicy struct {
-	Name, Description, PolicyType, Action, Scope, Enabled, Rules jsbind.Value
+	Name, Description, PolicyType, Action, Scope, ShowFileNames, Enabled, Rules jsbind.Value
 }
 
 // createPolicy inserts a policy and returns its row.
 func createPolicy(ctx context.Context, db *store.DB, data newPolicy) (*row, error) {
-	const insert = "INSERT INTO dlp_policies (name, description, policy_type, action, scope, enabled, rules) VALUES (?, ?, ?, ?, ?, ?, ?)"
-	args, err := jsbind.Args(db.Dialect(), 7, data.Name, data.Description, data.PolicyType, data.Action, data.Scope, data.Enabled, data.Rules)
+	const insert = "INSERT INTO dlp_policies (name, description, policy_type, action, scope, show_file_names, enabled, rules) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+	args, err := jsbind.Args(db.Dialect(), 8, data.Name, data.Description, data.PolicyType, data.Action, data.Scope, data.ShowFileNames, data.Enabled, data.Rules)
 	if err != nil {
 		return nil, fmt.Errorf("create policy: %w", err)
 	}
@@ -498,12 +498,15 @@ func countEventsPerPolicy(ctx context.Context, db *store.DB, scope *access.Devic
 // (scope, device ids separated by commas, empty for all), which the page
 // says devices go by (L413).
 type activePolicy struct {
-	ID         jsbind.Cell     `json:"id"`
-	Name       jsbind.Cell     `json:"name"`
-	PolicyType string          `json:"policy_type"`
-	Action     string          `json:"action"`
-	Scope      string          `json:"scope"`
-	Rules      json.RawMessage `json:"rules"`
+	ID         jsbind.Cell `json:"id"`
+	Name       jsbind.Cell `json:"name"`
+	PolicyType string      `json:"policy_type"`
+	Action     string      `json:"action"`
+	Scope      string      `json:"scope"`
+	// ShowFileNames: the device puts the first file names into a block or
+	// log event only when it is on (#1464).
+	ShowFileNames bool            `json:"show_file_names"`
+	Rules         json.RawMessage `json:"rules"`
 }
 
 // cutPolicy is a stored policy as an account with a device scope sees it:
@@ -558,7 +561,7 @@ func isOn(enabled jsbind.Value) bool {
 // JSON, go out as no rules. A policy without a transfer type or action
 // goes out with "" and "log".
 func listActivePolicies(ctx context.Context, db *store.DB, deviceID string) ([]activePolicy, error) {
-	rows, err := store.Select(ctx, db, "SELECT id, name, enabled, rules, policy_type, action, scope FROM dlp_policies ORDER BY id")
+	rows, err := store.Select(ctx, db, "SELECT id, name, enabled, rules, policy_type, action, scope, show_file_names FROM dlp_policies ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("list the policies that are on: %w", err)
 	}
@@ -569,9 +572,9 @@ func listActivePolicies(ctx context.Context, db *store.DB, deviceID string) ([]a
 	}
 	var on []candidate
 	for rows.Next() {
-		var id, name, enabled jsbind.Cell
+		var id, name, enabled, showFileNames jsbind.Cell
 		var rules, policyType, action, scope store.NullString
-		if err := rows.Scan(&id, &name, &enabled, &rules, &policyType, &action, &scope); err != nil {
+		if err := rows.Scan(&id, &name, &enabled, &rules, &policyType, &action, &scope, &showFileNames); err != nil {
 			return nil, fmt.Errorf("read a policy: %w", err)
 		}
 		if !isOn(enabled.Value()) || !appliesTo(scope.String, deviceID) {
@@ -580,7 +583,7 @@ func listActivePolicies(ctx context.Context, db *store.DB, deviceID string) ([]a
 		if action.String == "" {
 			action.String = "log"
 		}
-		policy := activePolicy{ID: id, Name: name, PolicyType: policyType.String, Action: action.String, Scope: strings.TrimSpace(scope.String)}
+		policy := activePolicy{ID: id, Name: name, PolicyType: policyType.String, Action: action.String, Scope: strings.TrimSpace(scope.String), ShowFileNames: isOn(showFileNames.Value())}
 		on = append(on, candidate{policy, document{text: rules.String, null: !rules.Valid, jsonb: db.IsPostgres()}})
 	}
 	if err := rows.Err(); err != nil {

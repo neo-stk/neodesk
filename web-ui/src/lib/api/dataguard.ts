@@ -24,6 +24,8 @@ export const DlpPolicy = v.looseObject({
 	action: Str,
 	scope: Str,
 	enabled: Bool,
+	/** Whether the device puts the first file names into its events (#1464) */
+	show_file_names: v.optional(Bool, false),
 	/** A JSON list of conditions; older rows may hold a string */
 	rules: v.optional(v.unknown())
 });
@@ -31,6 +33,34 @@ export type DlpPolicy = v.InferOutput<typeof DlpPolicy>;
 
 export async function listDlpPolicies(signal?: AbortSignal): Promise<DlpPolicy[]> {
 	return api(listIn(DlpPolicy, 'policies', 'data'), '/api/dataguard/policies', { signal });
+}
+
+/** What one device says per rule type: whether it applies it, and if so whether
+ *  fully (from a service) or only in part (an app not installed as a service,
+ *  which a local administrator could change), else why not, and since when. */
+export const DlpReportType = v.looseObject({
+	policy_type: Str,
+	supported: Bool,
+	partial: v.optional(Bool, false),
+	/** A short code the console localises; `reason` is the app's English fallback */
+	reason_code: v.optional(Str, ''),
+	reason: Str,
+	since: Str
+});
+export type DlpReportType = v.InferOutput<typeof DlpReportType>;
+
+export const DlpDeviceReport = v.looseObject({
+	device_id: Id,
+	hostname: Str,
+	/** Tells a MeshAgent computer (never applies) from an old/not-yet NeoDesk one */
+	device_type: v.optional(Str, ''),
+	types: v.array(DlpReportType),
+	updated_at: Str
+});
+export type DlpDeviceReport = v.InferOutput<typeof DlpDeviceReport>;
+
+export async function listDlpReports(signal?: AbortSignal): Promise<DlpDeviceReport[]> {
+	return api(listIn(DlpDeviceReport, 'devices', 'data'), '/api/dataguard/reports', { signal });
 }
 
 export async function getDlpPolicy(id: string, signal?: AbortSignal): Promise<DlpPolicy> {
@@ -45,6 +75,7 @@ export interface DlpPolicyBody {
 	scope: string | null;
 	rules: unknown[];
 	enabled: boolean;
+	show_file_names: boolean;
 }
 
 export async function createDlpPolicy(body: DlpPolicyBody): Promise<void> {

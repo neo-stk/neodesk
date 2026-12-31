@@ -287,7 +287,7 @@ The 37 routes with `requireDeviceToken`, 19 of them also with
 | `bd-api.routes.js` | `POST /api/nd/heartbeat` +match, `POST /api/nd/remote-agent-token` +match, `POST /api/nd/help-request` +match, `POST /api/nd/chat/send` +match, `GET /api/nd/chat/history` +match |
 | `activity.routes.js` | `POST /api/nd/activity` +match, `POST /api/activity/activity` +match |
 | `automation.routes.js` | `GET /api/nd/commands`, `POST /api/nd/commands/:id/result`, `POST /api/automation/commands/:id/result` (`GET /api/automation/commands` is shadowed); the Go console has none of them since #856, where commands go out as fleet tasks |
-| `dataguard.routes.js` | `GET /api/nd/dlp-policies`, `POST /api/nd/dlp-events`, and both under `/api/dataguard` |
+| `dataguard.routes.js` | `GET /api/nd/dlp-policies`, `POST /api/nd/dlp-events`, and both under `/api/dataguard`; the Go console checks the match on all four (#1464) |
 | `fileTransfer.routes.js` | `POST /api/nd/file-transfer` +match, `GET /api/nd/file-transfer/:id`, and both under `/api/files` |
 | `fleet.routes.js` | `POST /api/nd/fleet/task-result` +match, `POST /api/nd/fleet/software` +match, and both under `/api/nd/api/nd/fleet` |
 | `policies.routes.js` | `GET /api/nd/device-policy` +match, `POST /api/nd/attestation` +match, and both under `/api/nd/api/nd` |

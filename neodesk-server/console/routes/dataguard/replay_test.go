@@ -2,14 +2,28 @@ package dataguard_test
 
 import (
 	"context"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/noderoles"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
+
+// addedShowFileNames is the member the Go console adds to a policy and to a
+// device's dlp-policies answer (#1464), which Node's recording has not. It
+// is a flag like enabled: 0 or 1 on SQLite, true or false on PostgreSQL,
+// and always true or false in the device's answer, a Go bool.
+var addedShowFileNames = regexp.MustCompile(`,"show_file_names":(?:true|false|0|1)`)
+
+// withoutShowFileNames takes that member out, so the rest of an answer
+// still compares with Node's byte for byte.
+func withoutShowFileNames(_ replay.Request, body string) string {
+	return addedShowFileNames.ReplaceAllString(body, "")
+}
 
 // TestNodeAnswers replays what the Node console's policy and event routes
 // answered with its real database adapter at both mounts, on SQLite and on
@@ -31,6 +45,7 @@ func TestNodeAnswers(t *testing.T) {
 	noderoles.Use(t)
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := replay.NewWorld(t, db, nil)
+		w.Answers = withoutShowFileNames
 		guarded := 0
 		defer policyFixes.Unused(t, db)
 		w.Run(replay.Load(t, db, "node"), policyFixes.Check(w, func(t *testing.T, step replay.Step, got replay.Answer) bool {
@@ -79,8 +94,8 @@ func TestPolicyColumnsHaveOneOrder(t *testing.T) {
 		w := replay.NewWorld(t, db, nil)
 		got := w.Do(replay.Request{Role: "admin", Method: "POST", Path: "/api/nd/policies", Body: replay.Text(`{"name":"old table","policy_type":"usb","scope":"all","rules":[{"b":1,"a":2}]}`)})
 		want := db.Pick(
-			`{"id":1,"name":"old table","description":"","policy_type":"usb","action":"log","scope":"all","enabled":1,"rules":[{"b":1,"a":2}],"created_at":"<now, ISO form>","updated_at":"<now, ISO form>"}`,
-			`{"id":1,"name":"old table","description":"","policy_type":"usb","action":"log","scope":"all","enabled":true,"rules":[{"a":2,"b":1}],"created_at":"<now, ISO form>","updated_at":"<now, ISO form>"}`)
+			`{"id":1,"name":"old table","description":"","policy_type":"usb","action":"log","scope":"all","show_file_names":0,"enabled":1,"rules":[{"b":1,"a":2}],"created_at":"<now, ISO form>","updated_at":"<now, ISO form>"}`,
+			`{"id":1,"name":"old table","description":"","policy_type":"usb","action":"log","scope":"all","show_file_names":false,"enabled":true,"rules":[{"a":2,"b":1}],"created_at":"<now, ISO form>","updated_at":"<now, ISO form>"}`)
 		if have := replay.Normalize(got.Body); got.Status != 201 || have != want {
 			t.Errorf("create: %d %s\nwant 201 %s", got.Status, have, want)
 		}
@@ -135,6 +150,7 @@ func TestTheRoutesAtBothMounts(t *testing.T) {
 func TestNodeDeviceAnswers(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := replay.NewWorld(t, db, nil)
+		w.Answers = withoutShowFileNames
 		defer deviceFixes.Unused(t, db)
 		w.Run(replay.Load(t, db, "node_device"), deviceFixes.Check(w, nil))
 	})

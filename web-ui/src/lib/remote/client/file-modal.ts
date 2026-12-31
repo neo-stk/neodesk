@@ -91,6 +91,8 @@ export interface FileSheetTransferEvent {
 	skipped?: boolean;
 	error?: string;
 	resumable?: boolean;
+	/** Folder jobs: files left out (blocked or unreadable), name and why (#1464) */
+	skippedFiles?: { name: string; reason: string }[];
 }
 
 /** A row of the transfer queue */
@@ -107,6 +109,8 @@ export interface FileSheetTransferMeta {
 	resumable: boolean;
 	isFolder: boolean;
 	currentFile: string | null;
+	/** Folder jobs: the files left out and why, shown after the job finishes (#1464) */
+	skippedFiles?: { name: string; reason: string }[];
 }
 
 function t(key: string, fallback?: string): string {
@@ -1325,6 +1329,9 @@ export class FileTransferModal {
 		if (meta.phase === 'skipped') return t('remote.file_status_skipped', 'Skipped');
 		if (meta.phase === 'done') {
 			if (meta.isFolder) {
+				if (meta.skippedFiles && meta.skippedFiles.length) {
+					return this._leftOutText(meta.type, meta.skippedFiles, false);
+				}
 				return meta.type === 'upload'
 					? t('remote.file_status_folder_uploaded', 'Folder uploaded')
 					: t('remote.file_status_folder_downloaded', 'Folder downloaded');
@@ -1514,6 +1521,7 @@ export class FileTransferModal {
 		this._dropOverwritePrompt(data.id);
 		if (data.folderJobId && !data.isFolder) return;
 		const meta = this._ensureTransferMeta(data);
+		const leftOut = data.skippedFiles && data.skippedFiles.length ? data.skippedFiles : null;
 		if (data.skipped) {
 			meta.phase = 'skipped';
 			meta.percent = 0;
@@ -1527,7 +1535,55 @@ export class FileTransferModal {
 		meta.resumable = false;
 		meta.currentFile = null;
 		if (data.isFolder) meta.isFolder = true;
+		// A folder that finished with some files left out (blocked or unreadable)
+		// reports them in its status, so it never looks complete (#1464).
+		meta.skippedFiles = leftOut || undefined;
 		this._scheduleTransferQueuePaint(true);
+	}
+
+	/** A whole translated reason for a left-out file, from its code (#1464). */
+	_leftOutReason(code: string): string {
+		if (code === 'blocked') {
+			return t('remote.file_left_out_blocked', 'Left out, blocked by the data protection policy');
+		}
+		if (code === 'unsendable') {
+			return t('remote.file_left_out_unsendable', 'Left out, could not be sent');
+		}
+		return t('remote.file_left_out_unreadable', 'Left out, could not be read');
+	}
+
+	/** Up to five names, then "and N more" — a folder can hold hundreds (#1464). */
+	_leftOutNames(names: string[]): string {
+		if (names.length <= 5) {
+			return names.join(', ');
+		}
+		const more = t('remote.file_and_more', 'and {n} more').replace('{n}', String(names.length - 5));
+		return names.slice(0, 5).join(', ') + ' ' + more;
+	}
+
+	/**
+	 * Names the files a folder job left out and why, grouped by reason, each
+	 * reason translated and capped at five names. `none` means nothing was saved
+	 * (#1464).
+	 */
+	_leftOutText(type: string, files: { name: string; reason: string }[], none: boolean): string {
+		const head = none
+			? type === 'upload'
+				? t('remote.file_folder_none_up', 'No files uploaded')
+				: t('remote.file_folder_none_down', 'No files downloaded')
+			: type === 'upload'
+				? t('remote.file_status_folder_uploaded', 'Folder uploaded')
+				: t('remote.file_status_folder_downloaded', 'Folder downloaded');
+		const groups = new Map<string, string[]>();
+		for (const f of files) {
+			const names = groups.get(f.reason) || [];
+			names.push(f.name);
+			groups.set(f.reason, names);
+		}
+		const parts = [...groups.entries()].map(
+			([code, names]) => this._leftOutReason(code) + ': ' + this._leftOutNames(names)
+		);
+		return head + '. ' + parts.join('. ');
 	}
 
 	_errorTransfer(data: FileSheetTransferEvent): void {
@@ -1537,6 +1593,18 @@ export class FileTransferModal {
 		let errMsg = data.error || t('remote.file_error', 'Failed');
 		if (errMsg === 'Remote did not start transfer') {
 			errMsg = t('remote.file_transfer_stalled', 'Remote did not start transfer');
+		}
+		// Data protection (#1464): the controlled side sends a whole English
+		// sentence (so an older viewer shows it in words), which is this key's
+		// own text. Translate it when this viewer knows the language; otherwise
+		// the English sentence stands.
+		if (errMsg === "This file is blocked by your organization's data protection policy.") {
+			errMsg = t('remote.file_blocked_by_data_protection');
+		}
+		// A folder job that saved nothing names every file it left out and why,
+		// so nothing looks complete when it isn't (#1464).
+		if (data.isFolder && data.skippedFiles && data.skippedFiles.length) {
+			errMsg = this._leftOutText(data.type || 'download', data.skippedFiles, true);
 		}
 		meta.error = errMsg;
 		meta.phase = 'error';

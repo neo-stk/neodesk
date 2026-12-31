@@ -9159,6 +9159,19 @@
           ],
           "description": "Without it a new policy is on"
          },
+         "show_file_names": {
+          "type": [
+           "boolean",
+           "integer"
+          ],
+          "enum": [
+           true,
+           false,
+           1,
+           0
+          ],
+          "description": "Whether a file policy's block or log events carry the first file names; off without it (#1464)"
+         },
          "rules": {
           "type": "array",
           "items": {
@@ -9400,6 +9413,19 @@
            0
           ]
          },
+         "show_file_names": {
+          "type": [
+           "boolean",
+           "integer"
+          ],
+          "enum": [
+           true,
+           false,
+           1,
+           0
+          ],
+          "description": "Whether a file policy's block or log events carry the first file names (#1464)"
+         },
          "rules": {
           "type": "array",
           "items": {
@@ -9471,6 +9497,120 @@
     ],
     "x-permission": "server.config",
     "x-command": "neodesk dataguard update"
+   }
+  },
+  "/api/dataguard/reports": {
+   "get": {
+    "operationId": "dataguardReports",
+    "summary": "List which types of rule the devices apply, and since when",
+    "description": "The last report of each device the account may see. A device reports when what it applies changes. One without rules, or with an app that doesn't report, is not in the list.",
+    "tags": [
+     "dataguard"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "devices": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "device_id": {
+              "type": "string"
+             },
+             "hostname": {
+              "type": "string"
+             },
+             "device_type": {
+              "type": "string",
+              "description": "Tells a MeshAgent computer (never applies) from a NeoDesk one whose app is too old or hasn't reported"
+             },
+             "types": {
+              "type": "array",
+              "description": "Per type of rule, by name; empty when the device never reported",
+              "items": {
+               "type": "object",
+               "properties": {
+                "policy_type": {
+                 "type": "string",
+                 "description": "Such as usb or file_transfer"
+                },
+                "supported": {
+                 "type": "boolean",
+                 "description": "Whether the device applies the rules of this type"
+                },
+                "partial": {
+                 "type": "boolean",
+                 "description": "Applied, but from a place the person could change (an app not installed as a service)"
+                },
+                "reason_code": {
+                 "type": "string",
+                 "description": "A short code the console says in the reader's language; empty when it applies the type fully"
+                },
+                "reason": {
+                 "type": "string",
+                 "description": "The device's English word on why it doesn't apply or only in part, a fallback for the code"
+                },
+                "since": {
+                 "type": "string",
+                 "format": "date-time",
+                 "description": "Since when the device says the same about supported and partial"
+                }
+               },
+               "required": [
+                "policy_type",
+                "supported",
+                "reason",
+                "since"
+               ]
+              }
+             },
+             "updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the device last reported, empty if it never did"
+             }
+            },
+            "required": [
+             "device_id",
+             "hostname",
+             "types",
+             "updated_at"
+            ]
+           }
+          }
+         },
+         "required": [
+          "devices"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "The server API gave no answer",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsolePlainError"
+        }
+       }
+      }
+     }
+    },
+    "x-permission": "device.view",
+    "x-command": "neodesk dataguard reports"
    }
   },
   "/api/dataguard/stats": {
@@ -89577,6 +89717,308 @@
     ]
    }
   },
+  "/devices/{id}/dlp-report": {
+   "servers": [
+    {
+     "url": "{scheme}://{host}:21114/api",
+     "description": "The server API",
+     "variables": {
+      "scheme": {
+       "default": "http",
+       "enum": [
+        "http",
+        "https"
+       ]
+      },
+      "host": {
+       "default": "localhost",
+       "description": "The server's address; 21121 in place of 21114 in Docker"
+      }
+     }
+    }
+   ],
+   "post": {
+    "operationId": "serverPostDeviceDlpReport",
+    "summary": "Keep a device's report on the Data protection rules it applies",
+    "description": "Per type of rule whether the device applies it. Replaces the device's last report. A type may come more than once, an entry per rule, and counts as applied when all of them are. A device sends it through the console's POST /api/nd/dlp-policies/report.",
+    "tags": [
+     "server resource control"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The device's ID"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "types": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "policy_type": {
+             "type": "string",
+             "maxLength": 100,
+             "description": "Such as usb or file_transfer"
+            },
+            "supported": {
+             "type": "boolean"
+            },
+            "partial": {
+             "type": "boolean",
+             "description": "Applied, but from a place the person could change (an app not installed as a service)"
+            },
+            "reason_code": {
+             "type": "string",
+             "maxLength": 100,
+             "description": "A short code for why, which the console says in the reader's language"
+            },
+            "reason": {
+             "type": "string",
+             "maxLength": 200,
+             "description": "The English wording of reason_code, a fallback"
+            }
+           },
+           "required": [
+            "policy_type",
+            "supported"
+           ]
+          }
+         }
+        },
+        "required": [
+         "types"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "device_id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "success",
+          "device_id"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The body is no report, or a type or reason is too long",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ServerUnauthorized"
+     },
+     "403": {
+      "description": "The account may not do this, or the device is not in the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such device",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "The body is larger than 65,536 bytes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     }
+    },
+    "x-permission": "server.config",
+    "security": [
+     {
+      "serverApiKey": []
+     },
+     {
+      "serverSignIn": []
+     }
+    ]
+   }
+  },
+  "/dlp-reports": {
+   "servers": [
+    {
+     "url": "{scheme}://{host}:21114/api",
+     "description": "The server API",
+     "variables": {
+      "scheme": {
+       "default": "http",
+       "enum": [
+        "http",
+        "https"
+       ]
+      },
+      "host": {
+       "default": "localhost",
+       "description": "The server's address; 21121 in place of 21114 in Docker"
+      }
+     }
+    }
+   ],
+   "get": {
+    "operationId": "serverGetDlpReports",
+    "summary": "List which Data protection rules the devices apply, and since when",
+    "description": "The last report of each device the caller sees. A device reports when what it applies changes. One without rules, or with an app that doesn't report, is not in the list.",
+    "tags": [
+     "server resource control"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "devices": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "device_id": {
+              "type": "string"
+             },
+             "hostname": {
+              "type": "string"
+             },
+             "device_type": {
+              "type": "string",
+              "description": "Tells a MeshAgent computer (never applies) from a NeoDesk one whose app is too old or hasn't reported"
+             },
+             "types": {
+              "type": "array",
+              "description": "Per type of rule, by name; empty when the device never reported",
+              "items": {
+               "type": "object",
+               "properties": {
+                "policy_type": {
+                 "type": "string",
+                 "description": "Such as usb or file_transfer"
+                },
+                "supported": {
+                 "type": "boolean",
+                 "description": "Whether the device applies the rules of this type"
+                },
+                "partial": {
+                 "type": "boolean",
+                 "description": "Applied, but from a place the person could change (an app not installed as a service)"
+                },
+                "reason_code": {
+                 "type": "string",
+                 "description": "A short code the console says in the reader's language; empty when it applies the type fully"
+                },
+                "reason": {
+                 "type": "string",
+                 "description": "The device's English word on why it doesn't apply or only in part, a fallback for the code"
+                },
+                "since": {
+                 "type": "string",
+                 "format": "date-time",
+                 "description": "Since when the device says the same about supported and partial"
+                }
+               },
+               "required": [
+                "policy_type",
+                "supported",
+                "reason",
+                "since"
+               ]
+              }
+             },
+             "updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the device last reported, empty if it never did"
+             }
+            },
+            "required": [
+             "device_id",
+             "hostname",
+             "types",
+             "updated_at"
+            ]
+           }
+          }
+         },
+         "required": [
+          "devices"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ServerUnauthorized"
+     },
+     "403": {
+      "description": "The account may not see devices",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     }
+    },
+    "x-permission": "device.view",
+    "security": [
+     {
+      "serverApiKey": []
+     },
+     {
+      "serverSignIn": []
+     }
+    ]
+   }
+  },
   "/devices/{id}/resources": {
    "servers": [
     {
@@ -126051,6 +126493,13 @@
        "boolean"
       ],
       "description": "1 or 0 on SQLite, true or false on PostgreSQL"
+     },
+     "show_file_names": {
+      "type": [
+       "integer",
+       "boolean"
+      ],
+      "description": "Whether a file policy's block or log events carry the first file names: 1 or 0 on SQLite, true or false on PostgreSQL (#1464)"
      },
      "rules": {
       "type": "array",

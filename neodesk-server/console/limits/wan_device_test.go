@@ -188,14 +188,15 @@ func TestClientAPICompanionUpdatesHaveTheirOwnBudget(t *testing.T) {
 	}
 }
 
-// The apps read their device policy, recording rule and resource rules
-// at the client API port, report on the resource rules there and prove
-// their security chip, with their device token (#481, #1465). Before, the path list answered 404, so a
-// Companion on that port never got any of them.
+// The apps read their device policy, recording rule and resource rules at
+// the client API port, report on the resource rules there, prove their
+// security chip and read their Data protection rules and report the events,
+// with their device token (#481, #1465, #1464). Before, the path list
+// answered 404, so a Companion on that port never got any of them.
 func TestClientAPITakesTheAppsDeviceRoutes(t *testing.T) {
 	h := wanHandler(WANOptions{Now: (&clock{}).now}, nil)
 	const ip, token = "203.0.113.10", "tok-device"
-	for _, path := range []string{"/api/nd/device-policy", "/api/nd/recording-rule", "/api/nd/resource-policy"} {
+	for _, path := range []string{"/api/nd/device-policy", "/api/nd/recording-rule", "/api/nd/resource-policy", "/api/nd/dlp-policies"} {
 		if rec := hit(h, deviceRequest("GET", path, ip, "", token)); rec.Code != 200 || rec.Body.String() != "reached 0" {
 			t.Errorf("GET %s: %d %s", path, rec.Code, rec.Body.String())
 		}
@@ -246,6 +247,20 @@ func TestClientAPITakesTheAppsDeviceRoutes(t *testing.T) {
 	} {
 		if rec := hit(h, deviceRequest(c.method, c.path, ip, c.body, token)); rec.Code != c.status {
 			t.Errorf("%s %s (%d bytes): %d %s, want %d", c.method, c.path, len(c.body), rec.Code, rec.Body.String(), c.status)
+		}
+	}
+	// The report on the Data protection rules, and an event with its details
+	// (#1464)
+	for _, path := range []string{"/api/nd/dlp-policies/report", "/api/nd/dlp-events"} {
+		body := `{"x":"` + strings.Repeat("x", 15000) + `"}`
+		if rec := hit(h, deviceRequest("POST", path, ip, body, token)); rec.Code != 200 || rec.Body.String() != fmt.Sprintf("reached %d", len(body)) {
+			t.Errorf("POST %s (%d bytes): %d %s", path, len(body), rec.Code, rec.Body.String())
+		}
+		if rec := hit(h, deviceRequest("POST", path, ip, `{"x":"`+strings.Repeat("x", 17000)+`"}`, token)); rec.Code != 413 {
+			t.Errorf("POST %s of 17 KB: %d, want 413", path, rec.Code)
+		}
+		if rec := hit(h, deviceRequest("GET", path, ip, "", token)); rec.Code != 405 {
+			t.Errorf("GET %s: %d, want 405", path, rec.Code)
 		}
 	}
 }

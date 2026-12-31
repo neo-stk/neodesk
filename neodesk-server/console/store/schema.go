@@ -336,6 +336,9 @@ func sqliteSteps() []step {
 	// Since when an alert rule's condition holds for a device
 	s = append(s, createTable("alert_over"))
 	s = append(s, runScript("indexes_network_checks"))
+	// Whether a file policy's block/log events carry the first file names
+	// (#1464). Off by default; a works-council opt-in.
+	s = append(s, addColumns(strict, "dlp_policies", "show_file_names", "INTEGER DEFAULT 0")...)
 	return s
 }
 
@@ -466,6 +469,9 @@ func postgresSteps() []step {
 	// Since when an alert rule's condition holds for a device
 	s = append(s, createTable("alert_over"))
 	s = append(s, runScript("indexes_network_checks"))
+	// Whether a file policy's block/log events carry the first file names
+	// (#1464). Off by default; a works-council opt-in.
+	s = append(s, addColumns(strict, "dlp_policies", "show_file_names", "BOOLEAN DEFAULT FALSE")...)
 	return s
 }
 

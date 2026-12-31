@@ -107,6 +107,9 @@ var serviceSealedCalls = map[string]bool{
 	"POST /api/nd/resource-policy/report": true,
 	"GET /api/nd/device-policy":           true,
 	"GET /api/nd/recording-rule":          true,
+	"GET /api/nd/dlp-policies":            true,
+	"POST /api/nd/dlp-policies/report":    true,
+	"POST /api/nd/dlp-events":             true,
 }
 
 // serviceChannelAllows reports whether the service channel may seal method

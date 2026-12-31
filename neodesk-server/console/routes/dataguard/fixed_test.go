@@ -174,20 +174,29 @@ var _ = policyFixes.Add("DG3", map[string]replay.Fix{
 // (a text such as "yes" is off), and rules that are no list, or no JSON, as
 // no rules; one unreadable row no longer fails the list.
 var _ = deviceFixes.Add("DV7", map[string]replay.Fix{
-	" GET /api/nd/dlp-policies ":                           {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
-	" GET /api/nd/dlp-policies?device_id=device-b ":        {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
-	"operator GET /api/nd/dlp-policies ":                   {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
-	"operator GET /api/dataguard/dlp-policies ":            {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
-	" GET /api/dataguard/dlp-policies ":                    {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
-	" GET /api/dataguard/dlp-policies?device_id=device-b ": {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
-	" GET /API/DATAGUARD/DLP-POLICIES/ ":                   {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
-	" GET /API/ND/DLP-POLICIES/ ":                          {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
+	" GET /api/nd/dlp-policies ":                {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
+	"operator GET /api/nd/dlp-policies ":        {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
+	"operator GET /api/dataguard/dlp-policies ": {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
+	" GET /api/dataguard/dlp-policies ":         {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
+	" GET /API/DATAGUARD/DLP-POLICIES/ ":        {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
+	" GET /API/ND/DLP-POLICIES/ ":               {NodeStatus: 200, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
 })
 
 var _ = deviceFixes.Add("DV7", map[string]replay.Fix{
 	" GET /api/nd/dlp-policies ":        {NodeStatus: 500, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
 	" GET /api/dataguard/dlp-policies ": {NodeStatus: 500, Status: 200, Has: dv7Has, Lacks: dv7Lacks},
 })
+
+// #1464: a request that names another device than its token's is refused,
+// as on the devices' other routes. Node answered it for the token's device,
+// so the event it stored is written with Node's id.
+var _ = deviceFixes.Add("#1464", map[string]replay.Fix{
+	" GET /api/nd/dlp-policies?device_id=device-b ":                          otherDevice,
+	" GET /api/dataguard/dlp-policies?device_id=device-b ":                   otherDevice,
+	` POST /api/nd/dlp-events {"event_source":"usb","device_id":"device-z"}`: {Status: 403, Answer: otherDevice.Answer, After: nodeEvent(3, "event_type", "info")},
+})
+
+var otherDevice = replay.Fix{Status: 403, Answer: `{"error":"Device ID mismatch"}`}
 
 var (
 	// with the policy's transfer type, action and scope since L413

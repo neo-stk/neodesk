@@ -355,6 +355,7 @@ and does not have the column. Existing rows get the column's default.
 | `add users.sso_issuer` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the provider of the person a single sign-on account belongs to (`db.SignOnLink`); NULL until the account's next single sign-on. The signal server adds it too |
 | `add users.sso_subject` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the provider's own id of that person; NULL with `sso_issuer`. The signal server adds it too |
 | `index users.sso_subject` | `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_sso ON users(sso_issuer, sso_subject)` | same | last step | last step | not in Node: one account per person. The signal server adds it too |
+| `add dlp_policies.show_file_names` | `INTEGER DEFAULT 0` | `BOOLEAN DEFAULT FALSE` | last step | last step | 341, 474: whether a policy's events keep the blocked or logged file names (#1464) |
 
 `users.disabled` marks an account that may not sign in and whose tokens are
 refused; the row and its history stay. Every account that is there when the

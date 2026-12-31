@@ -32,7 +32,7 @@ func TestSignedAnswerVector(t *testing.T) {
 			Signature []byte `json:"signature"`
 		} `json:"answers"`
 	}
-	if err := json.Unmarshal(raw, &v); err != nil || len(v.Answers) != 8 {
+	if err := json.Unmarshal(raw, &v); err != nil || len(v.Answers) != 9 {
 		t.Fatalf("%v, %d answers", err, len(v.Answers))
 	}
 	private := ed25519.NewKeyFromSeed(v.Seed)

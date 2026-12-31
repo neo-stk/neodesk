@@ -58,12 +58,16 @@
 			scope: policy?.scope ?? '',
 			rules: rulesText(policy?.rules),
 			action: policy && (DLP_ACTIONS as readonly string[]).includes(policy.action) ? policy.action : 'log',
-			enabled: policy ? policy.enabled : true
+			enabled: policy ? policy.enabled : true,
+			show_file_names: policy?.show_file_names ?? false
 		};
 	});
 	let advancedOpen = $state(untrack(() => !!initial.rules));
 	/** "Only these devices": the policy covers the listed device IDs; else every device */
 	let someDevices = $state(untrack(() => scopeList(initial.scope).length > 0));
+
+	/** File policies are the only ones whose events can carry file names (#1464) */
+	const isFileType = (type: string) => type === 'file_transfer' || type === 'file_type';
 
 	const form = createForm({
 		initial,
@@ -87,7 +91,8 @@
 				action: v.action,
 				scope: (someDevices && scopeText(scopeList(v.scope))) || null,
 				rules: parseRules(v.rules) ?? [],
-				enabled: v.enabled
+				enabled: v.enabled,
+				show_file_names: isFileType(v.policy_type) && v.show_file_names
 			};
 			try {
 				if (policy) await updateDlpPolicy(policy.id, body);
@@ -171,6 +176,12 @@
 						bind:value={form.values.policy_type}
 					/>{/snippet}
 			</Field>
+			<!-- The apps apply file transfer and file types; USB, clipboard and screen sharing have no app yet -->
+			{#if !isFileType(form.values.policy_type)}
+				<Notice tone="warning" message={t('dataguard.type_not_applied')} />
+			{:else if form.values.policy_type === 'file_transfer'}
+				<Notice tone="info" message={t('dataguard.transfer_not_covered')} />
+			{/if}
 			<div class="scope">
 				<p class="scope-label" id="{uid}-scope-label">{t('dataguard.scope')}</p>
 				<ChoiceSegments
@@ -223,8 +234,6 @@
 			</Disclosure>
 		</FormSection>
 		<FormSection title={t('dataguard.action')} id="{uid}-action">
-			<!-- No app applies the action, so the choices alone would promise too much -->
-			<Notice tone="warning" message={t('dataguard.client_note')} />
 			<ChoiceList
 				labelledby="{uid}-action-title"
 				name="{uid}-action"
@@ -232,6 +241,15 @@
 				bind:value={form.values.action}
 			/>
 		</FormSection>
+		{#if isFileType(form.values.policy_type)}
+			<div class="enabled">
+				<Switch
+					label={t('dataguard.show_file_names')}
+					effect={t('dataguard.show_file_names_effect')}
+					bind:checked={form.values.show_file_names}
+				/>
+			</div>
+		{/if}
 		<div class="enabled">
 			<Switch
 				label={t('dataguard.enabled')}

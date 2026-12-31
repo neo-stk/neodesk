@@ -55,6 +55,7 @@ const policy = (over: Partial<DlpPolicy> = {}): DlpPolicy => ({
 	action: 'block',
 	scope: '',
 	enabled: true,
+	show_file_names: false,
 	rules: [],
 	...over
 });

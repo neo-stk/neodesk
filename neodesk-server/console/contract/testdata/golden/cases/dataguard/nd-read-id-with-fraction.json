@@ -135,6 +135,7 @@
       }
      ],
      "scope": "all",
+     "show_file_names": 0,
      "updated_at": "<volatile>"
     }
    }
@@ -195,6 +196,7 @@
       }
      ],
      "scope": "all",
+     "show_file_names": 0,
      "updated_at": "<volatile>"
     }
    }
@@ -255,6 +257,7 @@
       }
      ],
      "scope": "all",
+     "show_file_names": 0,
      "updated_at": "<volatile>"
     }
    }

@@ -87,7 +87,9 @@ func (d *Deps) SignedAnswerTo(kind string, deviceOf func(r *http.Request) string
 
 // sealsRuleReadsKind reports whether a signed answer of this kind carries the
 // signed "seals_rule_reads" word: the rule reads a device's background
-// service may seal on its own channel (api.serviceSealedCalls).
+// service may seal on its own channel (api.serviceSealedCalls). The Data
+// protection rules are a list, which has no place for the word; the app has
+// it from the other reads.
 func sealsRuleReadsKind(kind string) bool {
 	switch kind {
 	case "resource-policy", "device-policy", "recording-rule":
