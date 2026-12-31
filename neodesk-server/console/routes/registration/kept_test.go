@@ -175,3 +175,37 @@ func TestApprovalRefusesTooManyGroups(t *testing.T) {
 		t.Errorf("audit %q", rows)
 	}
 }
+
+// A device is in one manual group at most: an approval that names two is
+// refused with the reason before anything is approved. One manual group beside
+// a tag group and a guid nobody has is one choice.
+func TestApprovalTakesOneManualGroup(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := routetest.New(t, routetest.Options{DB: db})
+		ctx := context.Background()
+		pend(t, db, "NEW")
+		if _, err := db.Exec(ctx, "INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('dg-b', 'B', '', '', 'manual', ''), ('dg-c', 'C', '', '', 'manual', ''), ('dg-tag', 'Tag', '', '', 'tag', 'x')"); err != nil {
+			t.Fatal(err)
+		}
+		members := func() (n int) {
+			if err := db.QueryRow(ctx, "SELECT COUNT(*) FROM device_group_members WHERE peer_id = 'NEW'").Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		admin := w.As("admin")
+		for target, method := range map[string]string{"/api/registrations/1/approve": http.MethodPut, "/api/enrollment/approve/NEW": http.MethodPost} {
+			got := admin.Do(method, target, `{"group_guids":["dg-b","dg-c"]}`)
+			if got.Status != http.StatusBadRequest || !strings.Contains(got.Body, "only one group") {
+				t.Errorf("%s with two groups: %d %s", target, got.Status, got.Body)
+			}
+		}
+		var status string
+		if err := db.QueryRow(ctx, "SELECT status FROM pending_registrations WHERE id = 1").Scan(&status); err != nil || status != "pending" || members() != 0 || len(w.AuditRows()) != 0 {
+			t.Errorf("after the refusals: %q (%v), in %d groups, audit %q", status, err, members(), w.AuditRows())
+		}
+		if got := admin.Do(http.MethodPut, "/api/registrations/1/approve", `{"group_guids":["dg-b","dg-tag","nobody","dg-b"]}`); got.Status != http.StatusOK || members() != 1 {
+			t.Errorf("one manual group: %d %s, in %d groups", got.Status, got.Body, members())
+		}
+	})
+}

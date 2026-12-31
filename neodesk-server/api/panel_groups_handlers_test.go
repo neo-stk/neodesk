@@ -473,6 +473,40 @@ func TestPanelDeviceManualGroup(t *testing.T) {
 	}
 }
 
+// TestPanelGroupPeersLeaveTheirOtherGroup: a device put into a manual group
+// leaves the one it was in.
+func TestPanelGroupPeersLeaveTheirOtherGroup(t *testing.T) {
+	srv, base := panelGroupTestServer(t, 19938)
+	store := srv.db.(db.PanelGroupStore)
+	guids := map[string]string{}
+	var listed []db.PanelDeviceGroup
+	for _, name := range []string{"A", "B"} {
+		_, body := doPanelJSON(t, http.MethodPost, base+"/api/panel/device-groups", map[string]any{"name": name})
+		guids[name], _ = body["guid"].(string)
+		listed = append(listed, db.PanelDeviceGroup{GUID: guids[name], Name: name, SourceType: "manual"})
+	}
+	srv.SetPanelStore(&mockPanelACLStore{groups: listed})
+	put := func(name string, peers ...string) {
+		t.Helper()
+		if resp, body := doPanelJSON(t, http.MethodPut, base+"/api/panel/device-groups/"+guids[name]+"/peers", map[string]any{"peers": peers}); resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %d %v", name, resp.StatusCode, body)
+		}
+	}
+	members := func(name string) string {
+		t.Helper()
+		peers, err := store.ListDeviceGroupPeerIDs(guids[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(peers, ",")
+	}
+	put("A", "PEER1", "PEER2")
+	put("B", "PEER1")
+	if a, b := members("A"), members("B"); a != "PEER2" || b != "PEER1" {
+		t.Errorf("after moving PEER1: A %q, B %q", a, b)
+	}
+}
+
 // Group and folder names are cut to 80 characters, not 80 bytes: a name
 // of letters beyond ASCII stays whole, and a cut never splits a letter
 // into broken UTF-8.

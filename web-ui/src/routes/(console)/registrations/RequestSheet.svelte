@@ -1,7 +1,7 @@
 <!--
   One enrollment request in a side sheet: its facts, and what can be done
   with it. A waiting request gets the approve form (name, folder, tags,
-  groups, and for RustDesk clients how often it reports), with Reject and
+  one manual group, and for RustDesk clients how often it reports), with Reject and
   Approve in the footer. A decided one shows its status, with Open device,
   Allow again or Delete record when they apply.
 
@@ -196,9 +196,9 @@
 		newTag = '';
 	}
 
-	function toggle(list: 'picked' | 'groups', value: string, on: boolean) {
-		const cur = form.values[list];
-		form.values[list] = on ? [...cur.filter((x) => x !== value), value] : cur.filter((x) => x !== value);
+	function toggleTag(tag: string, on: boolean) {
+		const rest = form.values.picked.filter((x) => x !== tag);
+		form.values.picked = on ? [...rest, tag] : rest;
 	}
 
 	const folderOptions = $derived([
@@ -206,10 +206,10 @@
 		...folders.map((f) => ({ value: f.id, label: f.name || `#${f.id}` }))
 	]);
 	const syncOptions = $derived(SYNC.map((m) => ({ value: m, label: t(`registrations.reporting_${m}`) })));
-	// Devices join tag groups by their tags; only manual groups can be picked
+	// Devices join tag and field groups by themselves; one manual group can be picked
 	const manualGroups = $derived(
 		groups
-			.filter((g) => g.guid && (g.source_type || 'manual') !== 'tag')
+			.filter((g) => g.guid && (g.source_type || 'manual') === 'manual')
 			.map((g) => ({ guid: g.guid ?? '', name: g.name || g.guid || '' }))
 	);
 
@@ -323,7 +323,7 @@
 										<Checkbox
 											label={tag}
 											checked={form.values.picked.includes(tag)}
-											onchange={(e) => toggle('picked', tag, (e.currentTarget as HTMLInputElement).checked)}
+											onchange={(e) => toggleTag(tag, (e.currentTarget as HTMLInputElement).checked)}
 										/>
 									</li>
 								{/each}
@@ -374,16 +374,14 @@
 									<Checkbox
 										label={g.name}
 										checked={form.values.groups.includes(g.guid)}
-										onchange={(e) => toggle('groups', g.guid, (e.currentTarget as HTMLInputElement).checked)}
+										onchange={(e) => (form.values.groups = e.currentTarget.checked ? [g.guid] : [])}
 									/>
 								</li>
 							{/each}
 						</ul>
 						<p class="hint" id="{uid}-groups-hint">
-							{tf(
-								'registrations.field_groups_hint',
-								'Optional. A group decides who can see the device and which access rules apply to it.'
-							)}
+							{t('registrations.field_groups_hint')}
+							{t('devices.manual_groups_hint')}
 						</p>
 					</FormSection>
 				{/if}
