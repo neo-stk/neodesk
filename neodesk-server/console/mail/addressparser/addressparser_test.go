@@ -14,9 +14,6 @@ func TestResultShape(t *testing.T) {
 	if got := Parse(""); got == nil || len(got) != 0 {
 		t.Errorf("Parse(\"\") = %#v, want an empty list that is not nil", got)
 	}
-	if got := Flatten(nil); got == nil || len(got) != 0 {
-		t.Errorf("Flatten(nil) = %#v, want an empty list that is not nil", got)
-	}
 
 	got := Parse("Empty:; a@example.com, Team: Joe <joe@example.com>, b@example.com;")
 	want := []Address{
@@ -35,41 +32,6 @@ func TestResultShape(t *testing.T) {
 	}
 	if got[1].Group != nil {
 		t.Error("a mailbox has a member list, want nil")
-	}
-}
-
-func TestFlatten(t *testing.T) {
-	a := Address{Name: "A", Address: "a@example.com"}
-	b := Address{Address: "b@example.com"}
-	c := Address{Name: "C"}
-	d := Address{Address: "d@example.com"}
-	tests := []struct {
-		name string
-		list []Address
-		want []Address
-	}{
-		{"mailboxes only", []Address{a, b}, []Address{a, b}},
-		{"group in the middle", []Address{a, {Name: "G", IsGroup: true, Group: []Address{b, c}}, d}, []Address{a, b, c, d}},
-		{"empty group", []Address{{Name: "G", IsGroup: true, Group: []Address{}}, a}, []Address{a}},
-		{"group without a member list", []Address{{Name: "G", IsGroup: true}}, []Address{}},
-		{"group in a group", []Address{{Name: "G", IsGroup: true, Group: []Address{a, {Name: "H", IsGroup: true, Group: []Address{b, c}}, d}}}, []Address{a, b, c, d}},
-		{"a group name is not an entry", []Address{{Name: "G", Address: "ignored@example.com", IsGroup: true, Group: []Address{b}}}, []Address{b}},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := Flatten(test.list); !reflect.DeepEqual(got, test.want) {
-				t.Errorf("got %s, want %s", show(got), show(test.want))
-			}
-		})
-	}
-
-	// Flatten leaves the list it is given alone
-	list := Parse("G: a@example.com, b@example.com;, c@example.com")
-	before := show(list)
-	flat := Flatten(list)
-	flat[0].Address = "changed@example.com"
-	if show(list) != before {
-		t.Errorf("Flatten changed its argument: %s, was %s", show(list), before)
 	}
 }
 
@@ -116,7 +78,11 @@ func TestNoControlCharacters(t *testing.T) {
 		"\"a\\\r\\\n\"@b",
 	}
 	for _, input := range inputs {
-		for _, entry := range Flatten(Parse(input)) {
+		var entries []Address
+		for _, entry := range Parse(input) {
+			entries = append(append(entries, entry), entry.Group...)
+		}
+		for _, entry := range entries {
 			for _, value := range []string{entry.Name, entry.Address} {
 				if i := strings.IndexFunc(value, func(c rune) bool { return c < 0x20 && c != '\t' }); i >= 0 {
 					t.Errorf("Parse(%q) gives %q, which holds a control character", input, value)

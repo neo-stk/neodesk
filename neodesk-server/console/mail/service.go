@@ -139,16 +139,6 @@ type Options struct {
 	Logger Logger
 }
 
-// ParseFlag reads a true-or-false setting as the console's config did:
-// (value || fallback).toLowerCase() === 'true'. Only the word "true", in
-// any letter case and with nothing around it, is true.
-func ParseFlag(value, fallback string) bool {
-	if value == "" {
-		value = fallback
-	}
-	return strings.EqualFold(value, "true")
-}
-
 // Service is the mail service of one console. It is safe for concurrent
 // use.
 type Service struct {

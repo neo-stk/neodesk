@@ -44,12 +44,6 @@ type AuditEntry struct {
 	Details string
 }
 
-// rawJSON is JSON that is already written.
-type rawJSON string
-
-// MarshalJSON implements json.Marshaler.
-func (r rawJSON) MarshalJSON() ([]byte, error) { return []byte(r), nil }
-
 type errorBody struct {
 	Error string `json:"error"`
 }
@@ -62,12 +56,6 @@ func (a Answer) Refusal() string {
 	}
 	return ""
 }
-
-// The refusals of a password kept for another account.
-const (
-	RefusalPasswordRequired           = passwordRequired
-	RefusalPasswordRequiredUnverified = passwordRequiredUnverified
-)
 
 func serverError(what string, err error) Answer {
 	return Answer{
@@ -87,7 +75,7 @@ func (s *Service) GetSMTPSettings(ctx context.Context) Answer {
 		return serverError("Get SMTP settings error:", err)
 	}
 	if cfg == nil {
-		return Answer{Status: http.StatusOK, Body: rawJSON(`{"configured":false}`)}
+		return Answer{Status: http.StatusOK, Body: json.RawMessage(`{"configured":false}`)}
 	}
 	return Answer{Status: http.StatusOK, Body: cfg}
 }
@@ -177,7 +165,7 @@ func (s *Service) PutSMTPSettings(ctx context.Context, body middleware.JSONObjec
 	s.ResetTransporter()
 	return Answer{
 		Status: http.StatusOK,
-		Body:   rawJSON(`{"success":true}`),
+		Body:   json.RawMessage(`{"success":true}`),
 		Audit: &AuditEntry{
 			Action:  "smtp_config_updated",
 			Details: "SMTP: " + wellFormed(config.member("host").str) + ":" + jsbind.NumberString(config.member("port").num),
@@ -267,10 +255,10 @@ func nextConfig(body middleware.JSONObject, existing value, defaultVerify bool) 
 		pass = stringValue("")
 		if kept := existing.member("pass"); kept.truthy() {
 			if !sameAccount(existing, jsbind.Trim(host.str), port, texts["user"]) {
-				return undefined, passwordRequired
+				return undefined, RefusalPasswordRequired
 			}
 			if verifies(existing.member(tlsVerifyMember), defaultVerify) && !verifies(tlsVerify, defaultVerify) {
-				return undefined, passwordRequiredUnverified
+				return undefined, RefusalPasswordRequiredUnverified
 			}
 			pass = kept
 		}
@@ -297,13 +285,13 @@ var smtpMembers = []string{"host", "port", "secure", "user", "pass", "from", "al
 // longest line a mail header may have.
 const maxFromLength = 998
 
-// passwordRequired refuses a save that keeps the stored password while it
+// RefusalPasswordRequired refuses a save that keeps the stored password while it
 // changes the host, the port or the user.
-const passwordRequired = "SMTP password is required when the host, port or user changes"
+const RefusalPasswordRequired = "SMTP password is required when the host, port or user changes"
 
-// passwordRequiredUnverified refuses a save that keeps the stored password
+// RefusalPasswordRequiredUnverified refuses a save that keeps the stored password
 // while it turns the certificate check off.
-const passwordRequiredUnverified = "SMTP password is required when tls_verify is turned off"
+const RefusalPasswordRequiredUnverified = "SMTP password is required when tls_verify is turned off"
 
 // verifies is whether settings with this tlsVerify member check the mail
 // server's certificate: the flag when it is one, else the console's
@@ -361,5 +349,3 @@ func (s *Service) TestSMTPSettings(ctx context.Context) Answer {
 	result, _ := s.TestConnection(ctx)
 	return Answer{Status: http.StatusOK, Body: result}
 }
-
-var _ json.Marshaler = rawJSON("")

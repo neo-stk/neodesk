@@ -333,7 +333,7 @@ func (r *replay) storedTLSVerifyIsNoFlag() bool {
 		return false
 	}
 	v := cfg.get(tlsVerifyMember)
-	if v.isUndefined() || v.kind == kindBool {
+	if v.kind == kindUndefined || v.kind == kindBool {
 		return false
 	}
 	r.counts["EM1: a stored tlsVerify that is no flag"]++
@@ -458,7 +458,7 @@ func leavesOutStored(request, before string) bool {
 	for _, name := range smtpMembers {
 		_, sent := members[name]
 		named = named || sent
-		if !sent && name != "pass" && !old.member(name).isUndefined() {
+		if !sent && name != "pass" && old.member(name).kind != kindUndefined {
 			left = true
 		}
 	}
@@ -483,7 +483,7 @@ func keptLeftOut(request, before, after string) bool {
 		}
 		was, is := old.member(name), saved.member(name)
 		switch {
-		case was.isUndefined():
+		case was.kind == kindUndefined:
 		case name == "port":
 			if p, _ := savedPort(was); is.num != p {
 				return false
@@ -1030,7 +1030,7 @@ func (r *replay) run(i int, step oracleStep) {
 			r.service.ResetTransporter()
 			return
 		}
-		if refused := marshal(t, answer.Body); answer.Status == 400 && refused == `{"error":"`+passwordRequired+`"}` && step.Status == 200 {
+		if refused := marshal(t, answer.Body); answer.Status == 400 && refused == `{"error":"`+RefusalPasswordRequired+`"}` && step.Status == 200 {
 			// BUGS RV33: Node kept the stored password for another host,
 			// port or user. The replay goes on from the row Node stored.
 			if !hadRow || step.StoredAfter == nil || !keptForAnotherAccount(before, *step.StoredAfter) {

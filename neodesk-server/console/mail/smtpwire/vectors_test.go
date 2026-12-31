@@ -76,11 +76,6 @@ type vectorFile struct {
 		Error    bool   `json:"error"`
 		Name     string `json:"name"`
 	} `json:"hostname"`
-	MessageID []struct {
-		Response string  `json:"response"`
-		Host     string  `json:"host"`
-		ID       *string `json:"id"`
-	} `json:"messageId"`
 	Identity []struct {
 		Host     string   `json:"host"`
 		CN       []string `json:"cn"`
@@ -451,27 +446,6 @@ func TestClientNameVectors(t *testing.T) {
 		if got != v.Name {
 			t.Errorf("host name %q (error %v): EHLO name %q, want %q", v.Hostname, v.Error, got, v.Name)
 		}
-	}
-}
-
-func TestServerMessageIDVectors(t *testing.T) {
-	vectors := loadVectors(t).MessageID
-	if len(vectors) < 100 {
-		t.Fatalf("only %d vectors", len(vectors))
-	}
-	found := 0
-	for _, v := range vectors {
-		want := ""
-		if v.ID != nil {
-			want = *v.ID
-			found++
-		}
-		if got := serverMessageID(v.Response, v.Host); got != want {
-			t.Errorf("reply %q from %q: id %q, want %q", v.Response, v.Host, got, want)
-		}
-	}
-	if found < 20 {
-		t.Errorf("only %d vectors name an id", found)
 	}
 }
 

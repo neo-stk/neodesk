@@ -66,7 +66,7 @@ func toAddresses(list []jsEntry) ([]Address, error) {
 	return addresses, nil
 }
 
-// replay compares Parse and Flatten with every vector of a file and returns
+// replay compares Parse with every vector of a file and returns
 // how many it compared.
 func replay(t *testing.T, file string) int {
 	vectors := loadVectors(t, file)
@@ -76,20 +76,10 @@ func replay(t *testing.T, file string) int {
 		if err != nil {
 			t.Fatalf("vector %d (%q): %v", i, v.In, err)
 		}
-		wantFlat := want
-		if v.Flat != nil {
-			if wantFlat, err = toAddresses(*v.Flat); err != nil {
-				t.Fatalf("vector %d (%q) flat: %v", i, v.In, err)
-			}
-		}
 		got := Parse(v.In)
-		gotFlat := Flatten(got)
 		if !reflect.DeepEqual(got, want) {
 			failed++
 			t.Errorf("vector %d: Parse(%q)\n got  %s\n want %s", i, v.In, show(got), show(want))
-		} else if !reflect.DeepEqual(gotFlat, wantFlat) {
-			failed++
-			t.Errorf("vector %d: Flatten(Parse(%q))\n got  %s\n want %s", i, v.In, show(gotFlat), show(wantFlat))
 		}
 		if failed >= 25 {
 			t.Fatalf("stopping after %d failures", failed)

@@ -77,23 +77,19 @@ const hexDigits = "0123456789ABCDEF"
 // or 'B'. A word never ends inside a character.
 func encodeWord(value string, encoding byte, maxLength int) string {
 	const overhead = len("=?UTF-8?Q??=")
-	if maxLength > overhead {
-		maxLength -= overhead
-	}
+	maxLength -= overhead
 	separator := "?= =?UTF-8?" + string(encoding) + "?"
 	var encoded string
 	if encoding == 'Q' {
 		encoded = qEncode(value)
-		if maxLength > 0 && len(encoded) > maxLength {
+		if len(encoded) > maxLength {
 			encoded = strings.Join(splitQEncoded(encoded, maxLength), separator)
 		}
 	} else {
-		if maxLength > 0 {
-			// the bytes that fit into a word of that many base64 characters
-			maxLength = max(3, (maxLength-maxLength%4)/4*3)
-		}
+		// the bytes that fit into a word of that many base64 characters
+		maxLength = max(3, (maxLength-maxLength%4)/4*3)
 		encoded = base64.StdEncoding.EncodeToString([]byte(value))
-		if maxLength > 0 && len(encoded) > maxLength {
+		if len(encoded) > maxLength {
 			var parts []string
 			start := 0
 			for i, r := range value {
@@ -105,9 +101,6 @@ func encodeWord(value string, encoding byte, maxLength int) string {
 			parts = append(parts, base64.StdEncoding.EncodeToString([]byte(value[start:])))
 			encoded = strings.Join(parts, separator)
 		}
-	}
-	if strings.HasSuffix(encoded, "?=") {
-		return "=?UTF-8?" + string(encoding) + "?" + encoded
 	}
 	return "=?UTF-8?" + string(encoding) + "?" + encoded + "?="
 }

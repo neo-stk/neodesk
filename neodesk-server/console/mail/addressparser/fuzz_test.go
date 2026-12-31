@@ -59,29 +59,6 @@ func checkResult(t *testing.T, input string, list []Address) {
 		t.Errorf("Parse(%q) gives %d bytes of text for %d bytes of input", input, size, len(input))
 	}
 
-	flat := Flatten(list)
-	if len(flat) != mailboxes {
-		t.Errorf("Flatten(Parse(%q)) has %d entries, want %d", input, len(flat), mailboxes)
-	}
-	next := 0
-	for _, entry := range list {
-		members := []Address{entry}
-		if entry.IsGroup {
-			members = entry.Group
-		}
-		for _, member := range members {
-			if next < len(flat) && !reflect.DeepEqual(flat[next], member) {
-				t.Errorf("Flatten(Parse(%q)) entry %d is %s, want %s", input, next, show(flat[next:next+1]), show([]Address{member}))
-			}
-			next++
-		}
-	}
-	for _, entry := range flat {
-		if entry.IsGroup {
-			t.Errorf("Flatten(Parse(%q)) holds the group %q", input, entry.Name)
-		}
-	}
-
 	// the same input gives the same list, and Parse keeps no state
 	if again := Parse(input); !reflect.DeepEqual(again, list) {
 		t.Errorf("Parse(%q) gives %s the second time, %s the first", input, show(again), show(list))

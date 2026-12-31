@@ -310,14 +310,14 @@ const (
 	maxInt32        = 0x7fffffff
 )
 
-func punyAdapt(delta, count int32, first bool) int32 {
+func punyAdapt[T int32 | int64](delta, count T, first bool) T {
 	if first {
 		delta /= punyDamp
 	} else {
 		delta /= 2
 	}
 	delta += delta / count
-	k := int32(0)
+	k := T(0)
 	for delta > (punyBase-punyTMin)*punyTMax/2 {
 		delta /= punyBase - punyTMin
 		k += punyBase
@@ -325,7 +325,15 @@ func punyAdapt(delta, count int32, first bool) int32 {
 	return k + (punyBase-punyTMin+1)*delta/(delta+punySkew)
 }
 
-func punyThreshold(k, bias int32) int32 {
+// punyDigit is the letter or digit for a value from 0 to 35.
+func punyDigit[T int32 | int64](digit T) byte {
+	if digit < 26 {
+		return byte(digit + 'a')
+	}
+	return byte(digit + 22)
+}
+
+func punyThreshold[T int32 | int64](k, bias T) T {
 	switch {
 	case k <= bias:
 		return punyTMin
@@ -402,12 +410,6 @@ func idnaPunycodeDecode(input string) ([]uint32, bool) {
 // reports false for values that are no code points and for labels that are
 // too long to encode.
 func idnaPunycodeEncode(out []byte, input []uint32) ([]byte, bool) {
-	digitChar := func(digit int32) byte {
-		if digit < 26 {
-			return byte(digit + 'a')
-		}
-		return byte(digit + 22)
-	}
 	n := uint32(punyInitialN)
 	delta := int32(0)
 	bias := int32(punyInitialBias)
@@ -452,10 +454,10 @@ func idnaPunycodeEncode(out []byte, input []uint32) ([]byte, bool) {
 					if q < threshold {
 						break
 					}
-					out = append(out, digitChar(threshold+(q-threshold)%(punyBase-threshold)))
+					out = append(out, punyDigit(threshold+(q-threshold)%(punyBase-threshold)))
 					q = (q - threshold) / (punyBase - threshold)
 				}
-				out = append(out, digitChar(q))
+				out = append(out, punyDigit(q))
 				bias = punyAdapt(delta, int32(handled+1), handled == basic)
 				delta = 0
 				handled++
@@ -572,7 +574,7 @@ func idnaToUnicode(domain string) string {
 		}
 		if ok {
 			for _, c := range decoded {
-				out = utf8.AppendRune(out, codePointRune(c))
+				out = utf8.AppendRune(out, rune(c))
 			}
 		} else {
 			out = append(out, label...)
@@ -582,15 +584,6 @@ func idnaToUnicode(domain string) string {
 		}
 	}
 	return string(out)
-}
-
-// codePointRune returns the code point as a rune, and U+FFFD for a value
-// that is no code point or half of a surrogate pair.
-func codePointRune(c uint32) rune {
-	if c > utf8.MaxRune || (c >= 0xd800 && c <= 0xdfff) {
-		return utf8.RuneError
-	}
-	return rune(c)
 }
 
 // asciiLower lowers the letters A to Z and leaves every other byte alone.

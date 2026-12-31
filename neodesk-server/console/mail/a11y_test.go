@@ -271,7 +271,7 @@ func TestOnlyRenderedMailsGoOut(t *testing.T) {
 		}
 	}
 	tr := s.transporterFor(context.Background())
-	if err := s.sendBuilt(context.Background(), tr, []string{"a@example.org"}, false, brandmail.Built{Subject: "s", HTML: "<p>raw</p>"}); err != errNotRendered {
+	if err := s.sendBuiltWith(context.Background(), tr, []string{"a@example.org"}, false, brandmail.Built{Subject: "s", HTML: "<p>raw</p>"}, nil); err != errNotRendered {
 		t.Errorf("a hand-made mail: %v", err)
 	}
 	if len(transport.sends) != 0 {

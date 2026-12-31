@@ -75,25 +75,6 @@ func Parse(str string) []Address {
 	return mergeNameFragments(list)
 }
 
-// Flatten returns the mailboxes of a parsed list in order, with every group
-// replaced by its members. The result is never nil.
-func Flatten(list []Address) []Address {
-	flat := make([]Address, 0, len(list))
-	return appendFlat(flat, list)
-}
-
-// appendFlat appends the mailboxes of list to flat, walking into groups.
-func appendFlat(flat, list []Address) []Address {
-	for _, entry := range list {
-		if entry.IsGroup {
-			flat = appendFlat(flat, entry.Group)
-			continue
-		}
-		flat = append(flat, entry)
-	}
-	return flat
-}
-
 // mergeNameFragments folds the fragments an unquoted display name with a
 // comma is split into back together. "Joe Foo, PhD <joe@example.com>" comes
 // out of the walk as a name-only entry "Joe Foo" and the mailbox "PhD"

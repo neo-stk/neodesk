@@ -67,19 +67,6 @@ func lastIndex(text []rune, c rune) int {
 	return -1
 }
 
-// equal reports whether two texts hold the same characters.
-func equal(a, b []rune) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // join puts a single space between the parts.
 func join(parts [][]rune) []rune {
 	size := 0
@@ -296,7 +283,7 @@ func looseAddressStart(text []rune) int {
 		for runEnd < n && !httpx.IsJSSpace(text[runEnd]) {
 			runEnd++
 		}
-		at := indexWithin(text, '@', runStart, runEnd)
+		at := indexFrom(text[:runEnd], '@', runStart)
 		if at >= 0 {
 			lastBoundary := -1
 			for k := runEnd; k > runStart; k-- {
@@ -326,21 +313,10 @@ func looseAddressStart(text []rune) int {
 					}
 				}
 				atomStart = at + 1
-				at = indexWithin(text, '@', atomStart, runEnd)
+				at = indexFrom(text[:runEnd], '@', atomStart)
 			}
 		}
 		pos = runEnd
-	}
-	return -1
-}
-
-// indexWithin returns the offset of the first c in text[from:to], or -1. It
-// never looks past to, so a walk that calls it once per run stays linear.
-func indexWithin(text []rune, c rune, from, to int) int {
-	for i := from; i < to; i++ {
-		if text[i] == c {
-			return i
-		}
 	}
 	return -1
 }

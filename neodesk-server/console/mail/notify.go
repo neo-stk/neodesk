@@ -7,9 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -135,40 +132,6 @@ type AlertRule struct {
 	ConditionValue jsbind.Value
 	// NotifyEmails is who gets the mail: text with one or more addresses.
 	NotifyEmails jsbind.Value
-}
-
-// upper is JavaScript's toUpperCase: every character's upper case, also
-// where that is more than one character (the sharp s becomes SS).
-//
-// Node's tables are newer than the ones of golang.org/x/text: the letters
-// of upperNewer got their capitals later.
-func upper(s string) string {
-	s = cases.Upper(language.Und).String(s)
-	if strings.IndexFunc(s, func(r rune) bool { return upperNewer(r) != r }) < 0 {
-		return s
-	}
-	return strings.Map(upperNewer, s)
-}
-
-// upperNewer is the capital of a small letter that Unicode 16 and 17 gave
-// one: a few Latin and Georgian letters, and the Garay and Beria Erfe
-// alphabets.
-func upperNewer(r rune) rune {
-	switch {
-	case r >= 0x10D70 && r <= 0x10D85:
-		return r - 0x20
-	case r >= 0x16EBB && r <= 0x16ED3:
-		return r - 0x1B
-	}
-	switch r {
-	case 0x019B:
-		return 0xA7DC
-	case 0x0264:
-		return 0xA7CB
-	case 0x1C8A, 0xA7CD, 0xA7CF, 0xA7D3, 0xA7D5, 0xA7DB:
-		return r - 1
-	}
-	return r
 }
 
 // texts turns values into text one after the other and remembers the

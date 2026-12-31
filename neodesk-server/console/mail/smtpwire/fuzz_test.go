@@ -28,8 +28,6 @@ import (
 //   - the call returns (no panic, no hang: every wait has a deadline);
 //   - the result is a success or an *Error, and its text never holds the
 //     password;
-//   - a failed Send returns no info, a successful one at least one accepted
-//     recipient;
 //   - the rule for credentials: once the client has written STARTTLS, the
 //     only thing it ever writes in plain text again is a TLS handshake.
 //     Neither the login nor the message appear in plain text after that
@@ -217,12 +215,11 @@ func runFuzzSession(t *testing.T, mode byte, input []byte) {
 	defer cancel()
 	message := []byte("Subject: fuzz\r\n\r\n" + fuzzBodyMark + "\r\n.\r\n.leading dot\r\n")
 	started := time.Now()
-	var info *Info
 	var err error
 	if mode&1 != 0 {
 		err = Verify(ctx, opts)
 	} else {
-		info, err = Send(ctx, opts, Envelope{From: "sender@example.test", To: []string{"one@example.test", "two@example.test"}}, message)
+		err = Send(ctx, opts, Envelope{From: "sender@example.test", To: []string{"one@example.test", "two@example.test"}}, message)
 	}
 	if took := time.Since(started); ctx.Err() != nil || took > fuzzCallLimit {
 		t.Fatalf("the call took %v (mode %d)", took, mode)
@@ -243,9 +240,6 @@ func runFuzzSession(t *testing.T, mode byte, input []byte) {
 		if !errors.As(err, &failed) {
 			t.Fatalf("error %v (%T) is not an *Error", err, err)
 		}
-		if info != nil {
-			t.Fatalf("a failed call returned info %+v", info)
-		}
 		for _, secret := range fuzzSecrets() {
 			// a server that knows the password can put it into its reply
 			if strings.Contains(err.Error()+failed.Response, secret) && !bytes.Contains(input, []byte(secret)) {
@@ -253,9 +247,6 @@ func runFuzzSession(t *testing.T, mode byte, input []byte) {
 			}
 		}
 	} else if mode&1 == 0 {
-		if info == nil || len(info.Accepted) == 0 {
-			t.Fatalf("a sent message without an accepted recipient: %+v", info)
-		}
 		server.mu.Lock()
 		sent := bytes.Contains(server.clear, []byte(fuzzBodyMark)) || bytes.Contains(server.secure, []byte(fuzzBodyMark))
 		server.mu.Unlock()
@@ -342,8 +333,8 @@ func TestFuzzServerSeeds(t *testing.T) {
 			Host: "127.0.0.1", Port: 2525, Secure: mode&4 != 0, Hostname: testHostname, User: fuzzUser, Pass: fuzzPass,
 			Dial: func(ctx context.Context, network, address string) (net.Conn, error) { return clientEnd, nil },
 		}
-		info, err := Send(context.Background(), opts, Envelope{From: "sender@example.test", To: []string{"one@example.test"}}, []byte(fuzzBodyMark))
-		if err != nil || info == nil {
+		err := Send(context.Background(), opts, Envelope{From: "sender@example.test", To: []string{"one@example.test"}}, []byte(fuzzBodyMark))
+		if err != nil {
 			t.Fatalf("mode %d: %v", mode, err)
 		}
 		_ = clientEnd.Close()

@@ -3,7 +3,6 @@ package mail
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"math"
 	"strconv"
@@ -298,7 +297,7 @@ func TestAFailingDatabase(t *testing.T) {
 		!strings.HasPrefix(answer.LogError, "SMTP update error: ") {
 		t.Fatalf("%d %s %+v %q", answer.Status, marshal(t, answer.Body), answer.Audit, answer.LogError)
 	}
-	if _, err := HasEmailNotificationSent(context.Background(), db, "a", "b", "c"); err != nil {
+	if _, err := s.HasEmailNotificationSent(context.Background(), "a", "b", "c"); err != nil {
 		t.Fatalf("the notification log is another table: %v", err)
 	}
 }
@@ -372,47 +371,6 @@ func TestHelpRequestNotification(t *testing.T) {
 
 // ---- recordings beside the main one ----
 
-func TestUpperCaseAsNode(t *testing.T) {
-	var misc struct {
-		Upper      [][2]json.RawMessage `json:"upper"`
-		UpperWords [][2]string          `json:"upperWords"`
-	}
-	readGzip(t, "misc.json.gz", &misc)
-	changed := map[rune]string{}
-	for _, pair := range misc.Upper {
-		var cp int
-		var to string
-		if json.Unmarshal(pair[0], &cp) != nil || json.Unmarshal(pair[1], &to) != nil {
-			t.Fatal("bad pair")
-		}
-		changed[rune(cp)] = to
-	}
-	if len(changed) < 1400 {
-		t.Fatalf("%d code points", len(changed))
-	}
-	wrong := 0
-	for cp := rune(0); cp <= 0x10FFFF; cp++ {
-		if cp >= 0xD800 && cp <= 0xDFFF {
-			continue
-		}
-		want, ok := changed[cp]
-		if !ok {
-			want = string(cp)
-		}
-		if got := upper(string(cp)); got != want {
-			wrong++
-			if wrong < 20 {
-				t.Errorf("upper(U+%04X) = %q, Node: %q", cp, got, want)
-			}
-		}
-	}
-	for _, word := range misc.UpperWords {
-		if got := upper(word[0]); got != word[1] {
-			t.Errorf("upper(%q) = %q, Node: %q", word[0], got, word[1])
-		}
-	}
-}
-
 func TestFlagsAsNodeConfig(t *testing.T) {
 	var misc struct {
 		Flags []struct {
@@ -430,12 +388,6 @@ func TestFlagsAsNodeConfig(t *testing.T) {
 	}
 	verifyOn, selfSignedApart := 0, 0
 	for _, f := range misc.Flags {
-		if got := ParseFlag(f.Env["SMTP_TLS_VERIFY"], "false"); got != f.SMTPTLSVerify {
-			t.Errorf("SMTP_TLS_VERIFY=%q: %v, Node: %v", f.Env["SMTP_TLS_VERIFY"], got, f.SMTPTLSVerify)
-		}
-		if got := ParseFlag(f.Env["HTTP_REDIRECT_HTTPS"], "true"); got != f.HTTPRedirect {
-			t.Errorf("HTTP_REDIRECT_HTTPS=%q: %v, Node: %v", f.Env["HTTP_REDIRECT_HTTPS"], got, f.HTTPRedirect)
-		}
 		if f.SMTPTLSVerify {
 			verifyOn++
 		}
@@ -594,20 +546,5 @@ func TestASettingThatIsNoTextIsNoConfiguration(t *testing.T) {
 	}
 	if got := stored(t, db); !strings.Contains(got, `"pass":""`) {
 		t.Fatalf("stored %s", got)
-	}
-}
-
-func TestParseFlag(t *testing.T) {
-	for _, c := range []struct {
-		value, fallback string
-		want            bool
-	}{
-		{"true", "false", true}, {"TRUE", "false", true}, {"tRuE", "false", true}, {"", "true", true}, {"", "TRUE", true},
-		{"", "false", false}, {"", "", false}, {"false", "true", false}, {"1", "true", false}, {"yes", "true", false}, {"trux", "true", false},
-		{"fals", "true", false}, {"0000", "true", false}, {" true", "true", false}, {"true ", "true", false}, {"truee", "true", false}, {"tru", "true", false},
-	} {
-		if got := ParseFlag(c.value, c.fallback); got != c.want {
-			t.Errorf("ParseFlag(%q, %q) = %v", c.value, c.fallback, got)
-		}
 	}
 }
