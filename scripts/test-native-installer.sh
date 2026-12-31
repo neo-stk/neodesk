@@ -924,7 +924,7 @@ CASES
 
     # The database's own account
     : > "$calls"
-    sudo() { printf 'sudo %s\n' "$*" >> "$calls"; [ -t 0 ] || cat >> "$temp_dir/sql"; }
+    as_postgres() { printf 'as_postgres %s\n' "$*" >> "$calls"; [ -t 0 ] || cat >> "$temp_dir/sql"; }
     ensure_postgresql_local_hba_rules() { return 0; }
     POSTGRESQL_USER=nd POSTGRESQL_DB=nd POSTGRESQL_HOST=localhost POSTGRESQL_PORT=5432 POSTGRESQL_PASS="s3/cr@t"
     setup_postgresql_database > /dev/null 2>&1 < /dev/null || fail "setting up the database failed"
