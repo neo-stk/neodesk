@@ -42,6 +42,7 @@ func runTexts(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	}
 	chosen := strings.TrimSpace(*lang)
 	if chosen == "" {
+		envvar.DatabaseFrom(os.Getenv).Warn(stderr)
 		chosen = savedDefaultLanguage(cfg, os.Getenv)
 	}
 	if *within != "" && !slices.Contains(strings.Split(*within, ","), chosen) {

@@ -108,6 +108,7 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 	defer cancel()
 	logf := func(format string, v ...any) { fmt.Fprintf(stdout, format+"\n", v...) }
 
+	envvar.DatabaseFrom(os.Getenv).Warn(stderr)
 	dbPath := resolveApplianceDBPath(cfg)
 	run := updater.ApplianceRun{
 		DataDir: cfg.DataDir,
