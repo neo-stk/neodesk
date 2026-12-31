@@ -47,13 +47,11 @@ import { zoneOffset } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import {
 	awaitRestart,
-	buildTools,
 	channelRepo,
 	channelSourceKey,
 	checkState,
 	componentRows,
 	currentStep,
-	goVersionNumber,
 	hasServerUpdate,
 	hasUpdateFailures,
 	installBlocked,
@@ -61,12 +59,10 @@ import {
 	isRecoverableDisconnect,
 	needsReload,
 	preflightNotice,
-	preflightWarningKey,
 	progressPercent,
 	recoveredResult,
 	retentionValid,
-	shaMatches,
-	toolchainWillInstall
+	shaMatches
 } from '../../../src/lib/settings-b/updates.ts';
 
 describe('time zones', () => {
@@ -330,45 +326,6 @@ describe('updates', () => {
 		expect(installBlocked({ ready: false, issues: [], warnings: [] })).toBe(true);
 		expect(installBlocked({ ready: true, issues: [], warnings: [] })).toBe(false);
 		expect(installBlocked(null)).toBe(false);
-	});
-
-	test('toolchain messages are said plainly', () => {
-		expect(preflightWarningKey('Go toolchain will be installed into data/go')).toBe(
-			'updates.toolchain_will_install'
-		);
-		expect(preflightWarningKey('go is below 1.26.9; upgrading')).toBe('updates.toolchain_will_install');
-		expect(preflightWarningKey('Disk almost full')).toBeNull();
-	});
-
-	test('build tools state', () => {
-		const info = {
-			go_available: false,
-			go_meets_minimum: false,
-			go_version: '',
-			go_source: '',
-			can_install_go: false,
-			vendored_go_installed: false,
-			binary_path: '',
-			source_present: false
-		};
-		expect(buildTools({ ...info, go_available: true, go_meets_minimum: true })).toEqual({
-			tone: 'good',
-			key: 'settings.updates_tab.tools_ready'
-		});
-		expect(buildTools({ ...info, can_install_go: true })).toEqual({
-			tone: 'waiting',
-			key: 'updates.auto_available'
-		});
-		expect(buildTools({ ...info, can_install_go: true, vendored_go_installed: true }).key).toBe(
-			'updates.toolchain_ready'
-		);
-		expect(buildTools({ ...info, go_available: true, go_meets_minimum: false }).tone).toBe('waiting');
-		expect(buildTools(info)).toEqual({ tone: 'warning', key: 'updates.no_method' });
-		expect(toolchainWillInstall({ ...info, can_install_go: true })).toBe(true);
-		expect(
-			toolchainWillInstall({ ...info, go_available: true, go_meets_minimum: true, can_install_go: true })
-		).toBe(false);
-		expect(goVersionNumber('go version go1.23.4 linux/amd64')).toBe('1.23.4');
 	});
 
 	test('failures and reloads', () => {

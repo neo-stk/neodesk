@@ -3,14 +3,7 @@
  * result (old settings.js, "Self-Update"). No DOM, no requests.
  */
 
-import type {
-	Changes,
-	Channel,
-	InstallResult,
-	Preflight,
-	ServerInfo,
-	UpdateCheck
-} from '#lib/api/settings-system.ts';
+import type { Changes, Channel, InstallResult, Preflight, UpdateCheck } from '#lib/api/settings-system.ts';
 
 export type UpdateState = 'idle' | 'checking' | 'uptodate' | 'available' | 'baseline' | 'error';
 
@@ -79,17 +72,9 @@ export function componentRows(grouped: Changes['grouped'] | undefined): Componen
 		});
 }
 
-/** The server part changed: it is built here, so the build tools matter */
+/** The server part changed */
 export function hasServerUpdate(changes: Changes | null | undefined): boolean {
 	return (changes?.grouped?.server?.length ?? 0) > 0;
-}
-
-/** Old message about the Go toolchain, said plainly */
-export function preflightWarningKey(message: string): string | null {
-	if (/toolchain will be (installed|downloaded)/i.test(message) || /below\s+[\d.]+\s*;/i.test(message)) {
-		return 'updates.toolchain_will_install';
-	}
-	return null;
 }
 
 export interface PreflightNotice {
@@ -130,48 +115,13 @@ export function backupShort(pf: Preflight | null): { need: number; free: number 
 	return { need: disk.minimum_free_bytes, free: disk.available_bytes ?? 0 };
 }
 
-export type ToolsState = { tone: 'good' | 'waiting' | 'warning'; key: string };
-
-/** Can the server part be built on this server? (old checkServerBuildInfo) */
-export function buildTools(info: ServerInfo): ToolsState {
-	const hasGo = info.go_available && info.go_meets_minimum !== false;
-	const needs_upgrade = info.go_available && info.go_meets_minimum === false;
-	if (hasGo) return { tone: 'good', key: 'settings.updates_tab.tools_ready' };
-	if (needs_upgrade || info.can_install_go) {
-		return {
-			tone: 'waiting',
-			key: info.vendored_go_installed ? 'updates.toolchain_ready' : 'updates.auto_available'
-		};
-	}
-	return { tone: 'warning', key: 'updates.no_method' };
-}
-
-/** The toolchain is installed or updated during the update */
-export function toolchainWillInstall(info: ServerInfo): boolean {
-	const hasGo = info.go_available && info.go_meets_minimum !== false;
-	const needs_upgrade = info.go_available && info.go_meets_minimum === false;
-	return !!(needs_upgrade || (!hasGo && info.can_install_go));
-}
-
-/** "go version go1.23.4 linux/amd64" → "1.23.4" */
-export function goVersionNumber(goVersion: string): string {
-	return (goVersion.replace(/^go version\s+/, '').split(/\s+/)[0] ?? '').replace(/^go/, '');
-}
-
-/** Where the build tools come from, as a word */
-export const GO_SOURCES: Readonly<Record<string, string>> = {
-	path: 'settings.updates_tab.tools_system',
-	system: 'settings.updates_tab.tools_system',
-	vendored: 'settings.updates_tab.tools_console'
-};
-
 // ── Install ──
 
 export const PHASES = [
 	{ id: 'confirm', key: 'updates.phase_confirm' },
 	{ id: 'backup', key: 'updates.phase_backup' },
 	{ id: 'console', key: 'updates.phase_console' },
-	{ id: 'server', key: 'updates.phase_server' },
+	{ id: 'server', key: 'updates.component_server' },
 	{ id: 'restart', key: 'updates.phase_restart' },
 	{ id: 'done', key: 'updates.phase_done' }
 ] as const;
@@ -264,8 +214,6 @@ export function recoveredResult(
 		console_restart_blocked: lr?.console_restart_blocked ?? null,
 		server_build: lr?.server_build ?? null,
 		server_deploy: lr?.server_deploy ?? null,
-		toolchainInstall: null,
-		autoRebuild: null,
 		agentRebuildQueued: false,
 		agentRebuildDeferred: false,
 		agentRebuildRemoteSHA: '',

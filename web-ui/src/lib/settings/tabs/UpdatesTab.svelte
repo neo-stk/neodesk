@@ -20,7 +20,6 @@
 		getInstallStatus,
 		getLastUpdateResult,
 		getServerBinaryStatus,
-		getServerBuildInfo,
 		getUpdateChannel,
 		getUpdateChanges,
 		getUpdatePreflight,
@@ -32,7 +31,6 @@
 		type Channel,
 		type LastResult,
 		type Preflight,
-		type ServerInfo,
 		type UpdateCheck
 	} from '#lib/api/settings-system.ts';
 	import { formatBytes, formatNumber, formatTime } from '#lib/i18n/format.ts';
@@ -44,23 +42,18 @@
 	import TabCols from '#lib/settings-b/TabCols.svelte';
 	import UpdateInstall from '#lib/settings-b/UpdateInstall.svelte';
 	import {
-		GO_SOURCES,
 		awaitRestart,
 		backupShort,
-		buildTools,
 		channelRepo,
 		channelSourceKey,
 		consoleVersionNow,
 		checkState,
 		componentRows,
-		goVersionNumber,
 		installBlocked,
 		isDockerHelper,
 		isDockerMode,
 		preflightNotice,
-		preflightWarningKey,
 		sleepMs,
-		toolchainWillInstall,
 		type UpdateState
 	} from '#lib/settings-b/updates.ts';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
@@ -68,7 +61,6 @@
 	import ChangesBar from '#lib/ui/settings/ChangesBar.svelte';
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
-	import BooleanStatus from '#lib/ui/BooleanStatus.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -76,16 +68,13 @@
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
-	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
 	import IdFacts, { type IdFact } from '#lib/settings-b/IdFacts.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
-	import Tag from '#lib/ui/Tag.svelte';
 	import Time from '#lib/ui/Time.svelte';
-	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import Version from '#lib/ui/Version.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -101,8 +90,6 @@
 	let preflight = $state.raw<Preflight | null>(null);
 	let create_backup = $state(true);
 	let tryAnyway = $state(false);
-	let serverInfo = $state.raw<ServerInfo | null>(null);
-	let serverInfoFailed = $state(false);
 	let appliance = $state.raw<ApplianceView | null>(null);
 
 	const isAppliance = $derived(!!appliance?.appliance);
@@ -139,8 +126,6 @@
 		changesFailed = false;
 		preflight = null;
 		tryAnyway = false;
-		serverInfo = null;
-		serverInfoFailed = false;
 		try {
 			const data = await checkForUpdates();
 			check = data;
@@ -158,7 +143,6 @@
 				if (data.remote_sha) {
 					try {
 						changes = await getUpdateChanges(data.remote_sha);
-						if (!isDockerMode(data)) void loadServerInfo();
 					} catch {
 						changesFailed = true;
 					}
@@ -169,9 +153,9 @@
 				phase = found;
 			}
 		} catch (err) {
+			// Said on the page, until the next check
 			stateDetail = errorText(err, t('errors.server_error'));
 			phase = 'error';
-			toast.error(stateDetail);
 		}
 	}
 
@@ -184,14 +168,6 @@
 			preflight = await getUpdatePreflight({ sha: remoteSha });
 		} catch {
 			preflight = { ready: true, issues: [], warnings: [] };
-		}
-	}
-
-	async function loadServerInfo() {
-		try {
-			serverInfo = await getServerBuildInfo();
-		} catch {
-			serverInfoFailed = true;
 		}
 	}
 
@@ -403,15 +379,6 @@
 			? [{ id: 'update-status-badge', label: t('updates.status'), value: statusFact }]
 			: [])
 	]);
-	const toolsFacts = $derived<Fact[]>(
-		serverInfo
-			? [
-					{ label: t('settings.updates_tab.fact_binary'), value: binary_path },
-					{ label: t('settings.updates_tab.fact_source'), value: source_present },
-					{ label: t('settings.updates_tab.fact_tools'), value: goTools }
-				]
-			: []
-	);
 </script>
 
 {#snippet installed()}
@@ -470,21 +437,6 @@
 		/>
 	{/if}
 {/snippet}
-{#snippet binary_path()}
-	<ValueCopy value={serverInfo?.binary_path} copy={false} />
-{/snippet}
-{#snippet source_present()}
-	<BooleanStatus value={!!serverInfo?.source_present} on={t('common.yes')} off={t('common.no')} />
-{/snippet}
-{#snippet goTools()}
-	{#if serverInfo?.go_available}
-		<Version version={goVersionNumber(serverInfo.go_version ?? '')} />
-		{#if serverInfo.go_source}<Tag label={t(GO_SOURCES[serverInfo.go_source] ?? serverInfo.go_source)} />{/if}
-	{:else}
-		<Empty word={t('settings.updates_tab.tools_missing')} />
-	{/if}
-{/snippet}
-
 {#if !allowed}
 	<States message={t('settings.page.admin_only')} />
 {:else}
@@ -522,8 +474,7 @@
 									{#if !notice.blocked}<p class="hint">{t('updates.preflight_info_note')}</p>{/if}
 									<ul>
 										{#each notice.warnings as w, i (i)}
-											{@const key = preflightWarningKey(w)}
-											<li>{key ? t(key) : w}</li>
+											<li>{w}</li>
 										{/each}
 									</ul>
 								{/if}
@@ -641,22 +592,8 @@
 								<div class="stack">
 									<p>
 										<strong>{t('updates.include_server')}</strong>
-										{#if docker}{:else if serverInfo}
-											{@const tools = buildTools(serverInfo)}
-											<Status tone={tools.tone} label={t(tools.key)} />
-										{:else if serverInfoFailed}
-											<Status tone="warning" label={t('updates.go_check_failed')} />
-										{:else}
-											<Status tone="waiting" label={t('updates.checking_go')} />
-										{/if}
 									</p>
 									{#if !docker}<p class="hint">{t('updates.auto_strategy_hint')}</p>{/if}
-									{#if serverInfo}
-										<Facts items={toolsFacts} />
-										{#if toolchainWillInstall(serverInfo)}<p class="hint">
-												{t('updates.toolchain_will_install')}
-											</p>{/if}
-									{/if}
 								</div>
 							{/if}
 							<div class="form-column stack">

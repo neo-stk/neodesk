@@ -54,8 +54,6 @@ function result(over: Partial<InstallResult> = {}): InstallResult {
 		console_restart_blocked: null,
 		server_build: null,
 		server_deploy: null,
-		toolchainInstall: null,
-		autoRebuild: null,
 		agentRebuildQueued: false,
 		agentRebuildDeferred: false,
 		agentRebuildRemoteSHA: '',
@@ -146,7 +144,7 @@ describe('update install', () => {
 		expect(run.state).toBe('partial_error');
 	});
 
-	test('server part: built, or a failed build is an error step', async () => {
+	test('server part: downloaded, or a failed download is an error step', async () => {
 		const ok = new InstallRun(
 			deps({ install: vi.fn(async () => result({ server_build: { success: true, duration_ms: 61000 } })) })
 		);
@@ -154,12 +152,12 @@ describe('update install', () => {
 		expect(ok.phases.server).toBe('done');
 		const bad = new InstallRun(
 			deps({
-				install: vi.fn(async () => result({ server_build: { success: false, error: 'go: not found' } }))
+				install: vi.fn(async () => result({ server_build: { success: false, error: 'checksum differs' } }))
 			})
 		);
 		await bad.run('eb84fef', true);
 		expect(bad.phases.server).toBe('error');
-		expect(bad.log.some((l) => l.includes('go: not found'))).toBe(true);
+		expect(bad.log.some((l) => l.includes('checksum differs'))).toBe(true);
 	});
 
 	test('a cut-off call is followed through the install status', async () => {
