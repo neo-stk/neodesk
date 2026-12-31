@@ -14,6 +14,9 @@ export interface Thread {
 	messages: Message[];
 	/** The newest page arrived */
 	loaded: boolean;
+	historyFailed?: boolean;
+	/** The connection was gone: messages after this id may be missing until the newest page arrives */
+	staleAfter?: string;
 	/** Older messages are on the server */
 	more: boolean;
 	/** How far each reader read: "u:7" or "d:<id>" to a message id */
@@ -62,7 +65,15 @@ export function withHistory(
 	more: boolean,
 	before: string
 ): Thread {
-	const known = new Map(thread.messages.map((m) => [m.id, m]));
+	const after = before === '0' && thread.staleAfter !== undefined ? num(thread.staleAfter) : null;
+	const first = Math.min(...messages.map((m) => num(m.id)));
+	// Messages missed while the connection was gone can fill more than the
+	// newest page: then what was here before it goes, so no gap stays unseen
+	const gap = after !== null && more && first > after;
+	const joined = after !== null && first <= after;
+	const known = new Map(
+		thread.messages.filter((m) => !gap || m.pending || num(m.id) > after).map((m) => [m.id, m])
+	);
 	for (const m of messages) known.set(m.id, m);
 	// Pending messages stay until the server has them
 	const list = [...known.values()].filter(
@@ -73,8 +84,18 @@ export function withHistory(
 	for (const r of reads) marks[readerKey(r.reader)] = Math.max(marks[readerKey(r.reader)] ?? 0, num(r.up_to));
 	// An older page says whether there is more before it; the newest page
 	// whether there is anything before it
-	void before;
-	return { messages: list, loaded: true, more, reads: marks };
+	const next: Thread = { messages: list, loaded: true, more: joined ? thread.more : more, reads: marks };
+	// An older page says nothing about what was missed
+	return before !== '0' && thread.staleAfter !== undefined
+		? { ...next, loaded: thread.loaded, staleAfter: thread.staleAfter }
+		: next;
+}
+
+/** A thread whose connection was gone: it asks for the newest page again */
+export function staleThread(thread: Thread): Thread {
+	const last = thread.messages.findLast((m) => !m.pending);
+	if (!last) return { ...emptyThread(), messages: thread.messages };
+	return { ...thread, loaded: false, historyFailed: false, staleAfter: thread.staleAfter ?? last.id };
 }
 
 export const readerKey = (p: { kind: string; id: string }): string => `${p.kind[0]}:${p.id}`;

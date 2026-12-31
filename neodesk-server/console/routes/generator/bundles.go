@@ -212,11 +212,14 @@ var buildErrorKeys = map[string]string{
 	"neodesk_client_builder_not_ready":   "validation_failed",
 }
 
-func buildErrorKey(code string) string {
+func buildErrorKey(code string, status int) string {
 	if key, known := buildErrorKeys[code]; known {
 		return "generator.errors." + key
 	}
-	return "errors.bad_request"
+	if status >= http.StatusInternalServerError {
+		return "errors.server_error"
+	}
+	return "api_errors.invalid_request"
 }
 
 // buildFailure is the answer to a build request that cannot be queued.
@@ -243,7 +246,7 @@ func (h *handlers) sendBuildError(w http.ResponseWriter, r *http.Request, err er
 	if (code == "platforms_required" || code == "unsupported_platform") && errorsAs(err, &coded) && len(coded.Details) > 0 {
 		details = coded.Details
 	}
-	kit.JSON(w, r, status, buildFailure{Error: kit.T(r, buildErrorKey(code), nil), Code: code, Details: details})
+	kit.JSON(w, r, status, buildFailure{Error: kit.T(r, buildErrorKey(code, status), nil), Code: code, Details: details})
 }
 
 // sendNotReady answers a build request the builder can't take: 409
@@ -255,7 +258,7 @@ func (h *handlers) sendNotReady(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := "neodesk_client_builder_not_ready"
-	kit.JSON(w, r, http.StatusBadRequest, buildFailure{Error: kit.T(r, buildErrorKey(code), nil), Code: code, Details: []string{}})
+	kit.JSON(w, r, http.StatusBadRequest, buildFailure{Error: kit.T(r, buildErrorKey(code, http.StatusBadRequest), nil), Code: code, Details: []string{}})
 }
 
 // validatePlatforms checks body.platforms when it is a list. It answers
@@ -621,7 +624,7 @@ func (h *handlers) rebuildPlatform(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if refused != "" {
-		key := "errors.bad_request"
+		key := "api_errors.invalid_request"
 		if refused == "unsupported_platform" {
 			key = "generator.errors.unsupported_platform"
 		}

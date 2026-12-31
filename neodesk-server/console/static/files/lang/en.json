@@ -4795,6 +4795,7 @@
         "unban_failed": "Failed to unban device",
         "audit_devices_unknown": "Your devices could not be read, so no entries are shown. Try again.",
         "audit_verify_limited": "Only an account that sees all devices can check the whole log.",
+        "unauthorized": "Sign in to continue.",
         "unreached_title": "The page didn't load"
     },
     "failure": {
@@ -10725,7 +10726,7 @@
         "totp_disabled_success": "Two-factor sign-in is off.",
         "totp_enabled_desc": "Your account is protected with two-factor sign-in.",
         "totp_enabled_success": "Two-factor sign-in is on.",
-        "totp_enter_code": "Enter verification code",
+        "totp_enter_code": "Enter the 6-digit code",
         "totp_manual_key": "Manual key",
         "totp_recovery_warning": "Save these recovery codes in a safe place. Each code can only be used once. If you lose access to your authenticator app, you can use these codes to log in.",
         "totp_step1": "Install an authenticator app on your phone",

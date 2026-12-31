@@ -19,6 +19,7 @@ import {
 	pendingMessage,
 	relativeDay,
 	seen,
+	staleThread,
 	startsRun,
 	unreadIn,
 	withHistory,
@@ -67,6 +68,34 @@ describe('times of version 3', () => {
 		expect(msOf('2026-11-26T12:00:01.250Z')).toBe(T0 + 1250);
 		expect(msOf(null)).toBe(0);
 		expect(msOf(undefined)).toBe(0);
+	});
+});
+
+describe('a thread after the connection was gone', () => {
+	const ids = (th: { messages: Message[] }) => th.messages.map((m) => m.id);
+	const before = () =>
+		staleThread(withHistory(emptyThread(), [msg('8', dev), msg('9', dev), msg('10', dev)], [], true, '0'));
+
+	test('what was here stays on the screen, and stays when the new page reaches back to it', () => {
+		const stale = before();
+		expect(ids(stale)).toEqual(['8', '9', '10']);
+		expect(stale.loaded).toBe(false);
+		const th = withHistory(stale, [msg('10', dev), msg('11', dev)], [], true, '0');
+		expect(ids(th)).toEqual(['8', '9', '10', '11']);
+		expect([th.loaded, th.more]).toEqual([true, true]);
+	});
+
+	test('more missed messages than a page: no gap is left, also with a new one in between', () => {
+		const stale = withMessage(before(), msg('62', dev));
+		const th = withHistory(stale, [msg('60', dev), msg('61', dev)], [], true, '0');
+		expect(ids(th)).toEqual(['60', '61', '62']);
+		expect(th.more).toBe(true);
+	});
+
+	test('an older page does not hide that messages may be missing', () => {
+		const th = withHistory(before(), [msg('7', dev)], [], false, '8');
+		expect(th.loaded).toBe(false);
+		expect(ids(withHistory(th, [msg('60', dev)], [], true, '0'))).toEqual(['60']);
 	});
 });
 

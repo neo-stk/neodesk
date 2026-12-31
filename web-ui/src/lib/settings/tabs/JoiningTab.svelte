@@ -238,9 +238,10 @@
 		if (turningOn) return;
 		turningOn = true;
 		try {
-			await saveServerKeyCheck(true);
+			keyCheck = await saveServerKeyCheck(true);
+			draft.set('key_check', keyCheck.enforced);
+			draft.commit(['key_check']);
 			toast.success(tf('settings.server_key.turned_on', 'Devices now need the server key to connect.'));
-			await loadForm();
 		} catch (err) {
 			toast.error(errText(err));
 		} finally {

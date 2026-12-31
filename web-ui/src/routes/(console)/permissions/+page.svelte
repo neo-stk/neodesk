@@ -29,7 +29,7 @@
 <script lang="ts">
 	import { formatList, formatNumber } from '#lib/i18n/format.ts';
 	import { tick, untrack } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import {
@@ -103,6 +103,8 @@
 	let overrides = $state.raw<RoleOverride[]>([]);
 	/** What each role has now, as the server says */
 	const effective = new SvelteMap<string, Set<string>>();
+	/** Roles whose effective permissions failed to load */
+	const failedRoles = new SvelteSet<string>();
 	let phase = $state<'loading' | 'ok' | 'error'>('loading');
 	let role = $state('');
 	let compareRole = $state('');
@@ -119,6 +121,7 @@
 	$effect(() => draft.track());
 
 	const current = $derived(roles.find((r) => r.name === role) ?? null);
+	const roleFailed = $derived(failedRoles.has(role));
 	const groups = $derived(permissionGroups(all));
 	const live = $derived(
 		current
@@ -172,8 +175,9 @@
 
 	function openRole(name: string) {
 		const r = roles.find((x) => x.name === name);
-		if (!r) {
+		if (!r || failedRoles.has(name)) {
 			draft.load({});
+			if (r) describe(r);
 			return;
 		}
 		draft.load(roleDraftValues(r, all, overrides, effective.get(name) ?? new Set()));
@@ -182,13 +186,18 @@
 
 	async function readRoles() {
 		const [r, ovr] = await Promise.all([listRoles(), listOverrides()]);
-		const perms = await Promise.all(r.roles.map((x) => roleEffective(x.name).catch(() => [] as string[])));
+		const settled = await Promise.allSettled(r.roles.map((x) => roleEffective(x.name)));
 		roles = r.roles;
 		all = r.all;
 		requires = r.requires;
 		overrides = ovr;
 		effective.clear();
-		r.roles.forEach((x, i) => effective.set(x.name, new Set(perms[i])));
+		failedRoles.clear();
+		r.roles.forEach((x, i) => {
+			const res = settled[i];
+			if (res && res.status === 'fulfilled') effective.set(x.name, new Set(res.value));
+			else failedRoles.add(x.name);
+		});
 	}
 
 	async function load() {
@@ -200,7 +209,8 @@
 				roles,
 				untrack(() => page.url.searchParams.get('role'))
 			);
-			if (compareRole === role || !roles.some((r) => r.name === compareRole)) compareRole = '';
+			if (compareRole === role || !roles.some((r) => r.name === compareRole) || failedRoles.has(compareRole))
+				compareRole = '';
 			openRole(role);
 			phase = 'ok';
 		} catch {
@@ -213,7 +223,16 @@
 		const [ovr, perms] = await Promise.all([listOverrides(), roleEffective(name)]);
 		overrides = ovr;
 		effective.set(name, new Set(perms));
+		failedRoles.delete(name);
 		if (name === role) openRole(name);
+	}
+
+	async function retryRole(name: string) {
+		try {
+			await reloadRole(name);
+		} catch {
+			failedRoles.add(name);
+		}
 	}
 
 	$effect(() => {
@@ -352,6 +371,7 @@
 	}
 
 	async function save() {
+		if (roleFailed) return;
 		const name = role;
 		let previous: { permission: string; granted: boolean | null }[] = [];
 		await saveAndConfirm(
@@ -497,15 +517,17 @@
 	);
 	const compareOptions = $derived([
 		{ value: '', label: tf('permissions.compare_none', 'No other role') },
-		...roles.filter((r) => r.name !== role).map((r) => ({ value: r.name, label: roleLabel(r.name, t) }))
+		...roles
+			.filter((r) => r.name !== role && !failedRoles.has(r.name))
+			.map((r) => ({ value: r.name, label: roleLabel(r.name, t) }))
 	]);
 	const sections = $derived(
-		current && !current.is_super_admin
+		current && !current.is_super_admin && !roleFailed
 			? groups.map((g) => ({ id: `perm-group-${g.id}`, label: groupTitle(g.id, t) }))
 			: []
 	);
 	const shownGroups = $derived(
-		current && !current.is_super_admin
+		current && !current.is_super_admin && !roleFailed
 			? groups
 					.map((g) => ({
 						...g,
@@ -526,7 +548,7 @@
 		'A role is a set of permissions that everyone with that role has. Changes apply from the next page those people open.'
 	)}
 	{allowed}
-	filter={current && !current.is_super_admin ? filter : undefined}
+	filter={current && !current.is_super_admin && !roleFailed ? filter : undefined}
 	filterLabel={tf('permissions.filter_label', 'Filter permissions')}
 	{sections}
 >
@@ -570,6 +592,8 @@
 						{/if}
 						{#if current.is_super_admin}
 							<p>{t('permissions.locked_desc')}</p>
+						{:else if roleFailed}
+							<p class="perm-muted">{t('permissions.load_failed')}</p>
 						{:else}
 							<p class="perm-sentence">{sentence}</p>
 							{#if draft.dirty}<p class="perm-muted">
@@ -601,14 +625,16 @@
 									>{tf('permissions.rename_role', 'Rename…')}</Button
 								>
 							{/if}
-							<Button
-								flush={!current.custom}
-								id="perm-copy-role"
-								icon={ICONS.copy}
-								size="sm"
-								onclick={() => (dialog = { mode: 'create', role: current })}
-								>{tf('permissions.copy_role', 'Copy…')}</Button
-							>
+							{#if !roleFailed}
+								<Button
+									flush={!current.custom}
+									id="perm-copy-role"
+									icon={ICONS.copy}
+									size="sm"
+									onclick={() => (dialog = { mode: 'create', role: current })}
+									>{tf('permissions.copy_role', 'Copy…')}</Button
+								>
+							{/if}
 						</div>
 					</div>
 				{/if}
@@ -624,6 +650,8 @@
 		<States message={t('permissions.empty_desc')} />
 	{:else if current.is_super_admin}
 		<Notice message={t('permissions.locked_desc')} />
+	{:else if roleFailed}
+		<States kind="error" message={t('permissions.load_failed')} onretry={() => void retryRole(role)} />
 	{:else}
 		<!-- The views in one line under the filter: what differs, and a second role to compare with -->
 		<div id="perm-views" class="perm-views" role="group" aria-labelledby="perm-views-title">
@@ -669,7 +697,13 @@
 					{@const fixedBy = current.fixed[perm]}
 					{@const v = draft.values[perm] ?? null}
 					{@const cmp = other ? compareWith(perm, live, other) : null}
-					{@const who = rolesWith(perm, roles, effective, role, live)}
+					{@const who = rolesWith(
+						perm,
+						roles.filter((r) => !failedRoles.has(r.name)),
+						effective,
+						role,
+						live
+					)}
 					<SettingRow
 						id={permRowId(perm)}
 						label={permLabel(perm, t)}

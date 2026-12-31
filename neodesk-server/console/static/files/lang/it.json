@@ -4795,6 +4795,7 @@
     "unban_failed": "Sban del dispositivo fallito",
     "audit_devices_unknown": "Non è stato possibile leggere i tuoi dispositivi, quindi non viene mostrata alcuna voce. Riprova.",
     "audit_verify_limited": "Solo un account che vede tutti i dispositivi può verificare l'intero registro.",
+    "unauthorized": "Accedi per continuare.",
     "unreached_title": "La pagina non è stata caricata"
   },
   "failure": {

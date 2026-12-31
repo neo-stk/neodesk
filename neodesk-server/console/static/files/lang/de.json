@@ -4795,6 +4795,7 @@
     "unban_failed": "Gerät konnte nicht entsperrt werden",
     "audit_devices_unknown": "Deine Geräte konnten nicht gelesen werden, deshalb werden keine Einträge angezeigt. Versuch es noch einmal.",
     "audit_verify_limited": "Nur ein Konto, das alle Geräte sieht, kann das ganze Protokoll prüfen.",
+    "unauthorized": "Melde dich an, um fortzufahren.",
     "unreached_title": "Die Seite wurde nicht geladen"
   },
   "failure": {

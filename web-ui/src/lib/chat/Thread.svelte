@@ -107,7 +107,7 @@
 	// "Loading" only when it takes a while: a quick switch shows no line that comes and goes
 	let slow = $state(false);
 	$effect(() => {
-		if (thread.loaded) return;
+		if (thread.loaded || thread.historyFailed) return;
 		const timer = setTimeout(() => (slow = true), SLOW_MS);
 		return () => clearTimeout(timer);
 	});
@@ -129,7 +129,7 @@
 		void thread.loaded;
 		if (!want) return;
 		untrack(() => {
-			if (!thread.loaded) return;
+			if (!thread.loaded || thread.historyFailed) return;
 			if (messages.some((m) => m.id === want)) {
 				seeking = null;
 				void tick().then(() => showQuoted(want, 4000));
@@ -144,7 +144,7 @@
 
 	// New messages: stay at the bottom when there, and mark them read
 	$effect(() => {
-		void messages.length;
+		void [conv, thread.loaded, messages.length];
 		untrack(() => {
 			if (atBottom) void scrollToEnd();
 			markIfRead();
@@ -175,14 +175,15 @@
 	function earlier() {
 		const first = messages.find((m) => !m.pending);
 		if (!first) return;
-		loadingEarlier = true;
-		chat.history(conv, first.id);
+		loadingEarlier = chat.history(conv, first.id) || chat.status === 'open';
 	}
 
 	// The page arrived (or there is nothing more): the log is no longer busy
 	$effect(() => {
 		void messages.length;
 		void thread.more;
+		void thread.historyFailed;
+		void chat.status;
 		untrack(() => (loadingEarlier = false));
 	});
 
@@ -317,10 +318,16 @@
 			role="group"
 			aria-label={t('chat.messages')}
 		>
-			{#if thread.more}
+			{#if thread.more && !thread.historyFailed}
 				<div class="thread-more"><Button size="sm" onclick={earlier}>{t('chat.earlier')}</Button></div>
 			{/if}
-			{#if !thread.loaded && !slow}
+			{#if thread.historyFailed}
+				<States
+					kind="error"
+					message={t('errors.server_error_message')}
+					onretry={() => (thread.loaded ? earlier() : chat.ensureHistory(conv))}
+				/>
+			{:else if !thread.loaded && !slow}
 				<!-- nothing yet -->
 			{:else if !thread.loaded && chat.status !== 'open'}
 				<!-- Plain lines, not States: the log is aria-busy, so loading is not announced -->
@@ -333,7 +340,12 @@
 						class="thread-state"
 					/>{/if}
 			{/if}
-			<div class="thread-inner" role="log" aria-live="off" aria-busy={!thread.loaded || loadingEarlier}>
+			<div
+				class="thread-inner"
+				role="log"
+				aria-live="off"
+				aria-busy={!thread.historyFailed && (!thread.loaded || loadingEarlier)}
+			>
 				{#each messages as m, i (m.id)}
 					{@const prev = messages[i - 1]}
 					{#if !prev || dayKey(msOf(prev.created_at)) !== dayKey(msOf(m.created_at))}

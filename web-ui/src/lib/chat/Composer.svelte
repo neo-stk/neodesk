@@ -141,16 +141,25 @@
 	const uploading = $derived(files.some((f) => f.state === 'uploading'));
 	const canSend = $derived(!uploading && (draft.trim() !== '' || files.some((f) => f.state === 'done')));
 
-	function send() {
-		if (editing) {
-			const text = draft.trim();
-			if (text && text !== editing.text && !chat.edit(editing.id, text)) {
-				toast.error(t('chat.not_connected'));
+	let saving = $state(false);
+	async function saveEdit(message: Message) {
+		if (saving) return;
+		const submitted = draft;
+		const text = submitted.trim();
+		if (text && text !== message.text) {
+			saving = true;
+			const result = await chat.edit(message.id, text);
+			saving = false;
+			if (result !== 'saved') {
+				toast.error(t(result === 'offline' ? 'chat.not_connected' : 'chat.action_failed'));
 				return;
 			}
-			oncancel();
-			return;
 		}
+		if (editing === message && draft === submitted) oncancel();
+	}
+
+	function send() {
+		if (editing) return void saveEdit(editing);
 		if (!canSend) return;
 		const ok = chat.sendMessage(conv, draft.trim(), {
 			replyTo: replyTo && {
@@ -318,7 +327,7 @@
 			class="composer-send"
 			icon={editing ? 'check' : 'send'}
 			label={editing ? t('chat.save_edit') : t('chat.send')}
-			disabled={!editing && !canSend}
+			disabled={editing ? saving : !canSend}
 			onclick={send}
 		/>
 	</div>

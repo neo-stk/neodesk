@@ -4819,6 +4819,7 @@
     "unban_failed": "Nepodařilo se odblokovat zařízení",
     "audit_devices_unknown": "Vaše zařízení se nepodařilo načíst, proto se nezobrazují žádné záznamy. Zkuste to znovu.",
     "audit_verify_limited": "Celý protokol může zkontrolovat jen účet, který vidí všechna zařízení.",
+    "unauthorized": "Pokračuj přihlášením.",
     "unreached_title": "Stránka se nenačetla"
   },
   "failure": {

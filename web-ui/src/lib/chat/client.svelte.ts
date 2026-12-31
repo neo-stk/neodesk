@@ -19,6 +19,7 @@ import {
 	emptyThread,
 	isMine,
 	pendingMessage,
+	staleThread,
 	withHistory,
 	withMessage,
 	withRead,
@@ -34,6 +35,8 @@ import type {
 	ReplyQuote,
 	Summary
 } from './types.ts';
+
+type EditResult = 'saved' | 'failed' | 'offline';
 
 export type ChatStatus = 'idle' | 'connecting' | 'open' | 'closed';
 
@@ -78,6 +81,10 @@ class ChatClient {
 	private detailLoads = new Map<string, Promise<api.ConversationDetail>>();
 	/** When a conversation's newest page was asked for and hasn't come yet */
 	private historyAsked = new Map<string, number>();
+	private edits = new Map<
+		string,
+		{ text: string; prevEditedAt: string | null; resolve: (result: EditResult) => void }
+	>();
 
 	/** Unread support conversations of mine or nobody's, and unread team messages */
 	get supportUnread(): number {
@@ -111,12 +118,16 @@ class ChatClient {
 			onmessage: (data) => this.handle(data),
 			onstatus: (s) => {
 				this.status = s;
+				if (s === 'closed') this.cancelEdits();
 				if (s === 'open') {
 					// Pages asked for on the old socket won't come
 					this.historyAsked.clear();
+					this.threads = Object.fromEntries(
+						Object.entries(this.threads).map(([conv, thread]) => [conv, staleThread(thread)])
+					);
 					this.refreshSummary();
 					// Back after a break: the conversations in view again
-					for (const c of this.visible) this.history(c);
+					for (const c of this.visible) this.ensureHistory(c);
 				}
 			},
 			// Notifications need the socket while the tab is in the background
@@ -129,6 +140,7 @@ class ChatClient {
 	}
 
 	stop(): void {
+		this.cancelEdits();
 		this.sock?.close();
 		this.sock = null;
 		this.status = 'idle';
@@ -146,7 +158,10 @@ class ChatClient {
 
 	/** Loads a conversation's newest page, or the page before a message */
 	history(conv: string, before?: string): boolean {
-		return this.send({ type: 'history', conversation_id: conv, before: before ?? '0', limit: 50 });
+		const sent = this.send({ type: 'history', conversation_id: conv, before: before ?? '0', limit: 50 });
+		const thread = this.thread(conv);
+		if (sent && thread.historyFailed) this.setThread(conv, { ...thread, historyFailed: false });
+		return sent;
 	}
 
 	/** Loads a conversation's newest page unless it is here or on its way */
@@ -209,8 +224,23 @@ class ChatClient {
 		return ok;
 	}
 
-	edit(id: string, text: string): boolean {
-		return this.send({ type: 'edit', message_id: id, text });
+	async edit(id: string, text: string): Promise<EditResult> {
+		if (this.edits.has(id)) return 'failed';
+		let prevEditedAt: string | null = null;
+		for (const t of Object.values(this.threads)) {
+			const existing = t.messages.find((m) => m.id === id);
+			if (existing) {
+				prevEditedAt = existing.edited_at ?? null;
+				break;
+			}
+		}
+		if (!this.send({ type: 'edit', message_id: id, text })) return 'offline';
+		return new Promise<EditResult>((resolve) => this.edits.set(id, { text, prevEditedAt, resolve }));
+	}
+
+	private cancelEdits() {
+		for (const edit of this.edits.values()) edit.resolve('offline');
+		this.edits.clear();
 	}
 
 	remove(id: string): boolean {
@@ -235,7 +265,9 @@ class ChatClient {
 
 	/** Marks a conversation read up to its newest message */
 	markRead(conv: string): void {
-		this.send({ type: 'read', conversation_id: conv });
+		const thread = this.thread(conv);
+		const last = thread.messages.findLast((m) => !m.pending);
+		if (thread.loaded && last) this.send({ type: 'read', conversation_id: conv, up_to: last.id });
 	}
 
 	/** A conversation came into view (true) or left it */
@@ -320,6 +352,15 @@ class ChatClient {
 			}
 			case 'message.updated': {
 				const msg = f.message as Message;
+				const edit = this.edits.get(msg?.id);
+				if (edit) {
+					const editedChanged =
+						typeof msg.edited_at === 'string' && msg.edited_at !== '' && msg.edited_at !== edit.prevEditedAt;
+					if (msg.text === edit.text || editedChanged) {
+						this.edits.delete(msg.id);
+						edit.resolve('saved');
+					}
+				}
 				if (msg?.conversation_id)
 					this.setThread(msg.conversation_id, withMessage(this.thread(msg.conversation_id), msg));
 				return;
@@ -384,6 +425,18 @@ class ChatClient {
 				return;
 			}
 			case 'error': {
+				if (f.for === 'edit') {
+					const id = String(f.message_id);
+					this.edits.get(id)?.resolve('failed');
+					this.edits.delete(id);
+					return;
+				}
+				if (f.code === 'history_failed' && f.conversation_id) {
+					const conv = String(f.conversation_id);
+					this.historyAsked.delete(conv);
+					this.setThread(conv, { ...this.thread(conv), historyFailed: true });
+					return;
+				}
 				const cid = String(f.client_id ?? '');
 				if (!cid) return;
 				for (const [conv, t] of Object.entries(this.threads)) {

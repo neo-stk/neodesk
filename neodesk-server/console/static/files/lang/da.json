@@ -4801,6 +4801,7 @@
     "unban_failed": "Enheden kunne ikke fjernes",
     "audit_devices_unknown": "Dine enheder kunne ikke læses, så der vises ingen poster. Prøv igen.",
     "audit_verify_limited": "Kun en konto, der ser alle enheder, kan kontrollere hele loggen.",
+    "unauthorized": "Log ind for at fortsætte.",
     "unreached_title": "Siden blev ikke indlæst"
   },
   "failure": {

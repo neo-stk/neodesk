@@ -95,6 +95,19 @@ describe('translation keys', () => {
 		expect(used.get('common.cancel')).toBeDefined();
 	});
 
+	test('the shared errors used by server routes have translations', () => {
+		const routes = path.resolve(src, '../../neodesk-server/console/routes');
+		const missing = new Set<string>();
+		for (const file of fs.readdirSync(routes, { recursive: true, encoding: 'utf8' })) {
+			if (!file.endsWith('.go') || file.endsWith('_test.go')) continue;
+			const code = fs.readFileSync(path.join(routes, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+			for (const [, key] of code.matchAll(/"((?:api_)?errors\.[a-z0-9_]+)"(?!\s*\+)/g)) {
+				if (key && !englishKeys.has(key)) missing.add(key);
+			}
+		}
+		expect([...missing]).toEqual([]);
+	});
+
 	test('German translates every text the console uses, except words German shares', () => {
 		const en = JSON.parse(fs.readFileSync(path.join(langDir, 'en.json'), 'utf8')) as Tree;
 		const de = JSON.parse(fs.readFileSync(path.join(langDir, 'de.json'), 'utf8')) as Tree;

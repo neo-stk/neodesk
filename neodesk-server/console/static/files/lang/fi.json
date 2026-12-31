@@ -4801,6 +4801,7 @@
     "unban_failed": "Laitteen eston poistaminen epäonnistui",
     "audit_devices_unknown": "Laitteitasi ei voitu lukea, joten merkintöjä ei näytetä. Yritä uudelleen.",
     "audit_verify_limited": "Vain tili, joka näkee kaikki laitteet, voi tarkistaa koko lokin.",
+    "unauthorized": "Kirjaudu sisään jatkaaksesi.",
     "unreached_title": "Sivu ei latautunut"
   },
   "failure": {
