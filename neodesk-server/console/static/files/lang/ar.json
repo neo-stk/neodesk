@@ -1444,7 +1444,19 @@
     "action_ticket_sync_run": "تم طلب تشغيل مزامنة التذاكر",
     "action_ticket_sync_secret_rotated": "تم تدوير سر ويب هوك مزامنة التذاكر",
     "action_ticket_sync_tested": "تم اختبار اتصال مزامنة التذاكر",
-    "action_generic_agent_release_removed": "تمت إزالة إصدارات NeoDesk Companion القديمة"
+    "action_generic_agent_release_removed": "تمت إزالة إصدارات NeoDesk Companion القديمة",
+    "action_server_allowed": "سُمح للخادم بالصلاحيات الكاملة على الحاسوب",
+    "action_server_withdrawn": "لم يعد مسموحًا للخادم بالصلاحيات الكاملة على الحاسوب",
+    "field_admin": "المسؤول",
+    "field_computer_time": "الوقت على الحاسوب",
+    "field_connected_accounts": "الحسابات المتصلة",
+    "field_connected_devices": "الأجهزة المتصلة",
+    "field_reported_by": "أبلغ عنه",
+    "field_way": "تم عبر",
+    "value_computer": "الحاسوب",
+    "value_server_page": "صفحة الخادم",
+    "value_command_line": "سطر الأوامر",
+    "value_installer": "برنامج التثبيت"
   },
   "auditforward": {
     "action_failed": "لم تنجح العملية: {reason}",

@@ -1416,7 +1416,19 @@
     "action_ticket_sync_run": "티켓 동기화 실행됨",
     "action_ticket_sync_secret_rotated": "티켓 동기화 웹훅 시크릿 교체됨",
     "action_ticket_sync_tested": "티켓 동기화 연결 테스트됨",
-    "action_generic_agent_release_removed": "오래된 NeoDesk Companion 릴리스 제거됨"
+    "action_generic_agent_release_removed": "오래된 NeoDesk Companion 릴리스 제거됨",
+    "action_server_allowed": "서버에 컴퓨터의 전체 권한 허용됨",
+    "action_server_withdrawn": "서버에 허용된 컴퓨터의 전체 권한 철회됨",
+    "field_admin": "관리자",
+    "field_computer_time": "컴퓨터의 시각",
+    "field_connected_accounts": "연결된 계정",
+    "field_connected_devices": "연결된 장치",
+    "field_reported_by": "보고한 곳",
+    "field_way": "사용한 방법",
+    "value_computer": "컴퓨터",
+    "value_server_page": "서버 페이지",
+    "value_command_line": "명령줄",
+    "value_installer": "설치 프로그램"
   },
   "auditforward": {
     "action_failed": "작업을 완료하지 못했습니다: {reason}",

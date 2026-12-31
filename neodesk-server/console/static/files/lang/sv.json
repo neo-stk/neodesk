@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "Ärendesynk körd manuellt",
     "action_ticket_sync_secret_rotated": "Webhook-hemlighet för ärendesynk förnyad",
     "action_ticket_sync_tested": "Anslutning för ärendesynk testad",
-    "action_generic_agent_release_removed": "Gamla NeoDesk Companion-releaser borttagna"
+    "action_generic_agent_release_removed": "Gamla NeoDesk Companion-releaser borttagna",
+    "action_server_allowed": "Servern har fått fullständiga rättigheter på datorn",
+    "action_server_withdrawn": "Servern har inte längre fullständiga rättigheter på datorn",
+    "field_admin": "administratör",
+    "field_computer_time": "tid på datorn",
+    "field_connected_accounts": "anslutna konton",
+    "field_connected_devices": "anslutna enheter",
+    "field_reported_by": "rapporterat av",
+    "field_way": "gjort via",
+    "value_computer": "datorn",
+    "value_server_page": "sidan Server",
+    "value_command_line": "kommandoraden",
+    "value_installer": "installationsprogrammet"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",

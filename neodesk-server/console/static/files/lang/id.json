@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "Sinkronisasi tiket dijalankan",
     "action_ticket_sync_secret_rotated": "Rahasia webhook sinkronisasi tiket diganti",
     "action_ticket_sync_tested": "Koneksi sinkronisasi tiket diuji",
-    "action_generic_agent_release_removed": "Rilis lama NeoDesk Companion dihapus"
+    "action_generic_agent_release_removed": "Rilis lama NeoDesk Companion dihapus",
+    "action_server_allowed": "Server diizinkan memakai hak penuh di komputer",
+    "action_server_withdrawn": "Server tidak lagi diizinkan memakai hak penuh di komputer",
+    "field_admin": "administrator",
+    "field_computer_time": "waktu di komputer",
+    "field_connected_accounts": "akun yang terhubung",
+    "field_connected_devices": "perangkat yang terhubung",
+    "field_reported_by": "dilaporkan oleh",
+    "field_way": "dilakukan lewat",
+    "value_computer": "komputer",
+    "value_server_page": "halaman Server",
+    "value_command_line": "baris perintah",
+    "value_installer": "penginstal"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",

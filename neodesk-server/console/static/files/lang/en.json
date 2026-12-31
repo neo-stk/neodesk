@@ -1416,7 +1416,19 @@
         "action_ticket_sync_run": "Ticket sync run requested",
         "action_ticket_sync_secret_rotated": "Ticket sync webhook secret rotated",
         "action_ticket_sync_tested": "Ticket sync connection tested",
-        "action_generic_agent_release_removed": "Old NeoDesk Companion releases removed"
+        "action_generic_agent_release_removed": "Old NeoDesk Companion releases removed",
+        "action_server_allowed": "Server allowed full rights on the computer",
+        "action_server_withdrawn": "Server no longer allowed full rights on the computer",
+        "field_admin": "administrator",
+        "field_computer_time": "time on the computer",
+        "field_connected_accounts": "connected accounts",
+        "field_connected_devices": "connected devices",
+        "field_reported_by": "reported by",
+        "field_way": "done with",
+        "value_computer": "the computer",
+        "value_server_page": "the Server page",
+        "value_command_line": "the command line",
+        "value_installer": "the installer"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",

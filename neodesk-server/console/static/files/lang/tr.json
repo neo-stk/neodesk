@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "Talep eşitleme çalıştırıldı",
     "action_ticket_sync_secret_rotated": "Talep eşitleme webhook gizli anahtarı yenilendi",
     "action_ticket_sync_tested": "Talep eşitleme bağlantısı test edildi",
-    "action_generic_agent_release_removed": "Eski NeoDesk Companion sürümleri kaldırıldı"
+    "action_generic_agent_release_removed": "Eski NeoDesk Companion sürümleri kaldırıldı",
+    "action_server_allowed": "Sunucuya bilgisayarda tam yetki verildi",
+    "action_server_withdrawn": "Sunucunun bilgisayardaki tam yetkisi geri alındı",
+    "field_admin": "yönetici",
+    "field_computer_time": "bilgisayardaki saat",
+    "field_connected_accounts": "bağlı hesaplar",
+    "field_connected_devices": "bağlı cihazlar",
+    "field_reported_by": "bildiren",
+    "field_way": "kullanılan yol",
+    "value_computer": "bilgisayar",
+    "value_server_page": "Sunucu sayfası",
+    "value_command_line": "komut satırı",
+    "value_installer": "yükleyici"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",

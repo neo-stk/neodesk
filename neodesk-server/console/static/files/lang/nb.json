@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "Sakssynkronisering kjørt manuelt",
     "action_ticket_sync_secret_rotated": "Webhook-hemmelighet for sakssynkronisering fornyet",
     "action_ticket_sync_tested": "Tilkobling for sakssynkronisering testet",
-    "action_generic_agent_release_removed": "Gamle NeoDesk Companion-utgivelser fjernet"
+    "action_generic_agent_release_removed": "Gamle NeoDesk Companion-utgivelser fjernet",
+    "action_server_allowed": "Serveren har fått fulle rettigheter på datamaskinen",
+    "action_server_withdrawn": "Serveren har ikke lenger fulle rettigheter på datamaskinen",
+    "field_admin": "administrator",
+    "field_computer_time": "tid på datamaskinen",
+    "field_connected_accounts": "tilkoblede kontoer",
+    "field_connected_devices": "tilkoblede enheter",
+    "field_reported_by": "rapportert av",
+    "field_way": "gjort via",
+    "value_computer": "datamaskinen",
+    "value_server_page": "siden Server",
+    "value_command_line": "kommandolinjen",
+    "value_installer": "installasjonsprogrammet"
   },
   "auditforward": {
     "action_failed": "Det gikk ikke: {reason}",

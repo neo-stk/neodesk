@@ -1416,7 +1416,19 @@
     "action_ticket_sync_run": "Sincronização de tickets iniciada manualmente",
     "action_ticket_sync_secret_rotated": "Segredo do webhook de sincronização de tickets renovado",
     "action_ticket_sync_tested": "Conexão de sincronização de tickets testada",
-    "action_generic_agent_release_removed": "Releases antigas do NeoDesk Companion removidas"
+    "action_generic_agent_release_removed": "Releases antigas do NeoDesk Companion removidas",
+    "action_server_allowed": "Servidor autorizado a usar todos os direitos no computador",
+    "action_server_withdrawn": "Servidor já não autorizado a usar todos os direitos no computador",
+    "field_admin": "administrador",
+    "field_computer_time": "hora no computador",
+    "field_connected_accounts": "contas ligadas",
+    "field_connected_devices": "dispositivos ligados",
+    "field_reported_by": "comunicado por",
+    "field_way": "feito com",
+    "value_computer": "o computador",
+    "value_server_page": "a página Servidor",
+    "value_command_line": "a linha de comandos",
+    "value_installer": "o instalador"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",

@@ -698,6 +698,11 @@ type Database interface {
 	// close would end it. It returns how many it ended.
 	EndPeerConnectionSessionsOfHosts(hostIDs []string) (int64, error)
 	ListPeerConnectionSessions(hostID string, limit int) ([]*PeerConnectionSession, error)
+	// ConnectionSessionWho is who was connected to the device in the session
+	// its report names, by the reference signal gave it, or else by the
+	// device's own number of a connection that was open at the time: the
+	// account and the controller's ID, "" for what isn't known.
+	ConnectionSessionWho(hostID, auditRef, connID string, at time.Time) (account, peerID string, err error)
 	CleanupOldPeerConnectionSessions(maxAge time.Duration) (int64, error)
 
 	// Peer field updates

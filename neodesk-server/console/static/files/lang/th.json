@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "สั่งซิงค์ตั๋วแล้ว",
     "action_ticket_sync_secret_rotated": "เปลี่ยนความลับเว็บฮุคการซิงค์ตั๋วแล้ว",
     "action_ticket_sync_tested": "ทดสอบการเชื่อมต่อการซิงค์ตั๋วแล้ว",
-    "action_generic_agent_release_removed": "นำรุ่นเก่าของ NeoDesk Companion ออกแล้ว"
+    "action_generic_agent_release_removed": "นำรุ่นเก่าของ NeoDesk Companion ออกแล้ว",
+    "action_server_allowed": "อนุญาตให้เซิร์ฟเวอร์ใช้สิทธิ์เต็มบนคอมพิวเตอร์แล้ว",
+    "action_server_withdrawn": "เซิร์ฟเวอร์ไม่ได้รับอนุญาตให้ใช้สิทธิ์เต็มบนคอมพิวเตอร์อีกต่อไป",
+    "field_admin": "ผู้ดูแลระบบ",
+    "field_computer_time": "เวลาบนคอมพิวเตอร์",
+    "field_connected_accounts": "บัญชีที่เชื่อมต่ออยู่",
+    "field_connected_devices": "อุปกรณ์ที่เชื่อมต่ออยู่",
+    "field_reported_by": "รายงานโดย",
+    "field_way": "ทำผ่าน",
+    "value_computer": "คอมพิวเตอร์",
+    "value_server_page": "หน้าเซิร์ฟเวอร์",
+    "value_command_line": "บรรทัดคำสั่ง",
+    "value_installer": "โปรแกรมติดตั้ง"
   },
   "auditforward": {
     "action_failed": "ดำเนินการไม่สำเร็จ: {reason}",

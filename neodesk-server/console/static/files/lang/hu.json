@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "Jegy-szinkronizáció elindítva",
     "action_ticket_sync_secret_rotated": "Jegy-szinkronizációs webhook titkos kulcs megújítva",
     "action_ticket_sync_tested": "Jegy-szinkronizációs kapcsolat tesztelve",
-    "action_generic_agent_release_removed": "Régi NeoDesk Companion-kiadások eltávolítva"
+    "action_generic_agent_release_removed": "Régi NeoDesk Companion-kiadások eltávolítva",
+    "action_server_allowed": "A szerver teljes jogokat kapott a számítógépen",
+    "action_server_withdrawn": "A szervernek már nincsenek teljes jogai a számítógépen",
+    "field_admin": "rendszergazda",
+    "field_computer_time": "idő a számítógépen",
+    "field_connected_accounts": "csatlakozott fiókok",
+    "field_connected_devices": "csatlakozott eszközök",
+    "field_reported_by": "jelentette",
+    "field_way": "ezzel történt",
+    "value_computer": "a számítógép",
+    "value_server_page": "a Szerver oldal",
+    "value_command_line": "a parancssor",
+    "value_installer": "a telepítő"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",

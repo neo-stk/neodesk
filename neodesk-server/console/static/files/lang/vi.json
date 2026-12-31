@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "Đã chạy đồng bộ phiếu",
     "action_ticket_sync_secret_rotated": "Đã tạo lại bí mật webhook đồng bộ phiếu",
     "action_ticket_sync_tested": "Đã kiểm tra kết nối đồng bộ phiếu",
-    "action_generic_agent_release_removed": "Đã gỡ các bản phát hành NeoDesk Companion cũ"
+    "action_generic_agent_release_removed": "Đã gỡ các bản phát hành NeoDesk Companion cũ",
+    "action_server_allowed": "Máy chủ được phép dùng toàn quyền trên máy tính",
+    "action_server_withdrawn": "Máy chủ không còn được phép dùng toàn quyền trên máy tính",
+    "field_admin": "quản trị viên",
+    "field_computer_time": "giờ trên máy tính",
+    "field_connected_accounts": "tài khoản đang kết nối",
+    "field_connected_devices": "thiết bị đang kết nối",
+    "field_reported_by": "được báo bởi",
+    "field_way": "thực hiện qua",
+    "value_computer": "máy tính",
+    "value_server_page": "trang Máy chủ",
+    "value_command_line": "dòng lệnh",
+    "value_installer": "trình cài đặt"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",

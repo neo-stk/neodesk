@@ -1416,7 +1416,19 @@
     "action_ticket_sync_run": "チケット同期を手動実行",
     "action_ticket_sync_secret_rotated": "チケット同期Webhookシークレットを更新",
     "action_ticket_sync_tested": "チケット同期接続をテスト",
-    "action_generic_agent_release_removed": "古い NeoDesk Companion リリースを削除"
+    "action_generic_agent_release_removed": "古い NeoDesk Companion リリースを削除",
+    "action_server_allowed": "サーバーにコンピューターでの完全な権限を許可",
+    "action_server_withdrawn": "サーバーへのコンピューターでの完全な権限の許可を取り消し",
+    "field_admin": "管理者",
+    "field_computer_time": "コンピューターの時刻",
+    "field_connected_accounts": "接続中のアカウント",
+    "field_connected_devices": "接続中のデバイス",
+    "field_reported_by": "報告元",
+    "field_way": "操作方法",
+    "value_computer": "コンピューター",
+    "value_server_page": "「サーバー」ページ",
+    "value_command_line": "コマンドライン",
+    "value_installer": "インストーラー"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",

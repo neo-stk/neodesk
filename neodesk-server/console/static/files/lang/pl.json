@@ -1430,7 +1430,19 @@
     "action_ticket_sync_run": "Uruchomiono synchronizację zgłoszeń",
     "action_ticket_sync_secret_rotated": "Odnowiono sekret webhooka synchronizacji zgłoszeń",
     "action_ticket_sync_tested": "Przetestowano połączenie synchronizacji zgłoszeń",
-    "action_generic_agent_release_removed": "Usunięto stare wydania NeoDesk Companion"
+    "action_generic_agent_release_removed": "Usunięto stare wydania NeoDesk Companion",
+    "action_server_allowed": "Zezwolono serwerowi na pełne uprawnienia na komputerze",
+    "action_server_withdrawn": "Cofnięto serwerowi pełne uprawnienia na komputerze",
+    "field_admin": "administrator",
+    "field_computer_time": "czas na komputerze",
+    "field_connected_accounts": "połączone konta",
+    "field_connected_devices": "połączone urządzenia",
+    "field_reported_by": "zgłoszone przez",
+    "field_way": "wykonano przez",
+    "value_computer": "komputer",
+    "value_server_page": "strona Serwer",
+    "value_command_line": "wiersz poleceń",
+    "value_installer": "instalator"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",

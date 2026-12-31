@@ -217,6 +217,32 @@ A record that is too large gets 413 before anyone has checked who sent it, so th
 
 The server takes it only in an envelope of the computer it is about and answers 403 otherwise. It isn't stored as an alarm: the server events get the entry `audit_records_missing`, which counts the lost records of that computer for an hour. SIEM and Wazuh get the entry once, as it was with its first record. Servers up to 4.3.2 refuse the type with 400, and the app drops the report then.
 
+The computer also reports when an administrator there allows its server to use full rights (**Allow** on the Server page, `--allow-server`, an installer) or takes that back (**Withdraw**, `--leave-server`), with a record to `/api/audit/alarm`:
+
+| Field | |
+|---|---|
+| `id`, `uuid`, `nonce`, `age_seconds` | as in every record |
+| `typ` | 13 for allowed, 14 for withdrawn |
+| `info` | JSON text of an object with the fields below, each of which may be missing |
+
+| Field in `info` | |
+|---|---|
+| `at` | text, the time on the computer in RFC 3339, such as `2027-01-01T09:30:05+01:00`. Without it the entry has the time the server works out from `age_seconds` |
+| `way` | text, how it was done: `server_page`, `command_line` or `installer`. The server leaves out any other |
+| `admin` | text, the administrator's account on the computer, up to 256 characters |
+| `sessions` | list of the sessions that ran at that moment, an object each. The server reads the first 50 |
+
+| Field in a session | |
+|---|---|
+| `conn_audit_ref` | text, the reference the server gave the connection, as in the records of connections |
+| `conn_id` | number or text, the computer's own number of the connection, as in those records |
+| `account` | text, the account that was connected, when the app knows it |
+| `peer_id` | text, the ID of the connected computer |
+
+The server names each session by `account`. Without one it looks up the account itself, by `conn_audit_ref`, or else by `conn_id` among the sessions that were open at that time. The reference is the safe way, because a computer counts its connections anew after each start. When no account is known, the entry names the connected computer's ID.
+
+The server takes the record only in an envelope of the computer it is about and answers 403 otherwise. `info` that is no JSON object gets 400, and a field in it that the server can't read is left out, because the app drops a refused record. It isn't stored as an alarm: the server events get the entry `server_allowed` or `server_withdrawn`. The computer is the one that acted in it, and `reported_by` says `computer`, because the server can't check the report. The other details are `computer_time` in UTC, `way`, `admin`, `sessions` (how many ran), `connected_accounts` and `connected_devices`. A repeat makes no second entry, also days later. Servers up to 4.3.7 refuse both types with 400, as every server refuses a type it doesn't know, and the app drops the record then.
+
 An app without an accepted server key holds its records back, in the order they happened, and sends them in that order. Later ones wait for earlier ones.
 
 ### The service channel

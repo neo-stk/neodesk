@@ -1422,7 +1422,19 @@
     "action_ticket_sync_run": "टिकट सिंक चलाने का अनुरोध",
     "action_ticket_sync_secret_rotated": "टिकट सिंक वेबहुक सीक्रेट बदला गया",
     "action_ticket_sync_tested": "टिकट सिंक कनेक्शन का परीक्षण किया गया",
-    "action_generic_agent_release_removed": "पुरानी NeoDesk Companion रिलीज़ हटाई गईं"
+    "action_generic_agent_release_removed": "पुरानी NeoDesk Companion रिलीज़ हटाई गईं",
+    "action_server_allowed": "सर्वर को कंप्यूटर पर पूर्ण अधिकारों की अनुमति दी गई",
+    "action_server_withdrawn": "सर्वर को अब कंप्यूटर पर पूर्ण अधिकारों की अनुमति नहीं है",
+    "field_admin": "व्यवस्थापक",
+    "field_computer_time": "कंप्यूटर पर समय",
+    "field_connected_accounts": "जुड़े हुए खाते",
+    "field_connected_devices": "जुड़े हुए डिवाइस",
+    "field_reported_by": "सूचना देने वाला",
+    "field_way": "माध्यम",
+    "value_computer": "कंप्यूटर",
+    "value_server_page": "सर्वर पेज",
+    "value_command_line": "कमांड लाइन",
+    "value_installer": "इंस्टॉलर"
   },
   "auditforward": {
     "action_failed": "यह नहीं हो सका: {reason}",
