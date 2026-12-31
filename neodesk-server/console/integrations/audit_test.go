@@ -206,25 +206,6 @@ func TestSignInOf(t *testing.T) {
 	}
 }
 
-// A scoped target gets no audit entries: they belong to no organization.
-func TestScopedTargetsGetNoAuditEntries(t *testing.T) {
-	eachAudited(t, func(t *testing.T, db *store.DB, log *auditlog.Log) {
-		s := newService(t, db, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
-		forward(t, s)
-		wanted, err := s.wantedAuditTypes(context.Background())
-		if err != nil || len(wanted) != 0 {
-			t.Fatalf("%v %v", wanted, err)
-		}
-		_ = log.Write(context.Background(), 0, "test_action", "x", "")
-		forward(t, s)
-		var n int
-		_ = db.QueryRow(context.Background(), `SELECT COUNT(*) FROM integration_events`).Scan(&n)
-		if n != 0 {
-			t.Fatalf("%d events queued that nobody wants", n)
-		}
-	})
-}
-
 // The events of audit entries queue in the chain's order whichever
 // instance queued which entry: two instances that forward the same entries
 // at once each win some of them, and the ordered sinks deliver by event

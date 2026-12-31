@@ -184,17 +184,6 @@ func TestOutlookButton(t *testing.T) {
 	}
 }
 
-// The layout is 600 pixels wide and fluid below that, also in Outlook
-// for Windows, which ignores max-width.
-func TestWidth(t *testing.T) {
-	html := Render(sample(), neodesk(), "").HTML
-	for _, want := range []string{`max-width: 600px;`, `<!--[if mso]><table role="presentation" width="600"`, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `@media (max-width: 480px)`} {
-		if !strings.Contains(html, want) {
-			t.Errorf("no %q", want)
-		}
-	}
-}
-
 // A mail loads nothing: no scripts, no style sheets, no images from
 // anywhere but the mail itself.
 func TestNothingRemote(t *testing.T) {

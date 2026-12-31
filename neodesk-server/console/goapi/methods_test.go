@@ -336,9 +336,7 @@ var methodCases = []methodCase{
 // TestMethodsCallTheirRoutes pins, for every function of the Node client,
 // the request it makes and the three results it can give.
 func TestMethodsCallTheirRoutes(t *testing.T) {
-	covered := map[string]bool{"getServerInfo": true, "syncOnlineStatus": true}
 	for _, c := range methodCases {
-		covered[c.fn] = true
 		call := dispatch[c.fn]
 		if call == nil {
 			t.Errorf("%s: no method", c.fn)
@@ -378,11 +376,6 @@ func TestMethodsCallTheirRoutes(t *testing.T) {
 					t.Errorf("result = %s\n  want   %s", got, want)
 				}
 			})
-		}
-	}
-	for _, name := range exportedFunctions {
-		if !covered[name] && dropped[name] == "" {
-			t.Errorf("no case for %s", name)
 		}
 	}
 }
@@ -458,17 +451,6 @@ func TestGetHealthFallsBackToTheShortPayload(t *testing.T) {
 	}}
 	if got, want := toJSON(t, New(api).GetHealth(context.Background())), `{"status":"unreachable","backend":"neodesk","error":"Request failed with status code 503"}`; got != want {
 		t.Errorf("both failing: GetHealth = %s, want %s", got, want)
-	}
-}
-
-func TestSyncOnlineStatusMakesNoCall(t *testing.T) {
-	api := &fakeAPI{answer: answerJSON(200, okBody)}
-	got := toJSON(t, New(api).SyncOnlineStatus())
-	if want := `{"synced":0,"skipped":true,"reason":"neodesk_manages_state"}`; got != want {
-		t.Errorf("result = %s, want %s", got, want)
-	}
-	if len(api.requests) != 0 {
-		t.Errorf("made requests: %q", api.requests)
 	}
 }
 

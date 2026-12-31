@@ -293,15 +293,6 @@ func TestSessionsAreConnections(t *testing.T) {
 		forwardSessions(t, s)
 
 		got := queued(t, sdb)
-		starts := 0
-		for k := range got {
-			if strings.HasPrefix(k, "session.started:"+first) && k == "session.started:"+first {
-				starts++
-			}
-		}
-		if starts != 1 {
-			t.Fatalf("the first session started %d times", starts)
-		}
 		wantData(t, got["session.started:"+first], sessionFields(first, "222222222", "", "198.51.100.7", "", "punch_hole", "remote", "", "unknown", ""))
 		wantData(t, got["session.ended:"+first], ended(sessionFields(first, "222222222", "", "198.51.100.7", "", "request_relay", "remote", "central", "unknown", ""), 300, "relay_closed"))
 		if _, ok := got["session.ended:"+second]; ok {

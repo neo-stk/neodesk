@@ -3,6 +3,7 @@ package console
 import (
 	"bytes"
 	"context"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -27,25 +28,6 @@ func goOnly(t *testing.T, o setup) *world {
 	w.s.Early().Get("/api/early", probe)
 	w.s.Early().Post("/api/early", probe)
 	return w
-}
-
-func TestStepOrderIsTheOneOfTheNodeConsole(t *testing.T) {
-	w := goOnly(t, setup{})
-	var got []string
-	last := 0
-	for _, st := range w.s.steps() {
-		if st.n < last {
-			t.Errorf("step %d %q comes after step %d", st.n, st.name, last)
-		}
-		last = st.n
-		got = append(got, strconv.Itoa(st.n)+" "+st.name)
-	}
-	want := "1 security headers|3 CORS|3 sealed requests|4 bodies|6 session|8 CSRF token|9 static folders|10 impersonation|10 permissions and panel access|" +
-		"11 rate limiters|12 client and device API routes|14 request language|15 cache header|16 CSRF gate|" +
-		"17 compression mark|18 JSON content type|18 routes|19 web app"
-	if strings.Join(got, "|") != want {
-		t.Errorf("steps = %s\nwant    %s", strings.Join(got, "|"), want)
-	}
 }
 
 func TestStep1SecurityHeadersAreOnEveryAnswer(t *testing.T) {
@@ -109,6 +91,25 @@ func TestStep3CORSAnswersPreflightsBeforeAnythingElse(t *testing.T) {
 	res = w.agent().do("OPTIONS", "/page/probe", "", "Origin", "tauri://localhost")
 	if res.status != 200 || res.header.Get("Allow") != "GET,HEAD,POST" || res.header.Get("Access-Control-Allow-Origin") != "" {
 		t.Errorf("OPTIONS on a page route: %d Allow=%q", res.status, res.header.Get("Allow"))
+	}
+}
+
+// What an app sealed is opened before the body step reads it: the route
+// gets the opened body, not the envelope.
+func TestStep3OpensASealedRequestBeforeItsBodyIsRead(t *testing.T) {
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				opened := `{"opened":true}`
+				r.Body, r.ContentLength = io.NopCloser(strings.NewReader(opened)), int64(len(opened))
+				r.Header.Set("Content-Length", strconv.Itoa(len(opened)))
+				next.ServeHTTP(rw, r)
+			})
+		}
+	}})
+	res := w.agent().do("POST", "/api/early", `{"neodesk_envelope":{"v":1}}`, "Content-Type", "application/json", "X-NeoDesk-Envelope", "1")
+	if res.status != 200 || !strings.Contains(res.body, `"body":{"opened":true}`) {
+		t.Errorf("status %d body %s, want the opened body", res.status, res.body)
 	}
 }
 

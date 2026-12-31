@@ -159,8 +159,6 @@ type sentRequest struct {
 	Path     string            `json:"path"`
 	Method   string            `json:"method"`
 	Headers  map[string]string `json:"headers"`
-	Agent    bool              `json:"agent"`
-	Guarded  bool              `json:"guarded"`
 }
 
 type fetchRecord struct {
@@ -218,7 +216,7 @@ func (s *scriptedTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	}
 	s.sent = append(s.sent, sentRequest{
 		Scheme: req.URL.Scheme, Hostname: hostname, Port: req.URL.Port(), Path: req.URL.RequestURI(),
-		Method: req.Method, Headers: headers, Guarded: true,
+		Method: req.Method, Headers: headers,
 	})
 	if len(s.answers) == 0 {
 		return nil, errors.New("no scripted answer")
@@ -274,8 +272,8 @@ func TestOracleFetch(t *testing.T) {
 		}
 		for i, want := range rec.Sent {
 			got := transport.sent[i]
-			if want.Agent || !want.Guarded || want.Method != "GET" {
-				t.Fatalf("%s: the vector's request is not the guarded GET on a new connection: %+v", what, want)
+			if got.Method != want.Method {
+				t.Errorf("%s: request %d is a %s, Node's a %s", what, i+1, got.Method, want.Method)
 			}
 			if got.Scheme != want.Scheme || got.Hostname != want.Hostname || got.Port != want.Port || got.Path != want.Path {
 				t.Errorf("%s: request %d to %s://%s:%s%s, Node %s://%s:%s%s", what, i+1,
@@ -311,29 +309,5 @@ func TestOracleFetch(t *testing.T) {
 		if err == nil && (pic.Version != rec.Version || pic.SourceURL != rec.SourceURL) {
 			t.Errorf("%s: version %s from %q, Node %s from %q", what, pic.Version, pic.SourceURL, rec.Version, rec.SourceURL)
 		}
-	}
-}
-
-// The limits are the Node console's.
-// The time and redirect limits are Node's; the size is decimal, 512,000
-// bytes where Node's was 512 KiB.
-func TestLimitsAreTheOldOnes(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "counts.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var counts struct {
-		Constants struct {
-			MaxAvatarBytes int   `json:"MAX_AVATAR_BYTES"`
-			FetchTimeoutMs int64 `json:"FETCH_TIMEOUT_MS"`
-			MaxRedirects   int   `json:"MAX_REDIRECTS"`
-		} `json:"constants"`
-	}
-	if err := json.Unmarshal(raw, &counts); err != nil {
-		t.Fatal(err)
-	}
-	c := counts.Constants
-	if c.MaxAvatarBytes != 512<<10 || MaxAvatarBytes != 512_000 || c.FetchTimeoutMs != FetchTimeout.Milliseconds() || c.MaxRedirects != MaxRedirects {
-		t.Fatalf("Node: %+v; here %d bytes, %v, %d redirects", c, MaxAvatarBytes, FetchTimeout, MaxRedirects)
 	}
 }

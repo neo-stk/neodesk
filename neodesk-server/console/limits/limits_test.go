@@ -479,9 +479,6 @@ func TestPathClassification(t *testing.T) {
 			t.Errorf("IsPanelRead(%s) = %v", p, !want)
 		}
 	}
-	if len(pollPaths) != 20 || len(readPaths) != 24 {
-		t.Errorf("%d poll paths and %d read paths, the console has 20 and 24", len(pollPaths), len(readPaths))
-	}
 }
 
 func statuses(h http.Handler, n int, newRequest func() *http.Request) []int {

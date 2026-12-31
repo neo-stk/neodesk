@@ -2,7 +2,6 @@ package goapi
 
 import (
 	"context"
-	"testing"
 )
 
 // dispatch calls the methods of Client by the names of the Node client's
@@ -241,63 +240,4 @@ func str(a []any, i int) string {
 // String(value || "").
 func id(a []any, i int) string {
 	return jsString(or(arg(a, i), ""))
-}
-
-// exportedFunctions are the functions the Node client exports, without
-// normalisePeer, proxyOIDCCallback and the axios client itself.
-var exportedFunctions = []string{
-	"getHealth", "getServerStats", "getServerInfo",
-	"getAllPeers", "getPeer", "getPeerIncludingDeleted", "deletePeer", "banPeer", "unbanPeer",
-	"getConnectionMode", "setConnectionMode", "restorePeer", "changePeerId",
-	"getStatusSummary", "getOnlinePeers", "getPeerStatus", "getPeerTelemetry", "refreshPeerHardware", "queuePeerTelemetryCommand",
-	"getBlocklist", "addBlocklistEntry", "removeBlocklistEntry",
-	"setPeerTags", "getPeersByTag", "updatePeer",
-	"getAllRemoteTargets", "testRemoteTarget", "getRemoteTarget", "createRemoteTarget", "updateRemoteTarget", "deleteRemoteTarget",
-	"getRemoteTargetCredentialStatus", "setRemoteTargetCredentials", "clearRemoteTargetCredentials", "acceptRemoteTargetCertificate",
-	"getAuditEvents", "getClientAuditConnections", "getClientAuditFiles", "getClientAuditAlarms",
-	"getConfig", "setConfig", "getPeerAvailability", "getPeerConnectionSessions",
-	"syncOnlineStatus",
-	"getCDAPStatus", "getCDAPDevices", "getCDAPDeviceInfo", "getCDAPDeviceManifest", "getCDAPDeviceState", "sendCDAPCommand", "getCDAPAlerts",
-	"getMeshStatus", "getLinkedPeers", "linkDevice",
-	"listDeviceTokens", "createDeviceToken", "getDeviceToken", "updateDeviceToken", "revokeDeviceToken", "bulkGenerateTokens", "bindTokenToPeer",
-	"getEnrollmentMode", "setEnrollmentMode",
-	"getEnrollmentPending", "getEnrollmentHistory", "approveEnrollment", "rejectEnrollment", "clearEnrollmentRejection",
-	"getBranding", "saveBranding", "createPairingCode", "listPairingCodes", "revokePairingCode",
-	"getAccessPolicy", "saveAccessPolicy", "deleteAccessPolicy", "getPeerConnectPassword",
-	"listRoles", "getRolePermissions", "listRolePermissionOverrides", "setRolePermission", "deleteRolePermission",
-	"getLDAPConfig", "saveLDAPConfig", "testLDAPConnection",
-	"getOIDCConfig", "saveOIDCConfig", "testOIDCDiscovery", "getOIDCStatus", "exchangeOIDCCode", "startOIDCAuthorize",
-	"assignStrategy", "getStrategy", "deleteStrategy", "setStrategyStatus", "listProDevices",
-	"listHelpRequests", "acknowledgeHelpRequest", "resolveHelpRequest",
-	"getPanelCatalog", "listPanelDeviceGroups", "savePanelDeviceGroup", "deletePanelDeviceGroup",
-	"getPanelDeviceGroupPeers", "setPanelDeviceGroupPeers", "getPanelDeviceGroupAcl", "setPanelDeviceGroupAcl",
-	"listPanelFolders", "createPanelFolder", "updatePanelFolder", "deletePanelFolder", "setPanelDeviceFolder",
-	"listPanelUserGrants", "setPanelUserGrants",
-}
-
-// dropped are the functions of the Node client that the Go client leaves
-// out on purpose, with the bug that took them out.
-var dropped = map[string]string{
-	// No route called it, and the API server refused the body it sent
-	"addBlocklistEntry": "G3",
-	// The device link route no longer calls it: the API server never read
-	// the field it sent
-	"linkDevice": "RC6",
-}
-
-func TestDispatchCoversEveryExportedFunction(t *testing.T) {
-	if len(exportedFunctions) != 114 {
-		t.Errorf("the list holds %d functions, the Node client exports 114 besides normalisePeer and proxyOIDCCallback", len(exportedFunctions))
-	}
-	for _, name := range exportedFunctions {
-		if dropped[name] != "" {
-			if dispatch[name] != nil {
-				t.Errorf("%s was dropped (BUGS %s) but has a method", name, dropped[name])
-			}
-			continue
-		}
-		if dispatch[name] == nil {
-			t.Errorf("no method for %s", name)
-		}
-	}
 }

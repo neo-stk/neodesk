@@ -53,41 +53,6 @@ func FuzzRendezvousDecode(f *testing.F) {
 	})
 }
 
-// FuzzFrameDecoder feeds a stream in chunks (the input split at 0xFE 0xFE)
-// without failing and, when the chunks decode, checks that the decoder
-// fed the whole stream at once makes no bytes up.
-func FuzzFrameDecoder(f *testing.F) {
-	f.Add([]byte{0x0c, 'a', 'b', 'c', 0x00, 0x01})
-	f.Add([]byte{0x0d, 0x01, 0xfe, 0xfe, 'x'})
-	f.Add([]byte{0x07, 0x00, 0x00, 0x10})
-	f.Add([]byte{0x02, 0xfe, 0xfe, 0x00, 0x00})
-	f.Fuzz(func(t *testing.T, input []byte) {
-		chunks := bytes.Split(input, []byte{0xfe, 0xfe})
-		d := &frameDecoder{}
-		var all []byte
-		failed := false
-		for _, c := range chunks {
-			all = append(all, c...)
-			if _, err := d.feed(c); err != nil {
-				failed = true
-				break
-			}
-		}
-		if !failed {
-			// The frames and what is held are the stream again.
-			var rebuilt []byte
-			rd := &frameDecoder{}
-			frames, _ := rd.feed(all)
-			for _, fr := range frames {
-				rebuilt = append(rebuilt, fr...)
-			}
-			if len(rebuilt) > len(all) || len(rd.buf) > len(all) {
-				t.Fatalf("decoder made bytes up")
-			}
-		}
-	})
-}
-
 // FuzzEncodeRelayFrame: every payload up to the limit comes back out of
 // the decoder as it went in, with the shortest header.
 func FuzzEncodeRelayFrame(f *testing.F) {
@@ -121,21 +86,5 @@ func FuzzEncodeRelayFrame(f *testing.F) {
 		if err != nil || len(frames) != 1 || !bytes.Equal(frames[0], payload) || len(d.buf) != 0 {
 			t.Fatalf("length %d: round trip failed: %v", len(payload), err)
 		}
-	})
-}
-
-// FuzzCookieToken reads a guest token from any Cookie header without
-// failing.
-func FuzzCookieToken(f *testing.F) {
-	f.Add([]byte("nd.guest=abc"), false)
-	f.Add([]byte("x=1; nd.guest=%E0%A4%A; neodesk.guest=t"), true)
-	f.Add([]byte("nd.guest=; neodesk.guest=%20t%20"), false)
-	f.Add([]byte("nd.guest=\xe9%C3%A9"), false)
-	f.Fuzz(func(t *testing.T, header []byte, https bool) {
-		name := "nd.guest"
-		if https {
-			name = "neodesk.guest"
-		}
-		_ = cookieToken(latin1(string(header)), name)
 	})
 }

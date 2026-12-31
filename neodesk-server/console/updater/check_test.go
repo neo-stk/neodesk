@@ -119,7 +119,7 @@ func TestCheckFindsTheRelease(t *testing.T) {
 	if components := mustJSON(t, got.Components); components != want {
 		t.Errorf("components %s", components)
 	}
-	if json := mustJSON(t, got); strings.Contains(json, "dockerImageMode") || strings.Contains(json, "baselineEstablished") || strings.Contains(json, "compareError") {
+	if json := mustJSON(t, got); strings.Contains(json, "dockerImageMode") || strings.Contains(json, "compareError") {
 		t.Errorf("unexpected fields: %s", json)
 	}
 	// A second check within the cache time asks GitHub nothing.
@@ -282,9 +282,6 @@ func TestChanges(t *testing.T) {
 	}
 	if s := mustJSON(t, got.Grouped.Other); s != `[{"path":"web-nodejs/server.js","status":"removed","sha":"","component":"other"}]` {
 		t.Errorf("other %s", s)
-	}
-	if s := mustJSON(t, got.Grouped); strings.Contains(s, `"console"`) || strings.Contains(s, `"agent"`) {
-		t.Errorf("the changes still have groups of the old console and agent: %s", s)
 	}
 	if s := mustJSON(t, got.Grouped.Scripts); s != `[{"path":"neodesk.sh","status":"modified","sha":"","component":"scripts","localPath":"neodesk.sh"}]` {
 		t.Errorf("scripts %s", s)

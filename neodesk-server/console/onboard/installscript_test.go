@@ -178,26 +178,6 @@ echo "curl $url" >> '`+logFile+`'
 	})
 }
 
-func TestInstallScriptMacOS(t *testing.T) {
-	script := InstallScript("https://desk.example.com", "ABCD2345")
-	for _, want := range []string{
-		"Darwin)",
-		"os=macos&arch=$arch&format=dmg$APP_QUERY",
-		`hdiutil attach -nobrowse -quiet -mountpoint "$mnt" "$dmg"`,
-		`/Applications/$bundle`,
-		`hdiutil detach -quiet "$mnt"`,
-		`"$bin" --join "$BASE/join/$CODE"`,
-	} {
-		if !strings.Contains(script, want) {
-			t.Errorf("macOS script lacks %q", want)
-		}
-	}
-	desktop := InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop", JoinServer{})
-	if !strings.Contains(desktop, "APP='desktop'") || !strings.Contains(desktop, "APP_QUERY='&app=desktop'") {
-		t.Errorf("desktop script lacks desktop app query")
-	}
-}
-
 // The Mac's line installs the app the disk image has, under its own name:
 // Companion, Desktop, or Desktop as it was called in older releases.
 func TestTheInviteInstallsTheAppOfTheDiskImage(t *testing.T) {

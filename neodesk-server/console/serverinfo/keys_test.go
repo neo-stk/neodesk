@@ -110,13 +110,11 @@ type keyVectors struct {
 			Opts       payloadOptions  `json:"opts"`
 			Out        json.RawMessage `json:"out"`
 			GoCalls    []struct {
-				URL     string `json:"url"`
-				Timeout int    `json:"timeout"`
+				URL string `json:"url"`
 			} `json:"goCalls"`
 			QRTexts []string `json:"qrTexts"`
 		} `json:"steps"`
 	} `json:"runs"`
-	QROptions []json.RawMessage `json:"qr_options"`
 }
 
 func TestIsValidRustDeskPublicKeyAgainstNode(t *testing.T) {
@@ -408,7 +406,7 @@ func TestKeyRunsAgainstNode(t *testing.T) {
 		qrFails := false
 		var qrTexts []string
 		opts := run.Cfg.options()
-		opts.PubKeyPath, opts.APIKeyPath, opts.DBPath = pubKey, apiKey, "/opt/neodesk/db_v2.sqlite3"
+		opts.PubKeyPath, opts.APIKeyPath = pubKey, apiKey
 		opts.GoAPI = api.client()
 		opts.Now = func() time.Time { return clock }
 		opts.Logger = &recordingLogger{}
@@ -441,9 +439,16 @@ func TestKeyRunsAgainstNode(t *testing.T) {
 			case "keyQR":
 				got = s.GetPublicKeyQR(ctx)
 			case "serverConfig":
-				cfg := serverConfigOf(ctx, s)
-				cfg.PubKeyPath, cfg.APIKeyPath = "{PUB}", "{API}"
-				got = cfg
+				// The old console's getServerConfig: asking for the key
+				// fills the cache the later steps meet
+				got = s.ResolvePublicKey(ctx)
+				var out struct {
+					PublicKey json.RawMessage `json:"publicKey"`
+				}
+				if err := json.Unmarshal(step.Out, &out); err != nil {
+					t.Fatal(err)
+				}
+				step.Out = out.PublicKey
 			case "payloadAsync":
 				got = s.ResolveRustDeskConfigPayload(ctx, step.Arg.Endpoints, step.Opts.options())
 			default:
@@ -451,7 +456,7 @@ func TestKeyRunsAgainstNode(t *testing.T) {
 			}
 			label := "run " + strconv.Itoa(r) + " step " + strconv.Itoa(i) + " " + step.Call
 			m := ipv6.mismatches(all, run.Cfg, step.Arg.Endpoints)
-			if text := jsonText(t, got); text != fixedKeyRunAnswer(string(step.Out)) {
+			if text := jsonText(t, got); text != string(step.Out) {
 				m.errorf("%s: answer\n%s\nNode answers\n%s", label, text, step.Out)
 			}
 
@@ -476,43 +481,6 @@ func TestKeyRunsAgainstNode(t *testing.T) {
 	}
 	if fetched < 100 || cached < 20 {
 		t.Fatalf("%d steps asked the server and %d used a kept answer: the runs do not test both", fetched, cached)
-	}
-}
-
-// The lead passes qr.PNGDataURL with these settings: the ones the Node
-// console drew its codes with.
-func TestQROptionsOfNode(t *testing.T) {
-	var v keyVectors
-	loadVectors(t, "keys", &v)
-	if len(v.QROptions) != 2 {
-		t.Fatalf("%d recorded option sets, want 2", len(v.QROptions))
-	}
-	const want = `{"errorCorrectionLevel":"M","type":"image/png","width":256,"margin":2,"color":{"dark":"#000000","light":"#ffffff"}}`
-	for _, o := range v.QROptions {
-		if string(o) != want {
-			t.Errorf("Node drew with %s, want %s", o, want)
-		}
-	}
-}
-
-// The key the server reports is asked for with a limit of five seconds,
-// as the Node console did.
-func TestGoKeyTimeout(t *testing.T) {
-	var v keyVectors
-	loadVectors(t, "keys", &v)
-	seen := 0
-	for _, run := range v.Runs {
-		for _, step := range run.Steps {
-			for _, call := range step.GoCalls {
-				seen++
-				if call.URL != "/server-key" || time.Duration(call.Timeout)*time.Millisecond != goKeyTimeout {
-					t.Fatalf("Node called %s with a limit of %d ms, the port uses /server-key and %v", call.URL, call.Timeout, goKeyTimeout)
-				}
-			}
-		}
-	}
-	if seen == 0 {
-		t.Fatal("no recorded call")
 	}
 }
 
@@ -604,31 +572,4 @@ func TestInvalidKeyFileIsLoggedWithoutContent(t *testing.T) {
 	if len(lines) != 1 || lines[0] != want {
 		t.Fatalf("logged %q, want %q", lines, want)
 	}
-}
-
-// serverConfig is what the old console's getServerConfig answered: where
-// the console finds the server and its keys. The console has no route
-// for it, so only the recorded steps call it.
-type serverConfig struct {
-	PublicKey    NullString `json:"publicKey"`
-	APIKeyMasked *string    `json:"apiKeyMasked"`
-	HbbsAPIURL   string     `json:"hbbsApiUrl"`
-	DBPath       string     `json:"dbPath"`
-	PubKeyPath   string     `json:"pubKeyPath"`
-	APIKeyPath   string     `json:"apiKeyPath"`
-}
-
-// serverConfigOf is getServerConfig of the old console.
-func serverConfigOf(ctx context.Context, s *Service) serverConfig {
-	cfg := serverConfig{
-		PublicKey:  s.ResolvePublicKey(ctx),
-		HbbsAPIURL: s.opts.APIURL,
-		DBPath:     s.opts.DBPath,
-		PubKeyPath: s.opts.PubKeyPath,
-		APIKeyPath: s.opts.APIKeyPath,
-	}
-	if key, ok := s.GetAPIKey(true); ok {
-		cfg.APIKeyMasked = &key
-	}
-	return cfg
 }

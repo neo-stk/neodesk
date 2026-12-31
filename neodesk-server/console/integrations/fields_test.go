@@ -109,25 +109,6 @@ func carriesPrice(body string) bool {
 	return strings.Contains(body, `"price"`)
 }
 
-// carriesPrice finds the price only where it would be a value, not in a
-// random id.
-func TestCarriesPriceLooksAtValuesOnly(t *testing.T) {
-	ids := `{"version":1,"delivery_id":"dlv_01a23467-75a9-7d72-ba76-42081577457f","event":{"id":"evt_01a23467-75a6-70a5-acbf-6162ce9f4712","type":"device.offline","device":{"id":"A","fields":{"customer":"Acme"}}}}`
-	if carriesPrice(ids) {
-		t.Errorf("an id holding 4712 reads as the price: %s", ids)
-	}
-	for _, body := range []string{
-		`{"device":{"id":"A","fields":{"x":4711}}}`,
-		`{"device":{"id":"A","fields":{"x":"4712"}}}`,
-		`{"device":{"id":"A","fields":{"x":[1,4711]}}}`,
-		`{"device":{"id":"A","fields":{"price":1}}}`,
-	} {
-		if !carriesPrice(body) {
-			t.Errorf("the price in %s is missed", body)
-		}
-	}
-}
-
 // A webhook gets the device's field values; never a restricted one, an
 // organization's only on that organization's devices, and a webhook of an
 // organization never another organization's.

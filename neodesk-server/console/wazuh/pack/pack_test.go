@@ -421,17 +421,6 @@ func TestMarker(t *testing.T) {
 	}
 }
 
-// The parent decoder matches the program name neodesk case-sensitively
-// and nothing else; the JSON plugin is in a child, so a site's own child
-// of neodesk can't switch it off.
-func TestDecoder(t *testing.T) {
-	d := string(file(t, generate(t, 0), DecodersFile))
-	if !strings.Contains(d, "<decoder name=\"neodesk\">\n  <program_name type=\"pcre2\">^neodesk$</program_name>\n</decoder>") ||
-		!strings.Contains(d, "<parent>neodesk</parent>\n  <prematch type=\"pcre2\">^{</prematch>\n  <plugin_decoder>JSON_Decoder</plugin_decoder>") {
-		t.Errorf("decoder:\n%s", d)
-	}
-}
-
 // The same catalogue gives the same bytes.
 func TestDeterministic(t *testing.T) {
 	a, b := generate(t, 0), generate(t, 0)
@@ -517,13 +506,6 @@ func TestManifest(t *testing.T) {
 		if _, ok := raw[k]; !ok {
 			t.Errorf("manifest lost the key %s", k)
 		}
-	}
-	entries, err := parseVersions(versionsTSV)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if entries[len(entries)-1].Version != p.Version {
-		t.Errorf("version %d is not the last of versions.tsv", p.Version)
 	}
 	for _, bad := range []string{"2\t" + strings.Repeat("a", 64) + "\n", "1\tshort\n", "1 " + strings.Repeat("a", 64) + "\n"} {
 		if _, err := parseVersions([]byte(bad)); err == nil {

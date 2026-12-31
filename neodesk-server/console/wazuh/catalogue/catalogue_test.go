@@ -322,11 +322,6 @@ func TestSamplesPassTheFieldTable(t *testing.T) {
 	}
 }
 
-// notSentYet are the blocks of the field table no producer fills today,
-// with what will fill them (plan A2). The test fails when one shows up in
-// a sample, so the list stays true.
-var notSentYet = map[string]string{}
-
 // Phase 2 tests the rules with the samples, so every block a producer
 // sends is in one of them.
 func TestEveryBlockIsInASample(t *testing.T) {
@@ -347,13 +342,8 @@ func TestEveryBlockIsInASample(t *testing.T) {
 		}
 	}
 	for b := range blocks {
-		switch why, later := notSentYet[b]; {
-		case later && in[b]:
-			t.Errorf("block %s is in a sample: take it off notSentYet", b)
-		case !later && !in[b]:
+		if !in[b] {
 			t.Errorf("block %s is in no sample", b)
-		case later:
-			t.Logf("block %s comes with %s", b, why)
 		}
 	}
 	for _, f := range []string{"neodesk.target_user.id", "neodesk.org.id", "neodesk.signin.second_factor", "neodesk.link"} {

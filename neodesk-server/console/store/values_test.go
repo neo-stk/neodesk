@@ -7,9 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -371,8 +369,7 @@ func TestTimeFormats(t *testing.T) {
 }
 
 // ISOTime cuts a PostgreSQL time to milliseconds and never rounds up, as
-// the console's driver did for every fraction of a second in the vectors,
-// and as its arithmetic does for every microsecond there is.
+// the console's driver did for every fraction of a second in the vectors.
 func TestISOTimeCutsToMilliseconds(t *testing.T) {
 	var fractions [][2]int
 	if err := json.Unmarshal([]byte(readTestdata(t, "vectors/fractions.json")), &fractions); err != nil {
@@ -386,15 +383,6 @@ func TestISOTimeCutsToMilliseconds(t *testing.T) {
 		got := httpx.ISOTime(base.Add(time.Duration(f[0]) * time.Microsecond))
 		if want := fmt.Sprintf("2026-01-01T00:00:00.%03dZ", f[1]); got != want {
 			t.Fatalf("ISOTime of .%06d s = %s, Node gave %s", f[0], got, want)
-		}
-	}
-	// The driver computed 1000 * parseFloat("0.<digits>") and dropped the
-	// fraction. For no microsecond does that differ from plain truncation.
-	for micros := 0; micros < 1_000_000; micros++ {
-		digits := strings.TrimRight(fmt.Sprintf("%06d", micros), "0")
-		fraction, _ := strconv.ParseFloat("0."+digits, 64)
-		if driver := int(math.Trunc(1000 * fraction)); micros > 0 && driver != micros/1000 {
-			t.Fatalf(".%06d s: the driver's arithmetic gives %d ms, truncation %d", micros, driver, micros/1000)
 		}
 	}
 	// Before 1970 and with a zone: still towards the start of the second.

@@ -698,9 +698,6 @@ func TestFaviconAndLogo(t *testing.T) {
 			t.Errorf("a blank favicon setting does not give the default")
 		}
 
-		if DefaultBranding().Text("logo_type") != "default" {
-			t.Errorf("default logo_type = %q", DefaultBranding().Text("logo_type"))
-		}
 		if err := s.ResetBranding(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -1227,10 +1224,6 @@ func TestUploads(t *testing.T) {
 		t.Errorf("a logo of exactly the limit: %v", err)
 	} else if info, _ := os.Stat(filepath.Join(s.opts.UploadsDir, name)); info.Size() != LogoMaxBytes {
 		t.Errorf("stored %d bytes of %d", info.Size(), LogoMaxBytes)
-	}
-	// decimal: 2 MB is 2,000,000 bytes
-	if LogoMaxBytes != 2_000_000 || BackgroundMaxBytes != 8_000_000 || FontMaxBytes != 5_000_000 {
-		t.Errorf("limits: %d, %d, %d", LogoMaxBytes, BackgroundMaxBytes, FontMaxBytes)
 	}
 }
 

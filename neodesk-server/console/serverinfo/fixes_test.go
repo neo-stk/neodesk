@@ -37,12 +37,6 @@ var shortKeyCutMasks = map[string]string{
 	"😀😀😀😀😀":         "😀****😀",
 }
 
-// fixedKeyRunAnswer is the answer of a recorded step of the key runs as
-// the Go console gives it: the 8 character key of the runs masked (SI4).
-func fixedKeyRunAnswer(node string) string {
-	return strings.Replace(node, `"apiKeyMasked":"abcd1234"`, `"apiKeyMasked":"ab****34"`, 1)
-}
-
 // Node's relay answers that UM4 fixes, and the parts of them.
 var (
 	// a URL taken for a bare IPv6 address: "[https://h:8443/x]:21117"

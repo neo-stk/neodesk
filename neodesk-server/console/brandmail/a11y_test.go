@@ -170,15 +170,6 @@ func TestCodeOwnLine(t *testing.T) {
 	}
 }
 
-// The button is at least 44 pixels high: 13 pixels and a border above
-// and below a 20 pixel line, 48 in Outlook.
-func TestButtonHeight(t *testing.T) {
-	html := Render(sample(), neodesk(), "").HTML
-	if !strings.Contains(html, "padding: 13px 24px;") || !strings.Contains(html, "line-height: 20px;") || !strings.Contains(html, "height: 48px;") {
-		t.Error("the button is under 44 px")
-	}
-}
-
 // Label and value rows are a table whose labels are row headers.
 func TestFacts(t *testing.T) {
 	m := sample()

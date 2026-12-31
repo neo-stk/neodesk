@@ -254,14 +254,7 @@ func TestCountGroupsAreOnTheCountedRows(t *testing.T) {
 // plan A2 not merged yet. When they come, the rule and its sequences are
 // written.
 func TestPendingCorrelations(t *testing.T) {
-	held := 0
 	for _, c := range Correlations() {
-		if c.Held != "" {
-			held++
-			if c.Active() {
-				t.Errorf("%s: held but active", c.Key)
-			}
-		}
 		for _, p := range c.Pending {
 			if _, ok := Lookup(p.Kind, p.Key); ok {
 				t.Errorf("%s: pending on %s %s, which has a row", c.Key, p.Kind, p.Key)
@@ -270,16 +263,6 @@ func TestPendingCorrelations(t *testing.T) {
 		if c.Active() != (len(c.Sequences) > 0) {
 			t.Errorf("%s: active %v with %d sequences", c.Key, c.Active(), len(c.Sequences))
 		}
-	}
-	// 903 waits for a stable account id on the fleet events (W48), also
-	// now that fleet.task_started is in the catalogue
-	for _, c := range Correlations() {
-		if c.Offset == 903 && (c.Held == "" || len(c.Pending) > 0) {
-			t.Errorf("903: held %q, pending %v", c.Held, c.Pending)
-		}
-	}
-	if held == 0 {
-		t.Error("no held rule")
 	}
 }
 

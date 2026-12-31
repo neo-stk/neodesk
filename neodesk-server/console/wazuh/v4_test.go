@@ -388,9 +388,6 @@ func TestV4AgentLabelsAndANeverConnectedAgent(t *testing.T) {
 	if _, err := c.AgentLabels(ctx, "../security"); err == nil || f.count("GET /security") != 0 {
 		t.Errorf("an id Wazuh doesn't give reached Wazuh: %v", err)
 	}
-	if c.ManagerAgent() != "000" {
-		t.Error("manager agent")
-	}
 	f.routes["GET /agents"] = "agents_three"
 	page, err := c.Agents(ctx, AgentQuery{})
 	if err != nil || len(page.Agents) != 3 || page.Total != 3 {

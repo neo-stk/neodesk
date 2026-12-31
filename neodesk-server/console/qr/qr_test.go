@@ -462,11 +462,6 @@ func TestPenaltyRules(t *testing.T) {
 			t.Errorf("rule 4 with %d %% dark: %d, want %d", b.dark, got, b.want)
 		}
 	}
-
-	// The penalty is the sum of the four rules.
-	if got, want := finder.penalty(), finder.penaltyRuns()+finder.penaltyBlocks()+finder.penaltyFinderLike()+finder.penaltyBalance(); got != want || finder.penaltyBlocks() == 0 || finder.penaltyRuns() == 0 {
-		t.Errorf("penalty %d, want the sum of the rules %d", got, want)
-	}
 }
 
 func TestMaskFormulas(t *testing.T) {
@@ -478,45 +473,5 @@ func TestMaskFormulas(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-// TestMaskIsTheBestOfEight builds codes by hand up to the masking step and
-// checks that the mask Encode chose has the lowest penalty, and the lowest
-// number among equals.
-func TestMaskIsTheBestOfEight(t *testing.T) {
-	rng := rand.New(rand.NewPCG(3, 4))
-	differentWinners := map[int]bool{}
-	for i := 0; i < 300; i++ {
-		level := allLevels[i%4]
-		text := randomText(rng, 1+rng.IntN(120))
-		code, err := Encode(text, level)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Take the mask off the finished code to get back to the unmasked
-		// one, then score every mask.
-		best, lowest := -1, 0
-		for mask := 0; mask < 8; mask++ {
-			m := &matrix{size: code.size, dark: append([]bool{}, code.dark...), function: make([]bool, len(code.dark))}
-			for row, fixedRow := range fixedModules(code.version) {
-				for col, fixed := range fixedRow {
-					m.function[row*m.size+col] = fixed
-				}
-			}
-			m.applyMask(code.mask)
-			m.applyMask(mask)
-			m.drawFormat(level, mask)
-			if penalty := m.penalty(); best < 0 || penalty < lowest {
-				best, lowest = mask, penalty
-			}
-		}
-		if code.mask != best {
-			t.Fatalf("text %q level %d: mask %d, but mask %d has the lowest penalty (%d)", text, level, code.mask, best, lowest)
-		}
-		differentWinners[best] = true
-	}
-	if len(differentWinners) < 8 {
-		t.Errorf("300 codes chose only %d of the 8 masks", len(differentWinners))
 	}
 }

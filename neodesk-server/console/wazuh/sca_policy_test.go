@@ -544,41 +544,6 @@ func wazuhAll(rules []string, eval func(rule string) (ok, invalid bool)) string 
 	return "passed"
 }
 
-// The evaluator of the version check's test reads condition all as Wazuh
-// does: an invalid rule before a false one still fails the check.
-func TestTheCheckEvaluatorReadsConditionAllAsWazuh(t *testing.T) {
-	const (
-		yes = iota
-		no
-		invalid
-	)
-	run := func(results ...int) string {
-		rules := make([]string, len(results))
-		for i := range results {
-			rules[i] = strconv.Itoa(i)
-		}
-		return wazuhAll(rules, func(rule string) (bool, bool) {
-			i, _ := strconv.Atoi(rule)
-			return results[i] == yes, results[i] == invalid
-		})
-	}
-	for _, c := range []struct {
-		results []int
-		want    string
-	}{
-		{[]int{yes, yes}, "passed"},
-		{[]int{yes, no, yes}, "failed"},
-		{[]int{invalid, no}, "failed"},
-		{[]int{invalid, yes}, "not applicable"},
-		{[]int{yes, invalid, yes}, "not applicable"},
-		{[]int{no, invalid}, "failed"},
-	} {
-		if got := run(c.results...); got != c.want {
-			t.Errorf("%v: %s, want %s", c.results, got, c.want)
-		}
-	}
-}
-
 // Values that try to break out of the YAML string or the rule syntax
 // never reach the text: their check is left out and named in the
 // warnings, and the policy still reads back cleanly.

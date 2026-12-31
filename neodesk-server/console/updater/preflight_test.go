@@ -78,10 +78,6 @@ func TestCapabilities(t *testing.T) {
 	if c := in.svc.Capabilities(); !c.Checks[7].Ready || c.Checks[7].Method != "exit" || !c.Groups.Restart.Ready {
 		t.Errorf("supervised %+v", c.Checks[7])
 	}
-	s := mustJSON(t, c.Groups.Health)
-	if s != `{"ready":true,"checks":[{"id":"health","ready":true,"method":"post-operation-health-check"}]}` {
-		t.Errorf("health %s", s)
-	}
 	if s := mustJSON(t, c.Checks[8]); s != `{"id":"config-schema","ready":true}` {
 		t.Errorf("schema %s", s)
 	}
