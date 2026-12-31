@@ -5,11 +5,6 @@ name: VM image
 
 on:
   workflow_call:
-    inputs:
-      keep-qcow2:
-        description: Upload the built qcow2 as a workflow artifact
-        type: boolean
-        default: false
   workflow_dispatch:
     inputs:
       keep-qcow2:

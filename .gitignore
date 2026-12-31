@@ -33,13 +33,6 @@ wheels/
 instance/
 .webassets-cache
 
-# --- Rust ---
-target/
-.cargo-cache/
-# Note: Cargo.lock is committed for application crates (reproducible builds + Dependabot)
-**/*.rs.bk
-*.pdb
-
 # --- Node.js ---
 node_modules/
 # --- IDEs & OS ---
@@ -141,32 +134,10 @@ screenshots/tests/
 # --- Temporary test scripts (contain credentials/URLs — moved to dev_modules/) ---
 tmp_test_*.py
 tmp_test_*.sh
+dev_modules/
 
 # --- Archive (old files with potential sensitive data; repo root only) ---
 /archive/
-
-# --- Legacy binaries ---
-hbbs-patch/
-hbbs-patch-v2/
-hbbs-v[0-7]-patched
-hbbr-v[0-7]-patched
-
-# --- Dev scripts (old Flask/Rust-era utilities) ---
-dev_modules/
-scripts/legacy/
-migrations/
-templates/
-!deploy/helm/neodesk/templates/
-test_api.sh
-build_windows.sh
-_write_readme.py
-
-# --- Legacy local trees (not shipped via panel) ---
-# Active sources may live only on disk as *_old after local renames; keep out of git.
-neodesk-mgmt/
-neodesk-mgmt_old/
-neodesk-desktop/
-neodesk-desktop_old/
 
 # --- NeoDesk Go server binaries (compiled locally) ---
 neodesk-server/neodesk-server

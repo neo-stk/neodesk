@@ -31,7 +31,6 @@ jobs:
           - javascript-typescript
           - go
           - python
-          - rust
           - actions
 
     steps:

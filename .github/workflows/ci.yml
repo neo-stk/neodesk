@@ -144,7 +144,7 @@ jobs:
           # The Wazuh content pack is written from the catalogue by the pack
           # package, exported by the server's wazuh command and checked on
           # the pinned Wazuh versions, including dashboard import and rendering
-          wazuh_pack=$(part '^(neodesk-server/(console/wazuh/(catalogue|pack|dashboards)/|cmd/wazuh-compare/|wazuh_cmd\.go$|subcommands\.go$)|contrib/wazuh/|\.github/test-wazuh/(up\.sh|versions\.txt)$)')
+          wazuh_pack=$(part '^(neodesk-server/(console/wazuh/(catalogue|pack|dashboards)/|cmd/wazuh-compare/|wazuh_cmd\.go$|subcommands\.go$)|contrib/wazuh/|\.github/test-wazuh/((up|lib)\.sh|versions\.txt)$)')
           # Which contrib/<name>/check.sh to run: every folder that changed,
           # and monitoring and wazuh when their part changed. A selected
           # folder without a check.sh fails the job when it is monitoring or
@@ -577,14 +577,12 @@ jobs:
             go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-
 
       # The tests open many connections side by side, and need no
-      # durability. The server is reached as bdgo-testpg, the name of the
-      # local test database, which recordings of the Node tools print.
+      # durability
       - name: Set up PostgreSQL for the tests
         if: matrix.db == 'postgres'
         env:
           PG: ${{ job.services.postgres.id }}
         run: |
-          echo "127.0.0.1 bdgo-testpg" | sudo tee -a /etc/hosts >/dev/null
           docker exec "$PG" psql -U neodesk -d neodesk_test -q \
             -c "ALTER SYSTEM SET max_connections = 300" \
             -c "ALTER SYSTEM SET fsync = off" \
@@ -603,7 +601,7 @@ jobs:
       # process (SERVER_TIMEZONE is the server's zone).
       - name: go test
         env:
-          NEODESK_TEST_POSTGRES_DSN: ${{ matrix.db == 'postgres' && 'postgres://neodesk@bdgo-testpg:5432/neodesk_test?sslmode=disable' || '' }}
+          NEODESK_TEST_POSTGRES_DSN: ${{ matrix.db == 'postgres' && 'postgres://neodesk@127.0.0.1:5432/neodesk_test?sslmode=disable' || '' }}
           TZ: ${{ matrix.db == 'postgres' && 'America/New_York' || 'UTC' }}
           SET: ${{ matrix.set }}
           SHARD: ${{ matrix.shard }}

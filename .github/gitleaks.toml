@@ -22,10 +22,6 @@ useDefault = true
     '''\.cargo-cache/''',
     '''\.local-test-results/''',
     '''node_modules/''',
-    '''neodesk-agent-client/src-tauri/binaries/''',
-    '''neodesk-agent-client/src-tauri/target/''',
-    '''rdclient-desktop/src-tauri/target/''',
-    '''neodesk-mgmt/''',
   ]
 
 # Operator-specific infrastructure fingerprints — must not reappear in tracked files.
