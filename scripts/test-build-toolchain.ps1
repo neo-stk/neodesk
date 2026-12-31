@@ -55,10 +55,24 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $source 'bin') | Out-Null
     Set-Content -LiteralPath (Join-Path $source 'bin\flutter.bat') -Value 'x'
     Compress-Archive -Path $source -DestinationPath "$source.zip"
-    function Invoke-WebRequest([string]$Uri, [string]$OutFile) {
-        if ($Uri -like '*.sha256') { Set-Content -LiteralPath $OutFile -Value (Get-FileHash -LiteralPath "$source.zip" -Algorithm SHA256).Hash }
-        else { Copy-Item -LiteralPath "$source.zip" -Destination $OutFile }
-    }
+    function Invoke-WebRequest([string]$Uri, [string]$OutFile) { Copy-Item -LiteralPath "$source.zip" -Destination $OutFile }
+
+    # Flutter serves no per-archive checksum file, so the install script takes
+    # the expected SHA-256 as a parameter and verifies the download against it.
+    # A wrong checksum must stop the install before Flutter is unpacked.
+    $badRoot = Join-Path $work 'bad'
+    New-LockedFolder $badRoot
+    $goodRoot = $ToolchainRoot
+    $ToolchainRoot = $badRoot
+    $FlutterSha256 = '0000000000000000000000000000000000000000000000000000000000000000'
+    $refused = $false
+    try { Install-Flutter | Out-Null } catch { $refused = "$_" -like '*checksum mismatch*' }
+    if (-not $refused) { Fail 'a wrong checksum did not stop the Flutter install' }
+    if (Test-Path -LiteralPath (Join-Path $badRoot 'flutter-1.2.3')) { Fail 'Flutter was unpacked despite a wrong checksum' }
+    $ToolchainRoot = $goodRoot
+
+    # The matching checksum (the mock archive's own hash) lets the install through
+    $FlutterSha256 = (Get-FileHash -LiteralPath "$source.zip" -Algorithm SHA256).Hash
     $flutter = Join-Path (Install-Flutter) 'bin\flutter.bat'
     if ("$(Get-ChildItem -LiteralPath $ToolchainRoot)" -notlike '*flutter-1.2.3' -or @(Get-ChildItem -LiteralPath $ToolchainRoot).Count -ne 1) { Fail 'something is left beside Flutter' }
     foreach ($path in @($work, $above, $ToolchainRoot, $flutter)) {
