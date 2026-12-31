@@ -1642,7 +1642,6 @@ Environment=NEODESK_SUPERVISOR=systemd
     printf 'AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJ=\n' > "$RUSTDESK_PATH/id_ed25519.pub"
     ADMIN_PASSWORD='Summary-Pass-1'
     local out
-    out=$(print_install_summary 2>&1)
     # L76: clients get the client API port, plain HTTP while the
     # certificate is self-signed (RustDesk refuses it)
     printf 'API_PORT=21121\nRUSTDESK_API_TLS=false\n' >> "$CONSOLE_PATH/.env"
@@ -1708,7 +1707,7 @@ test_interactive_install_asks_first() (
     generate_ssl_certificates() { echo "CERTIFICATE for ${RELAY_SERVERS:-none}"; }
     setup_services() { :; }
     configure_firewall_rules() { :; }
-    start_services() { :; }
+    start_services_with_verification() { :; }
     forget_first_admin_password() { :; }
     do_configure_reverse_proxy() { echo "PROXY STEP"; }
     install_manager_command() { :; }
@@ -1942,7 +1941,7 @@ test_binary_is_looked_up_before_it_runs() (
     SERVER_BINARY_FILE="$bin"
     SKIP_VERIFY=false
     VERSION=4.0.0-rc.2
-    # ran_after WHAT: the file's first run comes after the line WHAT
+    # first_run: the line of the file's first run
     first_run() { grep -n '^RUN$' "$events" | head -n 1 | cut -d: -f1; }
 
     # A release's file, found through the API: SHA256SUMS and the signature

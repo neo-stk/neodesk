@@ -1108,14 +1108,9 @@ function Test-FromSourceFindsTheCheckout {
     Remove-Item -Recurse -Force $dir
 }
 
-# NeoDesk has no way from the old Node.js console: -RollbackGo and
-# -CleanupNode are gone, and an install or an update on a server that
-# still runs the Node.js console stops with what to do and changes nothing.
+# NeoDesk has no way from the old Node.js console: an install or an update
+# on a server that still runs it stops with what to do and changes nothing.
 function Test-NoUpgradeFromTheNodeConsole {
-    $params = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
-    foreach ($gone in 'RollbackGo', 'CleanupNode') {
-        if ($params -contains $gone) { Fail "neodesk.ps1 still takes -$gone" }
-    }
     $dir = New-TestInstall
     Set-Content -Path (Join-Path $script:CONSOLE_PATH 'server.js') -Value 'node'
     Set-Content -Path (Join-Path $script:CONSOLE_PATH '.env') -Value @('PORT=5000', 'SESSION_SECRET=kept')

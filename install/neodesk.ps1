@@ -886,8 +886,6 @@ function Merge-ConsoleEnv {
         RUSTDESK_DIR            = $script:RUSTDESK_PATH
         PUB_KEY_PATH            = (Join-Path $script:RUSTDESK_PATH "id_ed25519.pub")
         API_KEY_PATH            = (Join-Path $script:RUSTDESK_PATH ".api_key")
-        DB_TYPE                 = $dbType
-        DB_PATH                 = (Join-Path $script:RUSTDESK_PATH "db_v2.sqlite3")
         DATABASE_URL            = $databaseUrl
         DATA_DIR                = (Join-Path $script:CONSOLE_PATH "data")
         GO_API_PORT             = [string]$script:GO_API_PORT
