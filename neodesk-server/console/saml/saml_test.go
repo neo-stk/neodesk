@@ -2,20 +2,11 @@ package saml
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/rsa"
 	"crypto/tls"
-	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/base64"
-	"encoding/xml"
 	"errors"
-	"html"
-	"math/big"
-	"net/http"
-	"net/http/httptest"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -23,7 +14,7 @@ import (
 
 	"github.com/beevik/etree"
 	crewjam "github.com/crewjam/saml"
-	"github.com/crewjam/saml/samlsp"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/saml/samltest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	dsig "github.com/russellhaering/goxmldsig"
@@ -31,71 +22,37 @@ import (
 
 const base = "https://console.example.com"
 
-// testIdP is an identity provider of crewjam's that signs its assertions.
-type testIdP struct {
-	idp     *crewjam.IdentityProvider
-	session *crewjam.Session
-	sp      *crewjam.EntityDescriptor
-}
-
-func (t *testIdP) GetServiceProvider(_ *http.Request, id string) (*crewjam.EntityDescriptor, error) {
-	if t.sp == nil || id != t.sp.EntityID {
-		return nil, os.ErrNotExist
-	}
-	return t.sp, nil
-}
-
-func (t *testIdP) GetSession(_ http.ResponseWriter, _ *http.Request, _ *crewjam.IdpAuthnRequest) *crewjam.Session {
-	return t.session
-}
+// testIdP signs in "Ada".
+type testIdP struct{ *samltest.IdP }
 
 func newIdP(t *testing.T, host string) *testIdP {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	p, err := samltest.New(host)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: host},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour)}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cert, _ := x509.ParseCertificate(der)
-	meta, _ := url.Parse("https://" + host + "/metadata")
-	sso, _ := url.Parse("https://" + host + "/sso")
-	ti := &testIdP{session: &crewjam.Session{
-		ID: "s1", CreateTime: time.Now(), ExpireTime: time.Now().Add(time.Hour), Index: "1",
-		NameID: "ada@example.com", UserName: "Ada", UserEmail: "ada@example.com", UserCommonName: "Ada Lovelace",
-		Groups: []string{"staff", "neodesk-admins"},
-	}}
-	ti.idp = &crewjam.IdentityProvider{Key: key, Certificate: cert, MetadataURL: *meta, SSOURL: *sso,
-		ServiceProviderProvider: ti, SessionProvider: ti}
-	return ti
+	p.Session.UserName = "Ada"
+	return &testIdP{p}
 }
 
 func (ti *testIdP) metadataXML(t *testing.T) string {
 	t.Helper()
-	b, err := xml.Marshal(ti.idp.Metadata())
+	text, err := ti.MetadataXML()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	return text
 }
-
-var responseField = regexp.MustCompile(`name="SAMLResponse" value="([^"]+)"`)
 
 // signIn sends the console's request to the identity provider and
 // returns the SAMLResponse it posts back.
 func (ti *testIdP) signIn(t *testing.T, to string) string {
 	t.Helper()
-	w := httptest.NewRecorder()
-	ti.idp.ServeSSO(w, httptest.NewRequest(http.MethodGet, to, nil))
-	m := responseField.FindStringSubmatch(w.Body.String())
-	if m == nil {
-		t.Fatalf("no SAMLResponse from the identity provider: %d %s", w.Code, w.Body.String())
+	response := ti.Answer(to)
+	if response == "" {
+		t.Fatal("no SAMLResponse from the identity provider")
 	}
-	return html.UnescapeString(m[1])
+	return response
 }
 
 func setup(t *testing.T, db *store.DB, ti *testIdP) *Service {
@@ -115,7 +72,7 @@ func setup(t *testing.T, db *store.DB, ti *testIdP) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ti.sp, err = samlsp.ParseMetadata(meta); err != nil {
+	if err = ti.Trust(meta); err != nil {
 		t.Fatalf("the console's metadata: %v\n%s", err, meta)
 	}
 	return s
@@ -124,14 +81,14 @@ func setup(t *testing.T, db *store.DB, ti *testIdP) *Service {
 // plain drops the console's encryption key from what the identity
 // provider knows of it, so it sends the assertion unencrypted.
 func plain(ti *testIdP) {
-	for i := range ti.sp.SPSSODescriptors {
+	for i := range ti.SP.SPSSODescriptors {
 		var keep []crewjam.KeyDescriptor
-		for _, kd := range ti.sp.SPSSODescriptors[i].KeyDescriptors {
+		for _, kd := range ti.SP.SPSSODescriptors[i].KeyDescriptors {
 			if kd.Use != "encryption" {
 				keep = append(keep, kd)
 			}
 		}
-		ti.sp.SPSSODescriptors[i].KeyDescriptors = keep
+		ti.SP.SPSSODescriptors[i].KeyDescriptors = keep
 	}
 }
 
@@ -248,7 +205,7 @@ func TestRejected(t *testing.T) {
 
 		// Another identity provider signs with its own key
 		other2 := newIdP(t, "idp.example.com")
-		other2.sp = ti.sp
+		other2.SP = ti.SP
 		plain(other2)
 		to, req2, _ := s.Begin(ctx, base, "signin", "")
 		_, err = s.Finish(ctx, base, form(other2.signIn(t, to.String())), req2)
@@ -294,12 +251,17 @@ func TestMetadata(t *testing.T) {
 	})
 }
 
-// A sign-in needs SAML on, except the administrator's test.
+// A sign-in needs SAML on, except the administrator's test. One that began
+// before SAML went off doesn't end after it.
 func TestOffAllowsOnlyTheTest(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		ti := newIdP(t, "idp.example.com")
 		s := setup(t, db, ti)
+		begun, early, err := s.Begin(ctx, base, "signin", "")
+		if err != nil {
+			t.Fatal(err)
+		}
 		c, _ := s.Load(ctx)
 		c.Enabled = false
 		if err := s.Save(ctx, c); err != nil {
@@ -307,6 +269,9 @@ func TestOffAllowsOnlyTheTest(t *testing.T) {
 		}
 		if _, _, err := s.Begin(ctx, base, "signin", ""); !errors.Is(err, ErrNotSetUp) {
 			t.Fatalf("sign-in while off: %v", err)
+		}
+		if _, err := s.Finish(ctx, base, form(ti.signIn(t, begun.String())), early); !errors.Is(err, ErrNotSetUp) {
+			t.Errorf("a sign-in from before SAML went off: %v", err)
 		}
 		to, req, err := s.Begin(ctx, base, "test", "")
 		if err != nil {
@@ -343,8 +308,8 @@ func TestSignedResponseUnsignedAssertion(t *testing.T) {
 		for _, el := range assertion.FindElements("./Signature") {
 			assertion.RemoveChild(el)
 		}
-		key := ti.idp.Key.(*rsa.PrivateKey)
-		sc := dsig.NewDefaultSigningContext(dsig.TLSCertKeyStore(tls.Certificate{Certificate: [][]byte{ti.idp.Certificate.Raw}, PrivateKey: key}))
+		key := ti.IDP.Key.(*rsa.PrivateKey)
+		sc := dsig.NewDefaultSigningContext(dsig.TLSCertKeyStore(tls.Certificate{Certificate: [][]byte{ti.IDP.Certificate.Raw}, PrivateKey: key}))
 		sc.Canonicalizer = dsig.MakeC14N10ExclusiveCanonicalizerWithPrefixList("")
 		if err := sc.SetSignatureMethod(dsig.RSASHA256SignatureMethod); err != nil {
 			t.Fatal(err)

@@ -16,14 +16,7 @@ type legacyRow struct{ conv, fromID, fromName, text string }
 func legacyHistory(t *testing.T, s *Store, rows []legacyRow) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()
-	for _, a := range []struct {
-		id   int64
-		name string
-	}{{5, "anna"}, {6, "ben"}, {8, "cleo"}} {
-		if _, err := s.db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, 'x', 'operator')`, a.id, a.name); err != nil {
-			t.Fatal(err)
-		}
-	}
+	addAccounts(t, s)
 	if _, err := s.db.Exec(ctx, `CREATE TABLE IF NOT EXISTS chat_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, members TEXT DEFAULT '', created_by TEXT DEFAULT '')`); err != nil {
 		t.Fatal(err)
 	}

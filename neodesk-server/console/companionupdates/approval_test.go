@@ -17,6 +17,45 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
+// bundleID is the embedded bundle of the tests.
+const bundleID = "profile-1"
+
+// embeddedBundle makes a generator with bundleID, whose active build is
+// generation active, and a data folder. embedded writes the signed package
+// of a generation and returns its manifest.
+func embeddedBundle(t *testing.T, db *store.DB, active string) (gen *generator.Service, data string, embedded func(version, generation string) []byte) {
+	t.Helper()
+	_, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, artifacts := t.TempDir(), t.TempDir()
+	gen = generator.New(generator.Options{DB: db, DataDir: data, ArtifactDir: artifacts, Embedded: true,
+		Env: func() []string {
+			return []string{"NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + base64.StdEncoding.EncodeToString(key.Seed())}
+		}})
+	if _, err := gen.CreateBundle(context.Background(), generator.NewBundle{BundleID: bundleID, Slug: bundleID,
+		Name: bundleID, Branding: "{}", BrandingHash: active, ProductType: generator.ProductCompanion}); err != nil {
+		t.Fatal(err)
+	}
+	return gen, data, func(version, generation string) []byte {
+		t.Helper()
+		artifact, name := "signed package "+version, generation+".zip"
+		manifest, err := json.Marshal(generator.EmbeddedManifest{SchemaVersion: 1, SKU: generator.EmbeddedManifestSKU,
+			Kind: KindEmbedded, Version: version, Bundle: bundleID, Generation: generation,
+			Assets: []generator.ManifestAsset{{Name: name, Platform: "windows", Arch: "x64", Format: "portable",
+				SHA256: digest([]byte(artifact)), Size: int64(len(artifact))}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(artifacts, "companion-updates", generation)
+		write(t, filepath.Join(artifacts, name), artifact)
+		write(t, filepath.Join(dir, manifestName), string(manifest))
+		write(t, filepath.Join(dir, signatureName), base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifest)))
+		return manifest
+	}
+}
+
 // With approval on, an ungrouped device follows the Production pin instead
 // of updating itself. It waits while nothing is approved; turning approval
 // on pins Production to the newest imported release, and the device is then
@@ -25,33 +64,9 @@ func TestApprovalGatesUngroupedDevices(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		storetest.OneConnection(t, db)
 		ctx := context.Background()
-		_, key, err := ed25519.GenerateKey(nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, artifacts := t.TempDir(), t.TempDir()
-		gen := generator.New(generator.Options{DB: db, DataDir: data, ArtifactDir: artifacts, Embedded: true,
-			Env: func() []string {
-				return []string{"NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + base64.StdEncoding.EncodeToString(key.Seed())}
-			}})
-		bundleID := "profile-1"
-		version, hash := "0.0.16", "cccccccccccccccccccccccccccccccccccccccccccccccc"
-		if _, err := gen.CreateBundle(ctx, generator.NewBundle{BundleID: bundleID, Slug: bundleID,
-			Name: bundleID, Branding: "{}", BrandingHash: hash, ProductType: generator.ProductCompanion}); err != nil {
-			t.Fatal(err)
-		}
-		artifact, name := "signed package "+version, hash+".zip"
-		manifest, err := json.Marshal(generator.EmbeddedManifest{SchemaVersion: 1, SKU: generator.EmbeddedManifestSKU,
-			Kind: KindEmbedded, Version: version, Bundle: bundleID, Generation: hash,
-			Assets: []generator.ManifestAsset{{Name: name, Platform: "windows", Arch: "x64", Format: "portable",
-				SHA256: digest([]byte(artifact)), Size: int64(len(artifact))}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		dir := filepath.Join(artifacts, "companion-updates", hash)
-		write(t, filepath.Join(artifacts, name), artifact)
-		write(t, filepath.Join(dir, manifestName), string(manifest))
-		write(t, filepath.Join(dir, signatureName), base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifest)))
+		version, hash := "0.0.16", strings.Repeat("c", 48)
+		gen, data, embedded := embeddedBundle(t, db, hash)
+		manifest := embedded(version, hash)
 
 		c := &clock{now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 		s := New(Options{Store: db, Generator: gen, DataDir: data, Now: c.Now,
@@ -139,40 +154,11 @@ func TestApprovalGatesUngroupedDevices(t *testing.T) {
 func TestApprovalHoldsPinOnAutoImport(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		_, key, err := ed25519.GenerateKey(nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, artifacts := t.TempDir(), t.TempDir()
-		gen := generator.New(generator.Options{DB: db, DataDir: data, ArtifactDir: artifacts, Embedded: true,
-			Env: func() []string {
-				return []string{"NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + base64.StdEncoding.EncodeToString(key.Seed())}
-			}})
-		bundleID := "profile-1"
 		oldVer, newVer := "0.0.16", "0.0.17"
 		oldGen, newGen := strings.Repeat("a", 48), strings.Repeat("b", 48)
 		// The bundle's active build is the newest (0.0.17), so the automatic
 		// update would take it; the pin is what holds a device back.
-		if _, err := gen.CreateBundle(ctx, generator.NewBundle{BundleID: bundleID, Slug: bundleID,
-			Name: bundleID, Branding: "{}", BrandingHash: newGen, ProductType: generator.ProductCompanion}); err != nil {
-			t.Fatal(err)
-		}
-		embedded := func(version, generation string) []byte {
-			t.Helper()
-			artifact, name := "signed package "+version, generation+".zip"
-			manifest, err := json.Marshal(generator.EmbeddedManifest{SchemaVersion: 1, SKU: generator.EmbeddedManifestSKU,
-				Kind: KindEmbedded, Version: version, Bundle: bundleID, Generation: generation,
-				Assets: []generator.ManifestAsset{{Name: name, Platform: "windows", Arch: "x64", Format: "portable",
-					SHA256: digest([]byte(artifact)), Size: int64(len(artifact))}}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			dir := filepath.Join(artifacts, "companion-updates", generation)
-			write(t, filepath.Join(artifacts, name), artifact)
-			write(t, filepath.Join(dir, manifestName), string(manifest))
-			write(t, filepath.Join(dir, signatureName), base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifest)))
-			return manifest
-		}
+		gen, data, embedded := embeddedBundle(t, db, newGen)
 		manifestOld := embedded(oldVer, oldGen)
 		embedded(newVer, newGen)
 
@@ -241,32 +227,9 @@ func TestApprovalHoldsPinOnAutoImport(t *testing.T) {
 func TestApprovalKeepsOldPinRowShape(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		_, key, err := ed25519.GenerateKey(nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, artifacts := t.TempDir(), t.TempDir()
-		gen := generator.New(generator.Options{DB: db, DataDir: data, ArtifactDir: artifacts, Embedded: true,
-			Env: func() []string {
-				return []string{"NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + base64.StdEncoding.EncodeToString(key.Seed())}
-			}})
-		bundleID, version, generation := "profile-1", "0.0.16", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-		if _, err := gen.CreateBundle(ctx, generator.NewBundle{BundleID: bundleID, Slug: bundleID,
-			Name: bundleID, Branding: "{}", BrandingHash: "h", ProductType: generator.ProductCompanion}); err != nil {
-			t.Fatal(err)
-		}
-		artifact, name := "signed package", generation+".zip"
-		manifest, err := json.Marshal(generator.EmbeddedManifest{SchemaVersion: 1, SKU: generator.EmbeddedManifestSKU,
-			Kind: KindEmbedded, Version: version, Bundle: bundleID, Generation: generation,
-			Assets: []generator.ManifestAsset{{Name: name, Platform: "windows", Arch: "x64", Format: "portable",
-				SHA256: digest([]byte(artifact)), Size: int64(len(artifact))}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		dir := filepath.Join(artifacts, "companion-updates", generation)
-		write(t, filepath.Join(artifacts, name), artifact)
-		write(t, filepath.Join(dir, manifestName), string(manifest))
-		write(t, filepath.Join(dir, signatureName), base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifest)))
+		version, generation := "0.0.16", strings.Repeat("a", 48)
+		gen, data, embedded := embeddedBundle(t, db, generation)
+		embedded(version, generation)
 
 		c := &clock{now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 		s := New(Options{Store: db, Generator: gen, DataDir: data, Now: c.Now,

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -488,15 +489,6 @@ func count(list []int, status int) int {
 	return n
 }
 
-func indexOf(list []int, status int) int {
-	for i, s := range list {
-		if s == status {
-			return i
-		}
-	}
-	return -1
-}
-
 // tests/rateLimiter.sessionReads.test.js
 func TestReadBudgetPerSignedInPerson(t *testing.T) {
 	app := func() http.Handler { return newSet(&clock{}, nil).AppLevel()(http.HandlerFunc(ok)) }
@@ -526,12 +518,12 @@ func TestReadBudgetPerSignedInPerson(t *testing.T) {
 		t.Errorf("610 reads: %d passed of the first 600, %d refused of the last 10", count(s[:600], 200), count(s[600:], 429))
 	}
 	// Reads without a session keep the per-address limit
-	if s := statuses(app(), 110, as("GET", "/api/users/3/effective-scope", "")); indexOf(s, 429) != 100 {
-		t.Errorf("signed out: first 429 at %d, want 100", indexOf(s, 429))
+	if s := statuses(app(), 110, as("GET", "/api/users/3/effective-scope", "")); slices.Index(s, 429) != 100 {
+		t.Errorf("signed out: first 429 at %d, want 100", slices.Index(s, 429))
 	}
 	// Writes keep the per-address limit
-	if s := statuses(app(), 110, as("POST", "/api/users", "7")); indexOf(s, 429) != 100 {
-		t.Errorf("writes: first 429 at %d, want 100", indexOf(s, 429))
+	if s := statuses(app(), 110, as("POST", "/api/users", "7")); slices.Index(s, 429) != 100 {
+		t.Errorf("writes: first 429 at %d, want 100", slices.Index(s, 429))
 	}
 }
 
@@ -975,8 +967,8 @@ func TestClientAPILimiters(t *testing.T) {
 	}
 	// 20 a minute for POST under /api/audit/
 	s = statuses(h, 22, func() *http.Request { return from("POST", "/api/audit/conn", "203.0.113.2") })
-	if indexOf(s, 429) != 20 {
-		t.Errorf("audit: first 429 at %d, want 20", indexOf(s, 429))
+	if slices.Index(s, 429) != 20 {
+		t.Errorf("audit: first 429 at %d, want 20", slices.Index(s, 429))
 	}
 	rec = hit(h, from("POST", "/api/audit/file", "203.0.113.2"))
 	if rec.Code != 429 || rec.Body.String() != `{"error":"Audit rate limit exceeded"}` {
@@ -987,8 +979,8 @@ func TestClientAPILimiters(t *testing.T) {
 	}
 	// 60 a minute for everything
 	s = statuses(h, 62, func() *http.Request { return from("GET", "/api/peers", "203.0.113.3") })
-	if indexOf(s, 429) != 60 {
-		t.Errorf("everything: first 429 at %d, want 60", indexOf(s, 429))
+	if slices.Index(s, 429) != 60 {
+		t.Errorf("everything: first 429 at %d, want 60", slices.Index(s, 429))
 	}
 	rec = hit(h, from("GET", "/api/health", "203.0.113.3"))
 	if rec.Code != 429 || rec.Body.String() != `{"error":"Too many requests"}` || rec.Header().Get("Retry-After") != "60" {
@@ -1005,8 +997,8 @@ func TestClientAPILimiters(t *testing.T) {
 	// Without an address everyone shares "unknown"
 	h = WANStack(WANOptions{Now: c.now, ClientIP: func(*http.Request) string { return "" }, Log: func(bool, string) {}})(http.HandlerFunc(ok))
 	s = statuses(h, 61, func() *http.Request { return from("GET", "/api/peers", "203.0.113.9") })
-	if indexOf(s, 429) != 60 {
-		t.Errorf("without an address: first 429 at %d", indexOf(s, 429))
+	if slices.Index(s, 429) != 60 {
+		t.Errorf("without an address: first 429 at %d", slices.Index(s, 429))
 	}
 }
 

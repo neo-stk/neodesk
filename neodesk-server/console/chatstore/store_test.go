@@ -33,6 +33,16 @@ var (
 	dev1 = Device("dev1", "reception-01")
 )
 
+// addAccounts adds the accounts of anna, ben and cleo.
+func addAccounts(t *testing.T, s *Store) {
+	t.Helper()
+	for id, name := range map[int64]string{5: "anna", 6: "ben", 8: "cleo"} {
+		if _, err := s.db.Exec(context.Background(), `INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, 'x', 'operator')`, id, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // each runs fn on a fresh store on every database and every way the
 // database came to be: made by the console, by the API server (which
 // made chat_messages first) or by the old Node console.

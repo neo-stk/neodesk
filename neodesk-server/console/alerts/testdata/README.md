@@ -8,7 +8,6 @@ the test lists that record as an intended difference with the row id.
 
 | File | What it holds | Replayed by |
 |---|---|---|
-| `cond.json.gz` | `evalCondition` for 64,896 combinations of value, operator and threshold: numbers, texts, lists, objects, the six operators, unknown ones, and the names every JavaScript object has | `TestEvalConditionAsNode` |
 | `mem.json.gz` | 10,940 calls of `evaluateRules`, `evaluateTelemetry` and `periodicCheck` with the adapter's `getAlertRules`, `getRecentAlert` and `createAlert` replaced by functions that hand out rules with members of every type and write down their arguments; three runs of `evaluateInBackground` | `TestEngineAsNodeWithoutDatabase` |
 | `db_sqlite.json.gz`, `db_postgres.json.gz` | the same three functions on the real adapter: 1,076 cases on SQLite and 856 on PostgreSQL, each with its rule rows (limits and cooldowns as each database keeps them), alerts raised some seconds ago, the rows written, the mails and the log | `TestEngineAsNodeOnRows` |
 | `dates_utc.json.gz`, `dates_berlin.json.gz`, `dates_stjohns.json.gz` | `Date.parse` for 38,875 texts per time zone | `TestDateParseAsNode` |

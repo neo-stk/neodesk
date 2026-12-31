@@ -50,12 +50,6 @@ func idForm(db *store.DB, origin storetest.Origin, id string) string {
 // idPattern matches an id in the form idForm gives, whatever its number.
 func idPattern(db *store.DB, origin storetest.Origin) string { return idForm(db, origin, `\d+`) }
 
-// timeForm is the form of a time in an answer: the API's, on both
-// databases.
-func timeForm(*store.DB) string {
-	return isoTime
-}
-
 func TestFolders(t *testing.T) {
 	storetest.EachOrigin(t, func(t *testing.T, db *store.DB, origin storetest.Origin) {
 		ctx := context.Background()
@@ -74,8 +68,8 @@ func TestFolders(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := regexp.MustCompile(`^\[\{"id":` + idForm(db, origin, "2") + `,"name":"Annex","color":"#6366f1","icon":"box","sort_order":0,"created_at":` + timeForm(db) + `\},` +
-			`\{"id":` + idForm(db, origin, "1") + `,"name":"Office","color":"#22c55e","icon":"folder","sort_order":0,"created_at":` + timeForm(db) + `\}\]$`)
+		want := regexp.MustCompile(`^\[\{"id":` + idForm(db, origin, "2") + `,"name":"Annex","color":"#6366f1","icon":"box","sort_order":0,"created_at":` + isoTime + `\},` +
+			`\{"id":` + idForm(db, origin, "1") + `,"name":"Office","color":"#22c55e","icon":"folder","sort_order":0,"created_at":` + isoTime + `\}\]$`)
 		if got := jsonOf(t, folders); !want.MatchString(got) {
 			t.Errorf("folders:\n%s", got)
 		}
@@ -214,9 +208,9 @@ func TestDeviceGroups(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := regexp.MustCompile(`^\[\{"id":` + idPattern(db, origin) + `,"guid":"folder_3","name":"Annex","note":"","team_id":"","source_type":"manual","tag_filter":"","created_at":` + timeForm(db) +
+		want := regexp.MustCompile(`^\[\{"id":` + idPattern(db, origin) + `,"guid":"folder_3","name":"Annex","note":"","team_id":"","source_type":"manual","tag_filter":"","created_at":` + isoTime +
 			`,"member_count":0,"allowed_users":\["alice","carol"\],"allowed_groups":\["ug-a","ug-b"\],"allowed_user_groups":\[\{"guid":"ug-a","name":"Alpha"\},\{"guid":"ug-b","name":"Beta"\}\]\},` +
-			`\{"id":` + idPattern(db, origin) + `,"guid":"[0-9a-f-]{36}","name":"Laptops","note":"","team_id":"org-1","source_type":"tag","tag_filter":"laptop","created_at":` + timeForm(db) +
+			`\{"id":` + idPattern(db, origin) + `,"guid":"[0-9a-f-]{36}","name":"Laptops","note":"","team_id":"org-1","source_type":"tag","tag_filter":"laptop","created_at":` + isoTime +
 			`,"member_count":2,"allowed_users":\[\],"allowed_groups":\[\],"allowed_user_groups":\[\]\}\]$`)
 		if got := jsonOf(t, all); !want.MatchString(got) {
 			t.Errorf("all device groups:\n%s", got)

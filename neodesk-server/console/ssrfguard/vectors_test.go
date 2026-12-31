@@ -263,7 +263,7 @@ func TestNodeVectors(t *testing.T) {
 				// The one place the port is stricter: such a host is refused
 				// as a URL that does not parse, whatever Node made of it
 				idna++
-				if msg, _ := refusal(errOr(err)); err == nil || msg != "Invalid URL" {
+				if refusalText(err) != "Invalid URL" {
 					fail("vector %d: %s(%q) with a host that needs IDNA: %v, want it refused as Invalid URL", i, v.Fn, v.URL, err)
 				}
 				continue
@@ -332,11 +332,4 @@ func withDotsResolved(u vectorURL) vectorURL {
 	u.Pathname = "/" + strings.Join(kept, "/")
 	u.Href = rest + u.Pathname + u.Search + u.Hash
 	return u
-}
-
-func errOr(err error) error {
-	if err == nil {
-		return errors.New("no error")
-	}
-	return err
 }

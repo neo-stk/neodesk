@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -59,8 +60,8 @@ func TestClientAPICountsPerDevice(t *testing.T) {
 		t.Errorf("body handed on: %q", reached[0])
 	}
 	// One computer still has its own 60
-	if s := statuses(h, 32, heartbeat("123456780")); indexOf(s, 429) != 30 {
-		t.Errorf("one computer: first 429 at %d, want 30", indexOf(s, 429))
+	if s := statuses(h, 32, heartbeat("123456780")); slices.Index(s, 429) != 30 {
+		t.Errorf("one computer: first 429 at %d, want 30", slices.Index(s, 429))
 	}
 	rec := hit(h, heartbeat("123456780")())
 	if rec.Code != 429 || rec.Header().Get("RateLimit-Limit") != "60" || rec.Body.String() != `{"error":"Too many requests"}` {
@@ -73,12 +74,12 @@ func TestClientAPICountsPerDevice(t *testing.T) {
 	// sysinfo and sysinfo_ver count per device too, by uuid without an id
 	if s := statuses(h, 61, func() *http.Request {
 		return deviceRequest("POST", "/api/sysinfo", office, `{"uuid":"dXVpZA=="}`, "")
-	}); indexOf(s, 429) != 60 {
-		t.Errorf("sysinfo by uuid: first 429 at %d", indexOf(s, 429))
+	}); slices.Index(s, 429) != 60 {
+		t.Errorf("sysinfo by uuid: first 429 at %d", slices.Index(s, 429))
 	}
 	// The address has its own 60 for calls that name no device
-	if s := statuses(h, 61, func() *http.Request { return deviceRequest("GET", "/api/peers", office, "", "") }); indexOf(s, 429) != 60 {
-		t.Errorf("no device: first 429 at %d, want 60", indexOf(s, 429))
+	if s := statuses(h, 61, func() *http.Request { return deviceRequest("GET", "/api/peers", office, "", "") }); slices.Index(s, 429) != 60 {
+		t.Errorf("no device: first 429 at %d, want 60", slices.Index(s, 429))
 	}
 	// A heartbeat without an ID, or with one that is no ID, is the address's
 	for _, body := range []string{`{}`, `{"id":"a b"}`, `{"id":7}`, `not json`} {
@@ -108,8 +109,8 @@ func TestClientAPIAddressCeiling(t *testing.T) {
 		i++
 		return deviceRequest("POST", "/api/heartbeat", "203.0.113.11", fmt.Sprintf(`{"id":"made-up-%d"}`, i), "")
 	})
-	if indexOf(s, 429) != wanAddressCeiling {
-		t.Errorf("first 429 at %d, want %d", indexOf(s, 429), wanAddressCeiling)
+	if slices.Index(s, 429) != wanAddressCeiling {
+		t.Errorf("first 429 at %d, want %d", slices.Index(s, 429), wanAddressCeiling)
 	}
 	if rec := hit(h, deviceRequest("POST", "/api/heartbeat", "198.51.100.11", `{"id":"made-up-1"}`, "")); rec.Code != 200 {
 		t.Errorf("another address: %d", rec.Code)
@@ -149,8 +150,8 @@ func TestClientAPICountsAuditPostsPerDevice(t *testing.T) {
 	noID := func() *http.Request {
 		return deviceRequest("POST", "/api/audit/conn", "198.51.100.12", `{"conn_id":1}`, "")
 	}
-	if s := statuses(h, 21, noID); indexOf(s, 429) != 20 {
-		t.Errorf("no device: first 429 at %d, want 20", indexOf(s, 429))
+	if s := statuses(h, 21, noID); slices.Index(s, 429) != 20 {
+		t.Errorf("no device: first 429 at %d, want 20", slices.Index(s, 429))
 	}
 }
 
@@ -176,8 +177,8 @@ func TestClientAPICompanionUpdatesHaveTheirOwnBudget(t *testing.T) {
 	if s := statuses(h, 60, func() *http.Request { return deviceRequest("GET", "/api/peers", office, "", "") }); count(s, 200) != 60 {
 		t.Errorf("the address's own 60 after the downloads: %v", s)
 	}
-	if s := statuses(h, wanCompanionUpdates-150+1, download); indexOf(s, 429) != wanCompanionUpdates-150 {
-		t.Errorf("first 429 of the downloads at %d, want %d", indexOf(s, 429), wanCompanionUpdates-150)
+	if s := statuses(h, wanCompanionUpdates-150+1, download); slices.Index(s, 429) != wanCompanionUpdates-150 {
+		t.Errorf("first 429 of the downloads at %d, want %d", slices.Index(s, 429), wanCompanionUpdates-150)
 	}
 	// NeoDesk Headless takes its update from the same budget
 	if s := statuses(h, 1, func() *http.Request {

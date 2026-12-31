@@ -244,13 +244,6 @@ func TestSpread(t *testing.T) {
 }
 
 func TestWrapAndFail(t *testing.T) {
-	parse := func(s string) any {
-		v, err := Parse([]byte(s))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
 	wraps := []struct{ data, want string }{
 		{`{"a":1}`, `{"success":true,"data":{"a":1}}`},
 		{`{"error":"x","a":1}`, `{"success":false,"error":"x"}`},
@@ -260,7 +253,7 @@ func TestWrapAndFail(t *testing.T) {
 		{`null`, `{"success":true,"data":null}`},
 	}
 	for _, c := range wraps {
-		if got := toJSON(t, wrap(parse(c.data))); got != c.want {
+		if got := toJSON(t, wrap(mustParse(t, c.data))); got != c.want {
 			t.Errorf("wrap(%s) = %s, want %s", c.data, got, c.want)
 		}
 	}

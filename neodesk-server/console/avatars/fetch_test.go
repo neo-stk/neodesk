@@ -15,12 +15,6 @@ import (
 	"time"
 )
 
-type roundTripFunc func(ctx context.Context) error
-
-func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
-	return nil, f(req.Context())
-}
-
 // pictureServer is a web server the tests fetch pictures from. It listens
 // on loopback, which a fetch refuses, so the tests reach it the way a
 // picture host on the LAN is reached: names resolve to a LAN address (or

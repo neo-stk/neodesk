@@ -11,12 +11,17 @@ import (
 	"time"
 )
 
-// finished is a finished recording of a device in an organization, with
-// one piece on the storage.
+// finished is a finished recording of a device in an organization.
 func finished(t *testing.T, s *Service, device, org string) *Recording {
 	t.Helper()
+	return finishedOf(t, s, Start{DeviceID: device, OrgID: org})
+}
+
+// finishedOf is a finished recording with one piece on the storage.
+func finishedOf(t *testing.T, s *Service, start Start) *Recording {
+	t.Helper()
 	ctx := context.Background()
-	r := begin(t, s, Start{DeviceID: device, OrgID: org})
+	r := begin(t, s, start)
 	if _, err := s.AddPiece(ctx, r, 0, []byte("x"), 0); err != nil {
 		t.Fatal(err)
 	}
