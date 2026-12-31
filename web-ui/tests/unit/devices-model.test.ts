@@ -168,40 +168,41 @@ describe('filters', () => {
 		expect(isFiltered(f({ tags: ['x'] }))).toBe(true);
 	});
 
-	test('filtering is linear up to 10,000 devices and reads each cached text once', () => {
-		const make = (n: number) =>
-			Array.from({ length: n }, (_, i) =>
+	test('filtering takes 20 times the work for 20 times the devices and reads each cached text once', () => {
+		// Work is counted, not timed: every read of a device or of the list
+		const filterCounted = (n: number) => {
+			let looks = 0;
+			let reads = 0;
+			const counted = <T extends object>(x: T): T =>
+				new Proxy(x, {
+					get(target, key) {
+						looks++;
+						return Reflect.get(target, key) as unknown;
+					}
+				});
+			const plain = Array.from({ length: n }, (_, i) =>
 				dev(String(200000 + i), {
 					hostname: `pc-${i}`,
 					tags: i % 3 ? ['office'] : ['lab'],
 					online: i % 2 === 0
 				})
 			);
-		const run = (list: DeviceLike[]) => {
-			const cache = new Map(list.map((d) => [d, searchText(d)]));
-			let reads = 0;
+			const list = plain.map((d) => counted(d));
+			const cache = new Map(list.map((d, i) => [d, searchText(plain[i]!)]));
 			const filters = f({ query: 'pc-49 office', status: 'online', tags: ['office'] });
-			let best = Infinity;
-			let out: DeviceLike[] = [];
-			for (let k = 0; k < 5; k++) {
-				reads = 0;
-				const t0 = performance.now();
-				out = filterDevices(list, filters, groups, (d) => {
-					reads++;
-					return cache.get(d) ?? '';
-				});
-				best = Math.min(best, performance.now() - t0);
-			}
-			return { best, reads, out };
+			const out = filterDevices(counted(list), filters, groups, (d) => {
+				reads++;
+				return cache.get(d) ?? '';
+			});
+			return { plain, looks, reads, out };
 		};
-		run(make(500)); // warm up
-		const small = run(make(500));
-		const large = run(make(10000));
+		const small = filterCounted(600);
+		const large = filterCounted(12000);
 		// The text is read only for devices the cheaper filters let through (online, tag office), once each
-		expect(large.reads).toBe(make(10000).filter((d) => d.online && d.tags?.includes('office')).length);
+		expect(large.reads).toBe(large.plain.filter((d) => d.online && d.tags?.includes('office')).length);
+		expect(large.out.length).toBeGreaterThan(0);
 		expect(large.out.every((d) => d.hostname?.startsWith('pc-49'))).toBe(true);
-		// Linear: 20 times the devices takes about 20 times as long (quadratic: 400); room left for a busy machine
-		expect(large.best / Math.max(small.best, 0.05)).toBeLessThan(80);
+		expect(large.looks).toBeLessThanOrEqual(20 * small.looks);
 	});
 });
 
