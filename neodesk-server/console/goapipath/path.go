@@ -2,7 +2,6 @@ package goapipath
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -10,47 +9,6 @@ import (
 
 // maxSegmentLength is the longest value that may become a path segment.
 const maxSegmentLength = 256
-
-var absoluteURL = regexp.MustCompile(`(?i)^https?://`)
-
-// AssertSafeGoAPIRelativePath checks a path, with or without a query,
-// before it goes to the API server, and returns it unchanged. It keeps a
-// call on the API server and out of parent directories. The errors:
-//
-//	"API path is required"                                          the path is empty
-//	"Invalid API path"                                              a backslash or a NUL
-//	"Absolute API URLs are not allowed"                             http://, https:// or //
-//	"API path must be relative to the configured Go API base URL"   no slash in front
-//	"API path must not contain parent-directory segments"           ".." anywhere in the path
-//	"Invalid API path segment"                                      a segment that is "."
-//	"Invalid query string"                                          a line break or a NUL in the query
-func AssertSafeGoAPIRelativePath(urlPath string) (string, error) {
-	if urlPath == "" {
-		return "", errors.New("API path is required")
-	}
-	if strings.ContainsAny(urlPath, "\\\x00") {
-		return "", errors.New("Invalid API path")
-	}
-	if absoluteURL.MatchString(urlPath) || strings.HasPrefix(urlPath, "//") {
-		return "", errors.New("Absolute API URLs are not allowed")
-	}
-	pathname, query, _ := strings.Cut(urlPath, "?")
-	if !strings.HasPrefix(pathname, "/") {
-		return "", errors.New("API path must be relative to the configured Go API base URL")
-	}
-	if strings.Contains(pathname, "..") {
-		return "", errors.New("API path must not contain parent-directory segments")
-	}
-	for _, segment := range strings.Split(pathname, "/") {
-		if segment == "." || segment == ".." {
-			return "", errors.New("Invalid API path segment")
-		}
-	}
-	if strings.ContainsAny(query, "\r\n\x00") {
-		return "", errors.New("Invalid query string")
-	}
-	return urlPath, nil
-}
 
 // AssertSafeAPIID checks a value that is to become one segment of an API
 // path and returns it without the white space around it. value is the
@@ -90,9 +48,7 @@ func SafeSegment(value, label string) (string, error) {
 
 // IsInvalid reports whether err is a refusal the routes answer with 400
 // and its text: an error whose text starts with "Invalid ". Those are the
-// errors of AssertSafeAPIID and SafeSegment, and three of the path check
-// ("Invalid API path", "Invalid API path segment", "Invalid query
-// string").
+// errors of AssertSafeAPIID and SafeSegment.
 func IsInvalid(err error) bool {
 	return err != nil && strings.HasPrefix(err.Error(), "Invalid ")
 }

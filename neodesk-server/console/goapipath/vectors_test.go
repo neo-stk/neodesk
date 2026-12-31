@@ -51,11 +51,11 @@ func TestPathVectors(t *testing.T) {
 		case "segment":
 			got, err = SafeSegment(v.Value, v.Label)
 		case "path":
-			got, err = AssertSafeGoAPIRelativePath(v.Value)
+			continue // the check of a whole path, which goapi runs
 		default:
 			t.Fatalf("unknown function %q", v.Fn)
 		}
-		if v.OK != nil && v.Fn != "path" && strings.Contains(strings.TrimFunc(v.Value, isJSSpace), "..") {
+		if v.OK != nil && strings.Contains(strings.TrimFunc(v.Value, isJSSpace), "..") {
 			counts["two dots refused"]++
 			if err == nil || err.Error() != "Invalid "+v.Label {
 				t.Errorf("%s(%q, %q) = %q, %v; want Invalid %s (FL4), Node returns %q", v.Fn, v.Value, v.Label, got, err, v.Label, *v.OK)
@@ -73,11 +73,11 @@ func TestPathVectors(t *testing.T) {
 		if err == nil || err.Error() != v.Error {
 			t.Errorf("%s(%q, %q) = %q, %v; Node throws %q", v.Fn, v.Value, v.Label, got, err, v.Error)
 		}
-		if v.Fn != "path" && !IsInvalid(err) {
+		if !IsInvalid(err) {
 			t.Errorf("%s(%q): IsInvalid(%v) is false", v.Fn, v.Value, err)
 		}
 	}
-	for _, kind := range []string{"id accepted", "id refused", "segment accepted", "segment refused", "path accepted", "path refused"} {
+	for _, kind := range []string{"id accepted", "id refused", "segment accepted", "segment refused"} {
 		if counts[kind] < 20 {
 			t.Errorf("only %d vectors of the kind %q", counts[kind], kind)
 		}

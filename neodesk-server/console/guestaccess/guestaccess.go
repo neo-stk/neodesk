@@ -17,8 +17,6 @@ package guestaccess
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"math"
 	"net/http"
@@ -78,12 +76,6 @@ func (s *Service) CookieName() string {
 		return "neodesk.guest"
 	}
 	return "nd.guest"
-}
-
-// HashToken is the SHA-256 of a token as hex.
-func HashToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:])
 }
 
 // TokenFromQuery is the token of an open link: ?guest=, else ?t=, without

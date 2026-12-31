@@ -9,8 +9,7 @@
 // one path segment of letters, digits and . _ : @ % + -, never "." and
 // never with ".." in it. The refusal is an error whose text starts with
 // "Invalid ", which IsInvalid reports and the routes answer with 400.
-// AssertSafeGoAPIRelativePath is the check on a whole path that the
-// client in package goapi runs before every call.
+// The client in package goapi checks the whole path before every call.
 //
 // # Passing a call on
 //
