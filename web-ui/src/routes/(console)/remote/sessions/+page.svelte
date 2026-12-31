@@ -14,6 +14,7 @@
 	import { isPhone } from '#lib/remote/capabilities.ts';
 	import { consoleSessions, sessionPath } from '#lib/remote/console-sessions.svelte.ts';
 	import { tabStatus } from '#lib/remote/states.ts';
+	import TabDot from '#lib/remote/viewer/TabDot.svelte';
 	import { can } from '#lib/state/session.svelte.ts';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { appLink, type DesktopApp } from '#lib/util/app-links.ts';
@@ -58,7 +59,7 @@
 						{@const st = tabStatus(s.view)}
 						<li class="session-row">
 							<a class="session-link" href={link(sessionPath(s.deviceId))}>
-								<span class="tab-dot status is-{st.tone}" aria-hidden="true"></span>
+								<TabDot tone={st.tone} />
 								<span class="session-name">{s.label}</span>
 								{#if s.label !== s.deviceId}<span class="session-id mono">{s.deviceId}</span>{/if}
 								<span class="session-state">{st.label}</span>
@@ -164,36 +165,5 @@
 	}
 	.quick {
 		max-width: 44rem;
-	}
-	/* The state mark of the viewer's tabs */
-	.tab-dot {
-		display: inline-flex;
-		flex-shrink: 0;
-	}
-	.tab-dot::before {
-		content: '';
-		box-sizing: border-box;
-		width: 8px;
-		height: 8px;
-		border: 1.5px solid var(--text-muted);
-		border-radius: 50%;
-		forced-color-adjust: none;
-	}
-	.tab-dot.is-good::before {
-		border-color: var(--success);
-		background: var(--success);
-	}
-	.tab-dot.is-waiting::before {
-		width: 8px;
-		height: 10px;
-		border: 0;
-		border-radius: 0;
-		background: var(--accent);
-		clip-path: polygon(0 0, 100% 0, 62% 50%, 100% 100%, 0 100%, 38% 50%);
-	}
-	.tab-dot.is-danger::before {
-		border-color: var(--danger);
-		border-radius: 1px;
-		background: var(--danger);
 	}
 </style>

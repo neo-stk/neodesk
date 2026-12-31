@@ -41,7 +41,7 @@ const QUALITY_TO_PRESET: Record<Quality, QualityPreset> = {
 	Low: 'speed'
 };
 
-function oneOf<T extends string>(list: readonly T[], v: unknown): v is T {
+export function oneOf<T extends string>(list: readonly T[], v: unknown): v is T {
 	return typeof v === 'string' && (list as readonly string[]).includes(v);
 }
 

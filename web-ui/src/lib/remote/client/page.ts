@@ -15,6 +15,7 @@ export interface TauriApi {
 	core?: {
 		invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 	};
+	window?: { getCurrentWindow?: () => { close?: () => Promise<unknown> } };
 	event?: {
 		listen?: (event: string, handler: (event: { payload: unknown }) => void) => Promise<() => void>;
 	};

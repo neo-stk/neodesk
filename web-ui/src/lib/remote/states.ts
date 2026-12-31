@@ -197,6 +197,13 @@ export function recordingStopped(reason: string | undefined): boolean {
 	return /\brecording/i.test(reason ?? '');
 }
 
+/** The picture quality's name */
+export function qualityLabel(quality: string): string {
+	if (quality === 'Best') return tf('remote.quality_best', 'Best');
+	if (quality === 'Balanced') return tf('remote.quality_balanced', 'Balanced');
+	return tf('remote.quality_low', 'Low');
+}
+
 /** The session was ended on the device */
 export function endedOnDevice(name: string): Outcome {
 	return {
@@ -237,14 +244,7 @@ export function classifyEnd(
 		/^remote:|closed manually|by the peer|peer closed|session (was )?ended|agent_end/.test(m) &&
 		!/refus|reject|declin|denied/.test(m)
 	) {
-		return {
-			...pick(
-				'peer',
-				tf('remote_viewer.ended_peer', 'The session was ended on {name}.', p),
-				tf('remote_viewer.try_ended', 'Reconnect to continue, or close the tab.')
-			),
-			ended: true
-		};
+		return endedOnDevice(ctx.name);
 	}
 	if (/permission|not allowed|forbidden|\b403\b|unauthori[sz]ed/.test(m)) {
 		return pick(

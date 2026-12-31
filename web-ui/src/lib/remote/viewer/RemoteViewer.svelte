@@ -29,6 +29,7 @@
 	import type { ViewerData } from '#lib/api/remote.ts';
 	import { addFromHash, guestTokenFromSearch } from '#lib/remote/access.ts';
 	import { isMobileViewer, isPhone, phoneGate } from '#lib/remote/capabilities.ts';
+	import { page } from '#lib/remote/client/page.ts';
 	import { isReleaseKey } from '#lib/remote/screen-focus.ts';
 	import { tabStatus } from '#lib/remote/states.ts';
 	import { SHEET_BUTTONS, TILES_MIN_WIDTH, Viewer } from '#lib/remote/viewer.svelte.ts';
@@ -47,6 +48,7 @@
 	import SessionPanel from './SessionPanel.svelte';
 	import TerminalPanel from '../terminal/TerminalPanel.svelte';
 	import Sheets from './Sheets.svelte';
+	import TabDot from './TabDot.svelte';
 
 	interface Props {
 		data: ViewerData;
@@ -209,14 +211,6 @@
 
 	/* ── Leaving ── */
 
-	interface TauriWindow {
-		__NEODESK_RDCLIENT_DESKTOP__?: boolean;
-		__TAURI__?: {
-			core?: { invoke?: (cmd: string, args?: unknown) => Promise<unknown> };
-			window?: { getCurrentWindow?: () => { close?: () => Promise<unknown> } };
-		};
-	}
-
 	/**
 	 * The viewer opens in its own tab (window.open from the console): close it
 	 * and go back to the console tab rather than piling up console tabs; in
@@ -229,7 +223,7 @@
 			);
 			return;
 		}
-		const w = window as unknown as TauriWindow;
+		const w = page();
 		const invoke = w.__TAURI__?.core?.invoke;
 		if (invoke) {
 			invoke('close_current_window').catch(() => void w.__TAURI__?.window?.getCurrentWindow?.()?.close?.());
@@ -615,7 +609,7 @@
 						onclick={() => viewer.switchTo(s.deviceId)}
 						onkeydown={(e) => onTabKeydown(e, i)}
 					>
-						<span class="tab-dot status is-{st.tone}" aria-hidden="true"></span>
+						<TabDot tone={st.tone} />
 						<span class="tab-label">{s.label}</span>
 						<span class="sr-only">, {st.label}</span>
 					</button>
@@ -938,37 +932,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	/* The tab's status: the data-display mark only (Status tones); the word is in the tab's name */
-	.tab-dot {
-		display: inline-flex;
-		flex-shrink: 0;
-	}
-	.tab-dot::before {
-		content: '';
-		box-sizing: border-box;
-		width: 8px;
-		height: 8px;
-		border: 1.5px solid var(--text-muted);
-		border-radius: 50%;
-		forced-color-adjust: none;
-	}
-	.tab-dot.is-good::before {
-		border-color: var(--success);
-		background: var(--success);
-	}
-	.tab-dot.is-waiting::before {
-		width: 8px;
-		height: 10px;
-		border: 0;
-		border-radius: 0;
-		background: var(--accent);
-		clip-path: polygon(0 0, 100% 0, 62% 50%, 100% 100%, 0 100%, 38% 50%);
-	}
-	.tab-dot.is-danger::before {
-		border-color: var(--danger);
-		border-radius: 1px;
-		background: var(--danger);
 	}
 	.tab-close {
 		display: inline-flex;

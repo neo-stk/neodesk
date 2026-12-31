@@ -21,6 +21,7 @@
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
 	import { formatMinutes } from '#lib/serverarea/billing.ts';
 	import { FPS_MODES, KEYBOARD_MODES, QUALITIES, SCALES } from '#lib/remote/prefs.ts';
+	import { qualityLabel } from '#lib/remote/states.ts';
 	import { SHEET_BUTTONS, type Viewer } from '#lib/remote/viewer.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
@@ -130,12 +131,6 @@
 		}
 	}
 
-	const qualityLabel = (q: string) =>
-		q === 'Best'
-			? tf('remote.quality_best', 'Best')
-			: q === 'Balanced'
-				? tf('remote.quality_balanced', 'Balanced')
-				: tf('remote.quality_low', 'Low');
 	const scaleLabel = (m: string) =>
 		m === 'fit'
 			? tf('remote.scale_fit', 'Fit to window')
