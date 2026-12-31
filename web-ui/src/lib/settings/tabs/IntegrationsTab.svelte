@@ -41,7 +41,7 @@
 		if (!canConfig) return;
 		untrack(() => {
 			void targets.load();
-			targets.loadScopes();
+			void targets.loadScopes();
 		});
 	});
 
@@ -102,7 +102,12 @@
 		{:else}
 			<WebhooksSection {targets} />
 			<ChannelsSection {targets} />
-			<TicketSyncSection orgs={targets.orgs} groups={targets.groups} />
+			<TicketSyncSection
+				orgs={targets.orgs}
+				groups={targets.groups}
+				scopeErrors={targets.scopeErrors}
+				onscopesretry={() => void targets.loadScopes()}
+			/>
 			<!-- part 4: <InventorySyncSection /> -->
 		{/if}
 		<WazuhSection />

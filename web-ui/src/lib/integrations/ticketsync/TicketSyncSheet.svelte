@@ -31,7 +31,7 @@
 	import ValueField from '#lib/ui/ValueField.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
-	import ScopeFields, { type ScopeChoice } from '../ScopeFields.svelte';
+	import ScopeFields, { type ScopeChoice, type ScopeErrors } from '../ScopeFields.svelte';
 	import {
 		buildPayload,
 		formValuesOf,
@@ -47,6 +47,8 @@
 		connection,
 		orgs,
 		groups,
+		scopeErrors,
+		onscopesretry,
 		onclose,
 		onsaved,
 		onchanged,
@@ -57,6 +59,8 @@
 		connection: TicketSyncConnection | null;
 		orgs: readonly ScopeChoice[];
 		groups: readonly ScopeChoice[];
+		scopeErrors: ScopeErrors;
+		onscopesretry: () => void;
 		onclose: () => void;
 		onsaved: (conn: TicketSyncConnection, webhookSecret: string) => void;
 		onchanged: (conn: TicketSyncConnection) => void;
@@ -321,6 +325,8 @@
 			bind:scopeId={form.values.scope_id}
 			{orgs}
 			{groups}
+			listErrors={scopeErrors}
+			onretry={onscopesretry}
 			error={form.errors.scope_id}
 		/>
 

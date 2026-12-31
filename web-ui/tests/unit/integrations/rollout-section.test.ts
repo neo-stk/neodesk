@@ -10,6 +10,7 @@ import { session } from '../../../src/lib/state/session.svelte.ts';
 
 const api = vi.hoisted(() => ({
 	rollout: null as unknown,
+	groups: vi.fn(async (): Promise<unknown[]> => []),
 	dryRun: vi.fn(),
 	update: vi.fn()
 }));
@@ -27,7 +28,7 @@ vi.mock('../../../src/lib/api/wazuh.ts', async (orig) => ({
 }));
 vi.mock('../../../src/lib/api/devices.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/devices.ts')>()),
-	listDeviceGroups: async () => []
+	listDeviceGroups: api.groups
 }));
 vi.mock('#lib/ui/dialogs.svelte.ts', () => dialogs);
 
@@ -144,4 +145,15 @@ describe('switching the rollout on', () => {
 		await waitFor(() => expect(dialogs.confirm).toHaveBeenCalledTimes(1));
 		expect(api.update).not.toHaveBeenCalled();
 	});
+});
+
+test('device groups that could not be read say why, and can be read again', async () => {
+	api.rollout = { ...off, scope: 'group', scope_group_id: 7 };
+	api.groups.mockRejectedValueOnce(new Error('The database is busy'));
+	open();
+	expect(await screen.findByText('The database is busy')).toBeInTheDocument();
+	api.groups.mockResolvedValueOnce([{ id: 7, name: 'Reception' }]);
+	await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+	expect(await screen.findByRole('option', { name: 'Reception' })).toBeInTheDocument();
+	expect(screen.queryByText('The database is busy')).toBeNull();
 });

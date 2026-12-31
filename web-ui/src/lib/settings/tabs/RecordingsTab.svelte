@@ -67,8 +67,11 @@
 	let rulesLoaded = $state(false);
 	let orgs = $state.raw<Organization[]>([]);
 	let groups = $state.raw<DeviceGroup[]>([]);
+	/** Why the organizations or the device groups can't be picked */
+	let placeErrors = $state.raw({ org: '', group: '' });
 
 	let newScope = $state<RuleInput['scope']>('org');
+	const placeError = $derived(newScope === 'org' || newScope === 'group' ? placeErrors[newScope] : '');
 	let newId = $state('');
 	let newMode = $state<string>('always');
 	let newWatermark = $state<WatermarkSetting>('');
@@ -92,13 +95,16 @@
 	$effect(() => {
 		if (!canManage) return;
 		void loadRules();
-		void listOrgs()
-			.then((o) => (orgs = o))
-			.catch(() => {});
-		void listDeviceGroups()
-			.then((g) => (groups = g))
-			.catch(() => {});
+		void loadPlaces();
 	});
+
+	async function loadPlaces() {
+		const [o, g] = await Promise.allSettled([listOrgs(), listDeviceGroups()]);
+		if (o.status === 'fulfilled') orgs = o.value;
+		if (g.status === 'fulfilled') groups = g.value;
+		const why = (x: PromiseSettledResult<unknown>) => (x.status === 'rejected' ? errText(x.reason) : '');
+		placeErrors = { org: why(o), group: why(g) };
+	}
 
 	function targetName(r: Pick<RuleRow, 'scope' | 'scope_id'>): string {
 		if (r.scope === 'server') return scopeLabel('server');
@@ -464,6 +470,9 @@
 								onclick={() => void addRule()}>{tf('recordings.save_rule', 'Save rule')}</Button
 							>
 						</div>
+						{#if placeError}
+							<States kind="error" message={placeError} onretry={() => void loadPlaces()} />
+						{/if}
 					{/snippet}
 				</SettingRow>
 			</SettingsGroup>

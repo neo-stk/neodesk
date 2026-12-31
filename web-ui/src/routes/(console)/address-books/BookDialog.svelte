@@ -22,6 +22,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import States from '#lib/ui/States.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
@@ -32,11 +33,14 @@
 		manageAll: boolean;
 		/** The accounts the account may pick */
 		accounts: BookAccount[];
+		/** Why the accounts couldn't be read */
+		accountsError: string;
+		onretry: () => void;
 		onclose: () => void;
 		onsaved: (book: SharedBook) => void;
 	}
 
-	let { book, manageAll, accounts, onclose, onsaved }: Props = $props();
+	let { book, manageAll, accounts, accountsError, onretry, onclose, onsaved }: Props = $props();
 
 	const choosesOwner = $derived(!!book && manageAll);
 	const ownerOptions = $derived([
@@ -104,6 +108,7 @@
 					<Select {...f} options={ownerOptions} bind:value={form.values.owner} />
 				{/snippet}
 			</Field>
+			{#if accountsError}<States kind="error" message={accountsError} {onretry} />{/if}
 		{/if}
 		<FormStatus status={form.status} />
 	</form>

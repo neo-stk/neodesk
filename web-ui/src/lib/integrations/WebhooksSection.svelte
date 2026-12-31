@@ -238,6 +238,8 @@
 		events={targets.events}
 		orgs={targets.orgs}
 		groups={targets.groups}
+		scopeErrors={targets.scopeErrors}
+		onscopesretry={() => void targets.loadScopes()}
 		onclose={() => (editing = null)}
 		onsaved={saved}
 		onrotate={editing.target ? () => editing?.target && void rotate(editing.target) : undefined}

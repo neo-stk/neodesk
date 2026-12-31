@@ -11,7 +11,8 @@ import { listDeviceGroups } from '#lib/api/devices.ts';
 import { listEventTypes, listTargets, type Target } from '#lib/api/integrations.ts';
 import { listOrgs } from '#lib/api/orgs.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
-import type { ScopeChoice } from './ScopeFields.svelte';
+import { errorText } from '#lib/util/error-text.ts';
+import type { ScopeChoice, ScopeErrors } from './ScopeFields.svelte';
 
 export class IntegrationTargets {
 	targets = $state.raw<Target[]>([]);
@@ -21,6 +22,8 @@ export class IntegrationTargets {
 	error = $state('');
 	orgs = $state.raw<ScopeChoice[]>([]);
 	groups = $state.raw<ScopeChoice[]>([]);
+	/** Why a scope list couldn't be read */
+	scopeErrors = $state.raw<ScopeErrors>({ organization: '', device_group: '' });
 
 	async load(): Promise<void> {
 		try {
@@ -30,24 +33,22 @@ export class IntegrationTargets {
 			this.error = '';
 			this.loaded = true;
 		} catch (err) {
-			this.error = err instanceof Error && err.message ? err.message : t('errors.server_error');
+			this.error = errorText(err, t('errors.server_error'));
 		}
 	}
 
-	/** The scope lists; one that can't be read stays empty (a stored scope still shows by its id) */
-	loadScopes(): void {
-		listOrgs()
-			.then((list) => (this.orgs = list.map((o) => ({ id: o.id, name: o.name || o.id }))))
-			.catch(() => (this.orgs = []));
-		listDeviceGroups()
-			.then(
-				(list) =>
-					(this.groups = list
-						// Only groups the server stores have an id a scope can name (folders don't)
-						.filter((g) => g.id !== undefined && g.id !== null && /^\d+$/.test(String(g.id)))
-						.map((g) => ({ id: String(g.id), name: g.name || g.guid || String(g.id) })))
-			)
-			.catch(() => (this.groups = []));
+	/** The scope lists; one that can't be read stays as it was (a stored scope still shows by its id) */
+	async loadScopes(): Promise<void> {
+		const [orgs, groups] = await Promise.allSettled([listOrgs(), listDeviceGroups()]);
+		if (orgs.status === 'fulfilled') this.orgs = orgs.value.map((o) => ({ id: o.id, name: o.name || o.id }));
+		if (groups.status === 'fulfilled')
+			this.groups = groups.value
+				// Only groups the server stores have an id a scope can name (folders don't)
+				.filter((g) => g.id !== undefined && g.id !== null && /^\d+$/.test(String(g.id)))
+				.map((g) => ({ id: String(g.id), name: g.name || g.guid || String(g.id) }));
+		const why = (x: PromiseSettledResult<unknown>) =>
+			x.status === 'rejected' ? errorText(x.reason, t('errors.server_error')) : '';
+		this.scopeErrors = { organization: why(orgs), device_group: why(groups) };
 	}
 
 	ofKind(...kinds: string[]): Target[] {

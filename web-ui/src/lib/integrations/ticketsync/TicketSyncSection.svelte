@@ -32,7 +32,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
-	import type { ScopeChoice } from '../ScopeFields.svelte';
+	import type { ScopeChoice, ScopeErrors } from '../ScopeFields.svelte';
 	import { urlHost } from '../webhooks.ts';
 	import TicketSyncLogSheet from './TicketSyncLogSheet.svelte';
 	import TicketSyncSheet from './TicketSyncSheet.svelte';
@@ -40,10 +40,14 @@
 
 	let {
 		orgs,
-		groups
+		groups,
+		scopeErrors,
+		onscopesretry
 	}: {
 		orgs: readonly ScopeChoice[];
 		groups: readonly ScopeChoice[];
+		scopeErrors: ScopeErrors;
+		onscopesretry: () => void;
 	} = $props();
 
 	let connections = $state.raw<TicketSyncConnection[] | null>(null);
@@ -307,6 +311,8 @@
 		connection={editing.conn}
 		{orgs}
 		{groups}
+		{scopeErrors}
+		{onscopesretry}
 		onclose={() => (editing = null)}
 		{onsaved}
 		onrotate={editing.conn ? () => editing?.conn && void rotate(editing.conn) : undefined}

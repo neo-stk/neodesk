@@ -50,6 +50,7 @@
 	let data = $state.raw<BookList | null>(null);
 	let error = $state<string | null>(null);
 	let accounts = $state.raw<BookAccount[]>([]);
+	let accountsError = $state('');
 
 	async function load() {
 		try {
@@ -63,8 +64,9 @@
 	async function loadAccounts() {
 		try {
 			accounts = await listBookAccounts();
-		} catch {
-			accounts = [];
+			accountsError = '';
+		} catch (err) {
+			accountsError = err instanceof Error && err.message ? err.message : t('address_books.load_failed');
 		}
 	}
 
@@ -381,6 +383,8 @@
 									<Button type="submit" icon={ICONS.add} disabled={busy || !newMember}
 										>{t('address_books.add_member')}</Button
 									>
+								{:else if accountsError}
+									<States kind="error" message={accountsError} onretry={() => void loadAccounts()} />
 								{:else}
 									<p class="section-note">{t('address_books.no_accounts')}</p>
 								{/if}
@@ -398,6 +402,8 @@
 		book={dialog.book}
 		manageAll={data.manage_all}
 		{accounts}
+		{accountsError}
+		onretry={() => void loadAccounts()}
 		onclose={() => (dialog = null)}
 		onsaved={(saved) => {
 			dialog = null;

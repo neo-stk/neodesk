@@ -12,6 +12,13 @@ vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: stri
 const MASK = '********';
 const BASE = '/api/integrations/ticket-sync';
 
+const scopes = {
+	orgs: [],
+	groups: [],
+	scopeErrors: { organization: '', device_group: '' },
+	onscopesretry: vi.fn()
+};
+
 const baseConn = {
 	id: 'tsy_1',
 	kind: 'zammad',
@@ -167,7 +174,7 @@ describe('TicketSyncSection', () => {
 				connections: [{ ...baseConn, enabled: false, disabled_reason: 'gone', notice: 'gone' }]
 			}
 		});
-		render(TicketSyncSection, { orgs: [], groups: [] });
+		render(TicketSyncSection, scopes);
 		expect(await screen.findByText('Fernhill Zammad')).toBeTruthy();
 		expect(screen.getByText('Switched off: address gone')).toBeTruthy();
 		expect(screen.getByText(/410 Gone/)).toBeTruthy();
@@ -184,7 +191,7 @@ describe('TicketSyncSection', () => {
 			})
 		});
 		const user = userEvent.setup();
-		render(TicketSyncSection, { orgs: [], groups: [] });
+		render(TicketSyncSection, scopes);
 		await user.click(await screen.findByRole('button', { name: 'Add connection' }));
 		const sheet = await screen.findByRole('dialog', { name: 'Add connection' });
 		await user.type(within(sheet).getByLabelText(/Name/), 'Ops Zammad');
@@ -210,7 +217,7 @@ describe('TicketSyncSection', () => {
 				connections: [{ ...baseConn, settings, last_error: 'Poll: Zammad answered HTTP 502' }]
 			}
 		});
-		render(TicketSyncSection, { orgs: [], groups: [] });
+		render(TicketSyncSection, scopes);
 		expect(await screen.findByText('Poll: Zammad answered HTTP 502')).toBeTruthy();
 		await userEvent.setup().click(screen.getByText('Fernhill Zammad'));
 		expect(await screen.findByText('Webhooks only, lost ones stay lost')).toBeTruthy();
@@ -219,7 +226,7 @@ describe('TicketSyncSection', () => {
 	test('says that an http address is not encrypted', async () => {
 		serve({ [`GET ${BASE}/connections`]: { connections: [] } });
 		const user = userEvent.setup();
-		render(TicketSyncSection, { orgs: [], groups: [] });
+		render(TicketSyncSection, scopes);
 		await user.click(await screen.findByRole('button', { name: 'Add connection' }));
 		const sheet = await screen.findByRole('dialog', { name: 'Add connection' });
 		const url = within(sheet).getByLabelText(/Zammad URL/);
@@ -273,7 +280,7 @@ describe('TicketSyncSection', () => {
 			)
 		});
 		const user = userEvent.setup();
-		render(TicketSyncSection, { orgs: [], groups: [] });
+		render(TicketSyncSection, scopes);
 		await user.click(await screen.findByText('Fernhill Zammad'));
 		const sheet = await screen.findByRole('dialog', { name: 'Change connection Fernhill Zammad' });
 

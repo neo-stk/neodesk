@@ -55,7 +55,7 @@
 		serviceHint
 	} from './channel-words.ts';
 	import EventPicker from './EventPicker.svelte';
-	import ScopeFields, { type ScopeChoice } from './ScopeFields.svelte';
+	import ScopeFields, { type ScopeChoice, type ScopeErrors } from './ScopeFields.svelte';
 	import { MAX_NAME } from './webhooks.ts';
 
 	let {
@@ -63,6 +63,8 @@
 		events,
 		orgs,
 		groups,
+		scopeErrors,
+		onscopesretry,
 		onclose,
 		onsaved
 	}: {
@@ -71,6 +73,8 @@
 		events: readonly string[];
 		orgs: readonly ScopeChoice[];
 		groups: readonly ScopeChoice[];
+		scopeErrors: ScopeErrors;
+		onscopesretry: () => void;
 		onclose: () => void;
 		onsaved: (target: Target) => void;
 	} = $props();
@@ -258,6 +262,8 @@
 				bind:scopeId={form.values.scope_id}
 				{orgs}
 				{groups}
+				listErrors={scopeErrors}
+				onretry={onscopesretry}
 				error={form.errors.scope_id}
 			/>
 
