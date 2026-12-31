@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "Commenti dei ticket",
     "table_ticket_files": "File dei ticket",
     "table_sign_ins": "Accessi alla console",
-    "table_app_sign_ins": "Accessi nelle app"
+    "table_app_sign_ins": "Accessi nelle app",
+    "holding_backup": "L'ultimo backup con le righe di {tables} viene conservato finché non tornano, qualunque sia il numero da conservare: {file}",
+    "fill_too_new": "Questo backup è stato creato dopo la riparazione, quindi le tabelle svuotate sono vuote anche qui. Scegline uno più vecchio."
   },
   "branding": {
     "app_name": "Nome applicazione",

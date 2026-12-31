@@ -150,6 +150,7 @@
       "damaged": [],
       "emptied": [],
       "error": "",
+      "holding_backups": [],
       "index": [],
       "kept_file": null,
       "refused": "",

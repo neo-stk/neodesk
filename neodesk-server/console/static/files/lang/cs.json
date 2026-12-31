@@ -2138,7 +2138,9 @@
     "table_ticket_comments": "Komentáře k ticketům",
     "table_ticket_files": "Soubory u ticketů",
     "table_sign_ins": "Přihlášení do konzole",
-    "table_app_sign_ins": "Přihlášení v aplikacích"
+    "table_app_sign_ins": "Přihlášení v aplikacích",
+    "holding_backup": "Poslední záloha s řádky z {tables} zůstane, dokud se nevrátí, bez ohledu na počet uchovávaných záloh: {file}",
+    "fill_too_new": "Tato záloha vznikla po opravě, takže vyprázdněné tabulky jsou prázdné i v ní. Vyberte starší."
   },
   "branding": {
     "app_name": "Název aplikace",

@@ -413,6 +413,8 @@ export function getConsoleStatus() {
 }
 
 export const UpdateBackup = v.looseObject({
+	/** Has the last rows of a damaged or an emptied table, so it stays */
+	holds_lost_rows: BoolLike,
 	name: v.string(),
 	timestamp: NullableText,
 	sha: Text,
@@ -699,6 +701,8 @@ export const DatabaseRepair = v.looseObject({
 	refused: v.optional(v.string(), ''),
 	/** Tables the last repair emptied that no restore has filled yet */
 	emptied: v.array(RepairTable),
+	/** Backups that stay for the rows of the damaged and emptied tables */
+	holding_backups: v.optional(v.array(v.object({ file: v.string(), tables: v.array(RepairTable) })), []),
 	at: NullableText,
 	/** Why the last repair changed nothing, "" when it worked */
 	error: v.optional(v.string(), ''),

@@ -18,6 +18,9 @@ var ErrNothingEmptied = errors.New("no repair left empty tables")
 // the wrong accounts and devices.
 var ErrOtherServer = errors.New("the backup was made on another server")
 
+// ErrMadeAfterRepair refuses a backup that holds the tables empty.
+var ErrMadeAfterRepair = errors.New("the backup was made after the repair")
+
 // FilledTable is a table FillEmptied brought rows back to.
 type FilledTable struct {
 	Table string `json:"table"`
@@ -81,8 +84,15 @@ func (s *Service) FillEmptied(ctx context.Context, buf []byte) (FillResult, erro
 		return res, fmt.Errorf("switch foreign keys off: %w", err)
 	}
 	defer func() { _, _ = db.Exec(context.WithoutCancel(ctx), `PRAGMA foreign_keys = ON`) }()
-	left := slices.Clone(state.Unfilled)
-	for _, table := range state.Unfilled {
+	created := createdOf(v.Manifest)
+	if !slices.ContainsFunc(state.Unfilled, func(table string) bool { return state.heldRows(table, created) }) {
+		return res, ErrMadeAfterRepair
+	}
+	for _, table := range slices.Clone(state.Unfilled) {
+		if !state.heldRows(table, created) {
+			res.Warnings = append(res.Warnings, "Table "+table+": empty in this backup, which was made after the repair")
+			continue
+		}
 		rows, listed := prop(tables, table).([]any)
 		if !listed {
 			res.Warnings = append(res.Warnings, "Table "+table+": not in this backup")
@@ -108,9 +118,8 @@ func (s *Service) FillEmptied(ctx context.Context, buf []byte) (FillResult, erro
 			continue
 		}
 		res.Tables = append(res.Tables, filled)
-		left = slices.DeleteFunc(left, func(name string) bool { return name == table })
+		state.filled(table)
 	}
-	state.Unfilled = left
 	return res, SaveRepairState(path, *state)
 }
 

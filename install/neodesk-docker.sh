@@ -1574,6 +1574,16 @@ server_version() {
 
 backup_dir() { printf '%s\n' "$NEODESK_DIR/backups"; }
 
+# rows_before IMAGE: from when on the backups lack rows of the database that
+# only older ones have, in Unix seconds (neodesk-server repair-database
+# --rows-before); 0 while a table is damaged, nothing when they lack none or
+# IMAGE is older than the question.
+rows_before() {
+    ! on_postgres || return 0
+    docker run --rm --entrypoint neodesk-server --user 0 -v "$DATA_VOLUME:/opt/rustdesk" \
+        -e DB_PATH=/opt/rustdesk/db_v2.sqlite3 "$1" repair-database --rows-before 2>/dev/null | grep -xE '[0-9]+' | tail -n 1 || true
+}
+
 # backup_volumes [FOLDER]: a tar.gz of the data volumes, the folders
 # neodesk (the data volume) and console (and a dump of PostgreSQL), taken
 # while the container is stopped, with .env, docker-compose.yml and
@@ -1623,8 +1633,17 @@ backup_volumes() {
         warn "The PostgreSQL dump failed; the volume backup is there."
     fi
     chmod 600 "$dir/$name".* 2>/dev/null || true
-    # The last KEEP_BACKUPS stay
-    ls -1t "$dir"/neodesk-*.tar.gz 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do
+    # The last KEEP_BACKUPS stay, and the last one with the rows of a damaged
+    # or an emptied table
+    local since stays=""
+    since=$(rows_before "$image")
+    if [ -n "$since" ] && [ "$since" -gt 0 ]; then
+        stays=$(ls -1t "$dir"/neodesk-*.tar.gz 2>/dev/null | while read -r old; do
+            [ "$(stat -c %Y "$old")" -ge "$since" ] || { printf '%s\n' "$old"; break; }
+        done)
+    fi
+    [ "$since" = 0 ] || ls -1t "$dir"/neodesk-*.tar.gz 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do
+        [ "$old" != "$stays" ] || continue
         rm -f "$old" "${old%.tar.gz}".*
     done
     printf '%s\n' "$dir/$name.tar.gz"

@@ -333,7 +333,7 @@
 	let updateBackups = $state.raw<UpdateBackup[] | null>(null);
 	let reloadList = $state(0);
 	let pruning = $state(false);
-	const toDelete = $derived(pruneCount(updateBackups?.length ?? 0, savedKeep));
+	const toDelete = $derived(pruneCount(updateBackups ?? [], savedKeep));
 
 	const pruneConsequence = $derived(
 		draft.isChanged('updateKeep')
@@ -419,7 +419,7 @@
 	const confirmItems = $derived(
 		kind === 'json'
 			? JSON_RESTORE_ITEMS.map((k) => t(k))
-			: [...RESTORE_PARTS.filter((p) => chosen.has(p.field)).map((p) => t(p.label))]
+			: RESTORE_PARTS.filter((p) => chosen.has(p.field)).map((p) => t(p.label))
 	);
 	/** The database is chosen and the backup has no accounts: the restore needs a yes of its own */
 	const noAccounts = $derived(

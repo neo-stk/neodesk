@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "工单评论",
     "table_ticket_files": "工单文件",
     "table_sign_ins": "控制台登录",
-    "table_app_sign_ins": "应用登录"
+    "table_app_sign_ins": "应用登录",
+    "holding_backup": "含有 {tables} 数据行的最后一个备份会一直保留到这些行恢复为止，不受保留数量限制：{file}",
+    "fill_too_new": "此备份是在修复之后创建的，被清空的表在其中也是空的。请选择更早的备份。"
   },
   "branding": {
     "app_name": "应用名称",

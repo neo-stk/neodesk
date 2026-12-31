@@ -2148,7 +2148,9 @@
     "table_ticket_comments": "Komentarze do zgłoszeń",
     "table_ticket_files": "Pliki w zgłoszeniach",
     "table_sign_ins": "Logowania do konsoli",
-    "table_app_sign_ins": "Logowania w aplikacjach"
+    "table_app_sign_ins": "Logowania w aplikacjach",
+    "holding_backup": "Ostatnia kopia zapasowa z wierszami: {tables} zostaje, dopóki nie wrócą, bez względu na liczbę przechowywanych kopii: {file}",
+    "fill_too_new": "Ta kopia zapasowa powstała po naprawie, więc opróżnione tabele są w niej też puste. Wybierz starszą."
   },
   "branding": {
     "app_name": "Nazwa aplikacji",

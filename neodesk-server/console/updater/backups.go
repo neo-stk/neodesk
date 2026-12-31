@@ -56,8 +56,46 @@ type BackupEntry struct {
 	FilesBackedUp any    `json:"filesBackedUp"`
 	FileCount     any    `json:"fileCount"`
 	SizeBytes     int64  `json:"sizeBytes"`
+	// HoldsLostRows says that the backup stays whatever the number to keep
+	// says (BackupHolder).
+	HoldsLostRows bool `json:"holds_lost_rows"`
 
+	// data is the path of the data backup, "" without one
+	data    string
 	sortKey string
+}
+
+// BackupHolder says which of the data backups at paths have to stay, as
+// they are the last ones with the rows of a damaged or an emptied table. A
+// DataBackup may have it.
+type BackupHolder interface {
+	Holders(ctx context.Context, paths []string) (map[string][]string, error)
+}
+
+// markHolders marks the backups that have to stay. The tables come back by
+// the path of the data backup.
+func (s *Service) markHolders(ctx context.Context, list []BackupEntry) (map[string][]string, error) {
+	holder, ok := s.opts.DataBackup.(BackupHolder)
+	if !ok {
+		return nil, nil
+	}
+	var paths []string
+	for _, b := range list {
+		if b.data != "" {
+			paths = append(paths, b.data)
+		}
+	}
+	held, err := holder.Holders(ctx, paths)
+	for i := range list {
+		list[i].HoldsLostRows = held[list[i].data] != nil
+	}
+	return held, err
+}
+
+// HeldBackups are the data backups that have to stay, by path, with the
+// tables they stay for.
+func (s *Service) HeldBackups(ctx context.Context) (map[string][]string, error) {
+	return s.markHolders(ctx, s.listBackups())
 }
 
 // reBackupName is the only form of a backup's name (isValidBackupName).
@@ -71,6 +109,14 @@ func (s *Service) backupRoot() string { return filepath.Join(s.opts.DataDir, bac
 // ListBackups lists the backups, newest first. A manifest that is
 // missing or no JSON counts as empty.
 func (s *Service) ListBackups() []BackupEntry {
+	list := s.listBackups()
+	if _, err := s.markHolders(context.Background(), list); err != nil {
+		s.log.Warn(fmt.Sprintf("[UPDATE] Which backups have to stay is unknown: %v", err))
+	}
+	return list
+}
+
+func (s *Service) listBackups() []BackupEntry {
 	root := s.backupRoot()
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -101,7 +147,12 @@ func (s *Service) ListBackups() []BackupEntry {
 		}
 		timestamp := or("timestamp", "")
 		files := or("filesBackedUp", 0.0)
+		data := ""
+		if name := jsText(goapi.Dig(m, "dataBackup")); reDataBackupName.MatchString(name) {
+			data = filepath.Join(dir, name)
+		}
 		list = append(list, BackupEntry{
+			data: data,
 			Name: name, Path: dir, Version: or("version", "unknown"), SHA: sha, Timestamp: timestamp,
 			FilesBackedUp: files, FileCount: files, SizeBytes: directorySize(dir), sortKey: jsText(timestamp),
 		})
@@ -172,17 +223,25 @@ type Pruned struct {
 }
 
 // PruneBackups keeps the keep newest backups and deletes the others; keep
-// of 0 or less keeps them all and answers kept -1 (pruneBackups).
+// of 0 or less keeps them all and answers kept -1 (pruneBackups). One that
+// has to stay (BackupHolder) does, and when that is unknown all do.
 func (s *Service) PruneBackups(keep int) Pruned {
 	if keep <= 0 {
 		return Pruned{Kept: -1, Deleted: []string{}}
 	}
-	all := s.ListBackups()
+	all := s.listBackups()
 	out := Pruned{Kept: keep, Deleted: []string{}}
 	if len(all) <= keep {
 		return out
 	}
+	if _, err := s.markHolders(context.Background(), all); err != nil {
+		s.log.Warn(fmt.Sprintf("[UPDATE] No old backup deleted, which ones have to stay is unknown: %v", err))
+		return out
+	}
 	for _, b := range all[keep:] {
+		if b.HoldsLostRows {
+			continue
+		}
 		if _, err := s.DeleteBackup(b.Name); err != nil {
 			s.log.Warn(fmt.Sprintf("[UPDATE] Failed to prune backup %s: %v", b.Name, err))
 			continue

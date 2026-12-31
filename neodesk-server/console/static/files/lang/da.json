@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Kommentarer til sager",
     "table_ticket_files": "Filer på sager",
     "table_sign_ins": "Logins på konsollen",
-    "table_app_sign_ins": "Logins i apps"
+    "table_app_sign_ins": "Logins i apps",
+    "holding_backup": "Den seneste sikkerhedskopi med rækkerne fra {tables} beholdes, indtil de er tilbage, uanset hvor mange der skal beholdes: {file}",
+    "fill_too_new": "Denne sikkerhedskopi er lavet efter reparationen, så de tømte tabeller er også tomme i den. Vælg en ældre."
   },
   "branding": {
     "app_name": "Ansøgningsnavn",

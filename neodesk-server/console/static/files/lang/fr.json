@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "Commentaires des tickets",
     "table_ticket_files": "Fichiers des tickets",
     "table_sign_ins": "Connexions à la console",
-    "table_app_sign_ins": "Connexions dans les applications"
+    "table_app_sign_ins": "Connexions dans les applications",
+    "holding_backup": "La dernière sauvegarde avec les lignes de {tables} est gardée jusqu'à leur retour, quel que soit le nombre à conserver : {file}",
+    "fill_too_new": "Cette sauvegarde a été faite après la réparation : les tables vidées y sont vides aussi. Choisissez-en une plus ancienne."
   },
   "branding": {
     "app_name": "Nom de l'application",

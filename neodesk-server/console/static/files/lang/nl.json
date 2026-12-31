@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "Opmerkingen bij tickets",
     "table_ticket_files": "Bestanden bij tickets",
     "table_sign_ins": "Aanmeldingen bij de console",
-    "table_app_sign_ins": "Aanmeldingen in de apps"
+    "table_app_sign_ins": "Aanmeldingen in de apps",
+    "holding_backup": "De laatste back-up met de rijen van {tables} blijft bewaard tot ze terug zijn, hoeveel er ook bewaard worden: {file}",
+    "fill_too_new": "Deze back-up is na de reparatie gemaakt, dus de geleegde tabellen zijn er ook leeg in. Kies een oudere."
   },
   "branding": {
     "app_name": "Applicatienaam",

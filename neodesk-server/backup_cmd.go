@@ -177,7 +177,8 @@ func writeBackup(ctx context.Context, getenv func(string) string, dsn, out strin
 
 	opts := settingsbackup.FileOptions(cfg, dsn)
 	opts.Store = sdb
-	archive, name, err := backup.New(opts).CreateFullBackup(ctx)
+	service := backup.New(opts)
+	archive, name, err := service.CreateFullBackup(ctx)
 	var incomplete *backup.IncompleteError
 	if err != nil && !errors.As(err, &incomplete) {
 		return "", fmt.Errorf("make the archive: %w", err)
@@ -204,7 +205,11 @@ func writeBackup(ctx context.Context, getenv func(string) string, dsn, out strin
 		return "", fmt.Errorf("write the archive %s: %w", path, err)
 	}
 	if prune {
-		if _, err := backup.Prune(ctx, sdb, out, keep, nil); err != nil {
+		lost, err := service.LostRows()
+		if err == nil {
+			_, err = backup.Prune(ctx, sdb, out, keep, nil, lost)
+		}
+		if err != nil {
 			logging.Logf("backup", "No old backup deleted: %s", err.Error())
 		}
 	}

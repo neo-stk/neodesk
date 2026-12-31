@@ -35,6 +35,7 @@ type fakeBackups struct {
 	parts   string // the manifest's components, "" for the dump
 	dump    string // the dump, "" for one with a table
 	missing []backup.Missing
+	lost    backup.LostRows
 	hold    chan struct{}
 	started chan struct{}
 }
@@ -73,6 +74,8 @@ func (f *fakeBackups) CreateFullBackup(context.Context) ([]byte, string, error) 
 	}
 	return archive, name + ".tar.gz", nil
 }
+
+func (f *fakeBackups) LostRows() (backup.LostRows, error) { return f.lost, nil }
 
 func (f *fakeBackups) ValidateFullBackup(buf []byte) backup.Validation {
 	return backup.New(backup.Options{}).ValidateFullBackup(buf)

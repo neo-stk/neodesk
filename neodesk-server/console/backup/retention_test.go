@@ -64,7 +64,7 @@ func TestPrune(t *testing.T) {
 			}
 		}
 		known := map[string]Checked{}
-		deleted, err := Prune(t.Context(), in.db, dir, c.keep, known)
+		deleted, err := Prune(t.Context(), in.db, dir, c.keep, known, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.what, err)
 		}
@@ -105,19 +105,19 @@ func TestPruneReadsAnOlderArchiveOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	known := map[string]Checked{}
-	if deleted, err := Prune(t.Context(), in.db, dir, 2, known); err != nil || !slices.Equal(deleted, []string{"neodesk-backup-01.tar.gz"}) {
+	if deleted, err := Prune(t.Context(), in.db, dir, 2, known, nil); err != nil || !slices.Equal(deleted, []string{"neodesk-backup-01.tar.gz"}) {
 		t.Fatalf("beside files that can't be read: %q %v", deleted, err)
 	}
 	// what was read is known now, the file isn't opened again
 	if err := os.Chmod(file("04"), 0); err != nil {
 		t.Fatal(err)
 	}
-	if deleted, err := Prune(t.Context(), in.db, dir, 1, known); err != nil || !slices.Equal(deleted, []string{"neodesk-backup-03.tar.gz"}) || len(known) != 1 {
+	if deleted, err := Prune(t.Context(), in.db, dir, 1, known, nil); err != nil || !slices.Equal(deleted, []string{"neodesk-backup-03.tar.gz"}) || len(known) != 1 {
 		t.Fatalf("deleted %q %v, known %v", deleted, err, known)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if deleted, err := Prune(ctx, in.db, dir, 1, map[string]Checked{}); err == nil || len(deleted) != 0 {
+	if deleted, err := Prune(ctx, in.db, dir, 1, map[string]Checked{}, nil); err == nil || len(deleted) != 0 {
 		t.Errorf("after the caller went away: %q %v", deleted, err)
 	}
 }

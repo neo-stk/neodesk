@@ -53,9 +53,13 @@ describe('keep update backups', () => {
 	});
 
 	test('"Delete older update backups now" deletes what is over the saved number', () => {
-		expect(pruneCount(9, { all: false, count: 5 })).toBe(4);
-		expect(pruneCount(3, { all: false, count: 5 })).toBe(0);
-		expect(pruneCount(9, { all: true, count: 5 })).toBe(0);
+		const many = (n: number) => Array.from({ length: n }, () => ({}));
+		expect(pruneCount(many(9), { all: false, count: 5 })).toBe(4);
+		expect(pruneCount(many(3), { all: false, count: 5 })).toBe(0);
+		expect(pruneCount(many(9), { all: true, count: 5 })).toBe(0);
+		// one with the last rows of a table stays, among the newest it changes nothing
+		expect(pruneCount([...many(6), { holds_lost_rows: true }], { all: false, count: 5 })).toBe(1);
+		expect(pruneCount([{ holds_lost_rows: true }, ...many(6)], { all: false, count: 5 })).toBe(2);
 	});
 });
 

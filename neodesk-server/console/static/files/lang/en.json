@@ -2128,7 +2128,9 @@
         "table_ticket_comments": "Ticket comments",
         "table_ticket_files": "Files on tickets",
         "table_sign_ins": "Sign-ins to the console",
-        "table_app_sign_ins": "Sign-ins in the apps"
+        "table_app_sign_ins": "Sign-ins in the apps",
+        "holding_backup": "The last backup with the rows of {tables} is kept until they are back, whatever the number to keep says: {file}",
+        "fill_too_new": "This backup was made after the repair, so the emptied tables are empty in it too. Choose an older one."
     },
     "branding": {
         "app_name": "Application name",

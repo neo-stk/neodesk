@@ -849,7 +849,11 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 			}
 			return o.Database
 		}
-		if err := s.importDump(ctx, dump, keep, o.Account, &res); err != nil {
+		tables, err := s.importDump(ctx, dump, keep, o.Account, &res)
+		if err == nil {
+			err = s.noteFilled(createdOf(v.Manifest), tables)
+		}
+		if err != nil {
 			res.Warnings = append(res.Warnings, "Database restore failed: "+driverMessage(err))
 		}
 	}
@@ -944,6 +948,9 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 		} else {
 			res.Restored = append(res.Restored, "goserver-db")
 			res.RequiresRestart = true
+			if err := s.noteFilled(createdOf(v.Manifest), nil); err != nil {
+				res.Warnings = append(res.Warnings, "Noting the filled tables failed: "+err.Error())
+			}
 		}
 	} else {
 		res.Skipped = append(res.Skipped, "goserver-db")
@@ -953,13 +960,14 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 
 // importDump puts back the tables of the dump that keep takes. The
 // console's tables are listed as "database (<n> tables)", the server's
-// own as "goserver-db", which takes effect at the next start.
-func (s *Service) importDump(ctx context.Context, dump any, keep func(string) bool, account int64, res *RestoreResult) error {
+// own as "goserver-db", which takes effect at the next start. It answers
+// the names of all of them.
+func (s *Service) importDump(ctx context.Context, dump any, keep func(string) bool, account int64, res *RestoreResult) (tables []string, err error) {
 	r, err := importAllTables(ctx, s.o.Store, dump, s.o.Now, keep, account)
 	res.Access = r.Access
 	s.sessionsEnded(r.Access.Sessions)
 	if err != nil {
-		return err
+		return []string{}, err
 	}
 	consoleTables, server := 0, false
 	for _, table := range r.Restored {
@@ -999,7 +1007,7 @@ func (s *Service) importDump(ctx context.Context, dump any, keep func(string) bo
 		res.RequiresRestart = true
 	}
 	res.Warnings = append(res.Warnings, r.Warnings...)
-	return nil
+	return append([]string{}, r.Restored...), nil
 }
 
 // signEveryoneOut ends every sign-in for a restore that brought no

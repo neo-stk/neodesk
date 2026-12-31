@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Komentar tiket",
     "table_ticket_files": "File pada tiket",
     "table_sign_ins": "Proses masuk ke konsol",
-    "table_app_sign_ins": "Proses masuk di aplikasi"
+    "table_app_sign_ins": "Proses masuk di aplikasi",
+    "holding_backup": "Cadangan terakhir dengan baris dari {tables} disimpan sampai baris itu kembali, berapa pun jumlah yang disimpan: {file}",
+    "fill_too_new": "Cadangan ini dibuat setelah perbaikan, jadi tabel yang dikosongkan juga kosong di dalamnya. Pilih yang lebih lama."
   },
   "branding": {
     "app_name": "Nama Aplikasi",

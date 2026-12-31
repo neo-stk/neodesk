@@ -2134,7 +2134,9 @@
     "table_ticket_comments": "Kommentarer til saker",
     "table_ticket_files": "Filer på saker",
     "table_sign_ins": "Pålogginger i konsollen",
-    "table_app_sign_ins": "Pålogginger i appene"
+    "table_app_sign_ins": "Pålogginger i appene",
+    "holding_backup": "Den siste sikkerhetskopien med radene fra {tables} beholdes til de er tilbake, uansett hvor mange som skal beholdes: {file}",
+    "fill_too_new": "Denne sikkerhetskopien er laget etter reparasjonen, så de tømte tabellene er tomme i den også. Velg en eldre."
   },
   "branding": {
     "app_name": "Søknadsnavn",

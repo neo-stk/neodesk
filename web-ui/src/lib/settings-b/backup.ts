@@ -425,9 +425,15 @@ export function backupErrors(v: BackupValues, say: Say): BackupErrors {
 	return out;
 }
 
-/** How many update backups "Delete older update backups now" removes, with the saved number */
-export function pruneCount(total: number, keep: KeepValue): number {
-	return keep.all ? 0 : Math.max(0, total - keep.count);
+/**
+ * How many update backups "Delete older update backups now" removes, with the
+ * saved number; `backups` are newest first, as the server lists them.
+ */
+export function pruneCount(
+	backups: readonly { holds_lost_rows?: boolean | undefined }[],
+	keep: KeepValue
+): number {
+	return keep.all ? 0 : backups.slice(keep.count).filter((b) => !b.holds_lost_rows).length;
 }
 
 // ── Restore in three steps ──

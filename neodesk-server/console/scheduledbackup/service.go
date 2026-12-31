@@ -63,6 +63,8 @@ const (
 type Backups interface {
 	CreateFullBackup(ctx context.Context) ([]byte, string, error)
 	ValidateFullBackup(buf []byte) backup.Validation
+	// LostRows are the tables whose last backup must stay (backup.Prune).
+	LostRows() (backup.LostRows, error)
 }
 
 // Options are the settings of a Service.
@@ -676,7 +678,11 @@ func (s *Service) prune(ctx context.Context, dir string, keep int) []string {
 	if err == nil && stored.Valid {
 		_ = json.Unmarshal([]byte(stored.String), &known)
 	}
-	deleted, err := backup.Prune(ctx, s.o.Store, dir, keep, known)
+	lost, err := s.o.Backups.LostRows()
+	var deleted []string
+	if err == nil {
+		deleted, err = backup.Prune(ctx, s.o.Store, dir, keep, known, lost)
+	}
 	if err != nil {
 		logging.Logf("backup", "No old backup deleted: %s", err.Error())
 	}

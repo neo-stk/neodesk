@@ -2128,7 +2128,9 @@
     "table_ticket_comments": "Comentários dos tickets",
     "table_ticket_files": "Ficheiros dos tickets",
     "table_sign_ins": "Inícios de sessão na consola",
-    "table_app_sign_ins": "Inícios de sessão nas aplicações"
+    "table_app_sign_ins": "Inícios de sessão nas aplicações",
+    "holding_backup": "A última cópia de segurança com as linhas de {tables} é mantida até elas voltarem, seja qual for o número a manter: {file}",
+    "fill_too_new": "Esta cópia de segurança foi feita depois da reparação, por isso as tabelas esvaziadas também estão vazias nela. Escolha uma mais antiga."
   },
   "branding": {
     "app_name": "Nome da aplicação",

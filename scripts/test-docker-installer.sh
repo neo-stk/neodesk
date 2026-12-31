@@ -611,6 +611,21 @@ test_old_backup_restores() (
         || fail "a backup does not hold the folders neodesk and console: $(grep '^run' "$CALLS")"
     # Only the damaged file of a database repair stays out of a backup made by hand
     if grep -q -- '--exclude=console' "$CALLS"; then fail "a backup made by hand leaves something out: $(grep '^run' "$CALLS")"; fi
+    # The last one from before a repair emptied a table stays, and all of them
+    # while a table is damaged
+    local day
+    rm -f "$NEODESK_DIR"/backups/neodesk-*
+    for day in 01 02 03 04 05 06 07 08; do
+        printf 'old\n' > "$NEODESK_DIR/backups/neodesk-202601$day-000000.tar.gz"
+        touch -d "2026-01-${day}T00:00:00Z" "$NEODESK_DIR/backups/neodesk-202601$day-000000.tar.gz"
+    done
+    mgr 'rows_before() { echo 0; }; backup_volumes' > /dev/null 2>&1 || fail "the backup with a damaged table failed"
+    [ "$(ls "$NEODESK_DIR"/backups/neodesk-202601*.tar.gz | wc -l)" = 8 ] || fail "a backup went while a table is damaged: $(ls "$NEODESK_DIR/backups")"
+    mgr 'rows_before() { date -d 2026-01-02T12:00:00Z +%s; }; backup_volumes' > /dev/null 2>&1 || fail "the backup after a repair failed"
+    [ -e "$NEODESK_DIR/backups/neodesk-20260102-000000.tar.gz" ] && [ ! -e "$NEODESK_DIR/backups/neodesk-20260101-000000.tar.gz" ] \
+        && [ ! -e "$NEODESK_DIR/backups/neodesk-20260103-000000.tar.gz" ] \
+        || fail "not the last backup before the repair stays: $(ls "$NEODESK_DIR/backups")"
+    rm -f "$NEODESK_DIR"/backups/neodesk-*
     # An update's backup leaves the imported Companion releases out, and the
     # restore keeps them
     : > "$CALLS"

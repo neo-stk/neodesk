@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -291,4 +292,88 @@ func TestNoTableWithAccessIsEmptied(t *testing.T) {
 			t.Errorf("a repair empties %s and a restore fills it", table)
 		}
 	}
+}
+
+// The number to keep doesn't take the last backup with the rows of an
+// emptied table. A backup from after the repair fills nothing. A restore of
+// the whole database does, and then the old backup may go.
+func TestTheLastBackupWithLostRowsStays(t *testing.T) {
+	in := repairable(t)
+	mustExec(t, in.db, `INSERT INTO tickets (id, title, created_by) VALUES (7, 'old', 'a')`)
+	dir := t.TempDir()
+	day := time.Now().Add(-240 * time.Hour)
+	save := func(name string) []byte {
+		t.Helper()
+		day = day.Add(time.Hour)
+		opts := in.service(t, "x").o
+		opts.Now = func() time.Time { return day }
+		archive, _, err := New(opts).CreateFullBackup(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, "neodesk-backup-"+name+".tar.gz")
+		if err := errors.Join(os.WriteFile(path, archive, 0o600), os.Chtimes(path, day, day)); err != nil {
+			t.Fatal(err)
+		}
+		return archive
+	}
+	prune := func(want string) {
+		t.Helper()
+		lost, err := in.service(t, "x").LostRows()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Prune(t.Context(), in.db, dir, 1, nil, lost); err != nil {
+			t.Fatal(err)
+		}
+		var left []string
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			left = append(left, strings.TrimSuffix(strings.TrimPrefix(e.Name(), "neodesk-backup-"), ".tar.gz"))
+		}
+		if got := strings.Join(left, " "); got != want {
+			t.Errorf("%q stay, want %q", got, want)
+		}
+	}
+	save("1")
+	old := save("2")
+	in.damageTable(t, "tickets")
+	if err := in.db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequestRepair(in.dbPath, RepairRequest{Tables: []string{"tickets"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RepairDatabase(t.Context(), in.dbPath, day.Add(time.Minute), plenty); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	if in.db, err = store.OpenSQLite(in.dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = in.db.Close() })
+	save("3")
+	newer := save("4")
+	prune("2 4")
+	held, err := in.service(t, "x").HoldersIn(t.Context(), dir)
+	if err != nil || len(held) != 1 || !slices.Equal(held[filepath.Join(dir, "neodesk-backup-2.tar.gz")], []string{"tickets"}) {
+		t.Errorf("held %q, %v", held, err)
+	}
+
+	if _, err := in.service(t, "x").FillEmptied(t.Context(), newer); !errors.Is(err, ErrMadeAfterRepair) {
+		t.Errorf("filled from a backup made after the repair: %v", err)
+	}
+	restore := func(archive []byte) {
+		t.Helper()
+		if res, err := in.service(t, "x").RestoreFullBackup(t.Context(), archive, RestoreOptions{Database: true}); err != nil {
+			t.Fatal(err, res.Warnings)
+		}
+	}
+	restore(newer)
+	prune("2 4")
+	restore(old)
+	if got := in.text(t, `SELECT title FROM tickets`); got != "old" {
+		t.Errorf("tickets %q", got)
+	}
+	prune("4")
 }

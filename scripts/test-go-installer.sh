@@ -1345,6 +1345,22 @@ test_old_backups_are_pruned() (
     BACKUP_KEEP=7 do_backup_silent >/dev/null 2>&1 && fail "an incomplete backup counts as complete"
     [ "$(ls "$BACKUP_DIR"/neodesk_backup_*.tar.gz | wc -l)" = 8 ] && [ ! -e "$BACKUP_DIR/neodesk_backup_20260108_000000-incomplete.tar.gz" ] \
         || fail "not the seven complete backups and the new incomplete one stay: $(ls "$BACKUP_DIR")"
+
+    # The last one from before a repair emptied a table stays, and all of them
+    # while a table is damaged
+    rm -f "$BACKUP_DIR"/neodesk_backup_*
+    for day in 01 02 03 04 05; do
+        printf 'old\n' > "$BACKUP_DIR/neodesk_backup_202601${day}_000000.tar.gz"
+        touch -d "2026-01-${day}T00:00:00Z" "$BACKUP_DIR/neodesk_backup_202601${day}_000000.tar.gz"
+    done
+    server_cmd() { [ "$*" = "repair-database --rows-before" ] && echo "$answer"; }
+    local answer=0
+    BACKUP_KEEP=1 prune_backups > /dev/null
+    [ "$(ls "$BACKUP_DIR"/neodesk_backup_* | wc -l)" = 5 ] || fail "a backup went while a table is damaged: $(ls "$BACKUP_DIR")"
+    answer=$(date -d 2026-01-02T12:00:00Z +%s)
+    BACKUP_KEEP=1 prune_backups > /dev/null
+    [ "$(cd "$BACKUP_DIR" && echo neodesk_backup_*)" = "neodesk_backup_20260102_000000.tar.gz neodesk_backup_20260105_000000.tar.gz" ] \
+        || fail "not the newest and the last one before the repair stay: $(ls "$BACKUP_DIR")"
     rm -rf "$TEST_DIR"
 )
 

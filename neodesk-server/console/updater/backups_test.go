@@ -3,6 +3,7 @@ package updater
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,6 +98,44 @@ func TestDeleteAndPruneBackups(t *testing.T) {
 	}
 	if got := in.svc.PruneBackups(1); got.Kept != 1 || mustJSON(t, got.Deleted) != `["pre-update-2026-01-01T10-00-00"]` {
 		t.Errorf("prune 1: %+v", got)
+	}
+}
+
+// holdingBackup is a data backup that names one of the backups as the last
+// with the rows of a table.
+type holdingBackup struct {
+	DataBackup
+	holds string
+	err   error
+}
+
+func (h holdingBackup) Holders(_ context.Context, paths []string) (map[string][]string, error) {
+	for _, path := range paths {
+		if strings.Contains(path, h.holds) {
+			return map[string][]string{path: {"tickets"}}, h.err
+		}
+	}
+	return nil, h.err
+}
+
+// The number to keep doesn't take the backup with the last rows of a table,
+// and when nobody knows which one that is, it takes none.
+func TestPruneKeepsTheBackupWithLostRows(t *testing.T) {
+	in := newInstall(t)
+	names := []string{"pre-update-2026-01-01T10-00-00", "pre-update-2026-01-02T10-00-00", "pre-update-2026-01-03T10-00-00"}
+	for _, name := range names {
+		writeNodeBackup(t, in.dataDir, name, `{"timestamp":"`+name[11:]+`","dataBackup":"neodesk-backup-2026.tar.gz"}`, nil)
+	}
+	in.svc.opts.DataBackup = holdingBackup{holds: names[1], err: errors.New("unreadable")}
+	if got := in.svc.PruneBackups(1); len(got.Deleted) != 0 {
+		t.Errorf("deleted %q without knowing which one has to stay", got.Deleted)
+	}
+	in.svc.opts.DataBackup = holdingBackup{holds: names[1]}
+	if list := in.svc.ListBackups(); len(list) != 3 || list[0].HoldsLostRows || !list[1].HoldsLostRows || list[2].HoldsLostRows {
+		t.Errorf("the list marks the wrong ones: %+v", list)
+	}
+	if got := in.svc.PruneBackups(1); mustJSON(t, got.Deleted) != `["`+names[0]+`"]` {
+		t.Errorf("deleted %q", got.Deleted)
 	}
 }
 
