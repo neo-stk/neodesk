@@ -4862,7 +4862,8 @@
     "audit_devices_unknown": "Dina enheter kunde inte läsas, så inga poster visas. Försök igen.",
     "audit_verify_limited": "Bara ett konto som ser alla enheter kan kontrollera hela loggen.",
     "unauthorized": "Logga in för att fortsätta.",
-    "unreached_title": "Sidan lästes inte in"
+    "unreached_title": "Sidan lästes inte in",
+    "table_damaged": "Databastabellen {table} är skadad, så det här fungerar inte. En administratör måste reparera databasen."
   },
   "failure": {
     "billing_blocked": {

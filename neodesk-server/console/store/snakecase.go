@@ -110,6 +110,7 @@ func snakeCaseNamesInColumns() []step {
 		changes := snakeCaseChanges(col.names)
 		steps = append(steps, step{
 			name: col.step,
+			rows: col.table,
 			run: func(ctx context.Context, tx *Tx, m *migration) error {
 				rows, err := tx.Query(ctx, "SELECT "+col.id+", "+col.column+" FROM "+col.table)
 				if err != nil {

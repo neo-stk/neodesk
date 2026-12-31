@@ -4862,7 +4862,8 @@
     "audit_devices_unknown": "Cihazlarınız okunamadı, bu nedenle kayıt gösterilmiyor. Yeniden deneyin.",
     "audit_verify_limited": "Günlüğün tamamını yalnızca tüm cihazları gören bir hesap denetleyebilir.",
     "unauthorized": "Devam etmek için oturum aç.",
-    "unreached_title": "Sayfa yüklenmedi"
+    "unreached_title": "Sayfa yüklenmedi",
+    "table_damaged": "{table} veritabanı tablosu hasarlı, bu yüzden bu çalışmıyor. Bir yöneticinin veritabanını onarması gerekiyor."
   },
   "failure": {
     "billing_blocked": {

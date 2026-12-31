@@ -4862,7 +4862,8 @@
     "audit_devices_unknown": "Perangkat Anda tidak dapat dibaca, jadi tidak ada entri yang ditampilkan. Coba lagi.",
     "audit_verify_limited": "Hanya akun yang melihat semua perangkat yang dapat memeriksa seluruh log.",
     "unauthorized": "Masuk untuk melanjutkan.",
-    "unreached_title": "Halaman tidak dimuat"
+    "unreached_title": "Halaman tidak dimuat",
+    "table_damaged": "Tabel basis data {table} rusak, jadi ini tidak berfungsi. Administrator harus memperbaiki basis data."
   },
   "failure": {
     "billing_blocked": {

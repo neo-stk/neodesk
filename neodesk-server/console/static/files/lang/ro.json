@@ -4885,7 +4885,8 @@
     "audit_devices_unknown": "Dispozitivele tale nu au putut fi citite, așa că nu este afișată nicio intrare. Încearcă din nou.",
     "audit_verify_limited": "Doar un cont care vede toate dispozitivele poate verifica întregul jurnal.",
     "unauthorized": "Autentifică-te pentru a continua.",
-    "unreached_title": "Pagina nu s-a încărcat"
+    "unreached_title": "Pagina nu s-a încărcat",
+    "table_damaged": "Tabelul {table} din baza de date este deteriorat, de aceea acest lucru nu funcționează. Un administrator trebuie să repare baza de date."
   },
   "failure": {
     "billing_blocked": {

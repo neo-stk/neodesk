@@ -4862,7 +4862,8 @@
     "audit_devices_unknown": "Laitteitasi ei voitu lukea, joten merkintöjä ei näytetä. Yritä uudelleen.",
     "audit_verify_limited": "Vain tili, joka näkee kaikki laitteet, voi tarkistaa koko lokin.",
     "unauthorized": "Kirjaudu sisään jatkaaksesi.",
-    "unreached_title": "Sivu ei latautunut"
+    "unreached_title": "Sivu ei latautunut",
+    "table_damaged": "Tietokannan taulu {table} on vaurioitunut, joten tämä ei toimi. Ylläpitäjän on korjattava tietokanta."
   },
   "failure": {
     "billing_blocked": {

@@ -4856,7 +4856,8 @@
     "audit_devices_unknown": "Je apparaten konden niet worden gelezen, dus er worden geen vermeldingen getoond. Probeer het opnieuw.",
     "audit_verify_limited": "Alleen een account dat alle apparaten ziet, kan het hele logboek controleren.",
     "unauthorized": "Meld je aan om door te gaan.",
-    "unreached_title": "De pagina is niet geladen"
+    "unreached_title": "De pagina is niet geladen",
+    "table_damaged": "De databasetabel {table} is beschadigd, daarom werkt dit niet. Een beheerder moet de database herstellen."
   },
   "failure": {
     "billing_blocked": {

@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 type requestKey struct{}
@@ -244,6 +245,23 @@ type failure struct {
 // Fail answers {"success":false,"error":message} with the status.
 func Fail(w http.ResponseWriter, r *http.Request, status int, message string) {
 	httpx.WriteJSON(w, r, status, failure{Error: message})
+}
+
+// NameDamagedTable makes the request's failures say which table is damaged
+// when it used one the start found damaged (store.SkipDamaged).
+func NameDamagedTable(r *http.Request, db *store.DB) *http.Request {
+	if db == nil || !db.Damaged() {
+		return r
+	}
+	ctx, used := store.WatchDamaged(r.Context())
+	r = r.WithContext(ctx)
+	return httpx.WithServerFailure(r, func() any {
+		table := used()
+		if table == "" {
+			return nil
+		}
+		return failure{Error: T(r, "errors.table_damaged", Vars("table", table)), Code: "table_damaged"}
+	})
 }
 
 // FailCode answers {"success":false,"error":message,"code":code}.

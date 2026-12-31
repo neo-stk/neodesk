@@ -4856,7 +4856,8 @@
     "audit_devices_unknown": "Não foi possível ler os seus dispositivos, por isso não são apresentadas entradas. Tente novamente.",
     "audit_verify_limited": "Só uma conta que vê todos os dispositivos pode verificar o registo completo.",
     "unauthorized": "Inicia sessão para continuar.",
-    "unreached_title": "A página não foi carregada"
+    "unreached_title": "A página não foi carregada",
+    "table_damaged": "A tabela {table} da base de dados está danificada, por isso isto não funciona. Um administrador tem de reparar a base de dados."
   },
   "failure": {
     "billing_blocked": {

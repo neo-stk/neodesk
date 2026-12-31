@@ -78,6 +78,9 @@ func (d *DB) Migrate(ctx context.Context) error {
 		if err == nil {
 			continue
 		}
+		if failed.rows != "" && d.SkipDamaged(failed.rows, err) == nil {
+			continue
+		}
 		if !failed.lenient || ctx.Err() != nil {
 			return fmt.Errorf("migrate console schema: %s: %w", failed.name, err)
 		}
@@ -133,7 +136,11 @@ type step struct {
 	// so one table in an unexpected state does not keep the console from
 	// starting.
 	lenient bool
-	run     func(ctx context.Context, tx *Tx, m *migration) error
+	// rows is the table whose stored rows the step only brings up to date,
+	// when the console does without the table: a damaged one doesn't stop
+	// the start (SkipDamaged).
+	rows string
+	run  func(ctx context.Context, tx *Tx, m *migration) error
 }
 
 type migration struct {
@@ -185,7 +192,7 @@ func (m *migration) run(ctx context.Context, conn *sql.Conn, steps []step) (fail
 			failed, err = step{name: steps[len(steps)-1].name}, fmt.Errorf("commit: %w", cErr)
 		}
 	}()
-	tx := &Tx{tx: sqlTx, dialect: m.dialect}
+	tx := &Tx{tx: sqlTx, dialect: m.dialect, damaged: &damagedTables{}}
 	for _, st := range steps {
 		if err := st.run(ctx, tx, m); err != nil {
 			return st, err
@@ -504,6 +511,7 @@ func commandsThroughFleet(definition string) []step {
 		addColumn(strict, "remote_commands", "fleet_task_id", definition),
 		{
 			name: "end the commands no device fetches",
+			rows: "remote_commands",
 			run: func(ctx context.Context, tx *Tx, m *migration) error {
 				res, err := tx.Exec(ctx, `UPDATE remote_commands SET status = 'not_delivered'
 					WHERE fleet_task_id IS NULL AND status IN ('pending', 'running')`)
@@ -1302,6 +1310,7 @@ var savedReportUnits = map[string]storedjson.Change{
 func unitNamesInStoredJSON() []step {
 	return []step{{
 		name: "name the units in saved_reports.payload",
+		rows: "saved_reports",
 		run: func(ctx context.Context, tx *Tx, m *migration) error {
 			n, err := renameSavedReports(ctx, tx, m, savedReportUnits)
 			if n > 0 {
@@ -1418,6 +1427,7 @@ func unitNamesInSettings() []step {
 func savedReportMemory() step {
 	return step{
 		name: "name the unit of the saved reports' memory",
+		rows: "saved_reports",
 		run: func(ctx context.Context, tx *Tx, m *migration) error {
 			n, err := renameSavedReports(ctx, tx, m, map[string]storedjson.Change{
 				"avg_ram_mb": {Name: "avg_ram_bytes", Factor: 1048576},

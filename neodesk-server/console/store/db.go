@@ -52,6 +52,8 @@ type DB struct {
 	shape atomic.Pointer[Shape]
 	// newInstall says the last Migrate created the settings table
 	newInstall atomic.Bool
+	// damaged are the tables the start found damaged (SkipDamaged)
+	damaged damagedTables
 }
 
 // sqliteReaders is the number of read-only connections on SQLite.
@@ -153,6 +155,7 @@ type Querier interface {
 
 // Exec runs a statement that returns no rows.
 func (d *DB) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	d.damaged.watch(ctx, query)
 	if d.dialect != SQLite {
 		return d.write.ExecContext(ctx, d.rebind(query), args...)
 	}
@@ -167,11 +170,13 @@ func (d *DB) Exec(ctx context.Context, query string, args ...any) (sql.Result, e
 
 // Query reads rows.
 func (d *DB) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	d.damaged.watch(ctx, query)
 	return d.read.QueryContext(ctx, d.rebind(query), args...)
 }
 
 // QueryRow reads at most one row.
 func (d *DB) QueryRow(ctx context.Context, query string, args ...any) *sql.Row {
+	d.damaged.watch(ctx, query)
 	return d.read.QueryRowContext(ctx, d.rebind(query), args...)
 }
 
@@ -227,6 +232,7 @@ func WorthWriting(ctx context.Context, q Querier, query string, args ...any) (bo
 // Insert runs an INSERT into a table with an integer id column and returns
 // the new id.
 func (d *DB) Insert(ctx context.Context, query string, args ...any) (int64, error) {
+	d.damaged.watch(ctx, query)
 	if d.dialect != SQLite {
 		return insert(ctx, d.write, d.dialect, query, args)
 	}
@@ -250,6 +256,7 @@ func (d *DB) rebind(query string) string {
 type Tx struct {
 	tx      *sql.Tx
 	dialect Dialect
+	damaged *damagedTables
 }
 
 // InSnapshot runs fn in a read-only transaction that sees one state of the
@@ -267,7 +274,7 @@ func (d *DB) InSnapshot(ctx context.Context, fn func(tx *Tx) error) error {
 		return fmt.Errorf("begin a snapshot: %w", err)
 	}
 	defer func() { _ = sqlTx.Rollback() }()
-	return fn(&Tx{tx: sqlTx, dialect: d.dialect})
+	return fn(&Tx{tx: sqlTx, dialect: d.dialect, damaged: &d.damaged})
 }
 
 // NoTimeLimits lifts the time limits a role or a database on PostgreSQL may
@@ -336,27 +343,31 @@ func (d *DB) InTx(ctx context.Context, fn func(tx *Tx) error) (err error) {
 			err = fmt.Errorf("commit transaction: %w", cErr)
 		}
 	}()
-	return fn(&Tx{tx: sqlTx, dialect: d.dialect})
+	return fn(&Tx{tx: sqlTx, dialect: d.dialect, damaged: &d.damaged})
 }
 
 // Exec runs a statement that returns no rows.
 func (t *Tx) Exec(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	t.damaged.watch(ctx, query)
 	return t.tx.ExecContext(ctx, t.rebind(query), args...)
 }
 
 // Query runs a statement that returns rows.
 func (t *Tx) Query(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	t.damaged.watch(ctx, query)
 	return t.tx.QueryContext(ctx, t.rebind(query), args...)
 }
 
 // QueryRow runs a statement that returns at most one row.
 func (t *Tx) QueryRow(ctx context.Context, query string, args ...any) *sql.Row {
+	t.damaged.watch(ctx, query)
 	return t.tx.QueryRowContext(ctx, t.rebind(query), args...)
 }
 
 // Insert runs an INSERT into a table with an integer id column and returns
 // the new id.
 func (t *Tx) Insert(ctx context.Context, query string, args ...any) (int64, error) {
+	t.damaged.watch(ctx, query)
 	return insert(ctx, t.tx, t.dialect, query, args)
 }
 

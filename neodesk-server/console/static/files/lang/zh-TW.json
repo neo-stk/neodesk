@@ -4856,7 +4856,8 @@
     "audit_devices_unknown": "無法讀取你的裝置，因此未顯示任何項目。請再試一次。",
     "audit_verify_limited": "只有可以看到所有裝置的帳戶才能檢查整個記錄。",
     "unauthorized": "請登入以繼續。",
-    "unreached_title": "頁面未能載入"
+    "unreached_title": "頁面未能載入",
+    "table_damaged": "資料庫資料表 {table} 已損毀，因此無法執行此操作。需要管理員修復資料庫。"
   },
   "failure": {
     "billing_blocked": {

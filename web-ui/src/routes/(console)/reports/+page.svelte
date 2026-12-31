@@ -9,6 +9,7 @@
   who opens the page can do its main task.
 -->
 <script lang="ts">
+	import { ApiError } from '#lib/api/client.ts';
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import {
@@ -93,7 +94,8 @@
 	let preview = $state<HTMLElement | null>(null);
 
 	let saved = $state.raw<SavedReport[] | null>(null);
-	let savedError = $state(false);
+	/** Why the saved reports didn't load, null when they did */
+	let savedError = $state<string | null>(null);
 
 	/** The ids of the saved reports that are mailed on a schedule (for the roles that see schedules) */
 	let scheduled = $state.raw<ReadonlySet<string>>(new Set());
@@ -109,12 +111,13 @@
 	}
 
 	async function loadSaved() {
-		savedError = false;
+		savedError = null;
 		void loadScheduled();
 		try {
 			saved = await listSavedReports();
-		} catch {
-			savedError = true;
+		} catch (err) {
+			const why = err instanceof ApiError && err.code === 'table_damaged' ? err.message : '';
+			savedError = `${t('reports.saved_load_failed')} ${why}`.trim();
 		}
 	}
 
@@ -371,10 +374,10 @@
 				<section class="section">
 					<div class="section-head"><h2 id="{uid}-saved">{t('reports.saved')}</h2></div>
 					<p class="section-note">{t('reports.saved_note')}</p>
-					{#if savedError}
+					{#if savedError !== null}
 						<States
 							kind="error"
-							message={t('reports.saved_load_failed')}
+							message={savedError}
 							retryLabel={t('reports.try_again')}
 							onretry={() => void loadSaved()}
 						/>

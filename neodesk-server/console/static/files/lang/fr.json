@@ -4856,7 +4856,8 @@
     "audit_devices_unknown": "Vos appareils n'ont pas pu être lus, aucune entrée n'est donc affichée. Réessayez.",
     "audit_verify_limited": "Seul un compte qui voit tous les appareils peut vérifier l'ensemble du journal.",
     "unauthorized": "Connectez-vous pour continuer.",
-    "unreached_title": "La page ne s'est pas chargée"
+    "unreached_title": "La page ne s'est pas chargée",
+    "table_damaged": "La table {table} de la base de données est endommagée, cela ne fonctionne donc pas. Un administrateur doit réparer la base de données."
   },
   "failure": {
     "billing_blocked": {
