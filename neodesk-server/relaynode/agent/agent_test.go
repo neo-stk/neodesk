@@ -182,6 +182,20 @@ func TestEnrollmentTokenWorksOnceAndTheNodeComesBackWithoutIt(t *testing.T) {
 	}
 }
 
+func TestAFailedEnrollmentIsRepeatedWithTheSameToken(t *testing.T) {
+	e := newEnv(t)
+	a := e.agent(t.TempDir(), e.join("tok-again"))
+	e.store.FailEnrollments(1)
+	if err := e.once(a); refusal(err) != wire.CodeInternal {
+		t.Fatalf("enrollment while the database is away: %v, want internal", err)
+	}
+	if e.store.Consumed() != 0 || e.store.Nodes() != 0 {
+		t.Fatalf("token used %d times, %d nodes", e.store.Consumed(), e.store.Nodes())
+	}
+	go a.session(e.rootCtx)
+	waitFor(t, "node online", func() bool { return a.NodeID() != "" && e.hub.Online(a.NodeID()) })
+}
+
 func TestAWrongPinIsRefusedBeforeTheTokenIsSent(t *testing.T) {
 	e := newEnv(t)
 	e.store.AddToken("tok-pin", "site-1")

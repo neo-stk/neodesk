@@ -111,15 +111,6 @@ func Default() *Glue { return defaultGlue.Load() }
 
 // ---- hub.Store ----
 
-// ConsumeEnrollmentToken uses the token for nodeID and returns its site.
-func (g *Glue) ConsumeEnrollmentToken(token, nodeID string, now time.Time) (string, error) {
-	t, err := g.DB.ConsumeSiteEnrollmentToken(sites.HashToken(token), nodeID, now)
-	if err != nil {
-		return "", err
-	}
-	return t.SiteID, nil
-}
-
 // GetRelayNodeByKey returns the node enrolled with the public key.
 func (g *Glue) GetRelayNodeByKey(publicKey string) (*hub.Node, error) {
 	n, err := g.DB.GetRelayNodeByKey(publicKey)
@@ -135,17 +126,23 @@ func (g *Glue) GetRelayNodeByKey(publicKey string) (*hub.Node, error) {
 	return toHubNode(n), nil
 }
 
-// CreateRelayNode stores a node the hub just enrolled.
-func (g *Glue) CreateRelayNode(n *hub.Node) error {
-	err := g.DB.CreateRelayNode(&db.RelayNode{
-		ID: n.ID, SiteID: n.SiteID, Name: n.Name, PublicKey: n.PublicKey,
+// EnrollRelayNode uses the token for the node and stores it at its site.
+func (g *Glue) EnrollRelayNode(token string, n *hub.Node) error {
+	row := &db.RelayNode{
+		ID: n.ID, Name: n.Name, PublicKey: n.PublicKey,
 		LANAddr: g.nodeAddr(n.ID, n.LanAddr), PublicAddr: g.nodeAddr(n.ID, n.PublicAddr), Version: n.Version,
 		CreatedAt: httpx.TimeOf(n.CreatedAt), LastSeen: httpx.TimePtr(&n.CreatedAt),
-	})
-	if err == nil {
-		g.Sites.Invalidate()
 	}
-	return err
+	err := g.DB.EnrollRelayNode(sites.HashToken(token), row, n.CreatedAt)
+	if errors.Is(err, db.ErrSiteTokenInvalid) {
+		return hub.ErrBadToken
+	}
+	if err != nil {
+		return err
+	}
+	n.SiteID = row.SiteID
+	g.Sites.Invalidate()
+	return nil
 }
 
 // UpdateRelayNodeState records what a node said in its hello.
@@ -167,7 +164,11 @@ func (g *Glue) GetSite(id string) (*hub.Site, error) {
 		return nil, nil
 	}
 	if s.OrgID != "" {
-		if org, err := g.DB.GetOrganization(s.OrgID); err != nil || org == nil {
+		org, err := g.DB.GetOrganization(s.OrgID)
+		if err != nil {
+			return nil, err
+		}
+		if org == nil {
 			return nil, nil
 		}
 	}

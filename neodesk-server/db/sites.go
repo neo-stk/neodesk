@@ -4,6 +4,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
@@ -51,6 +52,14 @@ type RelayNode struct {
 	LastSeen   *httpx.Time `json:"last_seen,omitempty"`
 	CreatedAt  httpx.Time  `json:"created_at"`
 	RevokedAt  *httpx.Time `json:"revoked_at,omitempty"`
+}
+
+// fillNew gives a new node an ID and a creation time when it has none.
+func (n *RelayNode) fillNew() {
+	if n.ID == "" {
+		n.ID = uuid.NewString()
+	}
+	n.CreatedAt = httpx.TimeOf(orNow(n.CreatedAt.Time))
 }
 
 // Revoked says the node was revoked and gets no more sessions.

@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
@@ -258,13 +260,16 @@ func (pg *PostgresDB) GetRelayNodeByKey(publicKey string) (*RelayNode, error) {
 // CreateRelayNode stores a new node; an empty ID gets a new UUID and a zero
 // CreatedAt the current time. A public key another node has fails.
 func (pg *PostgresDB) CreateRelayNode(n *RelayNode) error {
-	if n.ID == "" {
-		n.ID = uuid.NewString()
-	}
-	n.CreatedAt = httpx.TimeOf(orNow(n.CreatedAt.Time))
+	n.fillNew()
 	ctx, cancel := pg.opCtx()
 	defer cancel()
-	_, err := pg.pool.Exec(ctx, `INSERT INTO relay_nodes (`+pgRelayNodeColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+	return insertPgRelayNode(ctx, pg.pool, n)
+}
+
+func insertPgRelayNode(ctx context.Context, q interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}, n *RelayNode) error {
+	_, err := q.Exec(ctx, `INSERT INTO relay_nodes (`+pgRelayNodeColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 		n.ID, n.SiteID, n.Name, n.PublicKey, n.LANAddr, n.PublicAddr, n.Version,
 		utcPtr(n.LastSeen.Std()), n.CreatedAt.UTC(), utcPtr(n.RevokedAt.Std()))
 	if err != nil {
@@ -334,24 +339,36 @@ func scanPgSiteToken(row pgx.Row) (*SiteEnrollmentToken, error) {
 	return t, nil
 }
 
-// ConsumeSiteEnrollmentToken uses the token with that hash for node nodeID
-// and returns it. One UPDATE that only matches an unused token that has not
-// expired at now does it, so a token is used once however many try at the
-// same time; ErrSiteTokenInvalid for the others and for a missing, used or
-// expired token.
-func (pg *PostgresDB) ConsumeSiteEnrollmentToken(hash, nodeID string, now time.Time) (*SiteEnrollmentToken, error) {
+// EnrollRelayNode uses the token with that hash for the new node n and stores
+// n at the token's site (n.SiteID), in one transaction: when the node can't be
+// stored, the token stays unused. The UPDATE only matches an unused token that
+// has not expired at now, so a token is used once however many try at the same
+// time; ErrSiteTokenInvalid for the others and for a missing, used or expired
+// token.
+func (pg *PostgresDB) EnrollRelayNode(hash string, n *RelayNode, now time.Time) error {
+	n.fillNew()
 	ctx, cancel := pg.opCtx()
 	defer cancel()
-	t, err := scanPgSiteToken(pg.pool.QueryRow(ctx, `UPDATE site_enrollment_tokens SET used_at = $1, used_by_node = $2
-		WHERE token_hash = $3 AND used_at IS NULL AND expires_at > $1
-		RETURNING `+pgSiteTokenColumns, now.UTC(), nodeID, hash))
+	tx, err := pg.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("db: enroll relay node: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	err = tx.QueryRow(ctx, `UPDATE site_enrollment_tokens SET used_at = $1, used_by_node = $2
+		WHERE token_hash = $3 AND used_at IS NULL AND expires_at > $1 RETURNING site_id`, now.UTC(), n.ID, hash).Scan(&n.SiteID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrSiteTokenInvalid
+		return ErrSiteTokenInvalid
 	}
 	if err != nil {
-		return nil, fmt.Errorf("db: consume site enrollment token: %w", err)
+		return fmt.Errorf("db: enroll relay node: %w", err)
 	}
-	return t, nil
+	if err := insertPgRelayNode(ctx, tx, n); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("db: enroll relay node: %w", err)
+	}
+	return nil
 }
 
 // ListSiteEnrollmentTokens returns the tokens of a site, used and expired

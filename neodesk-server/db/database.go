@@ -1244,9 +1244,9 @@ type Database interface {
 	RenameRelayNode(id, name string) error
 	RevokeRelayNode(id string, at time.Time) error
 	CreateSiteEnrollmentToken(t *SiteEnrollmentToken) error
-	// ConsumeSiteEnrollmentToken uses the token once, atomically;
-	// ErrSiteTokenInvalid when it is used, expired at now or missing.
-	ConsumeSiteEnrollmentToken(hash, nodeID string, now time.Time) (*SiteEnrollmentToken, error)
+	// EnrollRelayNode uses the token and stores the node at its site, both or
+	// neither; ErrSiteTokenInvalid when it is used, expired at now or missing.
+	EnrollRelayNode(hash string, n *RelayNode, now time.Time) error
 	ListSiteEnrollmentTokens(siteID string) ([]SiteEnrollmentToken, error)
 	SetSitePin(kind, ref, siteID string) error // siteID "" removes
 	GetSitePin(kind, ref string) (string, error)

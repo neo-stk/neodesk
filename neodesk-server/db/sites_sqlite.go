@@ -261,10 +261,15 @@ func (s *SQLiteDB) GetRelayNodeByKey(publicKey string) (*RelayNode, error) {
 // CreateRelayNode stores a new node; an empty ID gets a new UUID and a zero
 // CreatedAt the current time. A public key another node has fails.
 func (s *SQLiteDB) CreateRelayNode(n *RelayNode) error {
-	if n.ID == "" {
-		n.ID = uuid.NewString()
-	}
-	n.CreatedAt = httpx.TimeOf(orNow(n.CreatedAt.Time))
+	n.fillNew()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return insertSQLiteRelayNode(s.db, n)
+}
+
+func insertSQLiteRelayNode(q interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}, n *RelayNode) error {
 	var lastSeen, revoked any
 	if n.LastSeen != nil {
 		lastSeen = sqliteSiteTime(n.LastSeen.Time)
@@ -272,9 +277,7 @@ func (s *SQLiteDB) CreateRelayNode(n *RelayNode) error {
 	if n.RevokedAt != nil {
 		revoked = sqliteSiteTime(n.RevokedAt.Time)
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, err := s.db.Exec(`INSERT INTO relay_nodes (`+sqliteRelayNodeColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err := q.Exec(`INSERT INTO relay_nodes (`+sqliteRelayNodeColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		n.ID, n.SiteID, n.Name, n.PublicKey, n.LANAddr, n.PublicAddr, n.Version,
 		lastSeen, sqliteSiteTime(n.CreatedAt.Time), revoked)
 	if err != nil {
@@ -346,28 +349,37 @@ func scanSQLiteSiteToken(row interface{ Scan(...any) error }) (*SiteEnrollmentTo
 	return t, nil
 }
 
-// ConsumeSiteEnrollmentToken uses the token with that hash for node nodeID
-// and returns it. One UPDATE that only matches an unused token that has not
-// expired at now does it, so a token is used once however many try at the
-// same time; ErrSiteTokenInvalid for the others and for a missing, used or
-// expired token.
-func (s *SQLiteDB) ConsumeSiteEnrollmentToken(hash, nodeID string, now time.Time) (*SiteEnrollmentToken, error) {
+// EnrollRelayNode uses the token with that hash for the new node n and stores
+// n at the token's site (n.SiteID), in one transaction: when the node can't be
+// stored, the token stays unused. The UPDATE only matches an unused token that
+// has not expired at now, so a token is used once however many try at the same
+// time; ErrSiteTokenInvalid for the others and for a missing, used or expired
+// token.
+func (s *SQLiteDB) EnrollRelayNode(hash string, n *RelayNode, now time.Time) error {
+	n.fillNew()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("db: enroll relay node: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
 	at := sqliteSiteTime(now)
-	res, err := s.db.Exec(`UPDATE site_enrollment_tokens SET used_at = ?, used_by_node = ?
-		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`, at, nodeID, hash, at)
+	err = tx.QueryRow(`UPDATE site_enrollment_tokens SET used_at = ?, used_by_node = ?
+		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING site_id`, at, n.ID, hash, at).Scan(&n.SiteID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrSiteTokenInvalid
+	}
 	if err != nil {
-		return nil, fmt.Errorf("db: consume site enrollment token: %w", err)
+		return fmt.Errorf("db: enroll relay node: %w", err)
 	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return nil, ErrSiteTokenInvalid
+	if err := insertSQLiteRelayNode(tx, n); err != nil {
+		return err
 	}
-	t, err := scanSQLiteSiteToken(s.db.QueryRow(`SELECT `+sqliteSiteTokenColumns+` FROM site_enrollment_tokens WHERE token_hash = ?`, hash))
-	if err != nil {
-		return nil, fmt.Errorf("db: consume site enrollment token: %w", err)
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("db: enroll relay node: %w", err)
 	}
-	return t, nil
+	return nil
 }
 
 // ListSiteEnrollmentTokens returns the tokens of a site, used and expired

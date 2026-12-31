@@ -587,7 +587,7 @@ func TestSiteNameLimits(t *testing.T) {
 	}
 }
 
-func TestSiteEnrollmentTokenEnrollsOneNode(t *testing.T) {
+func TestSiteEnrollmentTokenIsStoredHashed(t *testing.T) {
 	f := newFixture(t)
 	s := f.site("org", "office", "")
 	token, stored, err := f.svc.CreateEnrollmentToken(s.ID, "admin")
@@ -600,32 +600,6 @@ func TestSiteEnrollmentTokenEnrollsOneNode(t *testing.T) {
 	}
 	if got := stored.ExpiresAt.Sub(stored.CreatedAt.Time); got != 24*time.Hour {
 		t.Errorf("token lives %v; want 24h", got)
-	}
-
-	n, err := f.svc.ConsumeEnrollmentToken(token, &db.RelayNode{PublicKey: "pk-1", Name: "rack", LANAddr: "10.0.0.5:21117"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n.SiteID != s.ID || n.ID == "" || n.Name != "rack" {
-		t.Errorf("enrolled node %+v; want it at the token's site", n)
-	}
-	if got, _ := f.store.GetRelayNodeByKey("pk-1"); got == nil || got.ID != n.ID {
-		t.Errorf("stored node %+v", got)
-	}
-	if _, err := f.svc.ConsumeEnrollmentToken(token, &db.RelayNode{PublicKey: "pk-2"}); !errors.Is(err, ErrTokenInvalid) {
-		t.Errorf("second use: %v; want ErrTokenInvalid", err)
-	}
-
-	token2, _, err := f.svc.CreateEnrollmentToken(s.ID, "admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.ConsumeEnrollmentToken(token2, &db.RelayNode{PublicKey: "pk-1"}); !errors.Is(err, ErrNodeKeyTaken) {
-		t.Errorf("enrolled key: %v; want ErrNodeKeyTaken", err)
-	}
-	f.clock = f.clock.Add(25 * time.Hour)
-	if _, err := f.svc.ConsumeEnrollmentToken(token2, &db.RelayNode{PublicKey: "pk-3"}); !errors.Is(err, ErrTokenInvalid) {
-		t.Errorf("token after 25 hours: %v; want ErrTokenInvalid", err)
 	}
 }
 

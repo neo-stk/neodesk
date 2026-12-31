@@ -57,17 +57,19 @@ type Site struct {
 	Name  string
 }
 
+// ErrBadToken is an enrollment token that is unknown, used or expired.
+var ErrBadToken = errors.New("enrollment token unknown, used or expired")
+
 // Store is the database and sites service behind the hub. The lead wires
 // sites.Service and db.Database to it.
 type Store interface {
-	// ConsumeEnrollmentToken uses the one-use token (as the node sent it,
-	// not hashed) for the node nodeID and returns its site. Unknown, used
-	// and expired tokens are errors.
-	ConsumeEnrollmentToken(token, nodeID string, now time.Time) (siteID string, err error)
+	// EnrollRelayNode uses the one-use token (as the node sent it, not
+	// hashed) for the new node n and stores n at the token's site (n.SiteID),
+	// both or neither. ErrBadToken for an unknown, used or expired token.
+	EnrollRelayNode(token string, n *Node) error
 	// GetRelayNodeByKey returns the node with the public key, nil and no
 	// error when there is none.
 	GetRelayNodeByKey(publicKey string) (*Node, error)
-	CreateRelayNode(n *Node) error
 	UpdateRelayNodeState(id, version, lanAddr, publicAddr string, seen time.Time) error
 	// GetSite returns the site, nil and no error when it is gone.
 	GetSite(id string) (*Site, error)

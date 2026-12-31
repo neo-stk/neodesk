@@ -1,6 +1,7 @@
 package central
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -54,6 +55,28 @@ func TestNodeSessionEndsReachTheHook(t *testing.T) {
 		t.Fatalf("the hook heard %v, want one", got)
 	}
 }
+
+// TestASiteIsNotGoneWhenItsOrganizationCannotBeRead: a database error is
+// passed on, so the node tries again; only a missing organization means the
+// site is gone.
+func TestASiteIsNotGoneWhenItsOrganizationCannotBeRead(t *testing.T) {
+	away := errors.New("database away")
+	if site, err := (&Glue{DB: orgAnswer{err: away}}).GetSite("s1"); site != nil || !errors.Is(err, away) {
+		t.Fatalf("organization not readable: %+v %v, want the database's error", site, err)
+	}
+	if site, err := (&Glue{DB: orgAnswer{}}).GetSite("s1"); site != nil || err != nil {
+		t.Fatalf("organization gone: %+v %v, want no site", site, err)
+	}
+}
+
+type orgAnswer struct {
+	db.Database
+	err error
+}
+
+func (orgAnswer) GetSite(id string) (*db.Site, error) { return &db.Site{ID: id, OrgID: "o1"}, nil }
+
+func (o orgAnswer) GetOrganization(string) (*db.Organization, error) { return nil, o.err }
 
 // noEnds is a database whose only call here, the end of a session record,
 // does nothing.
