@@ -99,7 +99,7 @@ func TestStatusEventsFollowTheDeviceScope(t *testing.T) {
 		reg := ws.New(ws.Options{Session: wstest.OracleSession, Permission: func(context.Context, string, string) (bool, error) {
 			return true, nil
 		}})
-		svc := New(Options{Now: func() time.Time { return time.UnixMilli(7) }})
+		svc := New(Options{})
 		svc.Register(reg, realScope(t, db))
 		srv := httptest.NewServer(reg)
 		addr := strings.TrimPrefix(srv.URL, "http://")

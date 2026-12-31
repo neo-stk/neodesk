@@ -40,9 +40,6 @@ type Options struct {
 	// Cascade carries a changed device id into the console's tables
 	// (devicegroups.Service.CascadePeerIDChange); it logs its own errors.
 	Cascade func(ctx context.Context, oldID, newID string)
-	// Now stands in for Date.now() where an event has no timestamp.
-	// Default time.Now.
-	Now func() time.Time
 	// PingInterval overrides PingInterval (tests).
 	PingInterval time.Duration
 	// SessionCheck is how often an open socket reads its session again.
@@ -78,9 +75,6 @@ type Service struct {
 // New returns the service. Register adds its sockets; Run reads the
 // event bus.
 func New(opts Options) *Service {
-	if opts.Now == nil {
-		opts.Now = time.Now
-	}
 	if opts.PingInterval <= 0 {
 		opts.PingInterval = PingInterval
 	}
@@ -204,13 +198,6 @@ func recheck(u *ws.Upgrade, parent context.Context, userID int64, permission str
 		return nil, false
 	}
 	return sn.User(), true
-}
-
-// Clients counts the open sockets: device status and panel events.
-func (s *Service) Clients() (status, panel int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.status), len(s.panel)
 }
 
 // recipient is an open socket and its account.
@@ -385,7 +372,7 @@ func (s *Service) Handle(ctx context.Context, frame any) {
 		// The mark stays out of what the sockets get
 		frame.(*goapi.Object).Delete("remote")
 	}
-	out, ok := transform(frame, s.opts.Now)
+	out, ok := transform(frame, time.Now)
 	if !ok {
 		return
 	}

@@ -109,32 +109,24 @@ func sameLookups(asked []string, want []vectorLookup) bool {
 	return true
 }
 
-func refusal(err error) (string, string) {
-	var refused *BlockedError
-	if errors.As(err, &refused) {
-		return refused.Message, refused.Code
-	}
-	return "<" + err.Error() + ">", ""
-}
-
 // refusal is the text of a refusal, or "<...>" for an error of another
 // kind, and "" for no error.
 func refusalText(err error) string {
 	if err == nil {
 		return ""
 	}
-	msg, code := refusal(err)
-	if code != "" && code != Code {
-		return "<code " + code + ">"
+	var refused *BlockedError
+	if errors.As(err, &refused) {
+		return refused.Message
 	}
-	return msg
+	return "<" + err.Error() + ">"
 }
 
 func nodeRefusal(v vector) string {
 	if v.Err == nil {
 		return ""
 	}
-	if v.Code != Code {
+	if v.Code != "SSRF_BLOCKED" {
 		return "<code " + v.Code + ">"
 	}
 	return *v.Err

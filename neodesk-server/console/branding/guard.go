@@ -23,7 +23,7 @@ func guardedDial(lookup ssrfguard.LookupFunc, dial func(ctx context.Context, net
 		dial = (&net.Dialer{}).DialContext
 	}
 	refuse := func(message string) error {
-		return &ssrfguard.BlockedError{Message: message, Code: ssrfguard.Code}
+		return &ssrfguard.BlockedError{Message: message}
 	}
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)

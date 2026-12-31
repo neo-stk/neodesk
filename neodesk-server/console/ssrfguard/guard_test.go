@@ -26,9 +26,6 @@ func message(err error) string {
 	if !errors.As(err, &refused) {
 		return "<not a BlockedError>"
 	}
-	if refused.Code != "SSRF_BLOCKED" {
-		return "<code " + refused.Code + ">"
-	}
 	return refused.Message
 }
 
