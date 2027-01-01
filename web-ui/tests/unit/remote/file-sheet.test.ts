@@ -102,7 +102,6 @@ describe('the actions the sheet offers', () => {
 				removeFile: vi.fn(),
 				setShowHidden: vi.fn(),
 				uploadFolder: vi.fn(),
-				downloadFolder: vi.fn(),
 				downloadFolderAsZip: vi.fn()
 			})
 		).toEqual({

@@ -46,8 +46,7 @@
 	function insideConsole(d: ViewerData): boolean {
 		const q = new URLSearchParams(location.search);
 		if (q.get('standalone') === '1' || q.has('guest') || q.has('t')) return false;
-		const w = window as unknown as { __TAURI__?: unknown; __NEODESK_RDCLIENT_DESKTOP__?: boolean };
-		if (w.__TAURI__ || w.__NEODESK_RDCLIENT_DESKTOP__) return false;
+		if ((window as unknown as { __TAURI__?: unknown }).__TAURI__) return false;
 		const caps = d.capabilities;
 		return !!d.user && !isGuestMode(caps) && !isRemoteTarget(caps) && transportOf(caps) === 'rd';
 	}

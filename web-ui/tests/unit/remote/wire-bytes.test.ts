@@ -199,27 +199,6 @@ describe('messages the protocol layer builds', () => {
 			testDelay: msg(p.buildTestDelay()),
 			clipboard: msg(await p.buildClipboard('hello from the operator')),
 			multiClipboards: msg(await p.buildMultiClipboards({ text: 'plain', html: '<b>rich</b>' })),
-			cliprdrReady: msg(p.buildCliprdrMonitorReady()),
-			cliprdrFormatList: msg(p.buildCliprdrFormatList()),
-			cliprdrFormatListNamed: msg(
-				p.buildCliprdrFormatList({ fileDescriptorFormatId: 50000, fileContentsFormatName: 'Contents' })
-			),
-			cliprdrFormatListResponse: msg(p.buildCliprdrFormatListResponse(1)),
-			cliprdrFormatDataRequest: msg(p.buildCliprdrFormatDataRequest(49334)),
-			cliprdrFormatDataResponse: msg(p.buildCliprdrFormatDataResponse(1, bytes(1, 2, 3, 4))),
-			cliprdrFileContentsRequest: msg(
-				p.buildCliprdrFileContentsRequest({
-					streamId: 7,
-					listIndex: 1,
-					dwFlags: 2,
-					nPositionLow: 4096,
-					cbRequested: 65536,
-					haveClipDataId: true,
-					clipDataId: 3
-				})
-			),
-			cliprdrFileContentsResponse: msg(p.buildCliprdrFileContentsResponse(1, 7, [5, 6, 7])),
-			cliprdrTryEmpty: msg(p.buildCliprdrTryEmpty()),
 			optionMisc: msg(
 				p.buildOptionMisc({
 					imageQuality: 'Low',
@@ -277,15 +256,6 @@ describe('messages the protocol layer builds', () => {
 			  "auth2faHwid": "da010d0a063635343332311203090807",
 			  "chat": "9a010d220b0a096f6e206d7920776179",
 			  "clipboard": "82011d0800121768656c6c6f2066726f6d20746865206f70657261746f722800",
-			  "cliprdrFileContentsRequest": "a20115321310071801200228802030003880800440014803",
-			  "cliprdrFileContentsResponse": "a2010b3a09180120072a03050607",
-			  "cliprdrFormatDataRequest": "a20106220410b68103",
-			  "cliprdrFormatDataResponse": "a2010a2a0810011a0401020304",
-			  "cliprdrFormatList": "a201321230121a10b681031a1446696c6547726f757044657363726970746f7257121210f380031a0c46696c65436f6e74656e7473",
-			  "cliprdrFormatListNamed": "a2012e122c121a10d086031a1446696c6547726f757044657363726970746f7257120e10f380031a08436f6e74656e7473",
-			  "cliprdrFormatListResponse": "a201041a021001",
-			  "cliprdrReady": "a201020a00",
-			  "cliprdrTryEmpty": "a201024200",
 			  "fileBlock": "92010f120d080b10001a0361626320002800",
 			  "fileCancel": "8a01044202080c",
 			  "fileDigest": "9201142a12080b100018ffe1cfaa062003280138004001",

@@ -4,11 +4,8 @@
 import { formatBytes, formatPercent } from '#lib/i18n/format.ts';
 import { fieldOf } from './fields.ts';
 import { RDFileTransfer } from './filetransfer.ts';
-import { LocalFiles, type LocalEntry, type LocalWalk, type NativeUploadFile } from './local-files.ts';
+import { LocalFiles, type LocalEntry, type LocalWalk } from './local-files.ts';
 import { page } from './page.ts';
-
-/** A file to upload: one the browser gave, or one the desktop shell opened */
-export type FileSheetUpload = File | NativeUploadFile;
 
 /** A remote directory entry, as the file transfers list them (file_dir) */
 export interface FileSheetEntry {
@@ -38,11 +35,10 @@ export interface FileSheetTransfer {
 	removeFile?(path: string): void;
 	confirmOverwrite?(id: number, skip: boolean, applyToAll: boolean): void;
 	pendingOverwrites?(): FileSheetTransferEvent[];
-	uploadFile(file: FileSheetUpload, remotePath: string): unknown;
+	uploadFile(file: File, remotePath: string): unknown;
 	uploadFolder?(walk: LocalWalk, remoteDest: string): unknown;
 	downloadFile(remotePath: string, entry: FileSheetEntry): unknown;
-	downloadFolder?(remotePath: string, entry: FileSheetEntry, localRoot: string): unknown;
-	/** The browser: the folder as one ZIP archive (RustDesk sessions) */
+	/** The folder as one ZIP archive (RustDesk sessions) */
 	downloadFolderAsZip?(remotePath: string, entry: FileSheetEntry): unknown;
 	cancelTransfer(id: number): unknown;
 	resumeTransfer?(id: number): void;
@@ -323,16 +319,6 @@ export class FileTransferModal {
 		const dropzone = part(el, '.ft-local-dropzone');
 		dropzone.addEventListener('click', () => {
 			if (dropzone.classList.contains('ft-dropzone-disabled')) return;
-			if (LocalFiles.isDesktopBridge()) {
-				LocalFiles.pickNativeFiles()
-					.then((files) => {
-						this._uploadNativeFiles(files);
-					})
-					.catch((e: unknown) => {
-						if (e && fieldOf(e, 'message') !== 'AbortError') console.warn('[FileModal]', e);
-					});
-				return;
-			}
 			part(this._el, '.ft-local-file-input').click();
 		});
 		dropzone.addEventListener('keydown', (e) => {
@@ -356,9 +342,6 @@ export class FileTransferModal {
 			if (dropzone.classList.contains('ft-dropzone-disabled')) return;
 			e.preventDefault();
 			dropzone.classList.remove('ft-dropzone-active');
-			if (LocalFiles.isDesktopBridge()) {
-				return;
-			}
 			if (e.dataTransfer && e.dataTransfer.files.length) this._uploadFiles(e.dataTransfer.files);
 		});
 
@@ -380,9 +363,6 @@ export class FileTransferModal {
 			e.preventDefault();
 			remotePane.classList.remove('ft-drag-over');
 			this._hideDragOverlay();
-			if (LocalFiles.isDesktopBridge()) {
-				return;
-			}
 			if (e.dataTransfer && e.dataTransfer.files.length) this._uploadFiles(e.dataTransfer.files);
 		});
 
@@ -462,12 +442,6 @@ export class FileTransferModal {
 			ft._saveDownload = null;
 			return;
 		}
-		if (LocalFiles.isDesktopBridge()) {
-			ft._saveDownload = (fileName: string, blob: Blob) => {
-				return this._local.saveDownload(fileName, blob);
-			};
-			return;
-		}
 		if (this._local.hasRoot) {
 			ft._saveDownload = (fileName: string, blob: Blob) => {
 				return this._local.saveDownload(fileName, blob);
@@ -523,9 +497,9 @@ export class FileTransferModal {
 		part(this._el, '.ft-remote-hidden').style.display = typeof ft.setShowHidden === 'function' ? '' : 'none';
 	}
 
-	/** Whether the transfer fetches whole folders here: into a folder on the desktop, as a ZIP archive in a browser */
+	/** Whether the transfer fetches whole folders, as a ZIP archive */
 	_canDownloadFolder(ft: FileSheetTransfer): boolean {
-		return typeof (LocalFiles.isDesktopBridge() ? ft.downloadFolder : ft.downloadFolderAsZip) === 'function';
+		return typeof ft.downloadFolderAsZip === 'function';
 	}
 
 	_updateRemoteHiddenButton(): void {
@@ -1179,14 +1153,6 @@ export class FileTransferModal {
 		for (const file of Array.from(fileList)) ft.uploadFile(file, ft.currentPath || '');
 	}
 
-	_uploadNativeFiles(files: readonly (FileSheetUpload | null | undefined)[] | null | undefined): void {
-		const ft = this._session?.client?.fileTransfer;
-		if (!ft || !files || !files.length || !this._remoteReady) return;
-		for (const file of files) {
-			if (file) ft.uploadFile(file, ft.currentPath || '');
-		}
-	}
-
 	_downloadSelectedRemote(): void {
 		if (!this._selectedRemote) return;
 		if (this._selectedRemote.isDir) this._downloadRemoteFolder(this._selectedRemote);
@@ -1199,30 +1165,11 @@ export class FileTransferModal {
 		ft.downloadFile(ft.currentPath || '', entry);
 	}
 
-	async _downloadRemoteFolder(entry: FileSheetEntry | null | undefined): Promise<void> {
+	/** The browser saves the folder as <name>.zip: into the local folder when one is open here, else as a download */
+	_downloadRemoteFolder(entry: FileSheetEntry | null | undefined): void {
 		const ft = this._session?.client?.fileTransfer;
 		if (!ft || !entry || !entry.isDir) return;
-		try {
-			let localRoot: string | null = null;
-			if (LocalFiles.isDesktopBridge()) {
-				if (this._local.hasRoot && this._local.currentPath) {
-					localRoot = this._local.currentPath;
-				} else {
-					const picked = await LocalFiles.pickFolder();
-					const pickedPath = fieldOf(picked, 'path');
-					if (!pickedPath) return;
-					localRoot = String(pickedPath);
-				}
-			} else {
-				// The browser saves the folder as <name>.zip: into the local folder when one
-				// is open here, else as a download
-				ft.downloadFolderAsZip?.(ft.currentPath || '', entry);
-				return;
-			}
-			ft.downloadFolder?.(ft.currentPath || '', entry, localRoot);
-		} catch (e) {
-			if (e && fieldOf(e, 'message') !== 'AbortError') console.warn('[FileModal] folder download failed:', e);
-		}
+		ft.downloadFolderAsZip?.(ft.currentPath || '', entry);
 	}
 
 	_ensureTransferMeta(data: FileSheetTransferEvent): FileSheetTransferMeta {

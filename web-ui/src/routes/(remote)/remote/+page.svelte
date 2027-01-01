@@ -43,14 +43,10 @@
 	let syncFailed = $state(false);
 
 	interface TauriWindow {
-		__NEODESK_RDCLIENT_DESKTOP__?: boolean;
 		__TAURI__?: { core?: { invoke?: (cmd: string, args?: unknown) => Promise<unknown> } };
 	}
 	const tauri = () => (window as unknown as TauriWindow).__TAURI__?.core?.invoke ?? null;
-	const desktop = $derived(
-		typeof window !== 'undefined' &&
-			(!!(window as unknown as TauriWindow).__NEODESK_RDCLIENT_DESKTOP__ || !!tauri())
-	);
+	const desktop = $derived(typeof window !== 'undefined' && !!tauri());
 
 	const user = $derived(session.raw?.user.username ?? '');
 	const branding = $derived(session.raw?.branding ?? null);

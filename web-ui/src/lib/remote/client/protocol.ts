@@ -4,7 +4,6 @@
  */
 import JMuxer from 'jmuxer';
 import { RDCompress } from './compress.ts';
-import { LocalFiles } from './local-files.ts';
 import * as hbb from './generated/protos.ts';
 
 /** The generated message classes the client works with */
@@ -105,32 +104,6 @@ export interface RDMultiClipboardEntry {
 	html?: string | null;
 	pngBlob?: BlobPart | null;
 }
-
-/** The desktop bridge's native clipboard format ids and names */
-export interface RDCliprdrFormatNames {
-	fileDescriptorFormatId?: number | string | null;
-	file_descriptor_format_id?: number | string | null;
-	fileDescriptorFormatName?: string | null;
-	file_descriptor_format_name?: string | null;
-	fileContentsFormatId?: number | string | null;
-	file_contents_format_id?: number | string | null;
-	fileContentsFormatName?: string | null;
-	file_contents_format_name?: string | null;
-}
-
-export interface RDCliprdrFileContentsRequestOptions {
-	streamId?: number;
-	listIndex?: number;
-	dwFlags?: number;
-	nPositionLow?: number;
-	nPositionHigh?: number;
-	cbRequested?: number;
-	haveClipDataId?: boolean;
-	clipDataId?: number;
-}
-
-/** Bytes for a cliprdr or file block field; a string is base64 from the desktop bridge */
-export type RDBinaryPayload = Uint8Array | ArrayBuffer | number[] | string | null | undefined;
 
 /** OptionMessage fields for a mid-session change; booleans become BoolOption Yes/No */
 export interface RDOptionMiscOptions {
@@ -584,128 +557,6 @@ export class RDProtocol {
 	}
 
 	/**
-	 * Build Cliprdr MonitorReady (initialize file clipboard channel)
-	 */
-	buildCliprdrMonitorReady(): hbb.MessageInit {
-		return {
-			cliprdr: {
-				ready: {}
-			}
-		};
-	}
-
-	/**
-	 * Build Cliprdr FormatList advertising file descriptor + contents formats
-	 * @param names - optional native format id/name map from desktop bridge
-	 */
-	buildCliprdrFormatList(names?: RDCliprdrFormatNames | null): hbb.MessageInit {
-		const fdId =
-			names && (names.fileDescriptorFormatId != null || names.file_descriptor_format_id != null)
-				? Number(
-						names.fileDescriptorFormatId != null
-							? names.fileDescriptorFormatId
-							: names.file_descriptor_format_id
-					)
-				: 49334;
-		const fdName =
-			names && (names.fileDescriptorFormatName || names.file_descriptor_format_name)
-				? String(names.fileDescriptorFormatName || names.file_descriptor_format_name)
-				: 'FileGroupDescriptorW';
-		const fcId =
-			names && (names.fileContentsFormatId != null || names.file_contents_format_id != null)
-				? Number(
-						names.fileContentsFormatId != null ? names.fileContentsFormatId : names.file_contents_format_id
-					)
-				: 49267;
-		const fcName =
-			names && (names.fileContentsFormatName || names.file_contents_format_name)
-				? String(names.fileContentsFormatName || names.file_contents_format_name)
-				: 'FileContents';
-		return {
-			cliprdr: {
-				formatList: {
-					formats: [
-						{ id: fdId, format: fdName },
-						{ id: fcId, format: fcName }
-					]
-				}
-			}
-		};
-	}
-
-	buildCliprdrFormatDataRequest(requestedFormatId: number): hbb.MessageInit {
-		return {
-			cliprdr: {
-				formatDataRequest: {
-					requestedFormatId: requestedFormatId
-				}
-			}
-		};
-	}
-
-	buildCliprdrFileContentsRequest(opts: RDCliprdrFileContentsRequestOptions = {}): hbb.MessageInit {
-		return {
-			cliprdr: {
-				fileContentsRequest: {
-					streamId: opts.streamId || 0,
-					listIndex: opts.listIndex || 0,
-					dwFlags: opts.dwFlags || 0,
-					nPositionLow: opts.nPositionLow || 0,
-					nPositionHigh: opts.nPositionHigh || 0,
-					cbRequested: opts.cbRequested || 0,
-					haveClipDataId: !!opts.haveClipDataId,
-					clipDataId: opts.clipDataId || 0
-				}
-			}
-		};
-	}
-
-	buildCliprdrFormatDataResponse(msgFlags: number, formatData: RDBinaryPayload): hbb.MessageInit {
-		return {
-			cliprdr: {
-				formatDataResponse: {
-					msgFlags: msgFlags,
-					formatData: LocalFiles.coerceBinaryPayload(formatData)
-				}
-			}
-		};
-	}
-
-	buildCliprdrFileContentsResponse(
-		msgFlags: number,
-		streamId: number,
-		requestedData: RDBinaryPayload
-	): hbb.MessageInit {
-		return {
-			cliprdr: {
-				fileContentsResponse: {
-					msgFlags: msgFlags,
-					streamId: streamId,
-					requestedData: LocalFiles.coerceBinaryPayload(requestedData)
-				}
-			}
-		};
-	}
-
-	buildCliprdrFormatListResponse(msgFlags: number): hbb.MessageInit {
-		return {
-			cliprdr: {
-				formatListResponse: {
-					msgFlags: msgFlags
-				}
-			}
-		};
-	}
-
-	buildCliprdrTryEmpty(): hbb.MessageInit {
-		return {
-			cliprdr: {
-				tryEmpty: {}
-			}
-		};
-	}
-
-	/**
 	 * Build a Misc message wrapping an OptionMessage for mid-session setting changes.
 	 * BoolOption values: NotSet=0, No=1, Yes=2
 	 * @param opts - OptionMessage fields
@@ -966,24 +817,16 @@ export class RDProtocol {
 	buildFileBlock(
 		id: number,
 		fileNum: number,
-		data: RDBinaryPayload,
+		data: Uint8Array,
 		compressed?: boolean,
 		blkId?: number
 	): hbb.MessageInit {
-		const bytes =
-			data instanceof Uint8Array
-				? data
-				: typeof data === 'string'
-					? LocalFiles.coerceBinaryPayload(data)
-					: Array.isArray(data) || data instanceof ArrayBuffer
-						? new Uint8Array(data)
-						: new Uint8Array(0);
 		return {
 			fileResponse: {
 				block: {
 					id: id,
 					fileNum: fileNum,
-					data: bytes,
+					data,
 					compressed: !!compressed,
 					blkId: blkId || 0
 				}

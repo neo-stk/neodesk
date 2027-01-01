@@ -13,9 +13,8 @@ import { formatBytes } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { RDCompress } from './compress.ts';
 import { fieldOf } from './fields.ts';
-import { LocalFiles, byRelativePath, foldersFirst } from './local-files.ts';
+import { byRelativePath, foldersFirst } from './local-files.ts';
 import { debugLog } from './log.ts';
-import { page, tauriInvoke } from './page.ts';
 import type { RDProtocol } from './protocol.ts';
 import { buildZip, type ZipEntry } from './zip.ts';
 import type {
@@ -72,28 +71,20 @@ export interface RDRemoteFileRef {
 	modifiedTime?: number | null;
 }
 
-/** What an upload reads: a browser File or the desktop's native file (LocalFiles.createNativeUploadFile) */
+/** What an upload reads: a browser File */
 export interface RDUploadSource {
 	name: string;
 	size: number;
 	lastModified: number;
-	/** The desktop's read handle; set on native files only */
-	__rdNativeHandle?: unknown;
 	slice(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> };
 }
 
 export interface RDDownloadOptions {
-	/** Desktop: write into this dir (no Save dialog) */
-	localDir?: string | null;
 	/** Override save name / relative file name */
 	localFileName?: string | null;
-	/** Desktop: exact output path */
-	absolutePath?: string | null;
 	folderJobId?: number | null;
 	/** Skip top-level start event (folder child) */
 	silent?: boolean;
-	/** Keep the blocks in memory even on the desktop */
-	forceBuffer?: boolean;
 	/** Hand the finished file to captureResolve as a Blob */
 	captureBlob?: boolean;
 	captureResolve?: ((blob: Blob) => void) | null;
@@ -125,11 +116,9 @@ export interface RDFolderWalkFile {
 	size?: number | null;
 	/** The browser file (folder pick or drop) */
 	file?: RDUploadSource | null;
-	/** The desktop's absolute path (opened with desktop_open_file) */
-	path?: string | null;
 }
 
-/** The remote folder downloadFolder fetches */
+/** The remote folder downloadFolderAsZip fetches */
 export interface RDFolderEntry {
 	name: string;
 	isDir?: boolean;
@@ -173,24 +162,13 @@ export interface RDDownloadTransfer extends RDTransferBase {
 	type: 'download';
 	remoteFileName: string;
 	receivedBytes: number;
-	/** The bytes the desktop file holds: received bytes still in the write batch are not in it */
-	savedBytes: number;
-	/** The received blocks; null while they stream to the desktop file */
-	blocks: Uint8Array[] | null;
-	streamDownload: boolean;
+	/** The received blocks */
+	blocks: Uint8Array[];
 	captureBlob: boolean;
 	captureResolve: ((blob: Blob) => void) | null;
 	captureReject: ((err: unknown) => void) | null;
-	/** The desktop's write handle (desktop_download_begin) */
-	downloadHandle: unknown;
-	localPath: string | null;
-	localDir: string | null;
-	absolutePath: string | null;
-	writeChain: Promise<unknown>;
 	/** The blocks and the done of the device, applied one after the other in the order they came */
 	receiveChain: Promise<void>;
-	_writeBatch?: Uint8Array[];
-	_writeBatchLen?: number;
 	_lastProgressEmit?: number;
 }
 
@@ -238,9 +216,6 @@ export interface RDFolderDownloadJob extends RDFolderJobBase {
 	type: 'download';
 	remotePath: string;
 	folderEntry: RDFolderEntry;
-	localRoot: string;
-	/** Browser: fetch every file into memory and save the folder as one ZIP archive */
-	asZip?: boolean;
 }
 
 export type RDFolderJob = RDFolderUploadJob | RDFolderDownloadJob;
@@ -365,16 +340,6 @@ function errorMessage(err: unknown): string | undefined {
 	return message ? String(message) : undefined;
 }
 
-/**
- * The desktop's command bridge where the JS called window.__TAURI__.core.invoke
- * without a check: without the bridge the call throws, as the JS did.
- */
-function desktopInvoke(cmd: string, args: Record<string, unknown>): Promise<unknown> {
-	const invoke = tauriInvoke();
-	if (!invoke) throw new TypeError('Desktop bridge unavailable');
-	return invoke(cmd, args);
-}
-
 /** Whether a folder job was cancelled (read again after each await) */
 function isCancelled(job: { status: string }): boolean {
 	return job.status === 'cancelled';
@@ -420,8 +385,6 @@ export class RDFileTransfer {
 	FILE_TYPE: { DIR: number; DIR_LINK: number; DIR_DRIVE: number; FILE: number; FILE_LINK: number };
 	BLOCK_SIZE: number;
 	TRANSFER_STALL_MS: number;
-	/** Batch streamed download IPC writes (bytes) — fewer Tauri round-trips */
-	DOWNLOAD_WRITE_BATCH: number;
 	/** Emit UI progress at most this often during block streaming */
 	PROGRESS_EMIT_MS: number;
 	/** Session-wide overwrite strategy */
@@ -472,7 +435,6 @@ export class RDFileTransfer {
 		// Block size for uploads (128KB, matching hbb_common BUF_SIZE)
 		this.BLOCK_SIZE = 131072;
 		this.TRANSFER_STALL_MS = 15000;
-		this.DOWNLOAD_WRITE_BATCH = 512 * 1024;
 		this.PROGRESS_EMIT_MS = 200;
 
 		this._overwriteStrategy = null;
@@ -481,10 +443,6 @@ export class RDFileTransfer {
 		this._pendingCreates = new Map();
 		this._folderJobQueue = [];
 		this._activeFolderJob = null;
-	}
-
-	_supportsStreamDownload(): boolean {
-		return !!(page().__NEODESK_RDCLIENT_DESKTOP__ && tauriInvoke());
 	}
 
 	_normalizeRemotePathKey(path: string | null | undefined): string {
@@ -507,21 +465,6 @@ export class RDFileTransfer {
 		let out = remoteDir || '';
 		for (const part of parts) {
 			out = RDFileTransfer.buildRemoteFilePath(out, part);
-		}
-		return out;
-	}
-
-	static joinLocalPath(base: string | null | undefined, relativePath: string | null | undefined): string {
-		const rel = String(relativePath || '')
-			.replace(/\\/g, '/')
-			.replace(/^\/+/, '');
-		if (!base) return rel;
-		const sep = base.includes('\\') ? '\\' : '/';
-		if (!rel) return base;
-		const parts = rel.split('/').filter(Boolean);
-		let out = base.replace(/[\\/]+$/, '');
-		for (const part of parts) {
-			out += sep + part;
 		}
 		return out;
 	}
@@ -613,23 +556,6 @@ export class RDFileTransfer {
 			transfer.captureResolve = null;
 			transfer.captureReject = null;
 		}
-		const invoke = tauriInvoke();
-		if (transfer.type === 'upload' && transfer.file && transfer.file.__rdNativeHandle && invoke) {
-			invoke('desktop_release_file_handles', {
-				handles: [transfer.file.__rdNativeHandle]
-			}).catch(() => {
-				/* ignore */
-			});
-		}
-		if (transfer.type === 'download' && transfer.downloadHandle) {
-			const keep = resumable;
-			LocalFiles.abortDownload(transfer.downloadHandle, !keep).catch(() => {
-				/* ignore */
-			});
-			if (!keep) {
-				transfer.downloadHandle = null;
-			}
-		}
 		if (typeof transfer._folderWait === 'function') {
 			// A connection drop, a timeout or a disk/write failure comes through
 			// here, not the device's own per-file error: it ends the whole folder
@@ -690,7 +616,7 @@ export class RDFileTransfer {
 			const resumable =
 				(t.type === 'upload' && (t.sentBytes || 0) > 0) ||
 				(t.type === 'download' && (t.receivedBytes || 0) > 0);
-			// As any failure: the folder job waiting for the file goes on, a desktop file is closed
+			// As any failure: the folder job waiting for the file goes on
 			this._failTransfer(id, 'Remote did not start transfer', { resumable });
 		}, this.TRANSFER_STALL_MS);
 	}
@@ -812,39 +738,10 @@ export class RDFileTransfer {
 				} else if (transfer.type === 'download') {
 					const remoteName = transfer.remoteFileName || transfer.fileName;
 					const fullPath = RDFileTransfer.buildRemoteFilePath(transfer.remotePath, remoteName);
-					const startSend = (): void => {
-						this._sendMessage(
-							this._proto.buildFileSendRequest(id, fullPath, this._showHidden, transfer.fileNum || 0)
-						);
-						this._armTransferTimeout(id);
-					};
-					if (transfer.streamDownload && transfer.localPath) {
-						const localPath = transfer.localPath;
-						// Once the writes on their way are done, the device sends the rest from where the file ends
-						transfer.writeChain
-							.then(() => {
-								transfer._writeBatch = [];
-								transfer._writeBatchLen = 0;
-								transfer.receivedBytes = transfer.savedBytes;
-								return LocalFiles.beginDownload({
-									absolutePath: localPath,
-									appendOffset: transfer.savedBytes
-								});
-							})
-							.then((result) => {
-								if (!result || !fieldOf(result, 'started') || !fieldOf(result, 'handle')) {
-									this._failTransfer(id, 'Download cancelled');
-									return;
-								}
-								transfer.downloadHandle = fieldOf(result, 'handle');
-								startSend();
-							})
-							.catch((err: unknown) => {
-								this._failTransfer(id, errorMessage(err) || 'Could not resume download');
-							});
-					} else {
-						startSend();
-					}
+					this._sendMessage(
+						this._proto.buildFileSendRequest(id, fullPath, this._showHidden, transfer.fileNum || 0)
+					);
+					this._armTransferTimeout(id);
 				}
 			} catch (err) {
 				this._failTransfer(id, errorMessage(err) || String(err));
@@ -933,18 +830,11 @@ export class RDFileTransfer {
 			remoteFileName: fileEntry.name,
 			fileSize: Number(fileEntry.size || 0),
 			receivedBytes: 0,
-			savedBytes: 0,
-			blocks: this._supportsStreamDownload() && !options.forceBuffer ? null : [],
-			streamDownload: this._supportsStreamDownload() && !options.forceBuffer,
+			blocks: [],
 			captureBlob: !!options.captureBlob,
 			captureResolve: options.captureResolve || null,
 			captureReject: options.captureReject || null,
-			downloadHandle: null,
-			localPath: null,
-			localDir: options.localDir || null,
-			absolutePath: options.absolutePath || null,
 			folderJobId: options.folderJobId || null,
-			writeChain: Promise.resolve(),
 			receiveChain: Promise.resolve(),
 			startTime: Date.now(),
 			status: 'pending',
@@ -963,52 +853,25 @@ export class RDFileTransfer {
 			} satisfies RDFileTransferStartEvent);
 		}
 
-		const startSend = (): void => {
-			this._runWithConnection(() => {
-				try {
-					const fullPath = RDFileTransfer.buildRemoteFilePath(remotePath, fileEntry.name);
-					this._sendMessage(this._proto.buildFileSendRequest(id, fullPath, this._showHidden, 0));
-					this._armTransferTimeout(id);
-				} catch (err) {
-					this._failTransfer(id, errorMessage(err) || String(err));
-				}
-			}).catch((err: unknown) => {
-				this._failTransfer(id, errorMessage(err) || 'Could not connect file transfer session');
-			});
-		};
-
-		if (transfer.streamDownload) {
-			const beginOpts = {
-				suggestedName: transfer.fileName,
-				defaultDir: transfer.localDir,
-				absolutePath: transfer.absolutePath,
-				appendOffset: 0
-			};
-			LocalFiles.beginDownload(beginOpts)
-				.then((result) => {
-					if (!result || !fieldOf(result, 'started') || !fieldOf(result, 'handle')) {
-						this._failTransfer(id, 'Download cancelled');
-						return;
-					}
-					transfer.downloadHandle = fieldOf(result, 'handle');
-					const path = fieldOf(result, 'path');
-					transfer.localPath = (typeof path === 'string' && path) || null;
-					startSend();
-				})
-				.catch((err: unknown) => {
-					this._failTransfer(id, errorMessage(err) || 'Could not start download');
-				});
-		} else {
-			startSend();
-		}
+		this._runWithConnection(() => {
+			try {
+				const fullPath = RDFileTransfer.buildRemoteFilePath(remotePath, fileEntry.name);
+				this._sendMessage(this._proto.buildFileSendRequest(id, fullPath, this._showHidden, 0));
+				this._armTransferTimeout(id);
+			} catch (err) {
+				this._failTransfer(id, errorMessage(err) || String(err));
+			}
+		}).catch((err: unknown) => {
+			this._failTransfer(id, errorMessage(err) || 'Could not connect file transfer session');
+		});
 
 		return id;
 	}
 
 	/**
-	 * Download a remote file into browser memory for a second remote peer.
-	 * This intentionally bypasses the desktop streaming path because the
-	 * caller must receive a Blob before it can start the destination upload.
+	 * Download a remote file into browser memory for a second remote peer:
+	 * the caller must receive a Blob before it can start the destination
+	 * upload.
 	 */
 	downloadFileToBlob(remotePath: string, fileEntry: RDRemoteFileRef): Promise<Blob> {
 		const size = Number((fileEntry && fileEntry.size) || 0);
@@ -1025,7 +888,6 @@ export class RDFileTransfer {
 		}
 		return new Promise((resolve, reject) => {
 			const id = this.downloadFile(remotePath, fileEntry, {
-				forceBuffer: true,
 				captureBlob: true,
 				silent: true,
 				captureResolve: resolve,
@@ -1038,7 +900,7 @@ export class RDFileTransfer {
 
 	/**
 	 * Upload a file to remote
-	 * @param file - Browser File object (or the desktop's native file)
+	 * @param file - Browser File object
 	 * @param remotePath - Remote destination directory
 	 * @returns Transfer ID
 	 */
@@ -1128,12 +990,6 @@ export class RDFileTransfer {
 			this._sendMessage(this._proto.buildFileCancel(id));
 		} catch {
 			/* ignore */
-		}
-		if (transfer.type === 'download' && transfer.downloadHandle) {
-			LocalFiles.abortDownload(transfer.downloadHandle, true).catch(() => {
-				/* ignore */
-			});
-			transfer.downloadHandle = null;
 		}
 		this._pendingOverwrite.delete(id);
 		this._transfers.delete(id);
@@ -1262,38 +1118,6 @@ export class RDFileTransfer {
 	}
 
 	/**
-	 * Download a remote folder tree as one folder job.
-	 * @param remotePath - Parent directory of the folder
-	 * @param folderEntry - { name, isDir }
-	 * @param localRoot - Absolute local destination directory (parent)
-	 * @returns Folder job id
-	 */
-	downloadFolder(
-		remotePath: string | null | undefined,
-		folderEntry: RDFolderEntry | null | undefined,
-		localRoot: string | null | undefined
-	): number {
-		if (!this._enabled || !folderEntry || !localRoot) return -1;
-		const id = this._nextId++;
-		const job: RDFolderDownloadJob = {
-			id: id,
-			type: 'download',
-			isFolder: true,
-			fileName: folderEntry.name,
-			fileSize: 0,
-			transferred: 0,
-			status: 'queued',
-			remotePath: remotePath || '',
-			folderEntry: folderEntry,
-			localRoot: localRoot,
-			currentFile: null,
-			childId: null
-		};
-		this._enqueueFolderJob(job);
-		return id;
-	}
-
-	/**
 	 * Download a remote folder tree in the browser: every file of it is
 	 * fetched through the file transfer session, then the folder is saved as
 	 * one ZIP archive (<name>.zip, into the sheet's local folder when one is
@@ -1316,10 +1140,8 @@ export class RDFileTransfer {
 			status: 'queued',
 			remotePath: remotePath || '',
 			folderEntry: folderEntry,
-			localRoot: '',
 			currentFile: null,
-			childId: null,
-			asZip: true
+			childId: null
 		});
 		return id;
 	}
@@ -1511,11 +1333,7 @@ export class RDFileTransfer {
 				job.currentFile = rel;
 				this._emitFolderProgress(job);
 
-				let file = item.file || null;
-				if (!file && item.path) {
-					const info = await desktopInvoke('desktop_open_file', { path: item.path });
-					file = LocalFiles.createNativeUploadFile(info);
-				}
+				const file = item.file;
 				if (!file) {
 					// Can't open it locally for the upload: leave it out and carry
 					// on, as for a file the device refuses (#1464).
@@ -1623,7 +1441,7 @@ export class RDFileTransfer {
 	}
 
 	/** Fetch a remote folder into memory and save it as <name>.zip (downloadFolderAsZip) */
-	async _runZipFolderDownload(job: RDFolderDownloadJob): Promise<void> {
+	async _runFolderDownload(job: RDFolderDownloadJob): Promise<void> {
 		job.startTime = Date.now();
 		const name = job.folderEntry.name;
 		const remoteFolder = RDFileTransfer.buildRemoteFilePath(job.remotePath || '', name);
@@ -1650,7 +1468,6 @@ export class RDFileTransfer {
 					folderJobId: job.id,
 					silent: true,
 					localFileName: item.relativePath,
-					forceBuffer: true,
 					captureBlob: true,
 					captureResolve: (blob) => {
 						data = blob;
@@ -1691,109 +1508,6 @@ export class RDFileTransfer {
 			if (!(await this._saveBlob(job.id, name + '.zip', zip))) {
 				job.status = 'error';
 				return this._finishFolderJob(job, false);
-			}
-			this._finishFolderJob(job, true);
-		} catch (err) {
-			if (isCancelled(job)) return this._finishFolderJob(job, false);
-			job.status = 'error';
-			this._emit('file_transfer_error', {
-				id: job.id,
-				fileName: job.fileName,
-				error: errorMessage(err) || String(err),
-				resumable: false,
-				type: 'download',
-				isFolder: true,
-				currentFile: job.currentFile
-			} satisfies RDFileTransferErrorEvent);
-			this._finishFolderJob(job, false);
-		}
-	}
-
-	async _runFolderDownload(job: RDFolderDownloadJob): Promise<void> {
-		if (job.asZip) return this._runZipFolderDownload(job);
-		job.startTime = Date.now();
-		const remoteFolder = RDFileTransfer.buildRemoteFilePath(job.remotePath || '', job.folderEntry.name);
-		const localFolder = RDFileTransfer.joinLocalPath(job.localRoot, job.folderEntry.name);
-		try {
-			if (LocalFiles.isDesktopBridge()) {
-				await desktopInvoke('desktop_mkdir_p', { path: localFolder });
-			}
-
-			job.currentFile = '';
-			this._emit('file_transfer_progress', {
-				id: job.id,
-				fileName: job.fileName,
-				fileSize: 0,
-				transferred: 0,
-				percent: 0,
-				type: 'download',
-				isFolder: true,
-				phase: 'transferring',
-				currentFile: '…'
-			} satisfies RDFileTransferProgressEvent);
-
-			const tree = await this._expandRemoteFolder(remoteFolder);
-			if (isCancelled(job)) return this._finishFolderJob(job, false);
-			job.fileSize = tree.totalSize;
-			this._emitFolderProgress(job);
-			job.skippedChildren = [];
-			let savedFiles = 0;
-
-			for (const dir of tree.dirs) {
-				if (isCancelled(job)) return this._finishFolderJob(job, false);
-				const localDir = RDFileTransfer.joinLocalPath(localFolder, dir.relativePath);
-				await desktopInvoke('desktop_mkdir_p', { path: localDir });
-			}
-
-			for (const item of tree.files) {
-				if (isCancelled(job)) return this._finishFolderJob(job, false);
-				job.currentFile = item.relativePath;
-				this._emitFolderProgress(job);
-
-				const localParent = RDFileTransfer.joinLocalPath(
-					localFolder,
-					item.relativePath.includes('/') ? item.relativePath.replace(/\/[^/]+$/, '') : ''
-				);
-				if (localParent && localParent !== localFolder) {
-					await desktopInvoke('desktop_mkdir_p', { path: localParent });
-				}
-				const absolutePath = RDFileTransfer.joinLocalPath(localFolder, item.relativePath);
-
-				job._lastChildError = null;
-				const childId = this.downloadFile(item.parentPath, item.entry, {
-					absolutePath: absolutePath,
-					folderJobId: job.id,
-					silent: true,
-					localFileName: item.relativePath
-				});
-				job.childId = childId;
-				const ok = await this._waitForChildTransfer(childId);
-				job.childId = null;
-				if (isCancelled(job)) return this._finishFolderJob(job, false);
-				if (!ok) {
-					// Only a file the device refused for itself (its own error) is
-					// left out; a dropped connection, a timeout or a disk error ends
-					// the whole job, as before (#1464).
-					if (job._lastChildError == null) {
-						throw new Error('Failed to download ' + item.relativePath);
-					}
-					job.skippedChildren.push({
-						name: item.relativePath,
-						reason: this._leftOutCode(job._lastChildError, false)
-					});
-					continue;
-				}
-				savedFiles++;
-				job.transferred += Number(item.size || 0);
-				this._emitFolderProgress(job);
-				await new Promise((r) => {
-					setTimeout(r, 0);
-				});
-			}
-
-			if (savedFiles === 0 && job.skippedChildren.length > 0) {
-				// Every file was left out: nothing was written, only the message (#1464).
-				return this._failFolderJobLeftOut(job);
 			}
 			this._finishFolderJob(job, true);
 		} catch (err) {
@@ -2112,29 +1826,9 @@ export class RDFileTransfer {
 			} satisfies RDFileTransferProgressEvent);
 		};
 
-		const flushWriteBatch = (): Promise<unknown> => {
-			if (!transfer._writeBatch || !transfer._writeBatch.length) {
-				return Promise.resolve();
-			}
-			const parts = transfer._writeBatch;
-			transfer._writeBatch = [];
-			transfer._writeBatchLen = 0;
-			let total = 0;
-			for (const part of parts) total += part.length;
-			const merged = new Uint8Array(total);
-			let off = 0;
-			for (const part of parts) {
-				merged.set(part, off);
-				off += part.length;
-			}
-			return LocalFiles.writeDownload(transfer.downloadHandle, merged).then(() => {
-				transfer.savedBytes += total;
-			});
-		};
-
-		const maybeEmitProgress = (force: boolean): void => {
+		const maybeEmitProgress = (): void => {
 			const now = Date.now();
-			if (!force && transfer._lastProgressEmit && now - transfer._lastProgressEmit < this.PROGRESS_EMIT_MS) {
+			if (transfer._lastProgressEmit && now - transfer._lastProgressEmit < this.PROGRESS_EMIT_MS) {
 				return;
 			}
 			transfer._lastProgressEmit = now;
@@ -2143,37 +1837,11 @@ export class RDFileTransfer {
 
 		const applyBlock = (data: Uint8Array | null | undefined): void => {
 			const bytes = data && data.length ? (data instanceof Uint8Array ? data : new Uint8Array(data)) : null;
-			if (transfer.streamDownload && transfer.downloadHandle) {
-				transfer.writeChain = transfer.writeChain
-					.then(() => {
-						if (!bytes || !bytes.length) {
-							maybeEmitProgress(false);
-							return null;
-						}
-						if (!transfer._writeBatch) {
-							transfer._writeBatch = [];
-							transfer._writeBatchLen = 0;
-						}
-						transfer._writeBatch.push(bytes);
-						transfer._writeBatchLen = (transfer._writeBatchLen || 0) + bytes.length;
-						transfer.receivedBytes += bytes.length;
-						const flush =
-							transfer._writeBatchLen >= this.DOWNLOAD_WRITE_BATCH ? flushWriteBatch() : Promise.resolve();
-						return flush.then(() => {
-							maybeEmitProgress(false);
-						});
-					})
-					.catch((err: unknown) => {
-						this._failTransfer(id, 'Failed to write download: ' + (errorMessage(err) || String(err)));
-					});
-				return;
-			}
 			if (bytes && bytes.length) {
-				if (!transfer.blocks) transfer.blocks = [];
 				transfer.blocks.push(bytes);
 				transfer.receivedBytes += bytes.length;
 			}
-			maybeEmitProgress(false);
+			maybeEmitProgress();
 		};
 
 		const raw = block.data;
@@ -2255,7 +1923,7 @@ export class RDFileTransfer {
 		if (transfer.type === 'download') {
 			if (transfer.captureBlob) {
 				try {
-					const blob = new Blob(blobParts(transfer.blocks || []), { type: 'application/octet-stream' });
+					const blob = new Blob(blobParts(transfer.blocks), { type: 'application/octet-stream' });
 					if (typeof transfer.captureResolve === 'function') {
 						transfer.captureResolve(blob);
 					}
@@ -2265,51 +1933,6 @@ export class RDFileTransfer {
 					if (typeof transfer.captureReject === 'function') transfer.captureReject(err);
 				}
 				finishComplete();
-				return;
-			}
-			if (transfer.streamDownload && transfer.downloadHandle) {
-				if (!folderJobId) {
-					this._emit('file_transfer_progress', {
-						id: id,
-						fileName: transfer.fileName,
-						fileSize: transfer.fileSize,
-						transferred: transfer.receivedBytes,
-						percent: 100,
-						type: 'download',
-						phase: 'saving'
-					} satisfies RDFileTransferProgressEvent);
-				}
-				transfer.writeChain
-					.then(() => {
-						// Flush any pending batched chunks before finish.
-						if (transfer._writeBatch && transfer._writeBatch.length) {
-							const parts = transfer._writeBatch;
-							transfer._writeBatch = [];
-							transfer._writeBatchLen = 0;
-							let total = 0;
-							for (const part of parts) total += part.length;
-							const merged = new Uint8Array(total);
-							let off = 0;
-							for (const part of parts) {
-								merged.set(part, off);
-								off += part.length;
-							}
-							return LocalFiles.writeDownload(transfer.downloadHandle, merged).then(() => {
-								transfer.savedBytes += total;
-							});
-						}
-						return null;
-					})
-					.then(() => {
-						return LocalFiles.finishDownload(transfer.downloadHandle);
-					})
-					.then(() => {
-						transfer.downloadHandle = null;
-						finishComplete();
-					})
-					.catch((err: unknown) => {
-						this._failTransfer(id, 'Failed to save file: ' + (errorMessage(err) || String(err)));
-					});
 				return;
 			}
 			if (!folderJobId) {
@@ -2390,12 +2013,6 @@ export class RDFileTransfer {
 			transfer.resumable =
 				!transfer.folderJobId &&
 				((transfer.type === 'download' ? transfer.receivedBytes : transfer.sentBytes) || 0) > 0;
-			if (transfer.type === 'download' && transfer.downloadHandle) {
-				LocalFiles.abortDownload(transfer.downloadHandle, !transfer.resumable).catch(() => {
-					/* ignore */
-				});
-				if (!transfer.resumable) transfer.downloadHandle = null;
-			}
 			if (typeof transfer._folderWait === 'function') {
 				this._noteFolderChildError(transfer, error.error || 'Unknown error');
 				const resolve = transfer._folderWait;
@@ -2453,34 +2070,6 @@ export class RDFileTransfer {
 		const file = transfer.file;
 		if (!file) return;
 
-		const decodeChunkPayload = (payload: unknown): Uint8Array => {
-			return LocalFiles.coerceBinaryPayload(payload);
-		};
-
-		const readSlice = async (offset: number, end: number): Promise<Uint8Array> => {
-			if (file.__rdNativeHandle) {
-				const length = end - offset;
-				const invoke = tauriInvoke();
-				const payload = await (invoke
-					? invoke('desktop_read_file_chunk', {
-							handle: file.__rdNativeHandle,
-							offset: offset,
-							length: length
-						})
-					: Promise.reject(new Error('Desktop bridge unavailable')));
-				const bytes = decodeChunkPayload(payload);
-				// Desktop returns base64; a missed decode produces length-0 and remote 0 KB shells.
-				if (length > 0 && (!bytes || bytes.length === 0) && offset < file.size) {
-					throw new Error(
-						'Empty file chunk at offset ' + offset + ' (desktop IPC decode failed or file unreadable)'
-					);
-				}
-				return bytes;
-			}
-			const slice = file.slice(offset, end);
-			return new Uint8Array(await slice.arrayBuffer());
-		};
-
 		try {
 			let offset = Math.max(0, Number(startOffset || 0));
 			let blkId = RDFileTransfer.computeOffsetBlk(offset, this.BLOCK_SIZE);
@@ -2488,8 +2077,8 @@ export class RDFileTransfer {
 
 			while (offset < file.size && transfer.status === 'transferring') {
 				const end = Math.min(offset + this.BLOCK_SIZE, file.size);
-				const raw = await readSlice(offset, end);
-				if (end - offset > 0 && (!raw || raw.length === 0)) {
+				const raw = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+				if (end - offset > 0 && raw.length === 0) {
 					throw new Error('Upload read returned empty data at offset ' + offset);
 				}
 				const packed = await this._tryCompressBlock(raw, file.name, transfer);
@@ -2533,15 +2122,6 @@ export class RDFileTransfer {
 			// Send done
 			if (transfer.status === 'transferring') {
 				this._sendMessage(this._proto.buildFileDone(transfer.id, transfer.fileNum));
-			}
-
-			const invoke = tauriInvoke();
-			if (file.__rdNativeHandle && invoke) {
-				invoke('desktop_release_file_handles', {
-					handles: [file.__rdNativeHandle]
-				}).catch(() => {
-					/* ignore */
-				});
 			}
 		} catch (err) {
 			transfer.status = 'error';
@@ -2613,11 +2193,8 @@ export class RDFileTransfer {
 	 * the save failed, after its file_transfer_error.
 	 */
 	_triggerDownload(transfer: RDDownloadTransfer): Promise<boolean> {
-		if (transfer.streamDownload) return Promise.resolve(true);
-		const blocks = transfer.blocks || [];
-
 		try {
-			const blob = new Blob(blobParts(blocks), { type: 'application/octet-stream' });
+			const blob = new Blob(blobParts(transfer.blocks), { type: 'application/octet-stream' });
 			return this._saveBlob(transfer.id, transfer.fileName, blob);
 		} catch (err) {
 			this._emit('file_transfer_error', {

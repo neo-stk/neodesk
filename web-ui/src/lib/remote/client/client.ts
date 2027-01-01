@@ -16,7 +16,6 @@ import { fieldOf } from './fields.ts';
 import { ConnectionLogins } from './login-identity.ts';
 import { RDAudio } from './audio.ts';
 import { RDClipboard } from './clipboard.ts';
-import { RDCliprdr } from './cliprdr.ts';
 import { RDConnection } from './connection.ts';
 import { RDConnectionParams, type RDConnectionSettings } from './connection-params.ts';
 import { RDCrypto, type LoginAnswer } from './crypto.ts';
@@ -38,7 +37,6 @@ import { RDVideo } from './video.ts';
 import type {
 	AudioFrame,
 	Clipboard,
-	Cliprdr,
 	FileAction,
 	FileResponse,
 	IClipboard,
@@ -1342,12 +1340,6 @@ export class RDSession {
 			this.fileTransfer.handleFileResponse(msg.fileResponse);
 			return;
 		}
-
-		// Cliprdr file clipboard (Explorer copy → remote paste on desktop)
-		if (msg.cliprdr) {
-			void this._handleCliprdr(msg.cliprdr);
-			return;
-		}
 	}
 
 	// ---- Specific Message Handlers ----
@@ -1820,10 +1812,6 @@ export class RDSession {
 
 		this._advertiseSupportedEncoding();
 
-		if (RDCliprdr.isSupported()) {
-			void RDCliprdr.initClient(this);
-		}
-
 		// Start ping interval
 		this._pingInterval = setInterval(() => {
 			if (this._state === 'streaming') {
@@ -1988,17 +1976,13 @@ export class RDSession {
 	 */
 	_sendPeerMessage(msgObj: MessageInit): void {
 		if (!this.proto.loaded) {
-			if (msgObj && (msgObj.clipboard || msgObj.cliprdr)) {
-				console.warn('[RDSession] Dropped clipboard/cliprdr message — proto not loaded yet');
+			if (msgObj && msgObj.clipboard) {
+				console.warn('[RDSession] Dropped clipboard message — proto not loaded yet');
 			}
 			return;
 		}
-		if (msgObj && (msgObj.clipboard || msgObj.cliprdr)) {
-			this._debugRelay(
-				'[RDSession] Sending',
-				msgObj.clipboard ? 'clipboard' : 'cliprdr.' + Object.keys(msgObj.cliprdr ?? {})[0],
-				msgObj
-			);
+		if (msgObj && msgObj.clipboard) {
+			this._debugRelay('[RDSession] Sending clipboard', msgObj);
 		}
 
 		// Step 1: Serialize to raw protobuf bytes (no frame header)
@@ -2118,10 +2102,6 @@ export class RDSession {
 		if (this._rendezvousDecoder) {
 			this._rendezvousDecoder.reset();
 		}
-		if (RDCliprdr.isSupported()) {
-			RDCliprdr.stopPolling(this);
-			void RDCliprdr.clearLocalCache();
-		}
 	}
 
 	// ---- Public Utility Methods ----
@@ -2193,11 +2173,6 @@ export class RDSession {
 				await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
 			}
 		}
-	}
-
-	_handleCliprdr(cliprdr: Cliprdr): void {
-		if (!RDCliprdr.isSupported()) return;
-		void RDCliprdr.handleMessage(this, cliprdr);
 	}
 
 	/**
