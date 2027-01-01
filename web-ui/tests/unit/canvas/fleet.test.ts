@@ -38,7 +38,6 @@ import {
 	taskNumbers,
 	taskProblem,
 	taskSchedule,
-	urlForTab,
 	withoutTaskFor
 } from '../../../src/lib/canvas/fleet.ts';
 
@@ -57,7 +56,6 @@ describe('tabs', () => {
 		expect(tabFrom('builder')).toBe('builder');
 		expect(tabFrom('nope')).toBe('resources');
 		expect(tabFrom(null)).toBe('resources');
-		expect(urlForTab(new URL('http://x/fleet?a=1'), 'compliance').search).toBe('?a=1&tab=compliance');
 	});
 });
 

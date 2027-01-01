@@ -13,20 +13,9 @@
 
 import * as v from 'valibot';
 import { api, request, TimeMsOr0, wrapped } from './client.ts';
-import { Str } from './lists.ts';
+import { Num, Str } from './lists.ts';
 
 const enc = encodeURIComponent;
-
-const Int = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => {
-			const x = Number(n);
-			return Number.isFinite(x) ? x : 0;
-		})
-	),
-	0
-);
 
 export const WINDOW_STATES = ['running', 'grace', 'upcoming', 'over'] as const;
 export type WindowState = (typeof WINDOW_STATES)[number];
@@ -43,11 +32,11 @@ export const Window = v.looseObject({
 	ends_at: TimeMsOr0,
 	days: v.optional(v.nullable(v.array(v.string())), []),
 	start_time: Str,
-	duration_minutes: Int,
+	duration_minutes: Num,
 	cron: Str,
 	/** The window's own zone; '' for the server's */
 	time_zone: Str,
-	grace_minutes: Int,
+	grace_minutes: Num,
 	/** '' (made on the Automation page), devices (device list) or fleet_task */
 	source: Str,
 	created_by: Str,
@@ -58,9 +47,9 @@ export const Window = v.looseObject({
 	run_starts_at: TimeMsOr0,
 	run_ends_at: TimeMsOr0,
 	/** How many devices it holds now; -1 for the whole server */
-	devices: Int,
+	devices: Num,
 	/** How many alerts it held */
-	held: Int,
+	held: Num,
 	can_edit: v.optional(v.boolean(), false)
 });
 export type MaintenanceWindow = v.InferOutput<typeof Window>;
@@ -144,7 +133,7 @@ export const HeldDevice = v.looseObject({
 	/** The run is over and the grace time runs */
 	grace: v.optional(v.boolean(), false),
 	/** The window's grace time in minutes */
-	grace_minutes: Int,
+	grace_minutes: Num,
 	/** The account may end the run now (Manage devices, sees every device of the window) */
 	can_end: v.optional(v.boolean(), false),
 	/** The account may extend the run (not a fleet task's open window) */

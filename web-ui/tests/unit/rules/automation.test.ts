@@ -12,8 +12,7 @@ import {
 	severityTone,
 	tabFrom,
 	truncate,
-	unitKey,
-	urlForTab
+	unitKey
 } from '../../../src/lib/rules/automation.ts';
 
 const rule = (over: Partial<AlertRule> = {}): AlertRule => ({
@@ -43,13 +42,6 @@ describe('tabs in the URL', () => {
 		// Without device.connect there is no commands tab
 		expect(tabFrom('commands', false)).toBe('rules');
 		expect(tabFrom('alerts', false)).toBe('alerts');
-	});
-
-	test('rules drops the parameter, the others set it, other parameters stay', () => {
-		const url = new URL('http://x/app/automation?tab=alerts&q=1');
-		expect(urlForTab(url, 'rules').search).toBe('?q=1');
-		expect(urlForTab(url, 'commands').searchParams.get('tab')).toBe('commands');
-		expect(urlForTab(url, 'commands').searchParams.get('q')).toBe('1');
 	});
 });
 

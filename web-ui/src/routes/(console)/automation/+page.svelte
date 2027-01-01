@@ -18,7 +18,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
 	import {
 		acknowledgeAlert,
 		deleteRule,
@@ -73,7 +72,6 @@
 		severityTone,
 		tabFrom,
 		truncate,
-		urlForTab,
 		type AutomationTab
 	} from '#lib/rules/automation.ts';
 	import { quietSummary } from '#lib/maintenance/quiet-hours.ts';
@@ -109,6 +107,7 @@
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { keepTab } from '#lib/util/tab-url.ts';
 	import CommandDialog from './CommandDialog.svelte';
 	import CommandSheet from './CommandSheet.svelte';
 	import DeviceMutes from './DeviceMutes.svelte';
@@ -140,8 +139,7 @@
 
 	function selectTab(id: string) {
 		tab = tabFrom(id, canCommand, canMaintenance);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL with ?tab=
-		replaceState(urlForTab(new URL(location.href), tab), page.state);
+		keepTab(tab, 'rules');
 	}
 
 	// Each tab loads its list when it opens (again on every switch, as before)

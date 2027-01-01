@@ -15,6 +15,7 @@
  *   for devices from before versions
  */
 import nacl from 'tweetnacl';
+import { fieldOf } from './fields.ts';
 import type { IdPk } from './generated/protos.ts';
 import { KX_VERSION_HYBRID, kx2Initiate, kxOffered, kxVersionFor, splitSessionKeys } from './kx.ts';
 
@@ -73,10 +74,6 @@ export type RDPeerCheck =
 export interface RDDecryptSpec {
 	plaintext: Uint8Array;
 	seq: number;
-}
-
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null && 'message' in err ? err.message : undefined;
 }
 
 /**
@@ -247,7 +244,7 @@ export class RDCrypto {
 				kemPk: new Uint8Array(idPk.ndKemPk ?? [])
 			};
 		} catch (err) {
-			console.warn('[RDCrypto] Failed to decode IdPk:', errorMessage(err));
+			console.warn('[RDCrypto] Failed to decode IdPk:', fieldOf(err, 'message'));
 			return null;
 		}
 	}
@@ -335,7 +332,7 @@ export class RDCrypto {
 		try {
 			return nacl.sign.detached.verify(payload, signature, keyBytes);
 		} catch (err) {
-			console.warn('[RDCrypto] Ed25519 verification error:', errorMessage(err));
+			console.warn('[RDCrypto] Ed25519 verification error:', fieldOf(err, 'message'));
 			return false;
 		}
 	}

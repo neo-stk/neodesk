@@ -2,10 +2,10 @@
  * RustDesk-style centered file transfer modal for Web Remote.
  */
 import { formatBytes, formatPercent } from '#lib/i18n/format.ts';
-import { RDDesktopDnd } from './desktop-dnd.ts';
+import { fieldOf } from './fields.ts';
 import { RDFileTransfer } from './filetransfer.ts';
 import { LocalFiles, type LocalEntry, type LocalWalk, type NativeUploadFile } from './local-files.ts';
-import { page, tauriInvoke } from './page.ts';
+import { page } from './page.ts';
 
 /** A file to upload: one the browser gave, or one the desktop shell opened */
 export type FileSheetUpload = File | NativeUploadFile;
@@ -130,15 +130,6 @@ function escapeHtml(s: unknown): string {
 		.replace(/"/g, '&quot;');
 }
 
-function formatSize(bytes: number): string {
-	return formatBytes(bytes);
-}
-
-/** A field of a caught value (undefined when it has none) */
-function errorField(err: unknown, key: 'name' | 'message'): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, key) : undefined;
-}
-
 /**
  * An element of the sheet's own markup. It is always there; the code reads
  * it without a check, so a missing one throws.
@@ -175,10 +166,8 @@ export class FileTransferModal {
 	/** The clients the sheet listens to; each is wired once and counts only while the sheet shows its session */
 	_wiredClients: WeakSet<FileSheetClient>;
 	_remoteReady: boolean;
-	_pendingNativePaths: string[] | null;
 	_contextMenu: HTMLDivElement | null;
 	_queuePaintTimer: ReturnType<typeof setTimeout> | null;
-	_queuePaintPending: boolean;
 	_activeOverwrite: FileSheetTransferEvent | null;
 	_overwriteQueue: FileSheetTransferEvent[];
 
@@ -194,10 +183,8 @@ export class FileTransferModal {
 		this._transferMeta = new Map();
 		this._wiredClients = new WeakSet();
 		this._remoteReady = false;
-		this._pendingNativePaths = null;
 		this._contextMenu = null;
 		this._queuePaintTimer = null;
-		this._queuePaintPending = false;
 		this._activeOverwrite = null;
 		this._overwriteQueue = [];
 	}
@@ -342,7 +329,7 @@ export class FileTransferModal {
 						this._uploadNativeFiles(files);
 					})
 					.catch((e: unknown) => {
-						if (e && errorField(e, 'message') !== 'AbortError') console.warn('[FileModal]', e);
+						if (e && fieldOf(e, 'message') !== 'AbortError') console.warn('[FileModal]', e);
 					});
 				return;
 			}
@@ -456,11 +443,6 @@ export class FileTransferModal {
 			} else {
 				this._updateDropzoneTarget();
 			}
-		}
-		if (enabled && this._pendingNativePaths && this._pendingNativePaths.length) {
-			const pending = this._pendingNativePaths;
-			this._pendingNativePaths = null;
-			this.uploadNativePaths(pending);
 		}
 	}
 
@@ -622,9 +604,7 @@ export class FileTransferModal {
 				/* ignore */
 			}
 		}
-		if (typeof ft.browseDir === 'function') {
-			ft.browseDir('');
-		}
+		ft.browseDir('');
 		this._paintTransferQueue();
 		if (typeof ft.pendingOverwrites === 'function') {
 			for (const prompt of ft.pendingOverwrites()) {
@@ -642,16 +622,11 @@ export class FileTransferModal {
 		this._hideDragOverlay();
 		this._hideContextMenu();
 		this._hideOverwriteDialog();
-		this._pendingNativePaths = null;
 		document.getElementById('btn-file-transfer')?.classList.remove('active');
 		if (this._session && this._session.client && this._session.client.fileTransfer) {
 			this._session.client.fileTransfer._saveDownload = null;
 		}
-		try {
-			document.dispatchEvent(new CustomEvent('rd-file-sheet-closed'));
-		} catch {
-			/* old browsers */
-		}
+		document.dispatchEvent(new CustomEvent('rd-file-sheet-closed'));
 	}
 
 	isOpen(): boolean {
@@ -755,7 +730,7 @@ export class FileTransferModal {
 			this._syncSaveDownloadHook();
 			this._updateLocalToolbarState();
 		} catch (e) {
-			if (errorField(e, 'name') !== 'AbortError' && errorField(e, 'message') !== 'unsupported')
+			if (fieldOf(e, 'name') !== 'AbortError' && fieldOf(e, 'message') !== 'unsupported')
 				console.warn('[FileModal]', e);
 		}
 	}
@@ -811,7 +786,7 @@ export class FileTransferModal {
 				escapeHtml(entry.name) +
 				'</span>' +
 				'<span class="ft-row-size">' +
-				(entry.isDir ? '' : formatSize(entry.size)) +
+				(entry.isDir ? '' : formatBytes(entry.size)) +
 				'</span>';
 			row.addEventListener('click', () => {
 				if (entry.isDir) {
@@ -929,7 +904,7 @@ export class FileTransferModal {
 				escapeHtml(entry.name) +
 				'</span>' +
 				'<span class="ft-row-size">' +
-				(entry.isDir ? '' : formatSize(entry.size)) +
+				(entry.isDir ? '' : formatBytes(entry.size)) +
 				'</span>';
 			row.addEventListener('click', () => {
 				if (entry.isDir) {
@@ -1189,12 +1164,7 @@ export class FileTransferModal {
 		const ft = this._session?.client?.fileTransfer;
 		if (!ft || !entry || !entry.isDir || !this._remoteReady) return;
 		try {
-			let walk = await this._local.walkFolder(entry);
-			if (!walk || (!walk.files.length && !walk.dirs.length)) {
-				// Empty folder — still create remote root
-				walk = walk || { rootName: entry.name, dirs: [], files: [] };
-				walk.rootName = walk.rootName || entry.name;
-			}
+			const walk = await this._local.walkFolder(entry);
 			ft.uploadFolder?.(walk, ft.currentPath || '');
 		} catch (e) {
 			console.warn('[FileModal] folder upload failed:', e);
@@ -1213,51 +1183,6 @@ export class FileTransferModal {
 		for (const file of files) {
 			if (file) ft.uploadFile(file, ft.currentPath || '');
 		}
-	}
-
-	uploadNativePaths(paths: string[] | null | undefined): void {
-		if (!paths || !paths.length) return;
-		if (!this._remoteReady) {
-			this._pendingNativePaths = (this._pendingNativePaths || []).concat(paths);
-			return;
-		}
-		if (!LocalFiles.isDesktopBridge()) {
-			RDDesktopDnd.openPaths(paths)
-				.then((files) => {
-					this._uploadNativeFiles(files);
-				})
-				.catch((e: unknown) => {
-					console.warn('[FileModal] native drop upload failed:', e);
-				});
-			return;
-		}
-
-		const ft = this._session && this._session.client && this._session.client.fileTransfer;
-		if (!ft) return;
-
-		// Classify each path: files upload directly; directories become folder jobs.
-		let chain: Promise<unknown> = Promise.resolve();
-		paths.forEach((path) => {
-			chain = chain.then(() => {
-				return LocalFiles.walkDesktopPath(path).then((walk) => {
-					if (walk.isFile && walk.files.length === 1) {
-						const invoke = tauriInvoke();
-						if (!invoke) throw new TypeError('No desktop bridge');
-						return invoke('desktop_open_file', {
-							path: walk.files[0]?.path
-						}).then((info) => {
-							const file = LocalFiles.createNativeUploadFile(info);
-							if (file) ft.uploadFile(file, ft.currentPath || '');
-						});
-					}
-					walk.rootName = walk.rootName || path.split(/[\\/]/).pop() || 'folder';
-					ft.uploadFolder?.(walk, ft.currentPath || '');
-				});
-			});
-		});
-		chain.catch((e: unknown) => {
-			console.warn('[FileModal] native drop upload failed:', e);
-		});
 	}
 
 	_downloadSelectedRemote(): void {
@@ -1282,9 +1207,8 @@ export class FileTransferModal {
 					localRoot = this._local.currentPath;
 				} else {
 					const picked = await LocalFiles.pickFolder();
-					const pickedPath =
-						typeof picked === 'object' && picked !== null ? Reflect.get(picked, 'path') : undefined;
-					if (!picked || !pickedPath) return;
+					const pickedPath = fieldOf(picked, 'path');
+					if (!pickedPath) return;
 					localRoot = String(pickedPath);
 				}
 			} else {
@@ -1295,8 +1219,7 @@ export class FileTransferModal {
 			}
 			ft.downloadFolder?.(ft.currentPath || '', entry, localRoot);
 		} catch (e) {
-			if (e && errorField(e, 'message') !== 'AbortError')
-				console.warn('[FileModal] folder download failed:', e);
+			if (e && fieldOf(e, 'message') !== 'AbortError') console.warn('[FileModal] folder download failed:', e);
 		}
 	}
 
@@ -1342,7 +1265,7 @@ export class FileTransferModal {
 		}
 		let progress: string;
 		if (meta.total > 0) {
-			progress = `${formatPercent(meta.percent || 0)}, ${formatSize(meta.transferred)} / ${formatSize(meta.total)}`;
+			progress = `${formatPercent(meta.percent || 0)}, ${formatBytes(meta.transferred)} / ${formatBytes(meta.total)}`;
 		} else {
 			progress = t('remote.file_status_transferring', 'Transferring…');
 		}
@@ -1427,17 +1350,12 @@ export class FileTransferModal {
 				clearTimeout(this._queuePaintTimer);
 				this._queuePaintTimer = null;
 			}
-			this._queuePaintPending = false;
 			this._paintTransferQueue();
 			return;
 		}
-		if (this._queuePaintTimer) {
-			this._queuePaintPending = true;
-			return;
-		}
+		if (this._queuePaintTimer) return;
 		this._queuePaintTimer = setTimeout(() => {
 			this._queuePaintTimer = null;
-			this._queuePaintPending = false;
 			this._paintTransferQueue();
 		}, 150);
 	}
@@ -1621,14 +1539,9 @@ export class FileTransferModal {
 	}
 }
 
-try {
-	page().__fileTransferModal = new FileTransferModal();
-} catch (err) {
-	console.error('[FileModal] failed to initialize — clipboard/Cliprdr must still work:', err);
-	page().__fileTransferModal = null;
-}
+page().__fileTransferModal = new FileTransferModal();
 
-/** The sheet this module created when it loaded (null when that failed) */
+/** The sheet this module created when it loaded */
 export function fileTransferModal(): FileTransferModal | null {
 	return page().__fileTransferModal ?? null;
 }

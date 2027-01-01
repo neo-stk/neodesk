@@ -16,10 +16,8 @@
 		DLP_TYPES,
 		parseRules,
 		rulesText,
-		scopeList,
 		scopeText,
-		typeLabel,
-		typeOf
+		typeLabel
 	} from '#lib/rules/dataguard.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -39,6 +37,7 @@
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { splitCommas } from '#lib/util/lists.ts';
 
 	let {
 		policy,
@@ -50,7 +49,7 @@
 	const uid = $props.id();
 
 	const initial = untrack(() => {
-		const type = policy ? typeOf(policy) : 'usb';
+		const type = policy ? policy.policy_type : 'usb';
 		return {
 			name: policy?.name ?? '',
 			description: policy?.description ?? '',
@@ -70,7 +69,7 @@
 	});
 	let advancedOpen = $state(untrack(() => !!initial.rules));
 	/** "Only these devices": the policy covers the listed device IDs; else every device */
-	let someDevices = $state(untrack(() => scopeList(initial.scope).length > 0));
+	let someDevices = $state(untrack(() => splitCommas(initial.scope).length > 0));
 
 	/** File policies are the only ones whose events can carry file names (#1464) */
 	const isFileType = (type: string) => type === 'file_transfer' || type === 'file_type';
@@ -85,7 +84,7 @@
 				rules: rules === null ? t('dataguard.invalid_rules') : undefined,
 				action: v.action ? undefined : t('dataguard.action_required'),
 				scope:
-					someDevices && !scopeList(v.scope).length
+					someDevices && !splitCommas(v.scope).length
 						? tf('dataguard.devices_required', 'Add a device ID, or choose All devices.')
 						: undefined
 			};
@@ -96,7 +95,7 @@
 				description: v.description.trim(),
 				policy_type: v.policy_type,
 				action: v.action,
-				scope: (someDevices && scopeText(scopeList(v.scope))) || null,
+				scope: (someDevices && scopeText(splitCommas(v.scope))) || null,
 				rules: parseRules(v.rules) ?? [],
 				enabled: v.enabled,
 				show_file_names: isFileType(v.policy_type) && v.show_file_names
@@ -209,7 +208,7 @@
 					</p>
 					<ListEditor
 						id="{uid}-devices"
-						items={scopeList(form.values.scope)}
+						items={splitCommas(form.values.scope)}
 						onchange={(list) => (form.values.scope = scopeText(list))}
 						itemLabel={(n) => tf('dataguard.device_n', 'Device {n}', { n: formatNumber(n) })}
 						addLabel={tf('dataguard.add_device', 'Add a device')}

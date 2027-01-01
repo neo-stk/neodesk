@@ -24,8 +24,7 @@ import {
 	filterPolicies,
 	mergeOlderEvents,
 	parseRules,
-	rulesText,
-	typeOf
+	rulesText
 } from '../../../src/lib/rules/dataguard.ts';
 import {
 	changedCategories,
@@ -51,7 +50,6 @@ const policy = (over: Partial<DlpPolicy> = {}): DlpPolicy => ({
 	name: 'Block sticks',
 	description: 'No USB storage',
 	policy_type: 'usb',
-	type: '',
 	action: 'block',
 	scope: '',
 	enabled: true,
@@ -80,11 +78,6 @@ describe('data loss prevention', () => {
 		expect(parseRules(' [{"a":1}] ')).toEqual([{ a: 1 }]);
 		expect(parseRules('{"a":1}')).toBeNull();
 		expect(parseRules('[oops')).toBeNull();
-	});
-
-	test('older rows keep the type in "type"', () => {
-		expect(typeOf(policy())).toBe('usb');
-		expect(typeOf(policy({ policy_type: '', type: 'clipboard' }))).toBe('clipboard');
 	});
 
 	test('the policy search covers name, description, scope and the type label', () => {

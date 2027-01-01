@@ -9,18 +9,7 @@
 
 import * as v from 'valibot';
 import { api, Ok, wrapped } from './client.ts';
-import { Bool, List, Str } from './lists.ts';
-
-const Num = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => {
-			const x = Number(n ?? 0);
-			return Number.isFinite(x) ? x : 0;
-		})
-	),
-	0
-);
+import { Bool, List, Num, Str } from './lists.ts';
 
 /** The rules a member may have, as the apps number them */
 export const RULES = [1, 2, 3] as const;

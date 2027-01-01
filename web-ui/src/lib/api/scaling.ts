@@ -11,13 +11,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
-import { Str } from './lists.ts';
-
-const Num = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()])), 0),
-	v.transform((n) => Number(n ?? 0)),
-	v.transform((n) => (Number.isFinite(n) ? n : 0))
-);
+import { Num, Str } from './lists.ts';
 
 export const Relay = v.looseObject({
 	id: v.pipe(v.union([v.string(), v.number()]), v.transform(String)),

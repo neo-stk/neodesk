@@ -12,6 +12,7 @@
 import { formatBytes } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { RDCompress } from './compress.ts';
+import { fieldOf } from './fields.ts';
 import { LocalFiles } from './local-files.ts';
 import { debugLog } from './log.ts';
 import { page, tauriInvoke } from './page.ts';
@@ -380,13 +381,8 @@ interface RDPendingCreate {
 
 /** err.message as text, undefined when the caught value has none (the JS read err.message) */
 function errorMessage(err: unknown): string | undefined {
-	const message: unknown = typeof err === 'object' && err !== null ? Reflect.get(err, 'message') : undefined;
+	const message = fieldOf(err, 'message');
 	return message ? String(message) : undefined;
-}
-
-/** A field of a desktop command's answer; undefined when the answer is no object */
-function answerField(answer: unknown, key: string): unknown {
-	return typeof answer === 'object' && answer !== null ? Reflect.get(answer, key) : undefined;
 }
 
 /**
@@ -880,11 +876,11 @@ export class RDFileTransfer {
 								});
 							})
 							.then((result) => {
-								if (!result || !answerField(result, 'started') || !answerField(result, 'handle')) {
+								if (!result || !fieldOf(result, 'started') || !fieldOf(result, 'handle')) {
 									this._failTransfer(id, 'Download cancelled');
 									return;
 								}
-								transfer.downloadHandle = answerField(result, 'handle');
+								transfer.downloadHandle = fieldOf(result, 'handle');
 								startSend();
 							})
 							.catch((err: unknown) => {
@@ -1034,12 +1030,12 @@ export class RDFileTransfer {
 			};
 			LocalFiles.beginDownload(beginOpts)
 				.then((result) => {
-					if (!result || !answerField(result, 'started') || !answerField(result, 'handle')) {
+					if (!result || !fieldOf(result, 'started') || !fieldOf(result, 'handle')) {
 						this._failTransfer(id, 'Download cancelled');
 						return;
 					}
-					transfer.downloadHandle = answerField(result, 'handle');
-					const path = answerField(result, 'path');
+					transfer.downloadHandle = fieldOf(result, 'handle');
+					const path = fieldOf(result, 'path');
 					transfer.localPath = (typeof path === 'string' && path) || null;
 					startSend();
 				})

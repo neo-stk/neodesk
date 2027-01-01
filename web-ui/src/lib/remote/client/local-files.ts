@@ -4,6 +4,7 @@
  * RdClient desktop: native folder picker + path-based reads via Tauri.
  */
 import { bufferBytes } from './compress.ts';
+import { fieldOf } from './fields.ts';
 import { page, tauriInvoke } from './page.ts';
 
 /** The File System Access folder picker (Chrome and Edge); TypeScript's DOM lib does not have it */
@@ -64,11 +65,6 @@ export interface LocalWalk {
 	files: LocalWalkFile[];
 }
 
-/** A walked desktop path, which may also be a single file */
-export interface LocalPathWalk extends LocalWalk {
-	isFile: boolean;
-}
-
 /** A part of a NativeUploadFile, read from the desktop shell on demand */
 export interface NativeUploadSlice {
 	arrayBuffer(): Promise<ArrayBuffer>;
@@ -122,20 +118,15 @@ function desktopInvoke(cmd: string, args?: Record<string, unknown>): Promise<unk
 	return invoke(cmd, args || {});
 }
 
-/** A field of an answer of the desktop shell (undefined when the answer is no object) */
-function answerField(answer: unknown, key: string): unknown {
-	return typeof answer === 'object' && answer !== null ? Reflect.get(answer, key) : undefined;
-}
-
 /** A text field of a desktop answer ('' when it is missing) */
 function answerText(answer: unknown, key: string): string {
-	const value = answerField(answer, key);
+	const value = fieldOf(answer, key);
 	return value == null ? '' : String(value);
 }
 
 /** A path field of a desktop answer (undefined when it is missing) */
 function answerPath(answer: unknown, key: string): string | undefined {
-	const value = answerField(answer, key);
+	const value = fieldOf(answer, key);
 	return value == null ? undefined : String(value);
 }
 
@@ -206,20 +197,20 @@ function bytesToBase64(data: unknown): string {
  * @param info - { handle, name, size, modifiedTime|modified_time }
  */
 function createNativeUploadFile(info: unknown): NativeUploadFile | null {
-	if (!info || !answerField(info, 'handle')) return null;
+	if (!info || !fieldOf(info, 'handle')) return null;
 	const modified =
-		answerField(info, 'modifiedTime') != null
-			? answerField(info, 'modifiedTime')
-			: answerField(info, 'modified_time') != null
-				? Number(answerField(info, 'modified_time')) * 1000
+		fieldOf(info, 'modifiedTime') != null
+			? fieldOf(info, 'modifiedTime')
+			: fieldOf(info, 'modified_time') != null
+				? Number(fieldOf(info, 'modified_time')) * 1000
 				: 0;
 	return {
-		name: String(answerField(info, 'name') || 'file'),
-		size: Number(answerField(info, 'size') || 0),
+		name: String(fieldOf(info, 'name') || 'file'),
+		size: Number(fieldOf(info, 'size') || 0),
 		lastModified: Number(modified),
-		__rdNativeHandle: answerField(info, 'handle'),
+		__rdNativeHandle: fieldOf(info, 'handle'),
 		slice(start?: number, end?: number): NativeUploadSlice {
-			const handle = answerField(info, 'handle');
+			const handle = fieldOf(info, 'handle');
 			const offset = Math.max(0, Number(start || 0));
 			const length = Math.max(0, Number(end || 0) - offset);
 			return {
@@ -290,7 +281,7 @@ export class LocalFiles {
 	async pickRoot(): Promise<string> {
 		if (isDesktopBridge()) {
 			const folder = await desktopInvoke('desktop_pick_folder');
-			const folderPath = answerField(folder, 'path');
+			const folderPath = fieldOf(folder, 'path');
 			if (!folder || !folderPath) {
 				throw new Error('AbortError');
 			}
@@ -318,12 +309,10 @@ export class LocalFiles {
 			return answerList(desktopEntries).map((e): LocalEntry => ({
 				name: answerText(e, 'name'),
 				path: answerPath(e, 'path'),
-				isDir: !!answerField(e, 'isDir') || !!answerField(e, 'is_dir'),
-				size: Number(answerField(e, 'size') || 0),
+				isDir: !!fieldOf(e, 'isDir') || !!fieldOf(e, 'is_dir'),
+				size: Number(fieldOf(e, 'size') || 0),
 				modifiedTime: Number(
-					answerField(e, 'modifiedTime') != null
-						? answerField(e, 'modifiedTime')
-						: answerField(e, 'modified_time') || 0
+					fieldOf(e, 'modifiedTime') != null ? fieldOf(e, 'modifiedTime') : fieldOf(e, 'modified_time') || 0
 				)
 			}));
 		}
@@ -421,11 +410,9 @@ export class LocalFiles {
 			let rootName = entry.name || '';
 			answerList(walked).forEach((e) => {
 				const rel = String(
-					answerField(e, 'relativePath') != null
-						? answerField(e, 'relativePath')
-						: answerField(e, 'relative_path') || ''
+					fieldOf(e, 'relativePath') != null ? fieldOf(e, 'relativePath') : fieldOf(e, 'relative_path') || ''
 				);
-				const isDir = !!(answerField(e, 'isDir') || answerField(e, 'is_dir'));
+				const isDir = !!(fieldOf(e, 'isDir') || fieldOf(e, 'is_dir'));
 				if (rel === '') {
 					rootName = answerText(e, 'name') || rootName;
 					return;
@@ -442,11 +429,11 @@ export class LocalFiles {
 						name: answerText(e, 'name'),
 						path: answerPath(e, 'path'),
 						relativePath: rel,
-						size: Number(answerField(e, 'size') || 0),
+						size: Number(fieldOf(e, 'size') || 0),
 						modifiedTime: Number(
-							answerField(e, 'modifiedTime') != null
-								? answerField(e, 'modifiedTime')
-								: answerField(e, 'modified_time') || 0
+							fieldOf(e, 'modifiedTime') != null
+								? fieldOf(e, 'modifiedTime')
+								: fieldOf(e, 'modified_time') || 0
 						),
 						isDir: false
 					});
@@ -487,61 +474,6 @@ export class LocalFiles {
 		return { rootName: rootNameFsa, dirs: dirsFsa, files: filesFsa };
 	}
 
-	/** Walk an absolute desktop path (folder drop / pick). */
-	static async walkDesktopPath(path: string): Promise<LocalPathWalk> {
-		if (!isDesktopBridge() || !path) {
-			return { rootName: '', dirs: [], files: [], isFile: false };
-		}
-		const walked = answerList(await desktopInvoke('desktop_walk_paths', { path: path }));
-		const dirs: LocalWalkDir[] = [];
-		const files: LocalWalkFile[] = [];
-		let rootName = '';
-		let isFile = false;
-		walked.forEach((e) => {
-			const rel = String(
-				answerField(e, 'relativePath') != null
-					? answerField(e, 'relativePath')
-					: answerField(e, 'relative_path') || ''
-			);
-			const isDir = !!(answerField(e, 'isDir') || answerField(e, 'is_dir'));
-			if (rel === '' && isDir) {
-				rootName = answerText(e, 'name') || rootName;
-				return;
-			}
-			if (isDir) {
-				dirs.push({
-					name: answerText(e, 'name'),
-					path: answerPath(e, 'path'),
-					relativePath: rel,
-					isDir: true
-				});
-			} else {
-				if (walked.length === 1) {
-					isFile = true;
-					rootName = answerText(e, 'name') || rootName;
-				}
-				files.push({
-					name: answerText(e, 'name'),
-					path: answerPath(e, 'path'),
-					relativePath: rel || answerText(e, 'name'),
-					size: Number(answerField(e, 'size') || 0),
-					modifiedTime: Number(
-						answerField(e, 'modifiedTime') != null
-							? answerField(e, 'modifiedTime')
-							: answerField(e, 'modified_time') || 0
-					),
-					isDir: false
-				});
-			}
-		});
-		if (!rootName && files.length === 1 && dirs.length === 0) {
-			isFile = true;
-			rootName = files[0]?.name ?? '';
-		}
-		dirs.sort(byRelativePath);
-		return { rootName: rootName, dirs: dirs, files: files, isFile: isFile };
-	}
-
 	async saveDownload(fileName: string, blob: Blob): Promise<boolean> {
 		if (isDesktopBridge()) {
 			const buf = await blob.arrayBuffer();
@@ -550,7 +482,7 @@ export class LocalFiles {
 				file_name: fileName,
 				data: data
 			});
-			return !!(result && answerField(result, 'saved'));
+			return !!(result && fieldOf(result, 'saved'));
 		}
 		if (!this._currentHandle || !isFsAccessSupported()) return false;
 		try {

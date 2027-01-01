@@ -3,6 +3,7 @@
  * Provides bidirectional audio streaming from CDAP devices via WebSocket.
  * Decodes Opus/PCM audio and renders using Web Audio API.
  */
+import { fieldOf } from './fields.ts';
 import { page } from './page.ts';
 
 export interface CDAPAudioOptions {
@@ -49,11 +50,6 @@ interface CDAPAudioMessage {
 /** The parsed message's fields; a value that is not an object has none */
 function asMessage(value: unknown): CDAPAudioMessage {
 	return typeof value === 'object' && value !== null ? (value as CDAPAudioMessage) : {};
-}
-
-/** err.message as the JS read it: undefined when the caught value has none */
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, 'message') : undefined;
 }
 
 const activeSessions = new Map<string, CDAPAudioSession>();
@@ -357,7 +353,7 @@ function initMicrophone(session: CDAPAudioSession): void {
 			processor.connect(audioCtx.destination);
 		})
 		.catch((err: unknown) => {
-			console.warn('[CDAPAudio] Microphone access denied:', errorMessage(err));
+			console.warn('[CDAPAudio] Microphone access denied:', fieldOf(err, 'message'));
 		});
 }
 
