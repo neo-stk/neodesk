@@ -227,4 +227,9 @@ func TestKnownMeshWantsZerosAfterAShortID(t *testing.T) {
 	if known, err := gw.knownMesh(raw); err != nil || known {
 		t.Fatal("the group's id followed by other bytes was taken")
 	}
+	raw[40] = 0
+	raw[0]++
+	if known, err := gw.knownMesh(raw); err != nil || known {
+		t.Fatal("the id of no group was taken")
+	}
 }
