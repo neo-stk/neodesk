@@ -192,3 +192,29 @@ func TestLoadEnv_EntrypointDefaultIsNotExplicit(t *testing.T) {
 		t.Fatal("entrypoint-generated enrollment mode must not override panel state")
 	}
 }
+
+// TestNumbersFromTheEnvironment: a number the setting takes counts, anything
+// else leaves the value as it was.
+func TestNumbersFromTheEnvironment(t *testing.T) {
+	for _, c := range []struct {
+		name, value string
+		read        func(*Config) int
+		want        int
+	}{
+		{"RELAY_PORT", " 31117 ", func(c *Config) int { return c.RelayPort }, 31117},
+		{"RELAY_PORT", "-1", func(c *Config) int { return c.RelayPort }, DefaultConfig().RelayPort},
+		{"SIGNAL_RATE_LIMIT_PER_IP", "0", func(c *Config) int { return c.SignalRateLimitPerIP }, 0},
+		{"MESH_RATE_LIMIT", "0", func(c *Config) int { return c.MeshRateLimit }, DefaultConfig().MeshRateLimit},
+		{"MESH_RATE_LIMIT", "many", func(c *Config) int { return c.MeshRateLimit }, DefaultConfig().MeshRateLimit},
+		{"RELAY_MAX_CONNS_PER_IP", "-1", func(c *Config) int { return c.RelayMaxConnsIP }, -1},
+	} {
+		t.Run(c.name+"="+c.value, func(t *testing.T) {
+			t.Setenv(c.name, c.value)
+			cfg := DefaultConfig()
+			cfg.LoadEnv()
+			if got := c.read(cfg); got != c.want {
+				t.Errorf("got %d, want %d", got, c.want)
+			}
+		})
+	}
+}

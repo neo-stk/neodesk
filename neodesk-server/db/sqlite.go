@@ -716,7 +716,7 @@ func (s *SQLiteDB) migrateSchema() error {
 	}
 	statements = append(statements, fleetSchema("INTEGER PRIMARY KEY AUTOINCREMENT", "INTEGER")...)
 	statements = append(statements, responseSchema("INTEGER PRIMARY KEY AUTOINCREMENT", "INTEGER")...)
-	statements = append(statements, sqliteSitesSchema...)
+	statements = append(statements, sitesSchema("TEXT", "(datetime('now'))", "INTEGER", "0")...)
 	statements = append(statements, sqliteSharedAddressBookSchema...)
 	statements = append(statements, devicePasswordSchema("INTEGER")...)
 
