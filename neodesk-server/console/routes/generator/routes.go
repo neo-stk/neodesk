@@ -126,5 +126,5 @@ func (h *handlers) oldAddress(w http.ResponseWriter, r *http.Request) {
 
 // attachment is the Content-Disposition res.download set.
 func attachment(w http.ResponseWriter, filePath string, _ fs.FileInfo) {
-	w.Header().Set("Content-Disposition", contentDisposition(filepath.Base(filePath)))
+	w.Header().Set("Content-Disposition", httpx.ContentDisposition(filepath.Base(filePath)))
 }

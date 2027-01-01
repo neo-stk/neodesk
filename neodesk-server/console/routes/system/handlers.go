@@ -129,7 +129,7 @@ func parseGetProcess(raw string) []process {
 	for _, line := range strings.Split(raw, "\n") {
 		parts := strings.Split(trim(line), "|")
 		if len(parts) >= 2 {
-			out = append(out, process{Name: parts[0], MemoryBytes: parseFloat(parts[1])})
+			out = append(out, process{Name: parts[0], MemoryBytes: whole(parts[1])})
 		}
 	}
 	return out

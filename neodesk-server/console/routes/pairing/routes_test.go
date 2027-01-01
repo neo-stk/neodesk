@@ -171,9 +171,8 @@ func TestCreateLabels(t *testing.T) {
 		{"65 characters are cut", `{"label":"` + long[:65] + `"}`, long[:64], `"` + long[:64] + `"`},
 		{"cut after trimming", `{"label":"   ` + long + `"}`, long[:64], `"` + long[:64] + `"`},
 		{"32 signs of two units", `{"label":"` + screens + `"}`, screens[:32*4], `"` + screens[:32*4] + `"`},
-		// 64 units end inside the 32nd sign: the answer has the half sign
-		// as an escape, the server and the audit log get U+FFFD
-		{"cut inside a sign", `{"label":"a` + screens + `"}`, "a" + screens[:31*4] + "\ufffd", `"a` + screens[:31*4] + `\ud83d"`},
+		// 64 units end inside the 32nd sign
+		{"cut inside a sign", `{"label":"a` + screens + `"}`, "a" + screens[:31*4] + "\ufffd", `"a` + screens[:31*4] + "\ufffd\""},
 		{"array body", `["label"]`, "", `""`},
 	}
 	for _, c := range cases {

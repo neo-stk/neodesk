@@ -220,7 +220,7 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 // attachment sets the header that makes a browser save the file under
 // its stored name.
 func attachment(w http.ResponseWriter, filePath string, _ fs.FileInfo) {
-	w.Header().Set("Content-Disposition", contentDisposition(filepath.Base(filePath)))
+	w.Header().Set("Content-Disposition", httpx.ContentDisposition(filepath.Base(filePath)))
 }
 
 // isFileID reports whether id is 32 lower-case hex digits.
