@@ -2,10 +2,15 @@ package signal
 
 import (
 	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
@@ -32,12 +37,12 @@ func TestTheRelayAddressBeforeThePublicOneIsKnown(t *testing.T) {
 			srv := startTestSignalServer(t, 29340+10*i, func(s *Server) {
 				s.cfg.RelayServers = c.set
 				s.publicIPWait = c.wait
-				s.askPublicIP = func(ctx context.Context) string {
+				s.askPublicIP = func(ctx context.Context) (string, string) {
 					select {
 					case ip := <-found:
-						return ip
+						return ip, ""
 					case <-ctx.Done():
-						return ""
+						return "", ""
 					}
 				}
 				if c.kept != "" {
@@ -86,7 +91,7 @@ func TestTheRelayAddressBeforeThePublicOneIsKnown(t *testing.T) {
 // replaces the one found before, in the answers and in the database.
 func TestThePublicAddressIsKeptForTheNextStart(t *testing.T) {
 	srv := startTestSignalServer(t, 29390, func(s *Server) {
-		s.askPublicIP = func(context.Context) string { return "198.51.100.77" }
+		s.askPublicIP = func(context.Context) (string, string) { return "198.51.100.77", "" }
 		if err := s.db.SetConfig(publicIPKey, "198.51.100.66"); err != nil {
 			t.Fatal(err)
 		}
@@ -97,5 +102,50 @@ func TestThePublicAddressIsKeptForTheNextStart(t *testing.T) {
 	}
 	if kept != "198.51.100.77" || !strings.HasPrefix(srv.getRelayServer(), "198.51.100.77:") {
 		t.Errorf("kept %q, the relay is %q", kept, srv.getRelayServer())
+	}
+}
+
+// TestOnlyAPublicIPv4AddressCounts: a lookup goes on to the next service
+// after an answer that is no address devices elsewhere reach, asks over IPv4
+// only, and an address of that kind from an earlier version isn't used.
+func TestOnlyAPublicIPv4AddressCounts(t *testing.T) {
+	kept := publicIPServices
+	defer func() { publicIPServices = kept }()
+	says := func(status int, body string) string {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			fmt.Fprint(w, body)
+		}))
+		t.Cleanup(s.Close)
+		return s.URL
+	}
+	useless := []string{says(200, "2001:db8::1"), says(200, "192.168.1.5\n"), says(200, "172.17.0.2"), says(200, "127.0.0.1"), says(503, "198.51.100.1"), says(200, "<html>sign in</html>")}
+	if l, err := net.Listen("tcp6", "[::1]:0"); err == nil {
+		six := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "198.51.100.6") }))
+		six.Listener.Close()
+		six.Listener = l
+		six.Start()
+		t.Cleanup(six.Close)
+		useless = append(useless, six.URL)
+	}
+
+	publicIPServices = append(useless, says(200, "198.51.100.77\n"), says(200, "198.51.100.88"))
+	if ip, refused := detectPublicIP(t.Context()); ip != "198.51.100.77" || refused != "" {
+		t.Errorf("found %q, refused %q, want the first public IPv4 address", ip, refused)
+	}
+	publicIPServices = useless[1:2]
+	if ip, refused := detectPublicIP(t.Context()); ip != "" || refused != "192.168.1.5" {
+		t.Errorf("found %q, refused %q, want only the private address refused", ip, refused)
+	}
+
+	for address, want := range map[string]string{"198.51.100.66": "198.51.100.66", "2001:db8::1": "", "10.0.0.7": "", "": ""} {
+		srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+		if err := database.SetConfig(publicIPKey, address); err != nil {
+			t.Fatal(err)
+		}
+		srv.takeKeptPublicIP()
+		if got := srv.PublicIP(); got != want {
+			t.Errorf("kept %q: the server takes %q, want %q", address, got, want)
+		}
 	}
 }

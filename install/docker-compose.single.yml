@@ -116,9 +116,9 @@ services:
       - DB_TYPE=${DB_TYPE:-}
       - DATABASE_URL=${DATABASE_URL:-}
       - DB_URL=${DATABASE_URL:-}
-      # Relay server address (public IP or domain).
-      # Auto-detected if not set. MUST be set if auto-detection returns
-      # Docker internal IP (172.x.x.x) — remote relay connections will fail otherwise.
+      # Relay server address (public IP or domain). Found by itself when
+      # empty. Set it when the log says that no public IP was detected:
+      # remote relay connections fail without one.
       - RELAY_SERVERS=${RELAY_SERVERS:-}
       # Raise this for very large NAT/proxy deployments; 0 disables signal rate limiting.
       - SIGNAL_RATE_LIMIT_PER_IP=${SIGNAL_RATE_LIMIT_PER_IP:-20}

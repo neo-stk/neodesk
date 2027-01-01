@@ -12,8 +12,8 @@
 // hide it and bring it back.
 //
 // Each step is done by what the server sees, never by a click: the first
-// password replaced, two-factor sign-in on, an address clients can reach,
-// HTTPS in front of the console, a computer added, a remote session
+// password replaced, two-factor sign-in on, an address clients can reach
+// that somebody set, HTTPS in front of the console, a computer added, a remote session
 // opened, a second account or directory sign-in, a backup made. An
 // account gets only the steps it may do itself. What
 // happened once (a session, a backup, the password changed) is noted when
@@ -21,7 +21,7 @@
 //
 // The state lives in the console's settings table:
 //
-//	setup_guide               {"first_admin": <id>, "started_at": "<ISO time>"}, written once by Begin
+//	setup_guide               {"first_admin": <id>, "started_at": "<ISO time>", "address_by_admin": true}, written once by Begin
 //	setup_guide.user.<id>     {"open": true|false, "password": "<SHA-256 of the password hash>", "password_changed": true}
 //	setup_guide.seen.session  the time a remote session was first seen
 //	setup_guide.seen.backup   the time a backup was first seen
@@ -73,8 +73,8 @@ type Options struct {
 	// DB is the console's database.
 	DB *store.DB
 	// Address returns the host clients are given when no request says
-	// which (serverinfo.Service.ResolveClientFacingHost with no request).
-	Address func() string
+	// which, and whether an administrator set it (serverinfo.SetByAdmin).
+	Address func() (host string, byAdmin bool)
 	// ServesHTTPS reports whether the console listens with TLS itself.
 	ServesHTTPS func() bool
 	// Docker says the console runs in a container, where the install
@@ -132,6 +132,11 @@ type Status struct {
 type installState struct {
 	FirstAdmin int64  `json:"first_admin"`
 	StartedAt  string `json:"started_at"`
+	// AddressByAdmin: the address step waits for an address somebody set.
+	// Without it the install is from before that rule, and an address the
+	// server found itself still ticks the step, so that an update never
+	// opens a step again.
+	AddressByAdmin bool `json:"address_by_admin,omitempty"`
 }
 
 type userState struct {
@@ -166,7 +171,7 @@ func (s *Service) Begin(ctx context.Context) error {
 	if err != nil || id == 0 {
 		return err
 	}
-	install := installState{FirstAdmin: id, StartedAt: httpx.ISOTime(s.o.Now())}
+	install := installState{FirstAdmin: id, StartedAt: httpx.ISOTime(s.o.Now()), AddressByAdmin: true}
 	if err := s.write(ctx, installKey, install); err != nil {
 		return err
 	}
@@ -225,7 +230,11 @@ func (s *Service) Status(ctx context.Context, v Viewer) (Status, error) {
 		}
 		add(StepTwoFactor, account.twoFactor)
 	}
-	add(StepAddress, reachableHost(s.o.Address()))
+	address, err := s.addressSet(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	add(StepAddress, address)
 	add(StepHTTPS, v.Secure || (s.o.ServesHTTPS != nil && s.o.ServesHTTPS()))
 	if can("enrollment.approve") {
 		add(StepComputer, s.devices(ctx) > 0)
@@ -260,6 +269,32 @@ func (s *Service) devices(ctx context.Context) int {
 		return 0
 	}
 	return n
+}
+
+// addressSet reports whether clients get an address they can reach that
+// somebody set. One the server found itself isn't enough, as behind a
+// router the public address is often not the one devices should use
+// (installState.AddressByAdmin for an older install).
+func (s *Service) addressSet(ctx context.Context) (bool, error) {
+	host, byAdmin := s.o.Address()
+	if !reachableHost(host) {
+		return false, nil
+	}
+	if byAdmin {
+		return true, nil
+	}
+	raw, found, err := s.read(ctx, installKey)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		return true, nil
+	}
+	var install installState
+	if err := json.Unmarshal([]byte(raw), &install); err != nil {
+		return false, fmt.Errorf("read %s: %w", installKey, err)
+	}
+	return !install.AddressByAdmin, nil
 }
 
 // reachableHost reports whether clients elsewhere can reach host: it is

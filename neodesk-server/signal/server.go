@@ -13,6 +13,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -26,6 +27,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -231,7 +233,11 @@ type Server struct {
 	localIP atomic.Value // stores string
 
 	// askPublicIP asks for the public address (detectPublicIP).
-	askPublicIP func(context.Context) string
+	askPublicIP func(context.Context) (ip, refused string)
+
+	// inContainer says the server runs in a container: its LAN address is the
+	// container's own, which no device elsewhere reaches.
+	inContainer bool
 
 	// publicIPAsked is closed once the first search for the public address is
 	// over, and publicIPWait after the start at the latest. nil before the
@@ -333,6 +339,7 @@ func New(cfg *config.Config, kp *crypto.KeyPair, database db.Database) *Server {
 		connRefusals:          newRefusalCounter(refusalAuditWindow, refusalAuditBudget),
 		panelProof:            newPanelProof(),
 		askPublicIP:           detectPublicIP,
+		inContainer:           envvar.InContainer(),
 		publicIPWait:          2 * time.Second,
 	}
 	if cfg != nil {
@@ -435,9 +442,16 @@ func (s *Server) takeKeptPublicIP() {
 	kept, err := s.db.GetConfig(publicIPKey)
 	if err != nil {
 		log.Printf("[signal] The public IP found last can't be read: %v", err)
-	} else if net.ParseIP(kept) != nil {
+	} else if isPublicIPv4(kept) {
 		s.localIP.Store(kept)
 	}
+}
+
+// PublicIP is the server's public address, the one found last until a lookup
+// has answered; "" when none ever was.
+func (s *Server) PublicIP() string {
+	ip, _ := s.localIP.Load().(string)
+	return ip
 }
 
 // keepPublicIP has getRelayServer name ip, and keeps it for the next start.
@@ -491,7 +505,8 @@ func (s *Server) findPublicIP(ctx context.Context) {
 		if s.lanIP.Load() == nil {
 			s.detectLANIP()
 		}
-		if ip := s.askPublicIP(ctx); ip != "" {
+		ip, refused := s.askPublicIP(ctx)
+		if ip != "" {
 			s.keepPublicIP(ip)
 			log.Printf("[signal] Detected public IP: %s (used for relay advertisements)", ip)
 			return
@@ -500,12 +515,8 @@ func (s *Server) findPublicIP(ctx context.Context) {
 		if ctx.Err() != nil || len(s.cfg.GetRelayServers()) > 0 {
 			return
 		}
-		if kept, ok := s.localIP.Load().(string); ok && !warned {
-			log.Printf("[signal] WARN: No public IP detected yet, devices get the one found last as the relay: %s", kept)
-		} else if !warned {
-			lan, _ := s.lanIP.Load().(string)
-			log.Printf("[signal] WARN: No public IP detected yet, devices get the LAN IP as the relay: %s", cmp.Or(lan, "none found"))
-			log.Printf("[signal] WARN: Remote relay connections will fail! Set -relay-servers YOUR.PUBLIC.IP or RELAY_SERVERS env var.")
+		if !warned {
+			s.warnNoPublicIP(refused)
 		}
 		select {
 		case <-ctx.Done():
@@ -515,25 +526,50 @@ func (s *Server) findPublicIP(ctx context.Context) {
 	}
 }
 
-// detectPublicIP tries to determine the server's public IP address by querying
-// external services. Tries HTTPS first, then HTTP fallbacks for environments
-// where outbound HTTPS is blocked. Returns empty string on failure, and when
-// ctx ends.
-func detectPublicIP(ctx context.Context) string {
-	client := &http.Client{Timeout: 5 * time.Second}
-
-	// Try HTTPS first, then HTTP fallbacks (some servers block outbound HTTPS)
-	services := []string{
-		"https://checkip.amazonaws.com",
-		"https://api.ipify.org",
-		"https://ifconfig.me/ip",
-		"http://checkip.amazonaws.com",
-		"http://api.ipify.org",
-		"http://ifconfig.me/ip",
+// warnNoPublicIP says in the log which address devices get while no public one
+// is found, and how to set it. refused is what a lookup answered instead.
+func (s *Server) warnNoPublicIP(refused string) {
+	if refused != "" {
+		log.Printf("[signal] WARN: The lookup of the public IP answered %q, which is no public IPv4 address", refused)
 	}
+	lan, _ := s.lanIP.Load().(string)
+	switch kept := s.PublicIP(); {
+	case kept != "":
+		log.Printf("[signal] WARN: No public IP detected yet, devices get the one found last as the relay: %s", kept)
+	case s.inContainer:
+		log.Printf("[signal] WARN: No public IP detected yet, devices get the container's own address as the relay, which they can't reach: %s", cmp.Or(lan, "none found"))
+		log.Printf("[signal] WARN: Set RELAY_SERVERS=YOUR.PUBLIC.IP in the .env next to the compose file, then run docker compose up -d")
+	default:
+		log.Printf("[signal] WARN: No public IP detected yet, devices get the LAN IP as the relay: %s", cmp.Or(lan, "none found"))
+		log.Printf("[signal] WARN: Remote relay connections will fail! Set -relay-servers YOUR.PUBLIC.IP or RELAY_SERVERS env var.")
+	}
+}
 
-	for _, svc := range services {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, svc, nil)
+// publicIPServices tell a caller its public address. Plain HTTP is for
+// networks that block outbound HTTPS.
+var publicIPServices = []string{
+	"https://checkip.amazonaws.com",
+	"https://api.ipify.org",
+	"https://ifconfig.me/ip",
+	"http://checkip.amazonaws.com",
+	"http://api.ipify.org",
+	"http://ifconfig.me/ip",
+}
+
+// detectPublicIP asks publicIPServices one after the other for the server's
+// public IPv4 address, over IPv4 only. "" when none has one, and when ctx
+// ends; refused is then the last answer that was something else.
+func detectPublicIP(ctx context.Context) (ip, refused string) {
+	dialer := &net.Dialer{}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
+		Proxy:             http.ProxyFromEnvironment,
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+			return dialer.DialContext(ctx, "tcp4", addr)
+		},
+	}}
+	for _, service := range publicIPServices {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, service, nil)
 		if err != nil {
 			continue
 		}
@@ -541,18 +577,25 @@ func detectPublicIP(ctx context.Context) string {
 		if err != nil {
 			continue
 		}
-		body := make([]byte, 64)
-		n, _ := resp.Body.Read(body)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 64))
 		resp.Body.Close()
-		if n > 0 && resp.StatusCode == 200 {
-			ip := strings.TrimSpace(string(body[:n]))
-			// Validate it looks like an IP address
-			if parsed := net.ParseIP(ip); parsed != nil {
-				return ip
-			}
+		if err != nil || resp.StatusCode != http.StatusOK {
+			continue
 		}
+		if ip = strings.TrimSpace(string(body)); isPublicIPv4(ip) {
+			return ip, ""
+		}
+		refused = ip
 	}
-	return ""
+	return "", refused
+}
+
+// isPublicIPv4 reports whether ip is an IPv4 address that devices elsewhere
+// can reach: no private one and no loopback. getRelayServer puts the port
+// right behind it, which an IPv6 address doesn't take.
+func isPublicIPv4(ip string) bool {
+	addr, err := netip.ParseAddr(ip)
+	return err == nil && addr.Is4() && addr.IsGlobalUnicast() && !addr.IsPrivate()
 }
 
 // Start launches all signal server listeners and the heartbeat cleaner.

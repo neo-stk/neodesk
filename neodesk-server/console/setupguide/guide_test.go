@@ -14,6 +14,7 @@ import (
 // fake is the server state the steps read besides the database.
 type fake struct {
 	address   string
+	found     bool // by the server itself, not set by an administrator
 	https     bool
 	devices   int
 	directory bool
@@ -22,7 +23,7 @@ type fake struct {
 func newService(db *store.DB, f *fake) *Service {
 	return New(Options{
 		DB:              db,
-		Address:         func() string { return f.address },
+		Address:         func() (string, bool) { return f.address, !f.found },
 		ServesHTTPS:     func() bool { return f.https },
 		Devices:         func(context.Context) (int, error) { return f.devices, nil },
 		DirectorySignIn: func(context.Context) bool { return f.directory },
@@ -224,6 +225,49 @@ func TestHideAndBringBack(t *testing.T) {
 			t.Errorf("account %d after SetOpen(%v): visible %v", c.id, c.open, got)
 		}
 	}
+}
+
+// An address the server found itself leaves the address step open until
+// somebody sets one. Where the guide began before that rule, or never
+// began, the step was ticked already and stays ticked, so an update opens
+// no step of a guide that was done, and a closed guide stays closed.
+func TestAFoundAddressNeedsAPerson(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		addUser(t, db, 1, "admin", "admin")
+		f := &fake{address: "203.0.113.10", found: true}
+		s := newService(db, f)
+		admin := Viewer{UserID: 1, Can: all, SuperAdmin: true}
+		if !done(t, status(t, s, admin), StepAddress) {
+			t.Error("the step opened on an install the guide never began on")
+		}
+		if err := s.Begin(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if done(t, status(t, s, admin), StepAddress) {
+			t.Error("an address the server found itself ticks the step")
+		}
+		f.found = false
+		if !done(t, status(t, s, admin), StepAddress) {
+			t.Error("the same address, set by somebody, does not tick")
+		}
+
+		f.found = true
+		exec(t, db, `UPDATE settings SET value = '{"first_admin":1,"started_at":"2026-12-01T09:00:00.000Z"}' WHERE key = 'setup_guide'`)
+		if err := s.SetOpen(ctx, 1, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Begin(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if st := status(t, s, admin); st.Visible || !done(t, st, StepAddress) {
+			t.Errorf("after the update: visible %v, steps %s", st.Visible, steps(st))
+		}
+		f.address = "localhost"
+		if done(t, status(t, s, admin), StepAddress) {
+			t.Error("localhost ticks the step of an older install")
+		}
+	})
 }
 
 // Every step ticks from what the server sees, and the ones that happened

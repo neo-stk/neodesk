@@ -14,7 +14,9 @@ import { keepHeadersPrivate } from './private-requests.ts';
  * light and dark, in English and German, with axe.
  *
  * It needs an instance without the seed (STACK_SEED=0): the seeded one
- * already has devices, sessions and people, so its guide is not fresh.
+ * already has devices, sessions and people, so its guide is not fresh. The
+ * instance finds its public address (STACK_PUBLIC_IP=203.0.113.10), which
+ * clients get but which doesn't tick the address step.
  * Its first account is admin, with the password in ADMIN_PASSWORD_FILE
  * (default /stack/secrets/admin_password). The walk changes the server, so
  * each browser gets an instance of its own. Without ND_FRESH=1 the file
@@ -199,6 +201,9 @@ test('each step leads to its place and back, and the server ticks it', async ({ 
 	});
 
 	await viaStep(page, 'address', /\/settings\?guide=address/, async () => {
+		await expect(
+			page.getByText('Empty: clients get 203.0.113.10, found automatically.', { exact: true })
+		).toBeVisible();
 		await page.fill('#public-server-id-control', 'desk.example.com');
 		await page.getByRole('button', { name: 'Save changes' }).click();
 		const saved = page.waitForResponse(

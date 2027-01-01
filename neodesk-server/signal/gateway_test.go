@@ -35,6 +35,7 @@ func TestThePeersOfTheGatewayGetTheNamedRelay(t *testing.T) {
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
 	srv.cfg.RelayPort = 24117
 	srv.localIP.Store("198.51.100.20")
+	srv.inContainer = false
 	docker := func(relayServers, publicRelay string) {
 		srv.cfg.RelayServers = relayServers
 		srv.cfg.SetPublicRelayServer(publicRelay)
@@ -63,6 +64,14 @@ func TestThePeersOfTheGatewayGetTheNamedRelay(t *testing.T) {
 			t.Errorf("%s: relay %q, want %q", c.name, relay, c.want)
 		}
 	}
+
+	// In a container, the public address the server found is a named relay too
+	srv.inContainer = true
+	docker("", "")
+	if relay, _, _ := srv.selectPeerRelayServer(srv.getRelayServer(), udpAddr("127.0.0.1", 51000), udpAddr("172.17.0.1", 52000)); relay != "198.51.100.20:24117" {
+		t.Errorf("no relay named, in a container: relay %q, want the public address", relay)
+	}
+	srv.inContainer = false
 
 	// Peers with addresses of their own on the server's LAN keep the LAN IP
 	docker("relay.example.com", "")

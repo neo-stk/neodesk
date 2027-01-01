@@ -118,6 +118,10 @@ run() {
     tail -n 6 "$WORK/$1.out"
 }
 
+# forgotten: wait until the console has forgotten what it heard of a computer. A
+# join alone shows it as online for a minute, also when it can't reach the server
+forgotten() { sleep 75; }
+
 # seen NAME: a person signs in, and the computer comes online in the console
 seen() {
     sign_in "$1" || { echo "nobody could sign in to the clean system"; return 1; }
@@ -130,7 +134,8 @@ seen() {
 }
 
 # try IMAGE NAME: the line on a clean system, then once more over folders of
-# another owner, with the app named
+# another owner, with the app named. It is still online when the joins are long
+# over
 try() {
     system "$1" "$2" || { echo "the clean system did not start"; return 1; }
     folders "$2" > "$WORK/$2.folders"
@@ -139,6 +144,8 @@ try() {
     docker exec "$2" chown -R nobody /usr/share/neodesk
     run "$2" "$DESKTOP_LINE" && kept "$2" "$WORK/$2.folders" && whole "$2" || return 1
     if docker exec "$2" find /usr/share/neodesk /usr/bin/neodesk ! -user root | grep .; then echo "these files don't belong to root"; return 1; fi
+    forgotten
+    seen "$2"
 }
 
 # whole NAME: NeoDesk is the package, all of it and nothing beside it, and
@@ -199,8 +206,7 @@ try_over() {
     run "$2" "$LINE" && kept "$2" "$WORK/$2.folders" && whole "$2" || return 1
     if [ "$(kept_of "$2")" != "$before" ]; then echo "ID and setting were $before and are $(kept_of "$2")"; return 1; fi
     docker restart "$2" >/dev/null
-    # Until the console has forgotten what it heard before the restart
-    sleep 75
+    forgotten
     seen "$2" && whole "$2" || return 1
     if [ "$(kept_of "$2")" != "$before" ]; then echo "ID and setting were $before and are $(kept_of "$2") after the restart"; return 1; fi
     echo "still $before after a restart"

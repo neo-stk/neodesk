@@ -66,6 +66,9 @@ type Options struct {
 	// save of the public endpoints ("" for none), so the signal server
 	// gives devices that relay. Nil tells nobody.
 	OnPublicRelay func(relay string)
+	// PublicIP is the public address the server found, "" for none. Nil knows
+	// none.
+	PublicIP func() string
 	// IsDocker says the console runs in a container (config.isDocker): the
 	// file /.dockerenv exists or DOCKER is "true".
 	IsDocker bool

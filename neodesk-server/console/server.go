@@ -167,6 +167,10 @@ type Options struct {
 	// gives devices that relay (config.Config.SetPublicRelayServer). nil
 	// tells nobody.
 	PublicRelay func(relay string)
+	// PublicIP is the public address the signal server of this process found
+	// (signal.Server.PublicIP), "" for none. In a container the console gives
+	// it to clients where RELAY_SERVERS names no address. nil knows none.
+	PublicIP func() string
 	// Leases says which of the once-per-installation jobs this instance
 	// runs when several share the database (cluster.Leases; names in
 	// kit/leases.go). nil runs them all, as a lone server does.
@@ -497,6 +501,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		DataDir:        cfg.DataDir,
 		EnvPath:        cfg.EnvPath,
 		OnPublicRelay:  opts.PublicRelay,
+		PublicIP:       opts.PublicIP,
 		IsDocker:       cfg.Docker,
 		Getenv:         getenv,
 		ComposePath:    cfg.ComposePath,
