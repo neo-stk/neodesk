@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"slices"
@@ -157,7 +158,11 @@ func addRows(ctx context.Context, tx *store.Tx, j *tableJob, filled *FilledTable
 			}
 			v := branding.Field(row, k)
 			if text, ok := isBufferObject(v); ok {
-				v = buffer(nodeBase64(text))
+				raw, err := base64.StdEncoding.DecodeString(text)
+				if err != nil {
+					return fmt.Errorf("column %s: %w", k, err)
+				}
+				v = buffer(raw)
 			}
 			names = append(names, quoteIdent(k))
 			same = append(same, quoteIdent(k)+" IS ?")

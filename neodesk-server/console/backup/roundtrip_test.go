@@ -2,11 +2,13 @@ package backup
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -614,6 +616,56 @@ func withoutShareLoginRow(rows []string) []string {
 // dropped: billing_currencies, the exchange rates nothing used, went when
 // money became integer minor units of an ISO 4217 currency.
 var droppedServerTables = map[string]bool{"billing_currencies": true}
+
+// Backups of older releases open in every form they may have: as the release
+// wrote them, as several gzip files in one, and with zero bytes at the end.
+func TestOldBackupsOpen(t *testing.T) {
+	for _, file := range []string{filepath.Join("node-archives", "sqlite.tar.gz"), filepath.Join("node-archives", "postgres.tar.gz"), filepath.Join("before-4.0.0", "full.tar.gz")} {
+		archive, err := os.ReadFile(filepath.Join("testdata", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(archive))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tar, err := io.ReadAll(zr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var several []byte
+		for part := range slices.Chunk(tar, len(tar)/3+1) {
+			several = append(several, gzipBytes(t, part)...)
+		}
+		want, err := ExtractTarGz(archive, Limits{})
+		if err != nil || len(want.Names()) < 3 {
+			t.Fatalf("%s: %v", file, err)
+		}
+		if check := New(Options{}).ValidateFullBackup(archive); !check.Valid {
+			t.Errorf("%s: %q", file, check.Errors)
+		}
+		for form, data := range map[string][]byte{
+			"several gzip files in one":                        several,
+			"with zero bytes at the end":                       append(slices.Clone(archive), make([]byte, 1000)...),
+			"several gzip files in one, zero bytes at the end": append(slices.Clone(several), 0, 0, 0),
+		} {
+			got, err := ExtractTarGz(data, Limits{})
+			if err != nil {
+				t.Errorf("%s, %s: %v", file, form, err)
+				continue
+			}
+			if !slices.Equal(got.Names(), want.Names()) {
+				t.Errorf("%s, %s: %d files, want %d", file, form, len(got.Names()), len(want.Names()))
+			}
+			for _, name := range want.Names() {
+				a, _ := got.Get(name)
+				if b, _ := want.Get(name); !bytes.Equal(a, b) {
+					t.Errorf("%s, %s: %s differs", file, form, name)
+				}
+			}
+		}
+	}
+}
 
 // Archives the Node console made, restored by Go: the database must hold
 // what the Node console's own restore put there, table by table, but for

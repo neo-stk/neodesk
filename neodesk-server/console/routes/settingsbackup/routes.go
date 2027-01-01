@@ -126,7 +126,7 @@ func archiveLimits(getenv func(string) string, warn func(args ...any)) backup.Li
 	if getenv == nil {
 		return backup.Limits{}
 	}
-	read := func(name string) float64 {
+	read := func(name string) int64 {
 		limit, ok := backup.EnvLimit(getenv(name))
 		if !ok {
 			warn(name + " is not a whole number of at least 1, the default limit holds")

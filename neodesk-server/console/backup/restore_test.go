@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -208,6 +209,35 @@ func TestFailingTableKeepsItsRows(t *testing.T) {
 		return tx.QueryRow(context.Background(), `PRAGMA foreign_keys`).Scan(&fk)
 	}); err != nil || fk != 1 {
 		t.Errorf("foreign keys after the import: %d %v", fk, err)
+	}
+}
+
+// Binary data that is damaged in the backup leaves the table as it was. Read
+// as far as it goes, a computer's key would come back cut short.
+func TestDamagedBinaryDataKeepsTheTable(t *testing.T) {
+	for data, want := range map[string]string{"AAEC/w==": "", "AAEC/w": "illegal base64", "AA*C/w==": "illegal base64"} {
+		in := newInstall(t, "sqlite")
+		in.seed(t)
+		before := strings.Join(snapshot(t, in.db)["folders"], ",")
+		dump, err := branding.ParseJSON([]byte(`{"tables":{"folders":[{"id":7,"name":{"__buf__":"` + data + `"}}]}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := importAllTables(context.Background(), in.db, dump, time.Now, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want == "" {
+			var name []byte
+			if err := in.db.QueryRow(context.Background(), `SELECT CAST(name AS BLOB) FROM folders WHERE id = 7`).Scan(&name); err != nil || !bytes.Equal(name, []byte{0, 1, 2, 255}) {
+				t.Errorf("%s came back as %v, %v", data, name, err)
+			}
+			continue
+		}
+		after := strings.Join(snapshot(t, in.db)["folders"], ",")
+		if len(res.Restored) != 0 || len(res.Warnings) != 1 || !strings.HasPrefix(res.Warnings[0], "Table folders: column name: "+want) || after != before {
+			t.Errorf("%s: %+v, rows %s", data, res, after)
+		}
 	}
 }
 
@@ -689,11 +719,24 @@ func TestGunzipLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ExtractTarGz(archive, Limits{MaxBytes: 50000}); err == nil || err.Error() != "Cannot create a Buffer larger than 50000 bytes" {
+	if _, err := ExtractTarGz(archive, Limits{MaxBytes: 50000}); err == nil || err.Error() != "it is larger than 50000 bytes unpacked, the limit in BACKUP_MAX_DECOMPRESSED_BYTES" {
 		t.Errorf("limit: %v", err)
 	}
 	if _, err := ExtractTarGz(archive, Limits{MaxBytes: 200000}); err != nil {
 		t.Errorf("under the limit: %v", err)
+	}
+}
+
+// What is beyond the limit is never unpacked: a small file can hold more
+// than the server has memory.
+func TestGunzipStopsAtTheLimit(t *testing.T) {
+	bomb := gzipBytes(t, make([]byte, 64<<20))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := gunzip(bomb, 1<<20)
+	runtime.ReadMemStats(&after)
+	if used := after.TotalAlloc - before.TotalAlloc; err == nil || used > 16<<20 {
+		t.Errorf("%d bytes used for a limit of 1 MiB, %v", used, err)
 	}
 }
 

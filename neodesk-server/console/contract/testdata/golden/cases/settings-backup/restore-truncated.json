@@ -37,7 +37,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Invalid backup archive: Not a valid gzip/tar archive: unexpected end of file",
+     "error": "Invalid backup archive: Not a valid gzip/tar archive: the file ends too early, it may not have been copied whole",
      "success": false
     }
    }

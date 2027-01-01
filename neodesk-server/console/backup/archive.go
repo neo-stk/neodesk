@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -229,27 +230,22 @@ const (
 	DefaultMaxEntries = 50000
 )
 
-// Limits cap what ExtractTarGz takes from an archive. The console fills
-// them with EnvLimit from BACKUP_MAX_DECOMPRESSED_BYTES and
-// BACKUP_MAX_ENTRIES, so a field is a whole number from 1 to 2^53-1, or 0
-// (or NaN) for the default. Other values are taken as they are, fractions,
-// negative and infinite ones included.
+// Limits cap what ExtractTarGz takes from an archive: the bytes of the
+// unpacked tar file, and its entries. The header that makes more than
+// MaxEntries is refused, whatever its type and name. 0 is the default. The
+// console fills them with EnvLimit from BACKUP_MAX_DECOMPRESSED_BYTES and
+// BACKUP_MAX_ENTRIES.
 type Limits struct {
-	// MaxBytes caps the unpacked tar file (zlib's maxOutputLength). Below
-	// 1, above the largest Buffer (2^53-1) and infinite, every archive is
-	// refused with zlib's RangeError for the option.
-	MaxBytes float64
-	// MaxEntries caps the entries: the header that makes more than
-	// MaxEntries is refused, whatever its type and name.
-	MaxEntries float64
+	MaxBytes   int64
+	MaxEntries int64
 }
 
-// orDefault is the limits with the defaults for 0 and NaN.
+// orDefault is the limits with the defaults for 0.
 func (l Limits) orDefault() Limits {
-	if l.MaxBytes == 0 || math.IsNaN(l.MaxBytes) {
+	if l.MaxBytes == 0 {
 		l.MaxBytes = DefaultMaxArchiveBytes
 	}
-	if l.MaxEntries == 0 || math.IsNaN(l.MaxEntries) {
+	if l.MaxEntries == 0 {
 		l.MaxEntries = DefaultMaxEntries
 	}
 	return l
@@ -265,7 +261,7 @@ const maxSafeInteger = 1<<53 - 1
 // Anything else (text that is no number, 0, a negative number, a
 // fraction, Infinity, a number past 2^53-1) is 0 too, with ok false, so
 // the caller can say that the default holds instead.
-func EnvLimit(value string) (limit float64, ok bool) {
+func EnvLimit(value string) (limit int64, ok bool) {
 	if jsbind.Trim(value) == "" {
 		return 0, true
 	}
@@ -273,22 +269,20 @@ func EnvLimit(value string) (limit float64, ok bool) {
 	if math.IsNaN(n) || n < 1 || n > maxSafeInteger || n != math.Trunc(n) {
 		return 0, false
 	}
-	return n, true
+	return int64(n), true
 }
 
 // ExtractTarGz unpacks an archive made by CreateTarGz, as the old console
 // read it: up to the first block of zeros, regular files only (type '0'
 // or NUL) and the path a pax header gives the file after it, names cut at
 // the first NUL that no line break follows, a size field read with
-// parseInt in base 8 after its spaces and NULs are removed. Within the limits: an archive that unpacks to more than
-// MaxBytes is zlib's RangeError, an entry beyond MaxEntries is "Backup
-// archive has more than <n> entries" (every header counts: folders, links
-// and repeated names too), and an entry whose size
-// runs past the end of the tar file is "Backup archive entry <name>
-// extends past the end of the archive".
+// parseInt in base 8 after its spaces and NULs are removed. An archive
+// beyond the limits is refused (every header counts as an entry: folders,
+// links and repeated names too), and so is one with an entry whose size runs
+// past the end of the tar file.
 func ExtractTarGz(buf []byte, limits Limits) (*Files, error) {
 	limits = limits.orDefault()
-	tar, err := gunzipMax(buf, limits.MaxBytes)
+	tar, err := gunzip(buf, limits.MaxBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +294,7 @@ func ExtractTarGz(buf []byte, limits Limits) (*Files, error) {
 	// ever, so it ends the read.
 	seen := map[int64]bool{}
 	offset := int64(0)
-	entries := 0
+	entries := int64(0)
 	// The name a pax header gives the file after it
 	pax := ""
 	for offset+blockSize <= n {
@@ -318,8 +312,8 @@ func ExtractTarGz(buf []byte, limits Limits) (*Files, error) {
 			name = prefix + "/" + name
 		}
 		entries++
-		if float64(entries) > limits.MaxEntries {
-			return nil, errors.New("Backup archive has more than " + jsbind.NumberString(limits.MaxEntries) + " entries")
+		if entries > limits.MaxEntries {
+			return nil, fmt.Errorf("Backup archive has more than %d entries", limits.MaxEntries)
 		}
 		size := parseOctal(field(header, 124, 136))
 		// A header too short for a type counts as a regular file ('').

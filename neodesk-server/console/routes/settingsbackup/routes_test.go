@@ -230,7 +230,7 @@ func TestRestore(t *testing.T) {
 			{"not a backup", post("backup", "b.json", []byte(`{"_version":3}`), nil), 400,
 				`{"success":false,"error":"Invalid backup file: missing or wrong _format field; Unsupported backup version: 3 (max supported: 2); Invalid backup file: missing console section"}`},
 			{"broken archive", post("backup", "b.tar.gz", archive[:len(archive)/2], nil), 400,
-				`{"success":false,"error":"Invalid backup archive: Not a valid gzip/tar archive: unexpected end of file"}`},
+				`{"success":false,"error":"Invalid backup archive: Not a valid gzip/tar archive: the file ends too early, it may not have been copied whole"}`},
 			// a mistake of the browser was a 500 "Internal Server Error"
 			{"other field", post("file", "b.json", []byte("{}"), nil), 400, `{"success":false,"error":"backup.no_file"}`},
 			// an archive's name on a file that is no gzip file: it was read
@@ -451,7 +451,7 @@ func TestRestoreArchiveLimits(t *testing.T) {
 	}{
 		{map[string]string{"BACKUP_MAX_ENTRIES": "2"}, archive, `Backup archive has more than 2 entries"}`},
 		{map[string]string{"BACKUP_MAX_ENTRIES": " 1.5 "}, archive, ""},
-		{map[string]string{"BACKUP_MAX_DECOMPRESSED_BYTES": "0x800"}, archive, `Cannot create a Buffer larger than 2048 bytes"}`},
+		{map[string]string{"BACKUP_MAX_DECOMPRESSED_BYTES": "0x800"}, archive, `it is larger than 2048 bytes unpacked, the limit in BACKUP_MAX_DECOMPRESSED_BYTES"}`},
 		{map[string]string{"BACKUP_MAX_DECOMPRESSED_BYTES": "-1"}, archive, ""},
 		{nil, cut.Bytes(), `Backup archive entry cut.bin extends past the end of the archive"}`},
 	} {

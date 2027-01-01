@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"maps"
@@ -517,7 +518,11 @@ func writeRows(ctx context.Context, tx *store.Tx, j *tableJob) error {
 			}
 			v := branding.Field(row, k)
 			if text, ok := isBufferObject(v); ok {
-				v = buffer(nodeBase64(text))
+				raw, err := base64.StdEncoding.DecodeString(text)
+				if err != nil {
+					return fmt.Errorf("column %s: %w", k, err)
+				}
+				v = buffer(raw)
 			}
 			if tx.Dialect() != store.Postgres {
 				v = sqliteValue(typ, v)
