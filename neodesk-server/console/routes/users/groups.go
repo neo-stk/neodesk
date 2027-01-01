@@ -7,8 +7,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // userGroup is a user group as the routes send it.
@@ -58,11 +60,11 @@ func groupPayload(r *http.Request) (devicegroups.UserGroupData, error) {
 	switch {
 	case name == "":
 		return devicegroups.UserGroupData{}, badRequest("Group name is required")
-	case jsLength(name) > 80:
+	case jsreq.Length(name) > 80:
 		return devicegroups.UserGroupData{}, badRequest("Group name is too long")
-	case jsLength(note) > 500:
+	case jsreq.Length(note) > 500:
 		return devicegroups.UserGroupData{}, badRequest("Group note is too long")
-	case teamID != "" && !validGroupGUID(teamID):
+	case teamID != "" && !devicegroups.ValidGUID(teamID):
 		return devicegroups.UserGroupData{}, badRequest("Invalid team identifier")
 	}
 	return devicegroups.UserGroupData{Name: jsbind.String(name), Note: jsbind.String(note), TeamID: jsbind.String(teamID)}, nil
@@ -88,14 +90,14 @@ func (h *handlers) groupFailure(w http.ResponseWriter, r *http.Request, what str
 func (h *handlers) userGroups(w http.ResponseWriter, r *http.Request) {
 	groups, err := h.d.DeviceGroups.AllUserGroups(r.Context())
 	if err != nil {
-		h.serverError(w, r, "Get user groups error:", err)
+		kit.ServerError(w, r, h.log, "Get user groups error:", err)
 		return
 	}
 	out := make([]userGroup, len(groups))
 	for i, group := range groups {
 		out[i] = serializeUserGroup(group)
 	}
-	answer(w, r, http.StatusOK, groupList{Success: true, Data: groupListData{Groups: out, Total: len(out)}})
+	goapipath.WriteJSON(w, r, http.StatusOK, groupList{Success: true, Data: groupListData{Groups: out, Total: len(out)}})
 }
 
 type groupList struct {
@@ -136,14 +138,14 @@ func (h *handlers) createUserGroup(w http.ResponseWriter, r *http.Request) {
 		h.groupFailure(w, r, "Create user group error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, groupAnswer{Success: true, Data: groupAnswerData{Group: serializeUserGroup(group)}})
+	goapipath.WriteJSON(w, r, http.StatusOK, groupAnswer{Success: true, Data: groupAnswerData{Group: serializeUserGroup(group)}})
 }
 
 // groupGUID is String(req.params.guid || "").trim(); ok is false for a
 // guid isValidGroupGuid refuses.
 func groupGUID(r *http.Request) (string, bool) {
 	guid := jsbind.Trim(r.PathValue("guid"))
-	return guid, validGroupGUID(guid)
+	return guid, devicegroups.ValidGUID(guid)
 }
 
 // updateUserGroup answers PATCH /api/panel/user-groups/{guid}: the guid is
@@ -191,7 +193,7 @@ func (h *handlers) updateUserGroup(w http.ResponseWriter, r *http.Request) {
 		h.groupFailure(w, r, "Update user group error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, groupAnswer{Success: true, Data: groupAnswerData{Group: serializeUserGroup(group)}})
+	goapipath.WriteJSON(w, r, http.StatusOK, groupAnswer{Success: true, Data: groupAnswerData{Group: serializeUserGroup(group)}})
 }
 
 // countMembers sets a group row's member_count, which a row read after a
@@ -223,7 +225,7 @@ func (h *handlers) deleteUserGroup(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	group, err := h.d.DeviceGroups.UserGroupByGUID(ctx, guid)
 	if err != nil {
-		h.serverError(w, r, "Delete user group error:", err)
+		kit.ServerError(w, r, h.log, "Delete user group error:", err)
 		return
 	}
 	if group == nil {
@@ -231,29 +233,29 @@ func (h *handlers) deleteUserGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, err := h.mayChangeMembers(r, guid); err != nil {
-		h.serverError(w, r, "Delete user group error:", err)
+		kit.ServerError(w, r, h.log, "Delete user group error:", err)
 		return
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
 		return
 	}
 	if err := h.d.Access.KeepGroupLimits(ctx, guid); err != nil {
-		h.serverError(w, r, "Delete user group error:", err)
+		kit.ServerError(w, r, h.log, "Delete user group error:", err)
 		return
 	}
 	if _, err := h.d.Access.SavePolicy(ctx, access.SubjectGroup, guid, nil, nil); err != nil {
-		h.serverError(w, r, "Delete user group error:", err)
+		kit.ServerError(w, r, h.log, "Delete user group error:", err)
 		return
 	}
 	if err := h.d.DeviceGroups.DeleteUserGroup(ctx, guid); err != nil {
-		h.serverError(w, r, "Delete user group error:", err)
+		kit.ServerError(w, r, h.log, "Delete user group error:", err)
 		return
 	}
 	if err := h.d.LogAction(r, "user_group_deleted", "Deleted user group: "+rowText(group.Get("name"))); err != nil {
-		h.serverError(w, r, "Delete user group error:", err)
+		kit.ServerError(w, r, h.log, "Delete user group error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 // mayChangeMembers reports whether the caller may give every member of the
@@ -270,7 +272,7 @@ func (h *handlers) mayChangeMembers(r *http.Request, guid string) (bool, error) 
 		return false, err
 	}
 	for _, member := range members {
-		ok, err := h.d.Access.MayGiveRole(r.Context(), callerRole(r), member.Role)
+		ok, err := h.d.Access.MayGiveRole(r.Context(), kit.UserRole(r), member.Role)
 		if err != nil || !ok {
 			return false, err
 		}

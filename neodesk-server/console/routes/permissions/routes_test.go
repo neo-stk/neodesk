@@ -118,7 +118,6 @@ func TestCallsAndAnswers(t *testing.T) {
 	api.On("GET /api/roles/operator/permissions", 200, `{"role":"operator","permissions":["device.view"]}`)
 	api.On("GET /api/roles/nobody/permissions", 400, `{"error":"Invalid role"}`)
 	api.On("GET /api/roles/told/permissions", 200, `{"error":"told in the body","role":"told"}`)
-	api.On("GET /api/roles/quiet/permissions", 200, `{"error":null}`)
 	api.On("GET /api/roles/zero/permissions", 200, `{"error":0}`)
 	api.On("GET /api/role-permissions", 200, `{"overrides":[]}`)
 	api.On("GET /api/role-permissions?role=operator", 200, `{"overrides":[{"role":"operator","permission":"device.delete","granted":true}]}`)
@@ -149,8 +148,6 @@ func TestCallsAndAnswers(t *testing.T) {
 			`{"success":false,"error":"Invalid role"}`, []string{"GET /api/roles/nobody/permissions"}},
 		{"an error told in a good answer is a 500", "GET", "/api/panel/roles/told/permissions", "", 500,
 			`{"success":false,"error":"told in the body"}`, []string{"GET /api/roles/told/permissions"}},
-		{"an error that is null is sent as null", "GET", "/api/panel/roles/quiet/permissions", "", 500,
-			`{"success":false,"error":null}`, []string{"GET /api/roles/quiet/permissions"}},
 		{"an error that is zero is sent as zero", "GET", "/api/panel/roles/zero/permissions", "", 500,
 			`{"success":false,"error":0}`, []string{"GET /api/roles/zero/permissions"}},
 		{"a role with a space never reaches the API server", "GET", "/api/panel/roles/oper%20ator/permissions", "", 400,

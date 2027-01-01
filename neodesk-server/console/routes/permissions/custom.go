@@ -230,7 +230,7 @@ func (h *handlers) store(w http.ResponseWriter, r *http.Request) db.CustomRoleSt
 // mayHold refuses, with 403, permissions the caller does not hold: nobody
 // makes, changes or gives a role with more than they have.
 func (h *handlers) mayHold(w http.ResponseWriter, r *http.Request, permissions []string) bool {
-	missing, err := h.access.MissingPermission(r.Context(), callerRole(r), permissions)
+	missing, err := h.access.MissingPermission(r.Context(), kit.UserRole(r), permissions)
 	if err != nil {
 		kit.FailCode(w, r, http.StatusServiceUnavailable, access.MsgPermissionService, access.CodePermissionService)
 		return false
@@ -240,20 +240,6 @@ func (h *handlers) mayHold(w http.ResponseWriter, r *http.Request, permissions [
 		return false
 	}
 	return true
-}
-
-func callerRole(r *http.Request) string {
-	if u := kit.User(r); u != nil {
-		return u.Role
-	}
-	return ""
-}
-
-func callerName(r *http.Request) string {
-	if u := kit.User(r); u != nil {
-		return u.Username
-	}
-	return ""
 }
 
 // readBody reads a role body; a body that is no such object is 400.
@@ -359,7 +345,7 @@ func (h *handlers) createRole(w http.ResponseWriter, r *http.Request) {
 	if !h.mayHold(w, r, permissions) {
 		return
 	}
-	role := &db.CustomRole{Name: name, Label: label, Description: description, Permissions: permissions, CreatedBy: callerName(r)}
+	role := &db.CustomRole{Name: name, Label: label, Description: description, Permissions: permissions, CreatedBy: kit.UserName(r)}
 	if err := store.CreateCustomRole(role); err != nil {
 		if errors.Is(err, db.ErrCustomRoleExists) {
 			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.another_role_has_name", nil), codeRoleTaken)
@@ -374,9 +360,7 @@ func (h *handlers) createRole(w http.ResponseWriter, r *http.Request) {
 	if body.CopyFrom != nil {
 		details += ", copied from " + strings.TrimSpace(*body.CopyFrom)
 	}
-	if err := h.deps.LogAction(r, "role_created", details); err != nil {
-		h.log.Warn("Audit entry of a new role failed:", err)
-	}
+	h.deps.Note(r, h.log, "role_created", details)
 	kit.OK(w, r, roleAnswer(role))
 }
 
@@ -474,7 +458,7 @@ func (h *handlers) saveRole(w http.ResponseWriter, r *http.Request, store db.Cus
 	if changed.Permissions != nil && !h.mayHold(w, r, changed.Permissions) {
 		return
 	}
-	changed.UpdatedBy = callerName(r)
+	changed.UpdatedBy = kit.UserName(r)
 	if err := store.UpdateCustomRole(changed); err != nil {
 		switch {
 		case errors.Is(err, db.ErrCustomRoleExists):
@@ -516,9 +500,7 @@ func (h *handlers) saveRole(w http.ResponseWriter, r *http.Request, store db.Cus
 	if len(parts) == 0 {
 		parts = append(parts, "nothing changed")
 	}
-	if err := h.deps.LogAction(r, "role_changed", fmt.Sprintf("Role %s (%s): %s", changed.Label, role.Name, strings.Join(parts, "; "))); err != nil {
-		h.log.Warn("Audit entry of a role change failed:", err)
-	}
+	h.deps.Note(r, h.log, "role_changed", fmt.Sprintf("Role %s (%s): %s", changed.Label, role.Name, strings.Join(parts, "; ")))
 	if changed.Permissions == nil {
 		changed.Permissions = role.Permissions
 	}
@@ -698,9 +680,7 @@ func (h *handlers) deleteRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.reload(store, role.Name)
-	if err := h.deps.LogAction(r, "role_deleted", fmt.Sprintf("Role %s (%s), which had %s", role.Label, role.Name, permissionWords(role.Permissions))); err != nil {
-		h.log.Warn("Audit entry of a deleted role failed:", err)
-	}
+	h.deps.Note(r, h.log, "role_deleted", fmt.Sprintf("Role %s (%s), which had %s", role.Label, role.Name, permissionWords(role.Permissions)))
 	kit.OK(w, r, nil)
 }
 
@@ -758,7 +738,7 @@ func (h *handlers) changeCustom(w http.ResponseWriter, r *http.Request, roleName
 	if !h.mayHold(w, r, role.Permissions) || !h.mayHold(w, r, changed.Permissions) {
 		return true
 	}
-	changed.UpdatedBy = callerName(r)
+	changed.UpdatedBy = kit.UserName(r)
 	if err := store.UpdateCustomRole(&changed); err != nil {
 		h.log.Warn("Changing a custom role failed:", err)
 		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "api_errors.failed_set_permission", nil))
@@ -779,9 +759,7 @@ func (h *handlers) changeCustom(w http.ResponseWriter, r *http.Request, roleName
 		} else if n > 0 {
 			parts = append(parts, fmt.Sprintf("%d accounts signed out", n))
 		}
-		if err := h.deps.LogAction(r, "role_changed", fmt.Sprintf("Role %s (%s): %s", role.Label, role.Name, strings.Join(parts, "; "))); err != nil {
-			h.log.Warn("Audit entry of a role change failed:", err)
-		}
+		h.deps.Note(r, h.log, "role_changed", fmt.Sprintf("Role %s (%s): %s", role.Label, role.Name, strings.Join(parts, "; ")))
 	}
 	if !batch {
 		kit.JSON(w, r, http.StatusOK, goapi.NewObject("success", true, "data", goapi.NewObject("status", "ok")))

@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -508,7 +509,7 @@ func (s *Server) devicePasswordAnswer(r *http.Request, deviceID, salt, challenge
 	answer := devicevault.LoginAnswer(plain, salt, challenge)
 	s.devicePasswordEvent(DevicePasswordEvent{
 		Actor: actorFromCtx(r), DeviceID: deviceID, Action: "device_password_used",
-		Details: auditLine("Device password of "+deviceID+" used to connect", "via="+via),
+		Details: auditlog.Line("Device password of "+deviceID+" used to connect", "via="+via),
 		IP:      s.remoteIP(r),
 	})
 	return answer, true, nil
@@ -937,19 +938,7 @@ func (s *Server) processDevicePasswordReport(deviceID string, report *devicePass
 	if reason != "" && report.State == db.DevicePasswordRefused {
 		fields = append(fields, "reason="+reason)
 	}
-	s.devicePasswordEvent(DevicePasswordEvent{DeviceID: deviceID, Action: action, Details: auditLine(text, fields...)})
-}
-
-// auditLine is the detail line of an audit entry: a sentence and
-// key=value fields, the values without ";" and "=".
-func auditLine(text string, fields ...string) string {
-	parts := []string{text}
-	for _, f := range fields {
-		key, value, _ := strings.Cut(f, "=")
-		value = strings.NewReplacer(";", ",", "=", ":", "\n", " ", "\r", " ").Replace(value)
-		parts = append(parts, key+"="+value)
-	}
-	return strings.Join(parts, "; ")
+	s.devicePasswordEvent(DevicePasswordEvent{DeviceID: deviceID, Action: action, Details: auditlog.Line(text, fields...)})
 }
 
 // startDevicePasswordScheduler applies the policies every minute until
@@ -1036,7 +1025,7 @@ func (s *Server) applyDevicePasswordPolicies() int {
 				devicePasswordSchedule:     "Device password of " + id + " changed on schedule",
 				devicePasswordAfterSession: "Device password of " + id + " changed after a session",
 			}[reason]
-			s.devicePasswordEvent(DevicePasswordEvent{DeviceID: id, Action: "device_password_rotated", Details: auditLine(text, "reason="+reason)})
+			s.devicePasswordEvent(DevicePasswordEvent{DeviceID: id, Action: "device_password_rotated", Details: auditlog.Line(text, "reason="+reason)})
 		}
 	}
 	return set

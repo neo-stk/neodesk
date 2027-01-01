@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
-	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -77,15 +76,11 @@ func sweepAccounts(ctx context.Context, d *kit.Deps) ([]sweepAccount, error) {
 	}
 	out := make([]sweepAccount, 0, len(accounts))
 	for _, a := range accounts {
-		email := ""
-		if v := a.Email.Value(); v.IsString() {
-			email = strings.TrimSpace(v.Str())
-		}
 		provider, _ := providerOf(a)
 		created, _ := a.CreatedAt.Instant()
 		last, _ := a.LastLogin.Instant()
 		out = append(out, sweepAccount{
-			ID: a.ID.V, Username: a.username(), Role: a.role(), Email: email, Provider: provider,
+			ID: a.ID.V, Username: a.username(), Role: a.role(), Email: addressOf(a), Provider: provider,
 			Disabled: a.Disabled.True(), CreatedAt: created, LastLogin: last,
 		})
 	}
@@ -122,7 +117,7 @@ func Sweep(ctx context.Context, d *kit.Deps, now time.Time) error {
 // expiryNotices tells the admins about every account that ends within a
 // week. It stops at the first mail server failure; the next run goes on.
 func expiryNotices(ctx context.Context, d *kit.Deps, life *lifecycle.Store, accounts []sweepAccount, states map[int64]lifecycle.State, now time.Time) error {
-	if !accountmail.Ready(ctx, d) {
+	if !d.Mail.Ready(ctx) {
 		return nil
 	}
 	for _, a := range accounts {

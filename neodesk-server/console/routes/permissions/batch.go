@@ -140,9 +140,7 @@ func (h *handlers) batch(w http.ResponseWriter, r *http.Request) {
 	}
 	h.access.InvalidateRole(role)
 
-	if err := h.deps.LogAction(r, "role_permissions_changed", "Role "+role+": "+describe(changes)); err != nil {
-		h.log.Warn("Audit entry of a permission change failed:", err)
-	}
+	h.deps.Note(r, h.log, "role_permissions_changed", "Role "+role+": "+describe(changes))
 	data := goapi.NewObject("previous", changeList(previous), "permissions", nil)
 	if after := h.api.GetRolePermissions(r.Context(), role); !callFailed(after) {
 		data.Set("permissions", goapi.Dig(after, "data", "permissions"))

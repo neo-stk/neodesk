@@ -2,12 +2,12 @@ package console
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/restartnotices"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 )
@@ -35,15 +35,11 @@ func newRestartNotices(d *kit.Deps) *restartnotices.Service {
 type restartMailer struct{ d *kit.Deps }
 
 func (m restartMailer) Ready(ctx context.Context) bool {
-	return m.d.Mail != nil && m.d.Mail.LoadSMTPConfig(ctx) != nil
+	return m.d.Mail.Ready(ctx)
 }
 
 func (m restartMailer) Address(ctx context.Context, userID int64) string {
-	var email sql.NullString
-	if err := m.d.Store.QueryRow(ctx, `SELECT email FROM users WHERE id = ?`, userID).Scan(&email); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(email.String)
+	return people.EmailOf(ctx, m.d.Store, userID)
 }
 
 func (m restartMailer) Send(ctx context.Context, userID int64, to string, b restartnotices.Back) error {

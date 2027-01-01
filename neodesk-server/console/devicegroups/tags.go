@@ -7,6 +7,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Tags are free text on devices. Renaming or deleting a tag rewrites the
@@ -184,7 +185,7 @@ func RenameTagAcrossScope(ctx context.Context, devices []*goapi.Object, groups [
 			res.Skipped++
 			continue
 		}
-		device.Set("tags", tagValues(tags))
+		device.Set("tags", anylist.Of(tags))
 		res.UpdatedDevices++
 	}
 	for _, group := range groups {
@@ -240,7 +241,7 @@ func DeleteTagAcrossScope(ctx context.Context, devices []*goapi.Object, groups [
 			res.Skipped++
 			continue
 		}
-		device.Set("tags", tagValues(tags))
+		device.Set("tags", anylist.Of(tags))
 		res.UpdatedDevices++
 	}
 	for _, group := range groups {

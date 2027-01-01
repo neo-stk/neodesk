@@ -604,3 +604,19 @@ func queryOf(pairs ...string) string {
 	}
 	return strings.Join(parts, "&")
 }
+
+// Items is what for...of visits of a value: the items of a list, the
+// characters of a text. ok is false for a value it cannot walk.
+func Items(v any) (items []any, ok bool) {
+	switch x := v.(type) {
+	case []any:
+		return x, true
+	case string:
+		out := make([]any, 0, len(x))
+		for _, r := range x {
+			out = append(out, string(r))
+		}
+		return out, true
+	}
+	return nil, false
+}

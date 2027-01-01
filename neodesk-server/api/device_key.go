@@ -141,14 +141,7 @@ func keyRequestView(req *deviceKeyRequest) map[string]any {
 // keyFingerprint is the first 8 bytes of a key in hex groups, to tell two
 // keys apart on screen.
 func keyFingerprint(key []byte) string {
-	if len(key) > 8 {
-		key = key[:8]
-	}
-	parts := make([]string, len(key))
-	for i, b := range key {
-		parts[i] = fmt.Sprintf("%02X", b)
-	}
-	return strings.Join(parts, ":")
+	return strings.ReplaceAll(fmt.Sprintf("% X", key[:min(len(key), 8)]), " ", ":")
 }
 
 // handleDeviceKeyRequest answers the key request of a device, null when it

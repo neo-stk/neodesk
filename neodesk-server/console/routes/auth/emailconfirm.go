@@ -34,7 +34,7 @@ func (h *handlers) emailChangeLookup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.serverError(w, r, "Email change error:", err)
+		kit.ServerError(w, r, h.log, "Email change error:", err)
 		return
 	}
 	kit.OK(w, r, emailChangeAnswer{Username: c.Username, Email: c.Email, ExpiresAt: httpx.ISOTime(c.ExpiresAt)})
@@ -69,7 +69,7 @@ func (h *handlers) emailChangeConfirm(w http.ResponseWriter, r *http.Request) {
 		err = h.d.Audit.WriteAbout(ctx, c.UserID, c.UserID, lifecycle.LinkCleared, lifecycle.LinkClearedByAddress(c.Username), kit.ClientIP(r))
 	}
 	if err != nil {
-		h.serverError(w, r, "Email change error:", err)
+		kit.ServerError(w, r, h.log, "Email change error:", err)
 		return
 	}
 	kit.OK(w, r, emailChangeAnswer{Username: c.Username, Email: c.Email, ExpiresAt: httpx.ISOTime(c.ExpiresAt)})

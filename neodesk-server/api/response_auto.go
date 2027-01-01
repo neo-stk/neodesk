@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -452,7 +453,7 @@ func (s *Server) liftAutoStates(now time.Time) {
 				continue
 			}
 			s.responseAudit(ResponseAuditEvent{Actor: "", DeviceID: e.DeviceID, Action: "device_response_requested",
-				Details: auditLine("Automatic block on "+e.DeviceID+" ended at its end", "action="+db.ResponseAllowSessions,
+				Details: auditlog.Line("Automatic block on "+e.DeviceID+" ended at its end", "action="+db.ResponseAllowSessions,
 					"automatic="+e.Source, "block_action_id="+e.ActionID)})
 		}
 		e.Outcome = db.ResponseAutoLifted
@@ -495,13 +496,13 @@ func (s *Server) logAutoResponse(e *db.ResponseAutoEntry) {
 	switch e.Outcome {
 	case db.ResponseAutoDryRun:
 		s.responseAudit(ResponseAuditEvent{Actor: e.Account, DeviceID: e.DeviceID, Action: "device_response_dry_run",
-			Details: auditLine(text, fields...)})
+			Details: auditlog.Line(text, fields...)})
 	case db.ResponseAutoCapped:
 		s.responseAudit(ResponseAuditEvent{Actor: e.Account, DeviceID: e.DeviceID, Action: "device_response_capped",
-			Details: auditLine(text, fields...)})
+			Details: auditlog.Line(text, fields...)})
 	default:
 		s.responseAudit(ResponseAuditEvent{Actor: e.Account, DeviceID: e.DeviceID, Action: "device_response_requested",
-			Details: auditLine(text, fields...)})
+			Details: auditlog.Line(text, fields...)})
 	}
 }
 
@@ -570,10 +571,10 @@ func (s *Server) RunAutoWazuhAR(a AutoResponse, command string, fields map[strin
 		}
 		if outcome == db.ResponseAutoDryRun {
 			s.responseAudit(ResponseAuditEvent{Actor: a.Account, DeviceID: a.DeviceID, Action: "device_response_dry_run",
-				Details: auditLine("Wazuh active response "+command+" on "+a.DeviceID+" recorded as a dry run", fields...)})
+				Details: auditlog.Line("Wazuh active response "+command+" on "+a.DeviceID+" recorded as a dry run", fields...)})
 		} else {
 			s.responseAudit(ResponseAuditEvent{Actor: a.Account, DeviceID: a.DeviceID, Action: "wazuh_active_response_requested",
-				Details: auditLine("Wazuh active response "+command+" on "+a.DeviceID+" by a workflow: "+outcome, fields...)})
+				Details: auditlog.Line("Wazuh active response "+command+" on "+a.DeviceID+" by a workflow: "+outcome, fields...)})
 		}
 		return AutoResult{Outcome: outcome, Reason: reason}
 	}

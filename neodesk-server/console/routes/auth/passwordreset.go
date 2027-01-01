@@ -36,7 +36,7 @@ const maxResetTargets = 5
 
 // mailReady reports whether the console has SMTP settings to send with.
 func (h *handlers) mailReady(ctx context.Context) bool {
-	return h.d.Mail != nil && h.d.Mail.LoadSMTPConfig(ctx) != nil
+	return h.d.Mail.Ready(ctx)
 }
 
 // passwordResetAvailable answers GET /api/auth/password-reset/available:

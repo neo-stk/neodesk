@@ -110,7 +110,7 @@ func (h *handlers) requiredPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	current, err := h.authn.UserByID(ctx, who.id)
 	if err != nil {
-		h.serverError(w, r, "Password change error:", err)
+		kit.ServerError(w, r, h.log, "Password change error:", err)
 		return
 	}
 	switch {
@@ -160,7 +160,7 @@ func (h *handlers) requiredPassword(w http.ResponseWriter, r *http.Request) {
 		err = h.d.Audit.WriteAbout(ctx, who.id, who.id, "password_changed", "Password changed at sign-in, as required", kit.ClientIP(r))
 	}
 	if err != nil {
-		h.serverError(w, r, "Password change error:", err)
+		kit.ServerError(w, r, h.log, "Password change error:", err)
 		return
 	}
 	h.notices.PasswordChanged(ctx, who.id, securitymail.PasswordBySelf)
@@ -173,12 +173,12 @@ func (h *handlers) requiredPassword(w http.ResponseWriter, r *http.Request) {
 	endPendingChange(sess)
 	setupDue, err := h.authn.TwoFactorDue(ctx, who.id, !authn.IsExternalAccount(current))
 	if err != nil {
-		h.serverError(w, r, "Password change error:", err)
+		kit.ServerError(w, r, h.log, "Password change error:", err)
 		return
 	}
 	passkeyDue, err := h.passkeySetupDueFor(r, who.id)
 	if err != nil {
-		h.serverError(w, r, "Password change error:", err)
+		kit.ServerError(w, r, h.log, "Password change error:", err)
 		return
 	}
 	// A role that must sign in with a passkey adds one; otherwise an
@@ -190,7 +190,7 @@ func (h *handlers) requiredPassword(w http.ResponseWriter, r *http.Request) {
 	if setupDue {
 		has, err := h.authn.HasTwoFactor(ctx, who.id)
 		if err != nil {
-			h.serverError(w, r, "Password change error:", err)
+			kit.ServerError(w, r, h.log, "Password change error:", err)
 			return
 		}
 		if !has {

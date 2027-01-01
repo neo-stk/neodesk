@@ -247,3 +247,26 @@ func (m *MilliTime) UnmarshalJSON(b []byte) error {
 	*m = MilliTimeOf(t.Time)
 	return nil
 }
+
+// TextPtr is a text as a JSON member that is null when it is empty.
+func TextPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// ParseTimeOrDay reads an RFC 3339 time or a date; a date is the start of
+// that UTC day, or with end its last millisecond.
+func ParseTimeOrDay(v string, end bool) (time.Time, bool) {
+	if t, err := time.Parse(time.RFC3339, v); err == nil {
+		return t.UTC(), true
+	}
+	if t, err := time.Parse(time.DateOnly, v); err == nil {
+		if end {
+			t = t.Add(24*time.Hour - time.Millisecond)
+		}
+		return t, true
+	}
+	return time.Time{}, false
+}

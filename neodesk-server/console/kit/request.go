@@ -1,14 +1,17 @@
 package kit
 
 import (
+	"cmp"
 	"context"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/csrf"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
@@ -109,6 +112,30 @@ func Impersonation(r *http.Request) *session.Impersonation {
 	return nil
 }
 
+// UserName is the name of the signed-in account, "" when nobody is signed
+// in.
+func UserName(r *http.Request) string {
+	if u := User(r); u != nil {
+		return u.Username
+	}
+	return ""
+}
+
+// UserRole is the role of the signed-in account, "" when nobody is signed
+// in.
+func UserRole(r *http.Request) string {
+	if u := User(r); u != nil {
+		return u.Role
+	}
+	return ""
+}
+
+// PathID is the {id} of the path as a positive whole number.
+func PathID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id, err == nil && id > 0
+}
+
 // Access is the request's permission context: the role's effective
 // permissions, the account's panel access and the section of the path.
 // HasPermission on it is requestHasPermission(req, permission). Before
@@ -198,6 +225,15 @@ func T(r *http.Request, key string, vars i18n.Vars) string {
 // T(r, "devices.count", Vars("count", 3)).
 func Vars(pairs ...any) i18n.Vars { return i18n.V(pairs...) }
 
+// VarsOf is Vars from a map.
+func VarsOf(vars map[string]any) i18n.Vars {
+	pairs := make([]any, 0, 2*len(vars))
+	for k, v := range vars {
+		pairs = append(pairs, k, v)
+	}
+	return Vars(pairs...)
+}
+
 // ClientIP is the client's address under TRUST_PROXY (req.ip).
 func ClientIP(r *http.Request) string {
 	if info := infoOf(r); info != nil {
@@ -206,6 +242,9 @@ func ClientIP(r *http.Request) string {
 	return httpx.SocketIP(r)
 }
 
+// KnownIP is ClientIP for a record, "unknown" without an address.
+func KnownIP(r *http.Request) string { return cmp.Or(ClientIP(r), "unknown") }
+
 // Secure reports whether the request came over HTTPS, counting a trusted
 // proxy (req.secure).
 func Secure(r *http.Request) bool {
@@ -213,6 +252,14 @@ func Secure(r *http.Request) bool {
 		return info.trust.Scheme(r) == "https"
 	}
 	return r.TLS != nil
+}
+
+// Origin is the address the request came to, scheme and host.
+func Origin(r *http.Request) string {
+	if Secure(r) {
+		return "https://" + r.Host
+	}
+	return "http://" + r.Host
 }
 
 // OriginalURL is the request target as the client sent it, path and
@@ -247,6 +294,21 @@ func Fail(w http.ResponseWriter, r *http.Request, status int, message string) {
 	httpx.WriteJSON(w, r, status, failure{Error: message})
 }
 
+// RefuseNothingToSave answers 400 for a body that is no object or has
+// none of fields, which a route that saves settings would otherwise take
+// as "set the defaults". It reports whether it answered.
+func RefuseNothingToSave(w http.ResponseWriter, r *http.Request, body any, fields ...string) bool {
+	if obj, ok := body.(*goapi.Object); ok {
+		for _, field := range fields {
+			if obj.Has(field) {
+				return false
+			}
+		}
+	}
+	FailKey(w, r, http.StatusBadRequest, "api_errors.no_settings_save")
+	return true
+}
+
 // NameDamagedTable makes the request's failures say which table is damaged
 // when it used one the start found damaged (store.SkipDamaged).
 func NameDamagedTable(r *http.Request, db *store.DB) *http.Request {
@@ -267,6 +329,46 @@ func NameDamagedTable(r *http.Request, db *store.DB) *http.Request {
 // FailCode answers {"success":false,"error":message,"code":code}.
 func FailCode(w http.ResponseWriter, r *http.Request, status int, message, code string) {
 	httpx.WriteJSON(w, r, status, failure{Error: message, Code: code})
+}
+
+// FailKey is Fail with the text of a language key and its placeholders
+// (name, value pairs).
+func FailKey(w http.ResponseWriter, r *http.Request, status int, key string, vars ...any) {
+	Fail(w, r, status, T(r, key, Vars(vars...)))
+}
+
+// FailKeyed is FailCode with the text of the language key prefix+code, the
+// code itself where the files have none.
+func FailKeyed(w http.ResponseWriter, r *http.Request, status int, prefix, code string) {
+	text := T(r, prefix+code, nil)
+	if text == "" || text == prefix+code {
+		text = code
+	}
+	FailCode(w, r, status, text, code)
+}
+
+// ServerError logs what and err and answers 500 with the text for a server
+// error.
+func ServerError(w http.ResponseWriter, r *http.Request, log *Logger, what string, err error) {
+	log.Error(what, err)
+	FailKey(w, r, http.StatusInternalServerError, "errors.server_error")
+}
+
+type textFailure struct {
+	Error string `json:"error"`
+}
+
+// FailText answers {"error":message} with the status, for the routes whose
+// answers have no success.
+func FailText(w http.ResponseWriter, r *http.Request, status int, message string) {
+	httpx.WriteJSON(w, r, status, textFailure{Error: message})
+}
+
+// InternalError logs what and err and answers 500 {"error":"Internal
+// server error"}.
+func InternalError(w http.ResponseWriter, r *http.Request, log *Logger, what string, err error) {
+	log.Error(what+":", err)
+	FailText(w, r, http.StatusInternalServerError, "Internal server error")
 }
 
 type success struct {

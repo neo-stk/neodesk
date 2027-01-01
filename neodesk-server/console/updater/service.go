@@ -1,6 +1,7 @@
 package updater
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -177,7 +179,7 @@ func New(opts Options) *Service {
 		transport:  opts.Transport,
 		smallFiles: smallFilesTimeout,
 		userAgent:  "NeoDesk-Console/" + opts.Version,
-		token:      firstNonEmpty(opts.Getenv("UPDATE_GITHUB_TOKEN"), opts.Getenv("GITHUB_TOKEN")),
+		token:      cmp.Or(opts.Getenv("UPDATE_GITHUB_TOKEN"), opts.Getenv("GITHUB_TOKEN")),
 		cacheTTL:   cacheTTL(opts.Getenv("UPDATE_GITHUB_CACHE_MS")),
 		now:        opts.Now,
 		cache:      map[string]cached{},
@@ -219,15 +221,6 @@ func (s *Service) getenv(key string) string { return s.opts.Getenv(key) }
 
 func (s *Service) isoNow() string { return s.opts.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
 
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
 // defaultOwner is the GitHub organization of the releases. formerOwner is
 // its name before it was renamed: settings and the manifests of releases
 // up to 4.2.0 name it, and GitHub answers with links of the new name.
@@ -246,11 +239,11 @@ func currentOwner(owner string) string {
 
 // Owner and Repo are the repository releases come from.
 func (s *Service) Owner() string {
-	return currentOwner(firstNonEmpty(s.getenv("UPDATE_GITHUB_OWNER"), defaultOwner))
+	return currentOwner(cmp.Or(s.getenv("UPDATE_GITHUB_OWNER"), defaultOwner))
 }
 
 // Repo is the repository's name.
-func (s *Service) Repo() string { return firstNonEmpty(s.getenv("UPDATE_GITHUB_REPO"), "neodesk") }
+func (s *Service) Repo() string { return cmp.Or(s.getenv("UPDATE_GITHUB_REPO"), "neodesk") }
 
 // Branch is the branch of the update channel: what the channel was last
 // switched to in this process, else UPDATE_GITHUB_BRANCH, else main.
@@ -326,7 +319,7 @@ func (s *Service) image() string {
 // ghcr.io/<owner>/neodesk, whatever NEODESK_DOCKER_LAYOUT says: the
 // split images are not published.
 func (s *Service) DockerInstructions() DockerUpdate {
-	tag := firstNonEmpty(strings.TrimSpace(s.getenv("NEODESK_IMAGE_TAG")), "latest")
+	tag := cmp.Or(strings.TrimSpace(s.getenv("NEODESK_IMAGE_TAG")), "latest")
 	image := s.image() + ":" + tag
 	if s.opts.Kubernetes {
 		return DockerUpdate{
@@ -493,7 +486,7 @@ type InstallStatus struct {
 // its first start. A marker of an install that is not running (a process
 // that ended during one) is removed.
 func (s *Service) InstallStatus() InstallStatus {
-	out := InstallStatus{LocalSHA: nullable(s.opts.Commit)}
+	out := InstallStatus{LocalSHA: httpx.TextPtr(s.opts.Commit)}
 	if s.busy.Load() {
 		out.InProgress = true
 		out.Marker = s.files.readInProgress()

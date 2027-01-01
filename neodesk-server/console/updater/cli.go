@@ -72,7 +72,7 @@ func (c CLI) Update(ctx context.Context, args []string) int {
 		return 1
 	}
 	c.say("Running: %s %s (%s)", Product, s.opts.Version, orUnknown(s.opts.Commit))
-	c.say("Release: %s %s (%s), tag %s", Product, result.LatestVersion, prefix7(result.RemoteSHA), result.ReleaseTag)
+	c.say("Release: %s %s (%s), tag %s", Product, result.LatestVersion, ShortSHA(result.RemoteSHA), result.ReleaseTag)
 	if result.note != "" {
 		c.say("Note: %s", result.note)
 	}
@@ -85,7 +85,7 @@ func (c CLI) Update(ctx context.Context, args []string) int {
 		c.say("Signature: refused. %s", result.Signature.Reason)
 	}
 	if !result.UpdateAvailable {
-		c.say("Already up to date (%s).", prefix7(result.RemoteSHA))
+		c.say("Already up to date (%s).", ShortSHA(result.RemoteSHA))
 		return 0
 	}
 	if result.CommitsBehind >= 0 {
@@ -142,7 +142,7 @@ func (c CLI) Update(ctx context.Context, args []string) int {
 	}
 	installed, ok := outcome.(*InstallResult)
 	if !ok {
-		c.say("Already up to date (%s).", prefix7(result.RemoteSHA))
+		c.say("Already up to date (%s).", ShortSHA(result.RemoteSHA))
 		return 0
 	}
 	c.say("[4/4] Done")
@@ -192,5 +192,5 @@ func orUnknown(s string) string {
 	if s == "" {
 		return "commit unknown"
 	}
-	return prefix7(s)
+	return ShortSHA(s)
 }

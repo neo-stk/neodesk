@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
@@ -71,7 +72,7 @@ var (
 // value is the request's value as it came; nil or "" take the setting. The
 // client repository's former name counts as its current one.
 func (s *Service) NormalizeRepo(value any) (string, error) {
-	repo := companionreleases.CurrentRepo(jsTrim(goapi.String(or(or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo))))
+	repo := companionreleases.CurrentRepo(jsTrim(goapi.String(goapi.Or(goapi.Or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo))))
 	if !repoPattern.MatchString(repo) {
 		return "", codeError("neodesk_client_repo_invalid")
 	}
@@ -90,7 +91,7 @@ func (s *Service) NormalizeRepo(value any) (string, error) {
 // ClientRef checks a git ref (NEODESK_CLIENT_REF, default main): not
 // empty, at most 200 characters, no NUL or line break.
 func (s *Service) ClientRef(value any) (string, error) {
-	ref := jsTrim(goapi.String(or(or(value, s.getenv("NEODESK_CLIENT_REF")), defaultBuilderRef)))
+	ref := jsTrim(goapi.String(goapi.Or(goapi.Or(value, s.getenv("NEODESK_CLIENT_REF")), defaultBuilderRef)))
 	if ref == "" || jsLength(ref) > 200 || strings.ContainsAny(ref, "\x00\r\n") {
 		return "", codeError("neodesk_client_ref_invalid")
 	}
@@ -333,7 +334,7 @@ func (s *Service) InstalledCommit() (string, error) {
 	if state == nil {
 		return "", typeError("Cannot read properties of null (reading 'installedCommit')")
 	}
-	commit := jsTrim(goapi.String(or(prop(state, "installed_commit"), "")))
+	commit := jsTrim(goapi.String(goapi.Or(prop(state, "installed_commit"), "")))
 	if commitPattern.MatchString(commit) {
 		return commit, nil
 	}
@@ -359,7 +360,7 @@ func (s *Service) GetRemoteRevision(ctx context.Context, repo, ref any) (RemoteR
 	if err != nil {
 		return RemoteRevision{}, err
 	}
-	sha := jsTrim(goapi.String(or(prop(commit, "sha"), "")))
+	sha := jsTrim(goapi.String(goapi.Or(prop(commit, "sha"), "")))
 	if !commitPattern.MatchString(sha) {
 		return RemoteRevision{}, codeError("neodesk_client_commit_invalid")
 	}
@@ -526,9 +527,9 @@ func (s *Service) externalProviderCommand() string {
 }
 
 func normalizeProviderTarget(raw any) *goapi.Object {
-	platform := strings.ToLower(jsTrim(goapi.String(or(or(prop(raw, "platform"), prop(raw, "os")), ""))))
-	arch := strings.ToLower(jsTrim(goapi.String(or(prop(raw, "arch"), "x64"))))
-	format := strings.ToLower(jsTrim(goapi.String(or(prop(raw, "format"), "portable"))))
+	platform := strings.ToLower(jsTrim(goapi.String(goapi.Or(goapi.Or(prop(raw, "platform"), prop(raw, "os")), ""))))
+	arch := strings.ToLower(jsTrim(goapi.String(goapi.Or(prop(raw, "arch"), "x64"))))
+	format := strings.ToLower(jsTrim(goapi.String(goapi.Or(prop(raw, "format"), "portable"))))
 	if !providerTargetKeys[platform+"/"+arch+"/"+format] {
 		return nil
 	}
@@ -623,7 +624,7 @@ func (s *Service) BuildCapabilities() *goapi.Object {
 		return goapi.NewObject(
 			"mode", "remote",
 			"provider", provider,
-			"targets", objectList(targets),
+			"targets", anylist.Of(targets),
 			"host", nil,
 			"toolchain", goapi.NewObject("ready", len(targets) > 0, "missing", missing),
 			"build_ready", len(targets) > 0,
@@ -643,14 +644,6 @@ func (s *Service) BuildCapabilities() *goapi.Object {
 		out.Set("reason", "local_builder_no_supported_targets")
 	default:
 		out.Set("reason", nil)
-	}
-	return out
-}
-
-func objectList(list []*goapi.Object) []any {
-	out := make([]any, len(list))
-	for i, o := range list {
-		out[i] = o
 	}
 	return out
 }
@@ -762,7 +755,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress 
 		return BuildResult{}, codeError("neodesk_client_builder_not_ready")
 	}
 	if !truthy(readiness.Get("build_ready")) {
-		reason := goapi.String(or(readiness.Get("reason"), "neodesk_client_builder_no_supported_targets"))
+		reason := goapi.String(goapi.Or(readiness.Get("reason"), "neodesk_client_builder_no_supported_targets"))
 		return BuildResult{}, codeError(reason)
 	}
 	key, err := s.prepareClientSigningPublicKey()
@@ -771,7 +764,7 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress 
 	}
 	request = request.Clone()
 	request.Set("signing_public_key", key.PublicKey)
-	requestID := jsTrim(goapi.String(or(request.Get("generationId"), "")))
+	requestID := jsTrim(goapi.String(goapi.Or(request.Get("generationId"), "")))
 	if !requestIDRule.MatchString(requestID) {
 		return BuildResult{}, codeError("neodesk_client_generation_id_invalid")
 	}
@@ -794,12 +787,12 @@ func (s *Service) RunBuild(ctx context.Context, request *goapi.Object, progress 
 	remote := external == "" && s.githubActionsEnabled() && s.githubTokenPresent()
 	// A build on this host takes the source as it is on disk. A workflow
 	// checks the request's commit out itself.
-	if commit := goapi.String(or(request.Get("clientCommit"), "")); commit != "" && !remote {
+	if commit := goapi.String(goapi.Or(request.Get("clientCommit"), "")); commit != "" && !remote {
 		state, err := s.BuilderState()
 		if err != nil {
 			return BuildResult{}, err
 		}
-		if !strings.EqualFold(commit, goapi.String(or(prop(state, "installed_commit"), ""))) {
+		if !strings.EqualFold(commit, goapi.String(goapi.Or(prop(state, "installed_commit"), ""))) {
 			return BuildResult{}, codeError("neodesk_client_source_commit_mismatch")
 		}
 	}
@@ -909,13 +902,13 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 		return BuildResult{}, codeError("neodesk_client_workflow_invalid")
 	}
 	startedAt := s.opts.Now()
-	clientCommit := or(request.Get("clientCommit"), prop(state, "installed_commit"))
+	clientCommit := goapi.Or(request.Get("clientCommit"), prop(state, "installed_commit"))
 	targets := request.Get("targets")
 	if !truthy(targets) {
 		targets = []any{}
 	}
-	key := goapi.String(or(request.Get("signing_public_key"), ""))
-	requestID, err := s.newBuildRequestID(goapi.String(or(request.Get("generationId"), "")))
+	key := goapi.String(goapi.Or(request.Get("signing_public_key"), ""))
+	requestID, err := s.newBuildRequestID(goapi.String(goapi.Or(request.Get("generationId"), "")))
 	if err != nil {
 		return BuildResult{}, err
 	}
@@ -938,7 +931,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 		return in
 	}
 	dispatch := func(withKey, withRequestID bool) *goapi.Object {
-		return goapi.NewObject("ref", or(prop(state, "ref"), defaultBuilderRef), "inputs", inputs(withKey, withRequestID))
+		return goapi.NewObject("ref", goapi.Or(prop(state, "ref"), defaultBuilderRef), "inputs", inputs(withKey, withRequestID))
 	}
 	// A workflow refuses inputs it doesn't have (422): one from before
 	// request_id gets the dispatch without it, one from before
@@ -991,7 +984,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 				}
 			} else {
 				created := jsDateMillis(prop(candidate, "created_at"))
-				if strings.ToLower(goapi.String(or(prop(candidate, "head_sha"), ""))) != want || created < float64(startedAt.UnixMilli()-90000) ||
+				if strings.ToLower(goapi.String(goapi.Or(prop(candidate, "head_sha"), ""))) != want || created < float64(startedAt.UnixMilli()-90000) ||
 					!s.claimRun(goapi.String(prop(candidate, "id"))) {
 					continue
 				}
@@ -1034,7 +1027,7 @@ func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Obje
 		}
 	}
 	if prop(runState, "status") != "completed" || prop(runState, "conclusion") != "success" {
-		return BuildResult{}, codeError("neodesk_client_workflow_failed:" + goapi.String(or(prop(runState, "status"), "unknown")) + ":" + goapi.String(or(prop(runState, "conclusion"), "unknown")))
+		return BuildResult{}, codeError("neodesk_client_workflow_failed:" + goapi.String(goapi.Or(prop(runState, "status"), "unknown")) + ":" + goapi.String(goapi.Or(prop(runState, "conclusion"), "unknown")))
 	}
 	artifacts, err := s.githubJSON(ctx, "https://api.github.com/repos/"+repo+"/actions/runs/"+runID+"/artifacts?per_page=100")
 	if err != nil {
@@ -1083,7 +1076,7 @@ func (s *Service) newBuildRequestID(generation string) (string, error) {
 // "NeoDesk Companion embedded build <request_id>") carries the request ID
 // as a word of its own.
 func runNamesRequest(run any, requestID string) bool {
-	for _, word := range strings.Fields(goapi.String(or(prop(run, "display_title"), ""))) {
+	for _, word := range strings.Fields(goapi.String(goapi.Or(prop(run, "display_title"), ""))) {
 		if word == requestID {
 			return true
 		}

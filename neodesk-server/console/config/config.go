@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"math"
@@ -313,7 +314,7 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 
 	cfg.DebugRouting = envvar.SwitchOr(getenv("CONSOLE_DEBUG_ROUTING"), false)
 
-	cfg.NodeEnv = orDefault(getenv("NODE_ENV"), "development")
+	cfg.NodeEnv = cmp.Or(getenv("NODE_ENV"), "development")
 	cfg.Production = cfg.NodeEnv == "production"
 	cfg.Docker = envvar.SwitchOr(getenv("DOCKER"), false) || !p.windows && p.exists("/.dockerenv")
 
@@ -341,7 +342,7 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 		}
 		cfg.Static = tree
 	}
-	cfg.LangDir = orDefault(getenv("CONSOLE_LANG_DIR"), cfg.LangDir)
+	cfg.LangDir = cmp.Or(getenv("CONSOLE_LANG_DIR"), cfg.LangDir)
 
 	cfg.WebUIDir = getenv("WEB_UI_DIR")
 	cfg.WallpapersDir = filepath.Join(cfg.ConsoleDir, "wallpapers")
@@ -354,7 +355,7 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 
 	cfg.HTTPS = isOn(getenv("HTTPS_ENABLED"))
 	cfg.HTTPSPort = parseIntOr(getenv("HTTPS_PORT"), 5443)
-	cfg.HTTPRedirect = isOn(orDefault(getenv("HTTP_REDIRECT_HTTPS"), "true"))
+	cfg.HTTPRedirect = isOn(cmp.Or(getenv("HTTP_REDIRECT_HTTPS"), "true"))
 	cfg.CertFile = getenv("SSL_CERT_PATH")
 	cfg.KeyFile = getenv("SSL_KEY_PATH")
 	cfg.CAFile = getenv("SSL_CA_PATH")
@@ -363,10 +364,10 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	cfg.SMTPTLSVerify = envvar.SwitchOr(getenv("SMTP_TLS_VERIFY"), true)
 	cfg.SMTPRequireTLS = envvar.SwitchOr(getenv("SMTP_REQUIRE_TLS"), true)
 
-	cfg.DefaultLanguage = orDefault(getenv("DEFAULT_LANGUAGE"), "en")
+	cfg.DefaultLanguage = cmp.Or(getenv("DEFAULT_LANGUAGE"), "en")
 	cfg.SetupCodeFile = strings.TrimSpace(getenv("NEODESK_SETUP_CODE_FILE"))
 	cfg.Appliance = resolveAppliance(getenv, p)
-	cfg.DeviceScopeDefault = strings.ToLower(orDefault(getenv("DEVICE_SCOPE_DEFAULT"), "open"))
+	cfg.DeviceScopeDefault = strings.ToLower(cmp.Or(getenv("DEVICE_SCOPE_DEFAULT"), "open"))
 	cfg.PanelGroupingNode = strings.ToLower(jsTrim(getenv("BACKEND_PANEL_GROUPING"))) == "node"
 	secret := getenv("PANEL_TRUST_SECRET")
 	cfg.PanelTrust = jsTrim(secret) != "" && strings.TrimSpace(secret) != ""
@@ -374,32 +375,32 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	cfg.APIHost = apiHost(getenv)
 
 	cfg.KeysPath = keysPath(getenv, p, cfg.Docker)
-	cfg.DBPath = orDefault(getenv("DB_PATH"), filepath.Join(cfg.KeysPath, "db_v2.sqlite3"))
-	cfg.PubKeyPath = orDefault(getenv("PUB_KEY_PATH"), filepath.Join(cfg.KeysPath, "id_ed25519.pub"))
-	cfg.APIKeyPath = orDefault(getenv("API_KEY_PATH"), filepath.Join(cfg.KeysPath, ".api_key"))
-	cfg.APIURL = orDefault(orDefault(getenv("NEODESK_API_URL"), getenv("HBBS_API_URL")), defaultAPIURL)
+	cfg.DBPath = cmp.Or(getenv("DB_PATH"), filepath.Join(cfg.KeysPath, "db_v2.sqlite3"))
+	cfg.PubKeyPath = cmp.Or(getenv("PUB_KEY_PATH"), filepath.Join(cfg.KeysPath, "id_ed25519.pub"))
+	cfg.APIKeyPath = cmp.Or(getenv("API_KEY_PATH"), filepath.Join(cfg.KeysPath, ".api_key"))
+	cfg.APIURL = cmp.Or(cmp.Or(getenv("NEODESK_API_URL"), getenv("HBBS_API_URL")), defaultAPIURL)
 	cfg.GoAPIPort = parseIntOr(getenv("GO_API_PORT"), apiURLPort(cfg.APIURL, defaultGoAPIPort))
 	cfg.APIPort = parseIntOr(getenv("API_PORT"), 21121)
 	cfg.APIEnabled = isOn(nullish(getenv, p, "API_ENABLED", "true"))
-	cfg.ClientAPIHost = orDefault(getenv("API_HOST"), "0.0.0.0")
+	cfg.ClientAPIHost = cmp.Or(getenv("API_HOST"), "0.0.0.0")
 	cfg.ClientAPIProxy = isOn(nullish(getenv, p, "RUSTDESK_API_PROXY", "true"))
-	cfg.ClientAPITLS = strings.ToLower(orDefault(getenv("RUSTDESK_API_TLS"), "auto"))
+	cfg.ClientAPITLS = strings.ToLower(cmp.Or(getenv("RUSTDESK_API_TLS"), "auto"))
 	if on, ok := envvar.Switch(cfg.ClientAPITLS); ok && !on {
 		cfg.ClientAPITLS = "false"
 	}
-	cfg.SignalHost = orDefault(getenv("WS_HBBS_HOST"), "localhost")
+	cfg.SignalHost = cmp.Or(getenv("WS_HBBS_HOST"), "localhost")
 	cfg.SignalPort = parseIntOr(getenv("WS_HBBS_PORT"), 21116)
-	cfg.RelayHost = orDefault(getenv("WS_HBBR_HOST"), "localhost")
+	cfg.RelayHost = cmp.Or(getenv("WS_HBBR_HOST"), "localhost")
 	cfg.RelayPort = parseIntOr(getenv("WS_HBBR_PORT"), 21117)
 	cfg.EnvPath = filepath.Join(cfg.ConsoleDir, ".env")
 	cfg.ComposePath = filepath.Join(cfg.ConsoleDir, "..", "docker-compose.yml")
-	cfg.GeneratorEmbedded = strings.ToLower(strings.TrimSpace(orDefault(getenv("NEODESK_CLIENT_GENERATOR_MODE"), "download"))) == "embedded"
+	cfg.GeneratorEmbedded = strings.ToLower(strings.TrimSpace(cmp.Or(getenv("NEODESK_CLIENT_GENERATOR_MODE"), "download"))) == "embedded"
 	cfg.CompanionBuildWorker = envvar.SwitchOr(getenv("AGENT_BUILD_WORKER"), true)
-	cfg.CompanionBuildPoll = timerDelay(orDefault(getenv("AGENT_BUILD_POLL_MS"), "5000"))
-	if ms, ok := parseInt(orDefault(getenv("AGENT_BUILD_COOLDOWN_MS"), "1000")); ok && ms > 0 {
+	cfg.CompanionBuildPoll = timerDelay(cmp.Or(getenv("AGENT_BUILD_POLL_MS"), "5000"))
+	if ms, ok := parseInt(cmp.Or(getenv("AGENT_BUILD_COOLDOWN_MS"), "1000")); ok && ms > 0 {
 		cfg.CompanionBuildCooldown = time.Duration(ms) * time.Millisecond
 	}
-	cfg.CompanionArtifactDir = orDefault(getenv("AGENT_ARTIFACT_DIR"), filepath.Join(cfg.DataDir, "agent-builds"))
+	cfg.CompanionArtifactDir = cmp.Or(getenv("AGENT_ARTIFACT_DIR"), filepath.Join(cfg.DataDir, "agent-builds"))
 	return cfg, nil
 }
 
@@ -436,13 +437,6 @@ func timerDelay(s string) time.Duration {
 		return time.Millisecond
 	}
 	return time.Duration(ms) * time.Millisecond
-}
-
-func orDefault(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
 }
 
 // nullish is process.env[name] ?? fallback: the fallback only for a
@@ -506,7 +500,7 @@ func consoleDir(getenv func(string) string, p probe, docker bool) string {
 // configured with: NEODESK_API_URL, else HBBS_API_URL, else
 // 127.0.0.1:21114, as that address writes them.
 func apiHost(getenv func(string) string) string {
-	raw := orDefault(getenv("NEODESK_API_URL"), getenv("HBBS_API_URL"))
+	raw := cmp.Or(getenv("NEODESK_API_URL"), getenv("HBBS_API_URL"))
 	if raw == "" {
 		return "127.0.0.1:21114"
 	}
@@ -642,4 +636,16 @@ func resolveAppliance(getenv func(string) string, p probe) bool {
 		return true
 	}
 	return !p.windows && p.exists(applianceMarkerPath)
+}
+
+// ChatFilesDir is the folder of the chat's files.
+func (c *Config) ChatFilesDir() string { return filepath.Join(c.ConsoleDir, "data", "chat-files") }
+
+// AttachmentsDir is the folder of the ticket attachments: data/attachments
+// in the console's folder, in the data folder without a console folder.
+func (c *Config) AttachmentsDir() string {
+	if c.ConsoleDir != "" {
+		return filepath.Join(c.ConsoleDir, "data", "attachments")
+	}
+	return filepath.Join(c.DataDir, "attachments")
 }

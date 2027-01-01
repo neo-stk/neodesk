@@ -200,6 +200,26 @@ func (c Cell) Value() Value {
 	return Null
 }
 
+// DriverValue is a scanned value as JavaScript had it from the driver:
+// whole numbers as float64, anything else as it is.
+func DriverValue(v any) any {
+	switch x := v.(type) {
+	case int64:
+		return float64(x)
+	case int32:
+		return float64(x)
+	}
+	return v
+}
+
+// Or is v || fallback for a column.
+func (c Cell) Or(fallback any) any {
+	if c.Value().Truthy() {
+		return c
+	}
+	return fallback
+}
+
 // CellOf is a Cell that holds v: nil, an int64, a float64, a string or a
 // bool.
 func CellOf(v any) Cell { return Cell{v: v} }

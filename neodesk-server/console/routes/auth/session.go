@@ -164,7 +164,7 @@ func (h *handlers) sessionList(w http.ResponseWriter, r *http.Request) {
 	sess := kit.Session(r)
 	list, err := h.sessions.List(r.Context(), sess.UserID(), sess.ID())
 	if err != nil {
-		h.serverError(w, r, "List sessions error:", err)
+		kit.ServerError(w, r, h.log, "List sessions error:", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, sessionListAnswer{Success: true, Data: sessionListData{Sessions: list, Policy: h.sessions.Policy()}})

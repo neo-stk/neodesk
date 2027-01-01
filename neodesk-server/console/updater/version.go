@@ -103,10 +103,11 @@ func shaMatches(a, b string) bool {
 	if left == "" || right == "" {
 		return false
 	}
-	return left == right || strings.HasPrefix(left, prefix7(right)) || strings.HasPrefix(right, prefix7(left))
+	return left == right || strings.HasPrefix(left, ShortSHA(right)) || strings.HasPrefix(right, ShortSHA(left))
 }
 
-func prefix7(s string) string {
+// ShortSHA is the first seven characters of a commit.
+func ShortSHA(s string) string {
 	if len(s) > 7 {
 		return s[:7]
 	}

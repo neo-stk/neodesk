@@ -33,7 +33,7 @@ type setupCreateAnswer struct {
 func (h *handlers) setupStatus(w http.ResponseWriter, r *http.Request) {
 	needed, err := h.authn.SetupNeeded(r.Context())
 	if err != nil {
-		h.serverError(w, r, "Setup status error:", err)
+		kit.ServerError(w, r, h.log, "Setup status error:", err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -55,7 +55,7 @@ func (h *handlers) completeSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	exist, err := h.authn.HasUsers(r.Context())
 	if err != nil {
-		h.serverError(w, r, "Setup user check error:", err)
+		kit.ServerError(w, r, h.log, "Setup user check error:", err)
 		return
 	}
 	if exist {
@@ -92,7 +92,7 @@ func (h *handlers) completeSetup(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, authn.ErrInvalidSetupCode):
 			kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "setup.invalid_code", nil), "invalid_setup_code")
 		default:
-			h.serverError(w, r, "Create first admin error:", err)
+			kit.ServerError(w, r, h.log, "Create first admin error:", err)
 		}
 		return
 	}

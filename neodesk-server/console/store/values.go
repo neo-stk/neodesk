@@ -320,6 +320,15 @@ func SQLiteTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02 15:04:05.999999999")
 }
 
+// TimeArg is t as a statement argument: the instant on PostgreSQL, on
+// SQLite the text of SQLiteTime.
+func (db *DB) TimeArg(t time.Time) any {
+	if db.IsPostgres() {
+		return t
+	}
+	return SQLiteTime(t)
+}
+
 // DateTimeMillis formats t as the console did for expiry times it computed
 // itself: UTC with milliseconds and no zone, "2026-11-17 01:05:51.694".
 func DateTimeMillis(t time.Time) string {

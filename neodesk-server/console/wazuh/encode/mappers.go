@@ -281,7 +281,7 @@ func session(e *event) error {
 	l.str("neodesk.session.relay", e.text("relay"))
 	switch v := e.get("unattended").(type) {
 	case bool:
-		l.str("neodesk.session.unattended", yesNo(v))
+		l.str("neodesk.session.unattended", YesNo(v))
 	case string:
 		// "unknown" says nothing and is left out
 		if v == "yes" || v == "no" {

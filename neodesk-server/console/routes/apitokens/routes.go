@@ -73,21 +73,21 @@ func (h *handlers) admin(next http.Handler) http.Handler {
 
 // tokenJSON is a token as the routes answer it.
 type tokenJSON struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Hint        string   `json:"hint"`
-	UserID      int64    `json:"user_id"`
-	Username    string   `json:"username"`
-	Permissions []string `json:"permissions"`
-	ReadOnly    bool     `json:"read_only"`
-	AllowList   []string `json:"allow_list"`
-	State       string   `json:"state"`
-	CreatedAt   *string  `json:"created_at"`
-	ExpiresAt   *string  `json:"expires_at"`
-	LastUsedAt  *string  `json:"last_used_at"`
-	LastUsedIP  *string  `json:"last_used_ip"`
-	RevokedAt   *string  `json:"revoked_at"`
-	RevokedBy   *string  `json:"revoked_by"`
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Hint        string     `json:"hint"`
+	UserID      int64      `json:"user_id"`
+	Username    string     `json:"username"`
+	Permissions []string   `json:"permissions"`
+	ReadOnly    bool       `json:"read_only"`
+	AllowList   []string   `json:"allow_list"`
+	State       string     `json:"state"`
+	CreatedAt   httpx.Time `json:"created_at"`
+	ExpiresAt   httpx.Time `json:"expires_at"`
+	LastUsedAt  httpx.Time `json:"last_used_at"`
+	LastUsedIP  *string    `json:"last_used_ip"`
+	RevokedAt   httpx.Time `json:"revoked_at"`
+	RevokedBy   *string    `json:"revoked_by"`
 	// Scope is "" for the console's API, "scim" for SCIM provisioning.
 	Scope string `json:"scope"`
 	// Full says the token is full: it may do whatever its account may do,
@@ -105,27 +105,12 @@ type tokenJSON struct {
 	Accounts []admintoken.Account `json:"accounts,omitempty"`
 }
 
-func timeText(t time.Time) *string {
-	if t.IsZero() {
-		return nil
-	}
-	s := httpx.ISOTime(t)
-	return &s
-}
-
-func textOrNil(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
 func (h *handlers) toJSON(t *admintoken.Token) tokenJSON {
 	return tokenJSON{
 		ID: t.ID, Name: t.Name, Hint: t.Hint(), UserID: t.UserID, Username: t.Username,
 		Permissions: t.Permissions, ReadOnly: t.ReadOnly, AllowList: t.AllowList, State: t.State(h.now()),
-		CreatedAt: timeText(t.CreatedAt), ExpiresAt: timeText(t.ExpiresAt), LastUsedAt: timeText(t.LastUsedAt),
-		LastUsedIP: textOrNil(t.LastUsedIP), RevokedAt: timeText(t.RevokedAt), RevokedBy: textOrNil(t.RevokedBy),
+		CreatedAt: httpx.TimeOf(t.CreatedAt), ExpiresAt: httpx.TimeOf(t.ExpiresAt), LastUsedAt: httpx.TimeOf(t.LastUsedAt),
+		LastUsedIP: httpx.TextPtr(t.LastUsedIP), RevokedAt: httpx.TimeOf(t.RevokedAt), RevokedBy: httpx.TextPtr(t.RevokedBy),
 		Scope: t.Scope, Full: t.Full,
 	}
 }

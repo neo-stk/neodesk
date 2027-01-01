@@ -2,7 +2,6 @@ package users
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -12,6 +11,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+
+	"github.com/google/uuid"
 )
 
 // The queries on accounts and their strategy assignments that only this
@@ -351,13 +352,8 @@ func cascadeStep(ctx context.Context, tx *store.Tx, query string, args ...any) e
 
 // newGUID is a random version 4 UUID, as crypto.randomUUID writes it.
 func newGUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", fmt.Errorf("make a guid: %w", err)
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
+	id, err := uuid.NewRandom()
+	return id.String(), err
 }
 
 // ensureAccountGUID returns the guid strategies are assigned to an account

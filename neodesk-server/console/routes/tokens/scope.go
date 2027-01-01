@@ -23,11 +23,6 @@ const notMember = "Not a member of this organization"
 // outsideScope is the refusal of a device, as the fleet page says it.
 const outsideScope = "Device is outside your device scope"
 
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.d.Log.Error(what, err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
-}
-
 // opens says whether the folder (0 for none) and the organization ("" for
 // none) are open to the account. A folder that is gone holds nobody back.
 func (h *handlers) opens(r *http.Request, folder int64, org string) (folderOpen, orgOpen bool, err error) {
@@ -66,7 +61,7 @@ func (h *handlers) mayPlace(w http.ResponseWriter, r *http.Request, body any) bo
 	folderOpen, orgOpen, err := h.opens(r, folder, org)
 	switch {
 	case err != nil:
-		h.serverError(w, r, "Folder of an enrollment token:", err)
+		kit.ServerError(w, r, h.d.Log, "Folder of an enrollment token:", err)
 	case !folderOpen:
 		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "onboard.errors.folder_forbidden", nil))
 	case !orgOpen:
@@ -92,7 +87,7 @@ func (h *handlers) tokenOpen(w http.ResponseWriter, r *http.Request, id string) 
 	folder, org := placeOf(token.Get("data"))
 	folderOpen, orgOpen, err := h.opens(r, folder, org)
 	if err != nil {
-		h.serverError(w, r, "Folder of an enrollment token:", err)
+		kit.ServerError(w, r, h.d.Log, "Folder of an enrollment token:", err)
 		return false
 	}
 	if !folderOpen || !orgOpen {
@@ -110,7 +105,7 @@ func (h *handlers) deviceOpen(w http.ResponseWriter, r *http.Request, id string)
 	}
 	open, err := h.d.MayReachDevice(r, id)
 	if err != nil {
-		h.serverError(w, r, "Device of an enrollment token:", err)
+		kit.ServerError(w, r, h.d.Log, "Device of an enrollment token:", err)
 		return false
 	}
 	if !open {

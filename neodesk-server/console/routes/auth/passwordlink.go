@@ -42,7 +42,7 @@ func (h *handlers) passwordLinkLookup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.serverError(w, r, "Password link error:", err)
+		kit.ServerError(w, r, h.log, "Password link error:", err)
 		return
 	}
 	kit.OK(w, r, passwordLinkAnswer{Username: link.Username, Purpose: link.Purpose, ExpiresAt: httpx.ISOTime(link.ExpiresAt)})
@@ -61,7 +61,7 @@ func (h *handlers) passwordLinkRedeem(w http.ResponseWriter, r *http.Request) {
 		linkUnusable(w, r)
 		return
 	} else if err != nil {
-		h.serverError(w, r, "Password link error:", err)
+		kit.ServerError(w, r, h.log, "Password link error:", err)
 		return
 	}
 	if !isText || password == "" {
@@ -78,7 +78,7 @@ func (h *handlers) passwordLinkRedeem(w http.ResponseWriter, r *http.Request) {
 	}
 	hash, err := h.authn.HashPassword(ctx, password)
 	if err != nil {
-		h.serverError(w, r, "Password link error:", err)
+		kit.ServerError(w, r, h.log, "Password link error:", err)
 		return
 	}
 	link, err := h.links.Redeem(ctx, token, hash)
@@ -105,7 +105,7 @@ func (h *handlers) passwordLinkRedeem(w http.ResponseWriter, r *http.Request) {
 		err = h.audit(r, link.UserID, action, details)
 	}
 	if err != nil {
-		h.serverError(w, r, "Password link error:", err)
+		kit.ServerError(w, r, h.log, "Password link error:", err)
 		return
 	}
 	if link.Purpose == passwordlinks.PurposeReset {

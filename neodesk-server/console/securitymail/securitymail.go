@@ -165,7 +165,7 @@ func MailReader(ctx context.Context, q store.Querier, userID int64) brandmail.Re
 // account now: the console can send mail, the switch is on and the
 // account has an address.
 func (n *Notices) Ready(ctx context.Context, userID int64, key string) bool {
-	if n.d.Mail == nil || n.d.Mail.LoadSMTPConfig(ctx) == nil || !Enabled(ctx, n.d.Store, key) {
+	if !n.d.Mail.Ready(ctx) || !Enabled(ctx, n.d.Store, key) {
 		return false
 	}
 	who, err := n.recipientOf(ctx, userID)
@@ -186,7 +186,7 @@ func (n *Notices) send(ctx context.Context, userID int64, nt notice) {
 
 func (n *Notices) deliver(ctx context.Context, userID int64, nt notice) error {
 	m := n.d.Mail
-	if m == nil || m.LoadSMTPConfig(ctx) == nil || !Enabled(ctx, n.d.Store, nt.key) {
+	if !m.Ready(ctx) || !Enabled(ctx, n.d.Store, nt.key) {
 		return nil
 	}
 	who, err := n.recipientOf(ctx, userID)

@@ -396,6 +396,10 @@ func (s *Service) ResetBranding(ctx context.Context) error {
 	return nil
 }
 
+// ConsoleName is the name the console gives itself where the branding has
+// none.
+const ConsoleName = "NeoDesk Console"
+
 // defaultFaviconFallback is the NeoDesk mark, used when FaviconFile
 // cannot be read.
 const defaultFaviconFallback = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="9.5 9.5 45 45"><style>.s{fill:#1f6feb}.c{fill:#4d8f06}.o{fill:#0f9e96}@media (prefers-color-scheme: dark){.s{fill:#58a6ff}.c{fill:#a3e635}.o{fill:#3fd0c4}}</style><defs><clipPath id="bdf"><circle cx="38" cy="26" r="16"/></clipPath></defs><rect class="s" x="10" y="22" width="32" height="32" rx="10"/><circle class="c" cx="38" cy="26" r="16"/><rect class="o" x="10" y="22" width="32" height="32" rx="10" clip-path="url(#bdf)"/></svg>`

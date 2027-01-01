@@ -134,7 +134,7 @@ func (h *handlers) redeemInvitation(w http.ResponseWriter, r *http.Request) {
 		h.apiFailure(w, r, "Invitation redeem error:", &goapi.Error{Message: "no organization in the answer"})
 		return
 	}
-	h.audit(r, "org_invitation_redeemed", "Organization "+jsreq.String(org.Get("id"))+": sign-in "+jsreq.String(user.Get("username"))+" made with invitation "+jsreq.String(data.Get("invitation_id")))
+	h.d.Note(r, h.log, "org_invitation_redeemed", "Organization "+jsreq.String(org.Get("id"))+": sign-in "+jsreq.String(user.Get("username"))+" made with invitation "+jsreq.String(data.Get("invitation_id")))
 	kit.JSON(w, r, http.StatusCreated, goapi.NewObject(
 		"success", true,
 		"organization", goapi.NewObject("name", org.Get("name"), "slug", org.Get("slug")),
@@ -161,7 +161,7 @@ func (h *handlers) invite(w http.ResponseWriter, r *http.Request) {
 		if to == "" {
 			to = "no address"
 		}
-		h.audit(r, "org_invitation_created", "Organization "+r.PathValue("id")+": invitation "+jsreq.String(inv.Get("id"))+" for "+to+", valid until "+jsreq.String(inv.Get("expires_at")))
+		h.d.Note(r, h.log, "org_invitation_created", "Organization "+r.PathValue("id")+": invitation "+jsreq.String(inv.Get("id"))+" for "+to+", valid until "+jsreq.String(inv.Get("expires_at")))
 	}
 	goapipath.WriteJSON(w, r, resp.Status, resp.Data())
 }
@@ -181,20 +181,10 @@ func (h *handlers) revokeInvitation(w http.ResponseWriter, r *http.Request) {
 		goapipath.WriteJSON(w, r, status, data)
 		return
 	}
-	h.audit(r, "org_invitation_revoked", "Organization "+r.PathValue("id")+": invitation "+r.PathValue("invId")+" revoked")
+	h.d.Note(r, h.log, "org_invitation_revoked", "Organization "+r.PathValue("id")+": invitation "+r.PathValue("invId")+" revoked")
 	if resp.Status == http.StatusNoContent {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	goapipath.WriteJSON(w, r, resp.Status, resp.Data())
-}
-
-// audit writes an audit entry of the routes; a failure is logged.
-func (h *handlers) audit(r *http.Request, action, details string) {
-	if h.logAction == nil {
-		return
-	}
-	if err := h.logAction(r, action, details); err != nil {
-		h.log.Error("Audit entry not written:", err)
-	}
 }

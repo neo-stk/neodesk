@@ -114,6 +114,36 @@ func CSV(header []string, rows [][]string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Separator is the separator of a CSV file: the one of comma, semicolon
+// and tab that its first line has most of outside quotes, a comma when it
+// has none.
+func Separator(text string) rune {
+	counts := map[rune]int{}
+	quoted := false
+	for _, c := range text {
+		if c == '"' {
+			quoted = !quoted
+			continue
+		}
+		if quoted {
+			continue
+		}
+		if c == '\n' || c == '\r' {
+			break
+		}
+		if c == ',' || c == ';' || c == '\t' {
+			counts[c]++
+		}
+	}
+	best := ','
+	for _, c := range []rune{';', '\t'} {
+		if counts[c] > counts[best] {
+			best = c
+		}
+	}
+	return best
+}
+
 // Read parses a CSV the way Writer writes it, with or without the byte
 // order mark, separated by sep.
 func Read(data []byte, sep rune) ([][]string, error) {

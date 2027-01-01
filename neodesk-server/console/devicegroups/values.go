@@ -188,10 +188,10 @@ func argOf(v any) any {
 	return jsText(v)
 }
 
-// valueOf is a plain JSON value as a request value for jsbind.Args. Lists
+// ValueOf is a plain JSON value as a request value for jsbind.Args. Lists
 // and objects have no counterpart there; they come out as their text,
 // which no caller of this package passes.
-func valueOf(v any) jsbind.Value {
+func ValueOf(v any) jsbind.Value {
 	switch x := Plain(v).(type) {
 	case nil:
 		return jsbind.Null

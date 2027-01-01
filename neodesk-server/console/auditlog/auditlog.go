@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
+	"unicode"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -135,3 +137,43 @@ func (d DeviceLog) WriteAbout(ctx context.Context, userID, target int64, action,
 }
 
 var errNoDatabase = errors.New("the audit log has no database")
+
+// Value is a value for a key=value field of an entry's details: ";" and
+// "=" become "," and ":", and line breaks spaces.
+func Value(v string) string {
+	return strings.NewReplacer(";", ",", "=", ":", "\r", " ", "\n", " ").Replace(v)
+}
+
+// Line is the details of an entry as a sentence and key=value fields, so
+// that no value reads as another field (Value).
+func Line(text string, fields ...string) string {
+	parts := []string{text}
+	for _, f := range fields {
+		key, value, _ := strings.Cut(f, "=")
+		parts = append(parts, key+"="+Value(value))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// OneLine is a text somebody typed as one line: control characters and
+// runs of white space become one space, and format characters go (bidi
+// overrides, zero-width spaces), which could make it read differently.
+func OneLine(raw string) string {
+	var b strings.Builder
+	space := false
+	for _, c := range raw {
+		if unicode.IsSpace(c) || unicode.IsControl(c) {
+			space = b.Len() > 0
+			continue
+		}
+		if unicode.Is(unicode.Cf, c) {
+			continue
+		}
+		if space {
+			b.WriteByte(' ')
+			space = false
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
+}

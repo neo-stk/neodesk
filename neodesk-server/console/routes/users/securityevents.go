@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -92,7 +93,7 @@ func (h *handlers) userSecurityEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := accountByID(r.Context(), h.d.Store, id)
 	if err != nil {
-		h.serverError(w, r, "Security events error:", err)
+		kit.ServerError(w, r, h.log, "Security events error:", err)
 		return
 	}
 	if user == nil {
@@ -109,13 +110,13 @@ func (h *handlers) answerSecurityEvents(w http.ResponseWriter, r *http.Request, 
 	}
 	events, err := h.securityEventsOf(r.Context(), id, limit)
 	if err != nil {
-		h.serverError(w, r, "Security events error:", err)
+		kit.ServerError(w, r, h.log, "Security events error:", err)
 		return
 	}
 	var out securityEventsAnswer
 	out.Success = true
 	out.Data.Events = events
-	answer(w, r, http.StatusOK, out)
+	goapipath.WriteJSON(w, r, http.StatusOK, out)
 }
 
 // securityEventsOf reads the account's history, newest first.

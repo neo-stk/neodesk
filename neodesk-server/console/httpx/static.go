@@ -346,7 +346,7 @@ func (q *staticRequest) serve() {
 		full = nodeNormalize(s.root + "/" + rel)
 	}
 
-	if containsDotFile(parts) {
+	if ContainsDotFile(parts) {
 		access := s.opts.Dotfiles
 		if access == "" {
 			access = "allow"
@@ -882,7 +882,8 @@ func hasUpPath(p string) bool {
 	return false
 }
 
-func containsDotFile(parts []string) bool {
+// ContainsDotFile reports whether a part of a path starts with a dot.
+func ContainsDotFile(parts []string) bool {
 	for _, part := range parts {
 		if len(part) > 1 && part[0] == '.' {
 			return true
@@ -992,4 +993,22 @@ func StaticContentType(name string) string {
 		return mediaType
 	}
 	return "application/octet-stream"
+}
+
+// SafeFileName replaces every character of a file name that is not a
+// letter of a to z, a digit, a dot, a dash or an underscore by an
+// underscore. A character outside the basic plane becomes two.
+func SafeFileName(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		case r > 0xFFFF:
+			b.WriteString("__")
+		default:
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
 }

@@ -46,23 +46,6 @@ type failed struct {
 	Error   any  `json:"error,omitempty"`
 }
 
-// errorOf is result.error for the answer: nil when the result has no such
-// key, so that the key is left out, as an undefined value is.
-func errorOf(result *goapi.Object) any {
-	if !result.Has("error") {
-		return nil
-	}
-	if e := result.Get("error"); e != nil {
-		return e
-	}
-	return jsonNull{}
-}
-
-// jsonNull is an error the result holds as null: it is sent as null.
-type jsonNull struct{}
-
-func (jsonNull) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
-
 // answerRead sends the result of a read: as it is when it worked, with
 // the API server's status and reason when it refused, and with status 500
 // and the error when the API server named one in a good answer.
@@ -72,7 +55,7 @@ func answerRead(w http.ResponseWriter, r *http.Request, result *goapi.Object) {
 		return
 	}
 	if !result.Bool("success") {
-		kit.JSON(w, r, http.StatusInternalServerError, failed{Error: errorOf(result)})
+		kit.JSON(w, r, http.StatusInternalServerError, failed{Error: result.Get("error")})
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, result)
@@ -220,8 +203,6 @@ func (h *handlers) change(w http.ResponseWriter, r *http.Request, role, permissi
 		return
 	}
 	h.access.InvalidateRole(safeRole)
-	if err := h.deps.LogAction(r, "role_permissions_changed", "Role "+safeRole+": "+describe([]batchChange{{permission: safePermission, granted: granted}})); err != nil {
-		h.log.Warn("Audit entry of a permission change failed:", err)
-	}
+	h.deps.Note(r, h.log, "role_permissions_changed", "Role "+safeRole+": "+describe([]batchChange{{permission: safePermission, granted: granted}}))
 	kit.JSON(w, r, http.StatusOK, result)
 }

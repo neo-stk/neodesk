@@ -32,30 +32,12 @@ func (h *handlers) emailOf(ctx context.Context, id int64) (string, error) {
 	return strings.TrimSpace(email.String), nil
 }
 
-// displayName is an account's first and last name, else its username.
-func (h *handlers) displayName(ctx context.Context, a *authn.Account) string {
-	return people.NameOf(ctx, h.d.Store, a.ID.V, a.Username)
-}
-
 // consoleBase is the address people reach the console at, as configured
 // (PANEL_PUBLIC_URL, PUBLIC_URL or the panel's public host), "" when none
 // is. Never the request's Host header: the admin who starts would choose
 // where the button in the server's mail leads.
 func (h *handlers) consoleBase() string {
-	if h.d.Mail != nil {
-		return strings.TrimRight(h.d.Mail.GetPanelBaseURL(), "/")
-	}
-	return ""
-}
-
-// mailLanguage is the language of a mail to the account: its preferred
-// language (else its browser's, people.MailLanguage) when the console has
-// it, else the console's default.
-func mailLanguage(bundle *i18n.Bundle, preferred string) string {
-	if preferred != "" && bundle.Has(preferred) {
-		return preferred
-	}
-	return bundle.DefaultLang
+	return strings.TrimRight(h.d.Mail.GetPanelBaseURL(), "/")
 }
 
 // noticeFacts are what a notice says.
@@ -121,8 +103,8 @@ func (h *handlers) notify(r *http.Request, admin, target *authn.Account, reason 
 	if to == "" {
 		return
 	}
-	m := buildNotice(h.d.I18n.Bundle, mailLanguage(h.d.I18n.Bundle, people.MailLanguage(ctx, h.d.Store, target.ID.V, target.PreferredLanguage.String)), noticeFacts{
-		Admin: h.displayName(ctx, admin), Username: target.Username, Reason: reason,
+	m := buildNotice(h.d.I18n.Bundle, securitymail.Language(ctx, h.d, target.ID.V), noticeFacts{
+		Admin: people.NameOf(ctx, h.d.Store, admin.ID.V, admin.Username), Username: target.Username, Reason: reason,
 		At: at, Reader: securitymail.MailReader(ctx, h.d.Store, target.ID.V), Base: h.consoleBase(),
 	})
 	service := h.d.Mail

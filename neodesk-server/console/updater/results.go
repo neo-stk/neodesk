@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The files the updater keeps in the data folder. Their names and forms
@@ -223,7 +224,7 @@ type staleMarker struct {
 }
 
 func (d dataFiles) markStale(reason, detail, sha string) error {
-	return d.writeJSON(staleFile, staleMarker{Stale: true, Reason: reason, Detail: nullable(detail), SHA: nullable(sha), Since: d.isoNow()})
+	return d.writeJSON(staleFile, staleMarker{Stale: true, Reason: reason, Detail: httpx.TextPtr(detail), SHA: httpx.TextPtr(sha), Since: d.isoNow()})
 }
 
 func (d dataFiles) clearStale() { d.remove(staleFile) }
@@ -246,13 +247,6 @@ func (d dataFiles) binaryStatus() any {
 		return nil
 	}
 	return StaleStatus{Stale: true, Reason: field("reason"), Detail: field("detail"), SHA: field("sha"), Since: field("since")}
-}
-
-func nullable(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // ---- the in-progress marker and the installed commit ----

@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // The bugs of BUGS.md that this package fixed, each with the behaviour the
@@ -158,7 +160,7 @@ func TestCutKeepsWholeCharacters(t *testing.T) {
 		{"é😀", 2, "é"},
 		{a(50), 50, a(50)},
 	} {
-		if got := cut(c.in, c.n); got != c.want {
+		if got := jsbind.Cut(c.in, c.n); got != c.want {
 			t.Errorf("cut(%q, %d) = %q, want %q", c.in, c.n, got, c.want)
 		}
 	}

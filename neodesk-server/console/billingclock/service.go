@@ -1,6 +1,7 @@
 package billingclock
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -152,7 +153,7 @@ func (s *Service) SettingsFromEnvContent(content string) (Settings, error) {
 	env := ParseEnvFile(content)
 	d := s.Defaults()
 	raw := goapi.NewObject()
-	raw.Set("ntp_servers", orDefault(env[keyNTPServers], d.NTPServers))
+	raw.Set("ntp_servers", cmp.Or(env[keyNTPServers], d.NTPServers))
 	if skew := env[keyMaxSkewMS]; skew != "" {
 		raw.Set("max_skew_ms", skew)
 	} else {
@@ -217,13 +218,6 @@ func (s *Service) SetInFile() (throughServer bool, set map[string]bool, err erro
 		}
 	}
 	return false, set, nil
-}
-
-func orDefault(v, fallback string) string {
-	if v == "" {
-		return fallback
-	}
-	return v
 }
 
 // readEnv is the text of the .env file, "" when there is none.

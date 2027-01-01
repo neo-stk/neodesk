@@ -31,17 +31,11 @@ type handlers struct {
 	d       *kit.Deps
 	// store holds the memberships the list keeps to (list.go)
 	store *store.DB
-	// logAction writes the audit log (kit.Deps.LogAction); nil writes
-	// nothing.
-	logAction func(r *http.Request, action, details string) error
 }
 
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
 	h := &handlers{api: d.GoAPI, groups: d.DeviceGroups, backend: d.Backend, log: d.Log, store: d.Store, d: d}
-	if d.Audit != nil {
-		h.logAction = d.LogAction
-	}
 	r := d.Router
 	auth := d.RequireAuth
 	can := d.RequirePermission
@@ -72,8 +66,8 @@ func Register(d *kit.Deps) {
 	r.Post("/api/panel/org/{id}/invite", h.invite, auth, can("org.manage_users"), member)
 	r.Get("/api/panel/org/{id}/invitations", h.pass("GET", orgPath("/invitations"), false), auth, can("org.manage_users"), member)
 	r.Delete("/api/panel/org/{id}/invitations/{invId}", h.revokeInvitation, auth, can("org.manage_users"), member)
-	r.Post("/api/invitations/lookup", h.lookupInvitation, invitationLimit(d)...)
-	r.Post("/api/invitations/redeem", h.redeemInvitation, invitationLimit(d)...)
+	r.Post("/api/invitations/lookup", h.lookupInvitation, d.Limits.Invitation.Middleware)
+	r.Post("/api/invitations/redeem", h.redeemInvitation, d.Limits.Invitation.Middleware)
 
 	// Devices
 	r.Post("/api/panel/org/{id}/devices", h.assignDevice, auth, can("org.manage_devices"), member)
@@ -96,25 +90,12 @@ func Register(d *kit.Deps) {
 	r.Get("/api/panel/org/{id}/device-groups", h.deviceGroups, auth, can("user.view"), member)
 }
 
-// invitationLimit is the limit of the invitation page's routes; none for a
-// Deps without limiters.
-func invitationLimit(d *kit.Deps) []kit.Middleware {
-	if d.Limits == nil || d.Limits.Invitation == nil {
-		return nil
-	}
-	return []kit.Middleware{d.Limits.Invitation.Middleware}
-}
-
 // unreachable is the answer's error when the API server gave no body.
 const unreachable = "Go server unreachable"
 
 // path builds the API path of a call from the request; an error whose
 // text starts with "Invalid " is answered with 400.
 type path func(r *http.Request) (string, error)
-
-func fixed(p string) path {
-	return func(*http.Request) (string, error) { return p, nil }
-}
 
 // orgPath is /org/<id><suffix>, the id checked by goapipath.SafeSegment.
 func orgPath(suffix string) path {
@@ -143,9 +124,6 @@ func orgItemPath(infix, param, label string) path {
 	}
 }
 
-// credentialPath is /org/<id>/peer-credentials/<peerId>, both ids checked.
-var credentialPath = orgItemPath("/peer-credentials/", "peerId", "peerId")
-
 // pass is a route that calls the API server at the path and answers with
 // its status and body; withBody sends req.body along.
 func (h *handlers) pass(method string, build path, withBody bool) http.HandlerFunc {
@@ -155,7 +133,7 @@ func (h *handlers) pass(method string, build path, withBody bool) http.HandlerFu
 			invalid(w, r, err)
 			return
 		}
-		h.proxy(w, r, method, target, withBody)
+		h.write(w, r, method, target, withBody)
 	}
 }
 
@@ -164,17 +142,12 @@ func invalid(w http.ResponseWriter, r *http.Request, err error) {
 	goapipath.WriteJSON(w, r, http.StatusBadRequest, goapipath.ErrorBody{Error: err.Error()})
 }
 
-// proxy calls the API server. Its answer goes out with its status and
+// write calls the API server. Its answer goes out with its status and
 // body; a call that failed answers the API server's status (500 without
 // an answer) and body, or {"error":"Go server unreachable"} without one.
-// A path the API client refuses is such a failure.
-func (h *handlers) proxy(w http.ResponseWriter, r *http.Request, method, target string, withBody bool) {
-	h.write(w, r, method, target, withBody)
-}
-
-// write is proxy for a change: it reports the API server's answer and
-// whether the API server took the change (an answer with a 2xx status),
-// so that the route can write its audit entry.
+// A path the API client refuses is such a failure. write reports the
+// answer and whether the API server took a change (a 2xx status), so that
+// the route can write its audit entry.
 func (h *handlers) write(w http.ResponseWriter, r *http.Request, method, target string, withBody bool) (any, bool) {
 	if withBody {
 		return h.send(w, r, method, target, goapipath.RequestBody(r))

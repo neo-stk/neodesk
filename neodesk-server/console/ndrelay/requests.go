@@ -6,6 +6,8 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+
+	"github.com/google/uuid"
 )
 
 // AgentError is a request to an agent that did not get data: the agent is
@@ -51,7 +53,7 @@ func (s *Service) RequestFromDevice(ctx context.Context, deviceID, typ string, p
 		s.mu.Unlock()
 		return nil, ErrAgentOffline
 	}
-	id := s.randomUUID()
+	id := uuid.Must(uuid.NewRandomFromReader(s.opts.Random)).String()
 	timeout = max(time.Second, min(60*time.Second, timeout))
 	p := &pendingRequest{done: make(chan requestResult, 1), conn: conn}
 	p.timer = s.clock.AfterFunc(timeout, func() {

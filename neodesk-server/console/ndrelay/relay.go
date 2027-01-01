@@ -9,8 +9,6 @@ package ndrelay
 import (
 	"context"
 	"crypto/rand"
-	"encoding/hex"
-	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -79,18 +77,6 @@ func New(opts Options) *Service {
 }
 
 func (s *Service) nowMillis() int64 { return s.clock.Now().UnixMilli() }
-
-// randomUUID is crypto.randomUUID(): a version 4 UUID in lower case.
-func (s *Service) randomUUID() string {
-	b := make([]byte, 16)
-	if _, err := io.ReadFull(s.opts.Random, b); err != nil {
-		panic(fmt.Sprintf("ndrelay: random source failed: %v", err))
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	h := hex.EncodeToString(b)
-	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
-}
 
 // Run drops dead sockets every CleanupInterval until ctx ends (the
 // "nd-relay session cleanup" job).

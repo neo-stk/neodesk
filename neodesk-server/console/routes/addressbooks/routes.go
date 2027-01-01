@@ -59,26 +59,16 @@ func Register(d *kit.Deps) {
 	r.Put("/api/address-books/{guid}/members", h.members, view...)
 }
 
-// fail answers {"success":false,"error":<text of key>}.
-func fail(w http.ResponseWriter, r *http.Request, status int, key string, vars ...any) {
-	kit.Fail(w, r, status, kit.T(r, key, kit.Vars(vars...)))
-}
-
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what, err)
-	fail(w, r, http.StatusInternalServerError, "errors.server_error")
-}
-
 // caller is the signed-in account; it answers 503 without the server's
 // database and 401 without an account, and reports false.
 func (h *handlers) caller(w http.ResponseWriter, r *http.Request) (id int64, role string, ok bool) {
 	if h.svc == nil {
-		fail(w, r, http.StatusServiceUnavailable, "address_books.unavailable")
+		kit.FailKey(w, r, http.StatusServiceUnavailable, "address_books.unavailable")
 		return 0, "", false
 	}
 	user := kit.User(r)
 	if user == nil || user.ID <= 0 {
-		fail(w, r, http.StatusUnauthorized, "errors.unauthorized")
+		kit.FailKey(w, r, http.StatusUnauthorized, "errors.unauthorized")
 		return 0, "", false
 	}
 	return user.ID, user.Role, true
@@ -105,20 +95,20 @@ func (h *handlers) mayFor(book *db.SharedAddressBook, uid int64, role string) (m
 func (h *handlers) book(w http.ResponseWriter, r *http.Request, uid int64, role string) (*db.SharedAddressBook, may) {
 	book, err := h.svc.DB().GetSharedAddressBook(r.PathValue("guid"))
 	if err != nil {
-		h.serverError(w, r, "Get address book error:", err)
+		kit.ServerError(w, r, h.log, "Get address book error:", err)
 		return nil, may{}
 	}
 	if book == nil {
-		fail(w, r, http.StatusNotFound, "address_books.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "address_books.not_found")
 		return nil, may{}
 	}
 	m, err := h.mayFor(book, uid, role)
 	if err != nil {
-		h.serverError(w, r, "Address book rule error:", err)
+		kit.ServerError(w, r, h.log, "Address book rule error:", err)
 		return nil, may{}
 	}
 	if m.rule == abook.RuleNone && !abook.ManagesAll(role) {
-		fail(w, r, http.StatusNotFound, "address_books.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "address_books.not_found")
 		return nil, may{}
 	}
 	return book, m
@@ -201,7 +191,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	books, err := h.svc.DB().ListSharedAddressBooks()
 	if err != nil {
-		h.serverError(w, r, "List address books error:", err)
+		kit.ServerError(w, r, h.log, "List address books error:", err)
 		return
 	}
 	nm := &names{db: h.svc.DB(), seen: map[int64]string{}}
@@ -209,7 +199,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	for i := range books {
 		m, err := h.mayFor(&books[i], uid, role)
 		if err != nil {
-			h.serverError(w, r, "Address book rule error:", err)
+			kit.ServerError(w, r, h.log, "Address book rule error:", err)
 			return
 		}
 		if m.rule == abook.RuleNone && !abook.ManagesAll(role) {
@@ -217,7 +207,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		}
 		b, err := h.answer(&books[i], m, nm)
 		if err != nil {
-			h.serverError(w, r, "Address book members error:", err)
+			kit.ServerError(w, r, h.log, "Address book members error:", err)
 			return
 		}
 		out = append(out, b)
@@ -247,9 +237,6 @@ func (h *handlers) scope(uid int64, role string) (map[int64]bool, error) {
 			return nil, err
 		}
 		for _, u := range users {
-			if u == nil {
-				continue
-			}
 			theirs, err := data.ListUserOrganizations(u.ID)
 			if err != nil {
 				return nil, err
@@ -261,15 +248,12 @@ func (h *handlers) scope(uid int64, role string) (map[int64]bool, error) {
 		return out, nil
 	}
 	for _, o := range orgs {
-		if o == nil {
-			continue
-		}
 		members, err := data.ListOrgUsers(o.ID)
 		if err != nil {
 			return nil, err
 		}
 		for _, m := range members {
-			if m != nil && m.ServerUserID > 0 {
+			if m.ServerUserID > 0 {
 				out[m.ServerUserID] = true
 			}
 		}
@@ -287,12 +271,12 @@ func (h *handlers) accounts(w http.ResponseWriter, r *http.Request) {
 	}
 	sc, err := h.scope(uid, role)
 	if err != nil {
-		h.serverError(w, r, "Address book accounts error:", err)
+		kit.ServerError(w, r, h.log, "Address book accounts error:", err)
 		return
 	}
 	users, err := h.svc.DB().ListUsers()
 	if err != nil {
-		h.serverError(w, r, "Address book accounts error:", err)
+		kit.ServerError(w, r, h.log, "Address book accounts error:", err)
 		return
 	}
 	out := []accountJSON{}
@@ -318,12 +302,12 @@ type bookBody struct {
 func checked(w http.ResponseWriter, r *http.Request, name, note string) (string, string, bool) {
 	name, err := abook.CheckName(name)
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, "address_books.name_invalid", "max", abook.MaxNameLen)
+		kit.FailKey(w, r, http.StatusBadRequest, "address_books.name_invalid", "max", abook.MaxNameLen)
 		return "", "", false
 	}
 	note, err = abook.CheckNote(note)
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, "address_books.note_invalid", "max", abook.MaxNoteLen)
+		kit.FailKey(w, r, http.StatusBadRequest, "address_books.note_invalid", "max", abook.MaxNoteLen)
 		return "", "", false
 	}
 	return name, note, true
@@ -332,11 +316,11 @@ func checked(w http.ResponseWriter, r *http.Request, name, note string) (string,
 func (h *handlers) writeError(w http.ResponseWriter, r *http.Request, what string, err error) {
 	switch {
 	case errors.Is(err, abook.ErrNameTaken):
-		fail(w, r, http.StatusConflict, "address_books.name_taken")
+		kit.FailKey(w, r, http.StatusConflict, "address_books.name_taken")
 	case errors.Is(err, abook.ErrNotFound):
-		fail(w, r, http.StatusNotFound, "address_books.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "address_books.not_found")
 	default:
-		h.serverError(w, r, what, err)
+		kit.ServerError(w, r, h.log, what, err)
 	}
 }
 
@@ -349,7 +333,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	var body bookBody
 	if err := kit.Bind(r, &body); err != nil || body.Name == nil {
-		fail(w, r, http.StatusBadRequest, "address_books.name_invalid", "max", abook.MaxNameLen)
+		kit.FailKey(w, r, http.StatusBadRequest, "address_books.name_invalid", "max", abook.MaxNameLen)
 		return
 	}
 	note := ""
@@ -367,16 +351,16 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.SelfJoin != nil && *body.SelfJoin {
 		if err := h.svc.DB().SetSharedAddressBookSelfJoin(book.GUID, true); err != nil {
-			h.serverError(w, r, "Create address book error:", err)
+			kit.ServerError(w, r, h.log, "Create address book error:", err)
 			return
 		}
 		book.SelfJoin = true
 	}
-	h.audit(r, "address_book_created", fmt.Sprintf("Created shared address book %s (%s)", book.Name, book.GUID))
+	h.d.Note(r, h.log, "address_book_created", fmt.Sprintf("Created shared address book %s (%s)", book.Name, book.GUID))
 	m, _ := h.mayFor(book, uid, role)
 	out, err := h.answer(book, m, &names{db: h.svc.DB(), seen: map[int64]string{}})
 	if err != nil {
-		h.serverError(w, r, "Address book members error:", err)
+		kit.ServerError(w, r, h.log, "Address book members error:", err)
 		return
 	}
 	kit.OK(w, r, out)
@@ -393,12 +377,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !m.manage {
-		fail(w, r, http.StatusForbidden, "address_books.no_full_control")
+		kit.FailKey(w, r, http.StatusForbidden, "address_books.no_full_control")
 		return
 	}
 	var body bookBody
 	if err := kit.Bind(r, &body); err != nil {
-		fail(w, r, http.StatusBadRequest, "address_books.name_invalid", "max", abook.MaxNameLen)
+		kit.FailKey(w, r, http.StatusBadRequest, "address_books.name_invalid", "max", abook.MaxNameLen)
 		return
 	}
 	name, note := book.Name, book.Note
@@ -424,7 +408,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		}
 		selfJoin = *body.SelfJoin
 	}
-	h.audit(r, "address_book_updated", fmt.Sprintf("Changed shared address book %s (%s): name %s, devices may add themselves %v", book.Name, book.GUID, name, selfJoin))
+	h.d.Note(r, h.log, "address_book_updated", fmt.Sprintf("Changed shared address book %s (%s): name %s, devices may add themselves %v", book.Name, book.GUID, name, selfJoin))
 	h.send(w, r, book.GUID, m)
 }
 
@@ -432,12 +416,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) send(w http.ResponseWriter, r *http.Request, guid string, m may) {
 	book, err := h.svc.DB().GetSharedAddressBook(guid)
 	if err != nil || book == nil {
-		h.serverError(w, r, "Get address book error:", err)
+		kit.ServerError(w, r, h.log, "Get address book error:", err)
 		return
 	}
 	out, err := h.answer(book, m, &names{db: h.svc.DB(), seen: map[int64]string{}})
 	if err != nil {
-		h.serverError(w, r, "Address book members error:", err)
+		kit.ServerError(w, r, h.log, "Address book members error:", err)
 		return
 	}
 	kit.OK(w, r, out)
@@ -454,14 +438,14 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !m.remove {
-		fail(w, r, http.StatusForbidden, "address_books.owner_only")
+		kit.FailKey(w, r, http.StatusForbidden, "address_books.owner_only")
 		return
 	}
 	if err := h.svc.DB().DeleteSharedAddressBook(book.GUID); err != nil {
-		h.serverError(w, r, "Delete address book error:", err)
+		kit.ServerError(w, r, h.log, "Delete address book error:", err)
 		return
 	}
-	h.audit(r, "address_book_deleted", fmt.Sprintf("Deleted shared address book %s (%s)", book.Name, book.GUID))
+	h.d.Note(r, h.log, "address_book_deleted", fmt.Sprintf("Deleted shared address book %s (%s)", book.Name, book.GUID))
 	kit.OK(w, r, nil)
 }
 
@@ -489,30 +473,30 @@ func (h *handlers) members(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !m.manage {
-		fail(w, r, http.StatusForbidden, "address_books.no_full_control")
+		kit.FailKey(w, r, http.StatusForbidden, "address_books.no_full_control")
 		return
 	}
 	var body membersBody
 	if err := kit.Bind(r, &body); err != nil || len(body.Members) > maxMembers {
-		fail(w, r, http.StatusBadRequest, "address_books.members_invalid", "max", maxMembers)
+		kit.FailKey(w, r, http.StatusBadRequest, "address_books.members_invalid", "max", maxMembers)
 		return
 	}
 	data := h.svc.DB()
 	owner := book.OwnerID
 	if body.Owner != nil && *body.Owner != owner {
 		if !abook.ManagesAll(role) {
-			fail(w, r, http.StatusForbidden, "address_books.owner_only")
+			kit.FailKey(w, r, http.StatusForbidden, "address_books.owner_only")
 			return
 		}
 		if u, err := data.GetUserByID(*body.Owner); err != nil || u == nil {
-			fail(w, r, http.StatusBadRequest, "address_books.member_unknown")
+			kit.FailKey(w, r, http.StatusBadRequest, "address_books.member_unknown")
 			return
 		}
 		owner = *body.Owner
 	}
 	current, err := data.ListSharedAddressBookMembers(book.GUID)
 	if err != nil {
-		h.serverError(w, r, "Address book members error:", err)
+		kit.ServerError(w, r, h.log, "Address book members error:", err)
 		return
 	}
 	already := map[int64]bool{}
@@ -521,25 +505,25 @@ func (h *handlers) members(w http.ResponseWriter, r *http.Request) {
 	}
 	sc, err := h.scope(uid, role)
 	if err != nil {
-		h.serverError(w, r, "Address book accounts error:", err)
+		kit.ServerError(w, r, h.log, "Address book accounts error:", err)
 		return
 	}
 	seen := map[int64]bool{}
 	next := []db.SharedAddressBookMember{}
 	for _, mem := range body.Members {
 		if !abook.ValidRule(mem.Rule) {
-			fail(w, r, http.StatusBadRequest, "address_books.rule_invalid")
+			kit.FailKey(w, r, http.StatusBadRequest, "address_books.rule_invalid")
 			return
 		}
 		if mem.ID == owner || seen[mem.ID] {
 			continue
 		}
 		if !already[mem.ID] && sc != nil && !sc[mem.ID] {
-			fail(w, r, http.StatusBadRequest, "address_books.member_unknown")
+			kit.FailKey(w, r, http.StatusBadRequest, "address_books.member_unknown")
 			return
 		}
 		if u, err := data.GetUserByID(mem.ID); err != nil || u == nil {
-			fail(w, r, http.StatusBadRequest, "address_books.member_unknown")
+			kit.FailKey(w, r, http.StatusBadRequest, "address_books.member_unknown")
 			return
 		}
 		seen[mem.ID] = true
@@ -550,29 +534,19 @@ func (h *handlers) members(w http.ResponseWriter, r *http.Request) {
 			h.writeError(w, r, "Address book owner error:", err)
 			return
 		}
-		h.audit(r, "address_book_owner_changed", fmt.Sprintf("Gave shared address book %s (%s) to account %d", book.Name, book.GUID, owner))
+		h.d.Note(r, h.log, "address_book_owner_changed", fmt.Sprintf("Gave shared address book %s (%s) to account %d", book.Name, book.GUID, owner))
 	}
 	if err := data.SetSharedAddressBookMembers(book.GUID, next); err != nil {
-		h.serverError(w, r, "Address book members error:", err)
+		kit.ServerError(w, r, h.log, "Address book members error:", err)
 		return
 	}
-	h.audit(r, "address_book_members_changed", fmt.Sprintf("Set the members of shared address book %s (%s): %d", book.Name, book.GUID, len(next)))
+	h.d.Note(r, h.log, "address_book_members_changed", fmt.Sprintf("Set the members of shared address book %s (%s): %d", book.Name, book.GUID, len(next)))
 	// The editor's own rights after the change, for the answer
 	book.OwnerID = owner
 	m, err = h.mayFor(book, uid, role)
 	if err != nil {
-		h.serverError(w, r, "Address book rule error:", err)
+		kit.ServerError(w, r, h.log, "Address book rule error:", err)
 		return
 	}
 	h.send(w, r, book.GUID, m)
-}
-
-// audit writes the audit log; a failure is logged only.
-func (h *handlers) audit(r *http.Request, action, details string) {
-	if h.d.Audit == nil {
-		return
-	}
-	if err := h.d.LogAction(r, action, details); err != nil {
-		h.log.Error("Audit log error:", err)
-	}
 }

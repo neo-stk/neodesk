@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
@@ -29,23 +29,7 @@ const (
 // white space become one space, invisible format characters go. ok is
 // false for an empty reason or one longer than MaxHoldReason.
 func HoldReason(raw string) (string, bool) {
-	var b strings.Builder
-	space := false
-	for _, c := range raw {
-		if unicode.IsSpace(c) || unicode.IsControl(c) {
-			space = b.Len() > 0
-			continue
-		}
-		if unicode.Is(unicode.Cf, c) {
-			continue
-		}
-		if space {
-			b.WriteByte(' ')
-			space = false
-		}
-		b.WriteRune(c)
-	}
-	out := b.String()
+	out := auditlog.OneLine(raw)
 	n := utf8.RuneCountInString(out)
 	return out, n > 0 && n <= MaxHoldReason
 }

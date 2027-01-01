@@ -78,7 +78,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	result := h.api.ListDeviceTokens(r.Context(), includeRevoked)
 	if worked(result) {
 		if err := h.onlyOpen(r, result); err != nil {
-			h.serverError(w, r, "List enrollment tokens:", err)
+			kit.ServerError(w, r, h.d.Log, "List enrollment tokens:", err)
 			return
 		}
 	}

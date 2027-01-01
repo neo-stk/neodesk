@@ -5,9 +5,12 @@ import (
 	"errors"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"io"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/exportfile"
 )
 
 // Reading the CSV file of an import. The first line names the columns;
@@ -97,36 +100,6 @@ type csvProblem struct {
 
 func (p *csvProblem) Error() string { return p.key }
 
-// separatorOf is the separator of the file: the one of comma, semicolon
-// and tab that the first line has most of outside quotes, a comma when it
-// has none.
-func separatorOf(text string) rune {
-	counts := map[rune]int{}
-	quoted := false
-	for _, c := range text {
-		if c == '"' {
-			quoted = !quoted
-			continue
-		}
-		if quoted {
-			continue
-		}
-		if c == '\n' || c == '\r' {
-			break
-		}
-		if c == ',' || c == ';' || c == '\t' {
-			counts[c]++
-		}
-	}
-	best := ','
-	for _, c := range []rune{';', '\t'} {
-		if counts[c] > counts[best] {
-			best = c
-		}
-	}
-	return best
-}
-
 // parseImport reads the file. ignored are the names of the columns the
 // import doesn't know.
 func parseImport(text string) (rows []importRow, ignored []string, err error) {
@@ -135,7 +108,7 @@ func parseImport(text string) (rows []importRow, ignored []string, err error) {
 	}
 	text = strings.TrimPrefix(text, "\uFEFF")
 	reader := csv.NewReader(strings.NewReader(text))
-	reader.Comma = separatorOf(text)
+	reader.Comma = exportfile.Separator(text)
 	reader.FieldsPerRecord = -1
 	header, err := reader.Read()
 	if errors.Is(err, io.EOF) {
@@ -148,7 +121,7 @@ func parseImport(text string) (rows []importRow, ignored []string, err error) {
 	hasUsername := false
 	for i, name := range header {
 		field := importHeaders[headerKey(name)]
-		if field != "" && !contains(fields[:i], field) {
+		if field != "" && !slices.Contains(fields[:i], field) {
 			fields[i] = field
 			hasUsername = hasUsername || field == "username"
 		} else if strings.TrimSpace(name) != "" {
@@ -199,13 +172,4 @@ func unreadable(err error) error {
 		return &csvProblem{key: "users.import_bad_csv", vars: []any{"line", parse.StartLine}}
 	}
 	return &csvProblem{key: "users.import_bad_csv", vars: []any{"line", 1}}
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }

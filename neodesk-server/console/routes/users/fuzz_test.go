@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // bodyMember runs a JSON body {"v": value} through the console's body
@@ -63,7 +64,7 @@ func FuzzRequestValues(f *testing.F) {
 					t.Fatalf("email: %v", err)
 				}
 			case email != nil:
-				if *email != jsbind.Trim(*email) || jsLength(*email) > 200 || (*email != "" && !emailPattern.MatchString(*email)) {
+				if *email != jsbind.Trim(*email) || jsreq.Length(*email) > 200 || (*email != "" && !emailPattern.MatchString(*email)) {
 					t.Fatalf("email %q", *email)
 				}
 			case !v.IsUndefined() && !v.IsNull():

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
@@ -472,7 +473,7 @@ func (s *Server) handlePostPeerResponse(w http.ResponseWriter, r *http.Request) 
 		fields = append(fields, "override_protected="+strings.Join(protected, ","))
 	}
 	s.responseAudit(ResponseAuditEvent{Actor: actorFromCtx(r), DeviceID: id, Action: "device_response_requested",
-		Details: auditLine("Response action "+kind+" on "+id+" requested", fields...), IP: s.remoteIP(r)})
+		Details: auditlog.Line("Response action "+kind+" on "+id+" requested", fields...), IP: s.remoteIP(r)})
 	s.publishResponse("requested", id, kind, action.ActionID, action.Status, action.Code)
 	orgs, _ := s.db.DeviceOrgIDs(action.DeviceID)
 	writeJSON(w, http.StatusAccepted, map[string]any{"action": responseActionView(action, orgs),
@@ -552,7 +553,7 @@ func (s *Server) handleCancelPeerResponse(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.responseAudit(ResponseAuditEvent{Actor: actorFromCtx(r), DeviceID: id, Action: "device_response_requested",
-		Details: auditLine("Response action "+a.Kind+" on "+id+" cancelled", "action=cancel", "cancels="+a.Kind,
+		Details: auditlog.Line("Response action "+a.Kind+" on "+id+" cancelled", "action=cancel", "cancels="+a.Kind,
 			"action_id="+a.ActionID, "status="+db.ResponseDone), IP: s.remoteIP(r)})
 	orgs, _ := s.db.DeviceOrgIDs(id)
 	writeJSON(w, http.StatusOK, map[string]any{"action": responseActionView(a, orgs)})
@@ -574,7 +575,7 @@ func (s *Server) auditResponseEnded(action *db.ResponseAction) {
 		fields = append(fields, "revision="+strconv.FormatInt(action.Revision, 10))
 	}
 	s.responseEndAudit(ResponseEndEvent{DeviceID: action.DeviceID, Action: "device_response_finished",
-		Details: auditLine("Response action "+action.Kind+" on "+action.DeviceID+" "+ended, fields...)})
+		Details: auditlog.Line("Response action "+action.Kind+" on "+action.DeviceID+" "+ended, fields...)})
 	s.publishResponse("finished", action.DeviceID, action.Kind, action.ActionID, action.Status, action.Code)
 }
 
@@ -587,7 +588,7 @@ func (s *Server) auditResponseReleased(deviceID, part, reason string, revision i
 		release = db.ResponseAllowSessions
 	}
 	s.responseEndAudit(ResponseEndEvent{DeviceID: deviceID, Action: "device_response_finished",
-		Details: auditLine("Response action "+release+" on "+deviceID+" ended done", "action="+release,
+		Details: auditlog.Line("Response action "+release+" on "+deviceID+" ended done", "action="+release,
 			"status="+db.ResponseDone, "released_by="+reason, "revision="+strconv.FormatInt(revision, 10))})
 	s.publishResponse("finished", deviceID, release, "", db.ResponseDone, reason)
 }
@@ -618,7 +619,7 @@ func (s *Server) responseDeviceGone(deviceID string) {
 // from the device's report (adoptReportedState).
 func (s *Server) auditResponseAdopted(deviceID string, st *db.ResponseState) {
 	s.responseEndAudit(ResponseEndEvent{DeviceID: deviceID, Action: "device_response_finished",
-		Details: auditLine("Response state of "+deviceID+" found on the device", "action=found_on_device",
+		Details: auditlog.Line("Response state of "+deviceID+" found on the device", "action=found_on_device",
 			"blocked="+strconv.FormatBool(st.Blocked), "isolated="+strconv.FormatBool(st.Isolated),
 			"revision="+strconv.FormatInt(st.Revision, 10))})
 	s.publishResponse("found", deviceID, "found_on_device", "", db.ResponseDone, "")
@@ -628,7 +629,7 @@ func (s *Server) auditResponseAdopted(deviceID string, st *db.ResponseState) {
 // with why.
 func (s *Server) auditRefused(r *http.Request, deviceID, kind, reason string) {
 	s.responseAudit(ResponseAuditEvent{Actor: actorFromCtx(r), DeviceID: deviceID, Action: "device_response_requested",
-		Details: auditLine("Response action "+kind+" on "+deviceID+" refused", "action="+kind, "status=refused",
+		Details: auditlog.Line("Response action "+kind+" on "+deviceID+" refused", "action="+kind, "status=refused",
 			"reason="+reason), IP: s.remoteIP(r)})
 }
 

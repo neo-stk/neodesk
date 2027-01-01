@@ -50,21 +50,10 @@ func ListDevices(r *http.Request, m *session.Manager, userID int64, current stri
 }
 
 // The refusals of ending a session from a list.
-var (
-	SessionNotFound = failure{Error: "Session not found"}
-	CurrentSession  = codedFailure{Error: "This is the session of this browser. Use Sign out.", Code: "current_session"}
+const (
+	sessionNotFound    = "Session not found"
+	currentSessionText = "This is the session of this browser. Use Sign out."
 )
-
-type failure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-}
-
-type codedFailure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-	Code    string `json:"code"`
-}
 
 // AnswerEndError answers a refused or failed end of a session and
 // reports whether there was one to answer.
@@ -73,12 +62,11 @@ func AnswerEndError(w http.ResponseWriter, r *http.Request, err error, log *kit.
 	case err == nil:
 		return false
 	case errors.Is(err, session.ErrSessionNotFound):
-		kit.JSON(w, r, http.StatusNotFound, SessionNotFound)
+		kit.Fail(w, r, http.StatusNotFound, sessionNotFound)
 	case errors.Is(err, session.ErrCurrentSession):
-		kit.JSON(w, r, http.StatusBadRequest, CurrentSession)
+		kit.FailCode(w, r, http.StatusBadRequest, currentSessionText, "current_session")
 	default:
-		log.Error("End session error:", err)
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: kit.T(r, "errors.server_error", nil)})
+		kit.ServerError(w, r, log, "End session error:", err)
 	}
 	return true
 }
@@ -97,7 +85,7 @@ func currentSession(r *http.Request) string {
 func (h *handlers) ownDevices(w http.ResponseWriter, r *http.Request) {
 	answer, err := ListDevices(r, h.sessions, kit.UserID(r), currentSession(r))
 	if err != nil {
-		h.serverError(w, r, "List sessions error:", err)
+		kit.ServerError(w, r, h.log, "List sessions error:", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, answer)
@@ -113,7 +101,7 @@ func (h *handlers) endOwnDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.auditSignedOut(r, userID, d); err != nil {
-		h.serverError(w, r, "End session error:", err)
+		kit.ServerError(w, r, h.log, "End session error:", err)
 		return
 	}
 	kit.OK(w, r, nil)
@@ -130,12 +118,12 @@ func (h *handlers) endOtherDevices(w http.ResponseWriter, r *http.Request) {
 	userID := kit.UserID(r)
 	ended, err := h.sessions.EndDevices(r.Context(), userID, currentSession(r), session.ReasonSignedOut)
 	if err != nil {
-		h.serverError(w, r, "End sessions error:", err)
+		kit.ServerError(w, r, h.log, "End sessions error:", err)
 		return
 	}
 	for _, d := range ended {
 		if err := h.auditSignedOut(r, userID, d); err != nil {
-			h.serverError(w, r, "End sessions error:", err)
+			kit.ServerError(w, r, h.log, "End sessions error:", err)
 			return
 		}
 	}

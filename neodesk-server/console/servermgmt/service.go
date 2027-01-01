@@ -12,6 +12,7 @@
 package servermgmt
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"os/user"
@@ -114,10 +115,10 @@ func (s *Service) windows() bool { return s.opts.GOOS == "windows" }
 func (s *Service) linux() bool { return s.opts.GOOS == "linux" }
 
 // Platform is process.platform: the name Node gave the operating system.
-func (s *Service) Platform() string { return nodePlatform(s.opts.GOOS) }
+func (s *Service) Platform() string { return NodePlatform(s.opts.GOOS) }
 
-// nodePlatform names an operating system as process.platform did.
-func nodePlatform(goos string) string {
+// NodePlatform names an operating system as process.platform did.
+func NodePlatform(goos string) string {
 	if goos == "windows" {
 		return "win32"
 	}
@@ -162,9 +163,9 @@ func (s *Service) home() string {
 func (s *Service) tempDir() string {
 	env := s.opts.Getenv
 	if s.windows() {
-		dir := firstSet(env("TEMP"), env("TMP"))
+		dir := cmp.Or(env("TEMP"), env("TMP"))
 		if dir == "" {
-			dir = firstSet(env("SystemRoot"), env("windir")) + `\temp`
+			dir = cmp.Or(env("SystemRoot"), env("windir")) + `\temp`
 		}
 		if len(dir) > 1 && strings.HasSuffix(dir, `\`) && !strings.HasSuffix(dir, `:\`) {
 			dir = dir[:len(dir)-1]
@@ -175,20 +176,11 @@ func (s *Service) tempDir() string {
 	if len(s.opts.TempDirs) > 0 {
 		fallback = s.opts.TempDirs[0]
 	}
-	dir := firstSet(env("TMPDIR"), env("TMP"), env("TEMP"), fallback)
+	dir := cmp.Or(env("TMPDIR"), env("TMP"), env("TEMP"), fallback)
 	if len(dir) > 1 && strings.HasSuffix(dir, "/") {
 		dir = dir[:len(dir)-1]
 	}
 	return dir
-}
-
-func firstSet(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 // resolve is path.resolve(p): p made absolute against WorkDir and

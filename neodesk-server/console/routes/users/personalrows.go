@@ -2,7 +2,6 @@ package users
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"regexp"
 	"time"
@@ -138,8 +137,6 @@ func exportValue(v any) (any, bool) {
 		return string(x), true
 	case time.Time:
 		return x.UTC().Format(time.RFC3339), true
-	case sql.RawBytes:
-		return string(x), true
 	}
 	return v, true
 }

@@ -346,7 +346,7 @@ func (h *Host) servePage(w http.ResponseWriter, r *http.Request, req request) bo
 	if sub == "" {
 		sub = "/"
 	}
-	if extname(sub) != "" && !strings.HasSuffix(sub, ".html") {
+	if Extname(sub) != "" && !strings.HasSuffix(sub, ".html") {
 		return false
 	}
 	// An old address of the console goes to its new place first, signed

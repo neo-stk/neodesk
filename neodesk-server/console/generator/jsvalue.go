@@ -122,14 +122,6 @@ func dbText(s string) string {
 // truthy is JavaScript's truthiness of a parsed value.
 func truthy(v any) bool { return goapi.Truthy(v) }
 
-// or is a || b.
-func or(a, b any) any {
-	if truthy(a) {
-		return a
-	}
-	return b
-}
-
 // nullish is a ?? b for values where a missing property reads as nil.
 func nullish(a, b any) any {
 	if a == nil {

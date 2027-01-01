@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
 
@@ -63,7 +64,7 @@ func (h *handlers) securityTarget(w http.ResponseWriter, r *http.Request, own bo
 	}
 	user, err := accountByID(r.Context(), h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Account security error:", err)
+		kit.ServerError(w, r, h.log, "Account security error:", err)
 		return nil, false
 	}
 	if user == nil {
@@ -71,7 +72,7 @@ func (h *handlers) securityTarget(w http.ResponseWriter, r *http.Request, own bo
 		return nil, false
 	}
 	if d, err := h.securityDenial(r, user, own); err != nil {
-		h.serverError(w, r, "Account security error:", err)
+		kit.ServerError(w, r, h.log, "Account security error:", err)
 		return nil, false
 	} else if d != nil {
 		deny(w, r, d)
@@ -172,7 +173,7 @@ func (h *handlers) temporaryPassword(w http.ResponseWriter, r *http.Request) {
 	case given.IsUndefined() || given.IsNull() || given.IsString() && given.Str() == "":
 		var err error
 		if password, err = newTemporaryPassword(); err != nil {
-			h.serverError(w, r, "Temporary password error:", err)
+			kit.ServerError(w, r, h.log, "Temporary password error:", err)
 			return
 		}
 	case !given.IsString():
@@ -203,13 +204,13 @@ func (h *handlers) temporaryPassword(w http.ResponseWriter, r *http.Request) {
 		err = h.d.LogAccountAction(r, user.ID.V, "temporary_password_set", "Set a temporary password for user: "+user.username())
 	}
 	if err != nil {
-		h.serverError(w, r, "Temporary password error:", err)
+		kit.ServerError(w, r, h.log, "Temporary password error:", err)
 		return
 	}
 	h.notices.PasswordChanged(ctx, user.ID.V, securitymail.PasswordTemporary)
 	out := temporaryAnswer{Success: true}
 	out.Data.Password = password
-	answer(w, r, http.StatusOK, out)
+	goapipath.WriteJSON(w, r, http.StatusOK, out)
 }
 
 // ---- New password at the next sign-in, for several accounts ----
@@ -271,7 +272,7 @@ func (h *handlers) unlock(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	locks, err := h.d.Authn.AccountLocks(ctx)
 	if err != nil {
-		h.serverError(w, r, "Unlock error:", err)
+		kit.ServerError(w, r, h.log, "Unlock error:", err)
 		return
 	}
 	wasLocked := len(locks[user.username()]) > 0
@@ -284,10 +285,10 @@ func (h *handlers) unlock(w http.ResponseWriter, r *http.Request) {
 		err = h.d.LogAccountAction(r, user.ID.V, "user_unlocked", details)
 	}
 	if err != nil {
-		h.serverError(w, r, "Unlock error:", err)
+		kit.ServerError(w, r, h.log, "Unlock error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, map[string]bool{"was_locked": wasLocked}})
@@ -318,10 +319,10 @@ func (h *handlers) setTwoFactorRequired(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := h.applyTwoFactorRequired(r, user, required); err != nil {
-		h.serverError(w, r, "Two-factor requirement error:", err)
+		kit.ServerError(w, r, h.log, "Two-factor requirement error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 // externalTwoFactor refuses a two-factor rule for an account that signs
@@ -359,7 +360,7 @@ func (h *handlers) resetTwoFactor(w http.ResponseWriter, r *http.Request) {
 	}
 	has, err := h.d.Authn.HasTwoFactor(r.Context(), user.ID.V)
 	if err != nil {
-		h.serverError(w, r, "Two-factor reset error:", err)
+		kit.ServerError(w, r, h.log, "Two-factor reset error:", err)
 		return
 	}
 	if !has {
@@ -371,10 +372,10 @@ func (h *handlers) resetTwoFactor(w http.ResponseWriter, r *http.Request) {
 		err = h.clearTwoFactor(r, user, again)
 	}
 	if err != nil {
-		h.serverError(w, r, "Two-factor reset error:", err)
+		kit.ServerError(w, r, h.log, "Two-factor reset error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, map[string]bool{"set_up_again": again}})
@@ -428,7 +429,7 @@ func (h *handlers) invalidateRecoveryCodes(w http.ResponseWriter, r *http.Reques
 	// Recovery codes come with an authenticator app or a passkey
 	has, err := h.d.Authn.HasTwoFactor(r.Context(), user.ID.V)
 	if err != nil {
-		h.serverError(w, r, "Recovery codes error:", err)
+		kit.ServerError(w, r, h.log, "Recovery codes error:", err)
 		return
 	}
 	if !has {
@@ -443,11 +444,11 @@ func (h *handlers) invalidateRecoveryCodes(w http.ResponseWriter, r *http.Reques
 		err = h.d.LogAccountAction(r, user.ID.V, "recovery_codes_invalidated", "Made the recovery codes of user "+user.username()+" stop working")
 	}
 	if err != nil {
-		h.serverError(w, r, "Recovery codes error:", err)
+		kit.ServerError(w, r, h.log, "Recovery codes error:", err)
 		return
 	}
 	h.notices.TwoFactorChanged(r.Context(), user.ID.V, securitymail.RecoveryCodesInvalidate)
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 // clearSignOnLink answers DELETE /api/users/{id}/signon-link: a single
@@ -469,10 +470,10 @@ func (h *handlers) clearSignOnLink(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		h.serverError(w, r, "Single sign-on link error:", err)
+		kit.ServerError(w, r, h.log, "Single sign-on link error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 // ---- What the list says about sign-in security ----
@@ -585,7 +586,7 @@ func (h *handlers) userPasskeys(w http.ResponseWriter, r *http.Request) {
 	}
 	user, err := accountByID(r.Context(), h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Account passkeys error:", err)
+		kit.ServerError(w, r, h.log, "Account passkeys error:", err)
 		return
 	}
 	if user == nil {
@@ -594,8 +595,8 @@ func (h *handlers) userPasskeys(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := passkeys.New(h.d.Store, nil).List(r.Context(), user.ID.V)
 	if err != nil {
-		h.serverError(w, r, "Account passkeys error:", err)
+		kit.ServerError(w, r, h.log, "Account passkeys error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, userPasskeysAnswer{Success: true, Data: list})
+	goapipath.WriteJSON(w, r, http.StatusOK, userPasskeysAnswer{Success: true, Data: list})
 }

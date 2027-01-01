@@ -32,7 +32,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	body, _ := goapipath.RequestBody(r).(*goapi.Object)
 	if _, ok := h.send(w, r, http.MethodPost, target, body.Set("device_id", id)); ok {
-		h.audit(kit.ForDevice(r, id), "org_device_assigned", "Organization "+h.named(r)+": device "+id+" assigned")
+		h.d.Note(kit.ForDevice(r, id), h.log, "org_device_assigned", "Organization "+h.named(r)+": device "+id+" assigned")
 	}
 }
 
@@ -49,7 +49,7 @@ func (h *handlers) unassignDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, ok := h.write(w, r, http.MethodDelete, target, false); ok {
-		h.audit(kit.ForDevice(r, id), "org_device_unassigned", "Organization "+h.named(r)+": device "+id+" removed")
+		h.d.Note(kit.ForDevice(r, id), h.log, "org_device_unassigned", "Organization "+h.named(r)+": device "+id+" removed")
 	}
 }
 
@@ -70,7 +70,7 @@ func (h *handlers) listCredentials(w http.ResponseWriter, r *http.Request) {
 // /api/panel/org/{id}/peer-credentials/{peerId} for a device the account
 // may see.
 func (h *handlers) setCredential(w http.ResponseWriter, r *http.Request) {
-	target, err := credentialPath(r)
+	target, err := orgItemPath("/peer-credentials/", "peerId", "peerId")(r)
 	if err != nil {
 		invalid(w, r, err)
 		return
@@ -78,7 +78,7 @@ func (h *handlers) setCredential(w http.ResponseWriter, r *http.Request) {
 	if id, _ := goapipath.AssertSafeAPIID(r.PathValue("peerId"), "peerId"); !h.mayUse(w, r, id) {
 		return
 	}
-	h.proxy(w, r, r.Method, target, r.Method == http.MethodPut)
+	h.write(w, r, r.Method, target, r.Method == http.MethodPut)
 }
 
 // scopedList calls the API server at the organization's suffix and cuts
@@ -143,6 +143,5 @@ func (h *handlers) mayUse(w http.ResponseWriter, r *http.Request, id string) boo
 
 // scopeFailed logs a failed scope check and answers 500.
 func (h *handlers) scopeFailed(w http.ResponseWriter, r *http.Request, err error) {
-	h.log.Error("Organization device scope error:", err.Error())
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.log, "Organization device scope error:", err)
 }

@@ -129,21 +129,15 @@ type listJSON struct {
 
 // base is the address of /scim/v2, from the console's address.
 func (h *handlers) base(r *http.Request) string {
-	if h.d.Authn != nil {
-		if v, _ := h.d.Authn.ServerConfig(r.Context(), "oidc.panel_url"); strings.TrimSpace(v) != "" {
-			return strings.TrimRight(strings.TrimSpace(v), "/") + "/scim/v2"
-		}
+	if v, _ := h.d.Authn.ServerConfig(r.Context(), "oidc.panel_url"); strings.TrimSpace(v) != "" {
+		return strings.TrimRight(strings.TrimSpace(v), "/") + "/scim/v2"
 	}
 	if h.d.Mail != nil {
 		if b := strings.TrimRight(h.d.Mail.GetPanelBaseURL(), "/"); b != "" {
 			return b + "/scim/v2"
 		}
 	}
-	scheme := "http"
-	if kit.Secure(r) {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host + "/scim/v2"
+	return kit.Origin(r) + "/scim/v2"
 }
 
 // page reads startIndex and count.
@@ -159,11 +153,6 @@ func page(r *http.Request) (start, count int) {
 		count = scim.MaxResults
 	}
 	return start, count
-}
-
-func pathID(r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	return id, err == nil && id > 0
 }
 
 func readBody(r *http.Request) ([]byte, error) {
@@ -265,7 +254,7 @@ func (h *handlers) listUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) getUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return
@@ -425,7 +414,7 @@ func (h *handlers) answerUser(w http.ResponseWriter, r *http.Request, id int64) 
 }
 
 func (h *handlers) putUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return
@@ -446,7 +435,7 @@ func (h *handlers) putUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) patchUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return
@@ -472,7 +461,7 @@ func (h *handlers) patchUser(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return
@@ -544,7 +533,7 @@ func (h *handlers) answerGroup(w http.ResponseWriter, r *http.Request, id int64,
 }
 
 func (h *handlers) getGroup(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return
@@ -676,7 +665,7 @@ func (h *handlers) changeGroup(w http.ResponseWriter, r *http.Request, id int64,
 }
 
 func (h *handlers) putGroup(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return
@@ -698,7 +687,7 @@ func (h *handlers) putGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) patchGroup(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return
@@ -724,7 +713,7 @@ func (h *handlers) patchGroup(w http.ResponseWriter, r *http.Request) {
 // deleteGroup deletes a group SCIM made as Delete on the user groups page
 // does: its access policy and the role limits that name it go too.
 func (h *handlers) deleteGroup(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, scim.ErrNotFound)
 		return

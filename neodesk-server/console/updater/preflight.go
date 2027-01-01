@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
@@ -51,14 +53,6 @@ type Capabilities struct {
 	Services []string            `json:"services"`
 	Groups   Groups              `json:"groups"`
 	Checks   []Check             `json:"checks"`
-}
-
-// nodePlatform is process.platform for a Go platform name.
-func nodePlatform(goos string) string {
-	if goos == "windows" {
-		return "win32"
-	}
-	return goos
 }
 
 // Capabilities reports the folders the console can read and write, how
@@ -104,7 +98,7 @@ func (s *Service) Capabilities() Capabilities {
 		service = "NeoDeskServer"
 	}
 	return Capabilities{
-		Success: true, Platform: nodePlatform(s.opts.GOOS), Docker: s.opts.Docker, Paths: paths,
+		Success: true, Platform: servermgmt.NodePlatform(s.opts.GOOS), Docker: s.opts.Docker, Paths: paths,
 		Services: []string{service},
 		Groups: Groups{
 			Update:      pick("console-read", "console-write", "data-write", "server-read", "server-write", "update"),
@@ -258,7 +252,7 @@ func goFacts() GoFacts {
 // required. Issues block the install; warnings do not. remoteSHA is
 // passed through as the old console did.
 func (s *Service) Preflight(ctx context.Context, remoteSHA string) Preflight {
-	out := Preflight{Issues: []string{}, Warnings: []string{}, Go: goFacts(), RemoteSHA: nullable(remoteSHA), Supervisor: nullable(Supervisor(s.getenv))}
+	out := Preflight{Issues: []string{}, Warnings: []string{}, Go: goFacts(), RemoteSHA: httpx.TextPtr(remoteSHA), Supervisor: httpx.TextPtr(Supervisor(s.getenv))}
 	if s.ImageMode() {
 		docker := s.DockerInstructions()
 		if !s.DockerHelperReady() {
