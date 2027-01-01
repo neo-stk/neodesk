@@ -64,4 +64,6 @@ the console's device table (`peer`) up to date with the signal server's
 the id changes it carried over), on a scratch database with the server's
 tables as the server creates them. They hold what the reads returned and
 the rows of `peer` and its side tables afterwards. The test replays them
-on the same rows and compares the JSON byte for byte.
+on the same rows and compares the JSON byte for byte. Only the side tables
+of a changed id differ: their rows move with the change now
+(db.ChangePeerID), not with a read.

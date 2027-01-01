@@ -37,9 +37,6 @@ type Options struct {
 	// browsers and never send anything, as when the old console had no
 	// API address or key.
 	Events func(ctx context.Context, filter string) (<-chan *goapi.Object, error)
-	// Cascade carries a changed device id into the console's tables
-	// (devicegroups.Service.CascadePeerIDChange); it logs its own errors.
-	Cascade func(ctx context.Context, oldID, newID string)
 	// PingInterval overrides PingInterval (tests).
 	PingInterval time.Duration
 	// SessionCheck is how often an open socket reads its session again.
@@ -367,19 +364,13 @@ func (s *Service) Run(ctx context.Context) {
 // Handle pushes one event of the bus: the frame the API server's event
 // socket would have sent, parsed.
 func (s *Service) Handle(ctx context.Context, frame any) {
-	remote := isRemote(frame)
-	if remote {
+	if isRemote(frame) {
 		// The mark stays out of what the sockets get
 		frame.(*goapi.Object).Delete("remote")
 	}
 	out, ok := transform(frame, time.Now)
 	if !ok {
 		return
-	}
-	// The instance that published a changed id carries it into the
-	// tables; the others only push it to their sockets
-	if out.cascade != nil && s.opts.Cascade != nil && !remote {
-		s.opts.Cascade(ctx, out.cascade[0], out.cascade[1])
 	}
 	text, err := stringify(out.message)
 	if err != nil {

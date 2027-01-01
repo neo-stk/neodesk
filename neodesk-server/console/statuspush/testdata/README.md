@@ -26,6 +26,8 @@ got.
   characters, emoji. They are written as the API server's event socket
   writes them (Go's encoding/json: sorted keys, HTML escapes), with the
   message each socket got and the id changes carried into the database.
+  The tests don't read those any more: the change itself moves the rows
+  (db.ChangePeerID).
   `TestFramesAreTheEventBus` checks that each recorded frame is what
   `events.MarshalEvent` writes for that event.
 - The upgrade requests are signed in or not, with roles, sessions with odd

@@ -7,12 +7,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
-// output is what one event becomes: a message for one kind of socket,
-// and for a changed device id the ids to carry into the console's tables.
+// output is what one event becomes: a message for one kind of socket.
 type output struct {
 	panel   bool
 	message *goapi.Object
-	cascade *[2]string
 }
 
 // undefined stands for a property JavaScript reads as undefined.
@@ -68,21 +66,12 @@ func transform(event any, now func() time.Time) (output, bool) {
 	switch typ {
 	case "peer_id_changed":
 		oldID, newID := prop(payload, "old_id"), prop(payload, "new_id")
-		var out output
-		if truthy(oldID) && truthy(newID) {
-			oldText, oldOK := oldID.(string)
-			newText, newOK := newID.(string)
-			if oldOK && newOK {
-				out.cascade = &[2]string{oldText, newText}
-			}
-		}
 		msg := goapi.NewObject("type", "device_id_changed")
 		set(msg, "old_id", oldID)
 		set(msg, "new_id", newID)
 		msg.Set("source", or(prop(payload, "source"), ""))
 		msg.Set("timestamp", timestamp())
-		out.message = msg
-		return out, true
+		return output{message: msg}, true
 	case "device_pending", "enrollment_pending":
 		msg := goapi.NewObject("type", "registration_pending")
 		msg.Set("registration", payload)

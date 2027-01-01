@@ -92,12 +92,14 @@ const postgresPeerCopy = `
                     info          = CASE WHEN peer.info IS NULL OR peer.info = '{}' THEN EXCLUDED.info ELSE peer.info END,
                     is_deleted    = FALSE`
 
-// ghostPeers deletes the copies of devices whose id was changed away and
-// that the server no longer has under the old id.
+// ghostPeers deletes the copies of devices whose id was changed away, when
+// no device has the old id, also none in the bin: a list that read the
+// server's devices just before the change writes such a copy. All else of
+// the device moved with the change (db.ChangePeerID).
 const ghostPeers = `
                 DELETE FROM peer WHERE id IN (
                     SELECT h.old_id FROM id_change_history h
-                    LEFT JOIN peers p ON p.id = h.old_id AND NOT p.soft_deleted
+                    LEFT JOIN peers p ON p.id = h.old_id
                     WHERE p.id IS NULL
                 )`
 
@@ -154,36 +156,10 @@ func (s *Service) syncSQLite(ctx context.Context) {
 				logging.Logf("DB", "syncGoPeersSqlite: cleaned up %d ghost peer(s) from ID changes", n)
 			}
 		}
-		s.renamesSQLite(ctx)
 		return nil
 	}()
 	if err != nil && !strings.Contains(err.Error(), "no such table") {
 		logging.Logf("DB", "WARN: syncGoPeersSqlite error: %v", err)
-	}
-}
-
-// renamesSQLite carries the id changes the server made into the console's
-// tables, for the old ids peer still has.
-func (s *Service) renamesSQLite(ctx context.Context) {
-	err := func() error {
-		history, err := s.sqliteTableExists(ctx, "id_change_history")
-		if err != nil {
-			return err
-		}
-		peers, err := s.sqliteTableExists(ctx, "peers")
-		if err != nil {
-			return err
-		}
-		if !history || !peers {
-			return nil
-		}
-		return s.cascadeRenames(ctx, `
-                SELECT h.old_id, h.new_id FROM id_change_history h
-                INNER JOIN peers p ON p.id = h.new_id AND (p.soft_deleted IS NULL OR p.soft_deleted = 0)
-                WHERE EXISTS (SELECT 1 FROM peer WHERE id = h.old_id)`)
-	}()
-	if err != nil && !strings.Contains(err.Error(), "no such table") {
-		logging.Logf("DB", "WARN: syncPanelPeerIdRenamesFromGo: %v", err)
 	}
 }
 
@@ -192,100 +168,11 @@ func (s *Service) syncPostgres(ctx context.Context) {
 		if _, err := s.db.Exec(ctx, postgresPeerCopy); err != nil {
 			return err
 		}
-		if _, err := s.db.Exec(ctx, ghostPeers); err != nil {
-			return err
-		}
-		s.renamesPostgres(ctx)
-		return nil
+		_, err := s.db.Exec(ctx, ghostPeers)
+		return err
 	}()
 	if err != nil && !strings.Contains(err.Error(), "does not exist") {
 		logging.Logf("DB", "WARN: syncGoPeers error: %v", err)
-	}
-}
-
-func (s *Service) renamesPostgres(ctx context.Context) {
-	err := s.cascadeRenames(ctx, `
-                SELECT h.old_id, h.new_id FROM id_change_history h
-                INNER JOIN peers p ON p.id = h.new_id AND NOT p.soft_deleted
-                WHERE EXISTS (SELECT 1 FROM peer WHERE id = h.old_id)`)
-	if err != nil && !strings.Contains(err.Error(), "does not exist") {
-		logging.Logf("DB", "WARN: syncPanelPeerIdRenamesFromGo: %v", err)
-	}
-}
-
-// cascadeRenames reads pairs of old and new ids and carries each change.
-func (s *Service) cascadeRenames(ctx context.Context, query string) error {
-	rows, err := s.db.Query(ctx, query)
-	if err != nil {
-		return err
-	}
-	type rename struct{ old, new string }
-	var renames []rename
-	for rows.Next() {
-		var r rename
-		if err := rows.Scan(&r.old, &r.new); err != nil {
-			rows.Close()
-			return err
-		}
-		renames = append(renames, r)
-	}
-	if err := rows.Close(); err != nil {
-		return err
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, r := range renames {
-		s.CascadePeerIDChange(ctx, r.old, r.new)
-	}
-	return nil
-}
-
-// CascadePeerIDChange carries a changed device id into the console's
-// tables: its row in peer, its system information and metrics, its
-// folder, its access tokens and its audit rows. The device's manual
-// device groups are moved by the API server's own cascade (package db). Each statement stands on
-// its own: one that fails is logged (unless the table or column is not
-// there) and the next one runs.
-func (s *Service) CascadePeerIDChange(ctx context.Context, oldID, newID string) {
-	if oldID == "" || newID == "" || oldID == newID {
-		return
-	}
-	if _, err := s.db.Exec(ctx, `UPDATE peer SET id = ? WHERE id = ?`, newID, oldID); err != nil {
-		logging.Logf("DB", "WARN: cascadePeerIdChange peer table: %v", err)
-	}
-	statements := []string{
-		`UPDATE peer_sysinfo SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE peer_metrics SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE device_folder_assignments SET device_id = ? WHERE device_id = ?`,
-		`UPDATE device_folder_assignments SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE access_tokens SET client_id = ? WHERE client_id = ?`,
-		`UPDATE audit_connections SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE audit_files SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE audit_alarms SET peer_id = ? WHERE peer_id = ?`,
-		// A command of Alerts and automation follows its device, as its
-		// fleet run does
-		`UPDATE remote_commands SET device_id = ? WHERE device_id = ?`,
-		`UPDATE alert_rules SET scope_device_id = ? WHERE scope_device_id = ?`,
-	}
-	missing := []string{"no such table", "no such column"}
-	if s.db.IsPostgres() {
-		// The PostgreSQL list has no second folder statement
-		statements = append(statements[:3:3], statements[4:]...)
-		missing = []string{"does not exist"}
-	}
-	for _, query := range statements {
-		_, err := s.db.Exec(ctx, query, newID, oldID)
-		if err == nil {
-			continue
-		}
-		quiet := false
-		for _, m := range missing {
-			quiet = quiet || strings.Contains(err.Error(), m)
-		}
-		if !quiet {
-			logging.Logf("DB", "WARN: cascadePeerIdChange: %v", err)
-		}
 	}
 }
 

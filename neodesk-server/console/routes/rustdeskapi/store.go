@@ -405,8 +405,8 @@ func (s *clientStore) checkParsePeer(info, tags any) error {
 }
 
 // syncGoPeers copies the signal server's devices into the console's peer
-// table, removes the old ids of renamed devices and carries renames over
-// to the console's tables; at most every 30 seconds. Failures are logged
+// table and removes the old ids of renamed devices; at most every 30
+// seconds. Failures are logged
 // (a missing table quietly) and never returned.
 func (s *clientStore) syncGoPeers(ctx context.Context) {
 	s.syncMu.Lock()
@@ -472,17 +472,12 @@ func (s *clientStore) copyGoPeers(ctx context.Context) error {
 		if _, err := s.db.Exec(ctx, `
                 DELETE FROM peer WHERE id IN (
                     SELECT h.old_id FROM id_change_history h
-                    LEFT JOIN peers p ON p.id = h.old_id AND NOT p.soft_deleted
+                    LEFT JOIN peers p ON p.id = h.old_id
                     WHERE p.id IS NULL
                 )
             `); err != nil {
 			return err
 		}
-		s.carryRenames(ctx, `
-                SELECT h.old_id, h.new_id FROM id_change_history h
-                INNER JOIN peers p ON p.id = h.new_id AND NOT p.soft_deleted
-                WHERE EXISTS (SELECT 1 FROM peer WHERE id = h.old_id)
-            `)
 		return nil
 	}
 	if ok, err := s.tableExists(ctx, "peers"); err != nil || !ok {
@@ -529,7 +524,7 @@ func (s *clientStore) copyGoPeers(ctx context.Context) error {
 	result, err := s.db.Exec(ctx, `
                     DELETE FROM peer WHERE id IN (
                         SELECT h.old_id FROM id_change_history h
-                        LEFT JOIN peers p ON p.id = h.old_id AND NOT p.soft_deleted
+                        LEFT JOIN peers p ON p.id = h.old_id
                         WHERE p.id IS NULL
                     )
                 `)
@@ -539,76 +534,7 @@ func (s *clientStore) copyGoPeers(ctx context.Context) error {
 	if n, _ := result.RowsAffected(); n > 0 {
 		s.log.Info(fmt.Sprintf("[DB] syncGoPeersSqlite: cleaned up %d ghost peer(s) from ID changes", n))
 	}
-	s.carryRenames(ctx, `
-                SELECT h.old_id, h.new_id FROM id_change_history h
-                INNER JOIN peers p ON p.id = h.new_id AND (p.soft_deleted IS NULL OR p.soft_deleted = 0)
-                WHERE EXISTS (SELECT 1 FROM peer WHERE id = h.old_id)
-            `)
 	return nil
-}
-
-// carryRenames is syncPanelPeerIdRenamesFromGo: every rename of the
-// signal server whose old id the console's table still has moves to the
-// new id in the console's tables.
-func (s *clientStore) carryRenames(ctx context.Context, query string) {
-	missing := []string{"no such table"}
-	if s.db.IsPostgres() {
-		missing = []string{"does not exist"}
-	}
-	quiet := func(err error, also ...string) bool {
-		msg := jsbind.Message(err)
-		for _, m := range append(missing, also...) {
-			if strings.Contains(msg, m) {
-				return true
-			}
-		}
-		return false
-	}
-	rows, err := s.db.Query(ctx, query)
-	if err != nil {
-		if !quiet(err) {
-			s.log.Warn("[DB] syncPanelPeerIdRenamesFromGo:", jsbind.Message(err))
-		}
-		return
-	}
-	type rename struct{ from, to any }
-	var renames []rename
-	for rows.Next() {
-		var r rename
-		if err := rows.Scan(&r.from, &r.to); err != nil {
-			break
-		}
-		renames = append(renames, r)
-	}
-	_ = rows.Close()
-	statements := []string{
-		`UPDATE peer_sysinfo SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE peer_metrics SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE device_folder_assignments SET device_id = ? WHERE device_id = ?`,
-	}
-	if !s.db.IsPostgres() {
-		statements = append(statements, `UPDATE device_folder_assignments SET peer_id = ? WHERE peer_id = ?`)
-	}
-	statements = append(statements,
-		`UPDATE device_group_peers SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE access_tokens SET client_id = ? WHERE client_id = ?`,
-		`UPDATE audit_connections SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE audit_files SET peer_id = ? WHERE peer_id = ?`,
-		`UPDATE audit_alarms SET peer_id = ? WHERE peer_id = ?`,
-	)
-	for _, r := range renames {
-		if !jsTruthyDriver(r.from) || !jsTruthyDriver(r.to) || asText(r.from) == asText(r.to) {
-			continue
-		}
-		if _, err := s.db.Exec(ctx, `UPDATE peer SET id = ? WHERE id = ?`, r.to, r.from); err != nil {
-			s.log.Warn("[DB] cascadePeerIdChange peer table:", jsbind.Message(err))
-		}
-		for _, statement := range statements {
-			if _, err := s.db.Exec(ctx, statement, r.to, r.from); err != nil && !quiet(err, "no such column") {
-				s.log.Warn("[DB] cascadePeerIdChange:", jsbind.Message(err))
-			}
-		}
-	}
 }
 
 // resolvePeerAssignmentKey is resolvePeerAssignmentKey: the guid of the

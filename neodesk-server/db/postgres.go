@@ -1861,25 +1861,8 @@ func (pg *PostgresDB) UpdatePeerFields(id string, fields map[string]string) erro
 
 // ── ID Change ─────────────────────────────────────────────────────────
 
-func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, newID string) error {
+func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, there map[string]bool, oldID, newID string) error {
 	stmts := []peerIDStatement{
-		{`UPDATE device_tokens SET peer_id = $1 WHERE peer_id = $2`, []any{newID, oldID}},
-		{`UPDATE org_devices SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`UPDATE peers SET linked_peer_id = $1 WHERE linked_peer_id = $2`, []any{newID, oldID}},
-		// Groups, folder, direct grants and access policy: a row a device
-		// that once had the new id left behind gives way to the device's own
-		{`DELETE FROM device_group_members WHERE peer_id = $1 AND device_group_id IN
-			(SELECT device_group_id FROM device_group_members WHERE peer_id = $2)`, []any{newID, oldID}},
-		{`UPDATE device_group_members SET peer_id = $1 WHERE peer_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM device_folder_assignments WHERE device_id = $1 AND EXISTS
-			(SELECT 1 FROM device_folder_assignments WHERE device_id = $2)`, []any{newID, oldID}},
-		{`UPDATE device_folder_assignments SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM user_peer_grants WHERE peer_id = $1 AND user_id IN
-			(SELECT user_id FROM user_peer_grants WHERE peer_id = $2)`, []any{newID, oldID}},
-		{`UPDATE user_peer_grants SET peer_id = $1 WHERE peer_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM access_policies WHERE peer_id = $1 AND EXISTS
-			(SELECT 1 FROM access_policies WHERE peer_id = $2)`, []any{newID, oldID}},
-		{`UPDATE access_policies SET peer_id = $1 WHERE peer_id = $2`, []any{newID, oldID}},
 		// The saved sign-in is sealed for the device's ID: it does not open
 		// under another one, so it goes, and so does one the new ID left
 		{`DELETE FROM device_signin WHERE device_id = $1 OR device_id = $2`, []any{oldID, newID}},
@@ -1888,44 +1871,6 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		// So is the console's device password; the device keeps the
 		// password it took, and its policy follows it
 		{`DELETE FROM device_passwords WHERE device_id = $1 OR device_id = $2`, []any{oldID, newID}},
-		{`DELETE FROM device_password_policies WHERE target_type = 'device' AND target_id = $1 AND EXISTS
-			(SELECT 1 FROM device_password_policies WHERE target_type = 'device' AND target_id = $2)`, []any{newID, oldID}},
-		{`UPDATE device_password_policies SET target_id = $1 WHERE target_type = 'device' AND target_id = $2`, []any{newID, oldID}},
-		// Whether its NeoDesk opens sealed sign-ins stays with the device
-		{`DELETE FROM device_sealed_signin WHERE device_id = $1 AND EXISTS
-			(SELECT 1 FROM device_sealed_signin WHERE device_id = $2)`, []any{newID, oldID}},
-		{`UPDATE device_sealed_signin SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		// The shell user stays with the device
-		{`DELETE FROM headless_devices WHERE device_id = $1 AND EXISTS
-			(SELECT 1 FROM headless_devices WHERE device_id = $2)`, []any{newID, oldID}},
-		{`UPDATE headless_devices SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		// So do its resource rules
-		{`DELETE FROM resource_policies WHERE scope = 'device' AND scope_id = $1 AND EXISTS
-			(SELECT 1 FROM resource_policies WHERE scope = 'device' AND scope_id = $2)`, []any{newID, oldID}},
-		{`UPDATE resource_policies SET scope_id = $1 WHERE scope = 'device' AND scope_id = $2`, []any{newID, oldID}},
-		// and what it last reported about them and the Data protection rules
-		{`DELETE FROM resource_policies WHERE scope = 'report' AND scope_id = $1 AND EXISTS
-			(SELECT 1 FROM resource_policies WHERE scope = 'report' AND scope_id = $2)`, []any{newID, oldID}},
-		{`UPDATE resource_policies SET scope_id = $1 WHERE scope = 'report' AND scope_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM resource_policies WHERE scope = 'dlp_report' AND scope_id = $1 AND EXISTS
-			(SELECT 1 FROM resource_policies WHERE scope = 'dlp_report' AND scope_id = $2)`, []any{newID, oldID}},
-		{`UPDATE resource_policies SET scope_id = $1 WHERE scope = 'dlp_report' AND scope_id = $2`, []any{newID, oldID}},
-		{`UPDATE device_telemetry_snapshots SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`UPDATE device_telemetry_commands SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		// Response actions and the block or isolation stay with the device
-		{`UPDATE device_response_actions SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`UPDATE device_response_auto SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM device_response_state WHERE device_id = $1 AND EXISTS
-			(SELECT 1 FROM device_response_state WHERE device_id = $2)`, []any{newID, oldID}},
-		{`UPDATE device_response_state SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`UPDATE fleet_task_runs SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM fleet_device_resources WHERE device_id = $1`, []any{newID}},
-		{`UPDATE fleet_device_resources SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`DELETE FROM fleet_compliance WHERE device_id = $1 AND EXISTS
-			(SELECT 1 FROM fleet_compliance WHERE device_id = $2)`, []any{newID, oldID}},
-		{`UPDATE fleet_compliance SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`UPDATE device_connection_policies SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		{`UPDATE device_connection_mode_commands SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = $1`, []any{"pending_device_" + newID}},
@@ -1947,11 +1892,12 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 			peerIDStatement{`DELETE FROM server_config WHERE key = $1`, []any{enrollmentDecisionPrefix + newID}},
 			peerIDStatement{`UPDATE server_config SET key = $1, value = $2 WHERE key = $3`, []any{enrollmentDecisionPrefix + newID, moved, enrollmentDecisionPrefix + oldID}})
 	}
-	rows, err := tx.Query(ctx, rebind(fleetRenameQuery), "%"+oldID+"%", "%"+oldID+"%")
+	query, args := scopeQuery(oldID, there)
+	rows, err := tx.Query(ctx, rebind(query), args...)
 	if err != nil {
 		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
 	}
-	edits, err := fleetRenameTargets(rows, oldID, newID)
+	edits, err := scopeEdits(rows, oldID, newID)
 	rows.Close()
 	if err != nil {
 		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
@@ -2010,6 +1956,17 @@ func (pg *PostgresDB) ChangePeerID(oldID, newID, reason string) error {
 		return ErrPeerNotFound
 	}
 
+	// Before the old row goes, which takes what refers to it along
+	there, err := pgColumns(pg.ctx, tx)
+	if err != nil {
+		return fmt.Errorf("db: ChangePeerID columns: %w", err)
+	}
+	for _, st := range deviceIDStatements(there, oldID, newID) {
+		if _, err := tx.Exec(pg.ctx, rebind(st.query), st.args...); err != nil {
+			return fmt.Errorf("db: ChangePeerID %s→%s: %w", oldID, newID, err)
+		}
+	}
+
 	if _, err := tx.Exec(pg.ctx, `DELETE FROM peers WHERE id = $1`, oldID); err != nil {
 		return fmt.Errorf("db: ChangePeerID delete: %w", err)
 	}
@@ -2017,7 +1974,7 @@ func (pg *PostgresDB) ChangePeerID(oldID, newID, reason string) error {
 	if err := pgWazuh(pg.ctx, tx, wazuhDeviceRenamed, newID, oldID); err != nil {
 		return err
 	}
-	if err := pg.cascadePeerIDInTx(pg.ctx, tx, oldID, newID); err != nil {
+	if err := pg.cascadePeerIDInTx(pg.ctx, tx, there, oldID, newID); err != nil {
 		return err
 	}
 

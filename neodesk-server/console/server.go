@@ -1048,7 +1048,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	})
 	// A session that ends takes its sockets along (A239)
 	sessions.OnEnd(s.deps.Sockets.EndSessions)
-	s.deps.StatusPush = statuspush.New(statuspush.Options{Events: api.Events, Cascade: s.deps.DeviceGroups.CascadePeerIDChange})
+	s.deps.StatusPush = statuspush.New(statuspush.Options{Events: api.Events})
 	s.jobs.Add("device status push", s.deps.StatusPush.Run)
 	s.deps.Relay = ndrelay.New(ndrelay.Options{VerifyDevice: s.deps.Authn.VerifyDeviceWSAuth})
 	s.jobs.Add("nd-relay session cleanup", s.deps.Relay.Run)

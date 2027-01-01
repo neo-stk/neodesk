@@ -18,7 +18,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1656,64 +1655,4 @@ func SplitFleetTargets(text string) []string {
 		}
 	}
 	return out
-}
-
-// Device groups may have spaces. A whole group name takes precedence over
-// the space-separated list, as in resolveFleetTargets.
-const fleetRenameQuery = `SELECT 'task', id, targets FROM fleet_tasks WHERE targets LIKE ?
-	UNION ALL SELECT 'resource', id, scope_value FROM fleet_resources WHERE scope = 'device' AND scope_value LIKE ?
-	UNION ALL SELECT 'group', id, name FROM device_groups`
-
-func fleetRenameTargets(rows interface {
-	Next() bool
-	Scan(...any) error
-	Err() error
-}, oldID, newID string) ([]peerIDStatement, error) {
-	type target struct {
-		kind, text string
-		id         int64
-	}
-	var targets []target
-	var groups []string
-	for rows.Next() {
-		var t target
-		if err := rows.Scan(&t.kind, &t.id, &t.text); err != nil {
-			return nil, err
-		}
-		if t.kind == "group" {
-			groups = append(groups, t.text)
-		} else {
-			targets = append(targets, t)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	var edits []peerIDStatement
-	for _, t := range targets {
-		parts := SplitFleetTargets(t.text)
-		if t.kind == "task" && len(parts) > 1 && !strings.ContainsAny(t.text, ",;\r\n") {
-			name := strings.TrimSpace(t.text)
-			if k, v, ok := strings.Cut(name, ":"); ok && strings.EqualFold(k, "group") {
-				name = strings.TrimSpace(v)
-			}
-			if slices.ContainsFunc(groups, func(g string) bool { return strings.EqualFold(name, g) }) {
-				continue
-			}
-		}
-		changed := false
-		for i, part := range parts {
-			if part == oldID {
-				parts[i], changed = newID, true
-			}
-		}
-		if changed {
-			query := `UPDATE fleet_tasks SET targets = ? WHERE id = ? AND targets = ?`
-			if t.kind == "resource" {
-				query = `UPDATE fleet_resources SET scope_value = ? WHERE id = ? AND scope_value = ? AND scope = 'device'`
-			}
-			edits = append(edits, peerIDStatement{query, []any{strings.Join(parts, ", "), t.id, t.text}})
-		}
-	}
-	return edits, nil
 }

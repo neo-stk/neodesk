@@ -23,10 +23,9 @@ import (
 type recording struct {
 	Now    int64 `json:"now"`
 	Events []struct {
-		Frame    string      `json:"frame"`
-		Status   []string    `json:"status"`
-		Panel    []string    `json:"panel"`
-		Cascades [][2]string `json:"cascades"`
+		Frame  string   `json:"frame"`
+		Status []string `json:"status"`
+		Panel  []string `json:"panel"`
 	} `json:"events"`
 	Handshakes []struct {
 		Name    string `json:"name"`
@@ -113,7 +112,6 @@ func TestNodeEvents(t *testing.T) {
 			}
 		}
 		var status, panel []string
-		var cascades [][2]string
 		if out, ok := transform(frame, now); ok {
 			text, err := stringify(out.message)
 			if err != nil {
@@ -124,15 +122,11 @@ func TestNodeEvents(t *testing.T) {
 			} else {
 				status = append(status, text)
 			}
-			if out.cascade != nil {
-				cascades = append(cascades, *out.cascade)
-			}
 		}
-		if strings.Join(status, "\n") != strings.Join(e.Status, "\n") || strings.Join(panel, "\n") != strings.Join(e.Panel, "\n") ||
-			len(cascades) != len(e.Cascades) || (len(cascades) == 1 && cascades[0] != e.Cascades[0]) {
+		if strings.Join(status, "\n") != strings.Join(e.Status, "\n") || strings.Join(panel, "\n") != strings.Join(e.Panel, "\n") {
 			if failed++; failed <= 10 {
-				t.Errorf("event %d %s\n node: status %q panel %q cascades %q\n   go: status %q panel %q cascades %q",
-					i, e.Frame, e.Status, e.Panel, e.Cascades, status, panel, cascades)
+				t.Errorf("event %d %s\n node: status %q panel %q\n   go: status %q panel %q",
+					i, e.Frame, e.Status, e.Panel, status, panel)
 			}
 		}
 	}
@@ -288,23 +282,15 @@ func parse(t *testing.T, text string) *goapi.Object {
 }
 
 // TestPushToOpenSockets runs the service with sockets: events reach the
-// sockets of their kind, a closed socket is dropped, pings go out, the
-// device id change reaches the database before the message, and every
-// goroutine ends with the console.
+// sockets of their kind, a closed socket is dropped, pings go out, and
+// every goroutine ends with the console.
 func TestPushToOpenSockets(t *testing.T) {
 	check := wstest.Goroutines(t)
 	bus := &fakeBus{frames: make(chan *goapi.Object)}
-	var cascaded [][2]string
-	var mu sync.Mutex
 	reg := ws.New(ws.Options{Session: wstest.OracleSession, Permission: oraclePermission})
 	svc := New(Options{
 		Events:       bus.events,
 		PingInterval: 40 * time.Millisecond,
-		Cascade: func(_ context.Context, a, b string) {
-			mu.Lock()
-			cascaded = append(cascaded, [2]string{a, b})
-			mu.Unlock()
-		},
 	})
 	svc.Register(reg, Scope{})
 	srv := httptest.NewServer(reg)
@@ -351,11 +337,6 @@ func TestPushToOpenSockets(t *testing.T) {
 		got[1].Text() != `{"type":"registration_changed","registration":{"id":1},"timestamp":5}` {
 		t.Errorf("panel messages %q %q", got[0].Text(), got[1].Text())
 	}
-	mu.Lock()
-	if len(cascaded) != 1 || cascaded[0] != [2]string{"A", "B"} {
-		t.Errorf("cascades %v", cascaded)
-	}
-	mu.Unlock()
 	if bus.filter != "" {
 		t.Errorf("subscribed with filter %q", bus.filter)
 	}
@@ -469,30 +450,4 @@ func FuzzTransform(f *testing.F) {
 			}
 		}
 	})
-}
-
-// TestARemoteIDChangeIsNotCascadedAgain: with several instances every one
-// hears a changed id; only the one that published it rewrites the tables.
-func TestARemoteIDChangeIsNotCascadedAgain(t *testing.T) {
-	var cascaded [][2]string
-	svc := New(Options{Cascade: func(_ context.Context, a, b string) { cascaded = append(cascaded, [2]string{a, b}) }})
-	frame := func(remote bool) any {
-		text := `{"type":"peer_id_changed","timestamp":"2026-11-28T10:00:00Z","data":{"old_id":"111","new_id":"222"}`
-		if remote {
-			text += `,"remote":true`
-		}
-		v, err := goapi.Parse([]byte(text + "}"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
-	}
-	svc.Handle(context.Background(), frame(true))
-	if len(cascaded) != 0 {
-		t.Fatalf("remote change cascaded: %v", cascaded)
-	}
-	svc.Handle(context.Background(), frame(false))
-	if len(cascaded) != 1 || cascaded[0] != [2]string{"111", "222"} {
-		t.Fatalf("local change cascaded %v, want once 111->222", cascaded)
-	}
 }

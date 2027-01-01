@@ -191,7 +191,7 @@ func TestServerDeletesAndBansEndDeviceTokens(t *testing.T) {
 // the device's device tokens in the same step, under the old id and the
 // new one, and also a token still bound to the new id (a device the
 // console admitted under it that never reached the signal server). An
-// account's token naming the old id stays as it was (L44, decision 1).
+// account's token stays live and names the new id (L44, decision 1).
 func TestAChangeOfIDEndsTheDeviceTokens(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)
@@ -227,8 +227,8 @@ func TestAChangeOfIDEndsTheDeviceTokens(t *testing.T) {
 				}
 			}
 		}
-		if user, err := s.ValidateAccessToken(ctx, account); err != nil || user == nil || user.ClientID.String != "rename-old" {
-			t.Errorf("account token naming the old id: %+v, %v; want it live and unchanged", user, err)
+		if user, err := s.ValidateAccessToken(ctx, account); err != nil || user == nil || user.ClientID.String != "rename-new" {
+			t.Errorf("account token of the renamed device: %+v, %v; want it live, with the new id", user, err)
 		}
 	})
 }
