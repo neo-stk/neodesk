@@ -4287,7 +4287,7 @@
     "block_enforced": "裝置本身也在執行封鎖。",
     "block_not_on_device": "裝置已不再執行此封鎖；伺服器仍拒絕新的工作階段。",
     "block_not_reported": "裝置尚未回報封鎖狀態。",
-    "block_server_only": "只有伺服器執行此封鎖：裝置自身網路內的直接連線仍可使用。",
+    "block_server_only": "只有伺服器執行封鎖：RustDesk 或未安裝的 NeoDesk Desktop 仍會接受透過 IP 位址發起的連線。",
     "blocked": "{by} 已封鎖新的工作階段，{time}",
     "by_other_org": "另一個組織",
     "code_action_not_found": "此裝置上沒有該動作。",

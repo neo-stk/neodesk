@@ -4293,7 +4293,7 @@
     "block_enforced": "Cihaz engeli kendisi de uyguluyor.",
     "block_not_on_device": "Cihaz engeli artık uygulamıyor; sunucu yeni oturumları reddetmeye devam ediyor.",
     "block_not_reported": "Cihaz engeli henüz bildirmedi.",
-    "block_server_only": "Engeli yalnızca sunucu uygular: cihazın kendi ağı içindeki doğrudan bağlantılar hâlâ çalışır.",
+    "block_server_only": "Engeli yalnızca sunucu uygular: RustDesk veya kurulu olmayan bir NeoDesk Desktop IP adresiyle gelen bağlantıları kabul etmeye devam eder.",
     "blocked": "Yeni oturumları engelleyen: {by}, {time}",
     "by_other_org": "başka bir kuruluş",
     "code_action_not_found": "Bu cihazda böyle bir eylem yok.",

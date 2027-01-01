@@ -4308,7 +4308,7 @@
     "block_enforced": "Zařízení blokování vynucuje i samo.",
     "block_not_on_device": "Zařízení blokaci už nevynucuje; server nové relace dál odmítá.",
     "block_not_reported": "Zařízení blokování zatím nenahlásilo.",
-    "block_server_only": "Blokaci vynucuje jen server: přímá spojení uvnitř vlastní sítě zařízení dál fungují.",
+    "block_server_only": "Blokování vynucuje jen server: RustDesk nebo nenainstalovaný NeoDesk Desktop dál přijímá připojení přes IP adresu.",
     "blocked": "Nové relace zablokoval {by}, {time}",
     "by_other_org": "jiná organizace",
     "code_action_not_found": "Taková akce na tomto zařízení neexistuje.",

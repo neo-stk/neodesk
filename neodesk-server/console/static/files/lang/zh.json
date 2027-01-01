@@ -4287,7 +4287,7 @@
     "block_enforced": "设备自身也在执行阻止。",
     "block_not_on_device": "设备已不再执行此阻止；服务器仍拒绝新会话。",
     "block_not_reported": "设备尚未报告阻止状态。",
-    "block_server_only": "只有服务器执行此阻止：设备自身网络内的直接连接仍然可用。",
+    "block_server_only": "只有服务器执行阻止：RustDesk 或未安装的 NeoDesk Desktop 仍会接受通过 IP 地址发起的连接。",
     "blocked": "{by} 已阻止新会话，{time}",
     "by_other_org": "另一个组织",
     "code_action_not_found": "此设备上没有该操作。",

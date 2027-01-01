@@ -4293,7 +4293,7 @@
     "block_enforced": "Laite valvoo eston myös itse.",
     "block_not_on_device": "Laite ei enää valvo estoa; palvelin hylkää uudet istunnot edelleen.",
     "block_not_reported": "Laite ei ole vielä ilmoittanut estosta.",
-    "block_server_only": "Vain palvelin valvoo estoa: suorat yhteydet laitteen omassa verkossa toimivat edelleen.",
+    "block_server_only": "Vain palvelin valvoo estoa: RustDesk tai asentamaton NeoDesk Desktop ottaa yhä vastaan yhteyksiä IP-osoitteella.",
     "blocked": "Uudet istunnot esti {by}, {time}",
     "by_other_org": "toinen organisaatio",
     "code_action_not_found": "Tällä laitteella ei ole tällaista toimea.",

@@ -4293,7 +4293,7 @@
     "block_enforced": "Perangkat juga menerapkan blokir sendiri.",
     "block_not_on_device": "Perangkat tidak lagi menerapkan blokir; server masih menolak sesi baru.",
     "block_not_reported": "Perangkat belum melaporkan blokir.",
-    "block_server_only": "Hanya server yang menerapkan blokir: koneksi langsung di dalam jaringan perangkat itu sendiri masih berfungsi.",
+    "block_server_only": "Hanya server yang memberlakukan blokir: RustDesk, atau NeoDesk Desktop yang tidak dipasang, tetap menerima koneksi lewat alamat IP.",
     "blocked": "Sesi baru diblokir oleh {by}, {time}",
     "by_other_org": "organisasi lain",
     "code_action_not_found": "Tindakan itu tidak ada di perangkat ini.",
