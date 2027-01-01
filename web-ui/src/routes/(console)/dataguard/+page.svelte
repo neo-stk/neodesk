@@ -40,6 +40,7 @@
 		filterReports,
 		mergeOlderEvents,
 		filterPolicies,
+		policyActionLabel,
 		reasonText,
 		typeLabel,
 		typeOf,
@@ -347,7 +348,8 @@
 			>{p.description}</span
 		>{/if}{/snippet}
 {#snippet typeCell(p: DlpPolicy)}{#if typeOf(p)}{label(typeOf(p))}{:else}<Empty />{/if}{/snippet}
-{#snippet actionCell(p: DlpPolicy)}{#if p.action}{actionLabel(t, p.action)}{:else}<Empty />{/if}{/snippet}
+{#snippet actionCell(p: DlpPolicy)}{#if p.action}{policyActionLabel(t, p.action)}{:else}<Empty
+		/>{/if}{/snippet}
 {#snippet scopeCell(p: DlpPolicy)}{#if p.scope}<ValueCopy value={p.scope} />{:else}{t(
 			'dataguard.scope_all'
 		)}{/if}{/snippet}

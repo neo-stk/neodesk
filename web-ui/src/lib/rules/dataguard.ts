@@ -7,7 +7,8 @@
 import type { DlpDeviceReport, DlpEvent, DlpPolicy } from '#lib/api/dataguard.ts';
 
 export const DLP_TYPES = ['usb', 'file_type', 'clipboard', 'screen_share', 'file_transfer'] as const;
-export const DLP_ACTIONS = ['block', 'log', 'allow'] as const;
+/** What a policy can do. Older ones may have 'allow', which never had an effect. */
+export const DLP_ACTIONS = ['block', 'log'] as const;
 
 export const DG_TABS = ['policies', 'events', 'devices'] as const;
 export type DataguardTab = (typeof DG_TABS)[number];
@@ -93,8 +94,14 @@ export function typeLabel(t: (key: string) => string, type: string): string {
 	return (DLP_TYPES as readonly string[]).includes(type) ? t(`dataguard.type_${type}`) : type;
 }
 
+/** The action of an event */
 export function actionLabel(t: (key: string) => string, action: string): string {
-	return (DLP_ACTIONS as readonly string[]).includes(action) ? t(`dataguard.action_${action}`) : action;
+	return [...DLP_ACTIONS, 'allow'].includes(action) ? t(`dataguard.action_${action}`) : action;
+}
+
+/** The action of a policy: a stored "allow" says that it does nothing */
+export function policyActionLabel(t: (key: string) => string, action: string): string {
+	return action === 'allow' ? t('dataguard.action_allow_none') : actionLabel(t, action);
 }
 
 /** The device IDs of a policy's scope (stored as one comma-separated text); none means all devices */

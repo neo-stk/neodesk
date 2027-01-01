@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "動作",
     "action_allow": "允許",
-    "action_allow_desc": "傳輸照常進行。",
     "action_block": "封鎖",
     "action_block_desc": "裝置停止傳輸並回報事件。",
     "action_log": "僅記錄",
@@ -3934,7 +3933,7 @@
     "policy_matched": "匹配的策略",
     "policy_name": "名稱",
     "policy_saved": "已儲存策略 {name}。",
-    "policy_sheet_desc": "策略涵蓋哪些傳輸，以及裝置要封鎖、記錄還是允許。",
+    "policy_sheet_desc": "策略涵蓋哪些傳輸，以及裝置要封鎖還是記錄這些傳輸。",
     "policy_type": "策略類型",
     "rules": "規則",
     "rules_hint": "選填。裝置檢查的條件的 JSON 清單，例如 [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}]。",
@@ -3984,7 +3983,9 @@
     "search_devices": "搜尋電腦",
     "loading_devices": "正在載入電腦…",
     "type_not_applied": "尚無應用程式會套用此類型。",
-    "transfer_not_covered": "透過剪貼簿複製的檔案，以及管理員派送的檔案，不受檔案傳輸規則的規範。"
+    "transfer_not_covered": "透過剪貼簿複製的檔案，以及管理員派送的檔案，不受檔案傳輸規則的規範。",
+    "action_allow_none": "允許（無作用）",
+    "action_required": "「允許」從未發揮作用。請選擇「封鎖」或「僅記錄」。"
   },
   "days": {
     "fri": "週五",

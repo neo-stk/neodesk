@@ -166,7 +166,9 @@ func flag(v jsbind.Value) (on, ok bool) {
 
 // checkMembers answers 400 for the first member of the body that is not
 // what a policy takes: texts, which may also be null where nullable says
-// so, and enabled as a flag.
+// so, and enabled as a flag. The action allow is refused: the apps let pass
+// what no policy covers, and the stricter of two policies wins, so it never did
+// anything. A policy stored with it stays as it is.
 func checkMembers(w http.ResponseWriter, r *http.Request, texts []string, nullable map[string]bool) bool {
 	body := kit.Body(r)
 	for _, member := range texts {
@@ -175,6 +177,10 @@ func checkMembers(w http.ResponseWriter, r *http.Request, texts []string, nullab
 			continue
 		}
 		fail(w, r, http.StatusBadRequest, "Invalid "+member)
+		return false
+	}
+	if action, _ := body.String("action"); jsbind.Trim(action) == "allow" {
+		fail(w, r, http.StatusBadRequest, "action must be block or log: a policy with allow has no effect")
 		return false
 	}
 	if enabled := jsbind.Of(body.Get("enabled")); !enabled.IsUndefined() {

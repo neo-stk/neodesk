@@ -3902,7 +3902,6 @@
   "dataguard": {
     "action": "Acțiune",
     "action_allow": "Permitere",
-    "action_allow_desc": "Transferul are loc.",
     "action_block": "Blocare",
     "action_block_desc": "Dispozitivul oprește transferul și raportează un eveniment.",
     "action_log": "Doar înregistrare",
@@ -3961,7 +3960,7 @@
     "policy_matched": "Politică potrivită",
     "policy_name": "Nume",
     "policy_saved": "Politica {name} a fost salvată.",
-    "policy_sheet_desc": "Ce transferuri acoperă politica și dacă dispozitivele le blochează, le înregistrează sau le permit.",
+    "policy_sheet_desc": "Ce transferuri acoperă politica și dacă dispozitivele le blochează sau le înregistrează.",
     "policy_type": "Tip politică",
     "rules": "Reguli",
     "rules_hint": "Opțional. O listă JSON de condiții pe care le verifică dispozitivul, de exemplu [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -4011,7 +4010,9 @@
     "search_devices": "Căutați computere",
     "loading_devices": "Se încarcă computerele…",
     "type_not_applied": "Nicio aplicație nu aplică încă acest tip.",
-    "transfer_not_covered": "Fișierele copiate prin clipboard și fișierele distribuite de un administrator nu sunt acoperite de o regulă de transfer de fișiere."
+    "transfer_not_covered": "Fișierele copiate prin clipboard și fișierele distribuite de un administrator nu sunt acoperite de o regulă de transfer de fișiere.",
+    "action_allow_none": "Permitere (fără efect)",
+    "action_required": "„Permitere” nu a avut niciodată efect. Alege Blocare sau Doar înregistrare."
   },
   "days": {
     "fri": "vin",

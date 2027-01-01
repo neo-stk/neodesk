@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "동작",
     "action_allow": "허용",
-    "action_allow_desc": "전송이 진행됩니다.",
     "action_block": "차단",
     "action_block_desc": "기기가 전송을 멈추고 이벤트를 보고합니다.",
     "action_log": "기록만",
@@ -3934,7 +3933,7 @@
     "policy_matched": "정책 일치",
     "policy_name": "이름",
     "policy_saved": "정책 {name}을(를) 저장했습니다.",
-    "policy_sheet_desc": "정책이 적용되는 전송과 장치가 이를 차단, 기록, 허용 중 무엇으로 처리할지 정합니다.",
+    "policy_sheet_desc": "정책이 적용되는 전송과 장치가 이를 차단할지 기록할지 정합니다.",
     "policy_type": "정책 유형",
     "rules": "규칙",
     "rules_hint": "선택 사항. 기기가 확인하는 조건의 JSON 목록입니다. 예: [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}]",
@@ -3984,7 +3983,9 @@
     "search_devices": "컴퓨터 검색",
     "loading_devices": "컴퓨터를 불러오는 중…",
     "type_not_applied": "아직 이 유형을 적용하는 앱이 없습니다.",
-    "transfer_not_covered": "클립보드로 복사한 파일과 관리자가 배포하는 파일은 파일 전송 규칙의 적용을 받지 않습니다."
+    "transfer_not_covered": "클립보드로 복사한 파일과 관리자가 배포하는 파일은 파일 전송 규칙의 적용을 받지 않습니다.",
+    "action_allow_none": "허용(효과 없음)",
+    "action_required": "‘허용’은 아무 효과도 없었습니다. 차단 또는 기록만을 선택하세요."
   },
   "days": {
     "fri": "금",

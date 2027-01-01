@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "Hành động",
     "action_allow": "Cho phép",
-    "action_allow_desc": "Việc truyền vẫn diễn ra.",
     "action_block": "Chặn",
     "action_block_desc": "Thiết bị dừng việc truyền và báo một sự kiện.",
     "action_log": "Chỉ ghi lại",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Chính sách phù hợp",
     "policy_name": "Tên",
     "policy_saved": "Đã lưu chính sách {name}.",
-    "policy_sheet_desc": "Những lần truyền mà chính sách áp dụng và thiết bị sẽ chặn, ghi lại hay cho phép chúng.",
+    "policy_sheet_desc": "Những lần truyền mà chính sách áp dụng và thiết bị sẽ chặn hay ghi lại chúng.",
     "policy_type": "Loại chính sách",
     "rules": "Quy tắc",
     "rules_hint": "Không bắt buộc. Danh sách JSON các điều kiện thiết bị kiểm tra, ví dụ [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Tìm máy tính",
     "loading_devices": "Đang tải máy tính…",
     "type_not_applied": "Chưa có ứng dụng nào áp dụng loại này.",
-    "transfer_not_covered": "Các tệp được sao chép qua bảng tạm và các tệp do quản trị viên triển khai không thuộc phạm vi của quy tắc truyền tệp."
+    "transfer_not_covered": "Các tệp được sao chép qua bảng tạm và các tệp do quản trị viên triển khai không thuộc phạm vi của quy tắc truyền tệp.",
+    "action_allow_none": "Cho phép (không có tác dụng)",
+    "action_required": "“Cho phép” chưa bao giờ có tác dụng. Hãy chọn Chặn hoặc Chỉ ghi lại."
   },
   "days": {
     "fri": "T6",

@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "Acción",
     "action_allow": "Permitir",
-    "action_allow_desc": "La transferencia se realiza.",
     "action_block": "Bloquear",
     "action_block_desc": "El dispositivo detiene la transferencia e informa un evento.",
     "action_log": "Solo registrar",
@@ -3934,7 +3933,7 @@
     "policy_matched": "Política coincidente",
     "policy_name": "Nombre",
     "policy_saved": "Política {name} guardada.",
-    "policy_sheet_desc": "Qué transferencias cubre la política y si los dispositivos las bloquean, registran o permiten.",
+    "policy_sheet_desc": "Qué transferencias cubre la política y si los dispositivos las bloquean o las registran.",
     "policy_type": "Tipo de política",
     "rules": "Reglas",
     "rules_hint": "Opcional. Una lista JSON de condiciones que comprueba el dispositivo, por ejemplo [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3984,7 +3983,9 @@
     "search_devices": "Buscar equipos",
     "loading_devices": "Cargando equipos…",
     "type_not_applied": "Ninguna aplicación aplica este tipo todavía.",
-    "transfer_not_covered": "Los archivos copiados a través del portapapeles y los archivos que implementa un administrador no están cubiertos por una regla de transferencia de archivos."
+    "transfer_not_covered": "Los archivos copiados a través del portapapeles y los archivos que implementa un administrador no están cubiertos por una regla de transferencia de archivos.",
+    "action_allow_none": "Permitir (sin efecto)",
+    "action_required": "«Permitir» nunca tuvo efecto. Elige Bloquear o Solo registrar."
   },
   "days": {
     "fri": "vie",

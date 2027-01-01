@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "Ação",
     "action_allow": "Permitir",
-    "action_allow_desc": "A transferência acontece.",
     "action_block": "Bloquear",
     "action_block_desc": "O dispositivo interrompe a transferência e comunica um evento.",
     "action_log": "Apenas registar",
@@ -3934,7 +3933,7 @@
     "policy_matched": "Política correspondente",
     "policy_name": "Nome",
     "policy_saved": "Política {name} guardada.",
-    "policy_sheet_desc": "Quais transferências a política abrange e se os dispositivos as bloqueiam, registam ou permitem.",
+    "policy_sheet_desc": "Quais transferências a política abrange e se os dispositivos as bloqueiam ou registam.",
     "policy_type": "Tipo de política",
     "rules": "Regras",
     "rules_hint": "Opcional. Uma lista JSON de condições que o dispositivo verifica, por exemplo [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3984,7 +3983,9 @@
     "search_devices": "Pesquisar computadores",
     "loading_devices": "A carregar computadores…",
     "type_not_applied": "Ainda nenhuma aplicação aplica este tipo.",
-    "transfer_not_covered": "Os ficheiros copiados através da área de transferência e os ficheiros que um administrador distribui não são abrangidos por uma regra de transferência de ficheiros."
+    "transfer_not_covered": "Os ficheiros copiados através da área de transferência e os ficheiros que um administrador distribui não são abrangidos por uma regra de transferência de ficheiros.",
+    "action_allow_none": "Permitir (sem efeito)",
+    "action_required": "“Permitir” nunca teve efeito. Escolha Bloquear ou Apenas registar."
   },
   "days": {
     "fri": "sex",

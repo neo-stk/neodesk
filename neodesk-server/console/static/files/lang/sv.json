@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "Åtgärd",
     "action_allow": "Tillåt",
-    "action_allow_desc": "Överföringen genomförs.",
     "action_block": "Blockera",
     "action_block_desc": "Enheten stoppar överföringen och rapporterar en händelse.",
     "action_log": "Endast logga",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Policy Matchad",
     "policy_name": "Namn",
     "policy_saved": "Policyn {name} har sparats.",
-    "policy_sheet_desc": "Vilka överföringar policyn gäller och om enheterna blockerar, loggar eller tillåter dem.",
+    "policy_sheet_desc": "Vilka överföringar policyn gäller och om enheterna blockerar eller loggar dem.",
     "policy_type": "Policytyp",
     "rules": "Regler",
     "rules_hint": "Valfritt. En JSON-lista med villkor som enheten kontrollerar, till exempel [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Sök datorer",
     "loading_devices": "Läser in datorer…",
     "type_not_applied": "Ingen app tillämpar den här typen ännu.",
-    "transfer_not_covered": "Filer som kopieras via urklipp och filer som en administratör distribuerar omfattas inte av en regel för filöverföring."
+    "transfer_not_covered": "Filer som kopieras via urklipp och filer som en administratör distribuerar omfattas inte av en regel för filöverföring.",
+    "action_allow_none": "Tillåt (utan effekt)",
+    "action_required": "”Tillåt” har aldrig haft någon effekt. Välj Blockera eller Endast logga."
   },
   "days": {
     "fri": "fre",

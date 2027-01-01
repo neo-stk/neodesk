@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "Tindakan",
     "action_allow": "Izinkan",
-    "action_allow_desc": "Transfer tetap berjalan.",
     "action_block": "Blokir",
     "action_block_desc": "Perangkat menghentikan transfer dan melaporkan peristiwa.",
     "action_log": "Hanya catat",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Kebijakan Cocok",
     "policy_name": "Nama",
     "policy_saved": "Kebijakan {name} disimpan.",
-    "policy_sheet_desc": "Transfer apa saja yang dicakup kebijakan dan apakah perangkat memblokir, mencatat, atau mengizinkannya.",
+    "policy_sheet_desc": "Transfer apa saja yang dicakup kebijakan dan apakah perangkat memblokir atau mencatatnya.",
     "policy_type": "Jenis Kebijakan",
     "rules": "Aturan",
     "rules_hint": "Opsional. Daftar JSON berisi syarat yang diperiksa perangkat, misalnya [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Cari komputer",
     "loading_devices": "Memuat komputer…",
     "type_not_applied": "Belum ada aplikasi yang menerapkan jenis ini.",
-    "transfer_not_covered": "File yang disalin melalui papan klip dan file yang digulirkan oleh administrator tidak dicakup oleh aturan transfer file."
+    "transfer_not_covered": "File yang disalin melalui papan klip dan file yang digulirkan oleh administrator tidak dicakup oleh aturan transfer file.",
+    "action_allow_none": "Izinkan (tanpa efek)",
+    "action_required": "“Izinkan” tidak pernah berpengaruh. Pilih Blokir atau Hanya catat."
   },
   "days": {
     "fri": "Jum",

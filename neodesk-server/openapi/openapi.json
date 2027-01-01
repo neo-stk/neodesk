@@ -9137,7 +9137,7 @@
            "string",
            "null"
           ],
-          "description": "log or block (default log)"
+          "description": "log or block (default log). allow is refused: it never had an effect"
          },
          "scope": {
           "type": [
@@ -9392,7 +9392,7 @@
          },
          "action": {
           "type": "string",
-          "description": "log or block"
+          "description": "log or block. allow is refused; a policy stored with it keeps it until you give another"
          },
          "scope": {
           "type": [
@@ -127289,7 +127289,7 @@
      },
      "action": {
       "type": "string",
-      "description": "What a device does on a match: log (the default) or block"
+      "description": "What a device does on a match: log (the default) or block. Older policies may have allow, which has no effect"
      },
      "scope": {
       "type": [

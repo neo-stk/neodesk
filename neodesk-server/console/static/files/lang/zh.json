@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "操作",
     "action_allow": "允许",
-    "action_allow_desc": "传输照常进行。",
     "action_block": "阻止",
     "action_block_desc": "设备停止传输并上报事件。",
     "action_log": "仅记录",
@@ -3934,7 +3933,7 @@
     "policy_matched": "匹配的策略",
     "policy_name": "名称",
     "policy_saved": "已保存策略 {name}。",
-    "policy_sheet_desc": "策略涵盖哪些传输，以及设备是阻止、记录还是允许。",
+    "policy_sheet_desc": "策略涵盖哪些传输，以及设备是阻止还是记录这些传输。",
     "policy_type": "策略类型",
     "rules": "规则",
     "rules_hint": "可选。设备检查的条件的 JSON 列表，例如 [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}]。",
@@ -3984,7 +3983,9 @@
     "search_devices": "搜索计算机",
     "loading_devices": "正在加载计算机…",
     "type_not_applied": "暂无应用会应用此类型。",
-    "transfer_not_covered": "通过剪贴板复制的文件以及管理员下发的文件，不受文件传输规则的约束。"
+    "transfer_not_covered": "通过剪贴板复制的文件以及管理员下发的文件，不受文件传输规则的约束。",
+    "action_allow_none": "允许（无效果）",
+    "action_required": "“允许”从未起过作用。请选择“阻止”或“仅记录”。"
   },
   "days": {
     "fri": "周五",

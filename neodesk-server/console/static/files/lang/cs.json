@@ -3896,7 +3896,6 @@
   "dataguard": {
     "action": "Akce",
     "action_allow": "Povolit",
-    "action_allow_desc": "Přenos proběhne.",
     "action_block": "Blokovat",
     "action_block_desc": "Zařízení přenos zastaví a nahlásí událost.",
     "action_log": "Pouze zaznamenat",
@@ -3955,7 +3954,7 @@
     "policy_matched": "Odpovídající zásada",
     "policy_name": "Název",
     "policy_saved": "Zásada {name} uložena.",
-    "policy_sheet_desc": "Které přenosy zásada pokrývá a zda je zařízení blokují, zaznamenávají nebo povolují.",
+    "policy_sheet_desc": "Které přenosy zásada pokrývá a zda je zařízení blokují, nebo zaznamenávají.",
     "policy_type": "Typ zásady",
     "rules": "Pravidla",
     "rules_hint": "Volitelné. Seznam podmínek v JSON, které zařízení kontroluje, například [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -4005,7 +4004,9 @@
     "search_devices": "Hledat počítače",
     "loading_devices": "Načítání počítačů…",
     "type_not_applied": "Tento typ zatím nepoužívá žádná aplikace.",
-    "transfer_not_covered": "Pravidlo pro přenos souborů se nevztahuje na soubory zkopírované přes schránku ani na soubory, které rozešle správce."
+    "transfer_not_covered": "Pravidlo pro přenos souborů se nevztahuje na soubory zkopírované přes schránku ani na soubory, které rozešle správce.",
+    "action_allow_none": "Povolit (bez účinku)",
+    "action_required": "„Povolit“ nikdy nemělo účinek. Vyberte Blokovat nebo Pouze zaznamenat."
   },
   "days": {
     "fri": "Pá",

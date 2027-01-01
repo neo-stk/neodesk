@@ -3883,7 +3883,6 @@
   "dataguard": {
     "action": "Handling",
     "action_allow": "Tillad",
-    "action_allow_desc": "Overførslen gennemføres.",
     "action_block": "Blokér",
     "action_block_desc": "Enheden stopper overførslen og rapporterer en hændelse.",
     "action_log": "Kun log",
@@ -3940,7 +3939,7 @@
     "policy_matched": "Politik matchet",
     "policy_name": "Navn",
     "policy_saved": "Politikken {name} er gemt.",
-    "policy_sheet_desc": "Hvilke overførsler politikken dækker, og om enhederne blokerer, registrerer eller tillader dem.",
+    "policy_sheet_desc": "Hvilke overførsler politikken dækker, og om enhederne blokerer eller registrerer dem.",
     "policy_type": "Politiktype",
     "rules": "Regler",
     "rules_hint": "Valgfrit. En JSON-liste med betingelser, som enheden kontrollerer, for eksempel [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3990,7 +3989,9 @@
     "search_devices": "Søg i computere",
     "loading_devices": "Indlæser computere…",
     "type_not_applied": "Ingen app anvender denne type endnu.",
-    "transfer_not_covered": "Filer kopieret via udklipsholderen og filer, som en administrator udruller, er ikke omfattet af en regel for filoverførsel."
+    "transfer_not_covered": "Filer kopieret via udklipsholderen og filer, som en administrator udruller, er ikke omfattet af en regel for filoverførsel.",
+    "action_allow_none": "Tillad (uden virkning)",
+    "action_required": "“Tillad” har aldrig haft nogen virkning. Vælg Blokér eller Kun log."
   },
   "days": {
     "fri": "fre",

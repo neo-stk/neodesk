@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "Actie",
     "action_allow": "Toestaan",
-    "action_allow_desc": "De overdracht gaat door.",
     "action_block": "Blokkeren",
     "action_block_desc": "Het apparaat stopt de overdracht en meldt een gebeurtenis.",
     "action_log": "Alleen loggen",
@@ -3934,7 +3933,7 @@
     "policy_matched": "Overeenkomend beleid",
     "policy_name": "Naam",
     "policy_saved": "Beleid {name} opgeslagen.",
-    "policy_sheet_desc": "Welke overdrachten het beleid dekt en of apparaten ze blokkeren, vastleggen of toestaan.",
+    "policy_sheet_desc": "Welke overdrachten het beleid dekt en of apparaten ze blokkeren of vastleggen.",
     "policy_type": "Beleidstype",
     "rules": "Regels",
     "rules_hint": "Optioneel. Een JSON-lijst met voorwaarden die het apparaat controleert, bijvoorbeeld [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3984,7 +3983,9 @@
     "search_devices": "Computers zoeken",
     "loading_devices": "Computers laden…",
     "type_not_applied": "Nog geen app past dit type toe.",
-    "transfer_not_covered": "Bestanden die via het klembord worden gekopieerd en bestanden die een beheerder uitrolt, vallen niet onder een regel voor bestandsoverdracht."
+    "transfer_not_covered": "Bestanden die via het klembord worden gekopieerd en bestanden die een beheerder uitrolt, vallen niet onder een regel voor bestandsoverdracht.",
+    "action_allow_none": "Toestaan (geen effect)",
+    "action_required": "‘Toestaan’ heeft nooit effect gehad. Kies Blokkeren of Alleen loggen."
   },
   "days": {
     "fri": "vr",

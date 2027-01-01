@@ -3877,7 +3877,6 @@
     "dataguard": {
         "action": "Action",
         "action_allow": "Allow",
-        "action_allow_desc": "The transfer goes ahead.",
         "action_block": "Block",
         "action_block_desc": "The device stops the transfer and reports an event.",
         "action_log": "Log only",
@@ -3939,7 +3938,7 @@
         "policy_matched": "Policy Matched",
         "policy_name": "Name",
         "policy_saved": "Policy {name} saved.",
-        "policy_sheet_desc": "Which transfers the policy covers and whether devices block, record or allow them.",
+        "policy_sheet_desc": "Which transfers the policy covers and whether devices block or record them.",
         "policy_type": "Policy Type",
         "rules": "Rules",
         "rules_hint": "Optional. A JSON list of conditions the device checks, for example [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3984,7 +3983,9 @@
         "search_devices": "Search computers",
         "loading_devices": "Loading computers…",
         "type_not_applied": "No app applies this type yet.",
-        "transfer_not_covered": "Files copied through the clipboard, and files an administrator rolls out, are not covered by a file transfer rule."
+        "transfer_not_covered": "Files copied through the clipboard, and files an administrator rolls out, are not covered by a file transfer rule.",
+        "action_allow_none": "Allow (no effect)",
+        "action_required": "“Allow” never had an effect. Choose Block or Log only."
     },
     "days": {
         "fri": "Fri",

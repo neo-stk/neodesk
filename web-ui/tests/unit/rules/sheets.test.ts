@@ -270,6 +270,26 @@ describe('data loss prevention policy sheet', () => {
 		expect(writes()[0]?.body).toMatchObject({ scope: null });
 	});
 
+	test('a stored policy with Allow needs Block or Log only before it saves', async () => {
+		const user = userEvent.setup();
+		const onsaved = vi.fn();
+		render(PolicySheet, {
+			policy: { ...policy, action: 'allow' },
+			onclose: () => {},
+			onsaved,
+			ondeleted: () => {}
+		});
+		expect(screen.queryByLabelText(/dataguard\.action_allow/)).toBeNull();
+		await user.click(screen.getByRole('button', { name: 'dataguard.save_policy' }));
+		// beside the choices, and in the footer, as the choices may be out of view
+		expect(screen.getAllByText('dataguard.action_required')).toHaveLength(2);
+		expect(writes()).toEqual([]);
+		await user.click(screen.getByLabelText(/dataguard\.action_log/));
+		await user.click(screen.getByRole('button', { name: 'dataguard.save_policy' }));
+		await vi.waitFor(() => expect(onsaved).toHaveBeenCalled());
+		expect(writes()[0]?.body).toMatchObject({ action: 'log' });
+	});
+
 	test('saving sends the chosen action and the parsed rules', async () => {
 		const user = userEvent.setup();
 		const onsaved = vi.fn();

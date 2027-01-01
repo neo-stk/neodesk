@@ -3877,7 +3877,6 @@
   "dataguard": {
     "action": "Azione",
     "action_allow": "Consenti",
-    "action_allow_desc": "Il trasferimento avviene.",
     "action_block": "Blocca",
     "action_block_desc": "Il dispositivo interrompe il trasferimento e segnala un evento.",
     "action_log": "Solo registrazione",
@@ -3934,7 +3933,7 @@
     "policy_matched": "Policy corrispondente",
     "policy_name": "Nome",
     "policy_saved": "Criterio {name} salvato.",
-    "policy_sheet_desc": "Quali trasferimenti copre il criterio e se i dispositivi li bloccano, li registrano o li consentono.",
+    "policy_sheet_desc": "Quali trasferimenti copre il criterio e se i dispositivi li bloccano o li registrano.",
     "policy_type": "Tipo criterio",
     "rules": "Regole",
     "rules_hint": "Facoltativo. Un elenco JSON di condizioni che il dispositivo controlla, ad esempio [{\"key\":\"file_ext\",\"value\":\".exe,.bat\"}].",
@@ -3984,7 +3983,9 @@
     "search_devices": "Cerca computer",
     "loading_devices": "Caricamento dei computer…",
     "type_not_applied": "Nessuna app applica ancora questo tipo.",
-    "transfer_not_covered": "I file copiati tramite gli appunti e i file distribuiti da un amministratore non sono coperti da una regola di trasferimento file."
+    "transfer_not_covered": "I file copiati tramite gli appunti e i file distribuiti da un amministratore non sono coperti da una regola di trasferimento file.",
+    "action_allow_none": "Consenti (senza effetto)",
+    "action_required": "“Consenti” non ha mai avuto effetto. Scegli Blocca o Solo registrazione."
   },
   "days": {
     "fri": "ven",
