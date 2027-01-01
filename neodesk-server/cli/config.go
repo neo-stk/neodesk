@@ -88,8 +88,7 @@ func configSet(args []string, env Env, managed *managedconfig.Config) int {
 		fmt.Fprintln(env.Stderr, err.Error())
 		return 1
 	}
-	// parseChanges: changes[key] = value, in a JavaScript object
-	changes := newObject[string]()
+	var changes pairs
 	for _, item := range args {
 		eq := strings.IndexByte(item, '=')
 		if eq <= 0 {
@@ -98,7 +97,7 @@ func configSet(args []string, env Env, managed *managedconfig.Config) int {
 		changes.set(item[:eq], item[eq+1:])
 	}
 	var list []managedconfig.Change
-	for _, key := range changes.entries() {
+	for _, key := range changes.keys {
 		list = append(list, managedconfig.Change{Key: key, Value: changes.values[key]})
 	}
 	settings, err := managed.Validate(list, true)

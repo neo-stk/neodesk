@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io/fs"
-	"os"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
@@ -19,10 +18,7 @@ var installerSubstKeys = []string{
 	"GUACD_ADDRESS", "SSL_CERT_PATH", "SSL_KEY_PATH",
 }
 
-const envMergeUsage = "Usage: neodesk-server env merge --target FILE [--fresh] [--subst-file JSON] [--subst-env] [--subst KEY=VALUE ...]"
-
-// templatePath is the name the embedded template goes by.
-const templatePath = "(built in)/.env.example"
+const envMergeUsage = "Usage: neodesk-server env merge --target FILE [--fresh] [--subst-env] [--subst KEY=VALUE ...]"
 
 // EnvMerge is "env merge", what merge-env.js did with the old console's
 // .env.example: it writes the template as the env file on a fresh install
@@ -30,11 +26,9 @@ const templatePath = "(built in)/.env.example"
 // template's keys the target lacks, after filling the template's
 // __KEY__ placeholders. The template is the one built into the binary.
 //
-// Placeholders come from --subst-file (a JSON file, read as JSON.parse and
-// Object.assign read it), --subst KEY=VALUE and --subst-env, which takes
-// the ND_SUBST_<KEY> variables the installers set, as
-// write-installer-env-subst.js wrote them into the file they then passed.
-// Later ones win, in the order given.
+// Placeholders come from --subst KEY=VALUE and --subst-env, which takes the
+// ND_SUBST_<KEY> variables the installers set. Later ones win, in the order
+// given.
 //
 // On success it prints {"success":true,"mode":...,"added":[...]}; a failed
 // write prints {"success":false,"error":...} on standard error and exits
@@ -50,7 +44,7 @@ func envMerge(args []string, env Env, template string, files serverinfo.FS) int 
 	}
 	target := ""
 	fresh := false
-	subs := newObject[substValue]()
+	var subs pairs
 	for i := 0; i < len(args); i++ {
 		next := ""
 		if i+1 < len(args) {
@@ -62,26 +56,16 @@ func envMerge(args []string, env Env, template string, files serverinfo.FS) int 
 			i++
 		case a == "--fresh":
 			fresh = true
-		case a == "--subst-file" && next != "":
-			i++
-			raw, err := os.ReadFile(next)
-			if err == nil {
-				err = readSubstFile(subs, raw)
-			}
-			if err != nil {
-				fmt.Fprintf(env.Stderr, "neodesk-server env merge: %v\n", substFileError(next, err))
-				return 1
-			}
 		case a == "--subst" && next != "":
 			i++
 			key, value, ok := strings.Cut(next, "=")
 			if !ok {
 				return usage()
 			}
-			subs.set(key, substValue{text: value})
+			subs.set(key, value)
 		case a == "--subst-env":
 			for _, key := range installerSubstKeys {
-				subs.set(key, substValue{text: env.Getenv("ND_SUBST_" + key)})
+				subs.set(key, env.Getenv("ND_SUBST_"+key))
 			}
 		case a == "--help" || a == "-h":
 			return usage()
@@ -92,15 +76,14 @@ func envMerge(args []string, env Env, template string, files serverinfo.FS) int 
 	}
 
 	// MergeEnvFile refuses a value that still holds a placeholder, in this
-	// order; a null value (String(null) is "null") never holds one
-	ordered := subs.entries()
-	list := make([]serverinfo.Substitution, 0, len(ordered))
-	for _, key := range ordered {
-		list = append(list, serverinfo.Substitution{Key: key, Value: subs.values[key].text})
+	// order
+	list := make([]serverinfo.Substitution, 0, len(subs.keys))
+	for _, key := range subs.keys {
+		list = append(list, serverinfo.Substitution{Key: key, Value: subs.values[key]})
 	}
-	result, err := serverinfo.MergeEnvFile(templateFiles{FS: files, text: template}, serverinfo.MergeEnvFileOptions{
+	result, err := serverinfo.MergeEnvFile(envFiles{files}, serverinfo.MergeEnvFileOptions{
 		TargetPath:    target,
-		TemplatePath:  templatePath,
+		Template:      template,
 		FreshInstall:  fresh,
 		Substitutions: list,
 	})
@@ -126,26 +109,10 @@ func mergeFailed(env Env, message string) int {
 	return 1
 }
 
-// templateFiles are the files with the built-in template at templatePath.
-type templateFiles struct {
-	serverinfo.FS
-	text string
-}
+// envFiles are the files, with an env file written the way WriteEnvFile
+// does.
+type envFiles struct{ serverinfo.FS }
 
-func (t templateFiles) Exists(path string) bool {
-	return path == templatePath || t.FS.Exists(path)
-}
-
-func (t templateFiles) ReadFile(path string) ([]byte, error) {
-	if path == templatePath {
-		return []byte(t.text), nil
-	}
-	return t.FS.ReadFile(path)
-}
-
-func (t templateFiles) WriteFile(path string, data []byte, _ fs.FileMode) error {
-	if path == templatePath {
-		return &fs.PathError{Op: "open", Path: path, Err: fs.ErrPermission}
-	}
+func (envFiles) WriteFile(path string, data []byte, _ fs.FileMode) error {
 	return serverinfo.WriteEnvFile(path, data)
 }

@@ -116,72 +116,22 @@ func FuzzUpgradeEnv(f *testing.F) {
 	})
 }
 
-// Any substitution file: no panic, the same entries every time, each key
-// once, array indexes first in their order, never "__proto__", and a
-// value only text.
-func FuzzSubstFile(f *testing.F) {
-	for _, seed := range []string{`{"A":"1"}`, `{"2":1,"1":[null,[2]],"b":{},"__proto__":"x"}`, `["a",1e400]`, `"\ud83d"`, `{"A":`, "\xef\xbb\xbf{}", `{"a":"\u0000"}`} {
-		f.Add([]byte(seed))
-	}
-	f.Fuzz(func(t *testing.T, raw []byte) {
-		first := newObject[substValue]()
-		err := readSubstFile(first, raw)
-		second := newObject[substValue]()
-		if err2 := readSubstFile(second, raw); (err == nil) != (err2 == nil) {
-			t.Fatalf("%q: %v then %v", raw, err, err2)
-		}
-		if err != nil {
-			if json.Valid([]byte(httpx.DecodeUTF8(raw))) {
-				t.Fatalf("%q: refused valid JSON: %v", raw, err)
-			}
-			return
-		}
-		keys := first.entries()
-		if strings.Join(keys, "\x00") != strings.Join(second.entries(), "\x00") {
-			t.Fatalf("%q: two orders", raw)
-		}
-		seen := map[string]bool{}
-		lastIndex, sawName := -1, false
-		for _, key := range keys {
-			if seen[key] || key == "__proto__" {
-				t.Fatalf("%q: key %q", raw, key)
-			}
-			seen[key] = true
-			if n, ok := arrayIndex(key); ok {
-				if sawName || int(n) <= lastIndex {
-					t.Fatalf("%q: index %q out of order in %q", raw, key, keys)
-				}
-				lastIndex = int(n)
-			} else {
-				sawName = true
-			}
-			v := first.values[key]
-			if v.null && v.text != "" {
-				t.Fatalf("%q: null with text", raw)
-			}
-		}
-	})
-}
-
-// Any target and substitution file through the whole command: no panic,
+// Any target and substitution through the whole command: no panic,
 // an exit status of the script's, and on success an env file that keeps
 // the target's text in a merge.
 func FuzzEnvMerge(f *testing.F) {
-	f.Add([]byte("A=1\n"), []byte(`{"A":"x"}`), false)
-	f.Add([]byte(""), []byte(`{"RUSTDESK_DIR":"__X__"}`), true)
-	f.Add([]byte("  \n"), []byte(`[1]`), false)
-	f.Add([]byte("B=\xff\r\n"), []byte(`{`), false)
+	f.Add([]byte("A=1\n"), "x", false)
+	f.Add([]byte(""), "__X__", true)
+	f.Add([]byte("  \n"), "", false)
+	f.Add([]byte("B=\xff\r\n"), "a b#\n", false)
 	template := "# T\nA=__A__\nB=2\n\nC=__RUSTDESK_DIR__\n"
-	f.Fuzz(func(t *testing.T, target, subst []byte, fresh bool) {
+	f.Fuzz(func(t *testing.T, target []byte, value string, fresh bool) {
 		dir := t.TempDir()
 		file := filepath.Join(dir, ".env")
 		if err := os.WriteFile(file, target, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "s.json"), subst, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		args := []string{"--target", file, "--subst-file", filepath.Join(dir, "s.json")}
+		args := []string{"--target", file, "--subst", "A=" + value, "--subst", "RUSTDESK_DIR=" + value}
 		if fresh {
 			args = append(args, "--fresh")
 		}

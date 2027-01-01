@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -99,6 +100,14 @@ func TestConfigSetLikeNode(t *testing.T) {
 		vars.Now = time.Now
 		status := Config(args, vars)
 		replayed++
+		if slices.Contains(c.Args, "__proto__=x") {
+			// Node dropped the name without a word, it is refused like any
+			// other that is no setting
+			if status != 1 || errOut.String() != "Environment key is not allowlisted: __proto__\n" {
+				t.Errorf("%s: exit %d, %q", c.Name, status, errOut.String())
+			}
+			continue
+		}
 		gotOut := backupStamp.ReplaceAllString(strings.ReplaceAll(out.String(), root, "{ROOT}"), ".bak.{STAMP}")
 		if status != c.Status {
 			t.Errorf("%s: exit %d, Node %d (%q)", c.Name, status, c.Status, errOut.String())

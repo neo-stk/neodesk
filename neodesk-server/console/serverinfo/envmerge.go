@@ -389,8 +389,8 @@ func UpsertEnvKey(existingContent, key, value string) string {
 type MergeEnvFileOptions struct {
 	// TargetPath is the env file to write.
 	TargetPath string
-	// TemplatePath is the template (.env.example).
-	TemplatePath string
+	// Template is the text of the template.
+	Template string
 	// FreshInstall writes the whole template even when the target has
 	// content.
 	FreshInstall bool
@@ -411,20 +411,13 @@ type MergeEnvResult struct {
 // otherwise the target with the template's missing keys appended. A new
 // target is created with mode 0600.
 func MergeEnvFile(fsys FS, opts MergeEnvFileOptions) (MergeEnvResult, error) {
-	if !fsys.Exists(opts.TemplatePath) {
-		//lint:ignore ST1005 the installer prints this text as its error
-		return MergeEnvResult{}, fmt.Errorf("Template not found: %s", opts.TemplatePath)
-	}
 	if err := AssertResolvedSubstitutions(opts.Substitutions); err != nil {
 		return MergeEnvResult{}, err
 	}
-	rawTemplate, err := readText(fsys, opts.TemplatePath)
-	if err != nil {
-		return MergeEnvResult{}, nodeReadError(err, opts.TemplatePath)
-	}
-	template := ApplySubstitutions(rawTemplate, opts.Substitutions)
+	template := ApplySubstitutions(opts.Template, opts.Substitutions)
 	existing := ""
 	if fsys.Exists(opts.TargetPath) {
+		var err error
 		if existing, err = readText(fsys, opts.TargetPath); err != nil {
 			return MergeEnvResult{}, nodeReadError(err, opts.TargetPath)
 		}
