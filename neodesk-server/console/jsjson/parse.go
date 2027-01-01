@@ -18,12 +18,15 @@ var ErrSyntax = errors.New("not JSON")
 // Parse is JSON.parse(text). A number too large for a double is infinite,
 // of two members with one name the last one counts, and an escape for
 // half of a surrogate pair is kept as that half.
-func Parse(text string) (Value, error) {
+func Parse(text string) (Value, error) { return ParseNested(text, MaxDepth) }
+
+// ParseNested is Parse for arrays and objects nested at most depth deep.
+func ParseNested(text string, depth int) (Value, error) {
 	if !utf8.ValidString(text) {
 		// What is no UTF-8 reached JavaScript as the replacement character
 		text = string([]rune(text))
 	}
-	p := &parser{s: text}
+	p := &parser{s: text, maxDepth: depth}
 	p.space()
 	v, err := p.value(0)
 	if err != nil {
@@ -37,8 +40,9 @@ func Parse(text string) (Value, error) {
 }
 
 type parser struct {
-	s string
-	i int
+	s        string
+	i        int
+	maxDepth int
 }
 
 func (p *parser) space() {
@@ -90,7 +94,7 @@ func (p *parser) value(depth int) (Value, error) {
 }
 
 func (p *parser) object(depth int) (Value, error) {
-	if depth > MaxDepth {
+	if depth > p.maxDepth {
 		return Value{}, ErrSyntax
 	}
 	p.i++
@@ -178,7 +182,7 @@ func arrayIndex(key string) (uint64, bool) {
 }
 
 func (p *parser) array(depth int) (Value, error) {
-	if depth > MaxDepth {
+	if depth > p.maxDepth {
 		return Value{}, ErrSyntax
 	}
 	p.i++

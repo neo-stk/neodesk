@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -285,7 +286,7 @@ func TestNodeSteps(t *testing.T) {
 			}
 			got := rec.Body.String()
 			if s.Text == nil {
-				if n := units(got); n != s.Length {
+				if n := jsjson.Length(got); n != s.Length {
 					t.Errorf("%s: %d characters, Node has %d", s.Name, n, s.Length)
 				}
 				continue
