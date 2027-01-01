@@ -7,7 +7,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -181,12 +180,12 @@ func (g *gate) decide(r *http.Request) (verdict, string) {
 				}
 			}
 			if why, denied := deniedRoutes[route.Path]; denied {
-				return refused, orText(why, "not while viewing as another account")
+				return refused, why
 			}
 		}
 	}
 	if why, denied := deniedRoutes[path]; denied {
-		return refused, orText(why, "not while viewing as another account")
+		return refused, why
 	}
 	for _, prefix := range deniedPrefixes {
 		if strings.HasPrefix(path, prefix) {
@@ -194,13 +193,6 @@ func (g *gate) decide(r *http.Request) (verdict, string) {
 		}
 	}
 	return pass, ""
-}
-
-func orText(s, fallback string) string {
-	if s == "" {
-		return fallback
-	}
-	return s
 }
 
 type gate struct {
@@ -301,17 +293,10 @@ func (g *gate) end(w http.ResponseWriter, r *http.Request, imp *session.Imperson
 	g.s.d.Sessions.EndImpersonation(w, r, session.ReasonImpersonationEnded)
 	g.s.audit(r.Context(), imp.AdminID, user.ID, ActionEnded, "Stopped viewing NeoDesk as "+user.Username+": "+why.Text("", nil), kit.ClientIP(r))
 	if isAPI(r) {
-		httpx.WriteJSON(w, r, http.StatusConflict, refusal{Error: why.Text("", g.bundle()), Code: session.ImpersonationEndedCode})
+		httpx.WriteJSON(w, r, http.StatusConflict, refusal{Error: why.Text("", g.s.d.Bundle()), Code: session.ImpersonationEndedCode})
 		return
 	}
 	httpx.Redirect(w, r, http.StatusFound, kit.OriginalURL(r))
-}
-
-func (g *gate) bundle() *i18n.Bundle {
-	if g.s.d.I18n == nil {
-		return nil
-	}
-	return g.s.d.I18n.Bundle
 }
 
 // audit writes an entry of the admin about the account viewed. A failed

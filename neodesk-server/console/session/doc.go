@@ -1,8 +1,7 @@
 // Package session keeps the console's sign-in sessions: the session cookie,
 // the panel_sessions table, the idle and absolute lifetimes and the limit
-// of sessions per account. Cookie and rows have the format the Node console
-// wrote, so both servers accept each other's sessions and a browser stays
-// signed in when one replaces the other.
+// of sessions per account. Servers of different versions share cookie and
+// rows, so a browser stays signed in when one replaces the other.
 //
 // # The cookie
 //
@@ -40,9 +39,7 @@
 // expires the resulting time. A session without a "cookie" object cannot
 // be read by either server. Fields keep their order and the exact text of
 // their values through a load and a save, so a field one server does not
-// know survives the other's writes. Field names the Node console cannot
-// keep are those of its session object's own members: id, req, save,
-// touch, reload, destroy, regenerate, resetMaxAge.
+// know survives the other's writes.
 //
 // The other columns repeat what the limits and the session list need:
 // user_id, username, ip_address, user_agent, client_fingerprint,

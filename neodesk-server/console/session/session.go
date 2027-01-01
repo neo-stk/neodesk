@@ -306,18 +306,6 @@ func (s *Session) Regenerate() error {
 	return err
 }
 
-// Establish signs the account in on this session: it writes the account
-// and the client's details, gives the cookie the idle lifetime, stores the
-// session, and applies the per-account limit. It answers how many of the
-// account's other sessions the limit ended.
-//
-// Call Regenerate first. Fields set after Establish are stored with the
-// answer.
-func (s *Session) Establish(user User, meta Meta) (replaced int, err error) {
-	got, err := s.EstablishWith(user, meta)
-	return len(got.Ended), err
-}
-
 // Established is what a sign-in did to the account's other sessions.
 type Established struct {
 	// Ended are the sessions the limit ended.
@@ -326,11 +314,17 @@ type Established struct {
 	Limit Limit
 }
 
-// EstablishWith is Establish that tells which sessions the limit ended
-// (reason "replaced" with a limit of one, "limit" with more) and the
-// limit in force. When it can't store the session or apply the limit the
-// session is destroyed: a sign-in that failed signs nobody in.
-func (s *Session) EstablishWith(user User, meta Meta) (_ Established, err error) {
+// Establish signs the account in on this session: it writes the account and
+// the client's details, gives the cookie the idle lifetime, stores the
+// session, and applies the per-account limit. It answers which of the
+// account's other sessions the limit ended (reason "replaced" with a limit
+// of one, "limit" with more) and the limit in force. When it can't store
+// the session or apply the limit the session is destroyed: a sign-in that
+// failed signs nobody in.
+//
+// Call Regenerate first. Fields set after Establish are stored with the
+// answer.
+func (s *Session) Establish(user User, meta Meta) (_ Established, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.ephemeral {

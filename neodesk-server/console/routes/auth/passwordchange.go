@@ -152,7 +152,7 @@ func (h *handlers) requiredPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		// The account's other sessions signed in with the old password
-		if _, err = h.sessions.EndAccount(ctx, who.id, ""); err == nil {
+		if err = h.sessions.EndAccount(ctx, who.id, ""); err == nil {
 			err = h.authn.RevokeClientTokens(ctx, who.id, "", "")
 		}
 	}

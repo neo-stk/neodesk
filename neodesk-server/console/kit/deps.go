@@ -312,6 +312,14 @@ func (d *Deps) At(prefix string) *Deps {
 	return &mounted
 }
 
+// Bundle is the server's language files, nil without them.
+func (d *Deps) Bundle() *i18n.Bundle {
+	if d.I18n == nil {
+		return nil
+	}
+	return d.I18n.Bundle
+}
+
 // LogAction writes an audit log entry for the signed-in account and the
 // client's address: db.logAction(req.session.userId, action, details,
 // req.ip). Most routes ignore the error, some answer 500 on it; the old

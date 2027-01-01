@@ -6,10 +6,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 )
 
-// Translate gives the text of a language key with its placeholders
-// filled, in the language the mail is written in.
-type Translate = brandmail.Translate
-
 // MailFacts are what a link's mail says.
 type MailFacts struct {
 	// Purpose is PurposeInvite or PurposeReset.
@@ -37,7 +33,7 @@ type MailFacts struct {
 // person asked for says only what the sign-in page already said: that an
 // account with this address exists, to its own address. The keys are
 // below mail.account_invite and mail.reset in the language files.
-func BuildMail(t Translate, f MailFacts) brandmail.Mail {
+func BuildMail(t brandmail.Translate, f MailFacts) brandmail.Mail {
 	b := f.Branding
 	vars := map[string]any{
 		"server": b.Name(), "sender": f.Sender, "username": f.Username, "host": b.Host,

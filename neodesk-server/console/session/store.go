@@ -196,15 +196,9 @@ func (t *table) expired(row storedRow, now int64) (bool, string) {
 // a limit is marked as ended on the way: then ended is the reason, and
 // text what the row held. gone is the end reason of a row that had ended
 // before.
-func (t *table) get(ctx context.Context, sid string) (text string, found bool, ended, gone string, err error) {
-	text, found, ended, gone, _, err = t.getWithActivity(ctx, sid)
-	return text, found, ended, gone, err
-}
-
-// getWithActivity is get that also returns the row's last_activity_at in
-// milliseconds, 0 when the row has none: the time the limits count the
-// session's idle time from.
-func (t *table) getWithActivity(ctx context.Context, sid string) (text string, found bool, ended, gone string, lastActivity int64, err error) {
+// lastActivity is the row's last_activity_at in milliseconds, 0 when the
+// row has none: the time the limits count the session's idle time from.
+func (t *table) get(ctx context.Context, sid string) (text string, found bool, ended, gone string, lastActivity int64, err error) {
 	var row storedRow
 	var expires, created, last any
 	var reason sql.NullString

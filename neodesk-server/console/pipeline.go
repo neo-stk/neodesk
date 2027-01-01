@@ -17,15 +17,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
 )
 
-// step is one step of the request pipeline.
-type step struct {
-	// n is the step's number in the Node console's pipeline (server.js).
-	n    int
-	name string
-	// use wraps what follows the step.
-	use kit.Middleware
-}
-
 // steps lists the pipeline in the order a request passes it. The numbers
 // are those of the Node console's pipeline; what is missing here has no
 // step of its own in Go:
@@ -35,36 +26,37 @@ type step struct {
 //	 7  idle check    part of the session step
 //	13  device API    shares the early stage with the client API
 //	20  CSRF, 404     the CSRF error is answered by step 16, the 404 by end
-func (s *Server) steps() []step {
+func (s *Server) steps() []kit.Middleware {
 	d := s.deps
 	cfg := s.cfg
 	onError := func(w http.ResponseWriter, r *http.Request, status int, err error) {
 		d.WebUI.ServerError(w, r, err, status)
 	}
-	return []step{
-		{1, "security headers", s.securityHeaders()},
-		{3, "CORS", middleware.CORS()},
+	static := middleware.StaticFoldersOptions{PublicDir: cfg.PublicDir, FontsDir: cfg.FontsDir, ProtosDir: cfg.ProtosDir, UploadsDir: cfg.UploadsDir, WallpapersDir: cfg.WallpapersDir, Static: cfg.Static, Production: cfg.Production, OnError: onError}
+	return []kit.Middleware{
+		s.securityHeaders(), // 1: security headers
+		middleware.CORS(),   // 3: CORS
 		// Not in the Node console either: what follows reads the opened body,
 		// and its answer is sealed as a whole
-		{3, "sealed requests", s.sealedRequests},
-		{4, "bodies", middleware.Bodies(middleware.BodyOptions{RouteBodies: true, OnError: onError})},
-		{6, "session", s.tokenOrSession},
-		{8, "CSRF token", s.csrfProvider},
-		{9, "static folders", middleware.StaticFolders(middleware.StaticFoldersOptions{PublicDir: cfg.PublicDir, FontsDir: cfg.FontsDir, ProtosDir: cfg.ProtosDir, UploadsDir: cfg.UploadsDir, WallpapersDir: cfg.WallpapersDir, Static: cfg.Static, Production: cfg.Production, OnError: onError})},
+		s.sealedRequests, // 3: sealed requests
+		middleware.Bodies(middleware.BodyOptions{RouteBodies: true, OnError: onError}), // 4: bodies
+		s.tokenOrSession,                 // 6: session
+		s.csrfProvider,                   // 8: CSRF token
+		middleware.StaticFolders(static), // 9: static folders
 		// Not in the Node console: "Sign in as" is read-only here, before
 		// the panel access guard and either route table, so every refusal
 		// of an impersonation has its one code (package impersonation)
-		{10, "impersonation", s.impersonation.Gate(s.early, s.router)},
-		{10, "permissions and panel access", s.loadAccess},
-		{11, "rate limiters", d.Limits.AppLevel()},
-		{12, "client and device API routes", stage(s.early)},
-		{14, "request language", s.language},
-		{15, "cache header", middleware.NoStoreForNonFiles()},
-		{16, "CSRF gate", s.csrfGate},
-		{17, "compression mark", middleware.MarkAPICompression(nil)},
-		{18, "JSON content type", middleware.RequireJSON()},
-		{18, "routes", stage(s.router)},
-		{19, "web app", s.webApp},
+		s.impersonation.Gate(s.early, s.router), // 10: impersonation
+		s.loadAccess,                            // 10: permissions and panel access
+		d.Limits.AppLevel(),                     // 11: rate limiters
+		stage(s.early),                          // 12: client and device API routes
+		s.language,                              // 14: request language
+		middleware.NoStoreForNonFiles(),         // 15: cache header
+		s.csrfGate,                              // 16: CSRF gate
+		middleware.MarkAPICompression(nil),      // 17: compression mark
+		middleware.RequireJSON(),                // 18: JSON content type
+		stage(s.router),                         // 18: routes
+		s.webApp,                                // 19: web app
 	}
 }
 
@@ -179,7 +171,7 @@ func (s *Server) buildPipeline() http.Handler {
 	var handler http.Handler = http.HandlerFunc(s.end)
 	steps := s.steps()
 	for i := len(steps) - 1; i >= 0; i-- {
-		handler = steps[i].use(handler)
+		handler = steps[i](handler)
 	}
 	return s.begin(handler)
 }

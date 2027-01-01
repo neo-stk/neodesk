@@ -577,7 +577,7 @@ func (h *handlers) signOutRole(ctx context.Context, role string) (int, error) {
 	var first error
 	for _, id := range ids {
 		if h.deps.Sessions != nil {
-			if _, err := h.deps.Sessions.EndAccount(ctx, id, ""); err != nil && first == nil {
+			if err := h.deps.Sessions.EndAccount(ctx, id, ""); err != nil && first == nil {
 				first = err
 			}
 		}

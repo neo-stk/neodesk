@@ -39,15 +39,10 @@ const lastGoodFile = ".session_secret.last-good"
 // such as NUL) does not stop the start: the last secret the file held
 // that could be used is taken, else a new one, and written back to the
 // file (L399).
-func LoadSecret(getenv func(string) string, dataDir string) (string, error) {
-	secret, _, err := LoadSecretNotice(getenv, dataDir)
-	return secret, err
-}
-
-// LoadSecretNotice is LoadSecret that also says, in notice, when the
-// file held no usable secret and what the console started with instead.
-// The notice is logged too.
-func LoadSecretNotice(getenv func(string) string, dataDir string) (secret, notice string, err error) {
+//
+// notice says when the file held no usable secret and what the console
+// started with instead. It is logged too.
+func LoadSecret(getenv func(string) string, dataDir string) (secret, notice string, err error) {
 	if secret := getenv("SESSION_SECRET"); secret != "" {
 		return secret, "", nil
 	}

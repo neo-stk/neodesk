@@ -148,7 +148,7 @@ func (h *handlers) replacePassword(r *http.Request, current, next middleware.Val
 // the request, and revokes the account's access tokens.
 func (h *handlers) endOtherSessions(r *http.Request) error {
 	userID := kit.UserID(r)
-	if _, err := h.sessions.EndAccount(r.Context(), userID, kit.Session(r).ID()); err != nil {
+	if err := h.sessions.EndAccount(r.Context(), userID, kit.Session(r).ID()); err != nil {
 		return err
 	}
 	return h.authn.RevokeClientTokens(r.Context(), userID, "", "")

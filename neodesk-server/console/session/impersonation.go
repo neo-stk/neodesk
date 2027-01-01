@@ -180,10 +180,6 @@ func clearImpCookieOf(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ClearImpersonationCookie makes the browser forget its impersonation
-// cookie.
-func (m *Manager) ClearImpersonationCookie(w http.ResponseWriter) { clearImpCookie(w) }
-
 // Impersonate opens an impersonation session for the request's signed-in
 // account (the admin): a new session and row whose account is target, with
 // imp recorded (its AdminID, AdminUsername and AdminSID are filled in from
@@ -249,7 +245,7 @@ func (m *Manager) EndImpersonation(w http.ResponseWriter, r *http.Request, reaso
 // has ended, or it is not one this admin's session opened. A row the
 // admin's session does not fit, and one past its limits, is ended.
 func (m *Manager) loadImpersonation(r *http.Request, admin *Session, id string) (*Session, error) {
-	text, found, ended, _, last, err := m.table.getWithActivity(r.Context(), id)
+	text, found, ended, _, last, err := m.table.get(r.Context(), id)
 	if err != nil {
 		return nil, err
 	}

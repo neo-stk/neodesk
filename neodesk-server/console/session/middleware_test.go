@@ -698,11 +698,11 @@ func TestEstablishWithLanguageAndLimit(t *testing.T) {
 		rec := f.serve(get("/"), func(w http.ResponseWriter, r *http.Request) {
 			s := From(r)
 			_ = s.Regenerate()
-			var err error
-			replaced, err = s.Establish(User{ID: 7, Username: "alice", Role: "admin", PreferredLanguage: "de"}, Meta{IP: "198.51.100.1"})
+			est, err := s.Establish(User{ID: 7, Username: "alice", Role: "admin", PreferredLanguage: "de"}, Meta{IP: "198.51.100.1"})
 			if err != nil {
 				t.Errorf("Establish: %v", err)
 			}
+			replaced = len(est.Ended)
 			s.Set("emergencyMode", true)
 		})
 		if replaced != 1 {

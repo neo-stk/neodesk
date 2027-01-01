@@ -313,14 +313,9 @@ func (s *Store) Remove(ctx context.Context, userID, id int64) (*Passkey, error) 
 	return p, nil
 }
 
-// RemoveAll deletes every passkey of the account and returns how many
+// RemoveAll deletes every passkey of the account on db and returns how many
 // there were. An admin's reset of the account's second factor and the
 // account's deletion call it.
-func (s *Store) RemoveAll(ctx context.Context, userID int64) (int, error) {
-	return RemoveAll(ctx, s.db, userID)
-}
-
-// RemoveAll deletes every passkey of the account on db.
 func RemoveAll(ctx context.Context, db *store.DB, userID int64) (int, error) {
 	res, err := db.Exec(ctx, `DELETE FROM passkey_credentials WHERE user_id = ?`, userID)
 	if missingTable(db, err) {

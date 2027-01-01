@@ -138,7 +138,7 @@ func (h *handlers) establish(r *http.Request, who account, meta session.Meta) (s
 		return session.Established{}, fmt.Errorf("regenerate the session: %w", err)
 	}
 	user := session.User{ID: who.id, Username: who.username, Role: who.role, PreferredLanguage: who.language}
-	est, err := sess.EstablishWith(user, meta)
+	est, err := sess.Establish(user, meta)
 	if err != nil {
 		return session.Established{}, fmt.Errorf("establish the session: %w", err)
 	}

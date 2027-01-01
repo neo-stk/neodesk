@@ -221,7 +221,7 @@ func TestItEndsWhenTheRulesNoLongerHold(t *testing.T) {
 			exec(t, w, `UPDATE users SET disabled = 1 WHERE id = ?`, idSuper)
 		}, http.StatusConflict},
 		{"the admin signed out everywhere", func(t *testing.T, w *routetest.World) {
-			if _, err := w.Server.Deps().Sessions.EndAccount(context.Background(), idSuper, ""); err != nil {
+			if err := w.Server.Deps().Sessions.EndAccount(context.Background(), idSuper, ""); err != nil {
 				t.Fatal(err)
 			}
 		}, http.StatusUnauthorized},
@@ -235,7 +235,7 @@ func TestItEndsWhenTheRulesNoLongerHold(t *testing.T) {
 			exec(t, w, `UPDATE users SET disabled = 1 WHERE id = ?`, idOperator)
 		}, http.StatusConflict},
 		{"the account's sessions ended", func(t *testing.T, w *routetest.World) {
-			if _, err := w.Server.Deps().Sessions.EndAccount(context.Background(), idOperator, ""); err != nil {
+			if err := w.Server.Deps().Sessions.EndAccount(context.Background(), idOperator, ""); err != nil {
 				t.Fatal(err)
 			}
 		}, http.StatusConflict},
