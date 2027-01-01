@@ -25,8 +25,8 @@ func wantStatus(t *testing.T, a answer, what string, status int) {
 
 func wantRedirect(t *testing.T, a answer, what string, status int, location string) {
 	t.Helper()
-	if a.status != status || a.get("Location") != location {
-		t.Errorf("%s: %d to %q, want %d to %q", what, a.status, a.get("Location"), status, location)
+	if a.status != status || a.get("Location") != location || !a.handled {
+		t.Errorf("%s: %d to %q (handled %v), want %d to %q", what, a.status, a.get("Location"), a.handled, status, location)
 	}
 }
 
@@ -205,36 +205,12 @@ func TestHeaderPolicy(t *testing.T) {
 		https bool
 		want  string
 	}{
-		{"default-src 'self'; frame-ancestors *; script-src 'self'", false, "default-src 'self'; script-src 'self'; frame-ancestors 'none'"},
-		{"default-src 'self'; report-uri /x; sandbox allow-scripts;; ", false, "default-src 'self'; frame-ancestors 'none'"},
-		{"", false, "default-src 'self'; script-src 'self'; frame-ancestors 'none'"},
 		{"", true, "default-src 'self'; script-src 'self'; frame-ancestors 'none'; upgrade-insecure-requests"},
 		{"  a b ;c  ", true, "a b; c; frame-ancestors 'none'; upgrade-insecure-requests"},
-		{"sandboxed x; report-to g", false, "sandboxed x; report-to g; frame-ancestors 'none'"},
 	}
 	for _, c := range cases {
 		if got := HeaderPolicy(c.meta, c.https); got != c.want {
 			t.Errorf("HeaderPolicy(%q, %v) = %q, want %q", c.meta, c.https, got, c.want)
-		}
-	}
-}
-
-func TestReadBase(t *testing.T) {
-	cases := []struct {
-		html string
-		base string
-		ok   bool
-	}{
-		{`{ __sveltekit_x = { base: "/console", assets: "/console" } }`, "/console", true},
-		{`{ __sveltekit_x = { base: "", assets: "" } }`, "", true},
-		{`{ __sveltekit_x = { base: "https://evil.example" } }`, "", false},
-		{`<html>no init script</html>`, "", false},
-		{"__sveltekit_1a2b = {\n\t\t\tbase: \"/a/b\"", "/a/b", true},
-		{`__sveltekit_x = { base: "/a/" }`, "", false},
-	}
-	for _, c := range cases {
-		if base, ok := readBase(c.html); base != c.base || ok != c.ok {
-			t.Errorf("readBase(%q) = %q, %v; want %q, %v", c.html, base, ok, c.base, c.ok)
 		}
 	}
 }

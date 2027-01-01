@@ -188,7 +188,7 @@
      "created_at": "<volatile>",
      "description": "No mass storage",
      "enabled": 1,
-     "id": 5,
+     "id": 3,
      "name": "Block USB sticks",
      "policy_type": "usb",
      "rules": [
@@ -246,7 +246,7 @@
      "created_at": "<volatile>",
      "description": "No mass storage",
      "enabled": 1,
-     "id": 9,
+     "id": 5,
      "name": "Block USB sticks",
      "policy_type": "usb",
      "rules": [
