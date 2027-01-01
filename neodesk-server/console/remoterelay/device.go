@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -165,10 +166,10 @@ func (p *peerRow) parse(postgres bool) (*goapi.Object, error) {
 		"id", col("id"),
 		"uuid", or(col("uuid"), ""),
 		"pk", or(col("pk"), nil),
-		"hostname", or(col("note"), or(info.get("hostname").plain(), "")),
+		"hostname", or(col("note"), or(plain(info.Get("hostname")), "")),
 		"username", username,
-		"platform", or(info.get("os").plain(), or(info.get("platform").plain(), "")),
-		"ip", or(info.get("ip").plain(), or(col("ip"), "")),
+		"platform", or(plain(info.Get("os")), or(plain(info.Get("platform")), "")),
+		"ip", or(plain(info.Get("ip")), or(col("ip"), "")),
 		"note", or(col("note"), ""),
 		"online", online,
 		"banned", banned,
@@ -187,8 +188,8 @@ func (p *peerRow) parse(postgres bool) (*goapi.Object, error) {
 // value itself: an object or a list is taken, a text is parsed like the
 // text of a text column, anything else is an empty object. Info that is
 // null after parsing made parsePeer throw.
-func (p *peerRow) parsedInfo(postgres bool) (jsValue, error) {
-	empty := jsValue{kind: jsObject}
+func (p *peerRow) parsedInfo(postgres bool) (jsjson.Value, error) {
+	var empty jsjson.Value
 	if !p.info.Valid || p.info.String == "" {
 		return empty, nil
 	}
@@ -198,14 +199,14 @@ func (p *peerRow) parsedInfo(postgres bool) (jsValue, error) {
 		if err != nil {
 			return empty, nil
 		}
-		switch doc.kind {
-		case jsObject, jsArray:
+		switch doc.Kind() {
+		case jsjson.Object, jsjson.Array:
 			return doc, nil
-		case jsString:
-			if doc.text == "" {
+		case jsjson.String:
+			if doc.Str() == "" {
 				return empty, nil
 			}
-			text = doc.text
+			text = doc.Str()
 		default:
 			return empty, nil
 		}
@@ -214,8 +215,8 @@ func (p *peerRow) parsedInfo(postgres bool) (jsValue, error) {
 	if err != nil {
 		return empty, nil
 	}
-	if v.kind == jsNull {
-		return jsValue{}, errNullInfo
+	if v.Kind() == jsjson.Null {
+		return jsjson.Value{}, errNullInfo
 	}
 	return v, nil
 }
@@ -223,35 +224,35 @@ func (p *peerRow) parsedInfo(postgres bool) (jsValue, error) {
 // parseJSON is JSON.parse for a stored text, which may nest deeper than a
 // relay message: past stringifyDepth it counts as no JSON, which the
 // callers read as the empty object JSON.parse's failure gave.
-func parseJSON(text string) (jsValue, error) {
+func parseJSON(text string) (jsjson.Value, error) {
 	depth, ok := scanJSON(text)
 	if !ok || depth > stringifyDepth {
-		return jsValue{}, errSyntax
+		return jsjson.Value{}, jsjson.ErrSyntax
 	}
-	return parseJS(text)
+	return jsjson.Parse(text)
 }
 
 // plain is the value as the values goapi.Parse returns.
-func (v jsValue) plain() any {
-	switch v.kind {
-	case jsNull, jsUndefined:
+func plain(v jsjson.Value) any {
+	switch v.Kind() {
+	case jsjson.Null, jsjson.Undefined:
 		return nil
-	case jsBool:
-		return v.flag
-	case jsNumber:
-		return v.num
-	case jsString:
-		return v.text
-	case jsArray:
-		out := make([]any, len(v.items))
-		for i, item := range v.items {
-			out[i] = item.plain()
+	case jsjson.Bool:
+		return v.Truthy()
+	case jsjson.Number:
+		return v.Float()
+	case jsjson.String:
+		return v.Str()
+	case jsjson.Array:
+		out := make([]any, len(v.Items()))
+		for i, item := range v.Items() {
+			out[i] = plain(item)
 		}
 		return out
 	}
 	o := goapi.NewObject()
-	for _, key := range v.keys {
-		o.Set(key, v.members[key].plain())
+	for _, key := range v.Keys() {
+		o.Set(key, plain(v.Get(key)))
 	}
 	return o
 }

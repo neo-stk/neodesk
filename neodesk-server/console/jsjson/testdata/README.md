@@ -1,4 +1,4 @@
-# Recordings of the old console for console/routes/internal/jsjson
+# Recordings of the old console for console/jsjson
 
 The file below is a fixed record of what JavaScript did in the Node
 console, made while it still existed. It can't be recorded again. The Go

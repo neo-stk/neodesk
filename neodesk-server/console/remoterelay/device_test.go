@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -119,7 +120,7 @@ func TestNodePeerLookups(t *testing.T) {
 				got, _ := json.Marshal(device.Get(key))
 				if text, ok := device.Get(key).(string); ok {
 					// Half of a surrogate pair is kept as JavaScript had it
-					if quoted := string(appendQuoted(nil, text)); quoted != string(want) {
+					if quoted := string(jsjson.AppendQuoted(nil, text)); quoted != string(want) {
 						t.Errorf("%s %s: %s, want %s", st.Name, key, quoted, want)
 					}
 					continue

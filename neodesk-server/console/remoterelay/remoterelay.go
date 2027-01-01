@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
@@ -298,7 +299,7 @@ func (s *Service) stopStreamLocked(sess *remoteSession, deviceID, reason string)
 	if sess.agent != nil {
 		sess.agent.SendText(`{"type":"stop"}`)
 	}
-	sess.broadcastText(`{"type":"stream-stopped","reason":` + string(appendQuoted(nil, reason)) + `}`)
+	sess.broadcastText(`{"type":"stream-stopped","reason":` + string(jsjson.AppendQuoted(nil, reason)) + `}`)
 }
 
 // pauseViewerLocked is a viewer's stop: that viewer is told the stream
