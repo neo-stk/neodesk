@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -142,7 +143,7 @@ func deleteStrategy(ctx context.Context, db *store.DB, guid string) error {
 // isUUID is the adapter's test for a uuid it can take as a guid: 36
 // characters, four of them dashes.
 func isUUID(s string) bool {
-	return length(s) == 36 && strings.Count(s, "-") == 4
+	return jsreq.Length(s) == 36 && strings.Count(s, "-") == 4
 }
 
 // peerIDOfReference returns the id of the device among the server's with

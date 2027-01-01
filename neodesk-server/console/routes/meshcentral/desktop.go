@@ -35,7 +35,7 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	query := requestQuery(r)
-	guest, guestIsText := trimmedText(orValue(query.get("guest"), query.get("t")))
+	guest, guestIsText := trimmedText(goapi.Or(query.get("guest"), query.get("t")))
 	if !guestIsText {
 		kit.JSON(w, r, http.StatusBadRequest, apiFailure{Error: "Invalid guest token"})
 		return
@@ -103,12 +103,4 @@ func trimmedText(v any) (text string, ok bool) {
 	}
 	text, ok = toText(v)
 	return strings.TrimFunc(text, httpx.IsJSSpace), ok
-}
-
-// orValue is a || b.
-func orValue(a, b any) any {
-	if truthy(a) {
-		return a
-	}
-	return b
 }

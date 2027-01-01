@@ -18,8 +18,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
 )
 
-func asProblem(err error, target **recordings.SettingsProblem) bool { return errors.As(err, target) }
-
 // ruleAnswer is the rule in force for a device as the viewer and the app
 // read it.
 type ruleAnswer struct {
@@ -280,7 +278,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := recordings.Filter{Device: strings.TrimSpace(q.Get("device")), Person: strings.TrimSpace(q.Get("person"))}
 	if v := q.Get("from"); v != "" {
-		t, ok := parseWhen(v, false)
+		t, ok := httpx.ParseTimeOrDay(v, false)
 		if !ok {
 			kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "recordings.err_bad_date", nil), "recording_bad_date")
 			return
@@ -288,7 +286,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		f.FromMS = t.UnixMilli()
 	}
 	if v := q.Get("to"); v != "" {
-		t, ok := parseWhen(v, true)
+		t, ok := httpx.ParseTimeOrDay(v, true)
 		if !ok {
 			kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "recordings.err_bad_date", nil), "recording_bad_date")
 			return
@@ -340,21 +338,6 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, map[string]any{"recordings": list, "total": total})
-}
-
-// parseWhen reads a date or an RFC 3339 time; a date as the end of a
-// range is the end of that day (UTC).
-func parseWhen(v string, end bool) (time.Time, bool) {
-	if t, err := time.Parse(time.RFC3339, v); err == nil {
-		return t, true
-	}
-	if t, err := time.Parse(time.DateOnly, v); err == nil {
-		if end {
-			t = t.Add(24*time.Hour - time.Millisecond)
-		}
-		return t, true
-	}
-	return time.Time{}, false
 }
 
 // visible loads a recording of a device the account sees: 404 for one
@@ -463,7 +446,7 @@ func (h *handlers) media(w http.ResponseWriter, r *http.Request) {
 	key := strconv.FormatInt(kit.ActorID(r), 10) + "/" + rec.ID
 	h.mu.Lock()
 	last, seen := h.watched[key]
-	now := h.now()
+	now := time.Now()
 	fresh := !seen || now.Sub(last) > 30*time.Minute
 	h.watched[key] = now
 	if len(h.watched) > 10000 {

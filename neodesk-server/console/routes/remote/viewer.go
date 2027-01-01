@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
-	"regexp"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -15,9 +15,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
-
-// deviceIDPattern is a device id the viewer and the redirects take.
-var deviceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
 
 // viewerAnswer is the answer of GET /api/remote/viewer/:deviceId, with the
 // keys in the order the web app has always received them.
@@ -80,7 +77,7 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	deviceID := r.PathValue("deviceId")
 	w.Header().Set("Cache-Control", "no-store")
-	if deviceID == "" || deviceID == "login" || !deviceIDPattern.MatchString(deviceID) {
+	if deviceID == "" || deviceID == "login" || !authn.IsDeviceID(deviceID) {
 		kit.JSON(w, r, http.StatusBadRequest, viewerFailure{Code: "invalid_id", Error: "Invalid device ID"})
 		return
 	}
@@ -129,7 +126,7 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 	forced := jsbind.ToLower(value)
 	switch {
 	case target:
-		protocol, ok := guestaccess.JSText(orValue(device.Get("remote_protocol"), orValue(device.Get("protocol"), "")))
+		protocol, ok := guestaccess.JSText(goapi.Or(device.Get("remote_protocol"), goapi.Or(device.Get("protocol"), "")))
 		if !ok {
 			abort()
 		}
@@ -155,11 +152,11 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 		caps.RemoteProtocol = caps.Transport
 		caps.RemoteTargetConfig = goapi.NewObject(
 			"id", device.Get("id"),
-			"name", orValue(device.Get("name"), orValue(device.Get("display_name"), "")),
-			"username", orValue(device.Get("username"), ""),
-			"credential_mode", orValue(device.Get("credential_mode"), "prompt"),
-			"tls_mode", orValue(device.Get("tls_mode"), "preferred"),
-			"cert_fingerprint", orValue(device.Get("cert_fingerprint"), ""),
+			"name", goapi.Or(device.Get("name"), goapi.Or(device.Get("display_name"), "")),
+			"username", goapi.Or(device.Get("username"), ""),
+			"credential_mode", goapi.Or(device.Get("credential_mode"), "prompt"),
+			"tls_mode", goapi.Or(device.Get("tls_mode"), "preferred"),
+			"cert_fingerprint", goapi.Or(device.Get("cert_fingerprint"), ""),
 		)
 	}
 	if g.guest != nil {
@@ -183,7 +180,7 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 		// A signed-in account comes here without the guest checks
 		token, err := h.d.GuestAccess.TokenFromQuery(r)
 		if err != nil {
-			kit.JSON(w, r, http.StatusBadRequest, badGuestToken)
+			badGuestToken(w, r)
 			return
 		}
 		guestToken = token
@@ -210,14 +207,14 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 		if peer != nil {
 			peerDisplayName = peer.Get("display_name")
 		}
-		name := orValue(orValue(device.Get("display_name"), peerDisplayName), device.Get("hostname"))
+		name := goapi.Or(goapi.Or(device.Get("display_name"), peerDisplayName), device.Get("hostname"))
 		if !goapi.Truthy(name) {
 			name = ""
 			if target {
-				name = orValue(device.Get("name"), "")
+				name = goapi.Or(device.Get("name"), "")
 			}
 		}
-		answer.Device = viewerDevice{Name: name, Platform: orValue(device.Get("platform"), orValue(device.Get("os"), ""))}
+		answer.Device = viewerDevice{Name: name, Platform: goapi.Or(device.Get("platform"), goapi.Or(device.Get("os"), ""))}
 	} else if peer != nil && goapi.Truthy(peer.Get("display_name")) {
 		answer.Device.Name = peer.Get("display_name")
 	}
@@ -239,7 +236,7 @@ func badQuery(w http.ResponseWriter, r *http.Request, name string) {
 // type that cannot be turned into text stops the reading where it stood,
 // as the old route's guarded block did.
 func readPeerType(peer *goapi.Object, target bool, caps *capabilities) {
-	deviceType, ok := guestaccess.JSText(orValue(peer.Get("device_type"), ""))
+	deviceType, ok := guestaccess.JSText(goapi.Or(peer.Get("device_type"), ""))
 	if !ok {
 		return
 	}
@@ -248,14 +245,6 @@ func readPeerType(peer *goapi.Object, target bool, caps *capabilities) {
 	caps.CDAPConnected = goapi.Truthy(peer.Get("cdap_connected"))
 	caps.meshAgent = !target && deviceType == "mesh_agent"
 	caps.MeshConnected = goapi.Truthy(peer.Get("mesh_connected"))
-}
-
-// orValue is JavaScript's a || b.
-func orValue(a, b any) any {
-	if goapi.Truthy(a) {
-		return a
-	}
-	return b
 }
 
 // noServerKey is the reason a RustDesk session is refused without the

@@ -54,9 +54,6 @@ type handlers struct {
 
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
-	if d.DeviceFields == nil {
-		return
-	}
 	h := &handlers{d: d, fields: d.DeviceFields}
 	r := d.Router
 	view, edit := d.RequirePermission("device.view"), d.RequirePermission(devicefields.PermEdit)
@@ -154,8 +151,7 @@ func Refuse(d *kit.Deps, w http.ResponseWriter, r *http.Request, err error) {
 		kit.JSON(w, r, ref.Status, body)
 		return
 	}
-	d.Log.Error("Device fields error:", err.Error())
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, d.Log, "Device fields error:", err)
 }
 
 func refusal(status int, code, english string) error {
@@ -814,10 +810,7 @@ func (h *handlers) values(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, err)
 		return
 	}
-	var named []string
-	for _, d := range q["device"] {
-		named = append(named, d)
-	}
+	named := append([]string(nil), q["device"]...)
 	for _, list := range q["devices"] {
 		named = append(named, strings.Split(list, ",")...)
 	}

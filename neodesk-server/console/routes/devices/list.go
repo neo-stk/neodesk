@@ -91,7 +91,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		if filters.Search != "" {
 			found, err := fields.Search(ctx, viewer, filters.Search)
 			if err != nil {
-				h.serverError(w, r, "Get devices error:", err)
+				kit.ServerError(w, r, h.log, "Get devices error:", err)
 				return
 			}
 			filters.SearchAlso = func(device *goapi.Object) bool { return found(idText(device)) }
@@ -100,7 +100,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 
 	devices, err := h.visible(r, h.backend.GetAllDevices(ctx, filters))
 	if err != nil {
-		h.serverError(w, r, "Get devices error:", err)
+		kit.ServerError(w, r, h.log, "Get devices error:", err)
 		return
 	}
 	var wazuhPresets presetAvailability
@@ -137,12 +137,12 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		// organization's connection is that organization's
 		own, connections, err := wazuhroutes.OwnDevices(h.d, r, ids, "device.security_view")
 		if err != nil {
-			h.serverError(w, r, "Get devices error:", err)
+			kit.ServerError(w, r, h.log, "Get devices error:", err)
 			return
 		}
 		states, err := h.d.Wazuh.DeviceRolloutStates(ctx, own, connections)
 		if err != nil {
-			h.serverError(w, r, "Get devices error:", err)
+			kit.ServerError(w, r, h.log, "Get devices error:", err)
 			return
 		}
 		for i, device := range devices {
@@ -153,7 +153,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if newest := h.newestHeadless(); newest != "" {
+	if newest := h.d.Releases.NewestVersion(); newest != "" {
 		for _, device := range devices {
 			markHeadlessOutdated(device, newest)
 		}
@@ -161,15 +161,6 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	answer(w, r, http.StatusOK, devicesAnswer{Success: true, Data: deviceList{Devices: devices, Total: len(devices), WazuhAgentPresets: wazuhPresets.agents,
 		WazuhOutdatedPreset: wazuhPresets.outdated,
 		WazuhCriticalPreset: wazuhPresets.critical, WazuhRollout: rollout}})
-}
-
-// newestHeadless is the version of the newest client release, "" when the
-// console doesn't know it (no release cache, no internet, never asked).
-func (h *handlers) newestHeadless() string {
-	if h.d.Releases == nil {
-		return ""
-	}
-	return h.d.Releases.NewestVersion()
 }
 
 // markHeadlessOutdated sets headless_outdated and headless_latest on a
@@ -374,7 +365,7 @@ func (h *handlers) inScope(w http.ResponseWriter, r *http.Request, device *goapi
 		return false, err
 	}
 	if !ok {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 	}
 	return ok, nil
 }
@@ -416,7 +407,7 @@ func (h *handlers) allInScope(r *http.Request, ids []string) (bool, error) {
 // is none or one the account may not see. ok is false when it answered;
 // what names the route in the log of a failure.
 func (h *handlers) found(w http.ResponseWriter, r *http.Request, what string) (*goapi.Object, bool) {
-	return h.foundOr(w, r, func(err error) { h.serverError(w, r, what, err) })
+	return h.foundOr(w, r, func(err error) { kit.ServerError(w, r, h.log, what, err) })
 }
 
 // foundOr is found for a route whose failures answer otherwise: onError
@@ -424,7 +415,7 @@ func (h *handlers) found(w http.ResponseWriter, r *http.Request, what string) (*
 func (h *handlers) foundOr(w http.ResponseWriter, r *http.Request, onError func(err error)) (*goapi.Object, bool) {
 	device := h.backend.GetDeviceByID(r.Context(), r.PathValue("id"), false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return nil, false
 	}
 	ok, err := h.inScope(w, r, device)
@@ -446,12 +437,12 @@ func (h *handlers) device(w http.ResponseWriter, r *http.Request) {
 		device = h.backend.GetDeviceByID(ctx, id, true)
 	}
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return
 	}
 	if ok, err := h.inScope(w, r, device); err != nil || !ok {
 		if err != nil {
-			h.serverError(w, r, "Get device error:", err)
+			kit.ServerError(w, r, h.log, "Get device error:", err)
 		}
 		return
 	}
@@ -469,10 +460,10 @@ func (h *handlers) device(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		device.Set("sysinfo", goapi.NewObject(
-			"hostname", or(device.Get("hostname"), ""),
-			"platform", or(device.Get("platform"), or(device.Get("os"), "")),
-			"os_full", or(device.Get("os"), or(device.Get("platform"), "")),
-			"version", or(device.Get("version"), ""),
+			"hostname", goapi.Or(device.Get("hostname"), ""),
+			"platform", goapi.Or(device.Get("platform"), goapi.Or(device.Get("os"), "")),
+			"os_full", goapi.Or(device.Get("os"), goapi.Or(device.Get("platform"), "")),
+			"version", goapi.Or(device.Get("version"), ""),
 		))
 	}
 	if row, err := sysinfo(ctx, h.d.Store, id); err != nil || row == nil {
@@ -542,7 +533,7 @@ func (h *handlers) device(w http.ResponseWriter, r *http.Request) {
 		// The relay node it comes through, at a site without internet access
 		device.Set("via_node", siteValue(p.ViaNode))
 	}
-	markHeadlessOutdated(device, h.newestHeadless())
+	markHeadlessOutdated(device, h.d.Releases.NewestVersion())
 	answer(w, r, http.StatusOK, withData{Success: true, Data: device})
 }
 
@@ -560,10 +551,10 @@ func entryTime(e *auditEntry) any {
 // (or the whole result when the data is empty).
 func viaAPI(w http.ResponseWriter, r *http.Request, result *goapi.Object) {
 	if result.Get("success") == false {
-		answer(w, r, http.StatusBadGateway, failure{Error: or(result.Get("error"), kit.T(r, "errors.server_error", nil))})
+		answer(w, r, http.StatusBadGateway, failure{Error: goapi.Or(result.Get("error"), kit.T(r, "errors.server_error", nil))})
 		return
 	}
-	answer(w, r, http.StatusOK, withData{Success: true, Data: or(result.Get("data"), result)})
+	answer(w, r, http.StatusOK, withData{Success: true, Data: goapi.Or(result.Get("data"), result)})
 }
 
 // availability answers GET /api/devices/{id}/availability?day=&from=&to=

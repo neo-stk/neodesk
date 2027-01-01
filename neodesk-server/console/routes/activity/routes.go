@@ -51,27 +51,16 @@ func Register(d *kit.Deps) {
 	r.Get("/{id}/top", h.top, devicemount.Not, d.RequireAuth, canRead)
 }
 
-// failure is the group's error answer: {"error":"..."}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-// serverError answers what every route's catch block answered.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what+":", err)
-	kit.JSON(w, r, http.StatusInternalServerError, failure{Error: "Internal server error"})
-}
-
 // inScope answers 403 and reports false when the device is outside the
 // account's scope; a failed check is answered as the route's what.
 func (h *handlers) inScope(w http.ResponseWriter, r *http.Request, what, id string) bool {
 	scope, err := h.scope(r)
 	if err != nil {
-		h.serverError(w, r, what, err)
+		kit.InternalError(w, r, h.log, what, err)
 		return false
 	}
 	if !scope.Has(id) {
-		kit.JSON(w, r, http.StatusForbidden, failure{Error: kit.T(r, "errors.forbidden", nil)})
+		kit.FailText(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil))
 		return false
 	}
 	return true
@@ -79,7 +68,7 @@ func (h *handlers) inScope(w http.ResponseWriter, r *http.Request, what, id stri
 
 // badQuery answers 400 for a parameter of the query the route cannot use.
 func badQuery(w http.ResponseWriter, r *http.Request, name string) {
-	kit.JSON(w, r, http.StatusBadRequest, failure{Error: "Invalid " + name})
+	kit.FailText(w, r, http.StatusBadRequest, "Invalid "+name)
 }
 
 // queryText is the text of a parameter of the query, "" when the query
@@ -187,12 +176,12 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	scope, err := h.scope(r)
 	if err != nil {
-		h.serverError(w, r, "List error", err)
+		kit.InternalError(w, r, h.log, "List error", err)
 		return
 	}
 	summaries, err := allSummaries(r.Context(), h.db, window, scope, maxRows)
 	if err != nil {
-		h.serverError(w, r, "List error", err)
+		kit.InternalError(w, r, h.log, "List error", err)
 		return
 	}
 	out := make([]listed, 0, len(summaries))
@@ -268,7 +257,7 @@ func (h *handlers) detail(w http.ResponseWriter, r *http.Request) {
 		summaries, err = deviceSummaries(r.Context(), h.db, id, window)
 	}
 	if err != nil {
-		h.serverError(w, r, "Detail error", err)
+		kit.InternalError(w, r, h.log, "Detail error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, deviceDetail{
@@ -305,7 +294,7 @@ func (h *handlers) top(w http.ResponseWriter, r *http.Request) {
 	}
 	apps, err := topAppsOf(r.Context(), h.db, id, window, max)
 	if err != nil {
-		h.serverError(w, r, "Top apps error", err)
+		kit.InternalError(w, r, h.log, "Top apps error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, topApps{DeviceID: jsjson.Quoted(id), TopApps: apps})

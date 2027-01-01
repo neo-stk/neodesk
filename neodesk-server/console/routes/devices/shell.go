@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
@@ -32,7 +33,7 @@ func (h *handlers) shellStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	a, err := h.askAsAccount(r, http.MethodGet, "/peers/"+url.PathEscape(r.PathValue("id"))+"/shell", nil)
 	if err != nil {
-		h.serverError(w, r, "Shell error:", err)
+		kit.ServerError(w, r, h.log, "Shell error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
@@ -49,7 +50,7 @@ func (h *handlers) shellStatus(w http.ResponseWriter, r *http.Request) {
 // setShellUser answers PUT /api/devices/{id}/shell-user.
 func (h *handlers) setShellUser(w http.ResponseWriter, r *http.Request) {
 	if !kit.HasPermission(r, auth.PermDeviceShell) {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	if _, ok := h.foundOr(w, r, h.failWith(w, r, "Shell error:", "Failed to change the shell user")); !ok {
@@ -66,13 +67,13 @@ func (h *handlers) setShellUser(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	a, err := h.askAsAccount(r, http.MethodPut, "/peers/"+url.PathEscape(id)+"/shell", map[string]string{"shell_user": user})
 	if err != nil {
-		h.serverError(w, r, "Shell error:", err)
+		kit.ServerError(w, r, h.log, "Shell error:", err)
 		return
 	}
 	if a.status == http.StatusOK {
-		details := "Shell user of device " + auditValue(id) + " reset"
+		details := "Shell user of device " + auditlog.Value(id) + " reset"
 		if user != "" {
-			details = "Shell user of device " + auditValue(id) + " changed; run_as=" + auditValue(user)
+			details = "Shell user of device " + auditlog.Value(id) + " changed; run_as=" + auditlog.Value(user)
 		}
 		h.audit(kit.ForDevice(r, id), "shell_user_changed", details)
 	}

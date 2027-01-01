@@ -3,9 +3,9 @@ package devices
 import (
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -40,9 +40,7 @@ func (h *handlers) saveAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	out := h.api.SaveAccessPolicy(r.Context(), id, body, goapi.As(api.Identity{Username: user.Username, Role: user.Role}))
 	if out.Get("success") == true {
-		if err := h.d.LogAction(kit.ForDevice(r, id), "access_policy_updated", "Access policy of device "+id+" saved"+accessPolicySummary(body)); err != nil {
-			h.log.Warn("Audit entry access_policy_updated failed:", err)
-		}
+		h.d.Note(kit.ForDevice(r, id), h.log, "access_policy_updated", "Access policy of device "+id+" saved"+accessPolicySummary(body))
 	}
 	answer(w, r, http.StatusOK, out)
 }
@@ -61,9 +59,7 @@ func (h *handlers) deleteAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	out := h.api.DeleteAccessPolicy(r.Context(), id, goapi.As(api.Identity{Username: user.Username, Role: user.Role}))
 	if out.Get("success") == true {
-		if err := h.d.LogAction(kit.ForDevice(r, id), "access_policy_deleted", "Access policy of device "+id+" deleted"); err != nil {
-			h.log.Warn("Audit entry access_policy_deleted failed:", err)
-		}
+		h.d.Note(kit.ForDevice(r, id), h.log, "access_policy_deleted", "Access policy of device "+id+" deleted")
 	}
 	answer(w, r, http.StatusOK, out)
 }
@@ -83,16 +79,10 @@ func accessPolicySummary(body any) string {
 		{"operators", "allowed_operators"},
 	} {
 		if o != nil && o.Get(f[1]) != nil {
-			summary += "; " + f[0] + "=" + auditValue(fmt.Sprint(o.Get(f[1])))
+			summary += "; " + f[0] + "=" + auditlog.Value(fmt.Sprint(o.Get(f[1])))
 		}
 	}
 	return summary
-}
-
-// auditValue is a value for a key=value field of an audit entry: ";" and
-// "=" become "," and ":", and line breaks spaces.
-func auditValue(v string) string {
-	return strings.NewReplacer(";", ",", "=", ":", "\r", " ", "\n", " ").Replace(v)
 }
 
 // connectPassword answers GET /api/devices/{id}/connect-password with the

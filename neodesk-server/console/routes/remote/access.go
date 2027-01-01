@@ -39,15 +39,11 @@ func abort() {
 	panic(http.ErrAbortHandler)
 }
 
-// tokenFailure is the answer to a guest or share token that cannot be
-// turned into text: 400, as the guest and MeshCentral routes answer it.
-type tokenFailure struct {
-	Error string `json:"error"`
+// badGuestToken answers a guest or share token that cannot be turned into
+// text: 400, as the guest and MeshCentral routes answer it.
+func badGuestToken(w http.ResponseWriter, r *http.Request) {
+	kit.FailText(w, r, http.StatusBadRequest, "Invalid guest token")
 }
-
-var (
-	badGuestToken = tokenFailure{Error: "Invalid guest token"}
-)
 
 // guestDenied is the answer to an explicit guest link that does not
 // reach the device.
@@ -102,18 +98,18 @@ func (h *handlers) requireRemoteAccess(next http.Handler) http.Handler {
 		guests := h.d.GuestAccess
 		queryToken, err := guests.TokenFromQuery(r)
 		if err != nil {
-			kit.JSON(w, r, http.StatusBadRequest, badGuestToken)
+			badGuestToken(w, r)
 			return
 		}
 		guestToken, err := guests.Token(r)
 		if err != nil {
-			kit.JSON(w, r, http.StatusBadRequest, badGuestToken)
+			badGuestToken(w, r)
 			return
 		}
 		if guestToken != "" && deviceID != "" {
 			grant, err := guests.AttachGrant(r.Context(), r, deviceID)
 			if err != nil {
-				kit.JSON(w, r, http.StatusBadRequest, badGuestToken)
+				badGuestToken(w, r)
 				return
 			}
 			if grant != nil {

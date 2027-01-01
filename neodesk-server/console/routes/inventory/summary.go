@@ -20,11 +20,7 @@ type number float64
 
 // MarshalJSON implements json.Marshaler.
 func (n number) MarshalJSON() ([]byte, error) {
-	f := float64(n)
-	if math.IsNaN(f) || math.IsInf(f, 0) {
-		return []byte("null"), nil
-	}
-	return []byte(jsbind.NumberString(f)), nil
+	return jsjson.OfNumber(float64(n)).MarshalJSON()
 }
 
 // noNumber is null in an answer.

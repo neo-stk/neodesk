@@ -3,15 +3,12 @@ package remote
 import (
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
 type sessionList struct {
 	Sessions []string `json:"sessions"`
-}
-
-type sessionFailure struct {
-	Error string `json:"error"`
 }
 
 // sessions answers GET /api/remote/sessions with the device ids that have
@@ -37,7 +34,7 @@ func (h *handlers) sessions(w http.ResponseWriter, r *http.Request) {
 // device scope has no session the account may see.
 func (h *handlers) session(w http.ResponseWriter, r *http.Request) {
 	if h.src.relay == nil {
-		kit.JSON(w, r, http.StatusNotFound, sessionFailure{Error: "Remote relay not available"})
+		kit.FailText(w, r, http.StatusNotFound, "Remote relay not available")
 		return
 	}
 	id := r.PathValue("deviceId")
@@ -47,12 +44,12 @@ func (h *handlers) session(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(visible) == 0 {
-		kit.JSON(w, r, http.StatusNotFound, sessionFailure{Error: "Session not found"})
+		kit.FailText(w, r, http.StatusNotFound, "Session not found")
 		return
 	}
 	state := h.src.relay.SessionState(id)
 	if state == nil {
-		kit.JSON(w, r, http.StatusNotFound, sessionFailure{Error: "Session not found"})
+		kit.FailText(w, r, http.StatusNotFound, "Session not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, state)
@@ -91,8 +88,7 @@ func (h *handlers) inScope(r *http.Request, ids []string) ([]string, error) {
 // scopeFailed answers a device scope check that failed, as the device
 // scope guard of the device routes does (kit.RequireDeviceInScope).
 func (h *handlers) scopeFailed(w http.ResponseWriter, r *http.Request, err error) {
-	h.log.Error("Device scope check failed:", err.Error())
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
+	kit.ServerError(w, r, h.log, "Device scope check failed:", err)
 }
 
 // agentToken is the answer of POST /api/nd/remote-agent-token.
@@ -114,17 +110,17 @@ func (h *handlers) remoteAgentToken(w http.ResponseWriter, r *http.Request) {
 	if claim, isText := kit.Body(r).Get("device_id").Str(); isText && claim != "" {
 		id = claim
 	}
-	if id == "" || !deviceIDPattern.MatchString(id) {
-		kit.JSON(w, r, http.StatusBadRequest, sessionFailure{Error: "device_id is required"})
+	if id == "" || !authn.IsDeviceID(id) {
+		kit.FailText(w, r, http.StatusBadRequest, "device_id is required")
 		return
 	}
 	if id != deviceID {
-		kit.JSON(w, r, http.StatusForbidden, sessionFailure{Error: "device_id mismatch"})
+		kit.FailText(w, r, http.StatusForbidden, "device_id mismatch")
 		return
 	}
 	if h.src.relay == nil {
 		h.log.Error("[BD-API] remote-agent-token error: the remote relay is not running")
-		kit.JSON(w, r, http.StatusInternalServerError, sessionFailure{Error: "Token issuance failed"})
+		kit.FailText(w, r, http.StatusInternalServerError, "Token issuance failed")
 		return
 	}
 	token, expiresIn := h.src.relay.IssueRemoteAgentToken(id)

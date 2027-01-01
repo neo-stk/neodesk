@@ -209,7 +209,7 @@ func TestAgentRequestThatWouldEndNode(t *testing.T) {
 	w := routetest.New(t, routetest.Options{Env: raisedLimits, Config: nodeLanguages})
 	admin := w.As("admin")
 	for _, path := range []string{"files/write", "files/delete", "files/rename", "files/mkdir", "terminal/execute"} {
-		got, err := admin.Try(http.MethodPost, "/api/devices/A1001/"+path, `{"path":{"toString":1},"from":{"toString":1},"command":{"toString":1}}`)
+		got, err := admin.TryContext(context.Background(), http.MethodPost, "/api/devices/A1001/"+path, `{"path":{"toString":1},"from":{"toString":1},"command":{"toString":1}}`)
 		if err == nil {
 			t.Errorf("%s: answered %d %s, want the connection dropped", path, got.Status, got.Body)
 		}

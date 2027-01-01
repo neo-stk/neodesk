@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -63,8 +64,8 @@ func (h *handlers) languages() []*i18n.Object {
 		l := i18n.NewObject()
 		l.Set("code", get("code"))
 		l.Set("name", get("name"))
-		l.Set("native", orValue(get("native"), get("name")))
-		l.Set("flag", orValue(get("flag"), ""))
+		l.Set("native", goapi.Or(get("native"), get("name")))
+		l.Set("flag", goapi.Or(get("flag"), ""))
 		l.Set("rtl", goapi.Truthy(get("rtl")))
 		out = append(out, l)
 	}
@@ -131,7 +132,7 @@ func (h *handlers) guestInfo(w http.ResponseWriter, r *http.Request) {
 	page := h.pageInfo(r)
 	token, err := h.d.GuestAccess.Token(r)
 	if err != nil {
-		kit.JSON(w, r, http.StatusBadRequest, badGuestToken)
+		badGuestToken(w, r)
 		return
 	}
 	if token == "" {
@@ -172,8 +173,8 @@ func (h *handlers) guestInfo(w http.ResponseWriter, r *http.Request) {
 		Token:   token,
 		Guest: guestInfo{
 			ViewOnly:  goapi.Truthy(goapi.Dig(data, "view_only")),
-			ExpiresAt: orValue(goapi.Dig(data, "expires_at"), ""),
-			Label:     orValue(goapi.Dig(data, "label"), ""),
+			ExpiresAt: goapi.Or(goapi.Dig(data, "expires_at"), ""),
+			Label:     goapi.Or(goapi.Dig(data, "label"), ""),
 			Devices:   devices,
 		},
 		Page: page,
@@ -200,7 +201,7 @@ func (h *handlers) dashboard(w http.ResponseWriter, r *http.Request) {
 // id. The viewer's data checks the access.
 func (h *handlers) cdapRedirect(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("deviceId")
-	if id != "" && deviceIDPattern.MatchString(id) {
+	if id != "" && authn.IsDeviceID(id) {
 		kit.Redirect(w, r, "/remote/"+goapi.EncodeURIComponent(id)+"?transport=cdap")
 		return
 	}
@@ -211,7 +212,7 @@ func (h *handlers) cdapRedirect(w http.ResponseWriter, r *http.Request) {
 // viewer, or the device list for an id that is no device id.
 func (h *handlers) desktopRedirect(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("deviceId")
-	if id != "" && deviceIDPattern.MatchString(id) {
+	if id != "" && authn.IsDeviceID(id) {
 		kit.Redirect(w, r, "/remote/"+goapi.EncodeURIComponent(id))
 		return
 	}

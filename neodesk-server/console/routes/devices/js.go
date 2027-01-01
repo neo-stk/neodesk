@@ -10,7 +10,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
@@ -18,23 +17,9 @@ import (
 // it (nil, bool, float64, string, []any, *goapi.Object), so the
 // conversions below can be those of JavaScript.
 
-// field is req.body[name]: the member's value and whether the body has it.
-// A body that is a list has no members.
-func field(r *http.Request, name string) (any, bool) {
-	v := kit.Body(r).Get(name)
-	if !v.Exists() {
-		return nil, false
-	}
-	parsed, err := goapi.Parse(v.Raw())
-	if err != nil {
-		return nil, true
-	}
-	return parsed, true
-}
-
 // value is req.body[name], nil when the body does not have it.
 func value(r *http.Request, name string) any {
-	v, _ := field(r, name)
+	v, _ := jsreq.Member(r, name)
 	return v
 }
 
@@ -86,28 +71,6 @@ func textOr(v any, fallback string) (string, error) {
 
 // jsTrim is String.prototype.trim.
 func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
-
-// slice is s.slice(0, n) for whole characters: at most the first n
-// UTF-16 code units, stopping before a character outside the Basic
-// Multilingual Plane that does not fit whole, so no half of one is left
-// (JavaScript keeps the half, which becomes U+FFFD).
-func slice(s string, n int) string {
-	units := 0
-	for i, r := range s {
-		size := 1
-		if r > 0xffff {
-			size = 2
-		}
-		if units+size > n {
-			return s[:i]
-		}
-		units += size
-	}
-	return s
-}
-
-// length is s.length in UTF-16 code units.
-func length(s string) int { return jsreq.Length(s) }
 
 // idText is String(device.id) of a device as the device layer lists it.
 func idText(device *goapi.Object) string {
@@ -216,24 +179,4 @@ func utf16Units(s string) []string {
 		out = append(out, string(r))
 	}
 	return out
-}
-
-// dig is a?.b?.c for values of the API server.
-func dig(v any, path ...string) any {
-	for _, name := range path {
-		o, ok := v.(*goapi.Object)
-		if !ok || o == nil {
-			return nil
-		}
-		v = o.Get(name)
-	}
-	return v
-}
-
-// or is a || b.
-func or(a, b any) any {
-	if goapi.Truthy(a) {
-		return a
-	}
-	return b
 }

@@ -9,8 +9,8 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ndrelay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -82,7 +82,7 @@ func (h *handlers) agentRequest(w http.ResponseWriter, r *http.Request, typ stri
 	id := r.PathValue("id")
 	device := h.backend.GetDeviceByID(ctx, id, false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return
 	}
 	visible, err := h.inScope(w, r, device)
@@ -202,7 +202,7 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 // show_hidden}.
 func (h *handlers) filesBrowse(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
-	path := slice(body.Get("path").Text(""), 4096)
+	path := jsbind.Cut(body.Get("path").Text(""), 4096)
 	h.agentRequest(w, r, "files.browse", goapi.NewObject("path", path, "show_hidden", body.Get("show_hidden").Flag(false)), 15*second)
 }
 
@@ -210,21 +210,14 @@ func (h *handlers) filesBrowse(w http.ResponseWriter, r *http.Request) {
 // length}: offset from 0, length from 0 to 1 MB (64 kB by default). The
 // device takes them as offset_bytes and length_bytes.
 func (h *handlers) filesRead(w http.ResponseWriter, r *http.Request) {
-	body := plainBodyValue(r)
-	path := slice(body("path").Text(""), 4096)
-	offset := body("offset").IntBetween(0, 0, maxSafeInteger)
-	length := body("length").IntBetween(64_000, 0, 1_000_000)
+	body := kit.Body(r)
+	path := jsbind.Cut(body.Get("path").Text(""), 4096)
+	offset := body.Get("offset").IntBetween(0, 0, maxSafeInteger)
+	length := body.Get("length").IntBetween(64_000, 0, 1_000_000)
 	h.agentRequest(w, r, "files.read", goapi.NewObject("path", path, "offset_bytes", float64(offset), "length_bytes", float64(length)), 30*second)
 }
 
 const maxSafeInteger = 1<<53 - 1
-
-// plainBodyValue reads members of plainBodyObject(req.body): a body that
-// is not an object has none.
-func plainBodyValue(r *http.Request) func(name string) middleware.Value {
-	body := kit.Body(r)
-	return func(name string) middleware.Value { return body.Get(name) }
-}
 
 // stringField is String(req.body?.name || "") with an empty fallback. A
 // value String() throws on ended the old console's process in the async
@@ -244,11 +237,10 @@ func (h *handlers) audit(r *http.Request, action, details string) {
 }
 
 // filesWrite answers POST /api/devices/{id}/files/write with {path, data,
-// mode}: mode overwrite, append or create (overwrite otherwise), data at
-// most 22 Mi characters. The console takes JSON bodies of at most 2 MB,
-// so that check is never reached; it stays as the old route had it.
+// mode}: mode overwrite, append or create (overwrite otherwise). The
+// console takes JSON bodies of at most 2 MB.
 func (h *handlers) filesWrite(w http.ResponseWriter, r *http.Request) {
-	path := slice(stringField(r, "path"), 4096)
+	path := jsbind.Cut(stringField(r, "path"), 4096)
 	data := stringField(r, "data")
 	mode := "overwrite"
 	switch m := value(r, "mode"); m {
@@ -259,10 +251,7 @@ func (h *handlers) filesWrite(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadRequest, failure{Error: "path_required"})
 		return
 	}
-	if length(data) > 22*1024*1024 {
-		answer(w, r, http.StatusRequestEntityTooLarge, failure{Error: "payload_too_large"})
-		return
-	}
+
 	h.audit(kit.ForDevice(r, r.PathValue("id")), "files.write", fmt.Sprintf("Write %s on %s: %s", mode, r.PathValue("id"), path))
 	h.agentRequest(w, r, "files.write", goapi.NewObject("path", path, "data", data, "mode", mode), 30*second)
 }
@@ -270,7 +259,7 @@ func (h *handlers) filesWrite(w http.ResponseWriter, r *http.Request) {
 // filesDelete answers POST /api/devices/{id}/files/delete with {path,
 // recursive}.
 func (h *handlers) filesDelete(w http.ResponseWriter, r *http.Request) {
-	path := slice(stringField(r, "path"), 4096)
+	path := jsbind.Cut(stringField(r, "path"), 4096)
 	recursive := value(r, "recursive") == true
 	if path == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "path_required"})
@@ -286,8 +275,8 @@ func (h *handlers) filesDelete(w http.ResponseWriter, r *http.Request) {
 
 // filesRename answers POST /api/devices/{id}/files/rename with {from, to}.
 func (h *handlers) filesRename(w http.ResponseWriter, r *http.Request) {
-	from := slice(stringField(r, "from"), 4096)
-	to := slice(stringField(r, "to"), 4096)
+	from := jsbind.Cut(stringField(r, "from"), 4096)
+	to := jsbind.Cut(stringField(r, "to"), 4096)
 	if from == "" || to == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "paths_required"})
 		return
@@ -299,7 +288,7 @@ func (h *handlers) filesRename(w http.ResponseWriter, r *http.Request) {
 // filesMkdir answers POST /api/devices/{id}/files/mkdir with {path,
 // recursive}; recursive unless it is false.
 func (h *handlers) filesMkdir(w http.ResponseWriter, r *http.Request) {
-	path := slice(stringField(r, "path"), 4096)
+	path := jsbind.Cut(stringField(r, "path"), 4096)
 	recursive := value(r, "recursive") != false
 	if path == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "path_required"})
@@ -319,11 +308,11 @@ func (h *handlers) clipboard(w http.ResponseWriter, r *http.Request) {
 // most 1 Mi characters.
 func (h *handlers) setClipboard(w http.ResponseWriter, r *http.Request) {
 	text, _ := value(r, "text").(string)
-	if length(text) > 1024*1024 {
+	if jsreq.Length(text) > 1024*1024 {
 		answer(w, r, http.StatusRequestEntityTooLarge, failure{Error: "text_too_large"})
 		return
 	}
-	h.audit(kit.ForDevice(r, r.PathValue("id")), "clipboard.set", fmt.Sprintf("Clipboard set on %s (%d chars)", r.PathValue("id"), length(text)))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "clipboard.set", fmt.Sprintf("Clipboard set on %s (%d chars)", r.PathValue("id"), jsreq.Length(text)))
 	h.agentRequest(w, r, "clipboard.set", goapi.NewObject("text", text), 5*second)
 }
 
@@ -371,7 +360,7 @@ func (h *handlers) key(w http.ResponseWriter, r *http.Request) {
 		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
 		return
 	}
-	key = slice(key, 32)
+	key = jsbind.Cut(key, 32)
 	if key == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "key_required"})
 		return
@@ -392,7 +381,7 @@ func (h *handlers) typeText(w http.ResponseWriter, r *http.Request) {
 		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
 		return
 	}
-	s = slice(s, 4096)
+	s = jsbind.Cut(s, 4096)
 	if s == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "text_required"})
 		return
@@ -404,12 +393,12 @@ func (h *handlers) typeText(w http.ResponseWriter, r *http.Request) {
 // one command, no terminal session, at most 4096 characters. It is
 // written to the audit log with its first 200 characters.
 func (h *handlers) terminal(w http.ResponseWriter, r *http.Request) {
-	command := slice(stringField(r, "command"), 4096)
+	command := jsbind.Cut(stringField(r, "command"), 4096)
 	if jsTrim(command) == "" {
 		answer(w, r, http.StatusBadRequest, failure{Error: "command_required"})
 		return
 	}
-	h.audit(kit.ForDevice(r, r.PathValue("id")), "terminal.execute", fmt.Sprintf("Terminal command on %s: %s", r.PathValue("id"), slice(command, 200)))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "terminal.execute", fmt.Sprintf("Terminal command on %s: %s", r.PathValue("id"), jsbind.Cut(command, 200)))
 	h.agentRequest(w, r, "terminal.execute", goapi.NewObject("command", command), 30*second)
 }
 

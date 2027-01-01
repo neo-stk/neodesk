@@ -2,7 +2,6 @@ package devices
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,8 +11,12 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+
+	"github.com/google/uuid"
 )
 
 // Strategies are the access rules RustDesk clients get: which features a
@@ -96,14 +99,14 @@ func normalizeStrategyPayload(body *goapi.Object) (strategyPayload, error) {
 		return strategyPayload{}, err
 	}
 	userGroup, deviceGroup = jsTrim(userGroup), jsTrim(deviceGroup)
-	if userGroup != "" && !validGroupGUID(userGroup) {
+	if userGroup != "" && !devicegroups.ValidGUID(userGroup) {
 		return strategyPayload{}, badRequest("Invalid user group")
 	}
-	if deviceGroup != "" && !validGroupGUID(deviceGroup) {
+	if deviceGroup != "" && !devicegroups.ValidGUID(deviceGroup) {
 		return strategyPayload{}, badRequest("Invalid device group")
 	}
 	return strategyPayload{
-		Name:            slice(name, 80),
+		Name:            jsbind.Cut(name, 80),
 		UserGroupGUID:   userGroup,
 		DeviceGroupGUID: deviceGroup,
 		Enabled:         body.Get("enabled") != false,
@@ -126,14 +129,14 @@ func serializeStrategy(row *goapi.Object) *goapi.Object {
 	enabled := row.Get("enabled")
 	return goapi.NewObject(
 		"guid", row.Get("guid"),
-		"name", or(row.Get("name"), ""),
-		"user_group_guid", or(row.Get("user_group_guid"), ""),
-		"device_group_guid", or(row.Get("device_group_guid"), ""),
+		"name", goapi.Or(row.Get("name"), ""),
+		"user_group_guid", goapi.Or(row.Get("user_group_guid"), ""),
+		"device_group_guid", goapi.Or(row.Get("device_group_guid"), ""),
 		"enabled", enabled == true || enabled == float64(1),
 		"permissions", permissions,
 		"permission_keys", strategyPermissionKeys,
-		"created_at", or(row.Get("created_at"), nil),
-		"updated_at", or(row.Get("updated_at"), nil),
+		"created_at", goapi.Or(row.Get("created_at"), nil),
+		"updated_at", goapi.Or(row.Get("updated_at"), nil),
 	)
 }
 
@@ -149,14 +152,7 @@ var errFileNamesNeedServerConfig = errors.New("devices: changing the file names 
 // fileNamesAllowed checks that the request may set auditFileNames as
 // after has it, coming from before (nil for a new rule).
 func fileNamesAllowed(r *http.Request, before, after *goapi.Object) error {
-	setting := func(o *goapi.Object) string {
-		if o == nil {
-			return ""
-		}
-		s, _ := o.Get(auditFileNames).(string)
-		return s
-	}
-	if setting(before) == setting(after) || kit.HasPermission(r, "server.config") {
+	if before.Str(auditFileNames) == after.Str(auditFileNames) || kit.HasPermission(r, "server.config") {
 		return nil
 	}
 	return errFileNamesNeedServerConfig
@@ -168,11 +164,11 @@ func fileNamesAllowed(r *http.Request, before, after *goapi.Object) error {
 // failure, else 500.
 func (h *handlers) strategyFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
 	if errors.Is(err, errOutOfScope) {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	if errors.Is(err, errFileNamesNeedServerConfig) {
-		fail(w, r, http.StatusForbidden, "devices.strategy_audit_file_names_forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "devices.strategy_audit_file_names_forbidden")
 		return
 	}
 	var bad badRequest
@@ -181,14 +177,14 @@ func (h *handlers) strategyFailure(w http.ResponseWriter, r *http.Request, what 
 		answer(w, r, http.StatusBadRequest, failure{Error: string(bad)})
 		return
 	}
-	h.serverError(w, r, what, err)
+	kit.ServerError(w, r, h.log, what, err)
 }
 
 // strategyGUID is the guid of the path, trimmed; ok is false when it is
 // no valid guid, which is answered.
 func strategyGUID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	guid := jsTrim(r.PathValue("guid"))
-	if !validGroupGUID(guid) {
+	if !devicegroups.ValidGUID(guid) {
 		answer(w, r, http.StatusBadRequest, failure{Error: "Invalid strategy identifier"})
 		return "", false
 	}
@@ -199,7 +195,7 @@ func strategyGUID(w http.ResponseWriter, r *http.Request) (string, bool) {
 func (h *handlers) strategies(w http.ResponseWriter, r *http.Request) {
 	rows, err := allStrategies(r.Context(), h.d.Store)
 	if err != nil {
-		h.serverError(w, r, "Get strategies error:", err)
+		kit.ServerError(w, r, h.log, "Get strategies error:", err)
 		return
 	}
 	list := make([]*goapi.Object, len(rows))
@@ -276,7 +272,7 @@ func (h *handlers) updateStrategy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing == nil {
-		fail(w, r, http.StatusNotFound, "devices.strategy_not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.strategy_not_found")
 		return
 	}
 	merged := existing.Clone()
@@ -332,7 +328,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 	}
 	strategy, err := strategyByGUID(ctx, h.d.Store, guid)
 	if err != nil {
-		h.serverError(w, r, "Get strategy detail error:", err)
+		kit.ServerError(w, r, h.log, "Get strategy detail error:", err)
 		return
 	}
 	if strategy == nil {
@@ -342,7 +338,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if strategy == nil {
-		fail(w, r, http.StatusNotFound, "devices.strategy_not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.strategy_not_found")
 		return
 	}
 	refs, err := assignmentDisplayRefs(ctx, h.d.Store, guid)
@@ -354,7 +350,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 		refs, _, err = h.visibleRefs(ctx, scope, refs)
 	}
 	if err != nil {
-		h.serverError(w, r, "Get strategy detail error:", err)
+		kit.ServerError(w, r, h.log, "Get strategy detail error:", err)
 		return
 	}
 	out := serializeStrategy(strategy)
@@ -377,7 +373,7 @@ func targetsOf(body *goapi.Object) targets {
 // body.groups?.length.
 func (t targets) any() bool {
 	for _, v := range []any{t.peers, t.users, t.groups} {
-		if goapi.Truthy(dig(lengthHolder(v), "length")) {
+		if goapi.Truthy(goapi.Dig(lengthHolder(v), "length")) {
 			return true
 		}
 	}
@@ -389,7 +385,7 @@ func (t targets) any() bool {
 func lengthHolder(v any) any {
 	switch t := v.(type) {
 	case string:
-		return goapi.NewObject("length", float64(length(t)))
+		return goapi.NewObject("length", float64(jsreq.Length(t)))
 	case []any:
 		return goapi.NewObject("length", float64(len(t)))
 	}
@@ -403,17 +399,7 @@ func refs(v any) (items []any, ok bool) {
 	if !goapi.Truthy(v) {
 		return nil, true
 	}
-	switch t := v.(type) {
-	case []any:
-		return t, true
-	case string:
-		var out []any
-		for _, r := range t {
-			out = append(out, string(r))
-		}
-		return out, true
-	}
-	return nil, false
+	return goapi.Items(v)
 }
 
 // refusal is an assignment its body or the rule cannot have: a list of
@@ -568,9 +554,9 @@ func (h *handlers) syncAssignToServer(ctx context.Context, guid string, t target
 	if guid != "" {
 		payload.Set("strategy", guid)
 	}
-	payload.Set("peers", or(t.peers, []any{}))
-	payload.Set("users", or(t.users, []any{}))
-	payload.Set("groups", or(t.groups, []any{}))
+	payload.Set("peers", goapi.Or(t.peers, []any{}))
+	payload.Set("users", goapi.Or(t.users, []any{}))
+	payload.Set("groups", goapi.Or(t.groups, []any{}))
 	h.api.AssignStrategy(ctx, payload)
 }
 
@@ -588,7 +574,7 @@ func (h *handlers) assignStrategy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing == nil {
-		fail(w, r, http.StatusNotFound, "devices.strategy_not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.strategy_not_found")
 		return
 	}
 	t := targetsOf(plainBody(r))
@@ -628,7 +614,7 @@ type summaryAnswer struct {
 // refusal, 500 for anything else.
 func (h *handlers) assignFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
 	if errors.Is(err, errOutOfScope) {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	h.log.Error(what, err)
@@ -637,7 +623,7 @@ func (h *handlers) assignFailure(w http.ResponseWriter, r *http.Request, what st
 		answer(w, r, http.StatusBadRequest, failure{Error: string(refused)})
 		return
 	}
-	fail(w, r, http.StatusInternalServerError, "errors.server_error")
+	kit.FailKey(w, r, http.StatusInternalServerError, "errors.server_error")
 }
 
 // unassignStrategy answers POST /api/panel/strategies/unassign with
@@ -710,11 +696,11 @@ func (h *handlers) deleteStrategy(w http.ResponseWriter, r *http.Request) {
 	}
 	existing, err := strategyByGUID(ctx, h.d.Store, guid)
 	if err != nil {
-		h.serverError(w, r, "Delete strategy error:", err)
+		kit.ServerError(w, r, h.log, "Delete strategy error:", err)
 		return
 	}
 	if existing == nil {
-		fail(w, r, http.StatusNotFound, "devices.strategy_not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.strategy_not_found")
 		return
 	}
 	if err := h.ruleInScope(r, guid, existing); err != nil {
@@ -722,7 +708,7 @@ func (h *handlers) deleteStrategy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := deleteStrategy(ctx, h.d.Store, guid); err != nil {
-		h.serverError(w, r, "Delete strategy error:", err)
+		kit.ServerError(w, r, h.log, "Delete strategy error:", err)
 		return
 	}
 	remote := h.api.DeleteStrategy(ctx, guid)
@@ -734,7 +720,7 @@ func (h *handlers) deleteStrategy(w http.ResponseWriter, r *http.Request) {
 		err = h.d.LogAction(r, "strategy_deleted", "Deleted strategy: "+name)
 	}
 	if err != nil {
-		h.serverError(w, r, "Delete strategy error:", err)
+		kit.ServerError(w, r, h.log, "Delete strategy error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})
@@ -914,11 +900,6 @@ func jsreqText(v any) string {
 
 // randomUUID is a version 4 UUID as crypto.randomUUID writes it.
 func randomUUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", fmt.Errorf("make a guid: %w", err)
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
+	id, err := uuid.NewRandom()
+	return id.String(), err
 }

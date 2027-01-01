@@ -184,11 +184,7 @@ func (h *handlers) agentServer(r *http.Request) string {
 		c, ok = onboard.ParseConsole(h.deps.Mail.GetPanelBaseURL())
 	}
 	if !ok {
-		scheme := "http"
-		if kit.Secure(r) {
-			scheme = "https"
-		}
-		c, ok = onboard.ParseConsole(scheme + "://" + r.Host)
+		c, ok = onboard.ParseConsole(kit.Origin(r))
 	}
 	if !ok {
 		c = onboard.Console{Host: "localhost"}

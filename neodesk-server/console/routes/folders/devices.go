@@ -49,7 +49,7 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	list, isList := kit.Body(r).Get("device_ids").Array()
 	if !isList || len(list) == 0 {
-		fail(w, r, http.StatusBadRequest, "folders.no_devices_selected")
+		kit.FailKey(w, r, http.StatusBadRequest, "folders.no_devices_selected")
 		return
 	}
 	unassign := id.ToNumber() == 0
@@ -57,11 +57,11 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 	if !unassign {
 		folder, err := h.groups.FolderByID(ctx, id)
 		if err != nil {
-			h.serverError(w, r, "Assign devices error:", err)
+			kit.ServerError(w, r, h.log, "Assign devices error:", err)
 			return
 		}
 		if folder == nil {
-			fail(w, r, http.StatusNotFound, "folders.not_found")
+			kit.FailKey(w, r, http.StatusNotFound, "folders.not_found")
 			return
 		}
 		if !h.mayFill(w, r, id, "Assign devices error:") {
@@ -83,13 +83,13 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	scope, err := h.groups.DeviceScopeForUser(ctx, kit.User(r), devices)
 	if err != nil {
-		h.serverError(w, r, "Assign devices error:", err)
+		kit.ServerError(w, r, h.log, "Assign devices error:", err)
 		return
 	}
 	if scope != nil {
 		for _, device := range devices {
 			if !scope.Has(jsreq.String(plainOf(device.Get("id")))) {
-				fail(w, r, http.StatusForbidden, "errors.forbidden")
+				kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 				return
 			}
 		}
@@ -106,12 +106,12 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 		target = jsbind.Null
 	}
 	if err := h.groups.AssignDevicesToFolder(ctx, ids, target); err != nil {
-		h.serverError(w, r, "Assign devices error:", err)
+		kit.ServerError(w, r, h.log, "Assign devices error:", err)
 		return
 	}
 	details := movedDetails("devices", folderName, unassign) + "; devices=" + strconv.Itoa(len(list))
 	if err := h.d.LogAction(r, "devices_moved", details); err != nil {
-		h.serverError(w, r, "Assign devices error:", err)
+		kit.ServerError(w, r, h.log, "Assign devices error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, moved{Success: true, Data: movedCount{Count: len(list)}})
@@ -133,16 +133,16 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 	folder := jsbind.Of(kit.Body(r).Get("folder_id"))
 	device := h.backend.GetDeviceByID(ctx, deviceID, false)
 	if device == nil {
-		fail(w, r, http.StatusNotFound, "devices.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.not_found")
 		return
 	}
 	allowed, err := h.groups.UserCanAccessDevice(ctx, kit.User(r), device)
 	if err != nil {
-		h.serverError(w, r, "Assign device folder error:", err)
+		kit.ServerError(w, r, h.log, "Assign device folder error:", err)
 		return
 	}
 	if !allowed {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	var row *goapi.Object
@@ -155,11 +155,11 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		folder = id
 		row, err = h.groups.FolderByID(ctx, folder)
 		if err != nil {
-			h.serverError(w, r, "Assign device folder error:", err)
+			kit.ServerError(w, r, h.log, "Assign device folder error:", err)
 			return
 		}
 		if row == nil {
-			fail(w, r, http.StatusNotFound, "folders.not_found")
+			kit.FailKey(w, r, http.StatusNotFound, "folders.not_found")
 			return
 		}
 		if !h.mayFill(w, r, folder, "Assign device folder error:") {
@@ -170,7 +170,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.groups.AssignDeviceToFolder(ctx, jsbind.String(deviceID), folder); err != nil {
-		h.serverError(w, r, "Assign device folder error:", err)
+		kit.ServerError(w, r, h.log, "Assign device folder error:", err)
 		return
 	}
 	out := folder.IsNull() || folder.IsUndefined()
@@ -179,7 +179,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		name = folderNameOf(row)
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, deviceID), "devices_moved", movedDetails("device "+deviceID, name, out)); err != nil {
-		h.serverError(w, r, "Assign device folder error:", err)
+		kit.ServerError(w, r, h.log, "Assign device folder error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})
@@ -191,11 +191,11 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) mayFill(w http.ResponseWriter, r *http.Request, id jsbind.Value, what string) bool {
 	_, rights, err := h.folderRights(r.Context(), r, id)
 	if err != nil {
-		h.serverError(w, r, what, err)
+		kit.ServerError(w, r, h.log, what, err)
 		return false
 	}
 	if !rights.Change {
-		fail(w, r, http.StatusForbidden, "errors.no_permission")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.no_permission")
 	}
 	return rights.Change
 }
@@ -206,11 +206,11 @@ func (h *handlers) mayFill(w http.ResponseWriter, r *http.Request, id jsbind.Val
 func (h *handlers) mayTakeOut(w http.ResponseWriter, r *http.Request, what string, deviceIDs ...string) bool {
 	may, err := h.groups.MayTakeFromFolder(r.Context(), kit.User(r), deviceIDs...)
 	if err != nil {
-		h.serverError(w, r, what, err)
+		kit.ServerError(w, r, h.log, what, err)
 		return false
 	}
 	if !may {
-		fail(w, r, http.StatusForbidden, "errors.no_permission")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.no_permission")
 	}
 	return may
 }
@@ -231,9 +231,6 @@ func movedDetails(what, folder string, out bool) string {
 
 // folderNameOf is a folder row's name on one line.
 func folderNameOf(row *goapi.Object) string {
-	if row == nil {
-		return ""
-	}
 	name, _ := devicegroups.Plain(row.Get("name")).(string)
 	return strings.Join(strings.Fields(name), " ")
 }

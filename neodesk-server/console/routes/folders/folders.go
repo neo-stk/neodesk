@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 const (
@@ -92,21 +93,6 @@ func plainOf(v any) any {
 	return devicegroups.Plain(v)
 }
 
-// bindable is a plain value as a request value, for a statement.
-func bindable(v any) jsbind.Value {
-	switch x := plainOf(v).(type) {
-	case nil:
-		return jsbind.Null
-	case bool:
-		return jsbind.Bool(x)
-	case float64:
-		return jsbind.Number(x)
-	case string:
-		return jsbind.String(x)
-	}
-	return jsbind.String(jsreq.String(plainOf(v)))
-}
-
 // list answers GET /api/folders: every folder with device_count, the
 // number of its devices the account may see, and the folder's access
 // lists. Without them it answers 500: a list that is left out would read
@@ -114,11 +100,11 @@ func bindable(v any) jsbind.Value {
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	folders, err := h.groups.AllFolders(r.Context())
 	if err != nil {
-		h.serverError(w, r, "Get folders error:", err)
+		kit.ServerError(w, r, h.log, "Get folders error:", err)
 		return
 	}
 	if err := h.countAndLists(r, folders); err != nil {
-		h.serverError(w, r, "Get folders error:", err)
+		kit.ServerError(w, r, h.log, "Get folders error:", err)
 		return
 	}
 	// The site each folder is pinned to, on a server that has sites
@@ -132,16 +118,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 			f.Set("site_id", site)
 		}
 	}
-	answer(w, r, http.StatusOK, goapi.NewObject("success", true, "data", goapi.NewObject("folders", objects(folders), "total", float64(len(folders)))))
-}
-
-// objects is a list of rows as a JSON list.
-func objects(rows []*goapi.Object) []any {
-	out := make([]any, len(rows))
-	for i, row := range rows {
-		out[i] = row
-	}
-	return out
+	answer(w, r, http.StatusOK, goapi.NewObject("success", true, "data", goapi.NewObject("folders", anylist.Of(folders), "total", float64(len(folders)))))
 }
 
 // countAndLists sets device_count, allowed_users and allowed_groups on
@@ -209,7 +186,7 @@ func (h *handlers) accessLists(ctx context.Context, folder *goapi.Object) error 
 func (h *handlers) ensureGroup(ctx context.Context, id, name any) (string, error) {
 	guid := groupGUID(id)
 	data := devicegroups.GroupData{
-		GUID: jsbind.String(guid), Name: bindable(name), Note: jsbind.String(folderNote),
+		GUID: jsbind.String(guid), Name: devicegroups.ValueOf(plainOf(name)), Note: jsbind.String(folderNote),
 		SourceType: jsbind.String("manual"), TagFilter: jsbind.String(""),
 	}
 	group, err := h.groups.DeviceGroupByGUID(ctx, guid)
@@ -314,11 +291,11 @@ func (h *handlers) checkName(w http.ResponseWriter, r *http.Request, name middle
 	text, isText := name.Str()
 	trimmed := jsbind.Trim(text)
 	if !isText || trimmed == "" {
-		fail(w, r, http.StatusBadRequest, "folders.name_required")
+		kit.FailKey(w, r, http.StatusBadRequest, "folders.name_required")
 		return "", false
 	}
 	if jsreq.Length(text) > maxName {
-		fail(w, r, http.StatusBadRequest, "folders.name_too_long")
+		kit.FailKey(w, r, http.StatusBadRequest, "folders.name_too_long")
 		return "", false
 	}
 	return trimmed, true
@@ -363,10 +340,6 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	raw := jsreq.Body(r)
 	name := body.Get("name")
-	if !name.Truthy() {
-		fail(w, r, http.StatusBadRequest, "folders.name_required")
-		return
-	}
 	trimmed, ok := h.checkName(w, r, name)
 	if !ok {
 		return
@@ -378,18 +351,18 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if changesLists(body, nil) {
 		rights, err := h.d.Access.GroupRightsForUser(ctx, devicegroups.ScopeUser(kit.User(r)), nil)
 		if err != nil {
-			h.serverError(w, r, "Create folder error:", err)
+			kit.ServerError(w, r, h.log, "Create folder error:", err)
 			return
 		}
 		if !rights.ChangeAccess {
-			fail(w, r, http.StatusForbidden, "errors.no_permission")
+			kit.FailKey(w, r, http.StatusForbidden, "errors.no_permission")
 			return
 		}
 	}
 	color, icon := jsbind.Of(body.Get("color")), jsbind.Of(body.Get("icon"))
 	id, err := h.groups.CreateFolder(ctx, jsbind.String(trimmed), color.Or(jsbind.String(defaultColor)), icon.Or(jsbind.String(defaultIcon)))
 	if err != nil {
-		h.serverError(w, r, "Create folder error:", err)
+		kit.ServerError(w, r, h.log, "Create folder error:", err)
 		return
 	}
 	folder := goapi.NewObject(
@@ -399,7 +372,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		"icon", orPlain(jsreq.Prop(raw, "icon"), defaultIcon),
 	)
 	if err := h.setAccess(ctx, body, id, trimmed, false); err != nil {
-		h.serverError(w, r, "Create folder error:", err)
+		kit.ServerError(w, r, h.log, "Create folder error:", err)
 		return
 	}
 	// The folder is there: an answer without its lists is no failure
@@ -407,7 +380,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		h.log.Error("Read the access lists of a new folder:", err.Error())
 	}
 	if err := h.d.LogAction(r, "folder_created", "Created folder: "+text); err != nil {
-		h.serverError(w, r, "Create folder error:", err)
+		kit.ServerError(w, r, h.log, "Create folder error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, goapi.NewObject("success", true, "data", folder))
@@ -431,20 +404,20 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	folder, err := h.groups.FolderByID(ctx, id)
 	if err != nil {
-		h.serverError(w, r, "Update folder error:", err)
+		kit.ServerError(w, r, h.log, "Update folder error:", err)
 		return
 	}
 	if folder == nil {
-		fail(w, r, http.StatusNotFound, "folders.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "folders.not_found")
 		return
 	}
 	group, rights, err := h.folderRights(ctx, r, id)
 	if err != nil {
-		h.serverError(w, r, "Update folder error:", err)
+		kit.ServerError(w, r, h.log, "Update folder error:", err)
 		return
 	}
 	if !rights.Change || !rights.ChangeAccess && changesLists(body, group) {
-		fail(w, r, http.StatusForbidden, "errors.no_permission")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.no_permission")
 		return
 	}
 	name := jsbind.Undefined
@@ -460,11 +433,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.groups.UpdateFolder(ctx, id, name, jsbind.Of(body.Get("color")), jsbind.Of(body.Get("icon"))); err != nil {
-		h.serverError(w, r, "Update folder error:", err)
+		kit.ServerError(w, r, h.log, "Update folder error:", err)
 		return
 	}
 	if err := h.setAccess(ctx, body, id, newName, true); err != nil {
-		h.serverError(w, r, "Update folder error:", err)
+		kit.ServerError(w, r, h.log, "Update folder error:", err)
 		return
 	}
 	logged := jsreq.String(plainOf(folder.Get("name")))
@@ -472,7 +445,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		logged = text
 	}
 	if err := h.d.LogAction(r, "folder_updated", "Updated folder: "+logged); err != nil {
-		h.serverError(w, r, "Update folder error:", err)
+		kit.ServerError(w, r, h.log, "Update folder error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})
@@ -490,32 +463,32 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	folder, err := h.groups.FolderByID(ctx, id)
 	if err != nil {
-		h.serverError(w, r, "Delete folder error:", err)
+		kit.ServerError(w, r, h.log, "Delete folder error:", err)
 		return
 	}
 	if folder == nil {
-		fail(w, r, http.StatusNotFound, "folders.not_found")
+		kit.FailKey(w, r, http.StatusNotFound, "folders.not_found")
 		return
 	}
 	if _, rights, err := h.folderRights(ctx, r, id); err != nil {
-		h.serverError(w, r, "Delete folder error:", err)
+		kit.ServerError(w, r, h.log, "Delete folder error:", err)
 		return
 	} else if !rights.Delete {
-		fail(w, r, http.StatusForbidden, "errors.no_permission")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.no_permission")
 		return
 	}
 	if err := h.groups.UnassignDevicesFromFolder(ctx, id); err != nil {
-		h.serverError(w, r, "Delete folder error:", err)
+		kit.ServerError(w, r, h.log, "Delete folder error:", err)
 		return
 	}
 	if err := h.groups.DeleteFolder(ctx, id); err != nil {
-		h.serverError(w, r, "Delete folder error:", err)
+		kit.ServerError(w, r, h.log, "Delete folder error:", err)
 		return
 	}
 	// The device group is left when it cannot be deleted
 	_ = h.groups.DeleteDeviceGroup(ctx, groupGUID(id))
 	if err := h.d.LogAction(r, "folder_deleted", "Deleted folder: "+jsreq.String(plainOf(folder.Get("name")))); err != nil {
-		h.serverError(w, r, "Delete folder error:", err)
+		kit.ServerError(w, r, h.log, "Delete folder error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})

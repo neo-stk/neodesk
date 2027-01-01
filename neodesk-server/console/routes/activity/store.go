@@ -1,9 +1,7 @@
 package activity
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -38,25 +36,7 @@ var apiNames = map[string]string{
 
 // MarshalJSON writes the row as an object, a column under its API name.
 func (r record) MarshalJSON() ([]byte, error) {
-	var b bytes.Buffer
-	b.WriteByte('{')
-	for i, column := range r.columns {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		if name, ok := apiNames[column]; ok {
-			column = name
-		}
-		b.Write(jsjson.AppendQuoted(nil, column))
-		b.WriteByte(':')
-		value, err := r.values[i].(json.Marshaler).MarshalJSON()
-		if err != nil {
-			return nil, err
-		}
-		b.Write(value)
-	}
-	b.WriteByte('}')
-	return b.Bytes(), nil
+	return jsjson.Row(r.columns, r.values, apiNames)
 }
 
 // value returns what the column holds, nil when the row has no such

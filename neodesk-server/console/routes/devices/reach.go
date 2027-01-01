@@ -25,11 +25,11 @@ type reachAnswer struct {
 // 403, anything else is a 502.
 func (h *handlers) refused(w http.ResponseWriter, r *http.Request, what string, a apiAnswer, err error) {
 	if err == nil && a.status == http.StatusForbidden {
-		fail(w, r, http.StatusForbidden, "errors.forbidden")
+		kit.FailKey(w, r, http.StatusForbidden, "errors.forbidden")
 		return
 	}
 	h.log.Warn(what, a.status, a.code(), err)
-	fail(w, r, http.StatusBadGateway, "errors.server_error")
+	kit.FailKey(w, r, http.StatusBadGateway, "errors.server_error")
 }
 
 // reach answers GET /api/devices/{id}/reach: the server's reason, which the
@@ -64,7 +64,7 @@ func (h *handlers) unblock(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	result, err := h.askAsAccount(r, http.MethodPost, "/peers/"+goapi.EncodeURIComponent(id)+"/unblock", nil)
 	if err == nil && result.code() == "not_blocked" {
-		fail(w, r, http.StatusNotFound, "devices.unblock_not_blocked")
+		kit.FailKey(w, r, http.StatusNotFound, "devices.unblock_not_blocked")
 		return
 	}
 	if err != nil || result.status != http.StatusOK {
@@ -72,7 +72,7 @@ func (h *handlers) unblock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), "device_unblocked", "Device "+id+" unblocked"); err != nil {
-		h.serverError(w, r, "Unblock device error:", err)
+		kit.ServerError(w, r, h.log, "Unblock device error:", err)
 		return
 	}
 	answer(w, r, http.StatusOK, done{Success: true})

@@ -31,12 +31,6 @@ type inventory struct {
 	unreadable error
 }
 
-// timeDest is where a time column is read into: the instant, which goes
-// out as the API writes times on both databases.
-func timeDest(*store.DB) any {
-	return new(store.Time)
-}
-
 // parseDocument reads a hardware or software column as the old console
 // did. It fails where JSON.parse threw.
 //
@@ -83,7 +77,7 @@ func scanInventories(db *store.DB, rows *store.Rows) ([]inventory, error) {
 	isDocument := func(i int) bool { return strings.HasPrefix(strings.ToUpper(types[i].DatabaseTypeName()), "JSON") }
 	out := []inventory{}
 	for rows.Next() {
-		inv := inventory{collectedAt: timeDest(db), receivedAt: timeDest(db)}
+		inv := inventory{collectedAt: new(store.Time), receivedAt: new(store.Time)}
 		var hardware, software sql.NullString
 		if err := rows.Scan(&inv.deviceID, &hardware, &software, inv.collectedAt, inv.receivedAt); err != nil {
 			return nil, err
@@ -237,7 +231,7 @@ func scanSnapshotInventories(db *store.DB, rows *store.Rows) ([]inventory, error
 	for rows.Next() {
 		var deviceID jsbind.Cell
 		var hwPayload, metricsPayload sql.NullString
-		collectedAt, receivedAt := timeDest(db), timeDest(db)
+		collectedAt, receivedAt := new(store.Time), new(store.Time)
 		if err := rows.Scan(&deviceID, &hwPayload, &metricsPayload, collectedAt, receivedAt); err != nil {
 			return nil, err
 		}
@@ -393,7 +387,7 @@ func (p *plus) MarshalJSON() ([]byte, error) {
 // telemetryOf returns the last telemetry of a device, nil when it has
 // sent none.
 func telemetryOf(ctx context.Context, db *store.DB, id string) (*telemetry, error) {
-	t := telemetry{Timestamp: timeDest(db), ReceivedAt: timeDest(db)}
+	t := telemetry{Timestamp: new(store.Time), ReceivedAt: new(store.Time)}
 	numbers := []*any{&t.CPUUsagePercent, &t.MemoryUsedBytes, &t.MemoryTotalBytes, &t.UptimeSecs}
 	dest := []any{&t.DeviceID}
 	for i, field := range numbers {

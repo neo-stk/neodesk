@@ -45,7 +45,7 @@ func sysinfo(ctx context.Context, db *store.DB, peerID string) (*goapi.Object, e
 			}
 			return float64(0)
 		case string:
-			return jsNumber(t)
+			return jsreq.Number(t)
 		}
 		return v
 	}
@@ -83,11 +83,6 @@ func gibibytes(v any) any {
 		return v
 	}
 	return int64(math.Round(gib * (1 << 30)))
-}
-
-// jsNumber is +text.
-func jsNumber(s string) any {
-	return jsreq.Number(s)
 }
 
 // safeJSONParse is the adapter's safeJsonParse(value, fallback): the
