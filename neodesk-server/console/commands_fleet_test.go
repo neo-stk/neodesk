@@ -189,12 +189,13 @@ func TestACommandThatCannotFinishIsNotDelivered(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A list of another device's commands leaves these alone
+	// A list of another device's commands leaves these alone. The one of the
+	// deleted device was settled with the delete
 	if got := admin.get("/api/automation/commands?device_id=CMDCOMP1"); got.status != 200 {
 		t.Fatalf("the Companion's list: %d %s", got.status, got.body)
 	}
-	if n := w.number("SELECT COUNT(*) FROM remote_commands WHERE status = 'pending'"); n != 4 {
-		t.Errorf("%d commands pending after a list of another device, want all 4", n)
+	if n := w.number("SELECT COUNT(*) FROM remote_commands WHERE status = 'pending'"); n != 3 {
+		t.Errorf("%d commands pending after a list of another device, want the other 3", n)
 	}
 	for id, want := range map[string]string{deletedTask: "not_delivered", gone: "not_delivered", old: "not_delivered", waiting: "pending"} {
 		if got := status(id); got != want {

@@ -1001,7 +1001,11 @@ func (pg *PostgresDB) Migrate() error {
 		return err
 	}
 	// Directory accounts get the name their directory signs them in under
-	return pg.lowerCaseDirectoryAccounts()
+	if err := pg.lowerCaseDirectoryAccounts(); err != nil {
+		return err
+	}
+	pg.clearFormerIDs()
+	return nil
 }
 
 // pgCredentialsChangedTrigger stamps users.credentials_changed_at (Unix
@@ -1173,6 +1177,18 @@ func (pg *PostgresDB) UpsertPeer(p *Peer) error {
 		SELECT id, ip, $1 FROM peers WHERE id = $2 AND soft_deleted = FALSE AND ip <> '' AND ip <> $3
 		ON CONFLICT (device_id, ip) DO UPDATE SET last_seen = EXCLUDED.last_seen`, time.Now().UTC().Format(time.RFC3339), p.ID, p.IP)
 
+	// A device the server doesn't know: what one of before left under the ID
+	// isn't its own
+	var n int
+	if err := pg.pool.QueryRow(pg.ctx, `SELECT COUNT(*) FROM peers WHERE id = $1`, p.ID).Scan(&n); err != nil {
+		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+	}
+	if n == 0 {
+		if err := pg.clearForNewDevice(p.ID); err != nil {
+			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
+		}
+	}
+
 	_, err := pg.pool.Exec(pg.ctx, `
 		INSERT INTO peers (id, uuid, pk, ip, "user", hostname, os, version,
 		                    status, nat_type, last_online, disabled, note, tags, heartbeat_seq,
@@ -1258,11 +1274,9 @@ func (pg *PostgresDB) DeletePeer(id string) error {
 	return tx.Commit(pg.ctx)
 }
 
-// HardDeletePeer permanently removes a peer from the database, revokes its
-// device tokens, releases any id_change_history reservations for that
-// ID, removes what the server keeps of the install (hard_delete.go) and
-// its data loss prevention events (the console's dlp_events, when the
-// console made the table).
+// HardDeletePeer deletes a device for good, with everything the server and
+// the console keep of it (leftoverStatements). Its device tokens end, and
+// its ID is free. Its tickets, its chat and the like stay for people to read.
 func (pg *PostgresDB) HardDeletePeer(id string) error {
 	tx, err := pg.pool.Begin(pg.ctx)
 	if err != nil {
@@ -1284,34 +1298,30 @@ func (pg *PostgresDB) HardDeletePeer(id string) error {
 		`DELETE FROM id_change_history WHERE old_id = $1 OR new_id = $1`, id); err != nil {
 		return err
 	}
-	keys := make([]string, 0, len(deviceConfigPrefixes))
+	keys := make([]string, 0, len(deviceConfigPrefixes)+1)
 	for _, key := range deviceConfigKeys(id) {
 		keys = append(keys, key.(string))
+	}
+	var decision string
+	if err := tx.QueryRow(pg.ctx, `SELECT value FROM server_config WHERE key = $1`, enrollmentDecisionPrefix+id).Scan(&decision); err != nil && err != pgx.ErrNoRows {
+		return err
+	}
+	if _, approved := movedApproval(decision, id); approved {
+		keys = append(keys, enrollmentDecisionPrefix+id)
 	}
 	if _, err := tx.Exec(pg.ctx, `DELETE FROM server_config WHERE key = ANY($1)`, keys); err != nil {
 		return err
 	}
-	for _, t := range deviceRowTables {
-		if err := pgExecInSavepoint(pg.ctx, tx, `DELETE FROM `+t.table+` WHERE `+t.column+` = $1`, id); err != nil && !isMissingTable(err) {
+	for _, t := range []struct{ table, column string }{{"device_signin", "device_id"}, {"org_peer_credentials", "peer_id"}, {"device_passwords", "device_id"}} {
+		if _, err := tx.Exec(pg.ctx, `DELETE FROM `+t.table+` WHERE `+t.column+` = $1`, id); err != nil {
 			return err
 		}
 	}
-	if err := pgExecInSavepoint(pg.ctx, tx, `DELETE FROM dlp_events WHERE device_id = $1`, id); err != nil && !isMissingTable(err) {
+	there, err := pgColumns(pg.ctx, tx)
+	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(pg.ctx, `DELETE FROM device_signin WHERE device_id = $1`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(pg.ctx, `DELETE FROM device_sealed_signin WHERE device_id = $1`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(pg.ctx, `DELETE FROM device_password_policies WHERE target_type = 'device' AND target_id = $1`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(pg.ctx, `DELETE FROM headless_devices WHERE device_id = $1`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(pg.ctx, `DELETE FROM resource_policies WHERE scope IN ('device', 'report', 'dlp_report') AND scope_id = $1`, id); err != nil {
+	if err := pgLeftovers(pg.ctx, tx, there, id, idFreed); err != nil {
 		return err
 	}
 	return tx.Commit(pg.ctx)
@@ -1892,13 +1902,7 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, there ma
 			peerIDStatement{`DELETE FROM server_config WHERE key = $1`, []any{enrollmentDecisionPrefix + newID}},
 			peerIDStatement{`UPDATE server_config SET key = $1, value = $2 WHERE key = $3`, []any{enrollmentDecisionPrefix + newID, moved, enrollmentDecisionPrefix + oldID}})
 	}
-	query, args := scopeQuery(oldID, there)
-	rows, err := tx.Query(ctx, rebind(query), args...)
-	if err != nil {
-		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
-	}
-	edits, err := scopeEdits(rows, oldID, newID)
-	rows.Close()
+	edits, err := pgScopeEdits(ctx, tx, there, oldID, newID)
 	if err != nil {
 		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
 	}
@@ -1956,11 +1960,15 @@ func (pg *PostgresDB) ChangePeerID(oldID, newID, reason string) error {
 		return ErrPeerNotFound
 	}
 
-	// Before the old row goes, which takes what refers to it along
 	there, err := pgColumns(pg.ctx, tx)
 	if err != nil {
 		return fmt.Errorf("db: ChangePeerID columns: %w", err)
 	}
+	// What a device of before left under the new ID makes way first
+	if err := pgLeftovers(pg.ctx, tx, there, newID, idTaken); err != nil {
+		return fmt.Errorf("db: ChangePeerID %s→%s: %w", oldID, newID, err)
+	}
+	// Before the old row goes, which takes what refers to it along
 	for _, st := range deviceIDStatements(there, oldID, newID) {
 		if _, err := tx.Exec(pg.ctx, rebind(st.query), st.args...); err != nil {
 			return fmt.Errorf("db: ChangePeerID %s→%s: %w", oldID, newID, err)

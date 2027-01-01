@@ -3,10 +3,9 @@ package db
 import "encoding/json"
 
 // What a permanent delete (HardDeletePeer) removes with the device besides
-// its row and its device tokens: everything the server keeps of that
-// install, so that a new install that takes the same ID starts with none
-// of it (L464). The device's history (audit, connections, availability,
-// help requests, billing) stays.
+// its rows (device_id_columns.go) and its device tokens: everything the
+// server keeps of that install in its settings, so that a new install that
+// takes the same ID starts with none of it (L464).
 
 // deviceConfigPrefixes are the server_config keys kept per device: its
 // telemetry sequences, whether its app seals recordings, public key, key request and refusal, its background
@@ -22,30 +21,6 @@ var deviceConfigPrefixes = []string{
 	"cdap_manifest_", "mesh_node_id_", "mesh_group_id_", "mesh_last_msg_", "mesh_coreinfo_", "mesh_netinfo_",
 	"quick_support_device_", "strategy_sent_", "device_packet_key_", "kx_seen_", "app_missing_",
 	"device_attest_rec_", "device_attest_pending_",
-}
-
-// deviceRowTables are the tables with rows of the device: its passwords
-// stored for organizations, its organization, its access policy and
-// password, the accounts' grants, its groups and folder, its connection
-// policy and commands, its telemetry and metrics.
-var deviceRowTables = []struct{ table, column string }{
-	{"org_peer_credentials", "peer_id"},
-	{"org_devices", "device_id"},
-	{"access_policies", "peer_id"},
-	{"user_peer_grants", "peer_id"},
-	{"device_group_members", "peer_id"},
-	{"device_folder_assignments", "device_id"},
-	{"device_connection_policies", "device_id"},
-	{"device_connection_mode_commands", "device_id"},
-	{"device_telemetry_snapshots", "device_id"},
-	{"device_telemetry_commands", "device_id"},
-	{"peer_metrics", "peer_id"},
-	{"fleet_device_resources", "device_id"},
-	{"fleet_compliance", "device_id"},
-	{"device_passwords", "device_id"},
-	{"device_response_actions", "device_id"},
-	{"device_response_state", "device_id"},
-	{"device_response_auto", "device_id"},
 }
 
 // deviceConfigKeys are the server_config keys of the device id.

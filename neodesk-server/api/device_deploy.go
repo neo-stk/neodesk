@@ -353,8 +353,8 @@ func (s *Server) auditDeployRefusal(clientIP, id, reason string, tok *db.DeviceT
 func deployUUIDMatches(stored string, uuid []byte) bool {
 	stored = strings.TrimSpace(stored)
 	return stored != "" && (strings.EqualFold(stored, rendezvousUUIDHex(uuid)) ||
-		sameRegisteredUUID(stored, string(uuid)) ||
-		sameRegisteredUUID(stored, base64.StdEncoding.EncodeToString(uuid)))
+		db.SameUUID(stored, string(uuid)) ||
+		db.SameUUID(stored, base64.StdEncoding.EncodeToString(uuid)))
 }
 
 // rendezvousUUIDHex is the uuid as the signal server stores it from a

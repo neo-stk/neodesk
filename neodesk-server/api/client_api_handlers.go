@@ -1189,7 +1189,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// A heartbeat in the device's signed envelope proves more: it is
 	// answered as for an unknown device when the envelope does not open,
 	// and told that the device is banned only after it opened.
-	if len(body.NeoDeskEnvelope) == 0 && !sameRegisteredUUID(peer.UUID, body.UUID) {
+	if len(body.NeoDeskEnvelope) == 0 && !db.SameUUID(peer.UUID, body.UUID) {
 		writeJSON(w, http.StatusOK, map[string]any{"modified_at": s.clientBrandingModifiedAt()})
 		return
 	}
@@ -1810,7 +1810,7 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 		// approval.
 		s.notePendingSysinfo(deviceID, body.UUID, truncate(body.Hostname, 255), truncate(osValue, 255), truncate(body.Version, 64))
 	}
-	if err != nil || peer == nil || !sameRegisteredUUID(peer.UUID, body.UUID) {
+	if err != nil || peer == nil || !db.SameUUID(peer.UUID, body.UUID) {
 		writeText(w, "ID_NOT_FOUND")
 		return
 	}
@@ -1911,7 +1911,7 @@ func (s *Server) notePendingSysinfo(deviceID, uuid, hostname, osValue, version s
 		return
 	}
 	registered, _ := request[pendingRegisterUUIDField].(string)
-	if !sameRegisteredUUID(registered, uuid) {
+	if !db.SameUUID(registered, uuid) {
 		return
 	}
 	changed := false

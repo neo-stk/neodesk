@@ -1260,7 +1260,7 @@ func requestQueuedFor(queued pendingDeployEntry, req *EnrollmentRequest) queuedF
 		return queuedForUnknown
 	}
 	sent := strings.TrimSpace(req.UUID)
-	if storedUUID != "" && (sent == "" || !sameDeviceUUID(storedUUID, sent) && !sameRegisteredUUID(storedUUID, sent)) {
+	if storedUUID != "" && (sent == "" || !sameDeviceUUID(storedUUID, sent) && !db.SameUUID(storedUUID, sent)) {
 		return queuedForAnotherComputer
 	}
 	if registerUUID != "" && (sent == "" || !deployUUIDMatches(registerUUID, []byte(sent))) {
