@@ -132,11 +132,6 @@ func newHandlers(d *kit.Deps) *handlers {
 	return &handlers{d: d, log: d.Log, links: passwordlinks.New(d.Store, nil), life: lifecycle.New(d.Store, nil), notices: securitymail.New(d)}
 }
 
-// answer sends a JSON answer written as JSON.stringify writes it.
-func answer(w http.ResponseWriter, r *http.Request, status int, v any) {
-	goapipath.WriteJSON(w, r, status, v)
-}
-
 // failure is {"success":false,"error":...}, with "code" when the refusal
 // has one.
 type failure struct {
@@ -147,19 +142,12 @@ type failure struct {
 
 // fail answers {"success":false,"error":message}.
 func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	answer(w, r, status, failure{Error: message})
+	goapipath.WriteJSON(w, r, status, failure{Error: message})
 }
 
 // failKey answers {"success":false,"error":<text of key>}.
 func failKey(w http.ResponseWriter, r *http.Request, status int, key string) {
 	fail(w, r, status, kit.T(r, key, nil))
-}
-
-// serverError logs what failed and answers 500 with the request
-// language's text for a server error.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what, err)
-	failKey(w, r, http.StatusInternalServerError, "errors.server_error")
 }
 
 // done is {"success":true}.

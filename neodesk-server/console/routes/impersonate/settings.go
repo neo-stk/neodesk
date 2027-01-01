@@ -32,11 +32,11 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.SetNoticeMail(r.Context(), on); err != nil {
-		h.serverError(w, r, "Save impersonation settings error:", err)
+		kit.ServerError(w, r, h.log, "Save impersonation settings error:", err)
 		return
 	}
 	if err := h.d.LogAction(r, "impersonation_settings_changed", "Mail people when an admin views NeoDesk as them: "+strconv.FormatBool(on)); err != nil {
-		h.serverError(w, r, "Save impersonation settings error:", err)
+		kit.ServerError(w, r, h.log, "Save impersonation settings error:", err)
 		return
 	}
 	h.settings(w, r)

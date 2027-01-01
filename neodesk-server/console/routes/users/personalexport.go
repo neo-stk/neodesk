@@ -3,6 +3,7 @@ package users
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -41,10 +43,7 @@ type person struct {
 
 // personOf reads the names of the account.
 func (h *handlers) personOf(ctx context.Context, a *account) person {
-	p := person{ID: a.ID.V, Username: a.username(), Role: a.role(), Provider: strings.ToLower(strings.TrimSpace(a.AuthProvider.Value().ToString()))}
-	if v := a.Email.Value(); v.IsString() {
-		p.Email = strings.TrimSpace(v.Str())
-	}
+	p := person{ID: a.ID.V, Username: a.username(), Email: addressOf(a), Role: a.role(), Provider: strings.ToLower(strings.TrimSpace(a.AuthProvider.Value().ToString()))}
 	if p.Provider == "undefined" || p.Provider == "null" {
 		p.Provider = ""
 	}
@@ -181,17 +180,11 @@ func (h *handlers) exportFiles(ctx context.Context, c *columns, p person, viewer
 }
 
 func pictureExt(mime string) string {
-	switch strings.ToLower(mime) {
-	case "image/png":
-		return ".png"
-	case "image/jpeg", "image/jpg":
-		return ".jpg"
-	case "image/webp":
-		return ".webp"
-	case "image/gif":
-		return ".gif"
+	mime = strings.ToLower(mime)
+	if mime == "image/jpg" {
+		mime = avatars.TypeJPEG
 	}
-	return ".bin"
+	return cmp.Or(avatars.Extensions[mime], ".bin")
 }
 
 // picture is the account's profile picture and its type, nil for none.

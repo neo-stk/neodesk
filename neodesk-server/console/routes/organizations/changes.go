@@ -22,7 +22,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if answer, ok := h.write(w, r, http.MethodPut, target, true); ok {
-		h.audit(r, "org_changed", "Organization "+orgLabel(answer, r.PathValue("id"))+" saved")
+		h.d.Note(r, h.log, "org_changed", "Organization "+orgLabel(answer, r.PathValue("id"))+" saved")
 	}
 }
 
@@ -35,7 +35,7 @@ func (h *handlers) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if answer, ok := h.write(w, r, http.MethodPost, target, true); ok {
-		h.audit(r, "org_account_created", "Organization "+h.named(r)+": account "+accountLabel(answer, jsreq.Prop(jsreq.Body(r), "username"))+" created")
+		h.d.Note(r, h.log, "org_account_created", "Organization "+h.named(r)+": account "+accountLabel(answer, jsreq.Prop(jsreq.Body(r), "username"))+" created")
 	}
 }
 
@@ -62,7 +62,7 @@ func (h *handlers) changeAccount(w http.ResponseWriter, r *http.Request) {
 	if len(fields) > 0 {
 		details += " (" + strings.Join(fields, ", ") + ")"
 	}
-	h.audit(r, "org_account_changed", details)
+	h.d.Note(r, h.log, "org_account_changed", details)
 }
 
 // deleteAccount answers DELETE /api/panel/org/{id}/users/{uid}.
@@ -73,7 +73,7 @@ func (h *handlers) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, ok := h.write(w, r, http.MethodDelete, target, false); ok {
-		h.audit(r, "org_account_deleted", "Organization "+h.named(r)+": account "+r.PathValue("uid")+" deleted")
+		h.d.Note(r, h.log, "org_account_deleted", "Organization "+h.named(r)+": account "+r.PathValue("uid")+" deleted")
 	}
 }
 
@@ -86,7 +86,7 @@ func (h *handlers) addMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if answer, ok := h.write(w, r, http.MethodPost, target, true); ok {
-		h.audit(r, "org_user_linked", "Organization "+h.named(r)+": account "+accountLabel(answer, jsreq.Prop(jsreq.Body(r), "user_id"))+" added")
+		h.d.Note(r, h.log, "org_user_linked", "Organization "+h.named(r)+": account "+accountLabel(answer, jsreq.Prop(jsreq.Body(r), "user_id"))+" added")
 	}
 }
 
@@ -106,7 +106,7 @@ func (h *handlers) setMemberRole(w http.ResponseWriter, r *http.Request) {
 		if o.Str("role") == "admin" {
 			what = " made an organization admin"
 		}
-		h.audit(r, "org_member_role_changed", "Organization "+h.named(r)+": account "+accountLabel(answer, r.PathValue("userId"))+what)
+		h.d.Note(r, h.log, "org_member_role_changed", "Organization "+h.named(r)+": account "+accountLabel(answer, r.PathValue("userId"))+what)
 	}
 }
 
@@ -119,7 +119,7 @@ func (h *handlers) saveSetting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, ok := h.write(w, r, http.MethodPut, target, true); ok {
-		h.audit(r, "org_settings_changed", "Organization "+h.named(r)+": setting "+jsreq.StringOr(jsreq.Prop(jsreq.Body(r), "key"), "?")+" saved")
+		h.d.Note(r, h.log, "org_settings_changed", "Organization "+h.named(r)+": setting "+jsreq.StringOr(jsreq.Prop(jsreq.Body(r), "key"), "?")+" saved")
 	}
 }
 
@@ -131,7 +131,7 @@ func (h *handlers) saveAddressBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, ok := h.write(w, r, http.MethodPut, target, true); ok {
-		h.audit(r, "org_address_book_changed", "Organization "+h.named(r)+": shared address book saved")
+		h.d.Note(r, h.log, "org_address_book_changed", "Organization "+h.named(r)+": shared address book saved")
 	}
 }
 

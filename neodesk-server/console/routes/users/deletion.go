@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -144,26 +145,26 @@ func (h *handlers) deletePreview(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	counts, err := h.deleteCounts(ctx, user)
 	if err != nil {
-		h.serverError(w, r, "Delete preview error:", err)
+		kit.ServerError(w, r, h.log, "Delete preview error:", err)
 		return
 	}
 	accounts, err := allAccounts(ctx, h.d.Store)
 	if err != nil {
-		h.serverError(w, r, "Delete preview error:", err)
+		kit.ServerError(w, r, h.log, "Delete preview error:", err)
 		return
 	}
 	candidates := []handoverCandidate{}
 	for _, a := range accounts {
 		ok, err := h.mayReceive(r, user, a)
 		if err != nil {
-			h.serverError(w, r, "Delete preview error:", err)
+			kit.ServerError(w, r, h.log, "Delete preview error:", err)
 			return
 		}
 		if ok {
 			candidates = append(candidates, handoverCandidate{ID: a.ID.V, Username: a.username(), Role: a.role()})
 		}
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool          `json:"success"`
 		Data    deletePreview `json:"data"`
 	}{true, deletePreview{
@@ -184,7 +185,7 @@ func (h *handlers) deletable(w http.ResponseWriter, r *http.Request) *account {
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Delete user error:", err)
+		kit.ServerError(w, r, h.log, "Delete user error:", err)
 		return nil
 	}
 	if user == nil {
@@ -196,14 +197,14 @@ func (h *handlers) deletable(w http.ResponseWriter, r *http.Request) *account {
 		return nil
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Delete user error:", err)
+		kit.ServerError(w, r, h.log, "Delete user error:", err)
 		return nil
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
 		return nil
 	}
 	if last, err := isLastSuperAdmin(ctx, h.d.Store, user.ID.V, user.role(), h.now()); err != nil {
-		h.serverError(w, r, "Delete user error:", err)
+		kit.ServerError(w, r, h.log, "Delete user error:", err)
 		return nil
 	} else if last {
 		failKey(w, r, http.StatusBadRequest, "users.last_admin")
@@ -225,7 +226,7 @@ func (h *handlers) handoverTarget(w http.ResponseWriter, r *http.Request, from *
 	}
 	to, err := accountByID(r.Context(), h.d.Store, float64(id))
 	if err != nil {
-		h.serverError(w, r, "Delete user error:", err)
+		kit.ServerError(w, r, h.log, "Delete user error:", err)
 		return nil, false
 	}
 	if to == nil {
@@ -234,7 +235,7 @@ func (h *handlers) handoverTarget(w http.ResponseWriter, r *http.Request, from *
 	}
 	ok, err := h.mayReceive(r, from, to)
 	if err != nil {
-		h.serverError(w, r, "Delete user error:", err)
+		kit.ServerError(w, r, h.log, "Delete user error:", err)
 		return nil, false
 	}
 	if !ok {
@@ -281,7 +282,7 @@ func (h *handlers) handOver(r *http.Request, from, to *account) (handedOver, err
 				}
 			}
 			if len(kept) == 0 {
-				if _, err := h.d.AdminTokens.Revoke(ctx, tok.ID, callerName(r)); err != nil {
+				if _, err := h.d.AdminTokens.Revoke(ctx, tok.ID, kit.UserName(r)); err != nil {
 					return moved, err
 				}
 				moved.tokensRevoked++
@@ -347,7 +348,7 @@ func (h *handlers) leftovers(r *http.Request, user *account) error {
 		}
 		for _, tok := range tokens {
 			if tok.RevokedAt.IsZero() {
-				if _, err := h.d.AdminTokens.Revoke(ctx, tok.ID, callerName(r)); err != nil {
+				if _, err := h.d.AdminTokens.Revoke(ctx, tok.ID, kit.UserName(r)); err != nil {
 					return err
 				}
 			}
@@ -387,12 +388,4 @@ func (h *handlers) leftovers(r *http.Request, user *account) error {
 		}
 	}
 	return nil
-}
-
-// callerName is the signed-in account's username.
-func callerName(r *http.Request) string {
-	if u := kit.User(r); u != nil {
-		return u.Username
-	}
-	return ""
 }

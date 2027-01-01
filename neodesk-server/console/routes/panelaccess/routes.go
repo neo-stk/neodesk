@@ -12,7 +12,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 type handlers struct {
@@ -44,14 +43,6 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	kit.Fail(w, r, status, err.Error())
-}
-
-// audit writes the audit entry of a stored policy. The policy is stored
-// by then, so a failed entry is logged and the save still answers.
-func (h *handlers) audit(r *http.Request, action, details string) {
-	if err := h.d.LogAction(r, action, details); err != nil {
-		h.log.Error("Panel access audit entry failed:", err)
-	}
 }
 
 // catalog answers GET /api/panel/access/catalog.
@@ -124,7 +115,7 @@ func (h *handlers) user(w http.ResponseWriter, r *http.Request) {
 	}
 	out := userPolicy{UserID: user.ID}
 	var err error
-	subject := jsreq.String(float64(user.ID))
+	subject := strconv.FormatInt(user.ID, 10)
 	if out.Sections, err = h.d.Access.PanelAccessPolicies(r.Context(), access.SubjectUser, subject); err == nil {
 		if out.Features, err = h.d.Access.ClientFeatureRows(r.Context(), access.SubjectUser, subject); err == nil {
 			out.Effective, err = h.d.Access.ResolveForUser(r.Context(), *user)
@@ -243,7 +234,7 @@ func (h *handlers) saveUser(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, refusal(err))
 		return
 	}
-	subject := jsreq.String(float64(user.ID))
+	subject := strconv.FormatInt(user.ID, 10)
 	sections, features, err := submitted(r)
 	if err != nil {
 		h.fail(w, r, err)
@@ -260,7 +251,7 @@ func (h *handlers) saveUser(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, err := h.d.Access.SavePolicy(r.Context(), access.SubjectUser, subject, sections, features)
 	if err == nil {
-		h.audit(r, "user_access_policy_updated", "Updated access policy for user "+subject)
+		h.d.Note(r, h.log, "user_access_policy_updated", "Updated access policy for user "+subject)
 	}
 	out := userPolicy{UserID: user.ID, Sections: saved.Sections, Features: saved.Features}
 	if err == nil {
@@ -357,7 +348,7 @@ func (h *handlers) saveGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	saved, err := h.d.Access.SavePolicy(r.Context(), access.SubjectGroup, guid, sections, features)
 	if err == nil {
-		h.audit(r, "user_group_access_policy_updated", "Updated access policy for group "+guid)
+		h.d.Note(r, h.log, "user_group_access_policy_updated", "Updated access policy for group "+guid)
 	}
 	out := groupPolicy{GroupGUID: guid, Sections: saved.Sections, Features: saved.Features}
 	if err == nil {

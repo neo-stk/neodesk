@@ -1,16 +1,16 @@
 package users
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passwordlinks"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/accountmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/emailchange"
 )
 
@@ -64,19 +64,15 @@ func (h *handlers) changer() *emailchange.Changer {
 
 // targetOf is the account as the changer needs it.
 func targetOf(a *account) emailchange.Target {
-	email := ""
-	if v := a.Email.Value(); v.IsString() {
-		email = strings.TrimSpace(v.Str())
-	}
 	provider, _ := providerOf(a)
-	return emailchange.Target{ID: a.ID.V, Username: a.username(), Email: email, Provider: provider}
+	return emailchange.Target{ID: a.ID.V, Username: a.username(), Email: addressOf(a), Provider: provider}
 }
 
 // changeRefusal turns the changer's refusal into the group's reply.
 func changeRefusal(r *http.Request, err error) error {
 	var refusal *emailchange.Refusal
 	if errors.As(err, &refusal) {
-		return sayCode(refusal.Status, refusal.Code, kit.T(r, refusal.Key, kit.Vars(varPairs(refusal.Vars)...)))
+		return sayCode(refusal.Status, refusal.Code, kit.T(r, refusal.Key, kit.VarsOf(refusal.Vars)))
 	}
 	return err
 }
@@ -91,7 +87,7 @@ func partlyRefused(r *http.Request, err error, saved []string) error {
 	if len(saved) == 0 || !errors.As(err, &refusal) || refusal.Code == "" {
 		return nil
 	}
-	why := kit.T(r, refusal.Key, kit.Vars(varPairs(refusal.Vars)...))
+	why := kit.T(r, refusal.Key, kit.VarsOf(refusal.Vars))
 	return sayPartly(refusal.Status, refusal.Code, emailchange.RestSaved(r, why), saved)
 }
 
@@ -99,21 +95,13 @@ func partlyRefused(r *http.Request, err error, saved []string) error {
 // the order the update writes them.
 var updateFields = []string{"username", "role", "password", "group_guids", "folder_ids", "peer_ids", "strategy_guid", "disabled", "totp_enabled", "expires_at", "inactive_exempt"}
 
-func varPairs(vars map[string]any) []any {
-	out := make([]any, 0, 2*len(vars))
-	for k, v := range vars {
-		out = append(out, k, v)
-	}
-	return out
-}
-
 // answerChange answers a request about the address: the address now and
 // the one that waits for its confirmation.
 func (h *handlers) answerChange(w http.ResponseWriter, r *http.Request, user *account) {
 	ctx := r.Context()
 	current, err := accountByID(ctx, h.d.Store, float64(user.ID.V))
 	if err != nil {
-		h.serverError(w, r, "Email change error:", err)
+		kit.ServerError(w, r, h.log, "Email change error:", err)
 		return
 	}
 	if current == nil {
@@ -121,24 +109,17 @@ func (h *handlers) answerChange(w http.ResponseWriter, r *http.Request, user *ac
 	}
 	pending, err := h.life.PendingEmail(ctx, user.ID.V)
 	if err != nil {
-		h.serverError(w, r, "Email change error:", err)
+		kit.ServerError(w, r, h.log, "Email change error:", err)
 		return
 	}
 	t := targetOf(current)
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, map[string]any{
-		"email": t.Email, "auth_provider": orLocal(t.Provider), "email_pending": pendingOf(pending),
-		"mail_ready": accountmail.Ready(ctx, h.d),
+		"email": t.Email, "auth_provider": cmp.Or(t.Provider, "local"), "email_pending": pendingOf(pending),
+		"mail_ready": h.d.Mail.Ready(ctx),
 	}})
-}
-
-func orLocal(p string) string {
-	if p == "" {
-		return "local"
-	}
-	return p
 }
 
 // accountFor loads the account of the path for a change of its address:
@@ -151,7 +132,7 @@ func (h *handlers) accountFor(w http.ResponseWriter, r *http.Request) *account {
 	}
 	user, err := accountByID(r.Context(), h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Email change error:", err)
+		kit.ServerError(w, r, h.log, "Email change error:", err)
 		return nil
 	}
 	if user == nil {
@@ -159,7 +140,7 @@ func (h *handlers) accountFor(w http.ResponseWriter, r *http.Request) *account {
 		return nil
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Email change error:", err)
+		kit.ServerError(w, r, h.log, "Email change error:", err)
 		return nil
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
@@ -172,7 +153,7 @@ func (h *handlers) accountFor(w http.ResponseWriter, r *http.Request) *account {
 func (h *handlers) ownAccount(w http.ResponseWriter, r *http.Request) *account {
 	user, err := accountByID(r.Context(), h.d.Store, float64(kit.UserID(r)))
 	if err != nil {
-		h.serverError(w, r, "Email change error:", err)
+		kit.ServerError(w, r, h.log, "Email change error:", err)
 		return nil
 	}
 	if user == nil {
@@ -187,7 +168,7 @@ func (h *handlers) changeFailed(w http.ResponseWriter, r *http.Request, err erro
 	if sent(w, r, changeRefusal(r, err)) {
 		return
 	}
-	h.serverError(w, r, "Email change error:", err)
+	kit.ServerError(w, r, h.log, "Email change error:", err)
 }
 
 // cancelEmailChange answers DELETE /api/users/{id}/email-change.

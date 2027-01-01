@@ -1,14 +1,13 @@
 package impersonate
 
 import (
-	"context"
 	"net/http"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/impersonation"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -25,25 +24,7 @@ const (
 // cleanReason is the reason as one line: control characters and runs of
 // white space become one space, and it is cut at maxReason characters.
 func cleanReason(raw string) string {
-	var b strings.Builder
-	space := false
-	for _, c := range raw {
-		if unicode.IsSpace(c) || unicode.IsControl(c) {
-			space = b.Len() > 0
-			continue
-		}
-		// Format characters (bidi overrides, zero-width spaces) could make
-		// the reason read differently in the audit log and the mail
-		if unicode.Is(unicode.Cf, c) {
-			continue
-		}
-		if space {
-			b.WriteByte(' ')
-			space = false
-		}
-		b.WriteRune(c)
-	}
-	out := b.String()
+	out := auditlog.OneLine(raw)
 	if utf8.RuneCountInString(out) > maxReason {
 		out = string([]rune(out)[:maxReason])
 	}
@@ -60,16 +41,6 @@ func byToken(r *http.Request) bool {
 var refusedToken = &impersonation.Refusal{Code: "impersonation_token", Key: "impersonation.refused_token",
 	English: "API tokens and the command line can't sign in as other accounts. Use the console in a browser."}
 
-// proof is how the admin proves to be the admin when starting
-// (console/stepup): the password of a local account, the two-factor code
-// when two-factor sign-in is on. An account of a directory or single
-// sign-on has no console password; it needs two-factor sign-in.
-type proof = stepup.Needs
-
-func (h *handlers) proofOf(ctx context.Context, admin *authn.Account) (proof, error) {
-	return stepup.NeedsOf(ctx, h.d.Authn, admin)
-}
-
 // checkAnswer is the answer of GET /api/users/{id}/impersonation.
 type checkAnswer struct {
 	Success bool      `json:"success"`
@@ -82,8 +53,11 @@ type checkData struct {
 	Code     string `json:"code,omitempty"`
 	Error    string `json:"error,omitempty"`
 	Username string `json:"username"`
-	// Needs is what the start asks for.
-	Needs proof `json:"needs"`
+	// Needs is what the start asks for, how the admin proves to be the
+	// admin: the password of a local account, the two-factor code when
+	// two-factor sign-in is on. An account of a directory or single
+	// sign-on has no console password; it needs two-factor sign-in.
+	Needs stepup.Needs `json:"needs"`
 	// Minutes is how long it lasts, MaxMinutes how long at most.
 	Minutes    int `json:"minutes"`
 	MaxMinutes int `json:"max_minutes"`
@@ -94,7 +68,7 @@ type checkData struct {
 // check answers GET /api/users/{id}/impersonation: whether the caller may
 // view the console as the account, and what the start asks for.
 func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, r, http.StatusBadRequest, "", "Invalid user ID")
 		return
@@ -104,16 +78,16 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 	if done {
 		return
 	}
-	needs, err := h.proofOf(ctx, admin)
+	needs, err := stepup.NeedsOf(ctx, h.d.Authn, admin)
 	if err != nil {
-		h.serverError(w, r, "Impersonation check error:", err)
+		kit.ServerError(w, r, h.log, "Impersonation check error:", err)
 		return
 	}
 	data := checkData{Username: target.Username, Needs: needs,
 		Minutes: int(impersonation.Period.Minutes()), MaxMinutes: int(impersonation.MaxPeriod.Minutes())}
 	why, err := h.mayStart(r, admin, target)
 	if err != nil {
-		h.serverError(w, r, "Impersonation check error:", err)
+		kit.ServerError(w, r, h.log, "Impersonation check error:", err)
 		return
 	}
 	if why != nil {
@@ -124,7 +98,7 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 	if h.svc.NoticeMail(ctx) {
 		to, err := h.emailOf(ctx, target.ID.V)
 		if err != nil {
-			h.serverError(w, r, "Impersonation check error:", err)
+			kit.ServerError(w, r, h.log, "Impersonation check error:", err)
 			return
 		}
 		data.NoticeMail = to != ""
@@ -138,12 +112,12 @@ func (h *handlers) accounts(w http.ResponseWriter, r *http.Request, id int64) (a
 	ctx := r.Context()
 	admin, err := h.svc.Account(ctx, kit.ActorID(r))
 	if err != nil {
-		h.serverError(w, r, "Impersonation error:", err)
+		kit.ServerError(w, r, h.log, "Impersonation error:", err)
 		return nil, nil, true
 	}
 	target, err = h.svc.Account(ctx, id)
 	if err != nil {
-		h.serverError(w, r, "Impersonation error:", err)
+		kit.ServerError(w, r, h.log, "Impersonation error:", err)
 		return nil, nil, true
 	}
 	if admin == nil || target == nil {
@@ -164,7 +138,7 @@ func (h *handlers) mayStart(r *http.Request, admin, target *authn.Account) (*imp
 		return &impersonation.Refusal{Code: "impersonation_active", Key: "impersonation.refused_active",
 			English: "You are viewing NeoDesk as another account already. Stop that first."}, nil
 	}
-	needs, err := h.proofOf(r.Context(), admin)
+	needs, err := stepup.NeedsOf(r.Context(), h.d.Authn, admin)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +178,7 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, http.StatusForbidden, refusedToken)
 		return
 	}
-	id, ok := pathID(r)
+	id, ok := kit.PathID(r)
 	if !ok {
 		fail(w, r, http.StatusBadRequest, "", "Invalid user ID")
 		return
@@ -215,7 +189,7 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 	}
 	why, err := h.mayStart(r, admin, target)
 	if err != nil {
-		h.serverError(w, r, "Impersonation start error:", err)
+		kit.ServerError(w, r, h.log, "Impersonation start error:", err)
 		return
 	}
 	if why != nil {
@@ -238,7 +212,7 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 	imp := session.Impersonation{Reason: reason, StartedAt: now.UnixMilli(), ExpiresAt: now.Add(impersonation.Period).UnixMilli()}
 	user := session.User{ID: target.ID.V, Username: target.Username, Role: target.Role.String, PreferredLanguage: target.PreferredLanguage.String}
 	if err := h.d.Sessions.Impersonate(w, r, user, imp); err != nil {
-		h.serverError(w, r, "Impersonation start error:", err)
+		kit.ServerError(w, r, h.log, "Impersonation start error:", err)
 		return
 	}
 	h.svc.Audit(r, admin.ID.V, target.ID.V, impersonation.ActionStarted, "Viewed NeoDesk as "+target.Username+" for: "+reason)
@@ -254,7 +228,7 @@ func (h *handlers) proven(w http.ResponseWriter, r *http.Request, admin *authn.A
 	codeText, _ := code.Str()
 	res, err := stepup.Check(r.Context(), h.d.Authn, admin, kit.ClientIP(r), passwordText, strings.TrimSpace(codeText))
 	if err != nil {
-		h.serverError(w, r, "Impersonation start error:", err)
+		kit.ServerError(w, r, h.log, "Impersonation start error:", err)
 		return false
 	}
 	switch res.Reason {

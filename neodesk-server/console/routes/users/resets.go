@@ -5,7 +5,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passwordlinks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 )
@@ -25,7 +27,7 @@ func (h *handlers) sendResetLink(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Reset link error:", err)
+		kit.ServerError(w, r, h.log, "Reset link error:", err)
 		return
 	}
 	if user == nil {
@@ -33,7 +35,7 @@ func (h *handlers) sendResetLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Reset link error:", err)
+		kit.ServerError(w, r, h.log, "Reset link error:", err)
 		return
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
@@ -50,11 +52,11 @@ func (h *handlers) sendResetLink(w http.ResponseWriter, r *http.Request) {
 	expires, err := h.mailResetLink(r, user)
 	if err != nil {
 		if !sent(w, r, err) {
-			h.serverError(w, r, "Reset link error:", err)
+			kit.ServerError(w, r, h.log, "Reset link error:", err)
 		}
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, map[string]string{"expires_at": httpx.ISOTime(expires)}})
@@ -107,7 +109,7 @@ func (h *handlers) cancelResetLink(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Cancel reset link error:", err)
+		kit.ServerError(w, r, h.log, "Cancel reset link error:", err)
 		return
 	}
 	if user == nil {
@@ -115,7 +117,7 @@ func (h *handlers) cancelResetLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Cancel reset link error:", err)
+		kit.ServerError(w, r, h.log, "Cancel reset link error:", err)
 		return
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
@@ -123,7 +125,7 @@ func (h *handlers) cancelResetLink(w http.ResponseWriter, r *http.Request) {
 	}
 	cancelled, err := h.links.CancelReset(ctx, user.ID.V)
 	if err != nil {
-		h.serverError(w, r, "Cancel reset link error:", err)
+		kit.ServerError(w, r, h.log, "Cancel reset link error:", err)
 		return
 	}
 	if !cancelled {
@@ -131,8 +133,8 @@ func (h *handlers) cancelResetLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.d.LogAccountAction(r, user.ID.V, "password_reset_cancelled", "Cancelled the password reset link of user: "+user.username()); err != nil {
-		h.serverError(w, r, "Cancel reset link error:", err)
+		kit.ServerError(w, r, h.log, "Cancel reset link error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }

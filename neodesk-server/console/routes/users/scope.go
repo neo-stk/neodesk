@@ -165,7 +165,7 @@ func (h *handlers) effectiveScope(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Effective scope error:", err)
+		kit.ServerError(w, r, h.log, "Effective scope error:", err)
 		return
 	}
 	if user == nil {
@@ -175,10 +175,10 @@ func (h *handlers) effectiveScope(w http.ResponseWriter, r *http.Request) {
 	devices := devicegroups.ScopeDevices(h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{}))
 	count, err := h.d.Access.CountEffectiveScope(ctx, &access.ScopeUser{ID: user.ID.V, Username: user.username(), Role: user.role()}, devices)
 	if err != nil {
-		h.serverError(w, r, "Effective scope error:", err)
+		kit.ServerError(w, r, h.log, "Effective scope error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool              `json:"success"`
 		Data    access.ScopeCount `json:"data"`
 	}{true, count})
@@ -196,7 +196,7 @@ func (h *handlers) apiUserID(w http.ResponseWriter, r *http.Request) (string, bo
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Resolve user organizations error:", err)
+		kit.ServerError(w, r, h.log, "Resolve user organizations error:", err)
 		return "", false
 	}
 	if user == nil {

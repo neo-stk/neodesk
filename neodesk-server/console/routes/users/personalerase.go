@@ -182,9 +182,11 @@ func anonymiseAudit(ctx context.Context, c *columns, p person) (int64, error) {
 		return 0, c.err
 	}
 	target := c.has(ctx, "audit_log", "target_user_id")
+	column := "NULL"
 	where := []string{`user_id = ?`}
 	args := []any{p.ID}
 	if target {
+		column = "target_user_id"
 		where = append(where, `target_user_id = ?`)
 		args = append(args, p.ID)
 	}
@@ -195,7 +197,7 @@ func anonymiseAudit(ctx context.Context, c *columns, p person) (int64, error) {
 			args = append(args, "%"+store.EscapeLike(strings.ToLower(n))+"%")
 		}
 	}
-	rows, err := c.q.Query(ctx, `SELECT id, details, user_id, `+pick(target, "target_user_id", "NULL")+` FROM audit_log WHERE `+strings.Join(where, " OR "), args...)
+	rows, err := c.q.Query(ctx, `SELECT id, details, user_id, `+column+` FROM audit_log WHERE `+strings.Join(where, " OR "), args...)
 	if err != nil {
 		return 0, fmt.Errorf("audit log of %d: %w", p.ID, err)
 	}
@@ -325,13 +327,6 @@ func anonymiseConnected(ctx context.Context, c *columns, p person) (int64, error
 		}
 	}
 	return int64(len(changed)), nil
-}
-
-func pick(ok bool, yes, no string) string {
-	if ok {
-		return yes
-	}
-	return no
 }
 
 // anonymiseTickets keeps the tickets and comments without the person.

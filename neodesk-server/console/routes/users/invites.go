@@ -3,7 +3,6 @@ package users
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"net/http"
 	"regexp"
 	"slices"
@@ -12,11 +11,13 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passwordlinks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/emailchange"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 )
 
@@ -26,7 +27,7 @@ import (
 
 // mailReady reports whether the console has SMTP settings to send with.
 func (h *handlers) mailReady(ctx context.Context) bool {
-	return h.d.Mail != nil && h.d.Mail.LoadSMTPConfig(ctx) != nil
+	return h.d.Mail.Ready(ctx)
 }
 
 // consoleBase is the address people reach the console at: the configured
@@ -37,33 +38,7 @@ func (h *handlers) consoleBase(r *http.Request) string {
 			return base
 		}
 	}
-	scheme := "http"
-	if kit.Secure(r) {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
-}
-
-// senderName is the signed-in account's first and last name, else its
-// username.
-func (h *handlers) senderName(r *http.Request) string {
-	fallback := ""
-	if u := kit.User(r); u != nil {
-		fallback = u.Username
-	}
-	return people.NameOf(r.Context(), h.d.Store, kit.UserID(r), fallback)
-}
-
-// senderEmail is the signed-in account's address, for replies.
-func (h *handlers) senderEmail(r *http.Request) string {
-	var email sql.NullString
-	if h.d.Store == nil || kit.UserID(r) == 0 {
-		return ""
-	}
-	if err := h.d.Store.QueryRow(r.Context(), `SELECT email FROM users WHERE id = ?`, kit.UserID(r)).Scan(&email); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(email.String)
+	return kit.Origin(r)
 }
 
 // sendLink makes a new link of the purpose for the account, which ends
@@ -73,11 +48,7 @@ func (h *handlers) senderEmail(r *http.Request) string {
 // whether the mail server took the mail, and until when the link works.
 func (h *handlers) sendLink(r *http.Request, userID int64, username, to, purpose, language string) (bool, time.Time, error) {
 	ctx := r.Context()
-	by := ""
-	if u := kit.User(r); u != nil {
-		by = u.Username
-	}
-	token, expires, err := h.links.Issue(ctx, userID, purpose, by)
+	token, expires, err := h.links.Issue(ctx, userID, purpose, kit.UserName(r))
 	if err != nil {
 		return false, time.Time{}, err
 	}
@@ -90,7 +61,7 @@ func (h *handlers) sendLink(r *http.Request, userID int64, username, to, purpose
 	brand.Host = brandmail.HostOf(base)
 	m := passwordlinks.BuildMail(t, passwordlinks.MailFacts{
 		Purpose: purpose, Lang: lang, Link: passwordlinks.SetPasswordLink(base, token), Username: username,
-		Sender: h.senderName(r), SenderEmail: h.senderEmail(r), Expires: expires, Reader: zone, Branding: brand,
+		Sender: emailchange.SenderName(r, h.d), SenderEmail: people.EmailOf(r.Context(), h.d.Store, kit.UserID(r)), Expires: expires, Reader: zone, Branding: brand,
 	})
 	m.Host = brand.Host
 	sent, err := h.d.Mail.SendEmail(ctx, mail.Email{To: []string{to}, Mail: m})
@@ -140,7 +111,7 @@ func (h *handlers) resendInvite(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Resend invite error:", err)
+		kit.ServerError(w, r, h.log, "Resend invite error:", err)
 		return
 	}
 	if user == nil {
@@ -148,16 +119,13 @@ func (h *handlers) resendInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Resend invite error:", err)
+		kit.ServerError(w, r, h.log, "Resend invite error:", err)
 		return
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
 		return
 	}
-	email := ""
-	if v := user.Email.Value(); v.IsString() {
-		email = strings.TrimSpace(v.Str())
-	}
+	email := addressOf(user)
 	switch {
 	case !isLocalAccount(user):
 		failKey(w, r, http.StatusBadRequest, "users.link_local_only")
@@ -174,7 +142,7 @@ func (h *handlers) resendInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	delivered, _, err := h.sendLink(r, user.ID.V, user.username(), email, passwordlinks.PurposeInvite, "")
 	if err != nil {
-		h.serverError(w, r, "Resend invite error:", err)
+		kit.ServerError(w, r, h.log, "Resend invite error:", err)
 		return
 	}
 	if !delivered {
@@ -182,10 +150,10 @@ func (h *handlers) resendInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.d.LogAccountAction(r, user.ID.V, "user_invite_sent", "Sent an invite to user: "+user.username()); err != nil {
-		h.serverError(w, r, "Resend invite error:", err)
+		kit.ServerError(w, r, h.log, "Resend invite error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 // isLocalAccount reports whether the account signs in with a password of
@@ -208,7 +176,7 @@ type pendingInvite struct {
 func (h *handlers) invites(w http.ResponseWriter, r *http.Request) {
 	pending, err := h.links.Invites(r.Context())
 	if err != nil {
-		h.serverError(w, r, "List invites error:", err)
+		kit.ServerError(w, r, h.log, "List invites error:", err)
 		return
 	}
 	out := make([]pendingInvite, 0, len(pending))
@@ -216,7 +184,7 @@ func (h *handlers) invites(w http.ResponseWriter, r *http.Request) {
 		out = append(out, pendingInvite{UserID: id, ExpiresAt: httpx.ISOTime(inv.ExpiresAt), Expired: inv.Expired})
 	}
 	slices.SortFunc(out, func(a, b pendingInvite) int { return cmp.Compare(a.UserID, b.UserID) })
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, map[string]any{"invites": out, "mail_ready": h.mailReady(r.Context())}})
@@ -236,7 +204,7 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Revoke invite error:", err)
+		kit.ServerError(w, r, h.log, "Revoke invite error:", err)
 		return
 	}
 	if user == nil {
@@ -244,7 +212,7 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Revoke invite error:", err)
+		kit.ServerError(w, r, h.log, "Revoke invite error:", err)
 		return
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
@@ -252,7 +220,7 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	pending, err := h.links.Invites(ctx)
 	if err != nil {
-		h.serverError(w, r, "Revoke invite error:", err)
+		kit.ServerError(w, r, h.log, "Revoke invite error:", err)
 		return
 	}
 	if _, invited := pending[user.ID.V]; !invited || user.signedIn() || isSessionAccount(r, user.ID.V) {
@@ -260,19 +228,19 @@ func (h *handlers) revokeInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if last, err := isLastSuperAdmin(ctx, h.d.Store, user.ID.V, user.role(), h.now()); err != nil {
-		h.serverError(w, r, "Revoke invite error:", err)
+		kit.ServerError(w, r, h.log, "Revoke invite error:", err)
 		return
 	} else if last {
 		failKey(w, r, http.StatusBadRequest, "users.last_super_admin")
 		return
 	}
 	if err := h.wipe(r, user); err != nil {
-		h.serverError(w, r, "Revoke invite error:", err)
+		kit.ServerError(w, r, h.log, "Revoke invite error:", err)
 		return
 	}
 	if err := h.d.LogAccountAction(r, user.ID.V, "user_invite_revoked", "Withdrew the invite of user "+user.username()+" and deleted the account, which never signed in"); err != nil {
-		h.serverError(w, r, "Revoke invite error:", err)
+		kit.ServerError(w, r, h.log, "Revoke invite error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }

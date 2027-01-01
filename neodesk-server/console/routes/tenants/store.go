@@ -11,12 +11,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
-// The queries take request values as they came (jsbind.Value) and bind
-// them as the old console's driver for the database did. So a tenant id
-// that is not a whole number finds nothing on SQLite and is an error on
-// PostgreSQL, and a text field given a number holds "5.0" on SQLite and
-// "5" on PostgreSQL.
-
 // tenant is a row of tenants, in the order of the table's columns.
 type tenant struct {
 	ID           jsbind.Cell      `json:"id"`

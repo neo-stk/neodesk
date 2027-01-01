@@ -182,7 +182,7 @@ func (h *handlers) runBulk(w http.ResponseWriter, r *http.Request, a bulkAction)
 	if a.prepare != nil {
 		if err := a.prepare(r); err != nil {
 			if !sent(w, r, err) {
-				h.serverError(w, r, a.what+" error:", err)
+				kit.ServerError(w, r, h.log, a.what+" error:", err)
 			}
 			return
 		}
@@ -214,7 +214,7 @@ func (h *handlers) runBulk(w http.ResponseWriter, r *http.Request, a bulkAction)
 		}
 		results = append(results, res)
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool       `json:"success"`
 		Data    bulkAnswer `json:"data"`
 	}{true, bulkAnswer{Results: results, DryRun: dry}})

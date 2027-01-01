@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	authroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 
@@ -25,7 +26,7 @@ func (h *handlers) sessionTarget(w http.ResponseWriter, r *http.Request, write b
 	}
 	user, err := accountByID(r.Context(), h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "User sessions error:", err)
+		kit.ServerError(w, r, h.log, "User sessions error:", err)
 		return nil, false
 	}
 	if user == nil {
@@ -34,7 +35,7 @@ func (h *handlers) sessionTarget(w http.ResponseWriter, r *http.Request, write b
 	}
 	if write {
 		if ok, err := h.mayChange(r, user); err != nil {
-			h.serverError(w, r, "User sessions error:", err)
+			kit.ServerError(w, r, h.log, "User sessions error:", err)
 			return nil, false
 		} else if !ok {
 			sent(w, r, errRoleAboveOwn)
@@ -63,10 +64,10 @@ func (h *handlers) userSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := authroutes.ListDevices(r, h.d.Sessions, user.ID.V, callerSession(r))
 	if err != nil {
-		h.serverError(w, r, "User sessions error:", err)
+		kit.ServerError(w, r, h.log, "User sessions error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, list)
+	goapipath.WriteJSON(w, r, http.StatusOK, list)
 }
 
 // endUserSession answers DELETE /api/users/{id}/sessions/{sessionId}. The
@@ -82,10 +83,10 @@ func (h *handlers) endUserSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.auditEndedByAdmin(r, user, d); err != nil {
-		h.serverError(w, r, "User sessions error:", err)
+		kit.ServerError(w, r, h.log, "User sessions error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 type endedSessions struct {
@@ -107,16 +108,16 @@ func (h *handlers) endUserSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	ended, err := h.d.Sessions.EndDevices(r.Context(), user.ID.V, keep, session.ReasonEndedByAdmin)
 	if err != nil {
-		h.serverError(w, r, "User sessions error:", err)
+		kit.ServerError(w, r, h.log, "User sessions error:", err)
 		return
 	}
 	for _, d := range ended {
 		if err := h.auditEndedByAdmin(r, user, d); err != nil {
-			h.serverError(w, r, "User sessions error:", err)
+			kit.ServerError(w, r, h.log, "User sessions error:", err)
 			return
 		}
 	}
-	answer(w, r, http.StatusOK, endedSessions{Success: true, Ended: len(ended)})
+	goapipath.WriteJSON(w, r, http.StatusOK, endedSessions{Success: true, Ended: len(ended)})
 }
 
 // auditEndedByAdmin notes who ended whose session: the entry belongs to

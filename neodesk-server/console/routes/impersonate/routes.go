@@ -17,7 +17,6 @@ package impersonate
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -41,7 +40,7 @@ func Register(d *kit.Deps) {
 	// that leaves an admin's Users at read takes Sign in as away. Extend
 	// and stop belong to no section, so whoever is viewing can get back.
 	r.SectionLevel("users", access.LevelWrite).Post("/api/users/{id}/impersonate", h.start, d.RequireAuth, may)
-	r.Get("/api/impersonation", h.status, d.RequireAuth)
+	r.Get("/api/impersonation", h.answerStatus, d.RequireAuth)
 	r.Post("/api/impersonation/extend", h.extend, d.RequireAuth)
 	r.Post("/api/impersonation/stop", h.stop, d.RequireAuth)
 	server := d.RequirePermission(auth.PermServerConfig)
@@ -49,15 +48,9 @@ func Register(d *kit.Deps) {
 	r.Put("/api/settings/impersonation", h.saveSettings, d.RequireAuth, server)
 }
 
-// failure is {"success":false,"error":...,"code":...}.
-type failure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-	Code    string `json:"code,omitempty"`
-}
-
+// fail is kit.FailCode, the code in front of the text.
 func fail(w http.ResponseWriter, r *http.Request, status int, code, message string) {
-	kit.JSON(w, r, status, failure{Error: message, Code: code})
+	kit.FailCode(w, r, status, message, code)
 }
 
 // failKey answers with the text of a language key, english when the
@@ -75,15 +68,4 @@ func (h *handlers) text(r *http.Request, key, english string, vars ...any) strin
 
 func (h *handlers) refuse(w http.ResponseWriter, r *http.Request, status int, why *impersonation.Refusal) {
 	fail(w, r, status, why.Code, why.Text(kit.Lang(r), h.d.I18n.Bundle))
-}
-
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what, err)
-	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
-}
-
-// pathID is the {id} of the path as a positive number.
-func pathID(r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	return id, err == nil && id > 0
 }

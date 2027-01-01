@@ -9,10 +9,13 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // Importing accounts from a CSV file (importcsv.go reads it), permission
@@ -114,7 +117,7 @@ func (h *handlers) checkImport(r *http.Request, plan *importPlan) error {
 		switch {
 		case row.Username == "":
 			problem(row, "users.import_username_missing")
-		case !usernamePattern.MatchString(row.Username):
+		case !db.ValidUsername(row.Username):
 			problem(row, "users.invalid_username")
 		case names[name]:
 			problem(row, "users.import_username_taken")
@@ -141,12 +144,12 @@ func (h *handlers) checkImport(r *http.Request, plan *importPlan) error {
 			emailLine[email] = row.Line
 		}
 		// Names
-		if jsLength(row.FirstName) > maxImportName || jsLength(row.LastName) > maxImportName {
+		if jsreq.Length(row.FirstName) > maxImportName || jsreq.Length(row.LastName) > maxImportName {
 			problem(row, "users.import_name_too_long", "max", maxImportName)
 		}
 		// Role
 		role := importRole(row.Role)
-		if !assignable(role) {
+		if !auth.ValidRole(role) {
 			problem(row, "users.import_role_unknown", "role", row.Role)
 		} else {
 			ok, known := mayGive[role]
@@ -265,7 +268,7 @@ func (h *handlers) importPreview(w http.ResponseWriter, r *http.Request) {
 	plan, err := h.planImport(r)
 	if err != nil {
 		if !sent(w, r, err) {
-			h.serverError(w, r, "Import preview error:", err)
+			kit.ServerError(w, r, h.log, "Import preview error:", err)
 		}
 		return
 	}
@@ -275,7 +278,7 @@ func (h *handlers) importPreview(w http.ResponseWriter, r *http.Request) {
 			ready++
 		}
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, struct {
@@ -318,7 +321,7 @@ func (h *handlers) importUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if !sent(w, r, err) {
-			h.serverError(w, r, "Import error:", err)
+			kit.ServerError(w, r, h.log, "Import error:", err)
 		}
 		return
 	}
@@ -335,7 +338,7 @@ func (h *handlers) importUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		results = append(results, res)
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, map[string]any{"results": results}})
@@ -377,11 +380,7 @@ func (h *handlers) importRow(r *http.Request, plan *importPlan, row importRow, r
 		}
 		body["password"] = password
 	}
-	raw, err := json.Marshal(body)
-	if err != nil {
-		res.Outcome, res.Error = h.failedOne(r, "Import", err)
-		return
-	}
+	raw, _ := json.Marshal(body) // only texts
 	// The names and the language go in before the invite, which is
 	// written in the language
 	extra := func(ctx context.Context, id int64) error {

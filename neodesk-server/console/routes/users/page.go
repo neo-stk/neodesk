@@ -1,6 +1,7 @@
 package users
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
@@ -145,7 +147,7 @@ func (h *handlers) pageTarget(w http.ResponseWriter, r *http.Request, what strin
 	}
 	user, err := accountByID(r.Context(), h.d.Store, id)
 	if err != nil {
-		h.serverError(w, r, what, err)
+		kit.ServerError(w, r, h.log, what, err)
 		return nil, false
 	}
 	if user == nil {
@@ -165,10 +167,10 @@ func (h *handlers) one(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.pageAccountOf(r, user)
 	if err != nil {
-		h.serverError(w, r, "Get user error:", err)
+		kit.ServerError(w, r, h.log, "Get user error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool         `json:"success"`
 		Data    *pageAccount `json:"data"`
 	}{true, out})
@@ -253,7 +255,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Save profile error:", err)
+		kit.ServerError(w, r, h.log, "Save profile error:", err)
 		return
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
@@ -321,7 +323,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	first, last, phone, _, err := profileOf(ctx, h.d.Store, user.ID.V)
 	if err != nil {
-		h.serverError(w, r, "Save profile error:", err)
+		kit.ServerError(w, r, h.log, "Save profile error:", err)
 		return
 	}
 	before := people.Name(first, last, user.username())
@@ -340,7 +342,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 			phone = v
 		}
 		if _, err := h.d.Store.Exec(ctx, `UPDATE users SET first_name = ?, last_name = ?, phone = ? WHERE id = ?`, first, last, phone, user.ID.V); err != nil {
-			h.serverError(w, r, "Save profile error:", err)
+			kit.ServerError(w, r, h.log, "Save profile error:", err)
 			return
 		}
 		if after := people.Name(first, last, user.username()); after != before {
@@ -353,16 +355,16 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if zoneGiven {
 		if err := people.SetTimeZone(ctx, h.d.Store, user.ID.V, zone); err != nil {
-			h.serverError(w, r, "Save profile error:", err)
+			kit.ServerError(w, r, h.log, "Save profile error:", err)
 			return
 		}
 		if zone != beforeZone {
-			changes = append(changes, "time zone from "+orNone(beforeZone)+" to "+orNone(zone))
+			changes = append(changes, "time zone from "+cmp.Or(beforeZone, "none")+" to "+cmp.Or(zone, "none"))
 		}
 	}
 	if v, ok := choices["formats"]; ok {
 		if err := people.SetFormats(ctx, h.d.Store, user.ID.V, v); err != nil {
-			h.serverError(w, r, "Save profile error:", err)
+			kit.ServerError(w, r, h.log, "Save profile error:", err)
 			return
 		}
 		if v != beforePrefs.Formats {
@@ -371,7 +373,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if v, ok := choices["clock"]; ok {
 		if err := people.SetClock(ctx, h.d.Store, user.ID.V, v); err != nil {
-			h.serverError(w, r, "Save profile error:", err)
+			kit.ServerError(w, r, h.log, "Save profile error:", err)
 			return
 		}
 		if v != beforePrefs.Clock {
@@ -380,26 +382,19 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(changes) > 0 {
 		if err := h.d.LogAccountAction(r, user.ID.V, "user_profile_changed", "Changed the profile of "+user.username()+": "+strings.Join(changes, "; ")); err != nil {
-			h.serverError(w, r, "Save profile error:", err)
+			kit.ServerError(w, r, h.log, "Save profile error:", err)
 			return
 		}
 	}
 	out, err := h.pageAccountOf(r, user)
 	if err != nil {
-		h.serverError(w, r, "Save profile error:", err)
+		kit.ServerError(w, r, h.log, "Save profile error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool         `json:"success"`
 		Data    *pageAccount `json:"data"`
 	}{true, out})
-}
-
-func orNone(s string) string {
-	if s == "" {
-		return "none"
-	}
-	return s
 }
 
 // ---- Activity ----
@@ -446,7 +441,7 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := h.d.AuditView(r)
 	if err != nil {
-		h.serverError(w, r, "User activity error:", err)
+		kit.ServerError(w, r, h.log, "User activity error:", err)
 		return
 	}
 	id := user.ID.V
@@ -462,7 +457,7 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 		 ORDER BY a.id DESC
 		 LIMIT ?`, append(append([]any{id, id}, args...), limit)...)
 	if err != nil {
-		h.serverError(w, r, "User activity error:", err)
+		kit.ServerError(w, r, h.log, "User activity error:", err)
 		return
 	}
 	defer rows.Close()
@@ -472,7 +467,7 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 		var actorID, targetID int64
 		var actor, actorName, target, targetName string
 		if err := rows.Scan(&e.ID, &e.Action, &e.At, &e.Details, &e.IP, &actorID, &actor, &actorName, &targetID, &target, &targetName); err != nil {
-			h.serverError(w, r, "User activity error:", err)
+			kit.ServerError(w, r, h.log, "User activity error:", err)
 			return
 		}
 		if view.Limited() {
@@ -483,10 +478,10 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 		list = append(list, e)
 	}
 	if err := rows.Err(); err != nil {
-		h.serverError(w, r, "User activity error:", err)
+		kit.ServerError(w, r, h.log, "User activity error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool `json:"success"`
 		Data    any  `json:"data"`
 	}{true, map[string]any{"entries": list}})

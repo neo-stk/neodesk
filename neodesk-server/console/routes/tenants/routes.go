@@ -1,10 +1,8 @@
 // Package tenants holds the tenant routes under /api/tenants: tenants,
 // and the devices and users assigned to them.
 //
-// The routes take what the request gives them without checking its type
-// and leave the rest to the database, so an answer can depend on the
-// database: an id that is not a whole number is "not found" on SQLite and
-// an error on PostgreSQL. Package jsbind keeps both behaviours.
+// A member of a wrong type is refused with 400, and an id that is not a
+// whole number is "not found" on both databases.
 package tenants
 
 import (
@@ -59,15 +57,6 @@ func Register(d *kit.Deps) {
 	r.Get("/{id}/stats", h.stats, d.RequireAuth, requireAdmin)
 }
 
-// failure is the group's error answer: {"error":"..."}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
 // done is {"ok":true} or {"ok":false}.
 type done struct {
 	OK bool `json:"ok"`
@@ -86,7 +75,7 @@ func requireAdmin(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		fail(w, r, http.StatusForbidden, "Admin access required")
+		kit.FailText(w, r, http.StatusForbidden, "Admin access required")
 	})
 }
 
@@ -124,7 +113,7 @@ func pathID(r *http.Request, name string, part int) (id jsbind.Value, ok bool) {
 func tenantFromPath(w http.ResponseWriter, r *http.Request, message string) (jsbind.Value, bool) {
 	id, ok := pathID(r, "id", tenantPart)
 	if !ok {
-		fail(w, r, http.StatusNotFound, message)
+		kit.FailText(w, r, http.StatusNotFound, message)
 	}
 	return id, ok
 }
@@ -134,7 +123,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	tenants, err := listTenants(r.Context(), h.db)
 	if err != nil {
 		h.log.Error("GET / error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch tenants")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch tenants")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, tenants)
@@ -149,11 +138,11 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	t, err := tenantByID(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("GET /:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch tenant")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch tenant")
 		return
 	}
 	if t == nil {
-		fail(w, r, http.StatusNotFound, "Tenant not found")
+		kit.FailText(w, r, http.StatusNotFound, "Tenant not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, t)
@@ -180,7 +169,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	name, isText := body.String("name")
 	name = jsbind.Trim(name)
 	if !isText || name == "" {
-		fail(w, r, http.StatusBadRequest, "Tenant name is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Tenant name is required")
 		return
 	}
 	if !checkMembers(w, r, true) {
@@ -198,10 +187,10 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.log.Error("POST / error:", err)
 		if isUniqueViolation(err) {
-			fail(w, r, http.StatusConflict, "Tenant slug already exists")
+			kit.FailText(w, r, http.StatusConflict, "Tenant slug already exists")
 			return
 		}
-		fail(w, r, http.StatusInternalServerError, "Failed to create tenant")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to create tenant")
 		return
 	}
 	h.audit(r, "tenant_created", "Tenant "+t.Name+" ("+t.ID.Value().ToString()+") created")
@@ -225,13 +214,13 @@ func checkMembers(w http.ResponseWriter, r *http.Request, creating bool) bool {
 			ok = v.IsUndefined() || (v.IsNull() && creating) || wholeNumber(v)
 		}
 		if !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid "+member)
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+member)
 			return false
 		}
 	}
 	if active := jsbind.Of(body.Get("active")); !creating && !active.IsUndefined() {
-		if _, ok := flag(active); !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid active")
+		if _, ok := active.Flag(); !ok {
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid active")
 			return false
 		}
 	}
@@ -243,18 +232,6 @@ func checkMembers(w http.ResponseWriter, r *http.Request, creating bool) bool {
 func wholeNumber(v jsbind.Value) bool {
 	n := v.ToNumber()
 	return v.IsNumber() && n >= 0 && n <= math.MaxInt32 && n == math.Trunc(n)
-}
-
-// flag reads a flag from a body: true or false, also written 1 or 0. A
-// text has quotes in its JSON, so "true" as text is no flag.
-func flag(v jsbind.Value) (on, ok bool) {
-	switch v.JSON() {
-	case "true", "1":
-		return true, true
-	case "false", "0":
-		return false, true
-	}
-	return false, false
 }
 
 // isUniqueViolation reports whether err is a unique constraint the write
@@ -284,13 +261,13 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	existing, err := tenantByID(r.Context(), h.db, id)
 	if err == nil && existing == nil {
-		fail(w, r, http.StatusNotFound, "Tenant not found")
+		kit.FailText(w, r, http.StatusNotFound, "Tenant not found")
 		return
 	}
 	if err == nil {
 		body := kit.Body(r)
 		if name, isText := body.String("name"); body.Has("name") && (!isText || jsbind.Trim(name) == "") {
-			fail(w, r, http.StatusBadRequest, "Tenant name is required")
+			kit.FailText(w, r, http.StatusBadRequest, "Tenant name is required")
 			return
 		}
 		if !checkMembers(w, r, false) {
@@ -302,12 +279,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		updated, err = updateTenant(r.Context(), h.db, id, h.changes(r))
 	}
 	if isUniqueViolation(err) {
-		fail(w, r, http.StatusConflict, "Tenant slug already exists")
+		kit.FailText(w, r, http.StatusConflict, "Tenant slug already exists")
 		return
 	}
 	if err != nil {
 		h.log.Error("PATCH /:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to update tenant")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to update tenant")
 		return
 	}
 	if updated != nil {
@@ -340,7 +317,7 @@ func (h *handlers) changes(r *http.Request) []tenantChange {
 		}
 	}
 	if body.Has("active") {
-		active, _ := flag(jsbind.Of(body.Get("active")))
+		active, _ := jsbind.Of(body.Get("active")).Flag()
 		value := jsbind.Bool(active)
 		if !h.db.IsPostgres() {
 			value = jsbind.Number(0)
@@ -366,11 +343,11 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	ok, err := deleteTenant(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("DELETE /:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to delete tenant")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to delete tenant")
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Tenant not found")
+		kit.FailText(w, r, http.StatusNotFound, "Tenant not found")
 		return
 	}
 	h.audit(r, "tenant_deleted", "Tenant "+name+" deleted")
@@ -387,7 +364,7 @@ func (h *handlers) devices(w http.ResponseWriter, r *http.Request) {
 	devices, err := tenantDevices(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("GET /:id/devices error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch tenant devices")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch tenant devices")
 		return
 	}
 	h.markOnline(r.Context(), devices)
@@ -431,35 +408,35 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := tenantByID(r.Context(), h.db, id)
 	if err == nil && t == nil {
-		fail(w, r, http.StatusNotFound, "Tenant not found")
+		kit.FailText(w, r, http.StatusNotFound, "Tenant not found")
 		return
 	}
 	if err != nil {
 		h.log.Error("POST /:id/devices error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to assign devices")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to assign devices")
 		return
 	}
 	ids, problem := deviceIDs(kit.Body(r).Get("device_ids"), kit.Body(r).Get("device_id"))
 	if problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	for _, device := range ids {
 		peer, err := h.api.FindPeer(r.Context(), device)
 		if err != nil {
 			h.log.Error("POST /:id/devices error:", err)
-			fail(w, r, http.StatusInternalServerError, "Failed to assign devices")
+			kit.FailText(w, r, http.StatusInternalServerError, "Failed to assign devices")
 			return
 		}
 		if peer == nil {
-			fail(w, r, http.StatusBadRequest, "Unknown device")
+			kit.FailText(w, r, http.StatusBadRequest, "Unknown device")
 			return
 		}
 	}
 	count, err := assignDevices(r.Context(), h.db, id, ids)
 	if err != nil {
 		h.log.Error("POST /:id/devices error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to assign devices")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to assign devices")
 		return
 	}
 	if count > 0 {
@@ -512,11 +489,11 @@ func (h *handlers) removeDevice(w http.ResponseWriter, r *http.Request) {
 	ok, err := removeDevice(r.Context(), h.db, id, r.PathValue("deviceId"))
 	if err != nil {
 		h.log.Error("DELETE /:id/devices/:deviceId error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to remove device")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to remove device")
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Assignment not found")
+		kit.FailText(w, r, http.StatusNotFound, "Assignment not found")
 		return
 	}
 	h.audit(kit.ForDevice(r, r.PathValue("deviceId")), "tenant_device_removed", "Tenant "+id.ToString()+": device "+r.PathValue("deviceId")+" removed")
@@ -532,7 +509,7 @@ func (h *handlers) users(w http.ResponseWriter, r *http.Request) {
 	users, err := tenantUsers(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("GET /:id/users error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch tenant users")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch tenant users")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, users)
@@ -545,7 +522,7 @@ func (h *handlers) users(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) assignUser(w http.ResponseWriter, r *http.Request) {
 	userID := jsbind.Of(kit.Body(r).Get("user_id"))
 	if !userID.Truthy() {
-		fail(w, r, http.StatusBadRequest, "user_id required")
+		kit.FailText(w, r, http.StatusBadRequest, "user_id required")
 		return
 	}
 	id, found := tenantFromPath(w, r, "Tenant not found")
@@ -554,11 +531,11 @@ func (h *handlers) assignUser(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := tenantByID(r.Context(), h.db, id)
 	if err == nil && t == nil {
-		fail(w, r, http.StatusNotFound, "Tenant not found")
+		kit.FailText(w, r, http.StatusNotFound, "Tenant not found")
 		return
 	}
 	if n := userID.ToNumber(); err == nil && (!userID.IsNumber() || n < 1 || n > math.MaxInt32 || n != math.Trunc(n)) {
-		fail(w, r, http.StatusBadRequest, "Invalid user_id")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid user_id")
 		return
 	}
 	var known bool
@@ -566,7 +543,7 @@ func (h *handlers) assignUser(w http.ResponseWriter, r *http.Request) {
 		known, err = userExists(r.Context(), h.db, userID)
 	}
 	if err == nil && !known {
-		fail(w, r, http.StatusBadRequest, "Unknown user")
+		kit.FailText(w, r, http.StatusBadRequest, "Unknown user")
 		return
 	}
 	if err == nil {
@@ -574,7 +551,7 @@ func (h *handlers) assignUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.log.Error("POST /:id/users error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to assign user")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to assign user")
 		return
 	}
 	h.audit(r, "tenant_user_assigned", "Tenant "+t.Name+" ("+id.ToString()+"): account "+userID.ToString()+" assigned")
@@ -586,7 +563,7 @@ func (h *handlers) removeUser(w http.ResponseWriter, r *http.Request) {
 	id, ok := tenantFromPath(w, r, "Assignment not found")
 	userID, userOK := pathID(r, "userId", userPart)
 	if ok && !userOK {
-		fail(w, r, http.StatusNotFound, "Assignment not found")
+		kit.FailText(w, r, http.StatusNotFound, "Assignment not found")
 	}
 	if !ok || !userOK {
 		return
@@ -594,11 +571,11 @@ func (h *handlers) removeUser(w http.ResponseWriter, r *http.Request) {
 	ok, err := removeUser(r.Context(), h.db, id, userID)
 	if err != nil {
 		h.log.Error("DELETE /:id/users/:userId error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to remove user")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to remove user")
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Assignment not found")
+		kit.FailText(w, r, http.StatusNotFound, "Assignment not found")
 		return
 	}
 	h.audit(r, "tenant_user_removed", "Tenant "+id.ToString()+": account "+userID.ToString()+" removed")
@@ -622,7 +599,7 @@ func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := tenantByID(r.Context(), h.db, tenantID)
 	if err == nil && t == nil {
-		fail(w, r, http.StatusNotFound, "Tenant not found")
+		kit.FailText(w, r, http.StatusNotFound, "Tenant not found")
 		return
 	}
 	var devices []tenantDevice
@@ -635,7 +612,7 @@ func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.log.Error("GET /:id/stats error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch tenant stats")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch tenant stats")
 		return
 	}
 	h.markOnline(r.Context(), devices)

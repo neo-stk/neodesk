@@ -43,7 +43,7 @@ func (p *Provisioning) load(r *http.Request, id int64) (*account, error) {
 	// for tokens that hold fewer permissions than their account is about
 	// handing out roles, which SCIM never does, so the check runs without
 	// the token
-	ok, err := p.h.d.Access.MayChangeAccount(context.Background(), kit.UserID(r), callerRole(r),
+	ok, err := p.h.d.Access.MayChangeAccount(context.Background(), kit.UserID(r), kit.UserRole(r),
 		access.PolicyUser{ID: user.ID.V, Role: user.role()})
 	if err != nil {
 		return nil, err
@@ -78,7 +78,7 @@ func (p *Provisioning) MayChangeMembers(r *http.Request, ids []int64) (names []s
 		if user == nil {
 			continue
 		}
-		ok, err := p.h.d.Access.MayGiveRole(context.Background(), callerRole(r), user.role())
+		ok, err := p.h.d.Access.MayGiveRole(context.Background(), kit.UserRole(r), user.role())
 		if err != nil {
 			return nil, err
 		}
@@ -129,7 +129,7 @@ func (p *Provisioning) revokeTokens(r *http.Request, id int64) error {
 	}
 	for _, tok := range tokens {
 		if tok.RevokedAt.IsZero() {
-			if _, err := p.h.d.AdminTokens.Revoke(r.Context(), tok.ID, callerName(r)); err != nil {
+			if _, err := p.h.d.AdminTokens.Revoke(r.Context(), tok.ID, kit.UserName(r)); err != nil {
 				return err
 			}
 		}

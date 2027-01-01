@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
@@ -48,39 +48,23 @@ const (
 )
 
 // pdRefusal is why an export or an erasure is refused: the API's code,
-// the language key of the text and the English text when the language
-// files have none.
+// and the language key of the text.
 type pdRefusal struct {
-	status  int
-	code    string
-	key     string
-	english string
+	status    int
+	code, key string
 }
 
-func (f *pdRefusal) text(r *http.Request) string {
-	if t := kit.T(r, f.key, nil); t != f.key {
-		return t
-	}
-	return f.english
-}
+func (f *pdRefusal) text(r *http.Request) string { return kit.T(r, f.key, nil) }
 
 var (
-	pdToken = &pdRefusal{http.StatusForbidden, "personal_data_token", "personal_data.refused_token",
-		"Exporting or erasing personal data needs a person in the console who confirms with their password. API tokens and the command line can't do it; use the console in a browser."}
-	pdImpersonating = &pdRefusal{http.StatusForbidden, "personal_data_impersonating", "personal_data.refused_impersonating",
-		"You are viewing NeoDesk as another account. Stop that first."}
-	pdNeedsTwoFactor = &pdRefusal{http.StatusForbidden, "personal_data_needs_two_factor", "personal_data.refused_needs_two_factor",
-		"Your account signs in through a directory or single sign-on, so the console can't check your password. Turn on two-factor sign-in to export or erase personal data."}
-	pdSelf = &pdRefusal{http.StatusBadRequest, "personal_data_self", "personal_data.refused_self",
-		"You can't erase your own account."}
-	pdLastAdmin = &pdRefusal{http.StatusBadRequest, "personal_data_last_admin", "personal_data.refused_last_admin",
-		"This is the last Super admin that can sign in. Give another account the Super admin role first."}
-	pdRoleAbove = &pdRefusal{http.StatusForbidden, "personal_data_role_above_own", "personal_data.refused_role_above_own",
-		"This account has more rights than yours."}
-	pdHeld = &pdRefusal{http.StatusConflict, "personal_data_held", "personal_data.refused_held",
-		"Recordings of this account's sessions are under legal hold. Lift the hold or wait until it ends, then erase the account."}
-	pdChoice = &pdRefusal{http.StatusBadRequest, "personal_data_recordings_choice", "personal_data.recordings_choice_required",
-		"Choose whether the recordings of the account's sessions are deleted or kept without the name."}
+	pdToken          = &pdRefusal{http.StatusForbidden, "personal_data_token", "personal_data.refused_token"}
+	pdImpersonating  = &pdRefusal{http.StatusForbidden, "personal_data_impersonating", "personal_data.refused_impersonating"}
+	pdNeedsTwoFactor = &pdRefusal{http.StatusForbidden, "personal_data_needs_two_factor", "personal_data.refused_needs_two_factor"}
+	pdSelf           = &pdRefusal{http.StatusBadRequest, "personal_data_self", "personal_data.refused_self"}
+	pdLastAdmin      = &pdRefusal{http.StatusBadRequest, "personal_data_last_admin", "personal_data.refused_last_admin"}
+	pdRoleAbove      = &pdRefusal{http.StatusForbidden, "personal_data_role_above_own", "personal_data.refused_role_above_own"}
+	pdHeld           = &pdRefusal{http.StatusConflict, "personal_data_held", "personal_data.refused_held"}
+	pdChoice         = &pdRefusal{http.StatusBadRequest, "personal_data_recordings_choice", "personal_data.recordings_choice_required"}
 )
 
 // pdFailure is the answer of a refusal.
@@ -92,7 +76,7 @@ type pdFailure struct {
 }
 
 func (h *handlers) refusePD(w http.ResponseWriter, r *http.Request, why *pdRefusal) {
-	answer(w, r, why.status, pdFailure{Error: why.text(r), Code: why.code})
+	goapipath.WriteJSON(w, r, why.status, pdFailure{Error: why.text(r), Code: why.code})
 }
 
 // byToken reports whether an API token (or anything else that is no
@@ -118,10 +102,6 @@ type heldRecording struct {
 // heldOf are the recordings of the list that are under legal hold
 // (recordings.Service.Held), the oldest first.
 func (h *handlers) heldOf(ctx context.Context, list []*recordings.Recording) ([]heldRecording, error) {
-	out := []heldRecording{}
-	if len(list) == 0 || h.d.Recordings == nil {
-		return out, nil
-	}
 	ids := make([]string, len(list))
 	for i, r := range list {
 		ids[i] = r.ID
@@ -169,7 +149,7 @@ func (h *handlers) pdLoad(w http.ResponseWriter, r *http.Request) (*pdTarget, bo
 	ctx := r.Context()
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Personal data error:", err)
+		kit.ServerError(w, r, h.log, "Personal data error:", err)
 		return nil, true
 	}
 	if user == nil {
@@ -179,13 +159,13 @@ func (h *handlers) pdLoad(w http.ResponseWriter, r *http.Request) (*pdTarget, bo
 	t := &pdTarget{user: user, person: h.personOf(ctx, user)}
 	if id := kit.UserID(r); id != 0 {
 		if t.caller, err = h.d.Authn.UserByID(ctx, id); err != nil {
-			h.serverError(w, r, "Personal data error:", err)
+			kit.ServerError(w, r, h.log, "Personal data error:", err)
 			return nil, true
 		}
 	}
 	if t.caller != nil {
 		if t.needs, err = stepup.NeedsOf(ctx, h.d.Authn, t.caller); err != nil {
-			h.serverError(w, r, "Personal data error:", err)
+			kit.ServerError(w, r, h.log, "Personal data error:", err)
 			return nil, true
 		}
 	}
@@ -329,17 +309,17 @@ func (h *handlers) personalData(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	exportWhy, err := h.mayExport(r, t)
 	if err != nil {
-		h.serverError(w, r, "Personal data error:", err)
+		kit.ServerError(w, r, h.log, "Personal data error:", err)
 		return
 	}
 	eraseWhy, err := h.mayErase(r, t)
 	if err != nil {
-		h.serverError(w, r, "Personal data error:", err)
+		kit.ServerError(w, r, h.log, "Personal data error:", err)
 		return
 	}
 	recs, held, err := h.recordingsOf(ctx, t.person.ID)
 	if err != nil {
-		h.serverError(w, r, "Personal data error:", err)
+		kit.ServerError(w, r, h.log, "Personal data error:", err)
 		return
 	}
 	if eraseWhy == nil && len(held) > 0 {
@@ -347,14 +327,14 @@ func (h *handlers) personalData(w http.ResponseWriter, r *http.Request) {
 	}
 	counts, err := h.erasureCounts(ctx, t.person, len(recs))
 	if err != nil {
-		h.serverError(w, r, "Personal data error:", err)
+		kit.ServerError(w, r, h.log, "Personal data error:", err)
 		return
 	}
 	provider := t.person.Provider
 	if provider == "local" {
 		provider = ""
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool    `json:"success"`
 		Data    pdCheck `json:"data"`
 	}{true, pdCheck{ID: t.person.ID, Username: t.person.Username, Needs: t.needs, Export: allowedOf(r, exportWhy),
@@ -380,7 +360,7 @@ func (h *handlers) recordingsOf(ctx context.Context, id int64) ([]*recordings.Re
 func (h *handlers) proven(w http.ResponseWriter, r *http.Request, caller *authn.Account, password, code string) bool {
 	res, err := stepup.Check(r.Context(), h.d.Authn, caller, kit.ClientIP(r), password, strings.TrimSpace(code))
 	if err != nil {
-		h.serverError(w, r, "Personal data error:", err)
+		kit.ServerError(w, r, h.log, "Personal data error:", err)
 		return false
 	}
 	var why *pdRefusal
@@ -388,23 +368,24 @@ func (h *handlers) proven(w http.ResponseWriter, r *http.Request, caller *authn.
 	case "":
 		return true
 	case stepup.PasswordRequired:
-		why = &pdRefusal{http.StatusBadRequest, "personal_data_password_required", "personal_data.password_required", "Enter your password."}
+		why = &pdRefusal{http.StatusBadRequest, "personal_data_password_required", "personal_data.password_required"}
 	case stepup.CodeRequired:
-		why = &pdRefusal{http.StatusBadRequest, "personal_data_code_required", "personal_data.code_required", "Enter the code from your authenticator app."}
+		why = &pdRefusal{http.StatusBadRequest, "personal_data_code_required", "personal_data.code_required"}
 	case stepup.WrongPassword:
 		// 400, not 401: the caller is still signed in
-		why = &pdRefusal{http.StatusBadRequest, "personal_data_wrong_password", "personal_data.wrong_password", "That is not your password."}
+		why = &pdRefusal{http.StatusBadRequest, "personal_data_wrong_password", "personal_data.wrong_password"}
 	case stepup.WrongCode:
-		why = &pdRefusal{http.StatusBadRequest, "personal_data_wrong_code", "personal_data.wrong_code", "That code is not right. Enter the current code from your authenticator app."}
+		why = &pdRefusal{http.StatusBadRequest, "personal_data_wrong_code", "personal_data.wrong_code"}
 	case stepup.Locked:
 		w.Header().Set("Retry-After", strconv.FormatInt(res.RetryAfter, 10))
-		answer(w, r, http.StatusTooManyRequests, pdFailure{Error: kit.T(r, "auth.too_many_attempts", nil), Code: "account_locked"})
+		goapipath.WriteJSON(w, r, http.StatusTooManyRequests, pdFailure{Error: kit.T(r, "auth.too_many_attempts", nil), Code: "account_locked"})
 		return false
 	case stepup.TooManyCodes:
 		stepup.Refuse(w, r, h.d.Authn, caller, res)
 		return false
 	default:
-		why = &pdRefusal{http.StatusBadRequest, res.Reason, "", res.Reason}
+		kit.ServerError(w, r, h.log, "Personal data error:", errors.New(res.Reason))
+		return false
 	}
 	h.refusePD(w, r, why)
 	return false
@@ -440,7 +421,7 @@ func (h *handlers) exportPersonalData(w http.ResponseWriter, r *http.Request) {
 	}
 	why, err := h.mayExport(r, t)
 	if err != nil {
-		h.serverError(w, r, "Personal data export error:", err)
+		kit.ServerError(w, r, h.log, "Personal data export error:", err)
 		return
 	}
 	if why != nil {
@@ -453,12 +434,12 @@ func (h *handlers) exportPersonalData(w http.ResponseWriter, r *http.Request) {
 	}
 	zipped, err := h.buildExport(r.Context(), t.person, fieldroutes.ViewerOf(h.d, r), kit.ActorID(r), h.now())
 	if err != nil {
-		h.serverError(w, r, "Personal data export error:", err)
+		kit.ServerError(w, r, h.log, "Personal data export error:", err)
 		return
 	}
 	if err := h.d.LogAccountAction(r, t.person.ID, "personal_data_exported",
 		fmt.Sprintf("Exported the personal data of account %d", t.person.ID)); err != nil {
-		h.serverError(w, r, "Personal data export error:", err)
+		kit.ServerError(w, r, h.log, "Personal data export error:", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
@@ -485,7 +466,7 @@ func (h *handlers) erase(w http.ResponseWriter, r *http.Request) {
 	}
 	why, err := h.mayErase(r, t)
 	if err != nil {
-		h.serverError(w, r, "Erase account error:", err)
+		kit.ServerError(w, r, h.log, "Erase account error:", err)
 		return
 	}
 	if why != nil {
@@ -501,11 +482,11 @@ func (h *handlers) erase(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	_, held, err := h.recordingsOf(ctx, t.person.ID)
 	if err != nil {
-		h.serverError(w, r, "Erase account error:", err)
+		kit.ServerError(w, r, h.log, "Erase account error:", err)
 		return
 	}
 	if len(held) > 0 {
-		answer(w, r, pdHeld.status, pdFailure{Error: pdHeld.text(r), Code: pdHeld.code, Held: held})
+		goapipath.WriteJSON(w, r, pdHeld.status, pdFailure{Error: pdHeld.text(r), Code: pdHeld.code, Held: held})
 		return
 	}
 	if !h.proven(w, r, t.caller, body.Password, body.Code) {
@@ -518,14 +499,14 @@ func (h *handlers) erase(w http.ResponseWriter, r *http.Request) {
 	var heldErr *recordings.HeldError
 	if errors.As(err, &heldErr) {
 		// A hold came after the check above
-		answer(w, r, pdHeld.status, pdFailure{Error: pdHeld.text(r), Code: pdHeld.code, Held: listHeld(heldErr.Held)})
+		goapipath.WriteJSON(w, r, pdHeld.status, pdFailure{Error: pdHeld.text(r), Code: pdHeld.code, Held: listHeld(heldErr.Held)})
 		return
 	}
 	if err != nil {
-		h.serverError(w, r, "Erase account error:", err)
+		kit.ServerError(w, r, h.log, "Erase account error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, struct {
+	goapipath.WriteJSON(w, r, http.StatusOK, struct {
 		Success bool   `json:"success"`
 		Data    erased `json:"data"`
 	}{true, out})
@@ -582,10 +563,10 @@ func (h *handlers) eraseChecked(r *http.Request, t *pdTarget, choice string) (er
 	return out, h.d.LogAccountAction(r, p.ID, "user_erased", details)
 }
 
-// chatFilesDir is the chat's folder of files (routes/chat FilesDir).
+// chatFilesDir is the chat's folder of files (config.Config.ChatFilesDir).
 func chatFilesDir(d *kit.Deps) string {
 	if d.Config == nil || d.Config.ConsoleDir == "" {
 		return ""
 	}
-	return filepath.Join(d.Config.ConsoleDir, "data", "chat-files")
+	return d.Config.ChatFilesDir()
 }

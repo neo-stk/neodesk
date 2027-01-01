@@ -61,7 +61,7 @@ func sweepInactive(ctx context.Context, d *kit.Deps, life *lifecycle.Store, acco
 	if err != nil {
 		return err
 	}
-	mailReady := accountmail.Ready(ctx, d)
+	mailReady := d.Mail.Ready(ctx)
 	limit := time.Duration(days) * 24 * time.Hour
 	for _, a := range accounts {
 		st := states[a.ID]

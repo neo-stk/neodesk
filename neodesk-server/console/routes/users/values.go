@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
@@ -69,7 +70,7 @@ func say(status int, message string) error {
 // sayCode is the reply {"success":false,"error":message,"code":code}.
 func sayCode(status int, code, message string) error {
 	return &reply{status: status, message: message, write: func(w http.ResponseWriter, r *http.Request) {
-		answer(w, r, status, failure{Error: message, Code: code})
+		goapipath.WriteJSON(w, r, status, failure{Error: message, Code: code})
 	}}
 }
 
@@ -78,7 +79,7 @@ func sayCode(status int, code, message string) error {
 // {"success":false,"error":message,"code":code,"saved":[field names]}.
 func sayPartly(status int, code, message string, saved []string) error {
 	return &reply{status: status, message: message, write: func(w http.ResponseWriter, r *http.Request) {
-		answer(w, r, status, struct {
+		goapipath.WriteJSON(w, r, status, struct {
 			failure
 			Saved []string `json:"saved"`
 		}{failure{Error: message, Code: code}, saved})
@@ -159,9 +160,6 @@ func trimmedOr(v jsbind.Value, fallback string) (string, error) {
 	return jsbind.Trim(s), err
 }
 
-// jsLength is s.length in UTF-16 code units.
-func jsLength(s string) int { return jsreq.Length(s) }
-
 // pathID is parseInt(req.params.id, 10); ok is false where the routes
 // answered "Invalid user ID": NaN, zero and below.
 func pathID(r *http.Request) (id float64, ok bool) {
@@ -170,15 +168,6 @@ func pathID(r *http.Request) (id float64, ok bool) {
 }
 
 // ---- User group guids ----
-
-var groupGUIDPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]+$`)
-
-// validGroupGUID is isValidGroupGuid for text: 1 to 80 UTF-16 units of
-// letters, digits and _ . : -.
-func validGroupGUID(guid string) bool {
-	n := jsLength(guid)
-	return n > 0 && n <= 80 && groupGUIDPattern.MatchString(guid)
-}
 
 const maxGroupGUIDs = 100
 
@@ -229,7 +218,7 @@ func groupGUIDsOf(body middleware.JSONObject) (guids []string, given bool, err e
 		return nil, true, err
 	}
 	for _, guid := range guids {
-		if !validGroupGUID(guid) {
+		if !devicegroups.ValidGUID(guid) {
 			return nil, true, badRequest("Invalid user group identifier")
 		}
 	}
@@ -257,7 +246,7 @@ func normalizeEmail(v jsbind.Value) (*string, error) {
 	trimmed := jsbind.Trim(s)
 	switch {
 	case trimmed == "":
-	case jsLength(trimmed) > 200:
+	case jsreq.Length(trimmed) > 200:
 		return nil, badRequestKey("users.email_too_long")
 	case !emailPattern.MatchString(trimmed):
 		return nil, badRequestKey("users.invalid_email")

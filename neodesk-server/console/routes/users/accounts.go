@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
@@ -23,14 +24,11 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/emailchange"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-// assignable reports whether an account can be given the role here: a
-// built-in role or a custom role (auth.ValidRole).
-func assignable(role string) bool { return auth.ValidRole(role) }
-
 // validRole is VALID_USER_ROLES.has(role), with the custom roles.
-func validRole(v jsbind.Value) bool { return v.IsString() && assignable(v.Str()) }
+func validRole(v jsbind.Value) bool { return v.IsString() && auth.ValidRole(v.Str()) }
 
 // canAssignRole is canAssignUserRole: whether the caller may give an
 // account the target role (access.Service.MayGiveRole). The super admin
@@ -38,22 +36,14 @@ func validRole(v jsbind.Value) bool { return v.IsString() && assignable(v.Str())
 // guest_issuer, nobody else any; and no role is given that holds a
 // permission the caller does not hold (L387).
 func (h *handlers) canAssignRole(r *http.Request, target string) (bool, error) {
-	return h.d.Access.MayGiveRole(r.Context(), callerRole(r), target)
+	return h.d.Access.MayGiveRole(r.Context(), kit.UserRole(r), target)
 }
 
 // mayChange reports whether the caller may change, reset or delete an
 // account, its user groups included (access.Service.MayChangeAccount):
 // its own, or one whose role the caller could give.
 func (h *handlers) mayChange(r *http.Request, target *account) (bool, error) {
-	return h.d.Access.MayChangeAccount(r.Context(), kit.UserID(r), callerRole(r), access.PolicyUser{ID: target.ID.V, Role: target.role()})
-}
-
-// callerRole is req.session.user.role.
-func callerRole(r *http.Request) string {
-	if user := kit.User(r); user != nil {
-		return user.Role
-	}
-	return ""
+	return h.d.Access.MayChangeAccount(r.Context(), kit.UserID(r), kit.UserRole(r), access.PolicyUser{ID: target.ID.V, Role: target.role()})
 }
 
 // isSessionAccount reports whether the account with the id is the
@@ -188,14 +178,6 @@ type withPicture struct {
 	signInState
 }
 
-// cellOr is v || fallback for a column.
-func cellOr(c jsbind.Cell, fallback string) any {
-	if c.Value().Truthy() {
-		return c
-	}
-	return fallback
-}
-
 // totpOn reports whether the second factor is on: true, 1 or "1", the
 // forms the two databases store.
 func totpOn(c jsbind.Cell) bool {
@@ -209,7 +191,7 @@ func totpOn(c jsbind.Cell) bool {
 func (h *handlers) serialize(ctx context.Context, a *account) listedAccount {
 	out := listedAccount{
 		ID: a.ID, Username: a.Username, Role: a.Role,
-		Email: cellOr(a.Email, ""), AuthProvider: cellOr(a.AuthProvider, "local"),
+		Email: a.Email.Or(""), AuthProvider: a.AuthProvider.Or("local"),
 		CreatedAt: a.CreatedAt, LastLogin: a.LastLogin, TOTPEnabled: totpOn(a.TOTPEnabled), Disabled: a.Disabled.True(),
 		UserGroups: []string{}, FolderIDs: []int64{}, PeerGrants: []string{},
 	}
@@ -267,7 +249,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	accounts, err := allAccounts(ctx, h.d.Store)
 	if err != nil {
-		h.serverError(w, r, "Get users error:", err)
+		kit.ServerError(w, r, h.log, "Get users error:", err)
 		return
 	}
 	versions, err := h.d.Avatars.GetVersionMap(ctx)
@@ -276,22 +258,22 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	facts, err := h.readSignInFacts(r)
 	if err != nil {
-		h.serverError(w, r, "Get users error:", err)
+		kit.ServerError(w, r, h.log, "Get users error:", err)
 		return
 	}
 	pending, err := h.life.PendingEmails(ctx)
 	if err != nil {
-		h.serverError(w, r, "Get users error:", err)
+		kit.ServerError(w, r, h.log, "Get users error:", err)
 		return
 	}
 	states, err := h.life.All(ctx)
 	if err != nil {
-		h.serverError(w, r, "Get users error:", err)
+		kit.ServerError(w, r, h.log, "Get users error:", err)
 		return
 	}
 	names, err := displayNames(ctx, h.d.Store)
 	if err != nil {
-		h.serverError(w, r, "Get users error:", err)
+		kit.ServerError(w, r, h.log, "Get users error:", err)
 		return
 	}
 	now := h.now()
@@ -309,14 +291,10 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		}
 		out[i] = withPicture{listedAccount: listed, DisplayName: name, HasAvatar: has, AvatarVersion: version, signInState: facts.of(a)}
 	}
-	answer(w, r, http.StatusOK, accountList{Success: true, Data: accountListData{Users: out, Total: len(out)}})
+	goapipath.WriteJSON(w, r, http.StatusOK, accountList{Success: true, Data: accountListData{Users: out, Total: len(out)}})
 }
 
 // ---- Creating ----
-
-// usernamePattern is the form of a new account's name, the one the signal server
-// checks too: 3 to 64 letters, digits and the characters _ . @ -.
-var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_.@-]{3,64}$`)
 
 // createdAccount is the answer to a new account, with the user groups it
 // became a member of.
@@ -372,7 +350,7 @@ func (h *handlers) createWith(w http.ResponseWriter, r *http.Request, inviting b
 	}
 	created, err := h.createAccount(r, inviting, nil)
 	if err == nil {
-		answer(w, r, http.StatusOK, struct {
+		goapipath.WriteJSON(w, r, http.StatusOK, struct {
 			Success bool            `json:"success"`
 			Data    *createdAccount `json:"data"`
 		}{true, created})
@@ -426,7 +404,7 @@ func (h *handlers) createAccount(r *http.Request, inviting bool, extra func(ctx 
 	} else if !username.Truthy() || !password.Truthy() {
 		return nil, sayKey(r, http.StatusBadRequest, "users.fill_required")
 	}
-	if !username.IsString() || !usernamePattern.MatchString(username.Str()) {
+	if !username.IsString() || !db.ValidUsername(username.Str()) {
 		return nil, sayKey(r, http.StatusBadRequest, "users.invalid_username")
 	}
 	name := username.Str()
@@ -602,7 +580,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := h.updateAccount(r, userID)
 	if err == nil {
-		answer(w, r, http.StatusOK, struct {
+		goapipath.WriteJSON(w, r, http.StatusOK, struct {
 			Success bool           `json:"success"`
 			Data    *listedAccount `json:"data"`
 		}{true, updated})
@@ -818,7 +796,7 @@ func (h *handlers) updateAccount(r *http.Request, userID float64) (*listedAccoun
 // last Super admin that can sign in (last says whether the account is
 // that). nil when the role may be given.
 func (h *handlers) checkRole(r *http.Request, user *account, role jsbind.Value, last func() (bool, error)) error {
-	if isSessionAccount(r, user.ID.V) && access.IsSuperAdminRole(callerRole(r)) && !(role.IsString() && access.IsSuperAdminRole(role.Str())) {
+	if isSessionAccount(r, user.ID.V) && access.IsSuperAdminRole(kit.UserRole(r)) && !(role.IsString() && access.IsSuperAdminRole(role.Str())) {
 		return sayKey(r, http.StatusBadRequest, "users.cannot_demote_self")
 	}
 	if !validRole(role) {
@@ -940,7 +918,7 @@ func (h *handlers) checkRename(r *http.Request, user *account, next string, exte
 	if external {
 		return sayKey(r, http.StatusBadRequest, "users.provider_managed_hint")
 	}
-	if !usernamePattern.MatchString(next) {
+	if !db.ValidUsername(next) {
 		return sayKey(r, http.StatusBadRequest, "users.invalid_username")
 	}
 	taken, err := nameTakenByOther(r.Context(), h.d.Store, user.ID.V, next)
@@ -1000,10 +978,10 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.deleteChecked(r, user, to); err != nil {
-		h.serverError(w, r, "Delete user error:", err)
+		kit.ServerError(w, r, h.log, "Delete user error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 // deleteChecked deletes an account the delete checks let go, after it
@@ -1078,7 +1056,7 @@ func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 	password := member(kit.Body(r), "new_password")
 	user, err := accountByID(ctx, h.d.Store, userID)
 	if err != nil {
-		h.serverError(w, r, "Reset password error:", err)
+		kit.ServerError(w, r, h.log, "Reset password error:", err)
 		return
 	}
 	if user == nil {
@@ -1086,7 +1064,7 @@ func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ok, err := h.mayChange(r, user); err != nil {
-		h.serverError(w, r, "Reset password error:", err)
+		kit.ServerError(w, r, h.log, "Reset password error:", err)
 		return
 	} else if !ok {
 		sent(w, r, errRoleAboveOwn)
@@ -1126,7 +1104,7 @@ func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 		err = h.d.LogAccountAction(r, user.ID.V, "password_reset", "Reset password for user: "+user.username())
 	}
 	if err != nil {
-		h.serverError(w, r, "Reset password error:", err)
+		kit.ServerError(w, r, h.log, "Reset password error:", err)
 		return
 	}
 	how := securitymail.PasswordByAdmin
@@ -1134,7 +1112,7 @@ func (h *handlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 		how = securitymail.PasswordBySelf
 	}
 	h.notices.PasswordChanged(ctx, user.ID.V, how)
-	answer(w, r, http.StatusOK, done{Success: true})
+	goapipath.WriteJSON(w, r, http.StatusOK, done{Success: true})
 }
 
 // accountIDText is an account's id as the API server's paths have it.

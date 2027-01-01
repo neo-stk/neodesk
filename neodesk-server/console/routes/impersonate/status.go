@@ -41,18 +41,10 @@ type statusAnswer struct {
 	Data    statusData `json:"data"`
 }
 
-func (h *handlers) answerStatus(w http.ResponseWriter, r *http.Request) {
-	username := ""
-	if u := kit.User(r); u != nil {
-		username = u.Username
-	}
-	kit.JSON(w, r, http.StatusOK, statusAnswer{Success: true, Data: statusOf(kit.Impersonation(r), username)})
-}
-
-// status answers GET /api/impersonation: the impersonation of this
+// answerStatus answers GET /api/impersonation: the impersonation of this
 // browser, {active:false} without one.
-func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
-	h.answerStatus(w, r)
+func (h *handlers) answerStatus(w http.ResponseWriter, r *http.Request) {
+	kit.JSON(w, r, http.StatusOK, statusAnswer{Success: true, Data: statusOf(kit.Impersonation(r), kit.UserName(r))})
 }
 
 // notActive answers a request to change an impersonation that isn't
