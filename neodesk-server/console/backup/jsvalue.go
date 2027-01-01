@@ -183,18 +183,16 @@ func sqliteArgs(n int, values ...any) ([]any, error) {
 	return args, nil
 }
 
-// pgArg binds a value as node-postgres did: NULL for null and undefined,
-// the bytes of a Buffer, an array literal for an array, the JSON text of
-// an object, and the text of everything else.
+// pgArg binds a value for PostgreSQL: NULL for null and undefined, the
+// bytes of a Buffer, the JSON text of a list or an object, and the text of
+// everything else.
 func pgArg(v any) any {
 	switch x := v.(type) {
 	case nil:
 		return nil
 	case buffer:
 		return []byte(x)
-	case []any:
-		return pgArray(x)
-	case *branding.Object:
+	case []any, *branding.Object:
 		return branding.Stringify(x)
 	case string:
 		return x
@@ -207,78 +205,6 @@ func pgArg(v any) any {
 		return nil
 	}
 	return branding.Stringify(v)
-}
-
-// pgArray is node-postgres's arrayString.
-func pgArray(items []any) string {
-	var b strings.Builder
-	b.WriteByte('{')
-	for i, item := range items {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		switch x := item.(type) {
-		case nil:
-			b.WriteString("NULL")
-			continue
-		case []any:
-			b.WriteString(pgArray(x))
-			continue
-		}
-		if item == branding.Undefined {
-			b.WriteString("NULL")
-			continue
-		}
-		text, _ := pgArg(item).(string)
-		b.WriteByte('"')
-		b.WriteString(strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text))
-		b.WriteByte('"')
-	}
-	b.WriteByte('}')
-	return b.String()
-}
-
-// nodeBase64 is Buffer.from(text, 'base64'): the standard and the URL
-// alphabet, other characters skipped, the first '=' ends the data, and a
-// lone sixth group of bits at the end is dropped.
-func nodeBase64(text string) []byte {
-	var out []byte
-	var acc uint32
-	n := 0
-	for i := 0; i < len(text); i++ {
-		c := text[i]
-		var v byte
-		switch {
-		case c >= 'A' && c <= 'Z':
-			v = c - 'A'
-		case c >= 'a' && c <= 'z':
-			v = c - 'a' + 26
-		case c >= '0' && c <= '9':
-			v = c - '0' + 52
-		case c == '+' || c == '-':
-			v = 62
-		case c == '/' || c == '_':
-			v = 63
-		case c == '=':
-			i = len(text)
-			continue
-		default:
-			continue
-		}
-		acc = acc<<6 | uint32(v)
-		n++
-		if n == 4 {
-			out = append(out, byte(acc>>16), byte(acc>>8), byte(acc))
-			acc, n = 0, 0
-		}
-	}
-	switch n {
-	case 2:
-		out = append(out, byte(acc>>4))
-	case 3:
-		out = append(out, byte(acc>>10), byte(acc>>2))
-	}
-	return out
 }
 
 // errorText is err.message as the old console's catch saw it.

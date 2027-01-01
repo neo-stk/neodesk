@@ -10,7 +10,7 @@ in `roundtrip_test.go`).
 | File | What it holds | Replayed by |
 |---|---|---|
 | `archive.json.gz` | the tar writer and reader, gunzip, the archive limits and their settings | `TestTarMatchesNodeByteForByte`, `TestExtractMatchesNode`, `TestGunzipMatchesZlib`, `TestExtractLimitsMatchNode`, `TestEnvLimitsMatchNode` (`vectors_test.go`) |
-| `values.json.gz` | backup validation, base64 | `TestValidationMatchesNode`, `TestBase64MatchesNode` |
+| `values.json.gz` | backup validation, base64 (no longer replayed) | `TestValidationMatchesNode` |
 | `../../scheduledbackup/testdata/schedule.json.gz` | the schedule and SMB settings | `console/scheduledbackup` (`vectors_test.go`) |
 | `counts.json` | the number of records per list | none |
 | `node-archives/sqlite.tar.gz`, `node-archives/postgres.tar.gz` | full backups the Node console made of the install `seed` builds | `TestNodeArchiveFixtures` (`roundtrip_test.go`) |

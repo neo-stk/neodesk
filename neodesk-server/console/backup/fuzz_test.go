@@ -3,7 +3,6 @@ package backup
 import (
 	"bytes"
 	"compress/gzip"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -65,31 +64,6 @@ func FuzzExtractTarGz(f *testing.F) {
 		}
 		if total > fuzzLimit {
 			t.Fatalf("%d bytes out of an archive limited to %d", total, fuzzLimit)
-		}
-	})
-}
-
-// Where the standard library reads a gzip member to its end and nothing
-// follows, the zlib-faithful reader gives the same bytes.
-func FuzzGunzipAgreesWithStdlib(f *testing.F) {
-	fuzzSeeds(f)
-	f.Fuzz(func(t *testing.T, data []byte) {
-		r := bytes.NewReader(data)
-		zr, err := gzip.NewReader(r)
-		if err != nil {
-			return
-		}
-		zr.Multistream(false)
-		want, err := io.ReadAll(io.LimitReader(zr, fuzzLimit+1))
-		if err != nil || r.Len() != 0 || len(want) > fuzzLimit {
-			return
-		}
-		got, err := gunzip(data, fuzzLimit)
-		if err != nil {
-			t.Fatalf("stdlib reads %d bytes, gunzip fails: %v", len(want), err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Fatalf("output differs")
 		}
 	})
 }

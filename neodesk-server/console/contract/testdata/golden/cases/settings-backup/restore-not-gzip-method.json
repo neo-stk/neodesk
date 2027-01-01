@@ -37,7 +37,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Invalid backup archive: Not a valid gzip/tar archive: unknown compression method",
+     "error": "Invalid backup archive: Not a valid gzip/tar archive: this is no gzip file",
      "success": false
     }
    }

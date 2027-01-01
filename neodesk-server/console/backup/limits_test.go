@@ -3,7 +3,6 @@ package backup
 import (
 	"archive/tar"
 	"bytes"
-	"math"
 	"strings"
 	"testing"
 )
@@ -37,7 +36,7 @@ func TestArchiveLimits(t *testing.T) {
 	if len(bomb) >= 64<<10 {
 		t.Fatalf("the bomb is %d bytes", len(bomb))
 	}
-	if _, err := ExtractTarGz(bomb, Limits{MaxBytes: 1 << 20}); err == nil || err.Error() != "Cannot create a Buffer larger than 1048576 bytes" {
+	if _, err := ExtractTarGz(bomb, Limits{MaxBytes: 1 << 20}); err == nil || err.Error() != "it is larger than 1048576 bytes unpacked, the limit in BACKUP_MAX_DECOMPRESSED_BYTES" {
 		t.Errorf("past the byte limit: %v", err)
 	}
 	// header, data and the two end blocks
@@ -125,7 +124,7 @@ func TestEnvLimitTakesWholeNumbers(t *testing.T) {
 	}
 	for _, c := range []struct {
 		env   string
-		limit float64
+		limit int64
 		ok    bool
 	}{
 		{"", 0, true}, {" \t", 0, true},
@@ -145,36 +144,8 @@ func TestEnvLimitTakesWholeNumbers(t *testing.T) {
 		}
 	}
 	limit, _ := EnvLimit("0x800")
-	if _, err := ExtractTarGz(archive, Limits{MaxBytes: limit}); err == nil || err.Error() != "Cannot create a Buffer larger than 2048 bytes" {
+	if _, err := ExtractTarGz(archive, Limits{MaxBytes: limit}); err == nil || err.Error() != "it is larger than 2048 bytes unpacked, the limit in BACKUP_MAX_DECOMPRESSED_BYTES" {
 		t.Errorf("0x800: %v", err)
-	}
-}
-
-// Limits given as they are, as the old module took its options: a
-// negative or infinite byte limit refuses every archive with zlib's
-// RangeError for the option, a fraction is compared as it is.
-func TestOddLimits(t *testing.T) {
-	archive, err := CreateTarGz([]Entry{{Name: "a", Data: bytes.Repeat([]byte("x"), 10)}, {Name: "b", Data: []byte("y")}}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct {
-		limit float64
-		want  string
-	}{
-		{-1, `The value of "options.maxOutputLength" is out of range. It must be >= 1 and <= 9007199254740991. Received -1`},
-		{0.5, `The value of "options.maxOutputLength" is out of range. It must be >= 1 and <= 9007199254740991. Received 0.5`},
-		{math.Inf(1), `The value of "options.maxOutputLength" is out of range. It must be a finite number. Received Infinity`},
-		{1e16, `The value of "options.maxOutputLength" is out of range. It must be >= 1 and <= 9007199254740991. Received 10_000_000_000_000_000`},
-		{1e21, `The value of "options.maxOutputLength" is out of range. It must be >= 1 and <= 9007199254740991. Received 1e_+21`},
-		{2048.5, `Cannot create a Buffer larger than 2048.5 bytes`},
-	} {
-		if _, err := ExtractTarGz(archive, Limits{MaxBytes: c.limit}); err == nil || err.Error() != c.want {
-			t.Errorf("byte limit %v: %v", c.limit, err)
-		}
-	}
-	if !strings.HasPrefix(numericSeparators("-4294967297"), "-4_294") {
-		t.Errorf("separators %s", numericSeparators("-4294967297"))
 	}
 }
 
