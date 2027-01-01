@@ -166,7 +166,7 @@ func (v Value) Text(fallback string) string {
 		}
 	case KindNumber:
 		if f := jsNumber(string(v.raw)); !math.IsInf(f, 0) && !math.IsNaN(f) {
-			return jsNumberString(f)
+			return httpx.JSNumberString(f)
 		}
 	case KindBool:
 		if v.raw[0] == 't' {
@@ -190,7 +190,7 @@ func (v Value) IntBetween(fallback, minimum, maximum int64) int64 {
 		}
 	case KindString:
 		if s, ok := v.Str(); ok && strings.TrimFunc(s, httpx.IsJSSpace) != "" {
-			if parsed, ok := jsParseInt(s); ok && !math.IsInf(parsed, 0) {
+			if parsed, ok := httpx.ParseJSInt(s); ok && !math.IsInf(parsed, 0) {
 				n = parsed
 			}
 		}

@@ -5,6 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/bidi"
 	"golang.org/x/text/unicode/norm"
@@ -26,7 +27,7 @@ import (
 // letters is kept by script, not letter by letter.
 func domainToASCII(domain string) (string, bool) {
 	if isASCII(domain) {
-		lower := lowerASCII(domain)
+		lower := httpx.LowerASCII(domain)
 		for _, label := range strings.Split(lower, ".") {
 			if strings.HasPrefix(label, "xn--") && !validPunycodeLabel(label[4:]) {
 				return "", false

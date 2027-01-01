@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
@@ -79,7 +80,7 @@ var (
 func ParseEnvFile(content string) map[string]string {
 	out := map[string]string{}
 	for _, line := range jsbind.Lines(content) {
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
@@ -87,7 +88,7 @@ func ParseEnvFile(content string) map[string]string {
 		if eq <= 0 {
 			continue
 		}
-		key := jsTrim(trimmed[:eq])
+		key := httpx.TrimJS(trimmed[:eq])
 		if key == "__proto__" {
 			continue
 		}
@@ -134,17 +135,17 @@ func (s *Service) readPublicEnv() publicEnv {
 // console (the public endpoints file, SourceSaved), the environment and
 // the console's env file (SourceEnv). Source is "" for no value.
 func (p publicEnv) lookup(key string) (value, source string) {
-	env := jsTrim(p.env[key])
+	env := httpx.TrimJS(p.env[key])
 	if p.override && env != "" {
 		return env, SourceEnv
 	}
-	if v := jsTrim(p.durable[key]); v != "" {
+	if v := httpx.TrimJS(p.durable[key]); v != "" {
 		return v, SourceSaved
 	}
 	if env != "" {
 		return env, SourceEnv
 	}
-	if v := jsTrim(p.legacy[key]); v != "" {
+	if v := httpx.TrimJS(p.legacy[key]); v != "" {
 		return v, SourceEnv
 	}
 	return "", ""
@@ -154,13 +155,13 @@ func (p publicEnv) lookup(key string) (value, source string) {
 // from the environment when it is not blank there, else from the public
 // endpoints file, else from the console's env file.
 func (p publicEnv) panelHost() string {
-	if v := jsTrim(p.env[PanelPublicHostKey]); v != "" {
+	if v := httpx.TrimJS(p.env[PanelPublicHostKey]); v != "" {
 		return v
 	}
-	if v := jsTrim(p.durable[PanelPublicHostKey]); v != "" {
+	if v := httpx.TrimJS(p.durable[PanelPublicHostKey]); v != "" {
 		return v
 	}
-	return jsTrim(p.legacy[PanelPublicHostKey])
+	return httpx.TrimJS(p.legacy[PanelPublicHostKey])
 }
 
 // publicSources says where each public endpoint setting comes from
@@ -184,7 +185,7 @@ func hasEnvInjection(value string) bool {
 func normalizeHostField(value any) (string, error) {
 	raw := ""
 	if truthy(value) {
-		raw = jsTrim(jsString(value))
+		raw = httpx.TrimJS(jsString(value))
 	}
 	if raw == "" {
 		return "", nil
@@ -207,7 +208,7 @@ const maxAPIURLLength = 2048
 func normalizeAPIURL(value any) (string, error) {
 	raw := ""
 	if truthy(value) {
-		raw = jsTrim(jsString(value))
+		raw = httpx.TrimJS(jsString(value))
 	}
 	if raw == "" {
 		return "", nil
@@ -215,7 +216,7 @@ func normalizeAPIURL(value any) (string, error) {
 	if hasEnvInjection(raw) {
 		return "", ErrInvalidEnvValue
 	}
-	if !hasHTTPScheme(raw) || utf16Len(raw) > maxAPIURLLength {
+	if !hasHTTPScheme(raw) || httpx.JSLength(raw) > maxAPIURLLength {
 		return "", ErrInvalidAPIURL
 	}
 	u, ok := parseJSURL(raw)
@@ -475,7 +476,7 @@ func (s *Service) EnvLockedEndpoints() []string {
 		{"public_relay_server", EnvPublicRelayServer},
 		{"public_api_url", EnvPublicAPIURL},
 	} {
-		if jsTrim(s.getenv(f[1])) != "" {
+		if httpx.TrimJS(s.getenv(f[1])) != "" {
 			locked = append(locked, f[0])
 		}
 	}

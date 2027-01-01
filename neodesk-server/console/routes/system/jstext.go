@@ -62,53 +62,6 @@ func parseFloat(s string) float64 {
 	return f
 }
 
-// parseInt is parseInt(s, 10): white space, a sign and digits from the
-// start of the text. ok is false when there are no digits (NaN).
-func parseInt(s string) (n float64, ok bool) {
-	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
-	sign := 1.0
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		if s[0] == '-' {
-			sign = -1
-		}
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return 0, false
-	}
-	n, _ = strconv.ParseFloat(s[:end], 64)
-	return sign * n, true
-}
-
-// parseIntOr is parseInt(s, 10) || fallback.
-func parseIntOr(s string, fallback float64) float64 {
-	if n, ok := parseInt(s); ok && n != 0 {
-		return n
-	}
-	return fallback
-}
-
-// numberText is String(n) for a whole number, which may be infinite: a
-// text of more than 308 digits reads as one.
-func numberText(n float64) string {
-	switch {
-	case math.IsInf(n, 1):
-		return "Infinity"
-	case math.IsInf(n, -1):
-		return "-Infinity"
-	}
-	if math.Abs(n) < 1e21 {
-		return strconv.FormatFloat(n, 'f', -1, 64)
-	}
-	text := strconv.FormatFloat(n, 'e', -1, 64)
-	mantissa, exp, _ := strings.Cut(text, "e")
-	return mantissa + "e" + exp[:1] + strings.TrimLeft(exp[1:], "0")
-}
-
 // substring is s.substring(0, n), counted in UTF-16 units.
 func substring(s string, n int) string {
 	units := 0

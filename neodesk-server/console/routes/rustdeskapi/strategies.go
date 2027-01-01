@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
@@ -100,7 +101,7 @@ func (h *handlers) saveStrategy(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	body := kit.Body(r)
 	name, isText := member(body, "name").(string)
-	if !isText || utf16Len(jsbind.Trim(name)) == 0 {
+	if !isText || httpx.JSLength(jsbind.Trim(name)) == 0 {
 		kit.FailText(w, r, http.StatusBadRequest, "Strategy name is required")
 		return
 	}

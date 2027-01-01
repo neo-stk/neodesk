@@ -26,6 +26,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
 )
 
@@ -264,7 +265,7 @@ func JSText(value any) (text string, ok bool) {
 		}
 		return "false", true
 	case float64:
-		return goapipath.NumberText(t), true
+		return httpx.JSNumberString(t), true
 	case string:
 		return t, true
 	case []any:

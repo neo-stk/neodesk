@@ -56,7 +56,7 @@ func keywordEnd(reply, keyword string, boundary bool) int {
 func parseEhlo(reply string) ehloInfo {
 	var info ehloInfo
 	for _, line := range jsbind.Lines(reply) {
-		if line = jsTrim(stripReplyCode(line)); line != "" {
+		if line = httpx.TrimJS(stripReplyCode(line)); line != "" {
 			info.lines = append(info.lines, line)
 		}
 	}

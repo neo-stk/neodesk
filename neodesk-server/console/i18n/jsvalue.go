@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The language files are JSON that the web console reads back as JSON, so
@@ -249,7 +251,7 @@ func jsString(v any) (text string, ok bool) {
 		}
 		return "false", true
 	case float64:
-		return numberString(x), true
+		return httpx.JSNumberString(x), true
 	case string:
 		return x, true
 	case []any:
@@ -274,48 +276,6 @@ func jsString(v any) (text string, ok bool) {
 	return "", false
 }
 
-// numberString is Number.prototype.toString for base 10.
-func numberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	sign := ""
-	if f < 0 {
-		sign = "-"
-		f = -f
-	}
-	// d.ddddde±xx with the shortest digits that read back as f
-	e := strconv.FormatFloat(f, 'e', -1, 64)
-	mant, expText, _ := strings.Cut(e, "e")
-	exp, _ := strconv.Atoi(expText)
-	digits := strings.Replace(mant, ".", "", 1)
-	k := len(digits)
-	n := exp + 1
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	out := sign + digits[:1]
-	if k > 1 {
-		out += "." + digits[1:]
-	}
-	if n-1 < 0 {
-		return out + "e-" + strconv.Itoa(1-n)
-	}
-	return out + "e+" + strconv.Itoa(n-1)
-}
-
 // toFixed1 is Number.prototype.toFixed(1): the exact value rounded to one
 // decimal, halves up.
 func toFixed1(f float64) string {
@@ -323,7 +283,7 @@ func toFixed1(f float64) string {
 		return "NaN"
 	}
 	if math.IsInf(f, 0) || math.Abs(f) >= 1e21 {
-		return numberString(f)
+		return httpx.JSNumberString(f)
 	}
 	neg := f < 0
 	if neg {
@@ -431,7 +391,7 @@ func writeJSON(b *strings.Builder, v any, indent, current string) {
 		if math.IsNaN(x) || math.IsInf(x, 0) {
 			b.WriteString("null")
 		} else {
-			b.WriteString(numberString(x))
+			b.WriteString(httpx.JSNumberString(x))
 		}
 	case string:
 		quoteJSON(b, x)

@@ -67,7 +67,7 @@ func (f *EnvFile) Keys() []string {
 func ParseEnvLines(content string) *EnvFile {
 	f := &EnvFile{values: map[string]string{}}
 	for _, raw := range jsbind.Lines(content) {
-		trimmed := jsTrim(raw)
+		trimmed := httpx.TrimJS(raw)
 		if trimmed == "" {
 			f.Entries = append(f.Entries, EnvLine{Type: EnvBlank, Raw: raw})
 			continue
@@ -77,7 +77,7 @@ func ParseEnvLines(content string) *EnvFile {
 			f.Entries = append(f.Entries, EnvLine{Type: EnvComment, Raw: raw})
 			continue
 		}
-		key := jsTrim(raw[:eq])
+		key := httpx.TrimJS(raw[:eq])
 		if key == "" {
 			f.Entries = append(f.Entries, EnvLine{Type: EnvComment, Raw: raw})
 			continue
@@ -118,7 +118,7 @@ func EnvValue(text string) string {
 			break
 		}
 	}
-	return jsTrim(text)
+	return httpx.TrimJS(text)
 }
 
 // unquoteEnvValue reads the quoted value text starts with and returns it
@@ -219,9 +219,9 @@ func ApplySubstitutions(text string, subs []Substitution) string {
 // "\r", if any).
 func substituteLine(line, placeholder, value string) string {
 	body := strings.TrimSuffix(line, "\r")
-	trimmed := jsTrim(body)
+	trimmed := httpx.TrimJS(body)
 	if eq := strings.IndexByte(body, '='); eq > 0 && !strings.HasPrefix(trimmed, "#") &&
-		jsTrim(body[:eq]) != "" && jsTrim(body[eq+1:]) == placeholder {
+		httpx.TrimJS(body[:eq]) != "" && httpx.TrimJS(body[eq+1:]) == placeholder {
 		return body[:eq+1] + EnvQuote(value) + line[len(body):]
 	}
 	return strings.ReplaceAll(line, placeholder, value)
@@ -264,7 +264,7 @@ func MergeEnv(existingContent, templateContent string) (content string, added []
 		if entry.Type != EnvComment {
 			continue
 		}
-		if m := commentedPair.FindStringSubmatch(jsTrim(entry.Raw)); m != nil {
+		if m := commentedPair.FindStringSubmatch(httpx.TrimJS(entry.Raw)); m != nil {
 			commented[m[1]] = true
 		}
 	}
@@ -323,7 +323,7 @@ func CarriedTimezone(existingContent string) (zone string, ok bool) {
 		if entry.Type != EnvComment {
 			continue
 		}
-		if m := commentedPair.FindStringSubmatch(jsTrim(entry.Raw)); m != nil && m[1] == serverzone.EnvVar {
+		if m := commentedPair.FindStringSubmatch(httpx.TrimJS(entry.Raw)); m != nil && m[1] == serverzone.EnvVar {
 			return "", false
 		}
 	}
@@ -361,12 +361,12 @@ func UpsertEnvKey(existingContent, key, value string) string {
 	lines := jsbind.Lines(existingContent)
 	replaced := false
 	for i, line := range lines {
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
 		eq := strings.IndexByte(line, '=')
-		if eq <= 0 || jsTrim(line[:eq]) != key {
+		if eq <= 0 || httpx.TrimJS(line[:eq]) != key {
 			continue
 		}
 		replaced = true
@@ -430,7 +430,7 @@ func MergeEnvFile(fsys FS, opts MergeEnvFileOptions) (MergeEnvResult, error) {
 		}
 	}
 
-	if opts.FreshInstall || jsTrim(existing) == "" {
+	if opts.FreshInstall || httpx.TrimJS(existing) == "" {
 		if err := fsys.WriteFile(opts.TargetPath, []byte(BuildFreshEnv(template)), 0o600); err != nil {
 			return MergeEnvResult{}, nodeError(err, "open", opts.TargetPath)
 		}

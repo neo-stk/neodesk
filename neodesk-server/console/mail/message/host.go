@@ -3,6 +3,8 @@ package message
 import (
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // This file reads a host name the way Node's url.domainToASCII and
@@ -29,7 +31,7 @@ func nodeDomainToASCII(t *unicodeTables, domain string) string {
 		return parseIPv6(domain[1 : len(domain)-1])
 	}
 
-	host := asciiLower(domain)
+	host := httpx.LowerASCII(domain)
 	if hasForbiddenDomainByte(host) || strings.Contains(host, "xn-") {
 		// the full way: IDNA, which also checks every "xn--" label
 		host = idnaToASCII(t, domain)

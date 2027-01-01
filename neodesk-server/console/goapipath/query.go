@@ -154,7 +154,7 @@ func (n *queryNode) orderedKeys() []string {
 // integerKey is the test "String(parseInt(key, 10)) === key".
 func integerKey(key string) (float64, bool) {
 	n := parseInt(key, false)
-	if n != n || NumberText(n) != key {
+	if n != n || httpx.JSNumberString(n) != key {
 		return 0, false
 	}
 	return n, true
@@ -165,7 +165,7 @@ func integerKey(key string) (float64, bool) {
 func arrayToObject(list *queryNode) *queryNode {
 	obj := objectNode()
 	for _, i := range list.indexes() {
-		obj.set(NumberText(float64(i)), list.at[i])
+		obj.set(httpx.JSNumberString(float64(i)), list.at[i])
 	}
 	return obj
 }
@@ -211,7 +211,7 @@ func combine(a, b *queryNode) *queryNode {
 		index := a.maxIndex
 		for _, value := range values {
 			index++
-			a.set(NumberText(index), value)
+			a.set(httpx.JSNumberString(index), value)
 		}
 		a.maxIndex = index
 		return a
@@ -253,10 +253,10 @@ func merge(target, source *queryNode) *queryNode {
 			switch {
 			case target.overflow:
 				target.maxIndex++
-				target.set(NumberText(target.maxIndex), source)
+				target.set(httpx.JSNumberString(target.maxIndex), source)
 			case target.conflict:
 				target.conflictIndex++
-				target.set(NumberText(target.conflictIndex), source)
+				target.set(httpx.JSNumberString(target.conflictIndex), source)
 			default:
 				return markConflict(listNode(target, source), 1)
 			}
@@ -271,7 +271,7 @@ func merge(target, source *queryNode) *queryNode {
 			result := objectNode()
 			result.set("0", target)
 			for _, key := range source.orderedKeys() {
-				result.set(NumberText(parseInt(key, false)+1), source.members[key])
+				result.set(httpx.JSNumberString(parseInt(key, false)+1), source.members[key])
 			}
 			return markOverflow(result, source.maxIndex+1)
 		}
@@ -340,7 +340,7 @@ func sourceKeys(source *queryNode) []string {
 	}
 	var keys []string
 	for _, i := range source.indexes() {
-		keys = append(keys, NumberText(float64(i)))
+		keys = append(keys, httpx.JSNumberString(float64(i)))
 	}
 	return keys
 }

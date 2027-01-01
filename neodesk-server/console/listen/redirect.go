@@ -162,7 +162,7 @@ func PublicHostWarning(configured string, plainPort int) string {
 		return ""
 	}
 	what := "is not set"
-	if jsTrim(configured) != "" {
+	if httpx.TrimJS(configured) != "" {
 		what = fmt.Sprintf("%q names no host (write the host name or address alone, without a port or path)", configured)
 	}
 	return fmt.Sprintf("HTTPS is on and PANEL_PUBLIC_HOST %s: the plain HTTP port %d answers a page that asks to set it instead of redirecting to HTTPS", what, plainPort)

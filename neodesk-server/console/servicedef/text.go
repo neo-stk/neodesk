@@ -3,6 +3,8 @@ package servicedef
 import (
 	"regexp"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The text changes below work on the parameters and the environment block
@@ -34,7 +36,7 @@ func StripIncompatibleGoAPITLSArgs(value string, compact bool) string {
 	if !compact {
 		return stripped
 	}
-	return jsTrim(blankRun.ReplaceAllString(stripped, " "))
+	return httpx.TrimJS(blankRun.ReplaceAllString(stripped, " "))
 }
 
 // EnsureMeshEnabledInServiceEnv adds MESH_ENABLED=Y to a Windows
@@ -96,22 +98,11 @@ func lineTerminatorLength(text string, i int) int {
 	return 0
 }
 
-// jsTrim is String.prototype.trim.
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
-
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
 // isJSSpaceAt reports whether the character at byte i is white space for
 // JavaScript's \s.
 func isJSSpaceAt(s string, i int) bool {
 	for _, r := range s[i:] {
-		return isJSSpace(r)
+		return httpx.IsJSSpace(r)
 	}
 	return false
 }

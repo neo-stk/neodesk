@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -344,7 +345,7 @@ func (s *Service) atInstalledSource(ctx context.Context, row *Bundle) (*Bundle, 
 // bundle for a client commit and queues its builds. The generation a
 // bundle hands out stays until the new one is complete.
 func (s *Service) RebuildAllForClientRevision(ctx context.Context, clientCommit string, force bool) (*goapi.Object, error) {
-	commit := jsTrim(clientCommit)
+	commit := httpx.TrimJS(clientCommit)
 	queued, _, err := s.rebuildBundles(ctx, commit, force, nil)
 	if err != nil {
 		return nil, err
@@ -355,7 +356,7 @@ func (s *Service) RebuildAllForClientRevision(ctx context.Context, clientCommit 
 // rebuildForCommit is RebuildAllForClientRevision for the bundles keep
 // takes; it returns their ids.
 func (s *Service) rebuildForCommit(ctx context.Context, commit string, force bool, keep func(*Bundle) bool) ([]string, error) {
-	_, ids, err := s.rebuildBundles(ctx, jsTrim(commit), force, keep)
+	_, ids, err := s.rebuildBundles(ctx, httpx.TrimJS(commit), force, keep)
 	return ids, err
 }
 
@@ -761,7 +762,7 @@ func parseRowBranding(raw string) any {
 // buildAPIServer is the API address a build's custom.txt names.
 func (s *Service) buildAPIServer(branding any) string {
 	if v := prop(branding, "api_server"); truthy(v) {
-		return jsTrim(goapi.String(v))
+		return httpx.TrimJS(goapi.String(v))
 	}
 	host := goapi.Or(prop(branding, "server_host"), s.opts.ServerInfo.DefaultServerHost())
 	useHTTPS := truthy(nullish(prop(branding, "use_https"), true))
@@ -915,7 +916,7 @@ func (s *Service) assertEmbeddedArtifact(ctx context.Context, artifactPath, form
 		return err
 	}
 	if res.Code != 0 {
-		detail := jsTrim(res.Stderr)
+		detail := httpx.TrimJS(res.Stderr)
 		if detail == "" {
 			detail = codeText(res.Code)
 		}

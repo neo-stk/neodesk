@@ -185,7 +185,7 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 	if keyText == "" {
 		return Imported{}, errors.New("generic_agent_release_public_key_missing")
 	}
-	signature := decodeBase64(jsTrim(string(bytes.Runes(signatureBody))))
+	signature := decodeBase64(httpx.TrimJS(string(bytes.Runes(signatureBody))))
 	key := decodeBase64(keyText)
 	if len(key) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize ||
 		!ed25519.Verify(ed25519.PublicKey(key), manifestBody, signature) {
@@ -205,7 +205,7 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 	// one release's signed files under another tag (which would be taken as the
 	// newest and make every later real release "not newer"). A folder or mirror
 	// must name a version; GitHub may still omit it on older releases.
-	switch version := jsTrim(jsString(goapi.Dig(manifest, "version"), "")); {
+	switch version := httpx.TrimJS(jsString(goapi.Dig(manifest, "version"), "")); {
 	case version != "" && version != tagVersion(tag):
 		return Imported{}, errors.New("generic_agent_release_version_mismatch")
 	case version == "" && requireVersion:
@@ -214,7 +214,7 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string,
 
 	checksums := map[string]string{}
 	for _, line := range reLineBreak.Split(string(bytes.Runes(sumsBody)), -1) {
-		if m := reChecksumLine.FindStringSubmatch(jsTrim(line)); m != nil {
+		if m := reChecksumLine.FindStringSubmatch(httpx.TrimJS(line)); m != nil {
 			checksums[m[2]] = m[1]
 		}
 	}
@@ -674,11 +674,6 @@ func jsString(v any, fallback string) string {
 		return strings.Join(parts, ",")
 	}
 	return "[object Object]"
-}
-
-// jsTrim is String.prototype.trim.
-func jsTrim(s string) string {
-	return strings.TrimFunc(s, httpx.IsJSSpace)
 }
 
 // decodeBase64 is Buffer.from(text, 'base64'): both alphabets, everything

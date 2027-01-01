@@ -17,7 +17,7 @@ import (
 // into quotes otherwise. The domain is lowered and normalized, see
 // normalizeDomain; next to a local part that is not ASCII it stays Unicode.
 func normalizeAddress(t *unicodeTables, address string) string {
-	address = jsTrim(replaceRuns(address, func(c byte) bool { return c < 0x20 || c == 0x7f || c == '<' || c == '>' }))
+	address = httpx.TrimJS(replaceRuns(address, func(c byte) bool { return c < 0x20 || c == 0x7f || c == '<' || c == '>' }))
 	if address == "" {
 		return ""
 	}
@@ -215,7 +215,7 @@ func (b *builder) formatAddresses(list []addressparser.Address, unique *recipien
 		case entry.IsGroup:
 			members := ""
 			if len(entry.Group) > 0 {
-				members = jsTrim(b.formatAddresses(entry.Group, unique))
+				members = httpx.TrimJS(b.formatAddresses(entry.Group, unique))
 			}
 			values = append(values, b.encodeAddressName(entry.Name)+":"+members+";")
 		}

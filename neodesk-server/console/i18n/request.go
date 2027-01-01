@@ -261,8 +261,6 @@ type acceptEntry struct {
 	q         float64
 }
 
-func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
-
 // acceptedLanguage returns the first language of an Accept-Language header
 // that has knows, or "".
 func acceptedLanguage(has func(string) bool, header string) string {
@@ -271,8 +269,8 @@ func acceptedLanguage(has func(string) bool, header string) string {
 	}
 	var list []acceptEntry
 	for _, item := range strings.Split(httpx.Latin1(header), ",") {
-		parts := strings.Split(jsTrim(item), ";")
-		raw := jsTrim(parts[0])
+		parts := strings.Split(httpx.TrimJS(item), ";")
+		raw := httpx.TrimJS(parts[0])
 		code, _, _ := strings.Cut(raw, "-")
 		q := 1.0
 		if len(parts) > 1 && parts[1] != "" {
@@ -520,7 +518,7 @@ func canonicalInt(key string) (float64, bool) {
 		}
 	}
 	f, err := strconv.ParseFloat(key, 64)
-	if err != nil || numberString(f) != key {
+	if err != nil || httpx.JSNumberString(f) != key {
 		return 0, false
 	}
 	return f, true
@@ -572,7 +570,7 @@ func qsCombine(a, b any) any {
 		index := n.max
 		for _, v := range values {
 			index++
-			n.set(numberString(index), v)
+			n.set(httpx.JSNumberString(index), v)
 		}
 		n.max = index
 		return n
@@ -695,10 +693,10 @@ func qsMerge(target, source any) any {
 			switch {
 			case tgt.overflow:
 				tgt.max++
-				tgt.set(numberString(tgt.max), source)
+				tgt.set(httpx.JSNumberString(tgt.max), source)
 			case tgt.conflict:
 				tgt.cmax++
-				tgt.set(numberString(tgt.cmax), source)
+				tgt.set(httpx.JSNumberString(tgt.cmax), source)
 			default:
 				return qsConflict(qsList(target, source), 1)
 			}
@@ -712,10 +710,10 @@ func qsMerge(target, source any) any {
 			result := qsObject()
 			result.set("0", target)
 			for _, k := range src.keys() {
-				old, ok := parseIntPrefix(k)
+				old, ok := httpx.ParseJSInt(k)
 				name := "NaN"
 				if ok {
-					name = numberString(old + 1)
+					name = httpx.JSNumberString(old + 1)
 				}
 				result.set(name, src.get(k))
 			}
@@ -781,24 +779,6 @@ func qsMerge(target, source any) any {
 		}
 	}
 	return acc
-}
-
-// parseIntPrefix is parseInt(s, 10).
-func parseIntPrefix(s string) (float64, bool) {
-	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		i++
-	}
-	start := i
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		i++
-	}
-	if i == start {
-		return 0, false
-	}
-	f, _ := strconv.ParseFloat(s[:i], 64)
-	return f, true
 }
 
 // qsValue turns the finished tree into plain values, dropping list gaps.

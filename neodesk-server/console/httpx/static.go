@@ -3,7 +3,6 @@ package httpx
 import (
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
 	"io"
 	"io/fs"
 	"math"
@@ -18,6 +17,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/poweredby"
 )
 
 // StaticFS is how the file server reaches the disk. Names are absolute
@@ -143,16 +144,12 @@ func splitTarget(target string) (p, rest string) {
 	return target, ""
 }
 
-// LowerASCII lowers the letters A to Z and leaves every other character
-// alone, for a check that looks a path up by its text.
-func LowerASCII(s string) string { return asciiLower(s) }
-
 // EqualFoldASCII reports whether two parts of a path are the same when the
 // letters A to Z count in either case. No other letter counts as one of
 // them, which strings.EqualFold allows: every check that compares a path
 // has to read it the way the routes do.
 func EqualFoldASCII(a, b string) bool {
-	return len(a) == len(b) && asciiLower(a) == asciiLower(b)
+	return len(a) == len(b) && LowerASCII(a) == LowerASCII(b)
 }
 
 // StripMount reports whether a raw path is at or under a mount point the
@@ -726,10 +723,10 @@ func parseByteRanges(size int64, header string) ([]byteRange, int) {
 	var ranges []byteRange
 	for _, part := range strings.Split(list, ",") {
 		bounds := strings.Split(part, "-")
-		start, startOK := jsParseInt(bounds[0])
+		start, startOK := ParseJSInt(bounds[0])
 		end, endOK := float64(0), false
 		if len(bounds) > 1 {
-			end, endOK = jsParseInt(bounds[1])
+			end, endOK = ParseJSInt(bounds[1])
 		}
 		last := float64(size - 1)
 		switch {
@@ -765,33 +762,6 @@ func parseByteRanges(size int64, header string) ([]byteRange, int) {
 		}
 	}
 	return ranges[:j+1], rangeOK
-}
-
-// jsSpace is the white space parseInt skips, as far as headers carry it.
-const jsSpace = " \t\n\v\f\r"
-
-// jsParseInt reads the whole number at the start of s the way JavaScript's
-// parseInt(s, 10) does: white space first, an optional sign, then digits;
-// whatever follows is ignored.
-func jsParseInt(s string) (float64, bool) {
-	s = strings.TrimLeft(s, jsSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	n, digits := float64(0), 0
-	for digits < len(s) && s[digits] >= '0' && s[digits] <= '9' {
-		n = n*10 + float64(s[digits]-'0')
-		digits++
-	}
-	if digits == 0 {
-		return 0, false
-	}
-	if negative {
-		n = -n
-	}
-	return n, true
 }
 
 // decodeURIComponent undoes percent-encoding the way JavaScript does. It

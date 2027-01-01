@@ -55,7 +55,7 @@ func TestZoneVectors(t *testing.T) {
 			}
 		}
 		// The check trims the name before it asks Intl and the loader
-		name := jsTrim(input)
+		name := httpx.TrimJS(input)
 		_, intl := resolveZone(name)
 		_, err := time.LoadLocation(name)
 		loads := err == nil && name != "" && name != "Local"
@@ -165,7 +165,7 @@ func TestHostZoneVectors(t *testing.T) {
 			// when it can load that, else UTC
 			detected = DefaultServerTimezone
 			if v.TZ != nil && IsValidIANATimezone(*v.TZ) {
-				detected = jsTrim(*v.TZ)
+				detected = httpx.TrimJS(*v.TZ)
 			}
 			fixed++
 		}
@@ -401,13 +401,13 @@ func refusedZone(body any) bool {
 		return false
 	}
 	zone, ok := obj.Get("server_timezone").(string)
-	return ok && jsTrim(zone) != "" && !loadsAsWritten(zone)
+	return ok && httpx.TrimJS(zone) != "" && !loadsAsWritten(zone)
 }
 
 // loadsAsWritten reports whether the server's loader loads a zone, trimmed,
 // as it is written.
 func loadsAsWritten(zone string) bool {
-	name := jsTrim(zone)
+	name := httpx.TrimJS(zone)
 	_, err := time.LoadLocation(name)
 	return err == nil && name != "Local"
 }

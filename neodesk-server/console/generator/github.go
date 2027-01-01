@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -49,7 +50,7 @@ func (s *Service) githubToken() string {
 	if token == "" {
 		token = s.getenv("GITHUB_TOKEN")
 	}
-	return jsTrim(token)
+	return httpx.TrimJS(token)
 }
 
 // requestTarget builds the request for a URL whose path and query go out
@@ -124,7 +125,7 @@ func (it *idleTimeout) readAll(body io.Reader, limit int64) ([]byte, int64, erro
 // syntaxError words a JSON.parse failure as V8 does for the start of the
 // text.
 func syntaxError(text string) error {
-	if jsTrim(text) == "" {
+	if httpx.TrimJS(text) == "" {
 		return codeError("Unexpected end of JSON input")
 	}
 	return codeError("Unexpected token in JSON")

@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -126,25 +127,13 @@ var (
 // isValidHost reports whether host is a host name or an address and safe
 // to hand to the ping command.
 func isValidHost(host string) bool {
-	if host == "" || utf16Length(host) > 253 {
+	if host == "" || httpx.JSLength(host) > 253 {
 		return false
 	}
 	if shellCharacters.MatchString(host) {
 		return false
 	}
 	return validHost.MatchString(host) || ssrfguard.IsIP(host) != 0
-}
-
-// utf16Length is the length of s as JavaScript counts it.
-func utf16Length(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r > 0xFFFF {
-			n++
-		}
-	}
-	return n
 }
 
 // prober runs the checks. It holds what they reach the outside with.

@@ -5,6 +5,8 @@ import (
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 var reHashHex6 = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -134,10 +136,10 @@ func glassCSS(branding *Object, themeMode string, colors *Object) string {
 		return ""
 	}
 	rgba := func(alpha float64) string {
-		return "rgba(" + numberString(float64(c.r)) + ", " + numberString(float64(c.g)) + ", " + numberString(float64(c.b)) + ", " + toFixed2(alpha) + ")"
+		return "rgba(" + httpx.JSNumberString(float64(c.r)) + ", " + httpx.JSNumberString(float64(c.g)) + ", " + httpx.JSNumberString(float64(c.b)) + ", " + toFixed2(alpha) + ")"
 	}
 	return ":root {\n" +
-		"    --surface-glass-blur: " + numberString(blur) + "px;\n" +
+		"    --surface-glass-blur: " + httpx.JSNumberString(blur) + "px;\n" +
 		"    --surface-glass-saturate: 1.2;\n" +
 		"    --surface-glass-bg-secondary: " + rgba(opacity) + ";\n" +
 		"    --surface-glass-bg-tertiary: " + rgba(math.Min(1, opacity+0.08)) + ";\n" +
@@ -188,7 +190,7 @@ func backgroundCSS(branding *Object) string {
 			"    content: '';\n    position: fixed;\n    inset: 0;\n    z-index: 0;\n    pointer-events: none;\n" +
 			"    background: " + consoleBg + ";\n    " + size + "\n")
 		if blur, ok := clampNumber(get("bg_blur"), 0, 40); ok && blur != 0 {
-			out.WriteString("    filter: blur(" + numberString(blur) + "px);\n    transform: scale(1.05);\n")
+			out.WriteString("    filter: blur(" + httpx.JSNumberString(blur) + "px);\n    transform: scale(1.05);\n")
 		}
 		out.WriteString("}\n")
 		if alpha, ok := overlayAlpha(get("bg_overlay")); ok {
@@ -298,7 +300,7 @@ func wallpaperRules(scope, surface, background, size string, blur float64, overl
 		out.WriteString("    " + size + "\n")
 	}
 	if blur != 0 {
-		out.WriteString("    filter: blur(" + numberString(blur) + "px);\n    transform: scale(1.05);\n")
+		out.WriteString("    filter: blur(" + httpx.JSNumberString(blur) + "px);\n    transform: scale(1.05);\n")
 	}
 	out.WriteString("}\n")
 	if hasOverlay {

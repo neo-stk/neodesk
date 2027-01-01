@@ -33,7 +33,7 @@ type HostResult struct {
 // text loses everything from its first ":" on. At most 253 characters of
 // the input are read.
 func NormalizeServerHost(input string) HostResult {
-	host := sliceUnits(jsTrim(input), 0, 253)
+	host := sliceUnits(httpx.TrimJS(input), 0, 253)
 	if host == "" {
 		return HostResult{Error: "server_host_required"}
 	}
@@ -68,7 +68,7 @@ var dottedQuad = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$`)
 func PublicHostProblem(value any) string {
 	raw := ""
 	if truthy(value) {
-		raw = jsTrim(jsString(value))
+		raw = httpx.TrimJS(jsString(value))
 	}
 	normalized := NormalizeServerHost(raw)
 	if raw == "" || !normalized.Valid {
@@ -121,7 +121,7 @@ func HostForURL(host string) string {
 // the start of s.
 func trimHTTPScheme(s string) string {
 	for _, scheme := range []string{"http://", "https://"} {
-		if len(s) >= len(scheme) && lowerASCII(s[:len(scheme)]) == scheme {
+		if len(s) >= len(scheme) && httpx.LowerASCII(s[:len(scheme)]) == scheme {
 			return s[len(scheme):]
 		}
 	}
@@ -195,7 +195,7 @@ func StripRequestHost(rawHost string) string {
 		rawHost = "localhost"
 	}
 	first, _, _ := strings.Cut(rawHost, ",")
-	first = jsTrim(first)
+	first = httpx.TrimJS(first)
 
 	if strings.HasPrefix(first, "[") {
 		if end := strings.IndexByte(first, ']'); end > 0 {
@@ -214,7 +214,7 @@ func StripRequestHost(rawHost string) string {
 // configuration code will not reach host: this machine's own names and
 // addresses, and names that end in ".local".
 func IsPhoneUnreachableHost(host string) bool {
-	h := lowerASCII(jsTrim(host))
+	h := httpx.LowerASCII(httpx.TrimJS(host))
 	switch h {
 	case "":
 		return false
@@ -303,7 +303,7 @@ func IsMachineLocalHost(host string) bool {
 // "" when there is none.
 func (s *Service) relayServersEntry() (entry, host string) {
 	for _, part := range strings.Split(s.getenv(EnvRelayServers), ",") {
-		part = jsTrim(part)
+		part = httpx.TrimJS(part)
 		if normalized := NormalizeServerHost(part); part != "" && normalized.Valid {
 			return part, normalized.Host
 		}

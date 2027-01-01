@@ -7,10 +7,6 @@ import (
 
 // The expected values come from the seed's own functions in Node.
 
-// tenth is 0.1 as a variable, so tenth + 0.2 is computed in float64 and
-// not folded exactly at compile time.
-var tenth = 0.1
-
 func TestTruthAndEquality(t *testing.T) {
 	for _, v := range []any{nil, undefined, false, 0.0, math.NaN(), ""} {
 		if truthy(v) {
@@ -31,17 +27,6 @@ func TestTruthAndEquality(t *testing.T) {
 }
 
 func TestNumbersAndJSONAsJavaScriptWritesThem(t *testing.T) {
-	for _, c := range []struct {
-		in   float64
-		want string
-	}{
-		{1e21, "1e+21"}, {1e-7, "1e-7"}, {123456789012, "123456789012"}, {tenth + 0.2, "0.30000000000000004"},
-		{math.Copysign(0, -1), "0"}, {5, "5"},
-	} {
-		if got := numberString(c.in); got != c.want {
-			t.Errorf("numberString(%v) = %s, want %s", c.in, got, c.want)
-		}
-	}
 	got := mustStringify(object{{"a", "<&>"}, {"b", undefined}, {"c", []any{undefined, 1.5, 1e21, 1e-7, math.Copysign(0, -1)}}})
 	if want := `{"a":"<&>","c":[null,1.5,1e+21,1e-7,0]}`; got != want {
 		t.Errorf("stringify: %s, want %s", got, want)

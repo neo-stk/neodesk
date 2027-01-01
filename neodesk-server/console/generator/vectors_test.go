@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -352,8 +353,8 @@ func TestURLsMatchNode(t *testing.T) {
 	}
 	load(t, "urls", &cases)
 	for _, c := range cases {
-		gotLikely := isLikelyURL(jsTrim(c.Input))
-		wantLikely := c.URL != nil && (c.URL.Protocol == "http:" || c.URL.Protocol == "https:") && jsTrim(c.Input) == c.Input
+		gotLikely := isLikelyURL(httpx.TrimJS(c.Input))
+		wantLikely := c.URL != nil && (c.URL.Protocol == "http:" || c.URL.Protocol == "https:") && httpx.TrimJS(c.Input) == c.Input
 		wantHref := ""
 		if c.URL != nil && (c.URL.Protocol == "http:" || c.URL.Protocol == "https:") {
 			wantHref = c.URL.Href
@@ -361,7 +362,7 @@ func TestURLsMatchNode(t *testing.T) {
 		if got := HTTPURLOrEmpty(c.Input); got != wantHref {
 			t.Errorf("%q: node %q, go %q", c.Input, wantHref, got)
 		}
-		if jsTrim(c.Input) == c.Input && gotLikely != wantLikely {
+		if httpx.TrimJS(c.Input) == c.Input && gotLikely != wantLikely {
 			t.Errorf("isLikelyUrl(%q): node %v, go %v", c.Input, wantLikely, gotLikely)
 		}
 	}

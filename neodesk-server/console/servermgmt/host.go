@@ -220,22 +220,7 @@ func splitSpace(text string) []string {
 // parseIntJS is parseInt(text, 10): the leading digits after white space
 // and a sign, NaN when there are none.
 func parseIntJS(text string) float64 {
-	text = strings.TrimLeftFunc(text, jsbind.IsSpace)
-	end := 0
-	if end < len(text) && (text[end] == '-' || text[end] == '+') {
-		end++
-	}
-	digits := end
-	for end < len(text) && text[end] >= '0' && text[end] <= '9' {
-		end++
-	}
-	if end == digits {
-		return math.NaN()
-	}
-	n, err := strconv.ParseFloat(text[:end], 64)
-	if err != nil {
-		return math.NaN()
-	}
+	n, _ := httpx.ParseJSInt(text)
 	return n
 }
 

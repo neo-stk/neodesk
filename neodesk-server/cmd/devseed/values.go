@@ -152,7 +152,7 @@ func postgresValue(kind string, v any) (any, error) {
 			}
 			return int64(x), nil
 		case kind == "text" || strings.HasPrefix(kind, "character varying"):
-			return numberString(x), nil
+			return httpx.JSNumberString(x), nil
 		}
 		return x, nil
 	case flag:
@@ -173,7 +173,7 @@ func postgresValue(kind string, v any) (any, error) {
 		if s, ok := x.sqlite().(string); ok {
 			return s, nil
 		}
-		return numberString(x.ms), nil
+		return httpx.JSNumberString(x.ms), nil
 	}
 	return nil, fmt.Errorf("cannot write %T (%v) to PostgreSQL", v, v)
 }

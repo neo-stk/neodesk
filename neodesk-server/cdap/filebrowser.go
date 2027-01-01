@@ -26,9 +26,6 @@ type FileSession struct {
 	browser    *websocket.Conn
 	deviceConn *DeviceConn
 
-	// pending tracks in-flight requests awaiting device response.
-	pending sync.Map // requestID → chan *Message
-
 	mu     sync.Mutex
 	closed atomic.Bool
 }

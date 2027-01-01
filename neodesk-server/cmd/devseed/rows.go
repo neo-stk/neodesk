@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/money"
 )
 
@@ -653,7 +654,7 @@ func (d *demo) historyRows(h historyDevice) ([]availabilityRow, []metricRow, []c
 		row.Transport = "punch_hole"
 		if relay {
 			row.Transport = "request_relay"
-			row.RelayUUID = "demo-relay-" + h.ID + "-" + numberString(i)
+			row.RelayUUID = "demo-relay-" + h.ID + "-" + httpx.JSNumberString(i)
 		}
 		sessions = append(sessions, row)
 	}
@@ -832,7 +833,7 @@ func (d *demo) billingRows(orgIDs map[string]any, terms map[string]pkgTerms, con
 			row.Ledger = append(row.Ledger, ledgerRow{"phase_change", "included -> overage", stamp{ended - mul(overage, minute), sqlSeconds}})
 		}
 		if truthy(ended) {
-			row.Ledger = append(row.Ledger, ledgerRow{"session_end", "billed=" + numberString(billed), stamp{ended, sqlSeconds}})
+			row.Ledger = append(row.Ledger, ledgerRow{"session_end", "billed=" + httpx.JSNumberString(billed), stamp{ended, sqlSeconds}})
 		}
 		if s.Report != nil && truthy(ended) {
 			row.Report = s.Report

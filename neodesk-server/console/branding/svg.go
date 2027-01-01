@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
@@ -371,7 +372,7 @@ func svgLink(element, value string) bool {
 		return true
 	}
 	scheme, _, found := strings.Cut(u, ":")
-	scheme = asciiLower(scheme)
+	scheme = httpx.LowerASCII(scheme)
 	return element == "a" && found && (scheme == "http" || scheme == "https")
 }
 
@@ -384,7 +385,7 @@ func unsafeCSS(css string) bool {
 	if strings.ContainsRune(css, '\\') {
 		return true
 	}
-	lower := asciiLower(css)
+	lower := httpx.LowerASCII(css)
 	for _, word := range []string{"@import", "image-set(", "image(", "expression("} {
 		if strings.Contains(lower, word) {
 			return true
@@ -408,18 +409,6 @@ func unsafeCSS(css string) bool {
 
 // cssSpace is white space in CSS.
 const cssSpace = " \t\n\r\f"
-
-// asciiLower lowers the ASCII letters of s and leaves every other
-// character as it is, as CSS and URL schemes compare names.
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 'a' - 'A'
-		}
-	}
-	return string(b)
-}
 
 // writeSVGEscaped writes text with & < > as references, and in an
 // attribute value (attr) also the double quote, tabs and line breaks, so

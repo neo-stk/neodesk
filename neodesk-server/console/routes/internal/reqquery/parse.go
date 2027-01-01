@@ -299,15 +299,6 @@ func listIndex(key string) (int, bool) {
 	return i, true
 }
 
-// numberString is how JavaScript writes a whole number that is not
-// negative.
-func numberString(f float64) string {
-	if f >= 1e21 {
-		return strconv.FormatFloat(f, 'e', -1, 64)
-	}
-	return strconv.FormatFloat(f, 'f', -1, 64)
-}
-
 // canonicalInt reads key as a whole number when it is written the way
 // JavaScript prints that number.
 func canonicalInt(key string) (float64, bool) {
@@ -324,9 +315,9 @@ func canonicalInt(key string) (float64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	printed := numberString(f)
+	printed := httpx.JSNumberString(f)
 	if f < 0 {
-		printed = "-" + numberString(-f)
+		printed = "-" + httpx.JSNumberString(-f)
 	}
 	if printed != key {
 		return 0, false
@@ -381,7 +372,7 @@ func combine(a, b any) any {
 		index := n.max
 		for _, v := range values {
 			index++
-			n.set(numberString(index), v)
+			n.set(httpx.JSNumberString(index), v)
 		}
 		n.max = index
 		return n
@@ -591,10 +582,10 @@ func merge(target, source any) any {
 			switch {
 			case tgt.overflow:
 				tgt.max++
-				tgt.set(numberString(tgt.max), source)
+				tgt.set(httpx.JSNumberString(tgt.max), source)
 			case tgt.conflict:
 				tgt.cmax++
-				tgt.set(numberString(tgt.cmax), source)
+				tgt.set(httpx.JSNumberString(tgt.cmax), source)
 			default:
 				return markConflict(listOf(target, source), 1)
 			}
@@ -608,10 +599,10 @@ func merge(target, source any) any {
 			result := objectNode()
 			result.set("0", target)
 			for _, k := range src.keys() {
-				old, ok := parseIntPrefix(k)
+				old, ok := httpx.ParseJSInt(k)
 				name := "NaN"
 				if ok {
-					name = signedNumberString(old + 1)
+					name = httpx.JSNumberString(old + 1)
 				}
 				result.set(name, src.get(k))
 			}
@@ -677,31 +668,6 @@ func merge(target, source any) any {
 		}
 	}
 	return acc
-}
-
-func signedNumberString(f float64) string {
-	if f < 0 {
-		return "-" + numberString(-f)
-	}
-	return numberString(f)
-}
-
-// parseIntPrefix is parseInt(s, 10).
-func parseIntPrefix(s string) (float64, bool) {
-	s = strings.TrimLeftFunc(s, isSpace)
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		i++
-	}
-	start := i
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		i++
-	}
-	if i == start {
-		return 0, false
-	}
-	f, _ := strconv.ParseFloat(s[:i], 64)
-	return f, true
 }
 
 // plain turns the finished tree into texts, []any and *object, dropping
@@ -772,17 +738,4 @@ func parseQuery(raw string) *query {
 		values = newObject()
 	}
 	return &query{values: values}
-}
-
-// isSpace reports the white space JavaScript's trim and parseInt skip.
-func isSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
 }

@@ -182,7 +182,7 @@ func TestJavaScriptVectors(t *testing.T) {
 		switch v.Fn {
 		case "parseInt":
 			n := ParseInt(v.Text)
-			if number := NumberText(n); number != v.Number {
+			if number := httpx.JSNumberString(n); number != v.Number {
 				t.Errorf("ParseInt(%q) = %s, Node has %s", v.Text, number, v.Number)
 			}
 			// Math.min(parseInt(text) || 50, 200) and parseInt(text) || 0
@@ -191,10 +191,10 @@ func TestJavaScriptVectors(t *testing.T) {
 				limit, offset = 50, 0
 			}
 			limit = math.Min(limit, 200)
-			if got := NumberText(limit); got != v.Limit {
+			if got := httpx.JSNumberString(limit); got != v.Limit {
 				t.Errorf("limit of %q = %s, Node has %s", v.Text, got, v.Limit)
 			}
-			if got := NumberText(offset); got != v.Offset {
+			if got := httpx.JSNumberString(offset); got != v.Offset {
 				t.Errorf("offset of %q = %s, Node has %s", v.Text, got, v.Offset)
 			}
 		case "slice":
@@ -208,22 +208,5 @@ func TestJavaScriptVectors(t *testing.T) {
 		default:
 			t.Fatalf("unknown function %q", v.Fn)
 		}
-	}
-}
-
-func TestNumberText(t *testing.T) {
-	for n, want := range map[float64]string{
-		0: "0", 1: "1", -17: "-17", 1e20: "100000000000000000000", 1e21: "1e+21", 1.5e25: "1.5e+25", -1e21: "-1e+21",
-		0.5: "0.5", 1e-6: "0.000001", 1e-7: "1e-7", 1.5e-10: "1.5e-10", 9007199254740992: "9007199254740992",
-	} {
-		if got := NumberText(n); got != want {
-			t.Errorf("NumberText(%v) = %q, want %q", n, got, want)
-		}
-	}
-	if got := NumberText(math.Copysign(0, -1)); got != "0" {
-		t.Errorf("NumberText(-0) = %q", got)
-	}
-	if NumberText(math.NaN()) != "NaN" || NumberText(math.Inf(1)) != "Infinity" || NumberText(math.Inf(-1)) != "-Infinity" {
-		t.Error("NaN and the infinities have their names")
 	}
 }

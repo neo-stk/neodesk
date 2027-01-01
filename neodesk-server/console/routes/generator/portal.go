@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
@@ -119,7 +120,7 @@ func (h *handlers) page(w http.ResponseWriter, r *http.Request) {
 	background, _ := branding.BuildBackgroundValue(value(gb, "agent_bg_type"), value(gb, "agent_bg_color"), value(gb, "agent_bg_gradient"), value(gb, "agent_bg_image_url"))
 	accent := ""
 	if gen.ReadableOnWhite(prop(brand, "primary_color")) {
-		accent = jsTrim(jsString(prop(brand, "primary_color")))
+		accent = httpx.TrimJS(jsString(prop(brand, "primary_color")))
 	}
 	var defaultLang any
 	if v := prop(brand, "default_lang"); gen.Truthy(v) {

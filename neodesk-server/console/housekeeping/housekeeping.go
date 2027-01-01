@@ -9,7 +9,6 @@ package housekeeping
 import (
 	"context"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -181,12 +180,12 @@ func New(opts Options) *Jobs {
 	if opts.Logf == nil {
 		opts.Logf = func(format string, args ...any) { logging.Logf("console", format, args...) }
 	}
-	seconds := parseIntOr(opts.StatusSyncInterval, 15)
+	seconds := httpx.ParseJSIntOr(opts.StatusSyncInterval, 15)
 	if !(seconds >= 1 && seconds <= maxStatusSyncInterval) {
 		opts.Logf("WARN: STATUS_SYNC_INTERVAL=%q is outside 1 to %d seconds; using 15", opts.StatusSyncInterval, maxStatusSyncInterval)
 		seconds = 15
 	}
-	threshold := parseIntOr(opts.HeartbeatStaleThreshold, 90)
+	threshold := httpx.ParseJSIntOr(opts.HeartbeatStaleThreshold, 90)
 	if !(threshold >= 1 && threshold <= maxStaleThreshold) {
 		opts.Logf("WARN: HEARTBEAT_STALE_THRESHOLD=%q is outside 1 to %d seconds; using 90", opts.HeartbeatStaleThreshold, maxStaleThreshold)
 		threshold = 90
@@ -247,32 +246,4 @@ func (j *Jobs) every(ctx context.Context, interval time.Duration, lease func() b
 			fn()
 		}
 	}
-}
-
-// parseIntOr is parseInt(text, 10) || fallback: white space in front is
-// skipped, a sign is read, and the decimal digits up to the first other
-// character are the number. No digits, or a value of zero, give the
-// fallback.
-func parseIntOr(text string, fallback float64) float64 {
-	s := strings.TrimLeftFunc(text, httpx.IsJSSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return fallback
-	}
-	value, _ := strconv.ParseFloat(s[:end], 64)
-	if value == 0 || math.IsNaN(value) {
-		return fallback
-	}
-	if negative {
-		value = -value
-	}
-	return value
 }

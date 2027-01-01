@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
@@ -218,8 +219,8 @@ func (h *handlers) setTags(w http.ResponseWriter, r *http.Request) {
 	}
 	cleaned := []string{}
 	for _, item := range list {
-		if s, ok := item.(string); ok && jsTrim(s) != "" {
-			cleaned = append(cleaned, jsTrim(jsbind.Cut(jsTrim(s), 50)))
+		if s, ok := item.(string); ok && httpx.TrimJS(s) != "" {
+			cleaned = append(cleaned, httpx.TrimJS(jsbind.Cut(httpx.TrimJS(s), 50)))
 		}
 	}
 	if len(cleaned) > 20 {

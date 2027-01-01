@@ -27,6 +27,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // MaxRecipients is the number of envelope recipients one message may have.
@@ -276,7 +278,7 @@ func Build(mail Mail, opts Options) (*Message, error) {
 	var headers []string
 	add := func(key, value string) {
 		// a header whose value is blank is left out
-		if jsTrim(value) != "" {
+		if httpx.TrimJS(value) != "" {
 			headers = append(headers, foldLines(key+": "+value))
 		}
 	}

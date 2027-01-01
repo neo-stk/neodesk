@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Query is req.query[name]: the value Express's query parser (the qs
@@ -215,7 +216,7 @@ func canonicalInt(key string) (float64, bool) {
 		}
 	}
 	f, err := strconv.ParseFloat(key, 64)
-	if err != nil || numberString(f) != key {
+	if err != nil || httpx.JSNumberString(f) != key {
 		return 0, false
 	}
 	return f, true
@@ -267,7 +268,7 @@ func qsCombine(a, b any) any {
 		index := n.max
 		for _, v := range values {
 			index++
-			n.set(numberString(index), v)
+			n.set(httpx.JSNumberString(index), v)
 		}
 		n.max = index
 		return n
@@ -476,10 +477,10 @@ func qsMerge(target, source any) any {
 			switch {
 			case tgt.overflow:
 				tgt.max++
-				tgt.set(numberString(tgt.max), source)
+				tgt.set(httpx.JSNumberString(tgt.max), source)
 			case tgt.conflict:
 				tgt.cmax++
-				tgt.set(numberString(tgt.cmax), source)
+				tgt.set(httpx.JSNumberString(tgt.cmax), source)
 			default:
 				return qsConflict(qsList(target, source), 1)
 			}
@@ -496,7 +497,7 @@ func qsMerge(target, source any) any {
 				old, ok := ParseInt(k, 10)
 				name := "NaN"
 				if ok {
-					name = numberString(old + 1)
+					name = httpx.JSNumberString(old + 1)
 				}
 				result.set(name, src.get(k))
 			}

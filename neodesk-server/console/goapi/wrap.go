@@ -3,6 +3,8 @@ package goapi
 import (
 	"context"
 	"net/http"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The methods in this package return what the functions of the Node
@@ -97,7 +99,7 @@ func seg(v string) string { return EncodeURIComponent(v) }
 // safeID is the Node client's assertSafeApiId: it trims the value and
 // accepts letters, digits and . _ : @ % + -, up to 256 of them.
 func safeID(value, label string) (string, *Error) {
-	v := jsTrim(value)
+	v := httpx.TrimJS(value)
 	if v == "" || v == "." || v == ".." || len(v) > 256 {
 		return "", &Error{Message: "Invalid " + label}
 	}

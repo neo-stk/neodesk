@@ -5,7 +5,8 @@ import (
 	"encoding/json"
 	"math"
 	"strconv"
-	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The seed reads the console's JSON answers the way a script does: a
@@ -110,35 +111,11 @@ func toString(v any) string {
 	case bool:
 		return strconv.FormatBool(x)
 	case float64:
-		return numberString(x)
+		return httpx.JSNumberString(x)
 	case string:
 		return x
 	}
 	return "[object Object]"
-}
-
-// numberString formats a number as JavaScript does: the shortest text that
-// reads back as the same number, exponent form below 1e-6 and from 1e21.
-func numberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	abs := math.Abs(f)
-	if abs >= 1e-6 && abs < 1e21 {
-		return strconv.FormatFloat(f, 'f', -1, 64)
-	}
-	s := strconv.FormatFloat(f, 'e', -1, 64)
-	mantissa, exp, _ := strings.Cut(s, "e")
-	sign := exp[:1]
-	exp = strings.TrimLeft(exp[1:], "0")
-	return mantissa + "e" + sign + exp
 }
 
 // mul is a*b rounded to a float64 on its own, so the compiler never fuses
@@ -192,7 +169,7 @@ func stringify(v any) ([]byte, error) {
 		if math.IsNaN(x) || math.IsInf(x, 0) {
 			return []byte("null"), nil
 		}
-		return []byte(numberString(x)), nil
+		return []byte(httpx.JSNumberString(x)), nil
 	case string:
 		return jsonString(x), nil
 	case []any:

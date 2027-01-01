@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"log"
 	"maps"
 	"net/http"
@@ -13,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -49,8 +50,6 @@ type wfNode struct {
 	Label  string
 	Config map[string]string
 }
-
-type wfConn struct{ From, To string }
 
 // wfGraph is a workflow's steps and connections, with the raw JSON kept
 // for saving.

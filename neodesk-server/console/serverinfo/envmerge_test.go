@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // pairs is a list of [key, value] entries in the order JavaScript walked
@@ -437,7 +439,7 @@ func commentsOutTemplateKey(existing, template string) bool {
 		if entry.Type != EnvComment {
 			continue
 		}
-		if m := commentedPair.FindStringSubmatch(jsTrim(entry.Raw)); m != nil {
+		if m := commentedPair.FindStringSubmatch(httpx.TrimJS(entry.Raw)); m != nil {
 			if _, ok := tpl.Get(m[1]); ok {
 				return true
 			}

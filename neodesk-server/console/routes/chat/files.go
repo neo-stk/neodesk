@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
@@ -54,7 +55,7 @@ func (h *handlers) deviceUpload(w http.ResponseWriter, r *http.Request) {
 // device's chat window: a file the device uploaded or one shared into its
 // conversation; with ?inline=1 a picture to show.
 func (h *handlers) deviceDownload(w http.ResponseWriter, r *http.Request) {
-	id := lowerASCII(r.PathValue("fileId"))
+	id := httpx.LowerASCII(r.PathValue("fileId"))
 	if !isFileID(id) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_file_id", nil))
 		return
@@ -186,7 +187,7 @@ func (h *handlers) storedName(file *middleware.UploadedFile) (string, error) {
 // picture (inlinePicture) comes to show in the page; any other file
 // still comes as a download.
 func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
-	id := lowerASCII(r.PathValue("fileId"))
+	id := httpx.LowerASCII(r.PathValue("fileId"))
 	if !isFileID(id) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_file_id", nil))
 		return
@@ -225,14 +226,4 @@ func attachment(w http.ResponseWriter, filePath string, _ fs.FileInfo) {
 // isFileID reports whether id is 32 lower-case hex digits.
 func isFileID(id string) bool {
 	return len(id) == 32 && strings.Trim(id, "0123456789abcdef") == ""
-}
-
-func lowerASCII(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 'a' - 'A'
-		}
-	}
-	return string(b)
 }

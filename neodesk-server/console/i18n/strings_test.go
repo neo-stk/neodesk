@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func stringsServer(t *testing.T) (*Handlers, *httptest.Server) {
@@ -53,7 +55,7 @@ func TestStringsBodyAndCaching(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, g, w)
 		}
 	}
-	if g := got.header.Get("Content-Length"); g != numberString(float64(len(want))) {
+	if g := got.header.Get("Content-Length"); g != httpx.JSNumberString(float64(len(want))) {
 		t.Errorf("Content-Length %q for %d bytes", g, len(want))
 	}
 
@@ -326,7 +328,7 @@ func TestUploadFormRefusalsAre4xx(t *testing.T) {
 	for _, c := range cases {
 		r := httptest.NewRequest("POST", "/api/i18n/upload", strings.NewReader(c.body))
 		r.Header.Set("Content-Type", c.contentType)
-		r.Header.Set("Content-Length", numberString(float64(len(c.body))))
+		r.Header.Set("Content-Length", httpx.JSNumberString(float64(len(c.body))))
 		w := httptest.NewRecorder()
 		h.Upload(w, r)
 		if want := `{"success":false,"error":"` + c.message + `"}`; w.Code != c.status || w.Body.String() != want {
@@ -383,8 +385,8 @@ func TestSortByBaseLettersLikeNode(t *testing.T) {
 		}
 		sortByBaseLetters(entries, input)
 		for j, e := range entries {
-			if num(e, "pos") != num(s, "order", numberString(float64(j))) {
-				t.Errorf("sort %d (%q): position %d holds input %v, Node has %v", i, input, j, num(e, "pos"), num(s, "order", numberString(float64(j))))
+			if num(e, "pos") != num(s, "order", httpx.JSNumberString(float64(j))) {
+				t.Errorf("sort %d (%q): position %d holds input %v, Node has %v", i, input, j, num(e, "pos"), num(s, "order", httpx.JSNumberString(float64(j))))
 				break
 			}
 		}

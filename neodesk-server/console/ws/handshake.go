@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"regexp"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -63,7 +64,7 @@ func checkHandshake(r *http.Request) (handshake, refusal) {
 		return handshake{}, abortHandshake(http.StatusMethodNotAllowed, "Invalid HTTP method")
 	}
 	upgrade := r.Header.Values("Upgrade")
-	if len(upgrade) == 0 || asciiLower(headerText(r, "Upgrade")) != "websocket" {
+	if len(upgrade) == 0 || httpx.LowerASCII(headerText(r, "Upgrade")) != "websocket" {
 		return handshake{}, abortHandshake(http.StatusBadRequest, "Invalid Upgrade header")
 	}
 	if len(r.Header.Values("Sec-WebSocket-Key")) == 0 || !keyPattern.MatchString(headerText(r, "Sec-WebSocket-Key")) {
@@ -83,18 +84,6 @@ func checkHandshake(r *http.Request) (handshake, refusal) {
 		h.protocol = protocols[0]
 	}
 	return h, ""
-}
-
-// asciiLower lowers A to Z only. Node read header bytes one by one, so no
-// letter outside ASCII ever lowered to one inside it.
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 'a' - 'A'
-		}
-	}
-	return string(b)
 }
 
 var errSubprotocols = errors.New("invalid subprotocol list")

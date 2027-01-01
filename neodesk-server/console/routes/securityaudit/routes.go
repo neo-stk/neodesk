@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -279,8 +280,8 @@ func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	path := "/audit/events?limit=" + jsreq.NumberString(jsreq.ClampedInt(jsreq.Query(r, "limit"), 50, 1, 500)) +
-		"&offset=" + jsreq.NumberString(jsreq.ClampedInt(jsreq.Query(r, "offset"), 0, 0, 10000))
+	path := "/audit/events?limit=" + httpx.JSNumberString(jsreq.ClampedInt(jsreq.Query(r, "limit"), 50, 1, 500)) +
+		"&offset=" + httpx.JSNumberString(jsreq.ClampedInt(jsreq.Query(r, "offset"), 0, 0, 10000))
 	if action := jsreq.Query(r, "action"); goapi.Truthy(action) {
 		path += "&action=" + goapi.EncodeURIComponent(jsreq.String(action))
 	}

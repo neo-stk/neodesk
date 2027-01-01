@@ -822,11 +822,6 @@ func TestHelpers(t *testing.T) {
 	if got := splitQEncoded("aaa=E4=B8=C1=C2=80", 12); !slices.Equal(got, []string{"aaa=E4=B8=C1", "=C2=80"}) {
 		t.Errorf("splitQEncoded in front of 0xC2: %q", got)
 	}
-	for in, want := range map[string]string{"a": "a", "\u00a0 a \ufeff\u2028": "a", "\x00a": "\x00a", "\u200ba": "\u200ba", "\u3000\u2003a\u1680\u205f\u202f": "a"} {
-		if got := jsTrim(in); got != want {
-			t.Errorf("jsTrim(%q) = %q, want %q", in, got, want)
-		}
-	}
 	units := utf16Units("a\u00fc\U0001F600")
 	if !slices.Equal(units, []uint16{'a', 0xfc, 0xd83d, 0xde00}) || unitsString(units) != "a\u00fc\U0001F600" || utf16Len("a\u00fc\U0001F600") != 4 {
 		t.Errorf("utf16Units: %x", units)

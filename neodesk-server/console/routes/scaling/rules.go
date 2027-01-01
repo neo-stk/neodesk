@@ -14,22 +14,22 @@ var matchTypes = map[string]bool{"subnet": true, "group": true, "tag": true, "co
 // validateRule returns what is wrong with the body of a rule, "" when it
 // can be stored.
 func validateRule(body middleware.JSONObject) string {
-	if n := utf16Len(text(body.Get("name"), "")); n < 1 || n > 80 {
+	if n := httpx.JSLength(text(body.Get("name"), "")); n < 1 || n > 80 {
 		return "name must be 1-80 characters"
 	}
 	if !matchTypes[text(body.Get("match_type"), "")] {
 		return "invalid match_type"
 	}
-	if n := utf16Len(text(body.Get("match_value"), "")); n < 1 || n > 200 {
+	if n := httpx.JSLength(text(body.Get("match_value"), "")); n < 1 || n > 200 {
 		return "match_value required"
 	}
 	if n, ok := parseInt(body.Get("priority")); ok && (n < 0 || n > 1000) {
 		return "priority out of range"
 	}
-	if utf16Len(text(body.Get("target_relay"), "")) > 80 {
+	if httpx.JSLength(text(body.Get("target_relay"), "")) > 80 {
 		return "target_relay must be at most 80 characters"
 	}
-	if utf16Len(text(body.Get("fallback"), "")) > 80 {
+	if httpx.JSLength(text(body.Get("fallback"), "")) > 80 {
 		return "fallback must be at most 80 characters"
 	}
 	return ""

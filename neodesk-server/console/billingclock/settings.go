@@ -24,10 +24,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
@@ -151,7 +150,7 @@ func (s *Service) NormalizeSettings(raw any) (Settings, error) {
 	}
 	var kept []string
 	for _, part := range strings.Split(servers, ",") {
-		if part = jsTrim(part); part != "" {
+		if part = httpx.TrimJS(part); part != "" {
 			kept = append(kept, part)
 		}
 	}
@@ -163,7 +162,7 @@ func (s *Service) NormalizeSettings(raw any) (Settings, error) {
 			return Settings{}, err
 		}
 		var ok bool
-		if skew, ok = parseInt10(skewText); !ok || skew <= 0 {
+		if skew, ok = httpx.ParseJSInt(skewText); !ok || skew <= 0 {
 			skew = DefaultMaxSkewMS
 		}
 	}
@@ -171,7 +170,7 @@ func (s *Service) NormalizeSettings(raw any) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	if zone = jsTrim(zone); zone == "" {
+	if zone = httpx.TrimJS(zone); zone == "" {
 		zone = DefaultServerTimezone
 	}
 	return Settings{
@@ -194,7 +193,7 @@ func (s *Service) ValidateSettings(raw any) (Settings, error) {
 	}
 	var servers []string
 	for _, part := range strings.Split(settings.NTPServers, ",") {
-		if part = jsTrim(part); part != "" {
+		if part = httpx.TrimJS(part); part != "" {
 			servers = append(servers, part)
 		}
 	}
@@ -222,8 +221,8 @@ var ntpHostName = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$`
 // and dashes that starts and ends with a letter or digit, of at most 253
 // characters.
 func IsValidNTPServerEntry(entry string) bool {
-	s := jsTrim(entry)
-	if s == "" || utf16Length(s) > 253 {
+	s := httpx.TrimJS(entry)
+	if s == "" || httpx.JSLength(s) > 253 {
 		return false
 	}
 	return ssrfguard.IsIP(s) != 0 || ntpHostName.MatchString(s)
@@ -236,8 +235,8 @@ func IsValidNTPServerEntry(entry string) bool {
 // offsets (+01:00) and names only ICU knows (IST) are refused: the
 // server could not load them and would fall back to its own zone.
 func IsValidIANATimezone(tz string) bool {
-	value := jsTrim(tz)
-	if value == "" || value == "Local" || utf16Length(value) > 64 {
+	value := httpx.TrimJS(tz)
+	if value == "" || value == "Local" || httpx.JSLength(value) > 64 {
 		return false
 	}
 	if _, ok := resolveZone(value); !ok {
@@ -282,7 +281,7 @@ func toText(v any) (string, error) {
 		}
 		return "false", nil
 	case float64:
-		return goapipath.NumberText(t), nil
+		return httpx.JSNumberString(t), nil
 	case []any:
 		parts := make([]string, len(t))
 		for i, element := range t {
@@ -302,9 +301,4 @@ func toText(v any) (string, error) {
 		}
 	}
 	return "[object Object]", nil
-}
-
-// utf16Length is s.length in JavaScript.
-func utf16Length(s string) int {
-	return len(utf16.Encode([]rune(s)))
 }

@@ -271,52 +271,15 @@ func ParseNumber(s string) float64 {
 	return math.NaN()
 }
 
-// NumberString is String(f): the shortest digits that read back as f,
-// plain up to 21 digits and down to 1e-7, with an exponent beyond.
-func NumberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	sign := ""
-	if f < 0 {
-		sign, f = "-", -f
-	}
-	// digits d1...dk and the exponent n with f = 0.d1...dk x 10^n
-	mantissa, expText, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
-	exp, _ := strconv.Atoi(expText)
-	digits := strings.Replace(mantissa, ".", "", 1)
-	k, n := len(digits), exp+1
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	e := strconv.Itoa(n - 1)
-	if n-1 > 0 {
-		e = "+" + e
-	}
-	if k == 1 {
-		return sign + digits + "e" + e
-	}
-	return sign + digits[:1] + "." + digits[1:] + "e" + e
-}
+// NumberString is String(f).
+func NumberString(f float64) string { return httpx.JSNumberString(f) }
 
 // IsSpace reports the characters String.prototype.trim removes and
 // Number() skips: JavaScript's white space and line ends.
 func IsSpace(r rune) bool { return httpx.IsJSSpace(r) }
 
 // Trim is s.trim().
-func Trim(s string) string { return strings.TrimFunc(s, IsSpace) }
+func Trim(s string) string { return httpx.TrimJS(s) }
 
 // Cut returns s cut to at most n UTF-16 code units, the length JavaScript
 // counts. It stops before a character outside the Basic Multilingual

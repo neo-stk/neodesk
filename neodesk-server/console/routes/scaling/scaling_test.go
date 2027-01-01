@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -509,7 +510,7 @@ func FuzzStoredListAndBody(f *testing.F) {
 		body := bodyOf(raw)
 		if problem := validateRelay(body); problem == "" {
 			address := text(body.Get("address"), "")
-			if !addressPattern.MatchString(address) || utf16Len(text(body.Get("name"), "")) > 80 {
+			if !addressPattern.MatchString(address) || httpx.JSLength(text(body.Get("name"), "")) > 80 {
 				t.Fatalf("validateRelay accepts %q", raw)
 			}
 		}

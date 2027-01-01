@@ -54,28 +54,6 @@ func TestObjectKeyOrder(t *testing.T) {
 	}
 }
 
-func TestNumberString(t *testing.T) {
-	cases := map[float64]string{
-		0: "0", 1: "1", -1.5: "-1.5", 1e21: "1e+21", 1e20: "100000000000000000000", 1e-7: "1e-7", 1e-6: "0.000001",
-		123456789012345680000: "123456789012345680000", 0.1: "0.1", 12.5: "12.5", 5e-324: "5e-324",
-		1.7976931348623157e308: "1.7976931348623157e+308", -1e21: "-1e+21", 1.5e300: "1.5e+300", 100: "100",
-	}
-	for f, want := range cases {
-		if got := numberString(f); got != want {
-			t.Errorf("numberString(%v) = %q, want %q", f, got, want)
-		}
-	}
-	if got := numberString(math.NaN()); got != "NaN" {
-		t.Errorf("NaN prints as %q", got)
-	}
-	if got := numberString(math.Inf(-1)); got != "-Infinity" {
-		t.Errorf("-Infinity prints as %q", got)
-	}
-	if got := numberString(negZero()); got != "0" {
-		t.Errorf("-0 prints as %q", got)
-	}
-}
-
 func TestToFixed1(t *testing.T) {
 	cases := map[float64]string{
 		0: "0.0", 100: "100.0", 99.95: "100.0", 99.94: "99.9", 6.25: "6.3", 6.35: "6.3", 0.05: "0.1", 0.04: "0.0",

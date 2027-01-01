@@ -128,51 +128,6 @@ func ClampedInt(v any, fallback, low, high float64) float64 {
 	return math.Min(math.Max(n, low), high)
 }
 
-// NumberString is String(n) of JavaScript.
-func NumberString(n float64) string { return numberString(n) }
-
-// numberString is JavaScript's String(f) for a number.
-func numberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	sign := ""
-	if f < 0 {
-		sign = "-"
-		f = -f
-	}
-	// d.ddddde±xx with the shortest digits that read back as f
-	e := strconv.FormatFloat(f, 'e', -1, 64)
-	mant, expText, _ := strings.Cut(e, "e")
-	exp, _ := strconv.Atoi(expText)
-	digits := strings.Replace(mant, ".", "", 1)
-	k := len(digits)
-	n := exp + 1
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	out := sign + digits[:1]
-	if k > 1 {
-		out += "." + digits[1:]
-	}
-	if n-1 < 0 {
-		return out + "e-" + strconv.Itoa(1-n)
-	}
-	return out + "e+" + strconv.Itoa(n-1)
-}
-
 // Number is JavaScript's Number(v) for a JSON value: a number as it is,
 // true as 1, false and null as 0, text by its number ("" and blank text
 // are 0, "0x10" is 16), a list by its text, and NaN for everything else.

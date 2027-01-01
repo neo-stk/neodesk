@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -294,9 +293,6 @@ func (h *Hub) sees(ctx context.Context, m *member, device string) bool {
 	}
 	return v
 }
-
-// errNoAccess is a conversation the member may not read.
-var errNoAccess = errors.New("chat: no access")
 
 // mayRead reports whether a member reads a conversation: a device its
 // own; a console user a device's with Support chat when it sees the

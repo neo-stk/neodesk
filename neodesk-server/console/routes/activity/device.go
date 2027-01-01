@@ -98,11 +98,3 @@ func seconds(v middleware.Value) float64 {
 	}
 	return n
 }
-
-// orZero is v ?? 0.
-func orZero(v jsbind.Value) jsbind.Value {
-	if v.IsUndefined() || v.IsNull() {
-		return jsbind.Number(0)
-	}
-	return v
-}

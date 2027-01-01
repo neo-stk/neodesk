@@ -151,7 +151,7 @@ func (s *Service) SigningSeedValid() bool {
 	if err != nil {
 		return false
 	}
-	value := jsTrim(decodeUTF8(raw))
+	value := httpx.TrimJS(decodeUTF8(raw))
 	return strictBase64.MatchString(value) && len(nodeBase64Decode(value)) == 32
 }
 
@@ -223,7 +223,7 @@ func (s *Service) CopySigningSeedIfPresent() (bool, error) {
 		}
 		return true, nil
 	}
-	if fromEnv := jsTrim(s.getenv("NEODESK_CUSTOM_CLIENT_SIGNING_SEED")); fromEnv != "" {
+	if fromEnv := httpx.TrimJS(s.getenv("NEODESK_CUSTOM_CLIENT_SIGNING_SEED")); fromEnv != "" {
 		return write(removeJSSpace(fromEnv))
 	}
 	candidates := []string{
@@ -259,9 +259,9 @@ func removeJSSpace(text string) string {
 // seed file, else NEODESK_CUSTOM_CLIENT_SIGNING_SEED.
 func (s *Service) SigningSeed() string {
 	if raw, err := os.ReadFile(s.SigningSeedPath()); err == nil {
-		return jsTrim(decodeUTF8(raw))
+		return httpx.TrimJS(decodeUTF8(raw))
 	} else if files.Exists(s.SigningSeedPath()) {
 		return ""
 	}
-	return jsTrim(s.getenv("NEODESK_CUSTOM_CLIENT_SIGNING_SEED"))
+	return httpx.TrimJS(s.getenv("NEODESK_CUSTOM_CLIENT_SIGNING_SEED"))
 }

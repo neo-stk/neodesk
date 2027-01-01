@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 )
 
@@ -260,7 +261,7 @@ func (s *Service) publicKey() string {
 	if s.opts.PublicKey == "" {
 		return DefaultPublicKey
 	}
-	return jsTrim(s.opts.PublicKey)
+	return httpx.TrimJS(s.opts.PublicKey)
 }
 
 // SigningKeyFingerprint names the key manifests must be signed with: the

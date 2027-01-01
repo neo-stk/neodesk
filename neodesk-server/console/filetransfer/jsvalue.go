@@ -34,7 +34,7 @@ func jsText(v any) (text string, ok bool) {
 		}
 		return "false", true
 	case float64:
-		return goapipath.NumberText(t), true
+		return httpx.JSNumberString(t), true
 	case string:
 		return t, true
 	case []any:
@@ -135,7 +135,7 @@ func bufferFrom(data any) ([]byte, error) {
 	case bool:
 		return nil, errors.New(notBufferLike + " Received type boolean (" + strconv.FormatBool(t) + ")")
 	case float64:
-		return nil, errors.New(notBufferLike + " Received type number (" + goapipath.NumberText(t) + ")")
+		return nil, errors.New(notBufferLike + " Received type number (" + httpx.JSNumberString(t) + ")")
 	case *goapi.Object:
 		if t.Has("length") {
 			length, isNumber := t.Get("length").(float64)

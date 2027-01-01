@@ -24,7 +24,6 @@
 // it carries brackets. QueryValue.Text is String(value) and
 // QueryValue.Truthy is the test of "if (req.query.name)".
 //
-// ParseInt, NumberText, Slice and FormEncode are the JavaScript
-// functions the routes used on such values: parseInt, the text of a
-// number, String.prototype.slice and URLSearchParams.
+// ParseInt, Slice and FormEncode are the JavaScript functions the routes
+// used on such values: parseInt, String.prototype.slice and URLSearchParams.
 package goapipath

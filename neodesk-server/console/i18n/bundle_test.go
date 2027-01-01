@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func listJSON(t *testing.T, b *Bundle) string {
@@ -577,7 +579,7 @@ func unsafeKeyPath(v any, prefix string) string {
 		}
 	case []any:
 		for i, inner := range x {
-			if p := unsafeKeyPath(inner, prefix+numberString(float64(i))+"."); p != "" {
+			if p := unsafeKeyPath(inner, prefix+httpx.JSNumberString(float64(i))+"."); p != "" {
 				return p
 			}
 		}

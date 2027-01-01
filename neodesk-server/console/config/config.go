@@ -368,9 +368,9 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	cfg.SetupCodeFile = strings.TrimSpace(getenv("NEODESK_SETUP_CODE_FILE"))
 	cfg.Appliance = resolveAppliance(getenv, p)
 	cfg.DeviceScopeDefault = strings.ToLower(cmp.Or(getenv("DEVICE_SCOPE_DEFAULT"), "open"))
-	cfg.PanelGroupingNode = strings.ToLower(jsTrim(getenv("BACKEND_PANEL_GROUPING"))) == "node"
+	cfg.PanelGroupingNode = strings.ToLower(httpx.TrimJS(getenv("BACKEND_PANEL_GROUPING"))) == "node"
 	secret := getenv("PANEL_TRUST_SECRET")
-	cfg.PanelTrust = jsTrim(secret) != "" && strings.TrimSpace(secret) != ""
+	cfg.PanelTrust = httpx.TrimJS(secret) != "" && strings.TrimSpace(secret) != ""
 	cfg.LogLevel = getenv("LOG_LEVEL")
 	cfg.APIHost = apiHost(getenv)
 
@@ -619,12 +619,6 @@ func apiURLPort(raw string, fallback int) int {
 
 // schemePorts are the ports an address of these schemes need not name.
 var schemePorts = map[string]int{"ftp": 21, "http": 80, "https": 443, "ws": 80, "wss": 443}
-
-// jsTrim is String.prototype.trim: it removes JavaScript's white space and
-// line terminators from both ends.
-func jsTrim(s string) string {
-	return strings.TrimFunc(s, httpx.IsJSSpace)
-}
 
 const applianceMarkerPath = "/etc/neodesk/appliance"
 

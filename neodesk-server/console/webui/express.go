@@ -165,10 +165,6 @@ const (
 	jsSpace      = `[` + jsSpaceChars + `]`
 )
 
-func jsTrim(s string) string {
-	return strings.TrimFunc(s, httpx.IsJSSpace)
-}
-
 // queryParameterLimit is how many parameters of a query string count.
 const queryParameterLimit = 1000
 

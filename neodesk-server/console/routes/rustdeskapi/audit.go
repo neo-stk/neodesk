@@ -344,7 +344,7 @@ func (h *handlers) reportAlarm(w http.ResponseWriter, r *http.Request) {
 	// the system information are: a text cut short would no longer be the
 	// JSON the PostgreSQL column takes
 	details := a.Details
-	if utf16Len(details) > clientaudit.MaxDetailsLen {
+	if httpx.JSLength(details) > clientaudit.MaxDetailsLen {
 		details = "{}"
 	}
 	ip := a.Address()

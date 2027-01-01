@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
@@ -135,7 +136,7 @@ func (b *localBuilder) vcpkgName() string {
 }
 
 func (b *localBuilder) resolveVcpkgRoot() string {
-	if configured := jsTrim(b.get("VCPKG_ROOT")); configured != "" {
+	if configured := httpx.TrimJS(b.get("VCPKG_ROOT")); configured != "" {
 		if vcpkgExecutable.MatchString(configured) {
 			return filepath.Dir(configured)
 		}
@@ -209,7 +210,7 @@ func (b *localBuilder) buildEnvironment() (map[string]string, error) {
 		pubCache = filepath.Join(b.toolchainRoot(), "flutter-pub-cache")
 	}
 	pubBin := filepath.Join(pubCache, "bin")
-	configuredLibclang := jsTrim(b.get("LIBCLANG_PATH"))
+	configuredLibclang := httpx.TrimJS(b.get("LIBCLANG_PATH"))
 	defaultLibclang := ""
 	if b.windows {
 		defaultLibclang = b.llvmBin()

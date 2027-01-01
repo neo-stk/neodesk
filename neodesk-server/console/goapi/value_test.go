@@ -181,15 +181,6 @@ func TestJSNumber(t *testing.T) {
 	}
 }
 
-func TestJSTrim(t *testing.T) {
-	if got := jsTrim("\t\n   x y　 \r"); got != "x y" {
-		t.Errorf("jsTrim = %q", got)
-	}
-	if got := jsTrim("​x"); got != "​x" {
-		t.Errorf("jsTrim removed a zero width space: %q", got)
-	}
-}
-
 func TestEncodeURIComponent(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"abc-_.!~*'()XYZ019", "abc-_.!~*'()XYZ019"},

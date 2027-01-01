@@ -20,6 +20,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // lanRecording is what testdata/lan.json.gz holds.
@@ -292,7 +294,7 @@ func TestDiscoveryPortsAgainstNode(t *testing.T) {
 			outside++
 			want, wantBound, warn = "21119", 21119, c.Value
 		}
-		if got := numberString(settings.DiscoveryPort); got != want {
+		if got := httpx.JSNumberString(settings.DiscoveryPort); got != want {
 			t.Errorf("%q: port %s, want %s (Node %s)", c.Value, got, want, raw)
 		}
 		if bound := float64(int(settings.DiscoveryPort)); bound != wantBound {

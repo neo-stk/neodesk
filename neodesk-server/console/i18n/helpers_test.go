@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // realLangDir is the console's language folder: ND_LANG_DIR when set,
@@ -90,7 +92,7 @@ func described(v any) (kind, value string) {
 	case bool:
 		return "boolean", fmt.Sprint(x)
 	case float64:
-		return "number", numberString(x)
+		return "number", httpx.JSNumberString(x)
 	case string:
 		return "string", x
 	case []any:

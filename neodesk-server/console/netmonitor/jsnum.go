@@ -2,8 +2,6 @@ package netmonitor
 
 import (
 	"math"
-	"strconv"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -42,7 +40,7 @@ func (n Number) String() string {
 	case math.IsInf(f, -1):
 		return "-Infinity"
 	}
-	return numberString(f)
+	return httpx.JSNumberString(f)
 }
 
 // MarshalJSON writes the number as JSON.stringify does: null for NaN and
@@ -52,7 +50,7 @@ func (n Number) MarshalJSON() ([]byte, error) {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return []byte("null"), nil
 	}
-	return []byte(numberString(f)), nil
+	return []byte(httpx.JSNumberString(f)), nil
 }
 
 // isInteger is Number.isInteger(n).
@@ -90,64 +88,10 @@ func (n Number) received() string {
 	return text[:i] + rest
 }
 
-// numberString is String(f) for a finite number: the shortest digits that
-// read back as f, plain up to 21 digits and down to 1e-7, with an exponent
-// beyond.
-func numberString(f float64) string {
-	if f == 0 {
-		return "0"
-	}
-	sign := ""
-	if f < 0 {
-		sign, f = "-", -f
-	}
-	// digits and the decimal exponent n: 0.d1d2...dk x 10^n
-	sci := strconv.FormatFloat(f, 'e', -1, 64)
-	mantissa, expText, _ := strings.Cut(sci, "e")
-	exp, _ := strconv.Atoi(expText)
-	digits := strings.Replace(mantissa, ".", "", 1)
-	k, n := len(digits), exp+1
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	e := strconv.Itoa(n - 1)
-	if n-1 > 0 {
-		e = "+" + e
-	}
-	if k == 1 {
-		return sign + digits + "e" + e
-	}
-	return sign + digits[:1] + "." + digits[1:] + "e" + e
-}
-
 // ParseInt is parseInt(s, 10): white space, an optional sign, then the
 // digits up to the first other character. Text without a digit there is
 // NaN.
 func ParseInt(s string) Number {
-	s = strings.TrimLeftFunc(s, httpx.IsJSSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return NaN()
-	}
-	f, err := strconv.ParseFloat(s[:end], 64)
-	if err != nil && !math.IsInf(f, 0) {
-		return NaN()
-	}
-	if negative {
-		f = -f
-	}
-	return Number(f)
+	n, _ := httpx.ParseJSInt(s)
+	return Number(n)
 }

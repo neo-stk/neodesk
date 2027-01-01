@@ -3,15 +3,17 @@ package generator
 import (
 	"context"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // runLocalBuilder runs one build request with the local provider and
@@ -118,7 +120,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 	}
 	python := b.toolPath(b.pythonName(), toolchain["NEODESK_CLIENT_PYTHON"])
 	args := []string{"build.py", "--flutter"}
-	if strings.ToLower(jsTrim(b.get("NEODESK_CLIENT_BUILD_HWCODEC"))) == "on" && toolchain["VCPKG_ROOT"] != "" {
+	if strings.ToLower(httpx.TrimJS(b.get("NEODESK_CLIENT_BUILD_HWCODEC"))) == "on" && toolchain["VCPKG_ROOT"] != "" {
 		args = append(args, "--hwcodec")
 	}
 	if b.windows {

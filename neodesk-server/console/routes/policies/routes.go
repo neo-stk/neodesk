@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
@@ -187,7 +188,7 @@ func (h *handlers) attestations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	offset = math.Max(0, math.Min(offset, maxOffset))
-	path := "/attestation?limit=" + goapipath.NumberText(limit) + "&offset=" + goapipath.NumberText(offset)
+	path := "/attestation?limit=" + httpx.JSNumberString(limit) + "&offset=" + httpx.JSNumberString(offset)
 	resp, err := h.api.Get(h.withHTTPS(r), path)
 	if err == nil {
 		goapipath.WriteJSON(w, r, http.StatusOK, resp.Data())

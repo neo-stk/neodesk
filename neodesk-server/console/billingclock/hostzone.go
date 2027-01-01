@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // HostFS is what the time zone of the machine is read from: the TZ
@@ -80,8 +82,8 @@ func hostZoneName(name string) string {
 	if name == "GMT" {
 		return "+00:00"
 	}
-	resolved, ok := zoneNames[asciiLower(name)]
-	if !ok || zoneSpelling[asciiLower(name)] != name {
+	resolved, ok := zoneNames[httpx.LowerASCII(name)]
+	if !ok || zoneSpelling[httpx.LowerASCII(name)] != name {
 		return ""
 	}
 	return resolved

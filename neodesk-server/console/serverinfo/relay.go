@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -56,7 +57,7 @@ func (s *Service) RelayEndpointForHost(hostPort, port string) string {
 // stands for the default port. An empty address gives "". The address is
 // trimmed and cut to 300 UTF-16 units first.
 func RelayEndpoint(hostPort, port string, defaultPort func() string) string {
-	raw := sliceUnits(jsTrim(hostPort), 0, 300)
+	raw := sliceUnits(httpx.TrimJS(hostPort), 0, 300)
 	if raw == "" {
 		return ""
 	}

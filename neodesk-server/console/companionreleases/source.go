@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 )
 
@@ -396,7 +397,7 @@ func folderReleaseTag(dir, subName string) (tag, version string, ok bool) {
 	}
 	manifest, err := goapi.Parse([]byte(string(bytes.Runes(raw))))
 	if err == nil && manifest != nil {
-		if v := jsTrim(jsString(goapi.Dig(manifest, "version"), "")); v != "" && isReleaseTag(releasePrefix+v) {
+		if v := httpx.TrimJS(jsString(goapi.Dig(manifest, "version"), "")); v != "" && isReleaseTag(releasePrefix+v) {
 			return releasePrefix + v, v, true
 		}
 	}
@@ -544,7 +545,7 @@ func (h *httpsSource) resolve(ctx context.Context) ([]mirrorRelease, error) {
 	if err != nil || manifest == nil {
 		return nil, errMirrorUnreachable
 	}
-	version := jsTrim(jsString(goapi.Dig(manifest, "version"), ""))
+	version := httpx.TrimJS(jsString(goapi.Dig(manifest, "version"), ""))
 	if !isReleaseTag(releasePrefix + version) {
 		return []mirrorRelease{}, nil
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -70,24 +71,11 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 // normalize reads a shell name: white space around it and the case of its
 // letters do not count.
 func normalize(value string) (string, bool) {
-	name := strings.ToLower(strings.TrimFunc(value, isSpace))
+	name := strings.ToLower(strings.TrimFunc(value, httpx.IsJSSpace))
 	for _, shell := range supported {
 		if name == shell {
 			return shell, true
 		}
 	}
 	return "", false
-}
-
-// isSpace reports the white space JavaScript's trim removes.
-func isSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
 }

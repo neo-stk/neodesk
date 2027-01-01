@@ -6,6 +6,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
@@ -24,9 +25,6 @@ func Prop(v any, name string) any { return prop(v, name) }
 
 // Or is a || b.
 func Or(a, b any) any { return goapi.Or(a, b) }
-
-// Trim is s.trim().
-func Trim(s string) string { return jsTrim(s) }
 
 // Slice is s.slice(0, n), counted in UTF-16 code units.
 func Slice(s string, n int) string { return jsSlice(s, n) }
@@ -94,7 +92,7 @@ func (s *Service) FinalizeSupportBranding(ctx context.Context, input any) *goapi
 	norm := serverinfo.NormalizeServerHost(hostText)
 	host := norm.Host
 	if !norm.Valid {
-		host = jsTrim(goapi.String(goapi.Or(branding.Get("server_host"), "")))
+		host = httpx.TrimJS(goapi.String(goapi.Or(branding.Get("server_host"), "")))
 	}
 	useHTTPS := truthy(nullish(branding.Get("use_https"), true))
 	apiPort := goapi.String(goapi.Or(branding.Get("api_port"), si.DefaultAPIPort()))
@@ -111,18 +109,18 @@ func (s *Service) FinalizeSupportBranding(ctx context.Context, input any) *goapi
 	pubKey := goapi.Or(goapi.Or(string(si.ResolvePublicKey(ctx)), branding.Get("public_key")), "")
 
 	branding.Set("server_host", host)
-	branding.Set("relay_host", jsTrim(goapi.String(goapi.Or(branding.Get("relay_host"), host))))
+	branding.Set("relay_host", httpx.TrimJS(goapi.String(goapi.Or(branding.Get("relay_host"), host))))
 	branding.Set("api_server", apiServer)
 	branding.Set("api_port", apiPort)
 	branding.Set("use_https", useHTTPS)
 	branding.Set("public_key", pubKey)
 	branding.Set("server_key", pubKey)
-	appName := jsTrim(goapi.String(goapi.Or(goapi.Or(branding.Get("app_name"), branding.Get("company_name")), DefaultAppName)))
+	appName := httpx.TrimJS(goapi.String(goapi.Or(goapi.Or(branding.Get("app_name"), branding.Get("company_name")), DefaultAppName)))
 	if appName == "" || appName == OldDefaultAppName {
 		appName = DefaultAppName
 	}
 	branding.Set("app_name", appName)
-	branding.Set("company_name", jsTrim(goapi.String(goapi.Or(branding.Get("company_name"), appName))))
+	branding.Set("company_name", httpx.TrimJS(goapi.String(goapi.Or(branding.Get("company_name"), appName))))
 	branding.Set("product_name", appName)
 	branding.Set("disable_settings", branding.Get("disable_settings") != false)
 	branding.Set("sku", ProductCompanion)
@@ -140,7 +138,7 @@ var sixHexDigits = regexp.MustCompile(`(?i)^#([0-9a-f]{6})$`)
 // ReadableOnWhite reports a colour on which white text has a contrast of
 // at least 4.5:1.
 func ReadableOnWhite(hex any) bool {
-	text := jsTrim(goapi.String(goapi.Or(hex, "")))
+	text := httpx.TrimJS(goapi.String(goapi.Or(hex, "")))
 	ratio, _ := branding.ContrastRatio(text, "#ffffff")
 	return sixHexDigits.MatchString(text) && ratio >= 4.5
 }
@@ -148,7 +146,7 @@ func ReadableOnWhite(hex any) bool {
 // HTTPURLOrEmpty is the URL's normal form when it is an http or https
 // address, "" otherwise.
 func HTTPURLOrEmpty(value any) string {
-	u, ok := ssrfguard.ParseURL(jsTrim(goapi.String(goapi.Or(value, ""))))
+	u, ok := ssrfguard.ParseURL(httpx.TrimJS(goapi.String(goapi.Or(value, ""))))
 	if !ok || (u.Protocol != "http:" && u.Protocol != "https:") {
 		return ""
 	}

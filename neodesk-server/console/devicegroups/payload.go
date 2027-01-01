@@ -13,7 +13,6 @@ package devicegroups
 
 import (
 	"regexp"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
@@ -111,7 +110,7 @@ func NormalizeGroupPayload(body map[string]any) GroupPayload {
 		}
 	} else if s, ok := body["source_type"].(string); ok && s == "tag" || body["dynamic"] == true {
 		p.SourceType = "tag"
-		p.TagFilter = jsbind.Cut(jsTrim(text(goapi.Or(body["tag_filter"], body["tag"]))), 50)
+		p.TagFilter = jsbind.Cut(httpx.TrimJS(text(goapi.Or(body["tag_filter"], body["tag"]))), 50)
 		textMembers = append(textMembers, "tag_filter", "tag")
 	}
 	for _, member := range textMembers {
@@ -121,9 +120,9 @@ func NormalizeGroupPayload(body map[string]any) GroupPayload {
 		}
 	}
 	if goapi.Truthy(body["guid"]) {
-		p.GUID = jsbind.Cut(jsTrim(goapi.String(body["guid"])), 64)
+		p.GUID = jsbind.Cut(httpx.TrimJS(goapi.String(body["guid"])), 64)
 	}
-	name := jsTrim(text(body["name"]))
+	name := httpx.TrimJS(text(body["name"]))
 	p.Name = jsbind.Cut(name, MaxGroupName)
 	p.NameTooLong = p.Name != name
 	groups := goapi.Or(goapi.Or(body["allowed_groups"], body["allowed_user_groups"]), body["user_group_guids"])
@@ -131,11 +130,11 @@ func NormalizeGroupPayload(body map[string]any) GroupPayload {
 	p.AllowedGroups = access.NormalizeGroupGUIDs(groups)
 	p.TooLong = AccessListTooLong(body["allowed_users"], groups)
 	if value, ok := body["note"]; ok {
-		note := jsbind.Cut(jsTrim(text(value)), 512)
+		note := jsbind.Cut(httpx.TrimJS(text(value)), 512)
 		p.Note = &note
 	}
 	if value, ok := body["team_id"]; ok {
-		team := jsbind.Cut(jsTrim(text(value)), 64)
+		team := jsbind.Cut(httpx.TrimJS(text(value)), 64)
 		p.TeamID = &team
 	}
 	return p
@@ -179,9 +178,6 @@ func text(v any) string {
 	}
 	return goapi.String(v)
 }
-
-// jsTrim removes what JavaScript's trim removes.
-func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
 var guidPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,80}$`)
 

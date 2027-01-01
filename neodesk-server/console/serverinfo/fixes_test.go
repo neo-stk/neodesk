@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The recorded Node answers that the Go console gives otherwise on
@@ -254,14 +256,14 @@ func savedDespiteEnvFile(t testing.TB, raw map[string]any, nodeEnv map[string]st
 // TestSystemdEnvironmentSeveralAssignmentsOnALine checks what Go does.
 func holdsSeveralAssignments(unit string) bool {
 	for _, line := range strings.FieldsFunc(unit, isJSLineEnd) {
-		trimmed := jsTrim(line)
+		trimmed := httpx.TrimJS(line)
 		if !strings.HasPrefix(trimmed, "Environment=") {
 			continue
 		}
 		if !strings.HasPrefix(line, "Environment=") {
 			return true
 		}
-		value := jsTrim(trimmed[len("Environment="):])
+		value := httpx.TrimJS(trimmed[len("Environment="):])
 		if strings.ContainsAny(value, " \t") {
 			return true
 		}
@@ -306,7 +308,7 @@ func holdsOddComposeEnvironment(compose string) bool {
 		}
 		indent := leadingJSSpace(m[1])
 		for _, next := range lines[i+1:] {
-			trimmed := jsTrim(next)
+			trimmed := httpx.TrimJS(next)
 			if trimmed == "" {
 				continue
 			}
