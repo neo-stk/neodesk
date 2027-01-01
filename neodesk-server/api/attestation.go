@@ -379,15 +379,32 @@ func attestChipHash(chipPubB64 string) string {
 	return hex.EncodeToString(h[:8])
 }
 
+// errNoDeviceKey: the device has not registered its Ed25519 key yet.
+var errNoDeviceKey = errors.New("device has no registered identity key")
+
+// noDeviceKeyCode says so in an answer. An app that has just joined can prove
+// its chip before the signal server has its key, so it tries again soon.
+const noDeviceKeyCode = "no_device_key"
+
+// refuseWithoutKey answers for a failed deviceIdentityKey: 400 no_device_key
+// for a device without a key, a server error when it can't be read.
+func refuseWithoutKey(w http.ResponseWriter, err error) {
+	if errors.Is(err, errNoDeviceKey) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "code": noDeviceKeyCode})
+		return
+	}
+	writeInternalError(w, err, "load device")
+}
+
 // deviceIdentityKey is the Ed25519 key the device is registered with — the
-// same key telemetry checks against (peer.PK / RegisterPk).
+// same key telemetry checks against (peer.PK / RegisterPk) — or errNoDeviceKey.
 func (s *Server) deviceIdentityKey(deviceID string) ([]byte, error) {
 	peerInfo, err := s.db.GetPeer(deviceID)
 	if err != nil {
 		return nil, err
 	}
 	if peerInfo == nil || len(peerInfo.PK) != 32 {
-		return nil, fmt.Errorf("device has no registered Ed25519 key")
+		return nil, errNoDeviceKey
 	}
 	key := make([]byte, 32)
 	copy(key, peerInfo.PK)
@@ -740,7 +757,7 @@ func (s *Server) handlePostAttestation(w http.ResponseWriter, r *http.Request) {
 	}
 	identity, err := s.deviceIdentityKey(deviceID)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device has no registered identity key"})
+		refuseWithoutKey(w, err)
 		return
 	}
 	reportedIdentity, idErr := base64.StdEncoding.DecodeString(att.Ed25519Pub)
@@ -901,7 +918,7 @@ func (s *Server) handlePostAttestationChallenge(w http.ResponseWriter, r *http.R
 
 	identity, err := s.deviceIdentityKey(deviceID)
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device has no registered identity key"})
+		refuseWithoutKey(w, err)
 		return
 	}
 	sig, err := base64.StdEncoding.DecodeString(body.Signature)
