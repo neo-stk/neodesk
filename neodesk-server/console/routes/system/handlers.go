@@ -39,14 +39,14 @@ type plainError struct {
 // core as ps reports it, null on Windows, whose Get-Process gives CPU
 // seconds instead.
 type process struct {
-	Name        jsText   `json:"name"`
+	Name        string   `json:"name"`
 	CPUPercent  *float64 `json:"cpu_percent"`
 	MemoryBytes float64  `json:"memory_bytes"`
 }
 
 type disk struct {
-	Mount      jsText  `json:"mount"`
-	Name       jsText  `json:"name,omitempty"`
+	Mount      string  `json:"mount"`
+	Name       string  `json:"name,omitempty"`
 	TotalBytes float64 `json:"total_bytes"`
 	UsedBytes  float64 `json:"used_bytes"`
 	FreeBytes  float64 `json:"free_bytes"`
@@ -114,7 +114,7 @@ func (h *handlers) shownDisks(all []servermgmt.Disk) []disk {
 		if skip {
 			continue
 		}
-		shown := disk{Mount: jsText(d.Mount), TotalBytes: float64(d.Size), UsedBytes: float64(d.Used), FreeBytes: float64(d.Size - d.Used)}
+		shown := disk{Mount: d.Mount, TotalBytes: float64(d.Size), UsedBytes: float64(d.Used), FreeBytes: float64(d.Size - d.Used)}
 		if h.win {
 			shown.Name = shown.Mount
 		}
@@ -129,7 +129,7 @@ func parseGetProcess(raw string) []process {
 	for _, line := range strings.Split(raw, "\n") {
 		parts := strings.Split(trim(line), "|")
 		if len(parts) >= 2 {
-			out = append(out, process{Name: jsText(parts[0]), MemoryBytes: parseFloat(parts[1])})
+			out = append(out, process{Name: parts[0], MemoryBytes: parseFloat(parts[1])})
 		}
 	}
 	return out
@@ -137,7 +137,7 @@ func parseGetProcess(raw string) []process {
 
 type logAnswer struct {
 	Source any      `json:"source"`
-	Lines  []jsText `json:"lines"`
+	Lines  []string `json:"lines"`
 }
 
 // noJournal is what journalctl prints for a unit without entries.
@@ -186,13 +186,10 @@ func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 	if len(lines) == 0 {
 		lines = h.o.RecentLog(int(limit))
 	}
-	answer := logAnswer{Source: source, Lines: []jsText{}}
-	if text, ok := source.(string); ok {
-		answer.Source = jsText(text)
-	}
+	answer := logAnswer{Source: source, Lines: []string{}}
 	for _, line := range lines {
 		if trim(line) != "" {
-			answer.Lines = append(answer.Lines, jsText(line))
+			answer.Lines = append(answer.Lines, line)
 		}
 	}
 	kit.JSON(w, r, http.StatusOK, answer)
@@ -256,11 +253,11 @@ func lastLines(lines []string, limit float64) []string {
 }
 
 type container struct {
-	Name   jsText `json:"name"`
-	Image  jsText `json:"image"`
-	State  jsText `json:"state"`
-	Status jsText `json:"status"`
-	Ports  jsText `json:"ports"`
+	Name   string `json:"name"`
+	Image  string `json:"image"`
+	State  string `json:"state"`
+	Status string `json:"status"`
+	Ports  string `json:"ports"`
 }
 
 type containerList struct {
@@ -279,7 +276,7 @@ func (h *handlers) containers(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			parts := append(strings.Split(line, "|"), "", "", "", "")
-			answer.Containers = append(answer.Containers, container{jsText(parts[0]), jsText(parts[1]), jsText(parts[2]), jsText(parts[3]), jsText(parts[4])})
+			answer.Containers = append(answer.Containers, container{parts[0], parts[1], parts[2], parts[3], parts[4]})
 		}
 	}
 	kit.JSON(w, r, http.StatusOK, answer)
@@ -294,7 +291,7 @@ var allowedCommands = []string{
 }
 
 type execAnswer struct {
-	Output  jsText `json:"output"`
+	Output  string `json:"output"`
 	Command string `json:"command"`
 }
 
@@ -320,7 +317,7 @@ func (h *handlers) exec(w http.ResponseWriter, r *http.Request) {
 	if output == "" {
 		output = "(no output)"
 	}
-	kit.JSON(w, r, http.StatusOK, execAnswer{Output: jsText(output), Command: trimmed})
+	kit.JSON(w, r, http.StatusOK, execAnswer{Output: output, Command: trimmed})
 }
 
 const (

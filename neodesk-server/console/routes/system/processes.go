@@ -79,7 +79,7 @@ func readProcesses(proc fs.FS, uptime float64) ([]process, error) {
 			name = "[" + httpx.DecodeUTF8([]byte(p.comm)) + "]"
 		}
 		cpu := p.cpu
-		out = append(out, process{Name: jsText(substring(name, 64)), CPUPercent: &cpu, MemoryBytes: p.memory})
+		out = append(out, process{Name: substring(name, 64), CPUPercent: &cpu, MemoryBytes: p.memory})
 	}
 	return out, nil
 }

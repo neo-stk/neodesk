@@ -125,7 +125,7 @@ var samlFields = []string{"enabled", "display_name", "button_icon", "metadata_ur
 // with 400.
 func (g *general) saveSAML(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, samlFields...) {
+	if kit.RefuseNothingToSave(w, r, body, samlFields...) {
 		return
 	}
 	ctx := r.Context()
@@ -200,7 +200,7 @@ func (g *general) saveSAML(w http.ResponseWriter, r *http.Request) {
 		}
 		c.MetadataXML, c.MetadataURL = metaXML, ""
 	case metaURLGiven && metaURL != "":
-		raw, err := g.fetchMetadata(ctx, metaURL)
+		raw, err := metadataFetcher{guard: &ssrfguard.Guard{}}.fetch(ctx, metaURL)
 		if err == nil {
 			_, _, err = saml.ParseMetadata(raw)
 		}
@@ -243,18 +243,6 @@ func idpName(c saml.Config) string {
 	return "unreadable"
 }
 
-// fetchMetadata fetches metadata from a URL an administrator gave:
-// http or https, never this machine or a cloud metadata address
-// (ssrfguard; private networks are allowed, where identity providers
-// often are), at most saml.MaxMetadataBytes, in ten seconds. The
-// connection goes to the address that was checked. Redirects are
-// followed, up to five (authentik's metadata address answers 302 to its
-// download address, #668), each target checked again; one from https to
-// http is refused.
-func (g *general) fetchMetadata(ctx context.Context, raw string) ([]byte, error) {
-	return metadataFetcher{guard: &ssrfguard.Guard{}}.fetch(ctx, raw)
-}
-
 // maxMetadataRedirects is how many redirects a metadata fetch follows.
 const maxMetadataRedirects = 5
 
@@ -265,6 +253,14 @@ type metadataFetcher struct {
 	dial  func(ctx context.Context, network, addr string) (net.Conn, error)
 }
 
+// fetch fetches metadata from a URL an administrator gave:
+// http or https, never this machine or a cloud metadata address
+// (ssrfguard; private networks are allowed, where identity providers
+// often are), at most saml.MaxMetadataBytes, in ten seconds. The
+// connection goes to the address that was checked. Redirects are
+// followed, up to five (authentik's metadata address answers 302 to its
+// download address, #668), each target checked again; one from https to
+// http is refused.
 func (f metadataFetcher) fetch(ctx context.Context, raw string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -426,7 +422,7 @@ func (g *general) getPasswordSignIn(w http.ResponseWriter, r *http.Request) {
 // already answers 200 and changes nothing.
 func (g *general) setPasswordSignIn(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "off") {
+	if kit.RefuseNothingToSave(w, r, body, "off") {
 		return
 	}
 	off, ok := jsreq.Prop(body, "off").(bool)

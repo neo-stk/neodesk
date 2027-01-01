@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/scheduledbackup"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
 
@@ -101,7 +102,7 @@ func (h *handlers) runSchedule(w http.ResponseWriter, r *http.Request) {
 	data.Set("filename", result.Filename)
 	data.Set("sha256", result.SHA256)
 	data.Set("validation", result.Validation)
-	data.Set("deleted", strings2any(result.Deleted))
+	data.Set("deleted", anylist.Of(result.Deleted))
 	writeData(w, r, branding.Stringify(data))
 }
 
@@ -147,7 +148,7 @@ func (h *handlers) retention(w http.ResponseWriter, r *http.Request) {
 			data = retentionData{Count: n, Source: "environment"}
 		}
 	}
-	kit.OK(w, r, jsNumberJSON{data})
+	kit.OK(w, r, data)
 }
 
 // saveRetention answers PUT /api/settings/backup/retention with
@@ -178,19 +179,7 @@ func (h *handlers) saveRetention(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r)
 		return
 	}
-	kit.OK(w, r, jsNumberJSON{retentionData{Count: count}})
-}
-
-// jsNumberJSON writes the retention with its count as JavaScript prints a
-// number.
-type jsNumberJSON struct{ d retentionData }
-
-func (j jsNumberJSON) MarshalJSON() ([]byte, error) {
-	out := `{"count":` + jsbind.Number(j.d.Count).JSON()
-	if j.d.Source != "" {
-		out += `,"source":` + branding.Stringify(j.d.Source)
-	}
-	return []byte(out + "}"), nil
+	kit.OK(w, r, retentionData{Count: count})
 }
 
 func finite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }

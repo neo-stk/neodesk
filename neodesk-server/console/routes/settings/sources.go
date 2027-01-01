@@ -112,7 +112,7 @@ func (g *general) enrollmentSources(ctx context.Context, out map[string]settingS
 	}
 	src := settingSource{EnvVar: "ENROLLMENT_MODE", Default: defaultEnrollmentMode}
 	switch source, _ := goapi.Dig(res, "data", "source").(string); {
-	case source == "environment" || (source == "" && goapi.Truthy(goapi.Dig(res, "data", "env_override"))):
+	case source == "environment":
 		src.ValueSource, src.Locked = sourceEnvironment, true
 	case source == "configuration":
 		// nothing is saved: the mode in force is the server's default
@@ -158,16 +158,16 @@ func (g *general) serverConfigSources(ctx context.Context, out map[string]settin
 		}
 		return sourceDefault, true
 	}
-	days := func(v any) bool { _, ok := sessionDays(v); return ok }
+	days := func(v any) bool { _, ok := savedDays(v, 365); return ok }
 	flag := func(v any) bool { _, ok := sessionBool(v); return ok }
-	retention := func(v any) bool { _, ok := retentionDays(v); return ok }
+	retention := func(v any) bool { _, ok := savedDays(v, maxRetentionDays); return ok }
 	for _, e := range []struct {
 		key, config string
 		takes       func(any) bool
 		def         any
 	}{
 		{"client_sessions.sliding", "client_session_sliding", flag, defaultSessionSliding},
-		{"client_sessions.max_days", "client_session_max_days", days, float64(defaultSessionMaxDays)},
+		{"client_sessions.max_days", "client_session_max_days", days, float64(authn.DefaultSessionMaxDays)},
 		{"availability_history.enabled", availabilityEnabledKey, savedSwitch, false},
 		{"availability_history.retention_days", availabilityRetentionKey, retention, float64(defaultRetentionDays)},
 		{"two_factor.required", authn.RequireTwoFactorKey, flag, defaultTwoFactorRequired},
@@ -181,7 +181,7 @@ func (g *general) serverConfigSources(ctx context.Context, out map[string]settin
 
 	// The session duration: the saved one, else API_TOKEN_EXPIRY_DAYS, as
 	// a token is issued (authn.TokenLifetimeDays)
-	expiry := settingSource{ValueSource: sourceDefault, EnvVar: authn.TokenExpiryEnv, Default: float64(defaultSessionExpiryDays)}
+	expiry := settingSource{ValueSource: sourceDefault, EnvVar: authn.TokenExpiryEnv, Default: float64(authn.DefaultTokenExpiryDays)}
 	var stored bool
 	if g.d.Authn != nil {
 		_, stored = g.d.Authn.TokenLifetimeSaved(ctx)

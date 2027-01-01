@@ -46,20 +46,13 @@ func (g *general) getConsoleAllowFrom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := consoleAllowFromData{
-		AllowFrom: nonNil(rule.Entries), Source: rule.Source, EnvError: rule.EnvError,
-		Saved: nonNil(saved), YourAddress: kit.ClientIP(r),
+		AllowFrom: append([]string{}, rule.Entries...), Source: rule.Source, EnvError: rule.EnvError,
+		Saved: append([]string{}, saved...), YourAddress: kit.ClientIP(r),
 	}
 	if rule.EnvValue != "" {
 		data.EnvValue = &rule.EnvValue
 	}
 	kit.OK(w, r, data)
-}
-
-func nonNil(list []string) []string {
-	if list == nil {
-		return []string{}
-	}
-	return list
 }
 
 // setConsoleAllowFrom answers PUT /api/settings/console-allow-from with

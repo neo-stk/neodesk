@@ -63,7 +63,7 @@ func (g *general) getConsoleSessions(w http.ResponseWriter, r *http.Request) {
 // boolean, is refused.
 func (g *general) setConsoleSessions(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "single_session") {
+	if kit.RefuseNothingToSave(w, r, body, "single_session") {
 		return
 	}
 	on, ok := switchOf(w, r, body, "single_session")

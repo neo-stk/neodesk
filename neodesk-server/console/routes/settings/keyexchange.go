@@ -33,7 +33,7 @@ func (g *general) getKeyExchange(w http.ResponseWriter, r *http.Request) {
 // apps have.
 func (g *general) setKeyExchange(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "min_version") {
+	if kit.RefuseNothingToSave(w, r, body, "min_version") {
 		return
 	}
 	n, ok := jsreq.Prop(body, "min_version").(float64)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -84,11 +85,11 @@ func (h *handlers) change(ctx context.Context, key string, edit func(items []any
 func (h *handlers) failWrite(w http.ResponseWriter, r *http.Request, err error, what, failure string) {
 	var no refused
 	if errors.As(err, &no) {
-		fail(w, r, no.status, no.text)
+		kit.FailText(w, r, no.status, no.text)
 		return
 	}
 	h.log.Error("[Scaling] "+what+":", err)
-	fail(w, r, http.StatusInternalServerError, failure)
+	kit.FailText(w, r, http.StatusInternalServerError, failure)
 }
 
 func (h *handlers) load(ctx context.Context, key string) ([]any, error) {

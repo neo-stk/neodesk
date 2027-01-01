@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
 
@@ -262,12 +263,12 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		if len(result.Missing) > 0 {
 			details += " | Not in the backup: " + strings.Join(result.Missing, ", ")
 		}
-		h.audit(r, details+accessNote(result.Access))
+		h.d.Note(r, h.log, "backup_restored", details+accessNote(result.Access))
 		data := branding.NewObject()
 		data.Set("type", "full")
-		data.Set("restored", strings2any(append(filled, result.Restored...)))
-		data.Set("skipped", strings2any(result.Skipped))
-		data.Set("warnings", strings2any(append(warnings, result.Warnings...)))
+		data.Set("restored", anylist.Of(append(filled, result.Restored...)))
+		data.Set("skipped", anylist.Of(result.Skipped))
+		data.Set("warnings", anylist.Of(append(warnings, result.Warnings...)))
 		if tables != nil {
 			data.Set("filled", filledList(tables))
 		}
@@ -299,12 +300,12 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		AddressBooks: notFalse("restore_address_books"),
 		Account:      kit.ActorID(r),
 	})
-	h.audit(r, "Config restore | Restored: "+strings.Join(result.Restored, ", ")+" | Skipped: "+strings.Join(result.Skipped, ", ")+accessNote(result.Access))
+	h.d.Note(r, h.log, "backup_restored", "Config restore | Restored: "+strings.Join(result.Restored, ", ")+" | Skipped: "+strings.Join(result.Skipped, ", ")+accessNote(result.Access))
 	data := branding.NewObject()
 	data.Set("type", "config")
-	data.Set("restored", strings2any(result.Restored))
-	data.Set("skipped", strings2any(result.Skipped))
-	data.Set("warnings", strings2any(result.Warnings))
+	data.Set("restored", anylist.Of(result.Restored))
+	data.Set("skipped", anylist.Of(result.Skipped))
+	data.Set("warnings", anylist.Of(result.Warnings))
 	data.Set("backed_up_at", backupTime(branding.Field(parsed, "_created")))
 	data.Set("backup_version", branding.Field(parsed, "_console_version"))
 	setAccess(data, result.Access)
@@ -322,9 +323,9 @@ func setAccess(data *branding.Object, access backup.AccessResult) {
 	data.Set("signed_out", access.SignedOut)
 	if access.SignedOut {
 		data.Set("compared", access.Compared)
-		data.Set("accounts_back", strings2any(access.Back))
-		data.Set("accounts_back_enabled", strings2any(access.BackOn))
-		data.Set("org_accounts_back", strings2any(access.OrgBack))
+		data.Set("accounts_back", anylist.Of(access.Back))
+		data.Set("accounts_back_enabled", anylist.Of(access.BackOn))
+		data.Set("org_accounts_back", anylist.Of(access.OrgBack))
 	}
 }
 
@@ -348,7 +349,7 @@ func accessNote(access backup.AccessResult) string {
 
 // setGaps puts what a backup lacks into an answer.
 func setGaps(data *branding.Object, g backup.Gaps) {
-	data.Set("missing", strings2any(g.Missing))
+	data.Set("missing", anylist.Of(g.Missing))
 	data.Set("incomplete", g.Incomplete)
 }
 
@@ -361,23 +362,6 @@ func backupTime(v any) any {
 		}
 	}
 	return nil
-}
-
-// audit writes the audit entry of a restore. The restore is done when it
-// runs, so a failed entry is logged and the answer is still the result.
-// A download is different: it is refused without its entry.
-func (h *handlers) audit(r *http.Request, details string) {
-	if err := h.d.LogAction(r, "backup_restored", details); err != nil {
-		h.log.Error("Restore audit error:", err)
-	}
-}
-
-func strings2any(items []string) []any {
-	out := make([]any, len(items))
-	for i, s := range items {
-		out[i] = s
-	}
-	return out
 }
 
 // errText is err.message.

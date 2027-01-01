@@ -3,6 +3,7 @@ package scaling
 import (
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -56,7 +57,7 @@ func (h *handlers) ruleFrom(body middleware.JSONObject, existing *object) (*obje
 		enabled = existing.m["enabled"] != false
 	}
 	out.set("enabled", enabled)
-	out.set("updated_at", h.isoNow())
+	out.set("updated_at", httpx.ISOTime(h.now()))
 	return out, nil
 }
 
@@ -65,7 +66,7 @@ func (h *handlers) listRules(w http.ResponseWriter, r *http.Request) {
 	rules, err := h.load(r.Context(), keyRules)
 	if err != nil {
 		h.log.Error("[Scaling] list rules:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to load rules")
+		kit.FailText(w, r, http.StatusInternalServerError, "failed to load rules")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, dataAnswer{list(rules)})
@@ -78,7 +79,7 @@ func (h *handlers) listRules(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	if problem := validateRule(body); problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	var rule *object
@@ -101,7 +102,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	if problem := validateRule(body); problem != "" {
-		fail(w, r, http.StatusBadRequest, problem)
+		kit.FailText(w, r, http.StatusBadRequest, problem)
 		return
 	}
 	var rule *object

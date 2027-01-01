@@ -28,7 +28,7 @@ func (g *general) getServerKeyCheck(w http.ResponseWriter, r *http.Request) {
 // {enforced}.
 func (g *general) setServerKeyCheck(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "enforced") {
+	if kit.RefuseNothingToSave(w, r, body, "enforced") {
 		return
 	}
 	enforced, ok := jsreq.Prop(body, "enforced").(bool)

@@ -88,8 +88,7 @@ func replay(sc scenario) (*httptest.ResponseRecorder, []string) {
 			}
 			return ""
 		},
-		now:   func() time.Time { return time.UnixMilli(sc.Now) },
-		local: time.UTC,
+		now: func() time.Time { return time.UnixMilli(sc.Now) },
 	}
 	target := "/api/panel/security-audit/" + sc.Route
 	if sc.Query != "" {
@@ -372,7 +371,7 @@ func TestKeyAgeIsReadAsUTC(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{}`))
 		})
-		h := &handlers{api: goapi.New(api), now: func() time.Time { return now }, local: time.FixedZone("east", 2*3600)}
+		h := &handlers{api: goapi.New(api), now: func() time.Time { return now }}
 		rec := httptest.NewRecorder()
 		h.overview(rec, httptest.NewRequest(http.MethodGet, "/api/panel/security-audit/overview", nil))
 		if !strings.Contains(rec.Body.String(), c.old) {

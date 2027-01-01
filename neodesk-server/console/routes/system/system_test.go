@@ -453,12 +453,12 @@ func TestDatabaseStatsAnswersTheTables(t *testing.T) {
 
 func TestSafeSQLIdent(t *testing.T) {
 	for _, name := range []string{"users", "settings", "peer", "audit_log", "_x", "T1"} {
-		if got, err := assertSafeSQLIdent(name); err != nil || got != name || !isSafeSQLIdent(name) {
+		if got, err := assertSafeSQLIdent(name); err != nil || got != name {
 			t.Errorf("%q is refused: %v", name, err)
 		}
 	}
 	for _, name := range []string{`users"; DROP TABLE users--`, `users" OR 1=1 --`, "../etc/passwd", "users;--", "", "1users", "us ers", "users\n", "ünits", "a-b", "a.b"} {
-		if _, err := assertSafeSQLIdent(name); isSafeSQLIdent(name) || err == nil || !strings.HasPrefix(err.Error(), "Unsafe SQL identifier: ") {
+		if _, err := assertSafeSQLIdent(name); err == nil || !strings.HasPrefix(err.Error(), "Unsafe SQL identifier: ") {
 			t.Errorf("%q is accepted (%v)", name, err)
 		}
 	}
@@ -648,12 +648,6 @@ func TestRunShell(t *testing.T) {
 }
 
 func TestTextRules(t *testing.T) {
-	if got := fields("a  b\tc"); strings.Join(got, "|") != "a|b|c" {
-		t.Errorf("fields: %q", got)
-	}
-	if got := fields(""); len(got) != 1 || got[0] != "" {
-		t.Errorf("fields of nothing: %q", got)
-	}
 	for in, want := range map[string]float64{"12.5": 12.5, " 3x": 3, "abc": 0, "": 0, "1e2": 100, "1e": 1, ".5": 0.5, "5.": 5, "-2.5%": -2.5, "+7": 7, "-": 0, ".": 0, "0x10": 0, "1.2.3": 1.2} {
 		if got := parseFloat(in); got != want {
 			t.Errorf("parseFloat(%q) = %v, want %v", in, got, want)

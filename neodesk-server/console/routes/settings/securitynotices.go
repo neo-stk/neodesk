@@ -52,7 +52,7 @@ func (g *general) setSecurityNotices(w http.ResponseWriter, r *http.Request) {
 	for i, f := range noticeFields {
 		fields[i] = f.field
 	}
-	if refuseNothingToSave(w, r, body, fields...) {
+	if kit.RefuseNothingToSave(w, r, body, fields...) {
 		return
 	}
 	obj, _ := body.(*goapi.Object)
@@ -71,7 +71,7 @@ func (g *general) setSecurityNotices(w http.ResponseWriter, r *http.Request) {
 		changed = append(changed, f.field+"="+strconv.FormatBool(on))
 	}
 	if result, ok := g.setConfigs(r, pairs); !ok {
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), "Failed to save the security notices")})
+		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: goapi.Or(result.Get("error"), "Failed to save the security notices")})
 		return
 	}
 	if err := g.d.LogAction(r, "security_notices_changed", "Security notices: "+strings.Join(changed, ", ")); err != nil {

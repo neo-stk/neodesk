@@ -90,7 +90,7 @@ type listAnswer struct {
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	listing, err := h.svc.ListDirectory(queryText(r, "path", "/"))
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, err, "list_failed")
+		kit.Fail(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, listAnswer{
@@ -123,7 +123,7 @@ func (h *handlers) read(w http.ResponseWriter, r *http.Request) {
 	}
 	preview, err := h.svc.ReadFilePreview(path)
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, err, "read_failed")
+		kit.Fail(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, struct {
@@ -190,7 +190,7 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		fail(w, r, http.StatusBadRequest, err, "control_failed")
+		kit.Fail(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	h.audit(r, "server_service_control", "name="+name+" action="+action+" exit="+strconv.Itoa(result.ExitCode))

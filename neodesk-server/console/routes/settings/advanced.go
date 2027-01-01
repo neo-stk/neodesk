@@ -153,7 +153,7 @@ func (g *general) writeFile(w http.ResponseWriter, r *http.Request) {
 			if status == http.StatusInternalServerError {
 				g.log.Error("Write advanced config file error:", err)
 			}
-			kit.Fail(w, r, status, messageOr(err, kit.T(r, "errors.server_error", nil)))
+			kit.Fail(w, r, status, err.Error())
 		}
 		return
 	}

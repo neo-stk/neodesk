@@ -53,7 +53,6 @@ var apiNames = func() map[string]storedjson.Change {
 		"dockerUpdate":          "docker_update",
 		"fileCount":             "file_count",
 		"filesBackedUp":         "files_backed_up",
-		"foreignSeed":           "foreign_seed",
 		"fromCommit":            "from_commit",
 		"githubBranch":          "github_branch",
 		"githubOwner":           "github_owner",
@@ -102,7 +101,6 @@ var apiNames = func() map[string]storedjson.Change {
 		"serverDeploy":          "server_deploy",
 		"servicesFailed":        "services_failed",
 		"servicesRestarted":     "services_restarted",
-		"shaMatches":            "sha_matches",
 		"shaSaved":              "sha_saved",
 		"sizeBytes":             "size_bytes",
 		"sourcePresent":         "source_present",
@@ -115,7 +113,6 @@ var apiNames = func() map[string]storedjson.Change {
 		"updateChannel":         "update_channel",
 		"vendoredGoInstalled":   "vendored_go_installed",
 		"versionNumber":         "version_number",
-		"withManifest":          "with_manifest",
 	} {
 		out[old] = storedjson.Change{Name: name}
 	}

@@ -71,10 +71,6 @@ type dataAnswer struct {
 	Data any `json:"data"`
 }
 
-type errorAnswer struct {
-	Error string `json:"error"`
-}
-
 type okAnswer struct {
 	OK bool `json:"ok"`
 }
@@ -89,10 +85,6 @@ type heartbeatAnswer struct {
 	Note string `json:"note"`
 }
 
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, errorAnswer{message})
-}
-
 // newID is "r-" and sixteen hex digits.
 func (h *handlers) newID() (string, error) {
 	raw := make([]byte, 8)
@@ -100,11 +92,6 @@ func (h *handlers) newID() (string, error) {
 		return "", err
 	}
 	return "r-" + hex.EncodeToString(raw), nil
-}
-
-// isoNow is new Date().toISOString().
-func (h *handlers) isoNow() string {
-	return h.now().UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
 // heartbeat answers POST /api/nd/scaling/relay-heartbeat for anyone, with

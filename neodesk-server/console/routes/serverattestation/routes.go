@@ -34,18 +34,11 @@ type handlers struct {
 // Register adds the group's routes and the job that runs the capacity
 // tests.
 func Register(d *kit.Deps) {
-	svc := attestation.New(Options(d))
+	svc := attestation.New(options(d))
 	if d.Jobs != nil {
 		d.Jobs.Add("server attestation runs", svc.Serve)
 	}
-	RegisterWith(d, svc)
-}
-
-// RegisterWith adds the group's routes for a service the caller made.
-func RegisterWith(d *kit.Deps, svc *attestation.Service) {
-	if svc != nil {
-		d.ResetAttestationCache = svc.ResetCache
-	}
+	d.ResetAttestationCache = svc.ResetCache
 	h := &handlers{
 		svc: svc,
 		log: d.Log.Child("ServerAttestation"),
@@ -68,9 +61,9 @@ func RegisterWith(d *kit.Deps, svc *attestation.Service) {
 	r.Get("/api/public/server-attestation", h.public)
 }
 
-// Options are the service's settings from the console's configuration
+// options are the service's settings from the console's configuration
 // and its connections to the database and the API server.
-func Options(d *kit.Deps) attestation.Options {
+func options(d *kit.Deps) attestation.Options {
 	env := func(string) string { return "" }
 	o := attestation.Options{Settings: attestation.StoreSettings(d.Store)}
 	if d.ServerMgmt != nil {
@@ -96,10 +89,8 @@ func Options(d *kit.Deps) attestation.Options {
 	if d.GoAPI != nil {
 		o.ServerStats = func(ctx context.Context) any { return serverStats(d.GoAPI.GetServerStats(ctx)) }
 	}
-	if d.Log != nil {
-		log := d.Log.Child("ServerAttestation")
-		o.Logf = func(format string, args ...any) { log.Error(fmt.Sprintf(format, args...)) }
-	}
+	log := d.Log.Child("ServerAttestation")
+	o.Logf = func(format string, args ...any) { log.Error(fmt.Sprintf(format, args...)) }
 	return o
 }
 

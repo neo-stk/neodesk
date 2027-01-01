@@ -23,24 +23,16 @@ type handlers struct {
 	sessions *session.Manager
 	getenv   func(string) string
 	now      func() time.Time
-	// local is the zone of times written without one: UTC, the zone the
-	// database keeps them in.
-	local *time.Location
 }
 
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
-	getenv := d.Config.Getenv
-	if getenv == nil {
-		getenv = func(string) string { return "" }
-	}
 	h := &handlers{
 		d:        d,
 		api:      d.GoAPI,
 		sessions: d.Sessions,
-		getenv:   getenv,
+		getenv:   d.Config.Getenv,
 		now:      time.Now,
-		local:    time.UTC,
 	}
 	r := d.Router
 	view := d.RequirePermission("audit.view")
@@ -75,14 +67,6 @@ func (h *handlers) fetch(r *http.Request, path string) fetched {
 	return fetched{ok: true, data: data}
 }
 
-// or returns the data of a call that worked and fallback otherwise.
-func (f fetched) or(fallback any) any {
-	if f.ok {
-		return f.data
-	}
-	return fallback
-}
-
 type check struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -113,6 +97,9 @@ type overview struct {
 	TLS    tlsState      `json:"tls"`
 }
 
+// unreadableAudit answers keys or events of a kind that is no list.
+const unreadableAudit = "The API server's audit data cannot be read"
+
 // overview answers GET /api/panel/security-audit/overview: 502 when the
 // API server's keys or events are of a kind that is no list. What is counted
 // from events counts those the account may read (kit.Deps.AuditView).
@@ -135,7 +122,7 @@ func (h *handlers) overview(w http.ResponseWriter, r *http.Request) {
 
 	out, ok := h.score(r, results[0], results[1], results[2], results[3])
 	if !ok {
-		kit.JSON(w, r, http.StatusBadGateway, failure{Error: "The API server's audit data cannot be read"})
+		kit.Fail(w, r, http.StatusBadGateway, unreadableAudit)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, out)
@@ -181,9 +168,8 @@ func objects(list []any) []*goapi.Object {
 }
 
 func (h *handlers) score(r *http.Request, healthRes, keysRes, auditRes, blocklistRes fetched) (*overview, bool) {
-	health := healthRes.or(goapi.NewObject())
-	blocklist := blocklistRes.or(goapi.NewObject())
-	events, ok := listIn(auditRes.or([]any{}), "events")
+	health, blocklist := healthRes.data, blocklistRes.data
+	events, ok := listIn(auditRes.data, "events")
 	if !ok {
 		return nil, false
 	}
@@ -200,7 +186,7 @@ func (h *handlers) score(r *http.Request, healthRes, keysRes, auditRes, blocklis
 		}
 		recent := false
 		if goapi.Truthy(at) {
-			ms, read := jsreq.ParseDate(jsreq.String(at), h.local)
+			ms, read := jsreq.ParseDate(jsreq.String(at), time.UTC)
 			recent = read && ms >= since
 		}
 		switch event.Get("action") {
@@ -221,7 +207,7 @@ func (h *handlers) score(r *http.Request, healthRes, keysRes, auditRes, blocklis
 		bans = float64(len(entries))
 	}
 
-	list, ok := listIn(keysRes.or([]any{}), "keys")
+	list, ok := listIn(keysRes.data, "keys")
 	if !ok {
 		return nil, false
 	}
@@ -276,11 +262,6 @@ func (h *handlers) score(r *http.Request, healthRes, keysRes, auditRes, blocklis
 
 func isNonFinite(f float64) bool { return math.IsNaN(f) || math.IsInf(f, 0) }
 
-type failure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-}
-
 // noEvents is the answer for an API answer without a body.
 type noEvents struct {
 	Events []any `json:"events"`
@@ -309,7 +290,7 @@ func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
 		if s := goapi.AsError(err).Status(); s != 0 {
 			status = s
 		}
-		kit.JSON(w, r, status, failure{Error: err.Error()})
+		kit.Fail(w, r, status, err.Error())
 		return
 	}
 	data := resp.Data()

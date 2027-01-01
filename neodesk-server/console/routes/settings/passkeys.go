@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -39,7 +40,7 @@ func (g *general) getPasskeys(w http.ResponseWriter, r *http.Request) {
 // that does not exist or a value of the wrong type is refused.
 func (g *general) setPasskeys(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	if refuseNothingToSave(w, r, body, "signin", "required_roles") {
+	if kit.RefuseNothingToSave(w, r, body, "signin", "required_roles") {
 		return
 	}
 	var pairs []configPair
@@ -76,7 +77,7 @@ func (g *general) setPasskeys(w http.ResponseWriter, r *http.Request) {
 		changes = append(changes, "roles that must use a passkey: "+list)
 	}
 	if result, ok := g.setConfigs(r, pairs); !ok {
-		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), "Failed to save passkey settings")})
+		kit.JSON(w, r, http.StatusInternalServerError, failure{Error: goapi.Or(result.Get("error"), "Failed to save passkey settings")})
 		return
 	}
 	if err := g.d.LogAction(r, "passkey_policy_changed", "Passkeys: "+strings.Join(changes, "; ")); err != nil {

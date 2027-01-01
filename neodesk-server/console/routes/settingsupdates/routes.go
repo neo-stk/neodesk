@@ -94,14 +94,8 @@ type answer struct {
 	Data    any  `json:"data"`
 }
 
-// failure is {success: false, error}.
+// failure is {success: false, error, code}, code left out when empty.
 type failure struct {
-	Success bool   `json:"success"`
-	Error   string `json:"error"`
-}
-
-// failureCode is {success: false, error, code}, code left out when empty.
-type failureCode struct {
 	Success bool   `json:"success"`
 	Error   string `json:"error"`
 	Code    string `json:"code,omitempty"`

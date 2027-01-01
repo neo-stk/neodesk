@@ -89,9 +89,7 @@ func (g *general) verifyAudit(w http.ResponseWriter, r *http.Request) {
 	details := "Hash chain checked: " + strconv.FormatInt(rep.Checked, 10) + " entries"
 	if !rep.OK {
 		details += ", broken at chain number " + strconv.FormatInt(rep.Problem.Seq, 10) + " (" + rep.Problem.Reason + ")"
-		if err := g.d.LogAction(r, "audit_chain_broken", details); err != nil {
-			g.log.Error("Write broken audit chain entry:", err)
-		}
+		g.d.Note(r, g.log, "audit_chain_broken", details)
 		kit.JSON(w, r, http.StatusConflict, map[string]any{"success": false, "error": rep.Problem.Message, "code": "audit_chain_broken", "data": rep})
 		return
 	}

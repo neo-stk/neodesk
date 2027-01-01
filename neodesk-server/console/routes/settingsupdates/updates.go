@@ -63,7 +63,7 @@ func (h *handlers) setChannel(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var docker *updater.ErrDockerChannel
 		if errors.As(err, &docker) {
-			send(w, r, http.StatusBadRequest, failureCode{Error: kit.T(r, "settings.updates_tab.channel_docker_note", nil), Code: "DOCKER_IMAGE_CHANNEL"})
+			send(w, r, http.StatusBadRequest, failure{Error: kit.T(r, "settings.updates_tab.channel_docker_note", nil), Code: "DOCKER_IMAGE_CHANNEL"})
 			return
 		}
 		h.log.Error("Update channel error:", err)
@@ -77,10 +77,10 @@ func (h *handlers) setChannel(w http.ResponseWriter, r *http.Request) {
 // GITHUB_RATE_LIMIT for an exhausted rate limit, else 500.
 func (h *handlers) githubFailure(w http.ResponseWriter, r *http.Request, prefix string, err error) {
 	if updater.IsRateLimited(err) {
-		send(w, r, http.StatusServiceUnavailable, failureCode{Error: prefix + err.Error(), Code: "GITHUB_RATE_LIMIT"})
+		send(w, r, http.StatusServiceUnavailable, failure{Error: prefix + err.Error(), Code: "GITHUB_RATE_LIMIT"})
 		return
 	}
-	send(w, r, http.StatusInternalServerError, failureCode{Error: prefix + err.Error()})
+	send(w, r, http.StatusInternalServerError, failure{Error: prefix + err.Error()})
 }
 
 // check answers GET /api/settings/updates/check.
@@ -105,14 +105,11 @@ func (h *handlers) installStatus(w http.ResponseWriter, r *http.Request) {
 	send(w, r, http.StatusOK, answer{Success: true, Data: h.d.Updater.InstallStatus()})
 }
 
-// reSHA is the commit the routes accept: 7 to 40 hex digits.
-var reSHA = regexp.MustCompile(`^(?i)[0-9a-f]{7,40}$`)
-
 // changes answers GET /api/settings/updates/changes?sha=.
 func (h *handlers) changes(w http.ResponseWriter, r *http.Request) {
 	value := jsbind.Query(r.URL.RawQuery, "sha")
 	sha := value.ToString()
-	if !value.Truthy() || !reSHA.MatchString(sha) {
+	if !value.Truthy() || !updater.ValidSHA(sha) {
 		send(w, r, http.StatusBadRequest, failure{Error: "Valid SHA parameter required"})
 		return
 	}
@@ -167,7 +164,7 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	}
 	remote := jsbind.Of(body.Get("remote_sha"))
 	sha := remote.ToString()
-	if !remote.Truthy() || !reSHA.MatchString(sha) {
+	if !remote.Truthy() || !updater.ValidSHA(sha) {
 		send(w, r, http.StatusBadRequest, failure{Error: "Valid remote_sha is required"})
 		return
 	}
@@ -184,7 +181,7 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var noRoom *updater.ErrNoRoomForBackup
 		if errors.As(err, &noRoom) {
-			send(w, r, http.StatusConflict, failureCode{Error: noRoom.Error(), Code: "no_room_for_backup"})
+			send(w, r, http.StatusConflict, failure{Error: noRoom.Error(), Code: "no_room_for_backup"})
 			return
 		}
 		var refused *updater.RequestError
@@ -201,13 +198,13 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 		send(w, r, http.StatusOK, answer{Success: true, Data: outcome})
 		return
 	}
-	_ = h.d.LogAction(r, "system_update", fmt.Sprintf("Updated to %s (%d applied, %d failed)", first7(sha), len(result.Applied), len(result.Failed)))
+	_ = h.d.LogAction(r, "system_update", fmt.Sprintf("Updated to %s (%d applied, %d failed)", updater.ShortSHA(sha), len(result.Applied), len(result.Failed)))
 	if err := u.RecordInstall(sha, result); err != nil {
 		h.log.Warn("[UPDATE] Could not persist last update result:", err)
 	}
 	send(w, r, http.StatusOK, answer{Success: true, Data: result})
 	if result.ConsoleRestartBlocked == nil {
-		h.d.Restart.ExitLater(exitDelay, "[UPDATE] Restarting console after update to "+first7(sha)+"...")
+		h.d.Restart.ExitLater(exitDelay, "[UPDATE] Restarting console after update to "+updater.ShortSHA(sha)+"...")
 	}
 }
 
@@ -220,13 +217,6 @@ func installError(r *http.Request, err error) string {
 	}
 	return kit.T(r, "backups_page.incomplete_update", kit.Vars("missing", settingsbackup.MissingText(r, incomplete.Missing),
 		"option", kit.T(r, "updates.create_backup", nil)))
-}
-
-func first7(s string) string {
-	if len(s) > 7 {
-		return s[:7]
-	}
-	return s
 }
 
 // binaryStatus answers GET /api/settings/updates/server-binary/status.
