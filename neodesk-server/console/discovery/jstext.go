@@ -1,10 +1,10 @@
 package discovery
 
 import (
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"math"
 	"strconv"
 	"strings"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // jsTrim is String.prototype.trim.

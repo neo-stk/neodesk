@@ -12,6 +12,8 @@ package i18n
 import (
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 	"io/fs"
 	"log"
 	"math"
@@ -24,8 +26,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/sets"
 )
 
 // RTL reports whether a language of the table is written right to left.

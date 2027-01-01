@@ -12,7 +12,6 @@
 package devicegroups
 
 import (
-	"math"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"

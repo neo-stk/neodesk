@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // ehloInfo is what a session reads out of an EHLO reply.

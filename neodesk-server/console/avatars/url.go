@@ -1,13 +1,13 @@
 package avatars
 
 import (
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 	"unicode/utf8"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // target is a picture address the console may ask: the parts of an http

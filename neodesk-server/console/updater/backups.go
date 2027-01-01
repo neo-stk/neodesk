@@ -150,7 +150,7 @@ func (s *Service) listBackups() []BackupEntry {
 		sortKey, _ := timestamp.(string)
 		files := or("filesBackedUp", 0.0)
 		data := ""
-		if name := jsText(goapi.Dig(m, "dataBackup")); reDataBackupName.MatchString(name) {
+		if name, _ := goapi.Dig(m, "dataBackup").(string); reDataBackupName.MatchString(name) {
 			data = filepath.Join(dir, name)
 		}
 		list = append(list, BackupEntry{

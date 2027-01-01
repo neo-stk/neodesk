@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"io"
 	"net/http"
 	neturl "net/url"
@@ -13,8 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
