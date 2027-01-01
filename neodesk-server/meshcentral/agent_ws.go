@@ -1,6 +1,7 @@
 package meshcentral
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"encoding/binary"
 	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
@@ -102,7 +104,7 @@ func (g *Gateway) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	ac := &AgentConn{
 		gw:       g,
 		conn:     conn,
-		clientIP: clientIP(r, g.cfg),
+		clientIP: g.cfg.ClientIP(r),
 	}
 	defer func() {
 		g.activeAgents.Add(-1)
@@ -228,16 +230,11 @@ func (ac *AgentConn) handleBinary(ctx context.Context, data []byte) error {
 		// Agent reports hash — respond with core or CoreOk
 		if len(data) >= 4+sha384Size {
 			agentHash := data[4 : 4+sha384Size]
-			if bytesEqual(agentHash, ac.gw.assets.CoreModuleHash) {
+			if bytes.Equal(agentHash, ac.gw.assets.CoreModuleHash) {
 				return ac.sendBinary(ctx, BuildCoreOkPacket())
 			}
 		}
 		return ac.sendCore(ctx)
-	default:
-		if cmd >= 10 {
-			// post-auth binary — forward to logging only
-			return nil
-		}
 	}
 	return nil
 }
@@ -309,7 +306,7 @@ func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []by
 
 		// AuthRequest response: cmd1 + webHash + serverNonce
 		resp := make([]byte, 98)
-		binaryPutU16(resp, 0, cmdAuthRequest)
+		binary.BigEndian.PutUint16(resp, cmdAuthRequest)
 		copy(resp[2:50], webHash)
 		copy(resp[50:98], ac.serverNonce)
 		if err := ac.sendBinary(ctx, resp); err != nil {
@@ -323,8 +320,8 @@ func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []by
 		}
 		cert := ac.gw.creds.CertDER
 		pkt := make([]byte, 4+len(cert)+len(sig))
-		binaryPutU16(pkt, 0, cmdAuthVerify)
-		binaryPutU16(pkt, 2, uint16(len(cert)))
+		binary.BigEndian.PutUint16(pkt, cmdAuthVerify)
+		binary.BigEndian.PutUint16(pkt[2:], uint16(len(cert)))
 		copy(pkt[4:], cert)
 		copy(pkt[4+len(cert):], sig)
 		return ac.sendBinary(ctx, pkt)
@@ -359,14 +356,12 @@ func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []by
 		meshRaw := append([]byte(nil), data[18:66]...)
 		ac.meshRaw = meshRaw
 		ac.meshGroupID = storedMeshID(meshRaw)
-		capabilities := readU32(data, 66)
 		if len(data) > 72 {
 			hnLen := int(readU16(data, 70))
 			if len(data) >= 72+hnLen {
 				ac.hostname = boundHostname(data[72 : 72+hnLen])
 			}
 		}
-		_ = capabilities
 		return ac.tryCompleteAuth(ctx)
 
 	case cmdAuthConfirm:
@@ -503,7 +498,7 @@ func (g *Gateway) pendingWait(ctx context.Context, ac *AgentConn) {
 
 func buildAuthConfirm() []byte {
 	p := make([]byte, 2)
-	binaryPutU16(p, 0, cmdAuthConfirm)
+	binary.BigEndian.PutUint16(p, cmdAuthConfirm)
 	return p
 }
 
@@ -546,32 +541,6 @@ func (ac *AgentConn) disconnect(reason string) {
 
 func (ac *AgentConn) close() {
 	ac.disconnect("closed")
-}
-
-func bytesEqual(a, b []byte) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func isZero(b []byte) bool {
-	for _, c := range b {
-		if c != 0 {
-			return false
-		}
-	}
-	return true
-}
-
-func base64MeshID(raw []byte) string {
-	s := encodeBase64(raw)
-	return strings.ReplaceAll(strings.ReplaceAll(s, "+", "@"), "/", "$")
 }
 
 // readyAgent is the connection of an agent that takes tunnels.

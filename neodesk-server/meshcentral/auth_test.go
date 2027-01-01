@@ -22,7 +22,6 @@ func TestCookieCodecRoundTrip(t *testing.T) {
 	data := &RelayCookieData{
 		RUserID:   "user/admin",
 		NodeID:    "node@test",
-		Rights:    0xFFFFFFFF,
 		ExpireMin: 60,
 	}
 	cookie, err := c.Encode(data, 60)

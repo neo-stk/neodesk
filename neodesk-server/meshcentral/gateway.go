@@ -16,7 +16,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
 )
@@ -25,7 +24,6 @@ import (
 type Gateway struct {
 	cfg       *config.Config
 	db        db.Database
-	peerMap   *peer.Map
 	eventBus  *events.Bus
 	auditLog  *audit.Logger
 	blocklist *security.Blocklist
@@ -62,7 +60,6 @@ type Gateway struct {
 	// pendingAgents counts the connections held open for approval, capped
 	// at maxPendingAgents.
 	pendingAgents atomic.Int64
-	version       string
 	askLanguage   atomic.Pointer[func() string] // SetAskLanguage
 
 	// enroll keeps new agents until they are approved (SetEnrollmentQueue).
@@ -70,11 +67,7 @@ type Gateway struct {
 }
 
 // NewGateway creates a MeshCentral compatibility gateway.
-func NewGateway(cfg *config.Config, database db.Database, peerMap *peer.Map, eventBus *events.Bus, jwtSecret string) (*Gateway, error) {
-	rate := cfg.MeshRateLimit
-	if rate <= 0 {
-		rate = 30
-	}
+func NewGateway(cfg *config.Config, database db.Database, eventBus *events.Bus, jwtSecret string) (*Gateway, error) {
 	creds, err := LoadOrCreateAgentCredentials(agentCertPath(cfg))
 	if err != nil {
 		return nil, err
@@ -90,13 +83,11 @@ func NewGateway(cfg *config.Config, database db.Database, peerMap *peer.Map, eve
 	return &Gateway{
 		cfg:      cfg,
 		db:       database,
-		peerMap:  peerMap,
 		eventBus: eventBus,
-		limiter:  ratelimit.NewIPLimiter(rate, 1*time.Minute, 5*time.Minute),
+		limiter:  ratelimit.NewIPLimiter(cfg.MeshRateLimit, 1*time.Minute, 5*time.Minute),
 		cookies:  cookieCodec,
 		creds:    creds,
 		assets:   assets,
-		version:  cfg.MeshCoreVersion,
 	}, nil
 }
 
@@ -108,9 +99,6 @@ func (g *Gateway) SetAuditLogger(al *audit.Logger) { g.auditLog = al }
 
 // SetJWTManager attaches JWT manager for control channel auth.
 func (g *Gateway) SetJWTManager(jm *auth.JWTManager) { g.jwt = jm }
-
-// SetVersion sets build version for logs.
-func (g *Gateway) SetVersion(v string) { g.version = v }
 
 // ServerID returns hex ServerID for .msh files.
 func (g *Gateway) ServerID() string { return g.creds.ServerID }
@@ -201,7 +189,7 @@ func (g *Gateway) handleNeoCoreJS(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *Gateway) allowIP(w http.ResponseWriter, r *http.Request) bool {
-	ip := clientIP(r, g.cfg)
+	ip := g.cfg.ClientIP(r)
 	if g.blocklist != nil && g.blocklist.IsIPBlocked(ip) {
 		http.Error(w, "blocked", http.StatusForbidden)
 		return false
@@ -211,12 +199,6 @@ func (g *Gateway) allowIP(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	return true
-}
-
-// clientIP is the address the gateway counts a client by, for its limit,
-// the blocklist and the logs: the API's rule (config's ClientIP).
-func clientIP(r *http.Request, cfg *config.Config) string {
-	return cfg.ClientIP(r)
 }
 
 // Presence records which instance of the installation holds a device's

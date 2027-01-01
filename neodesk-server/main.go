@@ -962,7 +962,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		// MeshCentral compatibility layer (optional)
 		var meshGw *meshcentral.Gateway
 		if cfg.MeshCentralEnabled {
-			meshGw, err = meshcentral.NewGateway(cfg, database, sig.PeerMap(), sig.EventBus(), jwtSecret)
+			meshGw, err = meshcentral.NewGateway(cfg, database, sig.EventBus(), jwtSecret)
 			if err != nil {
 				// The rest of the server does not need it
 				log.Printf("[mesh] ERROR: MeshCentral support is off, no MeshAgent can connect: %v", err)
@@ -972,7 +972,6 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 			meshGw.SetBlocklist(blocklist)
 			meshGw.SetAuditLogger(auditLogger)
 			meshGw.SetJWTManager(jwtManager)
-			meshGw.SetVersion(Version)
 			// Web cert hash: MESH_WEB_CERT_FILE (public TLS agents see, e.g. proxy LE)
 			// takes priority over TLS_CERT (may be internal/signal-only).
 			webCertPath := cfg.MeshWebCertFile

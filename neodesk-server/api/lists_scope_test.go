@@ -21,7 +21,7 @@ func TestListsAndDecisionsKeepToTheScope(t *testing.T) {
 	srv := scopedFixture(t)
 	t.Chdir(t.TempDir())
 	srv.cfg.DBPath = filepath.Join(t.TempDir(), "db.sqlite3")
-	gw, err := meshcentral.NewGateway(srv.cfg, srv.db, srv.peers, srv.eventBus, "test-jwt-secret-0123456789abcdef")
+	gw, err := meshcentral.NewGateway(srv.cfg, srv.db, srv.eventBus, "test-jwt-secret-0123456789abcdef")
 	if err != nil {
 		t.Fatal(err)
 	}

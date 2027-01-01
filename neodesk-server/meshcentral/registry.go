@@ -113,10 +113,7 @@ func (g *Gateway) ListGroups() ([]MeshGroup, error) {
 	if err != nil {
 		return nil, err
 	}
-	groups, changed, err := ensureGroupMeshIDs(groups)
-	if err != nil {
-		return nil, err
-	}
+	groups, changed := ensureGroupMeshIDs(groups)
 	if changed {
 		if err := g.persistGroups(groups); err != nil {
 			return nil, fmt.Errorf("store the MeshCentral groups: %w", err)
@@ -180,10 +177,7 @@ func (g *Gateway) SaveGroups(groups []MeshGroup) error {
 			groups[i].MeshID = stored[gr.ID]
 		}
 	}
-	groups, _, err = ensureGroupMeshIDs(groups)
-	if err != nil {
-		return err
-	}
+	groups, _ = ensureGroupMeshIDs(groups)
 	return g.persistGroups(groups)
 }
 
@@ -340,7 +334,6 @@ func (g *Gateway) createRelayTunnel(peerID, userID, relayBase string, protocol i
 	authCookie, err := g.cookies.Encode(&RelayCookieData{
 		RUserID:   userID,
 		NodeID:    nodeID,
-		Rights:    rights,
 		ExpireMin: 240,
 		Browser:   true,
 		RelayID:   relayID,
@@ -413,11 +406,4 @@ func newRelayID() string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

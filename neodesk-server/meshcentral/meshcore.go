@@ -3,6 +3,7 @@ package meshcentral
 import (
 	"crypto/sha512"
 	"embed"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -75,7 +76,7 @@ func BuildCoreModulePacket(core []byte) []byte {
 	image := coreImage(core)
 	hash := sha512.Sum384(image)
 	pkt := make([]byte, 4, 4+len(hash)+len(image))
-	binaryPutU16(pkt, 0, cmdCoreModule)
+	binary.BigEndian.PutUint16(pkt, cmdCoreModule)
 	pkt = append(pkt, hash[:]...)
 	return append(pkt, image...)
 }
@@ -83,19 +84,14 @@ func BuildCoreModulePacket(core []byte) []byte {
 // BuildCoreOkPacket returns cmd 16 (core approved).
 func BuildCoreOkPacket() []byte {
 	p := make([]byte, 4)
-	binaryPutU16(p, 0, cmdCoreOk)
+	binary.BigEndian.PutUint16(p, cmdCoreOk)
 	return p
 }
 
 // BuildCoreModuleHashRequest requests agent core hash (cmd 11).
 func BuildCoreModuleHashRequest() []byte {
 	p := make([]byte, 4)
-	binaryPutU16(p, 0, cmdCoreModuleHash)
-	binaryPutU16(p, 2, 0)
+	binary.BigEndian.PutUint16(p, cmdCoreModuleHash)
+	binary.BigEndian.PutUint16(p[2:], 0)
 	return p
-}
-
-func binaryPutU16(b []byte, off int, v uint16) {
-	b[off] = byte(v >> 8)
-	b[off+1] = byte(v)
 }

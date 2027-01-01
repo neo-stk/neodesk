@@ -91,10 +91,7 @@ func TestNewAgentWaitsForApproval(t *testing.T) {
 	gw, srv := newTestGateway(t)
 	queue := &recordedQueue{}
 	gw.SetEnrollmentQueue(queue)
-	groupID, err := NewMeshIDHex()
-	if err != nil {
-		t.Fatal(err)
-	}
+	groupID := NewMeshIDHex()
 	if err := gw.SaveGroups([]MeshGroup{{ID: "default", Name: "Default", MeshID: groupID}}); err != nil {
 		t.Fatal(err)
 	}

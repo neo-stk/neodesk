@@ -2,7 +2,6 @@ package meshcentral
 
 import (
 	"context"
-	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -188,16 +187,12 @@ func (g *Gateway) relayAuth(relayID string, q url.Values, meta *relayMeta) (cook
 	return decoded, browser, true
 }
 
-func isKvmRelayProto(proto string) bool {
-	return proto == "2"
-}
-
 // pairRelay runs one socket of a relay until it ends: the first peer waits
 // for the second, at most waitForPeers, and the second pipes the two
 // together. Either peer leaving ends the session and both sockets; a third
 // socket is closed.
 func (g *Gateway) pairRelay(ctx context.Context, relayID string, peer *relayPeer, proto string) {
-	if isKvmRelayProto(proto) {
+	if proto == strconv.Itoa(relayProtocolKVM) {
 		g.runKvmRelayHub(ctx, relayID, peer, proto)
 		return
 	}
@@ -374,10 +369,4 @@ func closeAll(peers ...*relayPeer) {
 		}()
 	}
 	wg.Wait()
-}
-
-// KVMRelay handles opaque MNG_KVM binary relay (protocol p=2).
-func KVMRelay(ctx context.Context, a, b io.ReadWriter) {
-	go func() { io.Copy(b, a) }()
-	io.Copy(a, b)
 }

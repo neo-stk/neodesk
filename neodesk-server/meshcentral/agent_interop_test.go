@@ -25,7 +25,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 func newTestGateway(t *testing.T) (*Gateway, *httptest.Server) {
@@ -44,7 +43,7 @@ func newTestGateway(t *testing.T) (*Gateway, *httptest.Server) {
 	cfg.MeshAgentCertFile = filepath.Join(dir, "mesh_agent.pem")
 	cfg.MeshAssetsDir = filepath.Join(dir, "assets-empty")
 
-	gw, err := NewGateway(cfg, database, peer.NewMap(), events.NewBus(), "mesh-interop-test-secret-32b")
+	gw, err := NewGateway(cfg, database, events.NewBus(), "mesh-interop-test-secret-32b")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +159,7 @@ func TestAgentHandshakeInterop(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
+	conn.SetReadLimit(-1) // the core is larger than the default takes
 
 	webHash := make([]byte, sha384Size)
 	agentNonce := random48()
@@ -198,10 +198,7 @@ func TestAgentHandshakeInterop(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	meshHex, err := NewMeshIDHex()
-	if err != nil {
-		t.Fatal(err)
-	}
+	meshHex := NewMeshIDHex()
 	if err := gw.SaveGroups([]MeshGroup{{ID: "default", Name: "Default", MeshID: meshHex}}); err != nil {
 		t.Fatal(err)
 	}
@@ -234,21 +231,32 @@ func TestAgentHandshakeInterop(t *testing.T) {
 		t.Fatalf("node id mismatch: got %s want %s", gw.MeshNodeID(peerID), nodeID)
 	}
 
-	// Agent reports core hash — server should push NeoCore or CoreOk.
+	// A message that is too short and one of an unknown kind are ignored: the
+	// connection stays, and the next message is answered.
+	for _, odd := range [][]byte{{0}, {0, 99, 1, 2, 3}} {
+		if err := conn.Write(ctx, websocket.MessageBinary, odd); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// An agent that reports another core gets the server's, and one that has
+	// it is told so.
 	coreHashPkt := make([]byte, 4+sha384Size)
 	binary.BigEndian.PutUint16(coreHashPkt[0:2], cmdCoreModuleHash)
-	binary.BigEndian.PutUint16(coreHashPkt[2:4], 0)
 	copy(coreHashPkt[4:], gw.assets.CoreModuleHash)
+	coreHashPkt[4]++
 	if err := conn.Write(ctx, websocket.MessageBinary, coreHashPkt); err != nil {
 		t.Fatal(err)
 	}
-
-	resp5 := readWSBinaryCmdAny(ctx, conn, []uint16{cmdCoreOk, cmdCoreModule})
-	cmd := readU16(resp5, 0)
-	if cmd == cmdCoreModule {
-		if string(resp5) != string(BuildCoreModulePacket(gw.assets.CoreModule)) {
-			t.Fatal("core module payload mismatch")
-		}
+	if core := readWSBinaryCmdAny(ctx, conn, []uint16{cmdCoreOk, cmdCoreModule}); string(core) != string(BuildCoreModulePacket(gw.assets.CoreModule)) {
+		t.Fatalf("another core: the answer is command %d of %d bytes, want the server's core", readU16(core, 0), len(core))
+	}
+	coreHashPkt[4]--
+	if err := conn.Write(ctx, websocket.MessageBinary, coreHashPkt); err != nil {
+		t.Fatal(err)
+	}
+	if got := readU16(readWSBinaryCmdAny(ctx, conn, []uint16{cmdCoreOk, cmdCoreModule}), 0); got != cmdCoreOk {
+		t.Fatalf("the server's own core: command %d, want %d", got, cmdCoreOk)
 	}
 }
 

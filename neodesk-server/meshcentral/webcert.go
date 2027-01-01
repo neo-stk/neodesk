@@ -1,6 +1,7 @@
 package meshcentral
 
 import (
+	"bytes"
 	"encoding/hex"
 	"errors"
 	"log"
@@ -13,21 +14,13 @@ import (
 // see: none when the gateway knows no certificate, and then any is taken.
 type webCertHashes struct {
 	mu sync.Mutex
-	// path is the certificate's file, "" for one set with SetWebCert.
+	// path is the certificate's file, "" when none is set.
 	path   string
 	hashes [][]byte
 	// unknown: that no certificate is known is in the log.
 	unknown bool
 	// failed: the file couldn't be read the last time, which is in the log.
 	failed bool
-}
-
-// SetWebCert sets the public TLS certificate agents see (PEM or DER): an
-// agent that saw another one is refused. False when it holds none.
-func (g *Gateway) SetWebCert(certBytes []byte) bool {
-	g.webCert.mu.Lock()
-	defer g.webCert.mu.Unlock()
-	return g.webCert.set(certBytes)
 }
 
 // SetWebCertFile sets the file with the public TLS certificate agents see.
@@ -52,7 +45,7 @@ func (g *Gateway) knowsWebCert(hash []byte) bool {
 		w.unknown = true
 		log.Printf("[mesh] warning: agents can't be checked for the web certificate they see: set MESH_WEB_CERT_FILE to the certificate your reverse proxy uses")
 	}
-	return len(w.hashes) == 0 || slices.ContainsFunc(w.hashes, func(h []byte) bool { return bytesEqual(hash, h) })
+	return len(w.hashes) == 0 || slices.ContainsFunc(w.hashes, func(h []byte) bool { return bytes.Equal(hash, h) })
 }
 
 // webCertDigest is the SHA-384 of the certificate agents see, in hex; "" when
@@ -92,7 +85,7 @@ func (w *webCertHashes) read() {
 	}
 	switch {
 	case err == nil:
-		if !bytesEqual(before, w.hashes[1]) {
+		if !bytes.Equal(before, w.hashes[1]) {
 			log.Printf("[mesh] web cert hash loaded from %s", w.path)
 		}
 	case w.failed:
