@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	consolesession "github.com/neodeskapp/neodesk/neodesk-server/console/session"
 )
@@ -210,10 +211,7 @@ func (h *handlers) signinClear(w http.ResponseWriter, r *http.Request) {
 
 // sessionLabel is the start of a session's id, for the audit log.
 func sessionLabel(session string) string {
-	if len(session) > 8 {
-		return session[:8]
-	}
-	return session
+	return httpx.CutBytes(session, 8)
 }
 
 // signinUseAnswer answers POST /api/devices/{id}/signin/use: the details

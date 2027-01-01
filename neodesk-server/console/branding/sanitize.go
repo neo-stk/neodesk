@@ -3,7 +3,6 @@ package branding
 import (
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -117,18 +116,6 @@ func stripUntilStable(s string, replacers ...func(string) string) (out string, o
 	return "", false
 }
 
-// cutBytes is s cut to at most n bytes, at the start of a character. The
-// bytes it keeps are not touched.
-func cutBytes(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
-}
-
 func remover(re *regexp.Regexp, with string) func(string) string {
 	return func(s string) string { return re.ReplaceAllLiteralString(s, with) }
 }
@@ -159,7 +146,7 @@ func sanitizeCSSColorValue(value any) string {
 		}
 		b.WriteRune(r)
 	}
-	v, ok := stripUntilStable(cutBytes(b.String(), 8000), remover(reCSSExpression, ""), remover(reCSSURL, ""))
+	v, ok := stripUntilStable(httpx.CutBytes(b.String(), 8000), remover(reCSSExpression, ""), remover(reCSSURL, ""))
 	if !ok {
 		return ""
 	}
@@ -176,7 +163,7 @@ func sanitizeCustomCSS(value any) string {
 	if value == nil || value == Undefined {
 		return ""
 	}
-	css, ok := stripUntilStable(cutBytes(toString(value), 160000),
+	css, ok := stripUntilStable(httpx.CutBytes(toString(value), 160000),
 		remover(reCSSStyleTag, ""),
 		remover(reCSSAnyTag, ""),
 		scriptTag.strip,

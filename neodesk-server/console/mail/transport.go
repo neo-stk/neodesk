@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/message"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // SMTP is the Transport of a running console: it builds the message
@@ -40,11 +41,7 @@ var errRefusedRelay = errors.New("SMTP host refused: link-local and cloud metada
 // address, which reach this machine as a relay on localhost does. Private
 // addresses pass.
 func refusedRelay(address string) bool {
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		host = address
-	}
-	ip, err := netip.ParseAddr(host)
+	ip, err := netip.ParseAddr(clientaddr.Host(address))
 	if err != nil {
 		return false
 	}

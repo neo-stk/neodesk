@@ -5,6 +5,8 @@ import (
 	"net"
 	"net/http"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // Access is the part of the metrics endpoints' rules that needs no
@@ -71,11 +73,7 @@ func InAllowlist(ip string, list []string) bool {
 
 // RemoteIP is the address of r's connection, without the port.
 func RemoteIP(r *http.Request) string {
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return ip
+	return clientaddr.Host(r.RemoteAddr)
 }
 
 // Guard serves h to the callers Access allows and answers everyone else

@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -65,10 +66,7 @@ func (h *handlers) helperAvatar(ctx context.Context, account int64) string {
 
 // sessionLabel is the start of a relay session's id, for the audit log.
 func sessionLabel(session string) string {
-	if len(session) > 8 {
-		return session[:8]
-	}
-	return session
+	return httpx.CutBytes(session, 8)
 }
 
 // appCaller answers POST /api/support/session/caller with the body

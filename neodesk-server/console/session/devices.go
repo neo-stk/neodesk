@@ -168,10 +168,7 @@ func (d Device) Describe() string {
 
 // Short is the start of the handle, for the audit log.
 func (d Device) Short() string {
-	if len(d.ID) > 8 {
-		return d.ID[:8]
-	}
-	return d.ID
+	return httpx.CutBytes(d.ID, 8)
 }
 
 func newDevice(sid, ip, ua string, created, last, expires int64) Device {

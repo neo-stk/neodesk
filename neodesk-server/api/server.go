@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
@@ -1077,10 +1078,7 @@ func (s *Server) routes() *http.ServeMux {
 	// Logs every miss so missing client compatibility endpoints are easy to spot.
 	// Diagnostics suggestion credit: progloto.
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if ip == "" {
-			ip = r.RemoteAddr
-		}
+		ip := clientaddr.Host(r.RemoteAddr)
 		ua := r.Header.Get("User-Agent")
 		if len(ua) > 80 {
 			ua = ua[:80] + "…"
