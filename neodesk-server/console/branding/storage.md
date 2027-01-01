@@ -231,7 +231,6 @@ the collation of the database on PostgreSQL.
 | Logo, dark logo, icon, mail logo and background pictures: `logo-<16 hex><ext>` (2 MB), `bg-<16 hex><ext>` (8 MB) | `<DATA_DIR>/uploads`, served as `/uploads/` | `UploadsDir` |
 | Installed fonts: `<name>/font.css`, `<name>/<name>-<weight>.woff2` or `<name>/<name>.ttf`, `<name>/meta.json` for uploads | `<console>/public/fonts`, served as `/fonts/` | `FontsDir` |
 | An uploaded font before it is installed: `font-upload-<ms>.ttf` or `.woff2` | `<console>/data/tmp` | `TempDir` |
-| Optional list of more font families for the search | `<console>/data/google-fonts-cache.json` | `FontCacheFile` |
 | Built-in themes | `<console>/themes/*.json` | `ThemesDir` |
 | Built-in palettes | `<console>/config/theme-palettes.json` | `PalettesFile` |
 | Default favicon | `<console>/public/favicon.svg` | `FaviconFile` |

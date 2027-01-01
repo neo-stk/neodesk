@@ -270,9 +270,19 @@ func (r *filesReplay) fontSteps() {
 	if len(steps) < 200 {
 		t.Errorf("%d font steps recorded, expected more than 200", len(steps))
 	}
-	registered := 0
+	registered, left, moreFamilies := 0, 0, false
 	for i, entry := range steps {
 		step := property(entry, "step")
+		// The searches with a list of more families in the data folder are
+		// left out: nothing ever wrote one, and the search reads none now
+		if property(step, "op") == "cache" {
+			_, moreFamilies = property(step, "text").(string)
+			continue
+		}
+		if moreFamilies && property(step, "fn") == "searchGoogleFonts" {
+			left++
+			continue
+		}
 		a := args(object("a", Or(property(step, "args"), []any{})))
 		r.google.requests = nil
 		var value any = Undefined
@@ -340,13 +350,6 @@ func (r *filesReplay) fontSteps() {
 			if err := os.Symlink(filepath.Join(r.fontsDir(), toString(property(step, "target"))), filepath.Join(r.fontsDir(), toString(property(step, "file")))); err != nil {
 				t.Fatal(err)
 			}
-		case "cache":
-			file := filepath.Join(r.dir, "data", "google-fonts-cache.json")
-			if text, ok := property(step, "text").(string); ok {
-				r.write(file, []byte(wellFormed(text)))
-			} else {
-				_ = os.Remove(file)
-			}
 		default:
 			t.Fatalf("step %d: unknown op %s", i, op)
 		}
@@ -384,6 +387,9 @@ func (r *filesReplay) fontSteps() {
 		if got, want := Stringify(tree(t, r.fontsDir())), Stringify(property(entry, "fonts")); got != want {
 			t.Errorf("font step %d %s: the fonts folder\n got  %s\n want %s", i, clip(Stringify(step)), clip(got), clip(want))
 		}
+	}
+	if left != 143 {
+		t.Errorf("%d searches with a list of more families left out, the recording has 143", left)
 	}
 }
 

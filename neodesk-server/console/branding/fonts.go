@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"io"
 	"net/http"
 	neturl "net/url"
@@ -15,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 )
 
 const (
@@ -199,21 +200,9 @@ func (s *Service) searchFonts(query, category string) []any {
 	return out
 }
 
-// familyLower is f.family.toLowerCase() for an entry of the font cache
-// file. It throws, as JavaScript does, when the entry or its family is not
-// what the code expects.
-func familyLower(f any) string {
-	family := property(f, "family")
-	text, ok := family.(string)
-	if !ok {
-		throwType("f.family.toLowerCase is not a function")
-	}
-	return toLower(text)
-}
-
-// SearchGoogleFonts is SearchFonts plus two more sources: the typed name
-// itself as a font to fetch from Google when no listed family equals it,
-// and the families of FontCacheFile. At most 80 fonts are returned.
+// SearchGoogleFonts is SearchFonts plus the typed name itself, as a font to
+// fetch from Google, when no listed family equals it. At most 80 fonts are
+// returned.
 func (s *Service) SearchGoogleFonts(query, category string) (fonts []any, err error) {
 	defer catch(&err)
 	fonts = s.searchFonts(query, category)
@@ -239,48 +228,6 @@ func (s *Service) SearchGoogleFonts(query, category string) (fonts []any, err er
 			)
 			fonts = append([]any{custom}, fonts...)
 		}
-	}
-	if files.Exists(s.opts.FontCacheFile) {
-		// A cache file that is broken, or broken from some entry on,
-		// adds what came before the broken part.
-		_ = try(func() {
-			raw, err := os.ReadFile(s.opts.FontCacheFile)
-			if err != nil {
-				return
-			}
-			parsed, err := parseJSON(httpx.DecodeUTF8(raw))
-			if err != nil {
-				return
-			}
-			cached, ok := parsed.([]any)
-			if !ok {
-				return
-			}
-			q := trim(toLower(query))
-			var extra []any
-			for _, f := range cached {
-				if category != "" && category != "all" && property(f, "category") != category {
-					continue
-				}
-				if q == "" || strings.Contains(familyLower(f), q) {
-					extra = append(extra, f)
-				}
-			}
-			seen := map[string]bool{}
-			for _, font := range fonts {
-				seen[lower(font)] = true
-			}
-			for _, f := range extra {
-				name := familyLower(f)
-				if seen[name] {
-					continue
-				}
-				font := spread(NewObject(), f)
-				font.Set("downloaded", s.isFontDownloaded(property(f, "family")))
-				fonts = append(fonts, font)
-				seen[name] = true
-			}
-		})
 	}
 	if len(fonts) > 80 {
 		fonts = fonts[:80]

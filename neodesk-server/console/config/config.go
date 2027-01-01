@@ -106,15 +106,13 @@ type Config struct {
 	// data/transfers in ConsoleDir, whatever DATA_DIR says.
 	TransfersDir string
 	// The branding's state: the installed fonts (fonts in DataDir), and in
-	// ConsoleDir whatever DATA_DIR says the optional font list
-	// (data/google-fonts-cache.json) and uploaded fonts before they are
+	// ConsoleDir whatever DATA_DIR says uploaded fonts before they are
 	// installed (data/tmp). OldFontsDir is where the Node console
 	// installed fonts (public/fonts in ConsoleDir); the console copies it
 	// into FontsDir once.
-	FontsDir      string
-	OldFontsDir   string
-	FontCacheFile string
-	TempDir       string
+	FontsDir    string
+	OldFontsDir string
+	TempDir     string
 
 	// HTTPS is the console's HTTPS mode (HTTPS_ENABLED): it picks the
 	// names of the session and CSRF cookies, marks them Secure and
@@ -350,7 +348,6 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	cfg.TransfersDir = filepath.Join(cfg.ConsoleDir, "data", "transfers")
 	cfg.FontsDir = filepath.Join(cfg.DataDir, "fonts")
 	cfg.OldFontsDir = filepath.Join(cfg.ConsoleDir, "public", "fonts")
-	cfg.FontCacheFile = filepath.Join(cfg.ConsoleDir, "data", "google-fonts-cache.json")
 	cfg.TempDir = filepath.Join(cfg.ConsoleDir, "data", "tmp")
 
 	cfg.HTTPS = isOn(getenv("HTTPS_ENABLED"))

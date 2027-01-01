@@ -691,7 +691,7 @@ func cssStructureOfFontFace(css string) error {
 }
 
 // FuzzConfigFiles feeds arbitrary text to everything that reads a file
-// someone can edit: the font cache, a theme, the meta file of a font,
+// someone can edit: a theme, the meta file of a font,
 // and JSON as such.
 func FuzzConfigFiles(f *testing.F) {
 	for _, seed := range []string{``, `{`, `null`, `[]`, `[{"family":"Zeta","category":"serif"},null,{"family":5}]`,
@@ -706,7 +706,7 @@ func FuzzConfigFiles(f *testing.F) {
 		dir := t.TempDir()
 		opts := fixtureOptions(dir)
 		opts.ThemesDir = filepath.Join(dir, "themes")
-		for _, file := range []string{opts.FontCacheFile, filepath.Join(opts.ThemesDir, "fuzz.json"), filepath.Join(opts.FontsDir, "fuzz", "meta.json")} {
+		for _, file := range []string{filepath.Join(opts.ThemesDir, "fuzz.json"), filepath.Join(opts.FontsDir, "fuzz", "meta.json")} {
 			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 				t.Fatal(err)
 			}
