@@ -1381,8 +1381,8 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		// A device with the channel gets root's work only there
 		whose := everyCommand
 		if rootChannel {
-			whose = appCommand
-			forRoot = len(s.telemetryCommandsForDevice(deviceID, rootCommand)) > 0
+			whose = s.appCommandsOf(deviceID)
+			forRoot = len(s.telemetryCommandsForDevice(deviceID, s.rootCommandsOf(deviceID))) > 0
 		}
 		if commands := s.telemetryCommandsForDevice(deviceID, whose); len(commands) > 0 {
 			resp["telemetry_commands"] = commands
