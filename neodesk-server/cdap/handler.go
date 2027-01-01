@@ -325,12 +325,6 @@ func (g *Gateway) handleCommandResponse(ctx context.Context, dc *DeviceConn, msg
 	}
 	if pc != nil {
 		latency := time.Since(pc.SentAt)
-		if pc.ResultCh != nil {
-			select {
-			case pc.ResultCh <- &payload:
-			default:
-			}
-		}
 		log.Printf("[cdap] %s: command %s → %s (latency: %s)",
 			dc.ID, payload.CommandID, payload.Status, latency.Round(time.Millisecond))
 	}

@@ -622,7 +622,7 @@ func (s *Server) handleCDAPTerminal(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Start terminal session on the device
-	session, err := s.cdapGw.StartTerminalSession(ctx, wsConn, id, actorFromCtx(r), role, initMsg.Cols, initMsg.Rows)
+	session, err := s.cdapGw.StartTerminalSession(ctx, wsConn, id, actorFromCtx(r), initMsg.Cols, initMsg.Rows)
 	if err != nil {
 		errMsg, _ := json.Marshal(map[string]string{
 			"type":  "error",
@@ -876,7 +876,7 @@ func (s *Server) handleCDAPVideo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session, err := s.cdapGw.StartVideoSession(ctx, wsConn, id, actorFromCtx(r), role, initMsg.StreamID, initMsg.Quality, initMsg.FPS)
+	session, err := s.cdapGw.StartVideoSession(ctx, wsConn, id, actorFromCtx(r), initMsg.StreamID, initMsg.Quality, initMsg.FPS)
 	if err != nil {
 		errMsg, _ := json.Marshal(map[string]string{"type": "error", "error": fmt.Sprintf("Failed to start video: %v", err)})
 		wsConn.Write(ctx, websocket.MessageText, errMsg)

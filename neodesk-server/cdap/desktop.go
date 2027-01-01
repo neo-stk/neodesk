@@ -33,9 +33,8 @@ type DesktopSession struct {
 	browser    *websocket.Conn
 	deviceConn *DeviceConn
 
-	createdAt time.Time
-	mu        sync.Mutex
-	closed    atomic.Bool
+	mu     sync.Mutex
+	closed atomic.Bool
 }
 
 // DesktopStartPayload is sent to the device to initiate a desktop session.
@@ -157,7 +156,6 @@ func (g *Gateway) StartDesktopSession(ctx context.Context, browserConn *websocke
 		FpsMode:    fpsMode,
 		browser:    browserConn,
 		deviceConn: dc,
-		createdAt:  time.Now(),
 	}
 
 	startPayload := DesktopStartPayload{

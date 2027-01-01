@@ -21,16 +21,14 @@ type TerminalSession struct {
 	ID       string
 	DeviceID string
 	Username string
-	Role     string
 
 	// browser is the WebSocket connection from the admin panel.
 	browser *websocket.Conn
 	// device points to the DeviceConn's underlying connection.
 	deviceConn *DeviceConn
 
-	createdAt time.Time
-	mu        sync.Mutex
-	closed    atomic.Bool
+	mu     sync.Mutex
+	closed atomic.Bool
 }
 
 // TerminalInputPayload is sent from the browser to the device.
@@ -70,7 +68,7 @@ type TerminalEndPayload struct {
 
 // StartTerminalSession creates a new terminal session between the browser
 // client and the CDAP device. The session relays I/O bidirectionally.
-func (g *Gateway) StartTerminalSession(ctx context.Context, browserConn *websocket.Conn, deviceID, username, role string, cols, rows int) (*TerminalSession, error) {
+func (g *Gateway) StartTerminalSession(ctx context.Context, browserConn *websocket.Conn, deviceID, username string, cols, rows int) (*TerminalSession, error) {
 	dc := g.GetDeviceConn(deviceID)
 	if dc == nil {
 		return nil, fmt.Errorf("device %s not connected", deviceID)
@@ -97,10 +95,8 @@ func (g *Gateway) StartTerminalSession(ctx context.Context, browserConn *websock
 		ID:         sessionID,
 		DeviceID:   deviceID,
 		Username:   username,
-		Role:       role,
 		browser:    browserConn,
 		deviceConn: dc,
-		createdAt:  time.Now(),
 	}
 
 	// Send terminal_start command to the device
@@ -256,13 +252,4 @@ func (g *Gateway) EndTerminalSession(ctx context.Context, sessionID, reason stri
 			"reason":     reason,
 		})
 	}
-}
-
-// GetTerminalSession returns a terminal session by its ID.
-func (g *Gateway) GetTerminalSession(sessionID string) *TerminalSession {
-	val, ok := g.terminalSessions.Load(sessionID)
-	if !ok {
-		return nil
-	}
-	return val.(*TerminalSession)
 }

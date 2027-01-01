@@ -22,25 +22,20 @@ type VideoSession struct {
 	ID       string
 	DeviceID string
 	Username string
-	Role     string
 
 	browser    *websocket.Conn
 	deviceConn *DeviceConn
 
-	createdAt time.Time
-	mu        sync.Mutex
-	closed    atomic.Bool
+	mu     sync.Mutex
+	closed atomic.Bool
 }
 
 // VideoStartPayload is sent to the device to start a video stream.
 type VideoStartPayload struct {
-	SessionID  string `json:"session_id"`
-	StreamID   string `json:"stream_id,omitempty"` // optional camera/stream selector
-	Width      int    `json:"width,omitempty"`
-	Height     int    `json:"height,omitempty"`
-	Quality    int    `json:"quality,omitempty"` // JPEG quality 1-100
-	FPS        int    `json:"fps,omitempty"`
-	AudioCodec string `json:"audio_codec,omitempty"` // none, opus, pcm
+	SessionID string `json:"session_id"`
+	StreamID  string `json:"stream_id,omitempty"` // optional camera/stream selector
+	Quality   int    `json:"quality,omitempty"`   // JPEG quality 1-100
+	FPS       int    `json:"fps,omitempty"`
 }
 
 // VideoFramePayload is sent from the device to the browser.
@@ -62,7 +57,7 @@ type VideoEndPayload struct {
 
 // StartVideoSession creates a new video stream session between the
 // browser and a CDAP device for live video monitoring.
-func (g *Gateway) StartVideoSession(ctx context.Context, browserConn *websocket.Conn, deviceID, username, role string, streamID string, quality, fps int) (*VideoSession, error) {
+func (g *Gateway) StartVideoSession(ctx context.Context, browserConn *websocket.Conn, deviceID, username string, streamID string, quality, fps int) (*VideoSession, error) {
 	dc := g.GetDeviceConn(deviceID)
 	if dc == nil {
 		return nil, fmt.Errorf("device %s not connected", deviceID)
@@ -94,10 +89,8 @@ func (g *Gateway) StartVideoSession(ctx context.Context, browserConn *websocket.
 		ID:         sessionID,
 		DeviceID:   deviceID,
 		Username:   username,
-		Role:       role,
 		browser:    browserConn,
 		deviceConn: dc,
-		createdAt:  time.Now(),
 	}
 
 	startPayload := VideoStartPayload{

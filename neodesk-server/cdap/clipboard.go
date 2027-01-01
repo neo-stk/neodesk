@@ -29,14 +29,15 @@ func (gw *Gateway) RelayClipboard(ctx context.Context, deviceID, sessionID, form
 	}
 	dc := val.(*DeviceConn)
 
+	payload, _ := json.Marshal(map[string]string{
+		"session_id": sessionID,
+		"format":     format,
+		"data":       data,
+	})
 	msg := &Message{
 		Type:      "clipboard_set",
 		Timestamp: httpx.ISOTime(time.Now()),
-		Payload: mustMarshal(map[string]string{
-			"session_id": sessionID,
-			"format":     format,
-			"data":       data,
-		}),
+		Payload:   payload,
 	}
 	return dc.WriteMessage(ctx, msg)
 }
@@ -88,13 +89,4 @@ func (gw *Gateway) HandleClipboardUpdate(deviceID string, payload json.RawMessag
 		"format": clip.Format,
 		"size":   fmt.Sprintf("%d", len(clip.Data)),
 	})
-}
-
-// mustMarshal marshals v to JSON, panicking on error (for static structures).
-func mustMarshal(v any) json.RawMessage {
-	data, err := json.Marshal(v)
-	if err != nil {
-		panic(fmt.Sprintf("mustMarshal: %v", err))
-	}
-	return data
 }

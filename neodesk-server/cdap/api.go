@@ -62,12 +62,7 @@ func (g *Gateway) GetDeviceInfo(id string) *DeviceInfo {
 	}
 
 	// Collect widget state
-	state := make(map[string]any)
-	dc.widgetState.Range(func(key, value any) bool {
-		state[key.(string)] = value
-		return true
-	})
-	if len(state) > 0 {
+	if state := collectWidgetState(dc); len(state) > 0 {
 		info.WidgetState = state
 	}
 
@@ -98,12 +93,7 @@ func (g *Gateway) GetDeviceWidgetState(id string) (map[string]any, bool) {
 	if dc == nil {
 		return nil, false
 	}
-	state := make(map[string]any)
-	dc.widgetState.Range(func(key, value any) bool {
-		state[key.(string)] = value
-		return true
-	})
-	return state, true
+	return collectWidgetState(dc), true
 }
 
 // IsConnected returns true if the device has an active CDAP connection.
@@ -175,8 +165,5 @@ func (g *Gateway) ListConnectedDevices() []string {
 // GetActiveAlerts returns all currently firing CDAP alerts.
 // If deviceID is non-empty, only alerts for that device are returned.
 func (g *Gateway) GetActiveAlerts(deviceID string) []*AlertState {
-	if g.alertEngine == nil {
-		return nil
-	}
 	return g.alertEngine.GetActiveAlerts(deviceID)
 }

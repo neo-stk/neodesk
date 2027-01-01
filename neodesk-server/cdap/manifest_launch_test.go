@@ -41,7 +41,7 @@ func TestManifestTakesTheAudioWidgetAndTheTerminalCapability(t *testing.T) {
 		}
 		c.drain()
 		browser, _ := sessionBrowser(t)
-		_, err := w.g.StartTerminalSession(context.Background(), browser, d.id, "u", "admin", 80, 24)
+		_, err := w.g.StartTerminalSession(context.Background(), browser, d.id, "u", 80, 24)
 		if d.terminal && err != nil {
 			t.Errorf("terminal of %s: %v", d.id, err)
 		}
