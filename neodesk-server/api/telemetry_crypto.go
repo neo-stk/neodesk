@@ -260,6 +260,9 @@ func (s *Server) openEnvelope(deviceID string, envelope telemetryEnvelope, call 
 		return nil, fmt.Errorf("invalid telemetry signature")
 	}
 	signer, err := s.envelopeSigner(deviceID, envelope)
+	if errors.Is(err, errNoDeviceKey) {
+		return nil, err
+	}
 	if err != nil || len(signer) != ed25519.PublicKeySize || !ed25519.Verify(ed25519.PublicKey(signer), message, signature) {
 		if envelope.Version == 2 {
 			// A proxy that changes the path or the Authorization header breaks
@@ -319,7 +322,8 @@ func (s *Server) openEnvelope(deviceID string, envelope telemetryEnvelope, call 
 }
 
 // envelopeSigner is the key an envelope has to be signed with: the device's,
-// or on the root channel the one it names itself.
+// or on the root channel the one it names itself. errNoDeviceKey for a device
+// that has not registered one yet.
 func (s *Server) envelopeSigner(deviceID string, envelope telemetryEnvelope) ([]byte, error) {
 	if envelope.Channel == envelopeChannelRoot {
 		key, err := canonicalizeDevicePublicKey(envelope.ServiceKey)
@@ -328,11 +332,7 @@ func (s *Server) envelopeSigner(deviceID string, envelope telemetryEnvelope) ([]
 		}
 		return base64.StdEncoding.DecodeString(key)
 	}
-	peer, err := s.db.GetPeer(deviceID)
-	if err != nil || peer == nil {
-		return nil, err
-	}
-	return peer.PK, nil
+	return s.deviceIdentityKey(deviceID)
 }
 
 // takeSequence counts a request's number under key, once and only upwards.

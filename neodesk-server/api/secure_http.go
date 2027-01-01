@@ -137,6 +137,11 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 			if errors.Is(err, errTelemetryKeyUnknown) {
 				answer[telemetryKeyUnknownField] = true
 			}
+			// Nobody has signed in here yet, so only the device itself hears
+			// it: anyone else could ask which IDs there are
+			if errors.Is(err, errNoDeviceKey) && s.isDeviceToken(deviceID, bearerTokenFromRequest(r)) {
+				answer["code"] = noDeviceKeyCode
+			}
 			writeJSON(w, http.StatusUnauthorized, answer)
 			return
 		}

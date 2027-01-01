@@ -382,8 +382,8 @@ func attestChipHash(chipPubB64 string) string {
 // errNoDeviceKey: the device has not registered its Ed25519 key yet.
 var errNoDeviceKey = errors.New("device has no registered identity key")
 
-// noDeviceKeyCode says so in an answer. An app that has just joined can prove
-// its chip before the signal server has its key, so it tries again soon.
+// noDeviceKeyCode says so in an answer. An app that has just joined can be
+// faster than its own registration, so it tries again soon.
 const noDeviceKeyCode = "no_device_key"
 
 // refuseWithoutKey answers for a failed deviceIdentityKey: 400 no_device_key
