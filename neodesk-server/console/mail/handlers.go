@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
@@ -83,29 +84,29 @@ func (s *Service) GetSMTPSettings(ctx context.Context) Answer {
 // storedConfig is the stored row as the save handler reads it: whatever
 // JSON value it holds, undefined when the row is missing, empty or no
 // JSON.
-func (s *Service) storedConfig(ctx context.Context) (value, error) {
+func (s *Service) storedConfig(ctx context.Context) (jsjson.Value, error) {
 	text, ok, err := getSetting(ctx, s.opts.DB, settingKey)
 	if err != nil {
-		return undefined, err
+		return jsjson.Value{}, err
 	}
 	if !ok || text == "" {
-		return undefined, nil
+		return jsjson.Value{}, nil
 	}
 	doc, err := parseJSON(text)
 	if err != nil {
-		return undefined, nil
+		return jsjson.Value{}, nil
 	}
 	return doc, nil
 }
 
-func bodyValue(body middleware.JSONObject, name string) value {
+func bodyValue(body middleware.JSONObject, name string) jsjson.Value {
 	raw := body.Raw(name)
 	if raw == nil {
-		return undefined
+		return jsjson.Value{}
 	}
 	v, err := parseJSON(string(raw))
 	if err != nil {
-		return undefined
+		return jsjson.Value{}
 	}
 	return v
 }
@@ -159,7 +160,7 @@ func (s *Service) PutSMTPSettings(ctx context.Context, body middleware.JSONObjec
 	if refused != "" {
 		return Answer{Status: http.StatusBadRequest, Body: errorBody{Error: refused}}
 	}
-	if err := setSetting(ctx, s.opts.DB, settingKey, config.json()); err != nil {
+	if err := setSetting(ctx, s.opts.DB, settingKey, stringify(config)); err != nil {
 		return serverError(failed, err)
 	}
 	s.ResetTransporter()
@@ -168,7 +169,7 @@ func (s *Service) PutSMTPSettings(ctx context.Context, body middleware.JSONObjec
 		Body:   json.RawMessage(`{"success":true}`),
 		Audit: &AuditEntry{
 			Action:  "smtp_config_updated",
-			Details: "SMTP: " + wellFormed(config.member("host").str) + ":" + jsbind.NumberString(config.member("port").num),
+			Details: "SMTP: " + jsjson.WellFormed(config.Get("host").Str()) + ":" + jsbind.NumberString(config.Get("port").Float()),
 		},
 	}
 }
@@ -177,39 +178,39 @@ func (s *Service) PutSMTPSettings(ctx context.Context, body middleware.JSONObjec
 // stored so far (any JSON value, or undefined) and whether the console
 // checks the certificate of settings that do not say (Options.TLSVerify),
 // or the reason the request is refused.
-func nextConfig(body middleware.JSONObject, existing value, defaultVerify bool) (config value, refused string) {
+func nextConfig(body middleware.JSONObject, existing jsjson.Value, defaultVerify bool) (config jsjson.Value, refused string) {
 	// sent is a member of the body, or the stored one when the body leaves
 	// it out (#667); the password has its own rule below. A body that
 	// names none of the members (a list, a form without them) takes
 	// nothing from the stored row and is refused as before.
-	stored := undefined
+	stored := jsjson.Value{}
 	for _, name := range smtpMembers {
 		if body.Raw(name) != nil {
 			stored = existing
 			break
 		}
 	}
-	sent := func(name string) value {
-		if v := bodyValue(body, name); v.kind != kindUndefined {
+	sent := func(name string) jsjson.Value {
+		if v := bodyValue(body, name); v.Kind() != jsjson.Undefined {
 			return v
 		}
-		return stored.member(name)
+		return stored.Get(name)
 	}
 	host := sent("host")
 	switch {
-	case host.kind == kindString && jsbind.Trim(host.str) != "":
-	case host.kind == kindString || !host.truthy():
-		return undefined, "SMTP host is required"
+	case host.Kind() == jsjson.String && jsbind.Trim(host.Str()) != "":
+	case host.Kind() == jsjson.String || !host.Truthy():
+		return jsjson.Value{}, "SMTP host is required"
 	default:
-		return undefined, "Invalid host"
+		return jsjson.Value{}, "Invalid host"
 	}
 	port, ok := savedPort(sent("port"))
 	if !ok {
-		return undefined, "Invalid port"
+		return jsjson.Value{}, "Invalid port"
 	}
 	secure := sent("secure")
-	if secure.kind != kindUndefined && secure.kind != kindBool {
-		return undefined, "Invalid secure"
+	if secure.Kind() != jsjson.Undefined && secure.Kind() != jsjson.Bool {
+		return jsjson.Value{}, "Invalid secure"
 	}
 	// The members that are text, "" when missing or null
 	texts := map[string]string{}
@@ -218,62 +219,56 @@ func nextConfig(body middleware.JSONObject, existing value, defaultVerify bool) 
 		if name == "pass" {
 			v = bodyValue(body, name)
 		}
-		switch v.kind {
-		case kindUndefined, kindNull:
-		case kindString:
-			texts[name] = v.str
+		switch v.Kind() {
+		case jsjson.Undefined, jsjson.Null:
+		case jsjson.String:
+			texts[name] = v.Str()
 		default:
-			return undefined, "Invalid " + name
+			return jsjson.Value{}, "Invalid " + name
 		}
 	}
 	alertEmail := jsbind.Trim(texts["alert_email"])
 	if !PlainAddressList(alertEmail) {
-		return undefined, "Invalid alert_email"
+		return jsjson.Value{}, "Invalid alert_email"
 	}
 	tlsVerify := sent(tlsVerifyMember)
-	if tlsVerify.kind != kindUndefined && tlsVerify.kind != kindBool {
-		return undefined, "Invalid tls_verify"
+	if tlsVerify.Kind() != jsjson.Undefined && tlsVerify.Kind() != jsjson.Bool {
+		return jsjson.Value{}, "Invalid tls_verify"
 	}
 	if jsbind.Trim(texts["from"]) == "" {
-		return undefined, "SMTP sender is required"
+		return jsjson.Value{}, "SMTP sender is required"
 	}
 	if utf8.RuneCountInString(texts["from"]) > maxFromLength {
-		return undefined, "SMTP sender is too long"
+		return jsjson.Value{}, "SMTP sender is too long"
 	}
 	// A sender that is no address was saved, and mails then went out
 	// without a From line (BUGS L406)
 	if _, err := netmail.ParseAddress(jsbind.Trim(texts["from"])); err != nil {
-		return undefined, "Invalid from"
+		return jsjson.Value{}, "Invalid from"
 	}
 	// The password stays what it was for the mask or no password member at
 	// all, but only for the server and the account it was given for, with
 	// the server's certificate checked as before: it is never sent to
 	// another host, port or user, or to a server whose certificate is no
 	// longer checked. An empty password removes it.
-	pass := stringValue(texts["pass"])
-	if given := bodyValue(body, "pass"); given.kind != kindString || given.str == MaskedPass {
-		pass = stringValue("")
-		if kept := existing.member("pass"); kept.truthy() {
-			if !sameAccount(existing, jsbind.Trim(host.str), port, texts["user"]) {
-				return undefined, RefusalPasswordRequired
+	pass := jsjson.OfText(texts["pass"])
+	if given := bodyValue(body, "pass"); given.Kind() != jsjson.String || given.Str() == MaskedPass {
+		pass = jsjson.OfText("")
+		if kept := existing.Get("pass"); kept.Truthy() {
+			if !sameAccount(existing, jsbind.Trim(host.Str()), port, texts["user"]) {
+				return jsjson.Value{}, RefusalPasswordRequired
 			}
-			if verifies(existing.member(tlsVerifyMember), defaultVerify) && !verifies(tlsVerify, defaultVerify) {
-				return undefined, RefusalPasswordRequiredUnverified
+			if verifies(existing.Get(tlsVerifyMember), defaultVerify) && !verifies(tlsVerify, defaultVerify) {
+				return jsjson.Value{}, RefusalPasswordRequiredUnverified
 			}
 			pass = kept
 		}
 	}
-	config = objectValue(
-		"host", stringValue(jsbind.Trim(host.str)),
-		"port", numberValue(port),
-		"secure", boolValue(secure.flag),
-		"user", stringValue(texts["user"]),
-		"pass", pass,
-		"from", stringValue(texts["from"]),
-		"alert_email", stringValue(alertEmail),
-	)
-	if tlsVerify.kind == kindBool {
-		config.set(tlsVerifyMember, tlsVerify)
+	config = jsjson.Value{}.With("host", jsjson.OfText(jsbind.Trim(host.Str()))).With("port", jsjson.OfNumber(port)).
+		With("secure", jsjson.OfBool(secure.Truthy())).With("user", jsjson.OfText(texts["user"])).With("pass", pass).
+		With("from", jsjson.OfText(texts["from"])).With("alert_email", jsjson.OfText(alertEmail))
+	if tlsVerify.Kind() == jsjson.Bool {
+		config = config.With(tlsVerifyMember, tlsVerify)
 	}
 	return config, ""
 }
@@ -296,9 +291,9 @@ const RefusalPasswordRequiredUnverified = "SMTP password is required when tls_ve
 // verifies is whether settings with this tlsVerify member check the mail
 // server's certificate: the flag when it is one, else the console's
 // default (Service.tlsVerify).
-func verifies(tlsVerify value, defaultVerify bool) bool {
-	if tlsVerify.kind == kindBool {
-		return tlsVerify.flag
+func verifies(tlsVerify jsjson.Value, defaultVerify bool) bool {
+	if tlsVerify.Kind() == jsjson.Bool {
+		return tlsVerify.Truthy()
 	}
 	return defaultVerify
 }
@@ -306,38 +301,38 @@ func verifies(tlsVerify value, defaultVerify bool) bool {
 // sameAccount reports whether the stored configuration has the host, the
 // port and the user of a save. A port the stored row does not have is 587,
 // a user it does not have is "".
-func sameAccount(existing value, host string, port float64, user string) bool {
-	if h := existing.member("host"); h.kind != kindString || h.str != host {
+func sameAccount(existing jsjson.Value, host string, port float64, user string) bool {
+	if h := existing.Get("host"); h.Kind() != jsjson.String || h.Str() != host {
 		return false
 	}
-	switch p := existing.member("port"); {
-	case p.kind == kindNumber:
-		if p.num != port {
+	switch p := existing.Get("port"); {
+	case p.Kind() == jsjson.Number:
+		if p.Float() != port {
 			return false
 		}
-	case p.truthy() || port != 587:
+	case p.Truthy() || port != 587:
 		return false
 	}
-	switch u := existing.member("user"); {
-	case u.kind == kindString:
-		return u.str == user
+	switch u := existing.Get("user"); {
+	case u.Kind() == jsjson.String:
+		return u.Str() == user
 	default:
-		return !u.truthy() && user == ""
+		return !u.Truthy() && user == ""
 	}
 }
 
 // savedPort reads the port of a save: a whole number from 1 to 65535, or
 // text of its digits; 587 when the request has none (missing or null).
-func savedPort(v value) (float64, bool) {
+func savedPort(v jsjson.Value) (float64, bool) {
 	n := math.NaN()
-	switch v.kind {
-	case kindUndefined, kindNull:
+	switch v.Kind() {
+	case jsjson.Undefined, jsjson.Null:
 		return 587, true
-	case kindNumber:
-		n = v.num
-	case kindString:
-		if v.str != "" && strings.Trim(v.str, "0123456789") == "" {
-			n, _ = strconv.ParseFloat(v.str, 64)
+	case jsjson.Number:
+		n = v.Float()
+	case jsjson.String:
+		if v.Str() != "" && strings.Trim(v.Str(), "0123456789") == "" {
+			n, _ = strconv.ParseFloat(v.Str(), 64)
 		}
 	}
 	return n, n == math.Trunc(n) && n >= 1 && n <= 65535

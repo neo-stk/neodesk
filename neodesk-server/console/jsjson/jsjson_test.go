@@ -297,3 +297,34 @@ func TestWithAndWithout(t *testing.T) {
 		}
 	}
 }
+
+// What is undefined has no place in an object, and is null in an array.
+func TestUndefinedInJSON(t *testing.T) {
+	v, err := Parse(`{"a":1}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		got  Value
+		want string
+	}{
+		{v.With("b", Value{}), `{"a":1}`},
+		{v.With("a", Value{}).With("c", OfBool(true)), `{"c":true}`},
+		{Value{kind: Array, items: []Value{{}, OfBool(false)}}, `[null,false]`},
+		{Value{}, `null`},
+	} {
+		if got, _ := c.got.MarshalJSON(); string(got) != c.want {
+			t.Errorf("%s, want %s", got, c.want)
+		}
+	}
+}
+
+func TestWellFormed(t *testing.T) {
+	for in, want := range map[string]string{
+		"a\u00fc\U0001F600": "a\u00fc\U0001F600", "a\xed\xa0\xbdb": "a\ufffdb", "\xed\xa0\xbd\xed\xb8\x80": "\ufffd\ufffd", "\xff\xfe": "\ufffd\ufffd", "x\xc3": "x\ufffd", "": "",
+	} {
+		if got := WellFormed(in); got != want {
+			t.Errorf("WellFormed(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -289,7 +290,7 @@ func TestAFailingDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := s.LoadSMTPConfig(context.Background())
-	if cfg == nil || cfg.get("host").str != "env.example.org" {
+	if cfg == nil || cfg.get("host").Str() != "env.example.org" {
 		t.Fatalf("configuration %+v", cfg)
 	}
 	answer := s.PutSMTPSettings(context.Background(), bodyOf(`{"host":"h"}`))
@@ -401,7 +402,7 @@ func TestFlagsAsNodeConfig(t *testing.T) {
 		if host == "" {
 			host = "127.0.0.1"
 		}
-		port := parseInt10(f.Env["PORT"])
+		port, _ := httpx.ParseJSInt(f.Env["PORT"])
 		if port == 0 || math.IsNaN(port) {
 			port = 5000
 		}
@@ -501,7 +502,7 @@ func (f transportFunc) Verify(context.Context, Settings) error         { return 
 
 // Bytes that are no UTF-8 become the text Node made of them, before any
 // JSON is read.
-func TestDecodeLossyAsNode(t *testing.T) {
+func TestBytesAsNode(t *testing.T) {
 	var misc struct {
 		Lossy [][2]string `json:"lossy"`
 	}
@@ -515,7 +516,7 @@ func TestDecodeLossyAsNode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := decodeLossy(string(raw))
+		got := httpx.DecodeUTF8(raw)
 		if got != pair[1] {
 			t.Errorf("% x: %q, Node: %q", raw, got, pair[1])
 		}

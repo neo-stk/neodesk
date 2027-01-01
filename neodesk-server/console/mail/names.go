@@ -2,7 +2,9 @@ package mail
 
 import (
 	"context"
+	"slices"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -21,22 +23,23 @@ func EnsureNames(ctx context.Context, db *store.DB) error {
 		return err
 	}
 	doc, err := parseJSON(text)
-	if err != nil || doc.kind != kindObject {
+	if err != nil || doc.Kind() != jsjson.Object {
 		return nil
 	}
-	if _, old := doc.members["tlsVerify"]; !old {
+	keys := doc.Keys()
+	if !slices.Contains(keys, "tlsVerify") {
 		return nil
 	}
-	out := value{kind: kindObject, members: map[string]value{}}
-	for _, key := range doc.keys {
-		member := doc.members[key]
+	var out jsjson.Value
+	for _, key := range keys {
+		member := doc.Get(key)
 		if key == "tlsVerify" {
-			if _, both := doc.members[tlsVerifyMember]; both {
+			if slices.Contains(keys, tlsVerifyMember) {
 				continue
 			}
 			key = tlsVerifyMember
 		}
-		out.set(key, member)
+		out = out.With(key, member)
 	}
-	return setSetting(ctx, db, settingKey, string(out.appendJSON(nil)))
+	return setSetting(ctx, db, settingKey, stringify(out))
 }

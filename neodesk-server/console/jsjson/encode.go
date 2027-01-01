@@ -9,8 +9,8 @@ import (
 
 // MarshalJSON is JSON.stringify(v): no white space, numbers as
 // JavaScript prints them (null for NaN and the infinities), an object's
-// keys in JavaScript's order. Undefined has no JSON; it is written as
-// null, which is what an array holds in its place.
+// keys in JavaScript's order. Undefined has no JSON: a member is left out,
+// and it is null in an array and alone.
 func (v Value) MarshalJSON() ([]byte, error) {
 	return v.appendJSON(nil), nil
 }
@@ -40,13 +40,19 @@ func (v Value) appendJSON(buf []byte) []byte {
 		return append(buf, ']')
 	case Object:
 		buf = append(buf, '{')
-		for i, key := range v.keys {
-			if i > 0 {
+		first := true
+		for _, key := range v.keys {
+			member := v.members[key]
+			if member.kind == Undefined {
+				continue
+			}
+			if !first {
 				buf = append(buf, ',')
 			}
+			first = false
 			buf = AppendQuoted(buf, key)
 			buf = append(buf, ':')
-			buf = v.members[key].appendJSON(buf)
+			buf = member.appendJSON(buf)
 		}
 		return append(buf, '}')
 	}

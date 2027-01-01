@@ -6,7 +6,9 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
@@ -27,14 +29,14 @@ const defaultFrom = "neodesk@localhost"
 // As JSON it is what the settings page gets: the password is never in it,
 // only "********" when one is set.
 type Config struct {
-	doc value
+	doc jsjson.Value
 }
 
-func (c *Config) get(name string) value { return c.doc.member(name) }
+func (c *Config) get(name string) jsjson.Value { return c.doc.Get(name) }
 
 // signature is JSON.stringify(config): two configurations with the same
 // signature were the same configuration to the console.
-func (c *Config) signature() string { return c.doc.json() }
+func (c *Config) signature() string { return stringify(c.doc) }
 
 // MarshalJSON writes the configuration as GET .../smtp answers it:
 // configured, host, port, secure, user, pass ("********" or ""), from,
@@ -43,33 +45,26 @@ func (c *Config) signature() string { return c.doc.json() }
 // {"configured":false}; GetSMTPSettings answers that for a nil *Config,
 // which encoding/json would write as null.)
 func (c *Config) MarshalJSON() ([]byte, error) {
-	if c == nil || !c.get("host").truthy() {
+	if c == nil || !c.get("host").Truthy() {
 		return []byte(`{"configured":false}`), nil
 	}
-	or := func(name string) value {
-		if v := c.get(name); v.truthy() {
+	or := func(name string) jsjson.Value {
+		if v := c.get(name); v.Truthy() {
 			return v
 		}
-		return stringValue("")
+		return jsjson.OfText("")
 	}
 	pass := ""
-	if c.get("pass").truthy() {
+	if c.get("pass").Truthy() {
 		pass = MaskedPass
 	}
-	out := objectValue(
-		"configured", boolValue(true),
-		"host", c.get("host"),
-		"port", c.get("port"),
-		"secure", boolValue(c.get("secure").truthy()),
-		"user", or("user"),
-		"pass", stringValue(pass),
-		"from", or("from"),
-		"alert_email", or("alert_email"),
-	)
-	if v := c.get(tlsVerifyMember); v.kind == kindBool {
-		out.set(tlsVerifyMember, v)
+	out := jsjson.Value{}.With("configured", jsjson.OfBool(true)).With("host", c.get("host")).With("port", c.get("port")).
+		With("secure", jsjson.OfBool(c.get("secure").Truthy())).With("user", or("user")).With("pass", jsjson.OfText(pass)).
+		With("from", or("from")).With("alert_email", or("alert_email"))
+	if v := c.get(tlsVerifyMember); v.Kind() == jsjson.Bool {
+		out = out.With(tlsVerifyMember, v)
 	}
-	return out.appendJSON(nil), nil
+	return out.MarshalJSON()
 }
 
 // configFromText reads the stored row: a configuration when the text is a
@@ -79,7 +74,7 @@ func configFromText(text string) *Config {
 		return nil
 	}
 	doc, err := parseJSON(text)
-	if err != nil || !doc.member("host").truthy() {
+	if err != nil || !doc.Get("host").Truthy() {
 		return nil
 	}
 	return &Config{doc: doc}
@@ -147,16 +142,13 @@ func (s *Service) loadSMTP(ctx context.Context) (*Config, string, error) {
 		}
 		return fallback
 	}
-	return &Config{doc: objectValue(
-		"host", stringValue(host),
-		"port", numberValue(parseInt10(orDefault("SMTP_PORT", strconv.Itoa(DefaultSMTPPort)))),
-		"secure", boolValue(envvar.SwitchOr(s.getenv("SMTP_SECURE"), DefaultSMTPSecure)),
-		"user", stringValue(s.getenv("SMTP_USER")),
-		"pass", stringValue(s.getenv("SMTP_PASS")),
-		"from", stringValue(orDefault("SMTP_FROM", defaultFrom)),
-		"alert_email", stringValue(s.getenv("SMTP_ALERT_EMAIL")),
-		tlsVerifyMember, boolValue(s.opts.TLSVerify),
-	)}, SMTPFromEnv, err
+	port, _ := httpx.ParseJSInt(orDefault("SMTP_PORT", strconv.Itoa(DefaultSMTPPort)))
+	doc := jsjson.Value{}.With("host", jsjson.OfText(host)).With("port", jsjson.OfNumber(port)).
+		With("secure", jsjson.OfBool(envvar.SwitchOr(s.getenv("SMTP_SECURE"), DefaultSMTPSecure))).
+		With("user", jsjson.OfText(s.getenv("SMTP_USER"))).With("pass", jsjson.OfText(s.getenv("SMTP_PASS"))).
+		With("from", jsjson.OfText(orDefault("SMTP_FROM", defaultFrom))).With("alert_email", jsjson.OfText(s.getenv("SMTP_ALERT_EMAIL"))).
+		With(tlsVerifyMember, jsjson.OfBool(s.opts.TLSVerify))
+	return &Config{doc: doc}, SMTPFromEnv, err
 }
 
 // GetAlertEmail returns the address alerts and warnings go to when nothing
@@ -165,14 +157,14 @@ func (s *Service) loadSMTP(ctx context.Context) (*Config, string, error) {
 // console threw for a stored value it could not make text of.
 func (s *Service) GetAlertEmail(ctx context.Context) (string, error) {
 	cfg := s.LoadSMTPConfig(ctx)
-	if cfg == nil || !cfg.get("alert_email").truthy() {
+	if cfg == nil || !cfg.get("alert_email").Truthy() {
 		return "", nil
 	}
-	text, err := cfg.get("alert_email").toString()
+	text, err := cfg.get("alert_email").Text()
 	if err != nil {
 		return "", err
 	}
-	return wellFormed(jsbind.Trim(text)), nil
+	return jsjson.WellFormed(jsbind.Trim(text)), nil
 }
 
 // transporter is a configuration made ready for sending: what
@@ -193,8 +185,8 @@ type transporter struct {
 // of another type (null, a number, text) was never written by a save and
 // does not turn the check off.
 func (s *Service) tlsVerify(cfg *Config) bool {
-	if v := cfg.get(tlsVerifyMember); v.kind == kindBool {
-		return v.flag
+	if v := cfg.get(tlsVerifyMember); v.Kind() == jsjson.Bool {
+		return v.Truthy()
 	}
 	return s.opts.TLSVerify
 }
@@ -215,15 +207,15 @@ var errInvalidConfig = errors.New("Invalid SMTP configuration")
 // with user and pass as text.
 func (s *Service) newTransporter(cfg *Config) *transporter {
 	t := &transporter{config: cfg, signature: cfg.signature()}
-	t.settings.Secure = cfg.get("secure").truthy()
+	t.settings.Secure = cfg.get("secure").Truthy()
 	t.settings.TLSVerify = s.tlsVerify(cfg)
 	t.settings.RequireTLS = s.opts.RequireTLS
 
 	port := 587.0
-	if p := cfg.get("port"); p.truthy() {
+	if p := cfg.get("port"); p.Truthy() {
 		n := math.NaN()
-		if p.kind == kindNumber || p.kind == kindString {
-			n, _ = p.toNumber()
+		if p.Kind() == jsjson.Number || p.Kind() == jsjson.String {
+			n, _ = p.Num()
 		}
 		if n != math.Trunc(n) || n < 1 || n > 65535 {
 			t.refusal = errInvalidConfig
@@ -232,25 +224,25 @@ func (s *Service) newTransporter(cfg *Config) *transporter {
 		port = n
 	}
 	host := cfg.get("host")
-	if host.kind != kindString {
+	if host.Kind() != jsjson.String {
 		t.refusal = errInvalidConfig
 		return t
 	}
-	t.settings.Host = wellFormed(host.str)
+	t.settings.Host = jsjson.WellFormed(host.Str())
 	t.settings.Port = int(port)
 
-	if user, pass := cfg.get("user"), cfg.get("pass"); user.truthy() && pass.truthy() {
-		userText, err := user.toString()
+	if user, pass := cfg.get("user"), cfg.get("pass"); user.Truthy() && pass.Truthy() {
+		userText, err := user.Text()
 		if err != nil {
 			t.refusal = err
 			return t
 		}
-		passText, err := pass.toString()
+		passText, err := pass.Text()
 		if err != nil {
 			t.refusal = err
 			return t
 		}
-		t.settings.User, t.settings.Pass = wellFormed(userText), wellFormed(passText)
+		t.settings.User, t.settings.Pass = jsjson.WellFormed(userText), jsjson.WellFormed(passText)
 	}
 	return t
 }
@@ -284,8 +276,8 @@ func (s *Service) transporterFor(ctx context.Context) *transporter {
 
 	if t.refusal != errInvalidConfig {
 		// A valid port is a number, text or not set, so it makes text
-		port, _ := cfg.get("port").toString()
-		s.log.Info("SMTP transporter configured: " + t.settings.Host + ":" + wellFormed(port))
+		port, _ := cfg.get("port").Text()
+		s.log.Info("SMTP transporter configured: " + t.settings.Host + ":" + jsjson.WellFormed(port))
 	}
 	return t
 }
