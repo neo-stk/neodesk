@@ -144,7 +144,7 @@ func TestReadOnlyAccountQueuesNoCommand(t *testing.T) {
 		}
 		queued := func() []string {
 			t.Helper()
-			commands, err := gdb.GetPendingTelemetryCommands(id, 50)
+			commands, err := gdb.PendingTelemetryCommandsAfter(id, 0, 10)
 			if err != nil {
 				t.Fatal(err)
 			}

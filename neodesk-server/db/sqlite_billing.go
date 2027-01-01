@@ -158,17 +158,13 @@ func (s *SQLiteDB) CreateBillingContract(c *BillingContract) error {
 	_, err := s.db.Exec(
 		`INSERT INTO billing_contracts (id, target_type, target_key, package_id, status, remaining_minutes, overage_rate_minor, hourly_rate_minor, valid_from, valid_until, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, c.TargetType, c.TargetKey, c.PackageID, c.Status, c.RemainingMinutes, nullInt64(c.OverageRateMinor), c.HourlyRateMinor,
+		c.ID, c.TargetType, c.TargetKey, c.PackageID, c.Status, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
 		formatSQLiteTimePtr(c.ValidFrom.Std()), formatSQLiteTimePtr(c.ValidUntil.Std()), sqliteText(now), sqliteText(now),
 	)
 	if err == nil {
 		c.CreatedAt, c.UpdatedAt = now, now
 	}
 	return err
-}
-
-func (s *SQLiteDB) CreateBillingOrgContract(c *BillingOrgContract) error {
-	return s.CreateBillingContract(c)
 }
 
 func (s *SQLiteDB) GetBillingContract(id string) (*BillingContract, error) {
@@ -179,10 +175,6 @@ func (s *SQLiteDB) GetBillingContract(id string) (*BillingContract, error) {
 		return nil, nil
 	}
 	return c, err
-}
-
-func (s *SQLiteDB) GetBillingOrgContract(id string) (*BillingOrgContract, error) {
-	return s.GetBillingContract(id)
 }
 
 func (s *SQLiteDB) GetActiveBillingContract(targetType, targetKey string) (*BillingContract, error) {
@@ -196,10 +188,6 @@ func (s *SQLiteDB) GetActiveBillingContract(targetType, targetKey string) (*Bill
 		return nil, nil
 	}
 	return c, err
-}
-
-func (s *SQLiteDB) GetActiveBillingOrgContract(orgID string) (*BillingOrgContract, error) {
-	return s.GetActiveBillingContract(BillingTargetOrg, orgID)
 }
 
 const billingContractTargetNameSQL = `
@@ -317,16 +305,12 @@ func (s *SQLiteDB) ListBillingContracts(filter BillingContractFilter) ([]*Billin
 	return out, rows.Err()
 }
 
-func (s *SQLiteDB) ListBillingOrgContracts(filter BillingContractFilter) ([]*BillingOrgContract, error) {
-	return s.ListBillingContracts(filter)
-}
-
 func (s *SQLiteDB) UpdateBillingContract(c *BillingContract) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(
 		`UPDATE billing_contracts SET status=?, remaining_minutes=?, overage_rate_minor=?, hourly_rate_minor=?, valid_from=?, valid_until=?, current_period_ym=?, updated_at=datetime('now') WHERE id=?`,
-		c.Status, c.RemainingMinutes, nullInt64(c.OverageRateMinor), c.HourlyRateMinor,
+		c.Status, c.RemainingMinutes, c.OverageRateMinor, c.HourlyRateMinor,
 		formatSQLiteTimePtr(c.ValidFrom.Std()), formatSQLiteTimePtr(c.ValidUntil.Std()), c.CurrentPeriodYM, c.ID,
 	)
 	return err
@@ -397,10 +381,6 @@ func (s *SQLiteDB) TakeBillingIncluded(use BillingIncludedUse) (int, error) {
 		return 0, err
 	}
 	return got, tx.Commit()
-}
-
-func (s *SQLiteDB) UpdateBillingOrgContract(c *BillingOrgContract) error {
-	return s.UpdateBillingContract(c)
 }
 
 func (s *SQLiteDB) DeleteBillingContract(id string) error {
@@ -518,10 +498,7 @@ func (s *SQLiteDB) TakeLostBillingSession(before, now time.Time) (*BillingSessio
 func (s *SQLiteDB) ListBillingSessions(filter BillingSessionFilter) ([]*BillingSession, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit := limitOr(filter.Limit, 100, 500)
 	offset := filter.Offset
 	if offset < 0 {
 		offset = 0
@@ -638,10 +615,7 @@ func (s *SQLiteDB) GetBillingWorkReportBySession(sessionID string) (*BillingWork
 func (s *SQLiteDB) ListBillingWorkReports(filter BillingReportFilter) ([]*BillingWorkReport, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit := limitOr(filter.Limit, 100, 500)
 	query := `SELECT w.id, w.session_id, w.operator_id, w.summary, COALESCE(w.category, ''), COALESCE(w.ticket_ref, ''), w.created_at
 		FROM billing_work_reports w`
 	var conds []string
@@ -752,19 +726,6 @@ func (s *SQLiteDB) ListBillingPeriodTotalsByPackage(packageID string) ([]*Billin
 	return scanBillingPeriodTotalsSQLite(rows)
 }
 
-func (s *SQLiteDB) ListBillingPeriodTotalsByContract(contractID string) ([]*BillingPeriodTotal, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	rows, err := s.db.Query(
-		`SELECT id, contract_id, package_id, period_ym, timezone, included_minutes_used, overage_minutes, amount_overage_minor, currency, included_limit_snapshot, updated_at
-		 FROM billing_period_totals WHERE contract_id = ? ORDER BY period_ym DESC`, contractID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanBillingPeriodTotalsSQLite(rows)
-}
-
 func scanBillingPeriodTotalsSQLite(rows *sql.Rows) ([]*BillingPeriodTotal, error) {
 	var out []*BillingPeriodTotal
 	for rows.Next() {
@@ -777,12 +738,4 @@ func scanBillingPeriodTotalsSQLite(rows *sql.Rows) ([]*BillingPeriodTotal, error
 		out = append(out, &t)
 	}
 	return out, rows.Err()
-}
-
-// nullInt64 is v for a nullable column: NULL for nil.
-func nullInt64(v *int64) sql.NullInt64 {
-	if v == nil {
-		return sql.NullInt64{}
-	}
-	return sql.NullInt64{Int64: *v, Valid: true}
 }

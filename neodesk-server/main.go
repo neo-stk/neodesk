@@ -726,7 +726,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	defer cancel()
 	// Custom roles made or deleted on another cluster node, or by this
 	// process, reach the role checks within a few seconds
-	db.SyncCustomRoles(ctx, database, db.CustomRoleSyncInterval)
+	db.SyncCustomRoles(ctx, database)
 	// The console asks for a restart after a confirmed restart, an update
 	// or a restore, when a supervisor starts the process again (DECISIONS
 	// A30).

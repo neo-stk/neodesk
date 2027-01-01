@@ -74,7 +74,7 @@ func (s *SQLiteDB) CreateSite(site *Site) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(`INSERT INTO sites (id, org_id, name, vpn_group, created_at) VALUES (?, ?, ?, ?, ?)`,
-		site.ID, site.OrgID, site.Name, site.VPNGroup, sqliteSiteTime(site.CreatedAt.Time))
+		site.ID, site.OrgID, site.Name, site.VPNGroup, sqliteText(site.CreatedAt))
 	if err != nil {
 		return fmt.Errorf("db: create site: %w", err)
 	}
@@ -272,14 +272,14 @@ func insertSQLiteRelayNode(q interface {
 }, n *RelayNode) error {
 	var lastSeen, revoked any
 	if n.LastSeen != nil {
-		lastSeen = sqliteSiteTime(n.LastSeen.Time)
+		lastSeen = sqliteText(*n.LastSeen)
 	}
 	if n.RevokedAt != nil {
-		revoked = sqliteSiteTime(n.RevokedAt.Time)
+		revoked = sqliteText(*n.RevokedAt)
 	}
 	_, err := q.Exec(`INSERT INTO relay_nodes (`+sqliteRelayNodeColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		n.ID, n.SiteID, n.Name, n.PublicKey, n.LANAddr, n.PublicAddr, n.Version,
-		lastSeen, sqliteSiteTime(n.CreatedAt.Time), revoked)
+		lastSeen, sqliteText(n.CreatedAt), revoked)
 	if err != nil {
 		return fmt.Errorf("db: create relay node: %w", err)
 	}
@@ -304,7 +304,7 @@ func (s *SQLiteDB) execRelayNode(what, stmt string, args ...any) error {
 func (s *SQLiteDB) UpdateRelayNodeState(id, version, lanAddr, publicAddr string, seen time.Time) error {
 	return s.execRelayNode("update relay node",
 		`UPDATE relay_nodes SET version = ?, lan_addr = ?, public_addr = ?, last_seen = ? WHERE id = ?`,
-		version, lanAddr, publicAddr, sqliteSiteTime(seen), id)
+		version, lanAddr, publicAddr, sqliteText(httpx.TimeOf(seen)), id)
 }
 
 // RenameRelayNode changes the name of a node.
@@ -316,7 +316,7 @@ func (s *SQLiteDB) RenameRelayNode(id, name string) error {
 // its first time.
 func (s *SQLiteDB) RevokeRelayNode(id string, at time.Time) error {
 	return s.execRelayNode("revoke relay node",
-		`UPDATE relay_nodes SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?`, sqliteSiteTime(at), id)
+		`UPDATE relay_nodes SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?`, sqliteText(httpx.TimeOf(at)), id)
 }
 
 // CreateSiteEnrollmentToken stores a new token; a zero CreatedAt gets the
@@ -327,7 +327,7 @@ func (s *SQLiteDB) CreateSiteEnrollmentToken(t *SiteEnrollmentToken) error {
 	defer s.mu.Unlock()
 	_, err := s.db.Exec(`INSERT INTO site_enrollment_tokens (token_hash, site_id, created_by, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?)`,
-		t.TokenHash, t.SiteID, t.CreatedBy, sqliteSiteTime(t.CreatedAt.Time), sqliteSiteTime(t.ExpiresAt.Time))
+		t.TokenHash, t.SiteID, t.CreatedBy, sqliteText(t.CreatedAt), sqliteText(t.ExpiresAt))
 	if err != nil {
 		return fmt.Errorf("db: create site enrollment token: %w", err)
 	}
@@ -364,7 +364,7 @@ func (s *SQLiteDB) EnrollRelayNode(hash string, n *RelayNode, now time.Time) err
 		return fmt.Errorf("db: enroll relay node: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	at := sqliteSiteTime(now)
+	at := sqliteText(httpx.TimeOf(now))
 	err = tx.QueryRow(`UPDATE site_enrollment_tokens SET used_at = ?, used_by_node = ?
 		WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING site_id`, at, n.ID, hash, at).Scan(&n.SiteID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -467,7 +467,7 @@ func (s *SQLiteDB) UpsertSiteReachability(r *SiteReachability) error {
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (from_node, to_node, via) DO UPDATE SET
 			ok = excluded.ok, rtt_ms = excluded.rtt_ms, checked_at = excluded.checked_at`,
-		r.FromNode, r.ToNode, r.Via, r.OK, r.RTTMs, sqliteSiteTime(r.CheckedAt.Time))
+		r.FromNode, r.ToNode, r.Via, r.OK, r.RTTMs, sqliteText(r.CheckedAt))
 	if err != nil {
 		return fmt.Errorf("db: upsert site reachability: %w", err)
 	}

@@ -82,7 +82,7 @@ func TestACommandGoesOutAsAFleetTask(t *testing.T) {
 	if saved.Type != "script" || saved.Script != "hostname" || saved.Targets != "CMDDESK1" || saved.CreatedBy != "e2e_admin" {
 		t.Errorf("the fleet task: type %q script %q targets %q by %q", saved.Type, saved.Script, saved.Targets, saved.CreatedBy)
 	}
-	queued, err := gdb.GetPendingTelemetryCommands("CMDDESK1", 10)
+	queued, err := gdb.PendingTelemetryCommandsAfter("CMDDESK1", 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestACommandThatIsNotStoredDoesNotRun(t *testing.T) {
 		if got := admin.post("/api/automation/commands", `{"device_id":"CMDDESK1","payload":"hostname"}`); got.status != http.StatusInternalServerError {
 			t.Errorf("%s can't be stored: %d %s, want 500", name, got.status, got.body)
 		}
-		if queued, err := gdb.GetPendingTelemetryCommands("CMDDESK1", 10); err != nil || len(queued) != 0 {
+		if queued, err := gdb.PendingTelemetryCommandsAfter("CMDDESK1", 0, 10); err != nil || len(queued) != 0 {
 			t.Errorf("%s can't be stored: the device still gets %+v (%v)", name, queued, err)
 		}
 	}
@@ -222,7 +222,7 @@ func TestACommandToADeviceWithoutFleetIsRefused(t *testing.T) {
 	if n := w.number("SELECT COUNT(*) FROM remote_commands"); n != 0 {
 		t.Errorf("%d commands stored", n)
 	}
-	if queued, _ := gdb.GetPendingTelemetryCommands("CMDCOMP1", 10); len(queued) != 0 {
+	if queued, _ := gdb.PendingTelemetryCommandsAfter("CMDCOMP1", 0, 10); len(queued) != 0 {
 		t.Errorf("queued for the Companion: %+v", queued)
 	}
 }

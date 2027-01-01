@@ -36,25 +36,6 @@ func (s *SQLiteDB) SetHeadlessShellUser(deviceID, user, by, at string) error {
 	return err
 }
 
-func (s *SQLiteDB) HeadlessShellUsers() (map[string]string, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	rows, err := s.db.Query(`SELECT device_id, shell_user FROM headless_devices`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]string{}
-	for rows.Next() {
-		var id, user string
-		if err := rows.Scan(&id, &user); err != nil {
-			return nil, err
-		}
-		out[id] = user
-	}
-	return out, rows.Err()
-}
-
 func (s *SQLiteDB) MarkConnectionSessionKind(relayUUID, hostID, kind, username string) error {
 	relayUUID = strings.TrimSpace(relayUUID)
 	if relayUUID == "" || hostID == "" {
@@ -103,25 +84,6 @@ func (pg *PostgresDB) SetHeadlessShellUser(deviceID, user, by, at string) error 
 		ON CONFLICT (device_id) DO UPDATE SET shell_user = EXCLUDED.shell_user,
 			updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by`, deviceID, user, at, by)
 	return err
-}
-
-func (pg *PostgresDB) HeadlessShellUsers() (map[string]string, error) {
-	ctx, cancel := pg.opCtx()
-	defer cancel()
-	rows, err := pg.pool.Query(ctx, `SELECT device_id, shell_user FROM headless_devices`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]string{}
-	for rows.Next() {
-		var id, user string
-		if err := rows.Scan(&id, &user); err != nil {
-			return nil, err
-		}
-		out[id] = user
-	}
-	return out, rows.Err()
 }
 
 func (pg *PostgresDB) MarkConnectionSessionKind(relayUUID, hostID, kind, username string) error {

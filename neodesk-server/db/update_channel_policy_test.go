@@ -22,7 +22,6 @@ func TestDevelopmentUpdateChannelIsDropped(t *testing.T) {
 		}
 		t.Cleanup(func() {
 			for _, id := range []string{dev, beta} {
-				_ = database.DeleteOrgSetting(id, "policy_update")
 				_ = database.DeleteOrganization(id)
 			}
 		})

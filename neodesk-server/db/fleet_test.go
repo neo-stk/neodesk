@@ -301,7 +301,7 @@ func TestFleetRunsGoStale(t *testing.T) {
 		if err := fleet.DeleteFleetTask(task.ID); err != nil {
 			t.Fatal(err)
 		}
-		if pending, _ := store.GetPendingTelemetryCommands("d1", 10); len(pending) != 0 {
+		if pending, _ := store.PendingTelemetryCommandsAfter("d1", 0, 10); len(pending) != 0 {
 			t.Errorf("the deleted task's command is still handed out: %+v", pending)
 		}
 		if _, err := fleet.GetFleetTask(task.ID); !errors.Is(err, ErrFleetNotFound) {
@@ -324,13 +324,13 @@ func TestTelemetryCommandRunning(t *testing.T) {
 		if err := store.MarkTelemetryCommandRunning("d2", id, time.Now().Add(2*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
-		if pending, _ := store.GetPendingTelemetryCommands("d1", 10); len(pending) != 1 {
+		if pending, _ := store.PendingTelemetryCommandsAfter("d1", 0, 10); len(pending) != 1 {
 			t.Fatalf("another device marked d1's command running: %+v", pending)
 		}
 		if err := store.MarkTelemetryCommandRunning("d1", id, time.Now().Add(2*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
-		if pending, _ := store.GetPendingTelemetryCommands("d1", 10); len(pending) != 0 {
+		if pending, _ := store.PendingTelemetryCommandsAfter("d1", 0, 10); len(pending) != 0 {
 			t.Errorf("a running command is handed out again: %+v", pending)
 		}
 		if open, _ := store.OpenTelemetryCommands("d1", []int64{id}); open[id].Command == "" {

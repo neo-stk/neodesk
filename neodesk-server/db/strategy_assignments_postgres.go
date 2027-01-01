@@ -3,11 +3,9 @@ package db
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func (pg *PostgresDB) AssignStrategy(strategyGUID string, peerKeys, userKeys, groupKeys []string) error {
@@ -246,7 +244,6 @@ func (pg *PostgresDB) SetStrategyEnabled(guid string, enabled bool) error {
 		return fmt.Errorf("strategy not found")
 	}
 	st.Enabled = enabled
-	st.UpdatedAt = httpx.TimeOf(time.Now())
 	return pg.UpdateStrategy(guid, st)
 }
 
@@ -255,12 +252,8 @@ func (pg *PostgresDB) ListProDeviceRefs(idFilter string, limit, offset int) ([]P
 	if limit <= 0 {
 		limit = 50
 	}
-	if limit > 1000 {
-		limit = 1000
-	}
-	if offset < 0 {
-		offset = 0
-	}
+	limit = min(limit, 1000)
+	offset = max(offset, 0)
 
 	var total int
 	countQuery := `SELECT COUNT(*) FROM peers WHERE soft_deleted = FALSE`
@@ -313,50 +306,4 @@ func (pg *PostgresDB) ListProDeviceRefs(idFilter string, limit, offset int) ([]P
 		}
 	}
 	return out, total, nil
-}
-
-func (pg *PostgresDB) backfillPeerGUIDs() error {
-	rows, err := pg.pool.Query(pg.ctx,
-		`SELECT id, COALESCE(uuid, ''), COALESCE(guid, '') FROM peers WHERE COALESCE(guid, '') = ''`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, peerUUID, peerGUID string
-		if err := rows.Scan(&id, &peerUUID, &peerGUID); err != nil {
-			return err
-		}
-		if peerGUID != "" {
-			continue
-		}
-		if isUUIDLike(peerUUID) {
-			peerGUID = strings.ToLower(peerUUID)
-		} else {
-			peerGUID = uuid.NewString()
-		}
-		if _, err := pg.pool.Exec(pg.ctx, `UPDATE peers SET guid = $1 WHERE id = $2`, peerGUID, id); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
-}
-
-func (pg *PostgresDB) backfillUserGUIDs() error {
-	rows, err := pg.pool.Query(pg.ctx, `SELECT id FROM users WHERE COALESCE(guid, '') = ''`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return err
-		}
-		guid := uuid.NewString()
-		if _, err := pg.pool.Exec(pg.ctx, `UPDATE users SET guid = $1 WHERE id = $2`, guid, id); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
 }

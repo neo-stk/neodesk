@@ -317,15 +317,20 @@ func (c *ConsoleAuthDB) ListFolderAssignments() (map[string]int64, error) {
 
 // ListPeerSysinfo returns peer_id → sysinfo rows from auth.db when the table exists.
 func (c *ConsoleAuthDB) ListPeerSysinfo() (map[string]ConsolePeerSysinfo, error) {
-	out := make(map[string]ConsolePeerSysinfo)
 	if ok, err := c.hasTables("peer_sysinfo"); err != nil || !ok {
-		return out, err
+		return map[string]ConsolePeerSysinfo{}, err
 	}
 	rows, err := c.db.Query(`SELECT peer_id, hostname, username, platform, version FROM peer_sysinfo`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	return scanPeerSysinfo(rows)
+}
+
+// scanPeerSysinfo reads the rows of either database.
+func scanPeerSysinfo(rows resourcePolicyRows) (map[string]ConsolePeerSysinfo, error) {
+	out := make(map[string]ConsolePeerSysinfo)
 	for rows.Next() {
 		var id string
 		var si ConsolePeerSysinfo

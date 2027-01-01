@@ -117,9 +117,6 @@ type preparedConnectionModeIssue struct {
 }
 
 func prepareConnectionModeIssue(issue *ConnectionModeIssue) (preparedConnectionModeIssue, error) {
-	if issue == nil {
-		return preparedConnectionModeIssue{}, ErrConnectionModeInvalid
-	}
 	mode, err := NormalizeConnectionMode(issue.Mode)
 	if err != nil {
 		return preparedConnectionModeIssue{}, err

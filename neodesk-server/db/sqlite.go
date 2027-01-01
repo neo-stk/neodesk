@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -907,10 +908,7 @@ func (s *SQLiteDB) migrateSchema() error {
 	}
 	for _, stmt := range userNullBackfills {
 		if _, err := s.db.Exec(stmt); err != nil {
-			// Table may not exist yet on very early migrate failures — ignore.
-			if !strings.Contains(err.Error(), "no such table") {
-				return fmt.Errorf("db: user null backfill failed: %w\nStatement: %s", err, stmt)
-			}
+			return fmt.Errorf("db: user null backfill failed: %w\nStatement: %s", err, stmt)
 		}
 	}
 
@@ -1064,24 +1062,9 @@ func (s *SQLiteDB) migrateUsersDropLegacyRoleCheck() error {
 	return nil
 }
 
-// safeIdentifier validates that a string is a safe SQL identifier (letters, digits, underscores).
-func safeIdentifier(name string) bool {
-	if len(name) == 0 || len(name) > 64 {
-		return false
-	}
-	for _, c := range name {
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
-			return false
-		}
-	}
-	return true
-}
-
 // hasColumn checks if a column exists in a table using PRAGMA table_info.
+// table is a name from the code, it goes into the statement as it is.
 func (s *SQLiteDB) hasColumn(table, column string) bool {
-	if !safeIdentifier(table) {
-		return false
-	}
 	rows, err := s.db.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
 	if err != nil {
 		return false
@@ -1288,7 +1271,7 @@ func (s *SQLiteDB) UpsertPeer(p *Peer) error {
 		   soft_deleted/deleted_at on conflict. Restoration is now an explicit
 		   operation — see RestorePeer. */
 		p.ID, p.UUID, p.PK, p.IP, p.User, p.Hostname, p.OS, p.Version,
-		p.Status, p.NATType, formatTime(p.LastOnline.Time),
+		p.Status, p.NATType, sqliteText(p.LastOnline),
 		p.Disabled, p.Note, p.Tags, p.HeartbeatSeq,
 		p.DeviceType, p.LinkedPeerID, p.DisplayName,
 	)
@@ -1585,16 +1568,9 @@ func (s *SQLiteDB) batchPeerStatus(ids []string, status, source, set string, set
 
 	prevByID := map[string]string{}
 	if s.gateEnabledUnlocked() {
-		placeholders := make([]string, len(ids))
-		args := make([]any, len(ids))
-		for i, id := range ids {
-			placeholders[i] = "?"
-			args[i] = id
-		}
 		rows, err := s.db.Query(
-			fmt.Sprintf(`SELECT id, status FROM peers WHERE soft_deleted = 0 AND id IN (%s)`,
-				strings.Join(placeholders, ",")),
-			args...,
+			fmt.Sprintf(`SELECT id, status FROM peers WHERE soft_deleted = 0 AND id IN (%s)`, inList(len(ids))),
+			stringArgs(ids)...,
 		)
 		if err == nil {
 			for rows.Next() {
@@ -1607,15 +1583,10 @@ func (s *SQLiteDB) batchPeerStatus(ids []string, status, source, set string, set
 		}
 	}
 
-	placeholders := make([]string, len(ids))
-	args := append([]any{status}, setArgs...)
-	for i, id := range ids {
-		placeholders[i] = "?"
-		args = append(args, id)
-	}
+	args := append(append([]any{status}, setArgs...), stringArgs(ids)...)
 	query := fmt.Sprintf(
 		`UPDATE peers SET status = ?`+set+` WHERE soft_deleted = 0 AND id IN (%s)`,
-		strings.Join(placeholders, ","),
+		inList(len(ids)),
 	)
 	_, err := s.db.Exec(query, args...)
 	if err != nil {
@@ -1630,17 +1601,7 @@ func (s *SQLiteDB) batchPeerStatus(ids []string, status, source, set string, set
 }
 
 func (s *SQLiteDB) gateEnabledUnlocked() bool {
-	if s.gate == nil {
-		return false
-	}
-	enabled, _ := s.gate.refresh(func(key string) (string, error) {
-		var v string
-		err := s.db.QueryRow(`SELECT value FROM server_config WHERE key = ?`, key).Scan(&v)
-		if err == sql.ErrNoRows {
-			return "", nil
-		}
-		return v, err
-	})
+	enabled, _ := s.gate.refresh(s.configLocked)
 	return enabled
 }
 
@@ -1667,24 +1628,8 @@ func (s *SQLiteDB) IsAvailabilityHistoryEnabled() bool {
 func (s *SQLiteDB) AvailabilityHistoryRetentionDays() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if s.gate == nil {
-		return DefaultAvailabilityHistoryRetention
-	}
-	_, days := s.gate.refresh(func(key string) (string, error) {
-		var v string
-		err := s.db.QueryRow(`SELECT value FROM server_config WHERE key = ?`, key).Scan(&v)
-		if err == sql.ErrNoRows {
-			return "", nil
-		}
-		return v, err
-	})
+	_, days := s.gate.refresh(s.configLocked)
 	return days
-}
-
-func (s *SQLiteDB) InvalidateAvailabilityHistoryCache() {
-	if s.gate != nil {
-		s.gate.invalidate()
-	}
 }
 
 func (s *SQLiteDB) GetPeerAvailabilityEvents(peerID string, from, to time.Time) ([]*PeerAvailabilityEvent, error) {
@@ -1714,11 +1659,7 @@ func (s *SQLiteDB) GetPeerAvailabilityEvents(peerID string, from, to time.Time) 
 		if err := rows.Scan(&ev.ID, &ev.PeerID, &ev.FromStatus, &ev.ToStatus, &ev.Source, &created); err != nil {
 			return nil, err
 		}
-		if t, err := time.ParseInLocation("2006-01-02 15:04:05", created, time.UTC); err == nil {
-			ev.CreatedAt = httpx.TimeOf(t)
-		} else if t, err := time.Parse(time.RFC3339, created); err == nil {
-			ev.CreatedAt = httpx.TimeOf(t.UTC())
-		}
+		ev.CreatedAt = httpx.TimeOf(parseSQLiteDateTime(created))
 		out = append(out, ev)
 	}
 	if out == nil {
@@ -1971,9 +1912,7 @@ func (s *SQLiteDB) ListPeerConnectionSessions(hostID string, limit int) ([]*Peer
 	if limit <= 0 {
 		limit = 50
 	}
-	if limit > 500 {
-		limit = 500
-	}
+	limit = min(limit, 500)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -2124,7 +2063,6 @@ func (s *SQLiteDB) RestorePeer(id string) error {
 
 // UpdatePeerFields updates specific peer fields (note, user, tags, device_type, linked_peer_id, display_name).
 // Only provided keys are updated; others are left unchanged.
-// Allowed keys: "note", "user", "tags", "device_type", "linked_peer_id".
 func (s *SQLiteDB) UpdatePeerFields(id string, fields map[string]string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -2381,16 +2319,6 @@ func (s *SQLiteDB) GetLatestRenameTarget(oldID string) (string, error) {
 	return newID, nil
 }
 
-// ReleasePeerID clears id_change_history rows involving id.
-func (s *SQLiteDB) ReleasePeerID(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	_, err := s.db.Exec(
-		`DELETE FROM id_change_history WHERE old_id = ? OR new_id = ?`, id, id)
-	return err
-}
-
 // GetLinkedPeers returns all non-deleted peers that have linked_peer_id matching the given ID.
 func (s *SQLiteDB) GetLinkedPeers(id string) ([]*Peer, error) {
 	s.mu.RLock()
@@ -2436,7 +2364,11 @@ func (s *SQLiteDB) GetLinkedPeers(id string) ([]*Peer, error) {
 func (s *SQLiteDB) GetConfig(key string) (string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.configLocked(key)
+}
 
+// configLocked is GetConfig for a caller that holds the lock.
+func (s *SQLiteDB) configLocked(key string) (string, error) {
 	var value string
 	err := s.db.QueryRow(`SELECT value FROM server_config WHERE key = ?`, key).Scan(&value)
 	if err == sql.ErrNoRows {
@@ -2454,9 +2386,7 @@ func (s *SQLiteDB) SetConfig(key, value string) error {
 		`INSERT INTO server_config (key, value) VALUES (?, ?)
 		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
 	if err == nil && (key == ConfigAvailabilityHistoryEnabled || key == ConfigAvailabilityHistoryRetentionDays) {
-		if s.gate != nil {
-			s.gate.invalidate()
-		}
+		s.gate.invalidate()
 	}
 	return err
 }
@@ -2690,15 +2620,6 @@ func parseTimePtr(ns sql.NullString) *time.Time {
 	}
 	t, _ := time.Parse("2006-01-02 15:04:05", ns.String)
 	return &t
-}
-
-// formatTime writes a time as UTC text, as SQLite's datetime('now') does
-// and parseTime reads it.
-func formatTime(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.UTC().Format("2006-01-02 15:04:05")
 }
 
 // --- User Operations ---
@@ -3078,10 +2999,6 @@ func (s *SQLiteDB) TouchAPIKey(id int64) error {
 	return err
 }
 
-// ============================================================================
-// Device Token Methods (Dual Key System)
-// ============================================================================
-
 // CreateDeviceToken creates a new device enrollment token.
 func (s *SQLiteDB) CreateDeviceToken(t *DeviceToken) error {
 	s.mu.Lock()
@@ -3322,20 +3239,6 @@ func (s *SQLiteDB) ValidateToken(tokenHash string) (*DeviceToken, error) {
 	return t, nil
 }
 
-// CleanupExpiredTokens marks expired tokens as expired. datetime() reads
-// the RFC 3339 expiry, with its zone, as UTC in the form of datetime('now').
-func (s *SQLiteDB) CleanupExpiredTokens() (int64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	res, err := s.db.Exec(`
-		UPDATE device_tokens SET status='expired' 
-		WHERE status='pending' AND expires_at IS NOT NULL AND datetime(expires_at) < datetime('now')`)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
-}
-
 // ── Address Book ──────────────────────────────────────────────────────
 
 // GetAddressBook retrieves the address book data for a user. On the web
@@ -3568,14 +3471,6 @@ func (s *SQLiteDB) RaiseTelemetryCommandIDs(now time.Time) error {
 	return err
 }
 
-// GetPendingTelemetryCommands returns non-expired commands for heartbeat.
-func (s *SQLiteDB) GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error) {
-	if limit <= 0 || limit > 20 {
-		limit = 10
-	}
-	return s.PendingTelemetryCommandsAfter(deviceID, 0, limit)
-}
-
 // PendingTelemetryCommandsAfter returns the next limit of them with an id
 // above after.
 func (s *SQLiteDB) PendingTelemetryCommandsAfter(deviceID string, after int64, limit int) ([]*TelemetryCommand, error) {
@@ -3671,10 +3566,6 @@ func (s *SQLiteDB) MarkTelemetryCommandRunning(deviceID string, id int64, expire
 	return err
 }
 
-// ---------------------------------------------------------------------------
-//  Chat Messages
-// ---------------------------------------------------------------------------
-
 // SaveChatMessage inserts a new chat message and returns its ID.
 func (s *SQLiteDB) SaveChatMessage(msg *ChatMessage) (int64, error) {
 	s.mu.Lock()
@@ -3693,39 +3584,7 @@ func (s *SQLiteDB) SaveChatMessage(msg *ChatMessage) (int64, error) {
 
 // GetChatHistory returns the most recent messages for a conversation.
 func (s *SQLiteDB) GetChatHistory(conversationID string, limit int) ([]*ChatMessage, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
-
-	rows, err := s.db.Query(
-		`SELECT id, conversation_id, from_id, from_name, to_id, text, read, created_at
-		 FROM chat_messages WHERE conversation_id = ?
-		 ORDER BY id DESC LIMIT ?`,
-		conversationID, limit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var msgs []*ChatMessage
-	for rows.Next() {
-		var m ChatMessage
-		var createdAt string
-		if err := rows.Scan(&m.ID, &m.ConversationID, &m.FromID, &m.FromName, &m.ToID, &m.Text, &m.Read, &createdAt); err != nil {
-			return nil, err
-		}
-		m.CreatedAt = httpx.StoredTime(createdAt)
-		msgs = append(msgs, &m)
-	}
-	// Reverse so oldest is first
-	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
-		msgs[i], msgs[j] = msgs[j], msgs[i]
-	}
-	return msgs, nil
+	return s.GetChatHistoryBefore(conversationID, math.MaxInt64, limit)
 }
 
 // GetChatHistoryBefore returns messages before a given ID (for pagination).
@@ -3733,9 +3592,7 @@ func (s *SQLiteDB) GetChatHistoryBefore(conversationID string, beforeID int64, l
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit = limitOr(limit, 100, 500)
 
 	rows, err := s.db.Query(
 		`SELECT id, conversation_id, from_id, from_name, to_id, text, read, created_at
@@ -3758,9 +3615,7 @@ func (s *SQLiteDB) GetChatHistoryBefore(conversationID string, beforeID int64, l
 		m.CreatedAt = httpx.StoredTime(createdAt)
 		msgs = append(msgs, &m)
 	}
-	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
-		msgs[i], msgs[j] = msgs[j], msgs[i]
-	}
+	slices.Reverse(msgs)
 	return msgs, nil
 }
 
@@ -3826,10 +3681,6 @@ func (s *SQLiteDB) DeleteChatHistory(conversationID string) error {
 	_, err := s.db.Exec(`DELETE FROM chat_messages WHERE conversation_id = ?`, conversationID)
 	return err
 }
-
-// ---------------------------------------------------------------------------
-//  Chat Groups
-// ---------------------------------------------------------------------------
 
 // CreateChatGroup inserts a new chat group.
 func (s *SQLiteDB) CreateChatGroup(g *ChatGroup) error {
@@ -3915,10 +3766,6 @@ func (s *SQLiteDB) DeleteChatGroup(id string) error {
 	_, err := s.db.Exec(`DELETE FROM chat_groups WHERE id = ?`, id)
 	return err
 }
-
-// ============================================================
-// Access Policies (unattended access management)
-// ============================================================
 
 // GetAccessPolicy retrieves the access policy for a peer device.
 func (s *SQLiteDB) GetAccessPolicy(peerID string) (*AccessPolicy, error) {
@@ -4040,21 +3887,6 @@ func (s *SQLiteDB) DeleteRolePermission(role, permission string) error {
 
 	_, err := s.db.Exec(`DELETE FROM role_permissions WHERE role = ? AND permission = ?`, role, permission)
 	return err
-}
-
-// HasRolePermission checks if a custom permission override exists for a role.
-// Returns (granted_value, nil) if found, or (false, error) if no override exists.
-func (s *SQLiteDB) HasRolePermission(role, permission string) (bool, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	var granted bool
-	err := s.db.QueryRow(`SELECT granted FROM role_permissions WHERE role = ? AND permission = ?`,
-		role, permission).Scan(&granted)
-	if err == sql.ErrNoRows {
-		return false, fmt.Errorf("no override")
-	}
-	return granted, err
 }
 
 // --- Org-scoped device queries (RBAC Phase 52) ---

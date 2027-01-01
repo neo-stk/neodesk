@@ -711,6 +711,14 @@ func inList(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
 }
 
+// limitOr is a list's limit, fallback for one that is missing or above most.
+func limitOr(limit, fallback, most int) int {
+	if limit <= 0 || limit > most {
+		return fallback
+	}
+	return limit
+}
+
 func stringArgs(values []string) []any { return anylist.Of(values) }
 
 // ── Resources ──────────────────────────────────────────────────────────
@@ -1089,13 +1097,6 @@ func scanFleetRun(scan func(dest ...any) error) (*FleetRun, error) {
 	return r, err
 }
 
-func exitArg(code *int64) any {
-	if code == nil {
-		return nil
-	}
-	return *code
-}
-
 // cutOutput keeps the last FleetRunOutputMax bytes of output, on a rune
 // boundary.
 func cutOutput(output string) string {
@@ -1186,7 +1187,7 @@ func (f *fleetStore) createRun(b fleetBackend, r *FleetRun) error {
 	id, err := b.insert(`INSERT INTO fleet_task_runs (task_id, batch, device_id, command_id, attempt, status, exit_code, output,
 			started_at, finished_at, created_at, updated_at, task_type, script_sha256)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		r.TaskID, int64(r.Batch), r.DeviceID, r.CommandID, int64(r.Attempt), r.Status, exitArg(r.ExitCode), r.Output,
+		r.TaskID, int64(r.Batch), r.DeviceID, r.CommandID, int64(r.Attempt), r.Status, r.ExitCode, r.Output,
 		rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), now, now, r.TaskType, r.ScriptSHA256)
 	r.ID = id
 	return err
@@ -1243,7 +1244,7 @@ func (f *fleetStore) updateRun(b fleetBackend, r *FleetRun) error {
 	r.Output = cutOutput(r.Output)
 	n, err := b.exec(`UPDATE fleet_task_runs SET command_id = ?, attempt = ?, status = ?, exit_code = ?, output = ?,
 			started_at = ?, finished_at = ?, updated_at = ?, task_type = ?, script_sha256 = ? WHERE id = ?`,
-		r.CommandID, int64(r.Attempt), r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt),
+		r.CommandID, int64(r.Attempt), r.Status, r.ExitCode, r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt),
 		rfc3339Text(r.UpdatedAt), r.TaskType, r.ScriptSHA256, r.ID)
 	if err == nil && n == 0 {
 		err = ErrFleetNotFound
@@ -1283,7 +1284,7 @@ func (f *fleetStore) FinishFleetRun(r *FleetRun, ended *FleetEvent) (done bool, 
 func (f *fleetStore) finishRun(b fleetBackend, r *FleetRun) (bool, error) {
 	n, err := b.exec(`UPDATE fleet_task_runs SET status = ?, exit_code = ?, output = ?, started_at = ?, finished_at = ?, updated_at = ?
 		WHERE id = ? AND command_id = ? AND attempt = ? AND status IN (?, ?)`,
-		r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
+		r.Status, r.ExitCode, r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
 		r.ID, r.CommandID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
 	return n > 0, err
 }
@@ -1299,7 +1300,7 @@ func (f *fleetStore) ExpireFleetRun(r *FleetRun, ended *FleetEvent) (done bool, 
 				WHERE c.id = fleet_task_runs.command_id AND c.device_id = fleet_task_runs.device_id
 				AND (`+f.b.openCommand()+` OR c.status NOT IN ('pending', 'running', 'cancelled'))
 			)`,
-			r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
+			r.Status, r.ExitCode, r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
 			r.ID, r.CommandID, int64(r.Attempt), FleetRunPending, FleetRunRunning)
 		if err != nil || n == 0 {
 			return err
@@ -1545,9 +1546,7 @@ func (f *fleetStore) DeleteLimitedFleetRuns(before time.Time) (int64, error) {
 }
 
 func (f *fleetStore) ListFleetWorkflowRuns(workflowID int64, limit int) ([]*FleetWorkflowRun, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	limit = limitOr(limit, 50, 200)
 	out := []*FleetWorkflowRun{}
 	err := f.b.each(`SELECT id, workflow_id, dry_run, status, output, task_ids, started_by, created_at, trigger_id, device_id, event_id
 		FROM fleet_workflow_runs WHERE workflow_id = ? ORDER BY id DESC LIMIT ?`, []any{workflowID, int64(limit)},

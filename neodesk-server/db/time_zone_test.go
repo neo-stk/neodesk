@@ -43,7 +43,7 @@ func TestTimesAsTextKeepTheirInstant(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
-				pending, err := database.GetPendingTelemetryCommands(device, 10)
+				pending, err := database.PendingTelemetryCommandsAfter(device, 0, 10)
 				if err != nil {
 					t.Fatal(err)
 				}

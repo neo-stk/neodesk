@@ -53,7 +53,7 @@ func decode(t *testing.T, body string) map[string]any {
 
 func pendingCommands(t *testing.T, database db.Database, device string) []*db.TelemetryCommand {
 	t.Helper()
-	list, err := database.GetPendingTelemetryCommands(device, 20)
+	list, err := database.PendingTelemetryCommandsAfter(device, 0, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -931,7 +931,7 @@ func TestFleetAuditsActionsNotDevices(t *testing.T) {
 			t.Errorf("task entry %+v", e)
 		}
 	}
-	if pending, _ := database.GetPendingTelemetryCommands("PEERAAA1", 20); len(pending) < 3 {
+	if pending, _ := database.PendingTelemetryCommandsAfter("PEERAAA1", 0, 20); len(pending) < 3 {
 		t.Errorf("PEERAAA1 has %d commands, want the scans, the resources and the task", len(pending))
 	}
 }

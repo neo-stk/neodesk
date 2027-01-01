@@ -3,7 +3,6 @@ package db
 import (
 	"database/sql"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -167,7 +166,9 @@ func devicePasswordArgs(p *DevicePassword) []any {
 		p.Serial, p.Op, p.Source, p.Reason, p.State, p.StateReason, p.SetAt, p.SetBy, p.AppliedAt, p.DeliveredAt, p.ChangedAt}
 }
 
-const devicePasswordUpsertTail = ` ON CONFLICT (device_id) DO UPDATE SET
+const devicePasswordUpsert = `INSERT INTO device_passwords (` + devicePasswordColumns + `)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	ON CONFLICT (device_id) DO UPDATE SET
 	nonce = excluded.nonce, cipher = excluded.cipher, key_id = excluded.key_id, salt = excluded.salt,
 	prev_nonce = excluded.prev_nonce, prev_cipher = excluded.prev_cipher, prev_salt = excluded.prev_salt,
 	serial = excluded.serial, op = excluded.op, source = excluded.source, reason = excluded.reason,
@@ -230,8 +231,7 @@ func (s *SQLiteDB) SaveDevicePassword(p *DevicePassword) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.Exec(`INSERT INTO device_passwords (`+devicePasswordColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`+devicePasswordUpsertTail, devicePasswordArgs(p)...)
+	_, err := s.db.Exec(devicePasswordUpsert, devicePasswordArgs(p)...)
 	return err
 }
 
@@ -244,25 +244,6 @@ func (s *SQLiteDB) DeleteDevicePassword(deviceID string) (bool, error) {
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
-}
-
-func (s *SQLiteDB) ListDevicePasswords() ([]*DevicePassword, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	rows, err := s.db.Query(`SELECT ` + devicePasswordColumns + ` FROM device_passwords ORDER BY device_id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*DevicePassword
-	for rows.Next() {
-		p, err := scanDevicePassword(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
 }
 
 func (s *SQLiteDB) MarkDevicePasswordDelivered(deviceID string, serial int64, at string) error {
@@ -295,8 +276,7 @@ func (s *SQLiteDB) AckDevicePassword(deviceID string, serial int64, state, reaso
 		if _, err := tx.Exec(`DELETE FROM device_passwords WHERE device_id = ? AND serial = ?`, deviceID, serial); err != nil {
 			return nil, false, err
 		}
-	} else if _, err := tx.Exec(`INSERT INTO device_passwords (`+devicePasswordColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`+devicePasswordUpsertTail, devicePasswordArgs(p)...); err != nil {
+	} else if _, err := tx.Exec(devicePasswordUpsert, devicePasswordArgs(p)...); err != nil {
 		return nil, false, err
 	}
 	return p, true, tx.Commit()
@@ -455,20 +435,11 @@ func (pg *PostgresDB) GetDevicePassword(deviceID string) (*DevicePassword, error
 	return p, err
 }
 
-func devpwPlaceholders(n int) string {
-	parts := make([]string, n)
-	for i := range parts {
-		parts[i] = "$" + itoa(i+1)
-	}
-	return strings.Join(parts, ", ")
-}
-
 func (pg *PostgresDB) SaveDevicePassword(p *DevicePassword) error {
 	if p == nil || p.DeviceID == "" {
 		return errors.New("db: SaveDevicePassword: no device")
 	}
-	_, err := pg.pool.Exec(pg.ctx, `INSERT INTO device_passwords (`+devicePasswordColumns+`)
-		VALUES (`+devpwPlaceholders(19)+`)`+devicePasswordUpsertTail, devicePasswordArgs(p)...)
+	_, err := pg.pool.Exec(pg.ctx, postgresPlaceholders(devicePasswordUpsert), devicePasswordArgs(p)...)
 	return err
 }
 
@@ -478,23 +449,6 @@ func (pg *PostgresDB) DeleteDevicePassword(deviceID string) (bool, error) {
 		return false, err
 	}
 	return tag.RowsAffected() > 0, nil
-}
-
-func (pg *PostgresDB) ListDevicePasswords() ([]*DevicePassword, error) {
-	rows, err := pg.pool.Query(pg.ctx, `SELECT `+devicePasswordColumns+` FROM device_passwords ORDER BY device_id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*DevicePassword
-	for rows.Next() {
-		p, err := scanDevicePassword(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
 }
 
 func (pg *PostgresDB) MarkDevicePasswordDelivered(deviceID string, serial int64, at string) error {
@@ -522,8 +476,7 @@ func (pg *PostgresDB) AckDevicePassword(deviceID string, serial int64, state, re
 		if _, err := tx.Exec(pg.ctx, `DELETE FROM device_passwords WHERE device_id = $1 AND serial = $2`, deviceID, serial); err != nil {
 			return nil, false, err
 		}
-	} else if _, err := tx.Exec(pg.ctx, `INSERT INTO device_passwords (`+devicePasswordColumns+`)
-		VALUES (`+devpwPlaceholders(19)+`)`+devicePasswordUpsertTail, devicePasswordArgs(p)...); err != nil {
+	} else if _, err := tx.Exec(pg.ctx, postgresPlaceholders(devicePasswordUpsert), devicePasswordArgs(p)...); err != nil {
 		return nil, false, err
 	}
 	return p, true, tx.Commit(pg.ctx)

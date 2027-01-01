@@ -2,14 +2,9 @@ package db
 
 import (
 	"strings"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
-
-// ---------------------------------------------------------------------------
-//  Help Requests (SQLite)
-// ---------------------------------------------------------------------------
 
 // CreateHelpRequest inserts a new help request and returns its ID.
 func (s *SQLiteDB) CreateHelpRequest(r *HelpRequest) (int64, error) {
@@ -57,10 +52,7 @@ func (s *SQLiteDB) ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest, e
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit := limitOr(filter.Limit, 100, 500)
 
 	var (
 		conds []string
@@ -119,23 +111,6 @@ func (s *SQLiteDB) UpdateHelpRequestStatus(id int64, status, handledBy string) e
 		status, handledBy, id,
 	)
 	return err
-}
-
-// PruneHelpRequests deletes resolved/cancelled requests older than maxAge.
-func (s *SQLiteDB) PruneHelpRequests(maxAge time.Duration) (int64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	cutoff := time.Now().Add(-maxAge).UTC().Format("2006-01-02 15:04:05")
-	result, err := s.db.Exec(
-		`DELETE FROM help_requests
-		 WHERE status IN (?, ?) AND updated_at < ?`,
-		HelpStatusResolved, HelpStatusCancelled, cutoff,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }
 
 // DeviceOrgIDs returns the organizations a device is in, by id.

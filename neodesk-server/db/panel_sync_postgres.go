@@ -37,9 +37,6 @@ func (pg *PostgresDB) GetUserIDByUsername(username string) (int64, error) {
 	var id int64
 	err := pg.pool.QueryRow(pg.ctx,
 		`SELECT id FROM users WHERE username = $1`, strings.TrimSpace(username)).Scan(&id)
-	if err == pgx.ErrNoRows {
-		return 0, err
-	}
 	return id, err
 }
 
@@ -276,9 +273,8 @@ func (pg *PostgresDB) ListFolderAssignments() (map[string]int64, error) {
 
 // ListPeerSysinfo returns peer_id → sysinfo from peer_sysinfo when present.
 func (pg *PostgresDB) ListPeerSysinfo() (map[string]ConsolePeerSysinfo, error) {
-	out := make(map[string]ConsolePeerSysinfo)
 	if ok, err := pg.hasTables("peer_sysinfo"); err != nil || !ok {
-		return out, err
+		return map[string]ConsolePeerSysinfo{}, err
 	}
 	rows, err := pg.pool.Query(pg.ctx,
 		`SELECT peer_id, hostname, username, platform, version FROM peer_sysinfo`)
@@ -286,18 +282,7 @@ func (pg *PostgresDB) ListPeerSysinfo() (map[string]ConsolePeerSysinfo, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	for rows.Next() {
-		var id string
-		var si ConsolePeerSysinfo
-		if err := rows.Scan(&id, &si.Hostname, &si.Username, &si.Platform, &si.Version); err != nil {
-			return nil, err
-		}
-		id = strings.TrimSpace(id)
-		if id != "" {
-			out[id] = si
-		}
-	}
-	return out, rows.Err()
+	return scanPeerSysinfo(rows)
 }
 
 // FolderGroupAccess loads allowed_users / allowed_groups for folder_<id> mirror group.

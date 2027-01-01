@@ -1,7 +1,6 @@
 package db
 
 import (
-	"context"
 	"errors"
 	"strings"
 
@@ -58,7 +57,7 @@ func (pg *PostgresDB) SetDeviceGroupPeers(groupGUID string, peerIDs []string) er
 	if err != nil {
 		return err
 	}
-	ctx, cancel := pg.withTimeout()
+	ctx, cancel := pg.opCtx()
 	defer cancel()
 	tx, err := pg.pool.Begin(ctx)
 	if err != nil {
@@ -84,7 +83,7 @@ func (pg *PostgresDB) SetDeviceManualGroup(peerID string, groupGUIDs []string, c
 	if peerID == "" {
 		return errors.New("db: SetDeviceManualGroup: no device id")
 	}
-	ctx, cancel := pg.withTimeout()
+	ctx, cancel := pg.opCtx()
 	defer cancel()
 	tx, err := pg.pool.Begin(ctx)
 	if err != nil {
@@ -170,7 +169,7 @@ func (pg *PostgresDB) SetDeviceGroupACL(groupGUID string, acl *DeviceGroupACL) e
 	if err != nil {
 		return err
 	}
-	ctx, cancel := pg.withTimeout()
+	ctx, cancel := pg.opCtx()
 	defer cancel()
 	tx, err := pg.pool.Begin(ctx)
 	if err != nil {
@@ -218,6 +217,11 @@ func (pg *PostgresDB) ListPanelFolders() ([]*Folder, error) {
 		return nil, err
 	}
 	defer rows.Close()
+	return scanFolders(rows)
+}
+
+// scanFolders reads the rows of either database.
+func scanFolders(rows resourcePolicyRows) ([]*Folder, error) {
 	var out []*Folder
 	for rows.Next() {
 		f := &Folder{}
@@ -246,7 +250,7 @@ func (pg *PostgresDB) UpdatePanelFolder(id int64, f *Folder) error {
 
 // DeleteFolder removes a folder and its assignments.
 func (pg *PostgresDB) DeletePanelFolder(id int64) error {
-	ctx, cancel := pg.withTimeout()
+	ctx, cancel := pg.opCtx()
 	defer cancel()
 	tx, err := pg.pool.Begin(ctx)
 	if err != nil {
@@ -326,7 +330,7 @@ func (pg *PostgresDB) SetUserPeerGrants(userID int64, peerIDs []string) error {
 	if userID <= 0 {
 		return errors.New("user id is required")
 	}
-	ctx, cancel := pg.withTimeout()
+	ctx, cancel := pg.opCtx()
 	defer cancel()
 	tx, err := pg.pool.Begin(ctx)
 	if err != nil {
@@ -343,14 +347,6 @@ func (pg *PostgresDB) SetUserPeerGrants(userID int64, peerIDs []string) error {
 		}
 	}
 	return tx.Commit(ctx)
-}
-
-// withTimeout derives a context for a multi-statement write.
-func (pg *PostgresDB) withTimeout() (context.Context, context.CancelFunc) {
-	if pg.queryTimeout <= 0 {
-		return context.WithCancel(pg.ctx)
-	}
-	return context.WithTimeout(pg.ctx, pg.queryTimeout)
 }
 
 // scanStrings drains a single-column text result.

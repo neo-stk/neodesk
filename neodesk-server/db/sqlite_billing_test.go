@@ -97,9 +97,6 @@ func TestSQLiteBillingNullableColumns(t *testing.T) {
 	if pt, err := db.GetBillingPeriodTotal("c1", "2026-11"); err != nil || pt == nil {
 		t.Fatalf("GetBillingPeriodTotal = %+v, %v", pt, err)
 	}
-	if pts, err := db.ListBillingPeriodTotalsByContract("c1"); err != nil || len(pts) != 1 {
-		t.Fatalf("ListBillingPeriodTotalsByContract = %v, %v", pts, err)
-	}
 }
 
 // TestSQLiteLostSessionWithAnEmptyEnd: a running session with an empty text

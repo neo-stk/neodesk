@@ -3,17 +3,12 @@ package db
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
-
-// ---------------------------------------------------------------------------
-//  Organizations
-// ---------------------------------------------------------------------------
 
 func (s *SQLiteDB) CreateOrganization(o *Organization) error {
 	s.mu.Lock()
@@ -123,10 +118,6 @@ func (s *SQLiteDB) DeleteOrganization(id string) error {
 	}
 	return tx.Commit()
 }
-
-// ---------------------------------------------------------------------------
-//  Org Users
-// ---------------------------------------------------------------------------
 
 func (s *SQLiteDB) CreateOrgUser(u *OrgUser) error {
 	s.mu.Lock()
@@ -283,10 +274,6 @@ func (s *SQLiteDB) scanOrgUserRow(row orgUserRowScanner) (*OrgUser, error) {
 	return &u, nil
 }
 
-// ---------------------------------------------------------------------------
-//  Org Devices
-// ---------------------------------------------------------------------------
-
 func (s *SQLiteDB) AssignDeviceToOrg(d *OrgDevice) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -390,22 +377,6 @@ func (s *SQLiteDB) ListOrgDevices(orgID string) ([]*OrgDevice, error) {
 	}
 	return devices, rows.Err()
 }
-
-func (s *SQLiteDB) UpdateOrgDevice(d *OrgDevice) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	_, err := s.db.Exec(
-		`UPDATE org_devices SET assigned_user_id = ?, department = ?, location = ?, building = ?, tags = ?
-		 WHERE org_id = ? AND device_id = ?`,
-		d.AssignedUserID, d.Department, d.Location, d.Building, d.Tags, d.OrgID, d.DeviceID,
-	)
-	return err
-}
-
-// ---------------------------------------------------------------------------
-//  Org Invitations
-// ---------------------------------------------------------------------------
 
 func (s *SQLiteDB) CreateOrgInvitation(inv *OrgInvitation) error {
 	s.mu.Lock()
@@ -544,10 +515,6 @@ func (s *SQLiteDB) DeleteOrgInvitation(id string) error {
 	return err
 }
 
-// ---------------------------------------------------------------------------
-//  Org Settings
-// ---------------------------------------------------------------------------
-
 func (s *SQLiteDB) GetOrgSetting(orgID, key string) (string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -573,14 +540,6 @@ func (s *SQLiteDB) SetOrgSetting(orgID, key, value string) error {
 	return err
 }
 
-func (s *SQLiteDB) DeleteOrgSetting(orgID, key string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	_, err := s.db.Exec(`DELETE FROM org_settings WHERE org_id = ? AND key = ?`, orgID, key)
-	return err
-}
-
 func (s *SQLiteDB) ListOrgSettings(orgID string) ([]*OrgSetting, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -603,10 +562,6 @@ func (s *SQLiteDB) ListOrgSettings(orgID string) ([]*OrgSetting, error) {
 	}
 	return settings, rows.Err()
 }
-
-// ---------------------------------------------------------------------------
-//  User-Org Linking
-// ---------------------------------------------------------------------------
 
 // LinkUserToOrg links an existing server-level user to an organization.
 // Creates an OrgUser entry with server_user_id set and empty password_hash.
@@ -768,10 +723,6 @@ func (s *SQLiteDB) ListUserOrganizations(userID int64) ([]*Organization, error) 
 	return orgs, rows.Err()
 }
 
-// ---------------------------------------------------------------------------
-//  Org Address Books (shared contacts)
-// ---------------------------------------------------------------------------
-
 func (s *SQLiteDB) GetOrgAddressBook(orgID, abType string) (string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -802,10 +753,6 @@ func (s *SQLiteDB) SaveOrgAddressBook(orgID, abType, data, updatedBy string) err
 	)
 	return err
 }
-
-// ---------------------------------------------------------------------------
-//  Org peer credentials (encrypted at rest)
-// ---------------------------------------------------------------------------
 
 func (s *SQLiteDB) GetOrgPeerCredential(orgID, peerID string) (*OrgPeerCredential, error) {
 	s.mu.RLock()
@@ -854,9 +801,6 @@ func (s *SQLiteDB) ListOrgPeerCredentialFlags(orgID string) ([]*OrgPeerCredentia
 }
 
 func (s *SQLiteDB) SaveOrgPeerCredential(c *OrgPeerCredential) error {
-	if c == nil {
-		return errors.New("nil org peer credential")
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

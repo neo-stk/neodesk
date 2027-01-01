@@ -39,7 +39,7 @@ func queueCommand(t *testing.T, srv *Server, deviceID string) int64 {
 
 func pendingIDs(t *testing.T, srv *Server, deviceID string) map[int64]bool {
 	t.Helper()
-	commands, err := srv.db.GetPendingTelemetryCommands(deviceID, 20)
+	commands, err := srv.db.PendingTelemetryCommandsAfter(deviceID, 0, 20)
 	if err != nil {
 		t.Fatal(err)
 	}

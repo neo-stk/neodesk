@@ -85,10 +85,7 @@ func eventDetails(details map[string]string) string {
 	if len(details) == 0 {
 		return ""
 	}
-	raw, err := json.Marshal(details)
-	if err != nil {
-		return ""
-	}
+	raw, _ := json.Marshal(details)
 	return string(raw)
 }
 

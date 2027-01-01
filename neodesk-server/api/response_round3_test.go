@@ -158,7 +158,7 @@ func TestResponseCommandsOuterExpiryIsTheSealedOne(t *testing.T) {
 	if _, err := d.srv.IssueResponse(ResponseRequest{DeviceID: d.id, Kind: db.ResponseLockScreen}); err != nil {
 		t.Fatal(err)
 	}
-	queued, err := d.srv.db.GetPendingTelemetryCommands(d.id, 10)
+	queued, err := d.srv.db.PendingTelemetryCommandsAfter(d.id, 0, 10)
 	if err != nil || len(queued) != 1 {
 		t.Fatalf("queued %v (%v)", queued, err)
 	}

@@ -49,7 +49,6 @@ func TestAvailabilityHistoryRecordsTransitions(t *testing.T) {
 	if err := db.SetConfig(ConfigAvailabilityHistoryEnabled, "true"); err != nil {
 		t.Fatal(err)
 	}
-	db.InvalidateAvailabilityHistoryCache()
 
 	if err := db.UpdatePeerStatus("PEERAV01", "OFFLINE", "1.2.3.4", "signal"); err != nil {
 		t.Fatal(err)

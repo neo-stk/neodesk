@@ -95,7 +95,7 @@ func (s *SQLiteDB) CreateSharedAddressBook(b *SharedAddressBook) error {
 		return ErrSharedAddressBookNameTaken
 	}
 	if _, err := tx.Exec(`INSERT INTO shared_address_books (guid, name, note, owner_id, data, rev, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
-		b.GUID, b.Name, b.Note, b.OwnerID, b.Data, sqliteSiteTime(b.CreatedAt.Time), sqliteSiteTime(b.UpdatedAt.Time)); err != nil {
+		b.GUID, b.Name, b.Note, b.OwnerID, b.Data, sqliteText(b.CreatedAt), sqliteText(b.UpdatedAt)); err != nil {
 		return fmt.Errorf("db: create shared address book: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -121,7 +121,7 @@ func (s *SQLiteDB) UpdateSharedAddressBook(guid, name, note string) error {
 		return ErrSharedAddressBookNameTaken
 	}
 	res, err := tx.Exec(`UPDATE shared_address_books SET name = ?, note = ?, updated_at = ? WHERE guid = ?`,
-		name, note, sqliteSiteTime(time.Now()), guid)
+		name, note, sqliteText(httpx.TimeOf(time.Now())), guid)
 	if err != nil {
 		return fmt.Errorf("db: update shared address book: %w", err)
 	}
@@ -139,7 +139,7 @@ func (s *SQLiteDB) UpdateSharedAddressBook(guid, name, note string) error {
 func (s *SQLiteDB) SetSharedAddressBookSelfJoin(guid string, on bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	res, err := s.db.Exec(`UPDATE shared_address_books SET self_join = ?, updated_at = ? WHERE guid = ?`, on, sqliteSiteTime(time.Now()), guid)
+	res, err := s.db.Exec(`UPDATE shared_address_books SET self_join = ?, updated_at = ? WHERE guid = ?`, on, sqliteText(httpx.TimeOf(time.Now())), guid)
 	if err != nil {
 		return fmt.Errorf("db: set shared address book self join: %w", err)
 	}
@@ -175,7 +175,7 @@ func (s *SQLiteDB) SetSharedAddressBookOwner(guid string, ownerID int64) error {
 		return fmt.Errorf("db: set shared address book owner: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := tx.Exec(`UPDATE shared_address_books SET owner_id = ?, updated_at = ? WHERE guid = ?`, ownerID, sqliteSiteTime(time.Now()), guid)
+	res, err := tx.Exec(`UPDATE shared_address_books SET owner_id = ?, updated_at = ? WHERE guid = ?`, ownerID, sqliteText(httpx.TimeOf(time.Now())), guid)
 	if err != nil {
 		return fmt.Errorf("db: set shared address book owner: %w", err)
 	}
@@ -199,7 +199,7 @@ func (s *SQLiteDB) SaveSharedAddressBookData(guid, data string, rev int64) error
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	res, err := s.db.Exec(`UPDATE shared_address_books SET data = ?, rev = rev + 1, updated_at = ? WHERE guid = ? AND rev = ?`,
-		data, sqliteSiteTime(time.Now()), guid, rev)
+		data, sqliteText(httpx.TimeOf(time.Now())), guid, rev)
 	if err != nil {
 		return fmt.Errorf("db: save shared address book: %w", err)
 	}
@@ -289,17 +289,6 @@ func (s *SQLiteDB) SetSharedAddressBookMembers(guid string, members []SharedAddr
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("db: set shared address book members: %w", err)
-	}
-	return nil
-}
-
-// DeleteSharedAddressBookMemberships removes an account from every
-// shared address book, for an account that is deleted.
-func (s *SQLiteDB) DeleteSharedAddressBookMemberships(userID int64) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, err := s.db.Exec(`DELETE FROM shared_address_book_members WHERE user_id = ?`, userID); err != nil {
-		return fmt.Errorf("db: delete shared address book memberships: %w", err)
 	}
 	return nil
 }

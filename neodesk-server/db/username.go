@@ -1,8 +1,11 @@
 package db
 
 import (
+	"errors"
 	"regexp"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // usernamePattern is the account-name format accepted everywhere in the product.
@@ -14,19 +17,20 @@ var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_.@-]{3,64}$`)
 
 // ValidUsername reports whether name is an acceptable account name.
 func ValidUsername(name string) bool {
-	trimmed := strings.TrimSpace(name)
-	if trimmed == "" || trimmed != name {
-		return false
-	}
-	return usernamePattern.MatchString(trimmed)
+	return usernamePattern.MatchString(name)
 }
 
 // isUniqueViolation reports whether err is a uniqueness conflict from either
 // backend. SQLite says "UNIQUE constraint failed"; PostgreSQL says
-// "duplicate key value violates unique constraint".
+// "duplicate key value violates unique constraint" in its English messages,
+// and has the code 23505 in every language.
 func isUniqueViolation(err error) bool {
 	if err == nil {
 		return false
+	}
+	var e *pgconn.PgError
+	if errors.As(err, &e) && e.Code == "23505" {
+		return true
 	}
 	msg := strings.ToLower(err.Error())
 	return strings.Contains(msg, "unique constraint failed") ||

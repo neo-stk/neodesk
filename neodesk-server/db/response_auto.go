@@ -65,22 +65,8 @@ func (r *responseStore) AddResponseAuto(e *ResponseAutoEntry) error {
 	return err
 }
 
-func (r *responseStore) CountResponseAuto(kind, outcome, source string, since time.Time) (int, error) {
-	q := `SELECT COUNT(*) FROM device_response_auto WHERE kind = ? AND outcome = ? AND created_at >= ?`
-	args := []any{kind, outcome, since.UTC().Format(time.RFC3339Nano)}
-	if source != "" {
-		q += ` AND source = ?`
-		args = append(args, source)
-	}
-	n := 0
-	err := r.b.each(q, args, func(scan func(dest ...any) error) error { return scan(&n) })
-	return n, err
-}
-
 func (r *responseStore) ListResponseAuto(source, outcome string, limit int) ([]*ResponseAutoEntry, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
+	limit = limitOr(limit, 100, 500)
 	var where []string
 	var args []any
 	if source != "" {
