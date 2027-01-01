@@ -20,15 +20,21 @@ type deviceTOTPStatus struct {
 // device is enrolling, but they must never authorize actions as an enrolled
 // device before they are active and tied to that exact peer.
 func (s *Server) hasBoundActiveDeviceToken(deviceID, token string) bool {
-	if s.db == nil || deviceID == "" || token == "" {
-		return false
-	}
-	dt, err := s.db.ValidateToken(hashToken(token))
-	if err != nil || dt == nil || dt.Status != db.TokenStatusActive || dt.PeerID != deviceID {
+	if !s.isDeviceToken(deviceID, token) {
 		return false
 	}
 	peer, err := s.db.GetPeer(deviceID)
 	return err == nil && peer != nil && !peer.Banned && !peer.SoftDeleted
+}
+
+// isDeviceToken reports whether token is active and tied to deviceID, which
+// may not have registered with the signal server yet.
+func (s *Server) isDeviceToken(deviceID, token string) bool {
+	if s.db == nil || deviceID == "" || token == "" {
+		return false
+	}
+	dt, err := s.db.ValidateToken(hashToken(token))
+	return err == nil && dt != nil && dt.Status == db.TokenStatusActive && dt.PeerID == deviceID
 }
 
 func deviceTokenPeerID(s *Server, deviceID, token string) (string, bool) {

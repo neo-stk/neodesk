@@ -178,6 +178,8 @@ An app that sent format 2 takes an answer in format 2 only, and commands only fr
 
 A server answers with that field, unsealed, when it doesn't have the key or doesn't know the format. The app fetches the key on it at most once a minute.
 
+A computer that has just joined can be faster than its registration with the ID server, so the API doesn't have its key yet. The refusal of an API request, HTTP 401 with `secure_envelope_rejected`, then says `"code": "no_device_key"` as well, when the request has the computer's device token in `Authorization`. Without that token the answer is the same as for every other refusal. The app tries again with its next registration, or after ten seconds and then longer. Like every unsealed answer it is a hint only. Servers up to 4.3.7 leave the code out.
+
 The update check a macOS root process makes through the device process stays on format 1: during an update the two can be different versions, and it holds nothing secret.
 
 ### Sizes
