@@ -7,6 +7,8 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // LookupError is a failed lookup with the message Node gave for it:
@@ -111,7 +113,7 @@ func legacyNumber(part string) (uint64, bool) {
 		switch {
 		case c >= '0' && c <= '7':
 		case base >= 10 && (c == '8' || c == '9'):
-		case base == 16 && isASCIIHex(rune(c)):
+		case base == 16 && httpx.IsHex(c):
 		default:
 			return 0, false
 		}

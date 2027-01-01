@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
@@ -302,7 +302,7 @@ func (m *MDNS) prepare() (*service, bool) {
 		m.logf("WARN: [server] mDNS console discovery disabled: %v", err)
 		return nil, false
 	}
-	parsed, ok := ssrfguard.ParseURL(panelURL)
+	parsed, ok := weburl.Parse(panelURL)
 	if !ok {
 		m.logf("WARN: [server] mDNS console discovery disabled: the console's address %q is no URL (PANEL_PUBLIC_URL, PANEL_PUBLIC_HOST, HOST)", panelURL)
 		return nil, false

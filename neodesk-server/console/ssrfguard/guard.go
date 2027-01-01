@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // Options say how strict a check is.
@@ -254,18 +255,18 @@ func (g *Guard) SafeResolvedHost(ctx context.Context, host string, opts Options)
 //	user name or password      Credentials in URL are not allowed
 //
 // and then the refusals of CheckHost for the host.
-func (g *Guard) SafeHTTPURL(ctx context.Context, raw string, opts Options) (*URL, error) {
+func (g *Guard) SafeHTTPURL(ctx context.Context, raw string, opts Options) (*weburl.URL, error) {
 	parsed, _, err := g.CheckHTTPURL(ctx, raw, opts)
 	return parsed, err
 }
 
 // CheckHTTPURL is SafeHTTPURL that also returns the addresses the host of
 // the URL was checked at, for a caller that connects to them.
-func (g *Guard) CheckHTTPURL(ctx context.Context, raw string, opts Options) (*URL, Host, error) {
+func (g *Guard) CheckHTTPURL(ctx context.Context, raw string, opts Options) (*weburl.URL, Host, error) {
 	if raw == "" {
 		return nil, Host{}, blocked("URL is required")
 	}
-	parsed, ok := ParseURL(raw)
+	parsed, ok := weburl.Parse(raw)
 	if !ok {
 		return nil, Host{}, blocked("Invalid URL")
 	}
@@ -284,6 +285,6 @@ func (g *Guard) CheckHTTPURL(ctx context.Context, raw string, opts Options) (*UR
 
 // SafeMonitoringURL is SafeHTTPURL for the network tools of an
 // administrator: private addresses are allowed (assertSafeMonitoringUrl).
-func (g *Guard) SafeMonitoringURL(ctx context.Context, raw string) (*URL, error) {
+func (g *Guard) SafeMonitoringURL(ctx context.Context, raw string) (*weburl.URL, error) {
 	return g.SafeHTTPURL(ctx, raw, Options{AllowPrivate: true})
 }

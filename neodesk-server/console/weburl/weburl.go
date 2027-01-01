@@ -1,11 +1,17 @@
-package ssrfguard
+// Package weburl reads web addresses the way browsers do, by the WHATWG URL
+// standard: "http://0x7f.1/" is 127.0.0.1, tabs in it count for nothing and a
+// name such as "bücher.example" is "xn--bcher-kva.example". The console reads
+// every address somebody types or sends with it, so a check and the request
+// that follows it see the same host.
+package weburl
 
 import (
-	"errors"
 	"math/big"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"golang.org/x/net/idna"
 )
 
 // URL is a parsed URL with the members of JavaScript's URL object that
@@ -63,25 +69,9 @@ func isASCIIHex(c rune) bool {
 	return isASCIIDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }
 
-// ParseURL is new URL(text) without a base: the URL parser every browser
-// and Node share. ok is false where the constructor throws.
-//
-// A host that needs the rules for international domain names (letters
-// outside ASCII, or a label that starts with "xn--") does not parse here.
-func ParseURL(text string) (*URL, bool) {
-	u, err := parseURL(text)
-	return u, err == nil
-}
-
-// errInvalidURL is a text the URL parser refuses. errNeedsIDNA is a host
-// it refuses only because the rules for international domain names are
-// not built in.
-var (
-	errInvalidURL = errors.New("invalid URL")
-	errNeedsIDNA  = errors.New("host needs the rules for international domain names")
-)
-
-func parseURL(text string) (*URL, error) {
+// Parse is new URL(text) without a base: it reads an absolute URL. ok is
+// false where the constructor throws.
+func Parse(text string) (u *URL, ok bool) {
 	input := []rune(strings.TrimFunc(text, func(r rune) bool { return r >= 0 && r <= 0x20 }))
 	kept := input[:0]
 	for _, c := range input {
@@ -92,7 +82,6 @@ func parseURL(text string) (*URL, error) {
 	input = kept
 
 	var (
-		u                          = &URL{}
 		scheme                     string
 		special                    bool
 		state                      = stateSchemeStart
@@ -123,7 +112,7 @@ func parseURL(text string) (*URL, error) {
 		switch state {
 		case stateSchemeStart:
 			if !isASCIIAlpha(c) {
-				return nil, errInvalidURL
+				return nil, false
 			}
 			schemeBuf.WriteRune(lowerASCII(c))
 			state = stateScheme
@@ -152,7 +141,7 @@ func parseURL(text string) (*URL, error) {
 			default:
 				// Without a scheme the text would be a relative reference,
 				// and there is nothing it could be relative to
-				return nil, errInvalidURL
+				return nil, false
 			}
 
 		case stateSpecialAuthoritySlashes:
@@ -198,7 +187,7 @@ func parseURL(text string) (*URL, error) {
 				buffer = buffer[:0]
 			case c == eof || c == '/' || c == '?' || c == '#' || (special && c == '\\'):
 				if atSignSeen && len(buffer) == 0 {
-					return nil, errInvalidURL
+					return nil, false
 				}
 				p -= len(buffer) + 1
 				buffer = buffer[:0]
@@ -211,11 +200,11 @@ func parseURL(text string) (*URL, error) {
 			switch {
 			case c == ':' && !insideBrackets:
 				if len(buffer) == 0 {
-					return nil, errInvalidURL
+					return nil, false
 				}
-				parsed, err := parseHost(string(buffer), !special)
-				if err != nil {
-					return nil, err
+				parsed, ok := parseHost(string(buffer), !special)
+				if !ok {
+					return nil, false
 				}
 				host = parsed
 				buffer = buffer[:0]
@@ -223,11 +212,11 @@ func parseURL(text string) (*URL, error) {
 			case c == eof || c == '/' || c == '?' || c == '#' || (special && c == '\\'):
 				p--
 				if special && len(buffer) == 0 {
-					return nil, errInvalidURL
+					return nil, false
 				}
-				parsed, err := parseHost(string(buffer), !special)
-				if err != nil {
-					return nil, err
+				parsed, ok := parseHost(string(buffer), !special)
+				if !ok {
+					return nil, false
 				}
 				host = parsed
 				buffer = buffer[:0]
@@ -252,7 +241,7 @@ func parseURL(text string) (*URL, error) {
 					for _, digit := range buffer {
 						n = n*10 + int(digit-'0')
 						if n > 65535 {
-							return nil, errInvalidURL
+							return nil, false
 						}
 					}
 					port = n
@@ -264,7 +253,7 @@ func parseURL(text string) (*URL, error) {
 				state = statePathStart
 				p--
 			default:
-				return nil, errInvalidURL
+				return nil, false
 			}
 
 		case stateFile:
@@ -292,9 +281,9 @@ func parseURL(text string) (*URL, error) {
 				case len(buffer) == 0:
 					state = statePathStart
 				default:
-					parsed, err := parseHost(string(buffer), false)
-					if err != nil {
-						return nil, err
+					parsed, ok := parseHost(string(buffer), false)
+					if !ok {
+						return nil, false
 					}
 					if parsed == "localhost" {
 						parsed = ""
@@ -399,7 +388,7 @@ func parseURL(text string) (*URL, error) {
 		}
 	}
 
-	u.Protocol = scheme + ":"
+	u = &URL{Protocol: scheme + ":"}
 	u.Username = username.String()
 	u.Password = password.String()
 	u.Hostname = host
@@ -407,7 +396,7 @@ func parseURL(text string) (*URL, error) {
 		u.Port = strconv.Itoa(port)
 	}
 	if scheme != "http" && scheme != "https" {
-		return u, nil
+		return u, true
 	}
 	u.Pathname = "/" + strings.Join(path, "/")
 	if hasQuery && query.Len() > 0 {
@@ -437,7 +426,60 @@ func parseURL(text string) (*URL, error) {
 		href.WriteString("#" + fragment.String())
 	}
 	u.Href = href.String()
-	return u, nil
+	return u, true
+}
+
+// Resolve is new URL(ref, u): it reads an address that may be relative to u,
+// an http or https URL, such as the Location of a redirect.
+func (u *URL) Resolve(ref string) (*URL, bool) {
+	ref = strings.TrimFunc(ref, func(r rune) bool { return r >= 0 && r <= 0x20 })
+	ref = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(ref)
+	isSlash := func(c byte) bool { return c == '/' || c == '\\' }
+	slashes := func(s string) int {
+		n := 0
+		for n < 2 && n < len(s) && isSlash(s[n]) {
+			n++
+		}
+		return n
+	}
+	if scheme, ok := leadingScheme(ref); ok {
+		rest := ref[len(scheme)+1:]
+		if strings.ToLower(scheme)+":" != u.Protocol || slashes(rest) == 2 {
+			return Parse(ref)
+		}
+		// "http:picture.png" under an http address is a relative path
+		ref = rest
+	}
+	origin := u.Href[:len(u.Href)-len(u.Hash)]
+	origin = strings.TrimSuffix(strings.TrimSuffix(origin, "#"), u.Search)
+	origin = strings.TrimSuffix(strings.TrimSuffix(origin, "?"), u.Pathname)
+	switch slashes(ref) {
+	case 2:
+		return Parse(u.Protocol + ref)
+	case 1:
+		return Parse(origin + ref)
+	}
+	switch {
+	case ref == "" || ref[0] == '#':
+		return Parse(origin + u.Pathname + u.Search + ref)
+	case ref[0] == '?':
+		return Parse(origin + u.Pathname + ref)
+	}
+	return Parse(origin + u.Pathname[:strings.LastIndexByte(u.Pathname, '/')+1] + ref)
+}
+
+// leadingScheme is the scheme an address starts with, without its colon.
+func leadingScheme(s string) (string, bool) {
+	for i, c := range s {
+		switch {
+		case c == ':':
+			return s[:i], i > 0
+		case isASCIIAlpha(c) || i > 0 && (isASCIIDigit(c) || c == '+' || c == '-' || c == '.'):
+		default:
+			return "", false
+		}
+	}
+	return "", false
 }
 
 func lowerASCII(c rune) rune {
@@ -543,52 +585,71 @@ func isForbiddenDomain(c rune) bool {
 
 // parseHost reads the host of a URL into its normal form. opaque is true
 // for schemes that have no rules for their host.
-func parseHost(input string, opaque bool) (string, error) {
+func parseHost(input string, opaque bool) (string, bool) {
 	if strings.HasPrefix(input, "[") {
 		if !strings.HasSuffix(input, "]") {
-			return "", errInvalidURL
+			return "", false
 		}
 		address, ok := parseIPv6([]rune(input[1 : len(input)-1]))
 		if !ok {
-			return "", errInvalidURL
+			return "", false
 		}
-		return "[" + serializeIPv6(address) + "]", nil
+		return "[" + serializeIPv6(address) + "]", true
 	}
 	if opaque {
 		var b strings.Builder
 		for _, c := range input {
 			if isForbiddenHost(c) {
-				return "", errInvalidURL
+				return "", false
 			}
 			percentEncode(&b, c, isC0Encode)
 		}
-		return b.String(), nil
+		return b.String(), true
 	}
 	decoded := percentDecode(input)
-	for _, octet := range decoded {
-		if octet >= utf8.RuneSelf {
-			return "", errNeedsIDNA
-		}
+	if !utf8.Valid(decoded) {
+		return "", false
 	}
-	domain := strings.ToLower(string(decoded))
-	for _, label := range strings.Split(domain, ".") {
-		if strings.HasPrefix(label, "xn--") {
-			return "", errNeedsIDNA
-		}
+	domain, ok := domainToASCII(string(decoded))
+	if !ok {
+		return "", false
 	}
 	for _, c := range domain {
 		if isForbiddenDomain(c) {
-			return "", errInvalidURL
+			return "", false
 		}
 	}
 	if endsInNumber(domain) {
-		address, ok := parseIPv4(domain)
-		if !ok {
-			return "", errInvalidURL
-		}
-		return address, nil
+		return parseIPv4(domain)
 	}
-	return domain, nil
+	return domain, true
+}
+
+// domains are the rules the URL standard names for international domain
+// names (UTS 46): every label mapped and checked, without the limits of the
+// DNS on hyphens, other ASCII characters and length.
+var domains = idna.New(idna.MapForLookup(), idna.BidiRule(), idna.Transitional(false),
+	idna.StrictDomainName(false), idna.CheckHyphens(false), idna.CheckJoiners(true), idna.VerifyDNSLength(false))
+
+// domainToASCII is the form of a domain that goes on the wire: lower case,
+// and labels with letters outside ASCII written as "xn--...". A label that
+// turns out empty, such as "xn--" or one of invisible characters, refuses
+// the domain.
+func domainToASCII(domain string) (string, bool) {
+	out, err := domains.ToASCII(domain)
+	return out, err == nil && out != "" && emptyLabels(out) == emptyLabels(domain)
+}
+
+var fullStops = strings.NewReplacer("\u3002", ".", "\uff0e", ".", "\uff61", ".")
+
+func emptyLabels(domain string) int {
+	n := 0
+	for _, label := range strings.Split(fullStops.Replace(domain), ".") {
+		if label == "" {
+			n++
+		}
+	}
+	return n
 }
 
 // endsInNumber reports whether the last label of a domain is a number, in

@@ -33,13 +33,16 @@ releases from the same repository by default
 ## Server code
 
 The Go server in `neodesk-server/` links the modules in its `go.mod`. The
-console inside it uses one of them directly that the server did not use
+console inside it uses two of them directly that the server did not use
 directly before:
 
 - `golang.org/x/text` (its `collate` package), copyright The Go Authors,
   BSD 3-Clause License. It sorts the list of languages by name the way the
   console always has, also for names that are not in Latin script. The module
   was already part of the server through its database driver.
+- `golang.org/x/net` (its `idna` package), copyright The Go Authors, BSD
+  3-Clause License. It writes international host names in the form the DNS
+  knows.
 
 Several server instances that share one installation talk to Valkey or Redis
 through:

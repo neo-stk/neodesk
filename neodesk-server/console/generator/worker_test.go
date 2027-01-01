@@ -3,6 +3,7 @@ package generator
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -687,6 +688,8 @@ func testLookup(_ context.Context, host string) ([]string, error) {
 		return []string{"140.82.121.6"}, nil
 	case "pipelines.example":
 		return []string{"20.60.40.4", "2603:1030:403::4"}, nil
+	case "xn--bcher-kva.example":
+		return []string{"20.60.40.4"}, nil
 	case "inside.example":
 		return []string{"20.60.40.5", "10.1.2.3"}, nil
 	}
@@ -704,6 +707,7 @@ func TestArtifactRedirectStaysPublic(t *testing.T) {
 		want     string
 	}{
 		{"https://pipelines.example/zip", ""},
+		{"https://b\u00fccher.example/zip", "xn--bcher-kva.example 20.60.40.4"},
 		{"http://pipelines.example/zip", "github_download_requires_https"},
 		{"ftp://pipelines.example/zip", "github_download_requires_https"},
 		{"https://127.0.0.1/zip", "Blocked IP address: 127.0.0.1"},
@@ -727,8 +731,8 @@ func TestArtifactRedirectStaysPublic(t *testing.T) {
 			s := New(Options{DataDir: t.TempDir(), HTTP: gh, Lookup: testLookup, Env: func() []string { return nil }})
 			err := s.downloadToFile(context.Background(), "https://api.github.com/repos/x/y/actions/artifacts/1/zip", filepath.Join(t.TempDir(), "a.zip"))
 			want := []string{"api.github.com 140.82.121.6"}
-			if c.want == "" {
-				want = append(want, "pipelines.example 20.60.40.4,2603:1030:403::4")
+			if c.want == "" || strings.HasPrefix(c.want, "xn--") {
+				want = append(want, cmp.Or(c.want, "pipelines.example 20.60.40.4,2603:1030:403::4"))
 				if err != nil {
 					t.Fatal(err)
 				}

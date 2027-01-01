@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard/guardtest"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // testdata/vectors.jsonl.gz was recorded from web-nodejs/lib/ssrfGuard.js
@@ -139,7 +140,6 @@ func TestNodeVectors(t *testing.T) {
 	ctx := context.Background()
 	counts := map[string]int{}
 	changed := map[string]int{}
-	idna := 0
 	failures := 0
 	fail := func(format string, args ...any) {
 		failures++
@@ -208,21 +208,17 @@ func TestNodeVectors(t *testing.T) {
 			if !utf8.ValidString(v.URL) {
 				continue
 			}
-			got, err := parseURL(v.URL)
-			if errors.Is(err, errNeedsIDNA) {
-				idna++
-				continue
-			}
+			got, ok := weburl.Parse(v.URL)
 			if v.Fail {
-				if err == nil {
-					fail("vector %d: ParseURL(%q) = %+v, Node throws", i, v.URL, got)
+				if ok {
+					fail("vector %d: weburl.Parse(%q) = %+v, Node throws", i, v.URL, got)
 				}
 				continue
 			}
 			var want vectorURL
 			_ = json.Unmarshal(v.OK, &want)
-			if err != nil {
-				fail("vector %d: ParseURL(%q) fails, Node says %+v", i, v.URL, want)
+			if !ok {
+				fail("vector %d: weburl.Parse(%q) fails, Node says %+v", i, v.URL, want)
 				continue
 			}
 			have := vectorURL{Href: got.Href, Protocol: got.Protocol, Username: got.Username, Password: got.Password, Hostname: got.Hostname, Port: got.Port, Pathname: got.Pathname, Search: got.Search, Hash: got.Hash}
@@ -235,7 +231,7 @@ func TestNodeVectors(t *testing.T) {
 					changed["SC10"]++
 					continue
 				}
-				fail("vector %d: ParseURL(%q)\n got  %+v\n node %+v", i, v.URL, have, want)
+				fail("vector %d: weburl.Parse(%q)\n got  %+v\n node %+v", i, v.URL, have, want)
 			}
 
 		case "httpUrl", "monitoringUrl":
@@ -244,21 +240,12 @@ func TestNodeVectors(t *testing.T) {
 			}
 			var asked []string
 			g := scripted(v.Scenario, &asked)
-			var got *URL
+			var got *weburl.URL
 			var err error
 			if v.Fn == "monitoringUrl" {
 				got, err = g.SafeMonitoringURL(ctx, v.URL)
 			} else {
 				got, err = g.SafeHTTPURL(ctx, v.URL, opts)
-			}
-			if _, parseErr := parseURL(v.URL); errors.Is(parseErr, errNeedsIDNA) {
-				// The one place the port is stricter: such a host is refused
-				// as a URL that does not parse, whatever Node made of it
-				idna++
-				if refusalText(err) != "Invalid URL" {
-					fail("vector %d: %s(%q) with a host that needs IDNA: %v, want it refused as Invalid URL", i, v.Fn, v.URL, err)
-				}
-				continue
 			}
 			if !sameLookups(asked, v.Lookups) {
 				fail("vector %d: %s(%q) asked the resolver for %q, Node for %+v", i, v.Fn, v.URL, asked, v.Lookups)
@@ -287,7 +274,7 @@ func TestNodeVectors(t *testing.T) {
 			t.Errorf("%d vectors for %s, want at least %d: is the recorded file complete?", counts[fn], fn, least)
 		}
 	}
-	t.Logf("replayed %v; %d URLs have a host that needs IDNA and are refused here; answers that differ from Node's for a fixed row: %v", counts, idna, changed)
+	t.Logf("replayed %v; answers that differ from Node's for a fixed row: %v", counts, changed)
 }
 
 // withDotsResolved is the URL Node parsed with the dot segments of its

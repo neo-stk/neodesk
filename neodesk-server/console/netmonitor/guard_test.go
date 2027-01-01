@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net"
 	"os"
-	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -154,30 +153,6 @@ func (d differences) compare(t *testing.T, what string, want outcome, got any, e
 	}
 }
 
-// needsIDNA reports whether the host of a URL has letters outside ASCII
-// or a label in the "xn--" form: the console's URL parser refuses such a
-// host (DECISIONS A21), where Node converted it.
-func needsIDNA(raw string) bool {
-	_, rest, ok := strings.Cut(strings.TrimSpace(raw), ":")
-	if !ok {
-		return false
-	}
-	rest = strings.TrimLeft(rest, `/\`)
-	if i := strings.IndexAny(rest, `/?#\`); i >= 0 {
-		rest = rest[:i]
-	}
-	if i := strings.LastIndex(rest, "@"); i >= 0 {
-		rest = rest[i+1:]
-	}
-	host := percentDecode(rest)
-	for i := 0; i < len(host); i++ {
-		if host[i] >= 0x80 {
-			return true
-		}
-	}
-	return strings.Contains("."+strings.ToLower(host), ".xn--")
-}
-
 // The vectors of the guard were recorded from lib/ssrfGuard.js, which the
 // checks now reach through console/ssrfguard.
 
@@ -246,10 +221,6 @@ func TestNodeSafeMonitoringURL(t *testing.T) {
 		raw := decode[string](t, row[0])
 		want := decode[outcome](t, row[1])
 		parsed, err := g.SafeMonitoringURL(context.Background(), raw)
-		if err != nil && err.Error() == "Invalid URL" && (want.Error == nil || *want.Error != "Invalid URL") && needsIDNA(raw) {
-			changed["A21"]++
-			continue
-		}
 		var got map[string]string
 		if err == nil {
 			got = map[string]string{
@@ -409,9 +380,19 @@ func TestChecksGoToTheAddressesTheGuardChecked(t *testing.T) {
 	if len(dialed) != 1 || dialed[0] != "192.0.2.50:8080" {
 		t.Errorf("http went to %q", dialed)
 	}
+	// An international name is read once, for the check and the connection
+	check("http, international name", func(m *Monitor) Result { return m.CheckHTTP(ctx, "http://B\u00fccher.test:8080/", 1000) }, "connect ECONNREFUSED 192.0.2.50:8080")
+	if len(dialed) != 1 || dialed[0] != "192.0.2.50:8080" {
+		t.Errorf("http with an international name went to %q", dialed)
+	}
 	check("ping", func(m *Monitor) Result { return m.PingHost(ctx, "rebind.test", 1000) }, "no error")
 	if len(pinged) != 1 || pinged[0] != "192.0.2.50" {
 		t.Errorf("ping went to %q", pinged)
+	}
+	dialed = nil
+	other := &connector{dialer: refuse}
+	if _, err := other.dial(context.WithValue(ctx, checkedHost{}, ssrfguard.Host{Name: "checked.test", Addresses: []string{"192.0.2.50"}}), "tcp", "other.test:80"); !errors.Is(err, errNotChecked) || len(dialed) != 0 {
+		t.Errorf("a host that was not checked: %v, dialed %q", err, dialed)
 	}
 	resolver := &rebinding{}
 	if address, err := New(Options{Resolver: resolver, Dialer: refuse}).ResolveHost(ctx, "rebind.test"); err != nil || address != "192.0.2.50" || resolver.lookups != 1 {

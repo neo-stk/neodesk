@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // The redirect to HTTPS names one host, chosen when its listener is made
@@ -32,10 +33,6 @@ var schemePattern = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 // one pair of brackets around it goes; then it must be an IP address as
 // Node's net.isIP reads them, or a host name of at most 253 characters.
 // An IPv6 address comes out without its brackets.
-//
-// A URL whose host needs the rules for international domain names
-// (letters outside ASCII, a label starting with "xn--") names no host
-// here, where Node took its ASCII form (DECISIONS A21).
 func normalizeConfiguredHost(raw string) (string, bool) {
 	value := httpx.TrimJS(raw)
 	if value == "" {
@@ -43,7 +40,7 @@ func normalizeConfiguredHost(raw string) (string, bool) {
 	}
 	host := value
 	if schemePattern.MatchString(value) {
-		u, ok := ssrfguard.ParseURL(value)
+		u, ok := weburl.Parse(value)
 		if !ok {
 			return "", false
 		}

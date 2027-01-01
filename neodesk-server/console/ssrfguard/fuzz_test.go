@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard/guardtest"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // plainlyDangerous is the rule the guard exists for, written without the
@@ -112,7 +113,7 @@ func FuzzSSRFGuard(f *testing.F) {
 			if parsed.Protocol != "http:" && parsed.Protocol != "https:" {
 				t.Fatalf("SafeHTTPURL(%q) passes the scheme %s", input, parsed.Protocol)
 			}
-			if again, ok := ParseURL(parsed.Href); !ok || again.Href != parsed.Href || again.Hostname != parsed.Hostname {
+			if again, ok := weburl.Parse(parsed.Href); !ok || again.Href != parsed.Href || again.Hostname != parsed.Hostname {
 				t.Fatalf("SafeHTTPURL(%q): the normal form %q does not parse to itself: %+v", input, parsed.Href, again)
 			}
 		}
