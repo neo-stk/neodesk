@@ -62,7 +62,7 @@ func init() {
 		{Name: "body-not-json", Method: "POST", Path: "/api/reports/generate", RawBody: "type=devices", ContentType: "application/x-www-form-urlencoded", Roles: writers},
 		{Name: "generate-without-csrf-token", Method: "POST", Path: "/api/reports/generate", Body: map[string]any{"type": "tickets"}, NoCSRF: true, Roles: writers},
 		generate("filters-echoed", map[string]any{
-			"type": "tickets", "from": "2026-01-01", "to": "2026-12-31", "device_id": map[string]any{"b": 1, "10": "x", "2": []any{1.5, nil}}, "limit": 1e21,
+			"type": "tickets", "from": "2026-01-01", "to": "2099-12-31", "device_id": map[string]any{"b": 1, "10": "x", "2": []any{1.5, nil}}, "limit": 1e21,
 		}),
 		generate("filters-of-other-types", map[string]any{"type": "inventory", "from": nil, "to": false, "device_id": 900100001, "limit": "10"}),
 		generate("activity-long-ago", map[string]any{"type": "activity", "from": "2000-01-01", "to": "2000-01-31"}),
