@@ -45,12 +45,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
@@ -697,7 +699,6 @@ func (e *Engine) PeriodicCheckAt(ctx context.Context, at time.Time) error {
 		e.log.Error("Device list failed: " + jsbind.Message(err))
 		return nil
 	}
-	now := float64(at.UnixMilli())
 	for _, d := range devices {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -705,19 +706,13 @@ func (e *Engine) PeriodicCheckAt(ctx context.Context, at time.Time) error {
 		if d == nil || !goapi.Truthy(d.Get("id")) || d.Bool("online") || d.Bool("paused") || d.Bool("banned") || d.Bool("soft_deleted") || d.Bool("remote_target") {
 			continue
 		}
-		lastOnline := ""
-		if v := d.Get("last_online"); goapi.Truthy(v) {
-			if lastOnline, err = anyString(v); err != nil {
-				return err
-			}
-		}
-		last, ok := dateParse(lastOnline, time.UTC)
 		// A time before 1970 is no time the device was seen: the API server
 		// sends Go's zero time for a device that was never online
-		if !ok || last < 0 {
+		last, ok := httpx.ParseStoredTime(d.Str("last_online"))
+		if !ok || last.UnixMilli() < 0 {
 			continue
 		}
-		secs := math.Floor((now - last) / 1000)
+		secs := math.Floor(float64(at.UnixMilli()-last.UnixMilli()) / 1000)
 		if secs <= 0 {
 			continue
 		}

@@ -6,9 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
 	"strconv"
 	"time"
+
+	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
@@ -18,7 +19,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
-	"strings"
 )
 
 // A rule of the type date_field_within watches a date field of the
@@ -223,13 +223,6 @@ func (e *Engine) CheckDateFieldsAt(ctx context.Context, at time.Time, ruleID str
 	if err != nil {
 		return 0, err
 	}
-	if devices == nil {
-		// Without a device list: the devices that have a value
-		for id := range stored {
-			devices = append(devices, id)
-		}
-		sort.Strings(devices)
-	}
 	var orgs map[string]map[string]bool
 	if orgFields {
 		orgs = devicefields.DeviceOrgs(ctx, e.opts.DB, devices)
@@ -276,8 +269,7 @@ func (e *Engine) CheckDateFieldsAt(ctx context.Context, at time.Time, ruleID str
 }
 
 // dateFieldDevices is the ids of the devices a date field rule looks at:
-// the device list without the deleted ones. nil, without a device list,
-// means the devices that have a value.
+// the device list without the deleted ones.
 func (e *Engine) dateFieldDevices(ctx context.Context) ([]string, error) {
 	if e.opts.Devices == nil {
 		return nil, nil
@@ -441,32 +433,15 @@ func plural(n int64, word string) string {
 }
 
 // RunDateFields is the console's "date field alerts" job: once an hour it
-// looks whether the day has changed since its last check (by the engine's
-// clock, in its time zone) and checks the date field rules when it has,
-// the first time an hour after the start, and every hour while a held
-// date waits to be sent. A tick while the lease is
+// looks whether the day has changed since its last check (in the engine's
+// time zone) and checks the date field rules when it has, the first time an
+// hour after the start, and every hour while a held date waits to be sent. A tick while the lease is
 // elsewhere checks nothing; a check that fails is tried again an hour
 // later.
 func (e *Engine) RunDateFields(ctx context.Context) {
 	ticker := time.NewTicker(DateFieldCheckEvery)
 	defer ticker.Stop()
-	// Each tick carries the engine's clock
-	times := make(chan time.Time)
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-			select {
-			case times <- e.now():
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	e.dateFieldsOn(ctx, times)
+	e.dateFieldsOn(ctx, ticker.C)
 }
 
 // heldDates reports whether a maintenance window held the alert of a date
