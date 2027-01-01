@@ -31,12 +31,12 @@ const keys = new Map(
 );
 /** Each kept field as the server makes it: its key and English label */
 const made = [
-	...go.matchAll(/Key: ptrTo\((Field\w+)\), Label: ptrTo\("([^"]+)"\)/g),
+	...go.matchAll(/Key: new\((Field\w+)\), Label: new\("([^"]+)"\)/g),
 	...go.matchAll(/keptStateInput\(org, (Field\w+), "([^"]+)"/g)
 ].map(([, name, label]) => ({ key: keys.get(name ?? '') ?? name, label: label ?? '' }));
 const helps = [
 	...go.matchAll(/const keptHelp = "([^"]+)"/g),
-	...go.matchAll(/Help: ptrTo\("([^"]+)"\)/g)
+	...go.matchAll(/Help: new\("([^"]+)"\)/g)
 ].map(([, help]) => help ?? '');
 const choices = [...go.matchAll(/^\s*\{"\w*", "([^"]+)"\},$/gm)].map(([, label]) => label ?? '');
 
