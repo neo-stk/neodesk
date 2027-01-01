@@ -97,7 +97,12 @@
 	}
 </script>
 
-{#snippet minutes(f: object, field: 'duration_minutes' | 'grace_minutes', min: number, max: number)}
+{#snippet minutes(
+	f: object,
+	field: 'minutes' | 'duration_minutes' | 'grace_minutes',
+	min: number,
+	max: number
+)}
 	<span class="value-row">
 		<Input
 			{...f}
@@ -164,7 +169,7 @@
 							hint={t('maintenance.length_hint')}
 							error={form.errors.minutes}
 						>
-							{#snippet children(f)}{@render minutes(f, 'duration_minutes', 1, MAX_MINUTES)}{/snippet}
+							{#snippet children(f)}{@render minutes(f, 'minutes', 1, MAX_MINUTES)}{/snippet}
 						</Field>
 					{:else if kind === 'once'}
 						<div class="pair">
@@ -231,20 +236,7 @@
 							hint={t('maintenance.length_hint')}
 							error={form.errors.duration_minutes}
 						>
-							{#snippet children(f)}
-								<span class="value-row">
-									<Input
-										{...f}
-										type="number"
-										width="short"
-										min={1}
-										max={MAX_MINUTES}
-										inputmode="numeric"
-										bind:value={form.values.duration_minutes}
-									/>
-									<span class="unit">{t('maintenance.minutes_unit')}</span>
-								</span>
-							{/snippet}
+							{#snippet children(f)}{@render minutes(f, 'duration_minutes', 1, MAX_MINUTES)}{/snippet}
 						</Field>
 					{/if}
 				</div>
