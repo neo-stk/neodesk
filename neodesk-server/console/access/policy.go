@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The two kinds of policy subject.
@@ -54,24 +56,11 @@ func ValidateSubject(subjectType, subjectID string) (string, error) {
 	if subjectType != SubjectUser && subjectType != SubjectGroup {
 		return "", &StatusError{Status: 400, Message: "Invalid policy subject type"}
 	}
-	value := jsTrim(subjectID)
-	if value == "" || utf16Len(value) > 120 || !policySubjectID.MatchString(value) {
+	value := httpx.TrimJS(subjectID)
+	if value == "" || httpx.JSLength(value) > 120 || !policySubjectID.MatchString(value) {
 		return "", &StatusError{Status: 400, Message: "Invalid policy subject"}
 	}
 	return value, nil
-}
-
-// utf16Len is the length of s in UTF-16 code units, the unit the length
-// limits are counted in.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n++
-		if r > 0xFFFF {
-			n++
-		}
-	}
-	return n
 }
 
 // SectionRow is one stored section policy: the level of a subject for a
@@ -104,7 +93,7 @@ func NormalizeSectionPolicies(policies any) []SectionRow {
 	seen := make(map[string]struct{}, len(rows))
 	for _, raw := range rows {
 		row, _ := raw.(map[string]any)
-		key := jsTrim(jsStringOrEmpty(firstSet(row, "resource_key", "key")))
+		key := httpx.TrimJS(jsStringOrEmpty(firstSet(row, "resource_key", "key")))
 		if _, ok := allowed[key]; !ok {
 			continue
 		}
@@ -134,7 +123,7 @@ func NormalizeFeaturePolicies(policies any) []FeatureRow {
 	seen := make(map[string]struct{}, len(rows))
 	for _, raw := range rows {
 		row, _ := raw.(map[string]any)
-		key := jsTrim(jsStringOrEmpty(firstSet(row, "feature_key", "key")))
+		key := httpx.TrimJS(jsStringOrEmpty(firstSet(row, "feature_key", "key")))
 		if _, ok := allowed[key]; !ok {
 			continue
 		}

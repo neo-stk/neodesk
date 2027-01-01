@@ -139,7 +139,7 @@ func sessionTime(sess *session.Session, key string) *float64 {
 		if json.Unmarshal(raw, &s) != nil {
 			return nil
 		}
-		text = jsTrim(s)
+		text = httpx.TrimJS(s)
 	}
 	n, err := strconv.ParseFloat(text, 64)
 	if err != nil || n == 0 || math.IsNaN(n) || math.IsInf(n, 0) {

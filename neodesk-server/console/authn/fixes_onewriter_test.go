@@ -10,6 +10,7 @@ import (
 	xbcrypt "golang.org/x/crypto/bcrypt"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // newHashMark stands for a password hash a scenario wrote: Node's bcrypt
@@ -115,7 +116,7 @@ func oneCredentialWriter(sc *scenarioVector) bool {
 						continue
 					case verifyingLine.MatchString(line[1]):
 						m := verifyingLine.FindStringSubmatch(line[1])
-						rewrite(line, fmt.Sprintf("%s%s, length: %d%s", m[1], hashKind(hash), utf16Len(hash), m[2]))
+						rewrite(line, fmt.Sprintf("%s%s, length: %d%s", m[1], hashKind(hash), httpx.JSLength(hash), m[2]))
 					case mismatchLine.MatchString(line[1]):
 						m := mismatchLine.FindStringSubmatch(line[1])
 						rewrite(line, m[1]+hashKind(hash)+m[2])

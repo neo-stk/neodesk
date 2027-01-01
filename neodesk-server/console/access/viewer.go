@@ -3,6 +3,8 @@ package access
 import (
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The pages of NeoDesk Viewer (/remote) send people without a session to
@@ -56,7 +58,7 @@ func ViewerLoginRedirect(originalURL, returnQuery string) string {
 	if !ok {
 		back = viewerHome
 	}
-	return viewerLogin + "?return=" + encodeURIComponent(back)
+	return viewerLogin + "?return=" + httpx.EncodeURIComponent(back)
 }
 
 // hasEncodedControl reports whether s contains %00, %0a, %0d or %5c in any
@@ -206,25 +208,6 @@ func percentEncode(s, set string) string {
 			continue
 		}
 		b.WriteByte(c)
-	}
-	return b.String()
-}
-
-// encodeURIComponent encodes everything but letters, digits and
-// - _ . ! ~ * ' ( ) for use as one query value.
-func encodeURIComponent(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9',
-			strings.IndexByte("-_.!~*'()", c) >= 0:
-			b.WriteByte(c)
-		default:
-			b.WriteByte('%')
-			b.WriteByte(upperHex[c>>4])
-			b.WriteByte(upperHex[c&0x0F])
-		}
 	}
 	return b.String()
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -40,8 +41,8 @@ func ExtractBearerToken(header string) (token string, ok bool) {
 	if !found {
 		return "", false
 	}
-	token = strings.TrimLeftFunc(rest, isJSSpace)
-	if len(token) == len(rest) || token == "" || strings.IndexFunc(token, isJSSpace) >= 0 {
+	token = strings.TrimLeftFunc(rest, httpx.IsJSSpace)
+	if len(token) == len(rest) || token == "" || strings.IndexFunc(token, httpx.IsJSSpace) >= 0 {
 		return "", false
 	}
 	return token, true
@@ -314,7 +315,7 @@ func enrollmentExpiry(value store.Time, zone *time.Location) (time.Time, bool) {
 // A failed enrollment lookup is returned as an error. A failed access
 // token or ban lookup counts as "no".
 func (s *Service) VerifyDeviceWSAuth(ctx context.Context, deviceID, token string) (bool, error) {
-	if deviceID == "" || token == "" || utf16Len(toWellFormed(token)) < minDeviceTokenLength {
+	if deviceID == "" || token == "" || httpx.JSLength(toWellFormed(token)) < minDeviceTokenLength {
 		return false, nil
 	}
 	enrolled, err := s.VerifyEnrollmentToken(ctx, deviceID, token)

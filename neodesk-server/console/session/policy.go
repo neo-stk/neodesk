@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Policy is how long a session lives and how many an account may have. All
@@ -96,7 +98,7 @@ func PolicyFromEnv(getenv func(string) string) Policy {
 		MaxSessionsPerUser: DefaultMaxPerUser,
 		RememberMs:         rememberFromEnv(getenv("SESSION_REMEMBER_MAX_AGE"), maxAge),
 	}
-	raw := strings.Trim(getenv("SESSION_MAX_PER_USER"), jsWhitespace)
+	raw := httpx.TrimJS(getenv("SESSION_MAX_PER_USER"))
 	if n := digitsOnly(raw, -1); n >= 0 {
 		p.MaxSessionsPerUser = int(min(maxMaxPerUser, n))
 		p.MaxPerUserEnv = raw
@@ -167,21 +169,8 @@ func clamp(n, lo, hi int64) int64 {
 // space, an optional sign, then digits, and whatever follows is ignored. It
 // answers fallback unless the number is above zero.
 func leadingInt(raw string, fallback int64) int64 {
-	s := strings.TrimLeft(raw, jsWhitespace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 || negative {
-		return fallback
-	}
-	n, err := strconv.ParseFloat(s[:end], 64)
-	if err != nil || math.IsInf(n, 0) || n <= 0 {
+	n, ok := httpx.ParseJSInt(raw)
+	if !ok || n <= 0 || math.IsInf(n, 0) {
 		return fallback
 	}
 	if n >= math.MaxInt64 {
@@ -192,7 +181,7 @@ func leadingInt(raw string, fallback int64) int64 {
 
 // digitsOnly reads a value that must be digits only after trimming.
 func digitsOnly(raw string, fallback int64) int64 {
-	s := strings.Trim(raw, jsWhitespace)
+	s := httpx.TrimJS(raw)
 	if s == "" {
 		return fallback
 	}
@@ -207,9 +196,6 @@ func digitsOnly(raw string, fallback int64) int64 {
 	}
 	return int64(n)
 }
-
-// jsWhitespace is what JavaScript's trim and parseInt skip.
-const jsWhitespace = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 // The reasons a session ended, as stored in panel_sessions.end_reason.
 const (
@@ -241,14 +227,14 @@ const (
 // cleanIP trims an address, removes the ::ffff: prefix of an IPv4 address
 // on an IPv6 socket and cuts it at 128 characters.
 func cleanIP(ip string) string {
-	s := strings.Trim(ip, jsWhitespace)
+	s := httpx.TrimJS(ip)
 	s = strings.TrimPrefix(s, "::ffff:")
 	return cut(s, 128)
 }
 
 // cleanUserAgent trims a user agent and cuts it at 512 characters.
 func cleanUserAgent(ua string) string {
-	return cut(strings.Trim(ua, jsWhitespace), 512)
+	return cut(httpx.TrimJS(ua), 512)
 }
 
 var fingerprintPattern = regexp.MustCompile(`^[A-Za-z0-9_.=+/-]{8,128}$`)
@@ -256,7 +242,7 @@ var fingerprintPattern = regexp.MustCompile(`^[A-Za-z0-9_.=+/-]{8,128}$`)
 // cleanFingerprint answers the browser's fingerprint if it is 8 to 128
 // characters of letters, digits and _ . = + / -, and "" otherwise.
 func cleanFingerprint(fp string) string {
-	s := strings.Trim(fp, jsWhitespace)
+	s := httpx.TrimJS(fp)
 	if !fingerprintPattern.MatchString(s) {
 		return ""
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -171,7 +172,7 @@ type TokenUser struct {
 // unknown, revoked or expired, for a device token, which is no account's
 // sign-in, and for a token whose account is gone or disabled.
 func (s *Service) ValidateAccessToken(ctx context.Context, token string) (*TokenUser, error) {
-	if utf16Len(toWellFormed(token)) != accessTokenLength {
+	if httpx.JSLength(toWellFormed(token)) != accessTokenLength {
 		return nil, nil
 	}
 	record, err := getAccessToken(ctx, s.db, token)

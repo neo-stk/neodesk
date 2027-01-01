@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/private"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -54,7 +55,7 @@ func LoadSecret(getenv func(string) string, dataDir string) (secret, notice stri
 		if err != nil {
 			return "", "", fmt.Errorf("read session secret %s: %w", path, err)
 		}
-		secret := strings.Trim(string(content), jsWhitespace)
+		secret := httpx.TrimJS(string(content))
 		if usableSecret(secret) {
 			fixedpath.WarnSecret(path)
 			rememberGood(dataDir, secret)
@@ -109,7 +110,7 @@ func lastGood(dataDir string) string {
 	if err != nil {
 		return ""
 	}
-	return strings.Trim(string(content), jsWhitespace)
+	return httpx.TrimJS(string(content))
 }
 
 // rememberGood keeps a copy of a usable secret in lastGoodFile; a failure

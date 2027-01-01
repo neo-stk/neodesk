@@ -3,6 +3,8 @@ package access
 import (
 	"fmt"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Rule maps a console path to a panel section. A rule with Path matches
@@ -185,7 +187,7 @@ func FindRule(path string) (Rule, bool) {
 // their fixed parts in any ASCII letter case, so the path is lower-cased:
 // every rule is.
 func rulePath(path string) string {
-	return asciiLower(path)
+	return httpx.LowerASCII(path)
 }
 
 func findRuleIn(rules []Rule, path string) (Rule, bool) {

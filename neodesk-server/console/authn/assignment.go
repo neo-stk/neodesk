@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 
 	"github.com/google/uuid"
@@ -21,7 +22,7 @@ func (e AssignmentError) Error() string { return e.Text }
 // strategies: the guid of the account whose guid, name or id is ref
 // (trimmed), in this order. An account without a guid gets a random one.
 func (s *Service) ResolveUserAssignmentKey(ctx context.Context, ref string) (string, error) {
-	key := jsTrim(ref)
+	key := httpx.TrimJS(ref)
 	if key == "" {
 		return "", AssignmentError{Text: "empty user reference"}
 	}

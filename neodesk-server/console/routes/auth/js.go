@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -16,15 +17,6 @@ import (
 // maxCredentialLength is the longest user name and password a sign-in
 // takes, in UTF-16 units.
 const maxCredentialLength = 128
-
-// utf16Length is s.length in JavaScript.
-func utf16Length(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
-}
 
 // cutUTF16 is s.slice(0, n) in JavaScript.
 func cutUTF16(s string, n int) string {
@@ -37,21 +29,6 @@ func cutUTF16(s string, n int) string {
 	}
 	return string(utf16.Decode(units[:n]))
 }
-
-// isJSSpace reports the white space JavaScript's trim removes.
-func isJSSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
-}
-
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
 
 // jsString is String(v): what a value looks like inside a text. A list is
 // its items joined by commas, an object "[object Object]".
@@ -108,7 +85,7 @@ func jsNumber(v middleware.Value) float64 {
 // textNumber is Number(s) for a text: white space around it is dropped,
 // an empty text is 0, and the text must be a number as a whole.
 func textNumber(s string) float64 {
-	s = jsTrim(s)
+	s = httpx.TrimJS(s)
 	if s == "" {
 		return 0
 	}
@@ -146,7 +123,7 @@ func jsLength(v middleware.Value) float64 {
 	switch v.Kind() {
 	case middleware.KindString:
 		s, _ := v.Str()
-		return float64(utf16Length(s))
+		return float64(httpx.JSLength(s))
 	case middleware.KindArray:
 		items, _ := v.Array()
 		return float64(len(items))
@@ -169,7 +146,7 @@ func hasLength(v middleware.Value, n int) bool {
 	switch v.Kind() {
 	case middleware.KindString:
 		s, _ := v.Str()
-		return utf16Length(s) == n
+		return httpx.JSLength(s) == n
 	case middleware.KindArray:
 		items, _ := v.Array()
 		return len(items) == n

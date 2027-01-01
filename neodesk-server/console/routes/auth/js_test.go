@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -117,9 +118,6 @@ func TestCutUTF16(t *testing.T) {
 		if got := cutUTF16(c.s, c.n); got != c.want {
 			t.Errorf("cutUTF16(%q, %d) = %q, want %q", c.s, c.n, got, c.want)
 		}
-	}
-	if utf16Length("a\U0001F600é") != 4 {
-		t.Error("utf16Length counts a character outside the BMP as two")
 	}
 	// A cut in the middle of a pair leaves the half as a replacement
 	if got := cutUTF16("\U0001F600", 1); got != "�" {
@@ -264,7 +262,7 @@ func FuzzTextNumber(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, text string) {
 		got := textNumber(text)
-		trimmed := jsTrim(text)
+		trimmed := httpx.TrimJS(text)
 		switch {
 		case trimmed == "":
 			if got != 0 {

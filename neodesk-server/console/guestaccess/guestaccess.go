@@ -94,7 +94,7 @@ func (s *Service) TokenFromQuery(r *http.Request) (string, error) {
 	if err != nil {
 		return "", ErrNotText
 	}
-	return strings.TrimFunc(text, isJSSpace), nil
+	return httpx.TrimJS(text), nil
 }
 
 // TokenFromCookie is the token the guest cookie holds, "" without one.
@@ -118,7 +118,7 @@ func (s *Service) TokenFromCookie(r *http.Request) (string, error) {
 	if !ok {
 		return "", ErrNotText
 	}
-	return strings.TrimFunc(text, isJSSpace), nil
+	return httpx.TrimJS(text), nil
 }
 
 // Token is the request's guest token: the one of the query, else the one
@@ -310,13 +310,4 @@ func jsDate(value any) (time.Time, bool) {
 		}
 	}
 	return time.Time{}, false
-}
-
-// isJSSpace reports the white space JavaScript's trim removes.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
 }

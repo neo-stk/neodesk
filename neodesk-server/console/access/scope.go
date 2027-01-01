@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Which devices an account may see. Admin roles see everything. For the
@@ -105,7 +106,7 @@ func NormalizeTags(value any) []string {
 	clean := func(items []string) []string {
 		out := make([]string, 0, len(items))
 		for _, item := range items {
-			if item = jsTrim(item); item != "" {
+			if item = httpx.TrimJS(item); item != "" {
 				out = append(out, item)
 			}
 		}
@@ -195,7 +196,7 @@ func FolderGroupGUID(folderID int64) string {
 
 // folderIDFromGroupGUID returns the folder a mirror group's guid names.
 func folderIDFromGroupGUID(guid string) (float64, bool) {
-	m := folderGroupGUID.FindStringSubmatch(jsTrim(guid))
+	m := folderGroupGUID.FindStringSubmatch(httpx.TrimJS(guid))
 	if m == nil {
 		return 0, false
 	}
@@ -213,7 +214,7 @@ func groupFolderID(group DeviceGroup) (float64, bool) {
 
 // hasTag reports whether the device carries the tag, ignoring letter case.
 func hasTag(device Device, tag string) bool {
-	expected := strings.ToLower(jsTrim(tag))
+	expected := strings.ToLower(httpx.TrimJS(tag))
 	if expected == "" {
 		return false
 	}

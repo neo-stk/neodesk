@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -172,7 +173,7 @@ func normalizeAuthProvider(provider string) string {
 	if provider == "" {
 		return providerLocal
 	}
-	switch value := asciiLower(jsTrim(provider)); value {
+	switch value := httpx.LowerASCII(httpx.TrimJS(provider)); value {
 	case providerLDAP, providerOIDC, providerSAML, providerSCIM:
 		return value
 	}
@@ -599,7 +600,7 @@ func (s *Service) checkCredentials(ctx context.Context, username, password strin
 
 // authenticate is checkCredentials with password sign-in on.
 func (s *Service) authenticate(ctx context.Context, username, password string) (Outcome, error) {
-	if jsTrim(username) == "" {
+	if httpx.TrimJS(username) == "" {
 		quoted, _ := store.NullString{String: username, Valid: true}.MarshalJSON()
 		s.log.Info("[AUTH] Rejected authenticate() with empty/invalid username: " + string(quoted))
 		return Outcome{}, nil
@@ -675,7 +676,7 @@ func (s *Service) authenticate(ctx context.Context, username, password string) (
 func (s *Service) authenticateLocal(ctx context.Context, user *Account, username, password string, sso ssoStatus) (Outcome, error) {
 	hashType := hashKind(user.PasswordHash.String)
 	s.log.Info(fmt.Sprintf("[AUTH] Verifying password for '%s' (hash type: %s, length: %d)",
-		logName(username), hashType, utf16Len(user.PasswordHash.String)))
+		logName(username), hashType, httpx.JSLength(user.PasswordHash.String)))
 
 	if !user.PasswordHash.Valid {
 		return Outcome{}, errNoHash
