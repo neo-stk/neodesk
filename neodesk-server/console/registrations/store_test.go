@@ -202,22 +202,20 @@ func TestListFilters(t *testing.T) {
 			}
 			return strings.Join(out, ",")
 		}
-		empty := jsbind.String("")
 		cases := []struct {
 			name           string
 			filters        Filters
 			sqlite, postgr string
 		}{
-			{"all, newest first", Filters{Status: empty, Search: empty}, "ccc,bbb,aaa", "ccc,bbb,aaa"},
-			{"pending", Filters{Status: jsbind.String("pending")}, "bbb,aaa", "bbb,aaa"},
-			{"rejected", Filters{Status: jsbind.String("rejected")}, "ccc", "ccc"},
-			{"search in the address", Filters{Search: jsbind.String("10.0.0")}, "ccc,aaa", "ccc,aaa"},
-			{"underscore is a wildcard", Filters{Search: jsbind.String("b_pc")}, "bbb", "bbb"},
-			{"percent is a wildcard", Filters{Search: jsbind.String("1%f")}, "ccc", "ccc"},
-			{"ASCII letter case", Filters{Search: jsbind.String("LAB")}, "bbb", "bbb"},
-			{"other letter case", Filters{Search: jsbind.String("école")}, "", "aaa"},
-			{"status and search", Filters{Status: jsbind.String("pending"), Search: jsbind.String("1")}, "bbb,aaa", "bbb,aaa"},
-			{"status list", Filters{Status: jsbind.Query("status=pending&status=x", "status")}, "error", ""},
+			{"all, newest first", Filters{}, "ccc,bbb,aaa", "ccc,bbb,aaa"},
+			{"pending", Filters{Status: "pending"}, "bbb,aaa", "bbb,aaa"},
+			{"rejected", Filters{Status: "rejected"}, "ccc", "ccc"},
+			{"search in the address", Filters{Search: "10.0.0"}, "ccc,aaa", "ccc,aaa"},
+			{"underscore is a wildcard", Filters{Search: "b_pc"}, "bbb", "bbb"},
+			{"percent is a wildcard", Filters{Search: "1%f"}, "ccc", "ccc"},
+			{"ASCII letter case", Filters{Search: "LAB"}, "bbb", "bbb"},
+			{"other letter case", Filters{Search: "école"}, "", "aaa"},
+			{"status and search", Filters{Status: "pending", Search: "1"}, "bbb,aaa", "bbb,aaa"},
 		}
 		for _, c := range cases {
 			want := c.sqlite

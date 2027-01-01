@@ -1,6 +1,7 @@
 package reqquery
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -45,37 +46,43 @@ func TestIndexCostsOneEntry(t *testing.T) {
 	}
 }
 
-// TestQueryMatchesExpress: the parser gives the values Express gave for
-// the queries of package jsreq's vectors.
+// TestQueryMatchesExpress: the parser gives the objects Express gave for the
+// recorded queries of package qs.
 func TestQueryMatchesExpress(t *testing.T) {
-	raw, err := os.ReadFile("../jsreq/testdata/query.json")
+	file, err := os.Open("../../../qs/testdata/queries.jsonl.gz")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var vectors struct {
-		Queries []struct {
-			Query string          `json:"query"`
-			Value json.RawMessage `json:"value"`
-		} `json:"queries"`
-	}
-	if err := json.Unmarshal(raw, &vectors); err != nil {
+	defer file.Close()
+	unzipped, err := gzip.NewReader(file)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(vectors.Queries) < 1000 {
-		t.Fatalf("only %d queries", len(vectors.Queries))
-	}
-	for _, vec := range vectors.Queries {
-		got, _ := json.Marshal(of(vec.Query).Get("a").JSON())
-		want := []byte("null")
-		if vec.Value != nil {
-			parsed, err := goapi.Parse(vec.Value)
-			if err != nil {
-				t.Fatal(err)
+	lines := json.NewDecoder(unzipped)
+	count := 0
+	for ; lines.More(); count++ {
+		var line [2]json.RawMessage
+		var query string
+		if err := lines.Decode(&line); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(line[0], &query); err != nil {
+			t.Fatal(err)
+		}
+		recorded, err := goapi.Parse(line[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := &Query{q: parseQuery(query)}
+		for _, name := range recorded.(*goapi.Object).Keys() {
+			is, _ := json.Marshal(got.Get(name).JSON())
+			want, _ := json.Marshal(recorded.(*goapi.Object).Get(name))
+			if string(is) != string(want) {
+				t.Errorf("%.80q: %s is %.200s, Express gave %.200s", query, name, is, want)
 			}
-			want, _ = json.Marshal(parsed)
 		}
-		if string(got) != string(want) {
-			t.Errorf("%.80q: %s, Express gave %s", vec.Query, got, want)
-		}
+	}
+	if count < 5000 {
+		t.Fatalf("only %d queries", count)
 	}
 }

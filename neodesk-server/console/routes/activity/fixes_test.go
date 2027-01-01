@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -248,7 +248,7 @@ func checkedQuery(path string) (refused, iso string) {
 	}
 	values := url.Values{}
 	for _, name := range names {
-		text, _, err := jsbind.QueryText(query, name)
+		text, _, err := qs.Text(qs.Parse(query), name)
 		if err != nil {
 			return name, ""
 		}

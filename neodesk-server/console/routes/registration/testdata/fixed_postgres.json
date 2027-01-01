@@ -1439,6 +1439,30 @@
   ]
  },
  {
+  "step": "404 GET /api/registrations?status[]=pending",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid status\"}"
+ },
+ {
+  "step": "405 GET /api/registrations?status=pending\u0026status=approved",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid status\"}"
+ },
+ {
+  "step": "406 GET /api/registrations?status[x]=pending",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid status\"}"
+ },
+ {
   "step": "407 GET /api/registrations?search=pc",
   "bugs": [
    "RG2",
@@ -1692,22 +1716,27 @@
   "step": "419 GET /api/registrations?search[]=pc",
   "bugs": [
    "RG2",
-   "L55"
+   "L55",
+   "one-text"
   ],
-  "status": 200,
-  "answer": "{\"success\":true,\"data\":[{\"id\":5,\"device_id\":\"DEV5\",\"hostname\":\"École-PC\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"192.168.1.5\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01T00:05:00.000Z\",\"updated_at\":\"2001-01-01T00:05:00.000Z\",\"existing_device\":{\"id\":\"DEV5\",\"name\":\"pc-5\",\"deleted\":false,\"in_scope\":true}},{\"id\":4,\"device_id\":\"DEV4\",\"hostname\":\"rejected-pc\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"10.0.0.4\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"rejected\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"no\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01T00:04:00.000Z\",\"updated_at\":\"2001-01-01T00:04:00.000Z\"},{\"id\":3,\"device_id\":\"DEV3\",\"hostname\":\"approved-pc\",\"platform\":\"macOS\",\"version\":\"1.2\",\"ip_address\":\"10.0.0.3\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"approved\",\"approved_by\":\"e2e_admin\",\"approved_at\":\"2001-01-01T00:03:30.000Z\",\"rejected_reason\":\"\",\"access_token\":\"tok-3\",\"console_url\":\"http://h:5000\",\"server_address\":\"h:21116\",\"server_key\":\"key-3\",\"created_at\":\"2001-01-01T00:03:00.000Z\",\"updated_at\":\"2001-01-01T00:03:30.000Z\"},{\"id\":1,\"device_id\":\"DEV1\",\"hostname\":\"pc-1\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"10.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01T00:01:00.000Z\",\"updated_at\":\"2001-01-01T00:01:00.000Z\",\"existing_device\":{\"id\":\"DEV1\",\"name\":\"pc-1\",\"deleted\":false,\"in_scope\":true}}],\"total\":4}",
-  "calls": [
-   {
-    "method": "GET",
-    "url": "/api/peers?include_deleted=true",
-    "body": ""
-   },
-   {
-    "method": "GET",
-    "url": "/api/remote-targets?org_id=\u0026include_disabled=true",
-    "body": ""
-   }
-  ]
+  "status": 400,
+  "answer": "{\"error\":\"Invalid search\"}"
+ },
+ {
+  "step": "420 GET /api/registrations?search=pc\u0026search=lap",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid search\"}"
+ },
+ {
+  "step": "421 GET /api/registrations?search[a]=b",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid search\"}"
  },
  {
   "step": "425 GET /api/registrations?search=NEW3",

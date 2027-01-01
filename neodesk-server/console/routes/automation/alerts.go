@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	wazuhroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/wazuh"
 )
 
@@ -30,14 +31,14 @@ func (h *handlers) alerts(w http.ResponseWriter, r *http.Request) {
 	if !readFilters(w, r, filterInto{"device_id", &filter.DeviceID}, filterInto{"severity", &filter.Severity}) {
 		return
 	}
-	if text, given, err := jsbind.QueryText(r.URL.RawQuery, "acknowledged"); given {
+	if text, given, err := qs.Text(qs.Of(r), "acknowledged"); given {
 		if err != nil || text != "true" && text != "false" {
 			kit.FailText(w, r, http.StatusBadRequest, "Invalid acknowledged")
 			return
 		}
 		filter.Acknowledged = jsbind.FlagFor(h.db, text == "true")
 	}
-	if text, given, err := jsbind.QueryText(r.URL.RawQuery, "held"); given {
+	if text, given, err := qs.Text(qs.Of(r), "held"); given {
 		if err != nil || text != "" && text != "include" && text != "only" {
 			kit.FailText(w, r, http.StatusBadRequest, "Invalid held")
 			return

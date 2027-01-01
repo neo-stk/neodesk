@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/netmonitor"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -133,11 +134,12 @@ func decimalNumber(s string) (float64, bool) {
 // PostgreSQL).
 func (h *handlers) listTargets(w http.ResponseWriter, r *http.Request) {
 	var filter netmonitor.TargetFilter
-	if enabled := query(r.URL.RawQuery, "enabled"); enabled.kind != queryUndefined {
-		on := enabled.kind == queryString && enabled.text == "true"
+	query := qs.Of(r)
+	if enabled, given, err := qs.Text(query, "enabled"); given {
+		on := err == nil && enabled == "true"
 		filter.Enabled = &on
 	}
-	checkType, _, err := jsbind.QueryText(r.URL.RawQuery, "check_type")
+	checkType, _, err := qs.Text(query, "check_type")
 	if err != nil {
 		kit.FailText(w, r, http.StatusBadRequest, "Invalid check_type")
 		return

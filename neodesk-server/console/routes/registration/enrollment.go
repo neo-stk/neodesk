@@ -9,8 +9,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
@@ -26,10 +26,7 @@ func (h *handlers) enrollmentPending(w http.ResponseWriter, r *http.Request) {
 // enrollmentHistory answers GET /api/enrollment/history?status=. A status
 // that is no text (a list, an object) asks for every decision.
 func (h *handlers) enrollmentHistory(w http.ResponseWriter, r *http.Request) {
-	status := ""
-	if v := jsbind.Query(r.URL.RawQuery, "status"); v.IsString() {
-		status = v.Str()
-	}
+	status, _, _ := qs.Text(qs.Of(r), "status")
 	kit.JSON(w, r, http.StatusOK, h.d.GoAPI.GetEnrollmentHistory(r.Context(), status))
 }
 

@@ -3,7 +3,8 @@
 The file below is a fixed record of what the Node console answered, made
 while it still existed. It can't be recorded again. The Go tests replay it
 and need no Node. Don't edit it: when a fix changes an answer on purpose,
-its scenario goes into `scenarioFixes` (`replay_test.go`) with the row id.
+its scenario goes into `scenarioFixes` (`replay_test.go`) with the row id, or
+into `callFixes` when only the question to the API server changes.
 
 | File | What it holds | Replayed by |
 |---|---|---|

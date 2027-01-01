@@ -355,7 +355,7 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 	if folder == branding.Undefined {
 		folder = nil
 	}
-	folderID, ok := jsreq.ParseInt(folder, 10)
+	folderID, ok := jsreq.ParseInt(folder)
 	if !ok {
 		folderID = 0
 	}

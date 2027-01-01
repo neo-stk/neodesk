@@ -3,8 +3,6 @@ package network
 import (
 	"bytes"
 	"encoding/json"
-	"net/url"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -80,67 +78,4 @@ func (o object) result(res netmonitor.Result) object {
 		o = append(o, member{"status_code", res.StatusCode})
 	}
 	return append(o, member{"error", res.Error})
-}
-
-// queryValue is a member of req.query: nothing, a string, a list of
-// strings, or an object.
-type queryValue struct {
-	kind  queryKind
-	text  string
-	items []string
-}
-
-type queryKind uint8
-
-const (
-	queryUndefined queryKind = iota
-	queryString
-	queryList
-	queryObject
-)
-
-// query reads one member of the query string the way the old console's
-// parser built it: "a=1" is a string, "a=1&a=2", "a[]=1" and "a[0]=1" are
-// lists, "a[x]=1" is an object. Deeper nesting is read as an object of
-// strings.
-func query(rawQuery, name string) queryValue {
-	var v queryValue
-	for _, pair := range strings.Split(rawQuery, "&") {
-		if pair == "" {
-			continue
-		}
-		rawKey, rawValue, _ := strings.Cut(pair, "=")
-		key, value := queryDecode(rawKey), queryDecode(rawValue)
-		switch {
-		case key == name:
-			v.items = append(v.items, value)
-		case strings.HasPrefix(key, name+"[") && strings.HasSuffix(key, "]"):
-			inner := key[len(name)+1 : len(key)-1]
-			if inner != "" && strings.Trim(inner, "0123456789") != "" {
-				v.kind = queryObject
-			} else if v.kind != queryObject {
-				v.kind = queryList
-			}
-			v.items = append(v.items, value)
-		}
-	}
-	switch {
-	case len(v.items) == 0:
-		v.kind = queryUndefined
-	case v.kind == queryUndefined && len(v.items) == 1:
-		v.kind, v.text = queryString, v.items[0]
-	case v.kind == queryUndefined:
-		v.kind = queryList
-	}
-	return v
-}
-
-// queryDecode decodes a key or value of a query string. Text with a
-// broken escape stays as it is.
-func queryDecode(s string) string {
-	decoded, err := url.QueryUnescape(s)
-	if err != nil {
-		return strings.ReplaceAll(s, "+", " ")
-	}
-	return decoded
 }

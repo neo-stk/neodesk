@@ -5,7 +5,8 @@ answered, made while it still existed. They can't be recorded again. The
 Go tests replay them and need no Node. Don't edit them: when a fix changes
 an answer on purpose, it goes into `fixes` (`replay_test.go`) with the row
 id, and a run with `REPLAY_FIX=<row id>` writes the steps that differ into
-`fixed_<database>.json`.
+`fixed_<database>.json`. The id `one-text` there is the list's `status`
+and `search` given twice or with brackets, which is refused with 400.
 
 | File | What it holds | Replayed by |
 |---|---|---|

@@ -11,8 +11,9 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/servermgmt"
 )
 
@@ -71,9 +72,14 @@ func (h *handlers) resources(w http.ResponseWriter, r *http.Request) {
 	}{true, h.svc.Snapshot()})
 }
 
-// queryText is String(req.query[name] || fallback).
+// queryText is a parameter of the query as text, the fallback for a missing
+// one, an empty one and one without a text.
 func queryText(r *http.Request, name, fallback string) string {
-	return jsbind.Query(r.URL.RawQuery, name).Or(jsbind.String(fallback)).ToString()
+	text, err := qs.Of(r).Get(name).Or(jsjson.OfText(fallback)).Text()
+	if err != nil {
+		return fallback
+	}
+	return text
 }
 
 // listAnswer is a folder list with the old route's extra names for two of

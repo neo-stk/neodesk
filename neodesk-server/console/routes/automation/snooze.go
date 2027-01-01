@@ -11,9 +11,9 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // snoozeBody is what pause and mute take: the end as ends_at (RFC 3339
@@ -194,7 +194,7 @@ func (h *handlers) unmuteRule(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	device, _, _ := jsbind.QueryText(r.URL.RawQuery, "device_id")
+	device, _, _ := qs.Text(qs.Of(r), "device_id")
 	if device == "" {
 		kit.FailText(w, r, http.StatusBadRequest, "device_id is required")
 		return

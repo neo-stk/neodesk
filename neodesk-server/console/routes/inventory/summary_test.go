@@ -11,9 +11,9 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
@@ -38,40 +38,39 @@ func TestRound(t *testing.T) {
 }
 
 func TestPageNumber(t *testing.T) {
-	list := jsbind.Query("page=1&page=2", "page")
 	for _, tt := range []struct {
-		value jsbind.Value
+		query string
 		want  float64
 		ok    bool
 	}{
-		{jsbind.Undefined, 7, true},
-		{jsbind.String("1"), 1, true},
-		{jsbind.String("0042"), 42, true},
-		{jsbind.String("100"), 100, true},
-		{jsbind.String("101"), 100, true},
-		{jsbind.String("9007199254740991"), 100, true},
-		{jsbind.String("9007199254740992"), 0, false},
-		{jsbind.String(strings.Repeat("9", 400)), 0, false},
-		{jsbind.String("0"), 0, false},
-		{jsbind.String("000"), 0, false},
-		{jsbind.String(""), 0, false},
-		{jsbind.String("-1"), 0, false},
-		{jsbind.String("+1"), 0, false},
-		{jsbind.String("1.0"), 0, false},
-		{jsbind.String("1e2"), 0, false},
-		{jsbind.String(" 1"), 0, false},
-		{jsbind.String("1\n"), 0, false},
-		{jsbind.String("0x10"), 0, false},
-		{jsbind.String("\xd9\xa1"), 0, false}, // a digit of another script
-		{list, 0, false},
-		{jsbind.Query("page[n]=1", "page"), 0, false},
+		{"", 7, true},
+		{"page=1", 1, true},
+		{"page=0042", 42, true},
+		{"page=100", 100, true},
+		{"page=101", 100, true},
+		{"page=9007199254740991", 100, true},
+		{"page=9007199254740992", 0, false},
+		{"page=" + strings.Repeat("9", 400), 0, false},
+		{"page=0", 0, false},
+		{"page=000", 0, false},
+		{"page=", 0, false},
+		{"page=-1", 0, false},
+		{"page=%2B1", 0, false},
+		{"page=1.0", 0, false},
+		{"page=1e2", 0, false},
+		{"page=+1", 0, false},
+		{"page=1%0A", 0, false},
+		{"page=0x10", 0, false},
+		{"page=%D9%A1", 0, false}, // a digit of another script
+		{"page=1&page=2", 0, false},
+		{"page[n]=1", 0, false},
 	} {
-		got, ok := pageNumber(tt.value, 7, 100)
+		got, ok := pageNumber(qs.Parse(tt.query), "page", 7, 100)
 		if ok != tt.ok || got != tt.want {
-			t.Errorf("pageNumber(%s): %v %v, want %v %v", tt.value.JSON(), got, ok, tt.want, tt.ok)
+			t.Errorf("pageNumber(%s): %v %v, want %v %v", tt.query, got, ok, tt.want, tt.ok)
 		}
 	}
-	if got, ok := pageNumber(jsbind.String("9007199254740991"), 1, maxSafeInteger); !ok || got != 9007199254740991 {
+	if got, ok := pageNumber(qs.Parse("page=9007199254740991"), "page", 1, maxSafeInteger); !ok || got != 9007199254740991 {
 		t.Errorf("the largest page: %v %v", got, ok)
 	}
 }
@@ -209,7 +208,7 @@ func FuzzPageNumber(f *testing.F) {
 	digits := regexp.MustCompile(`^[0-9]+$`)
 	limit := big.NewInt(maxSafeInteger)
 	f.Fuzz(func(t *testing.T, text string) {
-		got, ok := pageNumber(jsbind.String(text), 3, 100)
+		got, ok := pageNumber(jsjson.OfMembers([]string{"page"}, map[string]jsjson.Value{"page": jsjson.OfText(text)}), "page", 3, 100)
 		n, isNumber := new(big.Int).SetString(text, 10)
 		want := digits.MatchString(text) && isNumber && n.Sign() > 0 && n.Cmp(limit) <= 0
 		if ok != want {

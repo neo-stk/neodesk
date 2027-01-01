@@ -13,8 +13,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -362,7 +362,7 @@ func (h *handlers) sessionHistory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if n, ok := jsreq.ParseInt(raw, 10); ok && !math.IsInf(n, 0) {
+	if n, ok := jsreq.ParseInt(raw); ok && !math.IsInf(n, 0) {
 		limit = int(math.Min(math.Max(n, 1), 200))
 	}
 	operator := "operator"

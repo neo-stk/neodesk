@@ -151,7 +151,7 @@ func newEnrollmentToken() string {
 // keeps its own token. A template that is not there answers 404
 // template_not_found.
 func (h *handlers) deleteTemplate(w http.ResponseWriter, r *http.Request) {
-	id, ok := jsreq.ParseInt(r.PathValue("id"), 10)
+	id, ok := jsreq.ParseInt(r.PathValue("id"))
 	if !ok || math.IsInf(id, 0) || id <= 0 {
 		fail(w, r, http.StatusBadRequest, "invalid_id")
 		return

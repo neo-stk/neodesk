@@ -22,9 +22,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/devicemount"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/devicemount"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -73,13 +74,12 @@ const maxSafeInteger = 1<<53 - 1
 // missing is the fallback. Everything else is refused: other text, a
 // number too large to be exact, and a parameter given as a list or an
 // object.
-func pageNumber(value jsbind.Value, fallback, max float64) (float64, bool) {
-	if value.IsUndefined() {
+func pageNumber(query jsjson.Value, name string, fallback, max float64) (float64, bool) {
+	digits, given, err := qs.Text(query, name)
+	if !given {
 		return fallback, true
 	}
-	// A list or an object has no text, and no text is the number 0
-	digits := value.Str()
-	if strings.Trim(digits, "0123456789") != "" {
+	if err != nil || strings.Trim(digits, "0123456789") != "" {
 		return 0, false
 	}
 	parsed := jsbind.ParseNumber(digits)
@@ -109,9 +109,9 @@ type deviceList struct {
 // server knows instead, marked with source "peer_list". An account limited
 // to some devices gets only those.
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
-	query, _, _ := strings.Cut(r.URL.RawQuery, "#")
-	page, pageOK := pageNumber(jsbind.Query(query, "page"), 1, maxSafeInteger)
-	limit, limitOK := pageNumber(jsbind.Query(query, "limit"), 50, 100)
+	query := qs.Of(r)
+	page, pageOK := pageNumber(query, "page", 1, maxSafeInteger)
+	limit, limitOK := pageNumber(query, "limit", 50, 100)
 	if !pageOK || !limitOK {
 		kit.FailText(w, r, http.StatusBadRequest, "Invalid pagination parameters")
 		return

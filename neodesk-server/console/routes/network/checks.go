@@ -6,10 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/netmonitor"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
@@ -41,7 +42,8 @@ func (h *handlers) checkTarget(w http.ResponseWriter, r *http.Request) {
 // newest first, at most ?limit= of them (historyLimit), from ?from= to
 // ?to= (historyBound). An id that names no row has none.
 func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
-	n, ok := historyLimit(r.URL.RawQuery)
+	query := qs.Of(r)
+	n, ok := historyLimit(query)
 	if !ok {
 		kit.FailText(w, r, http.StatusBadRequest, "Invalid limit")
 		return
@@ -53,7 +55,7 @@ func (h *handlers) history(w http.ResponseWriter, r *http.Request) {
 		into  **netmonitor.Param
 		isEnd bool
 	}{{"from", &filter.From, false}, {"to", &filter.To, true}} {
-		if *end.into, ok = historyBound(h.db, r.URL.RawQuery, end.name, end.isEnd); !ok {
+		if *end.into, ok = historyBound(h.db, query, end.name, end.isEnd); !ok {
 			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+end.name)
 			return
 		}
@@ -83,8 +85,8 @@ const (
 // once, held at maxHistory. ok is false for anything else, which the two
 // databases would take apart: a negative limit is no limit on SQLite and
 // an error on PostgreSQL.
-func historyLimit(rawQuery string) (int, bool) {
-	text, _, err := jsbind.QueryText(rawQuery, "limit")
+func historyLimit(query jsjson.Value) (int, bool) {
+	text, _, err := qs.Text(query, "limit")
 	if err != nil {
 		return 0, false
 	}
@@ -107,8 +109,8 @@ func historyLimit(rawQuery string) (int, bool) {
 // the console writes them, with or without a zone (none is UTC), in the
 // years 1 to 9999 in UTC, given once; ok is false for anything else. A
 // date alone as to takes in that whole day.
-func historyBound(db *store.DB, rawQuery, name string, isEnd bool) (*netmonitor.Param, bool) {
-	text, _, err := jsbind.QueryText(rawQuery, name)
+func historyBound(db *store.DB, query jsjson.Value, name string, isEnd bool) (*netmonitor.Param, bool) {
+	text, _, err := qs.Text(query, name)
 	if err != nil {
 		return nil, false
 	}

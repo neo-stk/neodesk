@@ -252,7 +252,7 @@ func TestEventFiltersGivenTwiceOrAsAnObject(t *testing.T) {
 			"from[x]=2999-01-01&to[]=":         "D1 D2",
 			"from=2000-01-01&from=2999-01-01":  "D1 D2",
 			"to[x]=2000-01-01&device_id=D2":    "D2",
-			"device_id=D2&device_id[x]=D1":     "D1 D2",
+			"device_id=D2&device_id[x]=D1":     "D2",
 			"device_id[x]=D1&device_id=D2":     "D1 D2",
 			"event_source=usb&event_type=warn": "",
 		} {

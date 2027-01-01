@@ -140,11 +140,11 @@ func (h *handlers) retention(w http.ResponseWriter, r *http.Request) {
 	}
 	data := retentionData{Count: 0, Source: "unset"}
 	if found && value != "" {
-		if n, ok := jsreq.ParseInt(value, 10); ok && finite(n) {
+		if n, ok := jsreq.ParseInt(value); ok && finite(n) {
 			data = retentionData{Count: n, Source: "database"}
 		}
 	} else if env := h.getenv("BACKUP_RETENTION_COUNT"); env != "" {
-		if n, ok := jsreq.ParseInt(env, 10); ok && finite(n) {
+		if n, ok := jsreq.ParseInt(env); ok && finite(n) {
 			data = retentionData{Count: n, Source: "environment"}
 		}
 	}
@@ -154,7 +154,7 @@ func (h *handlers) retention(w http.ResponseWriter, r *http.Request) {
 // saveRetention answers PUT /api/settings/backup/retention with
 // {"count": 0..1000}; 0 keeps every backup.
 func (h *handlers) saveRetention(w http.ResponseWriter, r *http.Request) {
-	count, ok := jsreq.ParseInt(jsreq.Prop(jsreq.Body(r), "count"), 10)
+	count, ok := jsreq.ParseInt(jsreq.Prop(jsreq.Body(r), "count"))
 	if !ok || !finite(count) || count < 0 || count > 1000 {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.count_must_integer_between_0_1000", nil))
 		return

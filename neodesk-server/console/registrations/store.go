@@ -147,10 +147,10 @@ func native(v any) any {
 // JavaScript filters nothing.
 type Filters struct {
 	// Status keeps the rows with this status.
-	Status jsbind.Value
+	Status string
 	// Search keeps the rows whose device id, host name or address holds
 	// its text; % and _ in it are wildcards.
-	Search jsbind.Value
+	Search string
 	// Limit is the most rows List returns, all of them when it is 0;
 	// Offset is the number of rows it skips first.
 	Limit, Offset int
@@ -184,13 +184,13 @@ func (s *Service) listWhere(f Filters) (string, []any, error) {
 	where := "WHERE 1=1"
 	var values []jsbind.Value
 	placeholders := 0
-	if f.Status.Truthy() {
+	if f.Status != "" {
 		where += " AND status = ?"
-		values = append(values, f.Status)
+		values = append(values, jsbind.String(f.Status))
 		placeholders++
 	}
-	if f.Search.Truthy() {
-		like := jsbind.String("%" + f.Search.ToString() + "%")
+	if f.Search != "" {
+		like := jsbind.String("%" + f.Search + "%")
 		where += s.db.Pick(
 			" AND (device_id LIKE ? OR hostname LIKE ? OR ip_address LIKE ?)",
 			" AND (device_id ILIKE ? OR hostname ILIKE ? OR ip_address ILIKE ?)")

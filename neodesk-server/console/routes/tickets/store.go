@@ -120,7 +120,7 @@ const maxListed = 500
 // or description holds the search text, newest first and maxListed at
 // most; tickets of the same second by their id. search is undefined for a
 // list without a search. reach keeps the tickets the account reads.
-func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsbind.Value, reach access.TicketReach) ([]ticket, error) {
+func listTickets(ctx context.Context, db *store.DB, filters []filter, search string, reach access.TicketReach) ([]ticket, error) {
 	where := "WHERE 1=1"
 	var values []jsbind.Value
 	placeholders := 0
@@ -133,9 +133,8 @@ func listTickets(ctx context.Context, db *store.DB, filters []filter, search jsb
 	where += scoped
 	values = append(values, scopeValues...)
 	placeholders += len(scopeValues)
-	if !search.IsUndefined() {
-		// Only a text is searched for; any other value matches everything
-		pattern := jsbind.String("%" + store.EscapeLike(search.Str()) + "%")
+	if search != "" {
+		pattern := jsbind.String("%" + store.EscapeLike(search) + "%")
 		where += db.Pick(
 			` AND (title LIKE ? ESCAPE '\' OR description LIKE ? ESCAPE '\')`,
 			` AND (title ILIKE ? ESCAPE '\' OR description ILIKE ? ESCAPE '\')`)

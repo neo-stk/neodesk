@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -303,25 +304,6 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, done{OK: true})
 }
 
-// filterText reads a filter of the event list as text: a parameter the
-// query gives once, or the first value of one it gives more than once or
-// as a list. A parameter given as an object, like a missing one, is no
-// filter ("").
-func filterText(rawQuery, name string) string {
-	v := jsbind.Query(rawQuery, name)
-	if v.IsArray() {
-		items := v.Items()
-		if len(items) == 0 {
-			return ""
-		}
-		v = items[0]
-	}
-	if v.IsString() {
-		return v.Str()
-	}
-	return ""
-}
-
 // maxEvents is the largest limit of the event list, and its limit when
 // the request gives none.
 const maxEvents = 500
@@ -370,7 +352,8 @@ func windowOf(text string, isEnd bool) (window, bool) {
 // date alone as to taking in that whole day. Anything else is 400. An
 // account with a device scope gets the events of its devices.
 func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
-	query := func(name string) string { return filterText(r.URL.RawQuery, name) }
+	parameters := qs.Of(r)
+	query := func(name string) string { return qs.First(parameters, name) }
 	filter := eventFilter{
 		DeviceID:    query("device_id"),
 		EventSource: query("event_source"),

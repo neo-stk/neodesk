@@ -129,6 +129,13 @@ type scenarioFix struct {
 // differences.
 var scenarioFixes = map[string]scenarioFix{}
 
+// callFixes are the scenarios whose question to the API server differs on
+// purpose, with the calls the Go route makes: a "#" ends the query, as it
+// does in a browser, which never sends one.
+var callFixes = map[string][]string{
+	"events, query ?action=a/b?c#d": {"GET /api/audit/events?limit=50&offset=0&action=a%2Fb%3Fc"},
+}
+
 func fixScenarios(bug string, status int, answer func(node string) string, names ...string) bool {
 	for _, name := range names {
 		if _, twice := scenarioFixes[name]; twice {
@@ -252,8 +259,18 @@ func TestRoutesMatchNode(t *testing.T) {
 		} else if rec.Code != sc.Answer.Status || rec.Body.String() != sc.Answer.Text {
 			t.Errorf("%s:\n got %d %s\nNode %d %s", name, rec.Code, rec.Body.String(), sc.Answer.Status, sc.Answer.Text)
 		}
-		if !reflect.DeepEqual(calls, sc.Calls) && (len(calls) != 0 || len(sc.Calls) != 0) {
-			t.Errorf("%s: the API server was asked %q, Node asked %q", name, calls, sc.Calls)
+		asked := sc.Calls
+		if fix, listed := callFixes[name]; listed {
+			used[name] = true
+			asked = fix
+		}
+		if !reflect.DeepEqual(calls, asked) && (len(calls) != 0 || len(asked) != 0) {
+			t.Errorf("%s: the API server was asked %q, want %q", name, calls, asked)
+		}
+	}
+	for name := range callFixes {
+		if !used[name] {
+			t.Errorf("no scenario is named %s", name)
 		}
 	}
 	for name, fix := range scenarioFixes {

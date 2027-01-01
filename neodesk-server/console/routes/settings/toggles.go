@@ -432,7 +432,7 @@ func clampSessionDays(value any, fallback float64) float64 {
 // savedDays is a saved number of days, at most longest; ok is false when
 // the value is none, so the default applies.
 func savedDays(value any, longest float64) (float64, bool) {
-	n, ok := jsreq.ParseInt(value, 10)
+	n, ok := jsreq.ParseInt(value)
 	if !ok || math.IsInf(n, 0) || n < 1 {
 		return 0, false
 	}

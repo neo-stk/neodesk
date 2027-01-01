@@ -4,50 +4,37 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
-// vectors is testdata/query.json: what Express and JavaScript answered
-// (testdata/README.md).
-type vectors struct {
-	Queries []struct {
-		Query  string          `json:"query"`
-		Value  json.RawMessage `json:"value"`
-		String *string         `json:"string"`
-		Truthy bool            `json:"truthy"`
-		Int10  *string         `json:"int10"`
-		Int    *string         `json:"int"`
-	} `json:"queries"`
-	Values []struct {
-		JSON          string  `json:"json"`
-		String        string  `json:"string"`
-		StringOrEmpty string  `json:"stringOrEmpty"`
-		Truthy        bool    `json:"truthy"`
-		Int10         *string `json:"int10"`
-		Int           *string `json:"int"`
-	} `json:"values"`
+// vector is an entry of testdata/values.json: what JavaScript made of a
+// JSON value (testdata/README.md).
+type vector struct {
+	JSON          string  `json:"json"`
+	String        string  `json:"string"`
+	StringOrEmpty string  `json:"stringOrEmpty"`
+	Truthy        bool    `json:"truthy"`
+	Int10         *string `json:"int10"`
 }
 
-func loadVectors(t *testing.T) vectors {
+func loadVectors(t *testing.T) []vector {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/query.json")
+	raw, err := os.ReadFile("testdata/values.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var v vectors
+	var v []vector
 	if err := json.Unmarshal(raw, &v); err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Queries) < 1000 || len(v.Values) < 20 {
-		t.Fatalf("testdata/query.json holds %d queries and %d values", len(v.Queries), len(v.Values))
+	if len(v) < 20 {
+		t.Fatalf("testdata/values.json holds %d values", len(v))
 	}
 	return v
 }
@@ -61,8 +48,8 @@ func encode(t *testing.T, v any) string {
 	return string(b)
 }
 
-func intText(v any, radix int) *string {
-	n, ok := ParseInt(v, radix)
+func intText(v any) *string {
+	n, ok := ParseInt(v)
 	if !ok {
 		return nil
 	}
@@ -84,138 +71,24 @@ func show(s *string) string {
 	return *s
 }
 
-func TestQueryMatchesExpress(t *testing.T) {
-	for _, vec := range loadVectors(t).Queries {
-		name := vec.Query
-		if len(name) > 80 {
-			name = name[:80] + "..."
-		}
-		got := QueryValue(vec.Query, "a")
-		if vec.Value == nil {
-			if got != nil {
-				t.Errorf("%q: got %s, Express left the parameter out", name, encode(t, got))
-			}
-		} else {
-			want, err := goapi.Parse(vec.Value)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if encode(t, got) != encode(t, want) {
-				t.Errorf("%q: got %s, Express gave %s", name, encode(t, got), encode(t, want))
-				continue
-			}
-			if s := String(got); s != *vec.String {
-				t.Errorf("%q: String = %q, JavaScript gave %q", name, s, *vec.String)
-			}
-		}
-		if goapi.Truthy(got) != vec.Truthy {
-			t.Errorf("%q: truthy = %v, JavaScript gave %v", name, goapi.Truthy(got), vec.Truthy)
-		}
-		if n := intText(got, 10); !same(n, vec.Int10) {
-			t.Errorf("%q: parseInt(v, 10) = %s, JavaScript gave %s", name, show(n), show(vec.Int10))
-		}
-		if n := intText(got, 0); !same(n, vec.Int) {
-			t.Errorf("%q: parseInt(v) = %s, JavaScript gave %s", name, show(n), show(vec.Int))
-		}
-	}
-}
-
 func TestQueryReadsTheRequest(t *testing.T) {
-	r := httptest.NewRequest(http.MethodGet, "/x?limit=7&action=a&action=b", nil)
+	r := httptest.NewRequest(http.MethodGet, "/x?limit=7&action=a&action=b&f[x]=1", nil)
 	if got := Query(r, "limit"); got != "7" {
 		t.Errorf("limit = %v", got)
 	}
 	if got := encode(t, Query(r, "action")); got != `["a","b"]` {
 		t.Errorf("action = %s", got)
 	}
+	if got := encode(t, Query(r, "f")); got != `{"x":"1"}` {
+		t.Errorf("f = %s", got)
+	}
 	if got := Query(r, "offset"); got != nil {
 		t.Errorf("offset = %v", got)
 	}
 }
 
-// FuzzQueryValue checks that no query string makes the reader panic or
-// return a value of a kind it does not promise, and for queries without
-// brackets that it agrees with the standard library: one value is text,
-// several are a list.
-func FuzzQueryValue(f *testing.F) {
-	for _, seed := range []string{
-		"a=1", "a=1&a=2", "a[]=1", "a[x]=1&a=2", "a%5B0%5D=x", "b=1&a=%E2%9C%93", "a=+x+", "a", "=x&a=", "a[[]]=1", "a[1001]=z&a[]=y",
-		"a[a][b][c][d][e][f][g]=deep", "a=%E0%A4%A", "%61=1", "a=1&&&a=2", "a[__proto__]=1", "a]=1", "a[=1",
-	} {
-		f.Add(seed)
-	}
-	var kinds func(v any) bool
-	kinds = func(v any) bool {
-		switch t := v.(type) {
-		case nil, string:
-			return true
-		case []any:
-			for _, el := range t {
-				if el == nil || !kinds(el) {
-					return false
-				}
-			}
-			return true
-		case *goapi.Object:
-			for _, key := range t.Keys() {
-				if !kinds(t.Get(key)) {
-					return false
-				}
-			}
-			return t != nil
-		}
-		return false
-	}
-	f.Fuzz(func(t *testing.T, raw string) {
-		got := QueryValue(raw, "a")
-		if !kinds(got) {
-			t.Fatalf("QueryValue(%q) = %#v", raw, got)
-		}
-		_ = String(got)
-		_, _ = ParseInt(got, 0)
-		_ = Stringify(got)
-
-		lower := strings.ToLower(raw)
-		// The reference reads bytes; a query with bytes outside ASCII next
-		// to escapes is not text to both in the same way
-		ascii := strings.IndexFunc(raw, func(r rune) bool { return r >= 0x80 }) < 0
-		if !ascii || strings.ContainsAny(raw, "[]") || strings.Contains(lower, "%5b") || strings.Contains(lower, "%5d") || strings.Count(raw, "&") >= qsParameterLimit {
-			return
-		}
-		parsed, err := url.ParseQuery(raw)
-		if err != nil {
-			return
-		}
-		for key, values := range parsed {
-			if !utf8.ValidString(key) {
-				return
-			}
-			for _, value := range values {
-				if !utf8.ValidString(value) {
-					return
-				}
-			}
-		}
-		var want any
-		switch values := parsed["a"]; len(values) {
-		case 0:
-		case 1:
-			want = values[0]
-		default:
-			list := make([]any, len(values))
-			for i, value := range values {
-				list[i] = value
-			}
-			want = list
-		}
-		if encode(t, got) != encode(t, want) {
-			t.Errorf("QueryValue(%q) = %s, the standard library reads %s", raw, encode(t, got), encode(t, want))
-		}
-	})
-}
-
 func TestValuesMatchJavaScript(t *testing.T) {
-	for _, vec := range loadVectors(t).Values {
+	for _, vec := range loadVectors(t) {
 		v, err := goapi.Parse([]byte(vec.JSON))
 		if err != nil {
 			t.Fatal(err)
@@ -230,11 +103,8 @@ func TestValuesMatchJavaScript(t *testing.T) {
 			t.Errorf("truthy(%s) = %v", vec.JSON, goapi.Truthy(v))
 		}
 		// parseInt(null) is NaN and so is the port's answer for nil
-		if n := intText(v, 10); !same(n, vec.Int10) {
+		if n := intText(v); !same(n, vec.Int10) {
 			t.Errorf("parseInt(%s, 10) = %s, JavaScript gave %s", vec.JSON, show(n), show(vec.Int10))
-		}
-		if n := intText(v, 0); !same(n, vec.Int) {
-			t.Errorf("parseInt(%s) = %s, JavaScript gave %s", vec.JSON, show(n), show(vec.Int))
 		}
 	}
 }

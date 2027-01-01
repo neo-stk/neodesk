@@ -23,6 +23,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -250,24 +251,23 @@ var filterKeys = []string{"status", "priority", "category", "assigned_to", "devi
 // brackets or as an object it is refused.
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	user := kit.User(r)
+	query := qs.Of(r)
 	var filters []filter
 	for _, key := range filterKeys {
-		value := jsbind.Query(r.URL.RawQuery, key)
+		text, _, err := qs.Text(query, key)
 		if key == "assigned_to" && user.Role == "viewer" {
-			value = jsbind.String(user.Username)
+			text, err = user.Username, nil
 		}
-		if !value.IsUndefined() && !value.IsString() {
+		if err != nil {
 			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+key)
 			return
 		}
-		if value.Truthy() {
-			filters = append(filters, filter{key, value})
+		if text != "" {
+			filters = append(filters, filter{key, jsbind.String(text)})
 		}
 	}
-	search := jsbind.Query(r.URL.RawQuery, "search")
-	if !search.Truthy() {
-		search = jsbind.Undefined
-	}
+	// Only a text is searched for; any other value finds everything
+	search, _, _ := qs.Text(query, "search")
 	reach, err := h.reach(r)
 	if err != nil {
 		kit.InternalError(w, r, h.log, "List error", err)
