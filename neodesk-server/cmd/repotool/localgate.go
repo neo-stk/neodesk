@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // localGate is "local-gate": the complete local check of a developer
@@ -598,7 +600,7 @@ func (g *gate) executable(name string) string {
 			}
 		}
 		roots = append(roots, `C:\Program Files\Git`)
-		for _, root := range unique(roots) {
+		for _, root := range textlist.Unique(roots) {
 			candidate := filepath.Join(root, "bin", "bash.exe")
 			if _, err := os.Stat(candidate); err == nil {
 				return candidate
@@ -845,7 +847,7 @@ func (g *gate) preflight() preflightResult {
 
 	if len(missing) > 0 {
 		g.addInternal("preflight-summary", "Required local environment", "BLOCKED",
-			"Missing or unavailable: "+strings.Join(unique(missing), ", "))
+			"Missing or unavailable: "+strings.Join(textlist.Unique(missing), ", "))
 	} else {
 		g.addInternal("preflight-summary", "Required local environment", "PASS", "All required tools and services are available")
 	}
@@ -1194,15 +1196,4 @@ func (g *gate) printSummary(p reportPaths) {
 	}
 	fmt.Fprintf(g.stdout, "\nLOCAL GATE: %s\n%s\nJSON report: %s\nMarkdown report: %s\n",
 		g.report.Overall, strings.Join(parts, " "), p.latestJSON, p.latestMarkdown)
-}
-
-// unique is list without repeated values, in first-seen order.
-func unique(list []string) []string {
-	var out []string
-	for _, v := range list {
-		if !slices.Contains(out, v) {
-			out = append(out, v)
-		}
-	}
-	return out
 }

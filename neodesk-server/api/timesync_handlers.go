@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"regexp"
@@ -40,25 +41,14 @@ func validateNTPServers(raw string) (string, error) {
 	for _, part := range parts {
 		server := strings.TrimSpace(part)
 		if server == "" || len(server) > 253 {
-			return "", &timeSyncValidationError{"ntp_servers must contain valid hostnames or IP addresses"}
+			return "", errors.New("ntp_servers must contain valid hostnames or IP addresses")
 		}
 		if net.ParseIP(server) == nil && !ntpHostnamePattern.MatchString(server) {
-			return "", &timeSyncValidationError{"ntp_servers contains an invalid hostname or IP address"}
+			return "", errors.New("ntp_servers contains an invalid hostname or IP address")
 		}
 		servers = append(servers, server)
 	}
-	if len(servers) == 0 {
-		return "", &timeSyncValidationError{"ntp_servers must not be empty"}
-	}
 	return strings.Join(servers, ","), nil
-}
-
-type timeSyncValidationError struct {
-	message string
-}
-
-func (e *timeSyncValidationError) Error() string {
-	return e.message
 }
 
 // SetTimeSyncService attaches the clock monitor.

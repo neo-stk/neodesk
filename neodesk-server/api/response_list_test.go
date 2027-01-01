@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -98,7 +99,7 @@ func TestResponseViewKeepsEveryOpenAction(t *testing.T) {
 	for i := 0; i < 25; i++ {
 		a := &db.ResponseAction{ActionID: strings.Repeat("a", 30) + string(rune('a'+i/10)) + string(rune('0'+i%10)),
 			DeviceID: d.id, Kind: db.ResponseLockScreen, Args: "{}", Status: db.ResponseExpired,
-			CreatedAt: responseTime(time.Now()), FinishedAt: responseTime(time.Now())}
+			CreatedAt: httpx.ISOTime(time.Now()), FinishedAt: httpx.ISOTime(time.Now())}
 		if err := store.CreateResponseAction(a); err != nil {
 			t.Fatal(err)
 		}

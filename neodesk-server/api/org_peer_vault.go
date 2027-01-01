@@ -24,9 +24,7 @@ func (s *Server) handleListOrgPeerCredentials(w http.ResponseWriter, r *http.Req
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
-	if flags == nil {
-		flags = []*db.OrgPeerCredential{}
-	}
+	flags = nonNil(flags)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"credentials": flags})
 }

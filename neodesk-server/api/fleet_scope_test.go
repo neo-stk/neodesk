@@ -269,6 +269,9 @@ func TestFleetWorkflowScheduleKeepsToTheAccountsScope(t *testing.T) {
 func TestFleetSchedulerWaitsForTheConsole(t *testing.T) {
 	srv, database := fleetServer(t)
 	srv.HoldFleetSchedules()
+	if _, err := srv.FleetAccountScope("alice"); err == nil {
+		t.Error("before the console's scopes an account reaches every device")
+	}
 	status, out := createTask(t, srv, map[string]any{"name": "Every minute", "type": "update", "targets": "PEERAAA1",
 		"schedule_type": "cron", "schedule_value": "* * * * *", "created_by": "alice"})
 	if status != http.StatusCreated {

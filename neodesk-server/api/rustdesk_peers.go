@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // loadRustDeskPeerByID loads peers for RustDesk group/peer APIs.
@@ -353,16 +354,13 @@ func filterPeersByRustDeskParams(
 				return out
 			}
 		}
-		if refLower != "" {
-			out := make(map[string]*db.Peer)
-			for id, p := range peerByID {
-				if peerHasTagLower(p, refLower) {
-					out[id] = p
-				}
+		out := make(map[string]*db.Peer)
+		for id, p := range peerByID {
+			if peerHasTagLower(p, refLower) {
+				out[id] = p
 			}
-			return out
 		}
-		return map[string]*db.Peer{}
+		return out
 	}
 	if len(params.tags) > 0 {
 		out := make(map[string]*db.Peer)
@@ -434,11 +432,9 @@ func rustDeskPeerPayload(
 	deviceGroupName := rustDeskPeerDeviceGroupName(p.ID, assignments, folderNames, manualGroupNames)
 
 	alias := p.Note
-	if abPeer != nil {
-		if ab, ok := abPeer[p.ID]; ok {
-			if a, ok := ab["alias"].(string); ok && a != "" {
-				alias = a
-			}
+	if ab, ok := abPeer[p.ID]; ok {
+		if a, ok := ab["alias"].(string); ok && a != "" {
+			alias = a
 		}
 	}
 
@@ -462,14 +458,7 @@ func splitPeerTags(raw string) []string {
 	if raw == "" {
 		return []string{}
 	}
-	var tags []string
-	for _, t := range strings.Split(raw, ",") {
-		t = strings.TrimSpace(t)
-		if t != "" {
-			tags = append(tags, t)
-		}
-	}
-	return tags
+	return textlist.Split(raw)
 }
 
 // syncServerTagsIntoAddressBook merges visible server peer tags into legacy AB JSON
@@ -505,12 +494,6 @@ func (s *Server) syncServerTagsIntoAddressBook(data string, r *http.Request, use
 			if len(existing) >= maxAddressBookTags {
 				break
 			}
-		}
-	case []string:
-		if len(raw) > maxAddressBookTags {
-			existing = append(existing, raw[:maxAddressBookTags]...)
-		} else {
-			existing = append(existing, raw...)
 		}
 	}
 	if len(serverTags) > maxAddressBookTags {
@@ -571,9 +554,6 @@ func (s *Server) collectRustDeskTags(r *http.Request, username string, role stri
 		return ab.Tags
 	}
 	for id, p := range peerByID {
-		if p == nil || p.Banned || p.SoftDeleted {
-			continue
-		}
 		if visible != nil && !visible[id] {
 			continue
 		}

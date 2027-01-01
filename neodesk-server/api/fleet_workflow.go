@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"log"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/cron"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -134,12 +136,6 @@ func parseWorkflow(nodesRaw, connsRaw json.RawMessage) (*wfGraph, error) {
 	}
 	g.rawNodes, _ = json.Marshal(nodes)
 	g.rawConns, _ = json.Marshal(conns)
-	if nodes == nil {
-		g.rawNodes = json.RawMessage(`[]`)
-	}
-	if conns == nil {
-		g.rawConns = json.RawMessage(`[]`)
-	}
 	return g, nil
 }
 
@@ -269,8 +265,7 @@ func (p *wfPlan) planGraph(name string, g *wfGraph, onlyTrigger string, depth in
 			p.problem(depth, "%s: %s", stepName(n), terr.message)
 			continue
 		}
-		switch n.Type {
-		case "trigger_schedule":
+		if n.Type == "trigger_schedule" {
 			if _, err := cron.Parse(n.Config["cron"]); err != nil {
 				p.problem(depth, "%s: the cron expression cannot be read (%v)", stepName(n), err)
 				continue
@@ -306,10 +301,7 @@ func (p *wfPlan) walk(name string, g *wfGraph, from *wfNode, devices []string, d
 		if stop {
 			continue
 		}
-		inner := make(map[string]bool, len(path)+1)
-		for k := range path {
-			inner[k] = true
-		}
+		inner := maps.Clone(path)
 		inner[id] = true
 		p.walk(name, g, n, next, nextDelay, depth+1, inner)
 	}
@@ -483,7 +475,7 @@ func (p *wfPlan) step(name string, n *wfNode, devices []string, delay, depth int
 		// the ones picked in the step, or without a pick every channel
 		// that takes the workflows' alerts or messages.
 		notice := wfNotice{alert: n.Type == "result_alert", step: label, message: strings.TrimSpace(n.Config["message"]),
-			channels: wfChannelIDs(n.Config["channels"]), devices: devices}
+			channels: textlist.Split(n.Config["channels"]), devices: devices}
 		what := "a message"
 		if notice.alert {
 			what = "an alert"
@@ -676,14 +668,10 @@ func (p *wfPlan) splitTargets() {
 // runWorkflow plans the workflow and, unless dry, makes and starts its
 // tasks. It returns the output text, the task ids and the problems. The
 // run keeps to the device scope of actor ("schedule:<account>" for a
-// schedule's run), workflows it starts included.
-func (s *Server) runWorkflow(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool) (string, []int64, []string) {
-	return s.runWorkflowFor(r, actor, wf, g, onlyTrigger, dry, nil)
-}
-
-// runWorkflowFor is runWorkflow for a run an event started: the trigger
-// onlyTrigger runs on the event's device.
-func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool, event *WorkflowEvent) (string, []int64, []string) {
+// schedule's run), workflows it starts included. With the event that
+// started the run (nil for none) the trigger onlyTrigger runs on the
+// event's device.
+func (s *Server) runWorkflow(r *http.Request, actor string, wf *db.FleetWorkflow, g *wfGraph, onlyTrigger string, dry bool, event *WorkflowEvent) (string, []int64, []string) {
 	now := s.now()
 	p := &wfPlan{s: s, r: r, now: now, byKey: map[wfActionKey]*wfAction{}, seen: map[int64]bool{}, event: event}
 	allowed, outside, err := s.fleetOutsideScope(fleetAccount(actor, ""))
@@ -756,17 +744,6 @@ func (s *Server) runWorkflowFor(r *http.Request, actor string, wf *db.FleetWorkf
 		p.say(0, "Task #%d %q queued on %d devices; each runs it with its next check-in.", task.ID, a.name, queued)
 	}
 	return strings.Join(p.lines, "\n"), ids, p.problems
-}
-
-// wfChannelIDs reads the channels a step names: IDs separated by commas.
-func wfChannelIDs(raw string) []string {
-	var out []string
-	for _, id := range strings.Split(raw, ",") {
-		if id = strings.TrimSpace(id); id != "" {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 // keepReachedChannels leaves out the picked channels the run's account may
@@ -847,7 +824,7 @@ func stepChannels(kind string, config map[string]string) []string {
 	if kind != "result_alert" && kind != "action_message" {
 		return nil
 	}
-	return wfChannelIDs(config["channels"])
+	return textlist.Split(config["channels"])
 }
 
 // sendWorkflowNotices publishes the "Send alert" and "Send message" steps
@@ -1152,7 +1129,7 @@ func (s *Server) handleUpdateFleetWorkflow(w http.ResponseWriter, r *http.Reques
 	if !s.saveWorkflowFrom(w, r, body, wf) {
 		return
 	}
-	wf.UpdatedBy = fleetEditor(r)
+	wf.UpdatedBy = actorFromCtx(r)
 	if err := s.db.Fleet().UpdateFleetWorkflow(wf); err != nil {
 		writeInternalError(w, err, "update fleet workflow")
 		return
@@ -1207,10 +1184,8 @@ func (s *Server) handleExecuteFleetWorkflow(w http.ResponseWriter, r *http.Reque
 	if !body.DryRun && s.refuseResponseSteps(w, r, g, actor, "run") || body.Nodes != nil && s.refuseOutsideSteps(w, r, g) {
 		return
 	}
-	output, ids, problems := s.runWorkflow(r, actor, wf, g, "", body.DryRun)
-	if ids == nil {
-		ids = []int64{}
-	}
+	output, ids, problems := s.runWorkflow(r, actor, wf, g, "", body.DryRun, nil)
+	ids = nonNil(ids)
 	status := "ok"
 	if len(problems) > 0 {
 		status = "problems"
@@ -1298,15 +1273,13 @@ func (s *Server) runScheduledWorkflows(now time.Time) {
 				}
 				continue
 			}
-			output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false)
+			output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false, nil)
 			status := "ok"
 			if len(problems) > 0 {
 				status = "problems"
 				log.Printf("[fleet] scheduled workflow %d: %s", wf.ID, strings.Join(problems, "; "))
 			}
-			if ids == nil {
-				ids = []int64{}
-			}
+			ids = nonNil(ids)
 			taskIDs, _ := json.Marshal(ids)
 			run.Status, run.Output, run.TaskIDs = status, output, string(taskIDs)
 			if err := s.db.Fleet().FinishFleetEventRun(run); err != nil {

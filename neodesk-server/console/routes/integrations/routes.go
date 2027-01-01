@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // Permission is what every route needs.
@@ -91,13 +92,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var kinds []string
-	for _, k := range strings.Split(r.URL.Query().Get("kind"), ",") {
-		if k = strings.TrimSpace(k); k != "" {
-			kinds = append(kinds, k)
-		}
-	}
-	ts, err := s.Targets(r.Context(), kinds...)
+	ts, err := s.Targets(r.Context(), textlist.Split(r.URL.Query().Get("kind"))...)
 	if err != nil {
 		h.fail(w, r, err)
 		return

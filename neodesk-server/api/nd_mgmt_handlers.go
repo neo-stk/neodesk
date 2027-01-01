@@ -46,12 +46,11 @@ type ndMgmtMessage struct {
 
 // ndMgmtSession tracks a single connected NeoDesk app.
 type ndMgmtSession struct {
-	DeviceID  string
-	Conn      *websocket.Conn
-	Ctx       context.Context
-	Cancel    context.CancelFunc
-	SendCh    chan ndMgmtMessage
-	CreatedAt time.Time
+	DeviceID string
+	Conn     *websocket.Conn
+	Ctx      context.Context
+	Cancel   context.CancelFunc
+	SendCh   chan ndMgmtMessage
 }
 
 // ndMgmtHub manages all active NeoDesk desktop management sessions.
@@ -308,12 +307,11 @@ func (s *Server) handleNdMgmt(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancel(r.Context())
 	session := &ndMgmtSession{
-		DeviceID:  deviceID,
-		Conn:      conn,
-		Ctx:       ctx,
-		Cancel:    cancel,
-		SendCh:    make(chan ndMgmtMessage, 16),
-		CreatedAt: time.Now(),
+		DeviceID: deviceID,
+		Conn:     conn,
+		Ctx:      ctx,
+		Cancel:   cancel,
+		SendCh:   make(chan ndMgmtMessage, 16),
 	}
 
 	mgmtHub.Put(session)

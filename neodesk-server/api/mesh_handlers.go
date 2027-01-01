@@ -469,19 +469,12 @@ func usernameFromRequest(r *http.Request) string {
 	return "operator"
 }
 
-func (s *Server) meshDataDir() string {
-	if s.cfg != nil {
-		return s.cfg.ServerDataDir()
-	}
-	return "."
-}
-
 func (s *Server) handleMeshRecordingsList(w http.ResponseWriter, r *http.Request) {
 	if s.meshGw == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
 		return
 	}
-	list, err := meshcentral.ListMeshRecordings(s.meshDataDir())
+	list, err := meshcentral.ListMeshRecordings(s.cfg.ServerDataDir())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
@@ -517,7 +510,7 @@ func (s *Server) handleMeshRecordingDownload(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	id := r.PathValue("id")
-	path, err := meshcentral.MeshRecordingPath(s.meshDataDir(), id)
+	path, err := meshcentral.MeshRecordingPath(s.cfg.ServerDataDir(), id)
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "recording not found"})
 		return
@@ -544,7 +537,7 @@ func (s *Server) handleMeshRecordingDownload(w http.ResponseWriter, r *http.Requ
 func (s *Server) handleSessionRecordingsList(w http.ResponseWriter, r *http.Request) {
 	list := []meshcentral.SessionRecording{}
 	if s.meshGw != nil {
-		meshList, err := meshcentral.ListSessionRecordings(s.meshDataDir())
+		meshList, err := meshcentral.ListSessionRecordings(s.cfg.ServerDataDir())
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return

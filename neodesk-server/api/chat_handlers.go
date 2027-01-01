@@ -1,15 +1,4 @@
 // Chat REST API handlers — message persistence, contacts, groups.
-//
-// Endpoints:
-//   GET  /api/chat/history/:conversation_id  — get message history
-//   POST /api/chat/messages                  — save a new message
-//   POST /api/chat/read                      — mark messages as read
-//   GET  /api/chat/unread/:device_id         — get unread count
-//   GET  /api/chat/contacts/:device_id       — get chat contacts (operators, devices of its groups)
-//   POST /api/chat/groups                    — create a group
-//   GET  /api/chat/groups/:member_id         — list groups for member
-//   PUT  /api/chat/groups/:id                — update group
-//   DELETE /api/chat/groups/:id              — delete group
 
 package api
 
@@ -71,9 +60,7 @@ func (s *Server) handleChatHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if msgs == nil {
-		msgs = []*db.ChatMessage{}
-	}
+	msgs = nonNil(msgs)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -392,9 +379,7 @@ func (s *Server) handleChatContacts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if contacts == nil {
-		contacts = []contact{}
-	}
+	contacts = nonNil(contacts)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -481,9 +466,7 @@ func (s *Server) handleChatListGroups(w http.ResponseWriter, r *http.Request) {
 		groups = own
 	}
 
-	if groups == nil {
-		groups = []*db.ChatGroup{}
-	}
+	groups = nonNil(groups)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{

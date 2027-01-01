@@ -9,22 +9,13 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-// ── RustDesk client compatibility shims ───────────────────────────────
-// These endpoints round out the API surface so the RustDesk desktop client
-// (which now talks to the Go server on the consolidated client-API port,
-// 21121 by default) receives the same responses it previously got from the
-// Node.js console. They mirror the shapes in
-// web-nodejs/routes/rustdesk-api.routes.js for behavioural parity.
+// These routes answer stock RustDesk clients.
 
-// handleClientSoftware answers the client's software-update probe.
-// GET /api/software — public, returns an empty object (no managed updates).
+// handleClientSoftware answers the client's software-update and
+// download-link probes.
+// GET /api/software, GET /api/software/client-download-link — public,
+// returns an empty object (no managed updates).
 func (s *Server) handleClientSoftware(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{})
-}
-
-// handleClientSoftwareDownloadLink answers the client's download-link probe.
-// GET /api/software/client-download-link — public, returns an empty object.
-func (s *Server) handleClientSoftwareDownloadLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
@@ -104,15 +95,9 @@ func (s *Server) handleClientAuditSummary(w http.ResponseWriter, r *http.Request
 	conns, _ := s.db.ListAuditConnections(f)
 	files, _ := s.db.ListAuditFiles(f)
 	alarms, _ := s.db.ListAuditAlarms(f)
-	if conns == nil {
-		conns = []*db.AuditConnection{}
-	}
-	if files == nil {
-		files = []*db.AuditFile{}
-	}
-	if alarms == nil {
-		alarms = []*db.AuditAlarm{}
-	}
+	conns = nonNil(conns)
+	files = nonNil(files)
+	alarms = nonNil(alarms)
 	numberRows(view, len(conns), conns, func(a *db.AuditConnection, id int64) { a.ID = id })
 	numberRows(view, len(files), files, func(a *db.AuditFile, id int64) { a.ID = id })
 	numberRows(view, len(alarms), alarms, func(a *db.AuditAlarm, id int64) { a.ID = id })

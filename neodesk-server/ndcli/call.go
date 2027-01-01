@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // buildRequest turns a command and its options into a request. stdin
@@ -192,11 +194,7 @@ func typedValue(f Flag, values []string) (any, error) {
 	case "list":
 		out := []string{}
 		for _, v := range values {
-			for _, part := range strings.Split(v, ",") {
-				if p := strings.TrimSpace(part); p != "" {
-					out = append(out, p)
-				}
-			}
+			out = append(out, textlist.Split(v)...)
 		}
 		return out, nil
 	case "json":

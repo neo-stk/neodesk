@@ -308,7 +308,7 @@ func TestWorkflowMessageNeedsDeviceRespond(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, actor := range []string{"bob", fleetSchedulePrefix + "bob"} {
-		output, _, _ := d.srv.runWorkflow(nil, actor, wf, g, "", false)
+		output, _, _ := d.srv.runWorkflow(nil, actor, wf, g, "", false, nil)
 		if !strings.Contains(output, "not shown on the devices: bob may not message devices") {
 			t.Fatalf("run as %s: %s", actor, output)
 		}
@@ -420,7 +420,7 @@ func TestCancelThatWithdrewNothingSaysSo(t *testing.T) {
 		action string
 	}{
 		"ended meanwhile": {func(store db.ResponseStore, id string) error {
-			_, err := store.FinishResponseAction(id, db.ResponseDone, "", "", "", responseTime(time.Now()))
+			_, err := store.FinishResponseAction(id, db.ResponseDone, "", "", "", httpx.ISOTime(time.Now()))
 			return err
 		}, http.StatusConflict, db.ResponseDone},
 		"database refuses": {func(db.ResponseStore, string) error { return errors.New("database is locked") }, http.StatusInternalServerError, db.ResponsePending},
@@ -525,7 +525,7 @@ func TestFinishedActionsArePrunedAfter90Days(t *testing.T) {
 	if _, err := store.FinishResponseAction(old.ActionID, db.ResponseDone, "", "", "", longAgo); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.FinishResponseAction(recent.ActionID, db.ResponseDone, "", "", "", responseTime(time.Now())); err != nil {
+	if _, err := store.FinishResponseAction(recent.ActionID, db.ResponseDone, "", "", "", httpx.ISOTime(time.Now())); err != nil {
 		t.Fatal(err)
 	}
 	d.srv.sweepResponse(time.Now())

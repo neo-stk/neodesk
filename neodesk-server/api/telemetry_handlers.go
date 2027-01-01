@@ -227,12 +227,10 @@ func percent(v *float64) *float64 {
 // rate is a value from 0 up (a rate in bits per second, as peer_metrics
 // holds it, or a time), or nil.
 func rate(bitsPerSecond *float64) *float64 {
-	v := bitsPerSecond
-	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) || *v < 0 {
+	if bitsPerSecond == nil || math.IsNaN(*bitsPerSecond) || math.IsInf(*bitsPerSecond, 0) || *bitsPerSecond < 0 {
 		return nil
 	}
-	bits := *v
-	return &bits
+	return bitsPerSecond
 }
 
 // savePeerUsage adds the metrics of a telemetry heartbeat to the device's
@@ -419,7 +417,7 @@ func (s *Server) handleGetPeerTelemetry(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	out := map[string]any{"device_id": deviceID, "schema": 1, "snapshots": snapshots}
-	if reason := s.fleetRestriction(deviceID); reason != "" {
+	if reason := s.FleetRestriction(deviceID); reason != "" {
 		out["fleet_restriction"] = reason
 	}
 	if !peerPaused(peer) {
@@ -488,7 +486,7 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 		return
 	}
 	if command != "collect.metrics" {
-		if reason := s.fleetRestriction(deviceID); reason != "" {
+		if reason := s.FleetRestriction(deviceID); reason != "" {
 			writeFleetRestriction(w, reason)
 			return
 		}

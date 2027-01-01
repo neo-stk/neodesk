@@ -57,7 +57,7 @@ func TestAWaitingCompanionGetsItsPasswordAfterTheYes(t *testing.T) {
 	if password["waits_for_administrator"] != true || password["state"] != db.DevicePasswordPending || access["waits_for_administrator"] != true {
 		t.Fatalf("the reads don't say that the computer waits: %v %v", password, access)
 	}
-	if got := srv.fleetRestriction(deviceID); got != fleetWaits {
+	if got := srv.FleetRestriction(deviceID); got != fleetWaits {
 		t.Fatalf("tasks: %q", got)
 	}
 
@@ -79,7 +79,7 @@ func TestAWaitingCompanionGetsItsPasswordAfterTheYes(t *testing.T) {
 	password, access = reads()
 	_, one := password["waits_for_administrator"]
 	_, other := access["waits_for_administrator"]
-	if one || other || srv.fleetRestriction(deviceID) != "" {
-		t.Fatalf("still waiting after the yes: %v %v %q", password, access, srv.fleetRestriction(deviceID))
+	if one || other || srv.FleetRestriction(deviceID) != "" {
+		t.Fatalf("still waiting after the yes: %v %v %q", password, access, srv.FleetRestriction(deviceID))
 	}
 }

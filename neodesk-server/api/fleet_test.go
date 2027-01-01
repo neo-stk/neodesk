@@ -1044,7 +1044,7 @@ func TestCompanionUnderBothProductNames(t *testing.T) {
 		}
 	}
 	for device, want := range map[string]string{"COMPOLD01": fleetUpdateNeeded, "COMPNEW01": fleetUpdateNeeded, "DESKTOP01": ""} {
-		if got := srv.fleetRestriction(device); got != want {
+		if got := srv.FleetRestriction(device); got != want {
 			t.Errorf("%s: restriction %q, want %q", device, got, want)
 		}
 	}
@@ -1499,10 +1499,10 @@ func TestFleetRetryIsAtomicAcrossServers(t *testing.T) {
 	runB := *runsA[0]
 	targets, _ := srv.fleetRetryTargets(task)
 
-	if err := srv.retryFleetRun("server-a", task, runsA[0], targets); err != nil {
+	if err := srv.retryFleetRun(task, runsA[0], targets); err != nil {
 		t.Fatalf("first retry failed: %v", err)
 	}
-	if err := srv.retryFleetRun("server-b", task, &runB, targets); err == nil {
+	if err := srv.retryFleetRun(task, &runB, targets); err == nil {
 		t.Fatalf("second concurrent retry succeeded")
 	}
 	got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand)
@@ -1526,7 +1526,7 @@ func TestFleetRetryIsAtomicAcrossServers(t *testing.T) {
 	if queued, _, err := srv.runFleetTask("test", task, "", targets); err != nil || queued != 1 {
 		t.Fatalf("second start: %d %v", queued, err)
 	}
-	if err := srv.retryFleetRun("server-a", task, failed[0], targets); err == nil {
+	if err := srv.retryFleetRun(task, failed[0], targets); err == nil {
 		t.Error("the retry was sent beside the later run")
 	}
 	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 1 {

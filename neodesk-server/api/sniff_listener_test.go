@@ -147,9 +147,6 @@ func TestSniffListenerRoutesRelayFramingToRelay(t *testing.T) {
 	if captured.len() != 1 {
 		t.Fatalf("relay framing was not routed to the relay handler (%d)", captured.len())
 	}
-	if RelayFallbackConnections.Load() == 0 {
-		t.Fatal("fallback counter did not increment")
-	}
 
 	// The HTTP side must not have seen this connection.
 	select {

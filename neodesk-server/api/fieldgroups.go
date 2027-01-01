@@ -28,15 +28,10 @@ func (s *Server) SetDeviceFields(fields *devicefields.Service) {
 	s.deviceFields.Store(fields)
 }
 
-// fields is the device fields service, nil when the console gave none.
-func (s *Server) fields() *devicefields.Service {
-	return s.deviceFields.Load()
-}
-
 // fieldGroupMembers are the devices of candidates that a field group's
 // filter takes in. A failed read takes in none.
 func (s *Server) fieldGroupMembers(ctx context.Context, filter string, candidates []string) ([]string, error) {
-	fields := s.fields()
+	fields := s.deviceFields.Load()
 	if fields == nil || strings.TrimSpace(filter) == "" || len(candidates) == 0 {
 		return nil, nil
 	}
@@ -55,7 +50,7 @@ func (s *Server) fieldViewer(r *http.Request) *devicefields.Viewer {
 		AllOrgs:    auth.IsServerLevel(role),
 	}
 	v.ManageServer = v.Edit && (v.AllOrgs || s.roleHolds(role, auth.PermServerConfig))
-	fields := s.fields()
+	fields := s.deviceFields.Load()
 	if fields == nil {
 		return v
 	}
@@ -72,7 +67,7 @@ func (s *Server) fieldViewer(r *http.Request) *devicefields.Viewer {
 // it doesn't see.
 func (s *Server) fieldFilterView(r *http.Request, viewer **devicefields.Viewer, filter string) (text string, list []string, hidden int) {
 	list = []string{}
-	fields := s.fields()
+	fields := s.deviceFields.Load()
 	if fields == nil {
 		conds, _ := devicefields.ParseGroupFilter(filter)
 		return "", list, len(conds)
@@ -122,7 +117,7 @@ func (s *Server) checkFieldGroupFilter(r *http.Request, submitted any, existing 
 		return "", err
 	}
 	text := devicefields.GroupFilterText(conds)
-	fields := s.fields()
+	fields := s.deviceFields.Load()
 	if existing != nil && existing.SourceType == devicefields.GroupSource && existing.TagFilter != "" {
 		if text == existing.TagFilter {
 			return text, nil

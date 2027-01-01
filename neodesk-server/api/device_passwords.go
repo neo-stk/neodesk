@@ -699,9 +699,7 @@ func (s *Server) handleBulkDevicePasswords(w http.ResponseWriter, r *http.Reques
 		set++
 		done = append(done, id)
 	}
-	if done == nil {
-		done = []string{}
-	}
+	done = nonNil(done)
 	writeJSON(w, http.StatusOK, map[string]any{"set": set, "outside_scope": outside, "stock": cannot, "devices": done})
 }
 

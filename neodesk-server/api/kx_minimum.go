@@ -90,9 +90,6 @@ func (s *Server) keyExchangeAnswer() (keyExchangeAnswer, error) {
 		return answer, err
 	}
 	for _, p := range peers {
-		if p == nil || p.SoftDeleted {
-			continue
-		}
 		entry, ok := seen[p.ID]
 		if !ok {
 			answer.UnseenDevicesCount++
@@ -191,14 +188,8 @@ func ApplyMinKxVersion(cfg *config.Config, store interface{ GetConfig(string) (s
 	v, err := strconv.ParseUint(raw, 10, 32)
 	if err != nil || v > uint64(crypto.KxVersionLatest) {
 		cfg.SetMinKxVersion(crypto.KxVersionLatest)
-		return crypto.KxVersionLatest, &unknownMinKxVersion{raw: raw}
+		return crypto.KxVersionLatest, fmt.Errorf("the stored value %q is not a version this server speaks, its newest one, %d, is the minimum", raw, crypto.KxVersionLatest)
 	}
 	cfg.SetMinKxVersion(uint32(v))
 	return uint32(v), nil
-}
-
-type unknownMinKxVersion struct{ raw string }
-
-func (e *unknownMinKxVersion) Error() string {
-	return fmt.Sprintf("the stored value %q is not a version this server speaks, its newest one, %d, is the minimum", e.raw, crypto.KxVersionLatest)
 }

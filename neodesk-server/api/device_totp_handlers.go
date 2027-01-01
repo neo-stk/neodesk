@@ -37,13 +37,6 @@ func (s *Server) isDeviceToken(deviceID, token string) bool {
 	return err == nil && dt != nil && dt.Status == db.TokenStatusActive && dt.PeerID == deviceID
 }
 
-func deviceTokenPeerID(s *Server, deviceID, token string) (string, bool) {
-	if !s.hasBoundActiveDeviceToken(deviceID, token) {
-		return "", false
-	}
-	return deviceID, true
-}
-
 // POST /api/devices/self/totp
 //
 // Device credentials and TOTP codes are accepted only in the JSON body. Query
@@ -64,7 +57,7 @@ func (s *Server) handleDeviceSelfTOTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
-	if _, ok := deviceTokenPeerID(s, body.DeviceID, body.DeviceToken); !ok {
+	if !s.hasBoundActiveDeviceToken(body.DeviceID, body.DeviceToken) {
 		http.Error(w, "invalid device token", http.StatusForbidden)
 		return
 	}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -19,8 +20,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-// Validation limits and value sets mirror the Node.js RustDesk client API
-// (web-nodejs/routes/rustdesk-api.routes.js) for behavioural parity.
 const (
 	maxIDLen       = 32
 	maxHostnameLen = 256
@@ -224,7 +223,7 @@ func (s *Server) handleAuditConnPost(w http.ResponseWriter, r *http.Request) {
 		HostUUID:  truncStr(coerceStr(body["host_uuid"]), maxIDLen),
 		PeerID:    truncStr(coerceStr(body["peer_id"]), maxIDLen),
 		PeerName:  truncStr(coerceStr(body["peer_name"]), maxHostnameLen),
-		Action:    truncStr(defaultStr(coerceStr(body["action"]), "connect"), 32),
+		Action:    truncStr(cmp.Or(coerceStr(body["action"]), "connect"), 32),
 		ConnType:  connType,
 		SessionID: truncStr(coerceStr(body["session_id"]), 64),
 		IP:        ip,
@@ -276,7 +275,7 @@ func (s *Server) handleAuditConnGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	numberRows(view, total-offset, rows, func(a *db.AuditConnection, id int64) { a.ID = id })
-	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilConn(rows), "total": total})
+	writeJSON(w, http.StatusOK, map[string]any{"data": nonNil(rows), "total": total})
 }
 
 // ── Audit: File Transfers ─────────────────────────────────────────────
@@ -366,7 +365,7 @@ func (s *Server) handleAuditFileGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	numberRows(view, total-offset, rows, func(a *db.AuditFile, id int64) { a.ID = id })
-	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilFile(rows), "total": total})
+	writeJSON(w, http.StatusOK, map[string]any{"data": nonNil(rows), "total": total})
 }
 
 // ── Audit: Security Alarms ────────────────────────────────────────────
@@ -591,7 +590,7 @@ func (s *Server) handleAuditAlarmGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	numberRows(view, total-offset, rows, func(a *db.AuditAlarm, id int64) { a.ID = id })
-	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilAlarm(rows), "total": total})
+	writeJSON(w, http.StatusOK, map[string]any{"data": nonNil(rows), "total": total})
 }
 
 // ── Server / Peer Keys ────────────────────────────────────────────────
@@ -637,37 +636,6 @@ func (s *Server) handlePeerKey(w http.ResponseWriter, r *http.Request) {
 		resp["pk"] = base64.StdEncoding.EncodeToString(peer.PK)
 	}
 	writeJSON(w, http.StatusOK, resp)
-}
-
-// ── Helpers for empty-slice JSON ([] instead of null) ─────────────────
-
-func emptyIfNilConn(v []*db.AuditConnection) []*db.AuditConnection {
-	if v == nil {
-		return []*db.AuditConnection{}
-	}
-	return v
-}
-
-func emptyIfNilFile(v []*db.AuditFile) []*db.AuditFile {
-	if v == nil {
-		return []*db.AuditFile{}
-	}
-	return v
-}
-
-func emptyIfNilAlarm(v []*db.AuditAlarm) []*db.AuditAlarm {
-	if v == nil {
-		return []*db.AuditAlarm{}
-	}
-	return v
-}
-
-// defaultStr returns def when s is empty.
-func defaultStr(s, def string) string {
-	if s == "" {
-		return def
-	}
-	return s
 }
 
 // intOf is a JSON number that is a whole number as an int, 0 for anything

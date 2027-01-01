@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -159,15 +160,7 @@ func unitBusy(state string) bool {
 
 func (a OSAccess) restartPackages() []string {
 	b, _ := os.ReadFile(a.Root + osRebootFlag + ".pkgs")
-	seen := map[string]bool{}
-	pkgs := []string{}
-	for _, p := range strings.Fields(string(b)) {
-		if !seen[p] {
-			seen[p] = true
-			pkgs = append(pkgs, p)
-		}
-	}
-	return pkgs
+	return append([]string{}, textlist.Unique(strings.Fields(string(b)))...)
 }
 
 func readOSRestartHold(ownDir string) *OSRestartHold {

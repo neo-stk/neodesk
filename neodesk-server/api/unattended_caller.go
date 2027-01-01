@@ -150,9 +150,7 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "policy_invalid"})
 		return
 	}
-	if operators == nil {
-		operators = []string{}
-	}
+	operators = nonNil(operators)
 	policy, err := s.db.GetAccessPolicy(device)
 	if err != nil && !db.IsNoRows(err) {
 		log.Printf("[unattended] access policy of %s: %v", device, err)

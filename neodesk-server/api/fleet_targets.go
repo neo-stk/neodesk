@@ -28,10 +28,11 @@ const (
 
 func isCompanionSKU(sku string) bool { return sku == companionSKU || sku == oldCompanionSKU }
 
-// fleetRestriction returns the reason a device cannot receive fleet work.
+// FleetRestriction returns the reason a device cannot receive fleet work, ""
+// when it can.
 // A legacy identity can identify an incoming-only build but only a verified
 // heartbeat can affirm that a device is managed.
-func (s *Server) fleetRestriction(deviceID string) string {
+func (s *Server) FleetRestriction(deviceID string) string {
 	return restrictionOf(s.verifiedIdentity(deviceID), func() *db.TelemetrySnapshot {
 		snapshot, err := s.db.GetTelemetrySnapshot(deviceID, "identity")
 		if err != nil {
@@ -41,7 +42,7 @@ func (s *Server) fleetRestriction(deviceID string) string {
 	})
 }
 
-// restrictionOf is fleetRestriction of a device's verified identity;
+// restrictionOf is FleetRestriction of a device's verified identity;
 // reported reads its legacy identity snapshot when the verified one names
 // no product.
 func restrictionOf(identity verifiedDeviceIdentity, reported func() *db.TelemetrySnapshot) string {
@@ -399,7 +400,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 			continue
 		}
 		if !opt.keepCompanions {
-			if reason := s.fleetRestriction(p.id); reason != "" {
+			if reason := s.FleetRestriction(p.id); reason != "" {
 				if p.explicit {
 					restricted = append(restricted, p.id)
 					reasons[reason] = append(reasons[reason], p.id)
@@ -548,7 +549,7 @@ func (s *Server) fleetFieldTarget(r *http.Request, token, condition string) ([]s
 		}
 		return &fleetTargetError{status: http.StatusBadRequest, message: ref.English, code: "device_field_" + ref.Code, names: []string{token}}
 	}
-	fields := s.fields()
+	fields := s.deviceFields.Load()
 	if fields == nil {
 		return nil, &fleetTargetError{status: http.StatusBadRequest, message: "Unknown devices or groups: " + token, code: "unknown_targets", names: []string{token}}
 	}
@@ -586,7 +587,7 @@ func (s *Server) maskFleetTargets(r *http.Request, text string) (masked string, 
 		return text, nil
 	}
 	var all, visible []*devicefields.Field
-	if fields := s.fields(); fields == nil {
+	if fields := s.deviceFields.Load(); fields == nil {
 		err = errors.New("the device fields are not available")
 	} else if all, err = fields.Fields(context.Background()); err == nil {
 		viewer := &devicefields.Viewer{AllOrgs: true}

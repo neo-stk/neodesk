@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // A workflow's event trigger starts a run when an alert is raised about
@@ -127,7 +128,7 @@ func eventTriggerProblem(n *wfNode) string {
 				return "the Wazuh level is 0 to 15"
 			}
 		}
-		for _, id := range wfChannelIDs(n.Config["wazuh_rule_ids"]) {
+		for _, id := range textlist.Split(n.Config["wazuh_rule_ids"]) {
 			if _, err := strconv.Atoi(id); err != nil {
 				return "Wazuh rules are named by their numbers"
 			}
@@ -172,7 +173,7 @@ func eventMatches(n *wfNode, ev WorkflowEvent) bool {
 				return false
 			}
 		}
-		if ids := wfChannelIDs(n.Config["wazuh_rule_ids"]); len(ids) > 0 {
+		if ids := textlist.Split(n.Config["wazuh_rule_ids"]); len(ids) > 0 {
 			for _, id := range ids {
 				if id == ev.WazuhRuleID {
 					return true
@@ -284,15 +285,13 @@ func (s *Server) startEventRun(wf *db.FleetWorkflow, g *wfGraph, n *wfNode, ev W
 		return false, err == nil, err
 	}
 	e := ev
-	output, ids, problems := s.runWorkflowFor(nil, actor, wf, g, n.ID, false, &e)
+	output, ids, problems := s.runWorkflow(nil, actor, wf, g, n.ID, false, &e)
 	run.Status = "ok"
 	if len(problems) > 0 {
 		run.Status = "problems"
 		log.Printf("[fleet] workflow %d started by an alert: %s", wf.ID, strings.Join(problems, "; "))
 	}
-	if ids == nil {
-		ids = []int64{}
-	}
+	ids = nonNil(ids)
 	taskIDs, _ := json.Marshal(ids)
 	run.Output, run.TaskIDs = output, string(taskIDs)
 	if err := fleet.FinishFleetEventRun(run); err != nil {

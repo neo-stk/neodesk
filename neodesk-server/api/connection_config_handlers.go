@@ -121,19 +121,12 @@ func (s *Server) handleSetConnectionConfig(w http.ResponseWriter, r *http.Reques
 		s.auditLog.Log("connection_config_changed", s.eventActor(r), "connection_config", map[string]string{
 			"mode":                       next.Mode,
 			"p2p_fallback_ms":            strconv.Itoa(next.P2PFallbackMs),
-			"same_nat_relay":             formatBool(next.SameNATRelay),
-			"allow_shared_nat_initiator": formatBool(next.AllowSharedNATInitiator),
-			"logged_in_only_initiator":   formatBool(next.LoggedInOnlyInitiator),
-			"operator_only_outbound":     formatBool(next.OperatorOnlyOutbound),
+			"same_nat_relay":             strconv.FormatBool(next.SameNATRelay),
+			"allow_shared_nat_initiator": strconv.FormatBool(next.AllowSharedNATInitiator),
+			"logged_in_only_initiator":   strconv.FormatBool(next.LoggedInOnlyInitiator),
+			"operator_only_outbound":     strconv.FormatBool(next.OperatorOnlyOutbound),
 		})
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"config": next})
-}
-
-func formatBool(value bool) string {
-	if value {
-		return "true"
-	}
-	return "false"
 }

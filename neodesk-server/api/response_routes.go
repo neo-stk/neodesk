@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // The routes of the response actions (docs/device-response.md). A block
@@ -67,7 +68,7 @@ func (s *Server) responseGuard() ResponseGuard {
 // "wazuh_manager" when it is a connected Wazuh manager's host.
 func (s *Server) protectedReasons(ctx context.Context, peer *db.Peer) []string {
 	var reasons []string
-	ip := peerAddress(peer.IP)
+	ip := clientaddr.ParseIP(peer.IP)
 	if host, err := os.Hostname(); err == nil && sameHostName(host, peer.Hostname) {
 		reasons = append(reasons, "neodesk_server")
 	} else if ip != nil && (ip.IsLoopback() || localAddress(ip)) {
@@ -101,15 +102,6 @@ func (s *Server) protectedReasons(ctx context.Context, peer *db.Peer) []string {
 	}
 	slices.Sort(reasons)
 	return reasons
-}
-
-// peerAddress is the address of a device's last contact, without a port.
-func peerAddress(v string) net.IP {
-	v = strings.TrimSpace(v)
-	if host, _, err := net.SplitHostPort(v); err == nil {
-		v = host
-	}
-	return net.ParseIP(strings.Trim(v, "[]"))
 }
 
 // localAddress reports whether ip is an address of this host.
@@ -161,7 +153,7 @@ func (s *Server) responseCapabilities(deviceID string) map[string]any {
 func reportedBefore(reportAt, since string) bool {
 	at, err := time.Parse(time.RFC3339Nano, reportAt)
 	from, ferr := time.Parse(time.RFC3339Nano, since)
-	// The report's time has milliseconds (responseTime), the state's more: a
+	// The report's time has milliseconds (httpx.ISOTime), the state's more: a
 	// report within the same millisecond isn't from before it
 	return err != nil || ferr != nil || at.Before(from.Truncate(time.Millisecond))
 }
@@ -336,7 +328,7 @@ func (s *Server) handleGetPeerResponse(w http.ResponseWriter, r *http.Request) {
 		state["report_at"] = timeOrNull(st.ReportAt)
 		state["block_on_device"] = blockOnDevice(st, s.responseCapabilities(id)["block_sessions"] == "device")
 	}
-	orgs, err := s.deviceOrgs(id)
+	orgs, err := s.db.DeviceOrgIDs(id)
 	if err != nil {
 		writeInternalError(w, err, "DeviceMembershipsOf")
 		return
@@ -358,9 +350,7 @@ func (s *Server) handleGetPeerResponse(w http.ResponseWriter, r *http.Request) {
 		allow, allowVersion = []allowEntry{}, ""
 	}
 	protected := s.protectedReasons(r.Context(), peer)
-	if protected == nil {
-		protected = []string{}
-	}
+	protected = nonNil(protected)
 	writeJSON(w, http.StatusOK, map[string]any{"device_id": id, "capabilities": s.responseCapabilities(id),
 		"state": state, "allow": allow, "allow_version": allowVersion, "protected": protected, "actions": list,
 		"rollback_minutes": int(ResponseRollbackWindow / time.Minute)})
@@ -484,7 +474,7 @@ func (s *Server) handlePostPeerResponse(w http.ResponseWriter, r *http.Request) 
 	s.responseAudit(ResponseAuditEvent{Actor: actorFromCtx(r), DeviceID: id, Action: "device_response_requested",
 		Details: auditLine("Response action "+kind+" on "+id+" requested", fields...), IP: s.remoteIP(r)})
 	s.publishResponse("requested", id, kind, action.ActionID, action.Status, action.Code)
-	orgs, _ := s.deviceOrgs(action.DeviceID)
+	orgs, _ := s.db.DeviceOrgIDs(action.DeviceID)
 	writeJSON(w, http.StatusAccepted, map[string]any{"action": responseActionView(action, orgs),
 		"capabilities": s.responseCapabilities(id)})
 }
@@ -564,7 +554,7 @@ func (s *Server) handleCancelPeerResponse(w http.ResponseWriter, r *http.Request
 	s.responseAudit(ResponseAuditEvent{Actor: actorFromCtx(r), DeviceID: id, Action: "device_response_requested",
 		Details: auditLine("Response action "+a.Kind+" on "+id+" cancelled", "action=cancel", "cancels="+a.Kind,
 			"action_id="+a.ActionID, "status="+db.ResponseDone), IP: s.remoteIP(r)})
-	orgs, _ := s.deviceOrgs(id)
+	orgs, _ := s.db.DeviceOrgIDs(id)
 	writeJSON(w, http.StatusOK, map[string]any{"action": responseActionView(a, orgs)})
 }
 
@@ -589,7 +579,8 @@ func (s *Server) auditResponseEnded(action *db.ResponseAction) {
 }
 
 // auditResponseReleased writes the audit entry of a block or isolation
-// that ended without a person.
+// that ended without a person: by the device (reason as released_by) or at
+// its set time.
 func (s *Server) auditResponseReleased(deviceID, part, reason string, revision int64) {
 	release := db.ResponseRelease
 	if part == db.ResponseBlockSessions {

@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/textlist"
 )
 
 // PostgreSQL implementation of PanelGroupStore (see panel_groups.go).
@@ -66,7 +68,7 @@ func (pg *PostgresDB) SetDeviceGroupPeers(groupGUID string, peerIDs []string) er
 	if _, err := tx.Exec(ctx, `DELETE FROM device_group_members WHERE device_group_id = $1`, id); err != nil {
 		return err
 	}
-	for _, peerID := range dedupeStrings(peerIDs) {
+	for _, peerID := range textlist.Unique(peerIDs) {
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO device_group_members (device_group_id, peer_id) VALUES ($1, $2)`, id, peerID); err != nil {
 			return err
@@ -92,7 +94,7 @@ func (pg *PostgresDB) SetDeviceManualGroup(peerID string, groupGUIDs []string, c
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('device_group_members:' || $1, 0))`, peerID); err != nil {
 		return err
 	}
-	allGUIDs := dedupeStrings(append(groupGUIDs[:len(groupGUIDs):len(groupGUIDs)], chosen))
+	allGUIDs := textlist.Unique(append(groupGUIDs[:len(groupGUIDs):len(groupGUIDs)], chosen))
 	if len(allGUIDs) > 0 {
 		if _, err := tx.Exec(ctx, `DELETE FROM device_group_members WHERE peer_id = $1 AND device_group_id IN (SELECT id FROM device_groups WHERE guid = ANY($2))`, peerID, allGUIDs); err != nil {
 			return err
@@ -182,7 +184,7 @@ func (pg *PostgresDB) SetDeviceGroupACL(groupGUID string, acl *DeviceGroupACL) e
 		return err
 	}
 	if acl != nil {
-		for _, username := range dedupeStrings(acl.AllowedUsers) {
+		for _, username := range textlist.Unique(acl.AllowedUsers) {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO device_group_user_access (device_group_id, user_id)
 				SELECT $1, id FROM users WHERE username = $2
@@ -190,7 +192,7 @@ func (pg *PostgresDB) SetDeviceGroupACL(groupGUID string, acl *DeviceGroupACL) e
 				return err
 			}
 		}
-		for _, guid := range dedupeStrings(acl.AllowedUserGroups) {
+		for _, guid := range textlist.Unique(acl.AllowedUserGroups) {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO device_group_user_group_access (device_group_id, user_group_id)
 				SELECT $1, id FROM user_groups WHERE guid = $2
@@ -334,7 +336,7 @@ func (pg *PostgresDB) SetUserPeerGrants(userID int64, peerIDs []string) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM user_peer_grants WHERE user_id = $1`, userID); err != nil {
 		return err
 	}
-	for _, peerID := range dedupeStrings(peerIDs) {
+	for _, peerID := range textlist.Unique(peerIDs) {
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO user_peer_grants (user_id, peer_id) VALUES ($1, $2)`, userID, peerID); err != nil {
 			return err

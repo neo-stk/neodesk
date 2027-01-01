@@ -28,6 +28,22 @@ func EntryIP(entry string) string {
 	return ""
 }
 
+// ParseIP reads an address as devices report it: "1.2.3.4",
+// "1.2.3.4:5678", "[::1]:5678", "::ffff:1.2.3.4". nil for anything else.
+func ParseIP(text string) net.IP {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil
+	}
+	if ip := net.ParseIP(text); ip != nil {
+		return ip
+	}
+	if host, _, err := net.SplitHostPort(text); err == nil {
+		return net.ParseIP(strings.Trim(host, "[]"))
+	}
+	return net.ParseIP(strings.Trim(text, "[]"))
+}
+
 // Forwarded returns the entries of every X-Forwarded-For line of h in
 // order, trimmed, without empty ones.
 func Forwarded(h http.Header) []string {

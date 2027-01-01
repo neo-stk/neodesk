@@ -53,14 +53,6 @@ func (w *secureHTTPResponseWriter) Write(data []byte) (int, error) {
 	return w.body.Write(data)
 }
 
-// SealedRequests opens the API requests the apps seal and seals next's answers
-// to them. The console wraps its pipeline in it: an app whose API address is
-// the console's port signs in there, with a token only the console knows, and
-// the server's API has the keys. Every other request passes as it is.
-func (s *Server) SealedRequests(next http.Handler) http.Handler {
-	return s.secureEnvelopeMiddleware(next)
-}
-
 // openCall opens the envelope of an API call with JSON or nothing in it.
 func (s *Server) openCall(deviceID string, raw []byte, call sealedCall) (*openedTelemetryEnvelope, error) {
 	envelopeRaw := json.RawMessage(raw)
@@ -101,7 +93,11 @@ func (s *Server) openUpload(deviceID string, raw []byte, call sealedCall) (*open
 	return s.openEnvelope(deviceID, envelope, call)
 }
 
-func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
+// SealedRequests opens the API requests the apps seal and seals next's answers
+// to them. The console wraps its pipeline in it: an app whose API address is
+// the console's port signs in there, with a token only the console knows, and
+// the server's API has the keys. Every other request passes as it is.
+func (s *Server) SealedRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(secureHTTPEnvelopeHeader) != "1" {
 			next.ServeHTTP(w, r)

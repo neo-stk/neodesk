@@ -47,9 +47,7 @@ func (s *Server) handleUserGroupsGet(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "ListUserGroups")
 		return
 	}
-	if rows == nil {
-		rows = []*db.UserGroup{}
-	}
+	rows = nonNil(rows)
 	writeJSON(w, http.StatusOK, map[string]any{"data": rows, "total": len(rows)})
 }
 
@@ -78,19 +76,6 @@ func (s *Server) handleUserGroupsPost(w http.ResponseWriter, r *http.Request) {
 }
 
 // ── Device Groups ─────────────────────────────────────────────────────
-
-// handleDeviceGroupsGet lists device groups. Auth enforced by route wrapper.
-func (s *Server) handleDeviceGroupsGet(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.ListDeviceGroups()
-	if err != nil {
-		writeInternalError(w, err, "ListDeviceGroups")
-		return
-	}
-	if rows == nil {
-		rows = []*db.DeviceGroup{}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"data": rows, "total": len(rows)})
-}
 
 // handleDeviceGroupsPost creates a device group. Auth enforced by route wrapper.
 func (s *Server) handleDeviceGroupsPost(w http.ResponseWriter, r *http.Request) {
@@ -232,10 +217,6 @@ func (s *Server) handleStrategiesPost(w http.ResponseWriter, r *http.Request) {
 // handleStrategiesDelete removes a strategy by GUID.
 func (s *Server) handleStrategiesDelete(w http.ResponseWriter, r *http.Request) {
 	guid := truncStr(r.PathValue("guid"), maxGUIDLen)
-	if guid == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "guid is required"})
-		return
-	}
 	existing, err := s.db.GetStrategy(guid)
 	if err != nil {
 		writeInternalError(w, err, "GetStrategy")

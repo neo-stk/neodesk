@@ -798,7 +798,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/server-key", s.handleServerKey)
 	mux.HandleFunc("GET /api/server-key/fingerprint", s.handleServerKeyFingerprint)
 	mux.HandleFunc("GET /api/software", s.handleClientSoftware)
-	mux.HandleFunc("GET /api/software/client-download-link", s.handleClientSoftwareDownloadLink)
+	mux.HandleFunc("GET /api/software/client-download-link", s.handleClientSoftware)
 	mux.HandleFunc("GET /api/user/group", s.handleClientUserGroup)
 	mux.HandleFunc("GET /api/user-groups", s.requirePermission(auth.PermUserView, s.handleUserGroupsGet))
 	mux.HandleFunc("POST /api/user-groups", s.requirePanelAdmin(s.handleUserGroupsPost))
@@ -1245,8 +1245,6 @@ func (s *Server) Stop() {
 	log.Printf("[api] Stopped")
 }
 
-// --- Middleware ---
-
 // --- Handlers ---
 
 // handleHealth returns a minimal liveness payload.
@@ -1306,21 +1304,19 @@ func (s *Server) handleHealthDetail(w http.ResponseWriter, r *http.Request) {
 	if s.timeSync != nil {
 		payload["clock_synced"] = s.timeSync.IsSynced()
 	}
-	if s.cfg != nil {
-		connection := s.cfg.ConnectionSettings()
-		payload["connection"] = map[string]any{
-			"p2p_first":                  connection.P2PFirst,
-			"always_use_relay":           connection.AlwaysUseRelay,
-			"p2p_fallback_ms":            connection.P2PFallbackMs,
-			"same_nat_relay":             connection.SameNATRelay,
-			"allow_shared_nat_initiator": connection.AllowSharedNATInitiator,
-			"logged_in_only_initiator":   connection.LoggedInOnlyInitiator,
-			"operator_only_outbound":     connection.OperatorOnlyOutbound,
-			"relay_servers":              s.cfg.RelayServers,
-			// The console's viewer refuses a device that offers an older
-			// key exchange version (kx_minimum.go)
-			"min_kx_version": s.cfg.MinKxVersion(),
-		}
+	connection := s.cfg.ConnectionSettings()
+	payload["connection"] = map[string]any{
+		"p2p_first":                  connection.P2PFirst,
+		"always_use_relay":           connection.AlwaysUseRelay,
+		"p2p_fallback_ms":            connection.P2PFallbackMs,
+		"same_nat_relay":             connection.SameNATRelay,
+		"allow_shared_nat_initiator": connection.AllowSharedNATInitiator,
+		"logged_in_only_initiator":   connection.LoggedInOnlyInitiator,
+		"operator_only_outbound":     connection.OperatorOnlyOutbound,
+		"relay_servers":              s.cfg.RelayServers,
+		// The console's viewer refuses a device that offers an older
+		// key exchange version (kx_minimum.go)
+		"min_kx_version": s.cfg.MinKxVersion(),
 	}
 	writeJSON(w, http.StatusOK, payload)
 }
@@ -1965,10 +1961,8 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 	// CDAP revocation: send revoke message and disconnect CDAP device.
 	if revoke && s.cdapGw != nil {
-		if err := s.cdapRevoke(r.Context(), id, "revoked via panel"); err != nil {
-			// Not an error — device may not be CDAP-connected
-			_ = err
-		}
+		// An error only says that the device is not connected over CDAP
+		_ = s.cdapRevoke(r.Context(), id, "revoked via panel")
 	} else if hard {
 		s.cdapGone(r.Context(), id)
 	}
@@ -2527,9 +2521,7 @@ func (s *Server) handlePeerConnectionSessions(w http.ResponseWriter, r *http.Req
 		writeInternalError(w, err, "ListPeerConnectionSessions")
 		return
 	}
-	if sessions == nil {
-		sessions = []*db.PeerConnectionSession{}
-	}
+	sessions = nonNil(sessions)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"peer_id":  id,
@@ -3151,10 +3143,6 @@ func (s *Server) canReadPoliciesOf(r *http.Request, orgIDs []string) bool {
 
 func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "peer ID required"})
-		return
-	}
 
 	// The device's organization, "" for none, and the connection mode and
 	// operators its organizations set together: the console says from them
@@ -3225,10 +3213,6 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSaveAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "peer ID required"})
-		return
-	}
 
 	var body struct {
 		UnattendedEnabled bool   `json:"unattended_enabled"`
@@ -3323,10 +3307,6 @@ func (s *Server) handleSaveAccessPolicy(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleDeleteAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "peer ID required"})
-		return
-	}
 
 	if err := s.db.DeleteAccessPolicy(id); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "failed to delete access policy"})

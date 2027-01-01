@@ -148,8 +148,6 @@ type responseRuntime struct {
 	guard  atomic.Pointer[responseGuardHolder]
 	// endpoints gives the server's public endpoints (SetResponseEndpoints)
 	endpoints atomic.Pointer[func() (ResponseEndpoints, bool)]
-	// adopted counts the states taken from devices' reports
-	adopted atomic.Int64
 	// pruned is when finished actions were last pruned (unix nanoseconds)
 	pruned   atomic.Int64
 	audit    atomic.Pointer[func(ResponseAuditEvent)]
@@ -174,9 +172,6 @@ func newResponseActionID() (string, error) {
 	}
 	return hex.EncodeToString(b[:]), nil
 }
-
-// responseTime is a time as the device protocol writes it.
-func responseTime(t time.Time) string { return httpx.ISOTime(t) }
 
 // plainText checks a text for the device: within max characters, valid
 // UTF-8, no format characters (bidi overrides, zero-width characters) and
@@ -318,7 +313,7 @@ func (s *Server) issueResponseCommand(action *db.ResponseAction, req ResponseReq
 	// no heartbeat sees a typed action without its command (which an old
 	// client's end sessions looks like)
 	args := map[string]any{"v": 1, "action_id": action.ActionID, "device_id": req.DeviceID, "key_fp": action.KeyFP,
-		"issued_at": responseTime(now), "expires_at": responseTime(expires), "it_name": s.responseITName(req.DeviceID)}
+		"issued_at": httpx.ISOTime(now), "expires_at": httpx.ISOTime(expires), "it_name": s.responseITName(req.DeviceID)}
 	for k, v := range own {
 		args[k] = v
 	}
@@ -541,7 +536,7 @@ func (s *Server) responseCommands(deviceID string, commands []queuedTelemetryCom
 		if json.Unmarshal(c.Args, &args) != nil || args == nil {
 			continue
 		}
-		args["server_time"] = responseTime(time.Now())
+		args["server_time"] = httpx.ISOTime(time.Now())
 		raw, err := json.Marshal(args)
 		if err != nil {
 			continue
@@ -570,9 +565,10 @@ func (s *Server) withdrawResponse(action *db.ResponseAction, code string) bool {
 	return true
 }
 
-// finishResponse ends an open action and tells responseEnded.
+// finishResponse ends an open action and writes its audit entry
+// (auditResponseEnded).
 func (s *Server) finishResponse(action *db.ResponseAction, status, code, message, result string) bool {
-	at := responseTime(time.Now())
+	at := httpx.ISOTime(time.Now())
 	ok, err := s.db.Response().FinishResponseAction(action.ActionID, status, code, message, result, at)
 	if err != nil {
 		log.Printf("[response] finishing %s on %s: %v", action.Kind, action.DeviceID, err)
@@ -583,14 +579,9 @@ func (s *Server) finishResponse(action *db.ResponseAction, status, code, message
 		if result != "" {
 			action.Result = result
 		}
-		s.responseEnded(action)
+		s.auditResponseEnded(action)
 	}
 	return ok
-}
-
-// responseEnded is told of every action that ended.
-func (s *Server) responseEnded(action *db.ResponseAction) {
-	s.auditResponseEnded(action)
 }
 
 // responseResult is what a device reports for a response.* command.
@@ -629,16 +620,16 @@ func (s *Server) responseAnswer(deviceID string, commandID int64, status string,
 			ShownAt string `json:"shown_at"`
 		}
 		_ = json.Unmarshal(res.Data, &shown)
-		at := responseTime(time.Now())
+		at := httpx.ISOTime(time.Now())
 		if t, err := time.Parse(time.RFC3339Nano, shown.ShownAt); err == nil {
-			at = responseTime(t)
+			at = httpx.ISOTime(t)
 		}
 		var own struct {
 			WaitSeconds int `json:"wait_seconds"`
 		}
 		_ = json.Unmarshal([]byte(action.Args), &own)
 		keep := time.Duration(own.WaitSeconds)*time.Second + 5*time.Minute
-		_, _ = s.db.Response().MarkResponseRunning(action.ActionID, at, responseTime(time.Now().Add(keep)))
+		_, _ = s.db.Response().MarkResponseRunning(action.ActionID, at, httpx.ISOTime(time.Now().Add(keep)))
 		return keep
 	}
 	outcome, code := db.ResponseFailed, res.Code
@@ -718,7 +709,7 @@ func (s *Server) noteResponseReport(deviceID string, raw json.RawMessage) bool {
 	rep.Message = cleanFailure(rep.Message)
 	stored, _ := json.Marshal(rep)
 	store := s.db.Response()
-	if err := store.SaveResponseReport(deviceID, string(stored), responseTime(time.Now())); err != nil {
+	if err := store.SaveResponseReport(deviceID, string(stored), httpx.ISOTime(time.Now())); err != nil {
 		log.Printf("[response] report of %s: %v", deviceID, err)
 		return false
 	}
@@ -813,16 +804,16 @@ const responseRevisionMax = 1 << 50
 // device reports and the server lacks is added, set by
 // ResponseFoundOnDevice with a fresh action id; nothing the server has is
 // taken away. The revision goes above the report's, so the device applies
-// the server's next change. It reports whether it moved the revision.
-func (s *Server) adoptReportedState(deviceID string, rep responseReport) bool {
+// the server's next change.
+func (s *Server) adoptReportedState(deviceID string, rep responseReport) {
 	if rep.Revision <= 0 || rep.Revision > responseRevisionMax {
-		return false
+		return
 	}
 	store := s.db.Response()
 	for range 3 {
 		st, err := store.GetResponseState(deviceID)
 		if err != nil {
-			return false
+			return
 		}
 		prev := int64(0)
 		if st == nil {
@@ -831,17 +822,17 @@ func (s *Server) adoptReportedState(deviceID string, rep responseReport) bool {
 			prev = st.Revision
 		}
 		if prev >= rep.Revision {
-			return false
+			return
 		}
 		// Adoption only adds: a part the server has stays as it is (with
 		// its since, who and action); a part the device dropped ends only
 		// by a person's release or the device's released_by
-		now := responseTime(time.Now())
+		now := httpx.ISOTime(time.Now())
 		added := false
 		if rep.Blocked && !st.Blocked {
 			id, err := newResponseActionID()
 			if err != nil {
-				return false
+				return
 			}
 			st.Blocked, st.BlockedSince, st.BlockedBy, st.BlockActionID = true, reportedTime(rep.BlockedSince, now), ResponseFoundOnDevice, id
 			added = true
@@ -849,7 +840,7 @@ func (s *Server) adoptReportedState(deviceID string, rep responseReport) bool {
 		if rep.Isolated && !st.Isolated {
 			id, err := newResponseActionID()
 			if err != nil {
-				return false
+				return
 			}
 			st.Isolated, st.IsolatedSince, st.IsolatedBy, st.IsolateActionID = true, reportedTime(rep.IsolatedSince, now), ResponseFoundOnDevice, id
 			st.IsolatedUntil = ""
@@ -868,16 +859,15 @@ func (s *Server) adoptReportedState(deviceID string, rep responseReport) bool {
 		if err := store.SaveResponseState(st, prev); errors.Is(err, db.ErrResponseStateChanged) {
 			continue
 		} else if err != nil {
-			return false
+			return
 		}
 		// Audit and event only when a part was added; otherwise the
 		// revision moves quietly
 		if added {
 			s.responseAdopted(deviceID, st)
 		}
-		return true
+		return
 	}
-	return false
 }
 
 // reportedTime is a time a device reported, in the server's form; def
@@ -892,7 +882,6 @@ func reportedTime(v, def string) string {
 
 // responseAdopted is told of a state taken from the device's report.
 func (s *Server) responseAdopted(deviceID string, st *db.ResponseState) {
-	s.response.adopted.Add(1)
 	log.Printf("[response] state of %s taken from the device: blocked %t, isolated %t, revision %d",
 		deviceID, st.Blocked, st.Isolated, st.Revision)
 	s.auditResponseAdopted(deviceID, st)
@@ -919,23 +908,17 @@ func (s *Server) releasedOnDevice(deviceID string, rep responseReport) {
 		if len(released) == 0 {
 			return
 		}
-		st.Revision, st.UpdatedAt = prev+1, responseTime(time.Now())
+		st.Revision, st.UpdatedAt = prev+1, httpx.ISOTime(time.Now())
 		if err := store.SaveResponseState(st, prev); errors.Is(err, db.ErrResponseStateChanged) {
 			continue
 		} else if err != nil {
 			return
 		}
 		for _, part := range released {
-			s.responseReleased(deviceID, part, rep.ReleasedBy, st.Revision)
+			s.auditResponseReleased(deviceID, part, rep.ReleasedBy, st.Revision)
 		}
 		return
 	}
-}
-
-// responseReleased is told of a block or isolation that ended without a
-// person: by the device (reason as released_by) or at its set time.
-func (s *Server) responseReleased(deviceID, part, reason string, revision int64) {
-	s.auditResponseReleased(deviceID, part, reason, revision)
 }
 
 // hasSignedHeartbeats reports whether the device ever sent a verified
@@ -981,7 +964,7 @@ func (s *Server) legacyDisconnect(deviceID string, conns []int32, verified bool)
 				continue
 			}
 			list, _ := json.Marshal(conns)
-			if err := s.db.Response().MarkResponseSent(a.ActionID, string(list), responseTime(now)); err == nil {
+			if err := s.db.Response().MarkResponseSent(a.ActionID, string(list), httpx.ISOTime(now)); err == nil {
 				send = append(send, conns...)
 			}
 			continue
@@ -1054,7 +1037,7 @@ func (s *Server) responseStale(a *db.ResponseAction) string {
 		return "device_deleted"
 	}
 	// The action's organization is no longer one of the device's
-	if orgs, err := s.deviceOrgs(a.DeviceID); err == nil && !inOrgs(orgs, a.OrgID) {
+	if orgs, err := s.db.DeviceOrgIDs(a.DeviceID); err == nil && !inOrgs(orgs, a.OrgID) {
 		return "device_moved"
 	}
 	return ""
@@ -1091,9 +1074,9 @@ func (s *Server) sweepResponse(now time.Time) {
 		}
 		prev := st.Revision
 		st.ClearIsolation()
-		st.Revision, st.UpdatedAt = prev+1, responseTime(now)
+		st.Revision, st.UpdatedAt = prev+1, httpx.ISOTime(now)
 		if store.SaveResponseState(st, prev) == nil {
-			s.responseReleased(st.DeviceID, db.ResponseIsolate, "until", st.Revision)
+			s.auditResponseReleased(st.DeviceID, db.ResponseIsolate, "until", st.Revision)
 		}
 	}
 }
@@ -1196,6 +1179,7 @@ func (s *Server) responseAllowList(deviceID string) ([]allowEntry, string, error
 		if !validAllowHost(host) || localOnlyHost(host) || len(entries) >= responseAllowMax {
 			return false
 		}
+		// A device takes at most 8 ports of a host; every call names fewer
 		var keep []allowPort
 		for _, p := range ports {
 			key := role + "|" + host + "|" + strconv.Itoa(p.Port) + "|" + p.Proto
@@ -1204,9 +1188,6 @@ func (s *Server) responseAllowList(deviceID string) ([]allowEntry, string, error
 			}
 			seen[key] = true
 			keep = append(keep, p)
-		}
-		if len(keep) > 8 {
-			keep = keep[:8]
 		}
 		if len(keep) == 0 {
 			return false
@@ -1367,7 +1348,7 @@ func (s *Server) buildResponseState(deviceID string, deviceKey []byte) (map[stri
 		st = &db.ResponseState{DeviceID: deviceID}
 	}
 	wire := map[string]any{"v": 1, "device_id": deviceID, "key_fp": responseKeyFP(deviceKey), "revision": st.Revision,
-		"server_time": responseTime(time.Now()), "it_name": s.responseITName(deviceID),
+		"server_time": httpx.ISOTime(time.Now()), "it_name": s.responseITName(deviceID),
 		"block_sessions": nil, "isolation": nil}
 	if st.Blocked {
 		wire["block_sessions"] = map[string]any{"since": wireStoredTime(st.BlockedSince), "action_id": st.BlockActionID}
@@ -1411,12 +1392,7 @@ func wireStoredTime(stored string) string {
 	if err != nil {
 		return stored
 	}
-	return responseTime(t)
-}
-
-// deviceOrgs are the organizations a device is in, by id.
-func (s *Server) deviceOrgs(deviceID string) ([]string, error) {
-	return s.db.DeviceOrgIDs(deviceID)
+	return httpx.ISOTime(t)
 }
 
 // deviceLabelOrg is the organization a response row carries as its label:
@@ -1424,7 +1400,7 @@ func (s *Server) deviceOrgs(deviceID string) ([]string, error) {
 // never take it: they ask whether a row's organization is one of the
 // device's (inOrgs).
 func (s *Server) deviceLabelOrg(deviceID string) string {
-	orgs, err := s.deviceOrgs(deviceID)
+	orgs, err := s.db.DeviceOrgIDs(deviceID)
 	if err != nil || len(orgs) == 0 {
 		return ""
 	}

@@ -27,7 +27,7 @@ func TestListsAndDecisionsKeepToTheScope(t *testing.T) {
 	}
 	t.Cleanup(gw.Stop)
 	srv.SetMeshGateway(gw)
-	folder := filepath.Join(srv.meshDataDir(), "mesh-recordings")
+	folder := filepath.Join(srv.cfg.ServerDataDir(), "mesh-recordings")
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}

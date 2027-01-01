@@ -31,9 +31,7 @@ func (s *Server) handleListBillingPackages(w http.ResponseWriter, r *http.Reques
 		writeInternalError(w, err, "ListBillingPackages")
 		return
 	}
-	if pkgs == nil {
-		pkgs = []*db.BillingPackage{}
-	}
+	pkgs = nonNil(pkgs)
 	writeJSON(w, http.StatusOK, map[string]any{"packages": pkgs})
 }
 
@@ -165,9 +163,7 @@ func (s *Server) handleListBillingContracts(w http.ResponseWriter, r *http.Reque
 		writeInternalError(w, err, "contract scope")
 		return
 	}
-	if contracts == nil {
-		contracts = []*db.BillingContract{}
-	}
+	contracts = nonNil(contracts)
 	for _, c := range contracts {
 		c.FillLegacyOrgFields()
 	}
@@ -360,9 +356,7 @@ func (s *Server) handleListBillingSessions(w http.ResponseWriter, r *http.Reques
 		writeInternalError(w, err, "ListBillingSessions")
 		return
 	}
-	if sessions == nil {
-		sessions = []*db.BillingSession{}
-	}
+	sessions = nonNil(sessions)
 	writeJSON(w, http.StatusOK, map[string]any{"sessions": sessions})
 }
 
@@ -416,9 +410,7 @@ func (s *Server) handleListBillingReports(w http.ResponseWriter, r *http.Request
 		writeInternalError(w, err, "ListBillingWorkReports")
 		return
 	}
-	if reports == nil {
-		reports = []*db.BillingWorkReport{}
-	}
+	reports = nonNil(reports)
 	writeJSON(w, http.StatusOK, map[string]any{"reports": reports})
 }
 

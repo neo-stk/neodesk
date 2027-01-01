@@ -143,7 +143,7 @@ func (s *Server) BanByRule(b AddressBan) AutoResult {
 	until := time.Now().Add(time.Duration(minutes) * time.Minute).UTC()
 	entry.Until = until.Format(time.RFC3339)
 	reason := autoBanReason + entry.Until + ": " + b.SourceName
-	if err := s.blocklist.BlockIP(addr, cut(reason, 200)); err != nil {
+	if err := s.blocklist.BlockIP(addr, truncStr(reason, 200)); err != nil {
 		entry.Until = ""
 		return finish(db.ResponseAutoRefused, err.Error())
 	}
@@ -213,11 +213,4 @@ func (s *Server) liftAutoBans(now time.Time) {
 		e.Outcome = db.ResponseAutoLifted
 		_ = s.db.Response().UpdateResponseAuto(e)
 	}
-}
-
-func cut(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }

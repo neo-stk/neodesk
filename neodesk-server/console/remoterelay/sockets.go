@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -194,7 +195,7 @@ func (s *Service) serveViewer(u *ws.Upgrade) {
 	}
 	sess.viewers = append(sess.viewers, conn)
 	agentReady := sess.agent != nil && sess.agent.Open()
-	conn.SendText(`{"type":"session-info","agent_ready":` + boolText(agentReady) + `,"streaming":` + boolText(sess.streaming) + `}`)
+	conn.SendText(`{"type":"session-info","agent_ready":` + strconv.FormatBool(agentReady) + `,"streaming":` + strconv.FormatBool(sess.streaming) + `}`)
 	if agentReady && !sess.streaming {
 		s.startStreamLocked(sess, deviceID)
 	}
@@ -334,13 +335,6 @@ func (s *Service) refuseBlocked(u *ws.Upgrade, deviceID string) bool {
 		return false
 	}
 	return true
-}
-
-func boolText(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 // or is v || fallback.

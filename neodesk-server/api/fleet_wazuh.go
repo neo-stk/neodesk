@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"maps"
 	"net/http"
 	"slices"
@@ -103,12 +102,6 @@ func (s *Server) DeviceCapable(deviceID, capability string) bool {
 	return slices.Contains(s.verifiedIdentity(deviceID).Capabilities, capability)
 }
 
-// FleetRestriction is why the device takes no fleet task, "" when it
-// takes them.
-func (s *Server) FleetRestriction(deviceID string) string {
-	return s.fleetRestriction(deviceID)
-}
-
 // WazuhFleetFact is what the Wazuh rollout reads of a device: the
 // capabilities its client announced, why it takes no fleet task ("" when
 // it takes them), the signing key the server pinned and its product.
@@ -169,14 +162,6 @@ func (s *Server) WazuhFleetFacts(deviceIDs []string) (map[string]WazuhFleetFact,
 		out[id] = f
 	}
 	return out, nil
-}
-
-// FleetAccountScope is the device scope of a console account for fleet
-// tasks: the devices it reaches (nil for all). An account that no longer
-// exists, is disabled or may not manage devices answers
-// ErrFleetAccountGone, ErrFleetAccountDisabled or ErrFleetAccountNoFleet.
-func (s *Server) FleetAccountScope(account string) (func(string) bool, error) {
-	return s.fleetDeviceScope(account)
 }
 
 // ErrWazuhAgentBusy is a device with a wazuh_agent run still open.
@@ -331,11 +316,6 @@ func (s *Server) wazuhRunAnswered(deviceID string, run *db.FleetRun, answer stri
 	if jobs == nil || run == nil || run.TaskType != FleetTypeWazuhAgent {
 		return
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("[fleet] the Wazuh service failed on run %d: %v", run.ID, r)
-		}
-	}()
 	jobs.RunAnswered(deviceID, WazuhAgentRun{RunID: run.ID, TaskID: run.TaskID, Status: run.Status, Answer: answer,
 		NotPickedUp: run.Status == db.FleetRunTimeout && run.StartedAt.IsZero(),
 		Result:      append(json.RawMessage(nil), raw...)})
