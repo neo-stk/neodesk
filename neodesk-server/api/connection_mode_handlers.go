@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -155,9 +157,6 @@ func (s *Server) connectionModeView(peer *db.Peer) map[string]any {
 }
 
 func (s *Server) connectionModeEligibility(peer *db.Peer) (controllable, support bool) {
-	if peer == nil {
-		return false, false
-	}
 	identity := s.verifiedIdentity(peer.ID)
 	if isCompanionSKU(identity.ProductSKU) {
 		return false, true
@@ -165,7 +164,7 @@ func (s *Server) connectionModeEligibility(peer *db.Peer) (controllable, support
 	if identity.ProductSKU == "" && (identity.ConnMode == db.ConnectionModeIncomingOnly || strings.EqualFold(peer.DeviceType, "neodesk-support")) {
 		return false, true
 	}
-	if identity.ProductSKU == "neodesk-desktop" && hasConnectionModeCapability(identity.Capabilities) {
+	if identity.ProductSKU == "neodesk-desktop" && slices.Contains(identity.Capabilities, connectionModeCapability) {
 		return true, false
 	}
 	return false, false
@@ -179,15 +178,6 @@ func (s *Server) verifiedIdentity(deviceID string) verifiedDeviceIdentity {
 	}
 	_ = json.Unmarshal([]byte(snap.Payload), &identity)
 	return identity
-}
-
-func hasConnectionModeCapability(capabilities []string) bool {
-	for _, capability := range capabilities {
-		if capability == connectionModeCapability {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *Server) rememberVerifiedIdentity(device *db.Peer, body clientHeartbeatRequest) {
@@ -275,7 +265,7 @@ func (s *Server) processConnectionModeAck(deviceID string, body clientHeartbeatR
 	if strings.TrimSpace(body.LastCommandID) == "" || strings.TrimSpace(body.PolicyStatus) == "" {
 		return
 	}
-	updated, err := s.db.AcknowledgeConnectionMode(&db.ConnectionModeAck{
+	_, err := s.db.AcknowledgeConnectionMode(&db.ConnectionModeAck{
 		DeviceID:      deviceID,
 		CommandID:     body.LastCommandID,
 		Revision:      body.PolicyRevision,
@@ -286,10 +276,6 @@ func (s *Server) processConnectionModeAck(deviceID string, body clientHeartbeatR
 	})
 	if err != nil {
 		log.Printf("[api] connection mode ack for %s: %v", deviceID, err)
-		return
-	}
-	if !updated {
-		return
 	}
 }
 
@@ -320,10 +306,7 @@ func (s *Server) writeHeartbeatResponse(w http.ResponseWriter, deviceID string, 
 		writeJSON(w, http.StatusOK, publicResp)
 		return
 	}
-	payload := make(map[string]any, len(publicResp)+1)
-	for key, value := range publicResp {
-		payload[key] = value
-	}
+	payload := maps.Clone(publicResp)
 	// The tickets of the computer with an answer it has not read, so the
 	// app shows them when its chat socket was down (A277). A server
 	// without the console's tickets leaves it out
@@ -342,8 +325,6 @@ func (s *Server) writeHeartbeatResponse(w http.ResponseWriter, deviceID string, 
 	if access, ok := s.unattendedAccessWire(deviceID); ok {
 		payload["unattended_access"] = access
 	}
-	// The password the console set, while it waits for the device, sealed
-	// once more to the device's key
 	// The oldest key exchange version the server accepts: the app refuses
 	// peers below it in both roles. Only the signed answer carries it, so
 	// nobody in between can lower it (kx_minimum.go)
@@ -354,6 +335,8 @@ func (s *Server) writeHeartbeatResponse(w http.ResponseWriter, deviceID string, 
 	// How old an audit record may be for its own time to count: the app drops
 	// an older one, and one of a server that says nothing sooner
 	payload["audit_max_age_seconds"] = int64(clientaudit.MaxHeld.Seconds())
+	// The password the console set, while it waits for the device, sealed
+	// once more to the device's key
 	if push := s.devicePasswordPush(deviceID); push != nil {
 		payload["device_password"] = push
 	}

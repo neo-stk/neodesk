@@ -346,22 +346,18 @@ func (s *Server) ServeForwarded(from string, meta map[string]string, conn net.Co
 // oneConnListener hands out one connection, then reports closed; done is
 // closed once the server has finished with the connection.
 type oneConnListener struct {
-	mu   sync.Mutex
 	conn net.Conn
 	done chan struct{}
-	once sync.Once
 }
 
 func (l *oneConnListener) Accept() (net.Conn, error) {
-	l.mu.Lock()
 	c := l.conn
 	l.conn = nil
-	l.mu.Unlock()
 	if c == nil {
 		<-l.done
 		return nil, errors.New("listener closed")
 	}
-	return &notifyConn{Conn: c, closed: func() { l.once.Do(func() { close(l.done) }) }}, nil
+	return &notifyConn{Conn: c, closed: func() { close(l.done) }}, nil
 }
 
 func (l *oneConnListener) Close() error { return nil }

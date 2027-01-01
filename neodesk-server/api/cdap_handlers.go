@@ -30,29 +30,27 @@ var commandCounter atomic.Int64
 var cdapDeviceIDRegexp = regexp.MustCompile(`^(CDAP-[A-Fa-f0-9]{6,16}|BD-[A-Fa-f0-9]{16,32}|[A-Za-z0-9_-]{1,64})$`)
 
 type desktopWSMessage struct {
-	Type        string          `json:"type"`
-	InputType   string          `json:"input_type,omitempty"`
-	X           int             `json:"x,omitempty"`
-	Y           int             `json:"y,omitempty"`
-	Button      int             `json:"button,omitempty"`
-	Key         string          `json:"key,omitempty"`
-	Code        string          `json:"code,omitempty"`
-	Text        string          `json:"text,omitempty"`
-	Modifiers   json.RawMessage `json:"modifiers,omitempty"`
-	Down        *bool           `json:"down,omitempty"`
-	DeltaX      int             `json:"delta_x,omitempty"`
-	DeltaY      int             `json:"delta_y,omitempty"`
-	DeltaXCamel int             `json:"deltaX,omitempty"`
-	DeltaYCamel int             `json:"deltaY,omitempty"`
-	Width       int             `json:"width,omitempty"`
-	Height      int             `json:"height,omitempty"`
-	FpsMode     string          `json:"fps_mode,omitempty"`
-	Format      string          `json:"format,omitempty"`
-	Data        string          `json:"data,omitempty"`
-	SessionID   string          `json:"session_id,omitempty"`
-	Index       int             `json:"index,omitempty"`
-	Enabled     *bool           `json:"enabled,omitempty"`
-	Raw         json.RawMessage `json:"-"`
+	Type      string          `json:"type"`
+	InputType string          `json:"input_type,omitempty"`
+	X         int             `json:"x,omitempty"`
+	Y         int             `json:"y,omitempty"`
+	Button    int             `json:"button,omitempty"`
+	Key       string          `json:"key,omitempty"`
+	Code      string          `json:"code,omitempty"`
+	Text      string          `json:"text,omitempty"`
+	Modifiers json.RawMessage `json:"modifiers,omitempty"`
+	Down      *bool           `json:"down,omitempty"`
+	DeltaX    int             `json:"deltaX,omitempty"`
+	DeltaY    int             `json:"deltaY,omitempty"`
+	Width     int             `json:"width,omitempty"`
+	Height    int             `json:"height,omitempty"`
+	FpsMode   string          `json:"fps_mode,omitempty"`
+	Format    string          `json:"format,omitempty"`
+	Data      string          `json:"data,omitempty"`
+	SessionID string          `json:"session_id,omitempty"`
+	Index     int             `json:"index,omitempty"`
+	Enabled   *bool           `json:"enabled,omitempty"`
+	Raw       json.RawMessage `json:"-"`
 }
 
 func buildDesktopInputPayload(msg *desktopWSMessage) *cdap.DesktopInputPayload {
@@ -64,8 +62,8 @@ func buildDesktopInputPayload(msg *desktopWSMessage) *cdap.DesktopInputPayload {
 			X:      msg.X,
 			Y:      msg.Y,
 			Button: decodeDesktopMouseButton(msg.Button >> 3),
-			DeltaX: pickDesktopDelta(msg.DeltaX, msg.DeltaXCamel),
-			DeltaY: pickDesktopDelta(msg.DeltaY, msg.DeltaYCamel),
+			DeltaX: msg.DeltaX,
+			DeltaY: msg.DeltaY,
 		}
 		switch mouseType {
 		case 1:
@@ -105,13 +103,6 @@ func buildDesktopInputPayload(msg *desktopWSMessage) *cdap.DesktopInputPayload {
 	}
 }
 
-func pickDesktopDelta(primary, secondary int) int {
-	if primary != 0 {
-		return primary
-	}
-	return secondary
-}
-
 func decodeDesktopMouseButton(buttonBits int) int {
 	switch buttonBits {
 	case 1:
@@ -145,11 +136,6 @@ func decodeDesktopModifiers(raw json.RawMessage) []string {
 		if flags["meta"] || flags["super"] {
 			modifiers = append(modifiers, "super")
 		}
-		return modifiers
-	}
-
-	var modifiers []string
-	if err := json.Unmarshal(raw, &modifiers); err == nil {
 		return modifiers
 	}
 
@@ -558,18 +544,27 @@ func (s *Server) handleCDAPDelegateList(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// cdapDeviceOfPath is the device id of the path; ok is false, and the
+// request answered, without a CDAP gateway or for an invalid id.
+func (s *Server) cdapDeviceOfPath(w http.ResponseWriter, r *http.Request) (id string, ok bool) {
+	if s.cdapGw == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "CDAP gateway not enabled"})
+		return "", false
+	}
+	id = r.PathValue("id")
+	if !cdapDeviceIDRegexp.MatchString(id) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid device ID"})
+		return "", false
+	}
+	return id, true
+}
+
 // handleCDAPTerminal upgrades the HTTP connection to a WebSocket and
 // relays terminal I/O between the browser and a CDAP device.
 // GET /api/cdap/devices/{id}/terminal
 func (s *Server) handleCDAPTerminal(w http.ResponseWriter, r *http.Request) {
-	if s.cdapGw == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "CDAP gateway not enabled"})
-		return
-	}
-
-	id := r.PathValue("id")
-	if !cdapDeviceIDRegexp.MatchString(id) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid device ID"})
+	id, ok := s.cdapDeviceOfPath(w, r)
+	if !ok {
 		return
 	}
 
@@ -685,14 +680,8 @@ func (s *Server) handleCDAPTerminal(w http.ResponseWriter, r *http.Request) {
 
 // handleCDAPDesktop handles WebSocket connections for remote desktop sessions.
 func (s *Server) handleCDAPDesktop(w http.ResponseWriter, r *http.Request) {
-	if s.cdapGw == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "CDAP gateway not enabled"})
-		return
-	}
-
-	id := r.PathValue("id")
-	if !cdapDeviceIDRegexp.MatchString(id) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid device ID"})
+	id, ok := s.cdapDeviceOfPath(w, r)
+	if !ok {
 		return
 	}
 
@@ -837,14 +826,8 @@ func (s *Server) handleCDAPDesktop(w http.ResponseWriter, r *http.Request) {
 
 // handleCDAPVideo handles WebSocket connections for video stream sessions.
 func (s *Server) handleCDAPVideo(w http.ResponseWriter, r *http.Request) {
-	if s.cdapGw == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "CDAP gateway not enabled"})
-		return
-	}
-
-	id := r.PathValue("id")
-	if !cdapDeviceIDRegexp.MatchString(id) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid device ID"})
+	id, ok := s.cdapDeviceOfPath(w, r)
+	if !ok {
 		return
 	}
 
@@ -938,14 +921,8 @@ func (s *Server) handleCDAPVideo(w http.ResponseWriter, r *http.Request) {
 
 // handleCDAPFileBrowser handles WebSocket connections for file browser sessions.
 func (s *Server) handleCDAPFileBrowser(w http.ResponseWriter, r *http.Request) {
-	if s.cdapGw == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "CDAP gateway not enabled"})
-		return
-	}
-
-	id := r.PathValue("id")
-	if !cdapDeviceIDRegexp.MatchString(id) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid device ID"})
+	id, ok := s.cdapDeviceOfPath(w, r)
+	if !ok {
 		return
 	}
 
@@ -1022,14 +999,8 @@ func (s *Server) handleCDAPFileBrowser(w http.ResponseWriter, r *http.Request) {
 // handleCDAPAudio handles WebSocket connections for audio stream sessions.
 // GET /api/cdap/devices/{id}/audio
 func (s *Server) handleCDAPAudio(w http.ResponseWriter, r *http.Request) {
-	if s.cdapGw == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "CDAP gateway not enabled"})
-		return
-	}
-
-	id := r.PathValue("id")
-	if !cdapDeviceIDRegexp.MatchString(id) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid device ID"})
+	id, ok := s.cdapDeviceOfPath(w, r)
+	if !ok {
 		return
 	}
 

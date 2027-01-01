@@ -125,9 +125,6 @@ const CapIdleTime = "telemetry.idle_v1"
 // it. The error is a policy that can't be read.
 func (s *Server) policyOptions(deviceID string, capabilities []string) (map[string]string, error) {
 	out := map[string]string{}
-	if s == nil || s.db == nil {
-		return out, nil
-	}
 	orgIDs, err := s.db.DeviceOrgIDs(deviceID)
 	if err != nil || len(orgIDs) == 0 {
 		return out, err
