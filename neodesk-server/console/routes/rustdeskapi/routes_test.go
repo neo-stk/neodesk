@@ -498,6 +498,17 @@ func TestTheAuditListsComeFromTheAPIServer(t *testing.T) {
 		if err := json.Unmarshal([]byte(got.Body), &list); err != nil || list.Total != 1 || len(list.Data) != 1 || list.Data[0]["alarm_name"] != "n" {
 			t.Errorf("from the console's table when the API server fails: %s", got.Body)
 		}
+		// A filter given twice or with brackets finds nothing, it doesn't
+		// fall away, and the API server isn't asked
+		api.asked = nil
+		for _, query := range []string{"host_id=h&host_id=h", "host_id[]=h", "host_id[x]=h"} {
+			if got = w.Do(replay.Request{Path: "/api/audit/alarm?" + query, Headers: bearer(viewerToken)}); got.Body != `{"data":[],"total":0}` {
+				t.Errorf("%s: %s", query, got.Body)
+			}
+		}
+		if len(api.asked) != 0 {
+			t.Errorf("the API server was asked %v", api.asked)
+		}
 	})
 }
 

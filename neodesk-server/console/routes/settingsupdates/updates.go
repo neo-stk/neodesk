@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
@@ -35,10 +36,7 @@ func (h *handlers) installGo(w http.ResponseWriter, r *http.Request) {
 // preflight answers GET /api/settings/updates/preflight?sha=: what an
 // install needs and whether it has it.
 func (h *handlers) preflight(w http.ResponseWriter, r *http.Request) {
-	sha := ""
-	if v := jsbind.Query(r.URL.RawQuery, "sha"); v.IsString() {
-		sha = v.Str()
-	}
+	sha, _, _ := qs.Text(qs.Of(r), "sha")
 	result := h.d.Updater.Preflight(r.Context(), sha)
 	capabilities := h.d.Updater.Capabilities()
 	result.Capabilities = &capabilities
@@ -107,9 +105,8 @@ func (h *handlers) installStatus(w http.ResponseWriter, r *http.Request) {
 
 // changes answers GET /api/settings/updates/changes?sha=.
 func (h *handlers) changes(w http.ResponseWriter, r *http.Request) {
-	value := jsbind.Query(r.URL.RawQuery, "sha")
-	sha := value.ToString()
-	if !value.Truthy() || !updater.ValidSHA(sha) {
+	sha, _, _ := qs.Text(qs.Of(r), "sha")
+	if !updater.ValidSHA(sha) {
 		send(w, r, http.StatusBadRequest, failure{Error: "Valid SHA parameter required"})
 		return
 	}

@@ -58,8 +58,6 @@ type Value struct {
 	items []Value
 	// object is the body value of an object
 	object middleware.Value
-	// complex marks a query parameter Query did not take apart
-	complex bool
 }
 
 // Undefined and Null are the two empty values.
@@ -345,9 +343,6 @@ func (v Value) JSON() string {
 			}
 		}
 		return "[" + strings.Join(parts, ",") + "]"
-	}
-	if v.complex {
-		return "{}"
 	}
 	raw := string(v.object.Raw())
 	var parsed store.JSONParsed

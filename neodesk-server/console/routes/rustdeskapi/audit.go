@@ -437,12 +437,13 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request, user *session.Us
 	}
 	for _, key := range keys {
 		value := q.Get(key)
-		var param any = ""
-		if value.Truthy() {
-			param = value.JSON()
+		text, isText := value.IsText()
+		if value.Defined() && !isText {
+			kit.JSON(w, r, http.StatusOK, empty)
+			return
 		}
-		params.Set(key, param)
-		filters = append(filters, auditFilter{column: key, value: jsbind.Query(r.URL.RawQuery, key)})
+		params.Set(key, text)
+		filters = append(filters, auditFilter{column: key, value: jsbind.String(text)})
 	}
 	params.Set("limit", limit)
 	params.Set("offset", offset)

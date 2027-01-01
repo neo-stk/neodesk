@@ -608,7 +608,7 @@ func (h *handlers) connectionSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit := float64(50)
-	if n, ok := jsreq.ParseInt(jsreq.Query(r, "limit"), 10); ok && !math.IsInf(n, 0) {
+	if n, ok := jsreq.ParseInt(jsreq.Query(r, "limit")); ok && !math.IsInf(n, 0) {
 		limit = math.Min(math.Max(n, 1), 200)
 	}
 	result := h.api.GetPeerConnectionSessions(r.Context(), r.PathValue("id"), limit)

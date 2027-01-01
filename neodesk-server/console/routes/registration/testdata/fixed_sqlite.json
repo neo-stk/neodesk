@@ -1427,22 +1427,27 @@
   "bugs": [
    "RG2",
    "RG4",
-   "L55"
+   "L55",
+   "one-text"
   ],
-  "status": 200,
-  "answer": "{\"success\":true,\"data\":[{\"id\":30,\"device_id\":\"ADDR10\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:30:00\",\"updated_at\":\"2001-02-01 00:30:00\"},{\"id\":29,\"device_id\":\"ADDR9\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:29:00\",\"updated_at\":\"2001-02-01 00:29:00\"},{\"id\":28,\"device_id\":\"ADDR8\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:28:00\",\"updated_at\":\"2001-02-01 00:28:00\"},{\"id\":27,\"device_id\":\"ADDR7\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:27:00\",\"updated_at\":\"2001-02-01 00:27:00\"},{\"id\":26,\"device_id\":\"ADDR6\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:26:00\",\"updated_at\":\"2001-02-01 00:26:00\"},{\"id\":25,\"device_id\":\"ADDR5\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:25:00\",\"updated_at\":\"2001-02-01 00:25:00\"},{\"id\":24,\"device_id\":\"ADDR4\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:24:00\",\"updated_at\":\"2001-02-01 00:24:00\"},{\"id\":23,\"device_id\":\"ADDR3\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:23:00\",\"updated_at\":\"2001-02-01 00:23:00\"},{\"id\":22,\"device_id\":\"ADDR2\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:22:00\",\"updated_at\":\"2001-02-01 00:22:00\"},{\"id\":21,\"device_id\":\"ADDR1\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:21:00\",\"updated_at\":\"2001-02-01 00:21:00\"},{\"id\":20,\"device_id\":\"ADDR0\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:20:00\",\"updated_at\":\"2001-02-01 00:20:00\"},{\"id\":19,\"device_id\":\"NEW21\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:19:00\",\"updated_at\":\"2001-02-01 00:19:00\"},{\"id\":18,\"device_id\":\"NEW22\",\"hostname\":\"�\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:18:00\",\"updated_at\":\"2001-02-01 00:18:00\"},{\"id\":17,\"device_id\":\"NEW13\",\"hostname\":\"proto\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:17:00\",\"updated_at\":\"2001-02-01 00:17:00\"},{\"id\":16,\"device_id\":\"NEW15\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:16:00\",\"updated_at\":\"2001-02-01 00:16:00\"},{\"id\":15,\"device_id\":\"NEW12\",\"hostname\":\"line\\nbreak\u2028sep\",\"platform\":\"\u003cb\u003e\u0026\u003c/b\u003e\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:15:00\",\"updated_at\":\"2001-02-01 00:15:00\"},{\"id\":14,\"device_id\":\"NEW11\",\"hostname\":\"trimmed id\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:14:00\",\"updated_at\":\"2001-02-01 00:14:00\"},{\"id\":13,\"device_id\":\"NEW4\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:13:00\",\"updated_at\":\"2001-02-01 00:13:00\"},{\"id\":12,\"device_id\":\"NEW3\",\"hostname\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀�\",\"platform\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\",\"uuid\":\"x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x😀x\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:12:00\",\"updated_at\":\"2001-02-01 00:12:00\"},{\"id\":11,\"device_id\":\"NEW2\",\"hostname\":\"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh\",\"platform\":\"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"version\":\"vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\",\"uuid\":\"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:11:00\",\"updated_at\":\"2001-02-01 00:11:00\"},{\"id\":10,\"device_id\":\"NEW1\",\"hostname\":\"h\",\"platform\":\"p\",\"version\":\"v\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"k\",\"uuid\":\"u\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:10:00\",\"updated_at\":\"2001-02-01 00:10:00\"},{\"id\":9,\"device_id\":\"abc\",\"hostname\":\"\",\"platform\":\"\",\"version\":\"\",\"ip_address\":\"127.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-02-01 00:09:00\",\"updated_at\":\"2001-02-01 00:09:00\"},{\"id\":5,\"device_id\":\"DEV5\",\"hostname\":\"École-PC\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"192.168.1.5\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01 00:05:00\",\"updated_at\":\"2001-01-01 00:05:00\",\"existing_device\":{\"id\":\"DEV5\",\"name\":\"pc-5\",\"deleted\":false,\"in_scope\":true}},{\"id\":2,\"device_id\":\"DEV2\",\"hostname\":\"Laptop 100%_off\",\"platform\":\"Linux\",\"version\":\"1.1\",\"ip_address\":\"10.0.0.2\",\"public_key\":\"key-2\",\"uuid\":\"uuid-2\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01 00:02:00\",\"updated_at\":\"2001-01-01 00:02:00\",\"existing_device\":{\"id\":\"DEV2\",\"name\":\"pc-2\",\"deleted\":false,\"in_scope\":true}},{\"id\":1,\"device_id\":\"DEV1\",\"hostname\":\"pc-1\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"10.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01 00:01:00\",\"updated_at\":\"2001-01-01 00:01:00\",\"existing_device\":{\"id\":\"DEV1\",\"name\":\"pc-1\",\"deleted\":false,\"in_scope\":true}}],\"total\":25}",
-  "calls": [
-   {
-    "method": "GET",
-    "url": "/api/peers?include_deleted=true",
-    "body": ""
-   },
-   {
-    "method": "GET",
-    "url": "/api/remote-targets?org_id=\u0026include_disabled=true",
-    "body": ""
-   }
-  ]
+  "status": 400,
+  "answer": "{\"error\":\"Invalid status\"}"
+ },
+ {
+  "step": "405 GET /api/registrations?status=pending\u0026status=approved",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid status\"}"
+ },
+ {
+  "step": "406 GET /api/registrations?status[x]=pending",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid status\"}"
  },
  {
   "step": "407 GET /api/registrations?search=pc",
@@ -1658,22 +1663,27 @@
   "step": "419 GET /api/registrations?search[]=pc",
   "bugs": [
    "RG2",
-   "L55"
+   "L55",
+   "one-text"
   ],
-  "status": 200,
-  "answer": "{\"success\":true,\"data\":[{\"id\":5,\"device_id\":\"DEV5\",\"hostname\":\"École-PC\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"192.168.1.5\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01 00:05:00\",\"updated_at\":\"2001-01-01 00:05:00\",\"existing_device\":{\"id\":\"DEV5\",\"name\":\"pc-5\",\"deleted\":false,\"in_scope\":true}},{\"id\":4,\"device_id\":\"DEV4\",\"hostname\":\"rejected-pc\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"10.0.0.4\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"rejected\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"no\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01 00:04:00\",\"updated_at\":\"2001-01-01 00:04:00\"},{\"id\":3,\"device_id\":\"DEV3\",\"hostname\":\"approved-pc\",\"platform\":\"macOS\",\"version\":\"1.2\",\"ip_address\":\"10.0.0.3\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"approved\",\"approved_by\":\"e2e_admin\",\"approved_at\":\"2001-01-01 00:03:30\",\"rejected_reason\":\"\",\"access_token\":\"tok-3\",\"console_url\":\"http://h:5000\",\"server_address\":\"h:21116\",\"server_key\":\"key-3\",\"created_at\":\"2001-01-01 00:03:00\",\"updated_at\":\"2001-01-01 00:03:30\"},{\"id\":1,\"device_id\":\"DEV1\",\"hostname\":\"pc-1\",\"platform\":\"Windows\",\"version\":\"1.0\",\"ip_address\":\"10.0.0.1\",\"public_key\":\"\",\"uuid\":\"\",\"status\":\"pending\",\"approved_by\":null,\"approved_at\":null,\"rejected_reason\":\"\",\"access_token\":null,\"console_url\":null,\"server_address\":null,\"server_key\":null,\"created_at\":\"2001-01-01 00:01:00\",\"updated_at\":\"2001-01-01 00:01:00\",\"existing_device\":{\"id\":\"DEV1\",\"name\":\"pc-1\",\"deleted\":false,\"in_scope\":true}}],\"total\":4}",
-  "calls": [
-   {
-    "method": "GET",
-    "url": "/api/peers?include_deleted=true",
-    "body": ""
-   },
-   {
-    "method": "GET",
-    "url": "/api/remote-targets?org_id=\u0026include_disabled=true",
-    "body": ""
-   }
-  ]
+  "status": 400,
+  "answer": "{\"error\":\"Invalid search\"}"
+ },
+ {
+  "step": "420 GET /api/registrations?search=pc\u0026search=lap",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid search\"}"
+ },
+ {
+  "step": "421 GET /api/registrations?search[a]=b",
+  "bugs": [
+   "one-text"
+  ],
+  "status": 400,
+  "answer": "{\"error\":\"Invalid search\"}"
  },
  {
   "step": "425 GET /api/registrations?search=NEW3",

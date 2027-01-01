@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/registrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -38,7 +39,7 @@ func failure(w http.ResponseWriter, r *http.Request, status int, message any) {
 // no id a row can have: no number, below 1, or above the largest integer
 // the column holds. Such an id finds no registration on either database.
 func registrationID(r *http.Request) (id jsbind.Value, ok bool) {
-	n, ok := jsreq.ParseInt(r.PathValue("id"), 10)
+	n, ok := jsreq.ParseInt(r.PathValue("id"))
 	if !ok || n < 1 || n > math.MaxInt32 {
 		return jsbind.Value{}, false
 	}
@@ -68,15 +69,23 @@ const listPageSize = 500
 // listPageSize of them, after offset skipped ones; total counts the
 // registrations of every page.
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
-	filters := registrations.Filters{
-		Status: jsbind.Query(r.URL.RawQuery, "status").Or(jsbind.String("")),
-		Search: jsbind.Query(r.URL.RawQuery, "search").Or(jsbind.String("")),
-		Limit:  listPageSize,
+	query := qs.Of(r)
+	filters := registrations.Filters{Limit: listPageSize}
+	for _, filter := range []struct {
+		name string
+		into *string
+	}{{"status", &filters.Status}, {"search", &filters.Search}} {
+		text, _, err := qs.Text(query, filter.name)
+		if err != nil {
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+filter.name)
+			return
+		}
+		*filter.into = text
 	}
-	if n, ok := jsreq.ParseInt(jsbind.Query(r.URL.RawQuery, "limit").ToString(), 10); ok && n >= 1 && n < listPageSize {
+	if n, ok := jsreq.ParseInt(jsreq.Query(r, "limit")); ok && n >= 1 && n < listPageSize {
 		filters.Limit = int(n)
 	}
-	if n, ok := jsreq.ParseInt(jsbind.Query(r.URL.RawQuery, "offset").ToString(), 10); ok && n >= 1 && n <= math.MaxInt32 {
+	if n, ok := jsreq.ParseInt(jsreq.Query(r, "offset")); ok && n >= 1 && n <= math.MaxInt32 {
 		filters.Offset = int(n)
 	}
 	rows, total, err := h.regs.List(r.Context(), filters)
@@ -455,7 +464,7 @@ func splitHost(s string) (host, port string) {
 // folderOpen answers 404 for a folder that is not there, 403 for a closed
 // one, and then returns false.
 func (h *handlers) folderOpen(w http.ResponseWriter, r *http.Request, deviceID, folderID any) bool {
-	n, ok := jsreq.ParseInt(folderID, 10)
+	n, ok := jsreq.ParseInt(folderID)
 	if !ok || !(n > 0) {
 		return true
 	}
@@ -496,7 +505,7 @@ func (h *handlers) folderOpen(w http.ResponseWriter, r *http.Request, deviceID, 
 // assignFolder puts the device into the folder parseInt(folderID, 10)
 // names when that is a number above 0, and returns why it could not.
 func (h *handlers) assignFolder(r *http.Request, deviceID string, folderID any) error {
-	n, ok := jsreq.ParseInt(folderID, 10)
+	n, ok := jsreq.ParseInt(folderID)
 	if !ok || !(n > 0) {
 		return nil
 	}

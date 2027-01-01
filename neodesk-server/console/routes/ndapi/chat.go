@@ -79,7 +79,7 @@ func (h *handlers) chatHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	device := cut(kit.Device(r).DeviceID, 64)
 	limit := 100
-	if n, ok := jsreq.ParseInt(jsreq.Query(r, "limit"), 10); ok && n >= 1 {
+	if n, ok := jsreq.ParseInt(jsreq.Query(r, "limit")); ok && n >= 1 {
 		limit = int(math.Min(n, 200))
 	}
 	res, err := h.d.GoAPI.Get(r.Context(), "/chat/history/"+goapi.EncodeURIComponent(device), goapi.Query("limit", limit))

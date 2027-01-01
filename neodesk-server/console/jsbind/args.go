@@ -56,9 +56,6 @@ func Args(dialect store.Dialect, placeholders int, values ...Value) ([]any, erro
 				args = append(args, arg)
 			}
 		case kindObject:
-			if v.complex {
-				return nil, ErrBindType
-			}
 			if object {
 				return nil, ErrTwoObjects
 			}

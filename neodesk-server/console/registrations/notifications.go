@@ -8,7 +8,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // Notifications is listRegistrationNotifications(db, neodeskApi).items:
@@ -24,7 +23,7 @@ func (s *Service) Notifications(ctx context.Context) []*goapi.Object {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		rows, _, err := s.List(ctx, Filters{Status: jsbind.String("pending"), Limit: MaxPending})
+		rows, _, err := s.List(ctx, Filters{Status: "pending", Limit: MaxPending})
 		if err == nil {
 			lan = rows
 		}

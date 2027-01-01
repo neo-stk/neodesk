@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
@@ -362,7 +363,7 @@ func (h *Handlers) Strings(w http.ResponseWriter, r *http.Request) {
 	head := w.Header()
 	head.Set("ETag", etag)
 	head.Set("Content-Type", "application/json; charset=utf-8")
-	if v, _ := qsParam(r.URL.RawQuery, "v").(string); v == entry.revision {
+	if v, _, _ := qs.Text(qs.Of(r), "v"); v == entry.revision {
 		head.Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		head.Set("Cache-Control", "no-cache")

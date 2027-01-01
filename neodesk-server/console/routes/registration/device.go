@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/registrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
@@ -112,24 +113,6 @@ func (h *handlers) allowNew(w http.ResponseWriter, r *http.Request, deviceID str
 	return allowed
 }
 
-// statusDeviceID is the device id a status request names: device_id as
-// text, the first one when the query gives it more than once or as a
-// list; "" for none and for an object.
-func statusDeviceID(r *http.Request) string {
-	v := jsbind.Query(r.URL.RawQuery, "device_id")
-	if v.IsArray() {
-		items := v.Items()
-		if len(items) == 0 {
-			return ""
-		}
-		v = items[0]
-	}
-	if v.IsString() {
-		return v.Str()
-	}
-	return ""
-}
-
 // publish sends an event to the panel sockets and forgets about it, as
 // the old console did through its bridge to this one.
 func (h *handlers) publish(event *goapi.Object) {
@@ -149,7 +132,7 @@ func (h *handlers) publish(event *goapi.Object) {
 // (public_key; package ndapi, proof.go). While the token waits for that,
 // message says so.
 func (h *handlers) registerStatus(w http.ResponseWriter, r *http.Request) {
-	deviceID := statusDeviceID(r)
+	deviceID := qs.First(qs.Of(r), "device_id")
 	if deviceID == "" {
 		failure(w, r, http.StatusBadRequest, "Missing device_id")
 		return

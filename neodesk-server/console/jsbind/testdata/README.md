@@ -1,8 +1,8 @@
 # Recordings of the old console for console/jsbind
 
 The JSON files here are fixed records of what JavaScript, the Node
-console's database drivers (`better-sqlite3` and `pg`) and its query
-parser made of values, made while the Node console still existed. They
+console's database drivers (`better-sqlite3` and `pg`) made of values,
+made while the Node console still existed. They
 can't be recorded again. The Go tests replay them and need no Node. Don't
 edit them: when a fix changes a result on purpose, the test lists that
 record as an intended difference with the row id.
@@ -10,7 +10,6 @@ record as an intended difference with the row id.
 | File | What it holds | Replayed by |
 |---|---|---|
 | `vectors.json` | the parts below | `jsbind_test.go` |
-| `query.json` | what qs, with the options Express gave it, made of the parameter "name" in about 6,000 query strings | `TestQueryAsTheOldParserReadIt`, `TestQueryTextAsTheOldParserReadIt` |
 
 | Part of `vectors.json` | What it holds |
 |---|---|

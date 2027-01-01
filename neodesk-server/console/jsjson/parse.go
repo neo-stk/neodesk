@@ -134,7 +134,7 @@ func (p *parser) object(depth int) (Value, error) {
 			p.i++
 		case '}':
 			p.i++
-			out.keys = propertyOrder(order)
+			out.keys = PropertyOrder(order)
 			return out, nil
 		default:
 			return Value{}, ErrSyntax
@@ -142,10 +142,10 @@ func (p *parser) object(depth int) (Value, error) {
 	}
 }
 
-// propertyOrder puts keys in the order JavaScript lists the properties
+// PropertyOrder puts keys in the order JavaScript lists the properties
 // of an object: the ones that are array indexes by their number, then
 // the others as they were added.
-func propertyOrder(added []string) []string {
+func PropertyOrder(added []string) []string {
 	var indexes, names []string
 	for _, key := range added {
 		if _, ok := arrayIndex(key); ok {

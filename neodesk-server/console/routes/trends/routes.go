@@ -117,7 +117,7 @@ func (h *handlers) trends(w http.ResponseWriter, r *http.Request) {
 
 // daysOf is Math.min(90, Math.max(1, parseInt(days, 10) || 14)).
 func daysOf(v any) int {
-	n, ok := jsreq.ParseInt(v, 10)
+	n, ok := jsreq.ParseInt(v)
 	if !ok || n == 0 {
 		n = defaultDays
 	}

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // The id rule (kit.Digits first in every route with an id) lets an id
@@ -76,7 +76,7 @@ func FuzzQueryAndPath(f *testing.F) {
 		}
 		for _, name := range []string{"device_id", "severity", "status"} {
 			value, ok := filterOf(r, name)
-			if _, given, err := jsbind.QueryText(r.URL.RawQuery, name); ok != (err == nil) || !given && value != "" {
+			if _, given, err := qs.Text(qs.Of(r), name); ok != (err == nil) || !given && value != "" {
 				t.Fatalf("%s of %q = %q, %v", name, text, value, ok)
 			}
 		}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -228,7 +229,7 @@ func TestCollectMatchesNode(t *testing.T) {
 	}()
 	for _, sc := range loadScenarios(t) {
 		src := &fakeSource{t: t, sc: sc}
-		days := daysOf(jsreq.QueryValue(sc.Query, "days"))
+		days := daysOf(goapi.FromJS(qs.Parse(sc.Query).Get("days")))
 		got, err := collect(context.Background(), src, src.stored, days, sc.Now)
 		if src.malformed {
 			skipped++

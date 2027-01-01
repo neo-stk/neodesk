@@ -12,12 +12,11 @@ package jsreq
 import (
 	"math"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -72,56 +71,18 @@ func StringOr(v any, fallback string) string {
 	return String(v)
 }
 
-// ParseInt is parseInt(v, radix) for radix 10, and parseInt(v) for radix
-// 0, which also reads text that starts with 0x as hexadecimal. ok is false
-// where JavaScript gives NaN. A missing value (nil) is NaN: neither
-// "undefined" nor "null" starts with a digit.
-func ParseInt(v any, radix int) (value float64, ok bool) {
-	if v == nil {
-		return 0, false
-	}
-	s := strings.TrimLeftFunc(String(v), httpx.IsJSSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	base := 10
-	if radix == 0 && len(s) >= 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X') {
-		base, s = 16, s[2:]
-	}
-	seen := false
-	for i := 0; i < len(s); i++ {
-		digit, isDigit := hexDigit(s[i])
-		if !isDigit || int(digit) >= base {
-			break
-		}
-		value = value*float64(base) + float64(digit)
-		seen = true
-	}
-	if !seen {
-		return 0, false
-	}
-	if base == 10 {
-		// The digits as one decimal number, so that long runs round the
-		// way JavaScript rounds them
-		end := 0
-		for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-			end++
-		}
-		value, _ = strconv.ParseFloat(s[:end], 64)
-	}
-	if negative {
-		value = -value
-	}
-	return value, true
+// ParseInt is parseInt(v, 10). ok is false where JavaScript gives NaN. A
+// missing value (nil) is NaN: neither "undefined" nor "null" starts with a
+// digit.
+func ParseInt(v any) (value float64, ok bool) {
+	return httpx.ParseJSInt(String(v))
 }
 
 // ClampedInt is Math.min(Math.max(parseInt(v, 10) || fallback, low), high):
 // the whole number v starts with, the fallback for NaN and 0, held between
 // low and high.
 func ClampedInt(v any, fallback, low, high float64) float64 {
-	n, ok := ParseInt(v, 10)
+	n, ok := ParseInt(v)
 	if !ok || n == 0 {
 		n = fallback
 	}
@@ -143,90 +104,9 @@ func Number(v any) float64 {
 	case float64:
 		return t
 	case string:
-		return numberOfText(t)
+		return jsbind.ParseNumber(t)
 	case []any:
-		return numberOfText(String(t))
+		return jsbind.ParseNumber(String(t))
 	}
 	return math.NaN()
-}
-
-func numberOfText(text string) float64 {
-	s := strings.TrimFunc(text, httpx.IsJSSpace)
-	switch s {
-	case "":
-		return 0
-	case "Infinity", "+Infinity":
-		return math.Inf(1)
-	case "-Infinity":
-		return math.Inf(-1)
-	}
-	if len(s) > 2 && s[0] == '0' {
-		base := 0
-		switch s[1] {
-		case 'x', 'X':
-			base = 16
-		case 'o', 'O':
-			base = 8
-		case 'b', 'B':
-			base = 2
-		}
-		if base != 0 {
-			value := 0.0
-			for i := 2; i < len(s); i++ {
-				digit, ok := hexDigit(s[i])
-				if !ok || int(digit) >= base {
-					return math.NaN()
-				}
-				value = value*float64(base) + float64(digit)
-			}
-			return value
-		}
-	}
-	if !decimalNumber(s) {
-		return math.NaN()
-	}
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil && !math.IsInf(f, 0) {
-		return math.NaN()
-	}
-	return f
-}
-
-// decimalNumber reports whether s is a decimal literal of JavaScript:
-// an optional sign, digits with an optional point, an optional exponent.
-func decimalNumber(s string) bool {
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		i++
-	}
-	digits := 0
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		i++
-		digits++
-	}
-	if i < len(s) && s[i] == '.' {
-		i++
-		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-			i++
-			digits++
-		}
-	}
-	if digits == 0 {
-		return false
-	}
-	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
-		i++
-		if i < len(s) && (s[i] == '+' || s[i] == '-') {
-			i++
-		}
-		exponent := 0
-		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-			i++
-			exponent++
-		}
-		if exponent == 0 {
-			return false
-		}
-	}
-	return i == len(s)
 }

@@ -69,6 +69,15 @@ func OfNumber(f float64) Value { return Value{kind: Number, num: f} }
 // OfBool is the flag b.
 func OfBool(b bool) Value { return Value{kind: Bool, flag: b} }
 
+// OfList is the array of the items.
+func OfList(items ...Value) Value { return Value{kind: Array, items: items} }
+
+// OfMembers is the object with these members, added in the order of keys.
+// It keeps the map.
+func OfMembers(keys []string, members map[string]Value) Value {
+	return Value{kind: Object, keys: PropertyOrder(keys), members: members}
+}
+
 // Kind returns the type of v.
 func (v Value) Kind() Kind { return v.kind }
 
@@ -149,7 +158,7 @@ func (v Value) With(name string, member Value) Value {
 	out := Value{kind: Object, keys: v.Keys(), members: make(map[string]Value, len(v.members)+1)}
 	maps.Copy(out.members, v.members)
 	if _, has := out.members[name]; !has {
-		out.keys = propertyOrder(append(out.keys, name))
+		out.keys = PropertyOrder(append(out.keys, name))
 	}
 	out.members[name] = member
 	return out

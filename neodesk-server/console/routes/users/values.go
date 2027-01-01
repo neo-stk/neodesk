@@ -163,7 +163,7 @@ func trimmedOr(v jsbind.Value, fallback string) (string, error) {
 // pathID is parseInt(req.params.id, 10); ok is false where the routes
 // answered "Invalid user ID": NaN, zero and below.
 func pathID(r *http.Request) (id float64, ok bool) {
-	id, parsed := jsreq.ParseInt(r.PathValue("id"), 10)
+	id, parsed := jsreq.ParseInt(r.PathValue("id"))
 	return id, parsed && id > 0
 }
 

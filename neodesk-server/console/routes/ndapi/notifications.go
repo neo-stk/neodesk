@@ -170,7 +170,7 @@ func (h *handlers) notifications(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "List notifications error:", err, "Failed to list notifications")
 		return
 	}
-	if n, ok := jsreq.ParseInt(rawLimit, 10); ok {
+	if n, ok := jsreq.ParseInt(rawLimit); ok {
 		limit = int(min(max(n, 1), 50))
 	}
 	unreadOnly := jsbind.ToLower(unread) == "true"

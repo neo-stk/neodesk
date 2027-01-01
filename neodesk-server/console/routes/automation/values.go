@@ -7,6 +7,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
 )
 
 // turnedOff is enabled === false || enabled === 0 || enabled === '0' ||
@@ -27,7 +28,7 @@ func turnedOff(v jsbind.Value) bool {
 // query does not name it. ok is false when the filter is no single text
 // (given twice, in brackets or with a key).
 func filterOf(r *http.Request, name string) (text string, ok bool) {
-	text, _, err := jsbind.QueryText(r.URL.RawQuery, name)
+	text, _, err := qs.Text(qs.Of(r), name)
 	return text, err == nil
 }
 

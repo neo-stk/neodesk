@@ -19,10 +19,10 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/devicemount"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/devicemount"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -75,7 +75,7 @@ func badQuery(w http.ResponseWriter, r *http.Request, name string) {
 // has none. ok is false when the query gives it more than once, or as a
 // list or an object.
 func queryText(r *http.Request, name string) (text string, ok bool) {
-	text, _, err := jsbind.QueryText(r.URL.RawQuery, name)
+	text, _, err := qs.Text(qs.Of(r), name)
 	return text, err == nil
 }
 

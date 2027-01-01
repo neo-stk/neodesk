@@ -77,7 +77,7 @@ func bulkID(v jsbind.Value) (float64, bool) {
 		n := v.ToNumber()
 		return n, n > 0 && n == float64(int64(n))
 	case v.IsString():
-		n, ok := jsreq.ParseInt(v.Str(), 10)
+		n, ok := jsreq.ParseInt(v.Str())
 		return n, ok && n > 0 && httpx.JSNumberString(n) == strings.TrimSpace(v.Str())
 	}
 	return 0, false

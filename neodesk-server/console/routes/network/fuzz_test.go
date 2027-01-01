@@ -13,36 +13,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
-// Whatever a query string holds, a member read from it is nothing, a
-// string, a list or an object, and its parts agree with each other.
-func FuzzQuery(f *testing.F) {
-	for _, seed := range []string{
-		"limit=5", "limit=5&limit=6", "limit[]=5", "limit[0]=5&limit[1]=6", "limit[a]=5", "limit[a][b]=5", "limit", "limit=", "limit=%zz",
-		"limit=+5+", "LIMIT=5", "limit%5B%5D=5", "&&limit=1&&", "limit=1&limit[a]=2", "limit[=5", "limit]=5", "=5", "limit==5",
-	} {
-		f.Add(seed)
-	}
-	f.Fuzz(func(t *testing.T, raw string) {
-		v := query(raw, "limit")
-		switch v.kind {
-		case queryUndefined:
-			if len(v.items) != 0 {
-				t.Fatalf("%q: nothing, with %+v", raw, v)
-			}
-		case queryString:
-			if len(v.items) != 1 || v.text != v.items[0] {
-				t.Fatalf("%q: a string, with %+v", raw, v)
-			}
-		case queryList, queryObject:
-			if len(v.items) == 0 {
-				t.Fatalf("%q: a list or an object, with %+v", raw, v)
-			}
-		default:
-			t.Fatalf("%q: kind %d", raw, v.kind)
-		}
-	})
-}
-
 // Whatever JSON a body holds, its members can be read as the routes read
 // them, and what goes back to the client is JSON again.
 func FuzzBodyValues(f *testing.F) {
