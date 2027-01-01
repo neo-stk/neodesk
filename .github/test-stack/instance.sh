@@ -98,6 +98,15 @@ if [ "${STACK_RELEASES:-}" != "github" ]; then
     cat /tmp/github.pem >> /etc/ssl/certs/ca-certificates.crt
 fi
 
+# The services that tell a server its public address point here too, so no
+# answer holds the address of the machine the suite runs on. Nothing
+# answers, as without a way out; with STACK_PUBLIC_IP they name that address.
+echo "127.0.0.1 checkip.amazonaws.com api.ipify.org ifconfig.me" >> /etc/hosts
+if [ -n "${STACK_PUBLIC_IP:-}" ]; then
+    node -e 'require("http").createServer((_, answer) => answer.end(process.env.STACK_PUBLIC_IP)).listen(80, "127.0.0.1")' >"$LOGS/address.log" 2>&1 &
+    pids+=($!)
+fi
+
 (cd /opt/rustdesk && CONSOLE_PORT=5000 exec /usr/local/bin/neodesk-server -mode all -api-port 21121 -key-file /opt/rustdesk/id_ed25519) >"$LOGS/go.log" 2>&1 &
 pids+=($!)
 

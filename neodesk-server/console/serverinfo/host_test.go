@@ -444,6 +444,9 @@ func TestClientFacingHostInAContainer(t *testing.T) {
 	}{
 		{"an address was found", true, "203.0.113.10", nil, "203.0.113.10", SourceDetected},
 		{"RELAY_SERVERS is set", true, "203.0.113.10", map[string]string{"RELAY_SERVERS": "198.51.100.7"}, "198.51.100.7", SourceRelayServers},
+		// A name only the local network knows gives way to the request's
+		// host, never to the public address (the one-line install test)
+		{"RELAY_SERVERS has a name without a dot", true, "203.0.113.10", map[string]string{"RELAY_SERVERS": "neodesk"}, "127.0.0.1", SourceRequest},
 		{"the panel's host is set", true, "203.0.113.10", map[string]string{"PANEL_PUBLIC_HOST": "desk.example.com"}, "desk.example.com", SourcePanelHost},
 		{"none was found", true, "", nil, "127.0.0.1", SourceRequest},
 		{"not in a container", false, "203.0.113.10", nil, "127.0.0.1", SourceRequest},

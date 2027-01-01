@@ -510,15 +510,8 @@ func responseEndpointsOf(ep serverinfo.ResolvedEndpoints) (api.ResponseEndpoints
 	if ep.Host == "" || ep.API == "" || ep.Sources.Host == serverinfo.SourceDefault || ep.Sources.Host == serverinfo.SourceRequest {
 		return api.ResponseEndpoints{}, false
 	}
-	byAdmin := func(source string) bool {
-		switch source {
-		case serverinfo.SourceEnv, serverinfo.SourceSaved, serverinfo.SourcePanelHost, serverinfo.SourceRelayServers:
-			return true
-		}
-		return false
-	}
-	hostByAdmin := byAdmin(ep.Sources.Host)
-	apiByAdmin := byAdmin(ep.Sources.API) || (ep.Sources.API == serverinfo.SourceDerived && hostByAdmin)
+	hostByAdmin := serverinfo.SetByAdmin(ep.Sources.Host)
+	apiByAdmin := serverinfo.SetByAdmin(ep.Sources.API) || (ep.Sources.API == serverinfo.SourceDerived && hostByAdmin)
 	return api.ResponseEndpoints{API: ep.API, IDServer: ep.Host, Relay: ep.Relay, SetByAdmin: hostByAdmin, APISetByAdmin: apiByAdmin}, true
 }
 

@@ -6,18 +6,23 @@ import (
 	"fmt"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/setupguide"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // newSetupGuide builds the first-install guide on the server's own view
-// of itself: the address clients get without a request, whether the
-// console listens with TLS or runs in a container, the device count of the overview and whether
-// single sign-on or LDAP is on.
+// of itself: the address clients get without a request and whether an
+// administrator set it, whether the console listens with TLS or runs in a
+// container, the device count of the overview and whether single sign-on
+// or LDAP is on.
 func (s *Server) newSetupGuide(db *store.DB, api *goapi.Client) *setupguide.Service {
 	return setupguide.New(setupguide.Options{
-		DB:          db,
-		Address:     func() string { return s.deps.ServerInfo.ResolveClientFacingHost(nil, "") },
+		DB: db,
+		Address: func() (string, bool) {
+			ep := s.deps.ServerInfo.ResolveRustDeskEndpoints(nil, "")
+			return ep.Host, serverinfo.SetByAdmin(ep.Sources.Host)
+		},
 		ServesHTTPS: func() bool { return s.net.cert != nil },
 		Docker:      s.cfg.Docker,
 		Devices: func(ctx context.Context) (int, error) {

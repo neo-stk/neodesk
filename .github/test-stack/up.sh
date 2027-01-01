@@ -11,7 +11,9 @@
 #                                  per account; ND_DEV_MOCK_REMOTE=1 turns
 #                                  the viewer's mock device on;
 #                                  STACK_RELEASES=github asks GitHub for
-#                                  releases instead of the stand-in
+#                                  releases instead of the stand-in;
+#                                  STACK_PUBLIC_IP is the public address the
+#                                  server finds, none without it
 #   up.sh wait <name>              wait until it is seeded, then make
 #                                  http://ndgo-<name>:5000 reachable from the
 #                                  runner and its secrets readable
@@ -41,7 +43,7 @@ case "$cmd" in
         # (Debian with Node): the server terminal's answers name its first
         # account, node.
         docker run -d --name "ndgo-$name" --hostname "ndgo-$name" --network ndgo \
-            ${ND_DEV_MOCK_REMOTE:+-e ND_DEV_MOCK_REMOTE} ${STACK_SEED:+-e STACK_SEED} ${STACK_RELEASES:+-e STACK_RELEASES} ${SESSION_MAX_PER_USER+-e SESSION_MAX_PER_USER} \
+            ${ND_DEV_MOCK_REMOTE:+-e ND_DEV_MOCK_REMOTE} ${STACK_SEED:+-e STACK_SEED} ${STACK_RELEASES:+-e STACK_RELEASES} ${STACK_PUBLIC_IP:+-e STACK_PUBLIC_IP} ${SESSION_MAX_PER_USER+-e SESSION_MAX_PER_USER} \
             -v "$GITHUB_WORKSPACE:/repo" --tmpfs /repo/web-nodejs:exec,mode=0755 \
             -v "$dir/secrets:/stack/secrets" -v "$dir/logs:/stack/logs" \
             -v "$bin/neodesk-server:/usr/local/bin/neodesk-server:ro" \
@@ -80,7 +82,7 @@ case "$cmd" in
         done
         ;;
     *)
-        sed -n '2,18p' "$0"
+        sed -n '2,20p' "$0"
         exit 2
         ;;
 esac
