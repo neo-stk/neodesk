@@ -208,6 +208,10 @@ func TestDevicePasswordRefusesTokensAndAccountsWithoutIt(t *testing.T) {
 		if got := script.Do(http.MethodPut, "/api/devices/SIGNC1/password", `{"password":"`+devicePasswordTest+`"}`, bearer...); got.Status != http.StatusOK {
 			t.Fatalf("a token sets the password: %d %s", got.Status, got.Body)
 		}
+		if got := script.Do(http.MethodGet, "/api/devices/SIGNC1/password", "", bearer...); got.Status != http.StatusOK ||
+			!strings.Contains(got.Body, `"may_set":true`) || !strings.Contains(got.Body, `"may_show":false`) {
+			t.Errorf("what a token may do: %d %s", got.Status, got.Body)
+		}
 		if got := script.Do(http.MethodPost, "/api/devices/SIGNC1/password/reveal", `{}`, bearer...); got.Status != http.StatusForbidden ||
 			!strings.Contains(got.Body, "token_not_allowed") || strings.Contains(got.Body, devicePasswordTest) {
 			t.Errorf("a token shows the password: %d %s", got.Status, got.Body)
@@ -220,6 +224,20 @@ func TestDevicePasswordRefusesTokensAndAccountsWithoutIt(t *testing.T) {
 			if !auditHas(rows, want[0], want[1]) {
 				t.Errorf("no audit entry %s %q in %v", want[0], want[1], rows)
 			}
+		}
+	})
+}
+
+// TestDevicePasswordStatusSaysWhatTheAccountMayDo: an account that may
+// only set a password is told so, for the page to leave Show and Use out.
+func TestDevicePasswordStatusSaysWhatTheAccountMayDo(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w, gdb := signinWorld(t, sdb, routetest.Overrides{"operator": {auth.PermDevicePasswordSet: true}})
+		neodeskClient(t, gdb, "SIGNC1")
+		got := w.As("operator").Do(http.MethodGet, "/api/devices/SIGNC1/password", "")
+		if got.Status != http.StatusOK || !strings.Contains(got.Body, `"may_set":true`) ||
+			!strings.Contains(got.Body, `"may_use":false`) || !strings.Contains(got.Body, `"may_show":false`) {
+			t.Fatalf("status: %d %s", got.Status, got.Body)
 		}
 	})
 }

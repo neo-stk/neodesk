@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
@@ -148,6 +149,7 @@ type world struct {
 	gdb   db.Database
 	front *httptest.Server
 	api   *api.Server
+	deps  *kit.Deps
 }
 
 func newWorld(t *testing.T, sdb *store.DB, configure ...func(*consoleconfig.Config)) *world {
@@ -192,10 +194,19 @@ func newWorld(t *testing.T, sdb *store.DB, configure ...func(*consoleconfig.Conf
 		}
 		kit.OK(rw, r, nil)
 	})
+	s.Router().Get("/__test/view/{name}", func(rw http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("name")
+		now := time.Now()
+		if err := d.Sessions.Impersonate(rw, r, session.User{ID: users[name], Username: name, Role: "operator"},
+			session.Impersonation{Reason: "test", StartedAt: now.UnixMilli(), ExpiresAt: now.Add(time.Hour).UnixMilli()}); err != nil {
+			t.Errorf("impersonate: %v", err)
+		}
+		kit.OK(rw, r, nil)
+	})
 	s.Router().Get("/__test/token", func(rw http.ResponseWriter, r *http.Request) {
 		kit.JSON(rw, r, http.StatusOK, map[string]string{"token": kit.CSRFToken(r)})
 	})
-	w := &world{t: t, db: sdb, gdb: gdb, front: httptest.NewServer(s), api: apiSrv}
+	w := &world{t: t, db: sdb, gdb: gdb, front: httptest.NewServer(s), api: apiSrv, deps: d}
 	t.Cleanup(w.front.Close)
 	return w
 }
@@ -232,7 +243,8 @@ func (w *world) browser(name string) *browser {
 	return b
 }
 
-func (b *browser) do(method, path, body string) answer {
+// do sends a request; header is a list of name, value pairs that are added.
+func (b *browser) do(method, path, body string, header ...string) answer {
 	b.w.t.Helper()
 	var reader io.Reader
 	if body != "" {
@@ -249,6 +261,9 @@ func (b *browser) do(method, path, body string) answer {
 		req.Header.Set("X-CSRF-Token", b.token)
 	}
 	req.Header.Set("Accept", "application/json")
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
 	var pairs []string
 	for k, v := range b.cookies {
 		pairs = append(pairs, k+"="+v)
@@ -420,6 +435,56 @@ func TestDecidingNeedsASessionAndTheCSRFToken(t *testing.T) {
 	}
 	if poll := w.poll(code, "DEVFRONT1", "uuid-front-1"); !strings.Contains(poll.body, "No authed oidc is found") {
 		t.Errorf("poll after the refused writes: %d %s", poll.status, poll.body)
+	}
+}
+
+// TestOnlyThePersonsOwnSessionDecides: an admin who views the console as
+// the account, and an API token, neither read a request nor decide it.
+func TestOnlyThePersonsOwnSessionDecides(t *testing.T) {
+	w := newWorld(t, storetest.Migrated(t))
+	code, request := w.start("DEVFRONT1", "uuid-front-1")
+	ctx := context.Background()
+	if _, err := w.db.Exec(ctx, "UPDATE users SET role = 'super_admin' WHERE username = 'finn'"); err != nil {
+		t.Fatal(err)
+	}
+
+	viewing := w.browser("finn")
+	if res := viewing.do(http.MethodGet, "/__test/view/erin", ""); res.status != http.StatusOK {
+		t.Fatalf("view as erin: %d %s", res.status, res.body)
+	}
+	if out := viewing.do(http.MethodGet, "/api/impersonation", ""); !strings.Contains(out.body, `"erin"`) {
+		t.Fatalf("finn does not view as erin: %d %s", out.status, out.body)
+	}
+	if res := viewing.do(http.MethodGet, "/api/device-login/"+request, ""); res.status != http.StatusConflict ||
+		!strings.Contains(res.body, `"impersonating"`) || strings.Contains(res.body, "Front desk") {
+		t.Errorf("read while viewing as erin: %d %s", res.status, res.body)
+	}
+	if res := viewing.do(http.MethodPost, "/api/device-login/"+request+"/approve", `{}`); res.status < http.StatusBadRequest {
+		t.Errorf("approve while viewing as erin: %d %s", res.status, res.body)
+	}
+
+	value, _, err := w.deps.AdminTokens.Create(ctx,
+		admintoken.Creator{ID: users["finn"], Username: "finn", Holds: func(string) bool { return true }},
+		admintoken.Input{Name: "sign-in test", Permissions: auth.AllPermissions, ExpiresAt: time.Now().Add(time.Hour)}, auth.AllPermissions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ method, path, body string }{
+		{http.MethodGet, "/api/device-login/" + request, ""},
+		{http.MethodPost, "/api/device-login/" + request + "/approve", `{}`},
+		{http.MethodPost, "/api/device-login/" + request + "/deny", `{}`},
+	} {
+		res := w.browser("").do(c.method, c.path, c.body, "Authorization", "Bearer "+value)
+		if res.status != http.StatusForbidden || !strings.Contains(res.body, `"browser_only"`) || strings.Contains(res.body, "Front desk") {
+			t.Errorf("%s %s with an API token: %d %s", c.method, c.path, res.status, res.body)
+		}
+	}
+
+	if out := w.browser("erin").do(http.MethodGet, "/api/device-login/"+request, "").json(t); out["state"] != "pending" {
+		t.Errorf("the request after the refusals: %v", out)
+	}
+	if poll := w.poll(code, "DEVFRONT1", "uuid-front-1"); !strings.Contains(poll.body, "No authed oidc is found") {
+		t.Errorf("poll after the refusals: %d %s", poll.status, poll.body)
 	}
 }
 
