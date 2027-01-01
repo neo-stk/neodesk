@@ -46,17 +46,6 @@ func (m *appMissingMarks) remove(id string) {
 	delete(m.marked, id)
 }
 
-func (m *appMissingMarks) load(ids []string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.marked == nil {
-		m.marked = map[string]bool{}
-	}
-	for _, id := range ids {
-		m.marked[id] = true
-	}
-}
-
 // loadAppMissing reads the marks left in the database into memory, so a
 // restarted server knows which heartbeats have a mark to clear.
 func (s *Server) loadAppMissing() {
@@ -65,11 +54,9 @@ func (s *Server) loadAppMissing() {
 		log.Printf("[app-missing] load: %v", err)
 		return
 	}
-	ids := make([]string, 0, len(rows))
 	for _, row := range rows {
-		ids = append(ids, strings.TrimPrefix(row.Key, appMissingConfigPrefix))
+		s.appMissingMarks.add(strings.TrimPrefix(row.Key, appMissingConfigPrefix))
 	}
-	s.appMissingMarks.load(ids)
 }
 
 // clearAppMissingOnHeartbeat drops a device's mark when the app's own

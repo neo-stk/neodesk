@@ -19,9 +19,6 @@ const orgSharedAddressBookEnabledKey = "shared_address_book_enabled"
 func mergeAddressBookJSON(base string, overlays ...string) string {
 	merged := parseAddressBookMap(base)
 	for _, overlay := range overlays {
-		if strings.TrimSpace(overlay) == "" || overlay == "{}" {
-			continue
-		}
 		merged = mergeAddressBookMaps(merged, parseAddressBookMap(overlay))
 	}
 	out, err := json.Marshal(merged)
@@ -52,13 +49,6 @@ func parseAddressBookMap(data string) map[string]any {
 }
 
 func mergeAddressBookMaps(base, overlay map[string]any) map[string]any {
-	if base == nil {
-		base = map[string]any{"peers": []any{}, "tags": []any{}}
-	}
-	if overlay == nil {
-		return base
-	}
-
 	peerIndex := make(map[string]int)
 	peers := toPeerSlice(base["peers"])
 	for i, p := range peers {
@@ -86,9 +76,6 @@ func mergeAddressBookMaps(base, overlay map[string]any) map[string]any {
 }
 
 func mergePeerMaps(base, overlay map[string]any) map[string]any {
-	if base == nil {
-		base = map[string]any{}
-	}
 	out := make(map[string]any, len(base)+len(overlay))
 	for k, v := range base {
 		out[k] = v
@@ -100,11 +87,6 @@ func mergePeerMaps(base, overlay map[string]any) map[string]any {
 		}
 		if isEmptyABValue(out[k]) && !isEmptyABValue(v) {
 			out[k] = v
-		}
-	}
-	if _, ok := out["id"]; !ok {
-		if id, ok := base["id"].(string); ok {
-			out["id"] = id
 		}
 	}
 	return out
@@ -170,12 +152,6 @@ func toStringSlice(v any) []string {
 			if s, ok := item.(string); ok {
 				out = append(out, strings.TrimSpace(s))
 			}
-		}
-		return out
-	case []string:
-		out := make([]string, 0, len(t))
-		for _, s := range t {
-			out = append(out, strings.TrimSpace(s))
 		}
 		return out
 	default:

@@ -9,22 +9,13 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-// ── RustDesk client compatibility shims ───────────────────────────────
-// These endpoints round out the API surface so the RustDesk desktop client
-// (which now talks to the Go server on the consolidated client-API port,
-// 21121 by default) receives the same responses it previously got from the
-// Node.js console. They mirror the shapes in
-// web-nodejs/routes/rustdesk-api.routes.js for behavioural parity.
+// These routes answer stock RustDesk clients.
 
-// handleClientSoftware answers the client's software-update probe.
-// GET /api/software — public, returns an empty object (no managed updates).
+// handleClientSoftware answers the client's software-update and
+// download-link probes.
+// GET /api/software, GET /api/software/client-download-link — public,
+// returns an empty object (no managed updates).
 func (s *Server) handleClientSoftware(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{})
-}
-
-// handleClientSoftwareDownloadLink answers the client's download-link probe.
-// GET /api/software/client-download-link — public, returns an empty object.
-func (s *Server) handleClientSoftwareDownloadLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 

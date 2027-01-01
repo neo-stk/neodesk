@@ -798,7 +798,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/server-key", s.handleServerKey)
 	mux.HandleFunc("GET /api/server-key/fingerprint", s.handleServerKeyFingerprint)
 	mux.HandleFunc("GET /api/software", s.handleClientSoftware)
-	mux.HandleFunc("GET /api/software/client-download-link", s.handleClientSoftwareDownloadLink)
+	mux.HandleFunc("GET /api/software/client-download-link", s.handleClientSoftware)
 	mux.HandleFunc("GET /api/user/group", s.handleClientUserGroup)
 	mux.HandleFunc("GET /api/user-groups", s.requirePermission(auth.PermUserView, s.handleUserGroupsGet))
 	mux.HandleFunc("POST /api/user-groups", s.requirePanelAdmin(s.handleUserGroupsPost))

@@ -2,15 +2,6 @@
 // Provides RustDesk-compatible endpoints on the Go server's consolidated API port
 // (default :21121, overridable via -api-port / API_PORT). When the RustDesk client
 // has no explicit API Server URL, it may fall back to signal_port - 2 (21114).
-//
-// Endpoints:
-//
-//	POST /api/login          — RustDesk-compatible login (username/password + TOTP)
-//	GET  /api/login-options   — Available authentication methods
-//	POST /api/logout          — Invalidate session (no-op for stateless JWT)
-//	GET  /api/currentUser     — Get current user info (Bearer token required)
-//	POST /api/ab              — Get/update address book
-//	GET  /api/ab              — Get address book
 package api
 
 import (
@@ -765,8 +756,6 @@ func normalizeClientTags(value any) []string {
 				raw = append(raw, tag)
 			}
 		}
-	case []string:
-		raw = append(raw, v...)
 	case string:
 		if strings.TrimSpace(v) == "" {
 			return nil
@@ -1570,9 +1559,6 @@ func (s *Server) heartbeatOptions(deviceID string, peer *db.Peer, capabilities [
 // an error, never a missing rule.
 func (s *Server) clientStrategyConfigOptions(deviceID string) (map[string]string, error) {
 	out := map[string]string{}
-	if s == nil || s.db == nil {
-		return out, nil
-	}
 	p, err := s.db.GetPeer(deviceID)
 	if err != nil || p == nil {
 		return out, err
@@ -1601,9 +1587,9 @@ func (s *Server) clientStrategyConfigOptions(deviceID string) (map[string]string
 		}
 		switch {
 		case summary == nil:
-		case containsString(summary.Peers, peerKey):
+		case slices.Contains(summary.Peers, peerKey):
 			level = strategyLevelDevice
-		case userKey != "" && containsString(summary.Users, userKey):
+		case userKey != "" && slices.Contains(summary.Users, userKey):
 			level = strategyLevelUser
 		case anyIn(summary.Groups, deviceGroups):
 			level = strategyLevelGroup
@@ -1720,15 +1706,6 @@ func anyIn(values []string, set map[string]bool) bool {
 	return false
 }
 
-func containsString(values []string, wanted string) bool {
-	for _, value := range values {
-		if value == wanted {
-			return true
-		}
-	}
-	return false
-}
-
 func normalizeStrategyOptionValue(value any) (string, bool) {
 	switch v := value.(type) {
 	case bool:
@@ -1773,6 +1750,12 @@ func (s *Server) clientBrandingModifiedAt() int64 {
 	return 1
 }
 
+// writeText answers with plain text, as RustDesk's client reads it here.
+func writeText(w http.ResponseWriter, text string) {
+	w.Header().Set("Content-Type", "text/plain")
+	w.Write([]byte(text)) //nolint:errcheck
+}
+
 // handleClientSysinfo receives hardware/software info from RustDesk clients.
 // POST /api/sysinfo
 // Request:  { "id": "DEVICE_ID", "hostname": "...", "platform": "...", "os": "...", "version": "..." ... }
@@ -1807,8 +1790,7 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 		PresetNote     string `json:"preset-address-book-note"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("ID_NOT_FOUND")) //nolint:errcheck
+		writeText(w, "ID_NOT_FOUND")
 		return
 	}
 
@@ -1817,9 +1799,14 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 		deviceID = body.UUID
 	}
 	if deviceID == "" || !peer.ValidID(deviceID) {
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("ID_NOT_FOUND")) //nolint:errcheck
+		writeText(w, "ID_NOT_FOUND")
 		return
+	}
+
+	// Use platform or os field (RustDesk client may send either)
+	osValue := body.Platform
+	if osValue == "" {
+		osValue = body.OS
 	}
 
 	// Verify peer exists, by the uuid it registered with
@@ -1828,15 +1815,10 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 		// A waiting device: its request shows the name it sends here. The
 		// answer stays ID_NOT_FOUND, so the client sends it again after
 		// approval.
-		osValue := body.Platform
-		if osValue == "" {
-			osValue = body.OS
-		}
 		s.notePendingSysinfo(deviceID, body.UUID, truncate(body.Hostname, 255), truncate(osValue, 255), truncate(body.Version, 64))
 	}
 	if err != nil || peer == nil || !sameRegisteredUUID(peer.UUID, body.UUID) {
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("ID_NOT_FOUND")) //nolint:errcheck
+		writeText(w, "ID_NOT_FOUND")
 		return
 	}
 
@@ -1844,17 +1826,10 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 	// machine that sends it may not be the device), is answered as unknown
 	// and nothing is stored (L452)
 	if peer.Banned || s.keyRefused(deviceID) {
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("ID_NOT_FOUND")) //nolint:errcheck
+		writeText(w, "ID_NOT_FOUND")
 		return
 	}
 	s.classifyPeerFromClient(peer, body.ProductSKU, body.ConnMode, false)
-
-	// Use platform or os field (RustDesk client may send either)
-	osValue := body.Platform
-	if osValue == "" {
-		osValue = body.OS
-	}
 
 	// Truncate fields to safe lengths
 	hostname := truncate(body.Hostname, 255)
@@ -1863,8 +1838,7 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 
 	if err := s.db.UpdatePeerSysinfo(deviceID, hostname, osVal, version); err != nil {
 		s.auditLog.Log(audit.ActionSysinfoError, deviceID, "sysinfo", map[string]string{"error": err.Error()})
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("ERROR")) //nolint:errcheck
+		writeText(w, "ERROR")
 		return
 	}
 
@@ -1879,8 +1853,7 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[api] "+format, args...)
 	})
 
-	w.Header().Set("Content-Type", "text/plain")
-	w.Write([]byte("SYSINFO_UPDATED")) //nolint:errcheck
+	writeText(w, "SYSINFO_UPDATED")
 }
 
 // handleClientSysinfoVer checks if sysinfo needs to be re-uploaded.
@@ -1897,8 +1870,7 @@ func (s *Server) handleClientSysinfoVer(w http.ResponseWriter, r *http.Request) 
 		UUID string `json:"uuid"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("")) //nolint:errcheck
+		writeText(w, "")
 		return
 	}
 
@@ -1907,16 +1879,14 @@ func (s *Server) handleClientSysinfoVer(w http.ResponseWriter, r *http.Request) 
 		deviceID = body.UUID
 	}
 	if deviceID == "" || !peer.ValidID(deviceID) {
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("")) //nolint:errcheck
+		writeText(w, "")
 		return
 	}
 
 	peer, err := s.db.GetPeer(deviceID)
 	if err != nil || peer == nil || peer.Hostname == "" {
 		// No sysinfo → trigger upload
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("")) //nolint:errcheck
+		writeText(w, "")
 		return
 	}
 
@@ -1927,8 +1897,7 @@ func (s *Server) handleClientSysinfoVer(w http.ResponseWriter, r *http.Request) 
 	h.Write([]byte(peer.Version))
 	hash := hex.EncodeToString(h.Sum(nil))[:16]
 
-	w.Header().Set("Content-Type", "text/plain")
-	w.Write([]byte(hash)) //nolint:errcheck
+	writeText(w, hash)
 }
 
 // pendingRegisterUUIDField is the field of a waiting request in which the
