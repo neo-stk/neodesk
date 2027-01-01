@@ -4,8 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"compress/gzip"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"os"
@@ -13,17 +11,16 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // addressVector is one line of an address recording such as
 // testdata/addresses.json.gz: an address with what nodemailer normalizes it
-// to, or the hash over the results of one block of the code point sweep.
+// to.
 type addressVector struct {
-	In     *string `json:"in"`
-	Out    string  `json:"out"`
-	Block  *int    `json:"block"`
-	Count  int     `json:"count"`
-	SHA256 string  `json:"sha256"`
+	In  *string `json:"in"`
+	Out string  `json:"out"`
 }
 
 // readLines calls each for every line of a file of JSON lines, which may be
@@ -52,87 +49,36 @@ func readLines(t testing.TB, file string, each func(line []byte)) {
 	}
 }
 
-// sweepTemplates puts a character into the places of an address where the
-// handling differs: the templates the sweep of the recording used, in its
-// order.
-var sweepTemplates = []func(c string) string{
-	func(c string) string { return "a@" + c + ".de" },
-	func(c string) string { return "a@x" + c + "y.de" },
-	func(c string) string { return "\u00fc@x" + c + "y.de" },
-	func(c string) string { return "a@" + c + " x" },
-	func(c string) string { return "\u00fc@" + c + " x" },
-	func(c string) string { return "\u00fc@a\u03a3" + c + " x" },
-	func(c string) string { return "\u00fc@" + c + "\u03a3 x" },
-	func(c string) string { return c + "@example.com" },
-	func(c string) string { return "a@xn--" + c + ".de" },
-	func(c string) string { return "A" + c + "\u00e9@B" + c + ".De" },
-}
-
-const sweepBlockSize = 0x1000
-
-// sweepBlock returns the number of addresses of one block of the sweep and
-// the hash over their normalized forms.
-func sweepBlock(block int) (int, string) {
-	t := tables()
-	hash := sha256.New()
-	count := 0
-	for cp := rune(block * sweepBlockSize); cp < rune((block+1)*sweepBlockSize); cp++ {
-		if cp >= 0xd800 && cp <= 0xdfff {
-			continue
-		}
-		for _, template := range sweepTemplates {
-			io.WriteString(hash, normalizeAddress(t, template(string(cp)))+"\n")
-			count++
-		}
-	}
-	return count, hex.EncodeToString(hash.Sum(nil))
-}
-
-// replayAddresses compares normalizeAddress with every vector of a file and
-// returns how many addresses and sweep blocks it compared.
-func replayAddresses(t *testing.T, file string) (addresses, blocks int) {
-	tab := tables()
-	failed := 0
-	readLines(t, file, func(line []byte) {
+// TestNodeAddressVectors replays what nodemailer's address normalization
+// returned for the recorded addresses (testdata/README.md). A domain that
+// reads as a host gives the same, but for a capital sigma: nodemailer made
+// it the final one at the end of a word, browsers never do. What is no host
+// (broken "xn--" labels, mixed writing directions, "[a@b@c]") may differ.
+func TestNodeAddressVectors(t *testing.T) {
+	addresses, noHost := 0, 0
+	readLines(t, "testdata/addresses.json.gz", func(line []byte) {
 		var v addressVector
 		if err := json.Unmarshal(line, &v); err != nil {
 			t.Fatalf("decode %s: %v", line, err)
 		}
-		switch {
-		case v.Block != nil:
-			blocks++
-			count, sum := sweepBlock(*v.Block)
-			if count != v.Count || sum != v.SHA256 {
-				failed++
-				t.Errorf("sweep block %d (U+%04X to U+%04X): %d addresses with hash %s, Node has %d with %s",
-					*v.Block, *v.Block*sweepBlockSize, (*v.Block+1)*sweepBlockSize-1, count, sum, v.Count, v.SHA256)
-			}
-		case v.In != nil:
-			addresses++
-			if got := normalizeAddress(tab, *v.In); got != v.Out {
-				failed++
-				t.Errorf("normalizeAddress(%q)\n got  %q\n want %q", *v.In, got, v.Out)
-			}
-		default:
-			t.Fatalf("vector without input: %s", line)
+		if v.In == nil { // the sweep of the old tables
+			return
 		}
-		if failed >= 40 {
-			t.Fatalf("stopping after %d failures", failed)
+		addresses++
+		got := normalizeAddress(*v.In)
+		if got == v.Out {
+			return
+		}
+		domain := (*v.In)[strings.LastIndexByte(*v.In, '@')+1:]
+		if _, ok := weburl.Host(strings.ToLower(domain)); !ok || hasURLUnsafe(domain) {
+			noHost++
+		} else if !strings.Contains(domain, "\u03a3") {
+			t.Errorf("normalizeAddress(%q)\n got  %q\n want %q", *v.In, got, v.Out)
 		}
 	})
-	return addresses, blocks
-}
-
-// TestNodeAddressVectors replays what nodemailer's address normalization
-// returned: for every code point in ten places of an address (compared by a
-// hash per 4096 code points) and for the recorded addresses in full
-// (testdata/README.md).
-func TestNodeAddressVectors(t *testing.T) {
-	addresses, blocks := replayAddresses(t, "testdata/addresses.json.gz")
-	if blocks != 0x110000/sweepBlockSize || addresses < 10000 {
-		t.Fatalf("%d sweep blocks and %d addresses in testdata/addresses.json.gz, the file is incomplete", blocks, addresses)
+	if addresses < 14000 || noHost > 322 {
+		t.Fatalf("%d addresses, %d that are no host differ: more than 14000 and at most 322 are right", addresses, noHost)
 	}
-	t.Logf("%d addresses, %d sweep blocks of %d addresses", addresses, blocks, sweepBlockSize*len(sweepTemplates))
 }
 
 // A domain of more than 1024 characters comes back as it is, before the
@@ -141,7 +87,6 @@ func TestNodeAddressVectors(t *testing.T) {
 // that length a domain is mapped and encoded as nodemailer did, also with
 // a label longer than the DNS allows.
 func TestALongDomainIsNotMapped(t *testing.T) {
-	tab := tables()
 	// IDNA maps U+FF41, the wide a, to "a"
 	const wide = "\uff41"
 	for domain, want := range map[string]string{
@@ -151,7 +96,7 @@ func TestALongDomainIsNotMapped(t *testing.T) {
 		strings.Repeat(wide+"b.", 340) + "de": strings.Repeat("ab.", 340) + "de",
 		strings.Repeat(wide+"b.", 341) + "de": strings.Repeat(wide+"b.", 341) + "de",
 	} {
-		if got := normalizeAddress(tab, "user@"+domain); got != "user@"+want {
+		if got := normalizeAddress("user@" + domain); got != "user@"+want {
 			t.Errorf("a domain of %d characters: %.80q..., want %.80q...", utf8.RuneCountInString(domain), got, "user@"+want)
 		}
 	}

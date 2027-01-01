@@ -485,6 +485,18 @@ func TestIdentityVectors(t *testing.T) {
 	}
 }
 
+// TestIdentityOfANameWithAnEscape: a host is compared as it was dialled, a
+// "%" in it is no escape. A name in letters outside ASCII is compared by its
+// "xn--" form, as it stands in certificates.
+func TestIdentityOfANameWithAnEscape(t *testing.T) {
+	names := certNames{dns: []string{"mail.example.com", "xn--mller-kva.example"}, hasAlt: true}
+	for host, fits := range map[string]bool{"mail.example.com": true, "mail%2eexample.com": false, "m\u00fcller.example": true, "other.example": false} {
+		if problem := identityProblem(host, names); (problem == "") != fits {
+			t.Errorf("%s: %q, want it to fit: %v", host, problem, fits)
+		}
+	}
+}
+
 func loadCertificate(t testing.TB, name string) *x509.Certificate {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/certs/" + name + ".chain.pem")

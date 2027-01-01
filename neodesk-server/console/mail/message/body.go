@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/base64"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Transfer encodings of a text part.
@@ -184,9 +186,9 @@ func qpEncodeBytes(buf []byte, next int) string {
 func endsWithEscape(line string) int {
 	n := len(line)
 	switch {
-	case n >= 3 && line[n-3] == '=' && isHexDigit(line[n-2]) && isHexDigit(line[n-1]):
+	case n >= 3 && line[n-3] == '=' && httpx.IsHex(line[n-2]) && httpx.IsHex(line[n-1]):
 		return 3
-	case n >= 2 && line[n-2] == '=' && isHexDigit(line[n-1]):
+	case n >= 2 && line[n-2] == '=' && httpx.IsHex(line[n-1]):
 		return 2
 	case n >= 1 && line[n-1] == '=':
 		return 1
@@ -201,7 +203,7 @@ func isEscapeRun(line string) bool {
 		return false
 	}
 	for i := 0; i < len(line); i += 3 {
-		if line[i] != '=' || !isHexDigit(line[i+1]) || !isHexDigit(line[i+2]) {
+		if line[i] != '=' || !httpx.IsHex(line[i+1]) || !httpx.IsHex(line[i+2]) {
 			return false
 		}
 	}

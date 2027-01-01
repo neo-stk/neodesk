@@ -10,12 +10,7 @@ as an intended difference with the row id.
 | File | What it holds | Replayed by |
 |---|---|---|
 | `message.json.gz` | about 10,400 mails and what nodemailer handed to the transport for each | `TestNodeMessageVectors` (`vectors_test.go`) |
-| `addresses.json.gz` | nodemailer's address normalization for a sweep of every code point and about 14,000 addresses | `TestNodeAddressVectors` (`domain_test.go`) |
-
-`../tables.bin.gz` holds the IDNA, normalization, text direction and
-joining tables of ada, the URL library inside Node 22, and the lower-case
-mapping of Node's JavaScript engine. It was generated from Node by the
-old recorder and can't be generated again. The Go code embeds it.
+| `addresses.json.gz` | nodemailer's address normalization for about 14,000 addresses | `TestNodeAddressVectors` (`domain_test.go`) |
 
 ## What is recorded
 
@@ -36,7 +31,7 @@ The addresses went through nodemailer's address normalization
 `url.domainToUnicode` behind it): every code point in ten places of an
 address, 11 million addresses, stored as one hash per 4,096 code points,
 and about 14,000 addresses written by hand or built by a seeded generator.
-The ten places are `sweepTemplates` in `domain_test.go`.
+The hashes belong to the Unicode tables of that Node and aren't replayed.
 
 Both files are gzipped, with one JSON object per line and everything
 outside printable ASCII written as `\uXXXX`.

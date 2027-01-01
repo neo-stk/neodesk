@@ -113,7 +113,7 @@ func decodeBody(t *testing.T, body, encoding string) string {
 				decoded = append(decoded, body[i])
 				continue
 			}
-			if i+2 >= len(body) || !isHexDigit(body[i+1]) || !isHexDigit(body[i+2]) {
+			if i+2 >= len(body) || !httpx.IsHex(body[i+1]) || !httpx.IsHex(body[i+2]) {
 				t.Fatalf("quoted-printable body with a broken escape at %d: %q", i, body)
 			}
 			decoded = append(decoded, byte(hexValue(body[i+1], body[i+2])))
@@ -338,14 +338,13 @@ func FuzzNormalizeAddress(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	tab := tables()
 	f.Fuzz(func(t *testing.T, address string) {
 		address = validUTF8(address)
-		got := normalizeAddress(tab, address)
+		got := normalizeAddress(address)
 		if hasASCIIControl(got, "") || strings.ContainsAny(got, "<>") || !utf8.ValidString(got) {
 			t.Fatalf("normalizeAddress(%q) = %q", address, got)
 		}
-		if again := normalizeAddress(tab, address); again != got {
+		if again := normalizeAddress(address); again != got {
 			t.Fatalf("normalizeAddress(%q) = %q, then %q", address, got, again)
 		}
 		// White space at the end is possible: "ü@xn--0 -" comes out as

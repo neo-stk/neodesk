@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // certError is a certificate the client refuses. Its text is the one Node
@@ -286,7 +288,12 @@ func ipAltName(value []byte) (text, canonical string) {
 // leftmost label of a name with at least three labels; only a certificate
 // without DNS names is matched against the common name instead.
 func identityProblem(host string, names certNames) string {
-	ascii := strings.TrimSuffix(domainToASCII(host), ".")
+	// A "%" would be read as an escape, which the name that was dialled isn't
+	ascii := ""
+	if !strings.Contains(host, "%") {
+		ascii, _ = weburl.Host(host)
+		ascii = strings.TrimSuffix(ascii, ".")
+	}
 	host = strings.TrimSuffix(host, ".")
 	hostIsIP := ipFamily(host) != 0
 	if !hostIsIP && ipFamily(ascii) != 0 {
@@ -378,92 +385,4 @@ func matchesName(hostParts []string, pattern string) bool {
 		return false
 	}
 	return strings.HasPrefix(hostLabel, prefix) && strings.HasSuffix(hostLabel, suffix)
-}
-
-// domainToASCII normalizes a host name the way a URL parser does before the
-// certificate check: lower case, and a name whose last label is a number is
-// read as an IPv4 address in any of its spellings ("127.1", "0x7f.0.0.1").
-// "" means the name is no valid host. Names outside ASCII are not converted
-// to punycode here and count as invalid.
-func domainToASCII(host string) string {
-	for i := 0; i < len(host); i++ {
-		b := host[i]
-		if b <= ' ' || b >= 0x7F || strings.IndexByte("#/:<>?@[\\]^|%", b) >= 0 {
-			return ""
-		}
-	}
-	host = lowerASCII(host)
-	labels := strings.Split(host, ".")
-	if labels[len(labels)-1] == "" {
-		if len(labels) == 1 {
-			return ""
-		}
-		labels = labels[:len(labels)-1]
-	}
-	last := labels[len(labels)-1]
-	if _, ok := ipv4Number(last); !ok && !allDigits(last) {
-		return host
-	}
-	if len(labels) > 4 {
-		return ""
-	}
-	var address uint64
-	for i, label := range labels {
-		n, ok := ipv4Number(label)
-		if !ok {
-			return ""
-		}
-		if i < len(labels)-1 {
-			if n > 255 {
-				return ""
-			}
-			address += n << (8 * uint(3-i))
-			continue
-		}
-		if n >= 1<<(8*uint(5-len(labels))) {
-			return ""
-		}
-		address += n
-	}
-	return netip.AddrFrom4([4]byte{byte(address >> 24), byte(address >> 16), byte(address >> 8), byte(address)}).String()
-}
-
-func allDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if !isDigit(s[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-// ipv4Number parses one part of an IPv4 address as a URL parser does:
-// decimal, octal with a leading 0, hex with a leading 0x.
-func ipv4Number(s string) (uint64, bool) {
-	if s == "" {
-		return 0, false
-	}
-	base := 10
-	switch {
-	case len(s) >= 2 && (s[:2] == "0x" || s[:2] == "0X"):
-		s, base = s[2:], 16
-	case len(s) >= 2 && s[0] == '0':
-		s, base = s[1:], 8
-	}
-	if s == "" {
-		return 0, true
-	}
-	n, err := strconv.ParseUint(s, base, 64)
-	if err != nil {
-		var numErr *strconv.NumError
-		if errors.As(err, &numErr) && errors.Is(numErr.Err, strconv.ErrRange) {
-			// too large for any address, but still a number
-			return 1 << 40, true
-		}
-		return 0, false
-	}
-	return n, true
 }

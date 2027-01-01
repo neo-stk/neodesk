@@ -3,8 +3,6 @@ package message
 import (
 	"strings"
 	"unicode/utf8"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The message is built by rules that were written for JavaScript strings,
@@ -47,58 +45,6 @@ func unitsString(units []uint16) string {
 	return out.String()
 }
 
-// jsToLower lowers a string as String.prototype.toLowerCase does: by the
-// Unicode lower-case mapping without a language, where a capital sigma
-// becomes the final form of the small one at the end of a word.
-func jsToLower(t *unicodeTables, s string) string {
-	if isASCII(s) {
-		return httpx.LowerASCII(s)
-	}
-	runes := []rune(s)
-	var out strings.Builder
-	out.Grow(len(s))
-	for i, r := range runes {
-		switch mapped, changes := t.lower[r]; {
-		case r == 0x3a3 && isFinalSigma(t, runes, i):
-			out.WriteRune(0x3c2)
-		case changes:
-			for _, m := range mapped {
-				out.WriteRune(m)
-			}
-		default:
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
-}
-
-const (
-	caseClassCased   = 1
-	caseClassIgnored = 2
-)
-
-// isFinalSigma reports whether the sigma at position i ends a word: a cased
-// letter stands before it and none after it, where characters such as
-// accents and apostrophes in between are skipped.
-func isFinalSigma(t *unicodeTables, runes []rune, i int) bool {
-	before := false
-	for j := i - 1; j >= 0; j-- {
-		class := rangeValue(t.caseClass, uint32(runes[j]))
-		if class == caseClassIgnored {
-			continue
-		}
-		before = class == caseClassCased
-		break
-	}
-	if !before {
-		return false
-	}
-	for j := i + 1; j < len(runes); j++ {
-		class := rangeValue(t.caseClass, uint32(runes[j]))
-		if class == caseClassIgnored {
-			continue
-		}
-		return class != caseClassCased
-	}
-	return true
+func isASCII(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool { return r >= utf8.RuneSelf })
 }

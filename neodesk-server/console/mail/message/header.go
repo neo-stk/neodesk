@@ -3,6 +3,8 @@ package message
 import (
 	"encoding/base64"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Lengths in this file count UTF-16 code units, see jsstring.go.
@@ -127,13 +129,9 @@ func qEncode(value string) string {
 	return out.String()
 }
 
-func isHexDigit(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
-}
-
 // hexValue returns the value of two hex digits.
 func hexValue(high, low byte) int {
-	return digitValue(high)<<4 | digitValue(low)
+	return int(httpx.HexValue(high))<<4 | int(httpx.HexValue(low))
 }
 
 // splitQEncoded cuts Q encoded text into parts of at most maxLength
@@ -147,7 +145,7 @@ func splitQEncoded(text string, maxLength int) []string {
 		// an escape that does not fit goes to the next part
 		if n := len(line); n >= 1 && line[n-1] == '=' {
 			line = line[:n-1]
-		} else if n >= 2 && line[n-2] == '=' && isHexDigit(line[n-1]) {
+		} else if n >= 2 && line[n-2] == '=' && httpx.IsHex(line[n-1]) {
 			line = line[:n-2]
 		}
 		fallback := line
@@ -158,10 +156,10 @@ func splitQEncoded(text string, maxLength int) []string {
 		// character, give it the three characters in front as well
 		for len(line) > 0 {
 			rest := text[len(line):]
-			if len(rest) < 3 || rest[0] != '=' || !isHexDigit(rest[1]) || !isHexDigit(rest[2]) {
+			if len(rest) < 3 || rest[0] != '=' || !httpx.IsHex(rest[1]) || !httpx.IsHex(rest[2]) {
 				break
 			}
-			if b := hexValue(rest[1], rest[2]); b >= 0xc2 || b <= 0x7f {
+			if b := int(httpx.HexValue(rest[1]))<<4 | int(httpx.HexValue(rest[2])); b >= 0xc2 || b <= 0x7f {
 				break
 			}
 			line = line[:max(len(line)-3, 0)]

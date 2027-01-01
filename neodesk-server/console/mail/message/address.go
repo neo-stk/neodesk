@@ -16,7 +16,7 @@ import (
 // as it is when it is a dot-atom or a complete quoted string and is put
 // into quotes otherwise. The domain is lowered and normalized, see
 // normalizeDomain; next to a local part that is not ASCII it stays Unicode.
-func normalizeAddress(t *unicodeTables, address string) string {
+func normalizeAddress(address string) string {
 	address = httpx.TrimJS(replaceRuns(address, func(c byte) bool { return c < 0x20 || c == 0x7f || c == '<' || c == '>' }))
 	if address == "" {
 		return ""
@@ -34,11 +34,7 @@ func normalizeAddress(t *unicodeTables, address string) string {
 		return normalizeLocalPart(address)
 	}
 	user, domain := address[:lastAt], address[lastAt+1:]
-	encoded, err := normalizeDomain(t, jsToLower(t, domain), !isASCII(user))
-	if err != nil {
-		encoded = domain
-	}
-	return normalizeLocalPart(user) + "@" + encoded
+	return normalizeLocalPart(user) + "@" + normalizeDomain(domain, !isASCII(user))
 }
 
 // replaceRuns replaces every run of bytes that match by one space.
@@ -149,22 +145,22 @@ func isPlainAddress(address string) bool {
 
 // parseAddresses reads the address lists of a header value, one list per
 // string, and normalizes every address in them, group members included.
-func parseAddresses(t *unicodeTables, values []string) []addressparser.Address {
+func parseAddresses(values []string) []addressparser.Address {
 	var list []addressparser.Address
 	for _, value := range values {
 		parsed := addressparser.Parse(value)
-		normalizeParsed(t, parsed)
+		normalizeParsed(parsed)
 		list = append(list, parsed...)
 	}
 	return list
 }
 
-func normalizeParsed(t *unicodeTables, list []addressparser.Address) {
+func normalizeParsed(list []addressparser.Address) {
 	for i := range list {
 		if list[i].Address != "" {
-			list[i].Address = normalizeAddress(t, list[i].Address)
+			list[i].Address = normalizeAddress(list[i].Address)
 		} else if list[i].IsGroup {
-			normalizeParsed(t, list[i].Group)
+			normalizeParsed(list[i].Group)
 		}
 	}
 }
@@ -200,7 +196,7 @@ func (b *builder) formatAddresses(list []addressparser.Address, unique *recipien
 			// The address is normalized a second time here, after the pass
 			// that parseAddresses made. A domain the second pass reads
 			// differently comes out differently.
-			address := normalizeAddress(b.tables, entry.Address)
+			address := normalizeAddress(entry.Address)
 			switch {
 			case entry.Name != "":
 				values = append(values, b.encodeAddressName(entry.Name)+" <"+address+">")

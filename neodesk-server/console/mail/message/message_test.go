@@ -2,7 +2,6 @@ package message
 
 import (
 	"bytes"
-	"compress/gzip"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -597,7 +596,6 @@ func TestAddressFormatting(t *testing.T) {
 
 // TestNormalizeAddress pins the parts of address normalization one by one.
 func TestNormalizeAddress(t *testing.T) {
-	tab := tables()
 	tests := []struct{ in, want string }{
 		{"", ""},
 		{" \t ", ""},
@@ -625,8 +623,8 @@ func TestNormalizeAddress(t *testing.T) {
 		{"a@[x]y]", "a@[x]y]"},
 		{"a@[x\\]", "a@[x\\]"},
 		{"a@b[x]", "a@b[x]"},
-		{"a@[a@b@c]", "a@[a@b"},
-		{"a@[ü.x@bü.c]", "a@[ü.x@xn--b-eha.c]"},
+		{"a@[a@b@c]", "a@[a@b@c]"},
+		{"a@[ü.x@bü.c]", "a@[ü.x@bü.c]"},
 		{"a@256.0x1.1.1", "a@256.0x1.1.1"},
 		{"a@255.0x1.1.1", "a@255.1.1.1"},
 		// a zero width joiner between two Arabic letters is not valid, a
@@ -635,11 +633,11 @@ func TestNormalizeAddress(t *testing.T) {
 		{"a@ن‌مﻻ.com", "a@xn--mgb1dcd4014a.com"},
 		{"a@EXAMPLE.Com", "a@example.com"},
 		{"a@\u0130.tr", "a@xn--i-9bb.tr"},
-		{"a@\u039f\u0394\u039f\u03a3 x", "a@xn-- x-k9b7bbs"},
-		{"\u00fc@\u039f\u0394\u039f\u03a3 x", "\u00fc@\u03bf\u03b4\u03bf\u03c2 x"},
+		{"a@\u039f\u0394\u039f\u03a3 x", "a@xn-- x-k9b7bby"},
+		{"\u00fc@\u039f\u0394\u039f\u03a3 x", "\u00fc@\u03bf\u03b4\u03bf\u03c3 x"},
 		{"\u00fc@a\u03a3b x", "\u00fc@a\u03c3b x"},
 		{"\u00fc@\u03a3 x", "\u00fc@\u03c3 x"},
-		{"\u00fc@a'\u03a3 x", "\u00fc@a'\u03c2 x"},
+		{"\u00fc@a'\u03a3 x", "\u00fc@a'\u03c3 x"},
 		{"\u00fc@a\u03a3'b x", "\u00fc@a\u03c3'b x"},
 		{"a@1.2.3", "a@1.2.0.3"},
 		{"a@1.2.3.4.5", "a@1.2.3.4.5"},
@@ -658,9 +656,9 @@ func TestNormalizeAddress(t *testing.T) {
 		{"a@xn--a", "a@xn--a"},
 		{"a@xn--zca.de", "a@xn--zca.de"},
 		{"\u00fc@xn--zca.de", "\u00fc@\u00df.de"},
-		{"\u00fc@xn--a.de", "\u00fc@\u0080.de"},
-		{"\u00fc@XN---A.de", "\u00fc@XN---A.de"},
-		{"\u00fc@xn--.de x", "\u00fc@.de x"},
+		{"\u00fc@xn--a.de", "\u00fc@xn--a.de"},
+		{"\u00fc@XN---A.de", "\u00fc@xn---a.de"},
+		{"\u00fc@xn--.de x", "\u00fc@xn--.de x"},
 		{"a@a\u200db.com", "a@xn--ab-m1t.com"},
 		{"a@\u0915\u094d\u200d\u0937.com", "a@xn--11b2ezcw70k.com"},
 		{"a@\u05d0a.com", "a@xn--a-zhc.com"},
@@ -669,13 +667,13 @@ func TestNormalizeAddress(t *testing.T) {
 		{"a@\uff0f.com", "a@xn--6g7c.com"},
 		{"a@a%41.com", "a@a%41.com"},
 		{"a@b\u3002c", "a@b.c"},
-		// the host parser has no length limit, the fallback codec has
+		// a label may be longer than the DNS allows
 		{"a@" + strings.Repeat("\u00fc", 64) + ".com", "a@xn--td" + strings.Repeat("a", 64) + ".com"},
-		{"a@" + strings.Repeat("\u00dc", 64) + " x", "a@" + strings.Repeat("\u00fc", 64) + " x"},
+		{"a@" + strings.Repeat("\u00dc", 64) + " x", "a@xn-- x-wk" + strings.Repeat("a", 64)},
 		{"a@" + strings.Repeat("\u00dc", 61) + " x", "a@xn-- x-wk" + strings.Repeat("a", 61)},
 	}
 	for _, tt := range tests {
-		if got := normalizeAddress(tab, tt.in); got != tt.want {
+		if got := normalizeAddress(tt.in); got != tt.want {
 			t.Errorf("normalizeAddress(%q)\n got  %q\n want %q", tt.in, got, tt.want)
 		}
 	}
@@ -828,92 +826,5 @@ func TestHelpers(t *testing.T) {
 	}
 	if got := unitsString([]uint16{0xd83d, 'a', 0xde00, 0xd83d}); got != "\ufffda\ufffd\ufffd" {
 		t.Errorf("unitsString of lone surrogates: %q", got)
-	}
-}
-
-// TestFallbackPunycode pins the plain Punycode codec that takes the
-// domains the host parser does not accept.
-func TestFallbackPunycode(t *testing.T) {
-	tab := tables()
-	if got, err := fallbackToASCII("b\u00fccher\u3002ex\uff0eample\uff61com"); err != nil || got != "xn--bcher-kva.ex.ample.com" {
-		t.Errorf("fallbackToASCII: %q, %v", got, err)
-	}
-	if got, err := fallbackToASCII("[a@b\u00fc@c]"); err != nil || got != "[a@xn--b-eha" {
-		t.Errorf("fallbackToASCII with at signs: %q, %v", got, err)
-	}
-	if got, err := fallbackToASCII("[\u00fc.x@b\u00fc.c]"); err != nil || got != "[\u00fc.x@xn--b-eha.c]" {
-		t.Errorf("fallbackToASCII with one at sign: %q, %v", got, err)
-	}
-	for domain, want := range map[string]bool{
-		"example.com": false, "\u00fc.de": false, "a:b": false, "[::1]": false, "": false,
-		"a/b": true, "a\\b": true, "a?b": true, "a#b": true, "a%41": true, "a b": true, "a\tb": true, "a\x00b": true, "a\x1fb": true, "a\x7fb": true,
-	} {
-		if got := hasURLUnsafe(domain); got != want {
-			t.Errorf("hasURLUnsafe(%q) = %v, want %v", domain, got, want)
-		}
-	}
-	if got, err := fallbackToUnicode(tab, "xn--bcher-kva.xn--MLLER-kva.x"); err != nil || got != "b\u00fccher.m\u00fcller.x" {
-		t.Errorf("fallbackToUnicode: %q, %v", got, err)
-	}
-	if got, err := fallbackToUnicode(tab, "xn--"); err != nil || got != "" {
-		t.Errorf("fallbackToUnicode of an empty label: %q, %v", got, err)
-	}
-	if got, err := fallbackToUnicode(tab, "xn--a.b-.xn--a-"); err != nil || got != "\u0080.b-.a" {
-		t.Errorf("fallbackToUnicode of labels without checks: %q, %v", got, err)
-	}
-	for _, bad := range []string{"xn--\u00fc-a", "xn---a", "xn--99999999999", "xn--a-!", "xn--zzzzzzzz", "xn--ab-zzzzzz", "xn--a.xn--!"} {
-		if got, err := fallbackToUnicode(tab, bad); err == nil {
-			t.Errorf("fallbackToUnicode(%q) = %q, want an error", bad, got)
-		}
-	}
-	// the last code point decodes, the value after it is an error, and half
-	// a surrogate pair is U+FFFD
-	for in, want := range map[string]string{"a-eha": "a\u00fc", "a-jv3s": "a\U0001F600", "a-h023p": "a\U0010FFFF", "a-rc4g": "a\ufffd", "a-qo7g": "a\ufffd"} {
-		if got, err := fallbackDecode(in); err != nil || got != want {
-			t.Errorf("fallbackDecode(%q) = %q, %v, want %q", in, got, err, want)
-		}
-	}
-	if got, err := fallbackDecode("a-j023p"); err == nil {
-		t.Errorf("a value that is no code point decodes to %q", got)
-	}
-	if !exceedsDomainLimits(strings.Repeat("a", 64)) || exceedsDomainLimits(strings.Repeat("a", 63)+"\uff61"+strings.Repeat("\u00fc", 63)) ||
-		!exceedsDomainLimits(strings.Repeat("a.", 127)) || exceedsDomainLimits(strings.Repeat("a.", 126)+"a") {
-		t.Error("exceedsDomainLimits")
-	}
-}
-
-// TestTablesFile checks that a damaged table file is refused.
-func TestTablesFile(t *testing.T) {
-	if _, err := loadTables(tablesFile); err != nil {
-		t.Fatalf("the embedded tables do not load: %v", err)
-	}
-	reader, err := gzip.NewReader(bytes.NewReader(tablesFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pack := func(data []byte) []byte {
-		var out bytes.Buffer
-		writer := gzip.NewWriter(&out)
-		writer.Write(data)
-		writer.Close()
-		return out.Bytes()
-	}
-	damaged := map[string][]byte{
-		"not gzip":          raw,
-		"empty":             pack(nil),
-		"wrong magic":       pack(append([]byte("X"), raw[1:]...)),
-		"cut off":           pack(raw[:len(raw)-3]),
-		"cut in a header":   pack(raw[:len(tablesMagic)+4]),
-		"a section missing": pack(raw[:len(raw)/2]),
-		"a section twice":   pack(append(slices.Clone(raw), raw[len(tablesMagic):]...)),
-	}
-	for name, file := range damaged {
-		if _, err := loadTables(file); err == nil {
-			t.Errorf("%s: loads without an error", name)
-		}
 	}
 }

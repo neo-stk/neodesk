@@ -132,7 +132,6 @@ type Message struct {
 
 // builder carries what the steps of Build share.
 type builder struct {
-	tables *unicodeTables
 	random io.Reader
 }
 
@@ -156,7 +155,7 @@ func Build(mail Mail, opts Options) (*Message, error) {
 	if opts.Now != nil {
 		now = opts.Now
 	}
-	b := &builder{tables: tables(), random: opts.Rand}
+	b := &builder{random: opts.Rand}
 	if b.random == nil {
 		b.random = rand.Reader
 	}
@@ -222,8 +221,8 @@ func Build(mail Mail, opts Options) (*Message, error) {
 
 	message := &Message{EnvelopeTo: []string{}}
 	var sender, recipient recipients
-	fromValue := b.formatAddresses(parseAddresses(b.tables, []string{from}), &sender)
-	toValue := b.formatAddresses(parseAddresses(b.tables, to), &recipient)
+	fromValue := b.formatAddresses(parseAddresses([]string{from}), &sender)
+	toValue := b.formatAddresses(parseAddresses(to), &recipient)
 	if len(sender.list) > 0 {
 		message.EnvelopeFrom = sender.list[0]
 	}
@@ -286,7 +285,7 @@ func Build(mail Mail, opts Options) (*Message, error) {
 	add("To", toValue)
 	if mail.ReplyTo != "" {
 		var replyTo recipients
-		add("Reply-To", b.formatAddresses(parseAddresses(b.tables, []string{validUTF8(mail.ReplyTo)}), &replyTo))
+		add("Reply-To", b.formatAddresses(parseAddresses([]string{validUTF8(mail.ReplyTo)}), &replyTo))
 	}
 	add("Subject", encodeHeaderText(lineBreaksToSpaces(subject)))
 	if langTag.MatchString(mail.Lang) {
