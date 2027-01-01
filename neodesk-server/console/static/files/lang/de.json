@@ -4287,7 +4287,7 @@
     "block_enforced": "Das Gerät setzt die Sperre auch selbst durch.",
     "block_not_on_device": "Das Gerät setzt die Sperre nicht mehr durch; der Server lehnt neue Sitzungen weiter ab.",
     "block_not_reported": "Das Gerät hat die Sperre noch nicht gemeldet.",
-    "block_server_only": "Nur der Server setzt die Sperre durch: Direkte Verbindungen im eigenen Netzwerk des Geräts funktionieren weiter.",
+    "block_server_only": "Nur der Server setzt die Sperre durch: RustDesk oder eine nicht installierte NeoDesk-App nimmt Verbindungen über die IP-Adresse weiter an.",
     "blocked": "Neue Sitzungen gesperrt von {by}, {time}",
     "by_other_org": "eine andere Organisation",
     "code_action_not_found": "Auf diesem Gerät gibt es keine solche Aktion.",

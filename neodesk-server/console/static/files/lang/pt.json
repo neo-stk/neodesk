@@ -4287,7 +4287,7 @@
     "block_enforced": "O dispositivo também aplica o bloqueio.",
     "block_not_on_device": "O dispositivo já não aplica o bloqueio; o servidor continua a recusar novas sessões.",
     "block_not_reported": "O dispositivo ainda não comunicou o bloqueio.",
-    "block_server_only": "Só o servidor aplica o bloqueio: as ligações diretas dentro da própria rede do dispositivo continuam a funcionar.",
+    "block_server_only": "Só o servidor aplica o bloqueio: o RustDesk, ou uma aplicação NeoDesk não instalada, continua a aceitar ligações por endereço IP.",
     "blocked": "Novas sessões bloqueadas por {by}, {time}",
     "by_other_org": "outra organização",
     "code_action_not_found": "Não existe esta ação neste dispositivo.",

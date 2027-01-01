@@ -74,8 +74,9 @@ What the server does for a device that lacks one:
 - **Block new sessions** without `response_block_sessions_v1`: the block
   is enforced on the server alone (the signal server brokers no session,
   the relay pairs none). The API answer and the console say
-  `device_enforced: false`: direct connections inside the device's own
-  network bypass the server and aren't blocked.
+  `device_enforced: false`. An installed NeoDesk app takes no connection by IP
+  address anyway, since it can't be encrypted. RustDesk, and a NeoDesk app
+  that isn't installed, still take one, and it isn't blocked.
 - **Lock, message, isolate** without their capability: the request is
   refused at once with HTTP 409 and the code `capability_missing`, naming
   the capability. Nothing is queued.
@@ -382,8 +383,9 @@ TCP and UDP tunnels). A check that can't read the block refuses: the
 signal server as blocked, the routes and sockets with a server error. It
 does not cover fleet tasks, scripts, `exec`, service control, ending a
 process and the response actions themselves: a blocked device must stay
-repairable. Direct connections inside the device's own network don't
-pass the server; only the device's own block (this section) stops them.
+repairable. A connection by IP address doesn't pass the server. An installed
+NeoDesk app refuses every one, blocked or not, because it can't be encrypted;
+on others only the device's own block (this section) stops it.
 Remote targets (RDP, VNC and SSH by address) have no link to a device and
 are not covered.
 

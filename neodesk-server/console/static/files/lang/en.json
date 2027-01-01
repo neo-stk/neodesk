@@ -4287,7 +4287,7 @@
         "block_enforced": "The device enforces the block too.",
         "block_not_on_device": "The device no longer enforces the block; the server still refuses new sessions.",
         "block_not_reported": "The device hasn't reported the block yet.",
-        "block_server_only": "Only the server enforces the block: direct connections inside the device's own network still work.",
+        "block_server_only": "Only the server enforces the block: RustDesk, or a NeoDesk app that isn't installed, still takes connections by IP address.",
         "blocked": "New sessions blocked by {by}, {time}",
         "by_other_org": "another organization",
         "code_action_not_found": "There is no such action on this device.",

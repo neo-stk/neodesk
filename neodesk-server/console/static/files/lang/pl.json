@@ -4329,7 +4329,7 @@
     "block_enforced": "Urządzenie też samo egzekwuje blokadę.",
     "block_not_on_device": "Urządzenie nie egzekwuje już blokady; serwer nadal odrzuca nowe sesje.",
     "block_not_reported": "Urządzenie jeszcze nie zgłosiło blokady.",
-    "block_server_only": "Blokadę egzekwuje tylko serwer: bezpośrednie połączenia w sieci samego urządzenia nadal działają.",
+    "block_server_only": "Blokadę egzekwuje tylko serwer: RustDesk lub niezainstalowana aplikacja NeoDesk nadal przyjmuje połączenia po adresie IP.",
     "blocked": "Nowe sesje zablokował(a) {by}, {time}",
     "by_other_org": "inna organizacja",
     "code_action_not_found": "Na tym urządzeniu nie ma takiego działania.",

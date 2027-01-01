@@ -4293,7 +4293,7 @@
     "block_enforced": "Az eszköz maga is érvényesíti a tiltást.",
     "block_not_on_device": "Az eszköz már nem érvényesíti a tiltást; a kiszolgáló továbbra is elutasítja az új munkameneteket.",
     "block_not_reported": "Az eszköz még nem jelezte a tiltást.",
-    "block_server_only": "A tiltást csak a kiszolgáló érvényesíti: az eszköz saját hálózatán belüli közvetlen kapcsolatok továbbra is működnek.",
+    "block_server_only": "A tiltást csak a kiszolgáló érvényesíti: a RustDesk vagy egy nem telepített NeoDesk alkalmazás továbbra is fogad kapcsolatokat IP-cím alapján.",
     "blocked": "Az új munkameneteket letiltotta: {by}, {time}",
     "by_other_org": "egy másik szervezet",
     "code_action_not_found": "Ezen az eszközön nincs ilyen művelet.",

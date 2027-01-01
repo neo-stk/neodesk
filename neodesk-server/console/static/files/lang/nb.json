@@ -4293,7 +4293,7 @@
     "block_enforced": "Enheten håndhever også blokkeringen selv.",
     "block_not_on_device": "Enheten håndhever ikke lenger blokkeringen; serveren avviser fortsatt nye økter.",
     "block_not_reported": "Enheten har ikke meldt blokkeringen ennå.",
-    "block_server_only": "Bare serveren håndhever blokkeringen: direkte tilkoblinger i enhetens eget nettverk fungerer fortsatt.",
+    "block_server_only": "Bare serveren håndhever blokkeringen: RustDesk, eller en NeoDesk-app som ikke er installert, tar fortsatt imot tilkoblinger via IP-adresse.",
     "blocked": "Nye økter blokkert av {by}, {time}",
     "by_other_org": "en annen organisasjon",
     "code_action_not_found": "Det finnes ingen slik handling på denne enheten.",

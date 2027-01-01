@@ -4287,7 +4287,7 @@
     "block_enforced": "Het apparaat handhaaft de blokkade ook zelf.",
     "block_not_on_device": "Het apparaat handhaaft de blokkade niet meer; de server weigert nog steeds nieuwe sessies.",
     "block_not_reported": "Het apparaat heeft de blokkade nog niet gemeld.",
-    "block_server_only": "Alleen de server handhaaft de blokkade: directe verbindingen binnen het eigen netwerk van het apparaat werken nog.",
+    "block_server_only": "Alleen de server dwingt de blokkade af: RustDesk, of een NeoDesk-app die niet is geïnstalleerd, neemt nog steeds verbindingen via het IP-adres aan.",
     "blocked": "Nieuwe sessies geblokkeerd door {by}, {time}",
     "by_other_org": "een andere organisatie",
     "code_action_not_found": "Deze actie bestaat niet op dit apparaat.",
