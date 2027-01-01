@@ -370,7 +370,8 @@ var newIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 // changeID answers POST /api/devices/{id}/change-id with {new_id}: text of
 // 6 to 16 letters, digits, - and _, not taken by a device, also not by a
 // deleted one. Anything but text is refused like an id of the wrong
-// length. The console's tables follow the new id.
+// length. The console's tables follow the new id in the same transaction
+// (db.ChangePeerID).
 func (h *handlers) changeID(w http.ResponseWriter, r *http.Request) {
 	if refused := oldnames.Refusal(oldnames.Device, kit.Body(r).Has); refused != "" {
 		kit.Fail(w, r, http.StatusBadRequest, refused)
@@ -408,7 +409,6 @@ func (h *handlers) changeID(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadRequest, failure{Error: message})
 		return
 	}
-	h.groups.CascadePeerIDChange(ctx, oldID, newID)
 	if err := h.d.LogAction(kit.ForDevice(r, newID), "device_id_changed", "Device ID changed from "+oldID+" to "+newID); err != nil {
 		kit.ServerError(w, r, h.log, "Change ID error:", err)
 		return

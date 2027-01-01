@@ -2086,25 +2086,8 @@ func (s *SQLiteDB) UpdatePeerFields(id string, fields map[string]string) error {
 	return err
 }
 
-func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
+func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, there map[string]bool, oldID, newID string) error {
 	stmts := []peerIDStatement{
-		{`UPDATE device_tokens SET peer_id = ? WHERE peer_id = ?`, []any{newID, oldID}},
-		{`UPDATE org_devices SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`UPDATE peers SET linked_peer_id = ? WHERE linked_peer_id = ?`, []any{newID, oldID}},
-		// Groups, folder, direct grants and access policy: a row a device
-		// that once had the new id left behind gives way to the device's own
-		{`DELETE FROM device_group_members WHERE peer_id = ? AND device_group_id IN
-			(SELECT device_group_id FROM device_group_members WHERE peer_id = ?)`, []any{newID, oldID}},
-		{`UPDATE device_group_members SET peer_id = ? WHERE peer_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM device_folder_assignments WHERE device_id = ? AND EXISTS
-			(SELECT 1 FROM device_folder_assignments WHERE device_id = ?)`, []any{newID, oldID}},
-		{`UPDATE device_folder_assignments SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM user_peer_grants WHERE peer_id = ? AND user_id IN
-			(SELECT user_id FROM user_peer_grants WHERE peer_id = ?)`, []any{newID, oldID}},
-		{`UPDATE user_peer_grants SET peer_id = ? WHERE peer_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM access_policies WHERE peer_id = ? AND EXISTS
-			(SELECT 1 FROM access_policies WHERE peer_id = ?)`, []any{newID, oldID}},
-		{`UPDATE access_policies SET peer_id = ? WHERE peer_id = ?`, []any{newID, oldID}},
 		// The saved sign-in is sealed for the device's ID: it does not open
 		// under another one, so it goes, and so does one the new ID left
 		{`DELETE FROM device_signin WHERE device_id = ? OR device_id = ?`, []any{oldID, newID}},
@@ -2113,44 +2096,6 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 		// So is the console's device password; the device keeps the
 		// password it took, and its policy follows it
 		{`DELETE FROM device_passwords WHERE device_id = ? OR device_id = ?`, []any{oldID, newID}},
-		{`DELETE FROM device_password_policies WHERE target_type = 'device' AND target_id = ? AND EXISTS
-			(SELECT 1 FROM device_password_policies WHERE target_type = 'device' AND target_id = ?)`, []any{newID, oldID}},
-		{`UPDATE device_password_policies SET target_id = ? WHERE target_type = 'device' AND target_id = ?`, []any{newID, oldID}},
-		// Whether its NeoDesk opens sealed sign-ins stays with the device
-		{`DELETE FROM device_sealed_signin WHERE device_id = ? AND EXISTS
-			(SELECT 1 FROM device_sealed_signin WHERE device_id = ?)`, []any{newID, oldID}},
-		{`UPDATE device_sealed_signin SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		// The shell user stays with the device
-		{`DELETE FROM headless_devices WHERE device_id = ? AND EXISTS
-			(SELECT 1 FROM headless_devices WHERE device_id = ?)`, []any{newID, oldID}},
-		{`UPDATE headless_devices SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		// So do its resource rules
-		{`DELETE FROM resource_policies WHERE scope = 'device' AND scope_id = ? AND EXISTS
-			(SELECT 1 FROM resource_policies WHERE scope = 'device' AND scope_id = ?)`, []any{newID, oldID}},
-		{`UPDATE resource_policies SET scope_id = ? WHERE scope = 'device' AND scope_id = ?`, []any{newID, oldID}},
-		// and what it last reported about them and the Data protection rules
-		{`DELETE FROM resource_policies WHERE scope = 'report' AND scope_id = ? AND EXISTS
-			(SELECT 1 FROM resource_policies WHERE scope = 'report' AND scope_id = ?)`, []any{newID, oldID}},
-		{`UPDATE resource_policies SET scope_id = ? WHERE scope = 'report' AND scope_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM resource_policies WHERE scope = 'dlp_report' AND scope_id = ? AND EXISTS
-			(SELECT 1 FROM resource_policies WHERE scope = 'dlp_report' AND scope_id = ?)`, []any{newID, oldID}},
-		{`UPDATE resource_policies SET scope_id = ? WHERE scope = 'dlp_report' AND scope_id = ?`, []any{newID, oldID}},
-		{`UPDATE device_telemetry_snapshots SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`UPDATE device_telemetry_commands SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		// Response actions and the block or isolation stay with the device
-		{`UPDATE device_response_actions SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`UPDATE device_response_auto SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM device_response_state WHERE device_id = ? AND EXISTS
-			(SELECT 1 FROM device_response_state WHERE device_id = ?)`, []any{newID, oldID}},
-		{`UPDATE device_response_state SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`UPDATE fleet_task_runs SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM fleet_device_resources WHERE device_id = ?`, []any{newID}},
-		{`UPDATE fleet_device_resources SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`DELETE FROM fleet_compliance WHERE device_id = ? AND EXISTS
-			(SELECT 1 FROM fleet_compliance WHERE device_id = ?)`, []any{newID, oldID}},
-		{`UPDATE fleet_compliance SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`UPDATE device_connection_policies SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
-		{`UPDATE device_connection_mode_commands SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = ?`, []any{"pending_device_" + newID}},
@@ -2172,11 +2117,12 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 			peerIDStatement{`DELETE FROM server_config WHERE key = ?`, []any{enrollmentDecisionPrefix + newID}},
 			peerIDStatement{`UPDATE server_config SET key = ?, value = ? WHERE key = ?`, []any{enrollmentDecisionPrefix + newID, moved, enrollmentDecisionPrefix + oldID}})
 	}
-	rows, err := tx.Query(fleetRenameQuery, "%"+oldID+"%", "%"+oldID+"%")
+	query, args := scopeQuery(oldID, there)
+	rows, err := tx.Query(query, args...)
 	if err != nil {
 		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
 	}
-	edits, err := fleetRenameTargets(rows, oldID, newID)
+	edits, err := scopeEdits(rows, oldID, newID)
 	rows.Close()
 	if err != nil {
 		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
@@ -2237,6 +2183,17 @@ func (s *SQLiteDB) ChangePeerID(oldID, newID, reason string) error {
 		return ErrPeerNotFound
 	}
 
+	// Before the old row goes, which takes what refers to it along
+	there, err := sqliteColumns(tx)
+	if err != nil {
+		return fmt.Errorf("db: ChangePeerID columns: %w", err)
+	}
+	for _, st := range deviceIDStatements(there, oldID, newID) {
+		if _, err := tx.Exec(st.query, st.args...); err != nil {
+			return fmt.Errorf("db: ChangePeerID %s→%s: %w", oldID, newID, err)
+		}
+	}
+
 	// Delete old row
 	if _, err := tx.Exec(`DELETE FROM peers WHERE id = ?`, oldID); err != nil {
 		return fmt.Errorf("db: ChangePeerID delete: %w", err)
@@ -2245,7 +2202,7 @@ func (s *SQLiteDB) ChangePeerID(oldID, newID, reason string) error {
 	if err := sqliteWazuh(tx, wazuhDeviceRenamed, newID, oldID); err != nil {
 		return err
 	}
-	if err := s.cascadePeerIDInTx(tx, oldID, newID); err != nil {
+	if err := s.cascadePeerIDInTx(tx, there, oldID, newID); err != nil {
 		return err
 	}
 
