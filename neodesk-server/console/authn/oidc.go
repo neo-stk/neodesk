@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -42,7 +43,7 @@ type OIDCRedirectURL struct {
 // aside, is /api/auth/oidc/callback or /api/oidc/callback. The host can be
 // the console's or the API's.
 func ParseOIDCRedirectURL(raw string) OIDCRedirectURL {
-	trimmed := jsTrim(toWellFormed(raw))
+	trimmed := httpx.TrimJS(toWellFormed(raw))
 	if trimmed == "" {
 		return OIDCRedirectURL{Reason: "empty"}
 	}
@@ -281,7 +282,7 @@ func (s *Service) UserByUsername(ctx context.Context, username string) (*Account
 // that starts with "fc" or "fd". An IPv4 address written as IPv6
 // ("::ffff:10.0.0.1") counts as IPv4.
 func IsPrivateClientIP(raw string) bool {
-	ip := asciiLower(jsTrim(toWellFormed(raw)))
+	ip := httpx.LowerASCII(httpx.TrimJS(toWellFormed(raw)))
 	ip = strings.TrimPrefix(ip, "::ffff:")
 	if octets, ok := dottedQuad(ip); ok {
 		return octets[0] == 10 ||

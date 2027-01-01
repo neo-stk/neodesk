@@ -153,7 +153,7 @@ func jsNumber(raw json.RawMessage) float64 {
 		if json.Unmarshal(raw, &s) != nil {
 			return 0
 		}
-		text = strings.Trim(s, jsWhitespace)
+		text = httpx.TrimJS(s)
 	}
 	n, err := strconv.ParseFloat(text, 64)
 	if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {

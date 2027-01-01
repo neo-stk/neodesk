@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -50,7 +51,7 @@ func (e *InvalidNameError) Error() string { return "Invalid " + e.Label }
 // SafeAPIID trims a role or permission name and checks it is one path
 // segment of plain characters. label names the value in the error.
 func SafeAPIID(value, label string) (string, error) {
-	v := jsTrim(value)
+	v := httpx.TrimJS(value)
 	if v == "" || v == "." || v == ".." || !safeAPISegment.MatchString(v) {
 		return "", &InvalidNameError{Label: label}
 	}

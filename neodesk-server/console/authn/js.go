@@ -2,57 +2,15 @@ package authn
 
 import (
 	"math"
-	"strings"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The helpers in this file give text the meaning it has in JavaScript,
 // where the stored formats and the checks on them were defined: lengths
 // count UTF-16 units, white space is JavaScript's, and numbers and hex
 // text are read leniently.
-
-// isJSSpace reports whether r is white space for String.prototype.trim and
-// for \s in a regular expression.
-func isJSSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
-// jsTrim is String.prototype.trim.
-func jsTrim(s string) string { return strings.TrimFunc(s, isJSSpace) }
-
-// utf16Len is the length property of a string: the number of UTF-16 units.
-// A byte that is not UTF-8 counts as one unit.
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		if r >= 0x10000 {
-			n += 2
-		} else {
-			n++
-		}
-	}
-	return n
-}
-
-// asciiLower lowers A to Z and leaves every other byte alone.
-func asciiLower(s string) string {
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; c >= 'A' && c <= 'Z' {
-			b := []byte(s)
-			for j := i; j < len(b); j++ {
-				if b[j] >= 'A' && b[j] <= 'Z' {
-					b[j] += 'a' - 'A'
-				}
-			}
-			return string(b)
-		}
-	}
-	return s
-}
 
 func hexValue(c byte) (byte, bool) {
 	switch {
@@ -95,33 +53,10 @@ func isHexRun(s string, n int) bool {
 	return true
 }
 
-// parseInt is parseInt(text, 10): white space, an optional sign and then
-// as many digits as there are. ok is false for NaN.
-func parseInt(s string) (n float64, ok bool) {
-	s = strings.TrimLeftFunc(s, isJSSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	digits := 0
-	for digits < len(s) && s[digits] >= '0' && s[digits] <= '9' {
-		n = n*10 + float64(s[digits]-'0')
-		digits++
-	}
-	if digits == 0 {
-		return math.NaN(), false
-	}
-	if negative {
-		n = -n
-	}
-	return n, true
-}
-
 // intOr is "parseInt(text, 10) || fallback": the fallback stands in for
 // text that is not a number and for 0.
 func intOr(s string, fallback int) int {
-	n, ok := parseInt(s)
+	n, ok := httpx.ParseJSInt(s)
 	if !ok || n == 0 || math.IsInf(n, 0) {
 		return fallback
 	}

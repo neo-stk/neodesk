@@ -6,23 +6,6 @@ import (
 	"unicode/utf8"
 )
 
-// isJSSpace reports the white space and line ends that JavaScript's trim
-// removes.
-func isJSSpace(r rune) bool {
-	switch {
-	case r >= '\t' && r <= '\r', r == ' ', r == 0xA0, r == 0x1680:
-		return true
-	case r >= 0x2000 && r <= 0x200A:
-		return true
-	case r == 0x2028, r == 0x2029, r == 0x202F, r == 0x205F, r == 0x3000, r == 0xFEFF:
-		return true
-	}
-	return false
-}
-
-// trim is String.prototype.trim.
-func trim(s string) string { return strings.TrimFunc(s, isJSSpace) }
-
 // toLowerCase is String.prototype.toLowerCase as the Node console ran
 // it: the tables in casetables.go are that Node's, so a name is lowered
 // here exactly as it was there. A capital sigma becomes the final sigma

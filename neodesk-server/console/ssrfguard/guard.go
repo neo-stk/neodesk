@@ -13,6 +13,8 @@ import (
 	"context"
 	"net/netip"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Options say how strict a check is.
@@ -147,7 +149,7 @@ func EmbeddedIPv4(addr netip.Addr) netip.Addr {
 // normalizeHostname trims a host name, lowers its letters and takes the
 // square brackets off an IPv6 literal.
 func normalizeHostname(host string) string {
-	h := toLowerCase(trim(host))
+	h := toLowerCase(httpx.TrimJS(host))
 	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") && len(h) >= 2 {
 		h = h[1 : len(h)-1]
 	}

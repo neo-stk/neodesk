@@ -17,6 +17,7 @@ import (
 	xpbkdf2 "golang.org/x/crypto/pbkdf2"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The fuzz tests check the parsers of stored and outside text against a
@@ -96,7 +97,7 @@ func tooCostly(stored string) bool {
 	if strings.HasPrefix(stored, "pbkdf2-sha256$") {
 		parts := strings.Split(stored, "$")
 		if len(parts) == 4 {
-			if n, ok := parseInt(parts[1]); ok && n > 2000 {
+			if n, ok := httpx.ParseJSInt(parts[1]); ok && n > 2000 {
 				return true
 			}
 			return len(parts[3]) > 512

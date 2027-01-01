@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func request(target, cookie string) *http.Request {
@@ -284,7 +285,7 @@ func FuzzToken(f *testing.F) {
 			}
 			return
 		}
-		if token != strings.TrimFunc(token, isJSSpace) {
+		if token != strings.TrimFunc(token, httpx.IsJSSpace) {
 			t.Fatalf("Token(%q, %q) = %q, with white space around it", query, cookie, token)
 		}
 	})

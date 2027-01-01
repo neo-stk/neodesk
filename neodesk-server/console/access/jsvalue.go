@@ -3,8 +3,9 @@ package access
 import (
 	"encoding/json"
 	"math"
-	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Request bodies reach this package as decoded JSON (nil, bool, float64,
@@ -79,7 +80,7 @@ func jsString(v any) string {
 		return "[object Object]"
 	}
 	if f, ok := jsNumber(v); ok {
-		return jsNumberString(f)
+		return httpx.JSNumberString(f)
 	}
 	return "[object Object]"
 }
@@ -93,84 +94,13 @@ func jsStringOrEmpty(v any) string {
 	return jsString(v)
 }
 
-// jsNumberString writes a number in its shortest form: plain digits up to
-// 21 integer digits and down to six leading zeros, an exponent beyond.
-func jsNumberString(f float64) string {
-	switch {
-	case math.IsNaN(f):
-		return "NaN"
-	case math.IsInf(f, 1):
-		return "Infinity"
-	case math.IsInf(f, -1):
-		return "-Infinity"
-	case f == 0:
-		return "0"
-	}
-	sign := ""
-	if f < 0 {
-		sign = "-"
-		f = -f
-	}
-	// "d.ddde±xx": the shortest digits that read back as f.
-	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
-	digits := strings.Replace(mantissa, ".", "", 1)
-	exp, _ := strconv.Atoi(exponent)
-	k, n := len(digits), exp+1
-	switch {
-	case k <= n && n <= 21:
-		return sign + digits + strings.Repeat("0", n-k)
-	case 0 < n && n <= 21:
-		return sign + digits[:n] + "." + digits[n:]
-	case -6 < n && n <= 0:
-		return sign + "0." + strings.Repeat("0", -n) + digits
-	}
-	out := sign + digits[:1]
-	if k > 1 {
-		out += "." + digits[1:]
-	}
-	if n-1 < 0 {
-		return out + "e-" + strconv.Itoa(1-n)
-	}
-	return out + "e+" + strconv.Itoa(n-1)
-}
-
-// jsSpace reports whether r is trimmed from the ends of text.
-func jsSpace(r rune) bool {
-	switch r {
-	case '\t', '\n', '\v', '\f', '\r', ' ', 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-		return true
-	}
-	return r >= 0x2000 && r <= 0x200A
-}
-
-// jsTrim removes white space and line ends from both ends of s.
-func jsTrim(s string) string {
-	return strings.TrimFunc(s, jsSpace)
-}
-
 // jsParseInt reads a whole decimal number from the start of the value's
 // text: optional white space, an optional sign, then digits; the rest is
 // ignored. ok is false when there are no digits.
 func jsParseInt(v any) (float64, bool) {
-	s := strings.TrimLeftFunc(jsString(v), jsSpace)
-	negative := false
-	if s != "" && (s[0] == '+' || s[0] == '-') {
-		negative = s[0] == '-'
-		s = s[1:]
-	}
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
+	f, ok := httpx.ParseJSInt(jsString(v))
+	if !ok || math.IsInf(f, 0) {
 		return 0, false
-	}
-	f, err := strconv.ParseFloat(s[:end], 64)
-	if err != nil && math.IsInf(f, 0) {
-		return 0, false
-	}
-	if negative {
-		f = -f
 	}
 	return f, true
 }
@@ -181,7 +111,7 @@ func uniqueTrimmed(items []string, limit int) []string {
 	out := make([]string, 0, len(items))
 	seen := make(map[string]struct{}, len(items))
 	for _, item := range items {
-		item = jsTrim(item)
+		item = httpx.TrimJS(item)
 		if item == "" {
 			continue
 		}

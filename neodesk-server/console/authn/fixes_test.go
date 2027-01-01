@@ -13,6 +13,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // The bug fixes of BUGS.md that change what the recorded scenarios of
@@ -311,7 +312,7 @@ func filePassword(rule *regexp.Regexp, content string) string {
 	if m == nil {
 		return ""
 	}
-	return jsTrim(m[1])
+	return httpx.TrimJS(m[1])
 }
 
 // noPasswordFromTheNextLine: an "Admin Password:" line without a value
@@ -620,7 +621,7 @@ func noPasswordsTheSignInRefuses(sc *scenarioVector) bool {
 		}
 		var next string
 		var recorded struct{ Success bool }
-		if json.Unmarshal(step.Args[2], &next) != nil || utf16Len(toWellFormed(next)) <= MaxPasswordLength ||
+		if json.Unmarshal(step.Args[2], &next) != nil || httpx.JSLength(toWellFormed(next)) <= MaxPasswordLength ||
 			json.Unmarshal(step.Result, &recorded) != nil || !recorded.Success {
 			continue
 		}

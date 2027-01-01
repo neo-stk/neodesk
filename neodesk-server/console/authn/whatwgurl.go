@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 	"golang.org/x/text/unicode/norm"
@@ -62,7 +63,7 @@ func parseAbsoluteURL(input string) (u absoluteURL, ok bool) {
 	if i == len(s) || s[i] != ':' {
 		return u, false
 	}
-	u.scheme = asciiLower(s[:i])
+	u.scheme = httpx.LowerASCII(s[:i])
 	rest := s[i+1:]
 
 	if u.scheme == "file" {
@@ -242,7 +243,7 @@ func domainToASCII(domain string) (string, bool) {
 			break
 		}
 	}
-	mapped := asciiLower(domain)
+	mapped := httpx.LowerASCII(domain)
 	if !ascii {
 		mapped = norm.NFKC.String(cases.Lower(language.Und).String(norm.NFKC.String(domain)))
 		mapped = ignoredInHosts.Replace(mapped)
@@ -357,7 +358,7 @@ func punycodeLabel(label string) (string, bool) {
 		}
 	}
 	if basic == len(runes) {
-		return asciiLower(label), true
+		return httpx.LowerASCII(label), true
 	}
 	const base, tMin, tMax, skew, damp = 36, 1, 26, 38, 700
 	digit := func(d int) byte {
@@ -380,7 +381,7 @@ func punycodeLabel(label string) (string, bool) {
 		}
 		return k + (base-tMin+1)*delta/(delta+skew)
 	}
-	prefix := asciiLower(out.String())
+	prefix := httpx.LowerASCII(out.String())
 	out.Reset()
 	out.WriteString("xn--")
 	out.WriteString(prefix)
@@ -567,7 +568,7 @@ func isSingleDot(segment string) bool {
 }
 
 func isDoubleDot(segment string) bool {
-	switch asciiLower(segment) {
+	switch httpx.LowerASCII(segment) {
 	case "..", ".%2e", "%2e.", "%2e%2e":
 		return true
 	}

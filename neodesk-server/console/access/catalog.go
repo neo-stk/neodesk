@@ -25,7 +25,8 @@ package access
 
 import (
 	"encoding/json"
-	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // Level is how much of a panel section an account may use.
@@ -210,27 +211,11 @@ func NormalizeLevel(value any) Level {
 		}
 		return LevelNone
 	}
-	switch l := Level(asciiLower(jsTrim(jsStringOrEmpty(value)))); l {
+	switch l := Level(httpx.LowerASCII(httpx.TrimJS(jsStringOrEmpty(value)))); l {
 	case LevelNone, LevelRead, LevelWrite:
 		return l
 	}
 	return LevelNone
-}
-
-// asciiLower lower-cases A to Z and leaves every other character alone. No
-// character outside ASCII lower-cases to a letter of a level name, so this
-// is enough to recognise one.
-func asciiLower(s string) string {
-	if strings.IndexFunc(s, func(r rune) bool { return r >= 'A' && r <= 'Z' }) < 0 {
-		return s
-	}
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + ('a' - 'A')
-		}
-	}
-	return string(b)
 }
 
 // CompareLevels is negative when left is the lower level, zero when both

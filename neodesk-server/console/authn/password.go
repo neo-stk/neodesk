@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 const (
@@ -61,7 +62,7 @@ func verifyPBKDF2(password, stored string) (bool, error) {
 		if len(parts) != 4 {
 			return false, nil
 		}
-		iterations, ok := parseInt(parts[1])
+		iterations, ok := httpx.ParseJSInt(parts[1])
 		if !ok || iterations <= 0 || iterations > pbkdf2MaxIterations {
 			return false, nil
 		}

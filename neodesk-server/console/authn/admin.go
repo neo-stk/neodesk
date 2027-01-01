@@ -119,7 +119,7 @@ func (s *Service) ReadAdminCredentialsFile() string {
 		if match == nil {
 			continue
 		}
-		if password := jsTrim(match[1]); password != "" {
+		if password := httpx.TrimJS(match[1]); password != "" {
 			s.log.Info("[AUTH] Read admin password from " + path)
 			return password
 		}
@@ -156,13 +156,13 @@ func (s *Service) checkForcePasswordUpdate() bool {
 // dockerUsesGoOwnedAdminBootstrap reports whether the signal server makes
 // the first account: in Docker, when both programs share one user table.
 func (s *Service) dockerUsesGoOwnedAdminBootstrap() bool {
-	if asciiLower(s.set.Docker) != "true" {
+	if httpx.LowerASCII(s.set.Docker) != "true" {
 		return false
 	}
-	if dbType := asciiLower(s.set.DBType); dbType == "postgres" || dbType == "postgresql" {
+	if dbType := httpx.LowerASCII(s.set.DBType); dbType == "postgres" || dbType == "postgresql" {
 		return true
 	}
-	switch asciiLower(s.set.SQLiteAuthDBMode) {
+	switch httpx.LowerASCII(s.set.SQLiteAuthDBMode) {
 	case "legacy":
 		return false
 	case "consolidated":
