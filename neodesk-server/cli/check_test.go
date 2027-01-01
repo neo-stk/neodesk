@@ -169,10 +169,28 @@ func TestCheckArguments(t *testing.T) {
 			t.Errorf("%q: exit %d, %q, %q", args, code, out, errOut)
 		}
 	}
-	for _, args := range [][]string{{"--nope"}, {"check"}, {"--api"}, {"--port"}, {"--timeout-ms", "249"}, {"--timeout-ms", "soon"}} {
-		if code, out, errOut := run(args...); code != 1 || out != "" || !strings.HasPrefix(errOut, "FAIL ") || !strings.HasSuffix(errOut, checkUsage+"\n") {
-			t.Errorf("%q: exit %d, %q, %q", args, code, out, errOut)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--bogus"}, "Unknown option: --bogus"},
+		{[]string{"check"}, "Unknown option: check"},
+		{[]string{"--bogus=1"}, "Unknown option: --bogus=1"},
+		{[]string{"--api"}, "--api needs a value"},
+		{[]string{"--insecure", "--port"}, "--port needs a value"},
+		{[]string{"--timeout-ms", "249"}, "--timeout-ms must be at least 250"},
+		{[]string{"--timeout-ms=-1"}, "--timeout-ms must be at least 250"},
+		{[]string{"--timeout-ms", "soon"}, `--timeout-ms needs a whole number of milliseconds, not "soon"`},
+		{[]string{"--timeout-ms", "1.5"}, `--timeout-ms needs a whole number of milliseconds, not "1.5"`},
+	} {
+		if code, out, errOut := run(c.args...); code != 1 || out != "" || errOut != "FAIL "+c.want+"\n"+checkUsage+"\n" {
+			t.Errorf("%q: exit %d, %q, %q, want %q", c.args, code, out, errOut, c.want)
 		}
+	}
+	// A value may stand behind an equals sign, and hold one itself
+	address := "http://127.0.0.1:1/?a=b=c"
+	if code, out, _ := run("--panel="+address, "--timeout-ms=250"); code != 1 || !strings.HasPrefix(out, "FAIL "+address+": ") {
+		t.Errorf("%s: exit %d, %q", address, code, out)
 	}
 	// An empty address checks nothing
 	if code, out, errOut := run("--api", "", "--panel-url", "", "--proxy", ""); code != 0 || out != "" || errOut != "" {

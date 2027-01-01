@@ -7,7 +7,6 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -15,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -70,31 +70,50 @@ type checkConfig struct {
 	insecure   bool
 }
 
+// errCheckHelp asks for the usage line.
+var errCheckHelp = errors.New("help")
+
+// parseCheckArgs reads the options: --name value or --name=value.
 func parseCheckArgs(args []string) (checkConfig, error) {
-	var c checkConfig
-	flags := flag.NewFlagSet("check", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	given := func(to **string) func(string) error {
-		return func(value string) error { *to = &value; return nil }
+	c := checkConfig{timeout: 5 * time.Second}
+	for i := 0; i < len(args); i++ {
+		name, value, hasValue := strings.Cut(args[i], "=")
+		switch name {
+		case "--help", "-h":
+			return c, errCheckHelp
+		case "--insecure":
+			c.insecure = true
+			continue
+		case "--api", "--api-url", "--panel", "--panel-url", "--proxy", "--proxy-url", "--port", "--timeout-ms":
+		default:
+			return c, fmt.Errorf("Unknown option: %s", args[i])
+		}
+		if !hasValue {
+			if i++; i == len(args) {
+				return c, fmt.Errorf("%s needs a value", name)
+			}
+			value = args[i]
+		}
+		switch name {
+		case "--api", "--api-url":
+			c.api = &value
+		case "--panel", "--panel-url":
+			c.panel = &value
+		case "--proxy", "--proxy-url":
+			c.proxy = value
+		case "--port":
+			c.ports = append(c.ports, value)
+		case "--timeout-ms":
+			ms, err := strconv.Atoi(value)
+			if err != nil {
+				return c, fmt.Errorf("--timeout-ms needs a whole number of milliseconds, not %q", value)
+			}
+			if ms < 250 {
+				return c, errors.New("--timeout-ms must be at least 250")
+			}
+			c.timeout = time.Duration(ms) * time.Millisecond
+		}
 	}
-	for _, suffix := range []string{"", "-url"} {
-		flags.Func("api"+suffix, "", given(&c.api))
-		flags.Func("panel"+suffix, "", given(&c.panel))
-		flags.StringVar(&c.proxy, "proxy"+suffix, "", "")
-	}
-	flags.Func("port", "", func(value string) error { c.ports = append(c.ports, value); return nil })
-	timeout := flags.Int("timeout-ms", 5000, "")
-	flags.BoolVar(&c.insecure, "insecure", false, "")
-	if err := flags.Parse(args); err != nil {
-		return c, err
-	}
-	if flags.NArg() > 0 {
-		return c, fmt.Errorf("unknown option: %s", flags.Arg(0))
-	}
-	if *timeout < 250 {
-		return c, errors.New("--timeout-ms must be at least 250")
-	}
-	c.timeout = time.Duration(*timeout) * time.Millisecond
 	return c, nil
 }
 
@@ -172,7 +191,7 @@ func trustCertificates(opts *checkOptions, file string) *x509.Certificate {
 
 func check(args []string, env Env, opts checkOptions) int {
 	cfg, err := parseCheckArgs(args)
-	if errors.Is(err, flag.ErrHelp) {
+	if errors.Is(err, errCheckHelp) {
 		fmt.Fprintln(env.Stdout, checkUsage)
 		return 0
 	}
