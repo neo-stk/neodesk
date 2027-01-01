@@ -58,15 +58,6 @@ func Register(d *kit.Deps) {
 	r.Post("/dlp-events", h.report, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 }
 
-// failure is the group's error answer: {"error":"..."}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
 // maxID is the largest id an id column holds: SERIAL on PostgreSQL.
 const maxID = 1<<31 - 1
 
@@ -87,13 +78,13 @@ func (h *handlers) policies(w http.ResponseWriter, r *http.Request) {
 	policies, err := listPolicies(r.Context(), h.db)
 	if err != nil {
 		h.log.Error("GET /policies error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch policies")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch policies")
 		return
 	}
 	scope, err := h.scope(r)
 	if err != nil {
 		h.log.Error("GET /policies error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch policies")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch policies")
 		return
 	}
 	mine := make([]row, 0, len(policies))
@@ -109,23 +100,23 @@ func (h *handlers) policies(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) policy(w http.ResponseWriter, r *http.Request) {
 	id, ok := policyID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Policy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Policy not found")
 		return
 	}
 	policy, err := policyByID(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("GET /policies/:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch policy")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch policy")
 		return
 	}
 	scope, err := h.scope(r)
 	if err != nil {
 		h.log.Error("GET /policies/:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch policy")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch policy")
 		return
 	}
 	if policy == nil || !cutPolicy(*policy, scope) {
-		fail(w, r, http.StatusNotFound, "Policy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Policy not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, policy)
@@ -140,30 +131,6 @@ func rulesText(rules jsbind.Value) jsbind.Value {
 	return jsbind.String(rules.JSON())
 }
 
-// enabledFlag is a flag as the statement takes it: 1 or 0 on SQLite, and
-// true or false on PostgreSQL.
-func (h *handlers) enabledFlag(on bool) jsbind.Value {
-	if h.db.IsPostgres() {
-		return jsbind.Bool(on)
-	}
-	if on {
-		return jsbind.Number(1)
-	}
-	return jsbind.Number(0)
-}
-
-// flag reads enabled from a body: true or false, also written 1 or 0. A
-// text has quotes in its JSON, so "true" as text is no flag.
-func flag(v jsbind.Value) (on, ok bool) {
-	switch v.JSON() {
-	case "true", "1":
-		return true, true
-	case "false", "0":
-		return false, true
-	}
-	return false, false
-}
-
 // checkMembers answers 400 for the first member of the body that is not
 // what a policy takes: texts, which may also be null where nullable says
 // so, and enabled as a flag. The action allow is refused: the apps let pass
@@ -176,22 +143,22 @@ func checkMembers(w http.ResponseWriter, r *http.Request, texts []string, nullab
 		if v.IsUndefined() || v.IsString() || (v.IsNull() && nullable[member]) {
 			continue
 		}
-		fail(w, r, http.StatusBadRequest, "Invalid "+member)
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid "+member)
 		return false
 	}
 	if action, _ := body.String("action"); jsbind.Trim(action) == "allow" {
-		fail(w, r, http.StatusBadRequest, "action must be block or log: a policy with allow has no effect")
+		kit.FailText(w, r, http.StatusBadRequest, "action must be block or log: a policy with allow has no effect")
 		return false
 	}
 	if enabled := jsbind.Of(body.Get("enabled")); !enabled.IsUndefined() {
-		if _, ok := flag(enabled); !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid enabled")
+		if _, ok := enabled.Flag(); !ok {
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid enabled")
 			return false
 		}
 	}
 	if show := jsbind.Of(body.Get("show_file_names")); !show.IsUndefined() {
-		if _, ok := flag(show); !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid show_file_names")
+		if _, ok := show.Flag(); !ok {
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid show_file_names")
 			return false
 		}
 	}
@@ -209,12 +176,12 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	name, isText := body.String("name")
 	name = jsbind.Trim(name)
 	if !isText || name == "" {
-		fail(w, r, http.StatusBadRequest, "Policy name is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Policy name is required")
 		return
 	}
 	rules := jsbind.Of(body.Get("rules"))
 	if !rules.IsUndefined() && !rules.IsArray() {
-		fail(w, r, http.StatusBadRequest, "rules must be an array")
+		kit.FailText(w, r, http.StatusBadRequest, "rules must be an array")
 		return
 	}
 	texts := []string{"description", "policy_type", "action", "scope"}
@@ -223,12 +190,12 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	on := true
 	if enabled := jsbind.Of(body.Get("enabled")); !enabled.IsUndefined() {
-		on, _ = flag(enabled)
+		on, _ = enabled.Flag()
 	}
-	enabled := h.enabledFlag(on)
+	enabled := jsbind.FlagFor(h.db, on)
 	showNames := false
 	if show := jsbind.Of(body.Get("show_file_names")); !show.IsUndefined() {
-		showNames, _ = flag(show)
+		showNames, _ = show.Flag()
 	}
 	empty := jsbind.String("")
 	policy, err := createPolicy(r.Context(), h.db, newPolicy{
@@ -237,13 +204,13 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		PolicyType:    jsbind.Of(body.Get("policy_type")).Or(empty),
 		Action:        jsbind.Of(body.Get("action")).Or(jsbind.String("log")),
 		Scope:         jsbind.Of(body.Get("scope")).Or(empty),
-		ShowFileNames: h.enabledFlag(showNames),
+		ShowFileNames: jsbind.FlagFor(h.db, showNames),
 		Enabled:       enabled,
 		Rules:         rulesText(rules),
 	})
 	if err != nil {
 		h.log.Error("POST /policies error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to create policy")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to create policy")
 		return
 	}
 	kit.JSON(w, r, http.StatusCreated, policy)
@@ -256,27 +223,27 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	id, ok := policyID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Policy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Policy not found")
 		return
 	}
 	exists, err := policyExists(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("PATCH /policies/:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to update policy")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to update policy")
 		return
 	}
 	if !exists {
-		fail(w, r, http.StatusNotFound, "Policy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Policy not found")
 		return
 	}
 	body := kit.Body(r)
 	rules := jsbind.Of(body.Get("rules"))
 	if !rules.IsUndefined() && !rules.IsArray() {
-		fail(w, r, http.StatusBadRequest, "rules must be an array")
+		kit.FailText(w, r, http.StatusBadRequest, "rules must be an array")
 		return
 	}
 	if name, isText := body.String("name"); body.Has("name") && (!isText || jsbind.Trim(name) == "") {
-		fail(w, r, http.StatusBadRequest, "Policy name is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Policy name is required")
 		return
 	}
 	if !checkMembers(w, r, []string{"description", "policy_type", "action", "scope"}, map[string]bool{"scope": true}) {
@@ -293,12 +260,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if body.Has("enabled") {
-		on, _ := flag(jsbind.Of(body.Get("enabled")))
-		changes = append(changes, change{"enabled", h.enabledFlag(on)})
+		on, _ := jsbind.Of(body.Get("enabled")).Flag()
+		changes = append(changes, change{"enabled", jsbind.FlagFor(h.db, on)})
 	}
 	if body.Has("show_file_names") {
-		on, _ := flag(jsbind.Of(body.Get("show_file_names")))
-		changes = append(changes, change{"show_file_names", h.enabledFlag(on)})
+		on, _ := jsbind.Of(body.Get("show_file_names")).Flag()
+		changes = append(changes, change{"show_file_names", jsbind.FlagFor(h.db, on)})
 	}
 	if !rules.IsUndefined() {
 		changes = append(changes, change{"rules", rulesText(rules)})
@@ -306,7 +273,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	updated, err := updatePolicy(r.Context(), h.db, id, changes)
 	if err != nil {
 		h.log.Error("PATCH /policies/:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to update policy")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to update policy")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, updated)
@@ -320,17 +287,17 @@ type done struct {
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	id, ok := policyID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Policy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Policy not found")
 		return
 	}
 	ok, err := deletePolicy(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("DELETE /policies/:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to delete policy")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to delete policy")
 		return
 	}
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Policy not found")
+		kit.FailText(w, r, http.StatusNotFound, "Policy not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, done{OK: true})
@@ -411,7 +378,7 @@ func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
 	}
 	var ok bool
 	if filter.Limit, ok = limitOf(query("limit")); !ok {
-		fail(w, r, http.StatusBadRequest, "Invalid limit")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid limit")
 		return
 	}
 	for _, end := range []struct {
@@ -420,20 +387,20 @@ func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
 		isEnd bool
 	}{{"from", &filter.From, false}, {"to", &filter.To, true}} {
 		if *end.into, ok = windowOf(query(end.name), end.isEnd); !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid "+end.name)
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+end.name)
 			return
 		}
 	}
 	var err error
 	if filter.Scope, err = h.scope(r); err != nil {
 		h.log.Error("GET /events error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch events")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch events")
 		return
 	}
 	events, err := listEvents(r.Context(), h.db, filter)
 	if err != nil {
 		h.log.Error("GET /events error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch events")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch events")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, events)
@@ -444,13 +411,13 @@ func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 	scope, err := h.scope(r)
 	if err != nil {
 		h.log.Error("GET /stats error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch stats")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch stats")
 		return
 	}
 	stats, err := countEvents(r.Context(), h.db, scope)
 	if err != nil {
 		h.log.Error("GET /stats error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch stats")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch stats")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, stats)

@@ -78,13 +78,8 @@ func Register(d *kit.Deps) {
 
 // newHandlers builds the group's handlers on the console's services.
 func newHandlers(d *kit.Deps) *handlers {
-	opts := engine.Options{DB: d.Store}
-	scope := func(context.Context, *session.User) (*access.DeviceScope, error) { return nil, nil }
-	if d.DeviceGroups != nil {
-		opts.SyncPeers = d.DeviceGroups.SyncServerPeers
-		scope = scopeOf(d)
-	}
-	return &handlers{d: d, db: d.Store, engine: engine.New(opts), scope: scope, log: d.Log.Child("Reports"), now: time.Now}
+	opts := engine.Options{DB: d.Store, SyncPeers: d.DeviceGroups.SyncServerPeers}
+	return &handlers{d: d, db: d.Store, engine: engine.New(opts), scope: scopeOf(d), log: d.Log.Child("Reports"), now: time.Now}
 }
 
 // scopeOf reads the scope over every device of the device layer, which
@@ -111,15 +106,6 @@ func readsSaved(r *http.Request, scope *access.DeviceScope, createdBy any) bool 
 	return name != "" && name == kit.User(r).Username
 }
 
-// failure is the group's error answer: {"error":"..."}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
 // value is a JavaScript value of the engine, written as JSON.stringify
 // writes it.
 type value struct {
@@ -135,7 +121,7 @@ func (v value) MarshalJSON() ([]byte, error) { return engine.Stringify(v.v), nil
 func requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if kit.User(r) == nil {
-			fail(w, r, http.StatusUnauthorized, "Authentication required")
+			kit.FailText(w, r, http.StatusUnauthorized, "Authentication required")
 			return
 		}
 		if !kit.HasPermission(r, "audit.view") {
@@ -159,7 +145,7 @@ func requireAdmin(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		fail(w, r, http.StatusForbidden, "Admin access required")
+		kit.FailText(w, r, http.StatusForbidden, "Admin access required")
 	})
 }
 
@@ -196,7 +182,7 @@ func (h *handlers) types(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) generated(w http.ResponseWriter, r *http.Request, body middleware.JSONObject, logPrefix, failed string) *engine.Report {
 	typ := jsbind.Of(body.Get("type"))
 	if !typ.Truthy() {
-		fail(w, r, http.StatusBadRequest, "Report type is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Report type is required")
 		return nil
 	}
 	filters := filtersOf(body)
@@ -214,10 +200,10 @@ func (h *handlers) generated(w http.ResponseWriter, r *http.Request, body middle
 		var unknown *engine.UnknownTypeError
 		var badRange *engine.RangeError
 		if errors.As(err, &unknown) || errors.As(err, &badRange) {
-			fail(w, r, http.StatusBadRequest, err.Error())
+			kit.FailText(w, r, http.StatusBadRequest, err.Error())
 			return nil
 		}
-		fail(w, r, http.StatusInternalServerError, failed)
+		kit.FailText(w, r, http.StatusInternalServerError, failed)
 		return nil
 	}
 	return report
@@ -277,7 +263,7 @@ func (h *handlers) listSaved(w http.ResponseWriter, r *http.Request) {
 	rows, scope, err := h.savedReports(r)
 	if err != nil {
 		h.log.Error("get saved error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch saved reports")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch saved reports")
 		return
 	}
 	list := []any{}
@@ -315,17 +301,17 @@ func (h *handlers) savedReport(r *http.Request, id jsbind.Value) (*goapi.Object,
 func (h *handlers) getSaved(w http.ResponseWriter, r *http.Request) {
 	id, ok := savedID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Saved report not found")
+		kit.FailText(w, r, http.StatusNotFound, "Saved report not found")
 		return
 	}
 	report, scope, err := h.savedReport(r, id)
 	if err != nil {
 		h.log.Error("get saved/:id error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to fetch report")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to fetch report")
 		return
 	}
 	if report == nil || !readsSaved(r, scope, report.Get("created_by")) {
-		fail(w, r, http.StatusNotFound, "Saved report not found")
+		kit.FailText(w, r, http.StatusNotFound, "Saved report not found")
 		return
 	}
 	// typeof payload === 'string' ? JSON.parse(payload) : (payload || {})
@@ -355,7 +341,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	}
 	title := jsbind.Of(body.Get("title"))
 	if !title.IsUndefined() && !title.IsNull() && !title.IsString() {
-		fail(w, r, http.StatusBadRequest, "Title must be text")
+		kit.FailText(w, r, http.StatusBadRequest, "Title must be text")
 		return
 	}
 	title = title.Or(jsbind.String(report.Label + " — " + report.GeneratedAt))
@@ -372,7 +358,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.log.Error("save error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to save report")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to save report")
 		return
 	}
 	// a row that cannot be read back is null, as on SQLite
@@ -388,17 +374,17 @@ type deleted struct {
 func (h *handlers) deleteSaved(w http.ResponseWriter, r *http.Request) {
 	id, ok := savedID(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Report not found")
+		kit.FailText(w, r, http.StatusNotFound, "Report not found")
 		return
 	}
 	removed, err := deleteSavedReport(r.Context(), h.db, id)
 	if err != nil {
 		h.log.Error("delete saved error:", err)
-		fail(w, r, http.StatusInternalServerError, "Failed to delete report")
+		kit.FailText(w, r, http.StatusInternalServerError, "Failed to delete report")
 		return
 	}
 	if !removed {
-		fail(w, r, http.StatusNotFound, "Report not found")
+		kit.FailText(w, r, http.StatusNotFound, "Report not found")
 		return
 	}
 	// its schedule goes with it

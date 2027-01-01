@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
 // turnedOff is enabled === false || enabled === 0 || enabled === '0' ||
@@ -21,18 +21,6 @@ func turnedOff(v jsbind.Value) bool {
 		return false
 	}
 	return !v.Truthy()
-}
-
-// flag is a flag as a statement takes it: 1 or 0 on SQLite, true or false
-// on PostgreSQL.
-func flag(db *store.DB, on bool) jsbind.Value {
-	if db.IsPostgres() {
-		return jsbind.Bool(on)
-	}
-	if on {
-		return jsbind.Number(1)
-	}
-	return jsbind.Number(0)
 }
 
 // filterOf reads a filter of a list from the query: one text, "" when the
@@ -55,7 +43,7 @@ func readFilters(w http.ResponseWriter, r *http.Request, filters ...filterInto) 
 	for _, f := range filters {
 		text, ok := filterOf(r, f.name)
 		if !ok {
-			fail(w, r, http.StatusBadRequest, "Invalid "+f.name)
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid "+f.name)
 			return false
 		}
 		*f.text = text

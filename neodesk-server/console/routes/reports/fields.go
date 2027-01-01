@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
@@ -56,20 +57,11 @@ func fieldKeys(v middleware.Value) ([]string, error) {
 func cleanKeys(list []string) []string {
 	var out []string
 	for _, key := range list {
-		if key = strings.TrimSpace(key); key != "" && !contains(out, key) {
+		if key = strings.TrimSpace(key); key != "" && !slices.Contains(out, key) {
 			out = append(out, key)
 		}
 	}
 	return out
-}
-
-func contains(list []string, s string) bool {
-	for _, item := range list {
-		if item == s {
-			return true
-		}
-	}
-	return false
 }
 
 // groupKey reads group_by of a body: a key, or none for missing, null and
@@ -190,7 +182,7 @@ func (h *handlers) deviceFields(w http.ResponseWriter, r *http.Request) {
 		all, err := h.d.DeviceFields.Fields(r.Context())
 		if err != nil {
 			h.log.Error("device fields error:", err)
-			fail(w, r, http.StatusInternalServerError, "Failed to read the device fields")
+			kit.FailText(w, r, http.StatusInternalServerError, "Failed to read the device fields")
 			return
 		}
 		devicefields.SortFields(all)

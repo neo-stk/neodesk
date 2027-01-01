@@ -83,21 +83,6 @@ func Register(d *kit.Deps) {
 	r.Post("/smtp/test", h.testSMTP, d.RequireAuth, canConfigure)
 }
 
-// failure is the group's error answer: {"error":"..."}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
-// serverError answers what every route's catch block answered.
-func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	h.log.Error(what+":", err)
-	fail(w, r, http.StatusInternalServerError, "Internal server error")
-}
-
 type done struct {
 	Success bool `json:"success"`
 }
@@ -145,7 +130,7 @@ func (h *handlers) rules(w http.ResponseWriter, r *http.Request) {
 		rules, err = withWazuh(r.Context(), h, rules)
 	}
 	if err != nil {
-		h.serverError(w, r, "Rules list error", err)
+		kit.InternalError(w, r, h.log, "Rules list error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, ruleList{Rules: rules, Total: len(rules)})
@@ -169,29 +154,29 @@ type ruleCreated struct {
 func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 	body := kit.Body(r)
 	if refused := renamed.Refusal(renamed.AlertRule, body.Has); refused != "" {
-		fail(w, r, http.StatusBadRequest, refused)
+		kit.FailText(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	get := func(key string) jsbind.Value { return jsbind.Of(body.Get(key)) }
 	name := get("name")
 	if !name.IsString() || jsbind.Trim(name.Str()) == "" {
-		fail(w, r, http.StatusBadRequest, "Rule name is required")
+		kit.FailText(w, r, http.StatusBadRequest, "Rule name is required")
 		return
 	}
 	conditionType := get("condition_type")
 	dateRule := conditionType.IsString() && conditionType.Str() == alerts.RuleTypeDateField
 	wazuhRule := conditionType.IsString() && conditionType.Str() == alerts.RuleTypeWazuh
 	if !oneOf(conditionTypes, conditionType) && !dateRule && !wazuhRule {
-		fail(w, r, http.StatusBadRequest, "Invalid condition_type. Valid: cpu_usage, memory_usage, disk_usage, offline_duration, idle_duration, date_field_within, wazuh_alert, custom")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid condition_type. Valid: cpu_usage, memory_usage, disk_usage, offline_duration, idle_duration, date_field_within, wazuh_alert, custom")
 		return
 	}
 	op := get("condition_op")
 	if op.Truthy() && !oneOf(operators, op) {
-		fail(w, r, http.StatusBadRequest, "Invalid condition_op. Valid: gt, gte, lt, lte, eq, neq")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid condition_op. Valid: gt, gte, lt, lte, eq, neq")
 		return
 	}
 	if refused := wrongType(body); refused != "" {
-		fail(w, r, http.StatusBadRequest, refused)
+		kit.FailText(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	var fieldKey string
@@ -211,7 +196,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 		}
 		fieldKey, op = key, jsbind.String("lte")
 	} else if field := get("condition_field"); !field.IsUndefined() && !field.IsNull() {
-		fail(w, r, http.StatusBadRequest, "Invalid condition_field")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid condition_field")
 		return
 	}
 	var wazuhPart alerts.WazuhRule
@@ -221,7 +206,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if refused != "" {
-			fail(w, r, http.StatusBadRequest, refused)
+			kit.FailText(w, r, http.StatusBadRequest, refused)
 			return
 		}
 		if !actionsAllowed(w, r, &wazuhPart) {
@@ -229,7 +214,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 		}
 		op = jsbind.String("gte")
 	} else if part := get("wazuh"); !part.IsUndefined() && !part.IsNull() {
-		fail(w, r, http.StatusBadRequest, "Invalid wazuh: only a rule of the type wazuh_alert takes it")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid wazuh: only a rule of the type wazuh_alert takes it")
 		return
 	}
 
@@ -246,7 +231,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 		value = jsbind.Number(float64(wazuhPart.MinLevel))
 	}
 	if conditionType.Str() == alerts.RuleTypeIdle && !alerts.IdleRuleRuns(op.Or(jsbind.String("gt")), value) {
-		fail(w, r, http.StatusBadRequest, idleLimits)
+		kit.FailText(w, r, http.StatusBadRequest, idleLimits)
 		return
 	}
 	rule, err := createRule(r.Context(), h.db, newRule{
@@ -285,7 +270,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		h.serverError(w, r, "Rule create error", err)
+		kit.InternalError(w, r, h.log, "Rule create error", err)
 		return
 	}
 	if dateRule {
@@ -300,16 +285,16 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) rule(w http.ResponseWriter, r *http.Request) {
 	id, ok := idOf(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return
 	}
 	rule, err := ruleByID(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Rule get error", err)
+		kit.InternalError(w, r, h.log, "Rule get error", err)
 		return
 	}
 	if rule == nil {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return
 	}
 	rules, err := withFieldKeys(r.Context(), h, []record{*rule})
@@ -317,7 +302,7 @@ func (h *handlers) rule(w http.ResponseWriter, r *http.Request) {
 		rules, err = withWazuh(r.Context(), h, rules)
 	}
 	if err != nil {
-		h.serverError(w, r, "Rule get error", err)
+		kit.InternalError(w, r, h.log, "Rule get error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, rules[0])
@@ -334,28 +319,28 @@ func (h *handlers) rule(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	id, ok := idOf(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return
 	}
 	rule, err := ruleByID(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Rule update error", err)
+		kit.InternalError(w, r, h.log, "Rule update error", err)
 		return
 	}
 	if rule == nil {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return
 	}
 	body := kit.Body(r)
 	if refused := renamed.Refusal(renamed.AlertRule, body.Has); refused != "" {
-		fail(w, r, http.StatusBadRequest, refused)
+		kit.FailText(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	var changes []change
 	if body.Has("name") {
 		name := jsbind.Of(body.Get("name"))
 		if !name.IsString() || jsbind.Trim(name.Str()) == "" {
-			fail(w, r, http.StatusBadRequest, "Rule name is required")
+			kit.FailText(w, r, http.StatusBadRequest, "Rule name is required")
 			return
 		}
 		changes = append(changes, change{"name", jsbind.String(jsbind.Trim(name.Str()))})
@@ -367,7 +352,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 		conditionType := jsbind.Of(body.Get("condition_type"))
 		if !oneOf(conditionTypes, conditionType) && !(conditionType.IsString() &&
 			(conditionType.Str() == alerts.RuleTypeDateField || conditionType.Str() == alerts.RuleTypeWazuh)) {
-			fail(w, r, http.StatusBadRequest, "Invalid condition_type")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid condition_type")
 			return
 		}
 		changes = append(changes, change{"condition_type", conditionType})
@@ -375,22 +360,22 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	if body.Has("condition_op") {
 		op := jsbind.Of(body.Get("condition_op"))
 		if !oneOf(operators, op) {
-			fail(w, r, http.StatusBadRequest, "Invalid condition_op")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid condition_op")
 			return
 		}
 		changes = append(changes, change{"condition_op", op})
 	}
 	if refused := wrongType(body); refused != "" {
-		fail(w, r, http.StatusBadRequest, refused)
+		kit.FailText(w, r, http.StatusBadRequest, refused)
 		return
 	}
 	if body.Has("severity") && !oneOf(severities, jsbind.Of(body.Get("severity"))) {
-		fail(w, r, http.StatusBadRequest, "Invalid severity")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid severity")
 		return
 	}
 	// The column takes no NULL
 	if body.Has("condition_value") && jsbind.Of(body.Get("condition_value")).IsNull() {
-		fail(w, r, http.StatusBadRequest, "Invalid condition_value")
+		kit.FailText(w, r, http.StatusBadRequest, "Invalid condition_value")
 		return
 	}
 	date, ok := h.dateChange(w, r, rule, body)
@@ -426,21 +411,20 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if body.Has(field) {
-			column := columnOf(field)
-			value := jsbind.Of(body.Get(field))
-			if column == "cooldown_secs" {
+			column, value := field, jsbind.Of(body.Get(field))
+			if field == "cooldown_seconds" {
 				// 0 and null are the default, as on a new rule
-				value = value.Or(jsbind.Number(alerts.DefaultCooldownSecs))
+				column, value = "cooldown_secs", value.Or(jsbind.Number(alerts.DefaultCooldownSecs))
 			}
 			changes = append(changes, change{column, value})
 		}
 	}
 	if refusesIdle(rule, changes) {
-		fail(w, r, http.StatusBadRequest, idleLimits)
+		kit.FailText(w, r, http.StatusBadRequest, idleLimits)
 		return
 	}
 	if body.Has("enabled") {
-		changes = append(changes, change{"enabled", flag(h.db, !turnedOff(jsbind.Of(body.Get("enabled"))))})
+		changes = append(changes, change{"enabled", jsbind.FlagFor(h.db, !turnedOff(jsbind.Of(body.Get("enabled"))))})
 	}
 	err = updateRule(r.Context(), h.db, rule.number("id"), changes)
 	if err == nil && body.Has("enabled") && turnedOff(jsbind.Of(body.Get("enabled"))) {
@@ -453,7 +437,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 		err = wz.store(r.Context(), h)
 	}
 	if err != nil {
-		h.serverError(w, r, "Rule update error", err)
+		kit.InternalError(w, r, h.log, "Rule update error", err)
 		return
 	}
 	if date.isDate {
@@ -523,7 +507,7 @@ func (h *handlers) auditChange(r *http.Request, rule *record, changes []change, 
 func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
 	id, ok := idOf(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return
 	}
 	rule, err := ruleByID(r.Context(), h.db, id)
@@ -531,11 +515,11 @@ func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
 		err = deleteRule(r.Context(), h.db, rule.number("id"))
 	}
 	if err != nil {
-		h.serverError(w, r, "Rule delete error", err)
+		kit.InternalError(w, r, h.log, "Rule delete error", err)
 		return
 	}
 	if rule == nil {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return
 	}
 	// its Wazuh part too, where the database doesn't remove it with the

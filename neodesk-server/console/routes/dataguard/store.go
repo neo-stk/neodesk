@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -398,11 +397,11 @@ func listEvents(ctx context.Context, db *store.DB, f eventFilter) ([]row, error)
 	}
 	if !f.From.at.IsZero() {
 		query += " AND created_at >= ?"
-		args = append(args, timeArg(db, f.From.at))
+		args = append(args, db.TimeArg(f.From.at))
 	}
 	if !f.To.at.IsZero() {
 		query += map[bool]string{false: " AND created_at <= ?", true: " AND created_at < ?"}[f.To.day]
-		args = append(args, timeArg(db, f.To.at))
+		args = append(args, db.TimeArg(f.To.at))
 	}
 	query += " ORDER BY created_at DESC"
 	if f.Limit > 0 {
@@ -414,20 +413,6 @@ func listEvents(ctx context.Context, db *store.DB, f eventFilter) ([]row, error)
 		return nil, fmt.Errorf("list events: %w", err)
 	}
 	return rows, nil
-}
-
-// timeArg is a time as a statement compares it with created_at: the
-// instant on PostgreSQL, and on SQLite the text datetime('now') writes in
-// UTC, with the part of a second only when there is one, so that the
-// texts compare as the times do.
-func timeArg(db *store.DB, at time.Time) any {
-	if db.IsPostgres() {
-		return at
-	}
-	if at.Nanosecond() != 0 {
-		return at.UTC().Format("2006-01-02 15:04:05.999999999")
-	}
-	return at.UTC().Format(time.DateTime)
 }
 
 // eventStats is the number of events, all and by action and source, and

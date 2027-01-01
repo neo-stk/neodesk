@@ -48,23 +48,21 @@ func (b snoozeBody) until(now time.Time) (time.Time, bool) {
 func (h *handlers) snoozeRule(w http.ResponseWriter, r *http.Request) (*record, int64, bool) {
 	id, ok := idOf(r)
 	if !ok {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return nil, 0, false
 	}
 	rule, err := ruleByID(r.Context(), h.db, id)
 	if err != nil {
-		h.serverError(w, r, "Rule pause error", err)
+		kit.InternalError(w, r, h.log, "Rule pause error", err)
 		return nil, 0, false
 	}
 	if rule == nil {
-		fail(w, r, http.StatusNotFound, "Rule not found")
+		kit.FailText(w, r, http.StatusNotFound, "Rule not found")
 		return nil, 0, false
 	}
 	n, _ := strconv.ParseInt(rule.text("id"), 10, 64)
 	return rule, n, true
 }
-
-func (h *handlers) now() time.Time { return time.Now() }
 
 func whenText(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
@@ -79,21 +77,19 @@ func (h *handlers) pauseRule(w http.ResponseWriter, r *http.Request) {
 	}
 	var b snoozeBody
 	if err := kit.Bind(r, &b); errors.Is(err, httpx.ErrTimeFormat) {
-		fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.time_format", kit.Vars("member", "ends_at", "example", httpx.TimeExample)))
+		kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.time_format", kit.Vars("member", "ends_at", "example", httpx.TimeExample)))
 		return
 	}
-	now := h.now()
+	now := time.Now()
 	until, ok := b.until(now)
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Pick a time in the next 366 days")
+		kit.FailText(w, r, http.StatusBadRequest, "Pick a time in the next 366 days")
 		return
 	}
-	sz := &maintenance.Snooze{RuleID: id, UntilMS: httpx.MilliTime(until.UnixMilli()), CreatedByID: kit.UserID(r), CreatedMS: httpx.MilliTime(now.UnixMilli())}
-	if user := kit.User(r); user != nil {
-		sz.CreatedBy = user.Username
-	}
+	sz := &maintenance.Snooze{RuleID: id, UntilMS: httpx.MilliTime(until.UnixMilli()), CreatedByID: kit.UserID(r), CreatedMS: httpx.MilliTime(now.UnixMilli()),
+		CreatedBy: kit.User(r).Username}
 	if err := maintenance.SetSnooze(r.Context(), h.db, sz); err != nil {
-		h.serverError(w, r, "Rule pause error", err)
+		kit.InternalError(w, r, h.log, "Rule pause error", err)
 		return
 	}
 	h.invalidate()
@@ -113,27 +109,27 @@ func (h *handlers) resumeRule(w http.ResponseWriter, r *http.Request) {
 	// must hold their permissions
 	parts, err := alerts.WazuhRules(r.Context(), h.db)
 	if err != nil {
-		h.serverError(w, r, "Rule resume error", err)
+		kit.InternalError(w, r, h.log, "Rule resume error", err)
 		return
 	}
 	if p := parts[strconv.FormatInt(id, 10)]; p != nil && rule.text("condition_type") == alerts.RuleTypeWazuh {
 		if refused := actionsRefusal(r, p.Actions); refused != "" {
-			fail(w, r, http.StatusForbidden, refused)
+			kit.FailText(w, r, http.StatusForbidden, refused)
 			return
 		}
 	}
-	was, err := maintenance.ClearSnooze(r.Context(), h.db, id, "", h.now())
+	was, err := maintenance.ClearSnooze(r.Context(), h.db, id, "", time.Now())
 	if err == nil && parts[strconv.FormatInt(id, 10)] != nil {
 		var braked bool
 		braked, err = alerts.ResumeWazuhRule(r.Context(), h.db, id)
 		was = was || braked
 	}
 	if err != nil {
-		h.serverError(w, r, "Rule resume error", err)
+		kit.InternalError(w, r, h.log, "Rule resume error", err)
 		return
 	}
 	if !was {
-		fail(w, r, http.StatusConflict, "The rule is not paused")
+		kit.FailText(w, r, http.StatusConflict, "The rule is not paused")
 		return
 	}
 	h.invalidate()
@@ -152,12 +148,12 @@ func (h *handlers) muteRule(w http.ResponseWriter, r *http.Request) {
 	}
 	var b snoozeBody
 	if err := kit.Bind(r, &b); errors.Is(err, httpx.ErrTimeFormat) {
-		fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.time_format", kit.Vars("member", "ends_at", "example", httpx.TimeExample)))
+		kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.time_format", kit.Vars("member", "ends_at", "example", httpx.TimeExample)))
 		return
 	}
 	device := strings.TrimSpace(b.DeviceID)
 	if device == "" || len(device) > 200 {
-		fail(w, r, http.StatusBadRequest, "device_id is required")
+		kit.FailText(w, r, http.StatusBadRequest, "device_id is required")
 		return
 	}
 	// A mute for a device the server doesn't know would count in "Muted
@@ -167,25 +163,23 @@ func (h *handlers) muteRule(w http.ResponseWriter, r *http.Request) {
 	}
 	scope, err := h.deviceScope(r)
 	if err != nil {
-		h.serverError(w, r, "Rule mute error", err)
+		kit.InternalError(w, r, h.log, "Rule mute error", err)
 		return
 	}
 	if !scope.Has(device) {
-		fail(w, r, http.StatusForbidden, "Device is outside your device scope")
+		kit.FailText(w, r, http.StatusForbidden, "Device is outside your device scope")
 		return
 	}
-	now := h.now()
+	now := time.Now()
 	until, ok := b.until(now)
 	if !ok {
-		fail(w, r, http.StatusBadRequest, "Pick a time in the next 366 days")
+		kit.FailText(w, r, http.StatusBadRequest, "Pick a time in the next 366 days")
 		return
 	}
-	sz := &maintenance.Snooze{RuleID: id, DeviceID: device, UntilMS: httpx.MilliTime(until.UnixMilli()), CreatedByID: kit.UserID(r), CreatedMS: httpx.MilliTime(now.UnixMilli())}
-	if user := kit.User(r); user != nil {
-		sz.CreatedBy = user.Username
-	}
+	sz := &maintenance.Snooze{RuleID: id, DeviceID: device, UntilMS: httpx.MilliTime(until.UnixMilli()), CreatedByID: kit.UserID(r), CreatedMS: httpx.MilliTime(now.UnixMilli()),
+		CreatedBy: kit.User(r).Username}
 	if err := maintenance.SetSnooze(r.Context(), h.db, sz); err != nil {
-		h.serverError(w, r, "Rule mute error", err)
+		kit.InternalError(w, r, h.log, "Rule mute error", err)
 		return
 	}
 	h.invalidate()
@@ -202,25 +196,25 @@ func (h *handlers) unmuteRule(w http.ResponseWriter, r *http.Request) {
 	}
 	device, _, _ := jsbind.QueryText(r.URL.RawQuery, "device_id")
 	if device == "" {
-		fail(w, r, http.StatusBadRequest, "device_id is required")
+		kit.FailText(w, r, http.StatusBadRequest, "device_id is required")
 		return
 	}
 	scope, err := h.deviceScope(r)
 	if err != nil {
-		h.serverError(w, r, "Rule unmute error", err)
+		kit.InternalError(w, r, h.log, "Rule unmute error", err)
 		return
 	}
 	if !scope.Has(device) {
-		fail(w, r, http.StatusForbidden, "Device is outside your device scope")
+		kit.FailText(w, r, http.StatusForbidden, "Device is outside your device scope")
 		return
 	}
-	was, err := maintenance.ClearSnooze(r.Context(), h.db, id, device, h.now())
+	was, err := maintenance.ClearSnooze(r.Context(), h.db, id, device, time.Now())
 	if err != nil {
-		h.serverError(w, r, "Rule unmute error", err)
+		kit.InternalError(w, r, h.log, "Rule unmute error", err)
 		return
 	}
 	if !was {
-		fail(w, r, http.StatusConflict, "The rule is not muted for this device")
+		kit.FailText(w, r, http.StatusConflict, "The rule is not muted for this device")
 		return
 	}
 	h.invalidate()
@@ -234,7 +228,7 @@ func (h *handlers) unmuteRule(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) snoozes(w http.ResponseWriter, r *http.Request) {
 	list, err := h.activeSnoozes(r)
 	if err != nil {
-		h.serverError(w, r, "Snoozes error", err)
+		kit.InternalError(w, r, h.log, "Snoozes error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, map[string]any{"snoozes": list, "total": len(list)})
@@ -244,7 +238,7 @@ func (h *handlers) snoozes(w http.ResponseWriter, r *http.Request) {
 // the account's scope. An account without a limit also gets the brake's
 // pauses for single Wazuh connections, which name them in paused_for.
 func (h *handlers) activeSnoozes(r *http.Request) ([]*maintenance.Snooze, error) {
-	list, err := maintenance.ActiveSnoozes(r.Context(), h.db, h.now())
+	list, err := maintenance.ActiveSnoozes(r.Context(), h.db, time.Now())
 	if err != nil || !slices.ContainsFunc(list, func(sz *maintenance.Snooze) bool { return sz.DeviceID != "" }) {
 		return list, err
 	}
@@ -318,12 +312,12 @@ func (h *handlers) withSnoozes(r *http.Request, rules []record) ([]record, error
 		if isPaused {
 			// a pause with no end (the brake of a Wazuh alert rule) lasts
 			// until a person resumes the rule: pause_ends_at is null
-			var ends any = jsonText(httpx.ISOTime(sz.UntilMS.Time()))
+			var ends any = jsonValue{httpx.ISOTime(sz.UntilMS.Time())}
 			if sz.UntilMS == 0 {
 				ends = json.RawMessage("null")
 			}
 			columns = append(columns, "pause_ends_at", "paused_by")
-			values = append(values, ends, jsonText(sz.CreatedBy))
+			values = append(values, ends, jsonValue{sz.CreatedBy})
 			if sz.PausedFor != "" {
 				names, err := json.Marshal(parts[id])
 				if err != nil {
@@ -334,17 +328,9 @@ func (h *handlers) withSnoozes(r *http.Request, rules []record) ([]record, error
 		}
 		if n > 0 {
 			columns = append(columns, "muted_devices")
-			values = append(values, jsonNumber(int64(n)))
+			values = append(values, jsonValue{n})
 		}
 		rules[i] = record{columns: columns, values: values}
 	}
 	return rules, nil
-}
-
-// jsonNumber is a column that goes out as a number.
-type jsonNumber int64
-
-// MarshalJSON implements json.Marshaler.
-func (n jsonNumber) MarshalJSON() ([]byte, error) {
-	return []byte(strconv.FormatInt(int64(n), 10)), nil
 }

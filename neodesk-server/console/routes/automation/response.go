@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	wazuhroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/wazuh"
@@ -23,16 +24,9 @@ import (
 // (routes/wazuh Reach.ServerWide); an organization's admin, also one
 // with server.config, gets 403.
 
-// The caps' bounds as the API server applies them.
 const (
-	fencePerOrgHourDefault           = 10
-	fencePerSourceHourDefault        = 5
-	fenceActionsPerOrgHourDefault    = 60
-	fenceActionsPerSourceHourDefault = 20
-	fenceOrgsPerInstallation         = 5
-	fencePerHourMax                  = 1000
-	banMinutesDefault                = 60
-	banMinutesMax                    = 7 * 24 * 60
+	banMinutesDefault = 60
+	banMinutesMax     = 7 * 24 * 60
 )
 
 type fenceView struct {
@@ -57,32 +51,11 @@ func viewOf(f alerts.ResponseFence) fenceView {
 	if v.BanMinutes < 1 {
 		v.BanMinutes = banMinutesDefault
 	}
-	v.PerHourCount, v.PerOrgHourCount, v.PerSourceHourCount = fenceCaps(f.PerHour, f.PerOrgHour, f.PerSourceHour,
-		fencePerOrgHourDefault, fencePerSourceHourDefault)
-	v.ActionsPerHourCount, v.ActionsPerOrgHourCount, v.ActionsPerSourceHourCount = fenceCaps(f.ActionsPerHour, f.ActionsPerOrgHour,
-		f.ActionsPerSourceHour, fenceActionsPerOrgHourDefault, fenceActionsPerSourceHourDefault)
+	v.PerHourCount, v.PerOrgHourCount, v.PerSourceHourCount = api.FenceCaps(f.PerHour, f.PerOrgHour, f.PerSourceHour,
+		api.FencePerOrgHourDefault, api.FencePerSourceHourDefault)
+	v.ActionsPerHourCount, v.ActionsPerOrgHourCount, v.ActionsPerSourceHourCount = api.FenceCaps(f.ActionsPerHour, f.ActionsPerOrgHour,
+		f.ActionsPerSourceHour, api.FenceActionsPerOrgHourDefault, api.FenceActionsPerSourceHourDefault)
 	return v
-}
-
-// fenceCaps gives the caps of the installation, an organization and a rule
-// or workflow their defaults and bounds as the API server does
-// (api.FenceCaps).
-func fenceCaps(all, org, own, orgDefault, ownDefault int) (int, int, int) {
-	if org < 1 {
-		org, all = max(all, 0), 0
-	}
-	if org < 1 {
-		org = orgDefault
-	}
-	if all < 1 {
-		all = min(org, fencePerHourMax) * fenceOrgsPerInstallation
-	}
-	all = min(all, fencePerHourMax)
-	org = min(org, all)
-	if own < 1 {
-		own = ownDefault
-	}
-	return all, org, min(own, org)
 }
 
 type autoEntry struct {
@@ -116,14 +89,14 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 500 {
-			fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_log_limit", kit.Vars("max", 500)))
+			kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_log_limit", kit.Vars("max", 500)))
 			return
 		}
 		limit = n
 	}
 	fence, err := alerts.ReadResponseFence(r.Context(), h.db)
 	if err != nil {
-		h.serverError(w, r, "Fence error", err)
+		kit.InternalError(w, r, h.log, "Fence error", err)
 		return
 	}
 	where, args := "", []any{}
@@ -134,8 +107,9 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 		switch v {
 		case "issued", "dry_run", "refused", "skipped", "capped", "lifted", "proposed":
 		default:
-			fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_log_outcome", kit.Vars("outcomes",
+			kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_log_outcome", kit.Vars("outcomes",
 				"issued, dry_run, refused, skipped, capped, lifted, proposed")))
+
 			return
 		}
 		where, args = where+" AND outcome = ?", append(args, v)
@@ -146,7 +120,7 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.db.Query(r.Context(), `SELECT id, created_at, device_id, kind, source, source_name, account, alert, outcome, reason,
 		action_id, until FROM device_response_auto WHERE 1 = 1`+where+` ORDER BY id DESC LIMIT ?`, args...)
 	if err != nil {
-		h.serverError(w, r, "Automatic responses error", err)
+		kit.InternalError(w, r, h.log, "Automatic responses error", err)
 		return
 	}
 	defer rows.Close()
@@ -155,7 +129,7 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 		var created, until string
 		if err := rows.Scan(&e.ID, &created, &e.DeviceID, &e.Action, &e.Source, &e.SourceName, &e.Account, &e.Alert, &e.Outcome,
 			&e.Reason, &e.ActionID, &until); err != nil {
-			h.serverError(w, r, "Automatic responses error", err)
+			kit.InternalError(w, r, h.log, "Automatic responses error", err)
 			return
 		}
 		e.CreatedAt = utcTime(created)
@@ -165,7 +139,7 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 		out.Entries = append(out.Entries, e)
 	}
 	if err := rows.Err(); err != nil {
-		h.serverError(w, r, "Automatic responses error", err)
+		kit.InternalError(w, r, h.log, "Automatic responses error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, out)
@@ -208,19 +182,19 @@ func (h *handlers) setFence(w http.ResponseWriter, r *http.Request) {
 	raw := map[string]json.RawMessage{}
 	for _, key := range in.Keys() {
 		if !known[key] {
-			fail(w, r, http.StatusBadRequest, invalid)
+			kit.FailText(w, r, http.StatusBadRequest, invalid)
 			return
 		}
 		raw[key] = in.Raw(key)
 	}
 	joined, _ := json.Marshal(raw)
 	if err := json.Unmarshal(joined, &body); err != nil {
-		fail(w, r, http.StatusBadRequest, invalid)
+		kit.FailText(w, r, http.StatusBadRequest, invalid)
 		return
 	}
 	stored, err := alerts.ReadResponseFence(r.Context(), h.db)
 	if err != nil {
-		h.serverError(w, r, "Fence error", err)
+		kit.InternalError(w, r, h.log, "Fence error", err)
 		return
 	}
 	f := stored
@@ -249,8 +223,8 @@ func (h *handlers) setFence(w http.ResponseWriter, r *http.Request) {
 		if c.in == nil {
 			continue
 		}
-		if *c.in < 1 || *c.in > fencePerHourMax {
-			fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_cap_invalid", kit.Vars("member", c.name, "max", fencePerHourMax)))
+		if *c.in < 1 || *c.in > api.FencePerHourMax {
+			kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_cap_invalid", kit.Vars("member", c.name, "max", api.FencePerHourMax)))
 			return
 		}
 		*c.dst = *c.in
@@ -267,7 +241,7 @@ func (h *handlers) setFence(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.BanMinutes != nil {
 		if *body.BanMinutes < 5 || *body.BanMinutes > banMinutesMax {
-			fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_ban_minutes_invalid", kit.Vars("max", banMinutesMax)))
+			kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_ban_minutes_invalid", kit.Vars("max", banMinutesMax)))
 			return
 		}
 		f.BanMinutes = *body.BanMinutes
@@ -285,7 +259,7 @@ func (h *handlers) setFence(w http.ResponseWriter, r *http.Request) {
 		{f.ActionsPerSourceHour, f.ActionsPerOrgHour, "actions_per_source_hour_count", "actions_per_org_hour_count"},
 	} {
 		if c.all > 0 && c.own > c.all {
-			fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_cap_over", kit.Vars("member", c.name, "all", c.allName)))
+			kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_cap_over", kit.Vars("member", c.name, "all", c.allName)))
 			return
 		}
 	}
@@ -298,24 +272,25 @@ func (h *handlers) setFence(w http.ResponseWriter, r *http.Request) {
 	banOn := after.BanFailedSignins && !before.BanFailedSignins
 	banChange := after.BanMinutes != before.BanMinutes
 	if (switchesOn || capsChange) && !kit.HasPermission(r, "device.isolate") {
-		fail(w, r, http.StatusForbidden, kit.T(r, "api_errors.response_fence_isolate_needed", nil))
+		kit.FailText(w, r, http.StatusForbidden, kit.T(r, "api_errors.response_fence_isolate_needed", nil))
 		return
 	}
 	if (banOn || banChange) && !kit.HasPermission(r, "device.isolate") {
-		fail(w, r, http.StatusForbidden, kit.T(r, "api_errors.response_ban_isolate_needed", nil))
+		kit.FailText(w, r, http.StatusForbidden, kit.T(r, "api_errors.response_ban_isolate_needed", nil))
 		return
 	}
 	if switchesOn && !body.Confirm {
-		fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_fence_confirm", kit.Vars("per_hour", after.PerHourCount,
+		kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_fence_confirm", kit.Vars("per_hour", after.PerHourCount,
 			"per_source", after.PerSourceHourCount)))
+
 		return
 	}
 	if banOn && !body.Confirm {
-		fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_ban_confirm", kit.Vars("minutes", after.BanMinutes)))
+		kit.FailText(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_ban_confirm", kit.Vars("minutes", after.BanMinutes)))
 		return
 	}
 	if err := alerts.ChangeResponseFence(r.Context(), h.db, stored, f); err != nil {
-		h.serverError(w, r, "Fence error", err)
+		kit.InternalError(w, r, h.log, "Fence error", err)
 		return
 	}
 	_ = h.d.LogAction(r, "response_fence_changed", "Automatic isolation "+map[bool]string{true: "on", false: "off"}[after.AutoIsolate]+
@@ -344,7 +319,7 @@ func (h *handlers) fenceViewOf(r *http.Request, f alerts.ResponseFence) fenceVie
 func (h *handlers) serverWide(w http.ResponseWriter, r *http.Request) bool {
 	x, err := wazuhroutes.ReachOf(h.d, r)
 	if err != nil {
-		h.serverError(w, r, "Automatic responses reach", err)
+		kit.InternalError(w, r, h.log, "Automatic responses reach", err)
 		return false
 	}
 	if !x.ServerWide() {

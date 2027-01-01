@@ -156,7 +156,7 @@ func (h *handlers) wazuhChange(w http.ResponseWriter, r *http.Request, rule *rec
 	u.isWazuh = newType == alerts.RuleTypeWazuh
 	if !u.isWazuh {
 		if body.Has("wazuh") && !jsbind.Of(body.Get("wazuh")).IsNull() {
-			fail(w, r, http.StatusBadRequest, "Invalid wazuh: only a rule of the type wazuh_alert takes it")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid wazuh: only a rule of the type wazuh_alert takes it")
 			return u, false
 		}
 		return u, true
@@ -165,7 +165,7 @@ func (h *handlers) wazuhChange(w http.ResponseWriter, r *http.Request, rule *rec
 	if u.wasWazuh {
 		parts, err := alerts.WazuhRules(r.Context(), h.db)
 		if err != nil {
-			h.serverError(w, r, "Rule update error", err)
+			kit.InternalError(w, r, h.log, "Rule update error", err)
 			return u, false
 		}
 		if p := parts[strconv.FormatInt(u.id, 10)]; p != nil {
@@ -178,7 +178,7 @@ func (h *handlers) wazuhChange(w http.ResponseWriter, r *http.Request, rule *rec
 		return u, false
 	}
 	if refused != "" {
-		fail(w, r, http.StatusBadRequest, refused)
+		kit.FailText(w, r, http.StatusBadRequest, refused)
 		return u, false
 	}
 	// Who changes anything of a rule with actions (what it matches, its
@@ -219,7 +219,7 @@ func actionsAllowed(w http.ResponseWriter, r *http.Request, part *alerts.WazuhRu
 		return true
 	}
 	if refused := actionsRefusal(r, part.Actions); refused != "" {
-		fail(w, r, http.StatusForbidden, refused)
+		kit.FailText(w, r, http.StatusForbidden, refused)
 		return false
 	}
 	part.ActionsBy = kit.User(r).Username
@@ -267,7 +267,7 @@ func (h *handlers) refuseWazuhConnection(w http.ResponseWriter, r *http.Request,
 	}
 	x, err := wazuhroutes.ReachOf(h.d, r)
 	if err != nil {
-		h.serverError(w, r, "Wazuh rule reach", err)
+		kit.InternalError(w, r, h.log, "Wazuh rule reach", err)
 		return true
 	}
 	if x.ServerWide() {

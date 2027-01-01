@@ -80,21 +80,12 @@ func register(d *kit.Deps, monitor *netmonitor.Monitor) {
 	r.Get("/monitor/status", h.monitorStatus, requireSession, view)
 }
 
-// failure is the error answer of this group: {"error": message}.
-type failure struct {
-	Error string `json:"error"`
-}
-
-func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
-	kit.JSON(w, r, status, failure{Error: message})
-}
-
 // requireSession lets a request with a signed-in account through and
 // answers 401 otherwise.
 func requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if kit.User(r) == nil {
-			fail(w, r, http.StatusUnauthorized, "Authentication required")
+			kit.FailText(w, r, http.StatusUnauthorized, "Authentication required")
 			return
 		}
 		next.ServeHTTP(w, r)

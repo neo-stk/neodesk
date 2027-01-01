@@ -47,10 +47,6 @@ func Register(d *kit.Deps) {
 		return
 	}
 	h := &handlers{d: d, svc: d.Maintenance, now: time.Now}
-	register(d, h)
-}
-
-func register(d *kit.Deps, h *handlers) {
 	r := d.Router
 	view := []kit.Middleware{d.RequireAuth, d.RequirePermission("device.view")}
 	manage := []kit.Middleware{d.RequireAuth, d.RequirePermission("org.manage_devices")}
@@ -128,9 +124,7 @@ func (h *handlers) out(ctx context.Context, w *maintenance.Window, all bool, dev
 }
 
 func (h *handlers) serverError(w http.ResponseWriter, r *http.Request, what string, err error) {
-	if h.d.Log != nil {
-		h.d.Log.Child("Maintenance").Error(what+":", err)
-	}
+	h.d.Log.Child("Maintenance").Error(what+":", err)
 	kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "api_errors.internal_server_error", nil))
 }
 

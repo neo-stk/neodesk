@@ -27,23 +27,19 @@ import (
 // change of such a rule. A key it doesn't see is refused like a key no
 // field has. The alerts of a restricted field leave the date out.
 
-// dateRefusal is a date field rule the request may not write: the code
-// and the English text of customfields.err_<code>.
-type dateRefusal struct{ code, english string }
+// dateRefusal is a date field rule the request may not write: the code of
+// its text customfields.err_<code>.
+type dateRefusal struct{ code string }
 
 var (
-	refuseField = &dateRefusal{"alert_field", "Pick a date field for the rule."}
-	refuseDays  = &dateRefusal{"alert_days", "Enter a whole number of days from 0 to {max}."}
+	refuseField = &dateRefusal{"alert_field"}
+	refuseDays  = &dateRefusal{"alert_days"}
 )
 
 // failDate answers a refusal with the text in the request's language and
 // the code device_field_<code>.
 func failDate(w http.ResponseWriter, r *http.Request, ref *dateRefusal) {
-	key := "customfields.err_" + ref.code
-	text := kit.T(r, key, kit.Vars("max", alerts.MaxDateFieldDays))
-	if text == key || text == "" {
-		text = ref.english
-	}
+	text := kit.T(r, "customfields.err_"+ref.code, kit.Vars("max", alerts.MaxDateFieldDays))
 	kit.JSON(w, r, http.StatusBadRequest, map[string]any{"error": text, "code": "device_field_" + ref.code})
 }
 
@@ -155,14 +151,14 @@ func (h *handlers) dateChange(w http.ResponseWriter, r *http.Request, rule *reco
 	u.isDate = newType == alerts.RuleTypeDateField
 	if !u.isDate {
 		if body.Has("condition_field") && !jsbind.Of(body.Get("condition_field")).IsNull() {
-			fail(w, r, http.StatusBadRequest, "Invalid condition_field")
+			kit.FailText(w, r, http.StatusBadRequest, "Invalid condition_field")
 			return u, false
 		}
 		return u, true
 	}
 	stored, has, err := alerts.RuleFieldKey(ctx, h.db, u.id)
 	if err != nil {
-		h.serverError(w, r, "Rule update error", err)
+		kit.InternalError(w, r, h.log, "Rule update error", err)
 		return u, false
 	}
 	u.key, u.storedKey = stored, stored
@@ -189,7 +185,7 @@ func (h *handlers) dateChange(w http.ResponseWriter, r *http.Request, rule *reco
 	} else {
 		var cell jsbind.Cell
 		if err := h.db.QueryRow(ctx, `SELECT condition_value FROM alert_rules WHERE id = ?`, u.id).Scan(&cell); err != nil {
-			h.serverError(w, r, "Rule update error", err)
+			kit.InternalError(w, r, h.log, "Rule update error", err)
 			return u, false
 		}
 		days = cell.Value()
