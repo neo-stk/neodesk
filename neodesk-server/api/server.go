@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
@@ -1077,10 +1078,7 @@ func (s *Server) routes() *http.ServeMux {
 	// Logs every miss so missing client compatibility endpoints are easy to spot.
 	// Diagnostics suggestion credit: progloto.
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if ip == "" {
-			ip = r.RemoteAddr
-		}
+		ip := clientaddr.Host(r.RemoteAddr)
 		ua := r.Header.Get("User-Agent")
 		if len(ua) > 80 {
 			ua = ua[:80] + "…"
@@ -1295,7 +1293,7 @@ func (s *Server) handleHealthDetail(w http.ResponseWriter, r *http.Request) {
 		payload["key_file_problem"] = problem
 	}
 	if s.peers != nil {
-		peerStats := s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)
+		peerStats := s.peers.GetStats()
 		payload["peers_in_memory"] = peerStats.Total
 		payload["peers_degraded"] = peerStats.Degraded
 		payload["peers_critical"] = peerStats.Critical
@@ -1350,7 +1348,7 @@ func (s *Server) handleServerStats(w http.ResponseWriter, r *http.Request) {
 	memStats := runtime.MemStats{}
 	runtime.ReadMemStats(&memStats)
 
-	peerStats := s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)
+	peerStats := s.peers.GetStats()
 
 	stats := map[string]any{
 		"version":            s.version,
@@ -1476,18 +1474,11 @@ func (s *Server) handleListPeers(w http.ResponseWriter, r *http.Request) {
 		}
 		total = len(peers)
 		if paginated {
-			start := offset
-			if start < 0 {
-				start = 0
-			}
+			start := max(offset, 0)
 			if start > len(peers) {
 				peers = nil
 			} else {
-				end := start + limit
-				if end > len(peers) {
-					end = len(peers)
-				}
-				peers = peers[start:end]
+				peers = peers[start:min(start+limit, len(peers))]
 			}
 		}
 	}
@@ -1538,7 +1529,7 @@ func (s *Server) handleListPeers(w http.ResponseWriter, r *http.Request) {
 		signalReady := liveOnline
 		liveStatus := peer.StatusOffline
 		keyRefused := s.peers.KeyRefused(p.ID)
-		if snap, ok := s.peers.GetSnapshot(p.ID, config.DegradedThreshold, config.CriticalThreshold); ok && !keyRefused {
+		if snap, ok := s.peers.GetSnapshot(p.ID); ok && !keyRefused {
 			liveStatus = snap.Status
 		}
 		// NeoDesk clients may be reachable through the HTTP heartbeat API
@@ -1626,14 +1617,9 @@ func parsePeerListPagination(r *http.Request) (limit, offset int, paginated bool
 	if limit <= 0 {
 		limit = 50
 	}
-	if limit > 500 {
-		limit = 500
-	}
+	limit = min(limit, 500)
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	if page < 1 {
-		page = 1
-	}
-	return limit, (page - 1) * limit, true
+	return limit, (max(page, 1) - 1) * limit, true
 }
 
 // handleClientPeersList returns peers in the {total,data} envelope format
@@ -1680,7 +1666,7 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 	liveOnline := s.peers.IsOnline(p.ID, config.RegTimeout)
 	liveStatus := peer.StatusOffline
 	keyRefused := s.peers.KeyRefused(p.ID)
-	if snap, ok := s.peers.GetSnapshot(p.ID, config.DegradedThreshold, config.CriticalThreshold); ok && !keyRefused {
+	if snap, ok := s.peers.GetSnapshot(p.ID); ok && !keyRefused {
 		liveStatus = snap.Status
 	}
 	if !liveOnline && !keyRefused && heartbeatSaysOnline(p) {
@@ -2369,16 +2355,16 @@ func (s *Server) handleStatusSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if visible == nil {
-		writeJSON(w, http.StatusOK, s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold))
+		writeJSON(w, http.StatusOK, s.peers.GetStats())
 		return
 	}
-	writeJSON(w, http.StatusOK, s.peers.GetStatsOf(config.DegradedThreshold, config.CriticalThreshold, func(id string) bool { return visible[id] }))
+	writeJSON(w, http.StatusOK, s.peers.GetStatsOf(func(id string) bool { return visible[id] }))
 }
 
 // handleOnlinePeers returns detailed snapshots of all currently online peers.
 // GET /api/peers/online
 func (s *Server) handleOnlinePeers(w http.ResponseWriter, r *http.Request) {
-	snapshots := s.peers.GetAllSnapshots(config.DegradedThreshold, config.CriticalThreshold)
+	snapshots := s.peers.GetAllSnapshots()
 	visible, err := s.visibleSnapshotIDs(r, snapshots)
 	if err != nil {
 		writeInternalError(w, err, "device scope")
@@ -2404,7 +2390,7 @@ func (s *Server) handleOnlinePeers(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePeerStatus(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
-	snap, ok := s.peers.GetSnapshot(id, config.DegradedThreshold, config.CriticalThreshold)
+	snap, ok := s.peers.GetSnapshot(id)
 	if !ok {
 		// Not in memory — check database for historical data
 		dbPeer, err := s.db.GetPeer(id)
@@ -2829,9 +2815,7 @@ func (s *Server) handleAuditEvents(w http.ResponseWriter, r *http.Request) {
 			limit = 50
 		}
 	}
-	if limit > 1000 {
-		limit = 1000
-	}
+	limit = min(limit, 1000)
 
 	offset := 0
 	if v := r.URL.Query().Get("offset"); v != "" {
@@ -2897,7 +2881,7 @@ type bannedCount struct {
 func (s *Server) metricsState() metrics.ServerState {
 	var st metrics.ServerState
 	if s.peers != nil {
-		ps := s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)
+		ps := s.peers.GetStats()
 		st.PeersTotal = int64(ps.Total)
 		st.PeersOnline = int64(ps.Online)
 		st.PeersDegraded = int64(ps.Degraded)

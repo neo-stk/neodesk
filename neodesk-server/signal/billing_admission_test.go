@@ -169,8 +169,8 @@ func TestBillingSessionsNameTheConsoleAccount(t *testing.T) {
 		proof  []byte
 		want   string
 	}{
-		{"BILLWEB01", srv.PanelProofFor(operator.ID), "anna"},
-		{"BILLWEB02", srv.PanelProof(), ""},
+		{"BILLWEB01", srv.PanelProofForBrowser(operator.ID, "", false, ""), "anna"},
+		{"BILLWEB02", srv.PanelProofForBrowser(0, "", false, ""), ""},
 	} {
 		putOnlinePeer(srv, c.target, targetAddr.IP.String(), targetAddr.Port, peer.ConnUDP)
 		addDeviceContract(t, database, c.target)

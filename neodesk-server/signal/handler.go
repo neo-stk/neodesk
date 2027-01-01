@@ -24,15 +24,12 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 )
-
-// refuseRelayProtocolMismatch is returned when one peer uses WebSocket Mode
-// and the other uses native TCP/UDP — their relay framings are incompatible.
-const refuseRelayProtocolMismatch = "Protocol mismatch: WebSocket and native TCP/UDP cannot share a relay session"
 
 // refuseInitiatorNotAuthorized is returned when PunchHole/RequestRelay comes from
 // a peer that is not registered (or not enrollment-approved in managed/locked).
@@ -182,17 +179,11 @@ func encodeRelayResponsePeerSocketAddr(entry *peer.Entry) []byte {
 // usable UDP source port through the WSS proxy, so advertise the trusted live
 // correlation IP with port 0 instead of leaking the proxy's ephemeral TCP
 // port or reusing a stale address from the peer registry.
-func relayAdvertisedAddr(s *Server, correlationAddr *net.UDPAddr, initiatorID string, initiatorType peer.ConnType) *net.UDPAddr {
-	if correlationAddr == nil {
-		return nil
+func relayAdvertisedAddr(correlationAddr *net.UDPAddr, initiatorType peer.ConnType) *net.UDPAddr {
+	addr := peer.CopyUDPAddr(correlationAddr)
+	if addr != nil && initiatorType == peer.ConnWS {
+		return &net.UDPAddr{IP: addr.IP}
 	}
-	if initiatorType != peer.ConnWS {
-		addr := *correlationAddr
-		addr.IP = append(net.IP(nil), correlationAddr.IP...)
-		return &addr
-	}
-
-	addr := &net.UDPAddr{IP: append(net.IP(nil), correlationAddr.IP...)}
 	return addr
 }
 
@@ -428,7 +419,7 @@ func (s *Server) handleUDPMessage(msg *pb.RendezvousMessage, raddr *net.UDPAddr)
 	case msg.GetFetchLocalAddr() != nil:
 		logClientFetchLocalAddr("UDP", raddr.String())
 	case msg.GetLocalAddr() != nil:
-		s.handleLocalAddr(msg.GetLocalAddr(), raddr)
+		s.completeLANAddr(msg.GetLocalAddr(), raddr)
 	case msg.GetHc() != nil:
 		// Health check — respond with the same token
 		resp := &pb.RendezvousMessage{
@@ -452,12 +443,8 @@ func (s *Server) handleUDPMessage(msg *pb.RendezvousMessage, raddr *net.UDPAddr)
 
 // signalLimiterKey is the key clientHost counts under in the rate limiter;
 // an IPv6 address counts as its /64.
-func signalLimiterKey(kind, clientHost, peerID string) string {
-	clientHost = ratelimit.AddressKey(clientHost)
-	if peerID == "" {
-		return fmt.Sprintf("%s:%s", kind, clientHost)
-	}
-	return fmt.Sprintf("%s:%s:%s", kind, clientHost, peerID)
+func signalLimiterKey(kind, clientHost string) string {
+	return kind + ":" + ratelimit.AddressKey(clientHost)
 }
 
 func (s *Server) publishPeerOnline(id string) {
@@ -473,7 +460,7 @@ func (s *Server) publishPeerOnline(id string) {
 	})
 }
 
-func (s *Server) allowRegistration(clientHost, peerID string, knownPeer bool) bool {
+func (s *Server) allowRegistration(clientHost string, knownPeer bool) bool {
 	// Registered peers send heartbeats every ~12s — rate-limiting those adds
 	// lock contention without abuse benefit (peer ID is already validated in memory).
 	if knownPeer {
@@ -482,19 +469,13 @@ func (s *Server) allowRegistration(clientHost, peerID string, knownPeer bool) bo
 	if s.limiter == nil {
 		return true
 	}
-	return s.limiter.Allow(signalLimiterKey("reg-new", clientHost, ""))
+	return s.limiter.Allow(signalLimiterKey("reg-new", clientHost))
 }
 
-// handleMessage dispatches a TCP/WS message. Returns a response or nil.
-// For PunchHoleRequest and RequestRelay, we return nil (no immediate response)
-// because the signal server holds the TCP connection open and forwards the
-// target's response later via tcpPunchConns.
-func (s *Server) handleMessage(msg *pb.RendezvousMessage, raddr net.Addr) *pb.RendezvousMessage {
-	return s.dispatchFrom(msg, raddr, nil)
-}
-
-// dispatchFrom is handleMessage for a message that came on the TCP
-// connection from (nil for none): the panel's web client when the
+// dispatchFrom handles a TCP or WebSocket message and returns the answer, nil
+// for none now: the target's answer to a PunchHoleRequest or RequestRelay can
+// still follow on the open connection (tcpPunchConns). from is the TCP
+// connection the message came on (nil for none): the panel's web client when the
 // connection's first frame was the panel proof (see panel_proof.go), and
 // the only connection a caller secret for this request may go to.
 func (s *Server) dispatchFrom(msg *pb.RendezvousMessage, raddr net.Addr, from *tcpPunchConn) *pb.RendezvousMessage {
@@ -539,7 +520,7 @@ func (s *Server) dispatchFrom(msg *pb.RendezvousMessage, raddr net.Addr, from *t
 			if s.lanAddrAwaited(msg.GetLocalAddr()) {
 				s.noteDeviceAddress(msg.GetLocalAddr().GetId(), udpAddr)
 			}
-			s.handleLocalAddr(msg.GetLocalAddr(), udpAddr)
+			s.completeLANAddr(msg.GetLocalAddr(), udpAddr)
 		}
 		return nil
 	case msg.GetIceCandidate() != nil:
@@ -559,14 +540,6 @@ func (s *Server) dispatchFrom(msg *pb.RendezvousMessage, raddr net.Addr, from *t
 	default:
 		return nil
 	}
-}
-
-func hostFromAddrString(addrStr string) string {
-	host, _, err := net.SplitHostPort(addrStr)
-	if err == nil && host != "" {
-		return host
-	}
-	return addrStr
 }
 
 // keyedPeerMoves reports whether a heartbeat from remote (ip:port) over
@@ -592,7 +565,7 @@ func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, remote string, 
 	if (knownType == peer.ConnWS) != (transport == peer.ConnWS) {
 		return true
 	}
-	if !knownIP.Equal(net.ParseIP(hostFromAddrString(remote))) ||
+	if !knownIP.Equal(net.ParseIP(clientaddr.Host(remote))) ||
 		s.forwardNodeKey(normalizeAddrKey(existing.IP)) != s.forwardNodeKey(normalizeAddrKey(remote)) {
 		return true
 	}
@@ -610,8 +583,8 @@ func (s *Server) storedPeerMoves(stored *db.Peer, remote string) bool {
 	if stored == nil || len(stored.PK) == 0 {
 		return false
 	}
-	knownIP := net.ParseIP(hostFromAddrString(strings.TrimSpace(stored.IP)))
-	return knownIP != nil && !knownIP.Equal(net.ParseIP(hostFromAddrString(remote))) ||
+	knownIP := net.ParseIP(clientaddr.Host(strings.TrimSpace(stored.IP)))
+	return knownIP != nil && !knownIP.Equal(net.ParseIP(clientaddr.Host(remote))) ||
 		s.forwardNodeKey(normalizeAddrKey(remote)) != ""
 }
 
@@ -682,12 +655,8 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 			knownPeer = true
 		}
 	}
-	if !s.allowRegistration(clientHost, id, knownPeer) {
-		if knownPeer {
-			log.Printf("[signal] Rate limited registration from %s for peer %s", clientHost, id)
-		} else {
-			log.Printf("[signal] Rate limited new registration from %s for peer %s", clientHost, id)
-		}
+	if !s.allowRegistration(clientHost, knownPeer) {
+		log.Printf("[signal] Rate limited new registration from %s for peer %s", clientHost, id)
 		s.securityEvent(events.SecurityRateLimited, clientHost, id, "registration")
 		return
 	}
@@ -923,7 +892,7 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	if id == "" {
 		return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 	}
-	clientHost := hostFromAddrString(addrStr)
+	clientHost := clientaddr.Host(addrStr)
 
 	// Validate peer ID format (S7)
 	if !peer.ValidID(id) {
@@ -998,7 +967,7 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	// A RegisterPk for an id the server does not know writes a row (a peer,
 	// or an approval queue entry), so it counts against the same per-address
 	// limit as a heartbeat for a new id.
-	if existingPeer == nil && s.peers.Get(id) == nil && !s.allowRegistration(clientHost, id, false) {
+	if existingPeer == nil && s.peers.Get(id) == nil && !s.allowRegistration(clientHost, false) {
 		log.Printf("[signal] Rate limited RegisterPk for new peer %s from %s", id, clientHost)
 		s.securityEvent(events.SecurityRateLimited, clientHost, id, "registration")
 		return registerPkResponse(pb.RegisterPkResponse_TOO_FREQUENT)
@@ -1048,7 +1017,7 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	// whose NAT gives it a new port for every heartbeat
 	live := s.peers.GetLocal(id)
 	again := existingPeer != nil && live != nil && !live.IsExpired(config.RegTimeout) &&
-		len(storedUUID) > 0 && len(storedPK) > 0 && hostFromAddrString(live.IP) == clientHost
+		len(storedUUID) > 0 && len(storedPK) > 0 && clientaddr.Host(live.IP) == clientHost
 	if existingPeer != nil {
 		if len(storedUUID) == 0 && existingPeer.UUID != "" {
 			storedUUID = peerUUIDFromDB(existingPeer.UUID)
@@ -1223,7 +1192,7 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 	}
 	if len(msg.Pk) > 0 && !bytes.Equal(storedPK, msg.Pk) {
 		log.Printf("[signal] Rejected ID change %s → %s: PK mismatch", oldID, newID)
-		s.securityEvent(events.SecurityKeyMismatch, hostFromAddrString(addrStr), oldID, "id_change_key_mismatch")
+		s.securityEvent(events.SecurityKeyMismatch, clientaddr.Host(addrStr), oldID, "id_change_key_mismatch")
 		return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
 	}
 
@@ -1235,7 +1204,7 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 	uuidProven := len(msg.Uuid) > 0 && len(storedUUID) > 0 && peerUUIDEqual(storedUUID, msg.Uuid)
 	if !pkProven && !uuidProven {
 		log.Printf("[signal] Rejected ID change %s → %s: no matching PK or UUID", oldID, newID)
-		s.auditRefusal(audit.ActionPeerRegistrationRejected, hostFromAddrString(addrStr), oldID, map[string]string{
+		s.auditRefusal(audit.ActionPeerRegistrationRejected, clientaddr.Host(addrStr), oldID, map[string]string{
 			"reason": "id_change_without_identity_proof",
 			"stage":  "id_change",
 			"new_id": newID,
@@ -1263,7 +1232,7 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 		return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 	} else if st != nil && (st.Blocked || st.Isolated) {
 		log.Printf("[signal] Rejected ID change %s -> %s: the device is blocked or isolated by its administrator", oldID, newID)
-		s.auditRefusal(audit.ActionPeerRegistrationRejected, hostFromAddrString(addrStr), oldID, map[string]string{
+		s.auditRefusal(audit.ActionPeerRegistrationRejected, clientaddr.Host(addrStr), oldID, map[string]string{
 			"reason": "id_change_while_responded",
 			"stage":  "id_change",
 			"new_id": newID,
@@ -1330,7 +1299,7 @@ func (s *Server) handlePunchHoleRequest(msg *pb.PunchHoleRequest, raddr *net.UDP
 	}
 	if !peer.ValidID(targetID) {
 		log.Printf("[signal] PunchHoleRequest from %s for invalid target id %q", raddr, targetID)
-		s.sendUDP(punchHoleInvalidIDResponse(), raddr)
+		s.sendUDP(punchHoleFailureResponse(pb.PunchHoleResponse_ID_NOT_EXIST), raddr)
 		return
 	}
 
@@ -1373,14 +1342,7 @@ func (s *Server) handlePunchHoleRequest(msg *pb.PunchHoleRequest, raddr *net.UDP
 	// Target policy is durable; do not trust a stale live-peer entry after an
 	// administrator has disabled, banned, or removed the device.
 	if target.Banned || !s.targetAcceptsInboundSession(targetID) {
-		resp := &pb.RendezvousMessage{
-			Union: &pb.RendezvousMessage_PunchHoleResponse{
-				PunchHoleResponse: &pb.PunchHoleResponse{
-					Failure: pb.PunchHoleResponse_OFFLINE,
-				},
-			},
-		}
-		s.sendUDP(resp, raddr)
+		s.sendUDP(punchHoleFailureResponse(pb.PunchHoleResponse_OFFLINE), raddr)
 		return
 	}
 
@@ -1438,7 +1400,7 @@ func (s *Server) handlePunchHoleRequest(msg *pb.PunchHoleRequest, raddr *net.UDP
 		if pending != nil {
 			s.sendUDP(pending.fallback, raddr)
 		} else {
-			s.sendUDP(s.lanFallbackResponse(targetID, target, relayServer, nil), raddr)
+			s.sendUDP(s.lanFallbackResponse(targetID, target, relayServer), raddr)
 		}
 		return
 	}
@@ -1530,32 +1492,19 @@ func (s *Server) handlePunchHoleRequest(msg *pb.PunchHoleRequest, raddr *net.UDP
 	s.sendUDP(resp, raddr)
 }
 
-// handlePunchHoleRequestTCP handles punch hole over TCP/WS.
-//
-// Matching the UDP handler behavior for WAN peers: send a PunchHoleResponse
-// with the target's signed PK, socket address, relay server, and NAT type.
-// Genuine native LAN peers use the asynchronous FetchLocalAddr exchange below.
-//
-// Previous behavior (returning nil and waiting for the target's PunchHoleSent)
-// caused "Failed to secure tcp: deadline has elapsed" timeouts when:
-//   - The target was behind a strict NAT and didn't receive the UDP PunchHole
-//   - The RustDesk client used TCP signaling (e.g. when logged in with a token)
-//   - ForceRelay was set but the TCP path didn't handle it
-//
-// The TCP connection is kept alive (keepAlive=true via logAndCheckKeepAlive) so
-// the server can still forward PunchHoleSent/RelayResponse from the target if
-// they arrive later — this provides an update but is no longer required for the
-// initiator to proceed.
-func (s *Server) handlePunchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAddr) *pb.RendezvousMessage {
-	return s.handlePunchHoleRequestTCPWithHint(msg, raddr, peer.ConnTCP)
-}
-
+// handlePunchHoleRequestTCPWithHint handles a punch hole over TCP or a
+// WebSocket (initiatorHint).
 func (s *Server) handlePunchHoleRequestTCPWithHint(msg *pb.PunchHoleRequest, raddr *net.UDPAddr, initiatorHint peer.ConnType) *pb.RendezvousMessage {
 	return s.punchHoleRequestTCP(msg, raddr, initiatorHint, nil)
 }
 
-// punchHoleRequestTCP is handlePunchHoleRequestTCPWithHint; panel is true
-// on the connection of the panel's web client.
+// punchHoleRequestTCP is handlePunchHoleRequestTCPWithHint for a request that
+// came on the connection from (nil for none), such as the one of the panel's
+// web client.
+//
+// Matching the UDP handler behavior for WAN peers: send a PunchHoleResponse
+// with the target's signed PK, socket address, relay server, and NAT type.
+// Genuine native LAN peers use the asynchronous FetchLocalAddr exchange below.
 func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAddr, initiatorHint peer.ConnType, from *tcpPunchConn) *pb.RendezvousMessage {
 	panel := from.isPanel()
 	connection := s.cfg.ConnectionSettings()
@@ -1569,7 +1518,7 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 	}
 	if !peer.ValidID(targetID) {
 		log.Printf("[signal] PunchHoleRequest (TCP) from %s for invalid target id %q", raddr, targetID)
-		return punchHoleInvalidIDResponse()
+		return punchHoleFailureResponse(pb.PunchHoleResponse_ID_NOT_EXIST)
 	}
 
 	log.Printf("[signal] PunchHoleRequest (TCP) from %s for target %s", raddr, targetID)
@@ -1606,7 +1555,7 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 	// Reject disabled, banned, or soft-deleted targets as offline.
 	if target.Banned || !s.targetAcceptsInboundSession(targetID) {
 		log.Printf("[signal] PunchHole (TCP): target %s is unavailable, rejecting", targetID)
-		return punchHoleOfflineResponse()
+		return punchHoleFailureResponse(pb.PunchHoleResponse_OFFLINE)
 	}
 	if refuse := s.admitSession(nil, "", initiatorID, targetID, policy.account, policy.consoleSession); refuse != "" {
 		return punchHoleRefused(refuse)
@@ -1637,7 +1586,7 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 
 	// Correlate initiator identity for a later RelayResponse on shared NAT,
 	// and the address the target sees for a later PunchHoleSent.
-	s.storePendingRelayFor(targetID, raddr, relayAdvertisedAddr(s, raddr, initiatorID, initiatorHint), "", initiatorID, policy.account, policy.consoleSession, from)
+	s.storePendingRelayFor(targetID, raddr, relayAdvertisedAddr(raddr, initiatorHint), "", initiatorID, policy.account, policy.consoleSession, from)
 	s.notePendingAttempt(targetID, raddr, att.id)
 
 	// ForceRelay or AlwaysUseRelay: return PunchHoleResponse with SYMMETRIC NAT
@@ -1710,14 +1659,11 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 		if pending != nil {
 			return pending.fallback
 		}
-		return s.lanFallbackResponse(targetID, target, relayServer, nil)
+		return s.lanFallbackResponse(targetID, target, relayServer)
 	}
 
 	// Forward PunchHole to the TARGET peer (supports UDP, TCP, and WebSocket targets).
-	advertisedAddr := relayAdvertisedAddr(s, raddr, initiatorID, initiatorHint)
-	if advertisedAddr == nil {
-		return s.punchHoleUnauthorizedResponse()
-	}
+	advertisedAddr := relayAdvertisedAddr(raddr, initiatorHint)
 	punchHole := &pb.RendezvousMessage{
 		Union: &pb.RendezvousMessage_PunchHole{
 			PunchHole: &pb.PunchHole{
@@ -2117,9 +2063,6 @@ func (s *Server) handleRequestRelay(msg *pb.RequestRelay, raddr *net.UDPAddr) {
 // signed PK, relay server, and UUID.  This ensures the initiator can proceed
 // with the relay connection immediately without waiting for the target's response.
 //
-// Previous behavior (sending nothing back and waiting for the target's
-// RelayResponse) caused timeouts for TCP signaling clients (e.g. logged-in users).
-//
 // initiatorHint is ConnTCP for native TCP signal or ConnWS for WebSocket Mode.
 // The active connection is authoritative: a peer may retain a stale
 // registration type while a new WebSocket session is already handling this
@@ -2128,8 +2071,8 @@ func (s *Server) handleRequestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr,
 	return s.requestRelayTCP(msg, raddr, initiatorHint, nil)
 }
 
-// requestRelayTCP is handleRequestRelayTCP; panel is true on the
-// connection of the panel's web client.
+// requestRelayTCP is handleRequestRelayTCP for a request that came on the
+// connection from (nil for none), such as the one of the panel's web client.
 func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initiatorHint peer.ConnType, from *tcpPunchConn) *pb.RendezvousMessage {
 	panel := from.isPanel()
 	if raddr == nil {
@@ -2243,19 +2186,9 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 		log.Printf("[signal] RequestRelay (TCP) LAN detected: %s and %s on same network, relay=%s", raddr.IP, target.UDPAddr.IP, relayServer)
 	} else if hairpin {
 		log.Printf("[signal] RequestRelay (TCP) shared public IP %s detected (NAT hairpin) → keeping public relay=%s", raddr.IP, relayServer)
-	} else {
-		// Debug: log why LAN detection failed
-		if target.UDPAddr == nil {
-			log.Printf("[signal] RequestRelay (TCP) LAN check skipped: target %s has no UDPAddr (connType=%s)", targetID, target.ConnType)
-		} else {
-			log.Printf("[signal] RequestRelay (TCP) LAN check failed: initiator=%s target=%s (isSameNetwork=false)", raddr, target.UDPAddr)
-		}
 	}
 
-	advertisedAddr := relayAdvertisedAddr(s, raddr, initiatorID, initiatorType)
-	if advertisedAddr == nil {
-		return s.relayUnauthorizedResponse(relayServer)
-	}
+	advertisedAddr := relayAdvertisedAddr(raddr, initiatorType)
 	if !advertisedAddr.IP.Equal(raddr.IP) || advertisedAddr.Port != raddr.Port {
 		log.Printf("[signal] RequestRelay (TCP): advertising %s for initiator %s (correlation=%s)",
 			advertisedAddr, initiatorID, raddr)
@@ -2301,16 +2234,10 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 		}
 	}
 
-	// Immediate RelayResponse to the initiator.
-	//
-	// Upstream hbbs relies on the target's RelayResponse instead, but this code
-	// path is relied on by working peers in production (188.137.83.41 pairs
-	// repeatedly) and by the whole existing test suite, so the initiator keeps
-	// its prompt answer.
-	//
-	// The UUID divergence is handled where it actually matters: a target that
-	// answers with a different UUID is correlated through the pending entry
-	// stored above, so both sides still reach hbbr and pair.
+	// Immediate RelayResponse to the initiator; upstream hbbs relies on the
+	// target's instead. A target that answers with a different UUID is
+	// correlated through the pending entry stored above, so both sides still
+	// reach the relay and pair.
 	log.Printf("[signal] RequestRelay (TCP): returning RelayResponse to initiator %s (uuid=%q, relay=%q)", raddr, relayUUIDShort(relayUUID), relayServer)
 	answer := &pb.RelayResponse{
 		SocketAddr:  encodeRelayResponsePeerSocketAddr(target),
@@ -2336,14 +2263,6 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 //
 // senderAddr is the address of the TCP connection that sent this RelayResponse
 // (the target peer). Used for IP-based PK lookup when the id field is empty.
-//
-// Following the Rust hbbs behavior:
-// 1. Decode socket_addr to get initiator's address (addr_b in Rust)
-// 2. Clear socket_addr (initiator doesn't need it)
-// 3. Resolve target's PK from id field
-// 4. Set pk field (initiator needs this)
-// 5. Adjust relay_server if needed
-// 6. Forward to initiator via their stored TCP connection (tcpPunchConns)
 func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAddr *net.UDPAddr) {
 	rr := msg.GetRelayResponse()
 	if rr == nil || len(rr.SocketAddr) == 0 {
@@ -2587,16 +2506,14 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 
 	// Safe UDP fallback: exact initiator endpoint, or the resolved initiator's
 	// registered UDP addr. Never FindByIP on shared NAT: it could deliver to the wrong peer.
-	if forwardAddr != nil {
-		if s.sendUDP(initiatorResp, forwardAddr) {
-			log.Printf("[signal] RelayResponse forwarded to exact initiator %s via UDP (advertised=%s, uuid=%q, relay=%s, signedPk=%d bytes)",
-				forwardAddr, initiatorAddr, relayUUIDShort(rr.Uuid), relayServer, len(signedPk))
-			return
-		}
+	if s.sendUDP(initiatorResp, forwardAddr) {
+		log.Printf("[signal] RelayResponse forwarded to exact initiator %s via UDP (advertised=%s, uuid=%q, relay=%s, signedPk=%d bytes)",
+			forwardAddr, initiatorAddr, relayUUIDShort(rr.Uuid), relayServer, len(signedPk))
+		return
 	}
 	if entry := s.peers.Get(initiatorID); entry != nil && entry.UDPAddr != nil {
 		if s.peers.CountByIP(entry.UDPAddr.IP) > 1 &&
-			(forwardAddr == nil || entry.UDPAddr.Port != forwardAddr.Port || !entry.UDPAddr.IP.Equal(forwardAddr.IP)) {
+			(entry.UDPAddr.Port != forwardAddr.Port || !entry.UDPAddr.IP.Equal(forwardAddr.IP)) {
 			log.Printf("[signal] RelayResponse: refusing ambiguous UDP delivery for initiator %s at shared IP %s (uuid=%q)", initiatorID, entry.UDPAddr.IP, relayUUIDShort(rr.Uuid))
 			return
 		}
@@ -2638,11 +2555,7 @@ func (s *Server) relayResponseSourceMatchesTarget(targetID string, senderAddr *n
 	if target.UDPAddr != nil && target.UDPAddr.IP != nil {
 		return target.UDPAddr.IP.Equal(senderAddr.IP)
 	}
-	host, _, err := net.SplitHostPort(target.IP)
-	if err != nil {
-		host = target.IP
-	}
-	targetIP := net.ParseIP(host)
+	targetIP := net.ParseIP(clientaddr.Host(target.IP))
 	return targetIP != nil && targetIP.Equal(senderAddr.IP)
 }
 
@@ -2652,12 +2565,6 @@ func (s *Server) relayResponseSourceMatchesTarget(targetID string, senderAddr *n
 // choice, so it is dropped.
 func logClientFetchLocalAddr(transport, remote string) {
 	log.Printf("[signal] %s FetchLocalAddr from client %q dropped: only the server sends it", transport, remote)
-}
-
-// handleLocalAddr completes the FetchLocalAddr→LocalAddr exchange and returns
-// the target's actual LAN listener inside a PunchHoleResponse.
-func (s *Server) handleLocalAddr(msg *pb.LocalAddr, raddr *net.UDPAddr) {
-	s.completeLANAddr(msg, raddr)
 }
 
 // relayAdvertisedToTarget returns the relay endpoint to put in a RequestRelay
@@ -2671,8 +2578,8 @@ func (s *Server) handleLocalAddr(msg *pb.LocalAddr, raddr *net.UDPAddr) {
 // host for a relay on RELAY_PORT (21117): check_port() normalises both sides
 // to RELAY_PORT, so a portless value matches a client configured as either
 // `host` or `host:21117`. Production confirms this shape pairs — the peer that
-// repeatedly established sessions reported `85.14.70.12` with no port, while
-// the one we sent `85.14.70.12:21117` to never answered. A relay on another
+// repeatedly established sessions reported `203.0.113.10` with no port, while
+// the one we sent `203.0.113.10:21117` to never answered. A relay on another
 // port keeps it: check_port() would add 21117 to the bare host and the peer
 // would dial a port where no relay of this server listens.
 func relayAdvertisedToTarget(target *peer.Entry, fallback string) string {
@@ -2787,17 +2694,6 @@ func (s *Server) handleTestNat(msg *pb.TestNatRequest, raddr net.Addr) *pb.Rende
 	}
 }
 
-// splitAndTrim splits a comma-separated string and trims whitespace from each element.
-func splitAndTrim(s string) []string {
-	parts := make([]string, 0)
-	for _, p := range regexp.MustCompile(`\s*,\s*`).Split(s, -1) {
-		if p != "" {
-			parts = append(parts, p)
-		}
-	}
-	return parts
-}
-
 // maxOnlineRequestPeers caps the ids one OnlineRequest is looked up for.
 // A stock client asks for every ID of the open peer tab in one request on
 // the NAT test port, whose frames hold at most 64 KiB: with the shortest
@@ -2820,7 +2716,7 @@ const onlineRequestsPerLimit = 60
 // address over its limit gets no answer, so its client keeps the states it
 // showed.
 func (s *Server) handleOnlineRequest(msg *pb.OnlineRequest, from string) *pb.RendezvousMessage {
-	host := hostFromAddrString(from)
+	host := clientaddr.Host(from)
 	if s.onlineLimiter != nil {
 		if ok, _ := s.onlineLimiter.Allow(ratelimit.AddressKey(host), time.Now()); !ok {
 			return nil
@@ -2865,7 +2761,7 @@ func (s *Server) onlineRequester(id, host string) bool {
 	if e == nil || e.Banned || e.Disabled || !e.Reachable(config.RegTimeout) {
 		return false
 	}
-	registered := net.ParseIP(hostFromAddrString(e.IP))
+	registered := net.ParseIP(clientaddr.Host(e.IP))
 	if registered == nil || !registered.Equal(net.ParseIP(host)) {
 		return false
 	}
@@ -3002,18 +2898,6 @@ func (s *Server) punchHoleUnauthorizedResponse() *pb.RendezvousMessage {
 	}
 }
 
-// punchHoleInvalidIDResponse answers a PunchHole for a target ID that no
-// device can have: it doesn't exist.
-func punchHoleInvalidIDResponse() *pb.RendezvousMessage {
-	return &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_PunchHoleResponse{
-			PunchHoleResponse: &pb.PunchHoleResponse{
-				Failure: pb.PunchHoleResponse_ID_NOT_EXIST,
-			},
-		},
-	}
-}
-
 // relayUnauthorizedResponse refuses outbound RequestRelay when the initiator
 // is not an authorized peer.
 func (s *Server) relayUnauthorizedResponse(relayServer string) *pb.RendezvousMessage {
@@ -3040,13 +2924,14 @@ func targetOfflineRelayResponse(relayServer string) *pb.RendezvousMessage {
 	}
 }
 
-// punchHoleOfflineResponse answers a punch to a target that may not be
-// reached as if it were offline.
-func punchHoleOfflineResponse() *pb.RendezvousMessage {
+// punchHoleFailureResponse answers a punch with the failure code alone:
+// ID_NOT_EXIST for a target ID that no device can have, OFFLINE for a target
+// that may not be reached as if it were offline.
+func punchHoleFailureResponse(failure pb.PunchHoleResponse_Failure) *pb.RendezvousMessage {
 	return &pb.RendezvousMessage{
 		Union: &pb.RendezvousMessage_PunchHoleResponse{
 			PunchHoleResponse: &pb.PunchHoleResponse{
-				Failure: pb.PunchHoleResponse_OFFLINE,
+				Failure: failure,
 			},
 		},
 	}
@@ -3470,9 +3355,6 @@ func (s *Server) authorizeViaClientToken(token string, raddr *net.UDPAddr, targe
 	if initiatorID == "" {
 		// Logged-in but device id unknown — open mode only (no enrollment claim).
 		mode := s.cfg.EnrollmentMode
-		if mode == "" {
-			mode = config.EnrollmentModeOpen
-		}
 		if mode == config.EnrollmentModeManaged || mode == config.EnrollmentModeLocked {
 			s.logUnauthorizedInitiator(raddr, "", targetID, "initiator_session_no_device")
 			return "", false
@@ -3544,9 +3426,6 @@ func (s *Server) finalizeAuthorizedInitiator(initiatorID string, raddr *net.UDPA
 	}
 
 	mode := s.cfg.EnrollmentMode
-	if mode == "" {
-		mode = config.EnrollmentModeOpen
-	}
 	if mode == config.EnrollmentModeManaged || mode == config.EnrollmentModeLocked {
 		if s.db == nil {
 			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_not_enrolled")
@@ -3771,7 +3650,7 @@ func (s *Server) getRelayServer() string {
 //
 // RustDesk 1.4.8/1.4.9 clients that are configured with a bare `relay-server`
 // (no port) can send the *API* port instead — observed on production as
-// `relay=85.14.70.12:21114`. Advertising that back makes both peers dial the
+// `relay=203.0.113.10:21114`. Advertising that back makes both peers dial the
 // HTTP API socket, which speaks no relay protocol: the first connection is
 // accepted by the API listener and the relay never pairs, so every session
 // ends in `[relay] Pair timeout`. Reject those endpoints and fall back to the
@@ -3960,15 +3839,7 @@ func isSameNetwork(a, b *net.UDPAddr, lanNet *net.IPNet) bool {
 		return false
 	}
 
-	// Normalize to IPv4 if possible (handles ::ffff:x.x.x.x mapped addresses)
-	aIP := a.IP
-	bIP := b.IP
-	if a4 := a.IP.To4(); a4 != nil {
-		aIP = a4
-	}
-	if b4 := b.IP.To4(); b4 != nil {
-		bIP = b4
-	}
+	aIP, bIP := a.IP, b.IP
 
 	// Same IP — behind the same NAT, or same machine
 	if aIP.Equal(bIP) {
@@ -3981,7 +3852,6 @@ func isSameNetwork(a, b *net.UDPAddr, lanNet *net.IPNet) bool {
 	// to localhost server while target is on LAN.
 	aLoopback := aIP.IsLoopback()
 	bPrivate := isPrivateIP(bIP)
-	log.Printf("[LAN] isSameNetwork check: a=%v (loopback=%v), b=%v (private=%v)", aIP, aLoopback, bIP, bPrivate)
 
 	if aLoopback && bPrivate {
 		log.Printf("[LAN] isSameNetwork: loopback→private → true")
@@ -4019,14 +3889,7 @@ func isSamePublicIP(a, b *net.UDPAddr) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	aIP := a.IP
-	bIP := b.IP
-	if a4 := aIP.To4(); a4 != nil {
-		aIP = a4
-	}
-	if b4 := bIP.To4(); b4 != nil {
-		bIP = b4
-	}
+	aIP, bIP := a.IP, b.IP
 	if !aIP.Equal(bIP) {
 		return false
 	}
@@ -4370,7 +4233,7 @@ func sameHost(requestIP, host string) bool {
 	if requestIP == "" || requestIP == host {
 		return true
 	}
-	a, b := net.ParseIP(hostFromAddrString(requestIP)), net.ParseIP(host)
+	a, b := net.ParseIP(clientaddr.Host(requestIP)), net.ParseIP(host)
 	return a != nil && b != nil && a.Equal(b)
 }
 
@@ -4512,7 +4375,7 @@ const keyRefusedConfigPrefix = "device_key_refused_"
 // until it registers with the stored key or an administrator approves the
 // new one.
 func (s *Server) refuseKey(id, addr string) {
-	ip := net.ParseIP(hostFromAddrString(addr))
+	ip := net.ParseIP(clientaddr.Host(addr))
 	if s.peers.KeyRefused(id) || !s.peers.RefuseKey(id, ip) {
 		return
 	}

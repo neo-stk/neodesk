@@ -94,10 +94,8 @@ func checkLabel(label string) (string, error) {
 	if utf8.RuneCountInString(label) > auth.MaxCustomRoleLabel {
 		return "", fmt.Errorf("A role name can be at most %d characters long", auth.MaxCustomRoleLabel)
 	}
-	for _, c := range label {
-		if unicode.IsControl(c) {
-			return "", errors.New("A role name can't contain control characters")
-		}
+	if strings.ContainsFunc(label, unicode.IsControl) {
+		return "", errors.New("A role name can't contain control characters")
 	}
 	if builtInLabels[strings.ToLower(label)] {
 		return "", errors.New("A built-in role has this name")
@@ -110,10 +108,8 @@ func checkDescription(text string) (string, error) {
 	if utf8.RuneCountInString(text) > auth.MaxCustomRoleDescription {
 		return "", fmt.Errorf("A role description can be at most %d characters long", auth.MaxCustomRoleDescription)
 	}
-	for _, c := range text {
-		if unicode.IsControl(c) && c != '\n' {
-			return "", errors.New("A role description can't contain control characters")
-		}
+	if strings.ContainsFunc(text, func(c rune) bool { return unicode.IsControl(c) && c != '\n' }) {
+		return "", errors.New("A role description can't contain control characters")
 	}
 	return text, nil
 }

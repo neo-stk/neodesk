@@ -36,9 +36,6 @@ func TestOIDCStateIsSharedAndUsedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := b.GetReturnURL(state); got != "/devices" {
-		t.Fatalf("the other instance reads return URL %q", got)
-	}
 	_, err = b.ExchangeCode(context.Background(), "code", state)
 	if err == nil || strings.Contains(err.Error(), "invalid or expired state") {
 		t.Fatalf("the callback on the other instance: %v", err)

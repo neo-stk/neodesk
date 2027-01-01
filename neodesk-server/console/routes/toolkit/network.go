@@ -1,6 +1,7 @@
 package toolkit
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"net"
@@ -55,11 +56,7 @@ func (h *handlers) wol(w http.ResponseWriter, r *http.Request) {
 	}
 	address, _ := hex.DecodeString(cleaned)
 	// The magic packet: six bytes FF, then the address sixteen times
-	packet := make([]byte, 0, 102)
-	packet = append(packet, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)
-	for i := 0; i < 16; i++ {
-		packet = append(packet, address...)
-	}
+	packet := append(bytes.Repeat([]byte{0xFF}, 6), bytes.Repeat(address, 16)...)
 	broadcast := "255.255.255.255"
 	if given, ok := bodyText(body, "broadcast"); ok && given != "" {
 		broadcast = given

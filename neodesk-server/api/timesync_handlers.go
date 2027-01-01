@@ -134,14 +134,11 @@ func (s *Server) handleSetTimeSyncConfig(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	active := s.timeSync.GetConfig()
 	s.timeSync.ApplyConfig(timesync.Config{
-		Servers:      strings.Split(next.NTPServers, ","),
-		Interval:     active.Interval,
-		QueryTimeout: active.QueryTimeout,
-		MaxSkew:      time.Duration(next.MaxSkewMS) * time.Millisecond,
-		RequireSync:  next.RequireSyncedClock,
-		TrustOSNTP:   next.TrustOSNTP,
+		Servers:     strings.Split(next.NTPServers, ","),
+		MaxSkew:     time.Duration(next.MaxSkewMS) * time.Millisecond,
+		RequireSync: next.RequireSyncedClock,
+		TrustOSNTP:  next.TrustOSNTP,
 	})
 	serverzone.Set(zone)
 	status := s.timeSync.CheckNow()

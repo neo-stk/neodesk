@@ -206,9 +206,6 @@ func (s *ValkeyTickets) Authorize(ctx context.Context, t Ticket) error {
 	if t.UUID == "" || t.Initiator == "" || t.Target == "" {
 		return ErrTicketRejected
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	ctx, cancel := context.WithTimeout(ctx, valkeyOpTimeout)
 	defer cancel()
 
@@ -353,9 +350,6 @@ func (s *ValkeyTickets) End(uuid string) {
 func (s *ValkeyTickets) WaitForAuthorization(ctx context.Context, uuid string) bool {
 	if uuid == "" {
 		return false
-	}
-	if ctx == nil {
-		ctx = context.Background()
 	}
 	ticker := time.NewTicker(s.recheck)
 	defer ticker.Stop()

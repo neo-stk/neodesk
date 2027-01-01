@@ -2,6 +2,7 @@ package signal
 
 import (
 	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -184,4 +185,18 @@ func TestAnAnsweredTCPConnectionIsNotOld(t *testing.T) {
 	if time.Since(pc.lastSeen()) > time.Minute {
 		t.Error("an answer doesn't count")
 	}
+}
+
+// setWSSignalKeepAliveInterval changes how often a connection gets a sign of
+// life and returns what it was.
+func setWSSignalKeepAliveInterval(d time.Duration) (old time.Duration) {
+	old = time.Duration(atomic.SwapInt64(&wsSignalKeepAliveIntervalNs, int64(d)))
+	return old
+}
+
+// setWSSignalIdleKeepAliveDelay changes after which silence the sign of life
+// goes out and returns what it was.
+func setWSSignalIdleKeepAliveDelay(d time.Duration) (old time.Duration) {
+	old = time.Duration(atomic.SwapInt64(&wsSignalIdleKeepAliveDelayNs, int64(d)))
+	return old
 }

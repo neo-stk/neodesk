@@ -372,9 +372,7 @@ func (a ApplianceRun) install(ctx context.Context, req ApplianceRequest, step fu
 		// Default conservative bundle size estimate (150 MiB) when unknown.
 		size = 150 << 20
 	}
-	if size > bundleFileLimit {
-		size = bundleFileLimit
-	}
+	size = min(size, bundleFileLimit)
 	if res, err := a.room(2*size, failed); err != nil {
 		return res, err
 	}

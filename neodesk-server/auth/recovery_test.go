@@ -37,7 +37,7 @@ func TestRecoveryCodesHaveTheConsolesShape(t *testing.T) {
 		t.Fatalf("stored %q: %v", stored, err)
 	}
 	for i, hash := range hashes {
-		if !isBcryptHash(hash) || strings.Contains(stored, codes[i]) {
+		if !IsBcryptHash(hash) || strings.Contains(stored, codes[i]) {
 			t.Errorf("entry %d %q is no hash", i, hash)
 		}
 	}
@@ -91,6 +91,11 @@ func TestHashPasswordFrom(t *testing.T) {
 	cheap, _ := HashPasswordFrom(strings.NewReader(strings.Repeat("s", 16)), 1000, "pw")
 	if !VerifyPassword(cheap, "pw") || !NeedsRehash(cheap) {
 		t.Errorf("a hash of fewer iterations: %q", cheap)
+	}
+	for _, old := range []string{"$2b$10$" + strings.Repeat("a", 53), strings.Repeat("ab", 16) + ":" + strings.Repeat("cd", 32)} {
+		if !NeedsRehash(old) {
+			t.Errorf("the next sign-in keeps the old hash %q", old)
+		}
 	}
 	if _, err := HashPasswordFrom(strings.NewReader("short"), PasswordIterations, "pw"); err == nil {
 		t.Error("a salt source without 16 bytes gives a hash")

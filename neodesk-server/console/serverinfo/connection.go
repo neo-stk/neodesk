@@ -8,6 +8,7 @@ import (
 	"math"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -237,12 +238,7 @@ func (v EnvVars) Get(key string) string {
 }
 
 func isManagedKey(key string) bool {
-	for _, k := range ManagedEnvKeys {
-		if k == key {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(ManagedEnvKeys, key)
 }
 
 func yn(value bool) string {

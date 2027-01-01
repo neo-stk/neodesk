@@ -187,10 +187,6 @@ const (
 // at most one per device in enrollmentLogWindow.
 func (s *Server) enrollmentLogf(id, format string, args ...any) {
 	line := fmt.Sprintf(format, args...)
-	if s.enrollmentLines == nil {
-		log.Printf("[signal] %s", line)
-		return
-	}
 	record, suppressed := s.enrollmentLines.note(id, time.Now())
 	if !record {
 		return

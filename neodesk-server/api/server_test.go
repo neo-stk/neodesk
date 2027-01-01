@@ -510,7 +510,7 @@ func TestOnlinePeersEndpoint(t *testing.T) {
 	peerMap := peer.NewMap()
 	peerMap.Put(&peer.Entry{
 		ID: "LIVE1", LastReg: time.Now(), FirstSeen: time.Now(),
-		ConnType: peer.ConnUDP, Version: "1.2.3",
+		ConnType: peer.ConnUDP,
 	})
 	peerMap.Put(&peer.Entry{
 		ID: "LIVE2", LastReg: time.Now(), FirstSeen: time.Now(),
@@ -545,7 +545,7 @@ func TestPeerStatusEndpoint(t *testing.T) {
 	peerMap := peer.NewMap()
 	peerMap.Put(&peer.Entry{
 		ID: "LIVE1", LastReg: time.Now(), FirstSeen: time.Now(),
-		ConnType: peer.ConnUDP, Version: "1.2.3", HeartbeatCount: 10,
+		ConnType: peer.ConnUDP, HeartbeatCount: 10,
 	})
 
 	// Add peer to DB only (offline)

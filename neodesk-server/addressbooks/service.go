@@ -57,10 +57,8 @@ func CheckName(name string) (string, error) {
 	if name == "" || utf8.RuneCountInString(name) > MaxNameLen {
 		return "", ErrInvalidName
 	}
-	for _, r := range name {
-		if unicode.IsControl(r) {
-			return "", ErrInvalidName
-		}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return "", ErrInvalidName
 	}
 	for _, reserved := range reservedNames {
 		if strings.EqualFold(name, reserved) {

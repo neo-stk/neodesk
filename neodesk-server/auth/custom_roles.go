@@ -1,8 +1,9 @@
 package auth
 
 import (
+	"cmp"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"sync/atomic"
 )
@@ -69,11 +70,10 @@ func SetCustomRoles(list []CustomRole) {
 
 // IsCustomRole reports whether role is a custom role this process knows.
 func IsCustomRole(role string) bool {
-	m := customRoles.Load()
-	if m == nil || !strings.HasPrefix(role, CustomRolePrefix) {
+	if !strings.HasPrefix(role, CustomRolePrefix) {
 		return false
 	}
-	_, ok := (*m)[role]
+	_, ok := LookupCustomRole(role)
 	return ok
 }
 
@@ -97,14 +97,14 @@ func CustomRoles() []CustomRole {
 	for _, r := range *m {
 		out = append(out, r)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := strings.ToLower(out[i].Label), strings.ToLower(out[j].Label)
-		if a != b {
-			return a < b
-		}
-		return out[i].Name < out[j].Name
-	})
+	slices.SortFunc(out, func(a, b CustomRole) int { return CompareCustomRoles(a.Label, a.Name, b.Label, b.Name) })
 	return out
+}
+
+// CompareCustomRoles is the order of two custom roles: by label without
+// case, then by name.
+func CompareCustomRoles(labelA, nameA, labelB, nameB string) int {
+	return cmp.Or(strings.Compare(strings.ToLower(labelA), strings.ToLower(labelB)), strings.Compare(nameA, nameB))
 }
 
 // BuiltInRoles are the roles accounts and API keys can be given that the
@@ -126,10 +126,5 @@ func AssignableRoles() []string {
 
 // IsBuiltInRole reports whether role is one of BuiltInRoles.
 func IsBuiltInRole(role string) bool {
-	for _, r := range BuiltInRoles {
-		if r == role {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(BuiltInRoles, role)
 }

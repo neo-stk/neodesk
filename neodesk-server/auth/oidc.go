@@ -78,7 +78,6 @@ type OIDCResult struct {
 	Role          string
 	RoleFromGroup bool // the group map decided Role (a map is set)
 	Groups        []string
-	IDToken       string // raw ID token for audit
 	ReturnURL     string // post-login relative path from OAuth state
 	Flow          string // OIDCFlowPanel or OIDCFlowClient
 	ClientID      string
@@ -102,14 +101,6 @@ type OIDCResult struct {
 	Account string
 }
 
-// oidcDiscovery holds discovered OIDC endpoints.
-type oidcDiscovery struct {
-	AuthorizationEndpoint string `json:"authorization_endpoint"`
-	TokenEndpoint         string `json:"token_endpoint"`
-	UserinfoEndpoint      string `json:"userinfo_endpoint"`
-	Issuer                string `json:"issuer"`
-}
-
 // oidcState holds pending authorization state for CSRF protection.
 type oidcState struct {
 	Nonce        string
@@ -119,9 +110,6 @@ type oidcState struct {
 	Flow         string // OIDCFlowPanel (default) or OIDCFlowClient
 	ClientID     string
 	ClientUUID   string
-	DeviceName   string
-	DeviceOS     string
-	DeviceType   string
 }
 
 // ClientOIDCPending tracks a RustDesk desktop OIDC login until auth-query consumes it.
@@ -171,11 +159,7 @@ func init() {
 }
 
 func oidcDiscoveryRetryDuration() time.Duration {
-	ns := oidcDiscoveryRetryIntervalNs.Load()
-	if ns <= 0 {
-		return 2 * time.Minute
-	}
-	return time.Duration(ns)
+	return time.Duration(oidcDiscoveryRetryIntervalNs.Load())
 }
 
 // setOIDCDiscoveryRetryIntervalForTest overrides the retry interval for tests.
@@ -227,7 +211,7 @@ type OIDCProvider struct {
 	mu         sync.RWMutex
 	discoverMu sync.Mutex // serializes discover() (boot / UpdateConfig / retry)
 	config     *OIDCConfig
-	discovery  *oidcDiscovery
+	discovery  *OIDCDiscoveryResult
 	kv         cluster.KV
 	// stateCap and clientCap count the states and the client starts this
 	// instance keeps (maxOIDCPending)
@@ -384,7 +368,7 @@ func (p *OIDCProvider) probeAddress(ctx context.Context, address string) (int, e
 	if err != nil {
 		return 0, err
 	}
-	resp, err := fetchValidatedHTTPGetWithPolicy(ctx, p.client, address, policy)
+	resp, err := fetchValidatedHTTPGetWithHeaders(ctx, p.client, address, policy, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -483,7 +467,7 @@ func (p *OIDCProvider) discover() {
 		log.Printf("[OIDC] Invalid private network allowlist: %v", err)
 		return
 	}
-	resp, err := fetchValidatedHTTPGetWithPolicy(context.Background(), p.client, discoveryURL, policy)
+	resp, err := fetchValidatedHTTPGetWithHeaders(context.Background(), p.client, discoveryURL, policy, nil)
 	if err != nil {
 		log.Printf("[OIDC] Discovery failed for %s: %v", issuer, err)
 		return
@@ -501,7 +485,7 @@ func (p *OIDCProvider) discover() {
 		return
 	}
 
-	var disc oidcDiscovery
+	var disc OIDCDiscoveryResult
 	if err := json.Unmarshal(body, &disc); err != nil {
 		log.Printf("[OIDC] Discovery parse error: %v", err)
 		return
@@ -583,9 +567,6 @@ func (p *OIDCProvider) BuildClientAuthURL(clientID, clientUUID string, device Cl
 		Flow:       OIDCFlowClient,
 		ClientID:   clientID,
 		ClientUUID: clientUUID,
-		DeviceName: device.Name,
-		DeviceOS:   device.OS,
-		DeviceType: device.Type,
 	})
 	if err != nil {
 		return "", "", err
@@ -644,12 +625,6 @@ func (p *OIDCProvider) buildAuthURL(base oidcState) (string, string, error) {
 		Flow:       base.Flow,
 		ClientID:   base.ClientID,
 		ClientUUID: base.ClientUUID,
-		DeviceName: base.DeviceName,
-		DeviceOS:   base.DeviceOS,
-		DeviceType: base.DeviceType,
-	}
-	if stateEntry.Flow == "" {
-		stateEntry.Flow = OIDCFlowPanel
 	}
 
 	params := url.Values{
@@ -706,9 +681,6 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 
 	returnURL := stateEntry.ReturnURL
 	flow := stateEntry.Flow
-	if flow == "" {
-		flow = OIDCFlowPanel
-	}
 	clientID := stateEntry.ClientID
 	clientUUID := stateEntry.ClientUUID
 	oauthState := state
@@ -723,9 +695,7 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 		return nil, fmt.Errorf("token endpoint not configured")
 	}
 
-	p.mu.RLock()
-	cfg := *p.config
-	p.mu.RUnlock()
+	cfg := p.GetConfig()
 	policy, err := newOIDCFetchPolicy(cfg.AllowedPrivateCIDRs)
 	if err != nil {
 		return nil, fmt.Errorf("invalid private network allowlist: %w", err)
@@ -807,7 +777,6 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 	// Map claims to result
 	result := &OIDCResult{
 		Authenticated: true,
-		IDToken:       tokenResp.IDToken,
 		Provider:      provider,
 		Subject:       subject,
 	}
@@ -943,15 +912,6 @@ func audienceHas(aud interface{}, clientID string) bool {
 	return false
 }
 
-// GetReturnURL retrieves the return URL stored with a state parameter.
-func (p *OIDCProvider) GetReturnURL(state string) string {
-	var entry oidcState
-	if state != "" && p.readJSON(oidcStateKey+state, &entry, false) {
-		return entry.ReturnURL
-	}
-	return ""
-}
-
 // dropState removes a state this instance stored.
 func (p *OIDCProvider) dropState(state string) {
 	p.stateCap.Remove(state)
@@ -967,9 +927,7 @@ func (p *OIDCProvider) fetchUserInfo(ctx context.Context, accessToken string) (m
 		return nil, fmt.Errorf("userinfo endpoint not available")
 	}
 
-	p.mu.RLock()
-	cfg := *p.config
-	p.mu.RUnlock()
+	cfg := p.GetConfig()
 	policy, err := newOIDCFetchPolicy(cfg.AllowedPrivateCIDRs)
 	if err != nil {
 		return nil, fmt.Errorf("invalid private network allowlist: %w", err)
@@ -995,12 +953,6 @@ func (p *OIDCProvider) fetchUserInfo(ctx context.Context, accessToken string) (m
 	return decodeClaims(body)
 }
 
-// resolveRole maps OIDC groups to a NeoDesk role using the configured group-role map.
-func (p *OIDCProvider) resolveRole(groups []string) string {
-	role, _ := p.resolveRoleWithSource(groups)
-	return role
-}
-
 // resolveRoleWithSource maps groups to a role and reports whether the group
 // map decided it. With a map set it always does: the highest role of the
 // person's mapped groups, or the default role for a person in none of them,
@@ -1008,9 +960,7 @@ func (p *OIDCProvider) resolveRole(groups []string) string {
 // sign-in. Without a map the default role is only the role of a new
 // account, and callers keep the role an administrator gave.
 func (p *OIDCProvider) resolveRoleWithSource(groups []string) (string, bool) {
-	p.mu.RLock()
-	cfg := *p.config
-	p.mu.RUnlock()
+	cfg := p.GetConfig()
 	return ResolveGroupRole(cfg.GroupRoleMap, cfg.DefaultRole, groups)
 }
 
@@ -1237,16 +1187,11 @@ func IsRelativeReturnURL(u string) bool {
 	return true
 }
 
-// StoreAuthCode generates a one-time code that maps to a JWT + verified user
+// StoreAuthCodeForState generates a one-time code that maps to a JWT + verified user
 // identity. The panel (Node.js) exchanges the code via a server-to-server
 // POST to /api/auth/oidc/exchange. Codes expire after 60 seconds.
 // picture is the user's "picture" claim; it is sanitized again here.
-func (p *OIDCProvider) StoreAuthCode(token, username, role, returnURL, picture string) (string, error) {
-	return p.StoreAuthCodeForState(token, username, role, returnURL, picture, "")
-}
-
-// StoreAuthCodeForState is StoreAuthCode for the sign-in of an OAuth
-// state, which the exchange then names.
+// state is the OAuth state of the sign-in, which the exchange then names.
 func (p *OIDCProvider) StoreAuthCodeForState(token, username, role, returnURL, picture, state string) (string, error) {
 	code, err := generateRandomString(32)
 	if err != nil {
@@ -1448,8 +1393,6 @@ func getStringSliceClaim(claims map[string]interface{}, key string) []string {
 			}
 		}
 		return result
-	case []string:
-		return val
 	case string:
 		// Some IdPs return groups as a space/comma-separated string
 		return strings.FieldsFunc(val, func(r rune) bool { return r == ',' || r == ' ' })
@@ -1467,18 +1410,12 @@ func generateRandomString(n int) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// OIDCDiscoveryResult holds the result of a discovery document test.
+// OIDCDiscoveryResult holds the endpoints a discovery document names.
 type OIDCDiscoveryResult struct {
 	Issuer                string `json:"issuer"`
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
 	TokenEndpoint         string `json:"token_endpoint"`
 	UserinfoEndpoint      string `json:"userinfo_endpoint"`
-}
-
-// TestOIDCDiscovery fetches and validates an OIDC discovery document using the
-// default-deny private-network policy.
-func TestOIDCDiscovery(ctx context.Context, issuerURL string) (*OIDCDiscoveryResult, error) {
-	return TestOIDCDiscoveryWithPrivateCIDRs(ctx, issuerURL, "")
 }
 
 // TestOIDCDiscoveryWithPrivateCIDRs is the operator-facing discovery test with
@@ -1490,7 +1427,7 @@ func TestOIDCDiscoveryWithPrivateCIDRs(ctx context.Context, issuerURL, allowedPr
 	}
 	discoveryURL := strings.TrimRight(issuerURL, "/") + "/.well-known/openid-configuration"
 	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := fetchValidatedHTTPGetWithPolicy(ctx, client, discoveryURL, policy)
+	resp, err := fetchValidatedHTTPGetWithHeaders(ctx, client, discoveryURL, policy, nil)
 	if err != nil {
 		return nil, fmt.Errorf("discovery URL: %w", err)
 	}

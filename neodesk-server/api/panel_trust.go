@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 const (
@@ -214,11 +215,7 @@ func (s *Server) panelTrustEnabled() bool {
 // PANEL_TRUST_ALLOWED_HOSTS — a statement from an arbitrary client is refused
 // before the signature is even checked.
 func (s *Server) panelTrustPeerAllowed(r *http.Request) bool {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	ip := net.ParseIP(strings.TrimSpace(host))
+	ip := net.ParseIP(strings.TrimSpace(clientaddr.Host(r.RemoteAddr)))
 	if ip == nil {
 		return false
 	}

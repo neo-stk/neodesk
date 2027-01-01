@@ -107,7 +107,7 @@ func (s *Server) allowSignalConnection(clientHost string) bool {
 		limit = s.knownLimiter.Limit()
 		allowed, _ = s.knownLimiter.Allow(ratelimit.AddressKey(clientHost), now)
 	} else {
-		allowed = s.limiter.Allow(signalLimiterKey("conn", clientHost, ""))
+		allowed = s.limiter.Allow(signalLimiterKey("conn", clientHost))
 	}
 	if !allowed {
 		if record, suppressed := s.connRefusals.note(ratelimit.AddressKey(clientHost), now); record {

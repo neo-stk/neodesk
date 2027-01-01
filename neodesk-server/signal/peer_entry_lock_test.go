@@ -5,6 +5,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
@@ -28,8 +29,8 @@ func readPeerMapWhile(srv *Server, write func()) {
 			case <-done:
 				return
 			default:
-				srv.peers.GetAllSnapshots(config.DegradedThreshold, config.CriticalThreshold)
-				srv.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)
+				srv.peers.GetAllSnapshots()
+				srv.peers.GetStats()
 			}
 		}
 	}()
@@ -63,7 +64,7 @@ func TestWebSocketRegistrationWritesThePeerUnderTheMapLock(t *testing.T) {
 	readPeerMapWhile(srv, func() {
 		for i := 0; i < 20; i++ {
 			srv.handleRegisterPeerWS(&pb.RegisterPeer{Id: "LOCKWS01", Serial: int32(i)}, "203.0.113.71:41000")
-			bindPeerWSConn(srv, "LOCKWS01", nil)
+			srv.peers.BindWS("LOCKWS01", (*codec.WSConn)(nil))
 		}
 	})
 	if e := srv.peers.Get("LOCKWS01"); e == nil || e.Serial != 19 {

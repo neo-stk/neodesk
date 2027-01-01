@@ -72,15 +72,15 @@ func TestMapRenamePreservesLiveConnection(t *testing.T) {
 
 func TestMapRenameRejectsOccupiedTarget(t *testing.T) {
 	m := NewMap()
-	oldEntry := &Entry{ID: "OLDID", Version: "old", LastReg: time.Now()}
-	newEntry := &Entry{ID: "NEWID", Version: "new", LastReg: time.Now()}
+	oldEntry := &Entry{ID: "OLDID", IP: "10.0.0.1:1", LastReg: time.Now()}
+	newEntry := &Entry{ID: "NEWID", IP: "10.0.0.2:1", LastReg: time.Now()}
 	m.Put(oldEntry)
 	m.Put(newEntry)
 
 	if moved, ok := m.Rename("OLDID", "NEWID"); ok || moved != nil {
 		t.Fatalf("Rename occupied target = (%v, %v), want (nil, false)", moved, ok)
 	}
-	if o, n := m.Get("OLDID"), m.Get("NEWID"); o == nil || o.Version != "old" || n == nil || n.Version != "new" {
+	if o, n := m.Get("OLDID"), m.Get("NEWID"); o == nil || o.IP != "10.0.0.1:1" || n == nil || n.IP != "10.0.0.2:1" {
 		t.Fatal("failed Rename modified the map")
 	}
 }
@@ -179,43 +179,22 @@ func TestMapOnlineStates(t *testing.T) {
 	}
 }
 
-func TestMapIDs(t *testing.T) {
-	m := NewMap()
-	m.Put(&Entry{ID: "X", LastReg: time.Now()})
-	m.Put(&Entry{ID: "Y", LastReg: time.Now()})
-
-	ids := m.IDs()
-	if len(ids) != 2 {
-		t.Fatalf("expected 2 IDs, got %d", len(ids))
-	}
-
-	found := map[string]bool{}
-	for _, id := range ids {
-		found[id] = true
-	}
-	if !found["X"] || !found["Y"] {
-		t.Errorf("expected X and Y in IDs, got %v", ids)
-	}
-}
-
 func TestEntryComputeStatus(t *testing.T) {
 	tests := []struct {
-		name     string
-		missed   int32
-		degraded int32
-		critical int32
-		want     Status
+		name   string
+		missed int32
+		want   Status
 	}{
-		{"online (1 missed)", 1, 2, 4, StatusOnline},
-		{"degraded (2 missed)", 2, 2, 4, StatusDegraded},
-		{"degraded (3 missed)", 3, 2, 4, StatusDegraded},
-		{"critical (4 missed)", 4, 2, 4, StatusCritical},
+		{"online (1 missed)", 1, StatusOnline},
+		{"degraded (2 missed)", 2, StatusDegraded},
+		{"degraded (3 missed)", 3, StatusDegraded},
+		{"critical (4 missed)", 4, StatusCritical},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := &Entry{MissedBeats: tt.missed}
-			got := e.ComputeStatus(tt.degraded, tt.critical)
+			got := e.ComputeStatus()
 			if got != tt.want {
 				t.Errorf("ComputeStatus(missed=%d): got %s, want %s", tt.missed, got, tt.want)
 			}
@@ -246,12 +225,11 @@ func TestEntrySnapshot(t *testing.T) {
 		FirstSeen:      time.Now().Add(-60 * time.Second),
 		HeartbeatCount: 5,
 		MissedBeats:    0,
-		Version:        "1.2.3",
 		PK:             []byte{1, 2, 3},
 		IPHistory:      []string{"10.0.0.2:5678"},
 	}
 
-	snap := e.Snapshot(2, 4)
+	snap := e.Snapshot()
 
 	if snap.ID != "SNAP1" {
 		t.Errorf("ID: got %s", snap.ID)
@@ -293,7 +271,7 @@ func TestMapCheckHeartbeats(t *testing.T) {
 		LastStatusCheck: now.Add(-5 * time.Second),
 	})
 
-	m.CheckHeartbeats(3*time.Second, 2, 4)
+	m.CheckHeartbeats(3 * time.Second)
 
 	stale := m.Get("STALE")
 	if stale.MissedBeats < 1 {
@@ -313,7 +291,7 @@ func TestMapGetStats(t *testing.T) {
 	m.Put(&Entry{ID: "B", LastReg: time.Now(), FirstSeen: time.Now(), ConnType: ConnTCP, MissedBeats: 3, Banned: true})
 	m.Put(&Entry{ID: "C", LastReg: time.Now(), FirstSeen: time.Now(), ConnType: ConnWS, MissedBeats: 5, Disabled: true})
 
-	stats := m.GetStats(2, 4)
+	stats := m.GetStats()
 
 	if stats.Total != 3 {
 		t.Errorf("Total: got %d, want 3", stats.Total)
@@ -342,7 +320,7 @@ func TestMapGetSnapshot(t *testing.T) {
 	m := NewMap()
 	m.Put(&Entry{ID: "S1", LastReg: time.Now(), FirstSeen: time.Now()})
 
-	snap, ok := m.GetSnapshot("S1", 2, 4)
+	snap, ok := m.GetSnapshot("S1")
 	if !ok {
 		t.Fatal("GetSnapshot should find peer S1")
 	}
@@ -350,7 +328,7 @@ func TestMapGetSnapshot(t *testing.T) {
 		t.Errorf("ID: got %s", snap.ID)
 	}
 
-	_, ok = m.GetSnapshot("NOPE", 2, 4)
+	_, ok = m.GetSnapshot("NOPE")
 	if ok {
 		t.Error("GetSnapshot should not find NOPE")
 	}
@@ -490,7 +468,7 @@ func TestFindByIPMatchesWSPeerIPString(t *testing.T) {
 	}
 }
 
-func TestCountWSByIPAndFindWSByIP(t *testing.T) {
+func TestCountByIP(t *testing.T) {
 	m := NewMap()
 	m.Put(&Entry{
 		ID:       "WS1",
@@ -517,12 +495,6 @@ func TestCountWSByIPAndFindWSByIP(t *testing.T) {
 	ip := net.ParseIP("203.0.113.50")
 	if got := m.CountByIP(ip); got != 3 {
 		t.Fatalf("CountByIP = %d, want 3", got)
-	}
-	if got := m.CountWSByIP(ip); got != 2 {
-		t.Fatalf("CountWSByIP = %d, want 2", got)
-	}
-	if got := m.FindWSByIP(ip); got == nil || (got.ID != "WS1" && got.ID != "WS2") {
-		t.Fatalf("FindWSByIP = %+v, want WS1 or WS2", got)
 	}
 }
 

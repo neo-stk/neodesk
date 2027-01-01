@@ -2,7 +2,6 @@ package ws
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -243,11 +243,7 @@ func (u *Upgrade) Secure() bool {
 
 // SocketAddr is the address of the connection (req.socket.remoteAddress).
 func (u *Upgrade) SocketAddr() string {
-	host, _, err := net.SplitHostPort(u.R.RemoteAddr)
-	if err != nil {
-		return u.R.RemoteAddr
-	}
-	return host
+	return clientaddr.Host(u.R.RemoteAddr)
 }
 
 // writeRefusal writes the bytes of a refusal on the bare connection and

@@ -136,15 +136,15 @@ func textList(list []string) (string, error) {
 // a bcrypt hash of it, or the code itself in any of the forms
 // normalizeRecoveryCode makes alike.
 func recoveryCodeMatches(entry, normalized string) bool {
-	if isBcryptHash(entry) {
+	if IsBcryptHash(entry) {
 		return bcrypt.CompareHashAndPassword([]byte(entry), []byte(normalized)) == nil
 	}
 	return subtle.ConstantTimeCompare([]byte(normalizeRecoveryCode(entry)), []byte(normalized)) == 1
 }
 
-// isBcryptHash reports whether a stored entry is a bcrypt hash, which no
-// recovery code is.
-func isBcryptHash(entry string) bool {
+// IsBcryptHash reports whether a stored password or recovery entry is a
+// bcrypt hash, which no recovery code is.
+func IsBcryptHash(entry string) bool {
 	return strings.HasPrefix(entry, "$2a$") || strings.HasPrefix(entry, "$2b$") || strings.HasPrefix(entry, "$2y$")
 }
 

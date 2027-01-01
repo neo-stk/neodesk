@@ -71,47 +71,6 @@ func TestIPLimiterIsBlocked(t *testing.T) {
 	}
 }
 
-func TestIPLimiterReset(t *testing.T) {
-	l := NewIPLimiter(2, 1*time.Minute, 5*time.Minute)
-	defer l.Stop()
-
-	ip := "10.10.10.10"
-	l.Allow(ip)
-	l.Allow(ip)
-
-	if !l.IsBlocked(ip) {
-		t.Fatal("should be blocked")
-	}
-
-	l.Reset(ip)
-
-	if l.IsBlocked(ip) {
-		t.Fatal("should not be blocked after reset")
-	}
-	if l.Count(ip) != 0 {
-		t.Fatalf("count should be 0 after reset, got %d", l.Count(ip))
-	}
-}
-
-func TestIPLimiterStats(t *testing.T) {
-	l := NewIPLimiter(3, 1*time.Minute, 5*time.Minute)
-	defer l.Stop()
-
-	// Add 2 IPs: one blocked, one not
-	for i := 0; i < 3; i++ {
-		l.Allow("1.1.1.1")
-	}
-	l.Allow("2.2.2.2")
-
-	tracked, blocked := l.Stats()
-	if tracked != 2 {
-		t.Errorf("tracked: got %d, want 2", tracked)
-	}
-	if blocked != 1 {
-		t.Errorf("blocked: got %d, want 1", blocked)
-	}
-}
-
 func TestIPLimiterPrune(t *testing.T) {
 	l := NewIPLimiter(5, 50*time.Millisecond, 5*time.Second)
 	defer l.Stop()
@@ -150,10 +109,6 @@ func TestIPLimiterCountsAnIPv6NetworkAsOne(t *testing.T) {
 	if !l.Allow("2001:db8:1:2::1") {
 		t.Error("another /64 was refused")
 	}
-	l.Reset("2001:db8:1:1::5")
-	if !l.Allow("2001:db8:1:1::1") {
-		t.Error("Reset of an address in the /64 did not reset it")
-	}
 	// IPv4 addresses count one by one
 	for i := 0; i < 3; i++ {
 		l.Allow("198.51.100.1")
@@ -179,7 +134,7 @@ func TestIPLimiterKeepsABoundedNumberOfAddresses(t *testing.T) {
 			t.Fatalf("new address %d refused", i)
 		}
 	}
-	if tracked, _ := l.Stats(); tracked > 10 {
+	if tracked := len(l.entries); tracked > 10 {
 		t.Errorf("%d addresses tracked, want at most 10", tracked)
 	}
 	if !l.IsBlocked("203.0.113.1") {

@@ -215,7 +215,7 @@ func TestExchangeCodeRefusesAnUnreadableIDToken(t *testing.T) {
 func TestCheckIDTokenIssuerFromDiscovery(t *testing.T) {
 	p := newTestOIDCProvider(t, &OIDCConfig{ClientID: "console", IssuerURL: "https://login.microsoftonline.com/common/v2.0"})
 	p.mu.Lock()
-	p.discovery = &oidcDiscovery{Issuer: "https://login.microsoftonline.com/{tenantid}/v2.0"}
+	p.discovery = &OIDCDiscoveryResult{Issuer: "https://login.microsoftonline.com/{tenantid}/v2.0"}
 	p.mu.Unlock()
 	claims := map[string]any{"nonce": "n", "aud": "console", "iss": "https://login.microsoftonline.com/t-1/v2.0", "tid": "t-1"}
 	if err := p.checkIDTokenClaims(claims, "n", p.GetConfig()); err != nil {
@@ -226,7 +226,7 @@ func TestCheckIDTokenIssuerFromDiscovery(t *testing.T) {
 		t.Error("an issuer of another tenant was accepted")
 	}
 	p.mu.Lock()
-	p.discovery = &oidcDiscovery{Issuer: "https://idp.example.com"}
+	p.discovery = &OIDCDiscoveryResult{Issuer: "https://idp.example.com"}
 	p.mu.Unlock()
 	claims = map[string]any{"nonce": "n", "aud": "console", "iss": "https://login.microsoftonline.com/common/v2.0"}
 	if err := p.checkIDTokenClaims(claims, "n", p.GetConfig()); err == nil {
@@ -244,7 +244,7 @@ func TestAuthCodeKeepsTheState(t *testing.T) {
 	if entry := p.ConsumeAuthCode(code); entry == nil || entry.State != "state-1" || entry.Username != "alice" {
 		t.Errorf("entry: %+v", entry)
 	}
-	plain, err := p.StoreAuthCode("jwt", "bob", "viewer", "/", "")
+	plain, err := p.StoreAuthCodeForState("jwt", "bob", "viewer", "/", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestExchangeCodeNamesThePerson(t *testing.T) {
 			t.Errorf("%s: %q %q, want %q %q", name, result.Provider, result.Subject, tc.provider, tc.subject)
 		}
 	}
-	p := &OIDCProvider{discovery: &oidcDiscovery{Issuer: "https://login.example/{tenantid}/v2.0"}}
+	p := &OIDCProvider{discovery: &OIDCDiscoveryResult{Issuer: "https://login.example/{tenantid}/v2.0"}}
 	for tenant, want := range map[string]string{"t1": "https://login.example/t1/v2.0 s1", "t2": "https://login.example/t2/v2.0 s1"} {
 		provider, subject := p.personOf(map[string]any{"iss": "https://login.example/" + tenant + "/v2.0", "sub": "s1"}, OIDCConfig{ClientID: "console"})
 		if provider != "oidc https://login.example/{tenantid}/v2.0 console" || subject != want {

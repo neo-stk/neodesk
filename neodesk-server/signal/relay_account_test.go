@@ -156,7 +156,7 @@ func TestThePunchFallbackTicketNamesTheDesktopAccount(t *testing.T) {
 			srv.handlePunchHoleRequest(&pb.PunchHoleRequest{Id: target, Token: token}, initiator)
 		}},
 		{"over TCP", func(srv *Server, target, token string, initiator *net.UDPAddr) {
-			srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: target, Token: token}, initiator)
+			srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: target, Token: token}, initiator, peer.ConnTCP)
 		}},
 		{"over UDP P2P-first", func(srv *Server, target, token string, initiator *net.UDPAddr) {
 			srv.cfg.P2PFirst = true
@@ -164,7 +164,7 @@ func TestThePunchFallbackTicketNamesTheDesktopAccount(t *testing.T) {
 		}},
 		{"over TCP P2P-first", func(srv *Server, target, token string, initiator *net.UDPAddr) {
 			srv.cfg.P2PFirst = true
-			srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: target, Token: token}, initiator)
+			srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: target, Token: token}, initiator, peer.ConnTCP)
 		}},
 	} {
 		t.Run(path.name, func(t *testing.T) {

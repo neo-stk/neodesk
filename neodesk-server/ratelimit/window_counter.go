@@ -75,7 +75,3 @@ func (c *WindowCounter) Allow(key string, now time.Time) (bool, time.Duration) {
 	entry.count++
 	return true, 0
 }
-
-// AddressKey is the key an address counts under: an IPv6 address as its
-// /64 network, anything else as it is (the same as IPLimiter).
-func AddressKey(ip string) string { return limiterKey(ip) }

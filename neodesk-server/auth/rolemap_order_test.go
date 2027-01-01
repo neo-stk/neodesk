@@ -20,7 +20,7 @@ func TestRoleMapTieGoesToTheFirstEntry(t *testing.T) {
 			if role, ok := ldapMappedRole(entries, groups, nil); !ok || role != c.want {
 				t.Fatalf("LDAP %q, sign-in %d: %q, want %q", c.raw, i, role, c.want)
 			}
-			if role := oidc.resolveRole([]string{"Global", "Servers"}); role != c.want {
+			if role, _ := oidc.resolveRoleWithSource([]string{"Global", "Servers"}); role != c.want {
 				t.Fatalf("SSO %q, sign-in %d: %q, want %q", oidc.config.GroupRoleMap, i, role, c.want)
 			}
 		}

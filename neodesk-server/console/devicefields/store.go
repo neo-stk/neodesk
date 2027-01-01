@@ -475,7 +475,7 @@ func convertValues(ctx context.Context, tx *store.Tx, before, after *Field) (int
 	}
 	for _, w := range rewrites {
 		if _, err := tx.Exec(ctx, `UPDATE device_field_values SET value = ?, value_num = ? WHERE field_id = ? AND device_id = ?`,
-			w.p.Stored, numArg(w.p.Num), before.ID, w.device); err != nil {
+			w.p.Stored, w.p.Num, before.ID, w.device); err != nil {
 			return 0, err
 		}
 	}
@@ -886,7 +886,7 @@ func (s *Service) writeTx(ctx context.Context, tx *store.Tx, sets []Set, by int6
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO device_field_values (field_id, device_id, value, value_num, updated_ms, updated_by_id) VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT (field_id, device_id) DO UPDATE SET value = excluded.value, value_num = excluded.value_num, updated_ms = excluded.updated_ms, updated_by_id = excluded.updated_by_id`,
-			set.Field.ID, set.DeviceID, set.Value.Stored, numArg(set.Value.Num), now, byArg); err != nil {
+			set.Field.ID, set.DeviceID, set.Value.Stored, set.Value.Num, now, byArg); err != nil {
 			return nil, err
 		}
 		changed = append(changed, Changed{Field: set.Field, DeviceID: set.DeviceID, Old: old, New: set.Value.Stored})
@@ -906,13 +906,6 @@ func (s *Service) ForgetDevice(ctx context.Context, deviceID string) error {
 		}
 	}
 	return nil
-}
-
-func numArg(n *float64) any {
-	if n == nil {
-		return nil
-	}
-	return *n
 }
 
 // dbBool is a flag as the database's column takes it.

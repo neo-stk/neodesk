@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -184,12 +185,7 @@ func ImageUploadTypeNames() []string {
 // AcceptPicture reports whether an upload of the content type mimeType,
 // as the client named it, may become the picture setting target.
 func AcceptPicture(target, mimeType string) bool {
-	for _, t := range pictureTypes[target] {
-		if t == mimeType {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(pictureTypes[target], mimeType)
 }
 
 // RemovePreviousPicture deletes the file the picture setting target

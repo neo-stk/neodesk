@@ -3,6 +3,7 @@ package addressbooks
 import (
 	"errors"
 	"hash/fnv"
+	"slices"
 	"strings"
 )
 
@@ -66,7 +67,7 @@ func (s *Service) JoinPreset(deviceID string, p Preset) (book string, changed bo
 			}
 		}
 		if tag != "" {
-			if !d.hasTag(tag) {
+			if !slices.Contains(d.tagNames(), tag) {
 				if err := d.AddTag(tag, tagColor(tag)); err != nil {
 					return err
 				}

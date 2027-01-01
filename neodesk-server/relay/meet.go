@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // LegMesh is what the relay needs from cluster.Mesh to hand a relay leg to
@@ -83,10 +84,7 @@ func (s *Server) awaitTicket(uuid, remoteAddr string) bool {
 	if s.authorizations == nil || uuid == "" {
 		return false
 	}
-	ip, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil || ip == "" {
-		ip = remoteAddr
-	}
+	ip := clientaddr.Host(remoteAddr)
 	if !s.authWait.acquire(ip) {
 		log.Printf("[relay] Relay auth wait rejected from %s (capacity exceeded)", remoteAddr)
 		return false

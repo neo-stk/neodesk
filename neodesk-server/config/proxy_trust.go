@@ -21,10 +21,7 @@ func (c *Config) ForwardedClient(r *http.Request) string {
 	if !c.ShouldHonorForwardedHeaders(r.RemoteAddr) {
 		return ""
 	}
-	socket := r.RemoteAddr
-	if host, _, err := net.SplitHostPort(socket); err == nil {
-		socket = host
-	}
+	socket := clientaddr.Host(r.RemoteAddr)
 	if forwarded := clientaddr.Forwarded(r.Header); len(forwarded) > 0 {
 		client := clientaddr.Rightmost(socket, forwarded, func(addr string, _ int) bool {
 			return c.RemoteAddrIsTrustedProxy(addr)
@@ -47,10 +44,7 @@ func (c *Config) ClientIP(r *http.Request) string {
 	if ip := clientaddr.EntryIP(c.ForwardedClient(r)); ip != "" {
 		return ip
 	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
-	}
-	return r.RemoteAddr
+	return clientaddr.Host(r.RemoteAddr)
 }
 
 // ParseTrustedProxies parses a comma-separated list of CIDRs or single IPs
@@ -94,11 +88,7 @@ func (c *Config) RemoteAddrIsTrustedProxy(remoteAddr string) bool {
 	if c == nil || len(c.TrustedProxies) == 0 {
 		return false
 	}
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil {
-		host = remoteAddr
-	}
-	ip := net.ParseIP(host)
+	ip := net.ParseIP(clientaddr.Host(remoteAddr))
 	if ip == nil {
 		return false
 	}

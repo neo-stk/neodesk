@@ -280,10 +280,8 @@ func devicePasswordProblem(p string) string {
 	if strings.TrimSpace(p) != p {
 		return "password_spaces_around"
 	}
-	for _, c := range p {
-		if unicode.IsControl(c) {
-			return "control_character"
-		}
+	if strings.ContainsFunc(p, unicode.IsControl) {
+		return "control_character"
 	}
 	return ""
 }

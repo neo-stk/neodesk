@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
@@ -50,10 +51,9 @@ type forwards struct {
 	udp map[string]udpForward // normalizeAddrKey -> node and channel
 	tcp map[string]tcpForward // normalizeAddrKey -> node, open streams
 
-	once  sync.Once
-	ws    *forwardHTTP
-	api   *forwardHTTP
-	nowFn func() time.Time
+	once sync.Once
+	ws   *forwardHTTP
+	api  *forwardHTTP
 }
 
 type udpForward struct {
@@ -65,13 +65,6 @@ type udpForward struct {
 type tcpForward struct {
 	node string
 	refs int
-}
-
-func (f *forwards) now() time.Time {
-	if f.nowFn != nil {
-		return f.nowFn()
-	}
-	return time.Now()
 }
 
 // forwardNode is the node addr came through, "" when it reaches this
@@ -87,7 +80,7 @@ func (s *Server) forwardNodeKey(key string) string {
 	f := &s.fwd
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if e, ok := f.udp[key]; ok && f.now().Sub(e.seen) < forwardUDPTTL {
+	if e, ok := f.udp[key]; ok && time.Now().Sub(e.seen) < forwardUDPTTL {
 		return e.node
 	}
 	if e, ok := f.tcp[key]; ok {
@@ -220,7 +213,7 @@ func (s *Server) ServeForwardedTCP(nodeID, service string, c net.Conn) {
 		return
 	}
 	defer s.trackTCPForward(key, nodeID)()
-	host := hostFromAddrString(remote)
+	host := clientaddr.Host(remote)
 	switch service {
 	case ForwardSignal:
 		if s.limiter != nil && !s.allowSignalConnection(host) {
@@ -271,7 +264,7 @@ func (s *Server) ServeForwardedUDP(nodeID string, ch PacketChannel) {
 			f.udp = make(map[string]udpForward)
 		}
 		prev, had := f.udp[key]
-		now := f.now()
+		now := time.Now()
 		if !had || now.Sub(prev.seen) >= time.Minute || prev.ch != ch {
 			for k, e := range f.udp { // sweep, at most once a minute per address
 				if now.Sub(e.seen) >= forwardUDPTTL {
@@ -318,7 +311,7 @@ func (s *Server) sendForwardedUDP(data []byte, addr *net.UDPAddr) (handled, ok b
 	f.mu.Lock()
 	e, found := f.udp[key]
 	f.mu.Unlock()
-	if !found || f.now().Sub(e.seen) >= forwardUDPTTL {
+	if !found || time.Now().Sub(e.seen) >= forwardUDPTTL {
 		return false, false
 	}
 	if e.ch == nil {

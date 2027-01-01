@@ -127,8 +127,6 @@ type record struct {
 	Disabled    bool   `json:"disabled,omitempty"`
 	Banned      bool   `json:"banned,omitempty"`
 	KeyRefused  bool   `json:"key_refused,omitempty"`
-	LocalAddr   string `json:"local_addr,omitempty"`
-	Version     string `json:"version,omitempty"`
 	RelayServer string `json:"relay_server,omitempty"`
 	FirstSeen   int64  `json:"first_seen,omitempty"` // unix ms
 	StatusTier  string `json:"status_tier,omitempty"`
@@ -210,8 +208,6 @@ func toRecord(e *peer.Entry, owner string) record {
 		Disabled:    e.Disabled,
 		Banned:      e.Banned,
 		KeyRefused:  e.KeyRefused,
-		LocalAddr:   e.LocalAddr,
-		Version:     e.Version,
 		RelayServer: e.RelayServer,
 		FirstSeen:   unixMs(e.FirstSeen),
 		StatusTier:  string(e.StatusTier),
@@ -236,8 +232,6 @@ func (r *record) entry() *peer.Entry {
 		Disabled:    r.Disabled,
 		Banned:      r.Banned,
 		KeyRefused:  r.KeyRefused,
-		LocalAddr:   r.LocalAddr,
-		Version:     r.Version,
 		RelayServer: r.RelayServer,
 		FirstSeen:   fromMs(r.FirstSeen),
 		StatusTier:  peer.Status(r.StatusTier),

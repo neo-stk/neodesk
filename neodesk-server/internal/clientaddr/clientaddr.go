@@ -12,6 +12,14 @@ import (
 	"strings"
 )
 
+// Host is the host of a host:port text, the whole text when it has none.
+func Host(addr string) string {
+	if host, _, err := net.SplitHostPort(addr); err == nil && host != "" {
+		return host
+	}
+	return addr
+}
+
 // EntryIP is the address of a forwarded entry with or without a port, ""
 // when the entry is no address or names port 0.
 func EntryIP(entry string) string {

@@ -88,8 +88,8 @@ func TestTheWebSocketRunsTheKeyExchangeForAnAppThatAsks(t *testing.T) {
 	if _, frame, err := ws.Read(t.Context()); err != nil || len(frame) != 0 {
 		t.Fatalf("keepalive of %d bytes, %v", len(frame), err)
 	}
-	if err := srv.sendToWSPeer("WSKX00001", healthCheck("pushed")); err != nil {
-		t.Fatal(err)
+	if !srv.sendToPeer("WSKX00001", healthCheck("pushed")) {
+		t.Fatal("the message did not go out")
 	}
 	if got := c.read(t).GetHc().GetToken(); got != "pushed" {
 		t.Fatalf("the server's own message %q", got)
@@ -214,7 +214,7 @@ func TestTheCallerSecretGoesOverASealedWebSocket(t *testing.T) {
 			if rr == nil || rr.GetRefuseReason() != "" {
 				t.Fatalf("%s, sealed %v: %v", when, sealed, rr)
 			}
-			pair, got := liveHash(t, relayUUID), callerSecretOf(rr)
+			pair, got := liveHash(t, relayUUID), rr.GetNdCallerSecret()
 			if pair.CallerSecretHash == "" || (got != "") != sealed || sealed && relay.CallerSecretHash(got) != pair.CallerSecretHash {
 				t.Errorf("%s, sealed %v: secret %q for the ticket's hash %q", when, sealed, got, pair.CallerSecretHash)
 			}

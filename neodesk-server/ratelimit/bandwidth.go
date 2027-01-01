@@ -22,7 +22,6 @@ type BandwidthLimiter struct {
 
 	// Stats
 	totalBytes   atomic.Int64 // total bytes transferred
-	peakRate     atomic.Int64 // peak bytes/second observed
 	activeSess   atomic.Int32 // number of active sessions
 	throttleHits atomic.Int64 // number of times throttling was applied
 }
@@ -109,20 +108,14 @@ func (bl *BandwidthLimiter) Stats() BandwidthStats {
 		TransferredBytes: bl.totalBytes.Load(),
 		ActiveSessions:   int(bl.activeSess.Load()),
 		ThrottleHits:     bl.throttleHits.Load(),
-		// the limiter counts bytes; the limits go out in bits per second
-		TotalLimitBps:   bl.totalLimit * 8,
-		SessionLimitBps: bl.sessionLimit * 8,
 	}
 }
 
-// BandwidthStats holds bandwidth usage statistics: the bytes that went
-// through and the limits in bits per second.
+// BandwidthStats holds bandwidth usage statistics.
 type BandwidthStats struct {
 	TransferredBytes int64 `json:"transferred_bytes"`
 	ActiveSessions   int   `json:"active_sessions"`
 	ThrottleHits     int64 `json:"throttle_hits"`
-	TotalLimitBps    int64 `json:"total_limit_bps"`
-	SessionLimitBps  int64 `json:"session_limit_bps"`
 }
 
 // limitedWriter wraps an io.Writer with per-session token bucket limiting.

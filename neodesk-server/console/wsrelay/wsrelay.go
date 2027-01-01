@@ -89,7 +89,7 @@ type Options struct {
 	SignalHost string
 	SignalPort int
 	// SignalProof returns the frame a bridge writes to the signal server
-	// before anything of the browser's (signal.Server.PanelProofFor of
+	// before anything of the browser's (signal.Server.PanelProofForBrowser of
 	// this process), for the bridge of the account with the id, the link's
 	// creator for a guest, 0 for none: by it the signal server takes the
 	// connection for the panel's

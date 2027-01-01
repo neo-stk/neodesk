@@ -33,10 +33,6 @@ type BatchLookup interface {
 	LookupMany(ids []string) map[string]*Entry
 }
 
-// NormalizeAddr is the canonical "ip:port" the map and the directory match
-// addresses by: an IPv4-mapped IPv6 address becomes its IPv4 form.
-func NormalizeAddr(addr string) string { return normalizePeerAddr(addr) }
-
 // flushEvery is the shortest time between two flushes to the directory.
 const flushEvery = 50 * time.Millisecond
 
@@ -66,9 +62,6 @@ type dirState struct {
 // to d for peers it doesn't hold. self is this pod's name. It starts a
 // worker that Close stops; call it once, before the map is in use.
 func (m *Map) SetDirectory(d Directory, self string) {
-	if d == nil {
-		return
-	}
 	ds := &dirState{
 		d:         d,
 		self:      self,
@@ -326,16 +319,21 @@ func (m *Map) dropStale(id string) {
 // slices.
 func publishCopy(e *Entry) *Entry {
 	c := *e
-	c.TCPConn = nil
 	c.WSConn = nil
 	c.IPHistory = nil
 	c.UUID = append([]byte(nil), e.UUID...)
 	c.PK = append([]byte(nil), e.PK...)
-	if e.UDPAddr != nil {
-		a := *e.UDPAddr
-		a.IP = append(net.IP(nil), e.UDPAddr.IP...)
-		c.UDPAddr = &a
+	c.UDPAddr = CopyUDPAddr(e.UDPAddr)
+	return &c
+}
+
+// CopyUDPAddr is addr with an IP of its own, nil for nil.
+func CopyUDPAddr(addr *net.UDPAddr) *net.UDPAddr {
+	if addr == nil {
+		return nil
 	}
+	c := *addr
+	c.IP = append(net.IP(nil), addr.IP...)
 	return &c
 }
 

@@ -67,8 +67,8 @@ func TestValidateOIDCAllowedPrivateCIDRs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := ValidateOIDCAllowedPrivateCIDRs(tc.raw); (err != nil) != tc.err {
-				t.Fatalf("ValidateOIDCAllowedPrivateCIDRs() error = %v, want error %v", err, tc.err)
+			if _, err := newOIDCFetchPolicy(tc.raw); (err != nil) != tc.err {
+				t.Fatalf("newOIDCFetchPolicy() error = %v, want error %v", err, tc.err)
 			}
 		})
 	}
@@ -99,7 +99,7 @@ func TestValidatedOIDCClientRejectsPrivateRedirect(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := fetchValidatedHTTPGet(http.DefaultClient, srv.URL)
+	_, err := fetchValidatedHTTPGetWithHeaders(context.Background(), http.DefaultClient, srv.URL, oidcFetchPolicy{}, nil)
 	if err == nil {
 		t.Fatal("expected private redirect to be rejected")
 	}

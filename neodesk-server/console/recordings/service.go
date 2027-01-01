@@ -450,20 +450,13 @@ func (s *Service) Begin(ctx context.Context, in Start) (*Recording, error) {
 		format, mime, user_id, username, mode, state, started_ms, last_ms, storage, location, key_id, client_file,
 		guest_link, upload_token_hash)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.ID, r.OrgID, r.DeviceID, r.DeviceName, nullable(r.SessionID), r.Kind, r.Source, r.Format, r.Mime,
-		nullable(r.UserID), r.Username, r.Mode, r.State, r.StartedMS, r.LastMS, r.Storage, r.Location, r.KeyID, r.ClientFile,
+		r.ID, r.OrgID, r.DeviceID, r.DeviceName, r.SessionID, r.Kind, r.Source, r.Format, r.Mime,
+		r.UserID, r.Username, r.Mode, r.State, r.StartedMS, r.LastMS, r.Storage, r.Location, r.KeyID, r.ClientFile,
 		r.GuestLink, r.tokenHash)
 	if err != nil {
 		return nil, fmt.Errorf("recordings: begin: %w", err)
 	}
 	return r, nil
-}
-
-func nullable(v *int64) any {
-	if v == nil {
-		return nil
-	}
-	return *v
 }
 
 func pieceName(id string, pos int64) string { return fmt.Sprintf("%s/p/%015d", id, pos) }
@@ -819,8 +812,8 @@ func (s *Service) Unrecorded(ctx context.Context, in Start) (*Recording, error) 
 	_, err := s.db.Exec(ctx, `INSERT INTO recording_recordings (id, org_id, device_id, device_name, session_id, kind, source,
 		format, user_id, username, mode, state, started_ms, ended_ms, last_ms, storage, end_reason, guest_link)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, in.OrgID, in.DeviceID, in.DeviceName, nullable(in.SessionID), in.Kind, in.Source, in.Format,
-		nullable(in.UserID), in.Username, in.Mode, StateUnrecorded, now, now, now, "none", ReasonDeviceRefused, in.GuestLink)
+		id, in.OrgID, in.DeviceID, in.DeviceName, in.SessionID, in.Kind, in.Source, in.Format,
+		in.UserID, in.Username, in.Mode, StateUnrecorded, now, now, now, "none", ReasonDeviceRefused, in.GuestLink)
 	if err != nil {
 		return nil, fmt.Errorf("recordings: unrecorded: %w", err)
 	}

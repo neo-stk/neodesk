@@ -33,7 +33,7 @@ func (f *fakeDir) Publish(entries []*Entry) PublishResult {
 	res := f.result
 	f.result = PublishResult{}
 	for _, e := range entries {
-		if e.TCPConn != nil || e.WSConn != nil {
+		if e.WSConn != nil {
 			panic("published entry carries a connection")
 		}
 	}
@@ -63,7 +63,7 @@ func (f *fakeDir) LookupAddr(addr string) (*Entry, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, e := range f.remote {
-		if (e.UDPAddr != nil && NormalizeAddr(e.UDPAddr.String()) == addr) || NormalizeAddr(e.IP) == addr {
+		if (e.UDPAddr != nil && normalizePeerAddr(e.UDPAddr.String()) == addr) || normalizePeerAddr(e.IP) == addr {
 			return cp(e), true
 		}
 	}
@@ -316,14 +316,10 @@ func TestDirectoryRemoveWithdraws(t *testing.T) {
 func TestMapWithoutDirectoryPublishesNothing(t *testing.T) {
 	before := runtime.NumGoroutine()
 	m := NewMap()
-	m.SetDirectory(nil, "pod-a")
 	m.Put(&Entry{ID: "A", IP: "10.3.0.1:1", LastReg: time.Now()})
 	m.TouchHeartbeat("A")
 	m.SetBanned("A", true)
 	m.Remove("A")
-	if m.dir != nil {
-		t.Fatal("SetDirectory(nil) set a directory")
-	}
 	if got := m.Get("missing"); got != nil {
 		t.Fatalf("Get missing = %+v", got)
 	}

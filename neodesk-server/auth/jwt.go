@@ -100,8 +100,8 @@ func (m *JWTManager) generate(audience, subject, role, orgID string, ttl time.Du
 		Jti:   jti,
 	}
 
-	hdr := b64URLEncode(mustJSON(jwtHeader{Alg: "HS256", Typ: "JWT"}))
-	pay := b64URLEncode(mustJSON(claims))
+	hdr := base64.RawURLEncoding.EncodeToString(mustJSON(jwtHeader{Alg: "HS256", Typ: "JWT"}))
+	pay := base64.RawURLEncoding.EncodeToString(mustJSON(claims))
 	sig := m.sign(hdr + "." + pay)
 
 	return hdr + "." + pay + "." + sig, nil
@@ -175,10 +175,6 @@ func (m *JWTManager) sign(data string) string {
 	h := hmac.New(sha256.New, m.secret)
 	h.Write([]byte(data))
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
-}
-
-func b64URLEncode(data []byte) string {
-	return base64.RawURLEncoding.EncodeToString(data)
 }
 
 func mustJSON(v any) []byte {

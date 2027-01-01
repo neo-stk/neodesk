@@ -252,7 +252,7 @@ func (s *Server) cmdHelp(conn net.Conn) {
 
 func (s *Server) cmdStatus(conn net.Conn) {
 	total, online, _ := s.db.GetPeerCount()
-	stats := s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)
+	stats := s.peers.GetStats()
 
 	fmt.Fprintf(conn, "Server:    NeoDesk %s\r\n", s.version)
 	fmt.Fprintf(conn, "Uptime:    %s\r\n", time.Since(startTime).Truncate(time.Second))
@@ -284,7 +284,7 @@ func (s *Server) cmdPeers(conn net.Conn, args []string) {
 	}
 
 	// List online peers
-	snapshots := s.peers.GetAllSnapshots(config.DegradedThreshold, config.CriticalThreshold)
+	snapshots := s.peers.GetAllSnapshots()
 	if len(snapshots) == 0 {
 		fmt.Fprintln(conn, "No online peers")
 		return
@@ -324,7 +324,7 @@ func (s *Server) cmdPeerInfo(conn net.Conn, id string) {
 	fmt.Fprintf(conn, "Created:     %s\r\n", p.CreatedAt.Format(time.RFC3339))
 
 	// Live status if in memory
-	if snap, ok := s.peers.GetSnapshot(id, config.DegradedThreshold, config.CriticalThreshold); ok {
+	if snap, ok := s.peers.GetSnapshot(id); ok {
 		fmt.Fprintf(conn, "Live Status: %s (uptime %s, %d heartbeats)\r\n",
 			snap.Status, secondsText(snap.UptimeSeconds), snap.HeartbeatCount)
 	} else {

@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -141,10 +142,8 @@ func CleanName(name string) (string, error) {
 	if name == "" || utf8.RuneCountInString(name) > MaxNameLength || !utf8.ValidString(name) {
 		return "", ErrBadName
 	}
-	for _, r := range name {
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
-			return "", ErrBadName
-		}
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return "", ErrBadName
 	}
 	return name, nil
 }

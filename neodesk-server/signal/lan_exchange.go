@@ -1,6 +1,7 @@
 package signal
 
 import (
+	"bytes"
 	"log"
 	"net"
 	"sync/atomic"
@@ -15,13 +16,11 @@ import (
 // It is intentionally separate from relay correlation: LocalAddr is not a
 // relay response and must not be allowed to borrow relay-session state.
 type pendingLAN struct {
-	key                string
 	targetID           string
 	initiatorID        string
 	initiatorAddr      *net.UDPAddr
 	initiatorTransport peer.ConnType
 	relayServer        string
-	socketAddrV6       []byte
 	fallback           *pb.RendezvousMessage
 	createdAt          time.Time
 	timer              *time.Timer
@@ -33,19 +32,6 @@ func pendingLANKey(targetID string, initiatorAddr *net.UDPAddr) string {
 		return targetID + "\x00"
 	}
 	return targetID + "\x00" + normalizeAddrKey(initiatorAddr.String())
-}
-
-func copyUDPAddr(addr *net.UDPAddr) *net.UDPAddr {
-	if addr == nil {
-		return nil
-	}
-	copyAddr := *addr
-	copyAddr.IP = append(net.IP(nil), addr.IP...)
-	return &copyAddr
-}
-
-func copyBytes(value []byte) []byte {
-	return append([]byte(nil), value...)
 }
 
 func (s *Server) signedLANTargetKey(targetID string, target *peer.Entry) []byte {
@@ -64,13 +50,12 @@ func (s *Server) signedLANTargetKey(targetID string, target *peer.Entry) []byte 
 	return signed
 }
 
-func (s *Server) lanFallbackResponse(targetID string, target *peer.Entry, relayServer string, socketAddrV6 []byte) *pb.RendezvousMessage {
+func (s *Server) lanFallbackResponse(targetID string, target *peer.Entry, relayServer string) *pb.RendezvousMessage {
 	phr := &pb.PunchHoleResponse{
-		SocketAddr:   encodePeerSocketAddr(target),
-		Pk:           s.signedLANTargetKey(targetID, target),
-		RelayServer:  relayServer,
-		SocketAddrV6: copyBytes(socketAddrV6),
-		Union:        &pb.PunchHoleResponse_NatType{NatType: pb.NatType_SYMMETRIC},
+		SocketAddr:  encodePeerSocketAddr(target),
+		Pk:          s.signedLANTargetKey(targetID, target),
+		RelayServer: relayServer,
+		Union:       &pb.PunchHoleResponse_NatType{NatType: pb.NatType_SYMMETRIC},
 	}
 	phr = ensurePunchHoleSocketAddr(phr, targetID, relayServer)
 	return &pb.RendezvousMessage{
@@ -81,9 +66,6 @@ func (s *Server) lanFallbackResponse(targetID string, target *peer.Entry, relayS
 }
 
 func (s *Server) deliverLANResponse(p *pendingLAN, msg *pb.RendezvousMessage) bool {
-	if p == nil || msg == nil {
-		return false
-	}
 	if p.initiatorTransport == peer.ConnTCP &&
 		s.forwardToInitiator(normalizeAddrKey(p.initiatorAddr.String()), msg) {
 		return true
@@ -96,10 +78,7 @@ func (s *Server) cancelPendingLAN(key string) bool {
 	if !ok {
 		return false
 	}
-	p, ok := value.(*pendingLAN)
-	if !ok || p == nil {
-		return false
-	}
+	p := value.(*pendingLAN)
 	if p.fired.Swap(true) {
 		return false
 	}
@@ -131,7 +110,7 @@ func (s *Server) beginLANExchange(
 			FetchLocalAddr: &pb.FetchLocalAddr{
 				SocketAddr:         crypto.EncodeAddr(initiatorAddr),
 				RelayServer:        relayServer,
-				SocketAddrV6:       copyBytes(socketAddrV6),
+				SocketAddrV6:       bytes.Clone(socketAddrV6),
 				ControlPermissions: permissions,
 				ControlledContext:  controlled,
 			},
@@ -143,14 +122,12 @@ func (s *Server) beginLANExchange(
 
 	key := pendingLANKey(targetID, initiatorAddr)
 	p := &pendingLAN{
-		key:                key,
 		targetID:           targetID,
 		initiatorID:        initiatorID,
-		initiatorAddr:      copyUDPAddr(initiatorAddr),
+		initiatorAddr:      peer.CopyUDPAddr(initiatorAddr),
 		initiatorTransport: initiatorTransport,
 		relayServer:        relayServer,
-		socketAddrV6:       copyBytes(socketAddrV6),
-		fallback:           s.lanFallbackResponse(targetID, target, relayServer, nil),
+		fallback:           s.lanFallbackResponse(targetID, target, relayServer),
 		createdAt:          time.Now(),
 	}
 	delay := time.Duration(s.cfg.ConnectionSettings().P2PFallbackMs) * time.Millisecond
@@ -272,10 +249,10 @@ func (s *Server) completeLocalLANAddr(msg *pb.LocalAddr, sender *net.UDPAddr) {
 	resp := &pb.RendezvousMessage{
 		Union: &pb.RendezvousMessage_PunchHoleResponse{
 			PunchHoleResponse: &pb.PunchHoleResponse{
-				SocketAddr:   copyBytes(msg.LocalAddr),
+				SocketAddr:   bytes.Clone(msg.LocalAddr),
 				Pk:           s.signedLANTargetKey(msg.Id, target),
 				RelayServer:  p.relayServer,
-				SocketAddrV6: copyBytes(msg.SocketAddrV6),
+				SocketAddrV6: bytes.Clone(msg.SocketAddrV6),
 				Union:        &pb.PunchHoleResponse_IsLocal{IsLocal: true},
 			},
 		},

@@ -48,8 +48,8 @@ func TestRendezvousMetrics(t *testing.T) {
 		RequestRelay: &pb.RequestRelay{Id: "METRICX99", Uuid: "metric-uuid-2"}}}, initAddr)
 	_ = readUDPRendezvous(t, recv)
 	// TCP punch to a target nobody knows: refused
-	resp := srv.handleMessage(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_PunchHoleRequest{
-		PunchHoleRequest: &pb.PunchHoleRequest{Id: "METRICX98"}}}, &net.TCPAddr{IP: initAddr.IP, Port: initAddr.Port})
+	resp := srv.dispatchFrom(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_PunchHoleRequest{
+		PunchHoleRequest: &pb.PunchHoleRequest{Id: "METRICX98"}}}, &net.TCPAddr{IP: initAddr.IP, Port: initAddr.Port}, nil)
 	if resp.GetPunchHoleResponse() == nil {
 		t.Fatalf("TCP punch to an unknown target answered %v", resp)
 	}

@@ -151,11 +151,7 @@ func inRanges(addr string, nets []*net.IPNet) bool {
 
 // SocketIP is the address of the connection, without the port.
 func SocketIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
+	return clientaddr.Host(r.RemoteAddr)
 }
 
 // ClientIP is the client's address: the socket address, or with trusted

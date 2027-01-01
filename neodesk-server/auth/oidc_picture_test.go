@@ -133,7 +133,7 @@ func TestExchangeCodeReadsPictureClaim(t *testing.T) {
 
 func TestAuthCodeCarriesPicture(t *testing.T) {
 	p := newTestOIDCProvider(t, &OIDCConfig{Enabled: true, ClientID: "c"})
-	code, err := p.StoreAuthCode("jwt", "u", "viewer", "/", "https://idp.example/a.png")
+	code, err := p.StoreAuthCodeForState("jwt", "u", "viewer", "/", "https://idp.example/a.png", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestAuthCodeCarriesPicture(t *testing.T) {
 	if entry == nil || entry.Picture != "https://idp.example/a.png" {
 		t.Fatalf("entry = %+v", entry)
 	}
-	code, _ = p.StoreAuthCode("jwt", "u", "viewer", "/", "javascript:alert(1)")
+	code, _ = p.StoreAuthCodeForState("jwt", "u", "viewer", "/", "javascript:alert(1)", "")
 	if entry := p.ConsumeAuthCode(code); entry == nil || entry.Picture != "" {
 		t.Fatalf("unsafe picture kept: %+v", entry)
 	}

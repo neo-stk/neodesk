@@ -40,11 +40,5 @@ func (s *Server) notePunchKey(msg *pb.PunchHoleRequest, initiatorID string, pane
 // licenceMismatchResponse is hbbs's answer to a punch-hole request with
 // another key; the RustDesk client shows "Key mismatch".
 func licenceMismatchResponse() *pb.RendezvousMessage {
-	return &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_PunchHoleResponse{
-			PunchHoleResponse: &pb.PunchHoleResponse{
-				Failure: pb.PunchHoleResponse_LICENSE_MISMATCH,
-			},
-		},
-	}
+	return punchHoleFailureResponse(pb.PunchHoleResponse_LICENSE_MISMATCH)
 }

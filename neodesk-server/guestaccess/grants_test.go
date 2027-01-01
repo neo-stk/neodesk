@@ -32,8 +32,8 @@ func TestCreateValidateRevoke(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if token == "" || grant == nil || grant.ID == "" {
-		t.Fatal("expected token and grant")
+	if len(token) != 48 || grant == nil || len(grant.ID) != 16 {
+		t.Fatalf("a token of %d characters with the grant %+v, want 24 random bytes and an id of 8", len(token), grant)
 	}
 	if len(grant.PeerIDs) != 2 {
 		t.Fatalf("peer ids: %v", grant.PeerIDs)

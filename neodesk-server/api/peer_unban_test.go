@@ -28,7 +28,7 @@ func TestUnbanWritesThePeerUnderTheMapLock(t *testing.T) {
 			case <-stop:
 				return
 			default:
-				srv.peers.GetSnapshot("PEERAAA1", 2, 4)
+				srv.peers.GetSnapshot("PEERAAA1")
 			}
 		}
 	}()
@@ -38,7 +38,7 @@ func TestUnbanWritesThePeerUnderTheMapLock(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("unban: %d %s", status, body)
 	}
-	if snap, ok := srv.peers.GetSnapshot("PEERAAA1", 2, 4); !ok || snap.Banned {
+	if snap, ok := srv.peers.GetSnapshot("PEERAAA1"); !ok || snap.Banned {
 		t.Errorf("live peer after unban: %+v, %v; want it there and not banned", snap, ok)
 	}
 }

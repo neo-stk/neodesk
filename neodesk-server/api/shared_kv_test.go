@@ -141,7 +141,7 @@ func TestSharedNonces(t *testing.T) {
 // stored on one instance is exchanged on another, once.
 func TestSharedOIDCProvider(t *testing.T) {
 	a, b := sharedServers(t)
-	code, err := a.oidcProvider.StoreAuthCode("jwt", "alice", "admin", "/", "")
+	code, err := a.oidcProvider.StoreAuthCodeForState("jwt", "alice", "admin", "/", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

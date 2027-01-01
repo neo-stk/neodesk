@@ -263,7 +263,7 @@ export interface RoleMapRow {
 /**
  * A stored map as rows: entries separated by | or lines, each group=role
  * with the last = splitting them, so a DN keeps its own = and commas
- * (parseGroupRoleMap).
+ * (splitGroupRoleMap).
  */
 export function parseRoleMap(raw: string): RoleMapRow[] {
 	return String(raw || '')

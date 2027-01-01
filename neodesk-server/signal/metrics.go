@@ -68,8 +68,6 @@ func relayRefusal(reason string) string {
 		return "offline"
 	case refuseInitiatorNotAuthorized:
 		return "not_authorized"
-	case refuseRelayProtocolMismatch:
-		return "protocol_mismatch"
 	case refuseBillingSuspended, refuseBillingBlocked:
 		return "billing"
 	case refuseRelayTicketRejected:

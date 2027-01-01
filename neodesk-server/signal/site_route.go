@@ -74,11 +74,7 @@ func (s *Server) nodeRoute(req relayRouteRequest) (NodeRelay, bool) {
 	if req.relayHint != "" {
 		return s.hintedNodeRoute(router, req)
 	}
-	route, ok := s.fullNodeRoute(router, req)
-	if !ok {
-		return NodeRelay{}, false
-	}
-	return route, true
+	return s.fullNodeRoute(router, req)
 }
 
 // fullNodeRoute asks the router for the route between the two peers and
@@ -236,7 +232,7 @@ func (s *Server) admitRouteSecret(route *RelayRoute, req relayRouteRequest, rela
 }
 
 func isNodeVia(via string) bool {
-	return len(via) > 5 && (via[:5] == "node:" || (len(via) > 6 && via[:6] == "nodes:"))
+	return strings.HasPrefix(via, "node:") || strings.HasPrefix(via, "nodes:")
 }
 
 const (

@@ -70,7 +70,7 @@ func TestRelayAdvertisedAddrUsesWSClientIPWithoutProxyPort(t *testing.T) {
 		LastReg:  time.Now(),
 	})
 
-	got := relayAdvertisedAddr(srv, udpAddr("203.0.113.50", 59999), "WSADDR01", peer.ConnWS)
+	got := relayAdvertisedAddr(udpAddr("203.0.113.50", 59999), peer.ConnWS)
 	if got == nil {
 		t.Fatal("relayAdvertisedAddr returned nil")
 	}
@@ -155,10 +155,9 @@ func TestPunchHoleTCPUsesWSSAdvertisedAddress(t *testing.T) {
 }
 
 func TestRelayAdvertisedAddrPreservesNativeEndpoint(t *testing.T) {
-	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
 	correlation := udpAddr("198.51.100.50", 41000)
 
-	got := relayAdvertisedAddr(srv, correlation, "NATIVE01", peer.ConnTCP)
+	got := relayAdvertisedAddr(correlation, peer.ConnTCP)
 	if got == nil || !got.IP.Equal(correlation.IP) || got.Port != correlation.Port {
 		t.Fatalf("native advertised address = %v, want %v", got, correlation)
 	}
@@ -402,7 +401,7 @@ func TestRegistrationLimiterSkipsKnownPeerHeartbeats(t *testing.T) {
 
 	clientHost := "172.29.1.20"
 	for i := 0; i < 10; i++ {
-		if !srv.allowRegistration(clientHost, "PROXYA1", true) {
+		if !srv.allowRegistration(clientHost, true) {
 			t.Fatalf("known peer heartbeat %d must not be rate limited", i+1)
 		}
 	}
@@ -415,13 +414,13 @@ func TestRegistrationLimiterKeepsUnknownPeersIPScoped(t *testing.T) {
 	srv.SetRateLimiter(limiter)
 
 	clientHost := "172.29.1.36"
-	if !srv.allowRegistration(clientHost, "NEWAAA1", false) {
+	if !srv.allowRegistration(clientHost, false) {
 		t.Fatal("first unknown peer registration should be allowed")
 	}
-	if !srv.allowRegistration(clientHost, "NEWBBB1", false) {
+	if !srv.allowRegistration(clientHost, false) {
 		t.Fatal("second unknown peer registration should be allowed")
 	}
-	if srv.allowRegistration(clientHost, "NEWCCC1", false) {
+	if srv.allowRegistration(clientHost, false) {
 		t.Fatal("third unknown peer behind the same proxy should be IP rate limited")
 	}
 }
@@ -439,7 +438,7 @@ func TestSignalConnectionLimiterDoesNotConsumeRegistrationBucket(t *testing.T) {
 	if srv.allowSignalConnection(clientHost) {
 		t.Fatal("second TCP signal connection should be rate limited")
 	}
-	if !srv.allowRegistration(clientHost, "PROXYC1", true) {
+	if !srv.allowRegistration(clientHost, true) {
 		t.Fatal("TCP connection limit should not consume the registration bucket")
 	}
 }
@@ -1299,10 +1298,10 @@ func TestWSSOnlyTargetPunchHoleResponseHasSocketAddr(t *testing.T) {
 		StatusTier: peer.StatusOnline,
 	})
 
-	resp := srv.handlePunchHoleRequestTCP(
+	resp := srv.handlePunchHoleRequestTCPWithHint(
 		&pb.PunchHoleRequest{Id: "WSSTGT1", ForceRelay: true},
 		udpAddr("198.51.100.101", 51000),
-	)
+		peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr == nil {
 		t.Fatalf("expected PunchHoleResponse, got %+v", resp)
@@ -1365,10 +1364,10 @@ func TestPunchHoleUnparseableTargetAddrReturnsOffline(t *testing.T) {
 		StatusTier: peer.StatusOnline,
 	})
 
-	resp := srv.handlePunchHoleRequestTCP(
+	resp := srv.handlePunchHoleRequestTCPWithHint(
 		&pb.PunchHoleRequest{Id: "BADTGT1", ForceRelay: true},
 		udpAddr("198.51.100.102", 51000),
-	)
+		peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr == nil {
 		t.Fatalf("expected PunchHoleResponse, got %+v", resp)
@@ -1469,7 +1468,7 @@ func TestAnonymousInitiatorPunchHoleRejected(t *testing.T) {
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
 	putOnlinePeer(srv, "TGTANON1", "203.0.113.50", 52000, peer.ConnUDP)
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTANON1"}, udpAddr("198.51.100.99", 51000))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTANON1"}, udpAddr("198.51.100.99", 51000), peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr == nil {
 		t.Fatalf("expected PunchHoleResponse, got %+v", resp)
@@ -1507,7 +1506,7 @@ func TestLegacyOutboundCompatibilityOpenAllowsControllerOnly(t *testing.T) {
 		t.Fatalf("legacy controller authorization = (%q, %v), want synthetic identity", id, ok)
 	}
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTLEGACY1"}, addr)
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTLEGACY1"}, addr, peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr == nil {
 		t.Fatalf("expected relay-forcing PunchHoleResponse, got %+v", resp)
@@ -1579,7 +1578,7 @@ func TestManagedPendingInitiatorCannotPunchHole(t *testing.T) {
 		t.Fatalf("SetConfig: %v", err)
 	}
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTPEND1"}, udpAddr("198.51.100.70", 51000))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTPEND1"}, udpAddr("198.51.100.70", 51000), peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr == nil {
 		t.Fatalf("expected PunchHoleResponse, got %+v", resp)
@@ -1600,11 +1599,11 @@ func TestUnauthorizedPunchHoleSaysNotAuthorized(t *testing.T) {
 	if err := database.SetConfig("pending_device_PENDINIT2", `{"device_id":"PENDINIT2"}`); err != nil {
 		t.Fatalf("SetConfig: %v", err)
 	}
-	phr := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTPEND2"}, udpAddr("198.51.100.71", 51000)).GetPunchHoleResponse()
+	phr := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTPEND2"}, udpAddr("198.51.100.71", 51000), peer.ConnTCP).GetPunchHoleResponse()
 	if phr == nil || phr.OtherFailure != refuseInitiatorNotAuthorized || len(phr.SocketAddr) != 0 {
 		t.Fatalf("unauthorized caller: %+v, want other_failure %q", phr, refuseInitiatorNotAuthorized)
 	}
-	phr = srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "no such id!"}, udpAddr("198.51.100.71", 51000)).GetPunchHoleResponse()
+	phr = srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "no such id!"}, udpAddr("198.51.100.71", 51000), peer.ConnTCP).GetPunchHoleResponse()
 	if phr == nil || phr.Failure != pb.PunchHoleResponse_ID_NOT_EXIST || phr.OtherFailure != "" {
 		t.Fatalf("invalid target id: %+v, want ID_NOT_EXIST alone", phr)
 	}
@@ -1715,10 +1714,10 @@ func TestInboundOnlyAgentsCannotInitiatePunchOrRelay(t *testing.T) {
 			putOnlinePeer(srv, "AGENTOUT1", "198.51.100.101", 51000, peer.ConnTCP)
 			putOnlinePeer(srv, "TARGETOUT1", "203.0.113.101", 52000, peer.ConnTCP)
 
-			punch := srv.handlePunchHoleRequestTCP(
+			punch := srv.handlePunchHoleRequestTCPWithHint(
 				&pb.PunchHoleRequest{Id: "TARGETOUT1"},
 				udpAddr("198.51.100.101", 51000),
-			)
+				peer.ConnTCP)
 			if response := punch.GetPunchHoleResponse(); response == nil || response.Failure != pb.PunchHoleResponse_ID_NOT_EXIST {
 				t.Fatalf("PunchHole response = %+v, want unauthorized rejection", punch)
 			}
@@ -1779,10 +1778,10 @@ func TestInboundOnlySupportTargetForcesRelay(t *testing.T) {
 	putOnlinePeer(srv, "CLIENTRELAY1", "198.51.100.160", 51000, peer.ConnTCP)
 	putOnlinePeer(srv, "SUPPORTRELAY1", "203.0.113.160", 52000, peer.ConnTCP)
 
-	response := srv.handlePunchHoleRequestTCP(
+	response := srv.handlePunchHoleRequestTCPWithHint(
 		&pb.PunchHoleRequest{Id: "SUPPORTRELAY1"},
 		udpAddr("198.51.100.160", 51000),
-	)
+		peer.ConnTCP)
 	punch := response.GetPunchHoleResponse()
 	if punch == nil {
 		t.Fatalf("response = %+v, want PunchHoleResponse", response)
@@ -1860,7 +1859,7 @@ func TestPanelWebClientCanPunchHoleWithoutPeer(t *testing.T) {
 	if phr := resp.GetPunchHoleResponse(); phr != nil && phr.Failure == pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatal("the panel's PunchHole must not be refused as unauthorized")
 	}
-	resp = srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTWEB1"}, udpAddr("127.0.0.1", 51001))
+	resp = srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTWEB1"}, udpAddr("127.0.0.1", 51001), peer.ConnTCP)
 	if phr := resp.GetPunchHoleResponse(); phr == nil || phr.Failure != pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatalf("loopback PunchHole without the panel proof = %+v, want refused as unauthorized", resp)
 	}
@@ -1895,7 +1894,7 @@ func TestPublicAnonymousInitiatorStillRejectedWithPanelAllowlist(t *testing.T) {
 		t.Fatalf("public anonymous = (%q, %v), want reject", id, ok)
 	}
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTPUB1"}, udpAddr("198.51.100.99", 51000))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTPUB1"}, udpAddr("198.51.100.99", 51000), peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr == nil || phr.Failure != pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatalf("public anonymous PunchHole should be unauthorized, got %+v", resp)
@@ -1938,7 +1937,7 @@ func TestTCPRegisterPkBindsIPForViewerOnlyPunch(t *testing.T) {
 		t.Fatalf("expected IP-bound peer entry, got %#v", entry)
 	}
 
-	phr := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTVIEW1"}, udpAddr("198.51.100.40", 51000))
+	phr := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTVIEW1"}, udpAddr("198.51.100.40", 51000), peer.ConnTCP)
 	if phr != nil {
 		if failure := phr.GetPunchHoleResponse(); failure != nil && failure.Failure == pb.PunchHoleResponse_ID_NOT_EXIST {
 			t.Fatal("viewer-only TCP RegisterPk initiator must not be refused as unauthorized")
@@ -1967,7 +1966,7 @@ func TestManagedPendingSameNATAsApprovedInitiatorRejected(t *testing.T) {
 		t.Fatalf("same-NAT pending punch must be rejected, got id=%q", id)
 	}
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTNAT1"}, udpAddr("203.0.113.44", 58888))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTNAT1"}, udpAddr("203.0.113.44", 58888), peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr == nil || phr.Failure != pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatalf("same-NAT pending PunchHole should be unauthorized, got %+v", resp)
@@ -2009,7 +2008,7 @@ func TestSingleIPFallbackAuthorizesDifferentPort(t *testing.T) {
 		t.Fatalf("single-IP fallback = (%q, %v), want SOLEINIT1", id, ok)
 	}
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGTSINGLE1"}, udpAddr("78.31.94.73", 55041))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGTSINGLE1"}, udpAddr("78.31.94.73", 55041), peer.ConnTCP)
 	if phr := resp.GetPunchHoleResponse(); phr != nil && phr.Failure == pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatal("single live peer PunchHole must not be refused as unauthorized")
 	}
@@ -2092,10 +2091,10 @@ func TestUdpPortHintDisambiguatesSameNAT(t *testing.T) {
 		t.Fatalf("unknown udp_port must stay rejected, got %q", id)
 	}
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{
 		Id:      "TGTCGNAT",
 		UdpPort: 40001,
-	}, udpAddr("203.0.113.200", 58888))
+	}, udpAddr("203.0.113.200", 58888), peer.ConnTCP)
 	if phr := resp.GetPunchHoleResponse(); phr != nil && phr.Failure == pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatal("PunchHole with matching udp_port must not be refused as unauthorized")
 	}
@@ -2291,10 +2290,10 @@ func TestOperatorOnlyOutboundRequiresPrivilegedSessionAndRechecksRole(t *testing
 	if id, ok := srv.requireAuthorizedInitiator(udpAddr("198.51.100.225", 41025), "TGT425", token, 0); ok || id != "" {
 		t.Fatalf("role-downgraded session must be rejected, got (%q, %v)", id, ok)
 	}
-	punch := srv.handlePunchHoleRequestTCP(
+	punch := srv.handlePunchHoleRequestTCPWithHint(
 		&pb.PunchHoleRequest{Id: "TGT425", Token: token},
 		udpAddr("198.51.100.225", 41025),
-	)
+		peer.ConnTCP)
 	if response := punch.GetPunchHoleResponse(); response == nil || response.Failure != pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatalf("viewer PunchHole must be rejected, got %+v", punch)
 	}
@@ -2695,7 +2694,7 @@ func TestHandlePunchHoleRequestTCPForwardsUDPWhenConnTCP(t *testing.T) {
 		StatusTier: peer.StatusOnline,
 	})
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "TGT382"}, udpAddr("203.0.113.38", 51000))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "TGT382"}, udpAddr("203.0.113.38", 51000), peer.ConnTCP)
 	if resp == nil || resp.GetPunchHoleResponse() == nil {
 		t.Fatalf("expected PunchHoleResponse, got %+v", resp)
 	}
@@ -2910,7 +2909,7 @@ func TestPunchHoleToAPausedComputerSaysPaused(t *testing.T) {
 	}
 	for _, c := range []struct{ id, from, want string }{{"PAUSED1", "198.51.100.103", refuseTargetPaused}, {"GONE001", "198.51.100.104", ""}} {
 		id, want := c.id, c.want
-		phr := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: id}, udpAddr(c.from, 51000)).GetPunchHoleResponse()
+		phr := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: id}, udpAddr(c.from, 51000), peer.ConnTCP).GetPunchHoleResponse()
 		if phr == nil || phr.Failure != pb.PunchHoleResponse_OFFLINE || phr.OtherFailure != want {
 			t.Errorf("%s: %+v, want OFFLINE with other_failure %q", id, phr, want)
 		}

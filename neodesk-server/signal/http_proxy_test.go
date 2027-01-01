@@ -37,9 +37,9 @@ func TestHttpProxyRequestServedByTheAPI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
 	from := udpAddr("203.0.113.10", 52001)
-	resp := srv.handleMessage(httpProxyMessage("POST", "/api/sysinfo?x=1", []byte(`{"id":"123456789"}`),
+	resp := srv.dispatchFrom(httpProxyMessage("POST", "/api/sysinfo?x=1", []byte(`{"id":"123456789"}`),
 		&pb.HeaderEntry{Name: "Authorization", Value: "Bearer abc"},
-		&pb.HeaderEntry{Name: "X-Forwarded-For", Value: "10.0.0.1"}), from).GetHttpProxyResponse()
+		&pb.HeaderEntry{Name: "X-Forwarded-For", Value: "10.0.0.1"}), from, nil).GetHttpProxyResponse()
 	if resp == nil || resp.GetError() != "" || resp.GetStatus() != http.StatusCreated || string(resp.GetBody()) != `{"ok":true}` {
 		t.Fatalf("answer %+v", resp)
 	}
@@ -66,11 +66,11 @@ func TestHttpProxyRequestKeepsTheBodyOfAGet(t *testing.T) {
 	var length []string
 	srv.SetAPIProxy(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { length = r.Header["Content-Length"] }))
 	from := udpAddr("203.0.113.10", 52001)
-	srv.handleMessage(httpProxyMessage("GET", "/api/peers", []byte(`{"neodesk_envelope":{}}`), &pb.HeaderEntry{Name: "Content-Length", Value: "2"}), from)
+	srv.dispatchFrom(httpProxyMessage("GET", "/api/peers", []byte(`{"neodesk_envelope":{}}`), &pb.HeaderEntry{Name: "Content-Length", Value: "2"}), from, nil)
 	if len(length) != 1 || length[0] != "23" {
 		t.Errorf("Content-Length = %q, want 23", length)
 	}
-	srv.handleMessage(httpProxyMessage("GET", "/api/peers", nil), from)
+	srv.dispatchFrom(httpProxyMessage("GET", "/api/peers", nil), from, nil)
 	if len(length) != 0 {
 		t.Errorf("Content-Length = %q for a request without a body", length)
 	}
@@ -97,7 +97,7 @@ func TestHttpProxyRequestOnlyForTheServersAPI(t *testing.T) {
 		{"TRACE", "/api/x"},
 		{"", "/api/x"},
 	} {
-		resp := srv.handleMessage(httpProxyMessage(c.method, c.path, nil), udpAddr("203.0.113.10", 52001)).GetHttpProxyResponse()
+		resp := srv.dispatchFrom(httpProxyMessage(c.method, c.path, nil), udpAddr("203.0.113.10", 52001), nil).GetHttpProxyResponse()
 		if resp == nil || resp.GetError() == "" || resp.GetStatus() != 0 {
 			t.Errorf("%s %q: answer %+v, want an error", c.method, c.path, resp)
 		}
@@ -114,7 +114,7 @@ func TestHttpProxyAnswerTooLarge(t *testing.T) {
 	srv.SetAPIProxy(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(make([]byte, codec.MaxFrameSize))
 	}))
-	resp := srv.handleMessage(httpProxyMessage("GET", "/api/ab", nil), udpAddr("203.0.113.10", 52001)).GetHttpProxyResponse()
+	resp := srv.dispatchFrom(httpProxyMessage("GET", "/api/ab", nil), udpAddr("203.0.113.10", 52001), nil).GetHttpProxyResponse()
 	if resp == nil || resp.GetError() == "" || len(resp.GetBody()) != 0 {
 		t.Fatalf("answer error %q with %d bytes", resp.GetError(), len(resp.GetBody()))
 	}

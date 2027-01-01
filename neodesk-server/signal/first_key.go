@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // The first key of a device the server knows without one. An approval of a
@@ -76,7 +77,7 @@ func (s *Server) isFirstKey(device *db.Peer, enrolled, uuid, pk []byte) (bool, e
 // (a RegisterPk with another uuid is refused before). A device of CDAP or
 // MeshCentral never registers a key here, so none waits for it.
 func (s *Server) refuseFirstKey(device *db.Peer, enrolled, pk []byte, addr string) {
-	host := hostFromAddrString(addr)
+	host := clientaddr.Host(addr)
 	log.Printf("[signal] The key of %s from %s is not one it was enrolled or approved with", device.ID, host)
 	s.securityEvent(events.SecurityKeyMismatch, host, device.ID, "first_key_unapproved")
 	s.auditRefusal(audit.ActionPeerRegistrationRejected, host, device.ID, map[string]string{
