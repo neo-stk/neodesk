@@ -115,11 +115,12 @@ func (b *bucket) giveBack() {
 	b.tokens++
 }
 
-// WaitFor takes a token for a request to one target, waiting for it when the budget is used up or a
-// rate limit closed the bucket, and answers how long it waited. It gives
-// up when ctx ends, and at once with a *limitedError when a rate limit
-// lasts longer than ctx may wait. A request that wakes looks again: a 429
-// that came while it waited closes the bucket for it too.
+// WaitFor takes a token for a request to one target, waiting for it when
+// the budget is used up or a rate limit closed the bucket, and answers how
+// long it waited. It gives up when ctx ends, and at once with a
+// *limitedError when a rate limit lasts longer than ctx may wait. A request
+// that wakes looks again: a 429 that came while it waited closes the bucket
+// for it too.
 //
 // Only the target's own rate limit holds it.
 func (b *bucket) WaitFor(ctx context.Context, target string) (time.Duration, error) {

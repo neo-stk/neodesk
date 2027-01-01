@@ -1,4 +1,3 @@
-// Package files holds what several packages do with files alike.
 package files
 
 import (

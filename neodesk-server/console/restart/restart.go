@@ -34,9 +34,10 @@
 //
 // A descriptor names its kind in "type". The package undoes "go-config"
 // itself (a value of the server's configuration, through the API client).
-// Every other kind is a function added with SetRollback: "connection-mode", "advanced-file", "billing-clock" and
-// "env-config" are the kinds the old console knew. A kind without a
-// function fails with "unknown_restart_rollback".
+// Every other kind is a function added with SetRollback: "connection-mode",
+// "advanced-file", "billing-clock" and "env-config" are the kinds the old
+// console knew. A kind without a function fails with
+// "unknown_restart_rollback".
 package restart
 
 import (

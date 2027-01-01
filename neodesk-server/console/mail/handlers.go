@@ -285,12 +285,12 @@ var smtpMembers = []string{"host", "port", "secure", "user", "pass", "from", "al
 // longest line a mail header may have.
 const maxFromLength = 998
 
-// RefusalPasswordRequired refuses a save that keeps the stored password while it
-// changes the host, the port or the user.
+// RefusalPasswordRequired refuses a save that keeps the stored password
+// while it changes the host, the port or the user.
 const RefusalPasswordRequired = "SMTP password is required when the host, port or user changes"
 
-// RefusalPasswordRequiredUnverified refuses a save that keeps the stored password
-// while it turns the certificate check off.
+// RefusalPasswordRequiredUnverified refuses a save that keeps the stored
+// password while it turns the certificate check off.
 const RefusalPasswordRequiredUnverified = "SMTP password is required when tls_verify is turned off"
 
 // verifies is whether settings with this tlsVerify member check the mail

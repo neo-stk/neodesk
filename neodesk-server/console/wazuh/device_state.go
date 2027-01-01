@@ -263,7 +263,8 @@ func (s *Service) stateVersion(ctx context.Context, c *Connection, cl Client) Ve
 	return v
 }
 
-// stateIntervalSlots gives a bounded share of the connection's requests per minute.
+// stateIntervalSlots gives a bounded share of the connection's requests per
+// minute.
 // Carry fractions across minute boundaries so a small budget still advances.
 func stateIntervalSlots(now time.Time, budget, share int, interval time.Duration) int {
 	index := now.UnixNano() / int64(interval)
