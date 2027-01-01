@@ -51,7 +51,7 @@ func TestWaitingDeviceJoiningInOpenModeCanStartSessions(t *testing.T) {
 
 	putOnlinePeer(srv, "OPENTGT1", "203.0.113.81", 52000, peer.ConnUDP)
 	putOnlinePeer(srv, "OPENJOIN1", "198.51.100.80", 51000, peer.ConnUDP)
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "OPENTGT1"}, udpAddr("198.51.100.80", 51000))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "OPENTGT1"}, udpAddr("198.51.100.80", 51000), peer.ConnTCP)
 	phr := resp.GetPunchHoleResponse()
 	if phr != nil && phr.Failure == pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatalf("device let in by open mode was refused as an initiator: %+v", phr)

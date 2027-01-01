@@ -122,7 +122,7 @@ func TestLoopbackClientNeedsThePanelProof(t *testing.T) {
 				t.Fatalf("without the proof: refuse reason %q, want %q", rr.RefuseReason, refuseInitiatorNotAuthorized)
 			}
 
-			rr, err = relayRequestOverTCP(t, addr, srv.PanelProof(), "TGTPROOF1")
+			rr, err = relayRequestOverTCP(t, addr, srv.PanelProofForBrowser(0, "", false, ""), "TGTPROOF1")
 			if err != nil {
 				t.Fatalf("with the proof: %v", err)
 			}
@@ -141,14 +141,14 @@ func TestPanelProofMustMatchAndComeFromTheAllowedAddresses(t *testing.T) {
 	putOnlinePeer(srv, "TGTPROOF2", "203.0.113.71", 52000, peer.ConnTCP)
 	addr := serveTCPOnLoopback(t, srv)
 
-	forged := srv.PanelProof()
+	forged := srv.PanelProofForBrowser(0, "", false, "")
 	forged[len(forged)-1] ^= 0xff
 	if rr, err := relayRequestOverTCP(t, addr, forged, "TGTPROOF2"); err == nil {
 		t.Fatalf("a wrong secret got an answer: %+v", rr)
 	}
 
 	other := New(config.DefaultConfig(), nil, nil)
-	if bytes.Equal(other.PanelProof(), srv.PanelProof()) {
+	if bytes.Equal(other.PanelProofForBrowser(0, "", false, ""), srv.PanelProofForBrowser(0, "", false, "")) {
 		t.Fatal("two servers made the same secret")
 	}
 
@@ -157,7 +157,7 @@ func TestPanelProofMustMatchAndComeFromTheAllowedAddresses(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.cfg.PanelSignalProxyCIDRs = []*net.IPNet{nets}
-	rr, err := relayRequestOverTCP(t, addr, srv.PanelProof(), "TGTPROOF2")
+	rr, err := relayRequestOverTCP(t, addr, srv.PanelProofForBrowser(0, "", false, ""), "TGTPROOF2")
 	if err != nil {
 		t.Fatalf("proof outside the addresses: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestTheRelayTicketNamesTheConsoleSession(t *testing.T) {
 	addr := serveTCPOnLoopback(t, srv)
 	first, second := strings.Repeat("a1", 16), strings.Repeat("b2", 16)
 	uuid := "panel-proof-console-session-WEBSESS01"
-	if rr, err := relayRequestOverTCPWithUUID(t, addr, srv.PanelProofForSession(9, first), "WEBSESS01", uuid); err != nil || rr.RefuseReason != "" {
+	if rr, err := relayRequestOverTCPWithUUID(t, addr, srv.PanelProofForBrowser(9, first, false, ""), "WEBSESS01", uuid); err != nil || rr.RefuseReason != "" {
 		t.Fatalf("web client with a console session: %+v, %v", rr, err)
 	}
 	if relay.AuthorizeRelayPairForSession(uuid, "panel-web-remote", "WEBSESS01", 9, second) {
@@ -216,7 +216,7 @@ func TestTheBridgeGetsTheSecretOnlyForASignedInViewerOnHTTPS(t *testing.T) {
 		if err != nil || rr.RefuseReason != "" {
 			t.Fatalf("%s: %+v, %v", c.name, rr, err)
 		}
-		if got := callerSecretOf(rr) != ""; got != c.secret {
+		if got := rr.GetNdCallerSecret() != ""; got != c.secret {
 			t.Errorf("%s: secret delivered = %v, want %v", c.name, got, c.secret)
 		}
 	}

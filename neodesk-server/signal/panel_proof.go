@@ -64,28 +64,13 @@ func newPanelProof() []byte {
 	return protowire.AppendBytes(proof, secret)
 }
 
-// PanelProof returns the frame the console's bridge of a guest writes
-// first on its TCP connection to the signal port, with the BytesCodec
-// header. Each call returns a new copy.
-func (s *Server) PanelProof() []byte { return s.PanelProofFor(0) }
-
-// PanelProofFor returns the frame the console's bridge writes first on
+// PanelProofForBrowser returns the frame the console's bridge writes first on
 // its TCP connection to the signal port, with the BytesCodec header: the
-// proof, and the account's id when userID is above 0. Each call returns a
-// new copy.
-func (s *Server) PanelProofFor(userID int64) []byte { return s.PanelProofForSession(userID, "") }
-
-// PanelProofForSession is PanelProofFor that also names the account's
-// console session (its handle); a guest (userID 0) names none, and a
-// handle of another form is left out.
-func (s *Server) PanelProofForSession(userID int64, session string) []byte {
-	return s.PanelProofForBrowser(userID, session, false, "")
-}
-
-// PanelProofForBrowser is PanelProofForSession that also says whether the
-// browser's upgrade came over HTTPS (tls), which a caller secret needs,
-// and the browser's address (clientIP, "" or one that is no address for
-// none).
+// proof, the account's id when userID is above 0 with its console session
+// (its handle; a guest names none, and a handle of another form is left out),
+// whether the browser's upgrade came over HTTPS (tls), which a caller secret
+// needs, and the browser's address (clientIP, "" or one that is no address
+// for none). Each call returns a new copy.
 func (s *Server) PanelProofForBrowser(userID int64, session string, tls bool, clientIP string) []byte {
 	payload := append([]byte(nil), s.panelProof...)
 	if userID > 0 {
@@ -129,12 +114,6 @@ func isHandle(s string) bool {
 		}
 	}
 	return true
-}
-
-// readPanelProof is readPanel without the HTTPS flag.
-func (s *Server) readPanelProof(msg *pb.RendezvousMessage) (userID int64, session string, ok bool) {
-	c, ok := s.readPanel(msg)
-	return c.userID, c.session, ok
 }
 
 // panelClaims is what a panel proof names: the account's id (0 for a
@@ -280,24 +259,21 @@ func (s *Server) panelAccount(addr *net.UDPAddr) int64 {
 	return 0
 }
 
-// operatorIP is the address of the operator of a request from raddr: the
-// browser's address the panel's connection named, "" when it named none;
-// raddr's own address for every other connection. The panel's connection
-// comes from the console, whose own address is never the operator's.
 // panelUsername is the name of the console account whose web client
 // holds the connection at raddr, "" when the proof named none or the
 // account is gone.
 func (s *Server) panelUsername(raddr *net.UDPAddr) string {
 	pc, ok := s.panelConnAt(raddr)
-	if !ok || pc.userID <= 0 || s.db == nil {
+	if !ok {
 		return ""
 	}
-	if u, err := s.db.GetUserByID(pc.userID); err == nil && u != nil {
-		return u.Username
-	}
-	return ""
+	return s.accountName(pc.userID)
 }
 
+// operatorIP is the address of the operator of a request from raddr: the
+// browser's address the panel's connection named, "" when it named none;
+// raddr's own address for every other connection. The panel's connection
+// comes from the console, whose own address is never the operator's.
 func (s *Server) operatorIP(raddr *net.UDPAddr) string {
 	if raddr == nil {
 		return ""

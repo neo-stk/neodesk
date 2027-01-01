@@ -62,8 +62,8 @@ func entry(id, addr string) *peer.Entry {
 	return &peer.Entry{
 		ID: id, UUID: []byte("uuid-" + id), PK: []byte{1, 2, 3, 4},
 		IP: addr, UDPAddr: udp(addr), NATType: 2, Serial: 5, ConnType: peer.ConnUDP,
-		LastReg: now, FirstSeen: now.Add(-time.Minute), Banned: true, LocalAddr: "192.168.1.5:21116",
-		Version: "1.4.2", RelayServer: "relay.example:21117", StatusTier: peer.StatusOnline,
+		LastReg: now, FirstSeen: now.Add(-time.Minute), Banned: true,
+		RelayServer: "relay.example:21117", StatusTier: peer.StatusOnline,
 	}
 }
 
@@ -81,9 +81,9 @@ func TestPublishLookupWithdraw(t *testing.T) {
 	}
 	if got.Owner != "pod-a" || got.IP != e.IP || got.UDPAddr.String() != e.IP || got.NATType != 2 || got.Serial != 5 ||
 		got.ConnType != peer.ConnUDP || string(got.PK) != string(e.PK) || string(got.UUID) != string(e.UUID) ||
-		!got.Banned || got.LocalAddr != e.LocalAddr || got.Version != e.Version || got.RelayServer != e.RelayServer ||
+		!got.Banned || got.RelayServer != e.RelayServer ||
 		got.StatusTier != peer.StatusOnline || got.LastReg.UnixMilli() != e.LastReg.UnixMilli() ||
-		got.FirstSeen.UnixMilli() != e.FirstSeen.UnixMilli() || got.TCPConn != nil || got.WSConn != nil {
+		got.FirstSeen.UnixMilli() != e.FirstSeen.UnixMilli() || got.WSConn != nil {
 		t.Fatalf("B read %+v", got)
 	}
 	if _, ok := a.Lookup("PEER1"); ok {

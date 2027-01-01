@@ -82,7 +82,7 @@ func TestTheCallerSecretGoesOnlyToTheInitiatorOverASecureChannel(t *testing.T) {
 			if rr == nil || rr.GetRefuseReason() != "" {
 				t.Fatalf("relay answer %v", resp)
 			}
-			got := callerSecretOf(rr)
+			got := rr.GetNdCallerSecret()
 			pair := liveHash(t, relayUUID)
 			if pair.CallerSecretHash == "" || pair.Account == 0 {
 				t.Fatalf("the ticket names account %d with hash %q, want both", pair.Account, pair.CallerSecretHash)
@@ -94,7 +94,7 @@ func TestTheCallerSecretGoesOnlyToTheInitiatorOverASecureChannel(t *testing.T) {
 				// It survives the wire: the field is in the encoded answer
 				raw, _ := proto.Marshal(resp)
 				var back pb.RendezvousMessage
-				if err := proto.Unmarshal(raw, &back); err != nil || callerSecretOf(back.GetRelayResponse()) != got {
+				if err := proto.Unmarshal(raw, &back); err != nil || back.GetRelayResponse().GetNdCallerSecret() != got {
 					t.Fatalf("the secret did not survive encoding: %v", err)
 				}
 			} else if got != "" {
@@ -175,7 +175,7 @@ func TestTheDevicesRelayResponseCarriesNoSecretOfItsOwn(t *testing.T) {
 		case <-time.After(15 * time.Second):
 			t.Fatal("nothing forwarded")
 		}
-		secret := callerSecretOf(fwd.GetRelayResponse())
+		secret := fwd.GetRelayResponse().GetNdCallerSecret()
 		pair := liveHash(t, relayUUID)
 		if secret == "chosen-by-the-device" {
 			t.Fatal("the device's secret reached the initiator")
@@ -194,11 +194,11 @@ func TestTheDevicesRelayResponseCarriesNoSecretOfItsOwn(t *testing.T) {
 func TestTheSecretNeverGoesOverUDP(t *testing.T) {
 	msg := &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{RelayResponse: &pb.RelayResponse{Uuid: "u"}}}
 	setCallerSecret(msg.GetRelayResponse(), "s3cret")
-	if callerSecretOf(msg.GetRelayResponse()) != "s3cret" {
+	if msg.GetRelayResponse().GetNdCallerSecret() != "s3cret" {
 		t.Fatal("set and read back")
 	}
 	stripCallerSecret(msg)
-	if callerSecretOf(msg.GetRelayResponse()) != "" {
+	if msg.GetRelayResponse().GetNdCallerSecret() != "" {
 		t.Fatal("strip left the secret")
 	}
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
@@ -207,7 +207,7 @@ func TestTheSecretNeverGoesOverUDP(t *testing.T) {
 	if !srv.sendUDPLocal(msg, addr) {
 		t.Fatal("send")
 	}
-	if back := readUDPRendezvous(t, recv); callerSecretOf(back.GetRelayResponse()) != "" {
+	if back := readUDPRendezvous(t, recv); back.GetRelayResponse().GetNdCallerSecret() != "" {
 		t.Fatal("the secret went out over UDP")
 	}
 }
@@ -319,7 +319,7 @@ func TestTheSecretGoesOnlyToTheConnectionThePunchCameOn(t *testing.T) {
 			case <-time.After(15 * time.Second):
 				t.Fatal("nothing forwarded")
 			}
-			secret := callerSecretOf(fwd.GetRelayResponse())
+			secret := fwd.GetRelayResponse().GetNdCallerSecret()
 			pair := liveHash(t, relayUUID)
 			if c.secret && (secret == "" || relay.CallerSecretHash(secret) != pair.CallerSecretHash) {
 				t.Fatalf("secret %q, ticket hash %q", secret, pair.CallerSecretHash)
@@ -404,7 +404,7 @@ func TestTheCallerSecretFieldHasTheBytesTheUnknownFieldHad(t *testing.T) {
 	if err := proto.Unmarshal(old, &back); err != nil {
 		t.Fatal(err)
 	}
-	if got := callerSecretOf(&back); got != "the-secret" || len(back.ProtoReflect().GetUnknown()) != 0 {
+	if got := back.GetNdCallerSecret(); got != "the-secret" || len(back.ProtoReflect().GetUnknown()) != 0 {
 		t.Fatalf("read back %q with unknown bytes %x", got, back.ProtoReflect().GetUnknown())
 	}
 	// A field 1001 of another wire type stays unknown, and clearing drops it
@@ -414,7 +414,7 @@ func TestTheCallerSecretFieldHasTheBytesTheUnknownFieldHad(t *testing.T) {
 		t.Fatal(err)
 	}
 	clearCallerSecret(&strange)
-	if len(strange.ProtoReflect().GetUnknown()) != 0 || callerSecretOf(&strange) != "" {
+	if len(strange.ProtoReflect().GetUnknown()) != 0 || strange.GetNdCallerSecret() != "" {
 		t.Fatalf("a varint field 1001 survived the clearing: %x", strange.ProtoReflect().GetUnknown())
 	}
 }

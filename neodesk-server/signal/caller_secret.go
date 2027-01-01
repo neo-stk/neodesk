@@ -39,11 +39,6 @@ func mintCallerSecret() (secret, hash string) {
 	return secret, relay.CallerSecretHash(secret)
 }
 
-// callerSecretOf is the secret a RelayResponse carries, "" for none.
-func callerSecretOf(rr *pb.RelayResponse) string {
-	return rr.GetNdCallerSecret()
-}
-
 // clearCallerSecret removes the secret from a RelayResponse. A field 1001
 // of another wire type, which the decoder keeps as an unknown field, goes
 // too; the message's other unknown fields stay.
@@ -88,9 +83,7 @@ func setCallerSecret(rr *pb.RelayResponse, secret string) {
 // channel that is not authenticated and encrypted (UDP, plain TCP or
 // WebSocket of a client).
 func stripCallerSecret(msg *pb.RendezvousMessage) {
-	if rr := msg.GetRelayResponse(); rr != nil {
-		clearCallerSecret(rr)
-	}
+	clearCallerSecret(msg.GetRelayResponse())
 }
 
 // carriesSecret reports whether a caller secret may travel on pc: a TCP

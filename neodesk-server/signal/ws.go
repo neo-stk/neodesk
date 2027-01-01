@@ -3,7 +3,6 @@ package signal
 import (
 	"context"
 	"crypto/tls"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -19,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
@@ -38,16 +38,6 @@ func wsSignalKeepAliveInterval() time.Duration {
 
 func wsSignalIdleKeepAliveDelay() time.Duration {
 	return time.Duration(atomic.LoadInt64(&wsSignalIdleKeepAliveDelayNs))
-}
-
-func setWSSignalKeepAliveInterval(d time.Duration) (old time.Duration) {
-	old = time.Duration(atomic.SwapInt64(&wsSignalKeepAliveIntervalNs, int64(d)))
-	return old
-}
-
-func setWSSignalIdleKeepAliveDelay(d time.Duration) (old time.Duration) {
-	old = time.Duration(atomic.SwapInt64(&wsSignalIdleKeepAliveDelayNs, int64(d)))
-	return old
 }
 
 // Read deadlines of the WebSocket signal port and the NAT test port. A
@@ -141,7 +131,7 @@ func (s *Server) handleWSUpgrade(w http.ResponseWriter, r *http.Request) {
 	}
 
 	remoteAddr := wsEffectiveRemoteAddr(r, s.cfg)
-	host := hostFromAddrString(remoteAddr)
+	host := clientaddr.Host(remoteAddr)
 	if !s.wsConns.acquire(host) {
 		log.Printf("[signal] WS connection from %s refused: too many open connections", remoteAddr)
 		http.Error(w, "too many connections", http.StatusServiceUnavailable)
@@ -227,13 +217,6 @@ func joinForwardedClientAddr(fwd, remoteAddr string) string {
 	return remoteAddr
 }
 
-func bindPeerWSConn(s *Server, peerID string, wsc *codec.WSConn) {
-	if peerID == "" {
-		return
-	}
-	s.peers.BindWS(peerID, wsc)
-}
-
 func isLoopbackOrigin(origin string) bool {
 	u, err := url.Parse(origin)
 	if err != nil {
@@ -289,7 +272,7 @@ func (s *Server) wsSignalLoop(wsc *codec.WSConn, secure *tcpPunchConn) {
 			resp, accepted := s.handleRegisterPeerWS(registerPeer, remoteAddr)
 			if accepted {
 				peerID = registerPeer.Id
-				bindPeerWSConn(s, peerID, wsc)
+				s.peers.BindWS(peerID, wsc)
 				s.registerWSPunchConn(remoteAddr, wsc)
 				notifyRegistered()
 			}
@@ -304,7 +287,7 @@ func (s *Server) wsSignalLoop(wsc *codec.WSConn, secure *tcpPunchConn) {
 				// An ID change comes on a connection of its own (handleRegisterPkTCP)
 				if registerPK.GetOldId() == "" && registerPkAccepted(registerPK, resp) {
 					peerID = registerPK.Id
-					bindPeerWSConn(s, peerID, wsc)
+					s.peers.BindWS(peerID, wsc)
 					s.registerWSPunchConn(remoteAddr, wsc)
 					notifyRegistered()
 				}
@@ -369,7 +352,7 @@ func (s *Server) wsSignalLoop(wsc *codec.WSConn, secure *tcpPunchConn) {
 				log.Printf("[signal] WS LocalAddr: invalid remote addr %q: %v", remoteAddr, err)
 				continue
 			}
-			s.handleLocalAddr(msg.GetLocalAddr(), fakeAddr)
+			s.completeLANAddr(msg.GetLocalAddr(), fakeAddr)
 
 		case msg.GetRelayResponse() != nil:
 			s.registerWSPunchConn(remoteAddr, wsc)
@@ -513,7 +496,7 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 	if id == "" {
 		return nil, false
 	}
-	clientHost := hostFromAddrString(remoteAddr)
+	clientHost := clientaddr.Host(remoteAddr)
 
 	if !peer.ValidID(id) {
 		log.Printf("[signal] Rejected invalid WS peer ID format: %q from %s", id, clientHost)
@@ -554,7 +537,7 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 			knownPeer = true
 		}
 	}
-	if !s.allowRegistration(clientHost, id, knownPeer) {
+	if !s.allowRegistration(clientHost, knownPeer) {
 		if knownPeer {
 			log.Printf("[signal] Rate limited WS registration from %s for peer %s", clientHost, id)
 		} else {
@@ -671,19 +654,6 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 	return registerPeerResponse(true), true
 }
 
-// sendToWSPeer sends a protobuf message to a peer connected via WebSocket.
-func (s *Server) sendToWSPeer(id string, msg *pb.RendezvousMessage) error {
-	route, found := s.peers.Route(id)
-	if !found || route.ConnType != peer.ConnWS || route.WSConn == nil {
-		return fmt.Errorf("peer %s not connected via WS", id)
-	}
-	wsc, ok := route.WSConn.(*codec.WSConn)
-	if !ok {
-		return fmt.Errorf("peer %s has invalid WS connection", id)
-	}
-	return wsc.WriteMessage(msg)
-}
-
 // sendToPeer delivers a protobuf message on the best available transport.
 // WebSocket peers stay on WS. Native peers with a UDP heartbeat address are
 // sent UDP even when ConnType was stamped TCP by RegisterPk. Returns
@@ -733,14 +703,6 @@ func (s *Server) sendToLocalPeer(id string, msg *pb.RendezvousMessage) bool {
 	if pc := s.tcpPunchConnForPeer(id); pc != nil {
 		if err := pc.writeProto(msg); err != nil {
 			log.Printf("[signal] TCP punch send to %s: %v", id, err)
-			return alsoUDP
-		}
-		return true
-	}
-
-	if entry.TCPConn != nil {
-		if err := codec.WriteRawProto(entry.TCPConn, msg); err != nil {
-			log.Printf("[signal] TCP send to %s: %v", id, err)
 			return alsoUDP
 		}
 		return true

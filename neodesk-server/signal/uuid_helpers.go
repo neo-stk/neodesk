@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/hex"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // peerUUIDFromDB converts the UUID string stored in the peers table into the
@@ -25,10 +27,7 @@ func peerUUIDFromDB(stored string) []byte {
 // relayUUIDShort returns the first eight characters of a relay uuid for log
 // lines. The uuid is client text and may be shorter.
 func relayUUIDShort(id string) string {
-	if len(id) <= 8 {
-		return id
-	}
-	return id[:8]
+	return httpx.CutBytes(id, 8)
 }
 
 func peerUUIDEqual(a, b []byte) bool {

@@ -61,7 +61,7 @@ var sessionPaths = []sessionPath{
 		srv.handlePunchHoleRequest(&pb.PunchHoleRequest{Id: target, Token: token}, initiator)
 	}},
 	{"punch hole over TCP", func(srv *Server, target, token string, initiator *net.UDPAddr) {
-		srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: target, Token: token}, initiator)
+		srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: target, Token: token}, initiator, peer.ConnTCP)
 	}},
 	{"forced relay of a UDP punch hole", func(srv *Server, target, token string, initiator *net.UDPAddr) {
 		srv.handlePunchHoleRequest(&pb.PunchHoleRequest{Id: target, Token: token, ForceRelay: true}, initiator)
@@ -260,7 +260,7 @@ func TestWebClientSessionsCarryTheAccountsFeatures(t *testing.T) {
 	srv.SetControllerFeatures(featuresOf(map[int64][]string{9: {"clipboard", "reboot"}}))
 	addr := serveTCPOnLoopback(t, srv)
 
-	if rr, err := relayRequestOverTCP(t, addr, srv.PanelProofFor(9), "WEBFEAT01"); err != nil || rr.RefuseReason != "" {
+	if rr, err := relayRequestOverTCP(t, addr, srv.PanelProofForBrowser(9, "", false, ""), "WEBFEAT01"); err != nil || rr.RefuseReason != "" {
 		t.Fatalf("account's web client: %+v, %v", rr, err)
 	}
 	want := bitsOff(pb.ControlPermissions_clipboard, pb.ControlPermissions_restart)
@@ -268,7 +268,7 @@ func TestWebClientSessionsCarryTheAccountsFeatures(t *testing.T) {
 		t.Fatalf("account's web client: control_permissions = %#x, want %#x", got.GetPermissions(), want)
 	}
 
-	if rr, err := relayRequestOverTCPWithUUID(t, addr, srv.PanelProof(), "WEBFEAT01", "panel-proof-guest-WEBFEAT01"); err != nil || rr.RefuseReason != "" {
+	if rr, err := relayRequestOverTCPWithUUID(t, addr, srv.PanelProofForBrowser(0, "", false, ""), "WEBFEAT01", "panel-proof-guest-WEBFEAT01"); err != nil || rr.RefuseReason != "" {
 		t.Fatalf("guest's web client: %+v, %v", rr, err)
 	}
 	if got := permissionsAtTarget(t, recv); got != nil {
@@ -307,11 +307,11 @@ func TestReadPanelProof(t *testing.T) {
 		ok      bool
 		session string
 	}{
-		{"guest", message(srv.PanelProof()), 0, true, ""},
-		{"account", message(srv.PanelProofFor(9)), 9, true, ""},
-		{"large account id", message(srv.PanelProofFor(1 << 40)), 1 << 40, true, ""},
-		{"account and console session", message(srv.PanelProofForSession(9, handle)), 9, true, handle},
-		{"a guest names no console session", message(srv.PanelProofForSession(0, handle)), 0, true, ""},
+		{"guest", message(srv.PanelProofForBrowser(0, "", false, "")), 0, true, ""},
+		{"account", message(srv.PanelProofForBrowser(9, "", false, "")), 9, true, ""},
+		{"large account id", message(srv.PanelProofForBrowser(1<<40, "", false, "")), 1 << 40, true, ""},
+		{"account and console session", message(srv.PanelProofForBrowser(9, handle, false, "")), 9, true, handle},
+		{"a guest names no console session", message(srv.PanelProofForBrowser(0, handle, false, "")), 0, true, ""},
 		{"console session of another form", withField(protowire.AppendBytes(protowire.AppendTag(account9, panelSessionField, protowire.BytesType), []byte("short"))), 0, false, ""},
 		{"console session before the account", withField(append(protowire.AppendBytes(protowire.AppendTag(nil, panelSessionField, protowire.BytesType), []byte(handle)), account9...)), 0, false, ""},
 		{"account 0", withField(protowire.AppendVarint(protowire.AppendTag(nil, panelAccountField, protowire.VarintType), 0)), 0, false, ""},
@@ -319,11 +319,11 @@ func TestReadPanelProof(t *testing.T) {
 		{"console session as a number", withField(protowire.AppendVarint(protowire.AppendTag(account9, panelSessionField, protowire.VarintType), 9)), 0, false, ""},
 		{"account as bytes", withField(protowire.AppendBytes(protowire.AppendTag(nil, panelAccountField, protowire.BytesType), []byte{9})), 0, false, ""},
 		{"bytes after the account", withField(append(protowire.AppendVarint(protowire.AppendTag(nil, panelAccountField, protowire.VarintType), 9), 0x08, 0x01)), 0, false, ""},
-		{"another secret", message(New(config.DefaultConfig(), nil, nil).PanelProofFor(9)), 0, false, ""},
+		{"another secret", message(New(config.DefaultConfig(), nil, nil).PanelProofForBrowser(9, "", false, "")), 0, false, ""},
 	} {
-		userID, session, ok := srv.readPanelProof(c.msg)
-		if userID != c.userID || ok != c.ok || session != c.session {
-			t.Errorf("%s: (%d, %q, %v), want (%d, %q, %v)", c.name, userID, session, ok, c.userID, c.session, c.ok)
+		got, ok := srv.readPanel(c.msg)
+		if got.userID != c.userID || ok != c.ok || got.session != c.session {
+			t.Errorf("%s: (%d, %q, %v), want (%d, %q, %v)", c.name, got.userID, got.session, ok, c.userID, c.session, c.ok)
 		}
 	}
 }
@@ -398,7 +398,7 @@ func TestARefusedSessionReachesNoDevice(t *testing.T) {
 				srv.handlePunchHoleRequest(punch, initiatorAddr)
 				answer = readUDPRendezvous(t, initiator)
 			case "punch hole over TCP":
-				answer = srv.handlePunchHoleRequestTCP(punch, initiatorAddr)
+				answer = srv.handlePunchHoleRequestTCPWithHint(punch, initiatorAddr, peer.ConnTCP)
 			case "relay over UDP":
 				srv.handleRequestRelay(relay, initiatorAddr)
 				answer = readUDPRendezvous(t, initiator)

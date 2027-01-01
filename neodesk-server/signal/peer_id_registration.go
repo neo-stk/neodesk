@@ -86,12 +86,6 @@ func (s *Server) movedByTheDevice(id string) bool {
 	return false
 }
 
-// rejectRenamedPeerRegistration is kept for call sites that only need a boolean.
-func (s *Server) rejectRenamedPeerRegistration(id, clientHost string, uuid, pk []byte) bool {
-	_, ok := s.resolveRegistrationPeerID(id, clientHost, uuid, pk)
-	return !ok
-}
-
 func renamedPeerIdentityMatches(successor *db.Peer, clientHost string, uuid, pk []byte) bool {
 	if len(pk) > 0 && len(successor.PK) > 0 && bytes.Equal(successor.PK, pk) {
 		return true

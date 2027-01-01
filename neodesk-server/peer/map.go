@@ -14,7 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 )
 
 // ConnType identifies how a peer is connected to the signal server.
@@ -60,7 +62,6 @@ type Entry struct {
 	Serial   int32        // Registration serial number
 	ConnType ConnType     // UDP, TCP, or WS
 	UDPAddr  *net.UDPAddr // For UDP peers — used to send messages back
-	TCPConn  net.Conn     // For TCP peers — persistent connection
 	WSConn   interface{}  // For WS peers — typed during WebSocket implementation
 	LastReg  time.Time    // Last RegisterPeer timestamp (heartbeat)
 	Disabled bool         // Peer is disabled (won't appear online)
@@ -71,8 +72,6 @@ type Entry struct {
 	// it registers with the stored key or an administrator approves the new
 	// one (SetKeys).
 	KeyRefused bool
-	LocalAddr  string // Peer's self-reported local address
-	Version    string // Client version string
 
 	// RelayServer is the relay endpoint this peer itself advertised (from
 	// PunchHoleSent). Recent RustDesk clients validate an incoming relay
@@ -82,7 +81,7 @@ type Entry struct {
 	RelayServer string
 
 	// Owner is "" for an entry this pod holds, and the owner pod's name for
-	// an entry read from the Directory. A remote entry has no TCPConn or
+	// an entry read from the Directory. A remote entry has no
 	// WSConn; its UDPAddr is parsed from the stored address.
 	Owner string
 
@@ -119,13 +118,9 @@ func (e *Entry) Reachable(timeout time.Duration) bool {
 	return !e.IsExpired(timeout) && !e.KeyRefused
 }
 
-// CloseConnections closes any open TCP or WebSocket connections held by this entry.
-// Safe to call multiple times; ignores nil connections and close errors.
+// CloseConnections closes the open WebSocket connection held by this entry.
+// Safe to call multiple times; ignores a nil connection and close errors.
 func (e *Entry) CloseConnections() {
-	if e.TCPConn != nil {
-		e.TCPConn.Close()
-		e.TCPConn = nil
-	}
 	if e.WSConn != nil {
 		// WSConn is interface{} — attempt to close if it implements io.Closer.
 		if closer, ok := e.WSConn.(interface{ Close() error }); ok {
@@ -136,11 +131,11 @@ func (e *Entry) CloseConnections() {
 }
 
 // ComputeStatus computes the current status tier based on missed heartbeats.
-func (e *Entry) ComputeStatus(degradedThreshold, criticalThreshold int32) Status {
-	if e.MissedBeats >= criticalThreshold {
+func (e *Entry) ComputeStatus() Status {
+	if e.MissedBeats >= config.CriticalThreshold {
 		return StatusCritical
 	}
-	if e.MissedBeats >= degradedThreshold {
+	if e.MissedBeats >= config.DegradedThreshold {
 		return StatusDegraded
 	}
 	return StatusOnline
@@ -167,8 +162,6 @@ type Snapshot struct {
 	NATType                  int32      `json:"nat_type"`
 	ConnType                 string     `json:"conn_type"`
 	Status                   Status     `json:"status"`
-	Version                  string     `json:"version,omitempty"`
-	LocalAddr                string     `json:"local_addr,omitempty"`
 	Banned                   bool       `json:"banned"`
 	Disabled                 bool       `json:"disabled"`
 	FirstSeen                httpx.Time `json:"first_seen"`
@@ -182,8 +175,8 @@ type Snapshot struct {
 }
 
 // Snapshot creates a thread-safe read-only copy of this entry.
-func (e *Entry) Snapshot(degradedThreshold, criticalThreshold int32) Snapshot {
-	status := e.ComputeStatus(degradedThreshold, criticalThreshold)
+func (e *Entry) Snapshot() Snapshot {
+	status := e.ComputeStatus()
 	uptime := e.Uptime()
 	sinceBeat := e.TimeSinceLastHeartbeat()
 
@@ -193,8 +186,6 @@ func (e *Entry) Snapshot(degradedThreshold, criticalThreshold int32) Snapshot {
 		NATType:                  e.NATType,
 		ConnType:                 e.ConnType.String(),
 		Status:                   status,
-		Version:                  e.Version,
-		LocalAddr:                e.LocalAddr,
 		Banned:                   e.Banned,
 		Disabled:                 e.Disabled,
 		FirstSeen:                httpx.TimeOf(e.FirstSeen),
@@ -313,7 +304,7 @@ func (m *Map) Put(e *Entry) *Entry {
 // identity that is already present in memory. It returns true when the key was
 // stored, or when the peer already had a key.
 func (m *Map) SetPKIfEmpty(id string, pk []byte) bool {
-	if m == nil || id == "" || len(pk) == 0 {
+	if id == "" || len(pk) == 0 {
 		return false
 	}
 	m.mu.Lock()
@@ -332,7 +323,7 @@ func (m *Map) SetPKIfEmpty(id string, pk []byte) bool {
 
 // SetRelayServer records the relay endpoint a peer itself advertised.
 func (m *Map) SetRelayServer(id, relay string) bool {
-	if m == nil || id == "" {
+	if id == "" {
 		return false
 	}
 	m.mu.Lock()
@@ -418,11 +409,7 @@ func entryEndpoint(e *Entry) (net.IP, ConnType) {
 	if e.ConnType != ConnWS && e.UDPAddr != nil {
 		return e.UDPAddr.IP, e.ConnType
 	}
-	host, _, err := net.SplitHostPort(e.IP)
-	if err != nil {
-		host = e.IP
-	}
-	return net.ParseIP(host), e.ConnType
+	return net.ParseIP(clientaddr.Host(e.IP)), e.ConnType
 }
 
 // MoveToUDP points a peer at a new UDP address, after its RegisterPk over UDP
@@ -614,7 +601,6 @@ func (m *Map) BindWS(id string, conn interface{}) bool {
 type Route struct {
 	ConnType ConnType
 	UDPAddr  *net.UDPAddr
-	TCPConn  net.Conn
 	WSConn   interface{}
 	// LastUDPAddr is the UDP address of a peer that registered over TCP a
 	// moment ago, nil otherwise (MoveToTCP).
@@ -629,7 +615,7 @@ func (m *Map) Route(id string) (Route, bool) {
 	if !ok {
 		return Route{}, false
 	}
-	r := Route{ConnType: e.ConnType, UDPAddr: e.UDPAddr, TCPConn: e.TCPConn, WSConn: e.WSConn}
+	r := Route{ConnType: e.ConnType, UDPAddr: e.UDPAddr, WSConn: e.WSConn}
 	if e.UDPAddr == nil && e.ConnType == ConnTCP && time.Now().Before(e.lastUDPUntil) {
 		r.LastUDPAddr = e.lastUDPAddr
 	}
@@ -736,15 +722,15 @@ func (m *Map) Remove(id string) *Entry {
 	return e
 }
 
-// CloseLocalConnections closes the TCP and WebSocket connections of every
-// peer this map holds, so the peers reconnect (on another pod when this
+// CloseLocalConnections closes the WebSocket connections of every peer
+// this map holds, so the peers reconnect (on another pod when this
 // one drains). The entries stay.
 func (m *Map) CloseLocalConnections() {
 	m.mu.Lock()
 	open := make([]Entry, 0, len(m.entries))
 	for _, e := range m.entries {
-		open = append(open, Entry{TCPConn: e.TCPConn, WSConn: e.WSConn})
-		e.TCPConn, e.WSConn = nil, nil
+		open = append(open, Entry{WSConn: e.WSConn})
+		e.WSConn = nil
 	}
 	m.mu.Unlock()
 	for i := range open {
@@ -811,21 +797,10 @@ func (m *Map) Count() int {
 	return len(m.entries)
 }
 
-// IDs returns a snapshot of all peer IDs currently in the map.
-func (m *Map) IDs() []string {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	ids := make([]string, 0, len(m.entries))
-	for id := range m.entries {
-		ids = append(ids, id)
-	}
-	return ids
-}
-
 // CheckHeartbeats increments missed beat counters for peers due for a status check.
 // Phase 1 collects due peer IDs under a read lock; phase 2 updates each entry
 // under a short write lock so registration traffic is not blocked for the full scan.
-func (m *Map) CheckHeartbeats(interval time.Duration, degradedThreshold, criticalThreshold int32) (degraded, critical []string) {
+func (m *Map) CheckHeartbeats(interval time.Duration) (degraded, critical []string) {
 	now := time.Now()
 
 	m.mu.RLock()
@@ -851,9 +826,9 @@ func (m *Map) CheckHeartbeats(interval time.Duration, degradedThreshold, critica
 		e.LastStatusCheck = now
 
 		if now.Sub(e.LastReg) > interval {
-			oldStatus := e.ComputeStatus(degradedThreshold, criticalThreshold)
+			oldStatus := e.ComputeStatus()
 			e.MissedBeats++
-			newStatus := e.ComputeStatus(degradedThreshold, criticalThreshold)
+			newStatus := e.ComputeStatus()
 
 			if newStatus != oldStatus {
 				switch newStatus {
@@ -968,12 +943,12 @@ func (m *Map) OnlineStates(ids []string, timeout time.Duration) []byte {
 }
 
 // GetStats computes aggregate statistics for all peers in the map.
-func (m *Map) GetStats(degradedThreshold, criticalThreshold int32) Stats {
-	return m.GetStatsOf(degradedThreshold, criticalThreshold, func(string) bool { return true })
+func (m *Map) GetStats() Stats {
+	return m.GetStatsOf(func(string) bool { return true })
 }
 
 // GetStatsOf is GetStats for the peers that counts names.
-func (m *Map) GetStatsOf(degradedThreshold, criticalThreshold int32, counts func(id string) bool) Stats {
+func (m *Map) GetStatsOf(counts func(id string) bool) Stats {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -985,7 +960,7 @@ func (m *Map) GetStatsOf(degradedThreshold, criticalThreshold int32, counts func
 			continue
 		}
 		s.Total++
-		status := e.ComputeStatus(degradedThreshold, criticalThreshold)
+		status := e.ComputeStatus()
 		switch status {
 		case StatusOnline:
 			s.Online++
@@ -1024,24 +999,24 @@ func (m *Map) GetStatsOf(degradedThreshold, criticalThreshold int32, counts func
 }
 
 // GetSnapshot returns a thread-safe snapshot of a specific peer.
-func (m *Map) GetSnapshot(id string, degradedThreshold, criticalThreshold int32) (Snapshot, bool) {
+func (m *Map) GetSnapshot(id string) (Snapshot, bool) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	e, ok := m.entries[id]
 	if !ok {
 		return Snapshot{}, false
 	}
-	return e.Snapshot(degradedThreshold, criticalThreshold), true
+	return e.Snapshot(), true
 }
 
 // GetAllSnapshots returns thread-safe snapshots of all peers.
-func (m *Map) GetAllSnapshots(degradedThreshold, criticalThreshold int32) []Snapshot {
+func (m *Map) GetAllSnapshots() []Snapshot {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	snapshots := make([]Snapshot, 0, len(m.entries))
 	for _, e := range m.entries {
-		snapshots = append(snapshots, e.Snapshot(degradedThreshold, criticalThreshold))
+		snapshots = append(snapshots, e.Snapshot())
 	}
 	return snapshots
 }
@@ -1167,11 +1142,7 @@ func findByIP(entries map[string]*Entry, ip net.IP) *Entry {
 		if e.UDPAddr != nil || e.IP == "" {
 			continue
 		}
-		host, _, err := net.SplitHostPort(e.IP)
-		if err != nil {
-			host = e.IP
-		}
-		if parsed := net.ParseIP(host); parsed != nil && parsed.Equal(ip) {
+		if parsed := net.ParseIP(clientaddr.Host(e.IP)); parsed != nil && parsed.Equal(ip) {
 			return e
 		}
 	}
@@ -1205,43 +1176,6 @@ func (m *Map) FindAllByIP(ip net.IP) []*Entry {
 	return append(out, m.remoteByIP(ds, ip)...)
 }
 
-// FindWSByIP returns a copy of the first WebSocket peer whose public IP matches.
-func (m *Map) FindWSByIP(ip net.IP) *Entry {
-	if ip == nil {
-		return nil
-	}
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	for _, e := range m.entries {
-		if e.ConnType != ConnWS || e.WSConn == nil {
-			continue
-		}
-		if peerEntryMatchesIP(e, ip) {
-			return e.clone()
-		}
-	}
-	return nil
-}
-
-// CountWSByIP returns how many WebSocket peers share the given public IP.
-func (m *Map) CountWSByIP(ip net.IP) int {
-	if ip == nil {
-		return 0
-	}
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	n := 0
-	for _, e := range m.entries {
-		if e.ConnType != ConnWS || e.WSConn == nil {
-			continue
-		}
-		if peerEntryMatchesIP(e, ip) {
-			n++
-		}
-	}
-	return n
-}
-
 func peerEntryMatchesIP(e *Entry, ip net.IP) bool {
 	if e == nil || ip == nil {
 		return false
@@ -1252,10 +1186,6 @@ func peerEntryMatchesIP(e *Entry, ip net.IP) bool {
 	if e.IP == "" {
 		return false
 	}
-	host, _, err := net.SplitHostPort(e.IP)
-	if err != nil {
-		host = e.IP
-	}
-	parsed := net.ParseIP(host)
+	parsed := net.ParseIP(clientaddr.Host(e.IP))
 	return parsed != nil && parsed.Equal(ip)
 }

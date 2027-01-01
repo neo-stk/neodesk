@@ -61,7 +61,7 @@ func TestPunchHoleWithoutTheServerKeyIsRefused(t *testing.T) {
 		"no key":               "",
 		"the key with a typo":  typoIn(key),
 	} {
-		resp := srv.handlePunchHoleRequestTCP(keyedPunch(licence), from)
+		resp := srv.handlePunchHoleRequestTCPWithHint(keyedPunch(licence), from, peer.ConnTCP)
 		if failure, ok := punchFailure(resp); !ok || failure != pb.PunchHoleResponse_LICENSE_MISMATCH {
 			t.Errorf("%s over TCP: %+v, want LICENSE_MISMATCH", name, resp)
 		}
@@ -81,7 +81,7 @@ func TestPunchHoleWithoutTheServerKeyIsRefused(t *testing.T) {
 func TestPunchHoleWithTheServerKeyGoesThrough(t *testing.T) {
 	srv, key := keyCheckServer(t, true)
 	for _, licence := range []string{key, " " + key + "\n"} {
-		resp := srv.handlePunchHoleRequestTCP(keyedPunch(licence), udpAddr("203.0.113.70", 51000))
+		resp := srv.handlePunchHoleRequestTCPWithHint(keyedPunch(licence), udpAddr("203.0.113.70", 51000), peer.ConnTCP)
 		if failure, ok := punchFailure(resp); ok && failure == pb.PunchHoleResponse_LICENSE_MISMATCH {
 			t.Fatalf("the server's key %q is refused", licence)
 		}
@@ -96,7 +96,7 @@ func TestAnUpgradedInstallKeepsItsKeylessDevices(t *testing.T) {
 	srv, _ := keyCheckServer(t, false)
 	from := udpAddr("203.0.113.70", 51000)
 	for _, licence := range []string{"", "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw="} {
-		resp := srv.handlePunchHoleRequestTCP(keyedPunch(licence), from)
+		resp := srv.handlePunchHoleRequestTCPWithHint(keyedPunch(licence), from, peer.ConnTCP)
 		if failure, ok := punchFailure(resp); ok && failure == pb.PunchHoleResponse_LICENSE_MISMATCH {
 			t.Fatalf("key %q refused on an upgraded install", licence)
 		}
@@ -106,7 +106,7 @@ func TestAnUpgradedInstallKeepsItsKeylessDevices(t *testing.T) {
 	}
 
 	srv.cfg.SetServerKeyCheck(true)
-	if failure, ok := punchFailure(srv.handlePunchHoleRequestTCP(keyedPunch(""), from)); !ok || failure != pb.PunchHoleResponse_LICENSE_MISMATCH {
+	if failure, ok := punchFailure(srv.handlePunchHoleRequestTCPWithHint(keyedPunch(""), from, peer.ConnTCP)); !ok || failure != pb.PunchHoleResponse_LICENSE_MISMATCH {
 		t.Error("turned on, a request without the key still goes through")
 	}
 }
@@ -120,7 +120,7 @@ func TestTheConsoleWebClientIsNotCheckedForTheKey(t *testing.T) {
 		t.Fatalf("the panel's punch-hole request is refused: %v", failure)
 	}
 	// Without the proof the same request is refused
-	if failure, ok := punchFailure(srv.handlePunchHoleRequestTCP(keyedPunch(""), udpAddr("127.0.0.1", 51000))); !ok || failure != pb.PunchHoleResponse_LICENSE_MISMATCH {
+	if failure, ok := punchFailure(srv.handlePunchHoleRequestTCPWithHint(keyedPunch(""), udpAddr("127.0.0.1", 51000), peer.ConnTCP)); !ok || failure != pb.PunchHoleResponse_LICENSE_MISMATCH {
 		t.Error("a loopback request without the panel proof is not checked")
 	}
 }

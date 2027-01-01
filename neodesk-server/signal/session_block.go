@@ -13,7 +13,7 @@ import (
 // offline, and for a blocked or an unverified device the reason too
 // (other_failure, which clients show), so the viewer says why on every path.
 func punchHoleRefused(reason string) *pb.RendezvousMessage {
-	msg := punchHoleOfflineResponse()
+	msg := punchHoleFailureResponse(pb.PunchHoleResponse_OFFLINE)
 	if reason == refuseDeviceBlocked || reason == refuseDeviceUnverified {
 		msg.GetPunchHoleResponse().OtherFailure = reason
 	}

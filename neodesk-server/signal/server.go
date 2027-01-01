@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -1000,11 +1001,6 @@ func (s *Server) logAndCheckKeepAlive(msg *pb.RendezvousMessage, addrKey string,
 		log.Printf("[signal] TCP msg from %s%s: HttpProxyRequest (method=%q path=%q)", addrKey, tag, req.GetMethod(), proxyPathForLog(req.GetPath()))
 	case msg.GetIceCandidate() != nil:
 		log.Printf("[signal] TCP msg from %s%s: IceCandidate (target=%q)", addrKey, tag, msg.GetIceCandidate().GetId())
-	case msg.GetPunchHoleRequest() != nil:
-		phr := msg.GetPunchHoleRequest()
-		if phr.GetWebrtcSdpOffer() != "" {
-			log.Printf("[signal] TCP msg from %s%s: PunchHoleRequest with WebRTC offer (%d bytes)", addrKey, tag, len(phr.GetWebrtcSdpOffer()))
-		}
 	default:
 		log.Printf("[signal] TCP msg from %s%s: unhandled type %T", addrKey, tag, msg.Union)
 	}
@@ -1098,15 +1094,11 @@ func (s *Server) unregisterWSPunchConn(addr string, wsc *codec.WSConn) {
 		return
 	}
 	key := normalizeAddrKey(addr)
-	if val, ok := s.wsPunchConns.Load(key); ok {
-		if existing, ok := val.(*codec.WSConn); ok && existing == wsc {
-			s.wsPunchConns.Delete(key)
-		}
-	}
+	s.wsPunchConns.CompareAndDelete(key, wsc)
 }
 
 // forwardToWSInitiator delivers msg to a WebSocket initiator using the exact
-// ip:port key first. Falls back to FindWSByIP only when exactly one WS peer
+// ip:port key first. Falls back to OnlyWSPeerAt only when exactly one WS peer
 // shares that IP (legacy register-only sessions).
 func (s *Server) forwardToWSInitiator(initiatorAddr string, msg *pb.RendezvousMessage) bool {
 	// A caller secret goes only to the connection its request came on
@@ -1130,11 +1122,7 @@ func (s *Server) forwardToWSInitiator(initiatorAddr string, msg *pb.RendezvousMe
 		return true
 	}
 
-	host, _, err := net.SplitHostPort(normAddr)
-	if err != nil {
-		host = normAddr
-	}
-	ip := net.ParseIP(host)
+	ip := net.ParseIP(clientaddr.Host(normAddr))
 	if ip == nil {
 		return false
 	}
@@ -1163,7 +1151,7 @@ func (s *Server) serveNAT() {
 	defer s.wg.Done()
 
 	config.ServeConns(s.ctx, s.natLn, "[signal] NAT", func(conn net.Conn) {
-		host := hostFromAddrString(conn.RemoteAddr().String())
+		host := clientaddr.Host(conn.RemoteAddr().String())
 		if !s.natConns.acquire(host) {
 			conn.Close()
 			return
@@ -1220,11 +1208,7 @@ func (s *Server) heartbeatCleaner() {
 		case <-ticker.C:
 			s.pruneUDPSeen(time.Now())
 			// Phase 1: Check heartbeats and transition status tiers
-			degraded, critical := s.peers.CheckHeartbeats(
-				config.HeartbeatExpected,
-				config.DegradedThreshold,
-				config.CriticalThreshold,
-			)
+			degraded, critical := s.peers.CheckHeartbeats(config.HeartbeatExpected)
 
 			// Update database for peers that transitioned to DEGRADED
 			if len(degraded) > 0 {
@@ -1462,14 +1446,12 @@ func (s *Server) storePendingRelayFor(targetID string, correlationAddr, advertis
 	}
 	key := pendingRelayKey(targetID, correlationAddr)
 	entry := &pendingUUID{
-		uuid:            uuid,
-		targetID:        targetID,
-		initiatorID:     initiatorID,
-		correlationAddr: "",
-		advertisedAddr:  "",
-		createdAt:       time.Now(),
-		account:         account,
-		consoleSession:  consoleSession,
+		uuid:           uuid,
+		targetID:       targetID,
+		initiatorID:    initiatorID,
+		createdAt:      time.Now(),
+		account:        account,
+		consoleSession: consoleSession,
 	}
 	if from.carriesSecret() {
 		entry.secretConn = from
@@ -1489,12 +1471,6 @@ func (s *Server) storePendingRelayFor(targetID string, correlationAddr, advertis
 			}
 			if entry.initiatorID == "" {
 				entry.initiatorID = old.initiatorID
-			}
-			if entry.targetID == "" {
-				entry.targetID = old.targetID
-			}
-			if entry.correlationAddr == "" {
-				entry.correlationAddr = old.correlationAddr
 			}
 			if entry.advertisedAddr == "" {
 				entry.advertisedAddr = old.advertisedAddr
@@ -1608,10 +1584,8 @@ func (s *Server) maybeWarnSharedNATRelayDisabled() {
 		var ip string
 		if e.UDPAddr != nil && e.UDPAddr.IP != nil {
 			ip = e.UDPAddr.IP.String()
-		} else if host, _, err := net.SplitHostPort(e.IP); err == nil {
-			ip = host
-		} else if e.IP != "" {
-			ip = e.IP
+		} else {
+			ip = clientaddr.Host(e.IP)
 		}
 		if ip != "" {
 			counts[ip]++

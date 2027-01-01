@@ -228,7 +228,7 @@ func TestBanWritesThePeerUnderTheMapLock(t *testing.T) {
 			case <-done:
 				return
 			default:
-				srv.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)
+				srv.peers.GetStats()
 			}
 		}
 	}()
@@ -241,7 +241,7 @@ func TestBanWritesThePeerUnderTheMapLock(t *testing.T) {
 	if !strings.Contains(resp, "banned") {
 		t.Fatalf("ban answered %q", resp)
 	}
-	if snap, ok := srv.peers.GetSnapshot("LOCKBAN1", config.DegradedThreshold, config.CriticalThreshold); !ok || !snap.Banned {
+	if snap, ok := srv.peers.GetSnapshot("LOCKBAN1"); !ok || !snap.Banned {
 		t.Fatalf("live peer after ban: %+v", snap)
 	}
 }

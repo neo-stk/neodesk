@@ -169,7 +169,7 @@ func TestEveryRelayCallSiteUsesTheSiteNode(t *testing.T) {
 
 	t.Run("tcp punch hole", func(t *testing.T) {
 		f := newSiteFixture(t, nil)
-		resp := f.srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "SITETGT1", ForceRelay: true}, f.iniA)
+		resp := f.srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "SITETGT1", ForceRelay: true}, f.iniA, peer.ConnTCP)
 		if got := resp.GetPunchHoleResponse().GetRelayServer(); got != nodeInitiatorAddr {
 			t.Fatalf("initiator told relay %q, want %q (response %v)", got, nodeInitiatorAddr, resp)
 		}

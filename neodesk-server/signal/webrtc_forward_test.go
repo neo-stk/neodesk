@@ -25,11 +25,11 @@ func TestHandlePunchHoleRequestTCPForwardsWebRTCSDPOffer(t *testing.T) {
 
 	const offer = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"
 
-	srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{
+	srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{
 		Id:             "WSRTCTG01",
 		WebrtcSdpOffer: offer,
 		SwitchCode:     "SW1",
-	}, udpAddr("203.0.113.61", 51000))
+	}, udpAddr("203.0.113.61", 51000), peer.ConnTCP)
 
 	msg := readUDPRendezvous(t, recv)
 	ph := msg.GetPunchHole()

@@ -150,7 +150,7 @@ func TestLANExchangeStopsForABlockedDevice(t *testing.T) {
 	}
 	setBlocked(t, database, "LANBLOCK1", true)
 	srv.forgetBlock("LANBLOCK1")
-	srv.handleLocalAddr(&pb.LocalAddr{Id: "LANBLOCK1", SocketAddr: fetch.SocketAddr,
+	srv.completeLANAddr(&pb.LocalAddr{Id: "LANBLOCK1", SocketAddr: fetch.SocketAddr,
 		LocalAddr: cryptopkg.EncodeAddr(udpAddr("192.168.1.30", 54321))}, targetAddr)
 	if err := initiatorConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
 		t.Fatal(err)

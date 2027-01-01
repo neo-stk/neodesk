@@ -47,7 +47,7 @@ func TestNativeLANExchangeReturnsPunchHoleResponse(t *testing.T) {
 
 	localAddr := cryptopkg.EncodeAddr(udpAddr("192.168.1.20", 54321))
 	localAddrV6 := cryptopkg.EncodeAddr(udpAddr("fd00::20", 54322))
-	srv.handleLocalAddr(&pb.LocalAddr{
+	srv.completeLANAddr(&pb.LocalAddr{
 		Id:           "LANTARGET481",
 		SocketAddr:   fetch.SocketAddr,
 		LocalAddr:    localAddr,
@@ -90,10 +90,10 @@ func TestNativeLANExchangeForwardsResponseToTCPInitiator(t *testing.T) {
 		peerID:    "LANINITTCP481",
 	})
 
-	if response := srv.handlePunchHoleRequestTCP(
+	if response := srv.handlePunchHoleRequestTCPWithHint(
 		&pb.PunchHoleRequest{Id: "LANTARGETTCP481"},
 		initiatorAddr,
-	); response != nil {
+		peer.ConnTCP); response != nil {
 		t.Fatalf("LAN response must be asynchronous, got %+v", response)
 	}
 
@@ -112,7 +112,7 @@ func TestNativeLANExchangeForwardsResponseToTCPInitiator(t *testing.T) {
 			err error
 		}{msg: msg, err: err}
 	}()
-	srv.handleLocalAddr(&pb.LocalAddr{
+	srv.completeLANAddr(&pb.LocalAddr{
 		Id:         "LANTARGETTCP481",
 		SocketAddr: fetch.SocketAddr,
 		LocalAddr:  cryptopkg.EncodeAddr(udpAddr("192.168.1.30", 54323)),
@@ -141,7 +141,7 @@ func TestLANExchangeRejectsUnexpectedSourceAndUnsolicitedResponse(t *testing.T) 
 	fetch := readUDPRendezvous(t, targetRecv).GetFetchLocalAddr()
 	local := cryptopkg.EncodeAddr(udpAddr("192.168.1.40", 54324))
 
-	srv.handleLocalAddr(&pb.LocalAddr{
+	srv.completeLANAddr(&pb.LocalAddr{
 		Id:         "LANTARGETSEC481",
 		SocketAddr: fetch.SocketAddr,
 		LocalAddr:  local,
@@ -153,7 +153,7 @@ func TestLANExchangeRejectsUnexpectedSourceAndUnsolicitedResponse(t *testing.T) 
 		t.Fatal("unexpected source completed LAN exchange")
 	}
 
-	srv.handleLocalAddr(&pb.LocalAddr{
+	srv.completeLANAddr(&pb.LocalAddr{
 		Id:         "UNKNOWN-LAN-TARGET",
 		SocketAddr: fetch.SocketAddr,
 		LocalAddr:  local,
@@ -248,12 +248,12 @@ func TestLANExchangeKeepsParallelInitiatorsSeparate(t *testing.T) {
 		t.Fatal("parallel initiator endpoints were not distinct")
 	}
 
-	srv.handleLocalAddr(&pb.LocalAddr{
+	srv.completeLANAddr(&pb.LocalAddr{
 		Id:         targetID,
 		SocketAddr: fetchA.SocketAddr,
 		LocalAddr:  cryptopkg.EncodeAddr(udpAddr("192.168.1.51", 54351)),
 	}, targetAddr)
-	srv.handleLocalAddr(&pb.LocalAddr{
+	srv.completeLANAddr(&pb.LocalAddr{
 		Id:         targetID,
 		SocketAddr: fetchB.SocketAddr,
 		LocalAddr:  cryptopkg.EncodeAddr(udpAddr("192.168.1.52", 54352)),

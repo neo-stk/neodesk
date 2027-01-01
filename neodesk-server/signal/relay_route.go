@@ -48,8 +48,6 @@ const (
 	viaCentral = "central"
 	// viaLAN is the server's own relay at its LAN address.
 	viaLAN = "lan"
-	// viaNodePrefix starts the Via of a relay node route: "node:<id>".
-	viaNodePrefix = "node:"
 )
 
 // relayRouteRequest is what chooseRelay picks a route from.

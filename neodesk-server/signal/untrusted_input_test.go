@@ -174,7 +174,7 @@ func TestInvalidTargetIDIsRefusedBeforeAudit(t *testing.T) {
 	srv.SetAuditLogger(logger)
 	forged := "VICTIM\n2026/11/21 [audit] peer_banned"
 
-	resp := srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: forged}, udpAddr("198.51.100.20", 5000))
+	resp := srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: forged}, udpAddr("198.51.100.20", 5000), peer.ConnTCP)
 	if phr := resp.GetPunchHoleResponse(); phr == nil || phr.Failure != pb.PunchHoleResponse_ID_NOT_EXIST {
 		t.Fatalf("PunchHole for an invalid id: got %+v, want ID_NOT_EXIST", resp)
 	}
@@ -197,12 +197,12 @@ func TestRefusalsAreAuditedOncePerAddress(t *testing.T) {
 	putOnlinePeer(srv, "FLOODTGT1", "203.0.113.94", 52000, peer.ConnUDP)
 
 	for i := 0; i < 50; i++ {
-		srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "FLOODTGT1"}, udpAddr("198.51.100.21", 5000+i))
+		srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "FLOODTGT1"}, udpAddr("198.51.100.21", 5000+i), peer.ConnTCP)
 	}
 	if got := len(logger.RecentByAction(audit.ActionConnectionDenied, 100)); got != 1 {
 		t.Fatalf("50 refused requests from one address wrote %d audit events, want 1", got)
 	}
-	srv.handlePunchHoleRequestTCP(&pb.PunchHoleRequest{Id: "FLOODTGT1"}, udpAddr("198.51.100.22", 5000))
+	srv.handlePunchHoleRequestTCPWithHint(&pb.PunchHoleRequest{Id: "FLOODTGT1"}, udpAddr("198.51.100.22", 5000), peer.ConnTCP)
 	if got := len(logger.RecentByAction(audit.ActionConnectionDenied, 100)); got != 2 {
 		t.Fatalf("a refusal from another address: %d audit events, want 2", got)
 	}
@@ -252,7 +252,7 @@ func TestIceCandidateFromStrangerIsNotForwarded(t *testing.T) {
 	recv, targetAddr := attachTestUDPPair(t, srv)
 	putOnlinePeer(srv, "ICETGT001", targetAddr.IP.String(), targetAddr.Port, peer.ConnUDP)
 
-	srv.handleMessage(iceCandidateTo("ICETGT001"), &net.TCPAddr{IP: net.ParseIP("198.51.100.24"), Port: 5000})
+	srv.dispatchFrom(iceCandidateTo("ICETGT001"), &net.TCPAddr{IP: net.ParseIP("198.51.100.24"), Port: 5000}, nil)
 
 	expectNoUDP(t, recv, "IceCandidate from a stranger")
 }
@@ -264,7 +264,7 @@ func TestIceCandidateBetweenPunchEndsIsForwarded(t *testing.T) {
 	putOnlinePeer(srv, "ICETGT002", peerAddr.IP.String(), peerAddr.Port, peer.ConnUDP)
 	srv.storePendingUUID("ICETGT002", udpAddr("198.51.100.25", 5000), "", "ICEINI002")
 
-	srv.handleMessage(iceCandidateTo("ICETGT002"), initiator)
+	srv.dispatchFrom(iceCandidateTo("ICETGT002"), initiator, nil)
 	if readUDPRendezvous(t, recv).GetIceCandidate() == nil {
 		t.Fatal("the initiator's candidate did not reach the target")
 	}
@@ -278,7 +278,7 @@ func TestIceCandidateBetweenPunchEndsIsForwarded(t *testing.T) {
 	targetEntry.UDPAddr = udpAddr("203.0.113.96", 40000)
 	targetEntry.IP = "203.0.113.96:40000"
 	srv.peers.Put(targetEntry)
-	srv.handleMessage(iceCandidateTo("ICEINI002"), &net.TCPAddr{IP: net.ParseIP("203.0.113.96"), Port: 40000})
+	srv.dispatchFrom(iceCandidateTo("ICEINI002"), &net.TCPAddr{IP: net.ParseIP("203.0.113.96"), Port: 40000}, nil)
 	if readUDPRendezvous(t, recv).GetIceCandidate() == nil {
 		t.Fatal("the target's candidate did not reach the initiator")
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/clientaddr"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
@@ -135,7 +136,7 @@ func TestNewRegistrationAsksForAFreshProof(t *testing.T) {
 		{"a restart over WebSocket", func() { srv.peers.Remove(id) }, ws("198.51.100.91:50000"), true},
 	} {
 		// where the device is now stays its stored address
-		if err := database.UpdatePeerStatus(id, "ONLINE", hostFromAddrString(srv.peers.Get(id).IP), "signal"); err != nil {
+		if err := database.UpdatePeerStatus(id, "ONLINE", clientaddr.Host(srv.peers.Get(id).IP), "signal"); err != nil {
 			t.Fatal(err)
 		}
 		setVerified(t, database, id)

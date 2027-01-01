@@ -48,7 +48,7 @@ func TestWSSignalRustDeskKeepAlive(t *testing.T) {
 	if resp.GetRegisterPkResponse() == nil {
 		t.Fatalf("expected RegisterPkResponse, got: %v", resp)
 	}
-	beforeKeepAlive, ok := srv.PeerMap().GetSnapshot("WSKEEP1", config.DegradedThreshold, config.CriticalThreshold)
+	beforeKeepAlive, ok := srv.PeerMap().GetSnapshot("WSKEEP1")
 	if !ok {
 		t.Fatal("expected WSKEEP1 to be registered")
 	}
@@ -81,7 +81,7 @@ func TestWSSignalRustDeskKeepAlive(t *testing.T) {
 	if resp.GetHc() == nil || resp.GetHc().Token != "after-keepalive" {
 		t.Fatalf("expected HealthCheck response after keepalive, got: %v", resp)
 	}
-	afterKeepAlive, ok := srv.PeerMap().GetSnapshot("WSKEEP1", config.DegradedThreshold, config.CriticalThreshold)
+	afterKeepAlive, ok := srv.PeerMap().GetSnapshot("WSKEEP1")
 	if !ok {
 		t.Fatal("expected WSKEEP1 to remain registered after keepalive")
 	}
@@ -603,8 +603,8 @@ func TestWSPunchHoleSentExactPortNotSiblingNAT(t *testing.T) {
 	if hostA != "203.0.113.88" || hostB != "203.0.113.88" {
 		t.Fatalf("want shared public IP, got A=%q B=%q", peerA.IP, peerB.IP)
 	}
-	if srv.PeerMap().CountWSByIP(net.ParseIP("203.0.113.88")) != 2 {
-		t.Fatal("CountWSByIP should be 2")
+	if srv.PeerMap().CountByIP(net.ParseIP("203.0.113.88")) != 2 {
+		t.Fatal("CountByIP should be 2")
 	}
 
 	initiatorAddr, err := net.ResolveUDPAddr("udp", peerA.IP)
