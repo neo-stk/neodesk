@@ -622,6 +622,50 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  # Every Go test has a result: compares what the shards measured with the
+  # tests of the source, so a plan that leaves one out does not pass
+  go-test-results:
+    needs: [changes, go-test]
+    if: "!cancelled() && needs.changes.outputs.go == 'true'"
+    name: go test results
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: neodesk-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: neodesk-server/go.mod
+          cache: false
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ hashFiles('neodesk-server/go.sum') }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: test-times-*
+          path: ${{ runner.temp }}/times
+
+      - name: Compare the results with the tests of the source
+        env:
+          TESTS: ${{ needs.changes.outputs.tests }}
+          RACE: ${{ needs.changes.outputs.race }}
+        run: |
+          go build -o "$RUNNER_TEMP/repotool" ./cmd/repotool
+          jq -r '[.include[] | select(.one_conn | not) | {set, shards, select}] | unique[] | "\(.set) \(.shards) \(.select // "")"' <<< "$TESTS" > "$RUNNER_TEMP/sets"
+          cat "$RUNNER_TEMP/sets"
+          failed=0
+          while read -r set shards select; do
+            "$RUNNER_TEMP/repotool" test-shards check --set "$set" --shards "$shards" ${select:+"$select"} \
+              --results "$RUNNER_TEMP/times" -- $RACE || failed=1
+          done < "$RUNNER_TEMP/sets"
+          exit "$failed"
+
   # Builds every test binary, with and without the race detector, in the
   # nightly run on main and saves them as the build cache the shards of
   # the day start from. Caches saved by a pull request reach only that
@@ -1441,7 +1485,7 @@ jobs:
   # Green when every part that ran passed; parts the change did not touch
   # are skipped and count as passed
   passed:
-    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-cache, shared-state, web-lint, web-unit, build, contract, e2e, e2e-fresh, e2e-targets, cdap, contrib, wazuh, wazuh-cluster, source-archive, vm-image]
+    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-results, go-test-cache, shared-state, web-lint, web-unit, build, contract, e2e, e2e-fresh, e2e-targets, cdap, contrib, wazuh, wazuh-cluster, source-archive, vm-image]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

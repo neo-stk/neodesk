@@ -563,6 +563,67 @@ func TestPostgresPackagesHoldTheOnesThatOpenPostgres(t *testing.T) {
 }
 
 // A part that hangs is named with the test it is in (#961).
+// A run is complete when every test of the source has a result from one of
+// its shards, and the shards had the same plan: a test cut by its subtests
+// has a result when only some of them ran.
+func TestCheckFindsWhatNoShardRan(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(testTimesFile, `{"sets":{}}`)
+	write("m/go.mod", "module example.com/m\n\ngo 1.22\n")
+	write("m/a/a_test.go", "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n")
+	write("m/b/b_test.go", "package b\n\nimport \"testing\"\n\nfunc TestC(t *testing.T) {}\n")
+	write("m/b/race_test.go", "//go:build race\n\npackage b\n\nimport \"testing\"\n\nfunc TestUnderRace(t *testing.T) {}\n")
+	shard := func(k int, plan, pkgs string) {
+		t.Helper()
+		write(fmt.Sprintf("times/test-times-s-%d/test-times.json", k), `{"plan":"`+plan+`","sets":{"s":{`+pkgs+`}}}`)
+	}
+	check := func(flags ...string) (int, string) {
+		var out bytes.Buffer
+		code := testShards(root, append([]string{"check", "--set", "s", "--shards", "2", "--dir", "m", "--results", filepath.Join(root, "times")}, flags...), &out, &out)
+		return code, out.String()
+	}
+	const a, b, c = `"./a":{"tests":{"TestA":1}}`, `"./a":{"tests":{"TestB":0}}`, `"./b":{"tests":{"TestC":1}}`
+	shard(1, "x", a+","+c)
+	shard(2, "x", b)
+	if code, out := check(); code != 0 || !strings.Contains(out, "all 3 tests have a result") {
+		t.Errorf("a complete run: exit %d, %s", code, out)
+	}
+	if code, out := check("--", "-race"); code != 1 || !strings.Contains(out, "./b: TestUnderRace") {
+		t.Errorf("a test that is only there with -race has no result: exit %d, %s", code, out)
+	}
+	shard(2, "x", c)
+	if code, out := check(); code != 1 || !strings.Contains(out, "./a: TestB\n") || !strings.Contains(out, "1 of the 3 tests") {
+		t.Errorf("a test without a result: exit %d, %s", code, out)
+	}
+	shard(1, "x", a+`,"./a2":{}`)
+	shard(2, "x", b)
+	if code, out := check(); code != 1 || !strings.Contains(out, "./b: none of its 1 tests") {
+		t.Errorf("a package without a result: exit %d, %s", code, out)
+	}
+	shard(1, "x", a+","+c)
+	shard(2, "y", b)
+	if code, out := check(); code != 1 || !strings.Contains(out, "2 different plans") {
+		t.Errorf("shards with different plans: exit %d, %s", code, out)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "times", "test-times-s-2")); err != nil {
+		t.Fatal(err)
+	}
+	shard(1, "x", a+","+b+","+c)
+	if code, out := check(); code != 1 || !strings.Contains(out, "no results of shard 2 of 2") {
+		t.Errorf("a shard that wrote nothing: exit %d, %s", code, out)
+	}
+}
+
 func TestOutputNamesWhatStillRuns(t *testing.T) {
 	var buf bytes.Buffer
 	o := newTestOutput(&buf, "example.com/m")
