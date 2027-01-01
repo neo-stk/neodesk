@@ -121,6 +121,26 @@ func TestTheImpersonationCookieAloneIsWorthNothing(t *testing.T) {
 	}
 }
 
+// The cookie belongs to the admin's session that opened the view: in
+// another browser it opens nothing, whether another admin or the same one
+// is signed in there, and the view ends.
+func TestTheImpersonationCookieNeedsTheSessionThatOpenedIt(t *testing.T) {
+	for _, role := range []string{"global_admin", "super_admin"} {
+		t.Run(role, func(t *testing.T) {
+			w, _ := newWorld(t, options{})
+			a := start(t, w, "super_admin", idOperator)
+			other := w.As(role)
+			other.SetCookie(impCookie, a.Cookie(impCookie))
+			if name, res := whoAmI(t, other); name != "" || res.Status != http.StatusConflict || code(t, res) != "impersonation_ended" {
+				t.Fatalf("in another browser: %q %d %s", name, res.Status, res.Body)
+			}
+			if active, _, _ := impRow(t, w, idOperator); active {
+				t.Error("the impersonation is still active")
+			}
+		})
+	}
+}
+
 // Stopping returns the browser to the admin's own session, and the old
 // cookie is worth nothing afterwards: it neither views as the account nor
 // runs anything as the admin.
