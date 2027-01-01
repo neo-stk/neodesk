@@ -221,17 +221,29 @@ func (a *Agent) dialLeg(uuid, addr, keyB64 string) {
 		a.cfg.Logf("[node] Leg of UUID %s to %s failed: %v", shortUUID(uuid), addr, err)
 		a.gate.cancel(uuid)
 		a.reportNow(wire.LegFailed{UUID: uuid})
-		a.srv.DropPending(uuid)
+		a.dropClient(uuid)
 		return
 	}
 	if !a.reg.Claim(uuid) {
 		conn.Close()
 		a.cfg.Logf("[node] Leg of UUID %s to %s: the ticket is gone", shortUUID(uuid), addr)
-		a.srv.DropPending(uuid)
+		a.dropClient(uuid)
 		return
 	}
 	a.cfg.Logf("[node] Leg of UUID %s to %s open", shortUUID(uuid), addr)
 	a.srv.ServeClaimed(&legConn{Conn: conn, name: "leg-to/" + shortUUID(uuid)}, uuid)
+}
+
+// dropClient drops the client that waits for the leg of uuid. Its claim
+// starts the dial, and the relay lets it wait only after that: a dial that
+// fails at once can be here first.
+func (a *Agent) dropClient(uuid string) {
+	for range 100 {
+		if a.srv.DropPending(uuid) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func (a *Agent) openLeg(uuid, addr, keyB64 string) (net.Conn, error) {

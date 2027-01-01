@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"testing"
 	"time"
@@ -268,6 +269,32 @@ func TestADialToTheWrongKeyDropsTheClientAtOnce(t *testing.T) {
 	}
 	if accepted, _ := b.a.legs.counts(); accepted != 0 {
 		t.Fatalf("node B accepted %d legs", accepted)
+	}
+}
+
+// slowLog takes its time for the line the relay writes between a client's
+// claim and the moment it lets the client wait.
+type slowLog struct{}
+
+func (slowLog) Write(line []byte) (int, error) {
+	if bytes.Contains(line, []byte("Connection from")) {
+		time.Sleep(200 * time.Millisecond)
+	}
+	return len(line), nil
+}
+
+// TestALegThatFailsBeforeTheClientWaitsDropsIt: a client's claim starts the
+// dial, and a dial that fails before the relay lets the client wait still
+// drops it.
+func TestALegThatFailsBeforeTheClientWaitsDropsIt(t *testing.T) {
+	a := newEnv(t).legNode("tok-a", nil)
+	_, other := newKeyCert(t)
+	before := log.Writer()
+	log.SetOutput(slowLog{})
+	t.Cleanup(func() { log.SetOutput(before) })
+	pushTicket(t, a.a, "u-fast", &wire.Leg{Role: wire.LegDial, PeerAddr: a.legAddr, PeerKey: other})
+	if !closedSoon(dialRelay(t, a.relayAddr, "u-fast"), 5*time.Second) {
+		t.Fatal("the client still waits after the leg failed")
 	}
 }
 
