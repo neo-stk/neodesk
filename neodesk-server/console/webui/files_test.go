@@ -492,3 +492,10 @@ func TestInBuild(t *testing.T) {
 		}
 	}
 }
+
+// linuxName says that a path names no file only where names are as on
+// Linux: the disk of Windows finds one whatever the case of its letters, and
+// drops a space at the end. The build in the binary has no disk.
+func linuxName(target string) bool {
+	return strings.HasSuffix(target, "%20") || strings.Contains(target, "/_UI/") || strings.HasSuffix(target, "/LICENSES.TXT")
+}
