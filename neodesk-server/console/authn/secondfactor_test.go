@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -102,6 +103,48 @@ func TestSecondFactorIsAskedOfTheNamedAccount(t *testing.T) {
 		var n int
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM users`).Scan(&n); err != nil || n != 3 {
 			t.Errorf("%d accounts afterwards, want 3: %v", n, err)
+		}
+	})
+}
+
+// An account whose role must use a passkey gets in with the app's code only
+// until it has one. The code is a fresh one: it is right as soon as the
+// role may use codes again.
+func TestTheAppsCodeStopsWhereAPasskeyIsRequired(t *testing.T) {
+	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		now := time.UnixMilli(1794287700123)
+		s, _, _ := testService(t, db, func(o *Options) { o.Now = func() time.Time { return now } })
+		mustExec(t, db, `CREATE TABLE IF NOT EXISTS server_config (key TEXT PRIMARY KEY, value TEXT)`)
+		mustExec(t, db, `INSERT INTO server_config (key, value) VALUES (?, '["operator"]')`, PasskeyRequiredRolesKey)
+		id := addUser(t, s, "olga", "pw", "operator", "local")
+		mustExec(t, db, `UPDATE users SET totp_secret = ?, totp_enabled = `+db.Pick("1", "TRUE")+` WHERE id = ?`, secret, id)
+		verify := func() bool {
+			code, err := totpCode(secret, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ok, err := s.VerifyTOTPCode(ctx, id, code)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now = now.Add(time.Minute)
+			return ok
+		}
+		if !verify() {
+			t.Error("the code is refused before the account has a passkey")
+		}
+		if err := passkeys.Ensure(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, db, `INSERT INTO passkey_credentials (user_id, credential_id, rp_id, record, created_ms) VALUES (?, 'cred-olga', 'desk.example.test', '{}', 1)`, id)
+		if verify() {
+			t.Error("the code is accepted though the account has the passkey its role requires")
+		}
+		mustExec(t, db, `UPDATE server_config SET value = '[]' WHERE key = ?`, PasskeyRequiredRolesKey)
+		if !verify() {
+			t.Error("the code is refused though the role requires no passkey")
 		}
 	})
 }
