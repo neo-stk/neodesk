@@ -292,25 +292,31 @@ func cooldownLockKey(ruleID, deviceID jsbind.Value) int64 {
 
 type txStore struct{ tx *store.Tx }
 
-// recentAlert runs the check under a savepoint on PostgreSQL: a check
-// that fails does not hold the alert back, and the insert after it must
-// not find the transaction aborted.
-func (s txStore) recentAlert(ctx context.Context, ruleID, deviceID, cooldown jsbind.Value) (bool, error) {
+// guarded runs a check under a savepoint on PostgreSQL: a check that fails
+// does not hold the alert back, and the insert after it must not find the
+// transaction aborted.
+func (s txStore) guarded(ctx context.Context, what string, check func() (bool, error)) (bool, error) {
 	if s.tx.Dialect() != store.Postgres {
-		return GetRecentAlert(ctx, s.tx, ruleID, deviceID, cooldown)
+		return check()
 	}
-	if _, err := s.tx.Exec(ctx, "SAVEPOINT cooldown_check"); err != nil {
-		return false, fmt.Errorf("look for a recent alert: %w", err)
+	if _, err := s.tx.Exec(ctx, "SAVEPOINT alert_check"); err != nil {
+		return false, fmt.Errorf("%s: %w", what, err)
 	}
-	recent, err := GetRecentAlert(ctx, s.tx, ruleID, deviceID, cooldown)
-	end := "RELEASE SAVEPOINT cooldown_check"
+	found, err := check()
+	end := "RELEASE SAVEPOINT alert_check"
 	if err != nil {
-		end = "ROLLBACK TO SAVEPOINT cooldown_check"
+		end = "ROLLBACK TO SAVEPOINT alert_check"
 	}
 	if _, endErr := s.tx.Exec(ctx, end); endErr != nil && err == nil {
-		err = fmt.Errorf("look for a recent alert: %w", endErr)
+		err = fmt.Errorf("%s: %w", what, endErr)
 	}
-	return recent, err
+	return found, err
+}
+
+func (s txStore) recentAlert(ctx context.Context, ruleID, deviceID, cooldown jsbind.Value) (bool, error) {
+	return s.guarded(ctx, "look for a recent alert", func() (bool, error) {
+		return GetRecentAlert(ctx, s.tx, ruleID, deviceID, cooldown)
+	})
 }
 
 func (s txStore) createAlert(ctx context.Context, alert NewAlert) (string, error) {
@@ -326,21 +332,9 @@ type markStore interface {
 }
 
 func (s txStore) recentHeld(ctx context.Context, ruleID, deviceID, cooldown jsbind.Value) (bool, error) {
-	if s.tx.Dialect() != store.Postgres {
+	return s.guarded(ctx, "look for a recent held alert", func() (bool, error) {
 		return GetRecentHeldAlert(ctx, s.tx, ruleID, deviceID, cooldown)
-	}
-	if _, err := s.tx.Exec(ctx, "SAVEPOINT held_check"); err != nil {
-		return false, fmt.Errorf("look for a recent held alert: %w", err)
-	}
-	recent, err := GetRecentHeldAlert(ctx, s.tx, ruleID, deviceID, cooldown)
-	end := "RELEASE SAVEPOINT held_check"
-	if err != nil {
-		end = "ROLLBACK TO SAVEPOINT held_check"
-	}
-	if _, endErr := s.tx.Exec(ctx, end); endErr != nil && err == nil {
-		err = fmt.Errorf("look for a recent held alert: %w", endErr)
-	}
-	return recent, err
+	})
 }
 
 // markAlert marks the alert just written: the newest of the rule and the

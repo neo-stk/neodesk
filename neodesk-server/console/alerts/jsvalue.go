@@ -2,9 +2,7 @@ package alerts
 
 import (
 	"math"
-	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
@@ -70,45 +68,6 @@ func jsRound(x float64) float64 {
 		return floor + 1
 	}
 	return floor
-}
-
-// anyString is String(v) for a value of the device list: nil, a flag, a
-// number, text, a list or an object.
-func anyString(v any) (string, error) {
-	switch t := v.(type) {
-	case nil:
-		return "null", nil
-	case bool:
-		if t {
-			return "true", nil
-		}
-		return "false", nil
-	case float64:
-		return jsbind.NumberString(t), nil
-	case string:
-		return t, nil
-	case []any:
-		parts := make([]string, len(t))
-		for i, item := range t {
-			if item == nil {
-				continue
-			}
-			text, err := anyString(item)
-			if err != nil {
-				return "", err
-			}
-			parts[i] = text
-		}
-		return strings.Join(parts, ","), nil
-	case *goapi.Object:
-		if t == nil {
-			return "null", nil
-		}
-		if t.Has("toString") {
-			return "", jsbind.ErrNotPrimitive
-		}
-	}
-	return "[object Object]", nil
 }
 
 // anyValue is a device id of the device list as a JavaScript value. ok is

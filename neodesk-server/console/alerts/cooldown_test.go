@@ -221,3 +221,28 @@ func TestARuleWithACooldownOfTextKeepsTheDefault(t *testing.T) {
 		}
 	})
 }
+
+// A check for a recent alert that fails does not hold the alert back: the
+// transaction it runs in still takes the alert. PostgreSQL refuses this
+// cooldown, SQLite reads it as no number.
+func TestAFailedCooldownCheckLeavesTheAlertAlone(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		rule := jsbind.Number(float64(addRule(t, db, "cpu_usage", "gt", 90, nil)))
+		device, odd := jsbind.String("dev-1"), jsbind.String("soon")
+		err := db.InTx(context.Background(), func(tx *store.Tx) error {
+			s := txStore{tx: tx}
+			for name, check := range map[string]func(context.Context, jsbind.Value, jsbind.Value, jsbind.Value) (bool, error){
+				"recent": s.recentAlert, "held": s.recentHeld,
+			} {
+				if recent, err := check(context.Background(), rule, device, odd); recent || (err != nil) != db.IsPostgres() {
+					t.Errorf("%s: %v, %v", name, recent, err)
+				}
+			}
+			_, err := s.createAlert(context.Background(), NewAlert{RuleID: rule, DeviceID: device, Message: jsbind.String("high")})
+			return err
+		})
+		if err != nil || len(alertsIn(t, db)) != 1 {
+			t.Errorf("the alert was not stored: %v, %+v", err, alertsIn(t, db))
+		}
+	})
+}

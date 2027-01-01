@@ -112,53 +112,6 @@ func dumpBind(v jsbind.Value) string {
 	return v.JSON()
 }
 
-// ---- Date.parse ----
-
-func TestDateParseAsNode(t *testing.T) {
-	total := 0
-	for file, zone := range map[string]string{"dates_utc.json.gz": "UTC", "dates_berlin.json.gz": "Europe/Berlin", "dates_stjohns.json.gz": "America/St_Johns"} {
-		var recording struct {
-			TZ      string `json:"tz"`
-			Vectors [][2]json.RawMessage
-		}
-		readGzip(t, file, &recording)
-		if recording.TZ != zone {
-			t.Fatalf("%s was recorded in %q", file, recording.TZ)
-		}
-		loc, err := time.LoadLocation(zone)
-		if err != nil {
-			t.Fatal(err)
-		}
-		dates := 0
-		for _, vector := range recording.Vectors {
-			var text string
-			if err := json.Unmarshal(vector[0], &text); err != nil {
-				t.Fatal(err)
-			}
-			got, ok := dateParse(text, loc)
-			if string(vector[1]) == "null" {
-				if ok {
-					t.Errorf("%s: Date.parse(%q) = %v, Node: NaN", zone, text, got)
-				}
-				continue
-			}
-			dates++
-			want, err := strconv.ParseFloat(string(vector[1]), 64)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !ok || got != want {
-				t.Errorf("%s: Date.parse(%q) = %v %v, Node: %v", zone, text, got, ok, want)
-			}
-		}
-		if len(recording.Vectors) < 38000 || dates < 17000 {
-			t.Fatalf("%s: %d texts, %d dates", file, len(recording.Vectors), dates)
-		}
-		total += len(recording.Vectors)
-	}
-	t.Logf("%d texts", total)
-}
-
 // ---- the engine with its database calls replaced ----
 
 type oracleMail struct {
@@ -478,8 +431,16 @@ func TestEngineAsNodeWithoutDatabase(t *testing.T) {
 		if never, ambiguous := sweepNeverOnline(t, c.Fn, c.Devices); len(never) > 0 {
 			// BUGS AE1: a device whose last_online lies before 1970 was
 			// never online and is not checked; Node took it as offline
-			// since then
+			// since then. One whose last_online is no time the API server
+			// sends is passed over too (testdata/README.md).
 			counts["AE1: a device never online in the sweep"]++
+			if c.Throws != nil && *c.Throws == jsbind.ErrNotPrimitive.Error() {
+				// Node stopped at such a device, or at a rule as the sweep does
+				if err != nil && err.Error() != *c.Throws {
+					t.Fatalf("case %d %s: %v", i, describe(), err)
+				}
+				continue
+			}
 			// Where Node threw at such a device, or the list has its id
 			// twice, the Go console raises no more than Node
 			if ambiguous || c.Throws != nil {

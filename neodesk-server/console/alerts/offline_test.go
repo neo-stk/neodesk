@@ -5,27 +5,29 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
 // neverOnline returns the ids of the devices of a recorded device list
-// whose last_online is a time before 1970, as JSON (a dump of the id).
-// ambiguous is true when one of those ids is in the list a second time
-// with another last_online: what that device raised cannot be told apart.
+// whose last_online is a time before 1970 or none the API server sends, as
+// JSON (a dump of the id): Node read such a value with Date.parse, the
+// sweep passes the device over. ambiguous is true when one of those ids is
+// in the list a second time with another last_online: what that device
+// raised cannot be told apart.
 func neverOnline(t testing.TB, devices string) (never map[string]bool, ambiguous bool) {
 	t.Helper()
 	never, seen := map[string]bool{}, map[string]bool{}
 	for _, d := range deviceObjects(t, devices) {
-		if d == nil {
+		if d == nil || !goapi.Truthy(d.Get("id")) {
 			continue
 		}
 		id, _ := json.Marshal(d.Get("id"))
-		text, isText := d.Get("last_online").(string)
-		if at, ok := dateParse(text, time.UTC); isText && ok && at < 0 {
+		last := d.Get("last_online")
+		if at, ok := httpx.ParseStoredTime(d.Str("last_online")); goapi.Truthy(last) && (!ok || at.UnixMilli() < 0) {
 			never[string(id)] = true
 		} else {
 			seen[string(id)] = true
