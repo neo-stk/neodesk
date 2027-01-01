@@ -375,4 +375,21 @@ describe('terminal adapters', () => {
 		term().emitData('ls');
 		expect(new TextDecoder().decode(socket.sent.at(-1) as Uint8Array)).toBe('ls');
 	});
+
+	test('mesh: a shell that waits for the person at the computer takes no keys, and says what they answered', async () => {
+		render(Terminal, { label: 'Mesh', url: async () => '/meshrelay.ashx?id=1', adapter: meshAdapter(true) });
+		await waitFor(() => expect(sockets).toHaveLength(1));
+		const socket = sockets[0]!;
+		const ask = (state: string) =>
+			socket.receive(JSON.stringify({ ctrlChannel: '102938', type: 'ask', state }));
+		socket.accept();
+		socket.receive('c');
+		ask('waiting');
+		const before = socket.sent.length;
+		term().emitData('rm -rf x');
+		expect(socket.sent).toHaveLength(before);
+		expect(status()).toHaveTextContent('mesh.ask_waiting');
+		ask('refused');
+		expect(status()).toHaveTextContent('mesh.ask_refused');
+	});
 });

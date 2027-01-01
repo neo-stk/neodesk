@@ -6679,7 +6679,20 @@
     "terminal_connected": "Conectat.",
     "terminal_sheet_desc": "Un shell pe dispozitiv prin MeshAgent. Escape merge la shell, Shift+Escape închide terminalul.",
     "terminal_title": "Terminal remote",
-    "terminal_title_named": "Terminal la distanță pe {id}"
+    "terminal_title_named": "Terminal la distanță pe {id}",
+    "ask_title": "Întrebați persoana de la calculator",
+    "ask_hint": "Înaintea fiecărei sesiuni: desktop, terminal, fișiere și relay-uri de porturi. Doar un da în 30 de secunde o deschide, deci nu se deschide nimic cât timp nu este nimeni conectat acolo.",
+    "ask_guest": "Cineva cu un link de oaspete",
+    "ask_desktop_question": "{name} vrea să se conecteze la ecranul acestui calculator. Permiteți?",
+    "ask_terminal_question": "{name} vrea să deschidă o linie de comandă pe acest calculator. Permiteți?",
+    "ask_files_question": "{name} vrea să deschidă fișierele de pe acest calculator. Permiteți?",
+    "ask_port_question": "{name} vrea să se conecteze la {target} prin acest calculator. Permiteți?",
+    "ask_waiting": "Se așteaptă răspunsul persoanei de la calculator.",
+    "ask_refused": "Persoana de la calculator a refuzat.",
+    "ask_timeout": "Nimeni de la calculator nu a răspuns la timp.",
+    "ask_nobody": "Nu este conectat nimeni la calculator care să poată permite.",
+    "ask_failed": "Calculatorul nu a putut afișa întrebarea.",
+    "ask_cannot": "MeshAgent de pe acest calculator nu rulează partea NeoDesk, așa că nu poate întreba persoana de acolo. Reporniți MeshAgent. Dacă nu ajută, instalați-l din nou cu fișierul .msh al grupului său mesh."
   },
   "meta": {
     "direction": "ltr",
@@ -10284,9 +10297,6 @@
       "mesh_group_remove_msg": "Eliminați \"{name}\"? Fișierele .msh noi nu vor mai putea folosi acest grup.",
       "mesh_group_remove_title": "Eliminați grupul mesh?",
       "mesh_group_removed": "Grupul mesh a fost eliminat.",
-      "mesh_group_rename": "Redenumește",
-      "mesh_group_rename_title": "Redenumește grupul mesh",
-      "mesh_group_renamed": "Grupul mesh a fost redenumit.",
       "mesh_groups_empty": "Încă nu există grupuri mesh. Adăugați unul pentru a primi fișierul .msh.",
       "mesh_groups_note": "Fiecare grup are propriul fișier .msh. Dispozitivele instalate cu fișierul unui grup intră în acel grup.",
       "mesh_install_step1": "Descărcați fișierul .msh de mai jos.",
@@ -10321,7 +10331,10 @@
       "tickets_for_all": "Tichetele fără dispozitiv sunt pentru toți",
       "tickets_for_all_help": "Pornit: conturile limitate la unele dispozitive văd fiecare tichet care nu numește un dispozitiv, cum sunt cele din e-mailuri. Oprit: văd doar tichetele atribuite lor sau deschise de ele.",
       "scope_restricted_warning": "Persoanele fără acces la vreun folder, grup sau dispozitiv vor vedea o listă de dispozitive goală.",
-      "server_version": "Versiunea serverului"
+      "server_version": "Versiunea serverului",
+      "mesh_group_edit_title": "Editați grupul mesh",
+      "mesh_group_saved": "Grupul mesh a fost salvat.",
+      "mesh_group_needs_name": "Introduceți un nume afișat."
     },
     "inactive_days": "Zile fără conectare",
     "inactive_days_hint": "Între {min} și {max} zile.",

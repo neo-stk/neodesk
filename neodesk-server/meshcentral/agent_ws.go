@@ -69,6 +69,9 @@ type AgentConn struct {
 	// then no tunnel or command goes out and the device is not online. It
 	// is read from the HTTP goroutines, so it is atomic.
 	coreReady atomic.Bool
+	// canAsk is set while the agent runs a core that asks the person at the
+	// computer and opens nothing without a yes (ask.go).
+	canAsk atomic.Bool
 	// holding is set while the connection is held open for approval, so the
 	// hold starts only once.
 	holding bool
@@ -165,6 +168,11 @@ func (ac *AgentConn) handleJSON(ctx context.Context, data []byte) {
 
 func (ac *AgentConn) handleCoreInfo(msg map[string]interface{}) {
 	ac.store("mesh_coreinfo_", msg)
+	// Only our own core that says so asks as it should (neocore.js, asks): an
+	// older one of ours opens the session when it can't show the question. It
+	// reports again once the agent runs the server's core.
+	asks, _ := msg["asks"].(float64)
+	ac.canAsk.Store(msg["value"] == "NeoCore" && asks >= 1)
 	// The core runs: now the device is online and tunnels and commands go
 	// out. Mark it ready once.
 	if ac.coreReady.CompareAndSwap(false, true) {
@@ -350,11 +358,7 @@ func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []by
 		// mesh id at offset 18, 48 bytes (base64 mesh id)
 		meshRaw := append([]byte(nil), data[18:66]...)
 		ac.meshRaw = meshRaw
-		if isZero(meshRaw[16:32]) {
-			ac.meshGroupID = fmt.Sprintf("%x", meshRaw[0:16])
-		} else {
-			ac.meshGroupID = base64MeshID(meshRaw)
-		}
+		ac.meshGroupID = storedMeshID(meshRaw)
 		capabilities := readU32(data, 66)
 		if len(data) > 72 {
 			hnLen := int(readU16(data, 70))
@@ -570,15 +574,24 @@ func base64MeshID(raw []byte) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "+", "@"), "/", "$")
 }
 
-// SendTunnel instructs agent to open meshrelay tunnel.
-func (g *Gateway) SendTunnel(peerID, tunnelURL string, rights uint32, viewOnly bool, opts *TunnelOpts) error {
+// readyAgent is the connection of an agent that takes tunnels.
+func (g *Gateway) readyAgent(peerID string) (*AgentConn, error) {
 	v, ok := g.agents.Load(peerID)
 	if !ok {
-		return fmt.Errorf("mesh agent not connected")
+		return nil, fmt.Errorf("mesh agent not connected")
 	}
 	ac, _ := v.(*AgentConn)
 	if ac == nil || !ac.coreReady.Load() {
-		return errAgentNotReady
+		return nil, errAgentNotReady
+	}
+	return ac, nil
+}
+
+// SendTunnel instructs agent to open meshrelay tunnel.
+func (g *Gateway) SendTunnel(peerID, tunnelURL string, rights uint32, viewOnly bool, opts *TunnelOpts) error {
+	ac, err := g.readyAgent(peerID)
+	if err != nil {
+		return err
 	}
 	if rights == 0 {
 		rights = 0xFFFFFFFF
@@ -599,6 +612,13 @@ func (g *Gateway) SendTunnel(peerID, tunnelURL string, rights uint32, viewOnly b
 		msg["desktopviewonly"] = true
 	}
 	if opts != nil {
+		if opts.ask.who != "" {
+			msg["username"], msg["realname"] = opts.ask.who, opts.ask.who
+		}
+		if opts.ask.bits != 0 {
+			msg["consent"] = opts.ask.bits
+			msg["soptions"] = map[string]any{"consentTitle": "NeoDesk", "consentTimeout": askSeconds, "consentMsg": opts.ask.text}
+		}
 		if opts.TCPPort > 0 {
 			msg["tcpaddr"] = opts.TCPAddr
 			msg["tcpport"] = opts.TCPPort

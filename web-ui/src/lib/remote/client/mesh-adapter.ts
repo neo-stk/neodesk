@@ -4,6 +4,7 @@
  */
 import type { ViewerCapabilities } from '../access.ts';
 import { fieldOf } from './fields.ts';
+import { asksPerson, cannotAsk } from './mesh-ask.ts';
 import { NeoViewer, type NeoViewerOptions } from './neoviewer.ts';
 import { MeshFileTransfer } from './mesh-files.ts';
 import { page } from './page.ts';
@@ -83,6 +84,9 @@ export class MeshSession {
 		desktop.on('recording_failed', () => {
 			this._emit('recording_failed');
 		});
+		desktop.on('ask', (state: unknown) => {
+			this._emit('ask', state);
+		});
 	}
 
 	async connect(): Promise<void> {
@@ -127,6 +131,10 @@ export class MeshSession {
 		if (cancelled()) return;
 		if (!resp.ok) {
 			const err: unknown = await resp.json().catch(() => ({}));
+			if (cannotAsk(err)) {
+				this._emit('ask', 'cannot');
+				return;
+			}
 			throw new Error(String(fieldOf(err, 'error') || 'Mesh tunnel request failed'));
 		}
 		const data: unknown = await resp.json();
@@ -139,7 +147,7 @@ export class MeshSession {
 		this._ws = ws;
 		ws.binaryType = 'arraybuffer';
 
-		const desktop = new NeoViewer(this.canvas, this.opts);
+		const desktop = new NeoViewer(this.canvas, { ...this.opts, asksPerson: asksPerson(data) });
 		this._desktop = desktop;
 		desktop.setActive(this._active);
 		this._bindDesktop(desktop);

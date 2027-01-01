@@ -183,6 +183,9 @@ func (h *relayHub) readAgent(agent *relayPeer, recorder *relayRecorder) {
 	for {
 		select {
 		case f := <-agent.frames:
+			if !h.gateway.agentFrame(agent.meta, f) {
+				continue
+			}
 			recorded := recorder.Write(int(f.typ), f.data)
 			h.mu.Lock()
 			viewers := append([]*relayPeer{}, h.viewers...)

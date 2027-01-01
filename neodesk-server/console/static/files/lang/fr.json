@@ -6644,7 +6644,20 @@
     "terminal_connected": "Connecté.",
     "terminal_sheet_desc": "Un shell sur l'appareil via son MeshAgent. Échap va au shell, Maj+Échap ferme le terminal.",
     "terminal_title": "Terminal distant",
-    "terminal_title_named": "Terminal distant sur {id}"
+    "terminal_title_named": "Terminal distant sur {id}",
+    "ask_title": "Demander à la personne devant l'ordinateur",
+    "ask_hint": "Avant chaque session : bureau, terminal, fichiers et relais de ports. Seul un oui dans les 30 secondes l'ouvre ; rien ne s'ouvre donc tant que personne n'y est connecté.",
+    "ask_guest": "Une personne avec un lien invité",
+    "ask_desktop_question": "{name} veut se connecter à l'écran de cet ordinateur. Autoriser ?",
+    "ask_terminal_question": "{name} veut ouvrir une ligne de commande sur cet ordinateur. Autoriser ?",
+    "ask_files_question": "{name} veut ouvrir les fichiers de cet ordinateur. Autoriser ?",
+    "ask_port_question": "{name} veut se connecter à {target} en passant par cet ordinateur. Autoriser ?",
+    "ask_waiting": "En attente de la réponse de la personne devant l'ordinateur.",
+    "ask_refused": "La personne devant l'ordinateur a refusé.",
+    "ask_timeout": "Personne n'a répondu à temps devant l'ordinateur.",
+    "ask_nobody": "Personne n'est connecté sur l'ordinateur pour l'autoriser.",
+    "ask_failed": "L'ordinateur n'a pas pu afficher la question.",
+    "ask_cannot": "Sur cet ordinateur, MeshAgent n'exécute pas la partie de NeoDesk et ne peut donc pas interroger la personne sur place. Redémarrez MeshAgent. Si cela ne suffit pas, réinstallez-le avec le fichier .msh de son groupe mesh."
   },
   "meta": {
     "author": "UNITRONIX (recreated under AGPL-3.0)",
@@ -10240,9 +10253,6 @@
       "mesh_group_remove_msg": "Retirer \"{name}\" ? Les nouveaux fichiers .msh ne pourront plus utiliser ce groupe.",
       "mesh_group_remove_title": "Retirer le groupe mesh ?",
       "mesh_group_removed": "Groupe mesh retiré.",
-      "mesh_group_rename": "Renommer",
-      "mesh_group_rename_title": "Renommer le groupe mesh",
-      "mesh_group_renamed": "Groupe mesh renommé.",
       "mesh_groups_empty": "Aucun groupe mesh pour l'instant. Ajoutez-en un pour obtenir son fichier .msh.",
       "mesh_groups_note": "Chaque groupe a son propre fichier .msh. Les appareils installés avec le fichier d'un groupe rejoignent ce groupe.",
       "mesh_install_step1": "Téléchargez le fichier .msh ci-dessous.",
@@ -10277,7 +10287,10 @@
       "tickets_for_all": "Les tickets sans appareil sont pour tous",
       "tickets_for_all_help": "Activé : les comptes limités à certains appareils voient tous les tickets qui ne nomment aucun appareil, comme ceux des e-mails. Désactivé : ils ne voient que ceux qui leur sont attribués ou qu'ils ont ouverts.",
       "scope_restricted_warning": "Les personnes sans accès à un dossier, un groupe ou un appareil verront une liste d'appareils vide.",
-      "server_version": "Version du serveur"
+      "server_version": "Version du serveur",
+      "mesh_group_edit_title": "Modifier le groupe mesh",
+      "mesh_group_saved": "Groupe mesh enregistré.",
+      "mesh_group_needs_name": "Saisissez un nom d'affichage."
     },
     "inactive_days": "Jours sans connexion",
     "inactive_days_hint": "De {min} à {max} jours.",

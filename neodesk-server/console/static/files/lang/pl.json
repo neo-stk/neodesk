@@ -6702,7 +6702,20 @@
     "terminal_connected": "Połączono.",
     "terminal_sheet_desc": "Powłoka na urządzeniu przez jego MeshAgent. Escape trafia do powłoki, Shift+Escape zamyka terminal.",
     "terminal_title": "Terminal zdalny",
-    "terminal_title_named": "Zdalny terminal na {id}"
+    "terminal_title_named": "Zdalny terminal na {id}",
+    "ask_title": "Pytaj osobę przy komputerze",
+    "ask_hint": "Przed każdą sesją: pulpit, terminal, pliki i przekierowania portów. Otwiera ją tylko zgoda w ciągu 30 sekund, więc nic się nie otworzy, dopóki nikt nie jest tam zalogowany.",
+    "ask_guest": "Ktoś z linkiem dla gości",
+    "ask_desktop_question": "{name} chce połączyć się z ekranem tego komputera. Zezwolić?",
+    "ask_terminal_question": "{name} chce otworzyć wiersz poleceń na tym komputerze. Zezwolić?",
+    "ask_files_question": "{name} chce otworzyć pliki na tym komputerze. Zezwolić?",
+    "ask_port_question": "{name} chce przez ten komputer połączyć się z {target}. Zezwolić?",
+    "ask_waiting": "Czekanie na odpowiedź osoby przy komputerze.",
+    "ask_refused": "Osoba przy komputerze odmówiła.",
+    "ask_timeout": "Nikt przy komputerze nie odpowiedział na czas.",
+    "ask_nobody": "Na komputerze nie jest zalogowany nikt, kto mógłby na to zezwolić.",
+    "ask_failed": "Komputer nie mógł wyświetlić pytania.",
+    "ask_cannot": "MeshAgent na tym komputerze nie uruchamia części NeoDesk, więc nie może zapytać osoby na miejscu. Uruchom MeshAgent ponownie. Jeśli to nie pomoże, zainstaluj go jeszcze raz z plikiem .msh jego grupy mesh."
   },
   "meta": {
     "direction": "ltr",
@@ -10318,9 +10331,6 @@
       "mesh_group_remove_msg": "Usunąć \"{name}\"? Nowe pliki .msh nie będą już mogły używać tej grupy.",
       "mesh_group_remove_title": "Usunąć grupę mesh?",
       "mesh_group_removed": "Usunięto grupę mesh.",
-      "mesh_group_rename": "Zmień nazwę",
-      "mesh_group_rename_title": "Zmień nazwę grupy mesh",
-      "mesh_group_renamed": "Zmieniono nazwę grupy mesh.",
       "mesh_groups_empty": "Brak grup mesh. Dodaj grupę, aby dostać dla niej plik .msh.",
       "mesh_groups_note": "Każda grupa ma własny plik .msh. Urządzenia zainstalowane z plikiem grupy dołączają do tej grupy.",
       "mesh_install_step1": "Pobierz poniżej plik .msh.",
@@ -10355,7 +10365,10 @@
       "tickets_for_all": "Zgłoszenia bez urządzenia są dla wszystkich",
       "tickets_for_all_help": "Wł.: konta ograniczone do niektórych urządzeń widzą każde zgłoszenie bez urządzenia, na przykład z e-maili. Wył.: widzą tylko te, które są im przypisane lub które same otworzyły.",
       "scope_restricted_warning": "Osoby bez dostępu do jakiegokolwiek folderu, grupy lub urządzenia zobaczą pustą listę urządzeń.",
-      "server_version": "Wersja serwera"
+      "server_version": "Wersja serwera",
+      "mesh_group_edit_title": "Edytuj grupę mesh",
+      "mesh_group_saved": "Zapisano grupę mesh.",
+      "mesh_group_needs_name": "Podaj nazwę wyświetlaną."
     },
     "inactive_days": "Dni bez logowania",
     "inactive_days_hint": "Od {min} do {max} dni.",

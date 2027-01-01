@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -48,5 +49,55 @@ func TestMeshGroupsKeepTheDefaultAndRefuseBadIDs(t *testing.T) {
 	// saved again without its MeshID, the default keeps the one it has
 	if after, err := srv.meshGw.DefaultMeshIDHex(); err != nil || after != before {
 		t.Errorf("the default group's MeshID changed from %s to %s (%v)", before, after, err)
+	}
+}
+
+// Saving the groups without the switch keeps it, and a change of whether the
+// person at a computer is asked is in the audit log with before and after.
+func TestMeshGroupsKeepAndLogWhatTheyAsk(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	t.Chdir(t.TempDir())
+	gw, err := meshcentral.NewGateway(srv.cfg, database, peer.NewMap(), eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(gw.Stop)
+	srv.SetMeshGateway(gw)
+	log := audit.NewLogger("")
+	srv.SetAuditLogger(log)
+	post := func(path, body string) {
+		t.Helper()
+		if status, answer := asConsole(t, srv, http.MethodPost, path, body); status != http.StatusOK {
+			t.Fatalf("%s %s: %d %s", path, body, status, answer)
+		}
+	}
+	// last is the newest entry of an event, and how many there are
+	last := func(event string) (string, int) {
+		out, n := "", 0
+		for _, e := range log.Recent(50) {
+			if e.Details["event"] == event {
+				if n == 0 {
+					out = e.Target + ": " + e.Details["asked_before"] + " > " + e.Details["asked_after"]
+				}
+				n++
+			}
+		}
+		return out, n
+	}
+	post("/api/mesh/groups", `{"groups":[{"id":"default","name":"Default","ask_person":true},{"id":"lab","name":"Lab"}]}`)
+	if got, n := last("mesh_ask_changed"); got != "mesh_group:default: false > true" || n != 1 {
+		t.Errorf("switch on: %d entries, %q", n, got)
+	}
+	post("/api/mesh/groups", `{"groups":[{"id":"default","name":"Renamed"},{"id":"lab","name":"Lab"}]}`)
+	if asks, err := gw.ListGroups(); err != nil || !asks[0].AskPerson {
+		t.Errorf("saved without the switch: %+v %v", asks, err)
+	}
+	if _, n := last("mesh_ask_changed"); n != 1 {
+		t.Errorf("a new name made %d entries, want still 1", n)
+	}
+	post("/api/mesh/devices/Mpeer0001/group", `{"group_id":"default"}`)
+	post("/api/mesh/devices/Mpeer0001/group", `{"group_id":"lab"}`)
+	if got, n := last("mesh_group_moved"); got != "Mpeer0001: true > false" || n != 2 {
+		t.Errorf("the move: %d entries, %q", n, got)
 	}
 }

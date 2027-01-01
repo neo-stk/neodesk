@@ -15,6 +15,7 @@ import (
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
 )
 
@@ -108,16 +109,21 @@ func savedDefaultLanguage(cfg *consoleconfig.Config, getenv func(string) string)
 	}
 	defer closeDB()
 
-	var lang string
-	// Check console settings table first, then the primary admin's preferred_language.
-	if err := sdb.QueryRow(ctx, `SELECT value FROM settings WHERE key = 'default_language' LIMIT 1`).Scan(&lang); err == nil {
-		if l := strings.TrimSpace(lang); l != "" && i18n.ValidCode(l) {
-			return l
-		}
-	}
-	if err := sdb.QueryRow(ctx, `SELECT COALESCE(preferred_language, '') FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1`).Scan(&lang); err == nil {
-		if l := strings.TrimSpace(lang); l != "" && i18n.ValidCode(l) {
-			return l
+	return defaultLanguage(ctx, sdb, fallback)
+}
+
+// defaultLanguage is the language for somebody the server knows nothing
+// about: the saved one, else the first administrator's, else fallback.
+func defaultLanguage(ctx context.Context, sdb *store.DB, fallback string) string {
+	for _, query := range []string{
+		`SELECT value FROM settings WHERE key = 'default_language' LIMIT 1`,
+		`SELECT COALESCE(preferred_language, '') FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1`,
+	} {
+		var lang string
+		if err := sdb.QueryRow(ctx, query).Scan(&lang); err == nil {
+			if l := strings.TrimSpace(lang); l != "" && i18n.ValidCode(l) {
+				return l
+			}
 		}
 	}
 	return fallback

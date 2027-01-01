@@ -121,6 +121,7 @@
     "json": {
      "groups": [
       {
+       "ask_person": false,
        "id": "default",
        "mesh_id": "<volatile>",
        "name": "Default Mesh"

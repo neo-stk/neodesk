@@ -6644,7 +6644,20 @@
     "terminal_connected": "Conectado.",
     "terminal_sheet_desc": "Una shell en el dispositivo a través de su MeshAgent. Escape va a la shell, Mayús+Escape cierra el terminal.",
     "terminal_title": "Terminal remoto",
-    "terminal_title_named": "Terminal remoto en {id}"
+    "terminal_title_named": "Terminal remoto en {id}",
+    "ask_title": "Preguntar a la persona del equipo",
+    "ask_hint": "Antes de cada sesión: escritorio, terminal, archivos y reenvíos de puertos. Solo un sí en 30 segundos la abre, así que no se abre nada mientras nadie tenga la sesión iniciada allí.",
+    "ask_guest": "Alguien con un enlace de invitado",
+    "ask_desktop_question": "{name} quiere conectarse a la pantalla de este equipo. ¿Permitirlo?",
+    "ask_terminal_question": "{name} quiere abrir una línea de comandos en este equipo. ¿Permitirlo?",
+    "ask_files_question": "{name} quiere abrir los archivos de este equipo. ¿Permitirlo?",
+    "ask_port_question": "{name} quiere conectarse a {target} a través de este equipo. ¿Permitirlo?",
+    "ask_waiting": "Esperando la respuesta de la persona del equipo.",
+    "ask_refused": "La persona del equipo no lo ha permitido.",
+    "ask_timeout": "Nadie ha respondido a tiempo en el equipo.",
+    "ask_nobody": "No hay nadie con la sesión iniciada en el equipo que pueda permitirlo.",
+    "ask_failed": "El equipo no ha podido mostrar la pregunta.",
+    "ask_cannot": "MeshAgent no ejecuta la parte de NeoDesk en este equipo, así que no puede preguntar a la persona que está allí. Reinicie MeshAgent. Si no ayuda, instálelo de nuevo con el archivo .msh de su grupo mesh."
   },
   "meta": {
     "direction": "ltr",
@@ -10236,9 +10249,6 @@
       "mesh_group_remove_msg": "¿Quitar \"{name}\"? Los archivos .msh nuevos ya no podrán usar este grupo.",
       "mesh_group_remove_title": "¿Quitar el grupo mesh?",
       "mesh_group_removed": "Grupo mesh quitado.",
-      "mesh_group_rename": "Cambiar nombre",
-      "mesh_group_rename_title": "Cambiar nombre del grupo mesh",
-      "mesh_group_renamed": "Grupo mesh renombrado.",
       "mesh_groups_empty": "Aún no hay grupos mesh. Añada uno para obtener su archivo .msh.",
       "mesh_groups_note": "Cada grupo tiene su propio archivo .msh. Los dispositivos instalados con el archivo de un grupo se unen a ese grupo.",
       "mesh_install_step1": "Descargue el archivo .msh de abajo.",
@@ -10273,7 +10283,10 @@
       "tickets_for_all": "Los tickets sin dispositivo son para todos",
       "tickets_for_all_help": "Activado: las cuentas limitadas a algunos dispositivos ven todos los tickets que no nombran un dispositivo, como los que llegan por correo. Desactivado: solo ven los que tienen asignados o han abierto.",
       "scope_restricted_warning": "Las personas sin acceso a ninguna carpeta, grupo o dispositivo verán la lista de dispositivos vacía.",
-      "server_version": "Versión del servidor"
+      "server_version": "Versión del servidor",
+      "mesh_group_edit_title": "Editar grupo mesh",
+      "mesh_group_saved": "Grupo mesh guardado.",
+      "mesh_group_needs_name": "Introduzca un nombre visible."
     },
     "inactive_days": "Días sin iniciar sesión",
     "inactive_days_hint": "De {min} a {max} días.",

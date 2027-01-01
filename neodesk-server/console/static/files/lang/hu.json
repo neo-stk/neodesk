@@ -6650,7 +6650,20 @@
     "terminal_connected": "Csatlakoztatva.",
     "terminal_sheet_desc": "Parancssor az eszközön a MeshAgenten keresztül. Az Escape a parancssorhoz megy, a Shift+Escape bezárja a terminált.",
     "terminal_title": "Távoli terminál",
-    "terminal_title_named": "Távoli terminál: {id}"
+    "terminal_title_named": "Távoli terminál: {id}",
+    "ask_title": "A gépnél ülő személy megkérdezése",
+    "ask_hint": "Minden munkamenet előtt: asztal, terminál, fájlok és port relay. Csak a 30 másodpercen belüli igen nyitja meg, így semmi sem nyílik meg, amíg ott senki sincs bejelentkezve.",
+    "ask_guest": "Valaki vendéglinkkel",
+    "ask_desktop_question": "{name} csatlakozni szeretne a számítógép képernyőjéhez. Engedélyezi?",
+    "ask_terminal_question": "{name} parancssort szeretne nyitni ezen a számítógépen. Engedélyezi?",
+    "ask_files_question": "{name} meg szeretné nyitni a számítógép fájljait. Engedélyezi?",
+    "ask_port_question": "{name} ezen a számítógépen keresztül szeretne csatlakozni ide: {target}. Engedélyezi?",
+    "ask_waiting": "Várakozás a gépnél ülő személy válaszára.",
+    "ask_refused": "A gépnél ülő személy elutasította.",
+    "ask_timeout": "A gépnél senki sem válaszolt időben.",
+    "ask_nobody": "Senki sincs bejelentkezve a gépen, aki engedélyezhetné.",
+    "ask_failed": "A számítógép nem tudta megjeleníteni a kérdést.",
+    "ask_cannot": "A MeshAgent ezen a számítógépen nem futtatja a NeoDesk részét, ezért nem tudja megkérdezni az ott ülő személyt. Indítsa újra a MeshAgentet. Ha ez nem segít, telepítse újra a mesh-csoportja .msh fájljával."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "Eltávolítja: \"{name}\"? Az új .msh fájlok többé nem használhatják ezt a csoportot.",
       "mesh_group_remove_title": "Eltávolítja a mesh-csoportot?",
       "mesh_group_removed": "Mesh-csoport eltávolítva.",
-      "mesh_group_rename": "Átnevezés",
-      "mesh_group_rename_title": "Mesh-csoport átnevezése",
-      "mesh_group_renamed": "Mesh-csoport átnevezve.",
       "mesh_groups_empty": "Még nincs mesh-csoport. Adjon hozzá egyet, hogy .msh fájlt kapjon hozzá.",
       "mesh_groups_note": "Minden csoportnak saját .msh fájlja van. A csoport fájljával telepített eszközök ehhez a csoporthoz kerülnek.",
       "mesh_install_step1": "Töltse le lent a .msh fájlt.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Az eszköz nélküli jegyek mindenkié",
       "tickets_for_all_help": "Be: a néhány eszközre korlátozott fiókok minden olyan jegyet látnak, amely nem nevez meg eszközt, például az e-mailből érkezőket. Ki: csak a hozzájuk rendelt vagy általuk nyitott jegyeket látják.",
       "scope_restricted_warning": "Akiknek nincs hozzáférésük mappához, csoporthoz vagy eszközhöz, üres eszközlistát látnak.",
-      "server_version": "Szerver verziója"
+      "server_version": "Szerver verziója",
+      "mesh_group_edit_title": "Mesh-csoport szerkesztése",
+      "mesh_group_saved": "Mesh-csoport mentve.",
+      "mesh_group_needs_name": "Adjon meg egy megjelenített nevet."
     },
     "inactive_days": "Napok bejelentkezés nélkül",
     "inactive_days_hint": "{min} és {max} nap között.",

@@ -63,6 +63,7 @@ type Gateway struct {
 	// at maxPendingAgents.
 	pendingAgents atomic.Int64
 	version       string
+	askLanguage   atomic.Pointer[func() string] // SetAskLanguage
 
 	// enroll keeps new agents until they are approved (SetEnrollmentQueue).
 	enroll atomic.Pointer[enrollmentQueue]

@@ -39,8 +39,9 @@ var MESHRIGHT_NOFILES = 1024;
 var MESHRIGHT_NODESKTOP = 65536;
 var MESHRIGHT_ADMIN = 0xFFFFFFFF;
 
-var CONSENT_DESKTOP = 1;
-var CONSENT_DESKTOP_NOTIFY = 8;
+// MeshCentral's numbers
+var CONSENT_DESKTOP_NOTIFY = 1;
+var CONSENT_DESKTOP = 8;
 var CONSENT_TERMINAL = 16;
 var CONSENT_FILES = 32;
 var CONSENT_CONNECTION_BAR = 64;
@@ -62,7 +63,10 @@ var meshCoreObj = {
     action: 'coreinfo',
     value: 'NeoCore',
     caps: 14,
-    root: false
+    root: false,
+    // This core asks the person before a session, port tunnels too, and opens
+    // nothing without a yes. The server asks only through a core that says so.
+    asks: 1
 };
 
 try {
@@ -136,46 +140,72 @@ function tunnel_onError(e) {
 
 function tunnel_finalized() { delete tunnels[this.index]; }
 
-function consentTimeout(httprequest) {
-    if (httprequest.soptions && httprequest.soptions.consentTimeout) {
-        return httprequest.soptions.consentTimeout;
-    }
-    return 30;
-}
-
-function consentTitle(httprequest) {
-    if (httprequest.soptions && httprequest.soptions.consentTitle) {
-        return httprequest.soptions.consentTitle;
-    }
-    return 'NeoDesk';
-}
-
 function needsConsent(httprequest, flag) {
-    return httprequest.consent && (httprequest.consent & flag);
+    return (httprequest.consent & flag) !== 0;
 }
 
-function consentAsk(ws, message, onOk) {
-    var hr = ws.httprequest;
-    ws.write(ctrlMsg('console', { msg: 'Waiting for user to grant access...', msgid: 1 }));
-    var title = consentTitle(hr);
-    var timeout = consentTimeout(hr);
+// Why the question brought no yes. A timeout has other words on each system,
+// so the time that went by decides it.
+function consentRefusal(e, ms, timeout, child) {
+    var text = String(e).toLowerCase();
+    // zenity ends the same way after a No and when it finds no screen
+    if (child && child.stderr && String(child.stderr.str).indexOf('cannot open display') >= 0) return notShown();
+    if (text.indexOf('not logged in') >= 0 || text.indexOf('no users logged in') >= 0) return 'nobody';
+    if (text.indexOf('timeout') >= 0 || ms >= (timeout - 1) * 1000) return 'timeout';
+    // Windows gives the number of the button: 7 is No, 2 the closed window
+    if (text === 'denied' || text === '7' || text === '2') return 'refused';
+    return notShown();
+}
+
+function notShown() {
+    try { require('user-sessions').consoleUid(); } catch (ex) { return 'nobody'; }
+    return 'failed';
+}
+
+// Asks the person at the computer and calls onOk after a yes. Everything else,
+// a question that can't be shown too, ends the tunnel. The server is told what
+// came of it; before a yes it passes nothing else on.
+function consentAsk(ws, onOk) {
+    var opts = ws.httprequest.soptions || {};
+    var timeout = opts.consentTimeout || 30;
+    var text = opts.consentMsg || (ws.httprequest.realname + ' wants to connect to this computer. Allow it?');
+    var started = Date.now();
+    var answered = false;
+    var finish = function (state) {
+        if (answered) return;
+        answered = true;
+        if (ws._consentTimer) { clearTimeout(ws._consentTimer); ws._consentTimer = null; }
+        ws._consentpromise = null;
+        ws.write(ctrlMsg('ask', { state: state }));
+        if (state !== 'allowed') {
+            // An end right after it can overtake the answer
+            ws._consentTimer = setTimeout(function () { ws._consentTimer = null; ws.end(); }, 500);
+            return;
+        }
+        // A port tunnel goes on by itself once its target is connected
+        if (onOk(ws) !== false) ws.resume();
+    };
+    ws.write(ctrlMsg('ask', { state: 'waiting' }));
+    ws.pause();
     try {
-        var pr = require('message-box').create(title, message, timeout);
-        ws.pause();
+        var pr = require('message-box').create(opts.consentTitle || 'NeoDesk', text, timeout);
         ws._consentpromise = pr;
-        pr.then(function () {
-            ws._consentpromise = null;
-            ws.resume();
-            ws.write(ctrlMsg('console', { msg: null, msgid: 0 }));
-            onOk(ws);
-        }, function (e) {
-            ws._consentpromise = null;
-            ws.write(ctrlMsg('console', { msg: e.toString(), msgid: 2 }));
-            ws.end();
-        });
+        // Held by the socket: a timer nobody holds may be collected
+        ws._consentTimer = setTimeout(function () {
+            finish('timeout');
+            try { pr.close(); } catch (ex) { /* ignore */ }
+        }, (timeout + 5) * 1000);
+        pr.then(function () { finish('allowed'); },
+            function (e) { finish(consentRefusal(e, Date.now() - started, timeout, pr.child)); });
     } catch (ex) {
-        onOk(ws);
+        finish(consentRefusal(ex, 0, timeout));
     }
+}
+
+function consentClose(ws) {
+    if (ws._consentTimer) { clearTimeout(ws._consentTimer); ws._consentTimer = null; }
+    if (ws._consentpromise && ws._consentpromise.close) try { ws._consentpromise.close(); } catch (ex) { /* ignore */ }
+    ws._consentpromise = null;
 }
 
 function hasRemoteControl(httprequest) {
@@ -196,30 +226,51 @@ function onTunnelUpgrade(response, s) {
         s.on('timeout', function () { this.ping(); this.setTimeout(mesh.idleTimeout * 1000); });
     }
 
-    if (this.tcpport != null) {
-        s.pause();
-        s.data = onTcpRelayServerTunnelData;
-        var opts = { port: parseInt(this.tcpport, 10), host: this.tcpaddr || '127.0.0.1' };
-        s.tcprelay = require('net').createConnection(opts, onTcpRelayTargetTunnelConnect);
-        s.tcprelay.peerindex = this.index;
-    } else if (this.udpport != null) {
-        s.data = onUdpRelayServerTunnelData;
-        s.udprelay = require('dgram').createSocket({ type: 'udp4' });
-        s.udprelay.bind({ port: 0 });
-        s.udprelay.peerindex = this.index;
-        s.udprelay.on('message', onUdpRelayTargetTunnelConnect);
-        s.udprelay.udpport = this.udpport;
-        s.udprelay.udpaddr = this.udpaddr;
-        s.udprelay.first = true;
+    if (this.tcpport != null || this.udpport != null) {
+        var start = this.tcpport != null ? startTcpRelay : startUdpRelay;
+        if (this.consent) {
+            // The browser is there with the relay's first message, which the
+            // relay's own handler would have skipped
+            s.data = function () {
+                this.removeAllListeners('data');
+                consentAsk(this, function (ws) { return start(ws, false); });
+            };
+        } else {
+            start(s, true);
+        }
     } else {
         s.data = onTunnelData;
     }
 }
 
+// skip says that the relay's first message, its connect signal, is still to come
+function startTcpRelay(s, skip) {
+    var req = s.httprequest;
+    s.pause();
+    if (skip) s.data = onTcpRelayServerTunnelData;
+    var opts = { port: parseInt(req.tcpport, 10), host: req.tcpaddr || '127.0.0.1' };
+    s.tcprelay = require('net').createConnection(opts, onTcpRelayTargetTunnelConnect);
+    s.tcprelay.peerindex = req.index;
+    s.tcprelay.skip = skip;
+    return false;
+}
+
+function startUdpRelay(s) {
+    var req = s.httprequest;
+    s.data = onUdpRelayServerTunnelData;
+    s.udprelay = require('dgram').createSocket({ type: 'udp4' });
+    s.udprelay.bind({ port: 0 });
+    s.udprelay.peerindex = req.index;
+    s.udprelay.on('message', onUdpRelayTargetTunnelConnect);
+    s.udprelay.udpport = req.udpport;
+    s.udprelay.udpaddr = req.udpaddr;
+}
+
 function onTcpRelayTargetTunnelConnect() {
     var peerTunnel = tunnels[this.peerindex];
     this.pipe(peerTunnel.s);
-    peerTunnel.s.first = true;
+    if (this.skip) peerTunnel.s.first = true;
+    else peerTunnel.s.pipe(this, { dataTypeSkip: 1 });
     peerTunnel.s.resume();
 }
 
@@ -233,11 +284,13 @@ function onTcpRelayServerTunnelData(data) {
 function onUdpRelayTargetTunnelConnect(data) { tunnels[this.peerindex].s.write(data); }
 
 function onUdpRelayServerTunnelData(data) {
-    if (this.udprelay.first === true) delete this.udprelay.first;
-    else this.udprelay.send(data, parseInt(this.udprelay.udpport, 10), this.udprelay.udpaddr || '127.0.0.1');
+    // Text is the relay's connect signal and the browser's protocol number
+    if (typeof data === 'string') return;
+    this.udprelay.send(data, parseInt(this.udprelay.udpport, 10), this.udprelay.udpaddr || '127.0.0.1');
 }
 
 function onTunnelClosed() {
+    consentClose(this);
     if (tunnels[this.httprequest.index] == null) return;
     if (this.webrtc) {
         try { this.webrtc.close(); } catch (ex) { /* ignore */ }
@@ -507,15 +560,13 @@ function startTerminalTunnel(ws, protocol) {
     };
 
     if (needsConsent(ws.httprequest, CONSENT_TERMINAL)) {
-        var who = ws.httprequest.realname || ws.httprequest.username || 'operator';
-        consentAsk(ws, who + ' requests remote terminal access. Grant access?', begin);
+        consentAsk(ws, begin);
     } else {
         begin();
     }
 }
 
 function terminal_tunnel_end() {
-    if (this._consentpromise && this._consentpromise.close) try { this._consentpromise.close(); } catch (ex) { /* ignore */ }
     if (this.httprequest.process) try { this.httprequest.process.kill(); } catch (ex) { /* ignore */ }
     if (this.httprequest._term) try { this.httprequest._term.end(); } catch (ex) { /* ignore */ }
     this.httprequest._dispatcher = null;
@@ -523,6 +574,13 @@ function terminal_tunnel_end() {
 }
 
 function kvm_consent_ok(ws) {
+    // The desktop is taken here, not while the person is still asked. All
+    // sessions of a computer share its stream, so it counts them.
+    var kvm = mesh.getRemoteDesktopStream(ws.tsid);
+    kvm.sessions = (kvm.sessions || 0) + 1;
+    ws.httprequest.desktop = { state: 0, kvm: kvm, tunnel: ws };
+    ws.desktop = ws.httprequest.desktop;
+    kvm.pipe(ws, { dataTypeSkip: 1 });
     if (needsConsent(ws.httprequest, CONSENT_DESKTOP_NOTIFY)) {
         try {
             var who = ws.httprequest.realname || ws.httprequest.username || 'operator';
@@ -572,18 +630,13 @@ function startKvmTunnel(ws) {
     mesh._tsid = tsid;
     ws.tsid = tsid;
 
-    var kvm = mesh.getRemoteDesktopStream(tsid);
-    ws.httprequest.desktop = { state: 0, kvm: kvm, tunnel: ws };
-    ws.desktop = ws.httprequest.desktop;
     ws.end = kvm_tunnel_end;
 
-    kvm.pipe(ws, { dataTypeSkip: 1 });
     ws.removeAllListeners('data');
     ws.on('data', onKvmControlData);
 
     if (needsConsent(ws.httprequest, CONSENT_DESKTOP)) {
-        var who = ws.httprequest.realname || ws.httprequest.username || 'operator';
-        consentAsk(ws, who + ' requests remote desktop access. Grant access?', kvm_consent_ok);
+        consentAsk(ws, kvm_consent_ok);
     } else {
         kvm_consent_ok(ws);
     }
@@ -595,8 +648,10 @@ function kvm_tunnel_end() {
         try {
             this.unpipe(desk.kvm);
             desk.kvm.unpipe(this);
-            desk.kvm.end();
         } catch (ex) { /* ignore */ }
+        // The last one ends it
+        try { if (--desk.kvm.sessions <= 0) desk.kvm.end(); } catch (ex) { /* ignore */ }
+        desk.kvm = null;
     }
     onTunnelClosed.call(this);
 }
@@ -617,8 +672,7 @@ function startFilesTunnel(ws) {
     ws.on('data', onTunnelData);
 
     if (needsConsent(ws.httprequest, CONSENT_FILES)) {
-        var who = ws.httprequest.realname || ws.httprequest.username || 'operator';
-        consentAsk(ws, who + ' requests remote file access. Grant access?', files_consent_ok);
+        consentAsk(ws, files_consent_ok);
     } else {
         files_consent_ok(ws);
     }

@@ -3,7 +3,6 @@ package meshcentral
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -42,6 +41,9 @@ func (g *Gateway) registerAgent(ac *AgentConn) (string, error) {
 		return "", err
 	}
 	g.db.SetConfig("mesh_node_id_"+peerID, ac.meshNodeID)
+	if assigned := g.assignedGroup(peerID); assigned != "" {
+		ac.meshGroupID = assigned
+	}
 	g.db.SetConfig("mesh_group_id_"+peerID, ac.meshGroupID)
 
 	if old, loaded := g.agents.LoadAndDelete(peerID); loaded {
@@ -131,11 +133,7 @@ func (g *Gateway) knownMesh(raw []byte) (bool, error) {
 		return false, err
 	}
 	for _, gr := range groups {
-		id, err := hex.DecodeString(NormalizeMeshIDHex(gr.MeshID))
-		if err != nil || len(id) == 0 || len(id) > len(raw) {
-			continue
-		}
-		if subtle.ConstantTimeCompare(raw[:len(id)], id) == 1 && isZero(raw[len(id):]) {
+		if gr.isMesh(raw) {
 			return true, nil
 		}
 	}
@@ -213,6 +211,27 @@ func (g *Gateway) ResolveMeshIDHex(explicit string) (string, error) {
 	return g.DefaultMeshIDHex()
 }
 
+// assignedGroup is the group somebody moved the device to (AssignDeviceGroup),
+// "" when nobody did or the group is gone: then the one of its .msh file counts.
+// An agent's own mesh id is stored in another form and is no group's ID.
+func (g *Gateway) assignedGroup(peerID string) string {
+	stored, err := g.db.GetConfig("mesh_group_id_" + peerID)
+	if err != nil || stored == "" {
+		return ""
+	}
+	groups, err := g.ListGroups()
+	if err != nil {
+		// Groups that can't be read for a moment don't undo the move
+		return stored
+	}
+	for _, gr := range groups {
+		if gr.ID == stored {
+			return stored
+		}
+	}
+	return ""
+}
+
 // AssignDeviceGroup stores mesh group membership for a mesh_agent peer.
 func (g *Gateway) AssignDeviceGroup(peerID, groupID string) error {
 	groupID = strings.TrimSpace(groupID)
@@ -254,7 +273,7 @@ func (g *Gateway) BuildMSH(meshName, meshIDHex, meshServerURL string) (string, e
 // whether the guest link it is opened with is still good, nil without one: the
 // desktop ends when the link does.
 func (g *Gateway) CreateDesktopTunnel(ctx context.Context, peerID, userID, relayBase string, record, viewOnly bool, holds func() bool) (string, string, error) {
-	relayID, browserPath, err := g.createRelayTunnel(peerID, userID, relayBase, relayProtocolKVM, "kvm", record, viewOnly, nil)
+	relayID, browserPath, err := g.createRelayTunnel(peerID, userID, relayBase, relayProtocolKVM, "kvm", record, viewOnly, &TunnelOpts{Guest: holds != nil})
 	if err == nil && holds != nil {
 		time.AfterFunc(g.checkLinksEvery(), func() { g.endWithLink(relayID, holds) })
 	}
@@ -305,6 +324,19 @@ func (g *Gateway) createRelayTunnel(peerID, userID, relayBase string, protocol i
 	if viewOnly {
 		rights = meshRightRemoteView
 	}
+	opts := TunnelOpts{}
+	if tunnelOpts != nil {
+		opts = *tunnelOpts
+	}
+	ac, err := g.readyAgent(peerID)
+	if err != nil {
+		return "", "", err
+	}
+	ask, err := g.questionFor(ac, userID, protocol, &opts)
+	if err != nil {
+		return "", "", err
+	}
+	opts.ask = ask
 	authCookie, err := g.cookies.Encode(&RelayCookieData{
 		RUserID:   userID,
 		NodeID:    nodeID,
@@ -329,16 +361,18 @@ func (g *Gateway) createRelayTunnel(peerID, userID, relayBase string, protocol i
 	browserPath := fmt.Sprintf("%smeshrelay.ashx?browser=1&p=%d&id=%s&nodeid=%s&auth=%s",
 		relayBase, protocol, relayID, nodeID, authCookie)
 
-	g.setRelayMeta(relayID, &relayMeta{
+	meta := &relayMeta{
 		PeerID:      peerID,
 		UserID:      userID,
 		SessionType: sessionType,
 		Protocol:    protocol,
 		Record:      record,
 		ViewOnly:    viewOnly,
-	})
+	}
+	meta.ask.asked = ask.bits != 0
+	g.setRelayMeta(relayID, meta)
 
-	if err := g.SendTunnel(peerID, tunnelPath, rights, viewOnly, tunnelOpts); err != nil {
+	if err := g.SendTunnel(peerID, tunnelPath, rights, viewOnly, &opts); err != nil {
 		g.setRelayMeta(relayID, nil)
 		return "", "", err
 	}
@@ -360,6 +394,9 @@ func (g *Gateway) createRelayTunnel(peerID, userID, relayBase string, protocol i
 		}
 		if viewOnly {
 			fields["view_only"] = "1"
+		}
+		if meta.ask.asked {
+			fields["asked"] = "1"
 		}
 		if tunnelOpts != nil && tunnelOpts.TCPPort > 0 {
 			fields["tcp_target"] = fmt.Sprintf("%s:%d", tunnelOpts.TCPAddr, tunnelOpts.TCPPort)

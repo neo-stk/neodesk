@@ -8,7 +8,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Terminal from '#lib/remote/terminal/Terminal.svelte';
-	import { meshAdapter, meshTerminalUrl, socketConnect } from '#lib/remote/terminal/terminal.ts';
+	import { meshTerminal } from '#lib/remote/terminal/terminal.ts';
 	import { recordedConnect } from '#lib/remote/recording/connect.ts';
 	import type { DeviceLike } from '../model.ts';
 
@@ -16,7 +16,7 @@
 
 	// Recorded as text when the device's rule says always (recording/connect.ts)
 	const connect = recordedConnect(
-		socketConnect(() => meshTerminalUrl(device.id), meshAdapter()),
+		meshTerminal(() => device.id),
 		() => ({
 			kind: 'terminal',
 			deviceId: device.id,

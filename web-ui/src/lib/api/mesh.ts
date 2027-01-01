@@ -6,6 +6,7 @@
 
 import * as v from 'valibot';
 import { api, request, Ok } from './client.ts';
+import { asksPerson, saysCannotAsk } from '#lib/remote/client/mesh-ask.ts';
 import { WakeRoute } from '#lib/util/wake-route.ts';
 
 const enc = encodeURIComponent;
@@ -63,18 +64,26 @@ const Tunnel = v.looseObject({
 	data: v.optional(v.looseObject({ browser_url: v.optional(v.string()) }))
 });
 
-/** Open a TCP or UDP relay from the device to host:port; returns the relay WebSocket URL */
-export async function meshRelayUrl(id: string, udp: boolean, host: string, port: number): Promise<string> {
+/**
+ * Open a TCP or UDP relay from the device to host:port: the relay's WebSocket
+ * URL, and whether the person at the computer is asked first
+ */
+export async function meshRelay(
+	id: string,
+	udp: boolean,
+	host: string,
+	port: number
+): Promise<{ url: string; asks: boolean }> {
 	const data = v.parse(
 		Tunnel,
 		await request(`/api/mesh/devices/${enc(id)}/${udp ? 'udp' : 'tcp'}`, {
 			method: 'POST',
 			query: { relay_base: location.origin + '/' },
 			body: { host, port }
-		})
+		}).catch(saysCannotAsk)
 	);
 	const url = data.browser_url || data.data?.browser_url || '';
 	if (!url) throw new Error('No relay URL');
 	const full = url.startsWith('http') ? url : location.origin + url;
-	return full.replace(/^http(s?):/i, 'ws$1:');
+	return { url: full.replace(/^http(s?):/i, 'ws$1:'), asks: asksPerson(data) };
 }

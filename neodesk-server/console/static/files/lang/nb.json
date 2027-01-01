@@ -6650,7 +6650,20 @@
     "terminal_connected": "Tilkoblet.",
     "terminal_sheet_desc": "Et skall på enheten via MeshAgent. Escape går til skallet, Shift+Escape lukker terminalen.",
     "terminal_title": "Fjernterminal",
-    "terminal_title_named": "Ekstern terminal på {id}"
+    "terminal_title_named": "Ekstern terminal på {id}",
+    "ask_title": "Spør personen ved datamaskinen",
+    "ask_hint": "Før hver økt: skrivebord, terminal, filer og portrelayer. Bare et ja innen 30 sekunder åpner den, så ingenting åpnes når ingen er logget på der.",
+    "ask_guest": "Noen med en gjestelenke",
+    "ask_desktop_question": "{name} vil koble til skjermen på denne datamaskinen. Tillate det?",
+    "ask_terminal_question": "{name} vil åpne en kommandolinje på denne datamaskinen. Tillate det?",
+    "ask_files_question": "{name} vil åpne filene på denne datamaskinen. Tillate det?",
+    "ask_port_question": "{name} vil koble til {target} gjennom denne datamaskinen. Tillate det?",
+    "ask_waiting": "Venter på svar fra personen ved datamaskinen.",
+    "ask_refused": "Personen ved datamaskinen avslo.",
+    "ask_timeout": "Ingen ved datamaskinen svarte i tide.",
+    "ask_nobody": "Ingen er logget på datamaskinen som kunne tillate det.",
+    "ask_failed": "Datamaskinen kunne ikke vise spørsmålet.",
+    "ask_cannot": "MeshAgent på denne datamaskinen kjører ikke NeoDesks del og kan derfor ikke spørre personen der. Start MeshAgent på nytt. Hvis det ikke hjelper, installer den igjen med .msh-filen til mesh-gruppen."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "Fjerne \"{name}\"? Nye .msh-filer kan ikke lenger bruke denne gruppen.",
       "mesh_group_remove_title": "Fjerne mesh-gruppen?",
       "mesh_group_removed": "Mesh-gruppen er fjernet.",
-      "mesh_group_rename": "Gi nytt navn",
-      "mesh_group_rename_title": "Gi mesh-gruppen nytt navn",
-      "mesh_group_renamed": "Mesh-gruppen har fått nytt navn.",
       "mesh_groups_empty": "Ingen mesh-grupper ennå. Legg til en for å få en .msh-fil til den.",
       "mesh_groups_note": "Hver gruppe har sin egen .msh-fil. Enheter installert med en gruppes fil blir med i den gruppen.",
       "mesh_install_step1": "Last ned .msh-filen nedenfor.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Saker uten enhet er for alle",
       "tickets_for_all_help": "På: kontoer som er begrenset til noen enheter, ser alle saker som ikke nevner en enhet, for eksempel dem fra e-post. Av: de ser bare dem som er tildelt dem, eller som de selv har åpnet.",
       "scope_restricted_warning": "Personer uten tilgang til noen mappe, gruppe eller enhet ser en tom enhetsliste.",
-      "server_version": "Serverversjon"
+      "server_version": "Serverversjon",
+      "mesh_group_edit_title": "Rediger mesh-gruppe",
+      "mesh_group_saved": "Mesh-gruppen er lagret.",
+      "mesh_group_needs_name": "Skriv inn et visningsnavn."
     },
     "inactive_days": "Dager uten pålogging",
     "inactive_days_hint": "Fra {min} til {max} dager.",

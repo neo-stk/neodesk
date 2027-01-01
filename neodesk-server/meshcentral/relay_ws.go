@@ -288,7 +288,7 @@ func (g *Gateway) pipeSession(ctx context.Context, relayID, proto string, peer1,
 		})
 	}
 
-	pipeRelay(ctx, peer1, peer2, recorder)
+	g.pipeRelay(ctx, peer1, peer2, recorder)
 	if err := recorder.Close(); err != nil {
 		recErr = err
 	}
@@ -314,7 +314,7 @@ func (g *Gateway) pipeSession(ctx context.Context, relayID, proto string, peer1,
 
 // pipeRelay copies the messages of each peer to the other until one side
 // ends, then closes both sockets.
-func pipeRelay(ctx context.Context, a, b *relayPeer, recorder *relayRecorder) {
+func (g *Gateway) pipeRelay(ctx context.Context, a, b *relayPeer, recorder *relayRecorder) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	// One guard watches the browser's frames toward the device, from the
@@ -340,6 +340,8 @@ func pipeRelay(ctx context.Context, a, b *relayPeer, recorder *relayRecorder) {
 					} else if !forward {
 						continue
 					}
+				} else if !g.agentFrame(src.meta, f) {
+					continue
 				}
 				if !recorder.Write(int(f.typ), f.data) {
 					sayNotRecorded(a, b)

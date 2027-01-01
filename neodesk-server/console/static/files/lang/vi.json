@@ -6650,7 +6650,20 @@
     "terminal_connected": "Đã kết nối.",
     "terminal_sheet_desc": "Shell trên thiết bị qua MeshAgent. Escape gửi tới shell, Shift+Escape đóng terminal.",
     "terminal_title": "Terminal từ xa",
-    "terminal_title_named": "Terminal từ xa trên {id}"
+    "terminal_title_named": "Terminal từ xa trên {id}",
+    "ask_title": "Hỏi người đang ngồi trước máy tính",
+    "ask_hint": "Trước mỗi phiên: màn hình, terminal, tệp và relay cổng. Phiên chỉ mở khi được cho phép trong vòng 30 giây, nên không có gì mở khi không có ai đăng nhập ở đó.",
+    "ask_guest": "Người có liên kết khách",
+    "ask_desktop_question": "{name} muốn kết nối với màn hình của máy tính này. Cho phép không?",
+    "ask_terminal_question": "{name} muốn mở dòng lệnh trên máy tính này. Cho phép không?",
+    "ask_files_question": "{name} muốn mở các tệp trên máy tính này. Cho phép không?",
+    "ask_port_question": "{name} muốn kết nối tới {target} qua máy tính này. Cho phép không?",
+    "ask_waiting": "Đang chờ người ngồi trước máy tính trả lời.",
+    "ask_refused": "Người ngồi trước máy tính đã từ chối.",
+    "ask_timeout": "Không có ai ở máy tính trả lời kịp.",
+    "ask_nobody": "Không có ai đăng nhập trên máy tính để cho phép.",
+    "ask_failed": "Máy tính không hiển thị được câu hỏi.",
+    "ask_cannot": "MeshAgent trên máy tính này không chạy phần của NeoDesk nên không thể hỏi người ở đó. Hãy khởi động lại MeshAgent. Nếu vẫn không được, hãy cài lại bằng tệp .msh của nhóm mesh của nó."
   },
   "meta": {
     "direction": "ltr",
@@ -10242,9 +10255,6 @@
       "mesh_group_remove_msg": "Xóa \"{name}\"? Tệp .msh mới sẽ không thể dùng nhóm này nữa.",
       "mesh_group_remove_title": "Xóa nhóm mesh?",
       "mesh_group_removed": "Đã xóa nhóm mesh.",
-      "mesh_group_rename": "Đổi tên",
-      "mesh_group_rename_title": "Đổi tên nhóm mesh",
-      "mesh_group_renamed": "Đã đổi tên nhóm mesh.",
       "mesh_groups_empty": "Chưa có nhóm mesh. Thêm một nhóm để nhận tệp .msh của nhóm.",
       "mesh_groups_note": "Mỗi nhóm có tệp .msh riêng. Thiết bị cài bằng tệp của nhóm nào sẽ vào nhóm đó.",
       "mesh_install_step1": "Tải tệp .msh bên dưới.",
@@ -10279,7 +10289,10 @@
       "tickets_for_all": "Phiếu không có thiết bị dành cho mọi người",
       "tickets_for_all_help": "Bật: tài khoản bị giới hạn ở một số thiết bị thấy mọi phiếu không nêu thiết bị, chẳng hạn phiếu từ email. Tắt: họ chỉ thấy phiếu được giao cho mình hoặc do mình mở.",
       "scope_restricted_warning": "Người không có quyền vào thư mục, nhóm hay thiết bị nào sẽ thấy danh sách thiết bị trống.",
-      "server_version": "Phiên bản máy chủ"
+      "server_version": "Phiên bản máy chủ",
+      "mesh_group_edit_title": "Sửa nhóm mesh",
+      "mesh_group_saved": "Đã lưu nhóm mesh.",
+      "mesh_group_needs_name": "Nhập tên hiển thị."
     },
     "inactive_days": "Số ngày không đăng nhập",
     "inactive_days_hint": "Từ {min} đến {max} ngày.",

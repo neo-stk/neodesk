@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -149,6 +150,11 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	}
 	setFeatures(srv.Deps().Access.ClientFeaturesOff)
 	apiSrv.SetClientFeatures(srv.Deps().Access.ClientFeaturesOff)
+	apiSrv.SetMeshAskLanguage(func() string {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		return defaultLanguage(ctx, sdb, cmp.Or(ccfg.DefaultLanguage, "en"))
+	})
 	// Field groups and fleet targets by device field select on the API
 	// server too (api/fieldgroups.go)
 	apiSrv.SetDeviceFields(srv.Deps().DeviceFields)
