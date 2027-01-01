@@ -14,6 +14,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 )
 
 // runLocalBuilder runs one build request with the local provider and
@@ -63,7 +64,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 	if err != nil {
 		return nodeFSError(err, "open", requestPath)
 	}
-	request, err := parseJSON(strings.TrimPrefix(decodeUTF8(raw), byteOrderMark))
+	request, err := parseJSON(strings.TrimPrefix(decodeUTF8(raw), "\uFEFF"))
 	if err != nil {
 		return err
 	}
@@ -182,7 +183,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 		strings.TrimSpace(string(protocol)) == "1" {
 		manifest.Set("rollout_protocol", float64(1))
 	}
-	if err := writeFileMode(filepath.Join(outputDir, "manifest.json"), []byte(dbText(stringifyIndent(manifest)+"\n")), 0o600); err != nil {
+	if err := writeFileMode(filepath.Join(outputDir, "manifest.json"), []byte(jsjson.WellFormed(stringifyIndent(manifest)+"\n")), 0o600); err != nil {
 		return err
 	}
 	progress(100, "complete")
@@ -337,7 +338,7 @@ func assertNoExternalConfig(root string) error {
 // 0.0.0.local.
 func packageVersion(request any) string {
 	commit := strings.ToLower(goapi.String(goapi.Or(prop(request, "clientCommit"), "")))
-	commit = jsSlice(commit, 12)
+	commit = jsjson.Slice(commit, 12)
 	var b strings.Builder
 	for _, c := range commit {
 		if (c >= 'a' && c <= 'f') || (c >= '0' && c <= '9') {

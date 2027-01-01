@@ -6,6 +6,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -88,7 +89,7 @@ func BuildCompanionCustomTxt(o CustomTxtOptions) *goapi.Object {
 // StableJSONBytes is the message that is signed: the JSON with its keys
 // sorted at every level, without white space, as UTF-8.
 func StableJSONBytes(v any) []byte {
-	return []byte(dbText(stableStringify(v)))
+	return []byte(jsjson.WellFormed(stableStringify(v)))
 }
 
 // Signed is a custom.txt and whether it carries a signature.

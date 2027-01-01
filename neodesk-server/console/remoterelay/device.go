@@ -166,10 +166,10 @@ func (p *peerRow) parse(postgres bool) (*goapi.Object, error) {
 		"id", col("id"),
 		"uuid", or(col("uuid"), ""),
 		"pk", or(col("pk"), nil),
-		"hostname", or(col("note"), or(plain(info.Get("hostname")), "")),
+		"hostname", or(col("note"), or(goapi.FromJS(info.Get("hostname")), "")),
 		"username", username,
-		"platform", or(plain(info.Get("os")), or(plain(info.Get("platform")), "")),
-		"ip", or(plain(info.Get("ip")), or(col("ip"), "")),
+		"platform", or(goapi.FromJS(info.Get("os")), or(goapi.FromJS(info.Get("platform")), "")),
+		"ip", or(goapi.FromJS(info.Get("ip")), or(col("ip"), "")),
 		"note", or(col("note"), ""),
 		"online", online,
 		"banned", banned,
@@ -230,31 +230,6 @@ func parseJSON(text string) (jsjson.Value, error) {
 		return jsjson.Value{}, jsjson.ErrSyntax
 	}
 	return jsjson.Parse(text)
-}
-
-// plain is the value as the values goapi.Parse returns.
-func plain(v jsjson.Value) any {
-	switch v.Kind() {
-	case jsjson.Null, jsjson.Undefined:
-		return nil
-	case jsjson.Bool:
-		return v.Truthy()
-	case jsjson.Number:
-		return v.Float()
-	case jsjson.String:
-		return v.Str()
-	case jsjson.Array:
-		out := make([]any, len(v.Items()))
-		for i, item := range v.Items() {
-			out[i] = plain(item)
-		}
-		return out
-	}
-	o := goapi.NewObject()
-	for _, key := range v.Keys() {
-		o.Set(key, plain(v.Get(key)))
-	}
-	return o
 }
 
 // copyFromSignalServer writes the signal server's row of a device into

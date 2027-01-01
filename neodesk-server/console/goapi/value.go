@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 )
 
 // Object is a JSON object that keeps its keys in the order a JavaScript
@@ -262,6 +263,31 @@ func parseValue(dec *json.Decoder) (any, error) {
 	default:
 		return tok, nil
 	}
+}
+
+// FromJS is a value of package jsjson as the values Parse returns.
+func FromJS(v jsjson.Value) any {
+	switch v.Kind() {
+	case jsjson.Null, jsjson.Undefined:
+		return nil
+	case jsjson.Bool:
+		return v.Truthy()
+	case jsjson.Number:
+		return v.Float()
+	case jsjson.String:
+		return v.Str()
+	case jsjson.Array:
+		out := make([]any, len(v.Items()))
+		for i, item := range v.Items() {
+			out[i] = FromJS(item)
+		}
+		return out
+	}
+	o := NewObject()
+	for _, key := range v.Keys() {
+		o.Set(key, FromJS(v.Get(key)))
+	}
+	return o
 }
 
 // FromGo turns any Go value that encodes as JSON into the values Parse

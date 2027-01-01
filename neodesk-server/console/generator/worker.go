@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -1020,7 +1021,7 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 	row := c.build
 	key := row.Key()
 	start := s.opts.Now()
-	generationID := jsSlice(row.BrandingHash, 48)
+	generationID := jsjson.Slice(row.BrandingHash, 48)
 	commit := c.bundle.ClientCommit.String
 	fingerprint := c.bundle.ConfigFingerprint
 	update := func(p Platform, status, path string, size int64, sum, message string, percent float64, phase string) error {
@@ -1086,7 +1087,7 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 				return err
 			}
 			ext := strings.TrimPrefix(artifactExtension(p.Platform, p.Format), ".")
-			artifactPath := filepath.Join(s.opts.ArtifactDir, "neodesk-companion-"+jsSlice(row.BrandingHash, 12)+"-"+p.Platform+"-"+p.Arch+"."+ext)
+			artifactPath := filepath.Join(s.opts.ArtifactDir, "neodesk-companion-"+jsjson.Slice(row.BrandingHash, 12)+"-"+p.Platform+"-"+p.Arch+"."+ext)
 			temporary := fmt.Sprintf("%s.tmp-%d-%d", artifactPath, s.opts.PID, s.opts.Now().UnixMilli())
 			if err := copyFile(source, temporary); err != nil {
 				return err
@@ -1126,7 +1127,7 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 		s.opts.Logger.Error("[clientTemplateWorker] embedded build FAILED " + key + ": " + msg)
 		var first error
 		for _, p := range s.failedPlatformsForError(msg, row) {
-			if uerr := update(p, "failed", "", int64(0), "", jsSlice(msg, 2000), 0, "failed"); uerr != nil && first == nil {
+			if uerr := update(p, "failed", "", int64(0), "", jsjson.Slice(msg, 2000), 0, "failed"); uerr != nil && first == nil {
 				first = uerr
 			}
 		}

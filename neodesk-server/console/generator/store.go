@@ -11,6 +11,7 @@ import (
 	"math"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -165,7 +166,7 @@ func nullIfEmpty(s string) any {
 	if s == "" {
 		return nil
 	}
-	return dbText(s)
+	return jsjson.WellFormed(s)
 }
 
 // CreateBundle is createAgentBundle and returns the new row.
@@ -182,7 +183,7 @@ func (s *Service) CreateBundle(ctx context.Context, n NewBundle) (*Bundle, error
 		bundle_id, slug, name, branding, branding_hash,
 		config_fingerprint, client_commit, created_by, product_type
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.BundleID, nullIfEmpty(n.Slug), dbText(n.Name), dbText(n.Branding), n.BrandingHash,
+		n.BundleID, nullIfEmpty(n.Slug), jsjson.WellFormed(n.Name), jsjson.WellFormed(n.Branding), n.BrandingHash,
 		fingerprint, nullIfEmpty(n.ClientCommit), createdBy, ProductCompanion)
 	if err != nil {
 		return nil, fmt.Errorf("create agent bundle: %w", err)
@@ -211,7 +212,7 @@ func (s *Service) UpdateBundle(ctx context.Context, bundleID string, u BundleUpd
 		SET name = ?, slug = ?, branding = ?, branding_hash = ?,
 		    config_fingerprint = ?, client_commit = ?, updated_at = `+store.NowSQL(s.opts.DB.Dialect())+`
 		WHERE bundle_id = ?`,
-		dbText(u.Name), nullIfEmpty(u.Slug), dbText(u.Branding), u.BrandingHash, fingerprint, nullIfEmpty(u.ClientCommit), bundleID)
+		jsjson.WellFormed(u.Name), nullIfEmpty(u.Slug), jsjson.WellFormed(u.Branding), u.BrandingHash, fingerprint, nullIfEmpty(u.ClientCommit), bundleID)
 	if err != nil {
 		return nil, fmt.Errorf("update agent bundle %s: %w", bundleID, err)
 	}
@@ -471,9 +472,9 @@ func (s *Service) UpsertBuild(ctx context.Context, u BuildUpdate) error {
 	status := normalizeBuildStatus(u.Status)
 	percent := math.Max(0, math.Min(100, u.ProgressPercent))
 	args := []any{u.BrandingHash, u.Platform, u.Arch, u.Format, status,
-		nullIfEmpty(u.ArtifactPath), u.ArtifactSize, nullIfEmpty(u.ArtifactSHA256), dbText(u.ErrorMessage),
+		nullIfEmpty(u.ArtifactPath), u.ArtifactSize, nullIfEmpty(u.ArtifactSHA256), jsjson.WellFormed(u.ErrorMessage),
 		nullIfEmpty(u.ClientCommit), nullIfEmpty(u.GenerationID), nullIfEmpty(u.ConfigFingerprint),
-		int64(percent), dbText(u.ProgressPhase)}
+		int64(percent), jsjson.WellFormed(u.ProgressPhase)}
 	var query string
 	if s.opts.DB.IsPostgres() {
 		query = `INSERT INTO agent_bundle_builds (

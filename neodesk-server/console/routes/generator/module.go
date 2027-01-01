@@ -16,7 +16,6 @@ var (
 	prop     = gen.Prop
 	or       = gen.Or
 	jsString = goapi.String
-	jsSlice  = gen.Slice
 )
 
 // requestBody is req.body as JSON.parse made it.

@@ -13,6 +13,7 @@ import (
 	gen "github.com/neodeskapp/neodesk/neodesk-server/console/generator"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
@@ -350,7 +351,7 @@ func (h *handlers) createBundle(w http.ResponseWriter, r *http.Request) {
 	if !valid {
 		return
 	}
-	name := jsSlice(httpx.TrimJS(jsString(or(prop(body, "name"), ""))), 100)
+	name := jsjson.Slice(httpx.TrimJS(jsString(or(prop(body, "name"), ""))), 100)
 	if name == "" {
 		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.name_required")
 		return
@@ -442,7 +443,7 @@ func (h *handlers) updateBundle(w http.ResponseWriter, r *http.Request) {
 		kit.FailKey(w, r, http.StatusNotFound, "errors.not_found")
 		return
 	}
-	name := jsSlice(httpx.TrimJS(jsString(or(prop(body, "name"), existing.Name))), 100)
+	name := jsjson.Slice(httpx.TrimJS(jsString(or(prop(body, "name"), existing.Name))), 100)
 	if name == "" {
 		kit.FailKey(w, r, http.StatusBadRequest, "generator.errors.name_required")
 		return

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -174,9 +175,9 @@ func lastChars(text string, n int) string {
 	if len(text) <= n {
 		return text
 	}
-	us := units(text)
+	us := utf16.Encode([]rune(text))
 	if len(us) <= n {
 		return text
 	}
-	return fromUnits(us[len(us)-n:])
+	return string(utf16.Decode(us[len(us)-n:]))
 }

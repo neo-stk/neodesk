@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
@@ -79,7 +80,7 @@ func clip(v any, max int) string {
 	if !ok {
 		return ""
 	}
-	return jsSlice(httpx.TrimJS(s), max)
+	return jsjson.Slice(httpx.TrimJS(s), max)
 }
 
 func isDataURLImage(v any) bool {
@@ -304,9 +305,9 @@ func ValidateSlug(slug string) string {
 	switch {
 	case slug == "":
 		return "slug_invalid"
-	case jsLength(slug) < minSlugLength:
+	case jsjson.Length(slug) < minSlugLength:
 		return "slug_too_short"
-	case jsLength(slug) > maxSlugLength:
+	case jsjson.Length(slug) > maxSlugLength:
 		return "slug_too_long"
 	case !slugPattern.MatchString(slug):
 		return "slug_invalid"
