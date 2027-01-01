@@ -133,6 +133,19 @@ func nodeRefusal(v vector) string {
 	return *v.Err
 }
 
+// hostOf is the host a check by name sees, "" when v is no such check.
+func hostOf(v vector) string {
+	switch v.Fn {
+	case "hostname", "resolved":
+		return normalizeHostname(v.Host)
+	case "httpUrl", "monitoringUrl":
+		if u, ok := weburl.Parse(v.URL); ok && strings.HasPrefix(u.Protocol, "http") {
+			return normalizeHostname(u.Hostname)
+		}
+	}
+	return ""
+}
+
 // TestNodeVectors replays what the Node guard answered. Where the port
 // answers otherwise on purpose, guardtest names the fixed row of BUGS.md,
 // and the counts of those rows are logged.
@@ -140,7 +153,7 @@ func TestNodeVectors(t *testing.T) {
 	ctx := context.Background()
 	counts := map[string]int{}
 	changed := map[string]int{}
-	failures, letters := 0, 0
+	failures, letters, dots := 0, 0, 0
 	fail := func(format string, args ...any) {
 		failures++
 		if failures <= 12 {
@@ -162,18 +175,36 @@ func TestNodeVectors(t *testing.T) {
 		changed[bug]++
 		return false
 	}
+	ask := func(v vector) (err error) {
+		var asked []string
+		g, opts := scripted(v.Scenario, &asked), Options{AllowPrivate: v.AllowPrivate}
+		switch v.Fn {
+		case "hostname":
+			_, err = SafeHostname(v.Host, opts)
+		case "resolved":
+			_, err = g.SafeResolvedHost(ctx, v.Host, opts)
+		case "httpUrl":
+			_, err = g.SafeHTTPURL(ctx, v.URL, opts)
+		case "monitoringUrl":
+			_, err = g.SafeMonitoringURL(ctx, v.URL)
+		}
+		return err
+	}
 	for i, v := range loadVectors(t) {
 		if (v.Fn == "hostname" || v.Fn == "resolved") && strings.ContainsFunc(v.Host, func(r rune) bool { return r >= utf8.RuneSelf }) {
 			// The guard writes such a name as it is looked up, Node kept the
 			// letters (TestNamesOutsideASCII). What Node refused is refused.
 			letters++
-			var asked []string
-			_, err := SafeHostname(v.Host, Options{AllowPrivate: v.AllowPrivate})
-			if v.Fn == "resolved" {
-				_, err = scripted(v.Scenario, &asked).SafeResolvedHost(ctx, v.Host, Options{AllowPrivate: v.AllowPrivate})
-			}
-			if err == nil && v.Err != nil {
+			if ask(v) == nil && v.Err != nil {
 				fail("vector %d: %s %q passes, Node said %q", i, v.Fn, v.Host, *v.Err)
+			}
+			continue
+		}
+		if name := hostOf(v); strings.HasSuffix(name, ".") && blockedHostnames[strings.TrimSuffix(name, ".")] {
+			// Node took a refused name with a dot at its end for another one
+			dots++
+			if ask(v) == nil {
+				fail("vector %d: %s %q%q passes", i, v.Fn, v.Host, v.URL)
 			}
 			continue
 		}
@@ -283,13 +314,16 @@ func TestNodeVectors(t *testing.T) {
 	if failures > 12 {
 		t.Errorf("%d more differences not shown", failures-12)
 	}
-	for fn, least := range map[string]int{"isBlockedIp": 10000, "hostname": 1900, "resolved": 5000, "parse": 9000, "httpUrl": 9000, "monitoringUrl": 1500} {
+	for fn, least := range map[string]int{"isBlockedIp": 10000, "hostname": 1900, "resolved": 4900, "parse": 9000, "httpUrl": 9000, "monitoringUrl": 1500} {
 		if counts[fn] < least {
 			t.Errorf("%d vectors for %s, want at least %d: is the recorded file complete?", counts[fn], fn, least)
 		}
 	}
 	if letters < 30000 {
 		t.Errorf("%d vectors with letters outside ASCII: is the recorded file complete?", letters)
+	}
+	if dots < 90 {
+		t.Errorf("%d vectors with a refused name and a dot: is the recorded file complete?", dots)
 	}
 	t.Logf("replayed %v; answers that differ from Node's for a fixed row: %v", counts, changed)
 }

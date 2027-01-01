@@ -130,6 +130,10 @@ func (d differences) compare(t *testing.T, what string, want outcome, got any, e
 	}
 	if nodeErr != goErr {
 		bug := guardtest.MessageChange(nodeErr, goErr, allowPrivate)
+		// Node took a refused name with a dot at its end for another one
+		if name, ok := strings.CutPrefix(goErr, "Blocked hostname: "); ok && strings.Contains(strings.ToLower(what), name+".") {
+			bug = "a dot at the end"
+		}
 		if bug == "unexplained" {
 			t.Errorf("%s: %q here, Node threw %q and answered %s", what, goErr, nodeErr, want.OK)
 		}

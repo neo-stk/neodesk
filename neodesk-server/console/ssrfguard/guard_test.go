@@ -42,8 +42,9 @@ func TestSafeHostnameNormalizes(t *testing.T) {
 		{"localhost.localdomain", "", "Blocked hostname: localhost.localdomain"},
 		{"[::1]", "", "Blocked IP address: ::1"},
 		{"169.254.169.254", "", "Blocked IP address: 169.254.169.254"},
-		// A name with a dot at its end is another name to the list
-		{"localhost.", "localhost.", ""},
+		// A dot at the end only says that a name is complete
+		{"localhost.", "", "Blocked hostname: localhost"},
+		{"example.com.", "example.com.", ""},
 	}
 	for _, c := range cases {
 		got, err := SafeHostname(c.in, Options{})

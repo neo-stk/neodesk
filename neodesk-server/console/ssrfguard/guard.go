@@ -177,8 +177,9 @@ func SafeHostname(host string, opts Options) (string, error) {
 	if clean == "" {
 		return "", blocked("Missing hostname")
 	}
-	if blockedHostnames[clean] {
-		return "", blocked("Blocked hostname: " + clean)
+	// A name may end in a dot, which says that it is complete
+	if name := strings.TrimSuffix(clean, "."); blockedHostnames[name] {
+		return "", blocked("Blocked hostname: " + name)
 	}
 	if IsIP(clean) != 0 && IsBlockedIP(clean, opts) {
 		return "", blocked("Blocked IP address: " + clean)
