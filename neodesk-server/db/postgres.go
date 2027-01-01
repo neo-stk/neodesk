@@ -1184,7 +1184,7 @@ func (pg *PostgresDB) UpsertPeer(p *Peer) error {
 		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 	}
 	if n == 0 {
-		if err := pg.clearForNewDevice(p.ID); err != nil {
+		if err := pg.clearForNewDevice(p.ID, p.UUID); err != nil {
 			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 		}
 	}

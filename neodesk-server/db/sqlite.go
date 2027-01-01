@@ -1255,7 +1255,7 @@ func (s *SQLiteDB) UpsertPeer(p *Peer) error {
 		return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 	}
 	if n == 0 {
-		if err := s.clearForNewDevice(p.ID); err != nil {
+		if err := s.clearForNewDevice(p.ID, p.UUID); err != nil {
 			return fmt.Errorf("db: UpsertPeer(%q): %w", p.ID, err)
 		}
 	}
