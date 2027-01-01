@@ -39,6 +39,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // tfaSession holds temporary state for a two-factor auth flow in progress.
@@ -1173,7 +1174,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	if deviceID == "" {
 		deviceID = body.UUID
 	}
-	if deviceID == "" || !peerIDRegexp.MatchString(deviceID) {
+	if deviceID == "" || !peer.ValidID(deviceID) {
 		writeJSON(w, http.StatusOK, map[string]any{"modified_at": s.clientBrandingModifiedAt()})
 		return
 	}
@@ -1815,7 +1816,7 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 	if deviceID == "" {
 		deviceID = body.UUID
 	}
-	if deviceID == "" || !peerIDRegexp.MatchString(deviceID) {
+	if deviceID == "" || !peer.ValidID(deviceID) {
 		w.Header().Set("Content-Type", "text/plain")
 		w.Write([]byte("ID_NOT_FOUND")) //nolint:errcheck
 		return
@@ -1905,7 +1906,7 @@ func (s *Server) handleClientSysinfoVer(w http.ResponseWriter, r *http.Request) 
 	if deviceID == "" {
 		deviceID = body.UUID
 	}
-	if deviceID == "" || !peerIDRegexp.MatchString(deviceID) {
+	if deviceID == "" || !peer.ValidID(deviceID) {
 		w.Header().Set("Content-Type", "text/plain")
 		w.Write([]byte("")) //nolint:errcheck
 		return

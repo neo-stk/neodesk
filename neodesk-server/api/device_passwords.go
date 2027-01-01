@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // Device passwords set from the console: the permanent password of a
@@ -570,7 +571,7 @@ func (s *Server) handleDesktopDevicePasswordAnswer(w http.ResponseWriter, r *htt
 		return
 	}
 	q.ID = strings.TrimSpace(q.ID)
-	if !peerIDRegexp.MatchString(q.ID) {
+	if !peer.ValidID(q.ID) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
 		return
 	}
@@ -607,7 +608,7 @@ func validDevicePasswordTarget(targetType, targetID string) bool {
 	}
 	switch targetType {
 	case db.DevicePasswordTargetDevice:
-		return peerIDRegexp.MatchString(targetID)
+		return peer.ValidID(targetID)
 	case db.DevicePasswordTargetFolder:
 		n, err := strconv.ParseInt(targetID, 10, 64)
 		return err == nil && n > 0

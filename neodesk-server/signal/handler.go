@@ -561,14 +561,6 @@ func (s *Server) dispatchFrom(msg *pb.RendezvousMessage, raddr net.Addr, from *t
 	}
 }
 
-// peerIDRegexp validates RustDesk peer ID format: 6-16 alphanumeric chars, hyphens, underscores.
-var peerIDRegexp = regexp.MustCompile(`^[A-Za-z0-9_-]{6,16}$`)
-
-// isValidPeerID checks if a peer ID conforms to the expected format.
-func isValidPeerID(id string) bool {
-	return peerIDRegexp.MatchString(id)
-}
-
 func hostFromAddrString(addrStr string) string {
 	host, _, err := net.SplitHostPort(addrStr)
 	if err == nil && host != "" {
@@ -646,7 +638,7 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 	}
 
 	// Validate peer ID format (S7)
-	if !isValidPeerID(id) {
+	if !peer.ValidID(id) {
 		log.Printf("[signal] Rejected invalid peer ID format: %q from %s", id, raddr.IP)
 		return
 	}
@@ -934,7 +926,7 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	clientHost := hostFromAddrString(addrStr)
 
 	// Validate peer ID format (S7)
-	if !isValidPeerID(id) {
+	if !peer.ValidID(id) {
 		log.Printf("[signal] Rejected invalid peer ID format in RegisterPk: %q", id)
 		return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
 	}
@@ -1201,11 +1193,11 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 	oldID := msg.OldId
 	newID := msg.Id
 
-	if !isValidPeerID(oldID) {
+	if !peer.ValidID(oldID) {
 		log.Printf("[signal] Rejected invalid old peer ID in ID change: %q", oldID)
 		return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
 	}
-	if !isValidPeerID(newID) {
+	if !peer.ValidID(newID) {
 		log.Printf("[signal] Rejected invalid new peer ID in ID change: %q", newID)
 		return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
 	}
@@ -1336,7 +1328,7 @@ func (s *Server) handlePunchHoleRequest(msg *pb.PunchHoleRequest, raddr *net.UDP
 	if targetID == "" {
 		return
 	}
-	if !isValidPeerID(targetID) {
+	if !peer.ValidID(targetID) {
 		log.Printf("[signal] PunchHoleRequest from %s for invalid target id %q", raddr, targetID)
 		s.sendUDP(punchHoleInvalidIDResponse(), raddr)
 		return
@@ -1575,7 +1567,7 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 	if targetID == "" {
 		return nil
 	}
-	if !isValidPeerID(targetID) {
+	if !peer.ValidID(targetID) {
 		log.Printf("[signal] PunchHoleRequest (TCP) from %s for invalid target id %q", raddr, targetID)
 		return punchHoleInvalidIDResponse()
 	}
@@ -1986,7 +1978,7 @@ func (s *Server) handleRequestRelay(msg *pb.RequestRelay, raddr *net.UDPAddr) {
 	}
 
 	relayServer := s.sanitizeClientRelayAddress(msg.RelayServer)
-	if !isValidPeerID(targetID) {
+	if !peer.ValidID(targetID) {
 		log.Printf("[signal] RequestRelay from %s for invalid target id %q", raddr, targetID)
 		s.sendUDP(targetOfflineRelayResponse(relayServer), raddr)
 		return
@@ -2154,7 +2146,7 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 	}
 
 	relayServer := s.sanitizeClientRelayAddress(msg.RelayServer)
-	if !isValidPeerID(targetID) {
+	if !peer.ValidID(targetID) {
 		log.Printf("[signal] RequestRelay (TCP) from %s for invalid target id %q", raddr, targetID)
 		return targetOfflineRelayResponse(relayServer)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // The answers of POST /api/devices/deploy that RustDesk clients read
@@ -124,7 +125,7 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(req.ID)
 	uuidRaw, uuidErr := base64.StdEncoding.DecodeString(strings.TrimSpace(req.UUID))
 	pk, pkErr := base64.StdEncoding.DecodeString(strings.TrimSpace(req.PK))
-	if !peerIDRegexp.MatchString(id) || uuidErr != nil || len(uuidRaw) == 0 || len(uuidRaw) > deployMaxUUID ||
+	if !peer.ValidID(id) || uuidErr != nil || len(uuidRaw) == 0 || len(uuidRaw) > deployMaxUUID ||
 		pkErr != nil || len(pk) != 32 {
 		s.auditDeployRefusal(clientIP, id, "invalid_input", tok)
 		writeDeployResult(w, http.StatusBadRequest, deployInvalidInput)
