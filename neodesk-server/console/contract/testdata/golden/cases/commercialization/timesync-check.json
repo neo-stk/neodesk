@@ -32,6 +32,7 @@
     "x-xss-protection": "0"
    },
    "volatile": [
+    "offset_ms",
     "stratum"
    ],
    "body": {
@@ -71,6 +72,7 @@
     "x-xss-protection": "0"
    },
    "volatile": [
+    "offset_ms",
     "stratum"
    ],
    "body": {
@@ -110,6 +112,10 @@
     {
      "path": "last_check_at",
      "format": "9999-99-99A99:99:99.999A"
+    },
+    {
+     "path": "offset_ms",
+     "integer": true
     },
     {
      "path": "stratum",
