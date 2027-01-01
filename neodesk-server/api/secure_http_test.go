@@ -53,7 +53,7 @@ func TestSecureEnvelopeMiddlewareAcceptsClientWrapper(t *testing.T) {
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	})
 
-	srv.secureEnvelopeMiddleware(next).ServeHTTP(rec, req)
+	srv.SealedRequests(next).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -105,7 +105,7 @@ func TestARefusedEnvelopeNamesAMissingDeviceKeyToTheDeviceAlone(t *testing.T) {
 			req.Header.Set("Authorization", "Bearer "+c.token)
 		}
 		rec := httptest.NewRecorder()
-		srv.secureEnvelopeMiddleware(next).ServeHTTP(rec, req)
+		srv.SealedRequests(next).ServeHTTP(rec, req)
 		var answer struct{ Error, Code string }
 		if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
