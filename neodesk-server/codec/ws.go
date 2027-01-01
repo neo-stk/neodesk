@@ -7,7 +7,6 @@ package codec
 import (
 	"context"
 	"fmt"
-	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -101,7 +100,7 @@ func (o WSOpening) ReadMessage() (*pb.RendezvousMessage, error) {
 		return nil, fmt.Errorf("ws: expected binary frame, got %v", typ)
 	}
 	o.framesRead.Add(1)
-	o.logFirstReadFrame(typ, data)
+	o.logFirstReadFrame(data)
 	if len(data) == 0 {
 		return nil, ErrEmptyFrame
 	}
@@ -132,7 +131,7 @@ func (c *WSConn) ReadMessage() (*pb.RendezvousMessage, error) {
 			return nil, fmt.Errorf("ws: expected binary frame, got %v", typ)
 		}
 		c.framesRead.Add(1)
-		c.logFirstReadFrame(typ, data)
+		c.logFirstReadFrame(data)
 		if len(data) == 0 {
 			if c.keepAliveHandler != nil {
 				c.keepAliveHandler()
@@ -180,18 +179,6 @@ func (c *WSConn) WriteKeepAlive() error {
 	return c.WriteRaw(nil)
 }
 
-// ReadRaw reads one binary WS frame and returns raw bytes.
-func (c *WSConn) ReadRaw() ([]byte, error) {
-	typ, data, err := c.WS.Read(c.Ctx)
-	if err != nil {
-		return nil, err
-	}
-	if typ != websocket.MessageBinary {
-		return nil, fmt.Errorf("ws: expected binary frame, got %v", typ)
-	}
-	return data, nil
-}
-
 // RemoteAddr returns the remote address string.
 func (c *WSConn) RemoteAddr() string {
 	return c.Addr
@@ -209,10 +196,4 @@ func (c *WSConn) Close() error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	return c.WS.Close(websocket.StatusNormalClosure, "")
-}
-
-// WSToNetConn returns a net.Conn adapter for the WebSocket.
-// Useful for relay relay pipe where io.Copy needs a standard net.Conn.
-func WSToNetConn(ws *websocket.Conn) net.Conn {
-	return websocket.NetConn(context.Background(), ws, websocket.MessageBinary)
 }

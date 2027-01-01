@@ -257,9 +257,9 @@ func (s *Server) wsSignalLoop(wsc *codec.WSConn, secure *tcpPunchConn) {
 			case <-s.ctx.Done():
 			default:
 				if websocket.CloseStatus(err) == -1 {
-					since, readFrames, writeFrames, readAny, writeAny := wsc.SessionSummary()
-					log.Printf("[signal] WS read from %s: %v (uptime=%s read_frames=%d write_frames=%d read_any=%v write_any=%v peer=%q)",
-						remoteAddr, err, since.Round(time.Millisecond), readFrames, writeFrames, readAny, writeAny, peerID)
+					since, readFrames, writeFrames := wsc.SessionSummary()
+					log.Printf("[signal] WS read from %s: %v (uptime=%s read_frames=%d write_frames=%d peer=%q)",
+						remoteAddr, err, since.Round(time.Millisecond), readFrames, writeFrames, peerID)
 				}
 			}
 			return

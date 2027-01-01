@@ -7,6 +7,7 @@ import (
 	"time"
 
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"google.golang.org/protobuf/proto"
 )
 
 // testConn is a simple in-memory net.Conn backed by a bytes.Buffer for testing.
@@ -45,17 +46,17 @@ func TestWriteReadFrameRoundTrip(t *testing.T) {
 	}
 
 	// Write to buffer
-	if err := WriteFrame(conn, msg); err != nil {
-		t.Fatalf("WriteFrame error: %v", err)
+	if err := WriteRawProto(conn, msg); err != nil {
+		t.Fatalf("WriteRawProto error: %v", err)
 	}
 
 	// Move written data to read buffer for reading back
 	conn.readBuf = bytes.NewBuffer(conn.writeBuf.Bytes())
 
 	// Read back
-	decoded, err := ReadFrame(conn, 0)
+	decoded, err := ReadRawProto(conn, 0)
 	if err != nil {
-		t.Fatalf("ReadFrame error: %v", err)
+		t.Fatalf("ReadRawProto error: %v", err)
 	}
 
 	rp := decoded.GetRegisterPeer()
@@ -74,14 +75,14 @@ func TestRawFrameRoundTrip(t *testing.T) {
 	conn := newTestConn()
 
 	original := []byte("hello neodesk relay data")
-	if err := WriteRawFrame(conn, original); err != nil {
-		t.Fatalf("WriteRawFrame error: %v", err)
+	if err := WriteRawBytes(conn, original); err != nil {
+		t.Fatalf("WriteRawBytes error: %v", err)
 	}
 
 	conn.readBuf = bytes.NewBuffer(conn.writeBuf.Bytes())
-	decoded, err := ReadRawFrame(conn, 0)
+	decoded, err := ReadRawBytes(conn, 0)
 	if err != nil {
-		t.Fatalf("ReadRawFrame error: %v", err)
+		t.Fatalf("ReadRawBytes error: %v", err)
 	}
 
 	if !bytes.Equal(decoded, original) {
@@ -99,9 +100,9 @@ func TestUDPRoundTrip(t *testing.T) {
 		},
 	}
 
-	data, err := EncodeUDP(msg)
+	data, err := proto.Marshal(msg)
 	if err != nil {
-		t.Fatalf("EncodeUDP error: %v", err)
+		t.Fatalf("proto.Marshal error: %v", err)
 	}
 
 	decoded, err := DecodeUDP(data)
@@ -126,7 +127,7 @@ func TestFrameTooLarge(t *testing.T) {
 
 	// One byte over MaxFrameSize is refused
 	bigPayload := make([]byte, MaxFrameSize+1)
-	err := WriteRawFrame(conn, bigPayload)
+	err := WriteRawBytes(conn, bigPayload)
 	if err == nil {
 		t.Error("expected error for oversized payload, got nil")
 	}
@@ -161,7 +162,7 @@ func TestZeroLengthFrame(t *testing.T) {
 	// Write a 1-byte header encoding zero payload length: (0 << 2) | 0x00 = 0x00
 	conn.readBuf.Write([]byte{0x00})
 
-	_, err := ReadFrame(conn, 0)
+	_, err := ReadRawProto(conn, 0)
 	if err == nil {
 		t.Error("expected control frame error for zero-length frame, got nil")
 	}
@@ -191,7 +192,7 @@ func BenchmarkWriteFrame(b *testing.B) {
 	}
 	for i := 0; i < b.N; i++ {
 		conn.writeBuf.Reset()
-		WriteFrame(conn, msg)
+		WriteRawProto(conn, msg)
 	}
 }
 
