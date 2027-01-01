@@ -58,6 +58,10 @@ type Options struct {
 	// means the process ends by itself so that its supervisor starts it
 	// again, and nothing is run. Nil runs the action like any other.
 	RestartSelf func() bool
+	// Database is the SQLite file the server has open, "" for none. The file
+	// browser lists it but doesn't open it, nor its -wal and -shm files: a
+	// process that closes a file loses the POSIX locks it has on it.
+	Database string
 	// Now is the clock. Default time.Now.
 	Now func() time.Time
 	// Started is when the process started, for its uptime. Default: when

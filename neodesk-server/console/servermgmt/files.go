@@ -141,7 +141,8 @@ type Preview struct {
 
 // ReadFilePreview reads the first ReadPreviewBytes of a regular file of
 // at most FileMaxBytes that the browser may read. A file with a NUL byte
-// in that part is binary and its content is "".
+// in that part is binary and its content is "". So is the server's open
+// database, which is not opened for it (Options.Database).
 func (s *Service) ReadFilePreview(p string) (*Preview, error) {
 	abs, err := s.within(p, s.ReadRoots())
 	if err != nil {
@@ -156,6 +157,12 @@ func (s *Service) ReadFilePreview(p string) (*Preview, error) {
 	}
 	if st.Size() > FileMaxBytes {
 		return nil, ErrFileTooLarge
+	}
+	if s.isDatabase(st) {
+		return &Preview{
+			Path: abs, Size: st.Size(), Mtime: isoTime(st.ModTime()), Mode: uint32(st.Mode().Perm()),
+			IsBinary: true, Truncated: st.Size() > ReadPreviewBytes,
+		}, nil
 	}
 	f, err := os.Open(abs)
 	if err != nil {
@@ -174,6 +181,20 @@ func (s *Service) ReadFilePreview(p string) (*Preview, error) {
 		preview.Content = httpx.DecodeUTF8(buf)
 	}
 	return preview, nil
+}
+
+// isDatabase reports whether info is the server's open SQLite file or one of
+// the two beside it, whatever name or link led there.
+func (s *Service) isDatabase(info os.FileInfo) bool {
+	if s.opts.Database == "" {
+		return false
+	}
+	for _, side := range []string{"", "-wal", "-shm"} {
+		if live, err := os.Stat(s.opts.Database + side); err == nil && os.SameFile(live, info) {
+			return true
+		}
+	}
+	return false
 }
 
 // isoTime is the toISOString() of a file time as Node gave it: the

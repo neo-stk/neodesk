@@ -11,6 +11,7 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -1064,8 +1065,12 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	// CONSOLE_DIR, the old console's working directory. A
 	// restart of this process's own service is its exit under a supervisor
 	// (A30, spec updater-installers 4.6).
+	openDatabase := ""
+	if !opts.Store.IsPostgres() {
+		openDatabase = cmp.Or(opts.ServerDB, cfg.DBPath)
+	}
 	s.deps.ServerMgmt = servermgmt.New(servermgmt.Options{
-		Getenv: getenv, WorkDir: cfg.ConsoleDir,
+		Getenv: getenv, WorkDir: cfg.ConsoleDir, Database: openDatabase,
 		RestartSelf: func() bool {
 			return s.deps.Restart.ExitLater(2*time.Second, "[SERVER-MGMT] Restarting after a restart of the server from server management...")
 		},
