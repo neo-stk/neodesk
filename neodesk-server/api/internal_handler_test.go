@@ -592,7 +592,7 @@ func leavesCallersRequestAlone(t *testing.T, f *internalFixture) {
 // the listener: a server with ForceHTTPS would need certificates to listen.
 func TestInternalHandlerSkipsHTTPSRequirement(t *testing.T) {
 	srv, _ := newInternalServer(t, func(cfg *config.Config) { cfg.ForceHTTPS = true })
-	listener := srv.secureEnvelopeMiddleware(srv.authMiddleware(srv.mux.get(srv)))
+	listener := srv.SealedRequests(srv.authMiddleware(srv.mux.get(srv)))
 
 	req := httptest.NewRequest("GET", "/api/peers", nil)
 	req.Header.Set("X-API-Key", testAPIKey)

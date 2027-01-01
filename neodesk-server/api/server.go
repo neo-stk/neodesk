@@ -318,11 +318,6 @@ func (s *Server) SetPanelStore(p db.PanelSyncStore) {
 	s.panelStore = p
 }
 
-// SetConsoleAuth attaches legacy auth.db access (SQLite deployments without consolidated DB).
-func (s *Server) SetConsoleAuth(c *db.ConsoleAuthDB) {
-	s.panelStore = c
-}
-
 // New creates a new API server.
 func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *relay.Server, version string) *Server {
 	s := &Server{
@@ -1103,7 +1098,7 @@ func (s *Server) routes() *http.ServeMux {
 // The route table is built on the first call to this method,
 // InternalHandler or Start, so call it after the Set and Init methods.
 func (s *Server) ListenerHandler() http.Handler {
-	return s.deviceChatGate(s.secureEnvelopeMiddleware(s.authMiddleware(metrics.RecordPattern(s.mux.get(s)))))
+	return s.deviceChatGate(s.SealedRequests(s.authMiddleware(metrics.RecordPattern(s.mux.get(s)))))
 }
 
 // PortHandler is what the API port answers: ListenerHandler behind the

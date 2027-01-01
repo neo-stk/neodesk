@@ -40,7 +40,7 @@ func TestSignInsStoreTheProvidersEmailAndName(t *testing.T) {
 		},
 	}
 	for _, name := range []string{"known.ad", "new.ad"} {
-		if result := srv.authenticatePasswordLogin(name, "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK {
+		if result := srv.authenticatePasswordLoginContext(t.Context(), name, "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK {
 			t.Fatalf("%s: status %v", name, result.Status)
 		}
 	}

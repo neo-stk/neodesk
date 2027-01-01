@@ -254,9 +254,8 @@ func (s *Server) clientSessionPrincipal(token string) (username, role string, ok
 		if newExpiry.After(maxDeadline) {
 			newExpiry = maxDeadline
 		}
-		if err := s.db.TouchClientSession(sess.ID, formatClientSessionTime(newExpiry), formatClientSessionTime(now)); err != nil {
-			// Non-fatal — session is still valid for this request.
-		}
+		// Non-fatal — session is still valid for this request.
+		_ = s.db.TouchClientSession(sess.ID, formatClientSessionTime(newExpiry), formatClientSessionTime(now))
 	} else {
 		now := time.Now().UTC()
 		_ = s.db.TouchClientSession(sess.ID, formatClientSessionTime(sess.ExpiresAt.Time), formatClientSessionTime(now))

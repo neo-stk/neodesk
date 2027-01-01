@@ -319,11 +319,6 @@ func (s *Server) requireOrgMembership(paramName string, handler http.HandlerFunc
 	}
 }
 
-// refuseOrgSignIn refuses a caller signed in at /api/org/login, an
-// organization's client sign-in: it reads only its organization and the
-// address book (DECISIONS A169), not the members, invitations, devices,
-// settings, stored passwords or policies, whatever organization role it
-// has stored. Server accounts pass on to handler.
 // orgSignInOr lets an organization sign-in through to the handler (which
 // keeps it to its own organization) and asks any other caller the
 // permission, as the console's route for the same data does.
@@ -351,6 +346,11 @@ func (s *Server) requireAdminRole(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// refuseOrgSignIn refuses a caller signed in at /api/org/login, an
+// organization's client sign-in: it reads only its organization and the
+// address book (DECISIONS A169), not the members, invitations, devices,
+// settings, stored passwords or policies, whatever organization role it
+// has stored. Server accounts pass on to handler.
 func refuseOrgSignIn(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if getRoleFromCtx(r) == orgTokenRole {
@@ -438,7 +438,7 @@ func (s *Server) requireConsoleCaller(handler http.HandlerFunc) http.HandlerFunc
 	}
 }
 
-// viaPanelTrust reports whether authenticateRequest took the request's
+// viaPanelTrust reports whether authenticate took the request's
 // credential from the panel trust statement. It does whenever this holds,
 // and a statement that fails verification ends the request with 401.
 func (s *Server) viaPanelTrust(r *http.Request) bool {
@@ -769,13 +769,6 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 // handleListUsers returns all users without sensitive fields.
 // GET /api/users
 func (s *Server) handleListUsers(w http.ResponseWriter, r *http.Request) {
-	// Detect RustDesk client group model request: sends ?accessible&status=1
-	// and expects {total,data} envelope with UserPayload format.
-	if r.URL.Query().Has("accessible") || r.URL.Query().Has("pageSize") {
-		s.handleClientUsersList(w, r)
-		return
-	}
-
 	users, err := s.db.ListUsers()
 	if err != nil {
 		log.Printf("api: list users failed: %v", err)
@@ -1588,18 +1581,10 @@ func issuedBeforeCredentialsChanged(claims *auth.Claims, user *db.User) bool {
 	return user.CredentialsChangedAt > 0 && claims.Iat < user.CredentialsChangedAt
 }
 
-// authenticateRequest extracts and validates credentials from a request.
-// Returns (username, role, orgID, ok); orgID is set only for an
-// organization token.
-// Auth order: Bearer JWT → X-API-Key (scoped DB lookup).
-func (s *Server) authenticateRequest(r *http.Request) (username, role, orgID string, ok bool) {
-	username, role, orgID, _, ok, _ = s.authenticate(r)
-	return username, role, orgID, ok
-}
-
-// authenticate is authenticateRequest that also says whether the
-// credential was an API key rather than a person's sign-in. An error is a
-// credential that could not be checked, with ok false.
+// authenticate extracts and validates the credentials of a request: Bearer
+// JWT, then X-API-Key (scoped DB lookup). orgID is set only for an
+// organization token, byKey for an API key rather than a person's sign-in.
+// An error is a credential that could not be checked, with ok false.
 func (s *Server) authenticate(r *http.Request) (username, role, orgID string, byKey, ok bool, err error) {
 	username, role, orgID, ok, err = s.authenticatePerson(r)
 	if ok || err != nil || r.Header.Get("X-API-Key") == "" {

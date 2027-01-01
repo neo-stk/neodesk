@@ -141,13 +141,9 @@ func inPermissionOrder(set map[string]bool) []string {
 			out = append(out, p)
 		}
 	}
-	known := make(map[string]bool, len(auth.AllPermissions))
-	for _, p := range auth.AllPermissions {
-		known[p] = true
-	}
 	var extra []string
 	for p, granted := range set {
-		if granted && !known[p] {
+		if granted && !auth.ValidPermission(p) {
 			extra = append(extra, p)
 		}
 	}

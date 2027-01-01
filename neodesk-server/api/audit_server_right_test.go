@@ -45,7 +45,7 @@ func TestADeviceReportsThatItsServerWasAllowed(t *testing.T) {
 			req.Header.Set("X-NeoDesk-Device", id)
 		}
 		rec := httptest.NewRecorder()
-		srv.secureEnvelopeMiddleware(http.HandlerFunc(srv.handleAuditAlarmPost)).ServeHTTP(rec, req)
+		srv.SealedRequests(http.HandlerFunc(srv.handleAuditAlarmPost)).ServeHTTP(rec, req)
 		if rec.Code != want {
 			t.Errorf("%s: %d %s, want %d", name, rec.Code, rec.Body, want)
 		}

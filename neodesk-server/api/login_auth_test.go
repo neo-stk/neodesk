@@ -71,7 +71,7 @@ func TestAuthenticatePasswordLoginLDAPUserSuccess(t *testing.T) {
 		},
 	}
 
-	result := srv.authenticatePasswordLogin("ad.user", "ad-pass", "127.0.0.1")
+	result := srv.authenticatePasswordLoginContext(t.Context(), "ad.user", "ad-pass", "127.0.0.1")
 	if result.Status != passwordLoginOK {
 		t.Fatalf("status = %v, want OK", result.Status)
 	}
@@ -96,7 +96,7 @@ func TestAuthenticatePasswordLoginLDAPUserWrongPassword(t *testing.T) {
 		},
 	}
 
-	result := srv.authenticatePasswordLogin("ad.user", "wrong", "127.0.0.1")
+	result := srv.authenticatePasswordLoginContext(t.Context(), "ad.user", "wrong", "127.0.0.1")
 	if result.Status != passwordLoginInvalid {
 		t.Fatalf("status = %v, want invalid", result.Status)
 	}
@@ -117,7 +117,7 @@ func TestAuthenticatePasswordLoginLDAPAutoProvision(t *testing.T) {
 		},
 	}
 
-	result := srv.authenticatePasswordLogin("new.ad", "ad-pass", "127.0.0.1")
+	result := srv.authenticatePasswordLoginContext(t.Context(), "new.ad", "ad-pass", "127.0.0.1")
 	if result.Status != passwordLoginOK {
 		t.Fatalf("status = %v, want OK", result.Status)
 	}
@@ -290,7 +290,7 @@ func TestLDAPSignInUsesTheDirectoryName(t *testing.T) {
 		},
 	}
 
-	result := srv.authenticatePasswordLogin("Alice", "dir-pass", "127.0.0.1")
+	result := srv.authenticatePasswordLoginContext(t.Context(), "Alice", "dir-pass", "127.0.0.1")
 	if result.Status != passwordLoginOK || result.User == nil || result.User.Username != "alice" {
 		t.Fatalf("sign-in as Alice: status %v user %+v, want the account alice", result.Status, result.User)
 	}
@@ -298,7 +298,7 @@ func TestLDAPSignInUsesTheDirectoryName(t *testing.T) {
 		t.Errorf("a second account Alice was created: %+v", u)
 	}
 
-	if result := srv.authenticatePasswordLogin("Carol", "dir-pass", "127.0.0.1"); result.Status != passwordLoginInvalid {
+	if result := srv.authenticatePasswordLoginContext(t.Context(), "Carol", "dir-pass", "127.0.0.1"); result.Status != passwordLoginInvalid {
 		t.Errorf("sign-in as Carol for the local account carol: status %v, want invalid", result.Status)
 	}
 	if u, _ := database.GetUser("Carol"); u != nil {

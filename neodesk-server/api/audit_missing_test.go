@@ -49,7 +49,7 @@ func TestADeviceReportsItsMissingRecords(t *testing.T) {
 			req.Header.Set("X-NeoDesk-Device", id)
 		}
 		rec := httptest.NewRecorder()
-		srv.secureEnvelopeMiddleware(http.HandlerFunc(srv.handleAuditAlarmPost)).ServeHTTP(rec, req)
+		srv.SealedRequests(http.HandlerFunc(srv.handleAuditAlarmPost)).ServeHTTP(rec, req)
 		if rec.Code != c.want {
 			t.Errorf("%s: %d %s, want %d", c.name, rec.Code, rec.Body, c.want)
 		}

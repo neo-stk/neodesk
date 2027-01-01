@@ -206,7 +206,7 @@ func TestHybridRequestIsBoundToItsCall(t *testing.T) {
 	app := newHybridApp(t, srv, id, device)
 	const path, token = "/api/peers?current=1&name=M%C3%BCller%20%25", "Bearer t0ken"
 	var ran string
-	h := srv.secureEnvelopeMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := srv.SealedRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		ran = r.Method + " " + r.URL.Query().Get("name") + " " + string(b)
 		w.WriteHeader(http.StatusTeapot)
@@ -424,7 +424,7 @@ func TestServiceChannelOnlyRuleReads(t *testing.T) {
 	srv, id, _, device, _, _ := newConnectionModeFixture(t)
 	app := newHybridApp(t, srv, id, device)
 	ran := false
-	h := srv.secureEnvelopeMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := srv.SealedRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ran = true
 		w.WriteHeader(http.StatusOK)
 	}))

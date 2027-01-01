@@ -199,25 +199,21 @@ func (s *Server) handleOIDCLoginStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	preferSSO := false
+	cfg, err := s.loadOIDCConfig()
+	if err != nil {
+		// The button works without its icon
+		log.Printf("[OIDC] %v", err)
+		cfg = &auth.OIDCConfig{}
+	}
 	icon := ""
-	if s.db != nil {
-		cfg, err := s.loadOIDCConfig()
-		if err != nil {
-			// The button works without its icon
-			log.Printf("[OIDC] %v", err)
-			cfg = &auth.OIDCConfig{}
-		}
-		preferSSO = cfg.PreferSSO
-		// A stored icon is checked again: only an image leaves here
-		if checked, err := auth.NormalizeButtonIcon(cfg.ButtonIcon); err == nil {
-			icon = checked
-		}
+	// A stored icon is checked again: only an image leaves here
+	if checked, err := auth.NormalizeButtonIcon(cfg.ButtonIcon); err == nil {
+		icon = checked
 	}
 	answer := map[string]interface{}{
 		"enabled":      true,
 		"display_name": s.oidcProvider.GetDisplayName(),
-		"prefer_sso":   preferSSO,
+		"prefer_sso":   cfg.PreferSSO,
 	}
 	if icon != "" {
 		answer["button_icon"] = icon
@@ -478,21 +474,6 @@ func (s *Server) handleOIDCExchange(w http.ResponseWriter, r *http.Request) {
 		"return_url": entry.ReturnURL,
 		"picture":    entry.Picture,
 		"state":      entry.State,
-	})
-}
-
-// handleGetOIDCEnabled returns whether OIDC is enabled and the display name.
-// GET /api/auth/oidc/enabled  (public, no auth)
-func (s *Server) handleGetOIDCEnabled(w http.ResponseWriter, r *http.Request) {
-	enabled := false
-	displayName := "SSO"
-	if s.oidcProvider != nil && s.oidcProvider.IsEnabled() {
-		enabled = true
-		displayName = s.oidcProvider.GetDisplayName()
-	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"enabled":      enabled,
-		"display_name": displayName,
 	})
 }
 

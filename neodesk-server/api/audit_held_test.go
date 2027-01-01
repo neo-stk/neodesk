@@ -40,7 +40,7 @@ func TestReportsTheAppHeldBack(t *testing.T) {
 			req.Header.Set("X-NeoDesk-Device", id)
 		}
 		rec := httptest.NewRecorder()
-		srv.secureEnvelopeMiddleware(handler).ServeHTTP(rec, req)
+		srv.SealedRequests(handler).ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s %s: %d %s", path, nonce, rec.Code, rec.Body)
 		}

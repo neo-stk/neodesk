@@ -237,19 +237,14 @@ type passwordLoginResult struct {
 	AuthMethod string // "ldap" when authenticated via LDAP; empty for local
 }
 
-// authenticatePasswordLogin validates credentials using the same provider-bound
+// authenticatePasswordLoginContext validates credentials using the same provider-bound
 // rules as the web panel: OIDC accounts reject password login; LDAP-bound and
 // unknown users authenticate via LDAP when enabled; local accounts use local
 // hash only (no LDAP fallthrough). A disabled account whose credentials are
 // right is passwordLoginDisabled; a disabled directory account stays as it
-// is, it is neither changed nor made again.
-func (s *Server) authenticatePasswordLogin(username, password, clientIP string) passwordLoginResult {
-	return s.authenticatePasswordLoginContext(context.Background(), username, password, clientIP)
-}
-
-// authenticatePasswordLoginContext is authenticatePasswordLogin within the
-// deadline of ctx (directoryContext): a directory that answers too late
-// gives passwordLoginTimeout, and nothing is written for it.
+// is, it is neither changed nor made again. It keeps to the deadline of ctx
+// (directoryContext): a directory that answers too late gives
+// passwordLoginTimeout, and nothing is written for it.
 func (s *Server) authenticatePasswordLoginContext(ctx context.Context, username, password, clientIP string) passwordLoginResult {
 	if off, err := s.passwordSignInOff(); err != nil {
 		log.Printf("[auth] Reading whether password sign-in is off failed: %v", err)
