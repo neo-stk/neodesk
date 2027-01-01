@@ -111,6 +111,7 @@ implements the RustDesk protocol for client compatibility. Use of the name
 - google/uuid — BSD-3-Clause
 - jackc/pgx/v5 — MIT License
 - golang.org/x/crypto — BSD-3-Clause
+- golang.org/x/net — BSD-3-Clause
 - golang.org/x/text — BSD-3-Clause
 - google.golang.org/protobuf — BSD-3-Clause
 - modernc.org/sqlite — BSD-3-Clause

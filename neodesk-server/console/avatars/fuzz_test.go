@@ -11,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // checked reports what must hold for every picture that got through: an
@@ -131,30 +132,31 @@ func FuzzCheckURL(f *testing.F) {
 		f.Add(seed, "/next")
 	}
 	f.Fuzz(func(t *testing.T, text, location string) {
-		target, err := checkURL(text, false)
-		if err != nil {
+		target, ok := weburl.Parse(text)
+		if err := checkURL(target, ok, false); err != nil {
 			if code := codeOf(err); code != "invalid_url" && code != "address_refused" {
 				t.Fatalf("checkURL(%q) failed with %q", text, code)
 			}
 			return
 		}
-		if target.scheme != "http" && target.scheme != "https" {
-			t.Fatalf("checkURL(%q) let the scheme %q through", text, target.scheme)
+		if target.Protocol != "http:" && target.Protocol != "https:" {
+			t.Fatalf("checkURL(%q) let the scheme %q through", text, target.Protocol)
 		}
-		host := target.hostname
+		host := strings.Trim(target.Hostname, "[]")
 		if host == "" || refusedHostnames[host] || strings.HasSuffix(host, ".localhost") || strings.ContainsAny(host, "@/\\?# \t\r\n") {
 			t.Fatalf("checkURL(%q) let the host %q through", text, host)
 		}
-		if strings.Contains(host, ":") || endsInNumber(host) {
-			if addr, err := netip.ParseAddr(host); err != nil || refusedAddr(addr, false) {
+		if addr, err := netip.ParseAddr(host); err == nil || strings.Contains(host, ":") {
+			if err != nil || refusedAddr(addr, false) {
 				t.Fatalf("checkURL(%q) let the address %q through", text, host)
 			}
 		}
-		u := target.url()
-		if u.User != nil || u.Hostname() != host || !strings.HasPrefix(target.path, "/") {
-			t.Fatalf("checkURL(%q): the request would go to %q with path %q", text, u.Host, target.path)
+		u := requestURL(target)
+		if u.User != nil || u.Hostname() != host || !strings.HasPrefix(target.Pathname, "/") {
+			t.Fatalf("checkURL(%q): the request would go to %q with path %q", text, u.Host, target.Pathname)
 		}
 		// A redirect is read against the address and checked like one
-		_, _ = checkURL(target.resolve(location), false)
+		next, ok := target.Resolve(location)
+		_ = checkURL(next, ok, false)
 	})
 }

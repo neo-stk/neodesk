@@ -12,7 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // Platform is one installer the generator can deliver.
@@ -95,7 +95,7 @@ func isLikelyURL(s string) bool {
 	if s == "" {
 		return false
 	}
-	u, ok := ssrfguard.ParseURL(s)
+	u, ok := weburl.Parse(s)
 	return ok && (u.Protocol == "http:" || u.Protocol == "https:")
 }
 

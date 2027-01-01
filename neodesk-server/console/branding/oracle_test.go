@@ -231,12 +231,6 @@ func TestOraclePure(t *testing.T) {
 	}
 }
 
-// TestOracleHosts replays URLs whose host has characters outside ASCII
-// or is written in Punycode.
-func TestOracleHosts(t *testing.T) {
-	replayCalls(t, "idna", 20000)
-}
-
 // replayCalls replays a file of recorded calls: for each function its
 // list of vectors. A call whose answer a fix changes (fixedPure) is
 // counted by bug instead of compared.

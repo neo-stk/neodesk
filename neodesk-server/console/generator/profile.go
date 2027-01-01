@@ -8,7 +8,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // What the generator routes do to a profile around ValidateBranding, and
@@ -143,7 +143,7 @@ func ReadableOnWhite(hex any) bool {
 // HTTPURLOrEmpty is the URL's normal form when it is an http or https
 // address, "" otherwise.
 func HTTPURLOrEmpty(value any) string {
-	u, ok := ssrfguard.ParseURL(httpx.TrimJS(goapi.String(goapi.Or(value, ""))))
+	u, ok := weburl.Parse(httpx.TrimJS(goapi.String(goapi.Or(value, ""))))
 	if !ok || (u.Protocol != "http:" && u.Protocol != "https:") {
 		return ""
 	}

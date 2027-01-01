@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // Requests to GitHub. The client builder asks api.github.com and follows
@@ -162,7 +163,7 @@ func (s *Service) builderHeaders(h http.Header, accept, requestURL string) {
 	h.Set("Accept", accept)
 	h.Set("X-GitHub-Api-Version", "2022-11-28")
 	host := ""
-	if u, ok := ssrfguard.ParseURL(requestURL); ok {
+	if u, ok := weburl.Parse(requestURL); ok {
 		host = strings.ToLower(u.Hostname)
 	}
 	if token := s.githubToken(); token != "" && host == "api.github.com" {
@@ -173,7 +174,7 @@ func (s *Service) builderHeaders(h http.Header, accept, requestURL string) {
 // builderRequest sends one request of the client builder: http or https
 // by the URL's first letters, as the old code picked its module.
 func (s *Service) builderRequest(ctx context.Context, method, rawURL string, body []byte, accept, tokenURL string, timeout time.Duration) (*http.Response, *idleTimeout, context.CancelFunc, error) {
-	u, ok := ssrfguard.ParseURL(rawURL)
+	u, ok := weburl.Parse(rawURL)
 	if !ok {
 		return nil, nil, nil, codeError("Invalid URL")
 	}
@@ -350,7 +351,7 @@ func (s *Service) downloadToFile(ctx context.Context, rawURL, destination string
 // checkDownload checks an address of an artifact download: https, and a
 // host the outbound guard lets through. It returns the host as checked.
 func checkDownload(ctx context.Context, guard *ssrfguard.Guard, raw string) (ssrfguard.Host, error) {
-	u, ok := ssrfguard.ParseURL(raw)
+	u, ok := weburl.Parse(raw)
 	if !ok {
 		return ssrfguard.Host{}, codeError("Invalid URL")
 	}

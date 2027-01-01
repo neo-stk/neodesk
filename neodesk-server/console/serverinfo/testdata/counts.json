@@ -38,12 +38,6 @@
     "phone_unreachable": 2388,
     "default_server": 41
   },
-  "idna": {
-    "total": 20961,
-    "inside": 10390,
-    "first": 10347,
-    "names": 224
-  },
   "keys": {
     "total": 37955,
     "valid_key": 467,
@@ -58,10 +52,6 @@
   "resolve": {
     "total": 3480,
     "resolve": 3480
-  },
-  "urls": {
-    "total": 2417,
-    "parse": 2417
   },
   "version": {
     "total": 719,

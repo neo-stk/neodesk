@@ -18,10 +18,6 @@ replace the recorded theme's in the theme steps.
 | `pure.json.gz` | about 35,000 calls of the functions of `services/brandingService.js` and `services/fontService.js` that need no database: `sanitizeSvg`, `validateBrandingUrl`, `sanitizeCssColorValue`, `sanitizeCustomCss`, `buildBackgroundValue`, the normalisers, `sanitizeLoginSlides`, `flattenAppearanceInput`, `resolveThemeColors`, `hexToMutedRgba`, `usesDefaultLogo`, `getAppearanceModel`, `assessAppearanceReadability`, `sanitizeFontName`, `escapeCssString`, and the exported constants | `TestOraclePure`, `TestOracleConstants` |
 | `store_sqlite.json.gz`, `store_postgres.json.gz` | a scenario of about 3,300 steps on the real `services/database` and `brandingService`: generated settings saved, resets, theme imports, rows written straight into `branding_config`, and the profile functions; after every step the stored rows, the cached settings, the stylesheet, and one hash over appearance model, readability, public appearance, export and favicon | `TestOracleStore` |
 | `files.json.gz` | the font service step by step with the fonts folder after each step (search, download with the requests it sent, upload, list, delete, the font CSS, the cache file); uploads of logos, backgrounds and fonts through `routes/settings.routes.js`; the background list; the themes list and apply; the font files the uploads used | `TestOracleFiles`, and `TestUploadsLikeNode` in `console/routes/settings` |
-| `idna.json.gz` | what Node's `URL` made of every code point in a host name (the table), and 20,000 URLs with hosts made of interesting characters | `TestOracleHosts` |
-
-The Go source file `../idna_table.go` was generated from Node's tables by
-the same recording. It can't be generated again either.
 
 ## What is recorded
 

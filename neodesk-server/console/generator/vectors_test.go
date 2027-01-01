@@ -56,18 +56,11 @@ func TestValidateBrandingMatchesNode(t *testing.T) {
 	if len(cases) < 1000 {
 		t.Fatalf("only %d vectors", len(cases))
 	}
-	failed, idna := 0, 0
+	failed := 0
 	for i, c := range cases {
 		input, given := jsInput(t, c.Input)
 		if !given {
 			input = goapi.NewObject()
-		}
-		if needsIDNA(c.Normalized) {
-			// The URL parser here refuses host names that need the rules
-			// for international domain names, where Node accepts them
-			// (DECISIONS A21): such a contact address is an error here.
-			idna++
-			continue
 		}
 		if key, fixed := colourListVectors[i]; fixed {
 			if !checkColourListVector(t, i, key, withNodeAliases(input)) {
@@ -119,29 +112,6 @@ func TestValidateBrandingMatchesNode(t *testing.T) {
 	if failed > 0 {
 		t.Errorf("%d of %d cases differ", failed, len(cases))
 	}
-	t.Logf("%d cases, %d left out for a contact address with an international host name", len(cases), idna)
-}
-
-// needsIDNA reports a normalized profile whose contact address Node took
-// with a host that is not plain ASCII or is in punycode.
-func needsIDNA(normalized string) bool {
-	if normalized == "" {
-		return false
-	}
-	v, err := parseJSON(normalized)
-	if err != nil {
-		return false
-	}
-	u, _ := prop(v, "contact_url").(string)
-	if u == "" {
-		return false
-	}
-	for _, r := range u {
-		if r > 0x7f {
-			return true
-		}
-	}
-	return strings.Contains(strings.ToLower(u), "xn--")
 }
 
 // undefinedToNil turns the oracle's mark for undefined back into the

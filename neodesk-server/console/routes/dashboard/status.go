@@ -9,7 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // probeTimeout is how long a port probe waits for the connection.
@@ -75,13 +75,13 @@ func (h *handlers) serverStatus(w http.ResponseWriter, r *http.Request) {
 
 	// An API address that cannot be read fails the request, after the
 	// probes
-	text, ok := serverinfo.URLPort(cfg.APIURL)
+	address, ok := weburl.Parse(cfg.APIURL)
 	if !ok {
 		h.log.Error("Server status error: the API address is not a URL")
 		serverError(w, r)
 		return
 	}
-	apiPort, _ := strconv.Atoi(text)
+	apiPort, _ := strconv.Atoi(address.Port)
 	if apiPort == 0 {
 		apiPort = cfg.GoAPIPort
 	}

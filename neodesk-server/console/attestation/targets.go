@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/weburl"
 )
 
 // Network is where the run finds the server's websocket listeners: the
@@ -72,7 +72,7 @@ func (n Network) candidates() candidates {
 // apiHost is the host name of the API server's address as new URL() reads
 // it, "" when it is no URL (parseApiHost).
 func apiHost(raw string) string {
-	u, ok := ssrfguard.ParseURL(raw)
+	u, ok := weburl.Parse(raw)
 	if !ok {
 		return ""
 	}
@@ -152,7 +152,7 @@ func (r *run) resolveTargets(ctx context.Context) (*targets, error) {
 	}
 	if t.signal == "" {
 		t.host = c.hosts[0]
-	} else if u, ok := ssrfguard.ParseURL(t.signal); ok {
+	} else if u, ok := weburl.Parse(t.signal); ok {
 		t.host = u.Hostname
 	}
 	t.resolved = t.signal != "" || t.relay != ""

@@ -41,7 +41,7 @@ func Redirect(host string, httpsPort int) http.Handler {
 		if own, ok := ownHost(r); ok {
 			to = redirectOrigin(own, httpsPort)
 		}
-		location := expressLocation(to + samePath(r.RequestURI))
+		location := httpx.EncodeURL(to + samePath(r.RequestURI))
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("Location", location)
@@ -166,96 +166,6 @@ func PublicHostWarning(configured string, plainPort int) string {
 		what = fmt.Sprintf("%q names no host (write the host name or address alone, without a port or path)", configured)
 	}
 	return fmt.Sprintf("HTTPS is on and PANEL_PUBLIC_HOST %s: the plain HTTP port %d answers a page that asks to set it instead of redirecting to HTTPS", what, plainPort)
-}
-
-// expressLocation is the Location header res.location made of an
-// address: the address made fit for a header (httpx.EncodeURL), unless
-// that changed the host Node's url.parse finds in it, or url.parse
-// refused one of the two; then the address goes out as it is.
-func expressLocation(address string) string {
-	encoded := httpx.EncodeURL(address)
-	lower := strings.ToLower(address)
-	if !strings.HasPrefix(lower, "https://") && !strings.HasPrefix(lower, "http://") {
-		return encoded
-	}
-	original, ok := urlParseHost(address)
-	if !ok {
-		return address
-	}
-	after, ok := urlParseHost(encoded)
-	if !ok || original != after {
-		return address
-	}
-	return encoded
-}
-
-// urlParseHost is the host url.parse of Node gives an http(s) address,
-// and false where url.parse throws.
-func urlParseHost(address string) (string, bool) {
-	rest := address[strings.Index(address, "//")+2:]
-	hostEnd, atSign, nonHost := -1, -1, -1
-	for i := 0; i < len(rest) && hostEnd == -1; i++ {
-		switch rest[i] {
-		case '\t', '\n', '\r', ' ', '"', '%', '\'', ';', '<', '>', '\\', '^', '`', '{', '|', '}':
-			if nonHost == -1 {
-				nonHost = i
-			}
-		case '#', '/', '?':
-			if nonHost == -1 {
-				nonHost = i
-			}
-			hostEnd = i
-		case '@':
-			atSign = i
-			nonHost = -1
-		}
-	}
-	start := 0
-	if atSign != -1 {
-		start = atSign + 1
-	}
-	host := rest[start:]
-	if nonHost != -1 {
-		host = rest[start:nonHost]
-	}
-	port := ""
-	if i := strings.LastIndexByte(host, ':'); i >= 0 && allDigits(host[i+1:]) {
-		port = host[i+1:]
-		host = host[:i]
-	}
-	name := host
-	ipv6 := len(name) >= 2 && name[0] == '[' && name[len(name)-1] == ']'
-	if !ipv6 {
-		if i := strings.IndexAny(name, "/\\#?:"); i >= 0 {
-			name = name[:i]
-		}
-	}
-	if len(name) > 255 {
-		name = ""
-	}
-	name = strings.ToLower(name)
-	if name != "" {
-		forbidden := "\x00\t\n\r #%/:<>?@[\\]^|"
-		if ipv6 {
-			forbidden = "\x00\t\n\r #%/<>?@\\^|"
-		}
-		if strings.ContainsAny(name, forbidden) {
-			return "", false
-		}
-	}
-	if port != "" {
-		return name + ":" + port, true
-	}
-	return name, true
-}
-
-func allDigits(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 // nonASCII reports a request target with a byte above 0x7f, which Node's
