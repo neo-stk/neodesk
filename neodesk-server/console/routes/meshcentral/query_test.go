@@ -1,6 +1,9 @@
 package meshcentral
 
 import (
+	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/qs"
@@ -19,6 +22,31 @@ func TestOnlyTakesTheNamedParameters(t *testing.T) {
 		if text, bad := only(qs.Parse(raw), "guest", "record"); text != want.text || bad != want.bad {
 			t.Errorf("only(%q) = %q, %q; want %q, %q", raw, text, bad, want.text, want.bad)
 		}
+	}
+}
+
+// TestLeavingParametersOutCostsNoCopies: a parameter that is left out costs
+// nothing. 1000 of them took 230 MB when each was a copy of the whole query.
+func TestLeavingParametersOutCostsNoCopies(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("guest=a")
+	for i := range 999 {
+		b.WriteString("&x" + strconv.Itoa(i))
+	}
+	query := qs.Parse(b.String())
+	if n := len(query.Keys()); n != 1000 {
+		t.Fatalf("%d parameters, want 1000", n)
+	}
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	text, bad := only(query, "guest", "record")
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 1<<20 {
+		t.Errorf("it allocated %d KB, more than a megabyte", allocated>>10)
+	}
+	if text != "guest=a" || bad != "" {
+		t.Errorf("only is %q, %q", text, bad)
 	}
 }
 
