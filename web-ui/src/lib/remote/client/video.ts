@@ -194,8 +194,7 @@ export class RDVideo {
 
 	/** The Tauri desktop shell of the old RdClient desktop product (WebKitGTK on Linux, WKWebView on macOS, WebView2 on Windows). */
 	static isDesktopShell(): boolean {
-		const w = page();
-		return w.__NEODESK_RDCLIENT_DESKTOP__ === true || !!(w.__TAURI__ && w.__TAURI__.core);
+		return !!page().__TAURI__?.core;
 	}
 
 	/** Linux WebKitGTK — WebCodecs AV1 is advertised but fails at decode time. */

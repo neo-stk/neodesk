@@ -41,13 +41,8 @@ import type {
 	VirtualDisplaySupport,
 	WindowsSessions
 } from '../viewer-client.ts';
-import {
-	fileTransferModal,
-	type FileSheetEntry,
-	type FileSheetTransfer,
-	type FileSheetUpload
-} from './file-modal.ts';
-import { LocalFiles, type LocalEntry, type LocalWalk, type NativeUploadFile } from './local-files.ts';
+import { fileTransferModal, type FileSheetEntry, type FileSheetTransfer } from './file-modal.ts';
+import { LocalFiles, type LocalEntry, type LocalWalk } from './local-files.ts';
 import {
 	DesktopSkin,
 	FONT,
@@ -145,7 +140,6 @@ export class MockLocalFiles extends LocalFiles {
 
 	constructor() {
 		super();
-		this._rootPath = LOCAL_ROOT;
 		this._currentPath = LOCAL_ROOT;
 	}
 
@@ -185,15 +179,10 @@ export class MockLocalFiles extends LocalFiles {
 		return this._currentPath;
 	}
 
-	override async readFile(entry: LocalEntry | null | undefined): Promise<NativeUploadFile | null> {
+	override async readFile(entry: LocalEntry | null | undefined): Promise<File | null> {
 		if (!entry) return null;
-		return {
-			name: entry.name,
-			size: entry.size || 0,
-			lastModified: 0,
-			__rdNativeHandle: null,
-			slice: () => ({ arrayBuffer: async () => new ArrayBuffer(0) })
-		};
+		// Empty, and says the size the list shows
+		return Object.defineProperty(new File([], entry.name), 'size', { value: entry.size || 0 });
 	}
 
 	override async walkFolder(entry: LocalEntry | null | undefined): Promise<LocalWalk> {
@@ -205,7 +194,8 @@ export class MockLocalFiles extends LocalFiles {
 				relativePath: entry.name + '/' + e.name,
 				size: e.size || 0,
 				modifiedTime: 0,
-				isDir: false as const
+				isDir: false as const,
+				file: new File([], e.name)
 			}));
 		return { rootName: entry.name, dirs: [], files };
 	}
@@ -356,7 +346,7 @@ class MockFileTransfer implements FileSheetTransfer {
 		return (this._tree[dir] ??= []);
 	}
 
-	uploadFile(file: FileSheetUpload, dir: string): void {
+	uploadFile(file: File, dir: string): void {
 		const name = file?.name || 'file';
 		const size = file?.size || 64 * KB;
 		const target = dir || this.currentPath || this._home;

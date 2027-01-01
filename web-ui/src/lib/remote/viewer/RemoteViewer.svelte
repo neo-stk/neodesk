@@ -229,7 +229,6 @@
 			invoke('close_current_window').catch(() => void w.__TAURI__?.window?.getCurrentWindow?.()?.close?.());
 			return;
 		}
-		if (w.__NEODESK_RDCLIENT_DESKTOP__) return;
 		try {
 			if (window.opener && !window.opener.closed) {
 				try {
