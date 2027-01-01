@@ -5,7 +5,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -43,7 +42,7 @@ func (s *Service) Notifications(ctx context.Context) []*goapi.Object {
 func (s *Service) notificationsOf(lan []*goapi.Object, pending *goapi.Object) []*goapi.Object {
 	type entry struct {
 		item *goapi.Object
-		ms   float64
+		ms   int64
 	}
 	var entries []entry
 	for _, row := range lan {
@@ -68,7 +67,7 @@ func (s *Service) notificationsOf(lan []*goapi.Object, pending *goapi.Object) []
 
 // lanNotification is lanRegistrationToNotification for a row of the
 // table, with the time of its created_at in milliseconds.
-func (s *Service) lanNotification(row *goapi.Object) (*goapi.Object, float64) {
+func (s *Service) lanNotification(row *goapi.Object) (*goapi.Object, int64) {
 	if row.Get("id") == nil {
 		return nil, 0
 	}
@@ -95,7 +94,7 @@ func (s *Service) lanNotification(row *goapi.Object) (*goapi.Object, float64) {
 // enrollmentNotification is enrollmentToNotification for one device of
 // the enrollment queue as the API server listed it; nil for an entry
 // without a device id.
-func (s *Service) enrollmentNotification(v any) (*goapi.Object, float64) {
+func (s *Service) enrollmentNotification(v any) (*goapi.Object, int64) {
 	enrollment, _ := v.(*goapi.Object)
 	if enrollment == nil || !goapi.Truthy(enrollment.Get("device_id")) {
 		return nil, 0
@@ -120,15 +119,15 @@ func (s *Service) enrollmentNotification(v any) (*goapi.Object, float64) {
 	), ms
 }
 
-// createdAt is toCreatedAt(value): new Date(value || Date.now()) as ISO
-// text, the current time for a value that is no date. It also returns the
-// time in milliseconds, which the list is sorted by.
-func (s *Service) createdAt(value any) (string, float64) {
-	ms, ok := dateValue(value, s.loc)
-	if !goapi.Truthy(value) || !ok {
-		ms = float64(s.now().UnixMilli())
+// createdAt is the time a row or an enrollment holds, as API text and in
+// milliseconds, which the list is sorted by; the current time without one.
+func (s *Service) createdAt(value any) (string, int64) {
+	text, _ := value.(string)
+	t, ok := httpx.ParseStoredTime(text)
+	if !ok {
+		t = s.now()
 	}
-	return httpx.ISOTime(time.UnixMilli(int64(ms))), ms
+	return httpx.ISOTime(t), t.UnixMilli()
 }
 
 // message is [deviceId, platform, ip].filter(Boolean).join(' · ').
