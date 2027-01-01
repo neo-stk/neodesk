@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    NeoDesk Console Manager v4.3.8-dev.84 - All-in-One Interactive Tool for Windows
+    NeoDesk Console Manager v4.3.8-dev.85 - All-in-One Interactive Tool for Windows
 
 .DESCRIPTION
     Features:
@@ -248,7 +248,7 @@ $script:BOUND_PARAMETERS = @{} + $PSBoundParameters
 # Configuration
 #===============================================================================
 
-$script:VERSION = "4.3.8-dev.84"
+$script:VERSION = "4.3.8-dev.85"
 # Where people ask for help: the NeoDesk Discord
 $script:HELP_URL = "https://discord.gg/nwERSawufr"
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
