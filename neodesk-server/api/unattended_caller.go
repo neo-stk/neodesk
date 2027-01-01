@@ -83,7 +83,7 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 		refuse(bad, 0)
 		return
 	}
-	now := s.signinNow()
+	now := s.now()
 	if pair.Since.IsZero() || now.Sub(pair.Since) > supportCallerMaxAge {
 		refuse("too_late", pair.Account)
 		return
@@ -184,7 +184,7 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 }
 
 // SetClock replaces the clock the caller checks and the saved sign-in
-// read (time.Now when nil). Tests set it to step past the first minute.
+// read. Tests set it to step past the first minute.
 func (s *Server) SetClock(now func() time.Time) { s.now = now }
 
 // relayEndedHook is who hears that the relay ended a session: the console

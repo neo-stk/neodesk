@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // Device passwords set from the console: the permanent password of a
@@ -106,8 +107,6 @@ type devicePasswordState struct {
 	stop     chan struct{}
 	stopOnce sync.Once
 	wg       sync.WaitGroup
-	// now stands in for the clock in tests
-	now func() time.Time
 }
 
 // SetDevicePasswordEvents names where the audit entries of device
@@ -124,13 +123,6 @@ func (s *Server) devicePasswordEvent(e DevicePasswordEvent) {
 	if fn := s.devicePasswords.events.Load(); fn != nil {
 		(*fn)(e)
 	}
-}
-
-func (s *Server) devicePasswordNow() time.Time {
-	if s.devicePasswords.now != nil {
-		return s.devicePasswords.now()
-	}
-	return time.Now()
 }
 
 func (s *Server) devicePasswordRoutes(mux *http.ServeMux) {
@@ -331,7 +323,7 @@ func (s *Server) storeDevicePassword(deviceID, password, source, reason, by stri
 	if err != nil {
 		return nil, err
 	}
-	now := s.devicePasswordNow().UTC()
+	now := s.now().UTC()
 	row := &db.DevicePassword{
 		DeviceID: deviceID, KeyID: devicevault.KeyID, Op: db.DevicePasswordOpSet,
 		Source: source, Reason: reason, State: db.DevicePasswordPending,
@@ -388,7 +380,6 @@ func (s *Server) handleSetDevicePassword(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	source, password := devicePasswordTyped, body.Password
-	body.Password = ""
 	if body.Generate {
 		if password != "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "password_or_generate"})
@@ -408,12 +399,10 @@ func (s *Server) handleSetDevicePassword(w http.ResponseWriter, r *http.Request)
 	// stored one would wait for it forever (#615). The bulk set and the
 	// policies leave these devices out as well.
 	if s.devicePasswordClient(id) == devicePasswordClientStock {
-		password = ""
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "stock_client"})
 		return
 	}
 	row, err := s.storeDevicePassword(id, password, source, devicePasswordManual, actorFromCtx(r))
-	password = ""
 	if err != nil {
 		writeInternalError(w, err, "device password")
 		return
@@ -517,7 +506,6 @@ func (s *Server) devicePasswordAnswer(r *http.Request, deviceID, salt, challenge
 		return nil, false, err
 	}
 	answer := devicevault.LoginAnswer(plain, salt, challenge)
-	plain = ""
 	s.devicePasswordEvent(DevicePasswordEvent{
 		Actor: actorFromCtx(r), DeviceID: deviceID, Action: "device_password_used",
 		Details: auditLine("Device password of "+deviceID+" used to connect", "via="+via),
@@ -539,8 +527,8 @@ func (q loginQuestion) problem() string {
 	return ""
 }
 
-func (s *Server) answerLogin(w http.ResponseWriter, r *http.Request, id string, q loginQuestion, via string) {
-	answer, found, err := s.devicePasswordAnswer(r, id, q.Salt, q.Challenge, via)
+func (s *Server) answerLogin(w http.ResponseWriter, r *http.Request, id string, q loginQuestion) {
+	answer, found, err := s.devicePasswordAnswer(r, id, q.Salt, q.Challenge, "desktop")
 	if err != nil {
 		writeInternalError(w, err, "device password answer")
 		return
@@ -566,7 +554,7 @@ func (s *Server) handleDevicePasswordAnswerFor(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": p})
 		return
 	}
-	s.answerLogin(w, r, strings.TrimSpace(r.PathValue("id")), q, "desktop")
+	s.answerLogin(w, r, strings.TrimSpace(r.PathValue("id")), q)
 }
 
 // POST /api/device-password/answer {id, salt, challenge}: the desktop app
@@ -583,7 +571,7 @@ func (s *Server) handleDesktopDevicePasswordAnswer(w http.ResponseWriter, r *htt
 		return
 	}
 	q.ID = strings.TrimSpace(q.ID)
-	if !peerIDRegexp.MatchString(q.ID) {
+	if !peer.ValidID(q.ID) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_id"})
 		return
 	}
@@ -594,7 +582,7 @@ func (s *Server) handleDesktopDevicePasswordAnswer(w http.ResponseWriter, r *htt
 	if !s.deviceInScope(w, r, q.ID) {
 		return
 	}
-	s.answerLogin(w, r, q.ID, q, "desktop")
+	s.answerLogin(w, r, q.ID, q)
 }
 
 // devicePasswordTargetAllowed reports whether the caller may act on all
@@ -620,7 +608,7 @@ func validDevicePasswordTarget(targetType, targetID string) bool {
 	}
 	switch targetType {
 	case db.DevicePasswordTargetDevice:
-		return peerIDRegexp.MatchString(targetID)
+		return peer.ValidID(targetID)
 	case db.DevicePasswordTargetFolder:
 		n, err := strconv.ParseInt(targetID, 10, 64)
 		return err == nil && n > 0
@@ -646,7 +634,6 @@ func (s *Server) handleBulkDevicePasswords(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	password := body.Password
-	body.Password = ""
 	if !validDevicePasswordTarget(body.TargetType, body.TargetID) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_target"})
 		return
@@ -705,7 +692,6 @@ func (s *Server) handleBulkDevicePasswords(w http.ResponseWriter, r *http.Reques
 			source = devicePasswordGenerated
 		}
 		_, err = s.storeDevicePassword(id, pw, source, devicePasswordManual, by)
-		pw = ""
 		if err != nil {
 			writeInternalError(w, err, "device password")
 			return
@@ -713,7 +699,6 @@ func (s *Server) handleBulkDevicePasswords(w http.ResponseWriter, r *http.Reques
 		set++
 		done = append(done, id)
 	}
-	password = ""
 	if done == nil {
 		done = []string{}
 	}
@@ -800,7 +785,7 @@ func (s *Server) handleSetDevicePasswordPolicy(w http.ResponseWriter, r *http.Re
 	}
 	p := &db.DevicePasswordPolicy{TargetType: body.TargetType, TargetID: body.TargetID, Generate: body.Generate,
 		RotateDays: body.RotateDays, RotateAfterSession: body.RotateAfterSession,
-		UpdatedAt: s.devicePasswordNow().UTC().Format(time.RFC3339), UpdatedBy: actorFromCtx(r)}
+		UpdatedAt: s.now().UTC().Format(time.RFC3339), UpdatedBy: actorFromCtx(r)}
 	if err := s.db.SaveDevicePasswordPolicy(p); err != nil {
 		writeInternalError(w, err, "device password policy")
 		return
@@ -886,7 +871,7 @@ func (s *Server) devicePasswordPush(deviceID string) map[string]any {
 	if _, err := rand.Read(nonce); err != nil {
 		return nil
 	}
-	now := s.devicePasswordNow().UTC()
+	now := s.now().UTC()
 	packet := devicevault.PasswordPacket{
 		V: devicevault.PasswordFormat, DeviceID: deviceID, Op: row.Op, Serial: row.Serial,
 		NotAfter: now.Add(devicePasswordPushTTL).Unix(), Nonce: base64.RawURLEncoding.EncodeToString(nonce),
@@ -901,12 +886,10 @@ func (s *Server) devicePasswordPush(deviceID string) map[string]any {
 			return nil
 		}
 		h1 := devicevault.PasswordH1(plain, row.Salt)
-		plain = ""
 		packet.Salt, packet.H1 = row.Salt, base64.StdEncoding.EncodeToString(h1)
 		clear(h1)
 	}
 	push, err := s.sealPassword(peer.PK, packet)
-	packet.H1 = ""
 	if err != nil {
 		log.Printf("[device-password] seal for %s: %v", deviceID, err)
 		return nil
@@ -930,11 +913,8 @@ func (s *Server) processDevicePasswordReport(deviceID string, report *devicePass
 	if report == nil || report.Serial <= 0 {
 		return
 	}
-	reason := report.Reason
-	if len(reason) > 64 {
-		reason = reason[:64]
-	}
-	row, changed, err := s.db.AckDevicePassword(deviceID, report.Serial, report.State, reason, s.devicePasswordNow().UTC().Format(time.RFC3339))
+	reason := truncStr(report.Reason, 64)
+	row, changed, err := s.db.AckDevicePassword(deviceID, report.Serial, report.State, reason, s.now().UTC().Format(time.RFC3339))
 	if err != nil {
 		log.Printf("[device-password] report of %s: %v", deviceID, err)
 		return
@@ -1039,7 +1019,7 @@ func (s *Server) applyDevicePasswordPolicies() int {
 			devices[id] = true
 		}
 	}
-	now := s.devicePasswordNow().UTC()
+	now := s.now().UTC()
 	set := 0
 	for id := range devices {
 		if reason := s.devicePasswordDue(id, now); reason != "" {
@@ -1048,7 +1028,6 @@ func (s *Server) applyDevicePasswordPolicies() int {
 				return set
 			}
 			_, err = s.storeDevicePassword(id, pw, devicePasswordGenerated, reason, "")
-			pw = ""
 			if err != nil {
 				log.Printf("[device-password] %s for %s: %v", reason, id, err)
 				continue

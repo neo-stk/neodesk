@@ -177,14 +177,12 @@ func (s *Server) answerAdmission(w http.ResponseWriter, req *EnrollmentRequest, 
 		}
 	}
 	if !ok {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusForbidden)
-		json.NewEncoder(w).Encode(EnrollmentResponse{
+		writeJSON(w, http.StatusForbidden, EnrollmentResponse{
 			Status:     "rejected",
 			DeviceID:   req.DeviceID,
 			Error:      "admission_rejected",
 			Message:    "The admission of the quick support session is invalid, expired, or already used",
-			ServerTime: timeNowUnixMilli(),
+			ServerTime: time.Now().UnixMilli(),
 		})
 		if s.auditLog != nil {
 			s.auditLog.Log(audit.ActionPeerRegistrationRejected, clientIP, req.DeviceID, map[string]string{
@@ -200,8 +198,7 @@ func (s *Server) answerAdmission(w http.ResponseWriter, req *EnrollmentRequest, 
 	} else {
 		log.Printf("[API] Failed to issue device token after admission for %s: %v", req.DeviceID, err)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, http.StatusOK, resp)
 	if s.auditLog != nil {
 		s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, map[string]string{
 			"mode": mode, "method": "quick_support_admission", "session": rec.Session, "hostname": req.Hostname,

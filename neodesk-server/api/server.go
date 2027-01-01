@@ -53,10 +53,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// peerIDRegexp validates RustDesk peer ID format: 6-16 alphanumeric chars, hyphens, underscores.
-// Mirrors the validation in signal/handler.go — must be kept in sync.
-var peerIDRegexp = regexp.MustCompile(`^[A-Za-z0-9_-]{6,16}$`)
-
 // configKeyRegexp validates config key names: 1-64 alphanumeric chars, underscores, hyphens, dots.
 // Prevents arbitrary key injection into the server_config table.
 var configKeyRegexp = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
@@ -316,11 +312,6 @@ type Server struct {
 // SetPanelStore attaches the panel data source for RustDesk group/folder sync.
 func (s *Server) SetPanelStore(p db.PanelSyncStore) {
 	s.panelStore = p
-}
-
-// SetConsoleAuth attaches legacy auth.db access (SQLite deployments without consolidated DB).
-func (s *Server) SetConsoleAuth(c *db.ConsoleAuthDB) {
-	s.panelStore = c
 }
 
 // New creates a new API server.
@@ -1103,7 +1094,7 @@ func (s *Server) routes() *http.ServeMux {
 // The route table is built on the first call to this method,
 // InternalHandler or Start, so call it after the Set and Init methods.
 func (s *Server) ListenerHandler() http.Handler {
-	return s.deviceChatGate(s.secureEnvelopeMiddleware(s.authMiddleware(metrics.RecordPattern(s.mux.get(s)))))
+	return s.deviceChatGate(s.SealedRequests(s.authMiddleware(metrics.RecordPattern(s.mux.get(s)))))
 }
 
 // PortHandler is what the API port answers: ListenerHandler behind the
@@ -2228,7 +2219,7 @@ func (s *Server) handleChangePeerID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate new peer ID format (H1: prevent injection of arbitrary IDs)
-	if !peerIDRegexp.MatchString(body.NewID) {
+	if !peer.ValidID(body.NewID) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "Invalid peer ID format. Must be 6-16 alphanumeric characters, hyphens, or underscores.",
 		})
@@ -2454,7 +2445,7 @@ func (s *Server) handlePeerAvailability(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	id := r.PathValue("id")
-	if id == "" || !peerIDRegexp.MatchString(id) {
+	if id == "" || !peer.ValidID(id) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid peer ID"})
 		return
 	}
@@ -2516,7 +2507,7 @@ func (s *Server) handlePeerAvailability(w http.ResponseWriter, r *http.Request) 
 // GET /api/peers/{id}/connection-sessions?limit=50
 func (s *Server) handlePeerConnectionSessions(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" || !peerIDRegexp.MatchString(id) {
+	if id == "" || !peer.ValidID(id) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid peer ID"})
 		return
 	}
@@ -2551,7 +2542,7 @@ func (s *Server) handlePeerConnectionSessions(w http.ResponseWriter, r *http.Req
 // GET /api/peers/{id}/metrics?limit=100
 func (s *Server) handlePeerMetrics(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == "" || !peerIDRegexp.MatchString(id) {
+	if id == "" || !peer.ValidID(id) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid peer ID"})
 		return
 	}

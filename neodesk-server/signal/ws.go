@@ -515,7 +515,7 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 	}
 	clientHost := hostFromAddrString(remoteAddr)
 
-	if !isValidPeerID(id) {
+	if !peer.ValidID(id) {
 		log.Printf("[signal] Rejected invalid WS peer ID format: %q from %s", id, clientHost)
 		return nil, false
 	}

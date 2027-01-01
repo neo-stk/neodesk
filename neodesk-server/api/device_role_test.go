@@ -64,7 +64,7 @@ func TestDeviceSelfServiceRequiresActiveBoundToken(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := deviceTokenPeerID(srv, "AGENT001", pendingToken); ok {
+	if srv.hasBoundActiveDeviceToken("AGENT001", pendingToken) {
 		t.Fatal("unbound pending enrollment token authenticated a device self-service request")
 	}
 
@@ -72,10 +72,13 @@ func TestDeviceSelfServiceRequiresActiveBoundToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := deviceTokenPeerID(srv, "AGENT001", boundToken); !ok {
+	if !srv.hasBoundActiveDeviceToken("AGENT001", boundToken) {
 		t.Fatal("active token bound to its device was rejected")
 	}
-	if _, ok := deviceTokenPeerID(srv, "OTHER001", boundToken); ok {
+	if err := database.UpsertPeer(&db.Peer{ID: "OTHER001", Status: "ONLINE"}); err != nil {
+		t.Fatal(err)
+	}
+	if srv.hasBoundActiveDeviceToken("OTHER001", boundToken) {
 		t.Fatal("device token authenticated a different device")
 	}
 }

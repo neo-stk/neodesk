@@ -89,7 +89,7 @@ func TestPairingCodeFormatAndNormalization(t *testing.T) {
 func TestPairingCodeUsesUnambiguousAlphabet(t *testing.T) {
 	seen := map[rune]bool{}
 	for i := 0; i < 200; i++ {
-		code, err := generatePairingCode()
+		code, err := generateCodeOfLength(pairingCodeLen)
 		if err != nil {
 			t.Fatal(err)
 		}

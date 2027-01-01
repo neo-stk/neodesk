@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -328,6 +329,41 @@ n = struct.unpack('<I', s.recv(4, socket.MSG_WAITALL))[0]
 sys.exit(not s.recv(n, socket.MSG_WAITALL).startswith(b'ok'))
 `
 
+// agentKey is the key Wazuh has for an agent. Wazuh answers 200 also for an
+// agent it doesn't have, with an error in the body: problem says what came
+// back instead of a key, and never names the key.
+func (lv *liveRollout) agentKey(id string) (key, problem string) {
+	status, body := lv.wz.tryAPI("GET", "/agents/"+id+"/key")
+	var answer struct {
+		Data struct {
+			Agents []struct{ ID, Key string } `json:"affected_items"`
+			Failed []struct {
+				Error struct {
+					Code    int
+					Message string
+				}
+			} `json:"failed_items"`
+		}
+		Title, Detail string
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return "", fmt.Sprintf("answer %d of %d bytes that is no JSON", status, len(body))
+	}
+	for _, agent := range answer.Data.Agents {
+		if status == http.StatusOK && agent.ID == id && agent.Key != "" {
+			return agent.Key, ""
+		}
+	}
+	const noSuchAgent = 1701
+	for _, failed := range answer.Data.Failed {
+		if failed.Error.Code == noSuchAgent {
+			return "", fmt.Sprintf("the agent is gone (answer %d, error %d: %s)", status, noSuchAgent, failed.Error.Message)
+		}
+		return "", fmt.Sprintf("answer %d with error %d: %s", status, failed.Error.Code, failed.Error.Message)
+	}
+	return "", fmt.Sprintf("answer %d without a key: %s %s", status, answer.Title, answer.Detail)
+}
+
 // An agent somebody else registered under the device's name stays in Wazuh
 // with its key, also when it has been disconnected for hours: Wazuh would
 // replace it by default. The install is refused and names it.
@@ -348,7 +384,15 @@ func (lv *liveRollout) nameTaken(t *testing.T) {
 	t.Cleanup(func() {
 		lv.wz.api("DELETE", "/agents?agents_list="+made.Data.ID+"&status=all&older_than=0s", nil)
 	})
-	key := string(lv.wz.api("GET", "/agents/"+made.Data.ID+"/key", nil))
+	// A first answer without a key must not count as the agent's key
+	key, problem := lv.agentKey(made.Data.ID)
+	for deadline := time.Now().Add(time.Minute); key == ""; key, problem = lv.agentKey(made.Data.ID) {
+		if time.Now().After(deadline) {
+			t.Fatalf("no key for the new agent %s: %s", made.Data.ID, problem)
+		}
+		t.Logf("the key of the new agent: %s", problem)
+		time.Sleep(time.Second)
+	}
 	if out, err := liveDocker(t.Context(), []byte(longDisconnected), "exec", "-i", lv.env["WAZUH_MANAGER_CONTAINER"],
 		"/var/ossec/framework/python/bin/python3", "-", made.Data.ID); err != nil {
 		t.Fatalf("the agent's times: %v %s", err, out)
@@ -357,7 +401,9 @@ func (lv *liveRollout) nameTaken(t *testing.T) {
 	if res.Status != http.StatusConflict || !strings.Contains(res.Body, `"code":"agent_name_taken"`) || !strings.Contains(res.Body, name) {
 		t.Errorf("the install: %d %s", res.Status, res.Body)
 	}
-	if status, after := lv.wz.tryAPI("GET", "/agents/"+made.Data.ID+"/key"); status != http.StatusOK || string(after) != key {
-		t.Errorf("the agent of that name is gone or has another key (answer %d)", status)
+	if after, problem := lv.agentKey(made.Data.ID); after == "" {
+		t.Errorf("the agent of that name after the refused install: %s", problem)
+	} else if after != key {
+		t.Error("the agent of that name has another key after the refused install")
 	}
 }

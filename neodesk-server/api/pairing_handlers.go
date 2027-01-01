@@ -36,12 +36,11 @@ import (
 )
 
 const (
-	pairingCodePrefix   = "pairing_code_"
-	pairingCodeLen      = 6
-	pairingCodeTTL      = 10 * time.Minute
-	pairingCodeMaxUses  = 1
-	pairingCodeMaxLive  = 50
-	pairingCodeAttempts = 5
+	pairingCodePrefix  = "pairing_code_"
+	pairingCodeLen     = 6
+	pairingCodeTTL     = 10 * time.Minute
+	pairingCodeMaxUses = 1
+	pairingCodeMaxLive = 50
 	// Crockford Base32 without 0/O/1/I/L/U: unambiguous when read aloud or typed from a
 	// screenshot. 32 symbols, so 6 chars is exactly 30 bits.
 	pairingAlphabet = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -57,7 +56,6 @@ type pairingRecord struct {
 	ExpiresAt string `json:"expires_at"`
 	CreatedBy string `json:"created_by,omitempty"`
 	UsesLeft  int    `json:"uses_left"`
-	Attempts  int    `json:"attempts,omitempty"`
 
 	Kind        string `json:"kind,omitempty"`
 	MaxUses     int    `json:"max_uses,omitempty"`
@@ -103,13 +101,9 @@ func pairingCodeHash(code string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// generatePairingCode samples crypto/rand with rejection so the distribution is uniform
-// (256 is not a multiple of 32, so a plain modulo would bias the first symbols).
-func generatePairingCode() (string, error) {
-	return generateCodeOfLength(pairingCodeLen)
-}
-
-// generateCodeOfLength is generatePairingCode for a code of n symbols.
+// generateCodeOfLength makes a code of n symbols. It samples crypto/rand with
+// rejection so the distribution is uniform (256 is not a multiple of 32, so a
+// plain modulo would bias the first symbols).
 func generateCodeOfLength(n int) (string, error) {
 	const alphabetLen = len(pairingAlphabet)
 	const maxAcceptable = 256 - (256 % alphabetLen)
@@ -345,7 +339,7 @@ func (s *Server) handleCreatePairingCode(w http.ResponseWriter, r *http.Request)
 	var code, hash string
 	// A collision would silently invalidate someone's code, so retry instead of assuming.
 	for attempt := 0; attempt < 5; attempt++ {
-		generated, err := generatePairingCode()
+		generated, err := generateCodeOfLength(pairingCodeLen)
 		if err != nil {
 			http.Error(w, "failed to generate pairing code", http.StatusInternalServerError)
 			return

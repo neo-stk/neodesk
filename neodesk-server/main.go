@@ -1625,7 +1625,7 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 	logAPIKeySyncOutcome(source, outcome, syncErr)
 
 	// Always ensure the scoped API key exists in api_keys table.
-	// This is critical — authenticateRequest() checks ONLY the api_keys table.
+	// This is critical — authenticate() checks ONLY the api_keys table.
 	if err := ensureScopedAPIKey(database, apiKey); err != nil {
 		log.Printf("WARN: Failed to migrate API key into scoped api_keys table: %v", err)
 	} else {

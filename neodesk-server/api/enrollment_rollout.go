@@ -10,7 +10,6 @@ package api
 // computers that joined alone.
 
 import (
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -140,11 +139,9 @@ func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentReq
 		DeviceID:   req.DeviceID,
 		Error:      refusal,
 		Message:    rolloutRefusalMessages[refusal],
-		ServerTime: timeNowUnixMilli(),
+		ServerTime: time.Now().UnixMilli(),
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, status, resp)
 	if s.auditLog != nil {
 		s.auditLog.Log(audit.ActionPeerRegistrationRejected, clientIP, req.DeviceID, map[string]string{
 			"reason": refusal,

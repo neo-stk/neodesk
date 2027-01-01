@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 const maxOrgPeerPasswordLen = 128
@@ -36,7 +37,7 @@ func (s *Server) handleSetOrgPeerCredential(w http.ResponseWriter, r *http.Reque
 	peerID := strings.TrimSpace(r.PathValue("peerId"))
 	username := actorFromCtx(r)
 
-	if !peerIDRegexp.MatchString(peerID) {
+	if !peer.ValidID(peerID) {
 		http.Error(w, `{"error":"invalid peer id"}`, http.StatusBadRequest)
 		return
 	}
@@ -98,7 +99,7 @@ func (s *Server) handleClearOrgPeerCredential(w http.ResponseWriter, r *http.Req
 	orgID := r.PathValue("id")
 	peerID := strings.TrimSpace(r.PathValue("peerId"))
 	username := actorFromCtx(r)
-	if !peerIDRegexp.MatchString(peerID) {
+	if !peer.ValidID(peerID) {
 		http.Error(w, `{"error":"invalid peer id"}`, http.StatusBadRequest)
 		return
 	}
@@ -126,7 +127,7 @@ func (s *Server) handleClearOrgPeerCredential(w http.ResponseWriter, r *http.Req
 func (s *Server) handleGetPeerConnectPassword(w http.ResponseWriter, r *http.Request) {
 	peerID := strings.TrimSpace(r.PathValue("id"))
 	role := getRoleFromCtx(r)
-	if !peerIDRegexp.MatchString(peerID) {
+	if !peer.ValidID(peerID) {
 		http.Error(w, `{"error":"invalid peer id"}`, http.StatusBadRequest)
 		return
 	}

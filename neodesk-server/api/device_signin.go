@@ -251,7 +251,7 @@ func (s *Server) handleSetSignin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
-	row.UpdatedAt = s.signinNow().UTC().Format(time.RFC3339)
+	row.UpdatedAt = s.now().UTC().Format(time.RFC3339)
 	row.UpdatedBy = actorFromCtx(r)
 	if err := s.db.SaveDeviceSignin(row); err != nil {
 		log.Printf("[signin] save the sign-in of %s: %v", id, err)
@@ -299,7 +299,7 @@ func (s *Server) handleChangeSignin(w http.ResponseWriter, r *http.Request) {
 	if body.Form != nil {
 		row.Form = *body.Form
 	}
-	row.UpdatedAt = s.signinNow().UTC().Format(time.RFC3339)
+	row.UpdatedAt = s.now().UTC().Format(time.RFC3339)
 	row.UpdatedBy = actorFromCtx(r)
 	if err := s.db.SaveDeviceSignin(row); err != nil {
 		log.Printf("[signin] save the sign-in of %s: %v", id, err)
@@ -349,13 +349,6 @@ func (s *Server) SetNodeLive(fn func(uuid string) (relay.LivePair, bool)) {
 		return
 	}
 	s.nodeLive.Store(&fn)
-}
-
-func (s *Server) signinNow() time.Time {
-	if s.now != nil {
-		return s.now()
-	}
-	return time.Now()
 }
 
 // POST /api/peers/{id}/signin/use with {session, account, mode}: the
@@ -448,7 +441,7 @@ func (s *Server) handleUseSignin(w http.ResponseWriter, r *http.Request) {
 		}
 		deviceKey = p.PK
 	}
-	if !s.signinUses.claim(session, s.signinNow()) {
+	if !s.signinUses.claim(session, s.now()) {
 		refuse(http.StatusConflict, "already_used")
 		return
 	}
@@ -476,7 +469,7 @@ func (s *Server) handleUseSignin(w http.ResponseWriter, r *http.Request) {
 	packet := devicevault.SigninPacket{
 		V: devicevault.SigninFormat, DeviceID: id, Session: session,
 		Username: username, Password: password, Form: row.Form,
-		NotAfter: s.signinNow().Add(sealedSigninTTL).Unix(),
+		NotAfter: s.now().Add(sealedSigninTTL).Unix(),
 		Nonce:    base64.RawURLEncoding.EncodeToString(nonce),
 	}
 	out, format, err := s.sealSignin(deviceKey, packet, slices.Contains(body.PacketFormats, devicevault.PacketFormat2))
@@ -486,7 +479,7 @@ func (s *Server) handleUseSignin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !sealedOnly {
-		if _, err := s.db.MarkDeviceSealedSignin(id, sealedSigninByUse, s.signinNow().UTC().Format(time.RFC3339)); err != nil {
+		if _, err := s.db.MarkDeviceSealedSignin(id, sealedSigninByUse, s.now().UTC().Format(time.RFC3339)); err != nil {
 			log.Printf("[signin] mark %s as signing in sealed: %v", id, err)
 		}
 	}
@@ -534,7 +527,7 @@ func (s *Server) noteSealedSigninReport(id string, additions json.RawMessage) {
 	if !reportsSealedSignin(additions) {
 		return
 	}
-	added, err := s.db.MarkDeviceSealedSignin(id, sealedSigninBySysinfo, s.signinNow().UTC().Format(time.RFC3339))
+	added, err := s.db.MarkDeviceSealedSignin(id, sealedSigninBySysinfo, s.now().UTC().Format(time.RFC3339))
 	switch {
 	case err != nil:
 		log.Printf("[signin] mark %s as signing in sealed: %v", id, err)

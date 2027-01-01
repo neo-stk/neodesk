@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // The answers of POST /api/devices/deploy that RustDesk clients read
@@ -27,10 +27,6 @@ const (
 	deployInvalidInput = "INVALID_INPUT"
 	deployNotEnabled   = "NOT_ENABLED"
 )
-
-// deployPeerIDRegexp is the id rule of the signal server's RegisterPk
-// (signal.peerIDRegexp): an id it would refuse can't be deployed.
-var deployPeerIDRegexp = regexp.MustCompile(`^[A-Za-z0-9_-]{6,16}$`)
 
 // deployMaxUUID is the longest uuid RegisterPk takes, in bytes.
 const deployMaxUUID = 128
@@ -121,9 +117,6 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mode := s.cfg.EnrollmentMode
-	if mode == "" {
-		mode = config.EnrollmentModeOpen
-	}
 	if mode != config.EnrollmentModeManaged && mode != config.EnrollmentModeLocked {
 		writeDeployResult(w, http.StatusOK, deployNotEnabled)
 		return
@@ -132,7 +125,7 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(req.ID)
 	uuidRaw, uuidErr := base64.StdEncoding.DecodeString(strings.TrimSpace(req.UUID))
 	pk, pkErr := base64.StdEncoding.DecodeString(strings.TrimSpace(req.PK))
-	if !deployPeerIDRegexp.MatchString(id) || uuidErr != nil || len(uuidRaw) == 0 || len(uuidRaw) > deployMaxUUID ||
+	if !peer.ValidID(id) || uuidErr != nil || len(uuidRaw) == 0 || len(uuidRaw) > deployMaxUUID ||
 		pkErr != nil || len(pk) != 32 {
 		s.auditDeployRefusal(clientIP, id, "invalid_input", tok)
 		writeDeployResult(w, http.StatusBadRequest, deployInvalidInput)
@@ -215,8 +208,7 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 
 	existing, err := s.db.GetPeer(id)
 	if err != nil {
-		log.Printf("[API] deploy: load peer %s: %v", id, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})
+		internalError("load peer", err)
 		return
 	}
 	if existing != nil {
@@ -271,8 +263,7 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 		// the token now names goes on.
 		bound, err := s.bindDeviceToken(tok.TokenHash, deployTokenPeer(id))
 		if err != nil {
-			log.Printf("[API] deploy: bind token %d to %s: %v", tok.ID, id, err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})
+			internalError("bind token "+strconv.FormatInt(tok.ID, 10)+" to", err)
 			return
 		}
 		if !bound {
@@ -300,8 +291,7 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 		if tok.IsRollout() {
 			_ = s.db.ReleaseRolloutJoin(tok.ID)
 		}
-		log.Printf("[API] deploy: create peer %s: %v", id, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})
+		internalError("create peer", err)
 		return
 	}
 	// Counted once the device is there: a token for one use still works for

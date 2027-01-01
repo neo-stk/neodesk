@@ -72,13 +72,13 @@ func TestDirectorySignInComparesNamesInLowerCase(t *testing.T) {
 		{"Bob", "bob"},
 		{"bob", "bob"},
 	} {
-		result := srv.authenticatePasswordLogin(c.typed, "dir-pass", "127.0.0.1")
+		result := srv.authenticatePasswordLoginContext(t.Context(), c.typed, "dir-pass", "127.0.0.1")
 		if result.Status != passwordLoginOK || result.User == nil || result.User.Username != c.account {
 			t.Errorf("sign-in as %q: status %v user %+v, want the account %q", c.typed, result.Status, result.User, c.account)
 		}
 	}
 	for _, typed := range []string{"dan", "Dan", "erin"} {
-		if result := srv.authenticatePasswordLogin(typed, "dir-pass", "127.0.0.1"); result.Status != passwordLoginInvalid {
+		if result := srv.authenticatePasswordLoginContext(t.Context(), typed, "dir-pass", "127.0.0.1"); result.Status != passwordLoginInvalid {
 			t.Errorf("sign-in as %q: status %v, want invalid", typed, result.Status)
 		}
 	}
@@ -95,7 +95,7 @@ func TestDirectorySignInComparesNamesInLowerCase(t *testing.T) {
 		t.Fatal(err)
 	}
 	for typed, account := range map[string]string{"Alice": "alice", "gina": "gina", "BOB": "bob"} {
-		result := srv.authenticatePasswordLogin(typed, "dir-pass", "127.0.0.1")
+		result := srv.authenticatePasswordLoginContext(t.Context(), typed, "dir-pass", "127.0.0.1")
 		if result.Status != passwordLoginOK || result.User == nil || result.User.Username != account {
 			t.Errorf("after the migration, sign-in as %q: status %v user %+v, want the account %q", typed, result.Status, result.User, account)
 		}

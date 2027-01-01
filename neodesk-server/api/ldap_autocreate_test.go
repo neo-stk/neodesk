@@ -64,13 +64,13 @@ func TestLDAPWithoutAutoCreateSignsInOnlyExistingAccounts(t *testing.T) {
 		},
 	}}
 
-	if result := srv.authenticatePasswordLogin("new.ad", "ad-pass", "127.0.0.1"); result.Status != passwordLoginInvalid {
+	if result := srv.authenticatePasswordLoginContext(t.Context(), "new.ad", "ad-pass", "127.0.0.1"); result.Status != passwordLoginInvalid {
 		t.Errorf("a person without an account: status %v, want invalid", result.Status)
 	}
 	if u, err := database.GetUser("new.ad"); err != nil || u != nil {
 		t.Errorf("an account was made: %+v, %v", u, err)
 	}
-	if result := srv.authenticatePasswordLogin("known.ad", "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK || result.User == nil {
+	if result := srv.authenticatePasswordLoginContext(t.Context(), "known.ad", "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK || result.User == nil {
 		t.Errorf("the existing account: status %v user %+v, want OK", result.Status, result.User)
 	}
 }
@@ -90,7 +90,7 @@ func TestLDAPAutoCreateGivesTheDirectorysRole(t *testing.T) {
 		},
 	}
 	for name, want := range map[string]string{"op.ad": auth.RoleOperator, "none.ad": auth.RoleViewer} {
-		if result := srv.authenticatePasswordLogin(name, "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK {
+		if result := srv.authenticatePasswordLoginContext(t.Context(), name, "ad-pass", "127.0.0.1"); result.Status != passwordLoginOK {
 			t.Fatalf("%s: status %v, want OK", name, result.Status)
 		}
 		u, err := database.GetUser(name)

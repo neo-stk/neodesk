@@ -80,7 +80,7 @@ func TestRejectedRequestSaysWhenItsKeyIsGone(t *testing.T) {
 		req.Header.Set(secureHTTPEnvelopeHeader, "1")
 		req.Header.Set("X-NeoDesk-Device", deviceID)
 		rec := httptest.NewRecorder()
-		srv.secureEnvelopeMiddleware(http.NotFoundHandler()).ServeHTTP(rec, req)
+		srv.SealedRequests(http.NotFoundHandler()).ServeHTTP(rec, req)
 		var answer map[string]any
 		if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || rec.Code != http.StatusUnauthorized {
 			t.Fatalf("answer %d %s", rec.Code, rec.Body)

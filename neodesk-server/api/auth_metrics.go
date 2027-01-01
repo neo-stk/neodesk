@@ -35,7 +35,7 @@ func (s *Server) observeLogin(h http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		note := &loginNote{}
-		sw := &loginStatusWriter{ResponseWriter: w}
+		sw := &statusRecorder{ResponseWriter: w}
 		h(sw, r.WithContext(context.WithValue(r.Context(), loginNoteKey{}, note)))
 		switch sw.status {
 		case 0, http.StatusOK:
@@ -57,24 +57,3 @@ func (s *Server) twoFactorFailed(r *http.Request) {
 		s.metrics.Auth().TwoFactorFailure()
 	}
 }
-
-type loginStatusWriter struct {
-	http.ResponseWriter
-	status int
-}
-
-func (w *loginStatusWriter) WriteHeader(code int) {
-	if w.status == 0 {
-		w.status = code
-	}
-	w.ResponseWriter.WriteHeader(code)
-}
-
-func (w *loginStatusWriter) Write(b []byte) (int, error) {
-	if w.status == 0 {
-		w.status = http.StatusOK
-	}
-	return w.ResponseWriter.Write(b)
-}
-
-func (w *loginStatusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }

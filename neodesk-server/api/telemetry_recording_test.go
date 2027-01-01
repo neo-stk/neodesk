@@ -36,7 +36,7 @@ func (a *recordingApp) send(target string, envelope json.RawMessage) *httptest.R
 	r.Header.Set("Authorization", recordingToken)
 	r.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
-	a.srv.secureEnvelopeMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	a.srv.SealedRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		a.ran, a.contentType = string(b), r.Header.Get("Content-Type")
 		w.Header().Set("Retry-After", "30")

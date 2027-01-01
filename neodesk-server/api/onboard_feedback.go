@@ -35,18 +35,7 @@ func (s *Server) onboardFeedbackRoutes(mux *http.ServeMux) {
 // handleSupportFeedbackList answers every stored answer.
 // GET /api/onboard/feedback
 func (s *Server) handleSupportFeedbackList(w http.ResponseWriter, _ *http.Request) {
-	rows, err := s.db.ListConfigByPrefix(supportFeedbackPrefix)
-	if err != nil {
-		onboardFail(w, http.StatusInternalServerError, "list_failed")
-		return
-	}
-	list := make([]json.RawMessage, 0, len(rows))
-	for _, row := range rows {
-		if json.Valid([]byte(row.Value)) {
-			list = append(list, json.RawMessage(row.Value))
-		}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "feedback": list})
+	s.listStoredJSON(w, supportFeedbackPrefix, "feedback")
 }
 
 // handleSupportFeedbackGet answers the answer of a session, 404 for none.

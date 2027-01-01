@@ -169,14 +169,14 @@ func (s *Server) enrollmentProofPublicKey(deviceID, incomingPublicKey string) (s
 	return canonical, publicKey, nil
 }
 
-func (s *Server) pendingEnrollmentForProof(deviceID string) (pendingDeviceInfo, bool) {
-	var pending pendingDeviceInfo
+func (s *Server) pendingEnrollmentForProof(deviceID string) (pendingEnrollmentMeta, bool) {
+	var pending pendingEnrollmentMeta
 	raw, err := s.db.GetConfig(pendingDevicePrefix + deviceID)
 	if err != nil || raw == "" {
 		return pending, false
 	}
 	if err := json.Unmarshal([]byte(raw), &pending); err != nil || pending.DeviceID == "" {
-		return pendingDeviceInfo{}, false
+		return pendingEnrollmentMeta{}, false
 	}
 	return pending, true
 }

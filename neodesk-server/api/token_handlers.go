@@ -77,7 +77,7 @@ type DeviceTokenResponse struct {
 }
 
 // toResponse converts a db.DeviceToken to a DeviceTokenResponse.
-func toDeviceTokenResponse(t *db.DeviceToken, includePlainToken bool) *DeviceTokenResponse {
+func toDeviceTokenResponse(t *db.DeviceToken) *DeviceTokenResponse {
 	resp := &DeviceTokenResponse{
 		ID:          t.ID,
 		TokenPrefix: t.Token, // Token field stores prefix after retrieval
@@ -98,9 +98,6 @@ func toDeviceTokenResponse(t *db.DeviceToken, includePlainToken bool) *DeviceTok
 	if t.IsRollout() {
 		resp.Kind = db.TokenKindRollout
 	}
-	if includePlainToken {
-		resp.Token = t.Token
-	}
 	return resp
 }
 
@@ -115,7 +112,7 @@ func (s *Server) createdTokenResponse(id int64, plainToken string) (*DeviceToken
 	if stored == nil {
 		return nil, fmt.Errorf("token %d not found after its insert", id)
 	}
-	resp := toDeviceTokenResponse(stored, false)
+	resp := toDeviceTokenResponse(stored)
 	resp.Token = plainToken
 	return resp, nil
 }
@@ -134,7 +131,7 @@ func (s *Server) handleListDeviceTokens(w http.ResponseWriter, r *http.Request) 
 
 	var resp []*DeviceTokenResponse
 	for _, t := range tokens {
-		resp = append(resp, toDeviceTokenResponse(t, false))
+		resp = append(resp, toDeviceTokenResponse(t))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -276,9 +273,7 @@ func (s *Server) handleCreateDeviceToken(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 // handleGetDeviceToken returns a single device token by ID.
@@ -303,7 +298,7 @@ func (s *Server) handleGetDeviceToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toDeviceTokenResponse(token, false))
+	json.NewEncoder(w).Encode(toDeviceTokenResponse(token))
 }
 
 // handleUpdateDeviceToken updates a device token.
@@ -379,7 +374,7 @@ func (s *Server) handleUpdateDeviceToken(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(toDeviceTokenResponse(token, false))
+	json.NewEncoder(w).Encode(toDeviceTokenResponse(token))
 }
 
 // handleRevokeDeviceToken revokes a device token.
@@ -532,9 +527,7 @@ func (s *Server) handleBulkGenerateTokens(w http.ResponseWriter, r *http.Request
 		tokens = append(tokens, resp)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"tokens": tokens,
 		"count":  len(tokens),
 	})
@@ -629,9 +622,6 @@ func (s *Server) handleBindTokenToPeer(w http.ResponseWriter, r *http.Request) {
 // GET /api/enrollment/mode
 func (s *Server) handleGetEnrollmentMode(w http.ResponseWriter, r *http.Request) {
 	mode := s.cfg.EnrollmentMode
-	if mode == "" {
-		mode = "open"
-	}
 	// A stored mode that can't be read counts as none, as at the start
 	stored, _ := s.db.GetConfig("enrollment_mode")
 	_, source := config.ResolveEnrollmentMode(mode, stored, s.cfg.EnrollmentModeEnvOverride)
