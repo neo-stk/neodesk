@@ -98,7 +98,7 @@ func TestFleetTargetsHideFieldsThatCannotBeRead(t *testing.T) {
 		t.Fatalf("create: %d %s", status, body)
 	}
 	path := "/api/fleet/tasks/" + strconv.FormatInt(int64(decode(t, body)["id"].(float64)), 10)
-	if err := srv.fields().DB().Close(); err != nil {
+	if err := srv.deviceFields.Load().DB().Close(); err != nil {
 		t.Fatal(err)
 	}
 	if status, body := callAs(t, srv, fieldOperator, http.MethodGet, path, ""); status != http.StatusOK || strings.Contains(body, "price") || !strings.Contains(body, "PEERCCC3, field:(hidden)") {

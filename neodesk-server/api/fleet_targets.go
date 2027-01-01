@@ -549,7 +549,7 @@ func (s *Server) fleetFieldTarget(r *http.Request, token, condition string) ([]s
 		}
 		return &fleetTargetError{status: http.StatusBadRequest, message: ref.English, code: "device_field_" + ref.Code, names: []string{token}}
 	}
-	fields := s.fields()
+	fields := s.deviceFields.Load()
 	if fields == nil {
 		return nil, &fleetTargetError{status: http.StatusBadRequest, message: "Unknown devices or groups: " + token, code: "unknown_targets", names: []string{token}}
 	}
@@ -587,7 +587,7 @@ func (s *Server) maskFleetTargets(r *http.Request, text string) (masked string, 
 		return text, nil
 	}
 	var all, visible []*devicefields.Field
-	if fields := s.fields(); fields == nil {
+	if fields := s.deviceFields.Load(); fields == nil {
 		err = errors.New("the device fields are not available")
 	} else if all, err = fields.Fields(context.Background()); err == nil {
 		viewer := &devicefields.Viewer{AllOrgs: true}
