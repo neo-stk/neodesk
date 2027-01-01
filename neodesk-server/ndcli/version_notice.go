@@ -37,7 +37,7 @@ func olderVersion(a, b string) bool {
 // noteServerVersion tells once when the command line is older than the
 // server that answered.
 func (c *conn) noteServerVersion(server string) {
-	if c.env == nil || c.versionNoted || server == "" || !olderVersion(c.env.Version, server) {
+	if c.versionNoted || server == "" || !olderVersion(c.env.Version, server) {
 		return
 	}
 	c.versionNoted = true

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -526,27 +527,19 @@ func TestHelpOnEveryLevel(t *testing.T) {
 
 func TestCompletionKnowsEveryLevel(t *testing.T) {
 	tab, _ := Load()
-	has := func(list []string, s string) bool {
-		for _, v := range list {
-			if v == s {
-				return true
-			}
-		}
-		return false
-	}
-	if c := completions(tab, []string{"dev"}); !has(c, "devices") || !has(c, "device-files") || has(c, "users") {
+	if c := completions(tab, []string{"dev"}); !slices.Contains(c, "devices") || !slices.Contains(c, "device-files") || slices.Contains(c, "users") {
 		t.Errorf("groups: %v", c)
 	}
-	if c := completions(tab, []string{"devices", "ba"}); !has(c, "ban") || len(c) != 1 {
+	if c := completions(tab, []string{"devices", "ba"}); !slices.Contains(c, "ban") || len(c) != 1 {
 		t.Errorf("actions: %v", c)
 	}
-	if c := completions(tab, []string{"devices", "list", "--st"}); !has(c, "--status") {
+	if c := completions(tab, []string{"devices", "list", "--st"}); !slices.Contains(c, "--status") {
 		t.Errorf("flags: %v", c)
 	}
-	if c := completions(tab, []string{"devices", "list", "--status", ""}); !has(c, "online") || !has(c, "offline") {
+	if c := completions(tab, []string{"devices", "list", "--status", ""}); !slices.Contains(c, "online") || !slices.Contains(c, "offline") {
 		t.Errorf("enum values: %v", c)
 	}
-	if c := completions(tab, []string{"users", "create", "--pass"}); !has(c, "--password-stdin") {
+	if c := completions(tab, []string{"users", "create", "--pass"}); !slices.Contains(c, "--password-stdin") {
 		t.Errorf("secret flags: %v", c)
 	}
 	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {

@@ -38,8 +38,6 @@ type checkOptions struct {
 	// getenv reads the install's settings: the environment, then the
 	// console's env file (consoleEnv). Nil checks the stock addresses.
 	getenv func(string) string
-	// readFile reads the install's certificate. Nil means os.ReadFile.
-	readFile func(string) ([]byte, error)
 	// own has the install's HTTPS addresses the check chose itself, each
 	// with the certificate that is set up for it. Served there, that
 	// certificate need not name 127.0.0.1.
@@ -204,10 +202,6 @@ func useInstallAddresses(cfg *checkConfig, opts *checkOptions) {
 // none were set), and keeps the certificate as the own one of address. A
 // file that cannot be read adds nothing.
 func trustInstallCertificates(opts *checkOptions, address, cert, ca string) {
-	read := opts.readFile
-	if read == nil {
-		read = os.ReadFile
-	}
 	if opts.roots == nil {
 		if pool, err := x509.SystemCertPool(); err == nil {
 			opts.roots = pool
@@ -215,7 +209,7 @@ func trustInstallCertificates(opts *checkOptions, address, cert, ca string) {
 			opts.roots = x509.NewCertPool()
 		}
 	}
-	if data, err := read(cert); err == nil {
+	if data, err := os.ReadFile(cert); err == nil {
 		opts.roots.AppendCertsFromPEM(data)
 		if opts.own == nil {
 			opts.own = map[string]*x509.Certificate{}
@@ -225,7 +219,7 @@ func trustInstallCertificates(opts *checkOptions, address, cert, ca string) {
 	if ca == "" {
 		return
 	}
-	if data, err := read(ca); err == nil {
+	if data, err := os.ReadFile(ca); err == nil {
 		opts.roots.AppendCertsFromPEM(data)
 	}
 }
@@ -261,9 +255,6 @@ func check(args []string, env Env, opts checkOptions) int {
 	if cfg.help {
 		fmt.Fprintln(env.Stdout, checkUsage)
 		return 0
-	}
-	if opts.now == nil {
-		opts.now = time.Now
 	}
 	if opts.getenv != nil {
 		useInstallAddresses(&cfg, &opts)

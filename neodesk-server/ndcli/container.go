@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -85,8 +86,8 @@ func unescapeMount(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
 		if s[i] == '\\' && i+4 <= len(s) {
-			if c, ok := octal(s[i+1 : i+4]); ok {
-				b.WriteByte(c)
+			if c, err := strconv.ParseUint(s[i+1:i+4], 8, 8); err == nil {
+				b.WriteByte(byte(c))
 				i += 3
 				continue
 			}
@@ -94,21 +95,4 @@ func unescapeMount(s string) string {
 		b.WriteByte(s[i])
 	}
 	return b.String()
-}
-
-func octal(s string) (byte, bool) {
-	if len(s) != 3 {
-		return 0, false
-	}
-	var v int
-	for _, r := range s {
-		if r < '0' || r > '7' {
-			return 0, false
-		}
-		v = v*8 + int(r-'0')
-	}
-	if v > 255 {
-		return 0, false
-	}
-	return byte(v), true
 }
