@@ -2,29 +2,37 @@
 package timesync
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 )
 
 const ntpEpochOffset = 2208988800 // seconds between 1900-01-01 and 1970-01-01
 
 // QueryNTP performs a single NTP v4 client query and returns the estimated
-// offset between the local clock and the remote server (local - remote).
-func QueryNTP(server string, timeout time.Duration) (offset time.Duration, stratum uint8, err error) {
-	addr, err := net.ResolveUDPAddr("udp", net.JoinHostPort(server, "123"))
+// offset between the local clock and the remote server (local - remote). It
+// ends after the timeout, the lookup of the server's name included, and with
+// ctx.
+func QueryNTP(ctx context.Context, server string, timeout time.Duration) (offset time.Duration, stratum uint8, err error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, server)
 	if err != nil {
 		return 0, 0, fmt.Errorf("timesync: resolve %s: %w", server, err)
 	}
+	// IPv4 first: a network can have an IPv6 route that leads nowhere
+	addr := addrs[max(slices.IndexFunc(addrs, func(a net.IPAddr) bool { return a.IP.To4() != nil }), 0)]
 
-	conn, err := net.DialUDP("udp", nil, addr)
+	conn, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: addr.IP, Zone: addr.Zone, Port: 123})
 	if err != nil {
 		return 0, 0, fmt.Errorf("timesync: dial %s: %w", server, err)
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(timeout))
+	defer context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })()
 
 	// NTP request: LI=0, VN=4, Mode=3 (client)
 	req := make([]byte, 48)

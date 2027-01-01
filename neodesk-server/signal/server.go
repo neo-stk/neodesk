@@ -4,6 +4,7 @@
 package signal
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -224,9 +225,19 @@ type Server struct {
 	// lastSharedNATWarnUnixNano rate-limits SAME_NAT_RELAY=false warnings.
 	lastSharedNATWarnUnixNano atomic.Int64
 
-	// localIP is the server's detected public IP address (via external service).
-	// Used to build the relay server address when -relay-servers is not set.
+	// localIP is the server's public IP address: the one found last, from the
+	// database, until findPublicIP has asked for it anew. Used to build the
+	// relay server address when -relay-servers is not set.
 	localIP atomic.Value // stores string
+
+	// askPublicIP asks for the public address (detectPublicIP).
+	askPublicIP func(context.Context) string
+
+	// publicIPAsked is closed once the first search for the public address is
+	// over, and publicIPWait after the start at the latest. nil before the
+	// start.
+	publicIPAsked chan struct{}
+	publicIPWait  time.Duration
 
 	// lanIP is the server's local/private IP address (from OS routing table).
 	// Used for LAN relay advertisements when both peers are on the same network.
@@ -321,6 +332,8 @@ func New(cfg *config.Config, kp *crypto.KeyPair, database db.Database) *Server {
 		known:                 newKnownAddresses(knownAddressTTL, maxKnownAddresses),
 		connRefusals:          newRefusalCounter(refusalAuditWindow, refusalAuditBudget),
 		panelProof:            newPanelProof(),
+		askPublicIP:           detectPublicIP,
+		publicIPWait:          2 * time.Second,
 	}
 	if cfg != nil {
 		s.lanNet = parseLANMask(cfg.Mask)
@@ -394,14 +407,9 @@ func (s *Server) EventBus() *events.Bus {
 	return s.eventBus
 }
 
-// detectLocalIP discovers the server's public IP address for relay advertisements.
-// Priority:
-//  1. Try external service (checkip.amazonaws.com) to get public IP
-//  2. Fall back to OS routing table (outbound UDP socket local addr)
-//
-// The result is stored in s.localIP for use by getRelayServer().
-func (s *Server) detectLocalIP() {
-	// Always detect LAN IP via OS routing table (needed for LAN relay).
+// detectLANIP finds the server's LAN address and gateway in the routing
+// table, without asking the network.
+func (s *Server) detectLANIP() {
 	conn, err := net.Dial("udp4", "8.8.8.8:53")
 	if err == nil {
 		localAddr := conn.LocalAddr().(*net.UDPAddr)
@@ -414,64 +422,104 @@ func (s *Server) detectLocalIP() {
 		s.lanGateway.Store(gw.String())
 		log.Printf("[signal] Detected gateway: %s (its peers get the configured relay, not the LAN IP)", gw)
 	}
+}
 
-	// Try to detect public IP via external HTTP service.
-	if ip := detectPublicIP(); ip != "" {
-		s.localIP.Store(ip)
-		log.Printf("[signal] Detected public IP: %s (used for relay advertisements)", ip)
+// publicIPKey keeps the public address found last in server_config.
+const publicIPKey = "signal_public_ip"
+
+// takeKeptPublicIP has getRelayServer name the public address found last.
+func (s *Server) takeKeptPublicIP() {
+	if s.db == nil {
 		return
 	}
-
-	// Fallback: use LAN IP as public IP too
-	if ip, ok := s.lanIP.Load().(string); ok && ip != "" {
-		s.localIP.Store(ip)
-		log.Printf("[signal] WARN: No public IP detected, using LAN IP: %s", ip)
-		log.Printf("[signal] WARN: Remote relay connections will fail! Set -relay-servers YOUR.PUBLIC.IP or RELAY_SERVERS env var.")
-	} else {
-		log.Printf("[signal] WARN: Failed to detect any IP address. Relay connections will fail!")
-		log.Printf("[signal] WARN: Set -relay-servers YOUR.PUBLIC.IP or RELAY_SERVERS env var.")
+	kept, err := s.db.GetConfig(publicIPKey)
+	if err != nil {
+		log.Printf("[signal] The public IP found last can't be read: %v", err)
+	} else if net.ParseIP(kept) != nil {
+		s.localIP.Store(kept)
 	}
 }
 
-// startIPDetectionRetry periodically retries public IP detection in background
-// if the initial detection failed (no explicit -relay-servers and no public IP).
-func (s *Server) startIPDetectionRetry(ctx context.Context) {
-	// Skip retry if relay servers are explicitly configured
-	if len(s.cfg.GetRelayServers()) > 0 {
+// keepPublicIP has getRelayServer name ip, and keeps it for the next start.
+func (s *Server) keepPublicIP(ip string) {
+	s.localIP.Store(ip)
+	if s.db == nil {
 		return
 	}
-	// Skip if we already have a public IP (not a LAN IP)
-	if ip, ok := s.localIP.Load().(string); ok && ip != "" {
-		if lanIP, ok2 := s.lanIP.Load().(string); ok2 && ip != lanIP {
-			return // Already have a public IP different from LAN IP
+	kept, err := s.db.GetConfig(publicIPKey)
+	if err == nil && kept != ip {
+		err = s.db.SetConfig(publicIPKey, ip)
+	}
+	if err != nil {
+		log.Printf("[signal] The public IP can't be kept for the next start: %v", err)
+	}
+}
+
+// publicIPPending reports whether a request for a relay should wait
+// (awaitPublicIP) because the server asks for its public address for the
+// first time ever: with the LAN address, a session from outside would fail. A
+// relay server that is set needs no public address.
+func (s *Server) publicIPPending() bool {
+	select {
+	case <-s.publicIPAsked:
+		return false
+	default:
+		return s.publicIPAsked != nil && s.localIP.Load() == nil && len(s.cfg.GetRelayServers()) == 0
+	}
+}
+
+// awaitPublicIP holds a request for a relay back while publicIPPending, for
+// publicIPWait at most.
+func (s *Server) awaitPublicIP() {
+	if s.publicIPPending() {
+		<-s.publicIPAsked
+	}
+}
+
+// findPublicIP asks external services for the server's public address, which
+// getRelayServer names from then on. It asks again every minute until one
+// answers, or once when the relay servers are set. Meanwhile devices get the
+// address found last, or the LAN address when none ever was; a server that
+// started before its network finds that one here too.
+func (s *Server) findPublicIP(ctx context.Context) {
+	asked := sync.OnceFunc(func() { close(s.publicIPAsked) })
+	defer asked()
+	defer time.AfterFunc(s.publicIPWait, asked).Stop()
+	ticker := time.NewTicker(60 * time.Second)
+	defer ticker.Stop()
+	for warned := false; ; warned = true {
+		if s.lanIP.Load() == nil {
+			s.detectLANIP()
+		}
+		if ip := s.askPublicIP(ctx); ip != "" {
+			s.keepPublicIP(ip)
+			log.Printf("[signal] Detected public IP: %s (used for relay advertisements)", ip)
+			return
+		}
+		asked()
+		if ctx.Err() != nil || len(s.cfg.GetRelayServers()) > 0 {
+			return
+		}
+		if kept, ok := s.localIP.Load().(string); ok && !warned {
+			log.Printf("[signal] WARN: No public IP detected yet, devices get the one found last as the relay: %s", kept)
+		} else if !warned {
+			lan, _ := s.lanIP.Load().(string)
+			log.Printf("[signal] WARN: No public IP detected yet, devices get the LAN IP as the relay: %s", cmp.Or(lan, "none found"))
+			log.Printf("[signal] WARN: Remote relay connections will fail! Set -relay-servers YOUR.PUBLIC.IP or RELAY_SERVERS env var.")
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
 		}
 	}
-
-	go func() {
-		ticker := time.NewTicker(60 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if ip := detectPublicIP(); ip != "" {
-					old, _ := s.localIP.Load().(string)
-					if old != ip {
-						s.localIP.Store(ip)
-						log.Printf("[signal] Public IP detected (retry): %s (relay address updated)", ip)
-					}
-					return // Stop retrying once successful
-				}
-			}
-		}
-	}()
 }
 
 // detectPublicIP tries to determine the server's public IP address by querying
 // external services. Tries HTTPS first, then HTTP fallbacks for environments
-// where outbound HTTPS is blocked. Returns empty string on failure.
-func detectPublicIP() string {
+// where outbound HTTPS is blocked. Returns empty string on failure, and when
+// ctx ends.
+func detectPublicIP(ctx context.Context) string {
 	client := &http.Client{Timeout: 5 * time.Second}
 
 	// Try HTTPS first, then HTTP fallbacks (some servers block outbound HTTPS)
@@ -485,7 +533,11 @@ func detectPublicIP() string {
 	}
 
 	for _, svc := range services {
-		resp, err := client.Get(svc)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, svc, nil)
+		if err != nil {
+			continue
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			continue
 		}
@@ -507,6 +559,8 @@ func detectPublicIP() string {
 func (s *Server) Start(ctx context.Context) error {
 	s.ctx, s.cancel = context.WithCancel(ctx)
 	s.runCtx.Store(&s.ctx)
+	s.takeKeptPublicIP()
+	s.publicIPAsked = make(chan struct{})
 	if s.clustered() {
 		go s.cl.writeUDPIndex(s)
 	}
@@ -522,9 +576,10 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	log.Printf("[signal] UDP listening on :%d", s.cfg.SignalPort)
 
-	// Detect the server's outbound IP address for relay advertisements.
-	// This is used when -relay-servers is not explicitly set.
-	s.detectLocalIP()
+	// The server's addresses for relay advertisements, used when
+	// -relay-servers is not set. Only the public one needs the network: it is
+	// looked up below, beside the listeners.
+	s.detectLANIP()
 
 	// Start TCP listener on signal port (TCP fallback for signal)
 	s.tcpLn, err = net.Listen("tcp", config.ListenAddr(s.cfg.SignalPort))
@@ -569,9 +624,6 @@ func (s *Server) Start(ctx context.Context) error {
 	// so a Stop right after the start finds it
 	s.wsHTTP = s.newWSServer(tlsCfg)
 
-	// Start background public IP detection retry if initial detection failed
-	s.startIPDetectionRetry(s.ctx)
-
 	// Launch goroutines
 	s.wg.Add(6)
 	go s.serveUDP()
@@ -580,6 +632,7 @@ func (s *Server) Start(ctx context.Context) error {
 	go s.serveWS()
 	go s.heartbeatCleaner()
 	go s.cleanupTCPPunchConns()
+	s.wg.Go(func() { s.findPublicIP(s.ctx) })
 	s.startPeerIDChangeListener()
 	s.startApprovalListener()
 	s.startBlockListener()
