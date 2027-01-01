@@ -418,7 +418,7 @@ func withNodeAliases(input any) any {
 		snake, camel := in.Get(a.snake), in.Get(a.camel)
 		switch a.kind {
 		case "or":
-			out.Set(a.snake, or(snake, camel))
+			out.Set(a.snake, goapi.Or(snake, camel))
 		case "nullish":
 			out.Set(a.snake, nullish(snake, camel))
 		case "false":

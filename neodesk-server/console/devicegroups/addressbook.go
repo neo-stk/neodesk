@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // A RustDesk address book owns explicit peer tags only. Folders are shown
@@ -30,7 +32,7 @@ func SanitizeTag(value string) string {
 		}
 		return r
 	}, value)
-	return jsTrim(cut(jsTrim(value), MaxTagLength))
+	return jsTrim(jsbind.Cut(jsTrim(value), MaxTagLength))
 }
 
 // tagList collects tags without repeats, in the order they come.
@@ -131,17 +133,8 @@ func ParseAddressBookData(data any) *goapi.Object {
 		peers = []any{}
 	}
 	parsed.Set("peers", peers)
-	parsed.Set("tags", tagValues(NormalizeTags(parsed.Get("tags"))))
+	parsed.Set("tags", anylist.Of(NormalizeTags(parsed.Get("tags"))))
 	return parsed
-}
-
-// tagValues is a list of tags as a JSON list.
-func tagValues(tags []string) []any {
-	out := make([]any, len(tags))
-	for i, tag := range tags {
-		out[i] = tag
-	}
-	return out
 }
 
 func stringify(o *goapi.Object) string {
@@ -207,7 +200,7 @@ func MergeAddressBookData(data any, opts MergeOptions) string {
 	for _, p := range peers {
 		peer := p.(*goapi.Object)
 		tags := NormalizeTags(peer.Get("tags"))
-		peer.Set("tags", tagValues(tags))
+		peer.Set("tags", anylist.Of(tags))
 		byID[idOf(peer)] = peer
 		for _, tag := range tags {
 			global.push(tag)
@@ -244,7 +237,7 @@ func MergeAddressBookData(data any, opts MergeOptions) string {
 		peers = []any{}
 	}
 	ab.Set("peers", peers)
-	ab.Set("tags", tagValues(global.tags))
+	ab.Set("tags", anylist.Of(global.tags))
 	return stringify(ab)
 }
 
@@ -254,7 +247,7 @@ func mergePeerFields(peer, device *goapi.Object, tags []string) *goapi.Object {
 	if peer == nil {
 		peer = goapi.NewObject()
 	}
-	peer.Set("id", text(or(peer.Get("id"), device.Get("id"))))
+	peer.Set("id", text(goapi.Or(peer.Get("id"), device.Get("id"))))
 	fill := func(key string, sources ...string) {
 		if goapi.Truthy(peer.Get(key)) {
 			return
@@ -270,7 +263,7 @@ func mergePeerFields(peer, device *goapi.Object, tags []string) *goapi.Object {
 	fill("hostname", "hostname")
 	fill("alias", "display_name", "note")
 	fill("platform", "platform", "os")
-	peer.Set("tags", tagValues(tags))
+	peer.Set("tags", anylist.Of(tags))
 	return peer
 }
 

@@ -12,12 +12,14 @@
 package devicegroups
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 // GroupPayload is a submitted device group after normalising.
@@ -109,7 +111,7 @@ func NormalizeGroupPayload(body map[string]any) GroupPayload {
 		}
 	} else if s, ok := body["source_type"].(string); ok && s == "tag" || body["dynamic"] == true {
 		p.SourceType = "tag"
-		p.TagFilter = cut(jsTrim(text(or(body["tag_filter"], body["tag"]))), 50)
+		p.TagFilter = jsbind.Cut(jsTrim(text(goapi.Or(body["tag_filter"], body["tag"]))), 50)
 		textMembers = append(textMembers, "tag_filter", "tag")
 	}
 	for _, member := range textMembers {
@@ -119,21 +121,21 @@ func NormalizeGroupPayload(body map[string]any) GroupPayload {
 		}
 	}
 	if goapi.Truthy(body["guid"]) {
-		p.GUID = cut(jsTrim(goapi.String(body["guid"])), 64)
+		p.GUID = jsbind.Cut(jsTrim(goapi.String(body["guid"])), 64)
 	}
 	name := jsTrim(text(body["name"]))
-	p.Name = cut(name, MaxGroupName)
+	p.Name = jsbind.Cut(name, MaxGroupName)
 	p.NameTooLong = p.Name != name
-	groups := or(or(body["allowed_groups"], body["allowed_user_groups"]), body["user_group_guids"])
+	groups := goapi.Or(goapi.Or(body["allowed_groups"], body["allowed_user_groups"]), body["user_group_guids"])
 	p.AllowedUsers = access.NormalizeUsernames(body["allowed_users"])
 	p.AllowedGroups = access.NormalizeGroupGUIDs(groups)
 	p.TooLong = AccessListTooLong(body["allowed_users"], groups)
 	if value, ok := body["note"]; ok {
-		note := cut(jsTrim(text(value)), 512)
+		note := jsbind.Cut(jsTrim(text(value)), 512)
 		p.Note = &note
 	}
 	if value, ok := body["team_id"]; ok {
-		team := cut(jsTrim(text(value)), 64)
+		team := jsbind.Cut(jsTrim(text(value)), 64)
 		p.TeamID = &team
 	}
 	return p
@@ -170,14 +172,6 @@ func (p GroupPayload) UpdateFields() GroupFields {
 	return GroupFields{Name: &p.Name, Note: p.Note, TeamID: p.TeamID, SourceType: &p.SourceType, TagFilter: &p.TagFilter}
 }
 
-// or is JavaScript's a || b.
-func or(a, b any) any {
-	if goapi.Truthy(a) {
-		return a
-	}
-	return b
-}
-
 // text is JavaScript's String(v || ”).
 func text(v any) string {
 	if !goapi.Truthy(v) {
@@ -189,20 +183,8 @@ func text(v any) string {
 // jsTrim removes what JavaScript's trim removes.
 func jsTrim(s string) string { return strings.TrimFunc(s, httpx.IsJSSpace) }
 
-// cut returns s cut to at most n UTF-16 code units, the length JavaScript
-// counts. It stops before a character outside the Basic Multilingual
-// Plane that does not fit whole, so no half of one is left.
-func cut(s string, n int) string {
-	units := 0
-	for i, r := range s {
-		size := 1
-		if r > 0xffff {
-			size = 2
-		}
-		if units+size > n {
-			return s[:i]
-		}
-		units += size
-	}
-	return s
-}
+var guidPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,80}$`)
+
+// ValidGUID reports whether guid has the form of a group's guid: 1 to 80
+// letters, digits and _ . : -.
+func ValidGUID(guid string) bool { return guidPattern.MatchString(guid) }

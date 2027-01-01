@@ -334,6 +334,14 @@ func (d *Deps) LogAction(r *http.Request, action, details string) error {
 	return d.Audit.Write(r.Context(), UserID(r), action, details, ClientIP(r))
 }
 
+// Note is LogAction for a route that is done whether or not the entry can
+// be written: a failure is logged.
+func (d *Deps) Note(r *http.Request, log *Logger, action, details string) {
+	if err := d.LogAction(r, action, details); err != nil {
+		log.Error("Audit entry "+action+" failed:", err)
+	}
+}
+
 // ForDevice is r for the audit entry of an action on one device: the entry
 // names it, so the accounts that see the device see the entry (AuditView).
 // An action on several devices is logged without one.

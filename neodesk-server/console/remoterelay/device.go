@@ -129,12 +129,12 @@ func readPeer(ctx context.Context, db *store.DB, id string) (*peerRow, error) {
 func (p *peerRow) parse(postgres bool) (*goapi.Object, error) {
 	info, err := p.parsedInfo(postgres)
 	if err != nil {
-		if goapi.Truthy(driverValue(p.cols["note"])) {
+		if goapi.Truthy(jsbind.DriverValue(p.cols["note"])) {
 			return nil, errNullInfoOS
 		}
 		return nil, err
 	}
-	col := func(name string) any { return driverValue(p.cols[name]) }
+	col := func(name string) any { return jsbind.DriverValue(p.cols[name]) }
 	or := func(v, fallback any) any {
 		if goapi.Truthy(v) {
 			return v
@@ -254,18 +254,6 @@ func (v jsValue) plain() any {
 		o.Set(key, v.members[key].plain())
 	}
 	return o
-}
-
-// driverValue is a scanned value as JavaScript had it from the driver:
-// numbers as doubles, text as text, bytes as bytes.
-func driverValue(v any) any {
-	switch x := v.(type) {
-	case int64:
-		return float64(x)
-	case int32:
-		return float64(x)
-	}
-	return v
 }
 
 // copyFromSignalServer writes the signal server's row of a device into

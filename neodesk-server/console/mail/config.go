@@ -85,6 +85,12 @@ func configFromText(text string) *Config {
 	return &Config{doc: doc}
 }
 
+// Ready reports whether the console can send mail: there is a mail service
+// and it has SMTP settings.
+func (s *Service) Ready(ctx context.Context) bool {
+	return s != nil && s.LoadSMTPConfig(ctx) != nil
+}
+
 // LoadSMTPConfig returns the SMTP configuration in use, or nil when there
 // is none: the stored one when the row holds a JSON object whose host is
 // set, else the one of the environment when SMTP_HOST is set. A row that

@@ -131,22 +131,6 @@ func tokensEqual(expected any, actual string) bool {
 	return subtle.ConstantTimeCompare([]byte(s), []byte(actual)) == 1
 }
 
-// orNull is value || null.
-func orNull(value any) any {
-	if goapi.Truthy(value) {
-		return value
-	}
-	return nil
-}
-
-// orEmpty is value || [].
-func orEmpty(value any) any {
-	if goapi.Truthy(value) {
-		return value
-	}
-	return []any{}
-}
-
 // TypeError is the failure of a transaction file that somebody edited
 // into a shape the console never writes: a "changes" that is no list, a
 // change that is null. Its text is the one JavaScript gave, which the old
@@ -170,15 +154,8 @@ func listOf(value any, what string) ([]any, error) {
 // spread is [...value] for a value of the file: the elements of a list
 // and the characters of a text. what is the expression, for the error.
 func spread(value any, what string) ([]any, error) {
-	switch t := value.(type) {
-	case []any:
-		return t, nil
-	case string:
-		out := []any{}
-		for _, char := range t {
-			out = append(out, string(char))
-		}
-		return out, nil
+	if items, ok := goapi.Items(value); ok {
+		return items, nil
 	}
 	return nil, typeError(what + " is not iterable")
 }
@@ -196,9 +173,9 @@ func publicState(state *goapi.Object) (*Public, error) {
 	}
 	out.Set("ready", phaseOf(state) == PhaseReady)
 	out.Set("failed", phaseOf(state) == PhaseFailed)
-	out.Set("started_at", orNull(state.Get("startedAt")))
-	out.Set("updated_at", orNull(state.Get("updatedAt")))
-	list, err := listOf(orEmpty(state.Get("changes")), "(state.changes || []).map")
+	out.Set("started_at", goapi.Or(state.Get("startedAt"), nil))
+	out.Set("updated_at", goapi.Or(state.Get("updatedAt"), nil))
+	list, err := listOf(goapi.Or(state.Get("changes"), []any{}), "(state.changes || []).map")
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +196,7 @@ func publicState(state *goapi.Object) (*Public, error) {
 		changes = append(changes, change)
 	}
 	out.Set("changes", changes)
-	out.Set("error", orNull(state.Get("error")))
+	out.Set("error", goapi.Or(state.Get("error"), nil))
 	return &Public{fields: out}, nil
 }
 

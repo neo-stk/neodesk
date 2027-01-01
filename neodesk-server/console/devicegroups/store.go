@@ -2,7 +2,6 @@ package devicegroups
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -13,6 +12,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+
+	"github.com/google/uuid"
 )
 
 // The queries of folders, device groups and user groups. Values that came
@@ -343,13 +344,8 @@ type GroupData struct {
 
 // newGUID is a random version 4 UUID, as crypto.randomUUID writes it.
 func newGUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
+	id, err := uuid.NewRandom()
+	return id.String(), err
 }
 
 // isTag reports data.source_type === 'tag'.
@@ -437,7 +433,7 @@ func (s *Service) UpdateDeviceGroup(ctx context.Context, guid string, data Group
 		if isFieldGroup(data.SourceType) {
 			limit = devicefields.MaxGroupFilter
 		}
-		add("tag_filter", jsbind.String(cut(filter, limit)))
+		add("tag_filter", jsbind.String(jsbind.Cut(filter, limit)))
 	}
 	if len(sets) == 0 {
 		return nil, nil
@@ -523,7 +519,7 @@ func (s *Service) SetDeviceGroupUserGroupAccess(ctx context.Context, guid string
 	if !ok {
 		return nil, nil
 	}
-	unique := uniqueTrimmed(groupGUIDs, 100)
+	unique := jsbind.Unique(groupGUIDs, 100)
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM device_group_user_group_access WHERE device_group_id = ?`, id); err != nil {
 			return err
@@ -549,25 +545,6 @@ func (s *Service) SetDeviceGroupUserGroupAccess(ctx context.Context, guid string
 		return nil, fmt.Errorf("set user group access of device group %q: %w", guid, err)
 	}
 	return s.DeviceGroupByGUID(ctx, guid)
-}
-
-// uniqueTrimmed trims each item, drops empty ones and repeats and keeps at
-// most limit.
-func uniqueTrimmed(items []string, limit int) []string {
-	out := []string{}
-	seen := map[string]bool{}
-	for _, item := range items {
-		item = jsbind.Trim(item)
-		if item == "" || seen[item] {
-			continue
-		}
-		seen[item] = true
-		out = append(out, item)
-	}
-	if len(out) > limit {
-		out = out[:limit]
-	}
-	return out
 }
 
 // ---- User groups ----
@@ -721,7 +698,7 @@ func (s *Service) SetUserGroupMemberships(ctx context.Context, userID int64, gro
 	if err != nil {
 		return nil, fmt.Errorf("load user %d: %w", userID, err)
 	}
-	unique := uniqueTrimmed(groupGUIDs, 100)
+	unique := jsbind.Unique(groupGUIDs, 100)
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM user_group_members WHERE user_id = ?`, id); err != nil {
 			return err

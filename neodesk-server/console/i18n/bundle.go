@@ -418,6 +418,27 @@ func (b *Bundle) AvailableList() []*Object {
 	return list
 }
 
+// Listed returns the languages of AvailableList as the pages list them:
+// code, name, native name, flag and whether it is written right to left.
+func (b *Bundle) Listed() []*Object {
+	entries := b.AvailableList()
+	out := make([]*Object, 0, len(entries))
+	for _, entry := range entries {
+		l := NewObject()
+		for _, key := range []string{"code", "name", "native", "flag"} {
+			// Every language has a code, and a name, native name and flag
+			// that are not empty
+			if v, ok := entry.Get(key); ok {
+				l.Set(key, v)
+			}
+		}
+		rtl, _ := entry.Get("rtl")
+		l.Set("rtl", rtl == true)
+		out = append(out, l)
+	}
+	return out
+}
+
 // Var is one placeholder value for Translate.
 type Var struct {
 	Name  string

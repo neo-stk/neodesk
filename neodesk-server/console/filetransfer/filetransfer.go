@@ -21,6 +21,7 @@
 package filetransfer
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -844,22 +845,7 @@ func (s *Service) randomBytes(n int) []byte {
 // letters, digits, dot, underscore and dash as an underscore, one per
 // UTF-16 code unit, and "file" when nothing is left.
 func safeFileName(name string) string {
-	base := baseName(name)
-	var b strings.Builder
-	for _, r := range base {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
-			b.WriteRune(r)
-		case r > 0xFFFF:
-			b.WriteString("__")
-		default:
-			b.WriteByte('_')
-		}
-	}
-	if b.Len() == 0 {
-		return "file"
-	}
-	return b.String()
+	return cmp.Or(httpx.SafeFileName(baseName(name)), "file")
 }
 
 // maxFileName is the longest safe file name: with the id and the

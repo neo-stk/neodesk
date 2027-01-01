@@ -121,10 +121,10 @@ func unhex(c byte) byte {
 	return c - '0'
 }
 
-// extname is the extension of the last name in a slash-separated path, as
+// Extname is the extension of the last name in a slash-separated path, as
 // Node's path.extname gives it: from the last dot to the end, and nothing
 // when the name starts with that dot.
-func extname(path string) string {
+func Extname(path string) string {
 	startDot, startPart, end := -1, 0, -1
 	matchedSlash := true
 	preDotState := 0

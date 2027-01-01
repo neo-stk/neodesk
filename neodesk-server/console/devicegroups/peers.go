@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -478,7 +479,7 @@ func TakeScope(ctx context.Context, db *store.DB, devices ...*goapi.Object) erro
 	}
 	tags, folders := make(map[string][]any, len(tagged)), make(map[string]any, len(assigned))
 	for _, row := range tagged {
-		tags[jsText(row.Get("id"))] = stringsOf(access.NormalizeTags(Plain(row.Get("tags"))))
+		tags[jsText(row.Get("id"))] = anylist.Of(access.NormalizeTags(Plain(row.Get("tags"))))
 	}
 	for _, row := range assigned {
 		folders[jsText(row.Get("device_id"))] = folderValue(row.Get("folder_id"))
@@ -630,20 +631,20 @@ func (s *Service) parsePeer(row map[string]any) (*goapi.Object, error) {
 	}
 	return goapi.NewObject(
 		"id", cell(row, "id"),
-		"uuid", or(cell(row, "uuid"), ""),
-		"pk", or(pk, nil),
+		"uuid", goapi.Or(cell(row, "uuid"), ""),
+		"pk", goapi.Or(pk, nil),
 		"hostname", or(cell(row, "note"), member("hostname"), ""),
 		"username", user,
 		"platform", or(member("os"), member("platform"), ""),
 		"ip", or(member("ip"), cell(row, "ip"), ""),
-		"note", or(cell(row, "note"), ""),
+		"note", goapi.Or(cell(row, "note"), ""),
 		"online", flag("status_online"),
 		"banned", flag("is_banned"),
 		"created_at", cell(row, "created_at"),
 		"last_online", cell(row, "last_online"),
-		"ban_reason", or(cell(row, "banned_reason"), ""),
-		"folder_id", or(cell(row, "folder_id"), nil),
-		"info", or(infoValue, ""),
+		"ban_reason", goapi.Or(cell(row, "banned_reason"), ""),
+		"folder_id", goapi.Or(cell(row, "folder_id"), nil),
+		"info", goapi.Or(infoValue, ""),
 		"tags", tags,
 	), nil
 }

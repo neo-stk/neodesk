@@ -18,7 +18,7 @@ import (
 // the version of exactly these bytes.
 func checked(t *testing.T, what string, mime string, data []byte, version string) {
 	t.Helper()
-	if !allowedType(mime) || SniffImageType(data) != mime {
+	if Extensions[mime] == "" || SniffImageType(data) != mime {
 		t.Fatalf("%s: stored as %q, the bytes are %q", what, mime, SniffImageType(data))
 	}
 	if len(data) == 0 || len(data) > MaxAvatarBytes {

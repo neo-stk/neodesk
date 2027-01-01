@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 )
 
 const (
@@ -164,23 +165,7 @@ func (g *githubClient) apiError(status int, body []byte, header http.Header) err
 		}
 		return &GitHubError{Status: status, RateLimited: true, Message: hint}
 	}
-	return &GitHubError{Status: status, Message: fmt.Sprintf("GitHub API %d: %s", status, cut(text, 200))}
-}
-
-// cut is the first n UTF-16 units of s (String.prototype.slice).
-func cut(s string, n int) string {
-	count := 0
-	for i, r := range s {
-		width := 1
-		if r > 0xFFFF {
-			width = 2
-		}
-		if count+width > n {
-			return s[:i]
-		}
-		count += width
-	}
-	return s
+	return &GitHubError{Status: status, Message: fmt.Sprintf("GitHub API %d: %s", status, jsbind.Cut(text, 200))}
 }
 
 // download fetches a release file into w. address must be the file's

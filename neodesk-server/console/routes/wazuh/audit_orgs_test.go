@@ -125,9 +125,9 @@ func TestWazuhAuditEntriesCarryTheirOrganization(t *testing.T) {
 							return true
 						}
 						switch sel.Sel.Name {
-						case "LogAction", "Audit", "AuditAs":
+						case "LogAction", "Audit", "AuditAs", "Note":
 							a := action(x.Args[1])
-							if sel.Sel.Name == "AuditAs" && len(x.Args) > 2 {
+							if (sel.Sel.Name == "AuditAs" || sel.Sel.Name == "Note") && len(x.Args) > 2 {
 								a = action(x.Args[2])
 							}
 							if a == "" {

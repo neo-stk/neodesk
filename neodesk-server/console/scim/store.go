@@ -2,10 +2,8 @@ package scim
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +12,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+
+	"github.com/google/uuid"
 )
 
 // Store reads and writes what SCIM sees.
@@ -306,13 +306,8 @@ func (s *Store) GroupNameTaken(ctx context.Context, name string, except int64) (
 }
 
 func newGUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
+	id, err := uuid.NewRandom()
+	return id.String(), err
 }
 
 // CreateGroup makes a user group for SCIM with the change's name, id and

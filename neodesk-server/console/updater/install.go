@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/files"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
@@ -114,7 +115,7 @@ func (s *Service) Install(ctx context.Context, o InstallOptions) (outcome any, e
 			return nil, err
 		}
 		if !shaMatches(o.SHA, rel.Manifest.SHA) {
-			return nil, &RequestError{Status: 409, Message: "The newest release of the update channel is now " + prefix7(rel.Manifest.SHA) + "; check for updates again"}
+			return nil, &RequestError{Status: 409, Message: "The newest release of the update channel is now " + ShortSHA(rel.Manifest.SHA) + "; check for updates again"}
 		}
 		if shaMatches(s.opts.Commit, rel.Manifest.SHA) {
 			return &NoChange{Applied: []string{}, Message: "No files to update"}, nil
@@ -144,7 +145,7 @@ func (s *Service) Install(ctx context.Context, o InstallOptions) (outcome any, e
 		return nil, err
 	}
 	if !shaMatches(o.SHA, rel.Manifest.SHA) {
-		return nil, &RequestError{Status: 409, Message: "The newest release of the update channel is now " + prefix7(rel.Manifest.SHA) + "; check for updates again"}
+		return nil, &RequestError{Status: 409, Message: "The newest release of the update channel is now " + ShortSHA(rel.Manifest.SHA) + "; check for updates again"}
 	}
 	if shaMatches(s.opts.Commit, rel.Manifest.SHA) {
 		return &NoChange{Applied: []string{}, Message: "No files to update"}, nil
@@ -356,13 +357,13 @@ func (s *Service) selfTest(ctx context.Context, binary, version, commit string) 
 	gotVersion, gotCommit, ok := ParseVersionOutput(out)
 	switch {
 	case !ok:
-		return fmt.Errorf("the new binary printed no version: %q", cut(out, 200))
+		return fmt.Errorf("the new binary printed no version: %q", jsbind.Cut(out, 200))
 	case gotVersion != version:
 		return fmt.Errorf("the new binary is version %s, the release says %s", gotVersion, version)
 	case gotCommit == "":
 		return errors.New("the new binary names no commit")
 	case !shaMatches(gotCommit, commit):
-		return fmt.Errorf("the new binary was built from %s, the release says %s", gotCommit, prefix7(commit))
+		return fmt.Errorf("the new binary was built from %s, the release says %s", gotCommit, ShortSHA(commit))
 	}
 	return nil
 }

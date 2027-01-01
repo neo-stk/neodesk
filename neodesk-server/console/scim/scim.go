@@ -174,10 +174,7 @@ type GroupJSON struct {
 }
 
 func stamp(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return httpx.ISOTime(t)
+	return httpx.TimeOf(t).String()
 }
 
 // JSON is the user as a resource; base is the address of /scim/v2.

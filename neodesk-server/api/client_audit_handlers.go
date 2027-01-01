@@ -610,11 +610,7 @@ func (s *Server) handleServerKeyFingerprint(w http.ResponseWriter, r *http.Reque
 	resp := map[string]string{"fingerprint": "", "algorithm": "SHA-256"}
 	if s.keyPair != nil && len(s.keyPair.PublicKey) == 32 {
 		sum := sha256.Sum256(s.keyPair.PublicKey)
-		parts := make([]string, len(sum))
-		for i, b := range sum {
-			parts[i] = fmt.Sprintf("%02X", b)
-		}
-		resp["fingerprint"] = strings.Join(parts, ":")
+		resp["fingerprint"] = strings.ReplaceAll(fmt.Sprintf("% X", sum[:]), " ", ":")
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

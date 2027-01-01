@@ -80,13 +80,13 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 	for _, c := range requested {
 		if prop(c, "platform") == hostPlatform && prop(c, "arch") == hostArch {
 			t := spread(goapi.NewObject(), c)
-			t.Set("format", or(prop(c, "format"), "portable"))
+			t.Set("format", goapi.Or(prop(c, "format"), "portable"))
 			targets = append(targets, t)
 		}
 	}
 	if len(targets) == 0 {
 		first := requested[0]
-		return codeError("local_builder_target_unsupported:" + goapi.String(or(prop(first, "platform"), "unknown")) + "/" + goapi.String(or(prop(first, "arch"), "unknown")))
+		return codeError("local_builder_target_unsupported:" + goapi.String(goapi.Or(prop(first, "platform"), "unknown")) + "/" + goapi.String(goapi.Or(prop(first, "arch"), "unknown")))
 	}
 	available := map[string]bool{}
 	caps := b.capabilities()
@@ -96,7 +96,7 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 	}
 	for _, t := range targets {
 		if !available[goapi.String(t.Get("platform"))+"/"+goapi.String(t.Get("arch"))+"/"+goapi.String(t.Get("format"))] {
-			return codeError("local_builder_format_unsupported:" + goapi.String(or(t.Get("format"), "portable")))
+			return codeError("local_builder_format_unsupported:" + goapi.String(goapi.Or(t.Get("format"), "portable")))
 		}
 	}
 	if err := os.MkdirAll(outputDir, 0o777); err != nil {
@@ -164,14 +164,14 @@ func (b *localBuilder) main(ctx context.Context, requestPath, sourceDir, outputD
 			"size", float64(info.Size()),
 			"platform", a.target.Get("platform"),
 			"arch", providerArch(goapi.String(a.target.Get("arch"))),
-			"format", or(a.target.Get("format"), "portable"),
+			"format", goapi.Or(a.target.Get("format"), "portable"),
 		))
 	}
 	manifest := goapi.NewObject(
 		"schema_version", float64(1),
 		"sku", ProductCompanion,
 		"generation_id", prop(request, "generationId"),
-		"client_commit", or(prop(request, "clientCommit"), nil),
+		"client_commit", goapi.Or(prop(request, "clientCommit"), nil),
 		"external_config", false,
 		"assets", assets,
 		"builder", "neodesk-local",
@@ -334,7 +334,7 @@ func assertNoExternalConfig(root string) error {
 // packageVersion is 0.0.0.<first 12 hex digits of the commit>, or
 // 0.0.0.local.
 func packageVersion(request any) string {
-	commit := strings.ToLower(goapi.String(or(prop(request, "clientCommit"), "")))
+	commit := strings.ToLower(goapi.String(goapi.Or(prop(request, "clientCommit"), "")))
 	commit = jsSlice(commit, 12)
 	var b strings.Builder
 	for _, c := range commit {

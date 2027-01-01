@@ -1,6 +1,7 @@
 package servermgmt
 
 import (
+	"cmp"
 	"encoding/json"
 	"math"
 	"net"
@@ -172,7 +173,7 @@ func (h *Host) Snapshot(started time.Time) Snapshot {
 	snap.Uptime = Num(in.uptime)
 	snap.NodeUptime = Num(now.Sub(started).Seconds())
 	snap.CPUCount = len(in.cpus)
-	snap.CPUModel = firstSet(in.cpuModel, "unknown")
+	snap.CPUModel = cmp.Or(in.cpuModel, "unknown")
 	snap.Platform = in.platform
 	snap.Arch = in.goArch
 	snap.Hostname = in.hostname

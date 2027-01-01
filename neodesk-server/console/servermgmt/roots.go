@@ -1,6 +1,7 @@
 package servermgmt
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -36,7 +37,7 @@ func (s *Service) ReadRoots() []string {
 // C:\NeoDesk.
 func (s *Service) serverPath() string {
 	env := s.opts.Getenv
-	dir := firstSet(env("NEODESK_PATH"), env("RUSTDESK_DIR"), env("RUSTDESK_PATH"))
+	dir := cmp.Or(env("NEODESK_PATH"), env("RUSTDESK_DIR"), env("RUSTDESK_PATH"))
 	if dir == "" {
 		dir = "/opt/neodesk"
 		if s.windows() {
@@ -47,7 +48,7 @@ func (s *Service) serverPath() string {
 }
 
 func (s *Service) consolePath() string {
-	return s.resolve(firstSet(s.opts.Getenv("NEODESK_CONSOLE_PATH"), s.opts.WorkDir))
+	return s.resolve(cmp.Or(s.opts.Getenv("NEODESK_CONSOLE_PATH"), s.opts.WorkDir))
 }
 
 // addListed adds the folders of a comma-separated variable: each entry

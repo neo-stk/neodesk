@@ -11,6 +11,7 @@
 package helpmail
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"regexp"
@@ -203,7 +204,7 @@ func (s *Service) HandleEvent(ctx context.Context, data any) error {
 	requestID := jsbind.Trim(firstText(data, "id", "request_id"))
 	deviceID := jsbind.Trim(firstText(data, "device_id"))
 	message := jsbind.Trim(firstText(data, "message"))
-	hostname := jsbind.Trim(orText(firstText(data, "hostname"), orText(deviceID, "Unknown device")))
+	hostname := jsbind.Trim(cmp.Or(firstText(data, "hostname"), cmp.Or(deviceID, "Unknown device")))
 	if requestID == "" || deviceID == "" {
 		return nil
 	}
@@ -241,7 +242,7 @@ func (s *Service) HandleEvent(ctx context.Context, data any) error {
 	if config.IncludeFolderInSubject {
 		subjectFolder = folder
 	}
-	for _, recipient := range unique(recipients) {
+	for _, recipient := range jsbind.Unique(recipients, 0) {
 		already, err := s.opts.Mail.HasEmailNotificationSent(ctx, eventType, requestID, recipient)
 		if err != nil {
 			return err
@@ -283,29 +284,6 @@ func firstText(data any, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-func orText(v, fallback string) string {
-	if v == "" {
-		return fallback
-	}
-	return v
-}
-
-// unique is the trimmed addresses without empty ones and repeats, in the
-// order they came.
-func unique(addresses []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, address := range addresses {
-		address = jsbind.Trim(address)
-		if address == "" || seen[address] {
-			continue
-		}
-		seen[address] = true
-		out = append(out, address)
-	}
-	return out
 }
 
 var (

@@ -71,7 +71,7 @@ func BuildCompanionCustomTxt(o CustomTxtOptions) *goapi.Object {
 		"disable-settings", disable,
 		"override-settings", goapi.NewObject(
 			"custom-rendezvous-server", text(o.Host),
-			"relay-server", serverinfo.RelayEndpoint(text(or(o.Relay, o.Host)), "", relayPortOr(o.RelayPort)),
+			"relay-server", serverinfo.RelayEndpoint(text(goapi.Or(o.Relay, o.Host)), "", relayPortOr(o.RelayPort)),
 			"api-server", text(o.API),
 			"key", text(o.Key),
 			"hide-server-settings", "Y",

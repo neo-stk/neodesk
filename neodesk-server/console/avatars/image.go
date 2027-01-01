@@ -19,14 +19,8 @@ const (
 	TypeGIF  = "image/gif"
 )
 
-// allowedType reports whether mime is one of the four picture types.
-func allowedType(mime string) bool {
-	switch mime {
-	case TypePNG, TypeJPEG, TypeWebP, TypeGIF:
-		return true
-	}
-	return false
-}
+// Extensions are the four picture types with the ending of their files.
+var Extensions = map[string]string{TypePNG: ".png", TypeJPEG: ".jpg", TypeWebP: ".webp", TypeGIF: ".gif"}
 
 // Error is a refusal of a picture. Code is what callers put into their
 // answers: invalid_data_url, unsupported_type, too_large, not_an_image,
@@ -121,7 +115,7 @@ func ParseDataURL(value string, maxBytes int) (Image, error) {
 		return Image{}, refuse("invalid_data_url", "Not a base64 data:image URL")
 	}
 	declared = normalizeMime(declared)
-	if !allowedType(declared) {
+	if Extensions[declared] == "" {
 		return Image{}, refuse("unsupported_type", "Type "+declared+" is not allowed")
 	}
 	// Refused before decoding when the text alone is clearly too long

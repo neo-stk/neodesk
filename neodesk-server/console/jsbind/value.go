@@ -318,6 +318,24 @@ func IsSpace(r rune) bool { return httpx.IsJSSpace(r) }
 // Trim is s.trim().
 func Trim(s string) string { return strings.TrimFunc(s, IsSpace) }
 
+// Cut returns s cut to at most n UTF-16 code units, the length JavaScript
+// counts. It stops before a character outside the Basic Multilingual
+// Plane that does not fit whole, so no half of one is left.
+func Cut(s string, n int) string {
+	units := 0
+	for i, r := range s {
+		size := 1
+		if r > 0xffff {
+			size = 2
+		}
+		if units+size > n {
+			return s[:i]
+		}
+		units += size
+	}
+	return s
+}
+
 // ToLower is s.toLowerCase(), with one difference: a capital sigma at the
 // end of a word becomes the letter sigma here and the final sigma in
 // JavaScript. Callers keep only ASCII letters of the result (slugs), where
@@ -390,4 +408,47 @@ func Lines(text string) []string {
 		lines[i] = strings.TrimSuffix(lines[i], "\r")
 	}
 	return lines
+}
+
+// Unique trims each item, drops empty ones and repeats, and keeps at most
+// limit items (0 for all) in their first order.
+func Unique(items []string, limit int) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, item := range items {
+		item = Trim(item)
+		if item == "" || seen[item] {
+			continue
+		}
+		seen[item] = true
+		out = append(out, item)
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out
+}
+
+// Flag reads a flag of a request: true or false, also written 1 or 0. A
+// text has quotes in its JSON, so "true" as text is no flag.
+func (v Value) Flag() (on, ok bool) {
+	switch v.JSON() {
+	case "true", "1":
+		return true, true
+	case "false", "0":
+		return false, true
+	}
+	return false, false
+}
+
+// FlagFor is a flag as a statement takes it: 1 or 0 on SQLite, true or
+// false on PostgreSQL.
+func FlagFor(db *store.DB, on bool) Value {
+	if db.IsPostgres() {
+		return Bool(on)
+	}
+	if on {
+		return Number(1)
+	}
+	return Number(0)
 }

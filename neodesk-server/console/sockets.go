@@ -39,7 +39,7 @@ func registerSockets(d *kit.Deps, signalProof func(userID int64, consoleSession 
 	d.Relay.Register(d.Sockets) // services/bdRelay.js: /ws/nd-signal
 	// services/chatRelay.js: /ws/chat/<id>, /ws/chat-operator/<id>
 	// and the chat of version 2 at the same paths with v=2 (A242)
-	chat.NewRelay(chat.RelayOptions{API: d.GoAPI, VerifyDevice: d.Authn.VerifyDeviceWSAuth, Scope: chat.ScopeOf(d), FilesDir: chat.FilesDir(d.Config),
+	chat.NewRelay(chat.RelayOptions{API: d.GoAPI, VerifyDevice: d.Authn.VerifyDeviceWSAuth, Scope: chat.ScopeOf(d), FilesDir: d.Config.ChatFilesDir(),
 		Hub: chat.HubOf(d)}).Register(d.Sockets)
 	d.RemoteRelay.Register(d.Sockets) // services/remoteRelay.js: /ws/remote-agent/<id>, /ws/remote-viewer/<id>
 	// services/cdapTerminalProxy.js, services/cdapMediaProxy.js: /api/cdap/devices/<id>/terminal, desktop, video, files, audio

@@ -128,3 +128,15 @@ func (d *Deps) formerIDs(ctx context.Context, ids []string, there map[string]boo
 	}
 	return out, nil
 }
+
+// NumberEntries gives the rows of a limited view numbers of their own for
+// their ids, from first for the newest down: the tables' ids would tell
+// how many others there are.
+func NumberEntries(view auditlog.View, rows []*goapi.Object, first float64) {
+	if !view.Limited() {
+		return
+	}
+	for i, row := range rows {
+		row.Set("id", first-float64(i))
+	}
+}

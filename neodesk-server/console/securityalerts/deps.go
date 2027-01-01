@@ -22,7 +22,7 @@ func DepsMailer(d *kit.Deps) Mailer { return depsMailer{d} }
 type depsMailer struct{ d *kit.Deps }
 
 func (m depsMailer) Ready(ctx context.Context) bool {
-	return m.d.Mail != nil && m.d.Mail.LoadSMTPConfig(ctx) != nil
+	return m.d.Mail.Ready(ctx)
 }
 
 func (m depsMailer) Send(ctx context.Context, to string, msg brandmail.Mail) error {

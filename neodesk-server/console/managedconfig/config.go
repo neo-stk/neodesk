@@ -10,6 +10,7 @@
 package managedconfig
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -96,15 +97,15 @@ func New(opts Options) *Config {
 // data folder, the backups below it, and the env file.
 func (c *Config) Paths() Paths {
 	getenv := c.opts.Getenv
-	consolePath := firstSet(getenv("NEODESK_CONSOLE_PATH"), c.opts.ConsoleDir)
-	serverPath := firstSet(getenv("NEODESK_PATH"), getenv("RUSTDESK_DIR"), getenv("RUSTDESK_PATH"))
+	consolePath := cmp.Or(getenv("NEODESK_CONSOLE_PATH"), c.opts.ConsoleDir)
+	serverPath := cmp.Or(getenv("NEODESK_PATH"), getenv("RUSTDESK_DIR"), getenv("RUSTDESK_PATH"))
 	if serverPath == "" {
 		serverPath = "/opt/neodesk"
 		if c.opts.GOOS == "windows" {
 			serverPath = `C:\NeoDesk`
 		}
 	}
-	dataPath := firstSet(getenv("DATA_DIR"), filepath.Join(consolePath, "data"))
+	dataPath := cmp.Or(getenv("DATA_DIR"), filepath.Join(consolePath, "data"))
 	envPath := c.opts.EnvFile
 	if envPath == "" {
 		envPath = filepath.Join(consolePath, ".env")
@@ -117,15 +118,6 @@ func (c *Config) Paths() Paths {
 		EnvPath:     safepath.Absolute(envPath),
 		ExamplePath: safepath.Absolute(filepath.Join(consolePath, ".env.example")),
 	}
-}
-
-func firstSet(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 // HostOnlyKeys are the keys of the template the console never writes:

@@ -342,7 +342,7 @@ func customKey(k string) bool {
 // out.
 func fieldValue(v any) (string, bool) {
 	if b, ok := v.(bool); ok {
-		return yesNo(b), true
+		return YesNo(b), true
 	}
 	return text(v)
 }
@@ -405,7 +405,8 @@ func first(s ...string) string {
 	return ""
 }
 
-func yesNo(b bool) string {
+// YesNo is "yes" or "no".
+func YesNo(b bool) string {
 	if b {
 		return "yes"
 	}

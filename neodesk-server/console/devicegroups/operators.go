@@ -39,7 +39,7 @@ func (s *Service) folderOf(ctx context.Context, deviceID string) (folder any, ok
 // it is none.
 func folderValue(stored any) any {
 	raw := Plain(stored)
-	if folder := valueOf(raw).ToNumber(); isFinite(folder) {
+	if folder := ValueOf(raw).ToNumber(); isFinite(folder) {
 		return folder
 	}
 	return raw

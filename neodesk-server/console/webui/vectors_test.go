@@ -178,8 +178,8 @@ func TestExtnameMatchesNode(t *testing.T) {
 	vectors := loadHelperVectors(t).Extname
 	atLeast(t, len(vectors), 500)
 	for _, v := range vectors {
-		if got := extname(v.In); got != v.Out {
-			t.Errorf("extname(%q) = %q, Node gives %q", v.In, got, v.Out)
+		if got := Extname(v.In); got != v.Out {
+			t.Errorf("Extname(%q) = %q, Node gives %q", v.In, got, v.Out)
 		}
 	}
 }

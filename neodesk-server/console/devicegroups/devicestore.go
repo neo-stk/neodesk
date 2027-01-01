@@ -61,7 +61,7 @@ func (d DeviceStore) UpdateDevice(ctx context.Context, id string, data *goapi.Ob
 		if !data.Has(column) {
 			continue
 		}
-		args, err := jsbind.Args(db.Dialect(), 2, valueOf(data.Get(column)), jsbind.String(id))
+		args, err := jsbind.Args(db.Dialect(), 2, ValueOf(data.Get(column)), jsbind.String(id))
 		if err != nil {
 			return err
 		}

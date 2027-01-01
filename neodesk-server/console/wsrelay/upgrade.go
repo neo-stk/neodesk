@@ -3,19 +3,16 @@ package wsrelay
 import (
 	"context"
 	"net/http"
-	"regexp"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
-
-// peerIDPattern is a device id a guest may name.
-var peerIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
 
 // serve runs the checks of an upgrade to /ws/rendezvous (label
 // "rendezvous") or /ws/relay ("relay") in the old order, then bridges the
@@ -53,7 +50,7 @@ func (s *Service) serve(u *ws.Upgrade, label string) {
 		if token != "" {
 			raw, _ := u.SearchParam("guest_session")
 			sessionID := jsbind.Trim(raw)
-			if peerID == "" || !peerIDPattern.MatchString(peerID) || sessionID == "" || jsLength(sessionID) > 128 {
+			if peerID == "" || !authn.IsDeviceID(peerID) || sessionID == "" || jsLength(sessionID) > 128 {
 				logf("WARN: WS proxy: rejected guest upgrade without valid peer_id for %s", pathname)
 				u.Refuse(http.StatusForbidden)
 				return

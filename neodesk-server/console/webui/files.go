@@ -215,7 +215,7 @@ func (h *Host) serveImmutable(w http.ResponseWriter, r *http.Request, rel string
 	}
 	candidates = append(candidates, candidate{"", ""})
 
-	contentType, ok := immutableTypes[extname(full)]
+	contentType, ok := immutableTypes[Extname(full)]
 	if !ok {
 		contentType = "application/octet-stream"
 	}

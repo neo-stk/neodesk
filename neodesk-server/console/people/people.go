@@ -63,3 +63,16 @@ func FullNameSQL(alias string) string {
 	p := alias + "."
 	return `TRIM(TRIM(COALESCE(` + p + `first_name, '')) || ' ' || TRIM(COALESCE(` + p + `last_name, '')))`
 }
+
+// EmailOf reads the email address of the account with the id; "" when it
+// has none, is gone or cannot be read.
+func EmailOf(ctx context.Context, q *store.DB, id int64) string {
+	if q == nil || id == 0 {
+		return ""
+	}
+	var email sql.NullString
+	if err := q.QueryRow(ctx, `SELECT email FROM users WHERE id = ?`, id).Scan(&email); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(email.String)
+}

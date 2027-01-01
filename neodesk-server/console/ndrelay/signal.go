@@ -1,19 +1,16 @@
 package ndrelay
 
 import (
-	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
-
-// deviceIDPattern is a device id the signal socket takes.
-var deviceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
 
 // Register adds /ws/nd-signal.
 func (s *Service) Register(reg *ws.Registry) {
@@ -71,7 +68,7 @@ func (s *Service) serveSignal(u *ws.Upgrade) {
 		refuse(4400, "Missing device_id or token")
 		return
 	}
-	if !deviceIDPattern.MatchString(deviceID) {
+	if !authn.IsDeviceID(deviceID) {
 		refuse(4400, "Invalid device_id")
 		return
 	}

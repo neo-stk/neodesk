@@ -123,9 +123,9 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 	out := goapi.NewObject()
 	get := func(name string) any { return prop(input, name) }
 
-	appName := clip(or(get("app_name"), get("company_name")), maxName)
+	appName := clip(goapi.Or(get("app_name"), get("company_name")), maxName)
 	out.Set("app_name", appName)
-	companyName := clip(or(get("company_name"), appName), maxName)
+	companyName := clip(goapi.Or(get("company_name"), appName), maxName)
 	out.Set("company_name", companyName)
 	if companyName == "" {
 		companyName = DefaultAppName
@@ -136,9 +136,9 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 	}
 	// The relay is kept as host:port: a bare host makes RustDesk 1.4.8 and
 	// 1.4.9 clients ask the API port for the relay
-	out.Set("relay_host", serverinfo.RelayEndpoint(clip(or(or(get("relay_host"), get("relay_server")), ""), 253), "", relayPortOr(relayPort)))
-	out.Set("api_server", clip(or(get("api_server"), ""), maxContact))
-	out.Set("api_port", clip(goapi.String(or(get("api_port"), "")), 8))
+	out.Set("relay_host", serverinfo.RelayEndpoint(clip(goapi.Or(goapi.Or(get("relay_host"), get("relay_server")), ""), 253), "", relayPortOr(relayPort)))
+	out.Set("api_server", clip(goapi.Or(get("api_server"), ""), maxContact))
+	out.Set("api_port", clip(goapi.String(goapi.Or(get("api_port"), "")), 8))
 	out.Set("disable_settings", get("disable_settings") != false)
 
 	out.Set("short_text", clip(get("short_text"), maxShortText))
@@ -159,7 +159,7 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 		}
 	}
 
-	logo := or(get("logo_data_url"), "")
+	logo := goapi.Or(get("logo_data_url"), "")
 	if truthy(logo) {
 		if !isDataURLImage(logo) {
 			errs = append(errs, "logo_invalid")
@@ -181,8 +181,8 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 		}
 		out.Set(key, strings.ToLower(color))
 	}
-	checkColor("primary_color", or(get("primary_color"), "#2563eb"), "#2563eb", "primary_color_invalid")
-	checkColor("accent_color", or(get("accent_color"), "#e0f2fe"), "#e0f2fe", "accent_color_invalid")
+	checkColor("primary_color", goapi.Or(get("primary_color"), "#2563eb"), "#2563eb", "primary_color_invalid")
+	checkColor("accent_color", goapi.Or(get("accent_color"), "#e0f2fe"), "#e0f2fe", "accent_color_invalid")
 	for _, field := range [][2]string{
 		{"background_color", "#ffffff"},
 		{"surface_color", "#f3f4f6"},
@@ -193,7 +193,7 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 	} {
 		key, fallback := field[0], field[1]
 		alt := underscoreWord.ReplaceAllStringFunc(key, func(m string) string { return strings.ToUpper(m[1:]) })
-		checkColor(key, or(or(get(key), get(alt)), fallback), fallback, key+"_invalid")
+		checkColor(key, goapi.Or(goapi.Or(get(key), get(alt)), fallback), fallback, key+"_invalid")
 	}
 
 	out.Set("allow_unattended", truthy(nullish(get("allow_unattended"), false)))
@@ -225,7 +225,7 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 		"restart", capability("restart"),
 	))
 
-	lang := goapi.String(or(get("default_lang"), "en"))
+	lang := goapi.String(goapi.Or(get("default_lang"), "en"))
 	if !supportedLangs[lang] {
 		lang = "en"
 	}
@@ -247,9 +247,9 @@ func ValidateBranding(input any, relayPort func() string) (Validation, error) {
 
 	if server := get("server"); truthy(server) && isObject(server) {
 		out.Set("server", goapi.NewObject(
-			"address", clip(or(prop(server, "address"), ""), maxContact),
-			"api_url", clip(or(prop(server, "api_url"), ""), maxContact),
-			"public_key", clip(or(prop(server, "public_key"), ""), 256),
+			"address", clip(goapi.Or(prop(server, "address"), ""), maxContact),
+			"api_url", clip(goapi.Or(prop(server, "api_url"), ""), maxContact),
+			"public_key", clip(goapi.Or(prop(server, "public_key"), ""), 256),
 		))
 	} else {
 		out.Set("server", goapi.NewObject("address", "", "api_url", "", "public_key", ""))
@@ -266,7 +266,7 @@ type typeError string
 func (e typeError) Error() string { return string(e) }
 
 func applyPortalProductFields(input any, out *goapi.Object) {
-	out.Set("product_label", clip(or(prop(input, "product_label"), ""), maxProductLabel))
+	out.Set("product_label", clip(goapi.Or(prop(input, "product_label"), ""), maxProductLabel))
 	out.Set("hide_product_type", truthy(nullish(prop(input, "hide_product_type"), false)))
 }
 

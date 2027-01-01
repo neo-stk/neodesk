@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/anylist"
 )
 
 // Options are the settings of a Service. The old console had none for
@@ -146,12 +147,12 @@ func (s *Service) EnrichGroups(ctx context.Context, groups []*goapi.Object, devi
 		if list, ok := row.Get("allowed_users").([]any); ok {
 			row.Set("allowed_users", list)
 		} else {
-			row.Set("allowed_users", stringsOf(access.NormalizeUsernames(Plain(row.Get("allowed_users")))))
+			row.Set("allowed_users", anylist.Of(access.NormalizeUsernames(Plain(row.Get("allowed_users")))))
 		}
 		if list, ok := row.Get("allowed_groups").([]any); ok {
 			row.Set("allowed_groups", list)
 		} else {
-			row.Set("allowed_groups", stringsOf(access.NormalizeGroupGUIDs(Plain(row.Get("allowed_groups")))))
+			row.Set("allowed_groups", anylist.Of(access.NormalizeGroupGUIDs(Plain(row.Get("allowed_groups")))))
 		}
 		if list, ok := row.Get("allowed_user_groups").([]any); ok {
 			row.Set("allowed_user_groups", list)
@@ -160,15 +161,6 @@ func (s *Service) EnrichGroups(ctx context.Context, groups []*goapi.Object, devi
 		}
 		row.Set("member_count", float64(len(members)))
 		out = append(out, row)
-	}
-	return out
-}
-
-// stringsOf is a list of texts as a JSON list.
-func stringsOf(items []string) []any {
-	out := make([]any, len(items))
-	for i, item := range items {
-		out[i] = item
 	}
 	return out
 }

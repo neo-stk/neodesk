@@ -1,6 +1,7 @@
 package updater
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -195,8 +196,8 @@ func (s *Service) Check(ctx context.Context) (*CheckResult, error) {
 	}
 	local := s.opts.Commit
 	out := &CheckResult{
-		LocalVersion: s.opts.Version, LocalSHA: nullable(local), RemoteSHA: rel.Manifest.SHA,
-		LatestMessage: headline(firstNonEmpty(rel.Name, rel.Tag)), LatestDate: httpx.StoredTime(rel.PublishedAt), LatestAuthor: rel.Author,
+		LocalVersion: s.opts.Version, LocalSHA: httpx.TextPtr(local), RemoteSHA: rel.Manifest.SHA,
+		LatestMessage: headline(cmp.Or(rel.Name, rel.Tag)), LatestDate: httpx.StoredTime(rel.PublishedAt), LatestAuthor: rel.Author,
 		Components: map[string]Component{}, LatestVersion: rel.Manifest.Version, ReleaseTag: rel.Tag, Signature: rel.Trust,
 		note: rel.Note,
 	}
@@ -210,14 +211,14 @@ func (s *Service) Check(ctx context.Context) (*CheckResult, error) {
 	case shaMatches(local, rel.Manifest.SHA):
 		_ = s.files.resultForDisplay(local, rel.Manifest.SHA)
 	default:
-		cmp, err := s.compare(ctx, local, rel.Manifest.SHA)
+		compared, err := s.compare(ctx, local, rel.Manifest.SHA)
 		if err != nil {
 			out.UpdateAvailable = newer
 			out.CommitsBehind = -1
 			out.CompareError = err.Error()
 			break
 		}
-		for _, f := range cmp.Files {
+		for _, f := range compared.Files {
 			if isExcluded(f.Filename) {
 				continue
 			}
@@ -234,7 +235,7 @@ func (s *Service) Check(ctx context.Context) (*CheckResult, error) {
 			out.Components[name] = c
 		}
 		out.UpdateAvailable = newer
-		out.CommitsBehind = cmp.commitsBehind()
+		out.CommitsBehind = compared.commitsBehind()
 	}
 	return out, nil
 }
@@ -255,7 +256,7 @@ func (s *Service) withDeployment(out *CheckResult) {
 		docker.Commands = append([]string{"sed -i 's/^NEODESK_IMAGE_TAG=.*/NEODESK_IMAGE_TAG=" + out.LatestVersion + "/' .env"}, docker.Commands...)
 		docker.Images = []string{s.image() + ":" + out.LatestVersion}
 	}
-	out.DeploymentMode, out.DockerImageMode, out.ImageSHA = "docker-image", true, nullable(s.opts.Commit)
+	out.DeploymentMode, out.DockerImageMode, out.ImageSHA = "docker-image", true, httpx.TextPtr(s.opts.Commit)
 	if s.DockerHelperReady() {
 		yes := true
 		out.DockerHelper = true
@@ -348,18 +349,18 @@ func (s *Service) Changes(ctx context.Context, sha string) (*Changes, error) {
 	if !shaMatches(sha, rel.Manifest.SHA) {
 		return nil, &RequestError{Status: 400, Message: "The commit is not the one of the newest release of the update channel; check for updates again"}
 	}
-	cmp, err := s.compare(ctx, s.opts.Commit, rel.Manifest.SHA)
+	compared, err := s.compare(ctx, s.opts.Commit, rel.Manifest.SHA)
 	if err != nil {
 		return nil, err
 	}
 	out := &Changes{Files: []ChangedFile{}, Commits: []CommitInfo{}}
 	out.Grouped = Grouped{WebUI: []GroupedFile{}, Server: []GroupedFile{}, Scripts: []GroupedFile{}, Other: []GroupedFile{}}
-	for _, f := range cmp.Files {
+	for _, f := range compared.Files {
 		if isExcluded(f.Filename) {
 			continue
 		}
 		name := classifyFile(f.Filename)
-		status := firstNonEmpty(f.Status, "modified")
+		status := cmp.Or(f.Status, "modified")
 		entry := GroupedFile{Path: f.Filename, Status: status, SHA: f.SHA, Component: name}
 		switch name {
 		case "webui":
@@ -373,7 +374,7 @@ func (s *Service) Changes(ctx context.Context, sha string) (*Changes, error) {
 		out.Grouped.add(name, entry)
 		out.Files = append(out.Files, ChangedFile{Path: f.Filename, Status: status, Component: name})
 	}
-	for _, f := range cmp.Files {
+	for _, f := range compared.Files {
 		prev := f.PreviousFilename
 		if !strings.HasPrefix(prev, "web-ui/") || isExcluded(prev) {
 			continue
@@ -385,15 +386,15 @@ func (s *Service) Changes(ctx context.Context, sha string) (*Changes, error) {
 	}
 	out.TotalFiles = len(out.Files)
 	// GitHub lists at most 300 files, the ones left out above included
-	out.CompareTruncated = len(cmp.Files) >= 300
-	out.CommitsBehind = cmp.commitsBehind()
-	commits := cmp.Commits
+	out.CompareTruncated = len(compared.Files) >= 300
+	out.CommitsBehind = compared.commitsBehind()
+	commits := compared.Commits
 	if len(commits) > 30 {
 		commits = commits[len(commits)-30:]
 	}
 	for i := len(commits) - 1; i >= 0; i-- {
 		c := commits[i]
-		out.Commits = append(out.Commits, CommitInfo{SHA: prefix7(c.SHA), Message: headline(c.Commit.Message), Date: c.Commit.Committer.Date, Author: c.Commit.Author.Name})
+		out.Commits = append(out.Commits, CommitInfo{SHA: ShortSHA(c.SHA), Message: headline(c.Commit.Message), Date: c.Commit.Committer.Date, Author: c.Commit.Author.Name})
 	}
 	return out, nil
 }

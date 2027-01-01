@@ -69,7 +69,7 @@ func (r wazuhRaiser) WorkOf(ctx context.Context, connectionID string) (wazuh.Ale
 // one on the device, once per alert and rule.
 func (s *Server) openAlertTicket(ctx context.Context, t alerts.WazuhTicket, deviceID string, after func(tx *store.Tx, ticketID int64) error) (int64, error) {
 	door := tickets.NewAlertTickets(s.deps, chat.HubOf(s.deps).ToDevice)
-	return door.Open(ctx, tickets.AlertTicket{AlertID: t.AlertID, RuleID: t.RuleID, RuleName: t.RuleName, DeviceID: deviceID,
+	return door.Open(ctx, tickets.AlertTicket{AlertID: t.AlertID, RuleID: t.RuleID, DeviceID: deviceID,
 		Title: t.Title, Description: wazuhTicketText(s.deps.Bundle(), t), Priority: t.Priority}, after)
 }
 

@@ -3,19 +3,16 @@ package remoterelay
 import (
 	"context"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
-
-// deviceIDPattern is a device id the agent's socket takes.
-var deviceIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,64}$`)
 
 // Register adds /ws/remote-agent/{id} and /ws/remote-viewer/{id}.
 func (s *Service) Register(reg *ws.Registry) {
@@ -40,7 +37,7 @@ func (s *Service) serveAgent(u *ws.Upgrade) {
 		return
 	}
 	token, _ := u.SearchParam("token")
-	if !deviceIDPattern.MatchString(deviceID) {
+	if !authn.IsDeviceID(deviceID) {
 		u.Refuse(http.StatusBadRequest)
 		return
 	}

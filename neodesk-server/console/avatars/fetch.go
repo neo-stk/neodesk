@@ -176,7 +176,7 @@ func requestOnce(ctx context.Context, transport http.RoundTripper, t target) (Im
 		return Image{}, "", refuse("http_status", "Picture URL answered "+strconv.Itoa(res.StatusCode))
 	}
 	declared := normalizeMime(res.Header.Get("Content-Type"))
-	if !allowedType(declared) {
+	if Extensions[declared] == "" {
 		if declared == "" {
 			declared = "none"
 		}

@@ -132,9 +132,9 @@ func (s *Service) PlatformCatalog() []PlatformStatus {
 
 // requestedPlatform is a platform as a request names it.
 func requestedPlatform(v any) (platform, arch, format string) {
-	return goapi.String(or(or(prop(v, "platform"), prop(v, "os")), "")),
-		goapi.String(or(prop(v, "arch"), "x64")),
-		goapi.String(or(prop(v, "format"), "portable"))
+	return goapi.String(goapi.Or(goapi.Or(prop(v, "platform"), prop(v, "os")), "")),
+		goapi.String(goapi.Or(prop(v, "arch"), "x64")),
+		goapi.String(goapi.Or(prop(v, "format"), "portable"))
 }
 
 // filterPlatforms is the available platforms a list names; nil is all.
@@ -329,7 +329,7 @@ func (s *Service) atInstalledSource(ctx context.Context, row *Bundle) (*Bundle, 
 	if err != nil {
 		return nil, err
 	}
-	installed := goapi.String(or(prop(state, "installed_commit"), ""))
+	installed := goapi.String(goapi.Or(prop(state, "installed_commit"), ""))
 	if !commitPattern.MatchString(installed) || strings.EqualFold(installed, row.ClientCommit.String) {
 		return row, nil
 	}
@@ -763,9 +763,9 @@ func (s *Service) buildAPIServer(branding any) string {
 	if v := prop(branding, "api_server"); truthy(v) {
 		return jsTrim(goapi.String(v))
 	}
-	host := or(prop(branding, "server_host"), s.opts.ServerInfo.DefaultServerHost())
+	host := goapi.Or(prop(branding, "server_host"), s.opts.ServerInfo.DefaultServerHost())
 	useHTTPS := truthy(nullish(prop(branding, "use_https"), true))
-	port := goapi.String(or(prop(branding, "api_port"), s.opts.ServerInfo.DefaultAPIPort()))
+	port := goapi.String(goapi.Or(prop(branding, "api_port"), s.opts.ServerInfo.DefaultAPIPort()))
 	scheme := "http"
 	if useHTTPS {
 		scheme = "https"
@@ -780,7 +780,7 @@ func (s *Service) buildAPIServer(branding any) string {
 // brandingAppName is the name a bundle's profile gives the client;
 // companionAppName makes the app-name of custom.txt from it.
 func brandingAppName(branding any) any {
-	return or(or(or(prop(branding, "app_name"), prop(branding, "company_name")), prop(branding, "product_name")), DefaultAppName)
+	return goapi.Or(goapi.Or(goapi.Or(prop(branding, "app_name"), prop(branding, "company_name")), prop(branding, "product_name")), DefaultAppName)
 }
 
 // buildCustomTxt signs the custom.txt of a bundle's profile, with extras as
@@ -789,15 +789,15 @@ func (s *Service) buildCustomTxt(ctx context.Context, branding any, extras [][2]
 	if branding == nil {
 		return Signed{}, typeError("Cannot read properties of null (reading 'server_host')")
 	}
-	host := or(prop(branding, "server_host"), s.opts.ServerInfo.DefaultServerHost())
-	key := or(or(prop(branding, "public_key"), prop(branding, "server_key")), prop(prop(branding, "server"), "public_key"))
+	host := goapi.Or(prop(branding, "server_host"), s.opts.ServerInfo.DefaultServerHost())
+	key := goapi.Or(goapi.Or(prop(branding, "public_key"), prop(branding, "server_key")), prop(prop(branding, "server"), "public_key"))
 	if !truthy(key) {
-		key = or(string(s.opts.ServerInfo.ResolvePublicKey(ctx)), "")
+		key = goapi.Or(string(s.opts.ServerInfo.ResolvePublicKey(ctx)), "")
 	}
 	signed, _, err := BuildAndSignCompanionCustomTxt(CustomTxtOptions{
 		AppName:         brandingAppName(branding),
 		Host:            host,
-		Relay:           or(or(prop(branding, "relay_host"), prop(branding, "relay_server")), host),
+		Relay:           goapi.Or(goapi.Or(prop(branding, "relay_host"), prop(branding, "relay_server")), host),
 		API:             s.buildAPIServer(branding),
 		Key:             key,
 		DisableSettings: prop(branding, "disable_settings") != false,
@@ -856,7 +856,7 @@ func (s *Service) findManifestArtifact(root string, manifest any, platform, arch
 	assets, _ := prop(manifest, "assets").([]any)
 	var matches []any
 	for _, a := range assets {
-		key := strings.ToLower(goapi.String(or(prop(a, "platform"), ""))) + "/" + strings.ToLower(goapi.String(or(prop(a, "arch"), ""))) + "/" + strings.ToLower(goapi.String(or(prop(a, "format"), "portable")))
+		key := strings.ToLower(goapi.String(goapi.Or(prop(a, "platform"), ""))) + "/" + strings.ToLower(goapi.String(goapi.Or(prop(a, "arch"), ""))) + "/" + strings.ToLower(goapi.String(goapi.Or(prop(a, "format"), "portable")))
 		if key == target {
 			matches = append(matches, a)
 		}
@@ -957,7 +957,7 @@ func (s *Service) validateEmbeddedManifest(outputDir string, bundle *Bundle, req
 		return nil, errors.New("embedded_manifest_external_config")
 	}
 	if bundle != nil && bundle.ClientCommit.String != "" &&
-		strings.ToLower(goapi.String(or(prop(manifest, "client_commit"), ""))) != strings.ToLower(bundle.ClientCommit.String) {
+		strings.ToLower(goapi.String(goapi.Or(prop(manifest, "client_commit"), ""))) != strings.ToLower(bundle.ClientCommit.String) {
 		return nil, errors.New("embedded_manifest_client_commit_mismatch")
 	}
 	assets, isList := prop(manifest, "assets").([]any)
@@ -983,7 +983,7 @@ func (s *Service) validateEmbeddedManifest(outputDir string, bundle *Bundle, req
 			return nil, errors.New("embedded_manifest_asset_target_invalid:" + key)
 		}
 		targets[key] = true
-		if !sha256Text.MatchString(goapi.String(or(prop(a, "sha256"), ""))) {
+		if !sha256Text.MatchString(goapi.String(goapi.Or(prop(a, "sha256"), ""))) {
 			return nil, errors.New("embedded_manifest_asset_checksum_missing:" + name)
 		}
 		size, isNumber := prop(a, "size").(float64)
@@ -1070,7 +1070,7 @@ func (s *Service) runEmbeddedOne(ctx context.Context, c *claim) error {
 		var updateAssets []ManifestAsset
 		assets, _ := prop(manifest, "assets").([]any)
 		for _, a := range assets {
-			have[goapi.String(prop(a, "platform"))+"/"+goapi.String(prop(a, "arch"))+"/"+goapi.String(or(prop(a, "format"), "portable"))] = true
+			have[goapi.String(prop(a, "platform"))+"/"+goapi.String(prop(a, "arch"))+"/"+goapi.String(goapi.Or(prop(a, "format"), "portable"))] = true
 		}
 		for _, p := range platforms {
 			targetKey := p.Platform + "/" + providerArch(p.Arch) + "/" + p.Format

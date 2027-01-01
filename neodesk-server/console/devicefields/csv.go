@@ -81,7 +81,7 @@ func ReadCSV(data []byte) (*Sheet, error) {
 	}
 	text := string(data)
 	reader := csv.NewReader(strings.NewReader(text))
-	reader.Comma = separatorOf(text)
+	reader.Comma = exportfile.Separator(text)
 	reader.FieldsPerRecord = -1
 	header, err := reader.Read()
 	if errors.Is(err, io.EOF) {
@@ -167,36 +167,6 @@ func unreadable(err error) error {
 	r := bad("import_bad_csv", "The file is no CSV file the import can read (line %d)", line)
 	r.Count = line
 	return r
-}
-
-// separatorOf is the separator of the file: the one of comma, semicolon
-// and tab that its first line has most of outside quotes, a comma when it
-// has none.
-func separatorOf(text string) rune {
-	counts := map[rune]int{}
-	quoted := false
-	for _, c := range text {
-		if c == '"' {
-			quoted = !quoted
-			continue
-		}
-		if quoted {
-			continue
-		}
-		if c == '\n' || c == '\r' {
-			break
-		}
-		if c == ',' || c == ';' || c == '\t' {
-			counts[c]++
-		}
-	}
-	best := ','
-	for _, c := range []rune{';', '\t'} {
-		if counts[c] > counts[best] {
-			best = c
-		}
-	}
-	return best
 }
 
 // ExportCell is a stored value as the export writes it: the text form

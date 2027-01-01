@@ -58,6 +58,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -581,7 +583,7 @@ func (s *Service) restart(ctx context.Context, state *goapi.Object) (*Public, er
 // undo puts back every change of a transaction whose restart failed and
 // marks it failed, with the error saying whether everything came back.
 func (s *Service) undo(ctx context.Context, state *goapi.Object) error {
-	changes, err := spread(orEmpty(state.Get("changes")), "(state.changes || [])")
+	changes, err := spread(goapi.Or(state.Get("changes"), []any{}), "(state.changes || [])")
 	if err != nil {
 		return err
 	}
@@ -676,7 +678,7 @@ func (s *Service) DismissFailed(userID int64, key string) (bool, error) {
 		return false, nil
 	}
 	if key != "" {
-		changes, err := listOf(orEmpty(state.Get("changes")), "(state.changes || []).some")
+		changes, err := listOf(goapi.Or(state.Get("changes"), []any{}), "(state.changes || []).some")
 		if err != nil {
 			return false, err
 		}
@@ -724,9 +726,5 @@ func (s *Service) randomHex(n int) string { return hex.EncodeToString(s.randomBy
 
 // randomUUID is a version 4 UUID (crypto.randomUUID).
 func (s *Service) randomUUID() string {
-	b := s.randomBytes(16)
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	h := hex.EncodeToString(b)
-	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
+	return uuid.Must(uuid.NewRandomFromReader(s.opts.Random)).String()
 }
