@@ -97,6 +97,26 @@
 	}
 </script>
 
+{#snippet minutes(
+	f: object,
+	field: 'minutes' | 'duration_minutes' | 'grace_minutes',
+	min: number,
+	max: number
+)}
+	<span class="value-row">
+		<Input
+			{...f}
+			type="number"
+			width="short"
+			{min}
+			{max}
+			inputmode="numeric"
+			bind:value={form.values[field]}
+		/>
+		<span class="unit">{t('maintenance.minutes_unit')}</span>
+	</span>
+{/snippet}
+
 <Sheet
 	title={win ? t('maintenance.edit_window') : t('maintenance.new_window')}
 	subtitle={t('maintenance.sheet_desc')}
@@ -149,20 +169,7 @@
 							hint={t('maintenance.length_hint')}
 							error={form.errors.minutes}
 						>
-							{#snippet children(f)}
-								<span class="value-row">
-									<Input
-										{...f}
-										type="number"
-										width="short"
-										min={1}
-										max={MAX_MINUTES}
-										inputmode="numeric"
-										bind:value={form.values.minutes}
-									/>
-									<span class="unit">{t('maintenance.minutes_unit')}</span>
-								</span>
-							{/snippet}
+							{#snippet children(f)}{@render minutes(f, 'minutes', 1, MAX_MINUTES)}{/snippet}
 						</Field>
 					{:else if kind === 'once'}
 						<div class="pair">
@@ -229,20 +236,7 @@
 							hint={t('maintenance.length_hint')}
 							error={form.errors.duration_minutes}
 						>
-							{#snippet children(f)}
-								<span class="value-row">
-									<Input
-										{...f}
-										type="number"
-										width="short"
-										min={1}
-										max={MAX_MINUTES}
-										inputmode="numeric"
-										bind:value={form.values.duration_minutes}
-									/>
-									<span class="unit">{t('maintenance.minutes_unit')}</span>
-								</span>
-							{/snippet}
+							{#snippet children(f)}{@render minutes(f, 'duration_minutes', 1, MAX_MINUTES)}{/snippet}
 						</Field>
 					{/if}
 				</div>
@@ -273,20 +267,7 @@
 				hint={t('maintenance.grace_hint')}
 				error={form.errors.grace_minutes}
 			>
-				{#snippet children(f)}
-					<span class="value-row">
-						<Input
-							{...f}
-							type="number"
-							width="short"
-							min={0}
-							max={MAX_GRACE}
-							inputmode="numeric"
-							bind:value={form.values.grace_minutes}
-						/>
-						<span class="unit">{t('maintenance.minutes_unit')}</span>
-					</span>
-				{/snippet}
+				{#snippet children(f)}{@render minutes(f, 'grace_minutes', 0, MAX_GRACE)}{/snippet}
 			</Field>
 		</FormSection>
 		<Field label={t('maintenance.note_label')} hint={t('maintenance.note_hint')} error={form.errors.note}>

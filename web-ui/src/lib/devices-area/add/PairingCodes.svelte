@@ -16,8 +16,8 @@
 	import { tick, untrack } from 'svelte';
 	import { createCode, getSuggestedHost, listCodes, revokeCode, type PairingCode } from '#lib/api/pairing.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
-	import { codeExpired, endsAt, remaining } from '#lib/clients/pairing.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { CodeClock } from '#lib/clients/code-clock.svelte.ts';
+	import { codeExpired, endsAt } from '#lib/clients/pairing.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -78,7 +78,7 @@
 		tone: 'neutral'
 	});
 	let code = $state<{ value: string; host: string; endsAt: number } | null>(null);
-	let now = $state(Date.now());
+	const clock = new CodeClock(() => code);
 	let result = $state<HTMLElement | null>(null);
 
 	async function loadHost() {
@@ -99,7 +99,6 @@
 		try {
 			const out = await createCode(label.trim());
 			code = { value: out.code, host: host.trim() || out.host, endsAt: endsAt(out.expires_in_seconds) };
-			now = Date.now();
 			status = { message: t('pairing.created'), tone: 'ok' };
 			// On narrow screens the code sits under the form: bring it into view
 			await tick();
@@ -116,27 +115,6 @@
 			creating = false;
 		}
 	}
-
-	// The time left, every 5 seconds while a code is shown and still works
-	$effect(() => {
-		if (!code) return;
-		const timer = setInterval(() => {
-			now = Date.now();
-			if (code && now >= code.endsAt) clearInterval(timer);
-		}, 5000);
-		return () => clearInterval(timer);
-	});
-
-	const left = $derived(code ? remaining(Math.round((code.endsAt - now) / 1000)) : null);
-	const leftText = $derived(
-		!left
-			? ''
-			: left.kind === 'expired'
-				? t('pairing.expired_hint')
-				: left.kind === 'under_minute'
-					? t('pairing.valid_under_minute')
-					: t('pairing.valid_minutes', { count: formatNumber(left.count) })
-	);
 
 	/* ── Revoke ── */
 
@@ -176,7 +154,7 @@
 {#snippet labelCell(c: PairingCode)}{#if c.label}{c.label}{:else}<Empty
 			word={t('pairing.no_label')}
 		/>{/if}{/snippet}
-{#snippet statusCell(c: PairingCode)}{#if codeExpired(c.expires_at, now)}<Status
+{#snippet statusCell(c: PairingCode)}{#if codeExpired(c.expires_at, clock.now)}<Status
 			tone="neutral"
 			label={t('tokens.status_expired')}
 		/>{:else}<Status tone="waiting" label={t('tokens.status_pending')} />{/if}{/snippet}
@@ -237,14 +215,14 @@
 					<h3 id="pairing-result-title">{t('pairing.title')}</h3>
 					{#if code}
 						<p class="code-hint">{t('pairing.code_hint')}</p>
-						<span class={['pairing-code', left?.kind === 'expired' && 'is-expired']} aria-live="polite">
+						<span class={['pairing-code', clock.expired && 'is-expired']} aria-live="polite">
 							<ValueField value={code.value} label={t('pairing.title')} />
 						</span>
 						<dl class="facts pairing-meta">
 							<dt>{t('pairing.host_field')}</dt>
 							<dd class="mono">{code.host}</dd>
 							<dt>{t('pairing.expires_in')}</dt>
-							<dd>{leftText}</dd>
+							<dd>{clock.text}</dd>
 						</dl>
 					{:else}
 						<p class="state-text">{t('pairing.code_empty')}</p>

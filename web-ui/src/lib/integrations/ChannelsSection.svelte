@@ -23,9 +23,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
-	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
-	import Time from '#lib/ui/Time.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
@@ -34,10 +32,10 @@
 	import ChannelSheet from './ChannelSheet.svelte';
 	import { CHANNEL_KINDS, eventsShort, serviceName } from './channels.ts';
 	import DeliveriesSheet from './DeliveriesSheet.svelte';
+	import { failureCell, stateCell, successCell } from './TargetCells.svelte';
 	import TestResultDialog from './TestResultDialog.svelte';
 	import type { IntegrationTargets } from './targets.svelte.ts';
-	import { stateTone, targetState } from './webhooks.ts';
-	import { eventLabel, stateHelp, stateLabel } from './words.ts';
+	import { eventLabel } from './words.ts';
 	import { errorText } from '#lib/util/error-text.ts';
 
 	let { targets }: { targets: IntegrationTargets } = $props();
@@ -133,22 +131,6 @@
 			? eventsShort(x.events, eventLabel, more)
 			: tf('channels.ui.events_none', 'Only what alert rules and workflow steps send to it')}</span
 	>{/snippet}
-
-{#snippet stateCell(x: Target)}{@const s = targetState(x)}<Status
-		tone={stateTone(s)}
-		label={stateLabel(s)}
-		title={stateHelp(s)}
-	/>{/snippet}
-
-{#snippet successCell(x: Target)}<Time
-		value={x.last_success_at}
-		empty={tf('webhooks.never', 'Never')}
-	/>{/snippet}
-
-{#snippet failureCell(x: Target)}<Time
-		value={x.last_failure_at}
-		empty={tf('webhooks.never', 'Never')}
-	/>{/snippet}
 
 {#snippet actionsCell(x: Target)}<MenuButton
 		kebab

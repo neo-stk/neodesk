@@ -170,6 +170,27 @@
 	const text = (field: keyof ClientValues) => String(values[field] ?? '');
 
 	const saved = $derived(savedAt(revision));
+
+	/** How people reach support, beside the contact above */
+	const CONTACT = [
+		{
+			id: 'phone',
+			field: 'client.phone',
+			type: 'tel',
+			max: 256,
+			label: () => t('client_branding.phone'),
+			help: () => t('client_branding.contact_note')
+		},
+		{ id: 'email', field: 'client.email', type: 'email', max: 256, label: () => t('client_branding.email') },
+		{
+			id: 'website',
+			field: 'client.website',
+			type: 'url',
+			max: 512,
+			label: () => t('client_branding.website'),
+			help: () => tf('settings.brand.website_help', 'A full address, for example https://example.com.')
+		}
+	] as const;
 </script>
 
 {#if allowed}
@@ -209,52 +230,25 @@
 					bind:value={() => text('client.support_contact'), (x) => setValue('client.support_contact', x)}
 				/>{/snippet}
 		</SettingRow>
-		<SettingRow
-			id="client-app-phone"
-			label={t('client_branding.phone')}
-			help={t('client_branding.contact_note')}
-			{...edit('client.phone')}
-		>
-			{#snippet control(f)}<Input
-					id={f.id}
-					describedby={f.describedby}
-					disabled={!ready}
-					type="tel"
-					maxlength={256}
-					dir="ltr"
-					class="wide-44"
-					bind:value={() => text('client.phone'), (x) => setValue('client.phone', x)}
-				/>{/snippet}
-		</SettingRow>
-		<SettingRow id="client-app-email" label={t('client_branding.email')} {...edit('client.email')}>
-			{#snippet control(f)}<Input
-					id={f.id}
-					describedby={f.describedby}
-					disabled={!ready}
-					type="email"
-					maxlength={256}
-					dir="ltr"
-					class="wide-44"
-					bind:value={() => text('client.email'), (x) => setValue('client.email', x)}
-				/>{/snippet}
-		</SettingRow>
-		<SettingRow
-			id="client-app-website"
-			label={t('client_branding.website')}
-			help={tf('settings.brand.website_help', 'A full address, for example https://example.com.')}
-			{...edit('client.website')}
-		>
-			{#snippet control(f)}<Input
-					id={f.id}
-					describedby={f.describedby}
-					disabled={!ready}
-					type="url"
-					maxlength={512}
-					dir="ltr"
-					class="wide-44"
-					bind:value={() => text('client.website'), (x) => setValue('client.website', x)}
-				/>{/snippet}
-		</SettingRow>
+		{#each CONTACT as c (c.id)}
+			<SettingRow
+				id="client-app-{c.id}"
+				label={c.label()}
+				help={'help' in c ? c.help() : undefined}
+				{...edit(c.field)}
+			>
+				{#snippet control(f)}<Input
+						id={f.id}
+						describedby={f.describedby}
+						disabled={!ready}
+						type={c.type}
+						maxlength={c.max}
+						dir="ltr"
+						class="wide-44"
+						bind:value={() => text(c.field), (x) => setValue(c.field, x)}
+					/>{/snippet}
+			</SettingRow>
+		{/each}
 
 		<ClientAppPreview {form} place="group" />
 	</SettingsGroup>

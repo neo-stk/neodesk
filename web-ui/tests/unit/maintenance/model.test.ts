@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { wallClockInstant, wallClockText } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import { alertsQuery } from '../../../src/lib/api/automation.ts';
 import type { MaintenanceWindow } from '../../../src/lib/api/maintenance.ts';
@@ -17,8 +18,6 @@ import {
 	startBody,
 	windowBody,
 	windowValues,
-	zonedLocal,
-	zonedMs,
 	type Fmt,
 	type WindowValues
 } from '../../../src/lib/maintenance/model.ts';
@@ -170,21 +169,21 @@ describe('the run of a window in the list', () => {
 
 describe('wall-clock times in a zone', () => {
 	test('a Berlin time in winter is an hour ahead of UTC, in summer two', () => {
-		expect(zonedMs('2026-12-01T22:00', 'Europe/Berlin')).toBe(Date.UTC(2026, 11, 1, 21, 0));
-		expect(zonedMs('2026-07-01T22:00', 'Europe/Berlin')).toBe(Date.UTC(2026, 6, 1, 20, 0));
-		expect(zonedMs('2026-12-01T22:00', 'America/New_York')).toBe(Date.UTC(2026, 11, 2, 3, 0));
-		expect(zonedMs('2026-12-01T22:00', 'UTC')).toBe(Date.UTC(2026, 11, 1, 22, 0));
+		expect(wallClockInstant('2026-12-01T22:00', 'Europe/Berlin')).toBe(Date.UTC(2026, 11, 1, 21, 0));
+		expect(wallClockInstant('2026-07-01T22:00', 'Europe/Berlin')).toBe(Date.UTC(2026, 6, 1, 20, 0));
+		expect(wallClockInstant('2026-12-01T22:00', 'America/New_York')).toBe(Date.UTC(2026, 11, 2, 3, 0));
+		expect(wallClockInstant('2026-12-01T22:00', 'UTC')).toBe(Date.UTC(2026, 11, 1, 22, 0));
 	});
 
 	test('the field text comes back for the same zone', () => {
 		const ms = Date.UTC(2026, 2, 29, 9, 30);
-		expect(zonedLocal(ms, 'Europe/Berlin')).toBe('2026-03-29T11:30');
-		expect(zonedMs(zonedLocal(ms, 'Asia/Kolkata'), 'Asia/Kolkata')).toBe(ms);
+		expect(wallClockText(ms, 'Europe/Berlin')).toBe('2026-03-29T11:30');
+		expect(wallClockInstant(wallClockText(ms, 'Asia/Kolkata'), 'Asia/Kolkata')).toBe(ms);
 	});
 
 	test('no time or an unknown zone is null', () => {
-		expect(zonedMs('', 'Europe/Berlin')).toBeNull();
-		expect(zonedMs('2026-12-01T22:00', 'Mars/Olympus')).toBeNull();
+		expect(wallClockInstant('', 'Europe/Berlin')).toBeNull();
+		expect(wallClockInstant('2026-12-01T22:00', 'Mars/Olympus')).toBeNull();
 	});
 });
 

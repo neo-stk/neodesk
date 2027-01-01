@@ -15,8 +15,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { createCode } from '#lib/api/pairing.ts';
-	import { endsAt, remaining } from '#lib/clients/pairing.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { CodeClock } from '#lib/clients/code-clock.svelte.ts';
+	import { endsAt } from '#lib/clients/pairing.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -50,7 +50,7 @@
 		tone: 'neutral'
 	});
 	let code = $state<{ value: string; host: string; endsAt: number } | null>(null);
-	let now = $state(Date.now());
+	const clock = new CodeClock(() => code);
 
 	// The client values can arrive after the dialog opened (?pair=1 on Pairing codes opens it at once)
 	$effect(() => {
@@ -69,7 +69,6 @@
 			const out = await createCode(label.trim());
 			if (!out.code) throw new Error('');
 			code = { value: out.code, host: address.trim() || out.host, endsAt: endsAt(out.expires_in_seconds) };
-			now = Date.now();
 			status = { message: t('pairing.created'), tone: 'ok' };
 		} catch (err) {
 			const why = err instanceof Error ? err.message : '';
@@ -81,27 +80,6 @@
 			creating = false;
 		}
 	}
-
-	// How long the code still works, every 5 seconds while it is shown
-	$effect(() => {
-		if (!code) return;
-		const timer = setInterval(() => {
-			now = Date.now();
-			if (code && now >= code.endsAt) clearInterval(timer);
-		}, 5000);
-		return () => clearInterval(timer);
-	});
-
-	const left = $derived(code ? remaining(Math.round((code.endsAt - now) / 1000)) : null);
-	const leftText = $derived(
-		!left
-			? ''
-			: left.kind === 'expired'
-				? t('pairing.expired_hint')
-				: left.kind === 'under_minute'
-					? t('pairing.valid_under_minute')
-					: t('pairing.valid_minutes', { count: formatNumber(left.count) })
-	);
 
 	function close() {
 		open = false;
@@ -145,14 +123,14 @@
 		{#if code}
 			<div class="result" aria-live="polite">
 				<p class="hint">{t('pairing.code_hint')}</p>
-				<span class={['code', left?.kind === 'expired' && 'is-expired']}>
+				<span class={['code', clock.expired && 'is-expired']}>
 					<ValueField value={code.value} label={t('pairing.title')} />
 				</span>
 				<dl class="facts meta">
 					<dt>{t('pairing.host_field')}</dt>
 					<dd class="mono">{code.host}</dd>
 					<dt>{t('pairing.expires_in')}</dt>
-					<dd>{leftText}</dd>
+					<dd>{clock.text}</dd>
 				</dl>
 			</div>
 		{/if}

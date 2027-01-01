@@ -18,6 +18,7 @@
   on Refresh and after Add a computer closes.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Folder } from '#lib/api/devices.ts';
 	import { listFolders } from '#lib/api/devices.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -78,6 +79,27 @@
 	}
 </script>
 
+<!-- Where a step leads: the dialog, the docs or a page -->
+{#snippet stepLink(target: ReturnType<typeof stepTarget>, row: Snippet)}
+	{#if target.kind === 'add-computer'}
+		<button type="button" class="guide-row" onclick={() => void openAddComputer()}>
+			{@render row()}
+			<Icon name="chevron_right" class="guide-end is-chevron" />
+		</button>
+	{:else if target.kind === 'docs'}
+		<a class="guide-row" href={target.href} target="_blank" rel="noopener noreferrer">
+			{@render row()}
+			<span class="sr-only">({t('common.opens_in_new_tab')})</span>
+			<Icon name="open_in_new" class="guide-end" />
+		</a>
+	{:else}
+		<a class="guide-row" href={link(target.href)}>
+			{@render row()}
+			<Icon name="chevron_right" class="guide-end is-chevron" />
+		</a>
+	{/if}
+{/snippet}
+
 {#if visible}
 	<section class="section setup-guide" aria-labelledby="setup-guide-title">
 		<div class="section-head">
@@ -102,23 +124,7 @@
 						<span class="guide-hint">{t(stepHintKey(nextStep.id))}</span>
 					</span>
 				{/snippet}
-				{#if nextTarget.kind === 'add-computer'}
-					<button type="button" class="guide-row" onclick={() => void openAddComputer()}>
-						{@render nextRow()}
-						<Icon name="chevron_right" class="guide-end is-chevron" />
-					</button>
-				{:else if nextTarget.kind === 'docs'}
-					<a class="guide-row" href={nextTarget.href} target="_blank" rel="noopener noreferrer">
-						{@render nextRow()}
-						<span class="sr-only">({t('common.opens_in_new_tab')})</span>
-						<Icon name="open_in_new" class="guide-end" />
-					</a>
-				{:else}
-					<a class="guide-row" href={link(nextTarget.href)}>
-						{@render nextRow()}
-						<Icon name="chevron_right" class="guide-end is-chevron" />
-					</a>
-				{/if}
+				{@render stepLink(nextTarget, nextRow)}
 			</div>
 		{/if}
 		<Disclosure
@@ -144,23 +150,7 @@
 						</span>
 					{/snippet}
 					<li class={['guide-step', step.done && 'is-done']} data-step={step.id}>
-						{#if target.kind === 'add-computer'}
-							<button type="button" class="guide-row" onclick={() => void openAddComputer()}>
-								{@render row()}
-								<Icon name="chevron_right" class="guide-end is-chevron" />
-							</button>
-						{:else if target.kind === 'docs'}
-							<a class="guide-row" href={target.href} target="_blank" rel="noopener noreferrer">
-								{@render row()}
-								<span class="sr-only">({t('common.opens_in_new_tab')})</span>
-								<Icon name="open_in_new" class="guide-end" />
-							</a>
-						{:else}
-							<a class="guide-row" href={link(target.href)}>
-								{@render row()}
-								<Icon name="chevron_right" class="guide-end is-chevron" />
-							</a>
-						{/if}
+						{@render stepLink(target, row)}
 					</li>
 				{/each}
 			</ol>

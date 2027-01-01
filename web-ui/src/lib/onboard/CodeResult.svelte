@@ -7,17 +7,12 @@
   person's computer then trusts whatever answers on the network.
 -->
 <script lang="ts">
-	import { ApiError } from '#lib/api/client.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import Button from '#lib/ui/Button.svelte';
-	import Field from '#lib/ui/Field.svelte';
-	import FormStatus from '#lib/ui/FormStatus.svelte';
-	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import QR from '#lib/ui/QR.svelte';
 	import ValueField from '#lib/ui/ValueField.svelte';
-	import { ICONS } from '#lib/util/icons.ts';
 	import InstallCommands from './InstallCommands.svelte';
+	import MailForm from './MailForm.svelte';
 
 	interface Props {
 		link: string;
@@ -75,43 +70,6 @@
 			? `curl -fsSL '${base}/join/${encodeURIComponent(code)}/install.sh' | sudo sh`
 			: ''
 	);
-
-	const uid = $props.id();
-	let to = $state('');
-	let toTouched = false;
-	let sending = $state(false);
-	let status = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({
-		message: '',
-		tone: 'neutral'
-	});
-
-	$effect(() => {
-		if (!toTouched) to = email;
-	});
-	$effect(() => {
-		if (mailed) status = { message: t('onboard.result.mailed', { to: email }), tone: 'ok' };
-		else if (mailError) status = { message: t(`onboard.errors.${mailError}`), tone: 'error' };
-	});
-
-	async function send(e: SubmitEvent) {
-		e.preventDefault();
-		const address = to.trim();
-		if (!address || sending) return;
-		sending = true;
-		status = { message: t('onboard.result.sending'), tone: 'neutral' };
-		try {
-			await onmail(address);
-			status = { message: t('onboard.result.mailed', { to: address }), tone: 'ok' };
-		} catch (err) {
-			const code = err instanceof ApiError ? err.code : null;
-			status = {
-				message: code ? t(`onboard.errors.${code}`) : t('onboard.result.mail_failed'),
-				tone: 'error'
-			};
-		} finally {
-			sending = false;
-		}
-	}
 </script>
 
 <div class="code-result" aria-live="polite">
@@ -122,27 +80,7 @@
 		<p class="label">{linkLabel}</p>
 		<ValueField value={link} label={linkLabel} />
 	</div>
-	{#if mail}
-		<form class="mail-form" onsubmit={send} novalidate>
-			<Field label={t('onboard.result.mail_to')}>
-				{#snippet children(f)}
-					<Input
-						{...f}
-						id="{uid}-to"
-						type="email"
-						width="host"
-						autocomplete="off"
-						bind:value={to}
-						oninput={() => (toTouched = true)}
-					/>
-				{/snippet}
-			</Field>
-			<Button type="submit" icon={ICONS.send} busy={sending} disabled={!to.trim()}
-				>{t('onboard.result.send')}</Button
-			>
-		</form>
-	{/if}
-	<FormStatus message={status.message} tone={status.tone} />
+	<MailForm offered={mail} {email} {mailed} {mailError} {onmail} />
 	{#if showCode}
 		<div class="block">
 			<p class="label">{t('onboard.result.code')}</p>
@@ -199,17 +137,5 @@
 	.qr figcaption {
 		flex: 1;
 		min-width: 0;
-	}
-	/* The address field takes the row; Send sits at its end */
-	.mail-form {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-2) var(--space-3);
-	}
-	.mail-form :global(.form-group) {
-		flex: 1 1 14rem;
-		min-width: 0;
-		margin-bottom: 0;
 	}
 </style>

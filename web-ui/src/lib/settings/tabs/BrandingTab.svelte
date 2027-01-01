@@ -273,6 +273,31 @@
 	const consolePreview = $derived(tf('settings.brand.console_preview', 'Console preview'));
 </script>
 
+<!-- How dark a background gets, for one that is not the console's own -->
+{#snippet overlay(prefix: string, field: 'login_bg' | 'rdclient_bg')}
+	<ShowWhen
+		id="{prefix}-overlay-group"
+		when={v[`${field}_type`] !== 'inherit' && v[`${field}_type`] !== 'none'}
+	>
+		<SettingRow
+			id="{prefix}-overlay"
+			label={t('branding.bg_overlay')}
+			help={t('branding.bg_overlay_hint')}
+			{...edit(`${field}_overlay`)}
+		>
+			{#snippet control(f)}<RangeField
+					{...f}
+					unit="%"
+					min={0}
+					max={90}
+					step={5}
+					disabled={!canEdit}
+					bind:value={() => Number(values[`${field}_overlay`] ?? 0), (n) => setValue(`${field}_overlay`, n)}
+				/>{/snippet}
+		</SettingRow>
+	</ShowWhen>
+{/snippet}
+
 <!-- Below 1200 px the console preview comes first: at the end it would sit
      right after the client app's own preview. From 1200 px the client app
      preview joins it in the side column, beside the fields -->
@@ -860,29 +885,7 @@
 							effects={['login-bg-overlay-group']}
 							disabled={!canEdit}
 						>
-							<ShowWhen
-								id="login-bg-overlay-group"
-								when={v.login_bg_type !== 'inherit' && v.login_bg_type !== 'none'}
-							>
-								<SettingRow
-									id="login-bg-overlay"
-									label={t('branding.bg_overlay')}
-									help={t('branding.bg_overlay_hint')}
-									{...edit('login_bg_overlay')}
-								>
-									{#snippet control(f)}<RangeField
-											{...f}
-											unit="%"
-											min={0}
-											max={90}
-											step={5}
-											disabled={!canEdit}
-											bind:value={
-												() => Number(values.login_bg_overlay ?? 0), (n) => setValue('login_bg_overlay', n)
-											}
-										/>{/snippet}
-								</SettingRow>
-							</ShowWhen>
+							{@render overlay('login-bg', 'login_bg')}
 						</BackgroundFields>
 					</ShowWhen>
 				</SettingsGroup>
@@ -932,29 +935,7 @@
 						effects={['rdclient-bg-overlay-group']}
 						disabled={!canEdit}
 					>
-						<ShowWhen
-							id="rdclient-bg-overlay-group"
-							when={v.rdclient_bg_type !== 'inherit' && v.rdclient_bg_type !== 'none'}
-						>
-							<SettingRow
-								id="rdclient-bg-overlay"
-								label={t('branding.bg_overlay')}
-								help={t('branding.bg_overlay_hint')}
-								{...edit('rdclient_bg_overlay')}
-							>
-								{#snippet control(f)}<RangeField
-										{...f}
-										unit="%"
-										min={0}
-										max={90}
-										step={5}
-										disabled={!canEdit}
-										bind:value={
-											() => Number(values.rdclient_bg_overlay ?? 0), (n) => setValue('rdclient_bg_overlay', n)
-										}
-									/>{/snippet}
-							</SettingRow>
-						</ShowWhen>
+						{@render overlay('rdclient-bg', 'rdclient_bg')}
 					</BackgroundFields>
 				</SettingsGroup>
 			</div>

@@ -52,8 +52,6 @@
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
-	import FormStatus from '#lib/ui/FormStatus.svelte';
-	import Input from '#lib/ui/Input.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
@@ -65,6 +63,7 @@
 	import { poll } from '#lib/state/live.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import { deviceLabel, FOLLOW_MS, nextDevice } from './guide.ts';
+	import MailForm from './MailForm.svelte';
 	import {
 		folderOptions,
 		inviteBody,
@@ -99,12 +98,6 @@
 	let offer = $state<PublicCode | null>(null);
 	let offerFailed = $state(false);
 	let cmdOs = $state<'windows' | 'unix'>('windows');
-	let to = $state('');
-	let sending = $state(false);
-	let mailStatus = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({
-		message: '',
-		tone: 'neutral'
-	});
 	let status = $state<OnboardStatus | null>(null);
 	let invites = $state.raw<Invite[]>([]);
 	let revoking = $state('');
@@ -165,7 +158,6 @@
 		keyApproved = '';
 		folder = next.invite.folder_id ?? 0;
 		uses = next.invite.max_uses || UNLIMITED_USES;
-		mailStatus = { message: '', tone: 'neutral' };
 		keepInvite(next);
 		offer = null;
 		offerFailed = false;
@@ -229,24 +221,8 @@
 		}
 	}
 
-	async function mail(e: SubmitEvent) {
-		e.preventDefault();
-		const address = to.trim();
-		if (!made || !address || sending) return;
-		sending = true;
-		mailStatus = { message: t('onboard.result.sending'), tone: 'neutral' };
-		try {
-			await mailInvite(made.invite.id, made.code, address);
-			mailStatus = { message: t('onboard.result.mailed', { to: address }), tone: 'ok' };
-		} catch (err) {
-			const code = err instanceof ApiError ? err.code : null;
-			mailStatus = {
-				message: code ? t(`onboard.errors.${code}`) : t('onboard.result.mail_failed'),
-				tone: 'error'
-			};
-		} finally {
-			sending = false;
-		}
+	async function mail(address: string) {
+		if (made) await mailInvite(made.invite.id, made.code, address);
 	}
 
 	async function revoke(inv: Invite) {
@@ -446,17 +422,7 @@
 					{/snippet}
 				</Field>
 				{#if status?.mail}
-					<form class="mail-form" onsubmit={mail} novalidate>
-						<Field label={t('onboard.result.mail_to')}>
-							{#snippet children(f)}
-								<Input {...f} type="email" width="host" autocomplete="off" bind:value={to} />
-							{/snippet}
-						</Field>
-						<Button type="submit" icon={ICONS.send} busy={sending} disabled={!to.trim()}
-							>{t('onboard.result.send')}</Button
-						>
-					</form>
-					<FormStatus message={mailStatus.message} tone={mailStatus.tone} />
+					<MailForm about={made.invite.id} onmail={mail} />
 				{/if}
 			</Disclosure>
 		{:else}
@@ -540,17 +506,5 @@
 	.add-computer :global(.os-icon) {
 		width: 20px;
 		height: 20px;
-	}
-	/* The address field takes the row; Send sits at its end */
-	.mail-form {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-2) var(--space-3);
-	}
-	.mail-form :global(.form-group) {
-		flex: 1 1 14rem;
-		min-width: 0;
-		margin-bottom: 0;
 	}
 </style>
