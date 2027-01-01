@@ -574,8 +574,13 @@ function terminal_tunnel_end() {
 }
 
 function kvm_consent_ok(ws) {
-    // The picture starts here, not while the person is still asked
-    ws.httprequest.desktop.kvm.pipe(ws, { dataTypeSkip: 1 });
+    // The desktop is taken here, not while the person is still asked. All
+    // sessions of a computer share its stream, so it counts them.
+    var kvm = mesh.getRemoteDesktopStream(ws.tsid);
+    kvm.sessions = (kvm.sessions || 0) + 1;
+    ws.httprequest.desktop = { state: 0, kvm: kvm, tunnel: ws };
+    ws.desktop = ws.httprequest.desktop;
+    kvm.pipe(ws, { dataTypeSkip: 1 });
     if (needsConsent(ws.httprequest, CONSENT_DESKTOP_NOTIFY)) {
         try {
             var who = ws.httprequest.realname || ws.httprequest.username || 'operator';
@@ -625,9 +630,6 @@ function startKvmTunnel(ws) {
     mesh._tsid = tsid;
     ws.tsid = tsid;
 
-    var kvm = mesh.getRemoteDesktopStream(tsid);
-    ws.httprequest.desktop = { state: 0, kvm: kvm, tunnel: ws };
-    ws.desktop = ws.httprequest.desktop;
     ws.end = kvm_tunnel_end;
 
     ws.removeAllListeners('data');
@@ -646,8 +648,10 @@ function kvm_tunnel_end() {
         try {
             this.unpipe(desk.kvm);
             desk.kvm.unpipe(this);
-            desk.kvm.end();
         } catch (ex) { /* ignore */ }
+        // The last one ends it
+        try { if (--desk.kvm.sessions <= 0) desk.kvm.end(); } catch (ex) { /* ignore */ }
+        desk.kvm = null;
     }
     onTunnelClosed.call(this);
 }

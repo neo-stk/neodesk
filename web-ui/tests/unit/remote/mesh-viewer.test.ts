@@ -352,6 +352,18 @@ describe('remote viewer with a mesh session', () => {
 		if (view === 'failed') expect(s.statusText).toBe(`mesh.ask_${state}`);
 	});
 
+	test('a computer that cannot ask gets no session, and the viewer says what to do', async () => {
+		const { open } = meshViewer();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => ({ ok: false, json: async () => ({ error: 'x', code: 'agent_cannot_ask' }) }))
+		);
+		const s = open('mesh01');
+		await vi.waitFor(() => expect(s.view).toBe('failed'));
+		expect(s.statusText).toBe('mesh.ask_cannot');
+		expect(FakeSocket.made).toHaveLength(0);
+	});
+
 	test('a session the server stops recording says so and goes on', async () => {
 		const { open } = meshViewer();
 		const said = vi.spyOn(toast, 'error');
