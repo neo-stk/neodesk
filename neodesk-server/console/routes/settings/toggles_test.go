@@ -112,7 +112,7 @@ func TestAvailabilityHistory(t *testing.T) {
 	s.API.On("PUT /api/config/availability_history_retention_days", http.StatusOK, `{"status":"ok"}`)
 	// Days that aren't a whole number from 1 to 3650 are refused with what
 	// is wrong instead of saved as 30 or 3650 (L418)
-	for _, body := range []string{`{"enabled":"x","retention_days":"45.9"}`, `{"enabled":0,"retention_days":-3}`, `{"retention_days":1e9}`,
+	for _, body := range []string{`{"enabled":true,"retention_days":"45.9"}`, `{"enabled":false,"retention_days":-3}`, `{"retention_days":1e9}`,
 		`{"retention_days":[7,8]}`, `{"retention_days":0.5}`, `{"retention_days":0}`, `{"retention_days":"abc"}`, `{"retention_days":3651}`} {
 		res := admin.Do("POST", "/api/settings/availability-history", body)
 		if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"settings.general.retention_error"}` {
@@ -122,9 +122,17 @@ func TestAvailabilityHistory(t *testing.T) {
 			t.Errorf("%s: calls %v", body, calls)
 		}
 	}
+	// A switch that is no boolean is refused: the text "false" turned the
+	// history on
+	for _, body := range []string{`{"enabled":"false"}`, `{"enabled":"true","retention_days":45}`, `{"enabled":0}`, `{"enabled":null}`} {
+		res := admin.Do("POST", "/api/settings/availability-history", body)
+		if calls := s.API.Calls(); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, "enabled") || !strings.Contains(res.Body, `"code":"invalid_value"`) || len(calls) != 0 {
+			t.Errorf("%s: %d %s, calls %v", body, res.Status, res.Body, calls)
+		}
+	}
 	for _, c := range []struct{ body, want, calls string }{
-		{`{"enabled":"x","retention_days":"45"}`, `{"enabled":true,"retention_days":45}`, `"true"|"45"`},
-		{`{"enabled":0,"retention_days":3650}`, `{"enabled":false,"retention_days":3650}`, `"false"|"3650"`},
+		{`{"enabled":true,"retention_days":"45"}`, `{"enabled":true,"retention_days":45}`, `"true"|"45"`},
+		{`{"enabled":false,"retention_days":3650}`, `{"enabled":false,"retention_days":3650}`, `"false"|"3650"`},
 		{`{"retention_days":1}`, `{"enabled":false,"retention_days":1}`, `"false"|"1"`},
 		{`{"enabled":true}`, `{"enabled":true,"retention_days":30}`, `"true"|"30"`},
 		{`{"retention_days":null}`, `{"enabled":false,"retention_days":30}`, `"false"|"30"`},
@@ -197,7 +205,9 @@ func TestEnrollment(t *testing.T) {
 		s.API.On("GET /api/enrollment/mode", http.StatusOK, `{"mode":"locked"}`)
 		s.API.Calls()
 		for _, c := range []struct{ body, want, put, audit string }{
-			{`{"require_approval":true,"mode":"locked"}`, `200`, `{"mode":"managed"}`, "managed"},
+			{`{"require_approval":true,"mode":"locked"}`, `200`, `{"mode":"locked"}`, "locked"},
+			{`{"require_approval":true,"mode":"open"}`, `200`, `{"mode":"managed"}`, "managed"},
+			{`{"require_approval":true}`, `200`, `{"mode":"managed"}`, "managed"},
 			{`{"require_approval":false}`, `200`, `{"mode":"open"}`, "open"},
 			{`{"require_approval":false,"mode":"locked"}`, `200`, `{"mode":"locked"}`, "locked"},
 			{`{"require_approval":"yes","mode":"managed"}`, `400 {"success":false,"error":"Invalid value for require_approval","code":"invalid_value"}`, ``, ""},

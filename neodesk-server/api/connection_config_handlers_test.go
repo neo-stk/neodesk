@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -138,5 +140,31 @@ func TestGetConnectionConfigReturnsNormalizedSnapshot(t *testing.T) {
 	if response.Mode != "relay_only" || response.P2PFallbackMs != 2500 ||
 		!response.AlwaysUseRelay || response.P2PFirst {
 		t.Fatalf("unexpected response config: %+v", response)
+	}
+}
+
+// TestSavesOfTheConnectionSettingsKeepEachOther: a save leaves the settings
+// its body doesn't name as they are, also those another save changes at the
+// same moment.
+func TestSavesOfTheConnectionSettingsKeepEachOther(t *testing.T) {
+	srv, _ := newConnectionConfigTestServer(t)
+	for round := range 20 {
+		on := round%2 == 0
+		var saves sync.WaitGroup
+		for _, field := range []string{"allow_shared_nat_initiator", "logged_in_only_initiator", "operator_only_outbound"} {
+			saves.Go(func() {
+				body := fmt.Sprintf(`{"mode":"relay_only","p2p_fallback_ms":3500,%q:%v}`, field, on)
+				req := httptest.NewRequest(http.MethodPut, "/api/connection/config", bytes.NewBufferString(body))
+				rec := httptest.NewRecorder()
+				srv.handleSetConnectionConfig(rec, req.WithContext(withRoleAndUsername(req.Context(), auth.RoleAdmin, "admin")))
+				if rec.Code != http.StatusOK {
+					t.Errorf("%s: %d %s", field, rec.Code, rec.Body)
+				}
+			})
+		}
+		saves.Wait()
+		if got := srv.cfg.ConnectionSettings(); got.AllowSharedNATInitiator != on || got.LoggedInOnlyInitiator != on || got.OperatorOnlyOutbound != on {
+			t.Fatalf("round %d: a save was lost, want all three %v: %+v", round, on, got)
+		}
 	}
 }

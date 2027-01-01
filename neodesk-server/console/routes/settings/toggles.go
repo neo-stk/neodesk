@@ -156,14 +156,14 @@ func savedSwitch(value any) bool {
 }
 
 // setAvailabilityHistory answers POST /api/settings/availability-history
-// with {enabled, retention_days}: without days they are 30; days that are
+// with {enabled, retention_days}: without enabled the history is off, and
+// without days they are 30. A switch that is no boolean and days that are
 // not a whole number from 1 to 3650 are refused with 400 (L418: they were
 // turned into 30 or 3650 with "Saved"). When the server refuses the days,
 // the switch it took is put back as it was, so a failed save changes
 // nothing.
 func (g *general) setAvailabilityHistory(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
-	enabled := goapi.Truthy(jsreq.Prop(body, "enabled"))
 	days := float64(defaultRetentionDays)
 	if given := jsreq.Prop(body, "retention_days"); given != nil {
 		n, ok := wholeNumber(given)
@@ -172,6 +172,10 @@ func (g *general) setAvailabilityHistory(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		days = n
+	}
+	enabled, ok := switchOr(w, r, body, "enabled", false)
+	if !ok {
+		return
 	}
 
 	daysText := jsreq.String(days)
@@ -352,8 +356,9 @@ func (g *general) getEnrollment(w http.ResponseWriter, r *http.Request) {
 
 // setEnrollment answers PUT /api/settings/enrollment with {mode,
 // require_approval, rich_approve, tag_picker}, each optional:
-// require_approval true means "managed", false means "open" unless another
-// mode than "managed" is given. A save without a mode reads the mode first,
+// require_approval true means "managed" unless "locked" is given, which lets
+// nobody in either, false means "open" unless another mode than "managed" is
+// given. A save without a mode reads the mode first,
 // for its answer: when it can't be read, nothing is saved. A switch that is
 // no boolean is refused.
 func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
@@ -365,7 +370,7 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 	}
 	mode, hasMode := body.Get("mode"), body.Has("mode")
 	switch approval := body.Get("require_approval"); {
-	case approval == true:
+	case approval == true && mode != "locked":
 		mode, hasMode = "managed", true
 	case approval == false && (!goapi.Truthy(mode) || mode == "managed"):
 		mode, hasMode = "open", true

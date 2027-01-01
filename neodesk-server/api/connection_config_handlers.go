@@ -81,6 +81,10 @@ func (s *Server) handleSetConnectionConfig(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	// A save leaves what its body doesn't name as it is, so one at a time
+	// reads the settings and writes them
+	s.connectionConfigMu.Lock()
+	defer s.connectionConfigMu.Unlock()
 	next := s.cfg.ConnectionSettings()
 	next.Mode = body.Mode
 	next.P2PFallbackMs = *body.P2PFallbackMs
