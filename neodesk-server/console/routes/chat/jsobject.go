@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 )
 
 // object builds a JavaScript object to write out as JSON.stringify wrote

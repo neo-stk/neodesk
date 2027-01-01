@@ -4700,7 +4700,7 @@
       "./console/routes/internal/devicemount": {
         "seconds": 1.1
       },
-      "./console/routes/internal/jsjson": {
+      "./console/jsjson": {
         "seconds": 3.8
       },
       "./console/routes/internal/jsreq": {
@@ -9180,7 +9180,7 @@
       "./console/routes/internal/devicemount": {
         "seconds": 1.3
       },
-      "./console/routes/internal/jsjson": {
+      "./console/jsjson": {
         "seconds": 6.3
       },
       "./console/routes/internal/jsreq": {
@@ -12394,7 +12394,7 @@
       "./console/routes/internal/devicemount": {
         "seconds": 0.1
       },
-      "./console/routes/internal/jsjson": {
+      "./console/jsjson": {
         "seconds": 0.3
       },
       "./console/routes/internal/jsreq": {

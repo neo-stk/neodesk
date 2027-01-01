@@ -11,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 )
 
@@ -74,7 +75,7 @@ func (s *Service) serveAgent(u *ws.Upgrade) {
 	sess.streaming, sess.paused = false, nil
 	sess.agent = conn
 	logf("[RemoteRelay] Agent connected: %s", deviceID)
-	sess.broadcastText(`{"type":"agent-ready","device_id":` + string(appendQuoted(nil, deviceID)) + `}`)
+	sess.broadcastText(`{"type":"agent-ready","device_id":` + string(jsjson.AppendQuoted(nil, deviceID)) + `}`)
 	if len(sess.viewers) > 0 {
 		s.startStreamLocked(sess, deviceID)
 	} else {
@@ -332,14 +333,6 @@ func (s *Service) refuseBlocked(u *ws.Upgrade, deviceID string) bool {
 		return false
 	}
 	return true
-}
-
-// or is v || fallback.
-func (v jsValue) or(fallback jsValue) jsValue {
-	if v.truthy() {
-		return v
-	}
-	return fallback
 }
 
 // decodeURIComponent works like the JavaScript function: each %XX run

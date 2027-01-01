@@ -21,7 +21,9 @@ package jsjson
 
 import (
 	"errors"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -135,6 +137,26 @@ func (v Value) Get(name string) Value {
 		}
 	}
 	return Value{}
+}
+
+// With is { ...v, [name]: member }: a copy of the object v with that member,
+// in the place it had.
+func (v Value) With(name string, member Value) Value {
+	out := Value{kind: Object, keys: v.Keys(), members: make(map[string]Value, len(v.members)+1)}
+	maps.Copy(out.members, v.members)
+	if _, has := out.members[name]; !has {
+		out.keys = propertyOrder(append(out.keys, name))
+	}
+	out.members[name] = member
+	return out
+}
+
+// Without is a copy of the object v without a member.
+func (v Value) Without(name string) Value {
+	out := Value{kind: Object, members: maps.Clone(v.members)}
+	delete(out.members, name)
+	out.keys = slices.DeleteFunc(v.Keys(), func(key string) bool { return key == name })
+	return out
 }
 
 // ErrNotPrimitive is the TypeError JavaScript throws when it has to make

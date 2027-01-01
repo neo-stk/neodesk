@@ -1,5 +1,7 @@
 package remoterelay
 
+import "github.com/neodeskapp/neodesk/neodesk-server/console/jsjson"
+
 // verdict is what the relay does with a text message.
 type verdict int
 
@@ -29,20 +31,20 @@ func agentMessage(text string) (verdict, string) {
 	if len(text) > MaxAgentText {
 		return ignore, ""
 	}
-	msg, ok := readMessage(text, func(typ jsValue) bool { return typ.isText("pong") || typ.isText("status") })
+	msg, ok := readMessage(text, func(typ jsjson.Value) bool { return isText(typ, "pong") || isText(typ, "status") })
 	if !ok {
 		return ignore, ""
 	}
 	if msg.isNull() {
 		return drop, ""
 	}
-	if typ := msg.typeMember(); !typ.isText("pong") && !typ.isText("status") {
+	if typ := msg.typeMember(); !isText(typ, "pong") && !isText(typ, "status") {
 		return ignore, ""
 	}
 	if msg.depth > stringifyDepth {
 		return drop, ""
 	}
-	return forward, msg.value.stringify()
+	return forward, stringify(msg.value)
 }
 
 // inputKinds are the kinds of input the agent handles (the NeoDesk
@@ -59,7 +61,7 @@ var inputKinds = map[string]bool{
 // else is dropped, also input that would name the relay's own start or
 // stop. The JSON null ended Node.
 func viewerMessage(text string) (verdict, string) {
-	msg, ok := readMessage(text, func(typ jsValue) bool { return typ.isText("stop") || typ.isText("input") })
+	msg, ok := readMessage(text, func(typ jsjson.Value) bool { return isText(typ, "stop") || isText(typ, "input") })
 	if !ok {
 		return ignore, ""
 	}
@@ -67,18 +69,24 @@ func viewerMessage(text string) (verdict, string) {
 		return drop, ""
 	}
 	switch typ := msg.typeMember(); {
-	case typ.isText("stop"):
+	case isText(typ, "stop"):
 		return stop, ""
-	case typ.isText("input"):
+	case isText(typ, "input"):
 		if msg.depth > stringifyDepth {
 			return tooDeep, ""
 		}
 		v := msg.value
-		kind := v.get("event_type").or(v.get("kind"))
-		if kind.kind != jsString || !inputKinds[kind.text] {
+		kind := v.Get("event_type").Or(v.Get("kind"))
+		if kind.Kind() != jsjson.String || !inputKinds[kind.Str()] {
 			return ignore, ""
 		}
-		return forward, v.withType(kind).stringify()
+		return forward, stringify(v.Without("event_type").With("type", kind))
 	}
 	return ignore, ""
+}
+
+// stringify is JSON.stringify(v).
+func stringify(v jsjson.Value) string {
+	text, _ := v.MarshalJSON()
+	return string(text)
 }

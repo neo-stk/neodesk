@@ -269,3 +269,31 @@ func TestTextsThatAreNoUTF8(t *testing.T) {
 		t.Errorf("the first unit of bytes that are no UTF-8: %q", got)
 	}
 }
+
+// With keeps a member in its place and puts a new one where JavaScript
+// lists it; neither With nor Without changes the value it was called on.
+func TestWithAndWithout(t *testing.T) {
+	v, err := Parse(`{"b":1,"type":"input","10":2,"a":3}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := func(v Value) string {
+		raw, _ := v.MarshalJSON()
+		return string(raw)
+	}
+	for _, c := range []struct {
+		got  Value
+		want string
+	}{
+		{v.With("type", OfText("wheel")), `{"10":2,"b":1,"type":"wheel","a":3}`},
+		{v.With("2", OfNumber(7)), `{"2":7,"10":2,"b":1,"type":"input","a":3}`},
+		{v.Without("b"), `{"10":2,"type":"input","a":3}`},
+		{v.Without("none"), `{"10":2,"b":1,"type":"input","a":3}`},
+		{v.Without("type").With("type", NullValue), `{"10":2,"b":1,"a":3,"type":null}`},
+		{v, `{"10":2,"b":1,"type":"input","a":3}`},
+	} {
+		if got := text(c.got); got != c.want {
+			t.Errorf("%s, want %s", got, c.want)
+		}
+	}
+}
