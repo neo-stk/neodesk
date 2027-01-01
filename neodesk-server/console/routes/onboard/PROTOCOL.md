@@ -599,9 +599,13 @@ session. Every refusal with an account is `shell_caller_refused`.
 
 The browser's bridge (`/ws/rendezvous`) goes by the same table when an
 account without Connect to devices asks for files: the request goes on to
-the device only when the server would vouch for it. Whether somebody is
-signed in at a managed Mac only the Mac knows, so there such an account
-opens a terminal and no files.
+the device only when the server would vouch for it. A managed Mac counts as
+at its login window while it is online and its background service said no
+longer than seven minutes ago that nobody is signed in (`shell.signed_in` of
+its requests, docs/root-channel.md of the client). It says so every five
+minutes and at once when that changes. Without that word somebody is signed
+in, and the request is refused. The Mac still looks itself and proves it when
+the session opens.
 
 The device gets the account the console set, and the organization's
 settings, in the `shell` block of `GET /api/nd/device-policy`:

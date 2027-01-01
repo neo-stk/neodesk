@@ -5191,7 +5191,7 @@
     },
     "files_not_allowed": {
       "what": "Vous ne pouvez pas ouvrir les fichiers de {name}.",
-      "why": "Votre rôle n'ouvre les fichiers que sur un appareil sans bureau qui a un utilisateur du shell et autorise le transfert de fichiers.",
+      "why": "Votre rôle n'ouvre les fichiers que sur un appareil sans bureau, ou sur un Mac géré tant que personne n'y a ouvert de session. Il faut aussi un utilisateur du shell et que le transfert de fichiers soit autorisé.",
       "todo": "Demandez à un administrateur le droit de vous connecter à cet ordinateur."
     }
   },

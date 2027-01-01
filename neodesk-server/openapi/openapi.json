@@ -15036,6 +15036,10 @@
            "type": "boolean",
            "description": "The device was joined to take root from the console"
           },
+          "nobody_signed_in": {
+           "type": "boolean",
+           "description": "The Mac is online and its service said in the last seven minutes that nobody is signed in. Left out when it did not"
+          },
           "managed_mac": {
            "type": "boolean",
            "description": "A managed Mac whose approved background service opens terminal and file sessions while nobody is signed in. Left out for every other device"
@@ -15197,6 +15201,10 @@
           },
           "root_allowed": {
            "type": "boolean"
+          },
+          "nobody_signed_in": {
+           "type": "boolean",
+           "description": "The Mac is online and its service said in the last seven minutes that nobody is signed in. Left out when it did not"
           },
           "managed_mac": {
            "type": "boolean",
@@ -107646,6 +107654,10 @@
            "type": "boolean",
            "description": "The device was joined to take root from the console"
           },
+          "nobody_signed_in": {
+           "type": "boolean",
+           "description": "The Mac is online and its service said in the last seven minutes that nobody is signed in. Left out when it did not"
+          },
           "managed_mac": {
            "type": "boolean",
            "description": "A managed Mac whose approved background service opens terminal and file sessions while nobody is signed in. Left out for every other device"
@@ -107797,6 +107809,10 @@
           },
           "root_allowed": {
            "type": "boolean"
+          },
+          "nobody_signed_in": {
+           "type": "boolean",
+           "description": "The Mac is online and its service said in the last seven minutes that nobody is signed in. Left out when it did not"
           },
           "managed_mac": {
            "type": "boolean",
@@ -142811,6 +142827,10 @@
          "approved_at": {
           "type": "string",
           "format": "date-time"
+         },
+         "nobody_signed_in": {
+          "type": "boolean",
+          "description": "The service said in the last seven minutes that nobody is signed in, and the Mac is online. Left out otherwise"
          },
          "signed_out_shell": {
           "type": "boolean",

@@ -5191,7 +5191,7 @@
     },
     "files_not_allowed": {
       "what": "Non puoi aprire i file di {name}.",
-      "why": "Il tuo ruolo apre i file solo su un dispositivo senza desktop che ha un utente della shell e consente il trasferimento di file.",
+      "why": "Il tuo ruolo apre i file solo su un dispositivo senza desktop, o su un Mac gestito finché nessuno ha effettuato l'accesso. Serve anche un utente della shell e il trasferimento di file deve essere consentito.",
       "todo": "Chiedi a un amministratore il diritto di collegarti a questo computer."
     }
   },

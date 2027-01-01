@@ -5197,7 +5197,7 @@
     },
     "files_not_allowed": {
       "what": "Du kan inte öppna filerna på {name}.",
-      "why": "Din roll öppnar bara filer på en enhet utan skrivbord som har en skalanvändare och tillåter filöverföring.",
+      "why": "Din roll öppnar bara filer på en enhet utan skrivbord, eller på en hanterad Mac medan ingen är inloggad. Enheten behöver också en skalanvändare och måste tillåta filöverföring.",
       "todo": "Be en administratör om rätten att ansluta till den här datorn."
     }
   },

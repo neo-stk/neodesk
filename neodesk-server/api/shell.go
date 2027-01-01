@@ -61,6 +61,9 @@ type shellState struct {
 	// ManagedMac: the approved background service of a Mac says that it
 	// opens such sessions while nobody is signed in (shell_signed_out.go)
 	ManagedMac bool `json:"managed_mac,omitempty"`
+	// NobodySignedIn: that service said so a moment ago, and the Mac is
+	// online
+	NobodySignedIn bool `json:"nobody_signed_in,omitempty"`
 	// SignedOut is whether the Mac's organizations let them in, for the
 	// account that asks; nil for another device
 	SignedOut *signedOutSwitch `json:"signed_out,omitempty"`
@@ -74,6 +77,7 @@ func (s *Server) shellStateOf(deviceID string) (shellState, error) {
 		st.ReportedUser, st.RootAllowed = identity.ShellUser, identity.ShellRoot
 	} else if record := s.loadServiceKey(deviceID); record.Approved != nil && record.Shell != nil {
 		st.ManagedMac, st.ReportedUser, st.RootAllowed = true, record.Shell.User, record.Shell.Root
+		st.NobodySignedIn = s.nobodySignedIn(deviceID, record)
 	}
 	console, err := s.db.HeadlessShellUser(deviceID)
 	if err != nil {
@@ -225,7 +229,8 @@ func (s *Server) shellCallerBlock(deviceID string, policies map[string]any) (map
 // POST /api/shell/device with {device_id}, in process only: the device's
 // part of the caller answer before a session exists, by which the console's
 // bridge decides whether an account opens the device's files as the shell
-// account.
+// account. A managed Mac counts as signed out by its service's word
+// (nobodySignedIn).
 func (s *Server) handleShellDevice(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		DeviceID string `json:"device_id"`
@@ -239,10 +244,14 @@ func (s *Server) handleShellDevice(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_body"})
 		return
 	}
-	rule, _, code := s.callerRule(device)
+	rule, policies, code := s.callerRule(device)
 	if code != "" {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": code})
 		return
+	}
+	if s.nobodySignedIn(device, s.loadServiceKey(device)) {
+		shell := rule["shell"].(map[string]any)
+		shell["signed_out"], shell["signed_out_allowed"] = true, shellPolicyOf(policies).SignedOut
 	}
 	writeJSON(w, http.StatusOK, rule)
 }

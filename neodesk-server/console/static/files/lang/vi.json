@@ -5197,7 +5197,7 @@
     },
     "files_not_allowed": {
       "what": "Bạn không thể mở tệp của {name}.",
-      "why": "Vai trò của bạn chỉ mở tệp trên thiết bị không có màn hình nền, có người dùng shell và cho phép truyền tệp.",
+      "why": "Vai trò của bạn chỉ mở tệp trên thiết bị không có màn hình nền, hoặc trên máy Mac được quản lý khi không có ai đăng nhập. Thiết bị cũng cần có người dùng shell và phải cho phép truyền tệp.",
       "todo": "Hãy xin quản trị viên quyền kết nối tới máy tính này."
     }
   },

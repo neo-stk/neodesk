@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 )
 
@@ -159,6 +160,64 @@ func TestAManagedMacsShellIsItsServicesWord(t *testing.T) {
 	if st := state(); st["managed_mac"] == true || st["reported_user"] != "" {
 		t.Errorf("after the approval was taken back: %v", st)
 	}
+}
+
+// The bridge learns from the approved service whether nobody is signed in at
+// a Mac. Only a recent word of a Mac that is online counts; without one
+// somebody is.
+func TestNobodyIsSignedInOnlyByTheServicesRecentWord(t *testing.T) {
+	srv, id, uuid, devicePriv, responsePub, responsePriv := newConnectionModeFixture(t)
+	now := time.Now().Truncate(time.Second)
+	srv.now = func() time.Time { return now }
+	online := func(last time.Time) { srv.peers.Put(&peer.Entry{ID: id, LastReg: last}) }
+	online(now)
+	check := func(why string, want bool) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		srv.handleShellDevice(rec, httptest.NewRequest(http.MethodPost, "/api/shell/device", bytes.NewReader([]byte(`{"device_id":"`+id+`"}`))))
+		var out struct {
+			Shell map[string]any `json:"shell"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		_, st := shellCall(t, srv, http.MethodGet, id, auth.RoleAdmin, "")
+		approved, _ := srv.serviceKeyView(id)["approved"].(map[string]any)
+		if got := [3]bool{out.Shell["signed_out"] == true, st["nobody_signed_in"] == true, approved["nobody_signed_in"] == true}; rec.Code != http.StatusOK || got != [3]bool{want, want, want} {
+			t.Errorf("%s: %d %v, want %v", why, rec.Code, got, want)
+		}
+	}
+	root, seq := newRootService(t, srv, id, devicePriv), uint64(1)
+	says := func(shell map[string]any) {
+		t.Helper()
+		seq++
+		openSealedHeartbeat(t, srv, postHeartbeat(t, srv, id, uuid, root.seal(seq, map[string]any{"shell": shell}, responsePub)), responsePriv)
+	}
+	out := map[string]any{"user": "ops", "signed_in": false}
+	says(out)
+	check("a service that waits for approval", false)
+	if err := root.decide("approve", root.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	check("approved, and it said nothing since", false)
+	says(map[string]any{"user": "ops"})
+	check("a service that doesn't say", false)
+	says(out)
+	check("nobody is signed in", true)
+	says(map[string]any{"user": "ops", "signed_in": true})
+	check("somebody signed in", false)
+	says(out)
+	now = now.Add(signedOutReportMaxAge)
+	check("the word is as old as it may be", true)
+	now = now.Add(time.Second)
+	check("the word is too old", false)
+	says(out)
+	check("it said so again", true)
+	online(time.Now().Add(-time.Hour))
+	check("the Mac is offline", false)
+	online(time.Now())
+	if err := root.decide("withdraw", root.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	check("the approval was taken back", false)
 }
 
 // Sessions while nobody is signed in need every organization of the Mac,

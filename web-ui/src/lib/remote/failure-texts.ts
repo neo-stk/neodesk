@@ -90,7 +90,7 @@ export const FAILURE_TEXTS = {
 	},
 	files_not_allowed: {
 		what: "You can't open the files of {name}.",
-		why: 'Your role opens files only on a device without a desktop that has a shell user and allows file transfer.',
+		why: 'Your role opens files only on a device without a desktop, or on a managed Mac while nobody is signed in. It also needs a shell user and has to allow file transfer.',
 		todo: 'Ask an administrator for the right to connect to this computer.'
 	},
 	feature_off: {

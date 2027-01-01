@@ -5191,7 +5191,7 @@
     },
     "files_not_allowed": {
       "what": "Não pode abrir os arquivos de {name}.",
-      "why": "A sua função só abre arquivos num dispositivo sem área de trabalho que tenha um usuário do shell e permita a transferência de arquivos.",
+      "why": "A sua função só abre arquivos num dispositivo sem área de trabalho, ou num Mac gerido enquanto ninguém tiver sessão iniciada. Também precisa de um usuário do shell e tem de permitir a transferência de arquivos.",
       "todo": "Peça a um administrador o direito de se ligar a este computador."
     }
   },

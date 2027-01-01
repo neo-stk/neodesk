@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
 	"github.com/neodeskapp/neodesk/neodesk-server/policy"
 )
@@ -38,6 +39,11 @@ const (
 	shellProofLabel     = "neodesk shell caller"
 	// shellChallengeMaxAge is how long a challenge can be answered
 	shellChallengeMaxAge = time.Minute
+	// signedOutReportMaxAge is how long the service's word that nobody is
+	// signed in counts. It says so every five minutes, and at once when that
+	// changes. Seven minutes let one request fail (the service asks again
+	// after a minute) without closing the files in between.
+	signedOutReportMaxAge = 7 * time.Minute
 )
 
 // rootShell is the Mac's own word on its shell, from root's install-time
@@ -46,6 +52,22 @@ const (
 type rootShell struct {
 	User string `json:"user"`
 	Root bool   `json:"root"`
+	// SignedIn says whether anybody has a session at the Mac; nil from a
+	// service that doesn't say, which counts as yes. It isn't kept here but
+	// as serviceKeyRecord.SignedOutAt
+	SignedIn *bool `json:"signed_in,omitempty"`
+}
+
+// nobodySignedIn reports whether the Mac is online and its approved service
+// said no longer than signedOutReportMaxAge ago that nobody is signed in. It
+// only decides what is worth asking the Mac for: the Mac looks itself when a
+// session opens, and proves it (answersShellChallenge).
+func (s *Server) nobodySignedIn(deviceID string, record serviceKeyRecord) bool {
+	if record.Approved == nil || record.Shell == nil || record.SignedOutAt == 0 || s.peers == nil {
+		return false
+	}
+	age := s.now().Sub(time.Unix(record.SignedOutAt, 0))
+	return age >= 0 && age <= signedOutReportMaxAge && s.peers.IsOnline(deviceID, config.RegTimeout)
 }
 
 // signedOutQuestion is the part of the caller question an app at a Mac's
@@ -129,7 +151,11 @@ func (s *Server) approvedServiceKey(deviceID string) ed25519.PublicKey {
 
 // noteRootShell keeps what the approved service says about the Mac's shell.
 func (s *Server) noteRootShell(deviceID string, said *rootShell) error {
+	var signedOutAt int64
 	if said != nil {
+		if said.SignedIn != nil && !*said.SignedIn {
+			signedOutAt = s.now().Unix()
+		}
 		said = &rootShell{User: shellUserOf(said.User), Root: said.Root}
 	}
 	serviceKeyMu.Lock()
@@ -143,10 +169,10 @@ func (s *Server) noteRootShell(deviceID string, said *rootShell) error {
 	}
 	have, _ := json.Marshal(record.Shell)
 	next, _ := json.Marshal(said)
-	if bytes.Equal(have, next) {
+	if bytes.Equal(have, next) && record.SignedOutAt == signedOutAt {
 		return nil
 	}
-	record.Shell = said
+	record.Shell, record.SignedOutAt = said, signedOutAt
 	return s.storeServiceKey(deviceID, record)
 }
 

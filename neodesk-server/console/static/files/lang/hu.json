@@ -5197,7 +5197,7 @@
     },
     "files_not_allowed": {
       "what": "Nem nyithatja meg a(z) {name} fájljait.",
-      "why": "A szerepköre csak olyan asztal nélküli eszközön nyit meg fájlokat, amelynek van parancssori felhasználója, és engedélyezi a fájlátvitelt.",
+      "why": "A szerepköre csak asztal nélküli eszközön nyit meg fájlokat, vagy felügyelt Macen, amíg ott senki sincs bejelentkezve. Az eszköznek parancssori felhasználó is kell, és engedélyeznie kell a fájlátvitelt.",
       "todo": "Kérjen egy rendszergazdától jogot a csatlakozáshoz ehhez a számítógéphez."
     }
   },

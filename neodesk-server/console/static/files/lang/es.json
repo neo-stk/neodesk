@@ -5191,7 +5191,7 @@
     },
     "files_not_allowed": {
       "what": "No puede abrir los archivos de {name}.",
-      "why": "Su rol solo abre archivos en un dispositivo sin escritorio que tenga un usuario del shell y permita la transferencia de archivos.",
+      "why": "Su rol solo abre archivos en un dispositivo sin escritorio, o en un Mac administrado mientras nadie tenga la sesión iniciada. También necesita un usuario del shell y debe permitir la transferencia de archivos.",
       "todo": "Pida a un administrador el permiso para conectarse a este equipo."
     }
   },

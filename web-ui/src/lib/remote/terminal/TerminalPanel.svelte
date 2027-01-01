@@ -36,9 +36,11 @@
 	// The server says this account has no shell on the device: say so here,
 	// before the device is asked (the bridge would refuse it anyway)
 	const notAllowed = $derived(shell?.may_shell === false);
-	// An account with Open a shell alone opens files only on a device
-	// without a desktop, where they are the shell account's
-	const filesToo = $derived(!notAllowed && (!onlyTerminals() || !!shell?.headless));
+	// An account with Open a shell alone opens files only where they are the
+	// shell account's: without a desktop, or with nobody signed in
+	const filesToo = $derived(
+		!notAllowed && (!onlyTerminals() || !!shell?.headless || !!shell?.nobody_signed_in)
+	);
 
 	// One connect function for the panel's life: the session and the viewer
 	// of a tab don't change

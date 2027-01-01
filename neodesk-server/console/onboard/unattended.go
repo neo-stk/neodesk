@@ -37,7 +37,8 @@ type ShellFacts struct {
 	Login        string `json:"login"`
 	FilesAllowed bool   `json:"files_allowed"`
 	// SignedOut: the service of a managed Mac proved that the app asks at
-	// the login window (#1283), and SignedOutAllowed that the Mac's
+	// the login window (#1283), or said a moment ago that nobody is signed in
+	// (ShellDevice), and SignedOutAllowed that the Mac's
 	// organizations let such sessions in
 	SignedOut        bool `json:"signed_out"`
 	SignedOutAllowed bool `json:"signed_out_allowed"`

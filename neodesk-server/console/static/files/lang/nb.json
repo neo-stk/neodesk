@@ -5197,7 +5197,7 @@
     },
     "files_not_allowed": {
       "what": "Du kan ikke åpne filene på {name}.",
-      "why": "Rollen din åpner bare filer på en enhet uten skrivebord som har en skallbruker og tillater filoverføring.",
+      "why": "Rollen din åpner bare filer på en enhet uten skrivebord, eller på en administrert Mac mens ingen er logget på. Enheten må også ha en skallbruker og tillate filoverføring.",
       "todo": "Be en administrator om retten til å koble til denne datamaskinen."
     }
   },

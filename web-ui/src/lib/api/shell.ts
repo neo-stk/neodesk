@@ -23,6 +23,8 @@ export const ShellState = v.object({
 	/** This account may open a shell here: Open a shell on devices and the terminal feature */
 	/** A managed Mac that opens such sessions while nobody is signed in */
 	managed_mac: v.optional(BoolLike, false),
+	/** Its service said a moment ago that nobody is, and the Mac is online */
+	nobody_signed_in: v.optional(BoolLike, false),
 	/** Whether its organizations let them in, and which ones don't, as far as this account may see them */
 	signed_out: v.optional(
 		v.nullable(
