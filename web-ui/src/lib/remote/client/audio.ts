@@ -4,6 +4,7 @@
  * Falls back to raw PCM playback when AudioDecoder is not supported.
  * RustDesk sends Opus-encoded audio frames at 48kHz stereo by default.
  */
+import { fieldOf } from './fields.ts';
 import { debugLog } from './log.ts';
 import { page } from './page.ts';
 
@@ -27,11 +28,6 @@ export interface RDAudioStats {
 	framesPlayed: number;
 	volume: number;
 	state: AudioContextState;
-}
-
-/** err.message as the JS read it: undefined when the caught value has none */
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, 'message') : undefined;
 }
 
 export class RDAudio {
@@ -232,7 +228,7 @@ export class RDAudio {
 				this._playRawPcm(audioFrame.data);
 			}
 		} catch (err) {
-			console.warn('[RDAudio] Playback error:', errorMessage(err));
+			console.warn('[RDAudio] Playback error:', fieldOf(err, 'message'));
 		}
 	}
 

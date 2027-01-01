@@ -22,7 +22,7 @@ import {
 	type Fmt,
 	type WindowValues
 } from '../../../src/lib/maintenance/model.ts';
-import { tabFrom, urlForTab } from '../../../src/lib/rules/automation.ts';
+import { tabFrom } from '../../../src/lib/rules/automation.ts';
 
 // Times and days read in en-GB, on its 24-hour clock
 beforeAll(() => setFormatPrefs({ formats: 'en-GB' }));
@@ -378,8 +378,5 @@ describe('alerts and errors', () => {
 	test('?tab=maintenance opens the tab when the account sees devices', () => {
 		expect(tabFrom('maintenance')).toBe('maintenance');
 		expect(tabFrom('maintenance', true, false)).toBe('rules');
-		expect(urlForTab(new URL('http://x/app/automation'), 'maintenance').searchParams.get('tab')).toBe(
-			'maintenance'
-		);
 	});
 });

@@ -12,7 +12,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
 	import {
 		DLP_EVENT_PAGE,
 		getDlpStats,
@@ -43,7 +42,6 @@
 		policyActionLabel,
 		reasonText,
 		typeLabel,
-		typeOf,
 		type AppliesState,
 		type DataguardTab
 	} from '#lib/rules/dataguard.ts';
@@ -65,6 +63,7 @@
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { keepTab } from '#lib/util/tab-url.ts';
 	import PolicySheet from './PolicySheet.svelte';
 
 	$effect(() => setPageTitle(t('nav.dataguard')));
@@ -83,11 +82,7 @@
 
 	function selectTab(id: string) {
 		tab = dgTabFrom(id);
-		const url = new URL(location.href);
-		if (tab === 'events' || tab === 'devices') url.searchParams.set('tab', tab);
-		else url.searchParams.delete('tab');
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL with ?tab=
-		replaceState(url, page.state);
+		keepTab(tab, 'policies');
 	}
 
 	function loadTab(which: DataguardTab) {
@@ -151,7 +146,12 @@
 			sortValue: (p) => p.name.toLowerCase(),
 			class: 'col-name'
 		},
-		{ id: 'type', label: t('dataguard.transfer_type'), cell: typeCell, sortValue: (p) => label(typeOf(p)) },
+		{
+			id: 'type',
+			label: t('dataguard.transfer_type'),
+			cell: typeCell,
+			sortValue: (p) => label(p.policy_type)
+		},
 		{ id: 'action', label: t('dataguard.action'), cell: actionCell, sortValue: (p) => p.action },
 		{ id: 'scope', label: t('dataguard.scope'), cell: scopeCell, class: 'col-scope' },
 		{ id: 'enabled', label: t('dataguard.status'), cell: enabledCell, sortValue: (p) => (p.enabled ? 1 : 0) },
@@ -347,7 +347,7 @@
 {#snippet nameCell(p: DlpPolicy)}<span class="strong">{p.name}</span>{#if p.description}<span class="cell-sub"
 			>{p.description}</span
 		>{/if}{/snippet}
-{#snippet typeCell(p: DlpPolicy)}{#if typeOf(p)}{label(typeOf(p))}{:else}<Empty />{/if}{/snippet}
+{#snippet typeCell(p: DlpPolicy)}{#if p.policy_type}{label(p.policy_type)}{:else}<Empty />{/if}{/snippet}
 {#snippet actionCell(p: DlpPolicy)}{#if p.action}{policyActionLabel(t, p.action)}{:else}<Empty
 		/>{/if}{/snippet}
 {#snippet scopeCell(p: DlpPolicy)}{#if p.scope}<ValueCopy value={p.scope} />{:else}{t(

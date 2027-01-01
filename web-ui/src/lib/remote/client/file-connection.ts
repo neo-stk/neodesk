@@ -6,6 +6,7 @@ import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { RDConnection } from './connection.ts';
 import { RDConnectionParams } from './connection-params.ts';
 import { RDCrypto, type LoginAnswer } from './crypto.ts';
+import { fieldOf } from './fields.ts';
 import { KX_FAILED, kxBelowMinimum } from './kx.ts';
 import { RDProtocol } from './protocol.ts';
 import { RDPunchHoleResponse } from './punchhole-response.ts';
@@ -37,11 +38,6 @@ interface RendezvousAnswer {
 	pk?: Uint8Array | null;
 	/** The caller secret signal handed this initiator (RelayResponse.nd_caller_secret) */
 	callerSecret?: string;
-}
-
-/** err.message or err.stack as the JS read them: undefined when the caught value has none */
-function errorField(err: unknown, key: 'message' | 'stack'): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, key) : undefined;
 }
 
 export class RDFileConnection {
@@ -264,7 +260,7 @@ export class RDFileConnection {
 			this._emit('log', 'File transfer session ready');
 		} catch (err) {
 			this._setState('error');
-			this._emit('error', errorField(err, 'message') || String(err));
+			this._emit('error', fieldOf(err, 'message') || String(err));
 			this.disconnect();
 			throw err;
 		}
@@ -416,7 +412,7 @@ export class RDFileConnection {
 							return;
 						}
 					} catch (err) {
-						console.warn('[RDFileConnection] rendezvous decode:', errorField(err, 'message'));
+						console.warn('[RDFileConnection] rendezvous decode:', fieldOf(err, 'message'));
 					}
 				}
 			};
@@ -456,7 +452,7 @@ export class RDFileConnection {
 							return;
 						}
 					} catch (err) {
-						console.warn('[RDFileConnection] signal relay decode:', errorField(err, 'message'));
+						console.warn('[RDFileConnection] signal relay decode:', fieldOf(err, 'message'));
 					}
 				}
 			};
@@ -469,7 +465,7 @@ export class RDFileConnection {
 			const payload = rawData instanceof ArrayBuffer ? new Uint8Array(rawData) : new Uint8Array(rawData);
 			if (payload.length > 0) this._handleRelayMessage(payload);
 		} catch (err) {
-			console.warn('[RDFileConnection] relay decode:', errorField(err, 'message'));
+			console.warn('[RDFileConnection] relay decode:', fieldOf(err, 'message'));
 		}
 	}
 

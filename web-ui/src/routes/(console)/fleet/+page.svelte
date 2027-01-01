@@ -20,10 +20,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
 	import { fleetAvailability, listFleetOrgs } from '#lib/api/fleet.ts';
 	import type { Organization } from '#lib/api/orgs.ts';
-	import { FLEET_TABS, tabFrom, urlForTab, type FleetTab } from '#lib/canvas/fleet.ts';
+	import { FLEET_TABS, tabFrom, type FleetTab } from '#lib/canvas/fleet.ts';
 	import { WorkflowEditor } from '#lib/canvas/workflow-editor.svelte.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -33,6 +32,7 @@
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
+	import { keepTab } from '#lib/util/tab-url.ts';
 	import ComplianceTab from './ComplianceTab.svelte';
 	import ResourcesTab from './ResourcesTab.svelte';
 	import TasksTab from './TasksTab.svelte';
@@ -49,8 +49,7 @@
 
 	function selectTab(id: string) {
 		tab = tabFrom(id);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL with ?tab=
-		replaceState(urlForTab(new URL(location.href), tab), page.state);
+		keepTab(tab);
 	}
 
 	/* ── Does the server offer fleet tasks? ── */

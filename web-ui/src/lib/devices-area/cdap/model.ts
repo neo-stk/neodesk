@@ -13,6 +13,7 @@
 
 import { collatorFor } from '#lib/i18n/format.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
+import { filterBy } from '#lib/util/lists.ts';
 
 export const DEVICE_TYPES = ['iot', 'scada', 'os_agent', 'network', 'camera', 'custom'] as const;
 
@@ -326,9 +327,7 @@ export function tableRows(value: unknown): Row[] {
 }
 
 export function filterRows(rows: readonly Row[], columns: readonly TableColumn[], query: string): Row[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return rows as Row[];
-	return rows.filter((r) => columns.some((c) => textOf(cellValue(r, c)).toLowerCase().includes(q)));
+	return filterBy(rows, query, (r) => columns.map((c) => textOf(cellValue(r, c))).join('\n'));
 }
 
 /** Ascending order of one column: numbers as numbers, text in the console language's order */

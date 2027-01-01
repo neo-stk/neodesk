@@ -10,15 +10,12 @@
 import type { ViewerCapabilities } from '../access.ts';
 import type { FileTransferModal } from './file-modal.ts';
 
-/** The desktop shell's bridge: commands of the Rust side and its events */
+/** The desktop shell's bridge: commands of the Rust side */
 export interface TauriApi {
 	core?: {
 		invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 	};
 	window?: { getCurrentWindow?: () => { close?: () => Promise<unknown> } };
-	event?: {
-		listen?: (event: string, handler: (event: { payload: unknown }) => void) => Promise<() => void>;
-	};
 }
 
 export interface PageGlobals {
@@ -41,19 +38,8 @@ export interface PageGlobals {
 	/** The viewer's touch detection */
 	DeviceCapabilities?: { isTouch(): boolean; isPhone(): boolean };
 	webkitAudioContext?: typeof AudioContext;
-	/** The file transfer sheet; file-modal.ts creates it when it loads (null when that failed) */
-	__fileTransferModal?: FileTransferModal | null;
-	/*
-	 * RDDesktopDnd's native drop state, on the page as desktop-dnd.js kept it:
-	 * the last drop (a repeat within 400 ms is dropped), whether tauri://drag-drop
-	 * is listened to, the retry timer while the bridge is missing, and whether
-	 * bind() listens to rd-desk-native-drop
-	 */
-	__rdDeskNativeDropLastKey?: string;
-	__rdDeskNativeDropLastAt?: number;
-	__rdDeskNativeDropTauriBound?: boolean;
-	__rdDeskNativeDropRetryTimer?: ReturnType<typeof setInterval> | null;
-	__rdDeskNativeDropListener?: boolean;
+	/** The file transfer sheet; file-modal.ts creates it when it loads */
+	__fileTransferModal?: FileTransferModal;
 }
 
 /** The window with the globals above */

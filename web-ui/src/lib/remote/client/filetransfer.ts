@@ -12,7 +12,8 @@
 import { formatBytes } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { RDCompress } from './compress.ts';
-import { LocalFiles } from './local-files.ts';
+import { fieldOf } from './fields.ts';
+import { LocalFiles, byRelativePath, foldersFirst } from './local-files.ts';
 import { debugLog } from './log.ts';
 import { page, tauriInvoke } from './page.ts';
 import type { RDProtocol } from './protocol.ts';
@@ -197,7 +198,6 @@ export interface RDUploadTransfer extends RDTransferBase {
 	type: 'upload';
 	sentBytes: number;
 	file: RDUploadSource;
-	currentBlk: number;
 	skipCompress?: boolean;
 	_compressHits?: number;
 	_compressMisses?: number;
@@ -214,7 +214,6 @@ interface RDFolderJobBase {
 	status: RDFolderJobStatus;
 	currentFile: string | null;
 	childId: number | null;
-	fileIndex: number;
 	startTime?: number;
 	/**
 	 * Files left out of the folder job because they were blocked (data
@@ -240,7 +239,6 @@ export interface RDFolderDownloadJob extends RDFolderJobBase {
 	remotePath: string;
 	folderEntry: RDFolderEntry;
 	localRoot: string;
-	pendingFiles: RDRemoteTreeFile[];
 	/** Browser: fetch every file into memory and save the folder as one ZIP archive */
 	asZip?: boolean;
 }
@@ -343,23 +341,6 @@ export interface RDFileActionEvent {
 	newName?: string;
 }
 
-/** One active transfer in getStats() */
-export interface RDFileTransferStat {
-	id: number;
-	type: RDTransferType;
-	fileName: string;
-	fileSize: number;
-	transferred: number;
-	percent: number;
-	speed: number;
-	status: RDTransferStatus;
-}
-
-export interface RDFileTransferStats {
-	active: RDFileTransferStat[];
-	count: number;
-}
-
 interface RDPendingOverwrite {
 	resolve: (skip: boolean) => void;
 	prompt?: RDFileOverwritePromptEvent;
@@ -380,13 +361,8 @@ interface RDPendingCreate {
 
 /** err.message as text, undefined when the caught value has none (the JS read err.message) */
 function errorMessage(err: unknown): string | undefined {
-	const message: unknown = typeof err === 'object' && err !== null ? Reflect.get(err, 'message') : undefined;
+	const message = fieldOf(err, 'message');
 	return message ? String(message) : undefined;
-}
-
-/** A field of a desktop command's answer; undefined when the answer is no object */
-function answerField(answer: unknown, key: string): unknown {
-	return typeof answer === 'object' && answer !== null ? Reflect.get(answer, key) : undefined;
 }
 
 /**
@@ -433,8 +409,6 @@ export class RDFileTransfer {
 	_isConnected: (() => boolean) | null;
 	/** Current remote directory path */
 	_currentPath: string;
-	/** Current directory entries */
-	_entries: RDRemoteFileEntry[];
 	/** Active transfers by ID */
 	_transfers: Map<number, RDTransfer>;
 	/** Transfer ID counter */
@@ -481,7 +455,6 @@ export class RDFileTransfer {
 		this._isConnected = opts.isConnected || null;
 
 		this._currentPath = '';
-		this._entries = [];
 		this._transfers = new Map();
 		this._nextId = 1;
 		this._enabled = false;
@@ -512,10 +485,6 @@ export class RDFileTransfer {
 
 	_supportsStreamDownload(): boolean {
 		return !!(page().__NEODESK_RDCLIENT_DESKTOP__ && tauriInvoke());
-	}
-
-	_bytesToBase64(data: Uint8Array | ArrayBuffer | number[]): string {
-		return LocalFiles.bytesToBase64(data);
 	}
 
 	_normalizeRemotePathKey(path: string | null | undefined): string {
@@ -593,16 +562,6 @@ export class RDFileTransfer {
 		const blk = Number(blockSize || 131072);
 		if (!size || !blk) return 0;
 		return Math.floor(size / blk);
-	}
-
-	/**
-	 * Build full remote destination path for upload (RustDesk expects file path, not directory).
-	 */
-	static buildRemoteUploadPath(
-		remoteDir: string | null | undefined,
-		fileName: string | null | undefined
-	): string {
-		return RDFileTransfer.buildRemoteFilePath(remoteDir, fileName);
 	}
 
 	/**
@@ -721,10 +680,6 @@ export class RDFileTransfer {
 		}
 	}
 
-	_sendMessageSafe(msgObj: MessageInit): void {
-		this._sendMessage(msgObj);
-	}
-
 	_armTransferTimeout(id: number): void {
 		const transfer = this._transfers.get(id);
 		if (!transfer) return;
@@ -768,9 +723,6 @@ export class RDFileTransfer {
 	}
 	get currentPath(): string {
 		return this._currentPath;
-	}
-	get entries(): RDRemoteFileEntry[] {
-		return this._entries;
 	}
 	get showHidden(): boolean {
 		return this._showHidden;
@@ -839,7 +791,7 @@ export class RDFileTransfer {
 								modifiedTime: modified
 							}
 						];
-						this._sendMessageSafe(
+						this._sendMessage(
 							this._proto.buildFileReceiveRequest(
 								id,
 								transfer.remotePath,
@@ -849,7 +801,7 @@ export class RDFileTransfer {
 							)
 						);
 					}
-					this._sendMessageSafe(
+					this._sendMessage(
 						this._proto.buildFileDigest(id, transfer.fileNum || 0, transfer.fileSize, modified, {
 							isUpload: true,
 							isResume: isResume,
@@ -861,7 +813,7 @@ export class RDFileTransfer {
 					const remoteName = transfer.remoteFileName || transfer.fileName;
 					const fullPath = RDFileTransfer.buildRemoteFilePath(transfer.remotePath, remoteName);
 					const startSend = (): void => {
-						this._sendMessageSafe(
+						this._sendMessage(
 							this._proto.buildFileSendRequest(id, fullPath, this._showHidden, transfer.fileNum || 0)
 						);
 						this._armTransferTimeout(id);
@@ -880,11 +832,11 @@ export class RDFileTransfer {
 								});
 							})
 							.then((result) => {
-								if (!result || !answerField(result, 'started') || !answerField(result, 'handle')) {
+								if (!result || !fieldOf(result, 'started') || !fieldOf(result, 'handle')) {
 									this._failTransfer(id, 'Download cancelled');
 									return;
 								}
-								transfer.downloadHandle = answerField(result, 'handle');
+								transfer.downloadHandle = fieldOf(result, 'handle');
 								startSend();
 							})
 							.catch((err: unknown) => {
@@ -915,7 +867,7 @@ export class RDFileTransfer {
 		const run = (): void => {
 			debugLog('[FileTransfer] browseDir:', JSON.stringify(dir));
 			this._browsePending = this._normalizeRemotePathKey(dir);
-			this._sendMessageSafe(this._proto.buildReadDir(dir, this._showHidden));
+			this._sendMessage(this._proto.buildReadDir(dir, this._showHidden));
 			this._emit('file_browsing', { path: dir } satisfies RDFileBrowseEvent);
 			if (this._browseTimeout) clearTimeout(this._browseTimeout);
 			this._browseTimedOut = false;
@@ -1015,7 +967,7 @@ export class RDFileTransfer {
 			this._runWithConnection(() => {
 				try {
 					const fullPath = RDFileTransfer.buildRemoteFilePath(remotePath, fileEntry.name);
-					this._sendMessageSafe(this._proto.buildFileSendRequest(id, fullPath, this._showHidden, 0));
+					this._sendMessage(this._proto.buildFileSendRequest(id, fullPath, this._showHidden, 0));
 					this._armTransferTimeout(id);
 				} catch (err) {
 					this._failTransfer(id, errorMessage(err) || String(err));
@@ -1034,12 +986,12 @@ export class RDFileTransfer {
 			};
 			LocalFiles.beginDownload(beginOpts)
 				.then((result) => {
-					if (!result || !answerField(result, 'started') || !answerField(result, 'handle')) {
+					if (!result || !fieldOf(result, 'started') || !fieldOf(result, 'handle')) {
 						this._failTransfer(id, 'Download cancelled');
 						return;
 					}
-					transfer.downloadHandle = answerField(result, 'handle');
-					const path = answerField(result, 'path');
+					transfer.downloadHandle = fieldOf(result, 'handle');
+					const path = fieldOf(result, 'path');
 					transfer.localPath = (typeof path === 'string' && path) || null;
 					startSend();
 				})
@@ -1108,7 +1060,6 @@ export class RDFileTransfer {
 			startTime: Date.now(),
 			status: 'pending',
 			fileNum: 0,
-			currentBlk: 0,
 			stallTimer: null
 		};
 		this._transfers.set(id, transfer);
@@ -1133,11 +1084,9 @@ export class RDFileTransfer {
 						modifiedTime: file.lastModified ? Math.floor(file.lastModified / 1000) : 0
 					}
 				];
-				this._sendMessageSafe(
-					this._proto.buildFileReceiveRequest(id, remotePath, files, 0, Number(file.size))
-				);
+				this._sendMessage(this._proto.buildFileReceiveRequest(id, remotePath, files, 0, Number(file.size)));
 				const modified = file.lastModified ? Math.floor(file.lastModified / 1000) : 0;
-				this._sendMessageSafe(this._proto.buildFileDigest(id, 0, file.size, modified));
+				this._sendMessage(this._proto.buildFileDigest(id, 0, file.size, modified));
 				this._armTransferTimeout(id);
 			} catch (err) {
 				this._failTransfer(id, errorMessage(err) || String(err));
@@ -1176,7 +1125,7 @@ export class RDFileTransfer {
 		transfer.status = 'cancelled';
 		this._clearTransferTimeout(id);
 		try {
-			this._sendMessageSafe(this._proto.buildFileCancel(id));
+			this._sendMessage(this._proto.buildFileCancel(id));
 		} catch {
 			/* ignore */
 		}
@@ -1240,7 +1189,7 @@ export class RDFileTransfer {
 				}, 2000);
 				this._pendingCreates.set(id, { resolve: resolve, reject: reject, timer: timer, path: path });
 				try {
-					this._sendMessageSafe(this._proto.buildFileDirCreate(id, path));
+					this._sendMessage(this._proto.buildFileDirCreate(id, path));
 				} catch (err) {
 					clearTimeout(timer);
 					this._pendingCreates.delete(id);
@@ -1268,7 +1217,7 @@ export class RDFileTransfer {
 				}, 10000);
 				this._pendingDirReads.set(key, { resolve: resolve, reject: reject, timer: timer });
 				try {
-					this._sendMessageSafe(this._proto.buildReadDir(path || '', this._showHidden));
+					this._sendMessage(this._proto.buildReadDir(path || '', this._showHidden));
 				} catch (err) {
 					clearTimeout(timer);
 					this._pendingDirReads.delete(key);
@@ -1306,8 +1255,7 @@ export class RDFileTransfer {
 			dirs: dirs,
 			files: files,
 			currentFile: null,
-			childId: null,
-			fileIndex: 0
+			childId: null
 		};
 		this._enqueueFolderJob(job);
 		return id;
@@ -1339,9 +1287,7 @@ export class RDFileTransfer {
 			folderEntry: folderEntry,
 			localRoot: localRoot,
 			currentFile: null,
-			childId: null,
-			pendingFiles: [],
-			fileIndex: 0
+			childId: null
 		};
 		this._enqueueFolderJob(job);
 		return id;
@@ -1373,8 +1319,6 @@ export class RDFileTransfer {
 			localRoot: '',
 			currentFile: null,
 			childId: null,
-			pendingFiles: [],
-			fileIndex: 0,
 			asZip: true
 		});
 		return id;
@@ -1437,13 +1381,15 @@ export class RDFileTransfer {
 		this._pumpFolderJobs();
 	}
 
-	_emitFolderProgress(job: RDFolderJob): void {
-		const percent = job.fileSize > 0 ? Math.min(100, Math.round((job.transferred / job.fileSize) * 100)) : 0;
+	/** childBytes: what the file on its way has so far */
+	_emitFolderProgress(job: RDFolderJob, childBytes = 0): void {
+		const transferred = job.transferred + childBytes;
+		const percent = job.fileSize > 0 ? Math.min(100, Math.round((transferred / job.fileSize) * 100)) : 0;
 		this._emit('file_transfer_progress', {
 			id: job.id,
 			fileName: job.fileName,
 			fileSize: job.fileSize,
-			transferred: job.transferred,
+			transferred,
 			percent: percent,
 			type: job.type,
 			isFolder: true,
@@ -1559,11 +1505,10 @@ export class RDFileTransfer {
 
 			job.skippedChildren = [];
 			let savedFiles = 0;
-			for (const [i, item] of job.files.entries()) {
+			for (const item of job.files) {
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				const rel = item.relativePath || item.name;
 				job.currentFile = rel;
-				job.fileIndex = i;
 				this._emitFolderProgress(job);
 
 				let file = item.file || null;
@@ -1673,16 +1618,10 @@ export class RDFileTransfer {
 				setTimeout(r, 0);
 			});
 		}
-		dirs.sort((a, b) => {
-			return a.relativePath.length - b.relativePath.length || a.relativePath.localeCompare(b.relativePath);
-		});
+		dirs.sort(byRelativePath);
 		return { dirs: dirs, files: files, totalSize: totalSize };
 	}
 
-	/**
-	 * Fetch a remote folder into localRoot on the desktop (the file sheet
-	 * refuses folder downloads in a browser before it gets here).
-	 */
 	/** Fetch a remote folder into memory and save it as <name>.zip (downloadFolderAsZip) */
 	async _runZipFolderDownload(job: RDFolderDownloadJob): Promise<void> {
 		job.startTime = Date.now();
@@ -1694,7 +1633,6 @@ export class RDFileTransfer {
 			const tree = await this._expandRemoteFolder(remoteFolder);
 			if (isCancelled(job)) return this._finishFolderJob(job, false);
 			job.fileSize = tree.totalSize;
-			job.pendingFiles = tree.files;
 			this._emitFolderProgress(job);
 
 			const root = name.replaceAll('\\', '_');
@@ -1702,27 +1640,22 @@ export class RDFileTransfer {
 			for (const dir of tree.dirs) entries.push({ path: `${root}/${dir.relativePath}/` });
 			job.skippedChildren = [];
 			let savedFiles = 0;
-			for (const [i, item] of tree.files.entries()) {
+			for (const item of tree.files) {
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				job.currentFile = item.relativePath;
-				job.fileIndex = i;
 				this._emitFolderProgress(job);
 				let data: Blob | null = null;
 				job._lastChildError = null;
-				const childId = this.downloadFile(
-					item.parentPath,
-					item.entry || { name: item.name, size: item.size, modifiedTime: item.modifiedTime },
-					{
-						folderJobId: job.id,
-						silent: true,
-						localFileName: item.relativePath,
-						forceBuffer: true,
-						captureBlob: true,
-						captureResolve: (blob) => {
-							data = blob;
-						}
+				const childId = this.downloadFile(item.parentPath, item.entry, {
+					folderJobId: job.id,
+					silent: true,
+					localFileName: item.relativePath,
+					forceBuffer: true,
+					captureBlob: true,
+					captureResolve: (blob) => {
+						data = blob;
 					}
-				);
+				});
 				job.childId = childId;
 				const ok = await this._waitForChildTransfer(childId);
 				job.childId = null;
@@ -1802,7 +1735,6 @@ export class RDFileTransfer {
 			const tree = await this._expandRemoteFolder(remoteFolder);
 			if (isCancelled(job)) return this._finishFolderJob(job, false);
 			job.fileSize = tree.totalSize;
-			job.pendingFiles = tree.files;
 			this._emitFolderProgress(job);
 			job.skippedChildren = [];
 			let savedFiles = 0;
@@ -1813,10 +1745,9 @@ export class RDFileTransfer {
 				await desktopInvoke('desktop_mkdir_p', { path: localDir });
 			}
 
-			for (const [i, item] of tree.files.entries()) {
+			for (const item of tree.files) {
 				if (isCancelled(job)) return this._finishFolderJob(job, false);
 				job.currentFile = item.relativePath;
-				job.fileIndex = i;
 				this._emitFolderProgress(job);
 
 				const localParent = RDFileTransfer.joinLocalPath(
@@ -1829,20 +1760,12 @@ export class RDFileTransfer {
 				const absolutePath = RDFileTransfer.joinLocalPath(localFolder, item.relativePath);
 
 				job._lastChildError = null;
-				const childId = this.downloadFile(
-					item.parentPath,
-					item.entry || {
-						name: item.name,
-						size: item.size,
-						modifiedTime: item.modifiedTime
-					},
-					{
-						absolutePath: absolutePath,
-						folderJobId: job.id,
-						silent: true,
-						localFileName: item.relativePath
-					}
-				);
+				const childId = this.downloadFile(item.parentPath, item.entry, {
+					absolutePath: absolutePath,
+					folderJobId: job.id,
+					silent: true,
+					localFileName: item.relativePath
+				});
 				job.childId = childId;
 				const ok = await this._waitForChildTransfer(childId);
 				job.childId = null;
@@ -1974,12 +1897,7 @@ export class RDFileTransfer {
 			isDir: (e.entryType || 0) <= 3
 		}));
 
-		// Sort: directories first, then by name
-		entries.sort((a, b) => {
-			if (a.isDir && !b.isDir) return -1;
-			if (!a.isDir && b.isDir) return 1;
-			return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-		});
+		entries.sort(foldersFirst);
 
 		const pathKey = this._normalizeRemotePathKey(dir.path || '');
 		// The sheet's listing of this folder, or of the home folder (the device answers with its path)
@@ -2003,10 +1921,9 @@ export class RDFileTransfer {
 
 		this._browsePending = null;
 		this._currentPath = dir.path || '';
-		this._entries = entries;
 		this._emit('file_dir', {
 			path: this._currentPath,
-			entries: this._entries
+			entries
 		} satisfies RDFileDirEvent);
 	}
 
@@ -2036,12 +1953,12 @@ export class RDFileTransfer {
 			} else if (transfer.receivedBytes > 0) {
 				offsetBlk = RDFileTransfer.computeOffsetBlk(transfer.receivedBytes, this.BLOCK_SIZE);
 			}
-			this._sendMessageSafe(this._proto.buildFileSendConfirm(id, fileNum, false, offsetBlk));
+			this._sendMessage(this._proto.buildFileSendConfirm(id, fileNum, false, offsetBlk));
 		} else if (transfer.type === 'upload') {
 			// Peer-initiated digest (overwrite check) — operator already sent initial digest.
 			if (!digest.isUpload) return;
 			if (isIdentical) {
-				this._sendMessageSafe(this._proto.buildFileSendConfirm(id, fileNum, true, 0));
+				this._sendMessage(this._proto.buildFileSendConfirm(id, fileNum, true, 0));
 				if (typeof transfer._folderWait === 'function') {
 					const resolve = transfer._folderWait;
 					transfer._folderWait = null;
@@ -2060,7 +1977,7 @@ export class RDFileTransfer {
 			}
 			const proceedUpload = (skip: boolean): void => {
 				if (skip) {
-					this._sendMessageSafe(this._proto.buildFileSendConfirm(id, fileNum, true, 0));
+					this._sendMessage(this._proto.buildFileSendConfirm(id, fileNum, true, 0));
 					if (typeof transfer._folderWait === 'function') {
 						const resolve = transfer._folderWait;
 						transfer._folderWait = null;
@@ -2078,7 +1995,7 @@ export class RDFileTransfer {
 					this._transfers.delete(id);
 					return;
 				}
-				this._sendMessageSafe(this._proto.buildFileSendConfirm(id, fileNum, false, 0));
+				this._sendMessage(this._proto.buildFileSendConfirm(id, fileNum, false, 0));
 				this._sendUploadBlocks(transfer, transfer.sentBytes || 0);
 			};
 
@@ -2173,31 +2090,12 @@ export class RDFileTransfer {
 		if (!transfer || transfer.type !== 'download') return;
 
 		const emitProgress = (): void => {
-			const percent =
-				transfer.fileSize > 0
-					? Math.min(100, Math.round((transfer.receivedBytes / transfer.fileSize) * 100))
-					: 0;
 			if (
 				transfer.folderJobId &&
 				this._activeFolderJob &&
 				this._activeFolderJob.id === transfer.folderJobId
 			) {
-				const job = this._activeFolderJob;
-				const childTransferred = transfer.receivedBytes || 0;
-				this._emit('file_transfer_progress', {
-					id: job.id,
-					fileName: job.fileName,
-					fileSize: job.fileSize,
-					transferred: job.transferred + childTransferred,
-					percent:
-						job.fileSize > 0
-							? Math.min(100, Math.round(((job.transferred + childTransferred) / job.fileSize) * 100))
-							: percent,
-					type: 'download',
-					isFolder: true,
-					currentFile: job.currentFile,
-					phase: 'transferring'
-				} satisfies RDFileTransferProgressEvent);
+				this._emitFolderProgress(this._activeFolderJob, transfer.receivedBytes);
 				return;
 			}
 			this._emit('file_transfer_progress', {
@@ -2205,7 +2103,10 @@ export class RDFileTransfer {
 				fileName: transfer.fileName,
 				fileSize: transfer.fileSize,
 				transferred: transfer.receivedBytes,
-				percent: percent,
+				percent:
+					transfer.fileSize > 0
+						? Math.min(100, Math.round((transfer.receivedBytes / transfer.fileSize) * 100))
+						: 0,
 				type: 'download',
 				phase: 'transferring'
 			} satisfies RDFileTransferProgressEvent);
@@ -2593,7 +2494,7 @@ export class RDFileTransfer {
 				}
 				const packed = await this._tryCompressBlock(raw, file.name, transfer);
 
-				this._sendMessageSafe(
+				this._sendMessage(
 					this._proto.buildFileBlock(transfer.id, transfer.fileNum, packed.data, packed.compressed, blkId)
 				);
 
@@ -2605,34 +2506,19 @@ export class RDFileTransfer {
 				const forceProgress = end >= file.size;
 				if (forceProgress || !lastProgressEmit || now - lastProgressEmit >= this.PROGRESS_EMIT_MS) {
 					lastProgressEmit = now;
-					const percent = Math.min(100, Math.round((end / file.size) * 100));
 					if (
 						transfer.folderJobId &&
 						this._activeFolderJob &&
 						this._activeFolderJob.id === transfer.folderJobId
 					) {
-						const job = this._activeFolderJob;
-						this._emit('file_transfer_progress', {
-							id: job.id,
-							fileName: job.fileName,
-							fileSize: job.fileSize,
-							transferred: job.transferred + end,
-							percent:
-								job.fileSize > 0
-									? Math.min(100, Math.round(((job.transferred + end) / job.fileSize) * 100))
-									: percent,
-							type: 'upload',
-							isFolder: true,
-							currentFile: job.currentFile,
-							phase: 'transferring'
-						} satisfies RDFileTransferProgressEvent);
+						this._emitFolderProgress(this._activeFolderJob, end);
 					} else {
 						this._emit('file_transfer_progress', {
 							id: transfer.id,
 							fileName: transfer.fileName,
 							fileSize: transfer.fileSize,
 							transferred: end,
-							percent: percent,
+							percent: Math.min(100, Math.round((end / file.size) * 100)),
 							type: 'upload'
 						} satisfies RDFileTransferProgressEvent);
 					}
@@ -2646,7 +2532,7 @@ export class RDFileTransfer {
 
 			// Send done
 			if (transfer.status === 'transferring') {
-				this._sendMessageSafe(this._proto.buildFileDone(transfer.id, transfer.fileNum));
+				this._sendMessage(this._proto.buildFileDone(transfer.id, transfer.fileNum));
 			}
 
 			const invoke = tauriInvoke();
@@ -2790,27 +2676,5 @@ export class RDFileTransfer {
 		if (archiveExts.includes(ext)) return 'archive';
 		if (ext === 'exe' || ext === 'msi') return 'apps';
 		return 'insert_drive_file';
-	}
-
-	/**
-	 * Get transfer statistics
-	 */
-	getStats(): RDFileTransferStats {
-		const active: RDFileTransferStat[] = [];
-		for (const [, t] of this._transfers) {
-			const transferred = t.type === 'download' ? t.receivedBytes : t.sentBytes || 0;
-			const elapsed = (Date.now() - t.startTime) / 1000;
-			active.push({
-				id: t.id,
-				type: t.type,
-				fileName: t.fileName,
-				fileSize: t.fileSize,
-				transferred: transferred,
-				percent: t.fileSize > 0 ? Math.round((transferred / t.fileSize) * 100) : 0,
-				speed: elapsed > 0 ? transferred / elapsed : 0,
-				status: t.status
-			});
-		}
-		return { active: active, count: active.length };
 	}
 }

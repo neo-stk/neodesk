@@ -6,6 +6,7 @@
 import type { ActivitySummary, Range, TopApp } from '#lib/api/activity.ts';
 import { appSeconds } from '#lib/api/activity.ts';
 import { dayKey } from '#lib/i18n/format.ts';
+import { filterBy } from '#lib/util/lists.ts';
 
 /** The API compares ISO timestamps as text, so "to" must cover the whole day */
 export function rangeOf(from: string, to: string): Range {
@@ -35,9 +36,7 @@ export function sortReports(list: readonly ActivitySummary[]): ActivitySummary[]
 }
 
 export function filterReports(list: readonly ActivitySummary[], query: string): ActivitySummary[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return list as ActivitySummary[];
-	return list.filter((s) => `${s.device_id} ${s.hostname}`.toLowerCase().includes(q));
+	return filterBy(list, query, (s) => `${s.device_id} ${s.hostname}`);
 }
 
 /** Active and idle time over the reports, and the active share in percent (null without any time) */

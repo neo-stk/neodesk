@@ -4,6 +4,7 @@
  * Outbound: CF_HDROP → FormatList → serve FormatData/FileContents.
  * Inbound: peer FormatList → request descriptor + file bytes → local CF_HDROP.
  */
+import { fieldOf } from './fields.ts';
 import type {
 	Cliprdr,
 	CliprdrFileContentsRequest,
@@ -134,11 +135,6 @@ function desktopInvoke(cmd: string, args?: Record<string, unknown>): Promise<unk
 /** A desktop bridge answer that is an object (its fields are read as the bridge sent them), else null */
 function bridgeObject(value: unknown): object | null {
 	return typeof value === 'object' && value !== null ? value : null;
-}
-
-/** err.message as the JS read it (undefined when there is none) */
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null && 'message' in err ? err.message : undefined;
 }
 
 function toUint8Array(data: unknown): Uint8Array {
@@ -840,7 +836,7 @@ export const RDCliprdr = {
 			client._sendPeerMessage(client.proto.buildCliprdrFormatDataResponse(CB_RESPONSE_OK, bytes));
 			await yieldToUi();
 		} catch (err) {
-			const message = errorMessage(err);
+			const message = fieldOf(err, 'message');
 			const msg = err && message ? message : String(err || '');
 			console.warn('[RDCliprdr] format data failed:', err);
 			if (/cliprdr_too_large/i.test(String(msg))) {

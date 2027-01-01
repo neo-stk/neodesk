@@ -12,6 +12,7 @@
  *   // ...session runs...
  *   client.disconnect();
  */
+import { fieldOf } from './fields.ts';
 import { ConnectionLogins } from './login-identity.ts';
 import { RDAudio } from './audio.ts';
 import { RDClipboard } from './clipboard.ts';
@@ -228,11 +229,6 @@ export interface RDShowDisplayOptions {
 	win?: Window;
 	/** Whether its input takes its window's keyboard (a window of its own does; tiles leave it to the session) */
 	keyboard?: boolean;
-}
-
-/** err.message or err.stack as the JS read them: undefined when the caught value has none */
-function errorField(err: unknown, key: 'message' | 'stack'): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, key) : undefined;
 }
 
 /** A JSON object's fields, or none */
@@ -676,7 +672,7 @@ export class RDSession {
 			});
 			this.conn.on('relay:error', (e) => {
 				// A WebSocket error event carries no message
-				const message = String(errorField(e, 'message') || 'the relay connection failed');
+				const message = String(fieldOf(e, 'message') || 'the relay connection failed');
 				this._handleDisconnect('Relay error: ' + message, {
 					source: 'relay-error',
 					error: message
@@ -1047,10 +1043,7 @@ export class RDSession {
 						this._debugRelay('[RDSession] Skipping rendezvous message:', fieldNames.join(', ') || 'empty');
 					} catch (err) {
 						// Protobuf decode error — skip this frame and continue
-						console.warn(
-							'[RDSession] Failed to decode rendezvous frame, skipping:',
-							errorField(err, 'message')
-						);
+						console.warn('[RDSession] Failed to decode rendezvous frame, skipping:', fieldOf(err, 'message'));
 					}
 				}
 			};
@@ -1133,7 +1126,7 @@ export class RDSession {
 							fieldNames.join(', ')
 						);
 					} catch (err) {
-						console.warn('[RDSession] Failed to decode signal frame:', errorField(err, 'message'));
+						console.warn('[RDSession] Failed to decode signal frame:', fieldOf(err, 'message'));
 					}
 				}
 			};
@@ -1153,7 +1146,7 @@ export class RDSession {
 			const payload = rawData instanceof ArrayBuffer ? new Uint8Array(rawData) : new Uint8Array(rawData);
 			if (payload.length > 0) this._handleRelayMessage(payload);
 		} catch (err) {
-			console.warn('[RDSession] Error decoding relay data:', errorField(err, 'message'));
+			console.warn('[RDSession] Error decoding relay data:', fieldOf(err, 'message'));
 		}
 	}
 
@@ -1248,8 +1241,8 @@ export class RDSession {
 		} catch (err) {
 			console.warn(
 				'[RDSession] Error handling relay message:',
-				errorField(err, 'message'),
-				errorField(err, 'stack')
+				fieldOf(err, 'message'),
+				fieldOf(err, 'stack')
 			);
 		}
 	}
@@ -1407,7 +1400,7 @@ export class RDSession {
 		} catch (err) {
 			// The device signed a key nothing can be sealed to. The connection
 			// ends, so it can't offer another version on it
-			this._handleError(new ReasonError('insecure', KX_FAILED + errorField(err, 'message')));
+			this._handleError(new ReasonError('insecure', KX_FAILED + fieldOf(err, 'message')));
 		}
 	}
 
@@ -1604,7 +1597,7 @@ export class RDSession {
 				await video.init(codec);
 				if (video === this.video) this._emit('log', `Video codec: ${codec.toUpperCase()}`);
 			} catch (err) {
-				this._emit('log', `Video codec ${codec} not supported: ${errorField(err, 'message')}`);
+				this._emit('log', `Video codec ${codec} not supported: ${fieldOf(err, 'message')}`);
 				return;
 			}
 		}
@@ -1766,7 +1759,7 @@ export class RDSession {
 
 		// Initialize video decoder callbacks
 		this.video.onFrame = (frame) => this.renderer.pushFrame(frame);
-		this.video.onError = (err) => this._emit('log', 'Video error: ' + (errorField(err, 'message') || err));
+		this.video.onError = (err) => this._emit('log', 'Video error: ' + (fieldOf(err, 'message') || err));
 
 		// The decoder asks for a keyframe whenever it (re)configures or recovers
 		// from an error; forward that as a refresh_video request to the peer.
@@ -2032,7 +2025,7 @@ export class RDSession {
 
 	_handleError(err: unknown): void {
 		console.error('[RDSession]', err);
-		const message = errorField(err, 'message');
+		const message = fieldOf(err, 'message');
 		const msg = err && message ? String(message) : String(err);
 		this._lastError = {
 			message: msg,
@@ -2154,7 +2147,7 @@ export class RDSession {
 			this._sendPeerMessage(msg);
 			return true;
 		} catch (err) {
-			const message = errorField(err, 'message');
+			const message = fieldOf(err, 'message');
 			this._emit(
 				'clipboard_status',
 				{
@@ -2370,7 +2363,7 @@ export class RDSession {
 		const v = new RDVideo();
 		v.getAudioContext = () => this.audio.audioCtx;
 		v.onError = (err) =>
-			this._emit('log', `Video error on display ${idx + 1}: ${errorField(err, 'message') || err}`);
+			this._emit('log', `Video error on display ${idx + 1}: ${fieldOf(err, 'message') || err}`);
 		v.onNeedKeyframe = () => {
 			if (this._state === 'streaming')
 				this._sendPeerMessage(this.proto.buildMisc('refreshVideoDisplay', idx));

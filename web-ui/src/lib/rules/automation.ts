@@ -33,14 +33,6 @@ export function tabFrom(param: string | null, commands = true, maintenance = tru
 	return (TABS as readonly string[]).includes(param ?? '') ? (param as AutomationTab) : 'rules';
 }
 
-/** The URL for a tab, keeping other parameters */
-export function urlForTab(url: URL, tab: AutomationTab): URL {
-	const next = new URL(url);
-	if (tab === 'rules') next.searchParams.delete('tab');
-	else next.searchParams.set('tab', tab);
-	return next;
-}
-
 export const CONDITION_TYPES = [
 	'cpu_usage',
 	'memory_usage',

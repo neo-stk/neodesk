@@ -6,6 +6,7 @@
 
 import * as v from 'valibot';
 import { api } from './client.ts';
+import { Num } from './lists.ts';
 
 /** { name: count }; counts that aren't numbers are dropped */
 const Counts = v.pipe(
@@ -20,16 +21,8 @@ const Counts = v.pipe(
 	})
 );
 
-const Total = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => (Number.isFinite(Number(n)) ? Number(n) : 0))
-	),
-	0
-);
-
 export const Distribution = v.looseObject({
-	total: Total,
+	total: Num,
 	platforms: Counts,
 	archs: Counts,
 	versions: Counts
@@ -41,7 +34,7 @@ export function getDistribution(signal?: AbortSignal): Promise<Distribution> {
 }
 
 export const Protocols = v.looseObject({
-	total_online: Total,
+	total_online: Num,
 	codecs: Counts,
 	features: Counts
 });

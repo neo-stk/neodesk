@@ -6,7 +6,7 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
-import { listIn, Str, Bool } from './lists.ts';
+import { listIn, Str, Bool, Num } from './lists.ts';
 
 const enc = encodeURIComponent;
 const Id = v.pipe(v.union([v.number(), v.string()]), v.transform(String));
@@ -20,7 +20,6 @@ export const DlpPolicy = v.looseObject({
 	name: Str,
 	description: Str,
 	policy_type: Str,
-	type: Str,
 	action: Str,
 	scope: Str,
 	enabled: Bool,
@@ -61,10 +60,6 @@ export type DlpDeviceReport = v.InferOutput<typeof DlpDeviceReport>;
 
 export async function listDlpReports(signal?: AbortSignal): Promise<DlpDeviceReport[]> {
 	return api(listIn(DlpDeviceReport, 'devices', 'data'), '/api/dataguard/reports', { signal });
-}
-
-export async function getDlpPolicy(id: string, signal?: AbortSignal): Promise<DlpPolicy> {
-	return api(DlpPolicy, `/api/dataguard/policies/${enc(id)}`, { signal });
 }
 
 export interface DlpPolicyBody {
@@ -121,20 +116,12 @@ export async function listDlpEvents(
 	return api(listIn(DlpEvent, 'events', 'data'), '/api/dataguard/events', { query, signal });
 }
 
-const Count = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()])), null),
-	v.transform((n) => {
-		const num = Number(n ?? 0);
-		return Number.isFinite(num) ? num : 0;
-	})
-);
-
 export const DlpStats = v.looseObject({
-	total: Count,
-	blocked: Count,
-	logged: Count,
+	total: Num,
+	blocked: Num,
+	logged: Num,
 	/** Events per policy id; null when the server does not count them */
-	by_policy: v.optional(v.nullable(v.record(v.string(), Count)), null)
+	by_policy: v.optional(v.nullable(v.record(v.string(), Num)), null)
 });
 export type DlpStats = v.InferOutput<typeof DlpStats>;
 

@@ -2,6 +2,7 @@
  * NeoDesk Viewer - zstd compression helpers
  * Shared by file transfer and clipboard sync (RustDesk wire format).
  */
+import { fieldOf } from './fields.ts';
 import { ZstdTooLarge, zstdDecompress } from './zstd.ts';
 
 /** What normalizeBytes turns into bytes (anything else is empty) */
@@ -46,10 +47,6 @@ export function bufferBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
 
 function isOnArrayBuffer(data: Uint8Array): data is Uint8Array<ArrayBuffer> {
 	return data.buffer instanceof ArrayBuffer;
-}
-
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null && 'message' in err ? err.message : undefined;
 }
 
 export const RDCompress = {
@@ -111,7 +108,7 @@ export const RDCompress = {
 		} catch (err) {
 			if (err instanceof ZstdTooLarge) throw err;
 			// One controlled error: returning the compressed bytes would corrupt clipboard and file data
-			throw new Error('Zstandard data could not be read: ' + String(errorMessage(err) ?? err), {
+			throw new Error('Zstandard data could not be read: ' + String(fieldOf(err, 'message') ?? err), {
 				cause: err
 			});
 		}
@@ -153,7 +150,7 @@ export const RDCompress = {
 	reportZstdUnavailable(err?: unknown): void {
 		if (RDCompress._zstdWarningShown) return;
 		RDCompress._zstdWarningShown = true;
-		const message = err ? errorMessage(err) : undefined;
+		const message = err ? fieldOf(err, 'message') : undefined;
 		console.warn(
 			'[RDCompress] Zstandard decompression unavailable:',
 			message ? message : err || 'no decoder'

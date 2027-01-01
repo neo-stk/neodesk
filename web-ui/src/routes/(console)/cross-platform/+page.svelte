@@ -12,7 +12,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
 	import {
 		getDistribution,
 		getProtocols,
@@ -46,6 +45,7 @@
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
+	import { keepTab } from '#lib/util/tab-url.ts';
 
 	const allowed = can('device.view');
 
@@ -55,10 +55,7 @@
 
 	function selectTab(id: string) {
 		tab = tabFrom(id);
-		const url = new URL(location.href);
-		url.searchParams.set('tab', tab);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL with ?tab=
-		replaceState(url, page.state);
+		keepTab(tab);
 	}
 
 	const tabs = $derived(TABS.map((id) => ({ id, label: t(`cross_platform.tab_${id}`) })));

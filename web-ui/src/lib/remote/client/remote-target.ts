@@ -6,6 +6,7 @@
  * other stream down.
  */
 import { browserTimeZone } from '#lib/i18n/format.ts';
+import { fieldOf } from './fields.ts';
 import { GuacamoleDisplay } from './guac-display.ts';
 import { KEYSYM, charKeysym, eventKeysym, rdpLayout } from './guac-keysym.ts';
 import {
@@ -159,7 +160,7 @@ export class RemoteTargetSession {
 			try {
 				for (const instruction of this.parser.feed(text)) this._handle(instruction);
 			} catch (error) {
-				this.emit('error', errorMessage(error) || 'Invalid remote target protocol');
+				this.emit('error', fieldOf(error, 'message') || 'Invalid remote target protocol');
 				this.disconnect();
 			}
 		};
@@ -483,9 +484,4 @@ export class RemoteTargetSession {
 		}
 		this.socket = null;
 	}
-}
-
-/** error.message as the JS read it: undefined when the caught value has none */
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, 'message') : undefined;
 }

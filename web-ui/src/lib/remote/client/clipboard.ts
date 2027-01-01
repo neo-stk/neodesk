@@ -4,6 +4,7 @@
  */
 import { drawnPng } from '#lib/util/picture.ts';
 import { RDCompress, bufferBytes } from './compress.ts';
+import { fieldOf } from './fields.ts';
 import type { IClipboard } from './generated/protos.ts';
 
 /** A clipboard entry from the device, decoded (decodeEntry) */
@@ -13,11 +14,6 @@ export interface RDClipboardDecoded {
 	html?: string;
 	pngBlob?: Blob;
 	svgText?: string;
-}
-
-/** err.message as the JS read it (undefined when there is none) */
-function errorMessage(err: object): unknown {
-	return 'message' in err ? err.message : undefined;
 }
 
 export const RDClipboard = {
@@ -140,7 +136,7 @@ export const RDClipboard = {
 				bytes = await RDCompress.decompressZstd(bytes, { force: true, maxBytes: RDClipboard.MAX_BYTES });
 			} catch (err) {
 				if (typeof err === 'object' && err !== null && 'tooLarge' in err && err.tooLarge) {
-					console.warn('[RDClipboard] Skipped a clipboard entry from the device:', errorMessage(err));
+					console.warn('[RDClipboard] Skipped a clipboard entry from the device:', fieldOf(err, 'message'));
 					if (report) report.tooLarge = true;
 				} else RDCompress.reportZstdUnavailable(err);
 				return null;

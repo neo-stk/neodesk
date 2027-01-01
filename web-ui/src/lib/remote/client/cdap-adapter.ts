@@ -19,6 +19,7 @@
 import { MOUSE, hasMseH264, hasVideoDecoder, mouseButton } from '#lib/devices-area/cdap/desktop.ts';
 import { CDAPAudio } from './cdap-audio.ts';
 import { CDAPFileTransfer, asRecord } from './cdap-filetransfer.ts';
+import { fieldOf } from './fields.ts';
 import * as log from './log.ts';
 import { page } from './page.ts';
 import { pageControlFocused } from './page-focus.ts';
@@ -85,11 +86,6 @@ function blockWireCodec(codec: string): void {
 /** A text field; a field of another type reads as absent */
 function text(value: unknown): string | undefined {
 	return typeof value === 'string' ? value : undefined;
-}
-
-/** err.message as the JS read it: undefined when the caught value has none */
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, 'message') : undefined;
 }
 
 /* ── Messages ── */
@@ -454,7 +450,7 @@ export class CDAPSession {
 			ws.binaryType = 'arraybuffer';
 		} catch (err) {
 			this._setState('error');
-			this._emit('error', errorMessage(err) || 'WebSocket open failed');
+			this._emit('error', fieldOf(err, 'message') || 'WebSocket open failed');
 			throw err;
 		}
 		this._ws = ws;
@@ -1083,7 +1079,7 @@ export class CDAPSession {
 		};
 		v.onNeedKeyframe = () => this._requestKeyframe();
 		v.init(codecName, { codecString: this._codecString || null }).catch((err: unknown) => {
-			console.warn('[CDAP] video decoder init failed:', err && errorMessage(err));
+			console.warn('[CDAP] video decoder init failed:', err && fieldOf(err, 'message'));
 			this._handleCodecFailed(codecName);
 		});
 	}

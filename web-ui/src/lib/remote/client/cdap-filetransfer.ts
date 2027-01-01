@@ -2,6 +2,7 @@
  * CDAP file transfer adapter — RDFileTransfer-compatible surface over the
  * existing /api/cdap/devices/:id/files WebSocket (same protocol as cdap-filebrowser.js).
  */
+import { fieldOf } from './fields.ts';
 import { foldersFirst } from './local-files.ts';
 
 /** A directory entry as the file sheet lists it */
@@ -105,11 +106,6 @@ function text(value: unknown): string {
 	return typeof value === 'string' ? value : '';
 }
 
-/** err.message as the JS read it: undefined when the caught value has none */
-function errorMessage(err: unknown): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, 'message') : undefined;
-}
-
 export class CDAPFileTransfer {
 	_deviceId: string;
 	_emit: CDAPFileEmit;
@@ -165,7 +161,7 @@ export class CDAPFileTransfer {
 			ws = new WebSocket(url, ['cdap-filebrowser']);
 		} catch (err) {
 			// Nothing to wait for: the next transfer makes a new socket
-			this._emit('file_connect_error', { error: errorMessage(err) || String(err) });
+			this._emit('file_connect_error', { error: fieldOf(err, 'message') || String(err) });
 			return Promise.reject(err);
 		}
 		this._ws = ws;
@@ -298,7 +294,7 @@ export class CDAPFileTransfer {
 				this._send({ type: 'file_list', data: { path: dir } });
 			})
 			.catch((err: unknown) => {
-				this._emit('file_connect_error', { error: errorMessage(err) || String(err) });
+				this._emit('file_connect_error', { error: fieldOf(err, 'message') || String(err) });
 			});
 	}
 
@@ -364,13 +360,13 @@ export class CDAPFileTransfer {
 						});
 						this._emit('file_transfer_complete', { id, type: 'download', fileName: fileEntry.name });
 					} catch (err) {
-						this._emit('file_transfer_error', { id, error: errorMessage(err) || String(err) });
+						this._emit('file_transfer_error', { id, error: fieldOf(err, 'message') || String(err) });
 					}
 				};
 				this._send({ type: 'file_read', data: { path: full, request_id: requestId } });
 			})
 			.catch((err: unknown) => {
-				this._emit('file_transfer_error', { id, error: errorMessage(err) || String(err) });
+				this._emit('file_transfer_error', { id, error: fieldOf(err, 'message') || String(err) });
 			});
 		return id;
 	}
@@ -417,7 +413,7 @@ export class CDAPFileTransfer {
 				reader.readAsDataURL(file);
 			})
 			.catch((err: unknown) => {
-				this._emit('file_transfer_error', { id, error: errorMessage(err) || String(err) });
+				this._emit('file_transfer_error', { id, error: fieldOf(err, 'message') || String(err) });
 			});
 		return id;
 	}

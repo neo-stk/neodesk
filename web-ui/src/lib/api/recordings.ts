@@ -12,18 +12,8 @@
 
 import * as v from 'valibot';
 import { api, Ok, TimeMs, TimeMsOr0, wrapped } from './client.ts';
-import { Bool, List, NumOrNull, Str } from './lists.ts';
+import { Bool, List, Num, NumOrNull, Str } from './lists.ts';
 
-const Num = v.optional(
-	v.pipe(
-		v.nullable(v.union([v.number(), v.string()])),
-		v.transform((n) => {
-			const x = Number(n ?? 0);
-			return Number.isFinite(x) ? x : 0;
-		})
-	),
-	0
-);
 export type RecordingMode = 'off' | 'on_request' | 'always';
 export type WatermarkSetting = 'on' | 'off' | '';
 export type RecordingKind = 'screen' | 'rdp' | 'vnc' | 'mesh' | 'terminal' | 'client';

@@ -11,7 +11,7 @@
 
 import * as v from 'valibot';
 import { api, ApiError, request } from './client.ts';
-import { listIn, Str } from './lists.ts';
+import { listIn, Num, Str } from './lists.ts';
 
 const enc = encodeURIComponent;
 
@@ -29,17 +29,12 @@ export async function listRcDevices(signal?: AbortSignal): Promise<RcDevice[]> {
 	return api(listIn(RcDevice, 'devices', 'data'), '/api/panel/resource-control/devices', { signal });
 }
 
-const Count = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()])), 0),
-	v.transform((n) => (Number.isFinite(Number(n)) ? Number(n) : 0))
-);
-
 export const Compliance = v.looseObject({
-	total_devices: Count,
-	compliant: Count,
+	total_devices: Num,
+	compliant: Num,
 	non_compliant: v.optional(v.nullable(v.union([v.number(), v.string()]))),
 	noncompliant: v.optional(v.nullable(v.union([v.number(), v.string()]))),
-	no_policy: Count,
+	no_policy: Num,
 	/** Devices with rules that have not reported on the rules they follow now */
 	unreported: v.optional(v.nullable(v.union([v.number(), v.string()]))),
 	/** { usb: { enforced, total } }; older builds sent [{ key, pct }] */

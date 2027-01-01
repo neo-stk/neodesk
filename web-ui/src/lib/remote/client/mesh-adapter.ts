@@ -3,6 +3,7 @@
  * Uses NeoViewer (MNG_KVM) over meshrelay.
  */
 import type { ViewerCapabilities } from '../access.ts';
+import { fieldOf } from './fields.ts';
 import { NeoViewer, type NeoViewerOptions } from './neoviewer.ts';
 import { MeshFileTransfer } from './mesh-files.ts';
 import { page } from './page.ts';
@@ -13,11 +14,6 @@ export interface MeshSessionOptions extends NeoViewerOptions {
 
 /** An event listener; each event has its own data (see the _emit calls) */
 export type MeshSessionListener = (...args: never[]) => void;
-
-/** A field of a parsed value, as the JS read it (no throw on a value that is not an object) */
-function field(value: unknown, key: string): unknown {
-	return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
 
 export class MeshSession {
 	canvas: HTMLCanvasElement;
@@ -131,11 +127,11 @@ export class MeshSession {
 		if (cancelled()) return;
 		if (!resp.ok) {
 			const err: unknown = await resp.json().catch(() => ({}));
-			throw new Error(String(field(err, 'error') || 'Mesh tunnel request failed'));
+			throw new Error(String(fieldOf(err, 'error') || 'Mesh tunnel request failed'));
 		}
 		const data: unknown = await resp.json();
 		if (cancelled()) return;
-		const url = field(data, 'browser_url') || field(field(data, 'data'), 'browser_url');
+		const url = fieldOf(data, 'browser_url') || fieldOf(fieldOf(data, 'data'), 'browser_url');
 		if (!url || typeof url !== 'string') throw new Error('No mesh relay URL');
 
 		const wsUrl = url.startsWith('http') ? url.replace(/^http/, 'ws') : window.location.origin + url;

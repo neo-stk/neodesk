@@ -5,6 +5,7 @@
  */
 
 import type { DlpDeviceReport, DlpEvent, DlpPolicy } from '#lib/api/dataguard.ts';
+import { filterBy } from '#lib/util/lists.ts';
 
 export const DLP_TYPES = ['usb', 'file_type', 'clipboard', 'screen_share', 'file_transfer'] as const;
 /** What a policy can do. Older ones may have 'allow', which never had an effect. */
@@ -40,13 +41,8 @@ export function appliesSince(types: DlpDeviceReport['types']): string {
 }
 
 export function filterReports(list: readonly DlpDeviceReport[], query: string): DlpDeviceReport[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return [...list];
-	return list.filter(
-		(d) =>
-			d.hostname.toLowerCase().includes(q) ||
-			String(d.device_id).toLowerCase().includes(q) ||
-			d.types.some((t) => t.policy_type.toLowerCase().includes(q) || t.reason.toLowerCase().includes(q))
+	return filterBy(list, query, (d) =>
+		[d.hostname, d.device_id, ...d.types.flatMap((t) => [t.policy_type, t.reason])].join('\n')
 	);
 }
 
@@ -85,11 +81,6 @@ export function deviceReason(t: (key: string) => string, d: DlpDeviceReport): st
 		: t('dataguard.not_applied_old_app');
 }
 
-/** The policy's transfer type (newer rows: policy_type, older: type) */
-export function typeOf(p: Pick<DlpPolicy, 'policy_type' | 'type'>): string {
-	return p.policy_type || p.type || '';
-}
-
 export function typeLabel(t: (key: string) => string, type: string): string {
 	return (DLP_TYPES as readonly string[]).includes(type) ? t(`dataguard.type_${type}`) : type;
 }
@@ -102,14 +93,6 @@ export function actionLabel(t: (key: string) => string, action: string): string 
 /** The action of a policy: a stored "allow" says that it does nothing */
 export function policyActionLabel(t: (key: string) => string, action: string): string {
 	return action === 'allow' ? t('dataguard.action_allow_none') : actionLabel(t, action);
-}
-
-/** The device IDs of a policy's scope (stored as one comma-separated text); none means all devices */
-export function scopeList(scope: string | null | undefined): string[] {
-	return (scope ?? '')
-		.split(',')
-		.map((x) => x.trim())
-		.filter(Boolean);
 }
 
 /** The device IDs as the scope text the server stores; '' for all devices */
@@ -145,11 +128,7 @@ export function filterPolicies(
 	query: string,
 	label: (type: string) => string
 ): DlpPolicy[] {
-	const q = query.trim().toLowerCase();
-	if (!q) return [...list];
-	return list.filter((p) =>
-		[p.name, p.description, p.scope, label(typeOf(p))].join(' ').toLowerCase().includes(q)
-	);
+	return filterBy(list, query, (p) => [p.name, p.description, p.scope, label(p.policy_type)].join(' '));
 }
 
 /**
@@ -188,12 +167,8 @@ export function detailText(e: Pick<DlpEvent, 'details'>): string {
 }
 
 export function filterEvents(list: readonly DlpEvent[], query: string, action: string): DlpEvent[] {
-	const q = query.trim().toLowerCase();
-	return list.filter(
-		(e) =>
-			(!action || e.action === action) &&
-			(!q || [e.device_id, e.policy_name, detailText(e)].join(' ').toLowerCase().includes(q))
-	);
+	const shown = list.filter((e) => !action || e.action === action);
+	return filterBy(shown, query, (e) => [e.device_id, e.policy_name, detailText(e)].join(' '));
 }
 
 /**

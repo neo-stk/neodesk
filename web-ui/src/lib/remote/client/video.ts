@@ -7,6 +7,7 @@
  * H.264 only via JMuxer fallback.
  */
 import JMuxer from 'jmuxer';
+import { fieldOf } from './fields.ts';
 import { debugLog } from './log.ts';
 import { page } from './page.ts';
 
@@ -62,11 +63,6 @@ export interface RDVideoStats {
 	videoFps: number;
 	mseBufferSec: number;
 	pendingFeeds: number;
-}
-
-/** err.message or err.name as the JS read them: undefined when the caught value has none */
-function errorField(err: unknown, key: 'message' | 'name'): unknown {
-	return typeof err === 'object' && err !== null ? Reflect.get(err, key) : undefined;
 }
 
 export class RDVideo {
@@ -531,7 +527,7 @@ export class RDVideo {
 		const playPromise = this._videoEl.play();
 		if (playPromise && playPromise.catch) {
 			playPromise.catch((err: unknown) => {
-				if (errorField(err, 'name') === 'NotAllowedError') {
+				if (fieldOf(err, 'name') === 'NotAllowedError') {
 					if (!this._autoplayBlocked) {
 						this._autoplayBlocked = true;
 						console.warn('[RDVideo] Autoplay blocked by browser policy. User gesture required.');
@@ -540,7 +536,7 @@ export class RDVideo {
 						}
 					}
 				} else {
-					console.warn('[RDVideo] play() failed:', errorField(err, 'message'));
+					console.warn('[RDVideo] play() failed:', fieldOf(err, 'message'));
 				}
 			});
 		}
@@ -559,7 +555,7 @@ export class RDVideo {
 					debugLog('[RDVideo] Playback started after user gesture');
 				})
 				.catch((err: unknown) => {
-					console.warn('[RDVideo] retryPlay failed:', errorField(err, 'message'));
+					console.warn('[RDVideo] retryPlay failed:', fieldOf(err, 'message'));
 				});
 		}
 		// Also resume AudioContext if it exists for this session
@@ -844,7 +840,7 @@ export class RDVideo {
 					this._av1DescriptionApplied = true;
 					this._needKeyframe = false;
 				} catch (e) {
-					console.warn('[RDVideo] AV1 description configure failed:', e && errorField(e, 'message'));
+					console.warn('[RDVideo] AV1 description configure failed:', e && fieldOf(e, 'message'));
 				}
 			}
 		}
@@ -1025,7 +1021,7 @@ export class RDVideo {
 	 * staying stuck on a black screen.
 	 */
 	_handleError(err: unknown): void {
-		console.error('[RDVideo] Decoder error:', errorField(err, 'message') || err);
+		console.error('[RDVideo] Decoder error:', fieldOf(err, 'message') || err);
 		this._decodeErrorsSinceFrame++;
 		if (this.onError) {
 			this.onError(err);
@@ -1087,7 +1083,7 @@ export class RDVideo {
 		this.initialized = false;
 		if (codecName) {
 			this.init(codecName, { codecString: savedCodecString }).catch((e: unknown) => {
-				console.error('[RDVideo] Decoder rebuild failed:', errorField(e, 'message') || e);
+				console.error('[RDVideo] Decoder rebuild failed:', fieldOf(e, 'message') || e);
 				if (this.onCodecFailed) {
 					this.onCodecFailed(codecName, e);
 				}

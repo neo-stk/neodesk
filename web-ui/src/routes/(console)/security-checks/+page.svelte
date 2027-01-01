@@ -10,13 +10,13 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { checksTab, type ChecksTab as Tab } from '#lib/people/audit.ts';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Tabs from '#lib/ui/Tabs.svelte';
+	import { keepTab } from '#lib/util/tab-url.ts';
 	import ChecksTab from './ChecksTab.svelte';
 	import HardeningTab from './HardeningTab.svelte';
 
@@ -39,11 +39,7 @@
 	function pick(id: string) {
 		tab = checksTab(id);
 		opened.add(tab);
-		const url = new URL(location.href);
-		url.searchParams.set('tab', tab);
-		// This page's own address with another tab
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		replaceState(url, page.state);
+		keepTab(tab);
 	}
 
 	const tabs = $derived([

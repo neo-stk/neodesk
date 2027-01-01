@@ -15,6 +15,7 @@
 
 import * as v from 'valibot';
 import { ApiError, BoolLike, Text, api, checked, request } from './client.ts';
+import { Num } from './lists.ts';
 
 const enc = encodeURIComponent;
 
@@ -44,14 +45,6 @@ async function get(path: string, opts: { signal?: AbortSignal; query?: Record<st
 	if (err) throw err;
 	return unwrap(data);
 }
-
-const Num = v.pipe(
-	v.optional(v.nullable(v.union([v.number(), v.string()])), 0),
-	v.transform((n) => {
-		const x = Number(n);
-		return Number.isFinite(x) ? x : 0;
-	})
-);
 
 /* ── Gateway ── */
 

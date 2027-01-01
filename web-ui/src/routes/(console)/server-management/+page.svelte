@@ -8,7 +8,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -18,6 +17,7 @@
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { keepTab } from '#lib/util/tab-url.ts';
 	import FilesPanel from './FilesPanel.svelte';
 	import Overview from './Overview.svelte';
 	import ServicesPanel from './ServicesPanel.svelte';
@@ -38,11 +38,7 @@
 
 	function pick(id: string) {
 		tab = tabFrom(id);
-		const url = new URL(location.href);
-		url.searchParams.set('tab', tab);
-		// This page's own address with another tab
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		replaceState(url, page.state);
+		keepTab(tab);
 	}
 
 	const tabs = $derived(TABS.map((id: Tab) => ({ id, label: t(TAB_TITLE[id]) })));

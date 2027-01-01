@@ -2,6 +2,7 @@
  * MeshCentral remote files protocol (relay p=5) for NeoDesk mesh transport.
  */
 import { asRecord } from './cdap-filetransfer.ts';
+import { fieldOf } from './fields.ts';
 import { RDFileTransfer } from './filetransfer.ts';
 import { foldersFirst } from './local-files.ts';
 import { page } from './page.ts';
@@ -132,16 +133,6 @@ interface MeshTransferStep {
 export type MeshFileRequest =
 	MeshLs | MeshMkdir | MeshRm | MeshDownloadRequest | MeshUploadRequest | MeshUploadDone | MeshTransferStep;
 
-/** A field of a parsed value, as the JS read it (no throw on a value that is not an object) */
-function field(value: unknown, key: string): unknown {
-	return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
-
-/** err.message as the JS read it: undefined when the caught value has none */
-function errorMessage(err: unknown): unknown {
-	return field(err, 'message');
-}
-
 export class MeshFileTransfer {
 	_deviceId: string;
 	_emit: MeshFileEmit;
@@ -234,10 +225,10 @@ export class MeshFileTransfer {
 			);
 			if (!resp.ok) {
 				const err: unknown = await resp.json().catch(() => ({}));
-				throw new Error(String(field(err, 'error') || 'Mesh files tunnel failed'));
+				throw new Error(String(fieldOf(err, 'error') || 'Mesh files tunnel failed'));
 			}
 			const data: unknown = await resp.json();
-			const url = field(data, 'browser_url') || field(field(data, 'data'), 'browser_url');
+			const url = fieldOf(data, 'browser_url') || fieldOf(fieldOf(data, 'data'), 'browser_url');
 			if (!url || typeof url !== 'string') throw new Error('No mesh relay URL');
 			const wsUrl = url.indexOf('http') === 0 ? url.replace(/^http/, 'ws') : window.location.origin + url;
 
@@ -338,7 +329,7 @@ export class MeshFileTransfer {
 				.then(() => {
 					if (this._active === id) this._begin(t);
 				})
-				.catch((err: unknown) => this._failTransfer(id, errorMessage(err)));
+				.catch((err: unknown) => this._failTransfer(id, fieldOf(err, 'message')));
 		}
 	}
 
@@ -439,7 +430,7 @@ export class MeshFileTransfer {
 	_connectFailed(err: unknown): void {
 		this._browseTimedOut = true;
 		if (this._browseTimeout) clearTimeout(this._browseTimeout);
-		this._emit('file_connect_error', { error: errorMessage(err) });
+		this._emit('file_connect_error', { error: fieldOf(err, 'message') });
 	}
 
 	browseParent(): void {
@@ -538,7 +529,7 @@ export class MeshFileTransfer {
 			.catch((err: unknown) => {
 				this._emit('file_transfer_error', {
 					id: id,
-					error: 'Failed to save file: ' + (errorMessage(err) || 'unknown error')
+					error: 'Failed to save file: ' + (fieldOf(err, 'message') || 'unknown error')
 				});
 			});
 	}
@@ -592,7 +583,7 @@ export class MeshFileTransfer {
 			.catch((err: unknown) => {
 				if (this._active !== transfer.id) return;
 				this._sendJson({ action: 'uploadcancel', reqid: transfer.reqid });
-				this._failTransfer(transfer.id, errorMessage(err));
+				this._failTransfer(transfer.id, fieldOf(err, 'message'));
 			});
 	}
 
