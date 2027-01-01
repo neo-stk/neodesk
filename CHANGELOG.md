@@ -5,6 +5,87 @@
 
 ---
 
+## [27.1.0] — 2027-01-02
+
+### Security
+This release closes security problems in the server. Advisories with the details follow, so that you have time to update first.
+
+### Added
+- **Repair a damaged database** (SQLite): when a table can't be read, the **Backups** page repairs it, and so does `neodesk-server repair-database` when nobody can sign in. On the VM it is **Check the database** on its screen. The damaged file stays until you delete it, and the last backup that still has the rows is kept (#1630, #1636).
+- **MeshAgent computers can ask first:** with a switch on the mesh group, the person at the computer has to allow every desktop, terminal, file session and port relay. It is off (#1655).
+- **VM image:** when the backup before an update is incomplete, the update page offers to go on once without it, and says what you would lose (#1466).
+- **Companion releases** can be removed by themselves, and on Docker an update's backup leaves them out (#1492).
+- The server events note when an administrator allows or withdraws the server on a computer. The apps report it from their next version on (#1512).
+- **Ready for the next apps:** rules for file transfers under **Data protection** (#1464), **Device verification** with a computer's security chip (#1465), and DNS servers and the proxy from the console on Linux Desktop and on a Mac somebody is signed in on.
+
+### Changed
+- The menu shows long names in full, and file fields speak the console's language.
+- 1,151 corrected texts in 25 languages.
+- A role with **Open a shell on devices** but without **Connect to devices** opens the terminal in the console, and the files of devices without a desktop.
+- The update page says that the server is downloaded, not compiled, and why a check failed.
+- HTTP and HTTPS checks in network monitoring and the network tools, and the SAML metadata address, take international names, such as `https://bücher.example`.
+- `neodesk-server check` says what is wrong with a certificate and what to do about it.
+
+### Fixed
+**Devices**
+
+- A device whose ID changes keeps its custom fields, inventory, app usage, tickets, chat and recordings.
+- When a device is deleted for good, everything that belonged to it goes with it. Another device that later gets the same ID starts from scratch.
+- A computer that has just joined shows as online only once its app has connected, and one that went offline stays offline (#1476).
+- A reinstalled computer shows as offline while its new key is refused (#1420).
+- A device shows as offline as soon as its MeshCentral or CDAP agent disconnects (#1485).
+- A computer that waits for approval is noted once, not with every request (#1431).
+- The hardware inventory lists computers with NeoDesk Desktop too, and says when there are more than it shows.
+- **Update now** ends at once on a device that has the newest version.
+- The screen lock works on a managed Linux desktop that can't be isolated (#1475).
+
+**Starting and updating the server**
+
+- After a power cut, devices could only connect a minute and a half after the server had started when the network's name server wasn't back yet.
+- In Docker without `RELAY_SERVERS`, the server starts at once when no name server answers, and clients keep the public address it found last.
+- The server and the console start with a damaged table, and the page that needs it names it.
+- An update from the browser counts the database and the uploads before it starts, and says when the backup may not fit (#1540).
+- After a Docker rollback, the next update replaces an unchanged `docker-compose.yml` again (#1501).
+- The installer sets up PostgreSQL on a system without `sudo` (#1542).
+- On Windows without the installer, a new server key and API key are for administrators and the server only.
+
+**Backups**
+
+- On SQLite, opening the **Backups** page could make the server lose its latest changes at a power cut, when another program had read the database file in between.
+- The off-site backup has every ticket and chat file its database names.
+- A weekly backup stays on its weekday when the clocks change.
+- A restore says when a backup file was not copied whole, and names the setting when it is too large.
+
+**Automation and fleet**
+
+- A fleet task or workflow step runs once, also with several servers, when the clocks change and after a retry. Results stay when many computers finish at the same time.
+- Printers, drives, DNS servers, VPNs and proxies are sent again after a reinstall and until they are in place. What a computer couldn't remove is listed on its **Overview** tab (#514, #1453).
+- Alert rules for one device follow it to a new ID, and webhook events wait when the database can't be read for a moment.
+- A failed import of a Companion release is tried again after 5, 15 and 60 minutes (#1549).
+
+**Remote sessions in the browser**
+
+- Clipboard, touch and file transfers stay with the session they belong to, and a closed tab stays closed (#1490).
+- **Block user input** follows what the computer answers. It and **Privacy mode** are greyed out when the computer doesn't allow them (#1551, #1623).
+- A session starts only once its recording rule is known.
+- The RDP viewer says why the server refused a target and which setting to change (#1432).
+- The screen and the video of an IoT device follow its recording rule, as its terminal does.
+- When a relay node can't reach the other node, the client hears it at once instead of after 30 seconds.
+
+**Console and sign-in**
+
+- Lists that can't be loaded say why and offer to try again. They looked empty before.
+- Chat replies, ticket drafts and unsaved settings stay when something else is saved or fails.
+- A console that has just connected no longer misses a chat message.
+- Two saves of the connection settings at the same moment no longer lose one. `neodesk settings enrollment-set --mode locked --require-approval` keeps the server locked.
+- The app says so when somebody declines a provider sign-in in the browser (#1434).
+- The setup guide's address step waits until somebody sets the address.
+- The relay page shows a server set to relay only as such when its health check fails.
+- A query that repeats one parameter many times costs the server no more than any other.
+- A relay node's enrollment string stays usable when the database fails while it joins (#1443).
+
+---
+
 ## [4.3.7] — 2026-12-31
 
 ### Security
