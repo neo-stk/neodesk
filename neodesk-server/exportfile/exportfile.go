@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/money"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -211,11 +210,6 @@ func ParseTime(cell string) (time.Time, error) {
 
 // Int is a whole number with no grouping: "12345".
 func Int(n int64) string { return strconv.FormatInt(n, 10) }
-
-// Amount is an amount in minor units of currency as a decimal string in
-// the major unit: 123450 EUR is "1234.50", 1235 JPY is "1235". The
-// currency goes in the column next to it.
-func Amount(minor int64, currency string) string { return money.Format(minor, currency) }
 
 // Name is the file name of an export made at now: what, the day of now
 // in the server's time zone, and the extension ("billing-reports",

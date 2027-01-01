@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/money"
+	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 	"github.com/neodeskapp/neodesk/neodesk-server/timesync"
 )
 
@@ -102,11 +103,10 @@ type activeSession struct {
 	MonthStartedAt   time.Time
 	RemainingAtStart int
 	// OverageRate and HourlyRate are per hour in minor units of Currency
-	OverageRate   int64
-	HourlyRate    int64
-	Currency      string
-	Phase         string
-	LastBilledMin int
+	OverageRate int64
+	HourlyRate  int64
+	Currency    string
+	Phase       string
 }
 
 // NewService creates a billing service.
@@ -211,12 +211,6 @@ func (s *Service) CheckConnection(deviceID string) ConnectionCheckResult {
 		return ConnectionCheckResult{Allowed: true, OrgID: orgID}
 	}
 
-	pkgName := contract.PackageName
-	if pkgName == "" {
-		if pkg, _ := s.db.GetBillingPackage(contract.PackageID); pkg != nil {
-			pkgName = pkg.Name
-		}
-	}
 	rem := contract.RemainingMinutes
 	base := ConnectionCheckResult{
 		Allowed:          true,
@@ -224,7 +218,7 @@ func (s *Service) CheckConnection(deviceID string) ConnectionCheckResult {
 		HasBilling:       true,
 		ContractID:       contract.ID,
 		PackageID:        contract.PackageID,
-		PackageName:      pkgName,
+		PackageName:      contract.PackageName,
 		RemainingMinutes: &rem,
 		Currency:         contract.Currency,
 	}
@@ -496,7 +490,6 @@ func (s *Service) updateActiveProgress(a *activeSession) {
 		s.mu.Unlock()
 		return
 	}
-	cur.LastBilledMin = billedMin
 
 	overageMin := 0
 	if billedMin > cur.RemainingAtStart {
@@ -560,7 +553,7 @@ func (s *Service) billSession(a *activeSession, now time.Time) {
 			limit = pkg.IncludedMinutes
 		}
 	}
-	loc, left := s.billingLocation(), total
+	loc, left := serverzone.Location(), total
 	for from := a.StartedAt; !charged; {
 		boundary, crosses := SplitAtMonthBoundary(from, now, loc)
 		minutes := left
@@ -602,8 +595,8 @@ func (s *Service) hasCharged(sessionID string) bool {
 // billStretch adds the minutes of the part of a session that began at from
 // to the session and to the total of its billing month.
 func (s *Service) billStretch(sess *db.BillingSession, a *activeSession, packageID string, limit int, from time.Time, minutes int) {
-	use := db.BillingIncludedUse{ContractID: a.ContractID, PackageID: packageID, PeriodYM: string(PeriodYMAt(from, s.billingLocation())),
-		Timezone: s.billingTimezoneName(), Currency: a.Currency, Minutes: minutes, Limit: limit}
+	use := db.BillingIncludedUse{ContractID: a.ContractID, PackageID: packageID, PeriodYM: string(PeriodYMAt(from, serverzone.Location())),
+		Timezone: serverzone.Name(), Currency: a.Currency, Minutes: minutes, Limit: limit}
 	included, err := s.db.TakeBillingIncluded(use)
 	if err != nil {
 		// The customer isn't charged for what the contract couldn't be asked
@@ -672,9 +665,6 @@ func addSessionUsage(sess *db.BillingSession, a *activeSession, billedMin, inclu
 }
 
 func roundUpMinutes(seconds, roundMin int) int {
-	if roundMin <= 0 {
-		roundMin = money.DefaultRoundingMinutes
-	}
 	mins := float64(seconds) / 60.0
 	return int(math.Ceil(mins/float64(roundMin))) * roundMin
 }
@@ -684,11 +674,4 @@ func trim(s string, max int) string {
 		return s
 	}
 	return s[:max]
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

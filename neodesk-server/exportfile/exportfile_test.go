@@ -83,13 +83,7 @@ func TestTime(t *testing.T) {
 	}
 }
 
-func TestAmountAndInt(t *testing.T) {
-	if got := Amount(123450, "EUR"); got != "1234.50" {
-		t.Errorf("Amount EUR = %q", got)
-	}
-	if got := Amount(1235, "JPY"); got != "1235" {
-		t.Errorf("Amount JPY = %q", got)
-	}
+func TestInt(t *testing.T) {
 	if got := Int(1234567); got != "1234567" {
 		t.Errorf("Int = %q", got)
 	}
