@@ -212,7 +212,7 @@ func runUntilConsole(t *testing.T, dir string) (log, earlier string) {
 // taken.
 func tryUntilConsole(t *testing.T, dir string) (string, bool) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), startLimit)
 	defer cancel()
 	logFile := filepath.Join(dir, "log")
 	out, err := os.Create(logFile)
